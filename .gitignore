@@ -1,0 +1,7 @@
+# Build output
+bin/
+obj/
+__pycache__/
+
+# The names of one maker's own boards and folders
+/tools/local.sh

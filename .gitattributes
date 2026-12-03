@@ -1,0 +1,6 @@
+# Every text file keeps LF line endings on every checkout, since the scripts
+# and sources under tools run on Linux.
+* text=auto eol=lf
+*.ttf binary
+*.png binary
+*.jpg binary
