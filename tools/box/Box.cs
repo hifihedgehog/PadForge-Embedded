@@ -513,6 +513,8 @@ sealed class Box
         if (_profilesJson != null) return _profilesJson;
         var arr = new JsonArray();
         foreach (var e in Catalog.All)
+        {
+            var cable = Catalog.Find(e.Cable) ?? e;
             arr.Add(new JsonObject
             {
                 ["id"] = e.Id,
@@ -524,7 +526,13 @@ sealed class Box
                 ["model"] = e.Model3D,
                 ["connection"] = e.Connection,
                 ["cable"] = e.Cable,
+                // The slot type the status gives this identity once presented
+                // (Facts), so the page can list one slot type's presets, as
+                // PadForge's PadViewModel.AvailableProfiles does
+                // (PadViewModel.cs 593-601).
+                ["slotType"] = new Route(cable.Hm).Category.ToString().ToLowerInvariant(),
             });
+        }
         return _profilesJson = arr.ToJsonString();
     }
 
