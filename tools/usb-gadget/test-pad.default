@@ -1,0 +1,3 @@
+# Arguments for gadget-setup.py, read by test-pad.service at each start.
+# Examples: --report-length 13    --interval 1
+TESTPAD_ARGS=

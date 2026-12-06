@@ -1,0 +1,16 @@
+[Unit]
+Description=Test gamepad on the USB device port
+After=sys-kernel-config.mount
+Wants=sys-kernel-config.mount
+
+[Service]
+Type=simple
+EnvironmentFile=-/etc/default/test-pad
+ExecStartPre=/usr/bin/python3 /usr/local/lib/test-pad/gadget-setup.py $TESTPAD_ARGS
+ExecStart=/usr/local/lib/test-pad/run.sh
+ExecStopPost=/usr/bin/python3 /usr/local/lib/test-pad/gadget-setup.py --remove
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
