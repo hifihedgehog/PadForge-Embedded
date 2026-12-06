@@ -15,7 +15,10 @@
 # web pages' shared style sheets and drawing script, which go to
 # WORKDIR/out/web beside the box's own page (web/), and the 2D controller
 # art, which goes to WORKDIR/assets/img/2DModels for the Pi's ~/assets/img.
-# The mouse and VR drawings stay out: the box draws controllers only.
+# All of PadForge's 2D art goes, since the page draws every view PadForge's
+# pad page draws. The mouse drawing is MIT and its folder carries its
+# notice. The VR controller drawings were supplied to PadForge (PadForge
+# commit 50e76e3a4), and no license entry covers them.
 #
 # BOX_WEB, when set, names another folder to take the box's page from in
 # place of web/, such as a copy of the page taken at a known state.
@@ -62,11 +65,7 @@ cp "$pf/PadForge.App/WebAssets/js/layout_view.js" "$out/web/js/"
 art="$work/assets/img/2DModels"
 rm -rf "$art"
 mkdir -p "$art"
-for d in "$pf"/PadForge.App/2DModels/*/; do
-    name="$(basename "$d")"
-    case "$name" in MOUSE|VRCONTROLLER) continue ;; esac
-    cp -r "$d" "$art/$name"
-done
+cp -r "$pf/PadForge.App/2DModels/." "$art/"
 
 # Six of PadForge's 3D models, one plain colorway each, packed into the
 # bundles the page draws (pack3d.py). Only these folders leave the PadForge
