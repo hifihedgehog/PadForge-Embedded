@@ -11,8 +11,11 @@ A step is one of:
 
 WebGL draws with SwiftShader, in software, unless --gpu asks for the
 machine's GPU through Direct3D 11. The Edge profile lives beside
-OUTPREFIX. wsfake.js, given as an init step, wraps the page's WebSocket
-so a step can hold back the live messages and deliver its own.
+OUTPREFIX. Each run lets Edge pick a free DevTools port and reads it from
+the profile's DevToolsActivePort file, so runs whose OUTPREFIX folders
+differ can overlap without one driving the other's browser. wsfake.js,
+given as an init step, wraps the page's WebSocket so a step can hold back
+the live messages and deliver its own.
 """
 import base64
 import json
@@ -25,7 +28,6 @@ import urllib.request
 import websocket
 
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
-PORT = 9339
 
 
 def main():
@@ -36,17 +38,38 @@ def main():
     url, prefix, steps = args[0], args[1], args[2:]
     profile = os.path.join(os.path.dirname(os.path.abspath(prefix)), "edge-profile-gpu" if gpu else "edge-profile")
     os.makedirs(profile, exist_ok=True)
+    # Edge writes the port it picked for --remote-debugging-port=0 to this
+    # file. A file left by an earlier run would name a closed port.
+    port_file = os.path.join(profile, "DevToolsActivePort")
+    try:
+        os.remove(port_file)
+    except FileNotFoundError:
+        pass
     angle = ["--use-angle=d3d11", "--ignore-gpu-blocklist"] if gpu else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
     edge = subprocess.Popen([
-        EDGE, "--headless=new", f"--remote-debugging-port={PORT}", "--remote-allow-origins=*",
+        EDGE, "--headless=new", "--remote-debugging-port=0", "--remote-allow-origins=*",
         f"--user-data-dir={profile}", "--window-size=1600,1000", "--no-first-run",
         "--disable-extensions", *angle, "about:blank",
     ])
     try:
+        port = None
+        for _ in range(150):
+            try:
+                with open(port_file, encoding="ascii") as f:
+                    first = f.readline().strip()
+                if first.isdigit():
+                    port = int(first)
+                    break
+            except OSError:
+                pass
+            time.sleep(0.1)
+        if port is None:
+            print("Edge wrote no DevTools port")
+            return 1
         target = None
         for _ in range(100):
             try:
-                with urllib.request.urlopen(f"http://127.0.0.1:{PORT}/json", timeout=1) as r:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/json", timeout=1) as r:
                     for t in json.load(r):
                         if t.get("type") == "page":
                             target = t
