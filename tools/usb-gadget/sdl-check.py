@@ -23,9 +23,10 @@ Part two uses SDL's gamepad API, the calls PadForge makes. It opens the pad
 and prints the name, type, IDs, firmware version, serial, path, connection,
 power, touchpads and sensors. It turns the gyro and accelerometer on, reads
 and discards events for a quarter second, then counts the events for SECONDS
-and checks the steps between sensor timestamps.
-Then it sets the motors to 0x4000 and 0xc000 for half a second and the
-lightbar to 12 34 56, so the board's log shows the output reports SDL sent.
+and checks the steps between sensor timestamps. It reads the power state
+again, since SDL reports the battery only once enhanced mode is on. Then it
+sets the motors to 0x4000 and 0xc000 for half a second and the lightbar to
+12 34 56, so the board's log shows the output reports SDL sent.
 
 SDL3.dll is copied to a temporary folder before it is loaded, so the copy in
 the PadForge tree is never held open.
@@ -322,6 +323,13 @@ def gamepad_part(sdl, vid, pid, secs, wait):
         step_report("sensor timestamp", steps, 1e-3)
     else:
         print("sensors: no gyro events")
+    # SDL's PS5 driver reports the battery only once enhanced mode is
+    # available (SDL_hidapi_ps5.c, HIDAPI_DriverPS5_SetEnhancedModeAvailable
+    # sets report_battery, and HIDAPI_DriverPS5_SetEnhancedMode calls it).
+    # Turning the sensors on turns enhanced mode on, so the power state read at
+    # open is read again here.
+    state = sdl.SDL_GetGamepadPowerInfo(pad, ctypes.byref(pct))
+    print("power after the sensor window: %d (%s) at %d percent" % (state, POWER.get(state, "?"), pct.value))
     r = sdl.SDL_RumbleGamepad(pad, 0x4000, 0xC000, 500)
     print("%.3f motors set to 0x4000 0xc000 for 500 ms: %s" % (time.perf_counter() - start, r))
     r = sdl.SDL_SetGamepadLED(pad, 0x12, 0x34, 0x56)

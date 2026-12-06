@@ -16,6 +16,24 @@ Usage: python -I -B persona.py HIDMAESTRO_DIR PROFILE_ID OUTFILE [options]
                         leftStickY fields, 12 bits each:
                         X = (count & 0xfff) - 2048, Y = ((count >> 12) & 0xfff) - 2048.
 
+Test options that change the presentation, each noted in the file:
+  --connect-full        a high-speed device connects at full speed.
+  --bcd-device N        bcdDevice. Windows keeps the Microsoft OS descriptor
+                        answer per vendor ID, product ID and revision, so a
+                        new revision makes it ask again.
+  --serial TEXT         the serial string, in place of the host name. Windows
+                        keys a device's node on IDs and serial, so a new serial
+                        gets a new node and a new driver match.
+  --ids VVVV:PPPP       the vendor and product IDs of an XUSB function, in
+                        place of the profile's. With IDs outside the function's
+                        inboxHardwareIds, its Microsoft OS descriptors are
+                        served, as XusbFunction.Build serves them.
+  --device-class CC,SS,PP  the device descriptor's class, subclass and protocol.
+  --xusb-codes SS,PP    the subclass and protocol of the XUSB interface.
+  --drop-xusb-descriptor  leave out the type 0x21 descriptor of the XUSB
+                        interface, after the function's fields are written.
+  --no-msos             serve no Microsoft OS descriptors.
+
 A persona file holds the whole presentation as data: the device descriptor,
 the configuration for each speed, the strings, each HID interface's class and
 report descriptors, the feature answer table, the idle input report with the
@@ -335,6 +353,48 @@ def feature_table(model, index):
     return lines
 
 
+def byte_list(text, count, what):
+    """COUNT hex bytes separated by commas, as the test options take them."""
+    parts = text.split(",")
+    try:
+        values = [int(p, 16) for p in parts]
+    except ValueError:
+        values = []
+    if len(values) != count or not all(0 <= v <= 255 for v in values):
+        fail("%s takes %d hex bytes separated by commas, not %r" % (what, count, text))
+    return values
+
+
+def xusb_variant(cfg, iface, a, notes):
+    """The test changes to the XUSB interface of a configuration: its
+    subclass and protocol, and its type 0x21 descriptor left out. The
+    function's fields are written before this runs, so a field inside the
+    left-out descriptor goes with it."""
+    if not a.xusb_codes and not a.drop_xusb_descriptor:
+        return bytes(cfg)
+    header, groups = interface_groups(cfg)
+    hit = [g for g in groups if g[0][2] == iface]
+    if not hit:
+        fail("the configuration has no interface %d" % iface)
+    for g in hit:
+        if a.xusb_codes:
+            g[0][6], g[0][7] = byte_list(a.xusb_codes, 2, "--xusb-codes")
+        if a.drop_xusb_descriptor:
+            kept = [d for d in g[1:] if d[1] != 0x21]
+            if len(kept) == len(g) - 1:
+                fail("interface %d has no type 0x21 descriptor to leave out" % iface)
+            g[1:] = kept
+    if a.xusb_codes:
+        notes.append("test change: XUSB interface %d subclass and protocol set to %s" % (iface, a.xusb_codes))
+    if a.drop_xusb_descriptor:
+        notes.append("test change: the type 0x21 descriptor of XUSB interface %d left out" % iface)
+    body = b"".join(bytes(d) for g in groups for d in g)
+    head = bytearray(header)
+    total = len(head) + len(body)
+    head[2], head[3] = total & 0xFF, total >> 8
+    return bytes(head) + body
+
+
 def subtype(xinput, xm):
     """XusbFunction.SubType: the profile's xinput.subType, or the XUSB model's default."""
     value = xinput.get("subType", xm["xusbAnswers"]["defaults"].get("subType", "gamepad"))
@@ -356,6 +416,14 @@ def main():
     ap.add_argument("--in-interval", type=int)
     ap.add_argument("--count-bytes", type=int)
     ap.add_argument("--count-sticks", action="store_true")
+    ap.add_argument("--connect-full", action="store_true")
+    ap.add_argument("--bcd-device")
+    ap.add_argument("--serial")
+    ap.add_argument("--ids")
+    ap.add_argument("--device-class")
+    ap.add_argument("--xusb-codes")
+    ap.add_argument("--drop-xusb-descriptor", action="store_true")
+    ap.add_argument("--no-msos", action="store_true")
     a = ap.parse_args()
 
     src = Sources(a.root)
@@ -369,6 +437,8 @@ def main():
     model = model_name = msos = report_desc = None
 
     if cfg.get("deviceDescriptor") and cfg.get("configurationDescriptor"):
+        if a.ids or a.xusb_codes or a.drop_xusb_descriptor or a.no_msos:
+            fail("--ids, --xusb-codes, --drop-xusb-descriptor and --no-msos are for an XUSB function")
         kind = "authored"
         device = bytearray(hexbytes(cfg["deviceDescriptor"]))
         main_cfg = normal_config(hexbytes(cfg["configurationDescriptor"]), "configurationDescriptor")
@@ -414,6 +484,12 @@ def main():
         other = None
         speed = fcfg.get("busSpeed", "full")
         info = xinput.get("information") or {}
+        if a.ids:
+            ids = a.ids.split(":")
+            if len(ids) != 2:
+                fail("--ids takes VVVV:PPPP, not %r" % a.ids)
+            vid, pid = (number("0x" + x, "--ids") for x in ids)
+            notes.append("test change: vendor and product IDs %04X:%04X in place of the profile's" % (vid, pid))
         for fld in fn.get("fields", []):
             value = fld["value"]
             if value in ("vid", "pid"):
@@ -428,8 +504,8 @@ def main():
             target = device if fld["descriptor"] == "device" else main_cfg
             for k in range(VALUE_WIDTHS[value]):
                 target[fld["at"] + k] = (v >> (8 * k)) & 0xFF
-        main_cfg = bytes(main_cfg)
         xusb_iface = next(i["interfaceNumber"] for i in fcfg["interfaces"] if i.get("function") == "xusb")
+        main_cfg = xusb_variant(main_cfg, xusb_iface, a, notes)
         report_spec = fn["report"]
         strings = {int(k): ("text", NEUTRAL.get(int(k), text)) for k, text in fn.get("strings", {}).items()}
         if device[16]:
@@ -441,11 +517,29 @@ def main():
                          "which xusb22.inf matches by hardware ID (XusbFunction.cs, Build)" % presented)
         else:
             msos = fn.get("microsoftOs")
+        if a.no_msos and msos:
+            msos = None
+            notes.append("test change: no Microsoft OS descriptors served")
         vid, pid = presented
         notes.append("XUSB function '%s' of profiles/models/xusb-companion.json" % fn["name"])
     else:
         fail("%s has no authored usbConfiguration and is not an XUSB companion profile. "
              "The derived HID presentation (UsbPresentation.cs) is not written in this script." % rel)
+
+    if a.bcd_device:
+        v = number(a.bcd_device, "--bcd-device")
+        if not 0 <= v <= 0xFFFF:
+            fail("--bcd-device %r is out of range" % a.bcd_device)
+        device[12], device[13] = v & 0xFF, v >> 8
+        notes.append("test change: bcdDevice 0x%04x" % v)
+    if a.device_class:
+        device[4], device[5], device[6] = byte_list(a.device_class, 3, "--device-class")
+        notes.append("test change: device class, subclass and protocol set to %s" % a.device_class)
+    if a.serial:
+        if not device[16]:
+            fail("the device descriptor names no serial string")
+        strings[device[16]] = ("text", a.serial)
+        notes.append("test change: serial string %r in place of the host name" % a.serial)
 
     if speed == "high":
         if other is None:
@@ -455,6 +549,10 @@ def main():
         fs_cfg, hs_cfg = main_cfg, None
     else:
         fail("bus speed %s is not served" % speed)
+    if a.connect_full:
+        if speed != "high":
+            fail("--connect-full is for a high-speed device")
+        notes.append("test change: the device connects at full speed, as on a full-speed port")
     if device[7] != 64:
         notes.append("bMaxPacketSize0 %d served as 64, the packet size of dwc2's control endpoint" % device[7])
         device[7] = 64
@@ -503,6 +601,8 @@ def main():
     lines += ["# note: " + n for n in notes]
     lines.append("identity %04x %04x" % (vid, pid))
     lines.append("speed " + speed)
+    if a.connect_full:
+        lines.append("connect full")
     lines.append("device " + hx(device))
     lines.append("fs-config " + hx(fs_cfg))
     if hs_cfg:

@@ -30,6 +30,13 @@
    endpoint is read and logged in hex. Other IN endpoints are enabled and
    send nothing, so the host's polls of them are answered with NAKs.
 
+   A "connect full" line makes a high-speed device connect at full speed, as
+   it would on a full-speed port: the init call asks for full speed, and dwc2
+   runs the port at the speed the gadget driver asks for
+   (dwc2_gadget_set_speed in drivers/usb/dwc2/gadget.c). The host then gets
+   the full-speed configuration, and the qualifier and the other-speed
+   configuration describe the high-speed one.
+
    Usage: persona UDC FILE
    UDC is the controller's name under /sys/class/udc. dwc2 names its gadget
    after the device, so the name goes in both fields of the init call (the
@@ -92,7 +99,7 @@ struct endpoint {
 /* The persona, as loaded from the file. */
 static uint8_t device[USB_DT_DEVICE_SIZE];
 static struct blob cfg_fs, cfg_hs; /* cfg_hs.n is 0 for a full-speed device */
-static int speed_high;
+static int speed_high, connect_full;
 static struct blob strings[256];
 static struct blob hid_class[MAX_IFACES], hid_report[MAX_IFACES];
 static int report_ids[MAX_IFACES];
@@ -216,6 +223,10 @@ static void load(const char *path)
                 speed_high = 1;
             else if (strcmp(rest, "full"))
                 die("speed is neither full nor high", rest);
+        } else if (!strcmp(key, "connect")) {
+            if (strcmp(rest, "full"))
+                die("connect takes only full", rest);
+            connect_full = 1;
         } else if (!strcmp(key, "device")) {
             struct blob d = hex_blob(rest, MAX_DESC, "device");
             if (d.n != USB_DT_DEVICE_SIZE || d.b[0] != USB_DT_DEVICE_SIZE || d.b[1] != USB_DT_DEVICE)
@@ -348,6 +359,8 @@ static void load(const char *path)
         die("the file lacks a device, a full-speed configuration or an input line", path);
     if (speed_high != (cfg_hs.n > 0))
         die("a high-speed device needs a high-speed configuration, and a full-speed one has none", path);
+    if (connect_full && !speed_high)
+        die("connect full is for a high-speed device", path);
 }
 
 /* ---- the control endpoint ---- */
@@ -951,14 +964,14 @@ int main(int argc, char **argv)
     memset(&init, 0, sizeof init);
     strcpy((char *)init.driver_name, udc);
     strcpy((char *)init.device_name, udc);
-    init.speed = speed_high ? USB_SPEED_HIGH : USB_SPEED_FULL;
+    init.speed = speed_high && !connect_full ? USB_SPEED_HIGH : USB_SPEED_FULL;
     if (ioctl(fd, USB_RAW_IOCTL_INIT, &init) < 0)
         die("init failed", strerror(errno));
     if (ioctl(fd, USB_RAW_IOCTL_RUN, 0) < 0)
         die("run failed", strerror(errno));
-    printf("%.6f start: %s on %s, %04x:%04x, %s speed, %zu-byte reports on 0x%02x, %d feature answers\n", now_s(),
+    printf("%.6f start: %s on %s, %04x:%04x, %s speed%s, %zu-byte reports on 0x%02x, %d feature answers\n", now_s(),
            argv[2], udc, device[8] | device[9] << 8, device[10] | device[11] << 8, speed_high ? "high" : "full",
-           report_len, in_addr, nfeatures);
+           connect_full ? ", connecting at full speed" : "", report_len, in_addr, nfeatures);
 
     while (!stop) {
         ev.e.type = 0;
