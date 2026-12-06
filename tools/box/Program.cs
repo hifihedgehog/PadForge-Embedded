@@ -14,6 +14,10 @@ static class Program
           encode OUTFILE    write, for every identity the box offers and
                             each control of the input pad, which bits of
                             the identity's report the control sets
+          views OUTFILE     write, for every identity the box offers, the
+                            slot type, the picture the page shows for it
+                            and the schematic's layout, as the status
+                            message gives them
           identity PROFILE USBIP STATE [--shim LIBWINSHIM]
                             run HIDMaestro's USB/IP device for PROFILE and
                             serve it on the Unix socket USBIP to the Raw
@@ -49,6 +53,7 @@ static class Program
                 "profiles" when args.Length == 2 && args[1] == "--backends" => Profiles(true),
                 "sweep" when args.Length == 2 => Sweep.Run(args[1]),
                 "encode" when args.Length == 2 => Encode.Run(args[1]),
+                "views" when args.Length == 2 => Box.Views(args[1]),
                 "identity" when args.Length >= 4 => Identity.Run(args[1], args[2], args[3],
                     Option(args, "--shim") ?? Path.Combine(home, "bridge/libwinshim.so")),
                 "feed" when args.Length >= 2 => Feed.Run(args[1], Option(args, "--pad"),

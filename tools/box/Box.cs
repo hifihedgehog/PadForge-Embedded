@@ -191,7 +191,7 @@ sealed class Box
         // (Identity.Run).
         var route = new Route(cable.Hm);
         var probe = Probe.Open(cable, Log);
-        var showing = new Showing(entry, cable, route, probe, Facts(form, route, probe != null));
+        var showing = new Showing(entry, cable, route, probe, Facts(entry, form, route, probe != null));
         Showing? old;
         lock (_requests)
         {
@@ -207,8 +207,11 @@ sealed class Box
     /// pad through its descriptor's buttons, whether it is an XInput pad,
     /// the axis each analog value goes to, the face buttons' targets and
     /// labels (south, east, west and north), the target Misc 1 lands on, the
-    /// controls the identity can light, and how the route feeds it.</summary>
-    static JsonObject Facts(HIDMaestro.HMProfile form, Route route, bool readsButtons)
+    /// controls the identity can light, and how the route feeds it. Then
+    /// PadForge's slot type for the identity (slotType), the picture its pad
+    /// page shows for that slot (View), and the raw surface's layout where
+    /// the slot has one (Schematic).</summary>
+    static JsonObject Facts(Catalog.Entry entry, HIDMaestro.HMProfile form, Route route, bool readsButtons)
     {
         var routes = new JsonArray();
         foreach (var (slot, axis) in route.AxisRoutes())
@@ -227,10 +230,72 @@ sealed class Box
             ["category"] = route.Category.ToString().ToLowerInvariant(),
             ["path"] = route.Path.ToString().ToLowerInvariant(),
             ["packed"] = route.PackedWords,
+            ["slotType"] = route.Category.ToString().ToLowerInvariant(),
+            ["view"] = View(entry, route),
+            ["schematic"] = Schematic(route),
+        };
+    }
+
+    /// <summary>The picture PadForge's pad page shows for the identity's
+    /// slot, in ApplyViewMode's order (PadPage.xaml.cs 869-939): the
+    /// Keyboard + Mouse preview for a Keyboard + Mouse slot, the schematic
+    /// for an Extended slot whose profile has no art of its own (IsExtended,
+    /// lines 834-852, with HMaestroProfileCatalog.HasDedicatedArt), and the
+    /// controller's model for every other slot. PadForge's MIDI and VR slots
+    /// show their own previews. The box offers no MIDI or VR identity yet.
+    /// The GameCube adapter, which PadForge withholds and the box drives by
+    /// name, has no raw surface to draw, so it gets the model view, whose
+    /// art it lacks.</summary>
+    static string View(Catalog.Entry entry, Route route) => route.Category switch
+    {
+        Category.KeyboardMouse => "kbm",
+        Category.Extended when route.HasRawSurface && !Catalog.AssetFolders(entry.Id).Dedicated => "schematic",
+        _ => "model",
+    };
+
+    /// <summary>The raw surface's layout as PadForge's schematic draws it
+    /// (ControllerSchematicView.RebuildLayout, lines 193-263): the slot's
+    /// stick, trigger, hat and button counts as SeedExtendedConfigFromProfile
+    /// seeds them (Route), and the raw axis of each stick's X and Y and each
+    /// trigger (ExtendedSlotConfig.ComputeAxisLayout). Null for a slot with
+    /// no raw surface.</summary>
+    static JsonObject? Schematic(Route route)
+    {
+        if (!route.HasRawSurface) return null;
+        Route.ComputeAxisLayout(route.Sticks, route.Triggers, out int[] x, out int[] y, out int[] trig);
+        static JsonArray Ints(int[] v) => new(v.Select(i => (JsonNode?)i).ToArray());
+        return new JsonObject
+        {
+            ["sticks"] = route.Sticks,
+            ["triggers"] = route.Triggers,
+            ["povs"] = route.Povs,
+            ["buttons"] = route.ButtonCount,
+            ["stickX"] = Ints(x),
+            ["stickY"] = Ints(y),
+            ["trigger"] = Ints(trig),
         };
     }
 
     static JsonArray Strings(IEnumerable<string?> items) => new(items.Select(s => (JsonNode?)s).ToArray());
+
+    /// <summary>The views command: one line per identity the box offers,
+    /// with the slot type, the view, the model view's art and the schematic
+    /// the status message carries for it, built as Present builds
+    /// them.</summary>
+    public static int Views(string outFile)
+    {
+        using var w = new StreamWriter(outFile);
+        w.WriteLine("id\tcable\tslotType\tview\tlayout\tmodel\tschematic");
+        foreach (var entry in Catalog.All)
+        {
+            var cable = Catalog.Find(entry.Cable) ?? entry;
+            var route = new Route(cable.Hm);
+            var (layout, model) = Art(entry, route);
+            var schematic = Schematic(route)?.ToJsonString() ?? "-";
+            w.WriteLine($"{entry.Id}\t{cable.Id}\t{route.Category.ToString().ToLowerInvariant()}\t{View(entry, route)}\t{layout ?? "-"}\t{model ?? "-"}\t{schematic}");
+        }
+        return 0;
+    }
 
     /// <summary>Presents the requests one at a time. Requests that come
     /// while a switch runs collapse to the latest, so the last identity
@@ -489,6 +554,7 @@ sealed class Box
         JsonObject? identity = null;
         if (showing is { Entry: var entry, Cable: var cable })
         {
+            var (layout2D, model3D) = Art(entry, showing.Route);
             identity = new JsonObject
             {
                 ["id"] = entry.Id,
@@ -497,8 +563,8 @@ sealed class Box
                 ["kind"] = entry.Kind,
                 // The IDs the host sees, which are the USB model's.
                 ["vidpid"] = $"{cable.Vid:x4}:{cable.Pid:x4}",
-                ["layout"] = entry.Layout2D,
-                ["model"] = entry.Model3D,
+                ["layout"] = layout2D,
+                ["model"] = model3D,
                 ["connection"] = entry.Connection,
                 ["cable"] = ReferenceEquals(cable, entry) ? null : new JsonObject
                 {
@@ -526,6 +592,24 @@ sealed class Box
                 ["event"] = s.LastEvent,
             },
         }.ToJsonString();
+    }
+
+    /// <summary>The 2D layout and 3D model keys of the identity's model view:
+    /// its own art, else the art PadForge falls back to for its slot type
+    /// (HMaestroProfileCatalog.ResolveAssetFolders, lines 975-982), the
+    /// DualShock 4 for a PlayStation slot and the Xbox 360 pad for an Xbox
+    /// slot. An Extended slot without art of its own shows the schematic
+    /// instead (View), so it gets no fallback. The model key is null where
+    /// there is no mesh (Catalog.ModelKey).</summary>
+    static (string? Layout, string? Model) Art(Catalog.Entry entry, Route route)
+    {
+        if (Catalog.AssetFolders(entry.Id).Dedicated) return (entry.Layout2D, entry.Model3D);
+        return route.Category switch
+        {
+            Category.PlayStation => (Catalog.LayoutKey("DS4"), Catalog.ModelKey("DS4")),
+            Category.Xbox => (Catalog.LayoutKey("XBOX360"), Catalog.ModelKey("XBOX360")),
+            _ => (null, null),
+        };
     }
 
     string LogsJson()
@@ -689,9 +773,35 @@ sealed class Box
         }
         var o = Pose("output", lit, lx, ly, rx, ry, lt, rt);
         o["hid"] = hid;
+        if (showing is { Route.HasRawSurface: true })
+            o["raw"] = Raw(showing.Route, p);
         o["motors"] = new JsonArray(Round(st.Large / 65535.0), Round(st.Small / 65535.0),
             Round(st.LeftTrigger / 65535.0), Round(st.RightTrigger / 65535.0));
         return o;
+    }
+
+    /// <summary>The slot's raw surface for a reading, as PadForge's schematic
+    /// reads RawHidOutputSnapshot (ControllerSchematicView.xaml.cs 837-913):
+    /// the eight axes as signed 16-bit values, hat 0 in hundredths of a
+    /// degree or -1 when centered, and the held buttons counted from
+    /// 0.</summary>
+    static JsonObject Raw(Route route, in PadInput p)
+    {
+        var raw = new RawSurface();
+        route.Evaluate(p, raw);
+        var axes = new JsonArray();
+        foreach (short a in raw.Axes) axes.Add((int)a);
+        var buttons = new JsonArray();
+        for (int i = 0; i < route.ButtonCount; i++)
+            if (raw.Button(i)) buttons.Add(i);
+        var povs = new JsonArray();
+        if (route.Povs > 0) povs.Add(raw.Pov);
+        return new JsonObject
+        {
+            ["axes"] = axes,
+            ["povs"] = povs,
+            ["buttons"] = buttons,
+        };
     }
 
     /// <summary>The pose as PadForge's picture page reads it (DisplayPose.

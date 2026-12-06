@@ -375,6 +375,10 @@ sealed class Route
     public RoutePath Path { get; }
     public Wires.Family Wire { get; }
 
+    /// <summary>True when the route fills a raw surface, as PadForge's
+    /// Nintendo and Extended slots do: the raw and packed paths.</summary>
+    public bool HasRawSurface => Path is RoutePath.Raw or RoutePath.Packed;
+
     /// <summary>The raw surface's counts, as PadForge's
     /// SeedExtendedConfigFromProfile seeds them (PadViewModel.cs 531-588)
     /// and ExtendedSlotConfig clamps them. Zero on a gamepad slot.</summary>
@@ -780,8 +784,12 @@ sealed class Route
         return mask;
     }
 
-    /// <summary>ExtendedSlotConfig.ComputeAxisLayout.</summary>
-    static void ComputeAxisLayout(int sticks, int triggers, out int[] x, out int[] y, out int[] trig)
+    /// <summary>ExtendedSlotConfig.ComputeAxisLayout (ExtendedSlotConfig.cs
+    /// 187-210): the raw axis of each stick's X and Y and of each trigger.
+    /// Sticks and triggers interleave as X, Y, trigger while both last, then
+    /// the remaining sticks take pairs and the remaining triggers one axis
+    /// each.</summary>
+    public static void ComputeAxisLayout(int sticks, int triggers, out int[] x, out int[] y, out int[] trig)
     {
         x = new int[sticks];
         y = new int[sticks];
