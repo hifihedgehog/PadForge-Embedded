@@ -16,8 +16,12 @@
 # WORKDIR/out/web beside the box's own page (web/), and the 2D controller
 # art, which goes to WORKDIR/assets/img/2DModels for the Pi's ~/assets/img.
 # The mouse and VR drawings stay out: the box draws controllers only.
+#
+# BOX_WEB, when set, names another folder to take the box's page from in
+# place of web/, such as a copy of the page taken at a known state.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
+webdir="${BOX_WEB:-$here/web}"
 clone="$1"
 commit="$(git -C "$clone" rev-parse --short=9 "$2")"
 pfclone="$3"
@@ -51,7 +55,7 @@ dotnet build "$here/BoxBridge.csproj" -c Release -nologo -v q -p:HMCoreDll="$dll
 
 rm -rf "$out/web"
 mkdir -p "$out/web/css" "$out/web/js"
-cp -r "$here/web/." "$out/web/"
+cp -r "$webdir/." "$out/web/"
 cp "$pf/PadForge.App/WebAssets/css/padforge.css" "$pf/PadForge.App/WebAssets/css/layout_view.css" "$out/web/css/"
 cp "$pf/PadForge.App/WebAssets/js/layout_view.js" "$out/web/js/"
 
