@@ -111,10 +111,15 @@ static class Catalog
     /// DualShock 3 drawing PadForge's own pad page uses.</summary>
     public static string LayoutKey(string folder2D) => folder2D.ToLowerInvariant();
 
-    static readonly string[] s_models = { "DS3", "DS4", "DualSense", "DualSenseEdge", "XboxSeries", "Switch2Pro" };
+    static readonly string[] s_models =
+    {
+        "DS3", "DS4", "DualSense", "DualSenseEdge", "XboxSeries", "Switch2Pro",
+        "XBOX360", "SteamDeck", "SteamController", "SteamController2",
+    };
 
     /// <summary>The 3D model key for an asset folder, or null for a folder
-    /// without packed meshes.</summary>
+    /// pack3d.py makes no bundle for. Every folder PadForge's
+    /// ResolveAssetFolders names has one.</summary>
     public static string? ModelKey(string folder3D) =>
         Array.Exists(s_models, m => m == folder3D) ? folder3D.ToLowerInvariant() : null;
 
@@ -124,7 +129,7 @@ static class Catalog
     /// the Series controller's (0x0b12 on USB, 0x0b13 on Bluetooth).</summary>
     public static (string? Layout2D, string? Model3D, bool Nintendo) InputArt(int sdlType, ushort vid, ushort pid) => sdlType switch
     {
-        2 => ("xbox360", null, false),
+        2 => ("xbox360", "xbox360", false),
         3 when pid is 0x0b12 or 0x0b13 => ("xboxseries", "xboxseries", false),
         3 => ("xboxone", "xboxseries", false),
         4 => ("ds3", "ds3", false),

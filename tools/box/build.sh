@@ -67,16 +67,22 @@ rm -rf "$art"
 mkdir -p "$art"
 cp -r "$pf/PadForge.App/2DModels/." "$art/"
 
-# Six of PadForge's 3D models, one plain colorway each, packed into the
-# bundles the page draws (pack3d.py). Only these folders leave the PadForge
-# clone. The bundles are made again when the PadForge commit or the packer
-# changes.
+# PadForge's 3D models, one plain colorway each, packed into the bundles the
+# page draws (pack3d.py). The DualShock 3 and 4, DualSense, DualSense Edge,
+# Xbox Series and Switch 2 Pro models come under CGTrader's Royalty Free
+# license. The Xbox 360, Steam Deck and both Steam Controller models carry
+# CC BY-NC-SA 4.0. Only these folders leave the PadForge clone, and a
+# folder already taken is not taken again. The bundles are made again when
+# the PadForge commit or the packer changes.
 models="$work/pf3d-$pfcommit"
-if [ ! -d "$models" ]; then
+missing=()
+for f in DS3 DS4/JetBlack DualSense/White DualSenseEdge/Edge XboxSeries/Carbon Switch2Pro \
+    XBOX360 SteamDeck SteamController SteamController2; do
+    [ -d "$models/PadForge.App/3DModels/$f" ] || missing+=("PadForge.App/3DModels/$f")
+done
+if [ ${#missing[@]} -gt 0 ]; then
     mkdir -p "$models"
-    git -C "$pfclone" archive "$pfcommit" PadForge.App/3DModels/DS3 PadForge.App/3DModels/DS4/JetBlack \
-        PadForge.App/3DModels/DualSense/White PadForge.App/3DModels/DualSenseEdge/Edge \
-        PadForge.App/3DModels/XboxSeries/Carbon PadForge.App/3DModels/Switch2Pro | tar -x -C "$models"
+    git -C "$pfclone" archive "$pfcommit" "${missing[@]}" | tar -x -C "$models"
 fi
 stamp="packed-$pfcommit-$(sha1sum "$here/pack3d.py" | cut -c1-12)"
 if [ ! -f "$work/assets/models/$stamp" ]; then
