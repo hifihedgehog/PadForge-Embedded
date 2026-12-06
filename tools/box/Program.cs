@@ -4,6 +4,10 @@ static class Program
 {
     const string Usage = """
         Usage: BoxBridge COMMAND [options]
+          profiles [--backends]
+                            print the ID of every catalog profile, one a
+                            line. --backends adds whether HIDMaestro deploys
+                            it at all and on its UMDF2 and USB/IP backends
           sweep OUTFILE     run every catalog profile through presentation,
                             descriptors, feature table, encoder and report,
                             and write one line per profile to OUTFILE
@@ -29,6 +33,8 @@ static class Program
         {
             return args[0] switch
             {
+                "profiles" when args.Length == 1 => Profiles(false),
+                "profiles" when args.Length == 2 && args[1] == "--backends" => Profiles(true),
                 "sweep" when args.Length == 2 => Sweep.Run(args[1]),
                 "identity" when args.Length >= 4 => Identity.Run(args[1], args[2], args[3],
                     Option(args, "--shim") ?? Path.Combine(home, "bridge/libwinshim.so")),
@@ -42,6 +48,21 @@ static class Program
             Console.Error.WriteLine(e);
             return 1;
         }
+    }
+
+    // With --backends, each line also carries HIDMaestro's own answers:
+    // whether the profile is deployable at all (HMProfile.IsDeployable) and
+    // whether its UMDF2 and USB/IP backends take it
+    // (HMProfile.SupportsBackend), tab-separated.
+    static int Profiles(bool backends)
+    {
+        foreach (var p in HIDMaestro.Internal.ProfileDatabase.LoadEmbedded().All)
+        {
+            if (!backends) { Console.WriteLine(p.Id); continue; }
+            var hm = new HIDMaestro.HMProfile(p);
+            Console.WriteLine($"{p.Id}\tdeployable={hm.IsDeployable}\tumdf2={hm.SupportsBackend(HIDMaestro.HMBackend.Umdf2)}\tusbip={hm.SupportsBackend(HIDMaestro.HMBackend.Usbip)}");
+        }
+        return 0;
     }
 
     static string? Option(string[] args, string name)

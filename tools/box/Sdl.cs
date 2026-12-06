@@ -79,6 +79,9 @@ static class Sdl
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
     public static extern bool SDL_RumbleGamepad(IntPtr gamepad, ushort low, ushort high, uint durationMs);
 
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
+    public static extern bool SDL_RumbleGamepadTriggers(IntPtr gamepad, ushort left, ushort right, uint durationMs);
+
     [DllImport(Lib)]
     static extern IntPtr SDL_GetError();
 

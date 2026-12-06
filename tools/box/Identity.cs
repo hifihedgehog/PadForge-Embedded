@@ -21,7 +21,8 @@ namespace BoxBridge;
 /// The parts are built as UsbipBackend.CreateDevice and HMContext.CreateAtSlot
 /// build a USB/IP controller (UsbipBackend.cs 30-98, HMContext.cs 864-881):
 /// the device from the profile's USB/IP form (HMProfile.FormOn), a handle on
-/// it, and the controller from the profile and that form. The attach through
+/// it, the controller from the profile and that form, and the start of the
+/// protocol the controller runs for a derived device. The attach through
 /// Windows' host controller and the owner and registry records are left out,
 /// since no Windows host is here.
 ///
@@ -36,7 +37,8 @@ namespace BoxBridge;
 /// The state comes from a Unix datagram socket, one reading of the input pad
 /// per datagram (PadWire), mapped by PadForge's rules (StateMapper). The
 /// motors the host sets go back to the latest sender as 'R' and two
-/// little-endian 16-bit speeds, large then small (RumbleDecoder).</summary>
+/// little-endian 16-bit speeds, large then small, and the trigger motors as
+/// 'T', left then right (RumbleDecoder).</summary>
 static class Identity
 {
     const BindingFlags Inst = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
@@ -53,7 +55,14 @@ static class Identity
 
         var server = (UsbipServer)(Activator.CreateInstance(typeof(UsbipServer), nonPublic: true)
             ?? throw new MissingMethodException("UsbipServer's constructor changed."));
-        var device = new UsbipEmulatedDevice(presented.Inner, Index, null);
+        // The board's own identity key. Without a key HIDMaestro derives the
+        // identity from the index, so the device would carry the serial
+        // PadForge's controller at the same slot carries on the PC it plugs
+        // into. A keyed identity gets its own synthetic serial and its own
+        // variant of a captured one (DeviceIdentity.ForKey, SerialVariant),
+        // as a second real unit has.
+        string key = "board:" + Environment.MachineName;
+        var device = new UsbipEmulatedDevice(presented.Inner, Index, DeviceIdentity.ForKey(key, Index));
         server.Register(device);
         var handle = new UsbipBackendHandle(server, device);
         var ctor = typeof(HMController).GetConstructor(Inst, new[]
@@ -62,11 +71,19 @@ static class Identity
             typeof(HMProfile),
         }) ?? throw new MissingMethodException("HMController's private constructor changed.");
         var context = (HMContext)RuntimeHelpers.GetUninitializedObject(typeof(HMContext));
-        var controller = (HMController)ctor.Invoke(new object?[] { context, Index, hm, null, handle, null, presented });
+        var controller = (HMController)ctor.Invoke(new object?[] { context, Index, hm, null, handle, key, presented });
+        // A protocol the controller runs for a derived device, as a Switch
+        // Pro Controller's on USB, starts here, as CreateUsbipController
+        // starts it once the controller is built (HMContext.cs 1083-1090).
+        // The start begins the protocol's clock, which sends its reports
+        // once the host has spoken the protocol. Without it the device
+        // answers commands and never sends input.
+        controller.StartProtocol();
 
         var d = device.Descriptors;
         Console.WriteLine($"profile {profile.Id}: {device.Presentation.Kind}, form {(ReferenceEquals(presented, hm) ? "-" : presented.Inner.Id)}, " +
-                          $"{d.VendorId:x4}:{d.ProductId:x4}, {(d.Speed == UsbipProtocol.SpeedHigh ? "high" : "full")} speed, bus id {device.BusId}");
+                          $"{d.VendorId:x4}:{d.ProductId:x4}, {(d.Speed == UsbipProtocol.SpeedHigh ? "high" : "full")} speed, bus id {device.BusId}, " +
+                          $"serial {d.SerialString ?? "none"}");
 
         using var state = new Socket(AddressFamily.Unix, SocketType.Dgram, ProtocolType.Unspecified);
         File.Delete(statePath);
@@ -74,6 +91,7 @@ static class Identity
         var feed = new Feeder(controller, new StateMapper(hm), state);
         var rumble = new RumbleDecoder(profile);
         rumble.Motors += feed.SendMotors;
+        rumble.Triggers += feed.SendTriggers;
         controller.OutputDecoded += (_, e) => rumble.OnDecoded(e);
         controller.OutputReceived += (_, packet) =>
         {
@@ -246,16 +264,22 @@ static class Identity
             }
         }
 
-        public void SendMotors(ushort large, ushort small)
+        public void SendMotors(ushort large, ushort small) => Send('R', "motors", large, small);
+
+        public void SendTriggers(ushort left, ushort right) => Send('T', "trigger motors", left, right);
+
+        /// <summary>One motor message: the kind, 'R' for the motors or 'T'
+        /// for the trigger motors, then two little-endian 16-bit speeds.</summary>
+        void Send(char kind, string what, ushort a, ushort b)
         {
             UnixDomainSocketEndPoint? peer;
             lock (_peerLock) peer = _peer;
-            Console.WriteLine($"{Now:F3} motors {large:x4} {small:x4}");
+            Console.WriteLine($"{Now:F3} {what} {a:x4} {b:x4}");
             if (peer == null) return;
             Span<byte> m = stackalloc byte[5];
-            m[0] = (byte)'R';
-            BinaryPrimitives.WriteUInt16LittleEndian(m[1..], large);
-            BinaryPrimitives.WriteUInt16LittleEndian(m[3..], small);
+            m[0] = (byte)kind;
+            BinaryPrimitives.WriteUInt16LittleEndian(m[1..], a);
+            BinaryPrimitives.WriteUInt16LittleEndian(m[3..], b);
             try { _socket.SendTo(m, SocketFlags.None, peer); }
             catch (SocketException) { }
         }

@@ -8,8 +8,9 @@ namespace BoxBridge;
 /// <summary>Reads the controller plugged into the board through the SDL fork
 /// and sends each new reading to the identity's state socket (Identity.cs),
 /// one PadWire datagram per reading. The motor speeds the identity sends
-/// back go to the controller through SDL_RumbleGamepad, with no end time:
-/// the fork keeps a rumble with a duration of 0 running until the next call
+/// back go to the controller through SDL_RumbleGamepad, and the trigger
+/// motor speeds through SDL_RumbleGamepadTriggers, with no end time: the
+/// fork keeps a rumble with a duration of 0 running until the next call
 /// (SDL_joystick.c, SDL_RumbleJoystick), as XInput keeps a vibration.
 ///
 /// The reading is polled each millisecond. A reading goes out when it
@@ -114,13 +115,16 @@ static class Feed
             while (sock.Available > 0)
             {
                 int n = sock.Receive(inbox);
-                if (n == 5 && inbox[0] == (byte)'R')
+                if (n == 5 && inbox[0] is (byte)'R' or (byte)'T')
                 {
-                    ushort large = BinaryPrimitives.ReadUInt16LittleEndian(inbox.AsSpan(1));
-                    ushort small = BinaryPrimitives.ReadUInt16LittleEndian(inbox.AsSpan(3));
+                    ushort a = BinaryPrimitives.ReadUInt16LittleEndian(inbox.AsSpan(1));
+                    ushort b = BinaryPrimitives.ReadUInt16LittleEndian(inbox.AsSpan(3));
+                    bool body = inbox[0] == (byte)'R';
                     motors++;
-                    bool ok = pad != IntPtr.Zero && Sdl.SDL_RumbleGamepad(pad, large, small, 0);
-                    Console.WriteLine($"{now / 1000.0:F3} motors {large:x4} {small:x4}{(ok ? "" : pad == IntPtr.Zero ? ", no controller" : ", rumble failed: " + Sdl.Error)}");
+                    bool ok = pad != IntPtr.Zero
+                              && (body ? Sdl.SDL_RumbleGamepad(pad, a, b, 0) : Sdl.SDL_RumbleGamepadTriggers(pad, a, b, 0));
+                    Console.WriteLine($"{now / 1000.0:F3} {(body ? "motors" : "trigger motors")} {a:x4} {b:x4}" +
+                                      $"{(ok ? "" : pad == IntPtr.Zero ? ", no controller" : ", rumble failed: " + Sdl.Error)}");
                 }
             }
             Thread.Sleep(1);
