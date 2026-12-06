@@ -1,0 +1,19 @@
+# The box on the board: reads the controller, presents the chosen
+# identity on the USB port and serves the page on port 8080. box-install.sh
+# installs it. The box stops its own children on SIGTERM, so only the main
+# process gets that signal, and whatever is left after it exits is killed.
+[Unit]
+Description=PadForge box
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=padforge
+ExecStart=/home/padforge/.dotnet/dotnet /home/padforge/bridge/BoxBridge.dll box
+Restart=on-failure
+RestartSec=3
+KillMode=mixed
+TimeoutStopSec=40
+
+[Install]
+WantedBy=multi-user.target

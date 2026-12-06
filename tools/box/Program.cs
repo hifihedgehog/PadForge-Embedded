@@ -23,6 +23,15 @@ static class Program
                             socket. --pad picks the first gamepad whose name
                             holds TEXT. LIBSDL3 defaults to
                             ~/build/sdl/libSDL3.so
+          box [--port N] [--pad TEXT] [--sdl LIBSDL3] [--web DIR]
+              [--assets DIR] [--state FILE] [--logs DIR]
+              [--gadget SCRIPT] [--trace FILE]
+                            run the box in one process: read the controller,
+                            present the chosen identity on the board's USB
+                            port, and serve the page that picks the identity
+                            and shows both controllers live, on port N
+                            (8080). The address and its access code are
+                            printed at start
         """;
 
     static int Main(string[] args)
@@ -40,6 +49,7 @@ static class Program
                     Option(args, "--shim") ?? Path.Combine(home, "bridge/libwinshim.so")),
                 "feed" when args.Length >= 2 => Feed.Run(args[1], Option(args, "--pad"),
                     Option(args, "--sdl") ?? Path.Combine(home, "build/sdl/libSDL3.so")),
+                "box" => Box.Run(args, home),
                 _ => Fail(Usage),
             };
         }

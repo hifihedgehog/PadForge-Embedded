@@ -119,6 +119,19 @@ sealed class StateMapper
                 _axes[axis] = axis == _lt || axis == _rt || axis == _ltField || axis == _rtField ? 0f : 0.5f;
     }
 
+    /// <summary>Where each of the reading's analog values goes: the axis the
+    /// encoder writes it to, by the slot's short name (lx, ly, rx, ry, lt,
+    /// rt). A trigger written to its own trigger field as well appears
+    /// twice. A slot that goes nowhere is left out.</summary>
+    public IReadOnlyList<(string Slot, HMAxis Axis)> Routes()
+    {
+        var routes = new List<(string, HMAxis)>();
+        foreach (var (slot, axis) in new[] { ("lx", _lx), ("ly", _ly), ("rx", _rx), ("ry", _ry),
+                     ("lt", _lt), ("rt", _rt), ("lt", _ltField), ("rt", _rtField) })
+            if (axis != HMAxis.None) routes.Add((slot, axis));
+        return routes;
+    }
+
     bool HeldByStick(HMAxis axis)
     {
         if (axis == HMAxis.None) return false;
@@ -151,7 +164,7 @@ sealed class StateMapper
     }
 
     /// <summary>PadForge's MapButtons (lines 2204-2240), from SDL's buttons.</summary>
-    static HMButton Buttons(in PadInput p)
+    internal static HMButton Buttons(in PadInput p)
     {
         uint b = p.Buttons;
         bool On(int button) => (b & (1u << button)) != 0;

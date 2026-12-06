@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>PadForge</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="/css/padforge.css">
+    <link rel="stylesheet" href="/css/layout_view.css">
+    <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header class="pf-bar">
+    <span class="pf-title">PadForge</span>
+    <span class="seg" role="group" aria-label="Drawing">
+        <button type="button" class="pf-chip" id="mode-2d">2D</button>
+        <button type="button" class="pf-chip" id="mode-3d">3D</button>
+    </span>
+    <button type="button" class="pf-chip" id="logs-button">Logs</button>
+    <span class="pf-status" id="link">Offline</span>
+</header>
+<div id="body">
+    <aside id="side">
+        <div class="side-head">
+            <input id="search" type="search" placeholder="Search identities" autocomplete="off" spellcheck="false" aria-label="Search identities">
+            <select id="kind" aria-label="Kind"><option value="">All kinds</option></select>
+        </div>
+        <div id="list" aria-label="Identities"></div>
+        <div class="side-foot"><span id="count"></span><a href="/notices.html" target="_blank" rel="noopener">Notices</a></div>
+    </aside>
+    <main id="main">
+        <section class="card" id="strip">
+            <div class="cell">
+                <div class="k">Host</div>
+                <div class="v"><span class="dot" id="host-dot"></span><span id="host-state">Off</span></div>
+                <div class="s" id="host-sub"></div>
+            </div>
+            <div class="cell">
+                <div class="k">Identity</div>
+                <div class="v"><span class="dot" id="id-dot"></span><span id="id-state">Stopped</span></div>
+                <div class="s" id="id-sub"></div>
+            </div>
+            <div class="cell">
+                <div class="k">Reports</div>
+                <div class="v" id="rate">0</div>
+                <div class="s">a second to the host</div>
+            </div>
+            <div class="cell">
+                <div class="k">Last event</div>
+                <div class="s ev" id="event">None yet.</div>
+            </div>
+        </section>
+        <div id="views">
+            <section class="card view" id="view-in">
+                <div class="view-head">
+                    <div class="k">Plugged into the box</div>
+                    <div class="view-name" id="in-name">No controller</div>
+                    <div class="view-sub" id="in-sub"></div>
+                </div>
+                <div class="stage" id="in-stage"></div>
+                <div class="note" id="in-note"></div>
+                <div class="readout">
+                    <div class="meters">
+                        <span class="meter"><span class="dial" id="in-ls"><i></i></span><span class="ml">Left stick</span></span>
+                        <span class="meter"><span class="dial" id="in-rs"><i></i></span><span class="ml">Right stick</span></span>
+                        <span class="meter"><span class="ml">LT</span><span class="bar" id="in-lt"><i></i></span></span>
+                        <span class="meter"><span class="ml">RT</span><span class="bar" id="in-rt"><i></i></span></span>
+                    </div>
+                    <div class="chips" id="in-lit"></div>
+                </div>
+            </section>
+            <section class="card view" id="view-out">
+                <div class="view-head">
+                    <div class="k">The host sees</div>
+                    <div class="view-name" id="out-name">No identity</div>
+                    <div class="view-sub" id="out-sub"></div>
+                    <div class="view-sub" id="out-cable" hidden></div>
+                </div>
+                <div class="stage" id="out-stage"></div>
+                <div class="note" id="out-note"></div>
+                <div class="veil" id="out-veil" hidden></div>
+                <div class="readout">
+                    <div class="meters">
+                        <span class="meter"><span class="dial" id="out-ls"><i></i></span><span class="ml">Left stick</span></span>
+                        <span class="meter"><span class="dial" id="out-rs"><i></i></span><span class="ml">Right stick</span></span>
+                        <span class="meter"><span class="ml">LT</span><span class="bar" id="out-lt"><i></i></span></span>
+                        <span class="meter"><span class="ml">RT</span><span class="bar" id="out-rt"><i></i></span></span>
+                    </div>
+                    <div class="chips" id="out-lit"></div>
+                    <div class="motors" id="out-motors">
+                        <span class="ml">Rumble from the host</span>
+                        <span class="meter"><span class="ml">Large</span><span class="bar cold"><i></i></span></span>
+                        <span class="meter"><span class="ml">Small</span><span class="bar cold"><i></i></span></span>
+                        <span class="meter"><span class="ml">LT</span><span class="bar cold"><i></i></span></span>
+                        <span class="meter"><span class="ml">RT</span><span class="bar cold"><i></i></span></span>
+                    </div>
+                    <div class="hid" id="out-hid" hidden>
+                        <span class="ml">Buttons the host reads</span>
+                        <span class="grid" id="out-hid-grid"></span>
+                    </div>
+                    <div class="routes" id="out-routes"></div>
+                </div>
+            </section>
+        </div>
+        <section class="card" id="logs" hidden>
+            <div class="logs-head">
+                <span class="k" id="logs-title">Logs</span>
+                <button type="button" class="pf-chip" id="logs-refresh">Refresh</button>
+                <button type="button" class="pf-chip" id="logs-close">Close</button>
+            </div>
+            <div class="logs-body">
+                <div><div class="k">Identity</div><pre id="log-identity"></pre></div>
+                <div><div class="k">Gadget bridge</div><pre id="log-gadget"></pre></div>
+            </div>
+        </section>
+    </main>
+</div>
+<div id="toast" hidden></div>
+<script src="/js/layout_view.js"></script>
+<script src="/viewer3d.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>

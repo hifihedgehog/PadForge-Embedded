@@ -1,0 +1,226 @@
+using System.Buffers.Binary;
+using System.Diagnostics;
+using System.Net.Sockets;
+
+namespace BoxBridge;
+
+/// <summary>Reads the controller plugged into the board through the SDL
+/// fork and sends each new reading to the identity's state socket
+/// (Identity.cs), one PadWire datagram per reading. The motor speeds the
+/// identity sends back go to the controller through SDL_RumbleGamepad, and
+/// the trigger motor speeds through SDL_RumbleGamepadTriggers, with no end
+/// time: the fork keeps a rumble with a duration of 0 running until the next
+/// call (SDL_joystick.c, SDL_RumbleJoystick), as XInput keeps a vibration.
+///
+/// The reading is polled each millisecond. A reading goes out when it
+/// changes, and again each second, so an identity started later gets the
+/// state. Every SDL call is made on the thread that runs <see cref="Run"/>,
+/// and other threads see the pad through <see cref="Snapshot"/>.</summary>
+sealed class PadReader
+{
+    /// <summary>The controller SDL opened: its name, IDs and SDL gamepad
+    /// type (SDL_GamepadType, SDL3/SDL_gamepad.h).</summary>
+    public sealed record PadInfo(string Name, ushort Vendor, ushort Product, int Type);
+
+    /// <summary>What the reader has now: the open controller, or null, its
+    /// latest reading, a count that grows with every reading taken, and the
+    /// motor and trigger motor speeds last applied.</summary>
+    public readonly record struct State(PadInfo? Pad, PadInput Reading, long Sequence,
+        ushort Large, ushort Small, ushort LeftTrigger, ushort RightTrigger);
+
+    readonly string _statePath;
+    readonly string? _padText;
+    readonly string _sdlPath;
+    readonly TextWriter _log;
+    readonly bool _verbose;
+    readonly object _lock = new();
+    State _state;
+    volatile bool _stop;
+    int _zero;
+    Thread? _thread;
+
+    /// <summary>With <paramref name="verbose"/> the log gets a line for each
+    /// change, 20 a second at most, and one for each motor setting. Without
+    /// it, only the controller coming and going and the motors stopping.</summary>
+    public PadReader(string statePath, string? padText, string sdlPath, TextWriter log, bool verbose = true)
+    {
+        _statePath = statePath;
+        _padText = padText;
+        _sdlPath = sdlPath;
+        _log = log;
+        _verbose = verbose;
+    }
+
+    public State Snapshot()
+    {
+        lock (_lock) return _state;
+    }
+
+    /// <summary>Runs the reader on a thread of its own.</summary>
+    public void Start()
+    {
+        _thread = new Thread(Run) { IsBackground = true, Name = "pad" };
+        _thread.Start();
+    }
+
+    /// <summary>Ends <see cref="Run"/>, which stops the motors on its way
+    /// out, and waits up to two seconds for it.</summary>
+    public void Stop()
+    {
+        _stop = true;
+        _thread?.Join(2000);
+    }
+
+    /// <summary>Asks the reader to stop the motors and the trigger motors,
+    /// as when the identity that set them goes away.</summary>
+    public void StopMotors() => Interlocked.Exchange(ref _zero, 1);
+
+    void Line(string text)
+    {
+        lock (_log) _log.WriteLine(text);
+    }
+
+    public void Run()
+    {
+        Sdl.Load(_sdlPath);
+        if (!Sdl.SDL_Init(Sdl.INIT_GAMEPAD)) throw new InvalidOperationException("SDL_Init: " + Sdl.Error);
+
+        using var sock = new Socket(AddressFamily.Unix, SocketType.Dgram, ProtocolType.Unspecified);
+        string mine = _statePath + ".feed";
+        File.Delete(mine);
+        sock.Bind(new UnixDomainSocketEndPoint(mine));
+        sock.Blocking = false;
+        var peer = new UnixDomainSocketEndPoint(_statePath);
+
+        IntPtr pad = IntPtr.Zero;
+        PadInfo? info = null;
+        bool xbox = false;
+        var wire = new byte[PadWire.Size];
+        var inbox = new byte[256];
+        PadInput before = default;
+        bool haveReading = false, sendFailed = false;
+        string? lastSeen = null;
+        long lastSend = 0, lastLook = 0, lastLine = 0, sequence = 0;
+        int sent = 0, changes = 0, motors = 0;
+        ushort large = 0, small = 0, left = 0, right = 0;
+        var clock = Stopwatch.StartNew();
+
+        while (!_stop)
+        {
+            Sdl.SDL_PumpEvents();
+            long now = clock.ElapsedMilliseconds;
+            if (pad != IntPtr.Zero && !Sdl.SDL_GamepadConnected(pad))
+            {
+                Line($"{now / 1000.0:F3} the controller went away");
+                Sdl.SDL_CloseGamepad(pad);
+                pad = IntPtr.Zero;
+                info = null;
+                large = small = left = right = 0;
+            }
+            if (pad == IntPtr.Zero && now - lastLook >= 500)
+            {
+                lastLook = now;
+                var ids = Sdl.Gamepads();
+                foreach (uint id in ids)
+                {
+                    string name = Sdl.Describe(id);
+                    if (_padText != null && !name.Contains(_padText, StringComparison.OrdinalIgnoreCase)) continue;
+                    pad = Sdl.SDL_OpenGamepad(id);
+                    if (pad == IntPtr.Zero) continue;
+                    int type = Sdl.SDL_GetGamepadType(pad);
+                    xbox = type is Sdl.TypeXbox360 or Sdl.TypeXboxOne;
+                    info = new PadInfo(Sdl.Text(Sdl.SDL_GetGamepadName(pad)), Sdl.SDL_GetGamepadVendor(pad),
+                        Sdl.SDL_GetGamepadProduct(pad), type);
+                    Line($"{now / 1000.0:F3} reading {name}, {info.Vendor:x4}:{info.Product:x4}, SDL type {type}");
+                    haveReading = false;
+                    break;
+                }
+                string seen = string.Join("; ", ids.Select(Sdl.Describe));
+                if (pad == IntPtr.Zero && seen != lastSeen)
+                {
+                    Line($"{now / 1000.0:F3} no gamepad matches. SDL has {(ids.Length == 0 ? "none" : seen)}");
+                    lastSeen = seen;
+                }
+            }
+
+            PadInput reading = pad != IntPtr.Zero ? Sdl.Read(pad, xbox) : default;
+            bool changed = !haveReading || !Same(reading, before);
+            if (changed || now - lastSend >= 1000)
+            {
+                if (changed)
+                {
+                    if (haveReading) changes++;
+                    if (_verbose && now - lastLine >= 50)
+                    {
+                        lastLine = now;
+                        Line($"{now / 1000.0:F3} buttons {reading.Buttons:x7} sticks {reading.LeftX} {reading.LeftY} " +
+                             $"{reading.RightX} {reading.RightY} triggers {reading.LeftTrigger} {reading.RightTrigger}");
+                    }
+                    before = reading;
+                    haveReading = true;
+                    sequence++;
+                }
+                PadWire.Write(reading, wire);
+                try
+                {
+                    sock.SendTo(wire, peer);
+                    sent++;
+                    if (sendFailed) Line($"{now / 1000.0:F3} the identity takes readings again");
+                    sendFailed = false;
+                }
+                catch (SocketException e)
+                {
+                    if (!sendFailed) Line($"{now / 1000.0:F3} the identity is not taking readings: {e.SocketErrorCode}");
+                    sendFailed = true;
+                }
+                lastSend = now;
+            }
+
+            while (sock.Available > 0)
+            {
+                int n = sock.Receive(inbox);
+                if (n == 5 && inbox[0] is (byte)'R' or (byte)'T')
+                {
+                    ushort a = BinaryPrimitives.ReadUInt16LittleEndian(inbox.AsSpan(1));
+                    ushort b = BinaryPrimitives.ReadUInt16LittleEndian(inbox.AsSpan(3));
+                    bool body = inbox[0] == (byte)'R';
+                    motors++;
+                    bool ok = pad != IntPtr.Zero
+                              && (body ? Sdl.SDL_RumbleGamepad(pad, a, b, 0) : Sdl.SDL_RumbleGamepadTriggers(pad, a, b, 0));
+                    if (body) { large = a; small = b; }
+                    else { left = a; right = b; }
+                    if (_verbose || (!ok && pad != IntPtr.Zero))
+                        Line($"{now / 1000.0:F3} {(body ? "motors" : "trigger motors")} {a:x4} {b:x4}" +
+                             $"{(ok ? "" : pad == IntPtr.Zero ? ", no controller" : ", rumble failed: " + Sdl.Error)}");
+                }
+            }
+
+            if (Interlocked.Exchange(ref _zero, 0) != 0 && (large | small | left | right) != 0)
+            {
+                if (pad != IntPtr.Zero)
+                {
+                    Sdl.SDL_RumbleGamepad(pad, 0, 0, 0);
+                    Sdl.SDL_RumbleGamepadTriggers(pad, 0, 0, 0);
+                }
+                large = small = left = right = 0;
+                Line($"{now / 1000.0:F3} motors stopped: the identity or the host went away");
+            }
+
+            lock (_lock) _state = new State(info, reading, sequence, large, small, left, right);
+            Thread.Sleep(1);
+        }
+        Line($"stop: {changes} changes, {sent} readings sent, {motors} motor settings");
+        if (pad != IntPtr.Zero)
+        {
+            Sdl.SDL_RumbleGamepad(pad, 0, 0, 0);
+            Sdl.SDL_RumbleGamepadTriggers(pad, 0, 0, 0);
+            Sdl.SDL_CloseGamepad(pad);
+        }
+        Sdl.SDL_Quit();
+        File.Delete(mine);
+    }
+
+    static bool Same(in PadInput a, in PadInput b) =>
+        a.LeftX == b.LeftX && a.LeftY == b.LeftY && a.RightX == b.RightX && a.RightY == b.RightY
+        && a.LeftTrigger == b.LeftTrigger && a.RightTrigger == b.RightTrigger && a.Buttons == b.Buttons;
+}

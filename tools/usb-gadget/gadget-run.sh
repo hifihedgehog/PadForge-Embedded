@@ -7,15 +7,15 @@
 # repository in ~/build/raw-gadget is loaded here when /dev/raw-gadget is
 # missing. Run with sudo.
 # Usage: gadget-run.sh LOGFILE SOCKET [usbip-gadget options]
-# SOCKET is the identity's USB/IP socket (BoxBridge identity).
+# SOCKET is the identity's USB/IP socket (BoxBridge identity). A LOGFILE
+# of - sends the output to standard output, where the box reads it.
 # Stop it with: sudo pkill -TERM -x usbip-gadget
-L=${1:?log file}
+L=${1:?log file, or -}
 S=${2:?socket}
 shift 2
 G=${GADGET_BUILD:-build}/usbip-gadget
 M=${GADGET_BUILD:-build}/raw-gadget/raw_gadget.ko
-mkdir -p "$(dirname "$L")"
-{
+run() {
     echo "gadget-run: $S, uptime $(cut -d' ' -f1 /proc/uptime)"
     systemctl stop test-pad.service
     if [ -e /dev/raw-gadget ] || insmod "$M"; then
@@ -26,4 +26,10 @@ mkdir -p "$(dirname "$L")"
     else
         echo "gadget-run: loading $M failed"
     fi
-} >> "$L" 2>&1
+}
+if [ "$L" = "-" ]; then
+    run "$@" 2>&1
+else
+    mkdir -p "$(dirname "$L")"
+    run "$@" >> "$L" 2>&1
+fi

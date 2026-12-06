@@ -142,6 +142,7 @@ def main():
           % (v // 1000000, v // 1000 % 1000, v % 1000, len(before), wait,
              "%04X:%04X" % want if want else "with any IDs"), flush=True)
     pad, pad_id, t0 = None, None, time.perf_counter()
+    refused = None
     end = t0 + wait
     while pad is None and time.perf_counter() < end:
         pump(sdl, event)
@@ -152,11 +153,18 @@ def main():
             if want and ids != want:
                 continue
             pad, pad_id = sdl.SDL_OpenGamepad(j), j
+            if not pad and refused is None:
+                # SDL lists a pad its driver may still refuse to open.
+                refused = (time.perf_counter() - t0, ids, text(sdl.SDL_GetError()))
             break
         if pad is None:
             time.sleep(0.05)
     if not pad:
-        print("no new pad: %s" % text(sdl.SDL_GetError()))
+        if refused:
+            print("a new pad %04x:%04x was listed %.1f s after start, and SDL would not open it: %s"
+                  % (refused[1][0], refused[1][1], refused[0], refused[2]))
+        else:
+            print("no new pad was listed")
         sdl.SDL_Quit()
         sys.exit(1)
     t = sdl.SDL_GetGamepadType(pad)

@@ -22,8 +22,16 @@
       <HintPath>$(HMCoreDll)</HintPath>
     </Reference>
   </ItemGroup>
+  <!-- PadForge's 2D layout table (PadForge.App/Models2D/
+       ControllerOverlayLayout.cs), which build.sh takes from PadForge at a
+       fixed commit. The box serves it as PadForge's web pages get it. -->
+  <ItemGroup Condition="'$(PadForgeLayoutCs)' != ''">
+    <Compile Include="$(PadForgeLayoutCs)" />
+  </ItemGroup>
   <Target Name="NeedHMCoreDll" BeforeTargets="ResolveAssemblyReferences">
     <Error Condition="'$(HMCoreDll)' == '' or !Exists('$(HMCoreDll)')"
            Text="Pass -p:HMCoreDll=PATH to the net10.0 build of HIDMaestro.Core.dll. build.sh does this." />
+    <Error Condition="'$(PadForgeLayoutCs)' == '' or !Exists('$(PadForgeLayoutCs)')"
+           Text="Pass -p:PadForgeLayoutCs=PATH to PadForge's ControllerOverlayLayout.cs. build.sh does this." />
   </Target>
 </Project>

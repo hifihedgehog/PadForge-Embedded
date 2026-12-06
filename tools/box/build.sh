@@ -1,20 +1,30 @@
 #!/usr/bin/env bash
 # Builds the box's program for the Pi, from the PC or the Pi.
 #
-# Usage: build.sh HIDMAESTRO_CLONE COMMIT WORKDIR
+# Usage: build.sh HIDMAESTRO_CLONE HM_COMMIT PADFORGE_CLONE PF_COMMIT WORKDIR
 #
-# Takes HIDMaestro's core, profiles and kernel generator at COMMIT with
+# Takes HIDMaestro's core, profiles and kernel generator at HM_COMMIT with
 # git archive into WORKDIR/hm-COMMIT, so nothing is built or written inside
 # the clone, builds HIDMaestro.Core there for plain net10.0 with
 # hidmaestro-linux/HIDMaestro.Core.Linux.csproj, then builds BoxBridge
 # against that DLL into WORKDIR/out. The output is framework-dependent and
 # runs on the Pi's .NET 10 runtime.
+#
+# From PadForge at PF_COMMIT, the same way, it takes the 2D layout table
+# (Models2D/ControllerOverlayLayout.cs), which BoxBridge compiles in, the
+# web pages' shared style sheets and drawing script, which go to
+# WORKDIR/out/web beside the box's own page (web/), and the 2D controller
+# art, which goes to WORKDIR/assets/img/2DModels for the Pi's ~/assets/img.
+# The mouse and VR drawings stay out: the box draws controllers only.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 clone="$1"
 commit="$(git -C "$clone" rev-parse --short=9 "$2")"
-work="$3"
+pfclone="$3"
+pfcommit="$(git -C "$pfclone" rev-parse --short=9 "$4")"
+work="$5"
 src="$work/hm-$commit"
+pf="$work/pf-$pfcommit"
 out="$work/out"
 
 if [ ! -d "$src" ]; then
@@ -26,6 +36,34 @@ cp "$here/hidmaestro-linux/HIDMaestro.Core.Linux.csproj" "$src/sdk/HIDMaestro.Co
 dotnet build "$src/sdk/HIDMaestro.Core/HIDMaestro.Core.Linux.csproj" -c Release -nologo -v q
 dll="$src/sdk/HIDMaestro.Core/bin/Release/net10.0/HIDMaestro.Core.dll"
 
-dotnet build "$here/BoxBridge.csproj" -c Release -nologo -v q -p:HMCoreDll="$dll" -o "$out"
+if [ ! -d "$pf" ]; then
+    mkdir -p "$pf"
+    git -C "$pfclone" archive "$pfcommit" PadForge.App/Models2D/ControllerOverlayLayout.cs \
+        PadForge.App/WebAssets/css/padforge.css PadForge.App/WebAssets/css/layout_view.css \
+        PadForge.App/WebAssets/js/layout_view.js PadForge.App/2DModels | tar -x -C "$pf"
+fi
+# The table is written for a project without nullable checks.
+layout="$work/ControllerOverlayLayout.cs"
+{ echo "#nullable disable"; cat "$pf/PadForge.App/Models2D/ControllerOverlayLayout.cs"; } > "$layout"
+
+dotnet build "$here/BoxBridge.csproj" -c Release -nologo -v q -p:HMCoreDll="$dll" \
+    -p:PadForgeLayoutCs="$layout" -o "$out"
+
+rm -rf "$out/web"
+mkdir -p "$out/web/css" "$out/web/js"
+cp -r "$here/web/." "$out/web/"
+cp "$pf/PadForge.App/WebAssets/css/padforge.css" "$pf/PadForge.App/WebAssets/css/layout_view.css" "$out/web/css/"
+cp "$pf/PadForge.App/WebAssets/js/layout_view.js" "$out/web/js/"
+
+art="$work/assets/img/2DModels"
+rm -rf "$art"
+mkdir -p "$art"
+for d in "$pf"/PadForge.App/2DModels/*/; do
+    name="$(basename "$d")"
+    case "$name" in MOUSE|VRCONTROLLER) continue ;; esac
+    cp -r "$d" "$art/$name"
+done
+
 echo "$commit" > "$out/hidmaestro-commit.txt"
-echo "built $out with HIDMaestro $commit"
+echo "$pfcommit" > "$out/padforge-commit.txt"
+echo "built $out with HIDMaestro $commit and PadForge $pfcommit, art in $work/assets"
