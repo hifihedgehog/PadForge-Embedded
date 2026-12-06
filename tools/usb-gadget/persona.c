@@ -37,14 +37,22 @@
    the full-speed configuration, and the qualifier and the other-speed
    configuration describe the high-speed one.
 
-   Usage: persona UDC FILE
+   Usage: persona UDC FILE [FEED]
    UDC is the controller's name under /sys/class/udc. dwc2 names its gadget
    after the device, so the name goes in both fields of the init call (the
    Raw Gadget README's table of tested boards). Run as root with raw_gadget.ko
    loaded and no other gadget bound to the controller. SIGINT or SIGTERM ends
    the program, and closing the Raw Gadget file disconnects the device. Once a
    second it prints the reports the host took and the spread of the gaps
-   between them, in the format test-pad and x360-pad use. */
+   between them, in the format test-pad and x360-pad use.
+
+   FEED names a Unix datagram socket the program binds. A datagram of exactly
+   the input report's length replaces the report the IN endpoint streams,
+   from the next write on, and the counters are still applied at send time.
+   The sender must bind its own socket: the data of each OUT endpoint read
+   and of each SET_REPORT goes back to the latest sender as one datagram,
+   'O' and the endpoint address, or 'S' and wValue's low and high bytes,
+   then the data. */
 #define _GNU_SOURCE
 #include <endian.h>
 #include <errno.h>
@@ -57,6 +65,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/un.h>
 #include <time.h>
 #include <unistd.h>
 #include <linux/usb/ch9.h>
@@ -127,6 +138,13 @@ static unsigned seq, total; /* changed only by the IN thread */
 static long long first_report_ns;
 static unsigned hist[HIST_US + 1];
 
+/* The feed. The report, its count and the sender are guarded by report_lock. */
+static int feed_fd = -1;
+static uint8_t feed_report[MAX_REPORT];
+static unsigned feed_seq;
+static struct sockaddr_un feed_peer;
+static socklen_t feed_peer_len;
+
 static long long now_ns(void)
 {
     struct timespec t;
@@ -152,6 +170,83 @@ static void hexline(const char *what, const uint8_t *b, size_t n)
     for (size_t i = 0; i < n && i < 256; i++)
         k += snprintf(text + k, sizeof text - k, " %02x", b[i]);
     printf("%.6f %s%s\n", now_s(), what, text);
+}
+
+/* ---- the feed ---- */
+
+/* Sends output data back to the feed's latest sender, if there is one. */
+static void feed_send(uint8_t kind, uint8_t a, uint8_t b, const uint8_t *data, size_t n)
+{
+    uint8_t buf[3 + 1024];
+    struct sockaddr_un peer;
+    socklen_t len;
+    if (feed_fd < 0)
+        return;
+    pthread_mutex_lock(&report_lock);
+    peer = feed_peer;
+    len = feed_peer_len;
+    pthread_mutex_unlock(&report_lock);
+    if (!len)
+        return;
+    if (n > 1024)
+        n = 1024;
+    buf[0] = kind;
+    buf[1] = a;
+    buf[2] = b;
+    memcpy(buf + 3, data, n);
+    if (sendto(feed_fd, buf, 3 + n, MSG_DONTWAIT, (struct sockaddr *)&peer, len) < 0)
+        printf("%.6f feed: output not sent: %s\n", now_s(), strerror(errno));
+}
+
+static void *feed_loop(void *arg)
+{
+    uint8_t buf[MAX_REPORT];
+    unsigned taken = 0, wrong = 0;
+    (void)arg;
+    for (;;) {
+        struct sockaddr_un from;
+        socklen_t from_len = sizeof from;
+        ssize_t n = recvfrom(feed_fd, buf, sizeof buf, 0, (struct sockaddr *)&from, &from_len);
+        if (n < 0) {
+            if (errno == EINTR)
+                continue;
+            printf("%.6f feed: receive failed: %s\n", now_s(), strerror(errno));
+            return NULL;
+        }
+        if ((size_t)n != report_len) {
+            if (wrong++ < 8)
+                printf("%.6f feed: %zd bytes, the input report is %zu, dropped\n", now_s(), n, report_len);
+            continue;
+        }
+        pthread_mutex_lock(&report_lock);
+        memcpy(feed_report, buf, report_len);
+        feed_seq++;
+        if (from_len > sizeof(sa_family_t)) {
+            feed_peer = from;
+            feed_peer_len = from_len;
+        }
+        pthread_mutex_unlock(&report_lock);
+        if (!taken++)
+            hexline("feed: first report", buf, (size_t)n);
+    }
+}
+
+static void feed_open(const char *path)
+{
+    struct sockaddr_un a;
+    if (strlen(path) >= sizeof a.sun_path)
+        die("feed path too long", path);
+    feed_fd = socket(AF_UNIX, SOCK_DGRAM, 0);
+    if (feed_fd < 0)
+        die("feed socket", strerror(errno));
+    memset(&a, 0, sizeof a);
+    a.sun_family = AF_UNIX;
+    strcpy(a.sun_path, path);
+    unlink(path);
+    if (bind(feed_fd, (struct sockaddr *)&a, sizeof a) < 0)
+        die("feed bind", strerror(errno));
+    /* The feed runs as a normal user, this program as root. */
+    chmod(path, 0666);
 }
 
 /* ---- loading the persona file ---- */
@@ -440,6 +535,7 @@ static void take_data(const struct usb_ctrlrequest *c)
         size_t k = (size_t)snprintf(text, sizeof text, "data %d:", r);
         for (int i = 0; i < r && i < 256; i++)
             k += (size_t)snprintf(text + k, sizeof text - k, " %02x", ep0.data[i]);
+        feed_send('S', (uint8_t)le16toh(c->wValue), (uint8_t)(le16toh(c->wValue) >> 8), ep0.data, (size_t)r);
     }
     outcome(c, text);
 }
@@ -533,7 +629,7 @@ static void *in_loop(void *arg)
         uint8_t data[MAX_REPORT];
     } w;
     uint8_t report[MAX_REPORT];
-    unsigned written = 0, gaps = 0;
+    unsigned written = 0, gaps = 0, used = 0;
     long long window = now_ns(), last = 0, gap_min = 0, gap_max = 0;
     memcpy(report, idle_report, report_len);
     memset(hist, 0, sizeof hist);
@@ -541,6 +637,12 @@ static void *in_loop(void *arg)
         long long t = now_ns();
         if (!first_report_ns)
             first_report_ns = t;
+        pthread_mutex_lock(&report_lock);
+        if (feed_seq != used) {
+            memcpy(report, feed_report, report_len);
+            used = feed_seq;
+        }
+        pthread_mutex_unlock(&report_lock);
         apply_counters(report, t);
         pthread_mutex_lock(&report_lock);
         memcpy(current_report, report, report_len);
@@ -603,6 +705,7 @@ static void *out_loop(void *arg)
         int n = ioctl(fd, USB_RAW_IOCTL_EP_READ, &r);
         if (n >= 0) {
             hexline(what, r.data, (size_t)n);
+            feed_send('O', (uint8_t)e->addr, 0, r.data, (size_t)n);
         } else if (errno != EINTR) {
             printf("%.6f %s: read failed, %s\n", now_s(), what, strerror(errno));
             break;
@@ -944,8 +1047,8 @@ int main(int argc, char **argv)
     } ev;
     struct sigaction sa;
 
-    if (argc != 3 || strlen(argv[1]) >= sizeof udc) {
-        fprintf(stderr, "usage: persona UDC FILE\n");
+    if ((argc != 3 && argc != 4) || strlen(argv[1]) >= sizeof udc) {
+        fprintf(stderr, "usage: persona UDC FILE [FEED]\n");
         return 2;
     }
     setvbuf(stdout, NULL, _IOLBF, 0);
@@ -957,6 +1060,22 @@ int main(int argc, char **argv)
     sigaction(SIGINT, &sa, NULL);
     sigaction(SIGTERM, &sa, NULL);
     sigaction(SIGUSR1, &sa, NULL);
+
+    if (argc == 4) {
+        pthread_t feed_thread;
+        sigset_t block, old;
+        feed_open(argv[3]);
+        /* As the endpoint threads: SIGINT and SIGTERM stay with the main thread. */
+        sigemptyset(&block);
+        sigaddset(&block, SIGINT);
+        sigaddset(&block, SIGTERM);
+        pthread_sigmask(SIG_BLOCK, &block, &old);
+        if (pthread_create(&feed_thread, NULL, feed_loop, NULL) != 0)
+            die("feed thread", NULL);
+        pthread_detach(feed_thread);
+        pthread_sigmask(SIG_SETMASK, &old, NULL);
+        printf("%.6f feed: listening on %s\n", now_s(), argv[3]);
+    }
 
     fd = open("/dev/raw-gadget", O_RDWR);
     if (fd < 0)

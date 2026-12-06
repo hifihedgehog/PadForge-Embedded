@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- HIDMaestro.Core built for plain net10.0, so its profile, descriptor
+       and report code runs on the Pi. tools/box/build.sh copies this
+       file into an archive of a pinned HIDMaestro commit, beside the
+       original HIDMaestro.Core.csproj, and builds it there. Nothing is
+       written into the HIDMaestro clone.
+
+       Kept from the original project: every source file, the profile and
+       model JSON embedded under the same resource names, and the generated
+       report kernels. Left out: the Windows target, the driver payload and
+       the usbip-win2 installers, none of which the box uses. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>HIDMaestro.Core</AssemblyName>
+    <RootNamespace>HIDMaestro</RootNamespace>
+    <EnableDefaultEmbeddedResourceItems>false</EnableDefaultEmbeddedResourceItems>
+    <!-- Windows-only calls stay in the assembly and are never reached on
+         the box, so the platform analyzer's warnings are noise here. -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="BoxBridge" />
+  </ItemGroup>
+  <ItemGroup>
+    <HMProfileJson Include="..\..\profiles\**\*.json"
+                   Exclude="..\..\profiles\schema.json;..\..\profiles\scraped_descriptors.json;..\..\profiles\linux-kernel-fixed-descriptors.json;..\..\profiles\models\**" />
+    <HMModelJson Include="..\..\profiles\models\**\*.json" />
+    <EmbeddedResource Include="@(HMProfileJson)">
+      <LogicalName>HIDMaestro.Profiles.%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
+      <Link>Profiles\%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </EmbeddedResource>
+    <EmbeddedResource Include="@(HMModelJson)">
+      <LogicalName>HIDMaestro.Models.%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
+      <Link>Models\%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </EmbeddedResource>
+    <KernelGenJson Include="@(HMProfileJson);@(HMModelJson)" />
+  </ItemGroup>
+  <PropertyGroup>
+    <KernelGenMode>catalog</KernelGenMode>
+  </PropertyGroup>
+  <Import Project="..\HIDMaestro.KernelGen\KernelGen.targets" />
+</Project>
