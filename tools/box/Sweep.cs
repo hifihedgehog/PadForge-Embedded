@@ -74,9 +74,9 @@ static class Sweep
                 if (oc.Controller.Ports.Count > 0) why2.Add("ports");
                 owns = why2.Count == 0 ? "-" : string.Join("+", why2);
                 // The slots are the catalog profile's (HMController.cs 751-772).
-                var mapper = new StateMapper(oc.HmProfile);
+                var route = new Route(oc.HmProfile);
                 step = "rest";
-                oc.Controller.SubmitState(mapper.Map(default));
+                route.Submit(oc.Controller, default, frozen: true);
                 int n = oc.ReadFrame(rest, out bool restExt);
                 restHex = n == 0 ? "none" : $"{n}{(restExt ? "x" : "")}";
                 step = "moved";
@@ -85,7 +85,7 @@ static class Sweep
                     LeftX = 32767, RightTrigger = 32767,
                     Buttons = 1u << SdlButton.South,
                 };
-                oc.Controller.SubmitState(mapper.Map(moved));
+                route.Submit(oc.Controller, moved, frozen: true);
                 int m = oc.ReadFrame(buf, out bool movedExt);
                 movedHex = m == 0 ? "none" : $"{m}{(movedExt ? "x" : "")}{(m == n && buf.AsSpan(0, m).SequenceEqual(rest.AsSpan(0, n)) ? " same" : "")}";
                 // UsbipEmulatedDevice.SendsExtendedFrame: on a device with an

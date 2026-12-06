@@ -1,0 +1,595 @@
+// The 3D view of a controller on the page. It draws one of the
+// bundles pack3d.py makes from PadForge's six licensed models with WebGL2
+// and poses it from the messages that pose the 2D drawings: a held button
+// sinks into the shell and turns ember, a stick tilts about a point behind
+// its cap and sinks when clicked, and a trigger turns about its hinge and
+// turns ember as it is pulled. Dragging turns the model, and a
+// double-click faces it again.
+//
+// app.js calls BoxModel3D.supported(), then
+// BoxModel3D.create(canvas, key, { ready, failed }), which returns
+// { pose(p), resize(), dispose() }. Both callbacks come after create has
+// returned, and neither comes after dispose.
+(function () {
+    "use strict";
+
+    var EMBER = [1.0, 0.42, 0.17];       // --ember, #ff6b2c
+    var INK = [0.086, 0.039, 0.012];     // --ember-ink, #160a03
+    var FOV = 30 * Math.PI / 180;        // the vertical field of view
+    var PITCH = 20 * Math.PI / 180;      // the camera starts this far above the face
+    var TURN = 0.01;                     // radians one pixel of drag turns the model
+    var FIT = 0.9;                       // the share of the bounding sphere the frame holds
+
+    function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, +v || 0)); }
+
+    // Support. The answer is worked out once: app.js asks on every status
+    // message, and each probe would cost the page a graphics context.
+
+    var canDraw = null;
+
+    function supported() {
+        if (canDraw === null) {
+            canDraw = false;
+            try {
+                // The bundles hold little-endian arrays the page reads in place.
+                if (typeof DecompressionStream === "function" && typeof createImageBitmap === "function"
+                    && new Uint8Array(new Uint32Array([1]).buffer)[0] === 1) {
+                    var gl = document.createElement("canvas").getContext("webgl2");
+                    if (gl) {
+                        canDraw = true;
+                        var lose = gl.getExtension("WEBGL_lose_context");
+                        if (lose) lose.loseContext();
+                    }
+                }
+            } catch (e) {
+                canDraw = false;
+            }
+        }
+        return canDraw;
+    }
+
+    // Bundles. Each is fetched and unpacked once a page load and shared by
+    // the views that draw it. A failed fetch is tried again next time.
+
+    var list = null;     // a promise of index.json: model key to file name
+    var bundles = {};    // model key to a promise of an unpacked bundle
+
+    function modelList() {
+        if (!list) {
+            var p = fetch("/models/index.json", { credentials: "same-origin", cache: "no-cache" }).then(function (r) {
+                if (!r.ok) throw new Error("the model list answered " + r.status);
+                return r.json();
+            });
+            list = p;
+            p.catch(function () { if (list === p) list = null; });
+        }
+        return list;
+    }
+
+    function bundle(key) {
+        if (!bundles[key]) {
+            var p = modelList().then(function (files) {
+                if (!Object.prototype.hasOwnProperty.call(files, key)) throw new Error("the box has no model named " + key);
+                return fetch("/models/" + encodeURIComponent(files[key]), { credentials: "same-origin" });
+            }).then(function (r) {
+                if (!r.ok) throw new Error("the model answered " + r.status);
+                return r.arrayBuffer();
+            }).then(unscramble).then(inflate).then(parse);
+            bundles[key] = p;
+            p.catch(function () { if (bundles[key] === p) delete bundles[key]; });
+        }
+        return bundles[key];
+    }
+
+    // A file is "BXS1", a 32-bit seed, and the bundle's bytes XORed with
+    // the xorshift32 stream (13, 17, 5) from that seed, 4 bytes a step, a
+    // short tail with the low bytes of the next value (pack3d.py, scramble).
+    function unscramble(buf) {
+        if (buf.byteLength < 9) throw new Error("the model file is too short");
+        var dv = new DataView(buf);
+        if (dv.getUint32(0, false) !== 0x42585331) throw new Error("the model file has the wrong mark");
+        var x = dv.getUint32(4, true);
+        var n = buf.byteLength - 8;
+        var words = n >>> 2;
+        var out = new Uint8Array(4 * words + 4);
+        out.set(new Uint8Array(buf, 8));
+        var w = new Uint32Array(out.buffer);
+        for (var i = 0; i <= words; i++) {
+            x ^= x << 13;
+            x ^= x >>> 17;
+            x ^= x << 5;
+            w[i] ^= x;
+        }
+        // A zlib stream with a 32 KB window starts with 0x78.
+        if (out[0] !== 0x78) throw new Error("the model file did not unscramble");
+        return out.subarray(0, n);
+    }
+
+    // "deflate" is the zlib format Python's zlib.compress writes.
+    function inflate(bytes) {
+        var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
+        return new Response(stream).arrayBuffer();
+    }
+
+    // "BXM1", the header's length, the header as JSON, and then the body,
+    // which the header's offsets count from.
+    function parse(buf) {
+        var dv = new DataView(buf);
+        if (buf.byteLength < 8 || dv.getUint32(0, false) !== 0x42584D31) throw new Error("the model bundle has the wrong mark");
+        var len = dv.getUint32(4, true);
+        var head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 8, len)));
+        return { head: head, buf: buf, body: 8 + len };
+    }
+
+    // Column-major 4x4 matrices
+
+    function identity() { return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]); }
+
+    var IDENTITY = identity();
+
+    function mul(a, b) {
+        var o = new Float32Array(16);
+        for (var c = 0; c < 4; c++)
+            for (var r = 0; r < 4; r++)
+                o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+        return o;
+    }
+
+    function translation(x, y, z) {
+        var m = identity();
+        m[12] = x;
+        m[13] = y;
+        m[14] = z;
+        return m;
+    }
+
+    // A right-handed turn about X: Y toward Z.
+    function turnX(a) {
+        var c = Math.cos(a), s = Math.sin(a), m = identity();
+        m[5] = c; m[6] = s; m[9] = -s; m[10] = c;
+        return m;
+    }
+
+    // A right-handed turn about Z: X toward Y.
+    function turnZ(a) {
+        var c = Math.cos(a), s = Math.sin(a), m = identity();
+        m[0] = c; m[1] = s; m[4] = -s; m[5] = c;
+        return m;
+    }
+
+    // A turn of angle a about the line through p along X.
+    function turnXAbout(p, a) {
+        return mul(translation(p[0], p[1], p[2]), mul(turnX(a), translation(-p[0], -p[1], -p[2])));
+    }
+
+    function perspective(fovy, aspect, near, far) {
+        var f = 1 / Math.tan(fovy / 2), m = new Float32Array(16);
+        m[0] = f / aspect;
+        m[5] = f;
+        m[10] = (far + near) / (near - far);
+        m[11] = -1;
+        m[14] = 2 * far * near / (near - far);
+        return m;
+    }
+
+    function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+    function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+    function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+    function norm(a) { var l = Math.sqrt(dot(a, a)) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
+
+    function lookAt(eye, at, up) {
+        var z = norm(sub(eye, at)), x = norm(cross(up, z)), y = cross(z, x);
+        return new Float32Array([
+            x[0], y[0], z[0], 0,
+            x[1], y[1], z[1], 0,
+            x[2], y[2], z[2], 0,
+            -dot(x, eye), -dot(y, eye), -dot(z, eye), 1]);
+    }
+
+    // Shaders. Colors are premultiplied by alpha, as the textures are
+    // uploaded, so decals and clear plastic blend without dark fringes and
+    // leave the canvas's alpha right over the page. Lights sit at the
+    // camera, a key from the upper left and a fill from the lower right.
+    // A face seen from behind is lit as its front.
+
+    var VS = `#version 300 es
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aNrm;
+layout(location = 2) in vec2 aUv;
+uniform mat4 uPart;
+uniform mat4 uView;
+uniform mat4 uProj;
+out vec3 vPos;
+out vec3 vNrm;
+out vec2 vUv;
+void main() {
+    vec4 p = uView * uPart * vec4(aPos, 1.0);
+    vPos = p.xyz;
+    vNrm = mat3(uView) * mat3(uPart) * aNrm;
+    vUv = aUv;
+    gl_Position = uProj * p;
+}
+`;
+
+    var FS = `#version 300 es
+precision highp float;
+in vec3 vPos;
+in vec3 vNrm;
+in vec2 vUv;
+uniform sampler2D uTex;
+uniform bool uUseTex;
+uniform vec3 uFlat;
+uniform float uAlpha;
+uniform vec3 uTint;
+uniform float uTintAmt;
+uniform float uTintSolid;
+uniform float uGlow;
+uniform float uGloss;
+uniform float uShine;
+out vec4 outColor;
+void main() {
+    vec4 base = (uUseTex ? texture(uTex, vUv) : vec4(uFlat, 1.0)) * uAlpha;
+    vec4 tint = mix(vec4(uTint * base.a, base.a), vec4(uTint, 1.0), uTintSolid);
+    base = mix(base, tint, uTintAmt);
+    vec3 n = normalize(vNrm);
+    vec3 v = normalize(-vPos);
+    if (dot(n, v) < 0.0) n = -n;
+    vec3 lKey = normalize(vec3(-0.4, 0.55, 0.75));
+    vec3 lFill = normalize(vec3(0.6, -0.25, 0.75));
+    float light = 0.3 + 0.6 * max(dot(n, lKey), 0.0) + 0.2 * max(dot(n, lFill), 0.0);
+    float spec = uGloss * pow(max(dot(n, normalize(lKey + v)), 0.0), uShine);
+    outColor = vec4(base.rgb * light + (vec3(spec) + uTint * uGlow) * base.a, base.a);
+}
+`;
+
+    var UNIFORMS = ["uPart", "uView", "uProj", "uTex", "uUseTex", "uFlat", "uAlpha", "uTint", "uTintAmt",
+        "uTintSolid", "uGlow", "uGloss", "uShine"];
+
+    function compile(gl, type, src) {
+        var s = gl.createShader(type);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost())
+            throw new Error("a shader did not compile: " + gl.getShaderInfoLog(s));
+        return s;
+    }
+
+    function program(gl) {
+        var p = gl.createProgram();
+        var vs = compile(gl, gl.VERTEX_SHADER, VS);
+        var fs = compile(gl, gl.FRAGMENT_SHADER, FS);
+        gl.attachShader(p, vs);
+        gl.attachShader(p, fs);
+        gl.linkProgram(p);
+        gl.deleteShader(vs);
+        gl.deleteShader(fs);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost())
+            throw new Error("the shaders did not link: " + gl.getProgramInfoLog(p));
+        return p;
+    }
+
+    // One view
+
+    function create(canvas, key, callbacks) {
+        var cb = callbacks || {};
+        var state = "loading";   // loading, ready, failed or disposed
+        var gl = null, lose = null, prog = null, uni = {};
+        var parts = [], textures = [], head = null;
+        var center = [0, 0, 0], radius = 1;
+        var pose = null, frame = 0, sentReady = false;
+        var yaw = 0, pitch = PITCH, drag = null;
+
+        var api = { pose: setPose, resize: resize, dispose: dispose };
+
+        function later(fn) { setTimeout(fn, 0); }
+
+        function fail(why) {
+            if (state === "failed" || state === "disposed") return;
+            state = "failed";
+            release();
+            later(function () { if (state === "failed" && cb.failed) cb.failed(why); });
+        }
+
+        function release() {
+            if (frame) {
+                cancelAnimationFrame(frame);
+                frame = 0;
+            }
+            if (gl && !gl.isContextLost()) {
+                parts.forEach(function (p) {
+                    gl.deleteVertexArray(p.vao);
+                    gl.deleteBuffer(p.vbo);
+                    gl.deleteBuffer(p.ibo);
+                });
+                textures.forEach(function (t) { gl.deleteTexture(t); });
+                if (prog) gl.deleteProgram(prog);
+                if (lose) lose.loseContext();
+            }
+            parts = [];
+            textures = [];
+            prog = null;
+        }
+
+        function dispose() {
+            if (state === "disposed") return;
+            state = "disposed";
+            release();
+        }
+
+        function setPose(p) {
+            if (state === "failed" || state === "disposed") return;
+            pose = p;
+            schedule();
+        }
+
+        function resize() {
+            if (state === "failed" || state === "disposed") return;
+            var dpr = Math.min(window.devicePixelRatio || 1, 2);
+            var w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+            if (w !== canvas.width || h !== canvas.height) {
+                canvas.width = w;
+                canvas.height = h;
+            }
+            schedule();
+        }
+
+        function schedule() {
+            if (frame || state !== "ready") return;
+            frame = requestAnimationFrame(draw);
+        }
+
+        // Geometry and textures into the context. Each part has its own
+        // vertex array: its positions, normals and texture coordinates sit
+        // one after another in the body, and its indices count from its own
+        // first vertex.
+        function build(b) {
+            head = b.head;
+            prog = program(gl);
+            UNIFORMS.forEach(function (n) { uni[n] = gl.getUniformLocation(prog, n); });
+            var byName = {};
+            head.parts.forEach(function (h) {
+                var at = h.at;
+                var vao = gl.createVertexArray();
+                gl.bindVertexArray(vao);
+                var vbo = gl.createBuffer();
+                gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+                gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(b.buf, b.body + at[0], at[3] - at[0]), gl.STATIC_DRAW);
+                gl.enableVertexAttribArray(0);
+                gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+                gl.enableVertexAttribArray(1);
+                gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 0, at[1] - at[0]);
+                gl.enableVertexAttribArray(2);
+                gl.vertexAttribPointer(2, 2, gl.FLOAT, false, 0, at[2] - at[0]);
+                var ibo = gl.createBuffer();
+                gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+                gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(b.buf, b.body + at[3], 4 * h.indices), gl.STATIC_DRAW);
+                gl.bindVertexArray(null);
+                var part = { head: h, vao: vao, vbo: vbo, ibo: ibo, material: head.materials[h.material] };
+                parts.push(part);
+                byName[h.name] = part;
+            });
+            parts.forEach(function (p) {
+                if (p.head.rides && !byName[p.head.rides]) throw new Error(p.head.name + " rides a part the model lacks");
+            });
+            var lo = head.bounds[0], hi = head.bounds[1];
+            center = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
+            radius = Math.sqrt(dot(sub(hi, lo), sub(hi, lo))) / 2;
+            return Promise.all(head.textures.map(function (t) {
+                var blob = new Blob([new Uint8Array(b.buf, b.body + t.at, t.bytes)], { type: t.type });
+                return createImageBitmap(blob, { premultiplyAlpha: "premultiply" });
+            })).then(function (bitmaps) {
+                if (state !== "loading") {
+                    bitmaps.forEach(function (m) { m.close(); });
+                    return;
+                }
+                var max = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+                var aniso = gl.getExtension("EXT_texture_filter_anisotropic");
+                bitmaps.forEach(function (bmp) {
+                    if (bmp.width > max || bmp.height > max) {
+                        bitmaps.forEach(function (m) { m.close(); });
+                        throw new Error("a texture is larger than this device draws");
+                    }
+                });
+                bitmaps.forEach(function (bmp) {
+                    var tex = gl.createTexture();
+                    gl.bindTexture(gl.TEXTURE_2D, tex);
+                    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bmp);
+                    gl.generateMipmap(gl.TEXTURE_2D);
+                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+                    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+                    if (aniso)
+                        gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT,
+                            Math.min(4, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+                    bmp.close();
+                    textures.push(tex);
+                });
+            });
+        }
+
+        // Each part's matrix and tint for the pose. A part that rides
+        // another, such as a glyph on a button, takes that part's matrix. A
+        // glyph on a lit control turns the ember's ink, as the 2D drawings'
+        // labels do.
+        function looks() {
+            var p = pose || {};
+            var lit = {};
+            (p.lit || []).forEach(function (t) { lit[t] = true; });
+            var press = head.pressMm || 0;
+            var stickMax = (head.stickDegrees || 0) * Math.PI / 180;
+            var triggerMax = (head.triggerDegrees || 0) * Math.PI / 180;
+            var out = {};
+            parts.forEach(function (part) {
+                var h = part.head;
+                var look = { m: null, amt: 0, glow: 0, color: EMBER, solid: 1 };
+                if (h.stick) {
+                    var left = h.stick === "L";
+                    var x = clamp(left ? p.lx : p.rx, -1, 1), y = clamp(left ? p.ly : p.ry, -1, 1);
+                    var click = !!lit[left ? "LeftThumbButton" : "RightThumbButton"];
+                    var pv = head.pivots[left ? "stickL" : "stickR"];
+                    // Right tilts the cap toward +X and up toward +Z. A click
+                    // sinks it along its own axis, into the shell.
+                    if (pv)
+                        look.m = mul(translation(pv[0], pv[1], pv[2]), mul(turnZ(x * stickMax),
+                            mul(turnX(-y * stickMax), translation(-pv[0], -pv[1] + (click ? press : 0), -pv[2]))));
+                    if (click) {
+                        look.amt = 0.85;
+                        look.glow = 0.25;
+                    }
+                } else if (h.trigger) {
+                    var v = clamp(h.trigger === "L" ? p.lt : p.rt, 0, 1);
+                    var tp = head.pivots[h.trigger === "L" ? "triggerL" : "triggerR"];
+                    // A pull turns the free end toward the grips (-Z).
+                    if (tp && v > 0) look.m = turnXAbout(tp, -v * triggerMax);
+                    look.amt = 0.85 * v;
+                    look.glow = 0.25 * v;
+                } else if (h.target && lit[h.target]) {
+                    var d = h.press || [0, 1, 0];
+                    look.m = translation(d[0] * press, d[1] * press, d[2] * press);
+                    look.amt = 0.85;
+                    look.glow = 0.25;
+                }
+                out[h.name] = look;
+            });
+            parts.forEach(function (part) {
+                var h = part.head;
+                if (!h.rides) return;
+                var base = out[h.rides], mine = out[h.name];
+                mine.m = base.m;
+                if (base.amt > 0) {
+                    mine.amt = base.amt;
+                    if (h.layer === 1) {
+                        mine.color = INK;
+                        mine.solid = 0;
+                        mine.glow = 0;
+                    } else {
+                        mine.glow = base.glow;
+                    }
+                }
+            });
+            return out;
+        }
+
+        function drawLayer(layer, look) {
+            parts.forEach(function (part) {
+                var h = part.head;
+                if ((h.layer || 0) !== layer) return;
+                var mat = part.material, l = look[h.name];
+                gl.uniformMatrix4fv(uni.uPart, false, l.m || IDENTITY);
+                var tex = mat.texture != null ? textures[mat.texture] : null;
+                gl.uniform1i(uni.uUseTex, tex ? 1 : 0);
+                if (tex) gl.bindTexture(gl.TEXTURE_2D, tex);
+                var c = mat.color || [1, 1, 1];
+                gl.uniform3f(uni.uFlat, c[0], c[1], c[2]);
+                gl.uniform1f(uni.uAlpha, mat.alpha != null ? mat.alpha : 1);
+                gl.uniform3f(uni.uTint, l.color[0], l.color[1], l.color[2]);
+                gl.uniform1f(uni.uTintAmt, l.amt);
+                gl.uniform1f(uni.uTintSolid, l.solid);
+                gl.uniform1f(uni.uGlow, l.glow);
+                gl.uniform1f(uni.uGloss, mat.gloss != null ? mat.gloss : 0.2);
+                gl.uniform1f(uni.uShine, mat.shine || 16);
+                gl.bindVertexArray(part.vao);
+                gl.drawElements(gl.TRIANGLES, h.indices, gl.UNSIGNED_INT, 0);
+            });
+            gl.bindVertexArray(null);
+        }
+
+        // Opaque parts first, then the decals over them without writing
+        // depth, then the clear plastic.
+        function draw() {
+            frame = 0;
+            if (state !== "ready") return;
+            var w = canvas.width, h = canvas.height;
+            if (!w || !h) return;
+            gl.viewport(0, 0, w, h);
+            gl.clearColor(0, 0, 0, 0);
+            gl.depthMask(true);
+            gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+            gl.enable(gl.DEPTH_TEST);
+            gl.depthFunc(gl.LEQUAL);
+            gl.disable(gl.CULL_FACE);
+            gl.useProgram(prog);
+            var aspect = w / h;
+            var half = Math.min(FOV / 2, Math.atan(Math.tan(FOV / 2) * aspect));
+            var dist = FIT * radius / Math.sin(half);
+            var eye = [
+                center[0] + dist * Math.sin(yaw) * Math.cos(pitch),
+                center[1] - dist * Math.cos(yaw) * Math.cos(pitch),
+                center[2] + dist * Math.sin(pitch)];
+            gl.uniformMatrix4fv(uni.uView, false, lookAt(eye, center, [0, 0, 1]));
+            gl.uniformMatrix4fv(uni.uProj, false,
+                perspective(FOV, aspect, Math.max(dist - 1.5 * radius, 0.05 * dist), dist + 1.5 * radius));
+            gl.activeTexture(gl.TEXTURE0);
+            gl.uniform1i(uni.uTex, 0);
+            var look = looks();
+            gl.disable(gl.BLEND);
+            gl.disable(gl.POLYGON_OFFSET_FILL);
+            drawLayer(0, look);
+            gl.enable(gl.BLEND);
+            gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+            gl.depthMask(false);
+            gl.enable(gl.POLYGON_OFFSET_FILL);
+            gl.polygonOffset(-1, -2);
+            drawLayer(1, look);
+            gl.disable(gl.POLYGON_OFFSET_FILL);
+            drawLayer(2, look);
+            gl.depthMask(true);
+            if (!sentReady) {
+                sentReady = true;
+                var err = gl.getError();
+                if (err !== gl.NO_ERROR && !gl.isContextLost()) {
+                    fail("graphics error 0x" + err.toString(16));
+                    return;
+                }
+                later(function () { if (state === "ready" && cb.ready) cb.ready(); });
+            }
+        }
+
+        // Turning the model
+
+        canvas.addEventListener("pointerdown", function (e) {
+            if (e.button !== 0 || state !== "ready") return;
+            drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+            try { canvas.setPointerCapture(e.pointerId); } catch (err) { }
+        });
+        canvas.addEventListener("pointermove", function (e) {
+            if (!drag || e.pointerId !== drag.id) return;
+            yaw -= (e.clientX - drag.x) * TURN;
+            pitch = clamp(pitch + (e.clientY - drag.y) * TURN, -1.4, 1.4);
+            drag.x = e.clientX;
+            drag.y = e.clientY;
+            schedule();
+        });
+        function endDrag(e) { if (drag && e.pointerId === drag.id) drag = null; }
+        canvas.addEventListener("pointerup", endDrag);
+        canvas.addEventListener("pointercancel", endDrag);
+        canvas.addEventListener("dblclick", function () {
+            yaw = 0;
+            pitch = PITCH;
+            schedule();
+        });
+
+        // Loading
+
+        gl = canvas.getContext("webgl2", { antialias: true, alpha: true, premultipliedAlpha: true });
+        if (!gl) {
+            fail("this browser gave the page no WebGL2 context");
+            return api;
+        }
+        lose = gl.getExtension("WEBGL_lose_context");
+        canvas.addEventListener("webglcontextlost", function () {
+            if (state === "loading" || state === "ready") fail("the graphics context was lost");
+        });
+        bundle(key).then(function (b) {
+            if (state === "loading") return build(b);
+        }).then(function () {
+            if (state !== "loading") return;
+            state = "ready";
+            resize();
+        }).catch(function (e) {
+            fail(e && e.message ? e.message : String(e));
+        });
+        return api;
+    }
+
+    window.BoxModel3D = { supported: supported, create: create };
+})();

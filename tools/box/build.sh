@@ -64,6 +64,25 @@ for d in "$pf"/PadForge.App/2DModels/*/; do
     cp -r "$d" "$art/$name"
 done
 
+# Six of PadForge's 3D models, one plain colorway each, packed into the
+# bundles the page draws (pack3d.py). Only these folders leave the PadForge
+# clone. The bundles are made again when the PadForge commit or the packer
+# changes.
+models="$work/pf3d-$pfcommit"
+if [ ! -d "$models" ]; then
+    mkdir -p "$models"
+    git -C "$pfclone" archive "$pfcommit" PadForge.App/3DModels/DS3 PadForge.App/3DModels/DS4/JetBlack \
+        PadForge.App/3DModels/DualSense/White PadForge.App/3DModels/DualSenseEdge/Edge \
+        PadForge.App/3DModels/XboxSeries/Carbon PadForge.App/3DModels/Switch2Pro | tar -x -C "$models"
+fi
+stamp="packed-$pfcommit-$(sha1sum "$here/pack3d.py" | cut -c1-12)"
+if [ ! -f "$work/assets/models/$stamp" ]; then
+    rm -rf "$work/assets/models"
+    mkdir -p "$work/assets/models"
+    python -I -B "$here/pack3d.py" "$models/PadForge.App/3DModels" "$work/assets/models"
+    touch "$work/assets/models/$stamp"
+fi
+
 echo "$commit" > "$out/hidmaestro-commit.txt"
 echo "$pfcommit" > "$out/padforge-commit.txt"
 echo "built $out with HIDMaestro $commit and PadForge $pfcommit, art in $work/assets"

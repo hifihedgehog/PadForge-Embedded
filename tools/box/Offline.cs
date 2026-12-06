@@ -30,8 +30,19 @@ namespace BoxBridge;
 /// a device with no HID interface, the XUSB or GIP function's own report.
 ///
 /// The wire report is read back as UsbipEmulatedDevice.TryReadInputFrame
-/// reads the section (UsbipEmulatedDevice.cs 908-1004).</summary>
-sealed class OfflineController
+/// reads the section (UsbipEmulatedDevice.cs 908-1004).
+///
+/// The constructor turns off the stream and idle frames on the profile
+/// objects it is given, which HIDMaestro's catalog load shares
+/// (ProfileDatabase.LoadEmbedded caches one database per process). A process
+/// that also presents the profile must load it in a process of its own, as
+/// the box runs its identity.
+///
+/// Dispose frees the section's memory and takes it out of SharedMemoryIO's
+/// caches. The controller is not disposed: its Dispose tears down a Windows
+/// device this controller never had, and HIDMaestro's core assembly has no
+/// finalizer, so the dropped controller frees nothing native.</summary>
+sealed class OfflineController : IDisposable
 {
     const BindingFlags Inst = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
     const BindingFlags Stat = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
@@ -62,10 +73,21 @@ sealed class OfflineController
     public int OwnReportSize { get; }
 
     readonly int _index;
-    readonly IntPtr _view, _wide;
+    IntPtr _view, _wide;
     readonly int _dataReportLength;
     readonly byte _dataReportId;
     uint _lastSeq;
+
+    public void Dispose()
+    {
+        if (_view == IntPtr.Zero) return;
+        Cache("s_inputViews").Remove(_index);
+        Cache("s_outputViews").Remove(_index);
+        Cache("s_wideViews").Remove(_index);
+        Marshal.FreeHGlobal(_view);
+        Marshal.FreeHGlobal(_wide);
+        _view = _wide = IntPtr.Zero;
+    }
 
     public OfflineController(ControllerProfile profile)
     {

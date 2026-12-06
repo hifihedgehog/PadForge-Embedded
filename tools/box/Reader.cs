@@ -95,6 +95,7 @@ sealed class PadReader
         IntPtr pad = IntPtr.Zero;
         PadInfo? info = null;
         bool xbox = false;
+        int touchpads = 0;
         var wire = new byte[PadWire.Size];
         var inbox = new byte[256];
         PadInput before = default;
@@ -129,9 +130,11 @@ sealed class PadReader
                     if (pad == IntPtr.Zero) continue;
                     int type = Sdl.SDL_GetGamepadType(pad);
                     xbox = type is Sdl.TypeXbox360 or Sdl.TypeXboxOne;
+                    touchpads = Math.Max(Sdl.SDL_GetNumGamepadTouchpads(pad), 0);
                     info = new PadInfo(Sdl.Text(Sdl.SDL_GetGamepadName(pad)), Sdl.SDL_GetGamepadVendor(pad),
                         Sdl.SDL_GetGamepadProduct(pad), type);
-                    Line($"{now / 1000.0:F3} reading {name}, {info.Vendor:x4}:{info.Product:x4}, SDL type {type}");
+                    Line($"{now / 1000.0:F3} reading {name}, {info.Vendor:x4}:{info.Product:x4}, SDL type {type}, " +
+                         $"{touchpads} touchpad{(touchpads == 1 ? "" : "s")}");
                     haveReading = false;
                     break;
                 }
@@ -143,7 +146,7 @@ sealed class PadReader
                 }
             }
 
-            PadInput reading = pad != IntPtr.Zero ? Sdl.Read(pad, xbox) : default;
+            PadInput reading = pad != IntPtr.Zero ? Sdl.Read(pad, xbox, touchpads) : default;
             bool changed = !haveReading || !Same(reading, before);
             if (changed || now - lastSend >= 1000)
             {
@@ -222,5 +225,6 @@ sealed class PadReader
 
     static bool Same(in PadInput a, in PadInput b) =>
         a.LeftX == b.LeftX && a.LeftY == b.LeftY && a.RightX == b.RightX && a.RightY == b.RightY
-        && a.LeftTrigger == b.LeftTrigger && a.RightTrigger == b.RightTrigger && a.Buttons == b.Buttons;
+        && a.LeftTrigger == b.LeftTrigger && a.RightTrigger == b.RightTrigger && a.Buttons == b.Buttons
+        && a.XboxMisc1 == b.XboxMisc1 && a.Touchpads == b.Touchpads;
 }

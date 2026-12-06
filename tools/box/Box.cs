@@ -62,10 +62,10 @@ sealed class Box
     readonly Stopwatch _clock = Stopwatch.StartNew();
     /// <summary>The identity the page draws: the catalog entry chosen, the
     /// entry presented on the cable in its place (the same entry, or a
-    /// Bluetooth model's USB model), the drawing's target and the descriptor
-    /// button for each HMButton bit, and the facts about it the status
-    /// carries.</summary>
-    sealed record Showing(Catalog.Entry Entry, Catalog.Entry Cable, string?[] Targets, int[] Index, JsonObject Facts);
+    /// Bluetooth model's USB model), the route the identity runs, the probe
+    /// that reads which descriptor buttons the host sees held, and the facts
+    /// about it the status carries.</summary>
+    sealed record Showing(Catalog.Entry Entry, Catalog.Entry Cable, Route Route, Probe? Probe, JsonObject Facts);
 
     readonly System.Threading.Channels.Channel<string> _requests =
         System.Threading.Channels.Channel.CreateUnbounded<string>();
@@ -187,42 +187,50 @@ sealed class Box
         var entry = Catalog.Find(id) ?? throw new ArgumentException("no such profile");
         var cable = Catalog.Find(entry.Cable) ?? entry;
         var form = Catalog.EncodedForm(cable);
-        var targets = Catalog.OutputTargets(form);
-        var showing = new Showing(entry, cable, targets, Catalog.OutputIndex(form), Facts(cable, form, targets));
+        // The identity process builds the same route from the same profile
+        // (Identity.Run).
+        var route = new Route(cable.Hm);
+        var probe = Probe.Open(cable, Log);
+        var showing = new Showing(entry, cable, route, probe, Facts(form, route, probe != null));
+        Showing? old;
         lock (_requests)
         {
+            old = _showing;
             _showing = showing;
             _requests.Writer.TryWrite(cable.Id);
         }
+        old?.Probe?.Dispose();
     }
 
-    /// <summary>What the page needs to draw an identity with no art of its
-    /// own: its descriptor's button count and hat, whether it is an XInput
-    /// pad, the axis each analog value goes to (StateMapper, as the
-    /// identity maps them), and the face buttons' targets and labels, south,
-    /// east, west and north.</summary>
-    static JsonObject Facts(Catalog.Entry e, HIDMaestro.HMProfile form, string?[] targets)
+    /// <summary>What the page needs to draw an identity: the number of
+    /// descriptor buttons the host reads, 0 where the host does not read the
+    /// pad through its descriptor's buttons, whether it is an XInput pad,
+    /// the axis each analog value goes to, the face buttons' targets and
+    /// labels (south, east, west and north), the target Misc 1 lands on, the
+    /// controls the identity can light, and how the route feeds it.</summary>
+    static JsonObject Facts(HIDMaestro.HMProfile form, Route route, bool readsButtons)
     {
         var routes = new JsonArray();
-        foreach (var (slot, axis) in new StateMapper(e.Hm).Routes())
-            routes.Add(new JsonArray(slot, AxisName(axis)));
-        var labels = Catalog.FaceLabels(targets, Catalog.SonyFaces(form));
+        foreach (var (slot, axis) in route.AxisRoutes())
+            routes.Add(new JsonArray(slot, axis));
+        var faceTargets = route.FaceTargets();
         return new JsonObject
         {
-            ["buttons"] = form.ButtonCount,
+            ["buttons"] = readsButtons ? form.ButtonCount : 0,
             ["hat"] = form.HasHat,
             ["xinput"] = form.XInput != null,
             ["routes"] = routes,
-            ["faceTargets"] = Strings(targets.Take(4)),
-            ["faces"] = Strings(labels),
-            ["misc"] = targets[15],
+            ["faceTargets"] = Strings(faceTargets),
+            ["faces"] = Strings(Catalog.FaceLabels(faceTargets, Catalog.SonyFaces(form))),
+            ["misc"] = route.Misc1Target(),
+            ["controls"] = Strings(route.Targets()),
+            ["category"] = route.Category.ToString().ToLowerInvariant(),
+            ["path"] = route.Path.ToString().ToLowerInvariant(),
+            ["packed"] = route.PackedWords,
         };
     }
 
     static JsonArray Strings(IEnumerable<string?> items) => new(items.Select(s => (JsonNode?)s).ToArray());
-
-    static string AxisName(HIDMaestro.HMAxis axis) =>
-        Enum.IsDefined(axis) ? axis.ToString() : $"usage {(ushort)axis:x4}";
 
     /// <summary>Presents the requests one at a time. Requests that come
     /// while a switch runs collapse to the latest, so the last identity
@@ -376,6 +384,7 @@ sealed class Box
         ".jpg" => "image/jpeg",
         ".svg" => "image/svg+xml",
         ".bin" => "application/octet-stream",
+        ".json" => "application/json; charset=utf-8",
         ".txt" => "text/plain; charset=utf-8",
         _ => null,
     };
@@ -535,6 +544,100 @@ sealed class Box
     static double Stick(short v) => Math.Clamp(v / 32767.0, -1.0, 1.0);
     static double Pull(short v) => Math.Clamp(v / 32767.0, 0.0, 1.0);
 
+    /// <summary>The identity's encoder run on this process's memory
+    /// (OfflineController) and fed each reading through the route, so the
+    /// page shows the descriptor buttons the host reads as held: the
+    /// one-bit buttons the presented form's report builder places
+    /// (Encode.DescriptorBits), read from the frame HIDMaestro builds. A
+    /// device with no HID interface, one whose protocol builds its reports,
+    /// and a packed frame, which the host reads by the pad's own layout, get
+    /// no probe. Every probe takes one lock: HIDMaestro keeps its section
+    /// views in dictionaries shared by the process (SharedMemoryIO).</summary>
+    sealed class Probe : IDisposable
+    {
+        static readonly object s_lock = new();
+        readonly OfflineController _oc;
+        readonly Route _route;
+        readonly byte[] _frame;
+        PadInput _last;
+        bool _haveLast, _disposed;
+        int[] _hid = Array.Empty<int>();
+
+        Probe(OfflineController oc, Route route)
+        {
+            _oc = oc;
+            _route = route;
+            _frame = new byte[oc.Capacity];
+        }
+
+        public static Probe? Open(Catalog.Entry cable, Action<string> log)
+        {
+            lock (s_lock)
+            {
+                OfflineController? oc = null;
+                try
+                {
+                    oc = new OfflineController(cable.Profile);
+                    var route = new Route(oc.HmProfile);
+                    var probe = new Probe(oc, route);
+                    if (oc.Descriptors.HasHidInterface && route.Path != RoutePath.Packed && probe.Read(default) != null)
+                        return probe;
+                }
+                catch (Exception e)
+                {
+                    var inner = e is System.Reflection.TargetInvocationException { InnerException: { } x } ? x : e;
+                    log($"no button readout for {cable.Id}: {inner.GetType().Name}: {inner.Message}");
+                }
+                oc?.Dispose();
+                return null;
+            }
+        }
+
+        /// <summary>The descriptor buttons held in the frame for a reading,
+        /// counted from 1, or null when the frame is not one the host reads
+        /// through the descriptor's buttons. Called under the lock.</summary>
+        List<int>? Read(in PadInput p)
+        {
+            _route.Submit(_oc.Controller, p, frozen: true);
+            int n = _oc.ReadFrame(_frame, out bool extended);
+            if (n <= 0) return null;
+            var at = Encode.DescriptorBits(_oc.Builder, extended ? "extended" : "report", _frame.AsSpan(0, n));
+            if (at == null) return null;
+            var held = new List<int>();
+            foreach (var (bit, button) in at)
+                if (bit >> 3 < n && (_frame[bit >> 3] & (1 << (bit & 7))) != 0) held.Add(button + 1);
+            held.Sort();
+            return held;
+        }
+
+        public int[] Hid(in PadInput p)
+        {
+            lock (s_lock)
+            {
+                if (_disposed) return Array.Empty<int>();
+                if (_haveLast && Same(p, _last)) return _hid;
+                _last = p;
+                _haveLast = true;
+                return _hid = Read(p)?.ToArray() ?? Array.Empty<int>();
+            }
+        }
+
+        static bool Same(in PadInput a, in PadInput b) =>
+            a.LeftX == b.LeftX && a.LeftY == b.LeftY && a.RightX == b.RightX && a.RightY == b.RightY
+            && a.LeftTrigger == b.LeftTrigger && a.RightTrigger == b.RightTrigger && a.Buttons == b.Buttons
+            && a.Touchpads == b.Touchpads;
+
+        public void Dispose()
+        {
+            lock (s_lock)
+            {
+                if (_disposed) return;
+                _disposed = true;
+                _oc.Dispose();
+            }
+        }
+    }
+
     static readonly (int Bit, string Target)[] s_common =
     {
         (SdlButton.Back, "ButtonBack"), (SdlButton.Guide, "ButtonGuide"), (SdlButton.Start, "ButtonStart"),
@@ -561,31 +664,30 @@ sealed class Box
         foreach (var (bit, target) in s_common)
             if (On(bit)) lit.Add(target);
         if (On(SdlButton.Misc1)) lit.Add(st.Pad?.Type == 6 ? "ButtonMute" : "ButtonShare");
-        return Pose("input", lit, p);
+        // SDL's sticks run down positive.
+        return Pose("input", lit, Stick(p.LeftX), -Stick(p.LeftY), Stick(p.RightX), -Stick(p.RightY),
+            Pull(p.LeftTrigger), Pull(p.RightTrigger));
     }
 
-    /// <summary>The controller the host sees: the HMButton state the
-    /// identity encodes (StateMapper), lit by the targets the profile gives
-    /// each bit (Catalog.OutputTargets), the D-pad from the hat, and the
-    /// descriptor buttons the bits land on, counted from 1 as a host's
-    /// button list counts them.</summary>
+    /// <summary>The controller the host sees: the targets the route presses
+    /// on the identity (Route.Lit), the sticks and triggers it carries
+    /// (Route.Analog), and the descriptor buttons the host reads as held,
+    /// counted from 1 as a host's button list counts them (Probe).</summary>
     JsonObject OutputPose(in PadReader.State st)
     {
         var p = st.Reading;
         var lit = new JsonArray();
         var hid = new JsonArray();
-        uint buttons = (uint)StateMapper.Buttons(in p);
         var showing = _showing;
-        for (int bit = 0; bit < 32 && showing != null; bit++)
+        double lx = 0, ly = 0, rx = 0, ry = 0, lt = 0, rt = 0;
+        if (showing != null)
         {
-            if ((buttons & (1u << bit)) == 0) continue;
-            if (showing.Targets[bit] is { } t) lit.Add(t);
-            if (showing.Index[bit] >= 0) hid.Add(showing.Index[bit] + 1);
+            foreach (var t in showing.Route.Lit(p)) lit.Add(t);
+            (lx, ly, rx, ry, lt, rt) = showing.Route.Analog(p);
+            if (showing.Probe is { } probe)
+                foreach (int n in probe.Hid(p)) hid.Add(n);
         }
-        foreach (var (bit, target) in new[] { (SdlButton.DpadUp, "DPadUp"), (SdlButton.DpadDown, "DPadDown"),
-                     (SdlButton.DpadLeft, "DPadLeft"), (SdlButton.DpadRight, "DPadRight") })
-            if ((p.Buttons & (1u << bit)) != 0) lit.Add(target);
-        var o = Pose("output", lit, p);
+        var o = Pose("output", lit, lx, ly, rx, ry, lt, rt);
         o["hid"] = hid;
         o["motors"] = new JsonArray(Round(st.Large / 65535.0), Round(st.Small / 65535.0),
             Round(st.LeftTrigger / 65535.0), Round(st.RightTrigger / 65535.0));
@@ -593,18 +695,17 @@ sealed class Box
     }
 
     /// <summary>The pose as PadForge's picture page reads it (DisplayPose.
-    /// ToMessage): sticks -1 to 1 with up positive, triggers 0 to 1. SDL's
-    /// sticks run down positive.</summary>
-    static JsonObject Pose(string type, JsonArray lit, in PadInput p) => new()
+    /// ToMessage): sticks -1 to 1 with up positive, triggers 0 to 1.</summary>
+    static JsonObject Pose(string type, JsonArray lit, double lx, double ly, double rx, double ry, double lt, double rt) => new()
     {
         ["type"] = type,
         ["lit"] = lit,
-        ["lt"] = Round(Pull(p.LeftTrigger)),
-        ["rt"] = Round(Pull(p.RightTrigger)),
-        ["lx"] = Round(Stick(p.LeftX)),
-        ["ly"] = Round(-Stick(p.LeftY)),
-        ["rx"] = Round(Stick(p.RightX)),
-        ["ry"] = Round(-Stick(p.RightY)),
+        ["lt"] = Round(lt),
+        ["rt"] = Round(rt),
+        ["lx"] = Round(lx),
+        ["ly"] = Round(ly),
+        ["rx"] = Round(rx),
+        ["ry"] = Round(ry),
     };
 
     /// <summary>One page's socket: the input and output poses when they

@@ -76,6 +76,9 @@ static class Sdl
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
     public static extern bool SDL_GetGamepadButton(IntPtr gamepad, int button);
 
+    [DllImport(Lib)]
+    public static extern int SDL_GetNumGamepadTouchpads(IntPtr gamepad);
+
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
     public static extern bool SDL_RumbleGamepad(IntPtr gamepad, ushort low, ushort high, uint durationMs);
 
@@ -103,8 +106,9 @@ static class Sdl
         finally { SDL_free(list); }
     }
 
-    /// <summary>One reading of <paramref name="gamepad"/>.</summary>
-    public static PadInput Read(IntPtr gamepad, bool xbox)
+    /// <summary>One reading of <paramref name="gamepad"/>, a pad with
+    /// <paramref name="touchpads"/> touchpads.</summary>
+    public static PadInput Read(IntPtr gamepad, bool xbox, int touchpads)
     {
         var p = new PadInput
         {
@@ -115,6 +119,7 @@ static class Sdl
             LeftTrigger = SDL_GetGamepadAxis(gamepad, 4),
             RightTrigger = SDL_GetGamepadAxis(gamepad, 5),
             XboxMisc1 = xbox,
+            Touchpads = Math.Clamp(touchpads, 0, 3),
         };
         for (int b = 0; b < SdlButton.Count; b++)
             if (SDL_GetGamepadButton(gamepad, b)) p.Buttons |= 1u << b;

@@ -35,7 +35,8 @@ namespace BoxBridge;
 /// is skipped.
 ///
 /// The state comes from a Unix datagram socket, one reading of the input pad
-/// per datagram (PadWire), mapped by PadForge's rules (StateMapper). The
+/// per datagram (PadWire), mapped by PadForge's auto map for the profile's
+/// family and handed over as PadForge hands it (Route). The
 /// motors the host sets go back to the latest sender as 'R' and two
 /// little-endian 16-bit speeds, large then small, and the trigger motors as
 /// 'T', left then right (RumbleDecoder).</summary>
@@ -88,7 +89,9 @@ static class Identity
         using var state = new Socket(AddressFamily.Unix, SocketType.Dgram, ProtocolType.Unspecified);
         File.Delete(statePath);
         state.Bind(new UnixDomainSocketEndPoint(statePath));
-        var feed = new Feeder(controller, new StateMapper(hm), state);
+        var route = new Route(hm);
+        Console.WriteLine($"route: {route.Describe()}");
+        var feed = new Feeder(controller, route, state);
         var rumble = new RumbleDecoder(profile);
         rumble.Motors += feed.SendMotors;
         rumble.Triggers += feed.SendTriggers;
@@ -234,16 +237,17 @@ static class Identity
     sealed class Feeder
     {
         readonly HMController _controller;
-        readonly StateMapper _mapper;
+        readonly Route _route;
         readonly Socket _socket;
         readonly object _peerLock = new();
         UnixDomainSocketEndPoint? _peer;
         public int Readings;
+        int _failures;
 
-        public Feeder(HMController controller, StateMapper mapper, Socket socket)
+        public Feeder(HMController controller, Route route, Socket socket)
         {
             _controller = controller;
-            _mapper = mapper;
+            _route = route;
             _socket = socket;
         }
 
@@ -259,7 +263,18 @@ static class Identity
                 if (from is UnixDomainSocketEndPoint u && u.ToString() is { Length: > 0 })
                     lock (_peerLock) _peer = u;
                 if (!PadWire.TryRead(buf.AsSpan(0, n), out var p)) continue;
-                _controller.SubmitState(_mapper.Map(p));
+                try
+                {
+                    _route.Submit(_controller, p);
+                }
+                catch (Exception e)
+                {
+                    // A submit HIDMaestro refuses is logged once and again
+                    // each thousandth time, so a steady fault shows without
+                    // filling the log.
+                    if (_failures++ % 1000 == 0)
+                        Console.WriteLine($"{Now:F3} submit failed ({_failures} so far): {e.GetType().Name}: {e.Message}");
+                }
                 if (Readings++ == 0) Console.WriteLine($"{Now:F3} first reading from {from}");
             }
         }
