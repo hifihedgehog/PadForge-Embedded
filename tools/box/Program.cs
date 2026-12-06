@@ -7,24 +7,33 @@ static class Program
           sweep OUTFILE     run every catalog profile through presentation,
                             descriptors, feature table, encoder and report,
                             and write one line per profile to OUTFILE
-          feed PROFILE SOCKET [--pad TEXT] [--sdl LIBSDL3]
-                            read the plugged-in controller through SDL, encode
-                            PROFILE's report with HIDMaestro and send each new
-                            report to persona's feed socket. --pad picks the
-                            first gamepad whose name holds TEXT. LIBSDL3
-                            defaults to ~/build/sdl/libSDL3.so
+          identity PROFILE USBIP STATE [--shim LIBWINSHIM]
+                            run HIDMaestro's USB/IP device for PROFILE and
+                            serve it on the Unix socket USBIP to the Raw
+                            Gadget bridge (usbip-gadget). Readings of the
+                            input pad arrive on the datagram socket STATE.
+                            LIBWINSHIM defaults to ~/bridge/libwinshim.so
+          feed STATE [--pad TEXT] [--sdl LIBSDL3]
+                            read the plugged-in controller through SDL and
+                            send each new reading to the identity's STATE
+                            socket. --pad picks the first gamepad whose name
+                            holds TEXT. LIBSDL3 defaults to
+                            ~/build/sdl/libSDL3.so
         """;
 
     static int Main(string[] args)
     {
         if (args.Length == 0) { Console.Error.WriteLine(Usage); return 2; }
+        string home = Environment.GetEnvironmentVariable("HOME") ?? "/";
         try
         {
             return args[0] switch
             {
                 "sweep" when args.Length == 2 => Sweep.Run(args[1]),
-                "feed" when args.Length >= 3 => Feed.Run(args[1], args[2], Option(args, "--pad"),
-                    Option(args, "--sdl") ?? Path.Combine(Environment.GetEnvironmentVariable("HOME") ?? "/", "build/sdl/libSDL3.so")),
+                "identity" when args.Length >= 4 => Identity.Run(args[1], args[2], args[3],
+                    Option(args, "--shim") ?? Path.Combine(home, "bridge/libwinshim.so")),
+                "feed" when args.Length >= 2 => Feed.Run(args[1], Option(args, "--pad"),
+                    Option(args, "--sdl") ?? Path.Combine(home, "build/sdl/libSDL3.so")),
                 _ => Fail(Usage),
             };
         }

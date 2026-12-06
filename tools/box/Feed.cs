@@ -1,41 +1,33 @@
+using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
-using HIDMaestro;
-using HIDMaestro.Internal;
 
 namespace BoxBridge;
 
-/// <summary>The live feed for persona (tools/usb-gadget/persona.c): reads the
-/// controller plugged into the board through the SDL fork, fills HIDMaestro's
-/// state from it by PadForge's rules (StateMapper), has HIDMaestro's
-/// controller encode the profile's report (OfflineController), and sends each
-/// new report to persona's feed socket. persona streams it to the host. The
-/// output persona passes back, such as rumble, is printed in hex.
+/// <summary>Reads the controller plugged into the board through the SDL fork
+/// and sends each new reading to the identity's state socket (Identity.cs),
+/// one PadWire datagram per reading. The motor speeds the identity sends
+/// back go to the controller through SDL_RumbleGamepad, with no end time:
+/// the fork keeps a rumble with a duration of 0 running until the next call
+/// (SDL_joystick.c, SDL_RumbleJoystick), as XInput keeps a vibration.
 ///
-/// The reading is polled each millisecond. A report goes out when the reading
-/// changes, and again each second, so a persona started later gets the state.</summary>
+/// The reading is polled each millisecond. A reading goes out when it
+/// changes, and again each second, so an identity started later gets the
+/// state.</summary>
 static class Feed
 {
-    public static int Run(string profileId, string feedPath, string? padText, string sdlPath)
+    public static int Run(string statePath, string? padText, string sdlPath)
     {
-        var db = ProfileDatabase.LoadEmbedded();
-        var profile = db.All.FirstOrDefault(p => p.Id == profileId)
-            ?? throw new ArgumentException($"no profile '{profileId}' in the catalog");
-        var oc = new OfflineController(profile);
-        var mapper = new StateMapper(oc.HmProfile);
-        Console.WriteLine($"profile {profile.Id}: {oc.Presentation.Kind}, form {oc.Form}, " +
-                          $"{oc.Descriptors.VendorId:x4}:{oc.Descriptors.ProductId:x4}, extended report {oc.ExtMode}");
-
         Sdl.Load(sdlPath);
         if (!Sdl.SDL_Init(Sdl.INIT_GAMEPAD)) throw new InvalidOperationException("SDL_Init: " + Sdl.Error);
 
         using var sock = new Socket(AddressFamily.Unix, SocketType.Dgram, ProtocolType.Unspecified);
-        string mine = feedPath + ".padforge";
+        string mine = statePath + ".feed";
         File.Delete(mine);
         sock.Bind(new UnixDomainSocketEndPoint(mine));
         sock.Blocking = false;
-        var peer = new UnixDomainSocketEndPoint(feedPath);
+        var peer = new UnixDomainSocketEndPoint(statePath);
 
         bool stop = false;
         Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop = true; };
@@ -43,14 +35,13 @@ static class Feed
 
         IntPtr pad = IntPtr.Zero;
         bool xbox = false;
-        var report = new byte[oc.Capacity];
-        var last = Array.Empty<byte>();
-        var inbox = new byte[2048];
+        var wire = new byte[PadWire.Size];
+        var inbox = new byte[256];
         PadInput before = default;
         bool haveReading = false, sendFailed = false;
         string? lastSeen = null;
         long lastSend = 0, lastLook = 0, lastLine = 0;
-        int sent = 0, changes = 0, outputs = 0;
+        int sent = 0, changes = 0, motors = 0;
         var clock = Stopwatch.StartNew();
 
         while (!stop)
@@ -94,34 +85,28 @@ static class Feed
             {
                 if (changed)
                 {
-                    oc.Controller.SubmitState(mapper.Map(reading));
-                    int n = oc.ReadFrame(report, out _);
-                    if (n > 0) last = report[..n];
                     if (haveReading) changes++;
                     if (now - lastLine >= 50)
                     {
                         lastLine = now;
                         Console.WriteLine($"{now / 1000.0:F3} buttons {reading.Buttons:x7} sticks {reading.LeftX} {reading.LeftY} " +
-                                          $"{reading.RightX} {reading.RightY} triggers {reading.LeftTrigger} {reading.RightTrigger} " +
-                                          $"report {Convert.ToHexString(last)}");
+                                          $"{reading.RightX} {reading.RightY} triggers {reading.LeftTrigger} {reading.RightTrigger}");
                     }
                     before = reading;
                     haveReading = true;
                 }
-                if (last.Length > 0)
+                PadWire.Write(reading, wire);
+                try
                 {
-                    try
-                    {
-                        sock.SendTo(last, peer);
-                        sent++;
-                        if (sendFailed) Console.WriteLine($"{now / 1000.0:F3} persona takes reports again");
-                        sendFailed = false;
-                    }
-                    catch (SocketException e)
-                    {
-                        if (!sendFailed) Console.WriteLine($"{now / 1000.0:F3} persona not taking reports: {e.SocketErrorCode}");
-                        sendFailed = true;
-                    }
+                    sock.SendTo(wire, peer);
+                    sent++;
+                    if (sendFailed) Console.WriteLine($"{now / 1000.0:F3} the identity takes readings again");
+                    sendFailed = false;
+                }
+                catch (SocketException e)
+                {
+                    if (!sendFailed) Console.WriteLine($"{now / 1000.0:F3} the identity is not taking readings: {e.SocketErrorCode}");
+                    sendFailed = true;
                 }
                 lastSend = now;
             }
@@ -129,13 +114,23 @@ static class Feed
             while (sock.Available > 0)
             {
                 int n = sock.Receive(inbox);
-                outputs++;
-                Console.WriteLine($"{now / 1000.0:F3} output {(char)inbox[0]} {inbox[1]:x2} {inbox[2]:x2}: {Convert.ToHexString(inbox, 3, Math.Max(0, n - 3))}");
+                if (n == 5 && inbox[0] == (byte)'R')
+                {
+                    ushort large = BinaryPrimitives.ReadUInt16LittleEndian(inbox.AsSpan(1));
+                    ushort small = BinaryPrimitives.ReadUInt16LittleEndian(inbox.AsSpan(3));
+                    motors++;
+                    bool ok = pad != IntPtr.Zero && Sdl.SDL_RumbleGamepad(pad, large, small, 0);
+                    Console.WriteLine($"{now / 1000.0:F3} motors {large:x4} {small:x4}{(ok ? "" : pad == IntPtr.Zero ? ", no controller" : ", rumble failed: " + Sdl.Error)}");
+                }
             }
             Thread.Sleep(1);
         }
-        Console.WriteLine($"stop: {changes} changes, {sent} reports sent, {outputs} outputs received");
-        if (pad != IntPtr.Zero) Sdl.SDL_CloseGamepad(pad);
+        Console.WriteLine($"stop: {changes} changes, {sent} readings sent, {motors} motor settings");
+        if (pad != IntPtr.Zero)
+        {
+            Sdl.SDL_RumbleGamepad(pad, 0, 0, 0);
+            Sdl.SDL_CloseGamepad(pad);
+        }
         Sdl.SDL_Quit();
         File.Delete(mine);
         return 0;

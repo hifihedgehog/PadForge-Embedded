@@ -14,15 +14,8 @@ static class Sdl
     // SDL_GamepadType, SDL_gamepad.h.
     public const int TypeXbox360 = 2, TypeXboxOne = 3;
 
-    static string? s_path;
-
     /// <summary>Loads SDL from <paramref name="path"/> for every call below.</summary>
-    public static void Load(string path)
-    {
-        s_path = path;
-        NativeLibrary.SetDllImportResolver(typeof(Sdl).Assembly, (name, assembly, search) =>
-            name == Lib && s_path != null ? NativeLibrary.Load(s_path) : IntPtr.Zero);
-    }
+    public static void Load(string path) => Native.Map(Lib, path);
 
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
     public static extern bool SDL_Init(uint flags);

@@ -15,6 +15,42 @@ struct PadInput
     public bool XboxMisc1;
 }
 
+/// <summary>A reading as one datagram from the feed to the identity: 'P', a
+/// flags byte (1 for XboxMisc1), the six analog values in PadInput's order as
+/// little-endian int16, and the buttons as a little-endian uint32.</summary>
+static class PadWire
+{
+    public const int Size = 18;
+
+    public static void Write(in PadInput p, Span<byte> b)
+    {
+        b[0] = (byte)'P';
+        b[1] = (byte)(p.XboxMisc1 ? 1 : 0);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(b[2..], p.LeftX);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(b[4..], p.LeftY);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(b[6..], p.RightX);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(b[8..], p.RightY);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(b[10..], p.LeftTrigger);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt16LittleEndian(b[12..], p.RightTrigger);
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(b[14..], p.Buttons);
+    }
+
+    public static bool TryRead(ReadOnlySpan<byte> b, out PadInput p)
+    {
+        p = default;
+        if (b.Length != Size || b[0] != (byte)'P') return false;
+        p.XboxMisc1 = (b[1] & 1) != 0;
+        p.LeftX = System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(b[2..]);
+        p.LeftY = System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(b[4..]);
+        p.RightX = System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(b[6..]);
+        p.RightY = System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(b[8..]);
+        p.LeftTrigger = System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(b[10..]);
+        p.RightTrigger = System.Buffers.Binary.BinaryPrimitives.ReadInt16LittleEndian(b[12..]);
+        p.Buttons = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(b[14..]);
+        return true;
+    }
+}
+
 /// <summary>SDL_GamepadButton values, as SDL3/SDL_gamepad.h numbers them.</summary>
 static class SdlButton
 {
