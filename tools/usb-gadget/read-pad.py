@@ -4,7 +4,7 @@ It opens and reads the device the way SDL's hidapi backend does
 configuration manager, CreateFileW with read and write access and
 FILE_FLAG_OVERLAPPED, HidD_SetNumInputBuffers, the input report length from
 HidP_GetCaps, and one overlapped ReadFile per report.
-Usage: python -I read-pad.py [SECONDS] [--buffers N] [--wait SECONDS]
+Usage: python -I -B read-pad.py [SECONDS] [--serial HOSTNAME] [--buffers N] [--wait SECONDS]
 Prints the device's strings and report length, then one line a second: reports
 received, counter values skipped, repeats, and the spread of the gaps between
 reports as this process saw them. Windows puts report ID 0 in front of the 13
@@ -115,7 +115,12 @@ def open_path(path, access):
     return None if h in (None, INVALID_HANDLE) else h
 
 
-def find_pad():
+def hid_string(h, fn):
+    buf = ctypes.create_unicode_buffer(256)
+    return buf.value if fn(h, buf, ctypes.sizeof(buf)) else "(none)"
+
+
+def find_pad(serial=None):
     paths = interface_paths()
     for path in paths:
         h = open_path(path, 0)
@@ -123,15 +128,12 @@ def find_pad():
             continue
         a = HIDD_ATTRIBUTES(Size=ctypes.sizeof(HIDD_ATTRIBUTES))
         ok = hid.HidD_GetAttributes(h, ctypes.byref(a))
+        found = ok and a.VendorID == VID and a.ProductID == PID and (
+            serial is None or hid_string(h, hid.HidD_GetSerialNumberString).lower() == serial.lower())
         k32.CloseHandle(h)
-        if ok and a.VendorID == VID and a.ProductID == PID:
+        if found:
             return path, a.VersionNumber, len(paths)
     return None, None, len(paths)
-
-
-def hid_string(h, fn):
-    buf = ctypes.create_unicode_buffer(256)
-    return buf.value if fn(h, buf, ctypes.sizeof(buf)) else "(none)"
 
 
 def spread(gaps):
@@ -145,10 +147,11 @@ def main():
     p.add_argument("seconds", type=float, nargs="?", default=10)
     p.add_argument("--buffers", type=int, default=64, help="for HidD_SetNumInputBuffers. SDL's hidapi asks for 64")
     p.add_argument("--wait", type=float, default=0, help="seconds to wait for the pad to appear")
+    p.add_argument("--serial", help="read only the pad with this serial, the board's host name")
     a = p.parse_args()
     deadline = time.monotonic() + a.wait
     while True:
-        path, version, scanned = find_pad()
+        path, version, scanned = find_pad(a.serial)
         if path or time.monotonic() >= deadline:
             break
         time.sleep(0.5)
