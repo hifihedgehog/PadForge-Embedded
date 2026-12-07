@@ -56,6 +56,7 @@
             vr: "Virtual VR controllers through SteamVR."
         },
         AddController_Foot: "To change the type later, click the type chip on the controller. It takes one click.", // 157
+        Search_Placeholder: "Search settings, devices and profiles", // 163, MainWindow.xaml 100 and 108, SearchPanel.xaml 107 and 124
         Search_Title: "Search",                        // 164
         Search_Results: "Results",                     // 165
         Search_Key_Up: "Up",                           // 166
@@ -92,7 +93,6 @@
         // The box's own. Search reaches the box's pages, its controller,
         // the controller plugged into it and every identity it offers,
         // which the Preset picker calls presets.
-        Search_Placeholder: "Search pages, presets and devices",
         Search_Group_Presets: "Presets",
         Search_NoResults_Format: "Nothing matches “{0}”.",
         AddController_Subtitle: "Pick what the host should see. The box runs one controller, and a click switches it to that type.",

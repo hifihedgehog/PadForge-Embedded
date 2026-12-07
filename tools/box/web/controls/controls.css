@@ -28,7 +28,7 @@
     min-height: 36px;
     padding: 0 14px;
     box-sizing: border-box;
-    border: 1px solid var(--ControlElevationBorderBrush);
+    border: var(--Hairline) solid var(--ControlElevationBorderBrush);
     border-radius: var(--ControlCornerRadius);
     background: var(--ButtonBackground);
     color: var(--TextFillColorPrimaryBrush);
@@ -161,7 +161,7 @@
     display: flex;
     align-items: center;
     padding: 16px 14px;
-    border: 1px solid var(--CardStrokeColorDefaultBrush);
+    border: var(--Hairline) solid var(--CardStrokeColorDefaultBrush);
     border-top-color: var(--CardStrokeColorDefaultTop);
     border-radius: var(--ControlCornerRadius);
     background: var(--CardBackgroundFillColorDefaultBrush);
@@ -184,7 +184,7 @@
 .ui-expander.expanded .ui-expander-chevron .ui-symbol { transform: rotate(180deg); }
 .ui-expander-body {
     padding: 16px;
-    border: 1px solid var(--CardStrokeColorDefaultBrush);
+    border: var(--Hairline) solid var(--CardStrokeColorDefaultBrush);
     border-top: 0;
     border-radius: 0 0 var(--ControlCornerRadius) var(--ControlCornerRadius);
     background: var(--CardBackgroundFillColorSecondaryBrush);
@@ -195,7 +195,12 @@
 /* ToggleSwitch (ToggleSwitch.xaml): a 40 by 20 track with a 12 knob, 14
    under the pointer, stretched to 17 while pressed. Off: a clear track in
    the strong stroke with a secondary knob. On: the accent with the knob in
-   the ink on accent. The words stand 8 after. */
+   the ink on accent. The words stand 8 after. The knob stands in the
+   track's middle, moved 9 toward its end, or 7.5 while pressed (77-103,
+   147-227, 271-299), so its places below count from the track's outer
+   edge. The track's line is a Rectangle's stroke (55-65), which layout
+   does not round and which takes no room from the knob, so it is an inset
+   ring of 1px where a Border's line takes --Hairline. */
 .ui-toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; font-size: 14px; }
 .ui-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
 .ui-toggle-track {
@@ -203,17 +208,16 @@
     flex: none;
     width: 40px;
     height: 20px;
-    box-sizing: border-box;
-    border: 1px solid var(--ControlStrongStrokeColorDefault);
     border-radius: 10px;
     background: var(--ControlAltFillColorSecondary);
-    transition: background-color 0.167s, border-color 0.167s;
+    box-shadow: inset 0 0 0 1px var(--ControlStrongStrokeColorDefault);
+    transition: background-color 0.167s, box-shadow 0.167s;
 }
 .ui-toggle-track::after {
     content: "";
     position: absolute;
-    left: 3px;
-    top: 3px;
+    left: 5px;
+    top: 4px;
     width: 12px;
     height: 12px;
     border-radius: 7px;
@@ -221,10 +225,10 @@
     transition: left 0.167s, width 0.167s, height 0.167s, top 0.167s, background-color 0.167s;
 }
 .ui-toggle:hover .ui-toggle-track { background: var(--ControlAltFillColorTertiary); }
-.ui-toggle:hover .ui-toggle-track::after { left: 2px; top: 2px; width: 14px; height: 14px; }
+.ui-toggle:hover .ui-toggle-track::after { left: 4px; top: 3px; width: 14px; height: 14px; }
 .ui-toggle:active .ui-toggle-track { background: var(--ControlAltFillColorQuarternary); }
-.ui-toggle:active .ui-toggle-track::after { width: 17px; }
-.ui-toggle input:checked + .ui-toggle-track { border-color: transparent; background: var(--AccentFillColorDefaultBrush); }
+.ui-toggle:active .ui-toggle-track::after { left: 4px; width: 17px; }
+.ui-toggle input:checked + .ui-toggle-track { box-shadow: inset 0 0 0 1px transparent; background: var(--AccentFillColorDefaultBrush); }
 .ui-toggle input:checked + .ui-toggle-track::after { left: 23px; background: var(--TextOnAccentFillColorPrimary); }
 .ui-toggle:hover input:checked + .ui-toggle-track { background: var(--AccentFillColorSecondaryBrush); }
 .ui-toggle:hover input:checked + .ui-toggle-track::after { left: 22px; }
@@ -243,7 +247,7 @@
     align-items: center;
     min-height: 34px;
     box-sizing: border-box;
-    border: 1px solid var(--TextControlElevationBorderBrush);
+    border: var(--Hairline) solid var(--TextControlElevationBorderBrush);
     border-radius: var(--ControlCornerRadius);
     background: var(--TextControlBackground);
 }
@@ -294,7 +298,7 @@
     min-height: 34px;
     padding: 6px 0 6px 8px;
     box-sizing: border-box;
-    border: 1px solid var(--ControlElevationBorderBrush);
+    border: var(--Hairline) solid var(--ControlElevationBorderBrush);
     border-radius: var(--ControlCornerRadius);
     background: var(--ComboBoxBackground);
     color: var(--ComboBoxForeground);
@@ -318,7 +322,7 @@
     z-index: 100;
     padding: 4px 0 6px;
     box-sizing: border-box;
-    border: 1px solid var(--ComboBoxDropDownBorderBrush);
+    border: var(--Hairline) solid var(--ComboBoxDropDownBorderBrush);
     border-radius: var(--PopupCornerRadius);
     background: var(--ComboBoxDropDownBackground);
     box-shadow: 0 10px 20px rgba(32, 32, 32, 0.135);
@@ -363,8 +367,11 @@
    moves the thumb there (IsMoveToPointEnabled), as a range input does.
    Dimmed to 0.4 while it cannot be used. The tray's hairline is an inset
    ring over the fill, so the fill shows 4 tall from 1 in with the ring's
-   inner corners of 2. --fill is the value's place from 0 to 1, which
-   controls.js writes. The fill runs to the thumb's middle, under it. */
+   inner corners of 2. At a scale of 1.5 PadForge's fill, 6 device pixels
+   tall and drawn over the tray (1314-1318), also covers the inner row of
+   the tray's top edge, a row the ring here keeps. --fill is the value's
+   place from 0 to 1, which controls.js writes. The fill runs to the
+   thumb's middle, under it. */
 .ui-slider {
     -webkit-appearance: none;
     appearance: none;
@@ -381,7 +388,7 @@
     background:
         linear-gradient(var(--EmberBrush), var(--EmberBrush)) 0 0 / calc(var(--fill, 0) * (100% - 14px) + 7px) 100% no-repeat,
         var(--SteelGroundBrush);
-    box-shadow: inset 0 0 0 1px var(--SteelLineSoftBrush);
+    box-shadow: inset 0 0 0 var(--Hairline) var(--SteelLineSoftBrush);
 }
 .ui-slider::-webkit-slider-thumb {
     -webkit-appearance: none;
@@ -397,11 +404,11 @@
 .ui-slider::-moz-range-track {
     height: 6px;
     box-sizing: border-box;
-    border: 1px solid var(--SteelLineSoftBrush);
+    border: var(--Hairline) solid var(--SteelLineSoftBrush);
     border-radius: 3px;
     background: var(--SteelGroundBrush);
 }
-.ui-slider::-moz-range-progress { height: 4px; margin-left: 1px; border-radius: 2px; background: var(--EmberBrush); }
+.ui-slider::-moz-range-progress { height: 4px; margin-left: var(--Hairline); border-radius: 2px; background: var(--EmberBrush); }
 .ui-slider::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--SliderThumbBackground); }
 .ui-slider::-moz-range-thumb:hover { background: var(--SliderThumbBackgroundPointerOver); }
 .ui-slider:disabled { opacity: 0.4; }
@@ -413,7 +420,7 @@
     display: flex;
     align-items: flex-start;
     padding: 12px 16px;
-    border: 1px solid var(--CardStrokeColorDefaultBrush);
+    border: var(--Hairline) solid var(--CardStrokeColorDefaultBrush);
     border-radius: var(--ControlCornerRadius);
     background: var(--SystemFillColorAttentionBackground);
     font-size: 14px;
@@ -460,7 +467,7 @@
     min-width: 320px;
     max-width: min(548px, 100%);
     max-height: min(850px, 100%);
-    border: 1px solid var(--SteelPillLineBrush);
+    border: var(--Hairline) solid var(--SteelPillLineBrush);
     border-radius: 8px;
     background: var(--SolidBackgroundFillColorBaseBrush);
     box-shadow: 0 0 30px rgba(0, 0, 0, 0.4);
@@ -474,7 +481,7 @@
     grid-auto-flow: column;
     gap: 8px;
     padding: 24px;
-    border-top: 1px solid var(--CardStrokeColorDefaultBrush);
+    border-top: var(--Hairline) solid var(--CardStrokeColorDefaultBrush);
     border-radius: 0 0 8px 8px;
     background: var(--CardBackgroundFillColorDefaultBrush);
 }
@@ -485,7 +492,7 @@
     position: fixed;
     z-index: 95;
     padding: 12px;
-    border: 1px solid var(--ComboBoxDropDownBorderBrush);
+    border: var(--Hairline) solid var(--ComboBoxDropDownBorderBrush);
     border-radius: var(--PopupCornerRadius);
     background: var(--FlyoutBackground);
     color: var(--TextFillColorPrimaryBrush);
@@ -500,7 +507,7 @@
 .segment-track {
     display: inline-flex;
     padding: 3px;
-    border: 1px solid var(--SteelLineSoftBrush);
+    border: var(--Hairline) solid var(--SteelLineSoftBrush);
     border-radius: 8px;
     background: var(--SteelFieldBrush);
 }
@@ -530,7 +537,7 @@
     height: 32px;
     padding: 0 13px 0 9px;
     box-sizing: border-box;
-    border: 1px solid var(--SteelLineBrush);
+    border: var(--Hairline) solid var(--SteelLineBrush);
     border-radius: 19px;
     background: transparent;
     color: var(--TextFillColorSecondaryBrush);
@@ -618,7 +625,7 @@
     box-sizing: border-box;
     margin: 0 0 16px;
     padding: 14px 12px 12px 20px;
-    border: 1px solid transparent;
+    border: var(--Hairline) solid transparent;
     border-radius: 12px;
     background: linear-gradient(var(--CardBackgroundFillColorDefaultBrush), var(--CardBackgroundFillColorDefaultBrush)) padding-box, var(--CardEdgeBrush) border-box;
 }
@@ -756,11 +763,11 @@
     --fold-pad: 0 20px;
     margin: 12px -12px -12px -20px;
 }
-.more-row > .fold-line { border-top: 1px solid var(--SteelLineSoftBrush); border-radius: 0 0 11px 11px; }
+.more-row > .fold-line { border-top: var(--Hairline) solid var(--SteelLineSoftBrush); border-radius: 0 0 11px 11px; }
 .more-row.expanded > .fold-line, .more-row[data-foot="false"] > .fold-line { border-radius: 0; }
 .more-row > .fold-line > .fold-chevron { margin-right: 10px; }
 .more-row > .fold-line > .fold-hint { margin-left: 10px; }
-.more-row > .fold-body { padding: 8px 12px 12px 20px; border-top: 1px solid var(--SteelLineSoftBrush); }
+.more-row > .fold-body { padding: 8px 12px 12px 20px; border-top: var(--Hairline) solid var(--SteelLineSoftBrush); }
 /* MoreCardRow (680-737): a More row that is a card of its own in a
    FoldList, 48 tall with no hairline over it. */
 .more-row.more-card-row { --fold-min: 48px; margin: 0; }
@@ -785,19 +792,19 @@
     flex-direction: column;
     box-sizing: border-box;
     margin: 0 0 var(--Gap, 16px);
-    border: 1px solid transparent;
+    border: var(--Hairline) solid transparent;
     border-radius: var(--fold-corner);
     background: linear-gradient(var(--CardBackgroundFillColorDefaultBrush), var(--CardBackgroundFillColorDefaultBrush)) padding-box, var(--CardEdgeBrush) border-box;
 }
 .fold-list:not(:has(> :not([hidden]))) { display: none; }
-.fold-list > :not([hidden]) ~ :not([hidden]) { border-top: 1px solid var(--fold-line); }
+.fold-list > :not([hidden]) ~ :not([hidden]) { border-top: var(--Hairline) solid var(--fold-line); }
 .fold-list > :not([hidden]):not(:not([hidden]) ~ *) > .fold-line {
-    border-top-left-radius: calc(var(--fold-corner) - 1px);
-    border-top-right-radius: calc(var(--fold-corner) - 1px);
+    border-top-left-radius: calc(var(--fold-corner) - var(--Hairline));
+    border-top-right-radius: calc(var(--fold-corner) - var(--Hairline));
 }
 .fold-list > :not([hidden]):not(.expanded):not(:has(~ :not([hidden]))) > .fold-line {
-    border-bottom-left-radius: calc(var(--fold-corner) - 1px);
-    border-bottom-right-radius: calc(var(--fold-corner) - 1px);
+    border-bottom-left-radius: calc(var(--fold-corner) - var(--Hairline));
+    border-bottom-right-radius: calc(var(--fold-corner) - var(--Hairline));
 }
 /* PartTray (830-847): the foot of a part card, its feature lines on the
    tray fill under a hairline across the card's width, its margin taking
@@ -808,7 +815,7 @@
     --fold-corner: var(--Corner, 11px);
     --fold-line: var(--SteelLineSoftBrush);
     margin: 12px -12px -12px -20px;
-    border-width: 1px 0 0;
+    border-width: var(--Hairline) 0 0;
     border-color: var(--SteelLineSoftBrush);
     border-radius: 0 0 var(--fold-corner) var(--fold-corner);
     background: var(--SteelTrayBrush);

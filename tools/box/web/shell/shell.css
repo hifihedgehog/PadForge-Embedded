@@ -213,7 +213,24 @@
        reach R and strength S draw as a box-shadow of blur R and opacity 2S.
        The light comes on and goes off over a fifth of a second. */
     --HaloFade: 0.2s;
+
+    /* A hairline: a Border's BorderThickness of 1. PadForge's window rounds
+       layout to whole device pixels (FluentWindow.xaml 29 sets
+       UseLayoutRounding), so WPF draws it as the nearest whole number of
+       device pixels, a half going to the even one, and the content inside
+       starts after that many (UIElement.RoundLayoutValue, which Border
+       applies to its thickness: UIElement.cs 1079-1101 and Border.cs 215,
+       262 and 410-412 in dotnet/wpf 3cff265). Chrome floors a border to
+       whole device pixels instead. The two part ways at a scale of 1.5 or
+       1.75, where WPF draws 2 and Chrome 1, and at 3.5, where WPF draws 4
+       and Chrome 3. There the width is set a hair over WPF's, so Chrome's
+       floor lands on WPF's count. A Shape's stroke is not rounded, nor is
+       a pen a control draws in OnRender unless it rounds the pen as Border
+       does, so a line that ports one of those keeps 1px. */
+    --Hairline: 1px;
 }
+@media (resolution: 1.5dppx) { :root { --Hairline: 1.3334px; } }
+@media (resolution: 1.75dppx), (resolution: 3.5dppx) { :root { --Hairline: 1.1429px; } }
 
 /* Ground */
 
@@ -251,7 +268,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     height: 52px;
     box-sizing: border-box;
     background: var(--SteelWindowBrush);
-    border-bottom: 1px solid var(--SteelPaneLineBrush);
+    border-bottom: var(--Hairline) solid var(--SteelPaneLineBrush);
 }
 #titlebar .tb-warmth {
     position: absolute;
@@ -284,7 +301,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     margin: 0 16px;
     padding: 0 10px 0 12px;
     box-sizing: border-box;
-    border: 1px solid var(--SteelPillLineBrush);
+    border: var(--Hairline) solid var(--SteelPillLineBrush);
     border-radius: 8px;
     background: var(--CardBackgroundFillColorDefaultBrush);
     color: var(--TextFillColorTertiaryBrush);
@@ -308,7 +325,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     flex: none;
     display: inline-block;
     padding: 1px 6px;
-    border: 1px solid var(--SteelLineBrush);
+    border: var(--Hairline) solid var(--SteelLineBrush);
     border-radius: 4px;
     color: var(--TextFillColorSecondaryBrush);
     font-size: 12px;
@@ -336,7 +353,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     box-sizing: border-box;
     padding: 14px 12px;
     background: var(--SteelPaneBrush);
-    border-right: 1px solid var(--SteelPaneLineBrush);
+    border-right: var(--Hairline) solid var(--SteelPaneLineBrush);
 }
 /* The list runs the pane's whole width and keeps the 12 of inset inside
    it, so a pill's light fades out where the pane ends (Shell.xaml 177-185). */
@@ -405,7 +422,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     margin: 0 0 6px;
     padding: 0 12px 0 4px;
     box-sizing: border-box;
-    border: 1px solid var(--SteelPillLineBrush);
+    border: var(--Hairline) solid var(--SteelPillLineBrush);
     border-radius: 19px;
     background: transparent;
     color: var(--TextFillColorPrimaryBrush);
@@ -519,7 +536,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     margin-top: 12px;
     padding: 10px 14px 10px 10px;
     box-sizing: border-box;
-    border: 1px solid var(--SteelLineSoftBrush);
+    border: var(--Hairline) solid var(--SteelLineSoftBrush);
     border-radius: 12px;
     background: var(--SteelFootBrush);
     transition: box-shadow var(--HaloFade);
@@ -602,7 +619,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     max-width: 720px;
     padding: 6px 12px;
     overflow: hidden;
-    border: 1px solid var(--SteelLineBrush);
+    border: var(--Hairline) solid var(--SteelLineBrush);
     border-radius: 6px;
     background: var(--SteelRaisedBrush);
     color: var(--TextFillColorSecondaryBrush);
@@ -628,7 +645,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     position: relative;
     margin: 40px auto;
     max-width: 760px;
-    border: 1px solid var(--SteelPillLineBrush);
+    border: var(--Hairline) solid var(--SteelPillLineBrush);
     border-radius: 12px;
     background: var(--CardBackgroundFillColorDefaultBrush);
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
@@ -641,7 +658,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     display: flex;
     align-items: center;
     padding: 14px 16px;
-    border-bottom: 1px solid var(--SteelLineSoftBrush);
+    border-bottom: var(--Hairline) solid var(--SteelLineSoftBrush);
 }
 .search-query .stroke-icon { flex: none; margin-right: 12px; color: var(--TextFillColorSecondaryBrush); }
 .search-query input {
@@ -667,7 +684,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     min-height: 48px;
     padding: 6px 12px;
     box-sizing: border-box;
-    border: 1px solid transparent;
+    border: var(--Hairline) solid transparent;
     border-radius: 8px;
     cursor: pointer;
 }
@@ -683,7 +700,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     flex-wrap: wrap;
     gap: 8px 20px;
     padding: 12px 16px;
-    border-top: 1px solid var(--SteelLineSoftBrush);
+    border-top: var(--Hairline) solid var(--SteelLineSoftBrush);
     color: var(--TextFillColorTertiaryBrush);
     font-size: 13px;
 }
@@ -710,7 +727,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .type-tile {
     display: block;
     padding: 16px;
-    border: 1px solid var(--SteelPillLineBrush);
+    border: var(--Hairline) solid var(--SteelPillLineBrush);
     border-radius: 10px;
     background: var(--SteelRaisedBrush);
     color: var(--TextFillColorPrimaryBrush);
@@ -740,7 +757,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     min-height: 34px;
     padding: 0 11px;
     box-sizing: border-box;
-    border: 1px solid var(--SteelPillLineBrush);
+    border: var(--Hairline) solid var(--SteelPillLineBrush);
     border-radius: 17px;
     background: var(--SteelBandBrush);
     color: var(--TextFillColorPrimaryBrush);

@@ -1011,15 +1011,17 @@
     };
     KIND_SHAPES.FlightStick = KIND_SHAPES.Joystick;
 
-    // Segoe MDL2 Assets is a Windows font and cannot ship, so a drawing
-    // stands in for each kind's glyph: a Fluent symbol from symbols.js, or
-    // for E781 and E877 PadForge's own lines of the controller page's
-    // Lights and Rumble sections (Resources/Shell.xaml 44 and 46, with
-    // their bounds), the lines Home's Lighting chip draws for E781. The
-    // glyphs' names are DeviceTypeGlyph.cs 27-50's. ink is the box the
-    // glyph inks, in 32nds of the em from its top left, read from
-    // segmdl2.ttf. That font's line is one em and every glyph one em wide,
-    // so a GlyphText of it, and the icon, is a square of the font size.
+    // Segoe MDL2 Assets is a Windows font and cannot ship, so a Fluent
+    // symbol from symbols.js stands in for each kind's glyph, the one
+    // nearest the glyph's own shape. The glyphs' names are
+    // DeviceTypeGlyph.cs 27-50's. E781, an LED giving light, takes the
+    // bulb with its filament lit, and E877, a phone shaking, the phone with
+    // the same waves at its sides. PadForge draws its rumble and lights
+    // section lines (PadPage.xaml 2898 and 2914) apart from these glyphs
+    // (6785 and 10715). ink is the box the glyph inks, in 32nds of the em
+    // from its top left, read from segmdl2.ttf. That font's line is one em
+    // and every glyph one em wide, so a GlyphText of it, and the icon, is a
+    // square of the font size.
     var KIND_GLYPHS = {
         E7FC: { symbol: "Games24", ink: [0, 6, 32, 26] },          // Game
         E765: { symbol: "Keyboard24", ink: [0, 6, 30, 24] },       // KeyboardClassic
@@ -1034,8 +1036,8 @@
         E77B: { symbol: "Person24", ink: [2, 0, 30, 32] },         // Contact
         F119: { symbol: "HeadsetVr24", ink: [0, 6, 32, 24] },      // VR controller
         F0E2: { symbol: "Grid24", ink: [0, 0, 30, 30] },           // GridView
-        E781: { line: "sectionLights", bounds: [5.9625, 3, 18.0375, 21], ink: [0, 0, 30, 32] },   // the Lighting group's glyph
-        E877: { line: "sectionRumble", bounds: [2, 5, 22, 19], ink: [0, 0, 32, 32] },   // the Force Feedback group's glyph
+        E781: { symbol: "LightbulbFilament24", ink: [0, 0, 30, 32] }, // the Lighting group's glyph
+        E877: { symbol: "PhoneVibrate24", ink: [0, 0, 32, 32] },   // the Force Feedback group's glyph
         EC4A: { symbol: "Gauge24", ink: [0, 0, 30, 30] },          // SpeedHigh
         E8F2: { symbol: "ChatMultiple24", ink: [0, 0, 32, 30] },   // ChatBubbles
         E943: { symbol: "Braces24", ink: [2, 0, 30, 30] }          // Code
@@ -1078,12 +1080,12 @@
 
     // The view of a stand-in in a square one em wide. At the icon's size a
     // stand-in has the glyph's line, 2/32 of the em: a Fluent icon's line
-    // is 1.5 on its grid of 24, and the section lines are drawn 1.5 here.
-    // A stand-in whose ink falls short of the glyph's on both sides is
-    // drawn as large as fits in the glyph's ink box, its lines thickening
-    // with it, as ArrowClockwise24 stands in for E72C at 16 where PadForge
-    // draws 12. Either way its ink is centered on the glyph's. ink is the
-    // stand-in's, in its own units, em of them to the em.
+    // is 1.5 on its grid of 24. A stand-in whose ink falls short of the
+    // glyph's on both sides is drawn as large as fits in the glyph's ink
+    // box, its lines thickening with it, as ArrowClockwise24 stands in for
+    // E72C at 16 where PadForge draws 12. Either way its ink is centered on
+    // the glyph's. ink is the stand-in's, in its own units, em of them to
+    // the em.
     function standInView(ink, glyphInk, em) {
         var grow = Math.max(1, Math.min(
             (glyphInk[2] - glyphInk[0]) / 32 / ((ink[2] - ink[0]) / em),
@@ -1114,16 +1116,10 @@
         } else if (!glyph) {
             // An empty GlyphText: no width, one line tall.
             wide = 0;
-        } else if (stand && stand.symbol) {
+        } else if (stand) {
             var set = global.BoxSymbols;
             d = set && set.regular[stand.symbol] || "";
             if (d) view = standInView(symbolInk(stand.symbol, d), stand.ink, set.box[0]);
-        } else if (stand && stand.line) {
-            var lines = global.BoxIcons && global.BoxIcons.LINES;
-            var b = stand.bounds;
-            d = lines && lines[stand.line] || "";
-            line = 1.5;
-            if (d) view = standInView([b[0] - 0.75, b[1] - 0.75, b[2] + 0.75, b[3] + 0.75], stand.ink, 24);
         }
         // A glyph with no stand-in here, or whose drawing this page lacks,
         // keeps its room and draws nothing.
