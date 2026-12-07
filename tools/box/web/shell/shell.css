@@ -32,12 +32,42 @@
     --Ember20Color: rgba(255, 107, 44, 0.125);         /* #20FF6B2C */
     --Ember29Color: rgba(255, 107, 44, 0.161);         /* #29FF6B2C */
     --Ember00Color: rgba(255, 107, 44, 0);
+    /* The strengths a glow or a band is drawn at: the two hex digits in a
+       name are its alpha (App.xaml 59-90, 109-120). */
+    --EmberColor: #FF6B2C;                             /* App.xaml 66 */
+    --Ember99Color: rgba(255, 107, 44, 0.6);           /* #99FF6B2C, App.xaml 78 */
+    --Ember14Brush: rgba(255, 107, 44, 0.078);         /* #14FF6B2C, App.xaml 82 */
+    --Ember30Brush: rgba(255, 107, 44, 0.188);         /* #30FF6B2C, App.xaml 84 */
+    --Ember48Brush: rgba(255, 107, 44, 0.282);         /* #48FF6B2C, App.xaml 86 */
+    --Ember66Brush: rgba(255, 107, 44, 0.4);           /* #66FF6B2C, App.xaml 87 */
+    --Ember80Brush: rgba(255, 107, 44, 0.502);         /* #80FF6B2C, App.xaml 88 */
+    --EmberDeep5ABrush: rgba(196, 61, 12, 0.353);      /* #5AC43D0C, App.xaml 89 */
+    --EmberDeep8CBrush: rgba(196, 61, 12, 0.549);      /* #8CC43D0C, App.xaml 90 */
+    --EmberTrailColor: #FF8C3C;                        /* App.xaml 109 */
+    --EmberDotGlowColor: #FF8228;                      /* App.xaml 112 */
+    /* An output bar's fill, deep ember to ember to its light (116-120). */
+    --EmberBarBrush: linear-gradient(to right, #C43D0C 0%, #FF6B2C 50%, #FFA24D 100%);
 
     /* Cold, gold and danger. */
     --ColdBrush: #7CC7EA;
     --ColdDeepBrush: #2E6A8F;
     --ColdTintBrush: rgba(124, 199, 234, 0.102);       /* #1A7CC7EA */
     --ColdMutedBrush: rgba(124, 199, 234, 0.62);       /* #9E7CC7EA */
+    /* The rule across a trigger's travel, and the raw input's blue: a
+       stick's raw dot and trail, the input previews (App.xaml 91-108). */
+    --ColdRuleBrush: #2E6A8F;                          /* App.xaml 96 */
+    --ColdInputColor: #58B6E4;                         /* App.xaml 103 */
+    --ColdInput80Color: rgba(88, 182, 228, 0.502);     /* #8058B6E4, App.xaml 104 */
+    --ColdInputBrush: #58B6E4;                         /* App.xaml 105 */
+    --ColdInput1ABrush: rgba(88, 182, 228, 0.102);     /* #1A58B6E4, App.xaml 107 */
+    --ColdInput59Brush: rgba(88, 182, 228, 0.349);     /* #5958B6E4, App.xaml 108 */
+    /* A stick's radar: its outer ring, its inner rings and crosshair, and
+       the dead zone's fill, fainter where a zone only snaps to an axis
+       (EmberTheme.cs 238-244). */
+    --RadarRingBrush: #253049;                         /* EmberTheme.cs 241 */
+    --RadarGridBrush: #1E2739;                         /* EmberTheme.cs 242 */
+    --DeadZoneFillBrush: rgba(37, 48, 73, 0.18);       /* #2E253049, EmberTheme.cs 243 */
+    --DeadZoneFaintFillBrush: rgba(37, 48, 73, 0.094); /* #18253049, EmberTheme.cs 244 */
     --WaitBrush: #F2B84B;
     --WaitRingBrush: rgba(242, 184, 75, 0.4);          /* #66F2B84B */
     --WaitTintBrush: rgba(242, 184, 75, 0.102);        /* #1AF2B84B */
@@ -95,10 +125,15 @@
     --NavigationViewItemBackgroundPressed: #141B27;
     --CardBackgroundFillColorDefaultBrush: #121925;
     --CardBackgroundFillColorSecondaryBrush: #18202E;
-    /* A card's edge, lit along its top three pixels (EmberTheme.SetCardEdge):
-       a border image stands in for WPF's gradient stroke. */
+    /* A card's edge (EmberTheme.cs 611-630): CardStrokeColorDefaultBrush is
+       one gradient mapped in pixels, CardEdgeTop at the card's top to
+       CardEdge 3 down and below, so the sides' first 3 fade too. The two
+       colors are kept for a plain line. --CardEdgeBrush is the gradient,
+       which a card paints over its border box under a clear border
+       (controls.css, CardBorder), since a border color cannot be one. */
     --CardStrokeColorDefaultBrush: #1E2734;
     --CardStrokeColorDefaultTop: #2C374A;
+    --CardEdgeBrush: linear-gradient(var(--CardStrokeColorDefaultTop) 0px, var(--CardStrokeColorDefaultBrush) 3px);
     --ControlFillColorDefaultBrush: #18202E;
     --ControlStrokeColorDefaultBrush: #2A3546;
     --ControlElevationBorderBrush: #2A3546;
@@ -111,6 +146,9 @@
     --ButtonBorderBrushPressed: #2A3546;
     --ButtonBorderBrushDisabled: #1E2734;
     --ButtonForegroundPressed: #A9B4C4;
+    /* Not pinned: WPF-UI's own, TextFillColorDisabled (#5DFFFFFF, wpfui
+       Dark.xaml 30 and 353). */
+    --ButtonForegroundDisabled: rgba(255, 255, 255, 0.365);
     --AccentFillColorDefaultBrush: #FF6B2C;
     --AccentFillColorSecondaryBrush: #FF8A57;
     --AccentFillColorTertiaryBrush: #C43D0C;
@@ -137,10 +175,13 @@
     --TextControlElevationBorderBrush: #2A3546;
     --ScrollBarThumbFill: #3A4760;
     --ToolTipBackground: #18202E;
-    --SliderTrackFill: #2A3546;
+    --SliderTrackFill: #2A3546;                        /* EmberTheme.cs 292 */
+    --SliderTrackFillPointerOver: #2A3546;             /* EmberTheme.cs 293 */
+    --SliderThumbBackground: #FF6B2C;                  /* EmberTheme.cs 294 */
+    --SliderThumbBackgroundPointerOver: #FF8A57;       /* EmberTheme.cs 295 */
 
     /* WPF-UI's own dark values where PadForge pins nothing
-       (wpfui src/Wpf.Ui/Resources/Theme/Dark.xaml 36-133). */
+       (wpfui src/Wpf.Ui/Resources/Theme/Dark.xaml 36-583). */
     --TextOnAccentFillColorPrimary: #000000;
     --ControlAltFillColorSecondary: rgba(0, 0, 0, 0.098);
     --ControlAltFillColorTertiary: rgba(255, 255, 255, 0.043);
@@ -148,7 +189,12 @@
     --ControlStrongStrokeColorDefault: rgba(255, 255, 255, 0.545);
     --ControlStrongFillColorDefault: rgba(255, 255, 255, 0.545);
     --ControlSolidFillColorDefault: #454545;
+    /* The disc behind a range slider's thumb dot (PadForge Themes/Generic.xaml 36-50). */
+    --SliderOuterThumbBackground: var(--ControlSolidFillColorDefault);       /* #454545, 50 and 583 */
     --SubtleFillColorSecondary: rgba(255, 255, 255, 0.059);
+    --SubtleFillColorSecondaryBrush: var(--SubtleFillColorSecondary);          /* #0FFFFFFF, 53 and 168 */
+    --ControlFillColorSecondaryBrush: rgba(255, 255, 255, 0.082);             /* #15FFFFFF, 41 and 156 */
+    --ControlStrokeColorSecondaryBrush: rgba(255, 255, 255, 0.094);           /* #18FFFFFF, 71 and 186 */
     --SurfaceStrokeColorFlyout: rgba(0, 0, 0, 0.2);
     --SmokeFillColorDefault: rgba(0, 0, 0, 0.302);
     --SystemFillColorSuccess: #6CCB5F;

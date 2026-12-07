@@ -2,7 +2,17 @@
    pages to port XAML element by element. Each block names the WPF-UI
    template it follows (wpfui src/Wpf.Ui/Controls/<Control>/<Control>.xaml)
    and the PadForge override that changes it (App.xaml, EmberTheme.cs).
-   The custom properties come from shell/shell.css. */
+   The custom properties come from shell/shell.css.
+
+   Line height. The words in these controls set no LineHeight (WPF-UI sets
+   one only on ToolTip, ToolTip.xaml 19), so WPF lays each line on the
+   face's own spacing. In a bare line box "line-height: normal" puts the
+   baseline nearer WPF's than the page's 1.33 does, for which Chrome
+   floors half the leading. Inside a control the spot also turns on how
+   the control centers the line and rounds it to the device pixel, so each
+   control keeps its line height until its words are measured against
+   PadForge's shots: the fold words measured closer under "normal" and the
+   ComboBox's closed box under 1.33. */
 
 /* SymbolIcon: a Fluent glyph at its font size, 16 unless set. */
 .ui-symbol { display: inline-block; flex: none; fill: currentColor; vertical-align: middle; }
@@ -35,7 +45,7 @@
 .ui-button:disabled {
     background: var(--ButtonBackgroundDisabled);
     border-color: var(--ButtonBorderBrushDisabled);
-    color: var(--TextFillColorDisabledBrush);
+    color: var(--ButtonForegroundDisabled); /* App.xaml 635-639 */
     cursor: default;
 }
 .ui-button.primary { background: var(--AccentFillColorDefaultBrush); border-color: transparent; color: var(--AccentButtonForeground); }
@@ -97,6 +107,52 @@
 /* The X of a shell dialog: a quiet button 32 square with corners 6
    (AddControllerView.xaml 119-126). */
 .ui-button.quiet-close { width: 32px; min-width: 0; height: 32px; min-height: 0; padding: 0; }
+/* QuietResetButton (App.xaml 707-752) on EmberIconButton (666-706): 32
+   square with corners 6 and no margin, docked right in a SettingRow
+   (741), no ring and the dim glyph at rest. Under the pointer it takes the
+   raised fill and the full glyph. Pressed, it takes the pressed fill and
+   the button template's pressed ring and words (Button.xaml 222-224, App.xaml
+   611-622) at 0.94. Focus the keyboard gave it adds a cold ring beside the
+   app's focus ring. Disabled, it is its dimmed glyph alone (733-734,
+   702-704, 635-639). Every reset look is based on it. */
+.ui-button.quiet-reset {
+    width: 32px;
+    min-width: 0;
+    height: 32px;
+    min-height: 0;
+    padding: 0;
+    border-color: transparent;
+    background: transparent;
+    color: var(--QuietGlyphBrush);
+}
+/* ResetAllButton (App.xaml 765-796): the quiet look in words at their own
+   width, 30 tall at the least with 10 at its sides, the words 13 in the
+   secondary color. */
+.ui-button.quiet-reset.reset-all {
+    width: auto;
+    height: auto;
+    min-height: 30px;
+    padding: 0 10px;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+}
+/* ResetButton and SettingResetButton (PadPage.xaml 277-290, App.xaml
+   753-764): the reset glyph, its stand-in sized so its ink is E72C's 12
+   (controls.js). */
+.ui-button.quiet-reset:is([data-ui="ResetButton"], [data-ui="SettingResetButton"]) > .ui-symbol { width: 16px; height: 16px; }
+/* The states follow the looks, as WPF's triggers outrank a style's
+   setters. */
+.ui-button.quiet-reset:hover:not(:disabled) { border-color: transparent; background: var(--SteelRaisedBrush); color: var(--TextFillColorPrimaryBrush); }
+.ui-button.quiet-reset:active:not(:disabled) { transform: scale(0.94); }
+/* The pressed fill, ring and words also need the pointer over it (App.xaml
+   603-622). A key held down only shrinks it (691-697). */
+.ui-button.quiet-reset:active:hover:not(:disabled) {
+    border-color: var(--ButtonBorderBrushPressed);
+    background: var(--SteelPressedBrush);
+    color: var(--ButtonForegroundPressed);
+}
+.ui-button.quiet-reset:focus-visible { border-color: var(--ColdBrush); color: var(--TextFillColorPrimaryBrush); }
+.ui-button.quiet-reset:disabled { border-color: transparent; background: transparent; color: var(--ButtonForegroundDisabled); opacity: 0.45; }
 
 /* CardControl (CardControl.xaml): icon, header and content in one row,
    14 by 16 inside a hairline on the card fill. The card edge is lit along
@@ -243,6 +299,10 @@
     background: var(--ComboBoxBackground);
     color: var(--ComboBoxForeground);
     font-size: 14px;
+    /* Not "normal" (see the note at the top). Against PadForge's shot of
+       the Sticks section at a 1.5 scale, the word's ink sits on PadForge's
+       rows under 1.33 and one device pixel lower under "normal". */
+    line-height: 1.33;
     text-align: left;
     cursor: pointer;
 }
@@ -295,32 +355,56 @@
     background: var(--AccentFillColorDefaultBrush);
 }
 
-/* Slider (Slider.xaml; EmberTheme.cs 285-295): a 4 tall rail on steel and
-   a 20 thumb with a 12 ember dot, hot under the pointer. WPF-UI 4.3.0 draws
-   no fill along the rail. */
-.ui-slider { -webkit-appearance: none; appearance: none; width: 100%; min-width: 104px; height: 21px; margin: 0; background: transparent; cursor: pointer; }
-.ui-slider::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--SliderTrackFill); }
+/* Slider, as PadForge draws every one (EmberSlider, App.xaml 1277-1367):
+   24 tall, a tray 6 tall with corners 3 on the steel ground inside a soft
+   hairline, the side before the thumb filled ember 4 tall from 1 in with
+   corners 2, and a plain 14 thumb in SliderThumbBackground that turns
+   SliderThumbBackgroundPointerOver under the pointer. A click on the tray
+   moves the thumb there (IsMoveToPointEnabled), as a range input does.
+   Dimmed to 0.4 while it cannot be used. The tray's hairline is an inset
+   ring over the fill, so the fill shows 4 tall from 1 in with the ring's
+   inner corners of 2. --fill is the value's place from 0 to 1, which
+   controls.js writes. The fill runs to the thumb's middle, under it. */
+.ui-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    box-sizing: border-box;
+    width: 100%;
+    height: 24px;
+    margin: 0;
+    background: transparent;
+    cursor: default;
+}
+.ui-slider::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 3px;
+    background:
+        linear-gradient(var(--EmberBrush), var(--EmberBrush)) 0 0 / calc(var(--fill, 0) * (100% - 14px) + 7px) 100% no-repeat,
+        var(--SteelGroundBrush);
+    box-shadow: inset 0 0 0 1px var(--SteelLineSoftBrush);
+}
 .ui-slider::-webkit-slider-thumb {
     -webkit-appearance: none;
-    width: 20px;
-    height: 20px;
-    margin-top: -8px;
-    border: 1px solid var(--ControlElevationBorderBrush);
+    width: 14px;
+    height: 14px;
+    margin-top: -4px;
+    border: 0;
     border-radius: 50%;
+    background: var(--SliderThumbBackground);
+}
+.ui-slider::-webkit-slider-thumb:hover,
+.ui-slider:active::-webkit-slider-thumb { background: var(--SliderThumbBackgroundPointerOver); }
+.ui-slider::-moz-range-track {
+    height: 6px;
     box-sizing: border-box;
-    background: radial-gradient(circle, var(--EmberBrush) 0 5.5px, var(--ControlSolidFillColorDefault) 6px);
+    border: 1px solid var(--SteelLineSoftBrush);
+    border-radius: 3px;
+    background: var(--SteelGroundBrush);
 }
-.ui-slider:hover::-webkit-slider-thumb { background: radial-gradient(circle, var(--EmberHotBrush) 0 6.5px, var(--ControlSolidFillColorDefault) 7px); }
-.ui-slider:active::-webkit-slider-thumb { background: radial-gradient(circle, var(--EmberHotBrush) 0 4.5px, var(--ControlSolidFillColorDefault) 5px); }
-.ui-slider::-moz-range-track { height: 4px; border-radius: 2px; background: var(--SliderTrackFill); }
-.ui-slider::-moz-range-thumb {
-    width: 18px;
-    height: 18px;
-    border: 1px solid var(--ControlElevationBorderBrush);
-    border-radius: 50%;
-    background: radial-gradient(circle, var(--EmberBrush) 0 5.5px, var(--ControlSolidFillColorDefault) 6px);
-}
-.ui-slider:focus-visible { outline-offset: 4px; }
+.ui-slider::-moz-range-progress { height: 4px; margin-left: 1px; border-radius: 2px; background: var(--EmberBrush); }
+.ui-slider::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--SliderThumbBackground); }
+.ui-slider::-moz-range-thumb:hover { background: var(--SliderThumbBackgroundPointerOver); }
+.ui-slider:disabled { opacity: 0.4; }
 
 /* InfoBar (InfoBar.xaml): 16 by 12 inside a hairline, the severity's
    filled icon at 16, the title heavier, the message after it, and a
@@ -456,3 +540,281 @@
 }
 .state-pill.forging { border-color: var(--EmberRingBrush); background: var(--EmberTintBrush); color: var(--EmberHotBrush); }
 .state-pill.waiting { border-color: var(--WaitRingBrush); background: var(--WaitTintBrush); color: var(--WaitBrush); }
+
+/* PadForge's own controls (PadForge.App/Controls), named after their
+   classes. */
+
+/* SettingRow (Controls/SettingRow.cs): one setting's row. Its parts stand
+   in order from the left at their own widths, and the parts docked right
+   (data-dock="right", and every reset look, App.xaml 717 and 741) stand
+   from the right edge, the first written outermost (SettingRow.cs 433-445),
+   up to three of them. One part gives way when the row is narrow
+   (212-225): the part marked data-fills, else the first slider with no
+   width of its own. A slider takes its --MaxWidth while the row has room
+   and what is left when it has not (188-193). With data-grow it takes all
+   the room left (227-233). A part that fills takes the room up to its
+   --MaxWidth, in a growing row too. The row lays its parts out within its
+   reach, --SettingRow-Reach, 660 unless a page sets another, or within
+   what its parts need when that is more, and never past its own width
+   (75-86, 149-158). 100% is no reach. */
+@property --MaxWidth { syntax: "*"; inherits: false; }
+@property --MinWidth { syntax: "*"; inherits: false; }
+@property --ValueWidth { syntax: "*"; inherits: false; }
+@property --FillMargin { syntax: "*"; inherits: false; }
+.setting-row {
+    --setting-row-value: var(--ValueWidth, 0px);
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    width: max-content;
+    min-width: min(100%, var(--SettingRow-Reach, 660px));
+    max-width: 100%;
+}
+/* Once the slider has nothing left to give, PadForge lets the other parts
+   run under the reset. Here they give way after the slider, so the reset
+   still stands at the edge (SettingRowTests.cs 167-176). */
+.setting-row > * { flex: 0 1 auto; }
+.setting-row > .ui-slider { flex: 0 1000000000 var(--MaxWidth, auto); width: var(--MaxWidth, auto); min-width: 0; }
+.setting-row[data-grow] > .ui-slider { flex: 1 1000000000 0px; width: 0; }
+.setting-row > [data-fills] { flex: 1 1000000000 0px; width: var(--MaxWidth, 0px); max-width: var(--MaxWidth, none); min-width: 0; }
+.setting-row:has(> [data-fills]) > .ui-slider { flex: none; }
+.setting-row > :is([data-dock="right"], .quiet-reset) { flex: none; order: 3; }
+.setting-row > :is([data-dock="right"], .quiet-reset) ~ :is([data-dock="right"], .quiet-reset) { order: 2; }
+.setting-row > :is([data-dock="right"], .quiet-reset) ~ :is([data-dock="right"], .quiet-reset) ~ :is([data-dock="right"], .quiet-reset) { order: 1; }
+.setting-row > :is([data-dock="right"], .quiet-reset):not([hidden]):not(:has(~ :is([data-dock="right"], .quiet-reset):not([hidden]))) { margin-left: auto; }
+/* The value, what follows the part that gives way, starts a column
+   --ValueWidth wide (36-43, 195-200): the value goes in a
+   span.setting-row-value. A value hidden with the hidden attribute leaves
+   no column (343-353). */
+.setting-row-value { display: flex; align-items: center; flex: none; min-width: var(--setting-row-value); }
+.setting-row-value:not(:has(> :not([hidden]))) { min-width: 0; }
+
+/* Ends (45-59, 255-385): data-ends on the row, or data-setting-row-ends on
+   anything that holds it (data-ends="false" opts a row out). The first
+   visible part, the label, takes the room left and wraps in it. Every
+   other part stands at the row's end in the order written, a part marked
+   data-aside first, and the reset 12 after them (EndGap, 114). The part
+   that fills gives way first, down to 96 or what it asks for when less
+   (FillLeast, 119, 311), and then the label wraps. --MinWidth raises that
+   least. PadForge counts the part's side margins in its least: write
+   their sum as --FillMargin as well. */
+:is(.setting-row[data-ends], [data-setting-row-ends] .setting-row:not([data-ends="false"])) > * { flex: none; }
+:is(.setting-row[data-ends], [data-setting-row-ends] .setting-row:not([data-ends="false"])) > :not([hidden], [data-dock="right"], .quiet-reset):not(:not([hidden], [data-dock="right"], .quiet-reset) ~ *) { flex: 1 1 auto; min-width: 0; order: -2; }
+:is(.setting-row[data-ends], [data-setting-row-ends] .setting-row:not([data-ends="false"])) > [data-aside] { order: -1; }
+:is(.setting-row[data-ends], [data-setting-row-ends] .setting-row:not([data-ends="false"])) > [data-fills] {
+    flex: 0 1000000000 auto;
+    width: var(--MaxWidth, auto);
+    max-width: var(--MaxWidth, none);
+    min-width: calc-size(max-content, max(var(--MinWidth, 0px), min(var(--MaxWidth, size), 96px - var(--FillMargin, 0px))));
+}
+:is(.setting-row[data-ends], [data-setting-row-ends] .setting-row:not([data-ends="false"])):has(> :not([hidden], [data-dock="right"], .quiet-reset) ~ :not([hidden], [data-dock="right"], .quiet-reset)) > :is([data-dock="right"], .quiet-reset):not([hidden]):not(:has(~ :is([data-dock="right"], .quiet-reset):not([hidden]))) { margin-left: 12px; }
+
+/* CardBorder (ControllerIcons.xaml 204-219): a card's flat fill inside one
+   hairline lit along its top 3 (EmberTheme.cs 611-630, --CardEdgeBrush in
+   shell.css), corners 12, 20 at the left, 14 over the title, 12 at the
+   right and under the last row, and 16 under the card. The fill is the
+   padding box's and the edge the border box's, under a clear border. */
+.card-border {
+    box-sizing: border-box;
+    margin: 0 0 16px;
+    padding: 14px 12px 12px 20px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background: linear-gradient(var(--CardBackgroundFillColorDefaultBrush), var(--CardBackgroundFillColorDefaultBrush)) padding-box, var(--CardEdgeBrush) border-box;
+}
+
+/* FoldPart (Controls/FoldPart.cs): FoldCard and MoreRow, parts that open
+   in place. A part draws its line in the page's text color
+   (ControllerIcons.xaml 526-531, 619-622). The line's button lies under
+   the line's words and takes their clicks. What stands at the line's end,
+   a part's Reset All or its switch, lies over the button and takes its
+   own (571-587, 849-859). */
+@property --HeaderMinHeight { syntax: "*"; inherits: false; }
+@property --ChevronMargin { syntax: "*"; inherits: false; }
+@property --SummaryForeground { syntax: "*"; inherits: false; }
+@property --Padding { syntax: "*"; inherits: false; }
+.fold-part { color: var(--TextFillColorPrimaryBrush); }
+.fold-line {
+    position: relative;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: var(--fold-min);
+    padding: var(--fold-pad);
+}
+.fold-head {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+/* FoldHeaderToggle (442-464): the steel lift under the pointer. */
+.fold-head:hover { background: var(--SteelCardHoverBrush); }
+.fold-line > :not(.fold-head) { position: relative; pointer-events: none; }
+.fold-end > * { pointer-events: auto; }
+/* The chevron (552-557): 10 square, along the line closed and down open. */
+.fold-chevron {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    fill: none;
+    stroke: var(--TextFillColorSecondaryBrush);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.fold-part.expanded > .fold-line > .fold-chevron { transform: rotate(90deg); }
+/* The line's words set no LineHeight (558-570, 645-653, 707-715,
+   895-908), so WPF sets them on the face's own line spacing. So does
+   "normal" here. With the page's 1.33 Chrome floors half the leading, and
+   at a 1.5 scale the words stood a device pixel higher than PadForge's. */
+.fold-header { flex: none; font-family: var(--BodyFontFamily); font-size: 14px; line-height: normal; }
+.fold-hint {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--TextFillColorTertiaryBrush);
+    font-family: var(--BodyFontFamily);
+    font-size: 13px;
+    line-height: normal;
+}
+.fold-summary { flex: none; font-family: var(--BodyFontFamily); font-size: 13px; line-height: normal; color: var(--fold-summary); }
+.fold-part.expanded > .fold-line > .fold-summary { display: none; }
+.fold-end { flex: none; display: flex; align-items: center; }
+.fold-card:not(.expanded) > .fold-line > .fold-end > [data-part="action"] { display: none; }
+
+/* FoldCard (FoldPart.cs 148-317; ControllerIcons.xaml 507-609): a part
+   that folds to one line, 48 tall unless --HeaderMinHeight says, with 14
+   at its start and 16 at its end unless --Padding says. The chevron
+   stands 12 from the title unless --ChevronMargin says. Then the title,
+   its hint, and its summary in --SummaryForeground (the secondary text
+   color unless set). Open, the Reset All stands 12 from the line's end
+   where the summary stood, and the settings stand under the line, 20 in. */
+.fold-card {
+    --fold-min: var(--HeaderMinHeight, 48px);
+    --fold-pad: var(--Padding, 0 16px 0 14px);
+    --fold-chevron: var(--ChevronMargin, 0 12px 0 0);
+    --fold-summary: var(--SummaryForeground, var(--TextFillColorSecondaryBrush));
+}
+.fold-card > .fold-line > .fold-chevron { margin: var(--fold-chevron); }
+.fold-card > .fold-line > .fold-hint { margin: 0 12px 0 10px; }
+.fold-card > .fold-line > .fold-end { margin: 0 -4px 0 4px; }
+.fold-card > .fold-body { padding: 0 12px 12px 20px; }
+/* A line that cannot open is its switch alone (ControllerIcons.xaml
+   973-982, FoldPart.cs 192-201). */
+.fold-card[data-can-open="false"] > .fold-line > .fold-chevron { visibility: hidden; }
+.fold-card[data-can-open="false"] > .fold-body { display: none; }
+.fold-card[data-can-open="false"] > .fold-line > .fold-head { pointer-events: none; }
+
+/* PartLine (ControllerIcons.xaml 849-987): a feature line in a part
+   card's tray, 50 tall with 20 at its start and 10 at its end. Its icon,
+   20 square and 12 before the name, is steel and ember while data-on is
+   set. The name is semibold. The value stands 4 before the line's end,
+   the Reset All and the switch, 8 apart, and the chevron in the last 30.
+   Open, the settings stand 52 in, under the name. */
+.fold-card.part-line {
+    --fold-min: var(--HeaderMinHeight, 50px);
+    --fold-pad: var(--Padding, 0 10px 0 20px);
+}
+.part-line > .fold-line > .fold-icon {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    margin-right: 12px;
+    color: var(--QuietGlyphBrush);
+}
+.part-line[data-on] > .fold-line > .fold-icon { color: var(--EmberBrush); }
+.part-line > .fold-line > .fold-icon > svg { position: absolute; }
+.part-line > .fold-line > .fold-header { font-weight: 600; }
+.part-line > .fold-line > .fold-hint { margin: 0 12px; }
+.part-line > .fold-line > .fold-summary { margin-right: 4px; }
+.part-line > .fold-line > .fold-end { margin: 0; }
+.part-line > .fold-line > .fold-end > [data-part="switch"] { margin-left: 8px; }
+.part-line > .fold-line > .fold-chevron { margin: 0 10px; }
+.fold-card.part-line > .fold-body { padding: 2px 12px 12px 52px; }
+
+/* MoreRow (FoldPart.cs 319-338; ControllerIcons.xaml 466-497, 611-678):
+   the foot of a card, under a hairline that runs the card's width, 44
+   tall with 20 at each side. Its margin takes back the card's padding.
+   Its lift takes the card's inner corners while it is closed and the
+   card's last row. With data-foot="false" (a tray stands under it) the
+   lift is square. Open, the rest of the card's settings stand under
+   another hairline. */
+.more-row {
+    --fold-min: 44px;
+    --fold-pad: 0 20px;
+    margin: 12px -12px -12px -20px;
+}
+.more-row > .fold-line { border-top: 1px solid var(--SteelLineSoftBrush); border-radius: 0 0 11px 11px; }
+.more-row.expanded > .fold-line, .more-row[data-foot="false"] > .fold-line { border-radius: 0; }
+.more-row > .fold-line > .fold-chevron { margin-right: 10px; }
+.more-row > .fold-line > .fold-hint { margin-left: 10px; }
+.more-row > .fold-body { padding: 8px 12px 12px 20px; border-top: 1px solid var(--SteelLineSoftBrush); }
+/* MoreCardRow (680-737): a More row that is a card of its own in a
+   FoldList, 48 tall with no hairline over it. */
+.more-row.more-card-row { --fold-min: 48px; margin: 0; }
+.more-row.more-card-row > .fold-line { border-top: 0; border-radius: 0; }
+.more-row.more-card-row > .fold-body { padding: 6px 12px 12px 20px; }
+
+/* FoldList (Controls/FoldList.cs; ControllerIcons.xaml 499-505): one card
+   of fold parts, a hairline between two that show, and --Gap (16) under
+   it. With no part showing it takes no room, its gap included (15-19).
+   It clips its parts to its corners of --Corner (10, 183-192). The one
+   fill that reaches them is a line's lift under the pointer, so the first
+   line takes the card's inner corners at its top, and the last, while it
+   is closed, at its bottom. The panel draws its edge and its hairlines
+   with the card edge's gradient (194-231): the edge is lit along its top
+   3, as CardBorder's is, and the hairlines below are its plain color. */
+@property --Corner { syntax: "*"; inherits: false; }
+@property --Gap { syntax: "*"; inherits: false; }
+.fold-list {
+    --fold-corner: var(--Corner, 10px);
+    --fold-line: var(--CardStrokeColorDefaultBrush);
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    margin: 0 0 var(--Gap, 16px);
+    border: 1px solid transparent;
+    border-radius: var(--fold-corner);
+    background: linear-gradient(var(--CardBackgroundFillColorDefaultBrush), var(--CardBackgroundFillColorDefaultBrush)) padding-box, var(--CardEdgeBrush) border-box;
+}
+.fold-list:not(:has(> :not([hidden]))) { display: none; }
+.fold-list > :not([hidden]) ~ :not([hidden]) { border-top: 1px solid var(--fold-line); }
+.fold-list > :not([hidden]):not(:not([hidden]) ~ *) > .fold-line {
+    border-top-left-radius: calc(var(--fold-corner) - 1px);
+    border-top-right-radius: calc(var(--fold-corner) - 1px);
+}
+.fold-list > :not([hidden]):not(.expanded):not(:has(~ :not([hidden]))) > .fold-line {
+    border-bottom-left-radius: calc(var(--fold-corner) - 1px);
+    border-bottom-right-radius: calc(var(--fold-corner) - 1px);
+}
+/* PartTray (830-847): the foot of a part card, its feature lines on the
+   tray fill under a hairline across the card's width, its margin taking
+   back the card's padding, no edge at its sides or under it, and its
+   lower corners the card's inner corners, 11 (FoldList.cs 21-26, 233-255).
+   CardFoldList (833) is the plain list by name. */
+.fold-list.part-tray {
+    --fold-corner: var(--Corner, 11px);
+    --fold-line: var(--SteelLineSoftBrush);
+    margin: 12px -12px -12px -20px;
+    border-width: 1px 0 0;
+    border-color: var(--SteelLineSoftBrush);
+    border-radius: 0 0 var(--fold-corner) var(--fold-corner);
+    background: var(--SteelTrayBrush);
+}
+.fold-list.part-tray > :not([hidden]):not(:not([hidden]) ~ *) > .fold-line { border-top-left-radius: 0; border-top-right-radius: 0; }
+.fold-list.part-tray > :not([hidden]):not(.expanded):not(:has(~ :not([hidden]))) > .fold-line {
+    border-bottom-left-radius: var(--fold-corner);
+    border-bottom-right-radius: var(--fold-corner);
+}
