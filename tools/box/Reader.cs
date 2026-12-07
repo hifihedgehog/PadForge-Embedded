@@ -29,7 +29,7 @@ sealed class PadReader
 {
     /// <summary>The controller SDL opened: its name, IDs and SDL gamepad
     /// type (SDL_GamepadType, SDL3/SDL_gamepad.h).</summary>
-    public sealed record PadInfo(string Name, ushort Vendor, ushort Product, int Type);
+    public sealed record PadInfo(string Name, ushort Vendor, ushort Product, int Type, BoxModel.PadFacts? Facts = null);
 
     /// <summary>What the reader has now: the open controller, or null, its
     /// latest reading, a count that grows with every reading taken, the
@@ -246,10 +246,23 @@ sealed class PadReader
                     int type = Sdl.SDL_GetGamepadType(pad);
                     xbox = type is Sdl.TypeXbox360 or Sdl.TypeXboxOne;
                     touchpads = Math.Max(Sdl.SDL_GetNumGamepadTouchpads(pad), 0);
+                    // What PadForge's SdlDeviceWrapper reads at its open of a
+                    // gamepad (SdlDeviceWrapper.cs 670-671, 724, 750,
+                    // 756-757, 767, 772 and 788), for the model's device row
+                    // (BoxModel.PadFacts). The box reads no sensor, so it
+                    // turns none on (758-759).
+                    uint props = Sdl.SDL_GetGamepadProperties(pad);
+                    var facts = new BoxModel.PadFacts(
+                        props != 0 && Sdl.SDL_GetBooleanProperty(props, Sdl.PropCapRumble, false),
+                        props != 0 && Sdl.SDL_GetBooleanProperty(props, Sdl.PropCapTriggerRumble, false),
+                        Sdl.SDL_GamepadHasSensor(pad, Sdl.SensorGyro), Sdl.SDL_GamepadHasSensor(pad, Sdl.SensorAccel),
+                        Sdl.SDL_GamepadHasSensor(pad, Sdl.SensorAccelL), Sdl.SDL_GamepadHasSensor(pad, Sdl.SensorGyroL),
+                        touchpads, Sdl.Text(Sdl.SDL_GetGamepadPath(pad)));
                     info = new PadInfo(Sdl.Text(Sdl.SDL_GetGamepadName(pad)), Sdl.SDL_GetGamepadVendor(pad),
-                        Sdl.SDL_GetGamepadProduct(pad), type);
+                        Sdl.SDL_GetGamepadProduct(pad), type, facts);
                     Line($"{now / 1000.0:F3} reading {name}, {info.Vendor:x4}:{info.Product:x4}, SDL type {type}, " +
-                         $"{touchpads} touchpad{(touchpads == 1 ? "" : "s")}");
+                         $"{touchpads} touchpad{(touchpads == 1 ? "" : "s")}, gyro {facts.HasGyro}, accel {facts.HasAccel}, " +
+                         $"rumble {facts.RumbleProperty}, trigger rumble {facts.TriggerRumbleProperty}");
                     haveReading = false;
                     break;
                 }
@@ -279,7 +292,7 @@ sealed class PadReader
             bool served = info != null && _port != null
                 && _port.Pass(new BoxModel.PadReading(info.Name, info.Vendor, info.Product, sequence,
                     reading.LeftX, reading.LeftY, reading.RightX, reading.RightY, reading.LeftTrigger, reading.RightTrigger,
-                    reading.Buttons, reading.Touchpads));
+                    reading.Buttons, reading.Touchpads, info.Facts));
             if (served)
             {
                 engineServed = true;

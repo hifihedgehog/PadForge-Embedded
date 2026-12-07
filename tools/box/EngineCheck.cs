@@ -1,7 +1,11 @@
 // The engine's check: PadForge's pass for the box's slot with no controller,
 // no USB device and no socket, on any machine.
 //
-// A stand-in reading of the box's pad at rest takes the controller's place.
+// A stand-in reading of the box's pad at rest takes the controller's place,
+// with what SDL answers at the pad's open (PadFacts). The page's device facts
+// (SelectedDeviceCaps) and the slot's motion rows are checked against them.
+// With "dualsense", a pad with a gyroscope, an accelerometer and a touchpad
+// stands in.
 // A thread runs the engine's pass on it every millisecond, as the reader does
 // (Reader.cs). Each frame the engine sends goes to an IdentityFeed on
 // HIDMaestro's offline controller of the identity (OfflineController), as the
@@ -63,10 +67,15 @@ static class EngineCheck
     const string ProfileId = "xbox-360-wired";
 
     // The box's pad, an Xbox Series X controller read through SDL, as the
-    // reader names it and its IDs, and a reading of it at rest in SDL's
-    // terms, Y down positive (PadReading).
-    const string PadName = "Xbox Series X Controller";
-    const ushort PadVendor = 0x045e, PadProduct = 0x0b12;
+    // reader names it and its IDs and what SDL answers at its open
+    // (PadFacts), and a reading of it at rest in SDL's terms, Y down positive
+    // (PadReading). With "dualsense", a pad with a gyroscope, an
+    // accelerometer and a touchpad takes its place, at the same rest.
+    static readonly PadIdentity XboxPad = new("Xbox Series X Controller", 0x045e, 0x0b12,
+        new PadFacts(true, true, false, false, false, false, 0, ""));
+    static readonly PadIdentity DualSensePad = new("DualSense Wireless Controller", 0x054c, 0x0ce6,
+        new PadFacts(true, false, true, true, false, false, 1, ""));
+    static PadIdentity Pad = XboxPad;
     const short RestLx = 854, RestLy = -209, RestRx = 1411, RestRy = 65;
 
     /// <summary>A set reaches the frames within this time, or the phase
@@ -97,8 +106,14 @@ static class EngineCheck
             (short)(r[10] | r[11] << 8), (short)(r[12] | r[13] << 8));
     }
 
-    public static int Run(string dir)
+    public static int Run(string dir, string? standIn = null)
     {
+        if (standIn is not (null or "dualsense"))
+        {
+            Console.Error.WriteLine("engine-check takes a folder and, for a DualSense-like pad, dualsense");
+            return 2;
+        }
+        Pad = standIn == "dualsense" ? DualSensePad : XboxPad;
         Directory.CreateDirectory(dir);
         var clock = Stopwatch.StartNew();
         int failed = 0;
@@ -177,12 +192,12 @@ static class EngineCheck
 
         // The model and the pad thread.
         long sequence = 1;
-        object reading = new PadReading(PadName, PadVendor, PadProduct, sequence,
-            RestLx, RestLy, RestRx, RestRy, 0, 0, 0, 0);
+        object reading = new PadReading(Pad.Name, Pad.Vendor, Pad.Product, sequence,
+            RestLx, RestLy, RestRx, RestRy, 0, 0, 0, Pad.Facts.Touchpads, Pad.Facts);
         short stickLx = RestLx, stickLy = RestLy, stickRx = RestRx, stickRy = RestRy, heldLt = 0, heldRt = 0;
         uint heldButtons = 0;
-        void Publish() => Volatile.Write(ref reading, new PadReading(PadName, PadVendor, PadProduct, ++sequence,
-            stickLx, stickLy, stickRx, stickRy, heldLt, heldRt, heldButtons, 0));
+        void Publish() => Volatile.Write(ref reading, new PadReading(Pad.Name, Pad.Vendor, Pad.Product, ++sequence,
+            stickLx, stickLy, stickRx, stickRy, heldLt, heldRt, heldButtons, Pad.Facts.Touchpads, Pad.Facts));
         void SetReading(uint buttons, short lt, short rt)
         {
             (heldButtons, heldLt, heldRt) = (buttons, lt, rt);
@@ -266,6 +281,50 @@ static class EngineCheck
             Check(Count() > 0, "the engine serves the slot and its frames reach the identity");
             if (Count() == 0) return 1;
             Thread.Sleep(300);
+
+            // The device row's facts (Slot.FillDevice): what the pad page's
+            // groups are shown and hidden by (SelectedDeviceCaps), and the
+            // motion rows a filled row could give the slot. PadForge adds a
+            // Motion Gyro or Motion Accel row only on a PlayStation or
+            // Nintendo slot, or an Extended slot on a Valve profile
+            // (MappingSetMigrator.cs 769-782, from SettingsService.cs 711-759),
+            // and the pass hands a slot with one to the route
+            // (InputManager.BoxPassRefusal).
+            var inbox6 = new BlockingCollection<string>();
+            using (var factsPage = host.Open(m => { inbox6.Add(m); return true; }))
+            {
+                string? factsGraph = null;
+                var factsWait = Stopwatch.StartNew();
+                while (factsGraph == null && factsWait.ElapsedMilliseconds < 10000)
+                {
+                    if (!inbox6.TryTake(out var m, 100)) continue;
+                    if (m.Contains("\"op\":\"graph\"", StringComparison.Ordinal)) factsGraph = m;
+                }
+                Check(factsGraph != null, "facts: a fresh page gets the graph");
+                if (factsGraph != null)
+                {
+                    using var factsDoc = JsonDocument.Parse(factsGraph);
+                    var root = factsDoc.RootElement.GetProperty("root");
+                    var capsObjects = new Dictionary<long, Dictionary<string, string>>();
+                    Walk(root, capsObjects, "SelectedDeviceCaps");
+                    var caps = capsObjects.Values.FirstOrDefault() ?? new Dictionary<string, string>();
+                    string Cap(string n) => caps.GetValueOrDefault(n, "missing");
+                    Line("FACTS SelectedDeviceCaps: " + string.Join(", ", caps.Where(kv => !kv.Key.StartsWith("$"))
+                        .Select(kv => kv.Key + " " + kv.Value)));
+                    if (Pad.Facts.HasGyro)
+                        Check(Cap("hasGyro") == "true" && Cap("hasTouchpad") == "true",
+                            $"facts: the pad's gyroscope and touchpad read true (hasGyro {Cap("hasGyro")}, "
+                            + $"hasGyroRate {Cap("hasGyroRate")}, hasTouchpad {Cap("hasTouchpad")})");
+                    else
+                        Check(Cap("hasGyro") == "false" && Cap("hasGyroRate") == "false" && Cap("hasTouchpad") == "false",
+                            $"facts: no gyroscope, gyro rate or touchpad, each a known false (hasGyro {Cap("hasGyro")}, "
+                            + $"hasGyroRate {Cap("hasGyroRate")}, hasTouchpad {Cap("hasTouchpad")})");
+                    var motionRows = MotionRows(root);
+                    Line("FACTS the slot's motion rows: " + (motionRows.Count == 0 ? "none" : string.Join(", ", motionRows)));
+                    Check(motionRows.Count == 0 && BoxCount("so the route serves the slot") == 0,
+                        "facts: the slot has no motion row, and nothing hands it to the route");
+                }
+            }
 
             // The left and right sticks' items, by the item's Index.
             long leftId = sticks.First(kv => kv.Value.GetValueOrDefault("Index") == "0").Key;
@@ -750,6 +809,37 @@ static class EngineCheck
         double Read(string name) => ps.Element(name) is { } e
             ? double.Parse(e.Value, NumberStyles.Float, CultureInfo.InvariantCulture) : double.NaN;
         return (Read("LeftThumbDeadZoneX"), Read("LeftThumbDeadZoneY"));
+    }
+
+    /// <summary>The saved rows of a graph's MappingSets that carry motion:
+    /// a Motion Gyro or Motion Accel row (MappingSetMigrator.cs 92-93), and a
+    /// Pitch, Yaw or Roll row with a source (152-159), as the pass's refusal
+    /// tests them (InputManager.BoxPass.cs and InputManager.MotionRows.cs
+    /// 104-123).</summary>
+    static List<string> MotionRows(JsonElement root)
+    {
+        var rows = new Dictionary<long, JsonElement>();
+        void Find(JsonElement e)
+        {
+            if (e.ValueKind == JsonValueKind.Object)
+            {
+                if (e.TryGetProperty("$type", out var t) && t.GetString() == "MappingRow" && e.TryGetProperty("$id", out var id))
+                    rows[id.GetInt64()] = e;
+                foreach (var p in e.EnumerateObject()) Find(p.Value);
+            }
+            else if (e.ValueKind == JsonValueKind.Array)
+                foreach (var v in e.EnumerateArray()) Find(v);
+        }
+        Find(root);
+        var found = new List<string>();
+        foreach (var row in rows.Values)
+        {
+            string target = row.TryGetProperty("Target", out var t) ? t.GetString() ?? "" : "";
+            int sources = row.TryGetProperty("Sources", out var s) && s.ValueKind == JsonValueKind.Array ? s.GetArrayLength() : 0;
+            if (target is "MotionGyro" or "MotionAccel" || (target is "MotionPitch" or "MotionYaw" or "MotionRoll" && sources > 0))
+                found.Add($"{target} ({sources} sources)");
+        }
+        return found;
     }
 
     /// <summary>The PadViewModel members the pad's picture reads, as

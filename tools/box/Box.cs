@@ -161,7 +161,7 @@ sealed class Box
         if (st.Pad is not { } p) return null;
         var r = st.Reading;
         return new BoxModel.PadReading(p.Name, p.Vendor, p.Product, st.Sequence,
-            r.LeftX, r.LeftY, r.RightX, r.RightY, r.LeftTrigger, r.RightTrigger, r.Buttons, r.Touchpads);
+            r.LeftX, r.LeftY, r.RightX, r.RightY, r.LeftTrigger, r.RightTrigger, r.Buttons, r.Touchpads, p.Facts);
     }
 
     static Saved LoadSaved(string path)

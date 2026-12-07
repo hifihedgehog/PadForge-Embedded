@@ -79,6 +79,31 @@ static class Sdl
     [DllImport(Lib)]
     public static extern int SDL_GetNumGamepadTouchpads(IntPtr gamepad);
 
+    // SDL_SensorType, SDL_sensor.h 134-141.
+    public const int SensorAccel = 1, SensorGyro = 2, SensorAccelL = 3, SensorGyroL = 4;
+
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
+    public static extern bool SDL_GamepadHasSensor(IntPtr gamepad, int type);
+
+    // SDL_PROP_JOYSTICK_CAP_RUMBLE_BOOLEAN and _TRIGGER_RUMBLE_BOOLEAN,
+    // SDL_joystick.h 775-776, which SDL_gamepad.h 817-818 names again for a
+    // gamepad.
+    public const string PropCapRumble = "SDL.joystick.cap.rumble";
+    public const string PropCapTriggerRumble = "SDL.joystick.cap.trigger_rumble";
+
+    /// <summary>The gamepad's joystick's properties (SDL_gamepad.c
+    /// 3964-3976).</summary>
+    [DllImport(Lib)]
+    public static extern uint SDL_GetGamepadProperties(IntPtr gamepad);
+
+    [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
+    public static extern bool SDL_GetBooleanProperty(uint props, [MarshalAs(UnmanagedType.LPUTF8Str)] string name,
+        [MarshalAs(UnmanagedType.U1)] bool defaultValue);
+
+    /// <summary>The gamepad's joystick's path (SDL_gamepad.c 3999-4007).</summary>
+    [DllImport(Lib)]
+    public static extern IntPtr SDL_GetGamepadPath(IntPtr gamepad);
+
     [DllImport(Lib)] [return: MarshalAs(UnmanagedType.U1)]
     public static extern bool SDL_RumbleGamepad(IntPtr gamepad, ushort low, ushort high, uint durationMs);
 

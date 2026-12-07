@@ -18,13 +18,16 @@ static class Program
                             slot type, the picture the page shows for it
                             and the schematic's layout, as the status
                             message gives them
-          engine-check DIR  run PadForge's pass for the box's slot with no
+          engine-check DIR [dualsense]
+                            run PadForge's pass for the box's slot with no
                             controller, USB device or socket: a stand-in
                             reading at the pad's rest, both sticks' dead
                             zones set through the page's channel in phases,
                             Keep Controller Awake switched on and off, and
                             each frame read back through HIDMaestro's
-                            encoder. The slot's settings go in DIR
+                            encoder. The slot's settings go in DIR. With
+                            dualsense, the stand-in pad has a gyroscope, an
+                            accelerometer and a touchpad
           identity PROFILE USBIP STATE [--shim LIBWINSHIM]
                             run HIDMaestro's USB/IP device for PROFILE and
                             serve it on the Unix socket USBIP to the Raw
@@ -78,6 +81,7 @@ static class Program
                 "encode" when args.Length == 2 => Encode.Run(args[1]),
                 "views" when args.Length == 2 => Box.Views(args[1]),
                 "engine-check" when args.Length == 2 => EngineCheck.Run(args[1]),
+                "engine-check" when args.Length == 3 => EngineCheck.Run(args[1], args[2]),
                 "pace" when args.Length == 2 && int.TryParse(args[1], out int seconds) && seconds > 0 => Pause.Test(seconds),
                 "identity" when args.Length >= 4 => Identity.Run(args[1], args[2], args[3],
                     Option(args, "--shim") ?? Path.Combine(home, "bridge/libwinshim.so")),

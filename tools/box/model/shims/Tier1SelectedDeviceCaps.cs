@@ -32,16 +32,17 @@ namespace PadForge.ViewModels
     /// falconRow holds whether the loop found a Novint Falcon row (1091), the
     /// test SyncFalconCard makes (963-967).
     ///
-    /// A null is a fact the box cannot work out. Slot.NewDevice fills the
-    /// row's name, IDs, counts and type, and leaves out what
-    /// UserDevice.LoadFromDevice reads from the open device: the gyroscope and
-    /// accelerometer (UserDevice.cs 1069-1070), the touchpad (1073), the
-    /// trigger motors (1079) and the path (1086). It also has no open device
-    /// (733), whose rumble and Switch 2 magnetometer PadPage reads (1105-1106,
-    /// 1213), and no Flydigi model a pad answered with (529, read through
+    /// A null is a fact the box cannot work out. Slot.FillDevice fills the
+    /// row's name, IDs, counts and type, and, when the reader read them at its
+    /// open of the pad, what UserDevice.LoadFromDevice reads from the open
+    /// device: the gyroscope and accelerometers (UserDevice.cs 1069-1072),
+    /// the touchpad (1073-1078), the trigger motors (1079), the path (1086)
+    /// and the open device (1146), whose rumble and Switch 2 magnetometer
+    /// PadPage reads (1105-1106, 1213). A row with no open device has none of
+    /// these, nor a Flydigi model a pad answered with (529, read through
     /// FlydigiApexService.ModelOf at 1202). Each of these can only turn a fact
-    /// to true, so a fact one of them reaches is null unless PadForge's lines
-    /// already give true. A fact stays computed where every value the missing
+    /// to true, so on a row with no open device a fact one of them reaches is
+    /// null unless PadForge's lines already give true. A fact stays computed where every value the missing
     /// input can take on the box gives the same answer: the Guide LED's path
     /// test needs a path starting "XInput#" (XboxGipGuideLedWriter.cs 278-282),
     /// which only SDL's Windows XInput backend makes (SDL_xinputjoystick.c,
@@ -92,8 +93,9 @@ namespace PadForge.ViewModels
             bool hasPeripheralLighting, bool vendorLightingRow, bool outputOnlyRow, UserDevice falconRow)
         {
             bool found = selectedRow != null;
-            // A fact the unfilled device facts reach: true holds, false is unknown.
-            bool? Unfilled(bool value) => value || !found ? value : null;
+            // A fact the unfilled device facts reach: true holds, false is
+            // unknown, unless the row holds its open device (Slot.FillDevice).
+            bool? Unfilled(bool value) => value || !found || selectedRow.Device != null ? value : null;
             // A pad that can be a Flydigi Apex and has no model on its record
             // has not been asked (UserDevice.cs 521-529, FlydigiApexService.cs
             // 95-110), and the box asks none: it opens no session (98-99). The

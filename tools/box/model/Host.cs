@@ -32,10 +32,11 @@ namespace BoxModel;
 /// <summary>One reading of the controller the box reads, as the box's reader
 /// keeps it: SDL's gamepad values, sticks -32768 to 32767 with down positive,
 /// triggers 0 to 32767, one bit per SDL_GamepadButton, the touchpad count,
-/// and a count that grows with every new reading.</summary>
+/// a count that grows with every new reading, and what the reader read from
+/// SDL when it opened the pad (PadFacts), or null.</summary>
 public readonly record struct PadReading(string Name, ushort Vendor, ushort Product, long Sequence,
     short LeftX, short LeftY, short RightX, short RightY, short LeftTrigger, short RightTrigger,
-    uint Buttons, int Touchpads);
+    uint Buttons, int Touchpads, PadFacts Facts = null);
 
 public sealed class Host
 {
@@ -279,7 +280,7 @@ public sealed class Host
         if (_buildFailed || _read() is not { } r) return false;
         try
         {
-            _slot = Slot.Build(new PadIdentity(r.Name, r.Vendor, r.Product), _settingsFile);
+            _slot = Slot.Build(new PadIdentity(r.Name, r.Vendor, r.Product, r.Facts), _settingsFile);
             if (_slot.LoadNote != null) _log("model: the settings file was not loaded: " + _slot.LoadNote);
             if (_slot.Loaded) _slot.ShowLoaded();
             else _slot.Save(_settingsFile);

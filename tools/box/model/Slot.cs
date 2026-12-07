@@ -37,8 +37,10 @@ using PadForge.ViewModels;
 
 namespace BoxModel;
 
-/// <summary>The controller the box's reader has open: its name and IDs.</summary>
-public sealed record PadIdentity(string Name, ushort Vendor, ushort Product);
+/// <summary>The controller the box's reader has open: its name and IDs, and
+/// what the reader read from SDL at the open (BoxDevice.cs), or null when the
+/// reader read nothing, as a stand-in reading does.</summary>
+public sealed record PadIdentity(string Name, ushort Vendor, ushort Product, PadFacts Facts = null);
 
 public sealed class Slot
 {
@@ -212,15 +214,46 @@ public sealed class Slot
     /// The counts are a gamepad's through SDL with the eleven standard
     /// buttons: 6 axes, 11 buttons and the D-pad's POV. A loaded record is
     /// filled the same way, as Step 1 fills the record it found
-    /// (InputManager.Step1.UpdateDevices.cs 491-492).</summary>
+    /// (InputManager.Step1.UpdateDevices.cs 491-492).
+    /// <para>With the facts the reader read at the open, the sensor and
+    /// touchpad facts, the trigger motors, the path and the open device go
+    /// in as LoadFromDevice puts them (1068-1079, 1086 and 1146), from the
+    /// device object that answers for the open pad (BoxSdlDevice). Lines
+    /// 1087-1145 are left out: the serial and SDL GUID, which the reader does
+    /// not read, the device objects, which the counts above stand for, the
+    /// actuator count and force feedback state, which only the feedback the
+    /// box does not run reads (the box's motors take rumble through the
+    /// route, Rumble.cs), and the IR pointer and touch momentum resets of a
+    /// new connection, for sources the pass reads from no SDL device.</para></summary>
     static void FillDevice(UserDevice ud, PadIdentity pad)
     {
         Guid instance = SdlDeviceWrapper.BuildInstanceGuid(null, pad.Vendor, pad.Product, 0);
         Guid product = SdlDeviceWrapper.BuildProductGuid(pad.Vendor, pad.Product);
         ud.LoadInstance(instance, pad.Name, product, pad.Name);              // 995-999
         ud.LoadCapabilities(6, 11, 1, (int)InputDeviceType.Gamepad);        // 1051-1055
+        BoxSdlDevice device = pad.Facts != null ? new BoxSdlDevice(pad, instance, product) : null;
+        if (device != null)
+        {
+            // Sensor capabilities.                                          // 1068
+            ud.HasGyro = device.HasGyro;                                     // 1069
+            ud.HasAccel = device.HasAccel;                                   // 1070
+            ud.HasAccelAux = device.HasAccelAux;                             // 1071
+            ud.HasGyroAux = device.HasGyroAux;                               // 1072
+            ud.HasTouchpad = device.HasTouchpad;                             // 1073
+            ud.CapTouchpadCount = device.NumTouchpads;                       // 1074
+            ud.CapTouchpadFingerCounts = ((ISdlInputDevice)device).TouchpadFingerCounts;    // 1075
+            ud.CapSenseChannelMask = ((ISdlInputDevice)device).CapSenseChannelMask;         // 1076
+            ud.CapTouchpadPressure = ((ISdlInputDevice)device).TouchpadPressureSupported;   // 1077
+            ud.CapTouchpadClick = ((ISdlInputDevice)device).TouchpadClickSupported;         // 1078
+            ud.HasRumbleTriggers = device.HasRumbleTriggers;                 // 1079
+        }
         ud.VendorId = pad.Vendor;                                            // 1084
         ud.ProdId = pad.Product;                                             // 1085
+        if (device != null)
+        {
+            ud.DevicePath = device.DevicePath;                               // 1086
+            ud.Device = device;                                              // 1146
+        }
         // The engine marks a pad it opened (UserDevice.cs 742).
         ud.IsOnline = true;
     }
