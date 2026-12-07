@@ -20,8 +20,19 @@
 }
 
 /* The page under the head (3507-3511): it scrolls, 36 at its sides, with 24
-   under its last row. */
-.pv-scroll { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 0 36px; }
+   under its last row. WPF-UI's ScrollViewer lays its bar over the right
+   padding (ScrollViewer.xaml 38-54), so the page is as wide with the bar as
+   without it and as wide as the head. Here the bar keeps its gutter at all
+   times, and the page script takes the gutter's width off the 36 at the
+   right. */
+.pv-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+    padding: 0 36px;
+}
 .pv-page { margin-bottom: 24px; }
 
 /* The card's body (3539-3542): its sides, its foot and its lower corners.

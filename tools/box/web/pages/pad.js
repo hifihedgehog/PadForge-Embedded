@@ -97,6 +97,10 @@
         var section = sections[picked];
         var pad = padEntry();
         mounted = { index: picked, section: section || null, pad: pad };
+        // A section that scrolls inside itself, as Mappings does under its
+        // card's head, gets a host that does not scroll.
+        host.classList.toggle("self-scrolled", !!(section && section.scrolls));
+        measureGutter();
         if (section && section.mount) {
             try { section.mount(host, pad); } catch (e) { if (global.console) console.error(e); }
         } else {
@@ -106,6 +110,18 @@
             host.appendChild(frame);
         }
         UI.upgrade(host);
+    }
+
+    // PadForge's section pages are ScrollViewers with 36 at their sides
+    // and the bar always shown (PadPage.xaml 4986), which WPF-UI lays over
+    // the right padding (wpfui Controls/ScrollViewer/ScrollViewer.xaml
+    // 38-54). The host keeps its bar's gutter at all times instead
+    // (pad.css), and gives its width as --pad-gutter for a section to take
+    // off its right margin.
+    function measureGutter() {
+        if (!host) return;
+        var gutter = (host.offsetWidth - host.clientWidth) + "px";
+        if (host.style.getPropertyValue("--pad-gutter") !== gutter) host.style.setProperty("--pad-gutter", gutter);
     }
 
     padforge.pad = {
@@ -222,6 +238,7 @@
         host = h("div", "pad-section-host");
         host.id = "pad-section-host";
         page.appendChild(host);
+        new ResizeObserver(measureGutter).observe(host);
 
         S.on("status", render);
         S.on("profiles", render);

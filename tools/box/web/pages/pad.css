@@ -130,11 +130,24 @@
 .section-strip-button[aria-checked="true"] .section-underline { opacity: 1; box-shadow: 0 0 9px rgba(255, 107, 44, 0.64); }
 
 /* The section host: the rest of the page, scrolled on its own (row 1,
-   2942-2944). A section sets its own spacing. */
-.pad-section-host { position: relative; flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; }
+   2942-2944). A section sets its own spacing. The bar's gutter stays at all
+   times, and pad.js gives its width as --pad-gutter (PadPage.xaml 4986: the
+   bar always shows, over the right padding). A section that scrolls inside
+   itself gets a host that does not. */
+.pad-section-host {
+    --pad-gutter: 0px;
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+}
+.pad-section-host.self-scrolled { overflow: hidden; scrollbar-gutter: auto; }
 
 /* A section no file fills yet: its frame and title, at the spacing of
-   PadForge's sections (4986, 5051), the title in WPF-UI's Subtitle, 20 on
-   28 SemiBold (wpfui Resources/Typography.xaml 33-37). */
-.pad-section-frame { margin: 20px 36px 24px; }
+   PadForge's sections (4986, 5051), 36 from both edges with the gutter
+   taken off the right, the title in WPF-UI's Subtitle, 20 on 28 SemiBold
+   (wpfui Resources/Typography.xaml 33-37). */
+.pad-section-frame { margin: 20px calc(36px - var(--pad-gutter)) 24px 36px; }
 .pad-section-title { margin: 0; color: var(--TextFillColorPrimaryBrush); font: 600 20px/28px var(--DisplayFontFamily); }

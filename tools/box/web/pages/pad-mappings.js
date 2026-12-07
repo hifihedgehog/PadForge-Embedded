@@ -564,10 +564,15 @@
     // and the folded cards under the picture, in whole screen pixels and
     // two less than fits, and 200 at least. An open card leaves the
     // picture as it was, and the page under it grows and scrolls.
-    var PICTURE_MIN = 200, PAGE_FOOT = 24;
+    var PICTURE_MIN = 200, PAGE_FOOT = 24, PAGE_SIDE = 36;
 
     function sizePicture() {
         if (!els) return;
+        // The bar's gutter comes off the right padding (pad-mappings.css,
+        // .pv-scroll), so the page ends where the head ends.
+        var gutter = els.scroll.offsetWidth - els.scroll.clientWidth;
+        var right = Math.max(0, PAGE_SIDE - gutter) + "px";
+        if (els.scroll.style.paddingRight !== right) els.scroll.style.paddingRight = right;
         var viewport = els.scroll.clientHeight;
         if (viewport <= 0) return;
         var head = els.logs.querySelector(".ui-card");
@@ -645,5 +650,6 @@
         }
     }
 
-    global.padforge.pad.section(0, { mount: mount, unmount: unmount });
+    // The page under the card's head scrolls inside the section.
+    global.padforge.pad.section(0, { mount: mount, unmount: unmount, scrolls: true });
 })(window);
