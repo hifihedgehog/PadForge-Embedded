@@ -375,10 +375,10 @@
     // it off when the focus leaves (FrameworkElement.cs 5344-5366,
     // KeyboardNavigation.cs 832-847, 1183-1184 and 1219-1226). The arrows
     // move the caret, which handles them (TextEditorSelection.cs 44-45,
-    // 48-49 and 1967-1983), so they draw nothing. Windows' keyboard cues
-    // setting, off as Windows ships, makes WPF draw it on every focus
-    // (KeyboardNavigation.cs 825 and 844). A page cannot read that setting,
-    // so the ring follows the default.
+    // 48-49 and 1967-1983), so they draw nothing. With Windows' keyboard
+    // cues setting on, WPF draws it on every focus (KeyboardNavigation.cs
+    // 825 and 844). A page cannot read that setting, and the ring draws as
+    // WPF draws it with the setting off.
     function keyboardRing(src, input) {
         src.keyboardLast();
         input.addEventListener("focus", function () { input.classList.toggle("kb", src.keyboardLast()); });

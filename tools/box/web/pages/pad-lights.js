@@ -6,8 +6,9 @@
 // haptic tones.
 //
 // Ported so far: the Lighting group, its game mod line, the Lighting
-// card's head and the Guide Button LED line in the card's tray. The rest
-// of the group and the Audio group follow in PadForge's order.
+// card's head, the mode card's Mode, Period and Brightness rows, and the
+// Guide Button LED line in the card's tray. The rest of the group and the
+// Audio group follow.
 //
 // The section reads PadForge's own objects as the box sends them: the
 // slot's entry in Pads, a PadViewModel, and the entry's DeviceConfig, the
@@ -50,6 +51,27 @@
         Pad_Scope_Device: "This device", // 1981
         Pad_ResetLightbar: "Reset Lightbar", // 2083
         Pad_Lighting_Mode: "Mode", // 2110
+        Pad_Lighting_Mode_Off: "Off", // 2111
+        Pad_Lighting_Mode_PlayerNumber: "Player Number (Default)", // 2112
+        Pad_Lighting_Mode_Static: "Static Color", // 2113
+        Pad_Lighting_Mode_Breathing: "Breathing (Single Color Fades)", // 2114
+        Pad_Lighting_Mode_Rainbow: "Rainbow Cycle", // 2115
+        Pad_Lighting_Mode_ColorCycle: "Color Cycle", // 2116
+        Pad_Lighting_Mode_AudioPulse: "Audio Pulse: Static Color", // 2117
+        Pad_Lighting_Mode_AudioPulseRandom: "Audio Pulse: Random Color per Beat", // 2118
+        Pad_Lighting_Mode_AudioPulseRainbow: "Audio Pulse: Rainbow Cycle", // 2119
+        Pad_Lighting_Mode_AudioThresholds: "Audio Bands: Three Colors, Hard Transitions", // 2120
+        Pad_Lighting_Mode_AudioGradient: "Audio Bands: Three Colors, Smooth Gradient", // 2121
+        Pad_Lighting_Mode_AudioCrossFade: "Audio Bands: Three Colors, Crossfade at Boundaries", // 2122
+        Pad_Lighting_Mode_Battery: "Battery: Gradient by Charge Level", // 2123
+        Pad_Lighting_Mode_Strobe: "Strobe: Square-Wave Flash", // 2124
+        Pad_Lighting_Period: "Period", // 2140
+        Pad_Lighting_RainbowBrightness: "Brightness", // 2141
+        Pad_Lighting_Mode_ScreenColor: "Screen Color", // 2142
+        Common_Ms: "ms", // 121
+        Pad_ResetLightbarMode: "Reset Lightbar Mode", // 3748
+        Pad_ResetLightbarPeriod: "Reset Period", // 3752
+        Pad_ResetLightbarRainbowBrightness: "Reset Brightness", // 3753
         Pad_Lighting_GuideLed: "Guide Button LED", // 4863
         Pad_GuideLed_FoldHint: "The glow of the Guide or Home button", // 4864
         Pad_Lighting_GuideLed_Subtitle: "Brightness of the glowing Guide or Home button. Xbox One and later " +
@@ -130,6 +152,94 @@
         return head;
     }
 
+    // LightbarModeCard (10741-11916), the card's body for a device with a
+    // lightbar or a lit peripheral (PadPage.xaml.cs 1297-1299): its
+    // settings, and the lit lightbar beside or under them
+    // (LightbarPreviewPanel, 11909-11915). Ported so far: the Mode, Period
+    // and Brightness rows. The picture, which PadForge builds in code, is
+    // not ported, and a PartBodyPanel whose live view is collapsed gives
+    // the settings its whole width (PartBodyPanel.cs 128-133, 151-155).
+    // Null where it does not show, or where the box has not sent the
+    // members it binds.
+    var LIGHTBAR = ["LightbarMode", "LightbarPeriodMs", "LightbarRainbowBrightness"];
+
+    // The picker's items in its order (10770-10784), each the LightbarMode
+    // its Tag names (DeviceSlotConfig.cs 2232-2262), which SelectedValue
+    // binds by name. The legacy values 11 to 13 have no item, so a config
+    // holding one shows none picked.
+    var LIGHTBAR_MODES = [
+        ["PlayerNumber", "Pad_Lighting_Mode_PlayerNumber"], ["Off", "Pad_Lighting_Mode_Off"],
+        ["Static", "Pad_Lighting_Mode_Static"], ["Breathing", "Pad_Lighting_Mode_Breathing"],
+        ["Strobe", "Pad_Lighting_Mode_Strobe"], ["Rainbow", "Pad_Lighting_Mode_Rainbow"],
+        ["ColorCycle", "Pad_Lighting_Mode_ColorCycle"], ["Battery", "Pad_Lighting_Mode_Battery"],
+        ["ScreenColor", "Pad_Lighting_Mode_ScreenColor"], ["AudioPulse", "Pad_Lighting_Mode_AudioPulse"],
+        ["AudioPulseRandom", "Pad_Lighting_Mode_AudioPulseRandom"],
+        ["AudioPulseRainbow", "Pad_Lighting_Mode_AudioPulseRainbow"],
+        ["AudioThresholds", "Pad_Lighting_Mode_AudioThresholds"],
+        ["AudioGradient", "Pad_Lighting_Mode_AudioGradient"],
+        ["AudioCrossFade", "Pad_Lighting_Mode_AudioCrossFade"]
+    ];
+
+    // EnumEqualityVisibilityConverter (Converter/
+    // EnumEqualityVisibilityConverter.cs 23-35): shown while the value's
+    // name is one of the names given, in any case, and hidden with no value.
+    function modeIs(v, names) {
+        if (v == null) return false;
+        var name = String(v).toLowerCase();
+        return names.some(function (n) { return n.toLowerCase() === name; });
+    }
+
+    function lightbarModeBody(src, cfg, fact) {
+        if (!(fact("hasLightbar") || fact("hasPeripheralLighting")) || !sentAll(cfg, LIGHTBAR)) return null;
+        var body = h("div", "part-body-panel");
+        var settings = el("div", "stack-panel", null, body);
+
+        // The mode (10744-10787): the row's room up to 444, standing at its
+        // left as wide as its words, 120 at the least.
+        var picker = comboBox(src, cfg, "LightbarMode", LIGHTBAR_MODES.map(function (m) {
+            return { text: SW[m[1]], value: m[0] };
+        }), { minWidth: 120, label: SW.Pad_Lighting_Mode });
+        picker.style.maxWidth = "444px";
+        settings.appendChild(settingRow({ grow: true, valueWidth: 80, minHeight: 44 }).add(
+            rowLabel("dz-label", SW.Pad_Lighting_Mode),
+            fillsSlot(picker, 444),
+            resetButton(src, cfg, "ResetLightbarModeCommand", SW.Pad_ResetLightbarMode)));
+
+        // The period (10799-10809), for the modes that run on a clock: from
+        // 250 to 10000 ms in steps of 250, which the setter also holds it to
+        // (DeviceSlotConfig.cs 985-989).
+        var period = settingRow({ grow: true, valueWidth: 80, minHeight: 44 }).add(
+            rowLabel("dz-label", SW.Pad_Lighting_Period),
+            uiSlider(src, cfg, "LightbarPeriodMs", {
+                min: 250, max: 10000, tick: 250, snap: true, int: true, cls: "dz-slider", label: SW.Pad_Lighting_Period
+            }),
+            valueEdit(src, cfg, "LightbarPeriodMs", { int: true, label: SW.Pad_Lighting_Period }),
+            unit(SW.Common_Ms),
+            resetButton(src, cfg, "ResetLightbarPeriodCommand", SW.Pad_ResetLightbarPeriod));
+        settings.appendChild(period);
+
+        // The brightness (10813-10823), for Rainbow alone: a whole percent
+        // from 0 to 100 (DeviceSlotConfig.cs 1137-1141).
+        var brightness = settingRow({ grow: true, valueWidth: 80, minHeight: 44 }).add(
+            rowLabel("dz-label", SW.Pad_Lighting_RainbowBrightness),
+            uiSlider(src, cfg, "LightbarRainbowBrightness", {
+                min: 0, max: 100, tick: 1, snap: true, int: true, cls: "dz-slider",
+                label: SW.Pad_Lighting_RainbowBrightness
+            }),
+            valueEdit(src, cfg, "LightbarRainbowBrightness", { int: true, label: SW.Pad_Lighting_RainbowBrightness }),
+            unit("%"),
+            resetButton(src, cfg, "ResetLightbarRainbowBrightnessCommand", SW.Pad_ResetLightbarRainbowBrightness));
+        settings.appendChild(brightness);
+
+        function shown(v) {
+            show(period, modeIs(v, ["Breathing", "Rainbow", "ColorCycle", "AudioPulseRainbow", "Strobe"]));
+            show(brightness, modeIs(v, ["Rainbow"]));
+        }
+        shown(cfg.LightbarMode);
+        src.watch(cfg, "LightbarMode", shown);
+        return body;
+    }
+
     // The Guide Button LED line (12262-12316), shown for a device whose
     // Guide or Home button lights (PadPage.xaml.cs 1110-1113, 1346-1347):
     // its icon, E706 at 18, and its Reset All. The icon is steel, since no
@@ -190,12 +300,15 @@
         return line;
     }
 
-    // The Lighting card (10706-12319): its head, then the lights' lines in
-    // the card's tray, PartTray (ControllerIcons.xaml 835-847).
+    // The Lighting card (10706-12319): its head, the mode card, then the
+    // lights' lines in the card's tray, PartTray (ControllerIcons.xaml
+    // 835-847).
     function lightingCard(src, cfg, fact) {
         var card = cardBorder();
         card.classList.add("lighting-card");
         card.appendChild(lightingHead(src, cfg, fact));
+        var mode = lightbarModeBody(src, cfg, fact);
+        if (mode) card.appendChild(mode);
         var tray = foldTray();
         card.appendChild(tray);
         var guide = guideLedLine(src, cfg, fact);
