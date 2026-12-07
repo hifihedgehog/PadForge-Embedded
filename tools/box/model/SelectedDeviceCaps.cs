@@ -1,0 +1,189 @@
+// The pad's SelectedDeviceCaps: what the device picked in the pad's Driven by
+// list can do, by the lines PadForge's pad page shows and hides its groups
+// with (PadPage.SyncTabVisibility, PadPage.xaml.cs 969-1361). Two lines.json
+// slices carry the page's own code. PadPage.SelectedDeviceCaps.cs copies the
+// device loop (1017-1241) and the haptics route line (1247-1249, 1260-1262).
+// PadPage.DeviceFactEvents.cs copies the subscriptions and handlers that run
+// the loop again (564-583, 601-621, 2402-2406, 4783-4790). This file holds
+// the record of the loop's locals, the page's wiring to its pad, and the
+// pad's side.
+using System.ComponentModel;
+using PadForge.Engine.Data;
+using PadForge.Engine.Flydigi;
+using PadForge.Resources.Strings;
+using PadForge.ViewModels;
+
+namespace PadForge.ViewModels
+{
+    /// <summary>
+    /// The locals of PadPage.SyncTabVisibility (PadPage.xaml.cs 1017-1065) for
+    /// the device picked in the pad's Driven by list, as its device loop works
+    /// them out (1067-1241), under the names PadPage gives them, and the text
+    /// of the haptics route line (1258-1264). With no device picked, or none
+    /// found for the pick, each keeps its starting value: false,
+    /// FlydigiApexModel.None and an empty route. falconRow holds whether the
+    /// loop found a Novint Falcon row (1091), the test SyncFalconCard makes
+    /// (963-967).
+    ///
+    /// The rows the loop reads are PadForge's own. Step 1 opens each device
+    /// and fills its row with UserDevice.LoadFromSdlDevice
+    /// (InputManager.Step1.UpdateDevices.cs 491, UserDevice.cs 973-1160), so
+    /// each fact is the one PadForge works out for that row.
+    /// </summary>
+    public sealed record SelectedDeviceCaps
+    {
+        public bool hasAdaptiveTriggers { get; private set; }
+        public FlydigiApexModel flydigiModel { get; private set; }
+        public bool hasLightbar { get; private set; }
+        public bool lightbarIsDs4 { get; private set; }
+        public bool hasIndicatorLeds { get; private set; }
+        public bool hasGuideLed { get; private set; }
+        public bool hasForceFeedback { get; private set; }
+        public bool hasGyro { get; private set; }
+        public bool hasGyroRate { get; private set; }
+        public bool hasMouse { get; private set; }
+        public bool hasIrPointer { get; private set; }
+        public bool hasImpulseTriggers { get; private set; }
+        public bool hasS2Mag { get; private set; }
+        public bool simulatesGyro { get; private set; }
+        public bool hasRumble { get; private set; }
+        public bool hasTouchpad { get; private set; }
+        public bool hasWheel { get; private set; }
+        public bool hasGenericWheel { get; private set; }
+        public bool hasAudio { get; private set; }
+        public bool hasPeripheralHaptics { get; private set; }
+        public bool hasPeripheralLighting { get; private set; }
+        public bool vendorLightingRow { get; private set; }
+        public bool outputOnlyRow { get; private set; }
+        public bool falconRow { get; private set; }
+        public string peripheralHapticsRoute { get; private set; }
+
+        /// <summary>The record of the loop's locals and the route line's
+        /// route.</summary>
+        internal static SelectedDeviceCaps Of(bool hasAdaptiveTriggers, FlydigiApexModel flydigiModel,
+            bool hasLightbar, bool lightbarIsDs4, bool hasIndicatorLeds, bool hasGuideLed, bool hasForceFeedback,
+            bool hasGyro, bool hasGyroRate, bool hasMouse, bool hasIrPointer, bool hasImpulseTriggers,
+            bool hasS2Mag, bool simulatesGyro, bool hasRumble, bool hasTouchpad, bool hasWheel,
+            bool hasGenericWheel, bool hasAudio, bool hasPeripheralHaptics, bool hasPeripheralLighting,
+            bool vendorLightingRow, bool outputOnlyRow, UserDevice falconRow, string route)
+            => new SelectedDeviceCaps
+            {
+                hasAdaptiveTriggers = hasAdaptiveTriggers,
+                flydigiModel = flydigiModel,
+                hasLightbar = hasLightbar,
+                lightbarIsDs4 = lightbarIsDs4,
+                hasIndicatorLeds = hasIndicatorLeds,
+                hasGuideLed = hasGuideLed,
+                hasForceFeedback = hasForceFeedback,
+                hasGyro = hasGyro,
+                hasGyroRate = hasGyroRate,
+                hasMouse = hasMouse,
+                hasIrPointer = hasIrPointer,
+                hasImpulseTriggers = hasImpulseTriggers,
+                hasS2Mag = hasS2Mag,
+                simulatesGyro = simulatesGyro,
+                hasRumble = hasRumble,
+                hasTouchpad = hasTouchpad,
+                hasWheel = hasWheel,
+                hasGenericWheel = hasGenericWheel,
+                hasAudio = hasAudio,
+                hasPeripheralHaptics = hasPeripheralHaptics,
+                hasPeripheralLighting = hasPeripheralLighting,
+                vendorLightingRow = vendorLightingRow,
+                outputOnlyRow = outputOnlyRow,
+                falconRow = falconRow != null,
+                // What the route line shows (1263).
+                peripheralHapticsRoute = route ?? string.Empty,
+            };
+    }
+
+    public partial class PadViewModel
+    {
+        /// <summary>The picked device's facts, replaced whole when one
+        /// changes.</summary>
+        public SelectedDeviceCaps SelectedDeviceCaps { get; private set; }
+
+        /// <summary>The pad page that works this pad's facts out, made by the
+        /// first <see cref="WireSelectedDeviceCaps"/>.</summary>
+        private PadForge.Views.PadPage _deviceFactsPage;
+
+        /// <summary>Wires this pad to a pad page of its own, as PadForge's page
+        /// wires itself to the pad it shows, and works the facts out. Call it
+        /// on the model thread: the page posts its later work to the
+        /// dispatcher of the thread that made it (PadPage.xaml.cs 616). Each
+        /// later call works the facts out again, as the page does each time a
+        /// pad becomes its DataContext (768, 941), and wires nothing
+        /// twice.</summary>
+        internal void WireSelectedDeviceCaps()
+        {
+            _deviceFactsPage ??= PadForge.Views.PadPage.ForDeviceFacts(this);
+            _deviceFactsPage.SyncDeviceFacts();
+        }
+
+        /// <summary>Takes the facts the page worked out and raises the change
+        /// when they differ. The facts are display state, not a setting, so
+        /// the change is raised inside the scope that keeps such writes from
+        /// marking the settings dirty (PadViewModel.cs 70-75, 81) and from
+        /// asking for a pass (InputService.cs 3411-3414), as the list's own
+        /// display writes are (PadViewModel.List.cs 260-263).</summary>
+        internal void TakeSelectedDeviceCaps(SelectedDeviceCaps caps)
+        {
+            if (caps == SelectedDeviceCaps) return;
+            SelectedDeviceCaps = caps;
+            bool suppress = SuppressSettingsDirty;
+            SuppressSettingsDirty = true;
+            try { OnPropertyChanged(nameof(SelectedDeviceCaps)); }
+            finally { SuppressSettingsDirty = suppress; }
+        }
+    }
+}
+
+namespace PadForge.Views
+{
+    public partial class PadPage
+    {
+        /// <summary>A pad page for <paramref name="vm"/>, subscribed as
+        /// PadForge's page subscribes when it is made, when it loads and when
+        /// a pad becomes its DataContext, for the events that change the
+        /// device facts. PadForge's page shows one pad at a time. The box's
+        /// page shows any, so each pad has a page of its own, with its
+        /// DataContext set once.</summary>
+        internal static PadPage ForDeviceFacts(PadViewModel vm)
+        {
+            var page = new PadPage { DataContext = vm };
+            // OnDataContextChanged (716-729): the pad's changes and its device
+            // list.
+            vm.PropertyChanged += page.OnPadVmPropertyChangedForDeviceFacts;
+            if (vm.MappedDevices != null)
+                vm.MappedDevices.CollectionChanged += page.OnMappedDevicesChanged;
+            // The constructor (143): a change of language composes the route
+            // line again (2402-2406). Strings holds the page weakly
+            // (Strings.Designer.cs 46, 71), and the pad holds the page.
+            Strings.CultureChanged += page.RewordComposedLines;
+            // PadPage_Loaded (564-583).
+            page.SubscribeDeviceFactEvents();
+            return page;
+        }
+
+        /// <summary>The branch of OnPadVmPropertyChanged for a change of the
+        /// picked device (4527-4537). Its other branches that run
+        /// SyncTabVisibility do it for what the device facts do not read: the
+        /// slot's type (4521-4526, through ApplyViewMode at 941), its profile
+        /// (4553-4584) and the device's lighting config (4538-4552), which
+        /// the lighting route line reads.</summary>
+        private void OnPadVmPropertyChangedForDeviceFacts(object sender, PropertyChangedEventArgs e)
+        {
+            if (e.PropertyName == nameof(PadViewModel.SelectedMappedDevice))
+                SyncTabVisibility();
+        }
+
+        /// <summary>Works the facts out now.</summary>
+        internal void SyncDeviceFacts() => SyncTabVisibility();
+
+        /// <summary>The box's SyncTabVisibility (969-1361). The page's groups
+        /// are the browser's (web/pages/pad.js), so the box works the device
+        /// facts out with PadPage's own lines (SelectedDeviceCapsOf) and hands
+        /// them to the pad, whose SelectedDeviceCaps the page reads.</summary>
+        private void SyncTabVisibility() => (DataContext as PadViewModel)?.TakeSelectedDeviceCaps(SelectedDeviceCapsOf());
+    }
+}
