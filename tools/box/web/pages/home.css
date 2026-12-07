@@ -2,14 +2,6 @@
    the comments are that file's unless another is named. Brushes are
    PadForge's by XAML key (shell/shell.css). */
 
-/* CardBorder (Resources/ControllerIcons.xaml 204-219), for this page's
-   cards until the shared style lands. */
-#page-home .card-border {
-    background: var(--CardBackgroundFillColorDefaultBrush);
-    border: 1px solid var(--CardStrokeColorDefaultBrush);
-    border-radius: 12px;
-}
-
 /* StatLabel (ControllerIcons.xaml 131-137) and PageSectionTitle (120-127). */
 .home-stat-label { margin-top: 5px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; font-weight: 600; }
 .home-section-title { margin: 0; color: var(--TextFillColorPrimaryBrush); font-size: 15px; font-weight: 600; }

@@ -857,11 +857,15 @@
 
     // The model in the still's place while the controller forges
     // (ShowsLiveModel, DashboardViewModel.cs 2447-2473): once the still is
-    // made, where the page draws 3D. A model that is lost leaves the still
-    // for as long as the card keeps this picture, since another context in
-    // its place could cost a card its own.
+    // made, where the computer draws 3D with its graphics card
+    // (LiveStage.DrawsIn3D, BoxModel3D.drawsIn3D). In software the card
+    // keeps its still. The model takes the still's camera and no drag. A
+    // model that is lost leaves the still for as long as the card keeps
+    // this picture, since another context in its place could cost a card
+    // its own.
     function live(rec) {
-        var wants = rec.kind === "3d" && rec.forging && !!rec.still && !rec.liveLost && !rec.dropped && can3D();
+        var wants = rec.kind === "3d" && rec.forging && !!rec.still && !rec.liveLost && !rec.dropped
+            && can3D() && BoxModel3D.drawsIn3D();
         if (!wants) {
             dropLive(rec);
             return;
@@ -873,6 +877,7 @@
         rec.clip.appendChild(rec.canvas);
         rec.el.appendChild(rec.clip);
         var model = BoxModel3D.create(rec.canvas, rec.key, {
+            asStill: true,
             ready: function () {
                 if (rec.model !== model) return;
                 rec.clip.style.visibility = "";
@@ -903,7 +908,7 @@
     // (HeldGlow.PictureBox, HeldGlow.cs 59-68), and the model's whole
     // drawing at the size that puts the piece the still was cut from on
     // that box, clipped to it. The canvas has the drawing's shape before
-    // the model first draws, since the model is framed by its canvas's
+    // the model first draws, since the still's camera fills the canvas's
     // shape. A room with no size yet leaves the canvas with none, and the
     // model waits to draw.
     function placeLive(rec) {

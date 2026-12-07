@@ -3,13 +3,16 @@
 // and poses it from the messages that pose the 2D drawings: a held button
 // sinks into the shell and turns ember, a stick tilts about a point behind
 // its cap and sinks when clicked, and a trigger turns about its hinge and
-// turns ember as it is pulled. Dragging turns the model, and a
-// double-click faces it again.
+// turns ember as it is pulled. The camera stands where PadForge's stands
+// (ControllerModelFraming below), and follows the canvas's size. Dragging
+// turns the model, not the camera, and a double-click faces it again.
 //
 // pages/pad-mappings.js calls BoxModel3D.supported(), then
 // BoxModel3D.create(canvas, key, { ready, failed }), which returns
 // { pose(p), resize(), dispose() }. Both callbacks come after create has
-// returned, and neither comes after dispose.
+// returned, and neither comes after dispose. BoxModel3D.pictureRoom(w, h)
+// is the room a flat picture keeps clear around its art in a view of that
+// size, the room the camera keeps around the model.
 //
 // pages/home.js also calls BoxModel3D.still(key, done, failed) for a
 // card's picture, as PadForge's Home draws a still of the model
@@ -20,19 +23,23 @@
 // done gets { url, width, height, cut }: the still as a PNG, its size in
 // pixels, and the piece it was cut from as parts of the drawing's width
 // and height, measured from the top left. A card that shows the model
-// moving draws it on a canvas of the drawing's shape and puts that piece
-// on the still's box, as LiveStage does (Controls/LiveStage.cs 152-172).
-// One still is drawn at a time, and a model's still is kept for the page
-// load. A still that fails is drawn again when it is next asked for.
+// moving asks BoxModel3D.drawsIn3D() first, draws the model with
+// { asStill: true } on a canvas of the drawing's shape, which takes the
+// still's camera and no drag, and puts that piece on the still's box, as
+// LiveStage does (Controls/LiveStage.cs 132-139, 152-172). One still is
+// drawn at a time, and a model's still is kept for the page load. A still
+// that fails is drawn again when it is next asked for.
 (function () {
     "use strict";
 
     var EMBER = [1.0, 0.42, 0.17];       // --ember, #ff6b2c
     var INK = [0.086, 0.039, 0.012];     // --ember-ink, #160a03
-    var FOV = 30 * Math.PI / 180;        // the vertical field of view
-    var PITCH = 20 * Math.PI / 180;      // the camera starts this far above the face
-    var TURN = 0.01;                     // radians one pixel of drag turns the model
-    var FIT = 0.9;                       // the share of the bounding sphere the frame holds
+
+    // Dragging turns the model half a degree a pixel, about Z across and
+    // about X up and down, never past 60 degrees either way
+    // (ControllerModelView.xaml.cs 1090-1101).
+    var TURN = 0.5;
+    var PITCH_LIMIT = 60;
 
     // A still's drawing (ControllerStill.DrawWidth and DrawHeight) and the
     // most room its picture is given (StagePictures.BoxWidth and BoxHeight).
@@ -45,6 +52,7 @@
     // message, and each probe would cost the page a graphics context.
 
     var canDraw = null;
+    var renderer = "";   // what the probe's context named its renderer
 
     function supported() {
         if (canDraw === null) {
@@ -56,6 +64,14 @@
                     var gl = document.createElement("canvas").getContext("webgl2");
                     if (gl) {
                         canDraw = true;
+                        // A renderer that does not say its name is taken
+                        // for a graphics card.
+                        try {
+                            var info = gl.getExtension("WEBGL_debug_renderer_info");
+                            renderer = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) || "");
+                        } catch (e) {
+                            renderer = "";
+                        }
                         var lose = gl.getExtension("WEBGL_lose_context");
                         if (lose) lose.loseContext();
                     }
@@ -65,6 +81,179 @@
             }
         }
         return canDraw;
+    }
+
+    // Whether this computer draws 3D with its graphics card (LiveStage.
+    // DrawsIn3D, Controls/LiveStage.cs 90-92). A renderer that draws in
+    // software names itself, and there a Home card keeps its still, since
+    // a moving model would cost the processor every frame. Only Home's
+    // moving model asks: the pad page and the stills draw either way, as
+    // PadForge's do (DashboardViewModel.cs 2450). A headless check that
+    // wants the moving model in software sets window.BoxForceLiveModel
+    // to true before the page's scripts run.
+    var SOFTWARE = /swiftshader|llvmpipe|softpipe|microsoft basic render/i;
+
+    function drawsIn3D() {
+        if (window.BoxForceLiveModel === true) return supported();
+        return supported() && !SOFTWARE.test(renderer);
+    }
+
+    // The camera, as PadForge stands it in every 3D view of a controller
+    // (Views/ControllerModelFraming.cs, whose lines these are): the pad
+    // page's (ControllerModelView.xaml.cs 211-224, 411-420), a Home card's
+    // still (Models3D/ControllerStill.cs 77-96) and the model moving over
+    // it (Controls/LiveStage.cs 132-139). It looks at the controller's face
+    // from in front, 37.5 degrees down, from as near as shows every point
+    // of the model with room kept clear around it, but no nearer than the
+    // fixed camera it replaced, and at the height that puts the model in
+    // the middle of that room. The fit is measured from the model's own
+    // points, not its bounding box (6-27).
+
+    var FIELD_OF_VIEW = 55;                        // degrees across the view's width (30-32)
+    var LOOK = norm([0, 0.793, -0.609]);           // (34-36)
+    var UP = [0, 0, 1];                            // (38-39)
+    var CAMERA_RIGHT = norm(cross(LOOK, UP));      // (41-43)
+    var CAMERA_UP = cross(CAMERA_RIGHT, LOOK);
+    var CLASSIC_DISTANCE = Math.sqrt(172 * 172 + 132 * 132);   // (45-48)
+    var CLEAR_SHARE = 0.08;                        // of the height, above and below (50-52)
+    var TOP_CLEAR = 46, BOTTOM_CLEAR = 50;         // the least room, in CSS pixels (54-62)
+    var SIDE_SHARE = 0.05;                         // of the width, at each side (64-65)
+    var FARTHEST_DISTANCE = CLASSIC_DISTANCE * 6;  // (67-69)
+    var SLICE_DEPTH = 4, SLICE_COUNT = 128;        // (71-72)
+
+    // The scale PadForge gives each model before the camera frames it
+    // (ModelScale in each class under Models3D). The bundles keep the
+    // authored millimeters (pack3d.py). A model this does not list keeps
+    // its size, as ControllerModelBase.cs 89 does.
+    var MODEL_SCALE = {
+        ds3: 165.7 / 160.0,                 // ControllerModelDS3.cs 83
+        ds4: 1.0,                           // ControllerModelDS4.cs 143
+        dualsense: 165.7 / 160.6,           // ControllerModelDualSense.cs 249
+        dualsenseedge: 165.7 / 160.6,       // the DualSense's (ControllerModelDualSenseEdge.cs 13)
+        xboxseries: 1.0,                    // ControllerModelXboxSeries.cs 177
+        switch2pro: 1.02,                   // ControllerModelSwitch2Pro.cs 204
+        xbox360: 1.0,                       // ControllerModelXbox360.cs sets none
+        steamdeck: 151.45 / 298.30,         // ControllerModelSteamDeck.cs 237
+        steamcontroller: 151.45 / 161.17,   // ControllerModelSteamController.cs 443
+        steamcontroller2: 151.45 / 158.70   // ControllerModelSteamController2.cs 176
+    };
+
+    function scaleOf(key) {
+        return Object.prototype.hasOwnProperty.call(MODEL_SCALE, key) ? MODEL_SCALE[key] : 1;
+    }
+
+    // How far the view lifts a model so that its vertical center is the
+    // point it turns about (RecenterZ, 123-128). The DualShock 4's meshes
+    // sit 21.9 mm low.
+    function recenterZ(head) {
+        var lo = head.bounds[0][2], hi = head.bounds[1][2];
+        return -(lo + (hi - lo) / 2);
+    }
+
+    // What the view does to a model before it turns it (Placement,
+    // 130-134): the recentering, in the model's own units, then its scale.
+    function placement(head, key) {
+        var s = scaleOf(key), m = identity();
+        m[0] = m[5] = m[10] = s;
+        m[14] = s * recenterZ(head);
+        return m;
+    }
+
+    // A model's outline as the camera's direction sees it (Outline and
+    // Measure, 74-164), from every point of the model at rest after its
+    // placement. The model is cut into slices by depth, and each slice
+    // keeps the depth of its nearest point, how far its points reach to
+    // either side, and its highest and its lowest point. reach is how far
+    // the farthest point lies from the point the model turns about, which
+    // bounds the depth the camera sees whatever the turn. Null for a model
+    // with no points.
+    function measure(b, key) {
+        var head = b.head, s = scaleOf(key), rz = recenterZ(head);
+        var o = { near: [], side: [], highest: [], lowest: [], count: 0, reach: 0 };
+        for (var i = 0; i < SLICE_COUNT; i++) {
+            o.near.push(Infinity);
+            o.side.push(0);
+            o.highest.push(-Infinity);
+            o.lowest.push(Infinity);
+        }
+        var far = 0;
+        head.parts.forEach(function (h) {
+            var pos = new Float32Array(b.buf, b.body + h.at[0], 3 * h.vertices);
+            for (var v = 0; v < pos.length; v += 3) {
+                var x = s * pos[v], y = s * pos[v + 1], z = s * (pos[v + 2] + rz);
+                var across = x * CAMERA_RIGHT[0] + y * CAMERA_RIGHT[1] + z * CAMERA_RIGHT[2];
+                var up = x * CAMERA_UP[0] + y * CAMERA_UP[1] + z * CAMERA_UP[2];
+                var depth = x * LOOK[0] + y * LOOK[1] + z * LOOK[2];
+                var k = Math.min(SLICE_COUNT - 1, Math.max(0, Math.floor(depth / SLICE_DEPTH) + SLICE_COUNT / 2));
+                if (depth < o.near[k]) o.near[k] = depth;
+                if (Math.abs(across) > o.side[k]) o.side[k] = Math.abs(across);
+                if (up > o.highest[k]) o.highest[k] = up;
+                if (up < o.lowest[k]) o.lowest[k] = up;
+                far = Math.max(far, x * x + y * y + z * z);
+                o.count++;
+            }
+        });
+        o.reach = Math.sqrt(far);
+        return o.count > 0 ? o : null;
+    }
+
+    // Where the camera stands in a view of this size (Fit, 166-223): how
+    // far from the model and how far above the model's center the point
+    // it looks at lies. The distance is the nearest, never under the
+    // classic one, at which every point is inside the view with the clear
+    // room kept above, below and at the sides. The lift puts the model in
+    // the middle of what room is left above and below it. No model or no
+    // size yet gets the classic camera.
+    function fit(o, w, h) {
+        if (!o || !(w > 0) || !(h > 0)) return { distance: CLASSIC_DISTANCE, lift: 0 };
+        var halfWidth = Math.tan(FIELD_OF_VIEW * Math.PI / 360);
+        var halfHeight = halfWidth * h / w;
+        var top = Math.max(TOP_CLEAR, CLEAR_SHARE * h) / h;
+        var bottom = Math.max(BOTTOM_CLEAR, CLEAR_SHARE * h) / h;
+        var sideRoom = halfWidth * (1 - 2 * SIDE_SHARE);
+        var topRoom = halfHeight * (1 - 2 * top);
+        var bottomRoom = halfHeight * (1 - 2 * bottom);
+        // A point at height u and depth z, seen from a camera that stands d
+        // off and is lifted by c, is under the room's top when
+        // u - c <= (d + z) * topRoom and over its bottom when
+        // c - u <= (d + z) * bottomRoom.
+        var over = -Infinity, under = Infinity, sides = 0;
+        for (var i = 0; i < SLICE_COUNT; i++) {
+            var near = o.near[i];
+            if (near === Infinity) continue;
+            over = Math.max(over, o.highest[i] - near * topRoom);
+            under = Math.min(under, o.lowest[i] + near * bottomRoom);
+            sides = Math.max(sides, o.side[i] / sideRoom - near);
+        }
+        var distance = Math.max(CLASSIC_DISTANCE, sides);
+        // A view too short for the room above and below has no distance
+        // that keeps it, and the camera stops at the farthest.
+        var room = topRoom + bottomRoom;
+        distance = room > 0 ? Math.max(distance, (over - under) / room) : FARTHEST_DISTANCE;
+        distance = Math.min(distance, FARTHEST_DISTANCE);
+        var lift = ((over - distance * topRoom) + (under + distance * bottomRoom)) / 2;
+        return { distance: distance, lift: lift };
+    }
+
+    // The camera's position for a distance and a lift (CameraAt, 242-246):
+    // back along its line of sight from the point it looks at, which lies
+    // the lift above the model's center.
+    function cameraAt(distance, lift) {
+        return [CAMERA_UP[0] * lift - LOOK[0] * distance, CAMERA_UP[1] * lift - LOOK[1] * distance,
+            CAMERA_UP[2] * lift - LOOK[2] * distance];
+    }
+
+    // The room a flat picture keeps clear around its art in a view of this
+    // size (PictureRoom, 225-240), the room the camera keeps around the
+    // model, in CSS pixels. A view too short for the room above and below
+    // keeps none.
+    function pictureRoom(w, h) {
+        var none = { left: 0, top: 0, right: 0, bottom: 0 };
+        if (!(w > 0) || !(h > 0)) return none;
+        var top = Math.max(TOP_CLEAR, CLEAR_SHARE * h), bottom = Math.max(BOTTOM_CLEAR, CLEAR_SHARE * h);
+        if (top + bottom >= h) return none;
+        var side = SIDE_SHARE * w;
+        return { left: side, top: top, right: side, bottom: bottom };
     }
 
     // Bundles. Each is fetched and unpacked once a page load and shared by
@@ -181,10 +370,14 @@
         return mul(translation(p[0], p[1], p[2]), mul(turnX(a), translation(-p[0], -p[1], -p[2])));
     }
 
-    function perspective(fovy, aspect, near, far) {
-        var f = 1 / Math.tan(fovy / 2), m = new Float32Array(16);
-        m[0] = f / aspect;
-        m[5] = f;
+    // A perspective camera's projection, from half the view's width and
+    // half its height as shares of the distance to a point. WPF's camera
+    // spans its field of view across the width, and the height follows
+    // the view's shape.
+    function perspective(halfWidth, halfHeight, near, far) {
+        var m = new Float32Array(16);
+        m[0] = 1 / halfWidth;
+        m[5] = 1 / halfHeight;
         m[10] = (far + near) / (near - far);
         m[11] = -1;
         m[14] = 2 * far * near / (near - far);
@@ -298,12 +491,13 @@ void main() {
     // still there: the context keeps no frame past the task that drew it.
     function open(canvas, key, callbacks, capture) {
         var cb = callbacks || {};
+        var asStill = !!capture || !!cb.asStill;
         var state = "loading";   // loading, ready, failed or disposed
         var gl = null, lose = null, prog = null, uni = {};
         var parts = [], textures = [], head = null;
-        var center = [0, 0, 0], radius = 1;
+        var outline = null, placed = IDENTITY;
         var pose = null, frame = 0, sentReady = false;
-        var yaw = 0, pitch = PITCH, drag = null;
+        var yaw = 0, pitch = 0, drag = null;   // the model's turn, in degrees
 
         var api = { pose: setPose, resize: resize, dispose: dispose };
 
@@ -366,6 +560,15 @@ void main() {
             frame = requestAnimationFrame(draw);
         }
 
+        // The view's size in the units its room is kept in: CSS pixels,
+        // which stand for WPF's device-independent ones. A still frames the
+        // model for its drawing, and so does a view in a still's place,
+        // which takes the still's camera (LiveStage.cs 132-138) at whatever
+        // size it is shown.
+        function frameSize() {
+            return asStill ? [DRAW_W, DRAW_H] : [canvas.clientWidth, canvas.clientHeight];
+        }
+
         // Geometry and textures into the context. Each part has its own
         // vertex array: its positions, normals and texture coordinates sit
         // one after another in the body, and its indices count from its own
@@ -399,9 +602,11 @@ void main() {
             parts.forEach(function (p) {
                 if (p.head.rides && !byName[p.head.rides]) throw new Error(p.head.name + " rides a part the model lacks");
             });
-            var lo = head.bounds[0], hi = head.bounds[1];
-            center = [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2];
-            radius = Math.sqrt(dot(sub(hi, lo), sub(hi, lo))) / 2;
+            // The outline is measured once a model, from the bundle every
+            // view of it shares.
+            if (!Object.prototype.hasOwnProperty.call(b, "outline")) b.outline = measure(b, key);
+            outline = b.outline;
+            placed = placement(head, key);
             return Promise.all(head.textures.map(function (t) {
                 var blob = new Blob([new Uint8Array(b.buf, b.body + t.at, t.bytes)], { type: t.type });
                 return createImageBitmap(blob, { premultiplyAlpha: "premultiply" });
@@ -545,16 +750,21 @@ void main() {
             gl.depthFunc(gl.LEQUAL);
             gl.disable(gl.CULL_FACE);
             gl.useProgram(prog);
-            var aspect = w / h;
-            var half = Math.min(FOV / 2, Math.atan(Math.tan(FOV / 2) * aspect));
-            var dist = FIT * radius / Math.sin(half);
-            var eye = [
-                center[0] + dist * Math.sin(yaw) * Math.cos(pitch),
-                center[1] - dist * Math.cos(yaw) * Math.cos(pitch),
-                center[2] + dist * Math.sin(pitch)];
-            gl.uniformMatrix4fv(uni.uView, false, lookAt(eye, center, [0, 0, 1]));
+            // The camera for the view's size (ApplyDefaultCamera,
+            // ControllerModelView.xaml.cs 211-224), and the model placed and
+            // then turned about its center, yaw before pitch (161-173
+            // there). The near and far planes hold every point the model
+            // can reach, turned and posed.
+            var size = frameSize();
+            var cam = fit(outline, size[0], size[1]);
+            var eye = cameraAt(cam.distance, cam.lift);
+            var view = lookAt(eye, [eye[0] + LOOK[0], eye[1] + LOOK[1], eye[2] + LOOK[2]], UP);
+            var turn = mul(turnX(pitch * Math.PI / 180), turnZ(yaw * Math.PI / 180));
+            gl.uniformMatrix4fv(uni.uView, false, mul(view, mul(turn, placed)));
+            var halfWidth = Math.tan(FIELD_OF_VIEW * Math.PI / 360);
+            var away = Math.sqrt(dot(eye, eye)), reach = 1.25 * (outline ? outline.reach : 0) + 5;
             gl.uniformMatrix4fv(uni.uProj, false,
-                perspective(FOV, aspect, Math.max(dist - 1.5 * radius, 0.05 * dist), dist + 1.5 * radius));
+                perspective(halfWidth, halfWidth * h / w, Math.max(away - reach, 1), away + reach));
             gl.activeTexture(gl.TEXTURE0);
             gl.uniform1i(uni.uTex, 0);
             var look = looks();
@@ -582,29 +792,32 @@ void main() {
             }
         }
 
-        // Turning the model
+        // Turning the model. The camera stays where it stands. A still and
+        // a view in a still's place take no drag (LiveStage.cs 53-60).
 
-        canvas.addEventListener("pointerdown", function (e) {
-            if (e.button !== 0 || state !== "ready") return;
-            drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
-            try { canvas.setPointerCapture(e.pointerId); } catch (err) { }
-        });
-        canvas.addEventListener("pointermove", function (e) {
-            if (!drag || e.pointerId !== drag.id) return;
-            yaw -= (e.clientX - drag.x) * TURN;
-            pitch = clamp(pitch + (e.clientY - drag.y) * TURN, -1.4, 1.4);
-            drag.x = e.clientX;
-            drag.y = e.clientY;
-            schedule();
-        });
-        function endDrag(e) { if (drag && e.pointerId === drag.id) drag = null; }
-        canvas.addEventListener("pointerup", endDrag);
-        canvas.addEventListener("pointercancel", endDrag);
-        canvas.addEventListener("dblclick", function () {
-            yaw = 0;
-            pitch = PITCH;
-            schedule();
-        });
+        if (!asStill) {
+            canvas.addEventListener("pointerdown", function (e) {
+                if (e.button !== 0 || state !== "ready") return;
+                drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+                try { canvas.setPointerCapture(e.pointerId); } catch (err) { }
+            });
+            canvas.addEventListener("pointermove", function (e) {
+                if (!drag || e.pointerId !== drag.id) return;
+                yaw += (e.clientX - drag.x) * TURN;
+                pitch = clamp(pitch + (e.clientY - drag.y) * TURN, -PITCH_LIMIT, PITCH_LIMIT);
+                drag.x = e.clientX;
+                drag.y = e.clientY;
+                schedule();
+            });
+            var endDrag = function (e) { if (drag && e.pointerId === drag.id) drag = null; };
+            canvas.addEventListener("pointerup", endDrag);
+            canvas.addEventListener("pointercancel", endDrag);
+            canvas.addEventListener("dblclick", function () {
+                yaw = 0;
+                pitch = 0;
+                schedule();
+            });
+        }
 
         // Loading
 
@@ -723,5 +936,11 @@ void main() {
         });
     }
 
-    window.BoxModel3D = { supported: supported, create: create, still: still, drawWidth: DRAW_W, drawHeight: DRAW_H };
+    // framing is the camera's arithmetic, for a check or a page that
+    // places a picture as the 3D views place the model.
+    window.BoxModel3D = {
+        supported: supported, drawsIn3D: drawsIn3D, create: create, still: still, pictureRoom: pictureRoom,
+        drawWidth: DRAW_W, drawHeight: DRAW_H,
+        framing: { fit: fit, measure: measure, cameraAt: cameraAt, scaleOf: scaleOf, recenterZ: recenterZ }
+    };
 })();
