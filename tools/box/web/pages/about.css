@@ -3,12 +3,12 @@
    are every page's (shell.css .page-column, .page-title, 63-69).
 
    Line height. The words set no LineHeight, so WPF lays each line on the
-   face's own spacing, 1.33 of the size. On about.jpg the baseline of a
-   line 14 stands 15 under its top. The page's 1.33 gives that spacing,
-   and for text 13 that baseline too. For text 12, 14 and 22 Chrome floors
-   the half leading and sets the baseline a pixel high, so those take
-   "normal", which puts it within half a pixel of WPF's and makes a line
-   14 0.4 taller, a line 22 0.7 taller. */
+   face's own spacing. "normal" is that spacing here. Measured at a real
+   scale of 1.5 against about.jpg, in device pixels: the credit rows stand
+   66, 72, 72, 124 and 72 apart as PadForge's do, and the ink of text 12,
+   13, 14 and 22 starts on PadForge's row in each card and row. The
+   page's 1.33 put text 13 a pixel high and made a row of two lines 71. */
+#page-about .about-column { line-height: normal; }
 
 /* The cards: CardBorder (shell's .card-border) with About's own padding.
    The app card stands 20 under the title (77). The license card closes the
@@ -23,23 +23,25 @@
 #page-about .about-section-title {
     margin: 0;
     color: var(--TextFillColorSecondaryBrush);
-    font: 600 13px/1.33 var(--BodyFontFamily);
+    font: 600 13px var(--BodyFontFamily);
 }
 
-/* The app card's line (83-86): the name and the version in one line 22
-   SemiBold in the primary color that wraps, the version 14 Normal in the
-   cold color with tabular numerals. */
-#page-about .about-app-name { color: var(--TextFillColorPrimaryBrush); font-size: 22px; font-weight: 600; line-height: normal; overflow-wrap: break-word; }
+/* The app card's words (83-101): the name and the version in one line 22
+   SemiBold in the primary color, the version 14 Normal in the cold color
+   with tabular numerals. Under it the update line, 13 in the tertiary
+   color, which only an update waiting turns ember. Both wrap. */
+#page-about .about-app-name { color: var(--TextFillColorPrimaryBrush); font-size: 22px; font-weight: 600; overflow-wrap: break-word; }
 #page-about .about-app-version { color: var(--ColdBrush); font-size: 14px; font-weight: 400; font-variant-numeric: tabular-nums; }
+#page-about .about-app-sub { color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
 
 /* An Invitation (125-141): the verse 10 under the heading, 14 italic in the
    sub-row color, its reference 6 under it, 12 in the tertiary color on one
    line, the doxology 12 under that and the invitation 6 under the
    doxology, both 14 in the primary color. */
-#page-about .about-verse { margin: 10px 0 0; color: var(--SubRowTextBrush); font-size: 14px; font-style: italic; line-height: normal; overflow-wrap: break-word; }
-#page-about .about-verse-ref { margin: 6px 0 0; color: var(--TextFillColorTertiaryBrush); font-size: 12px; line-height: normal; white-space: nowrap; overflow: hidden; }
-#page-about .about-doxology { margin: 12px 0 0; color: var(--TextFillColorPrimaryBrush); font-size: 14px; line-height: normal; overflow-wrap: break-word; }
-#page-about .about-invite { margin: 6px 0 0; color: var(--TextFillColorPrimaryBrush); font-size: 14px; line-height: normal; overflow-wrap: break-word; }
+#page-about .about-verse { margin: 10px 0 0; color: var(--SubRowTextBrush); font-size: 14px; font-style: italic; overflow-wrap: break-word; }
+#page-about .about-verse-ref { margin: 6px 0 0; color: var(--TextFillColorTertiaryBrush); font-size: 12px; white-space: nowrap; overflow: hidden; }
+#page-about .about-doxology { margin: 12px 0 0; color: var(--TextFillColorPrimaryBrush); font-size: 14px; overflow-wrap: break-word; }
+#page-about .about-invite { margin: 6px 0 0; color: var(--TextFillColorPrimaryBrush); font-size: 14px; overflow-wrap: break-word; }
 
 /* The Hyperlink (AboutPage.xaml.cs 53-58): ember, underlined, the hand
    cursor. Its color is its own, so the pointer leaves it as it is. */
@@ -49,7 +51,7 @@
 
 /* License's line (1789-1791): 10 under the heading, 14 in the sub-row
    color. */
-#page-about .about-license-body { margin: 10px 0 0; color: var(--SubRowTextBrush); font-size: 14px; line-height: normal; overflow-wrap: break-word; }
+#page-about .about-license-body { margin: 10px 0 0; color: var(--SubRowTextBrush); font-size: 14px; overflow-wrap: break-word; }
 
 /* Built With's head (166-174): a line that wraps, 16 between its parts and
    10 between lines, 12 over the rows. The heading grows from 160, the
@@ -82,7 +84,7 @@
 #page-about .about-search > .stroke-icon { flex: none; margin-right: 8px; color: var(--TextFillColorSecondaryBrush); }
 #page-about .about-search-slot { display: grid; flex: 1 1 auto; min-width: 0; align-items: center; }
 #page-about .about-search-hint,
-#page-about .about-search-input { grid-area: 1 / 1; min-width: 0; font-size: 14px; line-height: normal; }
+#page-about .about-search-input { grid-area: 1 / 1; min-width: 0; font-size: 14px; }
 #page-about .about-search-hint {
     overflow: hidden;
     color: var(--TextFillColorTertiaryBrush);
@@ -123,7 +125,6 @@
     color: var(--TextFillColorPrimaryBrush);
     font-size: 14px;
     font-weight: 600;
-    line-height: normal;
     overflow-wrap: break-word;
 }
 #page-about .about-credit-desc {
@@ -153,7 +154,6 @@
     background: var(--SteelRaisedBrush);
     color: var(--TextFillColorSecondaryBrush);
     font-size: 12px;
-    line-height: normal;
     white-space: nowrap;
 }
 

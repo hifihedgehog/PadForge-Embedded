@@ -5,8 +5,10 @@
 // The page, top to bottom: the app card (71-119), An Invitation (121-141),
 // Built With (157-1782) and License (1784-1794). The app card gives the
 // padforge's name and build where PadForge gives its own name and version
-// (83-86). PadForge's mark (80-82), its update line (87-100), its four
-// buttons (103-117) and its Overview card (143-156) are left out.
+// (83-86), over the subtitle alone, as AboutSubLine reads before any update
+// check (SettingsViewModel.cs 1188-1202), since the box has no updater.
+// PadForge's mark (80-82), its four buttons (103-117) and its Overview card
+// (143-156) are left out.
 //
 // Where the state comes from:
 //   The build is the box's status message, BoxShell.status.build. The
@@ -32,6 +34,7 @@
     // key), and the page's where PadForge names itself.
     var W = {
         About_Title: "About",                                    // 1429
+        About_Subtitle: "Controller Mapping Utility",            // 1430
         About_BuiltWith: "Built With",                           // 1439
         About_SearchCredits: "Search credits",                   // 1440
         About_ShowAllCredits: "Show All Credits",                // 1441
@@ -142,16 +145,22 @@
             });
     }
 
-    // The app card (77-86): the name, a space and the version in one line 22
-    // SemiBold that wraps, the version 14 Normal in the cold color with
-    // tabular numerals. The line's tooltip is the full version, here the
-    // build (85).
+    // The app card (77-101): the name, a space and the version in one line
+    // 22 SemiBold that wraps, the version 14 Normal in the cold color with
+    // tabular numerals, over the update line 13 in the tertiary color, which
+    // wraps and announces its changes. The name line's tooltip is the full
+    // version, here the build (85).
     function appCard(m) {
         var card = S.h("div", "card-border about-app");
+        var text = S.h("div", "about-app-text");
         m.name = S.h("div", "about-app-name", W.Name + " ");
         m.version = S.h("span", "about-app-version");
         m.name.appendChild(m.version);
-        card.appendChild(m.name);
+        var sub = S.h("div", "about-app-sub", W.About_Subtitle);
+        sub.setAttribute("aria-live", "polite");
+        text.appendChild(m.name);
+        text.appendChild(sub);
+        card.appendChild(text);
         showBuild(m);
         return card;
     }
