@@ -816,5 +816,249 @@
     },
     "prefix": "",
     "suffix": "    }\n}"
+  },
+  {
+    "name": "MainWindow.Shell.cs",
+    "source": "PadForge.App/MainWindow.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 5
+      },
+      {
+        "first": 12,
+        "last": 18
+      },
+      {
+        "first": 21,
+        "last": 22
+      },
+      {
+        "text": "    /// <summary>The steps of PadForge's MainWindow behind the sidebar's\n    /// power switch and Delete, the pad page header's switch, the type bar\n    /// and Add a Controller, by MainWindow's own lines, for the page's\n    /// calls on its root (PageRoot.Shell.cs). The box makes no window, so\n    /// the lines that open, close and draw the popups stay out. The fields\n    /// carry MainWindow's names and hold the services MainWindowServices\n    /// made, so the lines compile unchanged. The methods the calls run are\n    /// internal where MainWindow's are private (4886, 4954, 6286).</summary>\n    internal sealed class MainWindowShell\n    {\n        private readonly BoxModel.BoxCore _core;\n        private readonly MainViewModel _viewModel;\n        private readonly SettingsService _settingsService;\n        private readonly InputService _inputService;\n        private readonly DeviceService _deviceService;\n\n        internal MainWindowShell(BoxModel.BoxCore core)\n        {\n            _core = core;\n            _viewModel = core.ViewModel;\n            _settingsService = core.Settings;\n            _inputService = core.Input;\n            _deviceService = core.Devices;\n        }\n\n        /// <summary>MainWindow's Dispatcher: the model thread's, where the\n        /// services were made and the page's calls run.</summary>\n        private System.Windows.Threading.Dispatcher Dispatcher => _core.Dispatcher;\n\n        /// <summary>The pad page header's switch: the handler MainWindow\n        /// gives PadPage.SlotEnabledToggled (MainWindow.xaml.cs 2489-2493),\n        /// with the event's own arguments (PadPage.xaml.cs 59).</summary>\n        internal void SlotEnabledToggled((int SlotIndex, bool IsEnabled) args)\n        {"
+      },
+      {
+        "first": 2491,
+        "last": 2492
+      },
+      {
+        "text": "        }\n\n        // _driverStatus stays null: MainWindow makes it with its status\n        // timer (3364-3404), which reads Windows drivers and is not on the\n        // box, so EnsureDriverStatusCurrent returns at 3435."
+      },
+      {
+        "first": 3357,
+        "last": 3359
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 3427,
+        "last": 3440
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 3784,
+        "last": 3787
+      },
+      {
+        "text": "\n        /// <summary>The sidebar's power switch: OnSidebarPowerToggle\n        /// (MainWindow.xaml.cs 4824-4833), its statements for the slot the\n        /// switch's Tag names (4827). Marking the click handled is the\n        /// page's (4826).</summary>\n        internal void OnSidebarPowerToggle(int padIndex)\n        {"
+      },
+      {
+        "first": 4829,
+        "last": 4831
+      },
+      {
+        "text": "        }\n"
+      },
+      {
+        "first": 4835,
+        "last": 4845
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 4847,
+        "last": 4873
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 4875,
+        "last": 4885
+      },
+      {
+        "text": "        internal void ChangeSlotType(int padIndex, VirtualControllerType type)"
+      },
+      {
+        "first": 4887,
+        "last": 4936
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 4948,
+        "last": 4953
+      },
+      {
+        "text": "        internal void DeleteSlotDeferred(int slotIndex)"
+      },
+      {
+        "first": 4955,
+        "last": 4957
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 4959,
+        "last": 4981
+      },
+      {
+        "text": "\n        /// <summary>The type bar's choices for a slot, as AddRetypeButtons\n        /// (MainWindow.xaml.cs 5719-5824) works them out: one record in\n        /// <paramref name=\"bar\"/> for each AddChoice call, in PadForge's\n        /// order. The bar's popup, buttons and icons are the page's\n        /// (5732-5758, 5764-5801), and so is the click, which closes the bar\n        /// and asks for ChangeSlotType (5795-5800).</summary>\n        internal void AddRetypeButtons(List<BoxModel.TypeBarChoice> bar, int padIndex)\n        {"
+      },
+      {
+        "first": 5721,
+        "last": 5730
+      },
+      {
+        "text": "\n            // Logo and Glyph (5732-5758) make each choice's WPF icon. The\n            // page draws the icon from the choice's type, so the box makes\n            // none.\n            UIElement Logo(string data, bool active) => null;\n            UIElement Glyph(string glyph, bool active) => null;\n"
+      },
+      {
+        "first": 5760,
+        "last": 5763
+      },
+      {
+        "text": "                // 5764-5801 make the choice's button. The record holds what\n                // the button shows.\n                bar.Add(new BoxModel.TypeBarChoice(type, name, tip, available, active));"
+      },
+      {
+        "first": 5802,
+        "last": 5824
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 6283,
+        "last": 6285
+      },
+      {
+        "text": "        internal AddControllerViewModel BuildAddController(Guid device)"
+      },
+      {
+        "first": 6287,
+        "last": 6312
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 6359,
+        "last": 6373
+      },
+      {
+        "text": "\n        /// <summary>The rail's half of SelectNavItemByTag (MainWindow.xaml.cs\n        /// 6380-6381), as MainWindowServices has it: the box has no rail, and\n        /// an empty tag matches nothing (6414).</summary>\n        private bool SetNavActiveByTag(string tag) => !string.IsNullOrEmpty(tag);\n\n        /// <summary>MainWindow's navigation (6941-6995), whose service lines\n        /// MainWindowServices carries.</summary>\n        private void NavigateToTag(string tag) => _core.NavigateToTag(tag);"
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "2": "using System.Collections.Generic;",
+      "3": "using System.Linq;",
+      "4": "using System.Threading.Tasks;",
+      "5": "using System.Windows;",
+      "6": "using System.Windows.Controls;",
+      "12": "using PadForge.Common;",
+      "13": "using PadForge.Common.Input;",
+      "14": "using PadForge.Engine;",
+      "15": "using PadForge.Engine.Data;",
+      "16": "using PadForge.Resources.Strings;",
+      "17": "using PadForge.Services;",
+      "18": "using PadForge.ViewModels;",
+      "19": "using PadForge.Views;",
+      "21": "namespace PadForge",
+      "22": "{",
+      "2489": "PadPageView.SlotEnabledToggled += (s, args) =>",
+      "2491": "_deviceService.SetSlotEnabled(args.SlotIndex, args.IsEnabled);",
+      "2492": "RefreshSlotPowerViews();",
+      "2493": "};",
+      "3357": "/// <summary>The driver status timer's pass (DriverStatusLane): the",
+      "3359": "private Services.DriverStatusLane _driverStatus;",
+      "3364": "_driverStatus = new Services.DriverStatusLane(",
+      "3427": "/// <summary>Makes the driver reads a hidden window's status timer",
+      "3432": "private void EnsureDriverStatusCurrent()",
+      "3435": "if (_driverStatus?.EnsureCurrent() != true) return;",
+      "3440": "        }",
+      "3784": "private const string XboxSvgPath = Common.ControllerIcons.XboxSvgPath;",
+      "3787": "private const string ExtendedSvgPath = Common.ControllerIcons.ExtendedSvgPath;",
+      "4824": "private void OnSidebarPowerToggle(object sender, RoutedEventArgs e)",
+      "4826": "e.Handled = true;",
+      "4827": "if (sender is System.Windows.Controls.Button btn && btn.Tag is int padIndex)",
+      "4829": "bool newState = !SettingsManager.SlotEnabled[padIndex];",
+      "4831": "RefreshSlotPowerViews();",
+      "4832": "            }",
+      "4835": "/// <summary>Redraws both cards after slots are turned on or off. The",
+      "4841": "private void RefreshSlotPowerViews()",
+      "4845": "        }",
+      "4847": "/// <summary>The HIDMaestro profile id to auto-map AGAINST when a slot is",
+      "4865": "private string ProfileIdForTypeChange(int padIndex, VirtualControllerType newType)",
+      "4873": "        }",
+      "4875": "/// <summary>Changes a slot's output type: the one type-change path. The",
+      "4885": "/// the automap over the slot.</summary>",
+      "4886": "private void ChangeSlotType(int padIndex, VirtualControllerType type)",
+      "4887": "        {",
+      "4888": "if (padIndex < 0 || padIndex >= _viewModel.Pads.Count) return;",
+      "4935": "InputService.RefreshMappingsToViewModel(pad);",
+      "4936": "        }",
+      "4948": "/// <summary>Deletes a controller, for all three places that offer",
+      "4953": "/// may be the one being clicked.</summary>",
+      "4954": "private void DeleteSlotDeferred(int slotIndex)",
+      "4955": "        {",
+      "4956": "Dispatcher.BeginInvoke(new Action(() => DeleteSlotNow(slotIndex)));",
+      "4957": "        }",
+      "4959": "/// <summary>The delete itself, on the interface's thread and outside",
+      "4963": "private void DeleteSlotNow(int slotIndex)",
+      "4967": "SelectNavItemByTag(\"Home\");",
+      "4981": "        }",
+      "5719": "private void AddRetypeButtons(System.Windows.Controls.StackPanel stack, Popup popup, int padIndex)",
+      "5721": "var current = _viewModel.Pads[padIndex].OutputType;",
+      "5726": "EnsureDriverStatusCurrent();",
+      "5730": "pi => _viewModel.Pads[pi].OutputType, padIndex);",
+      "5732": "UIElement Logo(string data, bool active)",
+      "5746": "UIElement Glyph(string glyph, bool active)",
+      "5760": "void AddChoice(VirtualControllerType type, Func<bool, UIElement> icon, string name, string tip, bool available, string id)",
+      "5762": "bool active = type == current;",
+      "5763": "bool offered = available || active;",
+      "5764": "var content = icon(active);",
+      "5801": "stack.Children.Add(choice);",
+      "5802": "            }",
+      "5804": "var text = Strings.Instance;",
+      "5805": "AddChoice(VirtualControllerType.Xbox, a => Logo(XboxSvgPath, a),",
+      "5813": "AddChoice(VirtualControllerType.KeyboardMouse, a => Glyph(",
+      "5815": "AddChoice(VirtualControllerType.Midi, a => Glyph(",
+      "5818": "AddChoice(VirtualControllerType.Vr, a => Glyph(",
+      "5823": "hasSteamVr && vrRoom, \"Vr\");",
+      "5824": "        }",
+      "6283": "/// <summary>What Add a Controller shows: the device given, or every",
+      "6285": "/// counted them.</summary>",
+      "6286": "private AddControllerViewModel BuildAddController(Guid device)",
+      "6287": "        {",
+      "6288": "var guids = device != Guid.Empty ? new List<Guid> { device } : _inputService.UnusedGameControllers();",
+      "6311": "_viewModel.Settings.IsMidiAvailable ? null : _viewModel.Settings.MidiServicesDetailText);",
+      "6312": "        }",
+      "6359": "/// <summary>",
+      "6360": "/// Selects a NavigationViewItem by its Tag string.",
+      "6366": "private bool SelectNavItemByTag(string tag)",
+      "6368": "bool found = SetNavActiveByTag(tag);",
+      "6371": "NavigateToTag(tag);",
+      "6373": "        }",
+      "6380": "private bool SetNavActiveByTag(string tag)",
+      "6414": "if (string.IsNullOrEmpty(tag)) return false;",
+      "6941": "private void NavigateToTag(string tag)"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
   }
 ]

@@ -722,3 +722,4 @@ PadForge.App/Common/Input/Peripherals/OpenRgbKeys.cs
 PadForge.App/Common/Input/Peripherals/ScreenPicture.cs
 PadForge.App/Search/SearchIndexBuilder.cs
 PadForge.App/Common/Input/Peripherals/PeripheralRouteText.cs
+PadForge.App/Services/DriverStatusLane.cs

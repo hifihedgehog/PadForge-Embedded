@@ -1,0 +1,126 @@
+// The sidebar's and Add a Controller's calls on the page's root. Each runs
+// MainWindow's own lines for its control, which MainWindowShell carries
+// (lines.json, MainWindow.Shell.cs, written by
+// a script). The root holds what Add a Controller and
+// the type bar show, and raises each member when a call sets it.
+using System.Text.Json;
+using BoxModel.Channel;
+using PadForge.Engine;
+using PadForge.ViewModels;
+
+namespace BoxModel;
+
+/// <summary>One choice of the type bar: the arguments of one AddChoice call
+/// in AddRetypeButtons (MainWindow.xaml.cs 5760, 5805-5823) under
+/// AddChoice's names, and whether it is the slot's type (5762). The page
+/// draws the icon from <see cref="type"/>, which goes out as the enum's
+/// name.</summary>
+public sealed record TypeBarChoice
+{
+    public VirtualControllerType type { get; }
+    public string name { get; }
+    public string tip { get; }
+    public bool available { get; }
+    public bool active { get; }
+
+    internal TypeBarChoice(VirtualControllerType type, string name, string tip, bool available, bool active)
+    {
+        this.type = type;
+        this.name = name;
+        this.tip = tip;
+        this.available = available;
+        this.active = active;
+    }
+}
+
+public sealed partial class PageRoot
+{
+    /// <summary>MainWindow's steps for these calls, made once for the root,
+    /// since Configure runs for each page connection.</summary>
+    PadForge.MainWindowShell _shell;
+
+    /// <summary>What Add a Controller shows, as its last OpenAddController
+    /// call built it (MainWindow.xaml.cs 6233), or null before the
+    /// first.</summary>
+    public AddControllerViewModel AddController { get; private set; }
+
+    /// <summary>The type bar's choices for the slot its last ShowTypeBar
+    /// call named, in PadForge's order, or null before the first.</summary>
+    public IReadOnlyList<TypeBarChoice> TypeBar { get; private set; }
+
+    partial void ConfigureShell(GraphWriter gw)
+    {
+        _shell ??= new PadForge.MainWindowShell(_core);
+        // Add a Controller's opening, OpenAddController (MainWindow.xaml.cs
+        // 6228-6241): what it shows, which MainWindow sets as the dialog's
+        // DataContext (6233). Opening, closing and focusing the dialog are
+        // the page's. arg: { "Device": a guid, or null for every unused game
+        // controller }.
+        Add(gw, typeof(PageRoot), "OpenAddController", (_, a, _) =>
+        {
+            var device = Guid.Empty;
+            if (a.ValueKind == JsonValueKind.Object && a.TryGetProperty("Device", out var d)
+                && d.ValueKind == JsonValueKind.String && !Guid.TryParse(d.GetString(), out device))
+                return;
+            AddController = _shell.BuildAddController(device);
+            Raise(nameof(AddController));
+        });
+        // The sidebar's power switch, OnSidebarPowerToggle (4824-4833).
+        // arg: { "PadIndex": n }.
+        Add(gw, typeof(PageRoot), "OnSidebarPowerToggle", (_, a, _) =>
+        {
+            if (TryPad(a, out int pad)) _shell.OnSidebarPowerToggle(pad);
+        });
+        // The pad page header's power button. SlotPower_Click
+        // (PadPage.xaml.cs 2593-2601) raises SlotEnabledToggled with the slot
+        // and its state in SettingsManager inverted, and MainWindow's handler
+        // runs (MainWindow.xaml.cs 2489-2493). arg: { "PadIndex": n }.
+        Add(gw, typeof(PageRoot), "SlotEnabledToggled", (_, a, _) =>
+        {
+            if (TryPad(a, out int pad))
+                _shell.SlotEnabledToggled((pad, !PadForge.Common.Input.SettingsManager.SlotEnabled[pad]));
+        });
+        // Delete on a sidebar pill, a Home card or the pad page's More menu:
+        // DeleteSlotDeferred (4954-4957), which runs DeleteSlotNow on the
+        // dispatcher's next pass. arg: { "PadIndex": n }.
+        Add(gw, typeof(PageRoot), "DeleteSlotDeferred", (_, a, _) =>
+        {
+            if (TryPad(a, out int pad)) _shell.DeleteSlotDeferred(pad);
+        });
+        // A type chip's bar: ShowTypeBar (5609-5712) makes the bar and
+        // AddRetypeButtons fills it (5706-5707). arg: { "PadIndex": n }.
+        Add(gw, typeof(PageRoot), "ShowTypeBar", (_, a, _) =>
+        {
+            if (!TryPad(a, out int pad)) return;
+            var bar = new List<TypeBarChoice>();
+            _shell.AddRetypeButtons(bar, pad);
+            TypeBar = bar;
+            Raise(nameof(TypeBar));
+        });
+        // A choice on the type bar: ChangeSlotType (4886-4936), which the
+        // choice's click runs when it is not the slot's type (5795-5800).
+        // The page's pick is a pick by hand, so the box may present a
+        // keyboard or mouse identity for it (BoxPorts.ThrowIfBoxRefuses).
+        // arg: { "PadIndex": n, "Type": a VirtualControllerType name }.
+        Add(gw, typeof(PageRoot), "ChangeSlotType", (_, a, _) =>
+        {
+            if (!TryPad(a, out int pad) || !a.TryGetProperty("Type", out var t) || t.ValueKind != JsonValueKind.String
+                || !Enum.TryParse(t.GetString(), out VirtualControllerType type) || !Enum.IsDefined(type))
+                return;
+            if (type == VirtualControllerType.KeyboardMouse) BoxPorts.KeyboardMouseByHand = true;
+            _shell.ChangeSlotType(pad, type);
+        });
+    }
+
+    /// <summary>The slot an arg's PadIndex names, when it names one.
+    /// PadForge's buttons carry their own slot (MainWindow.xaml.cs 4827,
+    /// 4944, PadPage.xaml.cs 2595), so MainWindow checks none. A page's arg
+    /// is checked here, and a call with a bad one does nothing.</summary>
+    bool TryPad(JsonElement a, out int padIndex)
+    {
+        padIndex = -1;
+        return a.ValueKind == JsonValueKind.Object && a.TryGetProperty("PadIndex", out var p)
+            && p.ValueKind == JsonValueKind.Number && p.TryGetInt32(out padIndex)
+            && padIndex >= 0 && padIndex < _main.Pads.Count;
+    }
+}
