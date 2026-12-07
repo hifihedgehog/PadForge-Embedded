@@ -225,9 +225,10 @@ static class CoreCheck
             verdict = !agree ? 4 : fileShare.Length > 0 ? 0 : 3;
         }
         if (n == 0) Console.WriteLine("RESULT the pad has no setting for any slot");
-        int presented = s_bridge != null
-            ? CheckStep5Bridge(host, vm, dispatcher, wake, s_bridge, slot, guid)
-            : CheckStep5(host, vm, dispatcher, wake, gadget, slot, guid);
+        string probe = Option(args, "--probe");
+        int presented = s_bridge == null ? CheckStep5(host, vm, dispatcher, wake, gadget, slot, guid)
+            : probe != null ? Probe(probe, host, vm, dispatcher, wake, s_bridge, slot)
+            : CheckStep5Bridge(host, vm, dispatcher, wake, s_bridge, slot, guid);
         return Finish(verdict != 0 ? verdict : presented, input);
     }
 
@@ -310,6 +311,71 @@ static class CoreCheck
         Console.WriteLine("STEP5 bridge killed " + bridge.Summary() + (back ? "" : " WRONG") + " at " + Now());
         if (!back) return 5;
         return CheckSecondSlot(host, dispatcher, wake, guid, () => bridge.Plugs, bridge.Summary);
+    }
+
+    /// <summary>Measurements on the board's real port, each in its own run
+    /// of the program. "hold": the slot's first preset held 25 s while the
+    /// computer lists the device's driver, the Xbox 360 form held 6 s while
+    /// the fixture sweeps its stick (the bridge's rate lines give the
+    /// computer's read rate), and the Series form held 5 s with no second
+    /// slot, counting the times the computer sets the configuration.
+    /// "rumble": the Xbox 360 form while the computer sets the motors
+    /// (xinput-rumble.py), the slot's motor values in PadForge's engine
+    /// (InputManager.VibrationStates and FinalVibrationStates, InputManager.cs
+    /// 553 and 642) printed every 250 ms for 16 s, and the bridge killed by
+    /// hand at 11 s. Returns 0 when each device was configured, else
+    /// 5.</summary>
+    static int Probe(string mode, PadForge.MainWindowServices host, MainViewModel vm, Dispatcher dispatcher, AutoResetEvent wake,
+        BridgeGadget bridge, int slot)
+    {
+        // The first device (no id) may be configured before the probe starts.
+        bool Configure(string id, int holdMs)
+        {
+            int configured = id == null ? 0 : bridge.Configured;
+            if (id != null) vm.Pads[slot].ProfileId = id;
+            Pump(dispatcher, wake, TimeSpan.FromSeconds(25), () => bridge.Configured > configured);
+            bool ok = bridge.Configured > configured;
+            int at = bridge.Configured;
+            Console.WriteLine("PROBE " + (id ?? vm.Pads[slot].ProfileId) + (ok ? " configured" : " NOT CONFIGURED") + ", holding "
+                + holdMs + " ms, " + bridge.Summary() + " at " + Now());
+            if (!ok) return false;
+            Pump(dispatcher, wake, TimeSpan.FromMilliseconds(holdMs));
+            Console.WriteLine("PROBE held " + (id ?? vm.Pads[slot].ProfileId) + ", the computer set the configuration "
+                + (bridge.Configured - at) + " more times, " + bridge.Summary() + " at " + Now());
+            return true;
+        }
+
+        if (mode == "hold")
+            return Configure(null, 25000) && Configure("xbox-360-wired", 6000) && Configure("xbox-series-xs", 5000) ? 0 : 5;
+        if (mode != "rumble")
+        {
+            Console.WriteLine("RESULT no probe named " + mode);
+            return 5;
+        }
+        if (!Configure(null, 0) || !Configure("xbox-360-wired", 0)) return 5;
+        var engine = host._inputService.Engine;
+        var clock = Stopwatch.StartNew();
+        long next = 0;
+        bool killed = false;
+        while (clock.ElapsedMilliseconds < 16000)
+        {
+            Pump(dispatcher, wake, TimeSpan.FromMilliseconds(Math.Max(1, next - clock.ElapsedMilliseconds)));
+            if (clock.ElapsedMilliseconds < next) continue;
+            next += 250;
+            var v = engine.VibrationStates[slot];
+            var f = engine.FinalVibrationStates[slot];
+            Console.WriteLine("MOTORS t=" + (clock.ElapsedMilliseconds / 1000.0).ToString("F2", System.Globalization.CultureInfo.InvariantCulture)
+                + " slot " + (v == null ? "null" : v.LeftMotorSpeed.ToString("x4") + " " + v.RightMotorSpeed.ToString("x4"))
+                + " final " + (f == null ? "null" : f.LeftMotorSpeed.ToString("x4") + " " + f.RightMotorSpeed.ToString("x4"))
+                + " | " + bridge.Summary() + " at " + Now());
+            if (!killed && clock.ElapsedMilliseconds >= 11000)
+            {
+                killed = true;
+                Console.WriteLine("PROBE killing the bridge at " + Now());
+                RunSudo("pkill", "-KILL", "-x", "usbip-gadget");
+            }
+        }
+        return 0;
     }
 
     /// <summary>A second Xbox slot for the same pad is refused by

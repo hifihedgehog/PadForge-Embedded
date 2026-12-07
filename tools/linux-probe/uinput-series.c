@@ -4,9 +4,11 @@
    for Share, and the same axis ranges. SDL builds its GUID from these, so it
    finds the same mapping it finds for the real pad. The real pad also lists
    force feedback, which this copy leaves out, so SDL reports no rumble on it.
-   Usage: uinput-series SECONDS [noshare] [pulse]   (needs write access to
-   /dev/uinput). With pulse, A (BTN_SOUTH) goes down for half a second and up
-   for half a second, over and over, from the pad's creation on. */
+   Usage: uinput-series SECONDS [noshare] [pulse] [sweep]   (needs write
+   access to /dev/uinput). With pulse, A (BTN_SOUTH) goes down for half a
+   second and up for half a second, over and over, from the pad's creation
+   on. With sweep, the left stick's X axis moves every millisecond, from end
+   to end and back in 512 ms, so every poll of the pad finds it moved. */
 #include <fcntl.h>
 #include <linux/uinput.h>
 #include <signal.h>
@@ -53,12 +55,14 @@ static void abs_axis(int code, int min, int max, int fuzz, int flat)
 int main(int argc, char **argv)
 {
     int seconds = argc > 1 ? atoi(argv[1]) : 30;
-    int share = 1, pulse = 0;
+    int share = 1, pulse = 0, sweep = 0;
     for (int i = 2; i < argc; i++) {
         if (strcmp(argv[i], "noshare") == 0)
             share = 0;
         else if (strcmp(argv[i], "pulse") == 0)
             pulse = 1;
+        else if (strcmp(argv[i], "sweep") == 0)
+            sweep = 1;
     }
     /* KEY bitmap 7cdb000000000000 0 8000000000 0 0: codes 304-305, 307-308,
        310-311 and 314-318, and 167 (KEY_RECORD). */
@@ -101,15 +105,33 @@ int main(int argc, char **argv)
     signal(SIGINT, on_signal);
     struct timespec now;
     clock_gettime(CLOCK_REALTIME, &now);
-    printf("CREATED share=%d pulse=%d for %d s at %ld.%03ld\n", share, pulse, seconds, (long)now.tv_sec,
+    printf("CREATED share=%d pulse=%d sweep=%d for %d s at %ld.%03ld\n", share, pulse, sweep, seconds, (long)now.tv_sec,
            now.tv_nsec / 1000000);
     fflush(stdout);
-    for (int i = 0; i < seconds * 10 && !stop; i++) {
-        if (pulse && i % 5 == 0) {
-            emit(EV_KEY, BTN_SOUTH, (i / 5) % 2 == 0);
-            emit(EV_SYN, SYN_REPORT, 0);
+    /* One tick a millisecond with sweep, else one every 100 ms, on an
+       absolute clock so the ticks do not drift. */
+    long tick = sweep ? 1 : 100;
+    struct timespec next;
+    clock_gettime(CLOCK_MONOTONIC, &next);
+    for (long ms = 0; ms < seconds * 1000L && !stop; ms += tick) {
+        int changed = 0;
+        if (pulse && ms % 500 == 0) {
+            emit(EV_KEY, BTN_SOUTH, (ms / 500) % 2 == 0);
+            changed = 1;
         }
-        usleep(100000);
+        if (sweep) {
+            long phase = ms % 512;
+            emit(EV_ABS, ABS_X, phase < 256 ? -32768 + (int)phase * 256 : 32767 - (int)(phase - 256) * 256);
+            changed = 1;
+        }
+        if (changed)
+            emit(EV_SYN, SYN_REPORT, 0);
+        next.tv_nsec += tick * 1000000L;
+        while (next.tv_nsec >= 1000000000L) {
+            next.tv_nsec -= 1000000000L;
+            next.tv_sec++;
+        }
+        clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &next, NULL);
     }
     ioctl(fd, UI_DEV_DESTROY);
     close(fd);
