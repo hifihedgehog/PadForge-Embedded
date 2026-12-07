@@ -59,6 +59,10 @@ DEFAULT = [
     # Control and LED Strips (12202, 12332) takes Power24.
     "GridCircles24", "Color24", "Delete24", "DataBarVertical24", "TopSpeed24",
     "MusicNote124", "Folder24",
+    # The scroll bar's arrows, which WPF-UI's ScrollBar.xaml draws filled
+    # (39-46): CaretUp24 and CaretDown24 on a vertical bar (135, 164),
+    # CaretLeft24 and CaretRight24 on a horizontal one (255, 282).
+    "CaretUp24:filled", "CaretDown24:filled", "CaretLeft24:filled", "CaretRight24:filled",
 ]
 
 
