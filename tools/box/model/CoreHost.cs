@@ -1,0 +1,221 @@
+// The box's model host on PadForge's own services (BoxCore.cs). One thread,
+// the model's, plays PadForge's UI thread: it makes MainWindow's services by
+// MainWindow's own lines, starts the engine by MainWindow's rule, and runs the
+// box's dispatcher, which runs InputService's UI pass and every piece of work
+// PadForge posts to its dispatcher. Each page's connection (Channel.cs) is
+// opened, fed and flushed on that thread, against the page's root
+// (PageRoot.cs), and flushed at the UI pass's rate.
+using System.Diagnostics;
+using System.Globalization;
+using BoxModel.Channel;
+
+namespace BoxModel;
+
+public sealed class CoreHost
+{
+    /// <summary>PadForge's UI pass, InputService.cs 40. The connections
+    /// flush at the same rate.</summary>
+    public const int PassMs = 33;
+
+    readonly Func<IBoxGadget> _port;
+    readonly string _socketDirectory;
+    readonly Action<string> _log;
+    readonly ObjectIds _ids = new();
+    readonly ManualResetEventSlim _ready = new();
+    // The model thread's own.
+    readonly List<CoreSession> _sessions = new();
+    BoxCore _core;
+    PageRoot _root;
+    int _applied;
+    double _applyMs, _applyMaxMs;
+
+    Thread _thread;
+    volatile bool _stop;
+    int _nextPage;
+
+    /// <param name="port">Makes the box's USB device port, on the model's
+    /// thread (BoxCore).</param>
+    /// <param name="socketDirectory">Where HIDMaestro's devices serve their
+    /// import sockets.</param>
+    /// <param name="log">Takes each line, on any thread.</param>
+    public CoreHost(Func<IBoxGadget> port, string socketDirectory, Action<string> log)
+    {
+        _port = port ?? throw new ArgumentNullException(nameof(port));
+        _socketDirectory = socketDirectory;
+        _log = log ?? (_ => { });
+    }
+
+    /// <summary>Starts the model's thread and returns once PadForge's
+    /// services run: true, or false when they did not start within
+    /// <paramref name="wait"/> or failed to.</summary>
+    public bool Start(TimeSpan wait)
+    {
+        _thread = new Thread(Run) { Name = "model" };
+        _thread.Start();
+        return _ready.Wait(wait) && _root != null;
+    }
+
+    /// <summary>Ends the thread: MainWindow's close (BoxCore.Close), which
+    /// saves the settings and stops the engine, then the thread's end.
+    /// Waits up to <paramref name="wait"/>.</summary>
+    public void Stop(TimeSpan wait)
+    {
+        _stop = true;
+        _core?.Post(() => { });
+        _thread?.Join(wait);
+    }
+
+    /// <summary>Opens a page's connection. <paramref name="post"/> takes each
+    /// message for the page, on the model's thread, and must not wait. It
+    /// returns false when the page's queue is full, and the connection then
+    /// closes (<see cref="CoreSession.FellBehind"/>).</summary>
+    public CoreSession Open(Func<string, bool> post)
+    {
+        var s = new CoreSession(this, post, Interlocked.Increment(ref _nextPage));
+        Post(() => Attach(s));
+        return s;
+    }
+
+    internal void Post(Action work) => _core?.Post(work);
+
+    void Run()
+    {
+        try
+        {
+            _core = new BoxCore(_port, _socketDirectory);
+            // As the core check starts them: the services, the settings,
+            // a second for the work Initialize posts, then the engine by
+            // MainWindow's rule.
+            _core.Create();
+            _core.Initialize();
+            _core.Pump(TimeSpan.FromSeconds(1));
+            _core.Start();
+            _root = new PageRoot(_core);
+            var flush = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(PassMs) };
+            flush.Tick += (_, _) => FlushAll();
+            flush.Start();
+            _log("model: PadForge's services run");
+        }
+        catch (Exception e) { _log("model: PadForge's services did not start: " + e); }
+        finally { _ready.Set(); }
+        while (!_stop && _core != null) _core.Pump(TimeSpan.FromMilliseconds(200));
+        foreach (var s in _sessions) s.Connection?.Dispose();
+        _sessions.Clear();
+        if (_core == null) return;
+        var failed = _core.Close(TimeSpan.FromSeconds(30));
+        _log(failed == null ? "model: closed as MainWindow closes. " + Stats() : "model: the close failed: " + failed);
+    }
+
+    void Attach(CoreSession s)
+    {
+        if (s.Detached || _root == null) return;
+        if (_sessions.Count == 0) Stats();
+        _sessions.Add(s);
+        var gw = new GraphWriter(_ids);
+        _root.Configure(gw);
+        s.Connection = new Connection(_ids, gw, text => Send(s, text), m => _log($"model: page {s.Number}: {m}"), Post);
+        var clock = Stopwatch.StartNew();
+        s.Connection.SendGraph((w, g) => g.Write(w, _root, Policy.View, "root"), _root);
+        _log(string.Format(CultureInfo.InvariantCulture, "model: page {0} opened. Its graph took {1:F0} ms, {2:N0} characters",
+            s.Number, clock.Elapsed.TotalMilliseconds, s.Chars));
+        DropFallenBehind();
+    }
+
+    void Send(CoreSession s, string text)
+    {
+        if (s.FellBehind) return;
+        s.Messages++;
+        s.Chars += text.Length;
+        if (!s.Post(text)) s.FellBehind = true;
+    }
+
+    void FlushAll()
+    {
+        foreach (var s in _sessions) s.Connection?.Flush();
+        DropFallenBehind();
+    }
+
+    /// <summary>A message from a page: applied on its connection, which
+    /// answers on it, then every other connection flushed, so the other
+    /// pages see the change before the next pass.</summary>
+    internal void Apply(CoreSession s, string json)
+    {
+        if (s.Detached || s.Connection == null) return;
+        long started = Stopwatch.GetTimestamp();
+        s.Connection.Receive(json);
+        foreach (var other in _sessions)
+            if (!ReferenceEquals(other, s)) other.Connection?.Flush();
+        DropFallenBehind();
+        double ms = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        _applied++;
+        _applyMs += ms;
+        if (ms > _applyMaxMs) _applyMaxMs = ms;
+    }
+
+    internal void Detach(CoreSession s)
+    {
+        if (s.Detached) return;
+        s.Detached = true;
+        if (_sessions.Remove(s) && s.Connection is { } c)
+            _log(string.Format(CultureInfo.InvariantCulture,
+                "model: page {0} closed after {1} messages, {2:N0} characters. {3} changes the page already held "
+                + "were not sent. {4} sweeps forgot {5} objects in {6:F1} ms. {7}",
+                s.Number, s.Messages, s.Chars, c.SkippedUnchanged, c.Sweeps, c.Forgotten, c.SweepMs, Stats()));
+        s.Connection?.Dispose();
+    }
+
+    void DropFallenBehind()
+    {
+        for (int i = _sessions.Count - 1; i >= 0; i--)
+        {
+            var s = _sessions[i];
+            if (!s.FellBehind) continue;
+            _log($"model: page {s.Number} fell behind. Its connection is closed");
+            Detach(s);
+        }
+    }
+
+    string Stats()
+    {
+        string line = string.Format(CultureInfo.InvariantCulture,
+            "{0} page messages applied, {1:F3} ms on average, {2:F3} ms at most. {3} pages open",
+            _applied, _applied > 0 ? _applyMs / _applied : 0, _applyMaxMs, _sessions.Count);
+        _applied = 0;
+        _applyMs = _applyMaxMs = 0;
+        return line;
+    }
+}
+
+/// <summary>One page's connection to the model. Its calls only post work to
+/// the model's thread, so a socket's thread can make them.</summary>
+public sealed class CoreSession : IDisposable
+{
+    readonly CoreHost _host;
+    internal readonly Func<string, bool> Post;
+    internal readonly int Number;
+    // The model thread's own.
+    internal Connection Connection;
+    internal bool Detached;
+    internal long Messages, Chars;
+    volatile bool _fellBehind;
+
+    internal CoreSession(CoreHost host, Func<string, bool> post, int number)
+    {
+        _host = host;
+        Post = post;
+        Number = number;
+    }
+
+    /// <summary>True once the page's queue was full and the model closed the
+    /// connection. Its socket should close too, so the page reconnects.</summary>
+    public bool FellBehind
+    {
+        get => _fellBehind;
+        internal set => _fellBehind = value;
+    }
+
+    /// <summary>A whole message from the page.</summary>
+    public void Receive(string json) => _host.Post(() => _host.Apply(this, json));
+
+    public void Dispose() => _host.Post(() => _host.Detach(this));
+}

@@ -34,6 +34,13 @@
 // unless --keep is given. --pad-path picks the pad at that device path, where
 // a real pad with the fixture's name and IDs is also plugged in.
 //
+// With --serve, the program is the box itself: PadForge's services
+// (model/CoreHost.cs) and the page server (model/PageServer.cs), with the
+// check's port, or with --gadget the board's (model/BoxGadget.cs). It keeps
+// the settings file and serves until SIGTERM, then closes as MainWindow
+// closes. Options: --port, --bind, --web, --assets, --state (the file that
+// holds the page's access code) and --trace (the gadget bridge's trace).
+//
 // PadForge starts SDL's video part (InputManager.cs 1281), and the box has no
 // display, so the check runs with SDL_VIDEO_DRIVER=dummy in its environment.
 // .NET's Environment.SetEnvironmentVariable does not reach native code on
@@ -70,6 +77,7 @@ static class CoreCheck
         string sdl = Path.GetFullPath(args[0]);
         string winshim = Path.Combine(Path.GetDirectoryName(sdl), "libwinshim.so");
         if (!File.Exists(winshim)) winshim = null;
+        if (args.Contains("--serve")) return Serve(args, sdl, winshim);
         int seconds = args.Length > 1 && int.TryParse(args[1], out int s) ? s : 10;
         bool keep = args.Contains("--keep");
         s_close = args.Contains("--owner");
@@ -198,12 +206,153 @@ static class CoreCheck
             verdict = !agree ? 4 : fileShare.Length > 0 ? 0 : 3;
         }
         if (n == 0) Console.WriteLine("RESULT the pad has no setting for any slot");
+        if (args.Contains("--graph"))
+        {
+            core.Pump(TimeSpan.FromSeconds(2));
+            MeasureGraph(core, vm, slot);
+            return Finish(verdict, core);
+        }
         string probe = Option(args, "--probe");
         int presented = s_close && s_bridge == null ? OwnerRows(core, vm, gadget, slot, guid)
             : s_bridge == null ? CheckStep5(core, vm, gadget, slot, guid)
             : probe != null ? Probe(probe, core, vm, s_bridge, slot)
             : CheckStep5Bridge(core, vm, s_bridge, slot, guid);
         return Finish(verdict != 0 ? verdict : presented, core);
+    }
+
+    /// <summary>The page's graph as Graph.cs writes it for a connection
+    /// (Refs on, so an object goes in full once). One PadViewModel whole,
+    /// twice, the second time warm; each of its members alone; Home's view
+    /// model member by member with its time; each part of the root; and the
+    /// page's root (PageRoot.cs) through one writer set as a connection's
+    /// is, whose objects the event report then walks.</summary>
+    static void MeasureGraph(BoxModel.BoxCore core, MainViewModel vm, int slot)
+    {
+        static (long Bytes, int Objects, double Ms, List<string> Problems) Size(object value,
+            Action<BoxModel.Channel.GraphWriter> configure = null, HashSet<object> seen = null)
+        {
+            var gw = new BoxModel.Channel.GraphWriter(new BoxModel.Channel.ObjectIds()) { Refs = true };
+            configure?.Invoke(gw);
+            int objects = 0;
+            gw.ObjectWritten = (o, _) => { objects++; seen?.Add(o); };
+            using var ms = new MemoryStream();
+            var clock = Stopwatch.StartNew();
+            using (var w = new System.Text.Json.Utf8JsonWriter(ms))
+                gw.Write(w, value, BoxModel.Channel.Policy.View, "m");
+            return (ms.Length, objects, clock.Elapsed.TotalMilliseconds, gw.Problems);
+        }
+        static string Line((long Bytes, int Objects, double Ms, List<string> Problems) s) =>
+            s.Bytes + " bytes, " + s.Objects + " objects, " + s.Ms.ToString("F0") + " ms, " + s.Problems.Count + " problems";
+
+        var pad = vm.Pads[slot];
+        Console.WriteLine("GRAPH one pad, uncut: " + Line(Size(pad)) + " at " + Now());
+        Console.WriteLine("GRAPH one pad, warm: " + Line(Size(pad)) + " at " + Now());
+
+        void Members(string name, Type type, object holder)
+        {
+            var members = new BoxModel.Channel.GraphWriter(new BoxModel.Channel.ObjectIds())
+                .ValuesOf(type, BoxModel.Channel.Policy.View);
+            var sizes = new List<(string Name, long Bytes, int Objects, double Ms)>();
+            foreach (var m in members)
+            {
+                object v;
+                var clock = Stopwatch.StartNew();
+                try { v = m.Get(holder); }
+                catch (Exception e) { sizes.Add((m.Name + "(threw " + e.GetType().Name + ")", 0, 0, clock.Elapsed.TotalMilliseconds)); continue; }
+                double get = clock.Elapsed.TotalMilliseconds;
+                var s = Size(v);
+                sizes.Add((m.Name, s.Bytes, s.Objects, get + s.Ms));
+            }
+            Console.WriteLine("GRAPH " + name + " members " + sizes.Count + ", largest: " + string.Join(" ", sizes
+                .OrderByDescending(s => s.Bytes).Take(25).Select(s => s.Name + "=" + s.Bytes + "/" + s.Objects)));
+            Console.WriteLine("GRAPH " + name + " members, slowest: " + string.Join(" ", sizes
+                .OrderByDescending(s => s.Ms).Take(20).Select(s => s.Name + "=" + s.Ms.ToString("F1") + "ms")));
+        }
+        Members("pad", typeof(PadViewModel), pad);
+        Members("Live.Engine", typeof(DashboardViewModel), vm.Dashboard);
+
+        foreach (var (name, value) in new (string, object)[]
+        {
+            ("Devices", vm.Devices), ("Live.Engine", vm.Dashboard), ("Live.Slots", vm.Dashboard.SlotSummaries),
+            ("Live.Devices", vm.Devices.Devices), ("NavControllerItems", vm.NavControllerItems),
+        })
+            Console.WriteLine("GRAPH " + name + ": " + Line(Size(value)));
+
+        var root = new BoxModel.PageRoot(core);
+        var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        var whole = Size(root, root.Configure, seen);
+        Console.WriteLine("GRAPH root, " + root.Pads.Count + " pads: " + Line(whole) + " at " + Now());
+        var again = Size(root, root.Configure);
+        Console.WriteLine("GRAPH root, again: " + Line(again));
+        foreach (var problem in whole.Problems.Take(40)) Console.WriteLine("GRAPH problem: " + problem);
+        Console.WriteLine("GRAPH members left out for their type: " + BoxModel.Channel.Members.LeftOut.Count);
+        EventReport(seen);
+    }
+
+    /// <summary>Each event declared on the classes of
+    /// <paramref name="seen"/>, by class and name: on how many of the
+    /// objects it has a subscriber. A command whose work is an event with
+    /// none does nothing when the page invokes it. Change events, which the
+    /// page's connection subscribes to, are left out.</summary>
+    static void EventReport(HashSet<object> seen)
+    {
+        const System.Reflection.BindingFlags all = System.Reflection.BindingFlags.Instance
+            | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+        var rows = new SortedDictionary<string, (int With, int Of, bool Custom)>(StringComparer.Ordinal);
+        foreach (var o in seen)
+        {
+            var type = o.GetType();
+            foreach (var ev in type.GetEvents(all))
+            {
+                if (ev.Name is "PropertyChanged" or "PropertyChanging" or "CollectionChanged" or "ErrorsChanged"
+                    or "CanExecuteChanged") continue;
+                System.Reflection.FieldInfo field = null;
+                for (var d = type; d != null && field == null; d = d.BaseType)
+                    field = d.GetField(ev.Name, all | System.Reflection.BindingFlags.DeclaredOnly);
+                string key = (ev.DeclaringType ?? type).Name + "." + ev.Name;
+                rows.TryGetValue(key, out var r);
+                r.Of++;
+                if (field == null || !typeof(Delegate).IsAssignableFrom(field.FieldType)) r.Custom = true;
+                else if (field.GetValue(o) != null) r.With++;
+                rows[key] = r;
+            }
+        }
+        var none = rows.Where(kv => !kv.Value.Custom && kv.Value.With == 0).Select(kv => kv.Key + "x" + kv.Value.Of).ToList();
+        var some = rows.Where(kv => !kv.Value.Custom && kv.Value.With > 0).Select(kv => kv.Key + " " + kv.Value.With + "/" + kv.Value.Of).ToList();
+        var custom = rows.Where(kv => kv.Value.Custom).Select(kv => kv.Key).ToList();
+        Console.WriteLine("EVENTS with no subscriber (" + none.Count + "): " + string.Join(" ", none));
+        Console.WriteLine("EVENTS with a subscriber (" + some.Count + "): " + string.Join(" ", some));
+        Console.WriteLine("EVENTS with their own accessors (" + custom.Count + "): " + string.Join(" ", custom));
+    }
+
+    /// <summary>--serve: the box. PadForge's services start on the model's
+    /// thread, then the page server takes requests until SIGTERM.</summary>
+    static int Serve(string[] args, string sdl, string winshim)
+    {
+        static void Line(string text) => Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff} {text}");
+        BoxModel.BoxCore.Prepare(sdl, winshim, Line);
+        string gadgetScript = Option(args, "--gadget");
+        var host = new BoxModel.CoreHost(() =>
+        {
+            if (gadgetScript == null) return new CheckGadget();
+            BoxModel.BoxGadget.ClearLeftovers();
+            return new BoxModel.BoxGadget(Path.GetFullPath(gadgetScript), Option(args, "--trace"), Line);
+        }, AppContext.BaseDirectory, Line);
+        if (!host.Start(TimeSpan.FromMinutes(2)))
+        {
+            Line("RESULT PadForge's services did not start");
+            host.Stop(TimeSpan.FromSeconds(45));
+            return 1;
+        }
+        var o = new BoxModel.PageServer.Options
+        {
+            Port = int.TryParse(Option(args, "--port"), out int port) ? port : 8080,
+            Bind = Option(args, "--bind") ?? "*",
+            Web = Path.GetFullPath(Option(args, "--web") ?? Path.Combine(AppContext.BaseDirectory, "web")),
+            Assets = Path.GetFullPath(Option(args, "--assets") ?? Path.Combine(AppContext.BaseDirectory, "assets")),
+            StateFile = Path.GetFullPath(Option(args, "--state") ?? Path.Combine(AppContext.BaseDirectory, "box.json")),
+        };
+        return new BoxModel.PageServer(o, host, Line).Run();
     }
 
     static string Option(string[] args, string name)

@@ -133,6 +133,10 @@ namespace BoxModel
         /// (MainWindow.xaml.cs 6264-6281).</summary>
         public void CreateController(VirtualControllerType type, Guid device) => _services.CreateController(type, device);
 
+        /// <summary>MainWindow's navigation to a page by its tag, its service
+        /// lines (MainWindow.xaml.cs 6941-6995).</summary>
+        public void NavigateToTag(string tag) => _services.NavigateToTag(tag);
+
         /// <summary>The engine stopped (InputService.Stop), as the core check
         /// ends most of its runs. <see cref="Close"/> is MainWindow's
         /// close.</summary>

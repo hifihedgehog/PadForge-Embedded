@@ -425,11 +425,23 @@
         "last": 2547
       },
       {
-        "text": "        }\n\n        /// <summary>MainWindow.xaml.cs 2713, the engine's start, which\n        /// MainWindow runs when the command line or the Auto Start Engine\n        /// setting asks for it (2700-2714).</summary>\n        internal void Start()\n        {"
+        "text": "        }\n\n        /// <summary>MainWindow.xaml.cs 2698-2714, the engine's start when the\n        /// command line or the Start Engine Automatically setting asks for it.\n        /// The command line's own steps stay out (2703, 2712 and\n        /// 2715-2719): the box's PadForge starts with no switches.</summary>\n        internal void Start()\n        {"
+      },
+      {
+        "first": 2698,
+        "last": 2700
+      },
+      {
+        "first": 2705,
+        "last": 2706
+      },
+      {
+        "first": 2708,
+        "last": 2709
       },
       {
         "first": 2713,
-        "last": 2713
+        "last": 2714
       },
       {
         "text": "        }\n\n        /// <summary>MainWindow.xaml.cs 3719-3766, the service lines of the\n        /// close (OnClosing, 3650): the settings saved, the SDL pump stopped\n        /// before SDL's teardown, the device service unwired, and the slow\n        /// work run off the dispatcher's thread, which MainWindow awaits. The\n        /// lines between them close views and Windows parts.</summary>\n        internal async System.Threading.Tasks.Task CloseAsync()\n        {"
@@ -451,14 +463,76 @@
         "last": 3766
       },
       {
-        "text": "        }\n\n        /// <summary>MainWindow.xaml.cs 6264-6281, the create behind Add a\n        /// Controller and Home's first page: its service lines. Closing the\n        /// popup and opening the new controller's page are the page's\n        /// (6266-6267 and 6275-6280).</summary>\n        internal void CreateController(VirtualControllerType type, Guid device)\n        {"
+        "text": "        }\n"
+      },
+      {
+        "first": 6031,
+        "last": 6037
+      },
+      {
+        "text": "\n        /// <summary>MainWindow.xaml.cs 6264-6281, the create behind Add a\n        /// Controller and Home's first page: its service lines and the new\n        /// controller's page opened (6275-6280). Closing the popup and the\n        /// keyboard's focus are the page's (6266-6267 and 6279).</summary>\n        internal void CreateController(VirtualControllerType type, Guid device)\n        {"
       },
       {
         "first": 6268,
-        "last": 6274
+        "last": 6278
+      },
+      {
+        "first": 6280,
+        "last": 6281
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 6328,
+        "last": 6357
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 6359,
+        "last": 6373
+      },
+      {
+        "text": "\n        /// <summary>The rail's half of SelectNavItemByTag (MainWindow.xaml.cs\n        /// 6380-6381), which lights the rail item that carries the tag. The\n        /// box has no rail: the page draws its own. ApplyNavActive's rule\n        /// that an empty tag matches nothing (6414) is kept. No carried\n        /// caller reads the result.</summary>\n        private bool SetNavActiveByTag(string tag) => !string.IsNullOrEmpty(tag);\n"
+      },
+      {
+        "text": "        /// <summary>MainWindow.xaml.cs 6941-6995, the navigation: its\n        /// service lines. The tag, the Dashboard's selected pad, the pad\n        /// page's binding and InputService's page flags. The lines between\n        /// them close popups and show and hide views (6946-6950,\n        /// 6956-6974 and 6977).</summary>\n        internal void NavigateToTag(string tag)\n        {"
+      },
+      {
+        "first": 6953,
+        "last": 6953
+      },
+      {
+        "first": 6976,
+        "last": 6976
+      },
+      {
+        "first": 6979,
+        "last": 6984
+      },
+      {
+        "first": 6986,
+        "last": 6988
+      },
+      {
+        "first": 6990,
+        "last": 6994
       },
       {
         "text": "        }\n"
+      },
+      {
+        "first": 6997,
+        "last": 7014
+      },
+      {
+        "first": 7016,
+        "last": 7016
+      },
+      {
+        "text": ""
       },
       {
         "first": 7597,
@@ -545,6 +619,15 @@
       "1029": "_sdlPumpTimer.Start();",
       "2547": "_settingsService.Initialize();",
       "2713": "_inputService.Start();",
+      "2698": "// --engine on or off decides whether the engine starts",
+      "2700": "bool startEngine = App.StartupRequest.Engine ?? _viewModel.Settings.AutoStartEngine;",
+      "2703": "RunStartSteps(CommandLineSwitches.StartPhase.BeforeEngine);",
+      "2705": "// Before any engine takes a touchpad nobody kept again.",
+      "2706": "_inputService.GiveBackTouchpadsNobodyKept(startEngine);",
+      "2708": "if (startEngine)",
+      "2712": "_inputService.StepsForTheFirstStart = () => RunStartSteps(",
+      "2714": "            }",
+      "2715": "else",
       "386": "_recorderService = new RecorderService(_viewModel);",
       "3719": "// Save settings synchronously",
       "3720": "if (_settingsService.IsDirty)",
@@ -561,7 +644,42 @@
       "3765": "Common.Input.MidiVirtualController.ShutdownForExit();",
       "3766": "});",
       "6268": "int newSlot = _deviceService.CreateSlot(type);",
-      "6274": "}"
+      "6274": "}",
+      "6031": "/// <summary>",
+      "6034": "private void NavigateToSlot(int slotIndex)",
+      "6036": "SelectNavItemByTag($\"Pad{slotIndex + 1}\");",
+      "6037": "        }",
+      "6275": "int nav = FindLastSlotOfType(type);",
+      "6276": "Dispatcher.BeginInvoke(new Action(() =>",
+      "6278": "NavigateToSlot(nav >= 0 ? nav : newSlot);",
+      "6279": "if (fromKeyboard) PadPageView.TakeFocus();",
+      "6280": "}));",
+      "6281": "        }",
+      "6328": "/// <summary>",
+      "6339": "private int FindLastSlotOfType(VirtualControllerType type)",
+      "6357": "        }",
+      "6359": "/// <summary>",
+      "6366": "private bool SelectNavItemByTag(string tag)",
+      "6368": "bool found = SetNavActiveByTag(tag);",
+      "6371": "NavigateToTag(tag);",
+      "6373": "        }",
+      "6380": "private bool SetNavActiveByTag(string tag)",
+      "6414": "if (string.IsNullOrEmpty(tag)) return false;",
+      "6941": "private void NavigateToTag(string tag)",
+      "6953": "_viewModel.SelectedNavTag = tag;",
+      "6976": "bool isPad = tag.StartsWith(\"Pad\")",
+      "6979": "// Tell DashboardViewModel which controller's page is open",
+      "6984": "_viewModel.Dashboard?.SetSelectedPad(selectedPadIndex);",
+      "6986": "// Update PadPage DataContext to the selected pad.",
+      "6988": "BindPadPage(padVm);",
+      "6990": "// Notify InputService which pages are visible",
+      "6994": "_inputService.IsProfilesPageVisible = tag == \"Profiles\";",
+      "6995": "        }",
+      "6997": "/// <summary>Binds the controller page to a controller",
+      "7001": "private void BindPadPage(PadViewModel padVm)",
+      "7014": "_inputService.RefreshAvailableInputsForSlot(padVm);",
+      "7015": "PadPageView.DataContext = padVm;",
+      "7016": "        }"
     },
     "prefix": "",
     "suffix": "    }\n}"

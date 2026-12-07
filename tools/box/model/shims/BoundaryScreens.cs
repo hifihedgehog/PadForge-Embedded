@@ -150,6 +150,12 @@ namespace PadForge
         public static System.Globalization.CultureInfo StartupUICulture { get; private set; }
 
         internal static void CaptureStartupUICulture() => StartupUICulture = System.Threading.Thread.CurrentThread.CurrentUICulture;
+
+        /// <summary>The command line's switches (App.xaml.cs 209), which
+        /// App reads at its start (359). The box's PadForge starts with
+        /// none.</summary>
+        internal static PadForge.Common.CommandLineSwitches.Request StartupRequest { get; private set; } =
+            PadForge.Common.CommandLineSwitches.Parse(Array.Empty<string>());
     }
 
     /// <summary>MainWindow.xaml.cs, PadForge's window, a view. The box makes

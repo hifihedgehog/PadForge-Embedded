@@ -135,6 +135,7 @@ PadForge.App/Common/Telemetry/ITelemetrySource.cs
 PadForge.App/Services/NfcReaderService.cs
 PadForge.App/ThirdParty/OpenVR/openvr_api.cs
 PadForge.App/ViewModels/MacroKeyColorChoices.cs
+PadForge.App/ViewModels/MacroTypeCatalog.cs
 PadForge.App/ViewModels/TriggerEffectCatalog.cs
 PadForge.App/Common/Input/InputManager.ReadGate.cs
 PadForge.App/Common/Input/InputManager.SlotQuiet.cs

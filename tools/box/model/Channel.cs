@@ -1,0 +1,719 @@
+// The box's side of one page connection: the messages
+// tools/box/web/data/model.js reads and sends, as that file sets
+// them down.
+//
+// Box to page: { op: "graph", root } once, then { op: "change", id, prop,
+// value } for each member that changed. Page to box: { op: "set", id, prop,
+// value } and { op: "invoke", id, command, arg }.
+//
+// The connection watches every object and list it has sent. An object's
+// PropertyChanged marks that member, and a list's CollectionChanged marks the
+// member of each sent holder that still holds it. A marked member goes out on
+// the next Flush with the value it holds then, so the newest value wins and a
+// burst of changes is one message per member. The host calls Flush after each
+// message from the page (Receive does) and once per pass of PadForge's UI
+// timer (InputService.cs 40 and 2599-2604, 33 ms).
+//
+// Two filters. A scalar member whose value equals the
+// last value this connection sent for it is not sent again, except as the
+// answer to a set. And the connection keeps the graph the page holds, as the
+// ids each sent member mentions: right after a change that dropped a mention,
+// it sweeps that graph from the root and forgets every object the page can no
+// longer reach. A forgotten object gets no changes, and a later mention writes
+// it in full again under the same id.
+//
+// A message whose write throws is not sent, and the member whose value threw
+// goes as null from then on, as a member whose getter throws does. After a
+// change that fails, the connection sends the graph again. A graph that
+// still fails after GraphTries tries, or that throws outside any member,
+// ends the connection's sending (Failed), and the connection hands its send
+// function FailedMark, on which the box closes the page's socket with 1011.
+//
+// All calls are made on the thread that owns the view models, as PadForge
+// makes every view-model write on its dispatcher (InputService.cs 27-30).
+// WPF takes a PropertyChanged raised on another thread and updates its
+// bindings on the dispatcher, so a view model may raise one there. A
+// connection given its thread's post function does the same: a change event
+// raised on another thread is posted to the connection's own thread, and
+// each class and member that raised one is logged once.
+using System;
+using System.Collections;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Collections.Specialized;
+using System.ComponentModel;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
+using System.Windows.Input;
+
+namespace BoxModel.Channel;
+
+public sealed class Connection : IDisposable
+{
+    readonly ObjectIds _ids;
+    readonly GraphWriter _gw;
+    readonly Action<string> _send;
+    readonly Action<string> _log;
+    /// <summary>The thread the connection was made on, which owns the view
+    /// models, and its post function, or null to take every event where it
+    /// is raised.</summary>
+    readonly System.Threading.Thread _owner = System.Threading.Thread.CurrentThread;
+    readonly Action<Action> _post;
+    /// <summary>The classes and members that raised a change event off the
+    /// owner's thread, logged once each across the process.</summary>
+    static readonly ConcurrentDictionary<(Type, string), bool> s_offThread = new();
+
+    /// <summary>The objects sent on this connection, by id, with the policy
+    /// each was written under. Ids only: nothing here keeps an object alive.</summary>
+    readonly Dictionary<long, Policy> _policy = new();
+
+    /// <summary>For each list sent, the holders it was sent under: the
+    /// holder's id and the member that held it.</summary>
+    readonly ConditionalWeakTable<object, List<(long Holder, string Member)>> _holders = new();
+
+    /// <summary>Objects and lists this connection handles events of, for Dispose.</summary>
+    readonly ConditionalWeakTable<object, object> _watching = new();
+    readonly List<WeakReference<object>> _watched = new();
+    /// <summary>The size of _watched at which Watch next drops the entries of
+    /// objects that are gone. Rows' cells and sources are made anew on
+    /// changes, and each one the page is sent adds an entry.</summary>
+    int _pruneWatchedAt = 1024;
+
+    /// <summary>Members marked since the last flush, in the order first marked.</summary>
+    readonly List<(long Id, string Member)> _dirty = new();
+    readonly HashSet<(long, string)> _dirtySet = new();
+
+    /// <summary>Members marked by a set from the page: sent even when the
+    /// value did not change.</summary>
+    readonly HashSet<(long, string)> _forced = new();
+
+    /// <summary>The graph the page holds: per object sent (and the root), per
+    /// member, the ids the member's value mentions.</summary>
+    readonly Dictionary<long, Dictionary<string, long[]>> _edges = new();
+
+    /// <summary>Per object sent, per scalar member, the last value sent.</summary>
+    readonly Dictionary<long, Dictionary<string, object>> _last = new();
+
+    long _rootId;
+    bool _sweepNeeded;
+
+    /// <summary>The graph's root and the function that writes it, kept to
+    /// send the graph again when a change cannot be written.</summary>
+    Action<Utf8JsonWriter, GraphWriter> _writeRoot;
+    object _root;
+
+    /// <summary>True once a graph could not be written, after the members
+    /// that threw were set to null (SendGraph). The page then holds no graph
+    /// the connection can follow, so the connection sends nothing more and
+    /// drops what the page sends. Logged once.</summary>
+    public bool Failed { get; private set; }
+
+    /// <summary>Handed to the send function once, in place of a message,
+    /// when the connection fails. Every message is a JSON object, and this
+    /// is not JSON. The page's queue takes it by reference
+    /// (BoxBridge.Outbox.Post) and closes the socket with 1011, so the
+    /// page does not sit open on a model that sends nothing.</summary>
+    public static readonly string FailedMark = "the connection failed";
+
+    /// <summary>The tries a graph gets. Each failed try sets the member that
+    /// threw to null for the next.</summary>
+    const int GraphTries = 4;
+
+    /// <summary>Changes not sent because the page holds the value (F1),
+    /// sweeps run, and objects forgotten (F2), since the connection opened.</summary>
+    public int SkippedUnchanged, Sweeps, Forgotten;
+    /// <summary>Time spent in sweeps, in milliseconds.</summary>
+    public double SweepMs;
+
+    readonly PropertyChangedEventHandler _onProperty;
+    readonly NotifyCollectionChangedEventHandler _onCollection;
+
+    public int MessagesSent;
+    public long BytesSent;
+
+    public Connection(ObjectIds ids, GraphWriter writer, Action<string> send, Action<string> log,
+        Action<Action> post = null)
+    {
+        _post = post;
+        _ids = ids;
+        _gw = writer;
+        _gw.Refs = true;
+        _gw.ObjectWritten = OnObjectWritten;
+        _gw.ListWritten = OnListWritten;
+        _gw.MemberWritten = OnMemberWritten;
+        _send = send;
+        _log = log ?? (_ => { });
+        _onProperty = OnPropertyChanged;
+        _onCollection = OnCollectionChanged;
+    }
+
+    // ── Box to page ──
+
+    /// <summary>Sends the whole state. A connection sends it once, first,
+    /// and again when a change cannot be written (FlushRound). Sending it
+    /// again starts the connection over, as model.js does on a graph
+    /// (byId.clear()). Root is the object writeRoot writes at the top, with
+    /// its members written through GraphWriter.WriteMember.</summary>
+    public void SendGraph(Action<Utf8JsonWriter, GraphWriter> writeRoot, object root)
+    {
+        if (_closed) return;
+        _writeRoot = writeRoot;
+        _root = root;
+        for (int tries = 1; ; tries++)
+        {
+            // Each try starts from nothing sent, so what a failed try
+            // recorded as sent, which never left the box, is gone.
+            Reset();
+            _rootId = _ids.Of(root);
+            var e = Send(w =>
+            {
+                w.WriteString("op", "graph");
+                w.WritePropertyName("root");
+                writeRoot(w, _gw);
+            });
+            if (e == null) return;
+            if (!MarkUnwritable(e, "the graph") || tries == GraphTries)
+            {
+                Reset();
+                Failed = true;
+                _closed = true;
+                _log("the connection sends nothing more");
+                _send(FailedMark);
+                return;
+            }
+        }
+    }
+
+    /// <summary>After a write threw: sets the member whose value threw to
+    /// null from then on (GraphWriter.Unwritable) and logs it. False when
+    /// the throw came from outside any member.</summary>
+    bool MarkUnwritable(Exception e, string what)
+    {
+        if (_gw.Threw is not { } at)
+        {
+            _log($"{what} could not be written. " + Describe(e));
+            return false;
+        }
+        _gw.Unwritable.Add(at);
+        var holder = _ids.Find(at.Holder);
+        string type = holder == null ? "object" : _gw.TypeName(holder.GetType());
+        _log($"{what} could not be written: the value of {type} #{at.Holder}.{at.Member} threw, and that member "
+            + "goes as null from now on. " + Describe(e));
+        return true;
+    }
+
+    /// <summary>Forgets everything sent: the page's graph, the marks and
+    /// the last values.</summary>
+    void Reset()
+    {
+        _gw.Sent.Clear();
+        _policy.Clear();
+        _dirty.Clear();
+        _dirtySet.Clear();
+        _forced.Clear();
+        _edges.Clear();
+        _last.Clear();
+        _sweepNeeded = false;
+    }
+
+    /// <summary>Run at the start of each flush: the work PadForge posts to its
+    /// dispatcher to run before the window draws, which the box runs before
+    /// it sends. The list's build is one (PadViewModel.List.cs 103-115, at
+    /// DataBind priority).</summary>
+    public Action BeforeFlush;
+
+    bool _closed;
+
+    /// <summary>Sends each marked member's current value, one change message
+    /// per member. Returns the number of messages sent.</summary>
+    public int Flush()
+    {
+        if (_closed) return 0;
+        BeforeFlush?.Invoke();
+        // A getter read for one change can raise more (a row's Cells builds
+        // the list, MappingItem.List.cs 364-371, which raises Cells on every
+        // row). Those go out in the same flush, for up to four rounds.
+        int n = 0;
+        for (int round = 0; round < 4 && _dirty.Count > 0; round++) n += FlushRound();
+        if (_sweepNeeded) Sweep();
+        return n;
+    }
+
+    int FlushRound()
+    {
+        var batch = _dirty.ToArray();
+        _dirty.Clear();
+        _dirtySet.Clear();
+        int n = 0;
+        foreach (var (id, member) in batch)
+        {
+            bool forced = _forced.Remove((id, member));
+            var o = _ids.Find(id);
+            if (o == null || !_policy.TryGetValue(id, out var policy)) continue;
+            var m = FindValue(o, policy, member);
+            if (m == null) continue;
+            object value;
+            try { value = m.Get(o); }
+            catch (Exception e)
+            {
+                _log($"change: {_gw.TypeName(o.GetType())} #{id}.{member} was not sent. Its getter threw "
+                    + $"{Inner(e).GetType().Name}: {Inner(e).Message}");
+                continue;
+            }
+            // F1: the page already holds this value.
+            if (!forced && GraphWriter.IsScalar(value) && _last.TryGetValue(id, out var lastOf)
+                && lastOf.TryGetValue(member, out var was) && Equals(was, value))
+            {
+                SkippedUnchanged++;
+                continue;
+            }
+            if (Send(w =>
+                {
+                    w.WriteString("op", "change");
+                    w.WriteNumber("id", id);
+                    w.WriteString("prop", member);
+                    w.WritePropertyName("value");
+                    _gw.WriteMember(w, o, member, value, policy, $"#{id}.{member}");
+                }) is { } failed)
+            {
+                // The write may have recorded objects as sent that never
+                // left the box, so the page gets the whole state again,
+                // which holds every value this round had left to send, and
+                // null for the member that threw.
+                MarkUnwritable(failed, $"change: {_gw.TypeName(o.GetType())} #{id}.{member}");
+                _log("the graph goes again");
+                SendGraph(_writeRoot, _root);
+                return n;
+            }
+            n++;
+            // F2, right after the change that dropped a mention, so the
+            // changes still queued skip what it cut off.
+            if (_sweepNeeded) Sweep();
+        }
+        return n;
+    }
+
+    // ── Page to box ──
+
+    /// <summary>Applies one message from the page, then flushes, so the
+    /// page sees what its message changed. A message that cannot be applied
+    /// is logged and dropped.</summary>
+    public void Receive(string json)
+    {
+        if (_closed) return;
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var r = doc.RootElement;
+            string op = r.TryGetProperty("op", out var opEl) && opEl.ValueKind == JsonValueKind.String ? opEl.GetString() : null;
+            switch (op)
+            {
+                case "set": Set(r); break;
+                case "invoke": Invoke(r); break;
+                default: _log($"message with op '{op}' ignored"); break;
+            }
+        }
+        catch (JsonException e) { _log("message is not JSON: " + e.Message); }
+        catch (Exception e) { _log($"message not applied: {Inner(e).GetType().Name}: {Inner(e).Message}"); }
+        Flush();
+    }
+
+    /// <summary>{ op: "set", id, prop, value }: writes the member through its
+    /// public setter, so PadForge's own setter runs (clamps, rebuilds and
+    /// all). The member is then sent back with the value it holds, whether
+    /// the set took, was clamped, or failed.</summary>
+    void Set(JsonElement r)
+    {
+        long id = r.GetProperty("id").GetInt64();
+        string prop = r.GetProperty("prop").GetString();
+        var o = _ids.Find(id);
+        if (o == null || !_policy.TryGetValue(id, out var policy))
+        {
+            _log($"set: no object #{id} on this connection");
+            return;
+        }
+        var m = FindValue(o, policy, prop);
+        if (m == null)
+        {
+            _log($"set: {_gw.TypeName(o.GetType())} has no member {prop} on the page");
+            return;
+        }
+        MarkDirty(id, prop);
+        _forced.Add((id, prop));
+        if (m.Set == null)
+        {
+            _log($"set: {_gw.TypeName(o.GetType())}.{prop} cannot be written");
+            return;
+        }
+        if (!r.TryGetProperty("value", out var v))
+        {
+            _log($"set: no value for {_gw.TypeName(o.GetType())}.{prop}");
+            return;
+        }
+        if (!TryConvert(v, m.Type, out var value, out var why))
+        {
+            _log($"set: {_gw.TypeName(o.GetType())}.{prop}: {why}");
+            return;
+        }
+        try { m.Set(o, value); }
+        catch (Exception e) { _log($"set: {_gw.TypeName(o.GetType())}.{prop} setter threw {Inner(e).GetType().Name}: {Inner(e).Message}"); }
+    }
+
+    /// <summary>{ op: "invoke", id, command, arg }: runs the command as a
+    /// button bound to it would: CanExecute, then Execute. A name that is no
+    /// command of the class runs the class's call of that name
+    /// (GraphWriter.Calls), with the arg as the page sent it.</summary>
+    void Invoke(JsonElement r)
+    {
+        long id = r.GetProperty("id").GetInt64();
+        string name = r.GetProperty("command").GetString();
+        var o = _ids.Find(id);
+        if (o == null || !_policy.TryGetValue(id, out var policy))
+        {
+            _log($"invoke: no object #{id} on this connection");
+            return;
+        }
+        var c = MemberSet.FindIn(_gw.CommandsOf(o.GetType(), policy), name);
+        if (c == null)
+        {
+            var call = _gw.CallOf(o.GetType(), name);
+            if (call == null)
+            {
+                _log($"invoke: {_gw.TypeName(o.GetType())} has no command {name} on the page");
+                return;
+            }
+            call(o, r.TryGetProperty("arg", out var callArg) ? callArg : default, _ids);
+            return;
+        }
+        if (c.Get(o) is not ICommand cmd)
+        {
+            _log($"invoke: {_gw.TypeName(o.GetType())}.{name} is null");
+            return;
+        }
+        object arg = null;
+        if (r.TryGetProperty("arg", out var a) && a.ValueKind != JsonValueKind.Null
+            && !TryConvert(a, ParameterType(cmd), out arg, out var why))
+        {
+            _log($"invoke: {_gw.TypeName(o.GetType())}.{name}: {why}");
+            return;
+        }
+        if (!cmd.CanExecute(arg))
+        {
+            _log($"invoke: {_gw.TypeName(o.GetType())}.{name} cannot run now");
+            return;
+        }
+        cmd.Execute(arg);
+    }
+
+    // ── Watching what was sent ──
+
+    void OnObjectWritten(object o, Policy policy)
+    {
+        if (o.GetType().IsValueType) return;
+        long id = _ids.Of(o);
+        _policy.TryAdd(id, policy);
+        if (o is INotifyPropertyChanged inpc && Watch(o))
+            inpc.PropertyChanged += _onProperty;
+    }
+
+    void OnListWritten(object list, object holder, string member, Policy policy)
+    {
+        if (list is not INotifyCollectionChanged incc || holder == null || holder.GetType().IsValueType) return;
+        long holderId = _ids.Of(holder);
+        var hs = _holders.GetValue(list, _ => new List<(long, string)>());
+        if (!hs.Contains((holderId, member))) hs.Add((holderId, member));
+        if (Watch(list)) incc.CollectionChanged += _onCollection;
+    }
+
+    bool Watch(object o)
+    {
+        if (_watching.TryGetValue(o, out _)) return false;
+        _watching.Add(o, null);
+        if (_watched.Count >= _pruneWatchedAt)
+        {
+            // An object that is gone raises nothing and needs no unhooking.
+            _watched.RemoveAll(r => !r.TryGetTarget(out _));
+            _pruneWatchedAt = Math.Max(1024, _watched.Count * 2);
+        }
+        _watched.Add(new WeakReference<object>(o));
+        return true;
+    }
+
+    /// <summary>True when the event came on another thread than the
+    /// owner's, after posting <paramref name="again"/> to the owner's.</summary>
+    bool PostedToOwner(object sender, string member, Action again)
+    {
+        if (_post == null || System.Threading.Thread.CurrentThread == _owner) return false;
+        if (s_offThread.TryAdd((sender?.GetType(), member ?? ""), true))
+            _log($"{(sender == null ? "an object" : _gw.TypeName(sender.GetType()))} raised a change of "
+                + $"{(string.IsNullOrEmpty(member) ? "its members" : member)} on another thread. It is taken on the model's");
+        _post(again);
+        return true;
+    }
+
+    void OnPropertyChanged(object sender, PropertyChangedEventArgs e)
+    {
+        if (sender == null) return;
+        if (PostedToOwner(sender, e.PropertyName, () => OnPropertyChanged(sender, e))) return;
+        long id = _ids.Of(sender);
+        if (!_policy.TryGetValue(id, out var policy)) return;   // not sent since the last graph
+        var values = _gw.ValuesOf(sender.GetType(), policy);
+        if (string.IsNullOrEmpty(e.PropertyName))
+        {
+            foreach (var m in values) MarkDirty(id, m.Name);
+            return;
+        }
+        foreach (var m in values)
+            if (m.Name == e.PropertyName) { MarkDirty(id, m.Name); return; }
+    }
+
+    void OnCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
+    {
+        if (PostedToOwner(sender, "the list", () => OnCollectionChanged(sender, e))) return;
+        if (!_holders.TryGetValue(sender, out var hs)) return;
+        for (int i = hs.Count - 1; i >= 0; i--)
+        {
+            var (holderId, member) = hs[i];
+            var holder = _ids.Find(holderId);
+            if (holder == null || !_policy.TryGetValue(holderId, out var policy)) { hs.RemoveAt(i); continue; }
+            var m = FindValue(holder, policy, member);
+            object now = null;
+            try { now = m?.Get(holder); } catch { }
+            // A holder that has moved on to another list hears nothing more
+            // from this one.
+            if (!ReferenceEquals(now, sender)) { hs.RemoveAt(i); continue; }
+            MarkDirty(holderId, member);
+        }
+    }
+
+    void MarkDirty(long id, string member)
+    {
+        if (_dirtySet.Add((id, member))) _dirty.Add((id, member));
+    }
+
+    // ── The page's graph (F1, F2) ──
+
+    void OnMemberWritten(long holderId, string member, object value, List<long> mentions)
+    {
+        if (!_edges.TryGetValue(holderId, out var edgesOf)) _edges[holderId] = edgesOf = new();
+        var now = mentions.Count == 0 ? Array.Empty<long>() : mentions.ToArray();
+        // A dropped mention is the only way an object can leave the page's reach.
+        if (!_sweepNeeded && edgesOf.TryGetValue(member, out var before) && before.Length > 0)
+        {
+            var kept = now.Length > 16 ? new HashSet<long>(now) : null;
+            foreach (var x in before)
+                if (kept != null ? !kept.Contains(x) : Array.IndexOf(now, x) < 0) { _sweepNeeded = true; break; }
+        }
+        edgesOf[member] = now;
+        if (!_last.TryGetValue(holderId, out var lastOf)) _last[holderId] = lastOf = new();
+        if (GraphWriter.IsScalar(value)) lastOf[member] = value;
+        else lastOf.Remove(member);
+    }
+
+    /// <summary>F2: walks the page's graph from the root and forgets every
+    /// object sent that it no longer reaches.</summary>
+    void Sweep()
+    {
+        long started = System.Diagnostics.Stopwatch.GetTimestamp();
+        _sweepNeeded = false;
+        Sweeps++;
+        var reach = new HashSet<long> { _rootId };
+        var stack = new Stack<long>();
+        stack.Push(_rootId);
+        while (stack.Count > 0)
+        {
+            if (!_edges.TryGetValue(stack.Pop(), out var edgesOf)) continue;
+            foreach (var ids in edgesOf.Values)
+                foreach (var x in ids)
+                    if (reach.Add(x)) stack.Push(x);
+        }
+        var gone = new List<long>();
+        foreach (var id in _policy.Keys)
+            if (!reach.Contains(id)) gone.Add(id);
+        foreach (var id in gone)
+        {
+            _policy.Remove(id);
+            _gw.Sent.Remove(id);
+            _edges.Remove(id);
+            _last.Remove(id);
+        }
+        Forgotten += gone.Count;
+        SweepMs += System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+    }
+
+    Member FindValue(object o, Policy policy, string name)
+    {
+        foreach (var m in _gw.ValuesOf(o.GetType(), policy))
+            if (m.Name == name) return m;
+        return null;
+    }
+
+    // ── Values from the page ──
+
+    /// <summary>A JSON value as a member's type. A mention { "$ref": n } is
+    /// the object of that id, which must have been sent on this connection.
+    /// null on a double or a float is NaN, the form NaN goes out in.</summary>
+    bool TryConvert(JsonElement v, Type t, out object value, out string why)
+    {
+        value = null;
+        why = null;
+        var under = Nullable.GetUnderlyingType(t);
+        if (v.ValueKind == JsonValueKind.Null)
+        {
+            if (t == typeof(double)) { value = double.NaN; return true; }
+            if (t == typeof(float)) { value = float.NaN; return true; }
+            if (!t.IsValueType || under != null) return true;
+            why = $"null for {t.Name}";
+            return false;
+        }
+        if (under != null) t = under;
+        if (v.ValueKind == JsonValueKind.Object)
+        {
+            if (!v.TryGetProperty("$ref", out var refEl) || !refEl.TryGetInt64(out long refId))
+            {
+                why = "an object value must be a mention { \"$ref\": id }";
+                return false;
+            }
+            var target = _policy.ContainsKey(refId) ? _ids.Find(refId) : null;
+            if (target == null) { why = $"no object #{refId} on this connection"; return false; }
+            if (!t.IsInstanceOfType(target)) { why = $"#{refId} is a {_gw.TypeName(target.GetType())}, not a {t.Name}"; return false; }
+            value = target;
+            return true;
+        }
+        if (t == typeof(object))
+        {
+            switch (v.ValueKind)
+            {
+                case JsonValueKind.String: value = v.GetString(); return true;
+                case JsonValueKind.True: value = true; return true;
+                case JsonValueKind.False: value = false; return true;
+                case JsonValueKind.Number:
+                    value = v.TryGetInt32(out int i) ? i : v.TryGetInt64(out long l) ? l : v.GetDouble();
+                    return true;
+            }
+        }
+        if (v.ValueKind == JsonValueKind.Array)
+        {
+            Type elem = t.IsArray ? t.GetElementType()
+                : t.IsGenericType && t.GetGenericArguments().Length == 1 ? t.GetGenericArguments()[0] : null;
+            if (elem == null) { why = $"a list for {t.Name}"; return false; }
+            var items = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(elem));
+            foreach (var item in v.EnumerateArray())
+            {
+                if (!TryConvert(item, elem, out var x, out why)) return false;
+                items.Add(x);
+            }
+            if (t.IsArray)
+            {
+                var arr = Array.CreateInstance(elem, items.Count);
+                items.CopyTo(arr, 0);
+                value = arr;
+            }
+            else if (t.IsInstanceOfType(items)) value = items;
+            else { why = $"a list for {t.Name}"; return false; }
+            return true;
+        }
+        if (t.IsEnum)
+        {
+            if (v.ValueKind == JsonValueKind.String && Enum.TryParse(t, v.GetString(), false, out var e)
+                && Enum.IsDefined(t, e))
+            {
+                value = e;
+                return true;
+            }
+            why = $"'{v}' is not a {t.Name} name";
+            return false;
+        }
+        if (t == typeof(char))
+        {
+            var s = v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+            if (s is { Length: 1 }) { value = s[0]; return true; }
+            why = "a char is a one-letter string";
+            return false;
+        }
+        try
+        {
+            value = JsonSerializer.Deserialize(v.GetRawText(), t);
+            return true;
+        }
+        catch (Exception e)
+        {
+            why = $"{v.ValueKind} for {t.Name}: {e.Message}";
+            return false;
+        }
+    }
+
+    /// <summary>The parameter type of a command made with CommunityToolkit's
+    /// RelayCommand&lt;T&gt; or AsyncRelayCommand&lt;T&gt;, else object.</summary>
+    static Type ParameterType(ICommand cmd)
+    {
+        foreach (var i in cmd.GetType().GetInterfaces())
+            if (i.IsGenericType && i.Name.StartsWith("IRelayCommand`", StringComparison.Ordinal))
+                return i.GetGenericArguments()[0];
+        return typeof(object);
+    }
+
+    // ── Wire ──
+
+    /// <summary>Writes one message and hands it to the page's queue. Returns
+    /// null, or what the write threw, and then nothing is sent, since the
+    /// message is not whole JSON. The writer's problems are logged either
+    /// way.</summary>
+    Exception Send(Action<Utf8JsonWriter> body)
+    {
+        using var ms = new MemoryStream();
+        Exception failed = null;
+        _gw.Threw = null;
+        try
+        {
+            using var w = new Utf8JsonWriter(ms, new JsonWriterOptions
+            {
+                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+            });
+            w.WriteStartObject();
+            body(w);
+            w.WriteEndObject();
+        }
+        catch (Exception e) { failed = e; }
+        foreach (var p in _gw.Problems) _log(p);
+        _gw.Problems.Clear();
+        if (failed != null) return failed;
+        MessagesSent++;
+        BytesSent += ms.Length;
+        _send(System.Text.Encoding.UTF8.GetString(ms.GetBuffer(), 0, (int)ms.Length));
+        return null;
+    }
+
+    static Exception Inner(Exception e) =>
+        e is TargetInvocationException { InnerException: not null } t ? t.InnerException : e;
+
+    /// <summary>An exception's type, message and stack, for a write that
+    /// failed: those are faults in the box's code or PadForge's.</summary>
+    static string Describe(Exception e)
+    {
+        var x = Inner(e);
+        return $"{x.GetType().Name}: {x.Message}\n{x.StackTrace}";
+    }
+
+    /// <summary>Stops handling the events of everything sent.</summary>
+    public void Dispose()
+    {
+        _closed = true;
+        BeforeFlush = null;
+        _edges.Clear();
+        _last.Clear();
+        _forced.Clear();
+        foreach (var r in _watched)
+        {
+            if (!r.TryGetTarget(out var o)) continue;
+            if (o is INotifyPropertyChanged inpc) inpc.PropertyChanged -= _onProperty;
+            if (o is INotifyCollectionChanged incc) incc.CollectionChanged -= _onCollection;
+        }
+        _watched.Clear();
+        _watching.Clear();
+    }
+}

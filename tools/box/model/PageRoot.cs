@@ -1,0 +1,156 @@
+// The page's root: the parts of PadForge's window the page shows, under the
+// names the page reads. Each part is PadForge's own
+// view model, the one MainWindow binds:
+// - Main: the MainViewModel, cut to the members the sidebar, the status line
+//   and the engine's block read.
+// - Devices: MainViewModel.Devices, the Devices page (DevicesPage's
+//   DataContext).
+// - Live: Home's parts. Engine is MainViewModel.Dashboard, Slots its
+//   SlotSummaries and Devices the Devices page's rows.
+// - Pads: the PadViewModel of each slot the sidebar lists, in the sidebar's
+//   order. PadForge's sidebar lists the created slots
+//   (MainViewModel.RefreshNavControllerItems, MainViewModel.cs 281-395), and
+//   the pad page binds the selected one (MainWindow.xaml.cs 7001-7016). The
+//   other slots have no page to show, so they stay off the graph.
+// - MacroTypeCatalog: the static catalog the macro editor's type picker
+//   lists (MacroTypeCatalog.cs 56).
+// The page reaches the code-behind steps of PadForge's window and pages
+// through calls (Configure), each the handler's own statements.
+using System.Collections.ObjectModel;
+using System.Text.Json;
+using BoxModel.Channel;
+using PadForge.Engine;
+using PadForge.ViewModels;
+
+namespace BoxModel;
+
+public sealed class PageRoot
+{
+    readonly BoxCore _core;
+    readonly MainViewModel _main;
+
+    public PageRoot(BoxCore core)
+    {
+        _core = core;
+        _main = core.ViewModel;
+        Live = new LiveRoot(_main);
+        // MainWindow rebuilds its sidebar on this event, raised once after
+        // the items change (MainViewModel.cs 269-275).
+        _main.NavControllerItemsRefreshed += (_, _) => SyncPads();
+        SyncPads();
+    }
+
+    /// <summary>The MainViewModel members the page reads.</summary>
+    public static readonly string[] MainMembers =
+        { "NavControllerItems", "StatusText", "SelectedNavTag", "IsEngineRunning", "EngineStatusText", "HasActiveSlots" };
+
+    public MainViewModel Main => _main;
+    public DevicesViewModel Devices => _main.Devices;
+    public LiveRoot Live { get; }
+    public ObservableCollection<PadViewModel> Pads { get; } = new();
+    public CatalogRoot MacroTypeCatalog { get; } = new();
+
+    /// <summary>Sets a page connection's writer. MainViewModel goes out cut
+    /// to <see cref="MainMembers"/>, since its Pads hold every slot's
+    /// PadViewModel. DashboardViewModel goes out without RemoteLink, the
+    /// Remote Link page's model, which the page has no view of: on the Pi
+    /// 400 it was 560,322 bytes, 989 objects and 1.5 s of the 1.9 s write.
+    /// The calls follow, by class.</summary>
+    public void Configure(GraphWriter gw)
+    {
+        gw.Only[typeof(MainViewModel)] = MainMembers;
+        gw.Only[typeof(DashboardViewModel)] = AllBut(typeof(DashboardViewModel), "RemoteLink");
+
+        // The page's navigation: NavigateToTag (MainWindow.xaml.cs
+        // 6941-6995), which the sidebar's selection runs (6929-6939). The
+        // page calls it as it connects and on each page it opens.
+        Add(gw, typeof(PageRoot), "NavigateToTag", (_, a, _) => _core.NavigateToTag(a.GetString()));
+        // A tile of Add a Controller, or Home's first page: CreateController
+        // (6264-6281) with the type and the device the popup shows, or none.
+        // arg: { "Type": a VirtualControllerType name, "Device": a guid or null }.
+        Add(gw, typeof(PageRoot), "CreateController", (_, a, _) =>
+        {
+            var type = Enum.Parse<VirtualControllerType>(a.GetProperty("Type").GetString());
+            var device = a.TryGetProperty("Device", out var d) && d.ValueKind == JsonValueKind.String
+                ? Guid.Parse(d.GetString()) : Guid.Empty;
+            _core.CreateController(type, device);
+        });
+        // The pick the Devices page's lists made: DeviceList_SelectionChanged
+        // ends in vm.SetPicked(picked) (DevicesPage.xaml.cs 202-227). The
+        // page works out the pick, as the lists do there. arg: the rows.
+        Add(gw, typeof(DevicesViewModel), "SetPicked", (o, a, ids) => ((DevicesViewModel)o).SetPicked(Rows(a, ids)));
+        // IdentifyDevice_Click (DevicesPage.xaml.cs 559-565): the selected
+        // device rumbles.
+        Add(gw, typeof(DevicesViewModel), "IdentifyDevice", (o, _, _) =>
+        {
+            var vm = (DevicesViewModel)o;
+            if (vm.SelectedDevice != null)
+                _core.Input?.IdentifyDevice(vm.SelectedDevice.InstanceGuid);
+        });
+        // ClearModEffects_Click (DevicesPage.xaml.cs 1060-1061).
+        Add(gw, typeof(DevicesViewModel), "ClearModEffects", (o, _, _) => ((DevicesViewModel)o).ClearModEffects());
+        // The X on a device's pill under Driven by, confirmed on the page:
+        // PadPage raises UnassignDeviceRequested and MainWindow takes the
+        // device off the pad's slot (MainWindow.xaml.cs 2495-2497).
+        // arg: { "Device": the device's InstanceGuid }.
+        Add(gw, typeof(PadViewModel), "UnassignDeviceRequested", (o, a, _) =>
+            _core.Devices.SetDeviceSlotAssignment(Guid.Parse(a.GetProperty("Device").GetString()), ((PadViewModel)o).PadIndex, false));
+    }
+
+    static void Add(GraphWriter gw, Type type, string name, PageCall call)
+    {
+        if (!gw.Calls.TryGetValue(type, out var calls)) gw.Calls[type] = calls = new Dictionary<string, PageCall>();
+        calls[name] = call;
+    }
+
+    /// <summary>Every member of a class but those named, values and
+    /// commands, in the class's order.</summary>
+    static string[] AllBut(Type type, params string[] skip)
+    {
+        var set = Members.Of(type, Policy.View);
+        return set.Values.Select(m => m.Name).Concat(set.Commands.Select(m => m.Name))
+            .Where(n => Array.IndexOf(skip, n) < 0).Distinct().ToArray();
+    }
+
+    /// <summary>The device rows an arg names, as {"$ref": id} each.</summary>
+    static List<DeviceRowViewModel> Rows(JsonElement a, ObjectIds ids)
+    {
+        var rows = new List<DeviceRowViewModel>();
+        if (a.ValueKind != JsonValueKind.Array) return rows;
+        foreach (var e in a.EnumerateArray())
+            if (e.ValueKind == JsonValueKind.Object && e.TryGetProperty("$ref", out var r)
+                && ids.Find(r.GetInt64()) is DeviceRowViewModel row)
+                rows.Add(row);
+        return rows;
+    }
+
+    /// <summary>Makes <see cref="Pads"/> the sidebar's slots' pads, in the
+    /// sidebar's order. The channel rewrites the member on any change of the
+    /// list, so the list is rebuilt whole when it differs.</summary>
+    void SyncPads()
+    {
+        var want = new List<PadViewModel>();
+        foreach (var nav in _main.NavControllerItems)
+            if (nav.PadIndex >= 0 && nav.PadIndex < _main.Pads.Count) want.Add(_main.Pads[nav.PadIndex]);
+        if (want.SequenceEqual(Pads)) return;
+        Pads.Clear();
+        foreach (var pad in want) Pads.Add(pad);
+    }
+}
+
+/// <summary>Home's parts (pages/home.js 8-14).</summary>
+public sealed class LiveRoot
+{
+    readonly MainViewModel _main;
+    public LiveRoot(MainViewModel main) { _main = main; }
+    public DashboardViewModel Engine => _main.Dashboard;
+    public ObservableCollection<SlotSummary> Slots => _main.Dashboard.SlotSummaries;
+    public ObservableCollection<DeviceRowViewModel> Devices => _main.Devices.Devices;
+}
+
+/// <summary>The macro editor's type catalog (MacroTypeCatalog.cs 34-66),
+/// which PadForge's markup reads as a static.</summary>
+public sealed class CatalogRoot
+{
+    public IReadOnlyList<MacroTypeChoice> Choices => PadForge.ViewModels.MacroTypeCatalog.Choices;
+}
