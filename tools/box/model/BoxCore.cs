@@ -1,0 +1,219 @@
+using System.Diagnostics;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Runtime.Loader;
+using System.Windows.Threading;
+using PadForge.Engine;
+using PadForge.Services;
+using PadForge.ViewModels;
+
+namespace BoxModel
+{
+    /// <summary>PadForge's own services on the box, made, started and run as
+    /// MainWindow makes, starts and runs them (MainWindow.Services.cs in the
+    /// model, from MainWindow.xaml.cs), with the box's dispatcher in place of
+    /// WPF's on the thread that makes the core. The core check
+    /// (corecheck/Program.cs) and the box's program run PadForge through this
+    /// class, so the box runs what the check proves.
+    ///
+    /// <para>The order is App.xaml.cs's: the dispatcher and the application
+    /// object exist before MainWindow, the startup culture is taken
+    /// (App.xaml.cs 522-528), and MainWindow's constructor makes the services
+    /// before its Loaded handler initializes the settings and starts the
+    /// engine.</para></summary>
+    public sealed class BoxCore
+    {
+        /// <summary>The Windows libraries whose calls from PadForge's code the
+        /// stand-in library answers (winshim.c). Any other Windows library stays
+        /// unresolved, so a call into it fails loudly.</summary>
+        static readonly string[] s_standIns = { "user32.dll", "kernel32.dll", "winmm.dll",
+            "setupapi.dll", "hid.dll", "cfgmgr32.dll", "winscard.dll" };
+        /// <summary>The Windows libraries whose calls from HIDMaestro.Core the
+        /// stand-in library answers, as BoxBridge maps them (Native.cs,
+        /// WinShim).</summary>
+        static readonly string[] s_hmStandIns = { "kernel32.dll", "advapi32.dll", "cfgmgr32.dll" };
+        static readonly HashSet<string> s_seen = new();
+        static readonly HashSet<string> s_missing = new();
+        static string s_sdl;
+        static string s_winshim;
+        static Action<string> s_line = _ => { };
+        [ThreadStatic] static bool t_noting;
+
+        readonly Dispatcher _dispatcher;
+        readonly AutoResetEvent _wake = new(false);
+        readonly PadForge.MainWindowServices _services;
+
+        /// <summary>Readies the process for PadForge's code. Call it once,
+        /// before anything else. Every exception thrown, caught or not, is
+        /// printed once for each type and first PadForge frame, after
+        /// <paramref name="seen"/> has had it. SDL3 is
+        /// <paramref name="sdlLibrary"/>, the SDL fork's library, and
+        /// <paramref name="winshimLibrary"/>, when not null, answers the calls
+        /// of PadForge's assembly, the Engine and HIDMaestro.Core into the
+        /// Windows libraries it stands in for. Any other library .NET cannot
+        /// find is printed once and left to throw DllNotFoundException.
+        /// PadForge's own diagnostic lines, which carry the engine's failures,
+        /// are printed with DIAG before them. <paramref name="line"/> takes
+        /// every line, on whatever thread prints it.</summary>
+        public static void Prepare(string sdlLibrary, string winshimLibrary, Action<string> line, Action<Exception> seen = null)
+        {
+            s_sdl = sdlLibrary ?? throw new ArgumentNullException(nameof(sdlLibrary));
+            s_winshim = winshimLibrary;
+            s_line = line ?? (_ => { });
+            AppDomain.CurrentDomain.FirstChanceException += (_, e) =>
+            {
+                seen?.Invoke(e.Exception);
+                Note(e.Exception);
+            };
+            // After an assembly's own resolver and .NET's search find nothing,
+            // so PadForge keeps the one resolver .NET allows its assembly
+            // (OpenVrConsumerService.cs 356-361).
+            AssemblyLoadContext.Default.ResolvingUnmanagedDll += (asker, library) => Resolve(library, asker);
+            // SdlDiagLog.cs 89. A null line marks the history's end (84-87).
+            foreach (var (_, l) in SdlDiagLog.Attach((_, l) => { if (l != null) s_line("DIAG " + l.TrimEnd()); }))
+                s_line("DIAG " + l.TrimEnd());
+        }
+
+        /// <summary>The native libraries asked for that the box could not
+        /// load.</summary>
+        public static int MissingLibraries
+        {
+            get { lock (s_missing) return s_missing.Count; }
+        }
+
+        /// <summary>The exception kinds printed, by type and first PadForge
+        /// frame.</summary>
+        public static int ExceptionKinds
+        {
+            get { lock (s_seen) return s_seen.Count; }
+        }
+
+        /// <summary>Makes the dispatcher for the calling thread, the
+        /// application object and PadForge's services, which MainWindow's
+        /// constructor makes. <paramref name="port"/> makes the box's USB
+        /// device port once the culture is taken, and HIDMaestro's devices
+        /// serve their sockets in <paramref name="socketDirectory"/>
+        /// (model/shims/BoundaryHidMaestro.cs). Every later call but
+        /// <see cref="Post"/> belongs to the same thread, as WPF's calls
+        /// belong to its dispatcher's.</summary>
+        public BoxCore(Func<IBoxGadget> port, string socketDirectory)
+        {
+            _dispatcher = Dispatcher.ForThisThread();
+            _dispatcher.Wake = () => _wake.Set();
+            Dispatcher.UnhandledReport = e => s_line("DISPATCHER " + e.GetType().FullName + ": " + e.Message);
+            System.Windows.Application.MakeCurrent();
+            PadForge.App.CaptureStartupUICulture();
+            BoxPorts.Gadget = port();
+            BoxPorts.SocketDirectory = socketDirectory;
+            _services = new PadForge.MainWindowServices();
+        }
+
+        public Dispatcher Dispatcher => _dispatcher;
+        public MainViewModel ViewModel => _services._viewModel;
+        public InputService Input => _services._inputService;
+        public SettingsService Settings => _services._settingsService;
+        public DeviceService Devices => _services._deviceService;
+
+        /// <summary>MainWindow's constructor's part: the services and their
+        /// wiring.</summary>
+        public void Create() => _services.Create();
+
+        /// <summary>The settings file read, as MainWindow's Loaded handler
+        /// does first.</summary>
+        public void Initialize() => _services.Initialize();
+
+        /// <summary>The engine started.</summary>
+        public void Start() => _services.Start();
+
+        /// <summary>Add a Controller's create for <paramref name="device"/>
+        /// (MainWindow.xaml.cs 6264-6281).</summary>
+        public void CreateController(VirtualControllerType type, Guid device) => _services.CreateController(type, device);
+
+        /// <summary>The engine stopped (InputService.Stop), as the core check
+        /// ends its run. MainWindow's close does more (MainWindow.xaml.cs
+        /// 3719-3766), and the box's own close is still to follow it.</summary>
+        public void Stop() => _services._inputService.Stop();
+
+        /// <summary>Queues <paramref name="work"/> on the dispatcher from any
+        /// thread, as Dispatcher.BeginInvoke does.</summary>
+        public void Post(Action work) => _dispatcher.BeginInvoke(work);
+
+        /// <summary>Runs the dispatcher's work and timers for
+        /// <paramref name="span"/>, or until <paramref name="until"/> holds
+        /// after a round, sleeping between rounds until the next timer is due
+        /// or work arrives, 50 ms at most.</summary>
+        public void Pump(TimeSpan span, Func<bool> until = null)
+        {
+            var clock = Stopwatch.StartNew();
+            while (clock.Elapsed < span)
+            {
+                _dispatcher.RunPending();
+                var next = _dispatcher.RunTimers();
+                if (until != null && until()) return;
+                int ms = (int)Math.Clamp((next ?? TimeSpan.FromMilliseconds(50)).TotalMilliseconds, 1, 50);
+                _wake.WaitOne(ms);
+            }
+        }
+
+        static IntPtr Resolve(string library, Assembly asker)
+        {
+            if (library == "SDL3") return NativeLibrary.Load(s_sdl);
+            if (s_winshim != null && (asker == typeof(MainViewModel).Assembly || asker == typeof(SdlDiagLog).Assembly)
+                && Array.Exists(s_standIns, n => n.Equals(library, StringComparison.OrdinalIgnoreCase)))
+                return NativeLibrary.Load(s_winshim);
+            if (s_winshim != null && asker == typeof(HIDMaestro.HMController).Assembly
+                && Array.Exists(s_hmStandIns, n => n.Equals(library, StringComparison.OrdinalIgnoreCase)))
+                return NativeLibrary.Load(s_winshim);
+            lock (s_missing)
+                if (s_missing.Add(library + " <- " + asker.GetName().Name))
+                    s_line("NATIVE missing " + library + " asked by " + asker.GetName().Name);
+            return IntPtr.Zero;
+        }
+
+        /// <summary>Prints an exception once for each type and first frame of
+        /// PadForge's code on the stack. This class's own frames, the handler's
+        /// among them, are skipped.</summary>
+        static void Note(Exception e)
+        {
+            if (t_noting) return;
+            t_noting = true;
+            try
+            {
+                string where = "?";
+                foreach (var frame in new StackTrace(1, false).GetFrames())
+                {
+                    var type = frame.GetMethod()?.DeclaringType;
+                    if (type == null || Ours(type)) continue;
+                    string ns = type.Namespace ?? "";
+                    if (ns.StartsWith("PadForge", StringComparison.Ordinal) || ns.StartsWith("BoxModel", StringComparison.Ordinal))
+                    {
+                        where = type.FullName + "." + frame.GetMethod().Name;
+                        break;
+                    }
+                }
+                string key = e.GetType().FullName + " @ " + where;
+                bool fresh;
+                lock (s_seen) fresh = s_seen.Add(key);
+                if (fresh)
+                {
+                    string message = e.Message.Length > 160 ? e.Message.Substring(0, 160) : e.Message;
+                    s_line("EXC " + key + ": " + message.ReplaceLineEndings(" "));
+                }
+            }
+            catch (Exception)
+            {
+            }
+            finally
+            {
+                t_noting = false;
+            }
+        }
+
+        static bool Ours(Type type)
+        {
+            for (; type != null; type = type.DeclaringType)
+                if (type == typeof(BoxCore)) return true;
+            return false;
+        }
+    }
+}

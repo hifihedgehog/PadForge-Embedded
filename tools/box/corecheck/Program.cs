@@ -39,9 +39,7 @@ using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Net.Sockets;
 using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Text;
-using System.Windows.Threading;
 using PadForge.Common.Input;
 using PadForge.Engine;
 using PadForge.Engine.Data;
@@ -50,21 +48,6 @@ using PadForge.ViewModels;
 
 static class CoreCheck
 {
-    static readonly HashSet<string> s_seen = new();
-    static readonly HashSet<string> s_missing = new();
-    static string s_sdl;
-    static string s_winshim;
-
-    /// <summary>The Windows libraries whose calls from PadForge's code the
-    /// stand-in library answers (winshim.c). Any other Windows library stays
-    /// unresolved, so a call into it fails loudly.</summary>
-    static readonly string[] s_standIns = { "user32.dll", "kernel32.dll", "winmm.dll",
-        "setupapi.dll", "hid.dll", "cfgmgr32.dll", "winscard.dll" };
-    /// <summary>The Windows libraries whose calls from HIDMaestro.Core the
-    /// stand-in library answers, as BoxBridge maps them (Native.cs,
-    /// WinShim).</summary>
-    static readonly string[] s_hmStandIns = { "kernel32.dll", "advapi32.dll", "cfgmgr32.dll" };
-    [ThreadStatic] static bool t_noting;
     /// <summary>HIDMaestro's ports-full refusals seen, thrown or
     /// caught.</summary>
     static int s_portsFull;
@@ -78,30 +61,21 @@ static class CoreCheck
             Console.WriteLine("usage: CoreCheck SDL_LIBRARY [SECONDS] [--keep] [--gadget GADGET_RUN_SH] [--pad-path DEVICE_PATH]");
             return 2;
         }
-        s_sdl = Path.GetFullPath(args[0]);
-        s_winshim = Path.Combine(Path.GetDirectoryName(s_sdl), "libwinshim.so");
-        if (!File.Exists(s_winshim)) s_winshim = null;
+        string sdl = Path.GetFullPath(args[0]);
+        string winshim = Path.Combine(Path.GetDirectoryName(sdl), "libwinshim.so");
+        if (!File.Exists(winshim)) winshim = null;
         int seconds = args.Length > 1 && int.TryParse(args[1], out int s) ? s : 10;
         bool keep = args.Contains("--keep");
         string gadgetScript = Option(args, "--gadget"), padPath = Option(args, "--pad-path");
         string settingsFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "PadForge.xml");
         if (!keep && File.Exists(settingsFile)) File.Delete(settingsFile);
 
-        AppDomain.CurrentDomain.FirstChanceException += (_, e) =>
+        // The exceptions, the native libraries and PadForge's own diagnostic
+        // lines (BoxCore.Prepare).
+        BoxModel.BoxCore.Prepare(sdl, winshim, Console.WriteLine, e =>
         {
-            if (e.Exception is HIDMaestro.HMResourceInUseException) Interlocked.Increment(ref s_portsFull);
-            Note(e.Exception);
-        };
-        // After an assembly's own resolver and .NET's search find nothing, so
-        // PadForge keeps the one resolver .NET allows its assembly
-        // (OpenVrConsumerService.cs 356-361).
-        System.Runtime.Loader.AssemblyLoadContext.Default.ResolvingUnmanagedDll += (asker, library) => Resolve(library, asker);
-
-        // PadForge's own diagnostic lines (SdlDiagLog.cs 89), which carry the
-        // engine's failures (InputManager.RaiseError). A null line marks the
-        // history's end (84-87).
-        foreach (var (_, line) in SdlDiagLog.Attach((_, line) => { if (line != null) Console.WriteLine("DIAG " + line.TrimEnd()); }))
-            Console.WriteLine("DIAG " + line.TrimEnd());
+            if (e is HIDMaestro.HMResourceInUseException) Interlocked.Increment(ref s_portsFull);
+        });
 
         // The resources PadForge's services read by name (BoxModel.csproj).
         var names = typeof(MainViewModel).Assembly.GetManifestResourceNames();
@@ -111,39 +85,24 @@ static class CoreCheck
             + " | " + string.Join(", ", names.Where(r => !r.StartsWith("PadForge.SearchSources.", StringComparison.Ordinal)
                 && !r.StartsWith("PadForge.CatalogSources.", StringComparison.Ordinal)).OrderBy(r => r, StringComparer.Ordinal)));
 
-        var dispatcher = Dispatcher.ForThisThread();
-        var wake = new AutoResetEvent(false);
-        dispatcher.Wake = () => wake.Set();
-        Dispatcher.UnhandledReport = e => Console.WriteLine("DISPATCHER " + e.GetType().FullName + ": " + e.Message);
-        System.Windows.Application.MakeCurrent();
-        PadForge.App.CaptureStartupUICulture();
-
         CheckGadget gadget = null;
-        if (gadgetScript != null)
+        var core = new BoxModel.BoxCore(() =>
         {
+            if (gadgetScript == null) return gadget = new CheckGadget();
             BoxModel.BoxGadget.ClearLeftovers();
-            s_bridge = new BridgeGadget(Path.GetFullPath(gadgetScript));
-            BoxModel.BoxPorts.Gadget = s_bridge;
-        }
-        else
-        {
-            gadget = new CheckGadget();
-            BoxModel.BoxPorts.Gadget = gadget;
-        }
-        BoxModel.BoxPorts.SocketDirectory = AppContext.BaseDirectory;
-
-        var host = new PadForge.MainWindowServices();
-        if (!Step("MainWindow's services", host.Create)) return Finish(1);
-        MainViewModel vm = host._viewModel;
-        InputService input = host._inputService;
-        if (!Step("SettingsService.Initialize", host.Initialize)) return Finish(1);
-        Pump(dispatcher, wake, TimeSpan.FromSeconds(1));
-        if (!Step("InputService.Start", host.Start)) return Finish(1);
+            return s_bridge = new BridgeGadget(Path.GetFullPath(gadgetScript));
+        }, AppContext.BaseDirectory);
+        if (!Step("MainWindow's services", core.Create)) return Finish(1);
+        MainViewModel vm = core.ViewModel;
+        InputService input = core.Input;
+        if (!Step("SettingsService.Initialize", core.Initialize)) return Finish(1);
+        core.Pump(TimeSpan.FromSeconds(1));
+        if (!Step("InputService.Start", core.Start)) return Finish(1);
 
         // The engine finds the pads on its own thread (Step 1), and the
         // Devices list takes them on the dispatcher.
         UserDevice pad = null;
-        Pump(dispatcher, wake, TimeSpan.FromSeconds(seconds), () => (pad = FirstPadWithRow(vm, padPath)) != null);
+        core.Pump(TimeSpan.FromSeconds(seconds), () => (pad = FirstPadWithRow(vm, padPath)) != null);
         Console.WriteLine("DEVICES " + Count(SettingsManager.UserDevices) + " in PadForge's list, rows " + vm.Devices.Devices.Count + " at " + Now());
         lock (SettingsManager.UserDevices.SyncRoot)
             foreach (var ud in SettingsManager.UserDevices.Items)
@@ -172,7 +131,7 @@ static class CoreCheck
 
         if (!Step("Add a Controller", () =>
         {
-            host.CreateController(VirtualControllerType.Xbox, guid);
+            core.CreateController(VirtualControllerType.Xbox, guid);
             var assigned = new UserSetting[16];
             int m = SettingsManager.UserSettings.FindByInstanceGuid(guid, assigned);
             for (int i = 0; i < m; i++)
@@ -190,7 +149,7 @@ static class CoreCheck
         }
         for (int t = 0; t < 8; t++)
         {
-            Pump(dispatcher, wake, TimeSpan.FromMilliseconds(250));
+            core.Pump(TimeSpan.FromMilliseconds(250));
             DumpSlot("T+" + (t + 1) * 250 + "ms", vm, slot);
         }
         Console.WriteLine("SLOT " + slot + " for " + guid);
@@ -226,9 +185,9 @@ static class CoreCheck
         }
         if (n == 0) Console.WriteLine("RESULT the pad has no setting for any slot");
         string probe = Option(args, "--probe");
-        int presented = s_bridge == null ? CheckStep5(host, vm, dispatcher, wake, gadget, slot, guid)
-            : probe != null ? Probe(probe, host, vm, dispatcher, wake, s_bridge, slot)
-            : CheckStep5Bridge(host, vm, dispatcher, wake, s_bridge, slot, guid);
+        int presented = s_bridge == null ? CheckStep5(core, vm, gadget, slot, guid)
+            : probe != null ? Probe(probe, core, vm, s_bridge, slot)
+            : CheckStep5Bridge(core, vm, s_bridge, slot, guid);
         return Finish(verdict != 0 ? verdict : presented, input);
     }
 
@@ -245,10 +204,9 @@ static class CoreCheck
     /// Xbox slot for the same pad is refused by HIDMaestro's ports-full
     /// exception, since the box has one port. Returns 0 when all of it holds,
     /// else 5.</summary>
-    static int CheckStep5(PadForge.MainWindowServices host, MainViewModel vm, Dispatcher dispatcher, AutoResetEvent wake,
-        CheckGadget gadget, int slot, Guid guid)
+    static int CheckStep5(BoxModel.BoxCore core, MainViewModel vm, CheckGadget gadget, int slot, Guid guid)
     {
-        Pump(dispatcher, wake, TimeSpan.FromSeconds(10), () => gadget.Descriptors >= 1);
+        core.Pump(TimeSpan.FromSeconds(10), () => gadget.Descriptors >= 1);
         Console.WriteLine("STEP5 first " + gadget.Summary() + " profile " + vm.Pads[slot].ProfileId + " at " + Now());
         if (gadget.Imports < 1 || gadget.Descriptors < 1)
         {
@@ -259,18 +217,18 @@ static class CoreCheck
         {
             int plugs = gadget.Plugs, unplugs = gadget.Unplugs, descriptors = gadget.Descriptors, inputs = gadget.Inputs;
             vm.Pads[slot].ProfileId = id;
-            Pump(dispatcher, wake, TimeSpan.FromSeconds(20), () => gadget.Descriptors > descriptors);
+            core.Pump(TimeSpan.FromSeconds(20), () => gadget.Descriptors > descriptors);
             bool ok = gadget.Unplugs == unplugs + 1 && gadget.Plugs == plugs + 1 && gadget.Descriptors == descriptors + 1
                 && gadget.LastProfile == id && gadget.Events.EndsWith("UP", StringComparison.Ordinal);
             if (ok && id == "xbox-360-wired")
             {
-                Pump(dispatcher, wake, TimeSpan.FromSeconds(10), () => gadget.Inputs > inputs);
+                core.Pump(TimeSpan.FromSeconds(10), () => gadget.Inputs > inputs);
                 ok = gadget.Inputs > inputs && gadget.InputOk;
             }
             Console.WriteLine("STEP5 change to " + id + " " + gadget.Summary() + (ok ? "" : " WRONG") + " at " + Now());
             if (!ok) return 5;
         }
-        return CheckSecondSlot(host, dispatcher, wake, guid, () => gadget.Plugs, gadget.Summary);
+        return CheckSecondSlot(core, guid, () => gadget.Plugs, gadget.Summary);
     }
 
     /// <summary>PadForge's Step 5 on the board's real port. The bridge
@@ -281,10 +239,9 @@ static class CoreCheck
     /// second Xbox slot is refused by the full port. After the change to the
     /// Xbox 360 form the check waits 8 s, while XInput on the computer reads
     /// the fixture's A. Returns 0 when all of it holds, else 5.</summary>
-    static int CheckStep5Bridge(PadForge.MainWindowServices host, MainViewModel vm, Dispatcher dispatcher, AutoResetEvent wake,
-        BridgeGadget bridge, int slot, Guid guid)
+    static int CheckStep5Bridge(BoxModel.BoxCore core, MainViewModel vm, BridgeGadget bridge, int slot, Guid guid)
     {
-        Pump(dispatcher, wake, TimeSpan.FromSeconds(20), () => bridge.Configured >= 1);
+        core.Pump(TimeSpan.FromSeconds(20), () => bridge.Configured >= 1);
         Console.WriteLine("STEP5 first " + bridge.Summary() + " profile " + vm.Pads[slot].ProfileId + " at " + Now());
         if (bridge.Configured < 1)
         {
@@ -295,22 +252,22 @@ static class CoreCheck
         {
             int plugs = bridge.Plugs, unplugs = bridge.Unplugs, exits = bridge.Exits, configured = bridge.Configured;
             vm.Pads[slot].ProfileId = id;
-            Pump(dispatcher, wake, TimeSpan.FromSeconds(25), () => bridge.Configured > configured);
+            core.Pump(TimeSpan.FromSeconds(25), () => bridge.Configured > configured);
             bool ok = bridge.Unplugs == unplugs + 1 && bridge.Plugs == plugs + 1 && bridge.Exits >= exits + 1
                 && bridge.Configured == configured + 1 && bridge.LastProfile == id;
             Console.WriteLine("STEP5 change to " + id + " " + bridge.Summary() + (ok ? "" : " WRONG") + " at " + Now());
             if (!ok) return 5;
-            if (id == "xbox-360-wired") Pump(dispatcher, wake, TimeSpan.FromSeconds(8));
+            if (id == "xbox-360-wired") core.Pump(TimeSpan.FromSeconds(8));
         }
         int killedExits = bridge.Exits, restarts = bridge.Restarts, configuredBefore = bridge.Configured, plugsBefore = bridge.Plugs;
         Console.WriteLine("STEP5 killing the bridge at " + Now());
         RunSudo("pkill", "-KILL", "-x", "usbip-gadget");
-        Pump(dispatcher, wake, TimeSpan.FromSeconds(20), () => bridge.Configured > configuredBefore);
+        core.Pump(TimeSpan.FromSeconds(20), () => bridge.Configured > configuredBefore);
         bool back = bridge.Exits > killedExits && bridge.Restarts == restarts + 1 && bridge.Configured == configuredBefore + 1
             && bridge.Plugs == plugsBefore;
         Console.WriteLine("STEP5 bridge killed " + bridge.Summary() + (back ? "" : " WRONG") + " at " + Now());
         if (!back) return 5;
-        return CheckSecondSlot(host, dispatcher, wake, guid, () => bridge.Plugs, bridge.Summary);
+        return CheckSecondSlot(core, guid, () => bridge.Plugs, bridge.Summary);
     }
 
     /// <summary>Measurements on the board's real port, each in its own run
@@ -325,21 +282,20 @@ static class CoreCheck
     /// 553 and 642) printed every 250 ms for 16 s, and the bridge killed by
     /// hand at 11 s. Returns 0 when each device was configured, else
     /// 5.</summary>
-    static int Probe(string mode, PadForge.MainWindowServices host, MainViewModel vm, Dispatcher dispatcher, AutoResetEvent wake,
-        BridgeGadget bridge, int slot)
+    static int Probe(string mode, BoxModel.BoxCore core, MainViewModel vm, BridgeGadget bridge, int slot)
     {
         // The first device (no id) may be configured before the probe starts.
         bool Configure(string id, int holdMs)
         {
             int configured = id == null ? 0 : bridge.Configured;
             if (id != null) vm.Pads[slot].ProfileId = id;
-            Pump(dispatcher, wake, TimeSpan.FromSeconds(25), () => bridge.Configured > configured);
+            core.Pump(TimeSpan.FromSeconds(25), () => bridge.Configured > configured);
             bool ok = bridge.Configured > configured;
             int at = bridge.Configured;
             Console.WriteLine("PROBE " + (id ?? vm.Pads[slot].ProfileId) + (ok ? " configured" : " NOT CONFIGURED") + ", holding "
                 + holdMs + " ms, " + bridge.Summary() + " at " + Now());
             if (!ok) return false;
-            Pump(dispatcher, wake, TimeSpan.FromMilliseconds(holdMs));
+            core.Pump(TimeSpan.FromMilliseconds(holdMs));
             Console.WriteLine("PROBE held " + (id ?? vm.Pads[slot].ProfileId) + ", the computer set the configuration "
                 + (bridge.Configured - at) + " more times, " + bridge.Summary() + " at " + Now());
             return true;
@@ -353,13 +309,13 @@ static class CoreCheck
             return 5;
         }
         if (!Configure(null, 0) || !Configure("xbox-360-wired", 0)) return 5;
-        var engine = host._inputService.Engine;
+        var engine = core.Input.Engine;
         var clock = Stopwatch.StartNew();
         long next = 0;
         bool killed = false;
         while (clock.ElapsedMilliseconds < 16000)
         {
-            Pump(dispatcher, wake, TimeSpan.FromMilliseconds(Math.Max(1, next - clock.ElapsedMilliseconds)));
+            core.Pump(TimeSpan.FromMilliseconds(Math.Max(1, next - clock.ElapsedMilliseconds)));
             if (clock.ElapsedMilliseconds < next) continue;
             next += 250;
             var v = engine.VibrationStates[slot];
@@ -381,13 +337,13 @@ static class CoreCheck
     /// <summary>A second Xbox slot for the same pad is refused by
     /// HIDMaestro's ports-full exception, since the box has one port, and
     /// nothing more is plugged in. Returns 0 when it is, else 5.</summary>
-    static int CheckSecondSlot(PadForge.MainWindowServices host, Dispatcher dispatcher, AutoResetEvent wake, Guid guid,
+    static int CheckSecondSlot(BoxModel.BoxCore core, Guid guid,
         Func<int> plugs, Func<string> summary)
     {
         int before = plugs(), refusals = Volatile.Read(ref s_portsFull);
-        if (!Step("Add a second Xbox controller", () => host.CreateController(VirtualControllerType.Xbox, guid))) return 5;
-        Pump(dispatcher, wake, TimeSpan.FromSeconds(8), () => Volatile.Read(ref s_portsFull) > refusals);
-        Pump(dispatcher, wake, TimeSpan.FromSeconds(2));
+        if (!Step("Add a second Xbox controller", () => core.CreateController(VirtualControllerType.Xbox, guid))) return 5;
+        core.Pump(TimeSpan.FromSeconds(8), () => Volatile.Read(ref s_portsFull) > refusals);
+        core.Pump(TimeSpan.FromSeconds(2));
         bool refused = Volatile.Read(ref s_portsFull) > refusals && plugs() == before;
         Console.WriteLine("STEP5 second slot " + summary() + " ports-full refusals " + (Volatile.Read(ref s_portsFull) - refusals)
             + (refused ? "" : " WRONG") + " at " + Now());
@@ -489,19 +445,6 @@ static class CoreCheck
         }
     }
 
-    static void Pump(Dispatcher d, AutoResetEvent wake, TimeSpan span, Func<bool> until = null)
-    {
-        var clock = Stopwatch.StartNew();
-        while (clock.Elapsed < span)
-        {
-            d.RunPending();
-            var next = d.RunTimers();
-            if (until != null && until()) return;
-            int ms = (int)Math.Clamp((next ?? TimeSpan.FromMilliseconds(50)).TotalMilliseconds, 1, 50);
-            wake.WaitOne(ms);
-        }
-    }
-
     static int Finish(int code, InputService input = null)
     {
         if (input != null) Step("InputService.Stop", input.Stop);
@@ -514,69 +457,11 @@ static class CoreCheck
             Console.WriteLine("BRIDGE after stop " + s_bridge.Summary() + (s_bridge.Unplugs < s_bridge.Plugs ? " STILL PLUGGED" : ""));
             BoxModel.BoxGadget.ClearLeftovers();
         }
-        Console.WriteLine("MISSING LIBRARIES " + s_missing.Count);
-        Console.WriteLine("EXCEPTION KINDS " + s_seen.Count);
+        Console.WriteLine("MISSING LIBRARIES " + BoxModel.BoxCore.MissingLibraries);
+        Console.WriteLine("EXCEPTION KINDS " + BoxModel.BoxCore.ExceptionKinds);
         Console.WriteLine("EXIT " + code);
         Console.Out.Flush();
         return code;
-    }
-
-    /// <summary>SDL3 is the fork's library given on the command line, and
-    /// the stand-in library beside it answers the calls of PadForge's
-    /// assembly and the Engine into <see cref="s_standIns"/>. Any other
-    /// library .NET could not find is printed once and left to throw
-    /// DllNotFoundException.</summary>
-    static IntPtr Resolve(string library, Assembly asker)
-    {
-        if (library == "SDL3") return NativeLibrary.Load(s_sdl);
-        if (s_winshim != null && (asker == typeof(MainViewModel).Assembly || asker == typeof(SdlDiagLog).Assembly)
-            && Array.Exists(s_standIns, n => n.Equals(library, StringComparison.OrdinalIgnoreCase)))
-            return NativeLibrary.Load(s_winshim);
-        if (s_winshim != null && asker == typeof(HIDMaestro.HMController).Assembly
-            && Array.Exists(s_hmStandIns, n => n.Equals(library, StringComparison.OrdinalIgnoreCase)))
-            return NativeLibrary.Load(s_winshim);
-        lock (s_missing)
-            if (s_missing.Add(library + " <- " + asker.GetName().Name))
-                Console.WriteLine("NATIVE missing " + library + " asked by " + asker.GetName().Name);
-        return IntPtr.Zero;
-    }
-
-    /// <summary>Prints an exception once for each type and first frame of
-    /// PadForge's code on the stack.</summary>
-    static void Note(Exception e)
-    {
-        if (t_noting) return;
-        t_noting = true;
-        try
-        {
-            string where = "?";
-            foreach (var frame in new StackTrace(1, false).GetFrames())
-            {
-                var type = frame.GetMethod()?.DeclaringType;
-                string ns = type?.Namespace ?? "";
-                if (type == null || type == typeof(CoreCheck)) continue;
-                if (ns.StartsWith("PadForge", StringComparison.Ordinal) || ns.StartsWith("BoxModel", StringComparison.Ordinal))
-                {
-                    where = type.FullName + "." + frame.GetMethod().Name;
-                    break;
-                }
-            }
-            string key = e.GetType().FullName + " @ " + where;
-            bool fresh;
-            lock (s_seen) fresh = s_seen.Add(key);
-            if (fresh)
-            {
-                string message = e.Message.Length > 160 ? e.Message.Substring(0, 160) : e.Message;
-                Console.WriteLine("EXC " + key + ": " + message.ReplaceLineEndings(" "));
-            }
-        }
-        catch (Exception)
-        {
-        }
-        finally
-        {
-            t_noting = false;
-        }
     }
 }
 
