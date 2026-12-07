@@ -13,13 +13,23 @@
 // the old device out and the new one in, the Xbox 360 form's reports follow
 // the fixture's A, and a second Xbox slot is refused by the full port.
 //
+// With --gadget, the port is the board's real one (model/BoxGadget.cs): the
+// gadget bridge imports the device and plays it to the computer the board
+// plugs into. The check then counts the bridge's own lines: the computer
+// configures each device, each profile change ends the old bridge, a bridge
+// killed by hand is started again, and the second slot is refused. Whether
+// XInput on the computer follows the fixture's A is read on the computer
+// while the check runs (tools/usb-gadget/xinput-watch.py).
+//
 // Every exception thrown, caught or not, is printed once for each type and
 // first PadForge frame. Every native library PadForge's assemblies ask for
 // that the box cannot load is printed once.
 //
-// Usage: CoreCheck SDL_LIBRARY [SECONDS]. The settings file is the one
-// PadForge keeps beside the program (App.xaml.cs 531), so each run starts
-// from no settings unless --keep is given.
+// Usage: CoreCheck SDL_LIBRARY [SECONDS] [--keep] [--gadget GADGET_RUN_SH]
+// [--pad-path DEVICE_PATH]. The settings file is the one PadForge keeps
+// beside the program (App.xaml.cs 531), so each run starts from no settings
+// unless --keep is given. --pad-path picks the pad at that device path, where
+// a real pad with the fixture's name and IDs is also plugged in.
 //
 // PadForge starts SDL's video part (InputManager.cs 1281), and the box has no
 // display, so the check runs with SDL_VIDEO_DRIVER=dummy in its environment.
@@ -58,12 +68,14 @@ static class CoreCheck
     /// <summary>HIDMaestro's ports-full refusals seen, thrown or
     /// caught.</summary>
     static int s_portsFull;
+    /// <summary>The board's real port, when --gadget is given.</summary>
+    static BridgeGadget s_bridge;
 
     static int Main(string[] args)
     {
         if (args.Length < 1)
         {
-            Console.WriteLine("usage: CoreCheck SDL_LIBRARY [SECONDS] [--keep]");
+            Console.WriteLine("usage: CoreCheck SDL_LIBRARY [SECONDS] [--keep] [--gadget GADGET_RUN_SH] [--pad-path DEVICE_PATH]");
             return 2;
         }
         s_sdl = Path.GetFullPath(args[0]);
@@ -71,6 +83,7 @@ static class CoreCheck
         if (!File.Exists(s_winshim)) s_winshim = null;
         int seconds = args.Length > 1 && int.TryParse(args[1], out int s) ? s : 10;
         bool keep = args.Contains("--keep");
+        string gadgetScript = Option(args, "--gadget"), padPath = Option(args, "--pad-path");
         string settingsFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "PadForge.xml");
         if (!keep && File.Exists(settingsFile)) File.Delete(settingsFile);
 
@@ -105,8 +118,18 @@ static class CoreCheck
         System.Windows.Application.MakeCurrent();
         PadForge.App.CaptureStartupUICulture();
 
-        var gadget = new CheckGadget();
-        BoxModel.BoxPorts.Gadget = gadget;
+        CheckGadget gadget = null;
+        if (gadgetScript != null)
+        {
+            BoxModel.BoxGadget.ClearLeftovers();
+            s_bridge = new BridgeGadget(Path.GetFullPath(gadgetScript));
+            BoxModel.BoxPorts.Gadget = s_bridge;
+        }
+        else
+        {
+            gadget = new CheckGadget();
+            BoxModel.BoxPorts.Gadget = gadget;
+        }
         BoxModel.BoxPorts.SocketDirectory = AppContext.BaseDirectory;
 
         var host = new PadForge.MainWindowServices();
@@ -120,7 +143,7 @@ static class CoreCheck
         // The engine finds the pads on its own thread (Step 1), and the
         // Devices list takes them on the dispatcher.
         UserDevice pad = null;
-        Pump(dispatcher, wake, TimeSpan.FromSeconds(seconds), () => (pad = FirstPadWithRow(vm)) != null);
+        Pump(dispatcher, wake, TimeSpan.FromSeconds(seconds), () => (pad = FirstPadWithRow(vm, padPath)) != null);
         Console.WriteLine("DEVICES " + Count(SettingsManager.UserDevices) + " in PadForge's list, rows " + vm.Devices.Devices.Count + " at " + Now());
         lock (SettingsManager.UserDevices.SyncRoot)
             foreach (var ud in SettingsManager.UserDevices.Items)
@@ -202,8 +225,16 @@ static class CoreCheck
             verdict = !agree ? 4 : fileShare.Length > 0 ? 0 : 3;
         }
         if (n == 0) Console.WriteLine("RESULT the pad has no setting for any slot");
-        int presented = CheckStep5(host, vm, dispatcher, wake, gadget, slot, guid);
+        int presented = s_bridge != null
+            ? CheckStep5Bridge(host, vm, dispatcher, wake, s_bridge, slot, guid)
+            : CheckStep5(host, vm, dispatcher, wake, gadget, slot, guid);
         return Finish(verdict != 0 ? verdict : presented, input);
+    }
+
+    static string Option(string[] args, string name)
+    {
+        int i = Array.IndexOf(args, name);
+        return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
     }
 
     /// <summary>PadForge's Step 5 on the box's port. The slot's controller
@@ -238,14 +269,74 @@ static class CoreCheck
             Console.WriteLine("STEP5 change to " + id + " " + gadget.Summary() + (ok ? "" : " WRONG") + " at " + Now());
             if (!ok) return 5;
         }
-        int before = gadget.Plugs, refusals = Volatile.Read(ref s_portsFull);
+        return CheckSecondSlot(host, dispatcher, wake, guid, () => gadget.Plugs, gadget.Summary);
+    }
+
+    /// <summary>PadForge's Step 5 on the board's real port. The bridge
+    /// imports the slot's controller and the computer configures it. Each of
+    /// two profile changes ends the old bridge, and the computer configures
+    /// the new device. A bridge killed by hand is started again by the port,
+    /// with no new plug, and the computer configures the device again. A
+    /// second Xbox slot is refused by the full port. After the change to the
+    /// Xbox 360 form the check waits 8 s, while XInput on the computer reads
+    /// the fixture's A. Returns 0 when all of it holds, else 5.</summary>
+    static int CheckStep5Bridge(PadForge.MainWindowServices host, MainViewModel vm, Dispatcher dispatcher, AutoResetEvent wake,
+        BridgeGadget bridge, int slot, Guid guid)
+    {
+        Pump(dispatcher, wake, TimeSpan.FromSeconds(20), () => bridge.Configured >= 1);
+        Console.WriteLine("STEP5 first " + bridge.Summary() + " profile " + vm.Pads[slot].ProfileId + " at " + Now());
+        if (bridge.Configured < 1)
+        {
+            Console.WriteLine("RESULT the computer did not configure the box's device");
+            return 5;
+        }
+        foreach (string id in new[] { "xbox-360-wired", "xbox-series-xs" })
+        {
+            int plugs = bridge.Plugs, unplugs = bridge.Unplugs, exits = bridge.Exits, configured = bridge.Configured;
+            vm.Pads[slot].ProfileId = id;
+            Pump(dispatcher, wake, TimeSpan.FromSeconds(25), () => bridge.Configured > configured);
+            bool ok = bridge.Unplugs == unplugs + 1 && bridge.Plugs == plugs + 1 && bridge.Exits >= exits + 1
+                && bridge.Configured == configured + 1 && bridge.LastProfile == id;
+            Console.WriteLine("STEP5 change to " + id + " " + bridge.Summary() + (ok ? "" : " WRONG") + " at " + Now());
+            if (!ok) return 5;
+            if (id == "xbox-360-wired") Pump(dispatcher, wake, TimeSpan.FromSeconds(8));
+        }
+        int killedExits = bridge.Exits, restarts = bridge.Restarts, configuredBefore = bridge.Configured, plugsBefore = bridge.Plugs;
+        Console.WriteLine("STEP5 killing the bridge at " + Now());
+        RunSudo("pkill", "-KILL", "-x", "usbip-gadget");
+        Pump(dispatcher, wake, TimeSpan.FromSeconds(20), () => bridge.Configured > configuredBefore);
+        bool back = bridge.Exits > killedExits && bridge.Restarts == restarts + 1 && bridge.Configured == configuredBefore + 1
+            && bridge.Plugs == plugsBefore;
+        Console.WriteLine("STEP5 bridge killed " + bridge.Summary() + (back ? "" : " WRONG") + " at " + Now());
+        if (!back) return 5;
+        return CheckSecondSlot(host, dispatcher, wake, guid, () => bridge.Plugs, bridge.Summary);
+    }
+
+    /// <summary>A second Xbox slot for the same pad is refused by
+    /// HIDMaestro's ports-full exception, since the box has one port, and
+    /// nothing more is plugged in. Returns 0 when it is, else 5.</summary>
+    static int CheckSecondSlot(PadForge.MainWindowServices host, Dispatcher dispatcher, AutoResetEvent wake, Guid guid,
+        Func<int> plugs, Func<string> summary)
+    {
+        int before = plugs(), refusals = Volatile.Read(ref s_portsFull);
         if (!Step("Add a second Xbox controller", () => host.CreateController(VirtualControllerType.Xbox, guid))) return 5;
         Pump(dispatcher, wake, TimeSpan.FromSeconds(8), () => Volatile.Read(ref s_portsFull) > refusals);
         Pump(dispatcher, wake, TimeSpan.FromSeconds(2));
-        bool refused = Volatile.Read(ref s_portsFull) > refusals && gadget.Plugs == before;
-        Console.WriteLine("STEP5 second slot " + gadget.Summary() + " ports-full refusals " + (Volatile.Read(ref s_portsFull) - refusals)
+        bool refused = Volatile.Read(ref s_portsFull) > refusals && plugs() == before;
+        Console.WriteLine("STEP5 second slot " + summary() + " ports-full refusals " + (Volatile.Read(ref s_portsFull) - refusals)
             + (refused ? "" : " WRONG") + " at " + Now());
         return refused ? 0 : 5;
+    }
+
+    /// <summary>sudo -n with each argument its own, waited for up to 5
+    /// s.</summary>
+    internal static void RunSudo(params string[] args)
+    {
+        var psi = new ProcessStartInfo("sudo") { UseShellExecute = false };
+        psi.ArgumentList.Add("-n");
+        foreach (string a in args) psi.ArgumentList.Add(a);
+        using var p = Process.Start(psi);
+        p?.WaitForExit(5000);
     }
 
     /// <summary>The slot's mapping set (its Base rows with their first
@@ -274,13 +365,14 @@ static class CoreCheck
 
     /// <summary>The Series pad (045E:0B12, the fixture's and the real pad's
     /// ids) once it is online in PadForge's list and the Devices page has a
-    /// row for it.</summary>
-    static UserDevice FirstPadWithRow(MainViewModel vm)
+    /// row for it, at <paramref name="path"/> when that is given.</summary>
+    static UserDevice FirstPadWithRow(MainViewModel vm, string path)
     {
         var rows = vm.Devices.Devices.OfType<DeviceRowViewModel>().Select(r => r.InstanceGuid).ToHashSet();
         lock (SettingsManager.UserDevices.SyncRoot)
             foreach (var ud in SettingsManager.UserDevices.Items)
-                if (ud.IsOnline && ud.VendorId == 0x045E && ud.ProdId == 0x0B12 && rows.Contains(ud.InstanceGuid))
+                if (ud.IsOnline && ud.VendorId == 0x045E && ud.ProdId == 0x0B12 && rows.Contains(ud.InstanceGuid)
+                    && (path == null || ud.DevicePath == path))
                     return ud;
         return null;
     }
@@ -347,6 +439,15 @@ static class CoreCheck
     static int Finish(int code, InputService input = null)
     {
         if (input != null) Step("InputService.Stop", input.Stop);
+        if (s_bridge != null)
+        {
+            // The engine's stop disposes the controllers, and each port's
+            // detach plugs its device out, which ends the bridge.
+            var waited = Stopwatch.StartNew();
+            while (s_bridge.Unplugs < s_bridge.Plugs && waited.ElapsedMilliseconds < 10000) Thread.Sleep(50);
+            Console.WriteLine("BRIDGE after stop " + s_bridge.Summary() + (s_bridge.Unplugs < s_bridge.Plugs ? " STILL PLUGGED" : ""));
+            BoxModel.BoxGadget.ClearLeftovers();
+        }
         Console.WriteLine("MISSING LIBRARIES " + s_missing.Count);
         Console.WriteLine("EXCEPTION KINDS " + s_seen.Count);
         Console.WriteLine("EXIT " + code);
@@ -636,5 +737,73 @@ sealed class CheckGadget : BoxModel.IBoxGadget
             if (n <= 0) throw new SocketException((int)SocketError.ConnectionReset);
             b = b[n..];
         }
+    }
+}
+
+/// <summary>The board's real port (BoxModel.BoxGadget) with counts taken
+/// from its plugs and unplugs and from the bridge's own lines
+/// (usbip-gadget.c): each import, each start on the board's controller, each
+/// time the computer sets the configuration ("endpoints on"), each exit the
+/// script reports (gadget-run.sh), and each start again the port reports.
+/// Every line is printed.</summary>
+sealed class BridgeGadget : BoxModel.IBoxGadget
+{
+    readonly BoxModel.BoxGadget _inner;
+    readonly object _lock = new();
+    readonly StringBuilder _events = new();
+    public int Plugs, Unplugs, Imports, Starts, Configured, Exits, Restarts;
+    public string LastProfile;
+
+    public BridgeGadget(string script) => _inner = new BoxModel.BoxGadget(script, null, OnLine);
+
+    public int Ports => _inner.Ports;
+
+    /// <summary>P for each plug and U for each unplug, in order.</summary>
+    public string Events
+    {
+        get { lock (_lock) return _events.ToString(); }
+    }
+
+    public void Plug(int port, string socketPath, BoxModel.BoxDeviceInfo device)
+    {
+        lock (_lock)
+        {
+            _events.Append('P');
+            LastProfile = device.ProfileId;
+        }
+        Interlocked.Increment(ref Plugs);
+        Console.WriteLine("PLUG port " + port + " " + device + " at " + CoreCheck.Now());
+        _inner.Plug(port, socketPath, device);
+    }
+
+    public void Unplug(int port)
+    {
+        lock (_lock) _events.Append('U');
+        Interlocked.Increment(ref Unplugs);
+        Console.WriteLine("UNPLUG port " + port + " at " + CoreCheck.Now());
+        _inner.Unplug(port);
+        Console.WriteLine("UNPLUGGED port " + port + " at " + CoreCheck.Now());
+    }
+
+    public string Summary() => "plugs " + Plugs + " unplugs " + Unplugs + " imports " + Imports + " starts " + Starts
+        + " configured " + Configured + " exits " + Exits + " restarts " + Restarts + " events " + Events;
+
+    /// <summary>The bridge's lines start with the time in seconds, the
+    /// script's with "gadget-run:" and the port's with "box-gadget:", as the
+    /// Supervisor reads them (Supervisor.cs 381-392).</summary>
+    void OnLine(string line)
+    {
+        string text = line;
+        int space = line.IndexOf(' ');
+        if (space > 0 && double.TryParse(line.AsSpan(0, space), System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out _))
+            text = line[(space + 1)..];
+        if (text.StartsWith("imported ", StringComparison.Ordinal)) Interlocked.Increment(ref Imports);
+        else if (text.StartsWith("start: ", StringComparison.Ordinal)) Interlocked.Increment(ref Starts);
+        else if (text.StartsWith("endpoints on at ", StringComparison.Ordinal)) Interlocked.Increment(ref Configured);
+        else if (text.StartsWith("gadget-run: usbip-gadget exited", StringComparison.Ordinal)) Interlocked.Increment(ref Exits);
+        else if (text.StartsWith("box-gadget: ", StringComparison.Ordinal) && text.EndsWith("Starting it again.", StringComparison.Ordinal))
+            Interlocked.Increment(ref Restarts);
+        Console.WriteLine("BRIDGE " + line + " | at " + CoreCheck.Now());
     }
 }
