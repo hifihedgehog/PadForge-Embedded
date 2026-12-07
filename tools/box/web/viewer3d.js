@@ -10,6 +10,20 @@
 // BoxModel3D.create(canvas, key, { ready, failed }), which returns
 // { pose(p), resize(), dispose() }. Both callbacks come after create has
 // returned, and neither comes after dispose.
+//
+// pages/home.js also calls BoxModel3D.still(key, done, failed) for a
+// card's picture, as PadForge's Home draws a still of the model
+// (Models3D/ControllerStill.cs, Common/StagePictures.cs). The model is
+// drawn once, at rest and from where the camera starts, 1056 by 696 on a
+// canvas of its own, whose graphics context is let go at once. The still
+// is the piece of that drawing where the model is, made to fit 352 by 232.
+// done gets { url, width, height, cut }: the still as a PNG, its size in
+// pixels, and the piece it was cut from as parts of the drawing's width
+// and height, measured from the top left. A card that shows the model
+// moving draws it on a canvas of the drawing's shape and puts that piece
+// on the still's box, as LiveStage does (Controls/LiveStage.cs 152-172).
+// One still is drawn at a time, and a model's still is kept for the page
+// load. A still that fails is drawn again when it is next asked for.
 (function () {
     "use strict";
 
@@ -19,6 +33,11 @@
     var PITCH = 20 * Math.PI / 180;      // the camera starts this far above the face
     var TURN = 0.01;                     // radians one pixel of drag turns the model
     var FIT = 0.9;                       // the share of the bounding sphere the frame holds
+
+    // A still's drawing (ControllerStill.DrawWidth and DrawHeight) and the
+    // most room its picture is given (StagePictures.BoxWidth and BoxHeight).
+    var DRAW_W = 1056, DRAW_H = 696;
+    var BOX_W = 352, BOX_H = 232;
 
     function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, +v || 0)); }
 
@@ -271,6 +290,13 @@ void main() {
     // One view
 
     function create(canvas, key, callbacks) {
+        return open(canvas, key, callbacks, null);
+    }
+
+    // A still's view keeps the size its canvas was given, which stands in
+    // no page, and hands its first frame to capture while the drawing is
+    // still there: the context keeps no frame past the task that drew it.
+    function open(canvas, key, callbacks, capture) {
         var cb = callbacks || {};
         var state = "loading";   // loading, ready, failed or disposed
         var gl = null, lose = null, prog = null, uni = {};
@@ -324,11 +350,13 @@ void main() {
 
         function resize() {
             if (state === "failed" || state === "disposed") return;
-            var dpr = Math.min(window.devicePixelRatio || 1, 2);
-            var w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
-            if (w !== canvas.width || h !== canvas.height) {
-                canvas.width = w;
-                canvas.height = h;
+            if (!capture) {
+                var dpr = Math.min(window.devicePixelRatio || 1, 2);
+                var w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+                if (w !== canvas.width || h !== canvas.height) {
+                    canvas.width = w;
+                    canvas.height = h;
+                }
             }
             schedule();
         }
@@ -549,6 +577,7 @@ void main() {
                     fail("graphics error 0x" + err.toString(16));
                     return;
                 }
+                if (capture) capture(drawnBox(gl, w, h));
                 later(function () { if (state === "ready" && cb.ready) cb.ready(); });
             }
         }
@@ -600,5 +629,99 @@ void main() {
         return api;
     }
 
-    window.BoxModel3D = { supported: supported, create: create };
+    // Stills
+
+    // The box around every pixel of the frame that is not clear, as
+    // StagePictures.Drawn finds it (StagePictures.cs 377-395): alpha over
+    // 8. The context counts rows from the bottom and the box counts them
+    // from the top. Null when nothing is drawn.
+    function drawnBox(gl, w, h) {
+        var px = new Uint8Array(w * h * 4);
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        var left = w, right = -1, low = h, high = -1;
+        for (var y = 0; y < h; y++) {
+            var row = y * w * 4;
+            for (var x = 0; x < w; x++) {
+                if (px[row + x * 4 + 3] <= 8) continue;
+                if (x < left) left = x;
+                if (x > right) right = x;
+                if (y < low) low = y;
+                high = y;
+            }
+        }
+        if (right < 0) return null;
+        return { x: left, y: h - 1 - high, width: right - left + 1, height: high - low + 1 };
+    }
+
+    // The piece of the drawing the box holds, made no larger than the
+    // room a picture is given (StagePictures.Fit, StagePictures.cs
+    // 350-375), on a canvas of its own.
+    function cutOut(source, box) {
+        var scale = Math.min(1, BOX_W / box.width, BOX_H / box.height);
+        var out = document.createElement("canvas");
+        out.width = Math.max(1, Math.round(box.width * scale));
+        out.height = Math.max(1, Math.round(box.height * scale));
+        var ctx = out.getContext("2d");
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(source, box.x, box.y, box.width, box.height, 0, 0, out.width, out.height);
+        return out;
+    }
+
+    var stills = {};                  // model key to a promise of its still
+    var lastStill = Promise.resolve();
+
+    function still(key, done, failed) {
+        if (!stills[key]) {
+            var p = lastStill.then(function () { return makeStill(key); });
+            lastStill = p.catch(function () { });
+            stills[key] = p;
+            p.catch(function () { if (stills[key] === p) delete stills[key]; });
+        }
+        stills[key].then(function (s) {
+            if (done) done(s);
+        }, function (e) {
+            if (failed) failed(e && e.message ? e.message : String(e));
+        });
+    }
+
+    function makeStill(key) {
+        return new Promise(function (resolve, reject) {
+            if (!supported()) {
+                reject(new Error("this browser draws no 3D"));
+                return;
+            }
+            var canvas = document.createElement("canvas");
+            canvas.width = DRAW_W;
+            canvas.height = DRAW_H;
+            var view = open(canvas, key, {
+                failed: function (why) { reject(new Error(why)); }
+            }, function (box) {
+                var picture = null, error = null;
+                try {
+                    if (box) picture = cutOut(canvas, box);
+                    else error = new Error("the model drew nothing");
+                } catch (e) {
+                    error = e;
+                }
+                view.dispose();
+                if (error) {
+                    reject(error);
+                    return;
+                }
+                picture.toBlob(function (blob) {
+                    if (!blob) {
+                        reject(new Error("the still could not be kept"));
+                        return;
+                    }
+                    resolve({
+                        url: URL.createObjectURL(blob), width: picture.width, height: picture.height,
+                        cut: { x: box.x / DRAW_W, y: box.y / DRAW_H, width: box.width / DRAW_W, height: box.height / DRAW_H }
+                    });
+                }, "image/png");
+            });
+        });
+    }
+
+    window.BoxModel3D = { supported: supported, create: create, still: still, drawWidth: DRAW_W, drawHeight: DRAW_H };
 })();

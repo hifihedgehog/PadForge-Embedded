@@ -195,7 +195,9 @@
                 count: slots.length,
                 online: engine.OnlineDevices | 0
             },
-            slots: slots.map(function (s) { return slotView(s, true); }),
+            slots: slots.map(function (s) {
+                return slotView(s, true, artOfPreset(typeName(s.OutputType), presetOf(root, s.PadIndex | 0)));
+            }),
             showAdd: !!engine.ShowAddController,
             homeCards: engine.HomeCards == null ? HOME_CARDS.Auto : engine.HomeCards,
             offer: engine.HasHomeOffer ? { guid: engine.HomeOfferGuid, lead: engine.HomeOfferLead || "",
@@ -211,8 +213,9 @@
     }
 
     // A SlotSummary's members the cards show (DashboardViewModel.cs
-    // 2085-2607), copied out so the page never holds the graph's objects.
-    function slotView(s, can) {
+    // 2085-2607), copied out so the page never holds the graph's objects,
+    // and the art its picture is drawn from (artOfPreset).
+    function slotView(s, can, art) {
         var devices = (s.MappedDevices || []).filter(Boolean).map(deviceView);
         return {
             pad: s.PadIndex | 0,
@@ -234,8 +237,56 @@
             stages: (s.StageLedger || []).filter(Boolean).map(function (st) {
                 return { kind: st.Kind, hot: !!st.IsHot, summary: st.Summary || "" };
             }),
+            art: art || null,
             can: can
         };
+    }
+
+    // The preset a slot runs, as PadForge saves it (AppSettingsData
+    // .SlotProfileIds, SettingsService.cs 8234), which PictureOf is asked
+    // with as the pad's ProfileId (InputService.cs 4382-4386).
+    function presetOf(root, pad) {
+        var app = root && root.Settings && root.Settings.AppSettings;
+        var ids = app && app.SlotProfileIds;
+        return (ids && ids[pad]) || "";
+    }
+
+    // The 2D/3D choice of the pad page, one for every picture, as PadForge
+    // keeps one Use2DControllerView (PicturesAreStills, InputService.cs
+    // 4346-4350; pages/pad-mappings.js, its mode).
+    function pictureMode() {
+        try { return localStorage.getItem("padforge.mode") === "2d" ? "2d" : "3d"; } catch (e) { return "3d"; }
+    }
+
+    // The art a slot's picture is drawn from, by StagePictures.HasBody
+    // (Common/StagePictures.cs 15-29 and 128-135): an Xbox and a PlayStation
+    // controller always have a body, their family's oldest where the preset
+    // has no art of its own, which the box's Art gives as the Xbox 360 pad
+    // and the DualShock 4 (Box.cs 616-632). A Nintendo and an Extended
+    // controller have only art of their own, and the other types none. The
+    // box's catalog (BoxShell.profiles) names each preset's own art. While
+    // it has not come, the picture waits.
+    function artOfPreset(type, preset) {
+        if (type !== "Xbox" && type !== "PlayStation" && type !== "Nintendo" && type !== "Extended") return null;
+        var list = S.profiles || [];
+        if (!list.length) return { pending: true };
+        var entry = null;
+        for (var i = 0; i < list.length && !entry; i++) if (list[i] && list[i].id === preset) entry = list[i];
+        var layout = (entry && entry.layout) || null, model = (entry && entry.model) || null;
+        if (!layout && !model) {
+            if (type === "Xbox") layout = model = "xbox360";
+            else if (type === "PlayStation") layout = model = "ds4";
+            else return null;
+        }
+        return { layout: layout, model: model, mode: pictureMode() };
+    }
+
+    // The status's identity: the box gives the picture its pad page shows
+    // and the keys of that art, its own or its type's (Box.cs 239-254 and
+    // 616-632).
+    function artOfIdentity(id) {
+        if (!id || (id.view || "model") !== "model" || !(id.layout || id.model)) return null;
+        return { layout: id.layout || null, model: id.model || null, mode: pictureMode() };
     }
 
     // PadViewModel.MappedDeviceInfo (PadViewModel.cs 1225-1402).
@@ -298,7 +349,7 @@
             // start, which the page cannot do: none shows.
             hint: "",
             devices: devices, mapped: devices.length, connected: devices.length,
-            first: devices[0] || null, firstNote: "", stages: [], can: false
+            first: devices[0] || null, firstNote: "", stages: [], art: artOfIdentity(s.identity), can: false
         }] : [];
         return {
             source: "status",
@@ -369,6 +420,7 @@
 
     function draw(view) {
         var root = page.root;
+        drawGen++;
         root.textContent = "";
         page.rateEl = null;
         page.grid = null;
@@ -377,15 +429,18 @@
             var column = h("div", "page-column wide");
             column.appendChild(h("h1", "page-title home-title", W.Home_Title));
             root.appendChild(column);
-            return;
-        }
-        if (view.slots.length === 0) {
-            root.appendChild(drawFirstRun(view));
         } else {
-            root.appendChild(drawHome(view));
+            root.appendChild(view.slots.length ? drawHome(view) : drawFirstRun(view));
+            UI.upgrade(root);
+            if (view.slots.length) fitCards(view);
         }
-        UI.upgrade(root);
-        if (view.slots.length) fitCards(view);
+        sweepPictures(false);
+        // A model made while its card was being built had no room to
+        // measure. Its card stands on the page now. A picture whose room
+        // keeps its size through a redraw tells its observer nothing.
+        Object.keys(pictures).forEach(function (pad) {
+            if (pictures[pad].model) placeLive(pictures[pad]);
+        });
     }
 
     // FirstRunPanel (475-573).
@@ -679,6 +734,326 @@
     window.addEventListener("blur", function () { still(page.hover); });
     window.addEventListener("focus", function () { if (page.hover && page.hover.isConnected) slide(page.hover); });
 
+    // The picture on a card's stage (HomePage.xaml 220-330, 1105-1123 and
+    // 1280-1297; DashboardViewModel.cs 2332-2530; InputService.cs
+    // 4346-4388): what the controller's own page shows for its preset. That
+    // is the model while the page shows the 3D view, and the 2D art while it
+    // shows the 2D view, by the pad page's own choice (pad-mappings.js,
+    // View.prototype.show): the model where it draws and the 2D view is
+    // not chosen or there is no 2D art, else the 2D art. A model that
+    // cannot be drawn leaves the 2D art, and a controller with neither
+    // shows its type's symbol.
+    //
+    // A model's picture is its still (BoxModel3D.still, after
+    // ControllerStill and StagePictures.MakeStill), which holds no graphics
+    // context. While the controller forges, the model itself stands in the
+    // still's place and moves (CardLiveStage, HomePage.xaml 269-289): only a
+    // forging card holds a context. The still shows until the model has
+    // drawn, and again if the model is lost.
+    //
+    // A picture outlives its card's redraws: the cards are drawn again on
+    // every change, twice under Auto, and a model must load once and leave
+    // no graphics context behind. Each draw claims the pictures it shows and
+    // lets the others go.
+    //
+    // Which art a card shows is worked out here from the preset and the
+    // box's catalog, in place of the SlotSummary members the box does not
+    // send yet (HasPicture and the art's keys).
+
+    var pictures = {};                  // pad index to the picture on its card
+    var noModel = {}, noLayout = {};    // art that would not draw this page load
+    var layouts = {};                   // the layouts the box served, by key
+    var drawGen = 0;
+    var REST = { lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0, lit: [] };
+
+    function can3D() { return !!(window.BoxModel3D && BoxModel3D.supported()); }
+
+    // Never a drawing without a layout key: the box answers a missing or
+    // unknown one with the Xbox 360 pad's (pad-mappings.js,
+    // View.prototype.show).
+    function pictureChoice(art) {
+        if (!art) return null;
+        if (art.pending) return { kind: "wait", key: "" };
+        var has2D = !!art.layout && !noLayout[art.layout];
+        var has3D = !!art.model && !noModel[art.model] && can3D();
+        if (has3D && (art.mode !== "2d" || !has2D)) return { kind: "3d", key: art.model };
+        if (has2D) return { kind: "2d", key: art.layout };
+        return null;
+    }
+
+    function pictureFor(slot) {
+        var choice = pictureChoice(slot.art);
+        if (!choice) return null;
+        var id = choice.kind + "|" + choice.key;
+        var rec = pictures[slot.pad];
+        if (rec && rec.id !== id) { dropPicture(rec); rec = null; }
+        if (!rec) rec = pictures[slot.pad] = makePicture(slot.pad, choice, id);
+        rec.gen = drawGen;
+        rec.forging = slot.heat === "Forging";
+        // Nothing reads a controller that does not forge (HomePage.xaml
+        // 311-315), so its picture stands at rest.
+        if (!rec.forging) setPose(rec, REST);
+        live(rec);
+        return rec;
+    }
+
+    function makePicture(pad, choice, id) {
+        var rec = { id: id, pad: pad, kind: choice.kind, key: choice.key, el: h("div", "home-picture-art"),
+            still: null, img: null, model: null, clip: null, canvas: null, liveLost: false, forging: false,
+            art: null, drawing: null, scale: 1, pose: REST, shown: false, room: null, observer: null, dropped: false, gen: drawGen };
+        // Hidden until it is drawn, so it never shows half made.
+        rec.el.style.visibility = "hidden";
+        if (choice.kind === "3d") {
+            rec.img = h("img", "home-still");
+            rec.img.alt = "";
+            rec.img.draggable = false;
+            rec.el.appendChild(rec.img);
+            BoxModel3D.still(choice.key, function (s) {
+                if (rec.dropped) return;
+                rec.still = s;
+                rec.img.src = s.url;
+                var decoded = rec.img.decode ? rec.img.decode().catch(function () { }) : Promise.resolve();
+                decoded.then(function () {
+                    if (rec.dropped) return;
+                    arrive(rec);
+                    live(rec);
+                });
+            }, function () {
+                if (rec.dropped) return;
+                noModel[choice.key] = true;
+                redraw();
+            });
+        } else if (choice.kind === "2d") {
+            rec.el.classList.add("flat");
+            rec.art = h("div");
+            rec.el.appendChild(rec.art);
+            withLayout(choice.key, function (layout) {
+                if (rec.dropped) return;
+                rec.drawing = PadForgeLayoutView.draw(rec.art, layout);
+                fit2D(rec);
+                var waits = Array.prototype.map.call(rec.art.querySelectorAll("img"), function (img) {
+                    return img.decode ? img.decode().catch(function () { }) : null;
+                });
+                Promise.all(waits).then(function () { if (!rec.dropped) arrive(rec); });
+            }, function () {
+                if (rec.dropped) return;
+                noLayout[choice.key] = true;
+                redraw();
+            });
+        }
+        // The model and the drawing follow their box's size, as the pad
+        // page's pictures do (pad-mappings.js, View and its refit). The
+        // still is an image that fits its box itself.
+        if (window.ResizeObserver && choice.kind !== "wait") {
+            rec.observer = new ResizeObserver(function () {
+                if (rec.dropped) return;
+                if (rec.model) placeLive(rec);
+                else if (rec.drawing) fit2D(rec);
+            });
+            rec.observer.observe(rec.el);
+        }
+        return rec;
+    }
+
+    // The model in the still's place while the controller forges
+    // (ShowsLiveModel, DashboardViewModel.cs 2447-2473): once the still is
+    // made, where the page draws 3D. A model that is lost leaves the still
+    // for as long as the card keeps this picture, since another context in
+    // its place could cost a card its own.
+    function live(rec) {
+        var wants = rec.kind === "3d" && rec.forging && !!rec.still && !rec.liveLost && !rec.dropped && can3D();
+        if (!wants) {
+            dropLive(rec);
+            return;
+        }
+        if (rec.model) return;
+        rec.clip = h("div", "home-live");
+        rec.clip.style.visibility = "hidden";
+        rec.canvas = h("canvas");
+        rec.clip.appendChild(rec.canvas);
+        rec.el.appendChild(rec.clip);
+        var model = BoxModel3D.create(rec.canvas, rec.key, {
+            ready: function () {
+                if (rec.model !== model) return;
+                rec.clip.style.visibility = "";
+                rec.el.classList.add("moving");
+            },
+            failed: function () {
+                if (rec.model !== model) return;
+                rec.liveLost = true;
+                dropLive(rec);
+            }
+        });
+        rec.model = model;
+        model.pose(rec.pose);
+        placeLive(rec);
+    }
+
+    function dropLive(rec) {
+        if (!rec.model) return;
+        rec.model.dispose();
+        rec.model = null;
+        if (rec.clip && rec.clip.parentNode) rec.clip.parentNode.removeChild(rec.clip);
+        rec.clip = rec.canvas = null;
+        rec.el.classList.remove("moving");
+    }
+
+    // LiveStage.ArrangeOverride (Controls/LiveStage.cs 152-172): the
+    // still's box in the room, as an image fit whole and centered takes it
+    // (HeldGlow.PictureBox, HeldGlow.cs 59-68), and the model's whole
+    // drawing at the size that puts the piece the still was cut from on
+    // that box, clipped to it. The canvas has the drawing's shape before
+    // the model first draws, since the model is framed by its canvas's
+    // shape. A room with no size yet leaves the canvas with none, and the
+    // model waits to draw.
+    function placeLive(rec) {
+        var s = rec.still, rw = rec.el.clientWidth, rh = rec.el.clientHeight;
+        if (!s || !rec.clip) return;
+        var box = pictureBox(rw, rh, s.width, s.height);
+        var width = box ? box.w / s.cut.width : 0;
+        var height = width * BoxModel3D.drawHeight / BoxModel3D.drawWidth;
+        var c = rec.clip.style, k = rec.canvas.style;
+        c.left = (box ? box.x : 0) + "px";
+        c.top = (box ? box.y : 0) + "px";
+        c.width = (box ? box.w : 0) + "px";
+        c.height = (box ? box.h : 0) + "px";
+        k.left = -s.cut.x * width + "px";
+        k.top = -s.cut.y * height + "px";
+        k.width = width + "px";
+        k.height = height + "px";
+        rec.model.resize();
+    }
+
+    function pictureBox(rw, rh, pw, ph) {
+        if (!(rw > 0) || !(rh > 0) || !(pw > 0) || !(ph > 0)) return null;
+        var scale = Math.min(rw / pw, rh / ph), w = pw * scale, hh = ph * scale;
+        return { x: (rw - w) / 2, y: (rh - hh) / 2, w: w, h: hh };
+    }
+
+    function withLayout(key, done, failed) {
+        if (layouts[key]) { done(layouts[key]); return; }
+        PadForgeLayoutView.fetchLayout(key, "", function (layout) { layouts[key] = layout; done(layout); }, failed);
+    }
+
+    function fit2D(rec) {
+        var w = rec.el.clientWidth, hgt = rec.el.clientHeight;
+        if (!rec.drawing || w <= 0 || hgt <= 0) return;
+        rec.scale = PadForgeLayoutView.fit(rec.art, rec.drawing.layout, w, hgt);
+        applyDrawing(rec.drawing, rec.scale, rec.pose);
+    }
+
+    // Appear (Controls/Appear.cs): when a card's picture first arrives, the
+    // picture's box rises from clear to its own opacity over 200 ms on
+    // QuadraticEase's ease out, which is the curve cubic-bezier(1/3, 2/3,
+    // 2/3, 1). Not with motion reduced. PadForge keeps a picture once made,
+    // so one that comes back when the card is drawn anew, or when Home shows
+    // again, does not fade.
+    var arrived = {};
+
+    function arrive(rec) {
+        if (rec.shown) return;
+        rec.shown = true;
+        rec.el.style.visibility = "";
+        var room = rec.room, key = rec.pad + "|" + rec.id, again = arrived[key];
+        arrived[key] = true;
+        if (!again && room && room.isConnected && room.animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+            room.animate([{ opacity: 0 }], { duration: 200, easing: "cubic-bezier(0.3333, 0.6667, 0.6667, 1)" });
+    }
+
+    function setPose(rec, p) {
+        if (rec.pose === p) return;
+        rec.pose = p;
+        if (rec.model) rec.model.pose(p);
+        else if (rec.drawing) applyDrawing(rec.drawing, rec.scale, p);
+    }
+
+    function dropPicture(rec) {
+        rec.dropped = true;
+        if (rec.observer) rec.observer.disconnect();
+        dropLive(rec);
+        if (rec.el.parentNode) rec.el.parentNode.removeChild(rec.el);
+        if (pictures[rec.pad] === rec) delete pictures[rec.pad];
+    }
+
+    function sweepPictures(all) {
+        Object.keys(pictures).forEach(function (pad) {
+            var rec = pictures[pad];
+            if (all || rec.gen !== drawGen) dropPicture(rec);
+        });
+    }
+
+    function redraw() {
+        page.dirty = true;
+        if (page.root && !page.root.hidden) refresh();
+    }
+
+    // The pad page's 2D pose (pages/pad-mappings.js, applyDrawing, after
+    // PadForge's display_client.js): the press art lights, a trigger fills
+    // from the top with its pull, and a stick cap moves its layout's travel,
+    // up positive on the wire. A copy until the shared controls carry it.
+    function applyDrawing(d, scale, s) {
+        var lit = {};
+        (s.lit || []).forEach(function (t) { lit[t] = true; });
+        var overlays = d.overlays;
+        Object.keys(overlays).forEach(function (target) {
+            var img = overlays[target];
+            if (img.classList.contains("pf-press")) img.classList.toggle("active", !!lit[target]);
+        });
+        fill(overlays.LeftTrigger, s.lt);
+        fill(overlays.RightTrigger, s.rt);
+        var travel = d.layout.stickMaxTravel * scale;
+        move(overlays.LeftThumbRing, s.lx, s.ly, travel);
+        move(overlays.LeftThumbButton, s.lx, s.ly, travel);
+        move(overlays.RightThumbRing, s.rx, s.ry, travel);
+        move(overlays.RightThumbButton, s.rx, s.ry, travel);
+    }
+
+    function fill(img, fraction) {
+        if (!img || !img.classList.contains("pf-trigger")) return;
+        img.style.clipPath = "inset(" + ((1 - Math.max(0, Math.min(1, +fraction || 0))) * 100) + "% 0 0 0)";
+    }
+
+    function move(img, x, y, travel) {
+        if (!img) return;
+        img.style.transform = "translate(" + ((x || 0) * travel) + "px, " + (-(y || 0) * travel) + "px)";
+    }
+
+    // MakeGray (StagePictures.cs 397-421) takes each pixel's brightness by
+    // the television weights in 256ths: 77 red, 150 green, 29 blue. The
+    // card lays that gray copy under the picture's own colors at 0.1 at
+    // rest and 0.6 while waiting (HomePage.xaml 238-267). Where the picture
+    // is opaque the two make one mix, the colors at that share and the gray
+    // at the rest, which one color matrix gives in sRGB as WPF mixes them.
+    function grayFilters() {
+        if (document.getElementById("home-gray-cold")) return;
+        var NS = "http://www.w3.org/2000/svg";
+        var svg = document.createElementNS(NS, "svg");
+        svg.setAttribute("width", "0");
+        svg.setAttribute("height", "0");
+        svg.setAttribute("aria-hidden", "true");
+        svg.style.position = "absolute";
+        [["home-gray-cold", 0.1], ["home-gray-wait", 0.6]].forEach(function (f) {
+            var filter = document.createElementNS(NS, "filter");
+            filter.setAttribute("id", f[0]);
+            filter.setAttribute("color-interpolation-filters", "sRGB");
+            var matrix = document.createElementNS(NS, "feColorMatrix");
+            matrix.setAttribute("type", "matrix");
+            matrix.setAttribute("values", grayMix(f[1]));
+            filter.appendChild(matrix);
+            svg.appendChild(filter);
+        });
+        document.body.appendChild(svg);
+    }
+
+    function grayMix(color) {
+        var weights = [77 / 256, 150 / 256, 29 / 256], rows = [];
+        for (var r = 0; r < 3; r++) {
+            rows.push(weights.map(function (w, c) { return ((1 - color) * w + (c === r ? color : 0)).toFixed(5); }).join(" ") + " 0 0");
+        }
+        rows.push("0 0 0 1 0");
+        return rows.join(" ");
+    }
+
     // The stage: the picture, or the type's symbol while there is none. It
     // opens the controller's page for the keyboard and a screen reader, as
     // a click anywhere on the card does for the pointer.
@@ -692,9 +1067,20 @@
         });
         st.appendChild(h("div", "home-stage-floor"));
         st.appendChild(h("div", "home-stage-cool"));
-        var sym = h("div", "home-stage-symbol");
-        sym.appendChild(Icons.type(TYPE_KEYS[slot.type], size));
-        st.appendChild(sym);
+        // The picture's box holds the picture, or the symbol where there is
+        // none to come (HasPicture). While a picture is coming it is empty.
+        var room = h("div", "home-picture");
+        var rec = pictureFor(slot);
+        if (rec) {
+            grayFilters();
+            rec.room = room;
+            room.appendChild(rec.el);
+        } else {
+            var sym = h("div", "home-stage-symbol");
+            sym.appendChild(Icons.type(TYPE_KEYS[slot.type], size));
+            room.appendChild(sym);
+        }
+        st.appendChild(room);
         return st;
     }
 
@@ -793,15 +1179,18 @@
     // The stage chips (StageChipTemplate). The stick and the trigger are
     // PadForge's Zacksly shapes. Gyro and lighting take PadForge's own line
     // icons of the controller page's Motion and Lights sections, which the
-    // PadForge font's glyphs name. Touchpad and audio have no drawing on the
-    // page yet and show no chip.
+    // PadForge font's glyphs name. Touchpad and audio take the Fluent icons
+    // that stand in for their Segoe MDL2 Assets glyphs, EFA5 and E767
+    // (InputService.cs 4698-4705).
     function chips(slot) {
         var row = h("div", "home-chips");
         slot.stages.forEach(function (st) {
             var icon = st.kind === "Sticks" ? Icons.shape(Icons.STICK, 14)
                 : st.kind === "Triggers" ? Icons.shape(TRIGGER, 14)
                 : st.kind === "Gyro" ? line("sectionMotion", 14, 1.8)
-                : st.kind === "Lighting" ? line("sectionLights", 14, 1.8) : null;
+                : st.kind === "Lighting" ? line("sectionLights", 14, 1.8)
+                : st.kind === "Touchpad" ? UI.symbol("Tablet24", 14)
+                : st.kind === "Audio" ? UI.symbol("Speaker224", 14) : null;
             if (!icon) return;
             var chip = h("span", "home-chip" + (st.hot ? " hot" : ""));
             if (st.summary) chip.title = st.summary;
@@ -964,7 +1353,15 @@
         page.grid.appendChild(insert);
         card.classList.add("dragging");
         page.drag = { card: card, pad: slot.pad, type: slot.type, pos: pos, ghost: ghost, insert: insert,
-            grab: { x: start.x - r.left, y: start.y - r.top }, swap: -1, drop: -1 };
+            grab: { x: start.x - r.left, y: start.y - r.top }, swap: -1, drop: -1, picture: null };
+        // A copied canvas is blank: the picture itself rides in the copy
+        // and goes back to its card at the drop.
+        var rec = pictures[slot.pad], copy = ghost.querySelector(".home-picture");
+        if (rec && rec.room && copy) {
+            copy.textContent = "";
+            copy.appendChild(rec.el);
+            page.drag.picture = rec;
+        }
         return true;
     }
 
@@ -1028,6 +1425,7 @@
     function endDrag(cancel) {
         var d = page.drag;
         page.drag = null;
+        if (d.picture && !d.picture.dropped && d.picture.room) d.picture.room.appendChild(d.picture.el);
         d.ghost.remove();
         d.insert.remove();
         d.card.classList.remove("dragging");
@@ -1102,6 +1500,16 @@
     if (window.padforge && padforge.model && padforge.model.onGraph) padforge.model.onGraph(follow);
     S.on("status", function () { schedule(false); });
     S.on("link", function () { schedule(false); });
+    S.on("profiles", function () { schedule(false); });
+
+    // The box's one controller, as the host reads it, moves its card's
+    // picture while it forges (StagePose, DashboardViewModel.cs 2475-2526).
+    // The graph carries no pose yet, so a card drawn from it stands at rest.
+    S.on("output", function (m) {
+        var view = page.view, rec = pictures[0];
+        if (!page.root || page.root.hidden || !view || view.source !== "status" || !rec || rec.dropped) return;
+        if (view.slots[0] && view.slots[0].heat === "Forging") setPose(rec, m);
+    });
 
     S.page("home", {
         build: function (root) {
@@ -1112,6 +1520,10 @@
         show: function () {
             page.dirty = true;
             refresh();
+        },
+        // The pictures let their models go while another page shows.
+        hide: function () {
+            sweepPictures(true);
         }
     });
 })();
