@@ -57,6 +57,7 @@ using System.Globalization;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using BoxModel;
 using HIDMaestro;
 
@@ -136,6 +137,9 @@ static class EngineCheck
         var entry = Catalog.Find(ProfileId) ?? throw new InvalidOperationException($"no profile '{ProfileId}' in the catalog");
         using var identity = new OfflineController(entry.Profile);
         using var reference = new OfflineController(entry.Profile);
+        // The page's poses as the box sends them (Box.InputPose and
+        // Box.OutputPose's engine branch), with the identity's button probe.
+        using var probe = Box.Probe.Open(entry, s => Line("probe: " + s));
         Line($"identity {ProfileId}: form {identity.Form}, HID interface {identity.Descriptors.HasHidInterface}, "
              + $"own report {identity.OwnReportSize} bytes");
         var route = new Route(reference.HmProfile);
@@ -264,6 +268,24 @@ static class EngineCheck
             Report Last()
             {
                 lock (reports) return reports[^1];
+            }
+            JsonObject? EngineOutputPose()
+            {
+                var frameBytes = new byte[EngineWire.MaxSize];
+                if (!port.TryOutput(out var engineOutput, frameBytes, out int frameLength)) return null;
+                return Box.EnginePose(engineOutput,
+                    probe?.HidOfFrame(frameBytes.AsSpan(0, frameLength)) ?? Array.Empty<int>());
+            }
+            JsonObject InputPoseNow()
+            {
+                var r = (PadReading)Volatile.Read(ref reading);
+                var input = new PadInput
+                {
+                    LeftX = r.LeftX, LeftY = r.LeftY, RightX = r.RightX, RightY = r.RightY,
+                    LeftTrigger = r.LeftTrigger, RightTrigger = r.RightTrigger, Buttons = r.Buttons, Touchpads = r.Touchpads,
+                };
+                return Box.InputPose(new PadReader.State(new PadReader.PadInfo(r.Name, r.Vendor, r.Product, Sdl.TypeXboxOne),
+                    input, r.Sequence, 0, 0, 0, 0, 0));
             }
             int Count()
             {
@@ -411,6 +433,33 @@ static class EngineCheck
                     Check(finalInTime, $"{name}: the final value reaches the frames within {SetToFrameLimitMs} ms of the last set");
                 }
                 Check(flaps == 0, $"{name}: every frame from the first with the final value on carries it");
+
+                // The page's poses at the phase's end: the output pose from
+                // the engine's combined output (Box.OutputPose), the input
+                // pose from the reading (Box.InputPose). With the dead zones
+                // at 30 the output pose reads both sticks centered and the
+                // input pose the reading at rest. At 0 the two agree.
+                if (name is "dz30" or "dz0")
+                {
+                    var outPose = EngineOutputPose();
+                    var inPose = InputPoseNow();
+                    string Sticks(JsonObject? o) => o == null ? "none"
+                        : string.Join(" ", new[] { "lx", "ly", "rx", "ry" }.Select(k => $"{k} {o[k]}"));
+                    Line($"POSES {name}: output {Sticks(outPose)}, input {Sticks(inPose)}");
+                    bool restIn = inPose["lx"]!.GetValue<double>() == Math.Round(RestLx / 32767.0, 3)
+                        && inPose["ly"]!.GetValue<double>() == Math.Round(-RestLy / 32767.0, 3)
+                        && inPose["rx"]!.GetValue<double>() == Math.Round(RestRx / 32767.0, 3)
+                        && inPose["ry"]!.GetValue<double>() == Math.Round(-RestRy / 32767.0, 3);
+                    bool outOk = outPose != null && (name == "dz30"
+                        ? new[] { "lx", "ly", "rx", "ry" }.All(k => outPose[k]!.GetValue<double>() == 0)
+                        : new[] { "lx", "ly", "rx", "ry" }.All(k => Math.Abs(outPose[k]!.GetValue<double>() - inPose[k]!.GetValue<double>()) <= 0.001));
+                    Check(restIn && outOk, name == "dz30"
+                        ? "dz30: the output pose reads both sticks centered, the input pose the reading at rest"
+                        : "dz0: the output pose reads the reading's sticks, within the pass's rounding");
+                    var keys = outPose == null ? "" : string.Join(",", outPose.Select(kv => kv.Key).OrderBy(k => k, StringComparer.Ordinal));
+                    Check(keys == "hid,lit,lt,lx,ly,rt,rx,ry,type",
+                        $"{name}: the engine's output pose has the route's members ({keys})");
+                }
             }
 
             // A stick at rest inside its dead zone leaves Step 3 centered, 0
@@ -716,6 +765,27 @@ static class EngineCheck
                             + $"buttons {pressed:x4}; frame {frame.SticksText}, {frame.ButtonsText}"));
                         Check(sticksMatch && triggersMatch && pressed == frame.Buttons,
                             $"picture {pose.Name}: the picture reads what the frame carries");
+                        // The output pose's held descriptor buttons come from
+                        // the engine's frame. With the default rows they are
+                        // the route's for the same reading.
+                        var outPose = EngineOutputPose();
+                        var r = (PadReading)Volatile.Read(ref reading);
+                        var routeHid = probe?.Hid(new PadInput
+                        {
+                            LeftX = r.LeftX, LeftY = r.LeftY, RightX = r.RightX, RightY = r.RightY,
+                            LeftTrigger = r.LeftTrigger, RightTrigger = r.RightTrigger, Buttons = r.Buttons,
+                            Touchpads = r.Touchpads, XboxMisc1 = true,
+                        }) ?? Array.Empty<int>();
+                        string engineHid = outPose?["hid"]?.ToJsonString() ?? "none";
+                        string lit = outPose?["lit"]?.ToJsonString() ?? "none";
+                        Line($"POSES picture {pose.Name}: output lit {lit} hid {engineHid}, the route's hid [{string.Join(",", routeHid)}]");
+                        // An identity with no HID interface has no probe
+                        // (Box.Probe.Open), and the host reads no descriptor
+                        // button from either.
+                        Check(outPose != null && engineHid == "[" + string.Join(",", routeHid) + "]" && (probe == null || routeHid.Length > 0),
+                            probe == null
+                                ? $"picture {pose.Name}: the identity has no HID interface, so neither pose reads a descriptor button"
+                                : $"picture {pose.Name}: the output pose's descriptor buttons come from the engine's frame and match the route's");
                     }
                     SetSticks(RestLx, RestLy, RestRx, RestRy);
                     SetReading(0, 0, 0);

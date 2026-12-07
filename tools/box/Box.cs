@@ -751,6 +751,9 @@ sealed class Box
         PadInput _last;
         bool _haveLast, _disposed;
         int[] _hid = Array.Empty<int>();
+        BoxModel.IdentityFeed? _feed;
+        byte[]? _lastEngineFrame;
+        int[] _engineHid = Array.Empty<int>();
 
         Probe(OfflineController oc, Route route)
         {
@@ -805,6 +808,13 @@ sealed class Box
         List<int>? Read(in PadInput p)
         {
             _route.Submit(_oc.Controller, p, frozen: true);
+            return Decode();
+        }
+
+        /// <summary>The descriptor buttons held in the frame the controller
+        /// holds now. Called under the lock.</summary>
+        List<int>? Decode()
+        {
             int n = _oc.ReadFrame(_frame, out bool extended);
             if (n <= 0) return null;
             var at = Encode.DescriptorBits(_oc.Builder, extended ? "extended" : "report", _frame.AsSpan(0, n));
@@ -814,6 +824,34 @@ sealed class Box
                 if (bit >> 3 < n && (_frame[bit >> 3] & (1 << (bit & 7))) != 0) held.Add(button + 1);
             held.Sort();
             return held;
+        }
+
+        /// <summary>The descriptor buttons the host reads held in a frame of
+        /// the engine's (BoxModel.EngineWire), counted from 1: the frame
+        /// handed to this controller as the identity hands each to its own
+        /// (BoxModel.IdentityFeed, Identity.cs 273-288), then read as Read
+        /// reads a route's frame. A profile whose frames go out on a lane of
+        /// their own reads none, since the lane hands the frame over later.</summary>
+        public int[] HidOfFrame(ReadOnlySpan<byte> datagram)
+        {
+            lock (s_lock)
+            {
+                if (_disposed || datagram.IsEmpty) return Array.Empty<int>();
+                if (_lastEngineFrame != null && datagram.SequenceEqual(_lastEngineFrame)) return _engineHid;
+                _lastEngineFrame = datagram.ToArray();
+                try
+                {
+                    _feed ??= new BoxModel.IdentityFeed(_oc.Controller, _oc.HmProfile);
+                    _engineHid = _feed.Lane == "none" && _feed.Take(datagram)
+                        ? Decode()?.ToArray() ?? Array.Empty<int>()
+                        : Array.Empty<int>();
+                }
+                catch (Exception)
+                {
+                    _engineHid = Array.Empty<int>();
+                }
+                return _engineHid;
+            }
         }
 
         public int[] Hid(in PadInput p)
@@ -839,6 +877,7 @@ sealed class Box
             {
                 if (_disposed) return;
                 _disposed = true;
+                _feed?.Dispose();
                 _oc.Dispose();
             }
         }
@@ -857,7 +896,7 @@ sealed class Box
     /// <summary>The controller plugged in, as its own drawing names its
     /// controls. SDL reports face buttons by position, and a Nintendo
     /// drawing names them by label, so there south is B.</summary>
-    static JsonObject InputPose(in PadReader.State st)
+    internal static JsonObject InputPose(in PadReader.State st)
     {
         var p = st.Reading;
         var lit = new JsonArray();
@@ -875,30 +914,62 @@ sealed class Box
             Pull(p.LeftTrigger), Pull(p.RightTrigger));
     }
 
-    /// <summary>The controller the host sees: the targets the route presses
-    /// on the identity (Route.Lit), the sticks and triggers it carries
-    /// (Route.Analog), and the descriptor buttons the host reads as held,
-    /// counted from 1 as a host's button list counts them (Probe).</summary>
+    /// <summary>The controller the host sees, from whichever serves the slot,
+    /// as the reader's frames come (Reader.cs 279-304). While PadForge's pass
+    /// serves it (BoxModel.EnginePort.Served): the slot's combined output,
+    /// as PadForge's Home stage takes its pose from the pad's output state
+    /// (DashboardViewModel.PoseOf, DashboardViewModel.cs 2485-2495, from the
+    /// members PadViewModel.UpdateFromEngineState fills, PadViewModel.cs
+    /// 9133-9163), and the descriptor buttons the host reads in the engine's
+    /// last frame (Probe.HidOfFrame). While the route serves it: the targets
+    /// the route presses on the identity (Route.Lit), the sticks and triggers
+    /// it carries (Route.Analog), and the descriptor buttons the host reads as
+    /// held (Probe.Hid). The buttons are counted from 1 as a host's button list
+    /// counts them. The engine serves only the slot's preset, which has no raw
+    /// surface, so "raw" comes with the route's alone.</summary>
     JsonObject OutputPose(in PadReader.State st)
     {
         var p = st.Reading;
-        var lit = new JsonArray();
-        var hid = new JsonArray();
         var showing = _showing;
-        double lx = 0, ly = 0, rx = 0, ry = 0, lt = 0, rt = 0;
-        if (showing != null)
+        JsonObject o;
+        Span<byte> frame = stackalloc byte[BoxModel.EngineWire.MaxSize];
+        if (showing != null && st.Pad != null && _port != null && _port.TryOutput(out var engine, frame, out int length))
         {
-            foreach (var t in showing.Route.Lit(p)) lit.Add(t);
-            (lx, ly, rx, ry, lt, rt) = showing.Route.Analog(p);
-            if (showing.Probe is { } probe)
-                foreach (int n in probe.Hid(p)) hid.Add(n);
+            o = EnginePose(engine, showing.Probe?.HidOfFrame(frame[..length]) ?? Array.Empty<int>());
         }
-        var o = Pose("output", lit, lx, ly, rx, ry, lt, rt);
-        o["hid"] = hid;
-        if (showing is { Route.HasRawSurface: true })
-            o["raw"] = Raw(showing.Route, p);
+        else
+        {
+            var lit = new JsonArray();
+            var hid = new JsonArray();
+            double lx = 0, ly = 0, rx = 0, ry = 0, lt = 0, rt = 0;
+            if (showing != null)
+            {
+                foreach (var t in showing.Route.Lit(p)) lit.Add(t);
+                (lx, ly, rx, ry, lt, rt) = showing.Route.Analog(p);
+                if (showing.Probe is { } probe)
+                    foreach (int n in probe.Hid(p)) hid.Add(n);
+            }
+            o = Pose("output", lit, lx, ly, rx, ry, lt, rt);
+            o["hid"] = hid;
+            if (showing is { Route.HasRawSurface: true })
+                o["raw"] = Raw(showing.Route, p);
+        }
         o["motors"] = new JsonArray(Round(st.Large / 65535.0), Round(st.Small / 65535.0),
             Round(st.LeftTrigger / 65535.0), Round(st.RightTrigger / 65535.0));
+        return o;
+    }
+
+    /// <summary>The output pose from the engine's output (BoxModel.
+    /// EngineOutput), in the same members as the route's: the roles held,
+    /// the sticks and triggers, and the descriptor buttons held.</summary>
+    internal static JsonObject EnginePose(BoxModel.EngineOutput engine, int[] hid)
+    {
+        var lit = new JsonArray();
+        foreach (var t in engine.Lit) lit.Add(t);
+        var o = Pose("output", lit, engine.Lx, engine.Ly, engine.Rx, engine.Ry, engine.Lt, engine.Rt);
+        var held = new JsonArray();
+        foreach (int n in hid) held.Add(n);
+        o["hid"] = held;
         return o;
     }
 

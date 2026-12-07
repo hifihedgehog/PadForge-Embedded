@@ -126,6 +126,14 @@ public sealed class BoxEngine : IDisposable
     /// how Step 5 handed the frame over.</summary>
     public string Pass() => _im.BoxPass(Slot.Index, _vc);
 
+    /// <summary>The slot's combined output, for the page's output pose
+    /// (EngineOutput).</summary>
+    internal EngineOutput Output() => EngineOutput.Of(_im.CombinedOutputStates[Slot.Index]);
+
+    /// <summary>The last frame the engine sent the identity, copied into
+    /// <paramref name="into"/>, and its length, or 0.</summary>
+    internal int CopyLastFrame(Span<byte> into) => _target.CopyLast(into);
+
     /// <summary>Disconnects the virtual controller, which stops its lane
     /// (HMaestroVirtualController.cs 664-875), and frees the
     /// context.</summary>
@@ -133,6 +141,53 @@ public sealed class BoxEngine : IDisposable
     {
         _vc.Dispose();
         _ctx.Dispose();
+    }
+}
+
+/// <summary>What the slot's combined output holds, as PadForge's pad carries
+/// it for the Home stage's model and the picture: the held roles
+/// (PadViewModel.UpdateFromEngineState, PadViewModel.cs 9133-9153), the
+/// sticks' raw axes (9160-9163) and the triggers' pull (9157-9158), which
+/// DashboardViewModel.PoseOf reads into the stage's pose (2485-2495). The
+/// sticks are given as the page's pose has them, -1 to 1 with up positive,
+/// as the Gamepad's are (WriteBipolarAxisTarget,
+/// InputManager.Step3.MappingSetEval.cs 5922-5934), and the triggers 0 to
+/// 1. The box's Xbox slot's picture does not ride a raw surface, so every
+/// role is the gamepad's (PadViewModel.cs 9117-9131).</summary>
+public sealed record EngineOutput(double Lx, double Ly, double Rx, double Ry, double Lt, double Rt,
+    IReadOnlyList<string> Lit)
+{
+    internal static EngineOutput Of(in Gamepad gp)
+    {
+        static double Stick(short v) => Math.Clamp(v / 32767.0, -1.0, 1.0);
+        var lit = new List<string>();
+        void Role(bool on, string name)
+        {
+            if (on) lit.Add(name);
+        }
+        Role(gp.IsButtonPressed(Gamepad.A), "ButtonA");
+        Role(gp.IsButtonPressed(Gamepad.B), "ButtonB");
+        Role(gp.IsButtonPressed(Gamepad.X), "ButtonX");
+        Role(gp.IsButtonPressed(Gamepad.Y), "ButtonY");
+        Role(gp.IsButtonPressed(Gamepad.LEFT_SHOULDER), "LeftShoulder");
+        Role(gp.IsButtonPressed(Gamepad.RIGHT_SHOULDER), "RightShoulder");
+        Role(gp.IsButtonPressed(Gamepad.BACK), "ButtonBack");
+        Role(gp.IsButtonPressed(Gamepad.START), "ButtonStart");
+        Role(gp.IsButtonPressed(Gamepad.LEFT_THUMB), "LeftThumbButton");
+        Role(gp.IsButtonPressed(Gamepad.RIGHT_THUMB), "RightThumbButton");
+        Role(gp.IsButtonPressed(Gamepad.GUIDE), "ButtonGuide");
+        Role(gp.Share, "ButtonShare");
+        Role(gp.MicMute, "ButtonMute");
+        Role(gp.LeftPaddle, "LeftPaddle");
+        Role(gp.RightPaddle, "RightPaddle");
+        Role(gp.LeftFunction, "LeftFunction");
+        Role(gp.RightFunction, "RightFunction");
+        Role(gp.IsButtonPressed(Gamepad.DPAD_UP), "DPadUp");
+        Role(gp.IsButtonPressed(Gamepad.DPAD_DOWN), "DPadDown");
+        Role(gp.IsButtonPressed(Gamepad.DPAD_LEFT), "DPadLeft");
+        Role(gp.IsButtonPressed(Gamepad.DPAD_RIGHT), "DPadRight");
+        return new EngineOutput(Stick(gp.ThumbLX), Stick(gp.ThumbLY), Stick(gp.ThumbRX), Stick(gp.ThumbRY),
+            gp.LeftTrigger / 65535.0, gp.RightTrigger / 65535.0, lit);
     }
 }
 
@@ -146,6 +201,7 @@ public sealed class EnginePort
     readonly Action<string> _log;
     BoxEngine _engine;
     volatile string _presented;
+    volatile bool _served;
     // The reader's thread's own.
     BoxEngine _serving, _failed;
     string _refusal;
@@ -179,6 +235,32 @@ public sealed class EnginePort
     /// own profile.</summary>
     public void Presenting(string profileId) => _presented = profileId;
 
+    /// <summary>True when the reader's last pass was the engine's: it ran
+    /// the pass and handed its frame on, so the reader sent no reading of the
+    /// route's (Reader.cs 283-304).</summary>
+    public bool Served => _served;
+
+    /// <summary>The slot's combined output after the engine's last pass
+    /// (BoxEngine.Output) and the frame it sent, while the engine serves the
+    /// slot. False when the route serves it. Taken under the port's lock, so
+    /// no pass is halfway through.</summary>
+    public bool TryOutput(out EngineOutput output, Span<byte> frame, out int frameLength)
+    {
+        lock (_gate)
+        {
+            var e = _engine;
+            if (e == null || !_served)
+            {
+                output = null;
+                frameLength = 0;
+                return false;
+            }
+            output = e.Output();
+            frameLength = e.CopyLastFrame(frame);
+            return true;
+        }
+    }
+
     /// <summary>The reader's thread, each pass. True when the engine ran the
     /// pass and handed its frame on. False when the reader sends the route's
     /// reading in its place: no engine yet, the identity presents another
@@ -191,6 +273,7 @@ public sealed class EnginePort
         lock (_gate)
         {
             var e = _engine;
+            _served = false;
             if (e == null) return false;
             try
             {
@@ -216,6 +299,7 @@ public sealed class EnginePort
                         _log($"engine: {failures} frames did not reach the identity, {e.Frames} did");
                     _sendFailures = failures;
                 }
+                _served = true;
                 return true;
             }
             catch (Exception ex)

@@ -323,6 +323,7 @@ internal sealed class WireTarget : IHMaestroSubmitTarget
     readonly byte[] _buffer = new byte[EngineWire.MaxSize];
     readonly object _lock = new();
     long _sent, _failed;
+    int _length;
 
     public WireTarget(string profileId, WireSend send)
     {
@@ -349,9 +350,22 @@ internal sealed class WireTarget : IHMaestroSubmitTarget
         lock (_lock) Send(EngineWire.WriteRaw(_buffer, EngineWire.RawExtended, _tag, report));
     }
 
+    /// <summary>The last frame written, copied into <paramref name="into"/>.
+    /// Its length, or 0 before the first or when it does not fit.</summary>
+    public int CopyLast(Span<byte> into)
+    {
+        lock (_lock)
+        {
+            if (_length <= 0 || _length > into.Length) return 0;
+            _buffer.AsSpan(0, _length).CopyTo(into);
+            return _length;
+        }
+    }
+
     /// <summary>Sends the frame written into the buffer. Caller holds _lock.</summary>
     void Send(int length)
     {
+        _length = length;
         bool ok;
         try { ok = length > 0 && _send(new ReadOnlySpan<byte>(_buffer, 0, length)); }
         catch (Exception) { ok = false; }
