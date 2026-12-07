@@ -136,6 +136,16 @@
    1325, 1338 and 1482), which viewer3d.js sets on its canvas. */
 .pv-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
+/* The ring on the picked control (PickRingLayer, 3617-3632): over the
+   picture and under the 2D/3D button, taking no clicks and drawing
+   nothing past the picture. Its line is 2 wide in ember, and the band
+   outside it 4 wide at 0.28 (3628-3631, PicturePick.cs 34-41). */
+.pv-ring-layer { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+.pv-ring-line, .pv-ring-band { position: absolute; box-sizing: border-box; border: 0 solid var(--EmberBrush); }
+.pv-ring-line { border-width: 2px; }
+.pv-ring-band { border-width: 4px; opacity: 0.28; }
+.pv-ring-line[hidden], .pv-ring-band[hidden] { display: none; }
+
 /* The 2D/3D button at a model's top left: PadForge's ViewModeToggle
    (3634-3642), margin 8 and padding 6 by 4 around a 16 glyph. It is a plain
    Button, so the app's Button style makes it at least 36 tall, its own

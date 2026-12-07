@@ -369,8 +369,22 @@
 
     function can3D() { return !!(global.BoxModel3D && global.BoxModel3D.supported()); }
 
+    // The pad's members the controller page's 3D view picks its model from
+    // and poses it by (BoxModel3D.view, EnsureModel and the readers,
+    // ControllerModelView.xaml.cs 340-429 and 653-686). It reads more: the
+    // recording, the buttons, the touches and the touchpad. The page moves
+    // a model's picture to the view once the box has sent these. Until
+    // then it draws the identity's model and the box's poses.
+    var VIEW_MEMBERS = ["OutputType", "ProfileId", "RawThumbLX", "RawThumbLY", "RawThumbRX", "RawThumbRY",
+        "LeftTrigger", "RightTrigger"];
+    function viewReady(pad) { return !!pad && Kit.sentAll(pad, VIEW_MEMBERS); }
+
     // The slot's own controller in PictureHost (3590-3605): stage is the
-    // host, and the view in it is the one show picks.
+    // host, and the view in it is the one show picks. The page sets
+    // onRecord(target), called when a click on a control of the picture
+    // asks to record for it, onBare(), called for a click on the picture
+    // that lands on no control, and onChange(), called when the view or
+    // where it draws its controls changes.
     function View(stage, onToggle) {
         this.stage = stage;
         // The 2D/3D button of a model's picture: PadForge's ViewModeToggle
@@ -388,8 +402,10 @@
         this.toggle.addEventListener("click", onToggle);
         // Whether a click on a control of this picture reaches the page to
         // record for its row (OnModelRecordRequested, PadPage.xaml.cs
-        // 1680-1697). No view this page draws sends one yet.
+        // 1680-1697): the 3D view's does (viewing). The drawing and the
+        // schematic do not yet.
         this.records = false;
+        this.viewing = false;
         this.info = null;
         this.key = "";
         this.pad = null;      // the 2D drawing's box
@@ -398,9 +414,33 @@
         this.model = null;    // a BoxModel3D view
         this.rig = null;      // a BoxSchematic rig
         this.pose = null;
+        this.onRecord = null;
+        this.onBare = null;
+        this.onChange = null;
+        // The ring on the picked control (PickRingLayer, PadPage.xaml
+        // 3617-3632): a line around the control with a soft band outside
+        // it, over the picture and under the 2D/3D button. It takes no
+        // clicks and draws nothing past the picture.
+        this.ring = h("div", "pv-ring-layer");
+        this.ringBand = this.ring.appendChild(h("div", "pv-ring-band"));
+        this.ringLine = this.ring.appendChild(h("div", "pv-ring-line"));
+        this.ringBand.hidden = this.ringLine.hidden = true;
         var self = this;
         this.observer = new ResizeObserver(function () { self.refit(); });
         this.observer.observe(this.stage);
+        // A click on the picture that lands on no control lets go of the
+        // picked one (PictureHost_MouseLeftButtonUp, PadPage.xaml.cs
+        // 355-369). The 3D view keeps the click on a control, and the one
+        // that ends a turn, to itself (viewer3d.js, the click's hit test).
+        // A button, a list or a box over the picture keeps its own click
+        // (IsBarePicture and IsAControlOverThePicture, 371-390). Only a
+        // picture whose controls take clicks lets go this way.
+        stage.addEventListener("click", function (e) {
+            if (!self.records || e.button !== 0 || !self.onBare) return;
+            var t = e.target;
+            if (t && t.closest && t.closest("button, select, input, textarea, [role=slider], [role=listbox], [data-ui=ComboBox]")) return;
+            self.onBare();
+        });
     }
 
     View.prototype.clear = function () {
@@ -408,7 +448,36 @@
         this.drawing = null;
         this.rig = null;
         this.pad = null;
+        this.records = false;
+        this.viewing = false;
+        this.ringBand.hidden = this.ringLine.hidden = true;
         this.stage.textContent = "";
+    };
+
+    // TryGetPickBounds on the view that shows: where it draws the control
+    // a mapping target names, in the stage's own pixels, or null.
+    View.prototype.pickBounds = function (target) {
+        return this.viewing && this.model ? this.model.pickBounds(target) : null;
+    };
+
+    // The ring layer's size: the picture's.
+    View.prototype.ringSize = function () { return { w: this.stage.clientWidth, h: this.stage.clientHeight }; };
+
+    // PutPickRing (PadPage.xaml.cs 532-540), or both parts hidden with no
+    // place.
+    View.prototype.putRing = function (place) {
+        var parts = [[this.ringLine, place && place.line, place && place.lineRadius],
+            [this.ringBand, place && place.band, place && place.bandRadius]];
+        parts.forEach(function (p) {
+            var el = p[0], at = p[1];
+            el.hidden = !at;
+            if (!at) return;
+            el.style.left = at.x + "px";
+            el.style.top = at.y + "px";
+            el.style.width = at.w + "px";
+            el.style.height = at.h + "px";
+            el.style.borderRadius = p[2] + "px";
+        });
     };
 
     View.prototype.dispose = function () {
@@ -435,7 +504,11 @@
                 want = has3D && (mode === "3d" || !has2D) ? "3d" : has2D ? "2d" : "none";
             }
         }
-        var key = want + "|" + (info ? info.key : "");
+        // A model's 3D picture is the page's view of the pad once the box
+        // has sent what it draws from, and the identity's model before.
+        var pad = sec && sec.pad;
+        var viewing = want === "3d" && viewReady(pad);
+        var key = want + (viewing ? "+view" : "") + "|" + (info ? info.key : "");
         if (key === this.key && !force) return;
         this.key = key;
         this.info = info;
@@ -446,6 +519,16 @@
         if (!info) this.pose = null;
         if (want === "2d") {
             this.draw2D(info);
+        } else if (viewing) {
+            // The view picks the pad's model itself and follows the pad,
+            // its pose included. A click on a control asks to record for
+            // it, and the view says when it draws its controls elsewhere,
+            // which moves the ring (PadPage.xaml.cs 147-148 and 1669-1670).
+            var v = this.model = global.BoxModel3D.view(this.stage);
+            v.onRecordRequested = function (target) { if (self.key === key && self.onRecord) self.onRecord(target); };
+            v.onPickBoundsChanged = function () { if (self.key === key && self.onChange) self.onChange(); };
+            v.bind(pad);
+            this.viewing = this.records = true;
         } else if (want === "3d") {
             var canvas = h("canvas");
             this.stage.appendChild(canvas);
@@ -473,7 +556,9 @@
             this.toggle.setAttribute("aria-label", this.toggle.title);
             this.stage.appendChild(this.toggle);
         }
+        this.stage.insertBefore(this.ring, this.toggle.parentNode === this.stage ? this.toggle : null);
         if (this.pose) this.apply(this.pose);
+        if (this.onChange) this.onChange();
     };
 
     View.prototype.draw2D = function (info) {
@@ -495,13 +580,19 @@
             this.scale = global.PadForgeLayoutView.fit(this.pad, this.drawing.layout, Math.max(w, 10), Math.max(hgt, 10));
             if (this.pose) applyDrawing(this.drawing, this.scale, this.pose);
         }
-        if (this.model) this.model.resize();
+        // The page's view follows its host's size itself (SizeChanged,
+        // ControllerModelView.xaml.cs 202-208). The ring moves with the
+        // picture (PictureHost_SizeChanged, PadPage.xaml.cs 452).
+        if (this.model && !this.viewing) this.model.resize();
+        if (this.viewing && this.onChange) this.onChange();
     };
 
+    // The box's pose for the identity's model. The page's view reads the
+    // pad's own.
     View.prototype.apply = function (p) {
         this.pose = p;
         if (this.drawing) applyDrawing(this.drawing, this.scale, p);
-        else if (this.model) this.model.pose(p);
+        else if (this.model && !this.viewing) this.model.pose(p);
         else if (this.rig) this.rig.apply(p.raw);
     };
 
@@ -550,6 +641,12 @@
 
     function toggleMode() { setMode(mode === "3d" ? "2d" : "3d"); }
 
+    // The picture moves to the page's view once the box has sent what it
+    // draws from (View.show), and back if the box drops it.
+    function followView() {
+        if (picture && picture.info) picture.show(picture.info);
+    }
+
     // The view follows the identity the box runs for the slot.
     function onStatus(s) {
         if (!picture || !s) return;
@@ -560,6 +657,109 @@
     // What the host is sent poses the slot's controller.
     function onOutput(m) {
         if (picture) picture.apply(m);
+    }
+
+    // MappingTargetOf (PadPage.xaml.cs 1699-1712): the row a picture's
+    // control names. A Nintendo slot, and an Extended slot on a Valve
+    // lettered profile (MacroItem.cs 8923-8924), ride the raw surface: the
+    // art speaks the Xbox names and the rows are RawBtn, RawAxis and RawPov,
+    // so the name is translated (NintendoPreviewMap.ToRaw, nintendo-map.js).
+    // Null for a control with no raw counterpart.
+    function mappingTargetOf(pad, target) {
+        var map = global.BoxNintendoMap, type = typeOf(pad);
+        if (map && (type === "Nintendo" || (type === "Extended" && map.usesValveRoles(pad.ProfileId))))
+            return map.toRaw(target, pad.ProfileId);
+        return target;
+    }
+
+    // OnModelRecordRequested (PadPage.xaml.cs 1680-1697): a click on a
+    // control of the picture makes its row the picked one, whether or not
+    // a recording starts for it, and asks the box to record for it. The box
+    // passes over a name with no row of the slot's.
+    function onPictureRecord(target) {
+        if (!sec || !sec.pad) return;
+        var t = mappingTargetOf(sec.pad, target);
+        if (t == null) return;
+        pick(t);
+        run(sec.pad, "ControllerElementRecordRequested", t);
+    }
+
+    // PickedTargets (PadViewModel.Sections.cs 298-314): the picked row's
+    // target, and for a row of a D-pad or a stick those of every row of
+    // that control.
+    function pickedTargets() {
+        var row = rowOfTarget(sec.pad, sec.st.picked);
+        if (!row) return [];
+        if (familyOf(row) === null) return [row.TargetSettingName];
+        return arr(sec.pad.Mappings).filter(function (m) { return !!m && sameControl(m, row); })
+            .map(function (m) { return m.TargetSettingName; });
+    }
+
+    // PicturePick's ring (PicturePick.cs 34-71): its line 3 off the
+    // control and 2 wide, the band 4 outside it. A round control's ring is
+    // as round as its box allows, any other's corners a fifth of its
+    // shorter side, from 6 to 14. Whole pixels, grown outward, and the line
+    // cut to the picture: a control outside it has no ring.
+    var RING_GAP = 3, RING_LINE = 2, RING_BAND = 4;
+    function grown(r, by) { return { x: r.x - by, y: r.y - by, w: r.w + 2 * by, h: r.h + 2 * by }; }
+    function placeRing(c, round, within) {
+        var left = Math.floor(c.x), top = Math.floor(c.y);
+        var line = grown({ x: left, y: top, w: Math.ceil(c.x + c.width) - left, h: Math.ceil(c.y + c.height) - top },
+            RING_GAP + RING_LINE);
+        if (within.w > 0 && within.h > 0) {
+            var x0 = Math.max(line.x, 0), y0 = Math.max(line.y, 0);
+            var x1 = Math.min(line.x + line.w, within.w), y1 = Math.min(line.y + line.h, within.h);
+            if (x1 < x0 || y1 < y0) return null;
+            line = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+            if (line.w <= 2 * RING_LINE || line.h <= 2 * RING_LINE) return null;
+        }
+        var shorter = Math.min(line.w, line.h);
+        var radius = round ? shorter / 2 : Math.min(14, Math.max(6, shorter * 0.2));
+        return { line: line, lineRadius: radius, band: grown(line, RING_BAND), bandRadius: radius + RING_BAND };
+    }
+
+    // RingAround (PadPage.xaml.cs 493-513): the ring around the controls
+    // the targets name, on the picture that shows. A D-pad's directions
+    // and a stick's axes are ringed as the one control they are, and a
+    // ring around several parts is round.
+    function ringAround(targets) {
+        var at = null, round = false, parts = 0;
+        targets.forEach(function (target) {
+            var b = picture.pickBounds(target);
+            if (!b) return;
+            if (!at) { at = b; round = !!b.round; parts = 1; }
+            else if (b.x !== at.x || b.y !== at.y || b.width !== at.width || b.height !== at.height) {
+                var x = Math.min(at.x, b.x), y = Math.min(at.y, b.y);
+                at = { x: x, y: y, width: Math.max(at.x + at.width, b.x + b.width) - x,
+                    height: Math.max(at.y + at.height, b.y + b.height) - y };
+                parts++;
+            }
+        });
+        if (parts > 1) round = true;
+        return at ? placeRing(at, round, picture.ringSize()) : null;
+    }
+
+    // SyncPickRing (PadPage.xaml.cs 469-491): the ring on the picked
+    // control, or none with nothing picked, in the list, on a picture that
+    // does not draw the control, or while a control records, which the
+    // picture marks with its own flash.
+    function syncRing() {
+        if (!picture) return;
+        var place = null;
+        if (sec && sec.pad && els && !isList() && !isText(sec.pad.CurrentRecordingTarget)) place = ringAround(pickedTargets());
+        picture.putRing(place);
+    }
+
+    // QueuePickRingSync (454-467): one placement, once the layout has
+    // settled, for every request made before it runs.
+    var ringQueued = false;
+    function queueRing() {
+        if (ringQueued) return;
+        ringQueued = true;
+        global.requestAnimationFrame(function () {
+            ringQueued = false;
+            syncRing();
+        });
     }
 
     // The picture's height (PictureHeightFor and SyncButtonsLayout,
@@ -647,6 +847,18 @@
         sec.root.appendChild(scroll);
 
         picture = new View(host, toggleMode);
+        picture.onRecord = onPictureRecord;
+        picture.onBare = letGo;
+        // The ring follows the picture. The hint under the picture follows
+        // whether its clicks record.
+        var recorded = false;
+        picture.onChange = function () {
+            queueRing();
+            if (picture && picture.records !== recorded) {
+                recorded = picture.records;
+                schedule("head");
+            }
+        };
         picture.show(null);
         // The outer box: the padding sizePicture sets would otherwise
         // resize what is watched inside the same notification.
@@ -1723,6 +1935,9 @@
                 renderLine();
                 syncFoot();
             }
+            // A pick and a recording move the ring (SyncPickRing's
+            // callers, PadPage.xaml.cs 454-467).
+            if (f.picked || f.line) queueRing();
         }
     }
 
@@ -4126,6 +4341,10 @@
             // 1757-1760).
             sec.type = typeOf(sec.pad);
             schedule("head", "chips", "list", "picked");
+            if (prop === "OutputType") followView();
+        } else if (VIEW_MEMBERS.indexOf(prop) >= 0) {
+            // What the 3D view draws from, which it follows itself.
+            followView();
         } else if (prop === "CurrentRecordingTarget") {
             onRecordingTarget(value);
         } else if (prop === "MapAllPromptText") {
