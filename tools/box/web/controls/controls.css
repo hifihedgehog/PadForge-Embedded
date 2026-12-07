@@ -750,6 +750,36 @@
 .part-line > .fold-line > .fold-end > [data-part="switch"] { margin-left: 8px; }
 .part-line > .fold-line > .fold-chevron { margin: 0 10px; }
 .fold-card.part-line > .fold-body { padding: 2px 12px 12px 52px; }
+/* The words of a PartLine's line, at the rows layout rounding gives them.
+   The line's head is a Grid as tall as its 20-square icon, centered in the
+   line, and the name, the hint and the value each center in that Grid
+   (ControllerIcons.xaml 868-916, FoldHeaderToggle 442-464). FluentWindow
+   turns layout rounding on (wpfui FluentWindow.xaml 29), so WPF puts each
+   of those offsets on a whole device pixel, a half going to the even one
+   (FrameworkElement.cs 4768-4769, UIElement.cs 1079-1086). The line here
+   centers each word in the line itself, unrounded, which at 1.25 and 1.5
+   set the name and the hint a device row under PadForge's. Each offset
+   below moves a word's box to WPF's row, from WPF's own layout of the
+   line at that scale. */
+@media (resolution: 1dppx) {
+    .part-line > .fold-line > .fold-header { top: -0.5px; }
+    .part-line > .fold-line > :is(.fold-hint, .fold-summary) { top: 0.5px; }
+}
+@media (resolution: 1.25dppx) {
+    .part-line > .fold-line > .fold-header { top: -0.6px; }
+    .part-line > .fold-line > :is(.fold-hint, .fold-summary) { top: -1px; }
+}
+@media (resolution: 1.5dppx) {
+    .part-line > .fold-line > :is(.fold-header, .fold-hint, .fold-summary) { top: -0.3333px; }
+}
+@media (resolution: 1.75dppx) {
+    .part-line > .fold-line > .fold-header { top: -0.4286px; }
+    .part-line > .fold-line > :is(.fold-hint, .fold-summary) { top: 0.4286px; }
+}
+@media (resolution: 2dppx) {
+    .part-line > .fold-line > .fold-header { top: 0.25px; }
+    .part-line > .fold-line > :is(.fold-hint, .fold-summary) { top: -0.25px; }
+}
 
 /* MoreRow (FoldPart.cs 319-338; ControllerIcons.xaml 466-497, 611-678):
    the foot of a card, under a hairline that runs the card's width, 44
@@ -797,7 +827,16 @@
     background: linear-gradient(var(--CardBackgroundFillColorDefaultBrush), var(--CardBackgroundFillColorDefaultBrush)) padding-box, var(--CardEdgeBrush) border-box;
 }
 .fold-list:not(:has(> :not([hidden]))) { display: none; }
-.fold-list > :not([hidden]) ~ :not([hidden]) { border-top: var(--Hairline) solid var(--fold-line); }
+/* A hairline between two lines is not a Border. FoldList draws it as a
+   rectangle Rule (1, FoldList.cs 88) tall that ends at the lower line's
+   offset, on guidelines at both its edges (222-231, 236-255). Layout puts
+   that offset on a whole device row, and the rectangle's top snaps to the
+   row nearest it: 1 row at a scale of 1.25 or 1.5, 2 at 1.75 or 2.
+   Chrome floors a border of 1px to that count except at 1.75, where
+   1.1429px gives it. */
+.fold-list { --fold-rule: 1px; }
+@media (resolution: 1.75dppx) { .fold-list { --fold-rule: 1.1429px; } }
+.fold-list > :not([hidden]) ~ :not([hidden]) { border-top: var(--fold-rule) solid var(--fold-line); }
 .fold-list > :not([hidden]):not(:not([hidden]) ~ *) > .fold-line {
     border-top-left-radius: calc(var(--fold-corner) - var(--Hairline));
     border-top-right-radius: calc(var(--fold-corner) - var(--Hairline));
