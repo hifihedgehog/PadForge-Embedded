@@ -809,9 +809,10 @@
 .sl-under { grid-column: mode / end; grid-row: 4; display: flex; flex-wrap: wrap; align-content: flex-start; min-width: 0; margin-right: 12px; }
 .sl-ublock { flex: 0 1 auto; display: flex; flex-wrap: wrap; align-content: flex-start; min-width: 0; }
 
-/* LineGroup (675-683) under a source: 40 tall at the least. One wider
-   than its line is cut at the line's end, as WPF clips it. */
-.sl-under .pm-linegroup { flex: 0 1 auto; min-height: 40px; overflow: clip; overflow-clip-margin: 4px; }
+/* LineGroup (675-683) under a source and on the output's Stick Trim and
+   Motion lines: 40 tall at the least. One wider than its line is cut at
+   the line's end, as WPF clips it. */
+.sl-under .pm-linegroup, .pm-outflex > .pm-linegroup { flex: 0 1 auto; min-height: 40px; overflow: clip; overflow-clip-margin: 4px; }
 .pm-linegroup > .ui-combo { flex: none; }
 
 /* LineSlider and LineDeadzoneSlider (721-727): 120 wide. */
@@ -860,6 +861,14 @@
    end for the chevron, 260 at the most and cut short with an ellipsis
    (PickerWords, 434-451). The words take no clicks. */
 .ui-combo.pm-plainpicker { padding-left: 4px; }
+
+/* A picker whose choices are named over their lines, Combine and Motion
+   Mode (1601-1629, 1715-1735): its closed box shows the name inside the
+   template's StackPanel, 2 over the words and 2 under them, so the box is
+   36.62 tall at App.xaml's 8,6 padding (App.xaml 305-318) where a plain
+   picker's 32.62 stays at its least, 34. PadForge's shots at 1.5 draw
+   both pickers 56 device pixels tall. */
+.ui-combo.pm-described .ui-combo-text { margin-top: 2px; margin-bottom: 2px; }
 .ui-combo.pm-gatepicker { min-width: 150px; }
 .pm-pickergrid { flex: none; display: grid; align-items: center; }
 .pm-pickergrid > * { grid-area: 1 / 1; }
@@ -908,3 +917,17 @@
 .pm-bar.pm-valuebar { flex: none; width: 180px; margin-left: 0; }
 .pm-bar.pm-valuebar b { background: var(--EmberBrush); }
 .pm-valuetext { min-width: 40px; margin-left: 12px; color: var(--ColdBrush); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Stick Trim's line and the Motion rows' line (1671-1700, 1708-1774):
+   FlexLinePanel with no gaps and no least height, so a line is as tall as
+   its tallest LineGroup, and the Motion line takes no room while none of
+   its parts shows (FlexLinePanel.cs 298-304). */
+.pm-outflex { display: flex; flex-wrap: wrap; align-content: flex-start; }
+
+/* The note (1701-1706): in the caution color (EmberTheme.cs 232), wrapped
+   at 720 at the most, 2 over it and 6 under. Its size is the one around
+   it: 14 in a row of the list, where WPF-UI's DataGrid sets it (wpfui
+   DataGrid.xaml 38 and 771), and the window's 13 in the bar under the
+   picture (MainWindow.xaml 3). */
+.pm-motionnote { max-width: 720px; margin: 2px 0 6px; color: var(--SystemFillColorCaution); font-size: 14px; overflow-wrap: break-word; }
+.pv-pickedlines .pm-motionnote { font-size: 13px; }

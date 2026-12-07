@@ -2613,6 +2613,9 @@
         var s = o.plain ? plainPicker(o.label, o.tip) : linePicker("pm-linepicker", o.label, o.tip);
         if (o.ek) s.setAttribute("data-ek", o.ek);
         if (o.minWidth) s.style.minWidth = o.minWidth + "px";
+        // A template that names each choice over its line shows the name in
+        // the closed box too, inside its StackPanel (pad-mappings.css).
+        if (o.describe) s.classList.add("pm-described");
         var nameKey = o.name || "Name";
         function fill() {
             s.textContent = "";
@@ -2963,7 +2966,10 @@
     // 120 wide. Its binding writes on every move, so the box's answers to
     // the moves wait until a moment after the last one, and then the slider
     // shows the box's value. One that snaps to its ticks steps by whole
-    // numbers. Its SmallChange and LargeChange ride along for the keys.
+    // numbers, and so does one bound to a whole-number member: its binding
+    // writes the member a whole number and then shows the member's value
+    // (BindingExpressionBase.EndSourceUpdate, dotnet/wpf 3cff265, 1298-1330).
+    // Its SmallChange and LargeChange ride along for the keys.
     function lineSlider(ed, bag, obj, sl, label, ek) {
         var el = h("input", "ui-slider pm-lineslider");
         el.type = "range";
@@ -3073,11 +3079,13 @@
         return grid;
     }
 
-    // A setting on a source's line (LineGroup, 675-683): its name, its
-    // control and its reset, shown where it applies. g names the XAML's
-    // parts in their order, its id the reset's AutomationId.
-    function underGroup(ed, obj, g) {
-        var bag = ed.lines;
+    // A setting on a source's line or on the output's (LineGroup, 675-683):
+    // its name, its control and its reset, shown where it applies. g names
+    // the XAML's parts in their order, its id the reset's AutomationId. A
+    // source's line holds its parts in the lines' bag, which a new set of
+    // lines drops, and the output holds them in the body's.
+    function underGroup(ed, obj, g, bag) {
+        bag = bag || ed.lines;
         var el = h("div", "pm-linegroup");
         if (g.tip) el.title = wordsOf(g.tip);
         var label = MW[g.word];
@@ -3094,8 +3102,10 @@
             el.appendChild(sw);
         }
         if (g.pick) {
-            el.appendChild(valuePicker(ed, bag, obj, g.pick.prop, g.pick.list,
-                { name: "Display", label: label, ek: g.id + "-pick", plain: g.pick.plain, minWidth: g.pick.min }));
+            el.appendChild(valuePicker(ed, bag, obj, g.pick.prop, g.pick.list, {
+                name: g.pick.name || "Display", label: label, ek: g.id + "-pick", plain: g.pick.plain, minWidth: g.pick.min,
+                describe: g.pick.describe, tip: g.pick.tip ? MW[g.pick.tip] : ""
+            }));
         }
         if (g.inputs) {
             el.appendChild(inputPicker(ed, obj, g.inputs.prop, function () { return obj[g.inputs.list]; },
@@ -3409,6 +3419,44 @@
         return part;
     }
 
+    // Stick Trim's settings (1676-1698), each with a reset of its own. The
+    // deadzone and the speed are whole numbers the row keeps in range
+    // (MappingItem.cs 2180-2206).
+    var TRIM = [
+        { id: "Reset_Mapping_TrimDeadzone", word: "Pad_Mapping_TrimDeadzone",
+            slider: { prop: "TrimDeadzone", min: 0, max: 95, small: 1, large: 5, whole: true, tip: "Pad_Mapping_TrimDeadzone_Tooltip" },
+            box: { prop: "TrimDeadzone", whole: true }, unit: PERCENT, reset: ["ResetTrimDeadzoneCommand"] },
+        { id: "Reset_Mapping_TrimRate", word: "Pad_Mapping_TrimRate",
+            slider: { prop: "TrimRate", min: 1, max: 1000, small: 10, large: 50, whole: true, tip: "Pad_Mapping_TrimRate_Tooltip" },
+            box: { prop: "TrimRate", whole: true }, unit: { text: "%/s" }, reset: ["ResetTrimRateCommand"] },
+        { id: "Reset_Mapping_TrimResetOnRelease", word: "Pad_Mapping_TrimReset",
+            sw: { prop: "TrimResetOnRelease", tip: "Pad_Mapping_TrimReset_Tooltip" }, reset: ["ResetTrimResetOnReleaseCommand"] }
+    ];
+
+    // The Motion Pitch, Yaw and Roll rows' settings (1709-1773): Motion Mode
+    // on pitch and roll only, its choices named over their lines, then the
+    // Speed or the Angle settings, and the deadzone. Each shows where the
+    // row has it, and the members are whole numbers the row keeps in range
+    // (MappingItem.MotionRows.cs 20-80).
+    var DEGREES = String.fromCharCode(0xB0);
+    var MOTION = [
+        { id: "Reset_MappingItem_MotionResponse_4614", flag: "CanUseMotionAngle", word: "Pad_Mapping_MotionMode",
+            pick: { prop: "MotionResponse", list: "MotionResponseOptions", min: 140, name: "Name", describe: true, tip: "Pad_Mapping_MotionMode_Tooltip" },
+            reset: ["ResetSettingCommand", "MotionResponse"] },
+        { id: "Reset_MappingItem_MotionSpeed_4624", flag: "ShowMotionSpeedSettings", word: "Pad_Mapping_MotionTopSpeed",
+            slider: { prop: "MotionSpeed", min: 1, max: 1600, small: 10, large: 100, whole: true, tip: "Pad_Mapping_MotionTopSpeed_Tooltip" },
+            box: { prop: "MotionSpeed", whole: true }, unit: { text: DEGREES + "/s" }, reset: ["ResetSettingCommand", "MotionSpeed"] },
+        { id: "Reset_MappingItem_MotionMinSpeed_4630", flag: "ShowMotionSpeedSettings", word: "Pad_Mapping_MotionStartSpeed",
+            slider: { prop: "MotionMinSpeed", min: 0, max: 1600, small: 1, large: 10, whole: true, tip: "Pad_Mapping_MotionStartSpeed_Tooltip" },
+            box: { prop: "MotionMinSpeed", whole: true }, unit: { text: DEGREES + "/s" }, reset: ["ResetSettingCommand", "MotionMinSpeed"] },
+        { id: "Reset_MappingItem_MotionAngle_4639", flag: "ShowMotionAngleSettings", word: "Pad_Mapping_MotionLeanAngle",
+            slider: { prop: "MotionAngle", min: 1, max: 90, small: 1, large: 5, whole: true, tip: "Pad_Mapping_MotionLeanAngle_Tooltip" },
+            box: { prop: "MotionAngle", whole: true }, unit: { text: DEGREES }, reset: ["ResetSettingCommand", "MotionAngle"] },
+        { id: "Reset_MappingItem_MotionDeadzone_4646", flag: "IsMotionAxisRow", word: "Pad_Mapping_MotionDeadzone",
+            slider: { prop: "MotionDeadzone", min: 0, max: 90, small: 1, large: 5, whole: true, tip: "Pad_Mapping_MotionDeadzone_Tooltip" },
+            box: { prop: "MotionDeadzone", whole: true }, unit: PERCENT, reset: ["ResetSettingCommand", "MotionDeadzone"] }
+    ];
+
     // The output (1590-1669). How the sources combine shows with two sources
     // or more, and with one Incremental or Ramp source. Do Not Inherit shows
     // while the layer being authored inherits what it leaves unmapped. The
@@ -3438,6 +3486,32 @@
         line.appendChild(inherit);
 
         line.appendChild(valuePart(ed));
+
+        // Stick Trim (1671-1700): with Stick Trim picked on a trigger row of
+        // two sources or more (ShouldShowTrimSettings, MappingItem.cs 2178).
+        // The row's last source is the trim stick, and the ones before it
+        // gate the trigger.
+        var trim = h("div", "pm-outflex pm-trimline");
+        TRIM.forEach(function (g) { trim.appendChild(underGroup(ed, r, g, bag)); });
+        shownBy(bag, trim, r, "ShouldShowTrimSettings");
+        zone.appendChild(trim);
+
+        // The note (1701-1706): a Motion row holding a source it cannot
+        // read, any other row holding a Motion source it cannot read, or a
+        // preset whose report carries no motion. The row words it
+        // (MotionRowNote, MappingItem.MotionRows.cs 117-145).
+        var note = h("div", "pm-motionnote");
+        function drawNote() { note.textContent = r.MotionRowNote == null ? "" : String(r.MotionRowNote); }
+        drawNote();
+        hear(r, "MotionRowNote", drawNote, bag.offs);
+        shownBy(bag, note, r, "ShowMotionRowNote");
+        zone.appendChild(note);
+
+        // Motion Pitch, Yaw and Roll (1708-1774). A row with none of them
+        // shows no part of the line, and the line takes no room.
+        var motion = h("div", "pm-outflex pm-motionline");
+        MOTION.forEach(function (g) { motion.appendChild(underGroup(ed, r, g, bag)); });
+        zone.appendChild(motion);
 
         // FormulaEditor (1776-2071), last in the zone: pad-formula.js draws
         // it, and it shows while the row shows its Custom formula
