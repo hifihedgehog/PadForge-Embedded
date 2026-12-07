@@ -137,6 +137,10 @@ namespace BoxModel
         /// lines (MainWindow.xaml.cs 6941-6995).</summary>
         public void NavigateToTag(string tag) => _services.NavigateToTag(tag);
 
+        /// <summary>The message line's decay, which MainWindow's 5 s status
+        /// lane runs (MainWindow.xaml.cs 3384-3389 and 3450-3467).</summary>
+        public void SweepStatusMessage() => _services.SweepStatusMessage();
+
         /// <summary>The engine stopped (InputService.Stop), as the core check
         /// ends most of its runs. <see cref="Close"/> is MainWindow's
         /// close.</summary>

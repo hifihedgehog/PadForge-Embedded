@@ -189,6 +189,7 @@
     --ControlAltFillColorTertiary: rgba(255, 255, 255, 0.043);
     --ControlAltFillColorQuarternary: rgba(255, 255, 255, 0.071);
     --ControlStrongStrokeColorDefault: rgba(255, 255, 255, 0.545);
+    --ControlStrongStrokeColorDisabled: rgba(255, 255, 255, 0.157);   /* #28FFFFFF, 84 */
     --ControlStrongFillColorDefault: rgba(255, 255, 255, 0.545);
     --ControlSolidFillColorDefault: #454545;
     /* The disc behind a range slider's thumb dot (PadForge Themes/Generic.xaml 36-50). */
@@ -472,6 +473,87 @@ button, input, select, textarea { font: inherit; color: inherit; }
     cursor: pointer;
 }
 .slot-pill.lit .type-chip { background: var(--EmberBrush); color: var(--EmberInkBrush); }
+/* The X that deletes the controller (MainWindow.xaml.cs 4201-4231 and
+   4522-4562): over the row's end, on the pill's own ground with 6 of it
+   before the button, so the preset's name runs under it. The ground is the
+   pane's, the pane's hover color under the pointer, the picked fill on the
+   picked pill, and on a forging pill at rest the pane's under the pill's
+   wash. It shows while the pointer is on the pill or the keyboard is on
+   the X, and takes no press while hidden. The button is EmberIconButtonHot
+   (App.xaml 666-706 and 798-800) at 22 square with 2 around its 9 glyph:
+   clear with a soft steel edge, the raised fill and an ember edge under
+   the pointer, and the pressed fill at 0.94 while pressed. */
+.slot-delete-host {
+    position: absolute;
+    top: 0;
+    right: 12px;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    padding-left: 6px;
+    background: var(--SteelPaneBrush);
+    opacity: 0;
+    pointer-events: none;
+}
+.slot-pill.lit .slot-delete-host { background: linear-gradient(var(--EmberWashBrush), var(--EmberWashBrush)), var(--SteelPaneBrush); }
+.slot-pill:hover .slot-delete-host { background: var(--SteelPaneHoverBrush); }
+.slot-pill.picked .slot-delete-host { background: var(--EmberPickBrush); }
+.slot-pill:hover .slot-delete-host, .slot-delete-host:focus-within { opacity: 1; pointer-events: auto; }
+.slot-delete {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    padding: 2px;
+    box-sizing: border-box;
+    border: var(--Hairline) solid var(--SteelLineSoftBrush);
+    border-radius: 6px;
+    background: transparent;
+    color: var(--TextFillColorPrimaryBrush);
+    cursor: pointer;
+}
+.slot-delete:hover { border-color: var(--EmberBrush); background: var(--SteelRaisedBrush); }
+.slot-delete:active { background: var(--SteelPressedBrush); transform: scale(0.94); }
+
+/* The type bar (MainWindow.xaml.cs 5609-5824): the seven types in a row on
+   the raised steel with the pill's edge, corners 10 and 6 inside, under a
+   shadow of blur 8 at 0.3, 2 down and to the right (5660-5683). Each
+   choice has 8 around its 28 icon and no edge. The slot's own wears the
+   type chip's lit tile, ember with corners 5 and dark ink
+   (MiniTypeButtonActiveStyle, App.xaml 243-260). The others are clear
+   plain buttons, with the button's fill under the pointer. One that cannot
+   be taken dims its icon to 0.35, and the pointer says no (5766, 5777). */
+.type-bar {
+    position: fixed;
+    z-index: 40;
+    display: flex;
+    padding: 6px;
+    border: var(--Hairline) solid var(--SteelPillLineBrush);
+    border-radius: 10px;
+    background: var(--SteelRaisedBrush);
+    box-shadow: 1.41px 1.41px 8px rgba(0, 0, 0, 0.3);
+}
+.type-bar-choice {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+    border: 0;
+    border-radius: var(--ControlCornerRadius);
+    background: transparent;
+    color: var(--TextFillColorPrimaryBrush);
+    cursor: pointer;
+}
+.type-bar-choice:hover { background: var(--ButtonBackgroundPointerOver); }
+.type-bar-choice:active { background: var(--ButtonBackgroundPressed); }
+.type-bar-choice.active, .type-bar-choice.active:hover, .type-bar-choice.active:active {
+    border-radius: 5px;
+    background: var(--EmberBrush);
+    color: var(--EmberInkBrush);
+}
+.type-bar-choice.unavailable, .type-bar-choice.unavailable:hover, .type-bar-choice.unavailable:active { background: transparent; cursor: not-allowed; }
+.type-bar-choice.unavailable > * { opacity: 0.35; }
 .slot-inst {
     flex: none;
     width: 22px;
@@ -653,8 +735,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
     white-space: nowrap;
     text-overflow: ellipsis;
     pointer-events: none;
-    transition: opacity 0.4s;
+    transition: opacity 0.25s;
 }
+/* The line fades over 250 ms as it goes (MainWindow.xaml.cs 3458-3466). */
 .message-line.fading { opacity: 0; }
 
 /* A dialog drawn inside the window (ControllerIcons.xaml 1426-1467): the
@@ -760,10 +843,21 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .addc-title { margin: 0; font-size: 20px; font-weight: 600; line-height: 29px; }
 .addc-sub { margin-top: 4px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; line-height: 20.3px; }
 .addc-head .quiet-close { margin-left: 16px; }
+/* The line when every slot is taken (AddControllerView.xaml 114-117). */
+.addc-full { margin-top: 8px; color: var(--TextFillColorPrimaryBrush); font-size: 14px; line-height: 20.3px; }
 .addc-section { margin: 20px 24px 0; }
 /* SectionTitle (App.xaml): the body face at 13, heavier, secondary. */
 .section-title { color: var(--TextFillColorSecondaryBrush); font-size: 13px; font-weight: 600; line-height: 18.85px; }
 .addc-driven { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 8px; }
+/* A choice under Driven By (AddControllerView.xaml 14-21): a radio 36 tall
+   at the least, its words 2 after the radio's own 8: the name at 14, then
+   at 13 in the tertiary color how it is linked and its battery, the level
+   with tabular figures and its picture centered on the line. */
+.addc-choice { min-height: 36px; }
+.addc-choice-text { margin-left: 2px; font-size: 14px; }
+.addc-choice-line { color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+.addc-choice-level { font-variant-numeric: tabular-nums; }
+.addc-choice-glyph > .ui-symbol { vertical-align: -0.125em; }
 .addc-tiles { display: grid; gap: 12px; margin-top: 10px; }
 .addc-tiles.common { grid-template-columns: repeat(auto-fill, minmax(max(150px, calc((100% - 24px) / 3)), 1fr)); }
 .addc-tiles.more { grid-template-columns: repeat(auto-fill, minmax(max(120px, calc((100% - 36px) / 4)), 1fr)); }

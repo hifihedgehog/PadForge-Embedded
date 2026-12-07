@@ -94,6 +94,12 @@ public sealed class CoreHost
             var flush = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(PassMs) };
             flush.Tick += (_, _) => FlushAll();
             flush.Start();
+            // MainWindow's always-on 5 s status lane, of which the box has
+            // the message line's decay (MainWindow.xaml.cs 3384-3389 and
+            // 3399-3404). The lane's other duties read Windows drivers.
+            var status = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+            status.Tick += (_, _) => _core.SweepStatusMessage();
+            status.Start();
             _log("model: PadForge's services run");
         }
         catch (Exception e) { _log("model: PadForge's services did not start: " + e); }

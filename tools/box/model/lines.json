@@ -344,6 +344,124 @@
     "suffix": "    }\n}"
   },
   {
+    "name": "PadPage.SelectedDeviceCaps.cs",
+    "source": "PadForge.App/Views/PadPage.xaml.cs",
+    "parts": [
+      {
+        "text": "            // 969-1016: the start of SyncTabVisibility, which sets the Sticks, Triggers and Flick Stick tabs by the slot's type and reads no device."
+      },
+      {
+        "first": 1017,
+        "last": 1241
+      },
+      {
+        "text": "            // 1242-1246: the Force Feedback tab and the Falcon card, set from these locals."
+      },
+      {
+        "first": 1247,
+        "last": 1249
+      },
+      {
+        "text": "            // 1250-1259: a row that only takes output hides the Sticks and Triggers tabs, and the route line's control is tested for null."
+      },
+      {
+        "first": 1260,
+        "last": 1262
+      },
+      {
+        "text": "            // 1263-1361: the route line shows route ?? string.Empty (1263), and the tabs, cards and route lines SyncTabVisibility sets from these locals.\n            return SelectedDeviceCaps.Of(hasAdaptiveTriggers, flydigiModel, hasLightbar, lightbarIsDs4,\n                hasIndicatorLeds, hasGuideLed, hasForceFeedback, hasGyro, hasGyroRate, hasMouse, hasIrPointer,\n                hasImpulseTriggers, hasS2Mag, simulatesGyro, hasRumble, hasTouchpad, hasWheel, hasGenericWheel,\n                hasAudio, hasPeripheralHaptics, hasPeripheralLighting, vendorLightingRow, outputOnlyRow, falconRow,\n                route);"
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "14": "using PadForge.Common.Input;",
+      "15": "using PadForge.Engine;",
+      "17": "using PadForge.ViewModels;",
+      "969": "private void SyncTabVisibility()",
+      "1017": "bool hasAdaptiveTriggers = false;",
+      "1019": "var flydigiModel = PadForge.Engine.Flydigi.FlydigiApexModel.None;",
+      "1046": "PadForge.Engine.Data.UserDevice selectedRow = null;",
+      "1065": "PadForge.Engine.Data.UserDevice falconRow = null;",
+      "1066": "int numTouchpads = 0;",
+      "1067": "if (DataContext is PadViewModel vmProfile",
+      "1079": "outputOnlyRow = InputDeviceType.IsOutputOnly(ud.CapType);",
+      "1130": "selectedRow = ud;",
+      "1202": "flydigiModel = PadForge.Common.Input.Flydigi.FlydigiApexService.ModelOf(ud);",
+      "1238": "break;",
+      "1241": "            }",
+      "1242": "TabForceFeedback.Visibility = hasForceFeedback ? Visibility.Visible : Visibility.Collapsed;",
+      "1244": "// A slot whose controller is gone rumbles and lights nothing,",
+      "1247": "var routeVm = DataContext as PadViewModel;",
+      "1249": "bool slotLive = routeSlot >= 0 && PadForge.Common.Input.Peripherals.PeripheralOutputs.SlotLive(routeSlot);",
+      "1250": "// Nothing on a row that only takes output reaches a stick or a",
+      "1258": "if (PeripheralHapticsRoute != null)",
+      "1260": "string route = hasPeripheralHaptics",
+      "1261": "PadForge.Common.Input.Peripherals.PeripheralRouteText.Haptics(peripheralRow, slotLive)",
+      "1262": ": null;",
+      "1263": "PeripheralHapticsRoute.Text = route ?? string.Empty;",
+      "1361": "TabWheel.Visibility = (hasWheel || hasGenericWheel) ? Visibility.Visible : Visibility.Collapsed;"
+    },
+    "prefix": "using System;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        /// <summary>The device facts of SyncTabVisibility (969-1361) as a\n        /// SelectedDeviceCaps record.</summary>\n        internal SelectedDeviceCaps SelectedDeviceCapsOf()\n        {",
+    "suffix": "        }\n    }\n}"
+  },
+  {
+    "name": "PadPage.DeviceFactEvents.cs",
+    "source": "PadForge.App/Views/PadPage.xaml.cs",
+    "parts": [
+      {
+        "text": "        /// <summary>The subscriptions PadPage_Loaded makes (542-584) to the\n        /// events that change the device facts.</summary>\n        internal void SubscribeDeviceFactEvents()\n        {\n            // 544-563: the page's other steps on load. ApplyViewMode (545) works the facts out, as WireSelectedDeviceCaps does on the box."
+      },
+      {
+        "first": 564,
+        "last": 583
+      },
+      {
+        "text": "        }"
+      },
+      {
+        "first": 601,
+        "last": 621
+      },
+      {
+        "first": 2402,
+        "last": 2406
+      },
+      {
+        "first": 4783,
+        "last": 4790
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "21": "public partial class PadPage : UserControl",
+      "542": "private void PadPage_Loaded(object sender, RoutedEventArgs e)",
+      "545": "ApplyViewMode();",
+      "563": "SyncCenteringLiveTimer();",
+      "564": "// Peripheral outputs (#494): a mouse found to have haptics gains",
+      "567": "PadForge.Common.Input.Peripherals.PeripheralOutputs.LinksChanged -= OnPeripheralOutputsChanged;",
+      "576": "PadForge.Engine.SdlDeviceWrapper.RumbleFoundAfterOpen += OnRumbleFoundAfterOpen;",
+      "579": "PadForge.Common.Input.Flydigi.FlydigiApexService.Changed += OnPeripheralOutputsChanged;",
+      "583": "PadForge.Common.Input.Peripherals.PeripheralLightMaps.Changed += OnPeripheralOutputsChanged;",
+      "586": "private void PadPage_Unloaded(object sender, RoutedEventArgs e)",
+      "598": "PadForge.Engine.SdlDeviceWrapper.RumbleFoundAfterOpen -= OnRumbleFoundAfterOpen;",
+      "601": "/// <summary>Raised on the poll thread when SDL reports a rumble",
+      "604": "private void OnRumbleFoundAfterOpen(PadForge.Engine.SdlDeviceWrapper wrapper)",
+      "612": "private int _peripheralSyncQueued;",
+      "613": "private void OnPeripheralOutputsChanged()",
+      "619": "SyncTabVisibility();",
+      "620": "}));",
+      "623": "/// <summary>The lighting holds a mouse or keyboard offers above",
+      "2402": "/// <summary>The lines this page composes from the string table and",
+      "2406": "private void RewordComposedLines() => SyncTabVisibility();",
+      "2408": "/// <summary>A section's name as its header button says it, for",
+      "4783": "/// <summary>Refreshes the groups' visibility when the slot's",
+      "4786": "private void OnMappedDevicesChanged(object sender,",
+      "4789": "SyncTabVisibility();"
+    },
+    "prefix": "using System;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
+    "suffix": "    }\n}"
+  },
+  {
     "name": "MainWindow.Services.cs",
     "source": "PadForge.App/MainWindow.xaml.cs",
     "parts": [
@@ -442,6 +560,17 @@
       {
         "first": 2713,
         "last": 2714
+      },
+      {
+        "text": "        }\n\n        /// <summary>MainWindow.xaml.cs 3450-3467, the message line's decay,\n        /// which MainWindow's always-on 5 s status lane runs (3384-3389 and\n        /// 3399-3404). The box has no window and so no motion: it takes the\n        /// branch without the fade (3453-3457), and the page fades the line\n        /// as it clears.</summary>\n        internal void SweepStatusMessage()\n        {"
+      },
+      {
+        "first": 3452,
+        "last": 3452
+      },
+      {
+        "first": 3455,
+        "last": 3455
       },
       {
         "text": "        }\n\n        /// <summary>MainWindow.xaml.cs 3719-3766, the service lines of the\n        /// close (OnClosing, 3650): the settings saved, the SDL pump stopped\n        /// before SDL's teardown, the device service unwired, and the slow\n        /// work run off the dispatcher's thread, which MainWindow awaits. The\n        /// lines between them close views and Windows parts.</summary>\n        internal async System.Threading.Tasks.Task CloseAsync()\n        {"
@@ -629,6 +758,10 @@
       "2714": "            }",
       "2715": "else",
       "386": "_recorderService = new RecorderService(_viewModel);",
+      "3450": "private void SweepStatusMessage()",
+      "3452": "if (!_viewModel.IsStatusDecayDue) return;",
+      "3453": "if (!MotionEnabled)",
+      "3455": "_viewModel.ClearDecayedStatus();",
       "3719": "// Save settings synchronously",
       "3720": "if (_settingsService.IsDirty)",
       "3721": "_settingsService.Save();",
@@ -682,124 +815,6 @@
       "7016": "        }"
     },
     "prefix": "",
-    "suffix": "    }\n}"
-  },
-  {
-    "name": "PadPage.SelectedDeviceCaps.cs",
-    "source": "PadForge.App/Views/PadPage.xaml.cs",
-    "parts": [
-      {
-        "text": "            // 969-1016: the start of SyncTabVisibility, which sets the Sticks, Triggers and Flick Stick tabs by the slot's type and reads no device."
-      },
-      {
-        "first": 1017,
-        "last": 1241
-      },
-      {
-        "text": "            // 1242-1246: the Force Feedback tab and the Falcon card, set from these locals."
-      },
-      {
-        "first": 1247,
-        "last": 1249
-      },
-      {
-        "text": "            // 1250-1259: a row that only takes output hides the Sticks and Triggers tabs, and the route line's control is tested for null."
-      },
-      {
-        "first": 1260,
-        "last": 1262
-      },
-      {
-        "text": "            // 1263-1361: the route line shows route ?? string.Empty (1263), and the tabs, cards and route lines SyncTabVisibility sets from these locals.\n            return SelectedDeviceCaps.Of(hasAdaptiveTriggers, flydigiModel, hasLightbar, lightbarIsDs4,\n                hasIndicatorLeds, hasGuideLed, hasForceFeedback, hasGyro, hasGyroRate, hasMouse, hasIrPointer,\n                hasImpulseTriggers, hasS2Mag, simulatesGyro, hasRumble, hasTouchpad, hasWheel, hasGenericWheel,\n                hasAudio, hasPeripheralHaptics, hasPeripheralLighting, vendorLightingRow, outputOnlyRow, falconRow,\n                route);"
-      }
-    ],
-    "check": {
-      "1": "using System;",
-      "14": "using PadForge.Common.Input;",
-      "15": "using PadForge.Engine;",
-      "17": "using PadForge.ViewModels;",
-      "969": "private void SyncTabVisibility()",
-      "1017": "bool hasAdaptiveTriggers = false;",
-      "1019": "var flydigiModel = PadForge.Engine.Flydigi.FlydigiApexModel.None;",
-      "1046": "PadForge.Engine.Data.UserDevice selectedRow = null;",
-      "1065": "PadForge.Engine.Data.UserDevice falconRow = null;",
-      "1066": "int numTouchpads = 0;",
-      "1067": "if (DataContext is PadViewModel vmProfile",
-      "1079": "outputOnlyRow = InputDeviceType.IsOutputOnly(ud.CapType);",
-      "1130": "selectedRow = ud;",
-      "1202": "flydigiModel = PadForge.Common.Input.Flydigi.FlydigiApexService.ModelOf(ud);",
-      "1238": "break;",
-      "1241": "            }",
-      "1242": "TabForceFeedback.Visibility = hasForceFeedback ? Visibility.Visible : Visibility.Collapsed;",
-      "1244": "// A slot whose controller is gone rumbles and lights nothing,",
-      "1247": "var routeVm = DataContext as PadViewModel;",
-      "1249": "bool slotLive = routeSlot >= 0 && PadForge.Common.Input.Peripherals.PeripheralOutputs.SlotLive(routeSlot);",
-      "1250": "// Nothing on a row that only takes output reaches a stick or a",
-      "1258": "if (PeripheralHapticsRoute != null)",
-      "1260": "string route = hasPeripheralHaptics",
-      "1261": "PadForge.Common.Input.Peripherals.PeripheralRouteText.Haptics(peripheralRow, slotLive)",
-      "1262": ": null;",
-      "1263": "PeripheralHapticsRoute.Text = route ?? string.Empty;",
-      "1361": "TabWheel.Visibility = (hasWheel || hasGenericWheel) ? Visibility.Visible : Visibility.Collapsed;"
-    },
-    "prefix": "using System;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        /// <summary>The device facts of SyncTabVisibility (969-1361) as a\n        /// SelectedDeviceCaps record.</summary>\n        internal SelectedDeviceCaps SelectedDeviceCapsOf()\n        {",
-    "suffix": "        }\n    }\n}"
-  },
-  {
-    "name": "PadPage.DeviceFactEvents.cs",
-    "source": "PadForge.App/Views/PadPage.xaml.cs",
-    "parts": [
-      {
-        "text": "        /// <summary>The subscriptions PadPage_Loaded makes (542-584) to the\n        /// events that change the device facts.</summary>\n        internal void SubscribeDeviceFactEvents()\n        {\n            // 544-563: the page's other steps on load. ApplyViewMode (545) works the facts out, as WireSelectedDeviceCaps does on the box."
-      },
-      {
-        "first": 564,
-        "last": 583
-      },
-      {
-        "text": "        }"
-      },
-      {
-        "first": 601,
-        "last": 621
-      },
-      {
-        "first": 2402,
-        "last": 2406
-      },
-      {
-        "first": 4783,
-        "last": 4790
-      }
-    ],
-    "check": {
-      "1": "using System;",
-      "21": "public partial class PadPage : UserControl",
-      "542": "private void PadPage_Loaded(object sender, RoutedEventArgs e)",
-      "545": "ApplyViewMode();",
-      "563": "SyncCenteringLiveTimer();",
-      "564": "// Peripheral outputs (#494): a mouse found to have haptics gains",
-      "567": "PadForge.Common.Input.Peripherals.PeripheralOutputs.LinksChanged -= OnPeripheralOutputsChanged;",
-      "576": "PadForge.Engine.SdlDeviceWrapper.RumbleFoundAfterOpen += OnRumbleFoundAfterOpen;",
-      "579": "PadForge.Common.Input.Flydigi.FlydigiApexService.Changed += OnPeripheralOutputsChanged;",
-      "583": "PadForge.Common.Input.Peripherals.PeripheralLightMaps.Changed += OnPeripheralOutputsChanged;",
-      "586": "private void PadPage_Unloaded(object sender, RoutedEventArgs e)",
-      "598": "PadForge.Engine.SdlDeviceWrapper.RumbleFoundAfterOpen -= OnRumbleFoundAfterOpen;",
-      "601": "/// <summary>Raised on the poll thread when SDL reports a rumble",
-      "604": "private void OnRumbleFoundAfterOpen(PadForge.Engine.SdlDeviceWrapper wrapper)",
-      "612": "private int _peripheralSyncQueued;",
-      "613": "private void OnPeripheralOutputsChanged()",
-      "619": "SyncTabVisibility();",
-      "620": "}));",
-      "623": "/// <summary>The lighting holds a mouse or keyboard offers above",
-      "2402": "/// <summary>The lines this page composes from the string table and",
-      "2406": "private void RewordComposedLines() => SyncTabVisibility();",
-      "2408": "/// <summary>A section's name as its header button says it, for",
-      "4783": "/// <summary>Refreshes the groups' visibility when the slot's",
-      "4786": "private void OnMappedDevicesChanged(object sender,",
-      "4789": "SyncTabVisibility();"
-    },
-    "prefix": "using System;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
     "suffix": "    }\n}"
   }
 ]

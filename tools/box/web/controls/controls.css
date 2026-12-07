@@ -249,6 +249,51 @@
 .ui-toggle:has(input:focus-visible) { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 0.5px; }
 .ui-toggle.disabled { opacity: 0.45; cursor: default; }
 
+/* RadioButton (wpfui Controls/RadioButton/RadioButton.xaml 14-279, its
+   colors Theme/Dark.xaml 560-571 with the accent PadForge pins,
+   EmberTheme.cs 105-108): a ring 20 across with a line of 1, 32 tall at
+   the least, its content 8 after the ring. Checked, the ring fills with
+   the accent around a dot 11 across in the accent's ink, which grows to
+   1.2 under the pointer and shrinks to 0.95 while pressed, and the fill
+   takes the accent's third shade under the pointer. Unchecked, the ring's
+   fill steps up under the pointer and while pressed, when its line dims.
+   The app's focus ring goes around the whole control, as on a toggle
+   (App.xaml 1537-1552). */
+.ui-radio { position: relative; display: inline-flex; align-items: center; min-height: 32px; border-radius: 4.75px; color: var(--TextFillColorPrimaryBrush); font-size: 14px; cursor: default; user-select: none; }
+.ui-radio input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.ui-radio-ring {
+    position: relative;
+    flex: none;
+    width: 20px;
+    height: 20px;
+    box-sizing: border-box;
+    border: 1px solid var(--ControlStrongStrokeColorDefault);
+    border-radius: 50%;
+    background: var(--ControlAltFillColorSecondary);
+}
+.ui-radio-ring::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 11px;
+    height: 11px;
+    margin: -5.5px 0 0 -5.5px;
+    border-radius: 50%;
+    background: var(--TextOnAccentFillColorPrimary);
+    opacity: 0;
+    transition: transform 0.167s;
+}
+.ui-radio-text { margin-left: 8px; }
+.ui-radio:hover .ui-radio-ring { background: var(--ControlAltFillColorTertiary); }
+.ui-radio:active .ui-radio-ring { background: var(--ControlAltFillColorQuarternary); border-color: var(--ControlStrongStrokeColorDisabled); }
+.ui-radio input:checked + .ui-radio-ring { border-color: var(--AccentFillColorDefaultBrush); background: var(--AccentFillColorDefaultBrush); }
+.ui-radio input:checked + .ui-radio-ring::after { opacity: 1; }
+.ui-radio:hover input:checked + .ui-radio-ring { border-color: var(--AccentFillColorTertiaryBrush); background: var(--AccentFillColorTertiaryBrush); }
+.ui-radio:hover input:checked + .ui-radio-ring::after { transform: scale(1.2); }
+.ui-radio:active input:checked + .ui-radio-ring::after { transform: scale(0.95); }
+.ui-radio:has(input:focus-visible) { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 0.5px; }
+
 /* A field (TextBox.xaml, NumberBox.xaml) as PadForge's value boxes draw it
    (Shell.xaml 268-310): 34 tall, corners 6, the field's fill inside the
    control line, the line tertiary under the pointer and cold while the

@@ -74,6 +74,12 @@ DEFAULT = [
     # taken from Segoe Fluent Icons' F108 (PadForge 1e6296568), which cannot
     # ship. Joystick20 is the nearest Fluent symbol, not the same shape.
     "Joystick20",
+    # The battery's picture before its level under Add a Controller's Driven
+    # By (AddControllerView.xaml 20, Common/BatteryGlyphs.cs 31-38): Battery0
+    # to Battery10 for E850 to E859 and E83F, and BatteryCharge24, a battery
+    # with a bolt and no level, for the eleven charging glyphs.
+    "Battery024", "Battery124", "Battery224", "Battery324", "Battery424", "Battery524",
+    "Battery624", "Battery724", "Battery824", "Battery924", "Battery1024", "BatteryCharge24",
 ]
 
 
