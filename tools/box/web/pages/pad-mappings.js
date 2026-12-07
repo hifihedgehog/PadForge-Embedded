@@ -29,7 +29,7 @@
 (function (global) {
     "use strict";
 
-    var S = global.BoxShell, UI = global.BoxUI, Icons = global.BoxIcons;
+    var S = global.BoxShell, UI = global.BoxUI, Icons = global.BoxIcons, Kit = global.BoxPadKit;
     var h = S.h;
     var NS = "http://www.w3.org/2000/svg";
 
@@ -314,7 +314,50 @@
         Pad_Kind_TouchSensor: "Touch sensor", // 419
         Pad_Kind_AnalogPull: "Analog pull", // 420
         Pad_Kind_LeftHand_Format: "{0}, left hand", // 421
-        Pad_Kind_RightHand_Format: "{0}, right hand" // 422
+        Pad_Kind_RightHand_Format: "{0}, right hand", // 422
+        // The output cards (PadPage.xaml 4630-4977).
+        Pad_Tab_Output: "Output", // 5287
+        Pad_Socd_FoldTitle: "SOCD", // 424
+        Pad_Socd_FoldHint: "Which press games see when both buttons of a pair are held", // 423
+        Pad_Socd_Card_Desc: "Resolves paired buttons held at the same time on this slot’s virtual controller output. When both buttons of a pair are down, the chosen rule decides which press the game sees.", // 2371
+        Pad_Socd_ResetCard_Tooltip: "Reset Simultaneous Opposite Cardinal Directions", // 2372
+        Pad_Socd_Mode_Label: "Mode", // 2373
+        Pad_Socd_Mode_Tooltip: "How a held pair resolves. Applies to the slot’s final combined output, so physical, mapped, and macro presses are all cleaned.", // 2374
+        Pad_Socd_ResetMode_Tooltip: "Reset Mode", // 2375
+        Pad_Socd_Pairs_Label: "Button Pairs", // 2380
+        Pad_Socd_Pairs_Tooltip: "The button pairs the rule cleans. Each pair is tracked on its own.", // 2381
+        Pad_Socd_ButtonA_Tooltip: "First button of the pair.", // 2382
+        Pad_Socd_ButtonB_Tooltip: "Second button of the pair.", // 2383
+        Pad_Socd_IndexA_Tooltip: "First raw button index of the pair, 0 to 127. Index 0 is Button 1 in the mapping grid.", // 2384
+        Pad_Socd_IndexB_Tooltip: "Second raw button index of the pair, 0 to 127. Index 0 is Button 1 in the mapping grid.", // 2385
+        Pad_Socd_RemovePair_Tooltip: "Removes this button pair.", // 2388
+        Pad_Socd_AddPair_Tooltip: "Adds another button pair.", // 2387
+        Pad_Socd_AddPair: "Add Pair", // 2386
+        Pad_Kbm_Socd_FoldHint: "Which press games see when both keys of a pair are held", // 425
+        Pad_Kbm_Socd_Card_Desc: "Resolves paired keys held at the same time on this slot’s virtual keyboard output, like Snap Tap. When both keys of a pair are down, the chosen rule decides which press the game sees.", // 2316
+        Pad_Kbm_Socd_Tooltip: "Resolves both keys of an opposing pair being held at once, like Snap Tap. Applies to this slot’s virtual keyboard output.", // 2315
+        Pad_Kbm_Socd_Pairs_Label: "Key Pairs", // 2317
+        Pad_Kbm_Socd_Pairs_Tooltip: "The key pairs the rule cleans. Each pair is tracked on its own.", // 2318
+        Pad_Kbm_Socd_KeyA_Tooltip: "First key of the opposing pair.", // 2330
+        Pad_Kbm_Socd_KeyB_Tooltip: "Second key of the opposing pair.", // 2331
+        Pad_Kbm_Socd_RemovePair_Tooltip: "Removes this key pair.", // 2329
+        Pad_Kbm_Socd_AddPair_Tooltip: "Adds another opposing key pair.", // 2328
+        Pad_Kbm_Socd_AddPair: "Add Pair", // 2327
+        Pad_KeepAwake_Card_Header: "Keep Controller Awake", // 2332
+        Pad_KeepAwake_FoldHint: "Holds a small stick deflection so games keep showing controller prompts", // 426
+        Pad_KeepAwake_Card_Desc: "Some games stop vibration and switch their button prompts the moment they see mouse or keyboard input. Holding a small stick deflection keeps the game treating this controller as the active device. The hold engages only while both axes of that stick sit below the held level, so a drifting stick still counts as resting. Input past the level on either axis releases it and passes through unchanged. Keep the deflection below the game’s own dead zone so nothing moves in-game.", // 2333
+        Pad_KeepAwake_Enable: "Keep Awake", // 2334
+        Pad_KeepAwake_Reset_Enable: "Reset Keep Awake", // 2366
+        Pad_KeepAwake_ResetCard_Tooltip: "Reset Keep Controller Awake", // 2370
+        Pad_KeepAwake_Motion: "Add Motion", // 2339
+        Pad_KeepAwake_Motion_Tooltip: "Some games send vibration only while the stick is moving, not while it is held over. This sweeps the held level gently instead of parking it, so those games keep vibrating. Leave it off otherwise. A steady hold is quieter.", // 2340
+        Pad_KeepAwake_Reset_Motion: "Reset Add Motion", // 2343
+        Pad_KeepAwake_Axis_Label: "Held Axis", // 2335
+        Pad_KeepAwake_Axis_Tooltip: "Which output axis holds the deflection. Pick one the game reads as movement rather than camera, so a value under the game’s dead zone stays invisible.", // 2336
+        Pad_KeepAwake_Reset_Axis: "Reset Held Axis", // 2341
+        Pad_KeepAwake_Deflection_Label: "Deflection", // 2337
+        Pad_KeepAwake_Deflection_Tooltip: "Held level as a percent of full stick travel. 25% keeps most games engaged while sitting under their movement dead zone. Raise it if the game still switches away. Lower it if the character drifts.", // 2338
+        Pad_KeepAwake_Reset_Deflection: "Reset Deflection" // 2342
     };
 
     function clamp01(v) { return Math.max(0, Math.min(1, v || 0)); }
@@ -334,8 +377,12 @@
         // (PadPage.xaml 3634-3642), at the picture's top left. It shows the
         // picture it switches to, a flat picture in 3D and a cube in 2D
         // (PadPage.xaml.cs 935-938). Those are Segoe MDL2 Assets' E8B9 and
-        // F158, which cannot ship, and WPF-UI's Image24 and Cube24 stand in
-        // for them (controls/symbols.js).
+        // F158 at 16, which cannot ship, and WPF-UI's Image24 and Cube24
+        // stand in for them (controls/symbols.js), each at the size where
+        // its ink fits the glyph's by the lesser ratio, measured on pixels
+        // drawn at 400: E8B9 inks 1.0 by 0.75 of its em and Image24 0.75 by
+        // 0.752 of its box, so 15.96, and F158 inks 0.812 by 0.913 and
+        // Cube24 0.832 by 0.815, so 15.62.
         this.toggle = h("button", "pv-toggle");
         this.toggle.type = "button";
         this.toggle.addEventListener("click", onToggle);
@@ -382,7 +429,7 @@
             else if (view === "model") {
                 // Never ask for a drawing without a layout key: the layout
                 // API answers an unknown or missing key with the Xbox 360
-                // pad's (Box.cs 927-928).
+                // pad's (Box.cs 1094-1095).
                 has2D = !!info.layout;
                 has3D = !!info.model && can3D();
                 want = has3D && (mode === "3d" || !has2D) ? "3d" : has2D ? "2d" : "none";
@@ -420,7 +467,8 @@
         // 887-933), and here only where the controller has both.
         if ((want === "2d" || want === "3d") && has2D && has3D) {
             this.toggle.textContent = "";
-            this.toggle.appendChild(UI.symbol(mode === "3d" ? "Image24" : "Cube24", 16));
+            var glyph = this.toggle.appendChild(h("span", "pv-toggle-glyph"));
+            glyph.appendChild(mode === "3d" ? UI.symbol("Image24", 15.96) : UI.symbol("Cube24", 15.62));
             this.toggle.title = mode === "3d" ? MW.Pad_SwitchTo2D : MW.Pad_SwitchTo3D;
             this.toggle.setAttribute("aria-label", this.toggle.title);
             this.stage.appendChild(this.toggle);
@@ -519,15 +567,19 @@
     // left after the room under the page (24) and a Keyboard + Mouse slot's
     // foot, the bar under the picture with one plain source, and the output
     // cards folded, in whole screen pixels and two less than fits, and 200
-    // at least. The foot and the output cards are not on this page yet, so
-    // they take no room. The line a recording shows is a row the page grows
-    // by, and takes none.
+    // at least. The foot and the slot's own card under the picture's card
+    // (FoldedSlotCardHeight, 1804) are not on this page yet, so they take no
+    // room. The line a recording shows is a row the page grows by, and
+    // takes none.
     var PICTURE_MIN = 200, PAGE_FOOT = 24, PAGE_SIDE = 36;
 
-    // PictureBarBaseHeight and _barMeasured (1827-1834): the bar's height
-    // with one plain source, 251 until a plain row is measured. One
-    // measurement serves every slot, as it does on PadForge's one page.
-    var BAR_BASE = 251, barMeasured = BAR_BASE;
+    // PictureBarBaseHeight, _barMeasured and _foldedOutputMeasured
+    // (1825-1834): the bar's height with one plain source, 251 until a
+    // plain row is measured, and the output cards' folded height, none
+    // until they are measured. One measurement of each serves every slot,
+    // as it does on PadForge's one page.
+    var BAR_BASE = 251;
+    var measured = { bar: BAR_BASE, folded: NaN };
 
     // PlainBarHeight (1843-1852): the bar's height while it shows one row
     // whose one source is plain, and otherwise not a number.
@@ -538,15 +590,17 @@
         return isPlainOneSource(rowOfTarget(sec.pad, sec.st.picked)) ? hgt : NaN;
     }
 
-    // SteadyFoldedHeight (1886-1893) for the bar: nothing while it is
-    // hidden, the last measurement while it cannot be measured, and a
-    // measurement within two of the last one is the last one.
-    function steadyBarHeight(shown, measured) {
+    // SteadyFoldedHeight (1886-1893), for the bar and for the output cards:
+    // nothing while the bar is hidden or the slot's type has no cards, the
+    // last measurement while there is none to take, and a measurement
+    // within two of the last one is the last one.
+    function steadyFoldedHeight(shown, now, key) {
         if (!shown) return 0;
-        if (isNaN(measured)) return isNaN(barMeasured) ? 0 : barMeasured;
-        if (Math.abs(measured - barMeasured) < 2) return barMeasured;
-        barMeasured = measured;
-        return measured;
+        var last = measured[key];
+        if (isNaN(now)) return isNaN(last) ? 0 : last;
+        if (Math.abs(now - last) < 2) return last;
+        measured[key] = now;
+        return now;
     }
 
     function sizePicture() {
@@ -559,8 +613,10 @@
         var viewport = els.scroll.clientHeight;
         if (viewport <= 0) return;
         var around = PAGE_FOOT;
-        var bar = steadyBarHeight(!els.bar.hidden, plainBarHeight());
-        var folded = 0;
+        var bar = steadyFoldedHeight(!els.bar.hidden, plainBarHeight(), "bar");
+        // A type has cards when the output group is its (OutputTabVisible).
+        // A MIDI slot's own card (ShowMidiCard) is not on this page yet.
+        var folded = steadyFoldedHeight(!!sec.pad && sec.pad.OutputTabVisible === true, foldedOutputHeight(), "folded");
         var ratio = global.devicePixelRatio > 0 ? global.devicePixelRatio : 1;
         var pixels = Math.floor((viewport - around - bar - folded) * ratio + 0.001) - 2;
         els.ground.style.height = Math.max(PICTURE_MIN, pixels / ratio) + "px";
@@ -570,7 +626,8 @@
     // card's body (3539-3542) holds the page's ground (PictureGround,
     // 3564-3575), on it the ember floor (3576-3585), and over the floor
     // PictureHost (3590-3605). Under the ground stand the line a recording
-    // shows (3660-3687) and the bar of the picked control (3737-3820).
+    // shows (3660-3687), the bar of the picked control (3737-3820) and the
+    // output cards in the card's tray (4630-4977).
     function buildPicture() {
         var scroll = h("div", "pv-scroll");
         var page = h("div", "pv-page");
@@ -581,9 +638,10 @@
         floor.appendChild(host);
         ground.appendChild(floor);
         body.appendChild(ground);
-        els = { scroll: scroll, ground: ground, barKey: "", barRows: [], barHeight: -1 };
+        els = { scroll: scroll, ground: ground, barKey: "", barRows: [], barHeight: -1, out: null };
         buildLine(body);
         buildBar(body);
+        buildOutput(body);
         page.appendChild(body);
         scroll.appendChild(page);
         sec.root.appendChild(scroll);
@@ -604,6 +662,9 @@
             if (!els.bar.hidden) sizePicture();
         });
         els.barSizer.observe(els.bar);
+        // The output cards are drawn on the page, which renderPicked then
+        // lays out and sizes the picture for.
+        drawOutput(true);
         renderPicked();
         if (S.status) onStatus(S.status);
     }
@@ -615,6 +676,7 @@
         }
         if (els) {
             dropEditor();
+            dropOutput();
             els.sizer.disconnect();
             els.barSizer.disconnect();
             if (els.scroll.parentNode) els.scroll.parentNode.removeChild(els.scroll);
@@ -811,26 +873,437 @@
         if (isText(pad.CurrentRecordingTarget)) run(pad, "ControllerElementRecordRequested", pad.CurrentRecordingTarget);
     }
 
-    // ShowKbmFoot and ShowOutputGroup (Sections.cs 431, 149): a Keyboard +
-    // Mouse slot's foot, and the output lines in the card's tray. Neither
-    // is on this page yet.
+    // ShowKbmFoot (Sections.cs 431): a Keyboard + Mouse slot's foot, not on
+    // this page yet.
     function kbmFootShown() { return false; }
-    function outputGroupShown() { return false; }
+
+    // ShowOutputGroup (Sections.cs 149): the output cards' group under the
+    // picture (drawOutput).
+    function outputGroupShown() { return !!els && !!els.out && !els.out.group.hidden; }
 
     // PictureIsCardFoot (Sections.cs 468): with no bar, no foot and no
-    // output lines under it, the picture is the card's foot and takes its
+    // output group under it, the picture is the card's foot and takes its
     // lower corners. The last part shown lies over the card's bottom
     // hairline, as WPF lays the card's body and its rows over each other in
-    // one grid (3535-3542).
+    // one grid (3535-3542). The output group's list keeps 1 clear of the
+    // body's foot (4642), where the body draws its hairline under the
+    // group, which then has the last part over it, even with no card
+    // showing (FoldList.cs 15-19 and 151).
     function syncFoot() {
-        var barShown = !els.bar.hidden;
-        els.ground.classList.toggle("foot", !barShown && !kbmFootShown() && !outputGroupShown());
+        var barShown = !els.bar.hidden, outShown = outputGroupShown();
+        els.ground.classList.toggle("foot", !barShown && !kbmFootShown() && !outShown);
         var last = els.ground;
         [els.ground, els.lineRow, els.bar].forEach(function (el) {
             el.classList.remove("pv-last");
             if (!el.hidden) last = el;
         });
-        last.classList.add("pv-last");
+        if (!outShown) last.classList.add("pv-last");
+    }
+
+    // The output cards (OutputGroup, PadPage.xaml 4630-4977): what shapes
+    // the slot's virtual controller output right before it is sent, one
+    // line each in the card's tray under the picture, in a group that
+    // draws nothing (BareGroupBox, 401-411) and gives them one name. The
+    // tray is the page's FoldList, a PartTray (419, ControllerIcons.xaml
+    // 840-847) with corners 9 and 1 clear of the card body's sides and foot
+    // (4642), the body's hairline here. Each card is a PartLine (420): SOCD
+    // over a gamepad slot's buttons (4651-4785), its twin over a Keyboard +
+    // Mouse slot's keys (4793-4893), and Keep Controller Awake (4906-4974).
+    // The group shows in the picture's view on every type but MIDI and VR
+    // (ShowOutputGroup, Sections.cs 149, and OutputTabVisible,
+    // PadViewModel.cs 7589) once the box has sent the cards' gates. A card
+    // shows where its gate is on and the box has sent every member it
+    // binds. The cards are drawn again whole when a gate, the keyboard's
+    // config or the commands the box offers change, or a member one waits
+    // for arrives.
+    var OUT_GATES = ["SocdCardVisible", "KbmSocdEditorVisible", "KeepAwakeCardVisible"];
+    var SOCD_MEMBERS = ["SocdSummary", "SocdMode", "AvailableSlotSocdModes", "SocdPairItems"];
+    var KBM_SOCD_MEMBERS = ["SocdSummary", "SocdMode", "AvailableSocdModes", "SocdPairItems"];
+    var AWAKE_MEMBERS = ["KeepAwakeEnabled", "KeepAwakeMotion", "KeepAwakeAxis", "AvailableKeepAwakeAxes",
+        "KeepAwakeDeflection"];
+
+    // What only the cards read on the pad (onPadChange).
+    var OUT_PAD = ["OutputTabVisible", "KbmSocdCardVisible", "SocdUsesRawIndices", "SocdButtonOptions"]
+        .concat(OUT_GATES, SOCD_MEMBERS, AWAKE_MEMBERS);
+
+    // The lines' glyphs, drawn at 18 in Segoe Fluent Icons
+    // (ControllerIcons.xaml 884-889): E8AB, two arrows that swap, and E706,
+    // a sun. Fluent outlines stand in (web/README.md), each drawn at the
+    // height where its ink is as large as the glyph's, measured on pixels
+    // drawn at 400: E8AB inks 0.75 by 1.0 of its em and ArrowSwap24 0.625 by
+    // 0.835 of its box, so 18 by the lesser ratio, 1.1976, is 21.56.
+    // BrightnessHigh24 at 21.63 is the Guide Button LED line's
+    // (pad-lights.js).
+    var SOCD_ICON = "ArrowSwap24", SOCD_SIZE = 21.56;
+    var AWAKE_ICON = "BrightnessHigh24", AWAKE_SIZE = 21.63;
+
+    // The group and its tray, under the bar (Grid.Row 5, 4636). Its list
+    // takes no room while no card shows (FoldList.cs 151). The group sizes
+    // the picture again when its height changes (OutputGroup_SizeChanged,
+    // PadPage.xaml.cs 2074-2077).
+    function buildOutput(body) {
+        var group = Kit.bareGroup(MW.Pad_Tab_Output);
+        group.classList.add("pad-kit", "pm-outgroup");
+        group.hidden = true;
+        var tray = group.appendChild(Kit.foldTray());
+        body.appendChild(group);
+        var o = els.out = { group: group, tray: tray, src: null, watch: new Kit.Source(), lines: [], height: -1, sizer: null };
+        if (sec.pad) o.watch.watch(sec.pad, ["OutputTabVisible", "KbmConfig", "$commands"].concat(OUT_GATES), askOutput);
+        o.sizer = new ResizeObserver(function () {
+            if (!els || els.out !== o) return;
+            var hgt = group.hidden ? 0 : group.getBoundingClientRect().height;
+            if (hgt === o.height) return;
+            o.height = hgt;
+            sizePicture();
+        });
+        o.sizer.observe(group);
+    }
+
+    function askOutput() { if (els && els.out) els.out.watch.frame(redrawOutput); }
+    function redrawOutput() { drawOutput(false); }
+
+    // The cards drawn again whole, each line on the one Source closed
+    // before the next drawing. The first drawing leaves the foot and the
+    // picture's height to renderPicked.
+    function drawOutput(first) {
+        var o = els && els.out;
+        if (!o) return;
+        if (o.src) o.src.close();
+        var src = o.src = new Kit.Source();
+        o.tray.textContent = "";
+        o.lines = [];
+        var pad = sec.pad;
+        var on = !!pad && pad.OutputTabVisible === true && Kit.sentAll(pad, OUT_GATES);
+        if (on) {
+            [socdLine, kbmSocdLine, keepAwakeLine].forEach(function (make) {
+                var line = make(src, pad);
+                if (!line) return;
+                o.tray.appendChild(line);
+                o.lines.push(line);
+            });
+            UI.upgrade(o.tray);
+        }
+        o.group.hidden = !on;
+        if (first) return;
+        syncFoot();
+        sizePicture();
+    }
+
+    function dropOutput() {
+        var o = els && els.out;
+        if (!o) return;
+        if (o.src) o.src.close();
+        o.watch.close();
+        o.sizer.disconnect();
+        els.out = null;
+    }
+
+    // FoldedOutputHeight (PadPage.xaml.cs 1785-1798): the group with its
+    // list's 1 under it, here the body's hairline, less what each open card
+    // shows under its line (ExpandSite, ControllerIcons.xaml 926-928). Not
+    // a number while the group is hidden or not laid out. The slot's own
+    // card is not on this page yet.
+    function foldedOutputHeight() {
+        var o = els && els.out;
+        if (!o || o.group.hidden || !o.group.getClientRects().length) return NaN;
+        var body = o.group.parentNode;
+        var height = o.group.getBoundingClientRect().height + (parseFloat(getComputedStyle(body).borderBottomWidth) || 0);
+        o.lines.forEach(function (line) {
+            if (line.hidden || !line.classList.contains("expanded")) return;
+            var site = line.querySelector(":scope > .fold-body");
+            if (site) height -= site.getBoundingClientRect().height;
+        });
+        return Math.max(0, height);
+    }
+
+    // Whether the box has sent every one of members on obj. Where it has
+    // not, the cards are drawn again when one arrives.
+    function awaitMembers(src, obj, members) {
+        var missing = members.filter(function (m) { return !Kit.sent(obj, m); });
+        if (missing.length) src.watch(obj, missing, askOutput);
+        return !missing.length;
+    }
+
+    // A ComboBox over a list the box sends (ItemsSource): each item by the
+    // words its DisplayMemberPath or ItemTemplate shows, the pick by its
+    // SelectedValuePath. Where the template adds a line under a name in the
+    // open list, the line goes on the item's option for the shared ComboBox
+    // to show (web/README.md, Coming next). A pick writes the item's own
+    // value, and the box's value shows again once it has answered. A value
+    // no item has picks none, as WPF's ComboBox picks none. o: { list,
+    // value, text, describe, minWidth, cls, tip }.
+    function listPicker(src, obj, prop, o) {
+        var s = h("select", o.cls || null);
+        s.setAttribute("data-ui", "ComboBox");
+        if (o.minWidth) s.style.minWidth = o.minWidth + "px";
+        if (o.tip) s.title = o.tip;
+        function items() { return arr(obj[o.list]).filter(function (it) { return !!it && typeof it === "object"; }); }
+        function fill() {
+            s.textContent = "";
+            items().forEach(function (it) {
+                var opt = h("option", null, it[o.text] == null ? "" : String(it[o.text]));
+                opt.value = it[o.value] == null ? "" : String(it[o.value]);
+                if (o.describe && it[o.describe]) opt.setAttribute("data-description", String(it[o.describe]));
+                s.appendChild(opt);
+            });
+            chooseValue(s, obj[prop]);
+        }
+        fill();
+        s.addEventListener("change", function () {
+            var it = items().filter(function (x) { return String(x[o.value]) === s.value; })[0];
+            if (!it) return;
+            src.set(obj, prop, it[o.value]);
+            src.settle(obj, prop, function (now) { chooseValue(s, now); });
+        });
+        src.watch(obj, prop, function (v) { chooseValue(s, v); });
+        src.watch(obj, o.list, fill);
+        return s;
+    }
+
+    // A row of a card's settings: a horizontal StackPanel 6 under the row
+    // before it, its parts at their middles.
+    function outRow(parts) {
+        var row = h("div", "pm-outrow");
+        parts.forEach(function (p) { row.appendChild(p); });
+        return row;
+    }
+
+    // A setting's name in the cards' label column, 140 wide, cut at its end
+    // unless it wraps.
+    function outLabel(words, tip, wraps) {
+        var t = h("span", "pm-outlabel" + (wraps ? " pm-wraps" : ""), words);
+        if (tip) t.title = tip;
+        return t;
+    }
+
+    // ResetButton (PadPage.xaml 277-290) 8 after what it resets.
+    function outReset(src, obj, command, tip) {
+        var b = Kit.resetButton(src, obj, command, tip);
+        b.classList.add("pm-outreset");
+        return b;
+    }
+
+    // A line's value while it is closed (Summary).
+    function summaryOf(src, line, obj, prop) {
+        function words(v) { line.setSummary(v == null ? "" : String(v)); }
+        words(obj[prop]);
+        src.watch(obj, prop, words);
+    }
+
+    // The SOCD card's settings (4662-4784, 4804-4892): the mode, then the
+    // pairs, each with its remove button, and Add Pair under them. The
+    // pairs stand on one line however many there are: their WrapPanel lies
+    // in a horizontal StackPanel, which gives it no end to wrap at (WPF's
+    // StackPanel measures its parts with an endless width), and the row
+    // is cut where the card's settings end. The pairs are drawn again whole
+    // when the list changes, each drawing with its own Source. o: the
+    // card's words, members and commands, and pair(src, item), a pair's
+    // two halves or null.
+    function socdBody(src, body, obj, o) {
+        body.appendChild(outRow([
+            outLabel(MW.Pad_Socd_Mode_Label, o.modeTip),
+            listPicker(src, obj, "SocdMode", {
+                list: o.modes, value: "Value", text: "Name", describe: "Description", minWidth: 170, tip: o.modeTip
+            }),
+            outReset(src, obj, o.resetMode, MW.Pad_Socd_ResetMode_Tooltip)
+        ]));
+
+        // The pairs' label stands at the middle of the first pair's
+        // pickers, in a band as tall as a picker (34).
+        var row = h("div", "pm-pairsrow");
+        var band = h("div", "pm-pairsband");
+        var label = h("span", null, o.pairsLabel);
+        label.title = o.pairsTip;
+        band.appendChild(label);
+        row.appendChild(band);
+        var col = h("div", "pm-pairs");
+        var wrap = h("div", "pm-pairwrap");
+        col.appendChild(wrap);
+        // Add Pair: the plain button at the left, 10 by 4 inside, E710 at
+        // 12 and 6 before the words. Add24 at 16 inks E710's 12 with 2 to
+        // spare at each side.
+        var add = h("button", "ui-button pm-addpair");
+        add.type = "button";
+        add.title = o.addTip;
+        var plus = h("i");
+        plus.setAttribute("data-ui", "SymbolIcon");
+        plus.setAttribute("data-symbol", "Add24");
+        plus.setAttribute("data-size", "16");
+        add.appendChild(plus);
+        add.appendChild(h("span", null, o.addWords));
+        col.appendChild(Kit.commandButton(src, add, obj, o.add));
+        row.appendChild(col);
+        body.appendChild(row);
+
+        var inner = null;
+        function draw() {
+            if (inner) inner.close();
+            inner = new Kit.Source();
+            wrap.textContent = "";
+            arr(obj.SocdPairItems).forEach(function (item) {
+                if (!item || typeof item !== "object" || item.$id === undefined) return;
+                var halves = o.pair(inner, item);
+                if (!halves) return;
+                var pair = h("div", "pm-pair");
+                pair.appendChild(halves);
+                pair.appendChild(removePair(inner, obj, o.remove, item, o.removeTip));
+                wrap.appendChild(pair);
+            });
+            // The first drawing is upgraded with the tray.
+            if (wrap.isConnected) UI.upgrade(wrap);
+        }
+        draw();
+        src.watch(obj, "SocdPairItems", function () { src.frame(draw); });
+        src.offs.push(function () { if (inner) inner.close(); });
+    }
+
+    // A pair's remove button (4761-4770, 4869-4878): EmberIconButtonHot
+    // (App.xaml 666-706, 798-800), 2 after the pair's second half, E74D in
+    // the tertiary text at the button's 14 (wpfui Button.xaml 34). Delete24
+    // stands in at the size where its ink fits E74D's by the lesser ratio,
+    // as the lines' glyphs do: E74D inks 0.812 by 1.0 of its em in Segoe
+    // MDL2 Assets and Delete24 0.83 by 0.852 of its box, measured on pixels
+    // drawn at 400, so 14 by 0.812 / 0.83 is 13.7, and the trash can stands
+    // 2.3 shorter than PadForge's. Its name for a screen reader is its
+    // tooltip.
+    var REMOVE_SIZE = 13.7;
+    function removePair(src, owner, command, item, tip) {
+        var b = h("button", "ui-button icon icon-hot pm-pairremove");
+        b.type = "button";
+        b.title = tip;
+        b.setAttribute("aria-label", tip);
+        var glyph = h("i", "pm-pairremove-glyph");
+        glyph.setAttribute("data-ui", "SymbolIcon");
+        glyph.setAttribute("data-symbol", "Delete24");
+        glyph.setAttribute("data-size", String(REMOVE_SIZE));
+        b.appendChild(glyph);
+        return Kit.commandButton(src, b, owner, command, item);
+    }
+
+    // A gamepad slot's pair (SlotSocdPairItem, PadViewModel.cs 8360-8456):
+    // two pickers of the slot's button targets, MinWidth 72, a slash
+    // between them in the tertiary text 3 from each, or on a pair of raw
+    // indices (IsExtended) two TextBoxes 48 wide, padded 2 by 1, that
+    // write when they lose the focus. Null until the box has sent what the
+    // pair binds.
+    function gamepadPair(src, item) {
+        if (!Kit.sent(item, "IsExtended")) return null;
+        var halves;
+        if (item.IsExtended === true) {
+            if (!Kit.sentAll(item, ["IndexA", "IndexB"])) return null;
+            halves = h("div", "pm-pairhalves pm-raw");
+            halves.appendChild(Kit.valueEdit(src, item, "IndexA", { int: true, box: "text-box", cls: "pm-pairindex", tip: MW.Pad_Socd_IndexA_Tooltip }));
+            halves.appendChild(h("span", "pm-pairslash", "/"));
+            halves.appendChild(Kit.valueEdit(src, item, "IndexB", { int: true, box: "text-box", cls: "pm-pairindex", tip: MW.Pad_Socd_IndexB_Tooltip }));
+            return halves;
+        }
+        if (!Kit.sentAll(item, ["TargetA", "TargetB", "ButtonOptions"])) return null;
+        halves = h("div", "pm-pairhalves");
+        halves.appendChild(listPicker(src, item, "TargetA", { list: "ButtonOptions", value: "Value", text: "Display", minWidth: 72, tip: MW.Pad_Socd_ButtonA_Tooltip }));
+        halves.appendChild(h("span", "pm-pairslash", "/"));
+        halves.appendChild(listPicker(src, item, "TargetB", { list: "ButtonOptions", value: "Value", text: "Display", minWidth: 72, tip: MW.Pad_Socd_ButtonB_Tooltip }));
+        return halves;
+    }
+
+    // A Keyboard + Mouse slot's pair (SocdPairItem, KbmSlotConfig.cs
+    // 78-114): two pickers of the keys, by Vk and Label, MinWidth 72.
+    function keyPair(src, item) {
+        if (!Kit.sentAll(item, ["VkA", "VkB", "KeyOptions"])) return null;
+        var halves = h("div", "pm-pairhalves");
+        halves.appendChild(listPicker(src, item, "VkA", { list: "KeyOptions", value: "Vk", text: "Label", minWidth: 72, tip: MW.Pad_Kbm_Socd_KeyA_Tooltip }));
+        halves.appendChild(h("span", "pm-pairslash", "/"));
+        halves.appendChild(listPicker(src, item, "VkB", { list: "KeyOptions", value: "Vk", text: "Label", minWidth: 72, tip: MW.Pad_Kbm_Socd_KeyB_Tooltip }));
+        return halves;
+    }
+
+    // The SOCD card (4651-4785) on the pad, shown on an Xbox, PlayStation,
+    // Nintendo or Extended slot (SocdCardVisible, PadViewModel.cs
+    // 7924-7928). Its value while closed is the mode's name (SocdSummary,
+    // Sections.cs 770-780).
+    function socdLine(src, pad) {
+        if (pad.SocdCardVisible !== true || !awaitMembers(src, pad, SOCD_MEMBERS)) return null;
+        var line = Kit.foldCard(src, {
+            key: "Pad.Output.Socd", header: MW.Pad_Socd_FoldTitle, hint: MW.Pad_Socd_FoldHint,
+            description: MW.Pad_Socd_Card_Desc, symbol: SOCD_ICON, size: SOCD_SIZE,
+            action: Kit.resetAllButton(src, pad, "ResetSocdCardCommand", MW.Pad_Socd_ResetCard_Tooltip)
+        });
+        summaryOf(src, line, pad, "SocdSummary");
+        socdBody(src, line.body, pad, {
+            modeTip: MW.Pad_Socd_Mode_Tooltip, modes: "AvailableSlotSocdModes", resetMode: "ResetSocdModeCommand",
+            pairsLabel: MW.Pad_Socd_Pairs_Label, pairsTip: MW.Pad_Socd_Pairs_Tooltip, pair: gamepadPair,
+            remove: "RemoveSocdPairCommand", removeTip: MW.Pad_Socd_RemovePair_Tooltip,
+            add: "AddSocdPairCommand", addWords: MW.Pad_Socd_AddPair, addTip: MW.Pad_Socd_AddPair_Tooltip
+        });
+        return line;
+    }
+
+    // Its twin (4793-4893) on the pad's KbmConfig, shown on a Keyboard +
+    // Mouse slot whose keyboard half is on (KbmSocdEditorVisible,
+    // PadViewModel.cs 7940-7942).
+    function kbmSocdLine(src, pad) {
+        if (pad.KbmSocdEditorVisible !== true || !awaitMembers(src, pad, ["KbmConfig"])) return null;
+        var cfg = pad.KbmConfig;
+        if (!cfg || typeof cfg !== "object" || cfg.$id === undefined) return null;
+        if (!awaitMembers(src, cfg, KBM_SOCD_MEMBERS)) return null;
+        src.watch(cfg, "$commands", askOutput);
+        var line = Kit.foldCard(src, {
+            key: "Pad.Output.KbmSocd", header: MW.Pad_Socd_FoldTitle, hint: MW.Pad_Kbm_Socd_FoldHint,
+            description: MW.Pad_Kbm_Socd_Card_Desc, symbol: SOCD_ICON, size: SOCD_SIZE,
+            action: Kit.resetAllButton(src, cfg, "ResetSocdCommand", MW.Pad_Socd_ResetCard_Tooltip)
+        });
+        summaryOf(src, line, cfg, "SocdSummary");
+        socdBody(src, line.body, cfg, {
+            modeTip: MW.Pad_Kbm_Socd_Tooltip, modes: "AvailableSocdModes", resetMode: "ResetSocdModeCommand",
+            pairsLabel: MW.Pad_Kbm_Socd_Pairs_Label, pairsTip: MW.Pad_Kbm_Socd_Pairs_Tooltip, pair: keyPair,
+            remove: "RemoveSocdPairCommand", removeTip: MW.Pad_Kbm_Socd_RemovePair_Tooltip,
+            add: "AddSocdPairCommand", addWords: MW.Pad_Kbm_Socd_AddPair, addTip: MW.Pad_Kbm_Socd_AddPair_Tooltip
+        });
+        return line;
+    }
+
+    // Keep Controller Awake (4906-4974), shown on an Xbox or PlayStation
+    // slot (KeepAwakeCardVisible, PadViewModel.cs 7972-7974). Its icon is
+    // ember while the hold is on (IsOn), and its own switch with that
+    // switch's reset stands at the line's end. Under the line: Add Motion,
+    // the held axis, and the deflection from 1 to 90 by the page's
+    // DzSlider (PadPage.xaml 51-58), 160 wide with its ticks 1 apart, the
+    // App's DzValueEdit and its percent (App.xaml 1393-1442).
+    function keepAwakeLine(src, pad) {
+        if (pad.KeepAwakeCardVisible !== true || !awaitMembers(src, pad, AWAKE_MEMBERS)) return null;
+        var sw = h("span", "pm-lineswitch");
+        sw.appendChild(Kit.switchCheck(src, pad, "KeepAwakeEnabled", MW.Pad_KeepAwake_Enable));
+        sw.appendChild(Kit.resetButton(src, pad, "ResetKeepAwakeEnabledCommand", MW.Pad_KeepAwake_Reset_Enable));
+        var line = Kit.foldCard(src, {
+            key: "Pad.Output.KeepAwake", header: MW.Pad_KeepAwake_Card_Header, hint: MW.Pad_KeepAwake_FoldHint,
+            description: MW.Pad_KeepAwake_Card_Desc, symbol: AWAKE_ICON, size: AWAKE_SIZE,
+            action: Kit.resetAllButton(src, pad, "ResetKeepAwakeCardCommand", MW.Pad_KeepAwake_ResetCard_Tooltip),
+            sw: sw
+        });
+        function lit(v) { line.setOn(v === true); }
+        lit(pad.KeepAwakeEnabled);
+        src.watch(pad, "KeepAwakeEnabled", lit);
+        var body = line.body;
+        body.appendChild(outRow([
+            outLabel(MW.Pad_KeepAwake_Motion, MW.Pad_KeepAwake_Motion_Tooltip, true),
+            Kit.switchCheck(src, pad, "KeepAwakeMotion", MW.Pad_KeepAwake_Motion, MW.Pad_KeepAwake_Motion_Tooltip),
+            outReset(src, pad, "ResetKeepAwakeMotionCommand", MW.Pad_KeepAwake_Reset_Motion)
+        ]));
+        body.appendChild(outRow([
+            outLabel(MW.Pad_KeepAwake_Axis_Label, MW.Pad_KeepAwake_Axis_Tooltip),
+            listPicker(src, pad, "KeepAwakeAxis", {
+                list: "AvailableKeepAwakeAxes", value: "Value", text: "Display", minWidth: 170, cls: "pm-plainpicker",
+                tip: MW.Pad_KeepAwake_Axis_Tooltip
+            }),
+            outReset(src, pad, "ResetKeepAwakeAxisCommand", MW.Pad_KeepAwake_Reset_Axis)
+        ]));
+        body.appendChild(outRow([
+            outLabel(MW.Pad_KeepAwake_Deflection_Label, MW.Pad_KeepAwake_Deflection_Tooltip),
+            Kit.uiSlider(src, pad, "KeepAwakeDeflection", { min: 1, max: 90, tick: 1, snap: true, int: true, cls: "pm-awakeslider" }),
+            Kit.valueEdit(src, pad, "KeepAwakeDeflection", { int: true, box: "dz-value-edit" }),
+            h("span", "dz-percent", "%"),
+            Kit.resetButton(src, pad, "ResetKeepAwakeDeflectionCommand", MW.Pad_KeepAwake_Reset_Deflection)
+        ]));
+        return line;
     }
 
     // LetGoOfThePick (PadPage.xaml.cs 397-409): under the picture, not
@@ -3675,6 +4148,9 @@
         } else if (prop === "PickerDeviceFilterEntries") {
             if (sec.head && !sec.head.pop.hidden) fillFilter();
             schedule("head");
+        } else if (OUT_PAD.indexOf(prop) >= 0) {
+            // What only the output cards read, which follow it themselves
+            // (drawOutput).
         } else {
             // The commands the box offers decide the line's Stop too.
             schedule("head", "chips", "line");

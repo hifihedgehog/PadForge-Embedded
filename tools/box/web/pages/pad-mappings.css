@@ -131,18 +131,28 @@
     padding: 14px;
     overflow: hidden;
 }
-.pv-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
-.pv-stage canvas:active { cursor: grabbing; }
+/* No cursor of the page's own: PadForge's 3D view shows the arrow, and the
+   hand only over a control or a stick's quadrant (ControllerModelView.xaml.cs
+   1325, 1338 and 1482), which viewer3d.js sets on its canvas. */
+.pv-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 
 /* The 2D/3D button at a model's top left: PadForge's ViewModeToggle
-   (3634-3642), margin 8 and padding 6 by 4 around a 16 glyph, in WPF-UI's
-   Button as PadForge pins it (EmberTheme.cs 346-357). */
+   (3634-3642), margin 8 and padding 6 by 4 around a 16 glyph. It is a plain
+   Button, so the app's Button style makes it at least 36 tall, its own
+   padding winning over the style's (App.xaml 326-329). WPF-UI's
+   DefaultButtonStyle gives it the 1 border, centers the glyph and sets no
+   least width (Button.xaml 93-126). Its colors are the Button's as PadForge
+   pins them (EmberTheme.cs 346-357). */
 .pv-toggle {
     position: absolute;
     left: 8px;
     top: 8px;
     z-index: 3;
     display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-height: 36px;
     padding: 4px 6px;
     border: var(--Hairline) solid var(--ControlElevationBorderBrush);
     border-radius: var(--ControlCornerRadius);
@@ -152,7 +162,12 @@
 }
 .pv-toggle:hover { background: var(--ButtonBackgroundPointerOver); }
 .pv-toggle:active { background: var(--ButtonBackgroundPressed); color: var(--ButtonForegroundPressed); }
-.pv-toggle .ui-symbol { display: block; }
+/* The glyph's box is its em, 16 wide as GlyphText lays out a glyph of
+   Segoe MDL2 Assets at 16, with its middle at the button's, where
+   PadForge's shots put both glyphs' ink. The stand-in stays centered in
+   it at the size its ink takes (pad-mappings.js, View). */
+.pv-toggle-glyph { display: flex; align-items: center; justify-content: center; width: 16px; height: 16px; }
+.pv-toggle .ui-symbol { display: block; flex: none; }
 
 /* The raw controls of an Extended slot without art: PadForge's
    ControllerSchematicView in its dark brushes (ControllerSchematicView.xaml.cs
@@ -219,9 +234,11 @@
 .pm-search .ui-symbol { color: var(--TextFillColorSecondaryBrush); }
 .ui-field.pm-search input { align-self: stretch; padding: 0 10px 0 8px; font-variant-numeric: normal; }
 
-/* The TextBox's clear button: 24 at least, 4 from the box's end, a 14
-   cross in the secondary text, shown while the box has the focus and
-   words. */
+/* The TextBox's clear button (WPF-UI TextBox.xaml 178-203): 24 at least,
+   4 from the box's end, a 14 cross in the secondary text, shown while the
+   box has the focus and words. It is a WPF-UI Button, whose corners are
+   ControlCornerRadius (Button.xaml 234, 252), 6 in PadForge (App.xaml
+   293). */
 .pm-search-clear {
     display: inline-flex;
     align-items: center;
@@ -233,7 +250,7 @@
     padding: 0;
     box-sizing: border-box;
     border: 0;
-    border-radius: 4px;
+    border-radius: 6px;
     background: transparent;
     color: var(--TextFillColorSecondaryBrush);
     cursor: pointer;
@@ -855,7 +872,7 @@
    the primary text. */
 .dz-percent { flex: none; color: var(--TextFillColorPrimaryBrush); font-size: 13px; white-space: nowrap; }
 
-/* A plain ComboBox on a line (1184, 1250), 4 in. A gate's picker (1181-
+/* A plain ComboBox on a line (1184, 1250, 4954), 4 in. A gate's picker (1181-
    1193) is 150 at the least, and over it, where its words would stand,
    the input waited on: 14 in the primary text, 9 in and 34 clear of the
    end for the chevron, 260 at the most and cut short with an ellipsis
@@ -931,3 +948,67 @@
    picture (MainWindow.xaml 3). */
 .pm-motionnote { max-width: 720px; margin: 2px 0 6px; color: var(--SystemFillColorCaution); font-size: 14px; overflow-wrap: break-word; }
 .pv-pickedlines .pm-motionnote { font-size: 13px; }
+
+/* The output cards (OutputGroup, 4630-4977): the page's FoldList, a
+   PartTray (419, ControllerIcons.xaml 840-847) with corners 9, 1 clear of
+   the card body's sides and foot (4642), where the body draws its hairline
+   here. Each card is a PartLine (420). */
+.pm-outgroup > .fold-list.part-tray { --Corner: 9px; margin: 0; }
+
+/* A card's settings: rows that are horizontal StackPanels, 6 under the
+   row before them (4665, 4933, 4947, 4961), their parts at their middles
+   at the width each asks for, and cut where the card's settings end, as
+   WPF clips a panel wider than its slot. A setting's name is 140 wide,
+   cut at its end unless it wraps (4935), and a reset stands 8 after what
+   it resets (4690, 4943, 4957). The Deflection row's reset follows the
+   percent with no gap (4971). */
+.pm-outrow { display: flex; align-items: center; margin-top: 6px; overflow-x: clip; }
+.pm-outrow > * { flex: none; }
+.pm-outlabel { width: 140px; overflow: hidden; white-space: nowrap; }
+.pm-outlabel.pm-wraps { white-space: normal; overflow-wrap: break-word; }
+.pm-outrow > .ui-button.pm-outreset { margin-left: 8px; }
+
+/* The pairs (4697-4783, 4839-4891): 8 under the mode, their label at the
+   middle of a band 140 wide and as tall as a picker (34) at the row's top,
+   then the pairs on one line and Add Pair under them at the left. A pair
+   is its two halves, a slash in the tertiary text 3 from each, and its
+   remove button 2 after them, with 8 after the pair and 6 under it. The
+   halves fill the pair's height: two pickers stand at their middles, and
+   two TextBoxes, which stretch (WPF-UI's TextBox.xaml 43), are as tall as
+   the remove button, 28. */
+.pm-pairsrow { display: flex; align-items: flex-start; margin-top: 8px; overflow-x: clip; }
+.pm-pairsband { flex: none; display: flex; align-items: center; width: 140px; height: 34px; }
+.pm-pairsband > span { min-width: 0; overflow: hidden; white-space: nowrap; }
+.pm-pairs { flex: none; display: flex; flex-direction: column; align-items: flex-start; }
+.pm-pairwrap { display: flex; flex-wrap: nowrap; }
+.pm-pair { flex: none; display: flex; align-items: center; margin: 0 8px 6px 0; }
+.pm-pairhalves { flex: none; display: flex; align-items: center; align-self: stretch; }
+.pm-pairhalves.pm-raw { align-items: stretch; }
+.pm-pairhalves > * { flex: none; }
+.pm-pairslash { align-self: center; margin: 0 3px; color: var(--TextFillColorTertiaryBrush); }
+
+/* A raw index (4752-4759): WPF-UI's TextBox, 48 wide and padded 2 by 1,
+   which with the text view's own 2 sets the digits 4 in. */
+.pad-kit .text-box.pm-pairindex { width: 48px; padding: 1px 4px; }
+
+/* A pair's remove button (4761-4770, 4869-4878): EmberIconButtonHot
+   (App.xaml 666-706, 798-800), the icon button with an ember line under
+   the pointer, its glyph in the tertiary text. */
+.pm-outgroup .ui-button.icon.icon-hot:hover:not(:disabled) { border-color: var(--EmberBrush); }
+.pm-pair > .ui-button.pm-pairremove { flex: none; margin-left: 2px; }
+.pm-pairremove-glyph { color: var(--TextFillColorTertiaryBrush); }
+
+/* Add Pair (4775-4781, 4883-4889): the plain button at the left, padded
+   10 by 4, its glyph's ink 6 before the words. Add24 at 16 has E710's ink
+   at 12 with 2 to spare at each side. */
+.ui-button.pm-addpair { padding: 4px 10px; }
+.ui-button.pm-addpair > .ui-symbol { margin: 0 4px 0 -2px; }
+
+/* The held deflection (4961-4972): DzSlider 160 wide, DzValueEdit and its
+   percent, which DzPercent sets right after the number (App.xaml
+   1438-1442). */
+.ui-slider.pm-awakeslider { width: 160px; }
+.pm-outgroup .dz-percent { margin-left: 0; }
+
+/* Keep Awake's own switch and its reset at the line's end (4911-4921). */
+.pm-lineswitch { display: flex; align-items: center; }
