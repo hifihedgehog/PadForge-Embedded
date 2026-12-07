@@ -1,3 +1,694 @@
-/* Section 1, Sticks & Triggers: its own styles, which come with the port of
-   it. Until then the page draws the section's frame and title from
-   pages/pad.css. */
+/* Section 1 of the controller page, Sticks & Triggers (pages/pad-sticks.js):
+   PadForge's styles for it (Views/PadPage.xaml 4986-6606, App.xaml,
+   Themes/ControllerIcons.xaml, bb59658c8), each under the section's root.
+   The colors are the shared keys (shell/shell.css). A key the shared styles
+   do not carry yet falls back to PadForge's own value, with its source
+   beside it. The styles of PadForge's controls that have no shared version
+   yet (ChipSteel, FieldValueEdit, SwitchCheckBox, PartBodyPanel,
+   FlexLinePanel, TileGridPanel, WPF-UI's TextBox and Separator, and
+   EmberIconButtonHot) keep PadForge's class names here until they land in
+   controls/ (web/README.md, Coming next). */
+
+/* The section's ScrollViewer (4986): 36 at its sides, the bar's gutter
+   taken off the right (pages/pad.css), and its StackPanel's 20 over and 24
+   under (5051). Text the section does not size is the window's 13
+   (MainWindow.xaml 3), its lines Segoe UI's 1.33 apart. */
+.sticks-section {
+    padding: 20px calc(36px - var(--pad-gutter)) 24px 36px;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 13px;
+    line-height: 1.33;
+}
+.sticks-section [hidden] { display: none !important; }
+
+/* WPF sets a line on its face's own spacing, 1.33 of the size, the
+   baseline at the face's ascent, 1.079 of the size. Chrome rounds the
+   face's ascent and descent to whole pixels, and where 1.33 of the size
+   falls short of their sum, as at 12 and 18, it sets the baseline a whole
+   pixel high: 12.0 under the line's top at 12, where WPF's is at 12.9.
+   Its normal line height puts it at 13.0 (measured in headless Edge, and
+   the page's 12 text stood 0.7 to 1.3 over PadForge's on
+   pad-triggers.jpg). Text at 13 lands at 14.0 either way. */
+.sticks-section :is(.hero-card-title, .chip-steel, .card-head-numbers, .legend-chip, .stick-peak, .reading-axis,
+    .reading-caption, .card-subsection-title, .boundary-circularity, .curve-axis-caption, .curve-editor-readout,
+    .trigger-curve-caption, .meter-caption) { line-height: normal; }
+
+/* A card is the shared CardBorder. Its parts stack as the StackPanel and
+   DockPanel in it stack them (PadPage.xaml 5079-5080), each margin kept
+   whole: WPF adds two margins that meet where CSS would fold them into
+   one. So do a More's settings and a fold part's. */
+.sticks-section .card-border,
+.sticks-section .fold-stack { display: flex; flex-direction: column; }
+
+/* TileGridPanel (Controls/TileGridPanel.cs): the columns are set by
+   pad-sticks.js. A card keeps its own height beside a taller one
+   (VerticalAlignment Top, PadPage.xaml 5072). */
+.sticks-section .tile-grid { display: grid; align-items: start; }
+
+/* A card's head (PadPage.xaml 5081-5101): a DockPanel 2 under the card's
+   top and 4 over its body. */
+.sticks-section .card-head { display: flex; align-items: center; min-width: 0; margin: 2px 0 4px; }
+.sticks-section .card-head-mark { flex: none; display: flex; width: 28px; height: 28px; margin-right: 12px; }
+
+/* HeroCardTitle (ControllerIcons.xaml 231-237): 18 SemiBold in the display
+   face. */
+.sticks-section .hero-card-title {
+    flex: none;
+    color: var(--TextFillColorPrimaryBrush);
+    font: 600 18px var(--DisplayFontFamily);
+    white-space: nowrap;
+}
+
+/* ChipSteel (ControllerIcons.xaml 91-101): a pill 22 tall on the raised
+   fill inside the pill hairline, 9 at its sides, its words 12 in the
+   secondary color. */
+.sticks-section .chip-steel {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 22px;
+    padding: 0 9px;
+    border: 1px solid var(--SteelPillLineBrush);
+    border-radius: 11px;
+    background: var(--SteelRaisedBrush);
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 12px;
+    white-space: nowrap;
+}
+.sticks-section .card-head-chip { margin-left: 10px; }
+
+/* The line of the deadzone's numbers (5093-5100): 12 in tabular figures in
+   the tertiary color, 12 after the chip and 3 down, cut short with an
+   ellipsis where the head is narrow. */
+.sticks-section .card-head-numbers {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 3px 0 0 12px;
+    overflow: hidden;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.sticks-section .card-head-reset { margin-left: 12px; }
+
+/* LabeledShapeIcon (Views/Controls/LabeledShapeIcon.xaml): the shape in
+   ember and its label as a steel knockout, #0B0E14 in both themes (32-38). */
+.sticks-section .labeled-shape-icon { display: block; width: 100%; height: 100%; overflow: visible; }
+.sticks-section .lsi-shape { fill: var(--EmberBrush); }
+.sticks-section .lsi-label { fill: #0B0E14; font-family: var(--DisplayFontFamily); font-weight: 600; }
+
+/* DzLabel and DzFirstLabel (PadPage.xaml 4994-5017): 150 wide, or the
+   first rows' label column, 12 before the control, wrapping. */
+.sticks-section .dz-label {
+    box-sizing: border-box;
+    width: 150px;
+    margin-right: 12px;
+    color: var(--TextFillColorPrimaryBrush);
+    overflow-wrap: break-word;
+}
+.sticks-section .dz-first-label { width: var(--first-row-label, 96px); }
+
+/* The slider is the shared Slider (controls/controls.css), which gives way
+   in a SettingRow as the row's slider. DzSlider keeps 60 (PadPage.xaml
+   5021). */
+.sticks-section .setting-row > .dz-slider { min-width: 60px; }
+
+/* FieldValueEdit (PadPage.xaml 468-508): 30 tall and 46 wide at the least,
+   wider for a longer value, 10 after the slider, the digits 13 in tabular
+   figures at the right on the field fill inside the steel line, corners 6.
+   Text that is not a number is ringed red, as WPF's error template rings
+   it. The style's padding is 6 at the sides, and WPF's text view keeps
+   its text about 2 further in: PadForge's digits end 9.5 from the box's
+   outer edge, measured on its own screenshot, so the page pads 8. */
+.sticks-section .field-value-edit {
+    flex: none;
+    box-sizing: border-box;
+    min-width: 46px;
+    height: 30px;
+    margin: 0 0 0 10px;
+    padding: 0 8px;
+    border: 1px solid var(--SteelLineBrush);
+    border-radius: 6px;
+    background: var(--SteelFieldBrush);
+    color: var(--TextFillColorPrimaryBrush);
+    caret-color: var(--TextFillColorPrimaryBrush);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    field-sizing: content;
+    outline: none;
+}
+.sticks-section .field-value-edit:hover { border-color: var(--TextFillColorTertiaryBrush); }
+.sticks-section .field-value-edit:focus { border-color: var(--ColdBrush); }
+.sticks-section .field-value-edit:disabled { opacity: 0.45; }
+.sticks-section .field-value-edit.invalid { border-color: #FF0000; }
+
+/* FieldUnit (510-515) and DzDigitRoom (5039-5042). */
+.sticks-section .dz-percent { flex: none; margin-left: 6px; color: var(--TextFillColorPrimaryBrush); font-size: 13px; }
+.sticks-section .dz-digit-room { flex: none; width: 58px; margin-left: 6px; }
+
+/* Calibrate Center (5163-5176): the plain button, 14 at its sides. */
+.sticks-section .calibrate-center { flex: none; padding: 0 14px; }
+
+/* PartBodyPanel (Controls/PartBodyPanel.cs 99-169): the settings over the
+   live view, 10 apart, or beside it, 22 apart, at the settings' width.
+   A stick's and a trigger's body stand 6 over and 6 under (PadPage.xaml
+   5112, 6286). */
+.sticks-section .part-body-panel { display: flex; flex-direction: column; row-gap: 10px; }
+.sticks-section .part-body-panel.side { flex-direction: row; align-items: flex-start; column-gap: 22px; }
+.sticks-section .part-body-panel.side > .part-body-settings { flex: none; width: var(--settings-width); }
+.sticks-section .part-body-panel.side > .part-body-live { flex: 1 1 0px; min-width: 0; }
+.sticks-section :is(.stick-card, .trigger-card) > .part-body-panel { margin: 6px 0; }
+
+/* LiveWell (ControllerIcons.xaml 759-765): a step under the card, its own
+   hairline, corners 10, 16 by 12 inside. */
+.sticks-section .live-well {
+    box-sizing: border-box;
+    padding: 12px 16px;
+    border: 1px solid var(--SteelWellLineBrush);
+    border-radius: 10px;
+    background: var(--SteelWellBrush);
+}
+
+/* FlexLinePanel (Controls/FlexLinePanel.cs) with Gap 18 and LineGap 12
+   (PadPage.xaml 5186): parts on a line while their widths fit, the
+   readings taking what is left up to 440, each part centered on its
+   line. */
+.sticks-section .stick-live-line { display: flex; flex-wrap: wrap; column-gap: 18px; row-gap: 12px; }
+
+/* The radar's frame (5187-5191): 212 square, a hairline with corners 8 and
+   4 inside it, the 200 plot centered. */
+.sticks-section .stick-radar-frame {
+    flex: none;
+    align-self: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 212px;
+    height: 212px;
+    padding: 4px;
+    border: 1px solid var(--ControlStrokeColorDefaultBrush);
+    border-radius: 8px;
+    overflow: hidden;
+}
+.sticks-section .stick-radar, .sticks-section .stick-radar-plot { display: block; width: 200px; height: 200px; }
+.sticks-section .stick-radar-plot { overflow: visible; }
+
+/* The radar's ground and shapes (5194-5368). */
+.sticks-section .radar-ring { fill: none; stroke: var(--RadarRingBrush); stroke-width: 1; }
+.sticks-section .radar-grid { fill: none; stroke: var(--RadarGridBrush); stroke-width: 1; }
+.sticks-section .radar-boundary { fill: var(--Ember14Brush); stroke: var(--EmberBrush); stroke-width: 1.5; }
+.sticks-section .dz-faint {
+    fill: var(--DeadZoneFaintFillBrush);
+    stroke: var(--EmberDeep5ABrush);
+    stroke-width: 1;
+    stroke-dasharray: 3 4;
+}
+.sticks-section .dz-dead {
+    fill: var(--DeadZoneFillBrush);
+    stroke: var(--EmberDeep8CBrush);
+    stroke-width: 1;
+    stroke-dasharray: 3 4;
+}
+.sticks-section .radar-anti { fill: none; stroke: var(--Ember80Brush); stroke-width: 1; }
+.sticks-section .radar-raw { fill: var(--ColdInputBrush); stroke: var(--ColdRuleBrush); stroke-width: 1; opacity: 0.9; }
+.sticks-section .radar-out { fill: var(--EmberHotBrush); stroke: var(--EmberDeepBrush); stroke-width: 1; }
+/* The trail's dots and the peak's tick (StickTrailBehavior.cs 91-92,
+   StickPeakHoldBehavior.cs 66-70): ThemeLook's Input and Trail colors
+   (Common/Themes/ThemeLook.cs 59, 67). */
+.sticks-section .trail-raw { fill: var(--ColdInputColor); }
+.sticks-section .trail-out { fill: var(--EmberTrailColor); }
+.sticks-section .peak-tick { stroke: var(--EmberTrailColor); stroke-width: 2; }
+
+/* The readings beside the radar (5372-5472): centered on the line. */
+.sticks-section .stick-readings { flex: 1 1 auto; align-self: center; min-width: 0; max-width: 440px; }
+
+/* The legend (5381-5420): the chips at the start, the peak at the end. */
+.sticks-section .stick-legend { display: flex; align-items: center; justify-content: space-between; }
+.sticks-section .stick-legend-chips { display: flex; align-items: center; }
+.sticks-section .legend-chip {
+    display: inline-flex;
+    align-items: center;
+    margin-right: 4px;
+    padding: 1px 6px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+.sticks-section .legend-mark { flex: none; margin-right: 4px; }
+.sticks-section .legend-chip.raw {
+    border-color: var(--ColdInput59Brush);
+    background: var(--ColdInput1ABrush);
+    color: var(--ColdBrush);
+}
+.sticks-section .legend-chip.raw .legend-mark { width: 5px; height: 5px; border-radius: 50%; background: var(--ColdBrush); }
+.sticks-section .legend-chip.out { border-color: var(--Ember66Brush); background: var(--EmberTintBrush); color: var(--EmberHotBrush); }
+.sticks-section .legend-chip.out .legend-mark { width: 5px; height: 5px; border-radius: 50%; background: var(--EmberHotBrush); }
+.sticks-section .legend-chip.dead { margin-right: 0; border-color: var(--SteelLineBrush); background: transparent; color: var(--TextFillColorTertiaryBrush); }
+.sticks-section .legend-chip.dead .legend-mark {
+    box-sizing: border-box;
+    width: 7px;
+    height: 5px;
+    border: 1px solid var(--EmberDeep8CBrush);
+    border-radius: 1px;
+    background: var(--DeadZoneFillBrush);
+}
+.sticks-section .stick-peak { flex: none; display: flex; align-items: center; font-size: 12px; white-space: nowrap; }
+.sticks-section .stick-peak-label { margin-right: 4px; color: var(--TextFillColorTertiaryBrush); }
+.sticks-section .stick-peak-value { color: var(--EmberHotBrush); font-variant-numeric: tabular-nums; }
+
+/* The readings' grid (5431-5471): the captions' column as wide as its
+   longer caption and 8 more, 38 at the least, and a column for each axis
+   sharing the rest, 100 at the least. */
+.sticks-section .stick-readings-grid {
+    display: grid;
+    grid-template-columns: minmax(38px, auto) minmax(100px, 1fr) minmax(100px, 1fr);
+    margin-top: 12px;
+}
+.sticks-section .reading-axis { color: var(--TextFillColorTertiaryBrush); font-size: 12px; text-align: right; }
+.sticks-section .reading-axis.x { grid-column: 2; }
+.sticks-section .reading-axis.y { grid-column: 3; }
+.sticks-section .reading-caption { grid-column: 1; margin: 5px 8px 0 0; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
+.sticks-section .reading-value { margin-top: 5px; font-size: 13px; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.sticks-section .reading-value.raw { color: var(--ColdBrush); }
+.sticks-section .reading-value.out { color: var(--EmberHotBrush); }
+
+/* A StackPanel: its parts one under the next, each margin kept whole. */
+.sticks-section .stack-panel { display: flex; flex-direction: column; min-width: 0; }
+
+/* CardSubsectionTitle (PadPage.xaml 5044-5049): a group's label under a
+   More row, 12 semibold in the tertiary color, 12 over and 2 under. */
+.sticks-section .card-subsection-title { margin: 12px 0 2px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; font-weight: 600; }
+
+/* CardDescription (ControllerIcons.xaml 255-261): the body face at 13 in
+   the tertiary color, wrapped, 8 over what follows. */
+.sticks-section .card-description {
+    margin: 0 0 8px;
+    color: var(--TextFillColorTertiaryBrush);
+    font-family: var(--BodyFontFamily);
+    font-size: 13px;
+    overflow-wrap: break-word;
+}
+
+/* EndsLabel (PadPage.xaml 455-460): the label of a row whose switch stands
+   at its end, 12 before the switch, wrapped in the room it has. */
+.sticks-section .ends-label { margin-right: 12px; color: var(--TextFillColorPrimaryBrush); overflow-wrap: break-word; }
+
+/* DzDigitEdit (5030-5034): the raw value's box, 58 wide, 6 after the
+   percent. */
+.sticks-section .field-value-edit.dz-digit-edit { width: 58px; min-width: 58px; margin-left: 6px; field-sizing: fixed; }
+
+/* SwitchCheckBox (ControllerIcons.xaml 1004-1044): a track 40 by 22,
+   corners 11, in the control line's steel with a pale knob 16 across, 3
+   in from its start. Checked, the track is ember and the knob dark at its
+   end. The check box itself is kept for the keyboard and screen readers
+   and drawn by the track. Disabled, the whole is at 0.45. */
+.sticks-section .switch-check-box {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    min-height: 28px;
+    color: var(--TextFillColorSecondaryBrush);
+    cursor: pointer;
+}
+.sticks-section .switch-check-box > input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: inherit;
+}
+.sticks-section .sw-track {
+    position: relative;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    width: 40px;
+    height: 22px;
+    border-radius: 11px;
+    background: var(--SteelLineBrush);
+    pointer-events: none;
+}
+.sticks-section .sw-knob {
+    width: 16px;
+    height: 16px;
+    margin: 0 3px;
+    border-radius: 50%;
+    background: var(--TextFillColorSecondaryBrush);
+}
+.sticks-section .switch-check-box > input:checked + .sw-track { justify-content: flex-end; background: var(--EmberBrush); }
+.sticks-section .switch-check-box > input:checked + .sw-track > .sw-knob { background: var(--EmberInkBrush); }
+.sticks-section .switch-check-box > input:focus-visible + .sw-track { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 2px; }
+.sticks-section .switch-check-box.disabled { opacity: 0.45; cursor: default; }
+
+/* Calibrate boundary (5649-5652): the plain button, 8 at its sides and 4
+   over and under. How round the measured boundary is stands 10 after its
+   reset, 12 in the tertiary color in tabular figures (5660-5664). */
+.sticks-section .boundary-button { flex: none; padding: 4px 8px; }
+.sticks-section .boundary-circularity {
+    margin-left: 10px;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* An axis named over its curve (5812-5815, 5835-5838): 12 in the tertiary
+   color, centered in the column. */
+.sticks-section .curve-axis-caption { color: var(--TextFillColorTertiaryBrush); font-size: 12px; text-align: center; }
+.sticks-section .curve-axis-caption.x { margin: 4px 0 2px; }
+.sticks-section .curve-axis-caption.y { margin: 0 0 2px; }
+
+/* CurveEditor (Controls/CurveEditor.xaml, .xaml.cs 157-262), full width:
+   a hairline box, corners 2, around a canvas 3 in and ChartHeight tall.
+   A stick's chart is 560 at the most and centered in a wider column, as
+   WPF centers a stretched element its MaxWidth stops (5822, 5845). WPF
+   scales a dash pattern by the stroke's width, so the quarter lines'
+   2 and 4 at 0.5 are 1 and 2. */
+.sticks-section .curve-editor { min-width: 0; outline: none; }
+.sticks-section .stick-curve { width: 100%; max-width: 560px; align-self: center; }
+.sticks-section .stick-curve.x { margin-bottom: 8px; }
+.sticks-section .curve-editor-border { box-sizing: border-box; border: 1px solid var(--SteelLineSoftBrush); border-radius: 2px; }
+.sticks-section .curve-editor-canvas { position: relative; margin: 3px; overflow: hidden; }
+.sticks-section .curve-editor-plot { position: absolute; left: 0; top: 0; overflow: visible; }
+.sticks-section .ce-grid { stroke: var(--ControlStrokeColorSecondaryBrush); stroke-width: 0.5; }
+.sticks-section .ce-dashed { stroke-dasharray: 1 2; }
+.sticks-section .ce-diag { stroke: var(--SteelLineBrush); stroke-width: 1; stroke-dasharray: 4 2; }
+.sticks-section .ce-curve { fill: none; stroke: var(--TextFillColorSecondaryBrush); stroke-width: 1.5; }
+.sticks-section .ce-handle { fill: var(--TextFillColorTertiaryBrush); stroke: var(--TextFillColorSecondaryBrush); stroke-width: 1.5; cursor: pointer; }
+.sticks-section .ce-handle.hot { fill: var(--EmberHotBrush); stroke: var(--EmberHotBrush); }
+.sticks-section .ce-live { fill: var(--EmberHotBrush); }
+.sticks-section .curve-editor-readout {
+    position: absolute;
+    padding: 1px 4px;
+    background: rgba(17, 22, 35, 0.851);
+    color: var(--EmberHotBrush);
+    font-family: var(--BodyFontFamily);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    pointer-events: none;
+}
+
+/* RangeSlider (Controls/RangeSlider.cs, Themes/Generic.xaml 5-108): 22
+   tall, 60 at the least in a trigger's row (PadPage.xaml 6297), a track 4
+   tall with corners 2, 10 in from each end, the thumb color between the two
+   thumbs, and two thumbs 20 across: the outer thumb fill inside the control
+   line, round, and a dot 12 across in the thumb color, hot under the
+   pointer and while dragged. The thumb the keyboard is on has an ember
+   ring 1.5 wide, 3 outside it. */
+.sticks-section .range-slider { position: relative; box-sizing: border-box; height: 22px; touch-action: none; }
+.sticks-section .setting-row > .range-slider { min-width: 60px; }
+.sticks-section .range-slider-track {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    top: 9px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--SliderTrackFill);
+}
+.sticks-section .range-slider:hover > .range-slider-track { background: var(--SliderTrackFillPointerOver); }
+.sticks-section .range-slider-fill {
+    position: absolute;
+    top: 9px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--SliderThumbBackground);
+}
+.sticks-section .range-thumb {
+    position: absolute;
+    top: 1px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 20px;
+    height: 20px;
+    border: 1px solid var(--ControlElevationBorderBrush);
+    border-radius: 50%;
+    background: var(--SliderOuterThumbBackground);
+    cursor: ew-resize;
+    outline: none;
+}
+.sticks-section .range-thumb-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--SliderThumbBackground); }
+.sticks-section .range-thumb:hover > .range-thumb-dot,
+.sticks-section .range-thumb.dragging > .range-thumb-dot { background: var(--SliderThumbBackgroundPointerOver); }
+.sticks-section .range-thumb:focus-visible::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    box-sizing: border-box;
+    border: 1.5px solid var(--EmberHotBrush);
+    border-radius: 50%;
+}
+
+/* The range's two ends beside its slider (6298-6305): 13 in tabular
+   figures in the cold color, 10 after the slider. */
+.sticks-section .range-ends {
+    flex: none;
+    margin-left: 10px;
+    color: var(--ColdBrush);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* A trigger's live column (6341-6356): the row's word over the curve, 12
+   in the tertiary color, centered and 6 over the chart. The chart takes
+   the column's width. The hint stands 6 under it. */
+.sticks-section .trigger-curve-caption { margin: 0 0 6px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; text-align: center; }
+.sticks-section .trigger-curve { width: 100%; }
+.sticks-section .card-description.trigger-curve-hint { margin: 6px 0 0; }
+
+/* The meter (6360-6416): the default control fill inside the default
+   control line, corners 8, 14 by 12 inside, 10 over and 4 under. Its
+   columns are the caption, 36 at the least and 12 before the bar, the
+   bar, the reading 96 wide and 12 after the bar, and the arc 18 after it.
+   The arc spans both Auto rows, and the room it needs beyond theirs goes
+   to each in an equal share, in WPF's Grid (Grid.cs 1591-1600 in the wpf
+   clone) as in a CSS grid: the bars' centers stand 20.7 and 70.0 under
+   the content's top on pad-triggers.jpg, rows of 49 and 41. The raw
+   row's parts stand 8 over the output row's. */
+.sticks-section .trigger-meter {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-rows: auto auto;
+    align-items: center;
+    box-sizing: border-box;
+    margin: 10px 0 4px;
+    padding: 12px 14px;
+    border: 1px solid var(--ControlStrokeColorDefaultBrush);
+    border-radius: 8px;
+    background: var(--ControlFillColorDefaultBrush);
+}
+.sticks-section .meter-caption { grid-column: 1; min-width: 36px; margin-right: 12px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
+.sticks-section .trigger-meter > .instrument-bar { grid-column: 2; }
+.sticks-section .meter-value {
+    grid-column: 3;
+    width: 96px;
+    margin-left: 12px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    white-space: nowrap;
+}
+.sticks-section .trigger-meter > .raw { grid-row: 1; margin-bottom: 8px; }
+.sticks-section .trigger-meter > .out { grid-row: 2; }
+.sticks-section .meter-value.raw { color: var(--ColdBrush); }
+.sticks-section .meter-value.out { color: var(--EmberHotBrush); }
+.sticks-section .meter-arc { grid-column: 4; grid-row: 1 / span 2; margin-left: 18px; }
+
+/* InstrumentBarRaw and InstrumentBarOut (App.xaml 1189-1252): 8 tall on
+   the steel ground inside the soft line, corners 4, the indicator 1 in
+   with corners 3. The raw pull fills flat cold-deep, the output the ember
+   bar's gradient under a still ember glow, blur 12 at 0.55. */
+.sticks-section .instrument-bar {
+    position: relative;
+    box-sizing: border-box;
+    height: 8px;
+    border: 1px solid var(--SteelLineSoftBrush);
+    border-radius: 4px;
+    background: var(--SteelGroundBrush);
+}
+.sticks-section .instrument-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 3px; }
+.sticks-section .instrument-bar.raw > .instrument-fill { background: var(--ColdDeepBrush); }
+.sticks-section .instrument-bar.out > .instrument-fill {
+    background: var(--EmberBarBrush);
+    box-shadow: 0 0 8px color-mix(in srgb, var(--EmberColor) 55%, transparent);
+}
+
+/* TriggerTravelArc (Controls/TriggerTravelArc.xaml.cs 128-180): the steel
+   base arc in dots 1.6 across, the tertiary ticks 1.5 wide at the range's
+   ends, the ember sweep 4 wide with round ends under its glow, and the
+   cold needle 1.5 wide, round at its tip. */
+.sticks-section .travel-arc { display: block; overflow: visible; }
+.sticks-section .ta-base { fill: none; stroke: var(--SteelLineBrush); stroke-width: 1.6; stroke-linecap: round; }
+.sticks-section .ta-tick { stroke: var(--TextFillColorTertiaryBrush); stroke-width: 1.5; }
+.sticks-section .ta-sweep { fill: none; stroke: var(--EmberBrush); stroke-width: 4; stroke-linecap: round; }
+.sticks-section .ta-needle { stroke: var(--ColdBrush); stroke-width: 1.5; }
+.sticks-section .ta-needle-tip { fill: var(--ColdBrush); }
+
+/* A trigger's More (6429-6450): a column 560 at the most at the left. The
+   word between a range's two ends is 13 in the secondary color, 6 after
+   the box before it, and a row's first box stands at its label's 12
+   alone. */
+.sticks-section .trigger-more { width: 100%; max-width: 560px; align-self: flex-start; }
+.sticks-section .range-to { flex: none; margin-left: 6px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; }
+.sticks-section .field-value-edit.edit-lead { margin-left: 0; }
+
+/* The Both Sticks card's head (5862-5880): the two sticks' marks, 24
+   square, the second 2 over the first and 12 before the title. Reset All
+   docks at the head's end (QuietResetButton, App.xaml 741). */
+.sticks-section .both-marks { flex: none; display: flex; align-items: center; margin-right: 12px; }
+.sticks-section .both-mark { flex: none; display: flex; width: 24px; height: 24px; }
+.sticks-section .both-mark + .both-mark { margin-left: -2px; }
+.sticks-section .card-head-end { margin-left: auto; }
+
+/* WPF-UI's Separator (Separator.xaml 10-29) with Margin 0,8,0,8: a line 1
+   tall in SeparatorBorderBrush (#15FFFFFF, wpfui Dark.xaml 577 and 90).
+   Its template sets the margin on the line as well, so it stands 16 from
+   what is over it and under it. */
+.sticks-section .separator {
+    flex: none;
+    height: 1px;
+    margin: 16px 0;
+    background: var(--SeparatorBorderBrush, rgba(255, 255, 255, 0.082));
+}
+
+/* WPF-UI's TextBox (TextBox.xaml 25-120, PadForge's App.xaml 1616-1619):
+   24 tall at the least, the field fill inside the elevation line, corners
+   of the control radius, its text 14 in the text control's color. Under
+   the pointer it lifts, focused it takes the focused fill and a line 2
+   tall in the accent along its foot (SystemAccentColorPrimary, ember,
+   EmberTheme.cs 105). Disabled, fill, line and text dim (wpfui Dark.xaml
+   610-612). The text view keeps its text 2 inside the padding, as in
+   FieldValueEdit. */
+.sticks-section .text-box {
+    flex: none;
+    box-sizing: border-box;
+    min-height: 24px;
+    margin: 0;
+    border: 1px solid var(--TextControlElevationBorderBrush);
+    border-radius: var(--ControlCornerRadius);
+    background: var(--TextControlBackground);
+    color: var(--TextControlForeground, #FFFFFF);
+    caret-color: var(--TextControlForeground, #FFFFFF);
+    font-size: 14px;
+    line-height: normal;
+    outline: none;
+}
+.sticks-section .text-box:hover:not(:focus):not(:disabled) { background: var(--TextControlBackgroundPointerOver); }
+.sticks-section .text-box:focus {
+    border-bottom-color: var(--TextControlFocusedBorderBrush, var(--EmberBrush));
+    background: var(--TextControlBackgroundFocused);
+    box-shadow: inset 0 -1px 0 var(--TextControlFocusedBorderBrush, var(--EmberBrush));
+}
+.sticks-section .text-box:disabled {
+    border-color: var(--TextControlBorderBrushDisabled);
+    background: var(--TextControlBackgroundDisabled);
+    color: var(--TextControlForegroundDisabled, rgba(255, 255, 255, 0.365));
+}
+.sticks-section .text-box.invalid { border-color: #FF0000; }
+.sticks-section .text-box::selection { background: color-mix(in srgb, var(--EmberBrush) 35%, transparent); }
+
+/* The base color (5966-6028): its caption in the secondary color 4 over
+   the box, and the box as wide as what it holds, 10 inside a line in the
+   disabled text color with corners 4, 8 over what follows. */
+.sticks-section .lock-color-caption { margin-bottom: 4px; color: var(--TextFillColorSecondaryBrush); }
+.sticks-section .color-box {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: fit-content;
+    max-width: 100%;
+    margin: 0 0 8px;
+    padding: 10px;
+    border: 1px solid var(--TextFillColorDisabledBrush);
+    border-radius: 4px;
+}
+
+/* The place of ColorPickerControl, 248 by 202 and 12 over the hex line,
+   kept until the shared control lands. */
+.sticks-section .color-picker-stub {
+    flex: none;
+    align-self: flex-start;
+    box-sizing: border-box;
+    width: 248px;
+    height: 202px;
+    margin-bottom: 12px;
+    border: 1px dashed var(--TextFillColorDisabledBrush);
+}
+
+/* The hex line (5981-6006, 6056-6078): columns of 64, 60 and the rest,
+   10 over the RGB rows. The swatch is 48 by 36 inside a line in the
+   disabled text color, corners 4. The word Hex stands 8 into its column
+   in the secondary color. The box is 100 wide, padded 6 by 4, in tabular
+   figures, its reset right after it. */
+.sticks-section .hex-line { display: grid; grid-template-columns: 64px 60px minmax(0, 1fr); align-items: center; margin-bottom: 10px; }
+.sticks-section .color-swatch {
+    display: block;
+    box-sizing: border-box;
+    width: 48px;
+    height: 36px;
+    border: 1px solid var(--TextFillColorDisabledBrush);
+    border-radius: 4px;
+}
+.sticks-section .hex-label { margin-left: 8px; color: var(--TextFillColorSecondaryBrush); }
+.sticks-section .hex-dock { display: flex; align-items: center; justify-self: start; }
+.sticks-section .text-box.hex-edit { width: 100px; padding: 4px 8px; font-variant-numeric: tabular-nums; }
+
+/* DzLabelTight, DzRgbSlider and DzValueEditTight (PadPage.xaml 295-321):
+   the channel's letter 14 wide in semibold, in the channel's color
+   (EmberTheme.cs 235-237), the slider 148 wide and 6 after it, and the
+   box 48 wide and 6 after the slider, padded 2 by 1, its digits at the
+   right. A slider with a width of its own never grows in a row
+   (SettingRow.cs 181-182, 215-224). */
+.sticks-section .dz-label-tight { flex: none; width: 14px; font-weight: 600; }
+.sticks-section .dz-label-tight.red { color: var(--ChannelRedBrush, #EF5350); }
+.sticks-section .dz-label-tight.green { color: var(--ChannelGreenBrush, #66BB6A); }
+.sticks-section .dz-label-tight.blue { color: var(--ChannelBlueBrush, #42A5F5); }
+.sticks-section .ui-slider.dz-rgb-slider,
+.sticks-section .setting-row > .ui-slider.dz-rgb-slider { flex: none; width: 148px; margin-left: 6px; }
+.sticks-section .text-box.dz-value-edit-tight { width: 48px; margin-left: 6px; padding: 1px 4px; text-align: right; }
+
+/* A palette color's RGB rows (6079-6093): a horizontal StackPanel each, 4
+   apart. */
+.sticks-section .rgb-line { display: flex; align-items: center; margin-bottom: 4px; }
+.sticks-section .rgb-line:last-child { margin-bottom: 0; }
+
+/* The palette (6029-6105): 8 over what follows, its title semibold 4
+   over the help, the colors wrapping 4 over Add Color, each 10 inside a
+   line in the disabled text color with corners 4, 8 from the next. */
+.sticks-section .lock-palette { margin-bottom: 8px; }
+.sticks-section .lock-palette-title { margin-bottom: 4px; font-weight: 600; }
+.sticks-section .palette-wrap { display: flex; flex-wrap: wrap; align-items: flex-start; margin-bottom: 4px; }
+.sticks-section .palette-entry {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    margin: 0 8px 8px 0;
+    padding: 10px;
+    border: 1px solid var(--TextFillColorDisabledBrush);
+    border-radius: 4px;
+}
+
+/* A color's remove button (6045-6051): EmberIconButtonHot (App.xaml
+   798-800), the icon button with an ember line under the pointer, at the
+   color's right and 4 over its picker, the glyph in the tertiary color. */
+.sticks-section .ui-button.icon.icon-hot:hover:not(:disabled) { border-color: var(--EmberBrush); }
+.sticks-section .ui-button.palette-remove { align-self: flex-end; margin-bottom: 4px; }
+.sticks-section .palette-remove-glyph { color: var(--TextFillColorTertiaryBrush); }
+
+/* Add Color (6099-6104): the plain button at the left, padded 10 by 4,
+   its glyph's ink 6 before the words. Add24 at 16 has E710's ink at 12
+   with 2 to spare at each side. */
+.sticks-section .ui-button.palette-add { align-self: flex-start; padding: 4px 10px; }
+.sticks-section .ui-button.palette-add > .ui-symbol { margin: 0 4px 0 -2px; }
