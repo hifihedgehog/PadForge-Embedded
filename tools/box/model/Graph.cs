@@ -32,6 +32,11 @@ public sealed class ObjectIds
     readonly ConditionalWeakTable<object, StrongBox<long>> _ids = new();
     readonly Dictionary<long, WeakReference<object>> _objects = new();
     long _next;
+    /// <summary>The lookup's size at which Of next drops the entries of
+    /// objects that are gone. Without it the lookup keeps an entry, and a
+    /// weak handle the collector visits on every collection, for every
+    /// object given an id in the box's run.</summary>
+    int _pruneAt = 4096;
 
     public long Of(object o)
     {
@@ -40,9 +45,20 @@ public sealed class ObjectIds
             if (_ids.TryGetValue(o, out var box)) return box.Value;
             box = new StrongBox<long>(++_next);
             _ids.Add(o, box);
+            if (_objects.Count >= _pruneAt) Prune();
             _objects[box.Value] = new WeakReference<object>(o);
             return box.Value;
         }
+    }
+
+    /// <summary>Drops the entries of objects that are gone, then waits until
+    /// the lookup doubles, so the work per id stays constant.</summary>
+    void Prune()
+    {
+        // Removing while enumerating is allowed on .NET Core 3.0 and later.
+        foreach (var kv in _objects)
+            if (!kv.Value.TryGetTarget(out _)) _objects.Remove(kv.Key);
+        _pruneAt = Math.Max(4096, _objects.Count * 2);
     }
 
     public object Find(long id)
@@ -65,8 +81,17 @@ public sealed class MemberSet
 {
     public readonly List<Member> Values = new();
     public readonly List<Member> Commands = new();
-    public Member Find(string name) => Values.FirstOrDefault(m => m.Name == name);
-    public Member FindCommand(string name) => Commands.FirstOrDefault(m => m.Name == name);
+    public Member Find(string name) => FindIn(Values, name);
+    public Member FindCommand(string name) => FindIn(Commands, name);
+
+    /// <summary>The member of that name in the list, or null. A loop, so a
+    /// lookup allocates nothing.</summary>
+    public static Member FindIn(IReadOnlyList<Member> members, string name)
+    {
+        for (int i = 0; i < members.Count; i++)
+            if (members[i].Name == name) return members[i];
+        return null;
+    }
 }
 
 public static class Members
@@ -197,6 +222,15 @@ public sealed class GraphWriter
     /// graph the page holds.</summary>
     public Action<long, string, object, List<long>> MemberWritten;
 
+    /// <summary>Members of objects with an id whose value threw while it was
+    /// written, by holder id and member. Each is written as null from then
+    /// on, as a member whose getter throws is (WriteObjectBody).</summary>
+    public readonly HashSet<(long Holder, string Member)> Unwritable = new();
+
+    /// <summary>The innermost member of an object with an id whose write
+    /// threw since this was last cleared, or null.</summary>
+    public (long Holder, string Member)? Threw;
+
     /// <summary>The edges of the members being written, innermost last.</summary>
     readonly Stack<List<long>> _collect = new();
 
@@ -212,21 +246,53 @@ public sealed class GraphWriter
 
     /// <summary>The value members written for a class under a policy, cut to
     /// the Only list where the class has one.</summary>
-    public IReadOnlyList<Member> ValuesOf(Type t, Policy policy)
-    {
-        var members = Members.Of(t, policy);
-        return Only.TryGetValue(t, out var only)
-            ? only.Select(n => members.Find(n)).Where(m => m != null).ToList()
-            : members.Values;
-    }
+    public IReadOnlyList<Member> ValuesOf(Type t, Policy policy) => CutOf(t, policy).Values;
 
     /// <summary>The commands listed for a class under a policy, cut the same way.</summary>
-    public IReadOnlyList<Member> CommandsOf(Type t, Policy policy)
+    public IReadOnlyList<Member> CommandsOf(Type t, Policy policy) => CutOf(t, policy).Commands;
+
+    /// <summary>A class's members under a policy, cut to its Only list: the
+    /// values and the commands, in the Only list's order, and the names in
+    /// that list the class does not have.</summary>
+    sealed class Cut
     {
+        public string[] Only;
+        public IReadOnlyList<Member> Values, Commands;
+        public string[] Missing;
+    }
+
+    readonly Dictionary<(Type, Policy), Cut> _cuts = new();
+
+    /// <summary>The cut for a class, made the first time it is asked for and
+    /// again only when the class's Only entry is replaced. The connection
+    /// asks on every PropertyChanged it hears (Channel.OnPropertyChanged),
+    /// so a cut made on each ask costs a list and a lookup of every Only
+    /// name in the class's members for each event PadViewModel raises.</summary>
+    Cut CutOf(Type t, Policy policy)
+    {
+        Only.TryGetValue(t, out var only);
+        if (_cuts.TryGetValue((t, policy), out var cut) && ReferenceEquals(cut.Only, only)) return cut;
         var members = Members.Of(t, policy);
-        return Only.TryGetValue(t, out var only)
-            ? only.Select(n => members.FindCommand(n)).Where(m => m != null).ToList()
-            : members.Commands;
+        cut = new Cut { Only = only, Values = members.Values, Commands = members.Commands, Missing = Array.Empty<string>() };
+        if (only != null)
+        {
+            var values = new List<Member>();
+            var commands = new List<Member>();
+            var missing = new List<string>();
+            foreach (var n in only)
+            {
+                var value = members.Find(n);
+                var command = members.FindCommand(n);
+                if (value != null) values.Add(value);
+                if (command != null) commands.Add(command);
+                if (value == null && command == null) missing.Add(n);
+            }
+            cut.Values = values;
+            cut.Commands = commands;
+            cut.Missing = missing.ToArray();
+        }
+        _cuts[(t, policy)] = cut;
+        return cut;
     }
 
     /// <summary>Writes one member's value of an object: in the object's own
@@ -243,9 +309,20 @@ public sealed class GraphWriter
             return;
         }
         long holderId = _ids.Of(holder);
+        if (Unwritable.Count > 0 && Unwritable.Contains((holderId, member)))
+        {
+            w.WriteNullValue();
+            MemberWritten?.Invoke(holderId, member, null, new List<long>());
+            return;
+        }
         _collect.Push(new List<long>());
         List<long> edges;
         try { WriteMemberValue(w, holder, member, value, policy, path, true); }
+        catch
+        {
+            Threw ??= (holderId, member);
+            throw;
+        }
         finally { edges = _collect.Pop(); }
         MemberWritten?.Invoke(holderId, member, value, edges);
     }
@@ -262,16 +339,20 @@ public sealed class GraphWriter
                 // 88). Its items have no life to keep an id for: they are
                 // written as values, without "$id", and nothing watches them.
                 w.WriteStartArray();
-                int i = 0;
-                foreach (var item in list)
+                var items = Items(list, path);
+                try
                 {
-                    string at = $"{path}[{i++}]";
-                    if (item != null && !item.GetType().IsValueType && item is not string
-                        && item is not IEnumerable && item is not Type && item is not Delegate)
-                        WriteObject(w, item, policy, at, asValue: true);
-                    else
-                        Write(w, item, policy, at);
+                    for (int i = 0; Next(items, path, i, out var item); i++)
+                    {
+                        string at = $"{path}[{i}]";
+                        if (item != null && !item.GetType().IsValueType && item is not string
+                            && item is not IEnumerable && item is not Type && item is not Delegate)
+                            WriteObject(w, item, policy, at, asValue: true);
+                        else
+                            Write(w, item, policy, at);
+                    }
                 }
+                finally { (items as IDisposable)?.Dispose(); }
                 w.WriteEndArray();
                 return;
             }
@@ -343,13 +424,55 @@ public sealed class GraphWriter
                 w.WriteEndObject();
                 return;
             case IEnumerable list:
+            {
                 w.WriteStartArray();
-                int i = 0;
-                foreach (var item in list) Write(w, item, policy, $"{path}[{i++}]");
+                var items = Items(list, path);
+                try
+                {
+                    for (int i = 0; Next(items, path, i, out var item); i++) Write(w, item, policy, $"{path}[{i}]");
+                }
+                finally { (items as IDisposable)?.Dispose(); }
                 w.WriteEndArray();
                 return;
+            }
         }
         WriteObject(w, v, policy, path);
+    }
+
+    /// <summary>The list's enumerator, or null, with a problem recorded, when
+    /// the list throws instead of giving one. The array is then written
+    /// empty.</summary>
+    IEnumerator Items(IEnumerable list, string path)
+    {
+        try { return list.GetEnumerator(); }
+        catch (Exception e)
+        {
+            Problems.Add($"{path}: the list threw {e.GetType().Name}: {e.Message} (written empty)");
+            return null;
+        }
+    }
+
+    /// <summary>Moves to the list's next item: false at the end, and false
+    /// with a problem recorded when the list throws, so the array ends with
+    /// the items before it and the message stays whole JSON. A list changed
+    /// while it is written throws so. A throw from writing an item is not
+    /// caught here: the writer is then inside the item, and the message
+    /// cannot be finished (Connection.Send).</summary>
+    bool Next(IEnumerator items, string path, int i, out object item)
+    {
+        item = null;
+        if (items == null) return false;
+        try
+        {
+            if (!items.MoveNext()) return false;
+            item = items.Current;
+            return true;
+        }
+        catch (Exception e)
+        {
+            Problems.Add($"{path}[{i}]: the list threw {e.GetType().Name}: {e.Message} (the list ends there)");
+            return false;
+        }
     }
 
     int _valueDepth;
@@ -414,37 +537,42 @@ public sealed class GraphWriter
             }
             _path.Add(o);
         }
-        var members = Members.Of(t, policy);
-        var values = ValuesOf(t, policy);
-        var commands = CommandsOf(t, policy);
-        if (Only.TryGetValue(t, out var only))
-            foreach (var n in only)
-                if (members.Find(n) == null && members.FindCommand(n) == null)
-                    Problems.Add($"{path}: {TypeName(t)} has no written member {n}");
-        w.WriteStartObject();
-        if (reference) w.WriteNumber("$id", _ids.Of(o));
-        w.WriteString("$type", TypeName(t));
-        if (commands.Any())
+        // The object leaves the path however its body ends. A throw that
+        // left it there would make every later write of it a cycle, a $ref
+        // the page may never have been sent.
+        try
         {
-            w.WriteStartArray("$commands");
-            foreach (var c in commands) w.WriteStringValue(c.Name);
-            w.WriteEndArray();
-        }
-        foreach (var m in values)
-        {
-            object value;
-            try { value = m.Get(o); }
-            catch (Exception e)
+            var cut = CutOf(t, policy);
+            foreach (var n in cut.Missing)
+                Problems.Add($"{path}: {TypeName(t)} has no written member {n}");
+            w.WriteStartObject();
+            if (reference) w.WriteNumber("$id", _ids.Of(o));
+            w.WriteString("$type", TypeName(t));
+            if (cut.Commands.Count > 0)
             {
-                var inner = e is TargetInvocationException tie && tie.InnerException != null ? tie.InnerException : e;
-                Problems.Add($"{path}.{m.Name}: getter threw {inner.GetType().Name}: {inner.Message} (written as null)");
-                value = null;
+                w.WriteStartArray("$commands");
+                foreach (var c in cut.Commands) w.WriteStringValue(c.Name);
+                w.WriteEndArray();
             }
-            w.WritePropertyName(m.Name);
-            WriteMember(w, o, m.Name, value, policy, $"{path}.{m.Name}", track: reference);
+            foreach (var m in cut.Values)
+            {
+                object value;
+                try { value = m.Get(o); }
+                catch (Exception e)
+                {
+                    var inner = e is TargetInvocationException tie && tie.InnerException != null ? tie.InnerException : e;
+                    Problems.Add($"{path}.{m.Name}: getter threw {inner.GetType().Name}: {inner.Message} (written as null)");
+                    value = null;
+                }
+                w.WritePropertyName(m.Name);
+                WriteMember(w, o, m.Name, value, policy, $"{path}.{m.Name}", track: reference);
+            }
+            w.WriteEndObject();
         }
-        w.WriteEndObject();
-        if (reference) _path.Remove(o);
+        finally
+        {
+            if (reference) _path.Remove(o);
+        }
         return true;
     }
 }

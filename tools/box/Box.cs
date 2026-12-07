@@ -901,6 +901,12 @@ sealed class Box
     /// set or an invoke of a few hundred characters.</summary>
     const int MaxPageMessage = 64 * 1024;
 
+    /// <summary>How long a page whose queue was refused may hold the send in
+    /// flight before its socket is aborted. PadForge gives a forwarded pad
+    /// that stops answering the same 3 s (GamepadFreshness.DeadlineMs,
+    /// WebControllerServer.cs 2320).</summary>
+    const int StallMs = 3000;
+
     /// <summary>One page's socket: the input and output poses when they
     /// change, up to 60 times a second, the status when it changes and each
     /// second, and with --model the view models' messages.
@@ -948,48 +954,89 @@ sealed class Box
             catch (Exception) { }
             try { done.Cancel(); } catch (ObjectDisposedException) { }
         });
+        _ = CutStalled(ws, outbox, done);
         string? lastIn = null, lastOut = null, lastStatus = null;
         long statusAt = 0, posesAt = long.MinValue / 2;
         try
         {
-            while (!done.IsCancellationRequested && ws.State == WebSocketState.Open)
+            try
             {
-                while (outbox.TryTake(out var text)) await Send(ws, text, done.Token);
-                if (outbox.Full)
+                while (!done.IsCancellationRequested && ws.State == WebSocketState.Open)
                 {
-                    Log("a page fell behind the model's messages; its socket is closed");
-                    closeStatus = WebSocketCloseStatus.PolicyViolation;
-                    closeWhy = "fell behind";
-                    break;
-                }
-                long now = _clock.ElapsedMilliseconds;
-                if (now - posesAt >= 16)
-                {
-                    posesAt = now;
-                    var st = _reader.Snapshot();
-                    string input = InputPose(in st).ToJsonString();
-                    if (input != lastIn) { lastIn = input; await Send(ws, input, done.Token); }
-                    string output = OutputPose(in st).ToJsonString();
-                    if (output != lastOut) { lastOut = output; await Send(ws, output, done.Token); }
-                    string status = StatusJson();
-                    if (status != lastStatus || now - statusAt >= 1000)
+                    while (outbox.TryTake(out var text)) await Send(ws, text, done.Token);
+                    if (outbox.Full)
                     {
-                        lastStatus = status;
-                        statusAt = now;
-                        await Send(ws, status, done.Token);
+                        Log("a page fell behind the model's messages. Its socket is closed");
+                        closeStatus = WebSocketCloseStatus.PolicyViolation;
+                        closeWhy = "fell behind";
+                        break;
                     }
+                    long now = _clock.ElapsedMilliseconds;
+                    if (now - posesAt >= 16)
+                    {
+                        posesAt = now;
+                        var st = _reader.Snapshot();
+                        string input = InputPose(in st).ToJsonString();
+                        if (input != lastIn) { lastIn = input; await Send(ws, input, done.Token); }
+                        string output = OutputPose(in st).ToJsonString();
+                        if (output != lastOut) { lastOut = output; await Send(ws, output, done.Token); }
+                        string status = StatusJson();
+                        if (status != lastStatus || now - statusAt >= 1000)
+                        {
+                            lastStatus = status;
+                            statusAt = now;
+                            await Send(ws, status, done.Token);
+                        }
+                    }
+                    int wait = (int)Math.Clamp(16 - (_clock.ElapsedMilliseconds - posesAt), 1, 16);
+                    await outbox.WaitAsync(wait, done.Token);
                 }
-                int wait = (int)Math.Clamp(16 - (_clock.ElapsedMilliseconds - posesAt), 1, 16);
-                await outbox.WaitAsync(wait, done.Token);
+            }
+            catch (OperationCanceledException) { }
+            catch (WebSocketException) { }
+            if (ws.State is WebSocketState.Open or WebSocketState.CloseReceived)
+            {
+                using var close = new CancellationTokenSource(1000);
+                try { await ws.CloseAsync(closeStatus, closeWhy, close.Token); } catch (Exception) { }
             }
         }
-        catch (OperationCanceledException) { }
-        catch (WebSocketException) { }
-        if (ws.State is WebSocketState.Open or WebSocketState.CloseReceived)
+        finally
         {
-            using var close = new CancellationTokenSource(1000);
-            try { await ws.CloseAsync(closeStatus, closeWhy, close.Token); } catch (Exception) { }
+            // Disposal does not cancel, and CutStalled waits on this token
+            // (as PadForge's deadline task does, WebControllerServer.cs
+            // 1664-1666). Canceled after the close, not before it, as
+            // PadForge's picture page socket does (WebControllerServer.cs
+            // 1989-1999), whose receive task also reads on that token.
+            done.Cancel();
         }
+    }
+
+    /// <summary>Aborts the socket of a page that stopped reading. When its
+    /// queue is refused, the send loop closes the socket after the send in
+    /// flight, but a page that reads nothing more holds that send open
+    /// until TCP gives up, and on a page that is still there but frozen,
+    /// TCP never does. The token is canceled, which ends both loops, and the
+    /// socket is aborted, which cancels the send in flight and drops the
+    /// connection, as PadForge drops a socket it refuses
+    /// (WebControllerServer.cs 1466 and 1474). A page that takes the send
+    /// and the close within
+    /// <see cref="StallMs"/> is closed by the send loop, which cancels the
+    /// token first. Runs beside the send loop and never awaits a send, as
+    /// PadForge's deadline task runs beside its sends
+    /// (WebControllerServer.cs 2365-2400).</summary>
+    static async Task CutStalled(WebSocket ws, Outbox outbox, CancellationTokenSource done)
+    {
+        try
+        {
+            await outbox.Refused.WaitAsync(done.Token);
+            await Task.Delay(StallMs, done.Token);
+        }
+        catch (OperationCanceledException) { return; }
+        catch (ObjectDisposedException) { return; }
+        if (done.IsCancellationRequested) return;
+        Log($"a page fell behind and its socket was still open {StallMs} ms later. The socket is aborted");
+        try { done.Cancel(); } catch (ObjectDisposedException) { }
+        try { ws.Abort(); } catch (Exception) { }
     }
 
     static Task Send(WebSocket ws, string text, CancellationToken ct) =>

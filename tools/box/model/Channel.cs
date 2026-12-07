@@ -22,6 +22,12 @@
 // longer reach. A forgotten object gets no changes, and a later mention writes
 // it in full again under the same id.
 //
+// A message whose write throws is not sent, and the member whose value threw
+// goes as null from then on, as a member whose getter throws does. After a
+// change that fails, the connection sends the graph again. A graph that
+// still fails after GraphTries tries, or that throws outside any member,
+// ends the connection's sending (Failed).
+//
 // All calls are made on the thread that owns the view models, as PadForge
 // makes every view-model write on its dispatcher (InputService.cs 27-30).
 using System;
@@ -57,6 +63,10 @@ public sealed class Connection : IDisposable
     /// <summary>Objects and lists this connection handles events of, for Dispose.</summary>
     readonly ConditionalWeakTable<object, object> _watching = new();
     readonly List<WeakReference<object>> _watched = new();
+    /// <summary>The size of _watched at which Watch next drops the entries of
+    /// objects that are gone. Rows' cells and sources are made anew on
+    /// changes, and each one the page is sent adds an entry.</summary>
+    int _pruneWatchedAt = 1024;
 
     /// <summary>Members marked since the last flush, in the order first marked.</summary>
     readonly List<(long Id, string Member)> _dirty = new();
@@ -75,6 +85,21 @@ public sealed class Connection : IDisposable
 
     long _rootId;
     bool _sweepNeeded;
+
+    /// <summary>The graph's root and the function that writes it, kept to
+    /// send the graph again when a change cannot be written.</summary>
+    Action<Utf8JsonWriter, GraphWriter> _writeRoot;
+    object _root;
+
+    /// <summary>True once a graph could not be written, after the members
+    /// that threw were set to null (SendGraph). The page then holds no graph
+    /// the connection can follow, so the connection sends nothing more and
+    /// drops what the page sends. Logged once.</summary>
+    public bool Failed { get; private set; }
+
+    /// <summary>The tries a graph gets. Each failed try sets the member that
+    /// threw to null for the next.</summary>
+    const int GraphTries = 4;
 
     /// <summary>Changes not sent because the page holds the value (F1),
     /// sweeps run, and objects forgotten (F2), since the connection opened.</summary>
@@ -104,11 +129,61 @@ public sealed class Connection : IDisposable
 
     // ── Box to page ──
 
-    /// <summary>Sends the whole state. A connection sends it once, first.
-    /// Sending it again starts the connection over, as model.js does on a
-    /// graph (byId.clear()). Root is the object writeRoot writes at the top,
-    /// with its members written through GraphWriter.WriteMember.</summary>
+    /// <summary>Sends the whole state. A connection sends it once, first,
+    /// and again when a change cannot be written (FlushRound). Sending it
+    /// again starts the connection over, as model.js does on a graph
+    /// (byId.clear()). Root is the object writeRoot writes at the top, with
+    /// its members written through GraphWriter.WriteMember.</summary>
     public void SendGraph(Action<Utf8JsonWriter, GraphWriter> writeRoot, object root)
+    {
+        if (_closed) return;
+        _writeRoot = writeRoot;
+        _root = root;
+        for (int tries = 1; ; tries++)
+        {
+            // Each try starts from nothing sent, so what a failed try
+            // recorded as sent, which never left the box, is gone.
+            Reset();
+            _rootId = _ids.Of(root);
+            var e = Send(w =>
+            {
+                w.WriteString("op", "graph");
+                w.WritePropertyName("root");
+                writeRoot(w, _gw);
+            });
+            if (e == null) return;
+            if (!MarkUnwritable(e, "the graph") || tries == GraphTries)
+            {
+                Reset();
+                Failed = true;
+                _closed = true;
+                _log("the connection sends nothing more");
+                return;
+            }
+        }
+    }
+
+    /// <summary>After a write threw: sets the member whose value threw to
+    /// null from then on (GraphWriter.Unwritable) and logs it. False when
+    /// the throw came from outside any member.</summary>
+    bool MarkUnwritable(Exception e, string what)
+    {
+        if (_gw.Threw is not { } at)
+        {
+            _log($"{what} could not be written. " + Describe(e));
+            return false;
+        }
+        _gw.Unwritable.Add(at);
+        var holder = _ids.Find(at.Holder);
+        string type = holder == null ? "object" : _gw.TypeName(holder.GetType());
+        _log($"{what} could not be written: the value of {type} #{at.Holder}.{at.Member} threw, and that member "
+            + "goes as null from now on. " + Describe(e));
+        return true;
+    }
+
+    /// <summary>Forgets everything sent: the page's graph, the marks and
+    /// the last values.</summary>
+    void Reset()
     {
         _gw.Sent.Clear();
         _policy.Clear();
@@ -118,13 +193,6 @@ public sealed class Connection : IDisposable
         _edges.Clear();
         _last.Clear();
         _sweepNeeded = false;
-        _rootId = _ids.Of(root);
-        Send(w =>
-        {
-            w.WriteString("op", "graph");
-            w.WritePropertyName("root");
-            writeRoot(w, _gw);
-        });
     }
 
     /// <summary>Run at the start of each flush: the work PadForge posts to its
@@ -167,7 +235,8 @@ public sealed class Connection : IDisposable
             try { value = m.Get(o); }
             catch (Exception e)
             {
-                _log($"change: {_gw.TypeName(o.GetType())} #{id}.{member} getter threw {Inner(e).Message}; not sent");
+                _log($"change: {_gw.TypeName(o.GetType())} #{id}.{member} was not sent. Its getter threw "
+                    + $"{Inner(e).GetType().Name}: {Inner(e).Message}");
                 continue;
             }
             // F1: the page already holds this value.
@@ -177,14 +246,24 @@ public sealed class Connection : IDisposable
                 SkippedUnchanged++;
                 continue;
             }
-            Send(w =>
+            if (Send(w =>
+                {
+                    w.WriteString("op", "change");
+                    w.WriteNumber("id", id);
+                    w.WriteString("prop", member);
+                    w.WritePropertyName("value");
+                    _gw.WriteMember(w, o, member, value, policy, $"#{id}.{member}");
+                }) is { } failed)
             {
-                w.WriteString("op", "change");
-                w.WriteNumber("id", id);
-                w.WriteString("prop", member);
-                w.WritePropertyName("value");
-                _gw.WriteMember(w, o, member, value, policy, $"#{id}.{member}");
-            });
+                // The write may have recorded objects as sent that never
+                // left the box, so the page gets the whole state again,
+                // which holds every value this round had left to send, and
+                // null for the member that threw.
+                MarkUnwritable(failed, $"change: {_gw.TypeName(o.GetType())} #{id}.{member}");
+                _log("the graph goes again");
+                SendGraph(_writeRoot, _root);
+                return n;
+            }
             n++;
             // F2, right after the change that dropped a mention, so the
             // changes still queued skip what it cut off.
@@ -200,6 +279,7 @@ public sealed class Connection : IDisposable
     /// is logged and dropped.</summary>
     public void Receive(string json)
     {
+        if (_closed) return;
         try
         {
             using var doc = JsonDocument.Parse(json);
@@ -270,7 +350,7 @@ public sealed class Connection : IDisposable
             _log($"invoke: no object #{id} on this connection");
             return;
         }
-        var c = _gw.CommandsOf(o.GetType(), policy).FirstOrDefault(x => x.Name == name);
+        var c = MemberSet.FindIn(_gw.CommandsOf(o.GetType(), policy), name);
         if (c == null)
         {
             _log($"invoke: {_gw.TypeName(o.GetType())} has no command {name} on the page");
@@ -320,6 +400,12 @@ public sealed class Connection : IDisposable
     {
         if (_watching.TryGetValue(o, out _)) return false;
         _watching.Add(o, null);
+        if (_watched.Count >= _pruneWatchedAt)
+        {
+            // An object that is gone raises nothing and needs no unhooking.
+            _watched.RemoveAll(r => !r.TryGetTarget(out _));
+            _pruneWatchedAt = Math.Max(1024, _watched.Count * 2);
+        }
         _watched.Add(new WeakReference<object>(o));
         return true;
     }
@@ -526,27 +612,45 @@ public sealed class Connection : IDisposable
 
     // ── Wire ──
 
-    void Send(Action<Utf8JsonWriter> body)
+    /// <summary>Writes one message and hands it to the page's queue. Returns
+    /// null, or what the write threw, and then nothing is sent, since the
+    /// message is not whole JSON. The writer's problems are logged either
+    /// way.</summary>
+    Exception Send(Action<Utf8JsonWriter> body)
     {
         using var ms = new MemoryStream();
-        using (var w = new Utf8JsonWriter(ms, new JsonWriterOptions
+        Exception failed = null;
+        _gw.Threw = null;
+        try
         {
-            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-        }))
-        {
+            using var w = new Utf8JsonWriter(ms, new JsonWriterOptions
+            {
+                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+            });
             w.WriteStartObject();
             body(w);
             w.WriteEndObject();
         }
+        catch (Exception e) { failed = e; }
         foreach (var p in _gw.Problems) _log(p);
         _gw.Problems.Clear();
+        if (failed != null) return failed;
         MessagesSent++;
         BytesSent += ms.Length;
         _send(System.Text.Encoding.UTF8.GetString(ms.GetBuffer(), 0, (int)ms.Length));
+        return null;
     }
 
     static Exception Inner(Exception e) =>
         e is TargetInvocationException { InnerException: not null } t ? t.InnerException : e;
+
+    /// <summary>An exception's type, message and stack, for a write that
+    /// failed: those are faults in the box's code or PadForge's.</summary>
+    static string Describe(Exception e)
+    {
+        var x = Inner(e);
+        return $"{x.GetType().Name}: {x.Message}\n{x.StackTrace}";
+    }
 
     /// <summary>Stops handling the events of everything sent.</summary>
     public void Dispose()

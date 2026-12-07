@@ -7,9 +7,10 @@ namespace BoxBridge;
 ///
 /// The queue holds at most <see cref="MaxChars"/> characters. A page that
 /// takes messages slower than they come fills it, and is cut off: the
-/// message that would pass the bound is refused, the model closes the page's
-/// connection, and the send loop closes the socket. The page reconnects and
-/// gets a fresh graph, which holds everything it missed.</summary>
+/// message that would pass the bound is refused, the queue is emptied, the
+/// model closes the page's connection, and the send loop closes the socket.
+/// The page reconnects and gets a fresh graph, which holds everything it
+/// missed, so nothing that was queued is sent.</summary>
 sealed class Outbox
 {
     /// <summary>About six graphs of the largest slot tried so far: an
@@ -23,6 +24,7 @@ sealed class Outbox
 
     readonly Queue<string> _queue = new();
     readonly SemaphoreSlim _signal = new(0, 1);
+    readonly TaskCompletionSource _refused = new(TaskCreationOptions.RunContinuationsAsynchronously);
     long _chars;
     bool _full;
 
@@ -32,6 +34,10 @@ sealed class Outbox
         get { lock (_queue) return _full; }
     }
 
+    /// <summary>Completes when a message is refused. Its waiters run on the
+    /// thread pool, never on the model's thread that posted.</summary>
+    public Task Refused => _refused.Task;
+
     /// <summary>Queues a message for the socket. False when it would pass the
     /// bound.</summary>
     public bool Post(string text)
@@ -39,7 +45,13 @@ sealed class Outbox
         lock (_queue)
         {
             if (_full) return false;
-            if (_chars + text.Length > MaxChars) _full = true;
+            if (_chars + text.Length > MaxChars)
+            {
+                _full = true;
+                _queue.Clear();
+                _chars = 0;
+                _refused.TrySetResult();
+            }
             else
             {
                 _queue.Enqueue(text);
