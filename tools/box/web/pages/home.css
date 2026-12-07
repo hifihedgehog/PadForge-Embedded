@@ -91,6 +91,12 @@
     background: transparent;
     color: inherit;
 }
+/* The ring is Bd's BorderThickness of 3 (HomePage.xaml 666-667), which WPF
+   rounds to whole device pixels and Chrome floors (README, Hairlines). Where
+   the two part, a width a hair over WPF's count lands Chrome's floor on it:
+   4 and 8 device pixels at 1.25 and 2.5, 7 and 14 at 2.25 and 4.5. */
+@media (resolution: 1.25dppx), (resolution: 2.5dppx) { .home-engine-flame { border-width: 3.2001px; } }
+@media (resolution: 2.25dppx), (resolution: 4.5dppx) { .home-engine-flame { border-width: 3.1112px; } }
 .home-engine-flame.can { cursor: pointer; }
 .home-engine.running .home-engine-flame { border-color: var(--EmberBrush); background: var(--EmberTintBrush); }
 .home-engine.idle .home-engine-flame, .home-engine.stopping .home-engine-flame { border-color: var(--WaitBrush); }
