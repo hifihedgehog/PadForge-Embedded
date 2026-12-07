@@ -1,3 +1,371 @@
-/* Section 5, Macros & Menus: its own styles, which come with the code for
-   it. Until then the page draws the section's frame and title from
-   pages/pad.css. */
+/* Section 5, Macros & Menus, of the controller page (pages/pad-macros.js):
+   PadForge's Views/PadPage.xaml 13450-17437 (bb59658c8), as far as the
+   section's file ports it. The colors are the shared keys
+   (shell/shell.css). A key they do not carry falls back to PadForge's
+   value, with its source beside it. */
+
+/* The section's ScrollViewer (13457): 36 at its sides. pad.css gives the
+   scroll bar's gutter as --pad-gutter. */
+.macros-section { padding: 0 calc(36px - var(--pad-gutter)) 0 36px; }
+
+/* A row of a setting in this section (13459-13480), which the editor's
+   blocks and its Do part build: a FlexLinePanel (Controls/FlexLinePanel.cs)
+   with no gap between its parts or its lines, each line 44 tall at the
+   least, and its end parts against the line's end (RowOptionLine,
+   13463-13468). A part stands in its line by its own vertical alignment,
+   and a row's parts are centered (RowOptionLabel, 660, and the controls'
+   own styles). CSS holds a wrapped row's second line to no least height,
+   where FlexLinePanel holds every line to 44 (327). */
+.macros-section .row-option-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    min-height: 44px;
+}
+
+/* RowOptionLabel (657-663, shadowed at 13469-13475): 190 wide with 12
+   after it, centered, in the primary text, and a label too long for its
+   190 goes on to a second line. */
+.macros-section .row-option-label {
+    flex: none;
+    box-sizing: border-box;
+    width: 190px;
+    margin-right: 12px;
+    color: var(--TextFillColorPrimaryBrush);
+    overflow-wrap: break-word;
+}
+
+/* FlexLinePanel.AtEnd with EndsApart (FlexLinePanel.cs 227-253): the end
+   parts that close a line stand against its end, the line's leftover
+   before the first of them. */
+.macros-section .row-option-end { margin-left: auto; }
+.macros-section .row-option-end ~ .row-option-end { margin-left: 0; }
+
+/* RowOptionResetMargin (13476): the reset stands 10 after the control. A
+   part's margin lies inside the room FlexLinePanel gives it (265-268), so
+   the reset's part holds the 10 as padding, which stays when the line has
+   no room left over. */
+.macros-section .row-option-reset {
+    flex: none;
+    display: flex;
+    align-items: center;
+    padding-left: 10px;
+}
+
+/* A picker in this section is 34 tall at the least (13477-13480). */
+.macros-section .ui-combo { min-height: 34px; }
+
+/* The section's FlexLinePanel (13482): the lists' card and the editor's
+   column side by side while their bases fit, 250 and 480 with 16 between,
+   one under the other when they do not, 20 over them and 24 under. What a
+   line has left over goes by the parts' shares, 1 to the lists' card and
+   999 to the editor's column (13486, 13598), and each stands at the
+   line's top (13487, 13598). */
+.macros-section .macros-board {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 16px;
+    margin: 20px 0 24px;
+}
+
+/* MacrosListCard (13485-13487): a CardBorder with 6 inside its edge, 250
+   to 320 wide. */
+.macros-section .macros-list-card {
+    flex: 1 1 250px;
+    min-width: 250px;
+    max-width: 320px;
+    margin: 0;
+    padding: 6px;
+}
+
+/* The list's head (13489): a DockPanel 12 in from the card's start and 4
+   under its top, 32 tall at the least, the part's switch at its start and
+   New Macro docked at its end. */
+.macros-section .macros-list-head {
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+    margin: 4px 0 0 12px;
+}
+
+/* ListHeadSwitch (99-118): the head's words, 12 SemiBold in the tertiary
+   text color, 4 over and under them, with a hand over it. Its template
+   draws no check. */
+.macros-section .macros-list-switch {
+    position: relative;
+    flex: none;
+    padding: 4px 0;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    outline: none;
+}
+
+/* A Path in a button is drawn in the button's Foreground (13497, 13651,
+   13690). The pressed look's words take the template's pressed color,
+   which a Path bound to the Foreground never reads, so the pencil and More
+   keep their color under the pointer while pressed. */
+.macros-section .macros-path { display: block; flex: none; }
+.macros-section .macros-path-button:active:hover:not(:disabled) { color: var(--TextFillColorPrimaryBrush); }
+
+/* ListHeadButton (92-98) on QuietResetButton (App.xaml 731-752): 28
+   square, centered. New Macro's own Foreground, EmberTextBrush (13491),
+   outranks the style's triggers, and its plus is stroked in it (13497), so
+   the plus is ember in every state. */
+.macros-section .macros-list-add {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    margin-left: auto;
+}
+.macros-section .macros-list-add,
+.macros-section .macros-list-add:hover:not(:disabled),
+.macros-section .macros-list-add:focus-visible,
+.macros-section .macros-list-add:active:hover:not(:disabled),
+.macros-section .macros-list-add:disabled { color: var(--EmberTextBrush); }
+
+/* The list (13523-13527): PartList (App.xaml 996-1010), its items alone,
+   one under the other, and PartListItem (1011-1047), 38 tall at the least,
+   12 at its sides, corners of 6, in the sub-row text color with a hand
+   over it. The pointer gives it the hovered card's fill. The picked one
+   stands on the ember pick fill in the primary text at SemiBold, under the
+   pointer too. */
+.macros-section .macros-list { display: flex; flex-direction: column; }
+.macros-section .macros-list-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 38px;
+    padding: 0 12px;
+    border-radius: 6px;
+    color: var(--SubRowTextBrush);
+    cursor: pointer;
+    outline: none;
+}
+.macros-section .macros-list-item:hover { background: var(--SteelCardHoverBrush); }
+.macros-section .macros-list-item.selected {
+    background: var(--EmberCardPickBrush);
+    color: var(--TextFillColorPrimaryBrush);
+    font-weight: 600;
+}
+
+/* An item's template (13530-13545): the dot, 8 round with 10 after it,
+   ember on a macro that is on and quiet on one that is off, the name cut
+   short with an ellipsis, and Layer at the end, 13 in the tertiary color
+   at the normal weight with 8 before it, on a macro that fires on some
+   layers only. */
+.macros-section .macros-list-dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin-right: 10px;
+    border-radius: 50%;
+    background: var(--EmberBrush);
+}
+.macros-section .macros-list-dot.off { background: var(--QuietGlyphBrush); }
+.macros-section .macros-list-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.macros-section .macros-list-layer {
+    flex: none;
+    margin-left: 8px;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+    font-weight: 400;
+}
+
+/* The theme's focus visual on a ListBoxItem and a RadioButton
+   (Aero2.NormalColor.xaml 2240-2248, 2581-2589 and 4513-4514), which the
+   styles here keep, since none sets its own: a black line, 1 on and 2 off,
+   on a rectangle 2 inside the item, while the keyboard brought the focus
+   there (pad-kit.js, keyboardRing). */
+.macros-section .macros-list-item.kb::after,
+.macros-section .macros-list-switch.kb::after {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    pointer-events: none;
+    background:
+        repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 3px) left top / 100% 1px no-repeat,
+        repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 3px) left bottom / 100% 1px no-repeat,
+        repeating-linear-gradient(180deg, #000 0 1px, transparent 1px 3px) left top / 1px 100% no-repeat,
+        repeating-linear-gradient(180deg, #000 0 1px, transparent 1px 3px) right top / 1px 100% no-repeat;
+}
+
+/* The editor's column (13598) takes the line's leftover at a share of 999
+   over its basis of 480. Its card (13599) is a CardBorder with nothing
+   inside its edge. */
+.macros-section .macros-editor-column { flex: 999 1 480px; min-width: 0; }
+.macros-section .macros-editor-card { margin: 0; padding: 0; }
+
+/* The empty state (13614-13634): 48 over and under, 20 at the sides, the
+   cold flame of 34 over the hint, which is tertiary, centered, wrapped at
+   300 and 12 under the flame. */
+.macros-section .macros-empty {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 48px 20px;
+}
+.macros-section .macros-empty-stack { display: flex; flex-direction: column; align-items: center; }
+.macros-section .macros-empty-hint {
+    max-width: 300px;
+    margin-top: 12px;
+    color: var(--TextFillColorTertiaryBrush);
+    text-align: center;
+    overflow-wrap: break-word;
+}
+
+/* The macro editor's head (13639-13694): a DockPanel 20 in from the card's
+   start, 14 over and under it and 12 from its end. More, the reset, the
+   switch and Enabled dock at its end, More last, and the name with its
+   pencil takes what is left. Each stands centered. */
+.macros-section .macros-head {
+    display: flex;
+    align-items: center;
+    margin: 14px 12px 14px 20px;
+}
+
+/* The name's FlexLinePanel (13679-13681): the name and its pencil 2 apart
+   on one line while both fit, and a name too long for that alone on its
+   line, as wide as the line at the most (FlexLinePanel.cs 135-189). */
+.macros-section .macros-name-line {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 2px;
+    row-gap: 0;
+    min-width: 0;
+}
+
+/* HeadNameEdit (119-131) on DzValueEdit (App.xaml 1393-1433): the
+   heading's 20 SemiBold in the body face and tabular figures, as wide as
+   its text and 40 at the least, drawn 5 back into the head's inset with 4
+   beside its text and 1 over and under it, and WPF's text view keeps the
+   text 2 further in (pad-kit.css 88-94). A clear edge of 1 with corners
+   of 4: the raised fill under the pointer, and the field's fill with a
+   cold edge while the caret is in it, the later trigger. No focus visual
+   (pad-kit.css 284-296). Disabled, it fades to 0.45. */
+.macros-section .macros-name {
+    flex: 0 1 auto;
+    box-sizing: border-box;
+    min-width: 40px;
+    max-width: 100%;
+    margin: 0 0 0 -5px;
+    padding: 1px 6px;
+    border: var(--Hairline) solid transparent;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--TextFillColorPrimaryBrush);
+    caret-color: var(--TextFillColorPrimaryBrush);
+    font-family: var(--BodyFontFamily);
+    font-size: 20px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: normal;
+    text-align: left;
+    field-sizing: content;
+    outline: none;
+}
+.macros-section .macros-name:hover { background: var(--SteelRaisedBrush); }
+.macros-section .macros-name:focus { border-color: var(--ColdBrush); background: var(--SteelFieldBrush); }
+.macros-section .macros-name:disabled { opacity: 0.45; }
+.macros-section .macros-name::selection { background: color-mix(in srgb, var(--EmberBrush) 35%, transparent); }
+
+/* Enabled (13677-13678): the secondary text, centered, 12 before it and
+   10 after. */
+.macros-section .macros-head-enabled {
+    flex: none;
+    margin: 0 10px 0 12px;
+    color: var(--TextFillColorSecondaryBrush);
+}
+.macros-section .macros-head .switch-check-box { flex: none; }
+
+/* The reset (13673) and More (13645) stand 8 after what is before them.
+   More is a CardIconButton (App.xaml 992-995): QuietResetButton in the
+   secondary text color, which its triggers turn primary under the pointer
+   and with the keyboard's focus. */
+.macros-section .macros-head-reset,
+.macros-section .macros-head-more { flex: none; margin-left: 8px; }
+.macros-section .macros-head-more { color: var(--TextFillColorSecondaryBrush); }
+
+/* UiContextMenu (Wpf.Ui Controls/ContextMenu/ContextMenu.xaml, PadForge's
+   App.xaml 1565-1567), the head's More menu. Its popup is the menu with 30
+   around it (EffectThicknessDecorator.cs), which holds the shadow and
+   clips the menu's opening slide. The menu is 140 wide at the least, 3
+   inside its edge over and under, an edge of 1 in the flyout's stroke with
+   corners of 8, on the pinned menu fill (#141B28, EmberTheme.cs 396), in
+   the primary text in the body face at 12, the size of a popup that
+   inherits none (SystemFonts.MessageFontSize). Its shadow is 20 soft and
+   10 under it, #202020 at 0.135. It opens with a slide from 90 above over
+   0.167 seconds on a circle's ease out. */
+.macros-menu-popup {
+    position: fixed;
+    z-index: 1000;
+    padding: 30px;
+    overflow: hidden;
+    pointer-events: none;
+}
+.macros-menu {
+    box-sizing: border-box;
+    min-width: 140px;
+    padding: 3px 0;
+    border: var(--Hairline) solid var(--SurfaceStrokeColorFlyout);
+    border-radius: 8px;
+    background: var(--ContextMenuBackground, #141B28);
+    box-shadow: 0 10px 20px rgba(32, 32, 32, 0.135);
+    color: var(--TextFillColorPrimaryBrush);
+    font-family: var(--BodyFontFamily);
+    font-size: 12px;
+    line-height: normal;
+    outline: none;
+    pointer-events: auto;
+    -webkit-user-select: none;
+    user-select: none;
+}
+.macros-menu.opening { animation: macros-menu-open 0.167s cubic-bezier(0, 0.55, 0.45, 1); }
+@keyframes macros-menu-open {
+    from { transform: translateY(-90px); }
+    to { transform: none; }
+}
+
+/* An item (Wpf.Ui Controls/Menu/MenuItem.xaml 245-345): 4 in from the
+   menu's sides and 1 over and under, corners of 4, its words 8 and 6
+   inside. Highlighted, by the pointer or the keys, it takes the subtle
+   secondary fill, and pressed the subtle tertiary fill (#0AFFFFFF, wpfui
+   Dark.xaml 54) with the secondary text. Disabled, its words take the
+   disabled text color and it takes no pointer. Remove's own Foreground,
+   DangerInkBrush (13666), outranks the triggers in every state. */
+.macros-menu-item {
+    margin: 1px 4px;
+    padding: 6px 8px;
+    border-radius: 4px;
+    white-space: nowrap;
+    cursor: default;
+    outline: none;
+}
+.macros-menu-item.current,
+.macros-menu-item:not([aria-disabled]):hover { background: var(--SubtleFillColorSecondary); }
+.macros-menu-item:not([aria-disabled]):active:hover {
+    background: var(--SubtleFillColorTertiary, rgba(255, 255, 255, 0.039));
+    color: var(--TextFillColorSecondaryBrush);
+}
+.macros-menu-item[aria-disabled] { color: var(--TextFillColorDisabledBrush); }
+.macros-menu-item.danger,
+.macros-menu-item.danger:not([aria-disabled]):active:hover { color: var(--DangerInkBrush); }
+
+/* A menu's Separator (MenuItem.xaml 29-48): a line of 1 in the alt
+   tertiary fill, its border and itself each 1 from what is over and under
+   them, across the menu. */
+.macros-menu-separator {
+    margin: 2px 0;
+    border-top: var(--Hairline) solid var(--ControlAltFillColorTertiary);
+}
