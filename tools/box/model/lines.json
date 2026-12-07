@@ -1616,5 +1616,69 @@
   },
   "prefix": "using System;\nnamespace PadForge.Common.Input\n{\n    public static partial class AudioMuteService\n    {",
   "suffix": "    }\n}"
+ },
+ {
+  "name": "SettingResetCommands.cs",
+  "source": "PadForge.App/ViewModels/SettingResetCommands.cs",
+  "parts": [
+   {
+    "first": 1,
+    "last": 11
+   },
+   {
+    "text": "    // 12-823: the parts of SettingsViewModel, DashboardViewModel and DeviceRowViewModel, which the model does not have, and of PadViewModel, which resets 31 settings (681-711) of which the model's PadViewModel has only ProfileId."
+   },
+   {
+    "first": 824,
+    "last": 848
+   },
+   {
+    "text": "    // 849-981: the parts of MacroItem, which the model has only a stand-in of (shims/Stubs.cs 95), and of MacroExpressionVariable, which it does not have."
+   },
+   {
+    "first": 982,
+    "last": 1332
+   },
+   {
+    "text": "    // 1333-2154: the parts of EqBandVm, MenuEditorItem, MenuCellItem, ProfileShortcutViewModel and RemoteLinkTrustedPeer, which the model does not have, of MacroItem again (1608-1646), and of MacroAction, of which the model has only VirtualKeyDisplayName (MacroItem.cs 3881-3996)."
+   },
+   {
+    "first": 2155,
+    "last": 2155
+   }
+  ],
+  "check": {
+   "1": "using System;",
+   "8": "using PadForge.Engine.Menus;",
+   "10": "namespace PadForge.ViewModels",
+   "12": "public partial class SettingsViewModel",
+   "319": "public partial class DashboardViewModel",
+   "607": "public partial class DeviceRowViewModel",
+   "674": "public partial class PadViewModel",
+   "680": "internal static bool CanResetSetting(string name) => name is",
+   "681": "nameof(ProfileId) or",
+   "711": "nameof(AudioRumbleTriggersEnabled);",
+   "822": "    }",
+   "824": "public partial class DeviceSlotConfig",
+   "847": "    }",
+   "849": "public partial class MacroItem",
+   "928": "public partial class MacroExpressionVariable",
+   "980": "    }",
+   "982": "public partial class MappingSourceItem",
+   "1168": "    }",
+   "1170": "public partial class MappingItem",
+   "1331": "    }",
+   "1333": "public partial class EqBandVm",
+   "1382": "public partial class MenuEditorItem",
+   "1496": "public partial class MenuCellItem",
+   "1540": "public partial class ProfileShortcutViewModel",
+   "1577": "public partial class RemoteLinkTrustedPeer",
+   "1608": "public partial class MacroItem",
+   "1648": "public partial class MacroAction",
+   "2153": "    }",
+   "2155": "}"
+  },
+  "prefix": "",
+  "suffix": ""
  }
 ]
