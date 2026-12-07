@@ -1,19 +1,1117 @@
-// Home, from PadForge's Views/HomePage.xaml (bb59658c8), where the page
-// holds the engine's card, the controllers' cards and the devices.
-// The box has no state for this page yet, so the page shows its frame and
-// its title: the column at 36 from the sides and 26 from the top
-// (Views/HomePage.xaml 575-581). The code that ports the page replaces this
-// file and pages/home.css.
+// Home, from PadForge's Views/HomePage.xaml with HomePage.xaml.cs,
+// HomePage.Cards.cs and ViewModels/DashboardViewModel.Home.cs, .Cards.cs,
+// .FirstRun.cs and DashboardViewModel.cs (bb59658c8). Line numbers are
+// HomePage.xaml's unless a file is named.
+//
+// Where the state comes from:
+//   With a graph from the box (padforge.model; with ?fixture=NAME, a fixture),
+//   the page reads PadForge's own members: Root.Live.Engine is the
+//   DashboardViewModel (EngineStateKey, EngineStatus, PollingFrequency,
+//   OnlineDevices, ShowAddController, HomeCards, the offer's and the first
+//   page's members), Root.Live.Slots holds one SlotSummary per controller in
+//   the cards' order, and Root.Live.Devices one DeviceRowViewModel per
+//   device. HomePage's events go to the box as invoke on Live.Engine, under
+//   the events' own names.
+//   With no graph, the box's status message (BoxShell.status) gives the
+//   engine's card and the card of the box's one controller, by the shell's
+//   own rules (shell/shell.js slotOf and engineOf). Nothing on the page
+//   writes then, since the box takes no such command yet.
+// The page keeps only the view's own state: whether detailed cards would run
+// past the window (HomePage.Cards.cs) and a drag in progress.
 (function () {
     "use strict";
 
     var S = window.BoxShell;
+    var UI = window.BoxUI;
+    var Icons = window.BoxIcons;
+
+    // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
+    // key). Where a line names PadForge, the box's word takes its place.
+    var W = {
+        Common_Start: "Start",                                          // 106
+        Common_Stopping: "Stopping…",                                   // 87
+        Common_MoreCount_Format: "+{0}",                                // 349
+        Main_DeleteVC: "Delete virtual controller",                     // 179
+        Main_AddController: "Add Controller",                           // 142
+        Main_EngineStopped: "Engine stopped",                           // 186
+        Home_Title: "Home",                                             // 332
+        Home_Hero_Forging: "Games see every controller that is live.",  // 333
+        Home_Hero_Idle: "The engine is on and no controller is live.",  // 334
+        Home_Hero_Stopped: "Start the engine to bring your controllers back.", // 335
+        Home_Stat_PollingRate: "Polling rate",                          // 336
+        Home_Stat_ControllersLive: "Controllers live",                  // 337
+        Home_Stat_DevicesConnected: "Devices connected",                // 338
+        Home_Card_Power: "Turn this controller on or off",              // 339
+        Home_Device_NotConnected: "Not connected",                      // 343
+        Home_Cards: "Cards",                                            // 344
+        Home_Cards_Detailed: "Detailed",                                // 345
+        Home_Cards_Compact: "Compact",                                  // 346
+        Home_Cards_Auto: "Auto",                                        // 347
+        Home_Cards_Auto_Tooltip: "Detailed while the cards fit the window, compact once they would run past it", // 348
+        Home_Device_Sending: "Sending input now",                       // 350
+        Home_Controllers: "Controllers",                                // 354
+        Home_OpenExtras: "Open Extras",                                 // 363
+        Home_Offer_Use: "Use It",                                       // 366
+        Home_FirstRun_Title: "What should games see?",                  // 367
+        // 368 and 369 open with PadForge's name. The box stands in for it.
+        Home_FirstRun_Body: "The box turns this controller into the one your games expect. Pick one to begin. You can change it later with one click.",
+        Home_FirstRun_BodyNoDevice: "The box turns your controller into the one your games expect. Pick one to begin. You can change it later with one click.",
+        Home_FirstRun_Kbm_Line: "Play keyboard and mouse games with a pad.", // 370
+        Home_FirstRun_MoreTypes_Format: "More types: [{0}, {1}, {2} and {3}]", // 371
+        Home_FirstRun_Mapped: "Buttons, sticks and triggers are mapped 1:1 as the controller is made.", // 372
+        Home_FirstRun_Pair: "Pair a Bluetooth controller",              // 373
+        Home_FirstRun_Profile: "Start from a ready-made profile",       // 374
+        Home_FirstRun_Connected: "Connected",                           // 375
+        Home_FirstRun_DeviceLine_Format: "Bluetooth, battery {0}",      // 376
+        Home_FirstRun_Battery_Format: "Battery {0}",                    // 377
+        Home_FirstRun_NoDevice: "No controller connected",              // 378
+        Home_FirstRun_NoDeviceLine: "Connect one with a cable or over Bluetooth.", // 379
+        Dashboard_Mapped: " mapped, ",                                  // 380
+        Dashboard_Connected: " connected",                              // 381
+        Dashboard_EngineFlame_Running: "Engine running. Click to stop.", // 382
+        Dashboard_EngineFlame_Idle: "Engine idle. Click to stop.",      // 383
+        Dashboard_EngineFlame_Stopped: "Engine stopped. Click to start.", // 384
+        Dashboard_SlotCard_Configure: "Configure this controller",      // 385
+        Pad_DrivenBy: "Driven by",                                      // 388
+        Pad_AddDevice: "Add Device",                                    // 389
+        Pad_Transport_Bluetooth: "Bluetooth",                           // 390
+        Pad_AssignOffer_Dismiss: "Not Now",                             // 5546
+        Mapping_NoDeviceMapped: "No device mapped",                     // 2828
+        Extras_Title: "Extras",                                         // 438
+        Extras_Subtitle: "Optional features. Each one stays out of the way until you turn it on.", // 439
+        Line: {                                                         // 150-153, 370
+            Xbox: "The layout most PC games expect.",
+            PlayStation: "For games with PlayStation prompts, touchpad and lightbar."
+        },
+        Type: {                                                         // 130-136
+            Xbox: "Xbox", PlayStation: "PlayStation", Nintendo: "Nintendo", Extended: "Extended",
+            KeyboardMouse: "Keyboard + Mouse", Midi: "MIDI", Vr: "VR"
+        }
+    };
+
+    // VirtualControllerType by name, and the shell's names for the icons.
+    var TYPE_KEYS = { Xbox: "xbox", PlayStation: "playstation", Nintendo: "nintendo", Extended: "extended",
+        KeyboardMouse: "keyboardmouse", Midi: "midi", Vr: "vr" };
+    var TYPE_NAMES = { xbox: "Xbox", playstation: "PlayStation", nintendo: "Nintendo", extended: "Extended",
+        keyboardmouse: "KeyboardMouse", midi: "Midi", vr: "Vr" };
+    // SlotControllerTypes holds the enum's number (vmcheck SHAPES.md).
+    var TYPE_BY_NUMBER = ["Xbox", "PlayStation", "Extended", "Midi", "KeyboardMouse", "Nintendo", "Vr"];
+
+    function typeName(t) {
+        if (typeof t === "number") t = TYPE_BY_NUMBER[t] || "Xbox";
+        return t || "";
+    }
+
+    // HomePage.Cards.cs: the sizes of the cards and Auto's rule.
+    var DETAILED_MIN = 470, COMPACT_MIN = 300, CARD_GAP = 16;
+    var HOME_CARDS = { Auto: 0, Detailed: 1, Compact: 2 };   // DashboardViewModel.Cards.cs 6-11
+
+    // ZackslyTriggerOuterBodyGeometry (Resources/ControllerIcons.xaml 47),
+    // the trigger of Sticks & Triggers, after Zacksly's "Xbox Series Button
+    // Icons and Controls" (CC BY 3.0), as the stick in shell/icons.js.
+    var TRIGGER = "M404.07,376.92a30.76,30.76,0,0,1-1.95-2.73c-60.72-96.54-25.86-219-17.11-245.72.92-2.79,15.68-30.76-13.66-35.17-2.54-.38-5-1.09-7.57-1.09H139.45a26.66,26.66,0,0,0-25,17.14c-17.16,45.89-14.79,123-14.45,131.94,0,.58.06,1.15.11,1.72C112.4,382.06,233.75,414.53,254.94,419.15a26.82,26.82,0,0,0,5.79.64H385.27a26.56,26.56,0,0,0,10.48-2.11C424.22,405.38,408.31,382.29,404.07,376.92Z";
+
+    // KindIcon (Controls/KindIcon.cs) on a card. PadForge draws a kind's
+    // glyph from Segoe MDL2 Assets (Common/DeviceTypeGlyph.cs 24-51), which
+    // cannot ship: the Fluent icons symbols.js holds stand in for the
+    // controller, the keyboard and the mouse, and a kind with no stand-in
+    // shows no icon. A wheel, a joystick and a flight stick draw
+    // DeviceTypeGlyph's own lines (ShapeFor, 59-74) as KindIcon does: a
+    // square of 17/18 of the size, lines 1.5 in 17, the drawing's bounds
+    // filling the square less one line.
+    var KIND_SYMBOL = { "\uE7FC": "Games24", "\uE765": "Keyboard24", "\uE962": "CursorClick24" };
+    var KIND_SHAPE = {
+        Wheel: { d: "M5,12 A7,7 0 1 1 19,12 A7,7 0 1 1 5,12 Z M10.1,12 A1.9,1.9 0 1 1 13.9,12 A1.9,1.9 0 1 1 10.1,12 Z M10.1,12 L5,12 M13.9,12 L19,12 M12,13.9 L12,19",
+            box: [5, 5, 14, 14] },
+        Joystick: { d: "M9,7 A3,3 0 1 1 15,7 A3,3 0 1 1 9,7 Z M12,10 L12,15.5 M7,15.5 L17,15.5 A2,2 0 0 1 19,17.5 A2,2 0 0 1 17,19.5 L7,19.5 A2,2 0 0 1 5,17.5 A2,2 0 0 1 7,15.5 Z",
+            box: [5, 4, 14, 15.5] }
+    };
+    KIND_SHAPE.FlightStick = KIND_SHAPE.Joystick;
+
+    function kindIcon(glyph, key, size) {
+        var shape = !glyph && KIND_SHAPE[key];
+        if (shape) {
+            var side = size * 17 / 18, width = side * 1.5 / 17;
+            var scale = (side - width) / Math.max(shape.box[2], shape.box[3]);
+            var view = side / scale;
+            var cx = shape.box[0] + shape.box[2] / 2, cy = shape.box[1] + shape.box[3] / 2;
+            var svg = UI.strokeIcon(shape.d, side, width / scale);
+            svg.setAttribute("viewBox", (cx - view / 2) + " " + (cy - view / 2) + " " + view + " " + view);
+            return svg;
+        }
+        var name = KIND_SYMBOL[glyph];
+        return name ? UI.symbol(name, size) : null;
+    }
+
+    function h(tag, cls, text) { return S.h(tag, cls, text); }
+    function fmt(f) { return S.format.apply(null, arguments); }
+    function line(name, size, width) { return Icons.line(name, size, width); }
+
+    function button(cls, text) {
+        var b = h("button", "ui-button " + cls, text);
+        b.type = "button";
+        return b;
+    }
+
+    // BracketPart (DashboardViewModel.Home.cs): the text before the first
+    // [ ] pair, inside it, and after it.
+    function bracketPart(text, part) {
+        var a = text.indexOf("["), b = a < 0 ? -1 : text.indexOf("]", a);
+        if (a < 0 || b < 0) return part === 0 ? text : "";
+        return part === 0 ? text.slice(0, a) : part === 1 ? text.slice(a + 1, b) : text.slice(b + 1);
+    }
+
+    // FormatRuns.SplitValue over Dashboard_PollingHz_Format "{0:F0} Hz"
+    // (DashboardViewModel.Home.cs): the words before the number, the number,
+    // and the words after it. The dash stands in while there is no rate.
+    function pollingRuns(rate) {
+        var f = S.words.Dashboard_PollingHz_Format, at = f.indexOf("{0}");
+        var number = rate > 0 ? String(Math.round(rate)) : S.words.Dashboard_PollingDash;
+        return { lead: f.slice(0, at), number: number, tail: rate > 0 ? f.slice(at + 3) : "" };
+    }
+
+    // The state, read from the graph.
+
+    function fromModel(root) {
+        var live = root && root.Live;
+        var engine = live && live.Engine;
+        if (!engine) return null;
+        var slots = (live.Slots || []).filter(Boolean);
+        var key = engine.EngineStateKey || "Stopped";
+        var firstRow = null;
+        (live.Devices || []).forEach(function (d) {
+            if (d && engine.FirstRunDeviceGuid && d.InstanceGuid === engine.FirstRunDeviceGuid) firstRow = d;
+        });
+        return {
+            source: "model",
+            can: true,
+            engineObj: engine,
+            engine: {
+                key: key,
+                status: engine.EngineStatus || "",
+                hero: heroLine(key),
+                rate: +engine.PollingFrequency || 0,
+                liveCount: slots.filter(function (s) { return s.Heat === "Forging"; }).length,
+                count: slots.length,
+                online: engine.OnlineDevices | 0
+            },
+            slots: slots.map(function (s) { return slotView(s, true); }),
+            showAdd: !!engine.ShowAddController,
+            homeCards: engine.HomeCards == null ? HOME_CARDS.Auto : engine.HomeCards,
+            offer: engine.HasHomeOffer ? { guid: engine.HomeOfferGuid, lead: engine.HomeOfferLead || "",
+                name: engine.HomeOfferName || "", tail: engine.HomeOfferTail || "" } : null,
+            first: firstRunView(key, engine.FirstRunDeviceGuid, engine.FirstRunDeviceName, firstRow)
+        };
+    }
+
+    // HeroLine (DashboardViewModel.Home.cs 54-61).
+    function heroLine(key) {
+        return key === "Running" ? W.Home_Hero_Forging : key === "Idle" ? W.Home_Hero_Idle
+            : key === "Stopping" ? W.Common_Stopping : W.Home_Hero_Stopped;
+    }
+
+    // A SlotSummary's members the cards show (DashboardViewModel.cs
+    // 2085-2607), copied out so the page never holds the graph's objects.
+    function slotView(s, can) {
+        var devices = (s.MappedDevices || []).filter(Boolean).map(deviceView);
+        return {
+            pad: s.PadIndex | 0,
+            number: s.SlotNumber || (s.PadIndex | 0) + 1,
+            type: typeName(s.OutputType),
+            inst: s.TypeInstanceLabel || "1",
+            preset: s.PresetName || "",
+            enabled: s.IsEnabled !== false,
+            initializing: !!s.IsInitializing,
+            heat: s.Heat || "Cold",
+            word: s.StateWord || "",
+            hint: s.WaitHint || "",
+            devices: devices,
+            mapped: s.MappedDeviceCount != null ? s.MappedDeviceCount | 0 : devices.length,
+            connected: s.ConnectedDeviceCount != null ? s.ConnectedDeviceCount | 0
+                : devices.filter(function (d) { return d.online; }).length,
+            first: s.FirstDevice ? deviceView(s.FirstDevice) : null,
+            firstNote: s.FirstDeviceNote || "",
+            stages: (s.StageLedger || []).filter(Boolean).map(function (st) {
+                return { kind: st.Kind, hot: !!st.IsHot, summary: st.Summary || "" };
+            }),
+            can: can
+        };
+    }
+
+    // PadViewModel.MappedDeviceInfo (PadViewModel.cs 1225-1402).
+    function deviceView(d) {
+        return {
+            name: d.Name || "",
+            online: d.IsOnline !== false,
+            sending: !!d.IsSending,
+            bluetooth: !!d.IsBluetooth,
+            battery: d.HasBattery ? d.BatteryText || "" : "",
+            low: !!d.BatteryLow,
+            // TypeGlyph starts as the controller's glyph (PadViewModel.cs 1327).
+            glyph: d.TypeGlyph == null ? "\uE7FC" : d.TypeGlyph,
+            kind: d.TypeKey || ""
+        };
+    }
+
+    // The first page's card (DashboardViewModel.FirstRun.cs 47-126).
+    function firstRunView(key, guid, name, row) {
+        var stopped = key === "Stopped";
+        var has = !!guid && guid !== "00000000-0000-0000-0000-000000000000";
+        var showsDevice = !stopped && has;
+        var lineText = "";
+        if (showsDevice && row) {
+            // DeviceLine.Parts: Bluetooth with the battery, the battery, or
+            // Bluetooth alone (FirstRun.cs 115-121).
+            var bt = !!row.IsBluetoothLink, battery = row.HasBattery ? row.BatteryText || "" : "";
+            lineText = bt && battery ? fmt(W.Home_FirstRun_DeviceLine_Format, battery)
+                : battery ? fmt(W.Home_FirstRun_Battery_Format, battery)
+                : bt ? W.Pad_Transport_Bluetooth : "";
+        }
+        return {
+            stopped: stopped,
+            showsDevice: showsDevice,
+            showsNoDevice: !stopped && !has,
+            title: stopped ? W.Main_EngineStopped : has ? name || "" : W.Home_FirstRun_NoDevice,
+            line: lineText,
+            body: showsDevice ? W.Home_FirstRun_Body : W.Home_FirstRun_BodyNoDevice
+        };
+    }
+
+    // The state, read from the box's status message. The box runs one
+    // controller. Its card and the engine follow the shell's rules
+    // (shell.js slotOf and engineOf), which port SlotSummary's and
+    // InputService's.
+    function fromStatus() {
+        var s = S.status, link = S.link;
+        if (!s) return null;
+        var slot = S.slot();
+        var key = !link ? "Stopped" : slot.on && s.pad ? "Running" : "Idle";
+        var rate = link && s.engine && s.engine.pollingFrequency > 0 ? s.engine.pollingFrequency : 0;
+        var hasSlot = !!s.identity;
+        var pad = s.pad;
+        var devices = pad ? [{ name: pad.name || "", online: true, sending: false, bluetooth: false, battery: "", low: false,
+            glyph: "\uE7FC", kind: "Gamepad" }] : [];
+        var slots = hasSlot ? [{
+            pad: 0, number: 1, type: TYPE_NAMES[slot.type] || "", inst: "1", preset: slot.name || "",
+            enabled: slot.on, initializing: slot.making, heat: slot.heat, word: slot.word,
+            // WaitHint (DashboardViewModel.cs 2246-2250) asks the engine to
+            // start, which the page cannot do: none shows.
+            hint: "",
+            devices: devices, mapped: devices.length, connected: devices.length,
+            first: devices[0] || null, firstNote: "", stages: [], can: false
+        }] : [];
+        return {
+            source: "status",
+            can: false,
+            engineObj: null,
+            engine: {
+                key: key,
+                // The shell's words: Offline where PadForge says Stopped,
+                // since the page cannot tell a stopped box from a lost link.
+                status: key === "Running" ? S.words.Engine_Forging : key === "Idle" ? S.words.Common_Idle : S.words.Common_Offline,
+                hero: key === "Stopped" ? "" : heroLine(key),
+                rate: rate,
+                liveCount: hasSlot && slot.heat === "Forging" ? 1 : 0,
+                count: slots.length,
+                online: pad ? 1 : 0
+            },
+            slots: slots,
+            showAdd: false,
+            homeCards: HOME_CARDS.Auto,
+            offer: null,
+            first: {
+                stopped: key === "Stopped", showsDevice: key !== "Stopped" && !!pad, showsNoDevice: key !== "Stopped" && !pad,
+                title: key === "Stopped" ? S.words.Common_Offline : pad ? pad.name || "" : W.Home_FirstRun_NoDevice,
+                line: "", body: pad && key !== "Stopped" ? W.Home_FirstRun_Body : W.Home_FirstRun_BodyNoDevice
+            }
+        };
+    }
+
+    // Commands: HomePage's events (HomePage.xaml.cs 65-117), sent to the
+    // box under their own names on the DashboardViewModel.
+    function send(view, command, arg) {
+        if (view && view.can && view.engineObj && window.padforge && padforge.model) padforge.model.invoke(view.engineObj, command, arg);
+    }
+
+    // The page.
+
+    var page = { root: null, view: null, shown: "", runPast: false, drag: null, hover: null };
+
+    function current() {
+        var root = window.padforge && padforge.model && padforge.model.root && padforge.model.root();
+        return (root && fromModel(root)) || fromStatus();
+    }
+
+    // The page draws again when anything it shows changes, except the
+    // polling rate, which changes every second and is set in place.
+    function refresh() {
+        if (!page.root) return;
+        var view = current();
+        page.view = view;
+        var key = JSON.stringify(view, function (k, v) { return k === "engineObj" || k === "rate" ? undefined : v; });
+        if (key === page.shown && !page.dirty) {
+            if (view && page.rateEl) setRate(page.rateEl, view.engine.rate);
+            return;
+        }
+        if (page.drag) { page.pending = true; return; }
+        page.shown = key;
+        page.dirty = false;
+        draw(view);
+    }
+
+    function setRate(el, rate) {
+        var runs = pollingRuns(rate);
+        el.textContent = "";
+        el.appendChild(document.createTextNode(runs.lead));
+        el.appendChild(h("b", null, runs.number));
+        el.appendChild(document.createTextNode(runs.tail));
+    }
+
+    function draw(view) {
+        var root = page.root;
+        root.textContent = "";
+        page.rateEl = null;
+        page.grid = null;
+        if (!view) {
+            // No state yet: the page's frame and title (575-581).
+            var column = h("div", "page-column wide");
+            column.appendChild(h("h1", "page-title home-title", W.Home_Title));
+            root.appendChild(column);
+            return;
+        }
+        if (view.slots.length === 0) {
+            root.appendChild(drawFirstRun(view));
+        } else {
+            root.appendChild(drawHome(view));
+        }
+        UI.upgrade(root);
+        if (view.slots.length) fitCards(view);
+    }
+
+    // FirstRunPanel (475-573).
+    function drawFirstRun(view) {
+        var f = view.first;
+        var panel = h("div", "home-first");
+        var card = h("div", "card-border home-first-card" + (f.showsDevice ? " device" : ""));
+        var tile = h("div", "home-first-tile");
+        tile.appendChild(line("devices", 24, 1.6));
+        card.appendChild(tile);
+        var text = h("div", "home-first-text");
+        text.appendChild(h("div", "home-first-title", f.title));
+        if (f.showsDevice && f.line) text.appendChild(h("div", "home-first-line", f.line));
+        if (f.showsNoDevice) text.appendChild(h("div", "home-first-none", W.Home_FirstRun_NoDeviceLine));
+        card.appendChild(text);
+        if (f.showsDevice) card.appendChild(h("div", "home-first-connected", W.Home_FirstRun_Connected));
+        if (f.stopped && view.can) {
+            // Start only ever starts (HomePage.xaml.cs 134-138).
+            var start = button("quiet home-first-start", W.Common_Start);
+            start.title = W.Dashboard_EngineFlame_Stopped;
+            start.addEventListener("click", function () { if (view.first.stopped) send(view, "EngineToggleRequested", null); });
+            card.appendChild(start);
+        }
+        panel.appendChild(card);
+        panel.appendChild(h("h1", "home-first-heading", W.Home_FirstRun_Title));
+        panel.appendChild(h("div", "home-first-body", f.body));
+
+        // ControllerTypeChoice.FirstRunSet: Xbox, PlayStation and
+        // Keyboard + Mouse.
+        var types = h("div", "home-first-types");
+        [["Xbox", W.Line.Xbox], ["PlayStation", W.Line.PlayStation], ["KeyboardMouse", W.Home_FirstRun_Kbm_Line]].forEach(function (t) {
+            var b = h("button", "type-tile available");
+            b.type = "button";
+            var icon = h("div", "tile-icon");
+            icon.appendChild(Icons.type(TYPE_KEYS[t[0]], 30));
+            b.appendChild(icon);
+            b.appendChild(h("div", "tile-name", W.Type[t[0]]));
+            b.appendChild(h("div", "tile-line", t[1]));
+            b.addEventListener("click", function () {
+                if (view.can) send(view, "FirstRunTypeChosen", t[0]);
+                else S.openAddController(b);
+            });
+            types.appendChild(b);
+        });
+        panel.appendChild(types);
+
+        var moreFormat = fmt(W.Home_FirstRun_MoreTypes_Format, W.Type.Nintendo, W.Type.Extended, W.Type.Midi, W.Type.Vr);
+        var more = h("div", "home-first-more");
+        more.appendChild(document.createTextNode(bracketPart(moreFormat, 0)));
+        var link = h("button", "home-link", bracketPart(moreFormat, 1));
+        link.type = "button";
+        link.addEventListener("click", function () { S.openAddController(link); });
+        more.appendChild(link);
+        more.appendChild(document.createTextNode(bracketPart(moreFormat, 2)));
+        panel.appendChild(more);
+
+        var foot = h("div", "home-first-foot");
+        if (f.showsDevice) foot.appendChild(h("div", null, W.Home_FirstRun_Mapped));
+        if (view.can) {
+            var pair = h("button", "home-link", W.Home_FirstRun_Pair);
+            pair.type = "button";
+            pair.addEventListener("click", function () { send(view, "FirstRunPairRequested", null); });
+            foot.appendChild(h("div")).appendChild(pair);
+        }
+        var profile = h("button", "home-link", W.Home_FirstRun_Profile);
+        profile.type = "button";
+        profile.addEventListener("click", function () { S.go("#/profiles"); });
+        foot.appendChild(h("div")).appendChild(profile);
+        panel.appendChild(foot);
+        return panel;
+    }
+
+    // HomeContent (575 on).
+    function drawHome(view) {
+        var column = h("div", "page-column wide home-content");
+        column.appendChild(h("h1", "page-title home-title", W.Home_Title));
+        column.appendChild(drawEngine(view));
+        if (view.offer) column.appendChild(drawOffer(view));
+
+        // The heading and the size of the cards (841-879).
+        var head = h("div", "home-heading");
+        var title = h("div", "home-heading-title");
+        title.appendChild(h("h2", "home-section-title", W.Home_Controllers));
+        title.appendChild(h("span", "home-heading-count", String(view.engine.count)));
+        head.appendChild(title);
+        if (view.can) {
+            var choice = h("div", "home-cards-choice");
+            choice.appendChild(h("span", "home-cards-label", W.Home_Cards));
+            var track = h("div", "segment-track");
+            track.setAttribute("role", "radiogroup");
+            track.setAttribute("aria-label", W.Home_Cards);
+            [[HOME_CARDS.Detailed, W.Home_Cards_Detailed], [HOME_CARDS.Compact, W.Home_Cards_Compact], [HOME_CARDS.Auto, W.Home_Cards_Auto]].forEach(function (c) {
+                var seg = h("button", "segment", c[1]);
+                seg.type = "button";
+                seg.setAttribute("role", "radio");
+                seg.setAttribute("aria-checked", String(view.homeCards === c[0]));
+                if (c[0] === HOME_CARDS.Auto) seg.title = W.Home_Cards_Auto_Tooltip;
+                seg.addEventListener("click", function () {
+                    if (view.engineObj) padforge.model.set(view.engineObj, "HomeCards", c[0]);
+                });
+                track.appendChild(seg);
+            });
+            choice.appendChild(track);
+            head.appendChild(choice);
+        }
+        column.appendChild(head);
+
+        var grid = h("div", "home-cards");
+        grid.setAttribute("role", "list");
+        column.appendChild(grid);
+        page.grid = grid;
+
+        // Extras (1446-1575), with no extra on: the heading, the intro line
+        // and Open Extras.
+        var extras = h("div", "home-extras-head");
+        extras.appendChild(h("h2", "home-section-title", W.Extras_Title));
+        column.appendChild(extras);
+        column.appendChild(h("div", "home-extras-intro", W.Extras_Subtitle));
+        var open = button("home-extras-open", W.Home_OpenExtras);
+        open.addEventListener("click", function () { S.go("#/extras"); });
+        column.appendChild(open);
+        return column;
+    }
+
+    // EngineCard (591-805).
+    function drawEngine(view) {
+        var e = view.engine;
+        var state = e.key === "Running" ? "running" : e.key === "Idle" ? "idle" : e.key === "Stopping" ? "stopping" : "stopped";
+        var card = h("div", "home-engine " + state);
+        card.appendChild(h("div", "home-engine-wash"));
+        var row = h("div", "home-engine-line");
+
+        var flame = h(view.can ? "button" : "div", "home-engine-flame" + (view.can ? " can" : ""));
+        if (view.can) {
+            flame.type = "button";
+            flame.title = e.key === "Running" ? W.Dashboard_EngineFlame_Running : e.key === "Idle" ? W.Dashboard_EngineFlame_Idle
+                : e.key === "Stopping" ? W.Common_Stopping : W.Dashboard_EngineFlame_Stopped;
+            flame.addEventListener("click", function () { send(view, "EngineToggleRequested", null); });
+        }
+        flame.setAttribute("aria-label", e.status);
+        var f = Icons.flame(29, state === "running" ? "lit" : state === "idle" || state === "stopping" ? "cooling" : "cold", 1.6);
+        if (state === "stopping") f.classList.add("flash");
+        flame.appendChild(f);
+        row.appendChild(flame);
+
+        var text = h("div", "home-engine-text");
+        text.appendChild(h("div", "home-engine-status", e.status));
+        if (e.hero) text.appendChild(h("div", "home-engine-hero", e.hero));
+        row.appendChild(text);
+
+        var stats = h("div", "home-engine-stats");
+        var rate = h("div", "home-stat-value rate");
+        setRate(rate, e.rate);
+        page.rateEl = rate;
+        stats.appendChild(stat(rate, W.Home_Stat_PollingRate));
+        var live = h("div", "home-stat-value");
+        live.appendChild(h("b", null, String(e.liveCount)));
+        live.appendChild(h("span", "of", " / " + e.count));
+        stats.appendChild(stat(live, W.Home_Stat_ControllersLive));
+        var online = h("div", "home-stat-value");
+        online.appendChild(h("b", null, String(e.online)));
+        stats.appendChild(stat(online, W.Home_Stat_DevicesConnected));
+        row.appendChild(stats);
+        card.appendChild(row);
+        return card;
+    }
+
+    function stat(value, label) {
+        var s = h("div", "home-stat");
+        s.appendChild(value);
+        s.appendChild(h("div", "home-stat-label", label));
+        return s;
+    }
+
+    // HomeOffer (806-833).
+    function drawOffer(view) {
+        var o = view.offer;
+        var bar = h("div", "home-offer");
+        bar.appendChild(line("devices", 20, 1.7));
+        var text = h("div", "home-offer-line");
+        text.appendChild(document.createTextNode(o.lead));
+        text.appendChild(h("b", null, o.name));
+        text.appendChild(document.createTextNode(o.tail));
+        bar.appendChild(text);
+        var use = button("ember-primary", W.Home_Offer_Use);
+        use.addEventListener("click", function () { send(view, "HomeOfferUseRequested", o.guid); });
+        bar.appendChild(use);
+        var dismiss = button("quiet", W.Pad_AssignOffer_Dismiss);
+        dismiss.addEventListener("click", function () { send(view, "DismissHomeOfferCommand", null); });
+        bar.appendChild(dismiss);
+        return bar;
+    }
+
+    // The cards, detailed or compact (HomePage.Cards.cs): the user's choice,
+    // or under Auto detailed while their grid ends inside the window.
+    // What makes detailed cards taller or shorter (Cards.cs 112-121): the
+    // cards, their devices, a wait hint, the choice and the Add tile.
+    function cardsVersion(view) {
+        return JSON.stringify([view.slots.map(function (s) { return [s.pad, s.mapped, s.hint]; }), view.homeCards, view.showAdd]);
+    }
+
+    function fitCards(view) {
+        var grid = page.grid, root = page.root;
+        if (!grid) return;
+        var choice = view.homeCards;
+        if (choice !== HOME_CARDS.Auto) {
+            fillCards(view, choice === HOME_CARDS.Compact);
+            return;
+        }
+        // Once detailed cards ran past at a size of the page and a version
+        // of the cards, they still do until one of them changes, so a
+        // measurement a pixel off cannot switch the cards back and forth
+        // (Cards.cs 46-51, 157-166).
+        var now = root.offsetWidth + "x" + root.offsetHeight + "|" + cardsVersion(view);
+        var runPast = page.ranPastAt === now;
+        if (!runPast) {
+            fillCards(view, false);
+            // RunPast (HomeCardSizes): the grid's top on the page plus its
+            // detailed height, against the height the window shows.
+            var top = grid.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop;
+            runPast = top + grid.offsetHeight > root.clientHeight + 0.5;
+            if (runPast) page.ranPastAt = now;
+        }
+        page.runPast = runPast;
+        if (runPast) fillCards(view, true);
+    }
+
+    // TileGridPanel.Columns (Controls/TileGridPanel.cs 77-86): as many
+    // columns as fit at the cards' least width with 16 between.
+    function setColumns(grid, compact) {
+        var min = compact ? COMPACT_MIN : DETAILED_MIN;
+        grid.style.setProperty("--cols", Math.max(1, Math.floor((grid.clientWidth + CARD_GAP) / (min + CARD_GAP))));
+    }
+
+    function fillCards(view, compact) {
+        var grid = page.grid;
+        grid.textContent = "";
+        grid.classList.toggle("compact", compact);
+        setColumns(grid, compact);
+        view.slots.forEach(function (slot) { grid.appendChild(compact ? compactCard(slot) : detailedCard(slot)); });
+        if (view.showAdd && view.can) grid.appendChild(addCard(view));
+        UI.upgrade(grid);
+    }
+
+    function heatClass(slot) {
+        return slot.heat === "Forging" ? "forging" : slot.heat === "Waiting" ? "waiting" : "cold";
+    }
+
+    function cardShell(slot, compact) {
+        var c = h("div", "home-card " + (compact ? "compact " : "detailed ") + heatClass(slot));
+        c.setAttribute("role", "listitem");
+        c.setAttribute("data-pad", slot.pad);
+        c.setAttribute("data-type", slot.type);
+        c.addEventListener("pointerdown", function (e) { pressCard(e, c, slot); });
+        // The preset slides while the pointer is on the card.
+        c.addEventListener("pointerenter", function () { page.hover = c; slide(c); });
+        c.addEventListener("pointerleave", function () { if (page.hover === c) page.hover = null; still(c); });
+        return c;
+    }
+
+    // MarqueeLabel's slide (Controls/MarqueeLabel.cs 146-186): a text too
+    // long for its room waits 0.6 s, slides to its end at 40 pixels a
+    // second, waits 1.5 s and slides back, over and over. Reduced motion
+    // keeps it trimmed, and so does the page standing behind another
+    // window (AmbientMotionProbe), as the tooltip carries the whole text.
+    function slide(card) {
+        var label = card.querySelector(".home-preset");
+        if (!label || label.classList.contains("sliding")) return;
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden || !document.hasFocus()) return;
+        var overflow = label.scrollWidth - label.clientWidth;
+        if (overflow < 1) return;
+        var run = label.firstChild;
+        var travel = overflow / 40 * 1000, atEnd = 600 + travel, leaveEnd = atEnd + 1500, total = leaveEnd + travel;
+        label.classList.add("sliding");
+        label.slide = run.animate([
+            { transform: "translateX(0)", offset: 0 },
+            { transform: "translateX(0)", offset: 600 / total },
+            { transform: "translateX(" + -overflow + "px)", offset: atEnd / total },
+            { transform: "translateX(" + -overflow + "px)", offset: leaveEnd / total },
+            { transform: "translateX(0)", offset: 1 }
+        ], { duration: total, iterations: Infinity, easing: "linear" });
+    }
+
+    function still(card) {
+        var label = card && card.querySelector(".home-preset");
+        if (!label) return;
+        if (label.slide) { label.slide.cancel(); label.slide = null; }
+        label.classList.remove("sliding");
+    }
+
+    window.addEventListener("blur", function () { still(page.hover); });
+    window.addEventListener("focus", function () { if (page.hover && page.hover.isConnected) slide(page.hover); });
+
+    // The stage: the picture, or the type's symbol while there is none. It
+    // opens the controller's page for the keyboard and a screen reader, as
+    // a click anywhere on the card does for the pointer.
+    function stage(slot, size) {
+        var st = h("div", "home-stage");
+        st.tabIndex = 0;
+        st.setAttribute("role", "button");
+        st.setAttribute("aria-label", W.Dashboard_SlotCard_Configure);
+        st.addEventListener("keydown", function (e) {
+            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); S.go("#/pad/" + slot.number); }
+        });
+        st.appendChild(h("div", "home-stage-floor"));
+        st.appendChild(h("div", "home-stage-cool"));
+        var sym = h("div", "home-stage-symbol");
+        sym.appendChild(Icons.type(TYPE_KEYS[slot.type], size));
+        st.appendChild(sym);
+        return st;
+    }
+
+    // SlotTypeTile: a click changes the type (TypeChip_Click), which the
+    // shell's Add a Controller does on the box.
+    function typeTile(slot, size, iconSize) {
+        var b = h("button", "home-type-tile");
+        b.type = "button";
+        b.setAttribute("aria-label", W.Type[slot.type] || slot.type);
+        b.appendChild(Icons.type(TYPE_KEYS[slot.type], iconSize));
+        b.addEventListener("click", function (e) {
+            e.stopPropagation();
+            S.openAddController(b);
+        });
+        return b;
+    }
+
+    function nameBlock(slot) {
+        var block = h("div", "home-name-block");
+        var l = h("div", "home-name-line");
+        l.appendChild(h("span", "home-type-name", W.Type[slot.type] || slot.type));
+        l.appendChild(h("span", "home-type-num", "#" + slot.inst));
+        block.appendChild(l);
+        var preset = h("div", "home-preset");
+        if (slot.preset) preset.title = slot.preset;
+        preset.appendChild(h("span", "home-preset-run", slot.preset));
+        block.appendChild(preset);
+        return block;
+    }
+
+    // The power pill (StateToggleButton with the StatePill look): a click
+    // turns the controller on or off against the saved state
+    // (HomePage.xaml.cs 191-205).
+    function power(slot, round) {
+        var tag = slot.can ? "button" : "span";
+        var p = h(tag, "state-pill home-power" + (round ? " round" : "") + (slot.heat === "Forging" ? " forging" : slot.heat === "Waiting" ? " waiting" : "") + (slot.can ? " can" : ""));
+        if (slot.can) {
+            p.type = "button";
+            p.title = round ? slot.word : W.Home_Card_Power;
+            p.setAttribute("aria-pressed", String(slot.enabled));
+            p.addEventListener("click", function (e) {
+                e.stopPropagation();
+                send(page.view, "SlotEnabledToggled", { SlotIndex: slot.pad, IsEnabled: !slot.enabled });
+            });
+        } else if (round) {
+            p.title = slot.word;
+        }
+        var f = Icons.flame(round ? 12.5 : 11.5, slot.heat === "Forging" ? "lit" : slot.heat === "Waiting" ? "cooling" : "cold", 1.2);
+        if (slot.initializing) f.classList.add("flash");
+        p.appendChild(f);
+        if (!round) p.appendChild(h("span", "home-power-word", slot.word));
+        return p;
+    }
+
+    // The delete button: one click, no question (HomePage.xaml.cs 180-189).
+    function closeButton(slot, size, icon) {
+        var b = button("card-close home-close", null);
+        b.title = W.Main_DeleteVC;
+        b.setAttribute("aria-label", W.Main_DeleteVC);
+        b.appendChild(line("close", icon, 1.8));
+        b.addEventListener("click", function (e) {
+            e.stopPropagation();
+            send(page.view, "DeleteSlotRequested", slot.pad);
+        });
+        return b;
+    }
+
+    // A device's line on a card (DrivenByRow, DeviceLight, DeviceNameText).
+    function deviceRow(d, compact, note) {
+        var r = h("div", "home-device" + (compact ? " home-first-device" : ""));
+        var light = h("span", "home-light" + (d.online ? "" : " offline") + (d.sending ? " sending" : ""));
+        if (d.sending) light.title = W.Home_Device_Sending;
+        r.appendChild(light);
+        // The compact card's KindIcon at 13, in the quiet text color.
+        var kind = compact ? kindIcon(d.glyph, d.kind, 13) : null;
+        if (kind) {
+            kind.classList.add("home-device-kind");
+            r.appendChild(kind);
+        }
+        r.appendChild(h("span", "home-device-name" + (d.online ? "" : " offline"), d.name));
+        if (compact) {
+            if (note) r.appendChild(h("span", "home-device-note", note));
+        } else if (d.online) {
+            if (d.bluetooth) {
+                var bt = line("bluetooth", 13, 2);
+                bt.classList.add("home-device-bt");
+                r.appendChild(bt);
+            }
+            if (d.battery) r.appendChild(h("span", "home-device-battery" + (d.low ? " low" : ""), d.battery));
+        } else {
+            r.appendChild(h("span", "home-device-off", W.Home_Device_NotConnected));
+        }
+        return r;
+    }
+
+    // The stage chips (StageChipTemplate). The stick and the trigger are
+    // PadForge's Zacksly shapes. Gyro and lighting take PadForge's own line
+    // icons of the controller page's Motion and Lights sections, which the
+    // PadForge font's glyphs name. Touchpad and audio have no drawing on the
+    // page yet and show no chip.
+    function chips(slot) {
+        var row = h("div", "home-chips");
+        slot.stages.forEach(function (st) {
+            var icon = st.kind === "Sticks" ? Icons.shape(Icons.STICK, 14)
+                : st.kind === "Triggers" ? Icons.shape(TRIGGER, 14)
+                : st.kind === "Gyro" ? line("sectionMotion", 14, 1.8)
+                : st.kind === "Lighting" ? line("sectionLights", 14, 1.8) : null;
+            if (!icon) return;
+            var chip = h("span", "home-chip" + (st.hot ? " hot" : ""));
+            if (st.summary) chip.title = st.summary;
+            chip.appendChild(icon);
+            row.appendChild(chip);
+        });
+        return row;
+    }
+
+    // SlotCardDetailed.
+    function detailedCard(slot) {
+        var c = cardShell(slot, false);
+        var head = h("div", "home-card-head");
+        head.appendChild(typeTile(slot, 34, 20));
+        head.appendChild(nameBlock(slot));
+        head.appendChild(power(slot, false));
+        if (slot.can) head.appendChild(closeButton(slot, 32, 15));
+        c.appendChild(head);
+
+        var body = h("div", "home-card-body");
+        body.appendChild(stage(slot, 76));
+        var driven = h("div", "home-driven");
+        driven.appendChild(h("div", "home-stat-label", W.Pad_DrivenBy));
+        if (slot.devices.length) {
+            slot.devices.forEach(function (d) { driven.appendChild(deviceRow(d, false)); });
+        } else {
+            driven.appendChild(h("div", "home-none", W.Mapping_NoDeviceMapped));
+            if (slot.can) {
+                var add = button("home-add-device", null);
+                add.appendChild(line("plus", 13, 2));
+                add.appendChild(document.createTextNode(W.Pad_AddDevice));
+                add.addEventListener("click", function (e) {
+                    e.stopPropagation();
+                    send(page.view, "AddDeviceRequested", null);
+                });
+                driven.appendChild(add);
+            }
+        }
+        if (slot.hint) driven.appendChild(h("div", "home-wait-hint", slot.hint));
+        var foot = h("div", "home-card-foot");
+        foot.appendChild(chips(slot));
+        foot.appendChild(h("span", "home-counts", slot.mapped + W.Dashboard_Mapped + slot.connected + W.Dashboard_Connected));
+        driven.appendChild(foot);
+        body.appendChild(driven);
+        c.appendChild(body);
+        return c;
+    }
+
+    // SlotCardCompact.
+    function compactCard(slot) {
+        var c = cardShell(slot, true);
+        c.appendChild(stage(slot, 56));
+        var body = h("div", "home-card-body");
+        var head = h("div", "home-card-head");
+        head.appendChild(typeTile(slot, 30, 17));
+        head.appendChild(nameBlock(slot));
+        head.appendChild(power(slot, true));
+        body.appendChild(head);
+        if (slot.first) body.appendChild(deviceRow(slot.first, true, slot.firstNote));
+        else body.appendChild(h("div", "home-none", W.Mapping_NoDeviceMapped));
+        var foot = h("div", "home-card-foot");
+        foot.appendChild(chips(slot));
+        if (slot.can) foot.appendChild(closeButton(slot, 28, 14));
+        body.appendChild(foot);
+        c.appendChild(body);
+        return c;
+    }
+
+    // AddControllerCard: the plus and the words in a dashed outline, which
+    // opens Add a Controller.
+    function addCard(view) {
+        var b = h("button", "home-add");
+        b.type = "button";
+        var NS = "http://www.w3.org/2000/svg";
+        var svg = document.createElementNS(NS, "svg");
+        svg.setAttribute("class", "dash");
+        svg.setAttribute("aria-hidden", "true");
+        var rect = document.createElementNS(NS, "rect");
+        rect.setAttribute("x", "0.5");
+        rect.setAttribute("y", "0.5");
+        rect.setAttribute("width", "calc(100% - 1px)");
+        rect.setAttribute("height", "calc(100% - 1px)");
+        rect.setAttribute("rx", "12");
+        svg.appendChild(rect);
+        b.appendChild(svg);
+        b.appendChild(line("plus", 22, 1.7));
+        b.appendChild(h("span", null, W.Main_AddController));
+        b.addEventListener("click", function () { S.openAddController(b); });
+        return b;
+    }
+
+    // Opening and moving the cards (HomePage.xaml.cs 280-651). A press that
+    // moves past the drag distance starts a drag. A press that does not
+    // opens the controller. The drag hides the card, a copy follows the
+    // pointer, and the drop swaps with the card under the middle of it, or
+    // inserts before or after a card at its outer quarters, inside the
+    // card's own type.
+    var DRAG_DISTANCE = 4;   // SystemParameters.MinimumHorizontalDragDistance, Windows' default
+
+    function pressCard(e, card, slot) {
+        if (e.button !== 0 || e.target.closest("button")) return;
+        var start = { x: e.clientX, y: e.clientY };
+        var dragging = false;
+        card.setPointerCapture(e.pointerId);
+        function move(ev) {
+            if (!dragging) {
+                if (!slot.can) return;
+                if (Math.abs(ev.clientX - start.x) <= DRAG_DISTANCE && Math.abs(ev.clientY - start.y) <= DRAG_DISTANCE) return;
+                dragging = beginDrag(card, slot, start);
+                if (!dragging) return;
+            }
+            updateDrag(ev.clientX, ev.clientY);
+        }
+        function up(ev) {
+            finish();
+            if (dragging) endDrag(false);
+            else if (ev.type === "pointerup") S.go("#/pad/" + slot.number);
+        }
+        function key(ev) {
+            if (ev.key === "Escape" && dragging) { finish(); endDrag(true); }
+        }
+        function lost() {
+            finish();
+            if (dragging) endDrag(true);
+        }
+        function finish() {
+            card.removeEventListener("pointermove", move);
+            card.removeEventListener("pointerup", up);
+            card.removeEventListener("lostpointercapture", lost);
+            document.removeEventListener("keydown", key, true);
+        }
+        card.addEventListener("pointermove", move);
+        card.addEventListener("pointerup", up);
+        card.addEventListener("lostpointercapture", lost);
+        document.addEventListener("keydown", key, true);
+    }
+
+    function cardBounds() {
+        return Array.prototype.map.call(page.grid.querySelectorAll(".home-card"), function (el) {
+            var r = el.getBoundingClientRect();
+            return { el: el, pad: +el.getAttribute("data-pad"), type: el.getAttribute("data-type"),
+                left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+        });
+    }
+
+    function beginDrag(card, slot, start) {
+        var cards = cardBounds();
+        var pos = -1;
+        cards.forEach(function (c, i) { if (c.pad === slot.pad) pos = i; });
+        if (pos < 0) return false;
+        var r = card.getBoundingClientRect();
+        var ghost = card.cloneNode(true);
+        ghost.classList.add("home-ghost");
+        ghost.style.width = r.width + "px";
+        ghost.style.height = r.height + "px";
+        document.body.appendChild(ghost);
+        var insert = h("div", "home-insert");
+        insert.hidden = true;
+        page.grid.style.position = "relative";
+        page.grid.appendChild(insert);
+        card.classList.add("dragging");
+        page.drag = { card: card, pad: slot.pad, type: slot.type, pos: pos, ghost: ghost, insert: insert,
+            grab: { x: start.x - r.left, y: start.y - r.top }, swap: -1, drop: -1 };
+        return true;
+    }
+
+    function updateDrag(x, y) {
+        var d = page.drag;
+        d.ghost.style.left = (x - d.grab.x) + "px";
+        d.ghost.style.top = (y - d.grab.y) + "px";
+        var cards = cardBounds();
+        if (cards.length < 2) return;
+        var isSwap = false, swapAt = -1, drop = -1;
+        for (var i = 0; i < cards.length; i++) {
+            var c = cards[i];
+            if (x >= c.left && x <= c.right && y >= c.top && y <= c.bottom) {
+                var edge = (c.right - c.left) * 0.25;
+                if (i !== d.pos) {
+                    if (x < c.left + edge) drop = i;
+                    else if (x > c.right - edge) drop = i + 1;
+                    else { isSwap = true; swapAt = i; }
+                } else {
+                    drop = d.pos;
+                }
+                break;
+            }
+        }
+        if (!isSwap && drop < 0) {
+            var best = Infinity;
+            drop = cards.length;
+            cards.forEach(function (c, i) {
+                var dy = Math.max(0, Math.max(c.top - y, y - c.bottom));
+                var dl = Math.hypot(c.left - x, dy), dr = Math.hypot(c.right - x, dy);
+                if (dl < best) { best = dl; drop = i; }
+                if (dr < best) { best = dr; drop = i + 1; }
+            });
+        }
+        if (isSwap && cards[swapAt].type !== d.type) isSwap = false;
+        if (!isSwap && drop >= 0 && !(drop > 0 && cards[drop - 1].type === d.type) && !(drop < cards.length && cards[drop].type === d.type)) drop = -1;
+        cards.forEach(function (c) { c.el.classList.remove("swap-target"); });
+        d.swap = isSwap ? cards[swapAt].pad : -1;
+        d.drop = isSwap ? -1 : drop;
+        if (isSwap) {
+            cards[swapAt].el.classList.add("swap-target");
+            d.insert.hidden = true;
+            return;
+        }
+        if (drop < 0 || drop === d.pos || drop === d.pos + 1) { d.insert.hidden = true; return; }
+        var lx, top, bottom;
+        if (drop <= 0) { lx = cards[0].left - 2; top = cards[0].top; bottom = cards[0].bottom; }
+        else if (drop >= cards.length) { var last = cards[cards.length - 1]; lx = last.right + 2; top = last.top; bottom = last.bottom; }
+        else {
+            var prev = cards[drop - 1], next = cards[drop];
+            if (Math.abs(prev.top - next.top) < 10) { lx = (prev.right + next.left) / 2; top = Math.min(prev.top, next.top); bottom = Math.max(prev.bottom, next.bottom); }
+            else { lx = prev.right + 2; top = prev.top; bottom = prev.bottom; }
+        }
+        var g = page.grid.getBoundingClientRect();
+        d.insert.hidden = false;
+        d.insert.style.left = (lx - g.left - 1.5) + "px";
+        d.insert.style.top = (top - g.top) + "px";
+        d.insert.style.height = (bottom - top) + "px";
+    }
+
+    function endDrag(cancel) {
+        var d = page.drag;
+        page.drag = null;
+        d.ghost.remove();
+        d.insert.remove();
+        d.card.classList.remove("dragging");
+        Array.prototype.forEach.call(page.grid.querySelectorAll(".swap-target"), function (el) { el.classList.remove("swap-target"); });
+        if (!cancel) {
+            if (d.swap >= 0) {
+                send(page.view, "SlotSwapRequested", { PadIndexA: d.pad, PadIndexB: d.swap });
+            } else if (d.drop >= 0) {
+                var target = d.drop <= d.pos ? d.drop : d.drop <= d.pos + 1 ? d.pos : d.drop - 1;
+                if (target !== d.pos) {
+                    // The group-local place (HomePage.xaml.cs 625-645).
+                    var cards = cardBounds(), startOfGroup = -1;
+                    for (var i = 0; i < cards.length; i++) if (cards[i].type === d.type) { startOfGroup = i; break; }
+                    if (startOfGroup >= 0) send(page.view, "SlotMoveRequested", { SourcePadIndex: d.pad, TargetVisualPos: target - startOfGroup });
+                }
+            }
+        }
+        if (page.pending) { page.pending = false; refresh(); }
+    }
+
+    // The columns follow the page's width at once. Auto measures again when
+    // the page changes size (Cards.cs waits 120 ms for the size to settle).
+    // The page's outer box is watched, which a scroll bar coming or going
+    // leaves alone.
+    var resizeTimer = null;
+    var sized = window.ResizeObserver ? new ResizeObserver(function () {
+        if (!page.root || page.root.hidden) return;
+        if (page.grid && page.grid.isConnected) setColumns(page.grid, page.grid.classList.contains("compact"));
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(function () {
+            if (page.root && !page.root.hidden && page.view && page.view.slots.length && page.view.homeCards === HOME_CARDS.Auto) {
+                page.dirty = true;
+                refresh();
+            }
+        }, 120);
+    }) : null;
+
+    // The graph: on each new one, and when a member that holds objects the
+    // page reads changes, follow the objects the page reads again.
+    var HOLDERS = { Engine: 1, Slots: 1, Devices: 1, MappedDevices: 1, StageLedger: 1, FirstDevice: 1 };
+    var stops = [];
+    function follow(root) {
+        stops.forEach(function (stop) { stop(); });
+        stops = [];
+        var live = root && root.Live;
+        if (live) {
+            var objs = [live, live.Engine].concat(live.Slots || [], live.Devices || []);
+            (live.Slots || []).forEach(function (s) { if (s) objs = objs.concat(s.MappedDevices || [], s.StageLedger || [], s.FirstDevice ? [s.FirstDevice] : []); });
+            objs.forEach(function (o) {
+                if (o && o.$id !== undefined) stops.push(padforge.model.on(o, "*", function (value, prop) { schedule(prop in HOLDERS); }));
+            });
+        }
+        schedule(false);
+    }
+
+    var queued = false, refollow = false;
+    function schedule(again) {
+        refollow = refollow || !!again;
+        if (queued) return;
+        queued = true;
+        requestAnimationFrame(function () {
+            queued = false;
+            if (refollow) {
+                refollow = false;
+                var root = padforge.model.root();
+                if (root) { follow(root); return; }
+            }
+            if (page.root && !page.root.hidden) refresh();
+        });
+    }
+
+    if (window.padforge && padforge.model && padforge.model.onGraph) padforge.model.onGraph(follow);
+    S.on("status", function () { schedule(false); });
+    S.on("link", function () { schedule(false); });
 
     S.page("home", {
         build: function (root) {
-            var column = S.h("div", "page-column wide");
-            column.appendChild(S.h("h1", "page-title", S.words.Home_Title));
-            root.appendChild(column);
+            page.root = root;
+            if (sized) sized.observe(root, { box: "border-box" });
+            refresh();
+        },
+        show: function () {
+            page.dirty = true;
+            refresh();
         }
     });
 })();

@@ -1,2 +1,336 @@
-/* Home's own styles. The page shows its frame and title alone, from
-   shell/shell.css (.page-column, .page-title). */
+/* Home, from PadForge's Views/HomePage.xaml (bb59658c8). Line numbers in
+   the comments are that file's unless another is named. Brushes are
+   PadForge's by XAML key (shell/shell.css). */
+
+/* CardBorder (Resources/ControllerIcons.xaml 204-219), for this page's
+   cards until the shared style lands. */
+#page-home .card-border {
+    background: var(--CardBackgroundFillColorDefaultBrush);
+    border: 1px solid var(--CardStrokeColorDefaultBrush);
+    border-radius: 12px;
+}
+
+/* StatLabel (ControllerIcons.xaml 131-137) and PageSectionTitle (120-127). */
+.home-stat-label { margin-top: 5px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; font-weight: 600; }
+.home-section-title { margin: 0; color: var(--TextFillColorPrimaryBrush); font-size: 15px; font-weight: 600; }
+
+/* Home's title sets no LineHeight (578-581), so it takes the face's own
+   line, 1.33 of its size. Devices and About set 40.6. */
+.page-title.home-title { line-height: 1.33; }
+
+/* The first page (FirstRunPanel, 475-573): at most 720 wide, centered in
+   what is left inside 36 at each side, as WPF centers a stretched panel
+   held under its MaxWidth. */
+.home-first { box-sizing: border-box; width: calc(100% - 72px); max-width: 720px; margin: 56px auto 40px; }
+.home-first-card { display: flex; align-items: center; padding: 14px 18px; }
+.home-first-tile {
+    flex: none;
+    display: flex; align-items: center; justify-content: center;
+    width: 40px; height: 40px;
+    border-radius: 10px;
+    background: var(--SteelRaisedBrush);
+    color: var(--TextFillColorTertiaryBrush);
+}
+.home-first-card.device .home-first-tile { color: var(--EmberHotBrush); }
+.home-first-text { flex: 1 1 auto; min-width: 0; margin: 0 14px; }
+.home-first-title { color: var(--TextFillColorPrimaryBrush); font-size: 14px; font-weight: 600; line-height: 20.3px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.home-first-line { color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 18.85px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.home-first-line .tab { font-variant-numeric: tabular-nums; }
+.home-first-none { color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 18.85px; }
+.home-first-connected { flex: none; color: var(--EmberHotBrush); font-size: 13px; }
+.home-first-start { flex: none; padding: 0 14px; }
+.home-first-heading { margin: 36px 0 0; color: var(--TextFillColorPrimaryBrush); font-size: 30px; font-weight: 600; line-height: 43.5px; }
+.home-first-body { margin-top: 8px; color: var(--TextFillColorSecondaryBrush); font-size: 15px; line-height: 21.75px; }
+/* Three tiles from 200 that wrap, a lone tile taking the row (541-552),
+   each a TypeTileButton (FirstRunTypeTile, in the page's resources). */
+.home-first-types { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 24px; }
+.home-first-types .type-tile { padding: 20px; background: var(--CardBackgroundFillColorDefaultBrush); }
+.home-first-types .tile-name { margin-top: 8px; font-size: 17px; line-height: 24.65px; }
+.home-first-types .tile-line { margin-top: 8px; }
+.home-first-more { margin-top: 18px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; line-height: 20.3px; }
+/* A Hyperlink keeps WPF's underline. */
+.home-link { padding: 0; border: 0; background: none; color: var(--EmberHotBrush); font: inherit; text-decoration: underline; cursor: pointer; }
+.home-first-foot {
+    display: flex; flex-wrap: wrap; gap: 12px 32px;
+    margin-top: 36px; padding-top: 20px;
+    border-top: 1px solid var(--SteelLineSoftBrush);
+    color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 18.85px;
+}
+
+/* The engine's card (EngineCard, 591-805). */
+.home-engine {
+    position: relative;
+    margin-top: 18px;
+    overflow: hidden;
+    border-radius: 12px;
+    background: var(--CardBackgroundFillColorDefaultBrush);
+    border: 1px solid var(--CardStrokeColorDefaultBrush);
+    transition: box-shadow var(--HaloFade), border-color var(--HaloFade);
+}
+/* HomeEngineCardBrush is #121925 (App.xaml 125). Running: the soft ring
+   and a Halo of 50 at 0.07. */
+.home-engine { background: #121925; }
+.home-engine.running { border-color: var(--EmberRingSoftBrush); box-shadow: 0 0 50px rgba(255, 107, 44, 0.14); }
+/* EngineWash: Ember42Color at the flame's side, gone at 0.7. */
+.home-engine-wash {
+    position: absolute; inset: 0;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(46% 190% at 4% 50%, rgba(255, 107, 44, 0.259) 0%, rgba(255, 107, 44, 0) 70%);
+    transition: opacity var(--HaloFade);
+}
+.home-engine.running .home-engine-wash { opacity: 1; }
+.home-engine-line {
+    position: relative;
+    display: flex; flex-wrap: wrap; align-items: center;
+    gap: 18px 28px;
+    margin: 22px 26px;
+}
+/* EngineFlame: a StateToggleButton, 76 round with a 3 ring. */
+.home-engine-flame {
+    position: relative;
+    flex: none;
+    display: flex; align-items: center; justify-content: center;
+    box-sizing: border-box;
+    width: 76px; height: 76px;
+    padding: 0;
+    border: 3px solid var(--SteelMarkBrush);
+    border-radius: 38px;
+    background: transparent;
+    color: inherit;
+}
+.home-engine-flame.can { cursor: pointer; }
+.home-engine.running .home-engine-flame { border-color: var(--EmberBrush); background: var(--EmberTintBrush); }
+.home-engine.idle .home-engine-flame, .home-engine.stopping .home-engine-flame { border-color: var(--WaitBrush); }
+/* The ring's breathing Halo: 27.5 at 0.30 while running. */
+.home-engine-flame::after {
+    content: "";
+    position: absolute; inset: -3px;
+    border-radius: 50%;
+    box-shadow: 0 0 27.5px rgba(255, 107, 44, 0.6);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--HaloFade);
+}
+.home-engine.running .home-engine-flame::after { opacity: 1; animation: engine-breath 2.4s ease-in-out 0.2s infinite alternate; }
+.home-engine-text { flex: 1 1 250px; min-width: 0; }
+.home-engine-status { color: var(--TextFillColorPrimaryBrush); font: 600 32px/36.8px var(--DisplayFontFamily); }
+.home-engine-hero { margin-top: 4px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; line-height: 1.33; }
+.home-engine-stats { display: flex; flex-wrap: wrap; gap: 12px 36px; }
+/* A line of 31 whatever its runs (LineStackingStrategy BlockLineHeight),
+   with the baseline where WPF puts it, at 31 times ascent over line
+   spacing (1.079 / 1.33) from the top. The 28 run adds no height. */
+.home-stat-value { height: 31px; color: var(--TextFillColorPrimaryBrush); font-size: 14px; line-height: 38.72px; white-space: nowrap; }
+.home-stat-value b { font: 600 28px/0 var(--DisplayFontFamily); }
+.home-stat-value .of { color: var(--TextFillColorTertiaryBrush); }
+.home-stat-value.rate { color: var(--QuietGlyphBrush); font-variant-numeric: tabular-nums; }
+.home-engine.running .home-stat-value.rate, .home-engine.idle .home-stat-value.rate, .home-engine.stopping .home-stat-value.rate { color: var(--ColdBrush); }
+
+/* The offer of a new device (HomeOffer, 806-833). */
+.home-offer {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+    margin-top: 12px;
+    padding: 12px 14px 12px 18px;
+    border: 1px solid var(--WaitEdgeBrush);
+    border-radius: 12px;
+    background: var(--WaitWellBrush);
+}
+.home-offer > .stroke-icon { flex: none; color: var(--WaitBrush); }
+.home-offer-line { flex: 1 1 320px; min-width: 0; color: var(--TextFillColorPrimaryBrush); font-size: 14px; line-height: 1.33; }
+.home-offer-line b { font-weight: 600; }
+.home-offer .ui-button { padding: 0 14px; }
+.home-offer .ui-button.quiet { margin-left: 4px; }
+
+/* The controllers' heading and the size of their cards (841-879). */
+.home-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 10px; margin: 28px 0 12px; }
+.home-heading-title { display: flex; align-items: flex-end; }
+.home-heading-count { margin: 0 0 1px 10px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
+.home-cards-choice { display: flex; align-items: center; }
+.home-cards-label { margin-right: 10px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
+
+/* The cards: a TileGridPanel of 16 between, from 470 or from 300, with
+   FillRows (930-944; Controls/TileGridPanel.cs). The page sets --cols, the
+   columns that fit. A full row's cards take a column each, and the cards
+   of a shorter row share the whole width. Every card of a row is as tall
+   as the row's tallest. */
+.home-cards { display: flex; flex-wrap: wrap; gap: 16px; }
+.home-cards > * { flex: 1 1 calc((100% - (var(--cols, 1) - 1) * 16px) / var(--cols, 1) - 0.01px); box-sizing: border-box; min-width: 0; }
+
+/* SlotCardEdge: 12 round, the ember ring while forging, the gold one while
+   waiting, and the card's Halo (42.5 at 0.085) while forging. */
+.home-card {
+    position: relative;
+    display: flex; flex-direction: column;
+    min-width: 0;
+    border: 1px solid var(--CardStrokeColorDefaultBrush);
+    border-radius: 12px;
+    background: var(--CardBackgroundFillColorDefaultBrush);
+    cursor: pointer;
+    transition: box-shadow var(--HaloFade), border-color var(--HaloFade);
+}
+.home-card.forging { border-color: var(--EmberRingBrush); box-shadow: 0 0 42.5px rgba(255, 107, 44, 0.17); }
+.home-card.waiting { border-color: var(--WaitRingBrush); }
+.home-card.dragging { visibility: hidden; }
+/* The drag's swap target takes the accent edge (HomePage.xaml.cs 749-767),
+   SystemAccentColorSecondaryBrush, which EmberTheme pins to the accent on
+   dark (Common/EmberTheme.cs 94-96): ember. */
+.home-card.swap-target { border-color: var(--EmberBrush); }
+
+/* The stage: the ground, the floor light, the cool light from above, and
+   the picture or the type's symbol. */
+.home-stage {
+    position: relative;
+    box-sizing: border-box;
+    overflow: hidden;
+    background: var(--SteelGroundBrush);
+    border: 1px solid var(--SteelPaneLineBrush);
+}
+.home-card.forging .home-stage { border-color: var(--EmberRingSoftBrush); }
+.home-card.waiting .home-stage { border-color: var(--WaitRingBrush); }
+.home-stage-floor, .home-stage-cool { position: absolute; inset: 0; pointer-events: none; }
+.home-stage-floor { opacity: 0; transition: opacity var(--HaloFade); }
+.home-card.forging .home-stage-floor, .home-card.waiting .home-stage-floor { opacity: 1; }
+.home-stage-symbol {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    color: var(--TextFillColorSecondaryBrush);
+    opacity: 0.52;
+}
+.home-card.forging .home-stage-symbol { opacity: 1; }
+.home-card.waiting .home-stage-symbol { opacity: 0.55; }
+
+/* SlotTypeTile: ember with the ink, raised steel while cold. */
+.home-type-tile {
+    flex: none;
+    display: flex; align-items: center; justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 9px;
+    background: var(--EmberBrush);
+    color: var(--EmberInkBrush);
+    cursor: pointer;
+}
+.home-card.cold .home-type-tile { background: var(--SteelLiftBrush); color: var(--SubRowTextBrush); }
+.home-type-name { color: var(--TextFillColorPrimaryBrush); font-family: var(--DisplayFontFamily); font-weight: 600; }
+.home-card.cold .home-type-name { color: var(--SubRowTextBrush); }
+/* The number stands at the line's foot, 3 above it. */
+.home-type-num { flex: none; color: var(--TextFillColorSecondaryBrush); line-height: 1.33; font-variant-numeric: tabular-nums; }
+.home-name-block { flex: 1 1 auto; min-width: 0; }
+.home-name-line { display: flex; align-items: flex-end; min-width: 0; }
+.home-name-line .home-type-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* MarqueeLabel (Controls/MarqueeLabel.cs): trimmed at rest. While it
+   slides, the text runs whole and its ends fade over 5 percent. */
+.home-preset { position: relative; overflow: hidden; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 1.33; white-space: nowrap; text-overflow: ellipsis; }
+.home-preset.sliding { text-overflow: clip; -webkit-mask-image: linear-gradient(to right, transparent 0, #000 5%, #000 95%, transparent 100%); mask-image: linear-gradient(to right, transparent 0, #000 5%, #000 95%, transparent 100%); }
+.home-preset-run { display: inline-block; }
+.home-preset:not(.sliding) .home-preset-run { display: inline; }
+
+/* The power pill (StatePill) and the round one (StateRound). */
+.home-power { flex: none; display: inline-flex; align-items: center; height: 32px; font-family: inherit; }
+button.home-power { margin: 0; }
+.home-power .shape-icon { flex: none; }
+.home-power.round { justify-content: center; width: 32px; padding: 0; }
+.home-power .home-power-word { margin-left: 7px; }
+.home-power.can { cursor: pointer; }
+.home-power:not(.can) { cursor: default; }
+.home-power:not(.can):hover { opacity: 1; }
+
+/* The device rows (DeviceLight, DeviceNameText, DrivenByRow). */
+.home-device { display: flex; align-items: center; min-height: 24px; min-width: 0; }
+.home-light {
+    flex: none;
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--SteelMarkBrush);
+    transition: background-color 0.1s, box-shadow var(--HaloFade);
+}
+.home-light.offline { background: transparent; box-shadow: inset 0 0 0 1px var(--SteelMarkBrush); }
+.home-light.sending { background: var(--EmberBrush); box-shadow: 0 0 10px rgba(255, 107, 44, 0.9); }
+.home-device-name { flex: 1 1 auto; min-width: 0; margin-left: 6px; overflow: hidden; color: var(--TextFillColorPrimaryBrush); font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
+.home-device-name.offline { color: var(--QuietGlyphBrush); }
+.home-device-kind { flex: none; margin-left: 6px; color: var(--TextFillColorTertiaryBrush); }
+.home-device-note { flex: none; margin-left: 8px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
+.home-device-off { flex: none; margin-left: 8px; color: var(--QuietGlyphBrush); font-size: 12px; }
+.home-device-bt { flex: none; margin-left: 6px; color: var(--TextFillColorTertiaryBrush); }
+.home-device-battery { flex: none; min-width: 34px; margin-left: 6px; color: var(--ColdBrush); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+.home-device-battery.low { color: var(--WaitBrush); }
+.home-none { color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 1.33; }
+
+/* The stage chips (StageChipTemplate, ControllerIcons.xaml 321-377, with
+   StageGlyphShape 295-312): 14 square, the quiet text at 0.65, ember at
+   full while the stage carries a setting. */
+.home-chips { display: flex; align-items: center; min-width: 0; }
+.home-chip { flex: none; margin-right: 10px; color: var(--TextFillColorTertiaryBrush); opacity: 0.65; }
+.home-chip.hot { color: var(--EmberBrush); opacity: 1; }
+.home-card:not(.forging) .home-chip.hot { color: var(--SubRowTextBrush); }
+
+/* The detailed card (SlotCardDetailed). */
+.home-card.detailed .home-card-head { display: flex; align-items: center; margin: 16px 12px 0 18px; }
+.home-card.detailed .home-type-tile { width: 34px; height: 34px; }
+.home-card.detailed .home-name-block { margin: 0 12px; }
+.home-card.detailed .home-type-name { font-size: 18px; line-height: 24px; }
+.home-card.detailed .home-type-num { margin: 0 0 3px 6px; font-size: 13px; }
+.home-card.detailed .home-close { margin-left: 4px; }
+.home-card.detailed .home-card-body { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-content: stretch; gap: 14px 18px; margin: 14px 18px 16px; }
+/* FlexLinePanel parts: the stage keeps its basis of 204 and narrows only
+   when a line is narrower, and the devices' column takes what is left. */
+.home-card.detailed .home-stage { flex: 0 1 204px; height: 140px; border-radius: 10px; }
+.home-card.detailed .home-stage-symbol { inset: 8px 10px; }
+.home-card.detailed .home-stage-floor { background: radial-gradient(80% 62% at 50% 112%, rgba(255, 107, 44, 0.6) 0%, rgba(255, 107, 44, 0) 72%); }
+.home-card.waiting.detailed .home-stage-floor { background: radial-gradient(80% 62% at 50% 112%, rgba(242, 184, 75, 0.302) 0%, rgba(242, 184, 75, 0) 72%); }
+.home-card.detailed .home-stage-cool { background: radial-gradient(58% 62% at 50% 40%, rgba(150, 170, 205, 0.161) 0%, rgba(150, 170, 205, 0) 100%); }
+.home-driven { display: flex; flex-direction: column; flex: 1 1 220px; min-width: 0; }
+.home-driven .home-stat-label { margin: 0 0 6px; }
+.home-driven .home-device { margin-bottom: 6px; }
+.home-add-device { align-self: flex-start; min-height: 32px; margin-top: 8px; padding: 0 12px; font-size: 13px; }
+.home-wait-hint { margin: 4px 0 8px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 1.33; }
+.home-card.detailed .home-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; padding-top: 8px; }
+.home-counts { margin-left: auto; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
+
+/* The compact card (SlotCardCompact). */
+.home-card.compact .home-stage { height: 104px; border-width: 0 0 1px; border-radius: 11px 11px 0 0; }
+.home-card.compact .home-stage-symbol { inset: 4px 0 0; }
+.home-card.compact .home-stage-floor { background: radial-gradient(70% 62% at 50% 118%, rgba(255, 107, 44, 0.549) 0%, rgba(255, 107, 44, 0) 72%); }
+.home-card.waiting.compact .home-stage-floor { background: radial-gradient(70% 62% at 50% 118%, rgba(242, 184, 75, 0.278) 0%, rgba(242, 184, 75, 0) 72%); }
+.home-card.compact .home-stage-cool { background: radial-gradient(34% 62% at 50% 40%, rgba(150, 170, 205, 0.161) 0%, rgba(150, 170, 205, 0) 100%); }
+.home-card.compact .home-card-body { display: flex; flex-direction: column; flex: 1 1 auto; margin: 12px 8px 8px 14px; }
+.home-card.compact .home-card-head { display: flex; align-items: center; }
+.home-card.compact .home-type-tile { width: 30px; height: 30px; border-radius: 8px; }
+.home-card.compact .home-name-block { margin: 0 10px; }
+.home-card.compact .home-type-name { font-size: 16px; line-height: 22px; }
+.home-card.compact .home-type-num { margin: 0 0 3px 5px; font-size: 12px; }
+.home-card.compact .home-power.round { margin-right: 6px; }
+.home-card.compact .home-first-device { margin: 8px 6px 0 0; }
+.home-card.compact .home-none { margin: 8px 6px 0 0; line-height: 24px; }
+.home-card.compact .home-card-foot { display: flex; align-items: center; margin-top: auto; padding-top: 8px; }
+.home-card.compact .home-close { width: 28px; height: 28px; margin-left: auto; }
+
+/* Add Controller (AddControllerCard): a dashed outline, 4 on and 3 off. */
+.home-add {
+    position: relative;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 132px;
+    padding: 0;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    font: inherit; font-size: 14px;
+    cursor: pointer;
+}
+.home-add:hover { background: var(--CardBackgroundFillColorDefaultBrush); color: var(--TextFillColorPrimaryBrush); }
+.home-add > svg.dash { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--DashLineBrush); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
+.home-add span { margin-top: 8px; }
+
+/* The drag: the card under the pointer, and the line where it lands. */
+.home-ghost { position: fixed; z-index: 50; pointer-events: none; opacity: 0.85; }
+.home-insert { position: absolute; z-index: 5; width: 3px; border-radius: 2px; background: var(--EmberBrush); pointer-events: none; }
+
+/* Extras (1446-1575), as PadForge shows them with no extra on. */
+.home-extras-head { margin: 28px 0 12px; }
+.home-extras-intro { max-width: 560px; margin-top: 14px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 1.33; }
+.home-extras-open { min-height: 36px; margin-top: 12px; padding: 0 14px; }
+
+@media (prefers-reduced-motion: reduce) {
+    .home-engine.running .home-engine-flame::after { animation: none; }
+}
