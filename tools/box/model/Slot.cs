@@ -5,7 +5,10 @@
 // page's root object, and the slot's settings in PadForge's file format.
 //
 // The steps, each with the PadForge file and line it follows:
-// 1. A fresh install's settings (SettingsService.cs 6508-6519).
+// 1. A fresh install's settings (SettingsService.cs 6508-6519), then the
+//    slot's settings file when it is there, loaded as PadForge loads its own
+//    (SettingsService.LoadFromFile, 275-662). A loaded slot keeps the file's
+//    assignment, PadSetting and MappingSet in steps 3 and 4.
 // 2. The device, as PadForge's engine lists an SDL gamepad (UserDevice.cs
 //    941-1100), from what the box's reader knows of it.
 // 3. The slot (DeviceService.CreateSlot, DeviceService.cs 411-458), its
@@ -75,12 +78,21 @@ public sealed class Slot
     public SettingsFileJson Settings { get; private set; }
     public IReadOnlyList<PadViewModel> Pads { get; private set; }
 
+    /// <summary>True when <see cref="Build"/> took the slot's settings from
+    /// its file. <see cref="LoadNote"/> says why a file that was there was
+    /// not taken, or null.</summary>
+    public bool Loaded { get; private set; }
+    public string LoadNote { get; private set; }
+
     Slot()
     {
         Input = new InputService(Main, Engine);
     }
 
-    public static Slot Build(PadIdentity pad)
+    /// <param name="file">The slot's settings file, as <see cref="Save"/>
+    /// writes it. When it is there, the slot's settings come from it
+    /// (<see cref="Load"/>), and otherwise they are a fresh install's.</param>
+    public static Slot Build(PadIdentity pad, string file = null)
     {
         var slot = new Slot();
 
@@ -89,12 +101,39 @@ public sealed class Slot
         SettingsManager.EnsureInitialized();
         SettingsManager.SlotMappingSets = new MappingSet[InputManager.MaxPads];
 
-        var ud = NewDevice(pad);
-        lock (SettingsManager.UserDevices.SyncRoot) SettingsManager.UserDevices.Items.Add(ud);
+        // PadForge loads its file (SettingsService.LoadFromFile, 275-662)
+        // before its engine's first pass opens the controller. A missing file
+        // loads nothing (278-279).
+        Guid instance = SdlDeviceWrapper.BuildInstanceGuid(null, pad.Vendor, pad.Product, 0);
+        LoadedSlot saved = null;
+        if (file != null && File.Exists(file))
+        {
+            saved = Load(file, instance, out string note);
+            slot.LoadNote = note;
+        }
+        slot.Loaded = saved != null;
+
+        // Step 1 takes the record that holds the controller's instance GUID
+        // (FindOrCreateUserDevice, InputManager.Step1.UpdateDevices.cs
+        // 474-475 and 1248-1254), the loaded one when the file has it, and
+        // fills it from the SDL device (491-492).
+        UserDevice ud = null;
+        if (slot.Loaded)
+            lock (SettingsManager.UserDevices.SyncRoot)
+                ud = SettingsManager.UserDevices.Items.FirstOrDefault(d => d != null && d.InstanceGuid == instance);
+        if (ud == null)
+        {
+            ud = new UserDevice();
+            lock (SettingsManager.UserDevices.SyncRoot) SettingsManager.UserDevices.Items.Add(ud);
+        }
+        FillDevice(ud, pad);
         slot.Device = ud;
 
         // DeviceService.CreateSlot (DeviceService.cs 411-458), with the preset
-        // the slot is set to before the controller is assigned.
+        // the slot is set to before the controller is assigned. A loaded slot
+        // gets the same type, preset, flags and order from the file's
+        // AppSettings (LoadAppSettings, SettingsService.cs 519-520), which
+        // Load checked are the box's slot.
         SettingsManager.StampNintendoWire(Index, Profile);   // SettingsManager.cs 1663
         // The pad and its rows (PadViewModelCtor.cs).
         slot.Pad = new PadViewModel(Index, Type, Profile, slot.Extended);
@@ -104,18 +143,46 @@ public sealed class Slot
         SettingsManager.SlotEnabled[Index] = true;
         SettingsManager.SlotOrders.Add(Index, Type);
 
-        // DeviceService.AssignDeviceToSlot (DeviceService.cs 117-133).
-        var us = SettingsManager.AssignDeviceToSlot(ud.InstanceGuid, Index);
-        us.ProductGuid = ud.ProductGuid;
-        var ps = SettingsManager.CreateDefaultPadSetting(ud, Type, Profile, slot.Extended);
-        us.SetPadSetting(ps);
-        us.PadSettingChecksum = ps.PadSettingChecksum;
+        UserSetting us;
+        PadSetting ps;
+        if (slot.Loaded)
+        {
+            // The file's assignment, with its own copy of its PadSetting
+            // (439-466), and the slot's MappingSet (516), both loaded.
+            us = saved.Setting;
+            ps = us.GetPadSetting();
+            // LoadAppSettings' Keyboard + Mouse config for a created slot
+            // (ApplyKbmConfigs, SettingsService.cs 2861 and 3999-4012). Line
+            // 4015 then re-reads the Keyboard + Mouse members, retires the
+            // list's surface scope and filters the picker again
+            // (PadViewModel.cs 1115-1138). The model's PadViewModel has none
+            // of those members, and an Xbox slot shows no surface scope
+            // (7949-7951). The MIDI config loads only on a MIDI slot
+            // (ApplyMidiConfigs, 2860 and 3943-3945).
+            if (saved.Kbm is { } k)
+            {
+                var cfg = slot.Pad.KbmConfig;
+                cfg.Surfaces = k.Surfaces;
+                cfg.SocdMode = k.SocdMode;
+                cfg.SocdPairs = k.SocdPairs;
+                cfg.SetDevices(k.KeyboardDevice, k.MouseDevice);
+            }
+        }
+        else
+        {
+            // DeviceService.AssignDeviceToSlot (DeviceService.cs 117-133).
+            us = SettingsManager.AssignDeviceToSlot(ud.InstanceGuid, Index);
+            us.ProductGuid = ud.ProductGuid;
+            ps = SettingsManager.CreateDefaultPadSetting(ud, Type, Profile, slot.Extended);
+            us.SetPadSetting(ps);
+            us.PadSettingChecksum = ps.PadSettingChecksum;
+
+            // SettingsService.RefreshMappingSetsFromLegacy (2082-2093, 1052-1105).
+            var devicesForSlot = new List<(string, PadSetting, bool)> { (us.InstanceGuid.ToString(), ps, true) };
+            SettingsManager.SlotMappingSets[Index] = MappingSetMigrator.BuildFromLegacy(Index, devicesForSlot);
+        }
         slot.Setting = us;
         slot.PadSetting = ps;
-
-        // SettingsService.RefreshMappingSetsFromLegacy (2082-2093, 1052-1105).
-        var devicesForSlot = new List<(string, PadSetting, bool)> { (us.InstanceGuid.ToString(), ps, true) };
-        SettingsManager.SlotMappingSets[Index] = MappingSetMigrator.BuildFromLegacy(Index, devicesForSlot);
 
         // The pad page's load (SettingsService.LoadPadSettings, 4050-4329, for
         // the slot's first device, then UpdatePadDeviceInfo's branch for a
@@ -143,10 +210,11 @@ public sealed class Slot
     /// instance 0 (2966-2970), so the same model of controller gets the same
     /// GUID on every run. The product GUID is BuildProductGuid's (2863-2878).
     /// The counts are a gamepad's through SDL with the eleven standard
-    /// buttons: 6 axes, 11 buttons and the D-pad's POV.</summary>
-    static UserDevice NewDevice(PadIdentity pad)
+    /// buttons: 6 axes, 11 buttons and the D-pad's POV. A loaded record is
+    /// filled the same way, as Step 1 fills the record it found
+    /// (InputManager.Step1.UpdateDevices.cs 491-492).</summary>
+    static void FillDevice(UserDevice ud, PadIdentity pad)
     {
-        var ud = new UserDevice();
         Guid instance = SdlDeviceWrapper.BuildInstanceGuid(null, pad.Vendor, pad.Product, 0);
         Guid product = SdlDeviceWrapper.BuildProductGuid(pad.Vendor, pad.Product);
         ud.LoadInstance(instance, pad.Name, product, pad.Name);              // 995-999
@@ -155,7 +223,143 @@ public sealed class Slot
         ud.ProdId = pad.Product;                                             // 1085
         // The engine marks a pad it opened (UserDevice.cs 742).
         ud.IsOnline = true;
-        return ud;
+    }
+
+    // ── The settings file's load ──
+
+    /// <summary>What <see cref="Load"/> takes for the box's slot: the
+    /// controller's loaded assignment, and the slot's Keyboard + Mouse
+    /// config from the file's AppSettings, or null.</summary>
+    sealed record LoadedSlot(UserSetting Setting, KbmSlotConfigData Kbm);
+
+    /// <summary>PadForge's load (SettingsService.LoadFromFile,
+    /// SettingsService.cs 275-662) of the file <see cref="Save"/> writes, for
+    /// the box's one slot. The file is read as 286-292 read PadForge.xml,
+    /// through the serializer of the part Save writes (SlotFileFragment.cs).
+    /// The box takes it only when it holds the box's slot (an Xbox slot with
+    /// the box's preset, created) with this controller assigned and its
+    /// PadSetting, and checks that before it changes anything. Then the
+    /// collections fill as 393-504 fill them, and the slots' MappingSets
+    /// load as 516 loads them (SettingsLoad.cs). Null when the file is not
+    /// taken, with the reason in <paramref name="note"/>.
+    /// <para>Left out, each for its reason. The schema migration and the
+    /// gyro stamps' fold (298-304), the "Button 11" touchpad click (329-365)
+    /// and the DualShock 3 pressure fill (622-623) mend files of earlier
+    /// PadForge versions, and the box reads only files it wrote. The box's
+    /// file has no controller database, program devices, allowed programs,
+    /// web access, answer devices, user profiles, profiles, macros or
+    /// peripheral switches (308, 509, 530-561, 568, 581-582 and 631-641).
+    /// The pads' load (LoadPadSettings, 564-565) is the pad page's load that
+    /// Build runs on every start. Before its first pass the
+    /// box holds no live record, so the live records' carry (395-397,
+    /// 410-411 and 428-436) finds none. No device record of the box's
+    /// has a withdrawn voice path or HidHide set (407-409 and 417-418). The
+    /// mask of uncreated slots' sets (602) replaces only an authored set,
+    /// and the box authors only its own slot. The motion rows' backfill
+    /// (613-615) is for Sony-class slots.</para></summary>
+    static LoadedSlot Load(string file, Guid instance, out string note)
+    {
+        SlotFileFragment data;
+        try
+        {
+            using var stream = File.OpenRead(file);
+            data = (SlotFileFragment)new XmlSerializer(typeof(SlotFileFragment)).Deserialize(stream);
+        }
+        catch (Exception ex)
+        {
+            note = "the file could not be read: " + ex.Message + Preserve(file);
+            return null;
+        }
+        if (data == null)   // 291-292
+        {
+            note = "the file holds no settings";
+            return null;
+        }
+        var app = data.AppSettings;
+        if (app?.SlotControllerTypes is not { Length: > Index } types || types[Index] != (int)Type
+            || app.SlotProfileIds is not { Length: > Index } ids || ids[Index] != Profile
+            || app.SlotCreated is not { Length: > Index } created || !created[Index])
+        {
+            note = $"the file holds no created {Type} slot {Index + 1} with preset {Profile}" + Preserve(file);
+            return null;
+        }
+        var assigned = data.Settings?.FirstOrDefault(s => s != null && s.InstanceGuid == instance && s.MapTo == Index);
+        if (assigned?.PadSettingChecksum == null
+            || data.PadSettings?.Any(p => p != null && p.PadSettingChecksum == assigned.PadSettingChecksum) != true)
+        {
+            note = $"the file assigns no settings of this controller to slot {Index + 1}" + Preserve(file);
+            return null;
+        }
+
+        // 393-437: the device records, deduped by instance GUID.
+        lock (SettingsManager.UserDevices.SyncRoot)
+        {
+            SettingsManager.UserDevices.Items.Clear();
+            if (data.Devices != null)
+            {
+                int dropped = 0;
+                foreach (var ud in SettingsService.DedupeDevicesByGuid(data.Devices, ref dropped))
+                    SettingsManager.UserDevices.Items.Add(ud);
+            }
+        }
+
+        // 439-466: each assignment with its own copy of its PadSetting.
+        lock (SettingsManager.UserSettings.SyncRoot)
+        {
+            SettingsManager.UserSettings.Items.Clear();
+            if (data.Settings != null)
+            {
+                foreach (var us in data.Settings)
+                {
+                    if (data.PadSettings != null && us.PadSettingChecksum != null)
+                    {
+                        var template = data.PadSettings.FirstOrDefault(
+                            p => p.PadSettingChecksum == us.PadSettingChecksum);
+                        if (template != null)
+                        {
+                            var ps = template.CloneDeep();
+                            us.SetPadSetting(ps);
+                        }
+                    }
+
+                    SettingsManager.UserSettings.Items.Add(us);
+                }
+            }
+        }
+
+        // 501-504: the empty legacy orphans go.
+        lock (SettingsManager.UserSettings.SyncRoot)
+        {
+            SettingsManager.UserSettings.Items.RemoveAll(SettingsService.IsEmptyLegacyOrphan);
+        }
+
+        // 516: the slots' MappingSets.
+        SettingsService.ReplayLoadOrMigrateSlotMappingSets(data.SlotMappingSets);
+
+        UserSetting loaded;
+        lock (SettingsManager.UserSettings.SyncRoot)
+            loaded = SettingsManager.UserSettings.Items.First(s => s.InstanceGuid == instance && s.MapTo == Index);
+        note = null;
+        return new LoadedSlot(loaded, app.KbmConfigs?.FirstOrDefault(c => c != null && c.SlotIndex == Index));
+    }
+
+    /// <summary>A file the box does not take is kept beside itself before
+    /// the fresh install's settings replace it, as PadForge keeps a file it
+    /// cannot read (SettingsService.cs 645-653). Returns the note's
+    /// end.</summary>
+    static string Preserve(string file)
+    {
+        try
+        {
+            string kept = file + ".unreadable-" + DateTime.Now.ToString("yyyyMMdd-HHmmss");
+            if (!File.Exists(kept))
+                File.Copy(file, kept);
+            return ". It is kept as " + Path.GetFileName(kept);
+        }
+        catch (Exception ex)
+        {
+            return ". It could not be kept: " + ex.Message;
+        }
     }
 
     // ── The page's root ──
@@ -195,6 +399,44 @@ public sealed class Slot
     /// <see cref="Settings"/> to the same objects.</summary>
     public void Save(string path)
     {
+        var data = Collect(flush: true);
+        byte[] bytes = PadForge.Engine.Common.XmlSafeText.Serialize(new XmlSerializer(typeof(SlotFileFragment)), data);
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
+        string temp = path + ".tmp";
+        using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            stream.Write(bytes, 0, bytes.Length);
+            stream.Flush(flushToDisk: true);
+        }
+        File.Move(temp, path, overwrite: true);
+        Show(data);
+    }
+
+    /// <summary>Sets <see cref="Settings"/> to the objects the slot's
+    /// settings hold now, without the save's flushes or a write: for a slot
+    /// whose settings were just loaded from the file, which PadForge does
+    /// not write back at its start.</summary>
+    public void ShowLoaded() => Show(Collect(flush: false));
+
+    void Show(SlotFileFragment data)
+    {
+        Settings = new SettingsFileJson
+        {
+            Devices = data.Devices,
+            Settings = data.Settings,
+            PadSettings = data.PadSettings,
+            SlotMappingSets = data.SlotMappingSets,
+            AppSettings = data.AppSettings,
+            Macros = Array.Empty<object>(),
+        };
+    }
+
+    /// <summary>The slot's part of SettingsFileData as SaveToFile collects
+    /// it (5149-5235), with each PadSetting's flushes and checksum first
+    /// when <paramref name="flush"/>.</summary>
+    SlotFileFragment Collect(bool flush)
+    {
+        if (flush)
         lock (SettingsManager.UserSettings.SyncRoot)
         {
             foreach (var u in SettingsManager.UserSettings.Items)
@@ -222,26 +464,7 @@ public sealed class Slot
         }
         data.SlotMappingSets = SettingsManager.SlotMappingSets;
         data.AppSettings = AppSettings();
-
-        byte[] bytes = PadForge.Engine.Common.XmlSafeText.Serialize(new XmlSerializer(typeof(SlotFileFragment)), data);
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
-        string temp = path + ".tmp";
-        using (var stream = new FileStream(temp, FileMode.Create, FileAccess.Write, FileShare.None))
-        {
-            stream.Write(bytes, 0, bytes.Length);
-            stream.Flush(flushToDisk: true);
-        }
-        File.Move(temp, path, overwrite: true);
-
-        Settings = new SettingsFileJson
-        {
-            Devices = data.Devices,
-            Settings = data.Settings,
-            PadSettings = data.PadSettings,
-            SlotMappingSets = data.SlotMappingSets,
-            AppSettings = data.AppSettings,
-            Macros = Array.Empty<object>(),
-        };
+        return data;
     }
 
     /// <summary>BuildAppSettings (SettingsService.cs 5332-5680), the per-slot

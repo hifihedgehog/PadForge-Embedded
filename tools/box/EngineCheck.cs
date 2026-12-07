@@ -31,6 +31,15 @@
 // the engine's report compared with the route's report for the same reading
 // (Route.Submit on a second offline controller, as Encode.Frame does). The
 // sweep only reports.
+//
+// Last, the left stick's dead zones are set to 12.5, or to 7.5 when the run
+// started from 10 or more, and the check waits for the settings push to save
+// them to DIR's settings file once 2 s pass with no edit (SettingsPush). Then
+// they are set half a point higher and the run stops at once, so the model's
+// closing save writes them (Host.Run). The run leaves them there. A run that
+// starts with that file checks that the slot loaded it: the page reads the
+// file's dead zones back, and the base phase's frames show the left stick
+// centered by them. So two runs in one DIR check a stop and a start.
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
@@ -165,20 +174,31 @@ static class EngineCheck
             RestLx, RestLy, RestRx, RestRy, 0, 0, 0, 0);
         void SetReading(uint buttons, short lt, short rt) => Volatile.Write(ref reading,
             new PadReading(PadName, PadVendor, PadProduct, ++sequence, RestLx, RestLy, RestRx, RestRy, lt, rt, buttons, 0));
-        // The port's lines, kept for the Keep Controller Awake phase.
-        var portLog = new List<string>();
-        int PortLines(string text)
+        // The box's lines, the port's and the model's, kept for the checks.
+        var boxLog = new List<string>();
+        void BoxLine(string s)
         {
-            lock (portLog) return portLog.Count(l => l == text);
-        }
-        var port = new EnginePort(s =>
-        {
-            lock (portLog) portLog.Add(s);
+            lock (boxLog) boxLog.Add(s);
             Line("box: " + s);
-        });
+        }
+        int BoxLines(string text)
+        {
+            lock (boxLog) return boxLog.Count(l => l == text);
+        }
+        bool BoxSaid(string part)
+        {
+            lock (boxLog) return boxLog.Exists(l => l.Contains(part, StringComparison.Ordinal));
+        }
+        // The slot's settings file as the last run left it.
+        string settingsFile = Path.Combine(dir, "settings.xml");
+        var fileBefore = FileDeadZones(settingsFile);
+        Line(fileBefore is { } fb0
+            ? string.Create(CultureInfo.InvariantCulture, $"settings file at the start: left stick DeadZoneX {fb0.X} DeadZoneY {fb0.Y}")
+            : "no settings file at the start");
+        var port = new EnginePort(BoxLine);
         port.Presenting(ProfileId);
-        var host = new Host(Path.Combine(dir, "settings.xml"), () => (PadReading)Volatile.Read(ref reading),
-            s => Line("box: " + s), port, Box.Probe.DeliversEveryReport, Send);
+        var host = new Host(settingsFile, () => (PadReading)Volatile.Read(ref reading),
+            BoxLine, port, Box.Probe.DeliversEveryReport, Send);
         host.Start();
         bool stop = false;
         long passes = 0, served = 0;
@@ -195,6 +215,7 @@ static class EngineCheck
         pad.Start();
 
         Session? session = null;
+        double? closing = null;
         try
         {
             var inbox = new BlockingCollection<string>();
@@ -229,6 +250,16 @@ static class EngineCheck
             // The left and right sticks' items, by the item's Index.
             long leftId = sticks.First(kv => kv.Value.GetValueOrDefault("Index") == "0").Key;
             long rightId = sticks.First(kv => kv.Value.GetValueOrDefault("Index") == "1").Key;
+            static bool Same(string json, double v) =>
+                double.TryParse(json, NumberStyles.Float, CultureInfo.InvariantCulture, out double d) && Math.Abs(d - v) < 1e-9;
+            if (fileBefore is { } fb)
+            {
+                Check(BoxSaid("Settings loaded from " + settingsFile), "a start with a settings file loads it");
+                Check(Same(sticks[leftId]["DeadZoneX"], fb.X) && Same(sticks[leftId]["DeadZoneY"], fb.Y),
+                    $"the left stick reads the file's dead zones back (DeadZoneX {sticks[leftId]["DeadZoneX"]} DeadZoneY {sticks[leftId]["DeadZoneY"]})");
+            }
+            else
+                Check(BoxSaid("Settings of a fresh install, written to " + settingsFile), "a start with no settings file takes a fresh install's");
             var steady = new Dictionary<string, Report>();
             // Each phase's values for the left and the right stick, both
             // axes, or null to leave them. "box" is the left dead zone the
@@ -324,6 +355,10 @@ static class EngineCheck
             Check(box.Lx == CenterX && box.Ly == CenterY && box.Rx == z.Rx && box.Ry == z.Ry,
                 $"box: the left stick centered, the right as in dz0 ({box.SticksText})");
             Check(steady["restore"].Sticks == b.Sticks, $"restore: the same values as base ({steady["restore"].SticksText})");
+            // The rest point lies at 2.6 percent on X and 0.6 on Y, inside any
+            // left dead zone of 5 percent or more.
+            if (fileBefore is { X: >= 5, Y: >= 5 })
+                Check(b.Lx == CenterX && b.Ly == CenterY, $"base: the loaded left dead zones center the left stick ({b.SticksText})");
             bool originalsZero = sticks.Values.All(s => s["DeadZoneX"] == "0" && s["DeadZoneY"] == "0");
             if (originalsZero)
                 Check(b.Sticks == z.Sticks, "base: the sticks, whose dead zones are 0, read as in dz0");
@@ -363,7 +398,7 @@ static class EngineCheck
             Check(set != null && keepAwake != null, "the slot has a mapping set whose Keep Controller Awake can be switched");
             if (set != null && keepAwake != null)
             {
-                int refused = PortLines(Refused), serving = PortLines(Serving);
+                int refused = BoxLines(Refused), serving = BoxLines(Serving);
                 long servedOn = Volatile.Read(ref served);
                 keepAwake.SetValue(set, true);
                 // A pass that read the switch before it flipped may still
@@ -376,7 +411,7 @@ static class EngineCheck
                 Line($"PHASE keep awake on: {quietFrames} frames and {quietPasses} passes of the pad thread in 500 ms, "
                      + $"{Volatile.Read(ref served) - servedOn} served by the engine since the switch");
                 Check(quietPasses > 0 && quietFrames == 0, "keep awake on: the passes go on and the engine sends no frame");
-                Check(PortLines(Refused) == refused + 1, "keep awake on: the port says once that the route serves the slot");
+                Check(BoxLines(Refused) == refused + 1, "keep awake on: the port says once that the route serves the slot");
                 keepAwake.SetValue(set, false);
                 long framesOff = Volatile.Read(ref frames);
                 var off = Stopwatch.StartNew();
@@ -388,7 +423,7 @@ static class EngineCheck
                     $"PHASE keep awake off: {(back ? $"the first frame {backMs:F1} ms after the switch" : "no frame in 1000 ms")}, "
                     + $"{Volatile.Read(ref frames) - framesOff} frames by 200 ms later"));
                 Check(back, "keep awake off: the engine's frames come back within 1000 ms");
-                Check(PortLines(Serving) == serving + 1, "keep awake off: the port says once that PadForge's pass serves the slot");
+                Check(BoxLines(Serving) == serving + 1, "keep awake off: the port says once that PadForge's pass serves the slot");
             }
 
             // The sweep: each control against the route, report only.
@@ -407,6 +442,38 @@ static class EngineCheck
             }
             Line($"SWEEP {same} of {cases.Count} controls give the route's buttons and triggers");
             foreach (string d in different) Line("SWEEP differs, " + d);
+
+            // Tier 2: the left stick's dead zones set on a page reach the
+            // settings file once the quiet time passes with no edit.
+            double keep = fileBefore is { X: >= 10 } ? 7.5 : 12.5;
+            string savedLine = "model: Settings saved to " + Path.GetFileName(settingsFile) + ".";
+            int saves = BoxLines(savedLine);
+            var inbox3 = new BlockingCollection<string>();
+            using (var keeper = host.Open(m => { inbox3.Add(m); return true; }))
+            {
+                Graph(inbox3, 10000);
+                foreach (string prop in new[] { "DeadZoneX", "DeadZoneY" })
+                    keeper.Receive(string.Create(CultureInfo.InvariantCulture,
+                        $"{{\"op\":\"set\",\"id\":{leftId},\"prop\":\"{prop}\",\"value\":{keep}}}"));
+                var since = Stopwatch.StartNew();
+                while (BoxLines(savedLine) == saves && since.ElapsedMilliseconds < 6000) Thread.Sleep(5);
+                double savedMs = since.Elapsed.TotalMilliseconds;
+                bool saved = BoxLines(savedLine) > saves;
+                var after = FileDeadZones(settingsFile);
+                Line(string.Create(CultureInfo.InvariantCulture,
+                    $"PHASE persist: left stick at {keep}, {(saved ? $"saved {savedMs:F0} ms after the set" : "not saved in 6000 ms")}, "
+                    + $"the file holds {(after is { } a0 ? $"DeadZoneX {a0.X} DeadZoneY {a0.Y}" : "nothing")}"));
+                Check(saved && savedMs >= SettingsPush.QuietMs, $"persist: the save comes once {SettingsPush.QuietMs} ms pass with no edit");
+                Check(after is { } a && a.X == keep && a.Y == keep, "persist: the file holds the set dead zones");
+
+                // The closing save's edit. The model thread applies the sets
+                // in the 300 ms before the stop, and the quiet time is 2 s.
+                closing = keep + 0.5;
+                foreach (string prop in new[] { "DeadZoneX", "DeadZoneY" })
+                    keeper.Receive(string.Create(CultureInfo.InvariantCulture,
+                        $"{{\"op\":\"set\",\"id\":{leftId},\"prop\":\"{prop}\",\"value\":{closing}}}"));
+                Thread.Sleep(300);
+            }
 
             Report Sweep(uint buttons, short lt, short rt)
             {
@@ -437,10 +504,31 @@ static class EngineCheck
              + $"{feed.Malformed} malformed, {feedErrors} failed{(feedError != null ? " (" + feedError + ")" : "")}");
         Check(feed.OtherProfile == 0 && feed.Malformed == 0 && feedErrors == 0 && undecoded == 0,
             "every frame reached the identity's controller and decoded");
+        if (closing is { } closed)
+        {
+            var atStop = FileDeadZones(settingsFile);
+            Line(string.Create(CultureInfo.InvariantCulture,
+                $"stop: the file holds {(atStop is { } s0 ? $"DeadZoneX {s0.X} DeadZoneY {s0.Y}" : "nothing")}"));
+            Check(atStop is { } s1 && s1.X == closed && s1.Y == closed,
+                string.Create(CultureInfo.InvariantCulture, $"stop: the closing save writes the left stick's {closed}, which the quiet time had not saved"));
+        }
         Line($"GC: {GC.CollectionCount(0)} gen0, {GC.CollectionCount(1)} gen1, {GC.CollectionCount(2)} gen2, "
              + string.Create(CultureInfo.InvariantCulture, $"paused {GC.GetTotalPauseDuration().TotalMilliseconds:F1} ms"));
         Line(failed == 0 ? "RESULT pass" : $"RESULT {failed} failed");
         return failed == 0 ? 0 : 1;
+    }
+
+    /// <summary>The left stick's dead zones the settings file's PadSetting
+    /// holds (PadSetting.LeftThumbDeadZoneX and Y, PadSetting.cs 166 and
+    /// 169), or null with no file.</summary>
+    static (double X, double Y)? FileDeadZones(string path)
+    {
+        if (!File.Exists(path)) return null;
+        var ps = System.Xml.Linq.XDocument.Load(path).Descendants("PadSetting").FirstOrDefault();
+        if (ps == null) return null;
+        double Read(string name) => ps.Element(name) is { } e
+            ? double.Parse(e.Value, NumberStyles.Float, CultureInfo.InvariantCulture) : double.NaN;
+        return (Read("LeftThumbDeadZoneX"), Read("LeftThumbDeadZoneY"));
     }
 
     /// <summary>Waits for a graph on the session and returns its

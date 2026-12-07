@@ -169,6 +169,10 @@ public sealed class Host
         if (_passFailures > 0)
             _log($"model: {_passFailures} passes failed since the last line, up to the stop, the last with "
                 + (_passesFailing ? Brief(_lastPassFailure) : Describe(_lastPassFailure)));
+        // An edit the quiet time has not saved yet is saved now, as PadForge
+        // saves as its window closes (MainWindow.xaml.cs 3719-3721).
+        try { _push?.SaveIfDirty(); }
+        catch (Exception e) { _log("model: the closing save failed: " + Describe(e)); }
         foreach (var s in _sessions) s.Connection?.Dispose();
         _sessions.Clear();
         // The engine goes once the reader runs no pass of it.
@@ -258,11 +262,16 @@ public sealed class Host
 
     /// <summary>Builds the slot with the controller the reader has open, the
     /// device PadForge assigns to it, whether a page is open or not. Until
-    /// the reader has one, there is no slot and a page gets no graph. Then
+    /// the reader has one, there is no slot and a page gets no graph. The
+    /// slot's settings come from the settings file when it holds them
+    /// (Slot.Load), and are not written back, as PadForge's start does not
+    /// write its file. Otherwise they are a fresh install's, written to the
+    /// file at once. Then
     /// the first sync, which gives the engine's slot arrays the pad's type,
     /// profile and layout, as PadForge's Start copies them before the first
     /// poll (InputService.cs 1010-1018), the tier-1 push, which wires the
-    /// pad's edits for good (SettingsPush), and with a port the engine. A
+    /// pad's edits for good and saves them to the file (SettingsPush), and
+    /// with a port the engine. A
     /// slot that fails to build is not tried again, since the build has
     /// already changed the settings' collections.</summary>
     bool TryBuild()
@@ -270,10 +279,12 @@ public sealed class Host
         if (_buildFailed || _read() is not { } r) return false;
         try
         {
-            _slot = Slot.Build(new PadIdentity(r.Name, r.Vendor, r.Product));
-            _slot.Save(_settingsFile);
+            _slot = Slot.Build(new PadIdentity(r.Name, r.Vendor, r.Product), _settingsFile);
+            if (_slot.LoadNote != null) _log("model: the settings file was not loaded: " + _slot.LoadNote);
+            if (_slot.Loaded) _slot.ShowLoaded();
+            else _slot.Save(_settingsFile);
             _slot.Input.SyncPads();
-            _push = new SettingsPush(_slot, _log);
+            _push = new SettingsPush(_slot, _settingsFile, _log);
         }
         catch (Exception e)
         {
@@ -285,7 +296,8 @@ public sealed class Host
         }
         _log($"model: slot {Slot.Index + 1} is an {Slot.Type} slot with preset {Slot.Profile} and "
             + $"{r.Name} ({r.Vendor:x4}:{r.Product:x4}) assigned, {_slot.Pad.Mappings.Count} rows, "
-            + $"{_slot.Pad.StickConfigs.Count} sticks, {_slot.Pad.TriggerConfigs.Count} triggers. Settings in {_settingsFile}");
+            + $"{_slot.Pad.StickConfigs.Count} sticks, {_slot.Pad.TriggerConfigs.Count} triggers. Settings "
+            + (_slot.Loaded ? "loaded from " : "of a fresh install, written to ") + _settingsFile);
         if (_port != null) BuildEngine();
         foreach (var s in _sessions) SendGraph(s);
         return true;
