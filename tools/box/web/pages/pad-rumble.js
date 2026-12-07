@@ -1165,7 +1165,7 @@
         "AudioRumbleLeftTrigger", "AudioRumbleRightTrigger"];
 
     // FlydigiApexModel by name, as the box sends it in SelectedDeviceCaps
-    // (PadPage.xaml.cs 1202, Engine/Flydigi/FlydigiApexProtocol.cs 7-17):
+    // (PadPage.xaml.cs 1202, PadForge.Engine/Flydigi/FlydigiApexProtocol.cs 7-17):
     // None unless it sends another.
     function flydigiModel(pad) {
         var c = pad.SelectedDeviceCaps;

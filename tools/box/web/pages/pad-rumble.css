@@ -1,6 +1,6 @@
 /* Section 2 of the controller page, Rumble & Haptics (pages/pad-rumble.js):
    PadForge's styles for it (Views/PadPage.xaml 6602-8714, App.xaml,
-   Themes/ControllerIcons.xaml, bb59658c8), each under the section's root.
+   Resources/ControllerIcons.xaml, bb59658c8), each under the section's root.
    The kit's parts are drawn by pages/pad-kit.css, as the root has the class
    pad-kit. The colors are the shared keys (shell/shell.css). A key the
    shared styles do not carry yet falls back to PadForge's own value, with
