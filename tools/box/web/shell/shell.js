@@ -208,6 +208,28 @@
     var Model = global.padforge && global.padforge.model;
     var toModel = !!Model && !Model.fixture;
 
+    // A refused request (Box.cs 388-397 and 458-470). While 20 or more
+    // requests were refused in the last minute, the box answers every
+    // request with 429, the right code or not, so a page whose cookie went
+    // stale must stop asking. On 401 the page loads again. Its address has
+    // no ?code= by then (32), so the box answers with its own page that asks
+    // for the code, and that page asks nothing more. On 429 the page waits
+    // the box's minute. Returns true when the box refused.
+    function refused(r, again) {
+        if (r.status === 401) { location.reload(); return true; }
+        if (r.status === 429) { setTimeout(again, 60000); return true; }
+        return false;
+    }
+
+    // A socket the box refuses closes with no reason the page can read, so
+    // the page asks for the box's status before it opens one again. A box
+    // that does not answer is asked again in 2 s.
+    function reconnect() {
+        fetch("/api/status", { credentials: "same-origin", cache: "no-store" }).then(function (r) {
+            if (!refused(r, reconnect)) connect();
+        }, function () { setTimeout(reconnect, 2000); });
+    }
+
     function connect() {
         var proto = location.protocol === "https:" ? "wss:" : "ws:";
         var ws = new WebSocket(proto + "//" + location.host + "/ws");
@@ -222,10 +244,13 @@
             else if (m.type === "status") onStatus(m);
             else if (m.type === "input" || m.type === "output") emit(m.type, m);
         };
-        ws.onclose = function () {
+        // When a connection's graph fails, the box closes it with 1011,
+        // and the page then waits 30 s before it
+        // asks again. After any other close it waits 2 s.
+        ws.onclose = function (ev) {
             if (toModel) Model.connect(null);
             setLink(false);
-            setTimeout(connect, 2000);
+            setTimeout(reconnect, ev && ev.code === 1011 ? 30000 : 2000);
         };
         ws.onerror = function () { try { ws.close(); } catch (e) { } };
     }
@@ -262,11 +287,15 @@
 
     // The identities
 
+    // A refused request goes by refused(), and any other failure is tried
+    // again in 3 s.
     function loadProfiles() {
         fetch("/api/profiles", { credentials: "same-origin" }).then(function (r) {
+            if (refused(r, loadProfiles)) return null;
             if (!r.ok) throw new Error("status " + r.status);
             return r.json();
         }).then(function (list) {
+            if (!list) return;
             Shell.profiles = list;
             emit("profiles", list);
         }).catch(function () { setTimeout(loadProfiles, 3000); });
