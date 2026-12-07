@@ -349,14 +349,10 @@
     "parts": [
       {
         "first": 1,
-        "last": 1
+        "last": 4
       },
       {
-        "first": 14,
-        "last": 14
-      },
-      {
-        "first": 16,
+        "first": 12,
         "last": 18
       },
       {
@@ -364,7 +360,14 @@
         "last": 22
       },
       {
-        "text": "    /// <summary>The services PadForge's MainWindow makes and wires in its\n    /// constructor (MainWindow.xaml.cs 210 onward), made and wired here by\n    /// MainWindow's own lines in MainWindow's order. The box makes no\n    /// window, so every line that sets up a view stays out. The fields\n    /// carry MainWindow's names, so the lines compile unchanged.</summary>\n    internal sealed class MainWindowServices\n    {\n        internal MainViewModel _viewModel;\n        internal SettingsService _settingsService;\n        internal InputService _inputService;\n        internal DeviceService _deviceService;\n        private System.Windows.Threading.DispatcherTimer _sdlPumpTimer;\n\n        /// <summary>MainWindow's Dispatcher: the dispatcher of the thread that\n        /// makes the services, the thread InputService.Start runs\n        /// SDL_Init on.</summary>\n        private System.Windows.Threading.Dispatcher Dispatcher { get; } =\n            System.Windows.Threading.Dispatcher.CurrentDispatcher;\n\n        /// <summary>MainWindow's constructor, its service lines.</summary>\n        internal void Create()\n        {"
+        "text": "    /// <summary>The services PadForge's MainWindow makes and wires in its\n    /// constructor (MainWindow.xaml.cs 210 onward), made and wired here by\n    /// MainWindow's own lines in MainWindow's order. The box makes no\n    /// window, so every line that sets up a view stays out. The fields\n    /// carry MainWindow's names, so the lines compile unchanged.</summary>\n    internal sealed class MainWindowServices\n    {\n        internal MainViewModel _viewModel;\n        internal SettingsService _settingsService;\n        internal InputService _inputService;\n        internal DeviceService _deviceService;\n        internal RecorderService _recorderService;\n        private System.Windows.Threading.DispatcherTimer _sdlPumpTimer;\n"
+      },
+      {
+        "first": 71,
+        "last": 95
+      },
+      {
+        "text": "\n        /// <summary>MainWindow's Dispatcher: the dispatcher of the thread that\n        /// makes the services, the thread InputService.Start runs\n        /// SDL_Init on.</summary>\n        private System.Windows.Threading.Dispatcher Dispatcher { get; } =\n            System.Windows.Threading.Dispatcher.CurrentDispatcher;\n\n        /// <summary>MainWindow's constructor, its service lines: the services\n        /// made, the device service's events, the SDL pump, each pad's wiring\n        /// (its assignment offer, tests, records, settings marked dirty) and the\n        /// recorder's handlers.</summary>\n        internal void Create()\n        {"
       },
       {
         "first": 336,
@@ -377,6 +380,10 @@
       {
         "first": 379,
         "last": 379
+      },
+      {
+        "first": 386,
+        "last": 386
       },
       {
         "first": 391,
@@ -403,6 +410,14 @@
         "last": 1029
       },
       {
+        "first": 1030,
+        "last": 2164
+      },
+      {
+        "first": 2318,
+        "last": 2375
+      },
+      {
         "text": "        }\n\n        /// <summary>MainWindow.xaml.cs 2547, later in the same\n        /// constructor.</summary>\n        internal void Initialize()\n        {"
       },
       {
@@ -417,16 +432,88 @@
         "last": 2713
       },
       {
+        "text": "        }\n\n        /// <summary>MainWindow.xaml.cs 3719-3766, the service lines of the\n        /// close (OnClosing, 3650): the settings saved, the SDL pump stopped\n        /// before SDL's teardown, the device service unwired, and the slow\n        /// work run off the dispatcher's thread, which MainWindow awaits. The\n        /// lines between them close views and Windows parts.</summary>\n        internal async System.Threading.Tasks.Task CloseAsync()\n        {"
+      },
+      {
+        "first": 3719,
+        "last": 3721
+      },
+      {
+        "first": 3734,
+        "last": 3739
+      },
+      {
+        "first": 3754,
+        "last": 3755
+      },
+      {
+        "first": 3757,
+        "last": 3766
+      },
+      {
         "text": "        }\n\n        /// <summary>MainWindow.xaml.cs 6264-6281, the create behind Add a\n        /// Controller and Home's first page: its service lines. Closing the\n        /// popup and opening the new controller's page are the page's\n        /// (6266-6267 and 6275-6280).</summary>\n        internal void CreateController(VirtualControllerType type, Guid device)\n        {"
       },
       {
         "first": 6268,
         "last": 6274
+      },
+      {
+        "text": "        }\n"
+      },
+      {
+        "first": 7597,
+        "last": 7935
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 7959,
+        "last": 8050
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 9104,
+        "last": 9150
       }
     ],
     "check": {
       "1": "using System;",
+      "2": "using System.Collections.Generic;",
+      "3": "using System.Linq;",
+      "4": "using System.Threading.Tasks;",
+      "12": "using PadForge.Common;",
+      "13": "using PadForge.Common.Input;",
       "14": "using PadForge.Engine;",
+      "15": "using PadForge.Engine.Data;",
+      "72": "private MappingItem _pendingNegMapping;",
+      "93": "private enum KindRecStage { None, Up, Down }",
+      "95": "private KindRecStage _kindRecordStage;",
+      "96": "private System.Windows.Forms.NotifyIcon _notifyIcon;",
+      "1031": "// Wire test rumble for each pad",
+      "1032": "foreach (var pad in _viewModel.Pads)",
+      "1038": "pad.AssignOfferAccepted += (s, guid) =>",
+      "1414": "foreach (var pad in _viewModel.Pads)",
+      "1433": "pad.PropertyChanged += (s, e) =>",
+      "1690": "pad.ConfigItemDirtyCallback = () => _settingsService.MarkDirty();",
+      "1751": "            }",
+      "1754": "_recorderService.RecordingCompleted += (s, result) =>",
+      "2164": "            };",
+      "2166": "// Wire click-to-record from controller visual elements.",
+      "2319": "// Wire Map All events for each pad.",
+      "2375": "            }",
+      "2377": "// Wire copy/paste/copy-from for each pad.",
+      "7597": "/// <summary>",
+      "7602": "private void WireMappingItemEvents(MappingItem mapping, PadViewModel capturedPad)",
+      "7935": "        }",
+      "7959": "private void WireMacroRecording(MacroItem macro, int padIndex)",
+      "8050": "        }",
+      "8052": "private void OnThemeChanged(object sender, int themeIndex)",
+      "9104": "/// <summary>Records one keyboard row (#566)",
+      "9113": "private void RecordKeyboardRow(PadViewModel pvm, MenuEditorItem menu, KeyboardInputRow row, bool mapAll = false)",
+      "9150": "        }",
       "16": "using PadForge.Resources.Strings;",
       "17": "using PadForge.Services;",
       "18": "using PadForge.ViewModels;",
@@ -458,10 +545,25 @@
       "1029": "_sdlPumpTimer.Start();",
       "2547": "_settingsService.Initialize();",
       "2713": "_inputService.Start();",
+      "386": "_recorderService = new RecorderService(_viewModel);",
+      "3719": "// Save settings synchronously",
+      "3720": "if (_settingsService.IsDirty)",
+      "3721": "_settingsService.Save();",
+      "3734": "// Stop the SDL event pump BEFORE",
+      "3738": "_sdlPumpTimer?.Stop();",
+      "3739": "_sdlPumpTimer = null;",
+      "3754": "// Unwire device service.",
+      "3755": "_deviceService?.UnwireEvents();",
+      "3757": "// Run the slow shutdown work",
+      "3761": "await System.Threading.Tasks.Task.Run(() =>",
+      "3763": "_recorderService?.Dispose();",
+      "3764": "_inputService?.Dispose();",
+      "3765": "Common.Input.MidiVirtualController.ShutdownForExit();",
+      "3766": "});",
       "6268": "int newSlot = _deviceService.CreateSlot(type);",
       "6274": "}"
     },
     "prefix": "",
-    "suffix": "        }\n    }\n}"
+    "suffix": "    }\n}"
   }
 ]

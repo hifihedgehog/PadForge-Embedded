@@ -130,9 +130,31 @@ namespace BoxModel
         public void CreateController(VirtualControllerType type, Guid device) => _services.CreateController(type, device);
 
         /// <summary>The engine stopped (InputService.Stop), as the core check
-        /// ends its run. MainWindow's close does more (MainWindow.xaml.cs
-        /// 3719-3766), and the box's own close is still to follow it.</summary>
+        /// ends most of its runs. <see cref="Close"/> is MainWindow's
+        /// close.</summary>
         public void Stop() => _services._inputService.Stop();
+
+        /// <summary>MainWindow's close, its service lines (the slice's
+        /// CloseAsync, MainWindow.xaml.cs 3719-3766): the settings saved if
+        /// they changed, the SDL pump stopped, the device service unwired,
+        /// and the engine disposed off this thread. The dispatcher runs while
+        /// the disposal does, as WPF's runs while OnClosing awaits it. Returns
+        /// what the close threw, or null.</summary>
+        public Exception Close(TimeSpan wait)
+        {
+            System.Threading.Tasks.Task close;
+            try
+            {
+                close = _services.CloseAsync();
+            }
+            catch (Exception e)
+            {
+                return e;
+            }
+            Pump(wait, () => close.IsCompleted);
+            if (!close.IsCompleted) return new TimeoutException("The close's work ran past " + wait.TotalSeconds + " s.");
+            return close.Exception?.InnerException;
+        }
 
         /// <summary>Queues <paramref name="work"/> on the dispatcher from any
         /// thread, as Dispatcher.BeginInvoke does.</summary>

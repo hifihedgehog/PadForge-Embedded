@@ -26,7 +26,10 @@
 // that the box cannot load is printed once.
 //
 // Usage: CoreCheck SDL_LIBRARY [SECONDS] [--keep] [--gadget GADGET_RUN_SH]
-// [--pad-path DEVICE_PATH]. The settings file is the one PadForge keeps
+// [--pad-path DEVICE_PATH] [--owner] [--readback]. --owner runs the page's
+// rows (OwnerRows) in place of the Step 5 sequence and ends with MainWindow's
+// close. --readback, with --keep, prints what the saved settings gave each
+// slot once the pad is online, and stops there. The settings file is the one PadForge keeps
 // beside the program (App.xaml.cs 531), so each run starts from no settings
 // unless --keep is given. --pad-path picks the pad at that device path, where
 // a real pad with the fixture's name and IDs is also plugged in.
@@ -53,6 +56,9 @@ static class CoreCheck
     static int s_portsFull;
     /// <summary>The board's real port, when --gadget is given.</summary>
     static BridgeGadget s_bridge;
+    /// <summary>The run ends with MainWindow's close (BoxCore.Close), not
+    /// InputService.Stop: --owner.</summary>
+    static bool s_close;
 
     static int Main(string[] args)
     {
@@ -66,6 +72,7 @@ static class CoreCheck
         if (!File.Exists(winshim)) winshim = null;
         int seconds = args.Length > 1 && int.TryParse(args[1], out int s) ? s : 10;
         bool keep = args.Contains("--keep");
+        s_close = args.Contains("--owner");
         string gadgetScript = Option(args, "--gadget"), padPath = Option(args, "--pad-path");
         string settingsFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "PadForge.xml");
         if (!keep && File.Exists(settingsFile)) File.Delete(settingsFile);
@@ -110,7 +117,14 @@ static class CoreCheck
         if (pad == null)
         {
             Console.WriteLine("RESULT no pad reached the Devices list");
-            return Finish(1, input);
+            return Finish(1, core);
+        }
+
+        if (args.Contains("--readback"))
+        {
+            core.Pump(TimeSpan.FromSeconds(2));
+            ReadBack(vm);
+            return Finish(0, core);
         }
 
         int slot = -1;
@@ -141,11 +155,11 @@ static class CoreCheck
                     + (assigned[i].GetPadSetting()?.ButtonA ?? "(no PadSetting)"));
             }
             if (slot >= 0) DumpSlot("AFTER-ASSIGN", vm, slot);
-        })) return Finish(1, input);
+        })) return Finish(1, core);
         if (slot < 0)
         {
             Console.WriteLine("RESULT Add a Controller gave the pad no slot");
-            return Finish(1, input);
+            return Finish(1, core);
         }
         for (int t = 0; t < 8; t++)
         {
@@ -185,10 +199,11 @@ static class CoreCheck
         }
         if (n == 0) Console.WriteLine("RESULT the pad has no setting for any slot");
         string probe = Option(args, "--probe");
-        int presented = s_bridge == null ? CheckStep5(core, vm, gadget, slot, guid)
+        int presented = s_close && s_bridge == null ? OwnerRows(core, vm, gadget, slot, guid)
+            : s_bridge == null ? CheckStep5(core, vm, gadget, slot, guid)
             : probe != null ? Probe(probe, core, vm, s_bridge, slot)
             : CheckStep5Bridge(core, vm, s_bridge, slot, guid);
-        return Finish(verdict != 0 ? verdict : presented, input);
+        return Finish(verdict != 0 ? verdict : presented, core);
     }
 
     static string Option(string[] args, string name)
@@ -334,6 +349,221 @@ static class CoreCheck
         return 0;
     }
 
+    /// <summary>The page's rows run on PadForge's
+    /// own view models, with the stand-in port reading the Xbox 360 form's
+    /// left stick while the fixture sweeps it (FIX="pulse sweep"). A dead
+    /// zone set on the slot's left stick item, as the pad page's first dead
+    /// zone slider sets it (StickConfigItem.DeadZoneBoth), must show in the
+    /// reports after the first Add and again after a refused second Add.
+    /// The Devices page's pick and slot toggle (SetPicked, then
+    /// ToggleSlotCommand) and Driven by's X (SetDeviceSlotAssignment) must
+    /// take the device off the slot and put it back with Share mapped. They
+    /// run under the slot type's default preset
+    /// (InputManager.GetDefaultProfileId), since the Xbox 360 preset has no
+    /// Share and PadForge's grid shows no Share row under it. Last,
+    /// a dead zone of 37 is set 200 ms before the close, inside the
+    /// autosave's quiet time, for a --keep --readback run to read. Returns 0
+    /// when each row holds, else 6.</summary>
+    static int OwnerRows(BoxModel.BoxCore core, MainViewModel vm, CheckGadget gadget, int slot, Guid guid)
+    {
+        gadget.ReadOn = true;
+        core.Pump(TimeSpan.FromSeconds(10), () => gadget.Descriptors >= 1);
+        int inputs = gadget.Inputs;
+        vm.Pads[slot].ProfileId = "xbox-360-wired";
+        core.Pump(TimeSpan.FromSeconds(25), () => gadget.Inputs > inputs);
+        Console.WriteLine("OWNER the Xbox 360 form " + gadget.Summary() + " at " + Now());
+        if (gadget.Inputs <= inputs)
+        {
+            Console.WriteLine("RESULT the Xbox 360 form's reports were not read");
+            return 6;
+        }
+        bool ok = DeadZoneRow("after the first Add", core, vm, gadget, slot, guid, 60);
+        ok &= CheckSecondSlot(core, guid, () => gadget.Plugs, gadget.Summary) == 0;
+        ok &= DeadZoneRow("after the refused second Add", core, vm, gadget, slot, guid, 60);
+        int plugs = gadget.Plugs;
+        string preset = InputManager.GetDefaultProfileId(vm.Pads[slot].OutputType);
+        vm.Pads[slot].ProfileId = preset;
+        core.Pump(TimeSpan.FromSeconds(10), () => gadget.Plugs > plugs);
+        core.Pump(TimeSpan.FromSeconds(2));
+        Console.WriteLine("OWNER the slot back on " + preset + ": " + gadget.Summary() + " at " + Now());
+        ShareDump("on " + preset, vm, slot, guid);
+        ok &= AssignmentRows(core, vm, slot, guid, gadget);
+        var stick = vm.Pads[slot].StickConfigs.FirstOrDefault();
+        if (stick != null) stick.DeadZoneBoth = 37;
+        core.Pump(TimeSpan.FromMilliseconds(200));
+        Console.WriteLine("OWNER dead zone 37 set 200 ms before the close, dirty " + core.Settings.IsDirty
+            + ", saved X " + PadSettingOf(slot, guid)?.LeftThumbDeadZoneX + " at " + Now());
+        return ok ? 0 : 6;
+    }
+
+    /// <summary>One dead zone row: 2 s of the left stick's X with the dead
+    /// zone as it is, 2 s after it is set to <paramref name="value"/>, and 2
+    /// s after it is set back, each a second after its set. Holds when the
+    /// share of the time the stick reads zero rises by a quarter or more
+    /// with the set and comes back within a tenth.</summary>
+    static bool DeadZoneRow(string when, BoxModel.BoxCore core, MainViewModel vm, CheckGadget gadget, int slot, Guid guid, double value)
+    {
+        var stick = vm.Pads[slot].StickConfigs.FirstOrDefault();
+        if (stick == null)
+        {
+            Console.WriteLine("DEADZONE " + when + ": the slot has no stick item WRONG");
+            return false;
+        }
+        double old = stick.DeadZoneBoth;
+        var before = Window(core, gadget, 2000);
+        bool dirtyBefore = core.Settings.IsDirty;
+        stick.DeadZoneBoth = value;
+        bool dirtySet = core.Settings.IsDirty;
+        string savedSet = PadSettingOf(slot, guid)?.LeftThumbDeadZoneX;
+        core.Pump(TimeSpan.FromMilliseconds(1000));
+        string savedLater = PadSettingOf(slot, guid)?.LeftThumbDeadZoneX;
+        var set = Window(core, gadget, 2000);
+        stick.DeadZoneBoth = old;
+        core.Pump(TimeSpan.FromMilliseconds(1000));
+        var back = Window(core, gadget, 2000);
+        bool ok = set.Fraction - before.Fraction >= 0.25 && Math.Abs(back.Fraction - before.Fraction) < 0.1;
+        Console.WriteLine("DEADZONE " + when + ": " + old + " to " + value + " and back, item X " + stick.DeadZoneX + " Y " + stick.DeadZoneY
+            + ", dirty " + dirtyBefore + " then " + dirtySet + ", PadSetting X " + savedSet + " then " + savedLater
+            + " | zeros " + Describe(before) + " set " + Describe(set) + " back " + Describe(back) + (ok ? "" : " WRONG") + " at " + Now());
+        return ok;
+    }
+
+    static (int Count, int Zeros, int Min, int Max, double Fraction) Window(BoxModel.BoxCore core, CheckGadget gadget, int ms)
+    {
+        long from = Stopwatch.GetTimestamp();
+        core.Pump(TimeSpan.FromMilliseconds(ms));
+        return gadget.Stick(from, Stopwatch.GetTimestamp());
+    }
+
+    static string Describe((int Count, int Zeros, int Min, int Max, double Fraction) w) =>
+        w.Zeros + "/" + w.Count + " (" + w.Fraction.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + ") over " + w.Min + ".." + w.Max;
+
+    /// <summary>The PadSetting of the pad's setting for the slot, the values
+    /// the engine reads.</summary>
+    static PadSetting PadSettingOf(int slot, Guid guid)
+    {
+        lock (SettingsManager.UserSettings.SyncRoot)
+            foreach (var us in SettingsManager.UserSettings.Items)
+                if (us != null && us.MapTo == slot && us.InstanceGuid == guid) return us.GetPadSetting();
+        return null;
+    }
+
+    /// <summary>The Devices page's pick and slot toggle, twice, then Driven
+    /// by's X and the same route put back. Each step prints the device's
+    /// slots as PadForge's list and the row hold them, the port's plugs, and
+    /// Share as the slot's PadSetting, mapping set and grid hold it. Holds
+    /// when each step leaves the device on or off the slot as asked, and
+    /// Share reads Button 11 in all three places after each step that puts
+    /// it back.</summary>
+    static bool AssignmentRows(BoxModel.BoxCore core, MainViewModel vm, int slot, Guid guid, CheckGadget gadget)
+    {
+        var row = vm.Devices.Devices.OfType<DeviceRowViewModel>().FirstOrDefault(r => r.InstanceGuid == guid);
+        if (row == null)
+        {
+            Console.WriteLine("ASSIGN the pad has no row WRONG");
+            return false;
+        }
+        vm.Devices.SetPicked(new[] { row });
+        Console.WriteLine("ASSIGN picked, the selected device is the pad: " + ReferenceEquals(vm.Devices.SelectedDevice, row));
+        ShareDump("before the toggles", vm, slot, guid);
+        bool ok = true;
+        foreach (var (step, on) in new[] { ("toggle off", false), ("toggle on", true), ("Driven by's X", false), ("route put back", true) })
+        {
+            if (step.StartsWith("toggle", StringComparison.Ordinal))
+            {
+                var cmd = vm.Devices.ToggleSlotCommand;
+                if (!cmd.CanExecute(slot))
+                {
+                    Console.WriteLine("ASSIGN " + step + ": the command cannot run WRONG");
+                    ok = false;
+                    continue;
+                }
+                cmd.Execute(slot);
+            }
+            else
+            {
+                bool took = core.Devices.SetDeviceSlotAssignment(guid, slot, on);
+                if (!took) Console.WriteLine("ASSIGN " + step + ": SetDeviceSlotAssignment answered false");
+            }
+            core.Pump(TimeSpan.FromSeconds(on ? 2 : 1));
+            var slots = SettingsManager.GetAssignedSlots(guid);
+            bool there = slots.Contains(slot);
+            var (setting, set, grid, loaded) = ShareOf(vm, slot, guid);
+            bool good = there == on && (!on || (setting == "Button 11" && set == "Button 11" && grid == "Button 11" && loaded));
+            ok &= good;
+            Console.WriteLine("ASSIGN " + step + ": slots [" + string.Join(",", slots) + "] row [" + string.Join(",", row.AssignedSlots)
+                + "] | share setting=[" + setting + "] set=[" + set + "] grid=[" + grid + "] loaded=" + loaded
+                + " | " + gadget.Summary() + (good ? "" : " WRONG") + " at " + Now());
+            ShareDump(step, vm, slot, guid);
+        }
+        return ok;
+    }
+
+    /// <summary>Share on the slot as each layer of PadForge holds it: every
+    /// ButtonShare row of the slot's mapping set with its layer name as
+    /// stored (null printed as null) and each source with its device, the
+    /// pad's active layer and selected device, the device's settings for the
+    /// slot with their PadSetting, and the grid's Share row.</summary>
+    static void ShareDump(string tag, MainViewModel vm, int slot, Guid guid)
+    {
+        static string Short(string g) => string.IsNullOrEmpty(g) ? "any" : g.Length > 8 ? g.Substring(0, 8) : g;
+        var rows = SettingsManager.SlotMappingSets?[slot]?.Rows;
+        string set = rows == null ? "no set" : string.Join(" ", rows.Where(r => r != null && r.Target == "ButtonShare")
+            .Select(r => "{layer " + (r.LayerMask == null ? "null" : "'" + r.LayerMask + "'") + " sources "
+                + string.Join("+", (r.Sources ?? new List<MappingSource>()).Select(s => (s?.Kind ?? "Direct") + ":" + s?.Descriptor
+                    + "@" + Short(s?.DeviceGuid))) + "}"));
+        var pad = vm.Pads[slot];
+        string settings = "";
+        lock (SettingsManager.UserSettings.SyncRoot)
+            foreach (var us in SettingsManager.UserSettings.Items)
+                if (us != null && us.MapTo == slot && us.InstanceGuid == guid)
+                {
+                    var ps = us.GetPadSetting();
+                    settings += ps == null ? "[no PadSetting, checksum " + us.PadSettingChecksum + "]"
+                        : "[A " + ps.ButtonA + " Share " + ps.ButtonShare + " checksum " + us.PadSettingChecksum + "]";
+                }
+        var item = pad.Mappings.FirstOrDefault(m => m?.TargetSettingName == "ButtonShare");
+        Console.WriteLine("SHAREDUMP " + tag + ": set " + set + " | active layer "
+            + (pad.ActiveLayerMask == null ? "null" : "'" + pad.ActiveLayerMask + "'")
+            + " selected " + (pad.SelectedMappedDevice == null ? "none" : pad.SelectedMappedDevice.InstanceGuid == guid ? "the pad" : "another")
+            + " | settings " + (settings.Length == 0 ? "none" : settings)
+            + " | grid " + (item == null ? "no Share row" : "[" + item.SourceDescriptor + "] exists " + item.PrimarySourceExists
+                + " device " + Short(item.PrimarySourceDeviceGuid))
+            + " | stale " + InputService.VmMappingsStale + " at " + Now());
+    }
+
+    /// <summary>Share for the pad on the slot: the slot's PadSetting, its
+    /// mapping set's Base row and the pad page's grid.</summary>
+    static (string Setting, string Set, string Grid, bool Loaded) ShareOf(MainViewModel vm, int slot, Guid guid)
+    {
+        string setting = PadSettingOf(slot, guid)?.ButtonShare ?? "";
+        var row = SettingsManager.SlotMappingSets?[slot]?.Rows?.FirstOrDefault(r => r != null
+            && r.Target == "ButtonShare" && (r.LayerMask ?? "Base") == "Base");
+        string set = row?.Sources?.FirstOrDefault()?.Descriptor ?? "";
+        var padVm = vm.Pads[slot];
+        string grid = padVm.Mappings.FirstOrDefault(m => m?.TargetSettingName == "ButtonShare")?.SourceDescriptor ?? "";
+        return (setting, set, grid, padVm.MappingsViewLoaded);
+    }
+
+    /// <summary>What the saved settings gave each slot that has a device:
+    /// its preset, the left stick item's dead zone and the PadSetting's
+    /// (--keep --readback).</summary>
+    static void ReadBack(MainViewModel vm)
+    {
+        for (int i = 0; i < vm.Pads.Count; i++)
+        {
+            var devices = new List<UserSetting>();
+            lock (SettingsManager.UserSettings.SyncRoot)
+                foreach (var us in SettingsManager.UserSettings.Items)
+                    if (us != null && us.MapTo == i) devices.Add(us);
+            if (devices.Count == 0) continue;
+            var stick = vm.Pads[i].StickConfigs.FirstOrDefault();
+            Console.WriteLine("READBACK pad " + i + " profile " + vm.Pads[i].ProfileId + " devices " + devices.Count
+                + " | item dead zone " + stick?.DeadZoneBoth + " X " + stick?.DeadZoneX + " Y " + stick?.DeadZoneY
+                + " | PadSetting X " + string.Join(",", devices.Select(us => us.GetPadSetting()?.LeftThumbDeadZoneX ?? "none")) + " at " + Now());
+        }
+    }
+
     /// <summary>A second Xbox slot for the same pad is refused by
     /// HIDMaestro's ports-full exception, since the box has one port, and
     /// nothing more is plugged in. Returns 0 when it is, else 5.</summary>
@@ -445,9 +675,15 @@ static class CoreCheck
         }
     }
 
-    static int Finish(int code, InputService input = null)
+    static int Finish(int code, BoxModel.BoxCore core = null)
     {
-        if (input != null) Step("InputService.Stop", input.Stop);
+        if (core != null && s_close)
+        {
+            var failed = core.Close(TimeSpan.FromSeconds(60));
+            Console.WriteLine("STEP MainWindow's close " + (failed == null ? "ok" : "failed: " + failed.GetType().FullName + ": " + failed.Message)
+                + " at " + Now());
+        }
+        else if (core != null) Step("InputService.Stop", core.Input.Stop);
         if (s_bridge != null)
         {
             // The engine's stop disposes the controllers, and each port's
@@ -481,6 +717,51 @@ sealed class CheckGadget : BoxModel.IBoxGadget
     public string LastProfile;
     /// <summary>The last input read's verdict: A seen down and up.</summary>
     public volatile bool InputOk;
+    /// <summary>Set by the page's rows: after its first read, each import
+    /// of the Xbox 360 form keeps reading its reports and keeps each one's
+    /// left stick X with its time (Stick), until the box ends the
+    /// connection.</summary>
+    public volatile bool ReadOn;
+    readonly List<(long At, short X)> _stick = new();
+
+    /// <summary>The left stick X readings between two Stopwatch timestamps:
+    /// how many, how many read zero, the smallest and the largest, and the
+    /// share of the time the stick read zero. The box's port answers a read
+    /// only when the report changes, so a reading holds until the next one,
+    /// and the reading before the window holds at its start.</summary>
+    public (int Count, int Zeros, int Min, int Max, double Fraction) Stick(long from, long to)
+    {
+        int count = 0, zeros = 0, min = int.MaxValue, max = int.MinValue;
+        long zeroTime = 0, time = 0;
+        short? held = null;
+        long heldAt = from;
+        lock (_stick)
+            foreach (var (at, x) in _stick)
+            {
+                if (at > to) break;
+                if (at < from)
+                {
+                    held = x;
+                    continue;
+                }
+                if (held.HasValue)
+                {
+                    time += at - heldAt;
+                    if (held.Value == 0) zeroTime += at - heldAt;
+                }
+                held = x;
+                heldAt = at;
+                count++;
+                if (x == 0) zeros++;
+                min = Math.Min(min, x);
+                max = Math.Max(max, x);
+            }
+        if (!held.HasValue) return (0, 0, 0, 0, 0);
+        time += to - heldAt;
+        if (held.Value == 0) zeroTime += to - heldAt;
+        if (count == 0) min = max = held.Value;
+        return (count, zeros, min, max, time == 0 ? 0 : (double)zeroTime / time);
+    }
 
     public int Ports => 1;
 
@@ -550,7 +831,11 @@ sealed class CheckGadget : BoxModel.IBoxGadget
             Console.WriteLine("DESCRIPTOR port " + port + " command " + dd.Command + " status " + dd.Status + " length " + desc.Length
                 + (desc.Length >= 12 ? " type " + desc[1] + " " + BinaryPrimitives.ReadUInt16LittleEndian(desc.AsSpan(8)).ToString("x4") + ":"
                     + BinaryPrimitives.ReadUInt16LittleEndian(desc.AsSpan(10)).ToString("x4") : "") + " at " + CoreCheck.Now());
-            if (kind == "XusbFunction") ReadInput(s, devid, ref seq, port);
+            if (kind == "XusbFunction")
+            {
+                var (ep, size, interval) = ReadInput(s, devid, ref seq, port);
+                if (ep >= 0 && ReadOn) ReadStick(s, devid, ref seq, ep, size, interval);
+            }
             var hold = new byte[512];
             while (s.Receive(hold) > 0) { }
             Console.WriteLine("GADGET port " + port + " connection ended after " + clock.Elapsed.TotalSeconds.ToString("F1") + " s at " + CoreCheck.Now());
@@ -572,10 +857,11 @@ sealed class CheckGadget : BoxModel.IBoxGadget
     /// presses A every other half second, so 4 s of reports must show A
     /// both down and up. Other reports on the endpoint are counted and shown
     /// apart.</summary>
-    void ReadInput(Socket s, uint devid, ref uint seq, int port)
+    (int Ep, int Size, int Interval) ReadInput(Socket s, uint devid, ref uint seq, int port)
     {
         bool ok = false;
         string line;
+        int ep = -1, size = 0, interval = 0;
         try
         {
             var head = Transfer(s, devid, ref seq, 0, true, new byte[] { 0x80, 0x06, 0x00, 0x02, 0x00, 0x00, 0x09, 0x00 }, 9, 0).Data;
@@ -583,7 +869,6 @@ sealed class CheckGadget : BoxModel.IBoxGadget
             var config = total >= 9
                 ? Transfer(s, devid, ref seq, 0, true, new byte[] { 0x80, 0x06, 0x00, 0x02, 0x00, 0x00, (byte)total, (byte)(total >> 8) }, total, 0).Data
                 : Array.Empty<byte>();
-            int ep = -1, size = 0, interval = 0;
             for (int i = 0; i + 6 < config.Length && config[i] >= 2; i += config[i])
                 if (config[i + 1] == 5 && (config[i + 2] & 0x80) != 0 && (config[i + 3] & 3) == 3)
                 {
@@ -642,6 +927,30 @@ sealed class CheckGadget : BoxModel.IBoxGadget
         InputOk = ok;
         Interlocked.Increment(ref Inputs);
         Console.WriteLine("INPUT port " + port + " " + line + (ok ? "" : " WRONG") + " at " + CoreCheck.Now());
+        return (ep, size, interval);
+    }
+
+    /// <summary>Reads the Xbox 360 form's reports until the box ends the
+    /// connection, keeping each one's left stick X, a little-endian int16
+    /// at offset 6 of the 20-byte report (xpad.c 966-967,
+    /// xpad360_process_packet).</summary>
+    void ReadStick(Socket s, uint devid, ref uint seq, int ep, int size, int interval)
+    {
+        try
+        {
+            while (true)
+            {
+                var r = Transfer(s, devid, ref seq, ep, true, null, size, interval);
+                var d = r.Data;
+                if (r.Status != 0 || d.Length < 8 || d[0] != 0x00 || d[1] != 0x14) continue;
+                short x = BinaryPrimitives.ReadInt16LittleEndian(d.AsSpan(6));
+                lock (_stick) _stick.Add((Stopwatch.GetTimestamp(), x));
+            }
+        }
+        catch (Exception)
+        {
+            // The box ended the connection.
+        }
     }
 
     readonly record struct Ret(uint Command, int Status, byte[] Data);
