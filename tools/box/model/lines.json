@@ -890,5 +890,92 @@
   },
   "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
   "suffix": "    }\n}"
+ },
+ {
+  "name": "InputManager.FindFirstDeviceByInstanceGuid.cs",
+  "source": "PadForge.App/Common/Input/InputManager.Step1.UpdateDevices.cs",
+  "first": 1147,
+  "last": 1167,
+  "check": {
+   "1147": "/// <summary>",
+   "1153": "private UserDevice FindFirstDeviceByInstanceGuid(Guid instanceGuid)",
+   "1158": "lock (SettingsManager.UserDevices.SyncRoot)",
+   "1167": "}"
+  },
+  "prefix": "using PadForge.Engine;\nusing PadForge.Engine.Data;\nnamespace PadForge.Common.Input\n{\n    public partial class InputManager\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "InputManager.LayerExitCommits.cs",
+  "source": "PadForge.App/Common/Input/InputManager.MenuRuntime.cs",
+  "first": 405,
+  "last": 524,
+  "check": {
+   "405": "/// <summary>One live commit a menu made when its layer ended.</summary>",
+   "432": "private static void ClearLayerExitCommits()",
+   "474": "internal static string LayerExitCommitLayer(int slot, int menuId, int itemIndex, long nowMs)",
+   "490": "internal static bool HasLayerExitCommit(int slot, long nowMs)",
+   "505": "internal static int LayerExitCommitLayers(int slot, string except, long nowMs, ref string[] layers)",
+   "521": "layers[n++] = c.Layer;",
+   "523": "return n;",
+   "524": "}"
+  },
+  "prefix": "using PadForge.Engine;\nusing PadForge.Engine.Common.Mapping;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.Menus;\nnamespace PadForge.Common.Input\n{\n    public partial class InputManager\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "InputManager.ErrorReports.cs",
+  "source": "PadForge.App/Common/Input/InputManager.cs",
+  "first": 4858,
+  "last": 4889,
+  "check": {
+   "4861": "private void RaiseDeviceError(string logLine, Exception ex)",
+   "4867": "private void RaiseSlotError(int padIndex, string logLine, Exception ex)",
+   "4873": "private void RaiseEngineError(string logLine, Exception ex)",
+   "4881": "private void RaiseError(string message, string logLine, Exception ex)",
+   "4887": "PadForge.Engine.SdlDiagLog.WriteLine($\"ERROR {logLine}: {ex}\");",
+   "4888": "ErrorOccurred?.Invoke(this, new InputExceptionEventArgs(message, ex));",
+   "4889": "}"
+  },
+  "prefix": "namespace PadForge.Common.Input\n{\n    public partial class InputManager\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "InputManager.ErrorOccurred.cs",
+  "source": "PadForge.App/Common/Input/InputManager.cs",
+  "first": 993,
+  "last": 996,
+  "check": {
+   "993": "/// <summary>",
+   "996": "public event EventHandler<InputExceptionEventArgs> ErrorOccurred;"
+  },
+  "prefix": "namespace PadForge.Common.Input\n{\n    public partial class InputManager\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "InputManager.SlotLabel.cs",
+  "source": "PadForge.App/Common/Input/InputManager.Step5.VirtualDevices.cs",
+  "first": 3225,
+  "last": 3238,
+  "check": {
+   "3231": "private static string SlotLabel(int padIndex)",
+   "3234": "private static int ShownSlotNumber(int padIndex)",
+   "3238": "}"
+  },
+  "prefix": "using PadForge.Resources.Strings;\nnamespace PadForge.Common.Input\n{\n    public partial class InputManager\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "InputManager.SlotCarriesTouchpad.cs",
+  "source": "PadForge.App/Common/Input/InputManager.cs",
+  "first": 328,
+  "last": 336,
+  "check": {
+   "328": "/// <summary>True when the slot's virtual controller has a touch",
+   "332": "internal bool SlotCarriesTouchpad(int slot)",
+   "336": "&& Models2D.NintendoPreviewMap.UsesValveRoles(SlotProfileIds[slot]));"
+  },
+  "prefix": "using PadForge.Engine;\nnamespace PadForge.Common.Input\n{\n    public partial class InputManager\n    {",
+  "suffix": "    }\n}"
  }
 ]

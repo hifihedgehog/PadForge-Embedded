@@ -1,10 +1,15 @@
 // Members of PadForge's InputManager that the compiled files name but whose
 // own files are not in the closure. Data members are declared as PadForge
-// declares them, with the file and line. A method the model must never
-// reach throws NotSupportedException, so a page message or a pass that
-// reaches one fails, and the model logs it. The persona notes
-// (HMaestroVirtualController.Connect, lines 525-535) record nothing: the
-// model makes no virtual controller.
+// declares them, with the file and line, and methods with a body worth
+// keeping are copied from PadForge by line range (lines.json). A method
+// the model must never reach throws NotSupportedException, so a page
+// message or a pass that reaches one fails, and the model logs it.
+//
+// The methods here that a pass of Step 3 reaches are the read gate's late
+// check and the quiet-slot skip, each written as PadForge runs it when that
+// feature has nothing to do. The persona notes
+// (HMaestroVirtualController.Connect, lines 525-535) keep nothing, since
+// the box has no host controller of usbip-win2's to watch.
 using System;
 using PadForge.Engine;
 using PadForge.Engine.Data;
@@ -24,6 +29,21 @@ namespace PadForge.Common.Input
         private UserSetting[] _settingSnapshotBuffer = new UserSetting[16];
         /// <summary>InputManager.cs line 286.</summary>
         private UserSetting[] _padIndexBuffer = new UserSetting[64];
+        /// <summary>InputManager.cs line 293.</summary>
+        public Gamepad[] CombinedOutputStates { get; } = new Gamepad[MaxPads];
+        /// <summary>InputManager.cs line 299.</summary>
+        public RawHidState[] CombinedRawHidStates { get; } = new RawHidState[MaxPads];
+        /// <summary>InputManager.cs line 305.</summary>
+        public MidiRawState[] CombinedMidiRawStates { get; } = new MidiRawState[MaxPads];
+        /// <summary>InputManager.cs line 311.</summary>
+        public KbmRawState[] CombinedKbmRawStates { get; } = new KbmRawState[MaxPads];
+        /// <summary>InputManager.cs line 312.</summary>
+        public VrRawState[] CombinedVrRawStates { get; } = new VrRawState[MaxPads];
+        /// <summary>InputManager.cs line 318.</summary>
+        public TouchpadState[] CombinedTouchpadStates { get; } = new TouchpadState[MaxPads];
+        /// <summary>InputManager.cs line 326.</summary>
+        public bool[] SlotRawTouchpadClick { get; } = new bool[MaxPads];
+        // SlotCarriesTouchpad (lines 328-336) is copied (lines.json).
         /// <summary>InputManager.cs lines 564-565.</summary>
         public MacroRumbleOverride[] MacroRumbleOverrides { get; }
             = InitMacroRumbleOverrides();
@@ -43,15 +63,12 @@ namespace PadForge.Common.Input
         internal MotionSnapshot[] DsuMotionSnapshots { get; } = new MotionSnapshot[DsuMotionServer.MaxSlots];
         /// <summary>InputManager.cs line 891.</summary>
         public Guid[] TestRumbleTargetGuid { get; } = new Guid[MaxPads];
-        /// <summary>InputManager.cs line 326.</summary>
-        public bool[] SlotRawTouchpadClick { get; } = new bool[MaxPads];
-        /// <summary>InputManager.cs line 332.</summary>
-        internal bool SlotCarriesTouchpad(int slot) => throw Out("InputManager.SlotCarriesTouchpad");
-        /// <summary>InputManager.cs line 4861.</summary>
-        private void RaiseDeviceError(string logLine, Exception ex) => throw Out("InputManager.RaiseDeviceError");
+        // ErrorOccurred (lines 993-996) and the error reports RaiseDeviceError,
+        // RaiseSlotError, RaiseEngineError and RaiseError (lines 4858-4889)
+        // are copied (lines.json).
 
         // ── InputManager.Step1.UpdateDevices.cs ──
-        private UserDevice FindFirstDeviceByInstanceGuid(Guid instanceGuid) => throw Out("InputManager.FindFirstDeviceByInstanceGuid");
+        // FindFirstDeviceByInstanceGuid (lines 1147-1167) is copied (lines.json).
         private void NeutralizeOutputStates(UserSetting us) => throw Out("InputManager.NeutralizeOutputStates");
 
         // ── InputManager.Step1.UsbipVhciGuard.cs ──
@@ -66,14 +83,25 @@ namespace PadForge.Common.Input
         internal static void NotePersonaRetired(object owner) { }
 
         // ── InputManager.ReadGate.cs ──
-        private void CheckReadGateLate() => throw Out("InputManager.CheckReadGateLate");
+        /// <summary>ReadGate.cs line 570. It returns at once while the read
+        /// gate has no device's reads paused (line 572, LateCheckIdle at
+        /// line 480). Only Step 2's gate pauses a read, and the box runs no
+        /// Step 2 gate, so no read is ever paused.</summary>
+        private void CheckReadGateLate() { }
 
         // ── InputManager.SlotQuiet.cs ──
         /// <summary>SlotQuiet.cs line 138.</summary>
         private readonly bool[] _slotSkip = new bool[MaxPads];
         private bool SlotShadow => throw Out("InputManager.SlotShadow");
-        private void PrepareSlotSkips(int settingsCount) => throw Out("InputManager.PrepareSlotSkips");
-        private void FinishSlotSkips(int settingsCount) => throw Out("InputManager.FinishSlotSkips");
+        /// <summary>SlotQuiet.cs lines 462-471 with the skip off
+        /// (PADFORGE_POLL_QUIET=0, line 49, so SlotQuietActs returns false
+        /// at line 153): every slot's flag is cleared and no slot state is
+        /// made. Step 3 then runs every slot's rows, and the other
+        /// quiet-slot members are never reached.</summary>
+        private void PrepareSlotSkips(int settingsCount) => Array.Clear(_slotSkip);
+        /// <summary>SlotQuiet.cs lines 548-553: with no slot state made,
+        /// every slot is passed over.</summary>
+        private void FinishSlotSkips(int settingsCount) { }
         private void KeepForShadow(UserSetting us) => throw Out("InputManager.KeepForShadow");
         private bool StillSkips(UserSetting us) => throw Out("InputManager.StillSkips");
 
@@ -90,6 +118,7 @@ namespace PadForge.Common.Input
         internal MidiSlotConfig[] _midiConfigs = new MidiSlotConfig[MaxPads];
         /// <summary>Step5 line 792.</summary>
         internal KbmSlotConfig[] _kbmConfigs = new KbmSlotConfig[MaxPads];
+        // SlotLabel and ShownSlotNumber (lines 3225-3238) are copied (lines.json).
 
         // ── InputManager.Step4b.EvaluateMacros.cs ──
         /// <summary>Step4b line 241.</summary>
@@ -129,9 +158,7 @@ namespace PadForge.Common.Input
         internal static void AccumulateMouseScrollHInput(int amount, OutputCause cause) => throw Out("InputManager.AccumulateMouseScrollHInput");
 
         // ── InputManager.MenuRuntime.cs ──
-        private static void ClearLayerExitCommits() => throw Out("InputManager.ClearLayerExitCommits");
-        internal static string LayerExitCommitLayer(int slot, int menuId, int itemIndex, long nowMs) => throw Out("InputManager.LayerExitCommitLayer");
-        internal static bool HasLayerExitCommit(int slot, long nowMs) => throw Out("InputManager.HasLayerExitCommit");
-        internal static int LayerExitCommitLayers(int slot, string except, long nowMs, ref string[] layers) => throw Out("InputManager.LayerExitCommitLayers");
+        // The layer-exit commit record and its readers (lines 405-524) are
+        // copied (lines.json).
     }
 }

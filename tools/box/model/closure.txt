@@ -5,6 +5,9 @@
 PadForge.App/Common/SettingsManager.cs
 PadForge.App/Common/Input/InputManager.Step3.UpdateOutputStates.cs
 PadForge.App/Common/Input/InputManager.Step3.MappingSetEval.cs
+PadForge.App/Common/Input/InputManager.Step4.CombineOutputStates.cs
+PadForge.App/Common/Input/VoicePulse.cs
+PadForge.App/Common/Input/InputExceptionEventArgs.cs
 PadForge.App/Common/Input/HMaestroVirtualController.cs
 PadForge.App/Common/Input/HMaestroSubmitLane.cs
 PadForge.App/Common/Input/HMaestroProfileCatalog.cs

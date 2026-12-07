@@ -231,8 +231,8 @@ public sealed class Host
         s.Detached = true;
         if (_sessions.Remove(s) && s.Connection is { } c)
             _log(string.Format(CultureInfo.InvariantCulture,
-                "model: page {0} closed after {1} messages, {2:N0} characters; {3} changes the page held "
-                + "not sent; {4} sweeps forgot {5} objects in {6:F1} ms",
+                "model: page {0} closed after {1} messages, {2:N0} characters. {3} changes the page already held "
+                + "were not sent. {4} sweeps forgot {5} objects in {6:F1} ms",
                 s.Number, s.Messages, s.Chars, c.SkippedUnchanged, c.Sweeps, c.Forgotten, c.SweepMs));
         s.Connection?.Dispose();
     }
@@ -243,7 +243,7 @@ public sealed class Host
         {
             var s = _sessions[i];
             if (!s.FellBehind) continue;
-            _log($"model: page {s.Number} fell behind; its connection is closed");
+            _log($"model: page {s.Number} fell behind. Its connection is closed");
             Detach(s);
         }
     }
@@ -252,14 +252,14 @@ public sealed class Host
     {
         double seconds = Stopwatch.GetElapsedTime(_statsAt).TotalSeconds;
         string line = string.Format(CultureInfo.InvariantCulture,
-            "{0} passes with a page open in {1:F1} s, {2:F3} ms a pass on average, {3:F3} ms at most; "
-            + "{4} page messages applied, {5:F3} ms on average, {6:F3} ms at most; {7} pages open",
+            "{0} passes with a page open in {1:F1} s, {2:F3} ms a pass on average, {3:F3} ms at most. "
+            + "{4} page messages applied, {5:F3} ms on average, {6:F3} ms at most. {7} pages open",
             _passes, seconds, _passes > 0 ? _passMs / _passes : 0, _passMaxMs,
             _applied, _applied > 0 ? _applyMs / _applied : 0, _applyMaxMs, _sessions.Count);
         int gen0 = GC.CollectionCount(0), gen1 = GC.CollectionCount(1), gen2 = GC.CollectionCount(2);
         var paused = GC.GetTotalPauseDuration();
         line += string.Format(CultureInfo.InvariantCulture,
-            "; the process collected {0} times in generation 0, {1} in 1 and {2} in 2, paused {3:F1} ms",
+            ". The process collected {0} times in generation 0, {1} in 1 and {2} in 2, paused {3:F1} ms",
             gen0 - _gen0, gen1 - _gen1, gen2 - _gen2, (paused - _paused).TotalMilliseconds);
         (_gen0, _gen1, _gen2, _paused) = (gen0, gen1, gen2, paused);
         _passes = _applied = 0;
