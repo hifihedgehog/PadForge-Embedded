@@ -1,0 +1,146 @@
+/* The Custom formula editor (pages/pad-formula.js): PadForge's
+   FormulaEditor (Views/PadPage.xaml 1776-2071, bb59658c8). Colors, corners
+   and type come from shell/shell.css and the shared controls. */
+
+/* The Grid (1783-1794): a name column as wide as its widest name and 108
+   at the least, the rest for the box, the check, the chips and the
+   recipes. 2 over it and 4 under it. */
+.pf-formula {
+    display: grid;
+    grid-template-columns: minmax(108px, max-content) minmax(0, 1fr);
+    margin: 2px 0 4px;
+}
+
+/* LineLabel (PadPage.xaml 684-689): 13 in the secondary color, centered on
+   its line, 10 before what follows. Insert and Starter Recipes stand at the
+   top of theirs, 12 and 10 down (1828, 1998). */
+.pf-formula .pf-label {
+    grid-column: 1;
+    align-self: center;
+    margin-right: 10px;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+    line-height: normal;
+    white-space: nowrap;
+}
+.pf-formula .pf-name { grid-row: 1; }
+.pf-formula .pf-insert { grid-row: 3; align-self: start; margin-top: 12px; }
+.pf-formula .pf-recipes-label { grid-row: 4; align-self: start; margin-top: 10px; }
+
+/* The DockPanel (1796-1805): the box takes the line, and its reset stands
+   6 after it, centered on the box (App.xaml 754). */
+.pf-formula .pf-boxline {
+    grid-column: 2;
+    grid-row: 1;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+.pf-formula .pf-boxline > .quiet-reset { flex: none; margin-left: 6px; }
+
+/* The box (1798-1804): WPF-UI's TextBox (TextBox.xaml 25-120 at 4.3.0),
+   34 tall at the least with 8 by 4 inside, its text 14 in tabular figures,
+   centered on its height. The field fill inside the elevation line, with
+   corners of the control radius and its text in the text control's color.
+   Under the pointer it lifts, and focused it takes the focused fill and a
+   line 2 tall in the accent along its foot (SystemAccentColorPrimary,
+   ember, EmberTheme.cs 105). WPF's text view stands 2 inside the padding
+   on each side, room for the bidi caret (TextBoxView.cs 35-36,
+   CaretElement.cs 1170), so the text starts 8 + 2 in. The line of 1 is a
+   hairline (web/README.md). The foot of 2 is a second Border laid over
+   the line's foot (TextBox.xaml 84-98), and WPF rounds both to whole
+   device pixels (Border.cs 259-263 and 410-412, UIElement.cs 1079-1101).
+   Here the border's own foot takes the accent and a shadow inside it
+   adds the rest of the 2. This is the page's copy of the TextBox until
+   the shared one lands. */
+.pf-formula .pf-box {
+    flex: 1 1 auto;
+    min-width: 0;
+    box-sizing: border-box;
+    min-height: 34px;
+    margin: 0;
+    padding: 4px 10px;
+    border: var(--Hairline) solid var(--TextControlElevationBorderBrush);
+    border-radius: var(--ControlCornerRadius);
+    background: var(--TextControlBackground);
+    color: var(--TextControlForeground, #FFFFFF);
+    caret-color: var(--TextControlForeground, #FFFFFF);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+    line-height: normal;
+}
+.pf-formula .pf-box:hover:not(:focus) { background: var(--TextControlBackgroundPointerOver); }
+.pf-formula .pf-box:focus {
+    border-bottom-color: var(--TextControlFocusedBorderBrush, var(--EmberBrush));
+    background: var(--TextControlBackgroundFocused);
+    box-shadow: inset 0 calc(var(--Hairline) - 2px) 0 var(--TextControlFocusedBorderBrush, var(--EmberBrush));
+}
+
+/* The keyboard's ring (EmberFocusVisual, App.xaml 1537-1553), which
+   WPF-UI's TextBox takes (TextBox.xaml 27), draws only when the keyboard
+   brought the focus to the box. A browser takes :focus-visible on every
+   focus of a text field, so the page's ring (shell.css, :focus-visible)
+   comes off the box, and the box's script marks a keyboard focus, which
+   draws the same ring. */
+.pf-formula .pf-box:focus-visible { outline: none; }
+.pf-formula .pf-box.kb:focus { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 2px; }
+
+/* The check (1806-1827): 12, 4 under the box, wrapped, in the secondary
+   color. A warning takes the caution color and an error the critical one.
+   The error's trigger comes after the warning's, so an error wins
+   (1818-1823). */
+.pf-formula .pf-status {
+    grid-column: 2;
+    grid-row: 2;
+    min-width: 0;
+    margin-top: 4px;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 12px;
+    line-height: normal;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+}
+.pf-formula .pf-status.warning { color: var(--SystemFillColorCautionBrush, var(--SystemFillColorCaution)); }
+.pf-formula .pf-status.invalid { color: var(--SystemFillColorCriticalBrush, var(--SystemFillColorCritical)); }
+
+/* The chips' WrapPanel (1830): 8 over it and 4 under it. */
+.pf-formula .pf-chips {
+    grid-column: 2;
+    grid-row: 3;
+    display: flex;
+    flex-wrap: wrap;
+    min-width: 0;
+    margin: 8px 0 4px;
+}
+
+/* FormulaChipStyle (1832-1847) on PadForge's plain Button (App.xaml
+   326-329): 6 by 2 inside, 28 wide at the least, its words 12 in tabular
+   figures, 3 after it and 3 under it. */
+.pf-formula .pf-chip {
+    min-width: 28px;
+    margin: 0 3px 3px 0;
+    padding: 2px 6px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* The Border 6 wide between two groups (1908, 1924, 1934, 1948, 1960). */
+.pf-formula .pf-gap { flex: none; width: 6px; }
+
+/* The recipes' WrapPanel (2000): 6 over it. */
+.pf-formula .pf-recipes {
+    grid-column: 2;
+    grid-row: 4;
+    display: flex;
+    flex-wrap: wrap;
+    min-width: 0;
+    margin-top: 6px;
+}
+
+/* FormulaPresetStyle (2002-2006) on the plain Button: 8 by 3 inside, its
+   words 12, 4 after it and 3 under it. */
+.pf-formula .pf-recipe {
+    margin: 0 4px 3px 0;
+    padding: 3px 8px;
+    font-size: 12px;
+}
