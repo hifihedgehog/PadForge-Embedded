@@ -10,8 +10,8 @@
 // PadForge's Step 5 presents the slot's controller through the box's port
 // (model/shims/BoundaryHidMaestro.cs): a stand-in for the gadget bridge
 // imports it and reads its device descriptor, two profile changes each plug
-// the old device out and the new one in, and a second Xbox slot is refused
-// by the full port.
+// the old device out and the new one in, the Xbox 360 form's reports follow
+// the fixture's A, and a second Xbox slot is refused by the full port.
 //
 // Every exception thrown, caught or not, is printed once for each type and
 // first PadForge frame. Every native library PadForge's assemblies ask for
@@ -208,9 +208,11 @@ static class CoreCheck
 
     /// <summary>PadForge's Step 5 on the box's port. The slot's controller
     /// is plugged in and imported, each of two profile changes plugs the old
-    /// device out and the new one in, and a second Xbox slot for the same pad
-    /// is refused by HIDMaestro's ports-full exception, since the box has
-    /// one port. Returns 0 when all of it holds, else 5.</summary>
+    /// device out and the new one in, the Xbox 360 form's reports show A down
+    /// and up as the fixture presses it (CheckGadget.ReadInput), and a second
+    /// Xbox slot for the same pad is refused by HIDMaestro's ports-full
+    /// exception, since the box has one port. Returns 0 when all of it holds,
+    /// else 5.</summary>
     static int CheckStep5(PadForge.MainWindowServices host, MainViewModel vm, Dispatcher dispatcher, AutoResetEvent wake,
         CheckGadget gadget, int slot, Guid guid)
     {
@@ -223,11 +225,16 @@ static class CoreCheck
         }
         foreach (string id in new[] { "xbox-360-wired", "xbox-series-xs" })
         {
-            int plugs = gadget.Plugs, unplugs = gadget.Unplugs, descriptors = gadget.Descriptors;
+            int plugs = gadget.Plugs, unplugs = gadget.Unplugs, descriptors = gadget.Descriptors, inputs = gadget.Inputs;
             vm.Pads[slot].ProfileId = id;
             Pump(dispatcher, wake, TimeSpan.FromSeconds(20), () => gadget.Descriptors > descriptors);
             bool ok = gadget.Unplugs == unplugs + 1 && gadget.Plugs == plugs + 1 && gadget.Descriptors == descriptors + 1
                 && gadget.LastProfile == id && gadget.Events.EndsWith("UP", StringComparison.Ordinal);
+            if (ok && id == "xbox-360-wired")
+            {
+                Pump(dispatcher, wake, TimeSpan.FromSeconds(10), () => gadget.Inputs > inputs);
+                ok = gadget.Inputs > inputs && gadget.InputOk;
+            }
             Console.WriteLine("STEP5 change to " + id + " " + gadget.Summary() + (ok ? "" : " WRONG") + " at " + Now());
             if (!ok) return 5;
         }
@@ -410,14 +417,18 @@ static class CoreCheck
 /// (tools/usb-gadget/usbip-gadget.c), on one port. On a plug it connects to
 /// the device's socket, imports bus id 1-1 and reads the device descriptor,
 /// as the bridge does before it takes the board's USB controller
-/// (import_device and read_descriptors, usbip-gadget.c 456-497 and 555-569),
-/// then holds the connection until the box ends it.</summary>
+/// (import_device and read_descriptors, usbip-gadget.c 456-497 and 555-569).
+/// It reads an XUSB function's reports as the computer would once it has
+/// configured the device (ReadInput), then holds the connection until the
+/// box ends it.</summary>
 sealed class CheckGadget : BoxModel.IBoxGadget
 {
     readonly object _lock = new();
     readonly StringBuilder _events = new();
-    public int Plugs, Unplugs, Imports, Descriptors;
+    public int Plugs, Unplugs, Imports, Descriptors, Inputs;
     public string LastProfile;
+    /// <summary>The last input read's verdict: A seen down and up.</summary>
+    public volatile bool InputOk;
 
     public int Ports => 1;
 
@@ -436,7 +447,7 @@ sealed class CheckGadget : BoxModel.IBoxGadget
         }
         Interlocked.Increment(ref Plugs);
         Console.WriteLine("PLUG port " + port + " " + device + " at " + CoreCheck.Now());
-        new Thread(() => Import(port, socketPath)) { IsBackground = true, Name = "check-gadget" }.Start();
+        new Thread(() => Import(port, socketPath, device.Kind)) { IsBackground = true, Name = "check-gadget" }.Start();
     }
 
     public void Unplug(int port)
@@ -449,7 +460,7 @@ sealed class CheckGadget : BoxModel.IBoxGadget
     public string Summary() => "plugs " + Plugs + " unplugs " + Unplugs + " imports " + Imports
         + " descriptors " + Descriptors + " events " + Events;
 
-    void Import(int port, string path)
+    void Import(int port, string path, string kind)
     {
         var clock = Stopwatch.StartNew();
         try
@@ -479,31 +490,15 @@ sealed class CheckGadget : BoxModel.IBoxGadget
                 + BinaryPrimitives.ReadUInt16BigEndian(d[300..]).ToString("x4") + ":" + BinaryPrimitives.ReadUInt16BigEndian(d[302..]).ToString("x4")
                 + " speed " + BinaryPrimitives.ReadUInt32BigEndian(d[296..]) + " at " + CoreCheck.Now());
             // GET_DESCRIPTOR for the device descriptor, read_descriptors's
-            // first transfer: a CMD_SUBMIT on endpoint 0, laid out as
-            // submit lays it out (usbip-gadget.c 248-296).
-            var h = new byte[48];
-            BinaryPrimitives.WriteUInt32BigEndian(h, 1);
-            BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(4), 1);
-            BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(8), devid);
-            BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(12), 1);
-            BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(16), 0);
-            BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(20), 0x200);
-            BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(24), 18);
-            BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(28), 0);
-            BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(32), 0xffffffff);
-            BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(36), 0);
-            new byte[] { 0x80, 0x06, 0x00, 0x01, 0x00, 0x00, 0x12, 0x00 }.CopyTo(h, 40);
-            Send(s, h);
-            Read(s, h);
-            uint command = BinaryPrimitives.ReadUInt32BigEndian(h);
-            int st = (int)BinaryPrimitives.ReadUInt32BigEndian(h.AsSpan(20));
-            int actual = (int)BinaryPrimitives.ReadUInt32BigEndian(h.AsSpan(24));
-            var desc = new byte[Math.Clamp(actual, 0, 4096)];
-            Read(s, desc);
-            if (command == 3 && st == 0 && actual == 18 && desc[1] == 1) Interlocked.Increment(ref Descriptors);
-            Console.WriteLine("DESCRIPTOR port " + port + " command " + command + " status " + st + " length " + actual
+            // first transfer.
+            uint seq = 1;
+            var dd = Transfer(s, devid, ref seq, 0, true, new byte[] { 0x80, 0x06, 0x00, 0x01, 0x00, 0x00, 0x12, 0x00 }, 18, 0);
+            var desc = dd.Data;
+            if (dd.Command == 3 && dd.Status == 0 && desc.Length == 18 && desc[1] == 1) Interlocked.Increment(ref Descriptors);
+            Console.WriteLine("DESCRIPTOR port " + port + " command " + dd.Command + " status " + dd.Status + " length " + desc.Length
                 + (desc.Length >= 12 ? " type " + desc[1] + " " + BinaryPrimitives.ReadUInt16LittleEndian(desc.AsSpan(8)).ToString("x4") + ":"
                     + BinaryPrimitives.ReadUInt16LittleEndian(desc.AsSpan(10)).ToString("x4") : "") + " at " + CoreCheck.Now());
+            if (kind == "XusbFunction") ReadInput(s, devid, ref seq, port);
             var hold = new byte[512];
             while (s.Receive(hold) > 0) { }
             Console.WriteLine("GADGET port " + port + " connection ended after " + clock.Elapsed.TotalSeconds.ToString("F1") + " s at " + CoreCheck.Now());
@@ -513,6 +508,119 @@ sealed class CheckGadget : BoxModel.IBoxGadget
             Console.WriteLine("GADGET port " + port + " " + e.GetType().Name + ": " + e.Message + " after "
                 + clock.Elapsed.TotalSeconds.ToString("F1") + " s at " + CoreCheck.Now());
         }
+    }
+
+    /// <summary>The XUSB function's input as the computer reads it once it
+    /// has configured the device: SET_CONFIGURATION with the configuration
+    /// descriptor's value, then reads on the configuration's first interrupt
+    /// IN endpoint, as the computer's reads reach the device through the
+    /// bridge. The report is the wired XUSB report of HIDMaestro's catalog
+    /// (profiles/models/xusb-companion.json, function wired): report ID 0,
+    /// size 0x14, then the button word, whose bit 12 is A. The fixture
+    /// presses A every other half second, so 4 s of reports must show A
+    /// both down and up. Other reports on the endpoint are counted and shown
+    /// apart.</summary>
+    void ReadInput(Socket s, uint devid, ref uint seq, int port)
+    {
+        bool ok = false;
+        string line;
+        try
+        {
+            var head = Transfer(s, devid, ref seq, 0, true, new byte[] { 0x80, 0x06, 0x00, 0x02, 0x00, 0x00, 0x09, 0x00 }, 9, 0).Data;
+            int total = head.Length == 9 ? head[2] | head[3] << 8 : 0;
+            var config = total >= 9
+                ? Transfer(s, devid, ref seq, 0, true, new byte[] { 0x80, 0x06, 0x00, 0x02, 0x00, 0x00, (byte)total, (byte)(total >> 8) }, total, 0).Data
+                : Array.Empty<byte>();
+            int ep = -1, size = 0, interval = 0;
+            for (int i = 0; i + 6 < config.Length && config[i] >= 2; i += config[i])
+                if (config[i + 1] == 5 && (config[i + 2] & 0x80) != 0 && (config[i + 3] & 3) == 3)
+                {
+                    ep = config[i + 2] & 0x0F;
+                    size = config[i + 4] | config[i + 5] << 8;
+                    interval = config[i + 6];
+                    break;
+                }
+            if (ep < 0 || config.Length < 9)
+            {
+                line = "no interrupt IN endpoint in a configuration of " + config.Length + " bytes";
+            }
+            else
+            {
+                var set = Transfer(s, devid, ref seq, 0, false, new byte[] { 0x00, 0x09, config[5], 0x00, 0x00, 0x00, 0x00, 0x00 }, 0, 0);
+                int reports = 0, down = 0, up = 0, other = 0, failed = 0;
+                string first = null, firstOther = null;
+                s.ReceiveTimeout = 2000;
+                var clock = Stopwatch.StartNew();
+                try
+                {
+                    while (clock.ElapsedMilliseconds < 4000)
+                    {
+                        var r = Transfer(s, devid, ref seq, ep, true, null, size, interval);
+                        if (r.Status != 0 || r.Data.Length == 0) { failed++; continue; }
+                        var d = r.Data;
+                        reports++;
+                        if (d.Length >= 4 && d[0] == 0x00 && d[1] == 0x14)
+                        {
+                            first ??= Convert.ToHexString(d);
+                            if (((d[2] | d[3] << 8) & 0x1000) != 0) down++;
+                            else up++;
+                        }
+                        else
+                        {
+                            other++;
+                            firstOther ??= Convert.ToHexString(d);
+                        }
+                    }
+                }
+                catch (SocketException e) when (e.SocketErrorCode == SocketError.TimedOut)
+                {
+                    failed++;
+                }
+                s.ReceiveTimeout = 0;
+                ok = down > 0 && up > 0;
+                line = "SET_CONFIGURATION " + config[5] + " status " + set.Status + ", endpoint 0x8" + ep.ToString("x") + " size " + size
+                    + " interval " + interval + ": reports " + reports + ", A down " + down + ", A up " + up + ", other " + other
+                    + ", failed " + failed + ", first " + first + (firstOther != null ? ", first other " + firstOther : "");
+            }
+        }
+        catch (Exception e)
+        {
+            line = e.GetType().Name + ": " + e.Message;
+        }
+        InputOk = ok;
+        Interlocked.Increment(ref Inputs);
+        Console.WriteLine("INPUT port " + port + " " + line + (ok ? "" : " WRONG") + " at " + CoreCheck.Now());
+    }
+
+    readonly record struct Ret(uint Command, int Status, byte[] Data);
+
+    /// <summary>One CMD_SUBMIT laid out as submit lays it out
+    /// (usbip-gadget.c 248-296), with no OUT data, and its RET_SUBMIT: the
+    /// status at offset 20, the actual length at 24, then the IN
+    /// data.</summary>
+    static Ret Transfer(Socket s, uint devid, ref uint seq, int ep, bool deviceToHost, byte[] setup, int length, int interval)
+    {
+        var h = new byte[48];
+        BinaryPrimitives.WriteUInt32BigEndian(h, 1);
+        BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(4), seq++);
+        BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(8), devid);
+        BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(12), deviceToHost ? 1u : 0u);
+        BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(16), (uint)ep);
+        BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(20), deviceToHost ? 0x200u : 0u);
+        BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(24), (uint)length);
+        BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(28), 0);
+        BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(32), 0xffffffff);
+        BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(36), (uint)interval);
+        setup?.CopyTo(h, 40);
+        Send(s, h);
+        var r = new byte[48];
+        Read(s, r);
+        uint command = BinaryPrimitives.ReadUInt32BigEndian(r);
+        int status = (int)BinaryPrimitives.ReadUInt32BigEndian(r.AsSpan(20));
+        int actual = (int)BinaryPrimitives.ReadUInt32BigEndian(r.AsSpan(24));
+        var data = new byte[deviceToHost ? Math.Clamp(actual, 0, 4096) : 0];
+        Read(s, data);
+        return new Ret(command, status, data);
     }
 
     static void Send(Socket s, ReadOnlySpan<byte> b)

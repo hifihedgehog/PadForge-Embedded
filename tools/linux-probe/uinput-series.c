@@ -4,7 +4,9 @@
    for Share, and the same axis ranges. SDL builds its GUID from these, so it
    finds the same mapping it finds for the real pad. The real pad also lists
    force feedback, which this copy leaves out, so SDL reports no rumble on it.
-   Usage: uinput-series SECONDS [noshare]   (needs write access to /dev/uinput) */
+   Usage: uinput-series SECONDS [noshare] [pulse]   (needs write access to
+   /dev/uinput). With pulse, A (BTN_SOUTH) goes down for half a second and up
+   for half a second, over and over, from the pad's creation on. */
 #include <fcntl.h>
 #include <linux/uinput.h>
 #include <signal.h>
@@ -24,6 +26,17 @@ static void on_signal(int sig)
     stop = 1;
 }
 
+static void emit(int type, int code, int value)
+{
+    struct input_event e;
+    memset(&e, 0, sizeof e);
+    e.type = type;
+    e.code = code;
+    e.value = value;
+    if (write(fd, &e, sizeof e) < 0)
+        perror("write");
+}
+
 static void abs_axis(int code, int min, int max, int fuzz, int flat)
 {
     struct uinput_abs_setup a;
@@ -40,7 +53,13 @@ static void abs_axis(int code, int min, int max, int fuzz, int flat)
 int main(int argc, char **argv)
 {
     int seconds = argc > 1 ? atoi(argv[1]) : 30;
-    int share = !(argc > 2 && strcmp(argv[2], "noshare") == 0);
+    int share = 1, pulse = 0;
+    for (int i = 2; i < argc; i++) {
+        if (strcmp(argv[i], "noshare") == 0)
+            share = 0;
+        else if (strcmp(argv[i], "pulse") == 0)
+            pulse = 1;
+    }
     /* KEY bitmap 7cdb000000000000 0 8000000000 0 0: codes 304-305, 307-308,
        310-311 and 314-318, and 167 (KEY_RECORD). */
     static const int buttons[] = { BTN_SOUTH, BTN_EAST, BTN_NORTH, BTN_WEST, BTN_TL, BTN_TR,
@@ -82,10 +101,16 @@ int main(int argc, char **argv)
     signal(SIGINT, on_signal);
     struct timespec now;
     clock_gettime(CLOCK_REALTIME, &now);
-    printf("CREATED share=%d for %d s at %ld.%03ld\n", share, seconds, (long)now.tv_sec, now.tv_nsec / 1000000);
+    printf("CREATED share=%d pulse=%d for %d s at %ld.%03ld\n", share, pulse, seconds, (long)now.tv_sec,
+           now.tv_nsec / 1000000);
     fflush(stdout);
-    for (int i = 0; i < seconds * 10 && !stop; i++)
+    for (int i = 0; i < seconds * 10 && !stop; i++) {
+        if (pulse && i % 5 == 0) {
+            emit(EV_KEY, BTN_SOUTH, (i / 5) % 2 == 0);
+            emit(EV_SYN, SYN_REPORT, 0);
+        }
         usleep(100000);
+    }
     ioctl(fd, UI_DEV_DESTROY);
     close(fd);
     printf("DESTROYED\n");
