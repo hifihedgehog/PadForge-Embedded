@@ -4,120 +4,95 @@
     <meta charset="utf-8">
     <title>PadForge</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
     <link rel="icon" href="data:,">
-    <link rel="stylesheet" href="/css/padforge.css">
     <link rel="stylesheet" href="/css/layout_view.css">
-    <link rel="stylesheet" href="/app.css">
+    <link rel="stylesheet" href="/shell/shell.css">
+    <link rel="stylesheet" href="/controls/controls.css">
+    <link rel="stylesheet" href="/pages/home.css">
+    <link rel="stylesheet" href="/pages/devices.css">
+    <link rel="stylesheet" href="/pages/profiles.css">
+    <link rel="stylesheet" href="/pages/extras.css">
+    <link rel="stylesheet" href="/pages/settings.css">
+    <link rel="stylesheet" href="/pages/about.css">
+    <link rel="stylesheet" href="/pages/pad.css">
+    <link rel="stylesheet" href="/pages/pad-mappings.css">
+    <link rel="stylesheet" href="/pages/pad-sticks.css">
+    <link rel="stylesheet" href="/pages/pad-rumble.css">
+    <link rel="stylesheet" href="/pages/pad-motion.css">
+    <link rel="stylesheet" href="/pages/pad-lights.css">
+    <link rel="stylesheet" href="/pages/pad-macros.css">
 </head>
 <body>
-<header class="pf-bar">
-    <span class="pf-title">PadForge</span>
-    <span class="seg" role="group" aria-label="Drawing">
-        <button type="button" class="pf-chip" id="mode-2d">2D</button>
-        <button type="button" class="pf-chip" id="mode-3d">3D</button>
-    </span>
-    <button type="button" class="pf-chip" id="logs-button">Logs</button>
-    <span class="pf-status" id="link">Offline</span>
-</header>
-<div id="body">
-    <aside id="side">
-        <div class="side-head">
-            <input id="search" type="search" placeholder="Search identities" autocomplete="off" spellcheck="false" aria-label="Search identities">
-            <select id="kind" aria-label="Kind"><option value="">All kinds</option></select>
+<!-- PadForge's window (MainWindow.xaml, bb59658c8): the title bar over the
+     pane and the page area. shell/shell.js fills the controller's pill,
+     the engine's block and the pages. -->
+<div id="shell">
+    <header id="titlebar">
+        <div class="tb-warmth"></div>
+        <div class="tb-head">PadForge</div>
+        <div class="tb-center">
+            <button type="button" id="tb-search" class="tb-search" aria-keyshortcuts="Control+K">
+                <i data-ui="DecorativeStrokeIcon" data-icon="search" data-size="16" data-width="1.8"></i>
+                <span class="tb-search-text"></span>
+                <span class="key-chip" aria-hidden="true"></span>
+            </button>
         </div>
-        <div id="list" aria-label="Identities"></div>
-        <div class="side-foot"><span id="count"></span><a href="/notices.html" target="_blank" rel="noopener">Notices</a></div>
-    </aside>
-    <main id="main">
-        <section class="card" id="strip">
-            <div class="cell">
-                <div class="k">Host</div>
-                <div class="v"><span class="dot" id="host-dot"></span><span id="host-state">Off</span></div>
-                <div class="s" id="host-sub"></div>
+        <div class="tb-trail"></div>
+    </header>
+    <div id="frame">
+        <nav id="pane">
+            <div class="pane-list">
+                <a class="nav-item" href="#/home" data-page="home"><span class="pick-bar"></span><i data-ui="DecorativeStrokeIcon" data-icon="home"></i><span class="nav-text" data-word="Home_Title"></span></a>
+                <a class="nav-item" href="#/devices" data-page="devices"><span class="pick-bar"></span><i data-ui="DecorativeStrokeIcon" data-icon="devices"></i><span class="nav-text" data-word="Devices_Title"></span></a>
+                <a class="nav-item" href="#/profiles" data-page="profiles"><span class="pick-bar"></span><i data-ui="DecorativeStrokeIcon" data-icon="profiles"></i><span class="nav-text" data-word="Profiles_Title"></span></a>
+                <a class="nav-item" href="#/extras" data-page="extras"><span class="pick-bar"></span><i data-ui="DecorativeStrokeIcon" data-icon="extras"></i><span class="nav-text" data-word="Extras_Title"></span></a>
+                <div class="nav-label" role="heading" aria-level="2" data-word="Home_Controllers"></div>
+                <div id="slot-list"></div>
+                <button type="button" id="add-controller" class="add-entry">
+                    <svg class="add-dash" aria-hidden="true"><rect></rect></svg>
+                    <span class="add-plus"></span><span data-word="Main_AddController"></span>
+                </button>
             </div>
-            <div class="cell">
-                <div class="k">Identity</div>
-                <div class="v"><span class="dot" id="id-dot"></span><span id="id-state">Stopped</span></div>
-                <div class="s" id="id-sub"></div>
-            </div>
-            <div class="cell">
-                <div class="k">Reports</div>
-                <div class="v" id="rate">0</div>
-                <div class="s">a second to the host</div>
-            </div>
-            <div class="cell">
-                <div class="k">Last event</div>
-                <div class="s ev" id="event">None yet.</div>
-            </div>
-        </section>
-        <div id="views">
-            <section class="card view" id="view-in">
-                <div class="view-head">
-                    <div class="k">Plugged into the box</div>
-                    <div class="view-name" id="in-name">No controller</div>
-                    <div class="view-sub" id="in-sub"></div>
-                </div>
-                <div class="stage" id="in-stage"></div>
-                <div class="note" id="in-note"></div>
-                <div class="readout">
-                    <div class="meters">
-                        <span class="meter"><span class="dial" id="in-ls"><i></i></span><span class="ml">Left stick</span></span>
-                        <span class="meter"><span class="dial" id="in-rs"><i></i></span><span class="ml">Right stick</span></span>
-                        <span class="meter"><span class="ml">LT</span><span class="bar" id="in-lt"><i></i></span></span>
-                        <span class="meter"><span class="ml">RT</span><span class="bar" id="in-rt"><i></i></span></span>
+            <div class="pane-foot">
+                <a class="nav-item" href="#/settings" data-page="settings"><span class="pick-bar"></span><i data-ui="DecorativeStrokeIcon" data-icon="settings"></i><span class="nav-text" data-word="Settings_Title"></span></a>
+                <a class="nav-item" href="#/about" data-page="about"><span class="pick-bar"></span><i data-ui="DecorativeStrokeIcon" data-icon="about"></i><span class="nav-text" data-word="About_Title"></span></a>
+                <div id="engine" class="engine">
+                    <div class="engine-ring"></div>
+                    <div class="engine-text">
+                        <div class="engine-state"></div>
+                        <div class="engine-live"></div>
                     </div>
-                    <div class="chips" id="in-lit"></div>
+                    <div class="engine-rate"></div>
                 </div>
-            </section>
-            <section class="card view" id="view-out">
-                <div class="view-head">
-                    <div class="k">The host sees</div>
-                    <div class="view-name" id="out-name">No identity</div>
-                    <div class="view-sub" id="out-sub"></div>
-                    <div class="view-sub" id="out-cable" hidden></div>
-                </div>
-                <div class="stage" id="out-stage"></div>
-                <div class="note" id="out-note"></div>
-                <div class="veil" id="out-veil" hidden></div>
-                <div class="readout">
-                    <div class="meters">
-                        <span class="meter"><span class="dial" id="out-ls"><i></i></span><span class="ml">Left stick</span></span>
-                        <span class="meter"><span class="dial" id="out-rs"><i></i></span><span class="ml">Right stick</span></span>
-                        <span class="meter"><span class="ml">LT</span><span class="bar" id="out-lt"><i></i></span></span>
-                        <span class="meter"><span class="ml">RT</span><span class="bar" id="out-rt"><i></i></span></span>
-                    </div>
-                    <div class="chips" id="out-lit"></div>
-                    <div class="motors" id="out-motors">
-                        <span class="ml">Rumble from the host</span>
-                        <span class="meter"><span class="ml">Large</span><span class="bar cold"><i></i></span></span>
-                        <span class="meter"><span class="ml">Small</span><span class="bar cold"><i></i></span></span>
-                        <span class="meter"><span class="ml">LT</span><span class="bar cold"><i></i></span></span>
-                        <span class="meter"><span class="ml">RT</span><span class="bar cold"><i></i></span></span>
-                    </div>
-                    <div class="hid" id="out-hid" hidden>
-                        <span class="ml">Buttons the host reads</span>
-                        <span class="grid" id="out-hid-grid"></span>
-                    </div>
-                    <div class="routes" id="out-routes"></div>
-                </div>
-            </section>
-        </div>
-        <section class="card" id="logs" hidden>
-            <div class="logs-head">
-                <span class="k" id="logs-title">Logs</span>
-                <button type="button" class="pf-chip" id="logs-refresh">Refresh</button>
-                <button type="button" class="pf-chip" id="logs-close">Close</button>
             </div>
-            <div class="logs-body">
-                <div><div class="k">Identity</div><pre id="log-identity"></pre></div>
-                <div><div class="k">Gadget bridge</div><pre id="log-gadget"></pre></div>
-            </div>
-        </section>
-    </main>
+        </nav>
+        <main id="content">
+            <div id="pages"></div>
+            <div id="message-line" class="message-line" role="status" aria-live="polite" hidden></div>
+        </main>
+    </div>
 </div>
-<div id="toast" hidden></div>
 <script src="/js/layout_view.js"></script>
 <script src="/viewer3d.js"></script>
-<script src="/app.js"></script>
+<script src="/schematic.js"></script>
+<script src="/controls/symbols.js"></script>
+<script src="/controls/controls.js"></script>
+<script src="/data/model.js"></script>
+<script src="/shell/icons.js"></script>
+<script src="/shell/shell.js"></script>
+<script src="/pages/home.js"></script>
+<script src="/pages/devices.js"></script>
+<script src="/pages/profiles.js"></script>
+<script src="/pages/extras.js"></script>
+<script src="/pages/settings.js"></script>
+<script src="/pages/about.js"></script>
+<script src="/pages/pad.js"></script>
+<script src="/pages/pad-mappings.js"></script>
+<script src="/pages/pad-sticks.js"></script>
+<script src="/pages/pad-rumble.js"></script>
+<script src="/pages/pad-motion.js"></script>
+<script src="/pages/pad-lights.js"></script>
+<script src="/pages/pad-macros.js"></script>
 </body>
 </html>

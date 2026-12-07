@@ -6,7 +6,7 @@
 // turns ember as it is pulled. Dragging turns the model, and a
 // double-click faces it again.
 //
-// app.js calls BoxModel3D.supported(), then
+// pages/pad-mappings.js calls BoxModel3D.supported(), then
 // BoxModel3D.create(canvas, key, { ready, failed }), which returns
 // { pose(p), resize(), dispose() }. Both callbacks come after create has
 // returned, and neither comes after dispose.
@@ -22,7 +22,7 @@
 
     function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, +v || 0)); }
 
-    // Support. The answer is worked out once: app.js asks on every status
+    // Support. The answer is worked out once: the picture asks on every status
     // message, and each probe would cost the page a graphics context.
 
     var canDraw = null;
@@ -417,6 +417,15 @@ void main() {
             var press = head.pressMm || 0;
             var stickMax = (head.stickDegrees || 0) * Math.PI / 180;
             var triggerMax = (head.triggerDegrees || 0) * Math.PI / 180;
+            // A stick cap lights under its thumb button and under the name
+            // its part targets. The 2015 Steam Controller's see-through right
+            // stick clicks as RightTouchpadClick (Route.cs, ResolveAlias), and
+            // PadForge registers that stick under both names
+            // (ControllerModelSteamController.cs 199-200).
+            var clickName = { L: "LeftThumbButton", R: "RightThumbButton" };
+            parts.forEach(function (part) {
+                if (part.head.stick && part.head.target) clickName[part.head.stick] = part.head.target;
+            });
             var out = {};
             parts.forEach(function (part) {
                 var h = part.head;
@@ -424,7 +433,7 @@ void main() {
                 if (h.stick) {
                     var left = h.stick === "L";
                     var x = clamp(left ? p.lx : p.rx, -1, 1), y = clamp(left ? p.ly : p.ry, -1, 1);
-                    var click = !!lit[left ? "LeftThumbButton" : "RightThumbButton"];
+                    var click = !!(lit[left ? "LeftThumbButton" : "RightThumbButton"] || lit[clickName[h.stick]]);
                     var pv = head.pivots[left ? "stickL" : "stickR"];
                     // Right tilts the cap toward +X and up toward +Z. A click
                     // sinks it along its own axis, into the shell.

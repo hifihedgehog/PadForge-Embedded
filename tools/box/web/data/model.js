@@ -1,0 +1,156 @@
+// The page's copy of the PadForge state the box holds. Every page reads and
+// writes that state through this file and nowhere else, so the pages do not
+// change when the box side changes.
+//
+// The box sends PadForge's own objects under PadForge's own property names.
+// Each object carries "$id", a number the box assigns, and "$type", the
+// PadForge class name. A list is an array of such objects or of plain values.
+// The box writes each object in full once per connection. Every later
+// mention of it, in the same message or a later one, is { "$ref": id }, and
+// this file swaps each such mention for the object itself. So one object
+// shared by many holders is one object here, and the graph can hold cycles:
+// walk it by the properties a page needs, never all the way down.
+//
+// Messages, each a JSON object with an "op":
+//   box to page  { op: "graph", root }               the whole state, once per connection
+//                { op: "change", id, prop, value }   one property's new value
+//   page to box  { op: "set", id, prop, value }      asks the box to write a property
+//                { op: "invoke", id, command, arg }  asks the box to run a command
+// A list that changes arrives as a change of the property that holds it,
+// with the whole new list as the value.
+//
+// Fixture mode: with ?fixture=NAME in the address, the page loads
+// /fixtures/NAME.json as the graph and applies its own "set" messages
+// locally, so a page can be built and checked with no box behind it.
+// "invoke" has no effect there and is logged to the console.
+(function () {
+    "use strict";
+
+    const byId = new Map();
+    const listeners = new Map();
+    let root = null;
+    let send = null;
+    let resolveReady;
+    const ready = new Promise((resolve) => { resolveReady = resolve; });
+
+    function isRef(v) {
+        return v !== null && typeof v === "object" && !Array.isArray(v) && v.$ref !== undefined;
+    }
+
+    // Records every object v holds in full, under its $id.
+    function index(v, seen) {
+        if (v === null || typeof v !== "object" || seen.has(v) || isRef(v)) return;
+        seen.add(v);
+        if (Array.isArray(v)) {
+            for (const item of v) index(item, seen);
+            return;
+        }
+        if (v.$id !== undefined) byId.set(v.$id, v);
+        for (const k of Object.keys(v)) {
+            if (k !== "$id" && k !== "$type") index(v[k], seen);
+        }
+    }
+
+    // Swaps each { $ref } inside v for the object it names, and returns v,
+    // or the object itself when v is a mention.
+    function resolve(v, seen) {
+        if (v === null || typeof v !== "object") return v;
+        if (isRef(v)) {
+            const target = byId.get(v.$ref);
+            if (target === undefined) console.warn("model: no object " + v.$ref);
+            return target;
+        }
+        if (seen.has(v)) return v;
+        seen.add(v);
+        if (Array.isArray(v)) {
+            for (let i = 0; i < v.length; i++) v[i] = resolve(v[i], seen);
+        } else {
+            for (const k of Object.keys(v)) {
+                if (k !== "$id" && k !== "$type") v[k] = resolve(v[k], seen);
+            }
+        }
+        return v;
+    }
+
+    function take(v) {
+        index(v, new Set());
+        return resolve(v, new Set());
+    }
+
+    function fire(obj, prop, value) {
+        const m = listeners.get(obj.$id);
+        if (!m) return;
+        for (const key of [prop, "*"]) {
+            const fns = m.get(key);
+            if (fns) for (const fn of [...fns]) fn(value, prop, obj);
+        }
+    }
+
+    function receive(msg) {
+        if (msg.op === "graph") {
+            byId.clear();
+            root = take(msg.root);
+            resolveReady(root);
+            for (const obj of byId.values()) fire(obj, "*", undefined);
+        } else if (msg.op === "change") {
+            const obj = byId.get(msg.id);
+            if (!obj) return;
+            const value = take(msg.value);
+            obj[msg.prop] = value;
+            fire(obj, msg.prop, value);
+        }
+    }
+
+    const model = {
+        // Resolves with the root object once the first graph has arrived.
+        ready,
+        root: () => root,
+        byId: (id) => byId.get(id),
+        // Asks the box to write obj[prop]. The page changes when the box's
+        // change comes back, never before. An object in the value goes as
+        // a mention of its $id.
+        set(obj, prop, value) {
+            if (send) send({ op: "set", id: obj.$id, prop, value: mention(value) });
+        },
+        invoke(obj, command, arg) {
+            if (send) send({ op: "invoke", id: obj.$id, command, arg: arg === undefined ? null : mention(arg) });
+        },
+        // Calls fn(value, prop, obj) on each change of obj[prop], or of any
+        // property with prop "*". Returns a function that stops the calls.
+        on(obj, prop, fn) {
+            let m = listeners.get(obj.$id);
+            if (!m) listeners.set(obj.$id, (m = new Map()));
+            let fns = m.get(prop);
+            if (!fns) m.set(prop, (fns = new Set()));
+            fns.add(fn);
+            return () => fns.delete(fn);
+        },
+        // For the socket code: hand each message from the box to receive(),
+        // and give connect() the function that sends one to the box.
+        receive,
+        connect(sender) { send = sender; },
+    };
+
+    // A value the page sends: an object the box gave it goes back as
+    // { $ref }, a list of them as a list of mentions.
+    function mention(v) {
+        if (v === null || typeof v !== "object") return v;
+        if (Array.isArray(v)) return v.map(mention);
+        if (v.$id !== undefined && byId.get(v.$id) === v) return { $ref: v.$id };
+        return v;
+    }
+
+    const fixture = new URLSearchParams(location.search).get("fixture");
+    if (fixture) {
+        send = (msg) => {
+            if (msg.op === "set") receive({ op: "change", id: msg.id, prop: msg.prop, value: msg.value });
+            else console.log("invoke", msg.id, msg.command, msg.arg);
+        };
+        fetch("/fixtures/" + encodeURIComponent(fixture) + ".json")
+            .then((r) => r.json())
+            .then((r) => receive({ op: "graph", root: r }));
+    }
+
+    window.padforge = window.padforge || {};
+    window.padforge.model = model;
+})();

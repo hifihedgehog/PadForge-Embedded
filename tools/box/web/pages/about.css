@@ -1,0 +1,7 @@
+/* About's own styles. The page shows its frame and title, from
+   shell/shell.css (.page-column, .page-title), and the link to the
+   notices in PadForge's LinkButton (App.xaml 968-989): hot ember words at
+   13, underlined, in the link hover color under the pointer. */
+.about-notices { margin: 16px 0 0; }
+.about-notices a { color: var(--EmberHotBrush); font-size: 13px; line-height: 18.85px; text-decoration: underline; }
+.about-notices a:hover { color: var(--LinkHoverBrush); }

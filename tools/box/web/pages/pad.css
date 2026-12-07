@@ -1,0 +1,140 @@
+/* The controller page's frame: PadForge's pad page header and section strip
+   (Views/PadPage.xaml 2257-2928, bb59658c8). The header stays put and the
+   section under the strip scrolls on its own, as PadPage's two rows do
+   (2258-2263). Each section's own styles are in pages/pad-*.css. */
+
+.page.pad-page { display: flex; flex-direction: column; overflow: hidden; }
+
+/* The header: 36 at the sides and 22 over it (2275). */
+.pad-head { flex: none; margin: 22px 36px 0; }
+
+/* Line 1 (2276-2588): what the controller is, then its state pill. */
+.pad-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.pad-id { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; }
+.pad-dock { display: flex; align-items: center; min-width: 0; max-width: 100%; }
+
+/* The type tile (2307-2343): 46 square with corners 12, the type's icon at
+   27. Steel while the controller is cold, ember while it forges or waits,
+   and in its Halo's light (reach 30, strength 0.225) while it forges. */
+.pad-type-tile {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 46px;
+    margin-right: 16px;
+    border-radius: 12px;
+    background: var(--SteelLiftBrush);
+    color: var(--SubRowTextBrush);
+    transition: box-shadow var(--HaloFade);
+}
+.pad-type-tile.warm { background: var(--EmberTileBrush); color: var(--EmberInkBrush); }
+.pad-type-tile.lit { box-shadow: 0 0 30px rgba(255, 107, 44, 0.45); }
+
+/* The title (2354-2357): the type's name in the display face at 28, and its
+   number at 15 in the body face, on one baseline. */
+.pad-title {
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--TextFillColorPrimaryBrush);
+    font: 600 28px/40.6px var(--DisplayFontFamily);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.pad-instance {
+    color: var(--TextFillColorSecondaryBrush);
+    font: 400 15px var(--BodyFontFamily);
+    font-variant-numeric: tabular-nums;
+}
+
+/* The Preset (2368-2400): 20 after the title, its label at 13 in the
+   tertiary text 8 before the picker, which is 380 at most and narrows on a
+   short line. */
+.pad-preset { display: flex; align-items: center; min-width: 0; margin-left: 20px; }
+.pad-preset-label { flex: none; margin-right: 8px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+.pad-preset .ui-combo { min-width: 0; max-width: 380px; }
+
+/* The state pill (2453-2544): StatePill at 38 tall, 12 before the flame and
+   16 after the word, the word at 14 and 204 at most, 12 after line 1's
+   first column, in its Halo's light (reach 25, strength 0.11) while the
+   controller forges. The box cannot turn its controller off, so the pill
+   takes no click. */
+.state-pill.pad-power {
+    margin-left: 12px;
+    height: 38px;
+    padding: 0 16px 0 12px;
+    font-size: 14px;
+    cursor: default;
+    transition: box-shadow var(--HaloFade);
+}
+.state-pill.pad-power.forging { box-shadow: 0 0 25px rgba(255, 107, 44, 0.22); }
+.pad-power-flame { display: flex; margin-right: 8px; }
+.pad-power-word { max-width: 204px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* Line 2 (2594-2610): "Driven by" in a box as tall as a line of pills, 12
+   before the pills, which wrap beside it. */
+.pad-devices { display: grid; grid-template-columns: auto minmax(0, 1fr); margin-top: 12px; }
+.pad-driven-label {
+    display: flex;
+    align-items: center;
+    height: 42px;
+    margin-right: 12px;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+}
+.pad-device-flow { display: flex; flex-wrap: wrap; align-items: center; }
+.pad-device-flow .device-pill { margin: 4px 10px 4px 0; }
+.pad-device-flow .device-none { margin: 4px 0; }
+
+/* The section strip (2873-2927): 16 under line 2 on a soft hairline. A
+   button is its icon and its name, 30 apart, 10 over and 12 under
+   (SectionStripButton, 339-371). The shown section's name is SemiBold in
+   the selected text, its icon ember, and it stands on a 2 tall ember
+   underline in its Halo's light (reach 9, strength 0.32). Hover brings the
+   name up and hints the underline. The icons are quiet otherwise
+   (SectionIcon and SectionIconShape, 376-396). */
+.section-band { margin-top: 16px; border-bottom: 1px solid var(--SteelLineSoftBrush); }
+.section-strip { display: flex; flex-wrap: wrap; }
+.section-strip-button {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    margin: 0 30px 0 0;
+    padding: 10px 2px 12px;
+    border: 0;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 14px;
+    line-height: 18.62px;
+    cursor: pointer;
+}
+.section-strip-button .section-icon { flex: none; margin-right: 8px; color: var(--QuietGlyphBrush); }
+.section-strip-button .section-underline {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--EmberBrush);
+    opacity: 0;
+    transition: box-shadow var(--HaloFade);
+    pointer-events: none;
+}
+.section-strip-button:hover { color: var(--TextFillColorPrimaryBrush); }
+.section-strip-button:hover .section-underline { opacity: 0.35; }
+.section-strip-button[aria-checked="true"] { color: var(--SelectedTextBrush); font-weight: 600; }
+.section-strip-button[aria-checked="true"] .section-icon { color: var(--EmberBrush); }
+.section-strip-button[aria-checked="true"] .section-underline { opacity: 1; box-shadow: 0 0 9px rgba(255, 107, 44, 0.64); }
+
+/* The section host: the rest of the page, scrolled on its own (row 1,
+   2942-2944). A section sets its own spacing. */
+.pad-section-host { position: relative; flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; }
+
+/* A section no file fills yet: its frame and title, at the spacing of
+   PadForge's sections (4986, 5051), the title in WPF-UI's Subtitle, 20 on
+   28 SemiBold (wpfui Resources/Typography.xaml 33-37). */
+.pad-section-frame { margin: 20px 36px 24px; }
+.pad-section-title { margin: 0; color: var(--TextFillColorPrimaryBrush); font: 600 20px/28px var(--DisplayFontFamily); }

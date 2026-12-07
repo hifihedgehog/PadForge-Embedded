@@ -1,0 +1,458 @@
+/* WPF-UI 4.3.0's controls as PadForge draws them (bb59658c8), for the
+   pages to port XAML element by element. Each block names the WPF-UI
+   template it follows (wpfui src/Wpf.Ui/Controls/<Control>/<Control>.xaml)
+   and the PadForge override that changes it (App.xaml, EmberTheme.cs).
+   The custom properties come from shell/shell.css. */
+
+/* SymbolIcon: a Fluent glyph at its font size, 16 unless set. */
+.ui-symbol { display: inline-block; flex: none; fill: currentColor; vertical-align: middle; }
+
+/* Button (Button.xaml; PadForge's plain Button, App.xaml 320-329): 36 tall
+   with 14 at its sides, corners 6, the body face at 14, an icon 8 before
+   its words. The appearances are WPF-UI's, with the brushes PadForge pins
+   (EmberTheme.cs 346-370). */
+.ui-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 0 14px;
+    box-sizing: border-box;
+    border: 1px solid var(--ControlElevationBorderBrush);
+    border-radius: var(--ControlCornerRadius);
+    background: var(--ButtonBackground);
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 14px;
+    line-height: 20px;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+}
+.ui-button > .ui-symbol, .ui-button > svg { margin-right: 8px; }
+.ui-button > .ui-symbol:only-child, .ui-button > svg:only-child { margin-right: 0; }
+.ui-button:hover { background: var(--ButtonBackgroundPointerOver); }
+.ui-button:active { background: var(--ButtonBackgroundPressed); border-color: var(--ButtonBorderBrushPressed); color: var(--ButtonForegroundPressed); }
+.ui-button:disabled {
+    background: var(--ButtonBackgroundDisabled);
+    border-color: var(--ButtonBorderBrushDisabled);
+    color: var(--TextFillColorDisabledBrush);
+    cursor: default;
+}
+.ui-button.primary { background: var(--AccentFillColorDefaultBrush); border-color: transparent; color: var(--AccentButtonForeground); }
+.ui-button.primary:hover { background: var(--AccentFillColorSecondaryBrush); }
+.ui-button.primary:active { background: var(--AccentFillColorTertiaryBrush); color: #FFFFFF; }
+.ui-button.transparent { background: transparent; border-color: transparent; }
+.ui-button.transparent:hover { background: var(--SubtleFillColorSecondary); }
+.ui-button.danger { background: #F44336; border-color: transparent; color: #FFFFFF; }
+.ui-button.success { background: #4CAF50; border-color: transparent; color: #FFFFFF; }
+.ui-button.caution { background: #FF9800; border-color: transparent; color: #FFFFFF; }
+.ui-button.info { background: #03A9F4; border-color: transparent; color: #FFFFFF; }
+.ui-button.danger:hover, .ui-button.success:hover, .ui-button.caution:hover, .ui-button.info:hover { opacity: 0.9; }
+.ui-button.danger:active, .ui-button.success:active, .ui-button.caution:active, .ui-button.info:active { opacity: 0.7; color: #FFFFFF; }
+.ui-button.dark { background: rgba(0, 0, 0, 0.447); border-color: transparent; color: #FFFFFF; }
+.ui-button.dark:hover { background: rgba(0, 0, 0, 0.384); }
+.ui-button.dark:active { background: rgba(0, 0, 0, 0.322); color: #FFFFFF; }
+.ui-button.light { background: rgba(255, 255, 255, 0.702); border-color: transparent; color: #000000; }
+.ui-button.light:hover { background: rgba(255, 255, 255, 0.827); }
+.ui-button.light:active { background: rgba(255, 255, 255, 0.953); color: #000000; }
+
+/* PadForge's own button looks (App.xaml 666-946). */
+.ui-button.ember-primary { background: var(--EmberBrush); border-color: var(--EmberBrush); color: var(--EmberInkBrush); font-weight: 600; }
+.ui-button.ember-primary:hover { background: var(--EmberLiftBrush); border-color: var(--EmberLiftBrush); }
+.ui-button.ember-primary:active { background: var(--EmberPressBrush); border-color: var(--EmberPressBrush); color: var(--EmberInkBrush); }
+.ui-button.ember-outline { background: transparent; border-color: var(--EmberRingBrush); color: var(--EmberTextBrush); }
+.ui-button.ember-outline:hover, .ui-button.ember-outline:active { background: var(--EmberPickBrush); border-color: var(--EmberBrush); color: var(--EmberTextBrush); }
+.ui-button.ember-destructive { background: transparent; border-color: var(--DangerEdgeBrush); color: var(--DangerInkBrush); }
+.ui-button.ember-destructive:hover { background: var(--Ember33Brush); border-color: var(--DangerEdgeDeepBrush); }
+.ui-button.ember-destructive:active { background: var(--Ember22Brush); border-color: var(--DangerEdgeDeepBrush); color: var(--DangerInkBrush); }
+.ui-button.quiet { background: transparent; border-color: transparent; color: var(--TextFillColorSecondaryBrush); }
+.ui-button.quiet:hover { background: var(--SteelRaisedBrush); color: var(--TextFillColorPrimaryBrush); }
+.ui-button.quiet:active { background: var(--SteelLiftBrush); border-color: transparent; color: var(--TextFillColorPrimaryBrush); }
+.ui-button.quiet:disabled { background: transparent; border-color: transparent; }
+.ui-button.icon {
+    width: 28px;
+    min-width: 0;
+    height: 28px;
+    min-height: 0;
+    padding: 0;
+    background: transparent;
+    border-color: var(--SteelLineSoftBrush);
+}
+.ui-button.icon:hover { background: var(--SteelRaisedBrush); border-color: var(--ColdBrush); }
+.ui-button.icon:active { background: var(--SteelPressedBrush); transform: scale(0.94); }
+.ui-button.icon:disabled { opacity: 0.45; }
+.ui-button.card-close {
+    width: 32px;
+    min-width: 0;
+    height: 32px;
+    min-height: 0;
+    padding: 0;
+    border-color: transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+}
+.ui-button.card-close:hover { background: var(--SteelLiftBrush); border-color: var(--SteelMarkBrush); color: var(--TextFillColorPrimaryBrush); }
+.ui-button.card-close:active { background: var(--SteelRaisedBrush); border-color: var(--SteelMarkBrush); transform: scale(0.94); }
+/* The X of a shell dialog: a quiet button 32 square with corners 6
+   (AddControllerView.xaml 119-126). */
+.ui-button.quiet-close { width: 32px; min-width: 0; height: 32px; min-height: 0; padding: 0; }
+
+/* CardControl (CardControl.xaml): icon, header and content in one row,
+   14 by 16 inside a hairline on the card fill. The card edge is lit along
+   its top (EmberTheme.SetCardEdge). */
+.ui-card {
+    display: flex;
+    align-items: center;
+    padding: 16px 14px;
+    border: 1px solid var(--CardStrokeColorDefaultBrush);
+    border-top-color: var(--CardStrokeColorDefaultTop);
+    border-radius: var(--ControlCornerRadius);
+    background: var(--CardBackgroundFillColorDefaultBrush);
+}
+.ui-card > .ui-card-icon { flex: none; display: flex; margin-right: 14px; color: var(--TextFillColorPrimaryBrush); }
+.ui-card > .ui-card-head { flex: 1 1 auto; min-width: 0; }
+.ui-card > .ui-card-content { flex: none; display: flex; align-items: center; gap: 8px; margin-left: 14px; }
+.ui-card-header { font-size: 14px; line-height: 20px; }
+.ui-card-desc { margin-top: 2px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; line-height: 16px; }
+
+/* CardExpander (CardExpander.xaml): a CardControl head that opens a
+   content area under it. The chevron turns half a turn over 0.167 s, and
+   the content slides out over 0.333 s and back over 0.167 s. */
+.ui-expander { border-radius: var(--ControlCornerRadius); }
+.ui-expander > .ui-card { width: 100%; box-sizing: border-box; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.ui-expander > .ui-card:hover { background: var(--SteelCardHoverBrush); }
+.ui-expander.expanded > .ui-card { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.ui-expander-chevron { flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; margin: -8px -6px -8px 8px; color: var(--TextFillColorSecondaryBrush); }
+.ui-expander-chevron .ui-symbol { transition: transform 0.167s cubic-bezier(0, 0, 0, 1); }
+.ui-expander.expanded .ui-expander-chevron .ui-symbol { transform: rotate(180deg); }
+.ui-expander-body {
+    padding: 16px;
+    border: 1px solid var(--CardStrokeColorDefaultBrush);
+    border-top: 0;
+    border-radius: 0 0 var(--ControlCornerRadius) var(--ControlCornerRadius);
+    background: var(--CardBackgroundFillColorSecondaryBrush);
+    animation: ui-expand 0.333s cubic-bezier(0, 0, 0, 1);
+}
+@keyframes ui-expand { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+
+/* ToggleSwitch (ToggleSwitch.xaml): a 40 by 20 track with a 12 knob, 14
+   under the pointer, stretched to 17 while pressed. Off: a clear track in
+   the strong stroke with a secondary knob. On: the accent with the knob in
+   the ink on accent. The words stand 8 after. */
+.ui-toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; font-size: 14px; }
+.ui-toggle input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.ui-toggle-track {
+    position: relative;
+    flex: none;
+    width: 40px;
+    height: 20px;
+    box-sizing: border-box;
+    border: 1px solid var(--ControlStrongStrokeColorDefault);
+    border-radius: 10px;
+    background: var(--ControlAltFillColorSecondary);
+    transition: background-color 0.167s, border-color 0.167s;
+}
+.ui-toggle-track::after {
+    content: "";
+    position: absolute;
+    left: 3px;
+    top: 3px;
+    width: 12px;
+    height: 12px;
+    border-radius: 7px;
+    background: var(--TextFillColorSecondaryBrush);
+    transition: left 0.167s, width 0.167s, height 0.167s, top 0.167s, background-color 0.167s;
+}
+.ui-toggle:hover .ui-toggle-track { background: var(--ControlAltFillColorTertiary); }
+.ui-toggle:hover .ui-toggle-track::after { left: 2px; top: 2px; width: 14px; height: 14px; }
+.ui-toggle:active .ui-toggle-track { background: var(--ControlAltFillColorQuarternary); }
+.ui-toggle:active .ui-toggle-track::after { width: 17px; }
+.ui-toggle input:checked + .ui-toggle-track { border-color: transparent; background: var(--AccentFillColorDefaultBrush); }
+.ui-toggle input:checked + .ui-toggle-track::after { left: 23px; background: var(--TextOnAccentFillColorPrimary); }
+.ui-toggle:hover input:checked + .ui-toggle-track { background: var(--AccentFillColorSecondaryBrush); }
+.ui-toggle:hover input:checked + .ui-toggle-track::after { left: 22px; }
+.ui-toggle:active input:checked + .ui-toggle-track { background: var(--AccentFillColorTertiaryBrush); }
+.ui-toggle:active input:checked + .ui-toggle-track::after { left: 19px; }
+/* The app's keyboard focus ring (App.xaml 1537-1553) on the track. */
+.ui-toggle input:focus-visible + .ui-toggle-track { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 2px; }
+.ui-toggle.disabled { opacity: 0.45; cursor: default; }
+
+/* A field (TextBox.xaml, NumberBox.xaml) as PadForge's value boxes draw it
+   (Shell.xaml 268-310): 34 tall, corners 6, the field's fill inside the
+   control line, the line tertiary under the pointer and cold while the
+   input has the keyboard. */
+.ui-field {
+    display: inline-flex;
+    align-items: center;
+    min-height: 34px;
+    box-sizing: border-box;
+    border: 1px solid var(--TextControlElevationBorderBrush);
+    border-radius: var(--ControlCornerRadius);
+    background: var(--TextControlBackground);
+}
+.ui-field:hover { border-color: var(--TextFillColorTertiaryBrush); background: var(--TextControlBackgroundPointerOver); }
+.ui-field:focus-within { border-color: var(--ColdBrush); background: var(--TextControlBackgroundFocused); }
+.ui-field input {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 10px;
+    border: 0;
+    background: transparent;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+}
+.ui-field input::placeholder { color: var(--TextControlPlaceholderForeground); }
+.ui-field input:focus-visible { outline: none; }
+.ui-field.disabled { border-color: var(--TextControlBorderBrushDisabled); background: var(--TextControlBackgroundDisabled); color: var(--TextFillColorDisabledBrush); }
+/* NumberBox's inline spin buttons, 24 square with 14 chevrons. */
+.ui-spin {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    margin-right: 4px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--TextControlButtonForeground);
+    cursor: pointer;
+}
+.ui-spin:hover { background: var(--SubtleFillColorSecondary); }
+
+/* ComboBox (ComboBox.xaml 19-25, 90-146, 263-311; App.xaml 305-318): 34
+   tall with 8 by 6 around the words, which sit in the middle, and an 11
+   chevron 8 after them and 10 before the edge. The list opens 1 under the
+   box, at least as wide, corners 8, its items no taller than 200 together,
+   with a soft shadow below it. The item under the pointer or the keys is
+   raised. The chosen one has a short accent bar at its start. */
+.ui-combo {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    min-height: 34px;
+    padding: 6px 0 6px 8px;
+    box-sizing: border-box;
+    border: 1px solid var(--ControlElevationBorderBrush);
+    border-radius: var(--ControlCornerRadius);
+    background: var(--ComboBoxBackground);
+    color: var(--ComboBoxForeground);
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+}
+.ui-combo:hover { background: var(--ComboBoxBackgroundPointerOver); }
+.ui-combo:disabled { border-color: var(--ComboBoxBorderBrushDisabled); background: var(--ComboBoxBackgroundDisabled); color: var(--ComboBoxForegroundDisabled); cursor: default; }
+.ui-combo-text { flex: 1 1 auto; min-width: 0; margin-right: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ui-combo-text.placeholder { color: var(--TextFillColorTertiaryBrush); }
+.ui-combo-chevron { flex: none; display: flex; margin: 0 10px 0 8px; color: var(--ComboBoxDropDownGlyphForeground); }
+.ui-combo-chevron .ui-symbol { transition: transform 0.167s; }
+.ui-combo.open .ui-combo-chevron .ui-symbol { transform: rotate(180deg); }
+.ui-combo-popup {
+    position: fixed;
+    z-index: 100;
+    padding: 4px 0 6px;
+    box-sizing: border-box;
+    border: 1px solid var(--ComboBoxDropDownBorderBrush);
+    border-radius: var(--PopupCornerRadius);
+    background: var(--ComboBoxDropDownBackground);
+    box-shadow: 0 10px 20px rgba(32, 32, 32, 0.135);
+    animation: ui-drop 0.167s cubic-bezier(0, 0.55, 0.45, 1);
+}
+.ui-combo-list { max-height: 200px; overflow-y: auto; }
+.ui-combo-popup.above { animation-name: ui-rise; }
+@keyframes ui-drop { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
+@keyframes ui-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.ui-combo-item {
+    position: relative;
+    margin: 4px 6px 0;
+    padding: 8px 8px 8px 10px;
+    border-radius: var(--ControlCornerRadius);
+    color: var(--ComboBoxForeground);
+    font-size: 14px;
+    line-height: 20px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+.ui-combo-item.highlight { background: var(--ComboBoxItemBackgroundSelected); }
+.ui-combo-item.selected { color: var(--ComboBoxItemForegroundSelected); }
+.ui-combo-item.selected::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 3px;
+    height: 16px;
+    margin-top: -8px;
+    border-radius: 2px;
+    background: var(--AccentFillColorDefaultBrush);
+}
+
+/* Slider (Slider.xaml; EmberTheme.cs 285-295): a 4 tall rail on steel and
+   a 20 thumb with a 12 ember dot, hot under the pointer. WPF-UI 4.3.0 draws
+   no fill along the rail. */
+.ui-slider { -webkit-appearance: none; appearance: none; width: 100%; min-width: 104px; height: 21px; margin: 0; background: transparent; cursor: pointer; }
+.ui-slider::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--SliderTrackFill); }
+.ui-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 20px;
+    height: 20px;
+    margin-top: -8px;
+    border: 1px solid var(--ControlElevationBorderBrush);
+    border-radius: 50%;
+    box-sizing: border-box;
+    background: radial-gradient(circle, var(--EmberBrush) 0 5.5px, var(--ControlSolidFillColorDefault) 6px);
+}
+.ui-slider:hover::-webkit-slider-thumb { background: radial-gradient(circle, var(--EmberHotBrush) 0 6.5px, var(--ControlSolidFillColorDefault) 7px); }
+.ui-slider:active::-webkit-slider-thumb { background: radial-gradient(circle, var(--EmberHotBrush) 0 4.5px, var(--ControlSolidFillColorDefault) 5px); }
+.ui-slider::-moz-range-track { height: 4px; border-radius: 2px; background: var(--SliderTrackFill); }
+.ui-slider::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border: 1px solid var(--ControlElevationBorderBrush);
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--EmberBrush) 0 5.5px, var(--ControlSolidFillColorDefault) 6px);
+}
+.ui-slider:focus-visible { outline-offset: 4px; }
+
+/* InfoBar (InfoBar.xaml): 16 by 12 inside a hairline, the severity's
+   filled icon at 16, the title heavier, the message after it, and a
+   dismiss button at the end. */
+.ui-infobar {
+    display: flex;
+    align-items: flex-start;
+    padding: 12px 16px;
+    border: 1px solid var(--CardStrokeColorDefaultBrush);
+    border-radius: var(--ControlCornerRadius);
+    background: var(--SystemFillColorAttentionBackground);
+    font-size: 14px;
+    line-height: 20px;
+}
+.ui-infobar > .ui-symbol { margin: 2px 14px 0 0; color: var(--AccentFillColorDefaultBrush); }
+.ui-infobar.success { background: var(--SystemFillColorSuccessBackground); }
+.ui-infobar.success > .ui-symbol { color: var(--SystemFillColorSuccess); }
+.ui-infobar.warning { background: var(--SystemFillColorCautionBackground); }
+.ui-infobar.warning > .ui-symbol { color: var(--SystemFillColorCaution); }
+.ui-infobar.error { background: var(--SystemFillColorCriticalBackground); }
+.ui-infobar.error > .ui-symbol { color: var(--SystemFillColorCritical); }
+.ui-infobar-text { flex: 1 1 auto; min-width: 0; }
+.ui-infobar-title { margin-right: 14px; font-weight: 600; }
+.ui-infobar .ui-infobar-close {
+    flex: none;
+    display: flex;
+    margin: -2px 0 0 12px;
+    padding: 4px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    cursor: pointer;
+}
+.ui-infobar .ui-infobar-close:hover { background: var(--SubtleFillColorSecondary); color: var(--TextFillColorPrimaryBrush); }
+
+/* ContentDialog (ContentDialog.xaml): the smoke over the window, a box
+   with corners 8 on the base fill, the title at 20, the content at 14, and
+   a footer of up to three buttons in equal columns 8 apart. */
+.ui-dialog-smoke {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 35px;
+    background: var(--SmokeFillColorDefault);
+}
+.ui-dialog {
+    display: flex;
+    flex-direction: column;
+    min-width: 320px;
+    max-width: min(548px, 100%);
+    max-height: min(850px, 100%);
+    border: 1px solid var(--SteelPillLineBrush);
+    border-radius: 8px;
+    background: var(--SolidBackgroundFillColorBaseBrush);
+    box-shadow: 0 0 30px rgba(0, 0, 0, 0.4);
+}
+.ui-dialog-top { min-height: 0; overflow: auto; padding: 10px 24px; }
+.ui-dialog-title { margin: 12px 0 0; font-size: 20px; font-weight: 600; line-height: 28px; }
+.ui-dialog-content { margin: 20px 0; padding-right: 12px; color: var(--TextFillColorPrimaryBrush); font-size: 14px; line-height: 20px; }
+.ui-dialog-foot {
+    display: grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    gap: 8px;
+    padding: 24px;
+    border-top: 1px solid var(--CardStrokeColorDefaultBrush);
+    border-radius: 0 0 8px 8px;
+    background: var(--CardBackgroundFillColorDefaultBrush);
+}
+
+/* Flyout (Flyout.xaml): a popup with 12 of padding and corners 8 on the
+   flyout fill, above its target unless placed elsewhere, fading in. */
+.ui-flyout {
+    position: fixed;
+    z-index: 95;
+    padding: 12px;
+    border: 1px solid var(--ComboBoxDropDownBorderBrush);
+    border-radius: var(--PopupCornerRadius);
+    background: var(--FlyoutBackground);
+    color: var(--TextFillColorPrimaryBrush);
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.135);
+    animation: ui-fade 0.167s ease-out;
+}
+@keyframes ui-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* A segmented switch (ControllerIcons.xaml 385-430): segments in a track
+   on the field's fill inside a hairline. A segment rests in the secondary
+   color and comes forward, raised and heavier, when chosen. */
+.segment-track {
+    display: inline-flex;
+    padding: 3px;
+    border: 1px solid var(--SteelLineSoftBrush);
+    border-radius: 8px;
+    background: var(--SteelFieldBrush);
+}
+.segment {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 28px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 14px;
+    cursor: pointer;
+}
+.segment:hover { color: var(--TextFillColorPrimaryBrush); }
+.segment[aria-checked="true"] { background: var(--SteelSegmentBrush); color: var(--SelectedTextBrush); font-weight: 600; }
+.segment:disabled { opacity: 0.45; cursor: default; }
+
+/* The state pill (ControllerIcons.xaml 156-202): full round, heavier words
+   in the secondary color inside the steel line. Forging: the ember ring,
+   tint and hot words. Waiting: gold. */
+.state-pill {
+    display: inline-flex;
+    align-items: center;
+    height: 32px;
+    padding: 0 13px 0 9px;
+    box-sizing: border-box;
+    border: 1px solid var(--SteelLineBrush);
+    border-radius: 19px;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.state-pill.forging { border-color: var(--EmberRingBrush); background: var(--EmberTintBrush); color: var(--EmberHotBrush); }
+.state-pill.waiting { border-color: var(--WaitRingBrush); background: var(--WaitTintBrush); color: var(--WaitBrush); }
