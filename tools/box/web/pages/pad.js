@@ -136,14 +136,15 @@
     };
 
     // The shown section is mounted again whenever the slot's entry is a
-    // different object from the one it was given: when the first state
-    // arrives, when a new state replaces it after the socket reconnects,
-    // and when a new Pads list arrives. A new state reaches the root's
-    // listeners while the root keeps its $id (data/model.js, receive).
+    // different object from the one it was given: when a graph arrives,
+    // the first and each one after the socket reconnects or the box
+    // restarts, and when a new Pads list arrives. Each graph drops the
+    // listeners of the one before (data/model.js, receive), so the root's
+    // listener is added again with each.
     function checkPad() {
         if (visible && mounted && padEntry() !== mounted.pad) mountPicked();
     }
-    if (padforge.model && padforge.model.ready) padforge.model.ready.then(function (state) {
+    if (padforge.model && padforge.model.onGraph) padforge.model.onGraph(function (state) {
         if (state && state.$id !== undefined) padforge.model.on(state, "*", checkPad);
         checkPad();
     });

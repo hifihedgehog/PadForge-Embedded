@@ -85,6 +85,36 @@
         return resolve(v, new Set());
     }
 
+    // Forgets every object the root no longer reaches, as the box forgets
+    // them right after a change drops a mention. The box
+    // writes a forgotten object in full again when something mentions it
+    // later, and index() takes it back under the same $id. Listeners stay
+    // with the $id, so a page that listens on an object that comes back
+    // hears its changes.
+    function sweep() {
+        const seen = new Set();
+        const stack = [root];
+        while (stack.length) {
+            const v = stack.pop();
+            if (v === null || typeof v !== "object" || seen.has(v)) continue;
+            seen.add(v);
+            if (Array.isArray(v)) {
+                for (const item of v) stack.push(item);
+            } else {
+                for (const k of Object.keys(v)) {
+                    if (k !== "$id" && k !== "$type") stack.push(v[k]);
+                }
+            }
+        }
+        for (const [id, obj] of byId) {
+            if (!seen.has(obj)) byId.delete(id);
+        }
+    }
+
+    function isObject(v) {
+        return v !== null && typeof v === "object";
+    }
+
     function fire(obj, prop, value) {
         const m = listeners.get(obj.$id);
         if (!m) return;
@@ -104,8 +134,12 @@
         } else if (msg.op === "change") {
             const obj = byId.get(msg.id);
             if (!obj) return;
+            const old = obj[msg.prop];
             const value = take(msg.value);
             obj[msg.prop] = value;
+            // Only a change that held or holds an object or a list can drop
+            // a mention.
+            if (isObject(old) || isObject(value)) sweep();
             fire(obj, msg.prop, value);
         }
     }
