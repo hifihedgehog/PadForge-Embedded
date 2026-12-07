@@ -1,47 +1,866 @@
-// WPF types the leaf items name, declared so PadForge's files compile
-// unchanged for plain net10.0. Each carries [WpfShim], and the channel leaves
-// out every member whose type is one of them (channel/Graph.cs,
-// Members.WpfType), so none of these is ever sent to the page.
+// The WPF boundary. PadForge's files compile whole for plain net10.0 against
+// these declarations of the WPF types they name. Each type carries [WpfShim],
+// and the channel leaves out every member whose type is one of them
+// (Graph.cs, Members.WpfType), so none of these reaches the page.
 //
 // What each does on the box:
-// - Application.Current is null. PadViewModel.MarkListDirty (List.cs 103-115)
-//   then posts nothing, and the model's host runs FlushList before each
-//   flush (Host.cs).
-// - CollectionViewSource.GetDefaultView returns null. The picker views
-//   (MappingItem.cs 902-1012) are WPF's grouping of the same lists the rows
-//   carry as AvailableInputs, KeyInputs and ParamInputs.
-// - The geometry classes hold their arguments and draw nothing. They are the
-//   dead zone silhouette (StickConfigItem.cs 369-415) and the device glyphs
-//   (DeviceTypeGlyph.cs 59-87).
+// - Dispatcher runs on the model thread, which plays PadForge's UI thread
+//   (Host.cs): BeginInvoke and InvokeAsync queue work there, Invoke runs it
+//   there and waits, and DispatcherTimer ticks there. Application.Current is
+//   the box's one application, whose Dispatcher is the model thread's.
+// - DependencyObject keeps each property's value in a table and calls the
+//   property's changed callback, as WPF's property system does for a local
+//   value. No binding, style, inheritance or animation runs.
+// - The media types hold the values they are made with and draw nothing.
+//   Color and its operations are WPF's arithmetic.
+// - CollectionViewSource.GetDefaultView keeps one view for each list, for
+//   each thread, as WPF's ViewManager does. The view filters but does not
+//   group.
 // - WeakEventManager subscribes with a strong reference.
-// - DispatcherTimer.Start throws: the stick calibrations (StickConfigItem.cs
-//   733, 900) need a timer the box does not have yet.
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace BoxModel
 {
-    [AttributeUsage(AttributeTargets.Class | AttributeTargets.Interface | AttributeTargets.Struct | AttributeTargets.Enum)]
+    [AttributeUsage(AttributeTargets.Class | AttributeTargets.Interface | AttributeTargets.Struct | AttributeTargets.Enum | AttributeTargets.Delegate)]
     public sealed class WpfShimAttribute : Attribute { }
+}
+
+namespace System.Windows.Threading
+{
+    [BoxModel.WpfShim]
+    public enum DispatcherPriority
+    {
+        Invalid = -1, Inactive = 0, SystemIdle, ApplicationIdle, ContextIdle, Background,
+        Input, Loaded, Render, DataBind, Normal, Send,
+    }
+
+    [BoxModel.WpfShim]
+    public enum DispatcherOperationStatus { Pending, Aborted, Completed, Executing }
+
+    [BoxModel.WpfShim]
+    public sealed class DispatcherOperation
+    {
+        readonly TaskCompletionSource<object> _done = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        internal Delegate Method;
+        internal object[] Args;
+        public DispatcherOperationStatus Status { get; internal set; }
+        public DispatcherPriority Priority { get; internal set; } = DispatcherPriority.Normal;
+        public object Result { get; private set; }
+        public Task Task => _done.Task;
+        public DispatcherOperationStatus Wait() { try { _done.Task.Wait(); } catch { } return Status; }
+        public DispatcherOperationStatus Wait(TimeSpan timeout) { try { _done.Task.Wait(timeout); } catch { } return Status; }
+        public bool Abort()
+        {
+            if (Status != DispatcherOperationStatus.Pending) return false;
+            Status = DispatcherOperationStatus.Aborted;
+            _done.TrySetCanceled();
+            return true;
+        }
+        public System.Runtime.CompilerServices.TaskAwaiter GetAwaiter() => ((Task)_done.Task).GetAwaiter();
+
+        internal void Run()
+        {
+            if (Status != DispatcherOperationStatus.Pending) return;
+            Status = DispatcherOperationStatus.Executing;
+            try
+            {
+                Result = Method.DynamicInvoke(Args);
+                Status = DispatcherOperationStatus.Completed;
+                _done.TrySetResult(Result);
+            }
+            catch (System.Reflection.TargetInvocationException e) when (e.InnerException != null)
+            {
+                Status = DispatcherOperationStatus.Completed;
+                _done.TrySetException(e.InnerException);
+                Dispatcher.Report(e.InnerException);
+            }
+            catch (Exception e)
+            {
+                Status = DispatcherOperationStatus.Completed;
+                _done.TrySetException(e);
+                Dispatcher.Report(e);
+            }
+        }
+    }
+
+    [BoxModel.WpfShim]
+    public sealed class DispatcherOperation<T>
+    {
+        readonly DispatcherOperation _op;
+        internal DispatcherOperation(DispatcherOperation op) { _op = op; }
+        public DispatcherPriority Priority => _op.Priority;
+        public DispatcherOperationStatus Status => _op.Status;
+        public T Result => _op.Result is T value ? value : default;
+        public bool Abort() => _op.Abort();
+        public Task<T> Task => _op.Task.ContinueWith(t => (T)_op.Result, TaskContinuationOptions.ExecuteSynchronously);
+        public System.Runtime.CompilerServices.TaskAwaiter<T> GetAwaiter() => Task.GetAwaiter();
+    }
+
+    /// <summary>A dispatcher bound to one thread. The box makes one for its
+    /// model thread (BoxModel.Host), which runs <see cref="RunPending"/> and
+    /// <see cref="RunTimers"/> in its loop. A dispatcher made by
+    /// <see cref="CurrentDispatcher"/> on another thread is never run, as a
+    /// WPF dispatcher on a thread with no message loop never is.</summary>
+    [BoxModel.WpfShim]
+    public sealed class Dispatcher
+    {
+        [ThreadStatic] static Dispatcher t_current;
+        readonly Queue<DispatcherOperation> _queue = new();
+        readonly List<DispatcherTimer> _timers = new();
+        /// <summary>Set by the box: where work that throws on the dispatcher
+        /// is reported, as WPF raises UnhandledException.</summary>
+        public static Action<Exception> UnhandledReport;
+        /// <summary>Set by the box: wakes the thread that runs the queue.</summary>
+        public Action Wake;
+
+        public Thread Thread { get; }
+        public DispatcherHooks Hooks { get; } = new();
+        public bool HasShutdownStarted { get; private set; }
+        public bool HasShutdownFinished { get; private set; }
+
+        Dispatcher(Thread thread) { Thread = thread; }
+
+        public static Dispatcher CurrentDispatcher => t_current ??= new Dispatcher(Thread.CurrentThread);
+
+        /// <summary>The dispatcher of the thread that calls it, made for it
+        /// if it has none: the box calls this on its model thread first.</summary>
+        public static Dispatcher ForThisThread() => CurrentDispatcher;
+
+        public static Dispatcher FromThread(Thread thread) =>
+            t_current != null && t_current.Thread == thread ? t_current : null;
+
+        internal static void Report(Exception e) => UnhandledReport?.Invoke(e);
+
+        public bool CheckAccess() => Thread.CurrentThread == Thread;
+
+        public void VerifyAccess()
+        {
+            if (!CheckAccess()) throw new InvalidOperationException("The calling thread cannot access this object because a different thread owns it.");
+        }
+
+        DispatcherOperation Queue(Delegate method, object[] args, DispatcherPriority priority = DispatcherPriority.Normal)
+        {
+            var op = new DispatcherOperation { Method = method, Args = args, Priority = priority };
+            lock (_queue) _queue.Enqueue(op);
+            Wake?.Invoke();
+            return op;
+        }
+
+        public DispatcherOperation BeginInvoke(Delegate method, params object[] args) => Queue(method, args);
+        public DispatcherOperation BeginInvoke(DispatcherPriority priority, Delegate method) => Queue(method, null, priority);
+        public DispatcherOperation BeginInvoke(DispatcherPriority priority, Delegate method, object arg) => Queue(method, new[] { arg }, priority);
+        public DispatcherOperation BeginInvoke(Delegate method, DispatcherPriority priority, params object[] args) => Queue(method, args, priority);
+        public DispatcherOperation BeginInvoke(Action action) => Queue(action, null);
+
+        public DispatcherOperation InvokeAsync(Action callback) => Queue(callback, null);
+        public DispatcherOperation InvokeAsync(Action callback, DispatcherPriority priority) => Queue(callback, null, priority);
+        public DispatcherOperation InvokeAsync(Action callback, DispatcherPriority priority, CancellationToken token) => Queue(callback, null, priority);
+        public DispatcherOperation<T> InvokeAsync<T>(Func<T> callback) => new(Queue(callback, null));
+        public DispatcherOperation<T> InvokeAsync<T>(Func<T> callback, DispatcherPriority priority) => new(Queue(callback, null, priority));
+
+        public void Invoke(Action callback)
+        {
+            if (CheckAccess()) { callback(); return; }
+            var op = Queue(callback, null);
+            op.Task.GetAwaiter().GetResult();
+        }
+
+        public void Invoke(Action callback, DispatcherPriority priority) => Invoke(callback);
+        public void Invoke(Action callback, DispatcherPriority priority, CancellationToken token, TimeSpan timeout) => Invoke(callback);
+
+        public T Invoke<T>(Func<T> callback)
+        {
+            if (CheckAccess()) return callback();
+            var op = Queue(callback, null);
+            op.Task.GetAwaiter().GetResult();
+            return (T)op.Result;
+        }
+
+        public T Invoke<T>(Func<T> callback, DispatcherPriority priority) => Invoke(callback);
+
+        public object Invoke(Delegate method, params object[] args)
+        {
+            if (CheckAccess()) return method.DynamicInvoke(args);
+            var op = Queue(method, args);
+            op.Task.GetAwaiter().GetResult();
+            return op.Result;
+        }
+
+        public object Invoke(DispatcherPriority priority, Delegate method) => Invoke(method);
+        public object Invoke(DispatcherPriority priority, Delegate method, object arg) => Invoke(method, arg);
+
+        public void InvokeShutdown() { HasShutdownStarted = true; HasShutdownFinished = true; }
+        public void BeginInvokeShutdown(DispatcherPriority priority) => InvokeShutdown();
+
+#pragma warning disable CS0067
+        public event DispatcherUnhandledExceptionEventHandler UnhandledException;
+        public event EventHandler ShutdownStarted;
+        public event EventHandler ShutdownFinished;
+#pragma warning restore CS0067
+
+        /// <summary>The box's loop: runs the work queued so far, in order. A
+        /// call from another thread does nothing.</summary>
+        public int RunPending()
+        {
+            if (!CheckAccess()) return 0;
+            int ran = 0;
+            while (true)
+            {
+                DispatcherOperation op;
+                lock (_queue)
+                {
+                    if (_queue.Count == 0) break;
+                    op = _queue.Dequeue();
+                }
+                op.Run();
+                ran++;
+            }
+            return ran;
+        }
+
+        internal void Add(DispatcherTimer timer) { lock (_timers) if (!_timers.Contains(timer)) _timers.Add(timer); Wake?.Invoke(); }
+        internal void Remove(DispatcherTimer timer) { lock (_timers) _timers.Remove(timer); }
+
+        /// <summary>The box's loop: ticks every running timer that is due,
+        /// and returns the time until the next one is, or null.</summary>
+        public TimeSpan? RunTimers()
+        {
+            if (!CheckAccess()) return null;
+            DispatcherTimer[] due;
+            lock (_timers) due = _timers.ToArray();
+            long now = System.Diagnostics.Stopwatch.GetTimestamp();
+            foreach (var t in due) t.TickIfDue(now);
+            TimeSpan? next = null;
+            now = System.Diagnostics.Stopwatch.GetTimestamp();
+            lock (_timers)
+            {
+                foreach (var t in _timers)
+                {
+                    var left = t.Left(now);
+                    if (next == null || left < next) next = left;
+                }
+            }
+            return next;
+        }
+    }
+
+    [BoxModel.WpfShim]
+    public delegate void DispatcherUnhandledExceptionEventHandler(object sender, DispatcherUnhandledExceptionEventArgs e);
+
+    [BoxModel.WpfShim]
+    public sealed class DispatcherUnhandledExceptionEventArgs : EventArgs
+    {
+        public Exception Exception { get; init; }
+        public bool Handled { get; set; }
+    }
+
+    /// <summary>WPF's DispatcherTimer on the box's dispatcher: Tick is raised
+    /// on the dispatcher's thread once Interval has passed since Start or
+    /// the last tick.</summary>
+    [BoxModel.WpfShim]
+    public class DispatcherTimer
+    {
+        readonly Dispatcher _dispatcher;
+        TimeSpan _interval;
+        long _dueAt;
+
+        public DispatcherTimer() : this(DispatcherPriority.Background) { }
+        public DispatcherTimer(DispatcherPriority priority) : this(priority, Dispatcher.CurrentDispatcher) { }
+        public DispatcherTimer(DispatcherPriority priority, Dispatcher dispatcher) { _dispatcher = dispatcher ?? Dispatcher.CurrentDispatcher; }
+        public DispatcherTimer(TimeSpan interval, DispatcherPriority priority, EventHandler callback, Dispatcher dispatcher)
+            : this(priority, dispatcher)
+        {
+            Interval = interval;
+            Tick += callback;
+            Start();
+        }
+
+        public Dispatcher Dispatcher => _dispatcher;
+        public object Tag { get; set; }
+
+        public TimeSpan Interval
+        {
+            get => _interval;
+            set
+            {
+                _interval = value;
+                if (IsEnabled) _dueAt = System.Diagnostics.Stopwatch.GetTimestamp() + Ticks(value);
+            }
+        }
+
+        public bool IsEnabled
+        {
+            get => _enabled;
+            set { if (value) Start(); else Stop(); }
+        }
+        bool _enabled;
+
+        public event EventHandler Tick;
+
+        static long Ticks(TimeSpan t) => (long)(t.TotalSeconds * System.Diagnostics.Stopwatch.Frequency);
+
+        public void Start()
+        {
+            _dueAt = System.Diagnostics.Stopwatch.GetTimestamp() + Ticks(_interval);
+            _enabled = true;
+            _dispatcher.Add(this);
+        }
+
+        public void Stop()
+        {
+            _enabled = false;
+            _dispatcher.Remove(this);
+        }
+
+        internal TimeSpan Left(long now) =>
+            TimeSpan.FromSeconds(Math.Max(0, _dueAt - now) / (double)System.Diagnostics.Stopwatch.Frequency);
+
+        internal void TickIfDue(long now)
+        {
+            if (!_enabled || now < _dueAt) return;
+            _dueAt = now + Ticks(_interval);
+            try { Tick?.Invoke(this, EventArgs.Empty); }
+            catch (Exception e) { Dispatcher.Report(e); }
+        }
+    }
+
+    /// <summary>WPF's DispatcherObject: an object bound to the dispatcher of
+    /// the thread that made it.</summary>
+    [BoxModel.WpfShim]
+    public abstract class DispatcherObject
+    {
+        protected DispatcherObject() { Dispatcher = Dispatcher.CurrentDispatcher; }
+        public Dispatcher Dispatcher { get; }
+        public bool CheckAccess() => Dispatcher.CheckAccess();
+        public void VerifyAccess() => Dispatcher.VerifyAccess();
+    }
 }
 
 namespace System.Windows
 {
     [BoxModel.WpfShim]
+    public class Application : Threading.DispatcherObject
+    {
+        static Application s_current;
+        /// <summary>The box's application, made by the box on its model
+        /// thread (BoxModel.Host), so its Dispatcher is that thread's.</summary>
+        public static Application Current => s_current;
+        public static void MakeCurrent() => s_current ??= new Application();
+        public ResourceDictionary Resources { get; set; } = new();
+        public Window MainWindow { get; set; }
+        public object FindResource(object key) => Resources.Contains(key) ? Resources[key] : throw new ResourceReferenceKeyNotFoundException();
+        public object TryFindResource(object key) => Resources.Contains(key) ? Resources[key] : null;
+        public void Shutdown() { }
+        public void Shutdown(int exitCode) { }
+        public List<Window> Windows { get; } = new();
+        // The box builds no pack resources from PadForge's XAML project.
+        public static Resources.StreamResourceInfo GetResourceStream(Uri uriResource) => null;
+    }
+
+    [BoxModel.WpfShim]
+    public class ResourceReferenceKeyNotFoundException : InvalidOperationException { }
+
+    [BoxModel.WpfShim]
+    public class Window : FrameworkElement
+    {
+        // A window is collapsed until it is shown (WPF Window.cs 53-58). The box
+        // shows none, so a window's IsVisible stays false.
+        public Window() => Visibility = Visibility.Collapsed;
+        public string Title { get; set; }
+        public double Left { get; set; } = double.NaN;
+        public double Top { get; set; } = double.NaN;
+        public event EventHandler SourceInitialized { add { } remove { } }
+        public bool IsActive { get; set; }
+        public bool? DialogResult { get; set; }
+        public Window Owner { get; set; }
+        public void Show() { }
+        public void Hide() { }
+        public bool? ShowDialog() => false;
+        public void Close() { }
+        public bool Activate() => false;
+        protected virtual void OnSourceInitialized(EventArgs e) { }
+        protected virtual void OnClosed(EventArgs e) { }
+    }
+
+    [BoxModel.WpfShim]
+    public delegate void PropertyChangedCallback(DependencyObject d, DependencyPropertyChangedEventArgs e);
+
+    [BoxModel.WpfShim]
+    public delegate object CoerceValueCallback(DependencyObject d, object baseValue);
+
+    [BoxModel.WpfShim]
+    public delegate bool ValidateValueCallback(object value);
+
+    [BoxModel.WpfShim]
+    public readonly struct DependencyPropertyChangedEventArgs
+    {
+        public DependencyPropertyChangedEventArgs(DependencyProperty property, object oldValue, object newValue)
+        {
+            Property = property; OldValue = oldValue; NewValue = newValue;
+        }
+        public DependencyProperty Property { get; }
+        public object OldValue { get; }
+        public object NewValue { get; }
+    }
+
+    [BoxModel.WpfShim]
+    public class PropertyMetadata
+    {
+        public PropertyMetadata() { }
+        public PropertyMetadata(object defaultValue) { DefaultValue = defaultValue; }
+        public PropertyMetadata(PropertyChangedCallback propertyChangedCallback) { PropertyChangedCallback = propertyChangedCallback; }
+        public PropertyMetadata(object defaultValue, PropertyChangedCallback propertyChangedCallback)
+        {
+            DefaultValue = defaultValue; PropertyChangedCallback = propertyChangedCallback;
+        }
+        public PropertyMetadata(object defaultValue, PropertyChangedCallback propertyChangedCallback, CoerceValueCallback coerceValueCallback)
+            : this(defaultValue, propertyChangedCallback) { CoerceValueCallback = coerceValueCallback; }
+        public object DefaultValue { get; set; }
+        public PropertyChangedCallback PropertyChangedCallback { get; set; }
+        public CoerceValueCallback CoerceValueCallback { get; set; }
+    }
+
+    [Flags]
+    [BoxModel.WpfShim]
+    public enum FrameworkPropertyMetadataOptions
+    {
+        None = 0, AffectsMeasure = 1, AffectsArrange = 2, AffectsParentMeasure = 4, AffectsParentArrange = 8,
+        AffectsRender = 16, Inherits = 32, OverridesInheritanceBehavior = 64, NotDataBindable = 128,
+        BindsTwoWayByDefault = 256, Journal = 1024, SubPropertiesDoNotAffectRender = 2048,
+    }
+
+    [BoxModel.WpfShim]
+    public class FrameworkPropertyMetadata : PropertyMetadata
+    {
+        public FrameworkPropertyMetadata() { }
+        public FrameworkPropertyMetadata(object defaultValue) : base(defaultValue) { }
+        public FrameworkPropertyMetadata(PropertyChangedCallback propertyChangedCallback) : base(propertyChangedCallback) { }
+        public FrameworkPropertyMetadata(object defaultValue, PropertyChangedCallback propertyChangedCallback) : base(defaultValue, propertyChangedCallback) { }
+        public FrameworkPropertyMetadata(object defaultValue, FrameworkPropertyMetadataOptions flags) : base(defaultValue) { Options = flags; }
+        public FrameworkPropertyMetadata(object defaultValue, FrameworkPropertyMetadataOptions flags, PropertyChangedCallback propertyChangedCallback)
+            : base(defaultValue, propertyChangedCallback) { Options = flags; }
+        public FrameworkPropertyMetadata(object defaultValue, FrameworkPropertyMetadataOptions flags, PropertyChangedCallback propertyChangedCallback, CoerceValueCallback coerceValueCallback)
+            : base(defaultValue, propertyChangedCallback, coerceValueCallback) { Options = flags; }
+        public FrameworkPropertyMetadataOptions Options { get; }
+    }
+
+    /// <summary>A registered property: its name, type, owner and metadata,
+    /// as WPF's registry keeps them.</summary>
+    [BoxModel.WpfShim]
+    public sealed class DependencyProperty
+    {
+        public static readonly object UnsetValue = new();
+        DependencyProperty(string name, Type propertyType, Type ownerType, PropertyMetadata metadata, bool attached)
+        {
+            Name = name; PropertyType = propertyType; OwnerType = ownerType; DefaultMetadata = metadata ?? new PropertyMetadata();
+            IsAttached = attached;
+            if (DefaultMetadata.DefaultValue == null && propertyType.IsValueType)
+                DefaultMetadata.DefaultValue = Activator.CreateInstance(propertyType);
+        }
+        public string Name { get; }
+        public Type PropertyType { get; }
+        public Type OwnerType { get; }
+        public PropertyMetadata DefaultMetadata { get; }
+        public bool IsAttached { get; }
+        public static DependencyProperty Register(string name, Type propertyType, Type ownerType) => new(name, propertyType, ownerType, null, false);
+        public static DependencyProperty Register(string name, Type propertyType, Type ownerType, PropertyMetadata typeMetadata) => new(name, propertyType, ownerType, typeMetadata, false);
+        public static DependencyProperty Register(string name, Type propertyType, Type ownerType, PropertyMetadata typeMetadata, ValidateValueCallback validateValueCallback) => new(name, propertyType, ownerType, typeMetadata, false);
+        public static DependencyProperty RegisterAttached(string name, Type propertyType, Type ownerType) => new(name, propertyType, ownerType, null, true);
+        public static DependencyProperty RegisterAttached(string name, Type propertyType, Type ownerType, PropertyMetadata defaultMetadata) => new(name, propertyType, ownerType, defaultMetadata, true);
+        public static DependencyProperty RegisterAttached(string name, Type propertyType, Type ownerType, PropertyMetadata defaultMetadata, ValidateValueCallback validateValueCallback) => new(name, propertyType, ownerType, defaultMetadata, true);
+        public override string ToString() => Name;
+    }
+
+    /// <summary>WPF's DependencyObject with local values only.</summary>
+    [BoxModel.WpfShim]
+    public class DependencyObject : Threading.DispatcherObject
+    {
+        readonly Dictionary<DependencyProperty, object> _values = new();
+
+        public object GetValue(DependencyProperty dp) =>
+            _values.TryGetValue(dp, out var v) ? v : dp.DefaultMetadata.DefaultValue;
+
+        public void SetValue(DependencyProperty dp, object value)
+        {
+            object old = GetValue(dp);
+            if (dp.DefaultMetadata.CoerceValueCallback is { } coerce) value = coerce(this, value);
+            _values[dp] = value;
+            if (!Equals(old, value))
+                dp.DefaultMetadata.PropertyChangedCallback?.Invoke(this, new DependencyPropertyChangedEventArgs(dp, old, value));
+        }
+
+        public void SetCurrentValue(DependencyProperty dp, object value) => SetValue(dp, value);
+
+        public void ClearValue(DependencyProperty dp)
+        {
+            object old = GetValue(dp);
+            _values.Remove(dp);
+            object now = GetValue(dp);
+            if (!Equals(old, now))
+                dp.DefaultMetadata.PropertyChangedCallback?.Invoke(this, new DependencyPropertyChangedEventArgs(dp, old, now));
+        }
+
+        public object ReadLocalValue(DependencyProperty dp) => _values.TryGetValue(dp, out var v) ? v : DependencyProperty.UnsetValue;
+
+        public void CoerceValue(DependencyProperty dp) { }
+        public void InvalidateProperty(DependencyProperty dp) { }
+    }
+
+    [BoxModel.WpfShim]
+    public abstract class Freezable : DependencyObject
+    {
+        public bool IsFrozen { get; private set; }
+        public bool CanFreeze => true;
+        public void Freeze() => IsFrozen = true;
+        // A clone can be changed, as WPF's can, even when its source is
+        // frozen.
+        public Freezable Clone()
+        {
+            var copy = (Freezable)MemberwiseClone();
+            copy.IsFrozen = false;
+            return copy;
+        }
+        public Freezable CloneCurrentValue() => Clone();
+        public Freezable GetAsFrozen() => this;
+        public Freezable GetCurrentValueAsFrozen() => this;
+    }
+
+    [BoxModel.WpfShim]
+    public enum Visibility { Visible, Hidden, Collapsed }
+
+    [BoxModel.WpfShim]
+    public enum FlowDirection { LeftToRight, RightToLeft }
+
+    [BoxModel.WpfShim]
+    public enum HorizontalAlignment { Left, Center, Right, Stretch }
+
+    [BoxModel.WpfShim]
+    public enum VerticalAlignment { Top, Center, Bottom, Stretch }
+
+    [BoxModel.WpfShim]
+    public enum TextAlignment { Left, Right, Center, Justify }
+
+    [BoxModel.WpfShim]
+    public readonly struct FontWeight : IEquatable<FontWeight>
+    {
+        public FontWeight(int weight) { Weight = weight; }
+        public int Weight { get; }
+        public int ToOpenTypeWeight() => Weight;
+        public static FontWeight FromOpenTypeWeight(int weight) => new(weight);
+        public bool Equals(FontWeight other) => Weight == other.Weight;
+        public override bool Equals(object obj) => obj is FontWeight w && Equals(w);
+        public override int GetHashCode() => Weight;
+        public static bool operator ==(FontWeight a, FontWeight b) => a.Weight == b.Weight;
+        public static bool operator !=(FontWeight a, FontWeight b) => a.Weight != b.Weight;
+    }
+
+    [BoxModel.WpfShim]
+    public static class FontWeights
+    {
+        public static FontWeight Thin => new(100);
+        public static FontWeight Light => new(300);
+        public static FontWeight Normal => new(400);
+        public static FontWeight Regular => new(400);
+        public static FontWeight Medium => new(500);
+        public static FontWeight SemiBold => new(600);
+        public static FontWeight Bold => new(700);
+        public static FontWeight Black => new(900);
+    }
+
+    [BoxModel.WpfShim]
+    public readonly struct FontStyle
+    {
+        internal FontStyle(int style) { Style = style; }
+        internal int Style { get; }
+    }
+
+    [BoxModel.WpfShim]
+    public static class FontStyles
+    {
+        public static FontStyle Normal => new(0);
+        public static FontStyle Oblique => new(1);
+        public static FontStyle Italic => new(2);
+    }
+
+    [BoxModel.WpfShim]
+    public readonly struct FontStretch
+    {
+        internal FontStretch(int stretch) { Stretch = stretch; }
+        internal int Stretch { get; }
+    }
+
+    [BoxModel.WpfShim]
+    public static class FontStretches
+    {
+        public static FontStretch Normal => new(5);
+        public static FontStretch Condensed => new(3);
+        public static FontStretch Expanded => new(7);
+    }
+
+    [BoxModel.WpfShim]
+    public struct Point
+    {
+        public Point(double x, double y) { X = x; Y = y; }
+        public double X { get; set; }
+        public double Y { get; set; }
+        public static Vector operator -(Point a, Point b) => new(a.X - b.X, a.Y - b.Y);
+        public static Point operator +(Point p, Vector v) => new(p.X + v.X, p.Y + v.Y);
+        public static Point operator -(Point p, Vector v) => new(p.X - v.X, p.Y - v.Y);
+        public static bool operator ==(Point a, Point b) => a.X == b.X && a.Y == b.Y;
+        public static bool operator !=(Point a, Point b) => !(a == b);
+        public override bool Equals(object obj) => obj is Point p && p == this;
+        public override int GetHashCode() => HashCode.Combine(X, Y);
+        public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{X},{Y}");
+    }
+
+    [BoxModel.WpfShim]
+    public struct Vector
+    {
+        public Vector(double x, double y) { X = x; Y = y; }
+        public double X { get; set; }
+        public double Y { get; set; }
+        public double Length => Math.Sqrt(X * X + Y * Y);
+        public double LengthSquared => X * X + Y * Y;
+        public void Normalize() { double l = Length; X /= l; Y /= l; }
+        public static Vector operator +(Vector a, Vector b) => new(a.X + b.X, a.Y + b.Y);
+        public static Vector operator -(Vector a, Vector b) => new(a.X - b.X, a.Y - b.Y);
+        public static Vector operator -(Vector a) => new(-a.X, -a.Y);
+        public static Vector operator *(Vector a, double s) => new(a.X * s, a.Y * s);
+        public static Vector operator *(double s, Vector a) => new(a.X * s, a.Y * s);
+        public static Vector operator /(Vector a, double s) => new(a.X / s, a.Y / s);
+        public static double operator *(Vector a, Vector b) => a.X * b.X + a.Y * b.Y;
+        public static double CrossProduct(Vector a, Vector b) => a.X * b.Y - a.Y * b.X;
+        public static double AngleBetween(Vector a, Vector b) => Math.Atan2(CrossProduct(a, b), a * b) * (180 / Math.PI);
+    }
+
+    [BoxModel.WpfShim]
+    public struct Size
+    {
+        public Size(double width, double height) { Width = width; Height = height; }
+        public double Width { get; set; }
+        public double Height { get; set; }
+        public static Size Empty => new(double.NegativeInfinity, double.NegativeInfinity);
+        public bool IsEmpty => Width < 0;
+        public static bool operator ==(Size a, Size b) => a.Width == b.Width && a.Height == b.Height;
+        public static bool operator !=(Size a, Size b) => !(a == b);
+        public override bool Equals(object obj) => obj is Size s && s == this;
+        public override int GetHashCode() => HashCode.Combine(Width, Height);
+    }
+
+    [BoxModel.WpfShim]
     public struct Rect
     {
         public Rect(double x, double y, double width, double height) { X = x; Y = y; Width = width; Height = height; }
+        public Rect(Point location, Size size) : this(location.X, location.Y, size.Width, size.Height) { }
+        public Rect(Point a, Point b) : this(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Abs(a.X - b.X), Math.Abs(a.Y - b.Y)) { }
+        public Rect(Size size) : this(0, 0, size.Width, size.Height) { }
         public double X { get; set; }
         public double Y { get; set; }
         public double Width { get; set; }
         public double Height { get; set; }
+        public double Left => X;
+        public double Top => Y;
+        public double Right => X + Width;
+        public double Bottom => Y + Height;
+        public Point TopLeft => new(X, Y);
+        public Point BottomRight => new(Right, Bottom);
+        public Size Size => new(Width, Height);
+        public static Rect Empty => new(double.PositiveInfinity, double.PositiveInfinity, double.NegativeInfinity, double.NegativeInfinity);
+        public bool IsEmpty => Width < 0;
+        public bool Contains(Point p) => p.X >= X && p.X <= Right && p.Y >= Y && p.Y <= Bottom;
+        public bool Contains(double x, double y) => Contains(new Point(x, y));
+        public bool IntersectsWith(Rect r) => !IsEmpty && !r.IsEmpty && r.Left <= Right && r.Right >= Left && r.Top <= Bottom && r.Bottom >= Top;
+        public void Inflate(double w, double h) { X -= w; Y -= h; Width += 2 * w; Height += 2 * h; }
+        public static Rect Union(Rect a, Rect b)
+        {
+            if (a.IsEmpty) return b;
+            if (b.IsEmpty) return a;
+            double l = Math.Min(a.Left, b.Left), t = Math.Min(a.Top, b.Top);
+            return new Rect(l, t, Math.Max(a.Right, b.Right) - l, Math.Max(a.Bottom, b.Bottom) - t);
+        }
+        public void Union(Rect r) => this = Union(this, r);
+        public static Rect Intersect(Rect a, Rect b)
+        {
+            if (!a.IntersectsWith(b)) return Empty;
+            double l = Math.Max(a.Left, b.Left), t = Math.Max(a.Top, b.Top);
+            return new Rect(l, t, Math.Min(a.Right, b.Right) - l, Math.Min(a.Bottom, b.Bottom) - t);
+        }
+        public void Intersect(Rect r) => this = Intersect(this, r);
+        public static bool operator ==(Rect a, Rect b) => a.X == b.X && a.Y == b.Y && a.Width == b.Width && a.Height == b.Height;
+        public static bool operator !=(Rect a, Rect b) => !(a == b);
+        public override bool Equals(object obj) => obj is Rect r && r == this;
+        public override int GetHashCode() => HashCode.Combine(X, Y, Width, Height);
     }
 
     [BoxModel.WpfShim]
-    public sealed class Application
+    public struct Int32Rect
     {
-        public static Application Current => null;
-        public System.Windows.Threading.Dispatcher Dispatcher => null;
+        public Int32Rect(int x, int y, int width, int height) { X = x; Y = y; Width = width; Height = height; }
+        public int X { get; set; }
+        public int Y { get; set; }
+        public int Width { get; set; }
+        public int Height { get; set; }
+        public static Int32Rect Empty => default;
+        public bool IsEmpty => Width == 0 && Height == 0;
+    }
+
+    [BoxModel.WpfShim]
+    public struct Thickness
+    {
+        public Thickness(double uniform) { Left = Top = Right = Bottom = uniform; }
+        public Thickness(double left, double top, double right, double bottom) { Left = left; Top = top; Right = right; Bottom = bottom; }
+        public double Left { get; set; }
+        public double Top { get; set; }
+        public double Right { get; set; }
+        public double Bottom { get; set; }
+    }
+
+    [BoxModel.WpfShim]
+    public class ResourceDictionary : IEnumerable
+    {
+        readonly Dictionary<object, object> _items = new();
+        public object this[object key]
+        {
+            get => _items.TryGetValue(key, out var v) ? v : null;
+            set => _items[key] = value;
+        }
+        public bool Contains(object key) => _items.ContainsKey(key);
+        public void Add(object key, object value) => _items[key] = value;
+        public void Remove(object key) => _items.Remove(key);
+        public int Count => _items.Count;
+        public ICollection Keys => _items.Keys;
+        public Collection<ResourceDictionary> MergedDictionaries { get; } = new();
+        public Uri Source { get; set; }
+        public IEnumerator GetEnumerator() => _items.GetEnumerator();
+
+        // ThemeManager.cs 305-338 holds a change between BeginInit and EndInit
+        // so the elements hear of it once. The box's dictionary tells no
+        // element of a change, so there is nothing to hold back.
+        public void BeginInit() { }
+        public void EndInit() { }
+    }
+
+    [BoxModel.WpfShim]
+    public class Collection<T> : System.Collections.ObjectModel.Collection<T> { }
+
+    [BoxModel.WpfShim]
+    public class RoutedEventArgs : EventArgs
+    {
+        public RoutedEventArgs() { }
+        public RoutedEventArgs(RoutedEvent routedEvent) { RoutedEvent = routedEvent; }
+        public RoutedEvent RoutedEvent { get; set; }
+        public bool Handled { get; set; }
+        public object Source { get; set; }
+        public object OriginalSource { get; set; }
+    }
+
+    [BoxModel.WpfShim]
+    public sealed class RoutedEvent
+    {
+        public string Name { get; init; }
+    }
+
+    [BoxModel.WpfShim]
+    public delegate void RoutedEventHandler(object sender, RoutedEventArgs e);
+
+    [BoxModel.WpfShim]
+    public class UIElement : Media.Visual
+    {
+        public Visibility Visibility { get; set; }
+        public bool IsVisible => Visibility == Visibility.Visible;
+        public bool IsEnabled { get; set; } = true;
+        public bool IsHitTestVisible { get; set; } = true;
+        public bool Focusable { get; set; }
+        public bool IsKeyboardFocused => false;
+        public bool IsKeyboardFocusWithin => false;
+        public double Opacity { get; set; } = 1;
+        public Size RenderSize { get; set; }
+        public Size DesiredSize { get; set; }
+        public Media.Transform RenderTransform { get; set; }
+        public bool Focus() => false;
+        public void InvalidateVisual() { }
+        public void InvalidateMeasure() { }
+        public void InvalidateArrange() { }
+        public void UpdateLayout() { }
+        public void Measure(Size availableSize) { }
+        public void Arrange(Rect finalRect) { }
+        public Point TranslatePoint(Point point, UIElement relativeTo) => point;
+        protected virtual void OnRender(Media.DrawingContext drawingContext) { }
+        protected virtual Size MeasureCore(Size availableSize) => default;
+        protected virtual void ArrangeCore(Rect finalRect) { }
+        protected virtual Automation.Peers.AutomationPeer OnCreateAutomationPeer() => null;
+        protected virtual void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi) { }
+        public void BeginAnimation(DependencyProperty dp, Media.Animation.AnimationTimeline animation) { }
+    }
+
+    [BoxModel.WpfShim]
+    public class FrameworkElement : UIElement
+    {
+        public object DataContext { get; set; }
+        public object Tag { get; set; }
+        public string Name { get; set; }
+        public double Width { get; set; } = double.NaN;
+        public double Height { get; set; } = double.NaN;
+        public double ActualWidth { get; set; }
+        public double ActualHeight { get; set; }
+        public double MinWidth { get; set; }
+        public double MinHeight { get; set; }
+        public double MaxWidth { get; set; } = double.PositiveInfinity;
+        public double MaxHeight { get; set; } = double.PositiveInfinity;
+        public Thickness Margin { get; set; }
+        public HorizontalAlignment HorizontalAlignment { get; set; }
+        public VerticalAlignment VerticalAlignment { get; set; }
+        public FlowDirection FlowDirection { get; set; }
+        public bool IsLoaded => false;
+        public DependencyObject Parent { get; set; }
+        public ResourceDictionary Resources { get; set; } = new();
+        public object ToolTip { get; set; }
+        public object FindResource(object key) => Resources.Contains(key) ? Resources[key] : Application.Current?.FindResource(key);
+        public object TryFindResource(object key) => Resources.Contains(key) ? Resources[key] : Application.Current?.TryFindResource(key);
+        public object FindName(string name) => null;
+        public Controls.ContextMenu ContextMenu { get; set; }
+        public DependencyObject TemplatedParent => null;
+        // A resource reference takes the resource's value now. The box has
+        // no theme change to follow.
+        public void SetResourceReference(DependencyProperty dp, object name)
+        {
+            var value = TryFindResource(name);
+            if (value != null) SetValue(dp, value);
+        }
+        protected virtual Size MeasureOverride(Size availableSize) => default;
+        protected virtual Size ArrangeOverride(Size finalSize) => finalSize;
+        protected virtual int VisualChildrenCount => 0;
+        protected virtual Media.Visual GetVisualChild(int index) => throw new ArgumentOutOfRangeException(nameof(index));
+        protected void AddVisualChild(Media.Visual child) { }
+        protected void RemoveVisualChild(Media.Visual child) { }
+        public virtual void OnApplyTemplate() { }
+        protected DependencyObject GetTemplateChild(string childName) => null;
+        protected virtual IEnumerator LogicalChildren => null;
+        internal IEnumerator LogicalChildrenOf => LogicalChildren;
+        public Style Style { get; set; }
+#pragma warning disable CS0067
+        public event RoutedEventHandler Loaded;
+        public event RoutedEventHandler Unloaded;
+        public event SizeChangedEventHandler SizeChanged;
+        public event DependencyPropertyChangedEventHandler DataContextChanged;
+        public event DependencyPropertyChangedEventHandler IsVisibleChanged;
+#pragma warning restore CS0067
+    }
+
+    [BoxModel.WpfShim]
+    public delegate void DependencyPropertyChangedEventHandler(object sender, DependencyPropertyChangedEventArgs e);
+
+    [BoxModel.WpfShim]
+    public delegate void SizeChangedEventHandler(object sender, SizeChangedEventArgs e);
+
+    [BoxModel.WpfShim]
+    public class SizeChangedEventArgs : RoutedEventArgs
+    {
+        public Size NewSize { get; init; }
+        public Size PreviousSize { get; init; }
     }
 
     [BoxModel.WpfShim]
@@ -58,36 +877,358 @@ namespace System.Windows
 namespace System.Windows.Media
 {
     [BoxModel.WpfShim]
-    public abstract class Geometry
+    public abstract class Visual : DependencyObject { }
+
+    [BoxModel.WpfShim]
+    public static class VisualTreeHelper
     {
-        public bool IsFrozen { get; private set; }
-        public void Freeze() => IsFrozen = true;
+        public static DependencyObject GetParent(DependencyObject reference) => (reference as FrameworkElement)?.Parent;
+        public static int GetChildrenCount(DependencyObject reference) => 0;
+        public static DependencyObject GetChild(DependencyObject reference, int childIndex) => throw new ArgumentOutOfRangeException(nameof(childIndex));
+    }
+
+    /// <summary>WPF's Color: four bytes and the sRGB arithmetic.</summary>
+    [BoxModel.WpfShim]
+    public struct Color : IEquatable<Color>
+    {
+        public byte A { get; set; }
+        public byte R { get; set; }
+        public byte G { get; set; }
+        public byte B { get; set; }
+        public float ScA { get => A / 255f; set => A = (byte)Math.Clamp(Math.Round(value * 255), 0, 255); }
+        public static Color FromRgb(byte r, byte g, byte b) => new() { A = 255, R = r, G = g, B = b };
+        public static Color FromArgb(byte a, byte r, byte g, byte b) => new() { A = a, R = r, G = g, B = b };
+        public bool Equals(Color other) => A == other.A && R == other.R && G == other.G && B == other.B;
+        public override bool Equals(object obj) => obj is Color c && Equals(c);
+        public override int GetHashCode() => (A << 24) | (R << 16) | (G << 8) | B;
+        public static bool operator ==(Color a, Color b) => a.Equals(b);
+        public static bool operator !=(Color a, Color b) => !a.Equals(b);
+        public override string ToString() => $"#{A:X2}{R:X2}{G:X2}{B:X2}";
+    }
+
+    [BoxModel.WpfShim]
+    public static class Colors
+    {
+        public static Color Transparent => Color.FromArgb(0, 255, 255, 255);
+        public static Color Black => Color.FromRgb(0, 0, 0);
+        public static Color White => Color.FromRgb(255, 255, 255);
+        public static Color Red => Color.FromRgb(255, 0, 0);
+        public static Color Green => Color.FromRgb(0, 128, 0);
+        public static Color Lime => Color.FromRgb(0, 255, 0);
+        public static Color Blue => Color.FromRgb(0, 0, 255);
+        public static Color Yellow => Color.FromRgb(255, 255, 0);
+        public static Color Orange => Color.FromRgb(255, 165, 0);
+        public static Color Gray => Color.FromRgb(128, 128, 128);
+        public static Color DarkGray => Color.FromRgb(169, 169, 169);
+        public static Color LightGray => Color.FromRgb(211, 211, 211);
+    }
+
+    [BoxModel.WpfShim]
+    public abstract class Brush : Freezable
+    {
+        public double Opacity { get; set; } = 1;
+        public Transform Transform { get; set; }
+    }
+
+    [BoxModel.WpfShim]
+    public sealed class SolidColorBrush : Brush
+    {
+        public SolidColorBrush() { }
+        public SolidColorBrush(Color color) { Color = color; }
+        public Color Color { get; set; }
+        public new SolidColorBrush Clone() => (SolidColorBrush)base.Clone();
+    }
+
+    [BoxModel.WpfShim]
+    public static class Brushes
+    {
+        public static SolidColorBrush Transparent => new(Colors.Transparent);
+        public static SolidColorBrush Black => new(Colors.Black);
+        public static SolidColorBrush White => new(Colors.White);
+        public static SolidColorBrush Red => new(Colors.Red);
+        public static SolidColorBrush Gray => new(Colors.Gray);
+    }
+
+    [BoxModel.WpfShim]
+    public abstract class Transform : Freezable
+    {
+        public static Transform Identity => new MatrixTransform();
+    }
+
+    [BoxModel.WpfShim]
+    public sealed class MatrixTransform : Transform
+    {
+        public MatrixTransform() { }
+        public MatrixTransform(Matrix matrix) { Matrix = matrix; }
+        public MatrixTransform(double m11, double m12, double m21, double m22, double offsetX, double offsetY)
+        {
+            Matrix = new Matrix(m11, m12, m21, m22, offsetX, offsetY);
+        }
+        public Matrix Matrix { get; set; } = Matrix.Identity;
+    }
+
+    [BoxModel.WpfShim]
+    public sealed class TranslateTransform : Transform
+    {
+        public TranslateTransform() { }
+        public TranslateTransform(double x, double y) { X = x; Y = y; }
+        public double X { get; set; }
+        public double Y { get; set; }
+    }
+
+    [BoxModel.WpfShim]
+    public sealed class ScaleTransform : Transform
+    {
+        public ScaleTransform() { }
+        public ScaleTransform(double x, double y) { ScaleX = x; ScaleY = y; }
+        public ScaleTransform(double x, double y, double cx, double cy) { ScaleX = x; ScaleY = y; CenterX = cx; CenterY = cy; }
+        public double ScaleX { get; set; } = 1;
+        public double ScaleY { get; set; } = 1;
+        public double CenterX { get; set; }
+        public double CenterY { get; set; }
+    }
+
+    [BoxModel.WpfShim]
+    public sealed class RotateTransform : Transform
+    {
+        public RotateTransform() { }
+        public RotateTransform(double angle) { Angle = angle; }
+        public RotateTransform(double angle, double cx, double cy) { Angle = angle; CenterX = cx; CenterY = cy; }
+        public double Angle { get; set; }
+        public double CenterX { get; set; }
+        public double CenterY { get; set; }
+    }
+
+    [BoxModel.WpfShim]
+    public abstract class ImageSource : Freezable
+    {
+        public virtual double Width => 0;
+        public virtual double Height => 0;
+    }
+
+    [BoxModel.WpfShim]
+    public sealed class FontFamily
+    {
+        public FontFamily() { }
+        public FontFamily(string familyName) { Source = familyName; }
+        public FontFamily(Uri baseUri, string familyName) { BaseUri = baseUri; Source = familyName; }
+        public Uri BaseUri { get; }
+        public string Source { get; }
+        public override string ToString() => Source;
+    }
+
+    [BoxModel.WpfShim]
+    public sealed class Typeface
+    {
+        public Typeface(string typefaceName) { FontFamily = new FontFamily(typefaceName); }
+        public Typeface(FontFamily fontFamily, FontStyle style, FontWeight weight, FontStretch stretch)
+        {
+            FontFamily = fontFamily; Style = style; Weight = weight; Stretch = stretch;
+        }
+        public FontFamily FontFamily { get; }
+        public FontStyle Style { get; }
+        public FontWeight Weight { get; }
+        public FontStretch Stretch { get; }
+    }
+
+    [BoxModel.WpfShim]
+    public sealed class NumberSubstitution { }
+
+    /// <summary>Holds its text and font and measures nothing: a box draws no
+    /// text, so every length is 0.</summary>
+    [BoxModel.WpfShim]
+    public sealed class FormattedText
+    {
+        public FormattedText(string textToFormat, CultureInfo culture, FlowDirection flowDirection, Typeface typeface,
+            double emSize, Brush foreground, double pixelsPerDip)
+        {
+            Text = textToFormat; Typeface = typeface; EmSize = emSize; Foreground = foreground;
+        }
+        public FormattedText(string textToFormat, CultureInfo culture, FlowDirection flowDirection, Typeface typeface,
+            double emSize, Brush foreground, NumberSubstitution numberSubstitution, double pixelsPerDip)
+            : this(textToFormat, culture, flowDirection, typeface, emSize, foreground, pixelsPerDip) { }
+        public string Text { get; }
+        public Typeface Typeface { get; }
+        public double EmSize { get; }
+        public Brush Foreground { get; }
+        public double Width => 0;
+        public double WidthIncludingTrailingWhitespace => 0;
+        public double Height => 0;
+        public double Baseline => 0;
+        public double Extent => 0;
+        public double MinWidth => 0;
+        public TextTrimming Trimming { get; set; }
+        public double MaxTextWidth { get; set; }
+        public double MaxTextHeight { get; set; }
+        public TextAlignment TextAlignment { get; set; }
+        public void SetFontWeight(FontWeight weight) { }
+        public void SetForegroundBrush(Brush brush) { }
+
+        /// <summary>The text's outline. The box shapes no glyph, so the
+        /// outline is empty.</summary>
+        public Geometry BuildGeometry(Point origin) => new PathGeometry();
+    }
+
+    [BoxModel.WpfShim]
+    public enum PenLineCap { Flat, Square, Round, Triangle }
+
+    [BoxModel.WpfShim]
+    public enum PenLineJoin { Miter, Bevel, Round }
+
+    [BoxModel.WpfShim]
+    public sealed class DashStyle : Freezable
+    {
+        public DashStyle() { }
+        public DashStyle(IEnumerable<double> dashes, double offset) { Dashes = new DoubleCollection(dashes); Offset = offset; }
+        public DoubleCollection Dashes { get; set; } = new();
+        public double Offset { get; set; }
+    }
+
+    [BoxModel.WpfShim]
+    public static class DashStyles
+    {
+        public static DashStyle Solid => new();
+        public static DashStyle Dash => new(new double[] { 2, 2 }, 1);
+        public static DashStyle Dot => new(new double[] { 0, 2 }, 0);
+    }
+
+    [BoxModel.WpfShim]
+    public sealed class DoubleCollection : List<double>
+    {
+        public DoubleCollection() { }
+        public DoubleCollection(IEnumerable<double> items) : base(items) { }
+    }
+
+    [BoxModel.WpfShim]
+    public sealed class Pen : Freezable
+    {
+        public Pen() { }
+        public Pen(Brush brush, double thickness) { Brush = brush; Thickness = thickness; }
+        public Brush Brush { get; set; }
+        public double Thickness { get; set; }
+        public DashStyle DashStyle { get; set; }
+        public PenLineCap StartLineCap { get; set; }
+        public PenLineCap EndLineCap { get; set; }
+        public PenLineCap DashCap { get; set; }
+        public PenLineJoin LineJoin { get; set; }
+        public double MiterLimit { get; set; } = 10;
+    }
+
+    /// <summary>A drawing surface that keeps nothing: a box draws no
+    /// picture.</summary>
+    [BoxModel.WpfShim]
+    public abstract class DrawingContext : IDisposable
+    {
+        public void DrawRectangle(Brush brush, Pen pen, Rect rectangle) { }
+        public void DrawRoundedRectangle(Brush brush, Pen pen, Rect rectangle, double radiusX, double radiusY) { }
+        public void DrawEllipse(Brush brush, Pen pen, Point center, double radiusX, double radiusY) { }
+        public void DrawLine(Pen pen, Point point0, Point point1) { }
+        public void DrawGeometry(Brush brush, Pen pen, Geometry geometry) { }
+        public void DrawImage(ImageSource imageSource, Rect rectangle) { }
+        public void DrawText(FormattedText formattedText, Point origin) { }
+        public void PushTransform(Transform transform) { }
+        public void PushClip(Geometry clipGeometry) { }
+        public void PushOpacity(double opacity) { }
+        public void PushOpacityMask(Brush opacityMask) { }
+        public void Pop() { }
+        public void Close() { }
+        public void Dispose() { }
+    }
+
+    [BoxModel.WpfShim]
+    sealed class NullDrawingContext : DrawingContext { }
+
+    [BoxModel.WpfShim]
+    public class DrawingVisual : ContainerVisual
+    {
+        public DrawingContext RenderOpen() => new NullDrawingContext();
+        public Effects.Effect Effect { get; set; }
+        public Transform Transform { get; set; }
+    }
+
+    [BoxModel.WpfShim]
+    public readonly struct PixelFormat : IEquatable<PixelFormat>
+    {
+        internal PixelFormat(string name, int bits) { Name = name; BitsPerPixel = bits; }
+        internal string Name { get; }
+        public int BitsPerPixel { get; }
+        public bool Equals(PixelFormat other) => Name == other.Name;
+        public override bool Equals(object obj) => obj is PixelFormat p && Equals(p);
+        public override int GetHashCode() => Name?.GetHashCode() ?? 0;
+        public static bool operator ==(PixelFormat a, PixelFormat b) => a.Equals(b);
+        public static bool operator !=(PixelFormat a, PixelFormat b) => !a.Equals(b);
+        public override string ToString() => Name;
+    }
+
+    [BoxModel.WpfShim]
+    public static class PixelFormats
+    {
+        public static PixelFormat Default => new("Default", 0);
+        public static PixelFormat Pbgra32 => new("Pbgra32", 32);
+        public static PixelFormat Bgra32 => new("Bgra32", 32);
+        public static PixelFormat Bgr32 => new("Bgr32", 32);
+        public static PixelFormat Bgr24 => new("Bgr24", 24);
+        public static PixelFormat Rgb24 => new("Rgb24", 24);
+        public static PixelFormat Gray8 => new("Gray8", 8);
+        public static PixelFormat Gray16 => new("Gray16", 16);
+        public static PixelFormat Indexed8 => new("Indexed8", 8);
+        public static PixelFormat BlackWhite => new("BlackWhite", 1);
+    }
+
+    [BoxModel.WpfShim]
+    public abstract class Geometry : Freezable
+    {
         public static Geometry Parse(string source) => new PathGeometry { Data = source };
+        public static Geometry Empty => new PathGeometry();
+        public Transform Transform { get; set; }
+        public virtual Rect Bounds => Rect.Empty;
+        // The box outlines no geometry: drawn bounds are the plain bounds,
+        // and a widened outline is empty.
+        public Rect GetRenderBounds(Pen pen) => Bounds;
+        public PathGeometry GetWidenedPathGeometry(Pen pen) => new PathGeometry();
     }
 
     [BoxModel.WpfShim]
     public sealed class EllipseGeometry : Geometry
     {
-        public EllipseGeometry(System.Windows.Point center, double radiusX, double radiusY)
+        public EllipseGeometry() { }
+        public EllipseGeometry(Point center, double radiusX, double radiusY)
         {
             Center = center; RadiusX = radiusX; RadiusY = radiusY;
         }
-        public System.Windows.Point Center { get; }
-        public double RadiusX { get; }
-        public double RadiusY { get; }
+        public EllipseGeometry(Rect rect) { Center = new Point(rect.X + rect.Width / 2, rect.Y + rect.Height / 2); RadiusX = rect.Width / 2; RadiusY = rect.Height / 2; }
+        public Point Center { get; set; }
+        public double RadiusX { get; set; }
+        public double RadiusY { get; set; }
     }
 
     [BoxModel.WpfShim]
     public sealed class RectangleGeometry : Geometry
     {
-        public RectangleGeometry(System.Windows.Rect rect) { Rect = rect; }
-        public System.Windows.Rect Rect { get; }
+        public RectangleGeometry() { }
+        public RectangleGeometry(Rect rect) { Rect = rect; }
+        public RectangleGeometry(Rect rect, double radiusX, double radiusY) { Rect = rect; RadiusX = radiusX; RadiusY = radiusY; }
+        public Rect Rect { get; set; }
+        public double RadiusX { get; set; }
+        public double RadiusY { get; set; }
+    }
+
+    [BoxModel.WpfShim]
+    public sealed class LineGeometry : Geometry
+    {
+        public LineGeometry() { }
+        public LineGeometry(Point startPoint, Point endPoint) { StartPoint = startPoint; EndPoint = endPoint; }
+        public Point StartPoint { get; set; }
+        public Point EndPoint { get; set; }
     }
 
     [BoxModel.WpfShim]
     public sealed class PathGeometry : Geometry
     {
+        public PathGeometry() { }
+        public PathGeometry(IEnumerable<PathFigure> figures) { Figures.AddRange(figures); }
         public string Data { get; set; }
+        public FillRule FillRule { get; set; }
         public List<PathFigure> Figures { get; } = new();
     }
 
@@ -104,7 +1245,7 @@ namespace System.Windows.Media
     [BoxModel.WpfShim]
     public sealed class PathFigure
     {
-        public System.Windows.Point StartPoint { get; set; }
+        public Point StartPoint { get; set; }
         public bool IsClosed { get; set; }
         public bool IsFilled { get; set; }
         public List<PathSegment> Segments { get; } = new();
@@ -116,68 +1257,262 @@ namespace System.Windows.Media
     [BoxModel.WpfShim]
     public sealed class LineSegment : PathSegment
     {
-        public LineSegment(System.Windows.Point point, bool isStroked) { Point = point; IsStroked = isStroked; }
-        public System.Windows.Point Point { get; }
-        public bool IsStroked { get; }
+        public LineSegment() { }
+        public LineSegment(Point point, bool isStroked) { Point = point; IsStroked = isStroked; }
+        public Point Point { get; set; }
+        public bool IsStroked { get; set; }
+    }
+
+    [BoxModel.WpfShim]
+    public sealed class PointCollection : List<Point>
+    {
+        public PointCollection() { }
+        public PointCollection(IEnumerable<Point> points) : base(points) { }
     }
 }
 
-namespace System.Windows.Threading
+namespace System.Windows.Media.Imaging
 {
     [BoxModel.WpfShim]
-    public enum DispatcherPriority
+    public sealed class BitmapPalette { }
+
+    /// <summary>Holds its size, format and pixels.</summary>
+    [BoxModel.WpfShim]
+    public class BitmapSource : ImageSource
     {
-        Invalid = -1, Inactive = 0, SystemIdle, ApplicationIdle, ContextIdle, Background,
-        Input, Loaded, Render, DataBind, Normal, Send,
+        protected BitmapSource() { }
+        public int PixelWidth { get; protected set; }
+        public int PixelHeight { get; protected set; }
+        public double DpiX { get; protected set; } = 96;
+        public double DpiY { get; protected set; } = 96;
+        public PixelFormat Format { get; protected set; }
+        public virtual BitmapPalette Palette => null;
+        internal byte[] Pixels;
+        internal int Stride;
+        public override double Width => PixelWidth * 96 / DpiX;
+        public override double Height => PixelHeight * 96 / DpiY;
+
+        public static BitmapSource Create(int pixelWidth, int pixelHeight, double dpiX, double dpiY, PixelFormat pixelFormat,
+            BitmapPalette palette, Array pixels, int stride)
+        {
+            var b = new BitmapSource
+            {
+                PixelWidth = pixelWidth, PixelHeight = pixelHeight, DpiX = dpiX, DpiY = dpiY, Format = pixelFormat, Stride = stride,
+            };
+            if (pixels is byte[] bytes) b.Pixels = (byte[])bytes.Clone();
+            return b;
+        }
+
+        public void CopyPixels(Array pixels, int stride, int offset)
+        {
+            if (Pixels != null && pixels is byte[] into) Array.Copy(Pixels, 0, into, offset, Math.Min(Pixels.Length, into.Length - offset));
+        }
+
+        public void CopyPixels(Int32Rect sourceRect, Array pixels, int stride, int offset) => CopyPixels(pixels, stride, offset);
     }
 
     [BoxModel.WpfShim]
-    public sealed class Dispatcher
+    public sealed class RenderTargetBitmap : BitmapSource
     {
-        public bool CheckAccess() => true;
-        public object BeginInvoke(DispatcherPriority priority, Delegate method)
-            => throw new NotSupportedException("The box has no WPF dispatcher.");
+        public RenderTargetBitmap(int pixelWidth, int pixelHeight, double dpiX, double dpiY, PixelFormat pixelFormat)
+        {
+            PixelWidth = pixelWidth; PixelHeight = pixelHeight; DpiX = dpiX; DpiY = dpiY; Format = pixelFormat;
+            Stride = pixelWidth * Math.Max(1, pixelFormat.BitsPerPixel / 8);
+            Pixels = new byte[Stride * pixelHeight];
+        }
+        public void Render(Visual visual) { }
+        public void Clear() => Array.Clear(Pixels);
+    }
+}
+
+namespace System.Windows.Media.Media3D
+{
+    [BoxModel.WpfShim]
+    public class Viewport3D : FrameworkElement
+    {
+        public List<Visual3D> Children { get; } = new();
     }
 
     [BoxModel.WpfShim]
-    public sealed class DispatcherTimer
+    public abstract class Visual3D : DependencyObject { }
+
+    [BoxModel.WpfShim]
+    public class ModelVisual3D : Visual3D
     {
-        public TimeSpan Interval { get; set; }
-        public bool IsEnabled { get; private set; }
-#pragma warning disable CS0067
-        public event EventHandler Tick;
-#pragma warning restore CS0067
-        public void Start() => throw new NotSupportedException("The box has no WPF dispatcher timer.");
-        public void Stop() => IsEnabled = false;
+        public List<Visual3D> Children { get; } = new();
     }
 }
 
 namespace System.Windows.Data
 {
+    /// <summary>CollectionViewSource.cs 665-667 and 804-813 with ViewManager.cs
+    /// 493-572 (dotnet/wpf): every caller asking for a collection's default
+    /// view gets the same view, kept by the thread's binding engine
+    /// (DataBindEngine.cs 164-174, one per thread), so a filter one caller
+    /// sets is the filter every caller sees. A list's view is a
+    /// ListCollectionView. A source that is not a collection has none.
+    /// WPF also makes views of IListSource, ICollectionViewFactory and plain
+    /// enumerables. None of PadForge's calls on the box passes one, so the box
+    /// refuses them.</summary>
     [BoxModel.WpfShim]
     public static class CollectionViewSource
     {
-        public static System.ComponentModel.ICollectionView GetDefaultView(object source) => null;
+        [ThreadStatic]
+        private static System.Runtime.CompilerServices.ConditionalWeakTable<object, System.ComponentModel.ICollectionView> t_views;
+
+        public static System.ComponentModel.ICollectionView GetDefaultView(object source)
+        {
+            if (source is not IEnumerable) return null;
+            var views = t_views ??= new();
+            if (views.TryGetValue(source, out var view)) return view;
+            if (source is not IList list)
+                throw new NotSupportedException("The box makes default views of lists only, not of " + source.GetType().FullName + ".");
+            view = new ListCollectionView(list);
+            views.Add(source, view);
+            return view;
+        }
     }
 
     [BoxModel.WpfShim]
     public class PropertyGroupDescription : System.ComponentModel.GroupDescription
     {
+        public PropertyGroupDescription() { }
         public PropertyGroupDescription(string propertyName) { PropertyName = propertyName; }
         public string PropertyName { get; set; }
+        public IComparer CustomSort { get; set; }
+    }
+
+    [BoxModel.WpfShim]
+    public interface IValueConverter
+    {
+        object Convert(object value, Type targetType, object parameter, CultureInfo culture);
+        object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture);
+    }
+
+    /// <summary>A view over a list with WPF's filter, sort and grouping
+    /// settings held and the list itself enumerated as it is.</summary>
+    [BoxModel.WpfShim]
+    public class ListCollectionView : System.ComponentModel.ICollectionView
+    {
+        public ListCollectionView(IList list) { SourceCollection = list; }
+        public IEnumerable SourceCollection { get; }
+        public System.Collections.ObjectModel.ObservableCollection<System.ComponentModel.GroupDescription> GroupDescriptions { get; } = new();
+        public System.ComponentModel.SortDescriptionCollection SortDescriptions { get; } = new();
+        public Predicate<object> Filter { get; set; }
+        public IComparer CustomSort { get; set; }
+        public bool IsLiveSorting { get; set; }
+        public bool IsLiveFiltering { get; set; }
+        public bool IsLiveGrouping { get; set; }
+        public void Refresh() { }
+        public IDisposable DeferRefresh() => new Nothing();
+        /// <summary>ListCollectionView.cs 494: the items the view shows, so the
+        /// filter's passes when a filter is set.</summary>
+        public int Count
+        {
+            get
+            {
+                if (Filter == null) return SourceCollection is ICollection c ? c.Count : 0;
+                int n = 0;
+                foreach (var _ in this) n++;
+                return n;
+            }
+        }
+        // The box's view does not group: Groups is null, as WPF's is for a
+        // view with no group description.
+        public System.Collections.ObjectModel.ReadOnlyObservableCollection<object> Groups => null;
+        public IEnumerator GetEnumerator()
+        {
+            foreach (var o in SourceCollection)
+                if (Filter == null || Filter(o)) yield return o;
+        }
+        sealed class Nothing : IDisposable { public void Dispose() { } }
     }
 }
 
 namespace System.ComponentModel
 {
     [BoxModel.WpfShim]
-    public interface ICollectionView : System.Collections.IEnumerable
+    public interface ICollectionView : IEnumerable
     {
         System.Collections.ObjectModel.ObservableCollection<GroupDescription> GroupDescriptions { get; }
         Predicate<object> Filter { get; set; }
+        IEnumerable SourceCollection { get; }
+        System.Collections.ObjectModel.ReadOnlyObservableCollection<object> Groups { get; }
         void Refresh();
     }
 
     [BoxModel.WpfShim]
     public abstract class GroupDescription { }
+
+    [BoxModel.WpfShim]
+    public enum ListSortDirection { Ascending, Descending }
+
+    [BoxModel.WpfShim]
+    public struct SortDescription
+    {
+        public SortDescription(string propertyName, ListSortDirection direction) { PropertyName = propertyName; Direction = direction; }
+        public string PropertyName { get; set; }
+        public ListSortDirection Direction { get; set; }
+    }
+
+    [BoxModel.WpfShim]
+    public class SortDescriptionCollection : System.Collections.ObjectModel.Collection<SortDescription> { }
+}
+
+namespace System.Windows.Controls
+{
+    [BoxModel.WpfShim]
+    public class Control : FrameworkElement
+    {
+        public Media.Brush Background { get; set; }
+        public Media.Brush Foreground { get; set; }
+        public Media.FontFamily FontFamily { get; set; }
+        public double FontSize { get; set; }
+    }
+
+    [BoxModel.WpfShim]
+    public class ContentControl : Control
+    {
+        public object Content { get; set; }
+    }
+
+    [BoxModel.WpfShim]
+    public class ItemsControl : Control
+    {
+        public static readonly DependencyProperty ItemsSourceProperty =
+            DependencyProperty.Register("ItemsSource", typeof(IEnumerable), typeof(ItemsControl));
+        public IEnumerable ItemsSource { get; set; }
+        public ItemContainerGenerator ItemContainerGenerator { get; } = new();
+        public System.Collections.ObjectModel.ObservableCollection<object> Items { get; } = new();
+    }
+
+    [BoxModel.WpfShim]
+    public class Panel : FrameworkElement
+    {
+        public List<UIElement> Children { get; } = new();
+    }
+}
+
+namespace System.Windows.Controls.Primitives
+{
+    [BoxModel.WpfShim]
+    public class Popup : FrameworkElement
+    {
+        public bool IsOpen { get; set; }
+        public UIElement Child { get; set; }
+        public UIElement PlacementTarget { get; set; }
+    }
+
+    [BoxModel.WpfShim]
+    public abstract class ButtonBase : ContentControl
+    {
+        public System.Windows.Input.ICommand Command { get; set; }
+        public object CommandParameter { get; set; }
+    }
+
+    [BoxModel.WpfShim]
+    public class ToggleButton : ButtonBase
+    {
+        public bool? IsChecked { get; set; }
+    }
 }

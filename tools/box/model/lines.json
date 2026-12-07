@@ -1,2741 +1,467 @@
 [
- {
-  "name": "InputService.Field.MainVm.cs",
-  "source": "PadForge.App/Services/InputService.cs",
-  "first": 46,
-  "last": 46,
-  "check": {
-   "46": "private readonly MainViewModel _mainVm;"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputService.SyncedSettings.cs",
-  "source": "PadForge.App/Services/InputService.cs",
-  "first": 7631,
-  "last": 7632,
-  "check": {
-   "7631": "private readonly Guid[] _lastSyncedSettingsGuid = new Guid[InputManager.MaxPads];",
-   "7632": "private readonly PadSetting[] _lastSyncedPadSetting = new PadSetting[InputManager.MaxPads];"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputService.SyncViewModelToPadSettings.cs",
-  "source": "PadForge.App/Services/InputService.cs",
-  "parts": [
-   {
-    "first": 7641,
-    "last": 7642
-   },
-   {
-    "text": "            // 7643 starts the audio rumble flag that 7674-7675 and 7716-7721 read and act on. The model's PadViewModel has no audio rumble members."
-   },
-   {
-    "first": 7644,
-    "last": 7661
-   },
-   {
-    "text": "                    // 7662-7671 hand the engine the pad's device config and its per-device lighting configs. Only the macros' lighting actions, the lighting dispatchers and a slot reorder read them (InputManager.Step4b.EvaluateMacros.cs 4584-4598, InputManager.Step5.VirtualDevices.cs 861, 3407-3410 and 4061, and InputService.cs 2442-2447, 11927 and 11989), and the box runs none of those."
-   },
-   {
-    "first": 7672,
-    "last": 7672
-   },
-   {
-    "text": "                // 7673-7675 note an audio rumble slot, from PadViewModel members the model does not have."
-   },
-   {
-    "first": 7676,
-    "last": 7714
-   },
-   {
-    "text": "            // 7715-7721 start or stop the audio bass detector when the slots' audio rumble changes."
-   },
-   {
-    "first": 7722,
-    "last": 7722
-   }
-  ],
-  "check": {
-   "7641": "private void SyncViewModelToPadSettings()",
-   "7643": "bool anyAudioRumble = false;",
-   "7644": "for (int i = 0; i < _mainVm.Pads.Count; i++)",
-   "7658": "if (!ReferenceEquals(_inputManager._midiConfigs[i], padVm.MidiConfig))",
-   "7661": "_inputManager._kbmConfigs[i] = padVm.KbmConfig;",
-   "7662": "if (!ReferenceEquals(_inputManager._deviceSlotConfigs[i], padVm.DeviceConfig))",
-   "7671": "_inputManager._perDeviceSlotConfigs[i] = padVm.PerDeviceSlotConfigs;",
-   "7674": "if (SettingsManager.SlotCreated[i] && (padVm.AudioRumbleEnabled || padVm.AudioRumbleTriggersEnabled))",
-   "7675": "anyAudioRumble = true;",
-   "7703": "SaveViewModelToPadSetting(padVm, selected.InstanceGuid, syncMappings: false);",
-   "7717": "if (anyAudioRumble != _lastAudioRumbleAnyEnabled)",
-   "7720": "SyncAudioBassDetector();"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputService.SyncExtendedConfigToSlot.cs",
-  "source": "PadForge.App/Services/InputService.cs",
-  "first": 7724,
-  "last": 7851,
-  "check": {
-   "7729": "internal static int TriggerClickButtonMaskFrom(HIDMaestro.HMLayout layout)",
-   "7758": "private void SyncExtendedConfigToSlot(int slotIndex, PadViewModel padVm)",
-   "7843": "internal static void SetIfChanged<T>(T[] slots, int index, T value) where T : IEquatable<T>",
-   "7849": "internal static bool SameLayout(CustomControllerLayout a, CustomControllerLayout b)",
-   "7851": "&& a.Triggers == b.Triggers && a.TriggerClickButtonMask == b.TriggerClickButtonMask;"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputService.SaveViewModelToPadSetting.cs",
-  "source": "PadForge.App/Services/InputService.cs",
-  "parts": [
-   {
-    "first": 7853,
-    "last": 7871
-   },
-   {
-    "text": "            // 7872-7873 push the page's extra mapping sources into the slot's MappingSet on a full save. The box saves only from the pass's sync (line 7703), with syncMappings false, and the full save's own blocks (8090-8149) are left out, so a full save stops here.\n            if (syncMappings) throw new NotSupportedException(\"A full save of the pad's settings is not in the model.\");"
-   },
-   {
-    "first": 7874,
-    "last": 7944
-   },
-   {
-    "text": "            // 7945-8031 write force feedback, wheel, motor, impulse trigger, audio rumble, gyro, pointer and trigger rumble routing settings from PadViewModel members the model does not have.\n"
-   },
-   {
-    "first": 8032,
-    "last": 8057
-   },
-   {
-    "text": "            // 8058-8088 write gyro inversion, constant force and steering lock feedback settings from PadViewModel members the model does not have.\n            // 8090-8149 run only on a full save, which stops above."
-   },
-   {
-    "first": 8150,
-    "last": 8150
-   }
-  ],
-  "check": {
-   "7858": "private void SaveViewModelToPadSetting(PadViewModel padVm, Guid instanceGuid, bool syncMappings = true)",
-   "7861": "finally { InputManager.NamesWritten(); }",
-   "7864": "private void WriteViewModelToPadSetting(PadViewModel padVm, Guid instanceGuid, bool syncMappings)",
-   "7866": "if (VmMappingsStale || SuppressMappingEditPush) return;",
-   "7871": "if (ps == null) return;",
-   "7872": "if (syncMappings && padVm.MappingsViewLoaded)",
-   "7873": "_settingsService?.PushUiExtraSourcesIntoSlotMappingSets();",
-   "7887": "ps.LeftThumbDeadZoneX = padVm.LeftDeadZoneX.ToString(ic);",
-   "7943": "ps.RightTriggerMaxRange = padVm.RightTriggerMaxRange.ToString(ic);",
-   "7945": "// Force feedback (int properties",
-   "8030": "ps.RightTriggerRouteActivatorMode = string.IsNullOrEmpty(padVm.RightTriggerRouteActivatorMode)",
-   "8032": "// Motion Lean steering tunables (extended-mapping KVs), mirroring",
-   "8045": "SettingsService.SaveFlickStickCard(padVm, ps);",
-   "8056": "ps.RightTriggerSensitivityCurve = padVm.RightTriggerSensitivityCurve;",
-   "8058": "ps.GyroInvertPitch = padVm.GyroInvertPitch ? \"1\" : \"0\";",
-   "8090": "// Per-stick steering mode + tunables (#94)",
-   "8095": "if (syncMappings)",
-   "8148": "if (syncMappings)",
-   "8149": "LegacyBaseMappingProjection.Write(padVm, instanceGuid);"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.DirtyFlags.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 68,
-  "last": 75,
-  "check": {
-   "68": "internal bool SettingsSyncDirty = true;",
-   "75": "internal bool SuppressSettingsDirty;"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.PadIndex.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 208,
-  "last": 209,
-  "check": {
-   "209": "public int PadIndex { get; }"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.Callbacks.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 219,
-  "last": 228,
-  "check": {
-   "223": "public Action ConfigItemDirtyCallback",
-   "228": "public Action SteeringModeChangedCallback"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.Field.OutputType.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 250,
-  "last": 250,
-  "check": {
-   "250": "private VirtualControllerType _outputType;"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.OutputTypeGetter.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 252,
-  "last": 255,
-  "check": {
-   "253": "public VirtualControllerType OutputType",
-   "255": "get => _outputType;"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "        }\n    }\n}"
- },
- {
-  "name": "PadViewModel.Field.ProfileId.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 349,
-  "last": 349,
-  "check": {
-   "349": "private string _profileId;"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.ProfileId.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "check": {
-   "355": "public string ProfileId",
-   "360": "if (SetProperty(ref _profileId, value))",
-   "464": "else if (_outputType is VirtualControllerType.Xbox",
-   "497": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}",
-  "parts": [
-   {
-    "first": 355,
-    "last": 492
-   },
-   {
-    "text": "                    // 493 tells the preset's display name, which the model's PadViewModel does not have (PadViewModel.cs 704)."
-   },
-   {
-    "first": 494,
-    "last": 497
-   }
-  ]
- },
- {
-  "name": "PadViewModel.RawSnapshotFlag.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 9683,
-  "last": 9683,
-  "check": {
-   "9683": "private bool _hasLastRawSnapshot;"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "DeviceService.PresetFills.cs",
-  "source": "PadForge.App/Services/DeviceService.cs",
-  "check": {
-   "583": "public static void FillEmptyAutoMappingsForSlot(int padIndex,",
-   "643": "public static bool FillEmptyPresetMappingsForSlot(int padIndex, string fromProfileId, string toProfileId)",
-   "696": "}",
-   "906": "private static void FillEmptyAutoMappingsIfApplicable(PadSetting existingPs,",
-   "928": "private static bool MergeEmptyFrom(PadSetting existingPs, PadSetting freshPs, string[] keep = null)"
-  },
-  "prefix": "using System;\nusing System.Linq;\nusing PadForge.Common;\nusing PadForge.Resources.Strings;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class DeviceService\n    {",
-  "suffix": "    }\n}",
-  "parts": [
-   {
-    "first": 583,
-    "last": 696
-   },
-   {
-    "text": "        // 697-905: the port auto-map and the slot's other device writes, which the preset setter does not reach."
-   },
-   {
-    "first": 906,
-    "last": 1017
-   }
-  ]
- },
- {
-  "name": "SettingsService.RefreshMappingSets.cs",
-  "source": "PadForge.App/Services/SettingsService.cs",
-  "parts": [
-   {
-    "first": 2033,
-    "last": 2033
-   },
-   {
-    "first": 2082,
-    "last": 2093
-   },
-   {
-    "first": 2158,
-    "last": 2244
-   },
-   {
-    "first": 2264,
-    "last": 2511
-   }
-  ],
-  "check": {
-   "2033": "public static Action AfterMappingSetsRefreshed { get; set; }",
-   "2082": "public static void RefreshMappingSetsFromLegacy()",
-   "2264": "private static void MergeMappingSetsFromLegacy()",
-   "2511": "}",
-   "2162": "private static HashSet<MappingSource> DropKeysOn(IEnumerable<MappingRow> rows, Func<string, bool> stays)"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class SettingsService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.ProfileSetterBranch.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 446,
-  "last": 462,
-  "check": {
-   "446": "SyncExtendedConfigFromProfile();",
-   "452": "HMaestroProfileCatalog.CustomProfileId",
-   "453": "_extendedConfig.Customize = true;",
-   "454": "RebuildMappings();",
-   "462": "RefreshRumbleAudioTabGate();"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {\n        internal void ReplayProfileSetterBranch(string value)\n        {",
-  "suffix": "        }\n    }\n}"
- },
- {
-  "name": "PadViewModel.SeedFromProfile.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 528,
-  "last": 586,
-  "check": {
-   "528": "internal void SyncExtendedConfigFromProfile()",
-   "531": "internal void SeedExtendedConfigFromProfile(ExtendedSlotConfig target)",
-   "585": "target.ButtonCount = buttons;"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.AvailableProfiles.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 593,
-  "last": 601,
-  "check": {
-   "593": "AvailableProfiles =>",
-   "601": "};"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.Field.ExtendedConfig.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 745,
-  "last": 745,
-  "check": {
-   "745": "private ExtendedSlotConfig _extendedConfig = new();"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.ExtendedConfigGetter.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 751,
-  "last": 753,
-  "check": {
-   "751": "public ExtendedSlotConfig ExtendedConfig",
-   "753": "get => _extendedConfig;"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "        }\n    }\n}"
- },
- {
-  "name": "PadViewModel.OnExtendedConfigPropertyChanged.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 770,
-  "last": 799,
-  "check": {
-   "770": "private void OnExtendedConfigPropertyChanged(",
-   "799": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.MidiConfig.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 1041,
-  "last": 1051,
-  "check": {
-   "1041": "private MidiSlotConfig _midiConfig = new();",
-   "1050": "set => SetProperty(ref _midiConfig, value ?? new());"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.MappedDevices.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 1222,
-  "last": 1405,
-  "check": {
-   "1225": "public class MappedDeviceInfo : ObservableObject",
-   "1402": "}",
-   "1405": "public ObservableCollection<MappedDeviceInfo> MappedDevices { get; } = new();"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.Field.SelectedMappedDevice.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 1870,
-  "last": 1870,
-  "check": {
-   "1870": "private MappedDeviceInfo _selectedMappedDevice;"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.SelectedMappedDeviceGetter.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 1872,
-  "last": 1879,
-  "check": {
-   "1877": "public MappedDeviceInfo SelectedMappedDevice",
-   "1879": "get => _selectedMappedDevice;"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "        }\n    }\n}"
- },
- {
-  "name": "PadViewModel.SlotInputLists.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 1479,
-  "last": 1511,
-  "check": {
-   "1484": "public ObservableCollection<InputChoice> SlotAvailableInputs { get; } = new();",
-   "1511": "public ObservableCollection<InputChoice> SlotButtonInputs { get; } = new();"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.Mappings.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 2291,
-  "last": 2292,
-  "check": {
-   "2291": "public ObservableCollection<MappingItem> Mappings { get; } =",
-   "2292": "new ObservableCollection<MappingItem>();"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.MappingsRebuilt.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 2760,
-  "last": 2766,
-  "check": {
-   "2760": "public bool MappingsViewLoaded { get; set; }",
-   "2766": "public event EventHandler MappingsRebuilt;"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.ActiveLayerMaskGetter.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 2774,
-  "last": 2777,
-  "check": {
-   "2774": "private string _activeLayerMask = \"Base\";",
-   "2775": "public string ActiveLayerMask",
-   "2777": "get => _activeLayerMask;"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "        }\n    }\n}"
- },
- {
-  "name": "PadViewModel.RebuildMappings.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 3095,
-  "last": 3716,
-  "check": {
-   "3099": "public void RebuildMappings()",
-   "3142": "MappingsRebuilt?.Invoke(this, EventArgs.Empty);",
-   "3150": "private void InitializeGamepadMappings()",
-   "3716": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.DeadZoneTuning.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 5695,
-  "last": 5872,
-  "check": {
-   "5696": "private void ResetDeadZoneSettings()",
-   "5868": "public double RightDeadZone",
-   "5872": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.StickTriggerItems.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 5874,
-  "last": 6300,
-  "check": {
-   "5881": "public ObservableCollection<StickConfigItem> StickConfigs { get; } = new();",
-   "5882": "public ObservableCollection<TriggerConfigItem> TriggerConfigs { get; } = new();",
-   "6300": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.RecordTarget.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 8715,
-  "last": 8727,
-  "check": {
-   "8717": "private static bool IsRecordTargetOf(MappingItem row, string target)",
-   "8727": "private string _currentRecordingTarget;"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.OutputState.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 2013,
-  "last": 2183,
-  "check": {
-   "2014": "XInput output state (for visualizer)",
-   "2018": "public bool ButtonA { get => _buttonA; set => SetProperty(ref _buttonA, value); }",
-   "2102": "public bool RightTouchpadClick",
-   "2107": "public bool LeftStickTouch",
-   "2113": "public bool DPadUp",
-   "2125": "public double LeftTrigger",
-   "2143": "public short RawThumbLX",
-   "2169": "public float TouchpadFinger0X",
-   "2183": "public bool TouchpadClickPressed"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.DeviceMotorDisplays.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "parts": [
-   {
-    "first": 5123,
-    "last": 5127
-   },
-   {
-    "text": "        // 5128-5198: the reset commands of the impulse trigger, trigger rumble and force feedback cards, and the raw motor displays, none of which UpdateFromEngineState writes."
-   },
-   {
-    "first": 5199,
-    "last": 5209
-   }
-  ],
-  "check": {
-   "5124": "public double DeviceLeftTriggerMotorDisplay",
-   "5127": "public double DeviceRightTriggerMotorDisplay",
-   "5199": "private double _deviceLeftMotorDisplay;",
-   "5206": "public double DeviceLeftMotorDisplay",
-   "5209": "public double DeviceRightMotorDisplay"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.CurrentRecordingTarget.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "parts": [
-   {
-    "first": 8728,
-    "last": 8730
-   },
-   {
-    "text": "            // 8731-8747: the setter, which the recorder calls as a recording starts and ends. The box runs no recorder, so the target stays null, and the setter's row flashes, picked target and line under the picture (PadViewModel.Sections.cs 272-300 and 700-763) are not in the model."
-   },
-   {
-    "first": 8748,
-    "last": 8748
-   }
-  ],
-  "check": {
-   "8728": "public string CurrentRecordingTarget",
-   "8730": "get => _currentRecordingTarget;",
-   "8733": "if (!SetProperty(ref _currentRecordingTarget, value)) return;",
-   "8748": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.EngineState.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 9100,
-  "last": 9198,
-  "check": {
-   "9101": "State update (30Hz from InputService)",
-   "9117": "private bool PreviewRidesRawSurface =>",
-   "9122": "public void UpdateFromEngineState(Gamepad gp, Engine.Vibration selectedDeviceVibration = null)",
-   "9189": "public void UpdateFromTouchpadState(in Engine.TouchpadState tp)",
-   "9198": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.Sections.HasGamepadRows.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.Sections.cs",
-  "first": 633,
-  "last": 641,
-  "check": {
-   "638": "internal static bool HasGamepadRows(VirtualControllerType type)",
-   "641": "or VirtualControllerType.Nintendo);"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.List.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.List.cs",
-  "first": 1,
-  "last": 357,
-  "check": {
-   "27": "public partial class PadViewModel",
-   "40": "private void InitList()",
-   "148": "internal void FlushList()",
-   "357": "}"
-  },
-  "prefix": "",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputService.Field.InputManager.cs",
-  "source": "PadForge.App/Services/InputService.cs",
-  "first": 48,
-  "last": 48,
-  "check": {
-   "48": "private InputManager _inputManager;"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputService.Field.TouchpadGestures.cs",
-  "source": "PadForge.App/Services/InputService.cs",
-  "first": 160,
-  "last": 160,
-  "check": {
-   "160": "_activeTouchpadGestures = new();"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputService.LoadPadSettingToViewModel.cs",
-  "source": "PadForge.App/Services/InputService.cs",
-  "first": 8152,
-  "last": 8193,
-  "check": {
-   "8163": "internal static void RefreshMappingsToViewModel(PadViewModel padVm)",
-   "8175": "internal static void LoadPadSettingToViewModel(PadViewModel padVm, Guid instanceGuid)",
-   "8193": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputService.RefreshMappingsCore.cs",
-  "source": "PadForge.App/Services/InputService.cs",
-  "first": 8550,
-  "last": 8722,
-  "check": {
-   "8559": "internal static bool SuppressMappingEditPush;",
-   "8571": "private static void RefreshMappingsCore(PadViewModel padVm)",
-   "8722": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputService.DeviceLabels.cs",
-  "source": "PadForge.App/Services/InputService.cs",
-  "first": 8724,
-  "last": 8786,
-  "check": {
-   "8731": "private static string ResolveDeviceLabel(string deviceGuid)",
-   "8759": "public static string LocalizedDeviceName(UserDevice ud)",
-   "8778": "private static string BuiltInName(UserDevice ud)",
-   "8786": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputService.DisplayText.cs",
-  "source": "PadForge.App/Services/InputService.cs",
-  "first": 8829,
-  "last": 8866,
-  "check": {
-   "8835": "internal static void ResolveDisplayText(MappingItem mapping, Guid instanceGuid) =>",
-   "8845": "private void OnInputSelectedFromDropdown(object sender, EventArgs e)",
-   "8866": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputService.MouseGestureSettings.cs",
-  "source": "PadForge.App/Services/InputService.cs",
-  "first": 8992,
-  "last": 9027,
-  "check": {
-   "8997": "ResolveMouseGestureSettingsForSlot(",
-   "9027": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputService.PopulateAvailableInputs.cs",
-  "source": "PadForge.App/Services/InputService.cs",
-  "first": 9050,
-  "last": 9310,
-  "check": {
-   "9056": "private void PopulateAvailableInputs(PadViewModel padVm, UserDevice ud)",
-   "9305": "foreach (var mapping in padVm.Mappings)",
-   "9310": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
-  "suffix": "        }\n    }\n}"
- },
- {
-  "name": "InputService.OnMappingsRebuilt.cs",
-  "source": "PadForge.App/Services/InputService.cs",
-  "first": 11328,
-  "last": 11348,
-  "check": {
-   "11334": "private void OnMappingsRebuilt(object sender, EventArgs e)",
-   "11343": "RefreshMappingsCore(padVm);",
-   "11347": "PopulateAvailableInputs(padVm, ud);",
-   "11348": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputService.PickerLists.cs",
-  "source": "PadForge.App/Services/InputService.cs",
-  "first": 9330,
-  "last": 9375,
-  "check": {
-   "9337": "PickerListForRow(",
-   "9359": "internal static bool IsUpDownKeyChoice(",
-   "9365": "PickerListForChoice(",
-   "9375": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputService.MappedDeviceInfos.cs",
-  "source": "PadForge.App/Services/InputService.cs",
-  "first": 19180,
-  "last": 19216,
-  "check": {
-   "19181": "var deviceInfos = new List<PadViewModel.MappedDeviceInfo>();",
-   "19216": "deviceInfos.Sort("
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {\n        internal static List<PadViewModel.MappedDeviceInfo> BuildMappedDeviceInfos(IList<UserSetting> slotSettings)\n        {",
-  "suffix": "            return deviceInfos;\n        }\n    }\n}"
- },
- {
-  "name": "InputService.SyncMappedDevices.cs",
-  "source": "PadForge.App/Services/InputService.cs",
-  "first": 19338,
-  "last": 19364,
-  "check": {
-   "19338": "private static void SyncMappedDevices(",
-   "19364": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputService.FindUserDevice.cs",
-  "source": "PadForge.App/Services/InputService.cs",
-  "first": 19508,
-  "last": 19529,
-  "check": {
-   "19511": "private static UserDevice FindUserDevice(Guid instanceGuid)",
-   "19529": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputService.ResolveDeviceClass.cs",
-  "source": "PadForge.App/Services/InputService.cs",
-  "first": 21702,
-  "last": 21728,
-  "check": {
-   "21702": "private static string ResolveDeviceClass(",
-   "21728": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "SettingsService.LoadTuning.cs",
-  "source": "PadForge.App/Services/SettingsService.cs",
-  "first": 4221,
-  "last": 4306,
-  "check": {
-   "4221": "// Load deadzone settings (independent X/Y).",
-   "4271": "padVm.SyncAllConfigItemsFromVm();",
-   "4306": "}"
-  },
-  "prefix": "using System;\nusing System.IO;\nusing System.Linq;\nusing System.Windows.Threading;\nusing System.Xml.Serialization;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class SettingsService\n    {\n        internal static void ReplayLoadTuning(PadViewModel padVm, PadSetting ps)\n        {",
-  "suffix": "        }\n    }\n}"
- },
- {
-  "name": "SettingsService.TryParseDouble.cs",
-  "source": "PadForge.App/Services/SettingsService.cs",
-  "first": 7233,
-  "last": 7242,
-  "check": {
-   "7235": "private static double TryParseDouble(string value, double defaultValue)",
-   "7242": "}"
-  },
-  "prefix": "using System;\nusing System.IO;\nusing System.Linq;\nusing System.Windows.Threading;\nusing System.Xml.Serialization;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class SettingsService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "MicrophoneInputDevice.AnyPhraseName.cs",
-  "source": "PadForge.App/Common/Input/MicrophoneInputDevice.cs",
-  "first": 108,
-  "last": 108,
-  "check": {
-   "108": "internal const string AnyPhraseName = \"Any Phrase\";"
-  },
-  "prefix": "namespace PadForge.Common.Input\n{\n    internal sealed class MicrophoneInputDevice\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "TwitchChatDevice.AnyCommandName.cs",
-  "source": "PadForge.App/Common/Input/Twitch/TwitchChatDevice.cs",
-  "first": 49,
-  "last": 49,
-  "check": {
-   "49": "internal const string AnyCommandName = \"Any Command\";"
-  },
-  "prefix": "namespace PadForge.Common.Input.Twitch\n{\n    internal sealed class TwitchChatDevice\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "FalconDevice.AxisNames.cs",
-  "source": "PadForge.App/Common/Input/Falcon/FalconDevice.cs",
-  "first": 334,
-  "last": 336,
-  "check": {
-   "334": "AxisNameLeftRight",
-   "336": "AxisNameInOut"
-  },
-  "prefix": "namespace PadForge.Common.Input.Falcon\n{\n    internal sealed class FalconDevice\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "KeyboardScreenDevice.KeyNames.cs",
-  "source": "PadForge.App/Common/Input/KeyboardScreenDevice.cs",
-  "first": 131,
-  "last": 133,
-  "check": {
-   "131": "internal const string MonoKeyPrefix = \"Screen Key \";",
-   "133": "internal const string AppletKeyName = \"Applet Key\";"
-  },
-  "prefix": "namespace PadForge.Common.Input\n{\n    internal sealed class KeyboardScreenDevice\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "MacroItem.MacroAxisTargetNames.cs",
-  "source": "PadForge.App/ViewModels/MacroItem.cs",
-  "first": 8097,
-  "last": 8113,
-  "check": {
-   "8097": "public static string PressureName(int index)",
-   "8100": "private static string PressureButtonName(int index)",
-   "8113": "};"
-  },
-  "prefix": "using PadForge.Resources.Strings;\nnamespace PadForge.ViewModels\n{\n    public static class MacroAxisTargetNames\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "MacroItem.VirtualKeyDisplayName.cs",
-  "source": "PadForge.App/ViewModels/MacroItem.cs",
-  "first": 3881,
-  "last": 3996,
-  "check": {
-   "3885": "internal static string VirtualKeyDisplayName(VirtualKey vk) => vk switch",
-   "3996": "};"
-  },
-  "prefix": "using PadForge.Common;\nusing PadForge.Resources.Strings;\nnamespace PadForge.ViewModels\n{\n    public partial class MacroAction\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "GameTelemetryRuntime.EnabledField.cs",
-  "source": "PadForge.App/Common/Input/Telemetry/GameTelemetryRuntime.cs",
-  "first": 40,
-  "last": 40,
-  "check": {
-   "40": "private static volatile bool _enabled;"
-  },
-  "prefix": "namespace PadForge.Common.Input.Telemetry\n{\n    internal static partial class GameTelemetryRuntime\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "GameTelemetryRuntime.EnabledGetter.cs",
-  "source": "PadForge.App/Common/Input/Telemetry/GameTelemetryRuntime.cs",
-  "first": 53,
-  "last": 55,
-  "check": {
-   "53": "public static bool Enabled",
-   "55": "get => _enabled;"
-  },
-  "prefix": "namespace PadForge.Common.Input.Telemetry\n{\n    internal static partial class GameTelemetryRuntime\n    {",
-  "suffix": "        }\n    }\n}"
- },
- {
-  "name": "DeviceTransport.MicrosoftVid.cs",
-  "source": "PadForge.App/Common/DeviceTransport.cs",
-  "first": 23,
-  "last": 23,
-  "check": {
-   "23": "private const ushort MicrosoftVid = 0x045E;"
-  },
-  "prefix": "using System;\nnamespace PadForge.Common\n{\n    internal static partial class DeviceTransport\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "DeviceTransport.IsBluetooth.cs",
-  "source": "PadForge.App/Common/DeviceTransport.cs",
-  "first": 25,
-  "last": 116,
-  "check": {
-   "31": "internal static bool IsBluetooth(string devicePath, ushort vendorId, ushort productId)",
-   "115": "return Input.BluetoothLinkHelper.IsSwitch2(vendorId, productId);",
-   "116": "}"
-  },
-  "prefix": "using System;\nnamespace PadForge.Common\n{\n    internal static partial class DeviceTransport\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "DeviceTransport.IsXboxBluetoothPid.cs",
-  "source": "PadForge.App/Common/DeviceTransport.cs",
-  "first": 246,
-  "last": 262,
-  "check": {
-   "246": "private static bool IsXboxBluetoothPid(ushort productId)",
-   "262": "}"
-  },
-  "prefix": "using System;\nnamespace PadForge.Common\n{\n    internal static partial class DeviceTransport\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "BluetoothLinkHelper.Ids.cs",
-  "source": "PadForge.App/Common/Input/BluetoothLinkHelper.cs",
-  "first": 329,
-  "last": 340,
-  "check": {
-   "329": "public static bool IsJoyConPair(ushort vendorId, ushort productId)",
-   "335": "public static bool IsSwitch2(ushort vendorId, ushort productId)",
-   "340": "}"
-  },
-  "prefix": "namespace PadForge.Common.Input\n{\n    public static partial class BluetoothLinkHelper\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputManager.TouchpadGestureSettingsProvider.cs",
-  "source": "PadForge.App/Common/Input/InputManager.cs",
-  "first": 399,
-  "last": 399,
-  "check": {
-   "399": "public System.Func<int, System.Guid, int, Engine.Touchpad.TouchpadGestureSettings> TouchpadGestureSettingsProvider { get; set; }"
-  },
-  "prefix": "namespace PadForge.Common.Input\n{\n    public partial class InputManager\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "BuiltInPlugins.Names.cs",
-  "source": "PadForge.App/Services/Plugins/BuiltInPlugins.cs",
-  "first": 25,
-  "last": 38,
-  "check": {
-   "32": "internal const string ReplayPathPrefix",
-   "36": "internal static string ReplayShownName(string recorded)"
-  },
-  "prefix": "namespace PadForge.Services.Plugins\n{\n    internal sealed class BuiltInPlugins\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputManager.DefaultProfiles.cs",
-  "source": "PadForge.App/Common/Input/InputManager.Step5.VirtualDevices.cs",
-  "first": 2963,
-  "last": 3029,
-  "check": {
-   "2963": "DefaultXboxProfileId",
-   "3022": "GetDefaultProfileId",
-   "3029": "};"
-  },
-  "prefix": "using PadForge.Engine;\nnamespace PadForge.Common.Input\n{\n    public partial class InputManager\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "MacroItem.MacroButtonStyle.cs",
-  "source": "PadForge.App/ViewModels/MacroItem.cs",
-  "first": 8663,
-  "last": 8669,
-  "check": {
-   "8663": "public enum MacroButtonStyle",
-   "8669": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{",
-  "suffix": "}"
- },
- {
-  "name": "MacroItem.MacroButtonNames.cs",
-  "source": "PadForge.App/ViewModels/MacroItem.cs",
-  "first": 8794,
-  "last": 9142,
-  "check": {
-   "8794": "public static class MacroButtonNames",
-   "9142": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{",
-  "suffix": "}"
- },
- {
-  "name": "PadViewModel.DeviceValues.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 2248,
-  "last": 2285,
-  "check": {
-   "2252": "public double DeviceThumbLX",
-   "2285": "public ushort DeviceRawRightTrigger"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.UpdateDeviceState.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 9200,
-  "last": 9627,
-  "check": {
-   "9205": "public void UpdateDeviceState(Gamepad gp)",
-   "9605": "private static double ProcessTriggerForPreview(double rawNorm, TriggerConfigItem trig)",
-   "9627": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputService.GuidString.cs",
-  "source": "PadForge.App/Services/InputService.cs",
-  "first": 7595,
-  "last": 7604,
-  "check": {
-   "7598": "private static string GuidString(Guid g)",
-   "7604": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputService.PerDeviceSticks.cs",
-  "source": "PadForge.App/Services/InputService.cs",
-  "first": 23319,
-  "last": 23470,
-  "check": {
-   "23328": "private Gamepad BuildPerDeviceSticksFromInputState(Guid instanceGuid, UserSetting us = null)",
-   "23418": "private static short MouseCursorStickValue(MappingSet ms, string target, string mouseGuid,",
-   "23470": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputManager.FindFirstDeviceByInstanceGuid.cs",
-  "source": "PadForge.App/Common/Input/InputManager.Step1.UpdateDevices.cs",
-  "first": 1147,
-  "last": 1167,
-  "check": {
-   "1147": "/// <summary>",
-   "1153": "private UserDevice FindFirstDeviceByInstanceGuid(Guid instanceGuid)",
-   "1158": "lock (SettingsManager.UserDevices.SyncRoot)",
-   "1167": "}"
-  },
-  "prefix": "using PadForge.Engine;\nusing PadForge.Engine.Data;\nnamespace PadForge.Common.Input\n{\n    public partial class InputManager\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputManager.LayerExitCommits.cs",
-  "source": "PadForge.App/Common/Input/InputManager.MenuRuntime.cs",
-  "first": 405,
-  "last": 524,
-  "check": {
-   "405": "/// <summary>One live commit a menu made when its layer ended.</summary>",
-   "432": "private static void ClearLayerExitCommits()",
-   "474": "internal static string LayerExitCommitLayer(int slot, int menuId, int itemIndex, long nowMs)",
-   "490": "internal static bool HasLayerExitCommit(int slot, long nowMs)",
-   "505": "internal static int LayerExitCommitLayers(int slot, string except, long nowMs, ref string[] layers)",
-   "521": "layers[n++] = c.Layer;",
-   "523": "return n;",
-   "524": "}"
-  },
-  "prefix": "using PadForge.Engine;\nusing PadForge.Engine.Common.Mapping;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.Menus;\nnamespace PadForge.Common.Input\n{\n    public partial class InputManager\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputManager.ErrorReports.cs",
-  "source": "PadForge.App/Common/Input/InputManager.cs",
-  "first": 4858,
-  "last": 4889,
-  "check": {
-   "4861": "private void RaiseDeviceError(string logLine, Exception ex)",
-   "4867": "private void RaiseSlotError(int padIndex, string logLine, Exception ex)",
-   "4873": "private void RaiseEngineError(string logLine, Exception ex)",
-   "4881": "private void RaiseError(string message, string logLine, Exception ex)",
-   "4887": "PadForge.Engine.SdlDiagLog.WriteLine($\"ERROR {logLine}: {ex}\");",
-   "4888": "ErrorOccurred?.Invoke(this, new InputExceptionEventArgs(message, ex));",
-   "4889": "}"
-  },
-  "prefix": "namespace PadForge.Common.Input\n{\n    public partial class InputManager\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputManager.ErrorOccurred.cs",
-  "source": "PadForge.App/Common/Input/InputManager.cs",
-  "first": 993,
-  "last": 996,
-  "check": {
-   "993": "/// <summary>",
-   "996": "public event EventHandler<InputExceptionEventArgs> ErrorOccurred;"
-  },
-  "prefix": "namespace PadForge.Common.Input\n{\n    public partial class InputManager\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputManager.SlotLabel.cs",
-  "source": "PadForge.App/Common/Input/InputManager.Step5.VirtualDevices.cs",
-  "first": 3225,
-  "last": 3238,
-  "check": {
-   "3231": "private static string SlotLabel(int padIndex)",
-   "3234": "private static int ShownSlotNumber(int padIndex)",
-   "3238": "}"
-  },
-  "prefix": "using PadForge.Resources.Strings;\nnamespace PadForge.Common.Input\n{\n    public partial class InputManager\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputManager.SocdKeepAwake.cs",
-  "source": "PadForge.App/Common/Input/InputManager.Step5.VirtualDevices.cs",
-  "first": 166,
-  "last": 291,
-  "check": {
-   "166": "Button SOCD (#240)",
-   "171": "private readonly SlotButtonSocd[] _slotButtonSocd = new SlotButtonSocd[MaxPads];",
-   "203": "internal static void ApplyKeepAwake(Engine.Data.MappingSet ms, ref Gamepad gp, long nowMs = 0)",
-   "225": "private static bool StickAtRest(short x, short y, short margin)",
-   "234": "internal const long KeepAwakeMotionPeriodMs = 500;",
-   "256": "internal static short KeepAwakeLevel(int pct, bool motion, long nowMs)",
-   "279": "private SlotButtonSocd ResolveSlotSocd(int padIndex, bool extendedIndices)",
-   "291": "}"
-  },
-  "prefix": "using System;\nusing PadForge.Engine;\nnamespace PadForge.Common.Input\n{\n    public partial class InputManager\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputManager.SlotCarriesTouchpad.cs",
-  "source": "PadForge.App/Common/Input/InputManager.cs",
-  "first": 328,
-  "last": 336,
-  "check": {
-   "328": "/// <summary>True when the slot's virtual controller has a touch",
-   "332": "internal bool SlotCarriesTouchpad(int slot)",
-   "336": "&& Models2D.NintendoPreviewMap.UsesValveRoles(SlotProfileIds[slot]));"
-  },
-  "prefix": "using PadForge.Engine;\nnamespace PadForge.Common.Input\n{\n    public partial class InputManager\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputManager.ConfigurationGeneration.cs",
-  "source": "PadForge.App/Common/Input/InputManager.SlotQuiet.cs",
-  "first": 442,
-  "last": 453,
-  "check": {
-   "442": "private static int s_configurationGeneration;",
-   "447": "internal static int ConfigurationGeneration => System.Threading.Volatile.Read(ref s_configurationGeneration);",
-   "453": "internal static void NoteConfigurationEdited() => System.Threading.Interlocked.Increment(ref s_configurationGeneration);"
-  },
-  "prefix": "namespace PadForge.Common.Input\n{\n    public partial class InputManager\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "SettingsService.PushUiExtraSources.cs",
-  "source": "PadForge.App/Services/SettingsService.cs",
-  "first": 1108,
-  "last": 1499,
-  "check": {
-   "1105": "return MappingSetMigrator.BuildFromLegacy(slot, devicesForSlot);",
-   "1108": "/// <summary>",
-   "1120": "internal void PushUiExtraSourcesIntoSlotMappingSets()",
-   "1133": "private void PushUiExtraSourcesIntoSlotMappingSetsCore()",
-   "1149": "if (InputService.VmMappingsStale) return;",
-   "1191": "if (!padVm.MappingsViewLoaded) continue;",
-   "1461": "row.Sources = rebuiltSources;",
-   "1473": "foreach (var stick in padVm.GetSteerableSticks())",
-   "1499": "}",
-   "1501": "// Stamps per-assigned-device steering onto EVERY source in a stick-axis row."
-  },
-  "prefix": "using System;\nusing System.IO;\nusing System.Linq;\nusing System.Windows.Threading;\nusing System.Xml.Serialization;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class SettingsService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "SettingsService.RowStamps.cs",
-  "source": "PadForge.App/Services/SettingsService.cs",
-  "first": 1501,
-  "last": 2026,
-  "check": {
-   "1501": "// Stamps per-assigned-device steering onto EVERY source in a stick-axis row.",
-   "1507": "private static bool ApplySteeringKindToRow(MappingRow row, string target, PadViewModel padVm, int slot)",
-   "1576": "ReadDeviceSteering(int slot, string deviceGuid, int stickIdx, PadViewModel padVm)",
-   "1619": "private static bool ResolveSteerTarget(PadViewModel padVm, string target,",
-   "1643": "private static void ApplyMotionLeanParamsToRow(MappingRow row, PadViewModel padVm, int slot)",
-   "1686": "private static void ApplyGyroTiltParamsToRow(MappingRow row, PadViewModel padVm, int slot)",
-   "1819": "_flickStickCardSeeded = new();",
-   "1821": "private static void ApplyFlickStickParamsToRow(MappingRow row, PadViewModel padVm, int slot,",
-   "1883": "internal static void LoadFlickStickCard(PadViewModel padVm, PadSetting ps, Guid deviceGuid = default)",
-   "1932": "internal static void SaveFlickStickCard(PadViewModel padVm, PadSetting ps)",
-   "1959": "internal static Engine.Data.MappingSource FindSlotFlickStickSource(int slot, string deviceGuid)",
-   "1989": "private static string GetDeviceAxisDescriptor(PadViewModel padVm, string target, string deviceGuid)",
-   "2018": "internal static string StripSourcePrefix(string d)",
-   "2026": "}",
-   "2028": "/// <summary>Post-refresh hook wired by the SettingsService instance"
-  },
-  "prefix": "using System;\nusing System.IO;\nusing System.Linq;\nusing System.Windows.Threading;\nusing System.Xml.Serialization;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class SettingsService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "SettingsService.LoadMotionTuning.cs",
-  "source": "PadForge.App/Services/SettingsService.cs",
-  "first": 4159,
-  "last": 4172,
-  "check": {
-   "4157": "padVm.GyroApplyTuningToPassthrough = InputService.TryParseBoolPs(",
-   "4159": "// Load Motion Steering tuning (per-(device, slot))",
-   "4163": "padVm.MotionSteerInnerDz = TryParseDouble(ps.GetRawMapping(\"MotionSteerInner\"), 15);",
-   "4165": "padVm.SetMotionSteerOrient(ps.GetRawMapping(\"MotionSteerOrient\"));",
-   "4167": "padVm.GyroTiltInnerDz = TryParseDouble(ps.GetRawMapping(\"GyroTiltInner\"), 0);",
-   "4172": "LoadFlickStickCard(padVm, ps, us.InstanceGuid);",
-   "4174": "// Load audio bass rumble settings."
-  },
-  "prefix": "using System;\nusing System.IO;\nusing System.Linq;\nusing System.Windows.Threading;\nusing System.Xml.Serialization;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class SettingsService\n    {\n        internal static void ReplayLoadMotionTuning(PadViewModel padVm, PadSetting ps, UserSetting us)\n        {",
-  "suffix": "        }\n    }\n}"
- },
- {
-  "name": "SettingsService.UpdatePadSettings.cs",
-  "source": "PadForge.App/Services/SettingsService.cs",
-  "first": 6190,
-  "last": 6212,
-  "check": {
-   "6188": "}",
-   "6190": "/// <summary>",
-   "6198": "internal void UpdatePadSettingsFromViewModels()",
-   "6202": "try { UpdatePadSettingsFromViewModelsCore(hydratedOnly: false); }",
-   "6203": "finally { InputManager.NoteConfigurationEdited(); }",
-   "6208": "private void UpdatePadSettingsFromViewModelsCore(bool hydratedOnly)",
-   "6211": "finally { InputManager.NamesWritten(); }",
-   "6212": "}",
-   "6214": "private void WritePadSettingsFromViewModels(bool hydratedOnly)"
-  },
-  "prefix": "using System;\nusing System.IO;\nusing System.Linq;\nusing System.Windows.Threading;\nusing System.Xml.Serialization;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class SettingsService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "SettingsService.WritePadSettings.cs",
-  "source": "PadForge.App/Services/SettingsService.cs",
-  "parts": [
-   {
-    "first": 6214,
-    "last": 6247
-   },
-   {
-    "text": "                    // 6248-6270 write force feedback, wheel, centering, motor, impulse and trigger rumble settings from PadViewModel members the model does not have."
-   },
-   {
-    "first": 6271,
-    "last": 6276
-   },
-   {
-    "text": "                    // 6277-6319 write constant trigger force, trigger rumble, gyro, IR and pointer settings from PadViewModel members the model does not have."
-   },
-   {
-    "first": 6320,
-    "last": 6331
-   },
-   {
-    "text": "                    // 6332-6376 write bass rumble, constant force, steering lock feedback and trigger rumble routing settings from PadViewModel members the model does not have."
-   },
-   {
-    "first": 6377,
-    "last": 6474
-   }
-  ],
-  "check": {
-   "6214": "private void WritePadSettingsFromViewModels(bool hydratedOnly)",
-   "6228": "if (InputService.VmMappingsStale || InputService.SuppressMappingEditPush) return;",
-   "6229": "PushUiExtraSourcesIntoSlotMappingSets();",
-   "6238": "LegacyBaseMappingProjection.Write(padVm, selected?.InstanceGuid ?? Guid.Empty);",
-   "6246": "if (ps == null) continue;",
-   "6248": "// Write force feedback settings.",
-   "6270": "ps.AudioRumbleRightTrigger = padVm.AudioRumbleRightTrigger.ToString();",
-   "6272": "// Issue #50: all double",
-   "6276": "var ic = System.Globalization.CultureInfo.InvariantCulture;",
-   "6277": "ps.ConstantTriggerForceLeft = padVm.ConstantTriggerForceLeft.ToString(\"F4\", ic);",
-   "6319": "ps.GyroApplyTuningToPassthrough = padVm.GyroApplyTuningToPassthrough",
-   "6321": "// Write Motion Steering tuning (per-(device, slot))",
-   "6324": "ps.SetRawMapping(\"MotionSteerInner\", padVm.MotionSteerInnerDz.ToString(ic));",
-   "6331": "SaveFlickStickCard(padVm, ps);",
-   "6333": "// Write audio bass rumble settings.",
-   "6376": "ps.RightTriggerRouteActivatorMode = string.IsNullOrEmpty(padVm.RightTriggerRouteActivatorMode)",
-   "6378": "// Write deadzone settings (independent X/Y).",
-   "6449": "foreach (var stick in padVm.StickConfigs)",
-   "6462": "foreach (var trig in padVm.TriggerConfigs)",
-   "6472": "}",
-   "6474": "}"
-  },
-  "prefix": "using System;\nusing System.IO;\nusing System.Linq;\nusing System.Windows.Threading;\nusing System.Xml.Serialization;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class SettingsService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "SettingsService.SetPadSettingProperty.cs",
-  "source": "PadForge.App/Services/SettingsService.cs",
-  "first": 7178,
-  "last": 7220,
-  "check": {
-   "7175": "//  PadSetting reflection helpers",
-   "7178": "/// <summary>",
-   "7182": "internal static void SetPadSettingProperty(PadSetting ps, string propertyName, string value)",
-   "7215": "var prop = typeof(PadSetting).GetProperty(propertyName);",
-   "7219": "prop.SetValue(ps, value ?? string.Empty);",
-   "7220": "}"
-  },
-  "prefix": "using System;\nusing System.IO;\nusing System.Linq;\nusing System.Windows.Threading;\nusing System.Xml.Serialization;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class SettingsService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.SteerableSticks.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 3889,
-  "last": 3914,
-  "check": {
-   "3889": "/// <summary>The stick X axes this slot's output exposes, as (label, X target, Y target).",
-   "3894": "public IReadOnlyList<(string Label, string XTarget, string YTarget)> GetSteerableSticks()",
-   "3913": "return list;",
-   "3914": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.MotionSteer.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 3916,
-  "last": 3933,
-  "check": {
-   "3916": "private double _motionSteerInnerDz = 15;",
-   "3917": "public double MotionSteerInnerDz { get => _motionSteerInnerDz;",
-   "3919": "public double MotionSteerOuterDz { get => _motionSteerOuterDz;",
-   "3923": "public int MotionSteerOrientIndex",
-   "3928": "public string MotionSteerOrient => MotionSteerOrientValues[",
-   "3929": "public void SetMotionSteerOrient(string o)",
-   "3933": "}",
-   "3935": "private RelayCommand _resetMotionSteerInnerCommand, _resetMotionSteerOuterCommand,"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.GyroTilt.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 3945,
-  "last": 3962,
-  "check": {
-   "3943": "});",
-   "3945": "Gyro Tilt envelope (#292)",
-   "3954": "private double _gyroTiltRangeDeg = 25;",
-   "3960": "public double GyroTiltRangeDeg { get => _gyroTiltRangeDeg;",
-   "3962": "public double GyroTiltInnerDz { get => _gyroTiltInnerDz;",
-   "3964": "private RelayCommand _resetGyroTiltRangeCommand, _resetGyroTiltInnerCommand, _resetGyroTiltAllCommand;"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.FlickStick.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 3972,
-  "last": 4006,
-  "check": {
-   "3970": "});",
-   "3972": "Flick Stick tuning (#225, wave 4a)",
-   "3979": "private double _flickCountsPer360 = 14400;",
-   "3980": "public double FlickCountsPer360 { get => _flickCountsPer360;",
-   "3997": "public bool FlickOnEngage { get => _flickOnEngage;",
-   "4002": "public string FlickSnapMode",
-   "4006": "}",
-   "4008": "private RelayCommand _resetFlickCountsPer360Command, _resetFlickTimeCommand,"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "DeviceService.KeepAuthoredRow.cs",
-  "source": "PadForge.App/Services/DeviceService.cs",
-  "first": 788,
-  "last": 818,
-  "check": {
-   "788": "/// <summary>The user bound, recorded or cleared a row of",
-   "797": "public static bool KeepAuthoredRow(int slot, string layer, string target, string negTarget)",
-   "817": "return changed;",
-   "818": "}"
-  },
-  "prefix": "using System;\nusing System.Linq;\nusing PadForge.Common;\nusing PadForge.Resources.Strings;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class DeviceService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "MainWindow.WirePads.cs",
-  "source": "PadForge.App/MainWindow.xaml.cs",
-  "parts": [
-   {
-    "first": 1412,
-    "last": 1434
-   },
-   {
-    "text": "                    // 1435-1549: the touchpad and mouse gesture branches, whose PadViewModel members and InputService calls the model does not have."
-   },
-   {
-    "first": 1550,
-    "last": 1570
-   },
-   {
-    "text": "                        // 1571-1612: force feedback, wheel, centering, impulse, bass rumble, constant force and trigger routing names the model's PadViewModel does not have."
-   },
-   {
-    "first": 1613,
-    "last": 1613
-   },
-   {
-    "text": "                        // 1614-1619: gyro names the model's PadViewModel does not have."
-   },
-   {
-    "first": 1620,
-    "last": 1621
-   },
-   {
-    "text": "                        // 1622-1656: gyro, IR, pointer, 3D model and steering feedback names the model's PadViewModel does not have."
-   },
-   {
-    "first": 1657,
-    "last": 1676
-   },
-   {
-    "text": "                    // 1677-1686: the grip recentering, through InputService members the model does not have."
-   },
-   {
-    "first": 1687,
-    "last": 1690
-   },
-   {
-    "text": "                // 1691-1696: MenusStructureChanged, which the model's PadViewModel does not have."
-   },
-   {
-    "first": 1697,
-    "last": 1751
-   }
-  ],
-  "check": {
-   "1412": "// Wire recorder for each pad's mapping rows.",
-   "1414": "foreach (var pad in _viewModel.Pads)",
-   "1420": "WireMappingItemEvents(mapping, capturedPad);",
-   "1423": "pad.Mappings.CollectionChanged += (s, e) =>",
-   "1433": "pad.PropertyChanged += (s, e) =>",
-   "1434": "{",
-   "1435": "// Touchpad-gesture properties get the full",
-   "1549": "}",
-   "1551": "// Scalar tuning fields",
-   "1555": "if (e.PropertyName is",
-   "1570": "nameof(PadViewModel.LeftTriggerMaxRange) or nameof(PadViewModel.RightTriggerMaxRange) or",
-   "1571": "nameof(PadViewModel.ForceOverallGain) or nameof(PadViewModel.LeftMotorStrength) or",
-   "1612": "nameof(PadViewModel.LeftTriggerRouteActivatorMode) or nameof(PadViewModel.RightTriggerRouteActivatorMode) or",
-   "1613": "nameof(PadViewModel.OutputType) or",
-   "1614": "// Gyro group:",
-   "1619": "nameof(PadViewModel.GyroSpace) or nameof(PadViewModel.MotionGrip) or",
-   "1620": "// Gyro Tilt envelope card (#292), per-(device, slot).",
-   "1621": "nameof(PadViewModel.GyroTiltRangeDeg) or nameof(PadViewModel.GyroTiltInnerDz) or",
-   "1622": "nameof(PadViewModel.GyroPlayerSpaceYawRelaxFactor) or",
-   "1656": "nameof(PadViewModel.SteeringLockLightbarFadeMs) or",
-   "1657": "// Motion Lean steering tunables.",
-   "1673": "nameof(PadViewModel.FlickRotationOffset))",
-   "1675": "_settingsService.MarkDirty();",
-   "1676": "}",
-   "1677": "// Grip (#392): the hold changed",
-   "1686": "_inputService?.RecenterMotionForSelectedDevice(capturedPad);",
-   "1687": "};",
-   "1690": "pad.ConfigItemDirtyCallback = () => _settingsService.MarkDirty();",
-   "1692": "// Structural menu edits",
-   "1696": "pad.MenusStructureChanged = () => _inputService?.RefreshAvailableInputsForSlot(capturedPad);",
-   "1698": "// Steering-mode change (incl. Reset all) re-stamps the engine MappingSets now",
-   "1700": "pad.SteeringModeChangedCallback = () => _settingsService.PushUiExtraSourcesIntoSlotMappingSets();",
-   "1702": "// ExtendedConfig property changes (preset, counts) trigger autosave.",
-   "1703": "pad.ExtendedConfig.PropertyChanged += (s, e) => _settingsService.MarkDirty();",
-   "1706": "pad.KbmConfig.PropertyChanged += (s, e) => _settingsService.MarkDirty();",
-   "1713": "pad.MidiConfig.PropertyChanged += (s, e) => _settingsService.MarkDirty();",
-   "1715": "// DeviceConfig changes (Lighting group, Adaptive Triggers group)",
-   "1725": "pad.ActiveDeviceConfigPropertyChanged += (s, e) =>",
-   "1733": "if (e.PropertyName is not (nameof(ViewModels.DeviceSlotConfig.MacroOverrideR)",
-   "1739": "or nameof(ViewModels.DeviceSlotConfig.MacroOverrideHoldMode)))",
-   "1740": "_settingsService.MarkDirty();",
-   "1742": "_inputService.SyncAudioBassDetector();",
-   "1749": "_inputService.ApplyGuideLeds();",
-   "1750": "};",
-   "1751": "}",
-   "1753": "// Recorder completion marks settings dirty"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nusing PadForge.ViewModels;\nnamespace PadForge\n{\n    public partial class MainWindow\n    {\n        private void WirePadSettingsEdits()\n        {",
-  "suffix": "        }\n    }\n}"
- },
- {
-  "name": "MainWindow.WireMappingItemEvents.cs",
-  "source": "PadForge.App/MainWindow.xaml.cs",
-  "parts": [
-   {
-    "first": 7597,
-    "last": 7603
-   },
-   {
-    "text": "            // 7604-7690: the record buttons' events, which go to the recorder service the model does not have."
-   },
-   {
-    "first": 7691,
-    "last": 7779
-   },
-   {
-    "first": 7795,
-    "last": 7796
-   },
-   {
-    "text": "                // 7797-7845: an extra source's record buttons' events, which go to the recorder service the model does not have."
-   },
-   {
-    "first": 7846,
-    "last": 7935
-   }
-  ],
-  "check": {
-   "7597": "/// <summary>",
-   "7598": "/// Wires StartRecordingRequested, StopRecordingRequested, and PropertyChanged",
-   "7602": "private void WireMappingItemEvents(MappingItem mapping, PadViewModel capturedPad)",
-   "7603": "{",
-   "7604": "mapping.StartRecordingRequested += (s, e) =>",
-   "7689": "};",
-   "7691": "// Mapping descriptor changes (inversion, half-axis, source) trigger autosave.",
-   "7692": "mapping.PropertyChanged += (s, e) =>",
-   "7702": "DeviceService.KeepAuthoredRow(capturedPad.PadIndex, capturedPad.ActiveLayerMask, mapping.TargetSettingName, mapping.NegSettingName);",
-   "7747": "_settingsService.MarkDirty();",
-   "7777": "_settingsService.PushUiExtraSourcesIntoSlotMappingSets();",
-   "7779": "};",
-   "7781": "// Phase 2C",
-   "7794": "// convention; the parameter has to match.",
-   "7795": "void WireExtraSource(MappingSourceItem msi)",
-   "7796": "{",
-   "7797": "msi.StartRecordingRequested += (s, e) =>",
-   "7844": "_recorderService.StartRecordingExtraSourceParam(mapping, msi, capturedPad.PadIndex, t);",
-   "7845": "};",
-   "7846": "msi.PropertyChanged += (s, e) =>",
-   "7910": "_settingsService.MarkDirty();",
-   "7912": "}",
-   "7913": "foreach (var msi in mapping.ExtraSources) WireExtraSource(msi);",
-   "7916": "if (mapping.PrimaryKindSource != null) WireExtraSource(mapping.PrimaryKindSource);",
-   "7917": "mapping.ExtraSources.CollectionChanged += (s, e) =>",
-   "7925": "_settingsService.MarkDirty();",
-   "7929": "mapping.Cleared += (s, e) =>",
-   "7933": "_settingsService.MarkDirty();",
-   "7934": "};",
-   "7935": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nusing PadForge.ViewModels;\nnamespace PadForge\n{\n    public partial class MainWindow\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputService.LoadSteering.cs",
-  "source": "PadForge.App/Services/InputService.cs",
-  "first": 8535,
-  "last": 8539,
-  "check": {
-   "8533": "}",
-   "8535": "// Steering is per assigned device (#94): load THIS device's steering into the",
-   "8539": "padVm.LoadSteeringConfigItems(key => ps.GetRawMapping(key));",
-   "8541": "// Per-device tuning load is done; mapping descriptors are"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {\n        internal static void ReplayLoadSteering(PadViewModel padVm, PadSetting ps)\n        {",
-  "suffix": "        }\n    }\n}"
- },
- {
-  "name": "PadViewModel.KbmConfig.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 1069,
-  "last": 1079,
-  "check": {
-   "1066": "//  KBM per-slot configuration (discussion #205)",
-   "1069": "private KbmSlotConfig _kbmConfig = new();",
-   "1075": "public KbmSlotConfig KbmConfig",
-   "1078": "set => SetProperty(ref _kbmConfig, value ?? new());",
-   "1079": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "InputService.SteeringReload.cs",
-  "source": "PadForge.App/Services/InputService.cs",
-  "first": 613,
-  "last": 622,
-  "check": {
-   "602": "foreach (var padVm in _mainVm.Pads)",
-   "605": "padVm.MappingsRebuilt += OnMappingsRebuilt;",
-   "613": "// RebuildStickConfigs resets the new items' steering to defaults; reload the",
-   "616": "capturedPad.SteeringReloadCallback = () =>",
-   "620": "SettingsManager.FindSettingByInstanceGuidAndSlot(sel.InstanceGuid, capturedPad.PadIndex)?.GetPadSetting();",
-   "621": "if (ps != null) capturedPad.LoadSteeringConfigItems(key => ps.GetRawMapping(key));",
-   "622": "};",
-   "625": "// Subscribe to Devices page selection changes for offline detail display."
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {\n        internal static void WireSteeringReload(PadViewModel padVm)\n        {",
-  "suffix": "        }\n    }\n}"
- },
- {
-  "name": "DeviceSlotConfig.cs",
-  "source": "PadForge.App/ViewModels/DeviceSlotConfig.cs",
-  "parts": [
-   {
+  {
+    "name": "KeyboardFamilies.LayoutKey.cs",
+    "source": "PadForge.App/Views/KeyboardFamilies.cs",
     "first": 1,
-    "last": 2281
-   },
-   {
-    "text": "#pragma warning disable CS0649 // Assigned only by PadForge.Tests."
-   },
-   {
-    "first": 2282,
-    "last": 2282
-   },
-   {
-    "text": "#pragma warning restore CS0649"
-   },
-   {
-    "first": 2283,
-    "last": 2596
-   }
-  ],
-  "check": {
-   "1": "using System;",
-   "532": "private byte _macroOverrideR;",
-   "594": "public MacroLightbarHoldMode MacroOverrideHoldMode",
-   "691": "private int _ds5AudioBufferLength = PadForge.Common.Input.AudioPassthroughService.Ds5AudioBufferLengthDefault;",
-   "781": "var endpoints = PadForge.Common.Input.AudioMuteService.EnumerateEndpoints();",
-   "832": "public GuideLedMode GuideLedMode",
-   "852": "public int GuideLedBrightness",
-   "1044": "private PadForge.Common.Input.Peripherals.KeyLightingSettings _keyLightingParsed =",
-   "1075": "private IReadOnlyList<int> _ledStripCountsParsed = PadForge.Common.Input.Peripherals.StripCounts.None;",
-   "1640": "public RelayCommand ResetLeftTriggerCommand =>",
-   "2042": "public enum AdaptiveTriggerMode",
-   "2158": "public enum GuideLedMode",
-   "2274": "public sealed record ScreenDisplayChoice(string Id, string Label)",
-   "2280": "/// <summary>Test seam: the displays as (GDI name, width, height). Null",
-   "2282": "internal static Func<IReadOnlyList<(string Name, int Width, int Height)>> DisplaysSeam;",
-   "2287": "return System.Windows.Forms.Screen.AllScreens",
-   "2415": "public class DeviceSlotConfigData",
-   "2596": "}"
+    "last": 24,
+    "check": {
+      "4": "namespace PadForge.Views",
+      "11": "internal readonly struct LayoutKey",
+      "24": "    }"
+    },
+    "prefix": "",
+    "suffix": "}"
   },
-  "prefix": "",
-  "suffix": ""
- },
- {
-  "name": "AudioPassthroughService.BufferLengthDefault.cs",
-  "source": "PadForge.App/Common/Input/AudioPassthroughService.cs",
-  "first": 866,
-  "last": 879,
-  "check": {
-   "50": "internal static partial class AudioPassthroughService",
-   "866": "/// <summary>The shipped default, and the reference implementation's",
-   "879": "internal const byte Ds5AudioBufferLengthDefault = 48;"
+  {
+    "name": "ControllerModel2DView.StickTouchOpacity.cs",
+    "source": "PadForge.App/Views/ControllerModel2DView.xaml.cs",
+    "first": 863,
+    "last": 866,
+    "check": {
+      "866": "internal const double StickTouchOpacity = 0.4;"
+    },
+    "prefix": "namespace PadForge.Views\n{\n    public partial class ControllerModel2DView\n    {",
+    "suffix": "    }\n}"
   },
-  "prefix": "namespace PadForge.Common.Input\n{\n    internal static partial class AudioPassthroughService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "AudioMuteService.Endpoints.cs",
-  "source": "PadForge.App/Common/Input/AudioMuteService.cs",
-  "parts": [
-   {
-    "first": 33,
-    "last": 33
-   },
-   {
-    "first": 63,
-    "last": 68
-   }
-  ],
-  "check": {
-   "31": "public static class AudioMuteService",
-   "33": "public readonly record struct EndpointInfo(string Id, string FriendlyName, bool IsInput);",
-   "63": "/// <summary>Enumerate every active input + output endpoint.",
-   "67": "public static EndpointInfo[] EnumerateEndpoints()",
-   "68": "=> TryEnumerate(out EndpointInfo[] endpoints) ? endpoints : Array.Empty<EndpointInfo>();",
-   "70": "private static bool TryEnumerate(out EndpointInfo[] endpoints)",
-   "93": "endpoints = Array.Empty<EndpointInfo>();",
-   "94": "return false;"
+  {
+    "name": "OnScreenKeyboardWindow.ScalePercent.cs",
+    "source": "PadForge.App/Views/OnScreenKeyboardWindow.xaml.cs",
+    "first": 183,
+    "last": 185,
+    "check": {
+      "185": "internal const int MinScalePercent = 10, MaxScalePercent = 400;"
+    },
+    "prefix": "namespace PadForge.Views\n{\n    public partial class OnScreenKeyboardWindow\n    {",
+    "suffix": "    }\n}"
   },
-  "prefix": "using System;\nnamespace PadForge.Common.Input\n{\n    public static partial class AudioMuteService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "SettingResetCommands.cs",
-  "source": "PadForge.App/ViewModels/SettingResetCommands.cs",
-  "parts": [
-   {
-    "first": 1,
-    "last": 11
-   },
-   {
-    "text": "    // 12-823: the parts of SettingsViewModel, DashboardViewModel and DeviceRowViewModel, which the model does not have, and of PadViewModel, which resets 31 settings (681-711) of which the model's PadViewModel has only ProfileId."
-   },
-   {
-    "first": 824,
-    "last": 848
-   },
-   {
-    "text": "    // 849-981: the parts of MacroItem, which the model has only a stand-in of (shims/Stubs.cs 95), and of MacroExpressionVariable, which it does not have."
-   },
-   {
-    "first": 982,
-    "last": 1381
-   },
-   {
-    "text": "    // 1382-2154: the parts of MenuEditorItem, MenuCellItem, ProfileShortcutViewModel and RemoteLinkTrustedPeer, which the model does not have, of MacroItem again (1608-1646), and of MacroAction, of which the model has only VirtualKeyDisplayName (MacroItem.cs 3881-3996)."
-   },
-   {
-    "first": 2155,
-    "last": 2155
-   }
-  ],
-  "check": {
-   "1": "using System;",
-   "8": "using PadForge.Engine.Menus;",
-   "10": "namespace PadForge.ViewModels",
-   "12": "public partial class SettingsViewModel",
-   "319": "public partial class DashboardViewModel",
-   "607": "public partial class DeviceRowViewModel",
-   "674": "public partial class PadViewModel",
-   "680": "internal static bool CanResetSetting(string name) => name is",
-   "681": "nameof(ProfileId) or",
-   "711": "nameof(AudioRumbleTriggersEnabled);",
-   "822": "    }",
-   "824": "public partial class DeviceSlotConfig",
-   "847": "    }",
-   "849": "public partial class MacroItem",
-   "928": "public partial class MacroExpressionVariable",
-   "980": "    }",
-   "982": "public partial class MappingSourceItem",
-   "1168": "    }",
-   "1170": "public partial class MappingItem",
-   "1331": "    }",
-   "1333": "public partial class EqBandVm",
-   "1336": "public RelayCommand<string> ResetSettingCommand =>",
-   "1380": "    }",
-   "1382": "public partial class MenuEditorItem",
-   "1496": "public partial class MenuCellItem",
-   "1540": "public partial class ProfileShortcutViewModel",
-   "1577": "public partial class RemoteLinkTrustedPeer",
-   "1608": "public partial class MacroItem",
-   "1648": "public partial class MacroAction",
-   "2153": "    }",
-   "2155": "}"
+  {
+    "name": "HidLightingFamily.cs",
+    "source": "PadForge.App/Common/Input/Peripherals/HidLightingFamily.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 376
+      },
+      {
+        "text": "            // 377-494: the families the worker serves. Each is ported or generated from OpenRGB, which PadForge's LICENSE (1043-1050) puts under GPL-2.0-or-later, so none enters the box and the worker serves none."
+      },
+      {
+        "first": 495,
+        "last": 517
+      }
+    ],
+    "check": {
+      "373": "internal static class HidLightingFamilies",
+      "375": "All = new IHidLightingFamily[]",
+      "377": "RoccatKoneEmpLighting.Instance,",
+      "494": "QmkRawHidLighting.Instance,",
+      "495": "        };"
+    },
+    "prefix": "",
+    "suffix": ""
   },
-  "prefix": "",
-  "suffix": ""
- },
- {
-  "name": "PadViewModel.DeviceConfig.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 813,
-  "last": 1035,
-  "check": {
-   "813": "// Per-(slot, device) Lighting group configs. The Lighting group is",
-   "833": "private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, DeviceSlotConfig> _perDeviceSlotConfigs = new();",
-   "845": "internal void RekeyDeviceConfig(Guid oldGuid, Guid newGuid)",
-   "858": "private DeviceSlotConfig _deviceConfig = new();",
-   "870": "private readonly DeviceSlotConfig _emptyDeviceConfigSentinel = new();",
-   "876": "public IReadOnlyDictionary<Guid, DeviceSlotConfig> PerDeviceSlotConfigs",
-   "888": "public DeviceSlotConfig DeviceConfig",
-   "901": "KeyColors.Detach();",
-   "902": "LedStrips.Detach();",
-   "906": "if (old != null) old.PropertyChanged -= OnActiveDeviceConfigPropertyChanged;",
-   "907": "if (_deviceConfig != null) _deviceConfig.PropertyChanged += OnActiveDeviceConfigPropertyChanged;",
-   "919": "RefreshEqBands();",
-   "929": "public event System.ComponentModel.PropertyChangedEventHandler ActiveDeviceConfigPropertyChanged;",
-   "931": "private void OnActiveDeviceConfigPropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)",
-   "941": "if (!_pushingEqBands",
-   "952": "public DeviceSlotConfig GetOrCreateDeviceConfig(Guid deviceGuid)",
-   "963": "public DeviceSlotConfig PeekDeviceConfig(Guid deviceGuid)",
-   "973": "public void EnsureDeviceSlotConfigsForMappedDevices()",
-   "993": "public int PruneDeviceSlotConfigsToAssigned(IEnumerable<Guid> assignedGuids)",
-   "1008": "public bool RemoveDeviceConfig(Guid deviceGuid)",
-   "1020": "private void BindDeviceConfigForDevice(Guid deviceGuid)",
-   "1035": "        }",
-   "1038": "//  MIDI per-slot configuration"
+  {
+    "name": "LiveStage.StagePose.cs",
+    "source": "PadForge.App/Controls/LiveStage.cs",
+    "check": {
+      "9": "namespace PadForge.Controls",
+      "16": "    public readonly record struct StagePose(short LeftX, short LeftY, short RightX, short RightY,",
+      "19": "        public static readonly StagePose Rest = default;",
+      "20": "    }",
+      "2": "using System.Windows;",
+      "4": "using System.Windows.Media;",
+      "33": "public sealed class LiveStage : FrameworkElement",
+      "92": "internal static bool DrawsIn3D => (RenderCapability.Tier >> 16) > 0;"
+    },
+    "prefix": "",
+    "suffix": "    }\n}",
+    "parts": [
+      {
+        "first": 2,
+        "last": 2
+      },
+      {
+        "first": 4,
+        "last": 4
+      },
+      {
+        "first": 9,
+        "last": 20
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 33,
+        "last": 34
+      },
+      {
+        "first": 90,
+        "last": 92
+      }
+    ]
   },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.LightingCards.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 2812,
-  "last": 2819,
-  "check": {
-   "2810": "public event EventHandler LayerChanging;",
-   "2812": "/// <summary>The Lighting group's Key Colors or Zone Colors card for",
-   "2815": "public KeyColorsCardViewModel KeyColors { get; } = new();",
-   "2819": "public LedStripsCardViewModel LedStrips { get; } = new();",
-   "2825": "public ObservableCollection<ShiftLayerInfo> LayerTabs { get; } = new();"
+  {
+    "name": "BluetoothLinkHelper.cs",
+    "source": "PadForge.App/Common/Input/BluetoothLinkHelper.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 438
+      },
+      {
+        "text": "            // 439-514: the Switch 2's shutdown over Windows' Bluetooth LE GATT stack\n            // (Windows.Devices.Bluetooth, WinRT). The box has no WinRT, so it finds no\n            // pad to shut down this way.\n            await System.Threading.Tasks.Task.CompletedTask;\n            return false;"
+      },
+      {
+        "first": 515,
+        "last": 852
+      }
+    ],
+    "check": {
+      "421": "private static async System.Threading.Tasks.Task<bool> TrySwitch2PowerOffAsync(string serial)",
+      "439": "// Discovery is by CONNECTED LE device",
+      "514": "            return any;",
+      "515": "        }"
+    },
+    "prefix": "",
+    "suffix": ""
   },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.AudioDsp.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.AudioDsp.cs",
-  "parts": [
-   {
-    "first": 1,
-    "last": 119
-   },
-   {
-    "text": "        // 120-232: the AutoEq import. ApplyAutoEqText and its test seam (120-171) parse through AutoEqProfile (MirrorDsp.cs 649), and the two commands that call it read a profile through Windows' file dialog (186) and the clipboard (219)."
-   },
-   {
-    "first": 233,
-    "last": 359
-   }
-  ],
-  "check": {
-   "1": "using System;",
-   "9": "namespace PadForge.ViewModels",
-   "21": "public partial class PadViewModel",
-   "30": "public void RefreshEqBands()",
-   "53": "private bool _pushingEqBands;",
-   "57": "internal void PushEqBands()",
-   "97": "private string _eqImportStatus = string.Empty;",
-   "120": "/// <summary>Applies a parsed AutoEq profile. The single body behind",
-   "186": "var dlg = new Microsoft.Win32.OpenFileDialog",
-   "219": "try { text = System.Windows.Clipboard.ContainsText() ? System.Windows.Clipboard.GetText() : null; }",
-   "232": "});",
-   "234": "private RelayCommand _resetCrossfeedCommand;",
-   "279": "    }",
-   "287": "public partial class EqBandVm : FiniteObservableObject",
-   "314": "private void Push() => Owner?.PushEqBands();",
-   "359": "}"
+  {
+    "name": "ScreenOverlayContentView.Sizing.cs",
+    "source": "PadForge.App/Views/ScreenOverlayContentView.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 3
+      },
+      {
+        "first": 8,
+        "last": 9
+      },
+      {
+        "first": 19,
+        "last": 20
+      },
+      {
+        "first": 46,
+        "last": 52
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 67,
+        "last": 75
+      }
+    ],
+    "check": {
+      "8": "namespace PadForge.Views",
+      "19": "public sealed class ScreenOverlayContentView : FrameworkElement",
+      "48": "internal static double PictureScale(",
+      "69": "internal static (int X, int Y) PanLimits(",
+      "75": "        }"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
   },
-  "prefix": "",
-  "suffix": ""
- },
- {
-  "name": "MirrorDsp.EqBands.cs",
-  "source": "PadForge.App/Common/Input/MirrorDsp.cs",
-  "parts": [
-   {
-    "first": 1,
-    "last": 4
-   },
-   {
-    "text": "// 5: using NAudio.Dsp, for the chain's filters, which the model does not have."
-   },
-   {
-    "first": 6,
-    "last": 8
-   },
-   {
-    "text": "    // 9-225: IMirrorStage and CrossfeedStage, the first stage of the controller-audio chain, which the box does not run."
-   },
-   {
-    "first": 226,
-    "last": 273
-   },
-   {
-    "text": "    // 274-509: ParametricEqStage, over NAudio's BiQuadFilter, LimiterStage and EqResponse, the chain's other stages and the curve the EQ card draws."
-   },
-   {
-    "first": 510,
-    "last": 584
-   },
-   {
-    "text": "    // 585-731: MirrorChain, which runs the stages, and AutoEqProfile, whose one caller is the AutoEq import (PadViewModel.AudioDsp.cs 141)."
-   },
-   {
-    "first": 732,
-    "last": 732
-   }
-  ],
-  "check": {
-   "1": "using System;",
-   "4": "using System.Text.RegularExpressions;",
-   "5": "using NAudio.Dsp;",
-   "7": "namespace PadForge.Common.Input",
-   "22": "internal interface IMirrorStage",
-   "59": "internal sealed class CrossfeedStage : IMirrorStage",
-   "226": "/// <summary>One parametric EQ band. Types match what AutoEq emits and what",
-   "228": "public enum EqBandType",
-   "238": "public sealed class EqBand",
-   "273": "    }",
-   "283": "internal sealed class ParametricEqStage : IMirrorStage",
-   "378": "internal sealed class LimiterStage : IMirrorStage",
-   "428": "public static class EqResponse",
-   "510": "/// <summary>Compact text encoding for a band list, so the whole EQ round",
-   "518": "internal static class EqBandCodec",
-   "584": "    }",
-   "596": "internal sealed class MirrorChain",
-   "649": "internal static class AutoEqProfile",
-   "731": "    }",
-   "732": "}"
+  {
+    "name": "AccessibleNames.SlotTitle.cs",
+    "source": "PadForge.App/Common/AccessibleNames.cs",
+    "parts": [
+      {
+        "first": 3,
+        "last": 3
+      },
+      {
+        "first": 12,
+        "last": 12
+      },
+      {
+        "first": 14,
+        "last": 15
+      },
+      {
+        "first": 59,
+        "last": 60
+      },
+      {
+        "first": 114,
+        "last": 117
+      }
+    ],
+    "check": {
+      "3": "using System.Globalization;",
+      "12": "using PadForge.Resources.Strings;",
+      "14": "namespace PadForge.Common",
+      "59": "internal static class AccessibleNames",
+      "116": "internal static string SlotTitle(int slotNumber)",
+      "117": "Strings.Instance.Dashboard_Slot"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
   },
-  "prefix": "",
-  "suffix": ""
- },
- {
-  "name": "KeyFrame.cs",
-  "source": "PadForge.App/Common/Input/Peripherals/KeyFrame.cs",
-  "parts": [
-   {
-    "first": 1,
-    "last": 132
-   },
-   {
-    "text": "        // 133-169: Render and SetsBackground. Render spreads a picture over the lights through LightPlacement (ScreenPicture.cs 62-167), which places keys by QMK's layouts (KeyboardFamilies.g.cs), and those stay out."
-   },
-   {
-    "first": 170,
-    "last": 204
-   }
-  ],
-  "check": {
-   "1": "using System;",
-   "5": "namespace PadForge.Common.Input.Peripherals",
-   "21": "internal sealed class KeyFrame : IEquatable<KeyFrame>",
-   "49": "public ScreenPicture Picture { get; }",
-   "127": "    }",
-   "131": "internal static class LightRenderer",
-   "147": "public static int[] Render(LightMap map, int background, KeyFrame frame)",
-   "154": "var places = picture != null ? LightPlacement.Of(map) : null;",
-   "169": "        }",
-   "174": "public static int Fill(int background, KeyFrame frame)",
-   "184": "public static int? ColorOf(KeyFrame frame, in LightInfo light)",
-   "197": "public static bool Same(int[] a, int[] b)",
-   "204": "}"
+  {
+    "name": "MainWindow.JoinNames.cs",
+    "source": "PadForge.App/MainWindow.Automation.cs",
+    "parts": [
+      {
+        "first": 2,
+        "last": 2
+      },
+      {
+        "first": 8,
+        "last": 8
+      },
+      {
+        "first": 14,
+        "last": 15
+      },
+      {
+        "first": 23,
+        "last": 24
+      },
+      {
+        "first": 189,
+        "last": 199
+      }
+    ],
+    "check": {
+      "2": "using System.Collections.Generic;",
+      "8": "using PadForge.Resources.Strings;",
+      "14": "namespace PadForge",
+      "23": "public partial class MainWindow",
+      "191": "internal static string JoinNames(",
+      "198": "return joined;",
+      "199": "        }"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
   },
-  "prefix": "",
-  "suffix": ""
- },
- {
-  "name": "ScreenPicture.cs",
-  "source": "PadForge.App/Common/Input/Peripherals/ScreenPicture.cs",
-  "parts": [
-   {
-    "first": 1,
-    "last": 4
-   },
-   {
-    "text": "// 5: using PadForge.Views, for KeyboardFamilies, which only LightPlacement reads."
-   },
-   {
-    "first": 6,
-    "last": 53
-   },
-   {
-    "text": "    // 54-167: LightPlacement, which places each light on the picture, a key by QMK's layouts (KeyboardFamilies.g.cs)."
-   },
-   {
-    "first": 168,
-    "last": 168
-   }
-  ],
-  "check": {
-   "1": "using System;",
-   "5": "using PadForge.Views;",
-   "7": "namespace PadForge.Common.Input.Peripherals",
-   "15": "internal sealed class ScreenPicture : IEquatable<ScreenPicture>",
-   "53": "    }",
-   "62": "internal static class LightPlacement",
-   "68": "KeyboardFamilies.FullsizeAnsi, KeyboardFamilies.FullsizeIso, KeyboardFamilies.FullsizeExtended,",
-   "167": "    }",
-   "168": "}"
+  {
+    "name": "DialogCatalog.Openers.cs",
+    "source": "PadForge.App/Services/Catalog/DialogCatalog.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 3
+      },
+      {
+        "first": 9,
+        "last": 9
+      },
+      {
+        "first": 11,
+        "last": 67
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "2": "using System.Collections.Generic;",
+      "9": "using PadForge.Search;",
+      "11": "namespace PadForge.Services.Catalog",
+      "25": "internal static class DialogCatalog",
+      "67": "    }"
+    },
+    "prefix": "",
+    "suffix": "}"
   },
-  "prefix": "",
-  "suffix": ""
- },
- {
-  "name": "KeyTargetPickerViewModel.KeyLightsSource.cs",
-  "source": "PadForge.App/ViewModels/KeyTargetPickerViewModel.cs",
-  "parts": [
-   {
-    "first": 1,
-    "last": 8
-   },
-   {
-    "text": "// 9: using PadForge.Views, for the key picture, which the model does not have."
-   },
-   {
-    "first": 10,
-    "last": 50
-   },
-   {
-    "text": "    // 51-276: KeyTargetPickerViewModel, the key picker of the Set Key Colors and Clear Key Colors macro actions, which the model does not have."
-   },
-   {
-    "first": 277,
-    "last": 277
-   }
-  ],
-  "check": {
-   "1": "using System;",
-   "8": "using PadForge.Common.Input.Peripherals;",
-   "9": "using PadForge.Views;",
-   "11": "namespace PadForge.ViewModels",
-   "20": "internal interface IKeyLightsSource : INotifyPropertyChanged",
-   "49": "event Action LightsChanged;",
-   "50": "    }",
-   "52": "/// <summary>",
-   "276": "    }",
-   "277": "}"
+  {
+    "name": "SearchNavigator.MenuItemAmong.cs",
+    "source": "PadForge.App/Search/SearchNavigator.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 1
+      },
+      {
+        "first": 3,
+        "last": 6
+      },
+      {
+        "first": 16,
+        "last": 17
+      },
+      {
+        "first": 26,
+        "last": 27
+      },
+      {
+        "first": 265,
+        "last": 295
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "3": "using System.Linq;",
+      "4": "using System.Windows;",
+      "6": "using System.Windows.Controls;",
+      "16": "namespace PadForge.Search",
+      "26": "internal sealed class SearchNavigator",
+      "268": "MenuItemAmong(",
+      "290": "private static bool InScope(",
+      "295": "        }"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
   },
-  "prefix": "",
-  "suffix": ""
- },
- {
-  "name": "PadPage.SelectedDeviceCaps.cs",
-  "source": "PadForge.App/Views/PadPage.xaml.cs",
-  "parts": [
-   {
-    "text": "            // 969-1016: the start of SyncTabVisibility, which sets the Sticks, Triggers and Flick Stick tabs by the slot's type and reads no device."
-   },
-   {
-    "first": 1017,
-    "last": 1241
-   },
-   {
-    "text": "            // 1242-1361: the tabs, cards and route lines SyncTabVisibility sets from these locals.\n            return SelectedDeviceCaps.Of(selectedRow, hasAdaptiveTriggers, flydigiModel, hasLightbar, lightbarIsDs4,\n                hasIndicatorLeds, hasGuideLed, hasForceFeedback, hasGyro, hasGyroRate, hasMouse, hasIrPointer,\n                hasImpulseTriggers, hasS2Mag, simulatesGyro, hasRumble, hasTouchpad, hasWheel, hasGenericWheel,\n                hasAudio, hasPeripheralHaptics, hasPeripheralLighting, vendorLightingRow, outputOnlyRow, falconRow);"
-   }
-  ],
-  "check": {
-   "1": "using System;",
-   "14": "using PadForge.Common.Input;",
-   "15": "using PadForge.Engine;",
-   "17": "using PadForge.ViewModels;",
-   "969": "private void SyncTabVisibility()",
-   "1017": "bool hasAdaptiveTriggers = false;",
-   "1019": "var flydigiModel = PadForge.Engine.Flydigi.FlydigiApexModel.None;",
-   "1046": "PadForge.Engine.Data.UserDevice selectedRow = null;",
-   "1065": "PadForge.Engine.Data.UserDevice falconRow = null;",
-   "1066": "int numTouchpads = 0;",
-   "1067": "if (DataContext is PadViewModel vmProfile",
-   "1079": "outputOnlyRow = InputDeviceType.IsOutputOnly(ud.CapType);",
-   "1130": "selectedRow = ud;",
-   "1202": "flydigiModel = PadForge.Common.Input.Flydigi.FlydigiApexService.ModelOf(ud);",
-   "1238": "break;",
-   "1241": "            }",
-   "1242": "TabForceFeedback.Visibility = hasForceFeedback ? Visibility.Visible : Visibility.Collapsed;",
-   "1260": "string route = hasPeripheralHaptics",
-   "1361": "TabWheel.Visibility = (hasWheel || hasGenericWheel) ? Visibility.Visible : Visibility.Collapsed;"
+  {
+    "name": "PadPage.TabOfGroupName.cs",
+    "source": "PadForge.App/Views/PadPage.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 2
+      },
+      {
+        "first": 6,
+        "last": 6
+      },
+      {
+        "first": 17,
+        "last": 17
+      },
+      {
+        "first": 19,
+        "last": 22
+      },
+      {
+        "first": 1497,
+        "last": 1515
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "2": "using System.Collections.Generic;",
+      "6": "using System.Windows.Controls;",
+      "17": "using PadForge.ViewModels;",
+      "19": "namespace PadForge.Views",
+      "21": "public partial class PadPage : UserControl",
+      "1497": "/// <summary>Each group of a stacked section by its x:Name",
+      "1500": "TabOfGroupName = new Dictionary<string, int>(StringComparer.Ordinal)",
+      "1515": "        };"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
   },
-  "prefix": "using System;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        /// <summary>The device facts of SyncTabVisibility (969-1361) as a\n        /// SelectedDeviceCaps record.</summary>\n        internal SelectedDeviceCaps SelectedDeviceCapsOf()\n        {",
-  "suffix": "        }\n    }\n}"
- },
- {
-  "name": "XboxGipGuideLedWriter.IsXboxGipPathed.cs",
-  "source": "PadForge.App/Common/Input/XboxGipGuideLedWriter.cs",
-  "parts": [
-   {
-    "first": 1,
-    "last": 9
-   },
-   {
-    "text": "    // 10-36: the summary of the writer, which sets the Guide button LED of Xbox One, Elite and Series pads through the XboxGIP interface of Windows."
-   },
-   {
-    "first": 37,
-    "last": 38
-   },
-   {
-    "text": "        // 39-264: the writer's calls into Windows, its packets and its announce reader."
-   },
-   {
-    "first": 265,
-    "last": 282
-   },
-   {
-    "text": "        // 283-787: the writer's queue and worker."
-   },
-   {
-    "first": 788,
-    "last": 789
-   }
-  ],
-  "check": {
-   "1": "using System;",
-   "6": "using PadForge.Engine.Data;",
-   "8": "namespace PadForge.Common.Input",
-   "9": "{",
-   "37": "internal sealed class XboxGipGuideLedWriter",
-   "38": "    {",
-   "265": "/// <summary>True when the device rides Windows' XInput lane",
-   "278": "internal static bool IsXboxGipPathed(UserDevice ud)",
-   "282": "(ushort)ud.VendorId, (ushort)ud.ProdId);",
-   "788": "    }",
-   "789": "}"
-  },
-  "prefix": "",
-  "suffix": ""
- },
- {
-  "name": "SwitchHomeLedSetter.IsSwitchHomeLedDevice.cs",
-  "source": "PadForge.App/Common/Input/SwitchHomeLedSetter.cs",
-  "parts": [
-   {
-    "first": 1,
-    "last": 7
-   },
-   {
-    "text": "    // 8-38: the summary of the setter, which sets the HOME LED of Switch pads through SDL."
-   },
-   {
-    "first": 39,
-    "last": 69
-   },
-   {
-    "text": "        // 70-214: the LED requests and their worker, which call SDL."
-   },
-   {
-    "first": 215,
-    "last": 216
-   }
-  ],
-  "check": {
-   "1": "using System;",
-   "4": "using PadForge.Engine.Data;",
-   "6": "namespace PadForge.Common.Input",
-   "39": "internal static class SwitchHomeLedSetter",
-   "41": "/// <summary>The Switch-family devices SDL's fork actually drives",
-   "64": "internal static bool IsSwitchHomeLedDevice(ushort vendorId, ushort productId)",
-   "69": "|| productId == 0x200E); // Charging grip (right slot acts)",
-   "215": "    }",
-   "216": "}"
-  },
-  "prefix": "",
-  "suffix": ""
- },
- {
-  "name": "LogitechRawHidWriter.IsLogitechWheel.cs",
-  "source": "PadForge.App/Common/Input/LogitechRawHidWriter.cs",
-  "parts": [
-   {
-    "first": 1,
-    "last": 6
-   },
-   {
-    "text": "    // 7-32: the summary of the writer, which drives Logitech wheels over raw HID output reports."
-   },
-   {
-    "first": 33,
-    "last": 68
-   },
-   {
-    "text": "        // 69-473: the force feedback writer."
-   },
-   {
-    "first": 474,
-    "last": 475
-   }
-  ],
-  "check": {
-   "1": "using System;",
-   "5": "namespace PadForge.Common.Input",
-   "33": "internal static class LogitechRawHidWriter",
-   "35": "public const ushort LogitechVid = 0x046D;",
-   "43": "public static bool IsLogitechWheel(ushort vid, ushort pid)",
-   "68": "        }",
-   "70": "/// <summary>Wheels with a real friction effect (lg4ff LG4FF_CAP_FRICTION).",
-   "474": "    }",
-   "475": "}"
-  },
-  "prefix": "",
-  "suffix": ""
- },
- {
-  "name": "FanatecRawHidWriter.IsFanatecWheel.cs",
-  "source": "PadForge.App/Common/Input/FanatecRawHidWriter.cs",
-  "parts": [
-   {
-    "first": 1,
-    "last": 4
-   },
-   {
-    "text": "    // 5-28: the summary of the writer, which drives Fanatec wheel bases and pedals over raw HID output reports."
-   },
-   {
-    "first": 29,
-    "last": 31
-   },
-   {
-    "text": "        // 32-53: the command report and the pedal test."
-   },
-   {
-    "first": 54,
-    "last": 74
-   },
-   {
-    "text": "        // 75-346: the force feedback and pedal rumble writer."
-   },
-   {
-    "first": 347,
-    "last": 348
-   }
-  ],
-  "check": {
-   "1": "using System;",
-   "3": "namespace PadForge.Common.Input",
-   "29": "internal static class FanatecRawHidWriter",
-   "31": "public const ushort FanatecVid = 0x0EB7;",
-   "39": "public static bool IsFanatecPedal(ushort vid, ushort pid)",
-   "56": "public static bool IsFanatecWheel(ushort vid, ushort pid)",
-   "74": "        }",
-   "347": "    }",
-   "348": "}"
-  },
-  "prefix": "",
-  "suffix": ""
- },
- {
-  "name": "ThrustmasterRawHidWriter.IsThrustmasterWheel.cs",
-  "source": "PadForge.App/Common/Input/ThrustmasterRawHidWriter.cs",
-  "parts": [
-   {
-    "first": 1,
-    "last": 5
-   },
-   {
-    "text": "    // 6-26: the summary of the writer, which drives Thrustmaster T-series wheels over raw HID output reports."
-   },
-   {
-    "first": 27,
-    "last": 57
-   },
-   {
-    "text": "        // 58-426: the force feedback writer."
-   },
-   {
-    "first": 427,
-    "last": 428
-   }
-  ],
-  "check": {
-   "1": "using System;",
-   "4": "namespace PadForge.Common.Input",
-   "27": "internal static class ThrustmasterRawHidWriter",
-   "29": "public const ushort ThrustmasterVid = 0x044F;",
-   "41": "public static bool IsThrustmasterWheel(ushort vid, ushort pid)",
-   "57": "        }",
-   "59": "private const byte ReportId = 0x60;",
-   "427": "    }",
-   "428": "}"
-  },
-  "prefix": "",
-  "suffix": ""
- },
- {
-  "name": "WheelCenteringWriter.DamperSteps.cs",
-  "source": "PadForge.App/Common/Input/WheelCenteringWriter.cs",
-  "parts": [
-   {
-    "first": 1,
-    "last": 7
-   },
-   {
-    "text": "    // 8-55: the summary of the writer, which sends Vehicle mode's centering to the wheels PadForge's own writers drive."
-   },
-   {
-    "first": 56,
-    "last": 57
-   },
-   {
-    "text": "        // 58-87: what each wheel was last sent."
-   },
-   {
-    "first": 88,
-    "last": 96
-   },
-   {
-    "text": "        // 97-370: the centering writer."
-   },
-   {
-    "first": 371,
-    "last": 372
-   }
-  ],
-  "check": {
-   "1": "using System;",
-   "4": "using PadForge.Engine.Steering;",
-   "6": "namespace PadForge.Common.Input",
-   "56": "internal static class WheelCenteringWriter",
-   "88": "/// <summary>The steps a wheel's damper keeps its coefficient in:",
-   "93": "public static int DamperSteps(ushort vendorId, ushort productId)",
-   "96": ": WheelCalibration.FineDamperSteps;",
-   "371": "    }",
-   "372": "}"
-  },
-  "prefix": "",
-  "suffix": ""
- },
- {
-  "name": "WiiSpeakerService.DeviceHasSpeaker.cs",
-  "source": "PadForge.App/Common/Input/WiiSpeakerService.cs",
-  "parts": [
-   {
-    "first": 1,
-    "last": 6
-   },
-   {
-    "text": "// 7-9: the NAudio usings, for the speaker's mixer, which the box does not have."
-   },
-   {
-    "first": 10,
-    "last": 13
-   },
-   {
-    "text": "    // 14-53: the summary of the service, which plays macro sounds through the Wii Remote's speaker."
-   },
-   {
-    "first": 54,
-    "last": 63
-   },
-   {
-    "text": "        // 64-961: the speaker's sink, which writes the remote's output reports."
-   },
-   {
-    "first": 962,
-    "last": 963
-   }
-  ],
-  "check": {
-   "1": "using System;",
-   "7": "using NAudio.CoreAudioApi;",
-   "9": "using NAudio.Wave.SampleProviders;",
-   "10": "using PadForge.Engine.Haptics;",
-   "12": "namespace PadForge.Common.Input",
-   "54": "internal static class WiiSpeakerService",
-   "58": "private static bool IsWiiSpeakerDevice(Engine.Data.UserDevice ud)",
-   "63": "public static bool DeviceHasSpeaker(Engine.Data.UserDevice ud) => IsWiiSpeakerDevice(ud);",
-   "962": "    }",
-   "963": "}"
-  },
-  "prefix": "",
-  "suffix": ""
- },
- {
-  "name": "HapticToneService.DeviceHasHaptics.cs",
-  "source": "PadForge.App/Common/Input/HapticToneService.cs",
-  "parts": [
-   {
-    "first": 1,
-    "last": 5
-   },
-   {
-    "text": "// 6-8: the NAudio usings, for the tone sinks' mixer, which the box does not have."
-   },
-   {
-    "first": 9,
-    "last": 12
-   },
-   {
-    "text": "    // 13-65: the summary of the service, which plays macro sounds as tones through a pad's haptic actuators."
-   },
-   {
-    "first": 66,
-    "last": 148
-   },
-   {
-    "text": "        // 149-3611: the tone filter, the reduction of a mix to tones and the sinks that write each family's output reports."
-   },
-   {
-    "first": 3612,
-    "last": 3613
-   }
-  ],
-  "check": {
-   "1": "using System;",
-   "6": "using NAudio.CoreAudioApi;",
-   "8": "using NAudio.Wave.SampleProviders;",
-   "9": "using PadForge.Engine.Haptics;",
-   "11": "namespace PadForge.Common.Input",
-   "66": "internal static class HapticToneService",
-   "83": "private static Family FamilyOf(Engine.Data.UserDevice ud)",
-   "139": "else if (Flydigi.FlydigiApexService.HasVoiceCoils(ud))",
-   "148": "public static bool DeviceHasHaptics(Engine.Data.UserDevice ud) => FamilyOf(ud) != Family.None;",
-   "3612": "    }",
-   "3613": "}"
-  },
-  "prefix": "",
-  "suffix": ""
- },
- {
-  "name": "FlydigiApexService.ModelOf.cs",
-  "source": "PadForge.App/Common/Input/Flydigi/FlydigiApexService.cs",
-  "parts": [
-   {
-    "first": 1,
-    "last": 11
-   },
-   {
-    "text": "    // 12-33: the summary of the service, which keeps a session with each Flydigi Apex pad that is on."
-   },
-   {
-    "first": 34,
-    "last": 35
-   },
-   {
-    "text": "        // 36-87: the sessions' timings and table, their events and the work they post."
-   },
-   {
-    "first": 88,
-    "last": 97
-   },
-   {
-    "text": "            // 98-99: the pad's live session (SessionOf, 126-127). The box opens no Flydigi session, so the model is the one the pad's record keeps."
-   },
-   {
-    "first": 100,
-    "last": 110
-   },
-   {
-    "text": "        // 111-122: Record, which puts the model a pad answered with on its record."
-   },
-   {
-    "first": 123,
-    "last": 124
-   },
-   {
-    "text": "        // 125-432: the sessions."
-   },
-   {
-    "first": 433,
-    "last": 434
-   }
-  ],
-  "check": {
-   "1": "using System;",
-   "8": "using Proto = PadForge.Engine.Flydigi.FlydigiApexProtocol;",
-   "10": "namespace PadForge.Common.Input.Flydigi",
-   "34": "internal static class FlydigiApexService",
-   "88": "/// <summary>Whether these IDs can be an Apex pad this code drives.",
-   "90": "internal static bool IsCandidate(ushort vendorId, ushort productId)",
-   "95": "internal static FlydigiApexModel ModelOf(UserDevice ud)",
-   "98": "var session = SessionOf(ud.InstanceGuid);",
-   "99": "if (session != null) return session.Identity.Model;",
-   "100": "return KeptModel(ud);",
-   "105": "private static FlydigiApexModel KeptModel(UserDevice ud)",
-   "115": "internal static bool Record(UserDevice ud, FlydigiApexModel model)",
-   "124": "internal static bool HasVoiceCoils(UserDevice ud) => ModelOf(ud) == FlydigiApexModel.Apex6Pro;",
-   "126": "internal static FlydigiApexSession SessionOf(Guid device)",
-   "433": "    }",
-   "434": "}"
-  },
-  "prefix": "",
-  "suffix": ""
- },
- {
-  "name": "PeripheralOutputs.Links.cs",
-  "source": "PadForge.App/Common/Input/Peripherals/PeripheralOutputs.cs",
-  "parts": [
-   {
-    "first": 1,
-    "last": 71
-   },
-   {
-    "text": "    // 72-206: BackendState, WorkerRun and WorkerSuccession, the backends' states and their workers' runs."
-   },
-   {
-    "first": 207,
-    "last": 420
-   },
-   {
-    "text": "    // 421-462: ProgramRefusal, a vendor program's refusal, and the summary of PeripheralOutputs.\n    // 463, made partial: the model's stubs hold StopHaptics and ReleaseDevice, which SettingsManager calls.\n    internal static partial class PeripheralOutputs"
-   },
-   {
-    "first": 464,
-    "last": 465
-   },
-   {
-    "text": "        // 466: s_linkVersion, the count of tables published, which PublishLinks keeps (477) and LinkVersion reads (469)."
-   },
-   {
-    "first": 467,
-    "last": 468
-   },
-   {
-    "text": "        // 469: LinkVersion."
-   },
-   {
-    "first": 470,
-    "last": 470
-   },
-   {
-    "text": "        // 471-480: LinksChanged and PublishLinks, which the link pass calls. The box runs no link pass, so the table stays empty (465)."
-   },
-   {
-    "first": 481,
-    "last": 500
-   },
-   {
-    "text": "        // 501-1461: the levels, colors, claims and identify trains the backends read."
-   },
-   {
-    "first": 1462,
-    "last": 1463
-   }
-  ],
-  "check": {
-   "1": "using System;",
-   "6": "namespace PadForge.Common.Input.Peripherals",
-   "12": "internal enum PeripheralOutputKinds",
-   "31": "internal enum OutputFamily",
-   "71": "    }",
-   "74": "internal enum BackendState",
-   "213": "internal readonly record struct OutputPath(OutputFamily Family, string Key)",
-   "234": "internal sealed class DeviceLinks",
-   "328": "internal sealed class LinkTable",
-   "335": "public static readonly LinkTable Empty = new(Array.Empty<DeviceLinks>());",
-   "420": "    }",
-   "427": "internal sealed record ProgramRefusal(string[] Keys, bool SettingOff = false)",
-   "463": "internal static class PeripheralOutputs",
-   "465": "private static LinkTable s_links = LinkTable.Empty;",
-   "466": "private static int s_linkVersion;",
-   "468": "public static LinkTable Links => Volatile.Read(ref s_links);",
-   "469": "public static int LinkVersion => Volatile.Read(ref s_linkVersion);",
-   "474": "public static void PublishLinks(LinkTable table)",
-   "481": "public static bool HasHaptics(Guid device) => Links.For(device)?.Haptics.Length > 0;",
-   "482": "public static bool HasLighting(Guid device) => Links.For(device)?.Lighting.Length > 0;",
-   "496": "public static bool IsHapticPeripheral(PadForge.Engine.Data.UserDevice ud)",
-   "500": "|| ud.CapType == PadForge.Engine.InputDeviceType.Keyboard));",
-   "1462": "    }",
-   "1463": "}"
-  },
-  "prefix": "",
-  "suffix": ""
- },
- {
-  "name": "InputService.RelaysRumble.cs",
-  "source": "PadForge.App/Services/InputService.cs",
-  "first": 17762,
-  "last": 17769,
-  "check": {
-   "17762": "/// <summary>Whether a device that relays its feedback (a program's",
-   "17768": "internal static bool RelaysRumble(UserDevice ud)",
-   "17769": "=> ud?.Device is PadForge.Engine.IRelayedFeedbackDevice && (ud.Device.HasRumble || ud.Device.HasRumbleTriggers);",
-   "17771": "/// <summary>"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.GyroLabeledOption.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 18,
-  "last": 50,
-  "check": {
-   "16": "namespace PadForge.ViewModels",
-   "18": "/// <summary>Localized display + canonical-value pair for combo-box",
-   "24": "public sealed class GyroLabeledOption : System.ComponentModel.INotifyPropertyChanged",
-   "35": "Strings.CultureChanged += OnCultureChanged;",
-   "48": "public override bool Equals(object obj) => obj is GyroLabeledOption o",
-   "50": "    }",
-   "52": "/// <summary>",
-   "59": "public partial class PadViewModel : ViewModelBase"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{",
-  "suffix": "}"
- },
- {
-  "name": "PadViewModel.SlotMenuSet.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 6456,
-  "last": 6464,
-  "check": {
-   "6454": "public bool HasSelectedMenu => _selectedMenu != null;",
-   "6456": "private PadForge.Engine.Data.MappingSet SlotMenuSet",
-   "6460": "var sets = PadForge.Common.Input.SettingsManager.SlotMappingSets;",
-   "6462": "return sets[PadIndex] ??= new PadForge.Engine.Data.MappingSet();",
-   "6464": "}",
-   "6466": "/// <summary>Rebuilds the Menus collection from this slot's live"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.OutputCards.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "parts": [
-   {
-    "first": 7585,
-    "last": 7589
-   },
-   {
-    "text": "        // 7590-7909: the Bass Shakers group (#236) and its RumbleAudioService commands, which no output card binds."
-   },
-   {
-    "first": 7910,
-    "last": 7942
-   },
-   {
-    "text": "        // 7943-7952: KbmSurfaceScopeVisible, the mapping table's keyboard and mouse scope, which no output card binds."
-   },
-   {
-    "first": 7953,
-    "last": 8456
-   }
-  ],
-  "check": {
-   "7583": "public const int OutputTabIndex = 17;",
-   "7585": "/// <summary>Slot-type gate for the output cards. SOCD covers the",
-   "7589": "public bool OutputTabVisible => _outputType is not (VirtualControllerType.Midi or VirtualControllerType.Vr);",
-   "7591": "/// <summary>Slot-type gate for the Bass Shakers group. The feature",
-   "7906": "public RelayCommand RumbleAudioStopTestCommand =>",
-   "7908": "RumbleAudioService.StopTest(PadIndex));",
-   "7911": "//  Simultaneous Press (SOCD), discussion #240",
-   "7924": "public bool SocdCardVisible =>",
-   "7933": "public bool KbmSocdCardVisible =>",
-   "7940": "public bool KbmSocdEditorVisible =>",
-   "7942": "&& (_kbmConfig?.KeyboardEnabled ?? true);",
-   "7944": "/// <summary>Gate for the mapping table's keyboard / mouse scope. The",
-   "7949": "public bool KbmSurfaceScopeVisible =>",
-   "7951": "&& (_kbmConfig?.Surfaces ?? KbmSlotConfig.DefaultSurfaces) == KbmSlotConfig.DefaultSurfaces;",
-   "7953": "/// <summary>True when the slot's pairs use the flat raw-index",
-   "7959": "public bool SocdUsesRawIndices =>",
-   "7972": "public bool KeepAwakeCardVisible =>",
-   "7976": "public bool KeepAwakeEnabled",
-   "7992": "public bool KeepAwakeMotion",
-   "8007": "public string KeepAwakeAxis",
-   "8029": "public System.Collections.Generic.IReadOnlyList<GyroLabeledOption> AvailableKeepAwakeAxes =>",
-   "8041": "public int KeepAwakeDeflection",
-   "8061": "public RelayCommand ResetKeepAwakeDeflectionCommand =>",
-   "8079": "public RelayCommand ResetKeepAwakeCardCommand =>",
-   "8094": "public void ReloadKeepAwake()",
-   "8107": "public string SocdMode",
-   "8126": "public System.Collections.Generic.IReadOnlyList<SocdModeOption> AvailableSlotSocdModes",
-   "8145": "public System.Collections.Generic.IReadOnlyList<GyroLabeledOption> SocdButtonOptions",
-   "8197": "public ObservableCollection<SlotSocdPairItem> SocdPairItems { get; } = new();",
-   "8211": "internal void OnSocdPairEdited()",
-   "8238": "public void ReloadSocd()",
-   "8308": "public RelayCommand AddSocdPairCommand =>",
-   "8325": "public RelayCommand<SlotSocdPairItem> RemoveSocdPairCommand =>",
-   "8335": "public RelayCommand ResetSocdModeCommand =>",
-   "8340": "public RelayCommand ResetSocdCardCommand =>",
-   "8360": "public sealed class SlotSocdPairItem : ObservableObject",
-   "8444": "internal string Serialize()",
-   "8456": "        }",
-   "8458": "/// <summary>One Bass Shakers voice row (#236). Keyed by voice"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "PadViewModel.Sections.SocdSummary.cs",
-  "source": "PadForge.App/ViewModels/PadViewModel.Sections.cs",
-  "first": 765,
-  "last": 780,
-  "check": {
-   "763": "        }",
-   "766": "//  What the folded output cards say (#574)",
-   "770": "public string SocdSummary",
-   "775": "foreach (var option in AvailableSlotSocdModes)",
-   "778": "return Strings.Instance.Common_Off;",
-   "780": "        }",
-   "781": "    }",
-   "782": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "SlotButtonSocd.cs",
-  "source": "PadForge.App/Common/Input/SlotButtonSocd.cs",
-  "first": 1,
-  "last": 188,
-  "check": {
-   "1": "using System;",
-   "3": "namespace PadForge.Common.Input",
-   "29": "internal sealed class SlotButtonSocd",
-   "59": "public void Configure(string mode, string pairs, bool extendedIndices)",
-   "94": "public ushort ApplyGamepad(ushort buttons)",
-   "115": "public void ApplyExtended(uint[] words)",
-   "134": "private static Pair[] ParsePairs(string pairs, bool extendedIndices)",
-   "168": "internal static ushort ResolveGamepadMask(string target) => target switch",
-   "187": "    }",
-   "188": "}"
-  },
-  "prefix": "",
-  "suffix": ""
- }
+  {
+    "name": "MainWindow.Services.cs",
+    "source": "PadForge.App/MainWindow.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 1
+      },
+      {
+        "first": 14,
+        "last": 14
+      },
+      {
+        "first": 16,
+        "last": 18
+      },
+      {
+        "first": 21,
+        "last": 22
+      },
+      {
+        "text": "    /// <summary>The services PadForge's MainWindow makes and wires in its\n    /// constructor (MainWindow.xaml.cs 210 onward), made and wired here by\n    /// MainWindow's own lines in MainWindow's order. The box makes no\n    /// window, so every line that sets up a view stays out. The fields\n    /// carry MainWindow's names, so the lines compile unchanged.</summary>\n    internal sealed class MainWindowServices\n    {\n        internal MainViewModel _viewModel;\n        internal SettingsService _settingsService;\n        internal InputService _inputService;\n        internal DeviceService _deviceService;\n        private System.Windows.Threading.DispatcherTimer _sdlPumpTimer;\n\n        /// <summary>MainWindow's Dispatcher: the dispatcher of the thread that\n        /// makes the services, the thread InputService.Start runs\n        /// SDL_Init on.</summary>\n        private System.Windows.Threading.Dispatcher Dispatcher { get; } =\n            System.Windows.Threading.Dispatcher.CurrentDispatcher;\n\n        /// <summary>MainWindow's constructor, its service lines.</summary>\n        internal void Create()\n        {"
+      },
+      {
+        "first": 336,
+        "last": 337
+      },
+      {
+        "first": 372,
+        "last": 373
+      },
+      {
+        "first": 379,
+        "last": 379
+      },
+      {
+        "first": 391,
+        "last": 392
+      },
+      {
+        "first": 952,
+        "last": 957
+      },
+      {
+        "first": 959,
+        "last": 965
+      },
+      {
+        "first": 967,
+        "last": 982
+      },
+      {
+        "first": 984,
+        "last": 989
+      },
+      {
+        "first": 1018,
+        "last": 1029
+      },
+      {
+        "text": "        }\n\n        /// <summary>MainWindow.xaml.cs 2547, later in the same\n        /// constructor.</summary>\n        internal void Initialize()\n        {"
+      },
+      {
+        "first": 2547,
+        "last": 2547
+      },
+      {
+        "text": "        }\n\n        /// <summary>MainWindow.xaml.cs 2713, the engine's start, which\n        /// MainWindow runs when the command line or the Auto Start Engine\n        /// setting asks for it (2700-2714).</summary>\n        internal void Start()\n        {"
+      },
+      {
+        "first": 2713,
+        "last": 2713
+      },
+      {
+        "text": "        }\n\n        /// <summary>MainWindow.xaml.cs 6264-6281, the create behind Add a\n        /// Controller and Home's first page: its service lines. Closing the\n        /// popup and opening the new controller's page are the page's\n        /// (6266-6267 and 6275-6280).</summary>\n        internal void CreateController(VirtualControllerType type, Guid device)\n        {"
+      },
+      {
+        "first": 6268,
+        "last": 6274
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "14": "using PadForge.Engine;",
+      "16": "using PadForge.Resources.Strings;",
+      "17": "using PadForge.Services;",
+      "18": "using PadForge.ViewModels;",
+      "21": "namespace PadForge",
+      "22": "{",
+      "336": "// Create root ViewModel.",
+      "337": "_viewModel = new MainViewModel();",
+      "372": "// Create services.",
+      "373": "_settingsService = new SettingsService(_viewModel);",
+      "379": "_inputService = new InputService(_viewModel) { SettingsService = _settingsService };",
+      "391": "_deviceService = new DeviceService(_viewModel, _settingsService);",
+      "392": "_inputService.DeviceAssignments = _deviceService;",
+      "952": "// Wire device service events",
+      "953": "_deviceService.WireEvents();",
+      "956": "_deviceService.DeviceAssignmentChanged += (s, e) =>",
+      "957": "_inputService.RefreshAfterDeviceAssignmentChange();",
+      "959": "// Re-apply device hiding when a toggle changes.",
+      "960": "_deviceService.DeviceHidingStateChanged += (s, e) =>",
+      "965": "};",
+      "967": "// Engine signaled an HM virtual controller's inactivity timeout",
+      "976": "_inputService.SlotInactivityTimedOut += (s, padIndex) =>",
+      "982": "};",
+      "984": "// Wire devices page refresh.",
+      "985": "_viewModel.Devices.RefreshRequested += (s, e) =>",
+      "989": "};",
+      "1018": "// Pump SDL's event queue on the UI thread",
+      "1024": "_sdlPumpTimer = new System.Windows.Threading.DispatcherTimer",
+      "1028": "_sdlPumpTimer.Tick += (s, e) => _inputService.PumpSdlEvents();",
+      "1029": "_sdlPumpTimer.Start();",
+      "2547": "_settingsService.Initialize();",
+      "2713": "_inputService.Start();",
+      "6268": "int newSlot = _deviceService.CreateSlot(type);",
+      "6274": "}"
+    },
+    "prefix": "",
+    "suffix": "        }\n    }\n}"
+  }
 ]

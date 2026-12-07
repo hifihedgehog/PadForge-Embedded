@@ -36,8 +36,46 @@
                       LogicalName="PadForge.Resources.Strings.Strings.resources"
                       WithCulture="false" Condition="'$(PadForgeRoot)' != ''" />
   </ItemGroup>
+  <!-- A WPF project drops System.IO and System.Net.Http from the implicit
+       usings (Microsoft.NET.Sdk.WindowsDesktop.WPF.props lines 6-7), and
+       PadForge.App.csproj drops System.Drawing and System.Windows.Forms
+       (lines 74-78). PadForge's files compile here with the same set. -->
+  <ItemGroup>
+    <Using Remove="System.IO" />
+    <Using Remove="System.Net.Http" />
+  </ItemGroup>
+  <!-- The tables PadForge's services read at startup, under the names
+       PadForge.App.csproj lines 96, 205 and 210 give them
+       (LanguageCatalog.cs 75, ControllerDatabaseUse.cs 36,
+       ControllerDatabaseBaseline.cs 41). The starter themes (line 264) stay
+       off the box: they are named after film and game franchises. -->
+  <ItemGroup Condition="'$(PadForgeRoot)' != ''">
+    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Resources/Strings/Languages.tsv" LogicalName="PadForge.Languages.tsv" WithCulture="false" />
+    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/gamecontrollerdb_padforge.txt" LogicalName="PadForge.gamecontrollerdb_padforge.txt" WithCulture="false" />
+    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/gamecontrollerdb_baseline.txt" LogicalName="PadForge.gamecontrollerdb_baseline.txt" WithCulture="false" />
+  </ItemGroup>
+  <!-- Search builds its index from the pages' markup and its catalog from
+       the dialogs' markup, read at run time (SearchSources.cs), under the
+       names PadForge.App.csproj lines 265-273 give them. -->
+  <ItemGroup Condition="'$(PadForgeRoot)' != ''">
+    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Views/PadPage.xaml;$(PadForgeRoot)/PadForge.App/Views/SettingsPage.xaml;$(PadForgeRoot)/PadForge.App/Views/ExtrasPage.xaml;$(PadForgeRoot)/PadForge.App/Views/DevicesPage.xaml;$(PadForgeRoot)/PadForge.App/Views/ProfilesPage.xaml"
+                      LogicalName="PadForge.SearchSources.%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Views/*Dialog.xaml;$(PadForgeRoot)/PadForge.App/Views/AutomationRequestCard.xaml;$(PadForgeRoot)/PadForge.App/Views/AddControllerView.xaml;$(PadForgeRoot)/PadForge.App/Views/SearchPanel.xaml;$(PadForgeRoot)/PadForge.App/Views/RecordingReviewView.xaml;$(PadForgeRoot)/PadForge.App/Views/HomePage.xaml;$(PadForgeRoot)/PadForge.App/Views/AboutPage.xaml;$(PadForgeRoot)/PadForge.App/MainWindow.xaml"
+                      LogicalName="PadForge.CatalogSources.%(Filename)%(Extension)" WithCulture="false" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <!-- PadForge.App's own packages that build for plain .NET (PadForge.App.csproj
+         282-312). Each wraps a Windows service: on the box the service is
+         absent, so the package's first call into it throws, and PadForge's
+         code takes the path it takes when Windows refuses. -->
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+    <PackageReference Include="Concentus" Version="2.2.2" />
+    <PackageReference Include="System.Management" Version="10.0.13" />
+    <PackageReference Include="Nefarius.Utilities.DeviceManagement" Version="6.1.0" />
+    <PackageReference Include="System.Speech" Version="10.0.13" />
+    <PackageReference Include="Vosk" Version="0.3.38" />
+    <PackageReference Include="ModelContextProtocol.Core" Version="2.4.0" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="HIDMaestro.Core">
