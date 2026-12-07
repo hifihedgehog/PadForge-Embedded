@@ -632,17 +632,23 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* A dialog drawn inside the window (ControllerIcons.xaml 1426-1467): the
    ground over the page area, and the frame at the top center with the
-   boards' shadow (black at 0.5, blur 60, 24 down). */
+   boards' shadow (black at 0.5, blur 60, 24 down), 40 from the top and at
+   least 32 from each side. The frame is at most 760 wide for Add a
+   Controller and 660 for Search, its edge included (MainWindow.xaml 462,
+   470). The message line stands over a dialog (MainWindow.xaml 419 and
+   462, ZIndex 10 over 5). */
 .shell-dialog {
     position: absolute;
     inset: 0;
-    z-index: 40;
+    z-index: 20;
+    padding: 0 32px;
     overflow-x: hidden;
     overflow-y: auto;
     background: var(--ShellDialogGroundBrush);
 }
 .shell-dialog-frame {
     position: relative;
+    box-sizing: border-box;
     margin: 40px auto;
     max-width: 760px;
     border: var(--Hairline) solid var(--SteelPillLineBrush);
@@ -650,7 +656,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     background: var(--CardBackgroundFillColorDefaultBrush);
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
 }
-.shell-dialog-wrap { padding: 0 32px; }
+.shell-dialog-frame.search { max-width: 660px; }
 
 /* Search (Views/SearchPanel.xaml 84-193): the query row, the results under
    their group labels, and a foot of key hints. */
@@ -723,9 +729,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* TypeTileButton (ControllerIcons.xaml 1481-1523): corners 10 on the raised
    fill inside the pill's hairline. Under the pointer the edge turns ember
    and the fill warm while the type can be made. One that cannot dims its
-   icon and name, and the pointer says no. */
+   icon and name, and the pointer says no. The content stands at the top of
+   a tile taller than it, as in a row whose lines wrap unevenly (1495). A
+   button would center it. */
 .type-tile {
-    display: block;
+    display: flex;
+    flex-direction: column;
     padding: 16px;
     border: var(--Hairline) solid var(--SteelPillLineBrush);
     border-radius: 10px;

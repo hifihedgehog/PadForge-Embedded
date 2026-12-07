@@ -25,7 +25,7 @@
         el.dispatchEvent(new CustomEvent(name, { bubbles: true, detail: detail }));
     }
 
-    // SymbolIcon (wpfui Controls/SymbolIcon/SymbolIcon.cs): one glyph of
+    // SymbolIcon (wpfui Controls/IconElement/SymbolIcon.cs): one glyph of
     // the Fluent icon font, as wide and tall as its font size. The glyphs
     // come as outlines from controls/symbols.js, whose box is the font's
     // em, so an icon with no size of its own follows the text around it.
@@ -782,18 +782,22 @@
         el.appendChild(pieces.body);
         el.classList.add("fold-card");
 
-        // The icon of a feature line (884-894): a Fluent symbol 18 high in
-        // the glyph's place (data-symbol), or a geometry 17 square
-        // (data-d), filled, or stroked 1.5 with data-stroked.
+        // The icon of a feature line (884-894): a Fluent symbol in the
+        // glyph's place (data-symbol), centered in the 20 square. It is 18
+        // high, the glyph's font size, unless data-size sets the height at
+        // which a stand-in's ink matches the glyph's, as the reset
+        // stand-in's 16 does for 12. Or a geometry 17 square (data-d),
+        // filled, or stroked 1.5 with data-stroked.
         var drawn = null;
         function drawIcon() {
             if (!icon) return;
-            var want = [el.getAttribute("data-symbol") || "", el.getAttribute("data-d") || "", el.hasAttribute("data-stroked")].join("|");
+            var want = [el.getAttribute("data-symbol") || "", el.getAttribute("data-size") || "",
+                el.getAttribute("data-d") || "", el.hasAttribute("data-stroked")].join("|");
             if (want === drawn) return;
             drawn = want;
             icon.textContent = "";
             var name = el.getAttribute("data-symbol"), d = el.getAttribute("data-d");
-            if (name) icon.appendChild(symbol(name, 18));
+            if (name) icon.appendChild(symbol(name, parseFloat(el.getAttribute("data-size")) || 18));
             if (d) icon.appendChild(shapeIcon(d, 17, el.hasAttribute("data-stroked") ? 1.5 : 0));
             icon.hidden = !name && !d;
         }
@@ -1018,10 +1022,11 @@
     // bulb with its filament lit, and E877, a phone shaking, the phone with
     // the same waves at its sides. PadForge draws its rumble and lights
     // section lines (PadPage.xaml 2898 and 2914) apart from these glyphs
-    // (6785 and 10715). ink is the box the glyph inks, in 32nds of the em
-    // from its top left, read from segmdl2.ttf. That font's line is one em
-    // and every glyph one em wide, so a GlyphText of it, and the icon, is a
-    // square of the font size.
+    // (6785 and 10715). E7AD, an arrow turning clockwise around a dot (8792
+    // and 9552), takes the clockwise arrow without the dot. ink is the box
+    // the glyph inks, in 32nds of the em from its top left, read from
+    // segmdl2.ttf. That font's line is one em and every glyph one em wide,
+    // so a GlyphText of it, and the icon, is a square of the font size.
     var KIND_GLYPHS = {
         E7FC: { symbol: "Games24", ink: [0, 6, 32, 26] },          // Game
         E765: { symbol: "Keyboard24", ink: [0, 6, 30, 24] },       // KeyboardClassic
@@ -1038,6 +1043,7 @@
         F0E2: { symbol: "Grid24", ink: [0, 0, 30, 30] },           // GridView
         E781: { symbol: "LightbulbFilament24", ink: [0, 0, 30, 32] }, // the Lighting group's glyph
         E877: { symbol: "PhoneVibrate24", ink: [0, 0, 32, 32] },   // the Force Feedback group's glyph
+        E7AD: { symbol: "ArrowRotateClockwise24", ink: [0, 0, 32, 32] }, // the Gyro card's glyph
         EC4A: { symbol: "Gauge24", ink: [0, 0, 30, 30] },          // SpeedHigh
         E8F2: { symbol: "ChatMultiple24", ink: [0, 0, 32, 30] },   // ChatBubbles
         E943: { symbol: "Braces24", ink: [2, 0, 30, 30] }          // Code

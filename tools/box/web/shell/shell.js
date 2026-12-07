@@ -32,8 +32,9 @@
     if (/[?&]code=/.test(location.search)) history.replaceState(null, "", "/" + location.hash);
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
-    // key), and the box's own where PadForge has none.
+    // key). Where a word names the app, PadForge stands in for PadForge.
     var W = Shell.words = {
+        Common_Enabled: "Enabled",                     // 75
         Common_Disabled: "Disabled",                   // 76
         Common_Idle: "Idle",                           // 99
         Common_Offline: "Offline",                     // 101
@@ -44,6 +45,7 @@
         },
         Main_AddController: "Add Controller",          // 142
         AddController_Title: "Add a Controller",       // 143
+        AddController_Subtitle: "Pick what games should see. The controller is added as soon as you click.", // 144
         AddController_Common: "Common",                // 148
         AddController_MoreOutputs: "More Outputs",     // 149
         AddController_Line: {                          // 150-156
@@ -67,14 +69,19 @@
         Search_Group_Pages: "Pages",                   // 171
         Search_Group_Actions: "Actions",               // 172
         Search_WhereSeparator: ", ",                   // 176
+        Search_NoResults_Format: "Nothing in PadForge matches “{0}”.", // 177
+        Main_VirtualController_Format: "Virtual Controller {0}", // 185
         Main_EngineStopped: "Engine stopped",          // 186
         Main_AwaitingDevices: "Awaiting devices",      // 187
         Main_VcFailed: "Virtual controller failed",    // 188
         Main_Active: "Forging",                        // 189
         Main_Initializing: "Initializing",             // 190
+        Status_Error_Format: "Error: {0}",             // 300
+        Status_SlotCreateFailed_Format: "{0} could not be created.", // 301
         Home_Title: "Home",                            // 332
         Home_Controllers: "Controllers",               // SearchService.cs 568
         Home_Device_Sending: "Sending input now",      // 350
+        Dashboard_Slot: "Slot",                        // 386
         Engine_Forging: "Forging",                     // 427
         Shell_Foot_Live_Format: "Live: {0} of {1}",    // 428
         Dashboard_StatusCold: "Cold",                  // 436
@@ -88,22 +95,7 @@
         Dashboard_PollingDash: "–",               // 3666
         Key_Enter: "Enter",                            // 3904
         Key_Escape: "Esc",                             // 3910
-        Key_Control: "Ctrl",                           // MainWindow.xaml.cs 6132
-
-        // The box's own. Search reaches the box's pages, its controller,
-        // the controller plugged into it and every identity it offers,
-        // which the Preset picker calls presets.
-        Search_Group_Presets: "Presets",
-        Search_NoResults_Format: "Nothing matches “{0}”.",
-        AddController_Subtitle: "Pick what the host should see. The box runs one controller, and a click switches it to that type.",
-        AddController_NoIdentity: "The box has no {0} identity yet.",
-        Switch_Refused: "The box refused the switch: ",
-        // What the host has done with the box's controller, in the words of
-        // the box's status (Box.cs, HostState).
-        Host: {
-            off: "Off", starting: "Starting", waiting: "Waiting for the host", connected: "Connected",
-            reset: "Reset by the host", configured: "Ready", suspended: "Suspended", disconnected: "Unplugged"
-        }
+        Key_Control: "Ctrl"                            // MainWindow.xaml.cs 6132
     };
 
     function format(f) {
@@ -151,12 +143,15 @@
     //     identity runs and the host has configured it
     // Heat and the state word follow SlotSummary (DashboardViewModel.cs
     // 2203-2241), and the flame's tooltip the pill's chain
-    // (MainWindow.xaml.cs 4237-4288). Two words are the box's: Offline
-    // where PadForge says the engine stopped, since the page cannot tell a
-    // stopped box from a lost link, and the host's own state where PadForge
-    // says it awaits devices. With one controller, the engine is idle
-    // exactly when that controller is not forging, so the pill's Idle
-    // branch (4278-4284) never shows.
+    // (MainWindow.xaml.cs 4237-4288). Until the host configures the
+    // identity, the controller awaits devices, as a slot whose virtual
+    // controller is not there does (DashboardViewModel.cs 2240,
+    // MainWindow.xaml.cs 4276). While the page has no link, the word is
+    // Offline, PadForge's word for a device that is away
+    // (DeviceRowViewModel.cs 270), where PadForge says the engine stopped,
+    // since the page cannot tell a stopped box from a lost link. With one
+    // controller, the engine is idle exactly when that controller is not
+    // forging, so the pill's Idle branch (4278-4284) never shows.
     function slotOf(s, link) {
         var id = s && s.identity;
         var host = (s && s.host) || {};
@@ -165,7 +160,6 @@
         var failed = on && id.state === "failed";
         var devices = s && s.pad ? 1 : 0;
         var up = on && id.state === "running" && host.state === "configured";
-        var hostWord = W.Host[host.state] || host.state || W.Main_AwaitingDevices;
         return {
             type: id ? (id.slotType || id.category || "") : "",
             name: id ? id.name : "",
@@ -173,9 +167,9 @@
             making: making,
             heat: !on ? "Cold" : making ? "Forging" : devices === 0 ? "Cold" : !link || !up ? "Waiting" : "Forging",
             word: !on ? W.Common_Disabled : making ? W.Main_Initializing : failed ? W.Main_VcFailed
-                : devices === 0 ? W.Dashboard_StatusCold : !link ? W.Common_Offline : !up ? hostWord : W.Main_Active,
+                : devices === 0 ? W.Dashboard_StatusCold : !link ? W.Common_Offline : !up ? W.Main_AwaitingDevices : W.Main_Active,
             tip: !on ? W.Common_Disabled : making ? W.Main_Initializing : devices === 0 ? W.Dashboard_NoDevice
-                : !link ? W.Common_Offline : failed ? W.Main_VcFailed : !up ? hostWord : W.Main_Active
+                : !link ? W.Common_Offline : failed ? W.Main_VcFailed : !up ? W.Main_AwaitingDevices : W.Main_Active
         };
     }
     Shell.slot = function () { return slotOf(Shell.status, Shell.link); };
@@ -236,7 +230,17 @@
         ws.onerror = function () { try { ws.close(); } catch (e) { } };
     }
 
-    var lastEvent = null;
+    // A controller that could not be made puts PadForge's error on the
+    // message line, where it stays until the next message: "Error: Virtual
+    // Controller 1 could not be created." (InputManager.Step5.VirtualDevices.cs
+    // 3221 and 3231-3232, InputService.cs 12026-12032). The box runs one
+    // controller, so its number is 1.
+    function createFailed() {
+        return format(W.Status_Error_Format,
+            format(W.Status_SlotCreateFailed_Format, format(W.Main_VirtualController_Format, 1)));
+    }
+
+    var wasFailed = false;
 
     function onStatus(s) {
         Shell.status = s;
@@ -245,10 +249,13 @@
             Shell.pending = null;
             emit("pending", null);
         }
-        // A new event from the host shows on the message line.
-        var ev = s.host && s.host.event;
-        if (ev && lastEvent !== null && ev !== lastEvent) Shell.message(ev);
-        lastEvent = ev || "";
+        // An identity that fails to start is a controller that could not be
+        // made. The box's own sentence for it (s.host.event) stays off the
+        // line, as PadForge keeps a failure's mechanism out of its message
+        // line and in its log (InputManager.cs 4883-4888).
+        var failed = !!id && id.state === "failed";
+        if (failed && !wasFailed) Shell.message(createFailed(), true);
+        wasFailed = failed;
         render();
         emit("status", s);
     }
@@ -266,8 +273,13 @@
     }
 
     // Asks the box to present the identity id. The pick stays pending until
-    // the status says it runs.
-    Shell.choose = function (id) {
+    // the status says it runs. device is the InstanceGuid of the device the
+    // controller takes, which goes with the switch as CreateController
+    // hands it to AssignDeviceToSlot (MainWindow.xaml.cs 6264-6274), or
+    // nothing. The identity that runs is not asked for again, device or
+    // not, since the box starts an identity over on every switch (Box.cs
+    // 534-553, Supervisor.SwitchAsync).
+    Shell.choose = function (id, device) {
         var cur = Shell.status && Shell.status.identity;
         if (!id || (cur && cur.id === id && cur.state === "running")) return;
         Shell.pending = id;
@@ -276,13 +288,15 @@
             method: "POST",
             credentials: "same-origin",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id: id })
+            body: JSON.stringify(device ? { id: id, device: device } : { id: id })
         }).then(function (r) {
             if (!r.ok) throw new Error("status " + r.status);
-        }).catch(function (e) {
+        }).catch(function () {
+            // The box did not take the switch, so the controller asked for
+            // was not made.
             Shell.pending = null;
             emit("pending", null);
-            Shell.message(W.Switch_Refused + e.message, true);
+            Shell.message(createFailed(), true);
         });
     };
 
@@ -322,14 +336,17 @@
     // The controller's pill (MainWindow.xaml.cs 4176-4595): the flame,
     // the number, the type chip, #1 and the identity's name. The flame
     // says the state and takes no click, since the box cannot turn its
-    // controller off. The type chip opens Add a Controller, where a click
-    // changes the type, as PadForge's chip does.
+    // controller off. PadForge's type chip opens its type bar, a row of the
+    // types at the pill's right where a click changes the type
+    // (MainWindow.xaml.cs 4426-4431, ShowTypeBar 5609-5712,
+    // AddRetypeButtons 5719). The page has no type bar yet, so its chip
+    // opens Add a Controller, whose tiles change the type.
     var shownPill = "";
 
     function renderSlot(slot) {
         var list = $("slot-list");
         var lit = slot.heat === "Forging", cooling = slot.heat === "Waiting";
-        var key = [slot.type, slot.name, slot.heat, slot.making, slot.tip].join("|");
+        var key = [slot.type, slot.name, slot.on, slot.heat, slot.making, slot.tip].join("|");
         var pill = list.querySelector(".slot-pill");
         if (key !== shownPill || !pill) {
             shownPill = key;
@@ -338,8 +355,20 @@
             pill = h("div", "slot-pill");
             pill.setAttribute("role", "link");
             pill.tabIndex = 0;
-            pill.setAttribute("aria-label", (W.ControllerType[slot.type] || "") + " #1");
+            // The entry is named by its slot, "Slot 1", and its preset is
+            // read after the name (MainWindow.xaml.cs 4181-4183,
+            // AccessibleNames.cs 116-117).
+            pill.setAttribute("aria-label", W.Dashboard_Slot + " 1");
+            if (slot.name) pill.setAttribute("aria-description", slot.name);
+            // The power toggle reads as a toggle named Enabled, on while the
+            // controller is, and its tooltip is read after its state
+            // (MainWindow.xaml.cs 4308-4330, StateToggleButton.cs 47-72).
+            // The box cannot turn its controller off, so it takes no click.
             var power = h("span", "slot-power");
+            power.setAttribute("role", "button");
+            power.setAttribute("aria-label", W.Common_Enabled);
+            power.setAttribute("aria-pressed", slot.on ? "true" : "false");
+            power.setAttribute("aria-disabled", "true");
             power.title = slot.tip;
             var flame = Icons.flame(16, lit ? "lit" : cooling ? "cooling" : "cold", 1.1);
             if (slot.making) flame.classList.add("flash");
@@ -371,6 +400,10 @@
         markNav();
     }
 
+    // The engine's block has no tooltip (MainWindow.xaml 286-403). The
+    // rate's words are PollingFrequencyText's, the number in
+    // Dashboard_PollingHz_Format or the dash (DashboardViewModel.cs 234-235),
+    // which is the name PadForge gives the rate (MainWindow.xaml 398-400).
     function renderEngine(slot) {
         var e = engineOf(slot, Shell.status, Shell.link);
         var card = $("engine");
@@ -396,22 +429,7 @@
         } else {
             rate.appendChild(h("b", null, W.Dashboard_PollingDash));
         }
-        // The box's link to the host, which PadForge has no place for, with
-        // the reports the host took from the box in the last second.
-        var host = Shell.status && Shell.status.host;
-        card.title = host ? [W.Host[host.state] || host.state,
-            host.speed ? host.speed + " speed" : "", "for " + ago(host.since || 0),
-            host.rate > 0 ? host.rate + " reports a second to the host" : "",
-            host.event ? "last event: " + host.event : ""].filter(Boolean).join(", ") : "";
     }
-
-    function ago(seconds) {
-        if (seconds < 60) return seconds + " s";
-        var m = Math.floor(seconds / 60);
-        if (m < 60) return m + " min";
-        return Math.floor(m / 60) + " h " + (m % 60) + " min";
-    }
-    Shell.ago = ago;
 
     // Pages and routes
 
@@ -478,21 +496,35 @@
         if (pill) pill.classList.toggle("picked", sel === "pad");
     }
 
-    // Dialogs over the page area (ControllerIcons.xaml 1426-1467): the
-    // ground and the frame. Escape, the ground, or a press on the pane or
-    // the title bar closes one (MainWindow.xaml.cs 6146-6157).
+    // Dialogs over the page area (Controls/ShellDialog.cs,
+    // ControllerIcons.xaml 1426-1467): the ground and the frame, kind
+    // "search" or "add". Escape closes either and gives the focus back to
+    // what opened it (ShellDialog.cs 93-112, MainWindow.xaml.cs 2413, 6107).
+    // Search also closes on a press on its ground (MainWindow.xaml 470,
+    // ShellDialog.cs 57-65 and 114-124), or outside it on the pane or the
+    // title bar, its box there excepted (MainWindow.xaml.cs 6146-6157). Add
+    // a Controller closes when a sidebar entry opens a page, the page that
+    // shows included (ActivateNavItem, 4607-4619), and stays open on any
+    // other press.
 
     var dialog = null;
 
     function openDialog(kind, label, opener) {
         closeDialog(false);
         var ground = h("div", "shell-dialog");
-        var frame = h("div", "shell-dialog-frame");
+        var frame = h("div", "shell-dialog-frame " + kind);
         frame.setAttribute("role", "dialog");
         frame.setAttribute("aria-modal", "true");
         frame.setAttribute("aria-label", label);
         ground.appendChild(frame);
-        ground.addEventListener("mousedown", function (e) { if (e.target === ground) closeDialog(true); });
+        // A press on the ground, its scroll bar excepted (ShellDialog.cs
+        // 118-121), leaves the focus where it is, since the ground takes
+        // none (ControllerIcons.xaml 1434), and closes Search.
+        ground.addEventListener("mousedown", function (e) {
+            if (e.target !== ground || e.offsetX >= ground.clientWidth) return;
+            e.preventDefault();
+            if (kind === "search") closeDialog(true);
+        });
         $("content").appendChild(ground);
         dialog = { kind: kind, ground: ground, frame: frame, opener: opener || document.activeElement };
         $("pages").setAttribute("inert", "");
@@ -522,9 +554,16 @@
     });
 
     document.addEventListener("mousedown", function (e) {
-        if (!dialog || $("content").contains(e.target)) return;
-        if (dialog.kind === "search" && $("tb-search").contains(e.target)) return;
+        if (!dialog || dialog.kind !== "search" || $("content").contains(e.target)) return;
+        if ($("tb-search").contains(e.target)) return;
         closeDialog(false);
+    }, true);
+
+    // The pill's type chip opens Add a Controller, so a click on it leaves
+    // one that is open as it is.
+    document.addEventListener("click", function (e) {
+        if (!dialog || dialog.kind !== "add" || !(e.target instanceof Element)) return;
+        if (e.target.closest("#pane .nav-item, #slot-list .slot-pill") && !e.target.closest(".type-chip")) closeDialog(false);
     }, true);
 
     // A key hint (Controls/KeyHint): the format's words with each key in
@@ -541,11 +580,13 @@
 
     // Search (Views/SearchPanel.xaml 84-195, Search/SearchService.cs
     // 565-684): the query, the results under their group labels, and a foot
-    // of key hints. The box's search reaches its pages, its controller, Add
-    // Controller, the controller plugged into it, and the identities it
-    // offers, under Presets, where a pick switches the box to that identity.
+    // of key hints. The box's search reaches the results PadForge's search
+    // adds in code (AddDynamic, 622-684) that the box has: its pages, its
+    // controller, Add Controller and the controller plugged into it, each
+    // with no second line. A device opens Devices (SearchNavigator.cs
+    // 72-75). PadForge adds no preset among them.
 
-    var GROUPS = ["pages", "controllers", "devices", "presets", "actions"];
+    var GROUPS = ["pages", "controllers", "devices", "actions"];
 
     function searchEntries() {
         var out = [];
@@ -554,27 +595,16 @@
             out.push({ group: "pages", title: p[1], where: "", open: function () { go("#/" + p[0]); } });
         });
         var slot = slotOf(Shell.status, Shell.link);
-        var slotName = (W.ControllerType[slot.type] || "") + " #1";
-        if (slot.type) out.push({ group: "controllers", title: slotName, where: slot.name, open: function () { go("#/pad/1"); } });
+        if (slot.type) out.push({ group: "controllers", title: (W.ControllerType[slot.type] || "") + " #1", where: "", open: function () { go("#/pad/1"); } });
         var pad = Shell.status && Shell.status.pad;
-        if (pad) out.push({ group: "devices", title: pad.name, where: slotName, open: function () { go("#/pad/1"); } });
-        var cur = Shell.status && Shell.status.identity;
-        Shell.profiles.forEach(function (p) {
-            out.push({
-                group: "presets", title: p.name, preset: true,
-                where: [p.vendor, p.vidpid].filter(Boolean).join(W.Search_WhereSeparator),
-                value: p.id === (cur && cur.id) ? W.Main_Active : (W.ControllerType[p.slotType] || ""),
-                hay: [p.id, p.kind].join(" "),
-                open: function () { go("#/pad/1"); Shell.choose(p.id); }
-            });
-        });
+        if (pad) out.push({ group: "devices", title: pad.name, where: "", open: function () { go("#/devices"); } });
         out.push({ group: "actions", title: W.Main_AddController, where: "", open: function () { openAddController($("tb-search")); } });
         return out;
     }
 
     var GROUP_LABEL = {
         pages: W.Search_Group_Pages, controllers: W.Home_Controllers, devices: W.Devices_Title,
-        presets: W.Search_Group_Presets, actions: W.Search_Group_Actions
+        actions: W.Search_Group_Actions
     };
 
     function openSearch() {
@@ -583,7 +613,9 @@
             dialog.input.select();
             return;
         }
-        var d = openDialog("search", W.Search_Title, $("tb-search"));
+        // What had the focus takes it back (MainWindow.xaml.cs 6192,
+        // 6211-6213).
+        var d = openDialog("search", W.Search_Title, document.activeElement);
         var frame = d.frame;
         var query = h("div", "search-query");
         query.appendChild(Icons.line("search", 18, 1.8));
@@ -642,9 +674,9 @@
             var q = input.value.trim().toLowerCase();
             var words = q.split(/\s+/).filter(Boolean);
             var hits = searchEntries().filter(function (e) {
-                // With no query, every result but the identities.
-                if (!words.length) return !e.preset;
-                var hay = (e.title + " " + e.where + " " + (e.hay || "")).toLowerCase();
+                // No query, no result (SearchService.cs 456-459).
+                if (!words.length) return false;
+                var hay = (e.title + " " + e.where).toLowerCase();
                 for (var i = 0; i < words.length; i++) if (hay.indexOf(words[i]) < 0) return false;
                 return true;
             });
@@ -675,8 +707,11 @@
                     shown.push({ entry: e, row: row });
                 });
             });
-            none.hidden = shown.length > 0;
-            none.textContent = shown.length ? "" : format(W.Search_NoResults_Format, input.value.trim());
+            // The line that says nothing matches, while words typed find
+            // nothing (SearchViewModel.cs 105-108).
+            var nothing = !shown.length && words.length > 0;
+            none.hidden = !nothing;
+            none.textContent = nothing ? format(W.Search_NoResults_Format, input.value.trim()) : "";
             results.hidden = !shown.length;
             foot.classList.toggle("bare", !shown.length);
             if (shown.length) pick(0);
@@ -701,7 +736,15 @@
     // Nintendo (InputManager.Step5.VirtualDevices.cs 2963-2992), and for
     // the others, whose default the box does not offer, the first identity
     // of that type in the box's order. A type with no identity on the box
-    // dims, and its line says so.
+    // cannot be picked. Its icon and name dim and its cursor is No
+    // (AddControllerView.xaml 52-55, ControllerIcons.xaml 1516-1518). It
+    // keeps its line and has its name as tooltip, as a tile below its own
+    // cap does in PadForge once all 16 slots are taken
+    // (AddControllerViewModel.cs 81-111). There the dialog's notice says why
+    // (AddController_Full_Format, Strings.resx 161), and the page has no
+    // notice. PadForge's words for its other reasons, MIDI not running, VR
+    // without SteamVR and a type at its cap (103-110), are not the box's
+    // reasons, so they do not show.
     var DEFAULT_PRESET = { xbox: "xbox-series-xs-bt", playstation: "dualsense-composite", nintendo: "switch-pro" };
 
     function presetFor(type) {
@@ -711,7 +754,7 @@
         return first ? first.id : null;
     }
 
-    function tile(type, big) {
+    function tile(type, big, device) {
         var id = presetFor(type);
         var b = h("button", "type-tile " + (id ? "available" : "unavailable"));
         b.type = "button";
@@ -720,19 +763,33 @@
         icon.appendChild(Icons.type(type, big ? 28 : 22));
         b.appendChild(icon);
         b.appendChild(h("div", "tile-name", W.ControllerType[type]));
-        b.appendChild(h("div", "tile-line", id ? W.AddController_Line[type] : format(W.AddController_NoIdentity, W.ControllerType[type])));
+        b.appendChild(h("div", "tile-line", W.AddController_Line[type]));
+        // Named by its type, with its line read after the name
+        // (AddControllerView.xaml 32-33 and 65-66).
+        b.setAttribute("aria-label", W.ControllerType[type]);
+        b.setAttribute("aria-description", W.AddController_Line[type]);
         if (!id) b.setAttribute("aria-disabled", "true");
         b.addEventListener("click", function () {
             if (!id) return;
             closeDialog(false);
             go("#/pad/1");
-            Shell.choose(id);
+            Shell.choose(id, device);
         });
         return b;
     }
 
-    function openAddController(opener) {
+    // Opens Add a Controller (MainWindow.OpenAddController, MainWindow.xaml.cs
+    // 6224-6241). device is the InstanceGuid of the device the new
+    // controller takes, absent or the empty Guid for none, and a tile press
+    // sends it with the switch (2410-2411, 6264-6274). An Add a Controller
+    // already open stays as it is (6232). The focus goes to the first tile
+    // that can be picked, else to the X (AddControllerView.FocusFirstChoice).
+    function openAddController(opener, device) {
+        if (dialog && dialog.kind === "add") return;
         var d = openDialog("add", W.AddController_Title, opener);
+        // A Guid as .NET writes one, and not the empty Guid, all zeros.
+        var guid = String(device || "");
+        d.device = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(guid) && /[1-9a-f]/i.test(guid) ? guid : "";
         var frame = d.frame;
         var head = h("div", "addc-head");
         var titles = h("div", "addc-titles");
@@ -752,13 +809,12 @@
             var section = h("div", "addc-section");
             section.appendChild(h("div", "section-title", s[1]));
             var tiles = h("div", "addc-tiles " + s[0]);
-            s[2].forEach(function (t) { tiles.appendChild(tile(t, s[0] === "common")); });
+            s[2].forEach(function (t) { tiles.appendChild(tile(t, s[0] === "common", d.device)); });
             section.appendChild(tiles);
             frame.appendChild(section);
         });
         frame.appendChild(h("div", "addc-foot", W.AddController_Foot));
-        var first = frame.querySelector(".type-tile.available");
-        if (first) first.focus();
+        (frame.querySelector(".type-tile.available") || close).focus();
     }
     Shell.openAddController = openAddController;
 
