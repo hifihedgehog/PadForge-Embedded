@@ -195,8 +195,44 @@
 }
 .pad-kit .switch-check-box > input:checked + .sw-track { justify-content: flex-end; background: var(--EmberBrush); }
 .pad-kit .switch-check-box > input:checked + .sw-track > .sw-knob { background: var(--EmberInkBrush); }
-.pad-kit .switch-check-box > input:focus-visible + .sw-track { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 2px; }
 .pad-kit .switch-check-box.disabled { opacity: 0.45; cursor: default; }
+
+/* The keyboard's focus visual on a switch. SwitchCheckBox sets no
+   FocusVisualStyle and is based on no WPF-UI style, so a switch keeps the
+   one the theme's CheckBox style sets (Aero2.NormalColor.xaml 7317), and
+   KeyboardNavigation draws that as it is, since it looks up the app's own
+   only for an element left at the default (KeyboardNavigation.cs
+   853-860). It is a Rectangle 2 inside the switch's box, its line 1 wide
+   inside that rectangle (Rectangle.cs 163-170), dashed 1 on and 2 off with
+   flat ends from the top left corner, clockwise (Aero2.NormalColor.xaml
+   2240-2248, RectangleGeometry.cs 426-429, Shape.cs 234-240 and 484-512),
+   in the system's button text color (SystemColors.ControlTextBrushKey).
+   CSS's ButtonText under the light scheme is that color: black, and in
+   forced colors the contrast theme's own. Under the page's dark scheme it
+   would be white. The visual draws while the keyboard brought the focus
+   (pad-kit.js, keyboardRing). */
+.pad-kit .sw-focus {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    visibility: hidden;
+    color-scheme: light;
+    color: ButtonText;
+}
+.pad-kit .sw-focus > rect {
+    x: 2.5px;
+    y: 2.5px;
+    width: calc(100% - 5px);
+    height: calc(100% - 5px);
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1px;
+    stroke-dasharray: 1px 2px;
+}
+.pad-kit .switch-check-box.kb:focus-within > .sw-focus { visibility: visible; }
 
 /* WPF-UI's Separator (Separator.xaml 10-29) with Margin 0,8,0,8: a line 1
    tall in SeparatorBorderBrush (#15FFFFFF, wpfui Dark.xaml 577 and 90).

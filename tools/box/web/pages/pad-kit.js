@@ -195,10 +195,54 @@
         return String(v);
     }
 
-    // A custom format of "0" or "0.00": .NET rounds the exact value half
-    // away from zero, as toFixed does.
+    // A number in a format of .NET's, as PadForge's bindings write it, in
+    // en-US (UiLanguage.cs 24-30). .NET takes the sign from the number's
+    // sign bit (Number.Formatting.cs 602) and writes it however the number
+    // rounds, so -0 and -0.4 show as -0 in the format "0".
+
+    // A custom format of "0", "0.0" or "0.00": the number to 15
+    // significant digits first (Number.Formatting.cs 417-421, 596-599 and
+    // 638-640, Double.cs 2329), then to the format's last digit, a half
+    // going away from zero, which is why 2.675, whose exact value is under
+    // 2.675, shows 2.68, and 0.5 shows 1. .NET takes a half at the 15th
+    // digit to the even digit (Number.Dragon4.cs 424-429) where
+    // toPrecision takes it up, which changes no number under 1E+11 written
+    // to two decimals or fewer.
     function fixed(v, digits) {
-        return typeof v === "number" && isFinite(v) ? v.toFixed(digits) : "";
+        if (typeof v !== "number" || !isFinite(v)) return "";
+        var s = Math.abs(v).toPrecision(15), e = s.indexOf("e");
+        if (e >= 0) {
+            var m = s.slice(0, e).replace(".", ""), x = +s.slice(e + 1);
+            s = x < 0 ? "0." + new Array(-x).join("0") + m
+                : m.length > x + 1 ? m.slice(0, x + 1) + "." + m.slice(x + 1) : m + new Array(x + 2 - m.length).join("0");
+        }
+        var p = s.indexOf("."), whole = p < 0 ? s : s.slice(0, p), frac = p < 0 ? "" : s.slice(p + 1);
+        var d = (whole + (frac + new Array(digits + 1).join("0")).slice(0, digits)).split("");
+        if (frac.charAt(digits) >= "5") {
+            var i = d.length - 1;
+            while (i >= 0 && d[i] === "9") d[i--] = "0";
+            if (i >= 0) d[i] = String(+d[i] + 1);
+            else d.unshift("1");
+        }
+        var t = d.join(""), w = t.slice(0, t.length - digits).replace(/^0+(?=\d)/, "");
+        return (v < 0 || 1 / v < 0 ? "-" : "") + (digits ? w + "." + t.slice(t.length - digits) : w);
+    }
+
+    // The standard format "F" with digits, as F0 or F2: the exact value to
+    // that many decimals (Number.Formatting.cs 459-471 and 606-611), a half
+    // going to the even digit (Number.Dragon4.cs 424-429), so 0.5 shows 0.
+    // toFixed takes the exact value too but takes a half up, so a number
+    // exactly halfway, one that times 2 to the power digits + 1 is an odd
+    // whole number, gets the even neighbor here. For numbers under 1E+21,
+    // which toFixed writes out.
+    function fixedF(v, digits) {
+        if (typeof v !== "number" || !isFinite(v)) return "";
+        var a = Math.abs(v), s = a.toFixed(digits);
+        if ((a * Math.pow(2, digits + 1)) % 2 === 1) {
+            var down = a.toFixed(digits + 1).slice(0, digits ? -1 : -2);
+            if (+down.charAt(down.length - 1) % 2 === 0) s = down;
+        }
+        return (v < 0 || 1 / v < 0 ? "-" : "") + s;
     }
 
     // What a TextBox's binding reads back from typed text: a double by
@@ -368,25 +412,105 @@
         return commandButton(src, b, obj, command);
     }
 
-    // The keyboard's ring on WPF-UI's TextBox (pad-kit.css, .text-box.kb).
-    // WPF draws an element's focus visual when it takes the keyboard focus
-    // while a key was the input used last, and when Alt goes down (AltGr,
-    // the right Alt, too), a key a text box leaves to the window, and takes
-    // it off when the focus leaves (FrameworkElement.cs 5344-5366,
+    // The keyboard's focus visual, on WPF-UI's TextBox (pad-kit.css,
+    // .text-box.kb) and on the switch (.switch-check-box.kb). WPF draws an
+    // element's focus visual when it takes the keyboard focus while a key
+    // was the input used last, and when Alt goes down (AltGr, the right
+    // Alt, too), a key a text box and a check box leave to the window, and
+    // takes it off when the focus leaves (FrameworkElement.cs 5344-5366,
     // KeyboardNavigation.cs 832-847, 1183-1184 and 1219-1226). The arrows
-    // move the caret, which handles them (TextEditorSelection.cs 44-45,
-    // 48-49 and 1967-1983), so they draw nothing. With Windows' keyboard
-    // cues setting on, WPF draws it on every focus (KeyboardNavigation.cs
-    // 825 and 844). A page cannot read that setting, and the ring draws as
-    // WPF draws it with the setting off.
-    function keyboardRing(src, input) {
+    // draw nothing: a text box's caret handles them (TextEditorSelection.cs
+    // 44-45, 48-49 and 1967-1983), and the section's ScrollViewer handles a
+    // switch's, moving the focus or scrolling (ScrollViewer.cs 914-1009 and
+    // 1050-1075). With Windows' keyboard cues setting on, WPF draws it on
+    // every focus (KeyboardNavigation.cs 825 and 844). A page cannot read
+    // that setting, and the visual draws as WPF draws it with the setting
+    // off. ring is the element marked, the input unless given.
+    function keyboardRing(src, input, ring) {
+        ring = ring || input;
         src.keyboardLast();
-        input.addEventListener("focus", function () { input.classList.toggle("kb", src.keyboardLast()); });
+        input.addEventListener("focus", function () { ring.classList.toggle("kb", src.keyboardLast()); });
         input.addEventListener("keydown", function (e) {
-            if (e.key === "Alt" || e.key === "AltGraph") input.classList.add("kb");
+            if (e.key === "Alt" || e.key === "AltGraph") ring.classList.add("kb");
         });
-        input.addEventListener("blur", function () { input.classList.remove("kb"); });
+        input.addEventListener("blur", function () { ring.classList.remove("kb"); });
         return input;
+    }
+
+    // ChooseCaretIndex (TextBox.cs 1682-1779), as WPF's TextBox runs it:
+    // the caret's place in a text that replaces the one it stood in.
+    function chooseCaretIndex(oldIndex, oldText, newText) {
+        var index = newText.indexOf(oldText);
+        if (oldText.length > 0 && index >= 0) return index + oldIndex;
+        if (oldIndex === 0) return 0;
+        if (oldIndex === oldText.length) return newText.length;
+        var prefix, suffix;
+        for (prefix = 0; prefix < oldText.length && prefix < newText.length; ++prefix) {
+            if (oldText.charAt(prefix) !== newText.charAt(prefix)) break;
+        }
+        for (suffix = 0; suffix < oldText.length && suffix < newText.length; ++suffix) {
+            if (oldText.charAt(oldText.length - 1 - suffix) !== newText.charAt(newText.length - 1 - suffix)) break;
+        }
+        if (2 * (prefix + suffix) >= Math.min(oldText.length, newText.length)) {
+            if (oldIndex <= prefix) return oldIndex;
+            if (oldIndex >= oldText.length - suffix) return newText.length - (oldText.length - oldIndex);
+        }
+        var anchor = oldText.charAt(oldIndex - 1);
+        var anchorIndex = newText.indexOf(anchor);
+        var bestIndex = -1, bestLength = 1;
+        while (anchorIndex >= 0) {
+            var matchLength = 1;
+            for (index = anchorIndex - 1; index >= 0 && oldIndex - (anchorIndex - index) >= 0; --index) {
+                if (newText.charAt(index) !== oldText.charAt(oldIndex - (anchorIndex - index))) break;
+                ++matchLength;
+            }
+            for (index = anchorIndex + 1; index < newText.length && oldIndex + (index - anchorIndex) < oldText.length; ++index) {
+                if (newText.charAt(index) !== oldText.charAt(oldIndex + (index - anchorIndex))) break;
+                ++matchLength;
+            }
+            if (matchLength > bestLength) {
+                bestIndex = anchorIndex + 1;
+                bestLength = matchLength;
+            }
+            anchorIndex = newText.indexOf(anchor, anchorIndex + 1);
+        }
+        return bestIndex < 0 ? newText.length : bestIndex;
+    }
+
+    // The selection of a WPF TextBox, which taking and losing the focus
+    // leave as it is (TextEditor.cs 1656-1735), so the box shows again the
+    // selection it had. A browser selects the whole text when Tab brings
+    // the focus to a text input, after the focus event, so the box puts
+    // back the selection it had a moment later, as the formula editor does
+    // (pad-formula.js 404-413). A click puts the caret where it lands, in
+    // both. A text set from the box collapses the selection to a caret
+    // (TextBox.cs 1576 and 1648-1659): at the start, or, in the box's
+    // answer to a value written from here, where ChooseCaretIndex puts it,
+    // since WPF reads the source back after it writes
+    // (BindingExpressionBase.cs 1300-1326, TextBox.cs 1630-1639). The same
+    // text again changes nothing. Returns put(text, answer), which shows a
+    // text.
+    function textSelection(src, input) {
+        var kept = [0, 0, "none"];
+        src.keyboardLast();
+        input.addEventListener("focus", function () {
+            if (!src.keyboardLast()) return;
+            var k = kept;
+            src.later(0, function () {
+                if (document.activeElement === input) input.setSelectionRange(k[0], k[1], k[2]);
+            });
+        });
+        input.addEventListener("blur", function () {
+            kept = [input.selectionStart || 0, input.selectionEnd || 0, input.selectionDirection || "none"];
+        });
+        return function put(text, answer) {
+            if (text === input.value) return;
+            var focused = document.activeElement === input;
+            var caret = answer ? chooseCaretIndex(focused ? input.selectionStart || 0 : kept[0], input.value, text) : 0;
+            input.value = text;
+            kept = [caret, caret, "none"];
+            if (focused) input.setSelectionRange(caret, caret);
+        };
     }
 
     // DzValueEdit (PadPage.xaml 5029, FieldValueEdit 468-508)
@@ -403,19 +527,22 @@
         o = o || {};
         var input = h("input", (o.box || "field-value-edit") + (o.cls ? " " + o.cls : ""));
         if (o.box === "text-box") keyboardRing(src, input);
+        var put = textSelection(src, input);
         input.type = "text";
         input.spellcheck = false;
         input.autocomplete = "off";
         input.setAttribute("inputmode", o.int ? "numeric" : "decimal");
         if (o.tip) input.title = o.tip;
         if (o.label) input.setAttribute("aria-label", o.label);
-        var dirty = false;
+        // answer: a value written from here waits for the box's answer.
+        var dirty = false, answer = false;
         function text(v) {
             if (o.format) return typeof v === "number" ? o.format(v) : "";
             return o.int ? (v == null ? "" : String(v)) : numText(v);
         }
         function shown(v) {
-            input.value = text(v);
+            put(text(v), answer);
+            answer = false;
             dirty = false;
             input.classList.remove("invalid");
             input.removeAttribute("aria-invalid");
@@ -434,6 +561,7 @@
             input.classList.remove("invalid");
             input.removeAttribute("aria-invalid");
             dirty = false;
+            answer = true;
             src.set(obj, prop, v);
             src.settle(obj, prop, function (now) { if (!dirty) shown(now); });
         });
@@ -496,7 +624,8 @@
 
     // SwitchCheckBox (ControllerIcons.xaml 1004-1044)
     // A check box drawn as a switch, 40 by 22. Its words are its name for
-    // a screen reader and are not drawn.
+    // a screen reader and are not drawn. The keyboard draws the theme's
+    // focus visual on it (pad-kit.css, .sw-focus).
     function switchCheck(src, obj, prop, words, tip) {
         var lab = h("label", "switch-check-box");
         if (tip) lab.title = tip;
@@ -505,6 +634,8 @@
         input.setAttribute("aria-label", words);
         var track = el("span", "sw-track", null, lab);
         el("span", "sw-knob", null, track);
+        svg("rect", null, svg("svg", { "class": "sw-focus", "aria-hidden": "true" }, lab));
+        keyboardRing(src, input, lab);
         function shown(v) { input.checked = !!v; }
         shown(obj[prop]);
         input.addEventListener("change", function () {
@@ -783,14 +914,17 @@
     // the box has answered. o: { cls, label, tip }.
     function textEdit(src, obj, prop, o) {
         var input = keyboardRing(src, h("input", "text-box" + (o.cls ? " " + o.cls : "")));
+        var put = textSelection(src, input);
         input.type = "text";
         input.spellcheck = false;
         input.autocomplete = "off";
         if (o.tip) input.title = o.tip;
         if (o.label) input.setAttribute("aria-label", o.label);
-        var dirty = false;
+        // answer: a text written from here waits for the box's answer.
+        var dirty = false, answer = false;
         function shown(v) {
-            input.value = v == null ? "" : String(v);
+            put(v == null ? "" : String(v), answer);
+            answer = false;
             dirty = false;
         }
         shown(obj[prop]);
@@ -798,6 +932,7 @@
         input.addEventListener("blur", function () {
             if (!dirty) return;
             dirty = false;
+            answer = true;
             src.set(obj, prop, input.value);
             src.settle(obj, prop, function (now) { if (!dirty) shown(now); });
         });
@@ -814,7 +949,7 @@
         svg: svg, el: el, clamp: clamp, roundEven: roundEven, round: round, format: format,
         animationsOn: animationsOn, look: look, Source: Source,
         // Values
-        numText: numText, fixed: fixed, parseTyped: parseTyped, sent: sent, sentAll: sentAll,
+        numText: numText, fixed: fixed, fixedF: fixedF, parseTyped: parseTyped, sent: sent, sentAll: sentAll,
         isOn: isOn, toByte: toByte, show: show,
         // The pad and its device
         TYPES: TYPES, outputType: outputType, deviceFacts: deviceFacts, list: list, numberOr: numberOr,
@@ -824,8 +959,8 @@
         commandButton: commandButton, resetButton: resetButton, settingReset: settingReset,
         resetAllButton: resetAllButton,
         // Values typed, slid, switched and picked
-        valueEdit: valueEdit, textEdit: textEdit, keyboardRing: keyboardRing, uiSlider: uiSlider,
-        switchCheck: switchCheck, comboBox: comboBox,
+        valueEdit: valueEdit, textEdit: textEdit, keyboardRing: keyboardRing, textSelection: textSelection,
+        chooseCaretIndex: chooseCaretIndex, uiSlider: uiSlider, switchCheck: switchCheck, comboBox: comboBox,
         // Rows and panels
         cardBorder: cardBorder, bareGroup: bareGroup, settingRow: settingRow, fillsSlot: fillsSlot,
         tileGrid: tileGrid, partBody: partBody, moreRow: moreRow,
