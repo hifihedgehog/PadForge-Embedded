@@ -44,11 +44,9 @@ public sealed class Slot
     /// box presents first (Box.cs, DefaultProfile).</summary>
     public const string Profile = "xbox-360-wired";
 
-    /// <summary>The PadViewModel members a Pads entry carries: the slot's
-    /// index, its live Extended config (PadViewModel.cs 751) and the three
-    /// leaf-item lists.</summary>
-    public static readonly string[] PadMembers =
-        { "PadIndex", "ExtendedConfig", "Mappings", "StickConfigs", "TriggerConfigs" };
+    /// <summary>The PadViewModel members a Pads entry carries, as the
+    /// channel's list names them (PadGraphMembers.cs).</summary>
+    public static readonly string[] PadMembers = PadGraphMembers.Pad;
 
     public UserDevice Device { get; private set; }
     public UserSetting Setting { get; private set; }
