@@ -215,16 +215,97 @@
   "suffix": "    }\n}"
  },
  {
-  "name": "PadViewModel.ProfileIdGetter.cs",
+  "name": "PadViewModel.ProfileId.cs",
   "source": "PadForge.App/ViewModels/PadViewModel.cs",
-  "first": 355,
-  "last": 357,
   "check": {
    "355": "public string ProfileId",
-   "357": "get => _profileId;"
+   "360": "if (SetProperty(ref _profileId, value))",
+   "464": "else if (_outputType is VirtualControllerType.Xbox",
+   "497": "}"
   },
   "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
-  "suffix": "        }\n    }\n}"
+  "suffix": "    }\n}",
+  "parts": [
+   {
+    "first": 355,
+    "last": 492
+   },
+   {
+    "text": "                    // 493 tells the preset's display name, which the model's PadViewModel does not have (PadViewModel.cs 704)."
+   },
+   {
+    "first": 494,
+    "last": 497
+   }
+  ]
+ },
+ {
+  "name": "PadViewModel.RawSnapshotFlag.cs",
+  "source": "PadForge.App/ViewModels/PadViewModel.cs",
+  "first": 9683,
+  "last": 9683,
+  "check": {
+   "9683": "private bool _hasLastRawSnapshot;"
+  },
+  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "DeviceService.PresetFills.cs",
+  "source": "PadForge.App/Services/DeviceService.cs",
+  "check": {
+   "583": "public static void FillEmptyAutoMappingsForSlot(int padIndex,",
+   "643": "public static bool FillEmptyPresetMappingsForSlot(int padIndex, string fromProfileId, string toProfileId)",
+   "696": "}",
+   "906": "private static void FillEmptyAutoMappingsIfApplicable(PadSetting existingPs,",
+   "928": "private static bool MergeEmptyFrom(PadSetting existingPs, PadSetting freshPs, string[] keep = null)"
+  },
+  "prefix": "using System;\nusing System.Linq;\nusing PadForge.Common;\nusing PadForge.Resources.Strings;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class DeviceService\n    {",
+  "suffix": "    }\n}",
+  "parts": [
+   {
+    "first": 583,
+    "last": 696
+   },
+   {
+    "text": "        // 697-905: the port auto-map and the slot's other device writes, which the preset setter does not reach."
+   },
+   {
+    "first": 906,
+    "last": 1017
+   }
+  ]
+ },
+ {
+  "name": "SettingsService.RefreshMappingSets.cs",
+  "source": "PadForge.App/Services/SettingsService.cs",
+  "parts": [
+   {
+    "first": 2033,
+    "last": 2033
+   },
+   {
+    "first": 2082,
+    "last": 2093
+   },
+   {
+    "first": 2158,
+    "last": 2244
+   },
+   {
+    "first": 2264,
+    "last": 2511
+   }
+  ],
+  "check": {
+   "2033": "public static Action AfterMappingSetsRefreshed { get; set; }",
+   "2082": "public static void RefreshMappingSetsFromLegacy()",
+   "2264": "private static void MergeMappingSetsFromLegacy()",
+   "2511": "}",
+   "2162": "private static HashSet<MappingSource> DropKeysOn(IEnumerable<MappingRow> rows, Func<string, bool> stays)"
+  },
+  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class SettingsService\n    {",
+  "suffix": "    }\n}"
  },
  {
   "name": "PadViewModel.ProfileSetterBranch.cs",

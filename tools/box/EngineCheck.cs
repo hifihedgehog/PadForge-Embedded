@@ -38,6 +38,13 @@
 // (Route.Submit on a second offline controller, as Encode.Frame does). The
 // sweep only reports.
 //
+// The identity then presents xbox-series-xs, xbox-series-xs-bt on its cable
+// model, xbox-one-s-full and xbox-360-wired again, each on an offline
+// controller of its own:
+// the slot's preset follows (Host.Presented), the engine is built again, its
+// frames reach the identity, and a left dead zone set before the switches
+// still holds and shows in the frames.
+//
 // A fresh page then measures what the picture's members add to its graph
 // and to its changes, at rest and while the stand-in sticks circle once a
 // second, and holds three poses, in which the members the picture reads must
@@ -176,10 +183,22 @@ static class EngineCheck
         int reportLength = 0;
         long frames = 0, undecoded = 0, feedErrors = 0;
         string? feedError = null;
+        // Another preset's identity, while the preset phase presents one.
+        OtherIdentity? otherIdentity = null;
         bool Send(ReadOnlySpan<byte> datagram)
         {
             long at = Stopwatch.GetTimestamp();
             frames++;
+            if (Volatile.Read(ref otherIdentity) is { } other)
+            {
+                try { other.Take(datagram); }
+                catch (Exception e)
+                {
+                    feedErrors++;
+                    feedError ??= $"{e.GetType().Name}: {e.Message}";
+                }
+                return true;
+            }
             try { feed.Take(datagram); }
             catch (Exception e)
             {
@@ -188,9 +207,12 @@ static class EngineCheck
                 return true;
             }
             int n = identity.ReadFrame(report, out _);
-            if (n > 0) reportLength = n;
-            if (Decode(report, reportLength, at) is { } r) lock (reports) reports.Add(r);
-            else undecoded++;
+            lock (reports)
+            {
+                if (n > 0) reportLength = n;
+                if (Decode(report, reportLength, at) is { } r) reports.Add(r);
+                else undecoded++;
+            }
             return true;
         }
 
@@ -228,6 +250,10 @@ static class EngineCheck
         {
             lock (boxLog) return boxLog.Count(l => l.Contains(part, StringComparison.Ordinal));
         }
+        List<string> BoxLog()
+        {
+            lock (boxLog) return boxLog.ToList();
+        }
         // The slot's settings file as the last run left it.
         string settingsFile = Path.Combine(dir, "settings.xml");
         var fileBefore = FileDeadZones(settingsFile);
@@ -238,6 +264,9 @@ static class EngineCheck
         port.Presenting(ProfileId);
         var host = new Host(settingsFile, () => (PadReading)Volatile.Read(ref reading),
             BoxLine, port, Box.Probe.DeliversEveryReport, Send);
+        // The identity presents its profile before the slot is built, as the
+        // box's first switch does (Box.cs, Supervisor.Presented).
+        host.Presented(ProfileId);
         host.Start();
         bool stop = false;
         long passes = 0, served = 0;
@@ -793,6 +822,79 @@ static class EngineCheck
                 }
             }
 
+            // Presets: the identity presents another profile, the slot's
+            // preset follows it (Host.Presented, PadViewModel.cs 355-497) and
+            // the engine is built again for it (AnySlotRetiring's rule). A
+            // choice of a wireless model presents its cable model
+            // (Catalog.Entry.Cable), as the box does. The left stick's dead
+            // zone, set before the switches, must hold after each, since a
+            // preset of the same type keeps the dead zones.
+            var presetInbox = new BlockingCollection<string>();
+            using (var presetPage = host.Open(m => { presetInbox.Add(m); return true; }))
+            {
+                var presetSticks = Graph(presetInbox, 10000);
+                long presetLeft = presetSticks.First(kv => kv.Value.GetValueOrDefault("Index") == "0").Key;
+                var leftBefore = presetSticks[presetLeft];
+                void SetLeftDz(string x, string y)
+                {
+                    presetPage.Receive($"{{\"op\":\"set\",\"id\":{presetLeft},\"prop\":\"DeadZoneX\",\"value\":{x}}}");
+                    presetPage.Receive($"{{\"op\":\"set\",\"id\":{presetLeft},\"prop\":\"DeadZoneY\",\"value\":{y}}}");
+                }
+                byte[] FrameNow()
+                {
+                    var o = Volatile.Read(ref otherIdentity);
+                    if (o != null) lock (o) return o.Frame.AsSpan(0, o.Length).ToArray();
+                    lock (reports) return report.AsSpan(0, reportLength).ToArray();
+                }
+                long TakenNow() => Volatile.Read(ref otherIdentity)?.Feed.Taken ?? feed.Taken;
+                SetLeftDz("25", "25");
+                Thread.Sleep(400);
+                bool firstSwitch = true;
+                foreach (string choice in new[] { "xbox-series-xs", "xbox-series-xs-bt", "xbox-one-s-full", "xbox-360-wired" })
+                {
+                    string cable = Catalog.Find(choice)?.Cable ?? choice;
+                    int switching = BoxCount("the identity is switching, so the route serves the slot");
+                    port.Presenting(null);
+                    var next = cable == ProfileId ? null : new OtherIdentity(Catalog.Find(cable)!.Profile);
+                    var prev = Interlocked.Exchange(ref otherIdentity, next);
+                    Thread.Sleep(50);
+                    prev?.Dispose();
+                    host.Presented(cable);
+                    port.Presenting(cable);
+                    var wait = Stopwatch.StartNew();
+                    while (!BoxSaid("PadForge's pass serves the slot, profile " + cable + ",") && wait.ElapsedMilliseconds < 5000)
+                        Thread.Sleep(10);
+                    Thread.Sleep(300);
+                    long taken0 = TakenNow();
+                    Thread.Sleep(300);
+                    long taken1 = TakenNow();
+                    var pose25 = EngineOutputPose();
+                    var bytes25 = FrameNow();
+                    SetLeftDz("0", "0");
+                    Thread.Sleep(400);
+                    var pose0 = EngineOutputPose();
+                    var bytes0 = FrameNow();
+                    SetLeftDz("25", "25");
+                    Thread.Sleep(400);
+                    bool presetServed = BoxSaid("PadForge's pass serves the slot, profile " + cable + ",");
+                    bool held = pose25 != null && pose25["lx"]!.GetValue<double>() == 0 && pose25["ly"]!.GetValue<double>() == 0;
+                    bool raw = pose0 != null && pose0["lx"]!.GetValue<double>() == Math.Round(RestLx / 32767.0, 3);
+                    bool inFrames = bytes25.Length > 0 && !bytes25.AsSpan().SequenceEqual(bytes0);
+                    string lane = BoxLog().LastOrDefault(l => l.Contains("built for the Xbox slot with preset " + cable + ",", StringComparison.Ordinal)) ?? "no build line";
+                    Line($"PRESET {choice} as {cable}: {taken1 - taken0} frames taken in 300 ms, output pose at 25 {PoseSticks(pose25)}, "
+                         + $"at 0 {PoseSticks(pose0)}, frame {bytes25.Length} bytes, the dead zone changes it {inFrames}. Box: {lane}");
+                    Check(presetServed && taken1 > taken0, $"preset {choice}: the engine serves the identity's {cable} and its frames reach it");
+                    Check(held && raw && inFrames, $"preset {choice}: the dead zone set before the switch holds, and 25 against 0 shows in the frames");
+                    if (firstSwitch)
+                        Check(BoxCount("the identity is switching, so the route serves the slot") > switching
+                              && BoxSaid("the identity presents " + cable + ", not the slot's preset " + ProfileId),
+                            "the port says when the identity switches and when it presents another preset");
+                    firstSwitch = false;
+                }
+                SetLeftDz(leftBefore["DeadZoneX"], leftBefore["DeadZoneY"]);
+                Thread.Sleep(300);
+            }
+
             // Tier 2: the left stick's dead zones set on a page reach the
             // settings file once the quiet time passes with no edit.
             double keep = fileBefore is { X: >= 10 } ? 7.5 : 12.5;
@@ -910,6 +1012,46 @@ static class EngineCheck
                 found.Add($"{target} ({sources} sources)");
         }
         return found;
+    }
+
+    static string PoseSticks(JsonObject? o) => o == null ? "none"
+        : string.Join(" ", new[] { "lx", "ly", "rx", "ry" }.Select(k => $"{k} {o[k]}"));
+
+    /// <summary>An identity of another preset: its offline controller, its
+    /// feed and the last frame it holds, as the identity process takes the
+    /// engine's frames (Identity.cs 273-288).</summary>
+    sealed class OtherIdentity : IDisposable
+    {
+        readonly OfflineController _oc;
+        public readonly IdentityFeed Feed;
+        public readonly byte[] Frame;
+        public int Length;
+
+        public OtherIdentity(HIDMaestro.Internal.ControllerProfile profile)
+        {
+            _oc = new OfflineController(profile);
+            Feed = new IdentityFeed(_oc.Controller, _oc.HmProfile);
+            Frame = new byte[_oc.Capacity];
+        }
+
+        public void Take(ReadOnlySpan<byte> datagram)
+        {
+            Feed.Take(datagram);
+            lock (this)
+            {
+                int n = _oc.ReadFrame(Frame, out _);
+                if (n > 0) Length = n;
+            }
+        }
+
+        public void Dispose()
+        {
+            lock (this)
+            {
+                Feed.Dispose();
+                _oc.Dispose();
+            }
+        }
     }
 
     /// <summary>The PadViewModel members the pad's picture reads, as

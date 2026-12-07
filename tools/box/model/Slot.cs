@@ -45,6 +45,10 @@ public sealed record PadIdentity(string Name, ushort Vendor, ushort Product, Pad
 public sealed class Slot
 {
     public const int Index = 0;
+    /// <summary>A fresh install's slot type and preset. A slot loaded from
+    /// its file takes the file's, and the preset then follows the profile
+    /// the identity presents (Host.Presented), so the slot's own are the
+    /// pad's OutputType and ProfileId.</summary>
     public const VirtualControllerType Type = VirtualControllerType.Xbox;
     /// <summary>PadForge's preset for the wired Xbox 360 pad, the identity the
     /// box presents first (Box.cs, DefaultProfile).</summary>
@@ -133,17 +137,19 @@ public sealed class Slot
 
         // DeviceService.CreateSlot (DeviceService.cs 411-458), with the preset
         // the slot is set to before the controller is assigned. A loaded slot
-        // gets the same type, preset, flags and order from the file's
-        // AppSettings (LoadAppSettings, SettingsService.cs 519-520), which
-        // Load checked are the box's slot.
-        SettingsManager.StampNintendoWire(Index, Profile);   // SettingsManager.cs 1663
+        // gets its type, preset, flags and order from the file's AppSettings
+        // (LoadAppSettings, SettingsService.cs 519-520): an Xbox slot with a
+        // preset of HIDMaestro's, which Load checked.
+        var type = slot.Loaded ? saved.Type : Type;
+        string profile = slot.Loaded ? saved.Profile : Profile;
+        SettingsManager.StampNintendoWire(Index, profile);   // SettingsManager.cs 1663
         // The pad and its rows (PadViewModelCtor.cs).
-        slot.Pad = new PadViewModel(Index, Type, Profile, slot.Extended);
+        slot.Pad = new PadViewModel(Index, type, profile, slot.Extended);
         slot.Input.Wire(slot.Pad);   // InputService.cs 605
         InputService.WireSteeringReload(slot.Pad);   // InputService.cs 613-622
         SettingsManager.SlotCreated[Index] = true;
         SettingsManager.SlotEnabled[Index] = true;
-        SettingsManager.SlotOrders.Add(Index, Type);
+        SettingsManager.SlotOrders.Add(Index, type);
 
         UserSetting us;
         PadSetting ps;
@@ -263,15 +269,17 @@ public sealed class Slot
     /// <summary>What <see cref="Load"/> takes for the box's slot: the
     /// controller's loaded assignment, and the slot's Keyboard + Mouse
     /// config from the file's AppSettings, or null.</summary>
-    sealed record LoadedSlot(UserSetting Setting, KbmSlotConfigData Kbm);
+    sealed record LoadedSlot(UserSetting Setting, KbmSlotConfigData Kbm, VirtualControllerType Type, string Profile);
 
     /// <summary>PadForge's load (SettingsService.LoadFromFile,
     /// SettingsService.cs 275-662) of the file <see cref="Save"/> writes, for
     /// the box's one slot. The file is read as 286-292 read PadForge.xml,
     /// through the serializer of the part Save writes (SlotFileFragment.cs).
-    /// The box takes it only when it holds the box's slot (an Xbox slot with
-    /// the box's preset, created) with this controller assigned and its
-    /// PadSetting, and checks that before it changes anything. Then the
+    /// The box takes it only when it holds the box's slot (a created Xbox
+    /// slot with a preset of HIDMaestro's Xbox list, the list PadForge's
+    /// preset picker offers, PadViewModel.cs 593-601) with this controller
+    /// assigned and its PadSetting, and checks that before it changes
+    /// anything. Then the
     /// collections fill as 393-504 fill them, and the slots' MappingSets
     /// load as 516 loads them (SettingsLoad.cs). Null when the file is not
     /// taken, with the reason in <paramref name="note"/>.
@@ -310,10 +318,11 @@ public sealed class Slot
         }
         var app = data.AppSettings;
         if (app?.SlotControllerTypes is not { Length: > Index } types || types[Index] != (int)Type
-            || app.SlotProfileIds is not { Length: > Index } ids || ids[Index] != Profile
+            || app.SlotProfileIds is not { Length: > Index } ids
+            || !HMaestroProfileCatalog.XboxProfiles.Any(h => string.Equals(h.Id, ids[Index], StringComparison.Ordinal))
             || app.SlotCreated is not { Length: > Index } created || !created[Index])
         {
-            note = $"the file holds no created {Type} slot {Index + 1} with preset {Profile}" + Preserve(file);
+            note = $"the file holds no created {Type} slot {Index + 1} with an Xbox preset" + Preserve(file);
             return null;
         }
         var assigned = data.Settings?.FirstOrDefault(s => s != null && s.InstanceGuid == instance && s.MapTo == Index);
@@ -373,7 +382,8 @@ public sealed class Slot
         lock (SettingsManager.UserSettings.SyncRoot)
             loaded = SettingsManager.UserSettings.Items.First(s => s.InstanceGuid == instance && s.MapTo == Index);
         note = null;
-        return new LoadedSlot(loaded, app.KbmConfigs?.FirstOrDefault(c => c != null && c.SlotIndex == Index));
+        return new LoadedSlot(loaded, app.KbmConfigs?.FirstOrDefault(c => c != null && c.SlotIndex == Index),
+            (VirtualControllerType)types[Index], ids[Index]);
     }
 
     /// <summary>A file the box does not take is kept beside itself before
@@ -512,8 +522,8 @@ public sealed class Slot
     {
         var slotTypes = new int[InputManager.MaxPads];
         var slotProfiles = new string[InputManager.MaxPads];
-        slotTypes[Index] = (int)Type;
-        slotProfiles[Index] = Profile;
+        slotTypes[Index] = (int)Pad.OutputType;
+        slotProfiles[Index] = Pad.ProfileId;
         return new SlotAppSettingsFragment
         {
             SlotControllerTypes = slotTypes,

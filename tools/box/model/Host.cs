@@ -60,6 +60,9 @@ public sealed class Host
     SettingsPush _push;
     BoxEngine _engine;
     bool _buildFailed;
+    /// <summary>The profile the identity presents, kept until a slot is
+    /// built to follow it (Presented).</summary>
+    string _presented;
     int _nextPage;
     // Counts for the log, since the last line: the passes with a page open
     // and the page messages applied, each with its time, flushes included.
@@ -128,6 +131,64 @@ public sealed class Host
         var s = new Session(this, post, Interlocked.Increment(ref _nextPage));
         Post(() => Attach(s));
         return s;
+    }
+
+    /// <summary>The identity now presents <paramref name="profileId"/>
+    /// (Supervisor.Presented): the model thread makes the slot's preset
+    /// follow it (FollowPreset). Called on any thread.</summary>
+    public void Presented(string profileId) => Post(() =>
+    {
+        _presented = profileId;
+        FollowPreset();
+    });
+
+    /// <summary>The slot's preset follows the profile the identity presents,
+    /// as PadForge's preset picker sets the pad's ProfileId (PadViewModel.cs
+    /// 355-497): a preset of the slot's own type, which the picker offers
+    /// (AvailableProfiles, 593-601). A preset of another type leaves the
+    /// slot as it is, and the route serves the slot (EnginePort.Pass says
+    /// so). The engine follows the slot's preset (RetireEngineIfChanged).
+    /// The type does not change here, so the dead zones stay: only the
+    /// OutputType setter resets them (332).</summary>
+    void FollowPreset()
+    {
+        string id = _presented;
+        if (_slot == null || string.IsNullOrEmpty(id)
+            || string.Equals(id, _slot.Pad.ProfileId, StringComparison.Ordinal)) return;
+        bool offered = false;
+        foreach (var h in _slot.Pad.AvailableProfiles)
+            if (string.Equals(h.Id, id, StringComparison.Ordinal)) offered = true;
+        if (!offered)
+        {
+            _log($"model: the slot keeps preset {_slot.Pad.ProfileId}: {id} is no {_slot.Pad.OutputType} preset");
+            return;
+        }
+        string was = _slot.Pad.ProfileId;
+        _slot.Pad.ProfileId = id;
+        _slot.Input.SyncPads();
+        _log($"model: the slot's preset follows the identity, {was} to {id}");
+        RetireEngineIfChanged();
+    }
+
+    /// <summary>A slot whose virtual controller no longer has the slot's
+    /// type or preset retires it and gets another, as PadForge's Step 5
+    /// finds a retiring slot (AnySlotRetiring, InputManager.Step5.
+    /// VirtualDevices.cs 3815 and 3818-3819) and creates the controller
+    /// again: the engine is taken back from the reader, so no pass of it
+    /// runs, disposed and built for the slot's type and preset.</summary>
+    void RetireEngineIfChanged()
+    {
+        if (_engine == null || _port == null) return;
+        var im = _slot.Engine;
+        string desired = im.SlotProfileIds[Slot.Index];
+        if (_engine.Type == im.SlotControllerTypes[Slot.Index]
+            && (string.IsNullOrEmpty(desired) || string.Equals(desired, _engine.ProfileId, StringComparison.Ordinal))) return;
+        var old = _port.TakeBack();
+        _engine = null;
+        _log($"engine: retired, its preset {old?.ProfileId} is no longer the slot's {desired}");
+        try { old?.Dispose(); }
+        catch (Exception e) { _log("model: the engine's dispose failed: " + Describe(e)); }
+        BuildEngine();
     }
 
     internal void Post(Action work)
@@ -246,6 +307,7 @@ public sealed class Host
     {
         if (_slot == null && !TryBuild()) return;
         _slot.Input.SyncPads();
+        RetireEngineIfChanged();
         if (_sessions.Count == 0) return;
         long started = Stopwatch.GetTimestamp();
         // With an engine the reader's thread takes each reading into the
@@ -295,11 +357,13 @@ public sealed class Host
             _log("model: the slot could not be built: " + Describe(e));
             return false;
         }
-        _log($"model: slot {Slot.Index + 1} is an {Slot.Type} slot with preset {Slot.Profile} and "
+        _log($"model: slot {Slot.Index + 1} is an {_slot.Pad.OutputType} slot with preset {_slot.Pad.ProfileId} and "
             + $"{r.Name} ({r.Vendor:x4}:{r.Product:x4}) assigned, {_slot.Pad.Mappings.Count} rows, "
             + $"{_slot.Pad.StickConfigs.Count} sticks, {_slot.Pad.TriggerConfigs.Count} triggers. Settings "
             + (_slot.Loaded ? "loaded from " : "of a fresh install, written to ") + _settingsFile);
-        if (_port != null) BuildEngine();
+        // The identity may have presented before the slot was built.
+        FollowPreset();
+        if (_port != null && _engine == null) BuildEngine();
         foreach (var s in _sessions) SendGraph(s);
         return true;
     }

@@ -278,10 +278,13 @@ public sealed class EnginePort
             try
             {
                 e.Feed(in r);
-                if (ReferenceEquals(e, _failed)
-                    || !string.Equals(_presented, e.ProfileId, StringComparison.Ordinal))
-                    return false;
-                string refusal = e.Refusal();
+                if (ReferenceEquals(e, _failed)) return false;
+                // The engine's frames go to an identity of the engine's own
+                // profile alone, and a line says when they do not.
+                string presented = _presented;
+                string refusal = string.Equals(presented, e.ProfileId, StringComparison.Ordinal) ? e.Refusal()
+                    : presented == null ? "the identity is switching"
+                    : $"the identity presents {presented}, not the slot's preset {e.ProfileId}";
                 if (!string.Equals(refusal, _refusal, StringComparison.Ordinal) || !ReferenceEquals(e, _serving))
                 {
                     _log(refusal != null

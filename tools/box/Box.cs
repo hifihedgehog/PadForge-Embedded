@@ -206,8 +206,10 @@ sealed class Box
         _supervisor.Presented += id =>
         {
             // The engine's frames go out while the identity presents the
-            // engine's own profile.
+            // engine's own profile, and the slot's preset follows the
+            // identity (BoxModel.Host.Presented).
             _port?.Presenting(id);
+            _model?.Presented(id);
             // The choice is kept, not the USB model it went on the cable as.
             var showing = _showing;
             lock (_saved)
