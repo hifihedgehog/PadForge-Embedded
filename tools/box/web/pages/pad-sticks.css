@@ -692,3 +692,94 @@
    with 2 to spare at each side. */
 .sticks-section .ui-button.palette-add { align-self: flex-start; padding: 4px 10px; }
 .sticks-section .ui-button.palette-add > .ui-symbol { margin: 0 4px 0 -2px; }
+
+/* The Mouse Gestures card (PadPage.xaml 6474-6596). PartIconGlyph
+   (ControllerIcons.xaml 747-755): the mouse's glyph in ember, centered in
+   28, 12 before the title. */
+.sticks-section .part-icon-glyph {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    margin-right: 12px;
+    color: var(--EmberBrush);
+}
+
+/* The gesture buttons' WrapPanel (6505-6531): the check boxes on lines,
+   each 2 over and under and 10 before the next. */
+.sticks-section .check-wrap { display: flex; flex-wrap: wrap; align-items: center; }
+
+/* WPF-UI's CheckBox (CheckBox.xaml 29-224) with the WrapPanel's padding of
+   0,5,11,6 (6503-6507): 120 by 32 at the least, a box 20 square and its
+   words 8 after it, 14 in the secondary color, which the markup sets and
+   the disabled look leaves (6508-6530). A stub until the shared CheckBox
+   lands: the browser draws the box. The words' line is the face's own,
+   which puts their ink where PadForge's is on pad-mouse-gestures.jpg at a
+   real 1.5 scale and emulated, where 1.33 puts it 1 to 2 device pixels
+   high. */
+.sticks-section .check-box-stub {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-width: 120px;
+    min-height: 32px;
+    margin: 2px 10px 2px 0;
+    padding: 5px 11px 6px 0;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 14px;
+    cursor: pointer;
+}
+.sticks-section .check-box-stub > input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--EmberBrush);
+    cursor: inherit;
+}
+.sticks-section .check-box-words { margin-left: 8px; line-height: normal; white-space: nowrap; }
+.sticks-section .check-box-stub.disabled { cursor: default; }
+
+/* The custom input's picker (6544-6555): the shared ComboBox, 260 at the
+   least and 4 in (Padding 4,2). Over it while no input is picked, the
+   saved input in words (PickerWords, 434-451): 14 in the primary text, 9
+   in and 34 clear of the end for the chevron, cut short with an ellipsis,
+   taking no clicks, and in the disabled text's color at rest. It is
+   positioned, so it lies over the ComboBox, which is too. Its line is the
+   face's own, as the check boxes' words are, which puts its ink on
+   PadForge's at a real 1.5 scale and 1 device pixel high emulated. */
+.sticks-section .picker-grid { flex: none; display: grid; align-items: center; }
+.sticks-section .picker-grid > * { grid-area: 1 / 1; }
+.sticks-section .ui-combo.mouse-input-picker { min-width: 260px; padding: 2px 0 2px 4px; }
+.sticks-section .picker-words {
+    position: relative;
+    min-width: 0;
+    margin: 0 34px 0 9px;
+    overflow: hidden;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 14px;
+    line-height: normal;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    pointer-events: none;
+}
+.sticks-section .picker-words.disabled { color: var(--TextFillColorDisabledBrush); }
+
+/* Record (6563-6570): EmberIconButtonHot, 4 after the picker, its glyph in
+   ember. */
+.sticks-section .ui-button.mouse-record { margin-left: 4px; }
+.sticks-section .mouse-record-glyph { color: var(--EmberBrush); }
+
+/* The picked input's device (6579-6583): 12 in the secondary color, 162
+   in and 12 from the end, 4 up into the row over it and 8 over what
+   follows, cut short with an ellipsis. */
+.sticks-section .mouse-device-line {
+    margin: -4px 12px 8px 162px;
+    overflow: hidden;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 12px;
+    line-height: normal;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}

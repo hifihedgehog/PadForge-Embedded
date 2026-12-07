@@ -305,6 +305,7 @@
         this.jobs = [];
         this.raf = 0;
         this.timers = [];
+        this.timeouts = [];
         this.closed = false;
     }
 
@@ -355,6 +356,8 @@
         this.raf = 0;
         this.timers.forEach(function (id) { global.clearInterval(id); });
         this.timers = [];
+        this.timeouts.forEach(function (id) { global.clearTimeout(id); });
+        this.timeouts = [];
     };
 
     // CurveLut (Common/CurveLut.cs 14-266)
@@ -1391,12 +1394,13 @@
 
     // A one-shot timer the section stops on close.
     Source.prototype.later = function (ms, fn) {
+        if (this.closed) return;
         var self = this, id = global.setTimeout(function () {
-            var i = self.timers.indexOf(id);
-            if (i >= 0) self.timers.splice(i, 1);
+            var i = self.timeouts.indexOf(id);
+            if (i >= 0) self.timeouts.splice(i, 1);
             if (!self.closed) fn();
         }, ms);
-        this.timers.push(id);
+        this.timeouts.push(id);
     };
 
     // A control that asked the box to write a value shows the box's value
@@ -2907,6 +2911,302 @@
         return card;
     }
 
+    // The Mouse group (PadPage.xaml 6462-6598)
+    // The Mouse Gestures card, on a slot whose picked device is a mouse
+    // (SyncTabVisibility, PadPage.xaml.cs 1100 and 1358-1359). It binds the
+    // entry, a PadViewModel (ViewModels/PadViewModel.Mouse.cs), and shows
+    // once the box sends what it binds.
+
+    // What the card binds (6477-6596), less the custom input's row.
+    var MOUSE = ["MouseGesturesEnabled", "MouseGestureButtonLeft", "MouseGestureButtonMiddle",
+        "MouseGestureButtonRight", "MouseGestureButtonX1", "MouseGestureButtonX2", "MouseGestureButtonCustom",
+        "MouseGestureFlickThreshold", "MouseGestureCooldownMs"];
+    // The custom input's row (6538-6577) and the device's line under it
+    // (6579-6583).
+    var MOUSE_CUSTOM = ["MouseGestureCustomEngageSelectedInput", "MouseGestureCustomEngageButton",
+        "SlotAvailableInputs", "MouseGestureCustomEngageRecordButtonIcon", "MouseGestureCustomEngageRecordButtonText"];
+
+    // WPF-UI's CheckBox (wpfui CheckBox.xaml 29-224) as the gesture
+    // buttons' WrapPanel sets it (6503-6507): 120 by 32 at the least, its
+    // words 8 after a box 20 square. A stub, with the browser's own box in
+    // the box's place, until the shared CheckBox lands (web/README.md,
+    // Coming next). It writes the member as the binding does.
+    function checkBox(src, obj, prop, words, tip) {
+        var lab = h("label", "check-box-stub");
+        lab.setAttribute("data-stub", "CheckBox");
+        if (tip) lab.title = tip;
+        var input = el("input", null, null, lab);
+        input.type = "checkbox";
+        el("span", "check-box-words", words, lab);
+        function shown(v) { input.checked = v === true; }
+        shown(obj[prop]);
+        input.addEventListener("change", function () {
+            src.set(obj, prop, input.checked);
+            src.settle(obj, prop, shown);
+        });
+        src.watch(obj, prop, shown);
+        lab.setEnabled = function (on) {
+            input.disabled = !on;
+            lab.classList.toggle("disabled", !on);
+        };
+        return lab;
+    }
+
+    // The gesture buttons (6508-6531), each a bit of MouseGestureButtons
+    // (PadViewModel.Mouse.cs 63-92). X1 and X2 are their own names (6518,
+    // 6520).
+    var GESTURE_BUTTONS = [
+        ["MouseGestureButtonLeft", "Mouse_LeftClick"],
+        ["MouseGestureButtonMiddle", "Mouse_MiddleClick"],
+        ["MouseGestureButtonRight", "Mouse_RightClick"],
+        ["MouseGestureButtonX1", null, "X1"],
+        ["MouseGestureButtonX2", null, "X2"],
+        ["MouseGestureButtonCustom", "Mapping_MouseGestureCustom", null, "Pad_MouseGestures_Custom_Tooltip"]
+    ];
+
+    // The picker of the custom input (6544-6555): the slot's inputs by
+    // DisplayName, each device's under its name (SlotAvailableInputsView,
+    // grouped on DeviceLabel, PadViewModel.cs 1514-1530), in the order
+    // the devices first come. The shared ComboBox does not draw a group's
+    // name yet (InputGroupHead, PadPage.xaml 811-818). The input picked is
+    // MouseGestureCustomEngageSelectedInput, which the box finds in the
+    // list (PadViewModel.Mouse.cs 142-149) and sends as a mention of that
+    // entry. A pick writes the entry, whose descriptor and device the
+    // setter keeps (150-155).
+    function inputPicker(src, pad) {
+        var select = h("select", "mouse-input-picker");
+        select.setAttribute("data-ui", "ComboBox");
+        select.setAttribute("aria-label", SW.Pad_MouseGestures_CustomInput);
+        select.title = SW.Pad_MouseGestures_CustomInput_Tooltip;
+        function choose() {
+            var c = pad.MouseGestureCustomEngageSelectedInput;
+            var want = c && typeof c === "object" && c.$id !== undefined ? String(c.$id) : null, at = -1;
+            for (var i = 0; i < select.options.length; i++) {
+                if (select.options[i].value === want) { at = i; break; }
+            }
+            if (select.selectedIndex !== at) select.selectedIndex = at;
+            if (UI && UI.refresh) UI.refresh(select);
+        }
+        function fill() {
+            select.textContent = "";
+            var groups = Object.create(null);
+            list(pad.SlotAvailableInputs).forEach(function (c) {
+                if (!c || typeof c !== "object" || c.$id === undefined) return;
+                var label = c.DeviceLabel == null ? "" : String(c.DeviceLabel);
+                var g = groups[label];
+                if (!g) {
+                    g = groups[label] = el("optgroup", null, null, select);
+                    g.label = label;
+                }
+                el("option", null, c.DisplayName == null ? "" : String(c.DisplayName), g).value = String(c.$id);
+            });
+            choose();
+        }
+        fill();
+        select.addEventListener("change", function () {
+            var c = list(pad.SlotAvailableInputs).filter(function (x) {
+                return !!x && typeof x === "object" && String(x.$id) === select.value;
+            })[0];
+            if (!c) return;
+            src.set(pad, "MouseGestureCustomEngageSelectedInput", c);
+            src.settle(pad, "MouseGestureCustomEngageSelectedInput", choose);
+        });
+        src.watch(pad, "SlotAvailableInputs", fill);
+        src.watch(pad, "MouseGestureCustomEngageSelectedInput", choose);
+        select.setEnabled = function (on) {
+            select.disabled = !on;
+            if (UI && UI.refresh) UI.refresh(select);
+        };
+        return select;
+    }
+
+    // InputWordsConverter (Converter/InputWordsConverter.cs 16-23): the
+    // saved input in words, or Unassigned with none saved. The words come
+    // from MappingDisplayResolver.ResolveDescriptorText (317-745), which
+    // the page does not carry, so a saved input shows as its descriptor,
+    // the converter's own fallback.
+    function inputWords(descriptor) {
+        return typeof descriptor === "string" && descriptor !== "" ? descriptor : SW.Common_Unassigned;
+    }
+
+    // The record button (6563-6570): EmberIconButtonHot (App.xaml 666-800)
+    // with the box's glyph in ember, Record while it waits and Stop while it
+    // records (PadViewModel.Mouse.cs 176), and the box's words for it as
+    // its tooltip (177-179). The glyphs are Segoe MDL2's at the button's 14,
+    // drawn by web/README.md's stand-ins at the size that gives the same
+    // ink: E7C8's is 0.625 of the em and E71A's 0.875 (segmdl2.ttf), each
+    // stand-in's 0.832 of its box.
+    var RECORD_GLYPHS = {};
+    RECORD_GLYPHS[String.fromCharCode(0xE7C8)] = { symbol: "Record24", size: 10.5 };
+    RECORD_GLYPHS[String.fromCharCode(0xE71A)] = { symbol: "RecordStop24", size: 14.7 };
+
+    function recordButton(src, pad) {
+        var b = h("button", "ui-button icon icon-hot mouse-record");
+        b.type = "button";
+        var drawn = null;
+        function draw() {
+            var g = RECORD_GLYPHS[pad.MouseGestureCustomEngageRecordButtonIcon] || null;
+            if (g !== drawn) {
+                drawn = g;
+                b.textContent = "";
+                if (g && UI && UI.symbol) {
+                    var s = UI.symbol(g.symbol, g.size);
+                    s.classList.add("mouse-record-glyph");
+                    b.appendChild(s);
+                }
+            }
+            var words = pad.MouseGestureCustomEngageRecordButtonText;
+            if (typeof words === "string" && words) {
+                b.title = words;
+                b.setAttribute("aria-label", words);
+            } else {
+                b.removeAttribute("title");
+                b.removeAttribute("aria-label");
+            }
+        }
+        draw();
+        src.watch(pad, ["MouseGestureCustomEngageRecordButtonIcon", "MouseGestureCustomEngageRecordButtonText"], draw);
+        return commandButton(src, b, pad, "MouseGestureCustomEngageRecordCommand");
+    }
+
+    // The custom input's row (6538-6577), at rest while the Custom button
+    // is off (IsEnabled, 6538), and the picked input's device under it, 162
+    // in, where the row's control starts (6579-6583). The picker, the words
+    // over it and Record also rest while the gestures are off (6550, 6557,
+    // 6564).
+    function customInputRows(src, pad) {
+        var picker = inputPicker(src, pad);
+        var words = h("span", "picker-words");
+        var grid = h("div", "picker-grid");
+        grid.appendChild(picker);
+        grid.appendChild(words);
+        var record = recordButton(src, pad);
+        var reset = resetButton(src, pad, "ResetMouseGestureCustomEngageCommand", SW.Pad_ResetMouseGestureCustomInput);
+        var row = settingRow({ grow: true, minHeight: 44 }).add(
+            rowLabel("dz-label", SW.Pad_MouseGestures_CustomInput, SW.Pad_MouseGestures_CustomInput_Tooltip),
+            grid, record, reset);
+        var device = h("div", "mouse-device-line");
+
+        // What the picker holds while its list has no item for it
+        // (PickerWords, PadPage.xaml 434-451, shown while no input is
+        // picked, 6556-6566), and the picked input's device.
+        function drawWords() {
+            var c = pad.MouseGestureCustomEngageSelectedInput, picked = !!c && typeof c === "object";
+            show(words, !picked);
+            words.textContent = picked ? "" : inputWords(pad.MouseGestureCustomEngageButton);
+            show(device, picked);
+            device.textContent = picked && c.DeviceLabel != null ? String(c.DeviceLabel) : "";
+        }
+        drawWords();
+        src.watch(pad, ["MouseGestureCustomEngageSelectedInput", "MouseGestureCustomEngageButton"], drawWords);
+
+        var col = stack();
+        col.appendChild(row);
+        col.appendChild(device);
+        // IsEnabled: the row's own (6538), and the gestures' on its parts.
+        // DzLabel has no look of its own at rest (4994-5000).
+        col.setEnabled = function (custom, gestures) {
+            var on = custom && gestures;
+            picker.setEnabled(on);
+            words.classList.toggle("disabled", !on);
+            record.setEnabled(on);
+            reset.setEnabled(custom);
+        };
+        return col;
+    }
+
+    // The head (6477-6490): the mouse's glyph (PartIconGlyph,
+    // ControllerIcons.xaml 747-755, E962 at 24), the title with the card's
+    // paragraph as its tooltip, the device chip and Reset All at the end.
+    // The glyph is drawn by the shared KindIcon, which draws a GlyphText of
+    // a Segoe MDL2 glyph by its stand-in (web/README.md, KindIcon). E962
+    // inks the same box in Segoe Fluent Icons, which PartIconGlyph names
+    // first (SegoeIcons.ttf and segmdl2.ttf, 0.688 by 1 of the em).
+    function mouseHead(src, pad) {
+        var head = h("div", "card-head");
+        var mark = el("span", "part-icon-glyph", null, head);
+        if (UI && UI.kindIcon) mark.appendChild(UI.kindIcon(String.fromCharCode(0xE962), null, 24));
+        var title = el("span", "hero-card-title", SW.Pad_MouseGestures_Header, head);
+        title.title = SW.Pad_MouseGestures_Desc;
+        var chip = chipSteel(SW.Pad_Scope_Device);
+        chip.classList.add("card-head-chip");
+        head.appendChild(chip);
+        var reset = resetAllButton(src, pad, "ResetMouseGesturesCardCommand", SW.Pad_ResetMouseGestures);
+        reset.classList.add("card-head-end");
+        head.appendChild(reset);
+        return head;
+    }
+
+    // The card (6474-6596).
+    function mouseCard(src, pad) {
+        var card = cardBorder();
+        card.classList.add("mouse-card");
+        card.appendChild(mouseHead(src, pad));
+
+        // Enable Mouse Gestures (6491-6500).
+        card.appendChild(settingRow({ ends: true, minHeight: 44 }).add(
+            rowLabel("ends-label", SW.Pad_MouseGestures_Enabled),
+            switchCheck(src, pad, "MouseGesturesEnabled", SW.Pad_MouseGestures_Enabled, SW.Pad_MouseGestures_Enabled_Tooltip),
+            resetButton(src, pad, "ResetMouseGesturesEnabledCommand", SW.Pad_ResetMouseGesturesEnabled)));
+
+        var col = el("div", "stack-panel", null, card);
+
+        // The gesture buttons (6505-6534): the check boxes fill the row
+        // and wrap to further lines where it is narrow.
+        var wrap = h("div", "check-wrap");
+        wrap.setAttribute("data-fills", "");
+        var boxes = GESTURE_BUTTONS.map(function (b) {
+            var box = checkBox(src, pad, b[0], b[1] ? SW[b[1]] : b[2], b[3] ? SW[b[3]] : null);
+            wrap.appendChild(box);
+            return box;
+        });
+        col.appendChild(settingRow({ grow: true, minHeight: 44 }).add(
+            rowLabel("dz-label", SW.Pad_MouseGestures_Button, SW.Pad_MouseGestures_Button_Tooltip),
+            wrap,
+            resetButton(src, pad, "ResetMouseGestureButtonCommand", SW.Pad_ResetMouseGestureButton)));
+
+        var custom = sentAll(pad, MOUSE_CUSTOM) ? customInputRows(src, pad) : null;
+        if (custom) col.appendChild(custom);
+
+        // Flick Distance and Cooldown (6584-6595): whole numbers typed in
+        // place (PadViewModel.Mouse.cs 200-212), the box's own 0 margin.
+        var flick = valueEdit(src, pad, "MouseGestureFlickThreshold",
+            { int: true, cls: "edit-lead", label: SW.Pad_MouseGestures_FlickThreshold });
+        col.appendChild(settingRow({ grow: true, minHeight: 44 }).add(
+            rowLabel("dz-label", SW.Pad_MouseGestures_FlickThreshold, SW.Pad_MouseGestures_FlickThreshold_Tooltip),
+            flick,
+            resetButton(src, pad, "ResetMouseGestureFlickThresholdCommand", SW.Pad_ResetMouseGestureFlickThreshold)));
+        var cooldown = valueEdit(src, pad, "MouseGestureCooldownMs",
+            { int: true, cls: "edit-lead", label: SW.Pad_MouseGestures_Cooldown });
+        col.appendChild(settingRow({ grow: true, minHeight: 44 }).add(
+            rowLabel("dz-label", SW.Pad_MouseGestures_Cooldown),
+            cooldown,
+            unit(SW.Common_Ms),
+            resetButton(src, pad, "ResetMouseGestureCooldownCommand", SW.Pad_ResetMouseGestureCooldown)));
+
+        // What rests while the gestures are off (IsEnabled on
+        // MouseGesturesEnabled, 6510-6531, 6589, 6593).
+        function rest() {
+            var on = pad.MouseGesturesEnabled === true;
+            boxes.forEach(function (b) { b.setEnabled(on); });
+            flick.setEnabled(on);
+            cooldown.setEnabled(on);
+            if (custom) custom.setEnabled(pad.MouseGestureButtonCustom === true, on);
+        }
+        rest();
+        src.watch(pad, ["MouseGesturesEnabled", "MouseGestureButtonCustom"], rest);
+        return card;
+    }
+
+    // The group, or null where it does not show: no mouse picked, or the
+    // box sends none of what the card binds.
+    function mouseGroup(src, pad, fact) {
+        if (!fact("hasMouse") || !sentAll(pad, MOUSE)) return null;
+        var group = bareGroup(SW.Pad_MouseGestures_Header);
+        group.appendChild(mouseCard(src, pad));
+        return group;
+    }
+
     // The section (PadPage.xaml 4985-5051)
 
     // VirtualControllerType by value, for a box that sends the number.
@@ -2978,6 +3278,10 @@
             if (item && typeof item === "object") triggerTiles.appendChild(triggerCard(src, item));
         });
         triggerTiles.relayout();
+
+        // The Mouse group (6462-6598), where the picked device is a mouse.
+        var mouse = mouseGroup(src, pad, fact);
+        if (mouse) root.appendChild(mouse);
         return { isKbm: isKbm };
     }
 
