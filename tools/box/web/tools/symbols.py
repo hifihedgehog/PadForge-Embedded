@@ -30,6 +30,12 @@ DEFAULT = [
     # (InputService.cs 4704-4705), and E738, the palette's remove button
     # (PadPage.xaml 6049). Its add button, E710 (6101), takes Add24.
     "Speaker224", "Tablet24", "Subtract24",
+    # The stand-ins KindIcon draws for the device kinds whose Segoe MDL2
+    # glyphs cannot ship (controls.js, KindIcon): NFC, consumer control,
+    # headset motion, microphone, handheld and system motion, head tracker,
+    # web menus, telemetry, Twitch chat and Program.
+    "ArrowSwap24", "MoviesAndTv24", "Headphones24", "Mic24", "Laptop24", "Person24",
+    "Grid24", "Gauge24", "ChatMultiple24", "Braces24",
 ]
 
 
