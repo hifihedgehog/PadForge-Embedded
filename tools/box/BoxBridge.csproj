@@ -28,10 +28,20 @@
   <ItemGroup Condition="'$(PadForgeLayoutCs)' != ''">
     <Compile Include="$(PadForgeLayoutCs)" />
   </ItemGroup>
+  <!-- PadForge's poll loop schedule and rate meter (PadForge.App/Common/
+       Input/PollSchedule.cs and PollRateMeter.cs), which build.sh takes
+       from PadForge at the same commit. The reader paces and measures its
+       passes with them, as PadForge's engine does its own. -->
+  <ItemGroup Condition="'$(PadForgeInputDir)' != ''">
+    <Compile Include="$(PadForgeInputDir)/PollSchedule.cs" />
+    <Compile Include="$(PadForgeInputDir)/PollRateMeter.cs" />
+  </ItemGroup>
   <Target Name="NeedHMCoreDll" BeforeTargets="ResolveAssemblyReferences">
     <Error Condition="'$(HMCoreDll)' == '' or !Exists('$(HMCoreDll)')"
            Text="Pass -p:HMCoreDll=PATH to the net10.0 build of HIDMaestro.Core.dll. build.sh does this." />
     <Error Condition="'$(PadForgeLayoutCs)' == '' or !Exists('$(PadForgeLayoutCs)')"
            Text="Pass -p:PadForgeLayoutCs=PATH to PadForge's ControllerOverlayLayout.cs. build.sh does this." />
+    <Error Condition="'$(PadForgeInputDir)' == '' or !Exists('$(PadForgeInputDir)/PollSchedule.cs') or !Exists('$(PadForgeInputDir)/PollRateMeter.cs')"
+           Text="Pass -p:PadForgeInputDir=PATH to the folder holding PadForge's PollSchedule.cs and PollRateMeter.cs. build.sh does this." />
   </Target>
 </Project>

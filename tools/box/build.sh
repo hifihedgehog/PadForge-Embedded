@@ -11,7 +11,9 @@
 # runs on the Pi's .NET 10 runtime.
 #
 # From PadForge at PF_COMMIT, the same way, it takes the 2D layout table
-# (Models2D/ControllerOverlayLayout.cs), which BoxBridge compiles in, the
+# (Models2D/ControllerOverlayLayout.cs) and the poll loop's schedule and rate
+# meter (Common/Input/PollSchedule.cs and PollRateMeter.cs), which
+# BoxBridge compiles in, the
 # web pages' shared style sheets and drawing script, which go to
 # WORKDIR/out/web beside the box's own page (web/), and the 2D controller
 # art, which goes to WORKDIR/assets/img/2DModels for the Pi's ~/assets/img.
@@ -43,18 +45,26 @@ cp "$here/hidmaestro-linux/HIDMaestro.Core.Linux.csproj" "$src/sdk/HIDMaestro.Co
 dotnet build "$src/sdk/HIDMaestro.Core/HIDMaestro.Core.Linux.csproj" -c Release -nologo -v q
 dll="$src/sdk/HIDMaestro.Core/bin/Release/net10.0/HIDMaestro.Core.dll"
 
-if [ ! -d "$pf" ]; then
+# Each file or folder is taken once per commit, so a file added to this
+# list later is taken into a folder made before it.
+pffiles=(PadForge.App/Models2D/ControllerOverlayLayout.cs
+    PadForge.App/Common/Input/PollSchedule.cs PadForge.App/Common/Input/PollRateMeter.cs
+    PadForge.App/WebAssets/css/padforge.css PadForge.App/WebAssets/css/layout_view.css
+    PadForge.App/WebAssets/js/layout_view.js PadForge.App/2DModels)
+pfmissing=()
+for f in "${pffiles[@]}"; do
+    [ -e "$pf/$f" ] || pfmissing+=("$f")
+done
+if [ ${#pfmissing[@]} -gt 0 ]; then
     mkdir -p "$pf"
-    git -C "$pfclone" archive "$pfcommit" PadForge.App/Models2D/ControllerOverlayLayout.cs \
-        PadForge.App/WebAssets/css/padforge.css PadForge.App/WebAssets/css/layout_view.css \
-        PadForge.App/WebAssets/js/layout_view.js PadForge.App/2DModels | tar -x -C "$pf"
+    git -C "$pfclone" archive "$pfcommit" "${pfmissing[@]}" | tar -x -C "$pf"
 fi
 # The table is written for a project without nullable checks.
 layout="$work/ControllerOverlayLayout.cs"
 { echo "#nullable disable"; cat "$pf/PadForge.App/Models2D/ControllerOverlayLayout.cs"; } > "$layout"
 
 dotnet build "$here/BoxBridge.csproj" -c Release -nologo -v q -p:HMCoreDll="$dll" \
-    -p:PadForgeLayoutCs="$layout" -o "$out"
+    -p:PadForgeLayoutCs="$layout" -p:PadForgeInputDir="$pf/PadForge.App/Common/Input" -o "$out"
 
 rm -rf "$out/web"
 mkdir -p "$out/web/css" "$out/web/js"

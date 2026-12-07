@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Net.Sockets;
+using PadForge.Common.Input;
 
 namespace BoxBridge;
 
@@ -12,9 +13,9 @@ namespace BoxBridge;
 /// time: the fork keeps a rumble with a duration of 0 running until the next
 /// call (SDL_joystick.c, SDL_RumbleJoystick), as XInput keeps a vibration.
 ///
-/// The reading is polled each millisecond. A reading goes out when it
-/// changes, and again each second, so an identity started later gets the
-/// state. Every SDL call is made on the thread that runs <see cref="Run"/>,
+/// The reading is polled 1000 times a second, on PadForge's own pass
+/// schedule (PollSchedule). A reading goes out when it changes, and again
+/// each second, so an identity started later gets the state. Every SDL call is made on the thread that runs <see cref="Run"/>,
 /// and other threads see the pad through <see cref="Snapshot"/>.</summary>
 sealed class PadReader
 {
@@ -29,6 +30,18 @@ sealed class PadReader
     /// controller was open, or 0 without one.</summary>
     public readonly record struct State(PadInfo? Pad, PadInput Reading, long Sequence,
         ushort Large, ushort Small, ushort LeftTrigger, ushort RightTrigger, double Frequency);
+
+    /// <summary>The reader's passes a second: PadForge's default polling
+    /// rate (InputManager.DefaultPollingRateHz, InputManager.cs 41).</summary>
+    public const int PollHz = 1000;
+
+    /// <summary>A pass schedule made as PadForge's engine makes its own
+    /// (InputManager.cs 2351-2352), its first pass due now. Its grid, the
+    /// time between two wakes the system can give, is the millisecond
+    /// PadForge takes where Windows gives none (InputManager.TimerGrid,
+    /// 2708-2717).</summary>
+    public static PollSchedule NewSchedule() =>
+        new(Stopwatch.Frequency, Stopwatch.Frequency / 1000, PollHz, Stopwatch.GetTimestamp());
 
     readonly string _statePath;
     readonly string? _padText;
@@ -109,6 +122,7 @@ sealed class PadReader
         var clock = Stopwatch.StartNew();
         var meter = new PollRateMeter();
         double frequency = 0;
+        var schedule = NewSchedule();
 
         while (!_stop)
         {
@@ -213,22 +227,32 @@ sealed class PadReader
                 Line($"{now / 1000.0:F3} motors stopped: the identity or the host went away");
             }
 
-            // The passes a second while a controller is open, as PadForge's
-            // engine measures its own (InputManager.cs 2649-2653), and none
-            // without one, as PadForge's engine gives none while it idles
-            // (2470-2471).
+            // The passes a second while a controller is open, counted at the
+            // time each was due, as PadForge's engine measures its own
+            // (InputManager.cs 2647-2653), and none without one, as
+            // PadForge's engine gives none while it idles (2470-2471).
             if (pad == IntPtr.Zero)
             {
                 frequency = 0;
                 meter.Reset();
             }
-            else if (meter.TryPass(Stopwatch.GetTimestamp(), Stopwatch.Frequency, out double passRate))
+            else if (meter.TryPass(schedule.Due, Stopwatch.Frequency, out double passRate))
             {
                 frequency = passRate;
             }
 
             lock (_lock) _state = new State(info, reading, sequence, large, small, left, right, frequency);
-            Thread.Sleep(1);
+
+            // Until the next pass is due, as PadForge's loop waits
+            // (InputManager.cs 2668-2681): the schedule answers 0 while a
+            // pass is owed, and bounds how long owed passes run back to back.
+            long tsWait = Stopwatch.GetTimestamp();
+            long sleepUntil = schedule.Next(tsWait);
+            if (sleepUntil != 0)
+            {
+                Pause.For(sleepUntil - tsWait);
+                schedule.Woke(Stopwatch.GetTimestamp());
+            }
         }
         Line($"stop: {changes} changes, {sent} readings sent, {motors} motor settings");
         if (pad != IntPtr.Zero)

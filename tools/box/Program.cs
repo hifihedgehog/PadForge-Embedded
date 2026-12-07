@@ -24,6 +24,10 @@ static class Program
                             Gadget bridge (usbip-gadget). Readings of the
                             input pad arrive on the datagram socket STATE.
                             LIBWINSHIM defaults to ~/bridge/libwinshim.so
+          pace SECONDS      run the reader's pass schedule for SECONDS with
+                            nothing in the passes, and print each second's
+                            passes, the rate PadForge's meter gives and the
+                            processor time used
           feed STATE [--pad TEXT] [--sdl LIBSDL3]
                             read the plugged-in controller through SDL and
                             send each new reading to the identity's STATE
@@ -54,6 +58,7 @@ static class Program
                 "sweep" when args.Length == 2 => Sweep.Run(args[1]),
                 "encode" when args.Length == 2 => Encode.Run(args[1]),
                 "views" when args.Length == 2 => Box.Views(args[1]),
+                "pace" when args.Length == 2 && int.TryParse(args[1], out int seconds) && seconds > 0 => Pause.Test(seconds),
                 "identity" when args.Length >= 4 => Identity.Run(args[1], args[2], args[3],
                     Option(args, "--shim") ?? Path.Combine(home, "bridge/libwinshim.so")),
                 "feed" when args.Length >= 2 => Feed.Run(args[1], Option(args, "--pad"),
