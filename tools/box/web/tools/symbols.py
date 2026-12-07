@@ -19,6 +19,13 @@ DEFAULT = [
     "ChevronDown24", "ChevronUp24", "ChevronUpDown24", "Dismiss24", "Add24", "Search24",
     "Games24", "Keyboard24", "MusicNote224", "HeadsetVr24",
     "Info24:filled", "CheckmarkCircle24:filled", "ErrorCircle24:filled", "DismissCircle24:filled",
+    # PadForge's own (PadPage.xaml 3151, WPF-UI CheckBox.xaml 91).
+    "Filter24", "Checkmark48",
+    # Stand-ins for glyphs of Segoe MDL2 Assets, a Windows font that cannot
+    # ship: E72C on every reset button (App.xaml 755, PadPage.xaml 278), E962
+    # Mouse (DeviceTypeGlyph.cs 28, PadPage.xaml 6476), and E7C8 Record and
+    # E71A Stop (MappingItem.cs 1191).
+    "ArrowClockwise24", "CursorClick24", "Record24", "RecordStop24",
 ]
 
 
