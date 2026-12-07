@@ -36,6 +36,19 @@ DEFAULT = [
     # web menus, telemetry, Twitch chat and Program.
     "ArrowSwap24", "MoviesAndTv24", "Headphones24", "Mic24", "Laptop24", "Person24",
     "Grid24", "Gauge24", "ChatMultiple24", "Braces24",
+    # The pad page's view toggle, E8B9 Photo and F158 for the 3D view
+    # (PadPage.xaml 3640, PadPage.xaml.cs 937), and E946 Info on its refusal
+    # line (3676).
+    "Image24", "Cube24", "Info24",
+    # Motion & Touch's lines: E7AD Rotate (8792, 9552), E815 and EDA4 (9051,
+    # 10072), E7E8 (9078), EAFC (9328), E809 (9432), E8B4 (9508), E774 (9591),
+    # E8B0 (9999), F271 (10202), ED5F (10253), F4A5 (10481) and E877.
+    "ArrowRotateClockwise24", "TapSingle24", "Power24", "ArrowTrending24", "Table24",
+    "Orientation24", "Globe24", "Cursor24", "HandPoint24", "SwipeRight24", "Sparkle24",
+    "PhoneVibrate24",
+    # Lights & Sound: E706 Brightness on the Guide Button LED line (12276) and
+    # Keep Awake (4906), and E781, KindIcon's lighting glyph (6785, 10715).
+    "BrightnessHigh24", "LightbulbFilament24",
 ]
 
 
