@@ -66,6 +66,9 @@ DEFAULT = [
     # Devices: Pair a Controller's Bluetooth24 (DevicesPage.xaml 638), and
     # EyeOff24 on Hide from List and Eye24 on Show in List (1063, 1073).
     "Bluetooth24", "EyeOff24", "Eye24",
+    # The macro editor's steps: E75C on the Clear button beside a step's
+    # source Record button (PadPage.xaml 14651) and E8C8 on Duplicate (16166).
+    "Eraser24", "Copy24",
 ]
 
 
