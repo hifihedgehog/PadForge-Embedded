@@ -207,17 +207,29 @@
         emit("link", up);
     }
 
+    // PadForge's state comes over the same socket. The box's graph and
+    // change messages go to the model (data/model.js), and the model's set
+    // and invoke messages go out on the socket while it is open. A model
+    // running on a fixture is left alone.
+    var Model = global.padforge && global.padforge.model;
+    var toModel = !!Model && !Model.fixture;
+
     function connect() {
         var proto = location.protocol === "https:" ? "wss:" : "ws:";
         var ws = new WebSocket(proto + "//" + location.host + "/ws");
-        ws.onopen = function () { setLink(true); };
+        ws.onopen = function () {
+            if (toModel) Model.connect(function (msg) { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); });
+            setLink(true);
+        };
         ws.onmessage = function (ev) {
             var m;
             try { m = JSON.parse(ev.data); } catch (e) { return; }
-            if (m.type === "status") onStatus(m);
+            if (m.op === "graph" || m.op === "change") { if (toModel) Model.receive(m); }
+            else if (m.type === "status") onStatus(m);
             else if (m.type === "input" || m.type === "output") emit(m.type, m);
         };
         ws.onclose = function () {
+            if (toModel) Model.connect(null);
             setLink(false);
             setTimeout(connect, 2000);
         };

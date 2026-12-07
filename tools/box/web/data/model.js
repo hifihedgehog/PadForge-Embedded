@@ -19,6 +19,13 @@
 // A list that changes arrives as a change of the property that holds it,
 // with the whole new list as the value.
 //
+// A graph replaces the state whole. One comes with every connection: after
+// the socket reconnects, and after the box restarts, when ids start again
+// and an old id can name another object. Every on() listener goes with the
+// old graph, and each onGraph() function gets the new root, reads its
+// objects from it and registers again. The pad page mounts its sections
+// again.
+//
 // Fixture mode: with ?fixture=NAME in the address, the page loads
 // /fixtures/NAME.json as the graph and applies its own "set" messages
 // locally, so a page can be built and checked with no box behind it.
@@ -28,6 +35,7 @@
 
     const byId = new Map();
     const listeners = new Map();
+    const graphFns = new Set();
     let root = null;
     let send = null;
     let resolveReady;
@@ -89,9 +97,10 @@
     function receive(msg) {
         if (msg.op === "graph") {
             byId.clear();
+            listeners.clear();
             root = take(msg.root);
             resolveReady(root);
-            for (const obj of byId.values()) fire(obj, "*", undefined);
+            for (const fn of [...graphFns]) fn(root);
         } else if (msg.op === "change") {
             const obj = byId.get(msg.id);
             if (!obj) return;
@@ -103,8 +112,19 @@
 
     const model = {
         // Resolves with the root object once the first graph has arrived.
+        // A page that stays mounted across graphs uses onGraph() instead.
         ready,
         root: () => root,
+        // Calls fn(root) with the graph the page has, once one has arrived,
+        // and again with each graph after it. Returns a function that stops
+        // the calls.
+        onGraph(fn) {
+            graphFns.add(fn);
+            // A graph that arrives before this call runs has called fn already.
+            const now = root;
+            if (now) queueMicrotask(() => { if (graphFns.has(fn) && root === now) fn(now); });
+            return () => graphFns.delete(fn);
+        },
         byId: (id) => byId.get(id),
         // Asks the box to write obj[prop]. The page changes when the box's
         // change comes back, never before. An object in the value goes as
@@ -140,7 +160,10 @@
         return v;
     }
 
+    // The fixture's name, or null. The socket code leaves the model alone
+    // while it runs on a fixture.
     const fixture = new URLSearchParams(location.search).get("fixture");
+    model.fixture = fixture;
     if (fixture) {
         send = (msg) => {
             if (msg.op === "set") receive({ op: "change", id: msg.id, prop: msg.prop, value: msg.value });
