@@ -1,3 +1,251 @@
-/* Section 2, Rumble & Haptics: its own styles, which come with the port of
-   it. Until then the page draws the section's frame and title from
-   pages/pad.css. */
+/* Section 2 of the controller page, Rumble & Haptics (pages/pad-rumble.js):
+   PadForge's styles for it (Views/PadPage.xaml 6602-8714, App.xaml,
+   Themes/ControllerIcons.xaml, bb59658c8), each under the section's root.
+   The kit's parts are drawn by pages/pad-kit.css, as the root has the class
+   pad-kit. The colors are the shared keys (shell/shell.css). A key the
+   shared styles do not carry yet falls back to PadForge's own value, with
+   its source beside it. */
+
+/* The section's ScrollViewer (6607): 36 at its sides, the bar's gutter
+   taken off the right (pages/pad.css), and the TileGridPanel's 20 over and
+   24 under (6627). */
+.rumble-section { padding: 20px calc(36px - var(--pad-gutter)) 24px 36px; }
+
+/* The section's own text at 12 sits on the face's own line, as the kit
+   sets its own 12 and 18 (pages/pad-kit.css 23-31). */
+.rumble-section :is(.stat-label, .route-device-line, .cf-words, .at-card-name) { line-height: normal; }
+
+/* The section's rows (6609-6625): DzLabel 170 wide, 12 before the control,
+   wrapped, in the primary text, and DzSubLabel 154 wide and 16 in, in
+   SubRowTextBrush, for a row under a switch. */
+.rumble-section .dz-label {
+    box-sizing: border-box;
+    width: 170px;
+    margin-right: 12px;
+    color: var(--TextFillColorPrimaryBrush);
+    overflow-wrap: break-word;
+}
+.rumble-section .dz-label.dz-sub-label { width: 154px; margin-left: 16px; color: var(--SubRowTextBrush); }
+
+/* DzSlider (51-58): the shared Slider, 280 at the most, giving way in a
+   narrow row, with no least of its own. */
+.rumble-section .setting-row > .dz-slider { min-width: 0; --MaxWidth: 280px; }
+
+/* A value box whose markup sets Margin 0 (7956, 8000). */
+.rumble-section .field-value-edit.edit-lead { margin-left: 0; }
+
+/* CardSubsectionTitle (ControllerIcons.xaml 245-248): SemiBold at the
+   text's own size and color, 6 over what follows. The right trigger's
+   stands 12 under the left's rows (7289). */
+.rumble-section .card-subsection-title {
+    margin: 0 0 6px;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 13px;
+    font-weight: 600;
+}
+.rumble-section .card-subsection-title.second { margin-top: 12px; }
+
+/* A card's head: the room before Reset All, which docks at the end
+   (QuietResetButton, App.xaml 741), the markup's margin its least. */
+.rumble-section .card-head-room { flex: 1 0 auto; }
+
+/* Where a haptic peripheral's rumble goes (6640-6642): ember words,
+   wrapped, 12 over the cards. */
+.rumble-section .peripheral-route { margin: 0 0 12px; color: var(--EmberTextBrush); overflow-wrap: break-word; }
+
+/* Motor Activity (6812-6885): the lines and Test Rumble 16 after them,
+   each centered down the well. The lines' columns are the name, the bars
+   at least 40 wide and the number. Their rows are the title's, then 28
+   for each motor. */
+.rumble-section .motor-well { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.rumble-section .motor-lines {
+    display: grid;
+    grid-template-columns: auto minmax(40px, 1fr) auto;
+    grid-template-rows: auto 28px 28px;
+    align-items: center;
+    min-width: 0;
+}
+
+/* StatLabel (ControllerIcons.xaml 131-137): 12 SemiBold in the body face
+   in the tertiary color, here 6 over the lines (6829). */
+.rumble-section .stat-label {
+    color: var(--TextFillColorTertiaryBrush);
+    font-family: var(--BodyFontFamily);
+    font-size: 12px;
+    font-weight: 600;
+}
+.rumble-section .motor-title { grid-column: 1 / span 3; grid-row: 1; margin: 0 0 6px; }
+.rumble-section .motor-name { grid-column: 1; margin-right: 12px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+.rumble-section .motor-bars { grid-column: 2; display: grid; min-width: 0; }
+.rumble-section .motor-bars > * { grid-area: 1 / 1; }
+
+/* LiveNumber (PadPage.xaml 424-432): 13 in tabular figures in the cold
+   color, at the right of a column 44 wide at the least, 12 after the bar. */
+.rumble-section .live-number {
+    grid-column: 3;
+    min-width: 44px;
+    margin-left: 12px;
+    color: var(--ColdBrush);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+.rumble-section .ui-button.motor-test { margin-left: 16px; padding: 0 14px; }
+
+/* ActivityBar (App.xaml 1254-1275): 6 tall, the field fill inside a soft
+   hairline, corners 3, the indicator 1 in with corners 2 in the bar's
+   color, ember unless set. The raw bar's is ColdDeepBrush (6845).
+   ActivityBarOver (PadPage.xaml 256-268) has no track and lies over
+   another bar, its indicator where that bar's is. The line and the
+   indicator's margin of 1 are both laid out on whole device pixels, so
+   both are a hairline (web/README.md, Hairlines). */
+.rumble-section .activity-bar { position: relative; box-sizing: border-box; height: 6px; border-radius: 3px; }
+.rumble-section .activity-bar:not(.over) { border: var(--Hairline) solid var(--SteelLineSoftBrush); background: var(--SteelFieldBrush); }
+.rumble-section .activity-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: calc(100% * var(--share, 0));
+    border-radius: 2px;
+    background: var(--EmberBrush);
+}
+.rumble-section .activity-bar.over > .activity-fill {
+    left: var(--Hairline);
+    top: var(--Hairline);
+    bottom: var(--Hairline);
+    width: calc((100% - 2 * var(--Hairline)) * var(--share, 0));
+}
+.rumble-section .activity-bar.raw > .activity-fill { background: var(--ColdDeepBrush); }
+
+/* WPF-UI's ProgressBar (wpfui ProgressBar.xaml 10-58) as a level meter
+   sets it (7157-7164): 10 tall, the track 1 in, #8BFFFFFF
+   (ControlStrongStrokeColorDefault, wpfui Dark.xaml 83 and 551) inside a
+   #12FFFFFF line (ControlStrokeColorDefault, 70 and 552), corners 1.5,
+   the indicator 1 in with corners 2 in EmberHotBrush. The row stands 4
+   under the one over it and has no least height. The track's line and
+   the margins of 1 are laid out on whole device pixels, a hairline each
+   (web/README.md, Hairlines). */
+.rumble-section .level-row { margin-top: 4px; }
+.rumble-section .level-bar { position: relative; box-sizing: border-box; height: 10px; --MaxWidth: 280px; }
+.rumble-section .level-bar::before {
+    content: "";
+    position: absolute;
+    inset: var(--Hairline);
+    box-sizing: border-box;
+    border: var(--Hairline) solid rgba(255, 255, 255, 0.071);
+    border-radius: 1.5px;
+    background: rgba(255, 255, 255, 0.545);
+}
+.rumble-section .level-fill {
+    position: absolute;
+    left: var(--Hairline);
+    top: var(--Hairline);
+    bottom: var(--Hairline);
+    width: calc((100% - 2 * var(--Hairline)) * var(--share, 0));
+    border-radius: 2px;
+    background: var(--EmberHotBrush);
+}
+
+/* QuietPlainButton (App.xaml 947-958) as a row's Test sets it (6906-6912):
+   words 13 in the secondary color on no fill or line, 30 tall at the
+   least, 10 at its sides. Under the pointer it takes the button's fill
+   and the primary color (wpfui Button.xaml 140-151). At rest its words
+   take the disabled color on no fill (wpfui Button.xaml 168-177, with the
+   style's own transparent brushes, App.xaml 948-953). */
+.rumble-section .ui-button.quiet-plain {
+    min-height: 30px;
+    padding: 0 10px;
+    border-color: transparent;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+}
+.rumble-section .ui-button.quiet-plain:hover:not(:disabled) { background: var(--ButtonBackgroundPointerOver); color: var(--TextFillColorPrimaryBrush); }
+.rumble-section .ui-button.quiet-plain:disabled { border-color: transparent; background: transparent; color: var(--TextFillColorDisabledBrush); }
+
+/* The Constant Force line (7020-7062): 16 in, 4 under the switch and 8
+   over the numbers. The grid's border is the control fill inside the
+   control line, corners 8, 212 square with 4 inside, the drawing 200
+   square in its middle. What it does stands 16 after it and 2 down, 240
+   wide at the most (CardDescription, ControllerIcons.xaml 255-261). */
+.rumble-section .constant-force-line { display: flex; align-items: flex-start; margin: 4px 0 8px 16px; }
+.rumble-section .constant-force-pad {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 212px;
+    height: 212px;
+    padding: 4px;
+    overflow: hidden;
+    border: var(--Hairline) solid var(--ControlStrokeColorDefaultBrush);
+    border-radius: 8px;
+    background: var(--ControlFillColorDefaultBrush);
+    cursor: crosshair;
+    touch-action: none;
+}
+.rumble-section .constant-force-plot { flex: none; display: block; overflow: visible; }
+.rumble-section .card-description.constant-force-words { max-width: 240px; margin: 2px 0 0 16px; }
+.rumble-section .cf-disc { fill: var(--ControlFillColorDefaultBrush); }
+.rumble-section .cf-quarter { stroke: var(--ControlStrokeColorDefaultBrush); stroke-width: 0.5; stroke-dasharray: 1 2; }
+.rumble-section .cf-center { stroke: var(--TextFillColorTertiaryBrush); stroke-width: 0.75; }
+.rumble-section .cf-ring { fill: none; stroke: var(--ControlStrokeColorDefaultBrush); stroke-width: 1.5; }
+.rumble-section .cf-force { stroke: var(--AccentFillColorDefaultBrush); stroke-width: 2; }
+.rumble-section .cf-dot { fill: var(--AccentFillColorDefaultBrush); stroke: var(--AccentFillColorSecondaryBrush); stroke-width: 1.5; }
+
+/* A fold line's switch with its reset (7093-7099). */
+.rumble-section .fold-switch { display: inline-flex; align-items: center; }
+
+/* A trigger's activator picker (7236-7243, 7327-7334): the shared
+   ComboBox, 260 at the least and 4 in (Padding 4,2). */
+.rumble-section .ui-combo.route-picker { min-width: 260px; padding: 2px 0 2px 4px; }
+
+/* Over the picker in its Grid (7235-7255), while the box holds no item for
+   the saved input, the input in words (PickerWords, 434-451): 14 in the
+   primary text, 9 in and 34 clear of the end for the chevron, cut short
+   with an ellipsis, taking no clicks. Both lie in the Grid's one cell, and
+   the words are positioned so they lie over the ComboBox, which is too.
+   Their line is the face's own, where the Sticks section measured the same
+   words' ink on PadForge's (pages/pad-sticks.css 530-537). */
+.rumble-section .picker-grid { flex: none; display: grid; align-items: center; }
+.rumble-section .picker-grid > * { grid-area: 1 / 1; }
+.rumble-section .picker-words {
+    position: relative;
+    min-width: 0;
+    margin: 0 34px 0 9px;
+    overflow: hidden;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 14px;
+    line-height: normal;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    pointer-events: none;
+}
+
+/* Record (7256-7260): EmberIconButtonHot (App.xaml 798-800), the icon
+   button with an ember line under the pointer, its glyph in ember. */
+.rumble-section .ui-button.icon.icon-hot:hover:not(:disabled) { border-color: var(--EmberBrush); }
+.rumble-section .route-record-glyph { color: var(--EmberBrush); }
+
+/* The picked input's device (7265-7268): 12 in the secondary color, 182
+   in and 12 from the end, 4 up into the row over it and 8 over what
+   follows, cut short with an ellipsis. */
+.rumble-section .route-device-line {
+    margin: -4px 12px 8px 182px;
+    overflow: hidden;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 12px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* The trigger cards' mark (7420-7428): 26 square, 1 in from the card's
+   edge and 13 before the title, filled ember. */
+.rumble-section .trigger-mark { flex: none; display: block; margin: 0 13px 0 1px; fill: var(--EmberBrush); }
+
+/* A game mod's line over a trigger card (7399-7408): ember words, wrapped,
+   12 over the card. */
+.rumble-section .game-mod-line { margin: 0 0 12px; color: var(--EmberTextBrush); overflow-wrap: break-word; }
+

@@ -1,12 +1,1407 @@
-// Section 2, Rumble & Haptics, of the controller page: PadForge's section
-// 2 (Views/PadPage.xaml 6602-8714, bb59658c8), which holds force feedback, impulse triggers, adaptive triggers, a wheel's forces
-// and bass shakers.
-// The code that ports it registers the section from this file:
+// Section 2 of the controller page, Rumble & Haptics: PadForge's section 2
+// (Views/PadPage.xaml 6602-8714, bb59658c8), its groups in PadForge's order
+// (Sections.cs 66), each a tile of one TileGridPanel (6627): Force Feedback
+// (6632-7382), Impulse Triggers (7390-7690), Adaptive Triggers (7693-8128),
+// Wheel (8130-8530) and Bass Shakers (8533-8714).
 //
-//   padforge.pad.section(2, {
-//       mount: function (el, pad) { ... },
-//       unmount: function () { ... }
-//   });
+// The section reads PadForge's own objects as the box sends them: the
+// slot's entry of Pads, a PadViewModel, its DeviceConfig, a
+// DeviceSlotConfig, and the items of its RumbleAudioVoices. Every value the
+// cards show is one of those objects' properties, read through the one
+// Source below. What SyncTabVisibility works out about the device picked
+// in Driven by (PadPage.xaml.cs 969-1420) arrives as the entry's
+// SelectedDeviceCaps. A group or row shows once the box sends what it
+// binds, and where PadForge shows it.
 //
-// web/README.md gives the contract. Until then the page shows the
-// section's frame and title (pages/pad.js).
+// State that only steers the view stays in the page, started as PadForge
+// starts it: which folds are open (CardFoldState, closed until opened).
+(function (global) {
+    "use strict";
+
+    var S = global.BoxShell, UI = global.BoxUI;
+    var h = S.h;
+
+    // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
+    // key). Where a string names the app, PadForge stands in for PadForge
+    // and nothing else changes: Pad_Centering_WheelTorque_Tooltip, Pad_Falcon_Description,
+    // Pad_ForceFeedback_Subtitle, Pad_Wheel_SetRotationRangeTooltip.
+    var RW = {
+        Common_Hz: "Hz", // 125
+        Common_More: "More", // 79
+        Common_None: "None", // 120
+        Common_Off: "Off", // 78
+        Common_On: "On", // 77
+        Common_To: "to", // 6123
+        Common_Unassigned: "Unassigned", // 126
+        Instr_Out: "Output", // 431
+        Instr_Raw: "Raw", // 430
+        Pad_AT_Feedback: "Feedback", // 1998
+        Pad_AT_Feedback_Tooltip: "Constant resistance from the start position to fully pressed. Strength sets how hard the trigger pushes back.", // 2008
+        Pad_AT_Frequency: "Frequency (Hz)", // 2006
+        Pad_AT_LoadGameCubePreset_Tooltip: "Fills Range and Strength with values that match the physical click-feel of a real GameCube trigger (start ~56%, end ~63%, max force). Tweak the sliders afterward if you want a different feel.", // 2014
+        Pad_AT_MultiPosFeedback: "Multiple-Position Feedback", // 2001
+        Pad_AT_MultiPosFeedback_Tooltip: "Ratcheting resistance. Discrete force bumps across the start-to-end range. Pulling the trigger feels like clicking through detents instead of pushing through one continuous wall.", // 2011
+        Pad_AT_MultiPosVibration: "Multiple-Position Vibration", // 2003
+        Pad_AT_MultiPosVibration_Tooltip: "Stuttering vibration. Short buzz bursts spaced across the start-to-end range. Pulling the trigger feels like crossing distinct vibration zones, not one continuous buzz.", // 2013
+        Pad_AT_Off: "Off", // 1997
+        Pad_AT_Off_Tooltip: "No resistance. Trigger feels normal.", // 2007
+        Pad_AT_Range: "Range", // 2004
+        Pad_AT_Slope: "Slope Feedback", // 2002
+        Pad_AT_Slope_Tooltip: "Resistance ramps from light at the start position to full at the end position. Past the end position the trigger holds at peak strength.", // 2012
+        Pad_AT_Strength: "Strength", // 2005
+        Pad_AT_Vibration: "Vibration", // 2000
+        Pad_AT_Vibration_Tooltip: "Continuous buzz once you cross the start position. Frequency sets the pulse rate. Strength sets the intensity.", // 2010
+        Pad_AT_Weapon: "Weapon", // 1999
+        Pad_AT_Weapon_Tooltip: "Gun-trigger feel. Pull through a soft zone to the end position, then a firm click. Use start/end to set the click point and strength for the click force.", // 2009
+        Pad_AdaptiveTriggers_Header: "Adaptive Triggers", // 1971
+        Pad_AdaptiveTriggers_Subtitle: "Configure trigger feedback effects on the assigned physical DualSense. Trigger effects from a game or a game mod are forwarded automatically. Settings here add a user-configured layer that runs when neither is writing.", // 1972
+        Pad_AudioRumble_FoldHint: "Rumble from the bass in system audio", // 4026
+        Pad_AudioTriggerRumble_Cutoff: "Bass Cutoff (Hz)", // 1961
+        Pad_AudioTriggerRumble_Description: "Drive the trigger motors from system audio bass. Game-driven trigger force overrides while it\u2019s active.", // 1958
+        Pad_AudioTriggerRumble_FoldHint: "Trigger rumble from audio bass", // 1957
+        Pad_AudioTriggerRumble_Header: "Audio Bass Trigger Rumble", // 1956
+        Pad_AudioTriggerRumble_LeftTrigger: "Left Trigger", // 1962
+        Pad_AudioTriggerRumble_Level: "Level", // 1964
+        Pad_AudioTriggerRumble_RightTrigger: "Right Trigger", // 1963
+        Pad_AudioTriggerRumble_Sensitivity: "Sensitivity", // 1960
+        Pad_AudioTriggerRumble_Toggle: "Drive Trigger Motors from Audio", // 1959
+        Pad_Centering: "Centering", // 4209
+        Pad_Centering_Angle: "Angle", // 4232
+        Pad_Centering_Assist: "Power Assist", // 4249
+        Pad_Centering_Assist_Tooltip: "How much the power steering takes off as cornering builds. More is lighter steering away from center.", // 4250
+        Pad_Centering_Chart: "Steering Torque", // 4231
+        Pad_Centering_Damping: "Damping", // 4251
+        Pad_Centering_Damping_Tooltip: "How strongly the wheel resists quick turns. 100% is what brings it back without swinging past center.", // 4252
+        Pad_Centering_FixedSpeed: "Fixed Speed", // 4261
+        Pad_Centering_FixedSpeed_Tooltip: "The speed the car is taken to drive at when Speed is Fixed, and while no game sends one.", // 4262
+        Pad_Centering_Friction: "Friction", // 4253
+        Pad_Centering_Friction_Tooltip: "A steady drag that resists turning either way.", // 4254
+        Pad_Centering_FromGame: "From the Game", // 4225
+        Pad_Centering_Grip: "Grip", // 4255
+        Pad_Centering_Grip_Dry: "Dry", // 4257
+        Pad_Centering_Grip_Ice: "Ice", // 4260
+        Pad_Centering_Grip_Snow: "Snow", // 4259
+        Pad_Centering_Grip_Tooltip: "The road\u2019s grip. The steering goes light where the front tires run out of it.", // 4256
+        Pad_Centering_Grip_Wet: "Wet", // 4258
+        Pad_Centering_Linearity: "Linearity", // 4240
+        Pad_Centering_Linearity_Tooltip: "The torque\u2019s slope between 0.10 and 0.15 g against its slope at center. Lower means the steering goes light sooner.", // 4241
+        Pad_Centering_Mode: "Mode", // 4212
+        Pad_Centering_Mode_Tooltip: "Spring pulls the wheel to center with one strength. Vehicle works out the torque a car\u2019s steering gives at its speed, from a tire model.", // 4213
+        Pad_Centering_Mode_Vehicle: "Vehicle", // 4215
+        Pad_Centering_OnCenterFeel: "On-Center Feel", // 4236
+        Pad_Centering_OnCenterFeel_Tooltip: "How fast the torque builds with cornering near center, in N\u00b7m per g up to 0.05 g. More feels more planted.", // 4237
+        Pad_Centering_OnCenter_Tooltip: "How strongly the steering holds its center at low speed. 100% is the car\u2019s own.", // 4248
+        Pad_Centering_PeakOver: "This car asks more torque than the wheel has, so the top of the curve is cut off.", // 4245
+        Pad_Centering_PeakTorque: "Peak Torque", // 4242
+        Pad_Centering_PeakTorque_Tooltip: "The most torque the car asks of the wheel, beside the most the wheel gives.", // 4243
+        Pad_Centering_ReleaseTest: "Release Test", // 4268
+        Pad_Centering_ReleaseTest_Desc: "Measures this wheel and sets damping so it returns without overshoot", // 4269
+        Pad_Centering_Speed: "Speed", // 4223
+        Pad_Centering_Speed_Fixed: "Fixed", // 4226
+        Pad_Centering_Speed_Tooltip: "From the Game reads the car\u2019s speed from the game\u2019s telemetry, and uses Fixed Speed while no game sends one. Fixed uses Fixed Speed at all times.", // 4224
+        Pad_Centering_Subtitle: "Brings the wheel back to center, as a plain spring or as a car\u2019s steering does.", // 4210
+        Pad_Centering_Torque: "Torque", // 4233
+        Pad_Centering_TorqueStiffness: "Torque Stiffness", // 4238
+        Pad_Centering_TorqueStiffness_Tooltip: "How fast the torque builds as the wheel leaves center, in N\u00b7m per degree.", // 4239
+        Pad_Centering_Vehicle: "Vehicle", // 4216
+        Pad_Centering_Vehicle_Tooltip: "The car whose steering the wheel takes. Each is a published vehicle model.", // 4217
+        Pad_Centering_Weight: "Steering Weight", // 4227
+        Pad_Centering_Weight_Tooltip: "How heavy the steering is. 100% is the car\u2019s own.", // 4228
+        Pad_Centering_WheelLimit_Format: "Wheel limit {0} N\u00b7m", // 4234
+        Pad_Centering_WheelRange: "Wheel Range", // 4229
+        Pad_Centering_WheelRange_Tooltip: "How far this wheel turns from lock to lock. Set it to the wheel\u2019s own setting.", // 4230
+        Pad_Centering_WheelTorque: "Wheel Torque", // 4263
+        Pad_Centering_WheelTorque_Tooltip: "The most torque this wheel gives. PadForge fills it in where the wheel\u2019s maker publishes it. A figure above the wheel\u2019s own makes every force weaker.", // 4264
+        Pad_ConstantForce_Description: "Apply a continuous force to this device until you toggle off. Game-driven force from any source overrides while it\u2019s active and resumes when the game stops.", // 3701
+        Pad_ConstantForce_Position: "Drag inside the grid to set direction and strength.", // 3703
+        Pad_ConstantForce_Toggle: "Apply Constant Force", // 3702
+        Pad_ConstantForce_X: "X", // 3704
+        Pad_ConstantForce_Y: "Y", // 3705
+        Pad_ConstantTriggerForce_Description: "Apply a continuous force to each trigger motor until you toggle off. Game-driven trigger force from any source overrides while it\u2019s active and resumes when the game stops.", // 1950
+        Pad_ConstantTriggerForce_Left: "Left Trigger", // 1952
+        Pad_ConstantTriggerForce_Right: "Right Trigger", // 1953
+        Pad_ConstantTriggerForce_Toggle: "Apply Constant Trigger Force", // 1951
+        Pad_Falcon_BraceButton: "Brace Button", // 6199
+        Pad_Falcon_BraceButton_Tooltip: "While this grip button is held, the aim slows to 30 percent for fine adjustments.", // 6200
+        Pad_Falcon_Button1: "Button 1", // 6191
+        Pad_Falcon_Button2: "Button 2", // 6192
+        Pad_Falcon_Button3: "Button 3", // 6193
+        Pad_Falcon_Button4: "Button 4", // 6194
+        Pad_Falcon_Description: "PadForge computes every force on the Falcon\u2019s handle about a thousand times a second, from where the handle is and what the game plays. These settings belong to this slot.", // 6181
+        Pad_Falcon_Feel: "Feel", // 6183
+        Pad_Falcon_Feel_Aim: "Aim", // 6186
+        Pad_Falcon_Feel_Joystick: "Joystick", // 6185
+        Pad_Falcon_Feel_Tooltip: "Joystick: the handle\u2019s position is the stick, and a spring pulls it back to center. Aim: the handle\u2019s motion moves the stick, and holding the handle against the wall at its edge keeps turning.", // 6184
+        Pad_Falcon_ForceCap: "Force Limit", // 6206
+        Pad_Falcon_ForceCap_Tooltip: "The most force the Falcon puts on the handle, from 1 to 8 newtons.", // 6207
+        Pad_Falcon_Gravity: "Gravity Compensation", // 6203
+        Pad_Falcon_Gravity_Tooltip: "How much of the handle\u2019s own weight the Falcon holds up, in percent of standard gravity.", // 6204
+        Pad_Falcon_Header: "Novint Falcon", // 6179
+        Pad_Falcon_Kick: "Kick Strength", // 6195
+        Pad_Falcon_KickButton: "Kick Button", // 6189
+        Pad_Falcon_KickButton_Tooltip: "While this grip button is held, and for a quarter second after, the game\u2019s rumble kicks the handle toward you. Rumble at other times shakes the handle.", // 6190
+        Pad_Falcon_NewtonsUnit: "N", // 6208
+        Pad_Falcon_PreloadButton: "Preload Button", // 6201
+        Pad_Falcon_PreloadButton_Tooltip: "While this grip button is held, a steady 1.6 N push loads the handle, which smooths small corrections.", // 6202
+        Pad_Falcon_ResetAll: "Reset Novint Falcon", // 6182
+        Pad_Falcon_ResetForceCap: "Reset Force Limit", // 6209
+        Pad_Falcon_ResetGravity: "Reset Gravity Compensation", // 6205
+        Pad_Falcon_ResetKick: "Reset Kick Strength", // 6196
+        Pad_Falcon_ResetShake: "Reset Shake Strength", // 6198
+        Pad_Falcon_ResetSpring: "Reset Centering Spring", // 6188
+        Pad_Falcon_Shake: "Shake Strength", // 6197
+        Pad_Falcon_Spring: "Centering Spring", // 6187
+        Pad_ForceFeedback_Header: "Force Feedback", // 1979
+        Pad_ForceFeedback_Subtitle: "Tunes how PadForge scales force feedback events from the game and how it routes them to the physical controller\u2019s rumble motors or haptic actuators. Audio Rumble adds a system audio-driven layer on top.", // 1980
+        Pad_ImpulseTriggers_AtTranslate: "Translate Adaptive Trigger Vibrations", // 1912
+        Pad_ImpulseTriggers_AtTranslate_Tooltip: "When a game drives this slot as a virtual DualSense, a game mod sends trigger effects, or a macro plays an Adaptive Trigger Effect, the vibration-style adaptive trigger effects play on this controller\u2019s impulse trigger motors. Resistance-style effects have no vibration equivalent and are ignored.", // 1913
+        Pad_ImpulseTriggers_Header: "Impulse Triggers", // 1905
+        Pad_ImpulseTriggers_LeftTrigger: "Left Trigger", // 1909
+        Pad_ImpulseTriggers_MotorActivity: "Trigger Motor Activity", // 1919
+        Pad_ImpulseTriggers_RightTrigger: "Right Trigger", // 1910
+        Pad_ImpulseTriggers_Subtitle: "Forwards per-trigger motor commands (Xbox Impulse Triggers) from the virtual controller to the assigned physical Xbox One, Elite, or Series controller. Game-driven trigger rumble passes through automatically. The controls below scale the magnitude per trigger.", // 1907
+        Pad_ImpulseTriggers_SwapTriggers: "Swap Left and Right Trigger Motors", // 1911
+        Pad_ImpulseTriggers_TestLeftTrigger: "Test Left Trigger", // 1917
+        Pad_ImpulseTriggers_TestRightTrigger: "Test Right Trigger", // 1918
+        Pad_LeftMotorLabel: "Left Motor", // 3692
+        Pad_LeftTrigger: "Left Trigger", // 1994
+        Pad_More_BassShakers: "Output device, channels, gain, a tone for each motor", // 5298
+        Pad_More_Falcon: "Kick, shake, brace, preload, gravity", // 6180
+        Pad_More_ForceFeedback: "Per-motor gain, trigger rumble, Steering Angle Rumble, Constant Force", // 3690
+        Pad_More_ImpulseTriggers: "Per-trigger gain, motor swap, adaptive trigger vibrations, Constant Trigger Force", // 1906
+        Pad_MotorActivity: "Motor Activity", // 3698
+        Pad_OverallGain: "Overall Gain", // 3691
+        Pad_ResetAll: "Reset All", // 2400
+        Pad_ResetAudioCutoff: "Reset Bass Cutoff", // 3737
+        Pad_ResetAudioLeftMotor: "Reset Left Motor", // 3738
+        Pad_ResetAudioLeftTrigger: "Reset Left Trigger", // 1968
+        Pad_ResetAudioRightMotor: "Reset Right Motor", // 3739
+        Pad_ResetAudioRightTrigger: "Reset Right Trigger", // 1969
+        Pad_ResetAudioRumble: "Reset Audio Rumble", // 2086
+        Pad_ResetAudioSensitivity: "Reset Sensitivity", // 3736
+        Pad_ResetAudioTriggerCutoff: "Reset Bass Cutoff", // 1967
+        Pad_ResetAudioTriggerRumble: "Reset Audio Trigger Rumble", // 1965
+        Pad_ResetAudioTriggerSensitivity: "Reset Sensitivity", // 1966
+        Pad_ResetAutocenter: "Reset Auto Centering Strength", // 4206
+        Pad_ResetCentering: "Reset Centering", // 4211
+        Pad_ResetConstantForceX: "Reset Constant Force X", // 3706
+        Pad_ResetConstantForceY: "Reset Constant Force Y", // 3707
+        Pad_ResetConstantTriggerLeft: "Reset Left Trigger", // 1954
+        Pad_ResetConstantTriggerRight: "Reset Right Trigger", // 1955
+        Pad_ResetForceFeedback: "Reset Force Feedback", // 2085
+        Pad_ResetFrequency: "Reset Frequency", // 3745
+        Pad_ResetImpulseLeft: "Reset Left Trigger", // 1923
+        Pad_ResetImpulseOverallGain: "Reset Overall Gain", // 1922
+        Pad_ResetImpulseRight: "Reset Right Trigger", // 1924
+        Pad_ResetImpulseTriggers: "Reset Impulse Triggers", // 1921
+        Pad_ResetLeftMotor: "Reset Left Motor", // 3734
+        Pad_ResetLeftTrigger: "Reset Left Trigger", // 3742
+        Pad_ResetOverallGain: "Reset Overall Gain", // 3733
+        Pad_ResetRange: "Reset Range", // 3730
+        Pad_ResetRightMotor: "Reset Right Motor", // 3735
+        Pad_ResetRightTrigger: "Reset Right Trigger", // 3743
+        Pad_ResetRotationRange: "Reset Rotation Range", // 4205
+        Pad_ResetRpmLeds: "Reset RPM Shift LEDs", // 4207
+        Pad_ResetSection_Format: "Reset {0}", // 2087
+        Pad_ResetStrength: "Reset Strength", // 3744
+        Pad_ResetTriggerRouteActivator: "Reset Activator", // 1945
+        Pad_ResetTriggerRouteActivatorMode: "Reset Activator Mode", // 1949
+        Pad_ResetTriggerRouteMode: "Reset Mode", // 1947
+        Pad_ResetTriggerRouteScale: "Reset Scale", // 1948
+        Pad_ResetTriggerRouteSource: "Reset Source", // 1946
+        Pad_ResetTriggerRouting: "Reset Trigger Routing", // 1928
+        Pad_ResetWheel: "Reset Wheel", // 4204
+        Pad_RightMotorLabel: "Right Motor", // 3693
+        Pad_RightTrigger: "Right Trigger", // 1995
+        Pad_RumbleAudio_BluetoothHint: "Bluetooth audio devices add noticeable latency.", // 5310
+        Pad_RumbleAudio_Card_Desc: "Works with Xbox, DualShock 3, DualShock 4 / DualSense, and Nintendo Switch Pro virtual controllers, plus Extended virtual controllers with force feedback, such as racing wheels. It also works with the Steam Deck Controller (Composite), the SInput Gamepad and the Joypad-OS Steam Input Gamepad. Game feedback and Test Rumble play through the audio output. Macro rumble stays on the controller.", // 5299
+        Pad_RumbleAudio_ChannelMode: "Channel Mode", // 5311
+        Pad_RumbleAudio_ChannelMode_Tooltip: "Mono plays every voice on all speaker channels. Controller Stereo splits them like the controller: low motor and left trigger on the left channel, high motor and right trigger on the right.", // 5312
+        Pad_RumbleAudio_CheckShakers: "Check the Shakers", // 5334
+        Pad_RumbleAudio_Enable: "Route Rumble to an Audio Output", // 5301
+        Pad_RumbleAudio_Enable_Tooltip: "Plays the game rumble and force feedback this virtual controller receives as low-frequency tones on the selected audio output. Turning it off keeps every setting.", // 5302
+        Pad_RumbleAudio_Frequency: "Frequency", // 5327
+        Pad_RumbleAudio_Frequency_Tooltip: "Tone frequency for this channel, 20 to 120 Hz. Run the frequency sweep to find where your shaker responds strongest.", // 5324
+        Pad_RumbleAudio_Gain_Tooltip: "Loudness of this channel before master gain.", // 5325
+        Pad_RumbleAudio_Header: "Bass Shakers", // 5296
+        Pad_RumbleAudio_MasterGain: "Master Gain", // 5316
+        Pad_RumbleAudio_MasterGain_Tooltip: "Overall loudness applied after each voice\u2019s own gain. Keep headroom so the four voices do not clip when they play together.", // 5317
+        Pad_RumbleAudio_Mode_Mono: "Mono (All Channels)", // 5313
+        Pad_RumbleAudio_Mode_Stereo: "Controller Stereo", // 5314
+        Pad_RumbleAudio_OutputDevice: "Output Device", // 5304
+        Pad_RumbleAudio_OutputDevice_Tooltip: "The playback device that receives the rumble tones. System Default follows the Windows default playback device. If the selected device disappears, audio stays off until it returns.", // 5305
+        Pad_RumbleAudio_ResetCard_Tooltip: "Reset Rumble to Audio", // 5300
+        Pad_RumbleAudio_ResetChannelMode: "Reset Channel Mode", // 5315
+        Pad_RumbleAudio_ResetEnable: "Reset Rumble Routing", // 5303
+        Pad_RumbleAudio_ResetMasterGain: "Reset Master Gain", // 5318
+        Pad_RumbleAudio_ResetOutputDevice: "Reset Output Device", // 5306
+        Pad_RumbleAudio_StopTest: "Stop", // 5337
+        Pad_RumbleAudio_StopTest_Tooltip: "Stops the test tone or sweep.", // 5338
+        Pad_RumbleAudio_Subtitle: "Plays game rumble as low tones through bass shakers or a subwoofer.", // 5297
+        Pad_RumbleAudio_Sweep: "Frequency Sweep", // 5335
+        Pad_RumbleAudio_Sweep_Tooltip: "Sweeps a tone from 20 to 120 Hz over eight seconds on the low motor routing. Note where your shaker responds strongest and set the voice frequencies there.", // 5336
+        Pad_RumbleAudio_Test: "Test", // 5328
+        Pad_RumbleAudio_Test_Tooltip: "Plays this channel\u2019s tone for 1.5 seconds at its set gain.", // 5329
+        Pad_RumbleAudio_VoiceEnable_Tooltip: "Plays this feedback channel as a tone. Gain and frequency stay set while it is off.", // 5323
+        Pad_RumbleAudio_VoiceGain: "Gain", // 5326
+        Pad_Scope_Controller: "Whole controller", // 1982
+        Pad_Scope_Device: "This device", // 1981
+        Pad_Section_Rumble: "Rumble & Haptics", // 5292
+        Pad_SteeringAngleRumble_Axis: "Virtual Axis", // 5785
+        Pad_SteeringAngleRumble_Deadzone: "Center Deadzone", // 5792
+        Pad_SteeringAngleRumble_Description: "Adds continuous rumble as the selected virtual stick axis moves away from center. Uses the mapped output from all assigned sources. With Split by Direction, negative movement drives the left motor and positive movement the right. Left Motor or Right Motor puts both directions on that one motor. For Xbox and PlayStation output with rumble devices. It skips wheels, other devices with constant force feedback, and Fanatec pedals.", // 5783
+        Pad_SteeringAngleRumble_Enable: "Enable Steering Angle Rumble", // 5784
+        Pad_SteeringAngleRumble_LX: "Left Stick X", // 5786
+        Pad_SteeringAngleRumble_LY: "Left Stick Y", // 5787
+        Pad_SteeringAngleRumble_Motor: "Motor", // 5790
+        Pad_SteeringAngleRumble_MotorSplit: "Split by Direction", // 5791
+        Pad_SteeringAngleRumble_RX: "Right Stick X", // 5788
+        Pad_SteeringAngleRumble_RY: "Right Stick Y", // 5789
+        Pad_SteeringAngleRumble_ResetDeadzone: "Reset Center Deadzone (2%)", // 5794
+        Pad_SteeringAngleRumble_ResetEnable: "Reset Enable Steering Angle Rumble", // 5795
+        Pad_SteeringAngleRumble_ResetStrength: "Reset Strength (50%)", // 5793
+        Pad_SwapMotors: "Swap Left and Right Motors", // 3694
+        Pad_TestLeftMotor: "Click to test left motor", // 2391
+        Pad_TestRightMotor: "Click to test right motor", // 2392
+        Pad_TestRumble: "Test Rumble", // 3697
+        Pad_TriggerMode: "Mode", // 1996
+        Pad_TriggerRouting_Activator: "Activator", // 1942
+        Pad_TriggerRouting_ActivatorMode: "Activator Mode", // 1943
+        Pad_TriggerRouting_ActivatorMode_AlwaysOn: "Always On", // 1944
+        Pad_TriggerRouting_Description: "Route the main rumble motors into the trigger channel, one trigger at a time. Works with XInput rumble and force feedback. An activator can gate it so the trigger only buzzes while you hold a button.", // 1927
+        Pad_TriggerRouting_FoldHint: "Sends the main motors\u2019 rumble to the triggers", // 1926
+        Pad_TriggerRouting_Header: "Trigger Routing", // 1925
+        Pad_TriggerRouting_LeftTrigger: "Left Trigger", // 1929
+        Pad_TriggerRouting_Mode: "Mode", // 1937
+        Pad_TriggerRouting_Mode_Duplicate: "Duplicate (Keep Main Motor)", // 1939
+        Pad_TriggerRouting_Mode_Off: "Off", // 1938
+        Pad_TriggerRouting_Mode_Redirect: "Redirect (Silence Main Motor)", // 1940
+        Pad_TriggerRouting_RightTrigger: "Right Trigger", // 1930
+        Pad_TriggerRouting_Scale: "Scale", // 1941
+        Pad_TriggerRouting_Source: "Source", // 1931
+        Pad_TriggerRouting_Source_MainLeft: "Left Motor", // 1933
+        Pad_TriggerRouting_Source_MainRight: "Right Motor", // 1934
+        Pad_TriggerRouting_Source_MaxOfBoth: "Max of Both Motors", // 1935
+        Pad_TriggerRouting_Source_None: "None (Off)", // 1932
+        Pad_TriggerRouting_Source_SumOfBoth: "Sum of Both Motors", // 1936
+        Pad_TriggerRumbleFold: "Fold Trigger Rumble into Main Motors", // 3695
+        Pad_TriggerRumbleFold_Tooltip: "This controller has no trigger motors, so games that use Xbox impulse triggers would go unfelt. Fold each trigger channel into the main motor on the same side instead.", // 3696
+        Pad_Wheel: "Wheel", // 4203
+        Pad_Wheel_Autocenter: "Auto Centering Strength", // 4121
+        Pad_Wheel_RotationRange: "Rotation Range", // 4118
+        Pad_Wheel_RpmLeds: "RPM Shift LEDs", // 4122
+        Pad_Wheel_SetRotationRange: "Set Rotation Range", // 4119
+        Pad_Wheel_SetRotationRangeTooltip: "Clear this to leave the range to the wheel and its own software. PadForge then sends the wheel no range.", // 4120
+        Pad_Wheel_Subtitle: "Steering range and shift lights for force feedback wheels.", // 4208
+        Settings_AudioRumble: "Audio Rumble", // 4025
+        Settings_AudioRumbleDesc: "Drive controller rumble from system audio bass frequencies.", // 4027
+        Settings_AudioRumble_Cutoff: "Bass Cutoff (Hz)", // 4030
+        Settings_AudioRumble_Enable: "Enable Audio Rumble", // 4028
+        Settings_AudioRumble_LeftMotor: "Left Motor", // 4031
+        Settings_AudioRumble_Level: "Level", // 4033
+        Settings_AudioRumble_RightMotor: "Right Motor", // 4032
+        Settings_AudioRumble_Sensitivity: "Sensitivity", // 4029
+        Settings_GyroAimEngageMode_Hold: "Hold", // 3264
+        Settings_GyroAimEngageMode_ReleaseToEngage: "Release to Aim", // 3266
+        Settings_GyroAimEngageMode_Toggle: "Toggle", // 3265
+        Pad_ImpulseTriggers_Subtitle_Flydigi: "Plays per-trigger motor commands (Xbox Impulse Triggers) from the virtual controller as a vibration in this controller\u2019s triggers. Game-driven trigger rumble passes through automatically. The controls below scale the magnitude per trigger.", // 1908
+        Pad_AdaptiveTriggers_Subtitle_Flydigi: "Configure trigger feedback effects on this controller\u2019s force triggers. Trigger effects from a game on a virtual DualSense or from a game mod play automatically. Settings here add a user-configured layer that runs when neither is writing.", // 1973
+        Pad_AdaptiveTriggers_Subtitle_FlydigiVibration: "Configure trigger feedback effects on this controller. Its triggers vibrate and do not resist, so each effect plays as a vibration that follows what the effect does: a burst where a trigger breaks, a build-up and a release for a bow. Trigger effects from a game on a virtual DualSense or from a game mod play automatically. Settings here add a user-configured layer that runs when neither is writing.", // 1974
+        Pad_RumbleAudio_Status_Inactive: "Audio output is not running.", // 5307
+        Pad_RumbleAudio_Status_Missing: "The selected output device is unavailable. Audio stays off until it returns.", // 5309
+        Pad_RumbleAudio_Status_Active_Format: "Playing to {0}." // 5308
+    };
+    // The section kit (pages/pad-kit.js), each part under its own name.
+    // pad-kit.css draws them under the section's root, which has the class
+    // pad-kit.
+    var K = global.BoxPadKit;
+    var svg = K.svg, el = K.el, clamp = K.clamp, roundEven = K.roundEven, round = K.round, format = K.format,
+        animationsOn = K.animationsOn, look = K.look, Source = K.Source,
+        numText = K.numText, fixedF = K.fixedF, parseTyped = K.parseTyped, sent = K.sent, sentAll = K.sentAll,
+        isOn = K.isOn, show = K.show, deviceFacts = K.deviceFacts, list = K.list, numberOr = K.numberOr,
+        rowLabel = K.rowLabel, unit = K.unit, description = K.description, stack = K.stack, chipSteel = K.chipSteel,
+        commandButton = K.commandButton, resetButton = K.resetButton, settingReset = K.settingReset,
+        resetAllButton = K.resetAllButton, valueEdit = K.valueEdit, uiSlider = K.uiSlider,
+        switchCheck = K.switchCheck, comboBox = K.comboBox, cardBorder = K.cardBorder, bareGroup = K.bareGroup,
+        settingRow = K.settingRow, tileGrid = K.tileGrid, partBody = K.partBody, moreRow = K.moreRow,
+        foldTray = K.foldTray, foldCard = K.foldCard, separator = K.separator;
+
+    // This section's own parts
+
+    // The section's row styles (PadPage.xaml 6609-6625): DzLabel 170 wide,
+    // 12 before the control, and DzSubLabel 154 wide, 16 in, in
+    // SubRowTextBrush, for a row under a switch.
+    function label(words, tip) { return rowLabel("dz-label", words, tip); }
+    function subLabel(words, tip) { return rowLabel("dz-label dz-sub-label", words, tip); }
+
+    // DzSlider (PadPage.xaml 51-58): 0 to 100 unless the markup sets other
+    // ends, 280 at the most, giving way in a narrow row, every value on a
+    // tenth unless the markup sets another tick. A slider bound to an int
+    // member writes its value rounded as the binding converts it (int).
+    // o: { min, max, tick, tip, int }.
+    function dzSlider(src, obj, prop, words, o) {
+        o = o || {};
+        return uiSlider(src, obj, prop, {
+            min: o.min == null ? 0 : o.min, max: o.max == null ? 100 : o.max,
+            tick: o.tick == null ? 0.1 : o.tick, snap: true, int: !!o.int,
+            label: words, tip: o.tip, cls: "dz-slider"
+        });
+    }
+
+    // A ComboBox in a row, MinWidth wide at the least (220 or 260 in the
+    // markup), its tooltip the markup's. items: [{ text, value }].
+    // o: { minWidth, label, tip, byIndex }.
+    function combo(src, obj, prop, items, o) {
+        var select = comboBox(src, obj, prop, items, { minWidth: o.minWidth, label: o.label, byIndex: o.byIndex });
+        if (o.tip) select.title = o.tip;
+        select.setEnabled = function (on) {
+            select.disabled = !on;
+            if (UI && UI.refresh) UI.refresh(select);
+        };
+        return select;
+    }
+
+    // ComboBoxItems in order, each its words: the list a SelectedIndex
+    // binding picks from.
+    function indexItems(keys) {
+        return keys.map(function (k, i) { return { text: RW[k], value: i }; });
+    }
+
+    // ComboBoxItems each with a Tag, the value a SelectedValue binding
+    // with SelectedValuePath="Tag" writes. pairs: [[key, tag]].
+    function tagItems(pairs) {
+        return pairs.map(function (p) { return { text: RW[p[0]], value: p[1] }; });
+    }
+
+    // StringFormat=P0 in English ("n%", "-n%"): the value rounded to
+    // hundredths as F2 rounds it (the kit's fixedF), its hundredths the
+    // whole percent (dotnet/runtime Number.Formatting.cs 490-506,
+    // Number.Formatting.Common.cs 261-275).
+    function percentText(v) {
+        if (typeof v !== "number" || !isFinite(v)) return "";
+        var n = parseInt(fixedF(Math.abs(v), 2).replace(".", ""), 10);
+        return (v < 0 || (v === 0 && 1 / v < 0) ? "-" : "") + n + "%";
+    }
+
+    // A slider row (SettingRow MinHeight 44): the label, the slider, the
+    // value typed in place, its unit and the row's reset. o: { label, tip,
+    // sliderTip, prop, min, max, tick, int, unit, format, reset, resetTip,
+    // setting, sub }: reset a command with resetTip its tooltip, or setting
+    // the name ResetSettingCommand takes.
+    function sliderRow(src, obj, o) {
+        var slider = dzSlider(src, obj, o.prop, o.label, { min: o.min, max: o.max, tick: o.tick, tip: o.sliderTip, int: o.int });
+        var edit = valueEdit(src, obj, o.prop, { int: !!o.int, format: o.format, label: o.label });
+        var reset = o.setting ? settingReset(src, obj, "ResetSettingCommand", o.label, o.setting)
+            : resetButton(src, obj, o.reset, o.resetTip);
+        var row = settingRow({ minHeight: 44 }).add((o.sub ? subLabel : label)(o.label, o.tip), slider, edit,
+            o.unit ? unit(o.unit) : null, reset);
+        return enabling(row, [slider, edit, reset]);
+    }
+
+    // A row's IsEnabled (SettingRow IsEnabled, as 7109-7157 bind it): its
+    // controls rest while it is off, and a part with a rule of its own
+    // keeps it (setEnabled on each). A label has no look of its own at
+    // rest (TextBlock).
+    function enabling(row, parts) {
+        row.setEnabled = function (on) {
+            parts.forEach(function (p) { if (p && p.setEnabled) p.setEnabled(on); });
+        };
+        return row;
+    }
+
+    // WPF-UI's ProgressBar (wpfui ProgressBar.xaml 10-58, the level meters
+    // set no style of their own): the track 1 in, ProgressBarBackground
+    // inside ProgressBarBorderBrush, corners 1.5, and the indicator 1 in
+    // with corners 2 in the bar's color, EmberHotBrush as the meters set
+    // it (7163). Its height is the markup's, 10.
+    function levelBar(name) {
+        var bar = h("div", "level-bar");
+        bar.setAttribute("role", "progressbar");
+        if (name) bar.setAttribute("aria-label", name);
+        bar.setAttribute("aria-valuemin", "0");
+        bar.setAttribute("aria-valuemax", "1");
+        var fill = el("div", "level-fill", null, bar);
+        bar.draw = function (v) {
+            var t = clamp(numberOr(v, 0), 0, 1);
+            fill.style.setProperty("--share", String(t));
+            bar.setAttribute("aria-valuenow", String(t));
+        };
+        bar.draw(0);
+        return bar;
+    }
+
+    // A card's first rows with its live view beside them or under them
+    // (PartBodyPanel at its own widths, Controls/PartBodyPanel.cs 34-52):
+    // side by side in a body at least 900 wide, the settings 660 at the
+    // most (SettingRow.DefaultReach, SettingRow.cs 86) and the view 318 at
+    // the least.
+    function liveBody(src, settings, live) {
+        return partBody(src, settings, live, {
+            settingsWidth: function () { return 660; }, liveLeast: function () { return 318; }
+        });
+    }
+
+    // A switch row (SettingRow Ends, MinHeight 44): the label taking the
+    // room left, the switch at the end and the reset after it.
+    function switchRow(src, obj, o) {
+        var sw = switchCheck(src, obj, o.prop, o.label, o.switchTip);
+        var reset = o.setting ? settingReset(src, obj, "ResetSettingCommand", o.label, o.setting)
+            : resetButton(src, obj, o.reset, o.resetTip);
+        return enabling(settingRow({ ends: true, minHeight: 44 }).add(rowLabel("ends-label", o.label, o.tip), sw, reset),
+            [sw, reset]);
+    }
+
+    // A combo row (SettingRow MinHeight 44).
+    function comboRow(src, obj, o) {
+        var pick = combo(src, obj, o.prop, o.items, { minWidth: o.minWidth || 220, label: o.label, tip: o.comboTip,
+            byIndex: o.byIndex });
+        var reset = o.setting ? settingReset(src, obj, "ResetSettingCommand", o.label, o.setting)
+            : resetButton(src, obj, o.reset, o.resetTip);
+        return enabling(settingRow({ minHeight: 44 }).add((o.sub ? subLabel : label)(o.label, o.tip), pick, reset),
+            [pick, reset]);
+    }
+
+    // Whether a row shows: a bool member, as BoolToVisibilityConverter
+    // reads it (true shows).
+    function showWhile(src, obj, prop, e) {
+        function sync() { show(e, obj[prop] === true); }
+        sync();
+        src.watch(obj, prop, sync);
+        return e;
+    }
+
+    // A card's head (6650-6661, 6784-6797): the part's glyph (PartIconGlyph,
+    // ControllerIcons.xaml 747-755) drawn by the shared KindIcon, which
+    // draws a Segoe MDL2 glyph by its stand-in (web/README.md, KindIcon),
+    // the title with the card's paragraph as its tooltip, the device chip
+    // 10 after it, and Reset All docked at the end (QuietResetButton,
+    // App.xaml 741), gap the least room before it (its markup margin).
+    // A card whose markup draws its own mark in the glyph's place passes it
+    // as mark. o: { glyph, mark, title, tip, command, resetTip, gap }.
+    function cardHead(src, pad, o) {
+        var head = h("div", "card-head");
+        if (o.mark) head.appendChild(o.mark);
+        else {
+            var mark = el("span", "part-icon-glyph", null, head);
+            if (UI && UI.kindIcon) mark.appendChild(UI.kindIcon(o.glyph, null, 24));
+        }
+        var title = el("span", "hero-card-title", o.title, head);
+        if (o.tip) title.title = o.tip;
+        var chip = chipSteel(RW.Pad_Scope_Device);
+        chip.classList.add("card-head-chip");
+        head.appendChild(chip);
+        var room = el("span", "card-head-room", null, head);
+        room.style.minWidth = (o.gap || 0) + "px";
+        var reset = resetAllButton(src, pad, o.command, o.resetTip);
+        head.appendChild(reset);
+        head.titleText = title;
+        return head;
+    }
+
+    // The mark of the trigger cards (7420-7428, Adaptive Triggers' the
+    // same): ZackslyTriggerOuterBodyGeometry (Resources/ControllerIcons.xaml
+    // 47), after Zacksly's "Xbox Series Button Icons and Controls" (CC BY
+    // 3.0), with two arrows beside it, each filled ember, on a 512 square
+    // drawn 26 across (Viewbox Uniform), 1 in and 13 before the title.
+    var TRIGGER_BODY = "M404.07,376.92a30.76,30.76,0,0,1-1.95-2.73c-60.72-96.54-25.86-219-17.11-245.72.92-2.79," +
+        "15.68-30.76-13.66-35.17-2.54-.38-5-1.09-7.57-1.09H139.45a26.66,26.66,0,0,0-25,17.14c-17.16,45.89-14.79,123-" +
+        "14.45,131.94,0,.58.06,1.15.11,1.72C112.4,382.06,233.75,414.53,254.94,419.15a26.82,26.82,0,0,0,5.79.64H385.27a" +
+        "26.56,26.56,0,0,0,10.48-2.11C424.22,405.38,408.31,382.29,404.07,376.92Z";
+    var TRIGGER_ARROWS = "M445,180 L475,200 L445,220 L455,220 L485,200 L455,180 Z M445,280 L475,300 L445,320 L455,320 " +
+        "L485,300 L455,280 Z";
+
+    function triggerMark() {
+        var s = svg("svg", { width: 26, height: 26, viewBox: "0 0 512 512", "class": "trigger-mark",
+            "aria-hidden": "true", focusable: "false" });
+        svg("path", { d: TRIGGER_BODY }, s);
+        svg("path", { d: TRIGGER_ARROWS }, s);
+        return s;
+    }
+
+    // ActivityBar (App.xaml 1254-1275): a track 6 tall on the field fill
+    // inside a soft hairline, corners 3, the indicator 1 in with corners
+    // 2, in the bar's color, ember unless set. ActivityBarOver (PadPage.xaml
+    // 256-268) draws no track, so it lies over another bar. A ProgressBar
+    // from 0 to 1: the indicator takes the value's share of the track,
+    // the value held to the bar's ends. cls: "raw" (ColdDeepBrush),
+    // "over" or "hot" (EmberHotBrush, the level meters). name and help
+    // are the bar's name and help text for a screen reader.
+    function activityBar(cls, name, help) {
+        var bar = h("div", "activity-bar" + (cls ? " " + cls : ""));
+        bar.setAttribute("role", "progressbar");
+        if (name) bar.setAttribute("aria-label", name);
+        if (help) bar.setAttribute("aria-description", help);
+        bar.setAttribute("aria-valuemin", "0");
+        bar.setAttribute("aria-valuemax", "1");
+        var fill = el("div", "activity-fill", null, bar);
+        bar.draw = function (v) {
+            var t = clamp(numberOr(v, 0), 0, 1);
+            fill.style.setProperty("--share", String(t));
+            bar.setAttribute("aria-valuenow", String(t));
+        };
+        bar.draw(0);
+        return bar;
+    }
+
+    // QuietPlainButton (App.xaml 947-958) as a row's Test button sets it
+    // (6906-6912): words 13 in the secondary color on no fill, 30 tall at
+    // the least, 10 at its sides, docked at the row's end.
+    function quietTest(words, tip) {
+        var b = h("button", "ui-button quiet-plain row-test", words);
+        b.type = "button";
+        b.setAttribute("data-dock", "right");
+        if (tip) {
+            b.title = tip;
+            b.setAttribute("aria-label", tip);
+        }
+        return b;
+    }
+
+    // A test button that runs a method of the box's by name, as the
+    // markup's Click handler calls the view model's (PadPage.xaml.cs
+    // 4307-4317). The box names the methods it runs in the entry's
+    // $commands, so the button rests until it does.
+    function methodButton(src, b, obj, method) {
+        return commandButton(src, b, obj, method);
+    }
+
+    // A command whose CanExecute is the device being online
+    // (PadViewModel.cs 8682-8713): the button rests while the box says
+    // the device is offline.
+    function onlineButton(src, b, pad, command) {
+        commandButton(src, b, pad, command);
+        function sync() { b.setEnabled(pad.IsDeviceOnline === true); }
+        sync();
+        src.watch(pad, "IsDeviceOnline", sync);
+        return b;
+    }
+
+    // The Force Feedback group (PadPage.xaml 6632-7382)
+
+    // The Falcon card (6648-6773): what it binds on the entry.
+    var FALCON = ["FalconFeel", "FalconIsJoystick", "FalconIsAim", "FalconSpring", "FalconForceCap", "FalconKickButton",
+        "FalconKick", "FalconShake", "FalconBraceButton", "FalconPreloadButton", "FalconGravity"];
+
+    // A Falcon button picker's items (6706-6710): None, then the handle's
+    // four buttons.
+    var FALCON_BUTTONS = ["Common_None", "Pad_Falcon_Button1", "Pad_Falcon_Button2", "Pad_Falcon_Button3",
+        "Pad_Falcon_Button4"];
+
+    function falconButtonRow(src, pad, prop, words, tip) {
+        return comboRow(src, pad, { label: words, prop: prop, items: indexItems(FALCON_BUTTONS), byIndex: true,
+            minWidth: 220, comboTip: tip, setting: prop });
+    }
+
+    // Novint Falcon (6644-6773), shown for a Falcon row (SyncFalconCard,
+    // PadPage.xaml.cs 963-967). Its values are whole numbers
+    // (PadViewModel.cs 4918-4964).
+    function falconCard(src, pad) {
+        var card = cardBorder();
+        card.classList.add("falcon-card");
+        card.appendChild(cardHead(src, pad, {
+            glyph: String.fromCharCode(0xE7FC), title: RW.Pad_Falcon_Header, tip: RW.Pad_Falcon_Description,
+            command: "ResetFalconAllCommand", resetTip: RW.Pad_Falcon_ResetAll, gap: 12
+        }));
+
+        // Feel (6663-6672).
+        card.appendChild(comboRow(src, pad, { label: RW.Pad_Falcon_Feel, prop: "FalconFeel",
+            items: indexItems(["Pad_Falcon_Feel_Joystick", "Pad_Falcon_Feel_Aim"]), byIndex: true, minWidth: 220,
+            comboTip: RW.Pad_Falcon_Feel_Tooltip, setting: "FalconFeel" }));
+
+        // The centering spring, the Joystick feel's (6674-6682).
+        card.appendChild(showWhile(src, pad, "FalconIsJoystick", sliderRow(src, pad, { label: RW.Pad_Falcon_Spring,
+            prop: "FalconSpring", min: 0, max: 200, int: true, unit: "%", reset: "ResetFalconSpringCommand",
+            resetTip: RW.Pad_Falcon_ResetSpring })));
+
+        // The force limit in newtons, whole ones (6684-6693).
+        card.appendChild(sliderRow(src, pad, { label: RW.Pad_Falcon_ForceCap, prop: "FalconForceCap", min: 1, max: 8,
+            tick: 1, int: true, sliderTip: RW.Pad_Falcon_ForceCap_Tooltip, unit: RW.Pad_Falcon_NewtonsUnit,
+            reset: "ResetFalconForceCapCommand", resetTip: RW.Pad_Falcon_ResetForceCap }));
+
+        // More (6695-6771).
+        var more = moreRow("Pad.Rumble.Falcon.More", RW.Common_More, RW.Pad_More_Falcon);
+        var body = more.body;
+        body.appendChild(falconButtonRow(src, pad, "FalconKickButton", RW.Pad_Falcon_KickButton,
+            RW.Pad_Falcon_KickButton_Tooltip));
+        body.appendChild(sliderRow(src, pad, { label: RW.Pad_Falcon_Kick, prop: "FalconKick", min: 0, max: 200, int: true,
+            unit: "%", reset: "ResetFalconKickCommand", resetTip: RW.Pad_Falcon_ResetKick }));
+        body.appendChild(sliderRow(src, pad, { label: RW.Pad_Falcon_Shake, prop: "FalconShake", min: 0, max: 200,
+            int: true, unit: "%", reset: "ResetFalconShakeCommand", resetTip: RW.Pad_Falcon_ResetShake }));
+        // Brace and Preload, the Aim feel's buttons (6733-6759).
+        var aim = stack();
+        aim.appendChild(falconButtonRow(src, pad, "FalconBraceButton", RW.Pad_Falcon_BraceButton,
+            RW.Pad_Falcon_BraceButton_Tooltip));
+        aim.appendChild(falconButtonRow(src, pad, "FalconPreloadButton", RW.Pad_Falcon_PreloadButton,
+            RW.Pad_Falcon_PreloadButton_Tooltip));
+        body.appendChild(showWhile(src, pad, "FalconIsAim", aim));
+        body.appendChild(sliderRow(src, pad, { label: RW.Pad_Falcon_Gravity, prop: "FalconGravity", min: 0, max: 200,
+            int: true, sliderTip: RW.Pad_Falcon_Gravity_Tooltip, unit: "%", reset: "ResetFalconGravityCommand",
+            resetTip: RW.Pad_Falcon_ResetGravity }));
+        card.appendChild(more);
+        return card;
+    }
+
+    // What the Force Feedback card binds on the entry (6782-7086). The two
+    // features under More come with it, each once the box sends its own.
+    var FORCE = ["ForceOverallGain", "LeftMotorStrength", "RightMotorStrength", "SwapMotors", "TriggerRumbleFold"];
+    var MOTOR_LIVE = ["RawLeftMotorDisplay", "RawRightMotorDisplay", "DeviceLeftMotorDisplay", "DeviceRightMotorDisplay"];
+    var STEERING_RUMBLE = ["SteeringAngleRumbleEnabled", "SteeringAngleRumbleAxis", "SteeringAngleRumbleMotor",
+        "SteeringAngleRumbleStrength", "SteeringAngleRumbleDeadzone"];
+    var CONSTANT_FORCE = ["ConstantForceEnabled", "ConstantForceX", "ConstantForceY"];
+
+    // A motor's line in Motor Activity (6830-6879): its name 13 in the
+    // tertiary color, the game's pull in a cold bar with what reaches the
+    // device in an ember bar over it, and what reaches the device as a live
+    // number. The bars' tooltip gives both (6834-6842).
+    function motorLine(src, pad, grid, row, words, raw, out) {
+        var name = el("span", "motor-name", words, grid);
+        name.style.gridRow = String(row);
+        var bars = el("div", "motor-bars", null, grid);
+        bars.style.gridRow = String(row);
+        var cold = activityBar("raw", words, RW.Instr_Raw);
+        var ember = activityBar("over", words, RW.Instr_Out);
+        bars.appendChild(cold);
+        bars.appendChild(ember);
+        var number = el("span", "live-number", null, grid);
+        number.style.gridRow = String(row);
+        function draw() {
+            cold.draw(pad[raw]);
+            ember.draw(pad[out]);
+            number.textContent = percentText(pad[out]);
+            // Five runs, which the markup's line breaks set a space apart
+            // (6835-6841).
+            bars.title = [RW.Instr_Raw, percentText(pad[raw]), "  ", RW.Instr_Out, percentText(pad[out])].join(" ");
+        }
+        draw();
+        src.watch(pad, [raw, out], function () { src.frame(draw); });
+    }
+
+    // The live view (6812-6885): Motor Activity over the two motors' lines,
+    // and Test Rumble at its right.
+    function motorWell(src, pad) {
+        var well = h("div", "live-well motor-well");
+        var lines = el("div", "motor-lines", null, well);
+        el("span", "stat-label motor-title", RW.Pad_MotorActivity, lines);
+        motorLine(src, pad, lines, 2, RW.Pad_LeftMotorLabel, "RawLeftMotorDisplay", "DeviceLeftMotorDisplay");
+        motorLine(src, pad, lines, 3, RW.Pad_RightMotorLabel, "RawRightMotorDisplay", "DeviceRightMotorDisplay");
+        var test = h("button", "ui-button motor-test", RW.Pad_TestRumble);
+        test.type = "button";
+        well.appendChild(onlineButton(src, test, pad, "TestRumbleCommand"));
+        return well;
+    }
+
+    // A motor's gain and its Test (6895-6931). Test fires the motor alone
+    // (LeftMotor_Click and RightMotor_Click, PadPage.xaml.cs 4307-4317).
+    function motorRow(src, pad, words, prop, reset, resetTip, method, testTip) {
+        var row = sliderRow(src, pad, { label: words, prop: prop, int: true, unit: "%", reset: reset, resetTip: resetTip });
+        row.add(methodButton(src, quietTest(RW.Pad_RumbleAudio_Test, testTip), pad, method));
+        return row;
+    }
+
+    // The Constant Force grid (7020-7062): a disc to drag in, its quarter
+    // lines dashed and its center lines solid, the ring, and the force as a
+    // line from the center to a dot. Positions go through
+    // SignedNormToCanvasConverter (Converter/SignedNormToCanvasConverter.cs
+    // 23-54): (v + 1) / 2 of the side less half the dot, held to the side.
+    function canvasPos(v, dim, dot) {
+        if (typeof v !== "number" || !isFinite(v)) return 0;
+        var half = dot / 2;
+        return clamp((clamp(v, -1, 1) + 1) * 0.5 * dim - half, -half, dim - half);
+    }
+
+    function constantForceGrid(src, pad) {
+        var border = h("div", "constant-force-pad");
+        var plot = svg("svg", { width: 200, height: 200, viewBox: "0 0 200 200", "class": "constant-force-plot" });
+        border.appendChild(plot);
+        svg("ellipse", { cx: 100, cy: 100, rx: 100, ry: 100, "class": "cf-disc" }, plot);
+        [[50, 0, 50, 200], [150, 0, 150, 200], [0, 50, 200, 50], [0, 150, 200, 150]].forEach(function (p) {
+            svg("line", { x1: p[0], y1: p[1], x2: p[2], y2: p[3], "class": "cf-quarter" }, plot);
+        });
+        svg("line", { x1: 100, y1: 0, x2: 100, y2: 200, "class": "cf-center" }, plot);
+        svg("line", { x1: 0, y1: 100, x2: 200, y2: 100, "class": "cf-center" }, plot);
+        svg("ellipse", { cx: 100, cy: 100, rx: 98, ry: 98, "class": "cf-ring" }, plot);
+        var force = svg("line", { x1: 100, y1: 100, x2: 100, y2: 100, "class": "cf-force" }, plot);
+        var dot = svg("ellipse", { rx: 6.5, ry: 6.5, "class": "cf-dot" }, plot);
+        function draw() {
+            force.setAttribute("x2", canvasPos(pad.ConstantForceX, 200, 0));
+            force.setAttribute("y2", canvasPos(pad.ConstantForceY, 200, 0));
+            dot.setAttribute("cx", canvasPos(pad.ConstantForceX, 200, 13) + 6.5);
+            dot.setAttribute("cy", canvasPos(pad.ConstantForceY, 200, 13) + 6.5);
+        }
+        draw();
+        src.watch(pad, ["ConstantForceX", "ConstantForceY"], function () { src.frame(draw); });
+
+        // The drag (PadPage.xaml.cs 4328-4372): the pointer held in the
+        // border, 4 in for its padding, across the 200 of the drawing to
+        // -1 and 1 on each axis. Nothing is written while the force is off.
+        var held = false, pending = null;
+        function apply(e) {
+            if (pad.ConstantForceEnabled !== true) return;
+            var r = border.getBoundingClientRect();
+            var x = (e.clientX - r.left - 4) / 200 * 2 - 1, y = (e.clientY - r.top - 4) / 200 * 2 - 1;
+            pending = [clamp(x, -1, 1), clamp(y, -1, 1)];
+            src.frame(send);
+        }
+        function send() {
+            if (!pending) return;
+            src.set(pad, "ConstantForceX", pending[0]);
+            src.set(pad, "ConstantForceY", pending[1]);
+            pending = null;
+        }
+        border.addEventListener("pointerdown", function (e) {
+            if (e.button !== 0) return;
+            held = true;
+            border.setPointerCapture(e.pointerId);
+            apply(e);
+            e.preventDefault();
+        });
+        border.addEventListener("pointermove", function (e) { if (held) apply(e); });
+        function release(e) {
+            if (!held) return;
+            held = false;
+            if (border.hasPointerCapture(e.pointerId)) border.releasePointerCapture(e.pointerId);
+        }
+        border.addEventListener("pointerup", release);
+        border.addEventListener("lostpointercapture", function () { held = false; });
+        return border;
+    }
+
+    // Constant Force (7007-7084): its switch, and under it while it is on
+    // the grid, what it does, and the two numbers the drag sets, to two
+    // places (StringFormat=F2).
+    function constantForceRows(src, pad) {
+        var col = stack("constant-force-rows");
+        col.appendChild(switchRow(src, pad, { label: RW.Pad_ConstantForce_Toggle, tip: RW.Pad_ConstantForce_Description,
+            prop: "ConstantForceEnabled", switchTip: RW.Pad_ConstantForce_Description, setting: "ConstantForceEnabled" }));
+        var on = stack();
+        var line = el("div", "constant-force-line", null, on);
+        line.appendChild(constantForceGrid(src, pad));
+        el("div", "card-description constant-force-words", RW.Pad_ConstantForce_Position, line);
+        function two(v) { return fixedF(v, 2); }
+        on.appendChild(sliderRow(src, pad, { label: RW.Pad_ConstantForce_X, prop: "ConstantForceX", min: -1, max: 1,
+            tick: 0.01, format: two, sub: true, reset: "ResetConstantForceXCommand", resetTip: RW.Pad_ResetConstantForceX }));
+        on.appendChild(sliderRow(src, pad, { label: RW.Pad_ConstantForce_Y, prop: "ConstantForceY", min: -1, max: 1,
+            tick: 0.01, format: two, sub: true, reset: "ResetConstantForceYCommand", resetTip: RW.Pad_ResetConstantForceY }));
+        col.appendChild(showWhile(src, pad, "ConstantForceEnabled", on));
+        return col;
+    }
+
+    // Steering Angle Rumble (6953-7005): its switch, and its settings under
+    // it while it is on.
+    function steeringRumbleRows(src, pad) {
+        var col = stack("steering-rumble-rows");
+        col.appendChild(switchRow(src, pad, { label: RW.Pad_SteeringAngleRumble_Enable,
+            tip: RW.Pad_SteeringAngleRumble_Description, prop: "SteeringAngleRumbleEnabled",
+            switchTip: RW.Pad_SteeringAngleRumble_Description, reset: "ResetSteeringAngleRumbleEnabledCommand",
+            resetTip: RW.Pad_SteeringAngleRumble_ResetEnable }));
+        var on = stack();
+        on.appendChild(settingRow({ minHeight: 44 }).add(
+            subLabel(RW.Pad_SteeringAngleRumble_Axis),
+            combo(src, pad, "SteeringAngleRumbleAxis", indexItems(["Pad_SteeringAngleRumble_LX",
+                "Pad_SteeringAngleRumble_LY", "Pad_SteeringAngleRumble_RX", "Pad_SteeringAngleRumble_RY"]),
+                { minWidth: 220, label: RW.Pad_SteeringAngleRumble_Axis, byIndex: true }),
+            settingReset(src, pad, "ResetSteeringAngleRumbleAxisCommand", RW.Pad_SteeringAngleRumble_Axis)));
+        on.appendChild(settingRow({ minHeight: 44 }).add(
+            subLabel(RW.Pad_SteeringAngleRumble_Motor),
+            combo(src, pad, "SteeringAngleRumbleMotor", indexItems(["Pad_SteeringAngleRumble_MotorSplit",
+                "Pad_LeftMotorLabel", "Pad_RightMotorLabel"]),
+                { minWidth: 220, label: RW.Pad_SteeringAngleRumble_Motor, byIndex: true }),
+            settingReset(src, pad, "ResetSteeringAngleRumbleMotorCommand", RW.Pad_SteeringAngleRumble_Motor)));
+        on.appendChild(sliderRow(src, pad, { label: RW.Pad_AT_Strength, prop: "SteeringAngleRumbleStrength", min: 0,
+            max: 100, int: true, unit: "%", sub: true, reset: "ResetSteeringAngleRumbleStrengthCommand",
+            resetTip: RW.Pad_SteeringAngleRumble_ResetStrength }));
+        on.appendChild(sliderRow(src, pad, { label: RW.Pad_SteeringAngleRumble_Deadzone,
+            prop: "SteeringAngleRumbleDeadzone", min: 0, max: 25, int: true, unit: "%", sub: true,
+            reset: "ResetSteeringAngleRumbleDeadzoneCommand", resetTip: RW.Pad_SteeringAngleRumble_ResetDeadzone }));
+        col.appendChild(showWhile(src, pad, "SteeringAngleRumbleEnabled", on));
+        return col;
+    }
+
+    // The sizes at which the Fluent stand-ins of a feature line's glyphs
+    // draw the glyph's ink (FoldCard's data-size, controls/controls.js
+    // 785-802). The line draws E767 and E72A in Segoe Fluent Icons at 18
+    // (ControllerIcons.xaml 884-889), whose ink there is 18 by 15.17 and 18
+    // by 16.88 (SegoeIcons.ttf). Speaker224's ink is 0.832 by 0.750 of its
+    // box, and the page draws it at 20.22 wherever it stands for E767, which
+    // inks E767's 15.17 down and 16.82 across. ArrowRight24's is 0.749
+    // across, so at 24 it is 18 across.
+    var SPEAKER_SIZE = "20.22", ARROW_SIZE = "24";
+
+    // A sound-driven line in a card's tray (7088-7166 under Force Feedback,
+    // 7603-7679 under Impulse Triggers): a FoldCard with E767 for its icon,
+    // its own switch with that switch's reset, lit while the switch is on
+    // (IsOn), Reset All in its head, and its rows under it, which rest
+    // while the switch is off (IsEnabled). Sensitivity goes to a tenth (F1)
+    // and the cutoff to a whole hertz (F0), and each motor's share is a
+    // whole percent. The level meter's row comes once the box sends the
+    // meter, as long as the sliders over it, 280 at the most. o: { key,
+    // header, hint, description, on, onWords, resetAll, resetAllTip, rows,
+    // level, levelWords }, rows the four rows' [words, member, reset
+    // command, its tooltip] in the markup's order.
+    function audioLine(src, pad, o) {
+        var sw = h("span", "fold-switch");
+        sw.appendChild(switchCheck(src, pad, o.on, o.onWords));
+        sw.appendChild(settingReset(src, pad, "ResetSettingCommand", o.onWords, o.on));
+        var line = foldCard(src, {
+            key: o.key, header: o.header, hint: o.hint, description: o.description, symbol: "Speaker224", sw: sw,
+            action: resetAllButton(src, pad, o.resetAll, o.resetAllTip)
+        });
+        line.setAttribute("data-size", SPEAKER_SIZE);
+        var r = o.rows, rows = [
+            sliderRow(src, pad, { label: r[0][0], prop: r[0][1], min: 1, max: 60, tick: 0.1,
+                format: function (v) { return fixedF(v, 1); }, reset: r[0][2], resetTip: r[0][3] }),
+            sliderRow(src, pad, { label: r[1][0], prop: r[1][1], min: 20, max: 2000, tick: 1,
+                format: function (v) { return fixedF(v, 0); }, reset: r[1][2], resetTip: r[1][3] }),
+            sliderRow(src, pad, { label: r[2][0], prop: r[2][1], int: true, unit: "%", reset: r[2][2],
+                resetTip: r[2][3] }),
+            sliderRow(src, pad, { label: r[3][0], prop: r[3][1], int: true, unit: "%", reset: r[3][2],
+                resetTip: r[3][3] })
+        ];
+        if (sent(pad, o.level)) rows.push(levelRow(src, pad, o.level, o.levelWords));
+        rows.forEach(function (row) { line.body.appendChild(row); });
+        function rest() {
+            var on = pad[o.on] === true;
+            line.setOn(on);
+            rows.forEach(function (row) { row.setEnabled(on); });
+        }
+        rest();
+        src.watch(pad, o.on, rest);
+        return line;
+    }
+
+    // Audio Rumble (7088-7166), Force Feedback's.
+    var AUDIO_RUMBLE = ["AudioRumbleEnabled", "AudioRumbleSensitivity", "AudioRumbleCutoffHz", "AudioRumbleLeftMotor",
+        "AudioRumbleRightMotor"];
+
+    function audioRumbleLine(src, pad) {
+        return audioLine(src, pad, {
+            key: "Pad.Rumble.Audio", header: RW.Settings_AudioRumble, hint: RW.Pad_AudioRumble_FoldHint,
+            description: RW.Settings_AudioRumbleDesc, on: "AudioRumbleEnabled", onWords: RW.Settings_AudioRumble_Enable,
+            resetAll: "ResetAudioRumbleAllCommand", resetAllTip: RW.Pad_ResetAudioRumble,
+            rows: [
+                [RW.Settings_AudioRumble_Sensitivity, "AudioRumbleSensitivity", "ResetAudioSensitivityCommand",
+                    RW.Pad_ResetAudioSensitivity],
+                [RW.Settings_AudioRumble_Cutoff, "AudioRumbleCutoffHz", "ResetAudioCutoffCommand", RW.Pad_ResetAudioCutoff],
+                [RW.Settings_AudioRumble_LeftMotor, "AudioRumbleLeftMotor", "ResetAudioLeftMotorCommand",
+                    RW.Pad_ResetAudioLeftMotor],
+                [RW.Settings_AudioRumble_RightMotor, "AudioRumbleRightMotor", "ResetAudioRightMotorCommand",
+                    RW.Pad_ResetAudioRightMotor]
+            ],
+            level: "AudioRumbleLevelMeter", levelWords: RW.Settings_AudioRumble_Level
+        });
+    }
+
+    // A level meter's row (7152-7164, 7666-7676): the label, and the meter
+    // standing where the sliders over it stand, as long as they are, 280
+    // at the most (SettingRow.Fills), 4 under the row over it.
+    function levelRow(src, pad, prop, words) {
+        var meter = levelBar(words);
+        meter.setAttribute("data-fills", "");
+        var row = settingRow({}).add(label(words), meter);
+        row.classList.add("level-row");
+        function draw() { meter.draw(pad[prop]); }
+        draw();
+        src.watch(pad, prop, function () { src.frame(draw); });
+        return enabling(row, []);
+    }
+
+    // The trigger routing members (PadViewModel.cs 4560-4809), each side's.
+    function routeMembers(side) {
+        var p = side + "TriggerRoute";
+        return [p + "Source", p + "Mode", p + "Scale", p + "Activator", p + "ActivatorMode", p + "ActivatorSelectedInput",
+            p + "ActivatorRecordButtonIcon", p + "ActivatorRecordButtonText"];
+    }
+
+    // The picker of a trigger's activator (7232-7255, 7323-7346): the
+    // slot's inputs by DisplayName, each device's under its name
+    // (SlotAvailableInputsView, grouped on DeviceLabel, PadViewModel.cs
+    // 1514-1530), in the order the devices first come, 260 at the least and
+    // 4 in. The input picked is the side's ActivatorSelectedInput, which the
+    // box finds in the list (PadViewModel.cs 4617-4647) and sends as a
+    // mention of that entry. A pick writes the entry. Over it while no
+    // input is picked, the saved input in words (PickerWords, 434-451).
+    function routePicker(src, pad, side) {
+        var selected = side + "TriggerRouteActivatorSelectedInput";
+        var select = h("select", "route-picker");
+        select.setAttribute("data-ui", "ComboBox");
+        select.setAttribute("aria-label", RW.Pad_TriggerRouting_Activator);
+        function choose() {
+            var c = pad[selected];
+            var want = c && typeof c === "object" && c.$id !== undefined ? String(c.$id) : null, at = -1;
+            for (var i = 0; i < select.options.length; i++) {
+                if (select.options[i].value === want) { at = i; break; }
+            }
+            if (select.selectedIndex !== at) select.selectedIndex = at;
+            if (UI && UI.refresh) UI.refresh(select);
+        }
+        function fill() {
+            select.textContent = "";
+            var groups = Object.create(null);
+            list(pad.SlotAvailableInputs).forEach(function (c) {
+                if (!c || typeof c !== "object" || c.$id === undefined) return;
+                var name = c.DeviceLabel == null ? "" : String(c.DeviceLabel);
+                var g = groups[name];
+                if (!g) {
+                    g = groups[name] = el("optgroup", null, null, select);
+                    g.label = name;
+                }
+                el("option", null, c.DisplayName == null ? "" : String(c.DisplayName), g).value = String(c.$id);
+            });
+            choose();
+        }
+        fill();
+        select.addEventListener("change", function () {
+            var c = list(pad.SlotAvailableInputs).filter(function (x) {
+                return !!x && typeof x === "object" && String(x.$id) === select.value;
+            })[0];
+            if (!c) return;
+            src.set(pad, selected, c);
+            src.settle(pad, selected, choose);
+        });
+        src.watch(pad, "SlotAvailableInputs", fill);
+        src.watch(pad, selected, choose);
+        return select;
+    }
+
+    // InputWordsConverter (Converter/InputWordsConverter.cs 16-23): the
+    // saved input in words, or Unassigned with none saved. The words come
+    // from MappingDisplayResolver.ResolveDescriptorText, which the page
+    // does not carry, so a saved input shows as its descriptor, the
+    // converter's own fallback.
+    function inputWords(descriptor) {
+        return typeof descriptor === "string" && descriptor !== "" ? descriptor : RW.Common_Unassigned;
+    }
+
+    // Record (7256-7260, 7347-7351): EmberIconButtonHot with the box's glyph
+    // in ember, Record while it waits and Stop while it records
+    // (PadViewModel.cs 4649-4652), the box's words its tooltip. The glyphs
+    // are Segoe MDL2's, drawn by the stand-ins web/README.md names at the
+    // size that gives the same ink: E7C8's is 0.625 of the em and E71A's
+    // 0.875 (segmdl2.ttf), each stand-in's 0.832 of its box, at the
+    // button's 14.
+    var RECORD_GLYPHS = {};
+    RECORD_GLYPHS[String.fromCharCode(0xE7C8)] = { symbol: "Record24", size: 10.5 };
+    RECORD_GLYPHS[String.fromCharCode(0xE71A)] = { symbol: "RecordStop24", size: 14.7 };
+
+    function recordButton(src, pad, side) {
+        var icon = side + "TriggerRouteActivatorRecordButtonIcon", text = side + "TriggerRouteActivatorRecordButtonText";
+        var b = h("button", "ui-button icon icon-hot route-record");
+        b.type = "button";
+        var drawn = null;
+        function draw() {
+            var g = RECORD_GLYPHS[pad[icon]] || null;
+            if (g !== drawn) {
+                drawn = g;
+                b.textContent = "";
+                if (g && UI && UI.symbol) {
+                    var s = UI.symbol(g.symbol, g.size);
+                    s.classList.add("route-record-glyph");
+                    b.appendChild(s);
+                }
+            }
+            var words = pad[text];
+            if (typeof words === "string" && words) {
+                b.title = words;
+                b.setAttribute("aria-label", words);
+            } else {
+                b.removeAttribute("title");
+                b.removeAttribute("aria-label");
+            }
+        }
+        draw();
+        src.watch(pad, [icon, text], draw);
+        return commandButton(src, b, pad, side + "TriggerRouteActivatorRecordCommand");
+    }
+
+    // A trigger's rows (7194-7280, 7285-7373): a group named for the
+    // trigger, its title, then Source, Mode, Scale, the activator with the
+    // picked input's device under it, and the activator's mode. The
+    // pickers of names write the item's Tag (SelectedValuePath).
+    function routeRows(src, pad, side) {
+        var p = side + "TriggerRoute", name = side === "Left" ? RW.Pad_TriggerRouting_LeftTrigger
+            : RW.Pad_TriggerRouting_RightTrigger;
+        var group = bareGroup(name);
+        var col = el("div", "stack-panel", null, group);
+        var title = el("div", "card-subsection-title route-title", name, col);
+        if (side === "Right") title.classList.add("second");
+        col.appendChild(comboRow(src, pad, { label: RW.Pad_TriggerRouting_Source, prop: p + "Source", minWidth: 260,
+            items: tagItems([["Pad_TriggerRouting_Source_None", "None"], ["Pad_TriggerRouting_Source_MainLeft", "MainLeft"],
+                ["Pad_TriggerRouting_Source_MainRight", "MainRight"], ["Pad_TriggerRouting_Source_MaxOfBoth", "MaxOfBoth"],
+                ["Pad_TriggerRouting_Source_SumOfBoth", "SumOfBoth"]]),
+            reset: "Reset" + side + "TriggerRouteSourceCommand", resetTip: RW.Pad_ResetTriggerRouteSource }));
+        col.appendChild(comboRow(src, pad, { label: RW.Pad_TriggerRouting_Mode, prop: p + "Mode", minWidth: 260,
+            items: tagItems([["Pad_TriggerRouting_Mode_Off", "Off"], ["Pad_TriggerRouting_Mode_Duplicate", "Duplicate"],
+                ["Pad_TriggerRouting_Mode_Redirect", "Redirect"]]),
+            reset: "Reset" + side + "TriggerRouteModeCommand", resetTip: RW.Pad_ResetTriggerRouteMode }));
+        col.appendChild(sliderRow(src, pad, { label: RW.Pad_TriggerRouting_Scale, prop: p + "Scale", min: 0, max: 200,
+            int: true, unit: "%", reset: "Reset" + side + "TriggerRouteScaleCommand",
+            resetTip: RW.Pad_ResetTriggerRouteScale }));
+
+        var grid = h("div", "picker-grid");
+        grid.appendChild(routePicker(src, pad, side));
+        var words = el("span", "picker-words", null, grid);
+        col.appendChild(settingRow({ minHeight: 44 }).add(
+            label(RW.Pad_TriggerRouting_Activator), grid, recordButton(src, pad, side),
+            resetButton(src, pad, "Reset" + side + "TriggerRouteActivatorCommand", RW.Pad_ResetTriggerRouteActivator)));
+        var device = el("div", "route-device-line", null, col);
+        function drawWords() {
+            var c = pad[p + "ActivatorSelectedInput"], picked = !!c && typeof c === "object";
+            show(words, !picked);
+            words.textContent = picked ? "" : inputWords(pad[p + "Activator"]);
+            show(device, picked);
+            device.textContent = picked && c.DeviceLabel != null ? String(c.DeviceLabel) : "";
+        }
+        drawWords();
+        src.watch(pad, [p + "ActivatorSelectedInput", p + "Activator"], drawWords);
+
+        col.appendChild(comboRow(src, pad, { label: RW.Pad_TriggerRouting_ActivatorMode, prop: p + "ActivatorMode",
+            minWidth: 260, items: tagItems([["Settings_GyroAimEngageMode_Hold", "Hold"],
+                ["Settings_GyroAimEngageMode_Toggle", "Toggle"],
+                ["Settings_GyroAimEngageMode_ReleaseToEngage", "ReleaseToEngage"],
+                ["Pad_TriggerRouting_ActivatorMode_AlwaysOn", "AlwaysOn"]]),
+            reset: "Reset" + side + "TriggerRouteActivatorModeCommand", resetTip: RW.Pad_ResetTriggerRouteActivatorMode }));
+        return group;
+    }
+
+    // Trigger Routing (7168-7375): a line in the tray, lit while either
+    // trigger takes rumble from a source (IsTriggerRoutingOn), which its
+    // value says, On or Off (OnOffTextConverter), and the two triggers'
+    // rows under it. Its icon is E72A, a straight arrow, drawn by its
+    // Fluent stand-in, ArrowRight24.
+    function triggerRoutingLine(src, pad) {
+        var line = foldCard(src, {
+            key: "Pad.Rumble.TriggerRouting", header: RW.Pad_TriggerRouting_Header, hint: RW.Pad_TriggerRouting_FoldHint,
+            description: RW.Pad_TriggerRouting_Description, symbol: "ArrowRight24",
+            action: resetAllButton(src, pad, "ResetTriggerRouteCardCommand", RW.Pad_ResetTriggerRouting)
+        });
+        line.setAttribute("data-size", ARROW_SIZE);
+        line.body.appendChild(routeRows(src, pad, "Left"));
+        line.body.appendChild(routeRows(src, pad, "Right"));
+        function summary() {
+            var on = pad.IsTriggerRoutingOn === true;
+            line.setOn(on);
+            line.setSummary(on ? RW.Common_On : RW.Common_Off);
+        }
+        summary();
+        src.watch(pad, "IsTriggerRoutingOn", summary);
+        return line;
+    }
+
+    // The Force Feedback card (6775-7378).
+    function forceCard(src, pad, fact) {
+        var card = cardBorder();
+        card.classList.add("force-card");
+        card.appendChild(cardHead(src, pad, {
+            glyph: String.fromCharCode(0xE877), title: RW.Pad_ForceFeedback_Header, tip: RW.Pad_ForceFeedback_Subtitle,
+            command: "ResetForceAllCommand", resetTip: RW.Pad_ResetForceFeedback
+        }));
+
+        // Overall Gain, and the motors' live activity beside it or under it
+        // (6799-6886).
+        var settings = stack();
+        settings.appendChild(sliderRow(src, pad, { label: RW.Pad_OverallGain, prop: "ForceOverallGain", int: true, unit: "%",
+            reset: "ResetOverallGainCommand", resetTip: RW.Pad_ResetOverallGain }));
+        card.appendChild(sentAll(pad, MOTOR_LIVE) ? liveBody(src, settings, motorWell(src, pad)) : settings);
+
+        // More (6888-7086), with the tray under it.
+        var more = moreRow("Pad.Rumble.ForceFeedback.More", RW.Common_More, RW.Pad_More_ForceFeedback, false);
+        var body = more.body;
+        body.appendChild(motorRow(src, pad, RW.Pad_LeftMotorLabel, "LeftMotorStrength", "ResetLeftMotorCommand",
+            RW.Pad_ResetLeftMotor, "FireTestLeftMotor", RW.Pad_TestLeftMotor));
+        body.appendChild(motorRow(src, pad, RW.Pad_RightMotorLabel, "RightMotorStrength", "ResetRightMotorCommand",
+            RW.Pad_ResetRightMotor, "FireTestRightMotor", RW.Pad_TestRightMotor));
+        // The trigger rumble fold, for a device with rumble motors and no
+        // trigger motors (PadPage.xaml.cs 1403-1405).
+        var fold = switchRow(src, pad, { label: RW.Pad_TriggerRumbleFold, prop: "TriggerRumbleFold",
+            switchTip: RW.Pad_TriggerRumbleFold_Tooltip, setting: "TriggerRumbleFold" });
+        show(fold, fact("hasRumble") && !fact("hasImpulseTriggers"));
+        body.appendChild(fold);
+        // Swap Motors, hidden for a haptic mouse, keyboard or the Razer
+        // Sensa row (PadPage.xaml.cs 1411-1412).
+        var swap = switchRow(src, pad, { label: RW.Pad_SwapMotors, prop: "SwapMotors", setting: "SwapMotors" });
+        show(swap, !fact("hasPeripheralHaptics"));
+        body.appendChild(swap);
+        if (sentAll(pad, STEERING_RUMBLE)) body.appendChild(steeringRumbleRows(src, pad));
+        if (sentAll(pad, CONSTANT_FORCE)) body.appendChild(constantForceRows(src, pad));
+        card.appendChild(more);
+
+        // The tray (7087-7376).
+        var tray = foldTray();
+        if (sentAll(pad, AUDIO_RUMBLE)) tray.appendChild(audioRumbleLine(src, pad));
+        var routes = routeMembers("Left").concat(routeMembers("Right"), ["IsTriggerRoutingOn", "SlotAvailableInputs"]);
+        if (sentAll(pad, routes)) tray.appendChild(triggerRoutingLine(src, pad));
+        if (tray.children.length) card.appendChild(tray);
+        else more.removeAttribute("data-foot");
+        return card;
+    }
+
+    // The group (6632-7382), shown for a device with force feedback
+    // (PadPage.xaml.cs 1242): where the rumble goes for a haptic
+    // peripheral (1258-1264), the Falcon's card for a Falcon row, and the
+    // Force Feedback card.
+    function forceGroup(src, pad, fact) {
+        if (!fact("hasForceFeedback") || !sentAll(pad, FORCE)) return null;
+        var group = bareGroup(RW.Pad_ForceFeedback_Header);
+        var col = el("div", "stack-panel", null, group);
+        var caps = pad.SelectedDeviceCaps, route = caps && typeof caps.peripheralHapticsRoute === "string"
+            ? caps.peripheralHapticsRoute : "";
+        var routeLine = el("div", "peripheral-route", route, col);
+        show(routeLine, route !== "");
+        if (fact("falconRow") && sentAll(pad, FALCON)) col.appendChild(falconCard(src, pad));
+        col.appendChild(forceCard(src, pad, fact));
+        return group;
+    }
+
+    // The Impulse Triggers group (PadPage.xaml 7384-7685)
+
+    // What the card binds on the entry (7417-7600). Constant Trigger Force,
+    // the live view and the audio line come with it, each once the box
+    // sends its own.
+    var IMPULSE = ["ImpulseOverallGain", "ImpulseLeftStrength", "ImpulseRightStrength", "ImpulseSwapTriggers",
+        "AtVibrationToImpulse"];
+    var IMPULSE_LIVE = ["DeviceLeftTriggerMotorDisplay", "DeviceRightTriggerMotorDisplay"];
+    var CONSTANT_TRIGGER = ["ConstantTriggerForceEnabled", "ConstantTriggerForceLeft", "ConstantTriggerForceRight"];
+    var AUDIO_TRIGGERS = ["AudioRumbleTriggersEnabled", "AudioRumbleTriggersSensitivity", "AudioRumbleTriggersCutoffHz",
+        "AudioRumbleLeftTrigger", "AudioRumbleRightTrigger"];
+
+    // FlydigiApexModel by name, as the box sends it in SelectedDeviceCaps
+    // (PadPage.xaml.cs 1202, Engine/Flydigi/FlydigiApexProtocol.cs 7-17):
+    // None unless it sends another.
+    function flydigiModel(pad) {
+        var c = pad.SelectedDeviceCaps;
+        return c && typeof c === "object" && typeof c.flydigiModel === "string" ? c.flydigiModel : "None";
+    }
+
+    // A game mod's line over a trigger card (7399-7408, 7697): ember words,
+    // wrapped, 12 over the card, shown while the box's text is not empty
+    // (StringToVisibilityConverter).
+    function gameModLine(src, pad, prop) {
+        var line = h("div", "game-mod-line");
+        function sync() {
+            var words = typeof pad[prop] === "string" ? pad[prop] : "";
+            line.textContent = words;
+            show(line, words !== "");
+        }
+        sync();
+        src.watch(pad, prop, sync);
+        return line;
+    }
+
+    // A trigger motor's line in Motor Activity (7472-7493): its name 13 in
+    // the tertiary color, what reaches the motor in an ember bar whose
+    // tooltip gives it as a whole percent (StringFormat=P0), and the same
+    // as a live number.
+    function impulseLine(src, pad, grid, row, words, prop) {
+        var name = el("span", "motor-name", words, grid);
+        name.style.gridRow = String(row);
+        var bars = el("div", "motor-bars", null, grid);
+        bars.style.gridRow = String(row);
+        var bar = activityBar(null, words);
+        bars.appendChild(bar);
+        var number = el("span", "live-number", null, grid);
+        number.style.gridRow = String(row);
+        function draw() {
+            var v = pad[prop];
+            bar.draw(v);
+            number.textContent = percentText(v);
+            bars.title = percentText(v);
+        }
+        draw();
+        src.watch(pad, prop, function () { src.frame(draw); });
+    }
+
+    // The live view (7454-7496): Motor Activity over the two trigger
+    // motors' lines. The well's second column holds nothing here.
+    function impulseWell(src, pad) {
+        var well = h("div", "live-well motor-well");
+        var lines = el("div", "motor-lines", null, well);
+        el("span", "stat-label motor-title", RW.Pad_ImpulseTriggers_MotorActivity, lines);
+        impulseLine(src, pad, lines, 2, RW.Pad_ImpulseTriggers_LeftTrigger, "DeviceLeftTriggerMotorDisplay");
+        impulseLine(src, pad, lines, 3, RW.Pad_ImpulseTriggers_RightTrigger, "DeviceRightTriggerMotorDisplay");
+        return well;
+    }
+
+    // A trigger motor's gain and its Test (7506-7542). Test runs the box's
+    // command, which waits on the device being online (PadViewModel.cs
+    // 8703-8713).
+    function impulseRow(src, pad, side) {
+        var left = side === "Left";
+        var row = sliderRow(src, pad, {
+            label: left ? RW.Pad_ImpulseTriggers_LeftTrigger : RW.Pad_ImpulseTriggers_RightTrigger,
+            prop: "Impulse" + side + "Strength", int: true, unit: "%", reset: "ResetImpulse" + side + "Command",
+            resetTip: left ? RW.Pad_ResetImpulseLeft : RW.Pad_ResetImpulseRight
+        });
+        var tip = left ? RW.Pad_ImpulseTriggers_TestLeftTrigger : RW.Pad_ImpulseTriggers_TestRightTrigger;
+        row.add(onlineButton(src, quietTest(RW.Pad_RumbleAudio_Test, tip), pad, "Test" + side + "ImpulseTriggerCommand"));
+        return row;
+    }
+
+    // Constant Trigger Force (7563-7598): its switch, what it does the
+    // tooltip of the switch and of its label, and under it while it is on
+    // the force on each trigger, 0 to 1 by hundredths, to two places (F2).
+    function constantTriggerRows(src, pad) {
+        var col = stack("constant-trigger-rows");
+        col.appendChild(switchRow(src, pad, { label: RW.Pad_ConstantTriggerForce_Toggle,
+            tip: RW.Pad_ConstantTriggerForce_Description, prop: "ConstantTriggerForceEnabled",
+            switchTip: RW.Pad_ConstantTriggerForce_Description, setting: "ConstantTriggerForceEnabled" }));
+        var on = stack();
+        function two(v) { return fixedF(v, 2); }
+        on.appendChild(sliderRow(src, pad, { label: RW.Pad_ConstantTriggerForce_Left, prop: "ConstantTriggerForceLeft",
+            min: 0, max: 1, tick: 0.01, format: two, sub: true, reset: "ResetConstantTriggerLeftCommand",
+            resetTip: RW.Pad_ResetConstantTriggerLeft }));
+        on.appendChild(sliderRow(src, pad, { label: RW.Pad_ConstantTriggerForce_Right, prop: "ConstantTriggerForceRight",
+            min: 0, max: 1, tick: 0.01, format: two, sub: true, reset: "ResetConstantTriggerRightCommand",
+            resetTip: RW.Pad_ResetConstantTriggerRight }));
+        col.appendChild(showWhile(src, pad, "ConstantTriggerForceEnabled", on));
+        return col;
+    }
+
+    // Audio Trigger Rumble (7601-7680), the card's tray of one line.
+    function audioTriggersLine(src, pad) {
+        return audioLine(src, pad, {
+            key: "Pad.Rumble.AudioTriggers", header: RW.Pad_AudioTriggerRumble_Header,
+            hint: RW.Pad_AudioTriggerRumble_FoldHint, description: RW.Pad_AudioTriggerRumble_Description,
+            on: "AudioRumbleTriggersEnabled", onWords: RW.Pad_AudioTriggerRumble_Toggle,
+            resetAll: "ResetAudioTriggerRumbleAllCommand", resetAllTip: RW.Pad_ResetAudioTriggerRumble,
+            rows: [
+                [RW.Pad_AudioTriggerRumble_Sensitivity, "AudioRumbleTriggersSensitivity",
+                    "ResetAudioTriggerSensitivityCommand", RW.Pad_ResetAudioTriggerSensitivity],
+                [RW.Pad_AudioTriggerRumble_Cutoff, "AudioRumbleTriggersCutoffHz", "ResetAudioTriggerCutoffCommand",
+                    RW.Pad_ResetAudioTriggerCutoff],
+                [RW.Pad_AudioTriggerRumble_LeftTrigger, "AudioRumbleLeftTrigger", "ResetAudioLeftTriggerCommand",
+                    RW.Pad_ResetAudioLeftTrigger],
+                [RW.Pad_AudioTriggerRumble_RightTrigger, "AudioRumbleRightTrigger", "ResetAudioRightTriggerCommand",
+                    RW.Pad_ResetAudioRightTrigger]
+            ],
+            level: "AudioRumbleTriggersLevelMeter", levelWords: RW.Pad_AudioTriggerRumble_Level
+        });
+    }
+
+    // The Impulse Triggers card (7417-7682). Its title's tooltip says what
+    // the card drives, which is other words on a Flydigi pad, and a Flydigi
+    // pad has no Translate Adaptive Trigger Vibrations row
+    // (PadPage.xaml.cs 1274-1284).
+    function impulseCard(src, pad, flydigi) {
+        var card = cardBorder();
+        card.classList.add("impulse-card");
+        card.appendChild(cardHead(src, pad, {
+            mark: triggerMark(), title: RW.Pad_ImpulseTriggers_Header,
+            tip: flydigi ? RW.Pad_ImpulseTriggers_Subtitle_Flydigi : RW.Pad_ImpulseTriggers_Subtitle,
+            command: "ResetImpulseAllCommand", resetTip: RW.Pad_ResetImpulseTriggers
+        }));
+
+        // Overall Gain, and the trigger motors' live activity beside it or
+        // under it (7440-7497).
+        var settings = stack();
+        settings.appendChild(sliderRow(src, pad, { label: RW.Pad_OverallGain, prop: "ImpulseOverallGain", int: true,
+            unit: "%", reset: "ResetImpulseOverallGainCommand", resetTip: RW.Pad_ResetImpulseOverallGain }));
+        card.appendChild(sentAll(pad, IMPULSE_LIVE) ? liveBody(src, settings, impulseWell(src, pad)) : settings);
+
+        // More (7500-7600), with the tray under it.
+        var more = moreRow("Pad.Rumble.ImpulseTriggers.More", RW.Common_More, RW.Pad_More_ImpulseTriggers, false);
+        var body = more.body;
+        body.appendChild(impulseRow(src, pad, "Left"));
+        body.appendChild(impulseRow(src, pad, "Right"));
+        body.appendChild(switchRow(src, pad, { label: RW.Pad_ImpulseTriggers_SwapTriggers, prop: "ImpulseSwapTriggers",
+            setting: "ImpulseSwapTriggers" }));
+        var translate = switchRow(src, pad, { label: RW.Pad_ImpulseTriggers_AtTranslate, prop: "AtVibrationToImpulse",
+            switchTip: RW.Pad_ImpulseTriggers_AtTranslate_Tooltip, setting: "AtVibrationToImpulse" });
+        show(translate, !flydigi);
+        body.appendChild(translate);
+        if (sentAll(pad, CONSTANT_TRIGGER)) body.appendChild(constantTriggerRows(src, pad));
+        card.appendChild(more);
+
+        // The tray (7601-7680).
+        if (sentAll(pad, AUDIO_TRIGGERS)) {
+            var tray = foldTray();
+            tray.appendChild(audioTriggersLine(src, pad));
+            card.appendChild(tray);
+        } else more.removeAttribute("data-foot");
+        return card;
+    }
+
+    // The group (7390-7685), shown for a device with trigger motors
+    // (PadPage.xaml.cs 1350-1351): a game mod's line, Translate's
+    // (GameModImpulseLine) or, on a Flydigi pad, the Adaptive Triggers
+    // group's (GameModTriggersLine, 1285-1288), and the card.
+    function impulseGroup(src, pad, fact) {
+        if (!fact("hasImpulseTriggers") || !sentAll(pad, IMPULSE)) return null;
+        var flydigi = flydigiModel(pad) !== "None";
+        var group = bareGroup(RW.Pad_ImpulseTriggers_Header);
+        var col = el("div", "stack-panel", null, group);
+        if (!flydigi && sent(pad, "GameModImpulseLine")) col.appendChild(gameModLine(src, pad, "GameModImpulseLine"));
+        if (flydigi && sent(pad, "GameModTriggersLine")) col.appendChild(gameModLine(src, pad, "GameModTriggersLine"));
+        col.appendChild(impulseCard(src, pad, flydigi));
+        return group;
+    }
+
+    // Groups not yet written: each draws nothing.
+    function adaptiveGroup() { return null; }
+    function wheelGroup() { return null; }
+    function bassGroup() { return null; }
+
+    // The section (PadPage.xaml 6602-8714)
+
+    // The groups in the section's order (Sections.cs 66), each null where
+    // it does not show. They stand as tiles at least 600 wide, 16 apart
+    // across and none down, as few columns as still need no more rows
+    // (TileGridPanel, 6627).
+    function build(src, root, pad) {
+        var fact = deviceFacts(pad);
+        var tiles = tileGrid(src, el("div", "rumble-tiles", null, root), { min: 600, gap: 16, rowGap: 0, balance: true });
+        [forceGroup(src, pad, fact), impulseGroup(src, pad, fact), adaptiveGroup(src, pad, fact),
+            wheelGroup(src, pad, fact), bassGroup(src, pad)].forEach(function (g) {
+            if (g) tiles.appendChild(g);
+        });
+        tiles.relayout();
+    }
+
+    // The section shown: its root, the entry it shows and the Source of
+    // what it drew. The facts that pick its groups, the voices' list and
+    // the Bass Shakers group's gate draw it again whole when they change,
+    // which happens when a device is picked or the slot's type changes.
+    var shown = null;
+
+    function redraw() {
+        if (!shown) return;
+        if (shown.src) shown.src.close();
+        var src = shown.src = new Source();
+        shown.root.textContent = "";
+        build(src, shown.root, shown.pad);
+        if (UI && UI.upgrade) UI.upgrade(shown.root);
+    }
+
+    function unmount() {
+        if (!shown) return;
+        if (shown.src) shown.src.close();
+        shown.watch.close();
+        shown = null;
+    }
+
+    function mount(host, pad) {
+        unmount();
+        if (!pad || typeof pad !== "object") {
+            // No state yet: the section's frame and title, as pages/pad.js
+            // draws a section with none.
+            var frame = h("div", "pad-section-frame");
+            frame.appendChild(h("h2", "pad-section-title", RW.Pad_Section_Rumble));
+            host.appendChild(frame);
+            return;
+        }
+        // The section's ScrollViewer (6607): 36 at its sides, its name for
+        // a screen reader, and the TileGridPanel's 20 over and 24 under
+        // (6627). pad.css gives the scroll bar's gutter as --pad-gutter, and
+        // pad-kit.css draws the kit's parts under the class pad-kit.
+        var root = h("div", "rumble-section pad-kit");
+        root.setAttribute("role", "region");
+        root.setAttribute("aria-label", RW.Pad_Section_Rumble);
+        host.appendChild(root);
+        shown = { root: root, pad: pad, src: null, watch: new Source() };
+        shown.watch.watch(pad, ["SelectedDeviceCaps", "OutputType", "RumbleAudioTabVisible", "RumbleAudioVoices",
+            "DeviceConfig"], function () { shown.watch.frame(redraw); });
+        redraw();
+    }
+
+    global.padforge = global.padforge || {};
+    if (global.padforge.pad && global.padforge.pad.section) global.padforge.pad.section(2, { mount: mount, unmount: unmount });
+})(window);
