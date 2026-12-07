@@ -1,3 +1,97 @@
-/* The macro editor's actions: their own styles, beside the script that
-   ports them. They sit inside the Macros section's root class, whose rows
-   pages/pad-macros.css shapes. */
+/* The macro editor's actions (pages/pad-macro-actions.js): PadForge's
+   Views/PadPage.xaml 14243-16203 and the styles it uses (PadPage.xaml
+   132-233, App.xaml 707-764, 926-946 and 998-1082, bb59658c8). They sit
+   inside the Macros section's root, whose CSS (pages/pad-macros.css) shapes
+   the rows, and they take its rules from it. The colors are the shared
+   keys (shell/shell.css). */
+
+/* EditorBlock (135-139): a hairline over it, 20 at its start, 14 over and
+   under its rows and 12 at its end. */
+.macro-actions-block {
+    padding: 14px 12px 14px 20px;
+    border-top: var(--Hairline) solid var(--CardStrokeColorDefaultBrush);
+}
+
+/* EditorBlockHead (142-147): 13 SemiBold in the ember text color, 8 over
+   the block's rows. */
+.macro-actions-head {
+    margin-bottom: 8px;
+    color: var(--EmberHotBrush);
+    font-size: 13px;
+    font-weight: 600;
+}
+
+/* PartList (App.xaml 998-1010): the steps alone, one under the next. */
+.macro-actions-list { display: flex; flex-direction: column; }
+
+/* StepItem (184-227): 42 tall with corners of 6, the band fill inside a
+   soft edge, and 6 under it. Under the pointer the edge is the steel
+   line, and the picked step keeps its ember rim under the pointer. Its
+   words are TextBlocks, which a press or a drag never selects. */
+.macro-actions-step {
+    box-sizing: border-box;
+    min-height: 42px;
+    margin-bottom: 6px;
+    border: var(--Hairline) solid var(--SteelLineSoftBrush);
+    border-radius: 6px;
+    background: var(--SteelBandBrush);
+    color: var(--TextFillColorPrimaryBrush);
+    user-select: none;
+}
+.macro-actions-step:hover { border-color: var(--SteelLineBrush); }
+.macro-actions-step.picked { border-color: var(--Ember66Brush); }
+
+/* The head (199-206): 40 tall at the least inside the step's edge, 12 at
+   its start and 4 at its end, corners of 5, what a press picks and a drag
+   takes hold of. The picked step's head has the ember fill a picked macro
+   has, square at its foot. Its template (16147-16177) is a grid of the
+   number, the words, and Duplicate and Remove, each centered. */
+.macro-actions-step-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 40px;
+    padding: 0 4px 0 12px;
+    border-radius: 5px;
+    cursor: pointer;
+}
+.macro-actions-step.picked > .macro-actions-step-head {
+    border-radius: 5px 5px 0 0;
+    background: var(--EmberCardPickBrush);
+}
+
+/* The step's number (16156-16159): 18 wide with 10 after it, 13 in
+   tabular figures in the tertiary color. */
+.macro-actions-step-number {
+    width: 18px;
+    margin-right: 10px;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* The step's words (16161): a long step wraps. */
+.macro-actions-step-text { grid-column: 2; overflow-wrap: break-word; }
+
+/* StepButton (230-233): the quiet reset look, centered. */
+.macro-actions-step-button { align-self: center; }
+.macro-actions-duplicate { grid-column: 3; }
+.macro-actions-remove { grid-column: 4; }
+
+/* The open step's fields (207): 12 at their start, 6 over them, 4 at
+   their end and 8 under them. */
+.macro-actions-fields { margin: 6px 4px 8px 12px; }
+
+/* QuietTextButton (App.xaml 1074-1082) on QuietButton (926-946): no fill,
+   its mark and words in the primary text, 14 at its sides, both dim while
+   it cannot be used. */
+.ui-button.macro-actions-quiet-text { padding: 0 14px; color: var(--TextFillColorPrimaryBrush); }
+.ui-button.macro-actions-quiet-text:disabled { color: var(--TextFillColorDisabledBrush); }
+
+/* Add Action (16192-16201): drawn out 14 and 2 under the steps, at the
+   left, its plus 14 square with 8 after it. */
+.macro-actions-add { margin: 2px 0 0 -14px; }
+
+/* The drag's picture: none (WPF's DoDragDrop draws none). */
+.macro-actions-drag-image { position: fixed; top: 0; left: -10px; width: 1px; height: 1px; }
