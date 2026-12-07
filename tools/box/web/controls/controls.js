@@ -919,6 +919,252 @@
         sync();
     };
 
+    // A data attribute read as a flag: present and not "false".
+    function flag(el, name) {
+        return el.hasAttribute(name) && el.getAttribute(name) !== "false";
+    }
+
+    // BatteryMeter (Controls/BatteryMeter.cs, its style ControllerIcons.xaml
+    // 139-155): a battery drawn as a meter, an outline with a cap and a bar
+    // as long as the charge. data-percent is the charge from 0 to 100, or
+    // under zero or missing for no battery, which draws nothing and takes no
+    // room (187-198). data-charging puts the cold bolt after the cap,
+    // breathing until the level reads 100. data-low turns it gold.
+    // data-height sizes it, 12 unless set, the width following: 26 by 12,
+    // 34.5 by 12 while it charges. It is a picture beside the percentage,
+    // which carries the number, so screen readers skip it. After changing
+    // its data, call BoxUI.refresh(el).
+    var BATTERY = {
+        width: 26, height: 12,            // UnitWidth, UnitHeight, 35
+        room: 17.5, least: 2.5,           // BarRoom, BarLeast, 39
+        boltRoom: 8.5,                    // BoltRoom, 44
+        bolt: "32.14,0 27.5,6.55 31.05,6.55 29.14,12 34.05,5.18 30.5,5.18"   // Bolt.Points, 284-287
+    };
+
+    // BarLength (176-177): in proportion to the charge, never under 2.5
+    // while there is any, and none for an empty or unknown battery.
+    function batteryBar(percent) {
+        return percent <= 0 ? 0 : Math.max(BATTERY.least, BATTERY.room * Math.min(percent, 100) / 100);
+    }
+
+    kinds.BatteryMeter = function (el) {
+        el.classList.add("battery-meter");
+        el.setAttribute("aria-hidden", "true");
+        var s = document.createElementNS(NS, "svg");
+        s.setAttribute("focusable", "false");
+        function part(tag, cls, attrs) {
+            var e = document.createElementNS(NS, tag);
+            e.setAttribute("class", cls);
+            for (var k in attrs) e.setAttribute(k, attrs[k]);
+            s.appendChild(e);
+            return e;
+        }
+        // OnRender (206-220): the outline on a 1.5 pen, the cap, the bar.
+        part("rect", "battery-outline", { x: 0.75, y: 0.75, width: 21.5, height: 10.5, rx: 2.75 });
+        part("rect", "battery-cap", { x: 23.5, y: 3.5, width: 2, height: 5, rx: 1 });
+        var bar = part("rect", "battery-bar", { x: 2.75, y: 2.75, width: 0, height: 6.5, rx: 1.25 });
+        var bolt = part("polygon", "battery-bolt", { points: BATTERY.bolt });
+        el.appendChild(s);
+        function sync() {
+            var percent = parseInt(el.getAttribute("data-percent"), 10);
+            if (isNaN(percent)) percent = -1;
+            var charging = flag(el, "data-charging");
+            var tall = parseFloat(el.getAttribute("data-height"));
+            if (!(tall > 0)) tall = BATTERY.height;
+            var units = BATTERY.width + (charging ? BATTERY.boltRoom : 0);   // UnitsWide, 181
+            s.setAttribute("viewBox", "0 0 " + units + " " + BATTERY.height);
+            s.setAttribute("width", tall * units / BATTERY.height);
+            s.setAttribute("height", tall);
+            var len = batteryBar(percent);
+            bar.setAttribute("width", len);
+            bar.style.display = len > 0 ? "" : "none";
+            bolt.style.display = charging ? "" : "none";
+            el.classList.toggle("no-battery", percent < 0);
+            el.classList.toggle("low", flag(el, "data-low"));
+            // BreathesAt (185): while it charges and reads under 100.
+            el.classList.toggle("breathing", charging && percent >= 0 && percent < 100);
+        }
+        el.boxBattery = { sync: sync };
+        sync();
+    };
+
+    // KindIcon (Controls/KindIcon.cs): the icon of a kind of device.
+    // BoxUI.kindIcon(glyph, kind, size) draws one, and an element with
+    // data-ui="KindIcon" gives its place to one drawn from its data-glyph,
+    // data-kind and data-size. glyph is the kind's glyph in Segoe MDL2
+    // Assets, the character the box sends as TypeGlyph (DeviceTypeGlyph.For,
+    // Common/DeviceTypeGlyph.cs 24-51) or its code in hex. kind is the
+    // kind's key, TypeKey (KeyFor, 94-126): a wheel, a joystick and a flight
+    // stick draw DeviceTypeGlyph's own lines (ShapeFor, 59-74), which win
+    // over a glyph as Shape does (KindIcon.cs 31-35). size is the font size
+    // (FontSize), 1em when missing. The icon takes the text color
+    // (Foreground), and screen readers pass over it (121-130). After
+    // changing its data, call BoxUI.refresh on the icon.
+
+    // The lines on a grid of 24 and their bounds, x, y, width and height
+    // (DeviceTypeGlyph.cs 70 and 74).
+    var KIND_SHAPES = {
+        Wheel: { d: "M5,12 A7,7 0 1 1 19,12 A7,7 0 1 1 5,12 Z M10.1,12 A1.9,1.9 0 1 1 13.9,12 A1.9,1.9 0 1 1 10.1,12 Z M10.1,12 L5,12 M13.9,12 L19,12 M12,13.9 L12,19",
+            box: [5, 5, 14, 14] },
+        Joystick: { d: "M9,7 A3,3 0 1 1 15,7 A3,3 0 1 1 9,7 Z M12,10 L12,15.5 M7,15.5 L17,15.5 A2,2 0 0 1 19,17.5 A2,2 0 0 1 17,19.5 L7,19.5 A2,2 0 0 1 5,17.5 A2,2 0 0 1 7,15.5 Z",
+            box: [5, 4, 14, 15.5] }
+    };
+    KIND_SHAPES.FlightStick = KIND_SHAPES.Joystick;
+
+    // Segoe MDL2 Assets is a Windows font and cannot ship, so a drawing
+    // stands in for each kind's glyph: a Fluent symbol from symbols.js, or
+    // for E781 and E877 PadForge's own lines of the controller page's
+    // Lights and Rumble sections (Resources/Shell.xaml 44 and 46, with
+    // their bounds), the lines Home's Lighting chip draws for E781. The
+    // glyphs' names are DeviceTypeGlyph.cs 27-50's. ink is the box the
+    // glyph inks, in 32nds of the em from its top left, read from
+    // segmdl2.ttf. That font's line is one em and every glyph one em wide,
+    // so a GlyphText of it, and the icon, is a square of the font size.
+    var KIND_GLYPHS = {
+        E7FC: { symbol: "Games24", ink: [0, 6, 32, 26] },          // Game
+        E765: { symbol: "Keyboard24", ink: [0, 6, 30, 24] },       // KeyboardClassic
+        E962: { symbol: "CursorClick24", ink: [4, 0, 26, 32] },    // Mouse
+        EFA5: { symbol: "Tablet24", ink: [0, 4, 30, 28] },         // Touchpad
+        E8D6: { symbol: "MusicNote224", ink: [2, 2, 30, 30] },     // the MIDI badge glyph
+        E9A1: { symbol: "ArrowSwap24", ink: [0, 0, 32, 32] },      // TapAndSend
+        EA69: { symbol: "MoviesAndTv24", ink: [0, 2, 32, 30] },    // Media
+        E7F6: { symbol: "Headphones24", ink: [4, 2, 28, 28] },     // Headphone
+        E720: { symbol: "Mic24", ink: [4, 0, 26, 32] },            // Microphone
+        E7F8: { symbol: "Laptop24", ink: [2, 6, 32, 26] },         // DeviceLaptopNoPic
+        E77B: { symbol: "Person24", ink: [2, 0, 30, 32] },         // Contact
+        F119: { symbol: "HeadsetVr24", ink: [0, 6, 32, 24] },      // VR controller
+        F0E2: { symbol: "Grid24", ink: [0, 0, 30, 30] },           // GridView
+        E781: { line: "sectionLights", bounds: [5.9625, 3, 18.0375, 21], ink: [0, 0, 30, 32] },   // the Lighting group's glyph
+        E877: { line: "sectionRumble", bounds: [2, 5, 22, 19], ink: [0, 0, 32, 32] },   // the Force Feedback group's glyph
+        EC4A: { symbol: "Gauge24", ink: [0, 0, 30, 30] },          // SpeedHigh
+        E8F2: { symbol: "ChatMultiple24", ink: [0, 0, 32, 30] },   // ChatBubbles
+        E943: { symbol: "Braces24", ink: [2, 0, 30, 30] }          // Code
+    };
+
+    // The box an outline from symbols.js inks: its end points, and the
+    // turning point of each curve that bulges past its ends. The path data
+    // holds only absolute M, L, Q and Z (tools/symbols.py, svg_path).
+    var symbolInks = {};
+    function symbolInk(name, d) {
+        if (symbolInks[name]) return symbolInks[name];
+        var box = [Infinity, Infinity, -Infinity, -Infinity];
+        function grow(axis, v) {
+            if (v < box[axis]) box[axis] = v;
+            if (v > box[axis + 2]) box[axis + 2] = v;
+        }
+        function turn(a, c, b) {
+            var den = a - 2 * c + b, t = den ? (a - c) / den : -1;
+            return t > 0 && t < 1 ? (1 - t) * (1 - t) * a + 2 * t * (1 - t) * c + t * t * b : null;
+        }
+        var p = d.match(/[MLQZ]|-?[\d.]+/g) || [], x = 0, y = 0, i = 0;
+        while (i < p.length) {
+            var op = p[i++];
+            if (op === "M" || op === "L") {
+                x = +p[i++];
+                y = +p[i++];
+            } else if (op === "Q") {
+                var tx = turn(x, +p[i], +p[i + 2]), ty = turn(y, +p[i + 1], +p[i + 3]);
+                if (tx !== null) grow(0, tx);
+                if (ty !== null) grow(1, ty);
+                x = +p[i + 2];
+                y = +p[i + 3];
+                i += 4;
+            } else continue;
+            grow(0, x);
+            grow(1, y);
+        }
+        return (symbolInks[name] = box);
+    }
+
+    // The view of a stand-in in a square one em wide. At the icon's size a
+    // stand-in has the glyph's line, 2/32 of the em: a Fluent icon's line
+    // is 1.5 on its grid of 24, and the section lines are drawn 1.5 here.
+    // A stand-in whose ink falls short of the glyph's on both sides is
+    // drawn as large as fits in the glyph's ink box, its lines thickening
+    // with it, as ArrowClockwise24 stands in for E72C at 16 where PadForge
+    // draws 12. Either way its ink is centered on the glyph's. ink is the
+    // stand-in's, in its own units, em of them to the em.
+    function standInView(ink, glyphInk, em) {
+        var grow = Math.max(1, Math.min(
+            (glyphInk[2] - glyphInk[0]) / 32 / ((ink[2] - ink[0]) / em),
+            (glyphInk[3] - glyphInk[1]) / 32 / ((ink[3] - ink[1]) / em)));
+        var side = em / grow;
+        return [(ink[0] + ink[2]) / 2 - (glyphInk[0] + glyphInk[2]) / 64 * side,
+            (ink[1] + ink[3]) / 2 - (glyphInk[1] + glyphInk[3]) / 64 * side, side, side];
+    }
+
+    function drawKind(s) {
+        var size = parseFloat(s.getAttribute("data-size"));
+        function len(v) { return size > 0 ? String(v * size) : v + "em"; }
+        var glyph = s.getAttribute("data-glyph") || "";
+        var code = (glyph.length === 1 ? glyph.charCodeAt(0).toString(16) : glyph).toUpperCase();
+        var shape = Object.prototype.hasOwnProperty.call(KIND_SHAPES, s.getAttribute("data-kind")) ? KIND_SHAPES[s.getAttribute("data-kind")] : null;
+        var stand = !shape && Object.prototype.hasOwnProperty.call(KIND_GLYPHS, code) ? KIND_GLYPHS[code] : null;
+        var d = "", view = null, line = 0, wide = 1, tall = 1;
+        if (shape) {
+            // OnRender (97-119): a square of 17/18 of the size (MeasureOverride,
+            // 89-95), the drawing's bounds filling it less one line of 1.5 in
+            // 17, centered, round ends. In the drawing's own units that view is
+            // its longest side over 15.5/17, and the line 1.5/15.5 of that side.
+            var longest = Math.max(shape.box[2], shape.box[3]), room = longest * 17 / 15.5;
+            view = [shape.box[0] + shape.box[2] / 2 - room / 2, shape.box[1] + shape.box[3] / 2 - room / 2, room, room];
+            d = shape.d;
+            line = longest * 1.5 / 15.5;
+            wide = tall = 17 / 18;
+        } else if (!glyph) {
+            // An empty GlyphText: no width, one line tall.
+            wide = 0;
+        } else if (stand && stand.symbol) {
+            var set = global.BoxSymbols;
+            d = set && set.regular[stand.symbol] || "";
+            if (d) view = standInView(symbolInk(stand.symbol, d), stand.ink, set.box[0]);
+        } else if (stand && stand.line) {
+            var lines = global.BoxIcons && global.BoxIcons.LINES;
+            var b = stand.bounds;
+            d = lines && lines[stand.line] || "";
+            line = 1.5;
+            if (d) view = standInView([b[0] - 0.75, b[1] - 0.75, b[2] + 0.75, b[3] + 0.75], stand.ink, 24);
+        }
+        // A glyph with no stand-in here, or whose drawing this page lacks,
+        // keeps its room and draws nothing.
+        for (var c = s.firstChild, next; c; c = next) {
+            next = c.nextSibling;
+            if (c.nodeName !== "title") s.removeChild(c);
+        }
+        s.setAttribute("width", len(wide));
+        s.setAttribute("height", len(tall));
+        if (view && d) {
+            s.setAttribute("viewBox", view.join(" "));
+            var p = document.createElementNS(NS, "path");
+            p.setAttribute("d", d);
+            s.appendChild(p);
+        } else s.removeAttribute("viewBox");
+        if (line && d) s.setAttribute("stroke-width", line);
+        else s.removeAttribute("stroke-width");
+        s.classList.toggle("stroke-icon", line > 0);
+        s.classList.toggle("ui-symbol", !line);
+    }
+
+    function kindIcon(glyph, kind, size) {
+        var s = document.createElementNS(NS, "svg");
+        s.setAttribute("class", "kind-icon");
+        s.setAttribute("data-ui", "KindIcon");
+        s.setAttribute("data-ui-done", "");
+        s.setAttribute("aria-hidden", "true");
+        s.setAttribute("focusable", "false");
+        if (glyph != null && glyph !== "") s.setAttribute("data-glyph", glyph);
+        if (kind != null && kind !== "") s.setAttribute("data-kind", kind);
+        if (size != null && size !== "") s.setAttribute("data-size", size);
+        s.boxKind = { sync: function () { drawKind(s); } };
+        drawKind(s);
+        return s;
+    }
+    UI.kindIcon = kindIcon;
+
+    kinds.KindIcon = function (el) {
+        replace(el, kindIcon(el.getAttribute("data-glyph"), el.getAttribute("data-kind"), el.getAttribute("data-size")));
+    };
+
     // Slider (EmberSlider, PadForge App.xaml 1277-1367): the side before
     // the thumb is filled to the value. --fill is the value's place from 0
     // to 1. It follows the user's drag and keys through the input event,
@@ -981,10 +1227,13 @@
     // min or max changed, a ComboBox's select after its options or value
     // changed, a ToggleSwitch after its box was checked in code, a
     // FoldCard or MoreRow after its data attributes changed, a reset
-    // button after its label, title or words changed.
+    // button after its label, title or words changed, a BatteryMeter or a
+    // KindIcon after its data changed.
     UI.refresh = function (el) {
         if (el.classList && el.classList.contains("ui-slider") && el.tagName === "INPUT") slider(el);
         else if (el.boxReset) el.boxReset.sync();
+        else if (el.boxBattery) el.boxBattery.sync();
+        else if (el.boxKind) el.boxKind.sync();
         else if (el.boxFold) el.boxFold.sync();
         else if (el.boxCombo) el.boxCombo.refresh();
         else if (el.closest && el.closest(".ui-toggle") && el.closest(".ui-toggle").boxToggle) el.closest(".ui-toggle").boxToggle.sync();

@@ -818,3 +818,39 @@
     border-bottom-left-radius: var(--fold-corner);
     border-bottom-right-radius: var(--fold-corner);
 }
+
+/* BatteryMeter (Controls/BatteryMeter.cs, its style ControllerIcons.xaml
+   139-155): the outline and cap in the tertiary text color, the bar in the
+   primary, both gold while low. The bolt is cold blue in every state. While
+   the battery charges under 100 it breathes from full to 0.35 and back, a
+   second each way on a sine (46-50, 243-257), and holds at full where
+   motion is reduced (133-134). It reads left to right in every language
+   and stands in the middle of its line. With no battery it takes no room. */
+.battery-meter {
+    --battery-fill: var(--TextFillColorPrimaryBrush);
+    display: inline-flex;
+    flex: none;
+    align-self: center;
+    vertical-align: middle;
+    direction: ltr;
+    color: var(--TextFillColorTertiaryBrush);
+}
+.battery-meter.low { --battery-fill: var(--WaitBrush); color: var(--WaitBrush); }
+.battery-meter.no-battery { display: none; }
+.battery-meter > svg { display: block; overflow: visible; }
+.battery-meter .battery-outline { fill: none; stroke: currentColor; stroke-width: 1.5; }
+.battery-meter .battery-cap { fill: currentColor; }
+.battery-meter .battery-bar { fill: var(--battery-fill); }
+.battery-meter .battery-bolt { fill: var(--ColdBrush); }
+.battery-meter.breathing .battery-bolt { animation: battery-breath 1s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate; }
+@keyframes battery-breath { from { opacity: 1; } to { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) {
+    .battery-meter.breathing .battery-bolt { animation: none; }
+}
+
+/* KindIcon (Controls/KindIcon.cs): a square of the font size, or of 17/18
+   of it for a drawn kind, in the text's color: filled as a SymbolIcon is,
+   or in lines as a DecorativeStrokeIcon is. It keeps its size in a row and
+   stays in the middle of the room it is given, where KindIcon centers its
+   glyph and its drawing (50-55, 103-109). */
+svg.kind-icon { display: inline-block; flex: none; align-self: center; vertical-align: middle; overflow: visible; }
