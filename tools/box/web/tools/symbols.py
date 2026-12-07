@@ -63,6 +63,9 @@ DEFAULT = [
     # (39-46): CaretUp24 and CaretDown24 on a vertical bar (135, 164),
     # CaretLeft24 and CaretRight24 on a horizontal one (255, 282).
     "CaretUp24:filled", "CaretDown24:filled", "CaretLeft24:filled", "CaretRight24:filled",
+    # Devices: Pair a Controller's Bluetooth24 (DevicesPage.xaml 638), and
+    # EyeOff24 on Hide from List and Eye24 on Show in List (1063, 1073).
+    "Bluetooth24", "EyeOff24", "Eye24",
 ]
 
 
