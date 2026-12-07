@@ -17,10 +17,9 @@ namespace PadForge.ViewModels
         private void ReloadMenus() { }
         /// <summary>PadViewModel.cs 7807: reloads the Bass Shakers group.</summary>
         private void ReloadRumbleAudio() { }
-        /// <summary>PadViewModel.cs 8238: reloads the SOCD card.</summary>
-        private void ReloadSocd() { }
-        /// <summary>PadViewModel.cs 8094: reloads the Keep Awake card.</summary>
-        private void ReloadKeepAwake() { }
+        // ReloadSocd and ReloadKeepAwake (PadViewModel.cs 8238, 8094) are
+        // copied with the output cards (PadViewModel.OutputCards.cs in
+        // lines.json).
         /// <summary>PadViewModel.cs 1668: filters the WPF pickers' collection views.</summary>
         private void ApplyMappingPickerFilter() { }
 

@@ -2414,5 +2414,164 @@
   },
   "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
   "suffix": "    }\n}"
+ },
+ {
+  "name": "PadViewModel.GyroLabeledOption.cs",
+  "source": "PadForge.App/ViewModels/PadViewModel.cs",
+  "first": 18,
+  "last": 50,
+  "check": {
+   "16": "namespace PadForge.ViewModels",
+   "18": "/// <summary>Localized display + canonical-value pair for combo-box",
+   "24": "public sealed class GyroLabeledOption : System.ComponentModel.INotifyPropertyChanged",
+   "35": "Strings.CultureChanged += OnCultureChanged;",
+   "48": "public override bool Equals(object obj) => obj is GyroLabeledOption o",
+   "50": "    }",
+   "52": "/// <summary>",
+   "59": "public partial class PadViewModel : ViewModelBase"
+  },
+  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{",
+  "suffix": "}"
+ },
+ {
+  "name": "PadViewModel.SlotMenuSet.cs",
+  "source": "PadForge.App/ViewModels/PadViewModel.cs",
+  "first": 6456,
+  "last": 6464,
+  "check": {
+   "6454": "public bool HasSelectedMenu => _selectedMenu != null;",
+   "6456": "private PadForge.Engine.Data.MappingSet SlotMenuSet",
+   "6460": "var sets = PadForge.Common.Input.SettingsManager.SlotMappingSets;",
+   "6462": "return sets[PadIndex] ??= new PadForge.Engine.Data.MappingSet();",
+   "6464": "}",
+   "6466": "/// <summary>Rebuilds the Menus collection from this slot's live"
+  },
+  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "PadViewModel.OutputCards.cs",
+  "source": "PadForge.App/ViewModels/PadViewModel.cs",
+  "parts": [
+   {
+    "first": 7585,
+    "last": 7589
+   },
+   {
+    "text": "        // 7590-7909: the Bass Shakers group (#236) and its RumbleAudioService commands, which no output card binds."
+   },
+   {
+    "first": 7910,
+    "last": 7942
+   },
+   {
+    "text": "        // 7943-7952: KbmSurfaceScopeVisible, the mapping table's keyboard and mouse scope, which no output card binds."
+   },
+   {
+    "first": 7953,
+    "last": 8456
+   }
+  ],
+  "check": {
+   "7583": "public const int OutputTabIndex = 17;",
+   "7585": "/// <summary>Slot-type gate for the output cards. SOCD covers the",
+   "7589": "public bool OutputTabVisible => _outputType is not (VirtualControllerType.Midi or VirtualControllerType.Vr);",
+   "7591": "/// <summary>Slot-type gate for the Bass Shakers group. The feature",
+   "7906": "public RelayCommand RumbleAudioStopTestCommand =>",
+   "7908": "RumbleAudioService.StopTest(PadIndex));",
+   "7911": "//  Simultaneous Press (SOCD), discussion #240",
+   "7924": "public bool SocdCardVisible =>",
+   "7933": "public bool KbmSocdCardVisible =>",
+   "7940": "public bool KbmSocdEditorVisible =>",
+   "7942": "&& (_kbmConfig?.KeyboardEnabled ?? true);",
+   "7944": "/// <summary>Gate for the mapping table's keyboard / mouse scope. The",
+   "7949": "public bool KbmSurfaceScopeVisible =>",
+   "7951": "&& (_kbmConfig?.Surfaces ?? KbmSlotConfig.DefaultSurfaces) == KbmSlotConfig.DefaultSurfaces;",
+   "7953": "/// <summary>True when the slot's pairs use the flat raw-index",
+   "7959": "public bool SocdUsesRawIndices =>",
+   "7972": "public bool KeepAwakeCardVisible =>",
+   "7976": "public bool KeepAwakeEnabled",
+   "7992": "public bool KeepAwakeMotion",
+   "8007": "public string KeepAwakeAxis",
+   "8029": "public System.Collections.Generic.IReadOnlyList<GyroLabeledOption> AvailableKeepAwakeAxes =>",
+   "8041": "public int KeepAwakeDeflection",
+   "8061": "public RelayCommand ResetKeepAwakeDeflectionCommand =>",
+   "8079": "public RelayCommand ResetKeepAwakeCardCommand =>",
+   "8094": "public void ReloadKeepAwake()",
+   "8107": "public string SocdMode",
+   "8126": "public System.Collections.Generic.IReadOnlyList<SocdModeOption> AvailableSlotSocdModes",
+   "8145": "public System.Collections.Generic.IReadOnlyList<GyroLabeledOption> SocdButtonOptions",
+   "8197": "public ObservableCollection<SlotSocdPairItem> SocdPairItems { get; } = new();",
+   "8211": "internal void OnSocdPairEdited()",
+   "8238": "public void ReloadSocd()",
+   "8308": "public RelayCommand AddSocdPairCommand =>",
+   "8325": "public RelayCommand<SlotSocdPairItem> RemoveSocdPairCommand =>",
+   "8335": "public RelayCommand ResetSocdModeCommand =>",
+   "8340": "public RelayCommand ResetSocdCardCommand =>",
+   "8360": "public sealed class SlotSocdPairItem : ObservableObject",
+   "8444": "internal string Serialize()",
+   "8456": "        }",
+   "8458": "/// <summary>One Bass Shakers voice row (#236). Keyed by voice"
+  },
+  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "PadViewModel.Sections.SocdSummary.cs",
+  "source": "PadForge.App/ViewModels/PadViewModel.Sections.cs",
+  "first": 765,
+  "last": 780,
+  "check": {
+   "763": "        }",
+   "766": "//  What the folded output cards say (#574)",
+   "770": "public string SocdSummary",
+   "775": "foreach (var option in AvailableSlotSocdModes)",
+   "778": "return Strings.Instance.Common_Off;",
+   "780": "        }",
+   "781": "    }",
+   "782": "}"
+  },
+  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "SlotButtonSocd.ResolveGamepadMask.cs",
+  "source": "PadForge.App/Common/Input/SlotButtonSocd.cs",
+  "parts": [
+   {
+    "first": 1,
+    "last": 4
+   },
+   {
+    "text": "    // 5-28: the summary of the cleaner Step 5 runs on a slot's final buttons."
+   },
+   {
+    "first": 29,
+    "last": 30
+   },
+   {
+    "text": "        // 31-165: the cleaner's pairs and state, ApplyGamepad, ApplyRaw and ParsePairs, which Step 5 runs on the engine's side."
+   },
+   {
+    "first": 166,
+    "last": 188
+   }
+  ],
+  "check": {
+   "1": "using System;",
+   "3": "namespace PadForge.Common.Input",
+   "29": "internal sealed class SlotButtonSocd",
+   "30": "    {",
+   "31": "private struct Pair",
+   "164": "        }",
+   "166": "/// <summary>Mapping TARGET name",
+   "168": "internal static ushort ResolveGamepadMask(string target) => target switch",
+   "185": "_ => 0,",
+   "186": "};",
+   "187": "    }",
+   "188": "}"
+  },
+  "prefix": "",
+  "suffix": ""
  }
 ]
