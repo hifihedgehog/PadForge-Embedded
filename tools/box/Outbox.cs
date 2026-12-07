@@ -10,7 +10,12 @@ namespace BoxBridge;
 /// message that would pass the bound is refused, the queue is emptied, the
 /// model closes the page's connection, and the send loop closes the socket.
 /// The page reconnects and gets a fresh graph, which holds everything it
-/// missed, so nothing that was queued is sent.</summary>
+/// missed, so nothing that was queued is sent.
+///
+/// When the model's connection for the page fails, it posts
+/// Connection.FailedMark after its last message. The mark is not queued:
+/// the send loop sends what was queued before it, then closes the socket
+/// with 1011.</summary>
 sealed class Outbox
 {
     /// <summary>About six graphs of the largest slot tried so far: an
@@ -26,7 +31,7 @@ sealed class Outbox
     readonly SemaphoreSlim _signal = new(0, 1);
     readonly TaskCompletionSource _refused = new(TaskCreationOptions.RunContinuationsAsynchronously);
     long _chars;
-    bool _full;
+    bool _full, _failed;
 
     /// <summary>True once a message was refused. Nothing is queued after.</summary>
     public bool Full
@@ -34,17 +39,31 @@ sealed class Outbox
         get { lock (_queue) return _full; }
     }
 
+    /// <summary>True once the model's connection for the page failed, which
+    /// the connection posts as Connection.FailedMark. It sends nothing after.</summary>
+    public bool Failed
+    {
+        get { lock (_queue) return _failed; }
+    }
+
     /// <summary>Completes when a message is refused. Its waiters run on the
     /// thread pool, never on the model's thread that posted.</summary>
     public Task Refused => _refused.Task;
 
     /// <summary>Queues a message for the socket. False when it would pass the
-    /// bound.</summary>
+    /// bound. The failure mark is taken, not queued, and returns true, since
+    /// the page did not fall behind.</summary>
     public bool Post(string text)
     {
         lock (_queue)
         {
             if (_full) return false;
+            if (ReferenceEquals(text, BoxModel.Channel.Connection.FailedMark))
+            {
+                _failed = true;
+                if (_signal.CurrentCount == 0) _signal.Release();
+                return true;
+            }
             if (_chars + text.Length > MaxChars)
             {
                 _full = true;

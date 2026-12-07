@@ -26,7 +26,8 @@
 // goes as null from then on, as a member whose getter throws does. After a
 // change that fails, the connection sends the graph again. A graph that
 // still fails after GraphTries tries, or that throws outside any member,
-// ends the connection's sending (Failed).
+// ends the connection's sending (Failed), and the connection hands its send
+// function FailedMark, on which the box closes the page's socket with 1011.
 //
 // All calls are made on the thread that owns the view models, as PadForge
 // makes every view-model write on its dispatcher (InputService.cs 27-30).
@@ -97,6 +98,13 @@ public sealed class Connection : IDisposable
     /// drops what the page sends. Logged once.</summary>
     public bool Failed { get; private set; }
 
+    /// <summary>Handed to the send function once, in place of a message,
+    /// when the connection fails. Every message is a JSON object, and this
+    /// is not JSON. The page's queue takes it by reference
+    /// (BoxBridge.Outbox.Post) and closes the socket with 1011, so the
+    /// page does not sit open on a model that sends nothing.</summary>
+    public static readonly string FailedMark = "the connection failed";
+
     /// <summary>The tries a graph gets. Each failed try sets the member that
     /// threw to null for the next.</summary>
     const int GraphTries = 4;
@@ -158,6 +166,7 @@ public sealed class Connection : IDisposable
                 Failed = true;
                 _closed = true;
                 _log("the connection sends nothing more");
+                _send(FailedMark);
                 return;
             }
         }

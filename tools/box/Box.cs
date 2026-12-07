@@ -458,7 +458,8 @@ sealed class Box
 
     const string Unauthorized = """
         <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>PadForge</title>
-        <meta name="viewport" content="width=device-width, initial-scale=1.0"></head>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <link rel="icon" href="data:,"></head>
         <body style="background:#0a0e15;color:#eef2f7;font-family:system-ui,sans-serif;padding:40px">
         <p>This page needs its access code. Open the address PadForge prints, which ends in ?code=.</p></body></html>
         """;
@@ -955,12 +956,13 @@ sealed class Box
     ///
     /// The receive loop puts each message back together from its frames, up
     /// to <see cref="MaxPageMessage"/>, and hands it whole to the model,
-    /// which applies it on its own thread. A longer message closes the
-    /// socket. The send loop is the socket's only sender, since a .NET
-    /// WebSocket takes one send at a time: it sends the model's messages in
-    /// the order the model queued them (Outbox), as soon as they come, and
-    /// the poses and status every 16 ms. A page whose queue fills is cut off
-    /// and reconnects.</summary>
+    /// which applies it on its own thread. A longer message is dropped whole
+    /// and the loop reads on. The send loop is the socket's only sender,
+    /// since a .NET WebSocket takes one send at a time: it sends the model's
+    /// messages in the order the model queued them (Outbox), as soon as they
+    /// come, and the poses and status every 16 ms. A page whose queue fills
+    /// is cut off and reconnects. A page whose model connection failed gets
+    /// what was queued before the failure, then a close with 1011.</summary>
     async Task Live(HttpListenerContext ctx)
     {
         var wsc = await ctx.AcceptWebSocketAsync(subProtocol: null);
@@ -974,23 +976,32 @@ sealed class Box
         {
             var buffer = new byte[4096];
             using var message = new MemoryStream();
+            // A message over the cap stops being copied, is dropped whole at
+            // its last frame, and the loop reads on, as PadForge's controller
+            // socket does (WebControllerServer.cs 1586-1615).
+            bool overflowed = false;
+            long length = 0;
             try
             {
                 while (ws.State == WebSocketState.Open)
                 {
                     var r = await ws.ReceiveAsync(buffer, done.Token);
                     if (r.MessageType == WebSocketMessageType.Close) break;
-                    if (message.Length + r.Count > MaxPageMessage)
+                    length += r.Count;
+                    if (!overflowed)
                     {
-                        closeStatus = WebSocketCloseStatus.MessageTooBig;
-                        closeWhy = "message too long";
-                        break;
+                        if (message.Length + r.Count > MaxPageMessage) overflowed = true;
+                        else message.Write(buffer, 0, r.Count);
                     }
-                    message.Write(buffer, 0, r.Count);
                     if (!r.EndOfMessage) continue;
-                    if (r.MessageType == WebSocketMessageType.Text)
+                    if (overflowed)
+                        Log($"a page sent a message of {length.ToString("N0", CultureInfo.InvariantCulture)} bytes, "
+                            + $"over the {MaxPageMessage.ToString("N0", CultureInfo.InvariantCulture)} the box reads. It was dropped");
+                    else if (r.MessageType == WebSocketMessageType.Text)
                         session?.Receive(Encoding.UTF8.GetString(message.GetBuffer(), 0, (int)message.Length));
                     message.SetLength(0);
+                    length = 0;
+                    overflowed = false;
                 }
             }
             catch (Exception) { }
@@ -1005,12 +1016,23 @@ sealed class Box
             {
                 while (!done.IsCancellationRequested && ws.State == WebSocketState.Open)
                 {
+                    // Read before the queue is emptied: the model posts the
+                    // failure mark after its last message, so every message
+                    // queued before the mark goes out before the close.
+                    bool failed = outbox.Failed;
                     while (outbox.TryTake(out var text)) await Send(ws, text, done.Token);
                     if (outbox.Full)
                     {
                         Log("a page fell behind the model's messages. Its socket is closed");
                         closeStatus = WebSocketCloseStatus.PolicyViolation;
                         closeWhy = "fell behind";
+                        break;
+                    }
+                    if (failed)
+                    {
+                        Log("a page's model connection failed. Its socket is closed");
+                        closeStatus = WebSocketCloseStatus.InternalServerError;
+                        closeWhy = "model failed";
                         break;
                     }
                     long now = _clock.ElapsedMilliseconds;
