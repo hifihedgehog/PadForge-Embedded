@@ -100,6 +100,10 @@ namespace BoxModel
         {
             _dispatcher = Dispatcher.ForThisThread();
             _dispatcher.Wake = () => _wake.Set();
+            // The thread runs nothing but the dispatcher's work from here on,
+            // as WPF's message loop does with the dispatcher's context set
+            // (Dispatcher.cs 2055-2058, PushFrameImpl).
+            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(_dispatcher));
             Dispatcher.UnhandledReport = e => s_line("DISPATCHER " + e.GetType().FullName + ": " + e.Message);
             System.Windows.Application.MakeCurrent();
             PadForge.App.CaptureStartupUICulture();

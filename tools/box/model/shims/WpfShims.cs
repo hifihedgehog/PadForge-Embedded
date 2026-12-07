@@ -5,9 +5,12 @@
 //
 // What each does on the box:
 // - Dispatcher runs on the model thread, which plays PadForge's UI thread
-//   (Host.cs): BeginInvoke and InvokeAsync queue work there, Invoke runs it
-//   there and waits, and DispatcherTimer ticks there. Application.Current is
-//   the box's one application, whose Dispatcher is the model thread's.
+//   (BoxCore.cs): BeginInvoke and InvokeAsync queue work there, Invoke runs it
+//   there and waits, and DispatcherTimer ticks there. Each piece of work and
+//   each tick runs with the dispatcher's DispatcherSynchronizationContext, so
+//   code after an await returns to the model thread, as in WPF.
+//   Application.Current is the box's one application, whose Dispatcher is the
+//   model thread's.
 // - DependencyObject keeps each property's value in a table and calls the
 //   property's changed callback, as WPF's property system does for a local
 //   value. No binding, style, inheritance or animation runs.
@@ -121,7 +124,33 @@ namespace System.Windows.Threading
         public bool HasShutdownStarted { get; private set; }
         public bool HasShutdownFinished { get; private set; }
 
-        Dispatcher(Thread thread) { Thread = thread; }
+        /// <summary>The context each piece of work runs with (WPF's
+        /// Dispatcher.cs 1733 and 2850).</summary>
+        internal readonly DispatcherSynchronizationContext _defaultDispatcherSynchronizationContext;
+
+        Dispatcher(Thread thread)
+        {
+            Thread = thread;
+            _defaultDispatcherSynchronizationContext = new DispatcherSynchronizationContext(this);
+        }
+
+        /// <summary>Runs <paramref name="work"/> with this dispatcher's
+        /// context and puts the thread's own context back after, as WPF's
+        /// DispatcherOperation.InvokeImpl does around each operation
+        /// (DispatcherOperation.cs 488-541).</summary>
+        void InContext(Action work)
+        {
+            var old = SynchronizationContext.Current;
+            try
+            {
+                SynchronizationContext.SetSynchronizationContext(_defaultDispatcherSynchronizationContext);
+                work();
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(old);
+            }
+        }
 
         public static Dispatcher CurrentDispatcher => t_current ??= new Dispatcher(Thread.CurrentThread);
 
@@ -215,7 +244,7 @@ namespace System.Windows.Threading
                     if (_queue.Count == 0) break;
                     op = _queue.Dequeue();
                 }
-                op.Run();
+                InContext(op.Run);
                 ran++;
             }
             return ran;
@@ -232,7 +261,10 @@ namespace System.Windows.Threading
             DispatcherTimer[] due;
             lock (_timers) due = _timers.ToArray();
             long now = System.Diagnostics.Stopwatch.GetTimestamp();
-            foreach (var t in due) t.TickIfDue(now);
+            // WPF raises Tick from a dispatcher operation
+            // (DispatcherTimer.cs 247-250 and 277-286), so it runs with the
+            // operation's context.
+            foreach (var t in due) InContext(() => t.TickIfDue(now));
             TimeSpan? next = null;
             now = System.Diagnostics.Stopwatch.GetTimestamp();
             lock (_timers)
@@ -245,6 +277,38 @@ namespace System.Windows.Threading
             }
             return next;
         }
+    }
+
+    /// <summary>WPF's DispatcherSynchronizationContext
+    /// (WindowsBase/System/Windows/Threading/DispatcherSynchronizationContext.cs):
+    /// Post queues the callback on the dispatcher at the context's priority
+    /// (69-77). Send runs it on the dispatcher's thread and waits, at once
+    /// when the caller is that thread (50-64).</summary>
+    [BoxModel.WpfShim]
+    public sealed class DispatcherSynchronizationContext : SynchronizationContext
+    {
+        readonly Dispatcher _dispatcher;
+        readonly DispatcherPriority _priority;
+
+        public DispatcherSynchronizationContext() : this(Dispatcher.CurrentDispatcher, DispatcherPriority.Normal) { }
+        public DispatcherSynchronizationContext(Dispatcher dispatcher) : this(dispatcher, DispatcherPriority.Normal) { }
+
+        public DispatcherSynchronizationContext(Dispatcher dispatcher, DispatcherPriority priority)
+        {
+            ArgumentNullException.ThrowIfNull(dispatcher);
+            _dispatcher = dispatcher;
+            _priority = priority;
+        }
+
+        public override void Send(SendOrPostCallback d, object state)
+        {
+            if (_dispatcher.CheckAccess()) d(state);
+            else _dispatcher.Invoke(d, state);
+        }
+
+        public override void Post(SendOrPostCallback d, object state) => _dispatcher.BeginInvoke(_priority, d, state);
+
+        public override SynchronizationContext CreateCopy() => new DispatcherSynchronizationContext(_dispatcher, _priority);
     }
 
     [BoxModel.WpfShim]

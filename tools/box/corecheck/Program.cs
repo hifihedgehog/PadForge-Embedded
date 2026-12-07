@@ -380,6 +380,20 @@ static class CoreCheck
         bool ok = DeadZoneRow("after the first Add", core, vm, gadget, slot, guid, 60);
         ok &= CheckSecondSlot(core, guid, () => gadget.Plugs, gadget.Summary) == 0;
         ok &= DeadZoneRow("after the refused second Add", core, vm, gadget, slot, guid, 60);
+        // The page opens the new slot after Add a Controller (MainWindow.xaml.cs
+        // 6275-6280). On a box with one port that slot has no controller, so
+        // a dead zone set there leaves the port's output as it was.
+        int second = SettingsManager.GetAssignedSlots(guid).Where(i => i != slot).DefaultIfEmpty(-1).First();
+        if (second < 0)
+        {
+            Console.WriteLine("OWNER the second Add left the pad on no second slot WRONG");
+            ok = false;
+        }
+        else
+        {
+            FailedSlots("after the refused second Add", vm);
+            ok &= DeadZoneRow("on slot " + second + ", the second Add's slot", core, vm, gadget, second, guid, 60, expectEffect: false);
+        }
         int plugs = gadget.Plugs;
         string preset = InputManager.GetDefaultProfileId(vm.Pads[slot].OutputType);
         vm.Pads[slot].ProfileId = preset;
@@ -400,8 +414,12 @@ static class CoreCheck
     /// zone as it is, 2 s after it is set to <paramref name="value"/>, and 2
     /// s after it is set back, each a second after its set. Holds when the
     /// share of the time the stick reads zero rises by a quarter or more
-    /// with the set and comes back within a tenth.</summary>
-    static bool DeadZoneRow(string when, BoxModel.BoxCore core, MainViewModel vm, CheckGadget gadget, int slot, Guid guid, double value)
+    /// with the set and comes back within a tenth. With
+    /// <paramref name="expectEffect"/> false, for a slot whose controller is
+    /// not on the port, it holds when the share stays within a tenth
+    /// throughout.</summary>
+    static bool DeadZoneRow(string when, BoxModel.BoxCore core, MainViewModel vm, CheckGadget gadget, int slot, Guid guid, double value,
+        bool expectEffect = true)
     {
         var stick = vm.Pads[slot].StickConfigs.FirstOrDefault();
         if (stick == null)
@@ -421,11 +439,25 @@ static class CoreCheck
         stick.DeadZoneBoth = old;
         core.Pump(TimeSpan.FromMilliseconds(1000));
         var back = Window(core, gadget, 2000);
-        bool ok = set.Fraction - before.Fraction >= 0.25 && Math.Abs(back.Fraction - before.Fraction) < 0.1;
+        bool returned = Math.Abs(back.Fraction - before.Fraction) < 0.1;
+        bool ok = expectEffect ? set.Fraction - before.Fraction >= 0.25 && returned
+            : Math.Abs(set.Fraction - before.Fraction) < 0.1 && returned;
         Console.WriteLine("DEADZONE " + when + ": " + old + " to " + value + " and back, item X " + stick.DeadZoneX + " Y " + stick.DeadZoneY
             + ", dirty " + dirtyBefore + " then " + dirtySet + ", PadSetting X " + savedSet + " then " + savedLater
             + " | zeros " + Describe(before) + " set " + Describe(set) + " back " + Describe(back) + (ok ? "" : " WRONG") + " at " + Now());
         return ok;
+    }
+
+    /// <summary>What PadForge shows of a slot whose controller failed to
+    /// create: each Home card's summary (DashboardViewModel.SlotSummary,
+    /// filled at InputService.cs 4614), each sidebar item
+    /// (NavControllerItemViewModel, InputService.cs 5314) and the status
+    /// line, where Step 5 raises Status_SlotCreateFailed_Format.</summary>
+    static void FailedSlots(string tag, MainViewModel vm)
+    {
+        Console.WriteLine("FAILED " + tag + ": Home " + string.Join(" ", vm.Dashboard.SlotSummaries.Select(s => s.PadIndex + (s.IsCreateFailed ? " failed" : " ok")))
+            + " | sidebar " + string.Join(" ", vm.NavControllerItems.Select(n => n.PadIndex + (n.IsCreateFailed ? " failed" : " ok")))
+            + " | status " + vm.StatusText + " at " + Now());
     }
 
     static (int Count, int Zeros, int Min, int Max, double Fraction) Window(BoxModel.BoxCore core, CheckGadget gadget, int ms)
