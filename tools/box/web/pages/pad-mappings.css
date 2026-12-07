@@ -863,8 +863,82 @@
 .ui-button.pm-quiet-text { padding: 0 14px; color: var(--TextFillColorPrimaryBrush); }
 .ui-button.pm-quiet-text:disabled { color: var(--TextFillColorDisabledBrush); }
 
-/* Under the source (1487-1505), 12 clear of the end. */
-.sl-under { grid-column: mode / end; grid-row: 4; display: flex; flex-wrap: wrap; min-width: 0; margin-right: 12px; }
+/* Under the source (1481-1505), from Mode's column on and 12 clear of the
+   end: FlexLinePanel (Controls/FlexLinePanel.cs) with no gaps, holding
+   the mode's settings, the deadzone, the input's dials and the shaping.
+   Each part is as wide as it needs and moves to a new line whole when the
+   line has too little left. One wider than a whole line takes the line,
+   and its settings wrap there. Each part is as tall as its line. */
+.sl-under { grid-column: mode / end; grid-row: 4; display: flex; flex-wrap: wrap; align-content: flex-start; min-width: 0; margin-right: 12px; }
+.sl-ublock { flex: 0 1 auto; display: flex; flex-wrap: wrap; align-content: flex-start; min-width: 0; }
+
+/* LineGroup (675-683) under a source: 40 tall at the least. One wider
+   than its line is cut at the line's end, as WPF clips it. */
+.sl-under .pm-linegroup { flex: 0 1 auto; min-height: 40px; overflow: clip; overflow-clip-margin: 4px; }
+.pm-linegroup > .ui-combo { flex: none; }
+
+/* LineSlider and LineDeadzoneSlider (721-727): 120 wide. */
+.ui-slider.pm-lineslider { flex: none; width: 120px; }
+
+/* DzValueEdit (App.xaml 1380-1433), the page's copy until the shared one
+   lands: 13 in the primary text and tabular figures at the right of a box
+   as wide as its words, 20 at the least, 8 after its slider, inside a
+   clear edge 1 wide with corners 4 and 3 in before the words. The words
+   stand 3 from the box's end, where WPF's own inset leaves them, the width
+   of a space before the unit. Under the pointer the box takes the raised
+   fill, and with the focus the field's fill and a cold edge. Words that
+   are no number draw WPF's default ErrorTemplate, a square red edge 1
+   wide around the box. */
+.dz-value-edit {
+    flex: none;
+    box-sizing: border-box;
+    min-width: 20px;
+    margin: 0 0 0 8px;
+    padding: 2px 2px 2px 5px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    outline: none;
+    background: transparent;
+    color: var(--TextFillColorPrimaryBrush);
+    caret-color: var(--TextFillColorPrimaryBrush);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.33;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+    field-sizing: content;
+}
+.dz-value-edit:hover { background: var(--SteelRaisedBrush); }
+.dz-value-edit:focus { border-color: var(--ColdBrush); background: var(--SteelFieldBrush); }
+.dz-value-edit.invalid { border-radius: 0; outline: 1px solid #ff0000; }
+.dz-value-edit:disabled { opacity: 0.45; }
+
+/* DzPercent (App.xaml 1434-1442): the unit right after its number, 13 in
+   the primary text. */
+.dz-percent { flex: none; color: var(--TextFillColorPrimaryBrush); font-size: 13px; white-space: nowrap; }
+
+/* A plain ComboBox on a line (1184, 1250), 4 in. A gate's picker (1181-
+   1193) is 150 at the least, and over it, where its words would stand,
+   the input waited on: 14 in the primary text, 9 in and 34 clear of the
+   end for the chevron, 260 at the most and cut short with an ellipsis
+   (PickerWords, 434-451). The words take no clicks. */
+.ui-combo.pm-plainpicker { padding-left: 4px; }
+.ui-combo.pm-gatepicker { min-width: 150px; }
+.pm-pickergrid { flex: none; display: grid; align-items: center; }
+.pm-pickergrid > * { grid-area: 1 / 1; }
+.pm-pickerwords {
+    position: relative;
+    min-width: 0;
+    max-width: 260px;
+    margin: 0 34px 0 9px;
+    overflow: hidden;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 14px;
+    line-height: 1.33;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    pointer-events: none;
+}
 
 /* Add Source (1565-1588), on a line 42 tall at the least under a soft
    hairline, 2 in. The offer of the other direction is QuietPlainButton in
@@ -897,3 +971,11 @@
 .pm-bar.pm-valuebar { flex: none; width: 180px; margin-left: 0; }
 .pm-bar.pm-valuebar b { background: var(--EmberBrush); }
 .pm-valuetext { min-width: 40px; margin-left: 12px; color: var(--ColdBrush); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* PadForge's picture holds one view, the slot's own controller
+   (PadPage.xaml 3593-3605), and under it only the line a recording shows
+   and the picked control's bar (3660-3820). The plugged-in pad's picture,
+   the headings, the note, the readouts, the veil and the logs are not
+   PadForge's, so none of them shows. */
+.pv-in, .pv-head, .pv-note, .pv-readout, .pv-veil, .pv-logs { display: none !important; }
+.pv-in + .pv-view { border-left: 0; }
