@@ -1,3 +1,280 @@
-/* Section 3, Motion & Touch: its own styles, which come with the port of
-   it. Until then the page draws the section's frame and title from
-   pages/pad.css. */
+/* Section 3 of the controller page, Motion & Touch (pages/pad-motion.js):
+   PadForge's styles for it (Views/PadPage.xaml 8715-10639, App.xaml,
+   Resources/ControllerIcons.xaml, bb59658c8), each under the section's
+   root. The root has the class pad-kit, so the section kit's styles
+   (pages/pad-kit.css) draw the parts every section shares: the window's
+   text, the card and its head, ChipSteel, FieldValueEdit, FieldUnit,
+   SwitchCheckBox, PartBodyPanel, TileGridPanel, LiveWell, EndsLabel and
+   CardDescription. This file holds what Motion & Touch alone uses, and
+   loads after the kit's, so a rule of the same weight here wins. The
+   colors are the shared keys (shell/shell.css). A Border's line is
+   var(--Hairline), and the pens of the live views stay as LiveViews.cs
+   draws them, unrounded (README, Hairlines). */
+
+/* The section's ScrollViewer (8718): 36 at its sides, the bar's gutter
+   taken off the right (pages/pad.css), and the tiles' 24 over and under
+   (8769). */
+.motion-section { padding: 24px calc(36px - var(--pad-gutter)) 24px 36px; }
+
+/* A panel that rests its parts (IsEnabled) stacks them as the StackPanel
+   it stands for, each margin kept whole, and draws nothing of its own. */
+.motion-section .motion-enable {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+/* Reset All docks at the end of a card's head (QuietResetButton, App.xaml
+   741). */
+.motion-section .card-head-end { margin-left: auto; }
+
+/* DzLabel and DzSubLabel (8733-8744): 170 wide and 12 before the control,
+   wrapping, or a sub-row's 154 wide, 16 in, in the sub-row color. Their
+   width is fixed, so they never give way. */
+.motion-section .dz-label {
+    flex: none;
+    box-sizing: border-box;
+    width: 170px;
+    margin-right: 12px;
+    color: var(--TextFillColorPrimaryBrush);
+    overflow-wrap: break-word;
+}
+.motion-section .dz-sub-label {
+    flex: none;
+    box-sizing: border-box;
+    width: 154px;
+    margin: 0 12px 0 16px;
+    color: var(--SubRowTextBrush);
+    overflow-wrap: break-word;
+}
+
+/* The slider is the shared Slider. DzSlider keeps 60 (8748). */
+.motion-section .setting-row > .dz-slider { min-width: 60px; }
+
+/* A part that fills its row (SettingRow.Fills) holds a picker at its own
+   width at the left of the room (HorizontalAlignment Left). */
+.motion-section .fills-slot { display: flex; align-items: center; }
+
+/* The kit's FieldValueEdit (PadPage.xaml 468-508): a box that stands at its
+   label's 12 (Margin 0) has no lead, and a gesture's box is 56 at the least
+   (GestureValueWidth, 8725). */
+.motion-section .field-value-edit.edit-lead { margin-left: 0; }
+.motion-section .field-value-edit.gesture-value { min-width: 56px; }
+
+/* DzValueText (8755-8761): a value read and not typed, 13 in tabular
+   figures, here at its label's 12 (Margin 0, 9019). */
+.motion-section .dz-value-text { flex: none; color: var(--TextFillColorPrimaryBrush); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+/* The Gyro card's live view (8895-8948): the horizon, and 18 after it the
+   rates and the accelerometer's line, both in the middle of the well's
+   height. The rates' grid (8907-8936): the axis's name 12 before its bar,
+   the bar taking the room left and 40 at the least, then its rate, rows
+   26 tall. */
+.motion-section .gyro-live,
+.motion-section .touch-live { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+.motion-section .gyro-horizon,
+.motion-section .touch-surface { display: block; overflow: visible; }
+.motion-section .gyro-readings,
+.motion-section .touch-readings { min-width: 0; margin-left: 18px; }
+.motion-section .gyro-rates { display: grid; grid-template-columns: auto minmax(40px, 1fr) auto; grid-auto-rows: 26px; align-items: center; }
+.motion-section .rate-label { margin-right: 12px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+.motion-section .center-bar { display: block; width: 100%; height: 12px; }
+
+/* LiveNumber (424-432): 13 in tabular figures in the cold color, 44 wide at
+   the least with its digits at the right, 12 after what is before it. The
+   rates' are 78 wide at the least (8922). The touch readings' stand right
+   after their letter (Margin 0, 9734). */
+.motion-section .live-number {
+    flex: none;
+    min-width: 44px;
+    margin-left: 12px;
+    color: var(--ColdBrush);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+.motion-section .live-number.rate-number { min-width: 78px; }
+.motion-section .live-number.edit-lead { margin-left: 0; }
+
+/* The accelerometer's line (8940-8945): 12 in tabular figures in the
+   tertiary color, 6 under the rates, its two spaces kept, cut short with an
+   ellipsis. */
+.motion-section .live-accel {
+    margin-top: 6px;
+    overflow: hidden;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: pre;
+    text-overflow: ellipsis;
+}
+
+/* GyroHorizon (LiveViews.cs 103-162) with the brushes of PadPage.xaml
+   8903-8905: the face, the ground, the ladder at 1.2, the horizon at 1.6,
+   the rim at 1 and its marks at 1.4 in the rim's brush, and the
+   controller's mark at 2.4 with round ends and joins over its dot. */
+.motion-section .gh-face { fill: var(--SteelFieldBrush); }
+.motion-section .gh-ground { fill: var(--SteelRaisedBrush); }
+.motion-section .gh-ladder { stroke: var(--SteelLineBrush); stroke-width: 1.2; }
+.motion-section .gh-horizon { stroke: var(--ColdBrush); stroke-width: 1.6; }
+.motion-section .gh-rim { fill: none; stroke: var(--SteelLineSoftBrush); stroke-width: 1; }
+.motion-section .gh-tick { stroke: var(--SteelLineSoftBrush); stroke-width: 1.4; }
+.motion-section .gh-mark { fill: none; stroke: var(--EmberBrush); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.motion-section .gh-dot { fill: var(--EmberBrush); }
+
+/* CenterBar (LiveViews.cs 223-244) with the brushes of PadPage.xaml 8921:
+   the track, the rate's fill and the middle's mark. */
+.motion-section .cb-track { fill: var(--SteelLineSoftBrush); }
+.motion-section .cb-fill { fill: var(--ColdBrush); }
+.motion-section .cb-tick { fill: var(--SteelMarkBrush); }
+
+/* TouchSurface (LiveViews.cs 392-428) with the brushes of PadPage.xaml
+   9729-9730: the pad inside its edge at 1.2, the middle's dashes of 3 and 4
+   at 1, and each finger, its trail 6 wide with round ends. */
+.motion-section .ts-pad { fill: var(--SteelFieldBrush); stroke: var(--SteelLineBrush); stroke-width: 1.2; }
+.motion-section .ts-split { stroke: var(--SteelLineSoftBrush); stroke-width: 1; stroke-dasharray: 3 4; }
+.motion-section .ts-trail { stroke: var(--EmberBrush); stroke-width: 6; stroke-linecap: round; }
+.motion-section .ts-finger { fill: var(--EmberBrush); }
+
+/* The touch readings (9731-9739): a line 26 tall each, the axis's letter
+   16 wide, 13 in the tertiary color. */
+.motion-section .touch-reading { display: flex; align-items: center; height: 26px; }
+.motion-section .touch-axis { flex: none; width: 16px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+
+/* The lines under a row (8834, 8863): 182 in, where the row's control
+   starts, 4 up into the row and 8 over what follows, 13 in the tertiary
+   color. What the game reads wraps, the calibration's line does not. */
+.motion-section .passthrough-line,
+.motion-section .calibration-line { margin: -4px 12px 8px 182px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+.motion-section .passthrough-line { overflow-wrap: break-word; }
+.motion-section .calibration-line { white-space: nowrap; }
+
+/* The calibration's buttons (8851-8861): a WrapPanel that takes the row,
+   each button 4 over and under and 10 before the next. Reset Calibration is
+   the ResetAllButton look with the plain button's height, sides and size. */
+.motion-section .calibrate-wrap { display: flex; flex-wrap: wrap; align-items: center; }
+.motion-section .calibrate-wrap > .ui-button { flex: none; margin: 4px 10px 4px 0; }
+.motion-section .ui-button.quiet-reset.reset-all.reset-calibration { min-height: 36px; padding: 0 14px; font-size: 14px; }
+
+/* The kit's SwitchCheckBox (ControllerIcons.xaml 1004-1044) dims to 0.45
+   when it is disabled. A switch in a panel that rests its parts is
+   disabled by the panel, as WPF disables what a disabled element holds,
+   and dims the same. */
+.motion-section .switch-check-box:has(> input:disabled) { opacity: 0.45; cursor: default; }
+
+/* A line's switch (9556-9565): the switch and its reset side by side. */
+.motion-section .fold-switch { display: inline-flex; align-items: center; }
+
+/* WPF-UI's CheckBox (wpfui src/Wpf.Ui/Controls/CheckBox/CheckBox.xaml
+   29-224) as a Gyro On button (9291): 120 by 32 at the least, padded
+   0,5,11,6, a box 20 square and its words 8 after it, 14 in the primary
+   color (CheckBoxForeground, wpfui
+   src/Wpf.Ui/Resources/Theme/Dark.xaml 389). A stub until the shared
+   CheckBox lands: the browser draws the box. */
+.motion-section .check-box-stub {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-width: 120px;
+    min-height: 32px;
+    padding: 5px 11px 6px 0;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 14px;
+    cursor: pointer;
+}
+.motion-section .check-box-stub > input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--EmberBrush);
+    cursor: inherit;
+}
+.motion-section .check-box-words { margin-left: 8px; white-space: nowrap; }
+
+/* Gyro On Buttons (9242-9298): the label 12 down and the reset 6 down, on
+   the list's first button. The list is 260 wide and 160 tall at the most,
+   6 over and under, and scrolls. Its buttons stand one under the next and
+   keep 16 clear at the list's right edge, where the bar stands over the
+   list (wpfui src/Wpf.Ui/Controls/DynamicScrollViewer/DynamicScrollViewer.xaml
+   24-64). The browser's bar takes room of its own instead, 10 wide when
+   thin, so its room is always kept and the buttons keep the other 6. */
+.motion-section .setting-row.top-row { align-items: flex-start; }
+.motion-section .setting-row.top-row > .dz-label { margin-top: 12px; }
+.motion-section .setting-row.top-row > .quiet-reset { margin-top: 6px; }
+.motion-section .check-list {
+    box-sizing: border-box; max-width: 260px; max-height: 160px; margin: 6px 0;
+    overflow-x: hidden; overflow-y: auto; scrollbar-gutter: stable;
+}
+.motion-section .check-list-items { display: flex; flex-direction: column; margin-right: 6px; }
+
+/* The Aim Engage picker (9154-9176): the shared ComboBox across the room,
+   up to 260, padded 4 by 2. Over it while no input is picked, the saved
+   input in words (PickerWords, 434-451): 14 in the primary text, 9 in and
+   34 clear of the end for the chevron, cut short with an ellipsis, taking
+   no clicks. Record (9177-9184): EmberIconButtonHot, 4 after the picker,
+   its glyph in ember. */
+.motion-section .picker-grid { display: grid; align-items: center; }
+.motion-section .picker-grid > * { grid-area: 1 / 1; }
+.motion-section .ui-combo.motion-input-picker { min-width: 0; padding: 2px 0 2px 4px; }
+.motion-section .picker-words {
+    position: relative;
+    min-width: 0;
+    margin: 0 34px 0 9px;
+    overflow: hidden;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 14px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    pointer-events: none;
+}
+.motion-section .ui-button.icon.icon-hot:hover:not(:disabled) { border-color: var(--EmberBrush); }
+.motion-section .ui-button.motion-record { flex: none; margin-left: 4px; }
+.motion-section .motion-record-glyph { color: var(--EmberBrush); }
+
+/* The picked input's device (9189-9192): 12 in the secondary color, 182 in
+   and 12 from the end, 4 up into the row over it and 8 over what follows,
+   cut short with an ellipsis. */
+.motion-section .device-line {
+    margin: -4px 12px 8px 182px;
+    overflow: hidden;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 12px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* The magnetometer's calibration (9606-9618): a plain button 8 under the
+   line, padded 12 by 6. */
+.motion-section .mag-line { display: flex; margin-top: 8px; }
+.motion-section .ui-button.mag-calibrate { flex: none; padding: 6px 12px; }
+
+/* The touchpad picked (9656-9676): its label in the secondary color 8
+   before a picker 120 wide, 12 over the rows. StatLabel
+   (ControllerIcons.xaml 131-137) with Margin 0,4,0,2 (PadPage.xaml 9678):
+   the mouse rows' heading, 12 SemiBold in the tertiary color. */
+.motion-section .touchpad-pick { display: flex; align-items: center; margin-bottom: 12px; }
+.motion-section .touchpad-pick-label { flex: none; margin-right: 8px; color: var(--TextFillColorSecondaryBrush); }
+.motion-section .stat-label {
+    margin: 4px 0 2px;
+    color: var(--TextFillColorTertiaryBrush);
+    font: 600 12px var(--BodyFontFamily);
+}
+
+/* The kit's CardDescription: the IR pointer's note stands 4 under the rows,
+   its margin set in place of the style's, so More follows with nothing
+   between (10589-10591). */
+.motion-section .card-description.pointer-note { margin: 4px 0 0; }
+
+/* The recorded gestures (10494-10516): 8 over Record New, each a line 2
+   over and under of its name, its summary 12 either side in the secondary
+   color, and Remove padded 8 by 2. Record New is padded 10 by 4 at the
+   left (10518-10520). */
+.motion-section .custom-gestures { display: flex; flex-direction: column; margin-bottom: 8px; }
+.motion-section .custom-gesture { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; margin: 2px 0; }
+.motion-section .custom-gesture-summary { margin: 0 12px; color: var(--TextFillColorSecondaryBrush); }
+.motion-section .ui-button.custom-gesture-remove { padding: 2px 8px; }
+.motion-section .ui-button.record-gesture { align-self: flex-start; padding: 4px 10px; }

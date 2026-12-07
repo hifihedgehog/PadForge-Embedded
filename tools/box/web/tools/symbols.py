@@ -69,6 +69,11 @@ DEFAULT = [
     # The macro editor's steps: E75C on the Clear button beside a step's
     # source Record button (PadPage.xaml 14651) and E8C8 on Duplicate (16166).
     "Eraser24", "Copy24",
+    # The touchpad's Stick / D-Pad Output line (PadPage.xaml 9903). PadForge
+    # draws TouchpadStickIconGeometry (ControllerIcons.xaml 57), an outline
+    # taken from Segoe Fluent Icons' F108 (PadForge 1e6296568), which cannot
+    # ship. Joystick20 is the nearest Fluent symbol, not the same shape.
+    "Joystick20",
 ]
 
 
