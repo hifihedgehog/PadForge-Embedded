@@ -2417,7 +2417,9 @@
                 removeHoverQuadrant();
                 hoverQuadrant = null;
             }
-            canvas.style.cursor = "";
+            // Cursors.Arrow (1482). A view that only turns leaves the cursor
+            // to its host.
+            if (inputs === "all") canvas.style.cursor = "default";
         }
 
         // TryResolveQuadrantHit (1491-1515): { hit, target }.
@@ -2737,7 +2739,14 @@
             reset.className = "ui-button";
             reset.style.padding = "4px 8px";
             reset.textContent = WORDS.Pad_ResetView;
-            reset.addEventListener("click", resetView);
+            // A button over the picture keeps its own click: the host's
+            // click lets go of the pick only on the bare picture
+            // (PictureHost_MouseLeftButtonUp, IsBarePicture and
+            // IsAControlOverThePicture, PadPage.xaml.cs 361-390).
+            reset.addEventListener("click", function (e) {
+                e.stopPropagation();
+                resetView();
+            });
             cornerTools.appendChild(reset);
             parent.appendChild(cornerTools);
         }
@@ -2803,6 +2812,10 @@
         }
 
         canvas.style.touchAction = "none";
+        // Neither the view (ControllerModelView.xaml) nor the picture's host
+        // (PictureHost, PadPage.xaml 3590-3605) sets a cursor, so the arrow
+        // shows until a control is under the pointer (1325, 1338).
+        canvas.style.cursor = "default";
 
         // Viewport_PreviewMouseLeftButtonDown (997-1005) and
         // Viewport_MouseRightButtonDown (1054-1061).
@@ -3040,7 +3053,11 @@
             startFrames();
         };
         api._redraw = function () { needsDraw = true; startFrames(); };
-        api._inputs = function (level) { inputs = level; };
+        api._inputs = function (level) {
+            inputs = level;
+            // A view that only turns leaves the cursor to its host.
+            if (level !== "all") canvas.style.cursor = "";
+        };
         return api;
     }
 
