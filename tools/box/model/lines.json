@@ -1005,6 +1005,24 @@
   "suffix": "    }\n}"
  },
  {
+  "name": "InputManager.SocdKeepAwake.cs",
+  "source": "PadForge.App/Common/Input/InputManager.Step5.VirtualDevices.cs",
+  "first": 166,
+  "last": 291,
+  "check": {
+   "166": "Button SOCD (#240)",
+   "171": "private readonly SlotButtonSocd[] _slotButtonSocd = new SlotButtonSocd[MaxPads];",
+   "203": "internal static void ApplyKeepAwake(Engine.Data.MappingSet ms, ref Gamepad gp, long nowMs = 0)",
+   "225": "private static bool StickAtRest(short x, short y, short margin)",
+   "234": "internal const long KeepAwakeMotionPeriodMs = 500;",
+   "256": "internal static short KeepAwakeLevel(int pct, bool motion, long nowMs)",
+   "279": "private SlotButtonSocd ResolveSlotSocd(int padIndex, bool extendedIndices)",
+   "291": "}"
+  },
+  "prefix": "using System;\nusing PadForge.Engine;\nnamespace PadForge.Common.Input\n{\n    public partial class InputManager\n    {",
+  "suffix": "    }\n}"
+ },
+ {
   "name": "InputManager.SlotCarriesTouchpad.cs",
   "source": "PadForge.App/Common/Input/InputManager.cs",
   "first": 328,
@@ -2535,39 +2553,19 @@
   "suffix": "    }\n}"
  },
  {
-  "name": "SlotButtonSocd.ResolveGamepadMask.cs",
+  "name": "SlotButtonSocd.cs",
   "source": "PadForge.App/Common/Input/SlotButtonSocd.cs",
-  "parts": [
-   {
-    "first": 1,
-    "last": 4
-   },
-   {
-    "text": "    // 5-28: the summary of the cleaner Step 5 runs on a slot's final buttons."
-   },
-   {
-    "first": 29,
-    "last": 30
-   },
-   {
-    "text": "        // 31-165: the cleaner's pairs and state, ApplyGamepad, ApplyRaw and ParsePairs, which Step 5 runs on the engine's side."
-   },
-   {
-    "first": 166,
-    "last": 188
-   }
-  ],
+  "first": 1,
+  "last": 188,
   "check": {
    "1": "using System;",
    "3": "namespace PadForge.Common.Input",
    "29": "internal sealed class SlotButtonSocd",
-   "30": "    {",
-   "31": "private struct Pair",
-   "164": "        }",
-   "166": "/// <summary>Mapping TARGET name",
+   "59": "public void Configure(string mode, string pairs, bool extendedIndices)",
+   "94": "public ushort ApplyGamepad(ushort buttons)",
+   "115": "public void ApplyExtended(uint[] words)",
+   "134": "private static Pair[] ParsePairs(string pairs, bool extendedIndices)",
    "168": "internal static ushort ResolveGamepadMask(string target) => target switch",
-   "185": "_ => 0,",
-   "186": "};",
    "187": "    }",
    "188": "}"
   },

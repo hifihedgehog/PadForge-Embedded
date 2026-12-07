@@ -23,9 +23,11 @@
 // final value, is taken on the box's side of the frame, where the engine hands
 // it to the wire. From that frame on, every frame carries the final value.
 //
-// Keep Controller Awake is then switched on, which the box's pass leaves to
-// the route (InputManager.BoxPassRefusal): the engine's frames stop while the
-// passes go on, and come back once it is switched off.
+// The output cards are then set through the channel as the page's cards set
+// them: Keep Controller Awake on the left X at 20 percent and the right Y at
+// 10, then with Add Motion, and a SOCD pair on A and B in each mode the card
+// offers. The frames show Step 5's results, and the
+// engine serves every pass.
 //
 // Then every SDL button, and each trigger at full pull, is held in turn and
 // the engine's report compared with the route's report for the same reading
@@ -185,9 +187,10 @@ static class EngineCheck
         {
             lock (boxLog) return boxLog.Count(l => l == text);
         }
-        bool BoxSaid(string part)
+        bool BoxSaid(string part) => BoxCount(part) > 0;
+        int BoxCount(string part)
         {
-            lock (boxLog) return boxLog.Exists(l => l.Contains(part, StringComparison.Ordinal));
+            lock (boxLog) return boxLog.Count(l => l.Contains(part, StringComparison.Ordinal));
         }
         // The slot's settings file as the last run left it.
         string settingsFile = Path.Combine(dir, "settings.xml");
@@ -380,50 +383,131 @@ static class EngineCheck
                 }
             }
 
-            // Keep Controller Awake, which the box's pass does not run
-            // (InputManager.BoxPassRefusal). Switched on in the slot's
-            // mapping set, where the pad page's switch writes it
-            // (PadViewModel.cs 6456-6464 and 7976-7987), the engine stops
-            // serving the slot and sends no frame while the pad thread's
-            // passes go on. The box's reader then sends the route's reading
-            // (Reader.cs 279-304). Switched off, the engine serves the slot
-            // again.
-            const string Refused = "engine: the slot keeps the controller awake, so the route serves the slot";
-            const string Serving = "engine: PadForge's pass serves the slot, profile " + ProfileId + ", lane none";
-            // This project does not reference PadForge.Engine, where
-            // MappingSet is, so the set and its switch are reached by name.
-            var sets = typeof(PadForge.Common.Input.SettingsManager).GetProperty("SlotMappingSets")?.GetValue(null) as Array;
-            object? set = sets?.GetValue(Slot.Index);
-            var keepAwake = set?.GetType().GetProperty("KeepAwakeEnabled");
-            Check(set != null && keepAwake != null, "the slot has a mapping set whose Keep Controller Awake can be switched");
-            if (set != null && keepAwake != null)
+            // The output cards under the pad's picture (PadViewModel.cs
+            // 7969-8345), set through the page's channel as the cards send
+            // their sets and commands. Step 5
+            // runs both on the slot's final output (Step5 2550-2584), so the
+            // engine serves the slot all along and no line hands it to the
+            // route.
+            var inbox4 = new BlockingCollection<string>();
+            using (var cards = host.Open(m => { inbox4.Add(m); return true; }))
             {
-                int refused = BoxLines(Refused), serving = BoxLines(Serving);
-                long servedOn = Volatile.Read(ref served);
-                keepAwake.SetValue(set, true);
-                // A pass that read the switch before it flipped may still
-                // send its frame.
-                Thread.Sleep(100);
-                long framesOn = Volatile.Read(ref frames), passesOn = Volatile.Read(ref passes);
-                Thread.Sleep(500);
-                long quietFrames = Volatile.Read(ref frames) - framesOn;
-                long quietPasses = Volatile.Read(ref passes) - passesOn;
-                Line($"PHASE keep awake on: {quietFrames} frames and {quietPasses} passes of the pad thread in 500 ms, "
-                     + $"{Volatile.Read(ref served) - servedOn} served by the engine since the switch");
-                Check(quietPasses > 0 && quietFrames == 0, "keep awake on: the passes go on and the engine sends no frame");
-                Check(BoxLines(Refused) == refused + 1, "keep awake on: the port says once that the route serves the slot");
-                keepAwake.SetValue(set, false);
-                long framesOff = Volatile.Read(ref frames);
-                var off = Stopwatch.StartNew();
-                while (Volatile.Read(ref frames) == framesOff && off.ElapsedMilliseconds < 1000) Thread.Sleep(1);
-                double backMs = off.Elapsed.TotalMilliseconds;
-                bool back = Volatile.Read(ref frames) > framesOff;
-                Thread.Sleep(200);
-                Line(string.Create(CultureInfo.InvariantCulture,
-                    $"PHASE keep awake off: {(back ? $"the first frame {backMs:F1} ms after the switch" : "no frame in 1000 ms")}, "
-                    + $"{Volatile.Read(ref frames) - framesOff} frames by 200 ms later"));
-                Check(back, "keep awake off: the engine's frames come back within 1000 ms");
-                Check(BoxLines(Serving) == serving + 1, "keep awake off: the port says once that PadForge's pass serves the slot");
+                var pads = Graph(inbox4, 10000, "PadViewModel");
+                Check(pads.Count == 1, $"the graph holds the slot's PadViewModel ({pads.Count})");
+                if (pads.Count == 1)
+                {
+                    var (padId, padMembers) = pads.First();
+                    Check(padMembers.GetValueOrDefault("KeepAwakeCardVisible") == "true"
+                          && padMembers.GetValueOrDefault("SocdCardVisible") == "true",
+                        "the pad shows the Keep Controller Awake and SOCD cards");
+                    void PadSet(string prop, string json) => cards.Receive(
+                        $"{{\"op\":\"set\",\"id\":{padId},\"prop\":\"{prop}\",\"value\":{json}}}");
+                    void PadInvoke(string command) => cards.Receive(
+                        $"{{\"op\":\"invoke\",\"id\":{padId},\"command\":\"{command}\",\"arg\":null}}");
+                    int routeLines = BoxCount("so the route serves the slot");
+                    long servedFrom = Volatile.Read(ref served), passesFrom = Volatile.Read(ref passes);
+
+                    // Keep Controller Awake: the held axis at the level of its
+                    // deflection while the stick rests (ApplyKeepAwake, Step5
+                    // 203-223, and KeepAwakeLevel, 256-275). The report's X
+                    // carries the level and its Y the level less 1, as a
+                    // centered Y reads -1 (CenterY below).
+                    var rest = Last();
+                    foreach (var (axis, pct) in new[] { ("LX", 20), ("RY", 10) })
+                    {
+                        PadSet("KeepAwakeAxis", $"\"{axis}\"");
+                        PadSet("KeepAwakeDeflection", pct.ToString(CultureInfo.InvariantCulture));
+                        PadSet("KeepAwakeEnabled", "true");
+                        Thread.Sleep(300);
+                        var held = Last();
+                        int level = 32767 * pct / 100;
+                        bool ok = axis == "LX"
+                            ? held.Lx == level && held.Ly == rest.Ly && held.Rx == rest.Rx && held.Ry == rest.Ry
+                            : held.Ry == level - 1 && held.Lx == rest.Lx && held.Ly == rest.Ly && held.Rx == rest.Rx;
+                        Line($"PHASE keep awake {axis} at {pct} percent: {held.SticksText}");
+                        Check(ok, $"keep awake {axis} at {pct} percent: {axis} holds {(axis == "LX" ? level : level - 1)} and the other axes rest");
+                    }
+                    PadSet("KeepAwakeAxis", "\"LX\"");
+                    PadSet("KeepAwakeDeflection", "20");
+                    PadSet("KeepAwakeMotion", "true");
+                    Thread.Sleep(100);
+                    int motionFrom = Count();
+                    Thread.Sleep(1000);
+                    var swept = Since(motionFrom).Select(r => (int)r.Lx).ToList();
+                    int motionLevel = 32767 * 20 / 100, band = motionLevel / 4, lo = motionLevel - band / 2, hi = lo + band;
+                    int min = swept.Count > 0 ? swept.Min() : 0, max = swept.Count > 0 ? swept.Max() : 0;
+                    Line($"PHASE keep awake motion: {swept.Count} frames in 1000 ms, LX {min} to {max}, {swept.Distinct().Count()} values");
+                    Check(swept.Count > 0 && min >= lo && max <= hi && min <= lo + 100 && max >= hi - 100,
+                        $"keep awake motion: LX sweeps the band {lo} to {hi}");
+                    PadSet("KeepAwakeMotion", "false");
+                    PadSet("KeepAwakeEnabled", "false");
+                    Thread.Sleep(300);
+                    Check(Last().Sticks == rest.Sticks, $"keep awake off: the sticks rest again ({Last().SticksText})");
+
+                    // Button SOCD: the card adds a DPadLeft:DPadRight pair
+                    // (PadViewModel.cs 8308-8322). An SDL gamepad's D-pad
+                    // reaches the engine as one POV (SdlDeviceWrapper.cs
+                    // 2183-2189), which cannot hold left and right at once,
+                    // so the check sets the pair's buttons to A and B
+                    // (SlotSocdPairItem, 8387-8410). Each mode the card offers
+                    // (8126-8139) then cleans the pair as SocdCleaner.StepPair
+                    // rules (SocdCleaner.cs 120-168). SDL's South and East are
+                    // buttons 0 and 1, XInput's A and B 0x1000 and 0x2000.
+                    PadInvoke("AddSocdPairCommand");
+                    long pairId = -1;
+                    var waitPair = Stopwatch.StartNew();
+                    while (pairId < 0 && waitPair.ElapsedMilliseconds < 5000)
+                    {
+                        if (!inbox4.TryTake(out var m, 100)) continue;
+                        using var doc = JsonDocument.Parse(m);
+                        var msg = doc.RootElement;
+                        if (msg.ValueKind == JsonValueKind.Object
+                            && msg.TryGetProperty("op", out var op) && op.GetString() == "change"
+                            && msg.TryGetProperty("prop", out var prop) && prop.GetString() == "SocdPairItems"
+                            && msg.TryGetProperty("value", out var items) && items.ValueKind == JsonValueKind.Array
+                            && items.GetArrayLength() > 0)
+                        {
+                            var newest = items[items.GetArrayLength() - 1];
+                            if (newest.TryGetProperty("$id", out var pid) || newest.TryGetProperty("$ref", out pid))
+                                pairId = pid.GetInt64();
+                        }
+                    }
+                    Check(pairId >= 0, "socd: the card's new pair reaches the page");
+                    foreach (var (member, target) in new[] { ("TargetA", "ButtonA"), ("TargetB", "ButtonB") })
+                        cards.Receive($"{{\"op\":\"set\",\"id\":{pairId},\"prop\":\"{member}\",\"value\":\"{target}\"}}");
+                    const uint SdlA = 1u << 0, SdlB = 1u << 1;
+                    const int XA = 0x1000, XB = 0x2000;
+                    var steps = new (string Name, uint Held)[]
+                    {
+                        ("A", SdlA), ("then B", SdlA | SdlB), ("A let go", SdlB),
+                        ("then A", SdlA | SdlB), ("both let go", 0),
+                    };
+                    var expected = new Dictionary<string, int[]>
+                    {
+                        ["LastWins"] = new[] { XA, XB, XB, XA, 0 },
+                        ["Neutral"] = new[] { XA, 0, XB, 0, 0 },
+                        ["FirstWins"] = new[] { XA, XA, XB, XB, 0 },
+                        [""] = new[] { XA, XA | XB, XB, XA | XB, 0 },
+                    };
+                    foreach (string mode in new[] { "LastWins", "Neutral", "FirstWins", "" })
+                    {
+                        PadSet("SocdMode", $"\"{mode}\"");
+                        Thread.Sleep(100);
+                        var got = steps.Select(st => Sweep(st.Held, 0, 0).Buttons & (XA | XB)).ToArray();
+                        string name = mode.Length == 0 ? "off" : mode;
+                        Line($"PHASE socd {name}: " + string.Join(", ", steps.Select((st, i) => $"{st.Name} {got[i]:x4}")));
+                        Check(got.SequenceEqual(expected[mode]), $"socd {name}: A and B as StepPair gives them ("
+                            + string.Join(" ", expected[mode].Select(v => v.ToString("x4", CultureInfo.InvariantCulture))) + ")");
+                    }
+                    PadInvoke("ResetSocdCardCommand");
+                    PadInvoke("ResetKeepAwakeCardCommand");
+                    Thread.Sleep(100);
+
+                    long servedDelta = Volatile.Read(ref served) - servedFrom, passesDelta = Volatile.Read(ref passes) - passesFrom;
+                    Line($"PHASE cards: {passesDelta} passes of the pad thread, {servedDelta} served by the engine");
+                    Check(BoxCount("so the route serves the slot") == routeLines && passesDelta - servedDelta <= 2,
+                        "cards: the engine serves every pass, and nothing hands the slot to the route");
+                }
             }
 
             // The sweep: each control against the route, report only.
@@ -531,10 +615,12 @@ static class EngineCheck
         return (Read("LeftThumbDeadZoneX"), Read("LeftThumbDeadZoneY"));
     }
 
-    /// <summary>Waits for a graph on the session and returns its
-    /// StickConfigItems by id, each member as its JSON text, as
-    /// dzcheck_box.py's sticks_in finds them.</summary>
-    static Dictionary<long, Dictionary<string, string>> Graph(BlockingCollection<string> inbox, int timeoutMs)
+    /// <summary>Waits for a graph on the session and returns its objects of
+    /// <paramref name="type"/> by id, each member that is no object or array
+    /// as its JSON text, as dzcheck_box.py's sticks_in finds the
+    /// StickConfigItems.</summary>
+    static Dictionary<long, Dictionary<string, string>> Graph(BlockingCollection<string> inbox, int timeoutMs,
+        string type = "StickConfigItem")
     {
         var found = new Dictionary<long, Dictionary<string, string>>();
         var w = Stopwatch.StartNew();
@@ -543,17 +629,17 @@ static class EngineCheck
             if (!inbox.TryTake(out var m, 100)) continue;
             using var doc = JsonDocument.Parse(m);
             if (!doc.RootElement.TryGetProperty("op", out var op) || op.GetString() != "graph") continue;
-            Walk(doc.RootElement.GetProperty("root"), found);
+            Walk(doc.RootElement.GetProperty("root"), found, type);
             return found;
         }
         return found;
     }
 
-    static void Walk(JsonElement e, Dictionary<long, Dictionary<string, string>> found)
+    static void Walk(JsonElement e, Dictionary<long, Dictionary<string, string>> found, string type)
     {
         if (e.ValueKind == JsonValueKind.Object)
         {
-            if (e.TryGetProperty("$type", out var t) && t.ValueKind == JsonValueKind.String && t.GetString() == "StickConfigItem"
+            if (e.TryGetProperty("$type", out var t) && t.ValueKind == JsonValueKind.String && t.GetString() == type
                 && e.TryGetProperty("$id", out var id))
             {
                 var members = new Dictionary<string, string>();
@@ -561,10 +647,10 @@ static class EngineCheck
                     if (p.Value.ValueKind is not (JsonValueKind.Object or JsonValueKind.Array)) members[p.Name] = p.Value.GetRawText();
                 found[id.GetInt64()] = members;
             }
-            foreach (var p in e.EnumerateObject()) Walk(p.Value, found);
+            foreach (var p in e.EnumerateObject()) Walk(p.Value, found, type);
         }
         else if (e.ValueKind == JsonValueKind.Array)
-            foreach (var v in e.EnumerateArray()) Walk(v, found);
+            foreach (var v in e.EnumerateArray()) Walk(v, found, type);
     }
 
     /// <summary>Every public field of HMGamepadState set to a value unlike

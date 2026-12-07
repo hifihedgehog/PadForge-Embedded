@@ -25,6 +25,10 @@ namespace PadForge.Common.Input
         // ── InputManager.cs ──
         /// <summary>InputManager.cs line 119.</summary>
         public const int MaxPads = 16;
+        /// <summary>InputManager.cs line 265. The poll loop's focus check sets
+        /// it (lines 4631 and 4639), and the box runs no such check, so it
+        /// stays false.</summary>
+        private bool _focusSuspended;
         /// <summary>InputManager.cs line 280.</summary>
         private UserSetting[] _settingSnapshotBuffer = new UserSetting[16];
         /// <summary>InputManager.cs line 286.</summary>
@@ -160,7 +164,13 @@ namespace PadForge.Common.Input
         internal MidiSlotConfig[] _midiConfigs = new MidiSlotConfig[MaxPads];
         /// <summary>Step5 line 792.</summary>
         internal KbmSlotConfig[] _kbmConfigs = new KbmSlotConfig[MaxPads];
-        // SlotLabel and ShownSlotNumber (lines 3225-3238) are copied (lines.json).
+        /// <summary>Step5 line 873. Step 5's slot loop counts a slot's
+        /// inactive passes here, and the box's pass runs only on its active
+        /// slot, so its count stays 0.</summary>
+        private readonly int[] _slotInactiveCounter = new int[MaxPads];
+        // The button SOCD cleaners and Keep Controller Awake (lines 166-291)
+        // and SlotLabel and ShownSlotNumber (lines 3225-3238) are copied
+        // (lines.json).
 
         // ── InputManager.Step4b.EvaluateMacros.cs ──
         /// <summary>Step4b line 241.</summary>

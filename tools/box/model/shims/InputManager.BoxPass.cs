@@ -9,6 +9,11 @@
 // the slot's virtual controller built as that table's null-controller run
 // builds it.
 //
+// The box's pass also runs two parts of Step 5 the table's pass refuses
+// (InputManager.Parity.cs 147-151): button SOCD and Keep Controller Awake,
+// copied from Step 5 (lines.json, InputManager.SocdKeepAwake.cs and
+// SlotButtonSocd.cs) and called where Step 5 calls them.
+//
 // The table's pass throws where PadForge would do more than is written here.
 // The box asks first instead (BoxPassRefusal), on every pass, so a slot that
 // needs more gets no frame from this pass at all, and the box sends it the
@@ -25,23 +30,20 @@ namespace PadForge.Common.Input
     {
         /// <summary>Why the pass does not run on the slot as it stands, or
         /// null when it does. Each test is one the parity table's pass makes
-        /// before it goes on (InputManager.Parity.cs 115-122 and 147-153):
-        /// button SOCD, which a set with a SocdMode and SocdPairs turns on
-        /// (ResolveSlotSocd, Step5 279-291), Keep Controller Awake
-        /// (ApplyKeepAwake, Step5 205), the frame gate above 1000 passes a
-        /// second (EveryPassFrameGate.Engaged), a Motion Gyro or Motion
-        /// Accel row (InputManager.cs 4126-4127) and a sourced motion axis
-        /// row (4128 and 4133-4134). The rows are walked by index, as
-        /// PadForge's poll thread walks a set the UI thread may change
-        /// (InputManager.MotionRows.cs 106-111).</summary>
+        /// before it goes on (InputManager.Parity.cs 115-122 and 152-153):
+        /// the frame gate above 1000 passes a second
+        /// (EveryPassFrameGate.Engaged), a Motion Gyro or Motion Accel row
+        /// (InputManager.cs 4126-4127) and a sourced motion axis row (4128
+        /// and 4133-4134). The rows are walked by index, as PadForge's poll
+        /// thread walks a set the UI thread may change
+        /// (InputManager.MotionRows.cs 106-111). Button SOCD and Keep
+        /// Controller Awake, which the table also refuses (147-151), run in
+        /// the box's pass (BoxSubmit).</summary>
         internal string BoxPassRefusal(int padIndex)
         {
             if (EveryPassFrameGate.Engaged) return "the frame gate above 1000 passes a second is engaged";
             var ms = SettingsManager.SlotMappingSets[padIndex];
             if (ms == null) return null;
-            if (!string.IsNullOrEmpty(ms.SocdMode) && !string.IsNullOrEmpty(ms.SocdPairs))
-                return "the slot has button SOCD";
-            if (ms.KeepAwakeEnabled) return "the slot keeps the controller awake";
             var rows = ms.Rows;
             if (rows != null)
             {
@@ -89,8 +91,10 @@ namespace PadForge.Common.Input
         /// <summary>Step 5's hand-over for a HIDMaestro slot
         /// (InputManager.Step5.VirtualDevices.cs 2390-2716) on an active slot
         /// with no problem recording running (lines 2307, 2332 and 2343), as
-        /// the parity table writes it (InputManager.Parity.cs 145-278). A
-        /// game mod's trigger threshold applies only while a mod holds one
+        /// the parity table writes it (InputManager.Parity.cs 145-278), with
+        /// the button SOCD (lines 2404-2409 and 2577-2584) and Keep
+        /// Controller Awake (2550-2575) the table leaves out. A game mod's
+        /// trigger threshold applies only while a mod holds one
         /// (GameModEffects.AnyHeld, false until a running mod publishes,
         /// GameModEffects.cs 130 and 351), and the box runs none.</summary>
         string BoxSubmit(int padIndex, HMaestroVirtualController vc)
@@ -104,6 +108,13 @@ namespace PadForge.Common.Input
                 && SlotRawHidSurface[padIndex])
             {
                 var layout = SlotCustomLayouts[padIndex];
+                // Lines 2404-2409.
+                // Button SOCD (#240): clean the final combined
+                // raw buttons right before submit, flat-index
+                // grammar on the word array.
+                var socdExt = ResolveSlotSocd(padIndex, extendedIndices: true);
+                if (socdExt != null)
+                    socdExt.ApplyExtended(CombinedRawHidStates[padIndex].Buttons);
                 // Line 2415.
                 var rawOut = CombinedRawHidStates[padIndex];
                 // Lines 2432-2465, with the frame due on every pass.
@@ -165,6 +176,43 @@ namespace PadForge.Common.Input
             {
                 gpOut.Buttons |= Gamepad.TOUCHPAD;
             }
+
+            // Lines 2550-2584.
+            // Keep Controller Awake (#270): hold the
+            // configured idle deflection on the chosen axis
+            // of the FINAL combined output, so games that
+            // cut vibration on mouse/keyboard input keep
+            // treating this controller as active. Applied
+            // to the local copy right before submit (the
+            // SOCD precedent): the mapping pipeline's
+            // curves and deadzones never see it, and real
+            // output at or above the held level passes
+            // through unchanged.
+            // Live frames only. Two paths arrive here with a
+            // deliberately cleared output, and the hold turned both
+            // back into a pushed stick: the disconnect transition
+            // frame, which is the LAST submit before the wire
+            // freezes for the whole grace period, and the focus
+            // suspend edge plus its upkeep, which neutralize
+            // precisely so the virtual pad reads at rest while the
+            // engine is stopped.
+            if (_slotInactiveCounter[padIndex] == 0 && !_focusSuspended)
+            {
+                var kaSets = SettingsManager.SlotMappingSets;
+                var kaMs = (kaSets != null && padIndex < kaSets.Length)
+                    ? kaSets[padIndex] : null;
+                if (kaMs != null)
+                    ApplyKeepAwake(kaMs, ref gpOut, Environment.TickCount64);
+            }
+
+            // Button SOCD (#240): clean the final combined
+            // bitmask right before submit, so physical,
+            // mapped, and macro contributions are treated
+            // uniformly and the winner's release re-presses
+            // the held partner the same frame.
+            var socdGp = ResolveSlotSocd(padIndex, extendedIndices: false);
+            if (socdGp != null)
+                gpOut.Buttons = socdGp.ApplyGamepad(gpOut.Buttons);
 
             // Lines 2614-2615.
             int pctNow = BatteryPercents[padIndex];
