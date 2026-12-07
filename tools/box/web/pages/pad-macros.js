@@ -28,18 +28,162 @@
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key).
     var SW = {
+        Common_Delete: "Delete", // 64
         Common_Remove: "Remove", // 66
         Common_Duplicate: "Duplicate", // 73
         Common_Rename: "Rename", // 74
         Common_Enabled: "Enabled", // 75
         Common_More: "More", // 79
+        Common_Clear: "Clear", // 109
+        Common_Ms: "ms", // 121
         Macro_EmptyHint: "Pick a macro in the list, or press + beside Macros to make one.", // 429
         Pad_Macros: "Macros", // 1899
+        Pad_ResetSection_Format: "Reset {0}", // 2087
+        Common_Reset_DeadZone: "Reset Deadzone", // 2356
+        Macro_Reset_HoldTime: "Reset Hold Time", // 2357
+        Macro_Reset_PressWindow: "Reset Press Window", // 2358
+        Macro_Reset_Interval: "Reset Interval", // 2359
+        Pad_Invert: "Invert", // 2419
+        Pad_Half: "Half", // 2420
+        Pad_Formula_Insert: "Insert", // 2474
+        Pad_Formula_StarterRecipes: "Starter Recipes", // 2475
+        Pad_Formula_Status_And: "and", // 2483
+        Pad_Formula_Chip_Add: "Add", // 2488
+        Pad_Formula_Chip_Subtract: "Subtract", // 2489
+        Pad_Formula_Chip_Multiply: "Multiply", // 2490
+        Pad_Formula_Chip_Divide: "Divide", // 2491
+        Pad_Formula_Chip_NegateA: "Negate the first source", // 2492
+        Pad_Formula_Chip_OpenGroup: "Open group", // 2493
+        Pad_Formula_Chip_CloseGroup: "Close group", // 2494
+        Pad_Formula_Chip_Half: "0.5: half", // 2495
+        Pad_Formula_Chip_LessThan: "Less than", // 2496
+        Pad_Formula_Chip_GreaterThan: "Greater than", // 2497
+        Pad_Formula_Chip_LessOrEqual: "Less than or equal", // 2498
+        Pad_Formula_Chip_GreaterOrEqual: "Greater than or equal", // 2499
+        Pad_Formula_Chip_Equal: "Equal to", // 2500
+        Pad_Formula_Chip_NotEqual: "Not equal to", // 2501
+        Pad_Formula_Chip_BothConditions: "Both conditions true", // 2502
+        Pad_Formula_Chip_EitherCondition: "Either condition true", // 2503
+        Pad_Formula_Chip_FlipBool: "Flip true/false", // 2504
+        Pad_Formula_Chip_If: "If, with pattern (condition) ? then : else", // 2505
+        Pad_Formula_Chip_Else: "Else half of an if-then-else", // 2506
+        Pad_Formula_Chip_And_Face: "and", // 2507
+        Pad_Formula_Chip_Or_Face: "or", // 2508
+        Pad_Formula_Chip_Not_Face: "not", // 2509
+        Pad_Formula_Chip_If_Face: "if?", // 2510
+        Pad_Formula_Chip_Else_Face: "else:", // 2511
+        Pad_Formula_Chip_Abs: "Magnitude (drops the sign)", // 2512
+        Pad_Formula_Chip_Min: "Smaller of two values", // 2513
+        Pad_Formula_Chip_Max: "Larger of two values", // 2514
+        Pad_Formula_Chip_Clamp: "Keep within a range: clamp(value, low, high)", // 2515
+        Pad_Formula_Chip_Sign: "-1, 0, or +1 from input’s sign", // 2516
+        Pad_Formula_Chip_Lerp: "Blend two values: lerp(a, b, mix0to1)", // 2517
+        Pad_Formula_Chip_Round: "Round to nearest whole number", // 2518
+        Pad_Formula_Chip_Sqrt: "Square root", // 2519
+        Pad_Formula_Chip_Pow: "Raise to a power: pow(value, exponent). A response curve.", // 2520
+        Pad_Formula_Chip_Hypot: "Distance from center for a pair: hypot(x, y). The input to a radial dead zone.", // 2521
+        Pad_Formula_Chip_Deadzone: "Rescale past a dead zone: deadzone(value, inner, outer). Inside inner reads 0, outer reads full, sign kept.", // 2522
+        Pad_Formula_Chip_Floor: "Round down: floor(value).", // 2523
+        Pad_Formula_Chip_Ceil: "Round up: ceil(value).", // 2524
+        Pad_Formula_Chip_Sin: "Sine of an angle in radians: sin(angle).", // 2525
+        Pad_Formula_Chip_Cos: "Cosine of an angle in radians: cos(angle).", // 2526
+        Pad_Formula_Chip_Tan: "Tangent of an angle in radians: tan(angle).", // 2527
+        Pad_Formula_Chip_Atan2: "Angle of a pair in radians: atan2(y, x). Pairs with hypot for stick direction.", // 2528
+        Pad_Formula_Preset_HalfScale_Name: "Half Scale", // 2529
+        Pad_Formula_Preset_HalfScale_Tooltip: "A at half strength", // 2530
+        Pad_Formula_Preset_QuarterScale_Name: "Quarter Scale", // 2531
+        Pad_Formula_Preset_QuarterScale_Tooltip: "A at quarter strength", // 2532
+        Pad_Formula_Preset_ReverseA_Name: "Reverse a", // 2533
+        Pad_Formula_Preset_ReverseA_Tooltip: "Flip A’s sign", // 2534
+        Pad_Formula_Preset_CapTo1_Name: "Cap to ±1", // 2535
+        Pad_Formula_Preset_CapTo1_Tooltip: "Sum A + B but never exceed ±1", // 2536
+        Pad_Formula_Preset_WeightedBlend_Name: "Weighted Blend", // 2537
+        Pad_Formula_Preset_WeightedBlend_Tooltip: "70% of A + 30% of B", // 2538
+        Pad_Formula_Preset_Difference_Name: "Difference", // 2539
+        Pad_Formula_Preset_Difference_Tooltip: "A minus B", // 2540
+        Pad_Formula_Preset_AUnlessIdle_Name: "a Unless Idle", // 2541
+        Pad_Formula_Preset_AUnlessIdle_Tooltip: "Use A, but if A is at rest, fall back to B", // 2542
+        Pad_Formula_Preset_ThresholdGate_Name: "Threshold Gate", // 2543
+        Pad_Formula_Preset_ThresholdGate_Tooltip: "Fire fully if A is past halfway, otherwise zero. Turns an axis into a button.", // 2544
+        Pad_Formula_Preset_BothPressed_Name: "Both Pressed", // 2545
+        Pad_Formula_Preset_BothPressed_Tooltip: "Fire only when A and B are both pushed", // 2546
+        Pad_Formula_Preset_StrongerWins_Name: "Stronger Wins", // 2547
+        Pad_Formula_Preset_StrongerWins_Tooltip: "Whichever of A or B is pushed harder, with sign", // 2548
+        Pad_Sticks_Section_DeadZone: "Deadzone", // 2581
         Macro_Name: "Name", // 2603
+        Macro_When_Header: "When", // 2604
+        Macro_Fire: "Fire", // 2605
+        Macro_OnPress: "On Press", // 2606
+        Macro_OnRelease: "On Release", // 2607
+        Macro_WhileHeld: "While Held", // 2608
+        Macro_Always: "Always", // 2609
+        Macro_CustomExpression: "Custom Expression", // 2610
+        Macro_Expression_Header: "Trigger Formula", // 2611
+        Macro_Expression_Tooltip: "Reference variables as a, b, c, … (or s[0], s[1], …). Supports + - * / && || ?: and every function on the chip row below. The macro fires on the rising edge when the formula’s value crosses 0.5.", // 2612
+        Macro_Expression_Variables: "Variables", // 2613
+        Macro_Expression_AddVariable: "+ Add Variable", // 2614
+        Macro_Expression_Hint: "Each row defines one variable letter (a, b, c, …). Choose Assigned Devices to bind a button, POV, or axis on a physical device, or Virtual Controller to read a channel on the slot’s combined virtual controller output.", // 2615
+        Macro_Expression_Recipe_Single: "a alone", // 2616
+        Macro_Expression_Recipe_Single_Tooltip: "Fire when variable a goes from 0 to 1.", // 2617
+        Macro_Expression_Recipe_Both: "a and b", // 2618
+        Macro_Expression_Recipe_Both_Tooltip: "Fire only when both a and b are active. Classic chord.", // 2619
+        Macro_Expression_Recipe_Either: "a or b", // 2620
+        Macro_Expression_Recipe_Either_Tooltip: "Fire when either a OR b is active.", // 2621
+        Macro_Expression_Recipe_AButNotB: "a but not b", // 2622
+        Macro_Expression_Recipe_AButNotB_Tooltip: "Fire when a is active and b is not.", // 2623
+        Macro_Expression_Recipe_AxisOverHalf: "Axis past 50%", // 2624
+        Macro_Expression_Recipe_AxisOverHalf_Tooltip: "Fire when stick axis a is deflected more than 50% from rest.", // 2625
+        Macro_Source: "Source", // 2626
+        Macro_InputDevice: "Assigned Devices", // 2627
+        Macro_OutputController: "Virtual Controller", // 2628
+        Macro_Threshold: "Threshold", // 2629
+        Macro_ConsumeTrigger: "Consume Trigger Buttons (Hide from Game)", // 2630
+        Macro_ConsumeTrigger_Tooltip: "Eats the trigger input so the game never sees it. Works for virtual controller buttons, raw device buttons, and touchpad or gyro style inputs. Axis-threshold, POV, and gesture triggers are not consumed.", // 2631
         Macro_Layer: "Layer", // 2632
+        Macro_Layer_Tooltip: "Which shift layer this macro belongs to. Any layer fires regardless of the engaged layer. Base and named layers fire only while that layer is engaged, exactly like a mapping row.", // 2633
+        Macro_AlwaysDesc: "Runs continuously while this virtual controller is active. No trigger button required.", // 2635
+        Macro_Repeat: "Repeat", // 2686
+        Macro_RepeatMode: "Mode", // 2687
+        Macro_Once: "Once", // 2688
+        Macro_FixedCount: "Fixed Count", // 2689
+        Macro_UntilRelease: "Until Release", // 2690
+        Macro_Count: "Count", // 2691
+        Macro_DelayMs: "Delay", // 2692
         Macro_NewMacro: "New Macro", // 2694
+        Macro_NotSet: "Not set. Click Record.", // 2697
+        Macro_RepeatInterval_Label: "Interval", // 2795
+        Macro_AddTriggerFromList: "Add from List", // 3775
         Macro_ClearTrigger: "Clear Trigger", // 3776
-        Pad_Section_Macros: "Macros & Menus" // 5295
+        Macro_AddTriggerFromList_Tooltip: "Pick a trigger input from the slot’s devices instead of recording it. Touchpad gestures turned on under Motion & Touch appear here.", // 3777
+        Macro_RemoveTriggerInput: "Remove Input", // 3778
+        Pad_Either: "Bidirectional", // 3782
+        Pad_Either_Tooltip: "When Half is on, fire on deflection past the deadzone in either direction from center (Invert has no effect).", // 3787
+        Macro_AxisDirection: "Direction", // 3793
+        Macro_AxisDirection_Any: "Any", // 3794
+        Macro_AxisDirection_Positive: "Positive", // 3795
+        Macro_AxisDirection_Negative: "Negative", // 3796
+        Macro_HoldForMs: "On Long Press", // 5124
+        Macro_ShortPress: "On Short Press", // 5125
+        Macro_ShortPress_Tooltip: "Fires once when the trigger is released before the hold time elapses. Holding past the threshold fires nothing, so pairing it with On Long Press on the same button gives tap-vs-hold.", // 5126
+        Macro_HoldForMs_Tooltip: "Fires once after the trigger has been held continuously for the hold time. A shorter tap does nothing.", // 5127
+        Macro_DoublePress: "On Double Press", // 5128
+        Macro_DoublePress_Tooltip: "Fires when the trigger is pressed twice within the press window. If held on the second press, it stays active until release.", // 5129
+        Macro_SinglePress: "On Single Press", // 5130
+        Macro_SinglePress_Tooltip: "Fires when a press is not followed by a second press within the press window, so it can share a button with Double or Triple Press. On Press fires instantly instead.", // 5131
+        Macro_TriplePress: "On Triple Press", // 5132
+        Macro_TriplePress_Tooltip: "Fires when the trigger is pressed three times within the press window. If held on the third press, it stays active until release.", // 5133
+        Macro_Toggle: "Toggle", // 5134
+        Macro_Toggle_Tooltip: "First press latches the actions on. Press again to release. Holds and repeats stay active until the second press.", // 5135
+        Macro_Turbo: "Turbo", // 5136
+        Macro_Turbo_Tooltip: "Repeats the actions at the interval below for as long as the trigger is held.", // 5137
+        Macro_TriggerDoublePressMs_Label: "Press Window", // 5139
+        Macro_TriggerHoldMs_Label: "Hold Time", // 5140
+        Pad_Section_Macros: "Macros & Menus", // 5295
+        ResetLabel_OutputChannel: "Output Channel", // 5798
+        Macro_GameTelemetry: "Game Telemetry", // 6339
+        Macro_ScriptValue: "Script Value", // 6340
+        Macro_DeviceConnection: "Device Connection", // 6341
+        Macro_UntilNextPress: "Until Next Press" // 6592
     };
 
     // The markup's Paths: New Macro's plus (13496), the pencil (13689) and
@@ -64,11 +208,13 @@
         for (var i = 0; i < selects.length; i++) if (selects[i].boxCombo) selects[i].boxCombo.close();
     }
 
-    // A Path with no Stretch, 16 by 16 at its own coordinates, stroked in
-    // the button's Foreground with round caps, and round joins where the
-    // markup sets them.
-    function strokeIcon(d, width, roundJoin) {
-        var s = svg("svg", { width: 16, height: 16, viewBox: "0 0 16 16", "class": "macros-path", "aria-hidden": "true", focusable: "false" });
+    // A Path with no Stretch, at its own coordinates in a square of its
+    // Width and Height (16 unless size is given), stroked in the button's
+    // Foreground with round caps, and round joins where the markup sets
+    // them.
+    function strokeIcon(d, width, roundJoin, size) {
+        size = size || 16;
+        var s = svg("svg", { width: size, height: size, viewBox: "0 0 " + size + " " + size, "class": "macros-path", "aria-hidden": "true", focusable: "false" });
         var a = { d: d, fill: "none", stroke: "currentColor", "stroke-width": width, "stroke-linecap": "round" };
         if (roundJoin) a["stroke-linejoin"] = "round";
         svg("path", a, s);
@@ -630,13 +776,19 @@
             ed.macro = null;
         }
 
+        // The editor (13635-16359): the head, When, the Do part and More,
+        // one under the other. after holds what waits for the shared
+        // controls to be built.
         function build(macro) {
-            var es = ed.src = new Source();
+            var es = ed.src = new Source(), after = [];
             ed.macro = macro;
             host.appendChild(editorHead(es, pad, macro));
-            if (UI && UI.upgrade) UI.upgrade(host);
+            host.appendChild(whenBlock(es, pad, macro, after));
             // The Do part (14243-16203), mounted bare where PadForge puts it.
             var doHost = el("div", "macros-do-host", null, host);
+            host.appendChild(moreFold(es, pad, macro, after));
+            if (UI && UI.upgrade) UI.upgrade(host);
+            after.forEach(function (fn) { fn(); });
             ed.actions = global.BoxMacroActions ? global.BoxMacroActions.mount(doHost, macro, pad) : null;
         }
 
@@ -784,6 +936,809 @@
         });
         head.appendChild(more);
         return head;
+    }
+
+    // Rows of the editor's blocks
+
+    // A row: a FlexLinePanel with RowOptionLine (13463-13468), its label
+    // RowOptionLabel (657-663, 13469-13475) and its reset at the line's
+    // end, 10 after the control (RowOptionResetMargin, 13476).
+    function rowLine(parent) { return el("div", "row-option-line", null, parent); }
+
+    function rowLabel(words, tip) {
+        var t = h("span", "row-option-label", words);
+        if (tip) t.title = tip;
+        return t;
+    }
+
+    function rowReset(button) {
+        var part = h("span", "row-option-end row-option-reset");
+        part.appendChild(button);
+        return part;
+    }
+
+    // SettingResetButton (SettingResetButton.cs 38-45): ResetSettingCommand
+    // with the member's name, its tooltip Reset and the row's label.
+    function settingResetPart(src, obj, member, words) {
+        return rowReset(K.settingReset(src, obj, "ResetSettingCommand", words, member));
+    }
+
+    // ResetButton (PadPage.xaml 277-290) running a command of its own.
+    function commandResetPart(src, obj, command, tip) {
+        return rowReset(K.resetButton(src, obj, command, tip));
+    }
+
+    // BoolToVisibilityConverter: shown while the member is true, or with
+    // invert while it is false. A member the box did not send shows
+    // neither way.
+    function showWhile(src, obj, member, node, invert) {
+        function sync() { K.show(node, invert ? obj[member] === false : obj[member] === true); }
+        sync();
+        src.watch(obj, member, sync);
+    }
+
+    // A tooltip bound to a member of the box's (HoldTimeToolTip and the
+    // others), which follows it.
+    function tipFrom(src, obj, member, nodes) {
+        function sync() {
+            var t = obj[member];
+            nodes.forEach(function (n) {
+                if (typeof t === "string" && t) n.title = t;
+                else n.removeAttribute("title");
+            });
+        }
+        sync();
+        src.watch(obj, member, sync);
+    }
+
+    // A ComboBox whose ComboBoxItems the markup lists, in its order and
+    // words, each with its Tag as the value SelectedValue writes, or by
+    // position where SelectedIndex is bound (byIndex). The shared ComboBox
+    // draws no item's tooltip yet, so tip rides on the option alone.
+    function itemsCombo(src, obj, prop, items, o) {
+        var select = K.comboBox(src, obj, prop, items, o);
+        items.forEach(function (it, i) { if (it.tip) select.options[i].title = it.tip; });
+        if (o.cls) select.className = o.cls;
+        return select;
+    }
+
+    // A ComboBox over a list the box sends: display and value are its
+    // DisplayMemberPath and SelectedValuePath, and the pick writes the
+    // picked item's value, as SelectedValue binds it two ways. The items
+    // come from owner[list], and a new list fills it again.
+    function listCombo(src, obj, prop, owner, list, display, value, o) {
+        var select = h("select", o.cls || null);
+        select.setAttribute("data-ui", "ComboBox");
+        if (o.minWidth) select.style.minWidth = o.minWidth + "px";
+        if (o.label) select.setAttribute("aria-label", o.label);
+        var values = [];
+        function pick() {
+            var at = -1;
+            for (var i = 0; i < values.length; i++) if (same(values[i], obj[prop])) { at = i; break; }
+            select.selectedIndex = at;
+            if (select.boxCombo && UI && UI.refresh) UI.refresh(select);
+        }
+        function fill() {
+            select.textContent = "";
+            values = [];
+            K.list(owner[list]).forEach(function (it) {
+                if (!it || typeof it !== "object") return;
+                el("option", null, it[display] == null ? "" : String(it[display]), select).value = String(values.length);
+                values.push(it[value]);
+            });
+            pick();
+        }
+        select.addEventListener("change", function () {
+            var i = select.selectedIndex;
+            if (i < 0) return;
+            src.set(obj, prop, values[i]);
+            src.settle(obj, prop, pick);
+        });
+        fill();
+        if (owner !== obj || list !== prop) src.watch(owner, list, function () { src.frame(fill); });
+        src.watch(obj, prop, pick);
+        return select;
+    }
+
+    // A dead zone's row (13799-13808, 13813-13822): its label, the
+    // RowOptionDeadzoneSlider (665-667 on DzSlider 51-58: 180 wide, 1 to
+    // 100 in whole steps), its DzValueEdit and "%" (DzPercent, App.xaml
+    // 1438-1442), and its reset, a command of the entry's.
+    function deadZoneRow(src, entry, member, command, parent) {
+        var line = rowLine(parent);
+        line.appendChild(rowLabel(SW.Pad_Sticks_Section_DeadZone));
+        line.appendChild(K.uiSlider(src, entry, member, {
+            min: 1, max: 100, tick: 1, snap: true, int: true, cls: "dz-slider macros-dz-slider", label: SW.Pad_Sticks_Section_DeadZone
+        }));
+        line.appendChild(K.valueEdit(src, entry, member, { int: true, box: "dz-value-edit", label: SW.Pad_Sticks_Section_DeadZone }));
+        var pct = K.unit("%");
+        pct.classList.add("macros-dzpercent");
+        line.appendChild(pct);
+        line.appendChild(commandResetPart(src, entry, command, SW.Common_Reset_DeadZone));
+    }
+
+    // A switch's row: its label, SwitchCheckBox and its reset.
+    function switchRow(src, obj, member, words, tip, parent) {
+        var line = rowLine(parent);
+        line.appendChild(rowLabel(words, tip));
+        var sw = K.switchCheck(src, obj, member, words, tip);
+        line.appendChild(sw);
+        line.appendChild(settingResetPart(src, obj, member, words));
+        return sw;
+    }
+
+    // When
+
+    // An input of the combination (InputChipPart, PadPage.xaml 156-173):
+    // InputChip (App.xaml 1056-1069) with its words, cut short when the
+    // line is too narrow, and its remove (InputChipRemove, 148-155), whose
+    // RemoveCommand runs once the input carries an identity the box can
+    // be asked by and the box offers the command.
+    function inputChip(src, item) {
+        var chip = h("span", "macros-chip");
+        el("span", "macros-chip-words", item.Label == null ? "" : String(item.Label), chip);
+        var rm = h("button", "ui-button quiet-reset macros-path-button macros-chip-remove");
+        rm.type = "button";
+        rm.title = SW.Macro_RemoveTriggerInput;
+        rm.setAttribute("aria-label", SW.Macro_RemoveTriggerInput);
+        rm.appendChild(strokeIcon("M 3,3 L 9,9 M 9,3 L 3,9", 1.3, false, 12));
+        var can = item.$id !== undefined && src.has(item, "RemoveCommand");
+        rm.disabled = !can;
+        rm.addEventListener("click", function () { if (can) src.invoke(item, "RemoveCommand"); });
+        chip.appendChild(rm);
+        return chip;
+    }
+
+    // The settings of an input that has any (13765-13827): an axis's
+    // Invert, Half, Bidirectional and dead zone, and the point an input
+    // with a depth or a radius fires at, under the input's name.
+    function inputSettings(src, item, parent) {
+        function head() {
+            el("div", "macros-entry-label", item.Label == null ? "" : String(item.Label), parent);
+        }
+        var ax = item.AxisEntry;
+        if (item.IsAxis === true && ax && typeof ax === "object") {
+            head();
+            var inv = switchRow(src, ax, "Invert", SW.Pad_Invert, null, parent);
+            var invOn = function () { inv.setEnabled(ax.IsInvertApplicable !== false); };
+            invOn();
+            src.watch(ax, "IsInvertApplicable", invOn);
+            switchRow(src, ax, "HalfAxis", SW.Pad_Half, null, parent);
+            var either = switchRow(src, ax, "Bidirectional", SW.Pad_Either, SW.Pad_Either_Tooltip, parent);
+            var eitherOn = function () { either.setEnabled(ax.HalfAxis !== false); };
+            eitherOn();
+            src.watch(ax, "HalfAxis", eitherOn);
+            deadZoneRow(src, ax, "DeadZone", "ResetDeadZoneCommand", parent);
+        }
+        var th = item.ThresholdEntry;
+        if (item.HasThreshold === true && th && typeof th === "object") {
+            head();
+            deadZoneRow(src, th, "DescriptorThresholdPercent", "ResetDescriptorDeadZoneCommand", parent);
+        }
+    }
+
+    // Add from List (13723-13754): a quiet ComboBox of the slot's trigger
+    // choices, grouped by device (PadViewModel.cs 1848-1867), that shows
+    // no pick, with its face drawn over it, the words and a chevron in the
+    // text color. Picking one asks the box to add it
+    // (MacroTriggerPick_SelectionChanged, PadPage.xaml.cs 3375-3392) and
+    // clears the picker. The page asks through the model's call op, so
+    // the picker works while the macro lists that call in $calls and the
+    // model has call. On the closed picker Down, Up, Home and End open the
+    // list (3349-3362), and no typed letter picks, as text search is off
+    // (13736). The shared ComboBox draws no group heads yet.
+    function addFromList(es, pad, macro, after) {
+        var grid = h("span", "macros-addlist");
+        var select = el("select", "macros-addlist-combo", null, grid);
+        select.setAttribute("data-ui", "ComboBox");
+        select.setAttribute("aria-label", SW.Macro_AddTriggerFromList);
+        var face = el("span", "macros-addlist-face", null, grid);
+        face.setAttribute("aria-hidden", "true");
+        el("span", null, SW.Macro_AddTriggerFromList, face);
+        face.appendChild(strokeIcon("M 1,3 L 5,7 L 9,3", 1.4, true, 10));
+        var choices = [];
+        function can() {
+            var m = es.model();
+            return Array.isArray(macro.$calls) && macro.$calls.indexOf("MacroTriggerPick_SelectionChanged") >= 0
+                && !!m && typeof m.call === "function";
+        }
+        function tip() {
+            var box = select.boxCombo && select.boxCombo.box;
+            if (box) box.title = SW.Macro_AddTriggerFromList_Tooltip;
+        }
+        function fill() {
+            select.textContent = "";
+            choices = [];
+            var groups = [], byName = Object.create(null);
+            K.list(pad.SlotMacroTriggerChoices).forEach(function (c) {
+                if (!c || typeof c !== "object") return;
+                var name = c.DeviceLabel == null ? "" : String(c.DeviceLabel);
+                if (!byName[name]) {
+                    byName[name] = { name: name, items: [] };
+                    groups.push(byName[name]);
+                }
+                byName[name].items.push(c);
+            });
+            groups.forEach(function (g) {
+                var og = el("optgroup", null, null, select);
+                og.label = g.name;
+                g.items.forEach(function (c) {
+                    el("option", null, c.DisplayName == null ? "" : String(c.DisplayName), og).value = String(choices.length);
+                    choices.push(c);
+                });
+            });
+            select.selectedIndex = -1;
+            select.disabled = !can();
+            if (select.boxCombo && UI && UI.refresh) UI.refresh(select);
+            tip();
+        }
+        select.addEventListener("change", function () {
+            var choice = choices[select.selectedIndex];
+            select.selectedIndex = -1;
+            if (UI && UI.refresh) UI.refresh(select);
+            tip();
+            if (choice && can()) es.model().call(macro, "MacroTriggerPick_SelectionChanged", choice);
+        });
+        grid.addEventListener("keydown", function (e) {
+            var combo = select.boxCombo;
+            if (!combo || e.altKey || e.ctrlKey || e.metaKey) return;
+            var open = combo.box.classList.contains("open"), k = e.key;
+            if (!open && (k === "ArrowDown" || k === "ArrowUp" || k === "Home" || k === "End")) {
+                e.preventDefault();
+                e.stopPropagation();
+                combo.open();
+            } else if (!open && (k === "PageUp" || k === "PageDown")) {
+                e.preventDefault();
+                e.stopPropagation();
+            } else if (k.length === 1 && k !== " ") {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        }, true);
+        fill();
+        es.watch(pad, "SlotMacroTriggerChoices", function () { es.frame(fill); });
+        es.watch(macro, "$calls", fill);
+        after.push(tip);
+        return grid;
+    }
+
+    // The way the macro fires (13829-13854): Fire, its picker of the
+    // MacroTriggerMode values in the markup's order with their tooltips,
+    // and its reset.
+    function fireRow(es, macro, parent) {
+        var line = rowLine(parent);
+        line.appendChild(rowLabel(SW.Macro_Fire));
+        line.appendChild(itemsCombo(es, macro, "TriggerMode", [
+            { text: SW.Macro_OnPress, value: "OnPress" },
+            { text: SW.Macro_SinglePress, value: "SinglePress", tip: SW.Macro_SinglePress_Tooltip },
+            { text: SW.Macro_OnRelease, value: "OnRelease" },
+            { text: SW.Macro_WhileHeld, value: "WhileHeld" },
+            { text: SW.Macro_HoldForMs, value: "HoldForMs", tip: SW.Macro_HoldForMs_Tooltip },
+            { text: SW.Macro_ShortPress, value: "ShortPress", tip: SW.Macro_ShortPress_Tooltip },
+            { text: SW.Macro_DoublePress, value: "DoublePress", tip: SW.Macro_DoublePress_Tooltip },
+            { text: SW.Macro_TriplePress, value: "TriplePress", tip: SW.Macro_TriplePress_Tooltip },
+            { text: SW.Macro_Toggle, value: "Toggle", tip: SW.Macro_Toggle_Tooltip },
+            { text: SW.Macro_Turbo, value: "Turbo", tip: SW.Macro_Turbo_Tooltip },
+            { text: SW.Macro_Always, value: "Always" },
+            { text: SW.Macro_CustomExpression, value: "CustomExpression" }
+        ], { minWidth: 120, label: SW.Macro_Fire }));
+        line.appendChild(settingResetPart(es, macro, "TriggerMode", SW.Macro_Fire));
+    }
+
+    // A value in milliseconds typed in a FieldValueEdit with no margin
+    // (468-508), its unit ms (FieldUnit, 510-515) and its reset, tipped
+    // by the member that says what the value does (13867-13895).
+    function msRow(es, macro, shownBy, words, member, tipMember, command, resetTip, parent) {
+        var line = rowLine(parent);
+        showWhile(es, macro, shownBy, line);
+        var label = line.appendChild(rowLabel(words));
+        var edit = line.appendChild(K.valueEdit(es, macro, member, { int: true, cls: "macros-field", label: words }));
+        line.appendChild(K.unit(SW.Common_Ms));
+        line.appendChild(commandResetPart(es, macro, command, resetTip));
+        tipFrom(es, macro, tipMember, [label, edit]);
+    }
+
+    // The letter of a variable (IndexToLetterConverter.cs 14-20) at its
+    // place, which the list's AlternationCount of 32 counts round (14109).
+    function letter(i) {
+        var at = i % 32;
+        return at < 26 ? String.fromCharCode(97 + at) : "s[" + at + "]";
+    }
+
+    // The chips (13961-14033), in their order: face, the text a click
+    // puts in, the key of the tooltip, letter the index under which a
+    // letter shows (IndexLessThanVisibilityConverter, ConverterParameter),
+    // and gap the Border 6 wide between two groups.
+    var CHIPS = [];
+    "abcdefghijklmnopqrstuvwxyz".split("").forEach(function (c, i) { CHIPS.push({ face: c, tag: c, letter: i }); }); // 13963-13988
+    CHIPS.push(
+        { gap: true }, // 13989
+        { face: "+", tag: " + ", tip: "Pad_Formula_Chip_Add" }, // 13990
+        { face: "−", tag: " - ", tip: "Pad_Formula_Chip_Subtract" }, // 13991
+        { face: "×", tag: " * ", tip: "Pad_Formula_Chip_Multiply" }, // 13992
+        { face: "÷", tag: " / ", tip: "Pad_Formula_Chip_Divide" }, // 13993
+        { face: "−a", tag: "-a", tip: "Pad_Formula_Chip_NegateA" }, // 13994
+        { face: "(", tag: "(", tip: "Pad_Formula_Chip_OpenGroup" }, // 13995
+        { face: ")", tag: ")", tip: "Pad_Formula_Chip_CloseGroup" }, // 13996
+        { gap: true }, // 13997
+        { face: "0", tag: "0" }, // 13998
+        { face: "½", tag: "0.5", tip: "Pad_Formula_Chip_Half" }, // 13999
+        { face: "1", tag: "1" }, // 14000
+        { face: "2", tag: "2" }, // 14001
+        { gap: true }, // 14002
+        { face: "<", tag: " < ", tip: "Pad_Formula_Chip_LessThan" }, // 14003
+        { face: ">", tag: " > ", tip: "Pad_Formula_Chip_GreaterThan" }, // 14004
+        { face: "≤", tag: " <= ", tip: "Pad_Formula_Chip_LessOrEqual" }, // 14005
+        { face: "≥", tag: " >= ", tip: "Pad_Formula_Chip_GreaterOrEqual" }, // 14006
+        { face: "=", tag: " == ", tip: "Pad_Formula_Chip_Equal" }, // 14007
+        { face: "≠", tag: " != ", tip: "Pad_Formula_Chip_NotEqual" }, // 14008
+        { gap: true }, // 14009
+        { faceKey: "Pad_Formula_Chip_And_Face", tag: " && ", tip: "Pad_Formula_Chip_BothConditions" }, // 14010
+        { faceKey: "Pad_Formula_Chip_Or_Face", tag: " || ", tip: "Pad_Formula_Chip_EitherCondition" }, // 14011
+        { faceKey: "Pad_Formula_Chip_Not_Face", tag: "!", tip: "Pad_Formula_Chip_FlipBool" }, // 14012
+        { faceKey: "Pad_Formula_Chip_If_Face", tag: " ? ", tip: "Pad_Formula_Chip_If" }, // 14013
+        { faceKey: "Pad_Formula_Chip_Else_Face", tag: " : ", tip: "Pad_Formula_Chip_Else" }, // 14014
+        { gap: true }, // 14015
+        { face: "abs", tag: "abs(", tip: "Pad_Formula_Chip_Abs" }, // 14016
+        { face: "min", tag: "min(", tip: "Pad_Formula_Chip_Min" }, // 14017
+        { face: "max", tag: "max(", tip: "Pad_Formula_Chip_Max" }, // 14018
+        { face: "clamp", tag: "clamp(", tip: "Pad_Formula_Chip_Clamp" }, // 14019
+        { face: "sign", tag: "sign(", tip: "Pad_Formula_Chip_Sign" }, // 14020
+        { face: "lerp", tag: "lerp(", tip: "Pad_Formula_Chip_Lerp" }, // 14021
+        { face: "round", tag: "round(", tip: "Pad_Formula_Chip_Round" }, // 14022
+        { face: "pow", tag: "pow(", tip: "Pad_Formula_Chip_Pow" }, // 14023
+        { face: "hypot", tag: "hypot(", tip: "Pad_Formula_Chip_Hypot" }, // 14024
+        { face: "deadzone", tag: "deadzone(", tip: "Pad_Formula_Chip_Deadzone" }, // 14025
+        { face: "floor", tag: "floor(", tip: "Pad_Formula_Chip_Floor" }, // 14026
+        { face: "ceil", tag: "ceil(", tip: "Pad_Formula_Chip_Ceil" }, // 14027
+        { face: "sin", tag: "sin(", tip: "Pad_Formula_Chip_Sin" }, // 14028
+        { face: "cos", tag: "cos(", tip: "Pad_Formula_Chip_Cos" }, // 14029
+        { face: "tan", tag: "tan(", tip: "Pad_Formula_Chip_Tan" }, // 14030
+        { face: "atan2", tag: "atan2(", tip: "Pad_Formula_Chip_Atan2" }, // 14031
+        { face: "sqrt", tag: "sqrt(", tip: "Pad_Formula_Chip_Sqrt" }, // 14032
+        { face: ",", tag: ", " } // 14033
+    );
+
+    // The starter recipes (14048-14094): the key of each one's words, the
+    // formula it puts in the box and the key of its tooltip.
+    var RECIPES = [
+        { name: "Macro_Expression_Recipe_Single", tag: "a", tip: "Macro_Expression_Recipe_Single_Tooltip" }, // 14048
+        { name: "Macro_Expression_Recipe_Both", tag: "a && b", tip: "Macro_Expression_Recipe_Both_Tooltip" }, // 14051
+        { name: "Macro_Expression_Recipe_Either", tag: "a || b", tip: "Macro_Expression_Recipe_Either_Tooltip" }, // 14054
+        { name: "Macro_Expression_Recipe_AButNotB", tag: "a && !b", tip: "Macro_Expression_Recipe_AButNotB_Tooltip" }, // 14057
+        { name: "Macro_Expression_Recipe_AxisOverHalf", tag: "abs(a - 0.5) > 0.25", tip: "Macro_Expression_Recipe_AxisOverHalf_Tooltip" }, // 14060
+        { name: "Pad_Formula_Preset_HalfScale_Name", tag: "a * 0.5", tip: "Pad_Formula_Preset_HalfScale_Tooltip" }, // 14065
+        { name: "Pad_Formula_Preset_QuarterScale_Name", tag: "a * 0.25", tip: "Pad_Formula_Preset_QuarterScale_Tooltip" }, // 14068
+        { name: "Pad_Formula_Preset_ReverseA_Name", tag: "-a", tip: "Pad_Formula_Preset_ReverseA_Tooltip" }, // 14071
+        { name: "Pad_Formula_Preset_CapTo1_Name", tag: "clamp(a + b, -1, 1)", tip: "Pad_Formula_Preset_CapTo1_Tooltip" }, // 14074
+        { name: "Pad_Formula_Preset_WeightedBlend_Name", tag: "a * 0.7 + b * 0.3", tip: "Pad_Formula_Preset_WeightedBlend_Tooltip" }, // 14077
+        { name: "Pad_Formula_Preset_Difference_Name", tag: "a - b", tip: "Pad_Formula_Preset_Difference_Tooltip" }, // 14080
+        { name: "Pad_Formula_Preset_AUnlessIdle_Name", tag: "a != 0 ? a : b", tip: "Pad_Formula_Preset_AUnlessIdle_Tooltip" }, // 14083
+        { name: "Pad_Formula_Preset_ThresholdGate_Name", tag: "(a > 0.5) ? 1 : 0", tip: "Pad_Formula_Preset_ThresholdGate_Tooltip" }, // 14086
+        { name: "Pad_Formula_Preset_BothPressed_Name", tag: "(a > 0) && (b > 0) ? 1 : 0", tip: "Pad_Formula_Preset_BothPressed_Tooltip" }, // 14089
+        { name: "Pad_Formula_Preset_StrongerWins_Name", tag: "max(abs(a), abs(b)) * sign(a + b)", tip: "Pad_Formula_Preset_StrongerWins_Tooltip" } // 14092
+    ];
+
+    // An icon button of a variable's row: EmberIconButtonHot (App.xaml
+    // 666-706 and 798-800), 4 before it, its MDL2 glyph in the tertiary
+    // text drawn by the stand-in web/README.md names for it.
+    function iconButton(src, obj, command, arg, tip, symbol, size) {
+        var b = h("button", "ui-button icon icon-hot macros-var-icon");
+        b.type = "button";
+        b.title = tip;
+        b.setAttribute("aria-label", tip);
+        var glyph = el("i", "macros-var-glyph", null, b);
+        glyph.setAttribute("data-ui", "SymbolIcon");
+        glyph.setAttribute("data-symbol", symbol);
+        glyph.setAttribute("data-size", String(size));
+        return K.commandButton(src, b, obj, command, arg);
+    }
+
+    // A variable's row (14116-14226): its letter, where it reads from with
+    // that setting's reset, then the control of that source with its
+    // reset, the summary of an input device's binding, Clear and Delete.
+    // Record and the live text of a recording wait for the engine.
+    function variableRow(src, macro, v, i, parent) {
+        var row = el("div", "macros-var", null, parent);
+        el("span", "macros-var-letter", letter(i), row);
+        row.appendChild(itemsCombo(src, v, "Source", [
+            { text: SW.Macro_InputDevice, value: "InputDevice" },
+            { text: SW.Macro_OutputController, value: "OutputController" },
+            { text: SW.Macro_GameTelemetry, value: "GameTelemetry" },
+            { text: SW.Macro_ScriptValue, value: "ScriptValue" },
+            { text: SW.Macro_DeviceConnection, value: "DeviceConnection" }
+        ], { minWidth: 140, label: SW.Macro_Source, cls: "macros-var-pick" }));
+        var parts = [];
+        function varReset(member, words) {
+            var b = K.settingReset(src, v, "ResetSettingCommand", words, member);
+            b.classList.add("macros-var-reset");
+            return b;
+        }
+        row.appendChild(varReset("Source", SW.Macro_Source));
+        // The controls of one source, together, so a picker's shared
+        // ComboBox hides with its select.
+        function only(source, nodes) {
+            var part = el("span", "macros-var-part", null, row);
+            nodes.forEach(function (n) { part.appendChild(n); });
+            parts.push({ node: part, source: source });
+        }
+        // Game telemetry (14135-14144): TelemetryChannelOptions.Items is a
+        // static list and TelemetryOption a member, neither of which the
+        // box sends yet, so the picker has no items and no pick.
+        only("GameTelemetry", [
+            listCombo(src, v, "TelemetryOption", v, "TelemetryChannelOptions", "Display", "Value", { minWidth: 220, label: SW.Macro_GameTelemetry, cls: "macros-var-pick" }),
+            varReset("TelemetryChannel", SW.Macro_GameTelemetry)
+        ]);
+        // A script's value (14145-14156): the editable ComboBox's text,
+        // written when it loses focus. ScriptValueNames.Items, the names
+        // its list offers, is a static list the box does not send yet.
+        only("ScriptValue", [
+            K.textEdit(src, v, "ScriptValue", { cls: "macros-var-script", label: SW.Macro_ScriptValue }),
+            varReset("ScriptValue", SW.Macro_ScriptValue)
+        ]);
+        // A device's connection (14157-14167).
+        only("DeviceConnection", [
+            listCombo(src, v, "DeviceGuid", v, "ConnectionDeviceOptions", "Name", "Guid", { minWidth: 220, label: SW.Macro_DeviceConnection, cls: "macros-var-pick" }),
+            varReset("DeviceGuid", SW.Macro_DeviceConnection)
+        ]);
+        // An output channel (14168-14180), from the macro's
+        // OutputChannelOptions.
+        only("OutputController", [
+            listCombo(src, v, "OutputChannel", macro, "OutputChannelOptions", "Name", "Value", { minWidth: 160, cls: "macros-var-pick" }),
+            varReset("OutputChannel", SW.ResetLabel_OutputChannel)
+        ]);
+        var summary = h("span", "macros-var-summary");
+        function sum() { summary.textContent = v.DisplaySummary == null ? "" : String(v.DisplaySummary); }
+        sum();
+        src.watch(v, "DisplaySummary", sum);
+        only("InputDevice", [summary]);
+        row.appendChild(iconButton(src, v, "ClearBindingCommand", undefined, SW.Common_Clear, "Eraser24", 14));
+        row.appendChild(iconButton(src, macro, "RemoveExpressionVariableCommand", v, SW.Common_Delete, "Delete24", 13.7));
+        // EnumEqualityVisibilityConverter: each control shows while Source
+        // is its source.
+        function shown() { parts.forEach(function (p) { K.show(p.node, v.Source === p.source); }); }
+        shown();
+        src.watch(v, "Source", shown);
+    }
+
+    // The custom expression's editor (13896-14234), shown in Custom
+    // Expression mode: the formula's box with its reset, its check, the
+    // chips to insert, the recipes, the variables and the hint.
+    function formulaEditor(es, macro, parent) {
+        var root = el("div", "macros-formula", null, parent);
+        showWhile(es, macro, "IsCustomExpressionMode", root);
+        el("div", "macros-subhead macros-formula-head", SW.Macro_Expression_Header, root);
+
+        // The box (13907-13919): WPF-UI's TextBox, 34 tall at the least
+        // with 8 by 4 inside, in tabular figures, and its reset docked at
+        // its end, the box first in the Tab order. TriggerExpression is
+        // written with each change (UpdateSourceTrigger=PropertyChanged),
+        // and the box's answers are heard as the name's are.
+        var line = el("div", "macros-formula-line", null, root);
+        var box = el("input", "text-box macros-formula-box", null, line);
+        box.type = "text";
+        box.spellcheck = false;
+        box.autocomplete = "off";
+        box.setAttribute("autocapitalize", "off");
+        box.setAttribute("aria-label", SW.Macro_Expression_Header);
+        box.title = SW.Macro_Expression_Tooltip;
+        K.keyboardRing(es, box);
+        line.appendChild(K.settingReset(es, macro, "ResetSettingCommand", SW.Macro_Expression_Header, "TriggerExpression"));
+
+        // The selection the box keeps while the focus is elsewhere, put
+        // back when the keyboard brings the focus in (pad-formula.js
+        // 244-246 and 404-417).
+        var kept = [0, 0, "none"], waiting = [];
+        function keep() { kept = [box.selectionStart || 0, box.selectionEnd || 0, box.selectionDirection || "none"]; }
+        function show(t) {
+            box.value = t;
+            box.setSelectionRange(0, 0);
+            keep();
+        }
+        function write(t) {
+            waiting.push(t);
+            es.set(macro, "TriggerExpression", t);
+        }
+        function words(v) { return v == null ? "" : String(v); }
+        box.addEventListener("focus", function () {
+            if (!es.keyboardLast()) return;
+            var k = kept;
+            es.later(0, function () { if (document.activeElement === box) box.setSelectionRange(k[0], k[1], k[2]); });
+        });
+        box.addEventListener("blur", keep);
+        box.addEventListener("input", function () { write(box.value); });
+        es.watch(macro, "TriggerExpression", function (v) {
+            var t = words(v), at = waiting.indexOf(t);
+            if (at >= 0) {
+                waiting.splice(0, at + 1);
+                if (waiting.length) return;
+            } else {
+                waiting = [];
+            }
+            if (t !== box.value) show(t);
+        });
+        show(words(macro.TriggerExpression));
+
+        // FormulaChip_Click (PadPage.xaml.cs 6821-6831): the chip's text
+        // at the caret, the caret after it and the focus to the box.
+        function insert(tag) {
+            var caret = Math.min(box.selectionStart || 0, box.value.length);
+            var text = box.value.slice(0, caret) + tag + box.value.slice(caret);
+            show(text);
+            write(text);
+            var to = Math.min(caret + tag.length, text.length);
+            box.setSelectionRange(to, to);
+            keep();
+            box.focus();
+        }
+
+        // FormulaPreset_Click (6993-7001): the recipe replaces the formula,
+        // the caret goes to its end and the box takes the focus. The same
+        // formula again writes nothing.
+        function replace(formula) {
+            if (formula !== box.value) {
+                show(formula);
+                write(formula);
+            }
+            box.setSelectionRange(formula.length, formula.length);
+            keep();
+            box.focus();
+        }
+
+        // The check (13920-13942): 12, 6 under it, secondary, the caution
+        // color with a warning and the critical one with an error, which
+        // comes later and wins.
+        var status = el("div", "macros-formula-status", null, root);
+        function paintStatus() {
+            status.textContent = words(macro.CustomExpressionStatus);
+            status.classList.toggle("warning", macro.IsCustomExpressionWarning === true);
+            status.classList.toggle("invalid", macro.IsCustomExpressionInvalid === true);
+        }
+        paintStatus();
+        es.watch(macro, ["CustomExpressionStatus", "IsCustomExpressionWarning", "IsCustomExpressionInvalid"], paintStatus);
+
+        // Insert and the chips (13944-14034), clicked to put their text in
+        // at the caret or dragged into the box (FormulaChip_PreviewMouse*,
+        // PadPage.xaml.cs 6833-6862).
+        el("div", "macros-subhead macros-insert-head", SW.Pad_Formula_Insert, root);
+        var chips = el("div", "macros-chips", null, root), letters = [];
+        CHIPS.forEach(function (c) {
+            if (c.gap) {
+                el("span", "macros-chip-gap", null, chips);
+                return;
+            }
+            var b = el("button", "ui-button", c.faceKey ? SW[c.faceKey] : c.face, chips);
+            b.type = "button";
+            if (c.tip) b.title = SW[c.tip];
+            b.draggable = true;
+            b.addEventListener("click", function () { insert(c.tag); });
+            b.addEventListener("dragstart", function (e) {
+                e.dataTransfer.setData("text/plain", c.tag);
+                e.dataTransfer.effectAllowed = "copy";
+            });
+            if (c.letter !== undefined) letters.push({ node: b, index: c.letter });
+        });
+        function paintLetters() {
+            var count = Number.isInteger(macro.VariableCount) ? macro.VariableCount : 0;
+            letters.forEach(function (l) { K.show(l.node, l.index < count); });
+        }
+        paintLetters();
+        es.watch(macro, "VariableCount", paintLetters);
+
+        // Starter Recipes (14036-14095).
+        el("div", "macros-subhead macros-recipes-head", SW.Pad_Formula_StarterRecipes, root);
+        var recipes = el("div", "macros-recipes", null, root);
+        RECIPES.forEach(function (r) {
+            var b = el("button", "ui-button", SW[r.name], recipes);
+            b.type = "button";
+            b.title = SW[r.tip];
+            b.addEventListener("click", function () { replace(r.tag); });
+        });
+
+        // Variables (14097-14228): the head with Add Variable, then a row
+        // for each of TriggerExpressionVariables.
+        var vhead = el("div", "macros-vars-head", null, root);
+        el("span", "macros-vars-title", SW.Macro_Expression_Variables, vhead);
+        var add = el("button", "ui-button macros-add-var", SW.Macro_Expression_AddVariable, vhead);
+        add.type = "button";
+        K.commandButton(es, add, macro, "AddExpressionVariableCommand");
+        var vars = el("div", "macros-vars", null, root), vsrc = null;
+        function drawVars() {
+            closeLists(vars);
+            if (vsrc) vsrc.close();
+            vsrc = new Source();
+            vars.textContent = "";
+            K.list(macro.TriggerExpressionVariables).forEach(function (v, i) {
+                if (v && typeof v === "object") variableRow(vsrc, macro, v, i, vars);
+            });
+            if (UI && UI.upgrade) UI.upgrade(vars);
+        }
+        drawVars();
+        es.watch(macro, "TriggerExpressionVariables", function () { es.frame(drawVars); });
+        es.offs.push(function () { if (vsrc) vsrc.close(); });
+
+        el("div", "macros-expr-hint", SW.Macro_Expression_Hint, root);
+    }
+
+    // MacroWhenBlock (13695-14242): an EditorBlock headed When.
+    function whenBlock(es, pad, macro, after) {
+        var block = h("div", "macros-block macros-when");
+        el("div", "macros-block-head", SW.Macro_When_Header, block);
+
+        // The combination (13701-13828), shown while the way the macro
+        // fires reads one: the inputs' line, then each input's settings.
+        var combo = el("div", "macros-combo", null, block);
+        showWhile(es, macro, "ShowsTriggerComboEditor", combo);
+
+        // The inputs' line (13704-13755): a FlexLinePanel with 8 between
+        // its parts and its lines and 6 under it. The inputs come first,
+        // with "and" between two (InputChipAnd, 174-178), then the line's
+        // own parts: Not set while there is no input, and Add from List.
+        var inputs = el("div", "macros-inputs", null, combo);
+        var notSet = el("span", "macros-notset", SW.Macro_NotSet, inputs);
+        showWhile(es, macro, "HasTriggerInputItems", notSet, true);
+        inputs.appendChild(addFromList(es, pad, macro, after));
+        var settings = el("div", "macros-input-settings", null, combo);
+        var lead = [], isrc = null;
+        function drawInputs() {
+            closeLists(settings);
+            if (isrc) isrc.close();
+            isrc = new Source();
+            lead.forEach(function (n) { n.remove(); });
+            lead = [];
+            settings.textContent = "";
+            var items = K.list(macro.TriggerInputItems).filter(function (it) { return it && typeof it === "object"; });
+            items.forEach(function (it, i) {
+                if (i > 0) lead.push(h("span", "macros-and", SW.Pad_Formula_Status_And));
+                lead.push(inputChip(isrc, it));
+                inputSettings(isrc, it, settings);
+            });
+            lead.forEach(function (n) { inputs.insertBefore(n, notSet); });
+            if (UI && UI.upgrade) {
+                UI.upgrade(inputs);
+                UI.upgrade(settings);
+            }
+        }
+        drawInputs();
+        es.watch(macro, "TriggerInputItems", function () { es.frame(drawInputs); });
+        es.offs.push(function () { if (isrc) isrc.close(); });
+
+        fireRow(es, macro, block);
+
+        // Hold Time (13855-13866): WPF-UI's TextBox 80 wide, ms in the
+        // secondary color 4 after it, and its reset.
+        var hold = rowLine(block);
+        showWhile(es, macro, "ShowsHoldTimeRow", hold);
+        var holdLabel = hold.appendChild(rowLabel(SW.Macro_TriggerHoldMs_Label));
+        var holdEdit = hold.appendChild(K.valueEdit(es, macro, "TriggerHoldMs", { int: true, box: "text-box", cls: "macros-hold", label: SW.Macro_TriggerHoldMs_Label }));
+        el("span", "macros-hold-unit", SW.Common_Ms, hold);
+        hold.appendChild(commandResetPart(es, macro, "ResetTriggerHoldMsCommand", SW.Macro_Reset_HoldTime));
+        tipFrom(es, macro, "HoldTimeToolTip", [holdLabel, holdEdit]);
+
+        msRow(es, macro, "IsDoublePressMode", SW.Macro_TriggerDoublePressMs_Label, "TriggerDoublePressMs",
+            "TriggerPressWindowToolTip", "ResetTriggerDoublePressMsCommand", SW.Macro_Reset_PressWindow, block);
+        msRow(es, macro, "ShowsInlineIntervalRow", SW.Macro_RepeatInterval_Label, "RepeatDelayMs",
+            "InlineIntervalToolTip", "ResetRepeatDelayMsCommand", SW.Macro_Reset_Interval, block);
+
+        formulaEditor(es, macro, block);
+
+        // The note of Always mode (14235-14240), shown while IsNotAlwaysMode
+        // is false.
+        var always = el("div", "macros-always", SW.Macro_AlwaysDesc, block);
+        showWhile(es, macro, "IsNotAlwaysMode", always, true);
+        return block;
+    }
+
+    // More
+
+    // MacroMore (16204-16358): a MoreRow at the card's foot, with no
+    // margin, whose hint names the rows it shows for this macro
+    // (ShownNamesConverter, FoldSummaryConverters.cs 190-204): each name
+    // whose flag is true, once, joined by ", ".
+    function moreFold(es, pad, macro, after) {
+        var more = K.moreRow("Pad.Macros.More", SW.Common_More, "", true);
+        more.classList.add("macros-more");
+        var body = more.body;
+        function hint() {
+            var pairs = [
+                [pad.HasShiftLayers, SW.Macro_Layer], [macro.ShowsLayerRow, SW.Macro_Layer],
+                [macro.ShowsTriggerComboEditor, SW.Macro_Source], [macro.ShowsLegacyAxisRows, SW.Macro_Threshold],
+                [macro.ShowsLegacyAxisRows, SW.Macro_AxisDirection], [macro.ShowsTriggerComboEditor, SW.Macro_ConsumeTrigger],
+                [macro.ShowsRepeatSection, SW.Macro_Repeat]
+            ], names = [];
+            pairs.forEach(function (p) { if (p[0] === true && names.indexOf(p[1]) < 0) names.push(p[1]); });
+            more.setAttribute("data-hint", names.join(", "));
+            if (more.hasAttribute("data-ui-done") && UI && UI.refresh) UI.refresh(more);
+        }
+        hint();
+        es.watch(pad, "HasShiftLayers", hint);
+        es.watch(macro, ["ShowsLayerRow", "ShowsTriggerComboEditor", "ShowsLegacyAxisRows", "ShowsRepeatSection"], hint);
+
+        // Layer (16233-16266), shown while the slot has shift layers or the
+        // macro carries a scope.
+        var layer = el("div", null, null, body);
+        function layerShown() { K.show(layer, pad.HasShiftLayers === true || macro.ShowsLayerRow === true); }
+        layerShown();
+        es.watch(pad, "HasShiftLayers", layerShown);
+        es.watch(macro, "ShowsLayerRow", layerShown);
+        var lline = rowLine(layer);
+        lline.appendChild(rowLabel(SW.Macro_Layer, SW.Macro_Layer_Tooltip));
+        lline.appendChild(listCombo(es, macro, "LayerMask", pad, "MacroLayerChoices", "LayerName", "LayerMask", { minWidth: 160, label: SW.Macro_Layer }));
+        lline.appendChild(settingResetPart(es, macro, "LayerMask", SW.Macro_Layer));
+
+        // The rest of the combination (16267-16317), shown with it.
+        var rest = el("div", null, null, body);
+        showWhile(es, macro, "ShowsTriggerComboEditor", rest);
+        var sline = rowLine(rest);
+        sline.appendChild(rowLabel(SW.Macro_Source));
+        sline.appendChild(itemsCombo(es, macro, "TriggerSource", [
+            { text: SW.Macro_InputDevice, value: "InputDevice" },
+            { text: SW.Macro_OutputController, value: "OutputController" }
+        ], { minWidth: 160, label: SW.Macro_Source }));
+        sline.appendChild(settingResetPart(es, macro, "TriggerSource", SW.Macro_Source));
+
+        // Threshold (16287-16298): a Slider 150 wide from 1 to 100 with no
+        // steps, its value after it at 13 in tabular figures with "%", 6
+        // after the slider. The value is an int, which the binding rounds
+        // to.
+        var tline = rowLine(rest);
+        showWhile(es, macro, "HasLegacyAxisTrigger", tline);
+        tline.appendChild(rowLabel(SW.Macro_Threshold));
+        tline.appendChild(K.uiSlider(es, macro, "TriggerAxisThreshold", { min: 1, max: 100, int: true, cls: "macros-threshold-slider", label: SW.Macro_Threshold }));
+        var reading = el("span", "macros-threshold-value", null, tline);
+        var number = el("span", null, null, reading);
+        reading.appendChild(K.unit("%"));
+        function readOut() { number.textContent = K.numText(macro.TriggerAxisThreshold); }
+        readOut();
+        es.watch(macro, "TriggerAxisThreshold", readOut);
+        tline.appendChild(settingResetPart(es, macro, "TriggerAxisThreshold", SW.Macro_Threshold));
+
+        // Direction (16299-16308), picked by position.
+        var dline = rowLine(rest);
+        showWhile(es, macro, "HasLegacyAxisTrigger", dline);
+        dline.appendChild(rowLabel(SW.Macro_AxisDirection));
+        dline.appendChild(itemsCombo(es, macro, "TriggerAxisDirectionIndex", [
+            { text: SW.Macro_AxisDirection_Any }, { text: SW.Macro_AxisDirection_Positive }, { text: SW.Macro_AxisDirection_Negative }
+        ], { minWidth: 120, byIndex: true, label: SW.Macro_AxisDirection }));
+        dline.appendChild(settingResetPart(es, macro, "TriggerAxisDirectionIndex", SW.Macro_AxisDirection));
+
+        switchRow(es, macro, "ConsumeTriggerButtons", SW.Macro_ConsumeTrigger, SW.Macro_ConsumeTrigger_Tooltip, rest); // 16309-16316
+
+        // Repeat (16318-16356), hidden in Turbo and Toggle: its head, Mode
+        // (Until Release enabled while SupportsUntilReleaseRepeat), Count
+        // and Delay, whose reset is tipped "Reset Delay (ms)" by
+        // FormatTextConverter (FoldSummaryConverters.cs 141-155).
+        var rhead = el("div", "macros-block-head macros-repeat-head", SW.Macro_Repeat, body);
+        showWhile(es, macro, "ShowsRepeatSection", rhead);
+        var mline = rowLine(body);
+        showWhile(es, macro, "ShowsRepeatSection", mline);
+        mline.appendChild(rowLabel(SW.Macro_RepeatMode));
+        var mode = mline.appendChild(itemsCombo(es, macro, "RepeatMode", [
+            { text: SW.Macro_Once, value: "Once" },
+            { text: SW.Macro_FixedCount, value: "FixedCount" },
+            { text: SW.Macro_UntilRelease, value: "UntilRelease" },
+            { text: SW.Macro_UntilNextPress, value: "UntilNextPress" }
+        ], { minWidth: 120, label: SW.Macro_RepeatMode }));
+        function untilRelease() {
+            mode.options[2].disabled = macro.SupportsUntilReleaseRepeat === false;
+            if (mode.boxCombo && UI && UI.refresh) UI.refresh(mode);
+        }
+        untilRelease();
+        es.watch(macro, "SupportsUntilReleaseRepeat", untilRelease);
+        mline.appendChild(settingResetPart(es, macro, "RepeatMode", SW.Macro_RepeatMode));
+        var cline = rowLine(body);
+        showWhile(es, macro, "ShowsRepeatSection", cline);
+        cline.appendChild(rowLabel(SW.Macro_Count));
+        cline.appendChild(K.valueEdit(es, macro, "RepeatCount", { int: true, cls: "macros-field", label: SW.Macro_Count }));
+        cline.appendChild(settingResetPart(es, macro, "RepeatCount", SW.Macro_Count));
+        var yline = rowLine(body);
+        showWhile(es, macro, "ShowsRepeatSection", yline);
+        yline.appendChild(rowLabel(SW.Macro_DelayMs));
+        yline.appendChild(K.valueEdit(es, macro, "RepeatDelayMs", { int: true, cls: "macros-field", label: SW.Macro_DelayMs }));
+        yline.appendChild(K.unit(SW.Common_Ms));
+        yline.appendChild(commandResetPart(es, macro, "ResetRepeatDelayMsCommand", K.format(SW.Pad_ResetSection_Format, [SW.Macro_DelayMs])));
+        after.push(hint);
+        return more;
     }
 
     // The section

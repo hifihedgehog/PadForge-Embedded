@@ -369,3 +369,227 @@
     margin: 2px 0;
     border-top: var(--Hairline) solid var(--ControlAltFillColorTertiary);
 }
+
+/* An EditorBlock (132-139): a hairline over it in the card's stroke, 20 at
+   its start, 14 over and under its rows and 12 at its end. Its head,
+   EditorBlockHead (140-147), is 13 SemiBold in the hot ember, 8 over the
+   block's rows. Repeat's head stands 10 under what is over it and 2 over
+   its rows (16323). */
+.macros-section .macros-block {
+    padding: 14px 12px 14px 20px;
+    border-top: var(--Hairline) solid var(--CardStrokeColorDefaultBrush);
+}
+.macros-section .macros-block-head {
+    margin-bottom: 8px;
+    color: var(--EmberHotBrush);
+    font-size: 13px;
+    font-weight: 600;
+}
+.macros-section .macros-block-head.macros-repeat-head { margin: 10px 0 2px; }
+
+/* EditorSubHead (App.xaml 1048-1055): 12 SemiBold in the tertiary text. */
+.macros-section .macros-subhead {
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* The inputs' line (13709): its parts 8 apart on each line, lines 8
+   apart, 6 under it. Not set is tertiary (13713-13716). The word between
+   two inputs is 13 in the tertiary text (174-178). */
+.macros-section .macros-inputs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+.macros-section .macros-notset { color: var(--TextFillColorTertiaryBrush); }
+.macros-section .macros-and { color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+
+/* InputChip (App.xaml 1056-1069): a pill 30 tall at the least with
+   corners of 15, 12 inside its start and 6 inside its end, a cold edge of
+   1 (InputChipEdgeBrush, #33506A, App.xaml 205) on the raised fill, its
+   words in the chip's text (InputChipTextBrush, #CFE6F5, 206) and cut
+   short when the line is too narrow. Its remove, InputChipRemove (148-155)
+   on QuietResetButton, is 22 round, 6 after the words, in the secondary
+   text. */
+.macros-section .macros-chip {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    max-width: 100%;
+    min-height: 30px;
+    padding: 0 6px 0 12px;
+    border: var(--Hairline) solid var(--InputChipEdgeBrush, #33506A);
+    border-radius: 15px;
+    background: var(--SteelRaisedBrush);
+    color: var(--InputChipTextBrush, #CFE6F5);
+}
+.macros-section .macros-chip-words {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.macros-section .macros-chip-remove {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    margin-left: 6px;
+    border-radius: 11px;
+    color: var(--TextFillColorSecondaryBrush);
+}
+
+/* Add from List (13730-13754): the ComboBox at 30 tall at the least with
+   no least width, 4 by 2 inside, clear fill and edge and no chevron of
+   its own, and over it its face, the words and a chevron 11 after them,
+   10 in from its start and 12 from its end, in the primary text. The
+   two share one cell, as wide as the wider. */
+.macros-section .macros-addlist { display: inline-grid; align-items: center; }
+.macros-section .macros-addlist > * { grid-area: 1 / 1; }
+.macros-section .macros-addlist .ui-combo {
+    min-width: 0;
+    min-height: 30px;
+    padding: 2px 4px;
+    border-color: transparent;
+    background: transparent;
+}
+.macros-section .macros-addlist .ui-combo-chevron { color: transparent; }
+.macros-section .macros-addlist-face {
+    display: flex;
+    align-items: center;
+    margin: 0 12px 0 10px;
+    color: var(--TextFillColorPrimaryBrush);
+    pointer-events: none;
+}
+.macros-section .macros-addlist-face > svg { margin-left: 11px; }
+
+/* An input's name over its settings (13775-13776): 13 SemiBold in the
+   secondary text, 6 under what is over it, cut short with an ellipsis. */
+.macros-section .macros-entry-label {
+    margin-top: 6px;
+    overflow: hidden;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+/* RowOptionDeadzoneSlider (665-667): 180 wide. "%" follows its number
+   with no gap (DzPercent, App.xaml 1438-1442). */
+.macros-section .ui-slider.macros-dz-slider { flex: none; width: 180px; }
+.macros-section .dz-percent.macros-dzpercent { margin-left: 0; }
+
+/* Hold Time's TextBox (13862-13864): WPF-UI's, 80 wide, its padding
+   TextControlThemePadding (wpfui Variables.xaml 32: 10, 8, 10, 7) and the
+   text view's 2 at each side (pad-formula.css 41-55). Its ms is in the
+   secondary text, 4 after it. */
+.pad-kit .text-box.macros-hold { width: 80px; padding: 8px 12px 7px; }
+.macros-section .macros-hold-unit { flex: none; margin-left: 4px; color: var(--TextFillColorSecondaryBrush); }
+
+/* A FieldValueEdit with Margin 0 (13876, 13891, 16340, 16346). */
+.macros-section .field-value-edit.macros-field { margin-left: 0; }
+
+/* The custom expression's editor (13902-14234), 8 under it. */
+.macros-section .macros-formula { margin-bottom: 8px; }
+.macros-section .macros-formula-head { margin: 4px 0; }
+.macros-section .macros-formula-line { display: flex; align-items: center; margin-bottom: 4px; }
+.macros-section .macros-formula-line > .quiet-reset { flex: none; }
+.pad-kit .text-box.macros-formula-box {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 34px;
+    padding: 4px 10px;
+    font-variant-numeric: tabular-nums;
+}
+.macros-section .macros-formula-status {
+    margin-bottom: 6px;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 12px;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+}
+.macros-section .macros-formula-status.warning { color: var(--SystemFillColorCautionBrush, #FCE100); }
+.macros-section .macros-formula-status.invalid { color: var(--SystemFillColorCriticalBrush, #FF99A4); }
+.macros-section .macros-insert-head,
+.macros-section .macros-recipes-head { margin: 8px 0 4px; }
+
+/* The chips' WrapPanel (13949), 4 under it, and MacroFormulaChipStyle
+   (13951-13959) on the plain Button: 6 by 2 inside, 28 wide at the least,
+   12 in tabular figures, 3 after and under it. The Border 6 wide between
+   two groups (13989 and the others). */
+.macros-section .macros-chips { display: flex; flex-wrap: wrap; margin-bottom: 4px; }
+.macros-section .macros-chips > .ui-button {
+    min-width: 28px;
+    margin: 0 3px 3px 0;
+    padding: 2px 6px;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+}
+.macros-section .macros-chip-gap { flex: none; width: 6px; }
+
+/* The recipes' WrapPanel (14040), 6 under it, and MacroFormulaPresetStyle
+   (14042-14046): 8 by 3 inside, 12, 4 after and 3 under it. */
+.macros-section .macros-recipes { display: flex; flex-wrap: wrap; margin-bottom: 6px; }
+.macros-section .macros-recipes > .ui-button { margin: 0 4px 3px 0; padding: 3px 8px; font-size: 12px; }
+
+/* The variables' head (14099-14107): Variables in SemiBold, 8 before Add
+   Variable, a plain Button 8 by 2 inside, 4 over the rows. */
+.macros-section .macros-vars-head { display: flex; align-items: center; margin-bottom: 4px; }
+.macros-section .macros-vars-title { margin-right: 8px; font-weight: 600; }
+.macros-section .ui-button.macros-add-var { padding: 2px 8px; }
+
+/* A variable's row (14117-14125): an edge of 1 in the tertiary text with
+   corners of 3, 6 by 4 inside, 4 under it, its parts on one line. The
+   letter is SemiBold in tabular figures, 8 before the source's picker,
+   and each picker stands 8 before what follows it, each reset 4 after
+   its picker and 8 before what follows. The summary is secondary, 120 at
+   the least and cut short (14181-14186). */
+.macros-section .macros-var {
+    display: flex;
+    align-items: center;
+    margin-bottom: 4px;
+    padding: 4px 6px;
+    border: var(--Hairline) solid var(--TextFillColorTertiaryBrush);
+    border-radius: 3px;
+}
+.macros-section .macros-var > * { flex: none; }
+.macros-section .macros-var-letter { margin-right: 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.macros-section .macros-var .macros-var-pick { margin-right: 8px; }
+.macros-section .macros-var .macros-var-reset { margin: 0 8px 0 4px; }
+.pad-kit .text-box.macros-var-script { min-width: 220px; margin-right: 8px; }
+.macros-section .macros-var-summary {
+    flex: 0 1 auto;
+    min-width: 120px;
+    overflow: hidden;
+    color: var(--TextFillColorSecondaryBrush);
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.macros-section .ui-button.icon.macros-var-icon { margin-left: 4px; }
+.macros-section .ui-button.icon.icon-hot:hover:not(:disabled) { border-color: var(--EmberBrush); }
+.macros-section .macros-var-glyph { color: var(--TextFillColorTertiaryBrush); }
+
+/* The expression's hint (14230-14233) and Always mode's note
+   (14236-14240): 12, wrapped, secondary, 4 over the hint and 4 under the
+   note. */
+.macros-section .macros-expr-hint { margin-top: 4px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; }
+.macros-section .macros-always { margin-bottom: 4px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; }
+
+/* Threshold (16290-16296): its Slider 150 wide, and its value 6 after it
+   at 13 in tabular figures with "%" (FieldUnit). */
+.macros-section .ui-slider.macros-threshold-slider { flex: none; width: 150px; }
+.macros-section .macros-threshold-value {
+    display: flex;
+    flex: none;
+    align-items: center;
+    margin-left: 6px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* MacroMore (16211) has no margin: the card has no padding to take back. */
+.macros-section .more-row.macros-more { margin: 0; }
+.macros-section .macros-var-part { display: flex; align-items: center; }
