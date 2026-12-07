@@ -7,8 +7,10 @@ namespace BoxModel;
 public static class PadGraphMembers
 {
     /// <summary>The PadViewModel members a Pads entry carries: the slot's
-    /// index, its live Extended config (PadViewModel.cs 751) and the three
-    /// leaf-item lists, in the order they are written.</summary>
+    /// index, its live Extended config (PadViewModel.cs 751), the three
+    /// leaf-item lists and the bound per-device config (DeviceConfig,
+    /// PadViewModel.cs 888), in the order they are written.</summary>
     public static readonly string[] Pad =
-        { "PadIndex", "ExtendedConfig", "Mappings", "StickConfigs", "TriggerConfigs" };
+        { "PadIndex", "ExtendedConfig", "Mappings", "StickConfigs", "TriggerConfigs",
+          "DeviceConfig" };
 }
