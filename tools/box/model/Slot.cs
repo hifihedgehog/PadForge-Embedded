@@ -370,6 +370,7 @@ public sealed class Slot
         gw.TypeNames[typeof(SettingsFileJson)] = "SettingsFileData";
         gw.TypeNames[typeof(SlotAppSettingsFragment)] = "AppSettingsData";
         gw.Only[typeof(PadViewModel)] = PadMembers;
+        gw.Only[typeof(KbmSlotConfig)] = PadGraphMembers.Kbm;
         return gw;
     }
 

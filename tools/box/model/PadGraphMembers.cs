@@ -9,10 +9,27 @@ public static class PadGraphMembers
     /// <summary>The PadViewModel members a Pads entry carries: the slot's
     /// index, its live Extended config (PadViewModel.cs 751), the three
     /// leaf-item lists, the bound per-device config (DeviceConfig,
-    /// PadViewModel.cs 888) and the picked device's facts
-    /// (SelectedDeviceCaps, the locals of PadPage.xaml.cs 1017-1241), in the
-    /// order they are written.</summary>
+    /// PadViewModel.cs 888), the picked device's facts
+    /// (SelectedDeviceCaps, the locals of PadPage.xaml.cs 1017-1241), the
+    /// slot's output type and profile (PadViewModel.cs 253, 355), its
+    /// Keyboard + Mouse config (1075) and the members the output cards
+    /// under the pad's picture bind (7589-8340, PadViewModel.Sections.cs
+    /// 770), in the order they are written.</summary>
     public static readonly string[] Pad =
         { "PadIndex", "ExtendedConfig", "Mappings", "StickConfigs", "TriggerConfigs",
-          "DeviceConfig", "SelectedDeviceCaps" };
+          "DeviceConfig", "SelectedDeviceCaps", "OutputType", "ProfileId", "KbmConfig",
+          "OutputTabVisible", "SocdCardVisible", "KbmSocdCardVisible", "KbmSocdEditorVisible",
+          "SocdUsesRawIndices", "KeepAwakeCardVisible", "KeepAwakeEnabled", "KeepAwakeMotion",
+          "KeepAwakeAxis", "AvailableKeepAwakeAxes", "KeepAwakeDeflection",
+          "ResetKeepAwakeDeflectionCommand", "ResetKeepAwakeAxisCommand",
+          "ResetKeepAwakeEnabledCommand", "ResetKeepAwakeMotionCommand",
+          "ResetKeepAwakeCardCommand", "SocdMode", "AvailableSlotSocdModes",
+          "SocdButtonOptions", "SocdPairItems", "AddSocdPairCommand", "RemoveSocdPairCommand",
+          "ResetSocdModeCommand", "ResetSocdCardCommand", "SocdSummary" };
+
+    /// <summary>The KbmSlotConfig members a pad's KbmConfig carries: the
+    /// SOCD editor's (KbmSlotConfig.cs 315, 327, 361, 478). The whole
+    /// config would add 25,071 bytes to each graph.</summary>
+    public static readonly string[] Kbm =
+        { "SocdSummary", "SocdMode", "AvailableSocdModes", "SocdPairItems" };
 }
