@@ -54,17 +54,22 @@ namespace PadForge.Services
         }
 
         /// <summary>UpdatePadDeviceInfo's populated branch (InputService.cs
-        /// 19178-19296) for one slot: the device list (19181-19223), the first
-        /// device selected when none is (19251-19254) and the pickers filled
-        /// for the selected device (19280-19285). PadForge selects through the
-        /// SelectedMappedDevice setter, whose chain reloads the hub
-        /// (PadViewModel.cs 1880-1960). The per-device configs (19229-19234),
-        /// the summary properties (19288-19295) and the commands (19298) are
-        /// hub state and are not set.</summary>
+        /// 19178-19296) for one slot: the device list (19181-19223), the
+        /// per-device configs made and pruned to the slot's devices
+        /// (19229, 19234), the first device selected when none is
+        /// (19251-19254) and the pickers filled for the selected device
+        /// (19280-19285). PadForge selects through the SelectedMappedDevice
+        /// setter, whose chain reloads the hub (PadViewModel.cs 1880-1928).
+        /// SelectFirstMappedDevice takes the setter's bind of the device's
+        /// config (1922) and none of the rest. The summary properties
+        /// (19288-19295) and the commands (19298) are hub state and are not
+        /// set.</summary>
         internal void FillSlotDevices(PadViewModel padVm)
         {
             var slotSettings = SettingsManager.UserSettings.FindByPadIndex(padVm.PadIndex);
             SyncMappedDevices(padVm.MappedDevices, BuildMappedDeviceInfos(slotSettings));
+            padVm.EnsureDeviceSlotConfigsForMappedDevices();                                     // 19229
+            padVm.PruneDeviceSlotConfigsToAssigned(slotSettings.Select(us => us.InstanceGuid));  // 19234
             padVm.SelectFirstMappedDevice();
             if (padVm.SelectedMappedDevice != null)
                 PopulateAvailableInputs(padVm, FindUserDevice(padVm.SelectedMappedDevice.InstanceGuid));

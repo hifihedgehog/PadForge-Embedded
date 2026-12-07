@@ -32,12 +32,17 @@ namespace PadForge.ViewModels
 
         /// <summary>InputService.cs 19251-19254: the slot's first device is
         /// selected when none is. Assigned to the field the copied getter reads
-        /// (PadViewModel.cs 1870, 1879). The setter (1880-1960) is not copied:
-        /// it reloads the device's tuning, audio, lighting and pointer groups.</summary>
+        /// (PadViewModel.cs 1870, 1879), then the device's config bound as the
+        /// setter binds it (1922), by the line the in-place identity nudge
+        /// runs for the field (1967). The rest of the setter (1880-1928) is not
+        /// copied: it reloads the device's tuning, audio and pointer groups.</summary>
         internal void SelectFirstMappedDevice()
         {
             if (_selectedMappedDevice == null && MappedDevices.Count > 0)
+            {
                 _selectedMappedDevice = MappedDevices[0];
+                BindDeviceConfigForDevice(_selectedMappedDevice?.InstanceGuid ?? Guid.Empty);
+            }
         }
     }
 }

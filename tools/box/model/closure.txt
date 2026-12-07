@@ -94,3 +94,9 @@ PadForge.App/Common/Input/SteamHomeLedSetter.cs
 PadForge.App/Services/Plugins/BuiltInDeviceNames.cs
 # The Base rows projected into the pad settings, which the tier-1 writer calls (SettingsService.cs 6238).
 PadForge.App/Services/LegacyBaseMappingProjection.cs
+# The two Lighting cards the DeviceConfig setter detaches (PadViewModel.cs 901-902) and what they read: the layer chips, the light map and the key colors.
+PadForge.App/ViewModels/KeyColorsCardViewModel.cs
+PadForge.App/ViewModels/LedStripsCardViewModel.cs
+PadForge.App/ViewModels/ShiftLayerInfo.cs
+PadForge.App/Common/Input/Peripherals/LightMap.cs
+PadForge.App/Common/Input/Peripherals/KeyLightingSettings.cs

@@ -67,7 +67,7 @@ public sealed class SettingsPush
         Settings = new SettingsService(slot.Main) { Push = this };
         // The constructor's pad loop (MainWindow.xaml.cs 1412-1751). The
         // handlers it adds to the pad hold the window object.
-        _ = new PadForge.MainWindow(slot.Main, Settings);
+        _ = new PadForge.MainWindow(slot.Main, Settings, slot.Input);
     }
 
     /// <summary>SettingsService.MarkDirty for the box (SettingsService.cs

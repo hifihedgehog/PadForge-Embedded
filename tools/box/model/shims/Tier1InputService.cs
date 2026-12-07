@@ -1,5 +1,7 @@
-// The InputService member the tier-1 push reads that the model did not have:
-// the profile swap's stale flag, InputService.cs 381-398, copied unchanged
+// The InputService members the tier-1 push and its edit wiring reach that the
+// model did not have.
+//
+// The profile swap's stale flag, InputService.cs 381-398, copied unchanged
 // between a pragma pair that silences the never-assigned warning.
 // PushUiExtraSourcesIntoSlotMappingSetsCore (SettingsService.cs 1149),
 // WritePadSettingsFromViewModels (6228), LegacyBaseMappingProjection.Write
@@ -8,6 +10,11 @@
 // only inside ApplyProfile (InputService.cs 21890-22453) and
 // ApplyDefaultProfile (22823-22844), which the model does not have, so here
 // it stays false.
+//
+// The two calls the device config's marks make (MainWindow.xaml.cs
+// 1741-1742, 1747-1749), each with an empty body. A page edit reaches both,
+// so neither may throw. What they drive, the audio capture and the Guide
+// button LED writers, is the engine's side of the box.
 namespace PadForge.Services
 {
     public partial class InputService
@@ -32,5 +39,16 @@ namespace PadForge.Services
 #pragma warning disable CS0649 // Assigned only by the profile swaps named above.
         internal static bool VmMappingsStale;
 #pragma warning restore CS0649
+
+        /// <summary>InputService.cs 12722: starts or stops the audio capture
+        /// that audio rumble and the audio-driven lightbar modes share. The
+        /// marks call it when AudioLightbarEnabled changes. The box captures
+        /// no audio.</summary>
+        internal void SyncAudioBassDetector() { }
+
+        /// <summary>InputService.cs 5530: writes each device's Guide Button
+        /// LED from its config (#209). The marks call it when GuideLedMode or
+        /// GuideLedBrightness changes. The model writes to no device.</summary>
+        internal void ApplyGuideLeds() { }
     }
 }

@@ -1311,13 +1311,6 @@
    },
    {
     "first": 1697,
-    "last": 1713
-   },
-   {
-    "text": "                // 1714-1750: the device config's marks. They hang on ActiveDeviceConfigPropertyChanged and the DeviceConfig anchor it follows (PadViewModel.cs 858-946), and the model's PadViewModel has neither. The handler also calls the audio capture and Guide button LED code."
-   },
-   {
-    "first": 1751,
     "last": 1751
    }
   ],
@@ -1358,7 +1351,13 @@
    "1703": "pad.ExtendedConfig.PropertyChanged += (s, e) => _settingsService.MarkDirty();",
    "1706": "pad.KbmConfig.PropertyChanged += (s, e) => _settingsService.MarkDirty();",
    "1713": "pad.MidiConfig.PropertyChanged += (s, e) => _settingsService.MarkDirty();",
+   "1715": "// DeviceConfig changes (Lighting group, Adaptive Triggers group)",
    "1725": "pad.ActiveDeviceConfigPropertyChanged += (s, e) =>",
+   "1733": "if (e.PropertyName is not (nameof(ViewModels.DeviceSlotConfig.MacroOverrideR)",
+   "1739": "or nameof(ViewModels.DeviceSlotConfig.MacroOverrideHoldMode)))",
+   "1740": "_settingsService.MarkDirty();",
+   "1742": "_inputService.SyncAudioBassDetector();",
+   "1749": "_inputService.ApplyGuideLeds();",
    "1750": "};",
    "1751": "}",
    "1753": "// Recorder completion marks settings dirty"
@@ -1522,63 +1521,6 @@
   "suffix": ""
  },
  {
-  "name": "KeyLightingSettings.cs",
-  "source": "PadForge.App/Common/Input/Peripherals/KeyLightingSettings.cs",
-  "parts": [
-   {
-    "first": 1,
-    "last": 67
-   },
-   {
-    "first": 80,
-    "last": 146
-   },
-   {
-    "first": 163,
-    "last": 303
-   }
-  ],
-  "check": {
-   "1": "using System;",
-   "7": "namespace PadForge.Common.Input.Peripherals",
-   "28": "internal sealed class KeyLightingLayer",
-   "66": "&& Keys.Count == 0 && Groups.Count == 0 && Lights.Count == 0;",
-   "72": "public KeyFrame ToFrame(KeyFrame baseFrame = null) => new(Keys, Groups, Lights,",
-   "79": "Background == KeyBackgroundRule.BaseLayer ? baseFrame : null);",
-   "80": "    }",
-   "100": "internal sealed class KeyLightingSettings",
-   "145": "=> LayerOf(mask) ?? new KeyLightingLayer { Mask = mask };",
-   "147": "/// <summary>",
-   "156": "public KeyFrame FrameFor(string engagedMask)",
-   "162": "        }",
-   "164": "/// <summary>These settings with <paramref name=",
-   "244": "if (LightGroups.IsValid(group)) groups[group] = rgb;",
-   "301": "private static string Hex(int rgb)",
-   "303": "}"
-  },
-  "prefix": "",
-  "suffix": ""
- },
- {
-  "name": "LightMap.StripCountsGroups.cs",
-  "source": "PadForge.App/Common/Input/Peripherals/LightMap.cs",
-  "first": 155,
-  "last": 244,
-  "check": {
-   "153": "internal readonly record struct LightStrip(int Number, int MaxLeds, int Leds);",
-   "155": "/// <summary>The LED counts a device's config holds for its strips",
-   "159": "internal static class StripCounts",
-   "218": "    }",
-   "220": "/// <summary>The group names a key frame and the saved key colors use",
-   "222": "internal static class LightGroups",
-   "235": "public static bool IsValid(string group)",
-   "244": "    }",
-   "246": "/// <summary>"
-  },
-  "prefix": "using System;\nusing System.Collections.Generic;\nnamespace PadForge.Common.Input.Peripherals\n{",
-  "suffix": "}"
- },
- {
   "name": "AudioPassthroughService.BufferLengthDefault.cs",
   "source": "PadForge.App/Common/Input/AudioPassthroughService.cs",
   "first": 866,
@@ -1637,10 +1579,10 @@
    },
    {
     "first": 982,
-    "last": 1332
+    "last": 1381
    },
    {
-    "text": "    // 1333-2154: the parts of EqBandVm, MenuEditorItem, MenuCellItem, ProfileShortcutViewModel and RemoteLinkTrustedPeer, which the model does not have, of MacroItem again (1608-1646), and of MacroAction, of which the model has only VirtualKeyDisplayName (MacroItem.cs 3881-3996)."
+    "text": "    // 1382-2154: the parts of MenuEditorItem, MenuCellItem, ProfileShortcutViewModel and RemoteLinkTrustedPeer, which the model does not have, of MacroItem again (1608-1646), and of MacroAction, of which the model has only VirtualKeyDisplayName (MacroItem.cs 3881-3996)."
    },
    {
     "first": 2155,
@@ -1669,6 +1611,8 @@
    "1170": "public partial class MappingItem",
    "1331": "    }",
    "1333": "public partial class EqBandVm",
+   "1336": "public RelayCommand<string> ResetSettingCommand =>",
+   "1380": "    }",
    "1382": "public partial class MenuEditorItem",
    "1496": "public partial class MenuCellItem",
    "1540": "public partial class ProfileShortcutViewModel",
@@ -1677,6 +1621,262 @@
    "1648": "public partial class MacroAction",
    "2153": "    }",
    "2155": "}"
+  },
+  "prefix": "",
+  "suffix": ""
+ },
+ {
+  "name": "PadViewModel.DeviceConfig.cs",
+  "source": "PadForge.App/ViewModels/PadViewModel.cs",
+  "first": 813,
+  "last": 1035,
+  "check": {
+   "813": "// Per-(slot, device) Lighting group configs. The Lighting group is",
+   "833": "private readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, DeviceSlotConfig> _perDeviceSlotConfigs = new();",
+   "845": "internal void RekeyDeviceConfig(Guid oldGuid, Guid newGuid)",
+   "858": "private DeviceSlotConfig _deviceConfig = new();",
+   "870": "private readonly DeviceSlotConfig _emptyDeviceConfigSentinel = new();",
+   "876": "public IReadOnlyDictionary<Guid, DeviceSlotConfig> PerDeviceSlotConfigs",
+   "888": "public DeviceSlotConfig DeviceConfig",
+   "901": "KeyColors.Detach();",
+   "902": "LedStrips.Detach();",
+   "906": "if (old != null) old.PropertyChanged -= OnActiveDeviceConfigPropertyChanged;",
+   "907": "if (_deviceConfig != null) _deviceConfig.PropertyChanged += OnActiveDeviceConfigPropertyChanged;",
+   "919": "RefreshEqBands();",
+   "929": "public event System.ComponentModel.PropertyChangedEventHandler ActiveDeviceConfigPropertyChanged;",
+   "931": "private void OnActiveDeviceConfigPropertyChanged(object sender, System.ComponentModel.PropertyChangedEventArgs e)",
+   "941": "if (!_pushingEqBands",
+   "952": "public DeviceSlotConfig GetOrCreateDeviceConfig(Guid deviceGuid)",
+   "963": "public DeviceSlotConfig PeekDeviceConfig(Guid deviceGuid)",
+   "973": "public void EnsureDeviceSlotConfigsForMappedDevices()",
+   "993": "public int PruneDeviceSlotConfigsToAssigned(IEnumerable<Guid> assignedGuids)",
+   "1008": "public bool RemoveDeviceConfig(Guid deviceGuid)",
+   "1020": "private void BindDeviceConfigForDevice(Guid deviceGuid)",
+   "1035": "        }",
+   "1038": "//  MIDI per-slot configuration"
+  },
+  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "PadViewModel.LightingCards.cs",
+  "source": "PadForge.App/ViewModels/PadViewModel.cs",
+  "first": 2812,
+  "last": 2819,
+  "check": {
+   "2810": "public event EventHandler LayerChanging;",
+   "2812": "/// <summary>The Lighting group's Key Colors or Zone Colors card for",
+   "2815": "public KeyColorsCardViewModel KeyColors { get; } = new();",
+   "2819": "public LedStripsCardViewModel LedStrips { get; } = new();",
+   "2825": "public ObservableCollection<ShiftLayerInfo> LayerTabs { get; } = new();"
+  },
+  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "PadViewModel.AudioDsp.cs",
+  "source": "PadForge.App/ViewModels/PadViewModel.AudioDsp.cs",
+  "parts": [
+   {
+    "first": 1,
+    "last": 119
+   },
+   {
+    "text": "        // 120-232: the AutoEq import. ApplyAutoEqText and its test seam (120-171) parse through AutoEqProfile (MirrorDsp.cs 649), and the two commands that call it read a profile through Windows' file dialog (186) and the clipboard (219)."
+   },
+   {
+    "first": 233,
+    "last": 359
+   }
+  ],
+  "check": {
+   "1": "using System;",
+   "9": "namespace PadForge.ViewModels",
+   "21": "public partial class PadViewModel",
+   "30": "public void RefreshEqBands()",
+   "53": "private bool _pushingEqBands;",
+   "57": "internal void PushEqBands()",
+   "97": "private string _eqImportStatus = string.Empty;",
+   "120": "/// <summary>Applies a parsed AutoEq profile. The single body behind",
+   "186": "var dlg = new Microsoft.Win32.OpenFileDialog",
+   "219": "try { text = System.Windows.Clipboard.ContainsText() ? System.Windows.Clipboard.GetText() : null; }",
+   "232": "});",
+   "234": "private RelayCommand _resetCrossfeedCommand;",
+   "279": "    }",
+   "287": "public partial class EqBandVm : FiniteObservableObject",
+   "314": "private void Push() => Owner?.PushEqBands();",
+   "359": "}"
+  },
+  "prefix": "",
+  "suffix": ""
+ },
+ {
+  "name": "MirrorDsp.EqBands.cs",
+  "source": "PadForge.App/Common/Input/MirrorDsp.cs",
+  "parts": [
+   {
+    "first": 1,
+    "last": 4
+   },
+   {
+    "text": "// 5: using NAudio.Dsp, for the chain's filters, which the model does not have."
+   },
+   {
+    "first": 6,
+    "last": 8
+   },
+   {
+    "text": "    // 9-225: IMirrorStage and CrossfeedStage, the first stage of the controller-audio chain, which the box does not run."
+   },
+   {
+    "first": 226,
+    "last": 273
+   },
+   {
+    "text": "    // 274-509: ParametricEqStage, over NAudio's BiQuadFilter, LimiterStage and EqResponse, the chain's other stages and the curve the EQ card draws."
+   },
+   {
+    "first": 510,
+    "last": 584
+   },
+   {
+    "text": "    // 585-731: MirrorChain, which runs the stages, and AutoEqProfile, whose one caller is the AutoEq import (PadViewModel.AudioDsp.cs 141)."
+   },
+   {
+    "first": 732,
+    "last": 732
+   }
+  ],
+  "check": {
+   "1": "using System;",
+   "4": "using System.Text.RegularExpressions;",
+   "5": "using NAudio.Dsp;",
+   "7": "namespace PadForge.Common.Input",
+   "22": "internal interface IMirrorStage",
+   "59": "internal sealed class CrossfeedStage : IMirrorStage",
+   "226": "/// <summary>One parametric EQ band. Types match what AutoEq emits and what",
+   "228": "public enum EqBandType",
+   "238": "public sealed class EqBand",
+   "273": "    }",
+   "283": "internal sealed class ParametricEqStage : IMirrorStage",
+   "378": "internal sealed class LimiterStage : IMirrorStage",
+   "428": "public static class EqResponse",
+   "510": "/// <summary>Compact text encoding for a band list, so the whole EQ round",
+   "518": "internal static class EqBandCodec",
+   "584": "    }",
+   "596": "internal sealed class MirrorChain",
+   "649": "internal static class AutoEqProfile",
+   "731": "    }",
+   "732": "}"
+  },
+  "prefix": "",
+  "suffix": ""
+ },
+ {
+  "name": "KeyFrame.cs",
+  "source": "PadForge.App/Common/Input/Peripherals/KeyFrame.cs",
+  "parts": [
+   {
+    "first": 1,
+    "last": 132
+   },
+   {
+    "text": "        // 133-169: Render and SetsBackground. Render spreads a picture over the lights through LightPlacement (ScreenPicture.cs 62-167), which places keys by QMK's layouts (KeyboardFamilies.g.cs), and those stay out."
+   },
+   {
+    "first": 170,
+    "last": 204
+   }
+  ],
+  "check": {
+   "1": "using System;",
+   "5": "namespace PadForge.Common.Input.Peripherals",
+   "21": "internal sealed class KeyFrame : IEquatable<KeyFrame>",
+   "49": "public ScreenPicture Picture { get; }",
+   "127": "    }",
+   "131": "internal static class LightRenderer",
+   "147": "public static int[] Render(LightMap map, int background, KeyFrame frame)",
+   "154": "var places = picture != null ? LightPlacement.Of(map) : null;",
+   "169": "        }",
+   "174": "public static int Fill(int background, KeyFrame frame)",
+   "184": "public static int? ColorOf(KeyFrame frame, in LightInfo light)",
+   "197": "public static bool Same(int[] a, int[] b)",
+   "204": "}"
+  },
+  "prefix": "",
+  "suffix": ""
+ },
+ {
+  "name": "ScreenPicture.cs",
+  "source": "PadForge.App/Common/Input/Peripherals/ScreenPicture.cs",
+  "parts": [
+   {
+    "first": 1,
+    "last": 4
+   },
+   {
+    "text": "// 5: using PadForge.Views, for KeyboardFamilies, which only LightPlacement reads."
+   },
+   {
+    "first": 6,
+    "last": 53
+   },
+   {
+    "text": "    // 54-167: LightPlacement, which places each light on the picture, a key by QMK's layouts (KeyboardFamilies.g.cs)."
+   },
+   {
+    "first": 168,
+    "last": 168
+   }
+  ],
+  "check": {
+   "1": "using System;",
+   "5": "using PadForge.Views;",
+   "7": "namespace PadForge.Common.Input.Peripherals",
+   "15": "internal sealed class ScreenPicture : IEquatable<ScreenPicture>",
+   "53": "    }",
+   "62": "internal static class LightPlacement",
+   "68": "KeyboardFamilies.FullsizeAnsi, KeyboardFamilies.FullsizeIso, KeyboardFamilies.FullsizeExtended,",
+   "167": "    }",
+   "168": "}"
+  },
+  "prefix": "",
+  "suffix": ""
+ },
+ {
+  "name": "KeyTargetPickerViewModel.KeyLightsSource.cs",
+  "source": "PadForge.App/ViewModels/KeyTargetPickerViewModel.cs",
+  "parts": [
+   {
+    "first": 1,
+    "last": 8
+   },
+   {
+    "text": "// 9: using PadForge.Views, for the key picture, which the model does not have."
+   },
+   {
+    "first": 10,
+    "last": 50
+   },
+   {
+    "text": "    // 51-276: KeyTargetPickerViewModel, the key picker of the Set Key Colors and Clear Key Colors macro actions, which the model does not have."
+   },
+   {
+    "first": 277,
+    "last": 277
+   }
+  ],
+  "check": {
+   "1": "using System;",
+   "8": "using PadForge.Common.Input.Peripherals;",
+   "9": "using PadForge.Views;",
+   "11": "namespace PadForge.ViewModels",
+   "20": "internal interface IKeyLightsSource : INotifyPropertyChanged",
+   "49": "event Action LightsChanged;",
+   "50": "    }",
+   "52": "/// <summary>",
+   "276": "    }",
+   "277": "}"
   },
   "prefix": "",
   "suffix": ""
