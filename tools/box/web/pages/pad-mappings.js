@@ -1871,14 +1871,19 @@
     // control at a value the box never took.
     var SETTLE_MS = 400;
 
-    function edWrite(ed, obj, prop, value, redraw) {
-        write(obj, prop, value);
+    // Runs fn that moment later, while the body still stands.
+    function settle(ed, fn) {
         var id = global.setTimeout(function () {
             var at = ed.timers.indexOf(id);
             if (at >= 0) ed.timers.splice(at, 1);
-            if (sec && sec.ed === ed) redraw(obj[prop]);
+            if (sec && sec.ed === ed) fn();
         }, SETTLE_MS);
         ed.timers.push(id);
+    }
+
+    function edWrite(ed, obj, prop, value, redraw) {
+        write(obj, prop, value);
+        settle(ed, function () { redraw(obj[prop]); });
     }
 
     // A button for a command: usable while the box offers the command and
@@ -1901,13 +1906,15 @@
 
     // SettingResetButton (Controls/SettingResetButton.cs): the shared reset,
     // its tooltip Reset and the setting's name. ResetSettingCommand takes the
-    // setting's name. The other resets have commands of their own.
-    function resetButton(bag, obj, cmd, arg, label) {
+    // setting's name. The other resets have commands of their own. Two
+    // resets on one line that run one command take their AutomationIds as
+    // their keys.
+    function resetButton(bag, obj, cmd, arg, label, ek) {
         var b = h("button", "ui-button quiet-reset");
         b.type = "button";
         b.setAttribute("data-ui", "SettingResetButton");
         b.setAttribute("data-setting-label", label || "");
-        b.setAttribute("data-ek", "reset-" + (arg || cmd));
+        b.setAttribute("data-ek", ek || "reset-" + (arg || cmd));
         return cmdButton(bag, b, obj, cmd, arg);
     }
 
@@ -1952,6 +1959,16 @@
         return s;
     }
 
+    // A plain ComboBox on a line, with Padding 4,2 (1184, 1250). The keys
+    // change the pick of a closed one, as on any WPF ComboBox.
+    function plainPicker(label, tip) {
+        var s = h("select", "pm-plainpicker");
+        s.setAttribute("data-ui", "ComboBox");
+        if (label) s.setAttribute("aria-label", label);
+        if (tip) s.title = tip;
+        return s;
+    }
+
     // Chooses the option whose value is v, or none.
     function chooseValue(s, v) {
         var want = v == null ? null : String(v), at = -1;
@@ -1964,10 +1981,12 @@
 
     // A picker of values (SelectedValuePath="Value"): an option for each
     // item of obj[listProp] by its name, and in the open list the item's
-    // line under it where the picker's template shows one.
+    // line under it where the picker's template shows one. A LinePicker
+    // unless it is plain.
     function valuePicker(ed, bag, obj, prop, listProp, o) {
-        var s = linePicker("pm-linepicker", o.label, o.tip);
+        var s = o.plain ? plainPicker(o.label, o.tip) : linePicker("pm-linepicker", o.label, o.tip);
         if (o.ek) s.setAttribute("data-ek", o.ek);
+        if (o.minWidth) s.style.minWidth = o.minWidth + "px";
         var nameKey = o.name || "Name";
         function fill() {
             s.textContent = "";
@@ -2007,13 +2026,16 @@
     // The choices a picker of inputs offers (ApplyMappingPickerFilter,
     // 1676-1693): the device filter and the search narrow what it offers,
     // never what the source holds. Each device's choices stand under its
-    // name (InputGroupHead, 811-818) in the order the devices first come,
-    // and a mouse family's line, where it has one, under its name.
+    // name (InputGroupHead, 811-818) in the order the devices first come.
+    // The Source picker's entries carry a mouse family's line, where it has
+    // one, under its name (SourceInputChoice). The Steer Input picker's
+    // list is a line's own (MouseTravelLine.SteerInputs), which no filter
+    // narrows.
     function fillChoices(p) {
         var s = p.select, st = sec.st;
-        var search = st.search ? st.search.toLowerCase() : "";
+        var search = !p.unfiltered && st.search ? st.search.toLowerCase() : "";
         var hidden = {};
-        Object.keys(st.hidden).forEach(function (k) { if (st.hidden[k]) hidden[k.toLowerCase()] = true; });
+        if (!p.unfiltered) Object.keys(st.hidden).forEach(function (k) { if (st.hidden[k]) hidden[k.toLowerCase()] = true; });
         s.textContent = "";
         var groups = Object.create(null);
         arr(p.list()).forEach(function (c) {
@@ -2027,7 +2049,7 @@
             }
             var opt = h("option", null, c.DisplayName == null ? "" : String(c.DisplayName));
             opt.value = String(c.$id);
-            if (c.HasDescription === true && c.Description) opt.setAttribute("data-description", c.Description);
+            if (p.describe && c.HasDescription === true && c.Description) opt.setAttribute("data-description", c.Description);
             g.appendChild(opt);
         });
         chooseChoice(s, p.chosen());
@@ -2044,15 +2066,16 @@
         refillPickers(ed);
     }
 
-    // A LineInputPicker over one of the row's lists of inputs, choosing
-    // obj[prop] (SelectedItem).
+    // A LineInputPicker over a list of inputs, choosing obj[prop]
+    // (SelectedItem). A list of the line's own is drawn again when the line
+    // sends it.
     function inputPicker(ed, obj, prop, listOf, o) {
         var bag = ed.lines;
         var s = linePicker("pm-inputpicker", o.label, o.tip);
         if (o.width) s.classList.add("fixed");
         if (o.width) s.style.width = o.width + "px";
         if (o.ek) s.setAttribute("data-ek", o.ek);
-        var p = { select: s, list: listOf, chosen: function () { return obj[prop]; } };
+        var p = { select: s, list: listOf, chosen: function () { return obj[prop]; }, describe: !!o.describe, unfiltered: !!o.unfiltered };
         bag.pickers.push(p);
         fillChoices(p);
         s.addEventListener("change", function () {
@@ -2060,6 +2083,7 @@
             if (c) edWrite(ed, obj, prop, c, function (now) { chooseChoice(s, now); });
         });
         hear(obj, prop, function (v) { chooseChoice(s, v); }, bag.offs);
+        if (o.listProp) hear(obj, o.listProp, function () { fillChoices(p); }, bag.offs);
         return s;
     }
 
@@ -2206,7 +2230,7 @@
         var cell = h("div", "sl-source");
         var own = h("div", "sl-own");
         own.appendChild(inputPicker(ed, line, "SelectedInput", function () { return r.AvailableInputs; },
-            { label: MW.Pad_HeaderSource, tip: MW.Pad_Mapping_ExtraSourcePickerTooltip, ek: "input" }));
+            { label: MW.Pad_HeaderSource, tip: MW.Pad_Mapping_ExtraSourcePickerTooltip, ek: "input", describe: true }));
         own.appendChild(recordButton(ed, line, "sl-ownrecord", "record"));
         own.appendChild(clearButton(bag, line, "clear"));
         cell.appendChild(own);
@@ -2267,6 +2291,366 @@
         { cls: "sl-either", prop: "LineBidirectional", word: "Pad_Either", enabledBy: "LineHalf", tip: "Pad_Either_Tooltip" }
     ];
 
+    // The value box's words for a number, as .NET writes a double under a
+    // custom format (StringFormat 0.00, 0.00# and 0.0 and 0): read to 15
+    // significant digits, then rounded half away from zero at the last
+    // place shown. A whole number with no format shows as it is.
+    function placesOf(v, places) {
+        var s = Math.abs(v).toPrecision(15);
+        if (s.indexOf("e") >= 0) return v.toFixed(places);
+        var dot = s.indexOf("."), whole = dot < 0 ? s : s.slice(0, dot), frac = dot < 0 ? "" : s.slice(dot + 1);
+        while (frac.length <= places) frac += "0";
+        var digits = (whole + frac.slice(0, places)).split("").map(Number);
+        if (frac.charAt(places) >= "5") {
+            for (var i = digits.length - 1; i >= 0; i--) {
+                if (digits[i] < 9) { digits[i]++; break; }
+                digits[i] = 0;
+                if (i === 0) digits.unshift(1);
+            }
+        }
+        var all = digits.join(""), cut = all.length - places;
+        var out = all.slice(0, cut).replace(/^0+(?=\d)/, "") + (places ? "." + all.slice(cut) : "");
+        return (v < 0 && /[1-9]/.test(out) ? "-" : "") + out;
+    }
+
+    function fmtNum(v, fmt) {
+        if (typeof v !== "number" || !isFinite(v)) return v == null ? "" : String(v);
+        if (fmt === "0.00#") {
+            var s = placesOf(v, 3);
+            return /\.\d\d0$/.test(s) ? s.slice(0, -1) : s;
+        }
+        var places = { "0.00": 2, "0.0": 1, "0": 0 }[fmt];
+        return places === undefined ? String(v) : placesOf(v, places);
+    }
+
+    // What typed words read as, by the binding's own conversion
+    // (System.Convert, en-US): a double as NumberStyles.Float with group
+    // separators, a whole number as NumberStyles.Integer. Null for words
+    // that are no number.
+    var DOUBLE_WORDS = /^[\t\n\v\f\r ]*[+-]?(?:\d[\d,]*(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?[\t\n\v\f\r ]*$/;
+    var WHOLE_WORDS = /^[\t\n\v\f\r ]*[+-]?\d+[\t\n\v\f\r ]*$/;
+
+    function parseNum(text, whole) {
+        if (whole) {
+            if (!WHOLE_WORDS.test(text)) return null;
+            var n = parseInt(text, 10);
+            return n >= -2147483648 && n <= 2147483647 ? n : null;
+        }
+        if (!DOUBLE_WORDS.test(text)) return null;
+        var v = parseFloat(text.replace(/,/g, ""));
+        return isFinite(v) ? v : null;
+    }
+
+    function wordsOf(key) {
+        if (Array.isArray(key)) return key.map(function (k) { return MW[k]; }).join("\n\n");
+        return key ? MW[key] : "";
+    }
+
+    // LineSlider and LineDeadzoneSlider (PadPage.xaml 721-727): EmberSlider,
+    // 120 wide. Its binding writes on every move, so the box's answers to
+    // the moves wait until a moment after the last one, and then the slider
+    // shows the box's value. One that snaps to its ticks steps by whole
+    // numbers. Its SmallChange and LargeChange ride along for the keys.
+    function lineSlider(ed, bag, obj, sl, label, ek) {
+        var el = h("input", "ui-slider pm-lineslider");
+        el.type = "range";
+        el.min = String(sl.min);
+        el.max = String(sl.max);
+        el.step = sl.whole ? "1" : "any";
+        el.setAttribute("data-small-change", String(sl.small));
+        el.setAttribute("data-large-change", String(sl.large));
+        el.setAttribute("aria-label", label);
+        if (sl.tip) el.title = wordsOf(sl.tip);
+        el.setAttribute("data-ek", ek);
+        var moved = 0, moves = 0;
+        function show(v) { if (typeof v === "number" && isFinite(v)) el.value = String(v); }
+        function read() { var v = parseFloat(el.value); return sl.whole ? Math.round(v) : v; }
+        show(obj[sl.prop]);
+        el.addEventListener("input", function () {
+            moved = Date.now();
+            moves++;
+            write(obj, sl.prop, read());
+        });
+        el.addEventListener("change", function () {
+            var at = moves;
+            settle(ed, function () { if (moves === at) show(obj[sl.prop]); });
+        });
+        hear(obj, sl.prop, function (v) { if (Date.now() - moved >= SETTLE_MS) show(v); }, bag.offs);
+        return el;
+    }
+
+    // DzValueEdit (App.xaml 1380-1433), the page's copy until the shared one
+    // lands: the value at the right of a box as wide as its words and 20 at
+    // the least, in tabular figures, on the raised fill under the pointer
+    // and on the field's fill inside a cold edge while it has the focus.
+    // Its binding writes when it loses the focus after an edit. Words that
+    // are no number write nothing and stay, inside the red edge of WPF's
+    // default ErrorTemplate, until the box shows a value again. Counts go
+    // to the box as words, which it reads itself.
+    var FIELD_SIZING = !!(global.CSS && CSS.supports && CSS.supports("field-sizing", "content"));
+
+    function valueBox(ed, bag, obj, bx, label, ek) {
+        var el = h("input", "dz-value-edit");
+        el.type = "text";
+        el.spellcheck = false;
+        el.autocomplete = "off";
+        el.setAttribute("aria-label", label);
+        if (bx.tip) el.title = wordsOf(bx.tip);
+        el.setAttribute("data-ek", ek);
+        var edited = false;
+        function fit() { if (!FIELD_SIZING) el.size = Math.max(1, el.value.length); }
+        function show(v) {
+            if (edited) return;
+            el.value = bx.text ? (v == null ? "" : String(v)) : fmtNum(v, bx.fmt);
+            el.classList.remove("invalid");
+            fit();
+        }
+        show(obj[bx.prop]);
+        el.addEventListener("input", function () { edited = true; fit(); });
+        el.addEventListener("blur", function () {
+            if (!edited) return;
+            edited = false;
+            var v = bx.text ? el.value : parseNum(el.value, bx.whole);
+            if (v === null) { el.classList.add("invalid"); return; }
+            el.classList.remove("invalid");
+            edWrite(ed, obj, bx.prop, v, show);
+        });
+        hear(obj, bx.prop, show, bag.offs);
+        return el;
+    }
+
+    // DzPercent (App.xaml 1434-1442): the unit right after its number.
+    function unitText(bag, obj, unit) {
+        var el = h("span", "dz-percent");
+        function draw() { el.textContent = obj[unit.prop] == null ? "" : String(obj[unit.prop]); }
+        if (unit.prop) {
+            draw();
+            hear(obj, unit.prop, draw, bag.offs);
+        } else {
+            el.textContent = unit.word ? MW[unit.word] : unit.text;
+        }
+        return el;
+    }
+
+    // A gate's picker (SourceShaping, 1178-1213): a plain ComboBox, 150 at
+    // the least, of every input of the slot under its device's name, which
+    // the device filter and the search narrow. GatePick reads null, so the
+    // picker never holds a pick, and the input waited on stands in its
+    // words' place (PickerWords, 434-451), 260 at the most.
+    function gatePicker(ed, obj, gate, ek) {
+        var bag = ed.lines, r = ed.row;
+        var grid = h("div", "pm-pickergrid");
+        var s = plainPicker(MW.Mapping_Gate_Pick, MW.Mapping_Gate_Pick_Tooltip);
+        s.classList.add("pm-gatepicker");
+        s.setAttribute("data-ek", ek);
+        var p = { select: s, list: function () { return r.ParamInputs; }, chosen: function () { return null; } };
+        bag.pickers.push(p);
+        fillChoices(p);
+        s.addEventListener("change", function () {
+            var c = arr(r.ParamInputs).filter(function (x) { return !!x && String(x.$id) === s.value; })[0];
+            chooseChoice(s, null);
+            if (c) write(obj, gate.pick, c);
+        });
+        var words = h("span", "pm-pickerwords");
+        function draw() { words.textContent = obj[gate.text] == null ? "" : String(obj[gate.text]); }
+        draw();
+        hear(obj, gate.text, draw, bag.offs);
+        grid.appendChild(s);
+        grid.appendChild(words);
+        return grid;
+    }
+
+    // A setting on a source's line (LineGroup, 675-683): its name, its
+    // control and its reset, shown where it applies. g names the XAML's
+    // parts in their order, its id the reset's AutomationId.
+    function underGroup(ed, obj, g) {
+        var bag = ed.lines;
+        var el = h("div", "pm-linegroup");
+        if (g.tip) el.title = wordsOf(g.tip);
+        var label = MW[g.word];
+        var name = h("span", "pm-linelabel", label);
+        if (g.wordTip) name.title = MW[g.wordTip];
+        el.appendChild(name);
+        if (g.slider) el.appendChild(lineSlider(ed, bag, obj, g.slider, label, g.id + "-slider"));
+        if (g.box) el.appendChild(valueBox(ed, bag, obj, g.box, label, g.id + "-box"));
+        if (g.unit) el.appendChild(unitText(bag, obj, g.unit));
+        if (g.sw) {
+            var sw = switchBox(ed, bag, obj, g.sw.prop, label);
+            sw.input.setAttribute("data-ek", g.id + "-switch");
+            if (g.sw.tip) sw.title = MW[g.sw.tip];
+            el.appendChild(sw);
+        }
+        if (g.pick) {
+            el.appendChild(valuePicker(ed, bag, obj, g.pick.prop, g.pick.list,
+                { name: "Display", label: label, ek: g.id + "-pick", plain: g.pick.plain, minWidth: g.pick.min }));
+        }
+        if (g.inputs) {
+            el.appendChild(inputPicker(ed, obj, g.inputs.prop, function () { return obj[g.inputs.list]; },
+                { label: label, width: g.inputs.width, ek: g.id + "-pick", unfiltered: true, listProp: g.inputs.list }));
+        }
+        if (g.gate) el.appendChild(gatePicker(ed, obj, g.gate, g.id + "-pick"));
+        if (g.reset) el.appendChild(resetButton(bag, obj, g.reset[0], g.reset[1], label, g.id));
+        if (g.flag) shownBy(bag, el, obj, g.flag);
+        return el;
+    }
+
+    // One of FlexLinePanel's parts under a source: a template's settings.
+    function underBlock(ed, obj, groups, cls) {
+        var block = h("div", "sl-ublock " + cls);
+        groups.forEach(function (g) { block.appendChild(underGroup(ed, obj, g)); });
+        return block;
+    }
+
+    var PERCENT = { text: "%" }, TIMES = { text: String.fromCharCode(0xD7) };
+    var SECONDS = { word: "Common_Seconds" }, MS = { word: "Common_Ms" };
+
+    // The settings of a source's mode (SourceModeSettings, 829-920), on
+    // where the source keeps its mode: Rapid Trigger's distance,
+    // Incremental's rate and ends, Ramp's times, and the Invert an
+    // Incremental or Ramp source was saved with.
+    var MODE_SETTINGS = [
+        { id: "Reset_MappingSourceItem_ParamRapidTriggerDistance_4316", flag: "IsRapidTriggerKind", word: "Pad_Mapping_RapidTrigger_Distance",
+            slider: { prop: "ParamRapidTriggerDistance", min: 1, max: 50, small: 1, large: 5, whole: true, tip: "Pad_Mapping_RapidTrigger_Distance_Tooltip" },
+            box: { prop: "ParamRapidTriggerDistance", whole: true, tip: "Pad_Mapping_RapidTrigger_Distance_Tooltip" },
+            unit: PERCENT, reset: ["ResetSettingCommand", "ParamRapidTriggerDistance"] },
+        { id: "Reset_MappingSourceItem_ParamRate_4305", flag: "IsIncrementalKind", word: "Pad_Mapping_Rate",
+            slider: { prop: "ParamRate", min: 0.05, max: 5, small: 0.05, large: 0.5, tip: "Pad_Mapping_Rate_Tooltip" },
+            box: { prop: "ParamRate", fmt: "0.00" }, reset: ["ResetSettingCommand", "ParamRate"] },
+        { id: "Reset_MappingSourceItem_ParamSticky_4308", flag: "IsIncrementalKind", word: "Pad_Mapping_Sticky",
+            sw: { prop: "ParamSticky", tip: "Pad_Mapping_Sticky_Tooltip" }, reset: ["ResetSettingCommand", "ParamSticky"] },
+        { id: "Reset_MappingSourceItem_ParamMin_4311", flag: "IsIncrementalKind", word: "Pad_Mapping_Min",
+            box: { prop: "ParamMin", fmt: "0.00", tip: "Pad_Mapping_Min_Tooltip" }, reset: ["ResetSettingCommand", "ParamMin"] },
+        { id: "Reset_MappingSourceItem_ParamMax_4314", flag: "IsIncrementalKind", word: "Pad_Mapping_Max",
+            box: { prop: "ParamMax", fmt: "0.00", tip: "Pad_Mapping_Max_Tooltip" }, reset: ["ResetSettingCommand", "ParamMax"] },
+        { id: "Reset_MappingSourceItem_ParamAttackTime_4288", flag: "IsRampedKind", word: "Pad_Mapping_Ramp_Attack",
+            slider: { prop: "ParamAttackTime", min: 0, max: 5, small: 0.05, large: 0.25, tip: "Pad_Mapping_Ramp_Attack_Tooltip" },
+            box: { prop: "ParamAttackTime", fmt: "0.00" }, reset: ["ResetSettingCommand", "ParamAttackTime"] },
+        { id: "Reset_MappingSourceItem_ParamReleaseTime_4292", flag: "IsRampedKind", word: "Pad_Mapping_Ramp_Release",
+            slider: { prop: "ParamReleaseTime", min: 0, max: 5, small: 0.05, large: 0.25, tip: "Pad_Mapping_Ramp_Release_Tooltip" },
+            box: { prop: "ParamReleaseTime", fmt: "0.00" }, reset: ["ResetSettingCommand", "ParamReleaseTime"] },
+        { id: "Reset_MappingSourceItem_ParamReverseMultiplier_4296", flag: "IsRampedKind", word: "Pad_Mapping_Ramp_Reverse",
+            slider: { prop: "ParamReverseMultiplier", min: 1, max: 10, small: 1, large: 1, tip: "Pad_Mapping_Ramp_Reverse_Tooltip" },
+            box: { prop: "ParamReverseMultiplier", fmt: "0.0" }, reset: ["ResetSettingCommand", "ParamReverseMultiplier"] },
+        { id: "Reset_MappingSourceItem_ParamAutocenter_4299", flag: "IsRampedKind", word: "Pad_Mapping_Ramp_Autocenter",
+            sw: { prop: "ParamAutocenter", tip: "Pad_Mapping_Ramp_Autocenter_Tooltip" }, reset: ["ResetSettingCommand", "ParamAutocenter"] },
+        { id: "KeyInvert", flag: "IsKeyInvertShown", word: "Pad_Invert", sw: { prop: "Invert" } }
+    ];
+
+    // The deadzone past which an axis presses a button (1490-1500), on the
+    // line itself: DzSlider from 1, snapped to whole percents.
+    var DEADZONE = { id: "Reset_Mapping_LineDeadZone", flag: "ShowsLineDeadZone", word: "Pad_HeaderDeadZone",
+        slider: { prop: "LineDeadZone", min: 1, max: 100, small: 0.1, large: 1, whole: true },
+        box: { prop: "LineDeadZone", whole: true }, unit: PERCENT, reset: ["ResetDeadZoneCommand"] };
+
+    // The dials of a source's own input (SourceDials, 922-1163): Flip
+    // Output where the engine reads it, and the sensitivity, the mouse's
+    // and the travel's settings that fit the kind of input.
+    var DIALS = [
+        { id: "Reset_MappingItem_InvertOutput_5776", flag: "IsInvertOutputApplicable", word: "Pad_InvertOutput", tip: "Pad_InvertOutput_Tooltip",
+            sw: { prop: "InvertOutput" }, reset: ["ResetSettingCommand", "InvertOutput"] },
+        { id: "Reset_Mapping_GyroSensitivity", flag: "IsGyroSource", word: "Mapping_GyroSensitivity",
+            slider: { prop: "GyroSensitivity", min: 0.1, max: 10, small: 0.1, large: 1, tip: "Mapping_GyroSensitivity_Tooltip" },
+            box: { prop: "GyroSensitivity", fmt: "0.00" }, unit: TIMES, reset: ["ResetGyroSensitivityCommand"] },
+        { id: "Reset_Mapping_LeanSensitivity", flag: "IsGyroLeanSource", word: "Mapping_GyroSensitivity",
+            slider: { prop: "Sensitivity", min: 0.001, max: 5, small: 0.1, large: 1, tip: "Mapping_LeanSensitivity_Tooltip" },
+            box: { prop: "Sensitivity", fmt: "0.00#" }, unit: TIMES, reset: ["ResetSensitivityCommand"] },
+        { id: "Reset_Mapping_ParamAccel", flag: "IsParamAccelApplicable", word: "Pad_Mapping_Accel", wordTip: "Pad_Mapping_Accel_Tooltip",
+            slider: { prop: "ParamAccel", min: 0, max: 5, small: 0.05, large: 0.5, tip: "Pad_Mapping_Accel_Tooltip" },
+            box: { prop: "ParamAccel", fmt: "0.00" }, reset: ["ResetParamAccelCommand"] },
+        { id: "Reset_Mapping_MouseCursorSensitivity", flag: "IsMouseCursorSource", word: "Mapping_MouseCursorSensitivity",
+            slider: { prop: "MouseCursorSensitivity", min: 0.1, max: 5, small: 0.1, large: 0.5, tip: "Mapping_MouseCursorSensitivity_Tooltip" },
+            box: { prop: "MouseCursorSensitivity", fmt: "0.00" }, unit: TIMES, reset: ["ResetMouseCursorSensitivityCommand"] },
+        { id: "Reset_MappingItem_ParamMouseSpeedSensitivity", flag: "IsMouseSpeedSource", word: "Mapping_MouseSpeedSensitivity",
+            tip: "Mapping_MouseSpeedSensitivity_Tooltip",
+            slider: { prop: "ParamMouseSpeedSensitivity", min: 0.1, max: 10, small: 0.05, large: 0.5 },
+            box: { prop: "ParamMouseSpeedSensitivity", fmt: "0.00" }, unit: TIMES, reset: ["ResetSettingCommand", "ParamMouseSpeedSensitivity"] },
+        { id: "Reset_MappingItem_ParamMouseBackToCenter", flag: "IsMouseSpeedSource", word: "Mapping_MouseBackToCenter",
+            tip: "Mapping_MouseBackToCenter_Tooltip",
+            slider: { prop: "ParamMouseBackToCenter", min: 0, max: 2, small: 0.05, large: 0.25 },
+            box: { prop: "ParamMouseBackToCenter", fmt: "0.00" }, unit: SECONDS, reset: ["ResetSettingCommand", "ParamMouseBackToCenter"] },
+        { id: "Reset_MappingItem_ParamAxisRelative", flag: "IsAxisRelativeApplicable", word: "Mapping_AxisRelative", tip: "Mapping_AxisRelative_Tooltip",
+            sw: { prop: "ParamAxisRelative" }, reset: ["ResetSettingCommand", "ParamAxisRelative"] },
+        { id: "Reset_MappingItem_ParamTravelCounts", flag: "IsMouseTravelSource", word: "Mapping_MouseTravelCounts",
+            tip: ["Mapping_MouseTravelCounts_Tooltip", "Mapping_MouseTravelCounts_Tooltip_Dpi"],
+            slider: { prop: "ParamTravelCountsDial", min: 0, max: 100, small: 1, large: 5 },
+            box: { prop: "ParamTravelCountsText", text: true }, unit: { prop: "TravelCountsUnit" },
+            reset: ["ResetSettingCommand", "ParamTravelCounts"] },
+        { id: "Reset_MappingItem_ParamTravelCentering", flag: "IsMouseTravelSource", word: "Mapping_MouseTravelCentering",
+            tip: "Mapping_MouseTravelCentering_Tooltip",
+            pick: { prop: "ParamTravelCentering", list: "ParamTravelCenteringChoices", min: 150 }, reset: ["ResetSettingCommand", "ParamTravelCentering"] },
+        { id: "Reset_MappingItem_ParamTravelReturnTime", flag: "IsTravelReturnTimeShown", word: "Mapping_MouseTravelReturnTime",
+            tip: "Mapping_MouseTravelReturnTime_Tooltip",
+            slider: { prop: "ParamTravelReturnTime", min: 0, max: 5, small: 0.05, large: 0.25 },
+            box: { prop: "ParamTravelReturnTime", fmt: "0.00" }, unit: SECONDS, reset: ["ResetSettingCommand", "ParamTravelReturnTime"] },
+        { id: "Reset_MappingItem_ParamTravelSteer", flag: "IsMouseSteerSource", word: "Mapping_MouseTravelSteer", tip: "Mapping_MouseTravelSteer_Tooltip",
+            pick: { prop: "ParamTravelSteer", list: "ParamTravelSteerChoices", min: 180 }, reset: ["ResetSettingCommand", "ParamTravelSteer"] },
+        { id: "Reset_MappingItem_TravelSteerInputChoice", flag: "IsTravelSteerInputShown", word: "Mapping_MouseTravelSteerInput",
+            tip: "Mapping_MouseTravelSteerInput_Tooltip",
+            inputs: { prop: "TravelSteerInputChoice", list: "TravelSteerInputs", width: 150 }, reset: ["ResetSettingCommand", "TravelSteerInputChoice"] },
+        { id: "Reset_MappingItem_ParamMousePositionAnchor", flag: "IsMousePositionAnchorShown", word: "Mapping_MousePositionAnchor",
+            tip: "Mapping_MousePositionAnchor_Tooltip",
+            sw: { prop: "ParamMousePositionAnchor" }, reset: ["ResetSettingCommand", "ParamMousePositionAnchor"] },
+        { id: "Reset_MappingItem_ParamTravelSmoothingMs", flag: "IsMouseSteerSource", word: "Mapping_MouseTravelSmoothing",
+            tip: "Mapping_MouseTravelSmoothing_Tooltip",
+            slider: { prop: "ParamTravelSmoothingMs", min: 0, max: 100, small: 1, large: 10 },
+            box: { prop: "ParamTravelSmoothingMs", fmt: "0" }, unit: MS, reset: ["ResetSettingCommand", "ParamTravelSmoothingMs"] },
+        { id: "Reset_MappingItem_ParamTravelLockAtSpeed", flag: "IsTravelLockAtSpeedShown", word: "Mapping_MouseTravelLockAtSpeed",
+            tip: "Mapping_MouseTravelLockAtSpeed_Tooltip",
+            slider: { prop: "ParamTravelLockAtSpeed", min: 20, max: 100, small: 1, large: 5 },
+            box: { prop: "ParamTravelLockAtSpeed", fmt: "0" }, unit: PERCENT, reset: ["ResetSettingCommand", "ParamTravelLockAtSpeed"] },
+        { id: "Reset_Mapping_IrPointerSensitivity", flag: "IsIrPointerSource", word: "Mapping_IrPointerSensitivity",
+            slider: { prop: "IrPointerSensitivity", min: 0.1, max: 5, small: 0.1, large: 0.5, tip: "Mapping_IrPointerSensitivity_Tooltip" },
+            box: { prop: "IrPointerSensitivity", fmt: "0.00" }, unit: TIMES, reset: ["ResetIrPointerSensitivityCommand"] },
+        { id: "Reset_Mapping_MouseMotionSensitivity", flag: "IsMouseMotionSource", word: "Mapping_IrPointerSensitivity",
+            slider: { prop: "IrPointerSensitivity", min: 0.1, max: 5, small: 0.1, large: 0.5, tip: "Mapping_MouseMotionSensitivity_Tooltip" },
+            box: { prop: "IrPointerSensitivity", fmt: "0.00" }, unit: TIMES, reset: ["ResetIrPointerSensitivityCommand"] }
+    ];
+
+    // A source's own shaping and the inputs it waits on (SourceShaping,
+    // 1165-1266), on its ShapingHolder.
+    var SHAPING = [
+        { id: "Reset_Mapping_GateDescriptor", flag: "IsGateShown", word: "Mapping_Gate", tip: "Mapping_Gate_Tooltip",
+            gate: { pick: "GatePick", text: "GateText" }, reset: ["ResetGateDescriptorCommand"] },
+        { id: "Reset_Mapping_Gate2Descriptor", flag: "HasGate2", word: "Mapping_Gate2", tip: "Mapping_Gate2_Tooltip",
+            gate: { pick: "Gate2Pick", text: "Gate2Text" }, reset: ["ResetGate2DescriptorCommand"] },
+        { id: "Reset_Mapping_ParamCurveExponent", flag: "IsShapingShown", word: "Mapping_SourceCurve", tip: "Mapping_SourceCurve_Tooltip",
+            slider: { prop: "ParamCurveExponent", min: 0, max: 5, small: 0.05, large: 0.25 },
+            box: { prop: "ParamCurveExponent", fmt: "0.00" }, reset: ["ResetParamCurveExponentCommand"] },
+        { id: "Reset_Mapping_ParamRangeOuter", flag: "IsShapingShown", word: "Mapping_SourceOuterRange", tip: "Mapping_SourceOuterRange_Tooltip",
+            slider: { prop: "ParamRangeOuterPercent", min: 1, max: 100, small: 1, large: 5 },
+            box: { prop: "ParamRangeOuterPercent", fmt: "0" }, unit: PERCENT, reset: ["ResetParamRangeOuterCommand"] },
+        { id: "Reset_Mapping_ParamAntiDeadzone", flag: "IsShapingShown", word: "Mapping_SourceAntiDeadzone", tip: "Mapping_SourceAntiDeadzone_Tooltip",
+            slider: { prop: "ParamAntiDeadzonePercent", min: 0, max: 99, small: 1, large: 5 },
+            box: { prop: "ParamAntiDeadzonePercent", fmt: "0" }, unit: PERCENT, reset: ["ResetParamAntiDeadzoneCommand"] },
+        { id: "Reset_Mapping_ParamStickDeadZoneShape", flag: "IsShapingShown", word: "Mapping_SourceDeadZoneShape",
+            tip: "Mapping_SourceDeadZoneShape_Tooltip",
+            pick: { prop: "ParamStickDeadZoneShape", list: "ParamStickDeadZoneShapeChoices", min: 110, plain: true },
+            reset: ["ResetParamStickDeadZoneShapeCommand"] },
+        { id: "Reset_Mapping_ParamStickDeadZoneInner", flag: "IsShapingShown", word: "Mapping_SourceInnerDeadzone",
+            tip: "Mapping_SourceInnerDeadzone_Tooltip",
+            slider: { prop: "ParamStickDeadZoneInnerPercent", min: 0, max: 99, small: 1, large: 5 },
+            box: { prop: "ParamStickDeadZoneInnerPercent", fmt: "0" }, unit: PERCENT, reset: ["ResetParamStickDeadZoneInnerCommand"] }
+    ];
+
+    // Under the source, from Mode's column on (1481-1505): the settings of
+    // its mode, the deadzone past which an axis presses a button, the dials
+    // of its input, which a mode that reads keys leaves unread, and its
+    // shaping. Each shows where it applies, and the line is gone when none
+    // does.
+    function underLine(ed, line, hold) {
+        var bag = ed.lines;
+        var under = h("div", "sl-under");
+        if (hold) under.appendChild(underBlock(ed, hold, MODE_SETTINGS, "sl-modeset"));
+        under.appendChild(underGroup(ed, line, DEADZONE));
+        var dials = underBlock(ed, line, DIALS, "sl-dials");
+        function drawDials() { dials.hidden = line.IsLineKeyMode === true; }
+        drawDials();
+        hear(line, "IsLineKeyMode", drawDials, bag.offs);
+        under.appendChild(dials);
+        if (line.ShapingHolder) under.appendChild(underBlock(ed, line.ShapingHolder, SHAPING, "sl-shaping"));
+        return under;
+    }
+
     // A source's line (SourceLine, 1276-1530), with the hairline over it.
     function sourceLine(ed, line, li) {
         var bag = ed.lines, offs = bag.offs;
@@ -2307,7 +2691,7 @@
 
         // Under the source, from Mode's column on: what its mode and its
         // input are tuned by.
-        g.appendChild(h("div", "sl-under"));
+        g.appendChild(underLine(ed, line, hold));
 
         function drawKeys() {
             var keys = line.IsLineKeyMode === true;
@@ -2338,9 +2722,20 @@
         if (el && !el.disabled && el.offsetParent) el.focus({ preventScroll: true });
     }
 
+    // What the lines are drawn from: where the row's first source keeps its
+    // mode and its shaping, and the added sources. The box may send one of
+    // them again unchanged, as RaiseLineFacts does with ShapingHolder, and
+    // that draws nothing again, so no edit in progress is lost.
+    function linesShape(r) { return [r.ModeHolder || null, r.ShapingHolder || null].concat(arr(r.ExtraSources)); }
+
+    function sameShape(a, b) {
+        return !!a && a.length === b.length && a.every(function (x, i) { return x === b[i]; });
+    }
+
     // The sources' lines: the row's first, then each added one (1559-1563).
     function fillLines(ed) {
         var r = ed.row, focus = lineFocusKey(ed);
+        ed.shape = linesShape(r);
         dropBag(ed.lines);
         ed.linesEl.textContent = "";
         ed.linesEl.appendChild(sourceLine(ed, r, 0));
@@ -2472,7 +2867,9 @@
 
         var offs = ed.body.offs;
         hear(r, "ShouldShowCustomExpression", function () { planBox(ed); }, offs);
-        ["ExtraSources", "ModeHolder"].forEach(function (p) { hear(r, p, function () { fillLines(ed); }, offs); });
+        ["ExtraSources", "ModeHolder", "ShapingHolder"].forEach(function (p) {
+            hear(r, p, function () { if (!sameShape(ed.shape, linesShape(r))) fillLines(ed); }, offs);
+        });
         ["AvailableInputs", "KeyInputs", "ParamInputs"].forEach(function (p) {
             hear(r, p, function () { refillPickers(ed); }, offs);
         });
