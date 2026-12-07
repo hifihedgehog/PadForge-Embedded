@@ -15,8 +15,11 @@
 // - MacroTypeCatalog: the static catalog the macro editor's type picker
 //   lists (MacroTypeCatalog.cs 56).
 // The page reaches the code-behind steps of PadForge's window and pages
-// through calls (Configure), each the handler's own statements.
+// through calls (Configure), each the handler's own statements. The sidebar's
+// and Add a Controller's calls are in PageRoot.Shell.cs, and the root raises
+// PropertyChanged for the members those calls set.
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.Text.Json;
 using BoxModel.Channel;
 using PadForge.Engine;
@@ -24,8 +27,19 @@ using PadForge.ViewModels;
 
 namespace BoxModel;
 
-public sealed class PageRoot
+public sealed partial class PageRoot : INotifyPropertyChanged
 {
+    public event PropertyChangedEventHandler PropertyChanged;
+
+    void Raise(string member) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(member));
+
+    /// <summary>The sidebar's and Add a Controller's calls (PageRoot.Shell.cs).</summary>
+    partial void ConfigureShell(GraphWriter gw);
+
+    /// <summary>What a pad needs once the sidebar lists it: the device facts
+    /// its page reads (SelectedDeviceCaps).</summary>
+    partial void Wire(PadViewModel pad);
+
     readonly BoxCore _core;
     readonly MainViewModel _main;
 
@@ -95,6 +109,7 @@ public sealed class PageRoot
         // arg: { "Device": the device's InstanceGuid }.
         Add(gw, typeof(PadViewModel), "UnassignDeviceRequested", (o, a, _) =>
             _core.Devices.SetDeviceSlotAssignment(Guid.Parse(a.GetProperty("Device").GetString()), ((PadViewModel)o).PadIndex, false));
+        ConfigureShell(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)
@@ -134,7 +149,11 @@ public sealed class PageRoot
             if (nav.PadIndex >= 0 && nav.PadIndex < _main.Pads.Count) want.Add(_main.Pads[nav.PadIndex]);
         if (want.SequenceEqual(Pads)) return;
         Pads.Clear();
-        foreach (var pad in want) Pads.Add(pad);
+        foreach (var pad in want)
+        {
+            Wire(pad);
+            Pads.Add(pad);
+        }
     }
 }
 
