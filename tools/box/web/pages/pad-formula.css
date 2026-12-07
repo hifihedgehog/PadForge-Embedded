@@ -81,9 +81,11 @@
    brought the focus to the box. A browser takes :focus-visible on every
    focus of a text field, so the page's ring (shell.css, :focus-visible)
    comes off the box, and the box's script marks a keyboard focus, which
-   draws the same ring. */
+   draws the same ring. Its line, 1.5 wide, lies inside a rectangle 2
+   outside the box (Shapes/Rectangle.cs 163-170), so from 0.5 to 2 outside
+   it, as the kit's text box draws it (pad-kit.css, .text-box.kb). */
 .pf-formula .pf-box:focus-visible { outline: none; }
-.pf-formula .pf-box.kb:focus { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 2px; }
+.pf-formula .pf-box.kb:focus { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 0.5px; }
 
 /* The check (1806-1827): 12, 4 under the box, wrapped, in the secondary
    color. A warning takes the caution color and an error the critical one.
