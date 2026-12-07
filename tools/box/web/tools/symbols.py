@@ -26,6 +26,10 @@ DEFAULT = [
     # Mouse (DeviceTypeGlyph.cs 28, PadPage.xaml 6476), and E7C8 Record and
     # E71A Stop (MappingItem.cs 1191).
     "ArrowClockwise24", "CursorClick24", "Record24", "RecordStop24",
+    # More stand-ins: E767 Audio and EFA5 Touchpad, two of the stage chips
+    # (InputService.cs 4704-4705), and E738, the palette's remove button
+    # (PadPage.xaml 6049). Its add button, E710 (6101), takes Add24.
+    "Speaker224", "Tablet24", "Subtract24",
 ]
 
 
