@@ -100,3 +100,4 @@ PadForge.App/ViewModels/LedStripsCardViewModel.cs
 PadForge.App/ViewModels/ShiftLayerInfo.cs
 PadForge.App/Common/Input/Peripherals/LightMap.cs
 PadForge.App/Common/Input/Peripherals/KeyLightingSettings.cs
+PadForge.App/Common/Input/WheelCenteringFacts.cs

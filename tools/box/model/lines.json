@@ -1880,5 +1880,539 @@
   },
   "prefix": "",
   "suffix": ""
+ },
+ {
+  "name": "PadPage.SelectedDeviceCaps.cs",
+  "source": "PadForge.App/Views/PadPage.xaml.cs",
+  "parts": [
+   {
+    "text": "            // 969-1016: the start of SyncTabVisibility, which sets the Sticks, Triggers and Flick Stick tabs by the slot's type and reads no device."
+   },
+   {
+    "first": 1017,
+    "last": 1241
+   },
+   {
+    "text": "            // 1242-1361: the tabs, cards and route lines SyncTabVisibility sets from these locals.\n            return SelectedDeviceCaps.Of(selectedRow, hasAdaptiveTriggers, flydigiModel, hasLightbar, lightbarIsDs4,\n                hasIndicatorLeds, hasGuideLed, hasForceFeedback, hasGyro, hasGyroRate, hasMouse, hasIrPointer,\n                hasImpulseTriggers, hasS2Mag, simulatesGyro, hasRumble, hasTouchpad, hasWheel, hasGenericWheel,\n                hasAudio, hasPeripheralHaptics, hasPeripheralLighting, vendorLightingRow, outputOnlyRow, falconRow);"
+   }
+  ],
+  "check": {
+   "1": "using System;",
+   "14": "using PadForge.Common.Input;",
+   "15": "using PadForge.Engine;",
+   "17": "using PadForge.ViewModels;",
+   "969": "private void SyncTabVisibility()",
+   "1017": "bool hasAdaptiveTriggers = false;",
+   "1019": "var flydigiModel = PadForge.Engine.Flydigi.FlydigiApexModel.None;",
+   "1046": "PadForge.Engine.Data.UserDevice selectedRow = null;",
+   "1065": "PadForge.Engine.Data.UserDevice falconRow = null;",
+   "1066": "int numTouchpads = 0;",
+   "1067": "if (DataContext is PadViewModel vmProfile",
+   "1079": "outputOnlyRow = InputDeviceType.IsOutputOnly(ud.CapType);",
+   "1130": "selectedRow = ud;",
+   "1202": "flydigiModel = PadForge.Common.Input.Flydigi.FlydigiApexService.ModelOf(ud);",
+   "1238": "break;",
+   "1241": "            }",
+   "1242": "TabForceFeedback.Visibility = hasForceFeedback ? Visibility.Visible : Visibility.Collapsed;",
+   "1260": "string route = hasPeripheralHaptics",
+   "1361": "TabWheel.Visibility = (hasWheel || hasGenericWheel) ? Visibility.Visible : Visibility.Collapsed;"
+  },
+  "prefix": "using System;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        /// <summary>The device facts of SyncTabVisibility (969-1361) as a\n        /// SelectedDeviceCaps record.</summary>\n        internal SelectedDeviceCaps SelectedDeviceCapsOf()\n        {",
+  "suffix": "        }\n    }\n}"
+ },
+ {
+  "name": "XboxGipGuideLedWriter.IsXboxGipPathed.cs",
+  "source": "PadForge.App/Common/Input/XboxGipGuideLedWriter.cs",
+  "parts": [
+   {
+    "first": 1,
+    "last": 9
+   },
+   {
+    "text": "    // 10-36: the summary of the writer, which sets the Guide button LED of Xbox One, Elite and Series pads through the XboxGIP interface of Windows."
+   },
+   {
+    "first": 37,
+    "last": 38
+   },
+   {
+    "text": "        // 39-264: the writer's calls into Windows, its packets and its announce reader."
+   },
+   {
+    "first": 265,
+    "last": 282
+   },
+   {
+    "text": "        // 283-787: the writer's queue and worker."
+   },
+   {
+    "first": 788,
+    "last": 789
+   }
+  ],
+  "check": {
+   "1": "using System;",
+   "6": "using PadForge.Engine.Data;",
+   "8": "namespace PadForge.Common.Input",
+   "9": "{",
+   "37": "internal sealed class XboxGipGuideLedWriter",
+   "38": "    {",
+   "265": "/// <summary>True when the device rides Windows' XInput lane",
+   "278": "internal static bool IsXboxGipPathed(UserDevice ud)",
+   "282": "(ushort)ud.VendorId, (ushort)ud.ProdId);",
+   "788": "    }",
+   "789": "}"
+  },
+  "prefix": "",
+  "suffix": ""
+ },
+ {
+  "name": "SwitchHomeLedSetter.IsSwitchHomeLedDevice.cs",
+  "source": "PadForge.App/Common/Input/SwitchHomeLedSetter.cs",
+  "parts": [
+   {
+    "first": 1,
+    "last": 7
+   },
+   {
+    "text": "    // 8-38: the summary of the setter, which sets the HOME LED of Switch pads through SDL."
+   },
+   {
+    "first": 39,
+    "last": 69
+   },
+   {
+    "text": "        // 70-214: the LED requests and their worker, which call SDL."
+   },
+   {
+    "first": 215,
+    "last": 216
+   }
+  ],
+  "check": {
+   "1": "using System;",
+   "4": "using PadForge.Engine.Data;",
+   "6": "namespace PadForge.Common.Input",
+   "39": "internal static class SwitchHomeLedSetter",
+   "41": "/// <summary>The Switch-family devices SDL's fork actually drives",
+   "64": "internal static bool IsSwitchHomeLedDevice(ushort vendorId, ushort productId)",
+   "69": "|| productId == 0x200E); // Charging grip (right slot acts)",
+   "215": "    }",
+   "216": "}"
+  },
+  "prefix": "",
+  "suffix": ""
+ },
+ {
+  "name": "LogitechRawHidWriter.IsLogitechWheel.cs",
+  "source": "PadForge.App/Common/Input/LogitechRawHidWriter.cs",
+  "parts": [
+   {
+    "first": 1,
+    "last": 6
+   },
+   {
+    "text": "    // 7-32: the summary of the writer, which drives Logitech wheels over raw HID output reports."
+   },
+   {
+    "first": 33,
+    "last": 68
+   },
+   {
+    "text": "        // 69-473: the force feedback writer."
+   },
+   {
+    "first": 474,
+    "last": 475
+   }
+  ],
+  "check": {
+   "1": "using System;",
+   "5": "namespace PadForge.Common.Input",
+   "33": "internal static class LogitechRawHidWriter",
+   "35": "public const ushort LogitechVid = 0x046D;",
+   "43": "public static bool IsLogitechWheel(ushort vid, ushort pid)",
+   "68": "        }",
+   "70": "/// <summary>Wheels with a real friction effect (lg4ff LG4FF_CAP_FRICTION).",
+   "474": "    }",
+   "475": "}"
+  },
+  "prefix": "",
+  "suffix": ""
+ },
+ {
+  "name": "FanatecRawHidWriter.IsFanatecWheel.cs",
+  "source": "PadForge.App/Common/Input/FanatecRawHidWriter.cs",
+  "parts": [
+   {
+    "first": 1,
+    "last": 4
+   },
+   {
+    "text": "    // 5-28: the summary of the writer, which drives Fanatec wheel bases and pedals over raw HID output reports."
+   },
+   {
+    "first": 29,
+    "last": 31
+   },
+   {
+    "text": "        // 32-53: the command report and the pedal test."
+   },
+   {
+    "first": 54,
+    "last": 74
+   },
+   {
+    "text": "        // 75-346: the force feedback and pedal rumble writer."
+   },
+   {
+    "first": 347,
+    "last": 348
+   }
+  ],
+  "check": {
+   "1": "using System;",
+   "3": "namespace PadForge.Common.Input",
+   "29": "internal static class FanatecRawHidWriter",
+   "31": "public const ushort FanatecVid = 0x0EB7;",
+   "39": "public static bool IsFanatecPedal(ushort vid, ushort pid)",
+   "56": "public static bool IsFanatecWheel(ushort vid, ushort pid)",
+   "74": "        }",
+   "347": "    }",
+   "348": "}"
+  },
+  "prefix": "",
+  "suffix": ""
+ },
+ {
+  "name": "ThrustmasterRawHidWriter.IsThrustmasterWheel.cs",
+  "source": "PadForge.App/Common/Input/ThrustmasterRawHidWriter.cs",
+  "parts": [
+   {
+    "first": 1,
+    "last": 5
+   },
+   {
+    "text": "    // 6-26: the summary of the writer, which drives Thrustmaster T-series wheels over raw HID output reports."
+   },
+   {
+    "first": 27,
+    "last": 57
+   },
+   {
+    "text": "        // 58-426: the force feedback writer."
+   },
+   {
+    "first": 427,
+    "last": 428
+   }
+  ],
+  "check": {
+   "1": "using System;",
+   "4": "namespace PadForge.Common.Input",
+   "27": "internal static class ThrustmasterRawHidWriter",
+   "29": "public const ushort ThrustmasterVid = 0x044F;",
+   "41": "public static bool IsThrustmasterWheel(ushort vid, ushort pid)",
+   "57": "        }",
+   "59": "private const byte ReportId = 0x60;",
+   "427": "    }",
+   "428": "}"
+  },
+  "prefix": "",
+  "suffix": ""
+ },
+ {
+  "name": "WheelCenteringWriter.DamperSteps.cs",
+  "source": "PadForge.App/Common/Input/WheelCenteringWriter.cs",
+  "parts": [
+   {
+    "first": 1,
+    "last": 7
+   },
+   {
+    "text": "    // 8-55: the summary of the writer, which sends Vehicle mode's centering to the wheels PadForge's own writers drive."
+   },
+   {
+    "first": 56,
+    "last": 57
+   },
+   {
+    "text": "        // 58-87: what each wheel was last sent."
+   },
+   {
+    "first": 88,
+    "last": 96
+   },
+   {
+    "text": "        // 97-370: the centering writer."
+   },
+   {
+    "first": 371,
+    "last": 372
+   }
+  ],
+  "check": {
+   "1": "using System;",
+   "4": "using PadForge.Engine.Steering;",
+   "6": "namespace PadForge.Common.Input",
+   "56": "internal static class WheelCenteringWriter",
+   "88": "/// <summary>The steps a wheel's damper keeps its coefficient in:",
+   "93": "public static int DamperSteps(ushort vendorId, ushort productId)",
+   "96": ": WheelCalibration.FineDamperSteps;",
+   "371": "    }",
+   "372": "}"
+  },
+  "prefix": "",
+  "suffix": ""
+ },
+ {
+  "name": "WiiSpeakerService.DeviceHasSpeaker.cs",
+  "source": "PadForge.App/Common/Input/WiiSpeakerService.cs",
+  "parts": [
+   {
+    "first": 1,
+    "last": 6
+   },
+   {
+    "text": "// 7-9: the NAudio usings, for the speaker's mixer, which the box does not have."
+   },
+   {
+    "first": 10,
+    "last": 13
+   },
+   {
+    "text": "    // 14-53: the summary of the service, which plays macro sounds through the Wii Remote's speaker."
+   },
+   {
+    "first": 54,
+    "last": 63
+   },
+   {
+    "text": "        // 64-961: the speaker's sink, which writes the remote's output reports."
+   },
+   {
+    "first": 962,
+    "last": 963
+   }
+  ],
+  "check": {
+   "1": "using System;",
+   "7": "using NAudio.CoreAudioApi;",
+   "9": "using NAudio.Wave.SampleProviders;",
+   "10": "using PadForge.Engine.Haptics;",
+   "12": "namespace PadForge.Common.Input",
+   "54": "internal static class WiiSpeakerService",
+   "58": "private static bool IsWiiSpeakerDevice(Engine.Data.UserDevice ud)",
+   "63": "public static bool DeviceHasSpeaker(Engine.Data.UserDevice ud) => IsWiiSpeakerDevice(ud);",
+   "962": "    }",
+   "963": "}"
+  },
+  "prefix": "",
+  "suffix": ""
+ },
+ {
+  "name": "HapticToneService.DeviceHasHaptics.cs",
+  "source": "PadForge.App/Common/Input/HapticToneService.cs",
+  "parts": [
+   {
+    "first": 1,
+    "last": 5
+   },
+   {
+    "text": "// 6-8: the NAudio usings, for the tone sinks' mixer, which the box does not have."
+   },
+   {
+    "first": 9,
+    "last": 12
+   },
+   {
+    "text": "    // 13-65: the summary of the service, which plays macro sounds as tones through a pad's haptic actuators."
+   },
+   {
+    "first": 66,
+    "last": 148
+   },
+   {
+    "text": "        // 149-3611: the tone filter, the reduction of a mix to tones and the sinks that write each family's output reports."
+   },
+   {
+    "first": 3612,
+    "last": 3613
+   }
+  ],
+  "check": {
+   "1": "using System;",
+   "6": "using NAudio.CoreAudioApi;",
+   "8": "using NAudio.Wave.SampleProviders;",
+   "9": "using PadForge.Engine.Haptics;",
+   "11": "namespace PadForge.Common.Input",
+   "66": "internal static class HapticToneService",
+   "83": "private static Family FamilyOf(Engine.Data.UserDevice ud)",
+   "139": "else if (Flydigi.FlydigiApexService.HasVoiceCoils(ud))",
+   "148": "public static bool DeviceHasHaptics(Engine.Data.UserDevice ud) => FamilyOf(ud) != Family.None;",
+   "3612": "    }",
+   "3613": "}"
+  },
+  "prefix": "",
+  "suffix": ""
+ },
+ {
+  "name": "FlydigiApexService.ModelOf.cs",
+  "source": "PadForge.App/Common/Input/Flydigi/FlydigiApexService.cs",
+  "parts": [
+   {
+    "first": 1,
+    "last": 11
+   },
+   {
+    "text": "    // 12-33: the summary of the service, which keeps a session with each Flydigi Apex pad that is on."
+   },
+   {
+    "first": 34,
+    "last": 35
+   },
+   {
+    "text": "        // 36-87: the sessions' timings and table, their events and the work they post."
+   },
+   {
+    "first": 88,
+    "last": 97
+   },
+   {
+    "text": "            // 98-99: the pad's live session (SessionOf, 126-127). The box opens no Flydigi session, so the model is the one the pad's record keeps."
+   },
+   {
+    "first": 100,
+    "last": 110
+   },
+   {
+    "text": "        // 111-122: Record, which puts the model a pad answered with on its record."
+   },
+   {
+    "first": 123,
+    "last": 124
+   },
+   {
+    "text": "        // 125-432: the sessions."
+   },
+   {
+    "first": 433,
+    "last": 434
+   }
+  ],
+  "check": {
+   "1": "using System;",
+   "8": "using Proto = PadForge.Engine.Flydigi.FlydigiApexProtocol;",
+   "10": "namespace PadForge.Common.Input.Flydigi",
+   "34": "internal static class FlydigiApexService",
+   "88": "/// <summary>Whether these IDs can be an Apex pad this code drives.",
+   "90": "internal static bool IsCandidate(ushort vendorId, ushort productId)",
+   "95": "internal static FlydigiApexModel ModelOf(UserDevice ud)",
+   "98": "var session = SessionOf(ud.InstanceGuid);",
+   "99": "if (session != null) return session.Identity.Model;",
+   "100": "return KeptModel(ud);",
+   "105": "private static FlydigiApexModel KeptModel(UserDevice ud)",
+   "115": "internal static bool Record(UserDevice ud, FlydigiApexModel model)",
+   "124": "internal static bool HasVoiceCoils(UserDevice ud) => ModelOf(ud) == FlydigiApexModel.Apex6Pro;",
+   "126": "internal static FlydigiApexSession SessionOf(Guid device)",
+   "433": "    }",
+   "434": "}"
+  },
+  "prefix": "",
+  "suffix": ""
+ },
+ {
+  "name": "PeripheralOutputs.Links.cs",
+  "source": "PadForge.App/Common/Input/Peripherals/PeripheralOutputs.cs",
+  "parts": [
+   {
+    "first": 1,
+    "last": 71
+   },
+   {
+    "text": "    // 72-206: BackendState, WorkerRun and WorkerSuccession, the backends' states and their workers' runs."
+   },
+   {
+    "first": 207,
+    "last": 420
+   },
+   {
+    "text": "    // 421-462: ProgramRefusal, a vendor program's refusal, and the summary of PeripheralOutputs.\n    // 463, made partial: the model's stubs hold StopHaptics and ReleaseDevice, which SettingsManager calls.\n    internal static partial class PeripheralOutputs"
+   },
+   {
+    "first": 464,
+    "last": 465
+   },
+   {
+    "text": "        // 466: s_linkVersion, the count of tables published, which PublishLinks keeps (477) and LinkVersion reads (469)."
+   },
+   {
+    "first": 467,
+    "last": 468
+   },
+   {
+    "text": "        // 469: LinkVersion."
+   },
+   {
+    "first": 470,
+    "last": 470
+   },
+   {
+    "text": "        // 471-480: LinksChanged and PublishLinks, which the link pass calls. The box runs no link pass, so the table stays empty (465)."
+   },
+   {
+    "first": 481,
+    "last": 500
+   },
+   {
+    "text": "        // 501-1461: the levels, colors, claims and identify trains the backends read."
+   },
+   {
+    "first": 1462,
+    "last": 1463
+   }
+  ],
+  "check": {
+   "1": "using System;",
+   "6": "namespace PadForge.Common.Input.Peripherals",
+   "12": "internal enum PeripheralOutputKinds",
+   "31": "internal enum OutputFamily",
+   "71": "    }",
+   "74": "internal enum BackendState",
+   "213": "internal readonly record struct OutputPath(OutputFamily Family, string Key)",
+   "234": "internal sealed class DeviceLinks",
+   "328": "internal sealed class LinkTable",
+   "335": "public static readonly LinkTable Empty = new(Array.Empty<DeviceLinks>());",
+   "420": "    }",
+   "427": "internal sealed record ProgramRefusal(string[] Keys, bool SettingOff = false)",
+   "463": "internal static class PeripheralOutputs",
+   "465": "private static LinkTable s_links = LinkTable.Empty;",
+   "466": "private static int s_linkVersion;",
+   "468": "public static LinkTable Links => Volatile.Read(ref s_links);",
+   "469": "public static int LinkVersion => Volatile.Read(ref s_linkVersion);",
+   "474": "public static void PublishLinks(LinkTable table)",
+   "481": "public static bool HasHaptics(Guid device) => Links.For(device)?.Haptics.Length > 0;",
+   "482": "public static bool HasLighting(Guid device) => Links.For(device)?.Lighting.Length > 0;",
+   "496": "public static bool IsHapticPeripheral(PadForge.Engine.Data.UserDevice ud)",
+   "500": "|| ud.CapType == PadForge.Engine.InputDeviceType.Keyboard));",
+   "1462": "    }",
+   "1463": "}"
+  },
+  "prefix": "",
+  "suffix": ""
+ },
+ {
+  "name": "InputService.RelaysRumble.cs",
+  "source": "PadForge.App/Services/InputService.cs",
+  "first": 17762,
+  "last": 17769,
+  "check": {
+   "17762": "/// <summary>Whether a device that relays its feedback (a program's",
+   "17768": "internal static bool RelaysRumble(UserDevice ud)",
+   "17769": "=> ud?.Device is PadForge.Engine.IRelayedFeedbackDevice && (ud.Device.HasRumble || ud.Device.HasRumbleTriggers);",
+   "17771": "/// <summary>"
+  },
+  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
+  "suffix": "    }\n}"
  }
 ]

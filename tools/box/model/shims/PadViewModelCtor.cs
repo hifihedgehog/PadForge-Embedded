@@ -28,6 +28,8 @@ namespace PadForge.ViewModels
             RebuildMappings();
             RebuildStickConfigs();
             RebuildTriggerConfigs();
+            // The pad page's device facts (Tier1SelectedDeviceCaps.cs).
+            WireSelectedDeviceCaps();
         }
 
         /// <summary>InputService.cs 19251-19254: the slot's first device is
@@ -35,13 +37,17 @@ namespace PadForge.ViewModels
         /// (PadViewModel.cs 1870, 1879), then the device's config bound as the
         /// setter binds it (1922), by the line the in-place identity nudge
         /// runs for the field (1967). The rest of the setter (1880-1928) is not
-        /// copied: it reloads the device's tuning, audio and pointer groups.</summary>
+        /// copied: it reloads the device's tuning, audio and pointer groups.
+        /// The setter's change runs the page's device facts again
+        /// (PadPage.xaml.cs 4527-4535), and the field raises none, so they
+        /// are worked out here.</summary>
         internal void SelectFirstMappedDevice()
         {
             if (_selectedMappedDevice == null && MappedDevices.Count > 0)
             {
                 _selectedMappedDevice = MappedDevices[0];
                 BindDeviceConfigForDevice(_selectedMappedDevice?.InstanceGuid ?? Guid.Empty);
+                RefreshSelectedDeviceCaps();
             }
         }
     }

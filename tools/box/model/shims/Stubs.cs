@@ -42,8 +42,10 @@ namespace PadForge.Common.Input.Peripherals
 {
     /// <summary>Common/Input/Peripherals/PeripheralOutputs.cs: lights and
     /// haptics on keyboards and mice through their vendors' SDKs. SettingsManager
-    /// calls it when a device's setting is removed (SettingsManager.cs 651-652).</summary>
-    internal static class PeripheralOutputs
+    /// calls it when a device's setting is removed (SettingsManager.cs 651-652).
+    /// The link table and the output tests the pad page reads are copied
+    /// (PeripheralOutputs.Links.cs in lines.json).</summary>
+    internal static partial class PeripheralOutputs
     {
         public static void StopHaptics(Guid instanceGuid) => throw new NotSupportedException("PeripheralOutputs is not in the closure.");
         public static void ReleaseDevice(Guid instanceGuid) => throw new NotSupportedException("PeripheralOutputs is not in the closure.");
