@@ -39,7 +39,12 @@
     user-select: none;
 }
 .ui-button > .ui-symbol, .ui-button > svg { margin-right: 8px; }
+/* WPF-UI drops the icon's 8 only when the button has no words (Button.xaml
+   18, 466-471). Words written as bare text beside an icon that is the
+   button's only element are an item of its flex line of their own, so
+   there the 8 is a gap, which shows only when the words do. */
 .ui-button > .ui-symbol:only-child, .ui-button > svg:only-child { margin-right: 0; }
+.ui-button:has(> .ui-symbol:only-child, > svg:only-child) { column-gap: 8px; }
 .ui-button:hover { background: var(--ButtonBackgroundPointerOver); }
 .ui-button:active { background: var(--ButtonBackgroundPressed); border-color: var(--ButtonBorderBrushPressed); color: var(--ButtonForegroundPressed); }
 .ui-button:disabled {
@@ -234,8 +239,14 @@
 .ui-toggle:hover input:checked + .ui-toggle-track::after { left: 22px; }
 .ui-toggle:active input:checked + .ui-toggle-track { background: var(--AccentFillColorTertiaryBrush); }
 .ui-toggle:active input:checked + .ui-toggle-track::after { left: 19px; }
-/* The app's keyboard focus ring (App.xaml 1537-1553) on the track. */
-.ui-toggle input:focus-visible + .ui-toggle-track { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 2px; }
+/* The app's keyboard focus ring, EmberFocusVisual (App.xaml 1537-1553),
+   which ToggleSwitch takes (ToggleSwitch.xaml 26, App.xaml 1552), around
+   the whole control: the track and its words (45-117). Its line runs from
+   0.5 to 2 outside the control (Shapes/Rectangle.cs 163-170) with its
+   middle rounded at 6 (233), which corners of 4.75 give an outline 0.5
+   out. The control draws nothing else on its corners. */
+.ui-toggle { border-radius: 4.75px; }
+.ui-toggle:has(input:focus-visible) { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 0.5px; }
 .ui-toggle.disabled { opacity: 0.45; cursor: default; }
 
 /* A field (TextBox.xaml, NumberBox.xaml) as PadForge's value boxes draw it
@@ -328,7 +339,10 @@
     box-shadow: 0 10px 20px rgba(32, 32, 32, 0.135);
     animation: ui-drop 0.167s cubic-bezier(0, 0.55, 0.45, 1);
 }
-.ui-combo-list { max-height: 200px; overflow-y: auto; }
+/* PadForge's pickers drop at most 200 and always show the list's bar
+   (App.xaml 306-307): its fill shows with no thumb while every item fits
+   (Track.cs 604-640, ScrollBar.cs 190-194). */
+.ui-combo-list { max-height: 200px; overflow-y: scroll; }
 .ui-combo-popup.above { animation-name: ui-rise; }
 @keyframes ui-drop { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
 @keyframes ui-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
@@ -501,6 +515,72 @@
 }
 @keyframes ui-fade { from { opacity: 0; } to { opacity: 1; } }
 
+/* ScrollViewer and DynamicScrollViewer (controls.js): the browser's bar
+   hidden, and PadForge's drawn over the box's right 14. Its parts stand 12
+   wide in the middle (ScrollBar.xaml 116, 122-129, 356-376): the track's
+   fill, round at 6, a caret in 12 by 12 at each end (20-79), and the
+   track, 6 wide or 8 under the pointer, whose thumb is its fill inside a
+   line of 1 that draws nothing, round at 4 (95-113). The fill keeps 3.5 of
+   that round, each way no more than half its size (Border.cs 385, 566-605).
+   Only those parts take the pointer. */
+[data-ui="ScrollViewer"][data-ui-done],
+[data-ui="DynamicScrollViewer"][data-ui-done] { scrollbar-width: none; }
+.ui-scrollbar {
+    position: absolute;
+    left: calc(anchor(right) - 14px);
+    top: anchor(top);
+    width: 14px;
+    height: anchor-size(height);
+    pointer-events: none;
+}
+.ui-scrollbar-fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 1px;
+    width: 12px;
+    border-radius: 6px;
+    background: var(--ScrollBarTrackFillPointerOver);
+    opacity: 0;
+    pointer-events: auto;
+}
+.ui-scrollbar.dynamic .ui-scrollbar-fill { opacity: 1; }
+.ui-scrollbar-line {
+    position: absolute;
+    left: 1px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 12px;
+    height: 12px;
+    border-radius: 6px;
+    color: var(--ScrollBarButtonArrowForeground);
+    opacity: 0;
+    pointer-events: auto;
+}
+.ui-scrollbar-track { position: absolute; left: 4px; width: 6px; pointer-events: auto; }
+.ui-scrollbar-thumb { position: absolute; left: 0; right: 0; }
+.ui-scrollbar-thumb::before {
+    content: "";
+    position: absolute;
+    inset: var(--Hairline);
+    border-radius: min(3.5px, 50%) / min(3.5px, 50%);
+    background: var(--ScrollBarThumbFill);
+}
+/* Under the pointer (ScrollBar.xaml 169-230): the fill and the carets from
+   0 to 1 and the track from 6 to 8 in 0.16 s, and back from 1 and from 8
+   when the pointer leaves. */
+.ui-scrollbar.over .ui-scrollbar-fill,
+.ui-scrollbar.over .ui-scrollbar-line { animation: ui-bar-show 0.16s linear forwards; }
+.ui-scrollbar.out .ui-scrollbar-fill,
+.ui-scrollbar.out .ui-scrollbar-line { animation: ui-bar-hide 0.16s linear forwards; }
+.ui-scrollbar.over .ui-scrollbar-track { animation: ui-bar-widen 0.16s linear forwards; }
+.ui-scrollbar.out .ui-scrollbar-track { animation: ui-bar-narrow 0.16s linear forwards; }
+@keyframes ui-bar-show { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ui-bar-hide { from { opacity: 1; } to { opacity: 0; } }
+@keyframes ui-bar-widen { from { left: 4px; width: 6px; } to { left: 3px; width: 8px; } }
+@keyframes ui-bar-narrow { from { left: 3px; width: 8px; } to { left: 4px; width: 6px; } }
+
 /* A segmented switch (ControllerIcons.xaml 385-430): segments in a track
    on the field's fill inside a hairline. A segment rests in the secondary
    color and comes forward, raised and heavier, when chosen. */
@@ -515,6 +595,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    box-sizing: border-box;
     min-height: 28px;
     padding: 0 12px;
     border: 0;
@@ -523,6 +604,45 @@
     color: var(--TextFillColorSecondaryBrush);
     font-size: 14px;
     cursor: pointer;
+}
+/* WPF rounds the track's hairline (Border.cs 212-216), the offset of what
+   it holds (FrameworkElement.cs 4765-4770) and its height (4460) to whole
+   device pixels, halves going to the even one (UIElement.cs 1079-1101). It
+   rounds the words' line and their offset in the segment the same way, and
+   stands their baseline at the face's ascent (TextMetrics.cs 221-226).
+   Chrome keeps the fractions, rounds the ascent and floors half the
+   leading. At Windows' scale steps these give the track WPF's padding, and
+   an uneven padding in the segment moves the words by what is left, so the
+   chosen fill and the words land on WPF's rows: at 1.5, 6 and 36 under the
+   track's top, as the Devices page's filter stands in PadForge's
+   midi-input-mode-devices-page.jpg. Each value is a hair over so that
+   Chrome's 1/64 pixel units land on it. */
+@media (resolution: 1dppx) { .segment { padding-top: 0.8398px; } }
+@media (resolution: 1.25dppx) {
+    .segment-track { padding-top: 3.2001px; padding-bottom: 2.4001px; }
+    .segment { padding-top: 0.0399px; }
+}
+@media (resolution: 1.5dppx) {
+    .segment-track { padding-top: 2.6667px; padding-bottom: 3.3334px; }
+    .segment { padding-top: 0.8399px; }
+}
+@media (resolution: 1.75dppx) {
+    .segment-track { padding-top: 2.8572px; padding-bottom: 3.4286px; }
+    .segment { padding-top: 0.2596px; }
+}
+@media (resolution: 2dppx) { .segment { padding-top: 0.8321px; } }
+@media (resolution: 2.25dppx) {
+    .segment-track { padding-top: 3.1112px; padding-bottom: 2.6667px; }
+    .segment { padding-top: 0.3885px; }
+}
+@media (resolution: 2.5dppx) {
+    .segment-track { padding-top: 3.2001px; padding-bottom: 2.8001px; }
+    .segment { padding-top: 0.8337px; }
+}
+@media (resolution: 3dppx) { .segment { padding-top: 0.8347px; } }
+@media (resolution: 3.5dppx) {
+    .segment-track { padding-top: 2.8572px; padding-bottom: 3.1429px; }
+    .segment { padding-bottom: 0.3076px; }
 }
 .segment:hover { color: var(--TextFillColorPrimaryBrush); }
 .segment[aria-checked="true"] { background: var(--SteelSegmentBrush); color: var(--SelectedTextBrush); font-weight: 600; }

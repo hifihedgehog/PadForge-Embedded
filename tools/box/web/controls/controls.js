@@ -299,6 +299,9 @@
             popup = h("div", "ui-combo-popup");
             list = h("div", "ui-combo-list");
             list.setAttribute("role", "listbox");
+            // The list scrolls in a DynamicScrollViewer (ComboBox.xaml
+            // 300-310).
+            list.setAttribute("data-ui", "DynamicScrollViewer");
             popup.appendChild(list);
             items = [];
             for (var i = 0; i < select.options.length; i++) {
@@ -326,6 +329,7 @@
                 pick(+it.dataset.index);
             });
             document.body.appendChild(popup);
+            UI.upgrade(list);
             place();
             hi = -1;
             highlight(Math.max(0, select.selectedIndex));
@@ -1086,16 +1090,16 @@
 
     // The view of a stand-in in a square one em wide. At the icon's size a
     // stand-in has the glyph's line, 2/32 of the em: a Fluent icon's line
-    // is 1.5 on its grid of 24. A stand-in whose ink falls short of the
-    // glyph's on both sides is drawn as large as fits in the glyph's ink
-    // box, its lines thickening with it, as ArrowClockwise24 stands in for
-    // E72C at 16 where PadForge draws 12. Either way its ink is centered on
-    // the glyph's. ink is the stand-in's, in its own units, em of them to
-    // the em.
+    // is 1.5 on its grid of 24. A stand-in is drawn as large as fits in the
+    // glyph's ink box. One whose ink falls short of the glyph's grows, its
+    // lines thickening with it, as ArrowClockwise24 stands in for E72C at 16
+    // where PadForge draws 12. One whose ink runs past the glyph's shrinks,
+    // its lines thinning. Either way its ink is centered on the glyph's. ink
+    // is the stand-in's, in its own units, em of them to the em.
     function standInView(ink, glyphInk, em) {
-        var grow = Math.max(1, Math.min(
+        var grow = Math.min(
             (glyphInk[2] - glyphInk[0]) / 32 / ((ink[2] - ink[0]) / em),
-            (glyphInk[3] - glyphInk[1]) / 32 / ((ink[3] - ink[1]) / em)));
+            (glyphInk[3] - glyphInk[1]) / 32 / ((ink[3] - ink[1]) / em));
         var side = em / grow;
         return [(ink[0] + ink[2]) / 2 - (glyphInk[0] + glyphInk[2]) / 64 * side,
             (ink[1] + ink[3]) / 2 - (glyphInk[1] + glyphInk[3]) / 64 * side, side, side];
@@ -1206,6 +1210,264 @@
         if (t && t.classList && t.classList.contains("ui-slider")) sliderFill(t);
     }, true);
 
+    // ScrollViewer and DynamicScrollViewer: a box that scrolls, with
+    // PadForge's bar over its right 14 in place of the browser's, which
+    // controls.css hides. ScrollViewer is wpfui's plain viewer
+    // (ScrollViewer.xaml 13-72) with its bar (ScrollBar.xaml 20-232,
+    // 356-376): at rest only the thumb, 6 wide, and under the pointer the
+    // track's fill, the two carets and a thumb 8 wide, over 0.16 s.
+    // DynamicScrollViewer is wpfui's DynamicScrollViewer.xaml with the bar
+    // App.xaml 1453-1523 gives it: the track's fill and a 6-wide thumb
+    // always, no carets, nothing under the pointer. Either lays its content
+    // under the bar. The bar shows while the box can scroll, or always when
+    // the box's overflow-y is scroll, WPF's Visible. Its parts take no
+    // focus (ScrollBar.xaml 28, 84-85, 100-101). The box keeps the
+    // browser's own scrolling. The bar is the box's next sibling, placed on
+    // the box by anchor positioning, and goes when the box leaves the
+    // document. While it shows, the box carries data-ui-bar.
+    var barCount = 0;
+    var anchored = !!(global.CSS && CSS.supports && CSS.supports("anchor-name: --a"));
+
+    // A length as WPF's layout rounding leaves it: whole device pixels, a
+    // half going to the even one (UIElement.cs 1079-1101).
+    function snap(v) {
+        var d = global.devicePixelRatio || 1, x = v * d, f = Math.floor(x);
+        var r = Math.abs(x - f - 0.5) < 1e-6 ? (f % 2 === 0 ? f : f + 1) : Math.round(x);
+        return r / d;
+    }
+
+    function scrollViewer(box, dynamic) {
+        var n = ++barCount;
+        var bar = h("div", "ui-scrollbar" + (dynamic ? " dynamic" : ""));
+        bar.setAttribute("aria-hidden", "true");
+        bar.hidden = true;
+        var fill = h("div", "ui-scrollbar-fill");
+        var track = h("div", "ui-scrollbar-track");
+        var thumb = h("div", "ui-scrollbar-thumb");
+        track.appendChild(thumb);
+        bar.appendChild(fill);
+        var up = null, down = null;
+        if (!dynamic) {
+            up = h("div", "ui-scrollbar-line up");
+            up.appendChild(symbol("CaretUp24", 11, true));
+            down = h("div", "ui-scrollbar-line down");
+            down.appendChild(symbol("CaretDown24", 11, true));
+            bar.appendChild(up);
+            bar.appendChild(down);
+        }
+        bar.appendChild(track);
+        box.parentNode.insertBefore(bar, box.nextSibling);
+        if (anchored) {
+            box.style.setProperty("anchor-name", "--ui-scroll-" + n);
+            bar.style.setProperty("position-anchor", "--ui-scroll-" + n);
+        }
+
+        // What the bar last drew, for the pointer to work against.
+        var now = { enabled: false, length: 0, len: 0, range: 0 };
+
+        // Track.cs 599-660: the thumb is the track times the viewport over
+        // the extent, at least half the system's scroll button (17, so 8),
+        // and the track hides when there is nothing to scroll or the thumb
+        // would not fit. The rows over and under the track are 14 at most
+        // (ScrollBar.xaml 117-121, App.xaml 1455-1459).
+        function update() {
+            if (!box.isConnected) {
+                stop();
+                return;
+            }
+            var style = getComputedStyle(box);
+            var view = box.clientHeight, extent = box.scrollHeight, range = extent - view;
+            var drawn = box.getClientRects().length > 0;
+            var on = drawn && (style.overflowY === "scroll" || (style.overflowY === "auto" && range > 0));
+            bar.hidden = !on;
+            if (on) box.setAttribute("data-ui-bar", "");
+            else box.removeAttribute("data-ui-bar");
+            if (!on) return;
+            bar.style.zIndex = style.zIndex;
+            if (!anchored) {
+                var parent = bar.offsetParent || document.documentElement;
+                var pr = parent.getBoundingClientRect(), br = box.getBoundingClientRect(), ps = getComputedStyle(parent);
+                bar.style.left = br.right - pr.left - parseFloat(ps.borderLeftWidth) + parent.scrollLeft - 14 + "px";
+                bar.style.top = br.top - pr.top - parseFloat(ps.borderTopWidth) + parent.scrollTop + "px";
+                bar.style.height = br.height + "px";
+            }
+            // The bar is disabled while there is nothing to scroll
+            // (ScrollBar.cs 190-194), so the pointer wakes nothing.
+            now.enabled = range > 0;
+            if (!now.enabled) bar.classList.remove("over", "out");
+            var height = box.getBoundingClientRect().height;
+            var row = snap(Math.min(14, height / 2));
+            var length = Math.max(0, height - 2 * row);
+            track.style.top = row + "px";
+            track.style.height = length + "px";
+            // The 12 wide parts stand 1 in from the bar's edge, and each
+            // caret's 12 square in the middle of its row, at offsets layout
+            // rounds to whole device pixels (FrameworkElement.cs 4765-4770).
+            // The track's 4 in is whole at every Windows scale.
+            var inset = snap(1);
+            fill.style.left = inset + "px";
+            if (up) {
+                var pad = snap((row - 12) / 2);
+                up.style.left = down.style.left = inset + "px";
+                up.style.top = pad + "px";
+                down.style.bottom = pad + "px";
+            }
+            var len = now.enabled ? Math.max(8, length * view / extent) : 0;
+            now.length = length;
+            now.range = range;
+            if (!now.enabled || len > length) {
+                thumb.hidden = true;
+                now.len = 0;
+                return;
+            }
+            thumb.hidden = false;
+            now.len = len;
+            var at = (length - len) * Math.min(1, Math.max(0, box.scrollTop / range));
+            thumb.style.top = snap(at) + "px";
+            thumb.style.height = snap(len) + "px";
+        }
+
+        // The box scrolls to put the thumb's top at y in the track.
+        function thumbTo(y) {
+            var room = now.length - now.len;
+            box.scrollTop = room > 0 ? now.range * Math.min(1, Math.max(0, y / room)) : 0;
+        }
+
+        // The thumb follows the pointer, and goes back to where it was
+        // while the pointer is more than 150 to the side (ScrollBar.cs
+        // 316-357, 739).
+        function drag(e, grab) {
+            var x0 = e.clientX, start = box.scrollTop;
+            thumb.setPointerCapture(e.pointerId);
+            function move(ev) {
+                if (Math.abs(ev.clientX - x0) > 150) box.scrollTop = start;
+                else thumbTo(ev.clientY - track.getBoundingClientRect().top - grab);
+            }
+            function end() {
+                thumb.removeEventListener("pointermove", move);
+                thumb.removeEventListener("lostpointercapture", end);
+            }
+            thumb.addEventListener("pointermove", move);
+            thumb.addEventListener("lostpointercapture", end);
+        }
+
+        // A RepeatButton (RepeatButton.cs 153-175): a step on the press,
+        // then one every 33 ms after 500 while the pointer stays on the
+        // part it pressed, as at Windows' default keyboard delay and speed.
+        // Each step redraws the bar at once, so the next test of where the
+        // thumb is does not wait for the scroll event.
+        function repeat(e, part, step, inside) {
+            var x = e.clientX, y = e.clientY, timer = 0;
+            part.setPointerCapture(e.pointerId);
+            step();
+            update();
+            function tick() {
+                if (inside(x, y)) {
+                    step();
+                    update();
+                }
+                timer = setTimeout(tick, 33);
+            }
+            timer = setTimeout(tick, 500);
+            function move(ev) { x = ev.clientX; y = ev.clientY; }
+            function end() {
+                clearTimeout(timer);
+                part.removeEventListener("pointermove", move);
+                part.removeEventListener("lostpointercapture", end);
+            }
+            part.addEventListener("pointermove", move);
+            part.addEventListener("lostpointercapture", end);
+        }
+
+        function within(el, x, y) {
+            var r = el.getBoundingClientRect();
+            return x >= r.left && x < r.right && y >= r.top && y < r.bottom;
+        }
+
+        bar.addEventListener("mousedown", function (e) { e.preventDefault(); });
+        bar.addEventListener("pointerdown", function (e) {
+            if (e.button !== 0 || !now.enabled) return;
+            var t = e.target;
+            // A line, 16 (ScrollViewer.cs 2866).
+            if (up && up.contains(t)) {
+                repeat(e, up, function () { box.scrollTop -= 16; }, function (x, y) { return within(up, x, y); });
+                return;
+            }
+            if (down && down.contains(t)) {
+                repeat(e, down, function () { box.scrollTop += 16; }, function (x, y) { return within(down, x, y); });
+                return;
+            }
+            if (!track.contains(t) || thumb.hidden) return;
+            var tr = track.getBoundingClientRect();
+            // Shift puts the thumb's middle under the pointer (ScrollBar.cs
+            // 133-160), and a drag goes on from there if the press was on
+            // the thumb.
+            if (e.shiftKey) {
+                thumbTo(e.clientY - tr.top - now.len / 2);
+                update();
+                if (thumb.contains(t)) drag(e, e.clientY - thumb.getBoundingClientRect().top);
+                return;
+            }
+            if (thumb.contains(t)) {
+                drag(e, e.clientY - thumb.getBoundingClientRect().top);
+                return;
+            }
+            // A page, the viewport's height, toward the pointer, while the
+            // pointer stays between the thumb and the track's end.
+            var dir = e.clientY < thumb.getBoundingClientRect().top ? -1 : 1;
+            repeat(e, track, function () { box.scrollTop += dir * box.clientHeight; }, function (x, y) {
+                var r = track.getBoundingClientRect(), m = thumb.getBoundingClientRect();
+                if (x < r.left || x >= r.right || y < r.top || y >= r.bottom || thumb.hidden) return false;
+                return dir < 0 ? y < m.top : y >= m.bottom;
+            });
+        });
+        // The wheel over the bar scrolls the box, as it would over the bar
+        // inside WPF's viewer.
+        bar.addEventListener("wheel", function (e) {
+            e.preventDefault();
+            var unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? box.clientHeight : 1;
+            box.scrollBy(0, e.deltaY * unit);
+        }, { passive: false });
+        if (!dynamic) {
+            bar.addEventListener("mouseenter", function () {
+                if (!now.enabled) return;
+                bar.classList.remove("out");
+                bar.classList.add("over");
+            });
+            bar.addEventListener("mouseleave", function () {
+                if (!bar.classList.contains("over")) return;
+                bar.classList.remove("over");
+                bar.classList.add("out");
+            });
+        }
+
+        var sizes = new ResizeObserver(update);
+        sizes.observe(box);
+        for (var c = box.firstElementChild; c; c = c.nextElementSibling) sizes.observe(c);
+        var kids = new MutationObserver(function (records) {
+            records.forEach(function (r) {
+                r.addedNodes.forEach(function (k) { if (k.nodeType === 1) sizes.observe(k); });
+                r.removedNodes.forEach(function (k) { if (k.nodeType === 1) sizes.unobserve(k); });
+            });
+            update();
+        });
+        kids.observe(box, { childList: true });
+        box.addEventListener("scroll", update, { passive: true });
+
+        function stop() {
+            sizes.disconnect();
+            kids.disconnect();
+            box.removeEventListener("scroll", update);
+            bar.remove();
+        }
+
+        update();
+        return { bar: bar, update: update, stop: stop };
+    }
+
+    kinds.ScrollViewer = function (el) { el.boxBar = scrollViewer(el, false); };
+    kinds.DynamicScrollViewer = function (el) { el.boxBar = scrollViewer(el, true); };
+
     // Upgrades every control under root, root itself included, that has
     // not been upgraded yet, and every slider.
     UI.upgrade = function (root) {
@@ -1230,7 +1492,9 @@
     // changed, a ToggleSwitch after its box was checked in code, a
     // FoldCard or MoreRow after its data attributes changed, a reset
     // button after its label, title or words changed, a BatteryMeter or a
-    // KindIcon after its data changed.
+    // KindIcon after its data changed, a ScrollViewer or
+    // DynamicScrollViewer after a change its observers do not see, such as
+    // its overflow set in code.
     UI.refresh = function (el) {
         if (el.classList && el.classList.contains("ui-slider") && el.tagName === "INPUT") slider(el);
         else if (el.boxReset) el.boxReset.sync();
@@ -1238,6 +1502,7 @@
         else if (el.boxKind) el.boxKind.sync();
         else if (el.boxFold) el.boxFold.sync();
         else if (el.boxCombo) el.boxCombo.refresh();
+        else if (el.boxBar) el.boxBar.update();
         else if (el.closest && el.closest(".ui-toggle") && el.closest(".ui-toggle").boxToggle) el.closest(".ui-toggle").boxToggle.sync();
         else if (el.boxToggle) el.boxToggle.sync();
     };

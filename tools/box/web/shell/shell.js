@@ -369,7 +369,13 @@
     // types at the pill's right where a click changes the type
     // (MainWindow.xaml.cs 4426-4431, ShowTypeBar 5609-5712,
     // AddRetypeButtons 5719). The page has no type bar yet, so its chip
-    // opens Add a Controller, whose tiles change the type.
+    // opens Add a Controller, whose tiles change the type. The entry stays
+    // and only the card inside it is drawn again on a change (4595), so the
+    // focus on the entry stays there, and a dialog the entry opened gives
+    // the focus back to it (ShellDialog.cs 103-104). The focus on the old
+    // card's chip goes to the new card's chip (4184-4190, 4596-4604). A
+    // dialog the old chip opened gives the focus back to nothing, since
+    // that chip no longer shows.
     var shownPill = "";
 
     function renderSlot(slot) {
@@ -377,18 +383,31 @@
         var lit = slot.heat === "Forging", cooling = slot.heat === "Waiting";
         var key = [slot.type, slot.name, slot.on, slot.heat, slot.making, slot.tip].join("|");
         var pill = list.querySelector(".slot-pill");
-        if (key !== shownPill || !pill) {
-            shownPill = key;
+        if (!pill) {
             list.textContent = "";
             var entry = h("div", "slot-entry");
             pill = h("div", "slot-pill");
             pill.setAttribute("role", "link");
             pill.tabIndex = 0;
+            pill.addEventListener("click", function () { go("#/pad/1"); });
+            pill.addEventListener("keydown", function (e) {
+                if (e.target === pill && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); go("#/pad/1"); }
+            });
+            entry.appendChild(pill);
+            list.appendChild(entry);
+            shownPill = "";
+        }
+        if (key !== shownPill) {
+            shownPill = key;
+            var oldChip = pill.querySelector(".type-chip");
+            var chipHadFocus = !!oldChip && document.activeElement === oldChip;
+            pill.textContent = "";
             // The entry is named by its slot, "Slot 1", and its preset is
             // read after the name (MainWindow.xaml.cs 4181-4183,
             // AccessibleNames.cs 116-117).
             pill.setAttribute("aria-label", W.Dashboard_Slot + " 1");
             if (slot.name) pill.setAttribute("aria-description", slot.name);
+            else pill.removeAttribute("aria-description");
             // The power toggle reads as a toggle named Enabled, on while the
             // controller is, and its tooltip is read after its state
             // (MainWindow.xaml.cs 4308-4330, StateToggleButton.cs 47-72).
@@ -416,12 +435,7 @@
             pill.appendChild(chip);
             pill.appendChild(h("span", "slot-inst", "#1"));
             pill.appendChild(h("span", "slot-name", slot.name));
-            pill.addEventListener("click", function () { go("#/pad/1"); });
-            pill.addEventListener("keydown", function (e) {
-                if (e.target === pill && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); go("#/pad/1"); }
-            });
-            entry.appendChild(pill);
-            list.appendChild(entry);
+            if (chipHadFocus) chip.focus();
         }
         pill.classList.toggle("lit", lit);
         pill.classList.toggle("cooling", cooling);
@@ -468,11 +482,37 @@
 
     Shell.page = function (name, page) { pages[name] = page; };
 
-    function go(hash) {
+    // Whether the last input came from the keyboard: a key's press or
+    // release, against a button's press or release or the wheel
+    // (KeyboardDevice.cs 729-730 and 745-746, MouseDevice.cs 1712-1765).
+    var keyLast = false;
+    ["keydown", "keyup"].forEach(function (t) {
+        window.addEventListener(t, function () { keyLast = true; }, true);
+    });
+    ["pointerdown", "pointerup", "wheel"].forEach(function (t) {
+        window.addEventListener(t, function () { keyLast = false; }, { capture: true, passive: true });
+    });
+
+    // With focus true, the page takes the focus once it shows (takeFocus).
+    var focusNext = false;
+
+    function go(hash, focus) {
+        focusNext = !!focus;
         if (location.hash === hash) route();
         else location.hash = hash;
     }
     Shell.go = go;
+
+    // Puts the focus on the page's first control once the page shows,
+    // unless it is in the page already, by the page's own focusFirst
+    // (PadPage.xaml.cs 2578-2590). PadForge asks it for a controller opened
+    // from the keyboard: a tile of Add a Controller and Search's controller
+    // result (MainWindow.xaml.cs 6264-6280, SearchNavigator.cs 65-67 and
+    // 162-167). One opened by the pointer leaves the focus where it is.
+    function takeFocus(page) {
+        if (!page.focusFirst || page.root.hidden || page.root.contains(document.activeElement)) return;
+        page.focusFirst(page.root);
+    }
 
     function parse(hash) {
         var m = /^#\/([a-z]+)(?:\/(\d+))?$/.exec(hash || "");
@@ -500,6 +540,9 @@
         if (!page.root) {
             page.root = h("div", "page");
             page.root.id = "page-" + r.name;
+            // Each page scrolls in a plain ScrollViewer, which takes WPF-UI's
+            // bar (ScrollViewer.xaml 47-64 and 72).
+            page.root.setAttribute("data-ui", "ScrollViewer");
             $("pages").appendChild(page.root);
             if (page.build) page.build(page.root);
             UI.upgrade(page.root);
@@ -508,6 +551,10 @@
         current = r.name;
         if (page.show) page.show(page.root, r);
         markNav();
+        if (focusNext) {
+            focusNext = false;
+            takeFocus(page);
+        }
     }
 
     // The entry of the page that shows is chosen, unless a dialog stands
@@ -546,15 +593,20 @@
         frame.setAttribute("aria-modal", "true");
         frame.setAttribute("aria-label", label);
         ground.appendChild(frame);
-        // A press on the ground, its scroll bar excepted (ShellDialog.cs
-        // 118-121), leaves the focus where it is, since the ground takes
-        // none (ControllerIcons.xaml 1434), and closes Search.
+        // The ground scrolls in a plain ScrollViewer (ControllerIcons.xaml
+        // 1443).
+        ground.setAttribute("data-ui", "ScrollViewer");
+        // A press on the ground leaves the focus where it is, since the
+        // ground takes none (ControllerIcons.xaml 1434), and closes Search.
+        // A press on its scroll bar does neither (ShellDialog.cs 118-121):
+        // the bar stands beside the ground, so its presses never reach it.
         ground.addEventListener("mousedown", function (e) {
-            if (e.target !== ground || e.offsetX >= ground.clientWidth) return;
+            if (e.target !== ground) return;
             e.preventDefault();
             if (kind === "search") closeDialog(true);
         });
         $("content").appendChild(ground);
+        UI.upgrade(ground);
         dialog = { kind: kind, ground: ground, frame: frame, opener: opener || document.activeElement };
         $("pages").setAttribute("inert", "");
         markNav();
@@ -565,6 +617,8 @@
         if (!dialog) return;
         var d = dialog;
         dialog = null;
+        if (d.closed) d.closed();
+        if (d.ground.boxBar) d.ground.boxBar.stop();
         d.ground.remove();
         $("pages").removeAttribute("inert");
         markNav();
@@ -579,8 +633,27 @@
         } else if ((e.key === "k" || e.key === "K") && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
             e.preventDefault();
             openSearch();
+        } else if (e.key === "Tab" && dialog && !e.ctrlKey && !e.altKey && !e.metaKey && !e.defaultPrevented) {
+            cycle(e);
         }
     });
+
+    // Tab cycles inside a dialog (ControllerIcons.xaml 1436, ShellDialog.cs
+    // 15): past its last stop to its first, and back.
+    function cycle(e) {
+        var at = document.activeElement;
+        if (!dialog.frame.contains(at)) return;
+        var stops = Array.prototype.filter.call(dialog.frame.querySelectorAll("button, input, select, textarea, a[href], [tabindex]"), function (el) {
+            return el.tabIndex >= 0 && !el.disabled && el.getClientRects().length > 0;
+        });
+        if (!stops.length) return;
+        var on = stops.some(function (el) {
+            return !el.contains(at) && at.compareDocumentPosition(el) & (e.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING);
+        });
+        if (on) return;
+        e.preventDefault();
+        (e.shiftKey ? stops[stops.length - 1] : stops[0]).focus();
+    }
 
     document.addEventListener("mousedown", function (e) {
         if (!dialog || dialog.kind !== "search" || $("content").contains(e.target)) return;
@@ -624,7 +697,7 @@
             out.push({ group: "pages", title: p[1], where: "", open: function () { go("#/" + p[0]); } });
         });
         var slot = slotOf(Shell.status, Shell.link);
-        if (slot.type) out.push({ group: "controllers", title: (W.ControllerType[slot.type] || "") + " #1", where: "", open: function () { go("#/pad/1"); } });
+        if (slot.type) out.push({ group: "controllers", title: (W.ControllerType[slot.type] || "") + " #1", where: "", open: function () { go("#/pad/1", keyLast); } });
         var pad = Shell.status && Shell.status.pad;
         if (pad) out.push({ group: "devices", title: pad.name, where: "", open: function () { go("#/devices"); } });
         out.push({ group: "actions", title: W.Main_AddController, where: "", open: function () { openAddController($("tb-search")); } });
@@ -635,6 +708,22 @@
         pages: W.Search_Group_Pages, controllers: W.Home_Controllers, devices: W.Devices_Title,
         actions: W.Search_Group_Actions
     };
+
+    // The words Search had when it last closed, and where its list was
+    // scrolled. PadForge keeps one Search for the window's life and shows
+    // and hides it (ShellDialog.cs 84-105), so it opens again on its words
+    // (SearchViewModel.cs 92-99, MainWindow.xaml.cs 6159-6202) with its list
+    // where it was.
+    var searchWords = "", searchScroll = 0;
+
+    // What a screen reader hears for a result: its title, its place and its
+    // value (SearchResult.cs 46-57).
+    function spoken(e) {
+        var name = e.title;
+        if (e.where) name += ", " + e.where;
+        if (e.value) name += ", " + e.value;
+        return name;
+    }
 
     function openSearch() {
         if (dialog && dialog.kind === "search") {
@@ -654,6 +743,7 @@
         input.setAttribute("aria-label", W.Search_Placeholder);
         input.autocomplete = "off";
         input.spellcheck = false;
+        input.value = searchWords;
         query.appendChild(input);
         var esc = h("button", "key-chip", W.Key_Escape);
         esc.type = "button";
@@ -667,29 +757,79 @@
         var results = h("div", "search-results");
         results.setAttribute("role", "listbox");
         results.setAttribute("aria-label", W.Search_Results);
+        // A WPF-UI ListBox, whose PassiveScrollViewer takes the plain bar
+        // (ListBox.xaml 37, ScrollViewer.xaml 73). Neither the list nor its
+        // ScrollViewer is a tab stop (ListBox.cs 61, ScrollViewer.cs 2913),
+        // and the ScrollViewer takes the focus on a press (1123-1128).
+        results.setAttribute("data-ui", "ScrollViewer");
+        results.tabIndex = -1;
         frame.appendChild(results);
+        UI.upgrade(results);
+        // Tells a screen reader which result is picked while the focus
+        // stays in the query box (SearchPanel.xaml 190-193,
+        // SearchViewModel.cs 79-81).
+        var said = h("div", "search-said");
+        said.setAttribute("aria-live", "polite");
+        frame.appendChild(said);
         var foot = h("div", "search-foot");
         foot.appendChild(hint(W.Search_Hint_Move_Format, [W.Search_Key_Up, W.Search_Key_Down]));
         foot.appendChild(hint(W.Search_Hint_Open_Format, [W.Key_Enter]));
         foot.appendChild(hint(W.Search_Hint_Anywhere_Format, [W.Key_Control + " K"]));
         frame.appendChild(foot);
 
+        // The results keep to what the page area leaves under the dialog's
+        // 40 above and below, less the query row and the foot, and 96 at
+        // least (SearchPanel.xaml.cs 70-77). This runs as Search opens and
+        // when the page area's size changes (MainWindow.xaml.cs 6108, 6200).
+        function fit() {
+            var room = d.ground.getBoundingClientRect().height - 80 - query.getBoundingClientRect().height
+                - foot.getBoundingClientRect().height - 2;
+            results.style.maxHeight = Math.max(96, room) + "px";
+        }
+        var sizes = new ResizeObserver(fit);
+        sizes.observe(d.ground);
+        d.closed = function () {
+            sizes.disconnect();
+            document.removeEventListener("mousedown", press, true);
+            searchScroll = results.scrollTop;
+        };
+
         var shown = [], picked = -1;
 
-        function pick(i) {
-            if (!shown.length) return;
-            i = Math.max(0, Math.min(shown.length - 1, i));
+        function select(i) {
             if (shown[picked]) {
                 shown[picked].row.classList.remove("selected");
                 shown[picked].row.setAttribute("aria-selected", "false");
             }
             picked = i;
-            var row = shown[picked].row;
-            row.classList.add("selected");
-            row.setAttribute("aria-selected", "true");
-            var top = row.offsetTop, bottom = top + row.offsetHeight;
-            if (top < results.scrollTop) results.scrollTop = top - 4;
-            else if (bottom > results.scrollTop + results.clientHeight) results.scrollTop = bottom - results.clientHeight + 4;
+            var r = shown[picked];
+            if (r) {
+                r.row.classList.add("selected");
+                r.row.setAttribute("aria-selected", "true");
+            }
+            said.textContent = r ? spoken(r.entry) : "";
+        }
+
+        // ListBox.ScrollIntoView: the least scroll that shows the row's
+        // whole box (ScrollContentPresenter.cs 631-673).
+        function reveal(row) {
+            var box = results.getBoundingClientRect(), r = row.getBoundingClientRect();
+            var top = results.scrollTop, view = results.clientHeight, bottom = top + view;
+            var childTop = top + r.top - box.top, childBottom = childTop + r.height;
+            var above = childTop < top && childBottom < bottom;
+            var below = childBottom > bottom && childTop > top;
+            var larger = r.height > view;
+            if ((above && !larger) || (below && larger)) results.scrollTop = childTop;
+            else if (above || below) results.scrollTop = childBottom - view;
+        }
+
+        // The pick moves by delta and stops at either end, at the first when
+        // none is picked (SearchViewModel.cs 121-129), and the list shows it
+        // (SearchPanel.xaml.cs 37-38).
+        function move(delta) {
+            if (!shown.length) return;
+            select(Math.max(0, Math.min(shown.length - 1, picked < 0 ? 0 : picked + delta)));
+            reveal(shown[picked].row);
         }
 
         function open(i) {
@@ -724,14 +864,19 @@
                     var row = h("div", "search-row");
                     row.setAttribute("role", "option");
                     row.setAttribute("aria-selected", "false");
+                    row.setAttribute("aria-label", spoken(e));
                     var text = h("div", "sr-text");
                     text.appendChild(h("div", "sr-title", e.title));
                     if (e.where) text.appendChild(h("div", "sr-where", e.where));
                     row.appendChild(text);
                     if (e.value) row.appendChild(h("div", "sr-value", e.value));
                     var index = shown.length;
-                    row.addEventListener("mousemove", function () { if (picked !== index) pick(index); });
-                    row.addEventListener("click", function () { open(index); });
+                    // A row opens on the left button's release over it, and
+                    // the pointer picks nothing (SearchPanel.xaml 18,
+                    // SearchPanel.xaml.cs 55-58).
+                    row.addEventListener("mouseup", function (ev) {
+                        if (ev.button === 0 && !held) open(index);
+                    });
                     results.appendChild(row);
                     shown.push({ entry: e, row: row });
                 });
@@ -743,18 +888,76 @@
             none.textContent = nothing ? format(W.Search_NoResults_Format, input.value.trim()) : "";
             results.hidden = !shown.length;
             foot.classList.toggle("bare", !shown.length);
-            if (shown.length) pick(0);
+            // The first result is picked after each query, and the list
+            // keeps its scroll (SearchViewModel.cs 109).
+            select(shown.length ? 0 : -1);
         }
 
-        input.addEventListener("input", run);
-        input.addEventListener("keydown", function (e) {
-            if (e.key === "ArrowDown") { e.preventDefault(); pick(picked + 1); }
-            else if (e.key === "ArrowUp") { e.preventDefault(); pick(picked - 1); }
-            else if (e.key === "Enter") { e.preventDefault(); open(picked); }
+        input.addEventListener("input", function () {
+            searchWords = input.value;
+            run();
         });
+
+        // Keys anywhere in Search, ahead of the part with the focus
+        // (SearchPanel.xaml.cs 23-53). With no modifier held, Up and Down
+        // move the pick one, Page Up and Page Down five, and Enter opens
+        // it, unless the focus is on the Esc chip, which then closes.
+        frame.addEventListener("keydown", function (e) {
+            if (e.isComposing || e.altKey || e.ctrlKey || e.shiftKey || e.metaKey) return;
+            var delta = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : e.key === "PageUp" ? -5 : e.key === "PageDown" ? 5 : 0;
+            if (delta) {
+                e.preventDefault();
+                move(delta);
+            } else if (e.key === "Enter" && document.activeElement !== esc) {
+                e.preventDefault();
+                open(picked);
+            }
+        }, true);
+
+        // What the list does with the rest while it has the focus
+        // (ListBox.cs 305-468). Home and End scroll it to its ends and
+        // pick nothing, since no row takes the focus (ItemsControl.cs
+        // 2331-2386 and 2457-2498). Shift with Page Up or Page Down scrolls
+        // it a page (2227-2323). Space and an arrow with a modifier do
+        // nothing.
+        results.addEventListener("keydown", function (e) {
+            if (e.defaultPrevented || e.target !== results || e.altKey || e.isComposing) return;
+            if (e.key === "Home" || e.key === "End") {
+                e.preventDefault();
+                results.scrollTop = e.key === "Home" ? 0 : results.scrollHeight;
+            } else if ((e.key === "PageUp" || e.key === "PageDown") && !e.ctrlKey && !e.metaKey) {
+                e.preventDefault();
+                results.scrollTop += (e.key === "PageUp" ? -1 : 1) * results.clientHeight;
+            } else if (e.key === " " || e.key.indexOf("Arrow") === 0) {
+                e.preventDefault();
+            }
+        });
+
+        // A press takes the focus only where PadForge's does: in the query
+        // box, and on the list off its rows, where the list's ScrollViewer
+        // takes it. A row takes none, since it is not focusable
+        // (SearchPanel.xaml 15), the Esc chip none on its press
+        // (ClickBorder.cs 82-94), and the rest of the frame none. A left
+        // press in the query box or on a scroll bar holds the pointer until
+        // its release (TextEditorMouse.cs 251-254, Thumb.cs, RepeatButton.cs),
+        // so that release opens no row.
+        var held = false;
+        function press(e) {
+            held = e.button === 0 && e.target instanceof Element && (input.contains(e.target) || !!e.target.closest(".ui-scrollbar"));
+        }
+        document.addEventListener("mousedown", press, true);
+        frame.addEventListener("mousedown", function (e) {
+            if (input.contains(e.target)) return;
+            if (e.button === 0 && results.contains(e.target) && !e.target.closest(".search-row")) return;
+            e.preventDefault();
+        });
+
         d.input = input;
         run();
+        fit();
+        results.scrollTop = searchScroll;
         input.focus();
+        input.select();
     }
     Shell.openSearch = openSearch;
 
@@ -800,8 +1003,9 @@
         if (!id) b.setAttribute("aria-disabled", "true");
         b.addEventListener("click", function () {
             if (!id) return;
+            var fromKeyboard = keyLast;
             closeDialog(false);
-            go("#/pad/1");
+            go("#/pad/1", fromKeyboard);
             Shell.choose(id, device);
         });
         return b;
@@ -861,6 +1065,8 @@
         // Add Controller's plus: PlusLineGeometry at 12 with a 1.6 stroke
         // (MainWindow.xaml.cs 4759-4772).
         $("add-controller").querySelector(".add-plus").appendChild(Icons.shape(Icons.LINES.plus, 12, { stroke: 1.6, cls: "line-shape" }));
+        // The pane's list scrolls in a DynamicScrollViewer (Shell.xaml 185).
+        document.querySelector("#pane .pane-list").setAttribute("data-ui", "DynamicScrollViewer");
         UI.upgrade(document.body);
         search.addEventListener("click", openSearch);
         $("add-controller").addEventListener("click", function (e) {

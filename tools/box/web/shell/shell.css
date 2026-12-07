@@ -174,6 +174,8 @@
     --TextControlButtonForeground: #A9B4C4;
     --TextControlElevationBorderBrush: #2A3546;
     --ScrollBarThumbFill: #3A4760;
+    --ScrollBarTrackFillPointerOver: #121925;          /* EmberTheme.cs 416 */
+    --ScrollBarButtonArrowForeground: #A9B4C4;         /* EmberTheme.cs 417 */
     --ToolTipBackground: #18202E;
     --SliderTrackFill: #2A3546;                        /* EmberTheme.cs 292 */
     --SliderTrackFillPointerOver: #2A3546;             /* EmberTheme.cs 293 */
@@ -247,10 +249,14 @@ button, input, select, textarea { font: inherit; color: inherit; }
 * { scrollbar-width: thin; scrollbar-color: var(--ScrollBarThumbFill) transparent; }
 ::selection { background: rgba(255, 107, 44, 0.35); }
 
-/* The keyboard's focus ring: EmberFocusVisual (App.xaml 1537-1553), a
-   1.5 ember stroke 2 outside the control, drawn for keyboard focus only. */
+/* The keyboard's focus ring: EmberFocusVisual (App.xaml 1537-1553), drawn
+   for keyboard focus only. Its line, 1.5 wide in the hot ember, lies inside
+   a rectangle 2 outside the control (Shapes/Rectangle.cs 163-170), so from
+   0.5 to 2 outside it, and PadForge rounds the line's middle at 6 on every
+   control (233). An outline follows the box's own corners instead, so its
+   line's middle runs at the box's radius plus 1.25 (pad-kit.css 248-261). */
 :focus { outline: none; }
-:focus-visible { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 2px; }
+:focus-visible { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 0.5px; }
 
 #shell { display: flex; flex-direction: column; height: 100%; }
 
@@ -607,6 +613,27 @@ button, input, select, textarea { font: inherit; color: inherit; }
     color: var(--TextFillColorPrimaryBrush);
     font: 600 28px/40.6px var(--DisplayFontFamily);
 }
+/* WPF stands the baseline of a line of set height at that height times the
+   face's ascent over its line spacing (TextMetrics.cs 185-194): 2210 of
+   2724 for Segoe UI and Segoe UI Variable, whose hhea tables agree. It
+   rounds the title's height to whole device pixels (FrameworkElement.cs
+   4460, UIElement.cs 1079-1101). Chrome floors half the leading and rounds
+   the ascent, which stood the words 2 device pixels high at 1.5, and keeps
+   40.6, which stood all under the title a tenth of a pixel high. These move
+   the words to WPF's baseline and give the title WPF's height at Windows'
+   scale steps, each a hair over so that Chrome's 1/64 pixel units land on
+   it. Home's title sets no line height (HomePage.xaml 578-581, home.css),
+   so these leave it alone. */
+.page-title:not(.home-title) { position: relative; }
+@media (resolution: 1dppx) { .page-title:not(.home-title) { top: 1.9391px; height: 41px; } }
+@media (resolution: 1.25dppx) { .page-title:not(.home-title) { top: 1.7391px; height: 40.8001px; } }
+@media (resolution: 1.5dppx) { .page-title:not(.home-title) { top: 1.6057px; height: 40.6667px; } }
+@media (resolution: 1.75dppx) { .page-title:not(.home-title) { top: 0.9391px; height: 40.5715px; } }
+@media (resolution: 2dppx) { .page-title:not(.home-title) { top: 1.4391px; height: 40.5px; } }
+@media (resolution: 2.25dppx) { .page-title:not(.home-title) { top: 1.3835px; height: 40.4445px; } }
+@media (resolution: 2.5dppx) { .page-title:not(.home-title) { top: 1.3391px; height: 40.8001px; } }
+@media (resolution: 3dppx) { .page-title:not(.home-title) { top: 1.2724px; height: 40.6667px; } }
+@media (resolution: 3.5dppx) { .page-title:not(.home-title) { top: 1.2248px; height: 40.5715px; } }
 
 /* The message line (MainWindow.xaml 407-440): over the page's lower left
    corner, never taking a row. A plain message fades after about five
@@ -681,12 +708,20 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .search-query input::placeholder { color: var(--TextFillColorTertiaryBrush); }
 .search-query input:focus-visible { outline: none; }
 .search-query .key-chip { margin-left: 12px; cursor: pointer; }
-.search-results { max-height: min(60vh, 560px); overflow-y: auto; padding: 4px 8px 10px; }
+/* The results list draws no padding: wpfui's ListBox template passes its
+   Padding to nothing (ListBox.xaml 33-52), so the 8,4,8,10 that
+   SearchPanel.xaml 171 sets is not drawn, as search.jpg shows. Its height
+   is held as Search opens and when the page area's size changes
+   (shell.js, SearchPanel.xaml.cs 70-77). */
+.search-results { overflow-y: auto; }
 .search-none { margin: 14px 20px 0; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 .search-group { margin: 14px 12px 6px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; font-weight: 600; }
+/* A group's rows stand 5 in from its label, as the theme's GroupItem
+   template sets them (Aero2.NormalColor.xaml 2382-2394). */
 .search-row {
     display: flex;
     align-items: center;
+    margin-left: 5px;
     min-height: 48px;
     padding: 6px 12px;
     box-sizing: border-box;
@@ -695,12 +730,18 @@ button, input, select, textarea { font: inherit; color: inherit; }
     cursor: pointer;
 }
 .search-row:hover { background: var(--SteelRaisedBrush); }
+/* While the list's bar shows, a row ends 16 before the list's right edge,
+   clear of the bar laid over it (SearchPanel.xaml 37-46). */
+.search-results[data-ui-bar] .search-row { margin-right: 16px; }
 .search-row.selected { background: var(--EmberCardPickBrush); border-color: var(--EmberEdgeBrush); }
 .search-row .sr-text { flex: 1 1 auto; min-width: 0; }
 .search-row .sr-title, .search-row .sr-where { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .search-row .sr-title { font-size: 14px; line-height: 20.3px; }
 .search-row .sr-where { color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 18.85px; }
 .search-row .sr-value { flex: none; margin-left: 12px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; font-variant-numeric: tabular-nums; }
+/* The line a screen reader hears the picked result from: 1 square, unseen,
+   under the list (SearchPanel.xaml 190-193). */
+.search-said { width: 1px; height: 1px; overflow: hidden; opacity: 0; white-space: nowrap; }
 .search-foot {
     display: flex;
     flex-wrap: wrap;
@@ -743,7 +784,21 @@ button, input, select, textarea { font: inherit; color: inherit; }
     text-align: left;
     cursor: pointer;
 }
-.type-tile:focus-visible { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 2px; }
+/* TypeTileFocusVisual (ControllerIcons.xaml 1470-1480): EmberFocusVisual's
+   line with its middle rounded at 12, on the tile's own corners. An outline
+   would round it at 11.25 (the tile's 10 plus 1.25), so the ring is a frame
+   2 outside the tile with the line inside it (Shapes/Rectangle.cs 163-170
+   and 233): its outer corners 12.75, its inner ones 11.25. */
+.type-tile { position: relative; }
+.type-tile:focus-visible { outline: none; }
+.type-tile:focus-visible::after {
+    content: "";
+    position: absolute;
+    inset: calc(-2px - var(--Hairline));
+    border: 1.5px solid var(--EmberHotBrush);
+    border-radius: 12.75px;
+    pointer-events: none;
+}
 .type-tile.available:hover { border-color: var(--EmberBrush); background: var(--EmberPickBrush); }
 .type-tile.unavailable { cursor: not-allowed; }
 .type-tile.unavailable .tile-icon, .type-tile.unavailable .tile-name { opacity: 0.45; }
