@@ -814,10 +814,10 @@
     // candidates). A line draws its glyph from Segoe Fluent Icons at 18
     // (ControllerIcons.xaml 886-889). size is the height at which the
     // stand-in inks as large as the glyph does: 18 times the lesser of the
-    // two ratios of the glyph's ink to the stand-in's, across and down, and
-    // never under 18, as controls.js standInView grows a KindIcon's
-    // stand-in. The glyphs' ink is read from SegoeIcons.ttf, the
-    // stand-ins' from symbols.js.
+    // two ratios of the glyph's ink to the stand-in's, across and down,
+    // under 18 where the stand-in inks the larger, as controls.js
+    // standInView sizes a KindIcon's stand-in. The glyphs' ink is read
+    // from SegoeIcons.ttf, the stand-ins' from symbols.js.
     var LINE_SYMBOLS = {
         E7AD: { symbol: "ArrowRotateClockwise24", size: 24 },  // Rotate (9552)
         E815: { symbol: "TapSingle24", size: 20.39 },          // Grip (9051)
@@ -826,11 +826,11 @@
         E809: { symbol: "Table24", size: 18.04 },              // Reference Frame (9432)
         E8B4: { symbol: "Orientation24", size: 20.21 },        // Gyro Tilt (9508)
         E774: { symbol: "Globe24", size: 21.63 },              // Compass Yaw (9591)
-        E8B0: { symbol: "Cursor24", size: 18 },                // Absolute Pointer (9999)
+        E8B0: { symbol: "Cursor24", size: 17.44 },             // Absolute Pointer (9999)
         EDA4: { symbol: "TapSingle24", size: 23.31 },          // Synthetic Pressure (10072)
         E877: { symbol: "PhoneVibrate24", size: 21.63 },       // Swipe Haptics (10123)
-        E7C9: { symbol: "CursorClick24", size: 18 },           // Click Haptics (10164)
-        F271: { symbol: "HandPoint24", size: 18 },             // Gesture Detection (10202)
+        E7C9: { symbol: "CursorClick24", size: 17.09 },        // Click Haptics (10164)
+        F271: { symbol: "HandPoint24", size: 16.17 },          // Gesture Detection (10202)
         ED5F: { symbol: "SwipeRight24", size: 18.91 },         // In-box gestures (10253)
         F4A5: { symbol: "Sparkle24", size: 20.97 }             // Custom gestures (10481)
     };
@@ -849,7 +849,10 @@
     // (PadForge 6c86a1732). The touchpad's Stick / D-Pad Output line (9903)
     // draws TouchpadStickIconGeometry (57), an outline taken from Segoe
     // Fluent Icons' F108 (PadForge 1e6296568), which cannot ship. Joystick20
-    // stands in for it at 18, the nearest Fluent symbol, not the same shape.
+    // stands in for it, the nearest Fluent symbol, not the same shape. The
+    // line draws the outline by a Path, Stretch Uniform in 17 by 17
+    // (ControllerIcons.xaml 890-892), so its ink is 17 by 9.56, and
+    // Joystick20 inks as tall at 11.95, by the rule above.
     var STEERING_WHEEL = "M5,12 A7,7 0 1 1 19,12 A7,7 0 1 1 5,12 Z M10.1,12 A1.9,1.9 0 1 1 13.9,12 " +
         "A1.9,1.9 0 1 1 10.1,12 Z M10.1,12 L5,12 M13.9,12 L19,12 M12,13.9 L12,19";
 
@@ -1778,7 +1781,7 @@
     function stickFold(src, pad) {
         var fold = foldCard(src, {
             key: "Pad.Touch.Stick", header: SW.Pad_Touchpad_Stick_Header, hint: SW.Pad_TouchpadStick_FoldHint,
-            description: SW.Pad_Touchpad_Stick_Subtitle, symbol: "Joystick20", size: 18,
+            description: SW.Pad_Touchpad_Stick_Subtitle, symbol: "Joystick20", size: 11.95,
             sw: lineSwitch([
                 switchCheck(src, pad, "TouchpadEnableJoystickOutput", SW.Pad_Touchpad_StickEnabled, SW.Pad_Touchpad_StickEnabled_Tooltip),
                 resetButton(src, pad, "ResetTouchpadEnableJoystickOutputCommand", SW.Pad_ResetTouchpadStickEnabled)
