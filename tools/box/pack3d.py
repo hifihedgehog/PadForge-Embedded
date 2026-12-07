@@ -124,8 +124,13 @@ RIDER_OF = {
     "DPadUpArrow": "DPadUp", "DPadDownArrow": "DPadDown",
     "DPadLeftArrow": "DPadLeft", "DPadRightArrow": "DPadRight",
 }
-# Parts inside the shell, never seen.
-SKIP = {"MotorLeft", "MotorRight"}
+# Every file in a model's folder is drawn, as PadForge draws every part it
+# loads. The motors are parts too: PadForge loads MotorLeft and MotorRight
+# for every model that has them and adds both to the scene
+# (ControllerModelBase.cs 508-509, 553-556). On the Xbox 360 and the
+# DualShock 4 they are the lower ends of the grips. On the others they are
+# small boxes inside the shell.
+#
 # Parts with a flat color of their own: the Switch 2 Pro's player lights,
 # the first lit, and the dark fill behind its seams.
 FLAT = {
@@ -133,6 +138,15 @@ FLAT = {
     "LED2": ("led", (0.17, 0.19, 0.22)), "LED3": ("led", (0.17, 0.19, 0.22)),
     "LED4": ("led", (0.17, 0.19, 0.22)),
     "WellFill": ("seam", (0.05, 0.06, 0.07)), "InnerLiner": ("seam", (0.05, 0.06, 0.07)),
+}
+# Flat parts of one textured model where the others take the body
+# texture: the Switch 2 Pro paints its motors in its stick color, #3A3B3D
+# (ControllerModelSwitch2Pro.cs 56, 59, 185-188).
+FLAT_IN = {
+    "switch2pro": {
+        "MotorLeft": ("motor", (0.2275, 0.2314, 0.2392)),
+        "MotorRight": ("motor", (0.2275, 0.2314, 0.2392)),
+    },
 }
 
 # The files every PadForge model may carry and take their control from
@@ -180,6 +194,7 @@ PAINTED = {
         },
         "paint": {
             "MainBody": "white", "LeftShoulderBottom": "white", "RightShoulderBottom": "white",
+            "MotorLeft": "white", "MotorRight": "white",
             "B1": "green", "B2": "red", "B3": "blue", "B4": "yellow",
             "B1Button": "clear green", "B2Button": "clear red",
             "B3Button": "clear blue", "B4Button": "clear yellow",
@@ -217,6 +232,7 @@ PAINTED = {
             "Joystick-Left-Ring": "recess", "Joystick-Right-Ring": "recess",
             "LeftPadTouch": "recess", "RightPadTouch": "recess",
             "L4": "recess", "L5": "recess", "R4": "recess", "R5": "recess",
+            "MotorLeft": "recess", "MotorRight": "recess",
             "Shoulder-Left-Trigger": "panel", "Shoulder-Right-Trigger": "panel",
             "L1": "panel", "R1": "panel", "OEM1": "panel",
             "DPadUp": "panel", "DPadDown": "panel", "DPadLeft": "panel", "DPadRight": "panel",
@@ -710,15 +726,14 @@ def pack(key, folder, trigger_degrees, out_dir):
     parts, blobs, offset = [], [], 0
     names = {}
     for stem in stems:
-        if stem in SKIP:
-            continue
         pos, nrm, uv, tri = parse_obj(os.path.join(folder, stem + ".obj"))
         if not tri:
             continue
         lo, hi = bounds(pos)
         part = {"name": stem, "bounds": [lo, hi], "layer": 0, "material": body}
-        if stem in FLAT:
-            kind, color = FLAT[stem]
+        flat = FLAT.get(stem) or FLAT_IN.get(key, {}).get(stem)
+        if flat:
+            kind, color = flat
             part["material"] = material(kind, color=list(color), gloss=0.3, shine=24)
         if stem in BUTTONS:
             part["target"] = BUTTONS[stem]
@@ -792,7 +807,7 @@ def pack_painted(key, folder, trigger_degrees, out_dir):
     missing = sorted(named - set(stems))
     if missing:
         sys.exit("%s: the tables name files the folder lacks: %s" % (key, ", ".join(missing)))
-    unpainted = [stem for stem in stems if stem not in SKIP and stem not in paint and "*" not in paint]
+    unpainted = [stem for stem in stems if stem not in paint and "*" not in paint]
     if unpainted:
         sys.exit("%s: no color for %s" % (key, ", ".join(unpainted)))
     loose = sorted(stem for stem in presses
@@ -820,8 +835,6 @@ def pack_painted(key, folder, trigger_degrees, out_dir):
 
     meshes = {}
     for stem in stems:
-        if stem in SKIP:
-            continue
         mesh = parse_obj(os.path.join(folder, stem + ".obj"))
         if mesh[3]:
             meshes[stem] = mesh
