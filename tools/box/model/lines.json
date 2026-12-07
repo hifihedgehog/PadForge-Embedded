@@ -678,113 +678,6 @@
   "suffix": "    }\n}"
  },
  {
-  "name": "DeviceSlotConfig.MacroOverride.cs",
-  "source": "PadForge.App/ViewModels/DeviceSlotConfig.cs",
-  "first": 532,
-  "last": 598,
-  "check": {
-   "532": "private byte _macroOverrideR;",
-   "594": "public MacroLightbarHoldMode MacroOverrideHoldMode"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.Xml.Serialization;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nnamespace PadForge.ViewModels\n{\n    public partial class DeviceSlotConfig : FiniteObservableObject\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "DeviceSlotConfig.HeadphoneVolumeField.cs",
-  "source": "PadForge.App/ViewModels/DeviceSlotConfig.cs",
-  "first": 649,
-  "last": 649,
-  "check": {
-   "649": "private int _headphoneVolume = 100;"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.Xml.Serialization;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nnamespace PadForge.ViewModels\n{\n    public partial class DeviceSlotConfig : FiniteObservableObject\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "DeviceSlotConfig.HeadphoneVolume.cs",
-  "source": "PadForge.App/ViewModels/DeviceSlotConfig.cs",
-  "first": 665,
-  "last": 675,
-  "check": {
-   "665": "public int HeadphoneVolume",
-   "675": "}"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.Xml.Serialization;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nnamespace PadForge.ViewModels\n{\n    public partial class DeviceSlotConfig : FiniteObservableObject\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "DeviceSlotConfig.MicLed.cs",
-  "source": "PadForge.App/ViewModels/DeviceSlotConfig.cs",
-  "first": 705,
-  "last": 737,
-  "check": {
-   "705": "private MicLedMode _micLedMode;",
-   "737": "public bool IsMicLedFollowDevice"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.Xml.Serialization;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nnamespace PadForge.ViewModels\n{\n    public partial class DeviceSlotConfig : FiniteObservableObject\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "DeviceSlotConfig.PlayerLed.cs",
-  "source": "PadForge.App/ViewModels/DeviceSlotConfig.cs",
-  "first": 795,
-  "last": 817,
-  "check": {
-   "795": "private PlayerLedMode _playerLedMode",
-   "816": "set => SetProperty(ref _playerLedBrightness, value);"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.Xml.Serialization;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nnamespace PadForge.ViewModels\n{\n    public partial class DeviceSlotConfig : FiniteObservableObject\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "DeviceSlotConfig.LightbarBattery.cs",
-  "source": "PadForge.App/ViewModels/DeviceSlotConfig.cs",
-  "first": 1231,
-  "last": 1243,
-  "check": {
-   "1231": "private byte _lightbarBatteryLowR",
-   "1243": "public byte LightbarBatteryHighB"
-  },
-  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.Xml.Serialization;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nnamespace PadForge.ViewModels\n{\n    public partial class DeviceSlotConfig : FiniteObservableObject\n    {",
-  "suffix": "    }\n}"
- },
- {
-  "name": "DeviceSlotConfig.MicLedMode.cs",
-  "source": "PadForge.App/ViewModels/DeviceSlotConfig.cs",
-  "first": 2085,
-  "last": 2091,
-  "check": {
-   "2085": "public enum MicLedMode",
-   "2091": "}"
-  },
-  "prefix": "namespace PadForge.ViewModels\n{",
-  "suffix": "}"
- },
- {
-  "name": "DeviceSlotConfig.PlayerLedMode.cs",
-  "source": "PadForge.App/ViewModels/DeviceSlotConfig.cs",
-  "first": 2122,
-  "last": 2142,
-  "check": {
-   "2122": "public enum PlayerLedMode",
-   "2142": "}"
-  },
-  "prefix": "namespace PadForge.ViewModels\n{",
-  "suffix": "}"
- },
- {
-  "name": "DeviceSlotConfig.PlayerLedBrightness.cs",
-  "source": "PadForge.App/ViewModels/DeviceSlotConfig.cs",
-  "first": 2146,
-  "last": 2151,
-  "check": {
-   "2146": "public enum PlayerLedBrightness",
-   "2151": "}"
-  },
-  "prefix": "namespace PadForge.ViewModels\n{",
-  "suffix": "}"
- },
- {
   "name": "MicrophoneInputDevice.AnyPhraseName.cs",
   "source": "PadForge.App/Common/Input/MicrophoneInputDevice.cs",
   "first": 108,
@@ -1581,5 +1474,147 @@
   },
   "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {\n        internal static void WireSteeringReload(PadViewModel padVm)\n        {",
   "suffix": "        }\n    }\n}"
+ },
+ {
+  "name": "DeviceSlotConfig.cs",
+  "source": "PadForge.App/ViewModels/DeviceSlotConfig.cs",
+  "parts": [
+   {
+    "first": 1,
+    "last": 2281
+   },
+   {
+    "text": "#pragma warning disable CS0649 // Assigned only by PadForge.Tests."
+   },
+   {
+    "first": 2282,
+    "last": 2282
+   },
+   {
+    "text": "#pragma warning restore CS0649"
+   },
+   {
+    "first": 2283,
+    "last": 2596
+   }
+  ],
+  "check": {
+   "1": "using System;",
+   "532": "private byte _macroOverrideR;",
+   "594": "public MacroLightbarHoldMode MacroOverrideHoldMode",
+   "691": "private int _ds5AudioBufferLength = PadForge.Common.Input.AudioPassthroughService.Ds5AudioBufferLengthDefault;",
+   "781": "var endpoints = PadForge.Common.Input.AudioMuteService.EnumerateEndpoints();",
+   "832": "public GuideLedMode GuideLedMode",
+   "852": "public int GuideLedBrightness",
+   "1044": "private PadForge.Common.Input.Peripherals.KeyLightingSettings _keyLightingParsed =",
+   "1075": "private IReadOnlyList<int> _ledStripCountsParsed = PadForge.Common.Input.Peripherals.StripCounts.None;",
+   "1640": "public RelayCommand ResetLeftTriggerCommand =>",
+   "2042": "public enum AdaptiveTriggerMode",
+   "2158": "public enum GuideLedMode",
+   "2274": "public sealed record ScreenDisplayChoice(string Id, string Label)",
+   "2280": "/// <summary>Test seam: the displays as (GDI name, width, height). Null",
+   "2282": "internal static Func<IReadOnlyList<(string Name, int Width, int Height)>> DisplaysSeam;",
+   "2287": "return System.Windows.Forms.Screen.AllScreens",
+   "2415": "public class DeviceSlotConfigData",
+   "2596": "}"
+  },
+  "prefix": "",
+  "suffix": ""
+ },
+ {
+  "name": "KeyLightingSettings.cs",
+  "source": "PadForge.App/Common/Input/Peripherals/KeyLightingSettings.cs",
+  "parts": [
+   {
+    "first": 1,
+    "last": 67
+   },
+   {
+    "first": 80,
+    "last": 146
+   },
+   {
+    "first": 163,
+    "last": 303
+   }
+  ],
+  "check": {
+   "1": "using System;",
+   "7": "namespace PadForge.Common.Input.Peripherals",
+   "28": "internal sealed class KeyLightingLayer",
+   "66": "&& Keys.Count == 0 && Groups.Count == 0 && Lights.Count == 0;",
+   "72": "public KeyFrame ToFrame(KeyFrame baseFrame = null) => new(Keys, Groups, Lights,",
+   "79": "Background == KeyBackgroundRule.BaseLayer ? baseFrame : null);",
+   "80": "    }",
+   "100": "internal sealed class KeyLightingSettings",
+   "145": "=> LayerOf(mask) ?? new KeyLightingLayer { Mask = mask };",
+   "147": "/// <summary>",
+   "156": "public KeyFrame FrameFor(string engagedMask)",
+   "162": "        }",
+   "164": "/// <summary>These settings with <paramref name=",
+   "244": "if (LightGroups.IsValid(group)) groups[group] = rgb;",
+   "301": "private static string Hex(int rgb)",
+   "303": "}"
+  },
+  "prefix": "",
+  "suffix": ""
+ },
+ {
+  "name": "LightMap.StripCountsGroups.cs",
+  "source": "PadForge.App/Common/Input/Peripherals/LightMap.cs",
+  "first": 155,
+  "last": 244,
+  "check": {
+   "153": "internal readonly record struct LightStrip(int Number, int MaxLeds, int Leds);",
+   "155": "/// <summary>The LED counts a device's config holds for its strips",
+   "159": "internal static class StripCounts",
+   "218": "    }",
+   "220": "/// <summary>The group names a key frame and the saved key colors use",
+   "222": "internal static class LightGroups",
+   "235": "public static bool IsValid(string group)",
+   "244": "    }",
+   "246": "/// <summary>"
+  },
+  "prefix": "using System;\nusing System.Collections.Generic;\nnamespace PadForge.Common.Input.Peripherals\n{",
+  "suffix": "}"
+ },
+ {
+  "name": "AudioPassthroughService.BufferLengthDefault.cs",
+  "source": "PadForge.App/Common/Input/AudioPassthroughService.cs",
+  "first": 866,
+  "last": 879,
+  "check": {
+   "50": "internal static partial class AudioPassthroughService",
+   "866": "/// <summary>The shipped default, and the reference implementation's",
+   "879": "internal const byte Ds5AudioBufferLengthDefault = 48;"
+  },
+  "prefix": "namespace PadForge.Common.Input\n{\n    internal static partial class AudioPassthroughService\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "AudioMuteService.Endpoints.cs",
+  "source": "PadForge.App/Common/Input/AudioMuteService.cs",
+  "parts": [
+   {
+    "first": 33,
+    "last": 33
+   },
+   {
+    "first": 63,
+    "last": 68
+   }
+  ],
+  "check": {
+   "31": "public static class AudioMuteService",
+   "33": "public readonly record struct EndpointInfo(string Id, string FriendlyName, bool IsInput);",
+   "63": "/// <summary>Enumerate every active input + output endpoint.",
+   "67": "public static EndpointInfo[] EnumerateEndpoints()",
+   "68": "=> TryEnumerate(out EndpointInfo[] endpoints) ? endpoints : Array.Empty<EndpointInfo>();",
+   "70": "private static bool TryEnumerate(out EndpointInfo[] endpoints)",
+   "93": "endpoints = Array.Empty<EndpointInfo>();",
+   "94": "return false;"
+  },
+  "prefix": "using System;\nnamespace PadForge.Common.Input\n{\n    public static partial class AudioMuteService\n    {",
+  "suffix": "    }\n}"
  }
 ]

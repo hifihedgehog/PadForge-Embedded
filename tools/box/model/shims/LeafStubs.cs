@@ -8,7 +8,7 @@ namespace PadForge.Common.Input
     /// through NAudio). WorkshopTuningApplier.cs 273 passes DefaultCaptureId
     /// (line 210) as a method group when a Workshop import picks the default
     /// microphone for the mic LED.</summary>
-    public static class AudioMuteService
+    public static partial class AudioMuteService
     {
         public static string DefaultCaptureId()
             => throw new NotSupportedException("AudioMuteService reads Windows audio endpoints.");
