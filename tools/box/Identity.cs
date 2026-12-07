@@ -36,8 +36,10 @@ namespace BoxBridge;
 ///
 /// The state comes from a Unix datagram socket, one reading of the input pad
 /// per datagram (PadWire), mapped by PadForge's auto map for the profile's
-/// family and handed over as PadForge hands it (Route). The
-/// motors the host sets go back to the latest sender as 'R' and two
+/// family and handed over as PadForge hands it (Route), or one frame of the
+/// box's engine per datagram (BoxModel.EngineWire), handed to the
+/// controller as PadForge's connect hands a frame (BoxModel.IdentityFeed).
+/// The motors the host sets go back to the latest sender as 'R' and two
 /// little-endian 16-bit speeds, large then small, and the trigger motors as
 /// 'T', left then right (RumbleDecoder).</summary>
 static class Identity
@@ -91,7 +93,9 @@ static class Identity
         state.Bind(new UnixDomainSocketEndPoint(statePath));
         var route = new Route(hm);
         Console.WriteLine($"route: {route.Describe()}");
-        var feed = new Feeder(controller, route, state);
+        using var engine = new BoxModel.IdentityFeed(controller, hm);
+        Console.WriteLine($"engine frames: lane {engine.Lane}");
+        var feed = new Feeder(controller, route, engine, state);
         var rumble = new RumbleDecoder(profile);
         rumble.Motors += feed.SendMotors;
         rumble.Triggers += feed.SendTriggers;
@@ -122,7 +126,8 @@ static class Identity
             catch (Exception) when (stop) { break; }
             Serve(server, device, s);
         }
-        Console.WriteLine($"{Now:F3} stop: {feed.Readings} readings taken");
+        Console.WriteLine($"{Now:F3} stop: {feed.Readings} readings taken, {engine.Taken} engine frames, "
+                          + $"{engine.OtherProfile} for another profile, {engine.Malformed} malformed");
         File.Delete(usbipPath);
         File.Delete(statePath);
         return 0;
@@ -232,28 +237,31 @@ static class Identity
         while (data.Length > 0) data = data[s.Send(data, SocketFlags.None)..];
     }
 
-    /// <summary>Takes readings from the state socket into the controller and
-    /// sends the motors back to whoever sent the latest one.</summary>
+    /// <summary>Takes readings and engine frames from the state socket into
+    /// the controller and sends the motors back to whoever sent the latest
+    /// one.</summary>
     sealed class Feeder
     {
         readonly HMController _controller;
         readonly Route _route;
+        readonly BoxModel.IdentityFeed _engine;
         readonly Socket _socket;
         readonly object _peerLock = new();
         UnixDomainSocketEndPoint? _peer;
         public int Readings;
-        int _failures;
+        int _failures, _engineFailures;
 
-        public Feeder(HMController controller, Route route, Socket socket)
+        public Feeder(HMController controller, Route route, BoxModel.IdentityFeed engine, Socket socket)
         {
             _controller = controller;
             _route = route;
+            _engine = engine;
             _socket = socket;
         }
 
         public void Loop()
         {
-            var buf = new byte[256];
+            var buf = new byte[BoxModel.EngineWire.MaxSize];
             EndPoint from = new UnixDomainSocketEndPoint("/");
             while (true)
             {
@@ -262,6 +270,23 @@ static class Identity
                 catch (ObjectDisposedException) { return; }
                 if (from is UnixDomainSocketEndPoint u && u.ToString() is { Length: > 0 })
                     lock (_peerLock) _peer = u;
+                if (BoxModel.EngineWire.IsFrame(buf.AsSpan(0, n)))
+                {
+                    bool first = _engine.Taken == 0;
+                    try
+                    {
+                        _engine.Take(buf.AsSpan(0, n));
+                    }
+                    catch (Exception e)
+                    {
+                        // As a reading's submit below: once, then each
+                        // thousandth time.
+                        if (_engineFailures++ % 1000 == 0)
+                            Console.WriteLine($"{Now:F3} engine frame failed ({_engineFailures} so far): {e.GetType().Name}: {e.Message}");
+                    }
+                    if (first && _engine.Taken > 0) Console.WriteLine($"{Now:F3} first engine frame from {from}");
+                    continue;
+                }
                 if (!PadWire.TryRead(buf.AsSpan(0, n), out var p)) continue;
                 try
                 {

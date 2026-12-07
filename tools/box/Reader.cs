@@ -16,7 +16,15 @@ namespace BoxBridge;
 /// The reading is polled 1000 times a second, on PadForge's own pass
 /// schedule (PollSchedule). A reading goes out when it changes, and again
 /// each second, so an identity started later gets the state. Every SDL call is made on the thread that runs <see cref="Run"/>,
-/// and other threads see the pad through <see cref="Snapshot"/>.</summary>
+/// and other threads see the pad through <see cref="Snapshot"/>.
+///
+/// With an engine port, each pass also hands the reading to the box's engine
+/// (BoxModel.EnginePort), which takes it into the slot's device and, while
+/// the identity presents the engine's profile, runs PadForge's pass and sends
+/// the frame through this reader's socket (<see cref="SendFrame"/>). While
+/// the engine serves the slot, the readings stay home, the resend each second
+/// too, and the first pass it does not serve sends the reading at
+/// once.</summary>
 sealed class PadReader
 {
     /// <summary>The controller SDL opened: its name, IDs and SDL gamepad
@@ -48,7 +56,13 @@ sealed class PadReader
     readonly string _sdlPath;
     readonly TextWriter _log;
     readonly bool _verbose;
+    readonly BoxModel.EnginePort? _port;
     readonly object _lock = new();
+    // The socket's sends: the readings on this thread, the engine's frames
+    // on this thread or on its virtual controller's lane.
+    readonly object _sendLock = new();
+    Socket? _sock;
+    UnixDomainSocketEndPoint? _peer;
     State _state;
     volatile bool _stop;
     int _zero;
@@ -56,14 +70,36 @@ sealed class PadReader
 
     /// <summary>With <paramref name="verbose"/> the log gets a line for each
     /// change, 20 a second at most, and one for each motor setting. Without
-    /// it, only the controller coming and going and the motors stopping.</summary>
-    public PadReader(string statePath, string? padText, string sdlPath, TextWriter log, bool verbose = true)
+    /// it, only the controller coming and going and the motors stopping.
+    /// With <paramref name="port"/> each pass hands the reading to the box's
+    /// engine.</summary>
+    public PadReader(string statePath, string? padText, string sdlPath, TextWriter log, bool verbose = true,
+        BoxModel.EnginePort? port = null)
     {
         _statePath = statePath;
         _padText = padText;
         _sdlPath = sdlPath;
         _log = log;
         _verbose = verbose;
+        _port = port;
+    }
+
+    /// <summary>Sends one engine frame to the identity through the reader's
+    /// socket (BoxModel.WireSend). False while the reader has no socket or
+    /// when the send failed.</summary>
+    public bool SendFrame(ReadOnlySpan<byte> datagram)
+    {
+        lock (_sendLock)
+        {
+            if (_sock == null || _peer == null) return false;
+            try
+            {
+                _sock.SendTo(datagram, SocketFlags.None, _peer);
+                return true;
+            }
+            catch (SocketException) { return false; }
+            catch (ObjectDisposedException) { return false; }
+        }
     }
 
     public State Snapshot()
@@ -162,6 +198,11 @@ sealed class PadReader
         sock.Bind(new UnixDomainSocketEndPoint(mine));
         sock.Blocking = false;
         var peer = new UnixDomainSocketEndPoint(_statePath);
+        lock (_sendLock)
+        {
+            _sock = sock;
+            _peer = peer;
+        }
 
         IntPtr pad = IntPtr.Zero;
         PadInfo? info = null;
@@ -170,7 +211,7 @@ sealed class PadReader
         var wire = new byte[PadWire.Size];
         var inbox = new byte[256];
         PadInput before = default;
-        bool haveReading = false, sendFailed = false;
+        bool haveReading = false, sendFailed = false, engineServed = false;
         string? lastSeen = null;
         long lastSend = 0, lastLook = 0, lastLine = 0, sequence = 0;
         int sent = 0, changes = 0, motors = 0;
@@ -222,25 +263,34 @@ sealed class PadReader
 
             PadInput reading = pad != IntPtr.Zero ? Sdl.Read(pad, xbox, touchpads) : default;
             bool changed = !haveReading || !Same(reading, before);
-            if (changed || now - lastSend >= 1000)
+            if (changed)
             {
-                if (changed)
+                if (haveReading) changes++;
+                if (_verbose && now - lastLine >= 50)
                 {
-                    if (haveReading) changes++;
-                    if (_verbose && now - lastLine >= 50)
-                    {
-                        lastLine = now;
-                        Line($"{now / 1000.0:F3} buttons {reading.Buttons:x7} sticks {reading.LeftX} {reading.LeftY} " +
-                             $"{reading.RightX} {reading.RightY} triggers {reading.LeftTrigger} {reading.RightTrigger}");
-                    }
-                    before = reading;
-                    haveReading = true;
-                    sequence++;
+                    lastLine = now;
+                    Line($"{now / 1000.0:F3} buttons {reading.Buttons:x7} sticks {reading.LeftX} {reading.LeftY} " +
+                         $"{reading.RightX} {reading.RightY} triggers {reading.LeftTrigger} {reading.RightTrigger}");
                 }
+                before = reading;
+                haveReading = true;
+                sequence++;
+            }
+            bool served = info != null && _port != null
+                && _port.Pass(new BoxModel.PadReading(info.Name, info.Vendor, info.Product, sequence,
+                    reading.LeftX, reading.LeftY, reading.RightX, reading.RightY, reading.LeftTrigger, reading.RightTrigger,
+                    reading.Buttons, reading.Touchpads));
+            if (served)
+            {
+                engineServed = true;
+            }
+            else if (changed || engineServed || now - lastSend >= 1000)
+            {
+                engineServed = false;
                 PadWire.Write(reading, wire);
                 try
                 {
-                    sock.SendTo(wire, peer);
+                    lock (_sendLock) sock.SendTo(wire, peer);
                     sent++;
                     if (sendFailed) Line($"{now / 1000.0:F3} the identity takes readings again");
                     sendFailed = false;
@@ -318,6 +368,11 @@ sealed class PadReader
             Sdl.SDL_CloseGamepad(pad);
         }
         Sdl.SDL_Quit();
+        lock (_sendLock)
+        {
+            _sock = null;
+            _peer = null;
+        }
         File.Delete(mine);
     }
 

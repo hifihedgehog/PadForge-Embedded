@@ -92,3 +92,5 @@ PadForge.App/Common/Input/AnalogKeyboardRuntime.cs
 PadForge.App/Common/DeviceTypeGlyph.cs
 PadForge.App/Common/Input/SteamHomeLedSetter.cs
 PadForge.App/Services/Plugins/BuiltInDeviceNames.cs
+# The Base rows projected into the pad settings, which the tier-1 writer calls (SettingsService.cs 6238).
+PadForge.App/Services/LegacyBaseMappingProjection.cs

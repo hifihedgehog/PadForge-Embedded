@@ -57,10 +57,28 @@ namespace PadForge.Common.Input
             for (int i = 0; i < arr.Length; i++) arr[i] = new MacroRumbleOverride();
             return arr;
         }
+        /// <summary>InputManager.cs line 667.</summary>
+        public Guid[] SelectedDeviceGuids { get; } = new Guid[MaxPads];
         /// <summary>InputManager.cs line 673.</summary>
         public MotionSnapshot[] MotionSnapshots { get; } = new MotionSnapshot[MaxPads];
         /// <summary>InputManager.cs line 677.</summary>
         internal MotionSnapshot[] DsuMotionSnapshots { get; } = new MotionSnapshot[DsuMotionServer.MaxSlots];
+        /// <summary>InputManager.cs line 685.</summary>
+        public int[] BatteryPercents { get; } = new int[MaxPads];
+        /// <summary>InputManager.cs line 688.</summary>
+        public bool[] BatteryCharging { get; } = new bool[MaxPads];
+        /// <summary>InputManager.cs line 696.</summary>
+        public ulong[] Ds5StatusBytes { get; } = new ulong[MaxPads];
+        /// <summary>InputManager.cs line 853.</summary>
+        private long _sonyFrameCounter;
+        /// <summary>InputManager.cs line 858.</summary>
+        private long _deckFrameCounter;
+        /// <summary>InputManager.cs line 859.</summary>
+        private readonly byte[] _deckReportScratch = new byte[ValveReportPackers.MaxReportSize];
+        /// <summary>InputManager.cs line 863.</summary>
+        private readonly byte[] _sinputReportScratch = new byte[SInputReportPacker.ReportSize];
+        /// <summary>InputManager.cs line 868.</summary>
+        private readonly byte[] _extendedReportScratch = new byte[ExtendedReportPacker.MaxReportSize];
         /// <summary>InputManager.cs line 891.</summary>
         public Guid[] TestRumbleTargetGuid { get; } = new Guid[MaxPads];
         // ErrorOccurred (lines 993-996) and the error reports RaiseDeviceError,
@@ -88,6 +106,12 @@ namespace PadForge.Common.Input
         /// line 480). Only Step 2's gate pauses a read, and the box runs no
         /// Step 2 gate, so no read is ever paused.</summary>
         private void CheckReadGateLate() { }
+        /// <summary>ReadGate.cs line 158. A writer of the pad settings calls
+        /// it after an in-place write. It returns while no read plan is in
+        /// force (lines 161-162), and the box has none, so it does
+        /// nothing. The test counter it bumps first (line 160) is left
+        /// out.</summary>
+        internal static void NamesWritten() { }
 
         // ── InputManager.SlotQuiet.cs ──
         /// <summary>SlotQuiet.cs line 138.</summary>
@@ -114,6 +138,24 @@ namespace PadForge.Common.Input
         internal CustomControllerLayout[] SlotCustomLayouts { get; } = new CustomControllerLayout[MaxPads];
         /// <summary>Step5 line 397.</summary>
         internal bool[] SlotRawHidSurface { get; } = new bool[MaxPads];
+        /// <summary>Step5 line 410.</summary>
+        internal bool[] SlotExtendedCustomize { get; } = new bool[MaxPads];
+        /// <summary>Step5 line 417.</summary>
+        internal bool[] SlotOemOverrideEnabled { get; } = new bool[MaxPads];
+        /// <summary>Step5 line 424.</summary>
+        internal string[] SlotOemOverrideLabel { get; } = new string[MaxPads];
+        /// <summary>Step5 lines 429-430.</summary>
+        internal int[] SlotExtendedVendorId { get; } = new int[MaxPads];
+        internal int[] SlotExtendedProductId { get; } = new int[MaxPads];
+        /// <summary>Step5 lines 591-598.</summary>
+        internal bool[] SlotExtendedFfbEnabled { get; } = InitFfbEnabledArray();
+
+        private static bool[] InitFfbEnabledArray()
+        {
+            var a = new bool[MaxPads];
+            for (int i = 0; i < a.Length; i++) a[i] = true;
+            return a;
+        }
         /// <summary>Step5 line 784.</summary>
         internal MidiSlotConfig[] _midiConfigs = new MidiSlotConfig[MaxPads];
         /// <summary>Step5 line 792.</summary>

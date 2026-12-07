@@ -1,5 +1,151 @@
 [
  {
+  "name": "InputService.Field.MainVm.cs",
+  "source": "PadForge.App/Services/InputService.cs",
+  "first": 46,
+  "last": 46,
+  "check": {
+   "46": "private readonly MainViewModel _mainVm;"
+  },
+  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "InputService.SyncedSettings.cs",
+  "source": "PadForge.App/Services/InputService.cs",
+  "first": 7631,
+  "last": 7632,
+  "check": {
+   "7631": "private readonly Guid[] _lastSyncedSettingsGuid = new Guid[InputManager.MaxPads];",
+   "7632": "private readonly PadSetting[] _lastSyncedPadSetting = new PadSetting[InputManager.MaxPads];"
+  },
+  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "InputService.SyncViewModelToPadSettings.cs",
+  "source": "PadForge.App/Services/InputService.cs",
+  "parts": [
+   {
+    "first": 7641,
+    "last": 7642
+   },
+   {
+    "text": "            // 7643 starts the audio rumble flag that 7674-7675 and 7716-7721 read and act on. The model's PadViewModel has no audio rumble members."
+   },
+   {
+    "first": 7644,
+    "last": 7661
+   },
+   {
+    "text": "                    // 7662-7671 hand the engine the pad's device config and its per-device lighting configs. Only the macros' lighting actions, the lighting dispatchers and a slot reorder read them (InputManager.Step4b.EvaluateMacros.cs 4584-4598, InputManager.Step5.VirtualDevices.cs 861, 3407-3410 and 4061, and InputService.cs 2442-2447, 11927 and 11989), and the box runs none of those."
+   },
+   {
+    "first": 7672,
+    "last": 7672
+   },
+   {
+    "text": "                // 7673-7675 note an audio rumble slot, from PadViewModel members the model does not have."
+   },
+   {
+    "first": 7676,
+    "last": 7714
+   },
+   {
+    "text": "            // 7715-7721 start or stop the audio bass detector when the slots' audio rumble changes."
+   },
+   {
+    "first": 7722,
+    "last": 7722
+   }
+  ],
+  "check": {
+   "7641": "private void SyncViewModelToPadSettings()",
+   "7643": "bool anyAudioRumble = false;",
+   "7644": "for (int i = 0; i < _mainVm.Pads.Count; i++)",
+   "7658": "if (!ReferenceEquals(_inputManager._midiConfigs[i], padVm.MidiConfig))",
+   "7661": "_inputManager._kbmConfigs[i] = padVm.KbmConfig;",
+   "7662": "if (!ReferenceEquals(_inputManager._deviceSlotConfigs[i], padVm.DeviceConfig))",
+   "7671": "_inputManager._perDeviceSlotConfigs[i] = padVm.PerDeviceSlotConfigs;",
+   "7674": "if (SettingsManager.SlotCreated[i] && (padVm.AudioRumbleEnabled || padVm.AudioRumbleTriggersEnabled))",
+   "7675": "anyAudioRumble = true;",
+   "7703": "SaveViewModelToPadSetting(padVm, selected.InstanceGuid, syncMappings: false);",
+   "7717": "if (anyAudioRumble != _lastAudioRumbleAnyEnabled)",
+   "7720": "SyncAudioBassDetector();"
+  },
+  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "InputService.SyncExtendedConfigToSlot.cs",
+  "source": "PadForge.App/Services/InputService.cs",
+  "first": 7724,
+  "last": 7851,
+  "check": {
+   "7729": "internal static int TriggerClickButtonMaskFrom(HIDMaestro.HMLayout layout)",
+   "7758": "private void SyncExtendedConfigToSlot(int slotIndex, PadViewModel padVm)",
+   "7843": "internal static void SetIfChanged<T>(T[] slots, int index, T value) where T : IEquatable<T>",
+   "7849": "internal static bool SameLayout(CustomControllerLayout a, CustomControllerLayout b)",
+   "7851": "&& a.Triggers == b.Triggers && a.TriggerClickButtonMask == b.TriggerClickButtonMask;"
+  },
+  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "InputService.SaveViewModelToPadSetting.cs",
+  "source": "PadForge.App/Services/InputService.cs",
+  "parts": [
+   {
+    "first": 7853,
+    "last": 7871
+   },
+   {
+    "text": "            // 7872-7873 push the page's extra mapping sources into the slot's MappingSet on a full save. The box saves only from the pass's sync (line 7703), with syncMappings false, and the full save's own blocks (8090-8149) are left out, so a full save stops here.\n            if (syncMappings) throw new NotSupportedException(\"A full save of the pad's settings is not in the model.\");"
+   },
+   {
+    "first": 7874,
+    "last": 7944
+   },
+   {
+    "text": "            // 7945-8031 write force feedback, wheel, motor, impulse trigger, audio rumble, gyro, pointer and trigger rumble routing settings from PadViewModel members the model does not have.\n"
+   },
+   {
+    "first": 8032,
+    "last": 8057
+   },
+   {
+    "text": "            // 8058-8088 write gyro inversion, constant force and steering lock feedback settings from PadViewModel members the model does not have.\n            // 8090-8149 run only on a full save, which stops above."
+   },
+   {
+    "first": 8150,
+    "last": 8150
+   }
+  ],
+  "check": {
+   "7858": "private void SaveViewModelToPadSetting(PadViewModel padVm, Guid instanceGuid, bool syncMappings = true)",
+   "7861": "finally { InputManager.NamesWritten(); }",
+   "7864": "private void WriteViewModelToPadSetting(PadViewModel padVm, Guid instanceGuid, bool syncMappings)",
+   "7866": "if (VmMappingsStale || SuppressMappingEditPush) return;",
+   "7871": "if (ps == null) return;",
+   "7872": "if (syncMappings && padVm.MappingsViewLoaded)",
+   "7873": "_settingsService?.PushUiExtraSourcesIntoSlotMappingSets();",
+   "7887": "ps.LeftThumbDeadZoneX = padVm.LeftDeadZoneX.ToString(ic);",
+   "7943": "ps.RightTriggerMaxRange = padVm.RightTriggerMaxRange.ToString(ic);",
+   "7945": "// Force feedback (int properties",
+   "8030": "ps.RightTriggerRouteActivatorMode = string.IsNullOrEmpty(padVm.RightTriggerRouteActivatorMode)",
+   "8032": "// Motion Lean steering tunables (extended-mapping KVs), mirroring",
+   "8045": "SettingsService.SaveFlickStickCard(padVm, ps);",
+   "8056": "ps.RightTriggerSensitivityCurve = padVm.RightTriggerSensitivityCurve;",
+   "8058": "ps.GyroInvertPitch = padVm.GyroInvertPitch ? \"1\" : \"0\";",
+   "8090": "// Per-stick steering mode + tunables (#94)",
+   "8095": "if (syncMappings)",
+   "8148": "if (syncMappings)",
+   "8149": "LegacyBaseMappingProjection.Write(padVm, instanceGuid);"
+  },
+  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {",
+  "suffix": "    }\n}"
+ },
+ {
   "name": "PadViewModel.DirtyFlags.cs",
   "source": "PadForge.App/ViewModels/PadViewModel.cs",
   "first": 68,
@@ -977,5 +1123,463 @@
   },
   "prefix": "using PadForge.Engine;\nnamespace PadForge.Common.Input\n{\n    public partial class InputManager\n    {",
   "suffix": "    }\n}"
+ },
+ {
+  "name": "InputManager.ConfigurationGeneration.cs",
+  "source": "PadForge.App/Common/Input/InputManager.SlotQuiet.cs",
+  "first": 442,
+  "last": 453,
+  "check": {
+   "442": "private static int s_configurationGeneration;",
+   "447": "internal static int ConfigurationGeneration => System.Threading.Volatile.Read(ref s_configurationGeneration);",
+   "453": "internal static void NoteConfigurationEdited() => System.Threading.Interlocked.Increment(ref s_configurationGeneration);"
+  },
+  "prefix": "namespace PadForge.Common.Input\n{\n    public partial class InputManager\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "SettingsService.PushUiExtraSources.cs",
+  "source": "PadForge.App/Services/SettingsService.cs",
+  "first": 1108,
+  "last": 1499,
+  "check": {
+   "1105": "return MappingSetMigrator.BuildFromLegacy(slot, devicesForSlot);",
+   "1108": "/// <summary>",
+   "1120": "internal void PushUiExtraSourcesIntoSlotMappingSets()",
+   "1133": "private void PushUiExtraSourcesIntoSlotMappingSetsCore()",
+   "1149": "if (InputService.VmMappingsStale) return;",
+   "1191": "if (!padVm.MappingsViewLoaded) continue;",
+   "1461": "row.Sources = rebuiltSources;",
+   "1473": "foreach (var stick in padVm.GetSteerableSticks())",
+   "1499": "}",
+   "1501": "// Stamps per-assigned-device steering onto EVERY source in a stick-axis row."
+  },
+  "prefix": "using System;\nusing System.IO;\nusing System.Linq;\nusing System.Windows.Threading;\nusing System.Xml.Serialization;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class SettingsService\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "SettingsService.RowStamps.cs",
+  "source": "PadForge.App/Services/SettingsService.cs",
+  "first": 1501,
+  "last": 2026,
+  "check": {
+   "1501": "// Stamps per-assigned-device steering onto EVERY source in a stick-axis row.",
+   "1507": "private static bool ApplySteeringKindToRow(MappingRow row, string target, PadViewModel padVm, int slot)",
+   "1576": "ReadDeviceSteering(int slot, string deviceGuid, int stickIdx, PadViewModel padVm)",
+   "1619": "private static bool ResolveSteerTarget(PadViewModel padVm, string target,",
+   "1643": "private static void ApplyMotionLeanParamsToRow(MappingRow row, PadViewModel padVm, int slot)",
+   "1686": "private static void ApplyGyroTiltParamsToRow(MappingRow row, PadViewModel padVm, int slot)",
+   "1819": "_flickStickCardSeeded = new();",
+   "1821": "private static void ApplyFlickStickParamsToRow(MappingRow row, PadViewModel padVm, int slot,",
+   "1883": "internal static void LoadFlickStickCard(PadViewModel padVm, PadSetting ps, Guid deviceGuid = default)",
+   "1932": "internal static void SaveFlickStickCard(PadViewModel padVm, PadSetting ps)",
+   "1959": "internal static Engine.Data.MappingSource FindSlotFlickStickSource(int slot, string deviceGuid)",
+   "1989": "private static string GetDeviceAxisDescriptor(PadViewModel padVm, string target, string deviceGuid)",
+   "2018": "internal static string StripSourcePrefix(string d)",
+   "2026": "}",
+   "2028": "/// <summary>Post-refresh hook wired by the SettingsService instance"
+  },
+  "prefix": "using System;\nusing System.IO;\nusing System.Linq;\nusing System.Windows.Threading;\nusing System.Xml.Serialization;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class SettingsService\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "SettingsService.LoadMotionTuning.cs",
+  "source": "PadForge.App/Services/SettingsService.cs",
+  "first": 4159,
+  "last": 4172,
+  "check": {
+   "4157": "padVm.GyroApplyTuningToPassthrough = InputService.TryParseBoolPs(",
+   "4159": "// Load Motion Steering tuning (per-(device, slot))",
+   "4163": "padVm.MotionSteerInnerDz = TryParseDouble(ps.GetRawMapping(\"MotionSteerInner\"), 15);",
+   "4165": "padVm.SetMotionSteerOrient(ps.GetRawMapping(\"MotionSteerOrient\"));",
+   "4167": "padVm.GyroTiltInnerDz = TryParseDouble(ps.GetRawMapping(\"GyroTiltInner\"), 0);",
+   "4172": "LoadFlickStickCard(padVm, ps, us.InstanceGuid);",
+   "4174": "// Load audio bass rumble settings."
+  },
+  "prefix": "using System;\nusing System.IO;\nusing System.Linq;\nusing System.Windows.Threading;\nusing System.Xml.Serialization;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class SettingsService\n    {\n        internal static void ReplayLoadMotionTuning(PadViewModel padVm, PadSetting ps, UserSetting us)\n        {",
+  "suffix": "        }\n    }\n}"
+ },
+ {
+  "name": "SettingsService.UpdatePadSettings.cs",
+  "source": "PadForge.App/Services/SettingsService.cs",
+  "first": 6190,
+  "last": 6212,
+  "check": {
+   "6188": "}",
+   "6190": "/// <summary>",
+   "6198": "internal void UpdatePadSettingsFromViewModels()",
+   "6202": "try { UpdatePadSettingsFromViewModelsCore(hydratedOnly: false); }",
+   "6203": "finally { InputManager.NoteConfigurationEdited(); }",
+   "6208": "private void UpdatePadSettingsFromViewModelsCore(bool hydratedOnly)",
+   "6211": "finally { InputManager.NamesWritten(); }",
+   "6212": "}",
+   "6214": "private void WritePadSettingsFromViewModels(bool hydratedOnly)"
+  },
+  "prefix": "using System;\nusing System.IO;\nusing System.Linq;\nusing System.Windows.Threading;\nusing System.Xml.Serialization;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class SettingsService\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "SettingsService.WritePadSettings.cs",
+  "source": "PadForge.App/Services/SettingsService.cs",
+  "parts": [
+   {
+    "first": 6214,
+    "last": 6247
+   },
+   {
+    "text": "                    // 6248-6270 write force feedback, wheel, centering, motor, impulse and trigger rumble settings from PadViewModel members the model does not have."
+   },
+   {
+    "first": 6271,
+    "last": 6276
+   },
+   {
+    "text": "                    // 6277-6319 write constant trigger force, trigger rumble, gyro, IR and pointer settings from PadViewModel members the model does not have."
+   },
+   {
+    "first": 6320,
+    "last": 6331
+   },
+   {
+    "text": "                    // 6332-6376 write bass rumble, constant force, steering lock feedback and trigger rumble routing settings from PadViewModel members the model does not have."
+   },
+   {
+    "first": 6377,
+    "last": 6474
+   }
+  ],
+  "check": {
+   "6214": "private void WritePadSettingsFromViewModels(bool hydratedOnly)",
+   "6228": "if (InputService.VmMappingsStale || InputService.SuppressMappingEditPush) return;",
+   "6229": "PushUiExtraSourcesIntoSlotMappingSets();",
+   "6238": "LegacyBaseMappingProjection.Write(padVm, selected?.InstanceGuid ?? Guid.Empty);",
+   "6246": "if (ps == null) continue;",
+   "6248": "// Write force feedback settings.",
+   "6270": "ps.AudioRumbleRightTrigger = padVm.AudioRumbleRightTrigger.ToString();",
+   "6272": "// Issue #50: all double",
+   "6276": "var ic = System.Globalization.CultureInfo.InvariantCulture;",
+   "6277": "ps.ConstantTriggerForceLeft = padVm.ConstantTriggerForceLeft.ToString(\"F4\", ic);",
+   "6319": "ps.GyroApplyTuningToPassthrough = padVm.GyroApplyTuningToPassthrough",
+   "6321": "// Write Motion Steering tuning (per-(device, slot))",
+   "6324": "ps.SetRawMapping(\"MotionSteerInner\", padVm.MotionSteerInnerDz.ToString(ic));",
+   "6331": "SaveFlickStickCard(padVm, ps);",
+   "6333": "// Write audio bass rumble settings.",
+   "6376": "ps.RightTriggerRouteActivatorMode = string.IsNullOrEmpty(padVm.RightTriggerRouteActivatorMode)",
+   "6378": "// Write deadzone settings (independent X/Y).",
+   "6449": "foreach (var stick in padVm.StickConfigs)",
+   "6462": "foreach (var trig in padVm.TriggerConfigs)",
+   "6472": "}",
+   "6474": "}"
+  },
+  "prefix": "using System;\nusing System.IO;\nusing System.Linq;\nusing System.Windows.Threading;\nusing System.Xml.Serialization;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class SettingsService\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "SettingsService.SetPadSettingProperty.cs",
+  "source": "PadForge.App/Services/SettingsService.cs",
+  "first": 7178,
+  "last": 7220,
+  "check": {
+   "7175": "//  PadSetting reflection helpers",
+   "7178": "/// <summary>",
+   "7182": "internal static void SetPadSettingProperty(PadSetting ps, string propertyName, string value)",
+   "7215": "var prop = typeof(PadSetting).GetProperty(propertyName);",
+   "7219": "prop.SetValue(ps, value ?? string.Empty);",
+   "7220": "}"
+  },
+  "prefix": "using System;\nusing System.IO;\nusing System.Linq;\nusing System.Windows.Threading;\nusing System.Xml.Serialization;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class SettingsService\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "PadViewModel.SteerableSticks.cs",
+  "source": "PadForge.App/ViewModels/PadViewModel.cs",
+  "first": 3889,
+  "last": 3914,
+  "check": {
+   "3889": "/// <summary>The stick X axes this slot's output exposes, as (label, X target, Y target).",
+   "3894": "public IReadOnlyList<(string Label, string XTarget, string YTarget)> GetSteerableSticks()",
+   "3913": "return list;",
+   "3914": "}"
+  },
+  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "PadViewModel.MotionSteer.cs",
+  "source": "PadForge.App/ViewModels/PadViewModel.cs",
+  "first": 3916,
+  "last": 3933,
+  "check": {
+   "3916": "private double _motionSteerInnerDz = 15;",
+   "3917": "public double MotionSteerInnerDz { get => _motionSteerInnerDz;",
+   "3919": "public double MotionSteerOuterDz { get => _motionSteerOuterDz;",
+   "3923": "public int MotionSteerOrientIndex",
+   "3928": "public string MotionSteerOrient => MotionSteerOrientValues[",
+   "3929": "public void SetMotionSteerOrient(string o)",
+   "3933": "}",
+   "3935": "private RelayCommand _resetMotionSteerInnerCommand, _resetMotionSteerOuterCommand,"
+  },
+  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "PadViewModel.GyroTilt.cs",
+  "source": "PadForge.App/ViewModels/PadViewModel.cs",
+  "first": 3945,
+  "last": 3962,
+  "check": {
+   "3943": "});",
+   "3945": "Gyro Tilt envelope (#292)",
+   "3954": "private double _gyroTiltRangeDeg = 25;",
+   "3960": "public double GyroTiltRangeDeg { get => _gyroTiltRangeDeg;",
+   "3962": "public double GyroTiltInnerDz { get => _gyroTiltInnerDz;",
+   "3964": "private RelayCommand _resetGyroTiltRangeCommand, _resetGyroTiltInnerCommand, _resetGyroTiltAllCommand;"
+  },
+  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "PadViewModel.FlickStick.cs",
+  "source": "PadForge.App/ViewModels/PadViewModel.cs",
+  "first": 3972,
+  "last": 4006,
+  "check": {
+   "3970": "});",
+   "3972": "Flick Stick tuning (#225, wave 4a)",
+   "3979": "private double _flickCountsPer360 = 14400;",
+   "3980": "public double FlickCountsPer360 { get => _flickCountsPer360;",
+   "3997": "public bool FlickOnEngage { get => _flickOnEngage;",
+   "4002": "public string FlickSnapMode",
+   "4006": "}",
+   "4008": "private RelayCommand _resetFlickCountsPer360Command, _resetFlickTimeCommand,"
+  },
+  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "DeviceService.KeepAuthoredRow.cs",
+  "source": "PadForge.App/Services/DeviceService.cs",
+  "first": 788,
+  "last": 818,
+  "check": {
+   "788": "/// <summary>The user bound, recorded or cleared a row of",
+   "797": "public static bool KeepAuthoredRow(int slot, string layer, string target, string negTarget)",
+   "817": "return changed;",
+   "818": "}"
+  },
+  "prefix": "using System;\nusing System.Linq;\nusing PadForge.Common;\nusing PadForge.Resources.Strings;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class DeviceService\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "MainWindow.WirePads.cs",
+  "source": "PadForge.App/MainWindow.xaml.cs",
+  "parts": [
+   {
+    "first": 1412,
+    "last": 1434
+   },
+   {
+    "text": "                    // 1435-1549: the touchpad and mouse gesture branches, whose PadViewModel members and InputService calls the model does not have."
+   },
+   {
+    "first": 1550,
+    "last": 1570
+   },
+   {
+    "text": "                        // 1571-1612: force feedback, wheel, centering, impulse, bass rumble, constant force and trigger routing names the model's PadViewModel does not have."
+   },
+   {
+    "first": 1613,
+    "last": 1613
+   },
+   {
+    "text": "                        // 1614-1619: gyro names the model's PadViewModel does not have."
+   },
+   {
+    "first": 1620,
+    "last": 1621
+   },
+   {
+    "text": "                        // 1622-1656: gyro, IR, pointer, 3D model and steering feedback names the model's PadViewModel does not have."
+   },
+   {
+    "first": 1657,
+    "last": 1676
+   },
+   {
+    "text": "                    // 1677-1686: the grip recentering, through InputService members the model does not have."
+   },
+   {
+    "first": 1687,
+    "last": 1690
+   },
+   {
+    "text": "                // 1691-1696: MenusStructureChanged, which the model's PadViewModel does not have."
+   },
+   {
+    "first": 1697,
+    "last": 1713
+   },
+   {
+    "text": "                // 1714-1750: the device config's marks. They hang on ActiveDeviceConfigPropertyChanged and the DeviceConfig anchor it follows (PadViewModel.cs 858-946), and the model's PadViewModel has neither. The handler also calls the audio capture and Guide button LED code."
+   },
+   {
+    "first": 1751,
+    "last": 1751
+   }
+  ],
+  "check": {
+   "1412": "// Wire recorder for each pad's mapping rows.",
+   "1414": "foreach (var pad in _viewModel.Pads)",
+   "1420": "WireMappingItemEvents(mapping, capturedPad);",
+   "1423": "pad.Mappings.CollectionChanged += (s, e) =>",
+   "1433": "pad.PropertyChanged += (s, e) =>",
+   "1434": "{",
+   "1435": "// Touchpad-gesture properties get the full",
+   "1549": "}",
+   "1551": "// Scalar tuning fields",
+   "1555": "if (e.PropertyName is",
+   "1570": "nameof(PadViewModel.LeftTriggerMaxRange) or nameof(PadViewModel.RightTriggerMaxRange) or",
+   "1571": "nameof(PadViewModel.ForceOverallGain) or nameof(PadViewModel.LeftMotorStrength) or",
+   "1612": "nameof(PadViewModel.LeftTriggerRouteActivatorMode) or nameof(PadViewModel.RightTriggerRouteActivatorMode) or",
+   "1613": "nameof(PadViewModel.OutputType) or",
+   "1614": "// Gyro group:",
+   "1619": "nameof(PadViewModel.GyroSpace) or nameof(PadViewModel.MotionGrip) or",
+   "1620": "// Gyro Tilt envelope card (#292), per-(device, slot).",
+   "1621": "nameof(PadViewModel.GyroTiltRangeDeg) or nameof(PadViewModel.GyroTiltInnerDz) or",
+   "1622": "nameof(PadViewModel.GyroPlayerSpaceYawRelaxFactor) or",
+   "1656": "nameof(PadViewModel.SteeringLockLightbarFadeMs) or",
+   "1657": "// Motion Lean steering tunables.",
+   "1673": "nameof(PadViewModel.FlickRotationOffset))",
+   "1675": "_settingsService.MarkDirty();",
+   "1676": "}",
+   "1677": "// Grip (#392): the hold changed",
+   "1686": "_inputService?.RecenterMotionForSelectedDevice(capturedPad);",
+   "1687": "};",
+   "1690": "pad.ConfigItemDirtyCallback = () => _settingsService.MarkDirty();",
+   "1692": "// Structural menu edits",
+   "1696": "pad.MenusStructureChanged = () => _inputService?.RefreshAvailableInputsForSlot(capturedPad);",
+   "1698": "// Steering-mode change (incl. Reset all) re-stamps the engine MappingSets now",
+   "1700": "pad.SteeringModeChangedCallback = () => _settingsService.PushUiExtraSourcesIntoSlotMappingSets();",
+   "1702": "// ExtendedConfig property changes (preset, counts) trigger autosave.",
+   "1703": "pad.ExtendedConfig.PropertyChanged += (s, e) => _settingsService.MarkDirty();",
+   "1706": "pad.KbmConfig.PropertyChanged += (s, e) => _settingsService.MarkDirty();",
+   "1713": "pad.MidiConfig.PropertyChanged += (s, e) => _settingsService.MarkDirty();",
+   "1725": "pad.ActiveDeviceConfigPropertyChanged += (s, e) =>",
+   "1750": "};",
+   "1751": "}",
+   "1753": "// Recorder completion marks settings dirty"
+  },
+  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nusing PadForge.ViewModels;\nnamespace PadForge\n{\n    public partial class MainWindow\n    {\n        private void WirePadSettingsEdits()\n        {",
+  "suffix": "        }\n    }\n}"
+ },
+ {
+  "name": "MainWindow.WireMappingItemEvents.cs",
+  "source": "PadForge.App/MainWindow.xaml.cs",
+  "parts": [
+   {
+    "first": 7597,
+    "last": 7603
+   },
+   {
+    "text": "            // 7604-7690: the record buttons' events, which go to the recorder service the model does not have."
+   },
+   {
+    "first": 7691,
+    "last": 7779
+   },
+   {
+    "first": 7795,
+    "last": 7796
+   },
+   {
+    "text": "                // 7797-7845: an extra source's record buttons' events, which go to the recorder service the model does not have."
+   },
+   {
+    "first": 7846,
+    "last": 7935
+   }
+  ],
+  "check": {
+   "7597": "/// <summary>",
+   "7598": "/// Wires StartRecordingRequested, StopRecordingRequested, and PropertyChanged",
+   "7602": "private void WireMappingItemEvents(MappingItem mapping, PadViewModel capturedPad)",
+   "7603": "{",
+   "7604": "mapping.StartRecordingRequested += (s, e) =>",
+   "7689": "};",
+   "7691": "// Mapping descriptor changes (inversion, half-axis, source) trigger autosave.",
+   "7692": "mapping.PropertyChanged += (s, e) =>",
+   "7702": "DeviceService.KeepAuthoredRow(capturedPad.PadIndex, capturedPad.ActiveLayerMask, mapping.TargetSettingName, mapping.NegSettingName);",
+   "7747": "_settingsService.MarkDirty();",
+   "7777": "_settingsService.PushUiExtraSourcesIntoSlotMappingSets();",
+   "7779": "};",
+   "7781": "// Phase 2C",
+   "7794": "// convention; the parameter has to match.",
+   "7795": "void WireExtraSource(MappingSourceItem msi)",
+   "7796": "{",
+   "7797": "msi.StartRecordingRequested += (s, e) =>",
+   "7844": "_recorderService.StartRecordingExtraSourceParam(mapping, msi, capturedPad.PadIndex, t);",
+   "7845": "};",
+   "7846": "msi.PropertyChanged += (s, e) =>",
+   "7910": "_settingsService.MarkDirty();",
+   "7912": "}",
+   "7913": "foreach (var msi in mapping.ExtraSources) WireExtraSource(msi);",
+   "7916": "if (mapping.PrimaryKindSource != null) WireExtraSource(mapping.PrimaryKindSource);",
+   "7917": "mapping.ExtraSources.CollectionChanged += (s, e) =>",
+   "7925": "_settingsService.MarkDirty();",
+   "7929": "mapping.Cleared += (s, e) =>",
+   "7933": "_settingsService.MarkDirty();",
+   "7934": "};",
+   "7935": "}"
+  },
+  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nusing PadForge.ViewModels;\nnamespace PadForge\n{\n    public partial class MainWindow\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "InputService.LoadSteering.cs",
+  "source": "PadForge.App/Services/InputService.cs",
+  "first": 8535,
+  "last": 8539,
+  "check": {
+   "8533": "}",
+   "8535": "// Steering is per assigned device (#94): load THIS device's steering into the",
+   "8539": "padVm.LoadSteeringConfigItems(key => ps.GetRawMapping(key));",
+   "8541": "// Per-device tuning load is done; mapping descriptors are"
+  },
+  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {\n        internal static void ReplayLoadSteering(PadViewModel padVm, PadSetting ps)\n        {",
+  "suffix": "        }\n    }\n}"
+ },
+ {
+  "name": "PadViewModel.KbmConfig.cs",
+  "source": "PadForge.App/ViewModels/PadViewModel.cs",
+  "first": 1069,
+  "last": 1079,
+  "check": {
+   "1066": "//  KBM per-slot configuration (discussion #205)",
+   "1069": "private KbmSlotConfig _kbmConfig = new();",
+   "1075": "public KbmSlotConfig KbmConfig",
+   "1078": "set => SetProperty(ref _kbmConfig, value ?? new());",
+   "1079": "}"
+  },
+  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "InputService.SteeringReload.cs",
+  "source": "PadForge.App/Services/InputService.cs",
+  "first": 613,
+  "last": 622,
+  "check": {
+   "602": "foreach (var padVm in _mainVm.Pads)",
+   "605": "padVm.MappingsRebuilt += OnMappingsRebuilt;",
+   "613": "// RebuildStickConfigs resets the new items' steering to defaults; reload the",
+   "616": "capturedPad.SteeringReloadCallback = () =>",
+   "620": "SettingsManager.FindSettingByInstanceGuidAndSlot(sel.InstanceGuid, capturedPad.PadIndex)?.GetPadSetting();",
+   "621": "if (ps != null) capturedPad.LoadSteeringConfigItems(key => ps.GetRawMapping(key));",
+   "622": "};",
+   "625": "// Subscribe to Devices page selection changes for offline detail display."
+  },
+  "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\nusing System.Windows.Threading;\nusing PadForge.Common;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Common;\nusing PadForge.Engine.Data;\nusing PadForge.Engine.RemoteLink;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Services\n{\n    public partial class InputService\n    {\n        internal static void WireSteeringReload(PadViewModel padVm)\n        {",
+  "suffix": "        }\n    }\n}"
  }
 ]

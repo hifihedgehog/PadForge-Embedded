@@ -47,6 +47,11 @@ sealed class Box
         /// <summary>Runs the pad page's view models and carries them to the
         /// page over /ws (BoxModel.Host).</summary>
         public bool Model;
+        /// <summary>Runs PadForge's pass for the slot on the reader's thread
+        /// and sends its frames to the identity (BoxModel.BoxEngine), on by
+        /// default. Off, the identity maps each reading with the route, as
+        /// before the engine.</summary>
+        public bool Engine = true;
         /// <summary>Reads no controller and presents no identity: a stand-in
         /// reading takes the reader's place (PadReader.StandIn), for tests of
         /// the page path on any machine.</summary>
@@ -66,7 +71,11 @@ sealed class Box
     readonly Saved _saved;
     readonly PadReader _reader;
     readonly Supervisor _supervisor;
-    /// <summary>The pad page's view models, with --model.</summary>
+    /// <summary>The reader's hold on the slot's engine, with the engine on
+    /// and a real reader.</summary>
+    readonly BoxModel.EnginePort? _port;
+    /// <summary>The slot's view models, with --model or the engine. Pages
+    /// connect to them only with --model.</summary>
     readonly BoxModel.Host? _model;
     readonly HttpListener _listener = new();
     readonly CancellationTokenSource _stop = new();
@@ -113,6 +122,14 @@ sealed class Box
                 case "--trace": o.Trace = Next(); break;
                 case "--bind": o.Bind = Next()!; break;
                 case "--model": o.Model = true; break;
+                case "--engine":
+                    o.Engine = Next() switch
+                    {
+                        "on" => true,
+                        "off" => false,
+                        var v => throw new ArgumentException($"--engine takes on or off, not {v}"),
+                    };
+                    break;
                 case "--stand-in": o.StandIn = true; break;
                 default: throw new ArgumentException("unknown option " + args[i]);
             }
@@ -126,12 +143,14 @@ sealed class Box
         _saved = LoadSaved(o.StateFile);
         Directory.CreateDirectory(o.Logs);
         var padLog = new StreamWriter(Path.Combine(o.Logs, "pad.log"), append: false) { AutoFlush = true };
-        _reader = new PadReader(Supervisor.StateSock, o.Pad, o.Sdl, padLog, verbose: false);
+        // A stand-in reading presents nothing, so it runs no engine.
+        if (o.Engine && !o.StandIn) _port = new BoxModel.EnginePort(Log);
+        _reader = new PadReader(Supervisor.StateSock, o.Pad, o.Sdl, padLog, verbose: false, port: _port);
         _supervisor = new Supervisor(_reader, o.Logs, o.GadgetScript, o.Trace, Log);
         // The slot's settings go beside the box's own state file.
-        if (o.Model)
+        if (o.Model || _port != null)
             _model = new BoxModel.Host(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(o.StateFile))!, "model-settings.xml"),
-                ModelReading, Log);
+                ModelReading, Log, _port, Probe.DeliversEveryReport, _reader.SendFrame);
     }
 
     /// <summary>The reader's latest reading for the model, or null while the
@@ -186,6 +205,9 @@ sealed class Box
         _model?.Start();
         _supervisor.Presented += id =>
         {
+            // The engine's frames go out while the identity presents the
+            // engine's own profile.
+            _port?.Presenting(id);
             // The choice is kept, not the USB model it went on the cable as.
             var showing = _showing;
             lock (_saved)
@@ -243,6 +265,9 @@ sealed class Box
         {
             old = _showing;
             _showing = showing;
+            // No engine frame goes out until the switch has presented
+            // (Supervisor.Presented).
+            _port?.Presenting(null);
             _requests.Writer.TryWrite(cable.Id);
         }
         old?.Probe?.Dispose();
@@ -716,7 +741,7 @@ sealed class Box
     /// and a packed frame, which the host reads by the pad's own layout, get
     /// no probe. Every probe takes one lock: HIDMaestro keeps its section
     /// views in dictionaries shared by the process (SharedMemoryIO).</summary>
-    sealed class Probe : IDisposable
+    internal sealed class Probe : IDisposable
     {
         static readonly object s_lock = new();
         readonly OfflineController _oc;
@@ -753,6 +778,23 @@ sealed class Box
                 }
                 oc?.Dispose();
                 return null;
+            }
+        }
+
+        /// <summary>HMController.DeliversEveryReport for a controller of the
+        /// profile's USB/IP form, read from an offline controller of it, as
+        /// the parity table's null-controller run reads it for the virtual
+        /// controller it builds with no SDK controller
+        /// (ParityTable.cs 404-410). The
+        /// box's engine builds its virtual controller the same way
+        /// (BoxModel.BoxEngine.For). Under the probes' lock.</summary>
+        public static bool DeliversEveryReport(string profileId)
+        {
+            var entry = Catalog.Find(profileId) ?? throw new ArgumentException($"no profile '{profileId}' in the catalog");
+            lock (s_lock)
+            {
+                using var oc = new OfflineController(entry.Profile);
+                return oc.Controller.DeliversEveryReport;
             }
         }
 
@@ -925,7 +967,7 @@ sealed class Box
         using var ws = wsc.WebSocket;
         using var done = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
         var outbox = new Outbox();
-        using var session = _model?.Open(outbox.Post);
+        using var session = _o.Model ? _model?.Open(outbox.Post) : null;
         var closeStatus = WebSocketCloseStatus.NormalClosure;
         string? closeWhy = null;
         _ = Task.Run(async () =>

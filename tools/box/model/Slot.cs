@@ -13,10 +13,11 @@
 // 4. The device assigned (DeviceService.AssignDeviceToSlot, 117-133) and the
 //    slot's MappingSet built from its PadSetting
 //    (SettingsService.RefreshMappingSetsFromLegacy, 2082-2093, 1052-1105).
-// 5. The pad page's load: the stick and trigger tuning (SettingsService.cs
-//    4221-4306), the rows from the MappingSet (InputService.cs 8163-8193,
-//    8550-8722), the device list and the pickers (HubEdges.cs), and the list's
-//    columns and cells (PadViewModel.List.cs 148).
+// 5. The pad page's load: the motion cards and the stick and trigger tuning
+//    (SettingsService.cs 4159-4172, 4221-4306), the rows from the MappingSet
+//    (InputService.cs 8163-8193, 8550-8722), the device list and the pickers
+//    (HubEdges.cs), the selected device's steering (InputService.cs
+//    8535-8539), and the list's columns and cells (PadViewModel.List.cs 148).
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -52,15 +53,32 @@ public sealed class Slot
     public UserSetting Setting { get; private set; }
     public PadSetting PadSetting { get; private set; }
     public ExtendedSlotConfig Extended { get; } = new();   // PadViewModel.cs 745
-    public MidiSlotConfig Midi { get; } = new();           // PadViewModel.cs 1041
-    public KbmSlotConfig Kbm { get; } = new();             // PadViewModel.cs 1069
+    /// <summary>The pad's MIDI config (PadViewModel.cs 1040-1051), the one
+    /// the sync hands the engine (InputService.cs 7658-7659).</summary>
+    public MidiSlotConfig Midi => Pad.MidiConfig;
+    /// <summary>The pad's Keyboard + Mouse config (PadViewModel.cs
+    /// 1068-1079), the one the sync hands the engine (7660-7661).</summary>
+    public KbmSlotConfig Kbm => Pad.KbmConfig;
     public PadViewModel Pad { get; private set; }
-    /// <summary>The app's one InputService, here only its pad-page members.</summary>
-    public InputService Input { get; } = new();
+    /// <summary>The app's root view model, which holds the slot's pad
+    /// (MainViewModel.cs 261).</summary>
+    public MainViewModel Main { get; } = new();
+    /// <summary>The engine the app's InputService drives: PadForge's
+    /// InputManager, whose pass the box's reader runs for the slot
+    /// (BoxEngine.cs).</summary>
+    public InputManager Engine { get; } = new();
+    /// <summary>The app's one InputService: its pad-page members and the
+    /// UI pass's sync to the engine (PassSync.cs).</summary>
+    public InputService Input { get; }
     /// <summary>The root's Settings member: the saved members of the slot's
     /// settings, the same objects the file holds.</summary>
     public SettingsFileJson Settings { get; private set; }
     public IReadOnlyList<PadViewModel> Pads { get; private set; }
+
+    Slot()
+    {
+        Input = new InputService(Main, Engine);
+    }
 
     public static Slot Build(PadIdentity pad)
     {
@@ -81,6 +99,7 @@ public sealed class Slot
         // The pad and its rows (PadViewModelCtor.cs).
         slot.Pad = new PadViewModel(Index, Type, Profile, slot.Extended);
         slot.Input.Wire(slot.Pad);   // InputService.cs 605
+        InputService.WireSteeringReload(slot.Pad);   // InputService.cs 613-622
         SettingsManager.SlotCreated[Index] = true;
         SettingsManager.SlotEnabled[Index] = true;
         SettingsManager.SlotOrders.Add(Index, Type);
@@ -100,12 +119,19 @@ public sealed class Slot
 
         // The pad page's load (SettingsService.LoadPadSettings, 4050-4329, for
         // the slot's first device, then UpdatePadDeviceInfo's branch for a
-        // slot with devices).
+        // slot with devices). The motion cards load (4159-4172) before the
+        // tuning (4221-4306), as in the loop.
+        SettingsService.ReplayLoadMotionTuning(slot.Pad, ps, us);
         SettingsService.ReplayLoadTuning(slot.Pad, ps);
         InputService.RefreshMappingsToViewModel(slot.Pad);
         slot.Input.FillSlotDevices(slot.Pad);
+        // The selected device's steering, which PadForge loads after the
+        // pickers fill (InputService.cs 11293-11294, 8535-8539). The settings
+        // push writes it back (SettingsService.cs 6449-6460).
+        InputService.ReplayLoadSteering(slot.Pad, ps);
         slot.Pad.FlushList();
         slot.Pads = new[] { slot.Pad };
+        slot.Main.Pads.Add(slot.Pad);
         return slot;
     }
 
@@ -284,18 +310,32 @@ public sealed class Slot
     long _fed = -1;
 
     /// <summary>Takes the reader's latest reading into the device's state, as
-    /// PadForge's engine takes each read: the SDL values through
-    /// ReadSnapshotControls into a new CustomInputState, then the swap
-    /// (InputManager.Step2.UpdateInputStates.cs 236-238). The reader's values
-    /// are SDL_GetGamepadAxis and SDL_GetGamepadButton's (the box's Sdl.Read),
-    /// which the fork's snapshot holds under the same numbering
-    /// (SDL3Minimal.cs 340-401). The box's reader keeps no joystick buttons
-    /// past the gamepad's, so the snapshot has none. A reading already taken
-    /// is not taken again.</summary>
+    /// PadForge's engine takes each read: the SDL values into a new
+    /// CustomInputState (<see cref="ReadInto"/>), then the swap
+    /// (InputManager.Step2.UpdateInputStates.cs 236-238). A reading already
+    /// taken is not taken again. The model thread takes the readings this
+    /// way only while the box runs no engine. With one, the reader's thread
+    /// takes each reading (BoxEngine.Feed).</summary>
     public void Feed(in PadReading r)
     {
         if (r.Sequence == _fed) return;
         _fed = r.Sequence;
+        var state = new CustomInputState();
+        ReadInto(in r, state);
+        Device.ReadInputState = state;
+        Device.InputState = state;
+        Device.InputStateSeq++;
+    }
+
+    /// <summary>One reading into <paramref name="state"/> through PadForge's
+    /// conversion of an SDL gamepad read (SdlDeviceWrapper.ReadSnapshotControls,
+    /// SdlDeviceWrapper.cs 2097-2190). The reader's values are
+    /// SDL_GetGamepadAxis and SDL_GetGamepadButton's (the box's Sdl.Read),
+    /// which the fork's snapshot holds under the same numbering
+    /// (SDL3Minimal.cs 340-401). The box's reader keeps no joystick buttons
+    /// past the gamepad's, so the snapshot has none.</summary>
+    internal static void ReadInto(in PadReading r, CustomInputState state)
+    {
         var snapshot = new SDL3.SDL.SDL_GamepadSnapshot
         {
             connected = 1,
@@ -307,11 +347,7 @@ public sealed class Slot
             axis5 = r.RightTrigger,
             buttons = r.Buttons,
         };
-        var state = new CustomInputState();
         s_readControls(in snapshot, state, null, r.Touchpads > 0, 0, null);
-        Device.ReadInputState = state;
-        Device.InputState = state;
-        Device.InputStateSeq++;
     }
 
     /// <summary>The pad page's Sticks and Triggers feed for one UI pass

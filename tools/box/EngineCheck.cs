@@ -1,0 +1,538 @@
+// The engine's check: PadForge's pass for the box's slot with no controller,
+// no USB device and no socket, on any machine.
+//
+// A stand-in reading of the box's pad at rest takes the controller's place.
+// A thread runs the engine's pass on it every millisecond, as the reader does
+// (Reader.cs). Each frame the engine sends goes to an IdentityFeed on
+// HIDMaestro's offline controller of the identity (OfflineController), as the
+// identity process hands a frame to its controller (Identity.cs, Feeder). The
+// report HIDMaestro builds is read back, and its buttons, triggers and sticks
+// are decoded as the Xbox 360 pad's input report carries them
+// (HIDAPI_DriverXbox360_HandleStatePacket, SDL_hidapi_xbox360.c 356-422),
+// which are the values XInput reports.
+//
+// The page's channel then sets the sticks' dead zones in phases, as the box's
+// own dead-zone check does (output-check/dzcheck_box.py): base, both at 30,
+// both at 0, both at 30 and at 0 again, the left at the 6.4 percent the box's
+// saved settings hold with the right at 0, and the original values, which go
+// out just before the page's session closes. The right stick's values go out
+// two of the model thread's passes after the left's, as a page sends one
+// value at a time, so the frames carry the left's values first. A fresh
+// session reads the values back. The time from a phase's first set to the
+// first frame that changes, and from its last set to the first frame with the
+// final value, is taken on the box's side of the frame, where the engine hands
+// it to the wire. From that frame on, every frame carries the final value.
+//
+// Keep Controller Awake is then switched on, which the box's pass leaves to
+// the route (InputManager.BoxPassRefusal): the engine's frames stop while the
+// passes go on, and come back once it is switched off.
+//
+// Then every SDL button, and each trigger at full pull, is held in turn and
+// the engine's report compared with the route's report for the same reading
+// (Route.Submit on a second offline controller, as Encode.Frame does). The
+// sweep only reports.
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Globalization;
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using BoxModel;
+using HIDMaestro;
+
+namespace BoxBridge;
+
+static class EngineCheck
+{
+    const string ProfileId = "xbox-360-wired";
+
+    // The box's pad, an Xbox Series X controller read through SDL, as the
+    // reader names it and its IDs, and a reading of it at rest in SDL's
+    // terms, Y down positive (PadReading).
+    const string PadName = "Xbox Series X Controller";
+    const ushort PadVendor = 0x045e, PadProduct = 0x0b12;
+    const short RestLx = 854, RestLy = -209, RestRx = 1411, RestRy = 65;
+
+    /// <summary>A set reaches the frames within this time, or the phase
+    /// fails. The model thread's sync runs every 33 ms (Host.PassMs) and the
+    /// pass every millisecond. The tier-1 push runs every 250 ms
+    /// (SettingsPush), so a set it alone carried would take longer.</summary>
+    const double SetToFrameLimitMs = 150;
+
+    /// <summary>One report as XInput reads it: wButtons, the triggers and
+    /// the sticks, Y up positive. At is the Stopwatch time the engine handed
+    /// the frame to the wire.</summary>
+    readonly record struct Report(long At, int Buttons, int Lt, int Rt, short Lx, short Ly, short Rx, short Ry)
+    {
+        public (short, short, short, short) Sticks => (Lx, Ly, Rx, Ry);
+        public string SticksText => $"LX {Lx} LY {Ly} RX {Rx} RY {Ry}";
+        public string ButtonsText => $"buttons {Buttons:x4} LT {Lt} RT {Rt}";
+    }
+
+    /// <summary>The Xbox 360 pad's input report (SDL_hidapi_xbox360.c 445
+    /// and 369-419): 0x00, its length 0x14, the buttons in bytes 2 and 3,
+    /// the triggers in bytes 4 and 5, then LX, LY, RX and RY as little-endian
+    /// int16 with Y up positive. Null for any other report.</summary>
+    static Report? Decode(byte[] r, int n, long at)
+    {
+        if (n < 14 || r[0] != 0x00 || r[1] != 0x14) return null;
+        return new Report(at, r[2] | r[3] << 8, r[4], r[5],
+            (short)(r[6] | r[7] << 8), (short)(r[8] | r[9] << 8),
+            (short)(r[10] | r[11] << 8), (short)(r[12] | r[13] << 8));
+    }
+
+    public static int Run(string dir)
+    {
+        Directory.CreateDirectory(dir);
+        var clock = Stopwatch.StartNew();
+        int failed = 0;
+        void Line(string s)
+        {
+            lock (clock) Console.WriteLine(string.Create(CultureInfo.InvariantCulture, $"{clock.Elapsed.TotalSeconds:F3} {s}"));
+        }
+        void Check(bool ok, string what)
+        {
+            if (!ok) failed++;
+            Line((ok ? "PASS " : "FAIL ") + what);
+        }
+        static double Ms(long from, long to) => (to - from) * 1000.0 / Stopwatch.Frequency;
+
+        WireRoundTrip(Line, Check);
+
+        // The identity's controller and the route's reports, all made before
+        // any thread starts: HIDMaestro keeps its section views in
+        // dictionaries the process shares (OfflineController, Box.Probe).
+        var entry = Catalog.Find(ProfileId) ?? throw new InvalidOperationException($"no profile '{ProfileId}' in the catalog");
+        using var identity = new OfflineController(entry.Profile);
+        using var reference = new OfflineController(entry.Profile);
+        Line($"identity {ProfileId}: form {identity.Form}, HID interface {identity.Descriptors.HasHidInterface}, "
+             + $"own report {identity.OwnReportSize} bytes");
+        var route = new Route(reference.HmProfile);
+        var refBuffer = new byte[reference.Capacity];
+        Report? RouteReport(in PadInput p)
+        {
+            route.Submit(reference.Controller, p, frozen: true);
+            int n = reference.ReadFrame(refBuffer, out _);
+            return n > 0 ? Decode(refBuffer, n, 0) : null;
+        }
+        static PadInput Input(uint buttons, short lt, short rt) => new()
+        {
+            LeftX = RestLx, LeftY = RestLy, RightX = RestRx, RightY = RestRy,
+            LeftTrigger = lt, RightTrigger = rt, Buttons = buttons, XboxMisc1 = true,
+        };
+        var cases = new List<(string Name, uint Buttons, short Lt, short Rt)>();
+        for (int b = 0; b < 26; b++) cases.Add(($"SDL button {b}", 1u << b, 0, 0));
+        cases.Add(("left trigger full", 0, 32767, 0));
+        cases.Add(("right trigger full", 0, 0, 32767));
+        var routeRest = RouteReport(Input(0, 0, 0));
+        var routeCases = cases.Select(c => RouteReport(Input(c.Buttons, c.Lt, c.Rt))).ToArray();
+        if (routeRest is not { } rr)
+        {
+            Check(false, "the route's report at rest decodes as an Xbox 360 report");
+            return 1;
+        }
+        Line($"route at rest: {rr.SticksText}, {rr.ButtonsText}");
+
+        // The identity's end of the wire.
+        using var feed = new IdentityFeed(identity.Controller, identity.HmProfile);
+        Line($"identity feed lane {feed.Lane}");
+        var reports = new List<Report>();
+        var report = new byte[identity.Capacity];
+        int reportLength = 0;
+        long frames = 0, undecoded = 0, feedErrors = 0;
+        string? feedError = null;
+        bool Send(ReadOnlySpan<byte> datagram)
+        {
+            long at = Stopwatch.GetTimestamp();
+            frames++;
+            try { feed.Take(datagram); }
+            catch (Exception e)
+            {
+                feedErrors++;
+                feedError ??= $"{e.GetType().Name}: {e.Message}";
+                return true;
+            }
+            int n = identity.ReadFrame(report, out _);
+            if (n > 0) reportLength = n;
+            if (Decode(report, reportLength, at) is { } r) lock (reports) reports.Add(r);
+            else undecoded++;
+            return true;
+        }
+
+        // The model and the pad thread.
+        long sequence = 1;
+        object reading = new PadReading(PadName, PadVendor, PadProduct, sequence,
+            RestLx, RestLy, RestRx, RestRy, 0, 0, 0, 0);
+        void SetReading(uint buttons, short lt, short rt) => Volatile.Write(ref reading,
+            new PadReading(PadName, PadVendor, PadProduct, ++sequence, RestLx, RestLy, RestRx, RestRy, lt, rt, buttons, 0));
+        // The port's lines, kept for the Keep Controller Awake phase.
+        var portLog = new List<string>();
+        int PortLines(string text)
+        {
+            lock (portLog) return portLog.Count(l => l == text);
+        }
+        var port = new EnginePort(s =>
+        {
+            lock (portLog) portLog.Add(s);
+            Line("box: " + s);
+        });
+        port.Presenting(ProfileId);
+        var host = new Host(Path.Combine(dir, "settings.xml"), () => (PadReading)Volatile.Read(ref reading),
+            s => Line("box: " + s), port, Box.Probe.DeliversEveryReport, Send);
+        host.Start();
+        bool stop = false;
+        long passes = 0, served = 0;
+        var pad = new Thread(() =>
+        {
+            while (!Volatile.Read(ref stop))
+            {
+                var r = (PadReading)Volatile.Read(ref reading);
+                if (port.Pass(in r)) served++;
+                passes++;
+                Thread.Sleep(1);
+            }
+        }) { IsBackground = true, Name = "pad" };
+        pad.Start();
+
+        Session? session = null;
+        try
+        {
+            var inbox = new BlockingCollection<string>();
+            session = host.Open(m => { inbox.Add(m); return true; });
+            var sticks = Graph(inbox, 20000);
+            Check(sticks.Count == 2, $"the graph holds both sticks' StickConfigItems ({sticks.Count})");
+            if (sticks.Count == 0) return 1;
+            foreach (var (id, s) in sticks)
+                Line($"stick #{id}: {string.Join(", ", s.Select(kv => kv.Key + " " + kv.Value))}");
+
+            Report Last()
+            {
+                lock (reports) return reports[^1];
+            }
+            int Count()
+            {
+                lock (reports) return reports.Count;
+            }
+            List<Report> Since(int from)
+            {
+                lock (reports) return reports.GetRange(from, reports.Count - from);
+            }
+            void Set(long id, string prop, string value) =>
+                session!.Receive($"{{\"op\":\"set\",\"id\":{id},\"prop\":\"{prop}\",\"value\":{value}}}");
+
+            var waited = Stopwatch.StartNew();
+            while (Count() == 0 && waited.ElapsedMilliseconds < 20000) Thread.Sleep(10);
+            Check(Count() > 0, "the engine serves the slot and its frames reach the identity");
+            if (Count() == 0) return 1;
+            Thread.Sleep(300);
+
+            // The left and right sticks' items, by the item's Index.
+            long leftId = sticks.First(kv => kv.Value.GetValueOrDefault("Index") == "0").Key;
+            long rightId = sticks.First(kv => kv.Value.GetValueOrDefault("Index") == "1").Key;
+            var steady = new Dictionary<string, Report>();
+            // Each phase's values for the left and the right stick, both
+            // axes, or null to leave them. "box" is the left dead zone the
+            // box's saved settings hold, 6.4 percent, with the right at 0.
+            // "restore" writes the original values back, and the page's
+            // session closes right after.
+            var phases = new (string Name, string? Left, string? Right, int HoldMs)[]
+            {
+                ("base", null, null, 1000), ("dz30", "30", "30", 1500), ("dz0", "0", "0", 1500),
+                ("dz30 again", "30", "30", 1500), ("dz0 again", "0", "0", 1500),
+                ("box", "6.4", "0", 1500), ("restore", "orig", "orig", 1500),
+            };
+            foreach (var (name, left, right, hold) in phases)
+            {
+                var before = Last();
+                int from = Count();
+                long setAt = Stopwatch.GetTimestamp(), lastSetAt = setAt;
+                bool firstStick = true;
+                foreach (var (id, value) in new[] { (leftId, left), (rightId, right) })
+                {
+                    if (value == null) continue;
+                    // The right stick's values go out two of the model
+                    // thread's passes after the left's (Host.PassMs), as a
+                    // page sends one value at a time, so a sync carries the
+                    // left's before the right's and the frames show both
+                    // steps.
+                    if (!firstStick) Thread.Sleep(2 * Host.PassMs);
+                    firstStick = false;
+                    foreach (string prop in new[] { "DeadZoneX", "DeadZoneY" })
+                        Set(id, prop, value == "orig" ? sticks[id][prop] : value);
+                    lastSetAt = Stopwatch.GetTimestamp();
+                }
+                if (left == "orig")
+                {
+                    session!.Dispose();
+                    session = null;
+                }
+                Thread.Sleep(hold);
+                var seen = Since(from);
+                var end = seen.Count > 0 ? seen[^1] : before;
+                steady[name] = end;
+                int firstChange = seen.FindIndex(r => r.Sticks != before.Sticks);
+                int firstFinal = seen.FindIndex(r => r.Sticks == end.Sticks);
+                double maxGap = 0;
+                for (int i = 1; i < seen.Count; i++) maxGap = Math.Max(maxGap, Ms(seen[i - 1].At, seen[i].At));
+                // Frames between the first change and the final value carry
+                // what the sets made so far give. From the first frame with
+                // the final value on, every frame carries it.
+                int flaps = firstFinal < 0 ? 0 : seen.Skip(firstFinal).Count(r => r.Sticks != end.Sticks);
+                var onTheWay = firstChange < 0 || firstFinal <= firstChange
+                    ? new List<Report>() : seen.GetRange(firstChange, firstFinal - firstChange);
+                string timing = firstChange < 0 ? "no change" : string.Create(CultureInfo.InvariantCulture,
+                    $"first change {Ms(setAt, seen[firstChange].At):F1} ms and final value "
+                    + $"{Ms(setAt, seen[firstFinal].At):F1} ms after the first set");
+                string steps = onTheWay.Count == 0 ? "" : ", on the way " + string.Join(", ",
+                    onTheWay.GroupBy(r => r.Sticks).Select(g => $"{g.First().SticksText} ({g.Count()} frames)"));
+                Line(string.Create(CultureInfo.InvariantCulture,
+                    $"PHASE {name}: {end.SticksText}, {seen.Count} frames in {hold} ms, longest gap {maxGap:F1} ms, {timing}{steps}, "
+                    + $"{flaps} frames off the final value after it"));
+                // A set whose values the frames already carried changes
+                // nothing to time. The value checks below catch a set that
+                // never arrived.
+                if (left != null && end.Sticks != before.Sticks)
+                {
+                    bool inTime = firstChange >= 0 && Ms(setAt, seen[firstChange].At) <= SetToFrameLimitMs;
+                    Check(inTime, $"{name}: the first set reaches the frames within {SetToFrameLimitMs} ms");
+                    // A final value the left's set already gave arrived
+                    // before the last set, which is in time.
+                    bool finalInTime = firstFinal >= 0 && Ms(lastSetAt, seen[firstFinal].At) <= SetToFrameLimitMs;
+                    Check(finalInTime, $"{name}: the final value reaches the frames within {SetToFrameLimitMs} ms of the last set");
+                }
+                Check(flaps == 0, $"{name}: every frame from the first with the final value on carries it");
+            }
+
+            // A stick at rest inside its dead zone leaves Step 3 centered, 0
+            // on both axes (ApplyPostDeadZone, InputManager.Step3.
+            // UpdateOutputStates.cs 2068-2069, and ApplySingleDeadZone).
+            // PadForge hands a centered X to HIDMaestro as (0 + 32768) / 65535
+            // and a centered Y as (32768 - 0) / 65535
+            // (HMaestroVirtualController.cs 1045-1048), and HIDMaestro writes
+            // min + RoundHalfEven(c x 65535) with c = 1 - v on the report's
+            // inverted Y (WireArith.Linear, WireArith.cs 36-46): X 0, Y -1.
+            const short CenterX = 0, CenterY = -1;
+            var b = steady["base"];
+            var z = steady["dz0"];
+            var big = steady["dz30"];
+            var box = steady["box"];
+            Check(Math.Abs(z.Lx - rr.Lx) <= 1 && Math.Abs(z.Ly - rr.Ly) <= 1 && Math.Abs(z.Rx - rr.Rx) <= 1 && Math.Abs(z.Ry - rr.Ry) <= 1,
+                $"dz0: both sticks within 1 of the route's values ({z.SticksText} against {rr.SticksText})");
+            Check(big.Sticks == (CenterX, CenterY, CenterX, CenterY), $"dz30: both sticks centered ({big.SticksText})");
+            Check(steady["dz30 again"].Sticks == big.Sticks && steady["dz0 again"].Sticks == z.Sticks,
+                $"dz30 again and dz0 again: the values of dz30 and dz0 ({steady["dz30 again"].SticksText}, {steady["dz0 again"].SticksText})");
+            Check(box.Lx == CenterX && box.Ly == CenterY && box.Rx == z.Rx && box.Ry == z.Ry,
+                $"box: the left stick centered, the right as in dz0 ({box.SticksText})");
+            Check(steady["restore"].Sticks == b.Sticks, $"restore: the same values as base ({steady["restore"].SticksText})");
+            bool originalsZero = sticks.Values.All(s => s["DeadZoneX"] == "0" && s["DeadZoneY"] == "0");
+            if (originalsZero)
+                Check(b.Sticks == z.Sticks, "base: the sticks, whose dead zones are 0, read as in dz0");
+            else
+                Line($"base: {b.SticksText}");
+
+            // A fresh session reads the original values back.
+            Thread.Sleep(300);
+            var inbox2 = new BlockingCollection<string>();
+            using (var again = host.Open(m => { inbox2.Add(m); return true; }))
+            {
+                var after = Graph(inbox2, 10000);
+                foreach (var (id, s) in sticks)
+                {
+                    after.TryGetValue(id, out var a);
+                    string got = a == null ? "missing" : $"DeadZoneX {a["DeadZoneX"]} DeadZoneY {a["DeadZoneY"]}";
+                    Check(a != null && a["DeadZoneX"] == s["DeadZoneX"] && a["DeadZoneY"] == s["DeadZoneY"],
+                        $"restore: stick #{id} reads back {got} on a fresh session");
+                }
+            }
+
+            // Keep Controller Awake, which the box's pass does not run
+            // (InputManager.BoxPassRefusal). Switched on in the slot's
+            // mapping set, where the pad page's switch writes it
+            // (PadViewModel.cs 6456-6464 and 7976-7987), the engine stops
+            // serving the slot and sends no frame while the pad thread's
+            // passes go on. The box's reader then sends the route's reading
+            // (Reader.cs 279-304). Switched off, the engine serves the slot
+            // again.
+            const string Refused = "engine: the slot keeps the controller awake, so the route serves the slot";
+            const string Serving = "engine: PadForge's pass serves the slot, profile " + ProfileId + ", lane none";
+            // This project does not reference PadForge.Engine, where
+            // MappingSet is, so the set and its switch are reached by name.
+            var sets = typeof(PadForge.Common.Input.SettingsManager).GetProperty("SlotMappingSets")?.GetValue(null) as Array;
+            object? set = sets?.GetValue(Slot.Index);
+            var keepAwake = set?.GetType().GetProperty("KeepAwakeEnabled");
+            Check(set != null && keepAwake != null, "the slot has a mapping set whose Keep Controller Awake can be switched");
+            if (set != null && keepAwake != null)
+            {
+                int refused = PortLines(Refused), serving = PortLines(Serving);
+                long servedOn = Volatile.Read(ref served);
+                keepAwake.SetValue(set, true);
+                // A pass that read the switch before it flipped may still
+                // send its frame.
+                Thread.Sleep(100);
+                long framesOn = Volatile.Read(ref frames), passesOn = Volatile.Read(ref passes);
+                Thread.Sleep(500);
+                long quietFrames = Volatile.Read(ref frames) - framesOn;
+                long quietPasses = Volatile.Read(ref passes) - passesOn;
+                Line($"PHASE keep awake on: {quietFrames} frames and {quietPasses} passes of the pad thread in 500 ms, "
+                     + $"{Volatile.Read(ref served) - servedOn} served by the engine since the switch");
+                Check(quietPasses > 0 && quietFrames == 0, "keep awake on: the passes go on and the engine sends no frame");
+                Check(PortLines(Refused) == refused + 1, "keep awake on: the port says once that the route serves the slot");
+                keepAwake.SetValue(set, false);
+                long framesOff = Volatile.Read(ref frames);
+                var off = Stopwatch.StartNew();
+                while (Volatile.Read(ref frames) == framesOff && off.ElapsedMilliseconds < 1000) Thread.Sleep(1);
+                double backMs = off.Elapsed.TotalMilliseconds;
+                bool back = Volatile.Read(ref frames) > framesOff;
+                Thread.Sleep(200);
+                Line(string.Create(CultureInfo.InvariantCulture,
+                    $"PHASE keep awake off: {(back ? $"the first frame {backMs:F1} ms after the switch" : "no frame in 1000 ms")}, "
+                    + $"{Volatile.Read(ref frames) - framesOff} frames by 200 ms later"));
+                Check(back, "keep awake off: the engine's frames come back within 1000 ms");
+                Check(PortLines(Serving) == serving + 1, "keep awake off: the port says once that PadForge's pass serves the slot");
+            }
+
+            // The sweep: each control against the route, report only.
+            int same = 0;
+            var different = new List<string>();
+            for (int i = 0; i < cases.Count; i++)
+            {
+                var c = cases[i];
+                var held = Sweep(c.Buttons, c.Lt, c.Rt);
+                Sweep(0, 0, 0);
+                var want = routeCases[i];
+                string engineText = held.ButtonsText;
+                string routeText = want?.ButtonsText ?? "no report";
+                if (want is { } w && w.Buttons == held.Buttons && w.Lt == held.Lt && w.Rt == held.Rt) same++;
+                else different.Add($"{c.Name}: engine {engineText}, route {routeText}");
+            }
+            Line($"SWEEP {same} of {cases.Count} controls give the route's buttons and triggers");
+            foreach (string d in different) Line("SWEEP differs, " + d);
+
+            Report Sweep(uint buttons, short lt, short rt)
+            {
+                var before = Last();
+                int from = Count();
+                SetReading(buttons, lt, rt);
+                var w = Stopwatch.StartNew();
+                while (w.ElapsedMilliseconds < 120)
+                {
+                    var seen = Since(from);
+                    if (seen.Exists(r => r.Buttons != before.Buttons || r.Lt != before.Lt || r.Rt != before.Rt)) break;
+                    Thread.Sleep(2);
+                }
+                Thread.Sleep(40);
+                return Last();
+            }
+        }
+        finally
+        {
+            session?.Dispose();
+            Volatile.Write(ref stop, true);
+            pad.Join(2000);
+            host.Stop();
+        }
+
+        Line($"pad thread: {passes} passes, {served} served by the engine. Engine frames {frames}, "
+             + $"{undecoded} not an Xbox 360 report. Identity feed: {feed.Taken} taken, {feed.OtherProfile} for another profile, "
+             + $"{feed.Malformed} malformed, {feedErrors} failed{(feedError != null ? " (" + feedError + ")" : "")}");
+        Check(feed.OtherProfile == 0 && feed.Malformed == 0 && feedErrors == 0 && undecoded == 0,
+            "every frame reached the identity's controller and decoded");
+        Line($"GC: {GC.CollectionCount(0)} gen0, {GC.CollectionCount(1)} gen1, {GC.CollectionCount(2)} gen2, "
+             + string.Create(CultureInfo.InvariantCulture, $"paused {GC.GetTotalPauseDuration().TotalMilliseconds:F1} ms"));
+        Line(failed == 0 ? "RESULT pass" : $"RESULT {failed} failed");
+        return failed == 0 ? 0 : 1;
+    }
+
+    /// <summary>Waits for a graph on the session and returns its
+    /// StickConfigItems by id, each member as its JSON text, as
+    /// dzcheck_box.py's sticks_in finds them.</summary>
+    static Dictionary<long, Dictionary<string, string>> Graph(BlockingCollection<string> inbox, int timeoutMs)
+    {
+        var found = new Dictionary<long, Dictionary<string, string>>();
+        var w = Stopwatch.StartNew();
+        while (w.ElapsedMilliseconds < timeoutMs)
+        {
+            if (!inbox.TryTake(out var m, 100)) continue;
+            using var doc = JsonDocument.Parse(m);
+            if (!doc.RootElement.TryGetProperty("op", out var op) || op.GetString() != "graph") continue;
+            Walk(doc.RootElement.GetProperty("root"), found);
+            return found;
+        }
+        return found;
+    }
+
+    static void Walk(JsonElement e, Dictionary<long, Dictionary<string, string>> found)
+    {
+        if (e.ValueKind == JsonValueKind.Object)
+        {
+            if (e.TryGetProperty("$type", out var t) && t.ValueKind == JsonValueKind.String && t.GetString() == "StickConfigItem"
+                && e.TryGetProperty("$id", out var id))
+            {
+                var members = new Dictionary<string, string>();
+                foreach (var p in e.EnumerateObject())
+                    if (p.Value.ValueKind is not (JsonValueKind.Object or JsonValueKind.Array)) members[p.Name] = p.Value.GetRawText();
+                found[id.GetInt64()] = members;
+            }
+            foreach (var p in e.EnumerateObject()) Walk(p.Value, found);
+        }
+        else if (e.ValueKind == JsonValueKind.Array)
+            foreach (var v in e.EnumerateArray()) Walk(v, found);
+    }
+
+    /// <summary>Every public field of HMGamepadState set to a value unlike
+    /// its default, written as a state frame, read back and compared, and
+    /// the wire's field list compared with the struct's.</summary>
+    static void WireRoundTrip(Action<string> line, Action<bool, string> check)
+    {
+        var fields = typeof(HMGamepadState).GetFields(BindingFlags.Public | BindingFlags.Instance);
+        var names = fields.Select(f => f.Name).OrderBy(n => n, StringComparer.Ordinal).ToArray();
+        var listed = EngineWire.StateFields.OrderBy(n => n, StringComparer.Ordinal).ToArray();
+        check(names.SequenceEqual(listed),
+            $"the wire lists HMGamepadState's {names.Length} public fields ({EngineWire.StateFields.Length} listed)");
+
+        object boxed = default(HMGamepadState);
+        int k = 0;
+        foreach (var f in fields)
+        {
+            k++;
+            object v = f.FieldType switch
+            {
+                var t when t == typeof(Dictionary<HMAxis, float>) => new Dictionary<HMAxis, float>
+                    { [HMAxis.X] = 0.25f, [HMAxis.Y] = -0.5f, [HMAxis.Rx] = 1f },
+                var t when t == typeof(HMButton) => (HMButton)0x80000101u,
+                var t when t == typeof(HMHat) => (HMHat)3,
+                var t when t == typeof(float?) => (float?)(k + 0.5f),
+                var t when t == typeof(int?) => (int?)(1000 + k),
+                var t when t == typeof(ushort?) => (ushort?)(2000 + k),
+                var t when t == typeof(bool) => true,
+                var t when t == typeof(ushort) => (ushort)(3000 + k),
+                var t when t == typeof(byte) => (byte)(100 + k),
+                var t when t == typeof(float) => k + 0.25f,
+                var t when t == typeof(short) => (short)(-100 * k),
+                var t when t == typeof(uint) => 0xdead0000u + (uint)k,
+                var t => throw new NotSupportedException($"HMGamepadState.{f.Name} is a {t.Name}, which the check has no value for"),
+            };
+            f.SetValue(boxed, v);
+        }
+        var s = (HMGamepadState)boxed;
+        var buffer = new byte[EngineWire.MaxSize];
+        int n = EngineWire.WriteState(buffer, Encoding.UTF8.GetBytes(ProfileId), in s);
+        var back = default(HMGamepadState);
+        bool read = n > 0 && EngineWire.TryRead(buffer.AsSpan(0, n), out byte kind, out var tag, out var body)
+            && kind == EngineWire.State && Encoding.UTF8.GetString(tag) == ProfileId
+            && EngineWire.TryReadState(body, ref back, new Dictionary<HMAxis, float>());
+        var wrong = new List<string>();
+        object backBoxed = back;
+        foreach (var f in fields)
+        {
+            object? a = f.GetValue(boxed), b = f.GetValue(backBoxed);
+            bool equal = a is Dictionary<HMAxis, float> da && b is Dictionary<HMAxis, float> db
+                ? da.Count == db.Count && da.All(kv => db.TryGetValue(kv.Key, out float x) && x == kv.Value)
+                : Equals(a, b);
+            if (!equal) wrong.Add(f.Name);
+        }
+        line($"wire: a state frame of {n} bytes");
+        check(read && wrong.Count == 0,
+            $"the wire carries every field of a state ({(read ? "read" : "not read")}, {wrong.Count} differ{(wrong.Count > 0 ? ": " + string.Join(", ", wrong) : "")})");
+    }
+}
