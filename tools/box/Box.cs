@@ -657,6 +657,19 @@ sealed class Box
                 ["since"] = Math.Floor(s.Since),
                 ["event"] = s.LastEvent,
             },
+            // The process's garbage collections since it started, and the
+            // time they paused its managed threads, the reader's among them,
+            // so a dip in the polling rate can be set against them. Each
+            // count includes the collections of the older generations, as
+            // GC.CollectionCount gives them. A collection changes the status,
+            // so a page gets the new values within one tick of its live loop.
+            ["gc"] = new JsonObject
+            {
+                ["pauseMs"] = Math.Round(GC.GetTotalPauseDuration().TotalMilliseconds, 1),
+                ["gen0"] = GC.CollectionCount(0),
+                ["gen1"] = GC.CollectionCount(1),
+                ["gen2"] = GC.CollectionCount(2),
+            },
         }.ToJsonString();
     }
 
