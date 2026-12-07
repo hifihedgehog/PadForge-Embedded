@@ -78,8 +78,11 @@
     <PackageReference Include="ModelContextProtocol.Core" Version="2.4.0" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Under its own alias as well, so the box's HMContext
+         (shims/BoundaryHidMaestro.cs) can name the real one it keeps. -->
     <Reference Include="HIDMaestro.Core">
       <HintPath>$(HMCoreDll)</HintPath>
+      <Aliases>global,hmcore</Aliases>
     </Reference>
     <Reference Include="PadForge.Engine">
       <HintPath>$(PfEngineDll)</HintPath>

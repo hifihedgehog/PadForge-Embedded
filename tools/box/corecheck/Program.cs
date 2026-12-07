@@ -6,7 +6,12 @@
 // Add a Controller's create for the first pad (MainWindow.xaml.cs 6264-6281),
 // and prints the pad's row, the slot, and every mapping the slot's PadSetting
 // holds. It passes when the slot's PadSetting, its mapping set and the pad
-// page's grid all read Share as the same input two seconds later.
+// page's grid all read Share as the same input two seconds later, and when
+// PadForge's Step 5 presents the slot's controller through the box's port
+// (model/shims/BoundaryHidMaestro.cs): a stand-in for the gadget bridge
+// imports it and reads its device descriptor, two profile changes each plug
+// the old device out and the new one in, and a second Xbox slot is refused
+// by the full port.
 //
 // Every exception thrown, caught or not, is printed once for each type and
 // first PadForge frame. Every native library PadForge's assemblies ask for
@@ -20,9 +25,12 @@
 // display, so the check runs with SDL_VIDEO_DRIVER=dummy in its environment.
 // .NET's Environment.SetEnvironmentVariable does not reach native code on
 // Linux, so it goes on the command line.
+using System.Buffers.Binary;
 using System.Diagnostics;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows.Threading;
 using PadForge.Common.Input;
 using PadForge.Engine;
@@ -42,7 +50,14 @@ static class CoreCheck
     /// unresolved, so a call into it fails loudly.</summary>
     static readonly string[] s_standIns = { "user32.dll", "kernel32.dll", "winmm.dll",
         "setupapi.dll", "hid.dll", "cfgmgr32.dll", "winscard.dll" };
+    /// <summary>The Windows libraries whose calls from HIDMaestro.Core the
+    /// stand-in library answers, as BoxBridge maps them (Native.cs,
+    /// WinShim).</summary>
+    static readonly string[] s_hmStandIns = { "kernel32.dll", "advapi32.dll", "cfgmgr32.dll" };
     [ThreadStatic] static bool t_noting;
+    /// <summary>HIDMaestro's ports-full refusals seen, thrown or
+    /// caught.</summary>
+    static int s_portsFull;
 
     static int Main(string[] args)
     {
@@ -59,7 +74,11 @@ static class CoreCheck
         string settingsFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "PadForge.xml");
         if (!keep && File.Exists(settingsFile)) File.Delete(settingsFile);
 
-        AppDomain.CurrentDomain.FirstChanceException += (_, e) => Note(e.Exception);
+        AppDomain.CurrentDomain.FirstChanceException += (_, e) =>
+        {
+            if (e.Exception is HIDMaestro.HMResourceInUseException) Interlocked.Increment(ref s_portsFull);
+            Note(e.Exception);
+        };
         // After an assembly's own resolver and .NET's search find nothing, so
         // PadForge keeps the one resolver .NET allows its assembly
         // (OpenVrConsumerService.cs 356-361).
@@ -85,6 +104,10 @@ static class CoreCheck
         Dispatcher.UnhandledReport = e => Console.WriteLine("DISPATCHER " + e.GetType().FullName + ": " + e.Message);
         System.Windows.Application.MakeCurrent();
         PadForge.App.CaptureStartupUICulture();
+
+        var gadget = new CheckGadget();
+        BoxModel.BoxPorts.Gadget = gadget;
+        BoxModel.BoxPorts.SocketDirectory = AppContext.BaseDirectory;
 
         var host = new PadForge.MainWindowServices();
         if (!Step("MainWindow's services", host.Create)) return Finish(1);
@@ -179,7 +202,43 @@ static class CoreCheck
             verdict = !agree ? 4 : fileShare.Length > 0 ? 0 : 3;
         }
         if (n == 0) Console.WriteLine("RESULT the pad has no setting for any slot");
-        return Finish(verdict, input);
+        int presented = CheckStep5(host, vm, dispatcher, wake, gadget, slot, guid);
+        return Finish(verdict != 0 ? verdict : presented, input);
+    }
+
+    /// <summary>PadForge's Step 5 on the box's port. The slot's controller
+    /// is plugged in and imported, each of two profile changes plugs the old
+    /// device out and the new one in, and a second Xbox slot for the same pad
+    /// is refused by HIDMaestro's ports-full exception, since the box has
+    /// one port. Returns 0 when all of it holds, else 5.</summary>
+    static int CheckStep5(PadForge.MainWindowServices host, MainViewModel vm, Dispatcher dispatcher, AutoResetEvent wake,
+        CheckGadget gadget, int slot, Guid guid)
+    {
+        Pump(dispatcher, wake, TimeSpan.FromSeconds(10), () => gadget.Descriptors >= 1);
+        Console.WriteLine("STEP5 first " + gadget.Summary() + " profile " + vm.Pads[slot].ProfileId + " at " + Now());
+        if (gadget.Imports < 1 || gadget.Descriptors < 1)
+        {
+            Console.WriteLine("RESULT step 5 presented nothing on the port");
+            return 5;
+        }
+        foreach (string id in new[] { "xbox-360-wired", "xbox-series-xs" })
+        {
+            int plugs = gadget.Plugs, unplugs = gadget.Unplugs, descriptors = gadget.Descriptors;
+            vm.Pads[slot].ProfileId = id;
+            Pump(dispatcher, wake, TimeSpan.FromSeconds(20), () => gadget.Descriptors > descriptors);
+            bool ok = gadget.Unplugs == unplugs + 1 && gadget.Plugs == plugs + 1 && gadget.Descriptors == descriptors + 1
+                && gadget.LastProfile == id && gadget.Events.EndsWith("UP", StringComparison.Ordinal);
+            Console.WriteLine("STEP5 change to " + id + " " + gadget.Summary() + (ok ? "" : " WRONG") + " at " + Now());
+            if (!ok) return 5;
+        }
+        int before = gadget.Plugs, refusals = Volatile.Read(ref s_portsFull);
+        if (!Step("Add a second Xbox controller", () => host.CreateController(VirtualControllerType.Xbox, guid))) return 5;
+        Pump(dispatcher, wake, TimeSpan.FromSeconds(8), () => Volatile.Read(ref s_portsFull) > refusals);
+        Pump(dispatcher, wake, TimeSpan.FromSeconds(2));
+        bool refused = Volatile.Read(ref s_portsFull) > refusals && gadget.Plugs == before;
+        Console.WriteLine("STEP5 second slot " + gadget.Summary() + " ports-full refusals " + (Volatile.Read(ref s_portsFull) - refusals)
+            + (refused ? "" : " WRONG") + " at " + Now());
+        return refused ? 0 : 5;
     }
 
     /// <summary>The slot's mapping set (its Base rows with their first
@@ -246,7 +305,7 @@ static class CoreCheck
 
     /// <summary>Unix time in seconds to the millisecond, the clock the pad
     /// fixture prints, so the two logs line up.</summary>
-    static string Now() => (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0)
+    internal static string Now() => (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0)
         .ToString("F3", System.Globalization.CultureInfo.InvariantCulture);
 
     static bool Step(string name, Action action)
@@ -299,6 +358,9 @@ static class CoreCheck
         if (s_winshim != null && (asker == typeof(MainViewModel).Assembly || asker == typeof(SdlDiagLog).Assembly)
             && Array.Exists(s_standIns, n => n.Equals(library, StringComparison.OrdinalIgnoreCase)))
             return NativeLibrary.Load(s_winshim);
+        if (s_winshim != null && asker == typeof(HIDMaestro.HMController).Assembly
+            && Array.Exists(s_hmStandIns, n => n.Equals(library, StringComparison.OrdinalIgnoreCase)))
+            return NativeLibrary.Load(s_winshim);
         lock (s_missing)
             if (s_missing.Add(library + " <- " + asker.GetName().Name))
                 Console.WriteLine("NATIVE missing " + library + " asked by " + asker.GetName().Name);
@@ -340,6 +402,131 @@ static class CoreCheck
         finally
         {
             t_noting = false;
+        }
+    }
+}
+
+/// <summary>The check's stand-in for the gadget bridge
+/// (tools/usb-gadget/usbip-gadget.c), on one port. On a plug it connects to
+/// the device's socket, imports bus id 1-1 and reads the device descriptor,
+/// as the bridge does before it takes the board's USB controller
+/// (import_device and read_descriptors, usbip-gadget.c 456-497 and 555-569),
+/// then holds the connection until the box ends it.</summary>
+sealed class CheckGadget : BoxModel.IBoxGadget
+{
+    readonly object _lock = new();
+    readonly StringBuilder _events = new();
+    public int Plugs, Unplugs, Imports, Descriptors;
+    public string LastProfile;
+
+    public int Ports => 1;
+
+    /// <summary>P for each plug and U for each unplug, in order.</summary>
+    public string Events
+    {
+        get { lock (_lock) return _events.ToString(); }
+    }
+
+    public void Plug(int port, string socketPath, BoxModel.BoxDeviceInfo device)
+    {
+        lock (_lock)
+        {
+            _events.Append('P');
+            LastProfile = device.ProfileId;
+        }
+        Interlocked.Increment(ref Plugs);
+        Console.WriteLine("PLUG port " + port + " " + device + " at " + CoreCheck.Now());
+        new Thread(() => Import(port, socketPath)) { IsBackground = true, Name = "check-gadget" }.Start();
+    }
+
+    public void Unplug(int port)
+    {
+        lock (_lock) _events.Append('U');
+        Interlocked.Increment(ref Unplugs);
+        Console.WriteLine("UNPLUG port " + port + " at " + CoreCheck.Now());
+    }
+
+    public string Summary() => "plugs " + Plugs + " unplugs " + Unplugs + " imports " + Imports
+        + " descriptors " + Descriptors + " events " + Events;
+
+    void Import(int port, string path)
+    {
+        var clock = Stopwatch.StartNew();
+        try
+        {
+            using var s = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+            s.Connect(new UnixDomainSocketEndPoint(path));
+            // OP_REQ_IMPORT for bus id 1-1 (usbip-gadget.c 474-481).
+            var req = new byte[8 + 32];
+            BinaryPrimitives.WriteUInt16BigEndian(req, 0x0111);
+            BinaryPrimitives.WriteUInt16BigEndian(req.AsSpan(2), 0x8003);
+            Encoding.ASCII.GetBytes("1-1").CopyTo(req, 8);
+            Send(s, req);
+            var rep = new byte[8 + 312];
+            Read(s, rep.AsSpan(0, 8));
+            ushort code = BinaryPrimitives.ReadUInt16BigEndian(rep.AsSpan(2));
+            uint status = BinaryPrimitives.ReadUInt32BigEndian(rep.AsSpan(4));
+            if (code != 0x0003 || status != 0)
+            {
+                Console.WriteLine("IMPORT port " + port + " refused: code " + code.ToString("x4") + ", status " + status);
+                return;
+            }
+            Read(s, rep.AsSpan(8));
+            var d = rep.AsSpan(8);
+            uint devid = BinaryPrimitives.ReadUInt32BigEndian(d[288..]) << 16 | (BinaryPrimitives.ReadUInt32BigEndian(d[292..]) & 0xffff);
+            Interlocked.Increment(ref Imports);
+            Console.WriteLine("IMPORT port " + port + " bus id " + Encoding.ASCII.GetString(d.Slice(256, 32)).TrimEnd((char)0) + " "
+                + BinaryPrimitives.ReadUInt16BigEndian(d[300..]).ToString("x4") + ":" + BinaryPrimitives.ReadUInt16BigEndian(d[302..]).ToString("x4")
+                + " speed " + BinaryPrimitives.ReadUInt32BigEndian(d[296..]) + " at " + CoreCheck.Now());
+            // GET_DESCRIPTOR for the device descriptor, read_descriptors's
+            // first transfer: a CMD_SUBMIT on endpoint 0, laid out as
+            // submit lays it out (usbip-gadget.c 248-296).
+            var h = new byte[48];
+            BinaryPrimitives.WriteUInt32BigEndian(h, 1);
+            BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(4), 1);
+            BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(8), devid);
+            BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(12), 1);
+            BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(16), 0);
+            BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(20), 0x200);
+            BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(24), 18);
+            BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(28), 0);
+            BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(32), 0xffffffff);
+            BinaryPrimitives.WriteUInt32BigEndian(h.AsSpan(36), 0);
+            new byte[] { 0x80, 0x06, 0x00, 0x01, 0x00, 0x00, 0x12, 0x00 }.CopyTo(h, 40);
+            Send(s, h);
+            Read(s, h);
+            uint command = BinaryPrimitives.ReadUInt32BigEndian(h);
+            int st = (int)BinaryPrimitives.ReadUInt32BigEndian(h.AsSpan(20));
+            int actual = (int)BinaryPrimitives.ReadUInt32BigEndian(h.AsSpan(24));
+            var desc = new byte[Math.Clamp(actual, 0, 4096)];
+            Read(s, desc);
+            if (command == 3 && st == 0 && actual == 18 && desc[1] == 1) Interlocked.Increment(ref Descriptors);
+            Console.WriteLine("DESCRIPTOR port " + port + " command " + command + " status " + st + " length " + actual
+                + (desc.Length >= 12 ? " type " + desc[1] + " " + BinaryPrimitives.ReadUInt16LittleEndian(desc.AsSpan(8)).ToString("x4") + ":"
+                    + BinaryPrimitives.ReadUInt16LittleEndian(desc.AsSpan(10)).ToString("x4") : "") + " at " + CoreCheck.Now());
+            var hold = new byte[512];
+            while (s.Receive(hold) > 0) { }
+            Console.WriteLine("GADGET port " + port + " connection ended after " + clock.Elapsed.TotalSeconds.ToString("F1") + " s at " + CoreCheck.Now());
+        }
+        catch (Exception e)
+        {
+            Console.WriteLine("GADGET port " + port + " " + e.GetType().Name + ": " + e.Message + " after "
+                + clock.Elapsed.TotalSeconds.ToString("F1") + " s at " + CoreCheck.Now());
+        }
+    }
+
+    static void Send(Socket s, ReadOnlySpan<byte> b)
+    {
+        while (b.Length > 0) b = b[s.Send(b)..];
+    }
+
+    static void Read(Socket s, Span<byte> b)
+    {
+        while (b.Length > 0)
+        {
+            int n = s.Receive(b);
+            if (n <= 0) throw new SocketException((int)SocketError.ConnectionReset);
+            b = b[n..];
         }
     }
 }

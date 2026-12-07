@@ -23,6 +23,9 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="BoxBridge" />
+    <!-- The box's HIDMaestro context (model/shims/BoundaryHidMaestro.cs)
+         builds controllers from HIDMaestro's own USB/IP parts. -->
+    <InternalsVisibleTo Include="BoxModel" />
   </ItemGroup>
   <ItemGroup>
     <HMProfileJson Include="..\..\profiles\**\*.json"

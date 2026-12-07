@@ -1,0 +1,736 @@
+extern alias hmcore;
+
+// HIDMaestro's context, at the box's edge. PadForge's Step 5 makes its
+// virtual controllers through HMContext (InputManager.Step5.VirtualDevices.cs
+// 2766-2843, HMaestroVirtualController.cs 543, KeyboardMouseVirtualController.cs
+// 296). On Windows a USB/IP controller is HIDMaestro's own emulated USB device,
+// served by its USB/IP server and imported by usbip-win2's host controller,
+// which plugs it into Windows (UsbipBackend.CreateDevice). On the box the
+// device is the same HIDMaestro device, served to the gadget bridge
+// (tools/usb-gadget/usbip-gadget.c), which plays the host controller's part
+// and plugs it into the computer at the other end of the cable through Raw
+// Gadget. So the box's context runs HIDMaestro's create in HIDMaestro's order
+// and leaves out what acts on the Windows machine the device would be plugged
+// into: the driver install, the owner and registry records, the GameInput and
+// joy.cpl entries, the XInput and start waits, and the friendly names. That
+// machine here is another computer, which sees a USB device as it sees a real
+// pad's. The profiles stay a real USB/IP context's, which reads them and
+// touches nothing machine-wide (HMaestroContexts.cs 18-22). Only the members
+// PadForge's code calls are declared.
+using System.IO;
+using System.Net.Sockets;
+using System.Runtime.CompilerServices;
+using BoxModel;
+using HIDMaestro.Internal;
+using HIDMaestro.Internal.Usbip;
+using RealContext = hmcore::HIDMaestro.HMContext;
+
+namespace HIDMaestro
+{
+    internal sealed class HMContext : IDisposable
+    {
+        private readonly RealContext _inner;
+        private readonly object _lock = new();
+        private readonly Dictionary<int, HMController> _controllers = new();
+        // Slots a create in flight has taken (HMContext.cs 55-57).
+        private readonly HashSet<int> _pendingSlots = new();
+        private bool _disposed;
+
+        /// <summary>HMContext(HMBackend) (HMContext.cs 95-99): the backend's
+        /// range check and the backend kept for the creates. The profiles
+        /// come from a real context on the USB/IP backend, whose constructor
+        /// stages no driver and takes no owner claim (HMContext.cs 115-147).
+        /// Its warm-up of Windows' GameInput service (153-160) fails on the
+        /// box and catches the failure.</summary>
+        public HMContext(HMBackend backend)
+        {
+            if (backend is not (HMBackend.Auto or HMBackend.Umdf2 or HMBackend.Usbip))
+                throw new ArgumentOutOfRangeException(nameof(backend));
+            Backend = backend;
+            _inner = new RealContext(HMBackend.Usbip);
+        }
+
+        public HMBackend Backend { get; }
+
+        /// <summary>The box presents every device in its USB/IP form, through
+        /// its USB device port.</summary>
+        public static HMBackend MachineBackend => HMBackend.Usbip;
+
+        /// <summary>True while the box's USB device port is set up, as
+        /// HIDMaestro's answer is true while usbip-win2's host controller is
+        /// installed (HMContext.cs 292-294).</summary>
+        public static bool IsUsbipBackendAvailable => BoxPorts.Gadget != null;
+
+        /// <summary>HIDMaestro's sweep removes the controllers of programs
+        /// that ended without removing theirs. A device the box presents
+        /// lives only as long as its import, which ends with this process,
+        /// and the gadget bridge ends with the import, so no ended program
+        /// leaves one behind.</summary>
+        public static void RemoveAllVirtualControllers(bool preserveInstall)
+        {
+        }
+
+        public IReadOnlyList<HMProfile> AllProfiles => _inner.AllProfiles;
+
+        public HMProfile GetProfile(string id) => _inner.GetProfile(id);
+
+        public IReadOnlyList<HMProfileLoadIssue> ProfileLoadIssues => _inner.ProfileLoadIssues;
+
+        public int LoadProfilesFromDirectory(string profilesDir) => _inner.LoadProfilesFromDirectory(profilesDir);
+
+        public int LoadDefaultProfiles() => _inner.LoadDefaultProfiles();
+
+        /// <summary>HMContext.InstallDriver on the USB/IP backend installs
+        /// the host controller and throws when this build carries none
+        /// (HMContext.cs 363-372 and 390-405). The box's host controller is its USB
+        /// device port, which the program that runs the box sets up.</summary>
+        public void InstallDriver()
+        {
+            ThrowIfDisposed();
+            if (BoxPorts.Gadget == null) throw new InvalidOperationException(BoxPorts.NoPortMessage);
+        }
+
+        /// <summary>HMContext.CreateController(profile, identityKey), which
+        /// runs the three-argument create on HMBackend.Auto (HMContext.cs
+        /// 791-792 and 817-836): the profile's checks, then the lowest slot
+        /// free in this context.</summary>
+        public HMController CreateController(HMProfile profile, string identityKey)
+        {
+            if (profile == null) throw new ArgumentNullException(nameof(profile));
+            // ThrowIfNotDeployable (HMContext.cs 230-235).
+            if (!profile.IsDeployable)
+                throw new HMProfileException(profile.Id, profile.Inner.SourceFile, "$.descriptor",
+                    "the profile has no HID descriptor and cannot be deployed.");
+            ThrowIfDisposed();
+            int slot;
+            lock (_lock)
+            {
+                slot = 0;
+                while (_controllers.ContainsKey(slot) || _pendingSlots.Contains(slot)) slot++;
+                _pendingSlots.Add(slot);
+            }
+            try { return CreateAtSlot(slot, profile, identityKey, HMBackend.Auto); }
+            finally { lock (_lock) _pendingSlots.Remove(slot); }
+        }
+
+        /// <summary>HMContext.CreateAtSlot (HMContext.cs 841-911): every
+        /// refusal before anything is taken.</summary>
+        private HMController CreateAtSlot(int slot, HMProfile profile, string identityKey, HMBackend backend)
+        {
+            try
+            {
+                profile.Inner.ValidateAtLoad();
+                profile.Inner.ResolveForCreate();
+            }
+            catch (Exception e) when (ProfileDefects.IsDefect(e))
+            {
+                throw ProfileDefects.ToProfileException(profile.Inner, e);
+            }
+            // ResolveFor (HMContext.cs 220-228), the selection's steps 1 to 4.
+            // Its step 5 asks this build for usbip-win2's payload
+            // (BackendSelection.ThrowIfMachineRefuses), which the box has no
+            // use for. A create the box cannot serve is one named for the
+            // UMDF2 driver.
+            var requested = BackendSelection.Requested(backend, Backend);
+            var resolved = BackendSelection.ForProfile(profile.Inner, requested, () => MachineBackend);
+            if (resolved != HMBackend.Usbip)
+                throw new HMBackendNotSupportedException(profile.Id, resolved,
+                    "the box has no UMDF2 driver. It presents every device in its USB/IP form, through its USB device port.");
+            var presented = profile;
+            try
+            {
+                if (profile.Inner.PresentsBluetoothHid)
+                    presented = new HMProfile(profile.Inner.BluetoothHidForm());
+                else if (GipFunction.Applies(profile.Inner))
+                    presented = new HMProfile(GipFunction.FormOf(profile.Inner));
+                _ = UsbPresentation.Resolve(presented.Inner);
+            }
+            catch (Exception e) when (e is not HMBackendNotSupportedException && ProfileDefects.IsDefect(e))
+            {
+                throw ProfileDefects.ToProfileException(profile.Inner, e);
+            }
+            BoxPorts.ThrowIfBoxRefuses(profile, presented);
+            // SessionSweepOnce (HMContext.cs 894) clears what ended programs
+            // left, and the box keeps nothing past its process. The create
+            // gate (896-910) keeps the exit's cleanup of the owner record
+            // away from a create in flight, and the box writes no owner
+            // record. The gate's read side lets creates run at once, and the
+            // port's lease keeps two of them off one port (PortDevice.Take).
+            return CreateOnPort(slot, profile, presented, identityKey);
+        }
+
+        /// <summary>HMContext.CreateUnderLease and CreateUsbipController
+        /// (HMContext.cs 923-1023 and 1031-1107), with UsbipBackend.CreateDevice
+        /// (UsbipBackend.cs 30-98) inside, on one of the box's ports.
+        /// CreateUsbipController first sets up Windows' GameInput service,
+        /// its table and the joy.cpl name (PrepareUsbipController), which the
+        /// box leaves out.</summary>
+        private HMController CreateOnPort(int slot, HMProfile profile, HMProfile presented, string identityKey)
+        {
+            var gadget = BoxPorts.Gadget ?? throw new InvalidOperationException(BoxPorts.NoPortMessage);
+            var port = PortDevice.Take(this, slot, identityKey, gadget.Ports);
+            UsbipBackendHandle handle = null;
+            try
+            {
+                var server = BoxServer.Instance;
+                var device = new UsbipEmulatedDevice(presented.Inner, port.Index,
+                    DeviceIdentity.ForKey(BoxPorts.QualifiedKey(identityKey, port.Index), port.Index));
+                port.Device = device;
+                bool registered = false;
+                try
+                {
+                    server.Register(device);
+                    registered = true;
+                    // The attach: the box's port imports the device as
+                    // usbip-win2 imports it in VhciClient.Attach, which
+                    // returns once the import's handshake is done.
+                    port.Serve(server);
+                    port.Plug(gadget, new BoxDeviceInfo(profile.Id,
+                        ReferenceEquals(presented, profile) ? null : presented.Inner.Id,
+                        device.Presentation.Kind.ToString(), device.Descriptors.VendorId, device.Descriptors.ProductId,
+                        device.Descriptors.Speed == UsbipProtocol.SpeedHigh, device.BusId));
+                    port.AwaitImport();
+                    handle = new UsbipBackendHandle(server, device);
+                }
+                catch
+                {
+                    // CreateDevice's catch: the import ends, then the device.
+                    if (registered)
+                    {
+                        port.EndImport();
+                        server.Unregister(device);
+                    }
+                    device.Dispose();
+                    throw;
+                }
+                var controller = BoxServer.NewController(_inner, port.Index, profile, null, handle,
+                    identityKey, presented);
+                try
+                {
+                    controller.StartProtocol();
+                }
+                catch
+                {
+                    try { controller.StopThreads(); } catch { }
+                    throw;
+                }
+                port.Controller = controller;
+                lock (_lock) _controllers[slot] = controller;
+                port.Watch();
+                return controller;
+            }
+            catch
+            {
+                try { handle?.Dispose(); } catch { }
+                try { SharedMemoryIO.DestroyController(port.Index); } catch { }
+                port.Detach();
+                throw;
+            }
+        }
+
+        /// <summary>HMContext.FinalizeNames sets Windows' names for the
+        /// controllers' device nodes (HMContext.cs 1210-1251). The box's
+        /// devices are named by the computer they plug into, from their USB
+        /// strings.</summary>
+        public void FinalizeNames() => ThrowIfDisposed();
+
+        /// <summary>HMContext.Dispose (HMContext.cs 1393-1426): the live
+        /// controllers go, then their ports. PadForge disposes its context
+        /// only once the creates running in it have ended
+        /// (InputManager.Step5.VirtualDevices.cs 4359-4366), so no create is
+        /// in flight here.</summary>
+        public void Dispose()
+        {
+            if (_disposed) return;
+            _disposed = true;
+            HMController[] toDispose;
+            lock (_lock)
+            {
+                toDispose = _controllers.Values.ToArray();
+                _controllers.Clear();
+            }
+            foreach (var c in toDispose)
+            {
+                try { c.Dispose(); } catch { }
+            }
+            PortDevice.DetachOwnedBy(this);
+            _inner.Dispose();
+        }
+
+        internal void Forget(int slot, HMController controller)
+        {
+            lock (_lock)
+                if (_controllers.TryGetValue(slot, out var c) && ReferenceEquals(c, controller)) _controllers.Remove(slot);
+        }
+
+        private void ThrowIfDisposed()
+        {
+            if (_disposed) throw new ObjectDisposedException(nameof(HMContext));
+        }
+    }
+
+    /// <summary>The box's USB/IP server, made once per process as
+    /// UsbipServer.GetOrStart makes HIDMaestro's (UsbipServer.cs 64-76),
+    /// without the owner record's port that GetOrStart writes. Its
+    /// constructor opens HIDMaestro's loopback listener as on Windows
+    /// (UsbipServer.cs 80-133). An import there must come from Windows' host
+    /// controller (IsHostController, 251-262), whose owner lookup answers -1
+    /// on the box (TcpConnectionOwner.cs 48-61), so that listener imports
+    /// nothing. The box's imports come in on its ports' Unix sockets
+    /// (PortDevice.Serve). HIDMaestro's private members that its import uses
+    /// are reached by name.</summary>
+    internal static class BoxServer
+    {
+        private static readonly Lazy<UsbipServer> s_instance = new(NewServer);
+
+        public static UsbipServer Instance => s_instance.Value;
+
+        [UnsafeAccessor(UnsafeAccessorKind.Constructor)]
+        private static extern UsbipServer NewServer();
+
+        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "Find")]
+        public static extern UsbipEmulatedDevice Find(UsbipServer server, string busid);
+
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_handshakes")]
+        public static extern ref int Handshakes(UsbipServer server);
+
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_connections")]
+        public static extern ref List<UsbipServer.Connection> Connections(UsbipServer server);
+
+        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "ReadExactly")]
+        public static extern void ReadExactly(UsbipServer.Connection c, Span<byte> dst);
+
+        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "Send")]
+        public static extern void Send(UsbipServer.Connection c, ReadOnlySpan<byte> data);
+
+        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "SendDevlist")]
+        public static extern void SendDevlist(UsbipServer.Connection c);
+
+        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "WriteDeviceBlock")]
+        public static extern void WriteDeviceBlock(UsbipServer.Connection c, Span<byte> b, UsbipEmulatedDevice device);
+
+        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "LeaveHandshake")]
+        public static extern bool LeaveHandshake(UsbipServer.Connection c);
+
+        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "CommandLoop")]
+        public static extern void CommandLoop(UsbipServer.Connection c, UsbipEmulatedDevice device);
+
+        [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_device")]
+        public static extern ref UsbipEmulatedDevice DeviceOf(UsbipServer.Connection c);
+
+        /// <summary>HMController's constructor for a controller made without
+        /// a lease (HMController.cs 714-716). The lease's index and identity
+        /// are the box port's, so the controller's own Slot and Lease stay
+        /// unset. Neither is read outside HIDMaestro, and its teardown
+        /// disposes a lease only when there is one (HMContext.cs
+        /// 1309-1314).</summary>
+        [UnsafeAccessor(UnsafeAccessorKind.Constructor)]
+        public static extern HMController NewController(RealContext context, int index, HMProfile profile, string instanceId,
+            UsbipBackendHandle usbipHandle, string identityKey, HMProfile presented);
+    }
+
+    /// <summary>A device on one of the box's ports, from the create's
+    /// lease to its detach. A port holds one device, as a port of the host
+    /// controller does, and is free again once the device's import has
+    /// ended.</summary>
+    internal sealed class PortDevice
+    {
+        // How long a create waits for the gadget bridge to import its
+        // device: the bound the box gives the bridge's start (Supervisor.cs
+        // 141), scaled as HIDMaestro scales its start waits.
+        private const int ImportWaitMs = 15000;
+        // How often a presented device is checked for its controller's
+        // teardown. HIDMaestro's own polls run at 25 ms (HMContext.cs 1237).
+        private const int WatchMs = 25;
+
+        private static readonly object s_portLock = new();
+        private static PortDevice[] s_ports = Array.Empty<PortDevice>();
+
+        private readonly HMContext _owner;
+        private readonly int _slot;
+        private readonly string _key;
+        private readonly object _detachLock = new();
+        private readonly List<UsbipServer.Connection> _connections = new();
+        private readonly ManualResetEventSlim _imported = new(false);
+        private IBoxGadget _gadget;
+        private Socket _listener;
+        private Timer _watch;
+        private int _watchFired;
+        private bool _importEnded, _released;
+
+        private PortDevice(HMContext owner, int slot, int port, string key)
+        {
+            _owner = owner;
+            _slot = slot;
+            Index = port;
+            _key = key;
+            SocketPath = Path.Combine(BoxPorts.SocketDirectory, "padforge-usbip-" + port + ".sock");
+        }
+
+        /// <summary>The port, which is also the device's transport index:
+        /// its bus id is 1-(index+1) (UsbipEmulatedDevice.BusIdFor), and the
+        /// gadget bridge imports 1-1 (usbip-gadget.c 456-459).</summary>
+        public int Index { get; }
+
+        public string SocketPath { get; }
+
+        public UsbipEmulatedDevice Device { get; set; }
+
+        public HMController Controller { get; set; }
+
+        /// <summary>The lease (ControllerLease.Acquire), after the ports-full
+        /// refusal (UsbipBackend.ThrowIfPortsFull, called first by
+        /// HMContext.cs 936). A port whose device was disposed is free once
+        /// its import has ended, as a host controller's port is free once a
+        /// handle's Dispose has plugged its device out (UsbipBackend.cs
+        /// 815-834). An identity key held by a live controller of this
+        /// process is refused as ControllerLease.ClaimIdentity refuses it
+        /// (ControllerLease.cs 324-352).</summary>
+        public static PortDevice Take(HMContext owner, int slot, string identityKey, int ports)
+        {
+            DetachDisposed();
+            string key = string.IsNullOrWhiteSpace(identityKey) ? null : identityKey.Trim();
+            lock (s_portLock)
+            {
+                if (s_ports.Length < ports) Array.Resize(ref s_ports, ports);
+                int free = -1, used = 0;
+                for (int i = 0; i < ports; i++)
+                {
+                    if (s_ports[i] == null) { if (free < 0) free = i; }
+                    else used++;
+                }
+                if (free < 0)
+                    throw new HMResourceInUseException(
+                        $"Every one of the box's {ports} USB device ports holds a device ({used} attached). Dispose a controller first.",
+                        "a USB device port of the box", null);
+                if (key != null)
+                    foreach (var p in s_ports)
+                        if (p != null && string.Equals(p._key, key, StringComparison.Ordinal))
+                            throw new HMResourceInUseException(
+                                $"Identity key '{key}' is in use by a controller of this process. Dispose that controller first. "
+                                + "A controller whose context was dropped without Dispose keeps its key until this process exits: "
+                                + "create this one with another key, or dispose the context before dropping it.",
+                                $"identity key '{key}'", null);
+                return s_ports[free] = new PortDevice(owner, slot, free, key);
+            }
+        }
+
+        /// <summary>Opens the device's socket and accepts the imports on it,
+        /// as UsbipServer's accept loop accepts them (UsbipServer.cs
+        /// 166-222), each connection on a thread of its own.</summary>
+        public void Serve(UsbipServer server)
+        {
+            File.Delete(SocketPath);
+            var listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+            try
+            {
+                listener.Bind(new UnixDomainSocketEndPoint(SocketPath));
+                // UsbipServer admits an import only from the host controller
+                // (IsHostController, UsbipServer.cs 251-262). The socket
+                // admits this program's user, and root, which runs the gadget
+                // bridge (gadget-run.sh).
+                File.SetUnixFileMode(SocketPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                listener.Listen(4);
+            }
+            catch
+            {
+                listener.Dispose();
+                throw;
+            }
+            _listener = listener;
+            new Thread(() => AcceptLoop(server, listener)) { IsBackground = true, Name = "BoxUsbipAccept" }.Start();
+        }
+
+        public void Plug(IBoxGadget gadget, BoxDeviceInfo info)
+        {
+            _gadget = gadget;
+            gadget.Plug(Index, SocketPath, info);
+        }
+
+        public void AwaitImport()
+        {
+            int ms = TimeoutScale.Apply(ImportWaitMs);
+            if (!_imported.Wait(ms))
+                throw new InvalidOperationException($"The box's USB device port {Index} did not import the device within {ms} ms.");
+        }
+
+        private void AcceptLoop(UsbipServer server, Socket listener)
+        {
+            while (true)
+            {
+                Socket s;
+                try { s = listener.Accept(); }
+                catch (Exception)
+                {
+                    lock (_detachLock) if (_importEnded) return;
+                    Thread.Sleep(100);
+                    continue;
+                }
+                new Thread(() => Run(server, s)) { IsBackground = true, Name = "BoxUsbipConn" }.Start();
+            }
+        }
+
+        /// <summary>One connection, as UsbipServer's accept loop starts it
+        /// (UsbipServer.cs 186-200) and UsbipServer.Connection.Run serves it
+        /// (UsbipServer.cs 356-434).</summary>
+        private void Run(UsbipServer server, Socket s)
+        {
+            // The connection counts among the server's handshakes and joins
+            // its list, and holds both from here: End gives them back.
+            Interlocked.Increment(ref BoxServer.Handshakes(server));
+            var conn = new UsbipServer.Connection(server, s);
+            var all = BoxServer.Connections(server);
+            lock (all) all.Add(conn);
+            lock (_detachLock)
+            {
+                if (_importEnded) { conn.End(); return; }
+                _connections.Add(conn);
+            }
+            try
+            {
+                Span<byte> op = stackalloc byte[8];
+                BoxServer.ReadExactly(conn, op);
+                ushort version = (ushort)((op[0] << 8) | op[1]);
+                ushort code = (ushort)((op[2] << 8) | op[3]);
+                if (version != UsbipProtocol.Version) return;
+                if (code == UsbipProtocol.OpReqDevlist)
+                {
+                    BoxServer.SendDevlist(conn);
+                    return;
+                }
+                if (code != UsbipProtocol.OpReqImport) return;
+
+                Span<byte> busidBuf = stackalloc byte[UsbipProtocol.BusIdSize];
+                BoxServer.ReadExactly(conn, busidBuf);
+                string busid = UsbipProtocol.ReadFixedUtf8(busidBuf);
+
+                Span<byte> reply = stackalloc byte[8 + UsbipProtocol.UsbipUsbDeviceSize];
+                // Run's host-controller check stands at the socket's mode
+                // (Serve).
+                var device = BoxServer.Find(server, busid);
+                if (device == null)
+                {
+                    UsbipProtocol.WriteOpCommon(reply, UsbipProtocol.OpRepImport, UsbipProtocol.StNodev);
+                    BoxServer.Send(conn, reply[..8]);
+                    BoxServer.LeaveHandshake(conn);
+                    // Run then cancels the host controller's attach attempts
+                    // for the bus id (CancelAttempt). The gadget bridge makes
+                    // none.
+                    return;
+                }
+                if (!device.TryClaimConnection(conn))
+                {
+                    // ST_DEV_BUSY.
+                    UsbipProtocol.WriteOpCommon(reply, UsbipProtocol.OpRepImport, 2);
+                    BoxServer.Send(conn, reply[..8]);
+                    return;
+                }
+                BoxServer.DeviceOf(conn) = device;
+                UsbipServer.BeforeImportReply?.Invoke(busid);
+
+                UsbipProtocol.WriteOpCommon(reply, UsbipProtocol.OpRepImport, UsbipProtocol.StOk);
+                BoxServer.WriteDeviceBlock(conn, reply[8..], device);
+                BoxServer.Send(conn, reply);
+                if (!BoxServer.LeaveHandshake(conn)) return;
+                _imported.Set();
+
+                // Run's vhci port lookup (TrackVhciPort) asks Windows' host
+                // controller for the port, and the box's port is Index.
+                BoxServer.CommandLoop(conn, device);
+            }
+            catch (Exception e)
+            {
+                if (e is not (SocketException or ObjectDisposedException)) LoopFailures.Ended(e);
+            }
+            finally
+            {
+                conn.End();
+                lock (_detachLock) _connections.Remove(conn);
+            }
+        }
+
+        /// <summary>Starts the check for the controller's teardown. The
+        /// teardown disposes the device (HMController.Dispose,
+        /// HMContext.OnControllerDisposing, UsbipBackendHandle.Dispose), and
+        /// the device's Dispose leaves its connection open
+        /// (UsbipEmulatedDevice.StopAndRelease): on Windows the handle's
+        /// Dispose plugs the device out first, which ends the connection
+        /// (UsbipBackend.cs 821-831). Here the port does that, within WatchMs
+        /// after the device's teardown, so the order of the two is the
+        /// reverse of Windows'. The release frames HMController.Dispose
+        /// submits come before both, on both (HMController.cs
+        /// 2750-2754).</summary>
+        public void Watch()
+        {
+            var watch = new Timer(_ =>
+            {
+                if (Device is { IsDisposed: true } && Interlocked.Exchange(ref _watchFired, 1) == 0) Detach();
+            });
+            lock (_detachLock)
+            {
+                if (_importEnded) { watch.Dispose(); return; }
+                _watch = watch;
+            }
+            watch.Change(WatchMs, WatchMs);
+        }
+
+        private void StopWatch()
+        {
+            Timer watch;
+            lock (_detachLock)
+            {
+                watch = _watch;
+                _watch = null;
+            }
+            watch?.Dispose();
+        }
+
+        /// <summary>The detach: the port's half of a handle's Dispose
+        /// (UsbipBackend.cs 815-834). The gadget bridge plugs the device out
+        /// and its connections end. Called again, it returns.</summary>
+        public void EndImport()
+        {
+            lock (_detachLock)
+            {
+                if (_importEnded) return;
+                _importEnded = true;
+                if (_gadget != null)
+                {
+                    try { _gadget.Unplug(Index); } catch (Exception e) { LoopFailures.Ended(e); }
+                }
+                foreach (var c in _connections.ToArray()) c.Close();
+                try { _listener?.Dispose(); } catch { }
+                try { File.Delete(SocketPath); } catch { }
+            }
+        }
+
+        /// <summary>The import's end, then the port and the context's record
+        /// of the controller go back.</summary>
+        public void Detach()
+        {
+            StopWatch();
+            EndImport();
+            lock (_detachLock)
+            {
+                if (_released) return;
+                _released = true;
+            }
+            // Watch can start its timer between the first StopWatch and
+            // EndImport. EndImport closes Watch to new timers, so this stop
+            // is the last one needed.
+            StopWatch();
+            lock (s_portLock)
+                if (Index < s_ports.Length && ReferenceEquals(s_ports[Index], this)) s_ports[Index] = null;
+            if (Controller != null) _owner.Forget(_slot, Controller);
+        }
+
+        /// <summary>The ports whose devices were disposed, detached now, so
+        /// a create after a teardown finds the port free, as it finds the
+        /// host controller's port once the teardown has returned. PadForge
+        /// starts no create while a teardown runs, and runs its creates one
+        /// at a time (InputManager.Step5.VirtualDevices.cs 1843-1892), so a
+        /// device found disposed here has finished its teardown, and its
+        /// sections are gone before the port's next device maps
+        /// them.</summary>
+        private static void DetachDisposed()
+        {
+            PortDevice[] held;
+            lock (s_portLock) held = s_ports.Where(p => p is { Device.IsDisposed: true }).ToArray();
+            foreach (var p in held) p.Detach();
+        }
+
+        public static void DetachOwnedBy(HMContext owner)
+        {
+            PortDevice[] held;
+            lock (s_portLock) held = s_ports.Where(p => p != null && ReferenceEquals(p._owner, owner)).ToArray();
+            foreach (var p in held) p.Detach();
+        }
+    }
+}
+
+namespace BoxModel
+{
+    /// <summary>The box's USB device ports, as the program that runs the
+    /// box drives them: the gadget bridge on the board's USB controller, or
+    /// a stand-in in a check.</summary>
+    public interface IBoxGadget
+    {
+        /// <summary>How many devices the box presents at once.</summary>
+        int Ports { get; }
+
+        /// <summary>Plugs the port in: starts the bridge that imports the
+        /// device served on <paramref name="socketPath"/>, its bus id
+        /// <see cref="BoxDeviceInfo.BusId"/>. Returns once the bridge is
+        /// starting. The create waits for the import.</summary>
+        void Plug(int port, string socketPath, BoxDeviceInfo device);
+
+        /// <summary>Plugs the port out: the bridge ends. Returns once it
+        /// has.</summary>
+        void Unplug(int port);
+    }
+
+    /// <summary>What a port presents: the profile PadForge asked for, the
+    /// form presented for it on USB (null when it is the profile itself),
+    /// HIDMaestro's presentation kind, the IDs, the speed and the bus
+    /// id.</summary>
+    public sealed record BoxDeviceInfo(string ProfileId, string FormId, string Kind, ushort VendorId, ushort ProductId,
+        bool HighSpeed, string BusId);
+
+    /// <summary>The box's port setup and its rules for what it
+    /// presents.</summary>
+    public static class BoxPorts
+    {
+        private static IBoxGadget s_gadget;
+        private static volatile bool s_keyboardMouseByHand;
+
+        internal const string NoPortMessage = "The box's USB device port is not set up.";
+
+        /// <summary>The ports. Set before the engine starts. Null leaves the
+        /// box with no port, and every create fails as a create fails on a
+        /// machine with no host controller.</summary>
+        public static IBoxGadget Gadget
+        {
+            get => Volatile.Read(ref s_gadget);
+            set => Volatile.Write(ref s_gadget, value);
+        }
+
+        /// <summary>Where the import sockets go.</summary>
+        public static string SocketDirectory { get; set; } = "/tmp";
+
+        /// <summary>True while a keyboard or mouse identity was picked by
+        /// hand. The box presents one only then.</summary>
+        public static bool KeyboardMouseByHand
+        {
+            get => s_keyboardMouseByHand;
+            set => s_keyboardMouseByHand = value;
+        }
+
+        /// <summary>The box's rules, checked before anything is taken:
+        /// no Valve identity, since Steam runs on the computer the box plugs
+        /// into, and a keyboard or mouse only when picked by hand.</summary>
+        internal static void ThrowIfBoxRefuses(HIDMaestro.HMProfile profile, HIDMaestro.HMProfile presented)
+        {
+            const ushort valve = 0x28DE;
+            if (profile.VendorId == valve || presented.VendorId == valve)
+                throw new HIDMaestro.HMBackendNotSupportedException(profile.Id, HIDMaestro.HMBackend.Usbip,
+                    "the box presents no Valve identity, since Steam runs on the computer the box plugs into.");
+            if (!KeyboardMouseByHand
+                && (string.Equals(profile.Type, "keyboard", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(profile.Type, "mouse", StringComparison.OrdinalIgnoreCase)))
+                throw new HIDMaestro.HMBackendNotSupportedException(profile.Id, HIDMaestro.HMBackend.Usbip,
+                    "the box presents a keyboard or mouse only when one is picked by hand.");
+        }
+
+        /// <summary>The key the device's identity derives from: PadForge's
+        /// key, or the index's default key when there is none
+        /// (DeviceIdentity.DefaultKey), under the board's name. HIDMaestro's
+        /// identity is a pure function of its key (DeviceIdentity.cs 21-24),
+        /// and the computer the box plugs into runs PadForge too, whose
+        /// controller at the same slot takes the same key. So the box's
+        /// device takes a serial of its own, as a second real unit
+        /// has.</summary>
+        internal static string QualifiedKey(string identityKey, int index) =>
+            "board:" + Environment.MachineName + "|"
+            + (string.IsNullOrWhiteSpace(identityKey) ? DeviceIdentity.DefaultKey(index) : identityKey.Trim());
+    }
+}
