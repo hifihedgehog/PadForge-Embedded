@@ -49,6 +49,9 @@ DEFAULT = [
     # Lights & Sound: E706 Brightness on the Guide Button LED line (12276) and
     # Keep Awake (4906), and E781, KindIcon's lighting glyph (6785, 10715).
     "BrightnessHigh24", "LightbulbFilament24",
+    # Rumble & Haptics: E72A Forward, a straight arrow, on the Trigger Routing
+    # card (PadPage.xaml 7170).
+    "ArrowRight24",
 ]
 
 
