@@ -1,0 +1,739 @@
+// The controller page's section kit: the parts every section of the pad
+// page builds its cards from (pages/pad-sticks.js, pad-lights.js and the
+// sections after them). A Source reads, watches, writes and runs commands
+// through data/model.js for one drawing and stops all it started on
+// close(). The rows, value boxes, sliders, switches, pickers, resets and
+// panels port PadForge's own (Controls/SettingRow.cs, TileGridPanel.cs,
+// PartBodyPanel.cs and FoldPart.cs, and the styles of App.xaml,
+// Views/PadPage.xaml and Resources/ControllerIcons.xaml, bb59658c8), over
+// the shared controls where those have a version (controls/,
+// web/README.md). pad-kit.css draws them under a section root that has
+// the class pad-kit.
+//
+// index.html loads this file after pages/pad.js and before the sections,
+// which read it as window.BoxPadKit.
+(function (global) {
+    "use strict";
+
+    var S = global.BoxShell, UI = global.BoxUI;
+    var h = S.h;
+
+    // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
+    // key).
+    var SW = {
+        Pad_ResetAll: "Reset All" // 2400
+    };
+
+    // Plumbing
+
+    var NS = "http://www.w3.org/2000/svg";
+
+    function svg(tag, attrs, parent) {
+        var e = document.createElementNS(NS, tag);
+        if (attrs) for (var k in attrs) e.setAttribute(k, attrs[k]);
+        if (parent) parent.appendChild(e);
+        return e;
+    }
+
+    function el(tag, cls, text, parent) {
+        var e = h(tag, cls, text);
+        if (parent) parent.appendChild(e);
+        return e;
+    }
+
+    function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+    // .NET's Math.Round: a half goes to the even neighbor.
+    function roundEven(x) {
+        return Math.abs(x % 1) === 0.5 ? 2 * Math.round(x / 2) : Math.round(x);
+    }
+
+    // .NET's Math.Round(value, digits).
+    function round(x, digits) {
+        var p = Math.pow(10, digits || 0);
+        return roundEven(x * p) / p;
+    }
+
+    function format(s, args) {
+        return s.replace(/\{(\d+)\}/g, function (m, i) { return args[+i]; });
+    }
+
+    // SystemParameters.ClientAreaAnimation, as the browser reports it.
+    function animationsOn() {
+        return !(global.matchMedia && global.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    }
+
+    // The colors PadForge's code-drawn parts take from its look
+    // (Common/Themes/ThemeLook, App.xaml 66-112). The shared styles carry
+    // no key for them yet, so each falls back to PadForge's value.
+    function look(name, fallback) {
+        var v = getComputedStyle(document.documentElement).getPropertyValue("--" + name).trim();
+        return v || fallback;
+    }
+
+    // The one Source
+    // Every read, watch, write and command of the section goes through
+    // here to data/model.js, and everything it starts it stops on close().
+
+    function Source() {
+        this.offs = [];
+        this.jobs = [];
+        this.raf = 0;
+        this.timers = [];
+        this.timeouts = [];
+        this.closed = false;
+    }
+
+    Source.prototype.model = function () { return global.padforge && global.padforge.model; };
+
+    // Calls fn(value, prop, obj) on each change of any of props on obj.
+    Source.prototype.watch = function (obj, props, fn) {
+        var m = this.model(), self = this;
+        if (!m || !obj || obj.$id === undefined) return;
+        (Array.isArray(props) ? props : [props]).forEach(function (p) { self.offs.push(m.on(obj, p, fn)); });
+    };
+
+    // Runs fn once in the next animation frame however often it is asked
+    // before then: the live values arrive far faster than a screen draws.
+    Source.prototype.frame = function (fn) {
+        if (this.closed) return;
+        if (this.jobs.indexOf(fn) < 0) this.jobs.push(fn);
+        if (this.raf) return;
+        var self = this;
+        this.raf = global.requestAnimationFrame(function () {
+            self.raf = 0;
+            var jobs = self.jobs;
+            self.jobs = [];
+            jobs.forEach(function (job) { job(); });
+        });
+    };
+
+    Source.prototype.set = function (obj, prop, value) {
+        var m = this.model();
+        if (m && obj && !this.closed) m.set(obj, prop, value);
+    };
+
+    Source.prototype.invoke = function (obj, command, arg) {
+        var m = this.model();
+        if (m && obj && !this.closed) m.invoke(obj, command, arg);
+    };
+
+    Source.prototype.every = function (ms, fn) {
+        this.timers.push(global.setInterval(fn, ms));
+    };
+
+    Source.prototype.close = function () {
+        this.closed = true;
+        this.offs.forEach(function (off) { off(); });
+        this.offs = [];
+        this.jobs = [];
+        if (this.raf) global.cancelAnimationFrame(this.raf);
+        this.raf = 0;
+        this.timers.forEach(function (id) { global.clearInterval(id); });
+        this.timers = [];
+        this.timeouts.forEach(function (id) { global.clearTimeout(id); });
+        this.timeouts = [];
+    };
+
+    // Rows and panels
+    // A row is the shared SettingRow, a card the shared CardBorder, and the
+    // parts that fold the shared MoreRow, FoldCard and FoldList
+    // (controls/, web/README.md). PadForge's other panels
+    // (Controls/TileGridPanel.cs and PartBodyPanel.cs) are laid out by
+    // pad-kit.css, with the little each needs in script here, as are the
+    // row parts the section styles draw (PadPage.xaml 277-325 and 455-515,
+    // App.xaml 666-800 and 1294-1363, ControllerIcons.xaml 91-101, 204-261,
+    // 747-765 and 1004-1044). Each takes PadForge's class name, so the
+    // shared one replaces it when it lands in controls/ (web/README.md,
+    // Coming next).
+
+    // Double.ToString() as a TextBox bound to a double shows it: the
+    // shortest text that reads back as the number, in E notation under
+    // 1E-04 and from 1E+15 (.NET Core 3.0 and later).
+    function numText(v) {
+        if (typeof v !== "number") return v == null ? "" : String(v);
+        if (v !== v) return "NaN";
+        if (!isFinite(v)) return v > 0 ? "Infinity" : "-Infinity";
+        if (v === 0) return 1 / v < 0 ? "-0" : "0";
+        var a = Math.abs(v);
+        if (a < 1e-4 || a >= 1e15) {
+            var m = v.toExponential().split("e"), e = Math.abs(+m[1]);
+            return m[0] + "E" + (+m[1] < 0 ? "-" : "+") + (e < 10 ? "0" : "") + e;
+        }
+        return String(v);
+    }
+
+    // A custom format of "0" or "0.00": .NET rounds the exact value half
+    // away from zero, as toFixed does.
+    function fixed(v, digits) {
+        return typeof v === "number" && isFinite(v) ? v.toFixed(digits) : "";
+    }
+
+    // What a TextBox's binding reads back from typed text: a double by
+    // NumberStyles.Float, an int by NumberStyles.Integer, in the invariant
+    // form. Undefined for text that is not one, which the binding keeps
+    // out of the source and marks invalid.
+    var TYPED_FLOAT = /^[\t\n\v\f\r ]*[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?[\t\n\v\f\r ]*$/;
+    var TYPED_INT = /^[\t\n\v\f\r ]*[+-]?\d+[\t\n\v\f\r ]*$/;
+    function parseTyped(text, isInt) {
+        var t = text.replace(/^[\t\n\v\f\r ]+|[\t\n\v\f\r ]+$/g, "");
+        if (isInt) {
+            if (!TYPED_INT.test(text)) return undefined;
+            var n = Number(t);
+            return n >= -2147483648 && n <= 2147483647 ? n : undefined;
+        }
+        if (!TYPED_FLOAT.test(text)) return undefined;
+        var v = Number(t);
+        return isFinite(v) ? v : undefined;
+    }
+
+    // A one-shot timer the section stops on close.
+    Source.prototype.later = function (ms, fn) {
+        if (this.closed) return;
+        var self = this, id = global.setTimeout(function () {
+            var i = self.timeouts.indexOf(id);
+            if (i >= 0) self.timeouts.splice(i, 1);
+            if (!self.closed) fn();
+        }, ms);
+        this.timeouts.push(id);
+    };
+
+    // A control that asked the box to write a value shows the box's value
+    // again a moment later, as a WPF binding reads its source back after
+    // writing it. The box answers every set it applies with the value the
+    // member holds after it, taken, clamped or refused.
+    // A set it cannot apply is logged and dropped with no answer
+    // (Errors), and without this the control would keep a value the box
+    // never took.
+    var SETTLE_MS = 400;
+    Source.prototype.settle = function (obj, prop, fn) {
+        this.later(SETTLE_MS, function () { fn(obj[prop]); });
+    };
+
+    // Whether the box offers a command on an object: the commands it can
+    // run are named in the object's $commands. A button for a command the
+    // box does not have stays disabled.
+    Source.prototype.has = function (obj, command) {
+        return !!obj && Array.isArray(obj.$commands) && obj.$commands.indexOf(command) >= 0;
+    };
+
+    // Whether the box sent a member of an object at all.
+    function sent(obj, prop) {
+        return !!obj && Object.prototype.hasOwnProperty.call(obj, prop);
+    }
+
+    function show(e, on) { e.hidden = !on; }
+
+    // The pad and its device
+
+    // VirtualControllerType by value, for a box that sends the number
+    // (Common/VirtualControllerTypes.cs in PadForge.Engine).
+    var TYPES = ["Xbox", "PlayStation", "Extended", "Midi", "KeyboardMouse", "Nintendo", "Vr"];
+
+    // PadViewModel.OutputType, as IsKBM, IsMidi and IsVr read it
+    // (PadPage.xaml.cs 854-867).
+    function outputType(pad) {
+        var t = pad.OutputType;
+        return typeof t === "number" ? TYPES[t] : t;
+    }
+
+    // What SyncTabVisibility works out about the device picked in Driven
+    // by (PadPage.xaml.cs 1017-1240), which the box works out as PadForge
+    // does and sends as the entry's SelectedDeviceCaps, each fact under its
+    // local's name. A fact the box does not send is false, as every one is
+    // with no device picked.
+    function deviceFacts(pad) {
+        var c = pad.SelectedDeviceCaps;
+        return function (name) { return !!c && typeof c === "object" && c[name] === true; };
+    }
+
+    // A list the box sent, or none.
+    function list(v) { return Array.isArray(v) ? v : []; }
+
+    // A number the box sent, or the control's own default where a binding
+    // would have found none.
+    function numberOr(v, fallback) { return typeof v === "number" && isFinite(v) ? v : fallback; }
+
+    // Words on a row
+
+    // DzLabel, DzFirstLabel and EndsLabel (PadPage.xaml 4994-5017,
+    // 455-460): a row's label.
+    function rowLabel(cls, words, tip) {
+        var t = h("span", cls, words);
+        if (tip) t.title = tip;
+        return t;
+    }
+
+    // DzPercent, FieldUnit (510-515): a value's unit, 6 after it.
+    function unit(words) { return h("span", "dz-percent", words); }
+
+    // CardDescription (ControllerIcons.xaml 255-261).
+    function description(words) { return h("div", "card-description", words); }
+
+    // A StackPanel: its parts one under the next, each margin kept whole.
+    function stack(cls) { return h("div", "stack-panel" + (cls ? " " + cls : "")); }
+
+    // ChipSteel (ControllerIcons.xaml 91-101): the card head's quiet tag.
+    function chipSteel(words) {
+        var c = h("span", "chip-steel");
+        c.appendChild(h("span", null, words));
+        return c;
+    }
+
+    // Buttons
+
+    // A button that runs a command of the box's. It is enabled while the
+    // box offers the command and nothing around it is disabled (setEnabled,
+    // as a disabled row disables what it holds).
+    function commandButton(src, b, obj, command, arg) {
+        var outer = true;
+        function sync() { b.disabled = !outer || !src.has(obj, command); }
+        sync();
+        b.addEventListener("click", function () {
+            if (outer && src.has(obj, command)) src.invoke(obj, command, arg);
+        });
+        b.setEnabled = function (on) { outer = !!on; sync(); };
+        return b;
+    }
+
+    // The reset buttons are the shared ones (controls/controls.js,
+    // web/README.md "Reset buttons"), which draw the glyph and name the
+    // button for a screen reader once BoxUI.upgrade reaches them.
+
+    // ResetButton (PadPage.xaml 277-290): its tooltip the markup's, or
+    // Common_Reset (280).
+    function resetButton(src, obj, command, tip, arg) {
+        var b = h("button", "ui-button quiet-reset");
+        b.type = "button";
+        b.setAttribute("data-ui", "ResetButton");
+        if (tip) b.title = tip;
+        return commandButton(src, b, obj, command, arg);
+    }
+
+    // SettingResetButton (App.xaml 753-764, Controls/SettingResetButton.cs):
+    // its tooltip Reset and the setting's label.
+    function settingReset(src, obj, command, label, arg) {
+        var b = h("button", "ui-button quiet-reset");
+        b.type = "button";
+        b.setAttribute("data-ui", "SettingResetButton");
+        b.setAttribute("data-setting-label", label || "");
+        return commandButton(src, b, obj, command, arg);
+    }
+
+    // ResetAllButton (App.xaml 765-796): Reset All in words, docked at the
+    // end of a card's head (QuietResetButton, 741). setTip changes its
+    // tooltip and the name a screen reader reads from it.
+    function resetAllButton(src, obj, command, tip) {
+        var b = h("button", "ui-button quiet-reset reset-all", SW.Pad_ResetAll);
+        b.type = "button";
+        b.setAttribute("data-ui", "ResetAllButton");
+        b.setTip = function (t) {
+            if (t) b.title = t;
+            else b.removeAttribute("title");
+            if (b.boxReset) b.boxReset.sync();
+        };
+        b.setTip(tip);
+        return commandButton(src, b, obj, command);
+    }
+
+    // DzValueEdit (PadPage.xaml 5029, FieldValueEdit 468-508)
+    // A value typed in place: it writes when it loses focus, and only text
+    // the person changed (UpdateSourceTrigger=LostFocus). Text that is not
+    // a number stays, ringed red, and goes nowhere. A new value from the
+    // box replaces the text. o: { int, lo, hi, format(v), box, cls, label,
+    // tip }: lo and hi the range of an integer type narrower than an int,
+    // as a byte's 0 to 255, past which ByteConverter fails as for text, and
+    // box the look, FieldValueEdit's unless set (text-box is WPF-UI's
+    // TextBox, which DzValueEditTight is based on).
+    function valueEdit(src, obj, prop, o) {
+        o = o || {};
+        var input = h("input", (o.box || "field-value-edit") + (o.cls ? " " + o.cls : ""));
+        input.type = "text";
+        input.spellcheck = false;
+        input.autocomplete = "off";
+        input.setAttribute("inputmode", o.int ? "numeric" : "decimal");
+        if (o.tip) input.title = o.tip;
+        if (o.label) input.setAttribute("aria-label", o.label);
+        var dirty = false;
+        function text(v) {
+            if (o.format) return typeof v === "number" ? o.format(v) : "";
+            return o.int ? (v == null ? "" : String(v)) : numText(v);
+        }
+        function shown(v) {
+            input.value = text(v);
+            dirty = false;
+            input.classList.remove("invalid");
+            input.removeAttribute("aria-invalid");
+        }
+        shown(obj[prop]);
+        input.addEventListener("input", function () { dirty = true; });
+        input.addEventListener("blur", function () {
+            if (!dirty) return;
+            var v = parseTyped(input.value, o.int);
+            if (v !== undefined && ((o.lo != null && v < o.lo) || (o.hi != null && v > o.hi))) v = undefined;
+            if (v === undefined) {
+                input.classList.add("invalid");
+                input.setAttribute("aria-invalid", "true");
+                return;
+            }
+            input.classList.remove("invalid");
+            input.removeAttribute("aria-invalid");
+            dirty = false;
+            src.set(obj, prop, v);
+            src.settle(obj, prop, function (now) { if (!dirty) shown(now); });
+        });
+        src.watch(obj, prop, shown);
+        input.setEnabled = function (on) { input.disabled = !on; };
+        return input;
+    }
+
+    // Slider
+    // The shared Slider (input.ui-slider, web/README.md), PadForge's
+    // EmberSlider (App.xaml 1277-1367). Where the slider snaps to its ticks
+    // (IsSnapToTickEnabled) its step is the tick, so every value it takes
+    // lands on one, counted from its least. A value the person moves it to
+    // goes to the box once a frame while it moves. The box's own value
+    // shows again once no drag holds the thumb, and a moment after the
+    // last value went (settle). o: { min, max, tick, snap, label, tip, cls,
+    // int }. With int the member is a whole number, and the slider's value
+    // reaches it as WPF's binding converts a double to one: the nearest, a
+    // half going to the even neighbor (wpf DefaultValueConverter.cs 458-464,
+    // dotnet/runtime Convert.cs 263-264 and 1054-1077).
+    function uiSlider(src, obj, prop, o) {
+        var input = h("input", "ui-slider" + (o.cls ? " " + o.cls : ""));
+        input.type = "range";
+        input.min = String(o.min);
+        input.max = String(o.max);
+        input.step = o.snap ? String(o.tick == null ? 1 : o.tick) : "any";
+        if (o.label) input.setAttribute("aria-label", o.label);
+        if (o.tip) input.title = o.tip;
+        var lastSent = null, holding = false;
+        function shown(v) {
+            if (holding || typeof v !== "number") return;
+            input.value = String(v);
+            lastSent = v;
+        }
+        function send() {
+            var v = parseFloat(input.value);
+            if (o.int && isFinite(v)) v = roundEven(v);
+            if (!isFinite(v) || v === lastSent) return;
+            lastSent = v;
+            src.set(obj, prop, v);
+        }
+        input.addEventListener("pointerdown", function (e) { if (e.button === 0) holding = true; });
+        input.addEventListener("input", function () { src.frame(send); });
+        // change comes when a drag ends and with each key.
+        input.addEventListener("change", function () {
+            holding = false;
+            send();
+            src.settle(obj, prop, shown);
+        });
+        input.addEventListener("lostpointercapture", function () {
+            if (!holding) return;
+            holding = false;
+            src.settle(obj, prop, shown);
+        });
+        shown(obj[prop]);
+        src.watch(obj, prop, shown);
+        input.setEnabled = function (on) { input.disabled = !on; };
+        return input;
+    }
+
+    // SwitchCheckBox (ControllerIcons.xaml 1004-1044)
+    // A check box drawn as a switch, 40 by 22. Its words are its name for
+    // a screen reader and are not drawn.
+    function switchCheck(src, obj, prop, words, tip) {
+        var lab = h("label", "switch-check-box");
+        if (tip) lab.title = tip;
+        var input = el("input", null, null, lab);
+        input.type = "checkbox";
+        input.setAttribute("aria-label", words);
+        var track = el("span", "sw-track", null, lab);
+        el("span", "sw-knob", null, track);
+        function shown(v) { input.checked = !!v; }
+        shown(obj[prop]);
+        input.addEventListener("change", function () {
+            src.set(obj, prop, input.checked);
+            src.settle(obj, prop, shown);
+        });
+        src.watch(obj, prop, shown);
+        lab.setEnabled = function (on) {
+            input.disabled = !on;
+            lab.classList.toggle("disabled", !on);
+        };
+        return lab;
+    }
+
+    // ComboBox
+    // The shared ComboBox over a select. items: [{ text, value }]. By
+    // index the select's value is the item's position, as SelectedIndex
+    // binds it. o: { width, label, byIndex }.
+    function comboBox(src, obj, prop, items, o) {
+        var select = h("select");
+        select.setAttribute("data-ui", "ComboBox");
+        if (o.width) select.style.width = o.width + "px";
+        if (o.minWidth) select.style.minWidth = o.minWidth + "px";
+        if (o.label) select.setAttribute("aria-label", o.label);
+        items.forEach(function (it, i) {
+            var opt = el("option", null, it.text, select);
+            opt.value = o.byIndex ? String(i) : String(it.value);
+        });
+        function pick(v) {
+            select.value = v == null ? "" : String(v);
+            if (select.selectedIndex < 0 || (o.byIndex && (typeof v !== "number" || v < 0))) select.selectedIndex = -1;
+            if (UI && UI.refresh) UI.refresh(select);
+        }
+        pick(obj[prop]);
+        select.addEventListener("change", function () {
+            var v = select.value;
+            src.set(obj, prop, o.byIndex ? Number(v) : v);
+            src.settle(obj, prop, pick);
+        });
+        src.watch(obj, prop, pick);
+        return select;
+    }
+
+    // CardBorder (ControllerIcons.xaml 204-219): a card.
+    function cardBorder() { return h("div", "card-border"); }
+
+    // BareGroupBox (PadPage.xaml 401-411): a group that draws nothing, with
+    // one name for a screen reader.
+    function bareGroup(name) {
+        var g = h("div", "bare-group-box");
+        g.setAttribute("role", "group");
+        g.setAttribute("aria-label", name);
+        return g;
+    }
+
+    // SettingRow (Controls/SettingRow.cs), in the shared control's markup
+    // (controls/controls.css): data-grow for Grow, data-ends for Ends, the
+    // resets docked at the row's end, and the value after the slider in a
+    // span.setting-row-value as wide as ValueWidth. MinHeight is set on
+    // each row in PadForge's markup, as here. o: { grow, ends, minHeight,
+    // valueWidth }. The parts go in with add(), which finds the slider and
+    // the value.
+    function settingRow(o) {
+        o = o || {};
+        var row = h("div", "setting-row");
+        if (o.grow) row.setAttribute("data-grow", "");
+        if (o.ends) row.setAttribute("data-ends", "");
+        if (o.minHeight) row.style.minHeight = o.minHeight + "px";
+        if (o.valueWidth) row.style.setProperty("--ValueWidth", o.valueWidth + "px");
+        var value = null, afterSlider = false;
+        row.add = function () {
+            for (var i = 0; i < arguments.length; i++) {
+                var part = arguments[i];
+                if (!part) continue;
+                if (!afterSlider && part.classList.contains("ui-slider")) {
+                    afterSlider = true;
+                    row.appendChild(part);
+                    continue;
+                }
+                if (afterSlider && o.valueWidth && !part.classList.contains("quiet-reset")) {
+                    if (!value) value = el("span", "setting-row-value", null, row);
+                    value.appendChild(part);
+                    continue;
+                }
+                row.appendChild(part);
+            }
+            return row;
+        };
+        return row;
+    }
+
+    // TileGridPanel (Controls/TileGridPanel.cs 76-314)
+    // Tiles in columns at least min wide, gap apart, as many as fit up to
+    // maxColumns, each column an equal share. With balance, as few
+    // columns as still need no more rows. o: { min, gap, rowGap,
+    // maxColumns, balance }.
+    function tileGrid(src, box, o) {
+        box.classList.add("tile-grid");
+        var gap = o.gap == null ? 16 : o.gap, down = o.rowGap == null ? gap : o.rowGap;
+        var most = o.maxColumns || Infinity, last = 0;
+        box.style.columnGap = gap + "px";
+        box.style.rowGap = down + "px";
+        function layout() {
+            var width = box.clientWidth;
+            var count = 0;
+            for (var i = 0; i < box.children.length; i++) if (!box.children[i].hidden) count++;
+            var columns = Math.max(1, Math.min(Math.floor((width + gap) / (o.min + gap)), Math.max(1, most)));
+            if (o.balance && count > 0) {
+                var rows = Math.ceil(count / columns);
+                columns = Math.ceil(count / rows);
+            }
+            if (columns === last) return;
+            last = columns;
+            box.style.gridTemplateColumns = "repeat(" + columns + ", minmax(0, 1fr))";
+        }
+        var sizer = new ResizeObserver(layout);
+        sizer.observe(box);
+        src.offs.push(function () { sizer.disconnect(); });
+        box.relayout = function () { last = 0; layout(); };
+        layout();
+        return box;
+    }
+
+    // PartBodyPanel (Controls/PartBodyPanel.cs 99-169)
+    // The settings, then the live view beside them in a body at least 900
+    // wide that leaves the view its least, or under them 10 down.
+    // settingsWidth() and liveLeast() read the section's sizes.
+    function partBody(src, settings, live, o) {
+        var body = h("div", "part-body-panel");
+        settings.classList.add("part-body-settings");
+        live.classList.add("part-body-live");
+        body.appendChild(settings);
+        body.appendChild(live);
+        // Widths (99-108): Gap 22, SideBySideWidth 900.
+        function layout() {
+            var width = body.clientWidth, gap = 22;
+            var settingsWidth = Math.min(o.settingsWidth(), Math.max(0, width - gap));
+            var on = width >= 900 && Math.max(0, width - gap - settingsWidth) >= o.liveLeast();
+            body.classList.toggle("side", on);
+            body.style.setProperty("--settings-width", settingsWidth + "px");
+        }
+        var sizer = new ResizeObserver(layout);
+        sizer.observe(body);
+        src.offs.push(function () { sizer.disconnect(); });
+        return body;
+    }
+
+    // MoreRow, FoldCard and FoldList are the shared controls
+    // (controls/controls.js, web/README.md), which keep their open state in
+    // BoxUI.CardFoldState. Each is written here as its markup with the
+    // settings inside, and BoxUI.upgrade builds it once the section is
+    // in the page. The settings go in a column of their own, the
+    // StackPanel PadForge's markup puts there, which the upgrade moves
+    // under the line whole: body is that column.
+
+    // MoreRow (FoldPart.cs 319-338): the row at a card's foot that opens
+    // the rest of the card's settings under itself. A row with the card's
+    // tray under it is not the card's foot (isFoot false).
+    function moreRow(key, header, hint, isFoot) {
+        var root = h("div");
+        root.setAttribute("data-ui", "MoreRow");
+        if (key) root.setAttribute("data-state-key", key);
+        root.setAttribute("data-header", header || "");
+        if (hint) root.setAttribute("data-hint", hint);
+        if (isFoot === false) root.setAttribute("data-foot", "false");
+        root.body = el("div", "fold-stack", null, root);
+        return root;
+    }
+
+    // FoldList with the part-tray class: PartTray (ControllerIcons.xaml
+    // 830-847), the foot of a part card.
+    function foldTray() { return h("div", "fold-list part-tray"); }
+
+    // FoldCard with the part-line class: PartLine (ControllerIcons.xaml
+    // 849-987), a feature line in a part card's tray. o: { key, header,
+    // hint, description, d (a geometry), stroked, symbol (a Fluent name),
+    // action (its Reset All), sw (its switch) }. setOn lights its icon,
+    // setSummary sets the value its line shows while it is closed.
+    function foldCard(src, o) {
+        var root = h("div", "part-line");
+        root.setAttribute("data-ui", "FoldCard");
+        if (o.key) root.setAttribute("data-state-key", o.key);
+        root.setAttribute("data-header", o.header || "");
+        if (o.hint) root.setAttribute("data-hint", o.hint);
+        if (o.description) root.setAttribute("data-description", o.description);
+        if (o.symbol) root.setAttribute("data-symbol", o.symbol);
+        if (o.d) root.setAttribute("data-d", o.d);
+        if (o.stroked) root.setAttribute("data-stroked", "");
+        if (o.action) {
+            o.action.setAttribute("data-part", "action");
+            root.appendChild(o.action);
+        }
+        if (o.sw) {
+            o.sw.setAttribute("data-part", "switch");
+            root.appendChild(o.sw);
+        }
+        root.body = el("div", "fold-stack", null, root);
+        root.setOn = function (on) {
+            if (on) root.setAttribute("data-on", "");
+            else root.removeAttribute("data-on");
+        };
+        root.setSummary = function (words) {
+            root.setAttribute("data-summary", words || "");
+            if (UI && UI.refresh) UI.refresh(root);
+        };
+        return root;
+    }
+
+    // Whether the box sent every one of members on obj.
+    function sentAll(obj, members) {
+        return members.every(function (m) { return sent(obj, m); });
+    }
+
+    // OnOffTextConverter.IsOn (Converter/FoldSummaryConverters.cs): a bool,
+    // or a number where anything but zero is on. Text is off.
+    function isOn(flag) {
+        if (typeof flag === "boolean") return flag;
+        return typeof flag === "number" && flag !== 0;
+    }
+
+    // RgbToBrushConverter (Converter/RgbToBrushConverter.cs): each value as
+    // Convert.ToByte reads it, rounded half to even, and 0 where it is no
+    // byte.
+    function toByte(v) {
+        if (typeof v === "boolean") return v ? 1 : 0;
+        if (typeof v !== "number" || !isFinite(v)) return 0;
+        var r = roundEven(v);
+        return r >= 0 && r <= 255 ? r : 0;
+    }
+
+    // A text typed in place, a TextBox bound to a string with
+    // UpdateSourceTrigger=LostFocus: it writes when it loses focus, and
+    // only text the person changed. The setter puts the text in its own
+    // form or keeps the old value (PadViewModel.cs 5304-5331,
+    // DeviceSlotConfig.cs 2196-2215), and the box's value shows again once
+    // the box has answered. o: { cls, label, tip }.
+    function textEdit(src, obj, prop, o) {
+        var input = h("input", "text-box" + (o.cls ? " " + o.cls : ""));
+        input.type = "text";
+        input.spellcheck = false;
+        input.autocomplete = "off";
+        if (o.tip) input.title = o.tip;
+        if (o.label) input.setAttribute("aria-label", o.label);
+        var dirty = false;
+        function shown(v) {
+            input.value = v == null ? "" : String(v);
+            dirty = false;
+        }
+        shown(obj[prop]);
+        input.addEventListener("input", function () { dirty = true; });
+        input.addEventListener("blur", function () {
+            if (!dirty) return;
+            dirty = false;
+            src.set(obj, prop, input.value);
+            src.settle(obj, prop, function (now) { if (!dirty) shown(now); });
+        });
+        src.watch(obj, prop, shown);
+        input.setEnabled = function (on) { input.disabled = !on; };
+        return input;
+    }
+
+    // WPF-UI's Separator (Separator.xaml) with Margin 0,8,0,8.
+    function separator() { return h("div", "separator"); }
+
+    global.BoxPadKit = {
+        // Plumbing
+        svg: svg, el: el, clamp: clamp, roundEven: roundEven, round: round, format: format,
+        animationsOn: animationsOn, look: look, Source: Source,
+        // Values
+        numText: numText, fixed: fixed, parseTyped: parseTyped, sent: sent, sentAll: sentAll,
+        isOn: isOn, toByte: toByte, show: show,
+        // The pad and its device
+        TYPES: TYPES, outputType: outputType, deviceFacts: deviceFacts, list: list, numberOr: numberOr,
+        // Words on a row
+        rowLabel: rowLabel, unit: unit, description: description, stack: stack, chipSteel: chipSteel,
+        // Buttons
+        commandButton: commandButton, resetButton: resetButton, settingReset: settingReset,
+        resetAllButton: resetAllButton,
+        // Values typed, slid, switched and picked
+        valueEdit: valueEdit, textEdit: textEdit, uiSlider: uiSlider, switchCheck: switchCheck,
+        comboBox: comboBox,
+        // Rows and panels
+        cardBorder: cardBorder, bareGroup: bareGroup, settingRow: settingRow, tileGrid: tileGrid,
+        partBody: partBody, moreRow: moreRow,
+        foldTray: foldTray, foldCard: foldCard, separator: separator
+    };
+})(window);
