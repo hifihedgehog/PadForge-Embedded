@@ -25,8 +25,7 @@
     var W = S.words, h = S.h;
     var padforge = global.padforge = global.padforge || {};
 
-    // PadForge's words (Resources/Strings/Strings.resx, line by key), and
-    // the box's own.
+    // PadForge's words (Resources/Strings/Strings.resx, line by key).
     var PW = {
         Pad_Preset: "Preset",                           // 2236
         Pad_DrivenBy: "Driven by",                      // 388
@@ -38,10 +37,7 @@
         Pad_Section_Rumble: "Rumble & Haptics",         // 5292
         Pad_Section_Motion: "Motion & Touch",           // 5293
         Pad_Section_Lights: "Lights & Sound",           // 5294
-        Pad_Section_Macros: "Macros & Menus",           // 5295
-        Sections: "Sections",
-        NoPad: "No controller is plugged into the box.",
-        NoIdentity: "No identity"
+        Pad_Section_Macros: "Macros & Menus"            // 5295
     };
 
     // The first section's name follows the slot's type (FirstSectionName,
@@ -183,8 +179,6 @@
         els.preset.setAttribute("data-ui", "ComboBox");
         els.preset.setAttribute("data-closed-keys", "ignore");
         els.preset.setAttribute("aria-label", PW.Pad_Preset);
-        // The box can run no identity, which a PadForge slot never does.
-        els.preset.setAttribute("data-placeholder", PW.NoIdentity);
         els.preset.addEventListener("change", function () { S.choose(els.preset.value); });
         preset.appendChild(els.preset);
         id.appendChild(preset);
@@ -215,7 +209,6 @@
         var band = h("div", "section-band");
         els.strip = h("div", "section-strip");
         els.strip.setAttribute("role", "radiogroup");
-        els.strip.setAttribute("aria-label", PW.Sections);
         els.buttons = SECTIONS.map(function (s, index) {
             var b = h("button", "section-strip-button");
             b.type = "button";
@@ -336,10 +329,7 @@
         shownDevice = key;
         els.flow.textContent = "";
         els.light = null;
-        if (!pad) {
-            els.flow.appendChild(h("div", "device-none", PW.NoPad));
-            return;
-        }
+        if (!pad) return;
         var pill = h("div", "device-pill");
         pill.setAttribute("role", "listitem");
         pill.setAttribute("aria-label", pad.name);

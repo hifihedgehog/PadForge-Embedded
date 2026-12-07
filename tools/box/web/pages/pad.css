@@ -86,7 +86,6 @@
 }
 .pad-device-flow { display: flex; flex-wrap: wrap; align-items: center; }
 .pad-device-flow .device-pill { margin: 4px 10px 4px 0; }
-.pad-device-flow .device-none { margin: 4px 0; }
 
 /* The section strip (2873-2927): 16 under line 2 on a soft hairline. A
    button is its icon and its name, 30 apart, 10 over and 12 under

@@ -1,7 +1,6 @@
 /* Section 0, Mappings, in its Picture view (Views/PadPage.xaml 2952-3648,
    bb59658c8): the card's head stays put over a page that scrolls, whose
-   first row is the picture on the page's ground inside the card's body.
-   The two pictures, their readouts and the logs are the box's own. */
+   first row is the picture on the page's ground inside the card's body. */
 
 .pv-section { display: flex; flex-direction: column; height: 100%; box-sizing: border-box; padding-top: 20px; }
 
@@ -48,7 +47,7 @@
 }
 .pv-ground {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     grid-auto-rows: minmax(0, 1fr);
     height: 480px;
     overflow: hidden;
@@ -56,9 +55,9 @@
     background: var(--SteelGroundBrush);
 }
 
-/* One picture. Each stands on the ember floor PadForge draws under its
-   model (3576-3585): a glow 0.55 wide and 0.45 tall, centered 0.82 down,
-   from Ember20 to nothing. */
+/* The ember floor under the model (3576-3585): a glow 0.55 wide and 0.45
+   tall, centered 0.82 down, from Ember20 to nothing. PictureHost
+   (3590-3605) fills it. */
 .pv-view {
     position: relative;
     display: flex;
@@ -68,20 +67,6 @@
     overflow: hidden;
     background: radial-gradient(55% 45% at 50% 82%, var(--Ember20Color) 0%, var(--Ember00Color) 100%);
 }
-.pv-view + .pv-view { border-left: 1px solid var(--CardStrokeColorDefaultBrush); }
-.pv-head { flex: none; padding: 12px 16px 0; }
-.pv-label { color: var(--TextFillColorTertiaryBrush); font-size: 12px; font-weight: 600; line-height: 16px; }
-.pv-name {
-    margin-top: 2px;
-    overflow: hidden;
-    color: var(--TextFillColorPrimaryBrush);
-    font-size: 16px;
-    font-weight: 600;
-    line-height: 22px;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
-.pv-sub { min-height: 16px; margin-top: 2px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; line-height: 16px; }
 
 .pv-stage {
     position: relative;
@@ -95,26 +80,6 @@
 }
 .pv-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
 .pv-stage canvas:active { cursor: grabbing; }
-.pv-empty { color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
-.pv-empty.pv-only-name { color: var(--TextFillColorSecondaryBrush); font-size: 16px; font-weight: 600; text-align: center; }
-.pv-note { flex: none; min-height: 16px; padding: 0 16px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; line-height: 16px; }
-
-/* Over the host's picture while an identity switches or failed: the ground
-   at 82 percent (padforge.css 36). */
-.pv-veil {
-    position: absolute;
-    inset: 0;
-    z-index: 5;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 20px;
-    background: rgba(10, 14, 21, 0.82);
-    color: var(--TextFillColorPrimaryBrush);
-    font-size: 15px;
-    font-weight: 600;
-    text-align: center;
-}
 
 /* The 2D/3D button at a model's top left: PadForge's ViewModeToggle
    (3634-3642), margin 8 and padding 6 by 4 around a 16 glyph, in WPF-UI's
@@ -135,74 +100,6 @@
 .pv-toggle:hover { background: var(--ButtonBackgroundPointerOver); }
 .pv-toggle:active { background: var(--ButtonBackgroundPressed); color: var(--ButtonForegroundPressed); }
 .pv-toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linejoin: round; }
-
-/* The readouts under a picture. */
-.pv-readout { flex: none; display: grid; gap: 8px; padding: 8px 16px 14px; }
-.pv-meters, .pv-motors { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
-.pv-meter { display: inline-flex; align-items: center; gap: 6px; }
-.pv-ml { color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
-.pv-dial {
-    position: relative;
-    width: 30px;
-    height: 30px;
-    box-sizing: border-box;
-    border: 1px solid var(--SteelPillLineBrush);
-    border-radius: 50%;
-    background: var(--SteelWellBrush);
-}
-.pv-dial i {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 8px;
-    height: 8px;
-    margin: -4px 0 0 -4px;
-    border-radius: 50%;
-    background: var(--EmberBrush);
-}
-.pv-bar {
-    position: relative;
-    width: 64px;
-    height: 8px;
-    border: 1px solid var(--SteelPillLineBrush);
-    border-radius: 4px;
-    background: var(--SteelWellBrush);
-    overflow: hidden;
-}
-.pv-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--EmberBrush); }
-.pv-bar.cold i { background: var(--ColdBrush); }
-.pv-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-height: 22px; }
-.pv-chip {
-    padding: 1px 8px;
-    border: 1px solid var(--EmberBrush);
-    border-radius: 11px;
-    background: var(--EmberTintBrush);
-    color: var(--EmberHotBrush);
-    font-size: 12px;
-    font-weight: 600;
-}
-.pv-quiet { color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
-.pv-hid { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.pv-hid-grid { display: inline-flex; flex-wrap: wrap; gap: 3px; }
-.pv-hid-grid b {
-    min-width: 20px;
-    padding: 0 3px;
-    box-sizing: border-box;
-    border: 1px solid var(--SteelPillLineBrush);
-    border-radius: 4px;
-    background: var(--SteelWellBrush);
-    color: var(--TextFillColorTertiaryBrush);
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 18px;
-    text-align: center;
-}
-.pv-hid-grid b.on { border-color: var(--EmberBrush); background: var(--EmberBrush); color: var(--EmberInkBrush); }
-.pv-routes { color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
-
-/* The gamepad readouts go with a gamepad's picture only. */
-.pv-view.no-pad .pv-meters, .pv-view.no-pad .pv-chips { display: none; }
-.pv-view.none .pv-readout { display: none; }
 
 /* The raw controls of an Extended slot without art: PadForge's
    ControllerSchematicView in its dark brushes (ControllerSchematicView.xaml.cs
@@ -228,23 +125,6 @@
 }
 .rig-label { font-size: 12px; dominant-baseline: text-before-edge; }
 .rig-num { font-size: 9px; text-anchor: middle; dominant-baseline: central; }
-
-/* The logs, a card under the picture's card. */
-.pv-logs { margin-top: 16px; }
-.pv-logs-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
-.pv-log {
-    max-height: 260px;
-    margin: 6px 0 0;
-    padding: 8px 10px;
-    overflow: auto;
-    border: 1px solid var(--SteelLineSoftBrush);
-    border-radius: 8px;
-    background: var(--SteelWellBrush);
-    color: var(--TextFillColorSecondaryBrush);
-    font: 11px/1.45 Consolas, "Cascadia Mono", monospace;
-    white-space: pre-wrap;
-    word-break: break-all;
-}
 
 /* The card's head row (HeadRowPanel, LeadingMinWidth 220, Gap 8;
    PadPage.xaml 2981-3235): the leading part, centered, and the trailing
@@ -971,11 +851,3 @@
 .pm-bar.pm-valuebar { flex: none; width: 180px; margin-left: 0; }
 .pm-bar.pm-valuebar b { background: var(--EmberBrush); }
 .pm-valuetext { min-width: 40px; margin-left: 12px; color: var(--ColdBrush); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-
-/* PadForge's picture holds one view, the slot's own controller
-   (PadPage.xaml 3593-3605), and under it only the line a recording shows
-   and the picked control's bar (3660-3820). The plugged-in pad's picture,
-   the headings, the note, the readouts, the veil and the logs are not
-   PadForge's, so none of them shows. */
-.pv-in, .pv-head, .pv-note, .pv-readout, .pv-veil, .pv-logs { display: none !important; }
-.pv-in + .pv-view { border-left: 0; }
