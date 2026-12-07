@@ -92,6 +92,7 @@
     // with the $id, so a page that listens on an object that comes back
     // hears its changes.
     function sweep() {
+        sweeps++;
         const seen = new Set();
         const stack = [root];
         while (stack.length) {
@@ -111,8 +112,34 @@
         }
     }
 
-    function isObject(v) {
-        return v !== null && typeof v === "object";
+    let sweeps = 0;
+
+    // The ids a value mentions, written in full or as { $ref }, down to the
+    // first object with an id on each path, as the box records a member's
+    // mentions (Channel.cs, OnMemberWritten).
+    function mentions(v, out) {
+        if (v === null || typeof v !== "object") return out;
+        if (Array.isArray(v)) {
+            for (const item of v) mentions(item, out);
+        } else if (v.$ref !== undefined) {
+            out.add(v.$ref);
+        } else if (v.$id !== undefined) {
+            out.add(v.$id);
+        } else {
+            for (const k of Object.keys(v)) mentions(v[k], out);
+        }
+        return out;
+    }
+
+    // True when the new value drops an id the old one mentioned, the only
+    // way an object can leave the root's reach. The box sweeps on the same
+    // test.
+    function dropsMention(old, raw) {
+        const before = mentions(old, new Set());
+        if (before.size === 0) return false;
+        const now = mentions(raw, new Set());
+        for (const id of before) if (!now.has(id)) return true;
+        return false;
     }
 
     function fire(obj, prop, value) {
@@ -134,12 +161,10 @@
         } else if (msg.op === "change") {
             const obj = byId.get(msg.id);
             if (!obj) return;
-            const old = obj[msg.prop];
+            const drops = dropsMention(obj[msg.prop], msg.value);
             const value = take(msg.value);
             obj[msg.prop] = value;
-            // Only a change that held or holds an object or a list can drop
-            // a mention.
-            if (isObject(old) || isObject(value)) sweep();
+            if (drops) sweep();
             fire(obj, msg.prop, value);
         }
     }
@@ -160,6 +185,9 @@
             return () => graphFns.delete(fn);
         },
         byId: (id) => byId.get(id),
+        // How many times the model has walked from the root to forget
+        // objects since the page loaded.
+        get sweeps() { return sweeps; },
         // Asks the box to write obj[prop]. The page changes when the box's
         // change comes back, never before. An object in the value goes as
         // a mention of its $id.
