@@ -1989,12 +1989,14 @@
     }
 
     // The line, on a keyboard and mouse slot, whose output the flick moves
-    // (PadPage.xaml.cs 996-997). Null where it does not show.
+    // (PadPage.xaml.cs 996-997). Null where it does not show. Its icon,
+    // E72C at 18 (6139), is the reset glyph's stand-in a third larger, at
+    // 24 (web/README.md, the stand-ins under SymbolIcon).
     function flickStickLine(src, pad, isKbm) {
         if (!isKbm || !sentAll(pad, FLICK)) return null;
         var line = foldCard(src, {
             key: "Pad.Sticks.FlickStick", header: SW.Pad_FlickStick_Header, hint: SW.Pad_FlickStick_FoldHint,
-            description: SW.Pad_FlickStick_Subtitle, symbol: "ArrowClockwise24",
+            description: SW.Pad_FlickStick_Subtitle, symbol: "ArrowClockwise24", size: 24,
             action: resetAllButton(src, pad, "ResetFlickStickCardCommand", SW.Pad_FlickStick_Reset_All)
         });
         var body = line.body;

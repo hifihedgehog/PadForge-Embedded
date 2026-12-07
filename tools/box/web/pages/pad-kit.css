@@ -11,24 +11,28 @@
    this file after pages/pad.css and before the sections' own files, so a
    section's rule of the same weight wins over one here. */
 
-/* Text a section does not size is the window's 13 (MainWindow.xaml 3), its
-   lines Segoe UI's 1.33 apart. */
+/* Text a section does not size is the window's 13 (MainWindow.xaml 3), on
+   its face's own line spacing.
+
+   WPF lays a line on the face's spacing, 2724/2048 of the size in Segoe
+   UI and its Variable faces (hhea and win metrics: 2210 over the
+   baseline, 514 under, no gap), the baseline at 2210/2048, and rounds
+   each TextBlock to whole device pixels. Chrome rounds the ascent and
+   descent to whole device pixels, and on a line set to 1.33 it floors
+   half of what the line's height leaves over their sum, so wherever the
+   sum passes 1.33 of the size it sets the baseline a whole device pixel
+   high: 20 under the line's top at 13 on a 1.5 screen, where WPF's is at
+   21.04. On the normal line height, the sum, the baseline lands within
+   half a device pixel of WPF's at sizes 11 to 20 and scales 1 to 1.75,
+   and the line is as tall as WPF's rounded TextBlock at scales 1 to 1.5
+   (measured in headless Edge). A wrapped paragraph's line pitch is then
+   within 0.4 of a device pixel of WPF's at those scales. */
 .pad-kit {
     color: var(--TextFillColorPrimaryBrush);
     font-size: 13px;
-    line-height: 1.33;
+    line-height: normal;
 }
 .pad-kit [hidden] { display: none !important; }
-
-/* WPF sets a line on its face's own spacing, 1.33 of the size, the
-   baseline at the face's ascent, 1.079 of the size. Chrome rounds the
-   face's ascent and descent to whole pixels, and where 1.33 of the size
-   falls short of their sum, as at 12 and 18, it sets the baseline a whole
-   pixel high: 12.0 under the line's top at 12, where WPF's is at 12.9.
-   Its normal line height puts it at 13.0 (measured in headless Edge, and
-   the page's 12 text stood 0.7 to 1.3 over PadForge's on
-   pad-triggers.jpg). Text at 13 lands at 14.0 either way. */
-.pad-kit :is(.hero-card-title, .chip-steel) { line-height: normal; }
 
 /* A card is the shared CardBorder. Its parts stack as the StackPanel and
    DockPanel in it stack them (PadPage.xaml 5079-5080), each margin kept
@@ -73,6 +77,13 @@
     white-space: nowrap;
 }
 .pad-kit .card-head-chip { margin-left: 10px; }
+
+/* A head's Reset All docks at its end (QuietResetButton, App.xaml 741). */
+.pad-kit .card-head-end { margin-left: auto; }
+
+/* A slot that fills a SettingRow (pad-kit.js, fillsSlot): what it holds
+   stands at its left, centered in the row's height. */
+.pad-kit .fills-slot { display: flex; align-items: center; }
 
 /* FieldValueEdit (PadPage.xaml 468-508): 30 tall and 46 wide at the least,
    wider for a longer value, 10 after the slider, the digits 13 in tabular
@@ -233,6 +244,21 @@
 }
 .pad-kit .text-box.invalid { border-color: #FF0000; }
 .pad-kit .text-box::selection { background: color-mix(in srgb, var(--EmberBrush) 35%, transparent); }
+
+/* The keyboard's ring, EmberFocusVisual (App.xaml 1537-1553), which
+   WPF-UI's TextBox takes (TextBox.xaml 27): a line 1.5 wide in the hot
+   ember on a rectangle 2 outside the box, the line inside the rectangle
+   (Shapes/Rectangle.cs 163-170), so from 0.5 to 2 outside the box.
+   PadForge's corners round the line's middle at a radius of 6. An outline
+   follows the box's corners, 6 (shell.css 209), which puts the middle of
+   its line at a radius of 7.25. The ring draws only while the keyboard
+   brought the focus to the box (pad-kit.js, keyboardRing). The page's own
+   ring for :focus-visible stays off (outline none above), since a browser
+   takes that on every focus of a text field. FieldValueEdit sets no
+   FocusVisualStyle and is based on no WPF-UI style (PadPage.xaml 468-508),
+   so it keeps the theme TextBox style's, which is none
+   (Aero2.NormalColor.xaml 5782), and draws no ring. */
+.pad-kit .text-box.kb:focus { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 0.5px; }
 
 /* PartIconGlyph (ControllerIcons.xaml 747-755): a part's glyph in ember,
    centered in 28, 12 before the title. */

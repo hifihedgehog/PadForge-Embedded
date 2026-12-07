@@ -1,3 +1,35 @@
-/* Section 4, Lights & Sound: its own styles, which come with the code for
-   it. Until then the page draws the section's frame and title from
-   pages/pad.css. */
+/* Section 4 of the controller page, Lights & Sound (pages/pad-lights.js):
+   PadForge's styles for it (Views/PadPage.xaml 10640-13449, App.xaml,
+   Resources/ControllerIcons.xaml, bb59658c8), each under the section's root.
+   The styles every pad section shares are the section kit's
+   (pages/pad-kit.css). The colors are the shared keys (shell/shell.css). */
+
+/* The section's ScrollViewer (10643): 36 at its sides, the bar's gutter
+   taken off the right (pages/pad.css). */
+.lights-section {
+    padding: 0 calc(36px - var(--pad-gutter)) 0 36px;
+}
+
+/* The tiles (TileGridPanel, 10679): 24 over and under. */
+.lights-section .lights-tiles { margin: 24px 0; }
+
+/* DzLabel (10652-10658): 170 wide, 12 before the control, wrapping. */
+.lights-section .dz-label {
+    box-sizing: border-box;
+    width: 170px;
+    margin-right: 12px;
+    color: var(--TextFillColorPrimaryBrush);
+    overflow-wrap: break-word;
+}
+
+/* The slider is the shared Slider (controls/controls.css), which gives way
+   in a SettingRow as the row's slider. DzSlider keeps 60 (10664-10671). */
+.lights-section .setting-row > .dz-slider { min-width: 60px; }
+
+/* GameModLightsLine (10692-10694): ember, wrapping, 12 over what
+   follows. */
+.lights-section .game-mod-line {
+    margin-bottom: 12px;
+    color: var(--EmberTextBrush);
+    overflow-wrap: break-word;
+}

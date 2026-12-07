@@ -81,6 +81,8 @@
         this.raf = 0;
         this.timers = [];
         this.timeouts = [];
+        this.listeners = [];
+        this.inputs = null;
         this.closed = false;
     }
 
@@ -133,6 +135,36 @@
         this.timers = [];
         this.timeouts.forEach(function (id) { global.clearTimeout(id); });
         this.timeouts = [];
+        this.listeners.forEach(function (l) { l[0].removeEventListener(l[1], l[2], l[3]); });
+        this.listeners = [];
+    };
+
+    // A listener on the page, outside the section, that the section
+    // removes on close.
+    Source.prototype.listen = function (target, type, fn, options) {
+        if (this.closed) return;
+        target.addEventListener(type, fn, options);
+        this.listeners.push([target, type, fn, options]);
+    };
+
+    // Whether a key was the input the page took last, as WPF's
+    // KeyboardNavigation.IsKeyboardMostRecentInputDevice asks
+    // (KeyboardNavigation.cs 809-812): a key going down or up makes it the
+    // keyboard, a mouse button or the wheel the mouse (KeyboardDevice.cs
+    // 730 and 746, MouseDevice.cs 1721, 1757 and 1765). The section follows
+    // the page's input from the first part that asks, and a part asks when
+    // it is built, so the key that brings the focus to it is seen.
+    Source.prototype.keyboardLast = function () {
+        if (!this.inputs && !this.closed) {
+            var inputs = this.inputs = { keys: false }, capture = { capture: true, passive: true }, self = this;
+            ["keydown", "keyup"].forEach(function (type) {
+                self.listen(document, type, function () { inputs.keys = true; }, capture);
+            });
+            ["pointerdown", "pointerup", "wheel"].forEach(function (type) {
+                self.listen(document, type, function () { inputs.keys = false; }, capture);
+            });
+        }
+        return !!this.inputs && this.inputs.keys;
     };
 
     // Rows and panels
@@ -336,6 +368,27 @@
         return commandButton(src, b, obj, command);
     }
 
+    // The keyboard's ring on WPF-UI's TextBox (pad-kit.css, .text-box.kb).
+    // WPF draws an element's focus visual when it takes the keyboard focus
+    // while a key was the input used last, and when Alt goes down (AltGr,
+    // the right Alt, too), a key a text box leaves to the window, and takes
+    // it off when the focus leaves (FrameworkElement.cs 5344-5366,
+    // KeyboardNavigation.cs 832-847, 1183-1184 and 1219-1226). The arrows
+    // move the caret, which handles them (TextEditorSelection.cs 44-45,
+    // 48-49 and 1967-1983), so they draw nothing. Windows' keyboard cues
+    // setting, off as Windows ships, makes WPF draw it on every focus
+    // (KeyboardNavigation.cs 825 and 844). A page cannot read that setting,
+    // so the ring follows the default.
+    function keyboardRing(src, input) {
+        src.keyboardLast();
+        input.addEventListener("focus", function () { input.classList.toggle("kb", src.keyboardLast()); });
+        input.addEventListener("keydown", function (e) {
+            if (e.key === "Alt" || e.key === "AltGraph") input.classList.add("kb");
+        });
+        input.addEventListener("blur", function () { input.classList.remove("kb"); });
+        return input;
+    }
+
     // DzValueEdit (PadPage.xaml 5029, FieldValueEdit 468-508)
     // A value typed in place: it writes when it loses focus, and only text
     // the person changed (UpdateSourceTrigger=LostFocus). Text that is not
@@ -344,10 +397,12 @@
     // tip }: lo and hi the range of an integer type narrower than an int,
     // as a byte's 0 to 255, past which ByteConverter fails as for text, and
     // box the look, FieldValueEdit's unless set (text-box is WPF-UI's
-    // TextBox, which DzValueEditTight is based on).
+    // TextBox, which DzValueEditTight is based on, PadPage.xaml 315, and
+    // which takes the keyboard's ring).
     function valueEdit(src, obj, prop, o) {
         o = o || {};
         var input = h("input", (o.box || "field-value-edit") + (o.cls ? " " + o.cls : ""));
+        if (o.box === "text-box") keyboardRing(src, input);
         input.type = "text";
         input.spellcheck = false;
         input.autocomplete = "off";
@@ -563,6 +618,20 @@
         return row;
     }
 
+    // SettingRow.Fills on a control the page's upgrade replaces, as the
+    // shared ComboBox puts its box in its select's place: a slot marked
+    // data-fills holds it and takes the row's room up to maxWidth
+    // (SettingRow.cs 184-193, 227-233), and the control stands at the
+    // slot's left as wide as it is, within its own least and most
+    // (HorizontalAlignment Left).
+    function fillsSlot(part, maxWidth) {
+        var slot = h("span", "fills-slot");
+        slot.setAttribute("data-fills", "");
+        if (maxWidth) slot.style.setProperty("--MaxWidth", maxWidth + "px");
+        slot.appendChild(part);
+        return slot;
+    }
+
     // TileGridPanel (Controls/TileGridPanel.cs 76-314)
     // Tiles in columns at least min wide, gap apart, as many as fit up to
     // maxColumns, each column an equal share. With balance, as few
@@ -648,8 +717,11 @@
     // FoldCard with the part-line class: PartLine (ControllerIcons.xaml
     // 849-987), a feature line in a part card's tray. o: { key, header,
     // hint, description, d (a geometry), stroked, symbol (a Fluent name),
-    // action (its Reset All), sw (its switch) }. setOn lights its icon,
-    // setSummary sets the value its line shows while it is closed.
+    // size, action (its Reset All), sw (its switch) }. size is the height
+    // at which the symbol, a stand-in for a Segoe glyph PadForge draws at
+    // 18 (884-894), inks as large as the glyph does (web/README.md, the
+    // stand-ins under SymbolIcon), 18 when not given. setOn lights its
+    // icon, setSummary sets the value its line shows while it is closed.
     function foldCard(src, o) {
         var root = h("div", "part-line");
         root.setAttribute("data-ui", "FoldCard");
@@ -658,6 +730,7 @@
         if (o.hint) root.setAttribute("data-hint", o.hint);
         if (o.description) root.setAttribute("data-description", o.description);
         if (o.symbol) root.setAttribute("data-symbol", o.symbol);
+        if (o.size) root.setAttribute("data-size", String(o.size));
         if (o.d) root.setAttribute("data-d", o.d);
         if (o.stroked) root.setAttribute("data-stroked", "");
         if (o.action) {
@@ -709,7 +782,7 @@
     // DeviceSlotConfig.cs 2196-2215), and the box's value shows again once
     // the box has answered. o: { cls, label, tip }.
     function textEdit(src, obj, prop, o) {
-        var input = h("input", "text-box" + (o.cls ? " " + o.cls : ""));
+        var input = keyboardRing(src, h("input", "text-box" + (o.cls ? " " + o.cls : "")));
         input.type = "text";
         input.spellcheck = false;
         input.autocomplete = "off";
@@ -751,11 +824,11 @@
         commandButton: commandButton, resetButton: resetButton, settingReset: settingReset,
         resetAllButton: resetAllButton,
         // Values typed, slid, switched and picked
-        valueEdit: valueEdit, textEdit: textEdit, uiSlider: uiSlider, switchCheck: switchCheck,
-        comboBox: comboBox,
+        valueEdit: valueEdit, textEdit: textEdit, keyboardRing: keyboardRing, uiSlider: uiSlider,
+        switchCheck: switchCheck, comboBox: comboBox,
         // Rows and panels
-        cardBorder: cardBorder, bareGroup: bareGroup, settingRow: settingRow, tileGrid: tileGrid,
-        partBody: partBody, moreRow: moreRow,
+        cardBorder: cardBorder, bareGroup: bareGroup, settingRow: settingRow, fillsSlot: fillsSlot,
+        tileGrid: tileGrid, partBody: partBody, moreRow: moreRow,
         foldTray: foldTray, foldCard: foldCard, separator: separator
     };
 })(window);
