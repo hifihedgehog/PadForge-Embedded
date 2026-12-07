@@ -52,6 +52,13 @@ DEFAULT = [
     # Rumble & Haptics: E72A Forward, a straight arrow, on the Trigger Routing
     # card (PadPage.xaml 7170).
     "ArrowRight24",
+    # Lights & Sound: EF31 on Indicator LEDs (11927), a traffic light, which
+    # Fluent lacks. E790 and E74D on the Key Colors buttons (12645, 12660),
+    # F404 Parametric EQ (13181), EC48 Limiter (13339), EC4F Sound Macros
+    # and Open Macro (13371, 13389) and E8B7 Sound Packages (13402). E7E8 on
+    # Control and LED Strips (12202, 12332) takes Power24.
+    "GridCircles24", "Color24", "Delete24", "DataBarVertical24", "TopSpeed24",
+    "MusicNote124", "Folder24",
 ]
 
 
