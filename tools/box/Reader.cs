@@ -23,10 +23,12 @@ sealed class PadReader
     public sealed record PadInfo(string Name, ushort Vendor, ushort Product, int Type);
 
     /// <summary>What the reader has now: the open controller, or null, its
-    /// latest reading, a count that grows with every reading taken, and the
-    /// motor and trigger motor speeds last applied.</summary>
+    /// latest reading, a count that grows with every reading taken, the
+    /// motor and trigger motor speeds last applied, and the passes a second
+    /// the reader ran in the last whole second it measured while a
+    /// controller was open, or 0 without one.</summary>
     public readonly record struct State(PadInfo? Pad, PadInput Reading, long Sequence,
-        ushort Large, ushort Small, ushort LeftTrigger, ushort RightTrigger);
+        ushort Large, ushort Small, ushort LeftTrigger, ushort RightTrigger, double Frequency);
 
     readonly string _statePath;
     readonly string? _padText;
@@ -105,6 +107,8 @@ sealed class PadReader
         int sent = 0, changes = 0, motors = 0;
         ushort large = 0, small = 0, left = 0, right = 0;
         var clock = Stopwatch.StartNew();
+        var meter = new PollRateMeter();
+        double frequency = 0;
 
         while (!_stop)
         {
@@ -209,7 +213,21 @@ sealed class PadReader
                 Line($"{now / 1000.0:F3} motors stopped: the identity or the host went away");
             }
 
-            lock (_lock) _state = new State(info, reading, sequence, large, small, left, right);
+            // The passes a second while a controller is open, as PadForge's
+            // engine measures its own (InputManager.cs 2649-2653), and none
+            // without one, as PadForge's engine gives none while it idles
+            // (2470-2471).
+            if (pad == IntPtr.Zero)
+            {
+                frequency = 0;
+                meter.Reset();
+            }
+            else if (meter.TryPass(Stopwatch.GetTimestamp(), Stopwatch.Frequency, out double passRate))
+            {
+                frequency = passRate;
+            }
+
+            lock (_lock) _state = new State(info, reading, sequence, large, small, left, right, frequency);
             Thread.Sleep(1);
         }
         Line($"stop: {changes} changes, {sent} readings sent, {motors} motor settings");

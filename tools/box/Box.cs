@@ -584,11 +584,22 @@ sealed class Box
             };
             foreach (var kv in showing.Facts) identity[kv.Key] = kv.Value?.DeepClone();
         }
+        // The engine's polling rate, as PadForge's engine card shows it
+        // (InputService.cs 4209): the reader's passes a second, while an
+        // identity is on and a controller is open. Otherwise 0, as
+        // PadForge's engine idles and gives no rate when no created and
+        // enabled slot has a device online (InputService.cs 3856).
+        bool on = identity != null && s.IdentityState != "stopped";
+        double polling = on && pad.Pad != null ? Math.Round(pad.Frequency) : 0;
         return new JsonObject
         {
             ["type"] = "status",
             ["pad"] = padNode,
             ["identity"] = identity,
+            ["engine"] = new JsonObject
+            {
+                ["pollingFrequency"] = polling,
+            },
             ["host"] = new JsonObject
             {
                 ["state"] = s.HostState,
