@@ -1,6 +1,6 @@
 /* Section 1 of the controller page, Sticks & Triggers (pages/pad-sticks.js):
    PadForge's styles for it (Views/PadPage.xaml 4986-6606, App.xaml,
-   Themes/ControllerIcons.xaml, bb59658c8), each under the section's root.
+   Resources/ControllerIcons.xaml, bb59658c8), each under the section's root.
    The styles every pad section shares are the section kit's
    (pages/pad-kit.css). The colors are the shared keys (shell/shell.css). A
    key the shared styles do not carry yet falls back to PadForge's own

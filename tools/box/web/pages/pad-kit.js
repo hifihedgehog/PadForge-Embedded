@@ -507,11 +507,20 @@
 
     // SettingRow (Controls/SettingRow.cs), in the shared control's markup
     // (controls/controls.css): data-grow for Grow, data-ends for Ends, the
-    // resets docked at the row's end, and the value after the slider in a
+    // resets docked at the row's end, and the row's value in a
     // span.setting-row-value as wide as ValueWidth. MinHeight is set on
     // each row in PadForge's markup, as here. o: { grow, ends, minHeight,
-    // valueWidth }. The parts go in with add(), which finds the slider and
-    // the value.
+    // valueWidth }. The parts go in with add(), in the order written, over
+    // one call or several.
+    //
+    // The part that gives way is the first marked data-fills, else the
+    // first slider, and never a part docked right, a reset or one marked
+    // data-dock="right" (FindFlex and IsTrailing, 179 and 212-225). What
+    // follows it, but for the parts docked right, is the value (36-43 and
+    // 393-406). The row picks that part when its parts go in, where
+    // PadForge picks it at each measure and passes over a collapsed part,
+    // so a part that fills and comes and goes in a row with a slider is
+    // not ported here.
     function settingRow(o) {
         o = o || {};
         var row = h("div", "setting-row");
@@ -519,23 +528,36 @@
         if (o.ends) row.setAttribute("data-ends", "");
         if (o.minHeight) row.style.minHeight = o.minHeight + "px";
         if (o.valueWidth) row.style.setProperty("--ValueWidth", o.valueWidth + "px");
-        var value = null, afterSlider = false;
-        row.add = function () {
-            for (var i = 0; i < arguments.length; i++) {
-                var part = arguments[i];
-                if (!part) continue;
-                if (!afterSlider && part.classList.contains("ui-slider")) {
-                    afterSlider = true;
-                    row.appendChild(part);
-                    continue;
-                }
-                if (afterSlider && o.valueWidth && !part.classList.contains("quiet-reset")) {
-                    if (!value) value = el("span", "setting-row-value", null, row);
-                    value.appendChild(part);
-                    continue;
-                }
-                row.appendChild(part);
+        var parts = [], value = null;
+        function docked(part) {
+            return part.classList.contains("quiet-reset") || part.getAttribute("data-dock") === "right";
+        }
+        function givesWay() {
+            var slider = null;
+            for (var i = 0; i < parts.length; i++) {
+                if (docked(parts[i])) continue;
+                if (parts[i].hasAttribute("data-fills")) return parts[i];
+                if (!slider && parts[i].classList.contains("ui-slider")) slider = parts[i];
             }
+            return slider;
+        }
+        // Each call lays out every part so far again, as appending moves a
+        // part: the value's span stands where its first part does.
+        row.add = function () {
+            for (var i = 0; i < arguments.length; i++) if (arguments[i]) parts.push(arguments[i]);
+            var flex = o.valueWidth ? givesWay() : null, after = false, placed = false;
+            for (var j = 0; j < parts.length; j++) {
+                var part = parts[j];
+                if (after && !docked(part)) {
+                    if (!value) value = h("span", "setting-row-value");
+                    if (!placed) { row.appendChild(value); placed = true; }
+                    value.appendChild(part);
+                } else {
+                    row.appendChild(part);
+                }
+                if (part === flex) after = true;
+            }
+            if (value && !placed && value.parentNode === row) row.removeChild(value);
             return row;
         };
         return row;
