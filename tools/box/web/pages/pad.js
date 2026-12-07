@@ -17,7 +17,9 @@
 // page mounts the shown section again when that entry becomes a different
 // object, unmounts it while another page shows, and mounts it again on the
 // way back. A section that has not registered shows its frame and its
-// title.
+// title. A section's button leaves the strip while the section has nothing
+// for this controller, and the page then shows Mappings on its first tab,
+// which Mappings opens through its toFirstTab(pad).
 (function (global) {
     "use strict";
 
@@ -131,6 +133,48 @@
         get picked() { return picked; }
     };
 
+    // The pickers' filter (PadViewModel.cs 1534-1834): what every picker of
+    // inputs on the slot offers, in every section. The search is the
+    // slot's MappingInputSearch, and narrows the pickers only while
+    // Mappings is in its list, since its box is not on the page under the
+    // picture (ApplyMappingPickerFilter, 1668-1693). The page holds that
+    // view, and Mappings tells it here. The hidden devices are the slot's
+    // HiddenPickerDeviceKeys, in any case (1577).
+    var listShown = {};
+
+    function slotKey(pad) { return pad && pad.PadIndex != null ? pad.PadIndex : 0; }
+
+    padforge.pad.pickerFilter = {
+        // PickerFilterKey (1543-1544): a choice's device guid, or "any" for
+        // the inputs of no one device.
+        key: function (c) {
+            var g = c && c.DeviceGuid;
+            return typeof g === "string" && g ? g : "any";
+        },
+        // The slot's filter as its pickers apply it now: the search, the
+        // hidden keys in lower case, and a key that changes with either.
+        of: function (pad) {
+            var hidden = {};
+            (pad && Array.isArray(pad.HiddenPickerDeviceKeys) ? pad.HiddenPickerDeviceKeys : []).forEach(function (k) {
+                if (typeof k === "string" && k.trim()) hidden[k.trim().toLowerCase()] = true;
+            });
+            var search = listShown[slotKey(pad)] === true && pad && typeof pad.MappingInputSearch === "string"
+                ? pad.MappingInputSearch : "";
+            return { search: search, hidden: hidden, key: JSON.stringify([search, Object.keys(hidden).sort()]) };
+        },
+        // MatchesPickerFilter (1549-1559): a choice shows unless its device
+        // is hidden or the search misses its name, in any case.
+        matches: function (c, filter) {
+            if (!c) return false;
+            if (filter.hidden[padforge.pad.pickerFilter.key(c).toLowerCase()] === true) return false;
+            if (filter.search && (typeof c.DisplayName !== "string"
+                || c.DisplayName.toLowerCase().indexOf(filter.search.toLowerCase()) < 0)) return false;
+            return true;
+        },
+        // Mappings says whether it shows its list.
+        setListShown: function (pad, shown) { listShown[slotKey(pad)] = !!shown; }
+    };
+
     // The shown section is mounted again whenever the slot's entry is a
     // different object from the one it was given: when a graph arrives,
     // the first and each one after the socket reconnects or the box
@@ -140,10 +184,120 @@
     function checkPad() {
         if (visible && mounted && padEntry() !== mounted.pad) mountPicked();
     }
-    if (padforge.model && padforge.model.onGraph) padforge.model.onGraph(function (state) {
-        if (state && state.$id !== undefined) padforge.model.on(state, "*", checkPad);
+    function onRoot() {
+        watchPad();
+        syncSections();
         checkPad();
+    }
+    if (padforge.model && padforge.model.onGraph) padforge.model.onGraph(function (state) {
+        watched = null;
+        if (state && state.$id !== undefined) padforge.model.on(state, "*", onRoot);
+        onRoot();
     });
+
+    // Which sections show (SyncSectionVisibility, PadPage.xaml.cs
+    // 1583-1596): a section's button shows while one of its tabs has
+    // something to show for this controller (FirstAvailableTab, 1575-1581).
+    // Each section's tabs in page order (PadViewModel.Sections.cs 62-70):
+    var SECTION_TABS = [[0, 2, 17], [3, 4, 14], [5, 9, 6, 11, 16], [8, 10, 13], [7, 12], [1, 15]];
+
+    // VirtualControllerType by value, for a box that sends the number.
+    var TYPES = ["Xbox", "PlayStation", "Extended", "Midi", "KeyboardMouse", "Nintendo", "Vr"];
+
+    // Whether a tab has something to show (IsTabAvailable, 1562-1570).
+    // Output and Bass Shakers follow their slot-type gates. The picture,
+    // Mappings, Macros and Menus are no group and always show. Every other
+    // tab is a group that SyncTabVisibility shows or collapses on the
+    // slot's type and on what it works out about the device picked in
+    // Driven by (969-1361), which the box works out as PadForge does and
+    // sends whole as the entry's SelectedDeviceCaps, each fact under its
+    // local's name, so on the box PadForge's rule applies as written. A
+    // fixture carries only the facts of the section it tests, and for it
+    // a fact left out keeps its group up, as the strip kept all six
+    // buttons before the box sent any: only a fact that is there collapses
+    // a group.
+    function tabShows(pad, tab) {
+        var caps = pad.SelectedDeviceCaps;
+        function known(v) { return typeof v === "boolean" ? v : null; }
+        function fact(name) { return known(caps && typeof caps === "object" ? caps[name] : undefined); }
+        // Any of several facts: true when the box sent one true, false
+        // when it sent each false, else not known.
+        function anyOf() {
+            var result = false;
+            for (var i = 0; i < arguments.length; i++) {
+                var v = fact(arguments[i]);
+                if (v === true) return true;
+                if (v === null) result = null;
+            }
+            return result;
+        }
+        var type = typeof pad.OutputType === "number" ? TYPES[pad.OutputType] : pad.OutputType;
+        var isKbm = type === "KeyboardMouse", isMidi = type === "Midi", isVr = type === "Vr";
+        // A raw slot whose profile declares no analog triggers (985-988),
+        // with no ExtendedConfig counted as none, as PadForge counts a null.
+        var ext = pad.ExtendedConfig;
+        var count = ext === null ? 0
+            : ext && typeof ext === "object" && typeof ext.TriggerCount === "number" ? ext.TriggerCount : null;
+        var rawNoTriggers = (type === "Extended" || type === "Nintendo") && count === 0;
+        // A row that only takes output has no stick or trigger (1252-1256).
+        var outputOnly = fact("outputOnlyRow") === true;
+        switch (tab) {
+            case 17: return known(pad.OutputTabVisible) !== false;                         // 1565
+            case 16: return known(pad.RumbleAudioTabVisible) !== false;                    // 1566
+            case 3: return !(isMidi || isVr) && !outputOnly;                               // 980
+            case 4: return !(isMidi || isKbm || isVr || rawNoTriggers) && !outputOnly;     // 989-990
+            case 5: return fact("hasForceFeedback") !== false;                             // 1242
+            case 6: return fact("hasAdaptiveTriggers") !== false;                          // 1266-1267
+            case 7: return anyOf("hasLightbar", "hasGuideLed", "hasPeripheralLighting") !== false; // 1289-1291
+            case 8: return fact("hasGyro") !== false;                                      // 1348-1349
+            case 9: return fact("hasImpulseTriggers") !== false;                           // 1350-1351
+            case 10: return fact("hasTouchpad") !== false;                                 // 1352-1353
+            case 12: return fact("hasAudio") !== false;                                    // 1354-1355
+            case 13: return fact("hasIrPointer") !== false;                                // 1356-1357
+            case 14: return fact("hasMouse") !== false;                                    // 1358-1359
+            case 11: return anyOf("hasWheel", "hasGenericWheel") !== false;                // 1360-1361
+            default: return true;                                                          // 1567-1569
+        }
+    }
+
+    // The entry the strip listens on, with the records under it whose
+    // members it reads. A graph drops every listener, and the entry and
+    // its records can each be replaced.
+    var WATCHED_MEMBERS = { SelectedDeviceCaps: 1, OutputType: 1, ExtendedConfig: 1, OutputTabVisible: 1, RumbleAudioTabVisible: 1 };
+    var watched = null;
+
+    function watchPad() {
+        var pad = padEntry();
+        var caps = pad && pad.SelectedDeviceCaps, ext = pad && pad.ExtendedConfig;
+        if (watched && watched.pad === pad && watched.caps === caps && watched.ext === ext) return;
+        if (watched) watched.offs.forEach(function (off) { off(); });
+        watched = { pad: pad, caps: caps, ext: ext, offs: [] };
+        var model = padforge.model;
+        function listen(obj, prop, fn) {
+            if (obj && typeof obj === "object" && obj.$id !== undefined) watched.offs.push(model.on(obj, prop, fn));
+        }
+        listen(pad, "*", function (value, prop) {
+            if (!WATCHED_MEMBERS[prop]) return;
+            watchPad();
+            syncSections();
+        });
+        listen(caps, "*", syncSections);
+        listen(ext, "TriggerCount", syncSections);
+    }
+
+    function syncSections() {
+        if (!els.buttons) return;
+        var pad = padEntry();
+        els.buttons.forEach(function (b, index) {
+            b.hidden = !!pad && !SECTION_TABS[index].some(function (tab) { return tabShows(pad, tab); });
+        });
+        // A section that leaves the strip while it is picked gives way to
+        // the controller's picture (EnsureSelectedTabAvailable, 1601-1608).
+        if (els.buttons[picked].hidden) {
+            if (sections[0] && sections[0].toFirstTab) sections[0].toFirstTab(pad);
+            choose(0);
+        }
+    }
 
     // The header
 
@@ -240,6 +394,7 @@
         S.on("link", render);
         S.on("input", sensed);
         render();
+        syncSections();
     }
 
     // A click on a section's button shows that section. A click on the one
@@ -248,9 +403,15 @@
     // PadPage.xaml.cs 2334-2356, 2425-2455).
     function pick(index) {
         if (index === picked && mounted) return;
+        choose(index);
+    }
+
+    // Checks a section's button, and shows the section while the page
+    // shows.
+    function choose(index) {
         picked = index;
         els.buttons.forEach(function (b, i) { b.setAttribute("aria-checked", i === index ? "true" : "false"); });
-        mountPicked();
+        if (visible) mountPicked();
     }
 
     function render() {
@@ -392,6 +553,9 @@
         // clicked on it, and the section shown keeps its content then.
         show: function () {
             var was = visible;
+            // A section that left the strip while another page showed has
+            // given way before the page mounts one.
+            syncSections();
             visible = true;
             render();
             if (!was || !mounted) mountPicked();

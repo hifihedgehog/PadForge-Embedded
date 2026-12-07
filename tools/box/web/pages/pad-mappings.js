@@ -11,17 +11,21 @@
 // controller's model, PadForge's 2D art through its layout_view.js or the
 // 3D model through viewer3d.js, with the 2D/3D toggle. The keyboard and
 // mouse, MIDI and VR views are not ported, and their ground stays empty.
+// Under the picture stand the line a recording shows and the bar of the
+// picked control with its row's lines (3650-3820).
 //
 // The List view is PadForge's mapping table (3828-4318): a band for each
 // kind of output in a gamepad's list, a row for each output, a cell in the
 // row under each device's column, and in the cell a tag for each input of
 // that device that drives the output. The rows, columns, cells and tags are
 // PadForge's own objects as the box sends them (data/model.js), and the
-// commands go to the box. What only steers this viewer's view is held here
-// for each slot, as PadForge holds it in its page or view model and never
-// saves it: the view, the search, the scope, the devices the pickers hide,
-// the folded groups, the open row, the not-connected fold and the sideways
-// scroll.
+// commands go to the box. The search and the devices the pickers hide are
+// the slot's own (MappingInputSearch, HiddenPickerDeviceKeys), and every
+// section's pickers go by them (padforge.pad.pickerFilter in pages/pad.js).
+// What only steers this viewer's view is held here for each slot, as
+// PadForge holds it in its page or view model and never saves it: the
+// view, the scope, the picked control, the folded groups, the open row, the
+// not-connected fold and the sideways scroll.
 (function (global) {
     "use strict";
 
@@ -286,7 +290,31 @@
         Pad_ResetSection_Format: "Reset {0}", // 2087
         Common_Reset: "Reset", // 4446
         Common_On: "On", // 77
-        Common_Off: "Off" // 78
+        Common_Off: "Off", // 78
+        Pad_PictureHint: "Click a control, then press the input that should drive it.", // 400
+        Pad_PictureHint_Kbm: "Click a key or a mouse button, then press the input that should drive it.", // 401
+        Pad_PictureHint_Midi: "Click a note or a slider, then press the input that should drive it.", // 402
+        Pad_Listening_Format: "Listening for {0}. Press the input on your device.", // 404
+        Common_Close: "Close", // 4674
+        Pad_Picked_Row: "Output", // 2414
+        Pad_Kind_FaceButton: "Face button", // 405
+        Pad_Kind_ShoulderButton: "Shoulder button", // 406
+        Pad_Kind_SystemButton: "System button", // 407
+        Pad_Kind_Button: "Button", // 408
+        Pad_Kind_DPad: "Directional pad", // 409
+        Pad_Kind_Stick: "Stick", // 410
+        Pad_Kind_Trigger: "Trigger", // 411
+        Pad_Kind_Touchpad: "Touchpad", // 412
+        Pad_Kind_Motion: "Motion sensor", // 413
+        Pad_Kind_Key: "Keyboard key", // 414
+        Pad_Kind_MouseButton: "Mouse button", // 415
+        Pad_Kind_MouseMovement: "Mouse movement", // 416
+        Pad_Kind_ScrollWheel: "Scroll wheel", // 417
+        Pad_Kind_ControlChange: "Control change", // 418
+        Pad_Kind_TouchSensor: "Touch sensor", // 419
+        Pad_Kind_AnalogPull: "Analog pull", // 420
+        Pad_Kind_LeftHand_Format: "{0}, left hand", // 421
+        Pad_Kind_RightHand_Format: "{0}, right hand" // 422
     };
 
     function clamp01(v) { return Math.max(0, Math.min(1, v || 0)); }
@@ -298,23 +326,23 @@
 
     function can3D() { return !!(global.BoxModel3D && global.BoxModel3D.supported()); }
 
-    // The 2D/3D button of a model's picture: PadForge's ViewModeToggle
-    // (PadPage.xaml 3634-3642), at the picture's top left. It shows the
-    // picture it switches to, a flat picture in 3D and a cube in 2D
-    // (PadPage.xaml.cs 935-938), drawn here because the Segoe MDL2 Assets
-    // glyphs PadForge uses cannot ship.
-    var ICON_FLAT = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/>'
-        + '<path d="M3.5 11.5l3.2-3.6 2.3 2.4 1.6-1.6 2.9 2.8"/><circle cx="10.8" cy="5.6" r="1.1"/></svg>';
-    var ICON_CUBE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l5.8 3.2v6.6L8 14.5l-5.8-3.2V4.7z"/>'
-        + '<path d="M2.2 4.7L8 7.9l5.8-3.2M8 7.9v6.6"/></svg>';
-
     // The slot's own controller in PictureHost (3590-3605): stage is the
     // host, and the view in it is the one show picks.
     function View(stage, onToggle) {
         this.stage = stage;
+        // The 2D/3D button of a model's picture: PadForge's ViewModeToggle
+        // (PadPage.xaml 3634-3642), at the picture's top left. It shows the
+        // picture it switches to, a flat picture in 3D and a cube in 2D
+        // (PadPage.xaml.cs 935-938). Those are Segoe MDL2 Assets' E8B9 and
+        // F158, which cannot ship, and WPF-UI's Image24 and Cube24 stand in
+        // for them (controls/symbols.js).
         this.toggle = h("button", "pv-toggle");
         this.toggle.type = "button";
         this.toggle.addEventListener("click", onToggle);
+        // Whether a click on a control of this picture reaches the page to
+        // record for its row (OnModelRecordRequested, PadPage.xaml.cs
+        // 1680-1697). No view this page draws sends one yet.
+        this.records = false;
         this.info = null;
         this.key = "";
         this.pad = null;      // the 2D drawing's box
@@ -391,7 +419,8 @@
         // The 2D/3D button shows on a model's picture only (PadPage.xaml.cs
         // 887-933), and here only where the controller has both.
         if ((want === "2d" || want === "3d") && has2D && has3D) {
-            this.toggle.innerHTML = mode === "3d" ? ICON_FLAT : ICON_CUBE;
+            this.toggle.textContent = "";
+            this.toggle.appendChild(UI.symbol(mode === "3d" ? "Image24" : "Cube24", 16));
             this.toggle.title = mode === "3d" ? MW.Pad_SwitchTo2D : MW.Pad_SwitchTo3D;
             this.toggle.setAttribute("aria-label", this.toggle.title);
             this.stage.appendChild(this.toggle);
@@ -485,12 +514,40 @@
         if (picture) picture.apply(m);
     }
 
-    // The picture's height (PictureHeightFor, PadPage.xaml.cs 1743-1774):
-    // what the page's viewport has left after the room under the page (24),
-    // in whole screen pixels and two less than fits, and 200 at least. The
-    // bar under the picture and the output cards are not ported yet, so
-    // they take no room.
+    // The picture's height (PictureHeightFor and SyncButtonsLayout,
+    // PadPage.xaml.cs 1768-1774, 1989-2029): what the page's viewport has
+    // left after the room under the page (24) and a Keyboard + Mouse slot's
+    // foot, the bar under the picture with one plain source, and the output
+    // cards folded, in whole screen pixels and two less than fits, and 200
+    // at least. The foot and the output cards are not on this page yet, so
+    // they take no room. The line a recording shows is a row the page grows
+    // by, and takes none.
     var PICTURE_MIN = 200, PAGE_FOOT = 24, PAGE_SIDE = 36;
+
+    // PictureBarBaseHeight and _barMeasured (1827-1834): the bar's height
+    // with one plain source, 251 until a plain row is measured. One
+    // measurement serves every slot, as it does on PadForge's one page.
+    var BAR_BASE = 251, barMeasured = BAR_BASE;
+
+    // PlainBarHeight (1843-1852): the bar's height while it shows one row
+    // whose one source is plain, and otherwise not a number.
+    function plainBarHeight() {
+        if (els.bar.hidden || els.barRows.length !== 1) return NaN;
+        var hgt = els.bar.getBoundingClientRect().height;
+        if (!(hgt > 0)) return NaN;
+        return isPlainOneSource(rowOfTarget(sec.pad, sec.st.picked)) ? hgt : NaN;
+    }
+
+    // SteadyFoldedHeight (1886-1893) for the bar: nothing while it is
+    // hidden, the last measurement while it cannot be measured, and a
+    // measurement within two of the last one is the last one.
+    function steadyBarHeight(shown, measured) {
+        if (!shown) return 0;
+        if (isNaN(measured)) return isNaN(barMeasured) ? 0 : barMeasured;
+        if (Math.abs(measured - barMeasured) < 2) return barMeasured;
+        barMeasured = measured;
+        return measured;
+    }
 
     function sizePicture() {
         if (!els) return;
@@ -501,15 +558,19 @@
         if (els.scroll.style.paddingRight !== right) els.scroll.style.paddingRight = right;
         var viewport = els.scroll.clientHeight;
         if (viewport <= 0) return;
+        var around = PAGE_FOOT;
+        var bar = steadyBarHeight(!els.bar.hidden, plainBarHeight());
+        var folded = 0;
         var ratio = global.devicePixelRatio > 0 ? global.devicePixelRatio : 1;
-        var pixels = Math.floor((viewport - PAGE_FOOT) * ratio + 0.001) - 2;
+        var pixels = Math.floor((viewport - around - bar - folded) * ratio + 0.001) - 2;
         els.ground.style.height = Math.max(PICTURE_MIN, pixels / ratio) + "px";
     }
 
     // The page under the head scrolls (ButtonsScroll, 3507-3511). The
     // card's body (3539-3542) holds the page's ground (PictureGround,
     // 3564-3575), on it the ember floor (3576-3585), and over the floor
-    // PictureHost (3590-3605).
+    // PictureHost (3590-3605). Under the ground stand the line a recording
+    // shows (3660-3687) and the bar of the picked control (3737-3820).
     function buildPicture() {
         var scroll = h("div", "pv-scroll");
         var page = h("div", "pv-page");
@@ -520,17 +581,30 @@
         floor.appendChild(host);
         ground.appendChild(floor);
         body.appendChild(ground);
+        els = { scroll: scroll, ground: ground, barKey: "", barRows: [], barHeight: -1 };
+        buildLine(body);
+        buildBar(body);
         page.appendChild(body);
         scroll.appendChild(page);
         sec.root.appendChild(scroll);
 
-        els = { scroll: scroll, ground: ground };
         picture = new View(host, toggleMode);
         picture.show(null);
         // The outer box: the padding sizePicture sets would otherwise
         // resize what is watched inside the same notification.
         els.sizer = new ResizeObserver(sizePicture);
         els.sizer.observe(scroll, { box: "border-box" });
+        // The bar sizes the picture again when its height changes while it
+        // shows (PictureBar_SizeChanged, 2035-2038).
+        els.barSizer = new ResizeObserver(function () {
+            if (!els) return;
+            var hgt = els.bar.hidden ? 0 : els.bar.getBoundingClientRect().height;
+            if (hgt === els.barHeight) return;
+            els.barHeight = hgt;
+            if (!els.bar.hidden) sizePicture();
+        });
+        els.barSizer.observe(els.bar);
+        renderPicked();
         if (S.status) onStatus(S.status);
     }
 
@@ -540,10 +614,255 @@
             picture = null;
         }
         if (els) {
+            dropEditor();
             els.sizer.disconnect();
+            els.barSizer.disconnect();
             if (els.scroll.parentNode) els.scroll.parentNode.removeChild(els.scroll);
             els = null;
         }
+    }
+
+    // The line under the picture (PictureLineRow, PadPage.xaml 3660-3687):
+    // over the hairline under the picture, with a hairline of its own
+    // under it. While a recording waits for an input it says which control
+    // and has Stop, after a dot in ember. After a recording the box could
+    // not start it says why, after the info glyph, with no Stop. The words
+    // are read out as they change (LiveText.Polite).
+    function buildLine(body) {
+        var row = h("div", "pv-linerow");
+        row.hidden = true;
+        var line = h("div", "pv-line");
+        var dot = h("span", "pv-linedot");
+        // E946, Info, at 14 (3676): Info24 stands in at 16 (pad-mappings.css).
+        var glyph = h("span", "pv-lineglyph");
+        glyph.appendChild(UI.symbol("Info24", 16));
+        var text = h("span", "pv-linetext");
+        text.setAttribute("aria-live", "polite");
+        var stopButton = h("button", "ui-button pv-linestop", MW.Common_Stop);
+        stopButton.type = "button";
+        stopButton.addEventListener("click", listeningStop);
+        line.appendChild(dot);
+        line.appendChild(glyph);
+        line.appendChild(text);
+        line.appendChild(stopButton);
+        row.appendChild(line);
+        body.appendChild(row);
+        els.lineRow = row;
+        els.lineDot = dot;
+        els.lineGlyph = glyph;
+        els.lineText = text;
+        els.lineStop = stopButton;
+    }
+
+    // The bar under the picture (PictureBar, 3737-3820): the picked
+    // control's head with its name, its kind, a segment for each of its
+    // rows where it has more than one, and the cross that lets go of it.
+    // Under the head the chosen row's lines, the body an open row of the
+    // list shows (MappingRowPanel, 3805-3818).
+    function buildBar(body) {
+        var bar = h("div", "pv-bar");
+        bar.hidden = true;
+        var head = h("div", "pv-pickedhead");
+        var name = h("span", "pv-pickedname");
+        var kind = h("span", "pv-pickedkind");
+        var fill = h("div", "pv-pickedfill");
+        var track = h("div", "segment-track pv-pickedtrack");
+        track.setAttribute("role", "radiogroup");
+        track.setAttribute("aria-label", MW.Pad_Picked_Row);
+        fill.appendChild(track);
+        // PickedLetGo (3745-3753): RowIconButton's cross, a Tab stop after
+        // the segments.
+        var letGoButton = h("button", "pm-rowbtn pv-letgo");
+        letGoButton.type = "button";
+        letGoButton.title = MW.Common_Close;
+        letGoButton.setAttribute("aria-label", MW.Common_Close);
+        letGoButton.appendChild(pathIcon("M 4,4 L 12,12 M 12,4 L 4,12", 16, 16, 1.2));
+        letGoButton.addEventListener("click", letGo);
+        head.appendChild(name);
+        head.appendChild(kind);
+        head.appendChild(fill);
+        head.appendChild(letGoButton);
+        var lines = h("div", "pv-pickedlines");
+        bar.appendChild(head);
+        bar.appendChild(lines);
+        body.appendChild(bar);
+        els.bar = bar;
+        els.pickedName = name;
+        els.pickedKind = kind;
+        els.track = track;
+        els.lines = lines;
+    }
+
+    // The bar and the line follow the pick, the view and the rows
+    // (RaisePickedChanged, PadViewModel.Sections.cs 470-480). Under the
+    // picture a pick that names no row is no pick, and is forgotten, as is
+    // the table's selection with the table's rows (ApplyMappingPickerFilter,
+    // PadViewModel.cs 1708-1733). The picture is sized again for the bar
+    // (PadPage.xaml.cs 4495-4504).
+    function renderPicked() {
+        if (!els) return;
+        var st = sec.st;
+        var row = rowOfTarget(sec.pad, st.picked);
+        if (st.picked !== null && !row) {
+            st.picked = null;
+            st.open = null;
+        }
+        renderBar(row);
+        renderLine();
+        syncFoot();
+        sizePicture();
+    }
+
+    function renderBar(row) {
+        els.bar.hidden = !row;
+        if (!row) {
+            if (sec.ed && els.lines.contains(sec.ed.el)) dropEditor();
+            els.barKey = "";
+            els.barRows = [];
+            els.track.textContent = "";
+            return;
+        }
+        // PickedName and PickedKind (Sections.cs 324-345, 3754-3761).
+        els.pickedName.textContent = pickedName(sec.type, row);
+        var kind = kindOf(sec.type, row);
+        els.pickedKind.textContent = kind;
+        els.pickedKind.hidden = !kind;
+        // PickedRowsView (Sections.cs 540-592): a segment for each row of
+        // the picked control, its BarLabel, checked on the picked row,
+        // which is the table's selected one (3788-3794). A click makes its
+        // row the picked one (PickedRow_Click, PadPage.xaml.cs 2125-2129).
+        var rows = barRows(sec.pad, row);
+        var key = rows.map(function (r) { return r.$id; }).join(",");
+        if (key !== els.barKey) {
+            els.barKey = key;
+            els.track.textContent = "";
+            rows.forEach(function (r) {
+                var target = r.TargetSettingName;
+                els.track.appendChild(segment("", function () { if (sec && els) pick(target); }));
+            });
+        }
+        els.barRows = rows;
+        rows.forEach(function (r, i) {
+            var b = els.track.children[i];
+            var words = r.BarLabel == null ? "" : String(r.BarLabel);
+            if (b.textContent !== words) b.textContent = words;
+            b.setAttribute("aria-checked", String(r === row));
+        });
+        // The track hides with no row or one (3768-3779).
+        els.track.hidden = rows.length < 2;
+        var body = editorFor(row);
+        if (body.parentNode !== els.lines) els.lines.appendChild(body);
+    }
+
+    function isText(v) { return typeof v === "string" && v.length > 0; }
+
+    // IsListening (PadViewModel.Sections.cs 690-691): a recording waits
+    // for an input on this slot, one control's or Map All's.
+    function isListening(pad) { return !!pad && (isText(pad.CurrentRecordingTarget) || isText(pad.MapAllPromptText)); }
+
+    // The box's word on why the last recording could not start, while the
+    // line says it (RecordRefusal, ShowRecordRefusal and ClearRecordRefusal,
+    // Sections.cs 731-763): a pick or a recording that starts since takes it
+    // off the line, and a word the box sends again puts it back.
+    function shownRefusal() {
+        var r = sec.pad ? sec.pad.RecordRefusal : null;
+        return isText(r) && !sec.st.refusalHidden ? r : null;
+    }
+
+    // PictureLineText (Sections.cs 703-713): Map All's prompt, the control
+    // being recorded, the refusal, or how to map a control.
+    function pictureLineText(pad) {
+        if (isText(pad.MapAllPromptText)) return pad.MapAllPromptText;
+        var row = rowOfTarget(pad, pad.CurrentRecordingTarget);
+        if (row) return S.format(MW.Pad_Listening_Format, row.TargetLabel == null ? "" : String(row.TargetLabel));
+        var refusal = shownRefusal();
+        if (refusal !== null) return refusal;
+        return pictureHintText(sec.type);
+    }
+
+    // ShowPictureLine (Sections.cs 697) and the line's parts (3667-3684):
+    // the dot and Stop while listening, the glyph otherwise. Stop acts
+    // through what the box offers (canStop).
+    function renderLine() {
+        var pad = sec.pad, on = isListening(pad);
+        els.lineRow.hidden = !(on || shownRefusal() !== null);
+        if (els.lineRow.hidden) return;
+        els.lineDot.hidden = !on;
+        els.lineGlyph.hidden = on;
+        els.lineStop.hidden = !on;
+        els.lineStop.disabled = !canStop(pad);
+        var text = pictureLineText(pad);
+        if (els.lineText.textContent !== text) els.lineText.textContent = text;
+    }
+
+    // ListeningStop_Click (PadPage.xaml.cs 2103-2114): Stop ends Map All
+    // while it runs, and otherwise cancels the one recording the way a
+    // second click on its control does, through the page's record event
+    // (ControllerElementRecordRequested).
+    function canStop(pad) {
+        if (pad.IsMapAllActive === true) return offers(pad, "StopMapAll");
+        return isText(pad.CurrentRecordingTarget) && offers(pad, "ControllerElementRecordRequested");
+    }
+
+    function listeningStop() {
+        if (!sec || !sec.pad) return;
+        var pad = sec.pad;
+        if (pad.IsMapAllActive === true) { run(pad, "StopMapAll"); return; }
+        if (isText(pad.CurrentRecordingTarget)) run(pad, "ControllerElementRecordRequested", pad.CurrentRecordingTarget);
+    }
+
+    // ShowKbmFoot and ShowOutputGroup (Sections.cs 431, 149): a Keyboard +
+    // Mouse slot's foot, and the output lines in the card's tray. Neither
+    // is on this page yet.
+    function kbmFootShown() { return false; }
+    function outputGroupShown() { return false; }
+
+    // PictureIsCardFoot (Sections.cs 468): with no bar, no foot and no
+    // output lines under it, the picture is the card's foot and takes its
+    // lower corners. The last part shown lies over the card's bottom
+    // hairline, as WPF lays the card's body and its rows over each other in
+    // one grid (3535-3542).
+    function syncFoot() {
+        var barShown = !els.bar.hidden;
+        els.ground.classList.toggle("foot", !barShown && !kbmFootShown() && !outputGroupShown());
+        var last = els.ground;
+        [els.ground, els.lineRow, els.bar].forEach(function (el) {
+            el.classList.remove("pv-last");
+            if (!el.hidden) last = el;
+        });
+        last.classList.add("pv-last");
+    }
+
+    // LetGoOfThePick (PadPage.xaml.cs 397-409): under the picture, not
+    // while Map All runs, with a row picked. A lone recording is canceled
+    // first, as the line's Stop cancels it.
+    function letGo() {
+        if (!sec || !sec.pad || isList() || sec.pad.IsMapAllActive === true) return;
+        if (!rowOfTarget(sec.pad, sec.st.picked)) return;
+        var recording = sec.pad.CurrentRecordingTarget;
+        if (isText(recording)) run(sec.pad, "ControllerElementRecordRequested", recording);
+        pick(null);
+    }
+
+    // EscapeBelongsToTheBox (425-428): a box typed into keeps its Escape.
+    function typesText(el) {
+        if (!el || el.nodeType !== 1) return false;
+        if (el.isContentEditable || el.tagName === "TEXTAREA") return true;
+        return el.tagName === "INPUT" && /^(text|search|number|password|email|url|tel)$/i.test(el.type);
+    }
+
+    // PadPage_KeyDown (411-423): Escape on the page lets go of the picked
+    // control, not while a control records or Map All runs, and not from a
+    // box typed into. An Escape a control took first is its own.
+    function onPageKey(e) {
+        if (e.key !== "Escape" || e.defaultPrevented || !sec || !sec.pad) return;
+        var t = e.target;
+        if (t !== document.body && !(t && t.closest && t.closest(".pad-page"))) return;
+        if (typesText(t)) return;
+        if (isList() || !rowOfTarget(sec.pad, sec.st.picked)) return;
+        if (sec.pad.IsMapAllActive === true || isText(sec.pad.CurrentRecordingTarget)) return;
+        pick(null);
+        e.preventDefault();
     }
 
     // The box's state
@@ -642,6 +961,169 @@
         return true;
     }
 
+    // The picked control (PadViewModel.Sections.cs 265-627)
+
+    function lower(v) { return typeof v === "string" ? v.toLowerCase() : null; }
+    function controlOf(m) { return m.Control == null ? null : m.Control; }
+
+    // RowOfTarget (596-606): the row a target names, by its own name or by
+    // its opposite direction's, in any case.
+    function rowOfTarget(pad, target) {
+        var t = lower(target);
+        if (!pad || !t) return null;
+        var rows = arr(pad.Mappings);
+        for (var i = 0; i < rows.length; i++) {
+            var m = rows[i];
+            if (m && (lower(m.TargetSettingName) === t || lower(m.NegSettingName) === t)) return m;
+        }
+        return null;
+    }
+
+    // IsFamilyCategory (612-613): a stick's two axes and the D-pad's four
+    // directions are one control on the picture.
+    function isFamilyCategory(cat) { return cat === "DPad" || cat === "LeftStick" || cat === "RightStick"; }
+
+    // FamilyOf (506-516): the control a row is part of, by its category, or
+    // for a stick's click by its stick. Null for a row that is a control by
+    // itself.
+    function familyOf(m) {
+        if (!m) return null;
+        var cat = categoryOf(m);
+        if (isFamilyCategory(cat)) return cat;
+        var name = m.Role != null ? m.Role : m.TargetSettingName;
+        if (name === "LeftThumbButton" || name === "VrLStickClick") return "LeftStick";
+        if (name === "RightThumbButton" || name === "VrRStickClick") return "RightStick";
+        return null;
+    }
+
+    // SameControl (496-498) and SamePickRows (484-491).
+    function sameControl(a, b) {
+        var family = familyOf(a);
+        return family !== null && familyOf(b) === family && controlOf(a) === controlOf(b);
+    }
+
+    function samePickRows(pad, a, b) {
+        var rowA = rowOfTarget(pad, a), rowB = rowOfTarget(pad, b);
+        if (!rowA || !rowB) return false;
+        return rowA === rowB || sameControl(rowA, rowB);
+    }
+
+    // RowMatchesPick (621-627): the picked row, or a row of the picked
+    // row's control.
+    function rowMatchesPick(m, target, family, control) {
+        if (!m || !target) return false;
+        if (lower(m.TargetSettingName) === lower(target)) return true;
+        return family !== null && familyOf(m) === family && controlOf(m) === control;
+    }
+
+    // The bar's rows (PickedRowsView, IsBarRow and BarOrder, 522-592): the
+    // picked control's own rows in the list's order, then a row that joins
+    // it from another group, as a stick's click joins its axes. The slot's
+    // surface mode, which narrows a Keyboard + Mouse slot's rows (IsBarRow
+    // 573, RowMatchesSurface PadViewModel.cs 1617-1636), is the box's to
+    // apply and is not applied here.
+    function barRows(pad, picked) {
+        if (!picked) return [];
+        var target = picked.TargetSettingName, family = familyOf(picked), control = controlOf(picked);
+        var own = [], joins = [];
+        arr(pad.Mappings).forEach(function (m) {
+            if (!m || !rowMatchesPick(m, target, family, control)) return;
+            (!isFamilyCategory(categoryOf(m)) && familyOf(m) !== null ? joins : own).push(m);
+        });
+        return own.concat(joins);
+    }
+
+    // PickedName (324-339): a stick and the D-pad by the list's group's
+    // name, whichever of their rows was picked. A control of a slot with
+    // several to a category, a keyboard and mouse slot's, and every
+    // one-row control by the row's name for the bar.
+    function pickedName(type, row) {
+        if (!row) return "";
+        var own = typeof row.BarLabel === "string" ? row.BarLabel : "";
+        if (row.Control != null || type === "KeyboardMouse") return own;
+        var family = familyOf(row);
+        return family === "DPad" ? MW.Preview_DPad
+            : family === "LeftStick" ? MW.Menu_Host_LeftStick
+                : family === "RightStick" ? MW.Menu_Host_RightStick : own;
+    }
+
+    // MappingSetMigrator.PressureTargets and IsPressureTarget
+    // (PadForge.Engine/Data/MappingSetMigrator.cs 66-87): a DualShock 3's
+    // ten pressure rows, a name matched exactly.
+    var PRESSURE_TARGETS = ["PressureButtonA", "PressureButtonB", "PressureButtonX", "PressureButtonY",
+        "PressureLeftShoulder", "PressureRightShoulder",
+        "PressureDPadUp", "PressureDPadDown", "PressureDPadLeft", "PressureDPadRight"];
+
+    // KindOf (356-398): what kind of control a row is an output of, in the
+    // words of the bar's small line.
+    function kindOf(type, row) {
+        if (!row) return "";
+        var target = typeof row.TargetSettingName === "string" ? row.TargetSettingName : "";
+        if (type === "KeyboardMouse") {
+            if (target.indexOf("KbmKey") === 0) return MW.Pad_Kind_Key;
+            if (target.indexOf("KbmMBtn") === 0) return MW.Pad_Kind_MouseButton;
+            if (target.indexOf("KbmScroll") === 0) return MW.Pad_Kind_ScrollWheel;
+            if (target.indexOf("KbmMouse") === 0) return MW.Pad_Kind_MouseMovement;
+            return "";
+        }
+        if (type === "Midi") {
+            if (row.PictureName != null) return typeof row.TargetLabel === "string" ? row.TargetLabel : "";
+            return target.indexOf("MidiCC") === 0 ? MW.Pad_Kind_ControlChange : "";
+        }
+        if (type === "Vr") return vrKindOf(target);
+        var family = familyOf(row);
+        if (family === "DPad") return MW.Pad_Kind_DPad;
+        if (family === "LeftStick" || family === "RightStick") return MW.Pad_Kind_Stick;
+        var cat = categoryOf(row);
+        if (cat === "Triggers") return PRESSURE_TARGETS.indexOf(target) >= 0 ? "" : MW.Pad_Kind_Trigger;
+        if (cat === "Touchpad") return MW.Pad_Kind_Touchpad;
+        if (cat === "Motion") return MW.Pad_Kind_Motion;
+        switch (row.Role != null ? row.Role : target) {
+            case "ButtonA": case "ButtonB": case "ButtonX": case "ButtonY": return MW.Pad_Kind_FaceButton;
+            case "LeftShoulder": case "RightShoulder": return MW.Pad_Kind_ShoulderButton;
+            case "ButtonBack": case "ButtonStart": case "ButtonGuide": case "ButtonShare": case "ButtonMute":
+            case "ButtonC": case "ButtonQuickAccess": return MW.Pad_Kind_SystemButton;
+            case "LeftTrigger": case "RightTrigger": return MW.Pad_Kind_Trigger;
+            case "TouchpadClick": case "LeftTouchpadClick": case "RightTouchpadClick": return MW.Pad_Kind_Touchpad;
+            default: return MW.Pad_Kind_Button;
+        }
+    }
+
+    // VrKindOf (403-416): a VR control's kind and the hand it is in.
+    function vrKindOf(target) {
+        if (target.length < 4 || target.indexOf("Vr") !== 0) return "";
+        var part = target.substring(3), kind;
+        if (part === "A" || part === "B" || part === "System" || part === "GripClick" || part === "TriggerClick") kind = MW.Pad_Kind_Button;
+        else if (part === "ATouch" || part === "BTouch") kind = MW.Pad_Kind_TouchSensor;
+        else if (part === "Trigger" || part === "Grip") kind = MW.Pad_Kind_AnalogPull;
+        else kind = part.indexOf("Stick") === 0 ? MW.Pad_Kind_Stick : "";
+        if (!kind) return "";
+        return S.format(target.charAt(2) === "L" ? MW.Pad_Kind_LeftHand_Format : MW.Pad_Kind_RightHand_Format, kind);
+    }
+
+    // PictureHintText (457-462): how to map a control, in the words of what
+    // the slot's picture holds.
+    function pictureHintText(type) {
+        return type === "KeyboardMouse" ? MW.Pad_PictureHint_Kbm : type === "Midi" ? MW.Pad_PictureHint_Midi : MW.Pad_PictureHint;
+    }
+
+    // ShowPickedValue (426) and ShowRowValue (PadViewModel.List.cs 362): a
+    // row's live value shows in the list, and under the picture on every
+    // slot but a Keyboard + Mouse or a MIDI slot.
+    function showRowValue() {
+        return isList() || (sec.type !== "KeyboardMouse" && sec.type !== "Midi");
+    }
+
+    // IsPlainOneSource (PadPage.xaml.cs 1856-1861): one source read through
+    // its own input with nothing under it, when the bar is at its least.
+    function isPlainOneSource(row) {
+        return !!row && arr(row.ExtraSources).length === 0 && row.IsPrimaryDirect === true
+            && row.IsDeadZoneApplicable !== true && row.ShouldShowCustomExpression !== true && row.IsMotionAxisRow !== true
+            && row.IsInvertOutputApplicable !== true && row.IsGyroSource !== true && row.IsGyroLeanSource !== true
+            && row.IsParamAccelApplicable !== true && row.IsMouseCursorSource !== true && row.IsIrPointerSource !== true
+            && row.IsMouseMotionSource !== true && row.ShouldShowEmptyDirectionHint !== true;
+    }
+
     // HexToBrushConverter: #RGB, #ARGB, #RRGGBB or #AARRGGBB, alpha first,
     // or a color's name. Anything else, a blank included, is #555555.
     function hexToCss(v) {
@@ -698,21 +1180,6 @@
         return f;
     }
 
-    // KindIcon's glyph (DeviceTypeGlyph.For, Common/DeviceTypeGlyph.cs 24-50),
-    // drawn with the Fluent symbol that stands in for each Segoe glyph, at
-    // the icon's font size: 12 in the list's head, 14 on a source's line.
-    // TypeShape is a geometry, which the box does not send.
-    var KIND_SYMBOLS = {};
-    KIND_SYMBOLS[String.fromCharCode(0xE7FC)] = "Games24";
-    KIND_SYMBOLS[String.fromCharCode(0xE765)] = "Keyboard24";
-    KIND_SYMBOLS[String.fromCharCode(0xE8D6)] = "MusicNote224";
-    KIND_SYMBOLS[String.fromCharCode(0xF119)] = "HeadsetVr24";
-
-    function kindIcon(glyph, size) {
-        var name = KIND_SYMBOLS[glyph || ""];
-        return name ? UI.symbol(name, size || 12) : null;
-    }
-
     // LevelBar (Controls/LevelBar.cs): the fill from the start to the level,
     // or on a centered bar from the middle to the level.
     function setLevelBar(barEl, level, centered) {
@@ -727,20 +1194,30 @@
 
     // What the page holds for each slot, by PadIndex, from one mount to the
     // next. PadForge starts each as written here: the picture
-    // (PadViewModel.Sections.cs 139-145), no search (PadViewModel.cs
-    // 1561-1572), All (1591-1612), every device shown in the pickers
-    // (1823-1828), the sticks' groups folded (Sections.cs 663-666), nothing
-    // open or picked (Sections.cs 272), the fold closed and the cells at
-    // their start (PadViewModel.List.cs 266-289).
+    // (PadViewModel.Sections.cs 139-145), All (PadViewModel.cs 1591-1612),
+    // the sticks' groups folded (Sections.cs 663-666), nothing open or
+    // picked (Sections.cs 272), the fold closed and the cells at their
+    // start (PadViewModel.List.cs 266-289). refusalHidden is the page's
+    // ClearRecordRefusal (Sections.cs 756-763): a pick or a recording that
+    // starts takes the box's refusal off the line until the box sends
+    // another.
     var held = {};
 
     function stateOf(pad) {
         var k = pad && pad.PadIndex != null ? pad.PadIndex : 0;
         return held[k] || (held[k] = {
-            tab: 0, search: "", scope: "All", hidden: {}, closed: { LeftStick: true, RightStick: true },
-            awayOpened: false, columnsKey: "", room: 0, offset: 0, open: null, picked: null, chipCycle: {}
+            tab: 0, scope: "All", closed: { LeftStick: true, RightStick: true },
+            awayOpened: false, columnsKey: "", room: 0, offset: 0, open: null, picked: null, chipCycle: {},
+            refusalHidden: false
         });
     }
+
+    // The pickers' filter is the slot's, and pages/pad.js applies it
+    // (padforge.pad.pickerFilter). The list's rows go by the same search
+    // (RowMatchesSearch, PadViewModel.cs 1656-1666).
+    function pickerFilter() { return global.padforge.pad.pickerFilter; }
+    function filterOf() { return pickerFilter().of(sec && sec.pad); }
+    function listSearch(pad) { return pad && typeof pad.MappingInputSearch === "string" ? pad.MappingInputSearch : ""; }
 
     var sec = null;   // the section while it is mounted
 
@@ -765,6 +1242,15 @@
         if (f.chips) renderChips();
         if (f.list && sec.list) renderList();
         else if (f.layout && sec.list) layoutList();
+        // The bar and the line are the picture's. The list has neither: its
+        // open row is the pick's, and a row shows its own recording.
+        if (els) {
+            if (f.picked) renderPicked();
+            else if (f.line) {
+                renderLine();
+                syncFoot();
+            }
+        }
     }
 
     // The card's head (PadPage.xaml 2977-3236)
@@ -814,6 +1300,11 @@
         H.layers.hidden = true;
         lead.appendChild(H.layers);
 
+        // How to map a control, over the picture (PictureHint, 3114-3118).
+        H.hint = h("div", "pm-hint");
+        H.hint.hidden = true;
+        lead.appendChild(H.hint);
+
         // The list's tools (3124-3194).
         H.tools = h("div", "pm-tools");
         H.field = h("div", "ui-field pm-search");
@@ -825,7 +1316,8 @@
         H.search.autocomplete = "off";
         H.search.placeholder = MW.Mapping_FilterSearch_Placeholder;
         H.search.setAttribute("aria-label", MW.Mapping_FilterSearch_Placeholder);
-        H.search.value = sec.st.search;
+        H.search.value = listSearch(sec.pad);
+        H.searchTimer = 0;
         H.field.appendChild(H.search);
         // WPF-UI's TextBox clear button: while the box has the focus and
         // words, out of the Tab order.
@@ -885,27 +1377,43 @@
         H.el.appendChild(row);
         sec.head = H;
 
+        // The box is the slot's MappingInputSearch (PadViewModel.cs
+        // 1561-1572), written as each letter lands (Mode=TwoWay,
+        // UpdateSourceTrigger=PropertyChanged, PadPage.xaml 3141). Its
+        // setter narrows the rows and the pickers, and the page follows the
+        // box's answer (onPadChange). A moment after the last letter the box
+        // shows the box's words again, as a binding reads its source back.
         H.search.addEventListener("input", function () {
-            if (!sec) return;
-            sec.st.search = H.search.value;
+            if (!sec || !sec.pad) return;
+            write(sec.pad, "MappingInputSearch", H.search.value);
             syncClear();
-            schedule("list");
+            readSearchLater();
         });
         H.search.addEventListener("focus", syncClear);
-        H.search.addEventListener("blur", syncClear);
+        H.search.addEventListener("blur", function () { syncClear(); syncSearch(); });
         H.clear.addEventListener("mousedown", function (e) { e.preventDefault(); });
         H.clear.addEventListener("click", function () {
-            if (!sec) return;
+            if (!sec || !sec.pad) return;
             H.search.value = "";
-            sec.st.search = "";
+            write(sec.pad, "MappingInputSearch", "");
             syncClear();
-            schedule("list");
+            readSearchLater();
             H.search.focus();
         });
         function syncClear() { H.clear.hidden = !(document.activeElement === H.search && H.search.value); }
+        function readSearchLater() {
+            if (H.searchTimer) global.clearTimeout(H.searchTimer);
+            H.searchTimer = global.setTimeout(function () {
+                H.searchTimer = 0;
+                if (sec && sec.head === H) syncSearch(true);
+            }, SETTLE_MS);
+        }
 
         H.filter.addEventListener("click", function (e) { toggleFilter(e.detail === 0); });
-        H.pop.addEventListener("close", function () { H.filter.setAttribute("aria-pressed", "false"); });
+        H.pop.addEventListener("close", function () {
+            H.filter.setAttribute("aria-pressed", "false");
+            if (sec && sec.head === H) dropFilter();
+        });
         H.pop.addEventListener("keydown", cycleTab);
 
         // MappingSurfaceScope's setter (PadViewModel.cs 1597-1611): All,
@@ -921,8 +1429,7 @@
         // runs, else Map All.
         H.mapAll.addEventListener("click", function () {
             if (!sec || !sec.pad) return;
-            var m = bm();
-            if (sec.pad.IsMapAllActive === true) { if (m) m.invoke(sec.pad, "StopMapAll"); }
+            if (sec.pad.IsMapAllActive === true) run(sec.pad, "StopMapAll");
             else run(sec.pad, "MapAllCommand");
         });
 
@@ -970,8 +1477,17 @@
             });
         }
 
+        // The hint shows under the picture once a click on a control there
+        // asks the box to record for its row.
+        H.hint.textContent = pictureHintText(sec.type);
+        H.hint.hidden = list || !offers(pad, "ControllerElementRecordRequested") || !(picture && picture.records === true);
+
         H.tools.hidden = !list;
-        H.filter.hidden = !(pad && arr(pad.PickerDeviceFilterEntries).length);
+        // The search box shows while the box sends the slot's search, and
+        // the device filter while it sends an entry's shown state.
+        H.field.hidden = !searchable(pad);
+        syncSearch(false);
+        H.filter.hidden = !filterable(pad);
         if (!list || H.filter.hidden) UI.Flyout.hide(H.pop);
         H.scope.hidden = !(pad && pad.KbmSurfaceScopeVisible === true);
         if (H.scopeSel.value !== st.scope) {
@@ -987,35 +1503,32 @@
         if (H.more.hidden) closeMenu();
     }
 
+    function searchable(pad) { return !!pad && typeof pad.MappingInputSearch === "string"; }
+
+    function filterable(pad) {
+        return !!pad && arr(pad.PickerDeviceFilterEntries).some(function (en) { return !!en && typeof en.IsShown === "boolean"; });
+    }
+
+    // The box shows the slot's search while it is not typed into, and once
+    // the typing has settled (readSearchLater) whatever the box holds.
+    function syncSearch(settled) {
+        var H = sec.head, words = listSearch(sec.pad);
+        if (H.search.value === words) return;
+        if (!settled && document.activeElement === H.search) return;
+        H.search.value = words;
+        H.clear.hidden = !(document.activeElement === H.search && H.search.value);
+    }
+
     // The device filter (3147-3171): which devices' inputs the pickers
-    // offer. PadForge keeps the hidden ones by slot and saves them
-    // (PadViewModel.cs 1574-1578, 1788-1814). The page keeps them for the
-    // session.
+    // offer, a box for each of the slot's PickerDeviceFilterEntries bound
+    // two ways to its IsShown (3161-3168). The entry's setter hides or shows
+    // its device in every picker of the slot and saves the slot's hidden
+    // keys (OnPickerEntryToggled, PadViewModel.cs 1808-1814, 1824-1828), and
+    // the pickers follow the slot's HiddenPickerDeviceKeys (onPadChange).
     function toggleFilter(byKeys) {
         var H = sec.head;
         if (!H.pop.hidden) { UI.Flyout.hide(H.pop); return; }
-        var st = sec.st;
-        H.pop.textContent = "";
-        H.pop.appendChild(h("div", "pm-filter-head", MW.Mapping_FilterDevices_Header));
-        arr(sec.pad && sec.pad.PickerDeviceFilterEntries).forEach(function (en) {
-            if (!en) return;
-            var key = en.Key;
-            var label = h("label", "pm-check");
-            var input = h("input");
-            input.type = "checkbox";
-            input.checked = st.hidden[key] !== true;
-            input.addEventListener("change", function () {
-                if (input.checked) delete st.hidden[key];
-                else st.hidden[key] = true;
-                if (sec && sec.ed) syncPickerFilter(sec.ed);
-            });
-            var box = h("span", "pm-check-box");
-            box.appendChild(UI.symbol("Checkmark48", 13));
-            label.appendChild(input);
-            label.appendChild(box);
-            label.appendChild(h("span", "pm-check-words", en.Label || ""));
-            H.pop.appendChild(label);
-        });
+        fillFilter();
         UI.Flyout.show(H.pop, H.filter, "bottom");
         // Placement Bottom: the popup's start under the button's start.
         var r = H.filter.getBoundingClientRect();
@@ -1027,6 +1540,52 @@
             var first = H.pop.querySelector("input");
             if (first) first.focus();
         }
+    }
+
+    // The popup's boxes, drawn again when the entries change while it is
+    // open, as its ItemsControl follows the collection. A box shows the
+    // entry's IsShown, and a moment after a click whatever the box holds.
+    function fillFilter() {
+        var H = sec.head;
+        var boxes = H.pop.querySelectorAll("input");
+        var focusAt = Array.prototype.indexOf.call(boxes, document.activeElement);
+        dropFilter();
+        H.pop.textContent = "";
+        H.pop.appendChild(h("div", "pm-filter-head", MW.Mapping_FilterDevices_Header));
+        arr(sec.pad && sec.pad.PickerDeviceFilterEntries).forEach(function (en) {
+            if (!en || typeof en.IsShown !== "boolean") return;
+            var label = h("label", "pm-check");
+            var input = h("input");
+            input.type = "checkbox";
+            input.checked = en.IsShown === true;
+            function shown() { input.checked = en.IsShown === true; }
+            input.addEventListener("change", function () {
+                write(en, "IsShown", input.checked);
+                var id = global.setTimeout(function () {
+                    if (!sec) return;
+                    var at = sec.popTimers.indexOf(id);
+                    if (at >= 0) sec.popTimers.splice(at, 1);
+                    shown();
+                }, SETTLE_MS);
+                sec.popTimers.push(id);
+            });
+            hear(en, "IsShown", shown, sec.popOffs);
+            var box = h("span", "pm-check-box");
+            box.appendChild(UI.symbol("Checkmark48", 13));
+            label.appendChild(input);
+            label.appendChild(box);
+            label.appendChild(h("span", "pm-check-words", en.Label || ""));
+            H.pop.appendChild(label);
+        });
+        boxes = H.pop.querySelectorAll("input");
+        if (focusAt >= 0 && boxes.length) boxes[Math.min(focusAt, boxes.length - 1)].focus();
+    }
+
+    function dropFilter() {
+        if (!sec) return;
+        stop(sec.popOffs);
+        sec.popTimers.forEach(function (id) { global.clearTimeout(id); });
+        sec.popTimers = [];
     }
 
     // KeyboardNavigation.TabNavigation="Cycle" (3157): Tab stays among the
@@ -1137,7 +1696,7 @@
     // puts the caret in the filter box, and from the picture brings the
     // list first.
     function onRootKey(e) {
-        if (!e.ctrlKey || e.code !== "KeyF" || !sec || !hasList(sec.pad)) return;
+        if (!e.ctrlKey || e.code !== "KeyF" || !sec || !hasList(sec.pad) || !searchable(sec.pad)) return;
         e.preventDefault();
         if (!isList()) goTab(2);
         sec.head.search.focus();
@@ -1340,7 +1899,8 @@
             st.columnsKey = key;
             st.awayOpened = false;
         }
-        var shown = rows.filter(function (r) { return rowMatchesSearch(r, st.search) && rowMatchesScope(r, st.scope); });
+        var search = listSearch(pad);
+        var shown = rows.filter(function (r) { return rowMatchesSearch(r, search) && rowMatchesScope(r, st.scope); });
         sec.cols = cols;
         sec.rows = shown;
         // A row the search or the scope hides is no longer selected.
@@ -1464,8 +2024,11 @@
         stack.appendChild(name);
         if (c.ShowsType === true) {
             var type = h("div", "pm-htype");
-            var icon = kindIcon(c.TypeGlyph);
-            if (icon) type.appendChild(icon);
+            // KindIcon (2212-2213): the column's glyph, or the drawing a
+            // device column copies from its device (PadViewModel.List.cs
+            // 200-204), which KindIcon draws from the device's TypeKey.
+            var device = c.Kind === "Device" || c.Kind === 0 ? c.Device : null;
+            type.appendChild(UI.kindIcon(c.TypeGlyph, device ? device.TypeKey : null, 12));
             type.appendChild(h("span", null, c.TypeName || ""));
             stack.appendChild(type);
         }
@@ -1715,11 +2278,12 @@
 
     // Opening a row selects it and makes it the picked one
     // (MappingDataGrid_SelectionChanged, PadPage.xaml.cs 6768-6805), and
-    // brings it into view. One row is open at a time.
+    // brings it into view. Closing it leaves the pick as it is (6786). One
+    // row is open at a time.
     function setOpen(target) {
         var st = sec.st;
         st.open = target || null;
-        if (st.open) st.picked = st.open;
+        if (st.open) pick(st.open);
         renderList();
         if (!st.open) return;
         var ri = indexOfTarget(st.open);
@@ -1727,15 +2291,71 @@
         if (row) row.scrollIntoView({ block: "nearest" });
     }
 
-    // SyncPickedRowSelection (PadPage.xaml.cs 1899-1915): the list opens on
-    // the picked row, and a folded group that holds it opens.
+    // PickedTarget's setter (PadViewModel.Sections.cs 272-291): the same
+    // name changes nothing. Another takes the box's refusal off the line
+    // (ClearRecordRefusal), and under the picture the hidden table's rows
+    // become the picked control's, so its selection is the picked row or
+    // none (followPick). The bar and the line follow (RaisePickedChanged,
+    // 470-480). True when the pick changed.
+    function pick(target) {
+        var st = sec.st;
+        var t = typeof target === "string" && target ? target : null;
+        if (st.picked === t) return false;
+        st.picked = t;
+        st.refusalHidden = true;
+        if (!isList()) followPick();
+        schedule("picked");
+        return true;
+    }
+
+    // Under the picture the table holds the picked control's rows and no
+    // others (ApplyMappingPickerFilter, PadViewModel.cs 1708-1733), and its
+    // selection is the picked row (SyncPickedRowSelection), or none with no
+    // pick.
+    function followPick() {
+        var row = rowOfTarget(sec.pad, sec.st.picked);
+        sec.st.open = row ? row.TargetSettingName : null;
+    }
+
+    // SyncPickedRowSelection (PadPage.xaml.cs 1899-1915) in the list: the
+    // picked row opens, and a folded group that holds it opens. A row the
+    // search or the scope hides is left as it is. True when anything
+    // changed.
     function syncPicked() {
         var st = sec.st;
-        if (!st.picked) return;
-        var r = arr(sec.pad.Mappings).filter(Boolean).filter(function (m) { return m.TargetSettingName === st.picked; })[0];
-        if (!r || !rowMatchesSearch(r, st.search) || !rowMatchesScope(r, st.scope)) return;
-        if (hasGamepadRows(sec.type)) st.closed[categoryOf(r)] = false;
-        st.open = st.picked;
+        var r = rowOfTarget(sec.pad, st.picked);
+        if (!r || !rowMatchesSearch(r, listSearch(sec.pad)) || !rowMatchesScope(r, st.scope)) return false;
+        var changed = false, cat = categoryOf(r);
+        if (hasGamepadRows(sec.type) && st.closed[cat] === true) {
+            st.closed[cat] = false;
+            changed = true;
+        }
+        if (st.open !== r.TargetSettingName) {
+            st.open = r.TargetSettingName;
+            changed = true;
+        }
+        return changed;
+    }
+
+    // CurrentRecordingTarget's setter (PadViewModel.cs 8728-8747): a
+    // recording that starts picks its control and takes the box's refusal
+    // off the line. In the list the picked row opens (SyncPickedRowSelection
+    // after the pick, PadPage.xaml.cs 4483-4486), except for the recording a
+    // cell's click asked for, which leaves its row as it is (2160-2165,
+    // keepClosed). The line follows a recording that starts or ends.
+    function onRecordingTarget(value) {
+        if (isText(value)) {
+            var keep = sec.keepClosed;
+            sec.keepClosed = null;
+            var changed = pick(value);
+            sec.st.refusalHidden = true;
+            if (changed && isList()) {
+                var row = rowOfTarget(sec.pad, value);
+                var kept = !!keep && keep.until >= Date.now() && !!row && row.TargetSettingName === keep.target;
+                if (!kept && syncPicked()) schedule("list");
+            }
+        }
+        schedule("line");
     }
 
     // The keys a keyboard-mapped slot uses (KeyStaysOutOfMappings,
@@ -1787,6 +2407,12 @@
         var tagNode = e.target.closest(".pm-tag");
         var tag = tagNode && cellNode.contains(tagNode) ? arr(c.Tags)[+tagNode.getAttribute("data-t")] : null;
         var dev = col.Device;
+        // The recording makes the row the picked one and leaves it closed or
+        // open as it is (_keepPickedRowClosed, 2160-2165). PadForge's
+        // recording starts inside the click. The box's answer comes a moment
+        // later, so the row stays as it is for the answer that comes within
+        // that moment.
+        sec.keepClosed = { target: r.TargetSettingName, until: Date.now() + SETTLE_MS };
         bm().invoke(sec.pad, "ListCellRecordRequested", {
             Row: { $ref: r.$id },
             Tag: tag && tag.$id !== undefined ? { $ref: tag.$id } : null,
@@ -2009,37 +2635,22 @@
         return s;
     }
 
-    // MatchesPickerFilter (PadViewModel.cs 1541-1559): a choice shows unless
-    // its device is hidden or the search misses its name. Its device is its
-    // guid, or "any" for the inputs of no one device.
-    function matchesPicker(c, search, hidden) {
-        var key = c.DeviceGuid ? String(c.DeviceGuid) : "any";
-        if (hidden[key.toLowerCase()]) return false;
-        return !search || (typeof c.DisplayName === "string" && c.DisplayName.toLowerCase().indexOf(search) >= 0);
-    }
-
-    function pickerFilterKey() {
-        var st = sec.st;
-        return JSON.stringify([st.search, Object.keys(st.hidden).filter(function (k) { return st.hidden[k]; }).sort()]);
-    }
-
     // The choices a picker of inputs offers (ApplyMappingPickerFilter,
-    // 1676-1693): the device filter and the search narrow what it offers,
-    // never what the source holds. Each device's choices stand under its
+    // PadViewModel.cs 1676-1693): the slot's device filter, and its search
+    // while the list shows, narrow what it offers, never what the source
+    // holds (padforge.pad.pickerFilter). Each device's choices stand under its
     // name (InputGroupHead, 811-818) in the order the devices first come.
     // The Source picker's entries carry a mouse family's line, where it has
     // one, under its name (SourceInputChoice). The Steer Input picker's
     // list is a line's own (MouseTravelLine.SteerInputs), which no filter
     // narrows.
     function fillChoices(p) {
-        var s = p.select, st = sec.st;
-        var search = !p.unfiltered && st.search ? st.search.toLowerCase() : "";
-        var hidden = {};
-        if (!p.unfiltered) Object.keys(st.hidden).forEach(function (k) { if (st.hidden[k]) hidden[k.toLowerCase()] = true; });
+        var s = p.select;
+        var filter = p.unfiltered ? null : filterOf();
         s.textContent = "";
         var groups = Object.create(null);
         arr(p.list()).forEach(function (c) {
-            if (!c || c.$id === undefined || !matchesPicker(c, search, hidden)) return;
+            if (!c || c.$id === undefined || (filter && !pickerFilter().matches(c, filter))) return;
             var label = c.DeviceLabel == null ? "" : String(c.DeviceLabel);
             var g = groups[label];
             if (!g) {
@@ -2060,7 +2671,7 @@
     function refillPickers(ed) { ed.lines.pickers.forEach(fillChoices); }
 
     function syncPickerFilter(ed) {
-        var k = pickerFilterKey();
+        var k = filterOf().key;
         if (k === ed.filterKey) return;
         ed.filterKey = k;
         refillPickers(ed);
@@ -2170,12 +2781,14 @@
             light.classList.toggle("sending", !!d && d.IsSending === true);
             // KindIcon's Glyph binding: the device's glyph, the gamepad's
             // with no device or no glyph (FallbackValue, TargetNullValue).
+            // Its Shape is the device's drawing, which KindIcon draws from
+            // the device's TypeKey (1290-1294).
             var glyph = d && d.TypeGlyph != null ? d.TypeGlyph : GLYPH_GAMEPAD;
-            if (glyph !== shownGlyph) {
-                shownGlyph = glyph;
+            var typeKey = d && typeof d.TypeKey === "string" ? d.TypeKey : "";
+            if (glyph + "|" + typeKey !== shownGlyph) {
+                shownGlyph = glyph + "|" + typeKey;
                 kind.textContent = "";
-                var icon = kindIcon(glyph, 14);
-                if (icon) kind.appendChild(icon);
+                kind.appendChild(UI.kindIcon(glyph, typeKey || null, 14));
             }
             dir.textContent = line.LineDirection || "";
             dir.hidden = !line.LineDirection;
@@ -2768,7 +3381,8 @@
 
     // The live value (1643-1668), at the output line's end: a stick's axis
     // rests in the middle of its bar, and a button reads its own 0 or 1. It
-    // shows while the box sends the row's level.
+    // shows where the row's value does (ShowRowValue, 1646) and while the
+    // box sends the row's level.
     function valuePart(ed) {
         var r = ed.row, bag = ed.body;
         var part = h("div", "pm-valuepart");
@@ -2781,7 +3395,7 @@
         part.appendChild(bar);
         part.appendChild(text);
         function draw() {
-            part.hidden = typeof r.LiveBarLevel !== "number";
+            part.hidden = !showRowValue() || typeof r.LiveBarLevel !== "number";
             var centered = r.IsCenteredValue === true;
             tick.hidden = !centered;
             setLevelBar(bar, r.LiveBarLevel, centered);
@@ -2824,6 +3438,12 @@
         line.appendChild(inherit);
 
         line.appendChild(valuePart(ed));
+
+        // FormulaEditor (1776-2071), last in the zone: pad-formula.js draws
+        // it, and it shows while the row shows its Custom formula
+        // (ShouldShowCustomExpression, 1784). The row's body takes it away
+        // with itself (dropEditor), and a new graph builds a new body.
+        if (global.BoxFormula) ed.formula = global.BoxFormula.mount(zone, r);
         return zone;
     }
 
@@ -2842,7 +3462,7 @@
     }
 
     function buildEditor(r) {
-        var ed = { row: r, body: newBag(), lines: newBag(), timers: [], width: 0, filterKey: pickerFilterKey() };
+        var ed = { row: r, body: newBag(), lines: newBag(), timers: [], width: 0, filterKey: filterOf().key, formula: null };
         ed.el = h("div", "pm-details");
         var box = ed.box = h("div", "pm-srcbox");
         ed.el.appendChild(box);
@@ -2894,6 +3514,8 @@
         var ed = sec && sec.ed;
         if (!ed) return;
         sec.ed = null;
+        if (ed.formula) ed.formula.unmount();
+        ed.formula = null;
         dropBag(ed.body);
         dropBag(ed.lines);
         ed.timers.forEach(function (id) { global.clearTimeout(id); });
@@ -2904,15 +3526,21 @@
 
     // The view
 
-    // TabBtn_Click (PadPage.xaml.cs 2326-2330).
+    // TabBtn_Click (PadPage.xaml.cs 2326-2330). Under the picture the
+    // table's rows become the picked control's, and its selection the
+    // picked row or none (OnButtonsViewChanged, 1968-1975).
     function goTab(tab) {
         if (!sec || sec.st.tab === tab) return;
         sec.st.tab = tab;
+        if (!isList()) followPick();
         showView();
     }
 
     function showView() {
         var list = isList();
+        // The pickers take the list's search while the list shows
+        // (ApplyMappingPickerFilter, PadViewModel.cs 1670-1674).
+        pickerFilter().setListShown(sec.pad, list);
         if (list) {
             dropPicture();
             if (!sec.list) buildList();
@@ -2939,17 +3567,43 @@
         var type = typeOf(sec.pad);
         if (type !== sec.type) {
             sec.type = type;
-            schedule("head", "list");
+            schedule("head", "list", "picked");
         }
     }
 
     function onPadChange(value, prop) {
         if (!sec) return;
         if (prop === "Mappings" || prop === "ListColumns" || prop === "OutputType") {
+            // Rows built again, or another type: the bar reads the picked
+            // row again (ApplyMappingPickerFilter, PadViewModel.cs
+            // 1757-1760).
             sec.type = typeOf(sec.pad);
-            schedule("head", "chips", "list");
+            schedule("head", "chips", "list", "picked");
+        } else if (prop === "CurrentRecordingTarget") {
+            onRecordingTarget(value);
+        } else if (prop === "MapAllPromptText") {
+            schedule("line");
+        } else if (prop === "IsMapAllActive") {
+            schedule("head", "line");
+        } else if (prop === "RecordRefusal") {
+            // ShowRecordRefusal (PadViewModel.Sections.cs 739-752): a word
+            // the box sends shows on the line, also after a pick took the
+            // last one off.
+            if (isText(value)) sec.st.refusalHidden = false;
+            schedule("line");
+        } else if (prop === "MappingInputSearch") {
+            // MappingInputSearch's setter (PadViewModel.cs 1564-1572): the
+            // list's rows and the pickers follow the search.
+            if (sec.ed) syncPickerFilter(sec.ed);
+            schedule("head", "list");
+        } else if (prop === "HiddenPickerDeviceKeys") {
+            if (sec.ed) syncPickerFilter(sec.ed);
+        } else if (prop === "PickerDeviceFilterEntries") {
+            if (sec.head && !sec.head.pop.hidden) fillFilter();
+            schedule("head");
         } else {
-            schedule("head", "chips");
+            // The commands the box offers decide the line's Stop too.
+            schedule("head", "chips", "line");
         }
     }
 
@@ -2957,8 +3611,8 @@
         var root = h("div", "pv-section");
         sec = {
             pad: pad || null, st: stateOf(pad), root: root, type: "", rows: [], cols: [],
-            offs: [], padOffs: [], listOffs: [], headOffs: [], flags: {}, frame: 0,
-            head: null, chips: null, list: null, menu: null, cellDown: null
+            offs: [], padOffs: [], listOffs: [], headOffs: [], popOffs: [], popTimers: [], flags: {}, frame: 0,
+            head: null, chips: null, list: null, menu: null, cellDown: null, keepClosed: null
         };
         sec.type = typeOf(sec.pad);
         buildHead();
@@ -2966,6 +3620,7 @@
         root.appendChild(sec.head.el);
         root.appendChild(sec.chips.el);
         root.addEventListener("keydown", onRootKey, true);
+        document.addEventListener("keydown", onPageKey);
         el.appendChild(root);
         UI.upgrade(sec.head.el);
         sec.offs.push(S.on("status", onSectionStatus), S.on("output", onOutput));
@@ -2975,6 +3630,7 @@
 
     function unmount() {
         if (!sec) return;
+        document.removeEventListener("keydown", onPageKey);
         stop(sec.offs);
         stop(sec.padOffs);
         stop(sec.headOffs);
@@ -2984,12 +3640,21 @@
         if (sec.head) {
             UI.Flyout.hide(sec.head.pop);
             if (sec.head.pop.parentNode) sec.head.pop.parentNode.removeChild(sec.head.pop);
+            if (sec.head.searchTimer) global.clearTimeout(sec.head.searchTimer);
+            sec.head.searchTimer = 0;
         }
+        dropFilter();
         dropList();
         dropPicture();
         sec = null;
     }
 
-    // The page under the card's head scrolls inside the section.
-    global.padforge.pad.section(0, { mount: mount, unmount: unmount, scrolls: true });
+    // The page under the card's head scrolls inside the section. A section
+    // that leaves the strip while it shows gives way to the picture, tab 0
+    // (EnsureSelectedTabAvailable, PadPage.xaml.cs 1601-1608), through
+    // toFirstTab before the page mounts this one.
+    global.padforge.pad.section(0, {
+        mount: mount, unmount: unmount, scrolls: true,
+        toFirstTab: function (pad) { stateOf(pad).tab = 0; }
+    });
 })(window);
