@@ -34,6 +34,11 @@
 // (Route.Submit on a second offline controller, as Encode.Frame does). The
 // sweep only reports.
 //
+// A fresh page then measures what the picture's members add to its graph
+// and to its changes, at rest and while the stand-in sticks circle once a
+// second, and holds three poses, in which the members the picture reads must
+// match the frame the identity gets.
+//
 // Last, the left stick's dead zones are set to 12.5, or to 7.5 when the run
 // started from 10 or more, and the check waits for the settings push to save
 // them to DIR's settings file once 2 s pass with no edit (SettingsPush). Then
@@ -174,8 +179,20 @@ static class EngineCheck
         long sequence = 1;
         object reading = new PadReading(PadName, PadVendor, PadProduct, sequence,
             RestLx, RestLy, RestRx, RestRy, 0, 0, 0, 0);
-        void SetReading(uint buttons, short lt, short rt) => Volatile.Write(ref reading,
-            new PadReading(PadName, PadVendor, PadProduct, ++sequence, RestLx, RestLy, RestRx, RestRy, lt, rt, buttons, 0));
+        short stickLx = RestLx, stickLy = RestLy, stickRx = RestRx, stickRy = RestRy, heldLt = 0, heldRt = 0;
+        uint heldButtons = 0;
+        void Publish() => Volatile.Write(ref reading, new PadReading(PadName, PadVendor, PadProduct, ++sequence,
+            stickLx, stickLy, stickRx, stickRy, heldLt, heldRt, heldButtons, 0));
+        void SetReading(uint buttons, short lt, short rt)
+        {
+            (heldButtons, heldLt, heldRt) = (buttons, lt, rt);
+            Publish();
+        }
+        void SetSticks(short lx, short ly, short rx, short ry)
+        {
+            (stickLx, stickLy, stickRx, stickRy) = (lx, ly, rx, ry);
+            Publish();
+        }
         // The box's lines, the port's and the model's, kept for the checks.
         var boxLog = new List<string>();
         void BoxLine(string s)
@@ -527,6 +544,126 @@ static class EngineCheck
             Line($"SWEEP {same} of {cases.Count} controls give the route's buttons and triggers");
             foreach (string d in different) Line("SWEEP differs, " + d);
 
+            // The pad's picture: the members it reads (PadGraphMembers.Pad,
+            // PadViewModel.cs 2018-2183 and 8728), mirrored from the engine's
+            // combined output on each pass of the model thread
+            // (InputService.MirrorPad, InputService.cs 3242, 3247 and 3257).
+            // The check measures what they add to a page's graph and to its
+            // changes while the stand-in sticks move, and compares what the
+            // picture would read with the frame the identity gets.
+            var inbox5 = new BlockingCollection<string>();
+            using (var picture = host.Open(m => { inbox5.Add(m); return true; }))
+            {
+                string? graphText = null;
+                var graphWait = Stopwatch.StartNew();
+                while (graphText == null && graphWait.ElapsedMilliseconds < 10000)
+                {
+                    if (!inbox5.TryTake(out var m, 100)) continue;
+                    if (m.Contains("\"op\":\"graph\"", StringComparison.Ordinal)) graphText = m;
+                }
+                Check(graphText != null, "picture: a fresh page gets the graph");
+                if (graphText != null)
+                {
+                    using var graphDoc = JsonDocument.Parse(graphText);
+                    var padObjects = new Dictionary<long, Dictionary<string, string>>();
+                    Walk(graphDoc.RootElement.GetProperty("root"), padObjects, "PadViewModel");
+                    var (picId, values) = padObjects.First();
+                    var missing = PictureMembers.Where(n => !values.ContainsKey(n)).ToList();
+                    Check(missing.Count == 0, $"picture: the pad carries the picture's {PictureMembers.Length} members"
+                        + (missing.Count > 0 ? " (missing " + string.Join(", ", missing) + ")" : ""));
+                    // What the members add to the graph: each one's name and
+                    // value as the graph writes them, with its comma.
+                    int added = PictureMembers.Where(values.ContainsKey)
+                        .Sum(n => n.Length + 3 + values[n].Length + 1);
+                    Line($"PHASE picture graph: {graphText.Length:N0} characters, {added:N0} of them the picture's members");
+
+                    long msgs = 0, chars = 0, padChanges = 0, padChars = 0;
+                    void Drain()
+                    {
+                        while (inbox5.TryTake(out var m, 0))
+                        {
+                            msgs++;
+                            chars += m.Length;
+                            if (!m.StartsWith("{\"op\":\"change\"", StringComparison.Ordinal)) continue;
+                            using var doc = JsonDocument.Parse(m);
+                            var msg = doc.RootElement;
+                            if (msg.GetProperty("id").GetInt64() != picId) continue;
+                            string prop = msg.GetProperty("prop").GetString()!;
+                            if (Array.IndexOf(PictureMembers, prop) < 0) continue;
+                            padChanges++;
+                            padChars += m.Length;
+                            values[prop] = msg.GetProperty("value").GetRawText();
+                        }
+                    }
+                    (double Msgs, double Chars, double Pad, double PadChars) Rate(Action during, int ms)
+                    {
+                        Drain();
+                        msgs = chars = padChanges = padChars = 0;
+                        var w = Stopwatch.StartNew();
+                        while (w.ElapsedMilliseconds < ms) { during(); Thread.Sleep(10); }
+                        Drain();
+                        double s = w.Elapsed.TotalSeconds;
+                        return (msgs / s, chars / s, padChanges / s, padChars / s);
+                    }
+                    var still = Rate(() => { }, 3000);
+                    var circle = Stopwatch.StartNew();
+                    var moving = Rate(() =>
+                    {
+                        double a = circle.Elapsed.TotalSeconds * 2 * Math.PI;
+                        SetSticks((short)(24000 * Math.Cos(a)), (short)(24000 * Math.Sin(a)),
+                            (short)(24000 * Math.Sin(a)), (short)(24000 * Math.Cos(a)));
+                    }, 3000);
+                    Line(string.Create(CultureInfo.InvariantCulture,
+                        $"PHASE picture rate: at rest {still.Msgs:F1} messages and {still.Chars:F0} characters a second, "
+                        + $"{still.Pad:F1} picture changes; sticks circling once a second {moving.Msgs:F1} messages and "
+                        + $"{moving.Chars:F0} characters a second, of them {moving.Pad:F1} picture changes and {moving.PadChars:F0} characters"));
+                    Check(moving.Pad > still.Pad, "picture: the circling sticks change the picture's members");
+
+                    // Held poses: what the picture would read against the
+                    // frame. X carries the raw value, Y the raw value less 1
+                    // (CenterY below), a trigger its share of 255, and each
+                    // button its XInput bit (SDL_hidapi_xbox360.c 369-419).
+                    var poses = new (string Name, short Lx, short Ly, short Rx, short Ry, uint Buttons, short Lt, short Rt)[]
+                    {
+                        ("pose 1", 20000, -15000, -25000, 10000, (1u << 0) | (1u << 10), 32767, 0),
+                        ("pose 2", -30000, 30000, 5000, -28000, (1u << 3) | (1u << 11) | (1u << 6), 0, 16000),
+                        ("pose 3", 0, 0, 0, 0, (1u << 1) | (1u << 9) | (1u << 14), 8000, 32767),
+                    };
+                    var bits = new (string Member, int Bit)[]
+                    {
+                        ("ButtonA", 0x1000), ("ButtonB", 0x2000), ("ButtonX", 0x4000), ("ButtonY", 0x8000),
+                        ("LeftShoulder", 0x0100), ("RightShoulder", 0x0200), ("ButtonBack", 0x0020),
+                        ("ButtonStart", 0x0010), ("LeftThumbButton", 0x0040), ("RightThumbButton", 0x0080),
+                        ("ButtonGuide", 0x0400), ("DPadUp", 0x0001), ("DPadDown", 0x0002),
+                        ("DPadLeft", 0x0004), ("DPadRight", 0x0008),
+                    };
+                    foreach (var pose in poses)
+                    {
+                        SetSticks(pose.Lx, pose.Ly, pose.Rx, pose.Ry);
+                        SetReading(pose.Buttons, pose.Lt, pose.Rt);
+                        Thread.Sleep(300);
+                        Drain();
+                        var frame = Last();
+                        int Int(string n) => int.Parse(values[n], CultureInfo.InvariantCulture);
+                        double Dbl(string n) => double.Parse(values[n], NumberStyles.Float, CultureInfo.InvariantCulture);
+                        int pressed = bits.Where(b => values[b.Member] == "true").Sum(b => b.Bit);
+                        bool sticksMatch = frame.Lx == Int("RawThumbLX") && frame.Ly == Math.Max(-32768, Int("RawThumbLY") - 1)
+                            && frame.Rx == Int("RawThumbRX") && frame.Ry == Math.Max(-32768, Int("RawThumbRY") - 1);
+                        bool triggersMatch = Math.Abs(frame.Lt - Dbl("LeftTrigger") * 255) <= 1
+                            && Math.Abs(frame.Rt - Dbl("RightTrigger") * 255) <= 1;
+                        Line(string.Create(CultureInfo.InvariantCulture,
+                            $"PHASE picture {pose.Name}: picture LX {values["RawThumbLX"]} LY {values["RawThumbLY"]} "
+                            + $"RX {values["RawThumbRX"]} RY {values["RawThumbRY"]} LT {Dbl("LeftTrigger"):F4} RT {Dbl("RightTrigger"):F4} "
+                            + $"buttons {pressed:x4}; frame {frame.SticksText}, {frame.ButtonsText}"));
+                        Check(sticksMatch && triggersMatch && pressed == frame.Buttons,
+                            $"picture {pose.Name}: the picture reads what the frame carries");
+                    }
+                    SetSticks(RestLx, RestLy, RestRx, RestRy);
+                    SetReading(0, 0, 0);
+                    Thread.Sleep(200);
+                }
+            }
+
             // Tier 2: the left stick's dead zones set on a page reach the
             // settings file once the quiet time passes with no edit.
             double keep = fileBefore is { X: >= 10 } ? 7.5 : 12.5;
@@ -614,6 +751,21 @@ static class EngineCheck
             ? double.Parse(e.Value, NumberStyles.Float, CultureInfo.InvariantCulture) : double.NaN;
         return (Read("LeftThumbDeadZoneX"), Read("LeftThumbDeadZoneY"));
     }
+
+    /// <summary>The PadViewModel members the pad's picture reads, as
+    /// PadGraphMembers.Pad lists them after the output cards'.</summary>
+    static readonly string[] PictureMembers =
+    {
+        "ButtonA", "ButtonB", "ButtonX", "ButtonY", "LeftShoulder", "RightShoulder",
+        "ButtonBack", "ButtonStart", "LeftThumbButton", "RightThumbButton", "ButtonGuide",
+        "ButtonShare", "ButtonMute", "LeftFunction", "RightFunction", "ButtonC",
+        "LeftPaddle", "RightPaddle", "ButtonQuickAccess", "Paddle1", "Paddle2", "Paddle3",
+        "Paddle4", "LeftGrip", "RightGrip", "LeftTouchpadClick", "RightTouchpadClick",
+        "LeftStickTouch", "RightStickTouch", "DPadUp", "DPadDown", "DPadLeft", "DPadRight",
+        "LeftTrigger", "RightTrigger", "RawThumbLX", "RawThumbLY", "RawThumbRX", "RawThumbRY",
+        "TouchpadFinger0X", "TouchpadFinger0Y", "TouchpadFinger0Down", "TouchpadFinger1X",
+        "TouchpadFinger1Y", "TouchpadFinger1Down", "TouchpadClickPressed", "CurrentRecordingTarget",
+    };
 
     /// <summary>Waits for a graph on the session and returns its objects of
     /// <paramref name="type"/> by id, each member that is no object or array

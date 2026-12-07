@@ -451,6 +451,91 @@
   "suffix": "    }\n}"
  },
  {
+  "name": "PadViewModel.OutputState.cs",
+  "source": "PadForge.App/ViewModels/PadViewModel.cs",
+  "first": 2013,
+  "last": 2183,
+  "check": {
+   "2014": "XInput output state (for visualizer)",
+   "2018": "public bool ButtonA { get => _buttonA; set => SetProperty(ref _buttonA, value); }",
+   "2102": "public bool RightTouchpadClick",
+   "2107": "public bool LeftStickTouch",
+   "2113": "public bool DPadUp",
+   "2125": "public double LeftTrigger",
+   "2143": "public short RawThumbLX",
+   "2169": "public float TouchpadFinger0X",
+   "2183": "public bool TouchpadClickPressed"
+  },
+  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "PadViewModel.DeviceMotorDisplays.cs",
+  "source": "PadForge.App/ViewModels/PadViewModel.cs",
+  "parts": [
+   {
+    "first": 5123,
+    "last": 5127
+   },
+   {
+    "text": "        // 5128-5198: the reset commands of the impulse trigger, trigger rumble and force feedback cards, and the raw motor displays, none of which UpdateFromEngineState writes."
+   },
+   {
+    "first": 5199,
+    "last": 5209
+   }
+  ],
+  "check": {
+   "5124": "public double DeviceLeftTriggerMotorDisplay",
+   "5127": "public double DeviceRightTriggerMotorDisplay",
+   "5199": "private double _deviceLeftMotorDisplay;",
+   "5206": "public double DeviceLeftMotorDisplay",
+   "5209": "public double DeviceRightMotorDisplay"
+  },
+  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "PadViewModel.CurrentRecordingTarget.cs",
+  "source": "PadForge.App/ViewModels/PadViewModel.cs",
+  "parts": [
+   {
+    "first": 8728,
+    "last": 8730
+   },
+   {
+    "text": "            // 8731-8747: the setter, which the recorder calls as a recording starts and ends. The box runs no recorder, so the target stays null, and the setter's row flashes, picked target and line under the picture (PadViewModel.Sections.cs 272-300 and 700-763) are not in the model."
+   },
+   {
+    "first": 8748,
+    "last": 8748
+   }
+  ],
+  "check": {
+   "8728": "public string CurrentRecordingTarget",
+   "8730": "get => _currentRecordingTarget;",
+   "8733": "if (!SetProperty(ref _currentRecordingTarget, value)) return;",
+   "8748": "}"
+  },
+  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
+  "suffix": "    }\n}"
+ },
+ {
+  "name": "PadViewModel.EngineState.cs",
+  "source": "PadForge.App/ViewModels/PadViewModel.cs",
+  "first": 9100,
+  "last": 9198,
+  "check": {
+   "9101": "State update (30Hz from InputService)",
+   "9117": "private bool PreviewRidesRawSurface =>",
+   "9122": "public void UpdateFromEngineState(Gamepad gp, Engine.Vibration selectedDeviceVibration = null)",
+   "9189": "public void UpdateFromTouchpadState(in Engine.TouchpadState tp)",
+   "9198": "}"
+  },
+  "prefix": "using System;\nusing System.Collections.ObjectModel;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows.Data;\nusing System.Windows.Input;\nusing System.Windows.Threading;\nusing CommunityToolkit.Mvvm.ComponentModel;\nusing CommunityToolkit.Mvvm.Input;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.Engine.Data;\nusing PadForge.Resources.Strings;\nusing PadForge.Services;\nnamespace PadForge.ViewModels\n{\n    public partial class PadViewModel\n    {",
+  "suffix": "    }\n}"
+ },
+ {
   "name": "PadViewModel.Sections.HasGamepadRows.cs",
   "source": "PadForge.App/ViewModels/PadViewModel.Sections.cs",
   "first": 633,

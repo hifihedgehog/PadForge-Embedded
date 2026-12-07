@@ -576,5 +576,5 @@ public sealed class Slot
 
     /// <summary>The pad page's Sticks and Triggers feed for one UI pass
     /// (PadMirrors.cs).</summary>
-    public void Mirror() => Input.MirrorSelectedDevice(Pad);
+    public void Mirror() => Input.MirrorPad(Pad);
 }
