@@ -465,10 +465,12 @@
     }
 
     // The type bar (ShowTypeBar 5609-5712, AddRetypeButtons 5719-5824): the
-    // seven types in a row at the right of the controller's entry, the
-    // slot's own lit. The box works out which types the slot can take and
-    // why not (the root's ShowTypeBar call) and sends them as the root's
-    // TypeBar, each by AddChoice's own names (5760-5762). A choice that cannot be taken dims its icon, takes no focus
+    // seven types in a row at the right of the controller's entry, or
+    // centered under a Home card with placement "bottom" (2505-2506 and
+    // 5641-5653), the slot's own lit. The box works out which types the
+    // slot can take and why not (the root's ShowTypeBar call) and sends
+    // them as the root's TypeBar, each by AddChoice's own names
+    // (5760-5762). A choice that cannot be taken dims its icon, takes no focus
     // and gives its reason as its tooltip (5760-5780). A click on another
     // type closes the bar and changes the slot's type (ChangeSlotType, 4886
     // on), and a click on the slot's own type only closes it (5795-5800). A
@@ -481,7 +483,7 @@
     var typeBar = null;
     var typeBarClosed = { entry: null, at: 0 };
 
-    function openTypeBar(entry, padIndex, chip) {
+    function openTypeBar(entry, padIndex, chip, placement) {
         // A bar that is open closes instead (5611-5617).
         if (typeBar) {
             closeTypeBar(true);
@@ -495,9 +497,11 @@
         el.hidden = true;
         el.addEventListener("keydown", typeBarKey);
         document.body.appendChild(el);
-        typeBar = { padIndex: padIndex, chip: chip, entry: entry, old: r ? r.TypeBar : null, el: el, fromKeyboard: keyLast };
+        typeBar = { padIndex: padIndex, chip: chip, entry: entry, old: r ? r.TypeBar : null, el: el, fromKeyboard: keyLast,
+            below: placement === "bottom" };
         if (!invoke(r, "ShowTypeBar", { PadIndex: padIndex })) closeTypeBar(false);
     }
+    Shell.openTypeBar = openTypeBar;
 
     // With focus true, the focus in the bar goes back to the chip when the
     // bar was opened from the keyboard (KeyboardPopup.cs 54-63).
@@ -555,11 +559,19 @@
         });
         // PlacementMode.Right on the entry (4430): the bar's box starts at
         // the entry's right edge and top, and the bar stands 10 inside it,
-        // the room its shadow takes (5660).
+        // the room its shadow takes (5660). PlacementMode.Bottom on a Home
+        // card: the box starts under the card, moved by half of what the
+        // card is wider than the box (5641-5653), so the bar is centered
+        // under the card, 10 below it.
         var box = t.entry.getBoundingClientRect();
-        t.el.style.left = Math.round(box.right + 10) + "px";
-        t.el.style.top = Math.round(box.top + 10) + "px";
         t.el.hidden = false;
+        if (t.below) {
+            t.el.style.left = Math.round(box.left + (box.width - t.el.offsetWidth) / 2) + "px";
+            t.el.style.top = Math.round(box.bottom + 10) + "px";
+        } else {
+            t.el.style.left = Math.round(box.right + 10) + "px";
+            t.el.style.top = Math.round(box.top + 10) + "px";
+        }
         if (t.fromKeyboard) {
             var first = t.el.querySelector(".type-bar-choice:not(.unavailable)");
             if (first) first.focus();
