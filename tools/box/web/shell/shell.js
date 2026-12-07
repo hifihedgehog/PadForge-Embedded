@@ -181,14 +181,15 @@
     Shell.slot = function () { return slotOf(Shell.status, Shell.link); };
 
     // The engine's block (InputService.cs 4199-4209, DashboardViewModel.Home.cs
-    // 63-92): Running while the controller forges, Idle while the box is
-    // reached and it does not, and Stopped while the page has no link,
-    // which it calls Offline. The rate is the engine's polling rate, the
+    // 63-92): Running while a created and enabled slot has a device online,
+    // whatever its virtual controller is doing, Idle otherwise
+    // (InputService.cs 3856), and Stopped while the page has no link, which
+    // it calls Offline. For the box, Running means an identity is on and a
+    // controller is plugged in. The rate is the engine's polling rate, the
     // passes a second the box's reader ran in the last second it measured,
-    // which the box gives only while an identity is on and a controller is
-    // open (Box.cs, StatusJson).
+    // which the box gives under the same rule (Box.cs, StatusJson).
     function engineOf(slot, s, link) {
-        var key = !link ? "Stopped" : slot.heat === "Forging" ? "Running" : "Idle";
+        var key = !link ? "Stopped" : slot.on && s && s.pad ? "Running" : "Idle";
         var rate = link && s && s.engine && s.engine.pollingFrequency > 0 ? s.engine.pollingFrequency : 0;
         return {
             key: key,
