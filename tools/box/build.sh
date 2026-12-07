@@ -22,6 +22,13 @@
 # notice. The VR controller drawings were supplied to PadForge (PadForge
 # commit 50e76e3a4), and no license entry covers them.
 #
+# The pad page's view models (model/, which the box runs with --model) come
+# from the same archive: PadForge.Engine, built for plain net10.0 with
+# model/engine-linux, the PadForge.App files model/closure.txt names, which
+# compile whole, and the blocks model/extracts.txt and model/lines.json copy
+# out of files that cannot (WORKDIR/model-extracts). model/sources.py lists
+# every path they take.
+#
 # BOX_WEB, when set, names another folder to take the box's page from in
 # place of web/, such as a copy of the page taken at a known state.
 set -euo pipefail
@@ -51,6 +58,12 @@ pffiles=(PadForge.App/Models2D/ControllerOverlayLayout.cs
     PadForge.App/Common/Input/PollSchedule.cs PadForge.App/Common/Input/PollRateMeter.cs
     PadForge.App/WebAssets/css/padforge.css PadForge.App/WebAssets/css/layout_view.css
     PadForge.App/WebAssets/js/layout_view.js PadForge.App/2DModels)
+mapfile -t modelfiles < <(python -I -B "$here/model/sources.py" "$here/model")
+if [ ${#modelfiles[@]} -eq 0 ]; then
+    echo "model/sources.py listed no files" >&2
+    exit 1
+fi
+pffiles+=("${modelfiles[@]}")
 pfmissing=()
 for f in "${pffiles[@]}"; do
     [ -e "$pf/$f" ] || pfmissing+=("$f")
@@ -63,8 +76,28 @@ fi
 layout="$work/ControllerOverlayLayout.cs"
 { echo "#nullable disable"; cat "$pf/PadForge.App/Models2D/ControllerOverlayLayout.cs"; } > "$layout"
 
-dotnet build "$here/BoxBridge.csproj" -c Release -nologo -v q -p:HMCoreDll="$dll" \
-    -p:PadForgeLayoutCs="$layout" -p:PadForgeInputDir="$pf/PadForge.App/Common/Input" -o "$out"
+# The model's engine, its copied blocks and the props file that names the
+# files it compiles whole.
+cp "$here/model/engine-linux/PadForge.Engine.Linux.csproj" "$pf/PadForge.Engine/"
+dotnet build "$pf/PadForge.Engine/PadForge.Engine.Linux.csproj" -c Release -nologo -v q \
+    --configfile "$here/model/nuget.config"
+engine="$pf/PadForge.Engine/bin/Release/net10.0/PadForge.Engine.dll"
+python -I -B "$here/model/extract.py" "$pf" "$here/model/extracts.txt" "$work/model-extracts"
+python -I -B "$here/model/lines.py" "$pf" "$pfcommit" "$here/model/lines.json" "$work/model-extracts"
+{
+    echo '<Project>'
+    echo '  <ItemGroup>'
+    grep -v '^#' "$here/model/closure.txt" | grep . | while read -r p; do
+        echo "    <Compile Include=\"\$(PadForgeRoot)/$p\" Link=\"PadForge/$p\" />"
+    done
+    echo '  </ItemGroup>'
+    echo '</Project>'
+} > "$work/model-closure.props"
+
+dotnet build "$here/BoxBridge.csproj" -c Release -nologo -v q --configfile "$here/model/nuget.config" \
+    -p:HMCoreDll="$dll" -p:PadForgeLayoutCs="$layout" -p:PadForgeInputDir="$pf/PadForge.App/Common/Input" \
+    -p:PfEngineDll="$engine" -p:ModelClosureProps="$work/model-closure.props" \
+    -p:ModelExtractDir="$work/model-extracts" -p:PadForgeRoot="$pf" -o "$out"
 
 rm -rf "$out/web"
 mkdir -p "$out/web/css" "$out/web/js"

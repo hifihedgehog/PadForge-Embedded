@@ -41,6 +41,16 @@ sealed class Box
         public string Logs = "";
         public string GadgetScript = "";
         public string? Trace;
+        /// <summary>The address the server takes requests on: every address
+        /// by default, or one, such as 127.0.0.1.</summary>
+        public string Bind = "*";
+        /// <summary>Runs the pad page's view models and carries them to the
+        /// page over /ws (BoxModel.Host).</summary>
+        public bool Model;
+        /// <summary>Reads no controller and presents no identity: a stand-in
+        /// reading takes the reader's place (PadReader.StandIn), for tests of
+        /// the page path on any machine.</summary>
+        public bool StandIn;
     }
 
     sealed class Saved
@@ -56,6 +66,8 @@ sealed class Box
     readonly Saved _saved;
     readonly PadReader _reader;
     readonly Supervisor _supervisor;
+    /// <summary>The pad page's view models, with --model.</summary>
+    readonly BoxModel.Host? _model;
     readonly HttpListener _listener = new();
     readonly CancellationTokenSource _stop = new();
     readonly Queue<long> _failures = new();
@@ -99,6 +111,9 @@ sealed class Box
                 case "--logs": o.Logs = Next()!; break;
                 case "--gadget": o.GadgetScript = Next()!; break;
                 case "--trace": o.Trace = Next(); break;
+                case "--bind": o.Bind = Next()!; break;
+                case "--model": o.Model = true; break;
+                case "--stand-in": o.StandIn = true; break;
                 default: throw new ArgumentException("unknown option " + args[i]);
             }
         }
@@ -113,6 +128,21 @@ sealed class Box
         var padLog = new StreamWriter(Path.Combine(o.Logs, "pad.log"), append: false) { AutoFlush = true };
         _reader = new PadReader(Supervisor.StateSock, o.Pad, o.Sdl, padLog, verbose: false);
         _supervisor = new Supervisor(_reader, o.Logs, o.GadgetScript, o.Trace, Log);
+        // The slot's settings go beside the box's own state file.
+        if (o.Model)
+            _model = new BoxModel.Host(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(o.StateFile))!, "model-settings.xml"),
+                ModelReading, Log);
+    }
+
+    /// <summary>The reader's latest reading for the model, or null while the
+    /// reader has no controller open.</summary>
+    BoxModel.PadReading? ModelReading()
+    {
+        var st = _reader.Snapshot();
+        if (st.Pad is not { } p) return null;
+        var r = st.Reading;
+        return new BoxModel.PadReading(p.Name, p.Vendor, p.Product, st.Sequence,
+            r.LeftX, r.LeftY, r.RightX, r.RightY, r.LeftTrigger, r.RightTrigger, r.Buttons, r.Touchpads);
     }
 
     static Saved LoadSaved(string path)
@@ -133,7 +163,10 @@ sealed class Box
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         string tmp = path + ".tmp";
         System.IO.File.WriteAllText(tmp, JsonSerializer.Serialize(s));
-        System.IO.File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+        // The code is the page's key, so only its owner reads the file.
+        // Windows has no such mode, and the box runs there only for tests.
+        if (!OperatingSystem.IsWindows())
+            System.IO.File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         System.IO.File.Move(tmp, path, overwrite: true);
     }
 
@@ -142,8 +175,15 @@ sealed class Box
         using var term = PosixSignalRegistration.Create(PosixSignal.SIGTERM, c => { c.Cancel = true; _stop.Cancel(); });
         using var intr = PosixSignalRegistration.Create(PosixSignal.SIGINT, c => { c.Cancel = true; _stop.Cancel(); });
 
-        await _supervisor.ClearLeftoversAsync();
-        _reader.Start();
+        // A stand-in run touches nothing of the real box's: no leftovers
+        // cleared, no controller read, no identity or gadget started.
+        if (_o.StandIn) _reader.StartStandIn();
+        else
+        {
+            await _supervisor.ClearLeftoversAsync();
+            _reader.Start();
+        }
+        _model?.Start();
         _supervisor.Presented += id =>
         {
             // The choice is kept, not the USB model it went on the cable as.
@@ -155,23 +195,29 @@ sealed class Box
             }
         };
 
-        _listener.Prefixes.Add($"http://*:{_o.Port}/");
+        _listener.Prefixes.Add($"http://{_o.Bind}:{_o.Port}/");
         _listener.Start();
-        Log($"serving http://{Environment.MachineName}.local:{_o.Port}/?code={_saved.Code}");
+        string host = _o.Bind is "*" or "+" ? Environment.MachineName + ".local" : _o.Bind;
+        Log($"serving http://{host}:{_o.Port}/?code={_saved.Code}"
+            + (_o.Model ? ", with the pad page's view models" : "") + (_o.StandIn ? ", on a stand-in reading" : ""));
         var accept = AcceptLoop();
-        var watch = _supervisor.WatchAsync(_stop.Token);
-        var switches = SwitchLoop();
-
-        string first = Catalog.Find(_saved.Profile)?.Id ?? DefaultProfile;
-        Present(first);
+        Task? watch = null, switches = null;
+        if (!_o.StandIn)
+        {
+            watch = _supervisor.WatchAsync(_stop.Token);
+            switches = SwitchLoop();
+            string first = Catalog.Find(_saved.Profile)?.Id ?? DefaultProfile;
+            Present(first);
+        }
 
         try { await Task.Delay(Timeout.Infinite, _stop.Token); }
         catch (OperationCanceledException) { }
         Log("stopping");
         _listener.Stop();
-        try { await switches; } catch (Exception) { }
-        try { await watch; } catch (OperationCanceledException) { }
-        await _supervisor.StopAsync();
+        if (switches != null) try { await switches; } catch (Exception) { }
+        if (watch != null) try { await watch; } catch (OperationCanceledException) { }
+        if (!_o.StandIn) await _supervisor.StopAsync();
+        _model?.Stop();
         _reader.Stop();
         try { await accept; } catch (Exception) { }
         return 0;
@@ -588,8 +634,9 @@ sealed class Box
         // (InputService.cs 4209): the reader's passes a second, while an
         // identity is on and a controller is open. Otherwise 0, as
         // PadForge's engine idles and gives no rate when no created and
-        // enabled slot has a device online (InputService.cs 3856).
-        bool on = identity != null && s.IdentityState != "stopped";
+        // enabled slot has a device online (InputService.cs 3856). A
+        // stand-in run presents no identity and gives the stand-in's rate.
+        bool on = (identity != null && s.IdentityState != "stopped") || _o.StandIn;
         double polling = on && pad.Pad != null ? Math.Round(pad.Frequency) : 0;
         return new JsonObject
         {
@@ -837,57 +884,98 @@ sealed class Box
         ["ry"] = Round(ry),
     };
 
+    /// <summary>The longest message a page may send. The page's own are a
+    /// set or an invoke of a few hundred characters.</summary>
+    const int MaxPageMessage = 64 * 1024;
+
     /// <summary>One page's socket: the input and output poses when they
-    /// change, up to 60 times a second, and the status when it changes and
-    /// each second. The page sends nothing, and the receive only notices the
-    /// close.</summary>
+    /// change, up to 60 times a second, the status when it changes and each
+    /// second, and with --model the view models' messages.
+    ///
+    /// The receive loop puts each message back together from its frames, up
+    /// to <see cref="MaxPageMessage"/>, and hands it whole to the model,
+    /// which applies it on its own thread. A longer message closes the
+    /// socket. The send loop is the socket's only sender, since a .NET
+    /// WebSocket takes one send at a time: it sends the model's messages in
+    /// the order the model queued them (Outbox), as soon as they come, and
+    /// the poses and status every 16 ms. A page whose queue fills is cut off
+    /// and reconnects.</summary>
     async Task Live(HttpListenerContext ctx)
     {
         var wsc = await ctx.AcceptWebSocketAsync(subProtocol: null);
         using var ws = wsc.WebSocket;
         using var done = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+        var outbox = new Outbox();
+        using var session = _model?.Open(outbox.Post);
+        var closeStatus = WebSocketCloseStatus.NormalClosure;
+        string? closeWhy = null;
         _ = Task.Run(async () =>
         {
-            var buffer = new byte[256];
+            var buffer = new byte[4096];
+            using var message = new MemoryStream();
             try
             {
                 while (ws.State == WebSocketState.Open)
                 {
                     var r = await ws.ReceiveAsync(buffer, done.Token);
                     if (r.MessageType == WebSocketMessageType.Close) break;
+                    if (message.Length + r.Count > MaxPageMessage)
+                    {
+                        closeStatus = WebSocketCloseStatus.MessageTooBig;
+                        closeWhy = "message too long";
+                        break;
+                    }
+                    message.Write(buffer, 0, r.Count);
+                    if (!r.EndOfMessage) continue;
+                    if (r.MessageType == WebSocketMessageType.Text)
+                        session?.Receive(Encoding.UTF8.GetString(message.GetBuffer(), 0, (int)message.Length));
+                    message.SetLength(0);
                 }
             }
             catch (Exception) { }
             try { done.Cancel(); } catch (ObjectDisposedException) { }
         });
         string? lastIn = null, lastOut = null, lastStatus = null;
-        long statusAt = 0;
+        long statusAt = 0, posesAt = long.MinValue / 2;
         try
         {
             while (!done.IsCancellationRequested && ws.State == WebSocketState.Open)
             {
-                var st = _reader.Snapshot();
-                string input = InputPose(in st).ToJsonString();
-                if (input != lastIn) { lastIn = input; await Send(ws, input, done.Token); }
-                string output = OutputPose(in st).ToJsonString();
-                if (output != lastOut) { lastOut = output; await Send(ws, output, done.Token); }
-                long now = _clock.ElapsedMilliseconds;
-                string status = StatusJson();
-                if (status != lastStatus || now - statusAt >= 1000)
+                while (outbox.TryTake(out var text)) await Send(ws, text, done.Token);
+                if (outbox.Full)
                 {
-                    lastStatus = status;
-                    statusAt = now;
-                    await Send(ws, status, done.Token);
+                    Log("a page fell behind the model's messages; its socket is closed");
+                    closeStatus = WebSocketCloseStatus.PolicyViolation;
+                    closeWhy = "fell behind";
+                    break;
                 }
-                await Task.Delay(16, done.Token);
+                long now = _clock.ElapsedMilliseconds;
+                if (now - posesAt >= 16)
+                {
+                    posesAt = now;
+                    var st = _reader.Snapshot();
+                    string input = InputPose(in st).ToJsonString();
+                    if (input != lastIn) { lastIn = input; await Send(ws, input, done.Token); }
+                    string output = OutputPose(in st).ToJsonString();
+                    if (output != lastOut) { lastOut = output; await Send(ws, output, done.Token); }
+                    string status = StatusJson();
+                    if (status != lastStatus || now - statusAt >= 1000)
+                    {
+                        lastStatus = status;
+                        statusAt = now;
+                        await Send(ws, status, done.Token);
+                    }
+                }
+                int wait = (int)Math.Clamp(16 - (_clock.ElapsedMilliseconds - posesAt), 1, 16);
+                await outbox.WaitAsync(wait, done.Token);
             }
         }
         catch (OperationCanceledException) { }
         catch (WebSocketException) { }
-        if (ws.State == WebSocketState.Open)
+        if (ws.State is WebSocketState.Open or WebSocketState.CloseReceived)
         {
             using var close = new CancellationTokenSource(1000);
-            try { await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, null, close.Token); } catch (Exception) { }
+            try { await ws.CloseAsync(closeStatus, closeWhy, close.Token); } catch (Exception) { }
         }
     }
 

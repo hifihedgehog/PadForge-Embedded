@@ -1,0 +1,63 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The pad page's view models for the box's page, and the channel that
+       carries their state to it (Channel.cs, Graph.cs, ../PROTOCOL.md).
+       BoxBridge references this project, and its box command runs the
+       view models when its model option is given (Host.cs).
+
+       The view models are PadForge's own files. build.sh takes them from a
+       git archive of a pinned PadForge commit: the files closure.txt names
+       compile whole, through a props file it generates, and extract.py and
+       lines.py copy blocks out of files that cannot compile whole
+       (extracts.txt, lines.json). The compiler settings are PadForge.App's
+       own (PadForge.App.csproj lines 12-15), so every file compiles as it
+       does in the app. PadForge.Engine is referenced as a DLL that build.sh
+       builds for net10.0 from the same archive (engine-linux), and
+       HIDMaestro.Core is the box's own build. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>BoxModel</AssemblyName>
+    <RootNamespace>PadForge</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- PadForge.App.csproj line 29 drops the same warnings. -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs;shims/*.cs" />
+    <Compile Include="$(ModelExtractDir)/*.cs" Condition="'$(ModelExtractDir)' != ''" />
+    <!-- PadForge's English strings, under the name Strings.Designer.cs line
+         14 asks its ResourceManager for. Without them every string lookup
+         throws MissingManifestResourceException. -->
+    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Resources/Strings/Strings.resx"
+                      LogicalName="PadForge.Resources.Strings.Strings.resources"
+                      WithCulture="false" Condition="'$(PadForgeRoot)' != ''" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="HIDMaestro.Core">
+      <HintPath>$(HMCoreDll)</HintPath>
+    </Reference>
+    <Reference Include="PadForge.Engine">
+      <HintPath>$(PfEngineDll)</HintPath>
+    </Reference>
+  </ItemGroup>
+  <Import Project="$(ModelClosureProps)" Condition="'$(ModelClosureProps)' != ''" />
+  <Target Name="NeedModelInputs" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="'$(HMCoreDll)' == '' or !Exists('$(HMCoreDll)')"
+           Text="Pass -p:HMCoreDll=PATH to the net10.0 build of HIDMaestro.Core.dll. build.sh does this." />
+    <Error Condition="'$(PfEngineDll)' == '' or !Exists('$(PfEngineDll)')"
+           Text="Pass -p:PfEngineDll=PATH to the net10.0 build of PadForge.Engine.dll. build.sh does this." />
+    <Error Condition="'$(ModelClosureProps)' == '' or !Exists('$(ModelClosureProps)')"
+           Text="Pass -p:ModelClosureProps=PATH to the props file build.sh makes from closure.txt." />
+    <Error Condition="'$(ModelExtractDir)' == '' or !Exists('$(ModelExtractDir)')"
+           Text="Pass -p:ModelExtractDir=PATH to the folder extract.py and lines.py write. build.sh does this." />
+    <Error Condition="'$(PadForgeRoot)' == '' or !Exists('$(PadForgeRoot)')"
+           Text="Pass -p:PadForgeRoot=PATH to the PadForge archive. build.sh does this." />
+  </Target>
+</Project>

@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- PadForge.Engine built for plain net10.0. build.sh copies this file
+       beside the original PadForge.Engine.csproj in an archive of a pinned
+       PadForge commit and builds it there. It differs from the original only
+       in the target framework (net10.0-windows there). Every source file of
+       the Engine is compiled, as in the app. -->
+  <PropertyGroup>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>PadForge.Engine</RootNamespace>
+    <AssemblyName>PadForge.Engine</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.13" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\SharedVersion.cs" Link="Properties\SharedVersion.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Common\AnalogKeyboard\Data\*.json"
+                      LogicalName="PadForge.Engine.Common.AnalogKeyboard.Data.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

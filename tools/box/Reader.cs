@@ -78,6 +78,62 @@ sealed class PadReader
         _thread.Start();
     }
 
+    /// <summary>Runs <see cref="StandIn"/> on a thread of its own, in place
+    /// of the reader.</summary>
+    public void StartStandIn()
+    {
+        _thread = new Thread(StandIn) { IsBackground = true, Name = "pad" };
+        _thread.Start();
+    }
+
+    /// <summary>A stand-in for the reader, for tests of the box's page path
+    /// on a machine with no controller: no SDL and no socket, the reader's
+    /// pass schedule and rate meter, and a wired Xbox 360 pad whose left
+    /// stick goes round a circle at 60 percent of its travel once every two
+    /// seconds, with the left trigger pulled from rest to full over the same
+    /// two seconds and the right stick held at half travel to the right. A
+    /// test can tell each reading from the time since start.</summary>
+    public void StandIn()
+    {
+        var info = new PadInfo("Stand-in pad", 0x045e, 0x028e, Sdl.TypeXbox360);
+        Line("stand-in reader: no SDL, a stand-in Xbox 360 pad");
+        var clock = Stopwatch.StartNew();
+        var meter = new PollRateMeter();
+        var schedule = NewSchedule();
+        PadInput before = default;
+        bool haveReading = false;
+        long sequence = 0;
+        double frequency = 0;
+        while (!_stop)
+        {
+            double turn = clock.Elapsed.TotalSeconds / 2.0 % 1.0;
+            var reading = new PadInput
+            {
+                LeftX = (short)Math.Round(Math.Cos(2 * Math.PI * turn) * 0.6 * 32767),
+                LeftY = (short)Math.Round(Math.Sin(2 * Math.PI * turn) * 0.6 * 32767),
+                RightX = 16384,
+                LeftTrigger = (short)Math.Round(turn * 32767),
+                XboxMisc1 = true,
+            };
+            if (!haveReading || !Same(reading, before))
+            {
+                before = reading;
+                haveReading = true;
+                sequence++;
+            }
+            if (meter.TryPass(schedule.Due, Stopwatch.Frequency, out double passRate))
+                frequency = passRate;
+            lock (_lock) _state = new State(info, reading, sequence, 0, 0, 0, 0, frequency);
+            long tsWait = Stopwatch.GetTimestamp();
+            long sleepUntil = schedule.Next(tsWait);
+            if (sleepUntil != 0)
+            {
+                Pause.For(sleepUntil - tsWait);
+                schedule.Woke(Stopwatch.GetTimestamp());
+            }
+        }
+    }
+
     /// <summary>Ends <see cref="Run"/>, which stops the motors on its way
     /// out, and waits up to two seconds for it.</summary>
     public void Stop()

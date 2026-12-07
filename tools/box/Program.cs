@@ -36,13 +36,20 @@ static class Program
                             ~/build/sdl/libSDL3.so
           box [--port N] [--pad TEXT] [--sdl LIBSDL3] [--web DIR]
               [--assets DIR] [--state FILE] [--logs DIR]
-              [--gadget SCRIPT] [--trace FILE]
+              [--gadget SCRIPT] [--trace FILE] [--bind ADDRESS]
+              [--model] [--stand-in]
                             run the box in one process: read the controller,
                             present the chosen identity on the board's USB
                             port, and serve the page that picks the identity
                             and shows both controllers live, on port N
-                            (8080). The address and its access code are
-                            printed at start
+                            (8080) of every address, or of ADDRESS alone.
+                            The address and its access code are printed at
+                            start. --model runs the pad page's view models
+                            and carries them to the page, with
+                            the slot's settings beside the state FILE.
+                            --stand-in reads no controller and presents no
+                            identity: a stand-in reading takes the
+                            controller's place, for tests on any machine
         """;
 
     static int Main(string[] args)

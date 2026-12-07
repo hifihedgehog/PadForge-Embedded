@@ -22,6 +22,14 @@
       <HintPath>$(HMCoreDll)</HintPath>
     </Reference>
   </ItemGroup>
+  <!-- The pad page's view models, which the box runs when its model option
+       is given. They are their own project (model/BoxModel.csproj),
+       compiled with PadForge's settings, so none of their files compile
+       into this one. -->
+  <ItemGroup>
+    <Compile Remove="model/**" />
+    <ProjectReference Include="model/BoxModel.csproj" />
+  </ItemGroup>
   <!-- PadForge's 2D layout table (PadForge.App/Models2D/
        ControllerOverlayLayout.cs), which build.sh takes from PadForge at a
        fixed commit. The box serves it as PadForge's web pages get it. -->

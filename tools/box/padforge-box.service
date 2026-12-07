@@ -2,6 +2,7 @@
 # identity on the USB port and serves the page on port 8080. box-install.sh
 # installs it. The box stops its own children on SIGTERM, so only the main
 # process gets that signal, and whatever is left after it exits is killed.
+# --model runs the pad page's view models for the page.
 [Unit]
 Description=PadForge box
 After=network-online.target
@@ -9,7 +10,7 @@ Wants=network-online.target
 
 [Service]
 User=padforge
-ExecStart=/home/padforge/.dotnet/dotnet /home/padforge/bridge/BoxBridge.dll box
+ExecStart=/home/padforge/.dotnet/dotnet /home/padforge/bridge/BoxBridge.dll box --model
 Restart=on-failure
 RestartSec=3
 KillMode=mixed

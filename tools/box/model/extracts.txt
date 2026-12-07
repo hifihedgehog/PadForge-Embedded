@@ -1,0 +1,30 @@
+# Blocks of PadForge source copied unchanged out of files that cannot compile
+# whole for net10.0 (extract.py reads this list).
+#
+# output name | source file | start marker | start offset | end marker
+#     [| end offset [| class line]]
+
+# SettingsManager.UserDevices and UserSettings with their collections, the end
+# of InputManager.Step1.UpdateDevices.cs. The rest of that file enumerates
+# devices through SDL, Raw Input, WinRT and NAudio (MicEndpointWatch).
+Step1.Collections.cs | PadForge.App/Common/Input/InputManager.Step1.UpdateDevices.cs | /// Placeholder for the SettingsManager's UserDevices collection. | -1 | EOF
+
+# The controller database as the settings file stores it. SettingsManager
+# holds the section (SettingsManager.cs 126-165) and ControllerDatabaseSection
+# reads and writes these classes. The rest of SettingsService.cs is the WPF
+# settings service.
+SettingsService.ControllerDatabaseData.cs | PadForge.App/Services/SettingsService.cs | public class ControllerDatabaseData | 0 | /// Root element for the PadForge settings XML file. | -3
+
+# A saved profile's device entries and the global macro classes, the end of
+# SettingsService.cs. ControllerDatabaseUse.cs 260-287 reads them.
+SettingsService.ProfileEntries.cs | PadForge.App/Services/SettingsService.cs | public class ProfileEntry | 0 | EOF
+
+# The IDs of SDL's XID table, which the default mapping reads to find an
+# original Xbox controller's button pressure (ButtonPressureSources.cs 84).
+# The rest of the file installs drivers through SetupAPI and the registry.
+VendorUsbDriverInstaller.XidIdentities.cs | PadForge.App/Services/VendorUsbDriverInstaller.cs | internal static readonly (ushort Vid, ushort Pid)[] XidIdentities = | -4 | /// <summary>One present node of the USB enumerator. | -2 | internal static class VendorUsbDriverInstaller
+
+# The button count of PadForge's own DualShock 3 reader, which the default
+# mapping reads the same way (ButtonPressureSources.cs 152). The reader talks
+# to the pad through WinUSB (15 P/Invokes).
+Ds3DirectService.VirtualJoystickButtons.cs | PadForge.App/Common/Input/Ds3DirectService.cs | internal const int VirtualJoystickButtons | -4 | internal const int VirtualJoystickButtons | 0 | public sealed class Ds3DirectService
