@@ -1162,7 +1162,11 @@
     "source": "PadForge.App/MainWindow.xaml.cs",
     "parts": [
       {
-        "first": 17,
+        "first": 4,
+        "last": 4
+      },
+      {
+        "first": 16,
         "last": 18
       },
       {
@@ -1170,7 +1174,7 @@
         "last": 22
       },
       {
-        "text": "    /// <summary>The steps of PadForge's MainWindow behind Home's card\n    /// moves and the About page's version, by MainWindow's own lines, for\n    /// the page's calls on its root (PageRoot.Home.cs). The fields carry\n    /// MainWindow's names and hold the services MainWindowServices made,\n    /// so the lines compile unchanged.</summary>\n    internal sealed class MainWindowHome\n    {\n        private readonly MainViewModel _viewModel;\n        private readonly SettingsService _settingsService;\n        private readonly InputService _inputService;\n\n        internal MainWindowHome(BoxModel.BoxCore core)\n        {\n            _viewModel = core.ViewModel;\n            _settingsService = core.Settings;\n            _inputService = core.Input;\n        }\n\n        /// <summary>A card dragged onto another card: the handler MainWindow\n        /// gives HomePage.SlotSwapRequested (MainWindow.xaml.cs 2508-2512),\n        /// with the event's own arguments (HomePage.xaml.cs 79).</summary>\n        internal void SlotSwapRequested((int PadIndexA, int PadIndexB) args)\n        {"
+        "text": "    /// <summary>The steps of PadForge's MainWindow behind Home's card\n    /// moves, Home's engine button and the About page's version, by\n    /// MainWindow's own lines, for the page's calls (PageRoot.Home.cs). The\n    /// fields carry MainWindow's names and hold the services\n    /// MainWindowServices made, so the lines compile unchanged. The engine\n    /// button's three methods are in MainWindow.Engine.cs.</summary>\n    internal sealed partial class MainWindowHome\n    {\n        private readonly MainViewModel _viewModel;\n        private readonly SettingsService _settingsService;\n        private readonly InputService _inputService;\n\n        internal MainWindowHome(BoxModel.BoxCore core)\n        {\n            _viewModel = core.ViewModel;\n            _settingsService = core.Settings;\n            _inputService = core.Input;\n        }\n\n        /// <summary>A card dragged onto another card: the handler MainWindow\n        /// gives HomePage.SlotSwapRequested (MainWindow.xaml.cs 2508-2512),\n        /// with the event's own arguments (HomePage.xaml.cs 79).</summary>\n        internal void SlotSwapRequested((int PadIndexA, int PadIndexB) args)\n        {"
       },
       {
         "first": 2510,
@@ -1189,13 +1193,37 @@
       {
         "first": 3514,
         "last": 3515
+      },
+      {
+        "text": "        }\n\n        /// <summary>MainWindow's RebuildControllerSection (3970-4073) draws\n        /// NavView's controller entries again from NavControllerItems, which\n        /// the page draws, and keeps the selected entry, which is the page's.\n        /// Its last line, the uninstall buttons' guards (4071-4072), is the\n        /// one the box runs.</summary>\n        private void RebuildControllerSection()\n        {"
+      },
+      {
+        "first": 4071,
+        "last": 4072
+      },
+      {
+        "text": "        }\n"
+      },
+      {
+        "first": 9255,
+        "last": 9257
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 9259,
+        "last": 9267
       }
     ],
     "check": {
+      "4": "using System.Threading.Tasks;",
+      "16": "using PadForge.Resources.Strings;",
       "17": "using PadForge.Services;",
       "18": "using PadForge.ViewModels;",
       "21": "namespace PadForge",
       "22": "{",
+      "2501": "HomePageView.EngineToggleRequested += (s, e) => ToggleEngine();",
       "2508": "HomePageView.SlotSwapRequested += (s, args) =>",
       "2510": "_inputService.SwapSlots(args.PadIndexA, args.PadIndexB);",
       "2511": "_settingsService.MarkDirty();",
@@ -1206,9 +1234,66 @@
       "2518": "};",
       "3469": "private void OnLoaded(object sender, RoutedEventArgs e)",
       "3514": "_viewModel.Settings.ApplicationVersion = Services.BuildIdentity.Display;",
-      "3515": "_viewModel.Settings.VersionNumber = Services.BuildIdentity.VersionText(Services.BuildIdentity.Version);"
+      "3515": "_viewModel.Settings.VersionNumber = Services.BuildIdentity.VersionText(Services.BuildIdentity.Version);",
+      "3970": "private void RebuildControllerSection()",
+      "3998": "while (NavView.MenuItems.Count > ControllerInsertIndex)",
+      "4071": "// Refresh uninstall button guards (disabled when slots of that type exist).",
+      "4072": "_viewModel.Settings.RefreshDriverGuards();",
+      "4073": "}",
+      "9255": "/// <summary>The engine stop Home's toggle runs on a worker,",
+      "9257": "private Task _engineStopTask;",
+      "9259": "/// <summary>Home's Stopping state, shown at once for a stop",
+      "9261": "private void ShowEngineStopping()",
+      "9263": "_viewModel.IsEngineRunning = false;",
+      "9264": "_viewModel.Dashboard.EngineStateKey = \"Stopping\";",
+      "9265": "_viewModel.Dashboard.EngineStatus = Strings.Instance.Common_Stopping;",
+      "9266": "_viewModel.SetStatus(Strings.Instance.Status_StoppingEngine, persist: true);",
+      "9267": "}"
     },
     "prefix": "",
-    "suffix": "        }\n    }\n}"
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "MainWindow.Engine.cs",
+    "source": "PadForge.App/MainWindow.Automation.cs",
+    "parts": [
+      {
+        "first": 14,
+        "last": 15
+      },
+      {
+        "text": "    /// <summary>Home's engine button: MainWindow's ToggleEngine,\n    /// StartEngine and StopEngine (MainWindow.Automation.cs 338-373),\n    /// with ToggleEngine internal where MainWindow's is private, for the\n    /// page's call (PageRoot.Home.cs). The stop's task, ShowEngineStopping\n    /// and RebuildControllerSection are in MainWindow.Home.cs.</summary>\n    internal sealed partial class MainWindowHome\n    {"
+      },
+      {
+        "first": 338,
+        "last": 339
+      },
+      {
+        "text": "        internal void ToggleEngine()"
+      },
+      {
+        "first": 341,
+        "last": 373
+      }
+    ],
+    "check": {
+      "14": "namespace PadForge",
+      "15": "{",
+      "338": "/// <summary>Home's engine button: stops a running engine and starts",
+      "340": "private void ToggleEngine()",
+      "342": "if (_viewModel.IsEngineRunning) StopEngine();",
+      "343": "else StartEngine();",
+      "348": "private void StartEngine()",
+      "350": "_inputService.Start();",
+      "353": "RebuildControllerSection();",
+      "359": "private void StopEngine()",
+      "369": "ShowEngineStopping();",
+      "370": "_engineStopTask = System.Threading.Tasks.Task.Run(() => _inputService.Stop());",
+      "371": "_engineStopTask.ContinueWith(_ => RebuildControllerSection(),",
+      "372": "System.Threading.Tasks.TaskScheduler.FromCurrentSynchronizationContext());",
+      "373": "}"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
   }
 ]

@@ -132,6 +132,12 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         // arg: { "Device": the device's InstanceGuid }.
         Add(gw, typeof(PadViewModel), "UnassignDeviceRequested", (o, a, _) =>
             _core.Devices.SetDeviceSlotAssignment(Guid.Parse(a.GetProperty("Device").GetString()), ((PadViewModel)o).PadIndex, false));
+        // A stick's Calibrate Center: CalibrateCenter_Click
+        // (PadPage.xaml.cs 4425-4429) runs StartCalibration on the stick
+        // item the button stands in (StickConfigItem.cs 722), which samples
+        // the stick on a DispatcherTimer and sets its center offsets.
+        // No arg.
+        Add(gw, typeof(StickConfigItem), "StartCalibration", (o, _, _) => ((StickConfigItem)o).StartCalibration());
         ConfigureShell(gw);
         ConfigureHome(gw);
     }

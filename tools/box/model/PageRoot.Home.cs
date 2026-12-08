@@ -49,6 +49,13 @@ public sealed partial class PageRoot
             if (TryInt(a, "SourcePadIndex", out int pad) && TryInt(a, "TargetVisualPos", out int pos))
                 _home.SlotMoveRequested((pad, pos));
         });
+        // Home's engine button: the engine card's flame, and the first
+        // page's Start while the engine is off, raise EngineToggleRequested
+        // (HomePage.xaml.cs 91, 134-144), and MainWindow runs ToggleEngine
+        // (MainWindow.xaml.cs 2501, MainWindow.Automation.cs 340-344). The
+        // page sends it to the Dashboard it reads, as HomePage raises it with
+        // the Dashboard as its DataContext. No arg.
+        Add(gw, typeof(DashboardViewModel), "EngineToggleRequested", (_, _, _) => _home.ToggleEngine());
     }
 
     /// <summary>A whole number an arg names. InputService checks the slots
