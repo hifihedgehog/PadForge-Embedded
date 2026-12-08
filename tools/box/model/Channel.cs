@@ -628,6 +628,18 @@ public sealed class Connection : IDisposable
             why = $"'{v}' is not a {t.Name} name";
             return false;
         }
+        if (t == typeof(CultureInfo))
+        {
+            // A culture goes out as its name (GraphWriter.Write), so a write
+            // names one.
+            if (v.ValueKind == JsonValueKind.String)
+            {
+                try { value = CultureInfo.GetCultureInfo(v.GetString()); return true; }
+                catch (CultureNotFoundException) { }
+            }
+            why = $"'{v}' is not a culture name";
+            return false;
+        }
         if (t == typeof(char))
         {
             var s = v.ValueKind == JsonValueKind.String ? v.GetString() : null;

@@ -278,11 +278,14 @@ public sealed class GraphWriter
     /// <summary>The edges of the members being written, innermost last.</summary>
     readonly Stack<List<long>> _collect = new();
 
-    /// <summary>A value written as a JSON string, number, bool or null.</summary>
+    /// <summary>A value written as a JSON string, number, bool or null.
+    /// A culture is written as its name: the pages bind a culture only to
+    /// match a language row and to set a row's Language (SettingsPage.xaml
+    /// 340-351), and its own members are the framework's formats.</summary>
     public static bool IsScalar(object v) =>
         v is null or string or bool or char or Enum or byte or sbyte or short or ushort or int or uint
             or long or ulong or decimal or float or double or Guid or DateTime or DateTimeOffset or TimeSpan
-            or IntPtr or UIntPtr;
+            or IntPtr or UIntPtr or CultureInfo;
 
     public GraphWriter(ObjectIds ids) { _ids = ids; }
 
@@ -463,6 +466,7 @@ public sealed class GraphWriter
             case DateTime dt: w.WriteStringValue(dt.ToString("o", CultureInfo.InvariantCulture)); return;
             case DateTimeOffset dto: w.WriteStringValue(dto.ToString("o", CultureInfo.InvariantCulture)); return;
             case TimeSpan ts: w.WriteStringValue(ts.ToString("c", CultureInfo.InvariantCulture)); return;
+            case CultureInfo ci: w.WriteStringValue(ci.Name); return;
             case IntPtr ip: w.WriteNumberValue(ip.ToInt64()); return;
             case UIntPtr up: w.WriteNumberValue(up.ToUInt64()); return;
             case byte[] bytes: w.WriteBase64StringValue(bytes); return;

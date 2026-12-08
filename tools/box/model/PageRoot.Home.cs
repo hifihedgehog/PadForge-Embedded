@@ -10,20 +10,12 @@ namespace BoxModel;
 
 public sealed partial class PageRoot
 {
-    /// <summary>The SettingsViewModel members the About page reads: the
-    /// version beside the name and the build line under the pointer
-    /// (AboutPage.xaml 85-86, whose DataContext is MainViewModel.Settings,
-    /// MainWindow.xaml.cs 354). The rest of the Settings page's model stays
-    /// off the graph.</summary>
-    public static readonly string[] SettingsMembers = { "VersionNumber", "ApplicationVersion" };
-
     /// <summary>MainWindow's steps for these calls, made once for the root,
     /// since Configure runs for each page connection.</summary>
     PadForge.MainWindowHome _home;
 
     partial void ConfigureHome(GraphWriter gw)
     {
-        gw.Only[typeof(SettingsViewModel)] = SettingsMembers;
         if (_home == null)
         {
             _home = new PadForge.MainWindowHome(_core);
