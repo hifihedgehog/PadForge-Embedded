@@ -2,20 +2,23 @@
 errors, runs optional scripts, and saves screenshots. No window opens, so
 nothing shows on the screen.
 
-Usage: python cdp.py [--gpu] URL OUTPREFIX STEPS...
+Usage: python cdp.py [--gpu] [--eval-timeout SECONDS] URL OUTPREFIX STEPS...
 A step is one of:
   wait:SECONDS
-  eval:JAVASCRIPT          (prints the result)
+  eval:JAVASCRIPT          (prints the result, cut at 2000 characters)
+  evalfile:PATH            (the same, with the script read from a file)
+  save:PATH                (writes the last eval's whole result to PATH as JSON)
   shot:NAME                (saves OUTPREFIX-NAME.png)
   init:JAVASCRIPT          (runs in the page before its own scripts)
 
-WebGL draws with SwiftShader, in software, unless --gpu asks for the
-machine's GPU through Direct3D 11. The Edge profile lives beside
-OUTPREFIX. Each run lets Edge pick a free DevTools port and reads it from
-the profile's DevToolsActivePort file, so runs whose OUTPREFIX folders
-differ can overlap without one driving the other's browser. wsfake.js,
-given as an init step, wraps the page's WebSocket so a step can hold back
-the live messages and deliver its own.
+An eval that returns a promise is waited for, 30 s at most unless
+--eval-timeout gives longer. WebGL draws with SwiftShader, in software,
+unless --gpu asks for the machine's GPU through Direct3D 11. The Edge
+profile lives beside OUTPREFIX. Each run lets Edge pick a free DevTools
+port and reads it from the profile's DevToolsActivePort file, so runs
+whose OUTPREFIX folders differ can overlap without one driving the
+other's browser. wsfake.js, given as an init step, wraps the page's
+WebSocket so a step can hold back the live messages and deliver its own.
 """
 import base64
 import json
@@ -32,9 +35,16 @@ EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
 
 def main():
     args = sys.argv[1:]
-    gpu = bool(args) and args[0] == "--gpu"
-    if gpu:
-        args = args[1:]
+    gpu, eval_timeout = False, 30.0
+    while args and args[0].startswith("--"):
+        flag = args.pop(0)
+        if flag == "--gpu":
+            gpu = True
+        elif flag == "--eval-timeout":
+            eval_timeout = float(args.pop(0))
+        else:
+            print("unknown flag", flag)
+            return 2
     url, prefix, steps = args[0], args[1], args[2:]
     profile = os.path.join(os.path.dirname(os.path.abspath(prefix)), "edge-profile-gpu" if gpu else "edge-profile")
     os.makedirs(profile, exist_ok=True)
@@ -90,14 +100,14 @@ def main():
             ws.send(json.dumps({"id": ids[0], "method": method, "params": params or {}}))
             return ids[0]
 
-        def pump(until_id=None, seconds=0.0):
+        def pump(until_id=None, seconds=0.0, timeout=30.0):
             end = time.time() + seconds
             result = None
             while True:
                 remaining = end - time.time()
                 if until_id is None and remaining <= 0:
                     return result
-                ws.settimeout(max(remaining, 0.05) if until_id is None else 30)
+                ws.settimeout(max(remaining, 0.05) if until_id is None else timeout)
                 try:
                     msg = json.loads(ws.recv())
                 except websocket.WebSocketTimeoutException:
@@ -129,17 +139,28 @@ def main():
         steps = [s for s in steps if not s.startswith("init:")]
         pump(send("Page.navigate", {"url": url}))
         pump(seconds=3)
+        last = None
         for step in steps:
             kind, _, arg = step.partition(":")
             if kind == "wait":
                 pump(seconds=float(arg))
-            elif kind == "eval":
-                r = pump(send("Runtime.evaluate", {"expression": arg, "awaitPromise": True, "returnByValue": True}))
+            elif kind in ("eval", "evalfile"):
+                if kind == "evalfile":
+                    with open(arg, encoding="utf-8") as f:
+                        arg = f.read()
+                r = pump(send("Runtime.evaluate", {"expression": arg, "awaitPromise": True, "returnByValue": True}),
+                         timeout=eval_timeout)
                 res = r.get("result", {})
                 if "exceptionDetails" in res:
+                    last = None
                     print("eval error:", res["exceptionDetails"].get("exception", {}).get("description"))
                 else:
-                    print("eval:", json.dumps(res.get("result", {}).get("value"))[:2000])
+                    last = res.get("result", {}).get("value")
+                    print("eval:", json.dumps(last)[:2000])
+            elif kind == "save":
+                with open(arg, "w", encoding="utf-8") as f:
+                    json.dump(last, f, ensure_ascii=False, indent=1)
+                print("saved", arg)
             elif kind == "shot":
                 r = pump(send("Page.captureScreenshot", {"format": "png"}))
                 path = f"{prefix}-{arg}.png"

@@ -227,6 +227,9 @@
     // With data-closed-keys="ignore" the arrow, Page, Home and End keys do
     // nothing while the list is closed, as PadForge's Preset picker does
     // (PadPage.xaml.cs 5662-5672), so a stray key cannot change the pick.
+    // data-tip is the ComboBox's own ToolTip, which the closed ComboBox
+    // shows in place of the picked item's words. data-size-to-items is
+    // ComboBoxWidthBehavior.SizeToItems (below).
     var openCombo = null;
 
     kinds.ComboBox = function (select) {
@@ -255,7 +258,39 @@
             text.textContent = o ? o.textContent : (select.getAttribute("data-placeholder") || "");
             text.classList.toggle("placeholder", !o);
             box.disabled = select.disabled;
-            box.title = o ? o.textContent : "";
+            box.title = select.hasAttribute("data-tip") ? select.getAttribute("data-tip") : (o ? o.textContent : "");
+            sizeToItems();
+        }
+
+        // ComboBoxWidthBehavior.SizeToItems (Common/ComboBoxWidthBehavior.cs
+        // 199-213 and 246-275): the box is as wide as the words of its
+        // widest item, rounded up, and the closed box's chrome, 52 (42), no
+        // narrower than its MinWidth and no wider than 420 (48) or its
+        // MaxWidth, whichever item is picked. It is measured again each time
+        // the page refreshes it, which the page does after it changes the
+        // options, and once the page's fonts have loaded.
+        var measure = null;
+        function sizeToItems() {
+            if (!select.hasAttribute("data-size-to-items") || !box.isConnected) return;
+            var cs = getComputedStyle(box);
+            measure = measure || document.createElement("canvas").getContext("2d");
+            measure.font = cs.fontStyle + " " + cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+            var widest = 0;
+            for (var i = 0; i < select.options.length; i++) {
+                var words = select.options[i].textContent;
+                if (words) widest = Math.max(widest, measure.measureText(words).width);
+            }
+            if (widest <= 0) return;
+            var w = Math.ceil(widest) + 52;
+            var min = parseFloat(cs.minWidth), max = parseFloat(cs.maxWidth);
+            if (isFinite(min) && w < min) w = min;
+            if (w > 420) w = 420;
+            if (isFinite(max) && w > max) w = max;
+            box.style.width = w + "px";
+        }
+        if (select.hasAttribute("data-size-to-items")) {
+            requestAnimationFrame(sizeToItems);
+            if (document.fonts && document.fonts.ready) document.fonts.ready.then(sizeToItems);
         }
 
         function pick(index) {

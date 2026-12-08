@@ -32,9 +32,32 @@
     var SW = {
         Common_Remove: "Remove", // 66
         Common_Duplicate: "Duplicate", // 73
+        Common_Ms: "ms", // 121
+        MacroAction_DisconnectController_Tooltip: "Drops the controller’s Bluetooth link so it goes to sleep. Bluetooth connections only.", // 1547
+        MacroDisconnect_Target_Label: "Target", // 1549
+        MacroDisconnect_TriggeringDevice: "Triggering Device", // 1550
+        MacroDisconnect_SpecificDevice: "Specific Device", // 1551
+        MacroDisconnect_SlotDevices: "All Devices on This Slot", // 1552
+        MacroDisconnect_AllDevices: "All Bluetooth Devices", // 1553
+        MacroDisconnect_Device_Label: "Device", // 1554
+        MacroDisconnect_Caveat: "Bluetooth only. The controller sleeps once the link drops.", // 1555
+        MacroAction_TextBlock_Tooltip: "Types the text as keystrokes when the macro runs. Any characters work, including accents, CJK, and emoji. Newlines press Enter. Pasted tab characters press Tab (typing Tab here moves to the next field). Use Key Press for key combos.", // 1565
+        MacroAction_TextBlock_Text: "Text", // 1568
+        MacroAction_TextBlock_Delay: "Delay Between Letters", // 1569
+        MacroAction_TextBlock_Delay_Tooltip: "Milliseconds between typed characters, up to 1000. 0 types the whole text at once.", // 1570
         Macro_Do_Header: "Do", // 2636
         Macro_AddAction: "Add Action", // 2637
-        Macro_ActionType: "Type" // 2638
+        Macro_ActionType: "Type", // 2638
+        Macro_SetGyroEngaged_Tooltip: "Sets the slot’s gyro engage state from a macro. Toggle flips the current state. On forces gyro engaged. Off forces it disengaged. Independent of the Aim Engage Button under Motion & Touch. The two sources OR-combine, so neither can disable what the other engaged.", // 2766
+        Macro_SetGyroEngaged_Mode_Label: "Mode", // 2767
+        Macro_SetGyroEngaged_Toggle: "Toggle", // 2768
+        Macro_SetGyroEngaged_On: "On", // 2769
+        Macro_SetGyroEngaged_Off: "Off", // 2770
+        MacroAction_ComboBreak_Tooltip: "The combo pauses here. Press the trigger again to continue. A held trigger must be released first.", // 5188
+        Macro_CycleSteps_Label: "Steps", // 5194
+        Macro_CycleWrap_Label: "Wrap", // 5195
+        MacroAction_GyroRecenter_Tooltip: "Zeroes the pad’s accumulated gyro aim references on press. Smoothing history clears, the Motion Lean neutral re-captures, the gravity estimate re-seeds from the controller’s current pose, and the turn the Motion Pitch, Yaw, and Roll rows built is undone.", // 5198
+        MacroAction_CenterMouseSteering_Tooltip: "Puts the wheel of every Mouse Travel input on this virtual controller back at center." // 5200
     };
 
     // Plumbing
@@ -99,8 +122,90 @@
         return part;
     }
 
-    function settingReset(src, obj, member, words) {
-        return resetPart(K.settingReset(src, obj, "ResetSettingCommand", words, member));
+    // pf, where given, is the line of PadForge's markup the reset ports
+    // (tag, below).
+    function settingReset(src, obj, member, words, pf) {
+        var button = K.settingReset(src, obj, "ResetSettingCommand", words, member);
+        if (pf) tag(button, pf);
+        return resetPart(button);
+    }
+
+    // A control of the fields carries data-pf, the line of PadForge's
+    // markup it ports, by which a page-check click script finds it. A
+    // ComboBox carries it on its select.
+    function tag(node, pf) {
+        node.setAttribute("data-pf", String(pf));
+        return node;
+    }
+
+    // A TextBlock of the fields at 12, wrapped, in the secondary text
+    // (FontSize 12, TextWrapping Wrap, TextFillColorSecondaryBrush).
+    function note(words, cls) {
+        return h("div", "macro-actions-note" + (cls ? " " + cls : ""), words);
+    }
+
+    // BoolToVisibilityConverter: shown while the member is true. A member
+    // the box did not send shows nothing.
+    function showWhile(src, obj, member, node) {
+        function sync() { K.show(node, obj[member] === true); }
+        sync();
+        src.watch(obj, member, sync);
+    }
+
+    // A ComboBox whose ComboBoxItems the markup lists, in its order and
+    // words, each with its Tag as the value SelectedValue writes: an
+    // enum's name, as the box sends one. o: { minWidth, width, label, tip
+    // (the ComboBox's own ToolTip), sizeToItems
+    // (ComboBoxWidthBehavior.SizeToItems), byIndex (SelectedIndex bound,
+    // the item's place its value) }.
+    function fixedCombo(src, obj, prop, items, o) {
+        var select = K.comboBox(src, obj, prop, items, o);
+        if (o.tip) select.setAttribute("data-tip", o.tip);
+        if (o.sizeToItems) select.setAttribute("data-size-to-items", "");
+        return select;
+    }
+
+    // A TextBox bound with UpdateSourceTrigger=PropertyChanged: each change
+    // of the text writes the member as it is typed. The box answers each
+    // write with the member's value: an answer to a write still waiting
+    // leaves the text alone, the last one puts the caret where WPF puts it
+    // after reading the member back (pad-kit.js, textSelection), and a
+    // value nobody here wrote replaces the text, as the macro's name box
+    // does (pad-macros.js, nameBox). o: { multiline (AcceptsReturn with
+    // TextWrapping Wrap: a textarea), width, height, tip, label }.
+    function liveText(src, obj, prop, o) {
+        var input = K.keyboardRing(src, h(o.multiline ? "textarea" : "input", "text-box" + (o.multiline ? " macro-actions-multiline" : "")));
+        if (!o.multiline) input.type = "text";
+        input.spellcheck = false;
+        input.autocomplete = "off";
+        if (o.width) input.style.width = o.width + "px";
+        if (o.height) input.style.height = o.height + "px";
+        if (o.tip) input.title = o.tip;
+        if (o.label) input.setAttribute("aria-label", o.label);
+        var put = K.textSelection(src, input), waiting = [], typed = 0;
+        function words(v) { return v == null ? "" : String(v); }
+        put(words(obj[prop]), false);
+        input.addEventListener("input", function () {
+            var t = input.value, round = ++typed;
+            waiting.push(t);
+            src.set(obj, prop, t);
+            src.settle(obj, prop, function (now) {
+                if (round !== typed) return;
+                waiting = [];
+                put(words(now), true);
+            });
+        });
+        src.watch(obj, prop, function (v) {
+            var t = words(v), i = waiting.indexOf(t);
+            if (i >= 0) {
+                waiting.splice(0, i + 1);
+                if (!waiting.length) put(t, true);
+                return;
+            }
+            waiting = [];
+            put(t, false);
+        });
+        return input;
     }
 
     // A ComboBox over a list the box sends. o: { items (the list, or a
@@ -166,7 +271,114 @@
     // on and keeps it, collapsed, while the flag is off (Controls/
     // ShownPart.cs). A part's members are listed beside it, and it is
     // built once the box sends every one of them.
-    var PARTS = [];
+    var PARTS = [
+        // StepFieldsDisconnectController (14273-14300), 6 under
+        // it: the target, the device while the target is one device, and
+        // the caveat.
+        {
+            flag: "IsDisconnectControllerType",
+            members: ["DisconnectTarget", "IsDisconnectSpecificDevice", "DisconnectDeviceOptions", "DisconnectDeviceGuid"],
+            build: function (src, a) {
+                var part = K.stack("macro-actions-part");
+                var row = el("div", "row-option-line", null, part);
+                row.appendChild(label(SW.MacroDisconnect_Target_Label));
+                row.appendChild(tag(fixedCombo(src, a, "DisconnectTarget", [
+                    { text: SW.MacroDisconnect_TriggeringDevice, value: "TriggeringDevice" },
+                    { text: SW.MacroDisconnect_SpecificDevice, value: "SpecificDevice" },
+                    { text: SW.MacroDisconnect_SlotDevices, value: "SlotDevices" },
+                    { text: SW.MacroDisconnect_AllDevices, value: "AllDevices" }
+                ], {
+                    minWidth: 220, sizeToItems: true, label: SW.MacroDisconnect_Target_Label,
+                    tip: SW.MacroAction_DisconnectController_Tooltip
+                }), 14277));
+                row.appendChild(settingReset(src, a, "DisconnectTarget", SW.MacroDisconnect_Target_Label, 14286));
+                // The device (14288-14295): the options by Name, writing
+                // Guid, 220 wide.
+                var device = el("div", "row-option-line", null, part);
+                device.appendChild(label(SW.MacroDisconnect_Device_Label));
+                device.appendChild(tag(picker(src, a, "DisconnectDeviceGuid", {
+                    items: function () { return a.DisconnectDeviceOptions; },
+                    display: "Name", value: "Guid", width: 220, label: SW.MacroDisconnect_Device_Label,
+                    watch: [a, "DisconnectDeviceOptions"]
+                }), 14290));
+                device.appendChild(settingReset(src, a, "DisconnectDeviceGuid", SW.MacroDisconnect_Device_Label, 14294));
+                showWhile(src, a, "IsDisconnectSpecificDevice", device);
+                part.appendChild(note(SW.MacroDisconnect_Caveat));
+                return part;
+            }
+        },
+        // StepFieldsTextBlock (14339-14362), 6 under it: the text,
+        // 220 by 64, written as it is typed, its label at the row's top 12
+        // down, and the delay between letters in ms, written when its box
+        // loses the focus.
+        {
+            flag: "IsTextBlockType",
+            members: ["TextContent", "TextPerCharDelayMs"],
+            build: function (src, a) {
+                var part = K.stack("macro-actions-part");
+                var row = el("div", "row-option-line", null, part);
+                row.appendChild(label(SW.MacroAction_TextBlock_Text)).classList.add("macro-actions-label-top");
+                row.appendChild(tag(liveText(src, a, "TextContent", {
+                    multiline: true, width: 220, height: 64, label: SW.MacroAction_TextBlock_Text,
+                    tip: SW.MacroAction_TextBlock_Tooltip
+                }), 14343));
+                row.appendChild(settingReset(src, a, "TextContent", SW.MacroAction_TextBlock_Text, 14348));
+                var delay = el("div", "row-option-line", null, part);
+                delay.appendChild(label(SW.MacroAction_TextBlock_Delay, SW.MacroAction_TextBlock_Delay_Tooltip));
+                delay.appendChild(tag(K.valueEdit(src, a, "TextPerCharDelayMs", {
+                    int: true, cls: "macros-field", label: SW.MacroAction_TextBlock_Delay,
+                    tip: SW.MacroAction_TextBlock_Delay_Tooltip
+                }), 14356));
+                delay.appendChild(K.unit(SW.Common_Ms));
+                delay.appendChild(settingReset(src, a, "TextPerCharDelayMs", SW.MacroAction_TextBlock_Delay, 14359));
+                return part;
+            }
+        },
+        // StepFieldsSetGyroEngaged (14364-14378): the mode.
+        {
+            flag: "IsSetGyroEngagedType",
+            members: ["SetGyroEngagedMode"],
+            build: function (src, a) {
+                var row = line();
+                row.appendChild(label(SW.Macro_SetGyroEngaged_Mode_Label));
+                row.appendChild(tag(fixedCombo(src, a, "SetGyroEngagedMode", [
+                    { text: SW.Macro_SetGyroEngaged_Toggle, value: "Toggle" },
+                    { text: SW.Macro_SetGyroEngaged_On, value: "On" },
+                    { text: SW.Macro_SetGyroEngaged_Off, value: "Off" }
+                ], {
+                    minWidth: 160, sizeToItems: true, label: SW.Macro_SetGyroEngaged_Mode_Label,
+                    tip: SW.Macro_SetGyroEngaged_Tooltip
+                }), 14367));
+                row.appendChild(settingReset(src, a, "SetGyroEngagedMode", SW.Macro_SetGyroEngaged_Mode_Label, 14376));
+                return row;
+            }
+        },
+        // StepFieldsGyroRecenter (14382-14388), StepFieldsComboBreak
+        // (14392-14398) and StepFieldsCenterMouseSteering (14402-14408): a
+        // note each, of what one fire does.
+        { flag: "IsGyroRecenterType", members: [], build: function () { return note(SW.MacroAction_GyroRecenter_Tooltip); } },
+        { flag: "IsComboBreakType", members: [], build: function () { return note(SW.MacroAction_ComboBreak_Tooltip); } },
+        { flag: "IsCenterMouseSteeringType", members: [], build: function () { return note(SW.MacroAction_CenterMouseSteering_Tooltip); } },
+        // StepFieldsCycleTapList (14540-14555), 6 under it: the
+        // steps, 220 wide, written when the box loses the focus, and Wrap.
+        {
+            flag: "IsCycleTapListType",
+            members: ["CycleStepsCsv", "CycleWrap"],
+            build: function (src, a) {
+                var part = K.stack("macro-actions-part");
+                var row = el("div", "row-option-line", null, part);
+                row.appendChild(label(SW.Macro_CycleSteps_Label));
+                var steps = row.appendChild(tag(K.textEdit(src, a, "CycleStepsCsv", { label: SW.Macro_CycleSteps_Label }), 14544));
+                steps.style.width = "220px";
+                row.appendChild(settingReset(src, a, "CycleStepsCsv", SW.Macro_CycleSteps_Label, 14546));
+                var wrap = el("div", "row-option-line", null, part);
+                wrap.appendChild(label(SW.Macro_CycleWrap_Label));
+                wrap.appendChild(tag(K.switchCheck(src, a, "CycleWrap", SW.Macro_CycleWrap_Label), 14550));
+                wrap.appendChild(settingReset(src, a, "CycleWrap", SW.Macro_CycleWrap_Label, 14552));
+                return part;
+            }
+        }
+    ];
 
     function typeRow(fsrc, action) {
         var catalog = root() && root().MacroTypeCatalog;
@@ -178,12 +390,12 @@
         // Tooltip, 150 wide at the least, writing Type. It has no name of
         // its own, so it reads as its row's reset names the setting, Type
         // (Common/AccessibleNames.cs 30-33 and 611-625).
-        row.appendChild(picker(fsrc, action, "Type", {
+        row.appendChild(tag(picker(fsrc, action, "Type", {
             items: function () { return catalog.Choices; },
             display: "Label", value: "Type", group: "Category", tip: "Tooltip",
             minWidth: 150, label: SW.Macro_ActionType, watch: [catalog, "Choices"]
-        }));
-        row.appendChild(settingReset(fsrc, action, "Type", SW.Macro_ActionType));
+        }), 16036));
+        row.appendChild(settingReset(fsrc, action, "Type", SW.Macro_ActionType, 16063));
         return row;
     }
 

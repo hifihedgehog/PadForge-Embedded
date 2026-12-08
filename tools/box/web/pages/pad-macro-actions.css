@@ -83,6 +83,27 @@
    their end and 8 under them. */
 .macro-actions-fields { margin: 6px 4px 8px 12px; }
 
+/* A part's StackPanel with Margin 0,0,0,6 (14274, 14340, 14541): 6 under
+   its rows. */
+.macro-actions-part { margin-bottom: 6px; }
+
+/* A part's note (14296-14298, 14384-14386 and the others): 12, wrapped,
+   in the secondary text. */
+.macro-actions-note {
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 12px;
+    overflow-wrap: break-word;
+}
+
+/* A label at its row's top, 12 down (VerticalAlignment Top, Margin
+   0,12,12,0, 14342). */
+.macros-section .row-option-label.macro-actions-label-top { align-self: flex-start; margin-top: 12px; }
+
+/* A TextBox with AcceptsReturn and TextWrapping Wrap (14343-14347): the
+   text wraps, a scroll bar shows when it runs past the box's height
+   (VerticalScrollBarVisibility Auto), and the text starts at the top. */
+.pad-kit .text-box.macro-actions-multiline { resize: none; overflow-y: auto; white-space: pre-wrap; vertical-align: top; }
+
 /* QuietTextButton (App.xaml 1074-1082) on QuietButton (926-946): no fill,
    its mark and words in the primary text, 14 at its sides, both dim while
    it cannot be used. */
