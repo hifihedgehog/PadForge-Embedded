@@ -1498,7 +1498,10 @@ namespace System.Windows.Data
     /// the group descriptions and Refresh make the view again and raise
     /// Reset (CollectionView.cs 209-224 and 1258-1268, and 92-170 and
     /// 2995-3003 here). The view hears the source's changes
-    /// (CollectionView.cs 94-106).</para>
+    /// (CollectionView.cs 94-106). It belongs to the thread that made it,
+    /// as a DispatcherObject (CollectionView.cs 30), and refuses a change
+    /// of the source on another thread, since PadForge gives its lists no
+    /// cross-thread access (CollectionView.cs 1158-1166).</para>
     ///
     /// <para>One difference. WPF follows each change of the source item by
     /// item (ProcessCollectionChanged, 1654 on). The box makes the view
@@ -1514,7 +1517,7 @@ namespace System.Windows.Data
     /// DeferRefresh's wait. PadForge's files on the box use none of them.
     /// A view asked for sort descriptions or a second level refuses.</para></summary>
     [BoxModel.WpfShim]
-    public class ListCollectionView : System.ComponentModel.ICollectionView
+    public class ListCollectionView : System.Windows.Threading.DispatcherObject, System.ComponentModel.ICollectionView
     {
         readonly IList _source;
         Predicate<object> _filter;
@@ -1611,6 +1614,8 @@ namespace System.Windows.Data
 
         void OnSourceChanged(object sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
         {
+            if (!CheckAccess())
+                throw new NotSupportedException("This type of CollectionView does not support changes to its SourceCollection from a thread different from the Dispatcher thread.");
             if (!UsesLocalArray && !IsGrouping)
             {
                 // The view is the source (2549-2553), so the source's change
