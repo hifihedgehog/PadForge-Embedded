@@ -1,10 +1,13 @@
-// The controller's page, #/pad/1: PadForge's pad page (Views/PadPage.xaml
-// and PadPage.xaml.cs, bb59658c8) for the box's one controller. This file
-// draws the header (PadPage.xaml 2275-2928): the type tile, the title, the
-// Preset picker and the state pill on the first line, the Driven by line
-// under it, and the strip of the six sections. Under the strip is the
-// section host, which each section fills from its own file, pages/pad-*.js,
-// once it has registered with
+// The controller's page, #/pad/n: PadForge's pad page (Views/PadPage.xaml
+// and PadPage.xaml.cs, bb59658c8) for the slot whose tag is Pad{n}. Its data
+// is the slot's PadViewModel, the root's Pads entry whose PadIndex is n - 1
+// (shell.js padOf), as MainWindow hands the page the open slot's view model
+// (BindPadPage, MainWindow.xaml.cs 7001-7016). This file draws the header
+// (PadPage.xaml 2275-2928): the type tile, the title, the Preset and the
+// power button on the first line, the Driven by line under it, and the
+// strip of the six sections. Under the strip is the section host, which
+// each section fills from its own file, pages/pad-*.js, once it has
+// registered with
 //
 //   padforge.pad.section(index, { mount(el, pad), unmount() })
 //
@@ -12,47 +15,58 @@
 // 1 Sticks & Triggers, 2 Rumble & Haptics, 3 Motion & Touch, 4 Lights &
 // Sound, 5 Macros & Menus. When a strip button is checked, the page calls
 // unmount() on the section shown before, empties the host, and calls
-// mount() with the empty host and the slot's entry in the Pads list of the
-// state (data/model.js), which is null until the box sends its state. The
-// page mounts the shown section again when that entry becomes a different
-// object, unmounts it while another page shows, and mounts it again on the
-// way back. A section that has not registered shows its frame and its
-// title. A section's button leaves the strip while the section has nothing
-// for this controller, and the page then shows Mappings on its first tab,
-// which Mappings opens through its toFirstTab(pad).
+// mount() with the empty host and the slot's PadViewModel, which is null
+// until the box sends its graph. The page mounts the shown section again
+// when the slot's PadViewModel becomes a different object, as when another
+// controller's page opens or a new graph arrives, unmounts it while another
+// page shows, and mounts it again on the way back. A section that has not
+// registered shows its frame and its title. A section's button leaves the
+// strip while the section has nothing for this controller, and the page
+// then shows Mappings on its first tab, which Mappings opens through its
+// toFirstTab(pad).
+//
+// Not drawn yet: the More button and its menu (PadPage.xaml 2546-2582),
+// SteamVR's state after a VR slot's name (2425-2439), whose settings view
+// model the box does not send, and the assignment offer under Driven by
+// (2826 on).
 (function (global) {
     "use strict";
 
     var S = global.BoxShell, UI = global.BoxUI, Icons = global.BoxIcons;
-    var W = S.words, h = S.h;
+    var h = S.h;
     var padforge = global.padforge = global.padforge || {};
 
     // PadForge's words (Resources/Strings/Strings.resx, line by key).
     var PW = {
-        Pad_Preset: "Preset",                           // 2236
-        Pad_DrivenBy: "Driven by",                      // 388
-        Pad_Mappings: "Mappings",                       // 1901
-        Pad_Section_KeysMouse: "Keys & Mouse",          // 5288
-        Pad_Section_NotesControls: "Notes & Controls",  // 5289
-        Pad_Section_Hands: "Hands",                     // 5290
-        Pad_Section_Sticks: "Sticks & Triggers",        // 5291
-        Pad_Section_Rumble: "Rumble & Haptics",         // 5292
-        Pad_Section_Motion: "Motion & Touch",           // 5293
-        Pad_Section_Lights: "Lights & Sound",           // 5294
-        Pad_Section_Macros: "Macros & Menus"            // 5295
+        Common_Cancel: "Cancel",                                // 63
+        Common_Enabled: "Enabled",                              // 75
+        Home_Card_Power: "Turn this controller on or off",      // 339
+        Home_Device_NotConnected: "Not connected",              // 343
+        Home_Device_Sending: "Sending input now",               // 350
+        Pad_DrivenBy: "Driven by",                              // 388
+        Pad_AddDevice: "Add Device",                            // 389
+        Pad_Transport_Bluetooth: "Bluetooth",                   // 390
+        Pad_Battery_Low: "Low",                                 // 394
+        Pad_Preset: "Preset",                                   // 2236
+        Pad_Section_Sticks: "Sticks & Triggers",                // 5291
+        Pad_Section_Rumble: "Rumble & Haptics",                 // 5292
+        Pad_Section_Motion: "Motion & Touch",                   // 5293
+        Pad_Section_Lights: "Lights & Sound",                   // 5294
+        Pad_Section_Macros: "Macros & Menus",                   // 5295
+        ResetLabel_InputSurfaces: "Input Surfaces",             // 5797
+        Pad_UnassignTooltip: "Unassign from this controller",   // 7265
+        Pad_UnassignConfirmTitle: "Unassign Device",            // 7266
+        Pad_UnassignConfirm_Format: "{0} will stop driving {1}, and its inputs will be taken out of this controller’s mappings.", // 7267
+        Pad_UnassignConfirmLast: "It drives no other controller, so Hide from Games (HidHide) and Consume Mapped Inputs (Hooks) turn off for it.", // 7268
+        Common_Unassign: "Unassign"                             // 7269
     };
-
-    // The first section's name follows the slot's type (FirstSectionName,
-    // ViewModels/PadViewModel.Sections.cs 446-452).
-    function firstName(type) {
-        return type === "keyboardmouse" ? PW.Pad_Section_KeysMouse
-            : type === "midi" ? PW.Pad_Section_NotesControls
-                : type === "vr" ? PW.Pad_Section_Hands : PW.Pad_Mappings;
-    }
 
     // The strip's sections in PadForge's order, each with its icon: a line
     // icon at 16 with a 1.8 stroke (SectionIcon, PadPage.xaml 376-387), or
-    // the stick's filled shape at 16 (SectionIconShape, 388-396).
+    // the stick's filled shape at 16 (SectionIconShape, 388-396). The first
+    // section's name is the slot's FirstSectionName (2878-2882,
+    // PadViewModel.Sections.cs 446-452), and the others are PadForge's
+    // words (2886-2927).
     var SECTIONS = [
         { name: null, line: "sectionButtons" },
         { name: PW.Pad_Section_Sticks, shape: "STICK" },
@@ -68,15 +82,26 @@
     var root = null;      // the page's element once built
     var host = null;      // the section host
     var picked = 0;       // the checked section
-    var mounted = null;   // { index, section } while one is mounted
+    var mounted = null;   // { index, section, pad } while one is mounted
     var visible = false;  // the page shows
 
-    function padEntry() {
-        // The box runs one controller, the first entry of the state's Pads.
-        var model = padforge.model;
-        var state = model && model.root && model.root();
-        var pads = state && state.Pads;
-        return pads && pads.length ? pads[0] : null;
+    // The slot's PadViewModel, or null while the page does not show or the
+    // box has not sent it.
+    function padEntry() { return S.padOf(S.padIndex()); }
+
+    // The slot's summary, which the header's power button and type tile
+    // read (BindSlotState, PadPage.xaml.cs 156-164): the Dashboard's
+    // SelectedSlotSummary, which is the summary in SlotSummaries whose
+    // PadIndex is the open slot's (SyncSelectedSlotSummary,
+    // DashboardViewModel.cs 161-173), named as the slot's page opens
+    // (MainWindow.xaml.cs 6984). One box serves every page open on it and
+    // names the slot of the page that told it last, so each page finds its
+    // own slot's summary in the list by the same rule.
+    function summaryOf(pad) {
+        var r = S.root(), slots = r && r.Live && r.Live.Slots;
+        if (!pad || !Array.isArray(slots)) return null;
+        for (var i = 0; i < slots.length; i++) if (slots[i] && slots[i].PadIndex === pad.PadIndex) return slots[i];
+        return null;
     }
 
     function unmountShown() {
@@ -104,7 +129,7 @@
         } else {
             // The frame and the title of a section no file fills yet.
             var frame = h("div", "pad-section-frame");
-            frame.appendChild(h("h2", "pad-section-title", sectionName(picked)));
+            frame.appendChild(h("h2", "pad-section-title", sectionName(picked, pad)));
             host.appendChild(frame);
         }
         UI.upgrade(host);
@@ -175,12 +200,13 @@
         setListShown: function (pad, shown) { listShown[slotKey(pad)] = !!shown; }
     };
 
-    // The shown section is mounted again whenever the slot's entry is a
-    // different object from the one it was given: when a graph arrives,
-    // the first and each one after the socket reconnects or the box
-    // restarts, and when a new Pads list arrives. Each graph drops the
-    // listeners of the one before (data/model.js, receive), so the root's
-    // listener is added again with each.
+    // The shown section is mounted again whenever the slot's PadViewModel
+    // is a different object from the one it was given: when a graph
+    // arrives, the first and each one after the socket reconnects or the
+    // box restarts, when a new Pads list arrives, and when another slot's
+    // page opens. Each graph drops the listeners of the one before
+    // (data/model.js, receive), so the root's listener is added again with
+    // each.
     function checkPad() {
         if (visible && mounted && padEntry() !== mounted.pad) mountPicked();
     }
@@ -188,6 +214,7 @@
         watchPad();
         syncSections();
         checkPad();
+        schedule();
     }
     if (padforge.model && padforge.model.onGraph) padforge.model.onGraph(function (state) {
         watched = null;
@@ -203,6 +230,10 @@
 
     // VirtualControllerType by value, for a box that sends the number.
     var TYPES = ["Xbox", "PlayStation", "Extended", "Midi", "KeyboardMouse", "Nintendo", "Vr"];
+
+    function typeName(pad) {
+        return pad ? (typeof pad.OutputType === "number" ? TYPES[pad.OutputType] : pad.OutputType) : null;
+    }
 
     // Whether a tab has something to show (IsTabAvailable, 1562-1570).
     // Output and Bass Shakers follow their slot-type gates. The picture,
@@ -231,7 +262,7 @@
             }
             return result;
         }
-        var type = typeof pad.OutputType === "number" ? TYPES[pad.OutputType] : pad.OutputType;
+        var type = typeName(pad);
         var isKbm = type === "KeyboardMouse", isMidi = type === "Midi", isVr = type === "Vr";
         // A raw slot whose profile declares no analog triggers (985-988),
         // with no ExtendedConfig counted as none, as PadForge counts a null.
@@ -260,29 +291,61 @@
         }
     }
 
-    // The entry the strip listens on, with the records under it whose
-    // members it reads. A graph drops every listener, and the entry and
-    // its records can each be replaced.
-    var WATCHED_MEMBERS = { SelectedDeviceCaps: 1, OutputType: 1, ExtendedConfig: 1, OutputTabVisible: 1, RumbleAudioTabVisible: 1 };
+    // What the page listens on: the slot's PadViewModel and the records
+    // under it whose members the strip and the header read, the slot's
+    // summary, the list of summaries, the devices under Driven by and the
+    // Keyboard + Mouse settings. A graph drops every listener, and each of
+    // these can be replaced.
+    var STRIP_MEMBERS = { SelectedDeviceCaps: 1, OutputType: 1, ExtendedConfig: 1, OutputTabVisible: 1, RumbleAudioTabVisible: 1 };
     var watched = null;
 
+    function devicesOf(pad) { return pad && Array.isArray(pad.MappedDevices) ? pad.MappedDevices : []; }
+
+    function sameList(a, b) {
+        if (a.length !== b.length) return false;
+        for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+        return true;
+    }
+
     function watchPad() {
+        var r = S.root();
         var pad = padEntry();
-        var caps = pad && pad.SelectedDeviceCaps, ext = pad && pad.ExtendedConfig;
-        if (watched && watched.pad === pad && watched.caps === caps && watched.ext === ext) return;
+        var now = {
+            pad: pad,
+            caps: pad && pad.SelectedDeviceCaps,
+            ext: pad && pad.ExtendedConfig,
+            kbm: pad && pad.KbmConfig,
+            live: r && r.Live,
+            engine: r && r.Live && r.Live.Engine,
+            summary: summaryOf(pad),
+            devices: devicesOf(pad).slice()
+        };
+        if (watched && watched.pad === now.pad && watched.caps === now.caps && watched.ext === now.ext
+            && watched.kbm === now.kbm && watched.live === now.live && watched.engine === now.engine
+            && watched.summary === now.summary && sameList(watched.devices, now.devices)) return;
         if (watched) watched.offs.forEach(function (off) { off(); });
-        watched = { pad: pad, caps: caps, ext: ext, offs: [] };
+        watched = now;
+        watched.offs = [];
         var model = padforge.model;
         function listen(obj, prop, fn) {
             if (obj && typeof obj === "object" && obj.$id !== undefined) watched.offs.push(model.on(obj, prop, fn));
         }
         listen(pad, "*", function (value, prop) {
-            if (!WATCHED_MEMBERS[prop]) return;
-            watchPad();
-            syncSections();
+            if (STRIP_MEMBERS[prop]) syncSections();
+            changed();
         });
-        listen(caps, "*", syncSections);
-        listen(ext, "TriggerCount", syncSections);
+        listen(now.caps, "*", syncSections);
+        listen(now.ext, "TriggerCount", syncSections);
+        listen(now.kbm, "*", changed);
+        listen(now.live, "*", changed);
+        listen(now.engine, "SlotSummaries", changed);
+        listen(now.summary, "*", changed);
+        now.devices.forEach(function (d) { listen(d, "*", changed); });
+    }
+
+    function changed() {
+        watchPad();
+        schedule();
     }
 
     function syncSections() {
@@ -302,10 +365,30 @@
     // The header
 
     var els = {};
-    var shownType = null, shownPresets = null, shownDevice = null;
+    var K = null;         // the pad kit (pages/pad-kit.js), which loads after this file
+    var drawn = { pad: undefined };   // what the header shows of which slot
+    var frame = 0;
 
-    function sectionName(index) {
-        return index === 0 ? firstName(S.slot().type) : SECTIONS[index].name;
+    function sectionName(index, pad) {
+        return index === 0 ? (pad && typeof pad.FirstSectionName === "string" ? pad.FirstSectionName : "") : SECTIONS[index].name;
+    }
+
+    // The header draws once in the next animation frame however often it
+    // is asked before then: a device's light changes as fast as its input.
+    function schedule() {
+        if (frame || !root) return;
+        frame = global.requestAnimationFrame(function () {
+            frame = 0;
+            render();
+        });
+    }
+
+    // A write of the page's to the box. The box sends the member back after
+    // each write, so a value it refuses or changes comes back as it holds it
+    // (model/Channel.cs 345, the forced resend).
+    function write(obj, prop, value) {
+        var m = padforge.model;
+        if (m && obj && obj.$id !== undefined) m.set(obj, prop, value);
     }
 
     function build(page) {
@@ -314,48 +397,84 @@
         var head = h("div", "pad-head");
 
         // Line 1 (PadPage.xaml 2276-2588): the type tile and the title, the
-        // Preset, then the state pill.
+        // Preset, then the power button.
         var line = h("div", "pad-line");
         var id = h("div", "pad-id");
         var dock = h("div", "pad-dock");
         els.tile = h("div", "pad-type-tile");
         dock.appendChild(els.tile);
+        // The title (2354-2357): OutputTypeDisplayName, then the slot's
+        // TypeInstanceLabel after " #" at 15 in the body face.
         els.title = h("h1", "pad-title");
         els.typeName = h("span", "pad-type-name");
         els.title.appendChild(els.typeName);
-        els.title.appendChild(h("span", "pad-instance", " #1"));
+        els.instance = h("span", "pad-instance");
+        els.title.appendChild(els.instance);
         dock.appendChild(els.title);
         id.appendChild(dock);
 
-        var preset = h("div", "pad-preset");
-        preset.appendChild(h("span", "pad-preset-label", PW.Pad_Preset));
-        els.preset = h("select", "pad-preset-combo");
-        els.preset.setAttribute("data-ui", "ComboBox");
-        els.preset.setAttribute("data-closed-keys", "ignore");
-        els.preset.setAttribute("aria-label", PW.Pad_Preset);
-        els.preset.addEventListener("change", function () { S.choose(els.preset.value); });
-        preset.appendChild(els.preset);
-        id.appendChild(preset);
+        // The Preset (2360-2424): its label, then one of two pickers and its
+        // reset 14 after it. A slot with an HIDMaestro profile picks its
+        // PresetChoices by Id into ProfileId. A Keyboard + Mouse slot picks
+        // its KbmConfig.AvailableKbmSurfaces by Value into KbmSurfaces, and
+        // the label then says Input Surfaces. The bar shows for either
+        // (SyncExtendedConfigBar, PadPage.xaml.cs 4658-4662).
+        els.preset = h("div", "pad-preset");
+        els.presetLabel = h("span", "pad-preset-label", PW.Pad_Preset);
+        els.preset.appendChild(els.presetLabel);
+        els.hm = picker(PW.Pad_Preset, function (v) { write(drawn.pad, "ProfileId", v); }, false);
+        els.kbm = picker(PW.ResetLabel_InputSurfaces, function (v) { write(drawn.pad, "KbmSurfaces", v); }, true);
+        els.preset.appendChild(els.hm.part);
+        els.preset.appendChild(els.kbm.part);
+        id.appendChild(els.preset);
         line.appendChild(id);
 
-        els.power = h("div", "state-pill pad-power");
-        els.power.setAttribute("role", "status");
+        // The power button (2441-2544): a StateToggleButton in the StatePill
+        // look, 38 tall, inside its Halo.
+        els.halo = h("span", "pad-power-halo");
+        els.power = h("button", "state-pill pad-power");
+        els.power.type = "button";
+        els.power.setAttribute("aria-label", PW.Common_Enabled);
         els.flame = h("span", "pad-power-flame");
         els.power.appendChild(els.flame);
         els.word = h("span", "pad-power-word");
         els.power.appendChild(els.word);
-        line.appendChild(els.power);
+        // SlotPower_Click (PadPage.xaml.cs 2593-2601): the box turns the
+        // slot to the opposite of SettingsManager.SlotEnabled, the ground
+        // truth, and runs MainWindow's handler (MainWindow.xaml.cs
+        // 2489-2493).
+        els.power.addEventListener("click", function () {
+            var pad = drawn.pad;
+            if (pad) S.invoke(S.root(), "SlotEnabledToggled", { PadIndex: pad.PadIndex });
+        });
+        els.halo.appendChild(els.power);
+        line.appendChild(els.halo);
         head.appendChild(line);
 
         // Line 2 (PadPage.xaml 2590-2824): the devices that drive the
-        // controller. The box's is the controller plugged into it.
+        // controller, and Add Device.
         var devices = h("div", "pad-devices");
         var label = h("div", "pad-driven-label", PW.Pad_DrivenBy);
         label.id = "pad-driven-label";
         devices.appendChild(label);
         els.flow = h("div", "pad-device-flow");
-        els.flow.setAttribute("role", "list");
-        els.flow.setAttribute("aria-labelledby", label.id);
+        els.list = h("div", "pad-device-list");
+        els.list.setAttribute("role", "listbox");
+        els.list.setAttribute("aria-labelledby", label.id);
+        els.list.addEventListener("keydown", listKey);
+        els.flow.appendChild(els.list);
+        // Add Device (2806-2823): a QuietButton 34 tall at the least, its
+        // plus at 14, that opens the Devices page, where a device is given
+        // to this controller (AddDevice_Click, PadPage.xaml.cs 2603-2605,
+        // MainWindow.xaml.cs 2494).
+        var add = h("button", "ui-button quiet pad-add-device");
+        add.type = "button";
+        var plus = Icons.line("plus", 14, 2);
+        plus.classList.add("pad-add-plus");
+        add.appendChild(plus);
+        add.appendChild(document.createTextNode(PW.Pad_AddDevice));
+        add.addEventListener("click", function () { S.go("#/devices"); });
+        els.flow.appendChild(add);
         devices.appendChild(els.flow);
         head.appendChild(devices);
 
@@ -373,7 +492,7 @@
                 : UI.strokeIcon(Icons.LINES[s.line], 16, 1.8);
             icon.classList.add("section-icon");
             b.appendChild(icon);
-            b.appendChild(h("span", "section-name"));
+            b.appendChild(h("span", "section-name", s.name || ""));
             b.appendChild(h("span", "section-underline"));
             b.addEventListener("click", function () { pick(index); });
             els.strip.appendChild(b);
@@ -387,14 +506,36 @@
         host.id = "pad-section-host";
         page.appendChild(host);
         new ResizeObserver(measureGutter).observe(host);
+    }
 
-        S.on("status", render);
-        S.on("profiles", render);
-        S.on("pending", render);
-        S.on("link", render);
-        S.on("input", sensed);
-        render();
-        syncSections();
+    // A picker of the Preset's (2381-2424): the shared ComboBox, 380 at
+    // most, and its SettingResetButton, which is made for each slot. While
+    // the list is closed, the Preset's picker takes no arrow, Page, Home or
+    // End key (ProfileCombo_PreviewKeyDown, PadPage.xaml.cs 5662-5672), and
+    // the Input Surfaces picker no letter or digit either
+    // (MappingComboBox_PreviewKeyDown and KeyStaysOutOfMappings, 5722-5747).
+    function picker(label, onPick, mappingKeys) {
+        var p = { part: h("span", "pad-preset-picker"), list: undefined, value: undefined };
+        p.select = h("select", "pad-preset-combo");
+        p.select.setAttribute("data-ui", "ComboBox");
+        p.select.setAttribute("data-closed-keys", "ignore");
+        p.select.setAttribute("aria-label", label);
+        p.select.addEventListener("change", function () { onPick(p.select.value); });
+        p.part.appendChild(p.select);
+        if (mappingKeys) {
+            p.part.addEventListener("keydown", function (e) {
+                var box = p.part.querySelector(".ui-combo");
+                if (!box || e.target !== box || box.getAttribute("aria-expanded") === "true") return;
+                var c = e.code || "";
+                if (/^Key[A-Z]$/.test(c) || /^Digit[0-9]$/.test(c) || /^Numpad[0-9]$/.test(c)) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+            }, true);
+        }
+        p.reset = h("span", "pad-preset-reset");
+        p.part.appendChild(p.reset);
+        return p;
     }
 
     // A click on a section's button shows that section. A click on the one
@@ -414,156 +555,344 @@
         if (visible) mountPicked();
     }
 
-    function render() {
-        if (!root) return;
-        var slot = S.slot();
-        var s = S.status;
-        var id = s && s.identity;
-
-        // The type tile: the type's icon at 27 in a tile 46 square, ember
-        // while the controller forges or waits, in its light while it forges
-        // (PadPage.xaml 2300-2343).
-        if (slot.type !== shownType) {
-            shownType = slot.type;
-            els.tile.textContent = "";
-            if (slot.type) els.tile.appendChild(Icons.type(slot.type, 27));
-            els.typeName.textContent = W.ControllerType[slot.type] || "";
-            els.buttons[0].querySelector(".section-name").textContent = firstName(slot.type);
-            for (var i = 1; i < SECTIONS.length; i++) els.buttons[i].querySelector(".section-name").textContent = SECTIONS[i].name;
-        }
-        els.tile.classList.toggle("lit", slot.heat === "Forging");
-        els.tile.classList.toggle("warm", slot.heat === "Forging" || slot.heat === "Waiting");
-
-        renderPresets(slot, id);
-
-        // The state pill (PadPage.xaml 2443-2544): the flame and the state's
-        // word, ember while the controller forges and gold while it waits.
-        // The box cannot turn its controller off, so the pill takes no click.
-        els.power.classList.toggle("forging", slot.heat === "Forging");
-        els.power.classList.toggle("waiting", slot.heat === "Waiting");
-        var heat = slot.heat === "Forging" ? "lit" : slot.heat === "Waiting" ? "cooling" : "cold";
-        var flameKey = heat + "|" + slot.making;
-        if (els.flame.getAttribute("data-key") !== flameKey) {
-            els.flame.setAttribute("data-key", flameKey);
-            els.flame.textContent = "";
-            var flame = Icons.flame(17, heat, 1.2);
-            if (slot.making) flame.classList.add("flash");
-            els.flame.appendChild(flame);
-        }
-        els.word.textContent = slot.word;
-        els.power.title = slot.word;
-
-        renderDevice(s && s.pad);
+    // A new slot in the header: what was drawn for the last one goes, and
+    // the resets are made for this one's PadViewModel.
+    function newPad(pad) {
+        if (drawn.src) drawn.src.close();
+        drawn = { pad: pad, type: undefined, pills: [], src: null };
+        els.hm.list = els.kbm.list = undefined;
+        els.hm.value = els.kbm.value = undefined;
+        els.list.textContent = "";
+        els.hm.reset.textContent = "";
+        els.kbm.reset.textContent = "";
+        K = K || global.BoxPadKit;
+        if (!pad || !K) return;
+        drawn.src = new K.Source();
+        els.hm.reset.appendChild(K.settingReset(drawn.src, pad, "ResetSettingCommand", PW.Pad_Preset, "ProfileId"));
+        els.kbm.reset.appendChild(K.settingReset(drawn.src, pad, "ResetSettingCommand", PW.ResetLabel_InputSurfaces, "KbmSurfaces"));
+        UI.upgrade(els.preset);
     }
 
-    // The Preset (PadPage.xaml 2360-2400): the identities of the slot's
-    // type, the one asked for while a switch is pending, else the one the
-    // box presents.
-    function renderPresets(slot, id) {
-        var list = S.presetsOf(slot.type);
-        var current = S.pending || (id && id.id) || "";
-        if (current && !list.some(function (p) { return p.id === current; })) {
-            var extra = S.profiles.filter(function (p) { return p.id === current; })[0];
-            if (extra) list = [extra].concat(list);
-            else if (id && id.id === current) list = [{ id: id.id, name: id.name }].concat(list);
+    function render() {
+        if (!root || !visible) return;
+        var pad = padEntry();
+        if (pad !== drawn.pad) newPad(pad);
+        var sum = summaryOf(pad);
+        var heat = sum ? sum.Heat : null;
+
+        // The type tile (2300-2343): the slot's type at 27 in a tile 46
+        // square, ember while the slot forges or waits, in its Halo's light
+        // while it forges, by the summary's Heat.
+        var type = pad ? S.typeOf(typeName(pad)) : null;
+        if (type !== drawn.type) {
+            drawn.type = type;
+            els.tile.textContent = "";
+            if (type) els.tile.appendChild(Icons.type(type, 27));
         }
-        var key = list.map(function (p) { return p.id; }).join("|");
-        if (key !== shownPresets) {
-            shownPresets = key;
-            els.preset.textContent = "";
-            list.forEach(function (p) {
-                var o = h("option", null, p.name);
-                o.value = p.id;
-                els.preset.appendChild(o);
+        els.tile.classList.toggle("warm", heat === "Forging" || heat === "Waiting");
+        els.tile.classList.toggle("lit", heat === "Forging");
+
+        els.typeName.textContent = pad && typeof pad.OutputTypeDisplayName === "string" ? pad.OutputTypeDisplayName : "";
+        els.instance.textContent = pad && pad.TypeInstanceLabel != null ? " #" + pad.TypeInstanceLabel : "";
+        els.buttons[0].querySelector(".section-name").textContent = sectionName(0, pad);
+
+        renderPreset(pad);
+        renderPower(sum);
+        renderDevices(pad);
+    }
+
+    function renderPreset(pad) {
+        var isKbm = typeName(pad) === "KeyboardMouse";
+        var bar = !!pad && (pad.HasHMaestroProfileBar === true || isKbm);
+        els.preset.hidden = !bar;
+        els.hm.part.hidden = isKbm;
+        els.kbm.part.hidden = !isKbm;
+        els.presetLabel.textContent = isKbm ? PW.ResetLabel_InputSurfaces : PW.Pad_Preset;
+        if (!bar) return;
+        if (isKbm) fill(els.kbm, pad.KbmConfig && pad.KbmConfig.AvailableKbmSurfaces, "Value", pad.KbmSurfaces);
+        else fill(els.hm, pad.PresetChoices, "Id", pad.ProfileId);
+    }
+
+    // Lists a picker's choices by their Name and picks the one whose key is
+    // value, or none.
+    function fill(p, list, key, value) {
+        list = Array.isArray(list) ? list : [];
+        var want = value == null ? null : String(value);
+        if (list === p.list && want === p.value) return;
+        if (list !== p.list) {
+            p.list = list;
+            p.select.textContent = "";
+            list.forEach(function (c) {
+                var o = h("option", null, c && typeof c.Name === "string" ? c.Name : "");
+                o.value = c && c[key] != null ? String(c[key]) : "";
+                p.select.appendChild(o);
             });
         }
-        els.preset.value = current;
-        UI.refresh(els.preset);
+        p.value = want;
+        var at = -1;
+        for (var i = 0; i < p.select.options.length; i++) if (p.select.options[i].value === want) { at = i; break; }
+        p.select.selectedIndex = at;
+        UI.refresh(p.select);
     }
 
-    // The controller plugged into the box as a device pill (PadPage.xaml
-    // 2643-2805), the selected one, since it is the only one. Its light is
-    // ember while the controller sends input.
-    function renderDevice(pad) {
-        var key = pad ? pad.name + "|" + pad.vidpid : "";
-        if (key === shownDevice) return;
-        shownDevice = key;
-        els.flow.textContent = "";
-        els.light = null;
-        if (!pad) return;
-        var pill = h("div", "device-pill");
-        pill.setAttribute("role", "listitem");
-        pill.setAttribute("aria-label", pad.name);
-        els.light = h("span", "device-light");
-        pill.appendChild(els.light);
-        pill.appendChild(h("span", "device-name", pad.name));
-        els.flow.appendChild(pill);
-        // A new device starts over (InputActivity.Forget).
-        seen = null;
-        lastActive = -Infinity;
-        light(false);
-    }
-
-    // Whether the device sends input (Common/Input/InputActivity.cs): while
-    // a button is held or a stick stands past half its throw
-    // (IdleInputDetector.IsGamepadIdle, StickSlop 16384 of 32767), a trigger
-    // past its slop (1024 of 65535), or for 350 ms after any axis moved past
-    // the delta slop (1024 of 65535). The first look only notes where the
-    // axes rest.
-    var STICK_SLOP = 16384 / 32767, TRIGGER_SLOP = 1024 / 65535, DELTA_SLOP = 2 * 1024 / 65535, HOLD_MS = 350;
-    var seen = null, lastActive = -Infinity, offTimer = null;
-
-    function sensed(m) {
-        if (!els.light) return;
-        var now = Date.now();
-        var axes = [m.lx || 0, m.ly || 0, m.rx || 0, m.ry || 0, (m.lt || 0) * 2, (m.rt || 0) * 2];
-        var active = (m.lit && m.lit.length > 0)
-            || Math.abs(axes[0]) > STICK_SLOP || Math.abs(axes[1]) > STICK_SLOP
-            || Math.abs(axes[2]) > STICK_SLOP || Math.abs(axes[3]) > STICK_SLOP
-            || (m.lt || 0) > TRIGGER_SLOP || (m.rt || 0) > TRIGGER_SLOP;
-        if (seen) {
-            for (var i = 0; i < axes.length; i++) {
-                if (Math.abs(axes[i] - seen[i]) <= DELTA_SLOP) continue;
-                active = true;
-                seen[i] = axes[i];
-            }
-        } else {
-            seen = axes;
+    // The power button (2441-2544), on the slot's summary: on while the
+    // summary's IsEnabled, the flame and the StateWord in the summary's
+    // Heat, its two-line tooltip the StateWord and what a click does, the
+    // StateWord as its help text, and the flame's flash while the slot is
+    // being made.
+    function renderPower(sum) {
+        var heat = sum ? sum.Heat : null;
+        var word = sum && typeof sum.StateWord === "string" ? sum.StateWord : "";
+        els.halo.classList.toggle("lit", heat === "Forging");
+        els.power.classList.toggle("forging", heat === "Forging");
+        els.power.classList.toggle("waiting", heat === "Waiting");
+        els.power.setAttribute("aria-pressed", sum && sum.IsEnabled === true ? "true" : "false");
+        if (word) els.power.setAttribute("aria-description", word);
+        else els.power.removeAttribute("aria-description");
+        els.power.title = word ? word + "\n" + PW.Home_Card_Power : PW.Home_Card_Power;
+        var flame = heat === "Forging" ? "lit" : heat === "Waiting" ? "cooling" : "cold";
+        var making = !!sum && sum.IsInitializing === true;
+        var key = flame + "|" + making;
+        if (els.flame.getAttribute("data-key") !== key) {
+            els.flame.setAttribute("data-key", key);
+            els.flame.textContent = "";
+            var f = Icons.flame(17, flame, 1.2);
+            if (making) f.classList.add("flash");
+            els.flame.appendChild(f);
         }
-        if (active) lastActive = now;
-        var on = now - lastActive <= HOLD_MS;
-        light(on);
-        clearTimeout(offTimer);
-        if (on) offTimer = setTimeout(lightOff, HOLD_MS - (now - lastActive) + 1);
+        els.word.textContent = word;
     }
 
-    function light(on) {
-        if (!els.light) return;
-        els.light.classList.toggle("sending", on);
-        els.light.title = on ? W.Home_Device_Sending : "";
+    // Driven by (2611-2804): a pill for each of the slot's MappedDevices in
+    // a ListBox whose selection is the slot's SelectedMappedDevice. The
+    // pills are made again when the devices change and kept as they are
+    // when only a device's state does, so a pill keeps the pointer and the
+    // focus while its light follows the device's input.
+    function renderDevices(pad) {
+        var list = devicesOf(pad);
+        if (!sameList(drawn.pills.map(function (p) { return p.d; }), list)) {
+            var had = els.list.contains(document.activeElement);
+            els.list.textContent = "";
+            drawn.pills = list.map(function (d) {
+                var p = pill(d);
+                els.list.appendChild(p.el);
+                return p;
+            });
+            UI.upgrade(els.list);
+            if (had) focusPill();
+        }
+        var sel = pad ? pad.SelectedMappedDevice : null;
+        drawn.pills.forEach(function (p) { sync(p, p.d === sel); });
+        // The list is one stop for Tab (ListBox, TabNavigation Once,
+        // wpf ListBox.cs 63): the selected pill, else the first.
+        var stop = null;
+        drawn.pills.forEach(function (p) { if (p.d === sel) stop = p; });
+        if (!stop && drawn.pills.length) stop = drawn.pills[0];
+        drawn.pills.forEach(function (p) { p.el.tabIndex = p === stop ? 0 : -1; });
     }
 
-    function lightOff() {
-        if (Date.now() - lastActive > HOLD_MS) light(false);
+    // A pill (2643-2804): the light, the name, then while connected a
+    // hairline, the Bluetooth mark, the battery's meter, its level and the
+    // word Low, or while not connected the words, and the X.
+    function pill(d) {
+        var p = { d: d };
+        p.el = h("div", "pad-device");
+        p.el.setAttribute("role", "option");
+        p.dash = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        p.dash.setAttribute("class", "pad-device-dash");
+        p.dash.setAttribute("aria-hidden", "true");
+        p.dash.appendChild(document.createElementNS("http://www.w3.org/2000/svg", "rect"));
+        p.el.appendChild(p.dash);
+        p.light = h("span", "pad-device-light");
+        p.el.appendChild(p.light);
+        p.name = h("span", "pad-device-name");
+        p.el.appendChild(p.name);
+        p.on = h("span", "pad-device-on");
+        p.hair = h("span", "pad-device-hair");
+        p.on.appendChild(p.hair);
+        p.bt = h("span", "pad-device-bt");
+        p.bt.title = PW.Pad_Transport_Bluetooth;
+        p.bt.appendChild(Icons.line("bluetooth", 13, 2));
+        p.on.appendChild(p.bt);
+        p.meter = h("span", "pad-device-meter");
+        p.meter.setAttribute("data-ui", "BatteryMeter");
+        p.on.appendChild(p.meter);
+        p.level = h("span", "pad-device-level");
+        p.on.appendChild(p.level);
+        p.low = h("span", "pad-device-low", PW.Pad_Battery_Low);
+        p.on.appendChild(p.low);
+        p.el.appendChild(p.on);
+        p.off = h("span", "pad-device-off", PW.Home_Device_NotConnected);
+        p.el.appendChild(p.off);
+        // The X (2789-2799): CardCloseButton 22 round, 6 after the pill's
+        // words. It is inside the list's one Tab stop, so Tab passes it.
+        p.x = h("button", "ui-button card-close pad-unassign");
+        p.x.type = "button";
+        p.x.tabIndex = -1;
+        p.x.title = PW.Pad_UnassignTooltip;
+        p.x.setAttribute("aria-label", PW.Pad_UnassignTooltip);
+        p.x.appendChild(Icons.line("close", 12, 2));
+        p.x.addEventListener("click", function (e) {
+            e.stopPropagation();
+            askToUnassign(drawn.pad, d);
+        });
+        p.el.appendChild(p.x);
+        // A press on the pill picks its device. The X takes its own press.
+        p.el.addEventListener("click", function (e) {
+            if (e.target instanceof Element && e.target.closest(".pad-unassign")) return;
+            choosePill(p);
+        });
+        return p;
+    }
+
+    function sync(p, selected) {
+        var d = p.d, online = d.IsOnline === true, low = d.BatteryLow === true;
+        p.el.classList.toggle("selected", selected);
+        p.el.setAttribute("aria-selected", selected ? "true" : "false");
+        p.el.classList.toggle("offline", !online);
+        p.el.classList.toggle("low", low);
+        p.el.setAttribute("aria-label", typeof d.Name === "string" ? d.Name : "");
+        if (d.IsBluetooth === true) p.el.setAttribute("aria-description", PW.Pad_Transport_Bluetooth);
+        else p.el.removeAttribute("aria-description");
+        p.light.classList.toggle("sending", d.IsSending === true);
+        if (d.IsSending === true) p.light.title = PW.Home_Device_Sending;
+        else p.light.removeAttribute("title");
+        p.name.textContent = typeof d.Name === "string" ? d.Name : "";
+        p.on.hidden = !online;
+        p.off.hidden = online;
+        p.hair.hidden = d.HasLinkOrBattery !== true;
+        p.bt.hidden = d.IsBluetooth !== true;
+        // BatteryMeter (2771-2772): the charge, or none, which draws nothing.
+        var percent = typeof d.BatteryPercent === "number" ? String(d.BatteryPercent) : "-1";
+        var charging = d.BatteryCharging === true ? "true" : "false";
+        if (p.meter.getAttribute("data-percent") !== percent || p.meter.getAttribute("data-charging") !== charging
+            || p.meter.getAttribute("data-low") !== String(low)) {
+            p.meter.setAttribute("data-percent", percent);
+            p.meter.setAttribute("data-charging", charging);
+            p.meter.setAttribute("data-low", String(low));
+            UI.refresh(p.meter);
+        }
+        p.level.hidden = d.HasBattery !== true;
+        p.level.textContent = typeof d.BatteryText === "string" ? d.BatteryText : "";
+        p.level.classList.toggle("low", low);
+        if (typeof d.BatterySpoken === "string" && d.BatterySpoken) p.level.setAttribute("aria-label", d.BatterySpoken);
+        else p.level.removeAttribute("aria-label");
+        p.low.hidden = !low;
+    }
+
+    // The ListBox's selection is the slot's SelectedMappedDevice, both ways.
+    function choosePill(p) {
+        var pad = drawn.pad;
+        if (!pad || pad.SelectedMappedDevice === p.d) return;
+        write(pad, "SelectedMappedDevice", p.d);
+    }
+
+    function focusPill() {
+        var stop = null;
+        drawn.pills.forEach(function (p) { if (p.el.tabIndex === 0) stop = p; });
+        if (stop) stop.el.focus();
+    }
+
+    // The ListBox's keys (wpf ListBox.cs 305-391): the arrows move to the
+    // pill before or after, Home and End to the first and the last, each
+    // picking the pill it moves to, and Space picks the pill that has the
+    // focus. The pills stand in one line or wrap, and Up and Down take the
+    // pill before and after, as they do in a single line.
+    function listKey(e) {
+        if (e.altKey || e.ctrlKey || e.metaKey || !drawn.pills.length) return;
+        var at = -1;
+        drawn.pills.forEach(function (p, i) { if (p.el === document.activeElement) at = i; });
+        if (at < 0) return;
+        var last = drawn.pills.length - 1;
+        var to = e.key === "ArrowLeft" || e.key === "ArrowUp" ? Math.max(0, at - 1)
+            : e.key === "ArrowRight" || e.key === "ArrowDown" ? Math.min(last, at + 1)
+                : e.key === "Home" ? 0 : e.key === "End" ? last : e.key === " " ? at : -1;
+        if (to < 0) return;
+        e.preventDefault();
+        var p = drawn.pills[to];
+        drawn.pills.forEach(function (q) { q.el.tabIndex = q === p ? 0 : -1; });
+        p.el.focus();
+        choosePill(p);
+    }
+
+    // The X on a pill (UnassignDevice_Click and AskToUnassign, PadPage.xaml.cs
+    // 2637-2659): a device with no InstanceGuid is passed over. The question
+    // names the device and the controller, and says that Hide from Games and
+    // Consume Mapped Inputs turn off while the device drives no other
+    // controller and either is on (UnassignQuestionFor, 2625-2629). PadForge
+    // reads both from the device's saved record (SettingsManager). The page
+    // reads the device's row, which PadForge keeps equal to it
+    // (InputService.cs 17932-17933 and 18008, DeviceService.cs 154, 218 and
+    // 241-247): with no row, as with no record, the device drives no other
+    // controller and hides nothing. A yes takes the device off the slot
+    // (MainWindow.xaml.cs 2497).
+    function askToUnassign(pad, d) {
+        if (!pad || !d || typeof d.InstanceGuid !== "string" || !/[1-9a-f]/i.test(d.InstanceGuid)) return;
+        var r = S.root(), rows = r && r.Live && Array.isArray(r.Live.Devices) ? r.Live.Devices : [], row = null;
+        rows.forEach(function (x) { if (x && x.InstanceGuid === d.InstanceGuid) row = x; });
+        var slots = row && Array.isArray(row.AssignedSlots) ? row.AssignedSlots : [];
+        var last = slots.every(function (s) { return s === pad.PadIndex; });
+        var hidingOn = !!row && (row.HidHideEnabled === true || row.ConsumeInputEnabled === true);
+        var controller = (pad.OutputTypeDisplayName || "") + " #" + (pad.TypeInstanceLabel == null ? "" : pad.TypeInstanceLabel);
+        var name = typeof d.Name === "string" ? d.Name : "";
+        // ConfirmDialog (Views/ConfirmDialog.xaml 9-29): the question is the
+        // title, what happens is the line under it, and the detail is at 13
+        // in the secondary text. Cancel comes first and has the focus.
+        var content = h("div", "pad-confirm");
+        content.appendChild(h("div", "pad-confirm-message", S.format(PW.Pad_UnassignConfirm_Format, name, controller)));
+        if (last && hidingOn) content.appendChild(h("div", "pad-confirm-detail", PW.Pad_UnassignConfirmLast));
+        var asked = UI.ContentDialog.show({
+            title: PW.Pad_UnassignConfirmTitle,
+            content: content,
+            primaryButtonText: PW.Common_Unassign,
+            primaryAppearance: "ember-destructive",
+            closeButtonText: PW.Common_Cancel
+        });
+        var smokes = document.querySelectorAll(".ui-dialog-smoke");
+        var foot = smokes.length ? smokes[smokes.length - 1].querySelector(".ui-dialog-foot") : null;
+        if (foot && foot.children.length > 1) {
+            var cancel = foot.lastElementChild;
+            foot.insertBefore(cancel, foot.firstElementChild);
+            cancel.focus();
+        }
+        asked.then(function (result) {
+            if (result !== "primary" || S.padOf(pad.PadIndex) !== pad || devicesOf(pad).indexOf(d) < 0) return;
+            S.invoke(pad, "UnassignDeviceRequested", { Device: d.InstanceGuid });
+        });
+    }
+
+    // TakeFocus (PadPage.xaml.cs 2578-2589): the page's first control that
+    // can take the focus.
+    function focusFirst(page) {
+        var all = page.querySelectorAll("button, select, [tabindex]");
+        for (var i = 0; i < all.length; i++) {
+            var el = all[i];
+            if (el.disabled || el.tabIndex < 0 || !el.getClientRects().length) continue;
+            el.focus();
+            return;
+        }
     }
 
     S.page("pad", {
         build: build,
-        // The shell shows the page again when the controller's pill is
-        // clicked on it, and the section shown keeps its content then.
+        // The shell shows the page again for another slot's tag with no
+        // hide between, and for this slot's pill, when the section shown
+        // keeps its content.
         show: function () {
             var was = visible;
+            visible = true;
+            watchPad();
             // A section that left the strip while another page showed has
             // given way before the page mounts one.
             syncSections();
-            visible = true;
             render();
-            if (!was || !mounted) mountPicked();
+            if (!was || !mounted || mounted.pad !== padEntry()) mountPicked();
         },
         hide: function () {
             visible = false;
             unmountShown();
             if (host) host.textContent = "";
-        }
+        },
+        focusFirst: focusFirst
     });
 })(window);

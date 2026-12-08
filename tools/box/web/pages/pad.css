@@ -56,25 +56,38 @@
 .pad-preset-label { flex: none; margin-right: 8px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 .pad-preset .ui-combo { min-width: 0; max-width: 380px; }
 
-/* The state pill (2453-2544): StatePill at 38 tall, 12 before the flame and
-   16 after the word, the word at 14 and 204 at most, 12 after line 1's
-   first column, in its Halo's light (reach 25, strength 0.11) while the
-   controller forges. The box cannot turn its controller off, so the pill
-   takes no click. */
-.state-pill.pad-power {
+/* The Preset's pickers (2381-2424): one shows, its reset 14 after it. */
+.pad-preset-picker { display: flex; align-items: center; min-width: 0; }
+.pad-preset-picker[hidden] { display: none; }
+.pad-preset-reset { display: flex; flex: none; margin-left: 14px; }
+
+/* The power button (2441-2544): StatePill (ControllerIcons.xaml 164-202)
+   at 38 tall, 12 before the flame and 16 after the word, the word at 14
+   and 204 at most, 12 after line 1's first column. The Halo around it
+   (reach 25, strength 0.11) is lit while the controller forges, and the
+   pill itself goes to 0.85 under the pointer, its light staying whole. */
+.pad-power-halo {
+    display: flex;
     margin-left: 12px;
-    height: 38px;
-    padding: 0 16px 0 12px;
-    font-size: 14px;
-    cursor: default;
+    border-radius: 19px;
     transition: box-shadow var(--HaloFade);
 }
-.state-pill.pad-power.forging { box-shadow: 0 0 25px rgba(255, 107, 44, 0.22); }
+.pad-power-halo.lit { box-shadow: 0 0 25px rgba(255, 107, 44, 0.22); }
+.state-pill.pad-power {
+    height: 38px;
+    padding: 0 16px 0 12px;
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+.state-pill.pad-power:hover { opacity: 0.85; }
 .pad-power-flame { display: flex; margin-right: 8px; }
 .pad-power-word { max-width: 204px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 /* Line 2 (2594-2610): "Driven by" in a box as tall as a line of pills, 12
-   before the pills, which wrap beside it. */
+   before the pills, which wrap beside it. The list spans the column once
+   its pills take a second line, so Add Device starts under them
+   (LineFillWrapPanel, 2633-2637). */
 .pad-devices { display: grid; grid-template-columns: auto minmax(0, 1fr); margin-top: 12px; }
 .pad-driven-label {
     display: flex;
@@ -84,8 +97,94 @@
     color: var(--TextFillColorTertiaryBrush);
     font-size: 13px;
 }
-.pad-device-flow { display: flex; flex-wrap: wrap; align-items: center; }
-.pad-device-flow .device-pill { margin: 4px 10px 4px 0; }
+.pad-device-flow { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; }
+.pad-device-list { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; max-width: 100%; }
+.pad-device-list:empty { display: none; }
+
+/* A device's pill (2638-2690): 34 tall at the least, 11 before its light
+   and 6 after its X, full round in the pill's hairline, 10 after it and 4
+   over and under. Its words take the secondary text. The selected one is
+   filled and takes the primary text, the one under the pointer takes the
+   card's hover fill, a low battery turns the edge gold, and a device that
+   is not connected has a dashed outline (4 on, 3 off) and the quiet
+   color. */
+.pad-device {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-height: 34px;
+    margin: 4px 10px 4px 0;
+    padding: 0 6px 0 11px;
+    box-sizing: border-box;
+    border: var(--Hairline) solid var(--SteelPillLineBrush);
+    border-radius: 17px;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    cursor: pointer;
+}
+.pad-device.selected { background: var(--SteelBandBrush); color: var(--TextFillColorPrimaryBrush); }
+.pad-device:hover { background: var(--SteelCardHoverBrush); }
+.pad-device.low { border-color: var(--WaitRingBrush); }
+.pad-device.offline { border-color: transparent; color: var(--QuietGlyphBrush); }
+.pad-device-dash { display: none; position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.pad-device.offline .pad-device-dash { display: block; }
+.pad-device-dash rect {
+    x: 0.5px;
+    y: 0.5px;
+    width: calc(100% - 1px);
+    height: calc(100% - 1px);
+    rx: 16.5px;
+    fill: none;
+    stroke: var(--DashLineBrush);
+    stroke-width: 1;
+    stroke-dasharray: 4 3;
+}
+/* The light (2714-2734): 7 across, steel, ember in its Halo's light (reach
+   11, strength 0.47) while the device sends input, and a steel ring while
+   it is not connected. */
+.pad-device-light {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    box-sizing: border-box;
+    border-radius: 50%;
+    background: var(--SteelMarkBrush);
+    transition: background-color 0.1s, box-shadow var(--HaloFade);
+}
+.pad-device.offline .pad-device-light { border: 1px solid var(--SteelMarkBrush); background: transparent; }
+.pad-device-light.sending, .pad-device.offline .pad-device-light.sending { background: var(--EmberBrush); box-shadow: 0 0 11px rgba(255, 107, 44, 0.94); }
+/* The name (2735-2746): 8 after the light, at 13, SemiBold while the
+   device is connected, whole, wrapping only past the line's width. */
+.pad-device-name { margin-left: 8px; font-size: 13px; font-weight: 600; }
+.pad-device.offline .pad-device-name { font-weight: 400; }
+/* While connected (2747-2783): a hairline 16 tall, the Bluetooth mark at
+   13 in the tertiary color, the battery's meter, its level at 13 with
+   tabular figures in the cold color, gold when low, and Low at 12
+   SemiBold in gold. Each stands 8 after the one before, the level and
+   Low 7. */
+.pad-device-on { display: inline-flex; align-items: center; }
+.pad-device-on[hidden], .pad-device-off[hidden], .pad-device-on > [hidden] { display: none; }
+.pad-device-hair { width: 1px; height: 16px; margin-left: 8px; background: var(--SteelPillLineBrush); }
+.pad-device-bt { display: flex; margin-left: 8px; color: var(--TextFillColorTertiaryBrush); }
+.pad-device-meter { margin-left: 8px; }
+.pad-device-level { margin-left: 7px; color: var(--ColdBrush); font-size: 13px; font-variant-numeric: tabular-nums; }
+.pad-device-level.low { color: var(--WaitBrush); }
+.pad-device-low { margin-left: 7px; color: var(--WaitBrush); font-size: 12px; font-weight: 600; }
+/* While not connected (2784-2787): the words at 12, 8 after the name. */
+.pad-device-off { margin-left: 8px; font-size: 12px; }
+/* The X (2789-2799): CardCloseButton 22 round, 6 after the words, its
+   close mark at 12 with a stroke of 2. */
+.ui-button.card-close.pad-unassign { width: 22px; height: 22px; margin-left: 6px; border-radius: 11px; }
+
+/* Add Device (2806-2823): a QuietButton 34 tall at the least, 10 at its
+   sides, its words at 13, 2 before the column's edge and 4 over and
+   under, its plus at 14 and 6 before its words. */
+.ui-button.quiet.pad-add-device { min-height: 34px; margin: 4px 0 4px -2px; padding: 0 10px; font-size: 13px; }
+.ui-button > svg.pad-add-plus { flex: none; margin-right: 6px; }
+
+/* The unassign question's words (ConfirmDialog.xaml 26-29): the detail at
+   13 in the secondary text, under what happens. */
+.pad-confirm-detail { margin-top: 14px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; }
 
 /* The section strip (2873-2927): 16 under line 2 on a soft hairline. A
    button is its icon and its name, 30 apart, 10 over and 12 under
