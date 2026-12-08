@@ -48,6 +48,11 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         _core = core;
         _main = core.ViewModel;
         Live = new LiveRoot(_main);
+        // The Devices page's three lists, made as DevicesPage makes them when
+        // the view model becomes its DataContext (DevicesPage.xaml.cs 388-396).
+        // This is the model thread, which owns the views as WPF's UI thread
+        // owns them (DevicesViewModel.List.cs 101-103).
+        _main.Devices.EnsureListViews();
         // MainWindow rebuilds its sidebar on this event, raised once after
         // the items change (MainViewModel.cs 269-275).
         _main.NavControllerItemsRefreshed += (_, _) => SyncPads();
@@ -74,6 +79,17 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     {
         gw.Only[typeof(MainViewModel)] = MainMembers;
         gw.Only[typeof(DashboardViewModel)] = AllBut(typeof(DashboardViewModel), "RemoteLink");
+        // The X at a row's end and Remove Device in the Details card, after
+        // the page's confirm: RemoveDevice_Click (DevicesPage.xaml.cs
+        // 571-588) runs RemoveRows with the row its button stands in, which
+        // is in the list (DevicesPageSteps, lines.json). arg: the row, as
+        // {"$ref": id}.
+        Add(gw, typeof(DevicesViewModel), "RemoveDevice", (o, a, ids) =>
+        {
+            var vm = (DevicesViewModel)o;
+            if (Row(a, ids) is DeviceRowViewModel row && vm.Devices.Contains(row))
+                PadForge.Views.DevicesPageSteps.RemoveRows(vm, new[] { row });
+        });
 
         // The page's navigation: NavigateToTag (MainWindow.xaml.cs
         // 6941-6995), which the sidebar's selection runs (6929-6939). The
@@ -142,6 +158,11 @@ public sealed partial class PageRoot : INotifyPropertyChanged
                 rows.Add(row);
         return rows;
     }
+
+    /// <summary>The device row an arg names as {"$ref": id}, or null.</summary>
+    static DeviceRowViewModel Row(JsonElement a, ObjectIds ids) =>
+        a.ValueKind == JsonValueKind.Object && a.TryGetProperty("$ref", out var r)
+            ? ids.Find(r.GetInt64()) as DeviceRowViewModel : null;
 
     /// <summary>Makes <see cref="Pads"/> the sidebar's slots' pads, in the
     /// sidebar's order. The channel rewrites the member on any change of the

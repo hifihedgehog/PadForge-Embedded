@@ -296,15 +296,47 @@ namespace System.Windows.Media.Imaging
 
 namespace System.Windows.Data
 {
+    /// <summary>CollectionViewGroup (PresentationFramework/System/Windows/
+    /// Data/CollectionViewGroup.cs, dotnet/wpf, MIT): a group's name, its
+    /// items and their count, which a subclass keeps.</summary>
     [BoxModel.WpfShim]
-    public abstract class CollectionViewGroup
+    public abstract class CollectionViewGroup : System.ComponentModel.INotifyPropertyChanged
     {
-        protected CollectionViewGroup(object name) { Name = name; }
+        private readonly System.Collections.ObjectModel.ObservableCollection<object> _itemsRW = new();
+        private int _itemCount;
+
+        protected CollectionViewGroup(object name)
+        {
+            Name = name;
+            Items = new System.Collections.ObjectModel.ReadOnlyObservableCollection<object>(_itemsRW);
+        }
+
         public object Name { get; }
-        public System.Collections.ObjectModel.ReadOnlyObservableCollection<object> Items { get; } =
-            new(new System.Collections.ObjectModel.ObservableCollection<object>());
-        public int ItemCount => Items.Count;
+        public System.Collections.ObjectModel.ReadOnlyObservableCollection<object> Items { get; }
+        public int ItemCount => _itemCount;
         public abstract bool IsBottomLevel { get; }
+
+        event System.ComponentModel.PropertyChangedEventHandler System.ComponentModel.INotifyPropertyChanged.PropertyChanged
+        {
+            add => PropertyChanged += value;
+            remove => PropertyChanged -= value;
+        }
+
+        protected virtual event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+
+        protected virtual void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e) => PropertyChanged?.Invoke(this, e);
+
+        protected System.Collections.ObjectModel.ObservableCollection<object> ProtectedItems => _itemsRW;
+
+        protected int ProtectedItemCount
+        {
+            get => _itemCount;
+            set
+            {
+                _itemCount = value;
+                OnPropertyChanged(new System.ComponentModel.PropertyChangedEventArgs(nameof(ItemCount)));
+            }
+        }
     }
 }
 

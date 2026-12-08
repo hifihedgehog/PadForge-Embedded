@@ -1060,5 +1060,59 @@
     },
     "prefix": "",
     "suffix": "    }\n}"
+  },
+  {
+    "name": "DevicesPage.RemoveRows.cs",
+    "source": "PadForge.App/Views/DevicesPage.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 2
+      },
+      {
+        "first": 4,
+        "last": 4
+      },
+      {
+        "first": 12,
+        "last": 13
+      },
+      {
+        "text": "    /// <summary>The steps of PadForge's Devices page behind Remove\n    /// Device, by the page's own lines, for the page's call on the Devices\n    /// view model (PageRoot.cs). The confirm is the page's (571-588).\n    /// RemoveRows is internal where the page's is private (622). The\n    /// pairing clears for a DualShock 3 and the PS Move family are\n    /// PadForge's own (Ds3PairingService). They work on Windows' Bluetooth\n    /// stack and have not run on the box.</summary>\n    internal static class DevicesPageSteps\n    {"
+      },
+      {
+        "first": 605,
+        "last": 621
+      },
+      {
+        "text": "        internal static void RemoveRows(ViewModels.DevicesViewModel vm, IReadOnlyList<ViewModels.DeviceRowViewModel> devices)"
+      },
+      {
+        "first": 623,
+        "last": 673
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "2": "using System.Collections.Generic;",
+      "4": "using System.Linq;",
+      "12": "namespace PadForge.Views",
+      "13": "{",
+      "571": "private void RemoveDevice_Click(object sender, RoutedEventArgs e)",
+      "587": "RemoveRows(vm, new[] { device });",
+      "588": "        }",
+      "605": "/// <summary>Whether a row is a DualShock 3, and whether it is of the",
+      "607": "internal static (bool Ds3, bool MoveFamily) PairingFamilies(ViewModels.DeviceRowViewModel device)",
+      "613": "        }",
+      "615": "/// <summary>Removes the rows, their records and their settings. A",
+      "621": "/// take one claim and one clear, exactly as one does.</summary>",
+      "622": "private static void RemoveRows(ViewModels.DevicesViewModel vm, IReadOnlyList<ViewModels.DeviceRowViewModel> devices)",
+      "623": "        {",
+      "644": "vm.RemoveDevice(device);",
+      "672": "            }",
+      "673": "        }"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
   }
 ]

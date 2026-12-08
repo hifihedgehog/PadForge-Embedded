@@ -1437,13 +1437,43 @@ namespace System.Windows.Data
         }
     }
 
+    /// <summary>PropertyGroupDescription (PresentationFramework/System/
+    /// Windows/Data/PropertyGroupDescription.cs, dotnet/wpf, MIT): an item's
+    /// group is named by one of its properties.</summary>
     [BoxModel.WpfShim]
     public class PropertyGroupDescription : System.ComponentModel.GroupDescription
     {
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<(Type, string), System.Reflection.PropertyInfo> s_properties = new();
+
         public PropertyGroupDescription() { }
         public PropertyGroupDescription(string propertyName) { PropertyName = propertyName; }
         public string PropertyName { get; set; }
-        public IComparer CustomSort { get; set; }
+        /// <summary>How two names that are strings compare: Ordinal unless
+        /// set (268).</summary>
+        public StringComparison StringComparison { get; set; } = StringComparison.Ordinal;
+
+        /// <summary>GroupNameFromItem (187-220): the item's property of that
+        /// name, or the item itself when no name is set. The box reads one
+        /// public property by name, where WPF walks a property path, and has
+        /// no converter: PadForge's group descriptions name one property each
+        /// and set none. A property the item does not have names the group
+        /// null.</summary>
+        public override object GroupNameFromItem(object item, int level, CultureInfo culture)
+        {
+            if (string.IsNullOrEmpty(PropertyName)) return item;
+            if (item == null) return null;
+            var p = s_properties.GetOrAdd((item.GetType(), PropertyName),
+                k => k.Item1.GetProperty(k.Item2, System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance));
+            return p?.GetValue(item);
+        }
+
+        /// <summary>NamesMatch (225-238): two strings by StringComparison,
+        /// anything else by Equals.</summary>
+        public override bool NamesMatch(object groupName, object itemName)
+        {
+            if (groupName is string s1 && itemName is string s2) return string.Equals(s1, s2, StringComparison);
+            return Equals(groupName, itemName);
+        }
     }
 
     [BoxModel.WpfShim]
@@ -1453,50 +1483,286 @@ namespace System.Windows.Data
         object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture);
     }
 
-    /// <summary>A view over a list with WPF's filter, sort and grouping
-    /// settings held and the list itself enumerated as it is.</summary>
+    /// <summary>A view over a list: ListCollectionView with CollectionView
+    /// (PresentationFramework/System/Windows/Data, dotnet/wpf, MIT), for the
+    /// views PadForge makes on the box. Line numbers are
+    /// ListCollectionView.cs's unless a file is named.
+    ///
+    /// <para>As in WPF, a view with a filter or a custom sort shows a list of
+    /// its own: the source's items that pass the filter, in the source's
+    /// order, then sorted (UsesLocalArray, 2277-2280, and PrepareLocalArray,
+    /// 2536-2591). A view with neither shows the source itself (2549-2553).
+    /// A view with a group description shows its items in groups, one for
+    /// each name the description gives, made in the order of the items
+    /// (PrepareGroups, 2920-2978). Setting the filter or the sort, changing
+    /// the group descriptions and Refresh make the view again and raise
+    /// Reset (CollectionView.cs 209-224 and 1258-1268, and 92-170 and
+    /// 2995-3003 here). The view hears the source's changes
+    /// (CollectionView.cs 94-106).</para>
+    ///
+    /// <para>One difference. WPF follows each change of the source item by
+    /// item (ProcessCollectionChanged, 1654 on). The box makes the view
+    /// again from the source and raises Reset when it came out different,
+    /// and a view no one listens to is made again when it is next read. The
+    /// two show the same once a view's owner has refreshed it after its rows
+    /// changed: PadForge's views do not filter live, their owners refresh
+    /// them (DevicesViewModel.SyncViews), and the box reads them after the
+    /// owner's turn.</para>
+    ///
+    /// <para>Not ported: sort descriptions, live shaping, more than one
+    /// level of groups, currency, adding and editing through the view, and
+    /// DeferRefresh's wait. PadForge's files on the box use none of them.
+    /// A view asked for sort descriptions or a second level refuses.</para></summary>
     [BoxModel.WpfShim]
     public class ListCollectionView : System.ComponentModel.ICollectionView
     {
-        public ListCollectionView(IList list) { SourceCollection = list; }
-        public IEnumerable SourceCollection { get; }
+        readonly IList _source;
+        Predicate<object> _filter;
+        IComparer _customSort;
+        /// <summary>The items the view shows when it does not group: the
+        /// source, or the view's own list (InternalList).</summary>
+        IList _internal;
+        readonly System.Collections.ObjectModel.ObservableCollection<object> _groupsRW = new();
+        readonly System.Collections.ObjectModel.ReadOnlyObservableCollection<object> _groupsRO;
+        /// <summary>The source changed while no one listened: the view is
+        /// made again when it is next read.</summary>
+        bool _stale;
+
+        public ListCollectionView(IList list)
+        {
+            _source = list ?? throw new ArgumentNullException(nameof(list));
+            _internal = list;
+            _groupsRO = new System.Collections.ObjectModel.ReadOnlyObservableCollection<object>(_groupsRW);
+            GroupDescriptions.CollectionChanged += (_, _) => Refresh();
+            if (list is System.Collections.Specialized.INotifyCollectionChanged incc)
+                incc.CollectionChanged += OnSourceChanged;
+        }
+
+        public IEnumerable SourceCollection => _source;
         public System.Collections.ObjectModel.ObservableCollection<System.ComponentModel.GroupDescription> GroupDescriptions { get; } = new();
         public System.ComponentModel.SortDescriptionCollection SortDescriptions { get; } = new();
-        public Predicate<object> Filter { get; set; }
-        public IComparer CustomSort { get; set; }
+        public Predicate<object> Filter
+        {
+            get => _filter;
+            set { _filter = value; Refresh(); }
+        }
+        public IComparer CustomSort
+        {
+            get => _customSort;
+            set { _customSort = value; Refresh(); }
+        }
         public bool IsLiveSorting { get; set; }
         public bool IsLiveFiltering { get; set; }
         public bool IsLiveGrouping { get; set; }
-        public void Refresh() { }
+        public event System.Collections.Specialized.NotifyCollectionChangedEventHandler CollectionChanged;
+
+        bool UsesLocalArray => _customSort != null || _filter != null;
+        bool IsGrouping => GroupDescriptions.Count > 0;
+
+        /// <summary>RefreshOverride (92-170): the view made again, and Reset.</summary>
+        public void Refresh()
+        {
+            Make(out var list, out var groups);
+            Take(list, groups);
+            CollectionChanged?.Invoke(this, new System.Collections.Specialized.NotifyCollectionChangedEventArgs(
+                System.Collections.Specialized.NotifyCollectionChangedAction.Reset));
+        }
+
         public IDisposable DeferRefresh() => new Nothing();
-        /// <summary>ListCollectionView.cs 494: the items the view shows, so the
-        /// filter's passes when a filter is set.</summary>
+
+        /// <summary>Count (494-502): the items the view shows, each group's
+        /// counted while it groups.</summary>
         public int Count
         {
             get
             {
-                if (Filter == null) return SourceCollection is ICollection c ? c.Count : 0;
+                Fresh();
+                if (!IsGrouping) return _internal.Count;
                 int n = 0;
-                foreach (var _ in this) n++;
+                foreach (System.Windows.Data.CollectionViewGroup g in _groupsRW) n += g.ItemCount;
                 return n;
             }
         }
-        // The box's view does not group: Groups is null, as WPF's is for a
-        // view with no group description.
-        public System.Collections.ObjectModel.ReadOnlyObservableCollection<object> Groups => null;
+
+        /// <summary>Groups (252-255): the groups while the view groups, else
+        /// null.</summary>
+        public System.Collections.ObjectModel.ReadOnlyObservableCollection<object> Groups
+        {
+            get
+            {
+                Fresh();
+                return IsGrouping ? _groupsRO : null;
+            }
+        }
+
+        /// <summary>InternalGetEnumerator (2262-2272): the items, group by
+        /// group while the view groups.</summary>
         public IEnumerator GetEnumerator()
         {
-            foreach (var o in SourceCollection)
-                if (Filter == null || Filter(o)) yield return o;
+            Fresh();
+            return IsGrouping ? Leaves().GetEnumerator() : _internal.GetEnumerator();
         }
+
+        IEnumerable<object> Leaves()
+        {
+            foreach (System.Windows.Data.CollectionViewGroup g in _groupsRW)
+                foreach (var o in g.Items) yield return o;
+        }
+
+        void OnSourceChanged(object sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+        {
+            if (!UsesLocalArray && !IsGrouping)
+            {
+                // The view is the source (2549-2553), so the source's change
+                // is the view's.
+                CollectionChanged?.Invoke(this, e);
+                return;
+            }
+            if (CollectionChanged == null)
+            {
+                _stale = true;
+                return;
+            }
+            Make(out var list, out var groups);
+            _stale = false;
+            if (Same(list, groups)) return;
+            Take(list, groups);
+            CollectionChanged.Invoke(this, new System.Collections.Specialized.NotifyCollectionChangedEventArgs(
+                System.Collections.Specialized.NotifyCollectionChangedAction.Reset));
+        }
+
+        void Fresh()
+        {
+            if (!_stale) return;
+            _stale = false;
+            Make(out var list, out var groups);
+            if (!Same(list, groups)) Take(list, groups);
+        }
+
+        /// <summary>PrepareLocalArray (2536-2591) with PrepareGroups
+        /// (2920-2978): the items the view shows, and its groups while it
+        /// groups.</summary>
+        void Make(out IList list, out List<System.Windows.Data.CollectionViewGroup> groups)
+        {
+            if (SortDescriptions.Count > 0)
+                throw new NotSupportedException("The box's list view sorts by CustomSort only.");
+            if (GroupDescriptions.Count > 1)
+                throw new NotSupportedException("The box's list view groups at one level only.");
+            if (!UsesLocalArray) list = _source;
+            else
+            {
+                var local = new ArrayList(_source.Count);
+                for (int k = 0, n = _source.Count; k < n; ++k)
+                {
+                    object item = _source[k];
+                    if (_filter == null || _filter(item)) local.Add(item);
+                }
+                if (_customSort != null) local.Sort(_customSort);
+                list = local;
+            }
+            groups = IsGrouping ? MakeGroups(list, GroupDescriptions[0]) : null;
+        }
+
+        /// <summary>The groups of the items, by AddToSubgroups and
+        /// AddToSubgroup (MS/Internal/Data/CollectionViewGroupRoot.cs 475-570)
+        /// as they load: an item joins the group its name matches, else a new
+        /// one, and an item whose name is a collection joins one group for
+        /// each name in it. Each group holds its items in the view's order.</summary>
+        static List<System.Windows.Data.CollectionViewGroup> MakeGroups(IList list, System.ComponentModel.GroupDescription by)
+        {
+            var groups = new List<System.Windows.Data.CollectionViewGroup>();
+            foreach (var item in list)
+            {
+                object name = by.GroupNameFromItem(item, 0, null);
+                if (name is ICollection names)
+                    foreach (var one in names) AddTo(groups, by, one, item);
+                else
+                    AddTo(groups, by, name, item);
+            }
+            return groups;
+        }
+
+        /// <summary>A new group goes before the first group the description's
+        /// CustomSort puts after it, else last (CollectionViewGroupInternal.cs
+        /// 172-183 and 383-424, with the comparer PrepareComparer makes,
+        /// 2424-2429).</summary>
+        static void AddTo(List<System.Windows.Data.CollectionViewGroup> groups, System.ComponentModel.GroupDescription by, object name, object item)
+        {
+            foreach (Group g in groups)
+                if (by.NamesMatch(g.Name, name))
+                {
+                    g.Add(item);
+                    return;
+                }
+            var made = new Group(name);
+            int at = groups.Count;
+            if (by.CustomSort != null)
+                for (at = 0; at < groups.Count; ++at)
+                    if (by.CustomSort.Compare(made, groups[at]) < 0) break;
+            groups.Insert(at, made);
+            made.Add(item);
+        }
+
+        /// <summary>Whether the view made again shows what the view shows:
+        /// the same groups by name with the same items, or the same items.</summary>
+        bool Same(IList list, List<System.Windows.Data.CollectionViewGroup> groups)
+        {
+            if (groups != null)
+            {
+                if (groups.Count != _groupsRW.Count) return false;
+                for (int i = 0; i < groups.Count; i++)
+                {
+                    var now = (System.Windows.Data.CollectionViewGroup)_groupsRW[i];
+                    if (!Equals(now.Name, groups[i].Name) || !SameItems(now.Items, groups[i].Items)) return false;
+                }
+                return true;
+            }
+            return _groupsRW.Count == 0 && (ReferenceEquals(list, _internal) || SameItems(_internal, list));
+        }
+
+        static bool SameItems(IList a, IList b)
+        {
+            if (a.Count != b.Count) return false;
+            for (int i = 0; i < a.Count; i++)
+                if (!ReferenceEquals(a[i], b[i])) return false;
+            return true;
+        }
+
+        void Take(IList list, List<System.Windows.Data.CollectionViewGroup> groups)
+        {
+            _internal = list;
+            _stale = false;
+            if (_groupsRW.Count > 0) _groupsRW.Clear();
+            if (groups != null)
+                foreach (var g in groups) _groupsRW.Add(g);
+        }
+
+        /// <summary>A group at the bottom level: CollectionViewGroupInternal
+        /// (MS/Internal/Data/CollectionViewGroupInternal.cs) with no groups
+        /// under it. Its count grows with each item, as ChangeCounts makes
+        /// it.</summary>
+        sealed class Group : System.Windows.Data.CollectionViewGroup
+        {
+            public Group(object name) : base(name) { }
+            public override bool IsBottomLevel => true;
+
+            internal void Add(object item)
+            {
+                ProtectedItems.Add(item);
+                ProtectedItemCount++;
+            }
+        }
+
         sealed class Nothing : IDisposable { public void Dispose() { } }
     }
 }
 
 namespace System.ComponentModel
 {
+    /// <summary>ICollectionView (WindowsBase/System/ComponentModel/
+    /// ICollectionView.cs 20), cut to the members PadForge's files call.</summary>
     [BoxModel.WpfShim]
-    public interface ICollectionView : IEnumerable
+    public interface ICollectionView : IEnumerable, System.Collections.Specialized.INotifyCollectionChanged
     {
         System.Collections.ObjectModel.ObservableCollection<GroupDescription> GroupDescriptions { get; }
         Predicate<object> Filter { get; set; }
@@ -1505,8 +1771,18 @@ namespace System.ComponentModel
         void Refresh();
     }
 
+    /// <summary>GroupDescription (WindowsBase/System/ComponentModel/
+    /// GroupDescription.cs, dotnet/wpf, MIT): how items fall into groups
+    /// (154) and whether a name is a group's (159-162), and the order of the
+    /// groups by CustomSort (130). The explicit group names (86) and the
+    /// sort descriptions are not ported.</summary>
     [BoxModel.WpfShim]
-    public abstract class GroupDescription { }
+    public abstract class GroupDescription
+    {
+        public IComparer CustomSort { get; set; }
+        public abstract object GroupNameFromItem(object item, int level, CultureInfo culture);
+        public virtual bool NamesMatch(object groupName, object itemName) => Equals(groupName, itemName);
+    }
 
     [BoxModel.WpfShim]
     public enum ListSortDirection { Ascending, Descending }

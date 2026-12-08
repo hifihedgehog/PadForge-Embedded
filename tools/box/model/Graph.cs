@@ -9,7 +9,9 @@
 // collections. View writes every public property of a view model, and lists
 // its ICommand properties by name under "$commands" instead of as values.
 // Either policy leaves out a member whose type is a WPF type, or one JSON
-// cannot hold, and records it in Members.LeftOut.
+// cannot hold, and records it in Members.LeftOut. The WPF views the page
+// draws (Members.Views) are the exception: each goes out as the list its
+// ListBox shows.
 using System;
 using System.Collections;
 using System.Collections.Concurrent;
@@ -106,6 +108,19 @@ public static class Members
     static readonly ConcurrentDictionary<(Type, Policy), MemberSet> s_cache = new();
     public static readonly SortedSet<string> LeftOut = new(StringComparer.Ordinal);
 
+    /// <summary>The WPF views the page draws, by class and member: the
+    /// Devices page's three lists, which DevicesPage.xaml binds to its
+    /// ListBoxes (840, 861 and 880), the main list in parts by kind, then
+    /// the Not Connected and Hidden folds. Each goes out as the list its
+    /// ListBox shows (GraphWriter.WriteMemberValue). Every other member of a
+    /// WPF type stays out.</summary>
+    public static readonly HashSet<(Type Class, string Member)> Views = new()
+    {
+        (typeof(PadForge.ViewModels.DevicesViewModel), nameof(PadForge.ViewModels.DevicesViewModel.MainView)),
+        (typeof(PadForge.ViewModels.DevicesViewModel), nameof(PadForge.ViewModels.DevicesViewModel.NotConnectedView)),
+        (typeof(PadForge.ViewModels.DevicesViewModel), nameof(PadForge.ViewModels.DevicesViewModel.HiddenView)),
+    };
+
     public static MemberSet Of(Type t, Policy policy) => s_cache.GetOrAdd((t, policy), k => Build(k.Item1, k.Item2));
 
     /// <summary>One line per class met so far: its policy and members.</summary>
@@ -153,7 +168,7 @@ public static class Members
                 get = f.GetValue;
                 if (!f.IsInitOnly) set1 = f.SetValue;
             }
-            string why = WpfType(type) is Type w ? "WPF type " + w.FullName
+            string why = WpfType(type) is Type w && !Views.Contains((t, m.Name)) ? "WPF type " + w.FullName
                 : Unwritable(type) is Type u ? "no JSON form for " + u.FullName : null;
             if (why != null)
             {
@@ -386,6 +401,17 @@ public sealed class GraphWriter
                 return;
             }
             if (track) ListWritten?.Invoke(value, holder, member, policy);
+            // A view the page draws (Members.Views) goes out as its ListBox
+            // shows it: its groups while it groups, each with its Name,
+            // ItemCount and Items, else its items (Groups and
+            // InternalGetEnumerator, ListCollectionView.cs 252-255 and
+            // 2262-2272). The connection hears the view itself, which raises
+            // Reset each time it is made again.
+            if (value is System.ComponentModel.ICollectionView { Groups: { } groups })
+            {
+                Write(w, groups, policy, path);
+                return;
+            }
         }
         Write(w, value, policy, path);
     }
