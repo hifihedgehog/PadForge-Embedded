@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 
 namespace BoxModel
 {
@@ -29,8 +30,17 @@ namespace BoxModel
     /// intervals for about two hours (usbip2_ude.inf 78-80, vhci.cpp
     /// 264-270). The box has no such deletion, so it keeps
     /// the Supervisor's rule for its bridge: start again after 1 s, five
-    /// times a minute at most (Supervisor.cs 189-226).</para></summary>
-    public sealed class BoxGadget : IBoxGadget
+    /// times a minute at most (Supervisor.cs 189-226).</para>
+    ///
+    /// <para>The port reports the computer's link to the device going down
+    /// (<see cref="LinkDown"/>) where the Supervisor stopped the motors: on
+    /// the bridge's reset, disconnect and suspend lines (Supervisor.cs
+    /// 413-424, usbip-gadget.c 1264-1273), and when the
+    /// bridge ends while the port is plugged in (Supervisor.cs 196-206). An
+    /// unplug is PadForge's own teardown, which sets the slot's motors to
+    /// zero itself (InputManager.Step5.VirtualDevices.cs 1611-1612), so it
+    /// reports nothing.</para></summary>
+    public sealed class BoxGadget : IBoxGadget, IBoxPortLink
     {
         private const string Bridge = "usbip-gadget";
         private const int RestartDelayMs = 1000, RestartLimit = 5, RestartWindowMs = 60000;
@@ -61,6 +71,22 @@ namespace BoxModel
         }
 
         public int Ports => 1;
+
+        public event Action<int, string> LinkDown;
+
+        /// <summary>The bridge's word for the computer's link going down,
+        /// read as the Supervisor reads the bridge's lines (Supervisor.cs
+        /// 381-392 and 413-424): a line that starts with the time in seconds
+        /// is read without it, and "reset", "disconnect" or "suspend" is the
+        /// word. Null for any other line.</summary>
+        public static string LinkDownWord(string line)
+        {
+            string text = line;
+            int space = line.IndexOf(' ');
+            if (space > 0 && double.TryParse(line.AsSpan(0, space), NumberStyles.Float, CultureInfo.InvariantCulture, out _))
+                text = line[(space + 1)..];
+            return text is "reset" or "disconnect" or "suspend" ? text : null;
+        }
 
         /// <summary>Stops a bridge an earlier run left, as the Supervisor
         /// does at its start (Supervisor.cs 98-114). The bridge runs as root
@@ -143,8 +169,8 @@ namespace BoxModel
             }
             var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
             int generation = _generation;
-            p.OutputDataReceived += (_, e) => { if (e.Data != null) _line(e.Data); };
-            p.ErrorDataReceived += (_, e) => { if (e.Data != null) _line(e.Data); };
+            p.OutputDataReceived += (_, e) => { if (e.Data != null) OnLine(e.Data, generation); };
+            p.ErrorDataReceived += (_, e) => { if (e.Data != null) OnLine(e.Data, generation); };
             p.Exited += (_, _) => OnExited(p, generation);
             // Set first, so an exit that is reported at once finds it.
             _process = p;
@@ -160,6 +186,31 @@ namespace BoxModel
             }
             p.BeginOutputReadLine();
             p.BeginErrorReadLine();
+        }
+
+        /// <summary>Each line of the bridge and its script. A line that says
+        /// the computer's link went down is reported when it comes from the
+        /// bridge of the plug the port still has.</summary>
+        private void OnLine(string line, int generation)
+        {
+            _line(line);
+            string word = LinkDownWord(line);
+            if (word == null) return;
+            lock (_lock)
+                if (!_plugged || generation != _generation) return;
+            Report(word);
+        }
+
+        private void Report(string word)
+        {
+            try
+            {
+                LinkDown?.Invoke(0, word);
+            }
+            catch (Exception e)
+            {
+                _line("box-gadget: the link-down report threw " + e.GetType().Name + ": " + e.Message);
+            }
         }
 
         private void OnExited(Process p, int generation)
@@ -185,6 +236,7 @@ namespace BoxModel
                 }
             }
             _line(message);
+            Report("exit");
         }
 
         private void Restart(int generation)
@@ -230,5 +282,16 @@ namespace BoxModel
                 try { p.Kill(); } catch (InvalidOperationException) { }
             }
         }
+    }
+
+    /// <summary>A port that reports the computer's link to its device going
+    /// down.</summary>
+    public interface IBoxPortLink
+    {
+        /// <summary>The port and the bridge's word: "reset", "disconnect" or
+        /// "suspend" for the computer's own, "exit" for the bridge's end while
+        /// the port is plugged in. Raised on the thread that reads the
+        /// bridge's output.</summary>
+        event Action<int, string> LinkDown;
     }
 }

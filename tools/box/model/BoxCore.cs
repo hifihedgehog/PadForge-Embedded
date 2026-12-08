@@ -107,9 +107,21 @@ namespace BoxModel
             Dispatcher.UnhandledReport = e => s_line("DISPATCHER " + e.GetType().FullName + ": " + e.Message);
             System.Windows.Application.MakeCurrent();
             PadForge.App.CaptureStartupUICulture();
+            PortLink.Check();
             BoxPorts.Gadget = port();
             BoxPorts.SocketDirectory = socketDirectory;
             _services = new PadForge.MainWindowServices();
+            if (BoxPorts.Gadget is IBoxPortLink link) link.LinkDown += OnLinkDown;
+        }
+
+        /// <summary>The computer's link to a port's device went down: the
+        /// pad presented there stops its motors (PortLink). Runs on the
+        /// thread that reads the port's bridge.</summary>
+        void OnLinkDown(int port, string word)
+        {
+            int pad = PortLink.StopMotors(_services._inputService?.Engine, port);
+            s_line("box-gadget: link down on port " + port + " (" + word + "), "
+                + (pad >= 0 ? "pad " + pad + "'s motors set to zero" : "no controller on it"));
         }
 
         public Dispatcher Dispatcher => _dispatcher;

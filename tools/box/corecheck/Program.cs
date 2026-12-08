@@ -26,9 +26,10 @@
 // that the box cannot load is printed once.
 //
 // Usage: CoreCheck SDL_LIBRARY [SECONDS] [--keep] [--gadget GADGET_RUN_SH]
-// [--pad-path DEVICE_PATH] [--owner] [--readback]. --owner runs the page's
-// rows (OwnerRows) in place of the Step 5 sequence and ends with MainWindow's
-// close. --readback, with --keep, prints what the saved settings gave each
+// [--pad-path DEVICE_PATH] [--owner] [--readback] [--motorstop]. --owner runs
+// the page's rows (OwnerRows) in place of the Step 5 sequence and ends with
+// MainWindow's close. --motorstop runs the box's motor stop at state level
+// (MotorStop) in place of the Step 5 sequence. --readback, with --keep, prints what the saved settings gave each
 // slot once the pad is online, and stops there. The settings file is the one PadForge keeps
 // beside the program (App.xaml.cs 531), so each run starts from no settings
 // unless --keep is given. --pad-path picks the pad at that device path, where
@@ -212,12 +213,161 @@ static class CoreCheck
             MeasureGraph(core, vm, slot);
             return Finish(verdict, core);
         }
+        if (args.Contains("--motorstop") && gadget != null)
+            return Finish(verdict != 0 ? verdict : MotorStop(core, vm, gadget, slot, guid), core);
         string probe = Option(args, "--probe");
         int presented = s_close && s_bridge == null ? OwnerRows(core, vm, gadget, slot, guid)
             : s_bridge == null ? CheckStep5(core, vm, gadget, slot, guid)
             : probe != null ? Probe(probe, core, vm, s_bridge, slot)
             : CheckStep5Bridge(core, vm, s_bridge, slot, guid);
         return Finish(verdict != 0 ? verdict : presented, core);
+    }
+
+    /// <summary>--motorstop: the box's motor stop (BoxModel.PortLink) at
+    /// state level, on the check's port. The bridge's words are read from
+    /// sample lines first. Then the slot gets motor values as PadForge's
+    /// test rumble writes them, into VibrationStates
+    /// (InputManager.Step5.VirtualDevices.cs 322-324), and the port reports
+    /// its link down as the bridge's reset line does. The slot's two motor
+    /// values and its final ones must read zero for 4.5 s, with nothing
+    /// plugged out and the slot's virtual controller kept. A second Xbox
+    /// slot is then added and the two swapped, which moves the port's
+    /// controller to the second slot's pad (RerouteVirtualControllersForReorder,
+    /// RetargetToPad): the stop must set that pad's values to zero and leave
+    /// the first pad's. The swap is then undone. Returns 0 when all of it
+    /// holds, else 6.</summary>
+    static int MotorStop(BoxModel.BoxCore core, MainViewModel vm, CheckGadget gadget, int slot, Guid guid)
+    {
+        bool ok = true;
+        var words = new (string Line, string Word)[]
+        {
+            ("1796690060.907123 reset", "reset"), ("1796690060.907123 disconnect", "disconnect"),
+            ("1796690060.907123 suspend", "suspend"), ("1796690060.907123 resume", null),
+            ("1796690060.907123 connect (bound to the controller)", null), ("1796690060.907123 reset done", null),
+            ("1796690060.907123 device reset: done", null), ("gadget-run: usbip-gadget exited with status 0", null),
+            ("box-gadget: the bridge ended while its port was plugged in. Starting it again.", null), ("reset", "reset"),
+        };
+        foreach (var (line, word) in words)
+        {
+            string got = BoxModel.BoxGadget.LinkDownWord(line);
+            if (got != word)
+            {
+                ok = false;
+                Console.WriteLine("MOTORSTOP word of [" + line + "] is [" + got + "], not [" + word + "] WRONG");
+            }
+        }
+        Console.WriteLine("MOTORSTOP words of " + words.Length + " lines" + (ok ? "" : " WRONG"));
+
+        var engine = core.Input.Engine;
+        core.Pump(TimeSpan.FromSeconds(10), () => gadget.Descriptors >= 1
+            && engine.GetVirtualControllers()[slot] is HMaestroVirtualController { IsConnected: true });
+        if (engine.GetVirtualControllers()[slot] is not HMaestroVirtualController { IsConnected: true })
+        {
+            Console.WriteLine("RESULT the slot's controller is not presented on the port");
+            return 6;
+        }
+        ok &= StopHolds(core, engine, gadget, slot, -1, "on the slot");
+        ok &= StopHolds(core, engine, gadget, slot, -1, "again, with the motors at zero", set: false);
+
+        // A second Xbox slot for the same pad, refused by the full port
+        // (CheckSecondSlot), then the two swapped as the page's swap does
+        // (InputService.SwapSlots).
+        core.CreateController(VirtualControllerType.Xbox, guid);
+        core.Pump(TimeSpan.FromSeconds(3));
+        var assigned = new UserSetting[16];
+        int n = SettingsManager.UserSettings.FindByInstanceGuid(guid, assigned);
+        int second = -1;
+        for (int i = 0; i < n; i++)
+            if (assigned[i].MapTo != slot) second = assigned[i].MapTo;
+        if (second < 0)
+        {
+            Console.WriteLine("RESULT Add a Controller gave the pad no second slot");
+            return 6;
+        }
+        // Each slot's create-failed latch (IsVirtualControllerCreateFailed)
+        // and its card's state word (SlotSummary.StateWord), which puts
+        // failed ahead of live (DashboardViewModel.cs 2235-2241).
+        string Flags() => string.Join(" | ", new[] { slot, second }.Select(p => "pad " + p + " latch "
+            + engine.IsVirtualControllerCreateFailed(p) + " connected " + engine.IsVirtualControllerConnected(p) + " card ["
+            + (vm.Dashboard.SlotSummaries.FirstOrDefault(s => s.PadIndex == p)?.StateWord ?? "none") + "]"));
+        Console.WriteLine("MOTORSTOP flags before the swap: " + Flags());
+        core.Input.SwapSlots(slot, second);
+        core.Pump(TimeSpan.FromSeconds(3));
+        Console.WriteLine("MOTORSTOP flags after the swap: " + Flags());
+        var moved = engine.GetVirtualControllers();
+        Console.WriteLine("MOTORSTOP swapped " + slot + " and " + second + ": pad " + second + " "
+            + (moved[second] is HMaestroVirtualController m2 ? "holds the controller, feedback pad " + m2.FeedbackPadIndex : "holds none")
+            + " | pad " + slot + " " + (moved[slot] == null ? "holds none" : "holds one") + " at " + Now());
+        if (moved[second] is HMaestroVirtualController { IsConnected: true } held && held.FeedbackPadIndex == second && moved[slot] == null)
+            ok &= StopHolds(core, engine, gadget, second, slot, "after the swap");
+        else
+        {
+            ok = false;
+            Console.WriteLine("MOTORSTOP the swap did not move the controller to pad " + second + " WRONG");
+        }
+        core.Input.SwapSlots(slot, second);
+        core.Pump(TimeSpan.FromSeconds(3));
+        moved = engine.GetVirtualControllers();
+        Console.WriteLine("MOTORSTOP swapped back: pad " + slot + " "
+            + (moved[slot] is HMaestroVirtualController m1 ? "holds the controller, feedback pad " + m1.FeedbackPadIndex : "holds none")
+            + " at " + Now());
+        Console.WriteLine("MOTORSTOP flags after the swap back: " + Flags());
+        Console.WriteLine("MOTORSTOP " + (ok ? "holds" : "WRONG"));
+        return ok ? 0 : 6;
+    }
+
+    /// <summary>One stop: <paramref name="pad"/>'s motors set (unless
+    /// <paramref name="set"/> is false) and <paramref name="other"/>'s set
+    /// to other values, the port's link reported down, then 18 reads 250 ms
+    /// apart. Holds when every read finds the pad's two motor values and its
+    /// final ones at zero, the other pad's values kept, no plug or unplug,
+    /// and the pad's virtual controller the same object.</summary>
+    static bool StopHolds(BoxModel.BoxCore core, InputManager engine, CheckGadget gadget, int pad, int other,
+        string name, bool set = true)
+    {
+        static string Motors(PadForge.Engine.Vibration v) =>
+            v == null ? "null" : v.LeftMotorSpeed.ToString("X4") + "/" + v.RightMotorSpeed.ToString("X4");
+        var raw = engine.VibrationStates;
+        var final = engine.FinalVibrationStates;
+        if (set)
+        {
+            raw[pad].LeftMotorSpeed = 0x4040;
+            raw[pad].RightMotorSpeed = 0xC0C0;
+        }
+        if (other >= 0)
+        {
+            raw[other].LeftMotorSpeed = 0x2020;
+            raw[other].RightMotorSpeed = 0x6060;
+        }
+        core.Pump(TimeSpan.FromMilliseconds(600));
+        Console.WriteLine("MOTORSTOP " + name + ", before: pad " + pad + " raw " + Motors(raw[pad]) + " final " + Motors(final[pad])
+            + (other >= 0 ? " | pad " + other + " raw " + Motors(raw[other]) + " final " + Motors(final[other]) : "") + " at " + Now());
+        int plugs = gadget.Plugs, unplugs = gadget.Unplugs;
+        var controller = engine.GetVirtualControllers()[pad];
+        gadget.RaiseLinkDown(0, "reset");
+        bool held = true;
+        for (int i = 0; i < 18; i++)
+        {
+            core.Pump(TimeSpan.FromMilliseconds(250));
+            bool zero = raw[pad].LeftMotorSpeed == 0 && raw[pad].RightMotorSpeed == 0
+                && final[pad].LeftMotorSpeed == 0 && final[pad].RightMotorSpeed == 0;
+            bool kept = other < 0 || (raw[other].LeftMotorSpeed == 0x2020 && raw[other].RightMotorSpeed == 0x6060);
+            if (zero && kept) continue;
+            held = false;
+            Console.WriteLine("MOTORSTOP " + name + ", read " + (i + 1) + ": pad " + pad + " raw " + Motors(raw[pad]) + " final "
+                + Motors(final[pad]) + (other >= 0 ? " | pad " + other + " raw " + Motors(raw[other]) : "") + " WRONG");
+        }
+        bool quiet = gadget.Plugs == plugs && gadget.Unplugs == unplugs
+            && ReferenceEquals(engine.GetVirtualControllers()[pad], controller);
+        Console.WriteLine("MOTORSTOP " + name + ", after 4.5 s: pad " + pad + " raw " + Motors(raw[pad]) + " final " + Motors(final[pad])
+            + (other >= 0 ? " | pad " + other + " raw " + Motors(raw[other]) : "") + " | plugs " + gadget.Plugs + " unplugs "
+            + gadget.Unplugs + (held && quiet ? "" : " WRONG") + " at " + Now());
+        if (other >= 0)
+        {
+            raw[other].LeftMotorSpeed = 0;
+            raw[other].RightMotorSpeed = 0;
+        }
+        return held && quiet;
     }
 
     /// <summary>The page's graph as Graph.cs writes it for a connection
@@ -890,8 +1040,14 @@ static class CoreCheck
 /// It reads an XUSB function's reports as the computer would once it has
 /// configured the device (ReadInput), then holds the connection until the
 /// box ends it.</summary>
-sealed class CheckGadget : BoxModel.IBoxGadget
+sealed class CheckGadget : BoxModel.IBoxGadget, BoxModel.IBoxPortLink
 {
+    public event Action<int, string> LinkDown;
+
+    /// <summary>The bridge's line for the computer's link going down, as
+    /// the box's port reports it (BoxGadget.LinkDown).</summary>
+    public void RaiseLinkDown(int port, string word) => LinkDown?.Invoke(port, word);
+
     readonly object _lock = new();
     readonly StringBuilder _events = new();
     public int Plugs, Unplugs, Imports, Descriptors, Inputs;
@@ -1187,9 +1343,15 @@ sealed class CheckGadget : BoxModel.IBoxGadget
 /// time the computer sets the configuration ("endpoints on"), each exit the
 /// script reports (gadget-run.sh), and each start again the port reports.
 /// Every line is printed.</summary>
-sealed class BridgeGadget : BoxModel.IBoxGadget
+sealed class BridgeGadget : BoxModel.IBoxGadget, BoxModel.IBoxPortLink
 {
     readonly BoxModel.BoxGadget _inner;
+
+    public event Action<int, string> LinkDown
+    {
+        add => _inner.LinkDown += value;
+        remove => _inner.LinkDown -= value;
+    }
     readonly object _lock = new();
     readonly StringBuilder _events = new();
     public int Plugs, Unplugs, Imports, Starts, Configured, Exits, Restarts;

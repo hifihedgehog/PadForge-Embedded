@@ -378,6 +378,15 @@ namespace HIDMaestro
 
         public HMController Controller { get; set; }
 
+        /// <summary>The controller presented on <paramref name="port"/>, or
+        /// null while the port holds none or its controller is not made
+        /// yet.</summary>
+        public static HMController ControllerOn(int port)
+        {
+            lock (s_portLock)
+                return port >= 0 && port < s_ports.Length ? s_ports[port]?.Controller : null;
+        }
+
         /// <summary>The lease (ControllerLease.Acquire), after the ports-full
         /// refusal (UsbipBackend.ThrowIfPortsFull, called first by
         /// HMContext.cs 936). A port whose device was disposed is free once
