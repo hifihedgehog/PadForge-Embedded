@@ -327,13 +327,17 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .tb-search .key-chip { margin-left: 10px; }
 
-/* A key as Search draws it (Shell.xaml 63-74). */
+/* A key as Search draws it (Shell.xaml 63-74). The style sets no fill, and
+   neither does ClickBorder, which Search's Esc chip is (SearchPanel.xaml
+   96-102, ClickBorder.cs), so the chip made as a button clears Chrome's
+   button face. */
 .key-chip {
     flex: none;
     display: inline-block;
     padding: 1px 6px;
     border: var(--Hairline) solid var(--SteelLineBrush);
     border-radius: 4px;
+    background: transparent;
     color: var(--TextFillColorSecondaryBrush);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
