@@ -36,6 +36,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>The sidebar's and Add a Controller's calls (PageRoot.Shell.cs).</summary>
     partial void ConfigureShell(GraphWriter gw);
 
+    /// <summary>Home's card moves and the About page's version (PageRoot.Home.cs).</summary>
+    partial void ConfigureHome(GraphWriter gw);
+
     /// <summary>What a pad needs once the sidebar lists it: the device facts
     /// its page reads (SelectedDeviceCaps).</summary>
     partial void Wire(PadViewModel pad);
@@ -56,7 +59,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
 
     /// <summary>The MainViewModel members the page reads.</summary>
     public static readonly string[] MainMembers =
-        { "NavControllerItems", "StatusText", "SelectedNavTag", "IsEngineRunning", "EngineStatusText", "HasActiveSlots" };
+        { "NavControllerItems", "StatusText", "SelectedNavTag", "IsEngineRunning", "EngineStatusText", "HasActiveSlots", "Settings" };
 
     public MainViewModel Main => _main;
     public DevicesViewModel Devices => _main.Devices;
@@ -114,6 +117,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         Add(gw, typeof(PadViewModel), "UnassignDeviceRequested", (o, a, _) =>
             _core.Devices.SetDeviceSlotAssignment(Guid.Parse(a.GetProperty("Device").GetString()), ((PadViewModel)o).PadIndex, false));
         ConfigureShell(gw);
+        ConfigureHome(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)

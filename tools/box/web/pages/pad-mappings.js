@@ -9,8 +9,10 @@
 // picks (PadPage.xaml.cs 869-939). That is the raw controls of an Extended
 // slot without art of its own (schematic.js), and otherwise the
 // controller's model, PadForge's 2D art through its layout_view.js or the
-// 3D model through viewer3d.js, with the 2D/3D toggle. The keyboard and
-// mouse, MIDI and VR views are not ported, and their ground stays empty.
+// 3D model through viewer3d.js, with the 2D/3D toggle. The view and its pose
+// follow the pad's own members, as PadForge's views bind the pad. The
+// keyboard and mouse, MIDI and VR views are not ported, and their ground
+// stays empty.
 // Under the picture stand the line a recording shows and the bar of the
 // picked control with its row's lines (3650-3820).
 //
@@ -374,7 +376,8 @@
     // ControllerModelView.xaml.cs 340-429 and 653-686). It reads more: the
     // recording, the buttons, the touches and the touchpad. The page moves
     // a model's picture to the view once the box has sent these. Until
-    // then it draws the identity's model and the box's poses.
+    // then it draws the model infoOf names and poses it from the pad
+    // (poseOf).
     var VIEW_MEMBERS = ["OutputType", "ProfileId", "RawThumbLX", "RawThumbLY", "RawThumbRX", "RawThumbRY",
         "LeftTrigger", "RightTrigger"];
     function viewReady(pad) { return !!pad && Kit.sentAll(pad, VIEW_MEMBERS); }
@@ -486,10 +489,9 @@
         this.clear();
     };
 
-    // The view for info, in ApplyViewMode's order (PadPage.xaml.cs
-    // 869-939), from the view the box names for the identity's slot. A
-    // view this page does not draw, or a model with no art, leaves the
-    // host empty.
+    // The view for info, the one ApplyViewMode picks for the pad
+    // (PadPage.xaml.cs 869-939, infoOf). A view this page does not draw, or
+    // a model with no art, leaves the host empty.
     View.prototype.show = function (info, force) {
         var want = "none", has2D = false, has3D = false;
         if (info) {
@@ -505,7 +507,7 @@
             }
         }
         // A model's 3D picture is the page's view of the pad once the box
-        // has sent what it draws from, and the identity's model before.
+        // has sent what it draws from, and the model infoOf names before.
         var pad = sec && sec.pad;
         var viewing = want === "3d" && viewReady(pad);
         var key = want + (viewing ? "+view" : "") + "|" + (info ? info.key : "");
@@ -587,8 +589,9 @@
         if (this.viewing && this.onChange) this.onChange();
     };
 
-    // The box's pose for the identity's model. The page's view reads the
-    // pad's own.
+    // The pose poseOf reads from the pad, for the drawing, the schematic and
+    // a model drawn before the page's view can be. The page's view reads
+    // the pad itself.
     View.prototype.apply = function (p) {
         this.pose = p;
         if (this.drawing) applyDrawing(this.drawing, this.scale, p);
@@ -600,14 +603,20 @@
     // the press art lights, a trigger fills from the top with its pull, and
     // a stick cap moves its layout's travel, up positive on the wire. The
     // click art rides with its cap here, so a stick held over and pressed
-    // lights where the cap is.
+    // lights where the cap is. A cap only touched shows its click art at
+    // StickTouchOpacity (SetStickCapVisible, ControllerModel2DView.xaml.cs
+    // 866-879).
     function applyDrawing(d, scale, s) {
-        var lit = {};
+        var lit = {}, touched = {};
         (s.lit || []).forEach(function (t) { lit[t] = true; });
+        (s.touch || []).forEach(function (t) { touched[t] = true; });
         var overlays = d.overlays;
         Object.keys(overlays).forEach(function (target) {
             var img = overlays[target];
-            if (img.classList.contains("pf-press")) img.classList.toggle("active", !!lit[target]);
+            if (!img.classList.contains("pf-press")) return;
+            var shown = !!lit[target] || !!touched[target];
+            img.classList.toggle("active", shown);
+            img.style.opacity = shown && !lit[target] ? String(STICK_TOUCH_OPACITY) : "";
         });
         fill(overlays.LeftTrigger, s.lt);
         fill(overlays.RightTrigger, s.rt);
@@ -641,22 +650,132 @@
 
     function toggleMode() { setMode(mode === "3d" ? "2d" : "3d"); }
 
-    // The picture moves to the page's view once the box has sent what it
-    // draws from (View.show), and back if the box drops it.
+    // The view ApplyViewMode picks for the pad (PadPage.xaml.cs 869-939):
+    // the Keyboard + Mouse, MIDI and VR previews, which this page does not
+    // draw, the schematic for an Extended slot whose preset has no art of
+    // its own (IsExtended, 832-852, by HasDedicatedArt,
+    // HMaestroProfileCatalog.cs 987-992), and the controller's model for
+    // every other slot. The model's 2D art and 3D model are the preset's by
+    // ResolveAssetFolders (HMaestroProfileCatalog.cs 900-983, ported as
+    // BoxModel3D.assetFolders), and a model goes by its bundle's name,
+    // the family in lower case (viewer3d.js, bundleKey). Null with no pad,
+    // or before the box has sent the pad's type, which PadForge's pad always
+    // has.
+    function infoOf(pad) {
+        var type = typeOf(pad);
+        if (!type) return null;
+        if (type === "KeyboardMouse") return { key: type, view: "kbm" };
+        if (type === "Midi") return { key: type, view: "midi" };
+        var folders = global.BoxModel3D.assetFolders(pad.ProfileId, type);
+        if (type === "Extended" && !folders.dedicated) {
+            var schematic = schematicOf(pad.ExtendedConfig);
+            return { key: type + "|" + JSON.stringify(schematic), view: "schematic", schematic: schematic };
+        }
+        if (type === "Vr") return { key: type, view: "vr" };
+        return { key: type + "|" + folders.name2D + "|" + folders.name3D, view: "model",
+            layout: folders.name2D, model: folders.name3D.toLowerCase() };
+    }
+
+    // What the schematic lays out from the slot's ExtendedConfig
+    // (RebuildLayout, ControllerSchematicView.xaml.cs 193-263): the stick,
+    // trigger, hat and button counts, and the raw axis of each stick's X
+    // and Y and of each trigger by ComputeAxisLayout (ExtendedSlotConfig.cs
+    // 187-209). Null without a config, for which RebuildLayout draws
+    // nothing (203).
+    function schematicOf(cfg) {
+        if (!cfg) return null;
+        var sticks = cfg.ThumbstickCount | 0, triggers = cfg.TriggerCount | 0;
+        var stickX = [], stickY = [], trigger = [], g, i;
+        var interleave = Math.min(sticks, triggers);
+        for (g = 0; g < interleave; g++) {
+            stickX[g] = g * 3;
+            stickY[g] = g * 3 + 1;
+            trigger[g] = g * 3 + 2;
+        }
+        var offset = interleave * 3;
+        for (i = interleave; i < sticks; i++) {
+            stickX[i] = offset;
+            stickY[i] = offset + 1;
+            offset += 2;
+        }
+        for (i = interleave; i < triggers; i++) trigger[i] = offset++;
+        return { sticks: sticks, triggers: triggers, povs: cfg.PovCount | 0, buttons: cfg.ButtonCount | 0,
+            stickX: stickX, stickY: stickY, trigger: trigger };
+    }
+
+    // The press art the 2D view shows by the pad's member of its name
+    // (UpdateButtons, ControllerModel2DView.xaml.cs 802-835), and the
+    // strength of a cap only touched (866).
+    var PRESS = ["ButtonA", "ButtonB", "ButtonX", "ButtonY", "DPadUp", "DPadDown", "DPadLeft", "DPadRight",
+        "LeftShoulder", "RightShoulder", "ButtonBack", "ButtonStart", "ButtonGuide", "ButtonShare", "ButtonMute",
+        "LeftPaddle", "RightPaddle", "LeftFunction", "RightFunction", "ButtonC", "LeftThumbButton",
+        "RightThumbButton", "ButtonQuickAccess", "Paddle1", "Paddle2", "Paddle3", "Paddle4", "LeftGrip",
+        "RightGrip", "LeftTouchpadClick", "RightTouchpadClick"];
+    var STICK_TOUCH_OPACITY = 0.4;
+
+    // The pad's members the pose reads that the view is not picked by.
+    var POSE_MEMBERS = PRESS.concat(["LeftStickTouch", "RightStickTouch", "RawHidOutputSnapshot"]);
+
+    // What the pictures read from the pad on each frame. The 2D view: the
+    // press art, a stick cap's touch (UpdateButtons and SetStickCapVisible,
+    // ControllerModel2DView.xaml.cs 802-835 and 872-879), the triggers'
+    // pulls (837-841) and each stick's raw axes over 32767 (843-861). The
+    // schematic: the slot's raw output (OnRendering,
+    // ControllerSchematicView.xaml.cs 816-914, from 837).
+    function poseOf(pad) {
+        var touch = [];
+        if (pad.LeftStickTouch === true) touch.push("LeftThumbButton");
+        if (pad.RightStickTouch === true) touch.push("RightThumbButton");
+        return {
+            lx: (+pad.RawThumbLX || 0) / 32767, ly: (+pad.RawThumbLY || 0) / 32767,
+            rx: (+pad.RawThumbRX || 0) / 32767, ry: (+pad.RawThumbRY || 0) / 32767,
+            lt: +pad.LeftTrigger || 0, rt: +pad.RightTrigger || 0,
+            lit: PRESS.filter(function (n) { return pad[n] === true; }),
+            touch: touch,
+            raw: rawOf(pad.RawHidOutputSnapshot)
+        };
+    }
+
+    // A RawHidState (GamepadTypes.cs 119-206) as schematic.js reads it: the
+    // axes, the hats, and the buttons held, by IsButtonPressed's rule over
+    // the 32-bit words (163-170).
+    function rawOf(raw) {
+        if (!raw) return null;
+        var words = arr(raw.Buttons), held = [];
+        for (var k = 0; k < words.length * 32; k++) {
+            if (((words[k >> 5] >>> (k & 31)) & 1) === 1) held.push(k);
+        }
+        return { axes: Array.isArray(raw.Axes) ? raw.Axes : null, povs: Array.isArray(raw.Povs) ? raw.Povs : null, buttons: held };
+    }
+
+    // The pose is read once a frame, as PadForge's views read the pad on
+    // their rendering pass (ControllerModel2DView.xaml.cs 782-800,
+    // ControllerSchematicView.xaml.cs 816-837).
+    function queuePose() {
+        if (!els || els.poseFrame) return;
+        els.poseFrame = global.requestAnimationFrame(function () {
+            if (!els) return;
+            els.poseFrame = 0;
+            if (picture && sec && sec.pad) picture.apply(poseOf(sec.pad));
+        });
+    }
+
+    // The picture follows the pad: the view infoOf picks, which moves to
+    // the page's view once the box has sent what it draws from (View.show).
+    // The schematic also follows the slot's ExtendedConfig, as PadForge's
+    // schematic listens to it (ControllerSchematicView.xaml.cs 129 and
+    // 183-187).
     function followView() {
-        if (picture && picture.info) picture.show(picture.info);
-    }
-
-    // The view follows the identity the box runs for the slot.
-    function onStatus(s) {
-        if (!picture || !s) return;
-        var id = s.identity;
-        picture.show(id ? { key: id.id, view: id.view, layout: id.layout, model: id.model, schematic: id.schematic } : null);
-    }
-
-    // What the host is sent poses the slot's controller.
-    function onOutput(m) {
-        if (picture) picture.apply(m);
+        if (!picture || !els) return;
+        var pad = sec && sec.pad;
+        var cfg = pad && typeOf(pad) === "Extended" ? pad.ExtendedConfig || null : null;
+        if (cfg !== els.config) {
+            stop(els.configOffs);
+            els.config = cfg;
+            hear(cfg, "*", followView, els.configOffs);
+        }
+        picture.show(infoOf(pad));
+        queuePose();
     }
 
     // MappingTargetOf (PadPage.xaml.cs 1699-1712): the row a picture's
@@ -838,7 +957,8 @@
         floor.appendChild(host);
         ground.appendChild(floor);
         body.appendChild(ground);
-        els = { scroll: scroll, ground: ground, barKey: "", barRows: [], barHeight: -1, out: null };
+        els = { scroll: scroll, ground: ground, barKey: "", barRows: [], barHeight: -1, out: null,
+            config: null, configOffs: [], poseFrame: 0 };
         buildLine(body);
         buildBar(body);
         buildOutput(body);
@@ -878,7 +998,7 @@
         // lays out and sizes the picture for.
         drawOutput(true);
         renderPicked();
-        if (S.status) onStatus(S.status);
+        followView();
     }
 
     function dropPicture() {
@@ -887,6 +1007,8 @@
             picture = null;
         }
         if (els) {
+            if (els.poseFrame) global.cancelAnimationFrame(els.poseFrame);
+            stop(els.configOffs);
             dropEditor();
             dropOutput();
             els.sizer.disconnect();
@@ -1585,20 +1707,14 @@
     // VirtualControllerType and MappingCategory in their order, for a box
     // that sends an enum as its number.
     var TYPES = ["Xbox", "PlayStation", "Extended", "Midi", "KeyboardMouse", "Nintendo", "Vr"];
-    var SLOT_TYPES = {
-        xbox: "Xbox", playstation: "PlayStation", extended: "Extended", midi: "Midi",
-        keyboardmouse: "KeyboardMouse", nintendo: "Nintendo", vr: "Vr"
-    };
     var CATEGORIES = ["Buttons", "DPad", "Triggers", "LeftStick", "RightStick", "Touchpad", "Motion"];
 
-    // The slot's type: the pad's OutputType, or the type of the identity the
-    // box runs when the box sends no OutputType.
+    // The slot's type: the pad's OutputType, or none before the box has
+    // sent it.
     function typeOf(pad) {
         var t = pad && pad.OutputType;
         if (typeof t === "number") return TYPES[t] || "";
-        if (typeof t === "string" && t) return t;
-        var slot = S.slot();
-        return SLOT_TYPES[String((slot && slot.type) || "").toLowerCase()] || "";
+        return typeof t === "string" ? t : "";
     }
 
     function categoryOf(row) {
@@ -4321,18 +4437,6 @@
         renderChips();
     }
 
-    function onSectionStatus(s) {
-        onStatus(s);
-        if (!sec) return;
-        // With no OutputType from the box, the slot's type follows the
-        // identity the box runs.
-        var type = typeOf(sec.pad);
-        if (type !== sec.type) {
-            sec.type = type;
-            schedule("head", "list", "picked");
-        }
-    }
-
     function onPadChange(value, prop) {
         if (!sec) return;
         if (prop === "Mappings" || prop === "ListColumns" || prop === "OutputType") {
@@ -4342,9 +4446,12 @@
             sec.type = typeOf(sec.pad);
             schedule("head", "chips", "list", "picked");
             if (prop === "OutputType") followView();
-        } else if (VIEW_MEMBERS.indexOf(prop) >= 0) {
-            // What the 3D view draws from, which it follows itself.
+        } else if (VIEW_MEMBERS.indexOf(prop) >= 0 || prop === "ExtendedConfig") {
+            // What picks the view and what the 3D view draws from, which it
+            // follows itself.
             followView();
+        } else if (POSE_MEMBERS.indexOf(prop) >= 0) {
+            queuePose();
         } else if (prop === "CurrentRecordingTarget") {
             onRecordingTarget(value);
         } else if (prop === "MapAllPromptText") {
@@ -4392,7 +4499,6 @@
         document.addEventListener("keydown", onPageKey);
         el.appendChild(root);
         UI.upgrade(sec.head.el);
-        sec.offs.push(S.on("status", onSectionStatus), S.on("output", onOutput));
         if (sec.pad) hear(sec.pad, "*", onPadChange, sec.padOffs);
         showView();
     }

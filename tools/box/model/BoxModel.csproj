@@ -24,6 +24,10 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- PadForge.App.csproj line 29 drops the same warnings. -->
     <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <!-- PadForge.App.csproj line 16: the version is SharedVersion.cs's
+         (closure.txt), which PadForge.App links (line 363) and BuildIdentity
+         reads (UpdateService.cs 40-41), not the SDK's 1.0.0. -->
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>

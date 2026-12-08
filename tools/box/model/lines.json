@@ -1060,5 +1060,59 @@
     },
     "prefix": "",
     "suffix": "    }\n}"
+  },
+  {
+    "name": "MainWindow.Home.cs",
+    "source": "PadForge.App/MainWindow.xaml.cs",
+    "parts": [
+      {
+        "first": 17,
+        "last": 18
+      },
+      {
+        "first": 21,
+        "last": 22
+      },
+      {
+        "text": "    /// <summary>The steps of PadForge's MainWindow behind Home's card\n    /// moves and the About page's version, by MainWindow's own lines, for\n    /// the page's calls on its root (PageRoot.Home.cs). The fields carry\n    /// MainWindow's names and hold the services MainWindowServices made,\n    /// so the lines compile unchanged.</summary>\n    internal sealed class MainWindowHome\n    {\n        private readonly MainViewModel _viewModel;\n        private readonly SettingsService _settingsService;\n        private readonly InputService _inputService;\n\n        internal MainWindowHome(BoxModel.BoxCore core)\n        {\n            _viewModel = core.ViewModel;\n            _settingsService = core.Settings;\n            _inputService = core.Input;\n        }\n\n        /// <summary>A card dragged onto another card: the handler MainWindow\n        /// gives HomePage.SlotSwapRequested (MainWindow.xaml.cs 2508-2512),\n        /// with the event's own arguments (HomePage.xaml.cs 79).</summary>\n        internal void SlotSwapRequested((int PadIndexA, int PadIndexB) args)\n        {"
+      },
+      {
+        "first": 2510,
+        "last": 2511
+      },
+      {
+        "text": "        }\n\n        /// <summary>A card dragged to a new place: the handler MainWindow\n        /// gives HomePage.SlotMoveRequested (2514-2518), with the event's own\n        /// arguments (HomePage.xaml.cs 82).</summary>\n        internal void SlotMoveRequested((int SourcePadIndex, int TargetVisualPos) args)\n        {"
+      },
+      {
+        "first": 2516,
+        "last": 2517
+      },
+      {
+        "text": "        }\n\n        /// <summary>The version lines of MainWindow's OnLoaded (3469,\n        /// 3514-3515): the build line and the version the About page shows\n        /// (AboutPage.xaml 85-86).</summary>\n        internal void SetVersion()\n        {"
+      },
+      {
+        "first": 3514,
+        "last": 3515
+      }
+    ],
+    "check": {
+      "17": "using PadForge.Services;",
+      "18": "using PadForge.ViewModels;",
+      "21": "namespace PadForge",
+      "22": "{",
+      "2508": "HomePageView.SlotSwapRequested += (s, args) =>",
+      "2510": "_inputService.SwapSlots(args.PadIndexA, args.PadIndexB);",
+      "2511": "_settingsService.MarkDirty();",
+      "2512": "};",
+      "2514": "HomePageView.SlotMoveRequested += (s, args) =>",
+      "2516": "_inputService.MoveSlot(args.SourcePadIndex, args.TargetVisualPos);",
+      "2517": "_settingsService.MarkDirty();",
+      "2518": "};",
+      "3469": "private void OnLoaded(object sender, RoutedEventArgs e)",
+      "3514": "_viewModel.Settings.ApplicationVersion = Services.BuildIdentity.Display;",
+      "3515": "_viewModel.Settings.VersionNumber = Services.BuildIdentity.VersionText(Services.BuildIdentity.Version);"
+    },
+    "prefix": "",
+    "suffix": "        }\n    }\n}"
   }
 ]

@@ -4,16 +4,17 @@
 //
 // The page, top to bottom: the app card (71-119), An Invitation (121-141),
 // Built With (157-1782) and License (1784-1794). The app card gives the
-// padforge's name and build where PadForge gives its own name and version
-// (83-86), over the subtitle alone, as AboutSubLine reads before any update
+// padforge's name where PadForge gives its own, beside the version (83-86),
+// over the subtitle alone, as AboutSubLine reads before any update
 // check (SettingsViewModel.cs 1188-1202), since the box has no updater.
 // PadForge's mark (80-82), its four buttons (103-117) and its Overview card
 // (143-156) are left out.
 //
 // Where the state comes from:
-//   The build is the box's status message, BoxShell.status.build. The
-//   dash stands in the number's place, with no tooltip, until a status
-//   carries it.
+//   The version is the box's Settings model (data/model.js), as MainWindow
+//   sets it while its window loads (MainWindow.xaml.cs 3514-3515):
+//   VersionNumber beside the name and ApplicationVersion as the name line's
+//   tooltip (85-86). Both are empty until the box has sent them.
 //   The credits are the entries of /notices.html, the page's one record of
 //   them. Each <h2> there is a credit: its text the name, the first <p>
 //   after it the description, and its data-license the chip's words, with
@@ -46,7 +47,6 @@
         About_TestimonyRef: "2 Nephi 25:26",                     // 1514
         About_TestimonyDoxology: "Glory, honor, and praise to the Lord Jesus Christ, the source of all truth and salvation, forever and ever.", // 1515
         About_TestimonyInvite: "You are warmly invited to visit ComeUntoChrist.org and learn more about Him and The Church of Jesus Christ of Latter-day Saints.", // 1516
-        Dashboard_PollingDash: "\u2013",                         // 3666
         // Where PadForge names itself (Common_PadForge, 127), the name
         // index.html gives the page (5, 33).
         Name: "PadForge"
@@ -149,7 +149,7 @@
     // 22 SemiBold that wraps, the version 14 Normal in the cold color with
     // tabular numerals, over the update line 13 in the tertiary color, which
     // wraps and announces its changes. The name line's tooltip is the full
-    // version, here the build (85).
+    // build line (85).
     function appCard(m) {
         var card = S.h("div", "card-border about-app");
         var text = S.h("div", "about-app-text");
@@ -165,12 +165,37 @@
         return card;
     }
 
+    // The Settings model's version as it stands: VersionNumber as sent, and
+    // ApplicationVersion as the tooltip once it holds a line.
     function showBuild(m) {
-        var build = S.status && S.status.build;
-        var known = typeof build === "string" && build !== "";
-        m.version.textContent = known ? build : W.Dashboard_PollingDash;
-        if (known) m.name.title = build;
+        var root = window.padforge && padforge.model && padforge.model.root();
+        var settings = root && root.Main && root.Main.Settings;
+        var version = settings && typeof settings.VersionNumber === "string" ? settings.VersionNumber : "";
+        var line = settings && typeof settings.ApplicationVersion === "string" ? settings.ApplicationVersion : "";
+        m.version.textContent = version;
+        if (line) m.name.title = line;
         else m.name.removeAttribute("title");
+    }
+
+    // The version follows the Settings model the box sends, and the graph
+    // that replaces it on each connection, which drops every listener
+    // (data/model.js, receive).
+    function follow(m, root) {
+        stopFollowing(m);
+        var model = window.padforge && padforge.model;
+        var main = root && root.Main;
+        if (model && main && main.$id !== undefined) {
+            m.follows.push(model.on(main, "Settings", function () { follow(m, root); }));
+            var settings = main.Settings;
+            if (settings && settings.$id !== undefined)
+                m.follows.push(model.on(settings, "*", function () { showBuild(m); }));
+        }
+        showBuild(m);
+    }
+
+    function stopFollowing(m) {
+        m.follows.forEach(function (stop) { stop(); });
+        m.follows = [];
     }
 
     // The invitation's last line with only ComeUntoChrist.org as the link,
@@ -353,7 +378,7 @@
     }
 
     function mount(root) {
-        var m = { root: root, undo: [] };
+        var m = { root: root, undo: [], follows: [] };
         mounted = m;
         var column = S.h("div", "page-column about-column");
         column.appendChild(S.h("h1", "page-title", W.About_Title));
@@ -364,7 +389,9 @@
         m.license = licenseCard();
         column.appendChild(m.license.card);
         root.appendChild(column);
-        m.undo.push(S.on("status", function () { showBuild(m); }));
+        if (window.padforge && padforge.model && padforge.model.onGraph)
+            m.undo.push(padforge.model.onGraph(function (graph) { follow(m, graph); }));
+        m.undo.push(function () { stopFollowing(m); });
         listen(m, root, "scroll", function () { view.scroll = root.scrollTop; }, { passive: true });
         if (notices) fill(m);
         else load();
