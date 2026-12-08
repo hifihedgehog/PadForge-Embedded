@@ -452,6 +452,9 @@
         pill.classList.toggle("lit", p.lit);
         pill.classList.toggle("cooling", p.cooling);
         pill.classList.toggle("cold", !p.lit && !p.cooling);
+        // A turned-off slot's pill recedes further than a cold one
+        // (MainWindow.xaml.cs 4511-4514).
+        pill.classList.toggle("off", !item.IsEnabled);
     }
 
     // A controller's page whose slot is gone, deleted here or on another

@@ -418,8 +418,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
    38 tall around [flame] N [type] #N [preset], 8 from the next with the
    entry's own 2. The picked one is ember with a warm fill. Of the others, a
    forging one has a soft ember outline and wash, a waiting one a gold
-   outline, and a cold one the pill's hairline, receding to 0.72. A forging
-   pill stands in a soft light, stronger for the picked one. */
+   outline, and a cold one the pill's hairline. A turned-off pill recedes
+   to 0.6 and a cold one to 0.72 (4511-4514). A forging pill stands in a
+   soft light, stronger for the picked one. */
 .slot-entry { margin: 0 0 2px; }
 .slot-pill {
     position: relative;
@@ -439,12 +440,36 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .slot-pill:hover { background: var(--SteelPaneHoverBrush); }
 .slot-pill.cold { opacity: 0.72; }
+.slot-pill.off { opacity: 0.6; }
 .slot-pill.cooling { border-color: var(--WaitRingBrush); }
 .slot-pill.lit { border-color: var(--EmberRingSoftBrush); background: var(--EmberWashBrush); box-shadow: 0 0 12px rgba(255, 107, 44, 0.14); }
 .slot-pill.lit:hover { background: var(--SteelPaneHoverBrush); }
 .slot-pill.picked, .slot-pill.picked:hover { border-color: var(--EmberBrush); background: var(--EmberPickBrush); }
 .slot-pill.picked.lit { box-shadow: 0 0 0 1px rgba(255, 107, 44, 0.35), 0 0 12px rgba(255, 107, 44, 0.36); }
-.slot-power { flex: none; display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; }
+/* The power toggle, a StateToggleButton in PadForge's plain Button style
+   (StateToggleButton.cs 15-35, App.xaml 326-329, WPF-UI's
+   DefaultButtonStyle): 28 square with no padding, no border and a clear
+   ground (MainWindow.xaml.cs 4310-4325). The style's template paints its
+   pointer-over and pressed fills over that ground (Button.xaml 186-202),
+   in the style's corners (108). */
+.slot-power {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 28px;
+    height: 28px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: var(--ControlCornerRadius);
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+.slot-power:hover { background: var(--ButtonBackgroundPointerOver); }
+.slot-power:active { background: var(--ButtonBackgroundPressed); }
 .slot-num {
     flex: none;
     width: 16px;
