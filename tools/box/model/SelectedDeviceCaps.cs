@@ -1,8 +1,9 @@
 // The pad's SelectedDeviceCaps: what the device picked in the pad's Driven by
 // list can do, by the lines PadForge's pad page shows and hides its groups
-// with (PadPage.SyncTabVisibility, PadPage.xaml.cs 969-1361). Two lines.json
+// with (PadPage.SyncTabVisibility, PadPage.xaml.cs 969-1495). Two lines.json
 // slices carry the page's own code. PadPage.SelectedDeviceCaps.cs copies the
-// device loop (1017-1241) and the haptics route line (1247-1249, 1260-1262).
+// device loop (1017-1241), the haptics route line (1247-1249, 1260-1262) and
+// the method's writes to the pad (1370-1371, 1457-1465, 1469-1470).
 // PadPage.DeviceFactEvents.cs copies the subscriptions and handlers that run
 // the loop again (564-583, 601-621, 2402-2406, 4783-4790). This file holds
 // the record of the loop's locals, the page's wiring to its pad, and the
@@ -180,10 +181,11 @@ namespace PadForge.Views
         /// <summary>Works the facts out now.</summary>
         internal void SyncDeviceFacts() => SyncTabVisibility();
 
-        /// <summary>The box's SyncTabVisibility (969-1361). The page's groups
-        /// are the browser's (web/pages/pad.js), so the box works the device
-        /// facts out with PadPage's own lines (SelectedDeviceCapsOf) and hands
-        /// them to the pad, whose SelectedDeviceCaps the page reads.</summary>
+        /// <summary>The box's SyncTabVisibility (969-1495). The page's groups
+        /// are the browser's (web/pages/pad.js), so the box runs PadPage's own
+        /// lines for the device facts and for the method's writes to the pad
+        /// (SelectedDeviceCapsOf), and hands the facts to the pad, whose
+        /// SelectedDeviceCaps the page reads.</summary>
         private void SyncTabVisibility() => (DataContext as PadViewModel)?.TakeSelectedDeviceCaps(SelectedDeviceCapsOf());
     }
 }

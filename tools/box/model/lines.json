@@ -369,7 +369,25 @@
         "last": 1262
       },
       {
-        "text": "            // 1263-1361: the route line shows route ?? string.Empty (1263), and the tabs, cards and route lines SyncTabVisibility sets from these locals.\n            return SelectedDeviceCaps.Of(hasAdaptiveTriggers, flydigiModel, hasLightbar, lightbarIsDs4,\n                hasIndicatorLeds, hasGuideLed, hasForceFeedback, hasGyro, hasGyroRate, hasMouse, hasIrPointer,\n                hasImpulseTriggers, hasS2Mag, simulatesGyro, hasRumble, hasTouchpad, hasWheel, hasGenericWheel,\n                hasAudio, hasPeripheralHaptics, hasPeripheralLighting, vendorLightingRow, outputOnlyRow, falconRow,\n                route);"
+        "text": "            // 1263-1369: the route line shows route ?? string.Empty (1263), and the tabs, cards and route lines SyncTabVisibility sets from these locals. The Key Colors and LED Strips cards (1331-1332) also attach the pad's KeyColors and LedStrips (5448-5484). Both test the page's cards first, so the box runs neither. 1369 keeps the wheel's row for the page's live centering view (2715-2728)."
+      },
+      {
+        "first": 1370,
+        "last": 1371
+      },
+      {
+        "text": "            // 1372-1456: the page's live centering timer (1372), the cards SyncTabVisibility sets from these locals, and the lightbar preview (1442-1447)."
+      },
+      {
+        "first": 1457,
+        "last": 1465
+      },
+      {
+        "first": 1469,
+        "last": 1470
+      },
+      {
+        "text": "            // 1471-1495: the header's sections and the selected tab follow the groups (1493-1494), which the page sets.\n            return SelectedDeviceCaps.Of(hasAdaptiveTriggers, flydigiModel, hasLightbar, lightbarIsDs4,\n                hasIndicatorLeds, hasGuideLed, hasForceFeedback, hasGyro, hasGyroRate, hasMouse, hasIrPointer,\n                hasImpulseTriggers, hasS2Mag, simulatesGyro, hasRumble, hasTouchpad, hasWheel, hasGenericWheel,\n                hasAudio, hasPeripheralHaptics, hasPeripheralLighting, vendorLightingRow, outputOnlyRow, falconRow,\n                route);"
       }
     ],
     "check": {
@@ -380,7 +398,10 @@
       "969": "private void SyncTabVisibility()",
       "1017": "bool hasAdaptiveTriggers = false;",
       "1019": "var flydigiModel = PadForge.Engine.Flydigi.FlydigiApexModel.None;",
+      "1035": "bool hasMouse = false;",
+      "1041": "bool hasTouchpad = false;",
       "1046": "PadForge.Engine.Data.UserDevice selectedRow = null;",
+      "1047": "PadForge.Common.Input.WheelCenteringFacts wheelFacts = default;",
       "1065": "PadForge.Engine.Data.UserDevice falconRow = null;",
       "1066": "int numTouchpads = 0;",
       "1067": "if (DataContext is PadViewModel vmProfile",
@@ -399,9 +420,28 @@
       "1261": "PadForge.Common.Input.Peripherals.PeripheralRouteText.Haptics(peripheralRow, slotLive)",
       "1262": ": null;",
       "1263": "PeripheralHapticsRoute.Text = route ?? string.Empty;",
-      "1361": "TabWheel.Visibility = (hasWheel || hasGenericWheel) ? Visibility.Visible : Visibility.Collapsed;"
+      "1331": "SyncKeyColorsCard(hasPeripheralLighting ? lightingRow : null);",
+      "1332": "SyncLedStripsCard(hasPeripheralLighting ? lightingRow : null);",
+      "1361": "TabWheel.Visibility = (hasWheel || hasGenericWheel) ? Visibility.Visible : Visibility.Collapsed;",
+      "1369": "_centeringRow = hasWheel || hasGenericWheel ? selectedRow : null;",
+      "1370": "if (selectedRow != null && DataContext is PadViewModel centeringVm)",
+      "1371": "centeringVm.SetCenteringWheel(wheelFacts);",
+      "1372": "SyncCenteringLiveTimer();",
+      "1442": "if (hasLightbar)",
+      "1445": "BuildLightbarPreview(lightbarIsDs4);",
+      "1457": "if (DataContext is PadViewModel vmTouch && hasTouchpad)",
+      "1459": "vmTouch.RecomputeTouchpadCountForActiveDevice(numTouchpads);",
+      "1460": "vmTouch.LoadTouchpadGestureSettingsForActiveDevice();",
+      "1462": "else if (DataContext is PadViewModel vmNoTouch)",
+      "1464": "vmNoTouch.RecomputeTouchpadCountForActiveDevice(0);",
+      "1465": "            }",
+      "1469": "if (DataContext is PadViewModel vmMouse && hasMouse)",
+      "1470": "vmMouse.LoadMouseGestureSettingsForActiveDevice();",
+      "1493": "SyncSectionVisibility();",
+      "1494": "EnsureSelectedTabAvailable();",
+      "1495": "        }"
     },
-    "prefix": "using System;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        /// <summary>The device facts of SyncTabVisibility (969-1361) as a\n        /// SelectedDeviceCaps record.</summary>\n        internal SelectedDeviceCaps SelectedDeviceCapsOf()\n        {",
+    "prefix": "using System;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        /// <summary>The device facts of SyncTabVisibility (969-1495) as a\n        /// SelectedDeviceCaps record. On the way it makes the method's\n        /// writes to the pad: the wheel's centering facts (1370-1371), the\n        /// touchpad count and gesture settings (1457-1465) and the mouse\n        /// gesture settings (1469-1470).</summary>\n        internal SelectedDeviceCaps SelectedDeviceCapsOf()\n        {",
     "suffix": "        }\n    }\n}"
   },
   {
@@ -450,13 +490,15 @@
       "613": "private void OnPeripheralOutputsChanged()",
       "619": "SyncTabVisibility();",
       "620": "}));",
+      "621": "        }",
       "623": "/// <summary>The lighting holds a mouse or keyboard offers above",
       "2402": "/// <summary>The lines this page composes from the string table and",
       "2406": "private void RewordComposedLines() => SyncTabVisibility();",
       "2408": "/// <summary>A section's name as its header button says it, for",
       "4783": "/// <summary>Refreshes the groups' visibility when the slot's",
       "4786": "private void OnMappedDevicesChanged(object sender,",
-      "4789": "SyncTabVisibility();"
+      "4789": "SyncTabVisibility();",
+      "4790": "        }"
     },
     "prefix": "using System;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
     "suffix": "    }\n}"
