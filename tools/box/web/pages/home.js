@@ -3,19 +3,18 @@
 // .FirstRun.cs and DashboardViewModel.cs (bb59658c8). Line numbers are
 // HomePage.xaml's unless a file is named.
 //
-// Where the state comes from:
-//   With a graph from the box (padforge.model; with ?fixture=NAME, a fixture),
-//   the page reads PadForge's own members: Root.Live.Engine is the
-//   DashboardViewModel (EngineStateKey, EngineStatus, PollingFrequency,
-//   OnlineDevices, ShowAddController, HomeCards, the offer's and the first
-//   page's members), Root.Live.Slots holds one SlotSummary per controller in
-//   the cards' order, and Root.Live.Devices one DeviceRowViewModel per
-//   device. HomePage's events go to the box as invoke on Live.Engine, under
-//   the events' own names.
-//   With no graph, the box's status message (BoxShell.status) gives the
-//   engine's card and the card of the box's one controller, by the shell's
-//   own rules (shell/shell.js slotOf and engineOf). Nothing on the page
-//   writes then, since the box takes no such command yet.
+// Where the state comes from: the page reads PadForge's own members from the
+// box's graph (padforge.model, or with ?fixture=NAME a fixture), as PadForge's
+// Home binds DashboardViewModel. Root.Live.Engine is the DashboardViewModel
+// (EngineStateKey, EngineStatus, PollingFrequency, OnlineDevices,
+// ShowAddController, HomeCards, the offer's and the first page's members),
+// Root.Live.Slots holds one SlotSummary per controller in the cards' order,
+// Root.Live.Devices one DeviceRowViewModel per device, and Root.Pads the
+// PadViewModel of each card's slot, whose preset and type its picture is
+// drawn from. HomePage's events run MainWindow's handlers for them
+// (MainWindow.xaml.cs 2414-2524): a handler that runs a service's lines is
+// a call on the root, the offer's Not Now is the Dashboard's own command,
+// and a handler that opens a page or a dialog opens the shell's.
 // The page keeps only the view's own state: whether detailed cards would run
 // past the window (HomePage.Cards.cs) and a drag in progress.
 (function () {
@@ -92,8 +91,6 @@
     // VirtualControllerType by name, and the shell's names for the icons.
     var TYPE_KEYS = { Xbox: "xbox", PlayStation: "playstation", Nintendo: "nintendo", Extended: "extended",
         KeyboardMouse: "keyboardmouse", Midi: "midi", Vr: "vr" };
-    var TYPE_NAMES = { xbox: "Xbox", playstation: "PlayStation", nintendo: "Nintendo", extended: "Extended",
-        keyboardmouse: "KeyboardMouse", midi: "Midi", vr: "Vr" };
     // SlotControllerTypes holds the enum's number (vmcheck SHAPES.md).
     var TYPE_BY_NUMBER = ["Xbox", "PlayStation", "Extended", "Midi", "KeyboardMouse", "Nintendo", "Vr"];
 
@@ -183,7 +180,6 @@
             if (d && engine.FirstRunDeviceGuid && d.InstanceGuid === engine.FirstRunDeviceGuid) firstRow = d;
         });
         return {
-            source: "model",
             can: true,
             engineObj: engine,
             engine: {
@@ -196,7 +192,7 @@
                 online: engine.OnlineDevices | 0
             },
             slots: slots.map(function (s) {
-                return slotView(s, true, artOfPreset(typeName(s.OutputType), presetOf(root, s.PadIndex | 0)));
+                return slotView(s, true, artOf(s, S.padOf(s.PadIndex | 0)));
             }),
             showAdd: !!engine.ShowAddController,
             homeCards: engine.HomeCards == null ? HOME_CARDS.Auto : engine.HomeCards,
@@ -214,7 +210,7 @@
 
     // A SlotSummary's members the cards show (DashboardViewModel.cs
     // 2085-2607), copied out so the page never holds the graph's objects,
-    // and the art its picture is drawn from (artOfPreset).
+    // and the art its picture is drawn from (artOf).
     function slotView(s, can, art) {
         var devices = (s.MappedDevices || []).filter(Boolean).map(deviceView);
         return {
@@ -242,15 +238,6 @@
         };
     }
 
-    // The preset a slot runs, as PadForge saves it (AppSettingsData
-    // .SlotProfileIds, SettingsService.cs 8234), which PictureOf is asked
-    // with as the pad's ProfileId (InputService.cs 4382-4386).
-    function presetOf(root, pad) {
-        var app = root && root.Settings && root.Settings.AppSettings;
-        var ids = app && app.SlotProfileIds;
-        return (ids && ids[pad]) || "";
-    }
-
     // The 2D/3D choice of the pad page, one for every picture, as PadForge
     // keeps one Use2DControllerView (PicturesAreStills, InputService.cs
     // 4346-4350; pages/pad-mappings.js, its mode).
@@ -258,35 +245,28 @@
         try { return localStorage.getItem("padforge.mode") === "2d" ? "2d" : "3d"; } catch (e) { return "3d"; }
     }
 
-    // The art a slot's picture is drawn from, by StagePictures.HasBody
-    // (Common/StagePictures.cs 15-29 and 128-135): an Xbox and a PlayStation
-    // controller always have a body, their family's oldest where the preset
-    // has no art of its own, which the box's Art gives as the Xbox 360 pad
-    // and the DualShock 4 (Box.cs 616-632). A Nintendo and an Extended
-    // controller have only art of their own, and the other types none. The
-    // box's catalog (BoxShell.profiles) names each preset's own art. While
-    // it has not come, the picture waits.
-    function artOfPreset(type, preset) {
+    // The art a card's picture is drawn from, by the slot's pad as
+    // SetSlotPicture asks PictureOf (InputService.cs 4361-4386): its preset
+    // (ProfileId) and its type (OutputType), by the rule of
+    // StagePictures.HasBody (Common/StagePictures.cs 15-29 and 128-135). An
+    // Xbox and a PlayStation controller always have a body, their family's
+    // oldest where the preset has no art of its own. A Nintendo and an
+    // Extended controller have one only with art of their own
+    // (HasDedicatedArt), and the other types none, so the card shows the
+    // type's symbol. The 2D art is the folder PathFor draws from (34-48) and
+    // the model the family StillFor draws (141-146), both by
+    // ResolveAssetFolders (HMaestroProfileCatalog.cs 900-983, ported as
+    // BoxModel3D.assetFolders). A model goes by its bundle's name, the
+    // family in lower case (viewer3d.js, bundleKey). The box cannot draw
+    // PadForge's own pictures, so the page draws the art itself. While the
+    // slot's pad has not come, the picture waits.
+    function artOf(s, pad) {
+        var type = typeName(pad ? pad.OutputType : s.OutputType);
         if (type !== "Xbox" && type !== "PlayStation" && type !== "Nintendo" && type !== "Extended") return null;
-        var list = S.profiles || [];
-        if (!list.length) return { pending: true };
-        var entry = null;
-        for (var i = 0; i < list.length && !entry; i++) if (list[i] && list[i].id === preset) entry = list[i];
-        var layout = (entry && entry.layout) || null, model = (entry && entry.model) || null;
-        if (!layout && !model) {
-            if (type === "Xbox") layout = model = "xbox360";
-            else if (type === "PlayStation") layout = model = "ds4";
-            else return null;
-        }
-        return { layout: layout, model: model, mode: pictureMode() };
-    }
-
-    // The status's identity: the box gives the picture its pad page shows
-    // and the keys of that art, its own or its type's (Box.cs 239-254 and
-    // 616-632).
-    function artOfIdentity(id) {
-        if (!id || (id.view || "model") !== "model" || !(id.layout || id.model)) return null;
-        return { layout: id.layout || null, model: id.model || null, mode: pictureMode() };
+        if (!pad) return { pending: true };
+        var folders = BoxModel3D.assetFolders(pad.ProfileId, type);
+        if ((type === "Nintendo" || type === "Extended") && !folders.dedicated) return null;
+        return { layout: folders.name2D, model: folders.name3D.toLowerCase(), mode: pictureMode() };
     }
 
     // PadViewModel.MappedDeviceInfo (PadViewModel.cs 1225-1402).
@@ -328,60 +308,32 @@
         };
     }
 
-    // The state, read from the box's status message. The box runs one
-    // controller. Its card and the engine follow the shell's rules
-    // (shell.js slotOf and engineOf), which port SlotSummary's and
-    // InputService's.
-    function fromStatus() {
-        var s = S.status, link = S.link;
-        if (!s) return null;
-        var slot = S.slot();
-        var key = !link ? "Stopped" : slot.on && s.pad ? "Running" : "Idle";
-        var rate = link && s.engine && s.engine.pollingFrequency > 0 ? s.engine.pollingFrequency : 0;
-        var hasSlot = !!s.identity;
-        var pad = s.pad;
-        var devices = pad ? [{ name: pad.name || "", online: true, sending: false, bluetooth: false, battery: "", low: false,
-            glyph: "\uE7FC", kind: "Gamepad" }] : [];
-        var slots = hasSlot ? [{
-            pad: 0, number: 1, type: TYPE_NAMES[slot.type] || "", inst: "1", preset: slot.name || "",
-            enabled: slot.on, initializing: slot.making, heat: slot.heat, word: slot.word,
-            // WaitHint (DashboardViewModel.cs 2246-2250) asks the engine to
-            // start, which the page cannot do: none shows.
-            hint: "",
-            devices: devices, mapped: devices.length, connected: devices.length,
-            first: devices[0] || null, firstNote: "", stages: [], art: artOfIdentity(s.identity), can: false
-        }] : [];
-        return {
-            source: "status",
-            can: false,
-            engineObj: null,
-            engine: {
-                key: key,
-                // The shell's words: Offline where PadForge says Stopped,
-                // since the page cannot tell a stopped box from a lost link.
-                status: key === "Running" ? S.words.Engine_Forging : key === "Idle" ? S.words.Common_Idle : S.words.Common_Offline,
-                hero: key === "Stopped" ? "" : heroLine(key),
-                rate: rate,
-                liveCount: hasSlot && slot.heat === "Forging" ? 1 : 0,
-                count: slots.length,
-                online: pad ? 1 : 0
-            },
-            slots: slots,
-            showAdd: false,
-            homeCards: HOME_CARDS.Auto,
-            offer: null,
-            first: {
-                stopped: key === "Stopped", showsDevice: key !== "Stopped" && !!pad, showsNoDevice: key !== "Stopped" && !pad,
-                title: key === "Stopped" ? S.words.Common_Offline : pad ? pad.name || "" : W.Home_FirstRun_NoDevice,
-                line: "", body: pad && key !== "Stopped" ? W.Home_FirstRun_Body : W.Home_FirstRun_BodyNoDevice
-            }
-        };
-    }
-
-    // Commands: HomePage's events (HomePage.xaml.cs 65-117), sent to the
-    // box under their own names on the DashboardViewModel.
+    // HomePage's events (HomePage.xaml.cs 65-117) run MainWindow's handlers
+    // for them (MainWindow.xaml.cs 2414-2524). send runs a command of the
+    // DashboardViewModel, or a name the box takes for it. call runs one of
+    // the box's calls on the root (model/PageRoot.cs, PageRoot.Shell.cs and
+    // PageRoot.Home.cs), each the handler's own lines.
     function send(view, command, arg) {
         if (view && view.can && view.engineObj && window.padforge && padforge.model) padforge.model.invoke(view.engineObj, command, arg);
+    }
+
+    function call(name, arg) {
+        S.invoke(S.root(), name, arg);
+    }
+
+    // The first page's device as the Dashboard holds it when a handler
+    // reads it (FirstRunDeviceGuid, MainWindow.xaml.cs 2416-2417).
+    function firstDevice(view) {
+        return (view && view.engineObj && view.engineObj.FirstRunDeviceGuid) || null;
+    }
+
+    // SlotCardClicked (MainWindow.xaml.cs 2520-2524): NavigateToSlot opens
+    // the page of the slot's tag, Pad and the slot index plus one (6034-6037),
+    // and the page takes the focus when a key was the last input
+    // (PadPage.KeyboardWasLast). The stage opens it from a key and the card
+    // from the pointer.
+    function openSlot(slot, fromKey) {
+        S.go("#/pad/" + (slot.pad + 1), fromKey);
     }
 
     // The page.
@@ -390,7 +342,7 @@
 
     function current() {
         var root = window.padforge && padforge.model && padforge.model.root && padforge.model.root();
-        return (root && fromModel(root)) || fromStatus();
+        return root ? fromModel(root) : null;
     }
 
     // The page draws again when anything it shows changes, except the
@@ -479,9 +431,10 @@
             b.appendChild(icon);
             b.appendChild(h("div", "tile-name", W.Type[t[0]]));
             b.appendChild(h("div", "tile-line", t[1]));
+            // FirstRunTypeChosen (MainWindow.xaml.cs 2416): the controller
+            // is made with the first page's device.
             b.addEventListener("click", function () {
-                if (view.can) send(view, "FirstRunTypeChosen", t[0]);
-                else S.openAddController(b);
+                call("CreateController", { Type: t[0], Device: firstDevice(view) });
             });
             types.appendChild(b);
         });
@@ -492,7 +445,9 @@
         more.appendChild(document.createTextNode(bracketPart(moreFormat, 0)));
         var link = h("button", "home-link", bracketPart(moreFormat, 1));
         link.type = "button";
-        link.addEventListener("click", function () { S.openAddController(link); });
+        // FirstRunMoreTypesRequested (2417): Add a Controller for the first
+        // page's device.
+        link.addEventListener("click", function () { S.openAddController(link, firstDevice(view)); });
         more.appendChild(link);
         more.appendChild(document.createTextNode(bracketPart(moreFormat, 2)));
         panel.appendChild(more);
@@ -502,7 +457,8 @@
         if (view.can) {
             var pair = h("button", "home-link", W.Home_FirstRun_Pair);
             pair.type = "button";
-            pair.addEventListener("click", function () { send(view, "FirstRunPairRequested", null); });
+            // FirstRunPairRequested (2418): the Devices page.
+            pair.addEventListener("click", function () { S.go("#/devices"); });
             foot.appendChild(h("div")).appendChild(pair);
         }
         var profile = h("button", "home-link", W.Home_FirstRun_Profile);
@@ -626,7 +582,13 @@
         text.appendChild(document.createTextNode(o.tail));
         bar.appendChild(text);
         var use = button("ember-primary", W.Home_Offer_Use);
-        use.addEventListener("click", function () { send(view, "HomeOfferUseRequested", o.guid); });
+        // HomeOfferUseRequested (HomePage.xaml.cs 145-150, MainWindow.xaml.cs
+        // 2415): Add a Controller for the device the offer names while it
+        // makes one, with the button taking the focus back.
+        use.addEventListener("click", function () {
+            var dash = view.engineObj;
+            if (dash && dash.HasHomeOffer) S.openAddController(use, dash.HomeOfferGuid);
+        });
         bar.appendChild(use);
         var dismiss = button("quiet", W.Pad_AssignOffer_Dismiss);
         dismiss.addEventListener("click", function () { send(view, "DismissHomeOfferCommand", null); });
@@ -756,9 +718,9 @@
     // no graphics context behind. Each draw claims the pictures it shows and
     // lets the others go.
     //
-    // Which art a card shows is worked out here from the preset and the
-    // box's catalog, in place of the SlotSummary members the box does not
-    // send yet (HasPicture and the art's keys).
+    // Which art a card shows is worked out here from the slot's pad (artOf),
+    // since the box makes no picture and its summary's HasPicture does not
+    // say which art PadForge would draw.
 
     var pictures = {};                  // pad index to the picture on its card
     var noModel = {}, noLayout = {};    // art that would not draw this page load
@@ -1068,7 +1030,7 @@
         st.setAttribute("role", "button");
         st.setAttribute("aria-label", W.Dashboard_SlotCard_Configure);
         st.addEventListener("keydown", function (e) {
-            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); S.go("#/pad/" + slot.number); }
+            if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openSlot(slot, true); }
         });
         st.appendChild(h("div", "home-stage-floor"));
         st.appendChild(h("div", "home-stage-cool"));
@@ -1089,16 +1051,17 @@
         return st;
     }
 
-    // SlotTypeTile: a click changes the type (TypeChip_Click), which the
-    // shell's Add a Controller does on the box.
-    function typeTile(slot, size, iconSize) {
+    // SlotTypeTile: a click opens the type bar centered under the whole
+    // card (TypeChip_Click, HomePage.xaml.cs 207-222, then ShowTypeBar with
+    // PlacementMode.Bottom, MainWindow.xaml.cs 2505-2506 and 5641-5653).
+    function typeTile(slot, card, size, iconSize) {
         var b = h("button", "home-type-tile");
         b.type = "button";
         b.setAttribute("aria-label", W.Type[slot.type] || slot.type);
         b.appendChild(Icons.type(TYPE_KEYS[slot.type], iconSize));
         b.addEventListener("click", function (e) {
             e.stopPropagation();
-            S.openAddController(b);
+            S.openTypeBar(card, slot.pad, b, "bottom");
         });
         return b;
     }
@@ -1117,8 +1080,9 @@
     }
 
     // The power pill (StateToggleButton with the StatePill look): a click
-    // turns the controller on or off against the saved state
-    // (HomePage.xaml.cs 191-205).
+    // turns the controller on or off against the saved state, which the box
+    // inverts (PowerToggle_Click, HomePage.xaml.cs 191-205, then
+    // MainWindow.xaml.cs 2480-2484).
     function power(slot, round) {
         var tag = slot.can ? "button" : "span";
         var p = h(tag, "state-pill home-power" + (round ? " round" : "") + (slot.heat === "Forging" ? " forging" : slot.heat === "Waiting" ? " waiting" : "") + (slot.can ? " can" : ""));
@@ -1128,7 +1092,7 @@
             p.setAttribute("aria-pressed", String(slot.enabled));
             p.addEventListener("click", function (e) {
                 e.stopPropagation();
-                send(page.view, "SlotEnabledToggled", { SlotIndex: slot.pad, IsEnabled: !slot.enabled });
+                call("SlotEnabledToggled", { PadIndex: slot.pad });
             });
         } else if (round) {
             p.title = slot.word;
@@ -1141,6 +1105,7 @@
     }
 
     // The delete button: one click, no question (HomePage.xaml.cs 180-189).
+    // DeleteSlotRequested runs DeleteSlotDeferred (MainWindow.xaml.cs 2477).
     function closeButton(slot, size, icon) {
         var b = button("card-close home-close", null);
         b.title = W.Main_DeleteVC;
@@ -1148,7 +1113,7 @@
         b.appendChild(line("close", icon, 1.8));
         b.addEventListener("click", function (e) {
             e.stopPropagation();
-            send(page.view, "DeleteSlotRequested", slot.pad);
+            call("DeleteSlotDeferred", { PadIndex: slot.pad });
         });
         return b;
     }
@@ -1209,7 +1174,7 @@
     function detailedCard(slot) {
         var c = cardShell(slot, false);
         var head = h("div", "home-card-head");
-        head.appendChild(typeTile(slot, 34, 20));
+        head.appendChild(typeTile(slot, c, 34, 20));
         head.appendChild(nameBlock(slot));
         head.appendChild(power(slot, false));
         if (slot.can) head.appendChild(closeButton(slot, 32, 15));
@@ -1227,9 +1192,11 @@
                 var add = button("home-add-device", null);
                 add.appendChild(line("plus", 13, 2));
                 add.appendChild(document.createTextNode(W.Pad_AddDevice));
+                // AddDeviceRequested (HomePage.xaml.cs 177-178): the Devices
+                // page (MainWindow.xaml.cs 2467).
                 add.addEventListener("click", function (e) {
                     e.stopPropagation();
-                    send(page.view, "AddDeviceRequested", null);
+                    S.go("#/devices");
                 });
                 driven.appendChild(add);
             }
@@ -1250,7 +1217,7 @@
         c.appendChild(stage(slot, 56));
         var body = h("div", "home-card-body");
         var head = h("div", "home-card-head");
-        head.appendChild(typeTile(slot, 30, 17));
+        head.appendChild(typeTile(slot, c, 30, 17));
         head.appendChild(nameBlock(slot));
         head.appendChild(power(slot, true));
         body.appendChild(head);
@@ -1312,7 +1279,7 @@
         function up(ev) {
             finish();
             if (dragging) endDrag(false);
-            else if (ev.type === "pointerup") S.go("#/pad/" + slot.number);
+            else if (ev.type === "pointerup") openSlot(slot, false);
         }
         function key(ev) {
             if (ev.key === "Escape" && dragging) { finish(); endDrag(true); }
@@ -1435,16 +1402,18 @@
         d.insert.remove();
         d.card.classList.remove("dragging");
         Array.prototype.forEach.call(page.grid.querySelectorAll(".swap-target"), function (el) { el.classList.remove("swap-target"); });
+        // SlotSwapRequested and SlotMoveRequested run their handlers' lines
+        // (MainWindow.xaml.cs 2508-2518) as the root's calls of those names.
         if (!cancel) {
             if (d.swap >= 0) {
-                send(page.view, "SlotSwapRequested", { PadIndexA: d.pad, PadIndexB: d.swap });
+                call("SlotSwapRequested", { PadIndexA: d.pad, PadIndexB: d.swap });
             } else if (d.drop >= 0) {
                 var target = d.drop <= d.pos ? d.drop : d.drop <= d.pos + 1 ? d.pos : d.drop - 1;
                 if (target !== d.pos) {
                     // The group-local place (HomePage.xaml.cs 625-645).
                     var cards = cardBounds(), startOfGroup = -1;
                     for (var i = 0; i < cards.length; i++) if (cards[i].type === d.type) { startOfGroup = i; break; }
-                    if (startOfGroup >= 0) send(page.view, "SlotMoveRequested", { SourcePadIndex: d.pad, TargetVisualPos: target - startOfGroup });
+                    if (startOfGroup >= 0) call("SlotMoveRequested", { SourcePadIndex: d.pad, TargetVisualPos: target - startOfGroup });
                 }
             }
         }
@@ -1469,12 +1438,22 @@
     }) : null;
 
     // The graph: on each new one, and when a member that holds objects the
-    // page reads changes, follow the objects the page reads again.
-    var HOLDERS = { Engine: 1, Slots: 1, Devices: 1, MappedDevices: 1, StageLedger: 1, FirstDevice: 1 };
+    // page reads changes, follow the objects the page reads again. Of a
+    // pad, the page reads only what a card's picture is drawn from (artOf),
+    // since the pad's input changes many times a second.
+    var HOLDERS = { Live: 1, Pads: 1, Engine: 1, Slots: 1, Devices: 1, MappedDevices: 1, StageLedger: 1, FirstDevice: 1 };
+    var PICTURE_MEMBERS = ["ProfileId", "OutputType"];
     var stops = [];
     function follow(root) {
         stops.forEach(function (stop) { stop(); });
         stops = [];
+        if (root && root.$id !== undefined) {
+            stops.push(padforge.model.on(root, "*", function (value, prop) { if (prop in HOLDERS) schedule(true); }));
+        }
+        ((root && root.Pads) || []).forEach(function (p) {
+            if (!p || p.$id === undefined) return;
+            PICTURE_MEMBERS.forEach(function (m) { stops.push(padforge.model.on(p, m, function () { schedule(false); })); });
+        });
         var live = root && root.Live;
         if (live) {
             var objs = [live, live.Engine].concat(live.Slots || [], live.Devices || []);
@@ -1503,18 +1482,14 @@
     }
 
     if (window.padforge && padforge.model && padforge.model.onGraph) padforge.model.onGraph(follow);
-    S.on("status", function () { schedule(false); });
     S.on("link", function () { schedule(false); });
-    S.on("profiles", function () { schedule(false); });
 
-    // The box's one controller, as the host reads it, moves its card's
-    // picture while it forges (StagePose, DashboardViewModel.cs 2475-2526).
-    // The graph carries no pose yet, so a card drawn from it stands at rest.
-    S.on("output", function (m) {
-        var view = page.view, rec = pictures[0];
-        if (!page.root || page.root.hidden || !view || view.source !== "status" || !rec || rec.dropped) return;
-        if (view.slots[0] && view.slots[0].heat === "Forging") setPose(rec, m);
-    });
+    // A card's picture moves while its controller forges by the summary's
+    // StagePose (DashboardViewModel.cs 2475-2526), which PadForge sets only
+    // while the picture moves, as a 3D model or as 2D art (PictureMoves).
+    // The box makes neither picture (shims/Boundary.cs ControllerStill and
+    // shims/BoundaryScreens.cs EmbeddedBitmaps give none), so its StagePose
+    // stays at rest, and the card stands at rest.
 
     S.page("home", {
         build: function (root) {
