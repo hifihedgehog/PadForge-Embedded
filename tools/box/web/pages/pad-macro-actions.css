@@ -83,9 +83,52 @@
    their end and 8 under them. */
 .macro-actions-fields { margin: 6px 4px 8px 12px; }
 
-/* A part's StackPanel with Margin 0,0,0,6 (14274, 14340, 14521 and
-   14541): 6 under its rows. */
+/* A part's StackPanel with Margin 0,0,0,6 (14274, 14340, 14521, 14541,
+   14668 and 14691): 6 under its rows. */
 .macro-actions-part { margin-bottom: 6px; }
+
+/* The button grid's WrapPanel (14673-14686), its CheckBoxes WPF-UI's
+   (CheckBox.xaml 29-224) as the item's template sets them (14681-14683):
+   70 by 32 at the least, padded 11,5,11,6, 8 after and 4 under each, a
+   box 20 square and its words 8 after it, 14 in the secondary text. A
+   stub until the shared CheckBox lands: the browser draws the box. */
+.macro-actions-buttons { display: flex; flex-wrap: wrap; align-items: center; }
+.macro-actions-buttons .check-box-stub {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-width: 70px;
+    min-height: 32px;
+    margin: 0 8px 4px 0;
+    padding: 5px 11px 6px;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 14px;
+    cursor: pointer;
+}
+.macro-actions-buttons .check-box-stub > input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--EmberBrush);
+    cursor: inherit;
+}
+.macro-actions-buttons .check-box-words { margin-left: 8px; white-space: nowrap; }
+
+/* The key combo (14694): 160 wide to start, taking what its line has
+   left (FlexLinePanel.Basis and Grow), and the line's width when it
+   stands alone on a line narrower than 160 (FlexLinePanel.cs 14-24). */
+.pad-kit .text-box.macro-actions-key-combo { flex: 1 1 160px; min-width: 0; }
+
+/* The key picker's StackPanel (14700-14711): the picker and Clear side by
+   side, each centered on the line, 202 in, where the control column
+   starts. Clear is a plain Button (App.xaml 326-329) padded 8,4, 4 after
+   the picker. */
+.macro-actions-key-pick { display: flex; align-items: center; margin-left: 202px; }
+.ui-button.macro-actions-clear { margin-left: 4px; padding: 4px 8px; }
+
+/* The hint (14712-14714): 4 under the picker, 202 in. */
+.macro-actions-note.macro-actions-key-hint { margin: 4px 0 0 202px; }
 
 /* A part's note (14296-14298, 14384-14386 and the others): 12, wrapped,
    in the secondary text. */

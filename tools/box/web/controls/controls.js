@@ -229,7 +229,8 @@
     // (PadPage.xaml.cs 5662-5672), so a stray key cannot change the pick.
     // data-tip is the ComboBox's own ToolTip, which the closed ComboBox
     // shows in place of the picked item's words. data-size-to-items is
-    // ComboBoxWidthBehavior.SizeToItems (below).
+    // ComboBoxWidthBehavior.SizeToItems (below). data-max-drop-height is
+    // the markup's MaxDropDownHeight (open).
     var openCombo = null;
 
     kinds.ComboBox = function (select) {
@@ -333,6 +334,11 @@
             if (openCombo) openCombo.close();
             popup = h("div", "ui-combo-popup");
             list = h("div", "ui-combo-list");
+            // MaxDropDownHeight caps the list's scroll view (wpfui 4.3.0
+            // ComboBox.xaml 299-301): 200 for every picker (App.xaml 307),
+            // or the markup's own where data-max-drop-height gives one.
+            var tallest = parseFloat(select.getAttribute("data-max-drop-height"));
+            if (tallest > 0) list.style.maxHeight = tallest + "px";
             list.setAttribute("role", "listbox");
             // The list scrolls in a DynamicScrollViewer (ComboBox.xaml
             // 300-310).
