@@ -55,6 +55,42 @@
         { type: "GyroRecenter", flag: "IsGyroRecenterType", note: true },
         { type: "ComboBreak", flag: "IsComboBreakType", note: true },
         { type: "CenterMouseSteering", flag: "IsCenterMouseSteeringType", note: true },
+        // The cursor steps (MacroItem.cs 3237-3252). The box finds no
+        // monitor: the stand-in's MonitorFromPoint returns none (winshim.c
+        // 994-1007). So a value passes the setters' screen clamps, and only
+        // the floor at 0 holds (MacroItem.cs 7075-7107). A fresh step is
+        // seeded at the monitor's center only when one is found
+        // (3094-3111), so the pin and the target must read 0 after the
+        // switch (unseeded). The resets that put back the center do nothing
+        // then (SettingResetCommands.cs 1776-1784 and 1866-1874). Such a
+        // reset (center) is not clicked, and its value is typed back.
+        {
+            type: "MouseRecenter", flag: "IsMouseRecenterType", rows: [
+                { prop: "CursorRecenterMode", pf: 14413, kind: "combo", value: "YOnly", reset: 14421, def: "XAndY" }
+            ]
+        },
+        {
+            type: "MouseFixPosition", flag: "IsMouseFixPositionType", caveat: 14441, unseeded: ["CursorPinX", "CursorPinY"], rows: [
+                { prop: "CursorPinMode", pf: 14429, kind: "combo", value: "XOnly", reset: 14437, def: "XAndY" },
+                { prop: "CursorPinX", pf: 14441, kind: "text", typed: "640", value: 640, shows: "640", reset: 14442, def: 0, defShows: "0", center: true },
+                { prop: "CursorPinY", pf: 14446, kind: "text", typed: "360", value: 360, shows: "360", reset: 14447, def: 0, defShows: "0", center: true }
+            ]
+        },
+        {
+            type: "MouseLimitRegion", flag: "IsMouseLimitRegionType", caveat: 14471, rows: [
+                { prop: "CursorClampMode", pf: 14459, kind: "combo", value: "YOnly", reset: 14467, def: "XAndY" },
+                { prop: "CursorClampInsetX", pf: 14471, kind: "text", typed: "-5", value: 0, shows: "0", reset: 14472, def: 50, defShows: "50" },
+                { prop: "CursorClampInsetY", pf: 14476, kind: "text", typed: "120", value: 120, shows: "120", reset: 14477, def: 50, defShows: "50" },
+                { prop: "CursorClampOffsetX", pf: 14481, kind: "text", typed: "-40", value: -40, shows: "-40", reset: 14482, def: 0, defShows: "0" },
+                { prop: "CursorClampOffsetY", pf: 14486, kind: "text", typed: "25", value: 25, shows: "25", reset: 14487, def: 0, defShows: "0" }
+            ]
+        },
+        {
+            type: "MoveMouseToScreenPosition", flag: "IsMoveMouseToScreenPositionType", caveat: 14499, unseeded: ["MouseX", "MouseY"], rows: [
+                { prop: "MouseX", pf: 14499, kind: "text", typed: "800", value: 800, shows: "800", reset: 14500, def: 0, defShows: "0", center: true },
+                { prop: "MouseY", pf: 14504, kind: "text", typed: "450", value: 450, shows: "450", reset: 14505, def: 0, defShows: "0", center: true }
+            ]
+        },
         {
             type: "MouseNudge", flag: "IsMouseNudgeType", caveat: 14524, rows: [
                 { prop: "NudgeDx", pf: 14524, kind: "text", typed: "-7", value: -7, shows: "-7", reset: 14525, def: 0, defShows: "0" },
@@ -184,6 +220,21 @@
         var want = showsFor(row, node, row.def, row.defShows);
         await B.waitFor(function () { return controlShows(row, node) === want; }, 4000,
             row.prop + "'s control to show " + text(want) + " after its reset");
+    }
+
+    // A center reset is not clicked on a box with no monitor, where it does
+    // nothing: the value is typed back, and the reset is listed as skipped.
+    async function typeBack(row) {
+        var what = row.prop + "'s control (" + row.pf + ")";
+        var node = pf(fields, row.pf);
+        await B.typeThenLeave(node, row.defShows, what);
+        await waitValue(action, row.prop, row.def, row.prop);
+        await B.waitFor(function () { return controlShows(row, node) === row.defShows; }, 4000,
+            what + " to show " + text(row.defShows) + " after it was typed back");
+        out.skipped.push({
+            line: row.reset, why: "not clicked: the box finds no monitor, and ResetSetting puts " + row.prop
+                + " back at the monitor's center only when it finds one (SettingResetCommands.cs 1776-1784 and 1866-1874)"
+        });
     }
 
     // The rows a switch opens: hidden before it is on, shown once it is
@@ -449,6 +500,17 @@
                         : "this script does not pick from the device list"
                 });
             }
+            if (t.unseeded) {
+                // The values a fresh step is seeded with when PadForge finds
+                // a monitor (MacroItem.cs 3094-3111).
+                var seeded = await B.fresh();
+                t.unseeded.forEach(function (prop) {
+                    var got = seeded.get(action.$id, prop);
+                    if (got !== 0) throw new Error("a fresh connection reads " + prop + " " + text(got) + " after the switch to " + t.type
+                        + ", so the box found a monitor, which this script does not expect");
+                });
+                out.notes.push(t.type + ": " + t.unseeded.join(" and ") + " read 0 on a fresh connection after the switch, as PadForge leaves them when it finds no monitor");
+            }
             if (t.gate) {
                 // Before the row that shows them is written, the gated
                 // rows are not built yet, or built and hidden.
@@ -499,8 +561,10 @@
             heard = t.type === "DisconnectController" ? await B.listen(action.$id, WATCH) : null;
             tapped = t.type === "DisconnectController" ? B.tap(action.$id, WATCH) : null;
             for (var rj = t.rows.length - 1; rj >= 0; rj--) {
-                await reset(t.rows[rj]);
-                if (t.rows[rj].opens) await opensHide(t.rows[rj]);
+                var rr = t.rows[rj];
+                if (rr.center) await typeBack(rr);
+                else await reset(rr);
+                if (rr.opens) await opensHide(rr);
             }
             if (t.type === "DisconnectController") {
                 await rowFollows(false, "Triggering Device");
@@ -528,6 +592,7 @@
             });
             t.rows.forEach(function (row) {
                 if (row.pf) out.records.push({ line: row.pf, check: row.prop + " " + text(row.def) + " to " + text(row.value) + ", read on a fresh connection, and the control shows it" });
+                if (row.center) return;
                 out.records.push({
                     line: row.reset, check: row.prop + " " + text(row.value) + " back to " + text(row.def) + ", read on a fresh connection"
                         + (row.pf ? ", and the control shows it" : ", the value set through the page's model first")

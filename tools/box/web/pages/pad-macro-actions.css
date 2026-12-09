@@ -83,8 +83,8 @@
    their end and 8 under them. */
 .macro-actions-fields { margin: 6px 4px 8px 12px; }
 
-/* A part's StackPanel with Margin 0,0,0,6 (14274, 14340, 14521, 14541,
-   14668 and 14691): 6 under its rows. */
+/* A part's StackPanel with Margin 0,0,0,6 (14274, 14340, 14426, 14456,
+   14496, 14521, 14541, 14668 and 14691): 6 under its rows. */
 .macro-actions-part { margin-bottom: 6px; }
 
 /* The button grid's WrapPanel (14673-14686), its CheckBoxes WPF-UI's
@@ -129,6 +129,10 @@
 
 /* The hint (14712-14714): 4 under the picker, 202 in. */
 .macro-actions-note.macro-actions-key-hint { margin: 4px 0 0 202px; }
+
+/* Move Mouse to Position's caveat (14512-14514): 202 in, where the control
+   column starts. */
+.macro-actions-note.macro-actions-column-note { margin-left: 202px; }
 
 /* The pressure turbo hint (14659-14661): 6 under it, at the part's start.
    The part's StackPanel (14593) has no margin of its own. */
