@@ -45,19 +45,29 @@
         MacroAction_TextBlock_Text: "Text", // 1568
         MacroAction_TextBlock_Delay: "Delay Between Letters", // 1569
         MacroAction_TextBlock_Delay_Tooltip: "Milliseconds between typed characters, up to 1000. 0 types the whole text at once.", // 1570
+        Macro_Reset_Interval: "Reset Interval", // 2359
         Macro_Do_Header: "Do", // 2636
         Macro_AddAction: "Add Action", // 2637
         Macro_ActionType: "Type", // 2638
+        Macro_Duration: "Duration", // 2666
         Macro_SetGyroEngaged_Tooltip: "Sets the slot’s gyro engage state from a macro. Toggle flips the current state. On forces gyro engaged. Off forces it disengaged. Independent of the Aim Engage Button under Motion & Touch. The two sources OR-combine, so neither can disable what the other engaged.", // 2766
         Macro_SetGyroEngaged_Mode_Label: "Mode", // 2767
         Macro_SetGyroEngaged_Toggle: "Toggle", // 2768
         Macro_SetGyroEngaged_On: "On", // 2769
         Macro_SetGyroEngaged_Off: "Off", // 2770
+        Macro_NudgeDx_Label: "Horizontal Offset", // 2793
+        Macro_NudgeDy_Label: "Vertical Offset", // 2794
+        Macro_RepeatInterval_Label: "Interval", // 2795
+        Macro_CursorWrite_Caveat: "While this is active, PadForge writes the cursor position every frame. Games that move the cursor themselves can interfere.", // 2802
+        Macro_PulseWhileLatched: "Pulse While Latched", // 5172
+        Macro_PulseWhileLatched_Tooltip: "While latched, pulse the output on and off at the repeat interval instead of holding it solid.", // 5173
         MacroAction_ComboBreak_Tooltip: "The combo pauses here. Press the trigger again to continue. A held trigger must be released first.", // 5188
         Macro_CycleSteps_Label: "Steps", // 5194
         Macro_CycleWrap_Label: "Wrap", // 5195
         MacroAction_GyroRecenter_Tooltip: "Zeroes the pad’s accumulated gyro aim references on press. Smoothing history clears, the Motion Lean neutral re-captures, the gravity estimate re-seeds from the controller’s current pose, and the turn the Motion Pitch, Yaw, and Roll rows built is undone.", // 5198
-        MacroAction_CenterMouseSteering_Tooltip: "Puts the wheel of every Mouse Travel input on this virtual controller back at center." // 5200
+        MacroAction_CenterMouseSteering_Tooltip: "Puts the wheel of every Mouse Travel input on this virtual controller back at center.", // 5200
+        Macro_PressureScaledRate: "Pressure-Scaled Rate", // 5504
+        Macro_PressureScaledRate_Tooltip: "The repeat rate follows how hard the selected analog source is pressed. A light press repeats at the Slow Interval, a full press at the Interval above, and everything between blends smoothly." // 5505
     };
 
     // Plumbing
@@ -126,6 +136,15 @@
     // (tag, below).
     function settingReset(src, obj, member, words, pf) {
         var button = K.settingReset(src, obj, "ResetSettingCommand", words, member);
+        if (pf) tag(button, pf);
+        return resetPart(button);
+    }
+
+    // ui:Button with the ResetButton style (277-290), FlexLinePanel.AtEnd
+    // and RowOptionResetMargin, running a command of the action's own,
+    // with the markup's tooltip.
+    function commandReset(src, obj, command, tip, pf) {
+        var button = K.resetButton(src, obj, command, tip);
         if (pf) tag(button, pf);
         return resetPart(button);
     }
@@ -359,6 +378,31 @@
         { flag: "IsGyroRecenterType", members: [], build: function () { return note(SW.MacroAction_GyroRecenter_Tooltip); } },
         { flag: "IsComboBreakType", members: [], build: function () { return note(SW.MacroAction_ComboBreak_Tooltip); } },
         { flag: "IsCenterMouseSteeringType", members: [], build: function () { return note(SW.MacroAction_CenterMouseSteering_Tooltip); } },
+        // StepFieldsMouseNudge (14520-14536), 6 under it: the offsets
+        // in pixels, signed, each written when its box loses the focus,
+        // and the caveat. StringFormat F0 on an int shows the whole
+        // number, as the box sends it.
+        {
+            flag: "IsMouseNudgeType",
+            members: ["NudgeDx", "NudgeDy"],
+            build: function (src, a) {
+                var part = K.stack("macro-actions-part");
+                var dx = el("div", "row-option-line", null, part);
+                dx.appendChild(label(SW.Macro_NudgeDx_Label));
+                dx.appendChild(tag(K.valueEdit(src, a, "NudgeDx", {
+                    int: true, cls: "macros-field", label: SW.Macro_NudgeDx_Label
+                }), 14524));
+                dx.appendChild(settingReset(src, a, "NudgeDx", SW.Macro_NudgeDx_Label, 14525));
+                var dy = el("div", "row-option-line", null, part);
+                dy.appendChild(label(SW.Macro_NudgeDy_Label));
+                dy.appendChild(tag(K.valueEdit(src, a, "NudgeDy", {
+                    int: true, cls: "macros-field", label: SW.Macro_NudgeDy_Label
+                }), 14529));
+                dy.appendChild(settingReset(src, a, "NudgeDy", SW.Macro_NudgeDy_Label, 14530));
+                part.appendChild(note(SW.Macro_CursorWrite_Caveat));
+                return part;
+            }
+        },
         // StepFieldsCycleTapList (14540-14555), 6 under it: the
         // steps, 220 wide, written when the box loses the focus, and Wrap.
         {
@@ -376,6 +420,73 @@
                 wrap.appendChild(tag(K.switchCheck(src, a, "CycleWrap", SW.Macro_CycleWrap_Label), 14550));
                 wrap.appendChild(settingReset(src, a, "CycleWrap", SW.Macro_CycleWrap_Label, 14552));
                 return part;
+            }
+        },
+        // StepFieldsPulseCapable (14560-14567), for the four toggle
+        // latches: Pulse While Latched, its tooltip on the label and on
+        // the switch. Its setter raises IsRepeatIntervalType (MacroItem.cs
+        // 5956-5970), which shows the Interval rows below.
+        {
+            flag: "IsPulseCapableType",
+            members: ["PulseWhileLatched"],
+            build: function (src, a) {
+                var row = line();
+                row.appendChild(label(SW.Macro_PulseWhileLatched, SW.Macro_PulseWhileLatched_Tooltip));
+                row.appendChild(tag(K.switchCheck(src, a, "PulseWhileLatched", SW.Macro_PulseWhileLatched,
+                    SW.Macro_PulseWhileLatched_Tooltip), 14563));
+                row.appendChild(settingReset(src, a, "PulseWhileLatched", SW.Macro_PulseWhileLatched, 14565));
+                return row;
+            }
+        },
+        // StepFieldsRepeatInterval (14571-14578): the interval in ms,
+        // written when its box loses the focus, and a ResetButton running
+        // the action's ResetIntervalMsCommand (MacroItem.cs 5992-5993).
+        // The setter holds the interval to 10 through 1000 (5861-5869).
+        {
+            flag: "IsRepeatIntervalType",
+            members: ["IntervalMs"],
+            build: function (src, a) {
+                var row = line();
+                row.appendChild(label(SW.Macro_RepeatInterval_Label));
+                row.appendChild(tag(K.valueEdit(src, a, "IntervalMs", {
+                    int: true, cls: "macros-field", label: SW.Macro_RepeatInterval_Label
+                }), 14574));
+                row.appendChild(K.unit(SW.Common_Ms));
+                row.appendChild(commandReset(src, a, "ResetIntervalMsCommand", SW.Macro_Reset_Interval, 14576));
+                return row;
+            }
+        },
+        // StepFieldsRepeatInterval2 (14584-14591), shown by the same
+        // flag: Pressure-Scaled Rate, its tooltip on the label and on the
+        // switch.
+        {
+            flag: "IsRepeatIntervalType",
+            members: ["PressureScaledRate"],
+            build: function (src, a) {
+                var row = line();
+                row.appendChild(label(SW.Macro_PressureScaledRate, SW.Macro_PressureScaledRate_Tooltip));
+                row.appendChild(tag(K.switchCheck(src, a, "PressureScaledRate", SW.Macro_PressureScaledRate,
+                    SW.Macro_PressureScaledRate_Tooltip), 14587));
+                row.appendChild(settingReset(src, a, "PressureScaledRate", SW.Macro_PressureScaledRate, 14589));
+                return row;
+            }
+        },
+        // StepFieldsDuration (14718-14725): the duration in ms, written
+        // when its box loses the focus, as a TextBox's Text binds unless
+        // told otherwise. The setter keeps it at 0 or more (MacroItem.cs
+        // 4110-4118).
+        {
+            flag: "IsDurationType",
+            members: ["DurationMs"],
+            build: function (src, a) {
+                var row = line();
+                row.appendChild(label(SW.Macro_Duration));
+                row.appendChild(tag(K.valueEdit(src, a, "DurationMs", {
+                    int: true, cls: "macros-field", label: SW.Macro_Duration
+                }), 14721));
+                row.appendChild(K.unit(SW.Common_Ms));
+                row.appendChild(settingReset(src, a, "DurationMs", SW.Macro_Duration, 14723));
+                return row;
             }
         }
     ];

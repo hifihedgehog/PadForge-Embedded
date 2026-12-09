@@ -83,8 +83,8 @@
    their end and 8 under them. */
 .macro-actions-fields { margin: 6px 4px 8px 12px; }
 
-/* A part's StackPanel with Margin 0,0,0,6 (14274, 14340, 14541): 6 under
-   its rows. */
+/* A part's StackPanel with Margin 0,0,0,6 (14274, 14340, 14521 and
+   14541): 6 under its rows. */
 .macro-actions-part { margin-bottom: 6px; }
 
 /* A part's note (14296-14298, 14384-14386 and the others): 12, wrapped,

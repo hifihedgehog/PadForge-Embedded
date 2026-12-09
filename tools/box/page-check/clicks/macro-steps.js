@@ -24,8 +24,12 @@
     // control (pf) and the control's kind, the value it writes, the text
     // typed where that differs, the text the box then shows, its reset's
     // line and the member's default (SettingResetCommands.cs, MacroAction's
-    // ResetSetting). A setter clamps TextPerCharDelayMs to 1000
-    // (MacroItem.cs 5126-5130).
+    // ResetSetting, and ResetIntervalMsCommand, MacroItem.cs 5992-5993).
+    // The setters clamp TextPerCharDelayMs to 1000 (MacroItem.cs
+    // 5126-5130), IntervalMs to 10 through 1000 (5861-5869) and DurationMs
+    // to 0 or more (4110-4118). A gate names rows that show only once an
+    // earlier row of the type is written: they must be hidden before it
+    // and after its reset, and the kit must refuse the hidden reset.
     var TYPES = [
         {
             type: "DisconnectController", flag: "IsDisconnectControllerType", rows: [
@@ -48,9 +52,31 @@
         { type: "ComboBreak", flag: "IsComboBreakType", note: true },
         { type: "CenterMouseSteering", flag: "IsCenterMouseSteeringType", note: true },
         {
+            type: "MouseNudge", flag: "IsMouseNudgeType", caveat: 14524, rows: [
+                { prop: "NudgeDx", pf: 14524, kind: "text", typed: "-7", value: -7, shows: "-7", reset: 14525, def: 0, defShows: "0" },
+                { prop: "NudgeDy", pf: 14529, kind: "text", typed: "12", value: 12, shows: "12", reset: 14530, def: 0, defShows: "0" }
+            ]
+        },
+        {
             type: "CycleTapList", flag: "IsCycleTapListType", rows: [
                 { prop: "CycleStepsCsv", pf: 14544, kind: "text", typed: "K:49,K:50", value: "K:49,K:50", shows: "K:49,K:50", reset: 14546, def: "", defShows: "" },
                 { prop: "CycleWrap", pf: 14550, kind: "switch", value: false, reset: 14552, def: true }
+            ]
+        },
+        // A toggle latch shows Pulse While Latched (IsPulseCapableType), and
+        // the pulse brings the Interval rows (IsRepeatIntervalType,
+        // MacroItem.cs 3403-3407 and 5965).
+        {
+            type: "ToggleVcButton", flag: "IsPulseCapableType",
+            gate: { pf: [14574, 14587], refuse: 14576, by: "Pulse While Latched" }, rows: [
+                { prop: "PulseWhileLatched", pf: 14563, kind: "switch", value: true, reset: 14565, def: false },
+                { prop: "IntervalMs", pf: 14574, kind: "text", typed: "5", value: 10, shows: "10", reset: 14576, def: 100, defShows: "100" },
+                { prop: "PressureScaledRate", pf: 14587, kind: "switch", value: true, reset: 14589, def: false }
+            ]
+        },
+        {
+            type: "Delay", flag: "IsDurationType", rows: [
+                { prop: "DurationMs", pf: 14721, kind: "text", typed: "-5", value: 0, shows: "0", reset: 14723, def: 50, defShows: "50" }
             ]
         }
     ];
@@ -235,6 +261,13 @@
                         : "this script does not pick from the device list"
                 });
             }
+            if (t.gate) {
+                // Before the row that shows them is written, the gated
+                // rows are not built yet, or built and hidden.
+                t.gate.pf.forEach(function (line) {
+                    if (shown(pf(fields, line))) throw new Error("the row of " + line + " shows before " + t.gate.by + " is on");
+                });
+            }
             var heard = t.type === "DisconnectController" ? await B.listen(action.$id, WATCH) : null;
             var tapped = t.type === "DisconnectController" ? B.tap(action.$id, WATCH) : null;
             for (var ri = 0; ri < t.rows.length; ri++) await drive(t.rows[ri]);
@@ -243,6 +276,18 @@
                 // (PadPage.xaml 14288, IsDisconnectSpecificDevice).
                 await rowFollows(true, "Specific Device");
                 frames(tapped.stop(), heard.stop(), "the target set to Specific Device and the made-up device saved");
+            }
+            if (t.gate) out.notes.push(t.type + ": the rows of " + t.gate.pf.join(" and ") + " were hidden before " + t.gate.by + " was on, and took their writes once it was");
+            if (t.type === "ToggleVcButton" && M.byId(action.$id).ShowsPressureTurboRows === true) {
+                // ShowsPressureTurboRows (MacroItem.cs 6085) shows
+                // StepFieldsPressureTurboRows (PadPage.xaml 14592-14666),
+                // which the page does not draw yet.
+                out.notes.push(t.type + ": with Pressure-Scaled Rate on, the box reads ShowsPressureTurboRows true, and the page draws no part for it");
+            }
+            if (t.caveat) {
+                var cpart = pf(fields, t.caveat).closest(".macro-actions-part");
+                if (!shown(cpart && cpart.querySelector(".macro-actions-note"))) throw new Error(t.type + "'s caveat does not show");
+                out.notes.push(t.type + ": its caveat shows under its rows");
             }
             var set = await B.fresh();
             if (set.get(action.$id, "Type") !== t.type) throw new Error("a fresh connection reads Type " + text(set.get(action.$id, "Type")));
@@ -275,6 +320,16 @@
                 try { B.reachable(pf(fields, 14294), "the device's reset (14294)", { noScroll: true }); } catch (e) { refused = true; }
                 if (!refused) throw new Error("the kit would click the hidden device reset (14294)");
                 out.notes.push("with the device row hidden, the kit refuses a click on its reset (14294)");
+            }
+            if (t.gate) {
+                await B.waitFor(function () {
+                    return t.gate.pf.every(function (line) { return !shown(pf(fields, line)); });
+                }, 4000, "the rows of " + t.gate.pf.join(" and ") + " to hide with " + t.gate.by + " off");
+                var barred = false;
+                try { B.reachable(pf(fields, t.gate.refuse), "the hidden reset (" + t.gate.refuse + ")", { noScroll: true }); } catch (e) { barred = true; }
+                if (!barred) throw new Error("the kit would click the hidden reset (" + t.gate.refuse + ")");
+                out.notes.push(t.type + ": with " + t.gate.by + " off again, the rows of " + t.gate.pf.join(" and ")
+                    + " hid, and the kit refuses a click on the hidden reset (" + t.gate.refuse + ")");
             }
             var back = await B.fresh();
             t.rows.forEach(function (row) {
