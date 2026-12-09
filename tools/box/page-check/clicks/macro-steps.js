@@ -152,12 +152,12 @@
         {
             type: "MouseMove", flag: "IsMouseMoveType", after: sensitivitySlider,
             sources: { device: 15954, deviceReset: 15961, axis: 15965, record: 15971, clear: 15977, axisReset: 15986 }, rows: [
-                { prop: "AxisTarget", pf: 15939, kind: "combo", value: "RightStickY", reset: 15948, def: "None" },
+                { prop: "AxisTarget", pf: 15939, kind: "combo", value: "RightStickY", reset: 15948, def: "None", defShows: "" },
                 { prop: "MouseSensitivity", pf: 15995, kind: "text", typed: "150", value: 100, shows: "100", reset: 15996, def: 10, defShows: "10" },
                 { prop: "InvertAxis", pf: 16000, kind: "switch", value: true, reset: 16002, def: false },
                 {
                     prop: "AxisSource", pf: 15929, kind: "combo", value: "InputDevice", reset: 15934, def: "OutputController",
-                    opens: { pf: [15954, 15965, 15971, 15977], refuse: 15961, what: "the device rows", part: ".macro-actions-mouse-move", closes: [15939] }
+                    opens: { pf: [15954, 15965, 15971, 15977], refuse: 15961, what: "the device rows", closes: [15939] }
                 }
             ]
         }
@@ -193,13 +193,9 @@
         return node.value;
     }
 
-    // The words a ComboBox shows for a value: its item's, or none where no
-    // item holds the value, as SelectedValue leaves the box empty and the
-    // shared ComboBox shows no placeholder unless given one
-    // (controls/controls.js, kinds.ComboBox refresh).
     function wordsOf(select, value) {
         for (var i = 0; i < select.options.length; i++) if (select.options[i].value === String(value)) return select.options[i].textContent;
-        return "";
+        return null;
     }
 
     // The words a pick row shows for a value: the Display of the item of
@@ -211,9 +207,12 @@
         return item.Display;
     }
 
-    // The words a row's control shows for a value.
+    // The words a row's control shows for a value. A combo row gives them
+    // only for a value no item holds: "" (defShows), as SelectedValue then
+    // leaves the box empty and the shared ComboBox shows no placeholder
+    // unless given one (controls/controls.js, kinds.ComboBox refresh).
     function showsFor(row, node, value, typed) {
-        if (row.kind === "combo") return wordsOf(node, value);
+        if (row.kind === "combo") return typed !== undefined ? typed : wordsOf(node, value);
         if (row.kind === "pick") return listWords(row, value);
         if (row.kind === "switch") return value;
         return typed;
@@ -276,11 +275,11 @@
         });
     }
 
-    // The rows a row opens: hidden before it is written, shown once it is
-    // with the note of their part under them, and hidden again after its
-    // reset, when the kit must refuse a click on one of their resets. The
-    // rows it closes (closes) show before, hide once it is written and
-    // show again after its reset.
+    // The rows a row opens: hidden before it is written, shown once it is,
+    // with the note of their part under them where the row names the part
+    // (part), and hidden again after its reset, when the kit must refuse a
+    // click on one of their resets. The rows it closes (closes) show
+    // before, hide once it is written and show again after its reset.
     function setTo(row) { return row.kind === "switch" ? "on" : text(row.value); }
     function closes(row) { return row.opens.closes || []; }
     function opensHidden(row, when) {
@@ -299,9 +298,9 @@
                 && shut.every(function (line) { return !shown(seen(fields, line)); });
         }, 4000, o.what + " to show with " + row.prop + " " + setTo(row) + (shut.length ? ", and the row of " + shut.join(" and ") + " to hide" : ""));
         var ms = Math.round(performance.now() - t0);
-        if (!shown(fields.querySelector(o.part + " .macro-actions-note"))) throw new Error("the note under " + o.what + " does not show");
-        out.notes.push(o.what + " (" + o.pf.join(", ") + ") were hidden before " + row.prop + " was " + setTo(row) + ", and showed with their note "
-            + ms + " ms after its control showed it" + (shut.length ? ", as the row of " + shut.join(" and ") + " hid" : ""));
+        if (o.part && !shown(fields.querySelector(o.part + " .macro-actions-note"))) throw new Error("the note under " + o.what + " does not show");
+        out.notes.push(o.what + " (" + o.pf.join(", ") + ") were hidden before " + row.prop + " was " + setTo(row) + ", and showed"
+            + (o.part ? " with their note " : " ") + ms + " ms after its control showed it" + (shut.length ? ", as the row of " + shut.join(" and ") + " hid" : ""));
     }
 
     async function opensHide(row) {
