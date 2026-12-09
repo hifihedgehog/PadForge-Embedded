@@ -7,6 +7,7 @@
 // (PageRoot.cs), and flushed at the UI pass's rate.
 using System.Diagnostics;
 using System.Globalization;
+using System.Text.Json;
 using BoxModel.Channel;
 
 namespace BoxModel;
@@ -28,6 +29,8 @@ public sealed class CoreHost
     PageRoot _root;
     int _applied;
     double _applyMs, _applyMaxMs;
+    // The page whose message was applied last (Apply).
+    CoreSession _lastActor;
 
     Thread _thread;
     volatile bool _stop;
@@ -143,12 +146,41 @@ public sealed class CoreHost
 
     /// <summary>A message from a page: applied on its connection, which
     /// answers on it, then every other connection flushed, so the other
-    /// pages see the change before the next pass.</summary>
+    /// pages see the change before the next pass.
+    ///
+    /// The box first shows the page that acts. PadForge has one window, so
+    /// a click lands on the page it shows, and its handlers read that page:
+    /// the recording handlers start from MainViewModel.SelectedPad
+    /// (MainWindow.xaml.cs 1757, 2169 and 2266), which the shown page's tag
+    /// gives (MainViewModel.cs 444-466). A box has one page per browser tab
+    /// and shows the one that last sent its tag (NavigateToTag). Each page
+    /// sends its tag as it connects, opens a page or comes to the front
+    /// (shell.js onGraph, route and its focus and visibilitychange
+    /// handlers), but a tab driven by a script never comes to the front.
+    /// So a page that acts while the box shows another page's tag is shown
+    /// first, by NavigateToTag with the tag it last sent. A move the box
+    /// made after the page's own last message, with no other page acting
+    /// between, is the page's own: CreateController opens the new
+    /// controller's page through a posted call (6276-6280), and the page
+    /// follows it (shell.js expectMove and followTag).</summary>
     internal void Apply(CoreSession s, string json)
     {
         if (s.Detached || s.Connection == null) return;
         long started = Stopwatch.GetTimestamp();
+        string sentTag = NavigationTag(json);
+        string shown = _core.ViewModel.SelectedNavTag;
+        if (sentTag == null && s.Tag != null && s.Tag != shown)
+        {
+            if (ReferenceEquals(_lastActor, s)) s.Tag = shown;
+            else
+            {
+                try { _core.NavigateToTag(s.Tag); }
+                catch (Exception e) { _log($"model: page {s.Number}: showing {s.Tag} failed: {e.GetType().Name}: {e.Message}"); }
+            }
+        }
+        _lastActor = s;
         s.Connection.Receive(json);
+        if (sentTag != null) s.Tag = sentTag;
         foreach (var other in _sessions)
             if (!ReferenceEquals(other, s)) other.Connection?.Flush();
         DropFallenBehind();
@@ -156,6 +188,24 @@ public sealed class CoreHost
         _applied++;
         _applyMs += ms;
         if (ms > _applyMaxMs) _applyMaxMs = ms;
+    }
+
+    /// <summary>The tag a page's NavigateToTag call names (PageRoot.cs), or
+    /// null for any other message.</summary>
+    static string NavigationTag(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var r = doc.RootElement;
+            return r.ValueKind == JsonValueKind.Object
+                && r.TryGetProperty("op", out var op) && op.ValueKind == JsonValueKind.String && op.GetString() == "invoke"
+                && r.TryGetProperty("command", out var c) && c.ValueKind == JsonValueKind.String && c.GetString() == "NavigateToTag"
+                && r.TryGetProperty("arg", out var a) && a.ValueKind == JsonValueKind.String
+                ? a.GetString()
+                : null;
+        }
+        catch (JsonException) { return null; }
     }
 
     internal void Detach(CoreSession s)
@@ -203,6 +253,9 @@ public sealed class CoreSession : IDisposable
     internal Connection Connection;
     internal bool Detached;
     internal long Messages, Chars;
+    // The tag of the page this page shows, as it last sent it with
+    // NavigateToTag or kept from the box's own move (CoreHost.Apply).
+    internal string Tag;
     volatile bool _fellBehind;
 
     internal CoreSession(CoreHost host, Func<string, bool> post, int number)

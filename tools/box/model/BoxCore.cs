@@ -130,6 +130,10 @@ namespace BoxModel
         public SettingsService Settings => _services._settingsService;
         public DeviceService Devices => _services._deviceService;
 
+        /// <summary>MainWindow's controller page, whose record events the
+        /// page's calls raise (PadPage.RecordEvents.cs).</summary>
+        public PadForge.Views.PadPage PadPageView => _services.PadPageView;
+
         /// <summary>MainWindow's constructor's part: the services and their
         /// wiring.</summary>
         public void Create() => _services.Create();

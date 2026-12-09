@@ -138,6 +138,39 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         // the stick on a DispatcherTimer and sets its center offsets.
         // No arg.
         Add(gw, typeof(StickConfigItem), "StartCalibration", (o, _, _) => ((StickConfigItem)o).StartCalibration());
+        // A click on a control in the picture, a let-go of the picked control
+        // while it records, and the listening line's Stop outside Map All:
+        // PadPage raises ControllerElementRecordRequested with the row's
+        // target (PadPage.xaml.cs 1696, 407 and 2113), and MainWindow's
+        // handler records for that row or cancels its recording
+        // (MainWindow.xaml.cs 2167-2255, in MainWindowServices). The handler
+        // reads the selected pad, as MainWindow's does. arg: the target name.
+        Add(gw, typeof(PadViewModel), "ControllerElementRecordRequested", (_, a, _) =>
+        {
+            if (a.ValueKind == JsonValueKind.String)
+                _core.PadPageView.RaiseControllerElementRecordRequested(a.GetString());
+        });
+        // A click on a cell of the mappings list: PadPage raises
+        // ListCellRecordRequested with the cell's row, the tag clicked or
+        // none, and the column's device (PadPage.xaml.cs 2151-2166), and
+        // MainWindow's handler records for the row from that device
+        // (MainWindow.xaml.cs 2264-2317). arg: { "Row": {"$ref": id}, "Tag":
+        // {"$ref": id} or null, "Device": a guid }.
+        Add(gw, typeof(PadViewModel), "ListCellRecordRequested", (_, a, ids) =>
+        {
+            if (a.ValueKind != JsonValueKind.Object || !a.TryGetProperty("Row", out var r)
+                || r.ValueKind != JsonValueKind.Object || !r.TryGetProperty("$ref", out var rr)
+                || ids.Find(rr.GetInt64()) is not MappingItem row) return;
+            var tag = a.TryGetProperty("Tag", out var t) && t.ValueKind == JsonValueKind.Object
+                && t.TryGetProperty("$ref", out var tr) ? ids.Find(tr.GetInt64()) as RowTag : null;
+            var device = a.TryGetProperty("Device", out var d) && d.ValueKind == JsonValueKind.String
+                && Guid.TryParse(d.GetString(), out var g) ? g : Guid.Empty;
+            _core.PadPageView.RaiseListCellRecordRequested(new PadForge.Views.PadPage.ListCellRecordArgs(row, tag, device));
+        });
+        // Map All's Stop, and the listening line's Stop while Map All runs:
+        // MapAllToggle_Click and ListeningStop_Click run padVm.StopMapAll()
+        // (PadPage.xaml.cs 4379 and 2108). No arg.
+        Add(gw, typeof(PadViewModel), "StopMapAll", (o, _, _) => ((PadViewModel)o).StopMapAll());
         ConfigureShell(gw);
         ConfigureHome(gw);
     }

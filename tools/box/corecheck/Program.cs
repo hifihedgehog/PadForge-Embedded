@@ -420,11 +420,13 @@ static class CoreCheck
         }
         Members("pad", typeof(PadViewModel), pad);
         Members("Live.Engine", typeof(DashboardViewModel), vm.Dashboard);
+        Members("Main.Settings", typeof(SettingsViewModel), vm.Settings);
 
         foreach (var (name, value) in new (string, object)[]
         {
             ("Devices", vm.Devices), ("Live.Engine", vm.Dashboard), ("Live.Slots", vm.Dashboard.SlotSummaries),
             ("Live.Devices", vm.Devices.Devices), ("NavControllerItems", vm.NavControllerItems),
+            ("Main.Settings", vm.Settings),
         })
             Console.WriteLine("GRAPH " + name + ": " + Line(Size(value)));
 
