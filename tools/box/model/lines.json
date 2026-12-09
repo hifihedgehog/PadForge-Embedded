@@ -1586,5 +1586,94 @@
     },
     "prefix": "using System;\nusing System.Collections.Generic;\nusing PadForge.Common.Input;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
     "suffix": "}"
+  },
+  {
+    "name": "DeviceTransport.cs",
+    "source": "PadForge.App/Common/DeviceTransport.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 58
+      },
+      {
+        "text": "                // The box reads a hidraw node's own bus, as hidapi's Linux backend\n                // does (shims/BoundaryHidWrite.cs). Any other path takes the text\n                // tests below.\n                if (Input.BoundaryHidWrite.BusOf(devicePath) is int bus) return bus == Input.BoundaryHidWrite.BUS_BLUETOOTH;"
+      },
+      {
+        "first": 59,
+        "last": 264
+      }
+    ],
+    "check": {
+      "5": "namespace PadForge.Common",
+      "31": "internal static bool IsBluetooth(string devicePath, ushort vendorId, ushort productId)",
+      "57": "if (!string.IsNullOrEmpty(devicePath))",
+      "58": "{",
+      "63": "if (devicePath.IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0)",
+      "99": "return false;",
+      "264": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "AudioPassthroughService.cs",
+    "source": "PadForge.App/Common/Input/AudioPassthroughService.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 78
+      },
+      {
+        "text": "                // The box reads a hidraw node's own bus (shims/BoundaryHidWrite.cs).\n                ? (BoundaryHidWrite.BusOf(ud.DevicePath) is int bus ? bus == BoundaryHidWrite.BUS_BLUETOOTH\n                    : (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0)"
+      },
+      {
+        "first": 80,
+        "last": 88
+      },
+      {
+        "text": "                // The box reads a hidraw node's own bus (shims/BoundaryHidWrite.cs).\n                : (BoundaryHidWrite.BusOf(ud.DevicePath) is int bus ? bus == BoundaryHidWrite.BUS_BLUETOOTH\n                    : (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0);"
+      },
+      {
+        "first": 90,
+        "last": 5865
+      }
+    ],
+    "check": {
+      "77": "internal static bool? Ds4LinkToShare(Engine.Data.UserDevice ud)",
+      "79": "? (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0",
+      "80": ": null;",
+      "86": "internal static bool Ds4LinkIsBluetooth(Engine.Data.UserDevice ud)",
+      "88": "? peer.OwnerOnBluetooth == true",
+      "89": ": (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;",
+      "5865": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "AudioPassthroughService.Ds4Bluetooth.cs",
+    "source": "PadForge.App/Common/Input/AudioPassthroughService.Ds4Bluetooth.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 150
+      },
+      {
+        "text": "               // The box reads a hidraw node's own bus (shims/BoundaryHidWrite.cs).\n               && (BoundaryHidWrite.BusOf(path) is int bus ? bus == BoundaryHidWrite.BUS_BLUETOOTH\n                   : (path ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0);"
+      },
+      {
+        "first": 152,
+        "last": 637
+      }
+    ],
+    "check": {
+      "6": "namespace PadForge.Common.Input",
+      "149": "internal static bool IsBluetoothDs4(ushort vendorId, ushort productId, string path)",
+      "150": "=> vendorId == SonyVid && productId is 0x05C4 or 0x09CC",
+      "151": "&& (path ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;",
+      "637": "}"
+    },
+    "prefix": "",
+    "suffix": ""
   }
 ]
