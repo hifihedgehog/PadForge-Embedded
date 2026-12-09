@@ -1387,5 +1387,194 @@
     },
     "prefix": "",
     "suffix": ""
+  },
+  {
+    "name": "PadPage.SourcePickers.cs",
+    "source": "PadForge.App/Views/PadPage.xaml.cs",
+    "parts": [
+      {
+        "first": 76,
+        "last": 76
+      },
+      {
+        "text": "\n        /// <summary>The pad the page shows, taken as OnDataContextChanged\n        /// takes it. The box's pad page gets its DataContext once, when it\n        /// is made (SelectedDeviceCaps.cs, ForDeviceFacts).</summary>\n        internal void TakeCurrentPadVm()\n        {"
+      },
+      {
+        "first": 716,
+        "last": 716
+      },
+      {
+        "text": "        }\n\n        /// <summary>DeviceAxisPicker_DropDownOpened (6469-6512) for a step's\n        /// Device picker, which the page calls on the picker's Loaded and\n        /// DropDownOpened, as the markup does (PadPage.xaml 14630-14631). The\n        /// action's SourcePickers holds what the picker held, the\n        /// ItemsSource and Tag the handler sets (SourcePickers.cs), so the\n        /// action comes in the sender's place (6474-6476).</summary>\n        internal void DeviceAxisPicker_DropDownOpened(MacroAction action)\n        {\n            HookDeviceAxisPickerRefresh(action, axisPicker: false);"
+      },
+      {
+        "first": 6477,
+        "last": 6483
+      },
+      {
+        "text": "            using var keep = new PickerSelectionGuard(action);"
+      },
+      {
+        "first": 6485,
+        "last": 6510
+      },
+      {
+        "text": "            action.SourcePickers.Devices = devices;"
+      },
+      {
+        "first": 6512,
+        "last": 6512
+      },
+      {
+        "text": "\n        /// <summary>DeviceAxisIndexPicker_DropDownOpened (6514-6551) for a\n        /// step's Axis picker (PadPage.xaml 14640-14641), with the action in\n        /// the sender's place (6520-6525).</summary>\n        internal void DeviceAxisIndexPicker_DropDownOpened(MacroAction action)\n        {\n            HookDeviceAxisPickerRefresh(action, axisPicker: true);\n            using var keep = new PickerSelectionGuard(action);\n            if (action == null)\n                return;"
+      },
+      {
+        "first": 6526,
+        "last": 6528
+      },
+      {
+        "text": "                action.SourcePickers.Axes = null;"
+      },
+      {
+        "first": 6530,
+        "last": 6539
+      },
+      {
+        "text": "                action.SourcePickers.Axes = null;"
+      },
+      {
+        "first": 6541,
+        "last": 6549
+      },
+      {
+        "text": "            action.SourcePickers.Axes = axes;"
+      },
+      {
+        "first": 6551,
+        "last": 6568
+      },
+      {
+        "text": "            public PickerSelectionGuard(MacroAction action)\n            {\n                _action = action;"
+      },
+      {
+        "first": 6572,
+        "last": 6600
+      },
+      {
+        "text": "        private void HookDeviceAxisPickerRefresh(MacroAction action, bool axisPicker)\n        {\n            // 6603-6604: one hook for each picker, kept in the picker's Tag.\n            var pickers = action?.SourcePickers;\n            if (pickers == null) return;\n            if ((axisPicker ? pickers.AxisTag : pickers.DeviceTag) is DeviceAxisPickerHook) return;\n            var hook = new DeviceAxisPickerHook(this, action, axisPicker);\n            if (axisPicker) pickers.AxisTag = hook;\n            else pickers.DeviceTag = hook;\n        }"
+      },
+      {
+        "first": 6606,
+        "last": 6609
+      },
+      {
+        "text": "            private readonly MacroSourcePickers _pickers;"
+      },
+      {
+        "first": 6611,
+        "last": 6613
+      },
+      {
+        "text": "            public DeviceAxisPickerHook(PadPage page, MacroAction action, bool axisPicker)\n            {\n                _page = page;\n                _pickers = action.SourcePickers;\n                _axisPicker = axisPicker;\n                // 6619-6621: the picker's DataContextChanged, Loaded and\n                // Unloaded. A picker on the page stands for one action for\n                // its life, its Loaded is the page's call itself, and the\n                // page tells the box of no Unloaded, so the hook stays\n                // attached for the action's life.\n                Attach(action);\n            }"
+      },
+      {
+        "first": 6624,
+        "last": 6642
+      },
+      {
+        "text": "                    || (e.PropertyName == nameof(MacroAction.SourceDeviceAxisIndex) && (_axisPicker ? _pickers.Axes : _pickers.Devices) == null))"
+      },
+      {
+        "first": 6644,
+        "last": 6658
+      },
+      {
+        "text": "                    var action = _action;"
+      },
+      {
+        "first": 6660,
+        "last": 6662
+      },
+      {
+        "text": "                    if (_axisPicker) _page.DeviceAxisIndexPicker_DropDownOpened(action);\n                    else _page.DeviceAxisPicker_DropDownOpened(action);"
+      },
+      {
+        "first": 6665,
+        "last": 6669
+      },
+      {
+        "text": "                        // 6670-6673: the picker sets its SelectedValue again\n                        // once its items exist. The page's picker picks the\n                        // action's value each time its list comes."
+      },
+      {
+        "first": 6674,
+        "last": 6678
+      },
+      {
+        "text": "    }\n"
+      },
+      {
+        "first": 7034,
+        "last": 7045
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "76": "private PadViewModel _currentPadVm;",
+      "716": "_currentPadVm = DataContext as PadViewModel;",
+      "6472": "private void DeviceAxisPicker_DropDownOpened(object sender, EventArgs e)",
+      "6474": "if (sender is not ComboBox cb)",
+      "6476": "HookDeviceAxisPickerRefresh(cb, axisPicker: false);",
+      "6477": "// Capture before the list is replaced, restore after. Swapping",
+      "6483": "// this way; the markup-wired paths did not.",
+      "6484": "using var keep = new PickerSelectionGuard(cb);",
+      "6485": "if (_currentPadVm == null)",
+      "6511": "cb.ItemsSource = devices;",
+      "6512": "        }",
+      "6518": "private void DeviceAxisIndexPicker_DropDownOpened(object sender, EventArgs e)",
+      "6522": "HookDeviceAxisPickerRefresh(cb, axisPicker: true);",
+      "6523": "using var keep = new PickerSelectionGuard(cb);",
+      "6524": "if (cb.DataContext is not MacroAction action)",
+      "6527": "if (action.SourceDeviceGuid == Guid.Empty)",
+      "6529": "cb.ItemsSource = null;",
+      "6530": "return;",
+      "6538": "if (ud?.DeviceObjects == null)",
+      "6540": "cb.ItemsSource = null;",
+      "6541": "return;",
+      "6548": "axes.Add(new AxisPickerItem(obj.InputIndex, Common.MappingDisplayResolver.LocalizeObjectName(obj.Name)));",
+      "6550": "cb.ItemsSource = axes;",
+      "6551": "        }",
+      "6563": "private readonly struct PickerSelectionGuard : IDisposable",
+      "6569": "public PickerSelectionGuard(ComboBox cb)",
+      "6571": "_action = cb?.DataContext as MacroAction;",
+      "6572": "_guid = _action?.SourceDeviceGuid ?? Guid.Empty;",
+      "6582": "        }",
+      "6600": "/// </summary>",
+      "6601": "private void HookDeviceAxisPickerRefresh(ComboBox cb, bool axisPicker)",
+      "6605": "        }",
+      "6607": "private sealed class DeviceAxisPickerHook",
+      "6609": "private readonly PadPage _page;",
+      "6610": "private readonly ComboBox _cb;",
+      "6611": "private readonly bool _axisPicker;",
+      "6612": "private MacroAction _action;",
+      "6614": "public DeviceAxisPickerHook(PadPage page, ComboBox cb, bool axisPicker)",
+      "6623": "            }",
+      "6625": "private void Attach(MacroAction action)",
+      "6642": "if (e.PropertyName == nameof(MacroAction.SourceDeviceGuid)",
+      "6643": "&& _cb.ItemsSource == null))",
+      "6644": "Repopulate();",
+      "6659": "var action = _cb.DataContext as MacroAction ?? _action;",
+      "6660": "Guid savedGuid = action?.SourceDeviceGuid ?? Guid.Empty;",
+      "6663": "if (_axisPicker) _page.DeviceAxisIndexPicker_DropDownOpened(_cb, EventArgs.Empty);",
+      "6664": "else _page.DeviceAxisPicker_DropDownOpened(_cb, EventArgs.Empty);",
+      "6669": "if (action.SourceDeviceAxisIndex != savedIndex) action.SourceDeviceAxisIndex = savedIndex;",
+      "6670": "// Re-assert the selection now that items exist: a",
+      "6673": "_cb.SelectedValue = _axisPicker ? savedIndex : (object)savedGuid;",
+      "6674": "}",
+      "6678": "        }",
+      "7034": "/// <summary>Lightweight wrapper for device axis combo items with localized display name.</summary>",
+      "7035": "internal class AxisPickerItem",
+      "7045": "    }"
+    },
+    "prefix": "using System;\nusing System.Collections.Generic;\nusing PadForge.Common.Input;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
+    "suffix": "}"
   }
 ]
