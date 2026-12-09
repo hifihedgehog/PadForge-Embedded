@@ -152,6 +152,9 @@ namespace PadForge.Views
         internal static PadPage ForDeviceFacts(PadViewModel vm)
         {
             var page = new PadPage { DataContext = vm };
+            // OnDataContextChanged's take of the pad (716), which the macro
+            // steps' source pickers read (PadPage.SourcePickers.cs).
+            page.TakeCurrentPadVm();
             // OnDataContextChanged (716-729): the pad's changes and its device
             // list.
             vm.PropertyChanged += page.OnPadVmPropertyChangedForDeviceFacts;

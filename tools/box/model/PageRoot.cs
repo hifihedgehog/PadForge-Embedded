@@ -39,6 +39,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>Home's card moves and the About page's version (PageRoot.Home.cs).</summary>
     partial void ConfigureHome(GraphWriter gw);
 
+    /// <summary>The macro editor's calls (PageRoot.Macros.cs).</summary>
+    partial void ConfigureMacros(GraphWriter gw);
+
     /// <summary>What a pad needs once the sidebar lists it: the device facts
     /// its page reads (SelectedDeviceCaps).</summary>
     partial void Wire(PadViewModel pad);
@@ -173,6 +176,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         Add(gw, typeof(PadViewModel), "StopMapAll", (o, _, _) => ((PadViewModel)o).StopMapAll());
         ConfigureShell(gw);
         ConfigureHome(gw);
+        ConfigureMacros(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)
