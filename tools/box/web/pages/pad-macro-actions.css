@@ -130,6 +130,10 @@
 /* The hint (14712-14714): 4 under the picker, 202 in. */
 .macro-actions-note.macro-actions-key-hint { margin: 4px 0 0 202px; }
 
+/* The pressure turbo hint (14659-14661): 6 under it, at the part's start.
+   The part's StackPanel (14593) has no margin of its own. */
+.macro-actions-note.macro-actions-turbo-hint { margin-bottom: 6px; }
+
 /* A part's note (14296-14298, 14384-14386 and the others): 12, wrapped,
    in the secondary text. */
 .macro-actions-note {

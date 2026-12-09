@@ -29,9 +29,11 @@
     // 5126-5130), IntervalMs to 10 through 1000 (5861-5869) and DurationMs
     // to 0 or more (4110-4118). A gate names rows that show only once an
     // earlier row of the type is written: they must be hidden before it
-    // and after its reset, and the kit must refuse the hidden reset. A
-    // part whose controls write other members than they show runs its own
-    // steps (run).
+    // and after its reset, and the kit must refuse the hidden reset. A row
+    // that opens others does the same for them alone, at its own write and
+    // its own reset. A pick row is a ComboBox over a list the box sends,
+    // found by the words of the list's item. A part whose controls write
+    // other members than they show runs its own steps (run).
     var TYPES = [
         {
             type: "DisconnectController", flag: "IsDisconnectControllerType", rows: [
@@ -67,13 +69,25 @@
         },
         // A toggle latch shows Pulse While Latched (IsPulseCapableType), and
         // the pulse brings the Interval rows (IsRepeatIntervalType,
-        // MacroItem.cs 3403-3407 and 5965).
+        // MacroItem.cs 3403-3407 and 5965). Pressure-Scaled Rate then brings
+        // the pressure turbo rows (ShowsPressureTurboRows, 6014 and 6085).
+        // The setters clamp SlowIntervalMs to 10 through 2000 (6030),
+        // PressureStartPercent to 0 through 99 (6056) and PressureEndPercent
+        // to 1 through 100 (6068), and the three Reset commands put back 500,
+        // 0 and 100 (6074, 6079 and 6107).
         {
             type: "ToggleVcButton", flag: "IsPulseCapableType",
-            gate: { pf: [14574, 14587], refuse: 14576, by: "Pulse While Latched" }, rows: [
+            gate: { pf: [14574, 14587, 14596, 14602, 14614, 14620], refuse: 14576, by: "Pulse While Latched" }, rows: [
                 { prop: "PulseWhileLatched", pf: 14563, kind: "switch", value: true, reset: 14565, def: false },
                 { prop: "IntervalMs", pf: 14574, kind: "text", typed: "5", value: 10, shows: "10", reset: 14576, def: 100, defShows: "100" },
-                { prop: "PressureScaledRate", pf: 14587, kind: "switch", value: true, reset: 14589, def: false }
+                {
+                    prop: "PressureScaledRate", pf: 14587, kind: "switch", value: true, reset: 14589, def: false,
+                    opens: { pf: [14596, 14602, 14614, 14620], refuse: 14598, what: "the pressure turbo rows", part: ".macro-actions-turbo" }
+                },
+                { prop: "SlowIntervalMs", pf: 14596, kind: "text", typed: "5000", value: 2000, shows: "2000", reset: 14598, def: 500, defShows: "500" },
+                { prop: "TurboRateCurve", pf: 14602, kind: "pick", list: "TurboRateCurveOptions", value: "ExtraWide", reset: 14607, def: "Linear" },
+                { prop: "PressureStartPercent", pf: 14614, kind: "text", typed: "150", value: 99, shows: "99", reset: 14616, def: 0, defShows: "0" },
+                { prop: "PressureEndPercent", pf: 14620, kind: "text", typed: "0", value: 1, shows: "1", reset: 14622, def: 100, defShows: "100" }
             ]
         },
         { type: "ButtonPress", flag: "IsAnyVcButtonType", run: buttonGrid },
@@ -103,7 +117,7 @@
 
     // The value a control shows for its member.
     function controlShows(row, node) {
-        if (row.kind === "combo") return B.comboShows(node);
+        if (row.kind === "combo" || row.kind === "pick") return B.comboShows(node);
         if (row.kind === "switch") return node.querySelector("input").checked;
         return node.value;
     }
@@ -113,16 +127,36 @@
         return null;
     }
 
+    // The words a pick row shows for a value: the Display of the item of
+    // the list the box sends whose Value it is (GyroLabeledOption,
+    // PadViewModel.cs 24-49).
+    function listWords(row, value) {
+        var item = list(M.byId(action.$id)[row.list]).filter(function (o) { return o && o.Value === value; })[0];
+        if (!item) throw new Error(row.list + " holds no " + text(value));
+        return item.Display;
+    }
+
+    // The words a row's control shows for a value.
+    function showsFor(row, node, value, typed) {
+        if (row.kind === "combo") return wordsOf(node, value);
+        if (row.kind === "pick") return listWords(row, value);
+        if (row.kind === "switch") return value;
+        return typed;
+    }
+
     async function drive(row) {
         var what = row.prop + "'s control (" + row.pf + ")";
         // A part is built when its flag comes on (pages/pad-macro-actions.js,
         // buildFields), and its ComboBoxes take the shared look as it goes in.
         var node = row.pf ? await B.waitFor(function () {
             var n = pf(fields, row.pf);
-            return n && (row.kind !== "combo" || n.boxCombo) && n;
+            return n && (row.kind !== "combo" && row.kind !== "pick" || n.boxCombo) && n;
         }, 4000, what) : null;
         if (row.kind === "combo") {
             await B.comboPick(node, function (o) { return o.value === String(row.value); }, what);
+        } else if (row.kind === "pick") {
+            var words = listWords(row, row.value);
+            await B.comboPick(node, function (o) { return o.textContent === words; }, what);
         } else if (row.kind === "live") {
             await B.typeLive(node, row.value, what);
         } else if (row.kind === "text") {
@@ -134,7 +168,7 @@
         }
         await waitValue(action, row.prop, row.value, row.prop);
         if (!node) return;
-        var want = row.kind === "combo" ? wordsOf(node, row.value) : row.kind === "switch" ? row.value : row.shows;
+        var want = showsFor(row, node, row.value, row.shows);
         await B.waitFor(function () { return controlShows(row, node) === want; }, 4000,
             what + " to show " + text(want));
     }
@@ -147,9 +181,40 @@
         await waitValue(action, row.prop, row.def, row.prop);
         if (!row.pf) return;
         var node = pf(fields, row.pf);
-        var want = row.kind === "combo" ? wordsOf(node, row.def) : row.kind === "switch" ? row.def : row.defShows;
+        var want = showsFor(row, node, row.def, row.defShows);
         await B.waitFor(function () { return controlShows(row, node) === want; }, 4000,
             row.prop + "'s control to show " + text(want) + " after its reset");
+    }
+
+    // The rows a switch opens: hidden before it is on, shown once it is
+    // with the note of their part under them, and hidden again after its
+    // reset, when the kit must refuse a click on one of their resets.
+    function opensHidden(row, when) {
+        row.opens.pf.forEach(function (line) {
+            if (shown(pf(fields, line))) throw new Error("the row of " + line + " shows " + when);
+        });
+    }
+
+    async function opensShow(row) {
+        var o = row.opens, t0 = performance.now();
+        await B.waitFor(function () {
+            return o.pf.every(function (line) { return shown(pf(fields, line)); });
+        }, 4000, o.what + " to show with " + row.prop + " on");
+        var ms = Math.round(performance.now() - t0);
+        if (!shown(fields.querySelector(o.part + " .macro-actions-note"))) throw new Error("the note under " + o.what + " does not show");
+        out.notes.push(o.what + " (" + o.pf.join(", ") + ") were hidden before " + row.prop + " was on, and showed with their note "
+            + ms + " ms after its control showed it");
+    }
+
+    async function opensHide(row) {
+        var o = row.opens;
+        await B.waitFor(function () {
+            return o.pf.every(function (line) { return !shown(pf(fields, line)); });
+        }, 4000, o.what + " to hide after " + row.prop + "'s reset");
+        var barred = false;
+        try { B.reachable(pf(fields, o.refuse), "the hidden reset (" + o.refuse + ")", { noScroll: true }); } catch (e) { barred = true; }
+        if (!barred) throw new Error("the kit would click the hidden reset (" + o.refuse + ")");
+        out.notes.push(o.what + " hid after " + row.prop + "'s reset, and the kit refuses a click on the hidden reset (" + o.refuse + ")");
     }
 
     // The device row against IsDisconnectSpecificDevice, which PadForge
@@ -393,7 +458,12 @@
             }
             var heard = t.type === "DisconnectController" ? await B.listen(action.$id, WATCH) : null;
             var tapped = t.type === "DisconnectController" ? B.tap(action.$id, WATCH) : null;
-            for (var ri = 0; ri < t.rows.length; ri++) await drive(t.rows[ri]);
+            for (var ri = 0; ri < t.rows.length; ri++) {
+                var r = t.rows[ri];
+                if (r.opens) opensHidden(r, "before " + r.prop + " is on");
+                await drive(r);
+                if (r.opens) await opensShow(r);
+            }
             if (t.type === "DisconnectController") {
                 // The device row shows while the target is one device
                 // (PadPage.xaml 14288, IsDisconnectSpecificDevice).
@@ -401,21 +471,6 @@
                 frames(tapped.stop(), heard.stop(), "the target set to Specific Device and the made-up device saved");
             }
             if (t.gate) out.notes.push(t.type + ": the rows of " + t.gate.pf.join(" and ") + " were hidden before " + t.gate.by + " was on, and took their writes once it was");
-            if (t.type === "ToggleVcButton") {
-                // ShowsPressureTurboRows (MacroItem.cs 6085) shows
-                // StepFieldsPressureTurboRows (PadPage.xaml 14592-14666),
-                // which the page does not draw yet. The PressureScaledRate
-                // setter raises it after the member itself (6012-6015), and
-                // the page can get it some milliseconds after the switch
-                // shows the member, so the read waits for it.
-                var t1 = performance.now(), turbo = true;
-                try {
-                    await B.waitFor(function () { return M.byId(action.$id).ShowsPressureTurboRows === true; }, 2000, "ShowsPressureTurboRows");
-                } catch (e) { turbo = false; }
-                out.notes.push(t.type + ": with Pressure-Scaled Rate on, " + (turbo
-                    ? "the page held ShowsPressureTurboRows true " + Math.round(performance.now() - t1) + " ms after the switch showed it, and draws no part for it"
-                    : "the page did not hold ShowsPressureTurboRows true within 2 s"));
-            }
             if (t.caveat) {
                 var cpart = pf(fields, t.caveat).closest(".macro-actions-part");
                 if (!shown(cpart && cpart.querySelector(".macro-actions-note"))) throw new Error(t.type + "'s caveat does not show");
@@ -443,7 +498,10 @@
             // clicked before the target's.
             heard = t.type === "DisconnectController" ? await B.listen(action.$id, WATCH) : null;
             tapped = t.type === "DisconnectController" ? B.tap(action.$id, WATCH) : null;
-            for (var rj = t.rows.length - 1; rj >= 0; rj--) await reset(t.rows[rj]);
+            for (var rj = t.rows.length - 1; rj >= 0; rj--) {
+                await reset(t.rows[rj]);
+                if (t.rows[rj].opens) await opensHide(t.rows[rj]);
+            }
             if (t.type === "DisconnectController") {
                 await rowFollows(false, "Triggering Device");
                 frames(tapped.stop(), heard.stop(), "the device's reset, then the target's");

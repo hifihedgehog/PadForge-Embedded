@@ -47,6 +47,9 @@
         MacroAction_TextBlock_Delay: "Delay Between Letters", // 1569
         MacroAction_TextBlock_Delay_Tooltip: "Milliseconds between typed characters, up to 1000. 0 types the whole text at once.", // 1570
         Macro_Reset_Interval: "Reset Interval", // 2359
+        Macro_Reset_SlowInterval: "Reset Slow Interval", // 2360
+        Macro_Reset_RampStart: "Reset Ramp Start", // 2363
+        Macro_Reset_RampEnd: "Reset Ramp End", // 2364
         Macro_Do_Header: "Do", // 2636
         Macro_AddAction: "Add Action", // 2637
         Macro_ActionType: "Type", // 2638
@@ -72,7 +75,15 @@
         MacroAction_GyroRecenter_Tooltip: "Zeroes the pad’s accumulated gyro aim references on press. Smoothing history clears, the Motion Lean neutral re-captures, the gravity estimate re-seeds from the controller’s current pose, and the turn the Motion Pitch, Yaw, and Roll rows built is undone.", // 5198
         MacroAction_CenterMouseSteering_Tooltip: "Puts the wheel of every Mouse Travel input on this virtual controller back at center.", // 5200
         Macro_PressureScaledRate: "Pressure-Scaled Rate", // 5504
-        Macro_PressureScaledRate_Tooltip: "The repeat rate follows how hard the selected analog source is pressed. A light press repeats at the Slow Interval, a full press at the Interval above, and everything between blends smoothly." // 5505
+        Macro_PressureScaledRate_Tooltip: "The repeat rate follows how hard the selected analog source is pressed. A light press repeats at the Slow Interval, a full press at the Interval above, and everything between blends smoothly.", // 5505
+        Macro_SlowInterval_Label: "Slow Interval", // 5506
+        Macro_SlowInterval_Tooltip: "Repeat period at the lightest press. The Interval row above is the full-press period.", // 5507
+        Macro_TurboRateCurve_Label: "Rate Curve", // 5508
+        Macro_PressureTurboHint: "Pick the analog source the rate follows: a trigger, a DualShock 3 pressure axis (Axis 6-15), or the stick this macro triggers on. When the source is the trigger’s own axis, the pressure follows the trigger’s direction, so a stick reads 0 at center and 1 at full push either way.", // 5509
+        Macro_PressureStart_Label: "Ramp Start", // 5511
+        Macro_PressureStart_Tooltip: "Pressure where the ramp begins. Below this, the rate stays at the Slow Interval.", // 5512
+        Macro_PressureEnd_Label: "Ramp End", // 5513
+        Macro_PressureEnd_Tooltip: "Pressure where the ramp tops out. At and above this, the rate is the full-press Interval." // 5514
     };
 
     // Plumbing
@@ -499,6 +510,56 @@
                     SW.Macro_PressureScaledRate_Tooltip), 14587));
                 row.appendChild(settingReset(src, a, "PressureScaledRate", SW.Macro_PressureScaledRate, 14589));
                 return row;
+            }
+        },
+        // StepFieldsPressureTurboRows (14592-14663), shown while the repeat
+        // rate follows a pressure (ShowsPressureTurboRows, MacroItem.cs
+        // 6085): the slow interval in ms, the rate curve, the ramp's start
+        // and end in percent, and the hint. Each box writes when it loses the
+        // focus. The setters hold the slow interval to 10 through 2000, the
+        // start to 0 through 99 and the end to 1 through 100 (6025-6069), and
+        // the three ResetButtons run the action's own commands (6071-6079
+        // and 6102-6107). The Device and Axis rows (14624-14658) wait for the
+        // box to send their lists, which PadForge's code-behind fills
+        // (PadPage.xaml.cs 6472-6551).
+        {
+            flag: "ShowsPressureTurboRows",
+            members: ["SlowIntervalMs", "TurboRateCurveOptions", "TurboRateCurve", "PressureStartPercent", "PressureEndPercent"],
+            build: function (src, a) {
+                var part = K.stack("macro-actions-turbo");
+                var slow = el("div", "row-option-line", null, part);
+                slow.appendChild(label(SW.Macro_SlowInterval_Label, SW.Macro_SlowInterval_Tooltip));
+                slow.appendChild(tag(K.valueEdit(src, a, "SlowIntervalMs", {
+                    int: true, cls: "macros-field", label: SW.Macro_SlowInterval_Label
+                }), 14596));
+                slow.appendChild(K.unit(SW.Common_Ms));
+                slow.appendChild(commandReset(src, a, "ResetSlowIntervalMsCommand", SW.Macro_Reset_SlowInterval, 14598));
+                // The curve (14602-14606): the options by Display, writing
+                // Value, 150 wide at the least.
+                var curve = el("div", "row-option-line", null, part);
+                curve.appendChild(label(SW.Macro_TurboRateCurve_Label));
+                curve.appendChild(tag(picker(src, a, "TurboRateCurve", {
+                    items: function () { return a.TurboRateCurveOptions; },
+                    minWidth: 150, label: SW.Macro_TurboRateCurve_Label,
+                    watch: [a, "TurboRateCurveOptions"]
+                }), 14602));
+                curve.appendChild(settingReset(src, a, "TurboRateCurve", SW.Macro_TurboRateCurve_Label, 14607));
+                var start = el("div", "row-option-line", null, part);
+                start.appendChild(label(SW.Macro_PressureStart_Label, SW.Macro_PressureStart_Tooltip));
+                start.appendChild(tag(K.valueEdit(src, a, "PressureStartPercent", {
+                    int: true, cls: "macros-field", label: SW.Macro_PressureStart_Label
+                }), 14614));
+                start.appendChild(K.unit("%"));
+                start.appendChild(commandReset(src, a, "ResetPressureStartCommand", SW.Macro_Reset_RampStart, 14616));
+                var end = el("div", "row-option-line", null, part);
+                end.appendChild(label(SW.Macro_PressureEnd_Label, SW.Macro_PressureEnd_Tooltip));
+                end.appendChild(tag(K.valueEdit(src, a, "PressureEndPercent", {
+                    int: true, cls: "macros-field", label: SW.Macro_PressureEnd_Label
+                }), 14620));
+                end.appendChild(K.unit("%"));
+                end.appendChild(commandReset(src, a, "ResetPressureEndCommand", SW.Macro_Reset_RampEnd, 14622));
+                part.appendChild(note(SW.Macro_PressureTurboHint, "macro-actions-turbo-hint"));
+                return part;
             }
         },
         // StepFieldsAnyVcButton (14667-14688), 6 under it: Buttons, its
