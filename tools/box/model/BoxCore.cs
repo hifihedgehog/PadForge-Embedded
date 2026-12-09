@@ -208,6 +208,9 @@ namespace BoxModel
         static IntPtr Resolve(string library, Assembly asker)
         {
             if (library == "SDL3") return NativeLibrary.Load(s_sdl);
+            // Linux's own C library, which the box's shims call
+            // (shims/BoundaryHidWrite.cs). .NET's loader finds it.
+            if (library == "libc") return IntPtr.Zero;
             if (s_winshim != null && (asker == typeof(MainViewModel).Assembly || asker == typeof(SdlDiagLog).Assembly)
                 && Array.Exists(s_standIns, n => n.Equals(library, StringComparison.OrdinalIgnoreCase)))
                 return NativeLibrary.Load(s_winshim);

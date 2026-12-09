@@ -430,7 +430,6 @@ PadForge.App/Common/Input/Peripherals/TouchSenseChannel.cs
 PadForge.App/Common/Input/Peripherals/TouchSenseMouseDevice.cs
 PadForge.App/Common/Input/Peripherals/WindowsLightingState.cs
 PadForge.App/Common/Input/Peripherals/WootingRgbSdkRoute.cs
-PadForge.App/Common/Input/PlayStationEffectWriter.cs
 PadForge.App/Common/Input/PlayerIdentityDefaults.cs
 PadForge.App/Common/Input/PollSchedule.cs
 PadForge.App/Common/Input/PollingRates.cs

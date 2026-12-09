@@ -1336,5 +1336,43 @@
     },
     "prefix": "",
     "suffix": "    }\n}"
+  },
+  {
+    "name": "PlayStationEffectWriter.cs",
+    "source": "PadForge.App/Common/Input/PlayStationEffectWriter.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 31
+      },
+      {
+        "text": "        // 32-95: the kernel32 constants and imports, which only WriteReport and\n        // WriteOnHandle use. The box writes through BoundaryHidWrite instead\n        // (shims/BoundaryHidWrite.cs)."
+      },
+      {
+        "first": 96,
+        "last": 335
+      },
+      {
+        "text": "        /// <summary>The report's write itself, past the test host's guard in\n        /// <see cref=\"WriteRaw\"/>. In place of 336-411, which write it with\n        /// kernel32's CreateFileW and WriteFile, the box writes it to the pad's\n        /// hidraw node (shims/BoundaryHidWrite.cs).</summary>\n        private static bool WriteReport(string devicePath, byte[] buf) => BoundaryHidWrite.Write(devicePath, buf);"
+      },
+      {
+        "first": 412,
+        "last": 413
+      }
+    ],
+    "check": {
+      "6": "namespace PadForge.Common.Input",
+      "30": "internal static class PlayStationEffectWriter",
+      "43": "private static extern IntPtr CreateFileW(",
+      "95": "private static extern bool CloseHandle(IntPtr hObject);",
+      "327": "private static bool WriteRaw(string devicePath, byte[] buf)",
+      "332": "try { return WriteReport(devicePath, buf); }",
+      "338": "private static bool WriteReport(string devicePath, byte[] buf)",
+      "374": "private static bool WriteOnHandle(IntPtr handle, IntPtr ev, byte[] buf)",
+      "412": "    }",
+      "413": "}"
+    },
+    "prefix": "",
+    "suffix": ""
   }
 ]
