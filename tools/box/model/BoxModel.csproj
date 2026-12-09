@@ -51,11 +51,12 @@
   <!-- The tables PadForge's services read at startup, under the names
        PadForge.App.csproj lines 96, 205 and 210 give them
        (LanguageCatalog.cs 75, ControllerDatabaseUse.cs 36,
-       ControllerDatabaseBaseline.cs 41). The starter themes (line 264) stay
-       off the box: they are named after film and game franchises. -->
+       ControllerDatabaseBaseline.cs 41), and the starter themes under the
+       name line 264 gives them (ThemeManager.cs 31 and 124-131). -->
   <ItemGroup Condition="'$(PadForgeRoot)' != ''">
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Resources/Strings/Languages.tsv" LogicalName="PadForge.Languages.tsv" WithCulture="false" />
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/gamecontrollerdb_padforge.txt" LogicalName="PadForge.gamecontrollerdb_padforge.txt" WithCulture="false" />
+    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Resources/Themes/*.pftheme" LogicalName="PadForge.Themes.%(Filename)%(Extension)" />
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/gamecontrollerdb_baseline.txt" LogicalName="PadForge.gamecontrollerdb_baseline.txt" WithCulture="false" />
   </ItemGroup>
   <!-- Search builds its index from the pages' markup and its catalog from

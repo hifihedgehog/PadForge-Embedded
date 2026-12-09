@@ -729,3 +729,4 @@ PadForge.App/Services/DriverStatusLane.cs
 # PadForge.App.csproj 363 links the version file, which BuildIdentity reads
 # (UpdateService.cs 40-41), with the generated assembly info off (16).
 SharedVersion.cs
+PadForge.App/Services/SensaHapticsService.cs

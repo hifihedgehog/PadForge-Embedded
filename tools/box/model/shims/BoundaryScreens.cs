@@ -168,20 +168,6 @@ namespace PadForge
     }
 }
 
-namespace PadForge.Models3D
-{
-    /// <summary>ControllerModelBase.cs is Handheld Companion's (CC BY-NC-SA 4.0)
-    /// with PadForge's changes, and is not on the box. HasExtraControls
-    /// (lines 609-624) is PadForge's own rule inside it and stays held with
-    /// the file. False gives every preset the still
-    /// marks without the extra controls (StagePictures.cs 170-175), which the
-    /// page does not read.</summary>
-    public abstract class ControllerModelBase
-    {
-        internal static bool HasExtraControls(string family, string profileId) => false;
-    }
-}
-
 namespace PadForge.SteamWorkshop.Local
 {
     /// <summary>LocalWorkshopConfigStore.cs reads Steam's own files through

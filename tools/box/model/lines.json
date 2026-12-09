@@ -24,6 +24,19 @@
     "suffix": "    }\n}"
   },
   {
+    "name": "ControllerModelBase.HasExtraControls.cs",
+    "source": "PadForge.App/Models3D/ControllerModelBase.cs",
+    "first": 609,
+    "last": 624,
+    "check": {
+      "18": "namespace PadForge.Models3D",
+      "615": "internal static bool HasExtraControls(string family, string profileId) => family switch",
+      "624": "};"
+    },
+    "prefix": "namespace PadForge.Models3D\n{\n    public abstract class ControllerModelBase\n    {",
+    "suffix": "    }\n}"
+  },
+  {
     "name": "OnScreenKeyboardWindow.ScalePercent.cs",
     "source": "PadForge.App/Views/OnScreenKeyboardWindow.xaml.cs",
     "first": 183,
