@@ -143,6 +143,13 @@
         return list(root && root.Pads).filter(function (p) { return p && p.PadIndex === slot - 1; })[0] || null;
     }
     function pf(scope, line) { return scope.querySelector('[data-pf="' + line + '"]'); }
+    // What a person sees of the control at line: a shared ComboBox's box,
+    // since the box hides the select it stands for (controls/controls.js,
+    // kinds.ComboBox), or the control itself.
+    function seen(scope, line) {
+        var n = pf(scope, line);
+        return n && n.boxCombo ? n.boxCombo.box : n;
+    }
 
     var pad = null, macro = null, action = null, fields = null;
 
@@ -242,14 +249,14 @@
     // reset, when the kit must refuse a click on one of their resets.
     function opensHidden(row, when) {
         row.opens.pf.forEach(function (line) {
-            if (shown(pf(fields, line))) throw new Error("the row of " + line + " shows " + when);
+            if (shown(seen(fields, line))) throw new Error("the row of " + line + " shows " + when);
         });
     }
 
     async function opensShow(row) {
         var o = row.opens, t0 = performance.now();
         await B.waitFor(function () {
-            return o.pf.every(function (line) { return shown(pf(fields, line)); });
+            return o.pf.every(function (line) { return shown(seen(fields, line)); });
         }, 4000, o.what + " to show with " + row.prop + " on");
         var ms = Math.round(performance.now() - t0);
         if (!shown(fields.querySelector(o.part + " .macro-actions-note"))) throw new Error("the note under " + o.what + " does not show");
@@ -260,7 +267,7 @@
     async function opensHide(row) {
         var o = row.opens;
         await B.waitFor(function () {
-            return o.pf.every(function (line) { return !shown(pf(fields, line)); });
+            return o.pf.every(function (line) { return !shown(seen(fields, line)); });
         }, 4000, o.what + " to hide after " + row.prop + "'s reset");
         var barred = false;
         try { B.reachable(pf(fields, o.refuse), "the hidden reset (" + o.refuse + ")", { noScroll: true }); } catch (e) { barred = true; }
@@ -515,7 +522,7 @@
                 // Before the row that shows them is written, the gated
                 // rows are not built yet, or built and hidden.
                 t.gate.pf.forEach(function (line) {
-                    if (shown(pf(fields, line))) throw new Error("the row of " + line + " shows before " + t.gate.by + " is on");
+                    if (shown(seen(fields, line))) throw new Error("the row of " + line + " shows before " + t.gate.by + " is on");
                 });
             }
             var heard = t.type === "DisconnectController" ? await B.listen(action.$id, WATCH) : null;
@@ -577,7 +584,7 @@
             }
             if (t.gate) {
                 await B.waitFor(function () {
-                    return t.gate.pf.every(function (line) { return !shown(pf(fields, line)); });
+                    return t.gate.pf.every(function (line) { return !shown(seen(fields, line)); });
                 }, 4000, "the rows of " + t.gate.pf.join(" and ") + " to hide with " + t.gate.by + " off");
                 var barred = false;
                 try { B.reachable(pf(fields, t.gate.refuse), "the hidden reset (" + t.gate.refuse + ")", { noScroll: true }); } catch (e) { barred = true; }
