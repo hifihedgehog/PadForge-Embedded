@@ -578,10 +578,16 @@
     // goes to the box once a frame while it moves. The box's own value
     // shows again once no drag holds the thumb, and a moment after the
     // last value went (settle). o: { min, max, tick, snap, label, tip, cls,
-    // int }. With int the member is a whole number, and the slider's value
-    // reaches it as WPF's binding converts a double to one: the nearest, a
-    // half going to the even neighbor (wpf DefaultValueConverter.cs 458-464,
-    // dotnet/runtime Convert.cs 263-264 and 1054-1077).
+    // int, convert, convertBack }. With int the member is a whole number,
+    // and the slider's value reaches it as WPF's binding converts a double
+    // to one: the nearest, a half going to the even neighbor (wpf
+    // DefaultValueConverter.cs 458-464, dotnet/runtime Convert.cs 263-264
+    // and 1054-1077). convert and convertBack are the binding's converter
+    // where it has one: the member stands on the track where convert puts
+    // it, and a place on the track goes to the box as convertBack makes it.
+    // WPF reads the member again after each write and shows it through the
+    // converter (wpf BindingExpressionBase.cs 1298-1330), as settle does
+    // here.
     function uiSlider(src, obj, prop, o) {
         var input = h("input", "ui-slider" + (o.cls ? " " + o.cls : ""));
         input.type = "range";
@@ -593,12 +599,13 @@
         var lastSent = null, holding = false;
         function shown(v) {
             if (holding || typeof v !== "number") return;
-            input.value = String(v);
+            input.value = String(o.convert ? o.convert(v) : v);
             lastSent = v;
         }
         function send() {
             var v = parseFloat(input.value);
-            if (o.int && isFinite(v)) v = roundEven(v);
+            if (o.convertBack && isFinite(v)) v = o.convertBack(v);
+            else if (o.int && isFinite(v)) v = roundEven(v);
             if (!isFinite(v) || v === lastSent) return;
             lastSent = v;
             src.set(obj, prop, v);

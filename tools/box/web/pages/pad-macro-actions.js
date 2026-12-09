@@ -48,6 +48,10 @@
         MacroAction_TextBlock_Text: "Text", // 1568
         MacroAction_TextBlock_Delay: "Delay Between Letters", // 1569
         MacroAction_TextBlock_Delay_Tooltip: "Milliseconds between typed characters, up to 1000. 0 types the whole text at once.", // 1570
+        Pad_Lighting_KeyColors_Others: "Other Lights", // 2196
+        Pad_Lighting_KeyColors_Others_Off: "Off", // 2200
+        Pad_Lighting_KeyColors_Others_Color: "One Color", // 2201
+        Pad_Lighting_KeyColors_ClearSelection: "Clear Selection", // 2220
         Macro_Reset_Interval: "Reset Interval", // 2359
         Macro_Reset_SlowInterval: "Reset Slow Interval", // 2360
         Macro_Reset_InsetX: "Reset Inset X", // 2361
@@ -116,6 +120,21 @@
         Macro_PressureStart_Tooltip: "Pressure where the ramp begins. Below this, the rate stays at the Slow Interval.", // 5512
         Macro_PressureEnd_Label: "Ramp End", // 5513
         Macro_PressureEnd_Tooltip: "Pressure where the ramp tops out. At and above this, the rate is the full-press Interval.", // 5514
+        MacroAction_ClearKeyColors_Tooltip: "Ends the Set Key Colors actions running on this virtual controller that light one of the keys picked here, or every one when none is picked.", // 6398
+        MacroAction_KeyColors_Keys: "Keys", // 6412
+        MacroAction_KeyColors_AllLights: "Every Light", // 6413
+        MacroAction_KeyColors_NoKeys: "No keys picked, so the action lights nothing.", // 6414
+        MacroAction_KeyColors_Style: "Style", // 6415
+        MacroAction_KeyColors_Steady: "Steady", // 6416
+        MacroAction_KeyColors_Fade: "Fade Out", // 6417
+        MacroAction_KeyColors_Countdown: "Countdown", // 6418
+        MacroAction_KeyColors_Hold: "Holds", // 6419
+        MacroAction_KeyColors_HoldDuration: "For a Set Time", // 6420
+        MacroAction_KeyColors_HoldRelease: "While the Macro’s Trigger Is Held", // 6421
+        MacroAction_KeyColors_HoldCleared: "Until Cleared", // 6422
+        MacroAction_KeyColors_Duration: "Time", // 6423
+        MacroAction_KeyColors_RestKeep: "Keep Their Colors", // 6424
+        MacroAction_SetKeyColors_Hint: "The action lights the same keys on every keyboard this virtual controller lights, over the colors it sets for them under Lights & Sound. The numbers show the order picked. Countdown turns the keys off one at a time, the last one picked first, so pick 1 to 0 for a cooldown on the number row. A keyboard or mouse lights only while its Control This Device’s Lighting is on.", // 6425
         Macro_CursorClampOffsetX_Label: "Offset X", // 6588
         Macro_CursorClampOffsetY_Label: "Offset Y", // 6589
         Macro_Reset_OffsetX: "Reset Offset X", // 6590
@@ -466,6 +485,78 @@
         { text: SW.Macro_LeftTrigger, value: "LeftTrigger" },
         { text: SW.Macro_RightTrigger, value: "RightTrigger" }
     ];
+
+    // The swatch under a step's color: a Border 80 by 20 with corners 3 in
+    // a line of 1 in the disabled text color (14736-14745 and
+    // 14798-14807), painted the color the three bytes make
+    // (RgbToBrushConverter). cls sets its margin.
+    function swatch(src, a, cls) {
+        var box = h("div", "macro-actions-swatch" + (cls ? " " + cls : ""));
+        function paint() {
+            box.style.backgroundColor = "rgb(" + K.toByte(a.LightbarR) + ", " + K.toByte(a.LightbarG) + ", "
+                + K.toByte(a.LightbarB) + ")";
+        }
+        paint();
+        src.watch(a, ["LightbarR", "LightbarG", "LightbarB"], paint);
+        return box;
+    }
+
+    // LogScaleConverter (Converter/LogScaleConverter.cs) with its
+    // parameter as max: a whole number from 1 to max stands on a track of
+    // 0 to 100 by its logarithm (18-23), and a place on the track goes back
+    // as max raised to its hundredth part, the nearest whole number, a half
+    // going to the even one (25-30).
+    function logScale(max) {
+        return {
+            convert: function (v) { return 100 * Math.log(Math.min(Math.max(v, 1), max)) / Math.log(max); },
+            convertBack: function (p) { return K.roundEven(Math.pow(max, Math.min(Math.max(p, 0), 100) / 100)); }
+        };
+    }
+
+    // The Set Key Colors part's ComboBoxItems in their order and words,
+    // each Tag the name of a MacroKeyColorStyle (14813-14815), a
+    // MacroKeyColorHold (14824-14826) or a MacroKeyColorRest (14846-14848,
+    // MacroKeyColorChoices.cs).
+    var KEY_COLOR_STYLES = [
+        { text: SW.MacroAction_KeyColors_Steady, value: "Steady" },
+        { text: SW.MacroAction_KeyColors_Fade, value: "Fade" },
+        { text: SW.MacroAction_KeyColors_Countdown, value: "Countdown" }
+    ];
+    var KEY_COLOR_HOLDS = [
+        { text: SW.MacroAction_KeyColors_HoldDuration, value: "Duration" },
+        { text: SW.MacroAction_KeyColors_HoldRelease, value: "UntilRelease" },
+        { text: SW.MacroAction_KeyColors_HoldCleared, value: "UntilCleared" }
+    ];
+    var KEY_COLOR_RESTS = [
+        { text: SW.MacroAction_KeyColors_RestKeep, value: "Keep" },
+        { text: SW.Pad_Lighting_KeyColors_Others_Off, value: "Off" },
+        { text: SW.Pad_Lighting_KeyColors_Others_Color, value: "Color" }
+    ];
+
+    // The step's key picker (MacroItem.cs 4742), or null where the box
+    // sent none.
+    function keyPicker(a) {
+        var p = a.KeyTargetPicker;
+        return p && typeof p === "object" ? p : null;
+    }
+
+    // Clear Selection (14783-14784 and 14885-14886): a Button padded 8,2
+    // with 6 after it and under it, in a WrapPanel 6 over what follows,
+    // running the picker's ClearSelectionCommand. The picker drops its
+    // picks and Every Light and keeps each saved target it has no light for
+    // (KeyTargetPickerViewModel.cs 84, 151-160 and 201-211). On the box
+    // that is every key: its picker has none, because the layout tables of
+    // KeyboardFamilies.g.cs are left out (255-275).
+    // For the same reason the key picture (14765 and 14873), the line on
+    // picking by pressing keys under it, the buttons that pick a group of
+    // keys and Select by Pressing Keys stay off the page.
+    function clearPicks(src, picker, pf) {
+        var wrap = h("div", "macro-actions-pick-buttons");
+        var b = h("button", "ui-button macro-actions-pick-button", SW.Pad_Lighting_KeyColors_ClearSelection);
+        b.type = "button";
+        wrap.appendChild(tag(K.commandButton(src, b, picker, "ClearSelectionCommand"), pf));
+        return wrap;
+    }
 
     // WPF-UI's CheckBox (wpfui 4.3.0 CheckBox.xaml 29-224, PadForge's
     // implicit style App.xaml 1185-1187) for an option of a list the box
@@ -911,26 +1002,109 @@
             }
         },
         // StepFieldsSetChromaColor (14730-14750): the color, 4 over the
-        // swatch, a box of 80 by 20 with corners 3 in a line of 1 in the
-        // disabled text color, painted the color the three bytes make
-        // (RgbToBrushConverter), 6 over the hint. The color is the step's
-        // LightbarR, LightbarG and LightbarB, each 255 until set
-        // (MacroItem.cs 4335-4366). The StackPanel has no margin of its
-        // own.
+        // swatch, 6 over the hint. The color is the step's LightbarR,
+        // LightbarG and LightbarB, each 255 until set (MacroItem.cs
+        // 4335-4366). The StackPanel has no margin of its own.
         {
             flag: "IsSetChromaColorType",
             members: ["LightbarR", "LightbarG", "LightbarB"],
             build: function (src, a) {
                 var part = K.stack("macro-actions-chroma");
                 part.appendChild(tag(K.colorPicker(src, a, ["LightbarR", "LightbarG", "LightbarB"]), 14732));
-                var swatch = el("div", "macro-actions-swatch", null, part);
-                function paint() {
-                    swatch.style.backgroundColor = "rgb(" + K.toByte(a.LightbarR) + ", " + K.toByte(a.LightbarG) + ", "
-                        + K.toByte(a.LightbarB) + ")";
-                }
-                paint();
-                src.watch(a, ["LightbarR", "LightbarG", "LightbarB"], paint);
+                part.appendChild(swatch(src, a));
                 part.appendChild(note(SW.MacroAction_SetChromaColor_Hint));
+                return part;
+            }
+        },
+        // StepFieldsSetKeyColors (14757-14864). Keys: its label, the Every
+        // Light switch, which writes the picker's AllLights
+        // (KeyTargetPickerViewModel.cs 107-117), and the reset of
+        // KeyColorTargets. Then Clear Selection (clearPicks). The warning
+        // that the action names no light (14790-14793) is 12 in the caution
+        // color, 6 over the color, and the color is 4 over its swatch, which
+        // is 8 over the rows. Then Style, Holds while the action is steady
+        // (IsKeyColorHoldShown), Time while it runs for a time
+        // (IsKeyColorTimed, MacroItem.cs 4775-4784) and Other Lights, each
+        // picker 240 wide at the least. Time's Slider is 220 wide, 0 to 100
+        // on LogScaleConverter with 600000, with no ticks and no snap, its
+        // SmallChange 1 and its LargeChange 10, which ride along for the
+        // keys, and its box writes when it loses the focus. The setter holds
+        // the time to 1 through 600000 (4789-4797). Then, while Other
+        // Lights is One Color (IsKeyRestColorShown), the other lights'
+        // color, 202 in and 6 over the hint, its reset at its top beside
+        // it. The resets put back no light, Steady, For a Set Time, 3000,
+        // Keep Their Colors and black (SettingResetCommands.cs 1950-1981).
+        {
+            flag: "IsSetKeyColorsType",
+            members: ["KeyTargetPicker", "HasNoKeyColorTargets", "LightbarR", "LightbarG", "LightbarB", "KeyColorStyle",
+                "IsKeyColorHoldShown", "KeyColorHold", "IsKeyColorTimed", "KeyColorMs", "KeyColorRest", "IsKeyRestColorShown",
+                "KeyRestR", "KeyRestG", "KeyRestB"],
+            build: function (src, a) {
+                var part = K.stack("macro-actions-key-colors");
+                var picker = keyPicker(a);
+                var keys = el("div", "row-option-line", null, part);
+                keys.appendChild(label(SW.MacroAction_KeyColors_Keys));
+                if (picker) keys.appendChild(tag(K.switchCheck(src, picker, "AllLights", SW.MacroAction_KeyColors_AllLights), 14761));
+                keys.appendChild(settingReset(src, a, "KeyColorTargets", SW.MacroAction_KeyColors_Keys, 14763));
+                part.appendChild(clearPicks(src, picker, 14783));
+                var none = el("div", "macro-actions-caution", SW.MacroAction_KeyColors_NoKeys, part);
+                showWhile(src, a, "HasNoKeyColorTargets", none);
+                part.appendChild(tag(K.colorPicker(src, a, ["LightbarR", "LightbarG", "LightbarB"]), 14794));
+                part.appendChild(swatch(src, a, "macro-actions-key-swatch"));
+                var style = el("div", "row-option-line", null, part);
+                style.appendChild(label(SW.MacroAction_KeyColors_Style));
+                style.appendChild(tag(fixedCombo(src, a, "KeyColorStyle", KEY_COLOR_STYLES,
+                    { minWidth: 240, label: SW.MacroAction_KeyColors_Style }), 14810));
+                style.appendChild(settingReset(src, a, "KeyColorStyle", SW.MacroAction_KeyColors_Style, 14817));
+                var hold = el("div", "row-option-line", null, part);
+                showWhile(src, a, "IsKeyColorHoldShown", hold);
+                hold.appendChild(label(SW.MacroAction_KeyColors_Hold));
+                hold.appendChild(tag(fixedCombo(src, a, "KeyColorHold", KEY_COLOR_HOLDS,
+                    { minWidth: 240, label: SW.MacroAction_KeyColors_Hold }), 14821));
+                hold.appendChild(settingReset(src, a, "KeyColorHold", SW.MacroAction_KeyColors_Hold, 14828));
+                var time = el("div", "row-option-line", null, part);
+                showWhile(src, a, "IsKeyColorTimed", time);
+                time.appendChild(label(SW.MacroAction_KeyColors_Duration));
+                var scale = logScale(600000);
+                var slider = time.appendChild(tag(K.uiSlider(src, a, "KeyColorMs", {
+                    min: 0, max: 100, cls: "macro-actions-time-slider", label: SW.MacroAction_KeyColors_Duration,
+                    convert: scale.convert, convertBack: scale.convertBack
+                }), 14832));
+                slider.setAttribute("data-small-change", "1");
+                slider.setAttribute("data-large-change", "10");
+                time.appendChild(tag(K.valueEdit(src, a, "KeyColorMs", {
+                    int: true, label: SW.MacroAction_KeyColors_Duration
+                }), 14836));
+                time.appendChild(K.unit(SW.Common_Ms));
+                time.appendChild(settingReset(src, a, "KeyColorMs", SW.MacroAction_KeyColors_Duration, 14839));
+                var rest = el("div", "row-option-line", null, part);
+                rest.appendChild(label(SW.Pad_Lighting_KeyColors_Others));
+                rest.appendChild(tag(fixedCombo(src, a, "KeyColorRest", KEY_COLOR_RESTS,
+                    { minWidth: 240, label: SW.Pad_Lighting_KeyColors_Others }), 14843));
+                rest.appendChild(settingReset(src, a, "KeyColorRest", SW.Pad_Lighting_KeyColors_Others, 14850));
+                var restColor = el("div", "macro-actions-rest-color", null, part);
+                showWhile(src, a, "IsKeyRestColorShown", restColor);
+                restColor.appendChild(tag(K.colorPicker(src, a, ["KeyRestR", "KeyRestG", "KeyRestB"]), 14854));
+                restColor.appendChild(tag(K.settingReset(src, a, "ResetSettingCommand", SW.Pad_Lighting_KeyColors_Others_Color,
+                    "KeyRestColor"), 14858));
+                part.appendChild(note(SW.MacroAction_SetKeyColors_Hint));
+                return part;
+            }
+        },
+        // StepFieldsClearKeyColors (14867-14896): Keys with the reset of
+        // KeyColorTargets, Clear Selection (clearPicks) and the hint. A step
+        // that names no light ends every Set Key Colors running on the
+        // virtual controller (MacroItem.cs 4693-4697).
+        {
+            flag: "IsClearKeyColorsType",
+            members: ["KeyTargetPicker"],
+            build: function (src, a) {
+                var part = K.stack("macro-actions-key-colors");
+                var keys = el("div", "row-option-line", null, part);
+                keys.appendChild(label(SW.MacroAction_KeyColors_Keys));
+                keys.appendChild(settingReset(src, a, "KeyColorTargets", SW.MacroAction_KeyColors_Keys, 14871));
+                part.appendChild(clearPicks(src, keyPicker(a), 14885));
+                part.appendChild(note(SW.MacroAction_ClearKeyColors_Tooltip));
                 return part;
             }
         },

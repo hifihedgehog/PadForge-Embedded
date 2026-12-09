@@ -175,6 +175,37 @@
     background-clip: padding-box;
 }
 
+/* Set Key Colors and Clear Key Colors (14757-14896). Clear Selection's
+   WrapPanel stands 6 over what follows, and the button, a plain Button
+   padded 8,2, has 6 after it and under it (14770 and 14783, 14878 and
+   14885). */
+.macro-actions-pick-buttons { display: flex; flex-wrap: wrap; align-items: flex-start; margin-bottom: 6px; }
+.ui-button.macro-actions-pick-button { flex: none; margin: 0 6px 6px 0; padding: 2px 8px; }
+
+/* The warning that the action names no light (14790-14793): 12, wrapped,
+   in the caution color, 6 over the color. */
+.macro-actions-caution {
+    margin-bottom: 6px;
+    color: var(--SystemFillColorCaution);
+    font-size: 12px;
+    overflow-wrap: break-word;
+}
+
+/* The color at the left, 4 over its swatch, which stands 8 over the rows
+   here (14794 and 14798). */
+.macro-actions-key-colors > .ui-color-picker { align-self: flex-start; margin-bottom: 4px; }
+.macro-actions-swatch.macro-actions-key-swatch { margin-bottom: 8px; }
+
+/* Time's Slider (14832-14835): 220 wide, the box after it at
+   FieldValueEdit's own 10 (pages/pad-kit.css). */
+.macros-section .ui-slider.macro-actions-time-slider { flex: none; width: 220px; }
+
+/* The other lights' color (14852-14859): a horizontal StackPanel 202 in,
+   where the control column starts, and 6 over the hint, its reset beside
+   the picker at the top. */
+.macro-actions-rest-color { display: flex; align-items: flex-start; margin: 0 0 6px 202px; }
+.macro-actions-rest-color > .ui-color-picker { flex: none; }
+
 /* A part's note (14296-14298, 14384-14386 and the others): 12, wrapped,
    in the secondary text. */
 .macro-actions-note {

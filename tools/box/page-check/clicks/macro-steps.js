@@ -142,11 +142,13 @@
         // Set Chroma Color (StepFieldsSetChromaColor, 14730-14750), whose
         // type shows the Duration row too (IsDurationType, MacroItem.cs
         // 3132): its picker runs its own steps (chromaColor). Set Key
-        // Colors (StepFieldsSetKeyColors, 14757 on) is not ported yet: the
-        // run makes the step and notes the form its key picker takes
-        // (keyTargetForm).
+        // Colors (StepFieldsSetKeyColors, 14757-14864) and Clear Key Colors
+        // (StepFieldsClearKeyColors, 14867-14896) run theirs too (keyColors
+        // and clearKeyColors): Every Light writes a member of the key
+        // picker, and two controls of the first write one member.
         { type: "SetChromaColor", flag: "IsSetChromaColorType", run: chromaColor },
-        { type: "SetKeyColors", flag: "IsSetKeyColorsType", run: keyTargetForm },
+        { type: "SetKeyColors", flag: "IsSetKeyColorsType", run: keyColors },
+        { type: "ClearKeyColors", flag: "IsClearKeyColorsType", run: clearKeyColors },
         // Mouse Move (StepFieldsMouseMove, 15924-16008). The source axis row
         // shows while the virtual controller is the source and the device
         // rows while the assigned devices are (MacroItem.cs 3581-3585), so
@@ -604,53 +606,76 @@
         out.records.push({ line: 15991, check: "MouseSensitivity 100 to 37.25 and back to 100, each read on a fresh connection, and the box beside it shows 37, then 100" });
     }
 
-    // Set Chroma Color's picker (14732). A new step's LightbarR, LightbarG
-    // and LightbarB are 255 each (MacroItem.cs 4335-4366), and the picker
-    // opens on that white with its hue bar at 300, since Red binds before
-    // Blue's default of 255 (ColorPickerControl.xaml.cs 31-42 and 89-97,
-    // controls/controls.js). A drag on the square from 40, 160 to 150, 50
-    // sets saturation and value to 0.75 at that hue, 191, 48, 191, and a
-    // press on the strip at 100 sets the hue to 180, 48, 191, 191 (130-138,
-    // 169-176 and 244-265). Each is read on a fresh connection, with the
-    // swatch (14736) in the color and the marks where the pointer put them:
-    // the ring 7 before and over its point, the bar 1.5 over its own, each
-    // rounded as the layout rounds it. The color has no reset, so it goes
-    // back to white through the page's model, as a value from elsewhere:
-    // the marks follow it byte by byte, and the bar comes to rest at 60,
-    // the hue of 255, 255, 191.
+    // A color picker's steps (controls/controls.js, kinds.ColorPickerControl).
+    // c.line is its line, c.members the three bytes it writes, c.swatch
+    // whether the swatch beside it shows them, c.from the color it opens on
+    // with the saturation, value and hue it then holds, and c.opened what
+    // opened it. A drag on the square from 40, 160 to 150, 50 sets
+    // saturation and value to 0.75 at the hue the picker holds, giving the
+    // bytes c.drag, and a press on the strip at 100 sets the hue to 180,
+    // giving c.strip (ColorPickerControl.xaml.cs 130-138, 169-176 and
+    // 244-265). Each is read on a fresh connection, with the marks where
+    // the pointer put them: the ring 7 before and over its point, the bar
+    // 1.5 over its own, each rounded as the layout rounds it. It returns
+    // holds, which checks the bytes, the marks it is given (the ring's,
+    // then the bar's) and the swatch after a later step.
+    var LIGHTBAR = ["LightbarR", "LightbarG", "LightbarB"], KEY_REST = ["KeyRestR", "KeyRestG", "KeyRestB"];
+    // White as a new step's LightbarR, LightbarG and LightbarB hold it, 255
+    // each (MacroItem.cs 4335-4366): the picker opens on it with its hue
+    // bar at 300, since Red binds before Blue's default of 255
+    // (ColorPickerControl.xaml.cs 31-42 and 89-97). Black as KeyRestR,
+    // KeyRestG and KeyRestB hold it (MacroItem.cs 4816-4821): only Blue
+    // changes, and a color with no saturation leaves the hue at its start
+    // of 0 (ColorPickerControl.xaml.cs 64 and 198-207).
+    var WHITE = { rgb: [255, 255, 255], sat: 0, val: 1, hue: 300 }, BLACK = { rgb: [0, 0, 0], sat: 0, val: 0, hue: 0 };
     function snapped(v) {
         var d = window.devicePixelRatio || 1, x = v * d, f = Math.floor(x);
         return (Math.abs(x - f - 0.5) < 1e-6 ? (f % 2 === 0 ? f : f + 1) : Math.round(x)) / d;
     }
-    async function chromaColor() {
-        var what = "the color picker (14732)";
-        var picker = await B.waitFor(function () { var p = pf(fields, 14732); return p && p.boxColor && shown(p) && p; }, 4000, what);
+    function marksAt(sat, val, hue) { return [snapped(sat * 200 - 7), snapped((1 - val) * 200 - 7), snapped(hue / 360 * 200 - 1.5)]; }
+    async function colorSteps(c) {
+        var what = "the color picker (" + c.line + ")";
+        var picker = await B.waitFor(function () { var p = pf(fields, c.line); return p && p.boxColor && shown(p) && p; }, 4000, what);
         var sv = picker.querySelector(".ui-color-sv"), strip = picker.querySelector(".ui-color-strip");
         var ring = picker.querySelector(".ui-color-ring"), bar = picker.querySelector(".ui-color-bar");
-        var swatch = picker.parentNode.querySelector(".macro-actions-swatch");
-        if (!sv || !strip || !ring || !bar || !swatch) throw new Error("the picker or its swatch is missing a part");
-        var hint = picker.parentNode.querySelector(".macro-actions-note");
-        if (!shown(hint) || hint.textContent.indexOf("Razer") < 0) throw new Error("Set Chroma Color's hint does not show");
-        var members = ["LightbarR", "LightbarG", "LightbarB"];
-        function bytes() { var a = M.byId(action.$id); return members.map(function (m) { return a[m]; }); }
+        var swatch = c.swatch ? picker.parentNode.querySelector(".macro-actions-swatch") : null;
+        if (!sv || !strip || !ring || !bar || (c.swatch && !swatch)) throw new Error(what + " or its swatch is missing a part");
+        function bytes() { var a = M.byId(action.$id); return c.members.map(function (m) { return a[m]; }); }
         function marks() { return [parseFloat(ring.style.left), parseFloat(ring.style.top), parseFloat(bar.style.top)]; }
-        function want(sat, val, hue) { return [snapped(sat * 200 - 7), snapped((1 - val) * 200 - 7), snapped(hue / 360 * 200 - 1.5)]; }
         async function holds(rgb, mk, how) {
             await B.waitFor(function () { return text(bytes()) === text(rgb); }, 8000, "the bytes to read " + text(rgb) + " on the page after " + how);
-            await B.waitFor(function () { return text(marks()) === text(mk); }, 4000, "the marks to stand at " + text(mk) + " after " + how + ", not " + text(marks()));
-            var paint = "rgb(" + rgb.join(", ") + ")";
-            await B.waitFor(function () { return getComputedStyle(swatch).backgroundColor === paint; }, 4000, "the swatch to show " + paint + " after " + how);
-            var f = await B.fresh(), got = members.map(function (m) { return f.get(action.$id, m); });
+            await B.waitFor(function () { return text(marks().slice(0, mk.length)) === text(mk); }, 4000,
+                "the marks to stand at " + text(mk) + " after " + how + ", not " + text(marks()));
+            if (swatch) {
+                var paint = "rgb(" + rgb.join(", ") + ")";
+                await B.waitFor(function () { return getComputedStyle(swatch).backgroundColor === paint; }, 4000, "the swatch to show " + paint + " after " + how);
+            }
+            var f = await B.fresh(), got = c.members.map(function (m) { return f.get(action.$id, m); });
             if (text(got) !== text(rgb)) throw new Error("a fresh connection reads " + text(got) + " after " + how + ", not " + text(rgb));
         }
-        await holds([255, 255, 255], want(0, 1, 300), "the switch to Set Chroma Color");
-        out.notes.push("SetChromaColor: the picker opened on white with its hue bar at 300, as PadForge's does, and its hint shows");
+        await holds(c.from.rgb, marksAt(c.from.sat, c.from.val, c.from.hue), c.opened);
         await B.drag(sv, [[40, 160], [90, 110], [150, 50]], what + "'s square");
-        await holds([191, 48, 191], want(0.75, 0.75, 300), "a drag on the square to 150, 50");
+        await holds(c.drag, marksAt(0.75, 0.75, c.from.hue), "a drag on the square to 150, 50");
         await B.drag(strip, [[12, 100]], what + "'s hue strip");
-        await holds([48, 191, 191], want(0.75, 0.75, 180), "a press on the hue strip at 100");
-        members.forEach(function (m) { M.set(action, m, 255); });
-        await holds([255, 255, 255], want(0, 1, 60), "white set through the page's model");
+        await holds(c.strip, marksAt(0.75, 0.75, 180), "a press on the hue strip at 100");
+        return holds;
+    }
+
+    // Set Chroma Color's picker (14732), opening on white (colorSteps), with
+    // the swatch (14736) in the color. The color has no reset, so it goes
+    // back to white through the page's model, as a value from elsewhere:
+    // the marks follow it byte by byte, and the bar comes to rest at 60,
+    // the hue of 255, 255, 191.
+    async function chromaColor() {
+        var holds = await colorSteps({
+            line: 14732, members: LIGHTBAR, swatch: true, from: WHITE, opened: "the switch to Set Chroma Color",
+            drag: [191, 48, 191], strip: [48, 191, 191]
+        });
+        var hint = pf(fields, 14732).parentNode.querySelector(".macro-actions-note");
+        if (!shown(hint) || hint.textContent.indexOf("Razer") < 0) throw new Error("Set Chroma Color's hint does not show");
+        out.notes.push("SetChromaColor: the picker opened on white with its hue bar at 300, as PadForge's does, and its hint shows");
+        LIGHTBAR.forEach(function (m) { M.set(action, m, 255); });
+        await holds([255, 255, 255], marksAt(0, 1, 60), "white set through the page's model");
         out.records.push({
             line: 14732, check: "LightbarR, LightbarG and LightbarB 255, 255, 255 to 191, 48, 191 by a drag on the square, then to 48, 191, 191 by a press on the hue strip,"
                 + " each read on a fresh connection, the marks where the pointer put them and the swatch (14736) in the color"
@@ -658,29 +683,212 @@
         out.notes.push("SetChromaColor: white set through the page's model moved the marks byte by byte, and the hue bar came to rest at 60");
     }
 
-    // The form Set Key Colors' key picker takes on a fresh connection.
-    // MacroItem makes it on its first read (MacroItem.cs 4740-4742): null,
-    // an object, or a $ref to one sent elsewhere, its $type, whether it has
-    // AllLights, its commands and its members.
-    async function keyTargetForm() {
-        var f = await B.fresh(), v = f.get(action.$id, "KeyTargetPicker"), form, o = null;
-        if (v === undefined) form = "absent";
-        else if (v === null) form = "null";
-        else if (typeof v === "object" && v.$ref !== undefined) { form = "a $ref to object " + v.$ref; o = f.obj(v.$ref) || null; }
-        else if (typeof v === "object") { form = "an object"; o = v; }
-        else form = "a " + typeof v + ", " + text(v);
-        var parts = ["SetKeyColors: KeyTargetPicker arrives on a fresh connection as " + form];
-        if (o) {
-            parts.push("$type " + text(o.$type));
-            parts.push("AllLights " + (Object.prototype.hasOwnProperty.call(o, "AllLights") ? "present, " + text(o.AllLights) : "absent"));
-            parts.push("$commands " + text(list(o.$commands)));
-            parts.push("members " + text(Object.keys(o).filter(function (k) { return k.charAt(0) !== "$"; }).sort()));
-        } else if (v && typeof v === "object" && v.$ref !== undefined) {
-            parts.push("whose object the graph does not hold");
+    // A value read on a fresh connection.
+    async function readsBack(id, prop, want, after) {
+        var f = await B.fresh(), got = f.get(id, prop);
+        if (got !== want) throw new Error("a fresh connection reads " + prop + " " + text(got) + after + ", not " + text(want));
+        return f;
+    }
+    function rowOf(line) { var n = seen(fields, line); return n && n.closest(".row-option-line"); }
+    // The kit must refuse a click on a reset the page hides.
+    function refuses(line, when) {
+        var barred = false;
+        try { B.reachable(pf(fields, line), "the hidden reset (" + line + ")", { noScroll: true }); } catch (e) { barred = true; }
+        if (!barred) throw new Error("the kit would click the hidden reset (" + line + ") " + when);
+    }
+
+    // The targets the key color steps start from, set through the page's
+    // model as a saved setting would bring them (pages/pad-macro-actions.js,
+    // clearPicks): the key with HID usage 0x1E, which the box's picker has
+    // no light for and keeps aside, and the Edge light, which it picks
+    // (KeyTargetPickerViewModel.cs 179-199, 226-236 and 255-275).
+    // KeyColorTargets keeps them as written, since its setter writes back
+    // what it reads (MacroItem.cs 4698-4710, MacroKeyColors.cs 29-65).
+    var KEYS_SET = "k1E,gedge";
+    // KeyColorTargets and the picker's AllLights on the page and on a fresh
+    // connection. Where the part has Every Light (sw), its check follows
+    // AllLights, and the warning (caution) shows while the action names no
+    // light (HasNoKeyColorTargets, MacroItem.cs 4732-4737).
+    async function keyTargets(picker, want, all, after, sw, caution) {
+        await waitValue(action, "KeyColorTargets", want, "KeyColorTargets");
+        await waitValue(picker, "AllLights", all, "the picker's AllLights");
+        if (sw) {
+            await B.waitFor(function () { return sw.querySelector("input").checked === all && shown(caution) === (want === ""); }, 4000,
+                "Every Light to show " + (all ? "a check" : "none") + " and the warning to " + (want === "" ? "show" : "hide") + after);
         }
-        var onPage = M.byId(action.$id).KeyTargetPicker;
-        parts.push("the page's model holds " + (onPage === null ? "null" : onPage === undefined ? "nothing" : typeof onPage === "object" ? "object " + onPage.$id : typeof onPage));
-        out.notes.push(parts.join("; "));
+        var f = await readsBack(action.$id, "KeyColorTargets", want, after);
+        if (f.get(picker.$id, "AllLights") !== all) throw new Error("a fresh connection reads AllLights " + text(f.get(picker.$id, "AllLights")) + after + ", not " + all);
+    }
+    function keyPart(line, hintStart, name) {
+        var n = pf(fields, line), part = n && n.closest(".macro-actions-key-colors");
+        var hint = part && part.querySelector(":scope > .macro-actions-note");
+        if (!shown(hint) || hint.textContent.indexOf(hintStart) !== 0) throw new Error(name + "'s hint does not show");
+        var picker = M.byId(action.$id).KeyTargetPicker;
+        if (!picker || typeof picker !== "object" || picker.$id === undefined) throw new Error("the box sent no KeyTargetPicker");
+        return { part: part, picker: picker };
+    }
+
+    // Set Key Colors (PadPage.xaml 14757-14864). Every Light on writes
+    // "all" alone and drops the picks, and off again writes the key kept
+    // aside (KeyTargetPickerViewModel.cs 107-117 and 201-211). Clear
+    // Selection drops the picks and keeps that key (84 and 151-160). The
+    // Keys reset empties the targets, and the picker reads them again with
+    // Every Light off (SettingResetCommands.cs 1950-1954, MacroItem.cs
+    // 4698-4710). Then the color, with the swatch (14798) in it, opening
+    // on white and going back to white through the page's model, as Set
+    // Chroma Color's does (chromaColor). Style and Holds write their
+    // members and put them back, and the rows after them show while
+    // IsKeyColorHoldShown and IsKeyColorTimed say (MacroItem.cs 4775-4784).
+    // The slider's 50 is 600000 to the power 0.5, 774.6, which goes to the
+    // box as 775 (pages/pad-macro-actions.js, logScale), and the box beside
+    // it takes 999999, which the setter holds to 600000 (4789-4797). One
+    // Color in Other Lights shows the other lights' color (4814), which
+    // opens on black, so the drag gives 191, 48, 48. The resets put back
+    // Steady, For a Set Time, 3000, Keep Their Colors and black
+    // (SettingResetCommands.cs 1955-1981). Each value is read on a fresh
+    // connection.
+    var KEY_STYLE = { prop: "KeyColorStyle", pf: 14810, kind: "combo", value: "Fade", reset: 14817, def: "Steady" };
+    var KEY_HOLD = { prop: "KeyColorHold", pf: 14821, kind: "combo", value: "UntilRelease", reset: 14828, def: "Duration" };
+    var KEY_REST_PICK = { prop: "KeyColorRest", pf: 14843, kind: "combo", value: "Color", reset: 14850, def: "Keep" };
+    async function keyColors() {
+        var sw = await B.waitFor(function () { var n = pf(fields, 14761); return shown(n) && n; }, 4000, "Every Light (14761)");
+        var k = keyPart(14761, "The action lights the same keys", "Set Key Colors"), picker = k.picker;
+        var caution = k.part.querySelector(".macro-actions-caution"), light = "Every Light (14761)";
+        await keyTargets(picker, "", false, " as the step starts", sw, caution);
+        M.set(action, "KeyColorTargets", KEYS_SET);
+        await keyTargets(picker, KEYS_SET, false, " with " + text(KEYS_SET) + " set through the page's model", sw, caution);
+        B.click(sw, light);
+        await keyTargets(picker, "all", true, " after Every Light was switched on", sw, caution);
+        B.click(sw, light);
+        await keyTargets(picker, "k1E", false, " after Every Light was switched off", sw, caution);
+        M.set(action, "KeyColorTargets", KEYS_SET);
+        await keyTargets(picker, KEYS_SET, false, " with " + text(KEYS_SET) + " set again", sw, caution);
+        B.click(pf(fields, 14783), "Clear Selection (14783)");
+        await keyTargets(picker, "k1E", false, " after Clear Selection", sw, caution);
+        B.click(sw, light);
+        await keyTargets(picker, "all", true, " after Every Light was switched on again", sw, caution);
+        B.click(pf(fields, 14763), "the Keys reset (14763)");
+        await keyTargets(picker, "", false, " after the Keys reset", sw, caution);
+        out.records.push({
+            line: 14761, check: "KeyColorTargets " + text(KEYS_SET) + " to \"all\" and AllLights false to true as Every Light was switched on, then \"k1E\" and false as it was"
+                + " switched off, the key the box has no light for kept, each read on a fresh connection with the picker's AllLights, and the switch shows it"
+        });
+        out.records.push({
+            line: 14783, check: "KeyColorTargets " + text(KEYS_SET) + " to \"k1E\": Clear Selection dropped the Edge light and kept the key the box has no light for,"
+                + " read on a fresh connection, and Every Light shows none"
+        });
+        out.records.push({
+            line: 14763, check: "KeyColorTargets \"all\" back to \"\", read on a fresh connection with AllLights false, Every Light shows none,"
+                + " and the warning that the action names no light shows"
+        });
+
+        var holds = await colorSteps({
+            line: 14794, members: LIGHTBAR, swatch: true, from: WHITE, opened: "the switch to Set Key Colors",
+            drag: [191, 48, 191], strip: [48, 191, 191]
+        });
+        LIGHTBAR.forEach(function (m) { M.set(action, m, 255); });
+        await holds([255, 255, 255], marksAt(0, 1, 60), "white set through the page's model");
+        out.records.push({
+            line: 14794, check: "LightbarR, LightbarG and LightbarB 255, 255, 255 to 191, 48, 191 by a drag on the square, then to 48, 191, 191 by a press on the hue strip,"
+                + " each read on a fresh connection, the marks where the pointer put them and the swatch (14798) in the color"
+        });
+
+        B.step("SetKeyColors' rows");
+        if (!shown(rowOf(14821)) || !shown(rowOf(14836))) throw new Error("the Holds or Time row is hidden as the step starts steady for a set time");
+        await drive(KEY_STYLE);
+        await B.waitFor(function () { return !shown(rowOf(14821)); }, 4000, "the Holds row to hide with " + text(KEY_STYLE.value) + " picked");
+        if (!shown(rowOf(14836))) throw new Error("the Time row hid with " + text(KEY_STYLE.value) + " picked");
+        refuses(14828, "with the Holds row hidden");
+        await readsBack(action.$id, KEY_STYLE.prop, KEY_STYLE.value, "");
+        await reset(KEY_STYLE);
+        await B.waitFor(function () { return shown(rowOf(14821)); }, 4000, "the Holds row to show after the Style reset");
+        await readsBack(action.$id, KEY_STYLE.prop, KEY_STYLE.def, " after its reset");
+        await drive(KEY_HOLD);
+        await B.waitFor(function () { return !shown(rowOf(14836)); }, 4000, "the Time row to hide with " + text(KEY_HOLD.value) + " picked");
+        refuses(14839, "with the Time row hidden");
+        await readsBack(action.$id, KEY_HOLD.prop, KEY_HOLD.value, "");
+        await reset(KEY_HOLD);
+        await B.waitFor(function () { return shown(rowOf(14836)); }, 4000, "the Time row to show after the Holds reset");
+        await readsBack(action.$id, KEY_HOLD.prop, KEY_HOLD.def, " after its reset");
+        out.records.push({ line: 14810, check: "KeyColorStyle \"Steady\" to \"Fade\", read on a fresh connection, the control shows it, and the Holds row hid" });
+        out.records.push({ line: 14817, check: "KeyColorStyle \"Fade\" back to \"Steady\", read on a fresh connection, the control shows it, and the Holds row showed again" });
+        out.records.push({ line: 14821, check: "KeyColorHold \"Duration\" to \"UntilRelease\", read on a fresh connection, the control shows it, and the Time row hid" });
+        out.records.push({ line: 14828, check: "KeyColorHold \"UntilRelease\" back to \"Duration\", read on a fresh connection, the control shows it, and the Time row showed again" });
+
+        // The thumb's place for a time: LogScaleConverter with 600000
+        // (Converter/LogScaleConverter.cs 18-23).
+        var slider = pf(fields, 14832), box = pf(fields, 14836);
+        function place(ms) { return 100 * Math.log(ms) / Math.log(600000); }
+        async function time(want, how) {
+            var at = place(want);
+            await waitValue(action, "KeyColorMs", want, "KeyColorMs");
+            await B.waitFor(function () { return box.value === String(want) && Math.abs(+slider.value - at) < 1e-9; }, 4000,
+                "the Time box to show " + want + " and the thumb to stand at " + at + " after " + how);
+            await readsBack(action.$id, "KeyColorMs", want, " after " + how);
+        }
+        await time(3000, "the switch to Set Key Colors");
+        await B.slide(slider, 50, "the Time slider (14832)");
+        await time(775, "the slider moved to 50");
+        await B.typeThenLeave(box, "999999", "the Time box (14836)");
+        await time(600000, "999999 was typed");
+        B.click(pf(fields, 14839), "the Time reset (14839)");
+        await time(3000, "its reset");
+        out.records.push({
+            line: 14832, check: "KeyColorMs 3000 to 775 as the slider moved to 50 on LogScaleConverter's track, read on a fresh connection, the box beside it shows 775,"
+                + " and the thumb stands where 775 puts it"
+        });
+        out.records.push({
+            line: 14836, check: "KeyColorMs 775 to 600000 as 999999 was typed, which the setter holds to 600000, read on a fresh connection, the box shows it,"
+                + " and the thumb stands at the end of the track"
+        });
+        out.records.push({ line: 14839, check: "KeyColorMs 600000 back to 3000, read on a fresh connection, the box shows it, and the thumb stands where 3000 puts it" });
+
+        var rest = pf(fields, 14854) && pf(fields, 14854).closest(".macro-actions-rest-color");
+        if (!rest) throw new Error("the other lights' color (14854) is missing");
+        if (shown(rest)) throw new Error("the other lights' color shows as the step starts with Keep Their Colors");
+        await drive(KEY_REST_PICK);
+        await B.waitFor(function () { return shown(rest); }, 4000, "the other lights' color to show with One Color picked");
+        await readsBack(action.$id, KEY_REST_PICK.prop, KEY_REST_PICK.value, "");
+        var restHolds = await colorSteps({
+            line: 14854, members: KEY_REST, swatch: false, from: BLACK, opened: "One Color was picked",
+            drag: [191, 48, 48], strip: [48, 191, 191]
+        });
+        B.click(pf(fields, 14858), "the other lights' color's reset (14858)");
+        await restHolds([0, 0, 0], marksAt(0, 0, 0).slice(0, 2), "its reset");
+        await reset(KEY_REST_PICK);
+        await B.waitFor(function () { return !shown(rest); }, 4000, "the other lights' color to hide after the Other Lights reset");
+        refuses(14858, "with the other lights' color hidden");
+        await readsBack(action.$id, KEY_REST_PICK.prop, KEY_REST_PICK.def, " after its reset");
+        out.records.push({ line: 14843, check: "KeyColorRest \"Keep\" to \"Color\", read on a fresh connection, the control shows it, and the other lights' color showed" });
+        out.records.push({
+            line: 14854, check: "KeyRestR, KeyRestG and KeyRestB 0, 0, 0 to 191, 48, 48 by a drag on the square, then to 48, 191, 191 by a press on the hue strip,"
+                + " each read on a fresh connection, and the marks where the pointer put them"
+        });
+        out.records.push({ line: 14858, check: "KeyRestR, KeyRestG and KeyRestB 48, 191, 191 back to 0, 0, 0, read on a fresh connection, and the ring stands at black" });
+        out.records.push({ line: 14850, check: "KeyColorRest \"Color\" back to \"Keep\", read on a fresh connection, the control shows it, and the other lights' color hid" });
+        out.notes.push("SetKeyColors: the warning showed while the action named no light, the Holds and Time rows hid and showed with Style and Holds,"
+            + " and the kit refused the hidden resets (14828, 14839 and 14858)");
+    }
+
+    // Clear Key Colors (PadPage.xaml 14867-14896): KEYS_SET set through
+    // the page's model, then Clear Selection (14885), which drops the Edge
+    // light and keeps the key, and the Keys reset (14871), which empties
+    // the targets, each read on a fresh connection.
+    async function clearKeyColors() {
+        var clear = await B.waitFor(function () { var n = pf(fields, 14885); return shown(n) && n; }, 4000, "Clear Selection (14885)");
+        var picker = keyPart(14885, "Ends the Set Key Colors actions", "Clear Key Colors").picker;
+        await keyTargets(picker, "", false, " as the step starts");
+        M.set(action, "KeyColorTargets", KEYS_SET);
+        await keyTargets(picker, KEYS_SET, false, " with " + text(KEYS_SET) + " set through the page's model");
+        B.click(clear, "Clear Selection (14885)");
+        await keyTargets(picker, "k1E", false, " after Clear Selection");
+        B.click(pf(fields, 14871), "the Keys reset (14871)");
+        await keyTargets(picker, "", false, " after the Keys reset");
+        out.records.push({
+            line: 14885, check: "KeyColorTargets " + text(KEYS_SET) + " to \"k1E\": Clear Selection dropped the Edge light and kept the key the box has no light for,"
+                + " read on a fresh connection"
+        });
+        out.records.push({ line: 14871, check: "KeyColorTargets \"k1E\" back to \"\", read on a fresh connection" });
     }
 
     async function pickType(t, catalog) {
