@@ -1,0 +1,196 @@
+"""Runs a page-check click script on a test box and records what it proved.
+
+Usage: python -I -B box-click.py BOX SCRIPT [--route HASH] [--set JSON]
+                                 [--limit SECONDS] [--out DIR] [--record]
+
+BOX is the SSH host of a test box that serves the page on port 8080 and
+keeps its access code in ~/core/box.json, as a box started from ~/core
+does. SCRIPT is a section's script in clicks/. The run:
+
+1. refuses while tools/box/web has uncommitted changes, since a
+   record names the commit the page was at;
+2. unpacks the page files of HEAD, as committed, over the box's ~/core/web,
+   which the box reads on each request, and leaves the files PadForge's
+   WebAssets put there;
+3. reads the access code and the box's address over SSH and keeps the code
+   in memory only;
+4. checks each page file the box serves against the bytes it shipped;
+5. opens the page at the route (#/pad/1 unless --route) in a headless Edge
+   of its own (cdp.py), sets window.__boxClick to --set's JSON with limitMs
+   added, runs clicks/kit.js and the script, and keeps the script's result
+   in OUT (a folder in the system's temp folder unless --out);
+6. with --record, writes each record of a run that passed to the file of runs,
+   in place of an earlier record for the same unit.
+
+--limit (240 unless given) is the time the script may start steps in. The
+run itself may take 120 s more, for the script's own clean-up. Nothing
+printed or kept carries the access code, and the Edge profile, which holds
+the code's cookie, is deleted after the run.
+"""
+import datetime
+import hashlib
+import http.cookiejar
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import urllib.parse
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+WEB = "tools/box/web"
+RUNS = os.path.join(HERE, "box-runs.json")
+KIT = os.path.join(HERE, "clicks", "kit.js")
+CDP = os.path.join(HERE, "cdp.py")
+# The kinds of file the box serves (model/PageServer.cs, ContentType).
+SERVED = (".html", ".js", ".css", ".png", ".jpg", ".svg", ".bin", ".json", ".txt")
+
+
+def git(*args, text=True):
+    return subprocess.run(["git", "-C", REPO, *args], capture_output=True, text=text, check=True).stdout
+
+
+def ssh(box, command, data=None):
+    r = subprocess.run(["ssh", "-o", "ConnectTimeout=10", box, command], input=data, capture_output=True, timeout=120)
+    if r.returncode != 0:
+        sys.exit("ssh %s failed with status %d" % (box, r.returncode))
+    return r.stdout
+
+
+def main():
+    args = sys.argv[1:]
+    if len(args) < 2 or args[0].startswith("--"):
+        sys.exit(__doc__)
+    box, script = args.pop(0), os.path.abspath(args.pop(0))
+    route, settings, limit, out, record = "#/pad/1", {}, 240, None, False
+    while args:
+        a = args.pop(0)
+        if a == "--route":
+            route = args.pop(0)
+        elif a == "--set":
+            settings = json.loads(args.pop(0))
+        elif a == "--limit":
+            limit = int(args.pop(0))
+        elif a == "--out":
+            out = os.path.abspath(args.pop(0))
+        elif a == "--record":
+            record = True
+        else:
+            sys.exit("unknown argument: " + a)
+
+    # 1. The page as committed.
+    if git("status", "--porcelain", "--", WEB).strip():
+        sys.exit("tools/box/web has uncommitted changes")
+    commit = git("log", "-1", "--format=%h", "--", WEB).strip()
+    archive = subprocess.run(["git", "-C", REPO, "-c", "core.autocrlf=false", "archive", "--format=tar", "HEAD:" + WEB],
+                             capture_output=True, check=True).stdout
+    files = {}
+    with tarfile.open(fileobj=io.BytesIO(archive)) as t:
+        for m in t.getmembers():
+            if m.isfile():
+                files[m.name] = t.extractfile(m).read()
+
+    # 2. Shipped over the box's page folder.
+    ssh(box, "mkdir -p ~/core/web && tar -C ~/core/web -xf -", data=archive)
+
+    # 3. The code and the address, in one call.
+    lines = ssh(box, "python3 -c \"import json,os; print(json.load(open(os.path.expanduser('~/core/box.json')))['Code'])\"; "
+                     "hostname -I").decode().split()
+    code = lines[0] if lines else ""
+    if len(code) != 6 or not code.isdigit():
+        sys.exit("no access code read from %s" % box)
+    host = lines[1] if len(lines) > 1 else ""
+    if not host:
+        sys.exit("no address read from %s" % box)
+    base = "http://%s:8080" % host
+
+    def scrub(s):
+        return s.replace(code, "XXXXXX")
+
+    # 4. What the box serves, against what was shipped.
+    jar = http.cookiejar.CookieJar()
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+    with opener.open(base + "/?code=" + code, timeout=15) as r:
+        r.read()
+    wrong = []
+    checked = 0
+    for name in sorted(files):
+        if not name.lower().endswith(SERVED):
+            continue
+        try:
+            with opener.open(base + "/" + urllib.parse.quote(name), timeout=15) as r:
+                got = r.read()
+        except OSError as e:
+            wrong.append("%s: %s" % (name, scrub(str(e))))
+            continue
+        checked += 1
+        if hashlib.sha256(got).digest() != hashlib.sha256(files[name]).digest():
+            wrong.append("%s: served %d bytes, shipped %d" % (name, len(got), len(files[name])))
+    if wrong:
+        print("served files that differ from the commit's:")
+        for w in wrong:
+            print(" ", w)
+        sys.exit(1)
+    print("page %s shipped to %s: %d files served as committed" % (commit, box, checked))
+
+    # 5. The script, in a headless Edge.
+    out = out or tempfile.mkdtemp(prefix="box-click-")
+    os.makedirs(out, exist_ok=True)
+    name = os.path.splitext(os.path.basename(script))[0]
+    result_path = os.path.join(out, name + ".json")
+    if os.path.exists(result_path):
+        os.remove(result_path)
+    settings = dict(settings, limitMs=limit * 1000)
+    steps = ["wait:4", "eval:window.__boxClick = " + json.dumps(settings) + "; true",
+             "evalfile:" + KIT, "evalfile:" + script, "save:" + result_path, "shot:end"]
+    url = base + "/?code=" + code + route
+    try:
+        r = subprocess.run([sys.executable, "-I", "-B", CDP, "--eval-timeout", str(limit + 120), url,
+                            os.path.join(out, name), *steps], capture_output=True, text=True, encoding="utf-8",
+                           errors="replace", timeout=limit + 300)
+        print(scrub(r.stdout), end="")
+        print(scrub(r.stderr), end="")
+    finally:
+        shutil.rmtree(os.path.join(out, "edge-profile"), ignore_errors=True)
+    if not os.path.exists(result_path):
+        sys.exit("the script returned no result")
+    with open(result_path, encoding="utf-8") as f:
+        raw = f.read()
+    with open(result_path, "w", encoding="utf-8") as f:
+        f.write(scrub(raw))
+    res = json.loads(scrub(raw))
+    if not isinstance(res, dict):
+        sys.exit("the script returned no result")
+    print("result in", result_path)
+    for n in res.get("notes") or []:
+        print("note:", n)
+    for s in res.get("skipped") or []:
+        print("skipped %s: %s" % (s.get("line"), s.get("why")))
+    for rec in res.get("records") or []:
+        print("proved %s: %s" % (rec.get("line"), rec.get("check")))
+    if not res.get("ok"):
+        print("FAILED:", res.get("error"))
+        sys.exit(1)
+
+    # 6. The records.
+    if record:
+        runs = json.load(open(RUNS, encoding="utf-8"))
+        today = datetime.date.today().isoformat()
+        new = [{"file": res["file"], "line": rec["line"], "box": box, "date": today, "web": commit, "check": rec["check"]}
+               for rec in res.get("records") or []]
+        lines_new = {(n["file"], n["line"]) for n in new}
+        runs = [r for r in runs if (r["file"], r["line"]) not in lines_new] + new
+        runs.sort(key=lambda r: (r["file"], r["line"]))
+        with open(RUNS, "w", encoding="utf-8", newline="\n") as f:
+            json.dump(runs, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+        print("%d records written to the file of runs" % len(new))
+
+
+if __name__ == "__main__":
+    main()
