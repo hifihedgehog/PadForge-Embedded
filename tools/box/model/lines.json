@@ -48,27 +48,27 @@
     "suffix": "    }\n}"
   },
   {
-    "name": "HidLightingFamily.cs",
-    "source": "PadForge.App/Common/Input/Peripherals/HidLightingFamily.cs",
+    "name": "PluginQmkTables.g.cs",
+    "source": "PadForge.App/Common/Input/Peripherals/HidFamilies/PluginQmkTables.g.cs",
     "parts": [
       {
         "first": 1,
-        "last": 376
+        "last": 5
       },
       {
-        "text": "            // 377-494: the families the worker serves. Each is ported or generated from OpenRGB, which PadForge's LICENSE (1043-1050) puts under GPL-2.0-or-later, so none enters the box and the worker serves none."
+        "text": "    // 6-2594: PluginQmkTables, generated from QMK's LED lists, layouts and keymaps, which PadForge's LICENSE (1441-1454) puts under GPL-2.0-or-later. It stays off the box, and shims/BoundaryLighting.cs gives its boards as none."
       },
       {
-        "first": 495,
-        "last": 517
+        "first": 2595,
+        "last": 3735
       }
     ],
     "check": {
-      "373": "internal static class HidLightingFamilies",
-      "375": "All = new IHidLightingFamily[]",
-      "377": "RoccatKoneEmpLighting.Instance,",
-      "494": "QmkRawHidLighting.Instance,",
-      "495": "        };"
+      "8": "internal static partial class PluginQmkTables",
+      "2594": "    }",
+      "2597": "internal static partial class PluginLibraryTables",
+      "3355": "internal static partial class PluginCorsairTables",
+      "3735": "}"
     },
     "prefix": "",
     "suffix": ""
