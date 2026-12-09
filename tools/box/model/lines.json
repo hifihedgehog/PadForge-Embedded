@@ -1731,5 +1731,66 @@
     },
     "prefix": "",
     "suffix": ""
+  },
+  {
+    "name": "RawHidOutput.cs",
+    "source": "PadForge.App/Common/Input/RawHidOutput.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 400
+      },
+      {
+        "text": "        // 401-445: the kernel32 and hid.dll imports. On the box each is a\n        // method of the same name that makes the matching call on a hidraw\n        // node (shims/BoundaryHidWrite.cs), so the code above runs as PadForge\n        // wrote it. A handle is the node's file descriptor. A write or a\n        // feature report is done when its call returns, so no I/O is ever\n        // pending, and CancelIo and WaitForSingleObject, which WriteOnHandle\n        // calls only for a pending write (178-191), never run. Linux keeps no\n        // preparsed data, so the caps query finds none, and each report goes\n        // out at the length its caller built: PadForge's fallback for a device\n        // whose caps cannot be read (ResizeForDevice, SizeForCached and\n        // QueryFeatureLen above), and the length hidapi's Linux backend sends\n        // (the SDL fork's src/hidapi/linux/hid.c 1234-1248 and 1320-1339). On\n        // Windows PadForge pads a report to the collection's longest, so a\n        // writer that builds a shorter report than that sends it short here.\n        private static readonly IntPtr NoEvent = new IntPtr(-2);\n\n        private static IntPtr CreateFileW(\n            string lpFileName, uint dwDesiredAccess, uint dwShareMode,\n            IntPtr lpSecurityAttributes, uint dwCreationDisposition,\n            uint dwFlagsAndAttributes, IntPtr hTemplateFile)\n            => BoundaryHidWrite.OpenHandle(lpFileName);\n\n        // The write's status and byte count go where Windows keeps them for a\n        // finished request, the OVERLAPPED's Internal and InternalHigh, and\n        // GetOverlappedResult reads them there. For a failed write Internal\n        // holds the errno in place of an NTSTATUS.\n        private static bool WriteFile(\n            IntPtr hFile, IntPtr lpBuffer, uint nNumberOfBytesToWrite,\n            IntPtr lpNumberOfBytesWritten, ref OVERLAPPED lpOverlapped)\n        {\n            bool ok = BoundaryHidWrite.WriteHandle(hFile, lpBuffer, nNumberOfBytesToWrite);\n            lpOverlapped.Internal = ok ? IntPtr.Zero : new IntPtr(Marshal.GetLastPInvokeError());\n            lpOverlapped.InternalHigh = ok ? new IntPtr(nNumberOfBytesToWrite) : IntPtr.Zero;\n            return ok;\n        }\n\n        private static bool GetOverlappedResult(\n            IntPtr hFile, ref OVERLAPPED lpOverlapped, out uint lpNumberOfBytesTransferred, bool bWait)\n        {\n            lpNumberOfBytesTransferred = (uint)lpOverlapped.InternalHigh;\n            if (lpOverlapped.Internal == IntPtr.Zero) return true;\n            Marshal.SetLastPInvokeError((int)lpOverlapped.Internal);\n            return false;\n        }\n\n        private static bool CancelIo(IntPtr hFile) => true;\n\n        private static uint WaitForSingleObject(IntPtr hHandle, uint dwMilliseconds) => WAIT_OBJECT_0;\n\n        private static IntPtr CreateEventW(IntPtr lpEventAttributes, bool bManualReset, bool bInitialState, string lpName)\n            => NoEvent;\n\n        private static bool ResetEvent(IntPtr hEvent) => true;\n\n        private static bool CloseHandle(IntPtr hObject)\n            => hObject == NoEvent || BoundaryHidWrite.CloseHandle(hObject);\n\n        private static bool HidD_SetFeature(IntPtr hidDeviceObject, byte[] reportBuffer, uint reportBufferLength)\n            => BoundaryHidWrite.SetFeature(hidDeviceObject, reportBuffer, reportBufferLength);\n\n        private static bool HidD_GetPreparsedData(IntPtr hidDeviceObject, out IntPtr preparsedData)\n        {\n            preparsedData = IntPtr.Zero;\n            return false;\n        }\n\n        private static bool HidD_FreePreparsedData(IntPtr preparsedData) => false;\n\n        // HIDP_STATUS_INVALID_PREPARSED_DATA (the SDL fork's\n        // src/hidapi/windows/hidapi_hidpi.h 66).\n        private static int HidP_GetCaps(IntPtr preparsedData, out HIDP_CAPS capabilities)\n        {\n            capabilities = default;\n            return unchecked((int)0xC0110001);\n        }"
+      },
+      {
+        "first": 446,
+        "last": 469
+      }
+    ],
+    "check": {
+      "5": "namespace PadForge.Common.Input",
+      "14": "internal static class RawHidOutput",
+      "177": "bool ok = WriteFile(handle, pin.AddrOfPinnedObject(), (uint)outBuf.Length, IntPtr.Zero, ref ol);",
+      "181": "if (err != ERROR_IO_PENDING) return false;",
+      "182": "if (WaitForSingleObject(ev, (uint)timeoutMs) != WAIT_OBJECT_0)",
+      "193": "return GetOverlappedResult(handle, ref ol, out _, true);",
+      "256": "return HidD_SetFeature(handle, outBuf, (uint)outBuf.Length);",
+      "388": "private const int  ERROR_IO_PENDING     = 997;",
+      "389": "private static readonly IntPtr INVALID_HANDLE_VALUE = new IntPtr(-1);",
+      "401": "[DllImport(\"kernel32.dll\", SetLastError = true, CharSet = CharSet.Unicode)]",
+      "445": "private static extern int HidP_GetCaps(IntPtr preparsedData, out HIDP_CAPS capabilities);",
+      "448": "private struct HIDP_CAPS",
+      "469": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "DualSensePassthroughDispatcher.cs",
+    "source": "PadForge.App/Common/Input/DualSensePassthroughDispatcher.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 1367
+      },
+      {
+        "text": "                    // The box reads a hidraw node's own bus (shims/BoundaryHidWrite.cs).\n                    bool isBt = BoundaryHidWrite.BusOf(path) is int bus ? bus == BoundaryHidWrite.BUS_BLUETOOTH\n                        : path.IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;"
+      },
+      {
+        "first": 1369,
+        "last": 1459
+      }
+    ],
+    "check": {
+      "11": "namespace PadForge.Common.Input",
+      "55": "internal sealed class DualSensePassthroughDispatcher",
+      "1367": "string path = ud.DevicePath ?? string.Empty;",
+      "1368": "bool isBt = path.IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;",
+      "1369": "result.Add(new DualSenseTarget(handle, isEdge, ud.InstanceGuid, path, isBt));",
+      "1459": "}"
+    },
+    "prefix": "",
+    "suffix": ""
   }
 ]

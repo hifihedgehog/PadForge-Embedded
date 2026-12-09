@@ -4,6 +4,11 @@
 // IsBluetoothPath asks BusOf first, since a hidraw path's text does not
 // name the transport. DeviceTransport.LinkOf asks LinkOf for a hidraw
 // path, which names no node in the Windows device tree it walks.
+// RawHidOutput.cs's kernel32 and hid.dll imports are methods of the same
+// names on the box (model/lines.json), which open a hidraw node, write to
+// it, send it feature reports and close it through OpenHandle, WriteHandle,
+// SetFeature and CloseHandle here.
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -58,10 +63,34 @@ namespace PadForge.Common.Input
         [DllImport("libc", SetLastError = true)]
         static extern nint write(int fd, byte[] buffer, nint count);
 
+        [DllImport("libc", SetLastError = true)]
+        static extern nint write(int fd, IntPtr buffer, nint count);
+
+        [DllImport("libc", SetLastError = true)]
+        static extern int ioctl(int fd, ulong request, byte[] buffer);
+
         [DllImport("libc")]
         static extern int close(int fd);
 
+        // include/uapi/asm-generic/errno-base.h 9, 13, 26 and 36.
+        const int EIO = 5;
+        const int EBADF = 9;
+        const int EINVAL = 22;
+        const int EPIPE = 32;
+
+        /// <summary>HIDIOCSFEATURE(len), _IOC(_IOC_WRITE|_IOC_READ, 'H',
+        /// 0x06, len) (include/uapi/linux/hidraw.h 40): direction 3 << 30,
+        /// size len << 16, type 'H' << 8, number 6. The size takes 14 bits
+        /// (include/uapi/asm-generic/ioctl.h 32), so a length up to 16383
+        /// can be asked for.</summary>
+        static ulong HidiocSFeature(uint length) => 0xC0004806UL | ((ulong)length << 16);
+        const uint MaxRequestSize = (1 << 14) - 1;
+
         static readonly HashSet<string> s_said = new();
+
+        /// <summary>The nodes RawHidOutput holds open, by file descriptor,
+        /// each with the path it was opened by.</summary>
+        static readonly ConcurrentDictionary<int, string> s_handles = new();
 
         // include/uapi/linux/input.h 256, 258 and 269.
         internal const int BUS_USB = 0x03;
@@ -166,18 +195,38 @@ namespace PadForge.Common.Input
             return null;
         }
 
+        /// <summary>Opens the node at <paramref name="path"/> read and write
+        /// and checks that it answers hidraw's request for its report
+        /// descriptor's size, as hidapi's Linux backend opens a device (1201
+        /// and 1213-1219). The file descriptor, or -1 when either step
+        /// fails.</summary>
+        static int Open(string path)
+        {
+            int fd = open(path, O_RDWR | O_CLOEXEC);
+            if (fd < 0)
+            {
+                Fail(path, "open", Marshal.GetLastPInvokeError());
+                return -1;
+            }
+            if (ioctl(fd, HIDIOCGRDESCSIZE, out _) < 0)
+            {
+                Fail(path, "descriptor size", Marshal.GetLastPInvokeError());
+                close(fd);
+                return -1;
+            }
+            return fd;
+        }
+
         /// <summary>Writes <paramref name="report"/>, its report ID first, to
         /// the hidraw node at <paramref name="path"/>. True when the kernel
         /// took the whole report.</summary>
         internal static bool Write(string path, byte[] report)
         {
             if (string.IsNullOrEmpty(path) || report == null || report.Length == 0) return false;
-            int fd = open(path, O_RDWR | O_CLOEXEC);
-            if (fd < 0) return Fail(path, "open", Marshal.GetLastPInvokeError());
+            int fd = Open(path);
+            if (fd < 0) return false;
             try
             {
-                if (ioctl(fd, HIDIOCGRDESCSIZE, out _) < 0)
-                    return Fail(path, "descriptor size", Marshal.GetLastPInvokeError());
                 nint sent = write(fd, report, report.Length);
                 if (sent < 0) return Fail(path, "write", Marshal.GetLastPInvokeError());
                 if (sent != report.Length) return Fail(path, $"write of {sent} of {report.Length} bytes", 0);
@@ -187,6 +236,85 @@ namespace PadForge.Common.Input
             {
                 close(fd);
             }
+        }
+
+        /// <summary>RawHidOutput's CreateFileW: opens the node at
+        /// <paramref name="path"/> as <see cref="Write"/> does, and answers a
+        /// handle that is its file descriptor, or INVALID_HANDLE_VALUE, -1,
+        /// when the open fails or the node is no hidraw node.</summary>
+        internal static IntPtr OpenHandle(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return new IntPtr(-1);
+            int fd = Open(path);
+            if (fd < 0) return new IntPtr(-1);
+            s_handles[fd] = path;
+            return new IntPtr(fd);
+        }
+
+        /// <summary>RawHidOutput's WriteFile: writes
+        /// <paramref name="length"/> bytes at <paramref name="buffer"/>, the
+        /// report ID first, to the node behind <paramref name="handle"/>, as
+        /// hid_write does (1234-1248). The write is done when the call
+        /// returns, so no I/O is ever left pending. On a failure the last
+        /// error is the errno, or EIO for a short write, and never
+        /// ERROR_IO_PENDING, 997, on which RawHidOutput.WriteOnHandle would
+        /// wait (RawHidOutput.cs 177-181).</summary>
+        internal static bool WriteHandle(IntPtr handle, IntPtr buffer, uint length)
+        {
+            if (!s_handles.TryGetValue((int)handle, out string path)) return Refuse(EBADF);
+            nint sent = write((int)handle, buffer, (nint)length);
+            if (sent < 0)
+            {
+                int error = Marshal.GetLastPInvokeError();
+                Fail(path, "write", error);
+                return Refuse(error);
+            }
+            if (sent != length)
+            {
+                Fail(path, $"write of {sent} of {length} bytes", 0);
+                return Refuse(EIO);
+            }
+            return true;
+        }
+
+        /// <summary>RawHidOutput's HidD_SetFeature: sends the first
+        /// <paramref name="length"/> bytes of <paramref name="report"/>, the
+        /// report ID first, to the node behind <paramref name="handle"/> as a
+        /// feature report, as hid_send_feature_report does (1320-1339):
+        /// hidraw's HIDIOCSFEATURE request, asked again while the device
+        /// stalls the transfer with EPIPE, 50 times in all. hidraw sends it as
+        /// a SET_REPORT request (drivers/hid/hidraw.c 465-466 and 113-167),
+        /// and refuses a report shorter than two bytes or longer than
+        /// HID_MAX_BUFFER_SIZE, 16384 (129-140, include/linux/hid.h
+        /// 590).</summary>
+        internal static bool SetFeature(IntPtr handle, byte[] report, uint length)
+        {
+            if (!s_handles.TryGetValue((int)handle, out string path)) return Refuse(EBADF);
+            if (report == null || length > report.Length || length > MaxRequestSize) return Refuse(EINVAL);
+            for (int attempt = 1; ; attempt++)
+            {
+                if (ioctl((int)handle, HidiocSFeature(length), report) >= 0) return true;
+                int error = Marshal.GetLastPInvokeError();
+                if (error == EPIPE && attempt < 50) continue;
+                Fail(path, "feature report", error);
+                return Refuse(error);
+            }
+        }
+
+        /// <summary>RawHidOutput's CloseHandle for a node
+        /// <see cref="OpenHandle"/> opened: closes its file descriptor. False
+        /// for any other handle, which this file leaves alone.</summary>
+        internal static bool CloseHandle(IntPtr handle)
+        {
+            if (!s_handles.TryRemove((int)handle, out _)) return false;
+            close((int)handle);
+            return true;
+        }
+
+        static bool Refuse(int error)
+        {
+            Marshal.SetLastPInvokeError(error);
+            return false;
         }
 
         static bool Fail(string path, string step, int error)

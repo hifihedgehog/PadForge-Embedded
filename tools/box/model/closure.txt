@@ -306,7 +306,6 @@ PadForge.App/Services/GameSenseClient.cs
 PadForge.App/Services/WebControllerBindingPool.cs
 PadForge.App/Common/Input/InputManager.ControllerDatabase.cs
 PadForge.App/Services/ControllerDatabaseUpdater.cs
-PadForge.App/Common/Input/DualSensePassthroughDispatcher.cs
 PadForge.App/Common/Input/MidiBackendLegacy.cs
 PadForge.App/Common/Input/UserEffectsDispatcher.Flydigi.cs
 PadForge.App/Common/Input/UserEffectsDispatcher.cs
@@ -436,7 +435,6 @@ PadForge.App/Common/Input/PollSchedule.cs
 PadForge.App/Common/Input/PollingRates.cs
 PadForge.App/Common/Input/ProcessPresence.cs
 PadForge.App/Common/Input/ProgramInputGate.cs
-PadForge.App/Common/Input/RawHidOutput.cs
 PadForge.App/Common/Input/RealHidAccess.cs
 PadForge.App/Common/Input/RemoteLinkOutputRouter.cs
 PadForge.App/Common/Input/RumbleAudioService.cs
