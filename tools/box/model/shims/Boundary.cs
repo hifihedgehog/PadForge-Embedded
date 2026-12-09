@@ -162,42 +162,6 @@ namespace PadForge.Common.Input
     }
 }
 
-namespace PadForge.Services
-{
-    /// <summary>SensaHapticsService.cs, left out: it drives Interhaptics,
-    /// whose library exists for Windows alone.</summary>
-    public enum SensaServiceState
-    {
-        Stopped,
-        WaitingForRuntime,
-        Active,
-        Unsupported,
-    }
-
-    /// <summary>SensaHapticsService.cs, left out with SensaServiceState. The
-    /// box finds no Interhaptics runtime, so the service never starts.</summary>
-    public sealed class SensaHapticsService : IDisposable
-    {
-        public event Action<SensaServiceState> StateChanged { add { } remove { } }
-
-        /// <summary>SensaHapticsService.cs 198-200.</summary>
-        internal static readonly string[] RuntimeKeys = { @"SOFTWARE\InterHaptics\Razer", @"SOFTWARE\Razer\InterHaptics" };
-        internal const string RuntimeName = "RzInterHaptics.dll";
-
-        /// <summary>Null, as SensaHapticsService.cs 213-236 gives when no
-        /// runtime is installed.</summary>
-        internal static string RuntimePath() => null;
-
-        internal bool WorkerAlive => false;
-
-        public void Start() { }
-
-        public bool WaitForSilence(int waitMs) => true;
-
-        public void Dispose() { }
-    }
-}
-
 namespace PadForge.Models3D
 {
     /// <summary>Models3D/LiveModel.cs, left out: Models3D overlaps Handheld
