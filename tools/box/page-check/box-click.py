@@ -16,7 +16,7 @@ a section's script in clicks/. The run:
 2. unpacks the page files of HEAD, as committed, over the box's ~/NAME/web,
    which the box reads on each request, and leaves the files PadForge's
    WebAssets put there;
-3. reads the access code and the box's address over SSH and keeps the code
+3. reads the access code and the box's addresses over SSH and keeps them
    in memory only;
 4. checks each page file the box serves against the bytes it shipped;
 5. opens the page at the route (#/pad/1 unless --route) in a headless Edge
@@ -28,8 +28,9 @@ a section's script in clicks/. The run:
 
 --limit (240 unless given) is the time the script may start steps in. The
 run itself may take 120 s more, for the script's own clean-up. Nothing
-printed or kept carries the access code, and the Edge profile, which holds
-the code's cookie and the address with the code, is deleted after the run.
+printed or kept carries the access code or an address of the box: Edge's
+console lines name the page's address. The Edge profile, which holds the
+code's cookie and the address with the code, is deleted after the run.
 The run ends with status 1 if the profile could not be deleted.
 """
 import datetime
@@ -121,9 +122,15 @@ def main():
     if not host:
         sys.exit("no address read from %s" % box)
     base = "http://%s:8080" % host
+    # Each address the box gave, the longest first, so that no address is
+    # cut inside a longer one that holds it.
+    addresses = sorted(set(lines[1:]), key=len, reverse=True)
 
     def scrub(s):
-        return s.replace(code, "XXXXXX")
+        s = s.replace(code, "XXXXXX")
+        for a in addresses:
+            s = s.replace(a, "box-address")
+        return s
 
     # 4. What the box serves, against what was shipped.
     jar = http.cookiejar.CookieJar()
