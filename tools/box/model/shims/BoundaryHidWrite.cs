@@ -2,7 +2,8 @@
 // methods, WriteReport and WriteOnHandle, stay out of the box
 // (model/lines.json), and the box's WriteReport calls this file. Its
 // IsBluetoothPath asks BusOf first, since a hidraw path's text does not
-// name the transport.
+// name the transport. DeviceTransport.LinkOf asks LinkOf for a hidraw
+// path, which names no node in the Windows device tree it walks.
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -62,8 +63,80 @@ namespace PadForge.Common.Input
 
         static readonly HashSet<string> s_said = new();
 
-        // include/uapi/linux/input.h 258.
+        // include/uapi/linux/input.h 256, 258 and 269.
+        internal const int BUS_USB = 0x03;
         internal const int BUS_BLUETOOTH = 0x05;
+        internal const int BUS_I2C = 0x18;
+
+        /// <summary>The number of a hidraw node's path, /dev/hidraw and its
+        /// digits, read from the text alone. Null for any other path.</summary>
+        static string NumberOf(string path)
+        {
+            const string Node = "/dev/hidraw";
+            if (path == null || path.Length == Node.Length || !path.StartsWith(Node, StringComparison.Ordinal)) return null;
+            string number = path.Substring(Node.Length);
+            foreach (char c in number)
+                if (c < '0' || c > '9') return null;
+            return number;
+        }
+
+        /// <summary>True for a hidraw node's path, whether the node is there
+        /// now or not.</summary>
+        internal static bool IsHidrawPath(string path) => NumberOf(path) != null;
+
+        /// <summary>The link of the device behind a hidraw node, told as
+        /// hidapi's Linux backend tells its bus (the SDL fork's
+        /// src/hidapi/linux/hid.c 789-851): Bluetooth and I2C by the bus
+        /// alone, and USB for a device on the USB bus that has a USB device
+        /// above it (790-815). uhid puts a device on whatever bus the program
+        /// that makes it names (drivers/hid/uhid.c 525) and hangs it from
+        /// uhid's own device (531), so it has no USB device above it, and
+        /// hidapi leaves its bus unknown (766 and 802-810). Such a device
+        /// makes no claim here, as a device that ROOT or SWD enumerates makes
+        /// none on Windows (DeviceTransport.cs 216-218). Nor does a node that
+        /// is gone, nor any other bus.</summary>
+        internal static DeviceLink LinkOf(string path)
+        {
+            switch (BusOf(path))
+            {
+                case BUS_BLUETOOTH: return DeviceLink.Bluetooth;
+                case BUS_I2C: return DeviceLink.I2c;
+                case BUS_USB: return HasUsbDeviceAbove(NumberOf(path)) ? DeviceLink.Usb : DeviceLink.None;
+                default: return DeviceLink.None;
+            }
+        }
+
+        /// <summary>Whether a USB device is above hidraw node
+        /// <paramref name="number"/> in sysfs, found as udev finds the parent
+        /// hidapi asks for (systemd v252, src/libsystemd/sd-device/sd-device.c
+        /// 1198-1229). The walk starts at the folder above the node's own,
+        /// which its class link names, and climbs to /sys (1025-1053). A
+        /// folder there is a device when it holds a uevent file (185-202). A
+        /// device's subsystem is the last part of its subsystem link's target
+        /// (1131-1178, src/basic/fs-util.c 157-176), and its type is the
+        /// DEVTYPE line of its uevent (686-687 and 1180-1196). The first
+        /// device in the usb subsystem whose type is usb_device
+        /// answers.</summary>
+        static bool HasUsbDeviceAbove(string number)
+        {
+            if (number == null) return false;
+            try
+            {
+                string node = Directory.ResolveLinkTarget("/sys/class/hidraw/hidraw" + number, true)?.FullName;
+                if (node == null) return false;
+                for (string dir = Path.GetDirectoryName(node); dir != null && dir != "/sys"; dir = Path.GetDirectoryName(dir))
+                {
+                    if (!File.Exists(dir + "/uevent")) continue;
+                    string subsystem = new FileInfo(dir + "/subsystem").LinkTarget;
+                    if (subsystem == null || Path.GetFileName(subsystem) != "usb") continue;
+                    foreach (string line in File.ReadAllText(dir + "/uevent").Split('\n'))
+                        if (line == "DEVTYPE=usb_device") return true;
+                }
+            }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            return false;
+        }
 
         /// <summary>The bus of the HID device behind a hidraw node, read as
         /// hidapi's Linux backend reads it: the HID_ID line of the device's
@@ -76,11 +149,8 @@ namespace PadForge.Common.Input
         /// node, or when the line cannot be read.</summary>
         internal static int? BusOf(string path)
         {
-            const string Node = "/dev/hidraw";
-            if (path == null || path.Length == Node.Length || !path.StartsWith(Node, StringComparison.Ordinal)) return null;
-            string number = path.Substring(Node.Length);
-            foreach (char c in number)
-                if (c < '0' || c > '9') return null;
+            string number = NumberOf(path);
+            if (number == null) return null;
             string uevent;
             try { uevent = File.ReadAllText("/sys/class/hidraw/hidraw" + number + "/device/uevent"); }
             catch (IOException) { return null; }

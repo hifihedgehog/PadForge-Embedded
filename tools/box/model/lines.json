@@ -1600,6 +1600,20 @@
       },
       {
         "first": 59,
+        "last": 138
+      },
+      {
+        "text": "            // On the box a hidraw node's path names a node in sysfs, which\n            // BoundaryHidWrite.LinkOf reads (shims/BoundaryHidWrite.cs).\n            bool hidraw = Input.BoundaryHidWrite.IsHidrawPath(devicePath);\n            if (devicePath == null || (!hidraw && !devicePath.StartsWith(@\"\\\\?\\\", StringComparison.Ordinal)))"
+      },
+      {
+        "first": 140,
+        "last": 142
+      },
+      {
+        "text": "            var read = hidraw ? Input.BoundaryHidWrite.LinkOf(devicePath) : LinkOf(walk(devicePath));"
+      },
+      {
+        "first": 144,
         "last": 264
       }
     ],
@@ -1610,6 +1624,13 @@
       "58": "{",
       "63": "if (devicePath.IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0)",
       "99": "return false;",
+      "138": "// do not.",
+      "139": "if (devicePath == null || !devicePath.StartsWith(@",
+      "140": "return DeviceLink.None;",
+      "141": "lock (known)",
+      "142": "if (known.TryGetValue(devicePath, out var link)) return link;",
+      "143": "var read = LinkOf(walk(devicePath));",
+      "144": "lock (known) known[devicePath] = read;",
       "264": "}"
     },
     "prefix": "",
