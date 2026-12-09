@@ -244,7 +244,6 @@ PadForge.App/Services/Plugins/FeederClock.cs
 PadForge.App/Services/InputService.cs
 PadForge.App/Services/DeviceService.cs
 PadForge.App/ViewModels/MainViewModel.cs
-PadForge.App/ViewModels/PadViewModel.cs
 PadForge.App/ViewModels/PadViewModel.AudioDsp.cs
 PadForge.App/ViewModels/PadViewModel.Centering.cs
 PadForge.App/ViewModels/PadViewModel.GyroActivation.cs

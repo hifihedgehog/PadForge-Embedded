@@ -1675,5 +1675,40 @@
     },
     "prefix": "",
     "suffix": ""
+  },
+  {
+    "name": "PadViewModel.cs",
+    "source": "PadForge.App/ViewModels/PadViewModel.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 6647
+      },
+      {
+        "text": "            // The box reads a hidraw node's own bus (shims/BoundaryHidWrite.cs).\n            => !(PadForge.Common.Input.BoundaryHidWrite.BusOf(ud.DevicePath) is int bus ? bus == PadForge.Common.Input.BoundaryHidWrite.BUS_BLUETOOTH\n                : (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0)"
+      },
+      {
+        "first": 6649,
+        "last": 6682
+      },
+      {
+        "text": "                // The box reads a hidraw node's own bus (shims/BoundaryHidWrite.cs).\n                return PadForge.Common.Input.BoundaryHidWrite.BusOf(ud.DevicePath) is int bus ? bus == PadForge.Common.Input.BoundaryHidWrite.BUS_BLUETOOTH\n                    : (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;"
+      },
+      {
+        "first": 6684,
+        "last": 10034
+      }
+    ],
+    "check": {
+      "16": "namespace PadForge.ViewModels",
+      "6647": "private static bool IsUsbDs4WithAudio(PadForge.Engine.Data.UserDevice ud)",
+      "6648": "=> (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) < 0",
+      "6649": "&& !PadForge.Common.Input.RemoteLinkOutputRouter.IsPeerPath(ud.DevicePath)",
+      "6682": "if ((ushort)ud.ProdId != 0x0CE6 && (ushort)ud.ProdId != 0x0DF2) return false;",
+      "6683": "return (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;",
+      "10034": "}"
+    },
+    "prefix": "",
+    "suffix": ""
   }
 ]
