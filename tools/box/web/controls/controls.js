@@ -230,7 +230,11 @@
     // data-tip is the ComboBox's own ToolTip, which the closed ComboBox
     // shows in place of the picked item's words. data-size-to-items is
     // ComboBoxWidthBehavior.SizeToItems (below). data-max-drop-height is
-    // the markup's MaxDropDownHeight (open).
+    // the markup's MaxDropDownHeight (open). When its list opens, the
+    // select says "dropdownopened", as the ComboBox raises DropDownOpened
+    // (wpf ComboBox.cs 204-264), and a list that is open when the page
+    // refreshes the select after changing its options is made again from
+    // them (refresh).
     var openCombo = null;
 
     kinds.ComboBox = function (select) {
@@ -251,7 +255,7 @@
         select.tabIndex = -1;
         select.parentNode.insertBefore(box, select.nextSibling);
 
-        var popup = null, list = null, items = [], hi = -1, typed = "", typedAt = 0;
+        var popup = null, list = null, items = [], hi = -1, typed = "", typedAt = 0, made = null;
         var ignoreClosedKeys = select.getAttribute("data-closed-keys") === "ignore";
 
         function refresh() {
@@ -261,6 +265,27 @@
             box.disabled = select.disabled;
             box.title = select.hasAttribute("data-tip") ? select.getAttribute("data-tip") : (o ? o.textContent : "");
             sizeToItems();
+            // An ItemsControl takes a new ItemsSource as its items, in an
+            // open list too (wpf ItemsControl.cs 180-208), so an open list
+            // whose options changed is made again, the picked item
+            // highlighted as when it opens.
+            if (popup && optionsNow() !== made) {
+                makeItems();
+                place();
+                highlightPicked();
+            }
+        }
+
+        // The options as the open list shows them: each one's group, words
+        // and whether it is disabled.
+        function optionsNow() {
+            var all = [];
+            for (var i = 0; i < select.options.length; i++) {
+                var o = select.options[i];
+                var g = o.parentNode && o.parentNode.tagName === "OPTGROUP" ? o.parentNode.label : null;
+                all.push([g, o.textContent, o.disabled]);
+            }
+            return JSON.stringify(all);
         }
 
         // ComboBoxWidthBehavior.SizeToItems (Common/ComboBoxWidthBehavior.cs
@@ -319,12 +344,9 @@
             popup.style.left = r.left + "px";
             var below = window.innerHeight - r.bottom - 1;
             var tall = popup.offsetHeight;
-            if (tall > below && r.top > below) {
-                popup.classList.add("above");
-                popup.style.top = Math.max(4, r.top - 1 - tall) + "px";
-            } else {
-                popup.style.top = (r.bottom + 1) + "px";
-            }
+            var above = tall > below && r.top > below;
+            popup.classList.toggle("above", above);
+            popup.style.top = (above ? Math.max(4, r.top - 1 - tall) : r.bottom + 1) + "px";
             var right = r.left + popup.offsetWidth;
             if (right > window.innerWidth - 4) popup.style.left = Math.max(4, window.innerWidth - 4 - popup.offsetWidth) + "px";
         }
@@ -344,7 +366,36 @@
             // 300-310).
             list.setAttribute("data-ui", "DynamicScrollViewer");
             popup.appendChild(list);
+            makeItems();
+            list.addEventListener("mousemove", function (e) {
+                var it = e.target.closest(".ui-combo-item");
+                if (it) highlight(+it.dataset.index);
+            });
+            list.addEventListener("mousedown", function (e) { e.preventDefault(); });
+            list.addEventListener("click", function (e) {
+                var it = e.target.closest(".ui-combo-item");
+                if (!it || it.getAttribute("aria-disabled")) return;
+                close();
+                pick(+it.dataset.index);
+            });
+            document.body.appendChild(popup);
+            UI.upgrade(list);
+            place();
+            highlightPicked();
+            box.classList.add("open");
+            box.setAttribute("aria-expanded", "true");
+            openCombo = api;
+            document.addEventListener("mousedown", outside, true);
+            window.addEventListener("resize", close);
+            document.addEventListener("scroll", scrolled, true);
+            fire(select, "dropdownopened");
+        }
+
+        // The open list's items, made from the select's options.
+        function makeItems() {
+            list.textContent = "";
             items = [];
+            hi = -1;
             // An optgroup is a group of PadForge's GroupStyle: its name in
             // InputGroupHead (PadPage.xaml 812-818) over its items, which
             // WPF's GroupItem sets 5 in (Aero2.NormalColor.xaml 2382-2393).
@@ -377,29 +428,15 @@
                 into.appendChild(item);
                 items.push(item);
             }
-            list.addEventListener("mousemove", function (e) {
-                var it = e.target.closest(".ui-combo-item");
-                if (it) highlight(+it.dataset.index);
-            });
-            list.addEventListener("mousedown", function (e) { e.preventDefault(); });
-            list.addEventListener("click", function (e) {
-                var it = e.target.closest(".ui-combo-item");
-                if (!it || it.getAttribute("aria-disabled")) return;
-                close();
-                pick(+it.dataset.index);
-            });
-            document.body.appendChild(popup);
-            UI.upgrade(list);
-            place();
+            made = optionsNow();
+        }
+
+        // The picked item highlighted and scrolled to the list's middle, or
+        // the first item where none is picked.
+        function highlightPicked() {
             hi = -1;
             highlight(Math.max(0, select.selectedIndex));
-            if (select.selectedIndex >= 0) list.scrollTop = Math.max(0, items[hi].offsetTop - (list.clientHeight - items[hi].offsetHeight) / 2);
-            box.classList.add("open");
-            box.setAttribute("aria-expanded", "true");
-            openCombo = api;
-            document.addEventListener("mousedown", outside, true);
-            window.addEventListener("resize", close);
-            document.addEventListener("scroll", scrolled, true);
+            if (select.selectedIndex >= 0 && items[hi]) list.scrollTop = Math.max(0, items[hi].offsetTop - (list.clientHeight - items[hi].offsetHeight) / 2);
         }
 
         function close() {

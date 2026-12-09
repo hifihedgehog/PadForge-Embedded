@@ -33,7 +33,9 @@
     // that opens others does the same for them alone, at its own write and
     // its own reset. A pick row is a ComboBox over a list the box sends,
     // found by the words of the list's item. A part whose controls write
-    // other members than they show runs its own steps (run).
+    // other members than they show runs its own steps (run). Rows whose
+    // values come from lists the box makes for the run's own devices run
+    // their own steps once the type's rows are written (after).
     var TYPES = [
         {
             type: "DisconnectController", flag: "IsDisconnectControllerType", rows: [
@@ -110,15 +112,16 @@
         // The setters clamp SlowIntervalMs to 10 through 2000 (6030),
         // PressureStartPercent to 0 through 99 (6056) and PressureEndPercent
         // to 1 through 100 (6068), and the three Reset commands put back 500,
-        // 0 and 100 (6074, 6079 and 6107).
+        // 0 and 100 (6074, 6079 and 6107). The Device and Axis rows of the
+        // turbo rows run once every row is written (sourcePickers).
         {
-            type: "ToggleVcButton", flag: "IsPulseCapableType",
-            gate: { pf: [14574, 14587, 14596, 14602, 14614, 14620], refuse: 14576, by: "Pulse While Latched" }, rows: [
+            type: "ToggleVcButton", flag: "IsPulseCapableType", after: sourcePickers,
+            gate: { pf: [14574, 14587, 14596, 14602, 14614, 14620, 14626, 14636, 14642, 14648], refuse: 14576, by: "Pulse While Latched" }, rows: [
                 { prop: "PulseWhileLatched", pf: 14563, kind: "switch", value: true, reset: 14565, def: false },
                 { prop: "IntervalMs", pf: 14574, kind: "text", typed: "5", value: 10, shows: "10", reset: 14576, def: 100, defShows: "100" },
                 {
                     prop: "PressureScaledRate", pf: 14587, kind: "switch", value: true, reset: 14589, def: false,
-                    opens: { pf: [14596, 14602, 14614, 14620], refuse: 14598, what: "the pressure turbo rows", part: ".macro-actions-turbo" }
+                    opens: { pf: [14596, 14602, 14614, 14620, 14626, 14636, 14642, 14648], refuse: 14598, what: "the pressure turbo rows", part: ".macro-actions-turbo" }
                 },
                 { prop: "SlowIntervalMs", pf: 14596, kind: "text", typed: "5000", value: 2000, shows: "2000", reset: 14598, def: 500, defShows: "500" },
                 { prop: "TurboRateCurve", pf: 14602, kind: "pick", list: "TurboRateCurveOptions", value: "ExtraWide", reset: 14607, def: "Linear" },
@@ -418,6 +421,115 @@
         out.records.push({ line: 14709, check: "KeyString " + text(want) + " back to \"\", read on a fresh connection, and the box shows it" });
     }
 
+    // The Device and Axis rows of the pressure turbo rows (PadPage.xaml
+    // 14624-14658). PadForge's page lists their items in two handlers the
+    // markup runs on each picker's Loaded and DropDownOpened
+    // (PadPage.xaml.cs 6472-6551). The page asks the box to run them for
+    // the step on the pad's page as the part is made and as a list opens
+    // (pages/pad-macro-actions.js, fillOnOpen), and the box keeps the
+    // lists in the step's SourcePickers (model/SourcePickers.cs). Nothing
+    // else starts those handlers, so a device list that comes before any
+    // list opens is the box's answer to the part's Loaded. Then the first
+    // device is picked, the list opening as a person opens it while the
+    // page's calls are heard, then the first axis the box lists for that
+    // device, each read on a fresh connection. The axis's reset and the
+    // device's put them back, the second emptying the axis list, as the
+    // box runs the axis handler again when the device changes
+    // (PadPage.xaml.cs 6644-6658) and with no device sets no list
+    // (6526-6530). Both are picked again, and Clear empties both
+    // (MacroItem.cs 6171-6186). Record starts a recording of the device's
+    // axes, and no recording has run on a box yet, so it is checked as
+    // drawn and not clicked.
+    async function sourcePickers() {
+        var pickers = M.byId(action.$id).SourcePickers;
+        if (!pickers || pickers.$id === undefined) throw new Error("the box sent no SourcePickers");
+        var devWhat = "the Device picker (14626)", axisWhat = "the Axis picker (14636)";
+        function combo(line, what) {
+            return B.waitFor(function () { var n = pf(fields, line); return n && n.boxCombo && shown(n.boxCombo.box) && n; }, 4000, what);
+        }
+        var dev = await combo(14626, devWhat), axis = await combo(14636, axisWhat);
+        function held(member) { return list(M.byId(pickers.$id)[member]); }
+        function words(select) { return Array.prototype.map.call(select.options, function (o) { return o.textContent; }); }
+        async function listed(select, member, name, what, of) {
+            var items = await B.waitFor(function () { var x = held(member); return x.length && x; }, 8000, "the box to list " + of);
+            var want = items.map(function (x) { return x[name]; });
+            await B.waitFor(function () { return text(words(select)) === text(want); }, 4000, what + " to list " + text(want));
+            return items;
+        }
+        async function value(prop, want, select, shows, after) {
+            await waitValue(action, prop, want, prop);
+            await B.waitFor(function () { return B.comboShows(select) === shows; }, 4000,
+                (select === dev ? devWhat : axisWhat) + " to show " + text(shows) + after);
+        }
+        async function readBoth(guid, index, after) {
+            var f = await B.fresh();
+            if (f.get(action.$id, "SourceDeviceGuid") !== guid) throw new Error("a fresh connection reads SourceDeviceGuid " + text(f.get(action.$id, "SourceDeviceGuid")) + after + ", not " + text(guid));
+            if (f.get(action.$id, "SourceDeviceAxisIndex") !== index) throw new Error("a fresh connection reads SourceDeviceAxisIndex " + text(f.get(action.$id, "SourceDeviceAxisIndex")) + after + ", not " + index);
+        }
+        var a = M.byId(action.$id);
+        if (a.SourceDeviceGuid !== EMPTY || a.SourceDeviceAxisIndex !== -1)
+            throw new Error("the step starts with SourceDeviceGuid " + text(a.SourceDeviceGuid) + " and SourceDeviceAxisIndex " + text(a.SourceDeviceAxisIndex));
+        var devs = await listed(dev, "Devices", "ResolvedName", devWhat, "the devices of slot " + slot + " for " + devWhat);
+        if (held("Axes").length || axis.options.length) throw new Error(axisWhat + " lists axes with no device picked");
+        out.notes.push(devWhat + " listed the " + devs.length + " device(s) the box found for slot " + slot + " ("
+            + devs.map(function (d) { return d.ResolvedName; }).join(", ") + ") before any list opened, the box's answer to the part's Loaded");
+        var calls = ["DeviceAxisPicker_DropDownOpened", "DeviceAxisIndexPicker_DropDownOpened"];
+        var heard = B.asks(calls), d = devs[0], axs, x;
+        try {
+            await B.comboPick(dev, function (o) { return o.index === 0; }, devWhat);
+            await value("SourceDeviceGuid", d.InstanceGuid, dev, d.ResolvedName, "");
+            axs = await listed(axis, "Axes", "DisplayName", axisWhat, d.ResolvedName + "'s axes for " + axisWhat);
+            x = axs[0];
+            await B.comboPick(axis, function (o) { return o.index === 0; }, axisWhat);
+            await value("SourceDeviceAxisIndex", x.InputIndex, axis, x.DisplayName, "");
+        } finally {
+            heard.stop();
+        }
+        calls.forEach(function (c) {
+            var sent = heard.got.filter(function (g) { return g.command === c && g.id === pad.$id && g.arg && g.arg.$ref === action.$id; });
+            if (!sent.length) throw new Error("opening the list sent no " + c + " on the pad for the step");
+        });
+        out.notes.push("opening the Device and Axis lists sent " + calls.join(" and ") + " on the pad with the step, heard on the page's own model");
+        await readBoth(d.InstanceGuid, x.InputIndex, "");
+        B.click(pf(fields, 14657), "the Axis reset (14657)");
+        await value("SourceDeviceAxisIndex", -1, axis, "", " after its reset");
+        await readBoth(d.InstanceGuid, -1, " after the Axis reset");
+        B.click(pf(fields, 14632), "the Device reset (14632)");
+        await value("SourceDeviceGuid", EMPTY, dev, "", " after its reset");
+        await B.waitFor(function () { return !held("Axes").length && !axis.options.length; }, 8000, axisWhat + " to list no axis with no device picked");
+        await readBoth(EMPTY, -1, " after the Device reset");
+        await B.comboPick(dev, function (o) { return o.index === 0; }, devWhat);
+        await value("SourceDeviceGuid", d.InstanceGuid, dev, d.ResolvedName, " the second time");
+        await listed(axis, "Axes", "DisplayName", axisWhat, d.ResolvedName + "'s axes again for " + axisWhat);
+        await B.comboPick(axis, function (o) { return o.index === 0; }, axisWhat);
+        await value("SourceDeviceAxisIndex", x.InputIndex, axis, x.DisplayName, " the second time");
+        B.click(pf(fields, 14648), "Clear (14648)");
+        await value("SourceDeviceGuid", EMPTY, dev, "", " after Clear");
+        await value("SourceDeviceAxisIndex", -1, axis, "", " after Clear");
+        await readBoth(EMPTY, -1, " after Clear");
+        var rec = pf(fields, 14642), tip = M.byId(action.$id).SourceRecordTooltip;
+        if (!shown(rec)) throw new Error("Record (14642) does not show");
+        if (rec.textContent !== "Record") throw new Error("Record (14642) reads " + text(rec.textContent));
+        if (rec.getAttribute("aria-label") !== tip || rec.title !== tip) throw new Error("Record (14642) is not named " + text(tip));
+        var offers = list(M.byId(action.$id).$commands).indexOf("RecordSourceCommand") >= 0;
+        if (rec.disabled === offers) throw new Error("Record (14642) is " + (rec.disabled ? "disabled" : "enabled") + " while the box " + (offers ? "offers" : "does not offer") + " RecordSourceCommand");
+        out.skipped.push({
+            line: 14642, why: "drawn and not clicked: Record starts a recording of the device's axes (MacroItem.cs 6160-6165), and no recording has run on a box yet. It reads Record, is named "
+                + text(tip) + ", and is " + (offers ? "enabled, as the box offers RecordSourceCommand" : "disabled, as the box does not offer RecordSourceCommand")
+        });
+        out.records.push({
+            line: 14626, check: "SourceDeviceGuid " + text(EMPTY) + " to the InstanceGuid of " + d.ResolvedName + ", picked from the " + devs.length
+                + " device(s) the box listed for slot " + slot + " when the part was made, read on a fresh connection, and the picker shows it"
+        });
+        out.records.push({
+            line: 14636, check: "SourceDeviceAxisIndex -1 to " + x.InputIndex + " (" + x.DisplayName + "), picked from the " + axs.length
+                + " axes the box listed once the device was picked, read on a fresh connection, and the picker shows it"
+        });
+        out.records.push({ line: 14657, check: "SourceDeviceAxisIndex " + x.InputIndex + " back to -1, read on a fresh connection, and the picker shows none" });
+        out.records.push({ line: 14632, check: "SourceDeviceGuid back to " + text(EMPTY) + ", read on a fresh connection, the picker shows none, and the box emptied the axis list" });
+        out.records.push({ line: 14648, check: "SourceDeviceGuid and SourceDeviceAxisIndex back to " + text(EMPTY) + " and -1 together, read on a fresh connection, and both pickers show none" });
+    }
+
     async function pickType(t, catalog) {
         var choice = list(catalog.Choices).filter(function (c) { return c && c.Type === t.type; })[0];
         if (!choice) throw new Error("the catalog has no " + t.type);
@@ -551,6 +663,10 @@
                 var got = set.get(action.$id, row.prop);
                 if (got !== row.value) throw new Error("a fresh connection reads " + row.prop + " " + text(got) + ", not " + text(row.value));
             });
+            if (t.after) {
+                B.step(t.type + "'s further rows");
+                await t.after();
+            }
             if (t.type === "DisconnectController") {
                 // DisconnectDeviceOptions is worked out on each read and
                 // keeps a saved device that is not connected (MacroItem.cs

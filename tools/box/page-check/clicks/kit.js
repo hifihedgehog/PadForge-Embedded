@@ -221,6 +221,22 @@
         return { stop: function () { model.receive = own; return got; } };
     }
 
+    // The calls and commands the page sends, heard the same way: each
+    // invoke that goes through padforge.model.invoke, which the page's
+    // sections look up on each call (web/pages/pad-kit.js, Source's
+    // invoke), whose command is one of names, with the object's id and the
+    // arg as the page gave it, until stop() puts the page's function back.
+    function asks(names) {
+        var model = global.padforge && global.padforge.model;
+        if (!model || typeof model.invoke !== "function") throw new Error("the page's model has no invoke");
+        var own = model.invoke, got = [];
+        model.invoke = function (obj, command, arg) {
+            if (names.indexOf(command) >= 0) got.push({ t: performance.now(), id: obj && obj.$id, command: command, arg: arg });
+            return own.apply(this, arguments);
+        };
+        return { got: got, stop: function () { model.invoke = own; return got; } };
+    }
+
     // What a script hands back: the records of units whose writes the box
     // read back, the units it passed over and why, and notes.
     function result(file) {
@@ -230,6 +246,6 @@
     global.BoxClick = {
         sleep: sleep, deadline: deadline, step: step, waitFor: waitFor, reachable: reachable, click: click,
         leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, comboPick: comboPick,
-        comboShows: comboShows, fresh: fresh, listen: listen, tap: tap, result: result
+        comboShows: comboShows, fresh: fresh, listen: listen, tap: tap, asks: asks, result: result
     };
 })(window);

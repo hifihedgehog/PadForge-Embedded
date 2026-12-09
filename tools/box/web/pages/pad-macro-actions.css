@@ -138,6 +138,21 @@
    The part's StackPanel (14593) has no margin of its own. */
 .macro-actions-note.macro-actions-turbo-hint { margin-bottom: 6px; }
 
+/* RecordButton (App.xaml 1083-1110) on the source's Axis row (14642): 36
+   tall at the least, 12 at each side, 10 after the picker, centered on
+   its line, its face the ember dot, 7 across with 8 after it, and the
+   word, the dot a square with corners of 1 while it records. */
+.ui-button.macro-actions-record { flex: none; align-self: center; min-height: 36px; margin-left: 10px; padding: 0 12px; }
+.macro-actions-record-mark { flex: none; width: 7px; height: 7px; margin-right: 8px; border-radius: 3.5px; background: var(--EmberBrush); }
+.macro-actions-record.stop .macro-actions-record-mark { border-radius: 1px; }
+
+/* Clear after Record (14648-14656): EmberIconButtonHot (App.xaml 666-706
+   and 798-800), 4 before it, centered on its line, its glyph in the
+   tertiary text. The ember edge under the pointer is the Macros
+   section's (pages/pad-macros.css). */
+.macros-section .ui-button.icon.macro-actions-icon { flex: none; align-self: center; margin-left: 4px; }
+.macros-section .macro-actions-glyph { color: var(--TextFillColorTertiaryBrush); }
+
 /* A part's note (14296-14298, 14384-14386 and the others): 12, wrapped,
    in the secondary text. */
 .macro-actions-note {
