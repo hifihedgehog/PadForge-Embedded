@@ -278,11 +278,20 @@
                 frames(tapped.stop(), heard.stop(), "the target set to Specific Device and the made-up device saved");
             }
             if (t.gate) out.notes.push(t.type + ": the rows of " + t.gate.pf.join(" and ") + " were hidden before " + t.gate.by + " was on, and took their writes once it was");
-            if (t.type === "ToggleVcButton" && M.byId(action.$id).ShowsPressureTurboRows === true) {
+            if (t.type === "ToggleVcButton") {
                 // ShowsPressureTurboRows (MacroItem.cs 6085) shows
                 // StepFieldsPressureTurboRows (PadPage.xaml 14592-14666),
-                // which the page does not draw yet.
-                out.notes.push(t.type + ": with Pressure-Scaled Rate on, the box reads ShowsPressureTurboRows true, and the page draws no part for it");
+                // which the page does not draw yet. The PressureScaledRate
+                // setter raises it after the member itself (6012-6015), and
+                // the page can get it some milliseconds after the switch
+                // shows the member, so the read waits for it.
+                var t1 = performance.now(), turbo = true;
+                try {
+                    await B.waitFor(function () { return M.byId(action.$id).ShowsPressureTurboRows === true; }, 2000, "ShowsPressureTurboRows");
+                } catch (e) { turbo = false; }
+                out.notes.push(t.type + ": with Pressure-Scaled Rate on, " + (turbo
+                    ? "the page held ShowsPressureTurboRows true " + Math.round(performance.now() - t1) + " ms after the switch showed it, and draws no part for it"
+                    : "the page did not hold ShowsPressureTurboRows true within 2 s"));
             }
             if (t.caveat) {
                 var cpart = pf(fields, t.caveat).closest(".macro-actions-part");
