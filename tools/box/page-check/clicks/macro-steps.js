@@ -612,7 +612,7 @@
     // sets saturation and value to 0.75 at that hue, 191, 48, 191, and a
     // press on the strip at 100 sets the hue to 180, 48, 191, 191 (130-138,
     // 169-176 and 244-265). Each is read on a fresh connection, with the
-    // swatch (14737) in the color and the marks where the pointer put them:
+    // swatch (14736) in the color and the marks where the pointer put them:
     // the ring 7 before and over its point, the bar 1.5 over its own, each
     // rounded as the layout rounds it. The color has no reset, so it goes
     // back to white through the page's model, as a value from elsewhere:
@@ -653,10 +653,7 @@
         await holds([255, 255, 255], want(0, 1, 60), "white set through the page's model");
         out.records.push({
             line: 14732, check: "LightbarR, LightbarG and LightbarB 255, 255, 255 to 191, 48, 191 by a drag on the square, then to 48, 191, 191 by a press on the hue strip,"
-                + " each read on a fresh connection, and the marks stand where the pointer put them"
-        });
-        out.records.push({
-            line: 14737, check: "the swatch shows rgb(191, 48, 191), then rgb(48, 191, 191), then rgb(255, 255, 255), the bytes a fresh connection read each time"
+                + " each read on a fresh connection, the marks where the pointer put them and the swatch (14736) in the color"
         });
         out.notes.push("SetChromaColor: white set through the page's model moved the marks byte by byte, and the hue bar came to rest at 60");
     }
