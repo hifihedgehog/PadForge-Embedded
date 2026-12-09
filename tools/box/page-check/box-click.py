@@ -2,14 +2,18 @@
 
 Usage: python -I -B box-click.py BOX SCRIPT [--route HASH] [--set JSON]
                                  [--limit SECONDS] [--out DIR] [--record]
+                                 [--home NAME]
 
-BOX is the SSH host of a test box that serves the page on port 8080 and
-keeps its access code in ~/core/box.json, as a box started from ~/core
-does. SCRIPT is a section's script in clicks/. The run:
+BOX is the SSH host of a test box that serves the page on port 8080 from a
+folder in its home folder, ~/NAME/web, and keeps its access code in
+~/NAME/box.json. NAME is core unless --home gives another:
+a test box runs from ~/core, and
+the live box from ~/core-live. SCRIPT is
+a section's script in clicks/. The run:
 
 1. refuses while tools/box/web has uncommitted changes, since a
    record names the commit the page was at;
-2. unpacks the page files of HEAD, as committed, over the box's ~/core/web,
+2. unpacks the page files of HEAD, as committed, over the box's ~/NAME/web,
    which the box reads on each request, and leaves the files PadForge's
    WebAssets put there;
 3. reads the access code and the box's address over SSH and keeps the code
@@ -69,7 +73,7 @@ def main():
     if len(args) < 2 or args[0].startswith("--"):
         sys.exit(__doc__)
     box, script = args.pop(0), os.path.abspath(args.pop(0))
-    route, settings, limit, out, record = "#/pad/1", {}, 240, None, False
+    route, settings, limit, out, record, home = "#/pad/1", {}, 240, None, False, "core"
     while args:
         a = args.pop(0)
         if a == "--route":
@@ -82,8 +86,15 @@ def main():
             out = os.path.abspath(args.pop(0))
         elif a == "--record":
             record = True
+        elif a == "--home":
+            home = args.pop(0)
         else:
             sys.exit("unknown argument: " + a)
+    # The name goes into the box's shell commands, so it is a plain folder
+    # name: a letter or digit first, which rules out . and ..
+    if not (home[:1].isascii() and home[:1].isalnum()
+            and all(c.isascii() and (c.isalnum() or c in "._-") for c in home)):
+        sys.exit("--home takes a folder name: a letter or digit, then letters, digits, '.', '_' or '-'")
 
     # 1. The page as committed.
     if git("status", "--porcelain", "--", WEB).strip():
@@ -98,11 +109,11 @@ def main():
                 files[m.name] = t.extractfile(m).read()
 
     # 2. Shipped over the box's page folder.
-    ssh(box, "mkdir -p ~/core/web && tar -C ~/core/web -xf -", data=archive)
+    ssh(box, "mkdir -p ~/%s/web && tar -C ~/%s/web -xf -" % (home, home), data=archive)
 
     # 3. The code and the address, in one call.
-    lines = ssh(box, "python3 -c \"import json,os; print(json.load(open(os.path.expanduser('~/core/box.json')))['Code'])\"; "
-                     "hostname -I").decode().split()
+    lines = ssh(box, "python3 -c \"import json,os; print(json.load(open(os.path.expanduser('~/%s/box.json')))['Code'])\"; "
+                     "hostname -I" % home).decode().split()
     code = lines[0] if lines else ""
     if len(code) != 6 or not code.isdigit():
         sys.exit("no access code read from %s" % box)
