@@ -399,17 +399,8 @@
     border-radius: 4px;
 }
 
-/* The place of ColorPickerControl, 248 by 202 and 12 over the hex line,
-   kept until the shared control lands. */
-.sticks-section .color-picker-stub {
-    flex: none;
-    align-self: flex-start;
-    box-sizing: border-box;
-    width: 248px;
-    height: 202px;
-    margin-bottom: 12px;
-    border: 1px dashed var(--TextFillColorDisabledBrush);
-}
+/* ColorPickerControl at the left, 12 over the hex line (5977, 6054). */
+.sticks-section .ui-color-picker { flex: none; align-self: flex-start; margin-bottom: 12px; }
 
 /* The hex line (5981-6006, 6056-6078): columns of 64, 60 and the rest,
    10 over the RGB rows. The swatch is 48 by 36 inside a line in the

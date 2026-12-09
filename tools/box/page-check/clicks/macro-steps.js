@@ -139,6 +139,14 @@
                 { prop: "DurationMs", pf: 14721, kind: "text", typed: "-5", value: 0, shows: "0", reset: 14723, def: 50, defShows: "50" }
             ]
         },
+        // Set Chroma Color (StepFieldsSetChromaColor, 14730-14750), whose
+        // type shows the Duration row too (IsDurationType, MacroItem.cs
+        // 3132): its picker runs its own steps (chromaColor). Set Key
+        // Colors (StepFieldsSetKeyColors, 14757 on) is not ported yet: the
+        // run makes the step and notes the form its key picker takes
+        // (keyTargetForm).
+        { type: "SetChromaColor", flag: "IsSetChromaColorType", run: chromaColor },
+        { type: "SetKeyColors", flag: "IsSetKeyColorsType", run: keyTargetForm },
         // Mouse Move (StepFieldsMouseMove, 15924-16008). The source axis row
         // shows while the virtual controller is the source and the device
         // rows while the assigned devices are (MacroItem.cs 3581-3585), so
@@ -594,6 +602,88 @@
             if (f.get(action.$id, "MouseSensitivity") !== v) throw new Error("a fresh connection reads MouseSensitivity " + text(f.get(action.$id, "MouseSensitivity")) + ", not " + v);
         }
         out.records.push({ line: 15991, check: "MouseSensitivity 100 to 37.25 and back to 100, each read on a fresh connection, and the box beside it shows 37, then 100" });
+    }
+
+    // Set Chroma Color's picker (14732). A new step's LightbarR, LightbarG
+    // and LightbarB are 255 each (MacroItem.cs 4335-4366), and the picker
+    // opens on that white with its hue bar at 300, since Red binds before
+    // Blue's default of 255 (ColorPickerControl.xaml.cs 31-42 and 89-97,
+    // controls/controls.js). A drag on the square from 40, 160 to 150, 50
+    // sets saturation and value to 0.75 at that hue, 191, 48, 191, and a
+    // press on the strip at 100 sets the hue to 180, 48, 191, 191 (130-138,
+    // 169-176 and 244-265). Each is read on a fresh connection, with the
+    // swatch (14737) in the color and the marks where the pointer put them:
+    // the ring 7 before and over its point, the bar 1.5 over its own, each
+    // rounded as the layout rounds it. The color has no reset, so it goes
+    // back to white through the page's model, as a value from elsewhere:
+    // the marks follow it byte by byte, and the bar comes to rest at 60,
+    // the hue of 255, 255, 191.
+    function snapped(v) {
+        var d = window.devicePixelRatio || 1, x = v * d, f = Math.floor(x);
+        return (Math.abs(x - f - 0.5) < 1e-6 ? (f % 2 === 0 ? f : f + 1) : Math.round(x)) / d;
+    }
+    async function chromaColor() {
+        var what = "the color picker (14732)";
+        var picker = await B.waitFor(function () { var p = pf(fields, 14732); return p && p.boxColor && shown(p) && p; }, 4000, what);
+        var sv = picker.querySelector(".ui-color-sv"), strip = picker.querySelector(".ui-color-strip");
+        var ring = picker.querySelector(".ui-color-ring"), bar = picker.querySelector(".ui-color-bar");
+        var swatch = picker.parentNode.querySelector(".macro-actions-swatch");
+        if (!sv || !strip || !ring || !bar || !swatch) throw new Error("the picker or its swatch is missing a part");
+        var hint = picker.parentNode.querySelector(".macro-actions-note");
+        if (!shown(hint) || hint.textContent.indexOf("Razer") < 0) throw new Error("Set Chroma Color's hint does not show");
+        var members = ["LightbarR", "LightbarG", "LightbarB"];
+        function bytes() { var a = M.byId(action.$id); return members.map(function (m) { return a[m]; }); }
+        function marks() { return [parseFloat(ring.style.left), parseFloat(ring.style.top), parseFloat(bar.style.top)]; }
+        function want(sat, val, hue) { return [snapped(sat * 200 - 7), snapped((1 - val) * 200 - 7), snapped(hue / 360 * 200 - 1.5)]; }
+        async function holds(rgb, mk, how) {
+            await B.waitFor(function () { return text(bytes()) === text(rgb); }, 8000, "the bytes to read " + text(rgb) + " on the page after " + how);
+            await B.waitFor(function () { return text(marks()) === text(mk); }, 4000, "the marks to stand at " + text(mk) + " after " + how + ", not " + text(marks()));
+            var paint = "rgb(" + rgb.join(", ") + ")";
+            await B.waitFor(function () { return getComputedStyle(swatch).backgroundColor === paint; }, 4000, "the swatch to show " + paint + " after " + how);
+            var f = await B.fresh(), got = members.map(function (m) { return f.get(action.$id, m); });
+            if (text(got) !== text(rgb)) throw new Error("a fresh connection reads " + text(got) + " after " + how + ", not " + text(rgb));
+        }
+        await holds([255, 255, 255], want(0, 1, 300), "the switch to Set Chroma Color");
+        out.notes.push("SetChromaColor: the picker opened on white with its hue bar at 300, as PadForge's does, and its hint shows");
+        await B.drag(sv, [[40, 160], [90, 110], [150, 50]], what + "'s square");
+        await holds([191, 48, 191], want(0.75, 0.75, 300), "a drag on the square to 150, 50");
+        await B.drag(strip, [[12, 100]], what + "'s hue strip");
+        await holds([48, 191, 191], want(0.75, 0.75, 180), "a press on the hue strip at 100");
+        members.forEach(function (m) { M.set(action, m, 255); });
+        await holds([255, 255, 255], want(0, 1, 60), "white set through the page's model");
+        out.records.push({
+            line: 14732, check: "LightbarR, LightbarG and LightbarB 255, 255, 255 to 191, 48, 191 by a drag on the square, then to 48, 191, 191 by a press on the hue strip,"
+                + " each read on a fresh connection, and the marks stand where the pointer put them"
+        });
+        out.records.push({
+            line: 14737, check: "the swatch shows rgb(191, 48, 191), then rgb(48, 191, 191), then rgb(255, 255, 255), the bytes a fresh connection read each time"
+        });
+        out.notes.push("SetChromaColor: white set through the page's model moved the marks byte by byte, and the hue bar came to rest at 60");
+    }
+
+    // The form Set Key Colors' key picker takes on a fresh connection.
+    // MacroItem makes it on its first read (MacroItem.cs 4740-4742): null,
+    // an object, or a $ref to one sent elsewhere, its $type, whether it has
+    // AllLights, its commands and its members.
+    async function keyTargetForm() {
+        var f = await B.fresh(), v = f.get(action.$id, "KeyTargetPicker"), form, o = null;
+        if (v === undefined) form = "absent";
+        else if (v === null) form = "null";
+        else if (typeof v === "object" && v.$ref !== undefined) { form = "a $ref to object " + v.$ref; o = f.obj(v.$ref) || null; }
+        else if (typeof v === "object") { form = "an object"; o = v; }
+        else form = "a " + typeof v + ", " + text(v);
+        var parts = ["SetKeyColors: KeyTargetPicker arrives on a fresh connection as " + form];
+        if (o) {
+            parts.push("$type " + text(o.$type));
+            parts.push("AllLights " + (Object.prototype.hasOwnProperty.call(o, "AllLights") ? "present, " + text(o.AllLights) : "absent"));
+            parts.push("$commands " + text(list(o.$commands)));
+            parts.push("members " + text(Object.keys(o).filter(function (k) { return k.charAt(0) !== "$"; }).sort()));
+        } else if (v && typeof v === "object" && v.$ref !== undefined) {
+            parts.push("whose object the graph does not hold");
+        }
+        var onPage = M.byId(action.$id).KeyTargetPicker;
+        parts.push("the page's model holds " + (onPage === null ? "null" : onPage === undefined ? "nothing" : typeof onPage === "object" ? "object " + onPage.$id : typeof onPage));
+        out.notes.push(parts.join("; "));
     }
 
     async function pickType(t, catalog) {

@@ -158,6 +158,23 @@
 .macros-section .ui-button.icon.macro-actions-icon { flex: none; align-self: center; margin-left: 4px; }
 .macros-section .macro-actions-glyph { color: var(--TextFillColorTertiaryBrush); }
 
+/* Set Chroma Color (14730-14750): the picker at the left, 4 over the
+   swatch, and the swatch at the left, 80 by 20 in a line of 1 in the
+   disabled text color with corners 3, 6 over the hint. A Border paints its
+   background inside its line. */
+.macro-actions-chroma > .ui-color-picker { align-self: flex-start; margin-bottom: 4px; }
+.macro-actions-swatch {
+    flex: none;
+    align-self: flex-start;
+    box-sizing: border-box;
+    width: 80px;
+    height: 20px;
+    margin-bottom: 6px;
+    border: var(--Hairline) solid var(--TextFillColorDisabledBrush);
+    border-radius: 3px;
+    background-clip: padding-box;
+}
+
 /* A part's note (14296-14298, 14384-14386 and the others): 12, wrapped,
    in the secondary text. */
 .macro-actions-note {

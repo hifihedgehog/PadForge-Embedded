@@ -1084,3 +1084,42 @@
    stays in the middle of the room it is given, where KindIcon centers its
    glyph and its drawing (50-55, 103-109). */
 svg.kind-icon { display: inline-block; flex: none; align-self: center; vertical-align: middle; overflow: visible; }
+
+/* ColorPickerControl (Views/ColorPickerControl.xaml): the square and the
+   strip side by side, 20 apart, each in a line of 1 in the disabled text
+   color (5-74). The hue strip's stops are the markup's (58-64), and the
+   square's fades are white across and black down (26-42). The ring and the
+   bar take no pointer (44-46, 68-71), and neither frame clips them. The
+   page sets the control's margin: 12 under it on the pad page's Sticks
+   section (PadPage.xaml 5977, 6054), 4 under it in a macro step (14732). */
+.ui-color-picker {
+    display: flex;
+    align-items: flex-start;
+    column-gap: 20px;
+    width: max-content;
+    -webkit-user-select: none;
+    user-select: none;
+}
+.ui-color-picker .ui-color-frame { flex: none; border: var(--Hairline) solid var(--TextFillColorDisabledBrush); }
+.ui-color-picker .ui-color-sv,
+.ui-color-picker .ui-color-strip { position: relative; height: 200px; touch-action: none; }
+.ui-color-picker .ui-color-sv { width: 200px; }
+.ui-color-picker .ui-color-strip {
+    width: 24px;
+    background: linear-gradient(to bottom, #f00 0%, #ff0 16.6%, #0f0 33.3%, #0ff 50%, #00f 66.6%, #f0f 83.3%, #f00 100%);
+}
+.ui-color-picker .ui-color-hue,
+.ui-color-picker .ui-color-white,
+.ui-color-picker .ui-color-black { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.ui-color-picker .ui-color-white { background: linear-gradient(to right, #fff, rgba(255, 255, 255, 0)); }
+.ui-color-picker .ui-color-black { background: linear-gradient(to bottom, rgba(0, 0, 0, 0), #000); }
+.ui-color-picker .ui-color-ring {
+    position: absolute;
+    box-sizing: border-box;
+    width: 14px;
+    height: 14px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    pointer-events: none;
+}
+.ui-color-picker .ui-color-bar { position: absolute; left: -2px; width: 28px; height: 3px; background: #fff; pointer-events: none; }

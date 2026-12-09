@@ -679,6 +679,71 @@
         return select;
     }
 
+    // ColorPickerControl (Views/ColorPickerControl.xaml.cs) as the shared
+    // control draws it (controls/controls.js), its Red, Green and Blue
+    // bound both ways to the members props names, in that order. A byte the
+    // person picks goes to the box once a frame while the pointer moves,
+    // and only when it changes. The box answers each with the value the
+    // member then holds. An answer that carries a byte
+    // the picker sent moves nothing, as the picker's own writes move
+    // nothing in PadForge (182-196). Any other value moves the marks
+    // (89-97). Once the pointer lets go, the box's values show again a
+    // moment after the last went (settle). A member the box did not send
+    // keeps the picker's own value and is not written.
+    function colorPicker(src, obj, props) {
+        var box = h("div", "ui-color-picker");
+        box.setAttribute("data-ui", "ColorPickerControl");
+        var keys = ["data-r", "data-g", "data-b"], last = [null, null, null], waiting = [[], [], []], holding = false;
+        function isByte(v) { return typeof v === "number" && v >= 0 && v <= 255 && v === Math.floor(v); }
+        function shown(i) { return box.hasAttribute(keys[i]) ? Number(box.getAttribute(keys[i])) : null; }
+        // A value of the box's, handed to the picker as the binding would.
+        function take(i, v) {
+            waiting[i] = [];
+            last[i] = v;
+            box.setAttribute(keys[i], String(v));
+            UI.refresh(box);
+        }
+        props.forEach(function (p, i) {
+            if (!sent(obj, p) || !isByte(obj[p])) return;
+            last[i] = obj[p];
+            box.setAttribute(keys[i], String(obj[p]));
+        });
+        src.watch(obj, props, function (v, p) {
+            var i = props.indexOf(p);
+            if (i < 0 || !isByte(v)) return;
+            var at = waiting[i].indexOf(v);
+            if (at >= 0) waiting[i].splice(0, at + 1);
+            else take(i, v);
+        });
+        function send() {
+            props.forEach(function (p, i) {
+                var v = shown(i);
+                if (!sent(obj, p) || !isByte(v) || v === last[i]) return;
+                last[i] = v;
+                waiting[i].push(v);
+                src.set(obj, p, v);
+            });
+        }
+        function done() {
+            if (!holding) return;
+            holding = false;
+            send();
+            props.forEach(function (p, i) {
+                if (!sent(obj, p)) return;
+                src.settle(obj, p, function (now) {
+                    if (!holding && isByte(now) && now !== shown(i)) take(i, now);
+                });
+            });
+        }
+        box.addEventListener("colorchange", function () {
+            holding = true;
+            src.frame(send);
+        });
+        box.addEventListener("pointerup", function (e) { if (e.button === 0) done(); });
+        box.addEventListener("lostpointercapture", done);
+        return box;
+    }
+
     // CardBorder (ControllerIcons.xaml 204-219): a card.
     function cardBorder() { return h("div", "card-border"); }
 
@@ -961,6 +1026,7 @@
         // Values typed, slid, switched and picked
         valueEdit: valueEdit, textEdit: textEdit, keyboardRing: keyboardRing, textSelection: textSelection,
         chooseCaretIndex: chooseCaretIndex, uiSlider: uiSlider, switchCheck: switchCheck, comboBox: comboBox,
+        colorPicker: colorPicker,
         // Rows and panels
         cardBorder: cardBorder, bareGroup: bareGroup, settingRow: settingRow, fillsSlot: fillsSlot,
         tileGrid: tileGrid, partBody: partBody, moreRow: moreRow,

@@ -33,7 +33,8 @@
         show = K.show, rowLabel = K.rowLabel, unit = K.unit, description = K.description, stack = K.stack,
         chipSteel = K.chipSteel, commandButton = K.commandButton, resetButton = K.resetButton,
         settingReset = K.settingReset, resetAllButton = K.resetAllButton, valueEdit = K.valueEdit,
-        uiSlider = K.uiSlider, switchCheck = K.switchCheck, comboBox = K.comboBox, settingRow = K.settingRow,
+        uiSlider = K.uiSlider, switchCheck = K.switchCheck, comboBox = K.comboBox, colorPicker = K.colorPicker,
+        settingRow = K.settingRow,
         tileGrid = K.tileGrid, partBody = K.partBody, moreRow = K.moreRow, foldTray = K.foldTray,
         foldCard = K.foldCard, sentAll = K.sentAll, isOn = K.isOn, toByte = K.toByte, textEdit = K.textEdit,
         separator = K.separator, TYPES = K.TYPES, outputType = K.outputType, deviceFacts = K.deviceFacts,
@@ -1769,17 +1770,6 @@
             resetButton(src, pad, command, tip));
     }
 
-    // ColorPickerControl (Views/ColorPickerControl.xaml), 248 by 202: its
-    // place, kept empty until the shared control lands (web/README.md,
-    // Coming next). Its sliders and boxes below write the same three
-    // values.
-    function colorPickerStub() {
-        var stub = h("div", "color-picker-stub");
-        stub.setAttribute("data-stub", "ColorPickerControl");
-        stub.setAttribute("aria-hidden", "true");
-        return stub;
-    }
-
     // The swatch, the word Hex and the hex box (5981-6006, 6056-6078): a
     // grid of 64, 60 and the rest. The swatch is 48 by 36 in the color
     // the three values make (RgbToBrushConverter). reset is the hex box's
@@ -1823,7 +1813,7 @@
         var group = bareGroup(SW.Pad_Steering_Lock_LightbarColor);
         col.appendChild(group);
         var box = el("div", "color-box", null, group);
-        box.appendChild(colorPickerStub());
+        box.appendChild(colorPicker(src, pad, ["SteeringLockColorR", "SteeringLockColorG", "SteeringLockColorB"]));
         box.appendChild(hexLine(src, pad, ["SteeringLockColorR", "SteeringLockColorG", "SteeringLockColorB"],
             "SteeringLockLightbarColor",
             settingReset(src, pad, "ResetSettingCommand", SW.Pad_Lighting_Hex, "SteeringLockLightbarColor")));
@@ -1853,7 +1843,7 @@
         glyph.setAttribute("data-symbol", "Subtract24");
         glyph.setAttribute("data-size", "16");
         box.appendChild(commandButton(src, remove, pad, "RemoveSteeringLockPaletteColorCommand", entry));
-        box.appendChild(colorPickerStub());
+        box.appendChild(colorPicker(src, entry, ["R", "G", "B"]));
         box.appendChild(hexLine(src, entry, ["R", "G", "B"], "Hex", null));
         CHANNELS.forEach(function (c) {
             var row = el("div", "rgb-line", null, box);

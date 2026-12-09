@@ -98,6 +98,7 @@
         Macro_CursorWrite_Caveat: "While this is active, PadForge writes the cursor position every frame. Games that move the cursor themselves can interfere.", // 2802
         Macro_MouseMoveHint: "Continuously maps the selected axis to mouse movement (or scroll). Use with “Always” trigger, or a button/axis trigger with “While Held” + “Until Release.” For stick-to-mouse, create two actions: one for X axis, one for Y axis.", // 3790
         Macro_InvertAxis: "Invert Axis", // 3791
+        MacroAction_SetChromaColor_Hint: "For the duration above, paints this color on the Razer devices assigned to this virtual controller and on every other Razer device of their kinds, or on every Razer device when the Razer Chroma row is assigned. It overrides the lighting any virtual controller sets under Lights & Sound, then hands the lighting back. To hold the color for as long as the trigger is held, use While Held with Until Release. When two macros paint at once, the one lower in the list wins, so put a full-press macro below its soft-press twin. When macros on two virtual controllers paint the same kind of Razer device, the smaller player number wins. Needs Razer Synapse running.", // 4850
         Macro_PulseWhileLatched: "Pulse While Latched", // 5172
         Macro_PulseWhileLatched_Tooltip: "While latched, pulse the output on and off at the repeat interval instead of holding it solid.", // 5173
         MacroAction_ComboBreak_Tooltip: "The combo pauses here. Press the trigger again to continue. A held trigger must be released first.", // 5188
@@ -907,6 +908,30 @@
                 row.appendChild(K.unit(SW.Common_Ms));
                 row.appendChild(settingReset(src, a, "DurationMs", SW.Macro_Duration, 14723));
                 return row;
+            }
+        },
+        // StepFieldsSetChromaColor (14730-14750): the color, 4 over the
+        // swatch, a box of 80 by 20 with corners 3 in a line of 1 in the
+        // disabled text color, painted the color the three bytes make
+        // (RgbToBrushConverter), 6 over the hint. The color is the step's
+        // LightbarR, LightbarG and LightbarB, each 255 until set
+        // (MacroItem.cs 4335-4366). The StackPanel has no margin of its
+        // own.
+        {
+            flag: "IsSetChromaColorType",
+            members: ["LightbarR", "LightbarG", "LightbarB"],
+            build: function (src, a) {
+                var part = K.stack("macro-actions-chroma");
+                part.appendChild(tag(K.colorPicker(src, a, ["LightbarR", "LightbarG", "LightbarB"]), 14732));
+                var swatch = el("div", "macro-actions-swatch", null, part);
+                function paint() {
+                    swatch.style.backgroundColor = "rgb(" + K.toByte(a.LightbarR) + ", " + K.toByte(a.LightbarG) + ", "
+                        + K.toByte(a.LightbarB) + ")";
+                }
+                paint();
+                src.watch(a, ["LightbarR", "LightbarG", "LightbarB"], paint);
+                part.appendChild(note(SW.MacroAction_SetChromaColor_Hint));
+                return part;
             }
         },
         // StepFieldsMouseMove (15924-16008), 6 under it, for the MouseMove

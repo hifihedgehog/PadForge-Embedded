@@ -144,6 +144,35 @@
         await sleep(0);
     }
 
+    // Drags across a part with the left button, as the browser reports a
+    // mouse drag: pointerdown at the first point, pointermove at each point
+    // after it with the button held, and pointerup at the last. Each point
+    // is in the part's own pixels from its top left. The events go to the
+    // element at the first point, as a drag's capture sends them there
+    // wherever the pointer goes. A press with one point is a click.
+    async function drag(part, points, what) {
+        reachable(part, what);
+        var r = part.getBoundingClientRect();
+        var kx = part.clientWidth ? r.width / part.clientWidth : 1, ky = part.clientHeight ? r.height / part.clientHeight : 1;
+        var at = points.map(function (p) { return [r.left + p[0] * kx, r.top + p[1] * ky]; });
+        var target = document.elementFromPoint(at[0][0], at[0][1]);
+        if (!target || (target !== part && !part.contains(target))) throw new Error(what + " is covered at the drag's start by " + describe(target));
+        function send(type, p, button, buttons) {
+            target.dispatchEvent(new PointerEvent(type, {
+                bubbles: true, cancelable: true, composed: true, pointerId: 1, pointerType: "mouse", isPrimary: true,
+                clientX: p[0], clientY: p[1], button: button, buttons: buttons
+            }));
+        }
+        send("pointerdown", at[0], 0, 1);
+        for (var i = 1; i < at.length; i++) {
+            await sleep(16);
+            send("pointermove", at[i], -1, 1);
+        }
+        await sleep(16);
+        send("pointerup", at[at.length - 1], 0, 0);
+        await sleep(0);
+    }
+
     // The words a shared ComboBox's box shows.
     function comboShows(select) {
         var t = select && select.boxCombo && select.boxCombo.box.querySelector(".ui-combo-text");
@@ -259,7 +288,7 @@
 
     global.BoxClick = {
         sleep: sleep, deadline: deadline, step: step, waitFor: waitFor, reachable: reachable, click: click,
-        leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, comboPick: comboPick,
+        leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, drag: drag, comboPick: comboPick,
         comboShows: comboShows, fresh: fresh, listen: listen, tap: tap, asks: asks, result: result
     };
 })(window);

@@ -1268,6 +1268,186 @@
         replace(el, kindIcon(el.getAttribute("data-glyph"), el.getAttribute("data-kind"), el.getAttribute("data-size")));
     };
 
+    // ColorPickerControl (Views/ColorPickerControl.xaml and .xaml.cs): a
+    // square of saturation across and value down, 200 by 200, and a strip
+    // of hue, 24 by 200, 20 to its right, each in a line of 1 in the
+    // disabled text color (xaml 5-74). The square is the hue under a white
+    // fade across and a black fade down (24-42), with a ring of 14 on the
+    // color (44-46). The strip runs from red at the top through the hues to
+    // red at the foot (55-67), with a bar of 28 by 3 on the hue, 2 past the
+    // strip on each side (68-71). A shape's line lies inside its bounds
+    // (wpf Ellipse.cs 109-116, Rectangle.cs 163-170), so the ring is a line
+    // of 2 inside its 14 and the bar is white through. Neither frame clips
+    // the marks. The color is three bytes, data-r, data-g and data-b: red
+    // 0, green 0 and blue 255 where none is set (xaml.cs 31-42). The marks
+    // follow each byte that changes, one at a time in that order, and the
+    // hue stays where the color has no saturation (89-97, 198-207). A press
+    // of the left button in the square or the strip, and a move with it
+    // held, set the color from the pointer, and a move without it ends the
+    // drag (103-176). The control then writes the bytes that changed to its
+    // data attributes and fires colorchange, whose detail is { rgb, changed
+    // }, and the marks stay where the pointer put them (182-196). Screen
+    // readers pass over it (21-29), and it takes no focus. After setting
+    // its data, call BoxUI.refresh(el).
+    var PICKER_KEYS = ["data-r", "data-g", "data-b"], PICKER_START = [0, 0, 255];
+
+    // Math.Round (264): a half goes to the even byte.
+    function roundHalfEven(x) {
+        var f = Math.floor(x), d = x - f;
+        return d > 0.5 || (d === 0.5 && f % 2 !== 0) ? f + 1 : f;
+    }
+
+    function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+
+    // HsvToRgb (244-265): hue in degrees, saturation and value from 0 to 1.
+    function hsvToRgb(hue, sat, val) {
+        hue = ((hue % 360) + 360) % 360;
+        sat = clamp01(sat);
+        val = clamp01(val);
+        var c = val * sat, hp = hue / 60, x = c * (1 - Math.abs(hp % 2 - 1)), m = val - c, k;
+        if (hp < 1) k = [c, x, 0];
+        else if (hp < 2) k = [x, c, 0];
+        else if (hp < 3) k = [0, c, x];
+        else if (hp < 4) k = [0, x, c];
+        else if (hp < 5) k = [x, 0, c];
+        else k = [c, 0, x];
+        return [roundHalfEven((k[0] + m) * 255), roundHalfEven((k[1] + m) * 255), roundHalfEven((k[2] + m) * 255)];
+    }
+
+    // RgbToHsv (267-285): [hue, saturation, value].
+    function rgbToHsv(r, g, b) {
+        var rf = r / 255, gf = g / 255, bf = b / 255;
+        var max = Math.max(rf, Math.max(gf, bf)), min = Math.min(rf, Math.min(gf, bf)), delta = max - min;
+        var sat = max === 0 ? 0 : delta / max, hue;
+        if (delta === 0) return [0, sat, max];
+        if (max === rf) hue = 60 * (((gf - bf) / delta) % 6);
+        else if (max === gf) hue = 60 * (((bf - rf) / delta) + 2);
+        else hue = 60 * (((rf - gf) / delta) + 4);
+        if (hue < 0) hue += 360;
+        return [hue, sat, max];
+    }
+
+    kinds.ColorPickerControl = function (el) {
+        el.classList.add("ui-color-picker");
+        el.setAttribute("aria-hidden", "true");
+        var svFrame = h("div", "ui-color-frame"), sv = h("div", "ui-color-sv"), hueLayer = h("div", "ui-color-hue");
+        var ring = h("div", "ui-color-ring");
+        sv.appendChild(hueLayer);
+        sv.appendChild(h("div", "ui-color-white"));
+        sv.appendChild(h("div", "ui-color-black"));
+        sv.appendChild(ring);
+        svFrame.appendChild(sv);
+        var stripFrame = h("div", "ui-color-frame"), strip = h("div", "ui-color-strip"), bar = h("div", "ui-color-bar");
+        strip.appendChild(bar);
+        stripFrame.appendChild(strip);
+        el.appendChild(svFrame);
+        el.appendChild(stripFrame);
+        var rgb = PICKER_START.slice(), hue = 0, sat = 0, val = 0;
+
+        // RecomputeHsvFromRgb (198-207).
+        function recompute() {
+            var hsv = rgbToHsv(rgb[0], rgb[1], rgb[2]);
+            if (hsv[1] > 0) hue = hsv[0];
+            sat = hsv[1];
+            val = hsv[2];
+        }
+        // RefreshHueLayer (216-221).
+        function paintHue() {
+            hueLayer.style.backgroundColor = "rgb(" + hsvToRgb(hue, 1, 1).join(", ") + ")";
+        }
+        // RefreshCursors (225-238), each mark's place rounded as the
+        // layout rounds a child's offset (wpf FrameworkElement.cs
+        // 4765-4770).
+        function place() {
+            var w = sv.clientWidth || 200, sh = sv.clientHeight || 200, hh = strip.clientHeight || 200;
+            ring.style.left = snap(sat * w - 7) + "px";
+            ring.style.top = snap((1 - val) * sh - 7) + "px";
+            bar.style.top = snap(hue / 360 * hh - 1.5) + "px";
+        }
+        // WriteRgbFromHsv (182-196): only a byte that changes is written,
+        // as a dependency property set to the value it holds changes
+        // nothing.
+        function write() {
+            var next = hsvToRgb(hue, sat, val), changed = [false, false, false], any = false;
+            for (var i = 0; i < 3; i++) {
+                if (next[i] === rgb[i]) continue;
+                rgb[i] = next[i];
+                el.setAttribute(PICKER_KEYS[i], String(next[i]));
+                changed[i] = any = true;
+            }
+            if (any) fire(el, "colorchange", { rgb: rgb.slice(), changed: changed });
+        }
+        // The pointer's place on a part, in its own pixels.
+        function at(part, e) {
+            var r = part.getBoundingClientRect();
+            var kx = r.width ? part.clientWidth / r.width : 1, ky = r.height ? part.clientHeight / r.height : 1;
+            return [(e.clientX - r.left) * kx, (e.clientY - r.top) * ky];
+        }
+        // UpdateSvFromMouse (130-138).
+        function svFrom(e) {
+            var p = at(sv, e);
+            sat = clamp01(p[0] / (sv.clientWidth || 200));
+            val = clamp01(1 - p[1] / (sv.clientHeight || 200));
+            write();
+            place();
+        }
+        // UpdateHueFromMouse (169-176).
+        function hueFrom(e) {
+            hue = clamp01(at(strip, e)[1] / (strip.clientHeight || 200)) * 360;
+            write();
+            paintHue();
+            place();
+        }
+        // The handlers of either part (103-128, 144-167).
+        function drag(part, from) {
+            var on = false;
+            function end(e) {
+                on = false;
+                if (part.hasPointerCapture(e.pointerId)) part.releasePointerCapture(e.pointerId);
+            }
+            part.addEventListener("pointerdown", function (e) {
+                if (e.button !== 0) return;
+                on = true;
+                try { part.setPointerCapture(e.pointerId); } catch (x) { /* a pointer already gone */ }
+                from(e);
+            });
+            part.addEventListener("pointermove", function (e) {
+                if (!(e.buttons & 1)) {
+                    if (on) end(e);
+                    return;
+                }
+                if (on) from(e);
+            });
+            part.addEventListener("pointerup", function (e) {
+                if (e.button === 0) end(e);
+            });
+        }
+        // OnRgbChanged (89-97) for each byte set on the element that
+        // differs from the one held.
+        function sync() {
+            var moved = false;
+            for (var i = 0; i < 3; i++) {
+                var a = el.getAttribute(PICKER_KEYS[i]), v = a == null || a === "" ? NaN : +a;
+                if (!(v >= 0 && v <= 255 && v === Math.floor(v)) || v === rgb[i]) continue;
+                rgb[i] = v;
+                recompute();
+                moved = true;
+            }
+            if (moved) {
+                paintHue();
+                place();
+            }
+        }
+        drag(sv, svFrom);
+        drag(strip, hueFrom);
+        sync();
+        // Loaded (81-86).
+        recompute();
+        paintHue();
+        place();
+        el.boxColor = { sync: sync };
+    };
+
     // Slider (EmberSlider, PadForge App.xaml 1277-1367): the side before
     // the thumb is filled to the value. --fill is the value's place from 0
     // to 1. It follows the user's drag and keys through the input event,
@@ -1588,8 +1768,9 @@
     // min or max changed, a ComboBox's select after its options or value
     // changed, a ToggleSwitch after its box was checked in code, a
     // FoldCard or MoreRow after its data attributes changed, a reset
-    // button after its label, title or words changed, a BatteryMeter or a
-    // KindIcon after its data changed, a ScrollViewer or
+    // button after its label, title or words changed, a BatteryMeter, a
+    // KindIcon or a ColorPickerControl after its data changed, a
+    // ScrollViewer or
     // DynamicScrollViewer after a change its observers do not see, such as
     // its overflow set in code.
     UI.refresh = function (el) {
@@ -1597,6 +1778,7 @@
         else if (el.boxReset) el.boxReset.sync();
         else if (el.boxBattery) el.boxBattery.sync();
         else if (el.boxKind) el.boxKind.sync();
+        else if (el.boxColor) el.boxColor.sync();
         else if (el.boxFold) el.boxFold.sync();
         else if (el.boxCombo) el.boxCombo.refresh();
         else if (el.boxBar) el.boxBar.update();
