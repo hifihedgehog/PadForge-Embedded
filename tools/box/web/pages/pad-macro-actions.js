@@ -47,6 +47,11 @@
         MacroAction_TextBlock_Delay: "Delay Between Letters", // 1569
         MacroAction_TextBlock_Delay_Tooltip: "Milliseconds between typed characters, up to 1000. 0 types the whole text at once.", // 1570
         Macro_Reset_Interval: "Reset Interval", // 2359
+        Macro_Reset_SlowInterval: "Reset Slow Interval", // 2360
+        Macro_Reset_InsetX: "Reset Inset X", // 2361
+        Macro_Reset_InsetY: "Reset Inset Y", // 2362
+        Macro_Reset_RampStart: "Reset Ramp Start", // 2363
+        Macro_Reset_RampEnd: "Reset Ramp End", // 2364
         Macro_Do_Header: "Do", // 2636
         Macro_AddAction: "Add Action", // 2637
         Macro_ActionType: "Type", // 2638
@@ -60,9 +65,21 @@
         Macro_SetGyroEngaged_Toggle: "Toggle", // 2768
         Macro_SetGyroEngaged_On: "On", // 2769
         Macro_SetGyroEngaged_Off: "Off", // 2770
+        MacroAction_MouseRecenter_Tooltip: "Snaps the desktop cursor to the center of the primary monitor when this macro fires. Pick which axes recenter.", // 2773
+        Macro_CursorRecenterMode_Label: "Mode", // 2775
+        MacroAction_MouseFixPosition_Tooltip: "Toggles a sticky cursor pin on press. Press once to pin the cursor at the target coordinate, press again to release.", // 2777
+        Macro_CursorPinMode_Label: "Mode", // 2779
+        Macro_CursorPinX_Label: "Pin X", // 2780
+        Macro_CursorPinY_Label: "Pin Y", // 2781
+        MacroAction_MouseLimitRegion_Tooltip: "Toggles a cursor region clamp on press. Press once to keep the cursor inside the region, press again to release.", // 2783
+        Macro_MouseX_Label: "Mouse X", // 2791
+        Macro_MouseY_Label: "Mouse Y", // 2792
         Macro_NudgeDx_Label: "Horizontal Offset", // 2793
         Macro_NudgeDy_Label: "Vertical Offset", // 2794
         Macro_RepeatInterval_Label: "Interval", // 2795
+        Macro_CursorClampMode_Label: "Mode", // 2799
+        Macro_CursorClampInsetX_Label: "Inset X", // 2800
+        Macro_CursorClampInsetY_Label: "Inset Y", // 2801
         Macro_CursorWrite_Caveat: "While this is active, PadForge writes the cursor position every frame. Games that move the cursor themselves can interfere.", // 2802
         Macro_PulseWhileLatched: "Pulse While Latched", // 5172
         Macro_PulseWhileLatched_Tooltip: "While latched, pulse the output on and off at the repeat interval instead of holding it solid.", // 5173
@@ -72,7 +89,19 @@
         MacroAction_GyroRecenter_Tooltip: "Zeroes the pad’s accumulated gyro aim references on press. Smoothing history clears, the Motion Lean neutral re-captures, the gravity estimate re-seeds from the controller’s current pose, and the turn the Motion Pitch, Yaw, and Roll rows built is undone.", // 5198
         MacroAction_CenterMouseSteering_Tooltip: "Puts the wheel of every Mouse Travel input on this virtual controller back at center.", // 5200
         Macro_PressureScaledRate: "Pressure-Scaled Rate", // 5504
-        Macro_PressureScaledRate_Tooltip: "The repeat rate follows how hard the selected analog source is pressed. A light press repeats at the Slow Interval, a full press at the Interval above, and everything between blends smoothly." // 5505
+        Macro_PressureScaledRate_Tooltip: "The repeat rate follows how hard the selected analog source is pressed. A light press repeats at the Slow Interval, a full press at the Interval above, and everything between blends smoothly.", // 5505
+        Macro_SlowInterval_Label: "Slow Interval", // 5506
+        Macro_SlowInterval_Tooltip: "Repeat period at the lightest press. The Interval row above is the full-press period.", // 5507
+        Macro_TurboRateCurve_Label: "Rate Curve", // 5508
+        Macro_PressureTurboHint: "Pick the analog source the rate follows: a trigger, a DualShock 3 pressure axis (Axis 6-15), or the stick this macro triggers on. When the source is the trigger’s own axis, the pressure follows the trigger’s direction, so a stick reads 0 at center and 1 at full push either way.", // 5509
+        Macro_PressureStart_Label: "Ramp Start", // 5511
+        Macro_PressureStart_Tooltip: "Pressure where the ramp begins. Below this, the rate stays at the Slow Interval.", // 5512
+        Macro_PressureEnd_Label: "Ramp End", // 5513
+        Macro_PressureEnd_Tooltip: "Pressure where the ramp tops out. At and above this, the rate is the full-press Interval.", // 5514
+        Macro_CursorClampOffsetX_Label: "Offset X", // 6588
+        Macro_CursorClampOffsetY_Label: "Offset Y", // 6589
+        Macro_Reset_OffsetX: "Reset Offset X", // 6590
+        Macro_Reset_OffsetY: "Reset Offset Y" // 6591
     };
 
     // Plumbing
@@ -175,6 +204,26 @@
         sync();
         src.watch(obj, member, sync);
     }
+
+    // A row of a whole number written when its box loses the focus: a
+    // TextBox with the FieldValueEdit style and Margin 0 bound to an int,
+    // which StringFormat F0 shows whole, then the row's reset.
+    function wholeRow(src, obj, prop, words, pf, reset) {
+        var row = line();
+        row.appendChild(label(words));
+        row.appendChild(tag(K.valueEdit(src, obj, prop, { int: true, cls: "macros-field", label: words }), pf));
+        row.appendChild(reset);
+        return row;
+    }
+
+    // The Mode pickers of the cursor steps: their three ComboBoxItems in
+    // the markup's order and words, each Tag the enum's name (14417-14419,
+    // 14433-14435 and 14463-14465, MacroItem.cs 7926-7948).
+    var CURSOR_AXES = [
+        { text: "X+Y", value: "XAndY" },
+        { text: "X", value: "XOnly" },
+        { text: "Y", value: "YOnly" }
+    ];
 
     // A ComboBox whose ComboBoxItems the markup lists, in its order and
     // words, each with its Tag as the value SelectedValue writes: an
@@ -408,6 +457,100 @@
         { flag: "IsGyroRecenterType", members: [], build: function () { return note(SW.MacroAction_GyroRecenter_Tooltip); } },
         { flag: "IsComboBreakType", members: [], build: function () { return note(SW.MacroAction_ComboBreak_Tooltip); } },
         { flag: "IsCenterMouseSteeringType", members: [], build: function () { return note(SW.MacroAction_CenterMouseSteering_Tooltip); } },
+        // StepFieldsMouseRecenter (14410-14423): which axes snap to the
+        // center, 160 wide at the least and sized to its items.
+        {
+            flag: "IsMouseRecenterType",
+            members: ["CursorRecenterMode"],
+            build: function (src, a) {
+                var row = line();
+                row.appendChild(label(SW.Macro_CursorRecenterMode_Label));
+                row.appendChild(tag(fixedCombo(src, a, "CursorRecenterMode", CURSOR_AXES, {
+                    minWidth: 160, sizeToItems: true, label: SW.Macro_CursorRecenterMode_Label,
+                    tip: SW.MacroAction_MouseRecenter_Tooltip
+                }), 14413));
+                row.appendChild(settingReset(src, a, "CursorRecenterMode", SW.Macro_CursorRecenterMode_Label, 14421));
+                return row;
+            }
+        },
+        // StepFieldsMouseFixPosition (14425-14453), 6 under it: which axes
+        // the pin holds, the pin's place in pixels and the caveat. The
+        // setters keep a place at 0 or more and inside the primary monitor
+        // (MacroItem.cs 5743-5761 and 7075-7087), and the resets put back
+        // the monitor's center (SettingResetCommands.cs 1776-1784). With no
+        // monitor found, the setters keep only the floor at 0 and the
+        // resets do nothing.
+        {
+            flag: "IsMouseFixPositionType",
+            members: ["CursorPinMode", "CursorPinX", "CursorPinY"],
+            build: function (src, a) {
+                var part = K.stack("macro-actions-part");
+                var mode = el("div", "row-option-line", null, part);
+                mode.appendChild(label(SW.Macro_CursorPinMode_Label));
+                mode.appendChild(tag(fixedCombo(src, a, "CursorPinMode", CURSOR_AXES, {
+                    minWidth: 160, sizeToItems: true, label: SW.Macro_CursorPinMode_Label,
+                    tip: SW.MacroAction_MouseFixPosition_Tooltip
+                }), 14429));
+                mode.appendChild(settingReset(src, a, "CursorPinMode", SW.Macro_CursorPinMode_Label, 14437));
+                part.appendChild(wholeRow(src, a, "CursorPinX", SW.Macro_CursorPinX_Label, 14441,
+                    settingReset(src, a, "CursorPinX", SW.Macro_CursorPinX_Label, 14442)));
+                part.appendChild(wholeRow(src, a, "CursorPinY", SW.Macro_CursorPinY_Label, 14446,
+                    settingReset(src, a, "CursorPinY", SW.Macro_CursorPinY_Label, 14447)));
+                part.appendChild(note(SW.Macro_CursorWrite_Caveat));
+                return part;
+            }
+        },
+        // StepFieldsMouseLimitRegion (14455-14493), 6 under it: which axes
+        // the region holds, its insets from the screen's edges and its
+        // offsets from the center in pixels, and the caveat. The inset
+        // resets put back 50 and the offset resets 0, through the action's
+        // own commands (MacroItem.cs 6299-6321). The setters keep an inset
+        // at 0 or more and each value within half the primary monitor
+        // (6259-6297 and 7089-7107).
+        {
+            flag: "IsMouseLimitRegionType",
+            members: ["CursorClampMode", "CursorClampInsetX", "CursorClampInsetY", "CursorClampOffsetX", "CursorClampOffsetY"],
+            build: function (src, a) {
+                var part = K.stack("macro-actions-part");
+                var mode = el("div", "row-option-line", null, part);
+                mode.appendChild(label(SW.Macro_CursorClampMode_Label));
+                mode.appendChild(tag(fixedCombo(src, a, "CursorClampMode", CURSOR_AXES, {
+                    minWidth: 160, sizeToItems: true, label: SW.Macro_CursorClampMode_Label,
+                    tip: SW.MacroAction_MouseLimitRegion_Tooltip
+                }), 14459));
+                mode.appendChild(settingReset(src, a, "CursorClampMode", SW.Macro_CursorClampMode_Label, 14467));
+                part.appendChild(wholeRow(src, a, "CursorClampInsetX", SW.Macro_CursorClampInsetX_Label, 14471,
+                    commandReset(src, a, "ResetCursorClampInsetXCommand", SW.Macro_Reset_InsetX, 14472)));
+                part.appendChild(wholeRow(src, a, "CursorClampInsetY", SW.Macro_CursorClampInsetY_Label, 14476,
+                    commandReset(src, a, "ResetCursorClampInsetYCommand", SW.Macro_Reset_InsetY, 14477)));
+                part.appendChild(wholeRow(src, a, "CursorClampOffsetX", SW.Macro_CursorClampOffsetX_Label, 14481,
+                    commandReset(src, a, "ResetCursorClampOffsetXCommand", SW.Macro_Reset_OffsetX, 14482)));
+                part.appendChild(wholeRow(src, a, "CursorClampOffsetY", SW.Macro_CursorClampOffsetY_Label, 14486,
+                    commandReset(src, a, "ResetCursorClampOffsetYCommand", SW.Macro_Reset_OffsetY, 14487)));
+                part.appendChild(note(SW.Macro_CursorWrite_Caveat));
+                return part;
+            }
+        },
+        // StepFieldsMoveMouseToScreenPosition (14495-14516), 6 under it:
+        // the cursor's target in pixels, then the caveat in the control
+        // column, 202 in. Pick on Screen (14509-14511) is not drawn: it
+        // reads where the cursor sits on the PC's screen, which a page
+        // cannot pick. The setters and
+        // resets work as Fix Mouse Position's (MacroItem.cs 5763-5793,
+        // SettingResetCommands.cs 1866-1874).
+        {
+            flag: "IsMoveMouseToScreenPositionType",
+            members: ["MouseX", "MouseY"],
+            build: function (src, a) {
+                var part = K.stack("macro-actions-part");
+                part.appendChild(wholeRow(src, a, "MouseX", SW.Macro_MouseX_Label, 14499,
+                    settingReset(src, a, "MouseX", SW.Macro_MouseX_Label, 14500)));
+                part.appendChild(wholeRow(src, a, "MouseY", SW.Macro_MouseY_Label, 14504,
+                    settingReset(src, a, "MouseY", SW.Macro_MouseY_Label, 14505)));
+                part.appendChild(note(SW.Macro_CursorWrite_Caveat, "macro-actions-column-note"));
+                return part;
+            }
+        },
         // StepFieldsMouseNudge (14520-14536), 6 under it: the offsets
         // in pixels, signed, each written when its box loses the focus,
         // and the caveat. StringFormat F0 on an int shows the whole
@@ -499,6 +642,56 @@
                     SW.Macro_PressureScaledRate_Tooltip), 14587));
                 row.appendChild(settingReset(src, a, "PressureScaledRate", SW.Macro_PressureScaledRate, 14589));
                 return row;
+            }
+        },
+        // StepFieldsPressureTurboRows (14592-14663), shown while the repeat
+        // rate follows a pressure (ShowsPressureTurboRows, MacroItem.cs
+        // 6085): the slow interval in ms, the rate curve, the ramp's start
+        // and end in percent, and the hint. Each box writes when it loses the
+        // focus. The setters hold the slow interval to 10 through 2000, the
+        // start to 0 through 99 and the end to 1 through 100 (6025-6069), and
+        // the three ResetButtons run the action's own commands (6071-6079
+        // and 6102-6107). The Device and Axis rows (14624-14658) wait for the
+        // box to send their lists, which PadForge's code-behind fills
+        // (PadPage.xaml.cs 6472-6551).
+        {
+            flag: "ShowsPressureTurboRows",
+            members: ["SlowIntervalMs", "TurboRateCurveOptions", "TurboRateCurve", "PressureStartPercent", "PressureEndPercent"],
+            build: function (src, a) {
+                var part = K.stack("macro-actions-turbo");
+                var slow = el("div", "row-option-line", null, part);
+                slow.appendChild(label(SW.Macro_SlowInterval_Label, SW.Macro_SlowInterval_Tooltip));
+                slow.appendChild(tag(K.valueEdit(src, a, "SlowIntervalMs", {
+                    int: true, cls: "macros-field", label: SW.Macro_SlowInterval_Label
+                }), 14596));
+                slow.appendChild(K.unit(SW.Common_Ms));
+                slow.appendChild(commandReset(src, a, "ResetSlowIntervalMsCommand", SW.Macro_Reset_SlowInterval, 14598));
+                // The curve (14602-14606): the options by Display, writing
+                // Value, 150 wide at the least.
+                var curve = el("div", "row-option-line", null, part);
+                curve.appendChild(label(SW.Macro_TurboRateCurve_Label));
+                curve.appendChild(tag(picker(src, a, "TurboRateCurve", {
+                    items: function () { return a.TurboRateCurveOptions; },
+                    minWidth: 150, label: SW.Macro_TurboRateCurve_Label,
+                    watch: [a, "TurboRateCurveOptions"]
+                }), 14602));
+                curve.appendChild(settingReset(src, a, "TurboRateCurve", SW.Macro_TurboRateCurve_Label, 14607));
+                var start = el("div", "row-option-line", null, part);
+                start.appendChild(label(SW.Macro_PressureStart_Label, SW.Macro_PressureStart_Tooltip));
+                start.appendChild(tag(K.valueEdit(src, a, "PressureStartPercent", {
+                    int: true, cls: "macros-field", label: SW.Macro_PressureStart_Label
+                }), 14614));
+                start.appendChild(K.unit("%"));
+                start.appendChild(commandReset(src, a, "ResetPressureStartCommand", SW.Macro_Reset_RampStart, 14616));
+                var end = el("div", "row-option-line", null, part);
+                end.appendChild(label(SW.Macro_PressureEnd_Label, SW.Macro_PressureEnd_Tooltip));
+                end.appendChild(tag(K.valueEdit(src, a, "PressureEndPercent", {
+                    int: true, cls: "macros-field", label: SW.Macro_PressureEnd_Label
+                }), 14620));
+                end.appendChild(K.unit("%"));
+                end.appendChild(commandReset(src, a, "ResetPressureEndCommand", SW.Macro_Reset_RampEnd, 14622));
+                part.appendChild(note(SW.Macro_PressureTurboHint, "macro-actions-turbo-hint"));
+                return part;
             }
         },
         // StepFieldsAnyVcButton (14667-14688), 6 under it: Buttons, its
