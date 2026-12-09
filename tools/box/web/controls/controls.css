@@ -405,6 +405,25 @@
     cursor: pointer;
 }
 .ui-combo-item.highlight { background: var(--ComboBoxItemBackgroundSelected); }
+/* A group's head, InputGroupHead (PadPage.xaml 812-818): its name at 12 and
+   SemiBold in the secondary text, cut short with an ellipsis, on the subtle
+   secondary fill, 6 by 3 around it, across the list. WPF's GroupItem puts
+   the group's items 5 further in (Aero2.NormalColor.xaml 2382-2393), after
+   the item's own 6 (ComboBox.xaml 23). An empty name keeps a line's
+   height, as an empty TextBlock does. */
+.ui-combo-head {
+    min-height: 16px;
+    padding: 3px 6px;
+    background: var(--SubtleFillColorSecondaryBrush);
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.ui-combo-group > .ui-combo-item { margin-left: 11px; }
 .ui-combo-item.selected { color: var(--ComboBoxItemForegroundSelected); }
 .ui-combo-item.selected::before {
     content: "";

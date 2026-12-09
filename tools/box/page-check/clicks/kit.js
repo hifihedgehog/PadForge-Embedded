@@ -1,0 +1,235 @@
+// The click scripts' shared parts. box-click.py loads this file into the
+// page, then a section's script, which drives the page's controls as a
+// person does and reads the box's own values back.
+//
+// A control is clicked only where a person could click it: shown, with
+// room, not disabled, and the topmost thing at its center (reachable).
+//
+// BoxClick.fresh() reads the box's state on a connection of its own: it
+// opens a second socket, takes the first message, the whole graph, and
+// closes it. It sends nothing, so it never moves the box's page.
+// Every connection takes its ids from the
+// host's one ObjectIds (model/CoreHost.cs), which keeps an object's id for
+// the object's life (model/Graph.cs), so the page's id names the same
+// object in that graph.
+(function (global) {
+    "use strict";
+
+    function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+    // A time after which no step starts, so the script's own clean-up runs
+    // before box-click.py's limit on the run ends it.
+    var end = Infinity;
+    function deadline(ms) { end = Date.now() + ms; }
+    function step(what) {
+        if (Date.now() > end) throw new Error("the run's time ran out before " + what);
+    }
+
+    async function waitFor(fn, ms, what) {
+        var until = Date.now() + (ms || 5000);
+        for (;;) {
+            var v;
+            try { v = fn(); } catch (e) { v = undefined; }
+            if (v) return v;
+            if (Date.now() > until) throw new Error("timed out waiting for " + (what || "a condition"));
+            await sleep(40);
+        }
+    }
+
+    function describe(node) {
+        if (!node) return "nothing";
+        var s = node.tagName ? node.tagName.toLowerCase() : String(node.nodeName);
+        if (node.className && typeof node.className === "string") s += "." + node.className.trim().split(/\s+/).join(".");
+        return s;
+    }
+
+    // A control a person can click. It is scrolled to the middle of the view
+    // first, unless o.noScroll: a list's item, whose list a scroll outside
+    // it closes (controls/controls.js, kinds.ComboBox scrolled).
+    function reachable(el, what, o) {
+        if (!el) throw new Error("no " + what);
+        if (el.disabled) throw new Error(what + " is disabled");
+        var r = el.getBoundingClientRect();
+        if (r.width < 1 || r.height < 1) throw new Error(what + " takes no room");
+        if (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) {
+            if (o && o.noScroll) throw new Error(what + " is outside the view");
+            el.scrollIntoView({ block: "center", inline: "nearest" });
+            r = el.getBoundingClientRect();
+        }
+        var top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        if (!top || (top !== el && !el.contains(top))) throw new Error(what + " is covered at its center by " + describe(top));
+        return el;
+    }
+
+    function click(el, what, o) {
+        reachable(el, what, o);
+        el.click();
+    }
+
+    // A box that leaves its text to the box when the focus leaves it
+    // (pages/pad-kit.js, textEdit and valueEdit). A blur the browser does
+    // not raise, as for a page that is not the active window, is raised
+    // here.
+    async function leave(input) {
+        var left = false;
+        function seen() { left = true; }
+        input.addEventListener("blur", seen);
+        input.blur();
+        await sleep(0);
+        input.removeEventListener("blur", seen);
+        if (!left) input.dispatchEvent(new FocusEvent("blur"));
+    }
+
+    // Types a text over a box's text and leaves the box.
+    async function typeThenLeave(input, text, what) {
+        reachable(input, what);
+        input.focus();
+        input.value = text;
+        input.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
+        await leave(input);
+    }
+
+    // Types a text one letter at a time at the end of a box's text, as a
+    // box bound with UpdateSourceTrigger=PropertyChanged takes it
+    // (pages/pad-macro-actions.js, liveText), then leaves the box.
+    async function typeLive(input, text, what, gapMs) {
+        reachable(input, what);
+        input.focus();
+        for (var i = 0; i < text.length; i++) {
+            var ch = text[i];
+            input.value += ch;
+            input.dispatchEvent(new InputEvent("input", {
+                bubbles: true, inputType: ch === "\n" ? "insertLineBreak" : "insertText", data: ch === "\n" ? null : ch
+            }));
+            await sleep(gapMs || 60);
+        }
+        await leave(input);
+    }
+
+    // The shared ComboBox (controls/controls.js, kinds.ComboBox): a click
+    // on its box opens its list, and a click on an item picks it. match
+    // picks the select's option. Returns the item's words.
+    async function comboPick(select, match, what) {
+        var api = select && select.boxCombo;
+        if (!api) throw new Error(what + " is no shared ComboBox");
+        var at = -1;
+        for (var i = 0; i < select.options.length; i++) {
+            if (match(select.options[i])) { at = i; break; }
+        }
+        if (at < 0) throw new Error(what + " has no such item");
+        click(api.box, what);
+        var popup = await waitFor(function () { return document.querySelector(".ui-combo-popup"); }, 2000, what + "'s list");
+        var list = popup.querySelector(".ui-combo-list");
+        var item = popup.querySelector('.ui-combo-item[data-index="' + at + '"]');
+        if (!list || !item) throw new Error(what + "'s list has no item " + at);
+        if (item.offsetTop < list.scrollTop || item.offsetTop + item.offsetHeight > list.scrollTop + list.clientHeight) {
+            list.scrollTop = item.offsetTop - (list.clientHeight - item.offsetHeight) / 2;
+            await sleep(30);
+        }
+        click(item, what + "'s item", { noScroll: true });
+        return select.options[at].textContent;
+    }
+
+    // The words a shared ComboBox's box shows.
+    function comboShows(select) {
+        var t = select && select.boxCombo && select.boxCombo.box.querySelector(".ui-combo-text");
+        return t ? t.textContent : null;
+    }
+
+    function fresh() {
+        return new Promise(function (resolve, reject) {
+            var ws = new WebSocket((location.protocol === "https:" ? "wss:" : "ws:") + "//" + location.host + "/ws");
+            var timer = setTimeout(function () {
+                try { ws.close(); } catch (e) { }
+                reject(new Error("no graph came on a fresh connection in 30 s"));
+            }, 30000);
+            ws.onmessage = function (ev) {
+                var m;
+                try { m = JSON.parse(ev.data); } catch (e) { return; }
+                if (!m || m.op !== "graph") return;
+                clearTimeout(timer);
+                try { ws.close(); } catch (e) { }
+                var byId = new Map();
+                (function index(v) {
+                    if (v === null || typeof v !== "object") return;
+                    if (Array.isArray(v)) { v.forEach(index); return; }
+                    if (v.$ref !== undefined) return;
+                    if (v.$id !== undefined) byId.set(v.$id, v);
+                    for (var k in v) if (k !== "$id" && k !== "$type") index(v[k]);
+                })(m.root);
+                resolve({
+                    obj: function (id) { return byId.get(id); },
+                    get: function (id, prop) {
+                        var o = byId.get(id);
+                        if (!o) throw new Error("the box's graph holds no object " + id);
+                        return o[prop];
+                    }
+                });
+            };
+            ws.onerror = function () {
+                clearTimeout(timer);
+                reject(new Error("the fresh connection failed"));
+            };
+        });
+    }
+
+    // A second connection that keeps the change messages for some members
+    // of one object, each with the time it came (performance.now()), until
+    // stop() closes it. Its graph comes first and is passed over. The ids
+    // are the page's, since the box keeps one ObjectIds for every
+    // connection (CoreHost.cs).
+    function listen(id, members) {
+        return new Promise(function (resolve, reject) {
+            var ws = new WebSocket((location.protocol === "https:" ? "wss:" : "ws:") + "//" + location.host + "/ws");
+            var got = [], ready = false;
+            var timer = setTimeout(function () {
+                try { ws.close(); } catch (e) { }
+                reject(new Error("no graph came on the listening connection in 30 s"));
+            }, 30000);
+            ws.onmessage = function (ev) {
+                var m;
+                try { m = JSON.parse(ev.data); } catch (e) { return; }
+                if (!m) return;
+                if (m.op === "graph" && !ready) {
+                    ready = true;
+                    clearTimeout(timer);
+                    resolve({ stop: function () { try { ws.close(); } catch (e) { } return got; } });
+                } else if (m.op === "change" && m.id === id && members.indexOf(m.prop) >= 0) {
+                    got.push({ t: performance.now(), prop: m.prop, value: m.value });
+                }
+            };
+            ws.onerror = function () {
+                clearTimeout(timer);
+                reject(new Error("the listening connection failed"));
+            };
+        });
+    }
+
+    // The page's own connection, heard the same way: the change messages
+    // the shell hands to padforge.model.receive, which it looks up on each
+    // message (web/shell/shell.js 122 and 234-238), until stop() puts the
+    // page's function back.
+    function tap(id, members) {
+        var model = global.padforge && global.padforge.model;
+        if (!model || typeof model.receive !== "function") throw new Error("the page's model has no receive");
+        var own = model.receive, got = [];
+        model.receive = function (m) {
+            if (m && m.op === "change" && m.id === id && members.indexOf(m.prop) >= 0)
+                got.push({ t: performance.now(), prop: m.prop, value: m.value });
+            return own.apply(this, arguments);
+        };
+        return { stop: function () { model.receive = own; return got; } };
+    }
+
+    // What a script hands back: the records of units whose writes the box
+    // read back, the units it passed over and why, and notes.
+    function result(file) {
+        return { file: file, ok: false, records: [], skipped: [], notes: [], error: null };
+    }
+
+    global.BoxClick = {
+        sleep: sleep, deadline: deadline, step: step, waitFor: waitFor, reachable: reachable, click: click,
+        leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, comboPick: comboPick,
+        comboShows: comboShows, fresh: fresh, listen: listen, tap: tap, result: result
+    };
+})(window);
