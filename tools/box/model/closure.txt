@@ -146,6 +146,8 @@ PadForge.App/Common/Input/KeyboardScreens/KeyboardScreenFormats.cs
 PadForge.App/Common/Input/KeyboardScreens/KeyboardScreenKeys.cs
 PadForge.App/Services/KeyboardScreenService.cs
 PadForge.App/ViewModels/MacroItem.cs
+# MacroAction's three list resets, added by hand: only XAML names their commands (PadPage.xaml 14671, 15295 and 15322).
+PadForge.App/ViewModels/MacroAction.ResetCollections.cs
 PadForge.App/ViewModels/SettingResetCommands.cs
 PadForge.App/Common/Input/KeyboardScreens/KeyboardScreenHost.cs
 PadForge.App/Common/Input/KeyboardScreens/KeyboardScreenInfo.cs
