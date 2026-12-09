@@ -130,6 +130,20 @@
         return select.options[at].textContent;
     }
 
+    // Moves a Slider (pages/pad-kit.js, uiSlider, an input of type range)
+    // to a value with the events the browser raises when a person moves
+    // it: the value, then input, then change, which a drag raises as it
+    // ends and a key with each step.
+    async function slide(input, value, what) {
+        reachable(input, what);
+        input.focus();
+        input.value = String(value);
+        if (+input.value !== value) throw new Error(what + " cannot take " + value + ", and holds " + input.value);
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+        await sleep(0);
+    }
+
     // The words a shared ComboBox's box shows.
     function comboShows(select) {
         var t = select && select.boxCombo && select.boxCombo.box.querySelector(".ui-combo-text");
@@ -245,7 +259,7 @@
 
     global.BoxClick = {
         sleep: sleep, deadline: deadline, step: step, waitFor: waitFor, reachable: reachable, click: click,
-        leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, comboPick: comboPick,
+        leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, comboPick: comboPick,
         comboShows: comboShows, fresh: fresh, listen: listen, tap: tap, asks: asks, result: result
     };
 })(window);

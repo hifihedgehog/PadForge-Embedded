@@ -84,7 +84,7 @@
 .macro-actions-fields { margin: 6px 4px 8px 12px; }
 
 /* A part's StackPanel with Margin 0,0,0,6 (14274, 14340, 14426, 14456,
-   14496, 14521, 14541, 14668 and 14691): 6 under its rows. */
+   14496, 14521, 14541, 14668, 14691 and 15925): 6 under its rows. */
 .macro-actions-part { margin-bottom: 6px; }
 
 /* The button grid's WrapPanel (14673-14686), its CheckBoxes WPF-UI's
@@ -138,18 +138,23 @@
    The part's StackPanel (14593) has no margin of its own. */
 .macro-actions-note.macro-actions-turbo-hint { margin-bottom: 6px; }
 
-/* RecordButton (App.xaml 1083-1110) on the source's Axis row (14642): 36
-   tall at the least, 12 at each side, 10 after the picker, centered on
-   its line, its face the ember dot, 7 across with 8 after it, and the
-   word, the dot a square with corners of 1 while it records. */
+/* Mouse Move's Sensitivity Slider (15991-15994): 180 wide, the box after
+   it at FieldValueEdit's own 10 (pages/pad-kit.css). */
+.macros-section .ui-slider.macro-actions-slider { flex: none; width: 180px; }
+
+/* RecordButton (App.xaml 1083-1110) on the source's Axis row (14642 and
+   15971): 36 tall at the least, 12 at each side, 10 after the picker,
+   centered on its line, its face the ember dot, 7 across with 8 after
+   it, and the word, the dot a square with corners of 1 while it
+   records. */
 .ui-button.macro-actions-record { flex: none; align-self: center; min-height: 36px; margin-left: 10px; padding: 0 12px; }
 .macro-actions-record-mark { flex: none; width: 7px; height: 7px; margin-right: 8px; border-radius: 3.5px; background: var(--EmberBrush); }
 .macro-actions-record.stop .macro-actions-record-mark { border-radius: 1px; }
 
-/* Clear after Record (14648-14656): EmberIconButtonHot (App.xaml 666-706
-   and 798-800), 4 before it, centered on its line, its glyph in the
-   tertiary text. The ember edge under the pointer is the Macros
-   section's (pages/pad-macros.css). */
+/* Clear after Record (14648-14656 and 15977-15985): EmberIconButtonHot
+   (App.xaml 666-706 and 798-800), 4 before it, centered on its line, its
+   glyph in the tertiary text. The ember edge under the pointer is the
+   Macros section's (pages/pad-macros.css). */
 .macros-section .ui-button.icon.macro-actions-icon { flex: none; align-self: center; margin-left: 4px; }
 .macros-section .macro-actions-glyph { color: var(--TextFillColorTertiaryBrush); }
 

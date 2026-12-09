@@ -31,11 +31,13 @@
     // earlier row of the type is written: they must be hidden before it
     // and after its reset, and the kit must refuse the hidden reset. A row
     // that opens others does the same for them alone, at its own write and
-    // its own reset. A pick row is a ComboBox over a list the box sends,
-    // found by the words of the list's item. A part whose controls write
-    // other members than they show runs its own steps (run). Rows whose
-    // values come from lists the box makes for the run's own devices run
-    // their own steps once the type's rows are written (after).
+    // its own reset, and the rows it closes (closes) the reverse. A pick
+    // row is a ComboBox over a list the box sends, found by the words of
+    // the list's item. A part whose controls write other members than they
+    // show runs its own steps (run). Controls that write a member a row
+    // writes too run their own steps once the type's rows are written
+    // (after), and then the Device and Axis rows whose lists the box makes
+    // for the run's own devices (sources, the lines of sourcePickers).
     var TYPES = [
         {
             type: "DisconnectController", flag: "IsDisconnectControllerType", rows: [
@@ -113,9 +115,10 @@
         // PressureStartPercent to 0 through 99 (6056) and PressureEndPercent
         // to 1 through 100 (6068), and the three Reset commands put back 500,
         // 0 and 100 (6074, 6079 and 6107). The Device and Axis rows of the
-        // turbo rows run once every row is written (sourcePickers).
+        // turbo rows run once every row is written (sources).
         {
-            type: "ToggleVcButton", flag: "IsPulseCapableType", after: sourcePickers,
+            type: "ToggleVcButton", flag: "IsPulseCapableType",
+            sources: { device: 14626, deviceReset: 14632, axis: 14636, record: 14642, clear: 14648, axisReset: 14657 },
             gate: { pf: [14574, 14587, 14596, 14602, 14614, 14620, 14626, 14636, 14642, 14648], refuse: 14576, by: "Pulse While Latched" }, rows: [
                 { prop: "PulseWhileLatched", pf: 14563, kind: "switch", value: true, reset: 14565, def: false },
                 { prop: "IntervalMs", pf: 14574, kind: "text", typed: "5", value: 10, shows: "10", reset: 14576, def: 100, defShows: "100" },
@@ -134,6 +137,28 @@
         {
             type: "Delay", flag: "IsDurationType", rows: [
                 { prop: "DurationMs", pf: 14721, kind: "text", typed: "-5", value: 0, shows: "0", reset: 14723, def: 50, defShows: "50" }
+            ]
+        },
+        // Mouse Move (StepFieldsMouseMove, 15924-16008). The source axis row
+        // shows while the virtual controller is the source and the device
+        // rows while the assigned devices are (MacroItem.cs 3581-3585), so
+        // Axis From is written last: it opens the device rows and closes the
+        // axis row. The setter holds Sensitivity to 1 through 100
+        // (6525-6533), and the resets put back OutputController, None, 10
+        // and false (SettingResetCommands.cs 1741-1748, 1821-1823 and
+        // 1861-1863). None is no item of the axis picker, which then shows
+        // none. The Sensitivity slider writes the member its box writes, so
+        // it moves once the rows are written (sensitivitySlider).
+        {
+            type: "MouseMove", flag: "IsMouseMoveType", after: sensitivitySlider,
+            sources: { device: 15954, deviceReset: 15961, axis: 15965, record: 15971, clear: 15977, axisReset: 15986 }, rows: [
+                { prop: "AxisTarget", pf: 15939, kind: "combo", value: "RightStickY", reset: 15948, def: "None" },
+                { prop: "MouseSensitivity", pf: 15995, kind: "text", typed: "150", value: 100, shows: "100", reset: 15996, def: 10, defShows: "10" },
+                { prop: "InvertAxis", pf: 16000, kind: "switch", value: true, reset: 16002, def: false },
+                {
+                    prop: "AxisSource", pf: 15929, kind: "combo", value: "InputDevice", reset: 15934, def: "OutputController",
+                    opens: { pf: [15954, 15965, 15971, 15977], refuse: 15961, what: "the device rows", part: ".macro-actions-mouse-move", closes: [15939] }
+                }
             ]
         }
     ];
@@ -154,7 +179,7 @@
         return n && n.boxCombo ? n.boxCombo.box : n;
     }
 
-    var pad = null, macro = null, action = null, fields = null;
+    var pad = null, macro = null, action = null, fields = null, built = null;
 
     async function waitValue(obj, prop, value, what) {
         await B.waitFor(function () { return M.byId(obj.$id) && M.byId(obj.$id)[prop] === value; }, 8000,
@@ -168,9 +193,13 @@
         return node.value;
     }
 
+    // The words a ComboBox shows for a value: its item's, or none where no
+    // item holds the value, as SelectedValue leaves the box empty and the
+    // shared ComboBox shows no placeholder unless given one
+    // (controls/controls.js, kinds.ComboBox refresh).
     function wordsOf(select, value) {
         for (var i = 0; i < select.options.length; i++) if (select.options[i].value === String(value)) return select.options[i].textContent;
-        return null;
+        return "";
     }
 
     // The words a pick row shows for a value: the Display of the item of
@@ -247,35 +276,45 @@
         });
     }
 
-    // The rows a switch opens: hidden before it is on, shown once it is
+    // The rows a row opens: hidden before it is written, shown once it is
     // with the note of their part under them, and hidden again after its
-    // reset, when the kit must refuse a click on one of their resets.
+    // reset, when the kit must refuse a click on one of their resets. The
+    // rows it closes (closes) show before, hide once it is written and
+    // show again after its reset.
+    function setTo(row) { return row.kind === "switch" ? "on" : text(row.value); }
+    function closes(row) { return row.opens.closes || []; }
     function opensHidden(row, when) {
         row.opens.pf.forEach(function (line) {
             if (shown(seen(fields, line))) throw new Error("the row of " + line + " shows " + when);
         });
+        closes(row).forEach(function (line) {
+            if (!shown(seen(fields, line))) throw new Error("the row of " + line + " is hidden " + when);
+        });
     }
 
     async function opensShow(row) {
-        var o = row.opens, t0 = performance.now();
+        var o = row.opens, t0 = performance.now(), shut = closes(row);
         await B.waitFor(function () {
-            return o.pf.every(function (line) { return shown(seen(fields, line)); });
-        }, 4000, o.what + " to show with " + row.prop + " on");
+            return o.pf.every(function (line) { return shown(seen(fields, line)); })
+                && shut.every(function (line) { return !shown(seen(fields, line)); });
+        }, 4000, o.what + " to show with " + row.prop + " " + setTo(row) + (shut.length ? ", and the row of " + shut.join(" and ") + " to hide" : ""));
         var ms = Math.round(performance.now() - t0);
         if (!shown(fields.querySelector(o.part + " .macro-actions-note"))) throw new Error("the note under " + o.what + " does not show");
-        out.notes.push(o.what + " (" + o.pf.join(", ") + ") were hidden before " + row.prop + " was on, and showed with their note "
-            + ms + " ms after its control showed it");
+        out.notes.push(o.what + " (" + o.pf.join(", ") + ") were hidden before " + row.prop + " was " + setTo(row) + ", and showed with their note "
+            + ms + " ms after its control showed it" + (shut.length ? ", as the row of " + shut.join(" and ") + " hid" : ""));
     }
 
     async function opensHide(row) {
-        var o = row.opens;
+        var o = row.opens, shut = closes(row);
         await B.waitFor(function () {
-            return o.pf.every(function (line) { return !shown(seen(fields, line)); });
-        }, 4000, o.what + " to hide after " + row.prop + "'s reset");
+            return o.pf.every(function (line) { return !shown(seen(fields, line)); })
+                && shut.every(function (line) { return shown(seen(fields, line)); });
+        }, 4000, o.what + " to hide after " + row.prop + "'s reset" + (shut.length ? ", and the row of " + shut.join(" and ") + " to show" : ""));
         var barred = false;
         try { B.reachable(pf(fields, o.refuse), "the hidden reset (" + o.refuse + ")", { noScroll: true }); } catch (e) { barred = true; }
         if (!barred) throw new Error("the kit would click the hidden reset (" + o.refuse + ")");
-        out.notes.push(o.what + " hid after " + row.prop + "'s reset, and the kit refuses a click on the hidden reset (" + o.refuse + ")");
+        out.notes.push(o.what + " hid after " + row.prop + "'s reset" + (shut.length ? ", the row of " + shut.join(" and ") + " showed again" : "")
+            + ", and the kit refuses a click on the hidden reset (" + o.refuse + ")");
     }
 
     // The device row against IsDisconnectSpecificDevice, which PadForge
@@ -421,33 +460,37 @@
         out.records.push({ line: 14709, check: "KeyString " + text(want) + " back to \"\", read on a fresh connection, and the box shows it" });
     }
 
-    // The Device and Axis rows of the pressure turbo rows (PadPage.xaml
-    // 14624-14658). PadForge's page lists their items in two handlers the
-    // markup runs on each picker's Loaded and DropDownOpened
-    // (PadPage.xaml.cs 6472-6551). The page asks the box to run them for
-    // the step on the pad's page as the part is made and as a list opens
-    // (pages/pad-macro-actions.js, fillOnOpen), and the box keeps the
-    // lists in the step's SourcePickers (model/SourcePickers.cs). Nothing
-    // else starts those handlers, so a device list that comes before any
-    // list opens is the box's answer to the part's Loaded. Then the first
-    // device is picked, the list opening as a person opens it while the
-    // page's calls are heard, then the first axis the box lists for that
-    // device, each read on a fresh connection. The axis's reset and the
-    // device's put them back, the second emptying the axis list, as the
-    // box runs the axis handler again when the device changes
+    // The Device and Axis rows of a step that reads a device's axis: the
+    // pressure turbo rows' (PadPage.xaml 14624-14658) and Mouse Move's
+    // (15952-15987), at the lines L names. PadForge's page lists their
+    // items in two handlers the markup runs on each picker's Loaded and
+    // DropDownOpened (PadPage.xaml.cs 6472-6551). The page asks the box to
+    // run them for the step on the pad's page as the part is made and as a
+    // list opens (pages/pad-macro-actions.js, sourceRows), and the box
+    // keeps the lists in the step's SourcePickers (model/SourcePickers.cs).
+    // made holds the page's calls heard from before the type's switch to
+    // the end of its rows, when no list of these has opened: both calls
+    // must be there, on the pad with the step, the part's Loaded. Then the
+    // first device is picked, the list opening as a person opens it while
+    // the page's calls are heard, then the first axis the box lists for
+    // that device, each read on a fresh connection. The axis's reset and
+    // the device's put them back, the second emptying the axis list, as
+    // the box runs the axis handler again when the device changes
     // (PadPage.xaml.cs 6644-6658) and with no device sets no list
     // (6526-6530). Both are picked again, and Clear empties both
     // (MacroItem.cs 6171-6186). Record starts a recording of the device's
     // axes, and no recording has run on a box yet, so it is checked as
     // drawn and not clicked.
-    async function sourcePickers() {
+    var SOURCE_CALLS = ["DeviceAxisPicker_DropDownOpened", "DeviceAxisIndexPicker_DropDownOpened"];
+    function onStep(g, c) { return g.command === c && g.id === pad.$id && g.arg && g.arg.$ref === action.$id; }
+    async function sourcePickers(L, made) {
         var pickers = M.byId(action.$id).SourcePickers;
         if (!pickers || pickers.$id === undefined) throw new Error("the box sent no SourcePickers");
-        var devWhat = "the Device picker (14626)", axisWhat = "the Axis picker (14636)";
+        var devWhat = "the Device picker (" + L.device + ")", axisWhat = "the Axis picker (" + L.axis + ")";
         function combo(line, what) {
             return B.waitFor(function () { var n = pf(fields, line); return n && n.boxCombo && shown(n.boxCombo.box) && n; }, 4000, what);
         }
-        var dev = await combo(14626, devWhat), axis = await combo(14636, axisWhat);
+        var dev = await combo(L.device, devWhat), axis = await combo(L.axis, axisWhat);
         function held(member) { return list(M.byId(pickers.$id)[member]); }
         function words(select) { return Array.prototype.map.call(select.options, function (o) { return o.textContent; }); }
         async function listed(select, member, name, what, of) {
@@ -469,12 +512,15 @@
         var a = M.byId(action.$id);
         if (a.SourceDeviceGuid !== EMPTY || a.SourceDeviceAxisIndex !== -1)
             throw new Error("the step starts with SourceDeviceGuid " + text(a.SourceDeviceGuid) + " and SourceDeviceAxisIndex " + text(a.SourceDeviceAxisIndex));
+        SOURCE_CALLS.forEach(function (c) {
+            if (!made.some(function (g) { return onStep(g, c); })) throw new Error("the page sent no " + c + " on the pad for the step as the part was made");
+        });
         var devs = await listed(dev, "Devices", "ResolvedName", devWhat, "the devices of slot " + slot + " for " + devWhat);
         if (held("Axes").length || axis.options.length) throw new Error(axisWhat + " lists axes with no device picked");
-        out.notes.push(devWhat + " listed the " + devs.length + " device(s) the box found for slot " + slot + " ("
-            + devs.map(function (d) { return d.ResolvedName; }).join(", ") + ") before any list opened, the box's answer to the part's Loaded");
-        var calls = ["DeviceAxisPicker_DropDownOpened", "DeviceAxisIndexPicker_DropDownOpened"];
-        var heard = B.asks(calls), d = devs[0], axs, x;
+        out.notes.push("as the part was made, the page sent " + SOURCE_CALLS.join(" and ") + " on the pad with the step, heard on its own model, and "
+            + devWhat + " listed the " + devs.length + " device(s) the box found for slot " + slot + " ("
+            + devs.map(function (d) { return d.ResolvedName; }).join(", ") + ") before any list opened");
+        var heard = B.asks(SOURCE_CALLS), d = devs[0], axs, x;
         try {
             await B.comboPick(dev, function (o) { return o.index === 0; }, devWhat);
             await value("SourceDeviceGuid", d.InstanceGuid, dev, d.ResolvedName, "");
@@ -485,16 +531,15 @@
         } finally {
             heard.stop();
         }
-        calls.forEach(function (c) {
-            var sent = heard.got.filter(function (g) { return g.command === c && g.id === pad.$id && g.arg && g.arg.$ref === action.$id; });
-            if (!sent.length) throw new Error("opening the list sent no " + c + " on the pad for the step");
+        SOURCE_CALLS.forEach(function (c) {
+            if (!heard.got.some(function (g) { return onStep(g, c); })) throw new Error("opening the list sent no " + c + " on the pad for the step");
         });
-        out.notes.push("opening the Device and Axis lists sent " + calls.join(" and ") + " on the pad with the step, heard on the page's own model");
+        out.notes.push("opening the Device and Axis lists sent " + SOURCE_CALLS.join(" and ") + " on the pad with the step, heard on the page's own model");
         await readBoth(d.InstanceGuid, x.InputIndex, "");
-        B.click(pf(fields, 14657), "the Axis reset (14657)");
+        B.click(pf(fields, L.axisReset), "the Axis reset (" + L.axisReset + ")");
         await value("SourceDeviceAxisIndex", -1, axis, "", " after its reset");
         await readBoth(d.InstanceGuid, -1, " after the Axis reset");
-        B.click(pf(fields, 14632), "the Device reset (14632)");
+        B.click(pf(fields, L.deviceReset), "the Device reset (" + L.deviceReset + ")");
         await value("SourceDeviceGuid", EMPTY, dev, "", " after its reset");
         await B.waitFor(function () { return !held("Axes").length && !axis.options.length; }, 8000, axisWhat + " to list no axis with no device picked");
         await readBoth(EMPTY, -1, " after the Device reset");
@@ -503,31 +548,53 @@
         await listed(axis, "Axes", "DisplayName", axisWhat, d.ResolvedName + "'s axes again for " + axisWhat);
         await B.comboPick(axis, function (o) { return o.index === 0; }, axisWhat);
         await value("SourceDeviceAxisIndex", x.InputIndex, axis, x.DisplayName, " the second time");
-        B.click(pf(fields, 14648), "Clear (14648)");
+        B.click(pf(fields, L.clear), "Clear (" + L.clear + ")");
         await value("SourceDeviceGuid", EMPTY, dev, "", " after Clear");
         await value("SourceDeviceAxisIndex", -1, axis, "", " after Clear");
         await readBoth(EMPTY, -1, " after Clear");
-        var rec = pf(fields, 14642), tip = M.byId(action.$id).SourceRecordTooltip;
-        if (!shown(rec)) throw new Error("Record (14642) does not show");
-        if (rec.textContent !== "Record") throw new Error("Record (14642) reads " + text(rec.textContent));
-        if (rec.getAttribute("aria-label") !== tip || rec.title !== tip) throw new Error("Record (14642) is not named " + text(tip));
+        var rec = pf(fields, L.record), tip = M.byId(action.$id).SourceRecordTooltip, recWhat = "Record (" + L.record + ")";
+        if (!shown(rec)) throw new Error(recWhat + " does not show");
+        if (rec.textContent !== "Record") throw new Error(recWhat + " reads " + text(rec.textContent));
+        if (rec.getAttribute("aria-label") !== tip || rec.title !== tip) throw new Error(recWhat + " is not named " + text(tip));
         var offers = list(M.byId(action.$id).$commands).indexOf("RecordSourceCommand") >= 0;
-        if (rec.disabled === offers) throw new Error("Record (14642) is " + (rec.disabled ? "disabled" : "enabled") + " while the box " + (offers ? "offers" : "does not offer") + " RecordSourceCommand");
+        if (rec.disabled === offers) throw new Error(recWhat + " is " + (rec.disabled ? "disabled" : "enabled") + " while the box " + (offers ? "offers" : "does not offer") + " RecordSourceCommand");
         out.skipped.push({
-            line: 14642, why: "drawn and not clicked: Record starts a recording of the device's axes (MacroItem.cs 6160-6165), and no recording has run on a box yet. It reads Record, is named "
+            line: L.record, why: "drawn and not clicked: Record starts a recording of the device's axes (MacroItem.cs 6160-6165), and no recording has run on a box yet. It reads Record, is named "
                 + text(tip) + ", and is " + (offers ? "enabled, as the box offers RecordSourceCommand" : "disabled, as the box does not offer RecordSourceCommand")
         });
         out.records.push({
-            line: 14626, check: "SourceDeviceGuid " + text(EMPTY) + " to the InstanceGuid of " + d.ResolvedName + ", picked from the " + devs.length
+            line: L.device, check: "SourceDeviceGuid " + text(EMPTY) + " to the InstanceGuid of " + d.ResolvedName + ", picked from the " + devs.length
                 + " device(s) the box listed for slot " + slot + " when the part was made, read on a fresh connection, and the picker shows it"
         });
         out.records.push({
-            line: 14636, check: "SourceDeviceAxisIndex -1 to " + x.InputIndex + " (" + x.DisplayName + "), picked from the " + axs.length
+            line: L.axis, check: "SourceDeviceAxisIndex -1 to " + x.InputIndex + " (" + x.DisplayName + "), picked from the " + axs.length
                 + " axes the box listed once the device was picked, read on a fresh connection, and the picker shows it"
         });
-        out.records.push({ line: 14657, check: "SourceDeviceAxisIndex " + x.InputIndex + " back to -1, read on a fresh connection, and the picker shows none" });
-        out.records.push({ line: 14632, check: "SourceDeviceGuid back to " + text(EMPTY) + ", read on a fresh connection, the picker shows none, and the box emptied the axis list" });
-        out.records.push({ line: 14648, check: "SourceDeviceGuid and SourceDeviceAxisIndex back to " + text(EMPTY) + " and -1 together, read on a fresh connection, and both pickers show none" });
+        out.records.push({ line: L.axisReset, check: "SourceDeviceAxisIndex " + x.InputIndex + " back to -1, read on a fresh connection, and the picker shows none" });
+        out.records.push({ line: L.deviceReset, check: "SourceDeviceGuid back to " + text(EMPTY) + ", read on a fresh connection, the picker shows none, and the box emptied the axis list" });
+        out.records.push({ line: L.clear, check: "SourceDeviceGuid and SourceDeviceAxisIndex back to " + text(EMPTY) + " and -1 together, read on a fresh connection, and both pickers show none" });
+    }
+
+    // Mouse Move's Sensitivity Slider (15991-15994), once the rows are
+    // written, moved as the browser reports a move: to 37.25, then back to
+    // the 100 its box (15995) left, so the reset (15996) is clicked from the
+    // value the rows left. Each value is read on a fresh connection, with
+    // the box showing it as F0 (pages/pad-kit.js, fixedF): 37, then 100.
+    // 37.25 is exact as a float, MouseSensitivity's type (MacroItem.cs 6525).
+    async function sensitivitySlider() {
+        var what = "the Sensitivity slider (15991)", slider = pf(fields, 15991), box = pf(fields, 15995);
+        var from = M.byId(action.$id).MouseSensitivity;
+        if (from !== 100) throw new Error("MouseSensitivity reads " + text(from) + " before the slider moves, not the 100 its box left");
+        var moves = [[37.25, "37"], [100, "100"]];
+        for (var i = 0; i < moves.length; i++) {
+            var v = moves[i][0], shows = moves[i][1];
+            await B.slide(slider, v, what);
+            await waitValue(action, "MouseSensitivity", v, "MouseSensitivity");
+            await B.waitFor(function () { return box.value === shows && +slider.value === v; }, 4000, what + " and its box to show " + v);
+            var f = await B.fresh();
+            if (f.get(action.$id, "MouseSensitivity") !== v) throw new Error("a fresh connection reads MouseSensitivity " + text(f.get(action.$id, "MouseSensitivity")) + ", not " + v);
+        }
+        out.records.push({ line: 15991, check: "MouseSensitivity 100 to 37.25 and back to 100, each read on a fresh connection, and the box beside it shows 37, then 100" });
     }
 
     async function pickType(t, catalog) {
@@ -591,6 +658,10 @@
             var t = TYPES[ti];
             if (args.only && args.only.indexOf(t.type) < 0) continue;
             B.step(t.type);
+            // A part with Device and Axis rows asks for their lists as it is
+            // made, at the switch or at the row that shows it, so the page's
+            // calls are heard from before the switch (sourcePickers).
+            if (t.sources) built = B.asks(SOURCE_CALLS);
             var choice = await pickType(t, catalog);
             if (t.note) {
                 // A note of the box's words: the catalog's tooltip for the
@@ -641,7 +712,7 @@
             var tapped = t.type === "DisconnectController" ? B.tap(action.$id, WATCH) : null;
             for (var ri = 0; ri < t.rows.length; ri++) {
                 var r = t.rows[ri];
-                if (r.opens) opensHidden(r, "before " + r.prop + " is on");
+                if (r.opens) opensHidden(r, "before " + r.prop + " is " + setTo(r));
                 await drive(r);
                 if (r.opens) await opensShow(r);
             }
@@ -663,9 +734,14 @@
                 var got = set.get(action.$id, row.prop);
                 if (got !== row.value) throw new Error("a fresh connection reads " + row.prop + " " + text(got) + ", not " + text(row.value));
             });
-            if (t.after) {
+            if (t.after || t.sources) {
                 B.step(t.type + "'s further rows");
-                await t.after();
+                if (t.after) await t.after();
+                if (t.sources) {
+                    var made = built.stop();
+                    built = null;
+                    await sourcePickers(t.sources, made);
+                }
             }
             if (t.type === "DisconnectController") {
                 // DisconnectDeviceOptions is worked out on each read and
@@ -741,6 +817,7 @@
     } catch (e) {
         out.error = String(e && e.message || e);
     } finally {
+        if (built) built.stop();
         // An open ComboBox list closes on a press outside it
         // (controls/controls.js, kinds.ComboBox outside).
         if (document.querySelector(".ui-combo-popup")) document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));

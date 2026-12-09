@@ -54,6 +54,8 @@
         Macro_Reset_InsetY: "Reset Inset Y", // 2362
         Macro_Reset_RampStart: "Reset Ramp Start", // 2363
         Macro_Reset_RampEnd: "Reset Ramp End", // 2364
+        Macro_InputDevice: "Assigned Devices", // 2627
+        Macro_OutputController: "Virtual Controller", // 2628
         Macro_Do_Header: "Do", // 2636
         Macro_AddAction: "Add Action", // 2637
         Macro_ActionType: "Type", // 2638
@@ -63,7 +65,16 @@
         Macro_KeyComboHint: "Select a key to add it. Example: {Control}{Alt}{Delete}", // 2665
         Macro_Duration: "Duration", // 2666
         Macro_Axis: "Axis", // 2667
+        Macro_LeftStickX: "Left Stick X", // 2668
+        Macro_LeftStickY: "Left Stick Y", // 2669
+        Macro_RightStickX: "Right Stick X", // 2670
+        Macro_RightStickY: "Right Stick Y", // 2671
+        Macro_LeftTrigger: "Left Trigger", // 2672
+        Macro_RightTrigger: "Right Trigger", // 2673
+        Macro_AxisFrom: "Axis From", // 2675
+        Macro_SourceAxis: "Source Axis", // 2676
         Macro_Device: "Device", // 2677
+        Macro_Sensitivity: "Sensitivity", // 2693
         Macro_SetGyroEngaged_Tooltip: "Sets the slot’s gyro engage state from a macro. Toggle flips the current state. On forces gyro engaged. Off forces it disengaged. Independent of the Aim Engage Button under Motion & Touch. The two sources OR-combine, so neither can disable what the other engaged.", // 2766
         Macro_SetGyroEngaged_Mode_Label: "Mode", // 2767
         Macro_SetGyroEngaged_Toggle: "Toggle", // 2768
@@ -85,6 +96,8 @@
         Macro_CursorClampInsetX_Label: "Inset X", // 2800
         Macro_CursorClampInsetY_Label: "Inset Y", // 2801
         Macro_CursorWrite_Caveat: "While this is active, PadForge writes the cursor position every frame. Games that move the cursor themselves can interfere.", // 2802
+        Macro_MouseMoveHint: "Continuously maps the selected axis to mouse movement (or scroll). Use with “Always” trigger, or a button/axis trigger with “While Held” + “Until Release.” For stick-to-mouse, create two actions: one for X axis, one for Y axis.", // 3790
+        Macro_InvertAxis: "Invert Axis", // 3791
         Macro_PulseWhileLatched: "Pulse While Latched", // 5172
         Macro_PulseWhileLatched_Tooltip: "While latched, pulse the output on and off at the repeat interval instead of holding it solid.", // 5173
         MacroAction_ComboBreak_Tooltip: "The combo pauses here. Press the trigger again to continue. A held trigger must be released first.", // 5188
@@ -345,22 +358,22 @@
 
     // A picker whose list PadForge's page fills in a handler the markup
     // runs on the picker's Loaded and DropDownOpened (PadPage.xaml
-    // 14630-14631 and 14640-14641). The page asks the box to run the
-    // handler for the step a on the pad's page (model/PageRoot.Macros.cs)
-    // as the picker is made, and each time its list opens
-    // (controls/controls.js, dropdownopened). The pad lists the call among
-    // its $commands while the box offers it.
+    // 14630-14631, 14640-14641, 15959-15960 and 15969-15970). The page
+    // asks the box to run the handler for the step a on the pad's page
+    // (model/PageRoot.Macros.cs) as the picker is made, and each time its
+    // list opens (controls/controls.js, dropdownopened). The pad lists the
+    // call among its $commands while the box offers it.
     function fillOnOpen(src, pad, a, select, call) {
         function ask() { if (src.has(pad, call)) src.invoke(pad, call, { $ref: a.$id }); }
         select.addEventListener("dropdownopened", ask);
         ask();
     }
 
-    // RecordButton (App.xaml 1083-1110) of a step's source (14642-14647):
-    // the ember dot, 7 across, and the word Record, the dot a square and
-    // the word Stop while SourceRecordIcon is the stop glyph, E71A
-    // (MacroItem.cs 6147). SourceRecordTooltip names it and is its tooltip
-    // (6150-6152). It runs RecordSourceCommand (6160-6165).
+    // RecordButton (App.xaml 1083-1110) of a step's source (14642-14647
+    // and 15971-15976): the ember dot, 7 across, and the word Record, the
+    // dot a square and the word Stop while SourceRecordIcon is the stop
+    // glyph, E71A (MacroItem.cs 6147). SourceRecordTooltip names it and is
+    // its tooltip (6150-6152). It runs RecordSourceCommand (6160-6165).
     var GLYPH_STOP = String.fromCharCode(0xE71A);
     function recordSource(src, a) {
         var b = h("button", "ui-button macro-actions-record");
@@ -381,12 +394,13 @@
         return K.commandButton(src, b, a, "RecordSourceCommand");
     }
 
-    // Clear beside Record (14648-14656): EmberIconButtonHot (App.xaml
-    // 666-706 and 798-800), 4 before it, its E75C in the tertiary text at
-    // the button's 14 (wpfui Button.xaml 232, Variables.xaml 17), drawn
-    // by its stand-in (web/README.md, SymbolIcon), named and tipped Clear.
-    // It runs ClearSourceCommand, which stops a recording and empties the
-    // device and the axis (MacroItem.cs 6171-6186).
+    // Clear beside Record (14648-14656 and 15977-15985):
+    // EmberIconButtonHot (App.xaml 666-706 and 798-800), 4 before it, its
+    // E75C in the tertiary text at the button's 14 (wpfui Button.xaml 232,
+    // Variables.xaml 17), drawn by its stand-in (web/README.md,
+    // SymbolIcon), named and tipped Clear. It runs ClearSourceCommand,
+    // which stops a recording and empties the device and the axis
+    // (MacroItem.cs 6171-6186).
     function clearSource(src, a) {
         var b = h("button", "ui-button icon icon-hot macro-actions-icon");
         b.type = "button";
@@ -398,6 +412,59 @@
         glyph.setAttribute("data-size", "14");
         return K.commandButton(src, b, a, "ClearSourceCommand");
     }
+
+    // The Device and Axis rows of a step that reads a device's axis, in
+    // the pressure turbo rows (14624-14658) and in Mouse Move
+    // (15952-15987), into parent. The device: the devices of the pad's
+    // slot by ResolvedName, writing InstanceGuid, 200 wide at the least,
+    // which PadForge's page lists in DeviceAxisPicker_DropDownOpened
+    // (PadPage.xaml.cs 6472-6512). The axis: the device's axes by
+    // DisplayName, writing InputIndex, 180 wide and 36 tall at the least,
+    // listed by DeviceAxisIndexPicker_DropDownOpened (6518-6551) and
+    // again by the box when the device changes (6644-6658), then Record
+    // and Clear. The box runs both handlers and keeps the lists in the
+    // step's SourcePickers (model/SourcePickers.cs). pf names the lines of
+    // the device picker, its reset, the axis picker, Record, Clear and the
+    // axis's reset. The part is made as it first shows
+    // (Controls/ShownPart.cs), which is the pickers' Loaded, and WPF
+    // raises Loaded on an element inside a collapsed panel too
+    // (BroadcastEventHelper.cs 251-345), so the lists are asked for here.
+    var SOURCE_MEMBERS = ["SourcePickers", "SourceDeviceGuid", "SourceDeviceAxisIndex", "SourceRecordIcon", "SourceRecordTooltip"];
+    function sourceRows(src, a, pad, parent, pf) {
+        var pickers = a.SourcePickers;
+        var device = el("div", "row-option-line", null, parent);
+        device.appendChild(label(SW.Macro_Device));
+        var devices = device.appendChild(tag(picker(src, a, "SourceDeviceGuid", {
+            items: function () { return pickers.Devices; },
+            display: "ResolvedName", value: "InstanceGuid", minWidth: 200, label: SW.Macro_Device,
+            watch: [pickers, "Devices"]
+        }), pf.device));
+        device.appendChild(settingReset(src, a, "SourceDeviceGuid", SW.Macro_Device, pf.deviceReset));
+        var axis = el("div", "row-option-line", null, parent);
+        axis.appendChild(label(SW.Macro_Axis));
+        var axes = axis.appendChild(tag(picker(src, a, "SourceDeviceAxisIndex", {
+            items: function () { return pickers.Axes; },
+            display: "DisplayName", value: "InputIndex", minWidth: 180, minHeight: 36, label: SW.Macro_Axis,
+            watch: [pickers, "Axes"]
+        }), pf.axis));
+        axis.appendChild(tag(recordSource(src, a), pf.record));
+        axis.appendChild(tag(clearSource(src, a), pf.clear));
+        axis.appendChild(settingReset(src, a, "SourceDeviceAxisIndex", SW.Macro_Axis, pf.axisReset));
+        fillOnOpen(src, pad, a, devices, "DeviceAxisPicker_DropDownOpened");
+        fillOnOpen(src, pad, a, axes, "DeviceAxisIndexPicker_DropDownOpened");
+    }
+
+    // The virtual controller's axes a Mouse Move step can follow: the
+    // ComboBoxItems of 15941-15946 in their order and words, each Tag the
+    // name of a MacroAxisTarget (MacroItem.cs 8047-8052).
+    var OUTPUT_AXES = [
+        { text: SW.Macro_LeftStickX, value: "LeftStickX" },
+        { text: SW.Macro_LeftStickY, value: "LeftStickY" },
+        { text: SW.Macro_RightStickX, value: "RightStickX" },
+        { text: SW.Macro_RightStickY, value: "RightStickY" },
+        { text: SW.Macro_LeftTrigger, value: "LeftTrigger" },
+        { text: SW.Macro_RightTrigger, value: "RightTrigger" }
+    ];
 
     // WPF-UI's CheckBox (wpfui 4.3.0 CheckBox.xaml 29-224, PadForge's
     // implicit style App.xaml 1185-1187) for an option of a list the box
@@ -717,8 +784,8 @@
         // 6102-6107).
         {
             flag: "ShowsPressureTurboRows",
-            members: ["SlowIntervalMs", "TurboRateCurveOptions", "TurboRateCurve", "PressureStartPercent", "PressureEndPercent",
-                "SourcePickers", "SourceDeviceGuid", "SourceDeviceAxisIndex", "SourceRecordIcon", "SourceRecordTooltip"],
+            members: ["SlowIntervalMs", "TurboRateCurveOptions", "TurboRateCurve", "PressureStartPercent", "PressureEndPercent"]
+                .concat(SOURCE_MEMBERS),
             build: function (src, a, pad) {
                 var part = K.stack("macro-actions-turbo");
                 var slow = el("div", "row-option-line", null, part);
@@ -752,40 +819,8 @@
                 }), 14620));
                 end.appendChild(K.unit("%"));
                 end.appendChild(commandReset(src, a, "ResetPressureEndCommand", SW.Macro_Reset_RampEnd, 14622));
-                // The device (14624-14633): the devices of the pad's slot by
-                // ResolvedName, writing InstanceGuid, 200 wide at the least.
-                // PadForge's page lists them in DeviceAxisPicker_DropDownOpened
-                // (PadPage.xaml.cs 6472-6512). The box runs it and keeps the
-                // list in the step's SourcePickers (model/SourcePickers.cs).
-                var pickers = a.SourcePickers;
-                var device = el("div", "row-option-line", null, part);
-                device.appendChild(label(SW.Macro_Device));
-                var devices = device.appendChild(tag(picker(src, a, "SourceDeviceGuid", {
-                    items: function () { return pickers.Devices; },
-                    display: "ResolvedName", value: "InstanceGuid", minWidth: 200, label: SW.Macro_Device,
-                    watch: [pickers, "Devices"]
-                }), 14626));
-                device.appendChild(settingReset(src, a, "SourceDeviceGuid", SW.Macro_Device, 14632));
-                // The axis (14634-14658): the device's axes by DisplayName,
-                // writing InputIndex, 180 wide and 36 tall at the least,
-                // listed by DeviceAxisIndexPicker_DropDownOpened (6518-6551)
-                // and again by the box when the device changes (6644-6658),
-                // then Record and Clear.
-                var axis = el("div", "row-option-line", null, part);
-                axis.appendChild(label(SW.Macro_Axis));
-                var axes = axis.appendChild(tag(picker(src, a, "SourceDeviceAxisIndex", {
-                    items: function () { return pickers.Axes; },
-                    display: "DisplayName", value: "InputIndex", minWidth: 180, minHeight: 36, label: SW.Macro_Axis,
-                    watch: [pickers, "Axes"]
-                }), 14636));
-                axis.appendChild(tag(recordSource(src, a), 14642));
-                axis.appendChild(tag(clearSource(src, a), 14648));
-                axis.appendChild(settingReset(src, a, "SourceDeviceAxisIndex", SW.Macro_Axis, 14657));
+                sourceRows(src, a, pad, part, { device: 14626, deviceReset: 14632, axis: 14636, record: 14642, clear: 14648, axisReset: 14657 });
                 part.appendChild(note(SW.Macro_PressureTurboHint, "macro-actions-turbo-hint"));
-                // The part is made as it first shows (Controls/ShownPart.cs),
-                // which is the pickers' Loaded.
-                fillOnOpen(src, pad, a, devices, "DeviceAxisPicker_DropDownOpened");
-                fillOnOpen(src, pad, a, axes, "DeviceAxisIndexPicker_DropDownOpened");
                 return part;
             }
         },
@@ -872,6 +907,58 @@
                 row.appendChild(K.unit(SW.Common_Ms));
                 row.appendChild(settingReset(src, a, "DurationMs", SW.Macro_Duration, 14723));
                 return row;
+            }
+        },
+        // StepFieldsMouseMove (15924-16008), 6 under it, for the MouseMove
+        // and MouseScroll types (IsMouseMoveType, MacroItem.cs 3163): Axis
+        // From, 150 wide at the least, then the virtual controller's axis
+        // while it is the source (IsOutputAxisSource, 3585) or the Device and
+        // Axis rows while the assigned devices are (IsDeviceAxisSource,
+        // 3581), whose StackPanel has no margin of its own. AxisSource's
+        // setter raises both flags (6557-6569). Then Sensitivity, a float the
+        // setter holds to 1 through 100 (6525-6533): the Slider, 180 wide
+        // with no ticks and no snap, and its box, which shows it as F0 and
+        // writes when it loses the focus. Then Invert Axis and the hint. The
+        // resets put back OutputController, None, 10 and false
+        // (SettingResetCommands.cs 1741-1748, 1821-1823 and 1861-1863). None
+        // is no item of the axis picker, so the picker shows none, as
+        // SelectedValue leaves it.
+        {
+            flag: "IsMouseMoveType",
+            members: ["AxisSource", "IsOutputAxisSource", "IsDeviceAxisSource", "AxisTarget", "MouseSensitivity", "InvertAxis"]
+                .concat(SOURCE_MEMBERS),
+            build: function (src, a, pad) {
+                var part = K.stack("macro-actions-part macro-actions-mouse-move");
+                var from = el("div", "row-option-line", null, part);
+                from.appendChild(label(SW.Macro_AxisFrom));
+                from.appendChild(tag(fixedCombo(src, a, "AxisSource", [
+                    { text: SW.Macro_OutputController, value: "OutputController" },
+                    { text: SW.Macro_InputDevice, value: "InputDevice" }
+                ], { minWidth: 150, label: SW.Macro_AxisFrom }), 15929));
+                from.appendChild(settingReset(src, a, "AxisSource", SW.Macro_AxisFrom, 15934));
+                var target = el("div", "row-option-line", null, part);
+                showWhile(src, a, "IsOutputAxisSource", target);
+                target.appendChild(label(SW.Macro_SourceAxis));
+                target.appendChild(tag(fixedCombo(src, a, "AxisTarget", OUTPUT_AXES, { minWidth: 150, label: SW.Macro_SourceAxis }), 15939));
+                target.appendChild(settingReset(src, a, "AxisTarget", SW.Macro_SourceAxis, 15948));
+                var device = part.appendChild(K.stack());
+                showWhile(src, a, "IsDeviceAxisSource", device);
+                sourceRows(src, a, pad, device, { device: 15954, deviceReset: 15961, axis: 15965, record: 15971, clear: 15977, axisReset: 15986 });
+                var speed = el("div", "row-option-line", null, part);
+                speed.appendChild(label(SW.Macro_Sensitivity));
+                speed.appendChild(tag(K.uiSlider(src, a, "MouseSensitivity", {
+                    min: 1, max: 100, cls: "macro-actions-slider", label: SW.Macro_Sensitivity
+                }), 15991));
+                speed.appendChild(tag(K.valueEdit(src, a, "MouseSensitivity", {
+                    format: function (v) { return K.fixedF(v, 0); }, label: SW.Macro_Sensitivity
+                }), 15995));
+                speed.appendChild(settingReset(src, a, "MouseSensitivity", SW.Macro_Sensitivity, 15996));
+                var invert = el("div", "row-option-line", null, part);
+                invert.appendChild(label(SW.Macro_InvertAxis));
+                invert.appendChild(tag(K.switchCheck(src, a, "InvertAxis", SW.Macro_InvertAxis), 16000));
+                invert.appendChild(settingReset(src, a, "InvertAxis", SW.Macro_InvertAxis, 16002));
+                part.appendChild(note(SW.Macro_MouseMoveHint));
+                return part;
             }
         }
     ];
