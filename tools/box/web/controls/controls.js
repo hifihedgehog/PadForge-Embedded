@@ -339,8 +339,27 @@
             list.setAttribute("data-ui", "DynamicScrollViewer");
             popup.appendChild(list);
             items = [];
+            // An optgroup is a group of PadForge's GroupStyle: its name in
+            // InputGroupHead (PadPage.xaml 812-818) over its items, which
+            // WPF's GroupItem sets 5 in (Aero2.NormalColor.xaml 2382-2393).
+            // items keeps the options alone, in their order.
+            var group = null, into = list;
             for (var i = 0; i < select.options.length; i++) {
                 var o = select.options[i];
+                var g = o.parentNode && o.parentNode.tagName === "OPTGROUP" ? o.parentNode : null;
+                if (g !== group) {
+                    group = g;
+                    into = list;
+                    if (g) {
+                        into = h("div", "ui-combo-group");
+                        into.setAttribute("role", "group");
+                        into.setAttribute("aria-label", g.label);
+                        var head = h("div", "ui-combo-head", g.label);
+                        head.setAttribute("aria-hidden", "true");
+                        into.appendChild(head);
+                        list.appendChild(into);
+                    }
+                }
                 var item = h("div", "ui-combo-item", o.textContent);
                 item.setAttribute("role", "option");
                 item.dataset.index = i;
@@ -349,7 +368,7 @@
                     item.setAttribute("aria-selected", "true");
                 }
                 if (o.disabled) item.setAttribute("aria-disabled", "true");
-                list.appendChild(item);
+                into.appendChild(item);
                 items.push(item);
             }
             list.addEventListener("mousemove", function (e) {
