@@ -1,6 +1,10 @@
 // PlayStationEffectWriter.cs's kernel32 imports and its two Windows write
 // methods, WriteReport and WriteOnHandle, stay out of the box
-// (model/lines.json), and the box's WriteReport calls this file.
+// (model/lines.json), and the box's WriteReport calls this file. Its
+// IsBluetoothPath asks BusOf first, since a hidraw path's text does not
+// name the transport.
+using System.Globalization;
+using System.IO;
 using System.Runtime.InteropServices;
 
 namespace PadForge.Common.Input
@@ -57,6 +61,40 @@ namespace PadForge.Common.Input
         static extern int close(int fd);
 
         static readonly HashSet<string> s_said = new();
+
+        // include/uapi/linux/input.h 258.
+        internal const int BUS_BLUETOOTH = 0x05;
+
+        /// <summary>The bus of the HID device behind a hidraw node, read as
+        /// hidapi's Linux backend reads it: the HID_ID line of the device's
+        /// uevent, bus, vendor and product in hex (the SDL fork's
+        /// src/hidapi/linux/hid.c 618-626 and 644-689, which the kernel
+        /// writes in hid_uevent, drivers/hid/hid-core.c 2940). hidapi finds
+        /// the device through udev as the node's parent in the hid
+        /// subsystem, and the node's sysfs folder names that parent device
+        /// (drivers/hid/hidraw.c 628). Null for a path that is no hidraw
+        /// node, or when the line cannot be read.</summary>
+        internal static int? BusOf(string path)
+        {
+            const string Node = "/dev/hidraw";
+            if (path == null || path.Length == Node.Length || !path.StartsWith(Node, StringComparison.Ordinal)) return null;
+            string number = path.Substring(Node.Length);
+            foreach (char c in number)
+                if (c < '0' || c > '9') return null;
+            string uevent;
+            try { uevent = File.ReadAllText("/sys/class/hidraw/hidraw" + number + "/device/uevent"); }
+            catch (IOException) { return null; }
+            catch (UnauthorizedAccessException) { return null; }
+            foreach (string line in uevent.Split('\n'))
+            {
+                if (!line.StartsWith("HID_ID=", StringComparison.Ordinal)) continue;
+                int colon = line.IndexOf(':', 7);
+                if (colon < 0) return null;
+                return int.TryParse(line.AsSpan(7, colon - 7), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int bus)
+                    ? bus : null;
+            }
+            return null;
+        }
 
         /// <summary>Writes <paramref name="report"/>, its report ID first, to
         /// the hidraw node at <paramref name="path"/>. True when the kernel

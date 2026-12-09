@@ -1363,6 +1363,13 @@
       },
       {
         "first": 96,
+        "last": 105
+      },
+      {
+        "text": "            // The box reads a hidraw node's own bus, as hidapi's Linux backend\n            // does (shims/BoundaryHidWrite.cs). Any other path takes the text\n            // test below.\n            if (BoundaryHidWrite.BusOf(devicePath) is int bus) return bus == BoundaryHidWrite.BUS_BLUETOOTH;"
+      },
+      {
+        "first": 106,
         "last": 335
       },
       {
@@ -1378,6 +1385,9 @@
       "30": "internal static class PlayStationEffectWriter",
       "43": "private static extern IntPtr CreateFileW(",
       "95": "private static extern bool CloseHandle(IntPtr hObject);",
+      "103": "public static bool IsBluetoothPath(string devicePath)",
+      "105": "if (string.IsNullOrEmpty(devicePath)) return false;",
+      "106": "return devicePath.IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0",
       "327": "private static bool WriteRaw(string devicePath, byte[] buf)",
       "332": "try { return WriteReport(devicePath, buf); }",
       "338": "private static bool WriteReport(string devicePath, byte[] buf)",
