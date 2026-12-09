@@ -32,6 +32,7 @@
     var SW = {
         Common_Remove: "Remove", // 66
         Common_Duplicate: "Duplicate", // 73
+        Common_Clear: "Clear", // 109
         Common_Ms: "ms", // 121
         MacroAction_DisconnectController_Tooltip: "Drops the controller’s Bluetooth link so it goes to sleep. Bluetooth connections only.", // 1547
         MacroDisconnect_Target_Label: "Target", // 1549
@@ -49,6 +50,10 @@
         Macro_Do_Header: "Do", // 2636
         Macro_AddAction: "Add Action", // 2637
         Macro_ActionType: "Type", // 2638
+        Macro_Buttons: "Buttons", // 2662
+        Macro_KeyCombo: "Key Combo", // 2663
+        Macro_KeyComboTooltip: "Key combo in {Key1}{Key2} format. Editable.", // 2664
+        Macro_KeyComboHint: "Select a key to add it. Example: {Control}{Alt}{Delete}", // 2665
         Macro_Duration: "Duration", // 2666
         Macro_SetGyroEngaged_Tooltip: "Sets the slot’s gyro engage state from a macro. Toggle flips the current state. On forces gyro engaged. Off forces it disengaged. Independent of the Aim Engage Button under Motion & Touch. The two sources OR-combine, so neither can disable what the other engaged.", // 2766
         Macro_SetGyroEngaged_Mode_Label: "Mode", // 2767
@@ -283,6 +288,31 @@
         return select;
     }
 
+    // WPF-UI's CheckBox (wpfui 4.3.0 CheckBox.xaml 29-224, PadForge's
+    // implicit style App.xaml 1185-1187) for an option of a list the box
+    // sends: its words the option's Label, its check the option's
+    // IsChecked, which it writes as the TwoWay binding does. A stub, with
+    // the browser's own box in the box's place, until the shared CheckBox
+    // lands (web/README.md, Coming next).
+    function optionBox(src, option) {
+        var lab = h("label", "check-box-stub");
+        lab.setAttribute("data-stub", "CheckBox");
+        var input = el("input", null, null, lab);
+        input.type = "checkbox";
+        var words = el("span", "check-box-words", null, lab);
+        function shown(v) { input.checked = v === true; }
+        function named(v) { words.textContent = v == null ? "" : String(v); }
+        shown(option.IsChecked);
+        named(option.Label);
+        input.addEventListener("change", function () {
+            src.set(option, "IsChecked", input.checked);
+            src.settle(option, "IsChecked", shown);
+        });
+        src.watch(option, "IsChecked", shown);
+        src.watch(option, "Label", named);
+        return lab;
+    }
+
     // The fields of the open step
     // StepFields (16031-16144): the Type row, then a ShownPart for each
     // group of fields, in the markup's order, each shown by a flag of the
@@ -469,6 +499,73 @@
                     SW.Macro_PressureScaledRate_Tooltip), 14587));
                 row.appendChild(settingReset(src, a, "PressureScaledRate", SW.Macro_PressureScaledRate, 14589));
                 return row;
+            }
+        },
+        // StepFieldsAnyVcButton (14667-14688), 6 under it: Buttons, its
+        // reset running the action's ResetButtonSelectionCommand with no
+        // parameter (MacroAction.ResetCollections.cs 8-16), then a
+        // CheckBox for each of ButtonOptions in a WrapPanel (14673-14686).
+        // A box writes its option's IsChecked, whose setter sets or clears
+        // the option's bit of ButtonFlags (MacroItem.cs 8624-8635). The
+        // macro's button style, button count and profile each make the
+        // list anew (3602, 3624 and 3645), and the boxes are made anew
+        // with it.
+        {
+            flag: "IsAnyVcButtonType",
+            members: ["ButtonOptions"],
+            build: function (src, a) {
+                var part = K.stack("macro-actions-part");
+                var row = el("div", "row-option-line", null, part);
+                row.appendChild(label(SW.Macro_Buttons));
+                row.appendChild(resetPart(tag(K.settingReset(src, a, "ResetButtonSelectionCommand", SW.Macro_Buttons), 14671)));
+                var grid = el("div", "macro-actions-buttons", null, part), bsrc = null;
+                function fill() {
+                    if (bsrc) bsrc.close();
+                    bsrc = new K.Source();
+                    grid.textContent = "";
+                    K.list(a.ButtonOptions).forEach(function (o) {
+                        if (o && typeof o === "object" && o.$id !== undefined) grid.appendChild(tag(optionBox(bsrc, o), 14681));
+                    });
+                }
+                fill();
+                src.watch(a, "ButtonOptions", function () { src.frame(fill); });
+                src.offs.push(function () { if (bsrc) bsrc.close(); });
+                return part;
+            }
+        },
+        // StepFieldsAnyKey (14690-14716), 6 under it: the key combo,
+        // written as it is typed, then the key picker and Clear, and under
+        // them the hint, both in the control column. A key picked is
+        // added to the combo, and the setter puts the picker back at None
+        // so the same key can be added again (MacroItem.cs 4072-4085).
+        // Clear runs ClearKeyStringCommand (4097-4102).
+        {
+            flag: "IsAnyKeyType",
+            members: ["KeyString", "VirtualKeyChoices", "SelectedKeyToAdd"],
+            build: function (src, a) {
+                var part = K.stack("macro-actions-part");
+                var row = el("div", "row-option-line", null, part);
+                row.appendChild(label(SW.Macro_KeyCombo));
+                var combo = row.appendChild(tag(liveText(src, a, "KeyString", {
+                    label: SW.Macro_KeyCombo, tip: SW.Macro_KeyComboTooltip
+                }), 14694));
+                combo.classList.add("macro-actions-key-combo");
+                row.appendChild(settingReset(src, a, "KeyString", SW.Macro_KeyCombo, 14696));
+                // The picker (14703-14708): the keys by DisplayName,
+                // writing Key, 180 wide at the least, its open list 300
+                // tall at the most. Clear (14709-14710) is a plain Button.
+                var pick = el("div", "macro-actions-key-pick", null, part);
+                var keys = pick.appendChild(tag(picker(src, a, "SelectedKeyToAdd", {
+                    items: function () { return a.VirtualKeyChoices; },
+                    display: "DisplayName", value: "Key", minWidth: 180, label: SW.Macro_KeyCombo,
+                    watch: [a, "VirtualKeyChoices"]
+                }), 14703));
+                keys.setAttribute("data-max-drop-height", "300");
+                var clear = h("button", "ui-button macro-actions-clear", SW.Common_Clear);
+                clear.type = "button";
+                pick.appendChild(tag(K.commandButton(src, clear, a, "ClearKeyStringCommand"), 14709));
+                part.appendChild(note(SW.Macro_KeyComboHint, "macro-actions-key-hint"));
+                return part;
             }
         },
         // StepFieldsDuration (14718-14725): the duration in ms, written

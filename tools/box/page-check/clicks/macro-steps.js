@@ -29,7 +29,9 @@
     // 5126-5130), IntervalMs to 10 through 1000 (5861-5869) and DurationMs
     // to 0 or more (4110-4118). A gate names rows that show only once an
     // earlier row of the type is written: they must be hidden before it
-    // and after its reset, and the kit must refuse the hidden reset.
+    // and after its reset, and the kit must refuse the hidden reset. A
+    // part whose controls write other members than they show runs its own
+    // steps (run).
     var TYPES = [
         {
             type: "DisconnectController", flag: "IsDisconnectControllerType", rows: [
@@ -74,6 +76,8 @@
                 { prop: "PressureScaledRate", pf: 14587, kind: "switch", value: true, reset: 14589, def: false }
             ]
         },
+        { type: "ButtonPress", flag: "IsAnyVcButtonType", run: buttonGrid },
+        { type: "KeyPress", flag: "IsAnyKeyType", run: keyCombo },
         {
             type: "Delay", flag: "IsDurationType", rows: [
                 { prop: "DurationMs", pf: 14721, kind: "text", typed: "-5", value: 0, shows: "0", reset: 14723, def: 50, defShows: "50" }
@@ -179,6 +183,118 @@
         out.notes.push("during " + during + ", the page's own connection got: " + said(own) + ". A second connection got: " + said(other));
     }
 
+    // The button grid (PadPage.xaml 14673-14686), a box for each of
+    // ButtonOptions in its order. A box writes its option's IsChecked, and
+    // the setter sets or clears the option's bit of ButtonFlags
+    // (MacroItem.cs 8624-8635). The first two boxes are checked, so the
+    // box must hold both bits, then cleared one at a time. With both
+    // checked and with both clear, a fresh connection reads ButtonFlags
+    // and each option's IsChecked. Then the grid's reset (14671), which
+    // runs ResetButtonSelectionCommand (MacroAction.ResetCollections.cs
+    // 8-16) once the box offers it, and must be disabled while it does
+    // not.
+    async function buttonGrid() {
+        var opts = list(M.byId(action.$id).ButtonOptions);
+        if (opts.length < 2) throw new Error("ButtonOptions holds " + opts.length + " buttons");
+        var boxes = await B.waitFor(function () {
+            var all = fields.querySelectorAll('[data-pf="14681"]');
+            return all.length === opts.length && shown(all[0]) && all;
+        }, 4000, "a box for each of the " + opts.length + " ButtonOptions (14681)");
+        opts = opts.slice(0, 2);
+        opts.forEach(function (o, i) {
+            if (boxes[i].textContent !== o.Label) throw new Error("box " + i + " shows " + text(boxes[i].textContent) + ", not its option's " + text(o.Label));
+        });
+        function checked(i) { return boxes[i].querySelector("input").checked; }
+        async function readBack(flags) {
+            var f = await B.fresh();
+            if (f.get(action.$id, "ButtonFlags") !== flags) throw new Error("a fresh connection reads ButtonFlags " + text(f.get(action.$id, "ButtonFlags")) + ", not " + flags);
+            opts.forEach(function (o) {
+                var want = (flags & o.Flag) !== 0;
+                if (f.get(o.$id, "IsChecked") !== want) throw new Error("a fresh connection reads " + o.Label + "'s IsChecked " + text(f.get(o.$id, "IsChecked")) + " with ButtonFlags " + flags);
+            });
+        }
+        var flags = 0, seen = [];
+        var clicks = [[0, true], [1, true], [0, false], [1, false]];
+        for (var i = 0; i < clicks.length; i++) {
+            var at = clicks[i][0], on = clicks[i][1], o = opts[at], what = o.Label + "'s box (14681)";
+            B.click(boxes[at], what);
+            flags = on ? flags | o.Flag : flags & ~o.Flag;
+            seen.push(flags);
+            await waitValue(action, "ButtonFlags", flags, "ButtonFlags");
+            await waitValue(o, "IsChecked", on, o.Label + "'s IsChecked");
+            await B.waitFor(function () { return checked(at) === on; }, 4000, what + " to show " + (on ? "a check" : "none"));
+            if (i % 2) await readBack(flags);
+        }
+        out.records.push({
+            line: 14681, check: "ButtonFlags 0 to " + seen.join(", then ") + " as " + opts[0].Label + "'s box and " + opts[1].Label
+                + "'s were checked, then cleared, read on a fresh connection with both checked and with both clear, each option's IsChecked with it, and the boxes show it"
+        });
+        var reset = pf(fields, 14671);
+        if (!shown(reset)) throw new Error("the grid's reset (14671) does not show");
+        if (list(M.byId(action.$id).$commands).indexOf("ResetButtonSelectionCommand") < 0) {
+            var refused = false;
+            try { B.reachable(reset, "the grid's reset (14671)", { noScroll: true }); } catch (e) { refused = /disabled/.test(String(e && e.message)); }
+            if (!refused) throw new Error("the grid's reset (14671) is not disabled, and the box does not offer ResetButtonSelectionCommand");
+            out.skipped.push({ line: 14671, why: "the box does not offer ResetButtonSelectionCommand, so the reset stays disabled" });
+            return;
+        }
+        B.click(boxes[0], opts[0].Label + "'s box (14681)");
+        await waitValue(action, "ButtonFlags", opts[0].Flag, "ButtonFlags");
+        await B.waitFor(function () { return checked(0); }, 4000, opts[0].Label + "'s box to show a check");
+        B.click(reset, "the grid's reset (14671)");
+        await waitValue(action, "ButtonFlags", 0, "ButtonFlags");
+        await waitValue(opts[0], "IsChecked", false, opts[0].Label + "'s IsChecked");
+        await B.waitFor(function () { return !checked(0); }, 4000, opts[0].Label + "'s box to show no check after the reset");
+        await readBack(0);
+        out.records.push({ line: 14671, check: "ButtonFlags " + opts[0].Flag + " back to 0, read on a fresh connection with " + opts[0].Label + "'s IsChecked false, and its box shows it" });
+    }
+
+    // The key combo (PadPage.xaml 14692-14714): "{A}" typed a letter at a
+    // time, then the combo's reset (14696). Spacebar picked twice, which
+    // the setter adds to the combo each time, putting the picker back at
+    // None so the same key can be added again (MacroItem.cs 4072-4085).
+    // Then Clear (14709), which empties the combo (4097-4102). A fresh
+    // connection reads each value.
+    async function keyCombo() {
+        var what = "the key combo (14694)";
+        var box = await B.waitFor(function () { var n = pf(fields, 14694); return shown(n) && n; }, 4000, what);
+        async function combo(want, after) {
+            await waitValue(action, "KeyString", want, "KeyString");
+            await B.waitFor(function () { return box.value === want; }, 4000, what + " to show " + text(want) + after);
+            var f = await B.fresh();
+            if (f.get(action.$id, "KeyString") !== want) throw new Error("a fresh connection reads KeyString " + text(f.get(action.$id, "KeyString")) + after + ", not " + text(want));
+            return f;
+        }
+        await B.typeLive(box, "{A}", what);
+        await combo("{A}", "");
+        B.click(pf(fields, 14696), "the key combo's reset (14696)");
+        await combo("", " after its reset");
+        var keys = await B.waitFor(function () { var n = pf(fields, 14703); return shown(n && n.boxCombo && n.boxCombo.box) && n; }, 4000, "the key picker (14703)");
+        var choices = list(M.byId(action.$id).VirtualKeyChoices);
+        var space = choices.filter(function (k) { return k && k.Key === "Space"; })[0];
+        var none = choices.filter(function (k) { return k && k.Key === "None"; })[0];
+        if (!space || !none) throw new Error("VirtualKeyChoices lists no Space or no None");
+        var want = "", wants = [];
+        for (var n = 0; n < 2; n++) {
+            await B.comboPick(keys, function (o) { return o.textContent === space.DisplayName; }, "the key picker (14703)");
+            want += "{Space}";
+            wants.push(text(want));
+            var f = await combo(want, " after " + space.DisplayName + " was picked");
+            if (f.get(action.$id, "SelectedKeyToAdd") !== "None") throw new Error("a fresh connection reads SelectedKeyToAdd " + text(f.get(action.$id, "SelectedKeyToAdd")) + " after a pick");
+            await waitValue(action, "SelectedKeyToAdd", "None", "SelectedKeyToAdd");
+            await B.waitFor(function () { return B.comboShows(keys) === none.DisplayName; }, 4000, "the key picker to show " + text(none.DisplayName) + " again");
+        }
+        B.click(pf(fields, 14709), "Clear (14709)");
+        await combo("", " after Clear");
+        out.records.push({ line: 14694, check: "KeyString \"\" to \"{A}\", typed a letter at a time, read on a fresh connection, and the box shows it" });
+        out.records.push({ line: 14696, check: "KeyString \"{A}\" back to \"\", read on a fresh connection, and the box shows it" });
+        out.records.push({
+            line: 14703, check: "KeyString \"\" to " + wants.join(", then ") + " as " + space.DisplayName + " was picked twice, each read on a fresh connection with SelectedKeyToAdd back at \"None\", and the picker shows "
+                + none.DisplayName + " again"
+        });
+        out.records.push({ line: 14709, check: "KeyString " + text(want) + " back to \"\", read on a fresh connection, and the box shows it" });
+    }
+
     async function pickType(t, catalog) {
         var choice = list(catalog.Choices).filter(function (c) { return c && c.Type === t.type; })[0];
         if (!choice) throw new Error("the catalog has no " + t.type);
@@ -251,6 +367,13 @@
                     });
                 }, 4000, t.type + "'s note");
                 out.notes.push(t.type + ": its note shows the catalog's tooltip");
+                continue;
+            }
+            if (t.run) {
+                await t.run();
+                var ran = await B.fresh();
+                if (ran.get(action.$id, "Type") !== t.type) throw new Error("a fresh connection reads Type " + text(ran.get(action.$id, "Type")));
+                typed.push(t.type);
                 continue;
             }
             if (t.type === "DisconnectController") {
