@@ -25,7 +25,8 @@ does. SCRIPT is a section's script in clicks/. The run:
 --limit (240 unless given) is the time the script may start steps in. The
 run itself may take 120 s more, for the script's own clean-up. Nothing
 printed or kept carries the access code, and the Edge profile, which holds
-the code's cookie, is deleted after the run.
+the code's cookie and the address with the code, is deleted after the run.
+The run ends with status 1 if the profile could not be deleted.
 """
 import datetime
 import hashlib
@@ -38,6 +39,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.parse
 import urllib.request
 
@@ -156,7 +158,17 @@ def main():
         print(scrub(r.stdout), end="")
         print(scrub(r.stderr), end="")
     finally:
-        shutil.rmtree(os.path.join(out, "edge-profile"), ignore_errors=True)
+        # Edge's helpers can hold the profile's files for a moment after it
+        # exits.
+        profile = os.path.join(out, "edge-profile")
+        for _ in range(20):
+            shutil.rmtree(profile, ignore_errors=True)
+            if not os.path.exists(profile):
+                break
+            time.sleep(0.5)
+    profile_left = os.path.exists(profile)
+    if profile_left:
+        print("NOT DELETED: the Edge profile, which holds the access code, at", profile)
     if not os.path.exists(result_path):
         sys.exit("the script returned no result")
     with open(result_path, encoding="utf-8") as f:
@@ -190,6 +202,8 @@ def main():
             json.dump(runs, f, indent=2, ensure_ascii=False)
             f.write("\n")
         print("%d records written to the file of runs" % len(new))
+    if profile_left:
+        sys.exit(1)
 
 
 if __name__ == "__main__":

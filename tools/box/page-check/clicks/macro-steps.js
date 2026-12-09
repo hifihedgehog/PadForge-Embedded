@@ -111,13 +111,46 @@
 
     async function reset(row) {
         var what = row.prop + "'s reset (" + row.reset + ")";
-        B.click(pf(fields, row.reset), what);
+        var button = pf(fields, row.reset);
+        await B.waitFor(function () { return shown(button); }, 4000, what + " to show");
+        B.click(button, what);
         await waitValue(action, row.prop, row.def, row.prop);
         if (!row.pf) return;
         var node = pf(fields, row.pf);
         var want = row.kind === "combo" ? wordsOf(node, row.def) : row.kind === "switch" ? row.def : row.defShows;
         await B.waitFor(function () { return controlShows(row, node) === want; }, 4000,
             row.prop + "'s control to show " + text(want) + " after its reset");
+    }
+
+    // The device row against IsDisconnectSpecificDevice, which PadForge
+    // raises with DisconnectTarget (MacroItem.cs 5494-5505). Where the page
+    // still held the old flag when the target's control showed its value, a
+    // note says so and how long the row took to follow, to the kit's 40 ms
+    // poll.
+    async function rowFollows(want, words) {
+        var row = pf(fields, 14290).closest(".row-option-line");
+        var flag = M.byId(action.$id).IsDisconnectSpecificDevice;
+        var t0 = performance.now();
+        await B.waitFor(function () { return shown(row) === want; }, 4000,
+            "the device row to " + (want ? "show" : "hide") + " with " + words + " picked");
+        if (flag !== want)
+            out.notes.push("when the target showed " + words + ", the page still held IsDisconnectSpecificDevice " + text(flag)
+                + ", and the device row " + (want ? "showed" : "hid") + " " + Math.round(performance.now() - t0) + " ms later");
+    }
+
+    // The members the DisconnectTarget and DisconnectDeviceGuid setters
+    // raise (MacroItem.cs 5494-5518), as a second connection hears them.
+    var WATCH = ["DisconnectTarget", "DisplayText", "IsDisconnectSpecificDevice", "DisconnectDeviceGuid"];
+    // Both lists are timed from the first message either connection got.
+    function frames(own, other, during) {
+        var all = own.concat(other);
+        var t0 = all.length ? Math.min.apply(null, all.map(function (g) { return g.t; })) : 0;
+        function said(got) {
+            return got.length ? got.map(function (g) {
+                return g.prop + " " + (g.prop === "DisplayText" ? "" : text(g.value) + " ") + "at +" + (g.t - t0).toFixed(1) + " ms";
+            }).join(", ") : "nothing";
+        }
+        out.notes.push("during " + during + ", the page's own connection got: " + said(own) + ". A second connection got: " + said(other));
     }
 
     async function pickType(t, catalog) {
@@ -202,11 +235,14 @@
                         : "this script does not pick from the device list"
                 });
             }
+            var heard = t.type === "DisconnectController" ? await B.listen(action.$id, WATCH) : null;
+            var tapped = t.type === "DisconnectController" ? B.tap(action.$id, WATCH) : null;
             for (var ri = 0; ri < t.rows.length; ri++) await drive(t.rows[ri]);
             if (t.type === "DisconnectController") {
                 // The device row shows while the target is one device
                 // (PadPage.xaml 14288, IsDisconnectSpecificDevice).
-                if (!shown(pf(fields, 14290).closest(".row-option-line"))) throw new Error("the device row is hidden with Specific Device picked");
+                await rowFollows(true, "Specific Device");
+                frames(tapped.stop(), heard.stop(), "the target set to Specific Device and the made-up device saved");
             }
             var set = await B.fresh();
             if (set.get(action.$id, "Type") !== t.type) throw new Error("a fresh connection reads Type " + text(set.get(action.$id, "Type")));
@@ -225,9 +261,21 @@
                 var onBox = guids(list(set.obj(action.$id).DisconnectDeviceOptions).map(function (o) { return o && o.$ref !== undefined ? set.obj(o.$ref) : o; }));
                 out.notes.push("DisconnectDeviceOptions with the made-up device saved: the page holds [" + onPage + "], a fresh connection reads [" + onBox + "]");
             }
-            for (var rj = 0; rj < t.rows.length; rj++) await reset(t.rows[rj]);
-            if (t.type === "DisconnectController" && shown(pf(fields, 14290).closest(".row-option-line")))
-                throw new Error("the device row still shows with Triggering Device back");
+            // The last row first: the device row shows only while the
+            // target is one device (PadPage.xaml 14288), so its reset is
+            // clicked before the target's.
+            heard = t.type === "DisconnectController" ? await B.listen(action.$id, WATCH) : null;
+            tapped = t.type === "DisconnectController" ? B.tap(action.$id, WATCH) : null;
+            for (var rj = t.rows.length - 1; rj >= 0; rj--) await reset(t.rows[rj]);
+            if (t.type === "DisconnectController") {
+                await rowFollows(false, "Triggering Device");
+                frames(tapped.stop(), heard.stop(), "the device's reset, then the target's");
+                // The kit must refuse a click on a control the page hides.
+                var refused = false;
+                try { B.reachable(pf(fields, 14294), "the device's reset (14294)", { noScroll: true }); } catch (e) { refused = true; }
+                if (!refused) throw new Error("the kit would click the hidden device reset (14294)");
+                out.notes.push("with the device row hidden, the kit refuses a click on its reset (14294)");
+            }
             var back = await B.fresh();
             t.rows.forEach(function (row) {
                 var got = back.get(action.$id, row.prop);

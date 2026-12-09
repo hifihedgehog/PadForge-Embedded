@@ -173,6 +173,54 @@
         });
     }
 
+    // A second connection that keeps the change messages for some members
+    // of one object, each with the time it came (performance.now()), until
+    // stop() closes it. Its graph comes first and is passed over. The ids
+    // are the page's, since the box keeps one ObjectIds for every
+    // connection (CoreHost.cs).
+    function listen(id, members) {
+        return new Promise(function (resolve, reject) {
+            var ws = new WebSocket((location.protocol === "https:" ? "wss:" : "ws:") + "//" + location.host + "/ws");
+            var got = [], ready = false;
+            var timer = setTimeout(function () {
+                try { ws.close(); } catch (e) { }
+                reject(new Error("no graph came on the listening connection in 30 s"));
+            }, 30000);
+            ws.onmessage = function (ev) {
+                var m;
+                try { m = JSON.parse(ev.data); } catch (e) { return; }
+                if (!m) return;
+                if (m.op === "graph" && !ready) {
+                    ready = true;
+                    clearTimeout(timer);
+                    resolve({ stop: function () { try { ws.close(); } catch (e) { } return got; } });
+                } else if (m.op === "change" && m.id === id && members.indexOf(m.prop) >= 0) {
+                    got.push({ t: performance.now(), prop: m.prop, value: m.value });
+                }
+            };
+            ws.onerror = function () {
+                clearTimeout(timer);
+                reject(new Error("the listening connection failed"));
+            };
+        });
+    }
+
+    // The page's own connection, heard the same way: the change messages
+    // the shell hands to padforge.model.receive, which it looks up on each
+    // message (web/shell/shell.js 122 and 234-238), until stop() puts the
+    // page's function back.
+    function tap(id, members) {
+        var model = global.padforge && global.padforge.model;
+        if (!model || typeof model.receive !== "function") throw new Error("the page's model has no receive");
+        var own = model.receive, got = [];
+        model.receive = function (m) {
+            if (m && m.op === "change" && m.id === id && members.indexOf(m.prop) >= 0)
+                got.push({ t: performance.now(), prop: m.prop, value: m.value });
+            return own.apply(this, arguments);
+        };
+        return { stop: function () { model.receive = own; return got; } };
+    }
+
     // What a script hands back: the records of units whose writes the box
     // read back, the units it passed over and why, and notes.
     function result(file) {
@@ -182,6 +230,6 @@
     global.BoxClick = {
         sleep: sleep, deadline: deadline, step: step, waitFor: waitFor, reachable: reachable, click: click,
         leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, comboPick: comboPick,
-        comboShows: comboShows, fresh: fresh, result: result
+        comboShows: comboShows, fresh: fresh, listen: listen, tap: tap, result: result
     };
 })(window);
