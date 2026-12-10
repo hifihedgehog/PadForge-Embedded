@@ -1,0 +1,65 @@
+// The Profiles page's calls on the profile dialog the page shows. The card
+// commands are SettingsViewModel's own, which the page invokes, and
+// PadForge's handlers take their events (Profiles.cs, lines.json
+// MainWindow.Profiles.cs).
+using System.Collections.Generic;
+using System.Text.Json;
+using BoxModel.Channel;
+using PadForge.Views;
+
+namespace BoxModel;
+
+public sealed partial class PageRoot
+{
+    /// <summary>MainWindow's steps for the Profiles page, made once for the
+    /// root, since Configure runs for each page connection.</summary>
+    PadForge.MainWindowProfiles _profiles;
+
+    partial void ConfigureProfiles(GraphWriter gw)
+    {
+        if (_profiles == null)
+        {
+            _profiles = new PadForge.MainWindowProfiles(_core);
+            // MainWindow takes the card commands' events once, as its
+            // window is made (MainWindow.xaml.cs 549-559).
+            _profiles.Subscribe();
+        }
+        // The page reads the dialog's title, its subtitle and what its
+        // controls hold (Profiles.cs), and none of the window's own members.
+        gw.Only[typeof(ProfileDialog)] = new[]
+        {
+            "Title", "Subtitle", "NameBoxText", "ExecutablePaths", "PollingRateBoxItems",
+            "PollingRateBoxSelectedIndex", "PollingCustomBoxText", "CustomPollingHz", "ProfileMoreIsExpanded",
+        };
+        // Save, and Enter in the dialog, since Save is IsDefault
+        // (ProfileDialog.xaml 26-29). arg: { "NameBoxText": text,
+        // "ExecutablePaths": [ text ], "PollingRateBoxSelectedIndex": n,
+        // "PollingCustomBoxText": text, "CustomPollingHz": n or null }. A
+        // call with a bad arg does nothing.
+        Add(gw, typeof(ProfileDialog), "SaveButton_Click", (o, a, _) =>
+        {
+            if (a.ValueKind != JsonValueKind.Object || !TryInt(a, "PollingRateBoxSelectedIndex", out int index) || index < -1)
+                return;
+            var games = new List<string>();
+            if (a.TryGetProperty("ExecutablePaths", out var list))
+            {
+                if (list.ValueKind != JsonValueKind.Array) return;
+                foreach (var g in list.EnumerateArray())
+                {
+                    if (g.ValueKind != JsonValueKind.String) return;
+                    games.Add(g.GetString());
+                }
+            }
+            double? held = null;
+            if (a.TryGetProperty("CustomPollingHz", out var h) && h.ValueKind != JsonValueKind.Null)
+            {
+                if (h.ValueKind != JsonValueKind.Number) return;
+                held = h.GetDouble();
+            }
+            _profiles.Save((ProfileDialog)o, StringOf(a, "NameBoxText") ?? string.Empty, games, index,
+                StringOf(a, "PollingCustomBoxText") ?? string.Empty, held);
+        });
+        // Cancel, and Escape (ProfileDialog.xaml 20-21). No arg.
+        Add(gw, typeof(ProfileDialog), "Cancel", (o, _, _) => _profiles.Cancel((ProfileDialog)o));
+    }
+}
