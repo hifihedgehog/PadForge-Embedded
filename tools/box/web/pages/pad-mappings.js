@@ -1251,6 +1251,15 @@
     // config or the commands the box offers change, or a member one waits
     // for arrives.
     var OUT_GATES = ["SocdCardVisible", "KbmSocdEditorVisible", "KeepAwakeCardVisible"];
+    // What TextSearch reads from an item of the SOCD and combine-mode
+    // pickers. Their items are drawn by a template, and the pickers name
+    // no TextPath or DisplayMemberPath (4669, 4811, 1601 and 1715), so the
+    // search reads each item's ToString (wpf TextSearch.cs 563-600), which
+    // is its class's name: neither SocdModeOption (KbmSlotConfig.cs 6-20)
+    // nor MappingItem.CombineModeOption (MappingItem.cs 11-21, 2223-2232)
+    // writes a ToString of its own.
+    var SOCD_SEARCH = "PadForge.ViewModels.SocdModeOption";
+    var COMBINE_SEARCH = "PadForge.ViewModels.MappingItem+CombineModeOption";
     var SOCD_MEMBERS = ["SocdSummary", "SocdMode", "AvailableSlotSocdModes", "SocdPairItems"];
     var KBM_SOCD_MEMBERS = ["SocdSummary", "SocdMode", "AvailableSocdModes", "SocdPairItems"];
     var AWAKE_MEMBERS = ["KeepAwakeEnabled", "KeepAwakeMotion", "KeepAwakeAxis", "AvailableKeepAwakeAxes",
@@ -1364,8 +1373,10 @@
     // open list, the line goes on the item's option for the shared ComboBox
     // to show (web/README.md, Coming next). A pick writes the item's own
     // value, and the box's value shows again once it has answered. A value
-    // no item has picks none, as WPF's ComboBox picks none. o: { list,
-    // value, text, describe, minWidth, cls, tip }.
+    // no item has picks none, as WPF's ComboBox picks none. search is the
+    // text TextSearch reads from each item where it is not the words shown
+    // (web/README.md, ComboBox). o: { list, value, text, describe, search,
+    // minWidth, cls, tip }.
     function listPicker(src, obj, prop, o) {
         var s = h("select", o.cls || null);
         s.setAttribute("data-ui", "ComboBox");
@@ -1378,6 +1389,7 @@
                 var opt = h("option", null, it[o.text] == null ? "" : String(it[o.text]));
                 opt.value = it[o.value] == null ? "" : String(it[o.value]);
                 if (o.describe && it[o.describe]) opt.setAttribute("data-description", String(it[o.describe]));
+                if (o.search != null) opt.setAttribute("data-search-text", o.search);
                 s.appendChild(opt);
             });
             chooseValue(s, obj[prop]);
@@ -1437,7 +1449,8 @@
         body.appendChild(outRow([
             outLabel(MW.Pad_Socd_Mode_Label, o.modeTip),
             listPicker(src, obj, "SocdMode", {
-                list: o.modes, value: "Value", text: "Name", describe: "Description", minWidth: 170, tip: o.modeTip
+                list: o.modes, value: "Value", text: "Name", describe: "Description", search: SOCD_SEARCH,
+                minWidth: 170, tip: o.modeTip
             }),
             outReset(src, obj, o.resetMode, MW.Pad_Socd_ResetMode_Tooltip)
         ]));
@@ -3379,11 +3392,13 @@
 
     // LinePicker (PadPage.xaml 728-734): the shared ComboBox, 34 tall at the
     // least, on which the keys a slot maps do nothing while it is closed
-    // (#61). LineInputPicker (735-752) is 36.
+    // (#61): the arrows, Page Up and Down, Home, End, the letters and the
+    // digits (MappingComboBox_PreviewKeyDown and KeyStaysOutOfMappings,
+    // PadPage.xaml.cs 5722-5747). LineInputPicker (735-752) is 36.
     function linePicker(cls, label, tip) {
         var s = h("select", cls);
         s.setAttribute("data-ui", "ComboBox");
-        s.setAttribute("data-closed-keys", "ignore");
+        s.setAttribute("data-closed-keys", "mappings");
         if (label) s.setAttribute("aria-label", label);
         if (tip) s.title = tip;
         return s;
@@ -3412,7 +3427,8 @@
     // A picker of values (SelectedValuePath="Value"): an option for each
     // item of obj[listProp] by its name, and in the open list the item's
     // line under it where the picker's template shows one. A LinePicker
-    // unless it is plain.
+    // unless it is plain. o.search is the text TextSearch reads from each
+    // item where it is not the name (web/README.md, ComboBox).
     function valuePicker(ed, bag, obj, prop, listProp, o) {
         var s = o.plain ? plainPicker(o.label, o.tip) : linePicker("pm-linepicker", o.label, o.tip);
         if (o.ek) s.setAttribute("data-ek", o.ek);
@@ -3428,6 +3444,7 @@
                 var opt = h("option", null, it[nameKey] == null ? "" : String(it[nameKey]));
                 opt.value = it.Value == null ? "" : String(it.Value);
                 if (o.describe && it.Description) opt.setAttribute("data-description", it.Description);
+                if (o.search != null) opt.setAttribute("data-search-text", o.search);
                 s.appendChild(opt);
             });
             chooseValue(s, obj[prop]);
@@ -3908,7 +3925,7 @@
         if (g.pick) {
             el.appendChild(valuePicker(ed, bag, obj, g.pick.prop, g.pick.list, {
                 name: g.pick.name || "Display", label: label, ek: g.id + "-pick", plain: g.pick.plain, minWidth: g.pick.min,
-                describe: g.pick.describe, tip: g.pick.tip ? MW[g.pick.tip] : ""
+                describe: g.pick.describe, search: g.pick.search, tip: g.pick.tip ? MW[g.pick.tip] : ""
             }));
         }
         if (g.inputs) {
@@ -4245,7 +4262,8 @@
     var DEGREES = String.fromCharCode(0xB0);
     var MOTION = [
         { id: "Reset_MappingItem_MotionResponse_4614", flag: "CanUseMotionAngle", word: "Pad_Mapping_MotionMode",
-            pick: { prop: "MotionResponse", list: "MotionResponseOptions", min: 140, name: "Name", describe: true, tip: "Pad_Mapping_MotionMode_Tooltip" },
+            pick: { prop: "MotionResponse", list: "MotionResponseOptions", min: 140, name: "Name", describe: true, search: COMBINE_SEARCH,
+                tip: "Pad_Mapping_MotionMode_Tooltip" },
             reset: ["ResetSettingCommand", "MotionResponse"] },
         { id: "Reset_MappingItem_MotionSpeed_4624", flag: "ShowMotionSpeedSettings", word: "Pad_Mapping_MotionTopSpeed",
             slider: { prop: "MotionSpeed", min: 1, max: 1600, small: 10, large: 100, whole: true, tip: "Pad_Mapping_MotionTopSpeed_Tooltip" },
@@ -4274,7 +4292,7 @@
         var combine = h("div", "pm-linegroup");
         combine.appendChild(h("span", "pm-linelabel", MW.Pad_Combine_Label));
         var pick = valuePicker(ed, bag, r, "CombineMode", "AvailableCombineModes",
-            { label: MW.Pad_Combine_Label, tip: MW.Pad_Combine_Tooltip, describe: true, ek: "combine" });
+            { label: MW.Pad_Combine_Label, tip: MW.Pad_Combine_Tooltip, describe: true, search: COMBINE_SEARCH, ek: "combine" });
         pick.style.minWidth = "200px";
         combine.appendChild(pick);
         combine.appendChild(resetButton(bag, r, "ResetSettingCommand", "CombineMode", MW.Pad_Combine_Label));

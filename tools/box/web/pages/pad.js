@@ -512,27 +512,16 @@
     // most, and its SettingResetButton, which is made for each slot. While
     // the list is closed, the Preset's picker takes no arrow, Page, Home or
     // End key (ProfileCombo_PreviewKeyDown, PadPage.xaml.cs 5662-5672), and
-    // the Input Surfaces picker no letter or digit either
+    // the Input Surfaces picker no letter, digit or Alt with an arrow either
     // (MappingComboBox_PreviewKeyDown and KeyStaysOutOfMappings, 5722-5747).
     function picker(label, onPick, mappingKeys) {
         var p = { part: h("span", "pad-preset-picker"), list: undefined, value: undefined };
         p.select = h("select", "pad-preset-combo");
         p.select.setAttribute("data-ui", "ComboBox");
-        p.select.setAttribute("data-closed-keys", "ignore");
+        p.select.setAttribute("data-closed-keys", mappingKeys ? "mappings" : "ignore");
         p.select.setAttribute("aria-label", label);
         p.select.addEventListener("change", function () { onPick(p.select.value); });
         p.part.appendChild(p.select);
-        if (mappingKeys) {
-            p.part.addEventListener("keydown", function (e) {
-                var box = p.part.querySelector(".ui-combo");
-                if (!box || e.target !== box || box.getAttribute("aria-expanded") === "true") return;
-                var c = e.code || "";
-                if (/^Key[A-Z]$/.test(c) || /^Digit[0-9]$/.test(c) || /^Numpad[0-9]$/.test(c)) {
-                    e.preventDefault();
-                    e.stopPropagation();
-                }
-            }, true);
-        }
         p.reset = h("span", "pad-preset-reset");
         p.part.appendChild(p.reset);
         return p;

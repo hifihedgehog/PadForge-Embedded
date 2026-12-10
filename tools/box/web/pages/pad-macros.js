@@ -1125,12 +1125,14 @@
     // clears the picker. The page asks through the model's call op, so
     // the picker works while the macro lists that call in $calls and the
     // model has call. On the closed picker Down, Up, Home and End open the
-    // list (3349-3362), and no typed letter picks, as text search is off
-    // (13736). The shared ComboBox draws no group heads yet.
+    // list (3349-3362), and no typed character searches, Space included, as
+    // text search is off (13736). The shared ComboBox draws no group heads
+    // yet.
     function addFromList(es, pad, macro, after) {
         var grid = h("span", "macros-addlist");
         var select = el("select", "macros-addlist-combo", null, grid);
         select.setAttribute("data-ui", "ComboBox");
+        select.setAttribute("data-text-search", "off");
         select.setAttribute("aria-label", SW.Macro_AddTriggerFromList);
         var face = el("span", "macros-addlist-face", null, grid);
         face.setAttribute("aria-hidden", "true");

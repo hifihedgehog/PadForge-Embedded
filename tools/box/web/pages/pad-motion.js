@@ -678,8 +678,10 @@
     // (o.value and o.words), or the item itself, a number, in the words
     // o.words(item) gives it (SelectedItem). The pick is the item whose
     // value equals the member's, or none. The list is read again when the
-    // box sends another. o: { value, words, width, minWidth, maxWidth, name,
-    // tip, fills }.
+    // box sends another. o.search(item) is the text TextSearch reads from
+    // an item where it is not the words shown (web/README.md, ComboBox).
+    // o: { value, words, search, width, minWidth, maxWidth, name, tip,
+    // fills }.
     function listCombo(src, obj, prop, listProp, o) {
         var select = h("select");
         select.setAttribute("data-ui", "ComboBox");
@@ -703,7 +705,9 @@
             values = [];
             list(obj[listProp]).forEach(function (item, i) {
                 values.push(valueOf(item));
-                el("option", null, wordsOf(item), select).value = String(i);
+                var opt = el("option", null, wordsOf(item), select);
+                opt.value = String(i);
+                if (typeof o.search === "function") opt.setAttribute("data-search-text", o.search(item));
             });
             pick();
         }
@@ -1658,13 +1662,17 @@
 
     // The touchpad picked, on a device with more than one (9656-9676): the
     // label and the pads, 0-based in the box and 1-based on the screen
-    // (OneBasedIndexConverter.cs 16-17).
+    // (OneBasedIndexConverter.cs 16-17). The items are numbers
+    // (PadViewModel.Touchpad.cs 77-80) under a template with no TextPath,
+    // so TextSearch reads each one's ToString, 0-based (wpf TextSearch.cs
+    // 563-600).
     function touchpadPick(src, pad) {
         var line = h("div", "touchpad-pick");
         line.appendChild(rowLabel("touchpad-pick-label", SW.Pad_Touchpad_SelectedTouchpad, SW.Pad_Touchpad_SelectedTouchpad_Tooltip));
         line.appendChild(listCombo(src, pad, "SelectedTouchpadIndex", "TouchpadIndexOptions", {
             width: 120, tip: SW.Pad_Touchpad_SelectedTouchpad_Tooltip,
-            words: function (i) { return String(typeof i === "number" && i % 1 === 0 ? i + 1 : 0); }
+            words: function (i) { return String(typeof i === "number" && i % 1 === 0 ? i + 1 : 0); },
+            search: function (i) { return String(i); }
         }));
         return showWhile(src, pad, "HasMultipleTouchpads", line);
     }

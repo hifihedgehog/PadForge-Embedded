@@ -434,6 +434,14 @@
             var n = input.value.length;
             input.setSelectionRange(n, n);
         }
+        // UpdateTextToValue sets the text (448-458), and a TextBox whose
+        // text is set puts the caret at its start (wpf TextBox.cs
+        // 1648-1656). Setting the same text changes nothing.
+        function write(text) {
+            if (input.value === text) return;
+            input.value = text;
+            input.setSelectionRange(0, 0);
+        }
         // Equals on two double? values (481), where NaN equals NaN.
         function same(a, b) { return a === b || (a !== a && b !== b); }
         // SetCurrentValue, then OnValueChanged (380-408): a new value
@@ -445,7 +453,7 @@
             v = clamp(v);
             if (same(v, last)) return;
             last = v;
-            input.value = shown(v);
+            write(shown(v));
             input.dispatchEvent(new Event("change", { bubbles: true }));
         }
         // ValidateInput (465-496).
@@ -456,7 +464,7 @@
                 return;
             }
             var v = parseDouble(text);
-            if (v === null || same(v, last)) input.value = shown(last);
+            if (v === null || same(v, last)) write(shown(last));
             else commit(v);
         }
         // StepValue (424-446): the text is read first, and the step goes
@@ -474,6 +482,18 @@
         input.value = shown(last);
         input.setAttribute("inputmode", decimals ? "decimal" : "numeric");
         input.setAttribute("role", "spinbutton");
+        // The buttons are RepeatButtons (NumberBox.xaml 162-195). A press
+        // steps at once (ClickMode Press, RepeatButton.cs 25). While the
+        // button is held it steps again after the Delay and then every
+        // Interval, but only while the pointer is over it (IsPressed,
+        // ButtonBase.cs 146-161 and 503-513), and letting go or losing the
+        // window stops it (RepeatButton.cs 107-146 and 208-244). Delay and
+        // Interval come from the keyboard's repeat settings (153-176):
+        // 500 ms and 33 ms at Windows' defaults. A click with no press
+        // behind it, such as a script's or an assistive tool's, steps once.
+        // A press leaves the focus in the box, as WPF-UI's RepeatButton is
+        // not Focusable (Button.xaml 20-33 and 488), so ButtonBase's Focus
+        // call does nothing (ButtonBase.cs 420-422).
         if (!el.querySelector(".ui-spin")) {
             [["ChevronUp24", small], ["ChevronDown24", -small]].forEach(function (b) {
                 var btn = h("button", "ui-spin");
@@ -481,8 +501,37 @@
                 btn.tabIndex = -1;
                 btn.setAttribute("aria-hidden", "true");
                 btn.appendChild(symbol(b[0], 14));
-                btn.addEventListener("mousedown", function (e) { e.preventDefault(); });
-                btn.addEventListener("click", function () { stepBy(b[1]); });
+                btn.addEventListener("mousedown", function (e) {
+                    e.preventDefault();
+                    if (e.button !== 0) return;
+                    var over = true, timer = 0;
+                    function enter() { over = true; }
+                    function leave() { over = false; }
+                    // A button taken off the page loses the mouse, which
+                    // stops it (OnLostMouseCapture, 235-239).
+                    function tick() {
+                        if (!btn.isConnected) return stop();
+                        if (over) stepBy(b[1]);
+                        timer = setTimeout(tick, 33);
+                    }
+                    // Only the left button's release stops it
+                    // (OnMouseLeftButtonUp, 221-229).
+                    function stop(e) {
+                        if (e && e.type === "mouseup" && e.button !== 0) return;
+                        clearTimeout(timer);
+                        btn.removeEventListener("mouseenter", enter);
+                        btn.removeEventListener("mouseleave", leave);
+                        document.removeEventListener("mouseup", stop, true);
+                        window.removeEventListener("blur", stop);
+                    }
+                    btn.addEventListener("mouseenter", enter);
+                    btn.addEventListener("mouseleave", leave);
+                    document.addEventListener("mouseup", stop, true);
+                    window.addEventListener("blur", stop);
+                    stepBy(b[1]);
+                    timer = setTimeout(tick, 500);
+                });
+                btn.addEventListener("click", function (e) { if (e.detail === 0) stepBy(b[1]); });
                 el.appendChild(btn);
             });
         }
@@ -498,19 +547,23 @@
                 validate();
                 toEnd();
             } else if (e.key === "Escape") {
-                input.value = shown(last);
+                write(shown(last));
             } else {
                 return;
             }
             e.stopPropagation();
         });
         input.addEventListener("blur", validate);
+        // OnClipboardPaste (414-422, hooked at 245): the text is read, as
+        // ValidateInput reads it, before the pasted text goes in. Where
+        // that rewrote the text, the paste lands at the start.
+        input.addEventListener("paste", validate);
         // The change event the browser raises for typing is replaced by the
         // one commit raises.
         input.addEventListener("change", function (e) { if (!e.isTrusted) return; e.stopImmediatePropagation(); }, true);
         el.boxNumber = {
             get value() { return last; },
-            set: function (v) { last = clamp(v); input.value = shown(last); }
+            set: function (v) { last = clamp(v); write(shown(last)); }
         };
     };
 
@@ -522,6 +575,12 @@
     // With data-closed-keys="ignore" the arrow, Page, Home and End keys do
     // nothing while the list is closed, as PadForge's Preset picker does
     // (PadPage.xaml.cs 5662-5672), so a stray key cannot change the pick.
+    // data-closed-keys="mappings" is the guard of PadForge's mapping
+    // pickers (MappingComboBox_PreviewKeyDown and KeyStaysOutOfMappings,
+    // 5722-5747): on a closed box those keys, with Alt too, and the letter
+    // and digit keys, the numpad's included, do nothing and go no further.
+    // data-text-search="off" is IsTextSearchEnabled="False" (wpf
+    // ItemsControl.cs 1098-1115): typed characters search nothing.
     // data-tip is the ComboBox's own ToolTip, which the closed ComboBox
     // shows in place of the picked item's words. data-size-to-items is
     // ComboBoxWidthBehavior.SizeToItems (below). data-max-drop-height is
@@ -536,9 +595,9 @@
     // the node the option shows. The open list shows each option through
     // it, and the closed box shows the pick through it, as WPF shows the
     // SelectionBoxItem through the ItemTemplate (wpf ComboBox.cs 847-946).
-    // The option's words stay its name for a screen reader, its tooltip
-    // and what type-ahead reads (TextSearch.TextPath), and its class names
-    // go to its item, as an ItemContainerStyle styles the item's container.
+    // The option's words stay its name for a screen reader and its tooltip,
+    // and its class names go to its item, as an ItemContainerStyle styles
+    // the item's container.
     //
     // A disabled option is a ComboBoxItem whose IsEnabled is false. The
     // keys step over it: Up, Down, Left, Right, Home and End on the closed
@@ -552,6 +611,37 @@
     // 121-129) and no click, and shows the arrow. WPF-UI draws it in
     // ComboBoxForegroundDisabled (wpfui 4.3.0 ComboBox.xaml 139-141).
     var openCombo = null;
+
+    // While a ComboBox's list is open, the ComboBox holds the mouse (wpf
+    // ComboBox.cs 218-220), so every wheel comes to it, and it takes each
+    // one (OnMouseWheel, 1161-1167). Over the list, the list's ScrollViewer
+    // takes the wheel and scrolls if it can (ScrollViewer.cs 1101-1117).
+    // Nothing else on the page scrolls by the wheel then. Returns the
+    // listener for the document while the list is open.
+    function holdWheel(list) {
+        return function (e) {
+            if (list.contains(e.target) && e.deltaY &&
+                (e.deltaY < 0 ? list.scrollTop > 0 : list.scrollTop + list.clientHeight < list.scrollHeight - 0.5)) return;
+            e.preventDefault();
+        };
+    }
+
+    // String.StartsWith with ignoreCase in the current culture
+    // (TextSearch.cs 425).
+    var anyCase = new Intl.Collator(undefined, { sensitivity: "accent" });
+
+    // How much of word matches typed from its start, in any case, or -1
+    // where word does not start with typed
+    // (GetMatchingPrefixAndRemainingTextLength, TextSearch.cs 290-342).
+    function prefixLength(word, typed) {
+        if (!typed || !word) return -1;
+        if (word.length < typed.length) return anyCase.compare(word, typed) === 0 ? word.length : -1;
+        for (var i = typed.length, j = i + 1; i >= 1 || j <= word.length; i--, j++) {
+            if (i >= 1 && anyCase.compare(word.slice(0, i), typed) === 0) return i;
+            if (j <= word.length && anyCase.compare(word.slice(0, j), typed) === 0) return j;
+        }
+        return -1;
+    }
 
     kinds.ComboBox = function (select) {
         var box = h("button", "ui-combo");
@@ -571,8 +661,11 @@
         select.tabIndex = -1;
         select.parentNode.insertBefore(box, select.nextSibling);
 
-        var popup = null, list = null, items = [], hi = -1, typed = "", typedAt = 0, made = null;
-        var ignoreClosedKeys = select.getAttribute("data-closed-keys") === "ignore";
+        var popup = null, list = null, items = [], hi = -1, made = null, wheel = null;
+        var guardsMappings = select.getAttribute("data-closed-keys") === "mappings";
+        var ignoreClosedKeys = guardsMappings || select.getAttribute("data-closed-keys") === "ignore";
+        // IsTextSearchEnabled, true on a ComboBox (wpf ComboBox.cs 45).
+        var searches = select.getAttribute("data-text-search") !== "off";
 
         function refresh() {
             var o = select.options[select.selectedIndex];
@@ -732,6 +825,8 @@
             document.addEventListener("mousedown", outside, true);
             window.addEventListener("resize", close);
             document.addEventListener("scroll", scrolled, true);
+            wheel = holdWheel(list);
+            document.addEventListener("wheel", wheel, { capture: true, passive: false });
             fire(select, "dropdownopened");
         }
 
@@ -808,6 +903,8 @@
             document.removeEventListener("mousedown", outside, true);
             window.removeEventListener("resize", close);
             document.removeEventListener("scroll", scrolled, true);
+            document.removeEventListener("wheel", wheel, true);
+            wheel = null;
         }
 
         function outside(e) {
@@ -818,16 +915,75 @@
             if (popup && !popup.contains(e.target)) close();
         }
 
-        // Type-ahead: the first enabled item whose words start with what was
-        // typed in the last second.
-        function seek(ch) {
-            var now = Date.now();
-            typed = (now - typedAt < 1000 ? typed : "") + ch.toLowerCase();
-            typedAt = now;
-            for (var i = 0; i < items.length; i++) {
+        // TextSearch (wpf TextSearch.cs 179-256 and 367-490), which ComboBox
+        // turns on (ComboBox.cs 45) and ItemsControl runs on each character
+        // typed, Space too (ItemsControl.cs 1640-1658). The search starts at
+        // the last match while one is held, else at the first item, goes
+        // round the list once, and takes the first item whose words start
+        // with what was typed, in any case, disabled or not. A repeated
+        // character that matches nothing longer goes on to the next item
+        // that starts with what was typed before it. A match is held for
+        // twice the double-click time (692-701), 1 s at Windows' default.
+        // It picks the item while the list is closed and highlights it while
+        // the list is open (FocusItem, ComboBox.cs 1073-1104). ComboBox
+        // takes Backspace no further than its own keys (1304-1307), so
+        // Backspace leaves the search as it is. An item's words for the
+        // search are what GetPrimaryText reads (TextSearch.cs 563-600): its
+        // TextSearch.Text, its TextPath or DisplayMemberPath member, its
+        // content's text, else its ToString. They are the option's words
+        // unless the option's data-search-text gives others, and an empty
+        // data-search-text matches nothing, as a null member does.
+        var search = { held: false, prefix: "", chars: [], at: -1, timer: 0 };
+        function searchReset() {
+            clearTimeout(search.timer);
+            search.held = false;
+            search.prefix = "";
+            search.chars = [];
+            search.at = -1;
+        }
+        function searchFor(ch) {
+            var count = select.options.length;
+            // A held match past the end of a list made shorter finds
+            // nothing, as FindMatchingPrefix's loop does not run (414).
+            var start = search.held ? search.at : 0;
+            var prior = search.chars[search.chars.length - 1];
+            var repeated = prior !== undefined && anyCase.compare(prior, ch) === 0;
+            var prefix = search.prefix, next = prefix + ch, found = -1, fallback = -1, first = true;
+            for (var i = start; i < count; ) {
                 var o = select.options[i];
-                if (!o || o.disabled) continue;
-                if (o.textContent.toLowerCase().indexOf(typed) === 0) { highlight(i); return; }
+                var words = o.hasAttribute("data-search-text") ? o.getAttribute("data-search-text") : o.textContent;
+                if (prefixLength(words, next) >= 0) {
+                    found = i;
+                    break;
+                }
+                // The fallback skips the item the search starts at.
+                if (repeated) {
+                    if (!first && prefix !== "") {
+                        if (fallback < 0 && prefixLength(words, prefix) >= 0) fallback = i;
+                    } else {
+                        first = false;
+                    }
+                }
+                if (++i >= count) i = 0;
+                if (i === start) break;
+            }
+            var used = found >= 0;
+            if (!used) found = fallback;
+            if (found >= 0) {
+                if (!search.held || found !== start) {
+                    if (popup) highlight(found);
+                    else pick(found);
+                    search.at = found;
+                }
+                if (used) {
+                    search.prefix = next;
+                    search.chars.push(ch);
+                }
+                search.held = true;
+            }
+            if (search.held) {
+                clearTimeout(search.timer);
+                search.timer = setTimeout(searchReset, 1000);
             }
         }
 
@@ -838,14 +994,21 @@
         box.addEventListener("keydown", function (e) {
             var k = e.key;
             var toggles = e.altKey ? k === "ArrowUp" || k === "ArrowDown" : k === "F4";
+            // A character typed, AltGr's too, which WPF raises as TextInput.
+            var typed = k.length === 1 && !e.metaKey &&
+                (!(e.ctrlKey || e.altKey) || e.getModifierState("AltGraph"));
             if (!popup) {
-                if (toggles) {
+                if (guardsMappings && (/^(ArrowUp|ArrowDown|ArrowLeft|ArrowRight|PageUp|PageDown|Home|End)$/.test(k) ||
+                    /^(Key[A-Z]|Digit[0-9]|Numpad[0-9])$/.test(e.code || ""))) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                } else if (toggles) {
                     e.preventDefault();
                     open();
-                } else if (k === "Enter" || k === " ") {
-                    // A closed ComboBox takes neither: it has no case for
-                    // Space, and Enter only while the list is open
-                    // (1383-1389). Neither presses the box as a button.
+                } else if (k === "Enter") {
+                    // A ComboBox takes Enter only while the list is open
+                    // (1383-1389), and Enter does not press the box as a
+                    // button.
                     e.preventDefault();
                 } else if (/^(ArrowUp|ArrowDown|ArrowLeft|ArrowRight|PageUp|PageDown|Home|End)$/.test(k)) {
                     // Page Up and Page Down are not a closed ComboBox's
@@ -860,19 +1023,24 @@
                     if (k === "Home") pick(usable(0, 1));
                     else if (k === "End") pick(usable(select.options.length - 1, -1));
                     else stepPick(k === "ArrowUp" || k === "ArrowLeft" ? -1 : 1);
-                } else if (k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
-                    // A letter opens the list at the first match, and Enter
-                    // or a click makes the pick.
-                    open();
-                    seek(k);
+                } else if (typed && (searches || k === " ")) {
+                    // A character, Space too, goes to the search, which picks
+                    // its match with the list closed. Space does not press
+                    // the box as a button, whether the search is on or off.
+                    e.preventDefault();
+                    if (searches) searchFor(k);
                 }
                 return;
             }
-            if (toggles || k === "Enter" || k === " ") {
+            if (toggles || k === "Enter") {
+                // KeyboardCloseDropDown(true) (1815-1838): the highlighted
+                // item becomes the pick, disabled or not, as a Selector
+                // refuses only a Separator (Selector.cs 1843-1851 and
+                // 2496-2497).
                 e.preventDefault();
                 var index = hi;
                 close();
-                if (!(select.options[index] && select.options[index].disabled)) pick(index);
+                pick(index);
             } else if (k === "Escape" || k === "Tab") {
                 if (k !== "Tab") e.preventDefault();
                 close();
@@ -887,7 +1055,10 @@
                 else to = usable(end, -1);
                 if (to >= 0) highlight(to);
             }
-            else if (k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); seek(k); }
+            else if (typed && (searches || k === " ")) {
+                e.preventDefault();
+                if (searches) searchFor(k);
+            }
         });
         // OnMouseWheel (ComboBox.cs 1133-1169, registered at 51 to run for
         // a handled wheel too): while the box holds the keyboard focus, the
@@ -982,25 +1153,9 @@
         // started before an edit (_textBoxSelectionStart, 634-640). away:
         // the window lost the focus while the words had it.
         var words = [], picked = -1, hi = -1, text = input.value, before = 0, composing = false, away = false;
-        var popup = null, list = null, items = [];
-        // String.StartsWith with ignoreCase in the current culture
-        // (TextSearch.cs 425), and String.Equals with CurrentCulture
-        // (ComboBox.cs 733-742).
-        var anyCase = new Intl.Collator(undefined, { sensitivity: "accent" });
+        var popup = null, list = null, items = [], wheel = null;
+        // String.Equals with CurrentCulture (ComboBox.cs 733-742).
         var sameWords = new Intl.Collator(undefined, { sensitivity: "variant" });
-
-        // How much of word matches typed from its start, in any case, or
-        // -1 where word does not start with typed
-        // (GetMatchingPrefixAndRemainingTextLength, TextSearch.cs 290-342).
-        function prefixLength(word, typed) {
-            if (!typed || !word) return -1;
-            if (word.length < typed.length) return anyCase.compare(word, typed) === 0 ? word.length : -1;
-            for (var i = typed.length, j = i + 1; i >= 1 || j <= word.length; i--, j++) {
-                if (i >= 1 && anyCase.compare(word.slice(0, i), typed) === 0) return i;
-                if (j <= word.length && anyCase.compare(word.slice(0, j), typed) === 0) return j;
-            }
-            return -1;
-        }
 
         // The first item whose words start with typed, -1 for none or for
         // no words (FindMatchingPrefix, TextSearch.cs 367-491 and 496-525).
@@ -1189,6 +1344,8 @@
             document.addEventListener("mousedown", outside, true);
             window.addEventListener("resize", close);
             document.addEventListener("scroll", scrolled, true);
+            wheel = holdWheel(list);
+            document.addEventListener("wheel", wheel, { capture: true, passive: false });
             fire(input, "dropdownopened");
         }
 
@@ -1204,6 +1361,8 @@
             document.removeEventListener("mousedown", outside, true);
             window.removeEventListener("resize", close);
             document.removeEventListener("scroll", scrolled, true);
+            document.removeEventListener("wheel", wheel, true);
+            wheel = null;
         }
 
         function outside(e) {
