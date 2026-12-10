@@ -52,6 +52,7 @@ namespace PadForge.Views
                 if (dlg.DialogResult == true) saved();
             };
             dlg.ShowAsDialog();
+            dlg.Heard();
             pad.ShiftDialog = dlg;
         }
     }
@@ -60,11 +61,69 @@ namespace PadForge.Views
     {
         public event PropertyChangedEventHandler PropertyChanged;
 
-        /// <summary>Tells the page that what the window's controls hold may
-        /// have changed. It runs after each of the page's sets and calls on
-        /// the window, since a handler can change any control, and the
-        /// channel sends only the values that did change.</summary>
-        internal void Changed() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
+        /// <summary>The members the page reads, which PageRoot.Layers.cs
+        /// gives the channel as the window's only members.</summary>
+        internal static readonly string[] PageMembers =
+        {
+            "Title", "Subtitle", "DeleteLayerButtonVisible", "HintTextText", "HintTextVisible",
+            "IconPickerGlyphText", "IconPickerGlyphVisible", "IconPickerImageVisible", "LayerNameBoxText",
+            "InputRowVisible", "InputLabelText", "InputComboGroups", "InputComboSelectedItem", "InputComboToolTip",
+            "InputPlaceholderVisible", "InputRecordButtonContent", "ChordSecondRowVisible", "ChordLabelText",
+            "ChordSecondComboGroups", "ChordSecondComboSelectedItem", "ChordSecondComboToolTip",
+            "ChordSecondPlaceholderVisible", "ChordSecondRecordButtonContent", "AxisThresholdRowVisible",
+            "AxisThresholdSliderValue", "UnmappedRowVisible", "InheritUnmappedComboSelectedIndex", "ShiftMoreVisible",
+            "ShiftMoreIsExpanded", "ShiftMoreHint", "ModeComboItems", "ModeComboSelectedValue", "KindRowVisible",
+            "KindComboItems", "KindComboSelectedValue", "HostLayerRowVisible", "HostLayerComboItems",
+            "HostLayerComboSelectedValue", "FireOnReleaseBoxVisible", "FireOnReleaseBoxIsChecked",
+            "PostponeMappingBoxVisible", "PostponeMappingBoxIsChecked", "CycleBlockVisible", "CycleLayersListItems",
+            "CycleLayersListSelectedItems", "CycleWrapBoxIsChecked", "CycleIncludeBaseBoxIsChecked", "DelayRowVisible",
+            "DelaySliderValue", "AutoCancelRowVisible", "AutoCancelSliderValue", "FlyoutRowVisible",
+            "FlyoutLabelToolTip", "FlyoutComboToolTip", "FlyoutComboItems", "FlyoutComboSelectedValue", "ColorPickerRed",
+            "ColorPickerGreen", "ColorPickerBlue", "ColorHexBoxText", "ColorPreviewFillVisible", "BodyPanelRows",
+            "MorePanelRows",
+        };
+
+        static readonly System.Reflection.PropertyInfo[] PageProps =
+            PageMembers.Select(n => typeof(ShiftActivatorDialog).GetProperty(n)).ToArray();
+
+        // What each member read when the page last heard it, a list as a copy
+        // of its items. Null until the window is published.
+        object[] _heard;
+
+        static object Copy(object v) => v is IEnumerable e && v is not string ? e.Cast<object>().ToList() : v;
+
+        static bool Same(object was, object now) =>
+            was is List<object> items && now is IEnumerable e && now is not string
+                ? items.SequenceEqual(e.Cast<object>())
+                : Equals(was, now);
+
+        /// <summary>Takes what each member reads as the page is about to read
+        /// the window whole.</summary>
+        internal void Heard() => _heard = PageProps.Select(p => Copy(p.GetValue(this))).ToArray();
+
+        /// <summary>Tells the page which of what the window's controls hold
+        /// changed. It runs after each of the page's sets and calls on the
+        /// window, since a handler can change any control, and raises each
+        /// member whose value differs from what the page last heard, as WPF
+        /// sets a binding's target only when the value differs
+        /// (DependencyObject.cs 1512, 3375-3387). A list counts as changed
+        /// when its items do. Before the window is published it raises
+        /// every member.</summary>
+        internal void Changed()
+        {
+            if (_heard == null)
+            {
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
+                return;
+            }
+            for (int i = 0; i < PageProps.Length; i++)
+            {
+                var now = PageProps[i].GetValue(this);
+                if (Same(_heard[i], now)) continue;
+                _heard[i] = Copy(now);
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(PageMembers[i]));
+            }
+        }
 
         static bool Shows(UIElement e) => e.Visibility == Visibility.Visible;
 
@@ -285,6 +344,10 @@ namespace PadForge.Views
         /// <summary>The flyout row's tooltip, which differs for Base
         /// (InitFlyoutRow, 196-213).</summary>
         public object FlyoutLabelToolTip => FlyoutLabel.ToolTip;
+
+        /// <summary>The flyout picker's tooltip, the row's text again
+        /// (InitFlyoutRow, 209-211).</summary>
+        public object FlyoutComboToolTip => FlyoutCombo.ToolTip;
         public IEnumerable FlyoutComboItems => FlyoutCombo.ItemsSource;
 
         public string FlyoutComboSelectedValue

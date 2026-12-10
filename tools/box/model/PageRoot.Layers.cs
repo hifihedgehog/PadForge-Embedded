@@ -47,25 +47,7 @@ public sealed partial class PageRoot
         // controls hold (ShiftDialog.cs), and none of the window's own
         // members. The page sets the controls through the members that have
         // a setter, each of which runs the handler the XAML attaches to it.
-        gw.Only[typeof(ShiftActivatorDialog)] = new[]
-        {
-            "Title", "Subtitle", "DeleteLayerButtonVisible", "HintTextText", "HintTextVisible",
-            "IconPickerGlyphText", "IconPickerGlyphVisible", "IconPickerImageVisible", "LayerNameBoxText",
-            "InputRowVisible", "InputLabelText", "InputComboGroups", "InputComboSelectedItem", "InputComboToolTip",
-            "InputPlaceholderVisible", "InputRecordButtonContent", "ChordSecondRowVisible", "ChordLabelText",
-            "ChordSecondComboGroups", "ChordSecondComboSelectedItem", "ChordSecondComboToolTip",
-            "ChordSecondPlaceholderVisible", "ChordSecondRecordButtonContent", "AxisThresholdRowVisible",
-            "AxisThresholdSliderValue", "UnmappedRowVisible", "InheritUnmappedComboSelectedIndex", "ShiftMoreVisible",
-            "ShiftMoreIsExpanded", "ShiftMoreHint", "ModeComboItems", "ModeComboSelectedValue", "KindRowVisible",
-            "KindComboItems", "KindComboSelectedValue", "HostLayerRowVisible", "HostLayerComboItems",
-            "HostLayerComboSelectedValue", "FireOnReleaseBoxVisible", "FireOnReleaseBoxIsChecked",
-            "PostponeMappingBoxVisible", "PostponeMappingBoxIsChecked", "CycleBlockVisible", "CycleLayersListItems",
-            "CycleLayersListSelectedItems", "CycleWrapBoxIsChecked", "CycleIncludeBaseBoxIsChecked", "DelayRowVisible",
-            "DelaySliderValue", "AutoCancelRowVisible", "AutoCancelSliderValue", "FlyoutRowVisible",
-            "FlyoutLabelToolTip", "FlyoutComboItems", "FlyoutComboSelectedValue", "ColorPickerRed",
-            "ColorPickerGreen", "ColorPickerBlue", "ColorHexBoxText", "ColorPreviewFillVisible", "BodyPanelRows",
-            "MorePanelRows",
-        };
+        gw.Only[typeof(ShiftActivatorDialog)] = ShiftActivatorDialog.PageMembers;
         // Save, and Enter in the window, since Save is IsDefault
         // (ShiftActivatorDialog.xaml 83-85). The page sends what a value box
         // holds before Save, since on the box no box holds the keyboard's
