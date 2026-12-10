@@ -1781,8 +1781,8 @@
                 + "'s \"7,6\" back to \"3,6\" with its rows kept, each read on a fresh connection, and the picker shows " + feedback
         });
         out.records.push({
-            line: 15505, check: fb[0] + " 3 to 7 as its Slider moved to 7, the values \"3,6\" to \"7,6\", then 3 to 4, 5, 9, 8 and 0 as ArrowRight, PageUp, End, ArrowDown"
-                + " and Home were pressed on the Slider, which took each key from the browser, and " + weapon + "'s " + wp[0] + " 3 to 7, values the encoder refuses with "
+            line: 15505, check: fb[0] + " 3 to 7 as its Slider moved to 7, the values \"3,6\" to \"7,6\", then 3 to 4, 5, 9, 8 and 0 as the run raised ArrowRight, PageUp, End,"
+                + " ArrowDown and Home keydowns on the Slider, each prevented by its handler, and " + weapon + "'s " + wp[0] + " 3 to 7, values the encoder refuses with "
                 + wp[1] + " at 6, each read on a fresh connection with the box showing it"
         });
         out.records.push({ line: 15509, check: fb[1] + " 6 to 8 typed as \"12\", the values \"7,6\" to \"7,8\", read on a fresh connection, and the Slider stands at 8" });
