@@ -14,6 +14,9 @@
     var out = B.result("Views/ProfileDialog.xaml");
     var NAME = "page-check profile dialog", NAME2 = "page-check profile dialog 2";
     var RATE = 1500;
+    // The menu item reads Profiles_Edit, "Edit" and an ellipsis
+    // (Strings.resx 3584).
+    var EDIT = "Edit" + String.fromCharCode(0x2026);
     var base = -1;
     function list(v) { return Array.isArray(v) ? v : []; }
     function settings() { var r = M.root(); return r && r.Main && r.Main.Settings; }
@@ -174,7 +177,7 @@
         // Edit reads back the name, Custom rate and the rate, with More
         // open. The reset, a new name and Enter save it on the global rate.
         B.step("Edit, read back");
-        await menu(NAME, "Edit");
+        await menu(NAME, EDIT);
         d = await opened("Edit Profile");
         got = await boxDialog();
         var choices = list(deref(got.f, got.d && got.d.PollingRateBoxItems)).map(function (c) { return deref(got.f, c); });
@@ -197,7 +200,7 @@
 
         // Edit again: the global rate, More closed. Escape cancels.
         B.step("Edit again");
-        await menu(NAME2, "Edit");
+        await menu(NAME2, EDIT);
         d = await opened("Edit Profile");
         got = await boxDialog();
         if (!got.d || got.d.NameBoxText !== NAME2 || got.d.PollingRateBoxSelectedIndex !== 0 || got.d.ProfileMoreIsExpanded !== false)
