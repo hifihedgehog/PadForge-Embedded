@@ -75,7 +75,10 @@ typedef uint16_t WCHAR;
 #define CREATE_EVENT_MANUAL_RESET 1u
 #define CREATE_EVENT_INITIAL_SET 2u
 #define CREATE_WAITABLE_TIMER_MANUAL_RESET 1u
+#define CR_SUCCESS 0x00u
+#define CR_INVALID_POINTER 0x03u
 #define CR_NO_SUCH_DEVNODE 0x0Du
+#define CR_BUFFER_SMALL 0x1Au
 #define WIN_LOCAL_SYSTEM_SID 22
 #define WIN_BUILTIN_ADMINISTRATORS_SID 26
 #define FILETIME_UNIX_EPOCH 116444736000000000LL /* 100 ns units from 1601 to 1970 */
@@ -735,6 +738,41 @@ EXPORT DWORD CM_Get_Sibling(DWORD *sibling, DWORD node, DWORD flags)
     if (sibling)
         *sibling = 0;
     return CR_NO_SUCH_DEVNODE;
+}
+
+/* A device's interface list: no device node exists, so the list for a
+   device id finds none (CR_NO_SUCH_DEVNODE, as CM_Locate_DevNodeW answers),
+   and the list of a class's present interfaces is empty, a lone terminating
+   null. The values are ReactOS's cfgmgr32.h (psdk 842-872), and its client
+   checks the pointer and zeroes the length before it asks (setupapi/cfgmgr.c
+   4671-4689). PadForge's callers read any answer but CR_SUCCESS with a length
+   over 1 as no interface (HidHideController.cs 659-660, 2539-2541 and
+   2571-2573). HidHide's lookup at a virtual pad's Disconnect reaches it. */
+EXPORT DWORD CM_Get_Device_Interface_List_SizeW(DWORD *len, const void *cls, const WCHAR *id, DWORD flags)
+{
+    (void)cls;
+    (void)flags;
+    if (!len)
+        return CR_INVALID_POINTER;
+    *len = 0;
+    if (id && id[0])
+        return CR_NO_SUCH_DEVNODE;
+    *len = 1;
+    return CR_SUCCESS;
+}
+
+EXPORT DWORD CM_Get_Device_Interface_ListW(const void *cls, const WCHAR *id, WCHAR *buffer, DWORD len, DWORD flags)
+{
+    (void)cls;
+    (void)flags;
+    if (!buffer)
+        return CR_INVALID_POINTER;
+    if (id && id[0])
+        return CR_NO_SUCH_DEVNODE;
+    if (len < 1)
+        return CR_BUFFER_SMALL;
+    buffer[0] = 0;
+    return CR_SUCCESS;
 }
 
 /* The poll loop's clock and timer, for PadForge's InputManager
