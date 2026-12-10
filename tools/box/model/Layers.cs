@@ -1,0 +1,63 @@
+// The pad's shift layers: the add, configure, rename and delete that
+// PadForge's pad page runs from its layer bar (PadPage.xaml.cs 3239-3291,
+// 3394-3538, 3648-3754 and 3917-3972). A lines.json slice, PadPage.Layers.cs,
+// copies each handler's lines after its dialog, popup or confirm, and the
+// helpers they call (3540-3635 and 3974-4297). The page shows the Shift
+// Layer window, the rename popup and the delete's confirm, and calls the
+// handlers on the pad's own page through PageRoot.Layers.cs. This file holds
+// what the rename popup's controls hold, and the pad's page that runs the
+// handlers.
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+
+namespace PadForge.ViewModels
+{
+    /// <summary>
+    /// What PadForge's rename popup holds (PadPage.xaml's RenameLayerPopup,
+    /// RenameLayerBox and RenameLayerHint): whether it is open, the text the
+    /// handler puts in its box, and the hint under the box. The page shows
+    /// them and sends the box's text with Save. A value is raised when it
+    /// changes.
+    /// </summary>
+    public sealed class LayerRenamePopup : INotifyPropertyChanged
+    {
+        bool _isOpen, _hintVisible;
+        string _text = "", _hintText = "";
+
+        public event PropertyChangedEventHandler PropertyChanged;
+
+        /// <summary>RenameLayerPopup.IsOpen.</summary>
+        public bool IsOpen { get => _isOpen; internal set => Take(ref _isOpen, value); }
+
+        /// <summary>RenameLayerBox.Text as the handler sets it when the popup
+        /// opens (PadPage.xaml.cs 3670-3672).</summary>
+        public string Text { get => _text; internal set => Take(ref _text, value); }
+
+        /// <summary>RenameLayerHint.Text.</summary>
+        public string HintText { get => _hintText; internal set => Take(ref _hintText, value); }
+
+        /// <summary>Whether RenameLayerHint shows: its Visibility, Visible or
+        /// Collapsed (3673, 3711 and 3730).</summary>
+        public bool HintVisible { get => _hintVisible; internal set => Take(ref _hintVisible, value); }
+
+        void Take<T>(ref T field, T value, [CallerMemberName] string member = null)
+        {
+            if (EqualityComparer<T>.Default.Equals(field, value)) return;
+            field = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(member));
+        }
+    }
+
+    public partial class PadViewModel
+    {
+        /// <summary>The pad's rename popup, which the pad's page opens and
+        /// closes for the pad.</summary>
+        public LayerRenamePopup RenameLayerPopup { get; } = new();
+
+        /// <summary>The pad's own page (WireSelectedDeviceCaps), which runs
+        /// the layer handlers for the pad, as PadForge's page runs them for
+        /// the pad it shows. Null until the sidebar lists the pad.</summary>
+        internal PadForge.Views.PadPage LayersPage => _deviceFactsPage;
+    }
+}

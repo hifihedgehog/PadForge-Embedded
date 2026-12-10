@@ -42,6 +42,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>The macro editor's calls (PageRoot.Macros.cs).</summary>
     partial void ConfigureMacros(GraphWriter gw);
 
+    /// <summary>The layer bar's calls (PageRoot.Layers.cs).</summary>
+    partial void ConfigureLayers(GraphWriter gw);
+
     /// <summary>What a pad needs once the sidebar lists it: the device facts
     /// its page reads (SelectedDeviceCaps).</summary>
     partial void Wire(PadViewModel pad);
@@ -177,6 +180,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureShell(gw);
         ConfigureHome(gw);
         ConfigureMacros(gw);
+        ConfigureLayers(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)

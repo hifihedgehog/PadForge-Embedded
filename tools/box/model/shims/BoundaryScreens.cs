@@ -162,9 +162,11 @@ namespace PadForge
     }
 
     /// <summary>MainWindow.xaml.cs, PadForge's window, a view. The box makes
-    /// none, so Application.Current.MainWindow is never one and no tray
-    /// balloon shows (MainWindow.xaml.cs 104). JoinNames is PadForge's own,
-    /// copied from MainWindow.Automation.cs (lines.json).</summary>
+    /// one with no view, as Application.Current.MainWindow, whose DataContext
+    /// is the view model, as MainWindow.xaml.cs 338 sets it
+    /// (MainWindow.Services.cs). No tray balloon shows (MainWindow.xaml.cs
+    /// 104). JoinNames is PadForge's own, copied from MainWindow.Automation.cs
+    /// (lines.json).</summary>
     public partial class MainWindow : Window
     {
         public void ShowTrayBalloon(string title, string text) { }

@@ -984,6 +984,9 @@
         "last": 337
       },
       {
+        "text": "            // 338 makes the view model the window's DataContext. The box's\n            // window has no view (BoundaryScreens.cs). WPF makes an\n            // application's first window its MainWindow when the window is\n            // made (the wpf clone's Window.cs 3662-3665), and App names it\n            // again (App.xaml.cs 590-591), so PadForge's reads of the\n            // main window's DataContext find the view model, among them\n            // the pad page's walk of every pad (PadPage.xaml.cs 4265-4275).\n            if (System.Windows.Application.Current != null)\n                System.Windows.Application.Current.MainWindow = new MainWindow { DataContext = _viewModel };"
+      },
+      {
         "first": 372,
         "last": 373
       },
@@ -1309,6 +1312,7 @@
       "22": "{",
       "336": "// Create root ViewModel.",
       "337": "_viewModel = new MainViewModel();",
+      "338": "DataContext = _viewModel;",
       "372": "// Create services.",
       "373": "_settingsService = new SettingsService(_viewModel);",
       "379": "_inputService = new InputService(_viewModel) { SettingsService = _settingsService };",
@@ -1851,6 +1855,362 @@
     },
     "prefix": "using System;\nusing System.Collections.Generic;\nusing PadForge.Common.Input;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
     "suffix": "}"
+  },
+  {
+    "name": "ShiftActivatorDialog.Masks.cs",
+    "source": "PadForge.App/Views/ShiftActivatorDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 2
+      },
+      {
+        "first": 9,
+        "last": 9
+      },
+      {
+        "first": 13,
+        "last": 14
+      },
+      {
+        "text": "    /// <summary>The Shift Layer window's mask helpers, which its Save\n    /// runs (960, with the masks the constructor reserves at 342). The\n    /// page shows the window, and the box's layer handlers derive the\n    /// mask with these (PadPage.Layers.cs).</summary>\n    public partial class ShiftActivatorDialog\n    {"
+      },
+      {
+        "first": 34,
+        "last": 74
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "2": "using System.Collections.Generic;",
+      "9": "using PadForge.Engine.Data;",
+      "13": "namespace PadForge.Views",
+      "14": "{",
+      "22": "public partial class ShiftActivatorDialog : DialogWindow",
+      "34": "/// <summary>The mask identities a new or renamed layer may not",
+      "43": "internal static HashSet<string> BuildReservedMasks(",
+      "53": "        }",
+      "60": "internal static string DeriveUniqueMask(string name, HashSet<string> reserved)",
+      "74": "        }",
+      "342": "_existingLayerMasks = BuildReservedMasks(_otherActivators);",
+      "960": "string mask = DeriveUniqueMask(name, _existingLayerMasks);"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "PadPage.Layers.cs",
+    "source": "PadForge.App/Views/PadPage.xaml.cs",
+    "parts": [
+      {
+        "text": "\n        /// <summary>AddShiftLayer_Click (3239-3291) after its dialog. The\n        /// page shows the Shift Layer window and sends the window's Result.\n        /// The window derives the layer's mask from its name when it saves\n        /// (ShiftActivatorDialog.xaml.cs 960), and the box derives it here\n        /// with the window's own helpers (ShiftActivatorDialog.Masks.cs),\n        /// from the activators the handler hands the window as the others\n        /// (3262-3266).</summary>\n        internal void AddShiftLayer_Click(Engine.Data.ShiftActivator result)\n        {"
+      },
+      {
+        "first": 3241,
+        "last": 3241
+      },
+      {
+        "text": "            // 3243-3260: the inputs the window offers, which the page lists."
+      },
+      {
+        "first": 3262,
+        "last": 3264
+      },
+      {
+        "text": "\n            // 3266-3271: the window, made with the slot's activators as the\n            // others, closes with its Result.\n            if (result == null) return;\n            result.LayerMask = ShiftActivatorDialog.DeriveUniqueMask(result.LayerName,\n                ShiftActivatorDialog.BuildReservedMasks(existing));"
+      },
+      {
+        "first": 3273,
+        "last": 3286
+      },
+      {
+        "text": "                { result };"
+      },
+      {
+        "first": 3288,
+        "last": 3288
+      },
+      {
+        "text": "            _currentPadVm.ActiveLayerMask = result.LayerMask;"
+      },
+      {
+        "first": 3290,
+        "last": 3291
+      },
+      {
+        "text": "\n        /// <summary>ShiftLayer_Configure_Click (3394-3538) after its dialog,\n        /// for the layer of the tab's mask (3397). The page shows the Shift\n        /// Layer window, in its Base mode for Base (3406-3408), and sends\n        /// the window's Result. The box derives a layer's mask as\n        /// AddShiftLayer_Click does, from the other activators the handler\n        /// hands the window (3448-3452). The window's Delete Layer is the\n        /// page's confirm and then ConfirmAndDeleteLayer (3460-3464).</summary>\n        internal void ShiftLayer_Configure_Click(string mask, Engine.Data.ShiftActivator result)\n        {"
+      },
+      {
+        "first": 3396,
+        "last": 3396
+      },
+      {
+        "first": 3398,
+        "last": 3405
+      },
+      {
+        "text": "                // 3406-3412: the window in its Base mode closes with its\n                // Result.\n                if (result == null) return;\n                baseMs.BaseLayerName = result.LayerName ?? \"\";\n                baseMs.BaseColor = result.Color ?? \"\";\n                baseMs.BaseIcon = result.Icon ?? \"\";\n                baseMs.BaseFlyout = result.Flyout ?? \"\";"
+      },
+      {
+        "first": 3417,
+        "last": 3426
+      },
+      {
+        "text": "            // 3428-3443: the inputs the window offers, which the page lists."
+      },
+      {
+        "first": 3445,
+        "last": 3450
+      },
+      {
+        "text": "\n            // 3452-3465: the window, made with the other activators, closes\n            // with its Result.\n            if (result == null) return;\n            result.LayerMask = ShiftActivatorDialog.DeriveUniqueMask(result.LayerName,\n                ShiftActivatorDialog.BuildReservedMasks(others));"
+      },
+      {
+        "first": 3467,
+        "last": 3474
+      },
+      {
+        "text": "                ApplyShiftActivatorEdit(_currentPadVm.PadIndex, existing, result);"
+      },
+      {
+        "first": 3476,
+        "last": 3635
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 3646,
+        "last": 3646
+      },
+      {
+        "text": "\n        /// <summary>ShiftLayer_Rename_Click (3648-3688) for the layer of the\n        /// tab's mask (3660). The popup's state is the pad's\n        /// RenameLayerPopup (Layers.cs), which the page's popup shows. The\n        /// page places the popup at the tab and focuses its box (3675-3687),\n        /// and Base's Rename opens the Configure window, which is the\n        /// page's (3654-3658).</summary>\n        internal void ShiftLayer_Rename_Click(string mask)\n        {\n            if (string.Equals(mask, \"Base\", StringComparison.Ordinal))\n                return;"
+      },
+      {
+        "first": 3659,
+        "last": 3659
+      },
+      {
+        "first": 3661,
+        "last": 3669
+      },
+      {
+        "text": "            var popup = _currentPadVm.RenameLayerPopup;\n            popup.Text = string.IsNullOrEmpty(existing.LayerName)\n                ? (existing.LayerMask ?? \"\")\n                : existing.LayerName;\n            popup.HintVisible = false;\n            popup.IsOpen = true;\n        }\n\n        /// <summary>RenameLayerSave_Click (3704-3748) with the text of the\n        /// popup's box, which the page sends on Save and on Enter\n        /// (RenameLayerBox_KeyDown, 3690-3696). The page focuses the box\n        /// when a hint shows (3712 and 3731-3732).</summary>\n        internal void RenameLayerSave_Click(string text)\n        {"
+      },
+      {
+        "first": 3706,
+        "last": 3706
+      },
+      {
+        "text": "            string newName = (text ?? \"\").Trim();\n            var popup = _currentPadVm.RenameLayerPopup;"
+      },
+      {
+        "first": 3708,
+        "last": 3709
+      },
+      {
+        "text": "                popup.HintText = PadForge.Resources.Strings.Strings.Instance.Pad_Shift_HintNameRequired;\n                popup.HintVisible = true;"
+      },
+      {
+        "first": 3713,
+        "last": 3716
+      },
+      {
+        "text": "            if (slotMs?.ShiftActivators == null) { popup.IsOpen = false; return; }"
+      },
+      {
+        "first": 3718,
+        "last": 3720
+      },
+      {
+        "text": "            if (existing == null) { popup.IsOpen = false; return; }"
+      },
+      {
+        "first": 3722,
+        "last": 3728
+      },
+      {
+        "text": "                    popup.HintText = PadForge.Resources.Strings.Strings.Instance.Pad_Shift_HintNameDuplicate;\n                    popup.HintVisible = true;"
+      },
+      {
+        "first": 3733,
+        "last": 3746
+      },
+      {
+        "text": "            popup.IsOpen = false;"
+      },
+      {
+        "first": 3748,
+        "last": 3748
+      },
+      {
+        "text": "\n        /// <summary>RenameLayerCancel_Click (3750-3754), which the page's\n        /// Cancel and Escape run (3697-3701).</summary>\n        internal void RenameLayerCancel_Click()\n        {"
+      },
+      {
+        "first": 3752,
+        "last": 3752
+      },
+      {
+        "text": "            if (_currentPadVm != null) _currentPadVm.RenameLayerPopup.IsOpen = false;"
+      },
+      {
+        "first": 3754,
+        "last": 3754
+      },
+      {
+        "text": "\n        /// <summary>ConfirmAndDeleteLayer (3917-3972) after its confirm. The\n        /// page asks first, for a tab's Delete and for the Shift Layer\n        /// window's Delete Layer, and calls this on the confirm's Delete\n        /// (3948-3950).</summary>\n        internal void ConfirmAndDeleteLayer(string mask)\n        {"
+      },
+      {
+        "first": 3922,
+        "last": 3929
+      },
+      {
+        "text": "\n            // 3931-3938: the confirm's words, which the page shows."
+      },
+      {
+        "first": 3939,
+        "last": 3946
+      },
+      {
+        "text": "\n            // 3948-3950: the confirm, which the page asked before this call.\n"
+      },
+      {
+        "first": 3952,
+        "last": 4297
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "3239": "private void AddShiftLayer_Click(object sender, RoutedEventArgs e)",
+      "3241": "if (_currentPadVm == null) return;",
+      "3249": "var first = _currentPadVm.Mappings.FirstOrDefault();",
+      "3260": "            }",
+      "3262": "var slotMs = GetSlotMappingSet(_currentPadVm.PadIndex);",
+      "3263": "var existing = slotMs?.ShiftActivators",
+      "3264": "?? new System.Collections.Generic.List<Engine.Data.ShiftActivator>();",
+      "3266": "var dlg = new ShiftActivatorDialog(available, existing: null, otherActivators: existing,",
+      "3271": "if (dlg.ShowDialog() != true || dlg.Result == null) return;",
+      "3273": "// Splice the new activator into the slot's MappingSet, rebuild",
+      "3275": "slotMs = GetOrCreateSlotMappingSet(_currentPadVm.PadIndex);",
+      "3284": "slotMs.ShiftActivators = new System.Collections.Generic.List<Engine.Data.ShiftActivator>(",
+      "3286": "System.Array.Empty<Engine.Data.ShiftActivator>())",
+      "3287": "{ dlg.Result };",
+      "3288": "_currentPadVm.RebuildLayerTabs(slotMs.ShiftActivators);",
+      "3289": "_currentPadVm.ActiveLayerMask = dlg.Result.LayerMask;",
+      "3290": "_currentPadVm.ConfigItemDirtyCallback?.Invoke();",
+      "3291": "        }",
+      "3394": "private void ShiftLayer_Configure_Click(object sender, RoutedEventArgs e)",
+      "3396": "if (_currentPadVm == null) return;",
+      "3397": "string mask = TagToLayerMask(sender);",
+      "3398": "if (string.IsNullOrEmpty(mask)) return;",
+      "3403": "if (string.Equals(mask, \"Base\", StringComparison.Ordinal))",
+      "3405": "var baseMs = GetOrCreateSlotMappingSet(_currentPadVm.PadIndex);",
+      "3406": "var bdlg = new ShiftActivatorDialog(",
+      "3412": "if (bdlg.ShowDialog() != true || bdlg.Result == null) return;",
+      "3413": "baseMs.BaseLayerName = bdlg.Result.LayerName ?? \"\";",
+      "3414": "baseMs.BaseColor = bdlg.Result.Color ?? \"\";",
+      "3415": "baseMs.BaseIcon = bdlg.Result.Icon ?? \"\";",
+      "3416": "baseMs.BaseFlyout = bdlg.Result.Flyout ?? \"\";",
+      "3417": "_currentPadVm.RebuildLayerTabs(baseMs.ShiftActivators);",
+      "3422": "var slotMs = GetSlotMappingSet(_currentPadVm.PadIndex);",
+      "3426": "if (existing == null) return;",
+      "3428": "var available = new System.Collections.Generic.List<PadForge.ViewModels.InputChoice>();",
+      "3443": "            }",
+      "3445": "// For Configure, pass the OTHER activators (all except the one",
+      "3448": "var others = new System.Collections.Generic.List<Engine.Data.ShiftActivator>();",
+      "3450": "if (a != null && !ReferenceEquals(a, existing)) others.Add(a);",
+      "3452": "var dlg = new ShiftActivatorDialog(available, existing, others,",
+      "3457": "if (dlg.ShowDialog() != true) return;",
+      "3460": "if (dlg.DeleteRequested)",
+      "3462": "ConfirmAndDeleteLayer(existing.LayerMask);",
+      "3465": "if (dlg.Result == null) return;",
+      "3467": "// Apply edits in-place. LayerMask may change when the user",
+      "3470": "using (PadForge.Services.InputService.EnterMenuEdit())",
+      "3474": "string oldCycle = existing.CycleLayers;",
+      "3475": "ApplyShiftActivatorEdit(_currentPadVm.PadIndex, existing, dlg.Result);",
+      "3477": "if (!string.Equals(oldMask, existing.LayerMask, StringComparison.Ordinal))",
+      "3534": "RetagMacrosEverywhere(AllPadViewModels(), oldMask, existing.LayerMask);",
+      "3538": "        }",
+      "3540": "internal static void ApplyShiftActivatorEdit(int slot, Engine.Data.ShiftActivator existing,",
+      "3603": "        }",
+      "3607": "private void ClearShiftRuntimeForTouchedSlots(string oldMask, string newMask)",
+      "3635": "        }",
+      "3646": "private string _renameTargetMask;",
+      "3648": "private void ShiftLayer_Rename_Click(object sender, RoutedEventArgs e)",
+      "3654": "if (string.Equals(TagToLayerMask(sender), \"Base\", StringComparison.Ordinal))",
+      "3656": "ShiftLayer_Configure_Click(sender, e);",
+      "3659": "if (_currentPadVm == null) return;",
+      "3660": "string mask = TagToLayerMask(sender);",
+      "3661": "if (string.IsNullOrEmpty(mask)) return;",
+      "3665": "var existing = slotMs.ShiftActivators.Find(",
+      "3669": "_renameTargetMask = mask;",
+      "3670": "RenameLayerBox.Text = string.IsNullOrEmpty(existing.LayerName)",
+      "3672": ": existing.LayerName;",
+      "3673": "RenameLayerHint.Visibility = Visibility.Collapsed;",
+      "3680": "RenameLayerPopup.IsOpen = true;",
+      "3688": "        }",
+      "3692": "if (e.Key == System.Windows.Input.Key.Enter)",
+      "3694": "RenameLayerSave_Click(sender, new RoutedEventArgs());",
+      "3697": "else if (e.Key == System.Windows.Input.Key.Escape)",
+      "3699": "RenameLayerCancel_Click(sender, new RoutedEventArgs());",
+      "3704": "private void RenameLayerSave_Click(object sender, RoutedEventArgs e)",
+      "3706": "if (_currentPadVm == null || string.IsNullOrEmpty(_renameTargetMask)) return;",
+      "3707": "string newName = (RenameLayerBox.Text ?? \"\").Trim();",
+      "3708": "if (string.IsNullOrEmpty(newName))",
+      "3709": "            {",
+      "3710": "RenameLayerHint.Text = PadForge.Resources.Strings.Strings.Instance.Pad_Shift_HintNameRequired;",
+      "3711": "RenameLayerHint.Visibility = Visibility.Visible;",
+      "3712": "RenameLayerBox.Focus();",
+      "3713": "return;",
+      "3716": "var slotMs = GetSlotMappingSet(_currentPadVm.PadIndex);",
+      "3717": "if (slotMs?.ShiftActivators == null) { RenameLayerPopup.IsOpen = false; return; }",
+      "3719": "var existing = slotMs.ShiftActivators.Find(",
+      "3720": "a => a != null && string.Equals(a.LayerMask, _renameTargetMask, StringComparison.Ordinal));",
+      "3721": "if (existing == null) { RenameLayerPopup.IsOpen = false; return; }",
+      "3727": "if (string.Equals(a.LayerName, newName, StringComparison.OrdinalIgnoreCase))",
+      "3728": "                {",
+      "3729": "RenameLayerHint.Text = PadForge.Resources.Strings.Strings.Instance.Pad_Shift_HintNameDuplicate;",
+      "3730": "RenameLayerHint.Visibility = Visibility.Visible;",
+      "3731": "RenameLayerBox.Focus();",
+      "3732": "RenameLayerBox.SelectAll();",
+      "3733": "return;",
+      "3737": "existing.LayerName = newName;",
+      "3742": "_currentPadVm.RebuildLayerTabs(slotMs.ShiftActivators);",
+      "3746": "_renameTargetMask = null;",
+      "3747": "RenameLayerPopup.IsOpen = false;",
+      "3748": "        }",
+      "3750": "private void RenameLayerCancel_Click(object sender, RoutedEventArgs e)",
+      "3752": "_renameTargetMask = null;",
+      "3753": "RenameLayerPopup.IsOpen = false;",
+      "3754": "        }",
+      "3917": "/// <summary>Asks before a layer is deleted, then deletes it. A",
+      "3920": "private void ConfirmAndDeleteLayer(string mask)",
+      "3922": "if (_currentPadVm == null) return;",
+      "3929": "if (activator == null) return;",
+      "3931": "string layerName = string.IsNullOrEmpty(activator.LayerName) ? activator.LayerMask : activator.LayerName;",
+      "3938": ": string.Format(Strings.Instance.Pad_Shift_DeleteConfirm_Format, layerName);",
+      "3939": "// Capture the pad VM BEFORE the confirm (audit 2026-07-25 round",
+      "3946": "var padVmAtOpen = _currentPadVm;",
+      "3948": "if (!ConfirmDialog.Show(Window.GetWindow(this), Strings.Instance.Pad_Shift_DeleteConfirmTitle,",
+      "3950": "return;",
+      "3952": "// Re-validate after the confirm (R20): the activator may have",
+      "3965": "ExecuteLayerDelete(slotMs, activator, mask, AllPadViewModels());",
+      "3972": "        }",
+      "3989": "internal static void ExecuteLayerDelete(",
+      "4098": "internal static bool RelatedSlotStillDeclares(",
+      "4137": "private void RenameMaskEverywhere(string oldMask, string newMask, PadForge.Engine.Data.ShiftActivator renamed)",
+      "4208": "internal static void RetagMacrosEverywhere(",
+      "4239": "private void RebuildAllPadLayerTabs(string oldMask = null, string newMask = null)",
+      "4265": "private System.Collections.Generic.IEnumerable<PadViewModel> AllPadViewModels()",
+      "4267": "if (Application.Current?.MainWindow?.DataContext is MainViewModel mainVm",
+      "4274": "if (_currentPadVm?.Macros != null) yield return _currentPadVm;",
+      "4280": "private static Engine.Data.MappingSet GetSlotMappingSet(int padIndex)",
+      "4291": "private static Engine.Data.MappingSet GetOrCreateSlotMappingSet(int padIndex)",
+      "4296": "??= new Engine.Data.MappingSet();",
+      "4297": "        }"
+    },
+    "prefix": "using System;\nusing System.Windows;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
+    "suffix": "    }\n}"
   },
   {
     "name": "DeviceTransport.cs",
