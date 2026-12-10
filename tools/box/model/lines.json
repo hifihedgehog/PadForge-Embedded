@@ -977,7 +977,7 @@
         "last": 95
       },
       {
-        "text": "\n        /// <summary>MainWindow's Dispatcher: the dispatcher of the thread that\n        /// makes the services, the thread InputService.Start runs\n        /// SDL_Init on.</summary>\n        private System.Windows.Threading.Dispatcher Dispatcher { get; } =\n            System.Windows.Threading.Dispatcher.CurrentDispatcher;\n\n        /// <summary>MainWindow's constructor, its service lines: the services\n        /// made, the settings commands, the settings marked dirty when the\n        /// Settings and Dashboard view models change, the device service's\n        /// events, the SDL pump, each pad's wiring (its assignment offer, tests,\n        /// records, settings marked dirty) and the recorder's handlers.</summary>\n        internal void Create()\n        {"
+        "text": "\n        /// <summary>MainWindow's Dispatcher: the dispatcher of the thread that\n        /// makes the services, the thread InputService.Start runs\n        /// SDL_Init on.</summary>\n        private System.Windows.Threading.Dispatcher Dispatcher { get; } =\n            System.Windows.Threading.Dispatcher.CurrentDispatcher;\n\n        /// <summary>MainWindow's constructor, its service lines: the services\n        /// made, the crash net's quiet (App.PanicQuiesce), the settings\n        /// commands, the settings marked dirty when the Settings and Dashboard\n        /// view models change, the device service's events, the SDL pump, each\n        /// pad's wiring (its assignment offer, tests, records, settings marked\n        /// dirty) and the recorder's handlers.</summary>\n        internal void Create()\n        {"
       },
       {
         "first": 336,
@@ -992,7 +992,7 @@
         "last": 379
       },
       {
-        "first": 386,
+        "first": 383,
         "last": 386
       },
       {
@@ -1342,6 +1342,8 @@
       "2712": "_inputService.StepsForTheFirstStart = () => RunStartSteps(",
       "2714": "            }",
       "2715": "else",
+      "383": "// Crash / ProcessExit net: quiet all hardware outputs so an",
+      "385": "App.PanicQuiesce = () => _inputService.PanicQuiesceOutputs();",
       "386": "_recorderService = new RecorderService(_viewModel);",
       "3450": "private void SweepStatusMessage()",
       "3452": "if (!_viewModel.IsStatusDecayDue) return;",
@@ -1501,6 +1503,77 @@
       "404": "private void ToggleAllControllersEnabled()",
       "415": "SetAllControllersEnabled(!anyEnabled);",
       "416": "        }"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "App.CrashNet.cs",
+    "source": "PadForge.App/App.xaml.cs",
+    "parts": [
+      {
+        "first": 4,
+        "last": 4
+      },
+      {
+        "first": 7,
+        "last": 7
+      },
+      {
+        "first": 15,
+        "last": 16
+      },
+      {
+        "first": 24,
+        "last": 29
+      },
+      {
+        "text": "\n        /// <summary>App.xaml.cs 572-580, from App's OnStartup: the crash\n        /// handler wired, and the hook on the process's exit. An exception\n        /// nothing catches and an exit that skips MainWindow's close both quiet\n        /// every output through PanicQuiesce. The box's application object is\n        /// App, as WPF's is, and the box calls this once, after the startup\n        /// culture is taken and before MainWindow's services are made, where\n        /// OnStartup runs these lines (BoxCore). App's other startup lines\n        /// are the window's or Windows'.</summary>\n        internal void WireCrashNet()\n        {"
+      },
+      {
+        "first": 572,
+        "last": 580
+      },
+      {
+        "text": "        }\n"
+      },
+      {
+        "first": 668,
+        "last": 734
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 744,
+        "last": 759
+      },
+      {
+        "text": "\n            // 761-772 end the handler after a GPU loss and show the error\n            // dialog, both the window's.\n        }"
+      }
+    ],
+    "check": {
+      "4": "using System.IO;",
+      "7": "using System.Windows;",
+      "15": "namespace PadForge",
+      "16": "{",
+      "24": "public partial class App : Application",
+      "25": "{",
+      "29": "public static Action PanicQuiesce;",
+      "572": "// Wire up global unhandled exception handlers for diagnostics.",
+      "573": "AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;",
+      "579": "AppDomain.CurrentDomain.ProcessExit += (s2, e2) =>",
+      "580": "{ try { PanicQuiesce?.Invoke(); } catch { } };",
+      "668": "/// <summary>One \"Type: Message\" line per exception in the inner",
+      "675": "private static string ExceptionMessageChain(Exception ex)",
+      "701": "private static string ExceptionStackChain(Exception ex)",
+      "715": "internal static Action<string, string> CrashLogAppendSeam;",
+      "720": "internal static bool AppendCrashLog(string text)",
+      "734": "        }",
+      "744": "private void CurrentDomain_UnhandledException(object sender, UnhandledExceptionEventArgs e)",
+      "759": "try { PanicQuiesce?.Invoke(); } catch { }",
+      "761": "// Suppress cascading render thread exceptions after GPU device loss.",
+      "773": "        }"
     },
     "prefix": "",
     "suffix": "    }\n}"

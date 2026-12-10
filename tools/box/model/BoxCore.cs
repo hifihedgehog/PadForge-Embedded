@@ -18,9 +18,9 @@ namespace BoxModel
     ///
     /// <para>The order is App.xaml.cs's: the dispatcher and the application
     /// object exist before MainWindow, the startup culture is taken
-    /// (App.xaml.cs 522-528), and MainWindow's constructor makes the services
-    /// before its Loaded handler initializes the settings and starts the
-    /// engine.</para></summary>
+    /// (App.xaml.cs 522-528), the crash net is wired (572-580), and
+    /// MainWindow's constructor makes the services before its Loaded handler
+    /// initializes the settings and starts the engine.</para></summary>
     public sealed class BoxCore
     {
         /// <summary>The Windows libraries whose calls from PadForge's code the
@@ -105,8 +105,14 @@ namespace BoxModel
             // (Dispatcher.cs 2055-2058, PushFrameImpl).
             SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(_dispatcher));
             Dispatcher.UnhandledReport = e => s_line("DISPATCHER " + e.GetType().FullName + ": " + e.Message);
-            System.Windows.Application.MakeCurrent();
+            // App.xaml.cs's application object, made first as PadForge's Main
+            // makes it (Program.cs 53), so it is Application.Current
+            // (Application.cs 101-117). After the culture is taken it wires the
+            // crash net, as OnStartup does before it makes MainWindow
+            // (App.xaml.cs 522-528 and 572-580).
+            var app = System.Windows.Application.Current == null ? new PadForge.App() : null;
             PadForge.App.CaptureStartupUICulture();
+            app?.WireCrashNet();
             PortLink.Check();
             BoxPorts.Gadget = port();
             BoxPorts.SocketDirectory = socketDirectory;
