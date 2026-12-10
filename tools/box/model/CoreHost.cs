@@ -181,8 +181,10 @@ public sealed class CoreHost
                 catch (Exception e) { _log($"model: page {s.Number}: showing {s.Tag} failed: {e.GetType().Name}: {e.Message}"); }
             }
         }
+        long shownAt = Stopwatch.GetTimestamp();
         _lastActor = s;
         s.Connection.Receive(json);
+        long ownAt = Stopwatch.GetTimestamp();
         if (sentTag != null) s.Tag = sentTag;
         foreach (var other in _sessions)
             if (!ReferenceEquals(other, s)) other.Connection?.Flush();
@@ -191,7 +193,41 @@ public sealed class CoreHost
         _applied++;
         _applyMs += ms;
         if (ms > _applyMaxMs) _applyMaxMs = ms;
+        if (ms >= SlowMessageMs)
+            _log(string.Format(CultureInfo.InvariantCulture,
+                "model: page {0}: {1} of {2:N0} characters took {3:F0} ms: {4:F0} to show its page, {5:F0} to apply it and answer, {6:F0} for the other {7} page(s)",
+                s.Number, Describe(json), json.Length, ms,
+                Stopwatch.GetElapsedTime(started, shownAt).TotalMilliseconds,
+                Stopwatch.GetElapsedTime(shownAt, ownAt).TotalMilliseconds,
+                Stopwatch.GetElapsedTime(ownAt).TotalMilliseconds, _sessions.Count - 1));
     }
+
+    /// <summary>The box's own line for a slow page message: one that takes
+    /// this long is logged with its parts.</summary>
+    const double SlowMessageMs = 250;
+
+    /// <summary>A page message's op and the command or member it names, for
+    /// the slow-message line. Never its values: a set can carry a name the
+    /// user typed.</summary>
+    static string Describe(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var r = doc.RootElement;
+            if (r.ValueKind != JsonValueKind.Object || !r.TryGetProperty("op", out var op) || op.ValueKind != JsonValueKind.String)
+                return "a message";
+            string name = r.TryGetProperty("command", out var c) && c.ValueKind == JsonValueKind.String ? c.GetString()
+                : r.TryGetProperty("prop", out var pr) && pr.ValueKind == JsonValueKind.String ? pr.GetString() : null;
+            return Plain(op.GetString()) + (name == null ? "" : " " + Plain(name));
+        }
+        catch (JsonException) { return "a message"; }
+    }
+
+    /// <summary>A name as the log shows it: letters, digits, '_' and '.',
+    /// each other character as '?', and no more than 80.</summary>
+    static string Plain(string name)
+        => new string(name.Take(80).Select(ch => char.IsAsciiLetterOrDigit(ch) || ch == '_' || ch == '.' ? ch : '?').ToArray());
 
     /// <summary>The tag a page's NavigateToTag call names (PageRoot.cs), or
     /// null for any other message.</summary>
