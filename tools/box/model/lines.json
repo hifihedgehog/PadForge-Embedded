@@ -2575,7 +2575,14 @@
         "last": 22
       },
       {
-        "text": "    /// <summary>The steps of PadForge's MainWindow behind the Profiles\n    /// page's card commands, by MainWindow's own lines, for the page's\n    /// calls (PageRoot.Profiles.cs). The fields carry MainWindow's names\n    /// and hold the services MainWindowServices made, so the lines compile\n    /// unchanged. A handler that opens the profile dialog runs in two\n    /// parts: its lines up to ShowDialog open the dialog the page shows,\n    /// and its lines after ShowDialog run when the page's Save closes the\n    /// dialog (Profiles.cs). Delete and Save Current Setup Here run after\n    /// the page's confirm.</summary>\n    internal sealed partial class MainWindowProfiles\n    {\n        private readonly MainViewModel _viewModel;\n        private readonly SettingsService _settingsService;\n        private readonly InputService _inputService;\n\n        /// <summary>The dialog open now, and in Edit the card it edits:\n        /// the handlers' locals of those names (7037, 7060, 7488 and 7494),\n        /// kept as the dialog opens for the lines after ShowDialog.</summary>\n        private Views.ProfileDialog dialog;\n        private ViewModels.ProfileListItem selected;\n\n        internal MainWindowProfiles(BoxModel.BoxCore core)\n        {\n            _viewModel = core.ViewModel;\n            _settingsService = core.Settings;\n            _inputService = core.Input;\n        }\n\n        /// <summary>MainWindow's subscriptions for the Profiles page's\n        /// commands (MainWindow.xaml.cs 549-559), made once.</summary>\n        internal void Subscribe()\n        {"
+        "text": "    /// <summary>The steps of PadForge's MainWindow behind the Profiles\n    /// page's card commands, by MainWindow's own lines, for the page's\n    /// calls (PageRoot.Profiles.cs). The fields carry MainWindow's names\n    /// and hold the services MainWindowServices made, so the lines compile\n    /// unchanged. A handler that opens the profile dialog runs in two\n    /// parts: its lines up to ShowDialog open the dialog the page shows,\n    /// and its lines after ShowDialog run when the page's Save closes the\n    /// dialog (Profiles.cs). Delete and Save Current Setup Here run after\n    /// the page's confirm.</summary>\n    internal sealed partial class MainWindowProfiles\n    {\n        private readonly MainViewModel _viewModel;\n        private readonly SettingsService _settingsService;\n        private readonly InputService _inputService;\n\n        /// <summary>The dialog open now, and in Edit the card it edits:\n        /// the handlers' locals of those names (7037, 7060, 7488 and 7494),\n        /// kept as the dialog opens for the lines after ShowDialog.</summary>\n        private Views.ProfileDialog dialog;\n        private ViewModels.ProfileListItem selected;\n\n        /// <summary>MainWindow's Profiles page (MainWindow.Services.cs).</summary>\n        private readonly Views.ProfilesPage ProfilesPageView;\n\n        internal MainWindowProfiles(BoxModel.BoxCore core)\n        {\n            _viewModel = core.ViewModel;\n            _settingsService = core.Settings;\n            _inputService = core.Input;\n            ProfilesPageView = core.ProfilesPageView;\n        }\n\n        /// <summary>MainWindow's starter line for the Profiles page\n        /// (MainWindow.xaml.cs 409-412), set once.</summary>\n        internal void WirePage()\n        {"
+      },
+      {
+        "first": 409,
+        "last": 412
+      },
+      {
+        "text": "        }\n\n        /// <summary>MainWindow's subscriptions for the Profiles page's\n        /// commands (MainWindow.xaml.cs 549-559), made once.</summary>\n        internal void Subscribe()\n        {"
       },
       {
         "first": 549,
@@ -2676,6 +2683,13 @@
         "text": ""
       },
       {
+        "first": 7450,
+        "last": 7484
+      },
+      {
+        "text": ""
+      },
+      {
         "first": 7486,
         "last": 7493
       },
@@ -2717,6 +2731,9 @@
       "18": "using PadForge.ViewModels;",
       "21": "namespace PadForge",
       "22": "{",
+      "409": "// A starter's tile on the page adds its profile as Get",
+      "411": "ProfilesPageView.AddStarter = info => _viewModel.StatusText = string.Format(",
+      "412": "Strings.Instance.Status_StarterImported_Format, AddWorkshopProfile(info.Build(), false));",
       "549": "_viewModel.Settings.NewProfileRequested += OnNewProfile;",
       "550": "_viewModel.Settings.SaveAsProfileRequested += OnSaveAsProfile;",
       "551": "_viewModel.Settings.DeleteProfileRequested += OnDeleteProfile;",
@@ -2770,6 +2787,10 @@
       "7329": "private void OnClearWorkshopCache(object sender, EventArgs e)",
       "7333": "new PadForge.SteamWorkshop.Cache.SteamWorkshopCache().Clear();",
       "7340": "}",
+      "7450": "/// <summary>Registers a Workshop-translated profile through the same",
+      "7454": "private string AddWorkshopProfile(Services.ProfileData profile, bool applyAfter)",
+      "7483": "return profile.Name;",
+      "7484": "}",
       "7486": "private void OnEditProfile(object sender, EventArgs e)",
       "7487": "{",
       "7488": "var selected = _viewModel.Settings.SelectedProfile;",
@@ -2803,10 +2824,6 @@
       },
       {
         "first": 7,
-        "last": 8
-      },
-      {
-        "first": 10,
         "last": 11
       },
       {
@@ -2814,7 +2831,25 @@
         "last": 16
       },
       {
-        "text": "        // The Profiles page's shortcut lines, for the page's calls\n        // (Profiles.cs, PageRoot.Profiles.cs): Add Shortcut, a row's\n        // delete and change callbacks, the pickers' refresh as they\n        // open, and Learn. MainWindow sets InputService and\n        // OnShortcutsChanged (MainWindow.xaml.cs 399-400, in\n        // MainWindow.Services.cs). 17-226 are the page's own: the\n        // constructor's XAML, External Control's button, the starter\n        // tiles, the cards' clicks and menus, and a dropped profile\n        // file."
+        "text": "        // The Profiles page's starter tiles and shortcut lines, for the\n        // page's calls (Profiles.cs, PageRoot.Profiles.cs). MainWindow\n        // sets AddStarter, InputService and OnShortcutsChanged\n        // (MainWindow.xaml.cs 399-400 in MainWindow.Services.cs, and\n        // 409-412 in MainWindow.Profiles.cs). The rest of 17-226 is the\n        // page's own: the XAML, External Control's button, the cards'\n        // clicks and menus, and a dropped profile file.\n\n        // The control ShowStarters fills, by its name in\n        // ProfilesPage.xaml (550).\n        internal readonly ItemsControl StarterTiles = new();\n\n        // 17-42, the constructor, of which the box keeps the starters'\n        // lines: the tiles are made with the page (34), and made again\n        // at a change of language, to which Loaded subscribes (38). The\n        // box's page is made once and never unloaded.\n        public ProfilesPage()\n        {"
+      },
+      {
+        "first": 34,
+        "last": 34
+      },
+      {
+        "first": 38,
+        "last": 38
+      },
+      {
+        "text": "        }\n"
+      },
+      {
+        "first": 64,
+        "last": 103
+      },
+      {
+        "text": ""
       },
       {
         "first": 227,
@@ -2828,10 +2863,21 @@
       "4": "using System.Windows.Controls;",
       "7": "using System.Windows.Threading;",
       "8": "using PadForge.Common.Input;",
+      "9": "using PadForge.Resources.Strings;",
       "10": "using PadForge.Services;",
       "11": "using PadForge.ViewModels;",
       "13": "namespace PadForge.Views",
       "15": "public partial class ProfilesPage : UserControl",
+      "34": "ShowStarters();",
+      "38": "Strings.CultureChanged += ShowStarters;",
+      "65": "//  Starter profiles (#574)",
+      "71": "internal const int StarterTileCount = 4;",
+      "75": "internal Action<StarterProfileInfo> AddStarter { get; set; }",
+      "81": "private static extern uint GetDoubleClickTime();",
+      "85": "private void ShowStarters()",
+      "86": "=> StarterTiles.ItemsSource = StarterProfileCatalog.All.Take(StarterTileCount).ToArray();",
+      "95": "private void StarterTile_Click(object sender, RoutedEventArgs e)",
+      "103": "}",
       "228": "//  Profile shortcuts",
       "232": "internal InputService InputService { get; set; }",
       "235": "internal Action OnShortcutsChanged { get; set; }",

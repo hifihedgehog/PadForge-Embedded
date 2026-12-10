@@ -72,8 +72,26 @@ namespace PadForge.Views
 
 namespace PadForge.Views
 {
-    public partial class ProfilesPage
+    public partial class ProfilesPage : System.ComponentModel.INotifyPropertyChanged
     {
+        /// <summary>The starter tiles the page draws: StarterTiles' items,
+        /// the catalog's first four (ShowStarters, ProfilesPage.xaml.cs
+        /// 85-86).</summary>
+        public System.Collections.IEnumerable StarterTilesItems => StarterTiles.ItemsSource;
+
+        public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+
+        /// <summary>Tells the page the tiles were made again, after
+        /// ShowStarters runs at a change of language (the constructor's
+        /// subscription, 38).</summary>
+        internal void StartersShown() =>
+            PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(StarterTilesItems)));
+
+        /// <summary>A starter tile's click: the handler reads the starter
+        /// from the tile's DataContext.</summary>
+        internal void StarterTileClicked(PadForge.Services.StarterProfileInfo info) =>
+            StarterTile_Click(new FrameworkElement { DataContext = info }, new RoutedEventArgs());
+
         /// <summary>The page's Add Shortcut (ProfilesPage.xaml's
         /// AddShortcut_Click).</summary>
         internal void AddShortcut() => AddShortcut_Click(this, new RoutedEventArgs());
