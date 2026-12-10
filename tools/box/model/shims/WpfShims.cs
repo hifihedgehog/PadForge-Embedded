@@ -469,7 +469,30 @@ namespace System.Windows
         public double Top { get; set; } = double.NaN;
         public event EventHandler SourceInitialized { add { } remove { } }
         public bool IsActive { get; set; }
-        public bool? DialogResult { get; set; }
+        bool? _dialogResult;
+        bool _showingAsDialog, _isClosing;
+
+        /// <summary>WPF's DialogResult (Window.cs 1334-1384). On a window
+        /// the page shows as a dialog (ShowAsDialog), a new value closes the
+        /// window unless it is closing already. Elsewhere it holds the value,
+        /// which the lines after a ShowDialog read once the page has answered
+        /// (CopyFrom.cs).</summary>
+        public bool? DialogResult
+        {
+            get => _dialogResult;
+            set
+            {
+                if (!_showingAsDialog)
+                {
+                    _dialogResult = value;
+                    return;
+                }
+                if (_dialogResult == value) return;
+                _dialogResult = value;
+                if (!_isClosing) Close();
+            }
+        }
+
         public Window Owner { get; set; }
         public void Show() { }
         public void Hide() { }
@@ -479,10 +502,40 @@ namespace System.Windows
         // dialog the page shows runs the lines from its ShowDialog on once the
         // page's answer has set DialogResult (CopyFrom.cs).
         public bool? ShowDialog() => DialogResult ?? false;
-        public void Close() { }
+
+        /// <summary>The page shows this window as a dialog: ShowDialog's
+        /// window is up, and its Loaded runs (FrameworkElement's Loaded, which
+        /// WPF raises once the window is shown).</summary>
+        internal void ShowAsDialog()
+        {
+            _showingAsDialog = true;
+            RaiseLoaded();
+        }
+
+        /// <summary>WPF's Close: a window the page shows closes once and
+        /// raises Closed (OnClosed 2055-2060). The box shows no other
+        /// window, so Close does nothing for it.</summary>
+        public void Close()
+        {
+            if (!_showingAsDialog || _isClosing) return;
+            _isClosing = true;
+            try
+            {
+                OnClosed(EventArgs.Empty);
+            }
+            finally
+            {
+                _showingAsDialog = false;
+                _isClosing = false;
+            }
+        }
+
         public bool Activate() => false;
         protected virtual void OnSourceInitialized(EventArgs e) { }
-        protected virtual void OnClosed(EventArgs e) { }
+
+        public event EventHandler Closed;
+
+        protected virtual void OnClosed(EventArgs e) => Closed?.Invoke(this, e);
     }
 
     [BoxModel.WpfShim]
@@ -588,8 +641,7 @@ namespace System.Windows
             object old = GetValue(dp);
             if (dp.DefaultMetadata.CoerceValueCallback is { } coerce) value = coerce(this, value);
             _values[dp] = value;
-            if (!Equals(old, value))
-                dp.DefaultMetadata.PropertyChangedCallback?.Invoke(this, new DependencyPropertyChangedEventArgs(dp, old, value));
+            if (!Equals(old, value)) Changed(dp, old, value);
         }
 
         public void SetCurrentValue(DependencyProperty dp, object value) => SetValue(dp, value);
@@ -599,8 +651,36 @@ namespace System.Windows
             object old = GetValue(dp);
             _values.Remove(dp);
             object now = GetValue(dp);
-            if (!Equals(old, now))
-                dp.DefaultMetadata.PropertyChangedCallback?.Invoke(this, new DependencyPropertyChangedEventArgs(dp, old, now));
+            if (!Equals(old, now)) Changed(dp, old, now);
+        }
+
+        // Watchers that a DependencyPropertyDescriptor adds for one property
+        // of this object. WPF runs the property's changed callback first and
+        // then tells the property's dependents, a watcher among them
+        // (WindowsBase/System/Windows/DependencyObject.cs NotifyPropertyChange
+        // 1710, 1713 and 1734, MS/Internal/ComponentModel/
+        // PropertyChangeTracker.cs 22-29).
+        Dictionary<DependencyProperty, EventHandler> _watchers;
+
+        void Changed(DependencyProperty dp, object old, object now)
+        {
+            dp.DefaultMetadata.PropertyChangedCallback?.Invoke(this, new DependencyPropertyChangedEventArgs(dp, old, now));
+            if (_watchers != null && _watchers.TryGetValue(dp, out var watcher)) watcher?.Invoke(this, EventArgs.Empty);
+        }
+
+        internal void AddWatcher(DependencyProperty dp, EventHandler handler)
+        {
+            _watchers ??= new();
+            _watchers.TryGetValue(dp, out var watcher);
+            _watchers[dp] = watcher + handler;
+        }
+
+        internal void RemoveWatcher(DependencyProperty dp, EventHandler handler)
+        {
+            if (_watchers == null || !_watchers.TryGetValue(dp, out var watcher)) return;
+            watcher -= handler;
+            if (watcher == null) _watchers.Remove(dp);
+            else _watchers[dp] = watcher;
         }
 
         public object ReadLocalValue(DependencyProperty dp) => _values.TryGetValue(dp, out var v) ? v : DependencyProperty.UnsetValue;
@@ -866,8 +946,14 @@ namespace System.Windows
     [BoxModel.WpfShim]
     public delegate void RoutedEventHandler(object sender, RoutedEventArgs e);
 
+    /// <summary>An element that takes input (PresentationCore/System/Windows/
+    /// IInputElement.cs, dotnet/wpf, MIT), which UIElement is. The box
+    /// reads no input through it, so it carries no members.</summary>
     [BoxModel.WpfShim]
-    public class UIElement : Media.Visual
+    public interface IInputElement { }
+
+    [BoxModel.WpfShim]
+    public class UIElement : Media.Visual, IInputElement
     {
         public Visibility Visibility { get; set; }
         public bool IsVisible => Visibility == Visibility.Visible;
@@ -950,6 +1036,15 @@ namespace System.Windows
         public static readonly DependencyProperty StyleProperty =
             DependencyProperty.Register("Style", typeof(Style), typeof(FrameworkElement));
         public Style Style { get; set; }
+        /// <summary>Loaded, which the box raises for a window the page shows
+        /// (Window.ShowAsDialog).</summary>
+        internal void RaiseLoaded() => Loaded?.Invoke(this, new RoutedEventArgs());
+
+        /// <summary>The binding on a property of this element
+        /// (PresentationFramework/System/Windows/FrameworkElement.cs
+        /// 2737-2740).</summary>
+        public Data.BindingExpression GetBindingExpression(DependencyProperty dp) => Data.BindingOperations.GetBindingExpression(this, dp);
+
 #pragma warning disable CS0067
         public event RoutedEventHandler Loaded;
         public event RoutedEventHandler Unloaded;
@@ -1013,6 +1108,67 @@ namespace System.Windows.Media
         public static bool operator ==(Color a, Color b) => a.Equals(b);
         public static bool operator !=(Color a, Color b) => !a.Equals(b);
         public override string ToString() => $"#{A:X2}{R:X2}{G:X2}{B:X2}";
+    }
+
+    /// <summary>WPF's ColorConverter.ConvertFromString (PresentationCore/
+    /// System/Windows/Media/ColorConverter.cs 51-59, dotnet/wpf, MIT) for
+    /// the numeric forms. Null gives null. Text that trims to # and 3, 4, 6
+    /// or 8 more characters reads as #RGB, #ARGB, #RRGGBB or #AARRGGBB
+    /// (Knowncolors.cs MatchColor, Parsers.cs ParseHexColor 38-77), and a
+    /// character that is not a hex digit throws FormatException
+    /// (ParseHexChar 17-36). The box reads no color names and no sc# or
+    /// ContextColor forms, which WPF does, and throws FormatException for
+    /// them.</summary>
+    [BoxModel.WpfShim]
+    public sealed class ColorConverter
+    {
+        public static object ConvertFromString(string value)
+        {
+            if (value == null) return null;
+            string trimmed = value.Trim();
+            if (trimmed.Length is 4 or 5 or 7 or 9 && trimmed[0] == '#') return ParseHexColor(trimmed);
+            throw new FormatException("Token is not valid.");
+        }
+
+        static int ParseHexChar(char c)
+        {
+            if (c >= '0' && c <= '9') return c - '0';
+            if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+            if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+            throw new FormatException("Token is not valid.");
+        }
+
+        static Color ParseHexColor(string trimmedColor)
+        {
+            int a = 255, r, g, b;
+            if (trimmedColor.Length > 7)
+            {
+                a = ParseHexChar(trimmedColor[1]) * 16 + ParseHexChar(trimmedColor[2]);
+                r = ParseHexChar(trimmedColor[3]) * 16 + ParseHexChar(trimmedColor[4]);
+                g = ParseHexChar(trimmedColor[5]) * 16 + ParseHexChar(trimmedColor[6]);
+                b = ParseHexChar(trimmedColor[7]) * 16 + ParseHexChar(trimmedColor[8]);
+            }
+            else if (trimmedColor.Length > 5)
+            {
+                r = ParseHexChar(trimmedColor[1]) * 16 + ParseHexChar(trimmedColor[2]);
+                g = ParseHexChar(trimmedColor[3]) * 16 + ParseHexChar(trimmedColor[4]);
+                b = ParseHexChar(trimmedColor[5]) * 16 + ParseHexChar(trimmedColor[6]);
+            }
+            else if (trimmedColor.Length > 4)
+            {
+                a = ParseHexChar(trimmedColor[1]); a += a * 16;
+                r = ParseHexChar(trimmedColor[2]); r += r * 16;
+                g = ParseHexChar(trimmedColor[3]); g += g * 16;
+                b = ParseHexChar(trimmedColor[4]); b += b * 16;
+            }
+            else
+            {
+                r = ParseHexChar(trimmedColor[1]); r += r * 16;
+                g = ParseHexChar(trimmedColor[2]); g += g * 16;
+                b = ParseHexChar(trimmedColor[3]); b += b * 16;
+            }
+            return Color.FromArgb((byte)a, (byte)r, (byte)g, (byte)b);
+        }
     }
 
     [BoxModel.WpfShim]
@@ -1869,9 +2025,36 @@ namespace System.Windows.Controls
     [BoxModel.WpfShim]
     public class ItemsControl : Control
     {
+        IEnumerable _itemsSource;
+
         public static readonly DependencyProperty ItemsSourceProperty =
             DependencyProperty.Register("ItemsSource", typeof(IEnumerable), typeof(ItemsControl));
-        public IEnumerable ItemsSource { get; set; }
+
+        /// <summary>WPF's ItemsSource (ItemsControl.cs 137-213). While it is
+        /// set, Items lists its items, as WPF's ItemCollection reads them
+        /// from the source (taken here when the source is set), and a new
+        /// source runs OnItemsSourceChanged.</summary>
+        public IEnumerable ItemsSource
+        {
+            get => _itemsSource;
+            set
+            {
+                if (ReferenceEquals(_itemsSource, value)) return;
+                var old = _itemsSource;
+                _itemsSource = value;
+                Items.Clear();
+                if (value != null)
+                    foreach (var item in value) Items.Add(item);
+                OnItemsSourceChanged(old, value);
+            }
+        }
+
+        protected virtual void OnItemsSourceChanged(IEnumerable oldValue, IEnumerable newValue) { }
+
+        /// <summary>The item property a row shows (DisplayMemberPathProperty
+        /// 358-363), which the page reads.</summary>
+        public string DisplayMemberPath { get; set; } = string.Empty;
+
         public ItemContainerGenerator ItemContainerGenerator { get; } = new();
         public System.Collections.ObjectModel.ObservableCollection<object> Items { get; } = new();
     }
