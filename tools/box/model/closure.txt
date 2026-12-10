@@ -907,3 +907,6 @@ PadForge.App/Converter/PollingRateMsConverter.cs
 # The Profiles page's starter tiles (ProfilesPage.xaml.cs 85-86 and 95-103)
 # and MainWindow's AddStarter (MainWindow.xaml.cs 411-412).
 PadForge.App/Services/StarterProfileCatalog.cs
+# Import Profile's source line splits the format around the tool's name
+# (ImportConfigDialog.xaml.cs 62).
+PadForge.App/Common/FormatRuns.cs

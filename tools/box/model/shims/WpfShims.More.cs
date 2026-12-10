@@ -150,7 +150,8 @@ namespace System.Windows.Documents
     }
 
     [BoxModel.WpfShim]
-    public abstract class TextElement : DependencyObject
+    // A FrameworkContentElement, as WPF's is, for its resource references.
+    public abstract class TextElement : FrameworkContentElement
     {
         public static readonly DependencyProperty ForegroundProperty =
             DependencyProperty.RegisterAttached("Foreground", typeof(Media.Brush), typeof(TextElement));
@@ -359,6 +360,9 @@ namespace System.Windows.Controls
     {
         public TextBlock() { }
         public TextBlock(Documents.Inline inline) { }
+        // WPF's TextBlock adds itself as an owner of TextElement's, so the
+        // two are one property (TextBlock.cs, AddOwner).
+        public static readonly DependencyProperty ForegroundProperty = Documents.TextElement.ForegroundProperty;
         public string Text { get; set; }
         public Media.Brush Foreground { get; set; }
         public Media.Brush Background { get; set; }

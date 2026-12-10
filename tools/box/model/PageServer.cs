@@ -136,6 +136,18 @@ public sealed class PageServer
                     await SendFile(res, Path.Combine(_o.Web, "index.html"));
                     return;
             }
+            if (path.StartsWith(TransferPath, StringComparison.Ordinal))
+            {
+                string token = path[TransferPath.Length..];
+                if (token.Length == 0 && req.HttpMethod == "POST") await ReceiveTransfer(req, res);
+                else if (token.Length > 0 && req.HttpMethod == "GET") await SendTransfer(res, token);
+                else
+                {
+                    res.Headers["Allow"] = token.Length == 0 ? "POST" : "GET";
+                    await Text(res, 405, "text/plain", "Method not allowed.");
+                }
+                return;
+            }
             string file = Map(path);
             if (file == null) await Text(res, 404, "text/plain", "Not found.");
             else await SendFile(res, file);
@@ -145,6 +157,74 @@ public sealed class PageServer
             _log($"request {req.Url?.AbsolutePath} failed: {e.Message}");
             try { res.StatusCode = 500; res.Close(); } catch (Exception) { }
         }
+    }
+
+    /// <summary>Where a page fetches a file the box handed it, once, by
+    /// its token, and where it posts a file it hands the box
+    /// (Transfers.cs).</summary>
+    public const string TransferPath = "/transfer/";
+
+    /// <summary>The header that names a posted file, percent-encoded. A form
+    /// on another site cannot send it, and a script there would need a
+    /// preflight, which carries no access cookie.</summary>
+    public const string FileHeader = "X-PadForge-File";
+
+    /// <summary>A file the page posts for an import: its body is the file,
+    /// and the answer is { "token" } for the call that imports it.</summary>
+    async Task ReceiveTransfer(HttpListenerRequest req, HttpListenerResponse res)
+    {
+        string header = req.Headers[FileHeader];
+        if (string.IsNullOrEmpty(header))
+        {
+            await Text(res, 400, "text/plain", "The file has no name.");
+            return;
+        }
+        var (token, why) = await Transfers.Receive(Uri.UnescapeDataString(header),
+            PadForge.Views.ProfilesPage.IsImportableFile, req.InputStream, req.ContentLength64, _stop.Token);
+        switch (why)
+        {
+            case Transfers.Refusal.None:
+                await Text(res, 200, "application/json", JsonSerializer.Serialize(new { token }));
+                break;
+            case Transfers.Refusal.Type:
+                await Text(res, 415, "text/plain", "The box imports no file of that kind.");
+                break;
+            case Transfers.Refusal.Size:
+                await Text(res, 413, "text/plain", "The file is larger than the box takes.");
+                break;
+            case Transfers.Refusal.Full:
+                await Text(res, 507, "text/plain", "The box holds too many files not yet imported.");
+                break;
+            default:
+                await Text(res, 400, "text/plain", "The box keeps no file of that name.");
+                break;
+        }
+    }
+
+    async Task SendTransfer(HttpListenerResponse res, string token)
+    {
+        if (!Transfers.Take(token, out string file, out string name))
+        {
+            await Text(res, 404, "text/plain", "Not found.");
+            return;
+        }
+        try
+        {
+            var ascii = new StringBuilder(name.Length);
+            foreach (char c in name) ascii.Append(c >= ' ' && c < (char)0x7F && c != '"' && c != '\\' ? c : '_');
+            res.StatusCode = 200;
+            res.ContentType = "application/octet-stream";
+            res.Headers["Content-Disposition"] = $"attachment; filename=\"{ascii}\"; filename*=UTF-8''{Uri.EscapeDataString(name)}";
+            res.Headers["X-Content-Type-Options"] = "nosniff";
+            res.Headers["Cache-Control"] = "no-store";
+            using (var fs = File.OpenRead(file))
+            {
+                res.ContentLength64 = fs.Length;
+                await fs.CopyToAsync(res.OutputStream);
+            }
+            res.Close();
+        }
+        finally { Transfers.Remove(file); }
     }
 
     const string Unauthorized = """

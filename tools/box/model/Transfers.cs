@@ -1,0 +1,281 @@
+// Files the box hands a page: the box's answer to PadForge's save dialogs.
+// PadForge's lines write to the path a SaveFileDialog gives them (Export,
+// MainWindow.xaml.cs 7191-7217). On the box a page asks for such a file
+// with a call, which arms the dialog for that call alone. ShowDialog then
+// answers as Save, with a path the box picks in its own folder, and after
+// the call's lines the written file is offered to the page that asked,
+// which fetches it once by its token (PageServer.cs). Outside such a call
+// ShowDialog answers as Cancel, as it always has on the box.
+//
+// Files a page hands the box take the other way: a dropped profile file,
+// which the page uploads and names by its token in the call that imports
+// it (PageRoot.Profiles.cs).
+using System;
+using System.Collections.Concurrent;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace BoxModel;
+
+public static class Transfers
+{
+    /// <summary>How long an offer the page has not fetched is kept.</summary>
+    static readonly TimeSpan Keep = TimeSpan.FromMinutes(10);
+
+    static string s_root;
+    static readonly ConcurrentDictionary<string, Offered> s_offers = new(StringComparer.Ordinal);
+    [ThreadStatic] static Save t_save;
+
+    sealed record Offered(string Path, string Name, DateTime At);
+
+    /// <summary>The folder for handed files, emptied at each start, since
+    /// an offer does not outlive the process that made it.</summary>
+    public static void Start(string root)
+    {
+        s_root = Path.GetFullPath(root);
+        if (Directory.Exists(s_root)) Directory.Delete(s_root, recursive: true);
+        Directory.CreateDirectory(s_root);
+        s_offers.Clear();
+        s_uploads.Clear();
+        Interlocked.Exchange(ref s_inFlight, 0);
+    }
+
+    /// <summary>A save a page asked for, armed for one call on the thread
+    /// that applies it. Dispose disarms it.</summary>
+    public sealed class Save : IDisposable
+    {
+        internal string Path;
+
+        /// <summary>The name the page saves the file under: the one
+        /// PadForge's lines gave the dialog.</summary>
+        public string Name { get; internal set; }
+
+        public void Dispose()
+        {
+            if (ReferenceEquals(t_save, this)) t_save = null;
+        }
+
+        /// <summary>After the call's lines: the written file's token, or null
+        /// when the lines wrote nothing, whose folder then goes.</summary>
+        public string Offer()
+        {
+            Dispose();
+            if (Path == null) return null;
+            if (!File.Exists(Path) || new FileInfo(Path).Length == 0)
+            {
+                Remove(Path);
+                return null;
+            }
+            Prune();
+            string token = Token();
+            s_offers[token] = new Offered(Path, Name, DateTime.UtcNow);
+            return token;
+        }
+    }
+
+    /// <summary>Arms the save dialog for the call being applied.</summary>
+    public static Save ArmSave()
+    {
+        var s = new Save();
+        t_save = s;
+        return s;
+    }
+
+    /// <summary>SaveFileDialog.ShowDialog's answer: Save, with a path of the
+    /// box's own, while a call armed it and has not used it, else Cancel.
+    /// The name PadForge's lines suggest is kept as the page's label and
+    /// never steers the path.</summary>
+    internal static bool AnswerSave(Microsoft.Win32.FileDialog dialog)
+    {
+        var s = t_save;
+        if (s == null || s.Path != null || s_root == null) return false;
+        string dir = System.IO.Path.Combine(s_root, Token());
+        Directory.CreateDirectory(dir);
+        s.Name = Label(dialog.FileName, dialog.DefaultExt);
+        s.Path = System.IO.Path.Combine(dir, "file" + Extension(s.Name));
+        dialog.FileName = s.Path;
+        return true;
+    }
+
+    /// <summary>Takes an offer once: its file and the page's name for it.
+    /// A token the box did not give, has served, or gave more than ten
+    /// minutes ago finds nothing.</summary>
+    public static bool Take(string token, out string path, out string name)
+    {
+        path = name = null;
+        Prune();
+        if (token == null || !s_offers.TryRemove(token, out var o)) return false;
+        if (!File.Exists(o.Path)) { Remove(o.Path); return false; }
+        path = o.Path;
+        name = o.Name;
+        return true;
+    }
+
+    /// <summary>The most one upload may hold: ProfileTransfer's cap on one
+    /// bundled package (ProfileTransfer.cs 484), the most PadForge writes
+    /// from one import. The number is the box's own, since PadForge reads a
+    /// file already on its disk. Another tool's config passes it, so
+    /// PadForge's own 16 MiB refusal (ForeignConfigReader.cs 31) reaches the
+    /// page.</summary>
+    public const long MaxUpload = 512L * 1024 * 1024;
+
+    /// <summary>The most the uploads not yet imported may hold
+    /// together.</summary>
+    const long MaxPending = 2 * MaxUpload;
+
+    sealed record Uploaded(string Path, DateTime At, long Bytes);
+    static readonly ConcurrentDictionary<string, Uploaded> s_uploads = new(StringComparer.Ordinal);
+    static long s_inFlight;
+
+    /// <summary>Why the box refused an upload.</summary>
+    public enum Refusal { None, Name, Type, Size, Full }
+
+    /// <summary>Writes a page's file into a folder of its own, under the
+    /// file's own name, since PadForge names an import from it
+    /// (Ds4WindowsTranslator.cs 67, DsxTranslator.cs 85, RewasdTranslator.cs
+    /// 249-254, ImportConfigDialog.xaml.cs 61). The name keeps its last
+    /// segment over either separator, without control characters, and must
+    /// pass <paramref name="takes"/> and fit one Linux file name.</summary>
+    public static async Task<(string Token, Refusal Why)> Receive(string name, Func<string, bool> takes, Stream body, long declared, CancellationToken ct)
+    {
+        Prune();
+        string leaf = Leaf(name);
+        if (leaf == null || s_root == null) return (null, Refusal.Name);
+        if (!takes(leaf)) return (null, Refusal.Type);
+        if (declared > MaxUpload) return (null, Refusal.Size);
+        if (Pending() + Math.Max(declared, 0) > MaxPending) return (null, Refusal.Full);
+        string token = Token();
+        string dir = System.IO.Path.Combine(s_root, token);
+        Directory.CreateDirectory(dir);
+        string path = System.IO.Path.Combine(dir, leaf);
+        long total = 0;
+        var why = Refusal.None;
+        try
+        {
+            using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
+            var buffer = new byte[81920];
+            int n;
+            while ((n = await body.ReadAsync(buffer, ct)) > 0)
+            {
+                total += n;
+                Interlocked.Add(ref s_inFlight, n);
+                if (total > MaxUpload) { why = Refusal.Size; break; }
+                if (Pending() > MaxPending) { why = Refusal.Full; break; }
+                await file.WriteAsync(buffer.AsMemory(0, n), ct);
+            }
+        }
+        catch
+        {
+            Interlocked.Add(ref s_inFlight, -total);
+            Remove(path);
+            throw;
+        }
+        Interlocked.Add(ref s_inFlight, -total);
+        if (why != Refusal.None)
+        {
+            Remove(path);
+            return (null, why);
+        }
+        s_uploads[token] = new Uploaded(path, DateTime.UtcNow, total);
+        return (token, Refusal.None);
+    }
+
+    /// <summary>Takes an upload once, in the call that imports it. A token
+    /// the box did not give, has taken, or gave more than ten minutes ago
+    /// finds nothing.</summary>
+    public static bool TakeUpload(string token, out string path)
+    {
+        path = null;
+        Prune();
+        if (token == null || !s_uploads.TryRemove(token, out var u)) return false;
+        if (!File.Exists(u.Path)) { Remove(u.Path); return false; }
+        path = u.Path;
+        return true;
+    }
+
+    static long Pending()
+    {
+        long sum = Interlocked.Read(ref s_inFlight);
+        foreach (var kv in s_uploads) sum += kv.Value.Bytes;
+        return sum;
+    }
+
+    static readonly UTF8Encoding s_strict = new(false, true);
+
+    /// <summary>An upload's file name, or null when none fits: one Linux
+    /// file name of at most 255 bytes, in text the settings file can hold,
+    /// since the profile may carry it (XmlConvert's rule).</summary>
+    static string Leaf(string name)
+    {
+        if (name == null) return null;
+        int cut = Math.Max(name.LastIndexOf('/'), name.LastIndexOf('\\'));
+        var sb = new StringBuilder(name.Length);
+        foreach (char c in name.AsSpan(cut + 1))
+            if (!char.IsControl(c)) sb.Append(c);
+        string leaf = sb.ToString().Trim();
+        if (leaf.Length == 0 || leaf == "." || leaf == "..") return null;
+        try
+        {
+            if (s_strict.GetByteCount(leaf) > 255) return null;
+            System.Xml.XmlConvert.VerifyXmlChars(leaf);
+        }
+        catch (Exception e) when (e is ArgumentException or System.Xml.XmlException) { return null; }
+        return leaf;
+    }
+
+    /// <summary>Deletes a served or dropped file and its folder.</summary>
+    public static void Remove(string path)
+    {
+        try
+        {
+            string dir = System.IO.Path.GetDirectoryName(path);
+            if (dir != null && s_root != null && dir.StartsWith(s_root + System.IO.Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                Directory.Delete(dir, recursive: true);
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    static void Prune()
+    {
+        var old = DateTime.UtcNow - Keep;
+        foreach (var kv in s_offers)
+            if (kv.Value.At < old && s_offers.TryRemove(kv.Key, out var o)) Remove(o.Path);
+        foreach (var kv in s_uploads)
+            if (kv.Value.At < old && s_uploads.TryRemove(kv.Key, out var u)) Remove(u.Path);
+    }
+
+    static string Token() => Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();
+
+    /// <summary>The last segment of the suggested name over either
+    /// separator, without control characters, at most 120 characters,
+    /// with the dialog's default extension when it has none.</summary>
+    static string Label(string suggested, string defaultExt)
+    {
+        string leaf = suggested ?? string.Empty;
+        int cut = Math.Max(leaf.LastIndexOf('/'), leaf.LastIndexOf('\\'));
+        if (cut >= 0) leaf = leaf[(cut + 1)..];
+        var sb = new StringBuilder(leaf.Length);
+        foreach (char c in leaf)
+            if (c >= ' ' && c != (char)0x7F) sb.Append(c);
+        leaf = sb.ToString().Trim();
+        if (leaf.Length > 120) leaf = leaf[..120];
+        if (leaf.Length == 0) leaf = "file";
+        if (System.IO.Path.GetExtension(leaf).Length == 0 && !string.IsNullOrEmpty(defaultExt))
+            leaf += defaultExt.StartsWith('.') ? defaultExt : "." + defaultExt;
+        return leaf;
+    }
+
+    static readonly Regex s_ext = new(@"^\.[A-Za-z0-9]{1,10}$", RegexOptions.CultureInvariant);
+
+    /// <summary>The label's extension when it is a plain one, else none.</summary>
+    static string Extension(string label)
+    {
+        string ext = System.IO.Path.GetExtension(label);
+        return s_ext.IsMatch(ext) ? ext : string.Empty;
+    }
+}

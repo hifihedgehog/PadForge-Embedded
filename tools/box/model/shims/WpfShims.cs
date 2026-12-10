@@ -919,12 +919,19 @@ namespace System.Windows
         public Controls.ContextMenu ContextMenu { get; set; }
         public DependencyObject TemplatedParent => null;
         // A resource reference takes the resource's value now. The box has
-        // no theme change to follow.
+        // no theme change to follow. The key is kept, since the box holds
+        // few of PadForge's resources and the page draws from the key.
         public void SetResourceReference(DependencyProperty dp, object name)
         {
+            (_resourceKeys ??= new())[dp] = name;
             var value = TryFindResource(name);
             if (value != null) SetValue(dp, value);
         }
+        Dictionary<DependencyProperty, object> _resourceKeys;
+        /// <summary>The key of the last resource reference set on dp, or
+        /// null.</summary>
+        internal object ResourceKeyOf(DependencyProperty dp) =>
+            _resourceKeys != null && _resourceKeys.TryGetValue(dp, out var key) ? key : null;
         protected virtual Size MeasureOverride(Size availableSize) => default;
         protected virtual Size ArrangeOverride(Size finalSize) => finalSize;
         protected virtual int VisualChildrenCount => 0;
@@ -935,6 +942,8 @@ namespace System.Windows
         protected DependencyObject GetTemplateChild(string childName) => null;
         protected virtual IEnumerator LogicalChildren => null;
         internal IEnumerator LogicalChildrenOf => LogicalChildren;
+        public static readonly DependencyProperty StyleProperty =
+            DependencyProperty.Register("Style", typeof(Style), typeof(FrameworkElement));
         public Style Style { get; set; }
 #pragma warning disable CS0067
         public event RoutedEventHandler Loaded;

@@ -39,6 +39,17 @@ public sealed partial class PageRoot
             "Title", "Subtitle", "NameBoxText", "ExecutablePaths", "PollingRateBoxItems",
             "PollingRateBoxSelectedIndex", "PollingCustomBoxText", "CustomPollingHz", "ProfileMoreIsExpanded",
         };
+        // Import Profile for another tool's config: what its controls hold
+        // (Profiles.cs), its runs' text and size, and none of the window's
+        // own members. ImportReportRow's members all go.
+        gw.Only[typeof(ImportConfigDialog)] = new[]
+        {
+            "SourceTextInlines", "StatCleanNumText", "StatCleanNumForeground", "StatPartialNumText",
+            "StatPartialNumForeground", "StatSkippedNumText", "StatSkippedNumForeground", "NoteTextText",
+            "NoteTextVisible", "BodyPanelMarginBottom", "ImportButtonIsEnabled", "NeedsLookListItems",
+            "NeedsLookBlockVisible", "CleanListItems", "CleanBlockVisible",
+        };
+        gw.Only[typeof(System.Windows.Documents.Run)] = new[] { "Text", "FontSize" };
         // Save, and Enter in the dialog, since Save is IsDefault
         // (ProfileDialog.xaml 26-29). arg: { "NameBoxText": text,
         // "ExecutablePaths": [ text ], "PollingRateBoxSelectedIndex": n,
@@ -69,6 +80,48 @@ public sealed partial class PageRoot
         });
         // Cancel, and Escape (ProfileDialog.xaml 20-21). No arg.
         Add(gw, typeof(ProfileDialog), "Cancel", (o, _, _) => _profiles.Cancel((ProfileDialog)o));
+        // A card's Export, the More menu's item (ProfilesPage.xaml.cs
+        // 133-151), with the file handed to the page that asked. arg:
+        // { "$ref": card }. PadForge's lines run as the command runs them
+        // (MainWindow.xaml.cs 7159-7230), with the save dialog armed for
+        // this call alone (Transfers.cs). When they wrote the file, the page
+        // gets { "op": "transfer", "name": text, "url": text } and fetches
+        // the url once.
+        Add(gw, typeof(PadForge.ViewModels.SettingsViewModel), "ExportProfile", (o, a, ids) =>
+        {
+            if (a.ValueKind != JsonValueKind.Object || !a.TryGetProperty("$ref", out var r) || r.ValueKind != JsonValueKind.Number
+                || ids.Find(r.GetInt64()) is not PadForge.ViewModels.ProfileListItem card) return;
+            var settings = (PadForge.ViewModels.SettingsViewModel)o;
+            if (!settings.ExportProfileCommand.CanExecute(card)) return;
+            string token;
+            using (var save = Transfers.ArmSave())
+            {
+                settings.ExportProfileCommand.Execute(card);
+                token = save.Offer();
+                if (token != null)
+                {
+                    string name = save.Name;
+                    Connection.Current?.Tell("transfer", w =>
+                    {
+                        w.WriteString("name", name);
+                        w.WriteString("url", PageServer.TransferPath + token);
+                    });
+                }
+            }
+        });
+        // A file dropped on the Profiles page, which the page posted first
+        // (PageServer.cs). arg: { "token": text }. PadForge's drop lines
+        // run on it (ProfilesPage.xaml.cs 218-225 and MainWindow.xaml.cs
+        // 7268-7326). A file the box did not take, or a token it does not
+        // hold, does nothing.
+        Add(gw, typeof(ProfilesPage), "ImportDroppedFiles", (_, a, _) =>
+        {
+            if (Transfers.TakeUpload(StringOf(a, "token"), out string path)) _profiles.Drop(path);
+        });
+        // Import Profile's Import (ImportConfigDialog.xaml 25-27). No arg.
+        Add(gw, typeof(ImportConfigDialog), "Import_Click", (o, _, _) => _profiles.Import((ImportConfigDialog)o));
+        // Its Cancel, and Escape (ImportConfigDialog.xaml 23). No arg.
+        Add(gw, typeof(ImportConfigDialog), "Cancel", (o, _, _) => _profiles.CancelImport((ImportConfigDialog)o));
         // A starter tile's click, on the starter (ProfilesPage.xaml.cs
         // 95-103). No arg.
         Add(gw, typeof(PadForge.Services.StarterProfileInfo), "StarterTile_Click",

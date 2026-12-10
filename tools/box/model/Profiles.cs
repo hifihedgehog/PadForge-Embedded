@@ -6,7 +6,10 @@
 // MainWindow has open, which the page reads, the values of its controls as
 // the page reads them, the steps that open and close it, and the page's
 // ways into the Profiles page's shortcut lines (lines.json
-// ProfilesPage.Shortcuts.cs).
+// ProfilesPage.Shortcuts.cs). A dropped profile file takes PadForge's drop
+// lines (ProfilesPage.xaml.cs 218-225, MainWindow.xaml.cs 7268-7326), and
+// another tool's config opens Import Profile (lines.json
+// ImportConfigDialog.Values.cs), which the page shows.
 using System;
 using System.Collections.Generic;
 using System.Windows;
@@ -26,6 +29,18 @@ namespace PadForge.ViewModels
         {
             get => _profileDialog;
             internal set => SetProperty(ref _profileDialog, value);
+        }
+
+        Views.ImportConfigDialog _importConfigDialog;
+
+        /// <summary>The Import Profile dialog MainWindow has open for another
+        /// tool's config, which the page shows, or null while none is open.
+        /// MainWindow shows it with ShowDialog (MainWindow.xaml.cs
+        /// 7299).</summary>
+        public Views.ImportConfigDialog ImportConfigDialog
+        {
+            get => _importConfigDialog;
+            internal set => SetProperty(ref _importConfigDialog, value);
         }
     }
 }
@@ -72,8 +87,58 @@ namespace PadForge.Views
 
 namespace PadForge.Views
 {
+    public partial class ImportConfigDialog
+    {
+        /// <summary>SourceText's runs: the text before the file, the file's
+        /// name at 13, and the rest (55-70).</summary>
+        public System.Collections.IEnumerable SourceTextInlines => SourceText.Inlines;
+
+        /// <summary>The three counts, and the brush SetTile picked for each
+        /// (117-127): WaitBrush in the wait look, which also sets the tile's
+        /// and the label's, else TextFillColorTertiaryBrush for a zero and
+        /// TextFillColorPrimaryBrush for a count.</summary>
+        public string StatCleanNumText => StatCleanNum.Text;
+        public object StatCleanNumForeground => StatCleanNum.ResourceKeyOf(System.Windows.Controls.TextBlock.ForegroundProperty);
+        public string StatPartialNumText => StatPartialNum.Text;
+        public object StatPartialNumForeground => StatPartialNum.ResourceKeyOf(System.Windows.Controls.TextBlock.ForegroundProperty);
+        public string StatSkippedNumText => StatSkippedNum.Text;
+        public object StatSkippedNumForeground => StatSkippedNum.ResourceKeyOf(System.Windows.Controls.TextBlock.ForegroundProperty);
+
+        /// <summary>NoteText: what the config's buttons and load start, and
+        /// what it reads (76-95).</summary>
+        public string NoteTextText => NoteText.Text;
+        public bool NoteTextVisible => NoteText.Visibility == Visibility.Visible;
+
+        /// <summary>BodyPanel's bottom margin, 12 with no note (98).</summary>
+        public double BodyPanelMarginBottom => BodyPanel.Margin.Bottom;
+
+        /// <summary>ImportButton.IsEnabled, false with nothing to import
+        /// (100).</summary>
+        public bool ImportButtonIsEnabled => ImportButton.IsEnabled;
+
+        /// <summary>The two lists and whether each shows (102-108).</summary>
+        public System.Collections.IEnumerable NeedsLookListItems => NeedsLookList.ItemsSource;
+        public bool NeedsLookBlockVisible => NeedsLookBlock.Visibility == Visibility.Visible;
+        public System.Collections.IEnumerable CleanListItems => CleanList.ItemsSource;
+        public bool CleanBlockVisible => CleanBlock.Visibility == Visibility.Visible;
+
+        /// <summary>The page's Import: Import_Click's own lines, which a
+        /// disabled button does not raise.</summary>
+        internal bool Import()
+        {
+            if (!ImportButton.IsEnabled) return false;
+            Import_Click(ImportButton, new RoutedEventArgs());
+            return true;
+        }
+    }
+
     public partial class ProfilesPage : System.ComponentModel.INotifyPropertyChanged
     {
+        /// <summary>A file the page dropped and uploaded, as WPF's drop hands
+        /// its files over (ProfilesPage.xaml.cs 207-211), one at a
+        /// time.</summary>
+        internal void Dropped(string path) => ImportDroppedFiles(new[] { path });
+
         /// <summary>The starter tiles the page draws: StarterTiles' items,
         /// the catalog's first four (ShowStarters, ProfilesPage.xaml.cs
         /// 85-86).</summary>
@@ -155,6 +220,68 @@ namespace PadForge
             shown.DialogResult = false;
             _afterDialog = null;
             _viewModel.Settings.ProfileDialog = null;
+        }
+
+        /// <summary>The open Import Profile dialog's lines after ShowDialog
+        /// (7300-7303, then 7271-7274).</summary>
+        Action _afterImport;
+
+        /// <summary>Dropped files waiting for the open Import Profile dialog.
+        /// PadForge's drop imports its files in turn, and each config's
+        /// dialog holds the loop until it closes (ProfilesPage.xaml.cs
+        /// 220-224, MainWindow.xaml.cs 7299).</summary>
+        readonly Queue<string> _waitingDrops = new();
+
+        /// <summary>Import Profile's ShowDialog (7299): the page shows the
+        /// dialog.</summary>
+        void OpenImport(Views.ImportConfigDialog shown, Action after)
+        {
+            _afterImport = after;
+            _viewModel.Settings.ImportConfigDialog = shown;
+        }
+
+        /// <summary>A file the page dropped, which it uploaded
+        /// (Transfers.cs). While a dialog is open it waits its turn. The
+        /// file goes once PadForge's lines have read it.</summary>
+        internal void Drop(string path)
+        {
+            if (_viewModel.Settings.ImportConfigDialog != null)
+            {
+                _waitingDrops.Enqueue(path);
+                return;
+            }
+            try { ProfilesPageView.Dropped(path); }
+            finally { BoxModel.Transfers.Remove(path); }
+        }
+
+        /// <summary>The page's Import on the dialog it shows: Import_Click
+        /// hands the profile to the Workshop's sink and closes the dialog
+        /// with true (187-196).</summary>
+        internal void Import(Views.ImportConfigDialog shown)
+        {
+            if (shown == null || !ReferenceEquals(_viewModel.Settings.ImportConfigDialog, shown)) return;
+            if (!shown.Import()) return;
+            CloseImport();
+        }
+
+        /// <summary>The page's Cancel, and Escape: the dialog closes with
+        /// false (its Cancel is IsCancel, ImportConfigDialog.xaml 23), and
+        /// the lines after ShowDialog find no import.</summary>
+        internal void CancelImport(Views.ImportConfigDialog shown)
+        {
+            if (shown == null || !ReferenceEquals(_viewModel.Settings.ImportConfigDialog, shown)) return;
+            shown.DialogResult = false;
+            CloseImport();
+        }
+
+        void CloseImport()
+        {
+            var after = _afterImport;
+            _afterImport = null;
+            _viewModel.Settings.ImportConfigDialog = null;
+            after?.Invoke();
+            while (_viewModel.Settings.ImportConfigDialog == null && _waitingDrops.Count > 0)
+                Drop(_waitingDrops.Dequeue());
         }
     }
 }

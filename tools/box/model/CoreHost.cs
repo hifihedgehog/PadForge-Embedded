@@ -85,6 +85,9 @@ public sealed class CoreHost
     {
         try
         {
+            // The files the box hands a page, beside the settings
+            // (Transfers.cs).
+            Transfers.Start(System.IO.Path.Combine(AppContext.BaseDirectory, "transfer"));
             _core = new BoxCore(_port, _socketDirectory);
             // As the core check starts them: the services, the settings,
             // a second for the work Initialize posts, then the engine by
