@@ -153,6 +153,14 @@
         Macro_CursorWrite_Caveat: "While this is active, PadForge writes the cursor position every frame. Games that move the cursor themselves can interfere.", // 2802
         Macro_MouseMoveHint: "Continuously maps the selected axis to mouse movement (or scroll). Use with “Always” trigger, or a button/axis trigger with “While Held” + “Until Release.” For stick-to-mouse, create two actions: one for X axis, one for Y axis.", // 3790
         Macro_InvertAxis: "Invert Axis", // 3791
+        Pad_Pointer_Mode_Mouse: "Mouse", // 4309
+        Pad_Pointer_Mode_FpsMouse: "FPS Mouse", // 4310
+        Pad_Pointer_Mode_43: "4:3 Border", // 4311
+        Pad_Pointer_Mode_169: "16:9 Border", // 4312
+        MacroAction_Type_PointerModeCycle: "Cycle Pointer Modes", // 4322
+        Macro_PointerCycleModes_Hint: "Pick which pointer modes the macro should cycle through. Each fire advances to the next checked mode.", // 4326
+        Macro_PointerSetMode_Hint: "Pick the pointer mode this action applies.", // 4843
+        Macro_PointerSetModeName: "Pointer Mode", // 4844
         MacroAction_SetChromaColor_Hint: "For the duration above, paints this color on the Razer devices assigned to this virtual controller and on every other Razer device of their kinds, or on every Razer device when the Razer Chroma row is assigned. It overrides the lighting any virtual controller sets under Lights & Sound, then hands the lighting back. To hold the color for as long as the trigger is held, use While Held with Until Release. When two macros paint at once, the one lower in the list wins, so put a full-press macro below its soft-press twin. When macros on two virtual controllers paint the same kind of Razer device, the smaller player number wins. Needs Razer Synapse running.", // 4850
         Macro_TriggerHoldMs_Label: "Hold Time", // 5140
         Macro_PulseWhileLatched: "Pulse While Latched", // 5172
@@ -649,6 +657,16 @@
         { text: SW.Pad_Lighting_Mode_InputReactiveFixed, value: "InputReactiveFixed" }
     ];
 
+    // The Pointer Mode Set part's ComboBoxItems in their order and words,
+    // each Tag a PadSetting.PointerMode name. PointerSetMode holds the name
+    // as a string (PadPage.xaml 15355-15358, MacroItem.cs 6404-6418).
+    var POINTER_MODES = [
+        { text: SW.Pad_Pointer_Mode_Mouse, value: "Mouse" },
+        { text: SW.Pad_Pointer_Mode_FpsMouse, value: "FpsMouse" },
+        { text: SW.Pad_Pointer_Mode_43, value: "Mouse43" },
+        { text: SW.Pad_Pointer_Mode_169, value: "Mouse169" }
+    ];
+
     // A palette color (15202-15220): a Border of 1 in the disabled text
     // color with corners 4, 6 inside and 6 from the next. In it, the
     // remove button at the right, 4 over the picker: EmberIconButtonHot
@@ -782,6 +800,36 @@
         src.watch(option, "IsChecked", shown);
         src.watch(option, "Label", named);
         return lab;
+    }
+
+    // A mode cycle step's fields, the shape StepFieldsLightbarModeCycle
+    // (15291-15315) and StepFieldsPointerModeCycle (15318-15342) share: the
+    // step's name with the reset that runs the action's reset command with
+    // no parameter, the hint 6 over the boxes, then a CheckBox for each of
+    // the action's options in a WrapPanel. A box writes its option's
+    // IsChecked, whose setter adds its mode to the action's cycle CSV or
+    // takes it out. o: { options (the list's member), command (the
+    // reset's), words (the step's name), hint, reset and box (their
+    // PadPage.xaml lines) }.
+    function modeCycle(src, a, o) {
+        var part = K.stack();
+        var row = part.appendChild(line());
+        row.appendChild(label(o.words));
+        row.appendChild(resetPart(tag(K.settingReset(src, a, o.command, o.words), o.reset)));
+        part.appendChild(note(o.hint, "macro-actions-cycle-hint"));
+        var grid = el("div", "macro-actions-buttons macro-actions-cycle-modes", null, part), osrc = null;
+        function fill() {
+            if (osrc) osrc.close();
+            osrc = new K.Source();
+            grid.textContent = "";
+            K.list(a[o.options]).forEach(function (option) {
+                if (option && typeof option === "object" && option.$id !== undefined) grid.appendChild(tag(optionBox(osrc, option), o.box));
+            });
+        }
+        fill();
+        src.watch(a, o.options, function () { src.frame(fill); });
+        src.offs.push(function () { if (osrc) osrc.close(); });
+        return part;
     }
 
     // The fields of the open step
@@ -1578,35 +1626,58 @@
         },
         // StepFieldsLightbarModeCycle (15291-15315), for the
         // LightbarModeCycle type (IsLightbarModeCycleType, MacroItem.cs
-        // 3479): its name with the reset that runs the action's
-        // ResetLightbarCycleModesCommand with no parameter
-        // (MacroAction.ResetCollections.cs 19-25), the hint 6 over the
-        // boxes, then a CheckBox for each of CycleModeOptions in a WrapPanel
-        // (15300-15313). A box writes its option's IsChecked, whose setter
-        // adds its mode to LightbarCycleModesCsv or takes it out
-        // (MacroItem.cs 9231-9254). The list is made once, in the Lighting
-        // card's order (3765-3790).
+        // 3479), a mode cycle's fields (modeCycle): its reset runs
+        // ResetLightbarCycleModesCommand (MacroAction.ResetCollections.cs
+        // 19-25), and its boxes (15300-15313) are CycleModeOptions, made
+        // once in the Lighting card's order (MacroItem.cs 3765-3790). An
+        // option's IsChecked adds its mode to LightbarCycleModesCsv or takes
+        // it out (9231-9254).
         {
             flag: "IsLightbarModeCycleType",
             members: ["CycleModeOptions"],
             build: function (src, a) {
+                return modeCycle(src, a, {
+                    options: "CycleModeOptions", command: "ResetLightbarCycleModesCommand", words: SW.MacroAction_Type_LightbarModeCycle,
+                    hint: SW.Macro_LightbarCycleModes_Hint, reset: 15295, box: 15308
+                });
+            }
+        },
+        // StepFieldsPointerModeCycle (15318-15342), for the PointerModeCycle
+        // type (IsPointerModeCycleType, MacroItem.cs 3483), a mode cycle's
+        // fields (modeCycle): its reset runs ResetPointerCycleModesCommand
+        // (MacroAction.ResetCollections.cs 27-32), and its boxes
+        // (15327-15340) are PointerCycleModeOptions, the four
+        // PadSetting.PointerMode names, made once (MacroItem.cs 6487-6503).
+        // An option's IsChecked adds its mode to PointerCycleModesCsv or
+        // takes it out (9183-9198).
+        {
+            flag: "IsPointerModeCycleType",
+            members: ["PointerCycleModeOptions"],
+            build: function (src, a) {
+                return modeCycle(src, a, {
+                    options: "PointerCycleModeOptions", command: "ResetPointerCycleModesCommand", words: SW.MacroAction_Type_PointerModeCycle,
+                    hint: SW.Macro_PointerCycleModes_Hint, reset: 15322, box: 15335
+                });
+            }
+        },
+        // StepFieldsPointerModeSet (15346-15363), for the PointerModeSet
+        // type (IsPointerModeSetType, MacroItem.cs 3533): the hint 6 over
+        // the row, then Pointer Mode, 240 wide at the least and sized to its
+        // items, SelectedValue bound to PointerSetMode by each item's Tag,
+        // with its reset. PointerSetMode is a string, a mode's name
+        // (6404-6418). A new step holds Mouse, and the reset puts it back
+        // (SettingResetCommands.cs 1886-1890).
+        {
+            flag: "IsPointerModeSetType",
+            members: ["PointerSetMode"],
+            build: function (src, a) {
                 var part = K.stack();
+                part.appendChild(note(SW.Macro_PointerSetMode_Hint, "macro-actions-set-hint"));
                 var row = part.appendChild(line());
-                row.appendChild(label(SW.MacroAction_Type_LightbarModeCycle));
-                row.appendChild(resetPart(tag(K.settingReset(src, a, "ResetLightbarCycleModesCommand", SW.MacroAction_Type_LightbarModeCycle), 15295)));
-                part.appendChild(note(SW.Macro_LightbarCycleModes_Hint, "macro-actions-cycle-hint"));
-                var grid = el("div", "macro-actions-buttons macro-actions-cycle-modes", null, part), osrc = null;
-                function fill() {
-                    if (osrc) osrc.close();
-                    osrc = new K.Source();
-                    grid.textContent = "";
-                    K.list(a.CycleModeOptions).forEach(function (o) {
-                        if (o && typeof o === "object" && o.$id !== undefined) grid.appendChild(tag(optionBox(osrc, o), 15308));
-                    });
-                }
-                fill();
-                src.watch(a, "CycleModeOptions", function () { src.frame(fill); });
-                src.offs.push(function () { if (osrc) osrc.close(); });
+                row.appendChild(label(SW.Macro_PointerSetModeName));
+                row.appendChild(tag(fixedCombo(src, a, "PointerSetMode", POINTER_MODES,
+                    { minWidth: 240, sizeToItems: true, label: SW.Macro_PointerSetModeName }), 15353));
+                row.appendChild(settingReset(src, a, "PointerSetMode", SW.Macro_PointerSetModeName, 15360));
                 return part;
             }
         },
