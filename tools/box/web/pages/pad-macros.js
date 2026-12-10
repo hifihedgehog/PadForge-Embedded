@@ -1382,9 +1382,11 @@
             varReset("DeviceGuid", SW.Macro_DeviceConnection)
         ]);
         // An output channel (14168-14180), from the macro's
-        // OutputChannelOptions.
+        // OutputChannelOptions. The ComboBox has no name of its own, so it
+        // takes its reset's, Output Channel (Common/AccessibleNames.cs
+        // 671-677).
         only("OutputController", [
-            listCombo(src, v, "OutputChannel", macro, "OutputChannelOptions", "Name", "Value", { minWidth: 160, cls: "macros-var-pick" }),
+            listCombo(src, v, "OutputChannel", macro, "OutputChannelOptions", "Name", "Value", { minWidth: 160, label: SW.ResetLabel_OutputChannel, cls: "macros-var-pick" }),
             varReset("OutputChannel", SW.ResetLabel_OutputChannel)
         ]);
         var summary = h("span", "macros-var-summary");
