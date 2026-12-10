@@ -160,36 +160,237 @@
         sync();
     };
 
+    // Numbers as .NET reads them in a culture, by its NumberFormatInfo. The
+    // page's words are English (index.html lang="en"), so a NumberBox reads
+    // its text as en-US does under .NET 10 (PadForge.App.csproj 5), which
+    // takes the culture from ICU on Windows. These are that runtime's
+    // PositiveSign, NegativeSign, NumberDecimalSeparator,
+    // NumberGroupSeparator, PositiveInfinitySymbol, NegativeInfinitySymbol,
+    // NaNSymbol and NumberNegativePattern for en-US. Its minus is the ASCII
+    // one, so AllowHyphenDuringParsing is off.
+    var EN_US = {
+        positiveSign: "+", negativeSign: "-", decimalSeparator: ".", groupSeparator: ",",
+        positiveInfinity: String.fromCharCode(0x221E), negativeInfinity: "-" + String.fromCharCode(0x221E),
+        nan: "NaN", negativePattern: 1, hyphen: false
+    };
+
+    // char.IsWhiteSpace (Char.cs 404-412): the characters String.Trim takes
+    // off both ends of a text.
+    function netWhite(c) {
+        return (c >= 9 && c <= 13) || c === 32 || c === 0x85 || c === 0xA0 || c === 0x1680 ||
+            (c >= 0x2000 && c <= 0x200A) || c === 0x2028 || c === 0x2029 || c === 0x202F ||
+            c === 0x205F || c === 0x3000;
+    }
+    function netTrim(s) {
+        var a = 0, b = s.length;
+        while (a < b && netWhite(s.charCodeAt(a))) a++;
+        while (b > a && netWhite(s.charCodeAt(b - 1))) b--;
+        return s.slice(a, b);
+    }
+
+    // OrdinalIgnoreCase: the same length, and each character the same as
+    // the other's once both are in upper case.
+    function sameIgnoringCase(a, b) {
+        if (a.length !== b.length) return false;
+        for (var i = 0; i < a.length; i++) {
+            var x = a.charAt(i), y = b.charAt(i);
+            if (x === y) continue;
+            var X = x.toUpperCase(), Y = y.toUpperCase();
+            if (X.length !== 1 || X !== Y) return false;
+        }
+        return true;
+    }
+    function startsIgnoringCase(a, b) { return a.length >= b.length && sameIgnoringCase(a.slice(0, b.length), b); }
+
+    // TryParseFloat's last tries at text that is not a number
+    // (Number.Parsing.cs 954-1024): the culture's infinity or NaN in any
+    // case, the infinity or NaN after the plus sign, and NaN after the
+    // minus sign.
+    function parseSymbol(s, f) {
+        var t = netTrim(s);
+        if (sameIgnoringCase(t, f.positiveInfinity)) return Infinity;
+        if (sameIgnoringCase(t, f.negativeInfinity)) return -Infinity;
+        if (sameIgnoringCase(t, f.nan)) return NaN;
+        if (startsIgnoringCase(t, f.positiveSign)) {
+            t = t.slice(f.positiveSign.length);
+            if (sameIgnoringCase(t, f.positiveInfinity)) return Infinity;
+            return sameIgnoringCase(t, f.nan) ? NaN : null;
+        }
+        if (startsIgnoringCase(t, f.negativeSign)) {
+            if (sameIgnoringCase(t.slice(f.negativeSign.length), f.nan)) return NaN;
+            if (f.hyphen && t.charCodeAt(0) === 45 && sameIgnoringCase(t.slice(1), f.nan)) return NaN;
+        }
+        return null;
+    }
+
+    // double.TryParse(text, out d), which WPF-UI's NumberBox reads its text
+    // with (ValidateNumberFormatter.cs 35-37): NumberStyles.Float and
+    // AllowThousands (Double.cs 415) in the culture f, en-US unless given.
+    // TryParseNumber (Number.Parsing.Common.cs 13-278) takes white space and
+    // a sign, then digits with group separators after the first digit and
+    // before the decimal separator, one decimal separator, an exponent and
+    // white space. Past that the text may hold only U+0000
+    // (TryStringToNumber and TrailingZeros, 280-307). Number() rounds the
+    // digits to the nearest double, as NumberToFloat does. Returns the
+    // number, or null when the text holds none.
+    function parseDouble(text, f) {
+        f = f || EN_US;
+        var s = String(text), n = s.length;
+        function at(i) { return i < n ? s.charCodeAt(i) : 0; }
+        // IsWhite (309).
+        function white(c) { return c === 32 || (c >= 9 && c <= 13); }
+        function digit(c) { return c >= 48 && c <= 57; }
+        // MatchChars (336-372): a plain space stands for a no-break space
+        // in the culture's words (IsSpaceReplacingChar, 320).
+        function match(i, w) {
+            if (!w) return -1;
+            for (var k = 0; k < w.length; k++, i++) {
+                var cp = at(i), v = w.charCodeAt(k);
+                if (cp !== v && !((v === 0xA0 || v === 0x202F) && cp === 32)) return -1;
+            }
+            return i;
+        }
+        // MatchNegativeSignChars (323-334).
+        function matchMinus(i) {
+            var r = match(i, f.negativeSign);
+            return r < 0 && f.hyphen && at(i) === 45 ? i + 1 : r;
+        }
+        var p = 0, ch = at(0), next, minus = false, signed = false;
+        var any = false, nonZero = false, point = false, digits = "", scale = 0;
+        // White space and one sign. White space after the sign is taken
+        // only in the "- n" pattern (2).
+        for (;;) {
+            if (!white(ch) || (signed && f.negativePattern !== 2)) {
+                if (signed) break;
+                if ((next = match(p, f.positiveSign)) < 0) {
+                    if ((next = matchMinus(p)) < 0) break;
+                    minus = true;
+                }
+                signed = true;
+                p = next - 1;
+            }
+            ch = at(++p);
+        }
+        // The digits, as 0.digits times ten to the scale. Zeros ahead of
+        // the first other digit only move the scale.
+        for (;;) {
+            if (digit(ch)) {
+                any = true;
+                if (ch !== 48 || nonZero) {
+                    digits += String.fromCharCode(ch);
+                    if (!point) scale++;
+                    nonZero = true;
+                } else if (point) {
+                    scale--;
+                }
+            } else if (!point && (next = match(p, f.decimalSeparator)) >= 0) {
+                point = true;
+                p = next - 1;
+            } else if (any && !point && (next = match(p, f.groupSeparator)) >= 0) {
+                p = next - 1;
+            } else {
+                break;
+            }
+            ch = at(++p);
+        }
+        if (!any) return parseSymbol(s, f);
+        // The exponent. An E with no digits after it is not one, and the
+        // text is read again from the E. Past nine digits the exponent is
+        // int.MaxValue on a scale of 0.
+        if (ch === 69 || ch === 101) {
+            var back = p, below = false;
+            ch = at(++p);
+            if ((next = match(p, f.positiveSign)) >= 0) {
+                ch = at(p = next);
+            } else if ((next = matchMinus(p)) >= 0) {
+                ch = at(p = next);
+                below = true;
+            }
+            if (digit(ch)) {
+                var exp = 0;
+                do {
+                    if (exp >= 100000000) {
+                        exp = 2147483647;
+                        scale = 0;
+                        while (digit(ch)) ch = at(++p);
+                        break;
+                    }
+                    exp = exp * 10 + ch - 48;
+                    ch = at(++p);
+                } while (digit(ch));
+                scale += below ? -exp : exp;
+            } else {
+                ch = at(p = back);
+            }
+        }
+        while (white(ch)) ch = at(++p);
+        for (; p < n; p++) if (s.charCodeAt(p) !== 0) return parseSymbol(s, f);
+        if (!nonZero) return minus ? -0 : 0;
+        return Number((minus ? "-0." : "0.") + digits + "e" + scale);
+    }
+
     // NumberBox (wpfui Controls/NumberBox/NumberBox.xaml 17-24, 128-196):
     // a field with the up and down buttons inline, each 24 square with a 14
     // chevron, 4 from the edge. The arrow keys step it and Page Up and Page
-    // Down step it ten times. A value leaves the box clamped to data-min and
-    // data-max and rounded to data-decimals, and the input says "change".
+    // Down step it ten times. At Enter and when the focus leaves, the text
+    // is read as ValidateInput reads it (NumberBox.cs 465-496): blank text
+    // leaves the box with no value, text that holds no number puts the
+    // value's text back, and a number is held to data-min and data-max,
+    // which are the double's whole range when the page sets none (Minimum
+    // and Maximum, 79-91). The value is rounded to data-decimals, and the
+    // input says "change" when the value changes.
     kinds.NumberBox = function (el) {
         var input = el.querySelector("input");
         if (!input) return;
         var min = parseFloat(el.getAttribute("data-min"));
         var max = parseFloat(el.getAttribute("data-max"));
+        if (isNaN(min)) min = -Number.MAX_VALUE;
+        if (isNaN(max)) max = Number.MAX_VALUE;
         var step = parseFloat(el.getAttribute("data-step")) || 1;
         var decimals = parseInt(el.getAttribute("data-decimals") || "0", 10);
         var last = null;
+        // NaN is neither over nor under a limit, so it passes, as in
+        // ValidateInput (486-494).
         function clamp(v) {
-            if (!isFinite(v)) return last;
-            if (isFinite(min)) v = Math.max(min, v);
-            if (isFinite(max)) v = Math.min(max, v);
+            if (v == null) return null;
+            if (v > max) v = max;
+            if (v < min) v = min;
             return parseFloat(v.toFixed(decimals));
         }
+        function shown(v) { return v == null ? "" : v.toFixed(decimals); }
+        // Equals on two double? values (481), where NaN equals NaN.
+        function same(a, b) { return a === b || (a !== a && b !== b); }
+        // SetCurrentValue, then OnValueChanged (380-408): a new value
+        // rewrites the text and says "change". The value the box holds
+        // already changes nothing, the text included, since WPF calls a
+        // property back only when its value changes (wpf DependencyObject.cs
+        // 1512, 3375-3387).
         function commit(v) {
             v = clamp(v);
-            input.value = v == null ? "" : v.toFixed(decimals);
-            if (v !== last) {
-                last = v;
-                input.dispatchEvent(new Event("change", { bubbles: true }));
-            }
+            if (same(v, last)) return;
+            last = v;
+            input.value = shown(v);
+            input.dispatchEvent(new Event("change", { bubbles: true }));
         }
-        function stepBy(n) { commit((clamp(parseFloat(input.value)) || 0) + n * step); }
-        last = clamp(parseFloat(input.value));
-        input.value = last == null ? "" : last.toFixed(decimals);
+        // ValidateInput (465-496).
+        function validate() {
+            var text = netTrim(input.value);
+            if (!text) {
+                commit(null);
+                return;
+            }
+            var v = parseDouble(text);
+            if (v === null || same(v, last)) input.value = shown(last);
+            else commit(v);
+        }
+        // StepValue reads the text first (424-446).
+        function stepBy(n) {
+            validate();
+            commit((last == null ? 0 : last) + n * step);
+        }
+        var start = netTrim(input.value);
+        last = clamp(start ? parseDouble(start) : null);
+        input.value = shown(last);
         input.setAttribute("inputmode", decimals ? "decimal" : "numeric");
         input.setAttribute("role", "spinbutton");
         if (!el.querySelector(".ui-spin")) {
@@ -207,15 +408,15 @@
         input.addEventListener("keydown", function (e) {
             var n = { ArrowUp: 1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key];
             if (n) { e.preventDefault(); stepBy(n); }
-            else if (e.key === "Enter") commit(parseFloat(input.value));
+            else if (e.key === "Enter") validate();
         });
-        input.addEventListener("blur", function () { commit(parseFloat(input.value)); });
+        input.addEventListener("blur", validate);
         // The change event the browser raises for typing is replaced by the
         // one commit raises.
         input.addEventListener("change", function (e) { if (!e.isTrusted) return; e.stopImmediatePropagation(); }, true);
         el.boxNumber = {
             get value() { return last; },
-            set: function (v) { last = clamp(v); input.value = last == null ? "" : last.toFixed(decimals); }
+            set: function (v) { last = clamp(v); input.value = shown(last); }
         };
     };
 
@@ -535,14 +736,18 @@
                     e.preventDefault();
                     open();
                 } else if (/^(ArrowUp|ArrowDown|ArrowLeft|ArrowRight|PageUp|PageDown|Home|End)$/.test(k)) {
+                    // Page Up and Page Down are not a closed ComboBox's
+                    // (wpf ComboBox.cs 1467-1481). They go on to the page,
+                    // which scrolls, as WPF's ScrollViewer takes them
+                    // (ScrollViewer.cs 1007-1010, 1077-1084).
+                    if ((k === "PageUp" || k === "PageDown") && !ignoreClosedKeys) return;
                     e.preventDefault();
                     if (ignoreClosedKeys) return;
                     var at = select.selectedIndex, last = select.options.length - 1;
                     var n = { ArrowUp: at - 1, ArrowLeft: at - 1, ArrowDown: at + 1, ArrowRight: at + 1,
-                        PageUp: at - 10, PageDown: at + 10, Home: 0, End: last }[k];
-                    var step = { ArrowUp: -1, ArrowLeft: -1, PageUp: -1, End: -1 }[k] || 1;
-                    n = Math.max(0, Math.min(last, n));
-                    n = k === "PageUp" || k === "PageDown" ? usableNear(n, step) : usable(n, step);
+                        Home: 0, End: last }[k];
+                    var step = { ArrowUp: -1, ArrowLeft: -1, End: -1 }[k] || 1;
+                    n = usable(Math.max(0, Math.min(last, n)), step);
                     if (n >= 0) pick(n);
                 } else if (k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && k !== " ") {
                     // A letter opens the list at the first match, and Enter
