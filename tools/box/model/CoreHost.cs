@@ -126,6 +126,7 @@ public sealed class CoreHost
         var gw = new GraphWriter(_ids);
         _root.Configure(gw);
         s.Connection = new Connection(_ids, gw, text => Send(s, text), m => _log($"model: page {s.Number}: {m}"), Post);
+        s.Connection.Refuses = _root.Refuses;
         var clock = Stopwatch.StartNew();
         s.Connection.SendGraph((w, g) => g.Write(w, _root, Policy.View, "root"), _root);
         _log(string.Format(CultureInfo.InvariantCulture, "model: page {0} opened. Its graph took {1:F0} ms, {2:N0} characters",

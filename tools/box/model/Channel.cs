@@ -163,6 +163,11 @@ public sealed class Connection : IDisposable
     public int MessagesSent;
     public long BytesSent;
 
+    /// <summary>Why the page may not set this object's member or run its
+    /// command or call of this name now, or null when it may. A set it
+    /// refuses still gets its answer, the value the box holds.</summary>
+    public Func<object, string, string> Refuses;
+
     public Connection(ObjectIds ids, GraphWriter writer, Action<string> send, Action<string> log,
         Action<Action> post = null)
     {
@@ -426,6 +431,11 @@ public sealed class Connection : IDisposable
         }
         MarkDirty(id, prop);
         _forced.Add((id, prop));
+        if (Refuses?.Invoke(o, prop) is string no)
+        {
+            _log($"set: {_gw.TypeName(o.GetType())}.{prop} refused: {no}");
+            return;
+        }
         if (m.Set == null)
         {
             _log($"set: {_gw.TypeName(o.GetType())}.{prop} cannot be written");
@@ -457,6 +467,11 @@ public sealed class Connection : IDisposable
         if (o == null || !_policy.TryGetValue(id, out var policy))
         {
             _log($"invoke: no object #{id} on this connection");
+            return;
+        }
+        if (Refuses?.Invoke(o, name) is string no)
+        {
+            _log($"invoke: {_gw.TypeName(o.GetType())}.{name} refused: {no}");
             return;
         }
         var c = MemberSet.FindIn(_gw.CommandsOf(o.GetType(), policy), name);
