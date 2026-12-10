@@ -14,6 +14,9 @@
 //   other slots have no page to show, so they stay off the graph.
 // - MacroTypeCatalog: the static catalog the macro editor's type picker
 //   lists (MacroTypeCatalog.cs 56).
+// - TriggerEffectCatalog: the static catalog the Adaptive Trigger Effect
+//   step's effect picker lists (TriggerEffectCatalog.cs 113, PadPage.xaml
+//   15492).
 // The page reaches the code-behind steps of PadForge's window and pages
 // through calls (Configure), each the handler's own statements. The sidebar's
 // and Add a Controller's calls are in PageRoot.Shell.cs, and the root raises
@@ -77,6 +80,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     public LiveRoot Live { get; }
     public ObservableCollection<PadViewModel> Pads { get; } = new();
     public CatalogRoot MacroTypeCatalog { get; } = new();
+    public TriggerEffectCatalogRoot TriggerEffectCatalog { get; } = new();
 
     /// <summary>Sets a page connection's writer. MainViewModel goes out cut
     /// to <see cref="MainMembers"/>, since its Pads hold every slot's
@@ -248,4 +252,13 @@ public sealed class LiveRoot
 public sealed class CatalogRoot
 {
     public IReadOnlyList<MacroTypeChoice> Choices => PadForge.ViewModels.MacroTypeCatalog.Choices;
+}
+
+/// <summary>The Adaptive Trigger Effect step's effects
+/// (TriggerEffectCatalog.cs 113-167), which PadForge's markup reads as a
+/// static (PadPage.xaml 15492). A step's TriggerEffectKind is one of these
+/// objects (MacroItem.cs 4555-4562), so the page finds it in the list.</summary>
+public sealed class TriggerEffectCatalogRoot
+{
+    public IReadOnlyList<TriggerEffectKind> Kinds => PadForge.ViewModels.TriggerEffectCatalog.Kinds;
 }
