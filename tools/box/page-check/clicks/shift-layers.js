@@ -6,7 +6,10 @@
 // disables and untags every pad's macros on the layer, walking the main
 // window's pads (PadPage.xaml.cs 4265-4275). With walk set, the run makes
 // slot 2 as Add a Controller's Xbox tile does, puts a macro of slot 2 on
-// the layer too, and deletes slot 2 at the end unless keep2 is set.
+// the layer too, and deletes slot 2 at the end unless keep2 is set. With
+// author set, it turns on NoInherit for the first grid row while the layer
+// is shown, as the row's switch does (PadPage.xaml 1639-1640), so the layer
+// holds one authored row when it is deleted.
 // Everything else it made is removed at the end, whatever happened before.
 //
 // At each step it reads each pad's MappingsViewLoaded and grid size on a
@@ -97,6 +100,21 @@
             + list(M.byId(pad1.$id).LayerTabs).length + " layer tabs, and a fresh connection reads "
             + f1.get(pad1.$id, "ActiveLayerMask") + " with " + list(f1.get(pad1.$id, "LayerTabs")).length);
         noteFlags(f1, "after the layer was added");
+        var first = list(M.byId(pad1.$id).Mappings)[0], firstNow = first ? (f1.obj(first.$id) || {}) : {};
+        out.notes.push("with layer " + mask + " shown, the first grid row, " + firstNow.TargetSettingName
+            + ", reads NoInherit " + firstNow.NoInherit);
+        var item = null;
+        if (args.author) {
+            B.step("the authored row");
+            item = list(M.byId(pad1.$id).Mappings)[0];
+            if (!item) throw new Error("slot 1's grid is empty");
+            M.set(M.byId(item.$id), "NoInherit", true);
+            await B.waitFor(function () { return M.byId(item.$id).NoInherit === true; }, 5000, "NoInherit on the first grid row");
+            await B.sleep(1500);
+            var fa = await B.fresh(), ia = fa.obj(item.$id) || {};
+            out.notes.push("NoInherit set on " + ia.TargetSettingName + " with layer " + fa.get(pad1.$id, "ActiveLayerMask")
+                + " shown, and a fresh connection reads " + ia.NoInherit);
+        }
 
         var macs = [mac1, mac2].filter(Boolean);
         macs.forEach(function (m) { M.set(M.byId(m.$id), "LayerMask", mask); });
@@ -125,6 +143,7 @@
         out.notes.push("slot 1 reads layer " + f2.get(pad1.$id, "ActiveLayerMask") + " with "
             + list(f2.get(pad1.$id, "LayerTabs")).length + " layer tabs on a fresh connection");
         noteFlags(f2, "after the delete");
+        if (item) out.notes.push("after the delete the first grid row reads NoInherit " + (f2.obj(item.$id) || {}).NoInherit);
         if (bad.length) throw new Error("not disabled and untagged: " + bad.join(", "));
         out.ok = true;
     } catch (e) {
