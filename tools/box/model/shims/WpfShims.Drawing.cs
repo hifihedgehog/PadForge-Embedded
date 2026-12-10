@@ -53,6 +53,12 @@ namespace System.Windows
         public static void SetDataObject(object data) { }
         public static bool ContainsText() => s_text != null;
         public static string GetText() => s_text ?? string.Empty;
+
+        /// <summary>Puts text a page read from its own computer's clipboard
+        /// on the box's, as a copy in another program puts text on Windows'
+        /// (PageRoot.Clipboard.cs, SetClipboardText). The page has the text,
+        /// so nothing goes back to it.</summary>
+        internal static void SetFromPage(string text) => s_text = text;
     }
 }
 
