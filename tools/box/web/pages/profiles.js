@@ -23,6 +23,7 @@
         Common_Save: "Save",                                         // 62
         Common_Cancel: "Cancel",                                     // 63
         Common_Delete: "Delete",                                     // 64
+        Common_Copy: "Copy",                                         // 71
         Common_More: "More",                                         // 79
         Common_Ms: "ms",                                             // 121
         Common_Hz: "Hz",                                             // 125
@@ -50,6 +51,7 @@
         ProfileDialog_PollingRate: "Polling Rate",                   // 3605
         ProfileDialog_RemoveGame_Format: "Remove {0}",               // 3613
         ProfileDialog_MoreHint: "Polling rate while this profile is loaded", // 3614
+        CopyFrom_Title: "Copy From",                                 // 3622
         Profiles_Export: "Export\u2026",                              // 4392
         Common_Close: "Close",                                       // 4674
         Workshop_StatClean: "Clean",                                 // 5061
@@ -1388,6 +1390,302 @@
         unmountWindow(v, restore);
     }
 
+    // -- Copy From --
+
+    // CopyFromDialog (Views/CopyFromDialog.xaml and .xaml.cs), which Copy
+    // From opens on a pad and on its Macros tab (MainWindow.xaml.cs 8744
+    // and 8933). Settings.CopyFromDialog is the open one or null, with the
+    // line under its title, its rows and the row picked on open
+    // (model/CopyFrom.cs). The page picks a row as DeviceList does, and
+    // Copy, a double click or Cancel goes to the box with the picked row's
+    // index. The box then closes it. The list
+    // scrolls by pixels, where PadForge's scrolls by whole rows.
+
+    var cf = null;   // the open Copy From's view
+
+    // Whether a key was the input the page took last, which PadForge reads
+    // as InputManager's MostRecentInputDevice (Common/KeyboardPopup.cs 27):
+    // a key going down or up makes it the keyboard, a mouse button or the
+    // wheel the mouse (KeyboardDevice.cs 730 and 746, MouseDevice.cs 1721,
+    // 1757 and 1765). The page follows its input from the start, since the
+    // key that opens a dialog comes before the dialog.
+    var keyLast = false;
+    ["keydown", "keyup"].forEach(function (t) {
+        global.addEventListener(t, function () { keyLast = true; }, true);
+    });
+    ["pointerdown", "pointerup", "wheel"].forEach(function (t) {
+        global.addEventListener(t, function () { keyLast = false; }, { capture: true, passive: true });
+    });
+
+    // The rows in the box's order, each with its index there.
+    function cfRows(list) {
+        var out = [];
+        (Array.isArray(list) ? list : []).forEach(function (entry, index) {
+            if (entry && typeof entry === "object") out.push({ entry: entry, index: index, node: null });
+        });
+        return out;
+    }
+
+    // A row (CopyFromRow, 19-21, on DialogRadioListItem, Dialogs.xaml
+    // 315-343 and 344-366): 46 tall at the least, 12 at its sides and 6
+    // over and under, with a line over it but the first, the row-hover
+    // fill under the pointer and no picked fill. Its radio mark shows
+    // whether it is picked and takes no press, and its words follow 12
+    // after the mark: the Name over the Detail at 13 in the tertiary text,
+    // gone when empty, each cut short with an ellipsis (38-59). The row is
+    // read by its ReadName (20, CopyFromDialog.xaml.cs 41).
+    function cfRow(row) {
+        var node = row.node = h("div", "pr-cf-row");
+        node.setAttribute("role", "option");
+        node.setAttribute("aria-selected", "false");
+        node.tabIndex = -1;
+        el("span", "pr-cf-mark", null, node);
+        var words = el("div", "pr-cf-words", null, node);
+        var name = str(row.entry.Name), detail = str(row.entry.Detail);
+        el("div", "pr-cf-name", name, words);
+        el("div", "pr-cf-detail", detail, words).hidden = !detail;
+        node.setAttribute("aria-label", detail ? name + ", " + detail : name);
+        return node;
+    }
+
+    // The picked row, one at most (SelectionMode Single, 34), its mark
+    // filled.
+    function cfPick(v, row) {
+        v.sel = row ? row.index : -1;
+        v.rows.forEach(function (r) { r.node.setAttribute("aria-selected", r === row ? "true" : "false"); });
+    }
+
+    // The list's one tab stop, as the list tabs in once to its row with
+    // the focus (KeyboardNavigation.TabNavigation Once, ListBox.cs 61-63):
+    // the row that had the focus last, the picked one at first.
+    function cfStop(v, row) {
+        v.stop = row;
+        v.rows.forEach(function (r) { r.node.tabIndex = r === row ? 0 : -1; });
+    }
+
+    function cfRowOf(v, target) {
+        for (var i = 0; i < v.rows.length; i++) if (v.rows[i].node.contains(target)) return v.rows[i];
+        return null;
+    }
+
+    // BringIntoView, which a row runs as it takes the keyboard focus
+    // (FrameworkElement.cs 5378-5384), and which the list runs on the row
+    // with the focus before a key moves from it (ItemsControl.cs 1886-1905
+    // and 2193-2213).
+    function cfShow(row) {
+        row.node.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+
+    // FocusItem as ListBox runs it (ListBox.cs 898-932 and 965-976): the
+    // focus to the row, which brings it into view, and the row picked
+    // unless Control is down.
+    function cfGo(v, row, ctrl) {
+        cfStop(v, row);
+        row.node.focus({ preventScroll: true });
+        cfShow(row);
+        if (!ctrl) cfPick(v, row);
+    }
+
+    // The last row whole in the list's view going down, or the first going
+    // up (GetFirstItemOnCurrentPage, ItemsControl.cs 2747-2853).
+    function cfEdge(v, down) {
+        var view = v.list.getBoundingClientRect(), edge = null;
+        for (var i = 0; i < v.rows.length; i++) {
+            var r = v.rows[i].node.getBoundingClientRect();
+            if (r.top < view.top - 0.5 || r.bottom > view.bottom + 0.5) continue;
+            if (!down) return v.rows[i];
+            edge = v.rows[i];
+        }
+        return edge;
+    }
+
+    // Page Up and Page Down (NavigateByPage, ItemsControl.cs 2193-2323):
+    // from the row with the focus, brought into view, to the first or the
+    // last row on the page. When the focus is there already, the list
+    // scrolls a page and the focus goes to the first or the last row on
+    // that page.
+    function cfPage(v, row, down) {
+        cfShow(row);
+        var edge = cfEdge(v, down);
+        if (edge === row) {
+            var list = v.list, before = list.scrollTop;
+            list.scrollTop = before + (down ? list.clientHeight : -list.clientHeight);
+            if (list.scrollTop !== before) edge = cfEdge(v, down);
+        }
+        return edge || row;
+    }
+
+    // DeviceList's keys (OnKeyDown, ListBox.cs 300-480). Up and Down go a
+    // row and stop at the ends, as the list keeps its arrows inside
+    // (KeyboardNavigation.DirectionalNavigation Contained, 61-63). Home and
+    // End go to the first and the last row, and Page Up and Page Down go a
+    // page. Each brings the row with the focus into view first. With
+    // Control the keys move the focus alone. Space picks the row with the
+    // focus, and with Control lets a picked one go. Enter is left to Copy,
+    // as the list does not take it (AcceptsReturn, 391-398). Keys with Alt
+    // reach the list as system keys, which it leaves. The list's text
+    // search reads each row's type name (TextSearch.cs), which the box
+    // does not send, so the page leaves it out.
+    function cfKeys(v) {
+        v.list.addEventListener("keydown", function (e) {
+            var row = cfRowOf(v, e.target);
+            if (!row || e.altKey || e.metaKey || e.isComposing) return;
+            var rows = v.rows, i = rows.indexOf(row), next = null;
+            switch (e.key) {
+                case "ArrowUp":
+                case "ArrowDown":
+                    cfShow(row);
+                    next = rows[e.key === "ArrowUp" ? i - 1 : i + 1] || null;
+                    if (!next) return;
+                    break;
+                case "Home": next = rows[0]; break;
+                case "End": next = rows[rows.length - 1]; break;
+                case "PageUp": next = cfPage(v, row, false); break;
+                case "PageDown": next = cfPage(v, row, true); break;
+                case " ":
+                    e.preventDefault();
+                    cfPick(v, e.ctrlKey && v.sel === row.index ? null : row);
+                    return;
+                default:
+                    return;
+            }
+            e.preventDefault();
+            cfGo(v, next, e.ctrlKey);
+        });
+        // The theme's focus visual on a row (Aero2.NormalColor.xaml
+        // 2240-2248, as on the Macros tab's list) while the keyboard
+        // brought the focus there, or once Alt goes down
+        // (FrameworkElement.cs 5344-5366, KeyboardNavigation.cs 832-847).
+        v.list.addEventListener("focusin", function (e) {
+            var row = cfRowOf(v, e.target);
+            if (!row) return;
+            cfStop(v, row);
+            row.node.classList.toggle("kb", keyLast);
+            cfShow(row);
+        });
+        v.list.addEventListener("focusout", function (e) {
+            var row = cfRowOf(v, e.target);
+            if (row) row.node.classList.remove("kb");
+        });
+        v.list.addEventListener("keydown", function (e) {
+            var row = cfRowOf(v, e.target);
+            if (row && (e.key === "Alt" || e.key === "AltGraph")) row.node.classList.add("kb");
+        });
+    }
+
+    // A press of the left or right button on a row (ListBoxItem.cs
+    // 241-274, ListBox.cs NotifyListItemClicked): the row takes the focus
+    // and is picked, or with Control let go when it was picked. Held, the
+    // left button picks each row it passes over, as the list holds the
+    // mouse (OnMouseMove, ListBox.cs 543). A press whose count is two, a
+    // second press of the same button anywhere on the list within the
+    // system's double-click time and distance (MouseDevice.cs 2164-2200),
+    // is the list's MouseDoubleClick (Control.cs 28-31 and 555-582), which
+    // copies the picked row (36). The browser's own menu stays off the
+    // list, which has none.
+    function cfPointer(v) {
+        v.listFrame.addEventListener("mousedown", function (e) {
+            if (e.button !== 0 && e.button !== 2) return;
+            var row = cfRowOf(v, e.target);
+            if (row) {
+                e.preventDefault();
+                cfStop(v, row);
+                row.node.focus({ preventScroll: true });
+                cfShow(row);
+                if (v.sel !== row.index) cfPick(v, row);
+                else if (e.ctrlKey) cfPick(v, null);
+                if (e.button === 0) v.pressing = true;
+            }
+            if (e.detail === 2) cfCopy(v, "DeviceList_MouseDoubleClick");
+        });
+        v.list.addEventListener("mouseover", function (e) {
+            if (!v.pressing) return;
+            var row = cfRowOf(v, e.target);
+            if (!row || document.activeElement === row.node) return;
+            cfStop(v, row);
+            row.node.focus({ preventScroll: true });
+            cfShow(row);
+            cfPick(v, row);
+        });
+        v.src.listen(document, "mouseup", function (e) { if (e.button === 0) v.pressing = false; }, true);
+        v.listFrame.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+    }
+
+    // Copy (28), which is IsDefault so Enter runs it too, and the double
+    // click (36): the handler on the box with the picked row, which closes
+    // the dialog. With no row picked neither does anything (64-72 and
+    // 79-87), so nothing goes.
+    function cfCopy(v, command) {
+        if (cf !== v || v.sel < 0) return;
+        var m = model();
+        if (m && offers(v.obj, command)) m.invoke(v.obj, command, { index: v.sel });
+    }
+
+    // Cancel (26-27), which is IsCancel, so Escape does the same.
+    function cfCancel(v) {
+        if (cf !== v) return;
+        var m = model();
+        if (m && offers(v.obj, "CancelButton_Click")) m.invoke(v.obj, "CancelButton_Click");
+    }
+
+    // The window (1-62): not wide and with no X, its body 18 over its foot
+    // (BodyPadding, 8), the list in the body, and Cancel and Copy in the
+    // foot (24-31). The list sits in DialogList, a box with a line of 1 and
+    // corners of 8 on the band's fill that clips what it holds, and scrolls
+    // up and down in a view of its own, never sideways, at most 322 tall
+    // (33-37, Dialogs.xaml 252-276).
+    function openCopyFrom(obj, before) {
+        var v = cf = windowView(obj, before);
+        v.sel = -1;
+        v.stop = null;
+        v.pressing = false;
+        v.cancel = function () { cfCancel(v); };
+        v.enter = function () { cfCopy(v, "OkButton_Click"); };
+        dialogWindow(v, W.CopyFrom_Title, { id: "pr-cf", cls: "pr-copyfrom" });
+        v.subtitle.textContent = str(obj.Subtitle);
+        v.subtitle.hidden = !str(obj.Subtitle);
+
+        var frame = v.listFrame = el("div", "pr-cf-list", null, v.body);
+        var list = v.list = el("div", "pr-cf-scroll", null, frame);
+        list.setAttribute("role", "listbox");
+        list.setAttribute("aria-label", W.CopyFrom_Title);
+        list.setAttribute("data-ui", "ScrollViewer");
+        v.rows = cfRows(obj.DeviceListItems);
+        var picked = null;
+        v.rows.forEach(function (row) {
+            list.appendChild(cfRow(row));
+            if (row.index === obj.DeviceListSelectedIndex) picked = row;
+        });
+        cfPick(v, picked);
+        if (v.rows.length) cfStop(v, picked || v.rows[0]);
+        cfKeys(v);
+        cfPointer(v);
+
+        var cancel = button("pr-dlg-button", W.Common_Cancel);
+        cancel.addEventListener("click", function () { cfCancel(v); });
+        v.foot.appendChild(cancel);
+        var copy = button("ember-primary pr-dlg-button", W.Common_Copy);
+        copy.addEventListener("click", function () { cfCopy(v, "OkButton_Click"); });
+        v.foot.appendChild(copy);
+
+        var fromKeyboard = keyLast;
+        mountWindow(v);
+        runWindow(v);
+        // InitialFocus.First on the list (33, Common/InitialFocus.cs
+        // 34-48): when a key opened the dialog, the list's row takes the
+        // focus, and when the mouse did, nothing does.
+        if (fromKeyboard && v.stop && !v.frame.contains(document.activeElement)) v.stop.node.focus({ preventScroll: true });
+    }
+
+    function closeCopyFrom(restore) {
+        var v = cf;
+        if (!v) return;
+        cf = null;
+        v.pressing = false;
+        if (v.list.boxBar && v.list.boxBar.stop) v.list.boxBar.stop();
+        unmountWindow(v, restore);
+    }
+
     // -- Following the dialogs the box has open --
 
     function known(d) { return d && typeof d === "object" && d.$id !== undefined ? d : null; }
@@ -1419,6 +1717,12 @@
             if (imp) closeImport(!i);
             if (i) openImport(i, was);
         }
+        var c = known(s ? s.CopyFromDialog : null);
+        if (cf ? cf.obj !== c : c) {
+            var from = cf ? cf.before : document.activeElement;
+            if (cf) closeCopyFrom(!c);
+            if (c) openCopyFrom(c, from);
+        }
     }
 
     function followDialog(root) {
@@ -1433,6 +1737,7 @@
                 dlgSettings = s;
                 dlgFollows.push(m.on(s, "ProfileDialog", function () { syncDialogs(); }));
                 dlgFollows.push(m.on(s, "ImportConfigDialog", function () { syncDialogs(); }));
+                dlgFollows.push(m.on(s, "CopyFromDialog", function () { syncDialogs(); }));
             }
         }
         syncDialogs();

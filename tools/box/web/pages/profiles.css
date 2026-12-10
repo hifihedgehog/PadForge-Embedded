@@ -457,6 +457,93 @@
    16 over the foot. */
 .pr-imp-note { margin: 10px 24px 16px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
 
+/* Copy From (Views/CopyFromDialog.xaml): its body 18 over the foot
+   (BodyPadding 22,14,22,18, 8). */
+.pr-copyfrom .pr-dlg-body { padding-bottom: 18px; }
+/* DialogList (33, Dialogs.xaml 252-258): a line of 1 in the soft steel
+   line, corners 8 and the steel band's fill, clipping what it holds. In
+   it DeviceList (34-37, DialogListBox 261-276) at most 322 tall, its rows
+   in a scroll view of its own that scrolls up and down, never sideways. */
+.pr-cf-list {
+    position: relative;
+    overflow: hidden;
+    border: var(--Hairline) solid var(--SteelLineSoftBrush);
+    border-radius: 8px;
+    background: var(--SteelBandBrush);
+}
+.pr-cf-scroll { max-height: 322px; overflow-x: hidden; overflow-y: auto; outline: none; }
+/* A row (DialogRadioListItem, 315-343 and 344-366): 46 tall at the least,
+   12 at its sides and 6 over and under, in the primary text, with a line
+   of 1 in the pane line over it but the first, the row-hover fill under
+   the pointer and no picked fill. */
+.pr-cf-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 46px;
+    padding: 6px 12px;
+    border-top: var(--Hairline) solid var(--SteelPaneLineBrush);
+    color: var(--TextFillColorPrimaryBrush);
+    cursor: default;
+    outline: none;
+}
+.pr-cf-row:first-child { border-top: 0; }
+.pr-cf-row:hover { background: var(--SteelCardHoverBrush); }
+/* The radio mark (327-330), WPF-UI's RadioButton (RadioButton.xaml 16-104)
+   with no words, which takes no press, so it keeps its rest look under
+   the pointer: a ring 20 across with a line of 1, and checked, the ring
+   filled with the accent around a dot 11 across in the accent's ink. The
+   row's words start 12 after it, the button's empty content margin of 8
+   and its own margin of 4. */
+.pr-cf-mark {
+    position: relative;
+    flex: none;
+    box-sizing: border-box;
+    width: 20px;
+    height: 20px;
+    margin-right: 12px;
+    border: 1px solid var(--ControlStrongStrokeColorDefault);
+    border-radius: 50%;
+    background: var(--ControlAltFillColorSecondary);
+}
+.pr-cf-mark::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 11px;
+    height: 11px;
+    margin: -5.5px 0 0 -5.5px;
+    border-radius: 50%;
+    background: var(--TextOnAccentFillColorPrimary);
+    opacity: 0;
+}
+.pr-cf-row[aria-selected="true"] > .pr-cf-mark { border-color: var(--AccentFillColorDefaultBrush); background: var(--AccentFillColorDefaultBrush); }
+.pr-cf-row[aria-selected="true"] > .pr-cf-mark::after { opacity: 1; }
+/* The words (CopyFromDialog.xaml 40-57): the Name over the Detail at 13
+   in the tertiary text, each on one line cut short with an ellipsis. */
+.pr-cf-words { flex: 1 1 auto; min-width: 0; }
+.pr-cf-name,
+.pr-cf-detail { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pr-cf-detail { color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+/* The theme's focus visual on a ListBoxItem (Aero2.NormalColor.xaml
+   2240-2248): a black line, 1 on and 2 off, on a rectangle 2 inside the
+   row, its line over it included, while the keyboard brought the focus
+   there (pages/profiles.js). */
+.pr-cf-row.kb::after {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    pointer-events: none;
+    background:
+        repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 3px) left top / 100% 1px no-repeat,
+        repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 3px) left bottom / 100% 1px no-repeat,
+        repeating-linear-gradient(180deg, #000 0 1px, transparent 1px 3px) left top / 1px 100% no-repeat,
+        repeating-linear-gradient(180deg, #000 0 1px, transparent 1px 3px) right top / 1px 100% no-repeat;
+}
+.pr-cf-row + .pr-cf-row.kb::after { top: calc(2px - var(--Hairline)); }
+
 /* DialogLabel (124-130): 150 wide and 10 before what it names, in the
    middle of its row, its words wrapping. */
 .pr-dialog .pr-dlg-label { flex: none; width: 150px; margin-right: 10px; overflow-wrap: break-word; }
