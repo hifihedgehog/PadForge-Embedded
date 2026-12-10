@@ -8,11 +8,11 @@
 //
 // The connection watches every object and list it has sent. An object's
 // PropertyChanged marks that member, and a list's CollectionChanged marks the
-// member of each sent holder that still holds it. A marked member goes out on
-// the next Flush with the value it holds then, so the newest value wins and a
-// burst of changes is one message per member. The host calls Flush after each
-// message from the page (Receive does) and once per pass of PadForge's UI
-// timer (InputService.cs 40 and 2599-2604, 33 ms).
+// member of each sent holder the list was last sent under. A marked member
+// goes out on the next Flush with the value it holds then, so the newest value
+// wins and a burst of changes is one message per member. The host calls Flush
+// after each message from the page (Receive does) and once per pass of
+// PadForge's UI timer (InputService.cs 40 and 2599-2604, 33 ms).
 //
 // Two filters. A scalar member whose value equals the
 // last value this connection sent for it is not sent again, except as the
@@ -74,6 +74,14 @@ public sealed class Connection : IDisposable
     /// <summary>For each list sent, the holders it was sent under: the
     /// holder's id and the member that held it.</summary>
     readonly ConditionalWeakTable<object, List<(long Holder, string Member)>> _holders = new();
+
+    /// <summary>Per object sent, per member that holds a watched list, the
+    /// list this connection last sent there and whether it went empty.</summary>
+    readonly Dictionary<long, Dictionary<string, (WeakReference<object> List, bool Empty)>> _lists = new();
+
+    /// <summary>The member FlushRound is reading. A change its list raises
+    /// during the read is in the value sent next.</summary>
+    (long, string) _reading;
 
     /// <summary>Objects and lists this connection handles events of, for Dispose.</summary>
     readonly ConditionalWeakTable<object, object> _watching = new();
@@ -217,6 +225,7 @@ public sealed class Connection : IDisposable
         _forced.Clear();
         _edges.Clear();
         _last.Clear();
+        _lists.Clear();
         _sweepNeeded = false;
     }
 
@@ -257,6 +266,8 @@ public sealed class Connection : IDisposable
             var m = FindValue(o, policy, member);
             if (m == null) continue;
             object value;
+            var reading = _reading;
+            _reading = (id, member);
             try { value = m.Get(o); }
             catch (Exception e)
             {
@@ -264,6 +275,7 @@ public sealed class Connection : IDisposable
                     + $"{Inner(e).GetType().Name}: {Inner(e).Message}");
                 continue;
             }
+            finally { _reading = reading; }
             // F1: the page already holds this value.
             if (!forced && GraphWriter.IsScalar(value) && _last.TryGetValue(id, out var lastOf)
                 && lastOf.TryGetValue(member, out var was) && Equals(was, value))
@@ -426,6 +438,13 @@ public sealed class Connection : IDisposable
         long holderId = _ids.Of(holder);
         var hs = _holders.GetValue(list, _ => new List<(long, string)>());
         if (!hs.Contains((holderId, member))) hs.Add((holderId, member));
+        // The writer reports the list before it writes the items (Graph.cs
+        // WriteMemberValue), so the count is the one the page gets.
+        if (!_lists.TryGetValue(holderId, out var listsOf)) _lists[holderId] = listsOf = new();
+        bool empty = list is ICollection { Count: 0 };
+        listsOf[member] = listsOf.TryGetValue(member, out var was) && was.List.TryGetTarget(out var l) && ReferenceEquals(l, list)
+            ? (was.List, empty)
+            : (new WeakReference<object>(list), empty);
         if (Watch(list)) incc.CollectionChanged += _onCollection;
     }
 
@@ -475,17 +494,26 @@ public sealed class Connection : IDisposable
     {
         if (PostedToOwner(sender, "the list", () => OnCollectionChanged(sender, e))) return;
         if (!_holders.TryGetValue(sender, out var hs)) return;
+        bool empty = sender is ICollection { Count: 0 };
         for (int i = hs.Count - 1; i >= 0; i--)
         {
             var (holderId, member) = hs[i];
-            var holder = _ids.Find(holderId);
-            if (holder == null || !_policy.TryGetValue(holderId, out var policy)) { hs.RemoveAt(i); continue; }
-            var m = FindValue(holder, policy, member);
-            object now = null;
-            try { now = m?.Get(holder); } catch { }
-            // A holder that has moved on to another list hears nothing more
-            // from this one.
-            if (!ReferenceEquals(now, sender)) { hs.RemoveAt(i); continue; }
+            // A holder forgotten (F2), or whose member was last sent with
+            // another value, hears nothing more from this list. The record
+            // is read here, not the holder's getter: a getter can change its
+            // list as it is read (MacroItem.cs 4636-4653 rebuilds an empty
+            // list, Clear first), and a read inside the list's own change
+            // raises that change again, without end.
+            if (_ids.Find(holderId) == null || !_policy.ContainsKey(holderId)
+                || !_lists.TryGetValue(holderId, out var listsOf) || !listsOf.TryGetValue(member, out var sent)
+                || !sent.List.TryGetTarget(out var was) || !ReferenceEquals(was, sender))
+            {
+                hs.RemoveAt(i);
+                continue;
+            }
+            // Nothing for the page: a list sent empty that is still empty,
+            // or the member FlushRound is reading, which it sends next.
+            if (sent.Empty && empty || _reading == (holderId, member)) continue;
             MarkDirty(holderId, member);
         }
     }
@@ -512,6 +540,11 @@ public sealed class Connection : IDisposable
         if (!_last.TryGetValue(holderId, out var lastOf)) _last[holderId] = lastOf = new();
         if (GraphWriter.IsScalar(value)) lastOf[member] = value;
         else lastOf.Remove(member);
+        // A member sent with a value other than the list it last held hears
+        // nothing more from that list.
+        if (_lists.TryGetValue(holderId, out var listsOf) && listsOf.TryGetValue(member, out var sent)
+            && !(sent.List.TryGetTarget(out var l) && ReferenceEquals(l, value)))
+            listsOf.Remove(member);
     }
 
     /// <summary>F2: walks the page's graph from the root and forgets every
@@ -540,6 +573,7 @@ public sealed class Connection : IDisposable
             _gw.Sent.Remove(id);
             _edges.Remove(id);
             _last.Remove(id);
+            _lists.Remove(id);
         }
         Forgotten += gone.Count;
         SweepMs += System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
@@ -718,6 +752,7 @@ public sealed class Connection : IDisposable
         BeforeFlush = null;
         _edges.Clear();
         _last.Clear();
+        _lists.Clear();
         _forced.Clear();
         foreach (var r in _watched)
         {
