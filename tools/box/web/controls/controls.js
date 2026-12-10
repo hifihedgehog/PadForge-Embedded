@@ -1877,6 +1877,7 @@
                 get: function () { return inputNumber.get.call(this); },
                 set: function (v) { inputNumber.set.call(this, v); sliderFill(this); }
             });
+            el.addEventListener("keydown", sliderKey);
         }
         sliderFill(el);
     }
@@ -1885,6 +1886,103 @@
         var t = e.target;
         if (t && t.classList && t.classList.contains("ui-slider")) sliderFill(t);
     }, true);
+
+    // The Slider's keys (wpf Slider.cs 127-201 and 1337-1385). With no
+    // modifier held, Up and Right raise the value by SmallChange, Down and
+    // Left lower it by SmallChange, Page Up and Page Down move it by
+    // LargeChange, Home sets the least and End the most. Left and Right
+    // trade places on a slider laid out right to left (187-197). The
+    // slider takes each of these keys whether or not the value moves, so
+    // nothing past it sees one (CommandManager.cs 421-425, UIElement.cs
+    // 1934-1947). A key pressed with a modifier is not the slider's (173):
+    // the value stays, and the key goes on. SmallChange and LargeChange
+    // are the slider's data-small-change and data-large-change, 0.1 and 1
+    // where it carries none (RangeBase.cs 260-265, 271-274 and 298-301). A
+    // step that is a number snaps the value to ticks that far apart from
+    // the least, as a drag does, and a step of "any" does not snap, the
+    // ticks then 1 apart (TickFrequency, Slider.cs 486-489). A key that
+    // changes the value raises input and then change, as the browser does
+    // for its own keys.
+    var SLIDER_KEYS = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 2, PageDown: -2, Home: -3, End: 3 };
+
+    function sliderKey(e) {
+        if (!Object.prototype.hasOwnProperty.call(SLIDER_KEYS, e.key)) return;
+        e.preventDefault();
+        if (e.ctrlKey || e.altKey || e.shiftKey || e.metaKey) return;
+        e.stopPropagation();
+        var el = e.currentTarget, kind = SLIDER_KEYS[e.key];
+        if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && getComputedStyle(el).direction === "rtl") kind = -kind;
+        var min = parseFloat(el.min), max = parseFloat(el.max), v = parseFloat(inputValue.get.call(el)), to;
+        if (isNaN(min)) min = 0;
+        if (isNaN(max)) max = 100;
+        if (max < min) max = min;
+        if (kind === -3) to = min;
+        else if (kind === 3) to = max;
+        else {
+            var step = el.getAttribute("step"), snap = !(step && step.trim().toLowerCase() === "any");
+            var tick = parseFloat(step);
+            if (!(tick > 0)) tick = 1;
+            var d = kind === 1 || kind === -1 ? sliderChange(el, "data-small-change", 0.1)
+                : sliderChange(el, "data-large-change", 1);
+            to = moveToNextTick(v, min, max, snap, tick, kind < 0 ? -d : d);
+        }
+        if (to === v) return;
+        var was = inputValue.get.call(el);
+        el.value = String(Math.max(min, Math.min(max, to)));
+        if (inputValue.get.call(el) === was) return;
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+        el.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+
+    function sliderChange(el, name, def) {
+        var a = el.getAttribute(name), v = a == null ? NaN : parseFloat(a);
+        return isFinite(v) && v >= 0 ? v : def;
+    }
+
+    // DoubleUtil (wpf Shared/MS/Internal/DoubleUtil.cs 23, 41-49, 99-105
+    // and 144-147).
+    var DBL_EPSILON = 2.2204460492503131e-16;
+
+    function areClose(a, b) {
+        if (a === b) return true;
+        var eps = (Math.abs(a) + Math.abs(b) + 10) * DBL_EPSILON, delta = a - b;
+        return -eps < delta && eps > delta;
+    }
+
+    function greaterThanZero(v) { return v >= 10 * DBL_EPSILON; }
+
+    // Math.Round(double) (dotnet/runtime Math.cs 1307-1349): to the nearest
+    // whole number, a half to the even one.
+    function roundEven(a) {
+        var edge = 4503599627370496;
+        if (Math.abs(a) >= edge) return a;
+        var neg = a < 0 || (a === 0 && 1 / a < 0), t = neg ? -edge : edge;
+        var r = Math.abs((a + t) - t);
+        return neg ? -r : r;
+    }
+
+    // SnapToTick (Slider.cs 1143-1193) on a slider with no Ticks list.
+    function snapToTick(v, min, max, tick) {
+        var previous = min, next = max;
+        if (greaterThanZero(tick)) {
+            previous = min + roundEven((v - min) / tick) * tick;
+            next = Math.min(max, previous + tick);
+        }
+        var half = (previous + next) * 0.5;
+        return v > half || areClose(v, half) ? next : previous;
+    }
+
+    // MoveToNextTick (Slider.cs 1198-1261) on a slider with no Ticks list:
+    // where a move by direction lands, the value itself where it stays.
+    function moveToNextTick(v, min, max, snap, tick, direction) {
+        if (direction === 0) return v;
+        var up = direction > 0, next = Math.max(min, Math.min(max, v + direction));
+        if (snap) next = snapToTick(next, min, max, tick);
+        if (next === v && !(up && v === max) && !(!up && v === min) && greaterThanZero(tick)) {
+            next = min + (roundEven((v - min) / tick) + (up ? 1 : -1)) * tick;
+        }
+        return next;
+    }
 
     // ScrollViewer and DynamicScrollViewer: a box that scrolls, with
     // PadForge's bar over its right 14 in place of the browser's, which

@@ -10,6 +10,11 @@ A step is one of:
   save:PATH                (writes the last eval's whole result to PATH as JSON)
   shot:NAME                (saves OUTPREFIX-NAME.png)
   init:JAVASCRIPT          (runs in the page before its own scripts)
+  key:NAME                 (presses and lets go of a key as the keyboard does,
+                            to the element with the focus: ArrowUp, ArrowDown,
+                            ArrowLeft, ArrowRight, PageUp, PageDown, Home, End,
+                            Tab, Enter or Escape, after any of Shift+, Ctrl+,
+                            Alt+ and Meta+)
 
 An eval that returns a promise is waited for, 30 s at most unless
 --eval-timeout gives longer. WebGL draws with SwiftShader, in software,
@@ -31,6 +36,14 @@ import urllib.request
 import websocket
 
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+
+# A key's code and Windows key code, which Chromium needs to run its own
+# action for the key, and the modifier bits Input.dispatchKeyEvent takes.
+KEYS = {
+    "ArrowLeft": 37, "ArrowUp": 38, "ArrowRight": 39, "ArrowDown": 40, "PageUp": 33, "PageDown": 34,
+    "End": 35, "Home": 36, "Tab": 9, "Enter": 13, "Escape": 27,
+}
+MODIFIERS = {"Alt": 1, "Ctrl": 2, "Meta": 4, "Shift": 8}
 
 
 def main():
@@ -161,6 +174,19 @@ def main():
                 with open(arg, "w", encoding="utf-8") as f:
                     json.dump(last, f, ensure_ascii=False, indent=1)
                 print("saved", arg)
+            elif kind == "key":
+                parts = arg.split("+")
+                name, mods = parts[-1], 0
+                if name not in KEYS or any(m not in MODIFIERS for m in parts[:-1]):
+                    print("unknown key", arg)
+                    return 2
+                for m in parts[:-1]:
+                    mods |= MODIFIERS[m]
+                key = {"key": name, "code": name, "windowsVirtualKeyCode": KEYS[name],
+                       "nativeVirtualKeyCode": KEYS[name], "modifiers": mods}
+                pump(send("Input.dispatchKeyEvent", dict(key, type="rawKeyDown")))
+                pump(send("Input.dispatchKeyEvent", dict(key, type="keyUp")))
+                print("key", arg)
             elif kind == "shot":
                 r = pump(send("Page.captureScreenshot", {"format": "png"}))
                 path = f"{prefix}-{arg}.png"

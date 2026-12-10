@@ -338,12 +338,13 @@
     // ends, 280 at the most, giving way in a narrow row, every value on a
     // tenth unless the markup sets another tick. A slider bound to an int
     // member writes its value rounded as the binding converts it (int).
-    // o: { min, max, tick, tip, int }.
+    // o: { min, max, tick, small, large, tip, int }, small and large the
+    // SmallChange and LargeChange the markup sets.
     function dzSlider(src, obj, prop, words, o) {
         o = o || {};
         return uiSlider(src, obj, prop, {
             min: o.min == null ? 0 : o.min, max: o.max == null ? 100 : o.max,
-            tick: o.tick == null ? 0.1 : o.tick, snap: true, int: !!o.int,
+            tick: o.tick == null ? 0.1 : o.tick, snap: true, int: !!o.int, small: o.small, large: o.large,
             label: words, tip: o.tip, cls: "dz-slider"
         });
     }
@@ -385,11 +386,12 @@
 
     // A slider row (SettingRow MinHeight 44): the label, the slider, the
     // value typed in place, its unit and the row's reset. o: { label, tip,
-    // sliderTip, prop, min, max, tick, int, unit, format, reset, resetTip,
-    // setting, sub }: reset a command with resetTip its tooltip, or setting
-    // the name ResetSettingCommand takes.
+    // sliderTip, prop, min, max, tick, small, large, int, unit, format,
+    // reset, resetTip, setting, sub }: reset a command with resetTip its
+    // tooltip, or setting the name ResetSettingCommand takes.
     function sliderRow(src, obj, o) {
-        var slider = dzSlider(src, obj, o.prop, o.label, { min: o.min, max: o.max, tick: o.tick, tip: o.sliderTip, int: o.int });
+        var slider = dzSlider(src, obj, o.prop, o.label, { min: o.min, max: o.max, tick: o.tick, small: o.small,
+            large: o.large, tip: o.sliderTip, int: o.int });
         var edit = valueEdit(src, obj, o.prop, { int: !!o.int, format: o.format, label: o.label });
         var reset = o.setting ? settingReset(src, obj, "ResetSettingCommand", o.label, o.setting)
             : resetButton(src, obj, o.reset, o.resetTip);
@@ -779,9 +781,11 @@
         el("div", "card-description constant-force-words", RW.Pad_ConstantForce_Position, line);
         function two(v) { return fixedF(v, 2); }
         on.appendChild(sliderRow(src, pad, { label: RW.Pad_ConstantForce_X, prop: "ConstantForceX", min: -1, max: 1,
-            tick: 0.01, format: two, sub: true, reset: "ResetConstantForceXCommand", resetTip: RW.Pad_ResetConstantForceX }));
+            tick: 0.01, small: 0.01, large: 0.1, format: two, sub: true, reset: "ResetConstantForceXCommand",
+            resetTip: RW.Pad_ResetConstantForceX }));
         on.appendChild(sliderRow(src, pad, { label: RW.Pad_ConstantForce_Y, prop: "ConstantForceY", min: -1, max: 1,
-            tick: 0.01, format: two, sub: true, reset: "ResetConstantForceYCommand", resetTip: RW.Pad_ResetConstantForceY }));
+            tick: 0.01, small: 0.01, large: 0.1, format: two, sub: true, reset: "ResetConstantForceYCommand",
+            resetTip: RW.Pad_ResetConstantForceY }));
         col.appendChild(showWhile(src, pad, "ConstantForceEnabled", on));
         return col;
     }
@@ -1034,7 +1038,7 @@
                 ["Pad_TriggerRouting_Mode_Redirect", "Redirect"]]),
             reset: "Reset" + side + "TriggerRouteModeCommand", resetTip: RW.Pad_ResetTriggerRouteMode }));
         col.appendChild(sliderRow(src, pad, { label: RW.Pad_TriggerRouting_Scale, prop: p + "Scale", min: 0, max: 200,
-            int: true, unit: "%", reset: "Reset" + side + "TriggerRouteScaleCommand",
+            small: 1, large: 10, int: true, unit: "%", reset: "Reset" + side + "TriggerRouteScaleCommand",
             resetTip: RW.Pad_ResetTriggerRouteScale }));
 
         var grid = h("div", "picker-grid");
@@ -1247,10 +1251,10 @@
         var on = stack();
         function two(v) { return fixedF(v, 2); }
         on.appendChild(sliderRow(src, pad, { label: RW.Pad_ConstantTriggerForce_Left, prop: "ConstantTriggerForceLeft",
-            min: 0, max: 1, tick: 0.01, format: two, sub: true, reset: "ResetConstantTriggerLeftCommand",
+            min: 0, max: 1, tick: 0.01, small: 0.01, large: 0.1, format: two, sub: true, reset: "ResetConstantTriggerLeftCommand",
             resetTip: RW.Pad_ResetConstantTriggerLeft }));
         on.appendChild(sliderRow(src, pad, { label: RW.Pad_ConstantTriggerForce_Right, prop: "ConstantTriggerForceRight",
-            min: 0, max: 1, tick: 0.01, format: two, sub: true, reset: "ResetConstantTriggerRightCommand",
+            min: 0, max: 1, tick: 0.01, small: 0.01, large: 0.1, format: two, sub: true, reset: "ResetConstantTriggerRightCommand",
             resetTip: RW.Pad_ResetConstantTriggerRight }));
         col.appendChild(showWhile(src, pad, "ConstantTriggerForceEnabled", on));
         return col;

@@ -1366,12 +1366,13 @@
 
     // DzSlider and OffsetSlider (PadPage.xaml 5018-5028): the slider from 0
     // (or -100) to 100, 60 at the least, every value on a tenth unless the
-    // markup sets another tick. o: { min, max, tick, tip }.
+    // markup sets another tick. o: { min, max, tick, small, large, tip },
+    // small and large the SmallChange and LargeChange the markup sets.
     function dzSlider(src, obj, prop, label, o) {
         o = o || {};
         return uiSlider(src, obj, prop, {
             min: o.min == null ? 0 : o.min, max: o.max == null ? 100 : o.max,
-            tick: o.tick == null ? 0.1 : o.tick, snap: true,
+            tick: o.tick == null ? 0.1 : o.tick, snap: true, small: o.small, large: o.large,
             label: label, tip: o.tip, cls: "dz-slider"
         });
     }
@@ -1423,7 +1424,7 @@
         // mouse slot's mouse movement and scroll wheel.
         var speed = settingRow({ grow: true, minHeight: 44 }).add(
             rowLabel("dz-label dz-first-label", SW.Pad_Stick_Speed),
-            dzSlider(src, item, "Sensitivity", SW.Pad_Stick_Speed, { min: 0.1, max: 5 }),
+            dzSlider(src, item, "Sensitivity", SW.Pad_Stick_Speed, { min: 0.1, max: 5, small: 0.1, large: 0.5 }),
             valueEdit(src, item, "Sensitivity", { label: SW.Pad_Stick_Speed, format: function (v) { return fixed(v, 2); } }),
             unit(TIMES),
             resetButton(src, item, "ResetStickSensitivityCommand", format(SW.Pad_ResetSection_Format, [SW.Pad_Stick_Speed])));
@@ -1599,7 +1600,7 @@
             resetButton(src, item, "ResetMomentumCommand", SW.Pad_ResetTouchpadMouseMomentum))));
         var glideLabel = SW.Pad_Touchpad_MouseMomentumDecay, glideTip = SW.Pad_StickMomentumGlide_Tooltip;
         var glideSlider = dzSlider(src, item, "MomentumGlide", glideLabel,
-            { min: 0.8, max: 1, tick: 0.01, tip: glideTip });
+            { min: 0.8, max: 1, tick: 0.01, small: 0.01, large: 0.05, tip: glideTip });
         var glideEdit = valueEdit(src, item, "MomentumGlide", { label: glideLabel, format: function (v) { return fixed(v, 2); } });
         // No unit and no raw value: their room is kept (5624-5627).
         var keptUnit = unit("%");

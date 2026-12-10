@@ -577,10 +577,13 @@
     // lands on one, counted from its least. A value the person moves it to
     // goes to the box once a frame while it moves. The box's own value
     // shows again once no drag holds the thumb, and a moment after the
-    // last value went (settle). o: { min, max, tick, snap, label, tip, cls,
-    // int, convert, convertBack }. With int the member is a whole number,
-    // and the slider's value reaches it as WPF's binding converts a double
-    // to one: the nearest, a half going to the even neighbor (wpf
+    // last value went (settle). o: { min, max, tick, snap, small, large,
+    // label, tip, cls, int, convert, convertBack }. small and large are its
+    // SmallChange and LargeChange where the markup sets them, the steps of
+    // its keys (controls.js, the Slider's keys). With int the member is a
+    // whole number, and the slider's value reaches it as WPF's binding
+    // converts a double to one: the nearest, a half going to the even
+    // neighbor (wpf
     // DefaultValueConverter.cs 458-464, dotnet/runtime Convert.cs 263-264
     // and 1054-1077). convert and convertBack are the binding's converter
     // where it has one: the member stands on the track where convert puts
@@ -594,6 +597,8 @@
         input.min = String(o.min);
         input.max = String(o.max);
         input.step = o.snap ? String(o.tick == null ? 1 : o.tick) : "any";
+        if (o.small != null) input.setAttribute("data-small-change", String(o.small));
+        if (o.large != null) input.setAttribute("data-large-change", String(o.large));
         if (o.label) input.setAttribute("aria-label", o.label);
         if (o.tip) input.title = o.tip;
         var lastSent = null, holding = false;

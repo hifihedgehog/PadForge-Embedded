@@ -842,23 +842,20 @@
 
     // A parameter's row (15503-15514). Its Label comes first. The Slider
     // after it is 180 wide from the row's Min to its Max, snapped to whole
-    // steps, with SmallChange and LargeChange 1, which it carries as
-    // data-small-change and data-large-change for keys the shared Slider
-    // does not read yet. The box beside it, at FieldValueEdit's own margin,
-    // writes when it loses the focus. The reset runs the row's
-    // ResetValueCommand. The Slider and the box take the Label as their
-    // names, and the reset takes it as its SettingLabel. Value is an int
-    // the setter holds to Min through Max and writes into the step's
-    // values (TriggerEffectCatalog.cs 213-249). A change of language
-    // raises Label (MacroItem.cs 2952-2954).
+    // steps, and its keys move it by its SmallChange and LargeChange, both
+    // 1. The box beside it, at FieldValueEdit's own margin, writes when it
+    // loses the focus. The reset runs the row's ResetValueCommand. The
+    // Slider and the box take the Label as their names, and the reset
+    // takes it as its SettingLabel. Value is an int the setter holds to Min
+    // through Max and writes into the step's values
+    // (TriggerEffectCatalog.cs 213-249). A change of language raises Label
+    // (MacroItem.cs 2952-2954).
     function triggerRow(src, row) {
         var node = tag(line(), 15503);
         var name = node.appendChild(label(""));
         var slider = node.appendChild(tag(K.uiSlider(src, row, "Value", {
-            min: row.Min, max: row.Max, snap: true, tick: 1, int: true, cls: "macro-actions-slider"
+            min: row.Min, max: row.Max, snap: true, tick: 1, small: 1, large: 1, int: true, cls: "macro-actions-slider"
         }), 15505));
-        slider.setAttribute("data-small-change", "1");
-        slider.setAttribute("data-large-change", "1");
         var box = node.appendChild(tag(K.valueEdit(src, row, "Value", { int: true }), 15509));
         var reset = tag(K.settingReset(src, row, "ResetValueCommand", ""), 15511);
         node.appendChild(resetPart(reset));
@@ -1441,10 +1438,10 @@
         // (IsKeyColorHoldShown), Time while it runs for a time
         // (IsKeyColorTimed, MacroItem.cs 4775-4784) and Other Lights, each
         // picker 240 wide at the least. Time's Slider is 220 wide, 0 to 100
-        // on LogScaleConverter with 600000, with no ticks and no snap, its
-        // SmallChange 1 and its LargeChange 10, which ride along for the
-        // keys, and its box writes when it loses the focus. The setter holds
-        // the time to 1 through 600000 (4789-4797). Then, while Other
+        // on LogScaleConverter with 600000, with no ticks and no snap. Its
+        // keys move it by its SmallChange, 1, and its LargeChange, 10, and
+        // its box writes when it loses the focus. The setter holds the time
+        // to 1 through 600000 (4789-4797). Then, while Other
         // Lights is One Color (IsKeyRestColorShown), the other lights'
         // color, 202 in and 6 over the hint, its reset at its top beside
         // it. The resets put back no light, Steady, For a Set Time, 3000,
@@ -1481,12 +1478,10 @@
                 showWhile(src, a, "IsKeyColorTimed", time);
                 time.appendChild(label(SW.MacroAction_KeyColors_Duration));
                 var scale = logScale(600000);
-                var slider = time.appendChild(tag(K.uiSlider(src, a, "KeyColorMs", {
-                    min: 0, max: 100, cls: "macro-actions-wide-slider", label: SW.MacroAction_KeyColors_Duration,
-                    convert: scale.convert, convertBack: scale.convertBack
+                time.appendChild(tag(K.uiSlider(src, a, "KeyColorMs", {
+                    min: 0, max: 100, small: 1, large: 10, cls: "macro-actions-wide-slider",
+                    label: SW.MacroAction_KeyColors_Duration, convert: scale.convert, convertBack: scale.convertBack
                 }), 14832));
-                slider.setAttribute("data-small-change", "1");
-                slider.setAttribute("data-large-change", "10");
                 time.appendChild(tag(K.valueEdit(src, a, "KeyColorMs", {
                     int: true, label: SW.MacroAction_KeyColors_Duration
                 }), 14836));

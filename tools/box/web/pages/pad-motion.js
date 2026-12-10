@@ -570,12 +570,13 @@
     // DzSlider (PadPage.xaml 8745-8752): the kit's slider over the shared
     // one, 0 to 100 unless the markup sets its range, every value on a tick,
     // a tenth apart unless the markup sets another, 60 at the least
-    // (pad-motion.css). o: { min, max, tick, name, tip, int, percent }: int
-    // for a member that is an int, percent for a fraction the slider shows
-    // as a percent (FractionToPercentConverter).
+    // (pad-motion.css). o: { min, max, tick, small, large, name, tip, int,
+    // percent }: small and large the SmallChange and LargeChange the markup
+    // sets, int for a member that is an int, percent for a fraction the
+    // slider shows as a percent (FractionToPercentConverter).
     function dzSlider(src, obj, prop, o) {
         var s = { min: o.min == null ? 0 : o.min, max: o.max == null ? 100 : o.max, tick: o.tick == null ? 0.1 : o.tick,
-            snap: true, label: o.name, tip: o.tip, cls: "dz-slider", int: o.int };
+            snap: true, small: o.small, large: o.large, label: o.name, tip: o.tip, cls: "dz-slider", int: o.int };
         return o.percent ? percentSlider(src, obj, prop, s) : K.uiSlider(src, obj, prop, s);
     }
 
@@ -589,6 +590,8 @@
         input.min = String(o.min);
         input.max = String(o.max);
         input.step = String(o.tick);
+        if (o.small != null) input.setAttribute("data-small-change", String(o.small));
+        if (o.large != null) input.setAttribute("data-large-change", String(o.large));
         if (o.label) input.setAttribute("aria-label", o.label);
         if (o.tip) input.title = o.tip;
         var lastSent = null, holding = false;
@@ -738,15 +741,16 @@
     // the slider, the value typed in place, its unit and the reset. o: {
     // label, sub (DzSubLabel), labelTip, sliderTip, boxTip, sliderName and
     // boxName (AutomationProperties.Name, where the markup sets one), prop,
-    // min, max, tick, int, percent, format, unit, command, resetTip }.
+    // min, max, tick, small, large, int, percent, format, unit, command,
+    // resetTip }.
     function sliderRow(src, pad, obj, o) {
         var box = o.percent
             ? percentEdit(src, obj, o.prop, { name: o.boxName, tip: o.boxTip })
             : valueEdit(src, obj, o.prop, { int: o.int, format: o.format, label: o.boxName, tip: o.boxTip });
         return settingRow().add(
             rowLabel(o.sub ? "dz-sub-label" : "dz-label", o.label, o.labelTip),
-            dzSlider(src, obj, o.prop, { min: o.min, max: o.max, tick: o.tick, name: o.sliderName, tip: o.sliderTip, int: o.int,
-                percent: o.percent }),
+            dzSlider(src, obj, o.prop, { min: o.min, max: o.max, tick: o.tick, small: o.small, large: o.large,
+                name: o.sliderName, tip: o.sliderTip, int: o.int, percent: o.percent }),
             box,
             o.unit ? unit(o.unit) : null,
             resetButton(src, pad, o.command, o.resetTip));
@@ -1167,12 +1171,12 @@
         var col = stack();
         col.appendChild(sliderRow(src, pad, pad, {
             label: SW.Settings_GyroSensitivityH, labelTip: SW.Settings_GyroSensitivityH_Tooltip,
-            sliderTip: SW.Settings_GyroSensitivityH_Tooltip, prop: "GyroSensitivityH", min: 0.1, max: 10, tick: 0.05,
+            sliderTip: SW.Settings_GyroSensitivityH_Tooltip, prop: "GyroSensitivityH", min: 0.1, max: 10, tick: 0.05, small: 0.1, large: 1,
             format: f2, unit: TIMES, command: "ResetGyroSensitivityHCommand", resetTip: SW.Pad_ResetGyroSensitivityH
         }));
         col.appendChild(sliderRow(src, pad, pad, {
             label: SW.Settings_GyroSensitivityV, labelTip: SW.Settings_GyroSensitivityV_Tooltip,
-            sliderTip: SW.Settings_GyroSensitivityV_Tooltip, prop: "GyroSensitivityV", min: 0.1, max: 10, tick: 0.05,
+            sliderTip: SW.Settings_GyroSensitivityV_Tooltip, prop: "GyroSensitivityV", min: 0.1, max: 10, tick: 0.05, small: 0.1, large: 1,
             format: f2, unit: TIMES, command: "ResetGyroSensitivityVCommand", resetTip: SW.Pad_ResetGyroSensitivityV
         }));
         return col;
@@ -1253,7 +1257,7 @@
         });
         col.appendChild(sliderRow(src, pad, pad, {
             label: SW.Settings_GyroRealWorldCalibration, labelTip: SW.Settings_GyroRealWorldCalibration_Tooltip,
-            sliderTip: SW.Settings_GyroRealWorldCalibration_Tooltip, prop: "GyroRealWorldCalibration", min: 0, max: 2, tick: 0.01,
+            sliderTip: SW.Settings_GyroRealWorldCalibration_Tooltip, prop: "GyroRealWorldCalibration", min: 0, max: 2, tick: 0.01, small: 0.01, large: 0.1,
             format: f2, unit: TIMES, command: "ResetGyroRealWorldCalibrationCommand", resetTip: SW.Pad_ResetGyroRealWorldCalibration
         }));
         col.appendChild(turnRow(src, pad, SW.Settings_GyroSensitivityH, "GyroSensitivityH_DegPerTurn"));
@@ -1429,7 +1433,7 @@
         var col = fold.body;
         col.appendChild(sliderRow(src, pad, pad, {
             label: SW.Settings_GyroEasyAimThreshold, labelTip: SW.Settings_GyroEasyAimThreshold_Tooltip,
-            sliderTip: SW.Settings_GyroEasyAimThreshold_Tooltip, prop: "GyroEasyAimStickThreshold", min: 0, max: 100, tick: 1,
+            sliderTip: SW.Settings_GyroEasyAimThreshold_Tooltip, prop: "GyroEasyAimStickThreshold", min: 0, max: 100, tick: 1, small: 1, large: 10,
             format: f0, unit: "%", command: "ResetGyroEasyAimStickThresholdCommand", resetTip: SW.Pad_ResetGyroEasyAimThreshold
         }));
         col.appendChild(pickerRow(src, pad, SW.Settings_GyroEngageStickSide, SW.Settings_GyroEngageStickSide_Tooltip,
@@ -1490,17 +1494,17 @@
         ].forEach(function (r) {
             col.appendChild(sliderRow(src, pad, pad, {
                 label: SW[r[0]], labelTip: SW[r[0] + "_Tooltip"], sliderTip: SW[r[0] + "_Tooltip"], prop: r[1], min: 0, max: 30,
-                format: f1, unit: PER_SECOND, command: r[2], resetTip: SW[r[3]]
+                small: 0.5, large: 5, format: f1, unit: PER_SECOND, command: r[2], resetTip: SW[r[3]]
             }));
         });
         col.appendChild(sliderRow(src, pad, pad, {
             label: SW.Settings_GyroSmoothingWindow, labelTip: SW.Settings_GyroSmoothingWindow_Tooltip,
-            sliderTip: SW.Settings_GyroSmoothingWindow_Tooltip, prop: "GyroSmoothingWindowMs", min: 10, max: 200, tick: 1,
+            sliderTip: SW.Settings_GyroSmoothingWindow_Tooltip, prop: "GyroSmoothingWindowMs", min: 10, max: 200, tick: 1, small: 5, large: 20,
             format: f0, unit: SW.Common_Ms, command: "ResetGyroSmoothingWindowCommand", resetTip: SW.Pad_ResetGyroSmoothingWindow
         }));
         col.appendChild(sliderRow(src, pad, pad, {
             label: SW.Settings_GyroAcceleration, labelTip: SW.Settings_GyroAcceleration_Tooltip,
-            sliderTip: SW.Settings_GyroAcceleration_Tooltip, prop: "GyroAcceleration", min: 0, max: 5, tick: 0.05,
+            sliderTip: SW.Settings_GyroAcceleration_Tooltip, prop: "GyroAcceleration", min: 0, max: 5, tick: 0.05, small: 0.05, large: 0.5,
             format: f2, command: "ResetGyroAccelerationCommand", resetTip: SW.Pad_ResetGyroAcceleration
         }));
         col.appendChild(pickerRow(src, pad, SW.Settings_GyroOutputCurve, SW.Settings_GyroOutputCurve_Tooltip,
@@ -1589,7 +1593,7 @@
         onWhile(src, fold, pad, "GyroSimulation");
         fold.body.appendChild(sliderRow(src, pad, pad, {
             label: SW.Settings_GyroSimulationSmoothing, labelTip: SW.Settings_GyroSimulationSmoothing_Tooltip,
-            sliderTip: SW.Settings_GyroSimulationSmoothing_Tooltip, prop: "GyroSimulationSmoothingMs", min: 20, max: 250, tick: 1,
+            sliderTip: SW.Settings_GyroSimulationSmoothing_Tooltip, prop: "GyroSimulationSmoothingMs", min: 20, max: 250, tick: 1, small: 5, large: 20,
             format: f0, unit: SW.Common_Ms, command: "ResetGyroSimulationSmoothingCommand", resetTip: SW.Pad_ResetGyroSimulationSmoothing
         }));
         return fold;

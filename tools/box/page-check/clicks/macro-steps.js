@@ -1641,6 +1641,14 @@
         B.click(l.reset, what);
         await paramHolds(i, value, values, true, what);
     }
+    // A key pressed on a row's Slider, which the Slider takes from the
+    // browser (web/controls/controls.js, the Slider's keys), then the
+    // row's write as paramHolds reads it.
+    async function rowKey(i, key, value, values) {
+        var l = paramLines()[i], what = l.row.Label + "'s Slider (15505)";
+        if (!await B.press(l.slider, key, what)) throw new Error(what + " left " + key + " to the browser");
+        await paramHolds(i, value, values, true, key + " was pressed on " + what);
+    }
 
     // The messages the page's own connection got for the step since heard
     // began (B.tap). Each change of effect brings the step's kind
@@ -1720,6 +1728,17 @@
         await rowType(1, "12", 8, "7,8");
         await rowReset(0, 3, "3,8");
         await rowReset(1, 6, "3,6");
+        // The first row's Slider by its keys, with SmallChange and
+        // LargeChange 1 (PadPage.xaml 15505-15506, Slider.cs 127-155):
+        // Right and Page Up raise it a step each, End takes it to its most,
+        // Down lowers it a step and Home takes it to its least. The encoder
+        // takes each value (GameModProtocol.cs 376-378).
+        await rowKey(0, "ArrowRight", 4, "4,6");
+        await rowKey(0, "PageUp", 5, "5,6");
+        await rowKey(0, "End", 9, "9,6");
+        await rowKey(0, "ArrowDown", 8, "8,6");
+        await rowKey(0, "Home", 0, "0,6");
+        await rowReset(0, 3, "3,6");
 
         await effectChange(pickEffect(16), 16, "3,6,8", weapon + " was picked", heard);
         var wp = labels();
@@ -1762,7 +1781,8 @@
                 + "'s \"7,6\" back to \"3,6\" with its rows kept, each read on a fresh connection, and the picker shows " + feedback
         });
         out.records.push({
-            line: 15505, check: fb[0] + " 3 to 7 as its Slider moved to 7, the values \"3,6\" to \"7,6\", and " + weapon + "'s " + wp[0] + " 3 to 7, values the encoder refuses with "
+            line: 15505, check: fb[0] + " 3 to 7 as its Slider moved to 7, the values \"3,6\" to \"7,6\", then 3 to 4, 5, 9, 8 and 0 as ArrowRight, PageUp, End, ArrowDown"
+                + " and Home were pressed on the Slider, which took each key from the browser, and " + weapon + "'s " + wp[0] + " 3 to 7, values the encoder refuses with "
                 + wp[1] + " at 6, each read on a fresh connection with the box showing it"
         });
         out.records.push({ line: 15509, check: fb[1] + " 6 to 8 typed as \"12\", the values \"7,6\" to \"7,8\", read on a fresh connection, and the Slider stands at 8" });

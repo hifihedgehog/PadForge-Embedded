@@ -189,6 +189,28 @@
         await sleep(0);
     }
 
+    // Presses a key on a control and lets it go: the control takes the
+    // focus, as a click or Tab gives it, then gets keydown and keyup. The
+    // keys are those cdp.py's key step presses, each named as its code. A
+    // key a script raises does not run the browser's own action for it,
+    // such as a range input's own step, so what the key does here is what
+    // the page's handlers do (web/controls/controls.js, the Slider's keys).
+    // Gives back whether a handler took the key from the browser
+    // (preventDefault on keydown).
+    var PRESSED = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End", "Tab", "Enter", "Escape"];
+    async function press(el, key, what) {
+        if (PRESSED.indexOf(key) < 0) throw new Error("the kit presses no key named " + key);
+        reachable(el, what);
+        el.focus();
+        if (document.activeElement !== el) throw new Error(what + " did not take the focus");
+        var o = { key: key, code: key, bubbles: true, cancelable: true, composed: true };
+        var down = new KeyboardEvent("keydown", o);
+        el.dispatchEvent(down);
+        el.dispatchEvent(new KeyboardEvent("keyup", o));
+        await sleep(0);
+        return down.defaultPrevented;
+    }
+
     // Drags across a part with the left button, as the browser reports a
     // mouse drag: pointerdown at the first point, pointermove at each point
     // after it with the button held, and pointerup at the last. Each point
@@ -333,7 +355,7 @@
 
     global.BoxClick = {
         sleep: sleep, deadline: deadline, step: step, waitFor: waitFor, reachable: reachable, click: click,
-        leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, drag: drag, comboPick: comboPick,
+        leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, press: press, drag: drag, comboPick: comboPick,
         editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, fresh: fresh, listen: listen, tap: tap, asks: asks, result: result
     };
 })(window);
