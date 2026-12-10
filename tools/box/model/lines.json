@@ -2563,6 +2563,10 @@
         "last": 1
       },
       {
+        "first": 5,
+        "last": 5
+      },
+      {
         "first": 12,
         "last": 13
       },
@@ -2575,10 +2579,10 @@
         "last": 22
       },
       {
-        "text": "    /// <summary>The steps of PadForge's MainWindow behind the Profiles\n    /// page's card commands, by MainWindow's own lines, for the page's\n    /// calls (PageRoot.Profiles.cs). The fields carry MainWindow's names\n    /// and hold the services MainWindowServices made, so the lines compile\n    /// unchanged. A handler that opens the profile dialog runs in two\n    /// parts: its lines up to ShowDialog open the dialog the page shows,\n    /// and its lines after ShowDialog run when the page's Save closes the\n    /// dialog (Profiles.cs). Delete and Save Current Setup Here run after\n    /// the page's confirm.</summary>\n    internal sealed partial class MainWindowProfiles\n    {\n        private readonly MainViewModel _viewModel;\n        private readonly SettingsService _settingsService;\n        private readonly InputService _inputService;\n\n        /// <summary>The dialog open now, and in Edit the card it edits:\n        /// the handlers' locals of those names (7037, 7060, 7488 and 7494),\n        /// kept as the dialog opens for the lines after ShowDialog.</summary>\n        private Views.ProfileDialog dialog;\n        private ViewModels.ProfileListItem selected;\n\n        /// <summary>MainWindow's Profiles page (MainWindow.Services.cs).</summary>\n        private readonly Views.ProfilesPage ProfilesPageView;\n\n        internal MainWindowProfiles(BoxModel.BoxCore core)\n        {\n            _viewModel = core.ViewModel;\n            _settingsService = core.Settings;\n            _inputService = core.Input;\n            ProfilesPageView = core.ProfilesPageView;\n        }\n\n        /// <summary>MainWindow's starter line for the Profiles page\n        /// (MainWindow.xaml.cs 409-412), set once.</summary>\n        internal void WirePage()\n        {"
+        "text": "    /// <summary>The steps of PadForge's MainWindow behind the Profiles\n    /// page's card commands, by MainWindow's own lines, for the page's\n    /// calls (PageRoot.Profiles.cs). The fields carry MainWindow's names\n    /// and hold the services MainWindowServices made, so the lines compile\n    /// unchanged. A handler that opens the profile dialog runs in two\n    /// parts: its lines up to ShowDialog open the dialog the page shows,\n    /// and its lines after ShowDialog run when the page's Save closes the\n    /// dialog (Profiles.cs). Delete and Save Current Setup Here run after\n    /// the page's confirm.</summary>\n    internal sealed partial class MainWindowProfiles\n    {\n        private readonly MainViewModel _viewModel;\n        private readonly SettingsService _settingsService;\n        private readonly InputService _inputService;\n\n        /// <summary>The dialog open now, and in Edit the card it edits:\n        /// the handlers' locals of those names (7037, 7060, 7488 and 7494),\n        /// kept as the dialog opens for the lines after ShowDialog.</summary>\n        private Views.ProfileDialog dialog;\n        private ViewModels.ProfileListItem selected;\n\n        /// <summary>MainWindow itself, where its lines pass this as the\n        /// window that owns a dialog (7270 and 7292): the box's one\n        /// MainWindow, Application.Current.MainWindow (BoundaryScreens.cs).</summary>\n        public static implicit operator Window(MainWindowProfiles _) => Application.Current.MainWindow;\n\n        /// <summary>MainWindow's Profiles page (MainWindow.Services.cs).</summary>\n        private readonly Views.ProfilesPage ProfilesPageView;\n\n        internal MainWindowProfiles(BoxModel.BoxCore core)\n        {\n            _viewModel = core.ViewModel;\n            _settingsService = core.Settings;\n            _inputService = core.Input;\n            ProfilesPageView = core.ProfilesPageView;\n        }\n\n        /// <summary>MainWindow's drop and starter lines for the Profiles\n        /// page (MainWindow.xaml.cs 406-412), set once.</summary>\n        internal void WirePage()\n        {"
       },
       {
-        "first": 409,
+        "first": 406,
         "last": 412
       },
       {
@@ -2676,6 +2680,48 @@
         "text": ""
       },
       {
+        "first": 7232,
+        "last": 7235
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 7265,
+        "last": 7270
+      },
+      {
+        "text": "            ShowResult(result);\n        }\n\n        /// <summary>The drop's lines after ImportProfileFile (7271-7274),\n        /// which also run when the page's Import or Cancel closes Import\n        /// Profile.</summary>\n        private void ShowResult(Views.ProfileFileResult result)\n        {"
+      },
+      {
+        "first": 7271,
+        "last": 7275
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 7277,
+        "last": 7298
+      },
+      {
+        "text": "                // 7299: ShowDialog. The page shows the dialog, and the\n                // lines after it run on the page's Import or Cancel, with\n                // the drop's lines after the import. Until then the drop\n                // has nothing to report, as after a canceled dialog (7301).\n                OpenImport(dlg, () => ShowResult(AfterShowDialog()));\n                return new Views.ProfileFileResult(null, null);\n\n                Views.ProfileFileResult AfterShowDialog()\n                {"
+      },
+      {
+        "first": 7300,
+        "last": 7303
+      },
+      {
+        "text": "                }"
+      },
+      {
+        "first": 7304,
+        "last": 7326
+      },
+      {
+        "text": ""
+      },
+      {
         "first": 7329,
         "last": 7340
       },
@@ -2724,6 +2770,7 @@
     ],
     "check": {
       "1": "using System;",
+      "5": "using System.Windows;",
       "12": "using PadForge.Common;",
       "13": "using PadForge.Common.Input;",
       "16": "using PadForge.Resources.Strings;",
@@ -2731,6 +2778,8 @@
       "18": "using PadForge.ViewModels;",
       "21": "namespace PadForge",
       "22": "{",
+      "406": "// Drop-zone import (#175): dropped profile files run the same",
+      "408": "ProfilesPageView.ImportProfileFile = ImportProfileFromFile;",
       "409": "// A starter's tile on the page adds its profile as Get",
       "411": "ProfilesPageView.AddStarter = info => _viewModel.StatusText = string.Format(",
       "412": "Strings.Instance.Status_StarterImported_Format, AddWorkshopProfile(info.Build(), false));",
@@ -2790,6 +2839,23 @@
       "7197": "if (dlg.ShowDialog() != true) return;",
       "7217": "PadForge.Common.ProfileTransfer.Export(profile, dlg.FileName);",
       "7230": "}",
+      "7235": "private bool SwitchingByGame() =>",
+      "7265": "/// <summary>The Profiles page's drop (#175): one file read and",
+      "7268": "private void ImportProfileFromFile(string filePath)",
+      "7270": "var result = ImportProfileFile(filePath, this);",
+      "7271": "if (!string.IsNullOrEmpty(result.Problem))",
+      "7274": "_viewModel.StatusText = result.StatusText;",
+      "7277": "/// <summary>Reads one profile file and registers it (#561, #574). A",
+      "7284": "internal Views.ProfileFileResult ImportProfileFile(string filePath, Window owner)",
+      "7288": "var result = PadForge.Common.ConfigImport.ForeignConfigImporter.Translate(filePath);",
+      "7292": "var dlg = new Views.ImportConfigDialog(filePath, result) { Owner = owner ?? this };",
+      "7298": "() => Services.Automation.AssistantScan.ImportLines(result.Profile, SwitchingByGame()",
+      "7299": "dlg.ShowDialog();",
+      "7300": "return dlg.ImportedProfileName == null",
+      "7303": "dlg.ImportedProfileName, result.Report.CleanCount",
+      "7306": "var profile = PadForge.Common.ProfileTransfer.Import(filePath, out var packages);",
+      "7325": "Status_ProfileImported_Format, profile.Name, packages.Count",
+      "7326": "}",
       "7329": "private void OnClearWorkshopCache(object sender, EventArgs e)",
       "7333": "new PadForge.SteamWorkshop.Cache.SteamWorkshopCache().Clear();",
       "7340": "}",
@@ -2837,7 +2903,7 @@
         "last": 16
       },
       {
-        "text": "        // The Profiles page's starter tiles and shortcut lines, for the\n        // page's calls (Profiles.cs, PageRoot.Profiles.cs). MainWindow\n        // sets AddStarter, InputService and OnShortcutsChanged\n        // (MainWindow.xaml.cs 399-400 in MainWindow.Services.cs, and\n        // 409-412 in MainWindow.Profiles.cs). The rest of 17-226 is the\n        // page's own: the XAML, External Control's button, the cards'\n        // clicks and menus, and a dropped profile file.\n\n        // The control ShowStarters fills, by its name in\n        // ProfilesPage.xaml (550).\n        internal readonly ItemsControl StarterTiles = new();\n\n        // 17-42, the constructor, of which the box keeps the starters'\n        // lines: the tiles are made with the page (34), and made again\n        // at a change of language, to which Loaded subscribes (38). The\n        // box's page is made once and never unloaded.\n        public ProfilesPage()\n        {"
+        "text": "        // The Profiles page's starter tiles and shortcut lines, for the\n        // page's calls (Profiles.cs, PageRoot.Profiles.cs). MainWindow\n        // sets ImportProfileFile, AddStarter, InputService and\n        // OnShortcutsChanged (MainWindow.xaml.cs 399-400 in\n        // MainWindow.Services.cs, and 406-412 in MainWindow.Profiles.cs).\n        // The rest of 17-226 is the page's own: the XAML, External\n        // Control's button, the cards' clicks and menus, and the drag\n        // events of WPF and the shell (180-213).\n\n        // The control ShowStarters fills, by its name in\n        // ProfilesPage.xaml (550).\n        internal readonly ItemsControl StarterTiles = new();\n\n        // 17-42, the constructor, of which the box keeps the starters'\n        // lines: the tiles are made with the page (34), and made again\n        // at a change of language, to which Loaded subscribes (38). The\n        // box's page is made once and never unloaded.\n        public ProfilesPage()\n        {"
       },
       {
         "first": 34,
@@ -2853,6 +2919,20 @@
       {
         "first": 64,
         "last": 103
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 168,
+        "last": 178
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 215,
+        "last": 225
       },
       {
         "text": ""
@@ -2884,6 +2964,12 @@
       "86": "=> StarterTiles.ItemsSource = StarterProfileCatalog.All.Take(StarterTileCount).ToArray();",
       "95": "private void StarterTile_Click(object sender, RoutedEventArgs e)",
       "103": "}",
+      "170": "internal Action<string> ImportProfileFile { get; set; }",
+      "175": "internal static bool IsImportableFile(string file)",
+      "178": "ForeignConfigImporter.HandlesFile(file));",
+      "218": "private void ImportDroppedFiles(string[] files)",
+      "223": "ImportProfileFile?.Invoke(file);",
+      "225": "}",
       "228": "//  Profile shortcuts",
       "232": "internal InputService InputService { get; set; }",
       "235": "internal Action OnShortcutsChanged { get; set; }",
@@ -2897,6 +2983,75 @@
       "498": "private void CancelRecording()",
       "516": "    }",
       "517": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "GetProfilesDialog.Result.cs",
+    "source": "PadForge.App/Views/GetProfilesDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 10,
+        "last": 15
+      },
+      {
+        "text": "}"
+      }
+    ],
+    "check": {
+      "10": "namespace PadForge.Views",
+      "11": "{",
+      "15": "internal readonly record struct ProfileFileResult(string StatusText, string Problem);"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "ImportConfigDialog.Values.cs",
+    "source": "PadForge.App/Views/ImportConfigDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 43
+      },
+      {
+        "text": "    public partial class ImportConfigDialog : Window"
+      },
+      {
+        "first": 45,
+        "last": 45
+      },
+      {
+        "text": "        // 44: DialogWindow is PadForge's window look, which the page\n        // draws. The controls these lines read and set, by their names\n        // in ImportConfigDialog.xaml: the source line (18), Cancel and\n        // Import (23 and 25), the body (31), the three count tiles\n        // (42-59), the two lists and their blocks (67-95) and the note\n        // (120). The page reads them through Profiles.cs.\n        internal readonly TextBlock SourceText = new();\n        internal readonly Button CancelButton = new();\n        internal readonly Button ImportButton = new();\n        internal readonly StackPanel BodyPanel = new();\n        internal readonly Border StatCleanTile = new(), StatPartialTile = new(), StatSkippedTile = new();\n        internal readonly TextBlock StatCleanNum = new(), StatCleanLabel = new();\n        internal readonly TextBlock StatPartialNum = new(), StatPartialLabel = new();\n        internal readonly TextBlock StatSkippedNum = new(), StatSkippedLabel = new();\n        internal readonly StackPanel NeedsLookBlock = new(), CleanBlock = new();\n        internal readonly ItemsControl NeedsLookList = new(), CleanList = new();\n        internal readonly TextBlock NoteText = new();\n"
+      },
+      {
+        "first": 46,
+        "last": 56
+      },
+      {
+        "text": "            // 57: the window's XAML, whose named parts are the fields above."
+      },
+      {
+        "first": 58,
+        "last": 198
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "14": "using PadForge.SteamWorkshop.Translation;",
+      "16": "namespace PadForge.Views",
+      "19": "public sealed class ImportReportRow",
+      "44": "public partial class ImportConfigDialog : DialogWindow",
+      "45": "{",
+      "46": "private readonly ForeignImportResult _result;",
+      "55": "public ImportConfigDialog(string path, ForeignImportResult result)",
+      "57": "InitializeComponent();",
+      "111": "Loaded += (_, _) =>",
+      "117": "private static void SetTile(Border tile, TextBlock number, TextBlock label, int count, bool problem)",
+      "187": "private void Import_Click(object sender, RoutedEventArgs e)",
+      "197": "    }",
+      "198": "}"
     },
     "prefix": "",
     "suffix": ""

@@ -6,12 +6,18 @@
 // the call's lines the written file is offered to the page that asked,
 // which fetches it once by its token (PageServer.cs). Outside such a call
 // ShowDialog answers as Cancel, as it always has on the box.
+//
+// Files a page hands the box take the other way: a dropped profile file,
+// which the page uploads and names by its token in the call that imports
+// it (PageRoot.Profiles.cs).
 using System;
 using System.Collections.Concurrent;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace BoxModel;
 
@@ -34,6 +40,8 @@ public static class Transfers
         if (Directory.Exists(s_root)) Directory.Delete(s_root, recursive: true);
         Directory.CreateDirectory(s_root);
         s_offers.Clear();
+        s_uploads.Clear();
+        Interlocked.Exchange(ref s_inFlight, 0);
     }
 
     /// <summary>A save a page asked for, armed for one call on the thread
@@ -107,6 +115,118 @@ public static class Transfers
         return true;
     }
 
+    /// <summary>The most one upload may hold: ProfileTransfer's cap on one
+    /// bundled package (ProfileTransfer.cs 484), the most PadForge writes
+    /// from one import. The number is the box's own, since PadForge reads a
+    /// file already on its disk. Another tool's config passes it, so
+    /// PadForge's own 16 MiB refusal (ForeignConfigReader.cs 31) reaches the
+    /// page.</summary>
+    public const long MaxUpload = 512L * 1024 * 1024;
+
+    /// <summary>The most the uploads not yet imported may hold
+    /// together.</summary>
+    const long MaxPending = 2 * MaxUpload;
+
+    sealed record Uploaded(string Path, DateTime At, long Bytes);
+    static readonly ConcurrentDictionary<string, Uploaded> s_uploads = new(StringComparer.Ordinal);
+    static long s_inFlight;
+
+    /// <summary>Why the box refused an upload.</summary>
+    public enum Refusal { None, Name, Type, Size, Full }
+
+    /// <summary>Writes a page's file into a folder of its own, under the
+    /// file's own name, since PadForge names an import from it
+    /// (Ds4WindowsTranslator.cs 67, DsxTranslator.cs 85, RewasdTranslator.cs
+    /// 249-254, ImportConfigDialog.xaml.cs 61). The name keeps its last
+    /// segment over either separator, without control characters, and must
+    /// pass <paramref name="takes"/> and fit one Linux file name.</summary>
+    public static async Task<(string Token, Refusal Why)> Receive(string name, Func<string, bool> takes, Stream body, long declared, CancellationToken ct)
+    {
+        Prune();
+        string leaf = Leaf(name);
+        if (leaf == null || s_root == null) return (null, Refusal.Name);
+        if (!takes(leaf)) return (null, Refusal.Type);
+        if (declared > MaxUpload) return (null, Refusal.Size);
+        if (Pending() + Math.Max(declared, 0) > MaxPending) return (null, Refusal.Full);
+        string token = Token();
+        string dir = System.IO.Path.Combine(s_root, token);
+        Directory.CreateDirectory(dir);
+        string path = System.IO.Path.Combine(dir, leaf);
+        long total = 0;
+        var why = Refusal.None;
+        try
+        {
+            using var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
+            var buffer = new byte[81920];
+            int n;
+            while ((n = await body.ReadAsync(buffer, ct)) > 0)
+            {
+                total += n;
+                Interlocked.Add(ref s_inFlight, n);
+                if (total > MaxUpload) { why = Refusal.Size; break; }
+                if (Pending() > MaxPending) { why = Refusal.Full; break; }
+                await file.WriteAsync(buffer.AsMemory(0, n), ct);
+            }
+        }
+        catch
+        {
+            Interlocked.Add(ref s_inFlight, -total);
+            Remove(path);
+            throw;
+        }
+        Interlocked.Add(ref s_inFlight, -total);
+        if (why != Refusal.None)
+        {
+            Remove(path);
+            return (null, why);
+        }
+        s_uploads[token] = new Uploaded(path, DateTime.UtcNow, total);
+        return (token, Refusal.None);
+    }
+
+    /// <summary>Takes an upload once, in the call that imports it. A token
+    /// the box did not give, has taken, or gave more than ten minutes ago
+    /// finds nothing.</summary>
+    public static bool TakeUpload(string token, out string path)
+    {
+        path = null;
+        Prune();
+        if (token == null || !s_uploads.TryRemove(token, out var u)) return false;
+        if (!File.Exists(u.Path)) { Remove(u.Path); return false; }
+        path = u.Path;
+        return true;
+    }
+
+    static long Pending()
+    {
+        long sum = Interlocked.Read(ref s_inFlight);
+        foreach (var kv in s_uploads) sum += kv.Value.Bytes;
+        return sum;
+    }
+
+    static readonly UTF8Encoding s_strict = new(false, true);
+
+    /// <summary>An upload's file name, or null when none fits: one Linux
+    /// file name of at most 255 bytes, in text the settings file can hold,
+    /// since the profile may carry it (XmlConvert's rule).</summary>
+    static string Leaf(string name)
+    {
+        if (name == null) return null;
+        int cut = Math.Max(name.LastIndexOf('/'), name.LastIndexOf('\\'));
+        var sb = new StringBuilder(name.Length);
+        foreach (char c in name.AsSpan(cut + 1))
+            if (!char.IsControl(c)) sb.Append(c);
+        string leaf = sb.ToString().Trim();
+        if (leaf.Length == 0 || leaf == "." || leaf == "..") return null;
+        try
+        {
+            if (s_strict.GetByteCount(leaf) > 255) return null;
+            System.Xml.XmlConvert.VerifyXmlChars(leaf);
+        }
+        catch (Exception e) when (e is ArgumentException or System.Xml.XmlException) { return null; }
+        return leaf;
+    }
+
     /// <summary>Deletes a served or dropped file and its folder.</summary>
     public static void Remove(string path)
     {
@@ -125,6 +245,8 @@ public static class Transfers
         var old = DateTime.UtcNow - Keep;
         foreach (var kv in s_offers)
             if (kv.Value.At < old && s_offers.TryRemove(kv.Key, out var o)) Remove(o.Path);
+        foreach (var kv in s_uploads)
+            if (kv.Value.At < old && s_uploads.TryRemove(kv.Key, out var u)) Remove(u.Path);
     }
 
     static string Token() => Convert.ToHexString(RandomNumberGenerator.GetBytes(16)).ToLowerInvariant();

@@ -39,6 +39,17 @@ public sealed partial class PageRoot
             "Title", "Subtitle", "NameBoxText", "ExecutablePaths", "PollingRateBoxItems",
             "PollingRateBoxSelectedIndex", "PollingCustomBoxText", "CustomPollingHz", "ProfileMoreIsExpanded",
         };
+        // Import Profile for another tool's config: what its controls hold
+        // (Profiles.cs), its runs' text and size, and none of the window's
+        // own members. ImportReportRow's members all go.
+        gw.Only[typeof(ImportConfigDialog)] = new[]
+        {
+            "SourceTextInlines", "StatCleanNumText", "StatCleanNumForeground", "StatPartialNumText",
+            "StatPartialNumForeground", "StatSkippedNumText", "StatSkippedNumForeground", "NoteTextText",
+            "NoteTextVisible", "BodyPanelMarginBottom", "ImportButtonIsEnabled", "NeedsLookListItems",
+            "NeedsLookBlockVisible", "CleanListItems", "CleanBlockVisible",
+        };
+        gw.Only[typeof(System.Windows.Documents.Run)] = new[] { "Text", "FontSize" };
         // Save, and Enter in the dialog, since Save is IsDefault
         // (ProfileDialog.xaml 26-29). arg: { "NameBoxText": text,
         // "ExecutablePaths": [ text ], "PollingRateBoxSelectedIndex": n,
@@ -98,6 +109,19 @@ public sealed partial class PageRoot
                 }
             }
         });
+        // A file dropped on the Profiles page, which the page posted first
+        // (PageServer.cs). arg: { "token": text }. PadForge's drop lines
+        // run on it (ProfilesPage.xaml.cs 218-225 and MainWindow.xaml.cs
+        // 7268-7326). A file the box did not take, or a token it does not
+        // hold, does nothing.
+        Add(gw, typeof(ProfilesPage), "ImportDroppedFiles", (_, a, _) =>
+        {
+            if (Transfers.TakeUpload(StringOf(a, "token"), out string path)) _profiles.Drop(path);
+        });
+        // Import Profile's Import (ImportConfigDialog.xaml 25-27). No arg.
+        Add(gw, typeof(ImportConfigDialog), "Import_Click", (o, _, _) => _profiles.Import((ImportConfigDialog)o));
+        // Its Cancel, and Escape (ImportConfigDialog.xaml 23). No arg.
+        Add(gw, typeof(ImportConfigDialog), "Cancel", (o, _, _) => _profiles.CancelImport((ImportConfigDialog)o));
         // A starter tile's click, on the starter (ProfilesPage.xaml.cs
         // 95-103). No arg.
         Add(gw, typeof(PadForge.Services.StarterProfileInfo), "StarterTile_Click",
