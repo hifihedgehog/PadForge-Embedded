@@ -405,6 +405,13 @@
     cursor: pointer;
 }
 .ui-combo-item.highlight { background: var(--ComboBoxItemBackgroundSelected); }
+/* A disabled item (wpfui 4.3.0 ComboBox.xaml 139-141): the item's
+   foreground turns ComboBoxForegroundDisabled, under the picked item's
+   color, which the template sets on its ContentPresenter (135-138). The
+   pointer shows the arrow, since it is over an enabled element only
+   (wpf MouseDevice.cs 220-223). */
+.ui-combo-item[aria-disabled] { cursor: default; }
+.ui-combo-item[aria-disabled]:not(.selected) { color: var(--ComboBoxForegroundDisabled); }
 /* A group's head, InputGroupHead (PadPage.xaml 812-818): its name at 12 and
    SemiBold in the secondary text, cut short with an ellipsis, on the subtle
    secondary fill, 6 by 3 around it, across the list. WPF's GroupItem puts

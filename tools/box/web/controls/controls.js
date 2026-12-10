@@ -235,6 +235,27 @@
     // (wpf ComboBox.cs 204-264), and a list that is open when the page
     // refreshes the select after changing its options is made again from
     // them (refresh).
+    //
+    // select.boxItemView is the markup's ItemTemplate: a function the page
+    // sets before the upgrade, given an option and its index, that returns
+    // the node the option shows. The open list shows each option through
+    // it, and the closed box shows the pick through it, as WPF shows the
+    // SelectionBoxItem through the ItemTemplate (wpf ComboBox.cs 847-946).
+    // The option's words stay its name for a screen reader, its tooltip
+    // and what type-ahead reads (TextSearch.TextPath), and its class names
+    // go to its item, as an ItemContainerStyle styles the item's container.
+    //
+    // A disabled option is a ComboBoxItem whose IsEnabled is false. The
+    // keys step over it: Up, Down, Left, Right, Home and End on the closed
+    // box walk to the next enabled option that way and pick nothing where
+    // none is left (SelectItemHelper and IsSelectableHelper, wpf
+    // ComboBox.cs 1504-1567). In the open list the highlight is the keyboard
+    // focus, which only an enabled container takes: by line, by page and at
+    // the ends (ItemsControl.cs 2106-2108, 2457-2500 and 2560-2582). The
+    // pointer is over an enabled element only (MouseDevice.cs 220-223), so
+    // a disabled item takes no MouseEnter highlight (ComboBoxItem.cs
+    // 121-129) and no click, and shows the arrow. WPF-UI draws it in
+    // ComboBoxForegroundDisabled (wpfui 4.3.0 ComboBox.xaml 139-141).
     var openCombo = null;
 
     kinds.ComboBox = function (select) {
@@ -261,6 +282,10 @@
         function refresh() {
             var o = select.options[select.selectedIndex];
             text.textContent = o ? o.textContent : (select.getAttribute("data-placeholder") || "");
+            if (o && select.boxItemView) {
+                text.textContent = "";
+                text.appendChild(select.boxItemView(o, select.selectedIndex));
+            }
             text.classList.toggle("placeholder", !o);
             box.disabled = select.disabled;
             box.title = select.hasAttribute("data-tip") ? select.getAttribute("data-tip") : (o ? o.textContent : "");
@@ -327,6 +352,21 @@
             if (changed) select.dispatchEvent(new Event("change", { bubbles: true }));
         }
 
+        // The first enabled option from index on, walking by step (1 or
+        // -1), or -1 where none is left that way (SelectItemHelper).
+        function usable(index, step) {
+            for (var i = index; i >= 0 && i < select.options.length; i += step)
+                if (!select.options[i].disabled) return i;
+            return -1;
+        }
+
+        // The enabled option nearest a target the page keys aim at, past it
+        // in the keys' direction first, then before it.
+        function usableNear(index, step) {
+            var at = usable(index, step);
+            return at >= 0 ? at : usable(index, -step);
+        }
+
         function highlight(index) {
             if (!items.length) return;
             index = Math.max(0, Math.min(items.length - 1, index));
@@ -369,7 +409,7 @@
             makeItems();
             list.addEventListener("mousemove", function (e) {
                 var it = e.target.closest(".ui-combo-item");
-                if (it) highlight(+it.dataset.index);
+                if (it && !it.getAttribute("aria-disabled")) highlight(+it.dataset.index);
             });
             list.addEventListener("mousedown", function (e) { e.preventDefault(); });
             list.addEventListener("click", function (e) {
@@ -417,7 +457,13 @@
                         list.appendChild(into);
                     }
                 }
-                var item = h("div", "ui-combo-item", o.textContent);
+                var view = select.boxItemView;
+                var item = h("div", "ui-combo-item", view ? null : o.textContent);
+                if (view) {
+                    item.appendChild(view(o, i));
+                    if (o.textContent) item.setAttribute("aria-label", o.textContent);
+                    for (var c = 0; c < o.classList.length; c++) item.classList.add(o.classList[c]);
+                }
                 item.setAttribute("role", "option");
                 item.dataset.index = i;
                 if (i === select.selectedIndex) {
@@ -432,10 +478,17 @@
         }
 
         // The picked item highlighted and scrolled to the list's middle, or
-        // the first item where none is picked.
+        // the first item where none is picked. A disabled pick takes no
+        // highlight and is still scrolled to.
         function highlightPicked() {
             hi = -1;
-            highlight(Math.max(0, select.selectedIndex));
+            var at = Math.max(0, select.selectedIndex);
+            if (select.options[at] && select.options[at].disabled) {
+                var it = items[at];
+                if (select.selectedIndex >= 0 && it) list.scrollTop = Math.max(0, it.offsetTop - (list.clientHeight - it.offsetHeight) / 2);
+                return;
+            }
+            highlight(at);
             if (select.selectedIndex >= 0 && items[hi]) list.scrollTop = Math.max(0, items[hi].offsetTop - (list.clientHeight - items[hi].offsetHeight) / 2);
         }
 
@@ -461,14 +514,16 @@
             if (popup && !popup.contains(e.target)) close();
         }
 
-        // Type-ahead: the first item that starts with what was typed in the
-        // last second.
+        // Type-ahead: the first enabled item whose words start with what was
+        // typed in the last second.
         function seek(ch) {
             var now = Date.now();
             typed = (now - typedAt < 1000 ? typed : "") + ch.toLowerCase();
             typedAt = now;
             for (var i = 0; i < items.length; i++) {
-                if (items[i].textContent.toLowerCase().indexOf(typed) === 0) { highlight(i); return; }
+                var o = select.options[i];
+                if (!o || o.disabled) continue;
+                if (o.textContent.toLowerCase().indexOf(typed) === 0) { highlight(i); return; }
             }
         }
 
@@ -482,10 +537,13 @@
                 } else if (/^(ArrowUp|ArrowDown|ArrowLeft|ArrowRight|PageUp|PageDown|Home|End)$/.test(k)) {
                     e.preventDefault();
                     if (ignoreClosedKeys) return;
-                    var at = select.selectedIndex;
+                    var at = select.selectedIndex, last = select.options.length - 1;
                     var n = { ArrowUp: at - 1, ArrowLeft: at - 1, ArrowDown: at + 1, ArrowRight: at + 1,
-                        PageUp: at - 10, PageDown: at + 10, Home: 0, End: select.options.length - 1 }[k];
-                    pick(Math.max(0, Math.min(select.options.length - 1, n)));
+                        PageUp: at - 10, PageDown: at + 10, Home: 0, End: last }[k];
+                    var step = { ArrowUp: -1, ArrowLeft: -1, PageUp: -1, End: -1 }[k] || 1;
+                    n = Math.max(0, Math.min(last, n));
+                    n = k === "PageUp" || k === "PageDown" ? usableNear(n, step) : usable(n, step);
+                    if (n >= 0) pick(n);
                 } else if (k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && k !== " ") {
                     // A letter opens the list at the first match, and Enter
                     // or a click makes the pick.
@@ -501,13 +559,18 @@
                 e.preventDefault();
                 var index = hi;
                 close();
-                pick(index);
-            } else if (k === "ArrowDown") { e.preventDefault(); highlight(hi + 1); }
-            else if (k === "ArrowUp") { e.preventDefault(); highlight(hi - 1); }
-            else if (k === "PageDown") { e.preventDefault(); highlight(hi + 8); }
-            else if (k === "PageUp") { e.preventDefault(); highlight(hi - 8); }
-            else if (k === "Home") { e.preventDefault(); highlight(0); }
-            else if (k === "End") { e.preventDefault(); highlight(items.length - 1); }
+                if (!(select.options[index] && select.options[index].disabled)) pick(index);
+            } else if (/^(ArrowDown|ArrowUp|PageDown|PageUp|Home|End)$/.test(k)) {
+                e.preventDefault();
+                var end = items.length - 1, to = -1;
+                if (k === "ArrowDown") to = usable(hi + 1, 1);
+                else if (k === "ArrowUp") to = usable(hi - 1, -1);
+                else if (k === "PageDown") to = usableNear(Math.max(0, Math.min(end, hi + 8)), 1);
+                else if (k === "PageUp") to = usableNear(Math.max(0, Math.min(end, hi - 8)), -1);
+                else if (k === "Home") to = usable(0, 1);
+                else to = usable(end, -1);
+                if (to >= 0) highlight(to);
+            }
             else if (k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); seek(k); }
         });
         box.addEventListener("blur", function () { setTimeout(function () { if (document.activeElement !== box) close(); }, 0); });
