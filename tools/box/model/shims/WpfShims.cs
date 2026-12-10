@@ -408,11 +408,24 @@ namespace System.Windows
     [BoxModel.WpfShim]
     public class Application : Threading.DispatcherObject
     {
+        static readonly object s_lock = new();
         static Application s_current;
-        /// <summary>The box's application, made by the box on its model
-        /// thread (BoxModel.Host), so its Dispatcher is that thread's.</summary>
+        /// <summary>The first application made: PadForge's App, which the box
+        /// makes on its model thread (BoxModel.BoxCore), so its Dispatcher
+        /// is that thread's.</summary>
         public static Application Current => s_current;
-        public static void MakeCurrent() => s_current ??= new Application();
+
+        /// <summary>Application.cs 101-117: the first application made is
+        /// Current, and a second throws.</summary>
+        public Application()
+        {
+            lock (s_lock)
+            {
+                if (s_current != null)
+                    throw new InvalidOperationException("Cannot create more than one System.Windows.Application instance in the same AppDomain.");
+                s_current = this;
+            }
+        }
         public ResourceDictionary Resources { get; set; } = new();
         public Window MainWindow { get; set; }
         public object FindResource(object key) => Resources.Contains(key) ? Resources[key] : throw new ResourceReferenceKeyNotFoundException();
@@ -426,6 +439,24 @@ namespace System.Windows
 
     [BoxModel.WpfShim]
     public class ResourceReferenceKeyNotFoundException : InvalidOperationException { }
+}
+
+namespace System.Windows.Markup
+{
+    /// <summary>XamlParseException.cs 31-192, which WPF throws when XAML fails
+    /// to load. PadForge's crash log adds its file and line (App.xaml.cs
+    /// 685-692). The box loads no XAML, so none is thrown.</summary>
+    [BoxModel.WpfShim]
+    public class XamlParseException : SystemException
+    {
+        public int LineNumber { get; }
+        public int LinePosition { get; }
+        public Uri BaseUri { get; }
+    }
+}
+
+namespace System.Windows
+{
 
     [BoxModel.WpfShim]
     public class Window : FrameworkElement

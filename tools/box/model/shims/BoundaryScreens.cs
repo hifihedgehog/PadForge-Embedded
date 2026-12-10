@@ -135,8 +135,11 @@ namespace PadForge.Controls
 
 namespace PadForge
 {
-    /// <summary>App.xaml.cs, the WPF application, a view: the box starts
-    /// PadForge's services from its own host. App's startup sweep of orphaned
+    /// <summary>App.xaml.cs, the WPF application. The box makes one as
+    /// PadForge's Main does (Program.cs 53) and runs its crash net's lines
+    /// (App.CrashNet.cs, BoxCore).
+    /// App's other startup lines are the window's or Windows', and the box's
+    /// host starts PadForge's services. App's startup sweep of orphaned
     /// virtual controllers (479) does not run here, so OrphanSweepTask stays
     /// null (85).</summary>
     public partial class App : System.Windows.Application

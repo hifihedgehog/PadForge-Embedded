@@ -26,7 +26,9 @@
 // that the box cannot load is printed once.
 //
 // Usage: CoreCheck SDL_LIBRARY [SECONDS] [--keep] [--gadget GADGET_RUN_SH]
-// [--pad-path DEVICE_PATH] [--owner] [--readback] [--motorstop]. --owner runs
+// [--pad-path DEVICE_PATH] [--pad VID:PID] [--owner] [--readback] [--motorstop]
+// [--panic throw|exit]. --pad takes the pad with those IDs in place of the
+// Series pad. --owner runs
 // the page's rows (OwnerRows) in place of the Step 5 sequence and ends with
 // MainWindow's close. --motorstop runs the box's motor stop at state level
 // (MotorStop) in place of the Step 5 sequence. --panic throw or --panic exit
@@ -69,6 +71,9 @@ static class CoreCheck
     /// <summary>The run ends with MainWindow's close (BoxCore.Close), not
     /// InputService.Stop: --owner.</summary>
     static bool s_close;
+    /// <summary>The pad the check takes: the Series pad (045E:0B12), or the
+    /// IDs --pad gives.</summary>
+    static ushort s_padVendor = 0x045E, s_padProduct = 0x0B12;
 
     static int Main(string[] args)
     {
@@ -84,6 +89,16 @@ static class CoreCheck
         int seconds = args.Length > 1 && int.TryParse(args[1], out int s) ? s : 10;
         bool keep = args.Contains("--keep");
         s_close = args.Contains("--owner");
+        if (Option(args, "--pad") is string ids)
+        {
+            var two = ids.Split(':');
+            if (two.Length != 2 || !ushort.TryParse(two[0], System.Globalization.NumberStyles.HexNumber, null, out s_padVendor)
+                || !ushort.TryParse(two[1], System.Globalization.NumberStyles.HexNumber, null, out s_padProduct))
+            {
+                Console.WriteLine("RESULT --pad takes VID:PID in hex, not " + ids);
+                return 2;
+            }
+        }
         string gadgetScript = Option(args, "--gadget"), padPath = Option(args, "--pad-path");
         string settingsFile = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "PadForge.xml");
         if (!keep && File.Exists(settingsFile)) File.Delete(settingsFile);
@@ -217,9 +232,11 @@ static class CoreCheck
         }
         if (args.Contains("--motorstop") && gadget != null)
             return Finish(verdict != 0 ? verdict : MotorStop(core, vm, gadget, slot, guid), core);
+        // The panic run does not hang on Share: a pad of other IDs may map it
+        // differently, and the motors are what it reads.
         string panic = Option(args, "--panic");
         if (panic != null && gadget != null)
-            return Finish(verdict != 0 ? verdict : Panic(core, gadget, slot, panic), core);
+            return Finish(Panic(core, gadget, slot, panic), core);
         string probe = Option(args, "--probe");
         int presented = s_close && s_bridge == null ? OwnerRows(core, vm, gadget, slot, guid)
             : s_bridge == null ? CheckStep5(core, vm, gadget, slot, guid)
@@ -998,14 +1015,15 @@ static class CoreCheck
     }
 
     /// <summary>The Series pad (045E:0B12, the fixture's and the real pad's
-    /// ids) once it is online in PadForge's list and the Devices page has a
-    /// row for it, at <paramref name="path"/> when that is given.</summary>
+    /// ids), or the pad --pad names, once it is online in PadForge's list and
+    /// the Devices page has a row for it, at <paramref name="path"/> when that
+    /// is given.</summary>
     static UserDevice FirstPadWithRow(MainViewModel vm, string path)
     {
         var rows = vm.Devices.Devices.OfType<DeviceRowViewModel>().Select(r => r.InstanceGuid).ToHashSet();
         lock (SettingsManager.UserDevices.SyncRoot)
             foreach (var ud in SettingsManager.UserDevices.Items)
-                if (ud.IsOnline && ud.VendorId == 0x045E && ud.ProdId == 0x0B12 && rows.Contains(ud.InstanceGuid)
+                if (ud.IsOnline && ud.VendorId == s_padVendor && ud.ProdId == s_padProduct && rows.Contains(ud.InstanceGuid)
                     && (path == null || ud.DevicePath == path))
                     return ud;
         return null;
