@@ -23,7 +23,33 @@
    column's width in a row that is not full (Controls/TileGridPanel.cs
    76-86). pages/profiles.js sets --cols. Every card of a row is as tall
    as the row's tallest. */
-.pr-cards { display: grid; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); gap: 16px; margin-top: 20px; }
+.pr-drop-host { position: relative; margin-top: 20px; }
+.pr-cards { display: grid; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); gap: 16px; }
+/* ProfileDropOverlay (512-519), while a file is dragged over the cards:
+   over them all and taking no pointer, a rectangle with corners 12, the
+   cold wash inside a cold dashed line 1.5 thick (pages/profiles.js draws
+   it), and in its middle the words at 12 in the cold color. */
+.pr-drop-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+.pr-drop-overlay > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    fill: var(--ColdInput14Brush);
+    stroke: var(--ColdBrush);
+    stroke-width: 1.5;
+    stroke-dasharray: 6 4.5;
+}
+.pr-drop-overlay > span { position: relative; color: var(--ColdBrush); font-size: 12px; white-space: nowrap; }
 
 /* A profile's card (314-326): corners 12, the card's fill inside one
    hairline, which is ember on the active card. Its light (ActiveLight,
@@ -324,10 +350,16 @@
     border-radius: 8px;
     pointer-events: none;
 }
-/* The head (604-628, HeadPadding 22,20,22,0, DialogWindow.cs 35-36): the
+/* The head (604-630, HeadPadding 22,20,22,0, DialogWindow.cs 35-36): the
    title 18 SemiBold, which wraps, and 6 under it the line under it at 14
-   in the sub row's text, gone while it is empty (650-655). */
-.pr-dlg-head { flex: none; padding: 20px 22px 0; }
+   in the sub row's text, gone while it is empty (652-657). Where the
+   dialog shows it, the X stands at the head's end and top, 16 after the
+   titles (622-629): DialogIconButton (89-92), the quiet button in the
+   secondary text, its X 16 square drawn 1.2 wide. */
+.pr-dlg-head { flex: none; display: flex; align-items: flex-start; padding: 20px 22px 0; }
+.pr-dlg-titles { flex: 1 1 auto; min-width: 0; }
+.ui-button.quiet-reset.pr-dlg-close { flex: none; margin-left: 16px; }
+.ui-button.quiet-reset.pr-dlg-close:not(:hover):not(:focus-visible) { color: var(--TextFillColorSecondaryBrush); }
 .pr-dlg-title { font-size: 18px; font-weight: 600; overflow-wrap: break-word; }
 .pr-dlg-subtitle { margin-top: 6px; color: var(--SubRowTextBrush); font-size: 14px; overflow-wrap: break-word; }
 /* The body (631-634, BodyPadding 22,14,22,16): it scrolls up and down,
@@ -348,6 +380,82 @@
     border-top: var(--Hairline) solid var(--SteelLineSoftBrush);
 }
 .pr-dlg-foot > .pr-dlg-button { min-height: 36px; padding: 0 16px; border-radius: 6px; font-size: 14px; }
+/* A Wide dialog (644-648 and 687-692): 680 wide, the head 24 at its sides
+   and 22 over it, the title 20 and the line under it 4 under the title in
+   the secondary text, no padding round the body, whose parts set
+   their own, and the foot 24 at its sides and 16 over and under. */
+.pad-kit.pr-dialog.wide { width: 680px; }
+.pr-dialog.wide .pr-dlg-head { padding: 22px 24px 0; }
+.pr-dialog.wide .pr-dlg-title { font-size: 20px; }
+.pr-dialog.wide .pr-dlg-subtitle { margin-top: 4px; color: var(--TextFillColorSecondaryBrush); }
+.pr-dialog.wide .pr-dlg-body { padding: 0; }
+.pr-dialog.wide .pr-dlg-foot { padding: 16px 24px; }
+
+/* Import Profile (Views/ImportConfigDialog.xaml). The line under the
+   title sets the file's name apart in the primary text at the size its
+   run gives (55-71). */
+.pr-imp-file { color: var(--TextFillColorPrimaryBrush); }
+/* The counts (32-63): three tiles of one width 10 apart, 16 under the
+   head and 24 in from the sides, each DialogStatTile (Dialogs.xaml
+   477-483), corners 8 and 14 by 10 inside a line of 1 in the soft steel
+   line on the steel band, or in the wait look DialogStatTileWait
+   (484-487), the wait well inside the wait edge. The number is 20 in the
+   display face with figures of one width, in the color SetTile gives it
+   (ImportConfigDialog.xaml.cs 117-125), and the label is DialogNote
+   (147-151), 13 in the tertiary text, muted gold in the wait look. */
+.pr-imp-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 16px 24px 0; }
+.pr-imp-tile {
+    min-width: 0;
+    padding: 10px 14px;
+    border: var(--Hairline) solid var(--SteelLineSoftBrush);
+    border-radius: 8px;
+    background: var(--SteelBandBrush);
+}
+.pr-imp-tile.wait { border-color: var(--WaitEdgeBrush); background: var(--WaitWellBrush); }
+.pr-imp-num { font-family: var(--DisplayFontFamily); font-size: 20px; font-variant-numeric: tabular-nums; }
+.pr-imp-tile.wait > .pr-imp-num { color: var(--WaitBrush); }
+.pr-imp-tile.zero > .pr-imp-num { color: var(--TextFillColorTertiaryBrush); }
+.pr-imp-tile.count > .pr-imp-num { color: var(--TextFillColorPrimaryBrush); }
+.pr-imp-label { color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
+.pr-imp-tile.wait > .pr-imp-label { color: var(--WaitMutedBrush); }
+/* The two lists' heads (68-70 and 93-94): DialogHead3 with no margin,
+   the first in the wait color. */
+.pr-dlg-head3.pr-imp-head { margin: 0; }
+.pr-imp-look > .pr-imp-head { color: var(--WaitBrush); }
+/* Needs a Look (67-86), 16 under the counts and 24 in from the sides: a
+   DialogWaitBox (459-466) for each binding, 8 under what is over it, its
+   corners 8 and 14 by 12 inside a line of 1 in the wait edge on the wait
+   well. In it the binding's name SemiBold, the arrow and what it became
+   in the secondary text, all in the primary text at the window's 14, and
+   under it, 2 down, the reason at 13 in the sub row's text. */
+.pr-imp-look { margin: 16px 24px 0; }
+.pr-imp-wait {
+    margin-top: 8px;
+    padding: 12px 14px;
+    border: var(--Hairline) solid var(--WaitEdgeBrush);
+    border-radius: 8px;
+    background: var(--WaitWellBrush);
+    color: var(--WaitTextBrush);
+}
+.pr-imp-line { color: var(--TextFillColorPrimaryBrush); overflow-wrap: break-word; }
+.pr-imp-source { font-weight: 600; }
+.pr-imp-aside { color: var(--TextFillColorSecondaryBrush); }
+.pr-imp-detail { margin-top: 2px; color: var(--SubRowTextBrush); font-size: 13px; overflow-wrap: break-word; }
+/* Imported Cleanly (92-116), 16 under what is over it, 24 in from the
+   sides and 4 over the note: a UniformGrid of two columns 6 under the
+   head, which runs 24 past the block, each cell 5 over and under and 24
+   before the next, so the columns stand 24 apart. Every cell is as tall
+   as the tallest. In a cell the file's name for the binding is 13 in the
+   cold color and 150 wide at the most, and what it became is 13 in the
+   primary text 10 after it, taking the rest. */
+.pr-imp-clean { margin: 16px 24px 4px; }
+.pr-imp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; margin: 6px -24px 0 0; }
+.pr-imp-cell { display: flex; align-items: flex-start; min-width: 0; margin: 5px 24px 5px 0; }
+.pr-imp-from { flex: none; max-width: 150px; color: var(--ColdBrush); font-size: 13px; overflow-wrap: break-word; }
+.pr-imp-to { flex: 1 1 auto; min-width: 0; margin-left: 10px; color: var(--TextFillColorPrimaryBrush); font-size: 13px; overflow-wrap: break-word; }
+/* The note (120): DialogNote, 10 under the lists, 24 in from the sides and
+   16 over the foot. */
+.pr-imp-note { margin: 10px 24px 16px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
 
 /* DialogLabel (124-130): 150 wide and 10 before what it names, in the
    middle of its row, its words wrapping. */

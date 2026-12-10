@@ -4,10 +4,10 @@
 // it: ProfileItems, a ProfileListItem for each profile, and the commands a
 // card runs on its item (SettingsViewModel.cs 2537-2611).
 //
-// Left out until the box carries them: Get
-// Profiles and the drop tile, which import a file, and Export, which
-// writes one. The controllers' pictures are left out too, and their place
-// shows the type's symbol, as PadForge's does for a type with no picture.
+// Left out: Get Profiles and the drop tile,
+// which opens it. A profile file dropped on the cards imports. The
+// controllers' pictures are left out too, and their place shows the type's
+// symbol, as PadForge's does for a type with no picture.
 (function (global) {
     "use strict";
 
@@ -30,6 +30,7 @@
         Dashboard_SlotCard_Configure: "Configure this controller",   // 385
         Profiles_Subtitle: "A profile is a full setup: its controllers, mappings and tuning.", // 3560
         Profiles_NoSlots: "No controllers",                          // 3577
+        Profiles_DropToImport: "Drop to Import Profile",             // 3578
         Profiles_New: "New Profile",                                 // 3581
         Profiles_SaveAs: "Save As\u2026",                             // 3582
         Profiles_SaveHere: "Save Current Setup Here",                // 3583
@@ -50,6 +51,14 @@
         ProfileDialog_RemoveGame_Format: "Remove {0}",               // 3613
         ProfileDialog_MoreHint: "Polling rate while this profile is loaded", // 3614
         Profiles_Export: "Export\u2026",                              // 4392
+        Common_Close: "Close",                                       // 4674
+        Workshop_StatClean: "Clean",                                 // 5061
+        Workshop_StatPartial: "Partial",                             // 5062
+        Workshop_StatSkipped: "Skipped",                             // 5063
+        Import_DialogTitle: "Import Profile",                        // 6493
+        Import_Confirm: "Import",                                    // 6496
+        Import_NeedsALook: "Needs a Look",                           // 6497
+        Import_ImportedCleanly: "Imported Cleanly",                  // 6498
         Settings_PollingRateCustomBox: "Custom polling rate in hertz" // 7245
     };
 
@@ -908,43 +917,45 @@
         stops[(i + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
     }
 
-    // Enter goes to Save, the default button, unless the element it lands
-    // on takes it first, as WPF gives it to the default button only when
-    // nothing handled it (AccessKeyManager.cs 194-200 and 301-323): a
-    // button clicks itself (ButtonBase.cs 27 and 620-633), and an open list
-    // takes its highlighted item (ComboBox.cs 1383-1389). A closed list,
-    // the name and the custom rate's box leave Enter alone, and the
-    // NumberBox reads its text only when Enter comes up (wpfui NumberBox.cs
-    // 280-302), after Save has read it. Escape goes to Cancel when nothing
-    // took it: an open list closes on it instead (1375-1381).
+    // Enter goes to the default button, Save in the profile's dialog,
+    // unless the element it lands on takes it first, as WPF gives it to the
+    // default button only when nothing handled it (AccessKeyManager.cs
+    // 194-200 and 301-323): a button clicks itself (ButtonBase.cs 27 and
+    // 620-633), and an open list takes its highlighted item (ComboBox.cs
+    // 1383-1389). A closed list, the name and the custom rate's box leave
+    // Enter alone, and the NumberBox reads its text only when Enter comes up
+    // (wpfui NumberBox.cs 280-302), after Save has read it. A dialog with no
+    // default button, v.enter null, does nothing on Enter. Escape goes to
+    // the dialog's cancel when nothing took it: an open list closes on it
+    // instead (1375-1381).
     function dialogKeys(v) {
         v.src.listen(document, "keydown", function (e) {
-            if (dlg !== v || e.isComposing) return;
+            if (!v.live || e.isComposing) return;
             if (!v.layer.contains(e.target)) {
                 // The focus is on no element in the dialog: the key is the
                 // dialog's own, at its root.
                 e.preventDefault();
                 e.stopPropagation();
                 v.frame.focus({ preventScroll: true });
-                if (e.key === "Escape") cancelDialog(v);
-                else if (e.key === "Enter") saveDialog(v);
+                if (e.key === "Escape") v.cancel();
+                else if (e.key === "Enter" && v.enter) v.enter();
                 else if (e.key === "Tab") cycleTab(v, e);
                 return;
             }
-            if (e.key !== "Enter") return;
+            if (e.key !== "Enter" || !v.enter) return;
             var t = e.target, list = t.closest(".ui-combo");
             if (list ? list.classList.contains("open") : t.closest("button, [role=button], a[href]")) return;
             e.preventDefault();
             e.stopPropagation();
-            saveDialog(v);
+            v.enter();
         }, true);
         // The window under the dialog takes no key from it.
         v.src.listen(v.layer, "keydown", function (e) {
             e.stopPropagation();
-            if (dlg !== v || e.defaultPrevented || e.isComposing) return;
+            if (!v.live || e.defaultPrevented || e.isComposing) return;
             if (e.key === "Escape") {
                 e.preventDefault();
-                cancelDialog(v);
+                v.cancel();
             } else if (e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey) {
                 cycleTab(v, e);
             }
@@ -1099,78 +1110,78 @@
         return stack;
     }
 
-    // The window (DialogWindow.cs, Dialogs.xaml 593-694): the head with
-    // the title and the line under it, the body, which scrolls, and the
-    // foot with Cancel and Save (18-31).
-    function openDialog(obj, before) {
-        var Kit = global.BoxPadKit;
-        var v = dlg = { obj: obj, src: new Kit.Source(), before: before, inerted: [], drop: null, left: 0, top: 0 };
+    // The window (DialogWindow.cs, Dialogs.xaml 593-694) has three parts.
+    // The head holds the title, the line under it and, where the dialog
+    // shows it, the X (ShowClose, 622-629 and 649-651). The body scrolls,
+    // and the foot holds the buttons. A Wide dialog is 680 wide with its own paddings, a title of 20
+    // and the line under it in the secondary text (IsWide, 644-648 and
+    // 687-692). The X closes the dialog as Escape does (DialogWindow.cs
+    // 99-102).
+    function dialogWindow(v, title, o) {
         var layer = v.layer = h("div", "pr-dialog-layer");
-        var frame = v.frame = el("div", "pad-kit pr-dialog", null, layer);
+        var frame = v.frame = el("div", "pad-kit pr-dialog" + (o.wide ? " wide" : "") + (o.cls ? " " + o.cls : ""), null, layer);
         frame.setAttribute("role", "dialog");
         frame.setAttribute("aria-modal", "true");
         frame.tabIndex = -1;
 
         var head = el("div", "pr-dlg-head", null, frame);
-        var title = el("div", "pr-dlg-title", str(obj.Title), head);
-        title.id = "pr-dlg-title";
-        title.setAttribute("role", "heading");
-        title.setAttribute("aria-level", "1");
-        frame.setAttribute("aria-labelledby", title.id);
-        var subtitle = el("div", "pr-dlg-subtitle", str(obj.Subtitle), head);
-        subtitle.hidden = !str(obj.Subtitle);
+        var titles = el("div", "pr-dlg-titles", null, head);
+        var t = el("div", "pr-dlg-title", title, titles);
+        t.id = o.id + "-title";
+        t.setAttribute("role", "heading");
+        t.setAttribute("aria-level", "1");
+        frame.setAttribute("aria-labelledby", t.id);
+        v.subtitle = el("div", "pr-dlg-subtitle", null, titles);
+        if (o.close) {
+            var x = button("quiet-reset pr-dlg-close");
+            x.title = W.Common_Close;
+            x.setAttribute("aria-label", W.Common_Close);
+            x.appendChild(strokeGlyph("M 4,4 L 12,12 M 12,4 L 4,12", 16, 1.2));
+            x.addEventListener("click", function () { v.cancel(); });
+            head.appendChild(x);
+        }
 
         var body = v.body = el("div", "pr-dlg-body", null, frame);
         body.setAttribute("data-ui", "ScrollViewer");
-        body.appendChild(dialogBody(v, Kit));
         // HorizontalScrollBarVisibility Disabled (631-632): the body never
         // scrolls sideways, not even to show a focused part that runs past
         // its edge.
         v.src.listen(body, "scroll", function () { if (body.scrollLeft) body.scrollLeft = 0; });
+        v.foot = el("div", "pr-dlg-foot", null, frame);
+    }
 
-        var foot = el("div", "pr-dlg-foot", null, frame);
-        var cancel = button("pr-dlg-button", W.Common_Cancel);
-        cancel.addEventListener("click", function () { cancelDialog(v); });
-        foot.appendChild(cancel);
-        var save = button("ember-primary pr-dlg-button", W.Common_Save);
-        save.addEventListener("click", function () { saveDialog(v); });
-        foot.appendChild(save);
-
-        // The rest of the page takes no focus and no press while the dialog
-        // is open.
+    // Puts the window over the page. The rest of the page takes no focus
+    // and no press while it is open, and a file dropped on it goes nowhere,
+    // as the window under a dialog is turned off (Window.cs 344-355).
+    function mountWindow(v) {
         Array.prototype.forEach.call(document.body.children, function (c) {
-            if (c === layer || c.tagName === "SCRIPT" || c.hasAttribute("inert")) return;
+            if (c === v.layer || c.tagName === "SCRIPT" || c.hasAttribute("inert")) return;
             c.setAttribute("inert", "");
             v.inerted.push(c);
         });
-        document.body.appendChild(layer);
-        if (UI && UI.upgrade) UI.upgrade(layer);
-        if (typeof obj.CustomPollingHz === "number" && isFinite(obj.CustomPollingHz) && v.number.boxNumber &&
-            v.number.boxNumber.value !== obj.CustomPollingHz) v.number.boxNumber.set(obj.CustomPollingHz);
-        v.showCustom();
-        v.interval();
+        document.body.appendChild(v.layer);
+        if (UI && UI.upgrade) UI.upgrade(v.layer);
+        refuseDrops(v.layer);
+    }
+
+    // The keys, the presses and the window's place, with its parts in.
+    function runWindow(v) {
+        v.live = true;
         dialogKeys(v);
         dialogPointer(v);
-
         placeDialog(v, true);
         if (global.ResizeObserver) {
-            var sizer = new ResizeObserver(function () { if (dlg === v) placeDialog(v, false); });
-            sizer.observe(frame);
+            var sizer = new ResizeObserver(function () { if (v.live) placeDialog(v, false); });
+            sizer.observe(v.frame);
             v.src.offs.push(function () { sizer.disconnect(); });
         }
         v.src.listen(global, "resize", function () { placeDialog(v, false); });
-
-        // The constructor's NameBox.Focus and SelectAll (78-80).
-        v.name.focus({ preventScroll: true });
-        v.name.select();
     }
 
-    // Takes the dialog away, and gives the focus back to what had it when
-    // the dialog opened when restore is set.
-    function closeDialog(restore) {
-        var v = dlg;
-        if (!v) return;
-        dlg = null;
+    // Takes the window away, and gives the focus back to what had it when
+    // the window opened when restore is set.
+    function unmountWindow(v, restore) {
+        v.live = false;
         if (v.drop) v.drop();
         if (v.select && v.select.boxCombo) v.select.boxCombo.close();
         if (v.body.boxBar && v.body.boxBar.stop) v.body.boxBar.stop();
@@ -1181,25 +1192,233 @@
         if (restore && b && b.isConnected && typeof b.focus === "function") b.focus({ preventScroll: true });
     }
 
-    // Shows the dialog the box has open: a new one in place of the one
-    // shown, none when it has none.
-    function syncDialog() {
+    function windowView(obj, before) {
+        return { obj: obj, src: new global.BoxPadKit.Source(), before: before, inerted: [], drop: null, left: 0, top: 0, live: false, enter: null };
+    }
+
+    // The profile's dialog: its title and the line under it, the body, and
+    // the foot with Cancel and Save (18-31).
+    function openDialog(obj, before) {
+        var v = dlg = windowView(obj, before);
+        v.cancel = function () { cancelDialog(v); };
+        v.enter = function () { saveDialog(v); };
+        dialogWindow(v, str(obj.Title), { id: "pr-dlg" });
+        v.subtitle.textContent = str(obj.Subtitle);
+        v.subtitle.hidden = !str(obj.Subtitle);
+        v.body.appendChild(dialogBody(v, global.BoxPadKit));
+
+        var cancel = button("pr-dlg-button", W.Common_Cancel);
+        cancel.addEventListener("click", function () { cancelDialog(v); });
+        v.foot.appendChild(cancel);
+        var save = button("ember-primary pr-dlg-button", W.Common_Save);
+        save.addEventListener("click", function () { saveDialog(v); });
+        v.foot.appendChild(save);
+
+        mountWindow(v);
+        if (typeof obj.CustomPollingHz === "number" && isFinite(obj.CustomPollingHz) && v.number.boxNumber &&
+            v.number.boxNumber.value !== obj.CustomPollingHz) v.number.boxNumber.set(obj.CustomPollingHz);
+        v.showCustom();
+        v.interval();
+        runWindow(v);
+
+        // The constructor's NameBox.Focus and SelectAll (78-80).
+        v.name.focus({ preventScroll: true });
+        v.name.select();
+    }
+
+    function closeDialog(restore) {
+        var v = dlg;
+        if (!v) return;
+        dlg = null;
+        unmountWindow(v, restore);
+    }
+
+    // -- Import Profile --
+
+    // ImportConfigDialog (Views/ImportConfigDialog.xaml and .xaml.cs), the
+    // window another tool's config opens when it is dropped on the cards
+    // (MainWindow.xaml.cs 7292-7303). Settings.ImportConfigDialog is the
+    // open one or null, with what its lines set its controls to
+    // (model/Profiles.cs), which stays as it is while it is open. Its title
+    // and its buttons' words are its XAML's (8, 24 and 26). Import and
+    // Cancel go to the box, which closes it, and a file dropped while it is
+    // open waits on the box until it closes.
+
+    var imp = null;   // the open Import Profile's view
+
+    // The brush SetTile gave a count's number, by its key (117-125):
+    // WaitBrush for a count of bindings that did not come across whole,
+    // which also gives the tile the wait look and its label WaitMutedBrush,
+    // TextFillColorTertiaryBrush for a zero, and TextFillColorPrimaryBrush
+    // for any other count.
+    var TILE_LOOKS = {
+        WaitBrush: "wait",
+        TextFillColorTertiaryBrush: "zero",
+        TextFillColorPrimaryBrush: "count"
+    };
+
+    // A count's tile (42-62): the number at 20 in the display face with
+    // figures of one width, over its label in the note's look.
+    function statTile(row, text, key, label) {
+        var look = typeof key === "string" && TILE_LOOKS.hasOwnProperty(key) ? TILE_LOOKS[key] : "";
+        var tile = el("div", "pr-imp-tile" + (look ? " " + look : ""), null, row);
+        el("div", "pr-imp-num", text, tile);
+        el("div", "pr-imp-label", label, tile);
+    }
+
+    // SourceText (18, written at 60-71): the runs in order. The one with a
+    // size of its own, 13, is the file's name, in the primary text (66-67).
+    // The others keep the line's 14.
+    function sourceLine(line, runs) {
+        (Array.isArray(runs) ? runs : []).forEach(function (run) {
+            if (!run || typeof run !== "object") return;
+            var text = str(run.Text);
+            if (typeof run.FontSize === "number" && run.FontSize > 0) {
+                var name = el("span", "pr-imp-file", text, line);
+                name.style.fontSize = run.FontSize + "px";
+            } else {
+                line.appendChild(document.createTextNode(text));
+            }
+        });
+    }
+
+    function rows(list) {
+        return (Array.isArray(list) ? list : []).filter(function (r) { return r && typeof r === "object"; });
+    }
+
+    function head3(words, parent) {
+        var e = el("div", "pr-dlg-head3 pr-imp-head", words, parent);
+        e.setAttribute("role", "heading");
+        e.setAttribute("aria-level", "2");
+        return e;
+    }
+
+    // The body (31-121): the three counts, the bindings that need a look,
+    // those that came across cleanly, and the note.
+    function importBody(v) {
+        var obj = v.obj;
+        var stack = h("div", "pr-imp-stack");
+        // BodyPanel's foot, 12 with no note (95-97).
+        var bottom = obj.BodyPanelMarginBottom;
+        stack.style.paddingBottom = (typeof bottom === "number" && isFinite(bottom) && bottom > 0 ? bottom : 0) + "px";
+
+        // The counts (32-63): three tiles of one width 10 apart, 16 under
+        // the head and 24 in from the sides.
+        var stats = el("div", "pr-imp-stats", null, stack);
+        statTile(stats, str(obj.StatCleanNumText), obj.StatCleanNumForeground, W.Workshop_StatClean);
+        statTile(stats, str(obj.StatPartialNumText), obj.StatPartialNumForeground, W.Workshop_StatPartial);
+        statTile(stats, str(obj.StatSkippedNumText), obj.StatSkippedNumForeground, W.Workshop_StatSkipped);
+
+        // Needs a Look (65-86): its head in the wait color, then a box for
+        // each binding, its name over the reason in full.
+        var look = el("div", "pr-imp-look", null, stack);
+        look.hidden = obj.NeedsLookBlockVisible !== true;
+        head3(W.Import_NeedsALook, look);
+        rows(obj.NeedsLookListItems).forEach(function (row) {
+            var box = el("div", "pr-imp-wait", null, look);
+            var line = el("div", "pr-imp-line", null, box);
+            el("span", "pr-imp-source", str(row.Source), line);
+            line.appendChild(document.createTextNode(" "));
+            el("span", "pr-imp-aside", str(row.Arrow), line);
+            line.appendChild(document.createTextNode(" "));
+            el("span", "pr-imp-aside", str(row.Target), line);
+            el("div", "pr-imp-detail", str(row.Detail), box);
+        });
+
+        // Imported Cleanly (88-116): two to a line, the file's name for the
+        // binding in the cold color, then what it became.
+        var clean = el("div", "pr-imp-clean", null, stack);
+        clean.hidden = obj.CleanBlockVisible !== true;
+        head3(W.Import_ImportedCleanly, clean);
+        var grid = el("div", "pr-imp-grid", null, clean);
+        rows(obj.CleanListItems).forEach(function (row) {
+            var cell = el("div", "pr-imp-cell", null, grid);
+            el("span", "pr-imp-from", str(row.Source), cell);
+            el("span", "pr-imp-to", str(row.Target), cell);
+        });
+
+        // The note (118-120): what the profile starts and takes when it
+        // loads, or that the file maps nothing.
+        var note = el("div", "pr-imp-note", str(obj.NoteTextText), stack);
+        note.hidden = obj.NoteTextVisible !== true;
+        return stack;
+    }
+
+    // Import (25-27): Import_Click on the box, which a disabled button does
+    // not raise.
+    function importNow(v) {
+        if (imp !== v || v.obj.ImportButtonIsEnabled !== true) return;
+        var m = model();
+        if (m && offers(v.obj, "Import_Click")) m.invoke(v.obj, "Import_Click");
+    }
+
+    // Cancel (23), which is IsCancel, so Escape and the X do the same.
+    function cancelImport(v) {
+        if (imp !== v) return;
+        var m = model();
+        if (m && offers(v.obj, "Cancel")) m.invoke(v.obj, "Cancel");
+    }
+
+    function openImport(obj, before) {
+        var v = imp = windowView(obj, before);
+        v.cancel = function () { cancelImport(v); };
+        dialogWindow(v, W.Import_DialogTitle, { id: "pr-imp", wide: true, close: true, cls: "pr-import" });
+        sourceLine(v.subtitle, obj.SourceTextInlines);
+        v.body.appendChild(importBody(v));
+
+        var cancel = button("pr-dlg-button", W.Common_Cancel);
+        cancel.addEventListener("click", function () { cancelImport(v); });
+        v.foot.appendChild(cancel);
+        var go = button("ember-primary pr-dlg-button", W.Import_Confirm);
+        go.disabled = obj.ImportButtonIsEnabled !== true;
+        go.addEventListener("click", function () { importNow(v); });
+        v.foot.appendChild(go);
+
+        mountWindow(v);
+        runWindow(v);
+        // Import takes the focus when there is something to import, and
+        // Cancel when there is not (109-111).
+        (go.disabled ? cancel : go).focus({ preventScroll: true });
+    }
+
+    function closeImport(restore) {
+        var v = imp;
+        if (!v) return;
+        imp = null;
+        unmountWindow(v, restore);
+    }
+
+    // -- Following the dialogs the box has open --
+
+    function known(d) { return d && typeof d === "object" && d.$id !== undefined ? d : null; }
+
+    // Shows each dialog the box has open: a new one in place of the one
+    // shown, none when it has none. The box opens one at a time, as it
+    // takes no call past an open dialog.
+    function syncDialogs() {
         if (!global.BoxPadKit) {
             if (!kitWait) {
                 kitWait = true;
                 document.addEventListener("DOMContentLoaded", function () {
                     kitWait = false;
-                    syncDialog();
+                    syncDialogs();
                 });
             }
             return;
         }
-        var d = dlgSettings ? dlgSettings.ProfileDialog : null;
-        var obj = d && typeof d === "object" && d.$id !== undefined ? d : null;
-        if (dlg && dlg.obj === obj) return;
-        var before = dlg ? dlg.before : document.activeElement;
-        if (dlg) closeDialog(!obj);
-        if (obj) openDialog(obj, before);
+        var s = dlgSettings;
+        var d = known(s ? s.ProfileDialog : null);
+        if (dlg ? dlg.obj !== d : d) {
+            var before = dlg ? dlg.before : document.activeElement;
+            if (dlg) closeDialog(!d);
+            if (d) openDialog(d, before);
+        }
+        var i = known(s ? s.ImportConfigDialog : null);
+        if (imp ? imp.obj !== i : i) {
+            var was = imp ? imp.before : document.activeElement;
+            if (imp) closeImport(!i);
+            if (i) openImport(i, was);
+        }
     }
 
     function followDialog(root) {
@@ -1212,10 +1431,11 @@
             var s = main.Settings;
             if (s && s.$id !== undefined) {
                 dlgSettings = s;
-                dlgFollows.push(m.on(s, "ProfileDialog", function () { syncDialog(); }));
+                dlgFollows.push(m.on(s, "ProfileDialog", function () { syncDialogs(); }));
+                dlgFollows.push(m.on(s, "ImportConfigDialog", function () { syncDialogs(); }));
             }
         }
-        syncDialog();
+        syncDialogs();
     }
 
     // -- The cards --
@@ -1280,15 +1500,144 @@
         page.follows = [];
     }
 
+    // -- A profile file dropped on the cards (ProfilesPage.xaml.cs 172-225) --
+
+    // ProfileDropOverlay's Rectangle (513-515): corners 12, the cold wash
+    // inside a cold line 1.5 thick, drawn inside the host's bounds
+    // (Rectangle.cs 159-170), its dashes and gaps 4 and 3 times its
+    // thickness (DashStyle.cs 34).
+    function dashedRim() {
+        var s = document.createElementNS(NS, "svg");
+        s.setAttribute("aria-hidden", "true");
+        s.setAttribute("focusable", "false");
+        var r = document.createElementNS(NS, "rect");
+        r.setAttribute("x", "0.75");
+        r.setAttribute("y", "0.75");
+        r.setAttribute("width", "calc(100% - 1.5px)");
+        r.setAttribute("height", "calc(100% - 1.5px)");
+        r.setAttribute("rx", "12");
+        s.appendChild(r);
+        return s;
+    }
+
+    // IsImportableFile (175-178): a .pfprofile (ProfileTransfer.cs 24), or
+    // a name another tool's config can have (ForeignConfigReader.cs 36-42),
+    // whose content then decides.
+    var IMPORTABLE = /\.(pfprofile|rewasd|xml|dsx)$/i;
+
+    // The drop's files go to the box one at a time, in the order they were
+    // dropped, as ImportDroppedFiles imports them in turn (218-225), and a
+    // later drop's files go after them.
+    var uploads = Promise.resolve();
+
+    // Whether a drag carries a file. A browser shows a file's name only at
+    // the drop, so while the drag is over the cards any file counts, where
+    // PadForge asks for one it can import (IsProfileFileDrag, 181-186).
+    function carriesFile(data) {
+        if (!data) return false;
+        if (data.items && data.items.length) {
+            return Array.prototype.some.call(data.items, function (item) { return item.kind === "file"; });
+        }
+        return Array.prototype.indexOf.call(data.types || [], "Files") >= 0;
+    }
+
+    // Hands the box one dropped file: its bytes go to /transfer/ under its
+    // name, and the token the box answers with goes to ImportDroppedFiles
+    // on root.ProfilesPage, which runs PadForge's drop lines on it.
+    // A file the box refuses, or one that does
+    // not reach it, is left out with no word, as PadForge has none for it.
+    function upload(file) {
+        return fetch("/transfer/", {
+            method: "POST",
+            credentials: "same-origin",
+            cache: "no-store",
+            headers: { "X-PadForge-File": encodeURIComponent(file.name) },
+            body: file
+        }).then(function (r) {
+            return r.status === 200 ? r.json() : null;
+        }).then(function (answer) {
+            var token = answer && typeof answer.token === "string" ? answer.token : null;
+            var m = model(), r = m && m.root ? m.root() : null;
+            var pageView = r && r.ProfilesPage;
+            if (token && m && offers(pageView, "ImportDroppedFiles")) m.invoke(pageView, "ImportDroppedFiles", { token: token });
+        });
+    }
+
+    // ImportDroppedFiles (218-225): each file Import a File takes.
+    function importDropped(files) {
+        files.forEach(function (file) {
+            if (!file || !IMPORTABLE.test(file.name)) return;
+            uploads = uploads.then(function () { return upload(file); }).catch(function () { });
+        });
+    }
+
+    // ProfileGridHost (245-249) takes a drag that carries a file, and shows
+    // ProfileDropOverlay while the drag is over it (ProfileList_DragEnter,
+    // DragOver and DragLeave, 188-205). WPF raises a leave on the part the
+    // pointer left before an enter on the part it reached (DragDrop.cs
+    // 971-997), so the cue stays up while the pointer moves from one card
+    // to the next. A browser raises the two the other way round, so the
+    // cue goes only when the pointer leaves the host for something outside
+    // it. A drop takes the cue away and imports the files (ProfileList_Drop,
+    // 207-213).
+    function dropHost(host, overlay) {
+        host.addEventListener("dragenter", function (e) {
+            var file = carriesFile(e.dataTransfer);
+            if (file) {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "copy";
+            }
+            overlay.hidden = !file;
+        });
+        host.addEventListener("dragover", function (e) {
+            if (!carriesFile(e.dataTransfer)) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "copy";
+            overlay.hidden = false;
+        });
+        host.addEventListener("dragleave", function (e) {
+            if (e.relatedTarget && host.contains(e.relatedTarget)) return;
+            overlay.hidden = true;
+        });
+        host.addEventListener("drop", function (e) {
+            overlay.hidden = true;
+            if (!carriesFile(e.dataTransfer)) return;
+            e.preventDefault();
+            importDropped(Array.prototype.slice.call(e.dataTransfer.files || []));
+        });
+    }
+
+    // The page takes no drop outside the host, as only the host allows one
+    // (AllowDrop, 245): a file dropped there is no file the browser opens
+    // in the page's place.
+    function refuseDrops(target) {
+        target.addEventListener("dragover", function (e) {
+            if (e.defaultPrevented || !carriesFile(e.dataTransfer)) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "none";
+        });
+        target.addEventListener("drop", function (e) {
+            if (!e.defaultPrevented && carriesFile(e.dataTransfer)) e.preventDefault();
+        });
+    }
+
     S.page("profiles", {
         build: function (root) {
             var column = h("div", "page-column wide pr-page");
             column.appendChild(head());
             // ProfileGridHost (245-299), 20 under the head: the cards, read
-            // as a list named Profiles.
-            page.grid = el("div", "pr-cards", null, column);
+            // as a list named Profiles, and over them the cue a dragged file
+            // shows (ProfileDropOverlay, 512-519).
+            var host = el("div", "pr-drop-host", null, column);
+            page.grid = el("div", "pr-cards", null, host);
             page.grid.setAttribute("role", "list");
             page.grid.setAttribute("aria-label", S.words.Profiles_Title);
+            var overlay = el("div", "pr-drop-overlay", null, host);
+            overlay.hidden = true;
+            overlay.appendChild(dashedRim());
+            el("span", null, W.Profiles_DropToImport, overlay);
+            dropHost(host, overlay);
+            refuseDrops(column);
             root.appendChild(column);
             if (global.ResizeObserver) new ResizeObserver(layout).observe(page.grid);
             var m = model();
