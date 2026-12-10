@@ -34,8 +34,9 @@
     // its own reset, and the rows it closes (closes) the reverse. A pick
     // row is a ComboBox over a list the box sends, found by the words of
     // the list's item. A part whose controls write other members than they
-    // show runs its own steps (run). Controls that write a member a row
-    // writes too run their own steps once the type's rows are written
+    // show runs its own steps (run), given the type's entry in the catalog.
+    // Controls that write a member a row writes too run their own steps
+    // once the type's rows are written
     // (after), and then the Device and Axis rows whose lists the box makes
     // for the run's own devices (sources, the lines of sourcePickers).
     var TYPES = [
@@ -231,6 +232,12 @@
         { type: "RumbleTrigger", flag: "IsAnyRumbleSetType", run: rumbleTrigger },
         { type: "RumbleStop", flag: "IsAnyRumbleStopType", note: true },
         { type: "RumbleTriggerStop", flag: "IsAnyRumbleStopType", note: true },
+        // Adaptive Trigger Effect (StepFieldsTriggerEffect, 15477-15548)
+        // makes its rows anew with each change of effect, and its stop
+        // (StepFieldsTriggerEffectStop, 15550-15567) has a note of the
+        // catalog's words, so each runs its own steps.
+        { type: "TriggerEffect", flag: "IsTriggerEffectType", run: triggerEffect },
+        { type: "TriggerEffectStop", flag: "IsTriggerEffectStopType", run: triggerEffectStop },
         // Mouse Move (StepFieldsMouseMove, 15924-16008). The source axis row
         // shows while the virtual controller is the source and the device
         // rows while the assigned devices are (MacroItem.cs 3581-3585), so
@@ -1488,6 +1495,309 @@
         out.notes.push("RumbleTrigger: the Rumble part shows for it, its hold and four rows at what a new step holds, read on a fresh connection");
     }
 
+    // Adaptive Trigger Effect (StepFieldsTriggerEffect, 15477-15548). Its
+    // effects are TriggerEffectCatalog.Kinds (TriggerEffectCatalog.cs
+    // 113-167), which the box sends on the page's root (model/PageRoot.cs,
+    // TriggerEffectCatalog). A new step holds Right, Feedback
+    // (TriggerEffectMode 13) with 3 and 6, UntilRelease and 500
+    // (MacroItem.cs 4523-4564, 4661 and 4677), read on a fresh connection
+    // as the step starts and again as the run leaves it. Trigger goes to
+    // Left, and its reset puts back Right (SettingResetCommands.cs
+    // 1926-1930).
+    //
+    // Each state of the effect is checked on the page, then on one fresh
+    // connection (triggerHolds): the mode, the values as
+    // TriggerEffectParameters writes them, whether the encoder takes them
+    // (TriggerEffectIsValid, MacroItem.cs 4655-4659), the kind, which the
+    // Effect picker must show, and the rows, one per parameter in the
+    // encoder's order (4645-4653), each with its range as PadForge's
+    // catalog gives it (TRIGGER_RANGES) and matched by id. A fresh
+    // connection may send the kind and a row whole or as a $ref, as the
+    // graph meets it first on the root or on the step.
+    //
+    // Feedback's Start Zone Slider goes to 7, 12 typed in Strength's box is
+    // held to 8 (TriggerEffectCatalog.cs 230-238), and each row's reset
+    // puts back its default (244-245). Effect then goes to Weapon, where
+    // Start Zone at 7 with End Zone at 6 gives values the encoder refuses,
+    // an end zone not past its start (GameModProtocol.cs 394): the note
+    // (15518) shows, and the row's reset takes it away. Then Off and
+    // Hardest, a preset, with no rows (TriggerEffectCatalog.cs 121 and 157,
+    // GameModProtocol.cs 245), and Multiple-Position Vibration with eleven
+    // (TriggerEffectCatalog.cs 117-118 and 148-149). Effect's reset puts
+    // back Feedback with 3 and 6 from another effect, and from an edited
+    // Feedback, whose rows stay since the mode does not change
+    // (SettingResetCommands.cs 1931-1939, MacroItem.cs 4538-4551 and
+    // 4607-4613).
+    //
+    // While an effect has no rows, PadForge's getter makes them anew on
+    // each read (MacroItem.cs 4636-4643), and every fresh connection reads
+    // it. So each change of effect is heard on the page's own connection
+    // (quietRows): the change must bring the kind, and a rows message
+    // unless it goes from no rows to no rows, and no rows message may come
+    // while one more fresh connection reads the graph and 600 ms pass.
+    //
+    // Holds goes to Duration, which shows Time (IsTriggerEffectTimed,
+    // 4661-4675). Time's Slider goes to 2500, 0 typed in its box is held to
+    // 1 (4677-4687), and its reset puts back 500 (sliderRow,
+    // SettingResetCommands.cs 1945-1949). UntilStopped hides Time, the kit
+    // must refuse its hidden reset, and Holds' reset puts back
+    // UntilRelease (1940-1944).
+    var TRIGGER_SIDE = { prop: "TriggerEffectSide", pf: 15481, kind: "combo", value: "Left", reset: 15488, def: "Right" };
+    var TRIGGER_HOLD = { prop: "TriggerEffectHold", pf: 15524, kind: "combo", value: "Duration", reset: 15531, def: "UntilRelease" };
+    var TRIGGER_HOLD_STOPPED = { prop: "TriggerEffectHold", pf: 15524, kind: "combo", value: "UntilStopped", reset: 15531, def: "UntilRelease" };
+    var TRIGGER_MS = { prop: "TriggerEffectMs", pf: 15539, kind: "text", typed: "0", value: 1, shows: "1", reset: 15542, def: 500, defShows: "500" };
+    var TRIGGER_STARTS = [["TriggerEffectSide", "Right"], ["TriggerEffectMode", 13], ["TriggerEffectParameters", "3,6"], ["TriggerEffectIsValid", true],
+        ["TriggerEffectHold", "UntilRelease"], ["TriggerEffectMs", 500]];
+    // Each effect's parameter ranges in the encoder's order
+    // (TriggerEffectCatalog.cs 102-111 and 117-149), and Multiple-Position
+    // Vibration's values as a new choice of it starts them (117-118).
+    function zones(first) { var r = first.slice(); for (var i = 0; i < 10; i++) r.push([0, 8]); return r; }
+    var TRIGGER_RANGES = { 0: [], 6: [], 13: [[0, 9], [1, 8]], 16: [[2, 7], [3, 8], [1, 8]], 26: zones([[1, 255]]) };
+    var MPV_VALUES = "20,0,0,0,4,4,6,6,8,8,8";
+    var TRIGGER_HEARD = ["TriggerEffectKind", "TriggerEffectRows", "TriggerEffectIsValid"];
+    function idOf(v) { return v && typeof v === "object" ? (v.$ref !== undefined ? v.$ref : v.$id) : undefined; }
+    function triggerKind(mode) {
+        var c = M.root() && M.root().TriggerEffectCatalog;
+        var k = list(c && c.Kinds).filter(function (x) { return x && x.Mode === mode; })[0];
+        if (!k) throw new Error("TriggerEffectCatalog.Kinds holds no effect of mode " + mode);
+        return k;
+    }
+    // The rows the page draws for the effect, in order, each with its
+    // controls and the row the box sent for it.
+    function paramLines() {
+        var rows = list(M.byId(action.$id).TriggerEffectRows);
+        return Array.prototype.filter.call(fields.querySelectorAll('[data-pf="15503"]'), shown).map(function (node, i) {
+            return {
+                row: rows[i], name: node.querySelector(".row-option-label"), slider: node.querySelector('[data-pf="15505"]'),
+                box: node.querySelector('[data-pf="15509"]'), reset: node.querySelector('[data-pf="15511"]')
+            };
+        });
+    }
+    function labels() { return paramLines().map(function (l) { return l.row.Label; }); }
+    function rowIds() { return paramLines().map(function (l) { return l.row.$id; }); }
+
+    // One state of the effect, on the page: the step's mode, values, kind
+    // and validity, the note (15518) shown only while the encoder refuses
+    // the values, the Effect picker showing the kind's words, and a drawn
+    // row for each row the box sent, with its words, its range and its
+    // value in the Slider and the box. Then the same on one fresh
+    // connection, the kind and the rows by id.
+    async function triggerHolds(mode, values, valid, when) {
+        var kind = triggerKind(mode), ranges = TRIGGER_RANGES[mode], effect = pf(fields, 15492), invalid = pf(fields, 15518);
+        var each = values === "" ? [] : values.split(",");
+        await B.waitFor(function () {
+            var a = M.byId(action.$id), rows = list(a.TriggerEffectRows), lines = paramLines();
+            if (a.TriggerEffectMode !== mode || a.TriggerEffectParameters !== values || a.TriggerEffectIsValid !== valid) return false;
+            if (idOf(a.TriggerEffectKind) !== kind.$id || B.comboShows(effect) !== kind.Display || shown(invalid) === valid) return false;
+            if (rows.length !== ranges.length || lines.length !== rows.length) return false;
+            return lines.every(function (l, i) {
+                var r = l.row;
+                return !!r && l.name.textContent === r.Label && r.Min === ranges[i][0] && r.Max === ranges[i][1] && String(r.Value) === each[i]
+                    && +l.slider.min === r.Min && +l.slider.max === r.Max && +l.slider.value === r.Value && l.box.value === String(r.Value);
+            });
+        }, 8000, kind.Display + " with the values " + text(values) + " to show " + when);
+        var rows = list(M.byId(action.$id).TriggerEffectRows), f = await B.fresh();
+        [["TriggerEffectMode", mode], ["TriggerEffectParameters", values], ["TriggerEffectIsValid", valid]].forEach(function (p) {
+            var got = f.get(action.$id, p[0]);
+            if (got !== p[1]) throw new Error("a fresh connection reads " + p[0] + " " + text(got) + " " + when + ", not " + text(p[1]));
+        });
+        if (idOf(f.get(action.$id, "TriggerEffectKind")) !== kind.$id) throw new Error("a fresh connection reads a TriggerEffectKind other than " + kind.Display + " " + when);
+        var ids = list(f.get(action.$id, "TriggerEffectRows")).map(idOf), want = rows.map(function (r) { return r.$id; });
+        if (text(ids) !== text(want)) throw new Error("a fresh connection reads the rows " + text(ids) + " " + when + ", not the page's " + text(want));
+        rows.forEach(function (r) {
+            if (f.get(r.$id, "Value") !== r.Value) throw new Error("a fresh connection reads " + r.Label + " " + text(f.get(r.$id, "Value")) + " " + when + ", not " + r.Value);
+        });
+    }
+
+    // A parameter row's write: its Value, the step's values and whether the
+    // encoder takes them, on the page with the row's Slider and box at the
+    // value and the note (15518) shown only while the encoder refuses
+    // them, then on one fresh connection.
+    async function paramHolds(i, value, values, valid, how) {
+        var l = paramLines()[i], r = l.row;
+        await B.waitFor(function () {
+            var a = M.byId(action.$id);
+            return M.byId(r.$id).Value === value && a.TriggerEffectParameters === values && a.TriggerEffectIsValid === valid
+                && +l.slider.value === value && l.box.value === String(value) && shown(pf(fields, 15518)) !== valid;
+        }, 8000, r.Label + " to read " + value + ", with the values " + text(values) + ", after " + how);
+        var f = await B.fresh();
+        [[r.$id, "Value", value], [action.$id, "TriggerEffectParameters", values], [action.$id, "TriggerEffectIsValid", valid]].forEach(function (p) {
+            var got = f.get(p[0], p[1]);
+            if (got !== p[2]) throw new Error("a fresh connection reads " + (p[0] === r.$id ? r.Label + "'s " : "") + p[1] + " " + text(got) + " after " + how + ", not " + text(p[2]));
+        });
+    }
+    async function rowSlide(i, to, values, valid) {
+        var l = paramLines()[i], what = l.row.Label + "'s Slider (15505)";
+        await B.slide(l.slider, to, what);
+        await paramHolds(i, to, values, valid, what + " moved to " + to);
+    }
+    async function rowType(i, typed, value, values) {
+        var l = paramLines()[i], what = l.row.Label + "'s box (15509)";
+        await B.typeThenLeave(l.box, typed, what);
+        await paramHolds(i, value, values, true, text(typed) + " was typed in " + what);
+    }
+    async function rowReset(i, value, values) {
+        var l = paramLines()[i], what = l.row.Label + "'s reset (15511)";
+        B.click(l.reset, what);
+        await paramHolds(i, value, values, true, what);
+    }
+
+    // The messages the page's own connection got for the step since heard
+    // began (B.tap). Each change of effect brings the step's kind
+    // (MacroItem.cs 4547), which shows the tap was hearing. It brings a
+    // rows message when the effect had rows before (before) or has them
+    // now, and none from no rows to no rows, since the box sends nothing
+    // for a list it sent empty that is still empty (model/Channel.cs,
+    // OnCollectionChanged). A second tap then hears one more fresh
+    // connection read the graph, and 600 ms more, and no rows message may
+    // come. The TriggerEffectIsValid messages in that window, which each
+    // rebuild of the rows raises (MacroItem.cs 4652), are counted for the
+    // notes.
+    async function quietRows(heard, before, what) {
+        function count(got, prop) { return got.filter(function (g) { return g.prop === prop; }).length; }
+        var got = heard.stop(), kinds = count(got, "TriggerEffectKind"), came = count(got, "TriggerEffectRows");
+        var now = list(M.byId(action.$id).TriggerEffectRows).length;
+        if (!kinds) throw new Error("the page's own connection got no TriggerEffectKind message after " + what);
+        if ((before || now) && !came) throw new Error("the page's own connection got no TriggerEffectRows message after " + what);
+        if (!before && !now && came) throw new Error("the page's own connection got " + came + " TriggerEffectRows message(s) after " + what + ", from no rows to no rows");
+        var after = B.tap(action.$id, TRIGGER_HEARD), quiet = [];
+        try {
+            await B.fresh();
+            await B.sleep(600);
+        } finally {
+            quiet = after.stop();
+        }
+        var more = count(quiet, "TriggerEffectRows");
+        if (more) throw new Error("the page's own connection got " + more + " more TriggerEffectRows message(s) after " + what + ", as a fresh connection read the graph");
+        return kinds + " kind and " + came + " rows message(s), then " + count(quiet, "TriggerEffectIsValid") + " TriggerEffectIsValid message(s) in the quiet window";
+    }
+    // A change of effect made by act, which must reach the state
+    // triggerHolds checks and be heard as quietRows says.
+    async function effectChange(act, mode, values, what, log) {
+        var before = list(M.byId(action.$id).TriggerEffectRows).length;
+        var heard = B.tap(action.$id, TRIGGER_HEARD);
+        try {
+            await act();
+            await triggerHolds(mode, values, true, "after " + what);
+        } catch (e) {
+            heard.stop();
+            throw e;
+        }
+        log.push(what + ", " + await quietRows(heard, before, what));
+    }
+    function pickEffect(mode) {
+        return async function () {
+            var kind = triggerKind(mode);
+            await B.comboPick(pf(fields, 15492), function (o) { return o.textContent === kind.Display; }, "the Effect picker (15492)");
+        };
+    }
+    async function resetEffect() { B.click(pf(fields, 15496), "Effect's reset (15496)"); }
+
+    async function triggerEffect() {
+        var c = M.root() && M.root().TriggerEffectCatalog, count = list(c && c.Kinds).length;
+        if (count !== 20) throw new Error("the box sent " + count + " effects in TriggerEffectCatalog.Kinds on the page's root, not PadForge's 20 (TriggerEffectCatalog.cs 119-161)");
+        await B.waitFor(function () { var n = pf(fields, 15492); return n && n.boxCombo && shown(n.boxCombo.box) && n; }, 4000, "the Effect picker (15492)");
+        async function starts(when) {
+            var f = await B.fresh();
+            TRIGGER_STARTS.forEach(function (p) {
+                var got = f.get(action.$id, p[0]);
+                if (got !== p[1]) throw new Error("a fresh connection reads " + p[0] + " " + text(got) + " " + when + ", not " + text(p[1]));
+            });
+        }
+        function timeShows() { return shown(pf(fields, 15535)); }
+        var feedback = triggerKind(13).Display, weapon = triggerKind(16).Display, heard = [];
+        await starts("as the step starts");
+        await triggerHolds(13, "3,6", true, "as the step starts");
+        if (timeShows()) throw new Error("Time (15535) shows while the effect holds until release");
+
+        await drive(TRIGGER_SIDE);
+        await readsBack(action.$id, "TriggerEffectSide", "Left", " after Left was picked");
+        await reset(TRIGGER_SIDE);
+        await readsBack(action.$id, "TriggerEffectSide", "Right", " after its reset");
+
+        var fb = labels();
+        await rowSlide(0, 7, "7,6", true);
+        await rowType(1, "12", 8, "7,8");
+        await rowReset(0, 3, "3,8");
+        await rowReset(1, 6, "3,6");
+
+        await effectChange(pickEffect(16), 16, "3,6,8", weapon + " was picked", heard);
+        var wp = labels();
+        await rowSlide(0, 7, "7,6,8", false);
+        await rowReset(0, 3, "3,6,8");
+
+        await effectChange(pickEffect(0), 0, "", triggerKind(0).Display + " was picked", heard);
+        await effectChange(pickEffect(6), 6, "", triggerKind(6).Display + " was picked", heard);
+        await effectChange(pickEffect(26), 26, MPV_VALUES, triggerKind(26).Display + " was picked", heard);
+        await effectChange(resetEffect, 13, "3,6", "Effect's reset from " + triggerKind(26).Display, heard);
+        var kept = rowIds();
+        await rowSlide(0, 7, "7,6", true);
+        await resetEffect();
+        await triggerHolds(13, "3,6", true, "after Effect's reset from an edited " + feedback);
+        if (text(rowIds()) !== text(kept)) throw new Error("Effect's reset made " + feedback + "'s rows anew, where PadForge keeps them while the mode stays (MacroItem.cs 4538-4551)");
+
+        refuses(15542, "while the effect holds until release");
+        await drive(TRIGGER_HOLD);
+        await B.waitFor(timeShows, 4000, "Time (15535) to show with Duration");
+        await readsBack(action.$id, "TriggerEffectHold", "Duration", " after Duration was picked");
+        await sliderRow(15535, TRIGGER_MS, 2500, 2500);
+        await drive(TRIGGER_HOLD_STOPPED);
+        await B.waitFor(function () { return !timeShows(); }, 4000, "Time (15535) to hide with UntilStopped");
+        await readsBack(action.$id, "TriggerEffectHold", "UntilStopped", " after UntilStopped was picked");
+        refuses(15542, "with UntilStopped picked");
+        await reset(TRIGGER_HOLD);
+        await readsBack(action.$id, "TriggerEffectHold", "UntilRelease", " after its reset");
+        if (timeShows()) throw new Error("Time (15535) shows after Holds' reset");
+        await starts("as the run leaves the step");
+
+        out.records.push({ line: 15481, check: "TriggerEffectSide \"Right\" to \"Left\", read on a fresh connection, and the control shows it" });
+        out.records.push({ line: 15488, check: "TriggerEffectSide \"Left\" back to \"Right\", read on a fresh connection, and the control shows it" });
+        out.records.push({
+            line: 15492, check: "TriggerEffectMode 13 to 16, 0, 6 and 26 as " + [16, 0, 6, 26].map(function (m) { return triggerKind(m).Display; }).join(", ")
+                + " were picked, each read on a fresh connection with its values, its kind and its rows by id, the picker shows it, and the page's own connection got the kind,"
+                + " a rows message where the effect had rows or has them and none from no rows to no rows, and no rows message as one more fresh connection read the graph"
+        });
+        out.records.push({
+            line: 15496, check: "TriggerEffectMode 26 back to 13 with the values \"3,6\", and an edited " + feedback
+                + "'s \"7,6\" back to \"3,6\" with its rows kept, each read on a fresh connection, and the picker shows " + feedback
+        });
+        out.records.push({
+            line: 15505, check: fb[0] + " 3 to 7 as its Slider moved to 7, the values \"3,6\" to \"7,6\", and " + weapon + "'s " + wp[0] + " 3 to 7, values the encoder refuses with "
+                + wp[1] + " at 6, each read on a fresh connection with the box showing it"
+        });
+        out.records.push({ line: 15509, check: fb[1] + " 6 to 8 typed as \"12\", the values \"7,6\" to \"7,8\", read on a fresh connection, and the Slider stands at 8" });
+        out.records.push({
+            line: 15511, check: fb[0] + " 7 back to 3 and " + fb[1] + " 8 back to 6, and " + weapon + "'s " + wp[0]
+                + " 7 back to 3, each read on a fresh connection with the Slider and the box showing it"
+        });
+        out.records.push({ line: 15524, check: "TriggerEffectHold \"UntilRelease\" to \"Duration\", which showed Time, then to \"UntilStopped\", which hid it, each read on a fresh connection, and the control shows it" });
+        out.records.push({ line: 15531, check: "TriggerEffectHold \"UntilStopped\" back to \"UntilRelease\", read on a fresh connection, the control shows it, and Time stays hidden" });
+        out.notes.push("TriggerEffect: the note (15518) showed while " + weapon + "'s values made no effect, and hid after the reset");
+        out.notes.push("TriggerEffect: heard on the page's own connection, " + heard.join("; "));
+        out.notes.push("TriggerEffect: with UntilRelease and with UntilStopped picked, the kit refuses a click on Time's hidden reset (15542)");
+    }
+
+    // Stop Adaptive Trigger Effect (StepFieldsTriggerEffectStop,
+    // 15550-15567): Trigger, as the effect's part has it, goes to Both and
+    // back to Right through its reset (SettingResetCommands.cs 1926-1930),
+    // and the note shows the words of the type's tooltip in the catalog
+    // (15563-15565, MacroTypeCatalog.cs 145).
+    var STOP_SIDE = { prop: "TriggerEffectSide", pf: 15554, kind: "combo", value: "Both", reset: 15561, def: "Right" };
+    async function triggerEffectStop(choice) {
+        await B.waitFor(function () { var n = pf(fields, 15554); return n && n.boxCombo && shown(n.boxCombo.box) && n; }, 4000, "the Trigger picker (15554)");
+        await B.waitFor(function () {
+            return Array.prototype.some.call(fields.querySelectorAll(".macro-actions-note"), function (n) { return shown(n) && n.textContent === choice.Tooltip; });
+        }, 4000, "TriggerEffectStop's note to show the catalog's tooltip");
+        await readsBack(action.$id, "TriggerEffectSide", "Right", " as the step starts");
+        await drive(STOP_SIDE);
+        await readsBack(action.$id, "TriggerEffectSide", "Both", " after Both was picked");
+        await reset(STOP_SIDE);
+        await readsBack(action.$id, "TriggerEffectSide", "Right", " after its reset");
+        out.records.push({ line: 15554, check: "TriggerEffectSide \"Right\" to \"Both\", read on a fresh connection, and the control shows it" });
+        out.records.push({ line: 15561, check: "TriggerEffectSide \"Both\" back to \"Right\", read on a fresh connection, and the control shows it" });
+        out.notes.push("TriggerEffectStop: its note shows the catalog's tooltip");
+    }
+
     async function pickType(t, catalog) {
         var choice = list(catalog.Choices).filter(function (c) { return c && c.Type === t.type; })[0];
         if (!choice) throw new Error("the catalog has no " + t.type);
@@ -1570,7 +1880,7 @@
                 continue;
             }
             if (t.run) {
-                await t.run();
+                await t.run(choice);
                 var ran = await B.fresh();
                 if (ran.get(action.$id, "Type") !== t.type) throw new Error("a fresh connection reads Type " + text(ran.get(action.$id, "Type")));
                 typed.push(t.type);
