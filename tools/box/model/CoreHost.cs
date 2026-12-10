@@ -184,16 +184,21 @@ public sealed class CoreHost
         long shownAt = Stopwatch.GetTimestamp();
         var own0 = Snap(s);
         _lastActor = s;
+        var ownTop = s.Connection.SentByMember = new();
         s.Connection.Receive(json);
+        s.Connection.SentByMember = null;
         long ownAt = Stopwatch.GetTimestamp();
         var own = Snap(s) - own0;
         if (sentTag != null) s.Tag = sentTag;
         var others = default(Counts);
+        var othersTop = new Dictionary<string, (int Count, long Bytes)>();
         foreach (var other in _sessions)
             if (!ReferenceEquals(other, s))
             {
                 var before = Snap(other);
+                if (other.Connection != null) other.Connection.SentByMember = othersTop;
                 other.Connection?.Flush();
+                if (other.Connection != null) other.Connection.SentByMember = null;
                 others += Snap(other) - before;
             }
         DropFallenBehind();
@@ -207,8 +212,14 @@ public sealed class CoreHost
                 s.Number, Describe(json), json.Length, ms,
                 Stopwatch.GetElapsedTime(started, shownAt).TotalMilliseconds,
                 Stopwatch.GetElapsedTime(shownAt, ownAt).TotalMilliseconds, own,
-                Stopwatch.GetElapsedTime(ownAt).TotalMilliseconds, _sessions.Count - 1, others));
+                Stopwatch.GetElapsedTime(ownAt).TotalMilliseconds, _sessions.Count - 1, others) + Top(ownTop));
     }
+
+    /// <summary>The members that took the most bytes in a page's answer,
+    /// for the slow-message line.</summary>
+    static string Top(Dictionary<string, (int Count, long Bytes)> sent)
+        => sent.Count == 0 ? "" : ". Most sent to it: " + string.Join(", ", sent.OrderByDescending(kv => kv.Value.Bytes).Take(8)
+            .Select(kv => string.Format(CultureInfo.InvariantCulture, "{0} {1}x {2:N0} bytes", kv.Key, kv.Value.Count, kv.Value.Bytes)));
 
     /// <summary>What a page's connection has sent and spent, for the
     /// slow-message line.</summary>

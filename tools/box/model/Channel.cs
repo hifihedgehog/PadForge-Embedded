@@ -151,6 +151,9 @@ public sealed class Connection : IDisposable
     public double SweepMs;
     /// <summary>Time spent in flushes, sweeps included, in milliseconds.</summary>
     public double FlushMs;
+    /// <summary>While set, each change sent is counted here under its
+    /// type and member, with its bytes, for the slow-message line.</summary>
+    public Dictionary<string, (int Count, long Bytes)> SentByMember;
 
     readonly PropertyChangedEventHandler _onProperty;
     readonly NotifyCollectionChangedEventHandler _onCollection;
@@ -302,6 +305,7 @@ public sealed class Connection : IDisposable
                 SkippedUnchanged++;
                 continue;
             }
+            long bytesBefore = BytesSent;
             if (Send(w =>
                 {
                     w.WriteString("op", "change");
@@ -321,6 +325,12 @@ public sealed class Connection : IDisposable
                 return n;
             }
             n++;
+            if (SentByMember != null)
+            {
+                string key = _gw.TypeName(o.GetType()) + "." + member;
+                var (count, bytes) = SentByMember.GetValueOrDefault(key);
+                SentByMember[key] = (count + 1, bytes + BytesSent - bytesBefore);
+            }
             // F2, right after the change that dropped a mention, so the
             // changes still queued skip what it cut off.
             if (_sweepNeeded) Sweep();
