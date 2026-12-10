@@ -1,5 +1,5 @@
-// Checks the pad page's shift-layer calls on a box (PadPage.Layers.cs, in
-// the box's model). It records no page-check units. It adds a macro on slot 1, adds
+// Checks the pad page's shift-layer calls on a box (model/PageRoot.Layers.cs
+// 21 and 42). It records no page-check units. It adds a macro on slot 1, adds
 // a layer through AddShiftLayer_Click as the Shift Layer window's Save hands
 // it over, puts the macro on the layer, and deletes the layer through
 // ConfirmAndDeleteLayer as the page's confirm does. PadForge's delete
