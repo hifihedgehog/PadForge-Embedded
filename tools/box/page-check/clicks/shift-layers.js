@@ -158,10 +158,14 @@
         await B.waitFor(function () { return M.byId(rw.$id).LayerNameBoxText === LAYER + "2"; }, 5000, "the new name");
         M.invoke(M.byId(rw.$id), "SaveButton_Click");
         await windowClosed("Save to close the renamed window");
+        // PadForge renames the layer's mask with its name and moves the slot
+        // to the new mask (PadPage.xaml.cs 3472-3536).
+        var oldMask = mask;
+        mask = M.byId(pad1.$id).ActiveLayerMask;
         var fr = await B.fresh();
         var tabsText = JSON.stringify(list(fr.get(pad1.$id, "LayerTabs")).map(function (t) { return (t && fr.obj(t.$id)) || t; }));
         out.notes.push("after the rename a fresh connection's tabs carry the new name: " + (tabsText.indexOf(LAYER + "2") >= 0)
-            + ", and the slot stays at the layer: " + (fr.get(pad1.$id, "ActiveLayerMask") === mask));
+            + ", and the slot is at the layer's new mask: " + (fr.get(pad1.$id, "ActiveLayerMask") === mask && mask !== oldMask));
         if (tabsText.indexOf(LAYER + "2") < 0) throw new Error("the rename did not reach the tabs");
 
         B.step("base");
@@ -236,9 +240,18 @@
                 M.invoke(M.byId(open.$id), "Cancel");
                 await windowClosed("the window's clean-up");
             }
+            if (layerAdded && pad1) {
+                var shown = M.byId(pad1.$id).ActiveLayerMask;
+                if (shown && shown !== "Base") mask = shown;
+            }
             if (layerAdded && mask && pad1) {
-                M.invoke(M.byId(pad1.$id), "ConfirmAndDeleteLayer", { mask: mask });
-                await B.waitFor(function () { return M.byId(pad1.$id).ActiveLayerMask === "Base"; }, 8000, "the layer's clean-up");
+                try {
+                    M.invoke(M.byId(pad1.$id), "ConfirmAndDeleteLayer", { mask: mask });
+                    await B.waitFor(function () { return M.byId(pad1.$id).ActiveLayerMask === "Base"; }, 8000, "the layer's clean-up");
+                } catch (e) {
+                    out.ok = false;
+                    out.error = (out.error ? out.error + "; " : "") + "clean-up: " + String(e && e.message || e);
+                }
             }
             if (mac1 && pad1) await removeMacro(pad1, mac1);
             if (mac2 && pad2 && M.byId(pad2.$id)) await removeMacro(pad2, mac2);
