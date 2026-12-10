@@ -54,6 +54,13 @@
         MacroAction_TextBlock_Text: "Text", // 1568
         MacroAction_TextBlock_Delay: "Delay Between Letters", // 1569
         MacroAction_TextBlock_Delay_Tooltip: "Milliseconds between typed characters, up to 1000. 0 types the whole text at once.", // 1570
+        DreamcastScreen_Mode_Label: "Show", // 1603
+        DreamcastScreen_Mode_ProfileName: "Profile Name", // 1605
+        DreamcastScreen_Mode_ProfileNumber: "Profile Number", // 1606
+        DreamcastScreen_Mode_ProfilePicture: "Profile Picture", // 1607
+        DreamcastScreen_Mode_Clock: "Clock", // 1608
+        DreamcastScreen_Mode_PlayTime: "Play Time", // 1609
+        DreamcastScreen_Mode_Picture: "Chosen Picture", // 1610
         Pad_Lighting_KeyColors_Others: "Other Lights", // 2196
         Pad_Lighting_KeyColors_Others_Off: "Off", // 2200
         Pad_Lighting_KeyColors_Others_Color: "One Color", // 2201
@@ -64,6 +71,10 @@
         Macro_Reset_InsetY: "Reset Inset Y", // 2362
         Macro_Reset_RampStart: "Reset Ramp Start", // 2363
         Macro_Reset_RampEnd: "Reset Ramp End", // 2364
+        Pad_ScrollUp: "Up", // 2597
+        Pad_ScrollDown: "Down", // 2598
+        Pad_ScrollLeft: "Left", // 2599
+        Pad_ScrollRight: "Right", // 2600
         Macro_InputDevice: "Assigned Devices", // 2627
         Macro_OutputController: "Virtual Controller", // 2628
         Macro_Do_Header: "Do", // 2636
@@ -130,7 +141,20 @@
         KeyboardScreens_Kind_Color: "Color Screen", // 6028
         KeyboardScreens_Kind_Arx: "Arx Control", // 6029
         KeyboardScreens_Kind_Strike7: "S.T.R.I.K.E. 7", // 6030
+        KeyboardScreens_Mode_Off: "Off", // 6031
+        KeyboardScreens_Mode_Stopwatch: "Stopwatch", // 6032
+        KeyboardScreens_Mode_Lightbar: "Lightbar Color", // 6033
+        KeyboardScreens_Mode_OfflineDevices: "Offline Devices", // 6034
+        MacroAction_KeyboardScreenMode_Hint: "The mode stays until another macro or the screen’s dialog changes it.", // 6108
+        MacroAction_Stopwatch_StartPause: "Start or Pause Stopwatch", // 6111
+        MacroAction_Stopwatch_Reset: "Reset Stopwatch", // 6112
+        MacroAction_Stopwatch_Hint: "Reset stops the stopwatch and sets it back to zero. Every keyboard screen and Screen Overlay in Stopwatch mode shows the same stopwatch.", // 6113
+        MacroAction_PanKeyboardScreen_Hint: "Moves each screen that feeds this slot and shows a chosen picture larger than itself. The window stops at the picture’s edges. A Screen Overlay moves when its zoom is above 100 percent, whichever slot runs the macro. A macro that names one overlay moves that overlay alone.", // 6117
         Macro_KeyboardScreen_Kind: "Screen", // 6118
+        Macro_Stopwatch_Action: "Action", // 6119
+        Macro_Pan_Direction: "Direction", // 6120
+        Macro_Pan_Step: "Step", // 6121
+        Common_Pixels: "px", // 6122
         MacroAction_ClearKeyColors_Tooltip: "Ends the Set Key Colors actions running on this virtual controller that light one of the keys picked here, or every one when none is picked.", // 6398
         MacroAction_KeyColors_Keys: "Keys", // 6412
         MacroAction_KeyColors_AllLights: "Every Light", // 6413
@@ -1229,6 +1253,103 @@
                 }), 14999));
                 row.appendChild(settingReset(src, a, "ScreenOverlayNumber", SW.Macro_KeyboardScreen_Overlay, 15001));
                 return row;
+            }
+        },
+        // StepFieldsCrosshairTarget (15006-15013) and
+        // StepFieldsTouchControllerPad (15017-15032) stay off the page:
+        // Toggle Crosshair and Show Touch Controller Pad act on what PadForge
+        // draws on the PC's screen. Show Keyboard
+        // Screen's pictures (StepFieldsShowKeyboardScreen, 15036-15076) wait
+        // for Add Picture, as Show Dreamcast Screen's do.
+        //
+        // StepFieldsKeyboardScreenMode (15079-15102): Show, the modes in
+        // their own order, 180 wide at the least and sized to its items,
+        // SelectedIndex bound to ScreenModeIndex, so the place is the mode
+        // (MacroItem.cs 5398-5402, KeyboardScreenService.cs 21-47), then the
+        // hint. The setter takes a mode out of range as Lightbar Color, a new
+        // step's mode, and the reset puts that back (MacroItem.cs 5379 and
+        // 5387-5388, KeyboardScreenService.cs 74, SettingResetCommands.cs
+        // 2108-2112).
+        {
+            flag: "IsKeyboardScreenModeType",
+            members: ["ScreenModeIndex"],
+            build: function (src, a) {
+                var part = K.stack();
+                var row = part.appendChild(line());
+                row.appendChild(label(SW.DreamcastScreen_Mode_Label));
+                row.appendChild(tag(fixedCombo(src, a, "ScreenModeIndex", [
+                    { text: SW.KeyboardScreens_Mode_Off },
+                    { text: SW.DreamcastScreen_Mode_ProfileName },
+                    { text: SW.DreamcastScreen_Mode_ProfileNumber },
+                    { text: SW.DreamcastScreen_Mode_ProfilePicture },
+                    { text: SW.DreamcastScreen_Mode_Clock },
+                    { text: SW.DreamcastScreen_Mode_PlayTime },
+                    { text: SW.DreamcastScreen_Mode_Picture },
+                    { text: SW.KeyboardScreens_Mode_Stopwatch },
+                    { text: SW.KeyboardScreens_Mode_Lightbar },
+                    { text: SW.KeyboardScreens_Mode_OfflineDevices }
+                ], { byIndex: true, minWidth: 180, sizeToItems: true, label: SW.DreamcastScreen_Mode_Label }), 15083));
+                row.appendChild(settingReset(src, a, "ScreenMode", SW.DreamcastScreen_Mode_Label, 15096));
+                part.appendChild(note(SW.MacroAction_KeyboardScreenMode_Hint));
+                return part;
+            }
+        },
+        // StepFieldsStopwatch (15104-15119): Action, Start or Pause and
+        // Reset, 180 wide at the least and sized to its items, SelectedIndex
+        // bound to StopwatchActionIndex (MacroItem.cs 5420-5424,
+        // KeyboardScreenService.cs 50-54), then the hint. The setter takes
+        // an action out of range as Start or Pause, a new step's action, and
+        // the reset puts that back (MacroItem.cs 5404 and 5411-5412,
+        // SettingResetCommands.cs 2113-2117).
+        {
+            flag: "IsStopwatchType",
+            members: ["StopwatchActionIndex"],
+            build: function (src, a) {
+                var part = K.stack();
+                var row = part.appendChild(line());
+                row.appendChild(label(SW.Macro_Stopwatch_Action));
+                row.appendChild(tag(fixedCombo(src, a, "StopwatchActionIndex", [
+                    { text: SW.MacroAction_Stopwatch_StartPause },
+                    { text: SW.MacroAction_Stopwatch_Reset }
+                ], { byIndex: true, minWidth: 180, sizeToItems: true, label: SW.Macro_Stopwatch_Action }), 15108));
+                row.appendChild(settingReset(src, a, "StopwatchAction", SW.Macro_Stopwatch_Action, 15113));
+                part.appendChild(note(SW.MacroAction_Stopwatch_Hint));
+                return part;
+            }
+        },
+        // StepFieldsPanKeyboardScreen (15121-15144): Direction, Left, Right,
+        // Up and Down, 180 wide at the least and sized to its items,
+        // SelectedIndex bound to PanDirectionIndex (MacroItem.cs 5443-5447,
+        // KeyboardScreenService.cs 58-64). Then Step in pixels, written when
+        // its box loses the focus, which the setter holds to 1 through 2048
+        // (MacroItem.cs 5452-5460, KeyboardScreenRenderer.cs 23), then the
+        // hint. A new step pans Right by 16, and the resets put those back
+        // (MacroItem.cs 5426 and 5449-5450, SettingResetCommands.cs
+        // 2118-2127). The setter takes a direction out of range as Right
+        // (MacroItem.cs 5434-5435).
+        {
+            flag: "IsPanKeyboardScreenType",
+            members: ["PanDirectionIndex", "PanStep"],
+            build: function (src, a) {
+                var part = K.stack();
+                var row = part.appendChild(line());
+                row.appendChild(label(SW.Macro_Pan_Direction));
+                row.appendChild(tag(fixedCombo(src, a, "PanDirectionIndex", [
+                    { text: SW.Pad_ScrollLeft },
+                    { text: SW.Pad_ScrollRight },
+                    { text: SW.Pad_ScrollUp },
+                    { text: SW.Pad_ScrollDown }
+                ], { byIndex: true, minWidth: 180, sizeToItems: true, label: SW.Macro_Pan_Direction }), 15125));
+                row.appendChild(settingReset(src, a, "PanDirection", SW.Macro_Pan_Direction, 15132));
+                var step = part.appendChild(line());
+                step.appendChild(label(SW.Macro_Pan_Step));
+                step.appendChild(tag(K.valueEdit(src, a, "PanStep", {
+                    int: true, cls: "macros-field", label: SW.Macro_Pan_Step
+                }), 15136));
+                step.appendChild(K.unit(SW.Common_Pixels));
+                step.appendChild(settingReset(src, a, "PanStep", SW.Macro_Pan_Step, 15138));
+                part.appendChild(note(SW.MacroAction_PanKeyboardScreen_Hint));
+                return part;
             }
         },
         // StepFieldsMouseMove (15924-16008), 6 under it, for the MouseMove

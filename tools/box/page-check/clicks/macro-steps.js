@@ -174,6 +174,32 @@
                 { prop: "ProblemRecordingModeIndex", pf: 14984, kind: "combo", value: 2, reset: 14990, def: 0 }
             ]
         },
+        // Keyboard Screen Mode shares the kind row, which runs with Show
+        // Keyboard Screen, and adds Show (StepFieldsKeyboardScreenMode,
+        // 15079-15102). A new step shows Lightbar Color, 8, and the reset
+        // puts it back (MacroItem.cs 5379, SettingResetCommands.cs
+        // 2108-2112). Stopwatch's reset puts back Start or Pause (2113-2117).
+        // Pan Keyboard Screen Picture names an overlay, a row that runs with
+        // Show Keyboard Screen, and its Step box takes 5000, which the setter
+        // holds to 2048 (MacroItem.cs 5457, KeyboardScreenRenderer.cs 23).
+        // The resets put back Right and 16 (SettingResetCommands.cs
+        // 2118-2127).
+        {
+            type: "KeyboardScreenMode", flag: "IsKeyboardScreenModeType", rows: [
+                { prop: "ScreenModeIndex", pf: 15083, kind: "combo", value: 4, reset: 15096, def: 8 }
+            ]
+        },
+        {
+            type: "Stopwatch", flag: "IsStopwatchType", rows: [
+                { prop: "StopwatchActionIndex", pf: 15108, kind: "combo", value: 1, reset: 15113, def: 0 }
+            ]
+        },
+        {
+            type: "PanKeyboardScreen", flag: "IsPanKeyboardScreenType", rows: [
+                { prop: "PanDirectionIndex", pf: 15125, kind: "combo", value: 2, reset: 15132, def: 1 },
+                { prop: "PanStep", pf: 15136, kind: "text", typed: "5000", value: 2048, shows: "2048", reset: 15138, def: 16, defShows: "16" }
+            ]
+        },
         // Mouse Move (StepFieldsMouseMove, 15924-16008). The source axis row
         // shows while the virtual controller is the source and the device
         // rows while the assigned devices are (MacroItem.cs 3581-3585), so
