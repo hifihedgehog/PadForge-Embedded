@@ -101,7 +101,9 @@
 
     // HomePage.Cards.cs: the sizes of the cards and Auto's rule.
     var DETAILED_MIN = 470, COMPACT_MIN = 300, CARD_GAP = 16;
-    var HOME_CARDS = { Auto: 0, Detailed: 1, Compact: 2 };   // DashboardViewModel.Cards.cs 6-11
+    // HomeCardSize (DashboardViewModel.Cards.cs 6-11). The box sends an enum by
+    // its name and takes a set of one by its name.
+    var HOME_CARDS = { Auto: "Auto", Detailed: "Detailed", Compact: "Compact" };
 
     // ZackslyTriggerOuterBodyGeometry (Resources/ControllerIcons.xaml 47),
     // the trigger of Sticks & Triggers, after Zacksly's "Xbox Series Button
