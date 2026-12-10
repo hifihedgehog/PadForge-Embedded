@@ -35,6 +35,8 @@
     /* The strengths a glow or a band is drawn at: the two hex digits in a
        name are its alpha (App.xaml 59-90, 109-120). */
     --EmberColor: #FF6B2C;                             /* App.xaml 66 */
+    --Ember21Color: rgba(255, 107, 44, 0.129);         /* #21FF6B2C, App.xaml 73 */
+    --Ember8CColor: rgba(255, 107, 44, 0.549);         /* #8CFF6B2C, App.xaml 77 */
     --Ember99Color: rgba(255, 107, 44, 0.6);           /* #99FF6B2C, App.xaml 78 */
     --Ember14Brush: rgba(255, 107, 44, 0.078);         /* #14FF6B2C, App.xaml 82 */
     --Ember30Brush: rgba(255, 107, 44, 0.188);         /* #30FF6B2C, App.xaml 84 */
@@ -59,6 +61,7 @@
     --ColdInputColor: #58B6E4;                         /* App.xaml 103 */
     --ColdInput80Color: rgba(88, 182, 228, 0.502);     /* #8058B6E4, App.xaml 104 */
     --ColdInputBrush: #58B6E4;                         /* App.xaml 105 */
+    --ColdInput14Brush: rgba(88, 182, 228, 0.078);     /* #1458B6E4, App.xaml 106 */
     --ColdInput1ABrush: rgba(88, 182, 228, 0.102);     /* #1A58B6E4, App.xaml 107 */
     --ColdInput59Brush: rgba(88, 182, 228, 0.349);     /* #5958B6E4, App.xaml 108 */
     /* A stick's radar: its outer ring, its inner rings and crosshair, and
