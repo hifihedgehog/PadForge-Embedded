@@ -77,7 +77,7 @@ public sealed class Connection : IDisposable
 
     /// <summary>Per object sent, per member that holds a watched list, the
     /// list this connection last sent there and whether it went empty.</summary>
-    readonly Dictionary<long, Dictionary<string, (WeakReference<object> List, bool Empty)>> _lists = new();
+    readonly Dictionary<long, Dictionary<string, (WeakReference<object> List, bool Empty, bool Changed)>> _lists = new();
 
     /// <summary>The member FlushRound is reading. A change its list raises
     /// during the read is in the value sent next.</summary>
@@ -147,16 +147,26 @@ public sealed class Connection : IDisposable
     /// <summary>Changes not sent because the page holds the value (F1),
     /// sweeps run, and objects forgotten (F2), since the connection opened.</summary>
     public int SkippedUnchanged, Sweeps, Forgotten;
+    /// <summary>Of SkippedUnchanged, the lists raised again unchanged.</summary>
+    public int SkippedLists;
     /// <summary>Time spent in sweeps, in milliseconds.</summary>
     public double SweepMs;
     /// <summary>Time spent in flushes, sweeps included, in milliseconds.</summary>
     public double FlushMs;
+    /// <summary>While set, each change sent is counted here under its
+    /// type and member, with its bytes, for the slow-message line.</summary>
+    public Dictionary<string, (int Count, long Bytes)> SentByMember;
 
     readonly PropertyChangedEventHandler _onProperty;
     readonly NotifyCollectionChangedEventHandler _onCollection;
 
     public int MessagesSent;
     public long BytesSent;
+
+    /// <summary>Why the page may not set this object's member or run its
+    /// command or call of this name now, or null when it may. A set it
+    /// refuses still gets its answer, the value the box holds.</summary>
+    public Func<object, string, string> Refuses;
 
     public Connection(ObjectIds ids, GraphWriter writer, Action<string> send, Action<string> log,
         Action<Action> post = null)
@@ -295,6 +305,20 @@ public sealed class Connection : IDisposable
                 continue;
             }
             finally { _reading = reading; }
+            // The same list the member last sent, unchanged since: WPF sets a
+            // binding's target only when the value differs (DependencyObject.cs
+            // 1512, 3375-3387), so a member raised again with it changes
+            // nothing. A change of the list's items raises its own
+            // CollectionChanged, which marks it (OnCollectionChanged), and
+            // each item with an id has its own changes.
+            if (!forced && value is INotifyCollectionChanged && _lists.TryGetValue(id, out var listsOf)
+                && listsOf.TryGetValue(member, out var sentList) && !sentList.Changed
+                && sentList.List.TryGetTarget(out var wasList) && ReferenceEquals(wasList, value))
+            {
+                SkippedUnchanged++;
+                SkippedLists++;
+                continue;
+            }
             // F1: the page already holds this value.
             if (!forced && GraphWriter.IsScalar(value) && _last.TryGetValue(id, out var lastOf)
                 && lastOf.TryGetValue(member, out var was) && Equals(was, value))
@@ -302,6 +326,7 @@ public sealed class Connection : IDisposable
                 SkippedUnchanged++;
                 continue;
             }
+            long bytesBefore = BytesSent;
             if (Send(w =>
                 {
                     w.WriteString("op", "change");
@@ -321,6 +346,12 @@ public sealed class Connection : IDisposable
                 return n;
             }
             n++;
+            if (SentByMember != null)
+            {
+                string key = _gw.TypeName(o.GetType()) + "." + member;
+                var (count, bytes) = SentByMember.GetValueOrDefault(key);
+                SentByMember[key] = (count + 1, bytes + BytesSent - bytesBefore);
+            }
             // F2, right after the change that dropped a mention, so the
             // changes still queued skip what it cut off.
             if (_sweepNeeded) Sweep();
@@ -347,6 +378,7 @@ public sealed class Connection : IDisposable
             {
                 case "set": Set(r); break;
                 case "invoke": Invoke(r); break;
+                case "reread": Reread(r); break;
                 default: _log($"message with op '{op}' ignored"); break;
             }
         }
@@ -400,6 +432,11 @@ public sealed class Connection : IDisposable
         }
         MarkDirty(id, prop);
         _forced.Add((id, prop));
+        if (Refuses?.Invoke(o, prop) is string no)
+        {
+            _log($"set: {_gw.TypeName(o.GetType())}.{prop} refused: {no}");
+            return;
+        }
         if (m.Set == null)
         {
             _log($"set: {_gw.TypeName(o.GetType())}.{prop} cannot be written");
@@ -431,6 +468,11 @@ public sealed class Connection : IDisposable
         if (o == null || !_policy.TryGetValue(id, out var policy))
         {
             _log($"invoke: no object #{id} on this connection");
+            return;
+        }
+        if (Refuses?.Invoke(o, name) is string no)
+        {
+            _log($"invoke: {_gw.TypeName(o.GetType())}.{name} refused: {no}");
             return;
         }
         var c = MemberSet.FindIn(_gw.CommandsOf(o.GetType(), policy), name);
@@ -465,6 +507,33 @@ public sealed class Connection : IDisposable
         cmd.Execute(arg);
     }
 
+    /// <summary>{ op: "reread", id, prop }: sends the member again as its
+    /// getter reads it now, or with no prop every member the object went out
+    /// with, as a WPF binding reads its source when a new container binds
+    /// it (BindingExpression.cs 998-1017). The change goes to this page
+    /// alone, whether or not the value moved. It changes nothing on the
+    /// box, so a dialog does not refuse it.</summary>
+    void Reread(JsonElement r)
+    {
+        long id = r.GetProperty("id").GetInt64();
+        var o = _ids.Find(id);
+        if (o == null || !_policy.TryGetValue(id, out var policy))
+        {
+            _log($"reread: no object #{id} on this connection");
+            return;
+        }
+        string prop = r.TryGetProperty("prop", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;
+        bool found = false;
+        foreach (var m in _gw.ValuesOf(o.GetType(), policy))
+        {
+            if (prop != null && m.Name != prop) continue;
+            MarkDirty(id, m.Name);
+            _forced.Add((id, m.Name));
+            found = true;
+        }
+        if (!found && prop != null) _log($"reread: {_gw.TypeName(o.GetType())} has no member {prop} on the page");
+    }
+
     // ── Watching what was sent ──
 
     void OnObjectWritten(object o, Policy policy)
@@ -487,8 +556,8 @@ public sealed class Connection : IDisposable
         if (!_lists.TryGetValue(holderId, out var listsOf)) _lists[holderId] = listsOf = new();
         bool empty = list is ICollection { Count: 0 };
         listsOf[member] = listsOf.TryGetValue(member, out var was) && was.List.TryGetTarget(out var l) && ReferenceEquals(l, list)
-            ? (was.List, empty)
-            : (new WeakReference<object>(list), empty);
+            ? (was.List, empty, false)
+            : (new WeakReference<object>(list), empty, false);
         if (Watch(list)) incc.CollectionChanged += _onCollection;
     }
 
@@ -555,9 +624,13 @@ public sealed class Connection : IDisposable
                 hs.RemoveAt(i);
                 continue;
             }
-            // Nothing for the page: a list sent empty that is still empty,
-            // or the member FlushRound is reading, which it sends next.
-            if (sent.Empty && empty || _reading == (holderId, member)) continue;
+            // Nothing for the page: a list sent empty that is still empty.
+            if (sent.Empty && empty) continue;
+            listsOf[member] = (sent.List, sent.Empty, true);
+            // The member FlushRound is reading goes out next, so it is not
+            // marked again. The change is still recorded, or FlushRound would
+            // take the same list back from the getter as unchanged.
+            if (_reading == (holderId, member)) continue;
             MarkDirty(holderId, member);
         }
     }
