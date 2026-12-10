@@ -970,14 +970,14 @@
         "last": 22
       },
       {
-        "text": "    /// <summary>The services PadForge's MainWindow makes and wires in its\n    /// constructor (MainWindow.xaml.cs 210 onward), made and wired here by\n    /// MainWindow's own lines in MainWindow's order. The box makes no\n    /// window, so every line that sets up a view stays out. The fields\n    /// carry MainWindow's names, so the lines compile unchanged.</summary>\n    internal sealed class MainWindowServices\n    {\n        internal MainViewModel _viewModel;\n        internal SettingsService _settingsService;\n        internal InputService _inputService;\n        internal DeviceService _deviceService;\n        internal RecorderService _recorderService;\n\n        /// <summary>MainWindow's controller page, x:Name PadPageView. The box\n        /// has no view: its PadPage carries the page's record events\n        /// (PadPage.RecordEvents.cs), which the page's calls raise, and the\n        /// selected pad as its DataContext, as BindPadPage sets it.</summary>\n        internal readonly PadForge.Views.PadPage PadPageView = new PadForge.Views.PadPage();\n        private System.Windows.Threading.DispatcherTimer _sdlPumpTimer;\n"
+        "text": "    /// <summary>The services PadForge's MainWindow makes and wires in its\n    /// constructor (MainWindow.xaml.cs 210 onward), made and wired here by\n    /// MainWindow's own lines in MainWindow's order. The box makes no\n    /// window, so every line that sets up a view stays out. The fields\n    /// carry MainWindow's names, so the lines compile unchanged.</summary>\n    internal sealed partial class MainWindowServices\n    {\n        internal MainViewModel _viewModel;\n        internal SettingsService _settingsService;\n        internal InputService _inputService;\n        internal DeviceService _deviceService;\n        internal RecorderService _recorderService;\n\n        /// <summary>MainWindow's controller page, x:Name PadPageView. The box\n        /// has no view: its PadPage carries the page's record events\n        /// (PadPage.RecordEvents.cs), which the page's calls raise, and the\n        /// selected pad as its DataContext, as BindPadPage sets it.</summary>\n        internal readonly PadForge.Views.PadPage PadPageView = new PadForge.Views.PadPage();\n        private System.Windows.Threading.DispatcherTimer _sdlPumpTimer;\n"
       },
       {
         "first": 71,
         "last": 95
       },
       {
-        "text": "\n        /// <summary>MainWindow's Dispatcher: the dispatcher of the thread that\n        /// makes the services, the thread InputService.Start runs\n        /// SDL_Init on.</summary>\n        private System.Windows.Threading.Dispatcher Dispatcher { get; } =\n            System.Windows.Threading.Dispatcher.CurrentDispatcher;\n\n        /// <summary>MainWindow's constructor, its service lines: the services\n        /// made, the device service's events, the SDL pump, each pad's wiring\n        /// (its assignment offer, tests, records, settings marked dirty) and the\n        /// recorder's handlers.</summary>\n        internal void Create()\n        {"
+        "text": "\n        /// <summary>MainWindow's Dispatcher: the dispatcher of the thread that\n        /// makes the services, the thread InputService.Start runs\n        /// SDL_Init on.</summary>\n        private System.Windows.Threading.Dispatcher Dispatcher { get; } =\n            System.Windows.Threading.Dispatcher.CurrentDispatcher;\n\n        /// <summary>MainWindow's constructor, its service lines: the services\n        /// made, the settings commands, the settings marked dirty when the\n        /// Settings and Dashboard view models change, the device service's\n        /// events, the SDL pump, each pad's wiring (its assignment offer, tests,\n        /// records, settings marked dirty) and the recorder's handlers.</summary>\n        internal void Create()\n        {"
       },
       {
         "first": 336,
@@ -988,7 +988,7 @@
         "last": 373
       },
       {
-        "first": 379,
+        "first": 374,
         "last": 379
       },
       {
@@ -998,6 +998,44 @@
       {
         "first": 391,
         "last": 392
+      },
+      {
+        "first": 449,
+        "last": 452
+      },
+      {
+        "first": 476,
+        "last": 537
+      },
+      {
+        "first": 546,
+        "last": 546
+      },
+      {
+        "first": 561,
+        "last": 563
+      },
+      {
+        "text": "                // 564-565 turn Start at Login on or off, a Windows scheduled\n                // task, which the box does not have."
+      },
+      {
+        "first": 566,
+        "last": 589
+      },
+      {
+        "text": "                // 590-596 show the tray icon, which is the window's."
+      },
+      {
+        "first": 597,
+        "last": 650
+      },
+      {
+        "first": 652,
+        "last": 755
+      },
+      {
+        "first": 814,
+        "last": 828
       },
       {
         "first": 952,
@@ -1016,6 +1054,10 @@
         "last": 989
       },
       {
+        "first": 994,
+        "last": 995
+      },
+      {
         "first": 1018,
         "last": 1029
       },
@@ -1024,11 +1066,37 @@
         "last": 2375
       },
       {
-        "text": "        }\n\n        /// <summary>MainWindow.xaml.cs 2547, later in the same\n        /// constructor.</summary>\n        internal void Initialize()\n        {"
+        "first": 2423,
+        "last": 2429
+      },
+      {
+        "text": "        }\n\n        /// <summary>MainWindow.xaml.cs 2547-2684, later in the same\n        /// constructor: the settings read, Remote Link's identity choice\n        /// shown, the profile shortcuts loaded, the main view model's handler,\n        /// and the sidebar and Home filled with the saved slots. The lines\n        /// between them restore the window and read Windows' drivers\n        /// (2556-2644).</summary>\n        internal void Initialize()\n        {"
       },
       {
         "first": 2547,
         "last": 2547
+      },
+      {
+        "first": 2549,
+        "last": 2554
+      },
+      {
+        "first": 2646,
+        "last": 2652
+      },
+      {
+        "text": "                    // 2653-2658 end the message line's fade and have a screen\n                    // reader read the line: the page does both."
+      },
+      {
+        "first": 2659,
+        "last": 2668
+      },
+      {
+        "text": "                    // 2669 draws the rail's flames again. The page draws its\n                    // own rail."
+      },
+      {
+        "first": 2670,
+        "last": 2684
       },
       {
         "text": "        }\n\n        /// <summary>MainWindow.xaml.cs 2698-2714, the engine's start when the\n        /// command line or the Start Engine Automatically setting asks for it.\n        /// The command line's own steps stay out (2703, 2712 and\n        /// 2715-2719): the box's PadForge starts with no switches.</summary>\n        internal void Start()\n        {"
@@ -1050,7 +1118,14 @@
         "last": 2714
       },
       {
-        "text": "        }\n\n        /// <summary>MainWindow.xaml.cs 3450-3467, the message line's decay,\n        /// which MainWindow's always-on 5 s status lane runs (3384-3389 and\n        /// 3399-3404). The box has no window and so no motion: it takes the\n        /// branch without the fade (3453-3457), and the page fades the line\n        /// as it clears.</summary>\n        internal void SweepStatusMessage()\n        {"
+        "text": "        }\n"
+      },
+      {
+        "first": 2952,
+        "last": 2995
+      },
+      {
+        "text": "\n        /// <summary>MainWindow.xaml.cs 3450-3467, the message line's decay,\n        /// which MainWindow's always-on 5 s status lane runs (3384-3389 and\n        /// 3399-3404). The box has no window and so no motion: it takes the\n        /// branch without the fade (3453-3457), and the page fades the line\n        /// as it clears.</summary>\n        internal void SweepStatusMessage()\n        {"
       },
       {
         "first": 3452,
@@ -1081,6 +1156,13 @@
       },
       {
         "text": "        }\n"
+      },
+      {
+        "first": 4835,
+        "last": 4845
+      },
+      {
+        "text": ""
       },
       {
         "first": 6031,
@@ -1148,7 +1230,7 @@
         "text": ""
       },
       {
-        "first": 7597,
+        "first": 7575,
         "last": 7935
       },
       {
@@ -1171,6 +1253,13 @@
       {
         "first": 9104,
         "last": 9150
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 9382,
+        "last": 9408
       }
     ],
     "check": {
@@ -1308,7 +1397,110 @@
       "7001": "private void BindPadPage(PadViewModel padVm)",
       "7014": "_inputService.RefreshAvailableInputsForSlot(padVm);",
       "7015": "PadPageView.DataContext = padVm;",
-      "7016": "        }"
+      "7016": "        }",
+      "374": "// A card opened further or folded back (#574) is interface",
+      "378": "CardFoldState.Changed += (_, _) => _settingsService.MarkViewStateDirty();",
+      "449": "// Bulk VC enable/disable from a profile-shortcut combo (#91). The",
+      "452": "_inputService.ToggleVCsDisabled = () => Dispatcher.Invoke(ToggleAllControllersEnabled);",
+      "476": "// Wire settings commands.",
+      "477": "_viewModel.Settings.SaveRequested += (s, e) =>",
+      "486": "_settingsService.AutoSaved += (s, e) =>",
+      "493": "_viewModel.Settings.ReloadRequested += (s, e) =>",
+      "504": "_viewModel.Settings.ResetRequested += (s, e) =>",
+      "536": "_viewModel.RefreshNavControllerItems();",
+      "537": "            };",
+      "538": "_viewModel.Settings.OpenSettingsFolderRequested += OnOpenSettingsFolder;",
+      "546": "PadForge.Common.Themes.ThemeManager.ListEdited += (_, _) => _settingsService.MarkDirty();",
+      "561": "// Persist Settings VM changes",
+      "562": "_viewModel.Settings.PropertyChanged += (s, e) =>",
+      "564": "if (e.PropertyName == nameof(SettingsViewModel.StartAtLogin))",
+      "565": "Common.StartupHelper.SetStartupEnabled(_viewModel.Settings.StartAtLogin);",
+      "589": "_inputService?.ReEvaluateHomeOffer();",
+      "590": "// (#439) Always Show in System Tray keeps the tray icon up while",
+      "594": "if (e.PropertyName == nameof(SettingsViewModel.AlwaysShowTrayIcon)",
+      "596": "_notifyIcon.Visible = _viewModel.Settings.AlwaysShowTrayIcon;",
+      "598": "if (e.PropertyName is nameof(SettingsViewModel.SelectedThemeIndex)",
+      "647": "            };",
+      "650": "_viewModel.Settings.ProfileControllersChanged += (_, _) => _inputService?.RefreshProfilePictures();",
+      "652": "// Persist DSU / head tracking / Remote Link / web controller /",
+      "659": "_viewModel.Dashboard.PropertyChanged += (s, e) =>",
+      "736": "or nameof(DashboardViewModel.HomeCards)",
+      "745": "_settingsService.MarkDirty();",
+      "750": "            };",
+      "755": "PadForge.Common.TouchController.TouchControllerPads.Changed += _settingsService.MarkDirty;",
+      "814": "// Wire serial controller adds and removes (#33) -> SDL's serial",
+      "817": "_viewModel.Settings.SerialControllersChanged += (s, e) =>",
+      "824": "_viewModel.Settings.DjiRemoteHostsChanged += (s, e) =>",
+      "828": "            };",
+      "994": "_viewModel.Devices.ICadeModeRequested += (s, asPad) => SetICadeMode(asPad);",
+      "995": "_viewModel.Devices.UsioLayoutRequested += (s, layout) => SetUsioLayout(layout);",
+      "2423": "// Home turns back to its first page when the last controller goes:",
+      "2425": "_viewModel.Dashboard.PropertyChanged += (s, e) =>",
+      "2428": "_inputService?.ReEvaluateFirstRunDevice();",
+      "2429": "            };",
+      "2549": "// Only now does RemoteLink.IdentityProtection hold the persisted",
+      "2551": "_inputService?.SeedIdentityProtectionDisplay();",
+      "2554": "LoadProfileShortcuts();",
+      "2646": "// Status decay (#175 item 7): every StatusText write cancels any",
+      "2649": "_viewModel.PropertyChanged += (s, e) =>",
+      "2651": "if (e.PropertyName == nameof(MainViewModel.StatusText))",
+      "2653": "StatusMessageLine.BeginAnimation(UIElement.OpacityProperty, null);",
+      "2658": "new Action(AnnounceStatus));",
+      "2659": "                }",
+      "2666": "else if (e.PropertyName is nameof(MainViewModel.HasActiveSlots)",
+      "2669": "RefreshAllControllerNavItems();",
+      "2670": "                }",
+      "2675": "else if (e.PropertyName == nameof(MainViewModel.SelectedNavTag))",
+      "2677": "_inputService?.ReEvaluateAssignOffersForNav();",
+      "2679": "            };",
+      "2683": "_viewModel.RefreshNavControllerItems();",
+      "2684": "RefreshDashboardActiveSlots();",
+      "2952": "/// <summary>Marks the selected keyboard as a pad in iCade mode, or",
+      "2958": "private void SetICadeMode(bool asPad)",
+      "2986": "private void SetUsioLayout(string layout)",
+      "2995": "        }",
+      "4835": "/// <summary>Redraws both cards after slots are turned on or off. The",
+      "4841": "private void RefreshSlotPowerViews()",
+      "4845": "        }",
+      "7575": "private void LoadProfileShortcuts()",
+      "7589": "private void SaveProfileShortcuts()",
+      "9382": "/// <summary>",
+      "9386": "private void RefreshDashboardActiveSlots()",
+      "9408": "        }"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "MainWindow.Toggle.cs",
+    "source": "PadForge.App/MainWindow.Automation.cs",
+    "parts": [
+      {
+        "first": 7,
+        "last": 7
+      },
+      {
+        "first": 14,
+        "last": 15
+      },
+      {
+        "text": "    /// <summary>The bulk switch a profile shortcut's combo runs\n    /// (InputService.ToggleVCsDisabled, which MainWindowServices sets as\n    /// MainWindow.xaml.cs 452 does): MainWindow's SetAllControllersEnabled\n    /// and ToggleAllControllersEnabled (MainWindow.Automation.cs\n    /// 384-416).</summary>\n    internal sealed partial class MainWindowServices\n    {"
+      },
+      {
+        "first": 384,
+        "last": 416
+      }
+    ],
+    "check": {
+      "7": "using PadForge.Common.Input;",
+      "14": "namespace PadForge",
+      "15": "{",
+      "390": "private void SetAllControllersEnabled(bool on)",
+      "396": "_deviceService.SetSlotEnabled(i, on);",
+      "398": "RefreshSlotPowerViews();",
+      "404": "private void ToggleAllControllersEnabled()",
+      "415": "SetAllControllersEnabled(!anyEnabled);",
+      "416": "        }"
     },
     "prefix": "",
     "suffix": "    }\n}"
