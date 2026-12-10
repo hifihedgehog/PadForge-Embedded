@@ -581,10 +581,13 @@ public sealed class Connection : IDisposable
                 hs.RemoveAt(i);
                 continue;
             }
-            // Nothing for the page: a list sent empty that is still empty,
-            // or the member FlushRound is reading, which it sends next.
-            if (sent.Empty && empty || _reading == (holderId, member)) continue;
+            // Nothing for the page: a list sent empty that is still empty.
+            if (sent.Empty && empty) continue;
             listsOf[member] = (sent.List, sent.Empty, true);
+            // The member FlushRound is reading goes out next, so it is not
+            // marked again. The change is still recorded, or FlushRound would
+            // take the same list back from the getter as unchanged.
+            if (_reading == (holderId, member)) continue;
             MarkDirty(holderId, member);
         }
     }
