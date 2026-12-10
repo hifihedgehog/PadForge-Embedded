@@ -20,9 +20,12 @@
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key).
     var W = {
+        Common_Save: "Save",                                         // 62
         Common_Cancel: "Cancel",                                     // 63
         Common_Delete: "Delete",                                     // 64
         Common_More: "More",                                         // 79
+        Common_Ms: "ms",                                             // 121
+        Common_Hz: "Hz",                                             // 125
         Common_MoreCount_Format: "+{0}",                             // 349
         Dashboard_SlotCard_Configure: "Configure this controller",   // 385
         Profiles_Subtitle: "A profile is a full setup: its controllers, mappings and tuning.", // 3560
@@ -40,7 +43,13 @@
         Profiles_DeleteConfirmGames: "The profile and its auto-switch rule are removed. This cannot be undone.", // 3593
         Profiles_DeleteConfirmNoGames: "The profile is removed. This cannot be undone.", // 3594
         Profiles_SaveHereConfirm_Format: "Replace the setup saved in \u201c{0}\u201d with the current one? Its name and its games stay.", // 3595
-        Profiles_SaveHereConfirm_Action: "Replace"                   // 3596
+        Profiles_SaveHereConfirm_Action: "Replace",                  // 3596
+        ProfileDialog_ProfileName: "Name",                           // 3602
+        ProfileDialog_Executables: "Games That Load It",             // 3604
+        ProfileDialog_PollingRate: "Polling Rate",                   // 3605
+        ProfileDialog_RemoveGame_Format: "Remove {0}",               // 3613
+        ProfileDialog_MoreHint: "Polling rate while this profile is loaded", // 3614
+        Settings_PollingRateCustomBox: "Custom polling rate in hertz" // 7245
     };
 
     var NS = "http://www.w3.org/2000/svg";
@@ -658,6 +667,560 @@
         c.el.remove();
     }
 
+    // -- The profile's dialog --
+
+    // ProfileDialog (Views/ProfileDialog.xaml and .xaml.cs), the window New
+    // Profile, Save As and Edit open over the main window
+    // (MainWindow.xaml.cs 7037, 7060 and 7494). Settings.ProfileDialog is
+    // the open dialog or null, with its title, the line under it and what
+    // its controls held when it opened (model/Profiles.cs). What the page
+    // changes in it stays here, as the dialog keeps its games until Save
+    // (43-45), and Save sends all of it at once (model/PageRoot.Profiles.cs
+    // 42-68). The box closes the dialog by setting Settings.ProfileDialog
+    // to null. A new graph brings a new dialog object, so after a reconnect
+    // the dialog is built again from the box's values, and what was typed
+    // since it opened is gone. The dialog shows over any page, as the
+    // window opens over the whole main window, so the page follows it from
+    // the time it loads.
+    //
+    // Left out: Add a Running Game and Browse
+    // (47-52), the game's look (55-78) and the custom rate box's clear
+    // button (wpfui NumberBox.xaml 111-125).
+
+    var dlg = null;          // the open dialog's view
+    var dlgSettings = null;  // the Settings model it hangs from
+    var dlgFollows = [];
+    var kitWait = false;
+
+    var BACKSLASH = String.fromCharCode(92);
+
+    // GameName (ProfileDialog.xaml.cs 190-194): what Path.GetFileName
+    // leaves, the part after the last slash or backslash or after a
+    // drive's colon, or the whole entry when that is empty.
+    function gameName(path) {
+        path = str(path);
+        var root = /^[A-Za-z]:/.test(path) ? 2 : 0, i = path.length;
+        while (--i >= 0) {
+            var c = path.charAt(i);
+            if (i < root || c === BACKSLASH || c === "/") break;
+        }
+        return path.slice(i + 1) || path;
+    }
+
+    // string.IsNullOrWhiteSpace, which Save asks of the name (428-434):
+    // every character white space as Char.IsWhiteSpace counts it.
+    function blank(text) {
+        for (var i = 0; i < text.length; i++) {
+            var c = text.charCodeAt(i);
+            if (!(c === 32 || (c >= 9 && c <= 13) || c === 133 || c === 160 || c === 5760 ||
+                (c >= 8192 && c <= 8202) || c === 8232 || c === 8233 || c === 8239 || c === 8287 || c === 12288)) return false;
+        }
+        return true;
+    }
+
+    // The rates the loop runs at (InputManager.cs 38 and 41).
+    var RATE_LEAST = 60, RATE_MOST = 10000, RATE_DEFAULT = 1000;
+
+    // TypedRate (Converter/PollingRateMsConverter.cs 28-30): the text as
+    // int.TryParse reads an integer with group separators in English, the
+    // page's language: white space around it, a sign, then digits with
+    // commas after the first. Null for text that is no rate the loop runs
+    // at.
+    function typedRate(text) {
+        var s = str(text), a = 0, b = s.length;
+        function white(c) { return c === 32 || (c >= 9 && c <= 13); }
+        while (a < b && white(s.charCodeAt(a))) a++;
+        while (b > a && white(s.charCodeAt(b - 1))) b--;
+        s = s.slice(a, b);
+        var sign = 1;
+        if (s.charAt(0) === "+" || s.charAt(0) === "-") {
+            if (s.charAt(0) === "-") sign = -1;
+            s = s.slice(1);
+        }
+        if (!/^[0-9][0-9,]*$/.test(s)) return null;
+        var hz = sign * parseInt(s.split(",").join(""), 10);
+        return hz >= RATE_LEAST && hz <= RATE_MOST ? hz : null;
+    }
+
+    // HeldRate (32-37): the box's value rounded half to even, as
+    // Math.Round does, and held to the loop's rates.
+    function heldRate(v) {
+        if (typeof v !== "number" || !isFinite(v)) return null;
+        return Math.min(RATE_MOST, Math.max(RATE_LEAST, global.BoxPadKit.roundEven(v)));
+    }
+
+    // MsText (Common/Input/PollingRateLevels.cs 54-61): the time between
+    // two passes in ms, two decimals at most from 1 ms up and three below,
+    // and no trailing zero.
+    function msText(hz) {
+        var ms = 1000 / Math.max(1, hz);
+        return String(Number(ms.toFixed(ms >= 1 ? 2 : 3)));
+    }
+
+    function strokeGlyph(d, size, width) {
+        var s = document.createElementNS(NS, "svg");
+        s.setAttribute("width", String(size));
+        s.setAttribute("height", String(size));
+        s.setAttribute("viewBox", "0 0 " + size + " " + size);
+        s.setAttribute("aria-hidden", "true");
+        s.setAttribute("focusable", "false");
+        var p = document.createElementNS(NS, "path");
+        p.setAttribute("d", d);
+        p.setAttribute("fill", "none");
+        p.setAttribute("stroke", "currentColor");
+        p.setAttribute("stroke-width", String(width));
+        p.setAttribute("stroke-linecap", "round");
+        p.setAttribute("stroke-linejoin", "round");
+        s.appendChild(p);
+        return s;
+    }
+
+    // PollingRateChoiceTemplate (Resources/PollingRateList.xaml 26-58),
+    // which the list's items and the closed box show: a line across for a
+    // line between groups, else the name with its tag when it has one, then
+    // the rate and the time between two passes.
+    function rateView(choice) {
+        var row = h("div", "pr-rate-view");
+        if (!choice || choice.IsSeparator === true) {
+            row.classList.add("line");
+            return row;
+        }
+        var words = el("span", "pr-rate-words", null, row);
+        el("span", null, str(choice.Name), words);
+        if (choice.Tag !== null && choice.Tag !== undefined) el("span", "pr-rate-tag", str(choice.Tag), words);
+        el("span", "pr-rate-hz", str(choice.HzText), row);
+        el("span", "pr-rate-ms", str(choice.MsText), row);
+        return row;
+    }
+
+    // RebuildGames (ProfileDialog.xaml.cs 199-232): a chip for each game in
+    // the staged list, its file name with the whole entry as its tooltip,
+    // and its remove, named and tipped Remove and the name.
+    function fillGames(v) {
+        v.games.textContent = "";
+        v.removes = v.staged.map(function (path) {
+            var name = gameName(path);
+            var chip = el("div", "pr-chip", null, v.games);
+            chip.title = path;
+            el("span", "pr-chip-name", name, chip);
+            var remove = button("quiet-reset pr-chip-remove");
+            var called = fmt(W.ProfileDialog_RemoveGame_Format, name);
+            remove.title = called;
+            remove.setAttribute("aria-label", called);
+            remove.appendChild(strokeGlyph("M 3,3 L 9,9 M 9,3 L 3,9", 12, 1.3));
+            remove.addEventListener("click", function () { removeGame(v, path, remove); });
+            chip.appendChild(remove);
+            return remove;
+        });
+    }
+
+    // RemoveGame_Click (299-313): the game leaves the staged list. When its
+    // remove had the keyboard's focus, the focus goes to the remove of the
+    // chip that takes its place, else of the one before it. With no chip
+    // left PadForge gives it to Add a Running Game, which the page leaves
+    // out, so it goes to the dialog, where WPF puts the focus of an element
+    // that has gone (KeyboardDevice.cs 572-640).
+    function removeGame(v, path, remove) {
+        var at = v.staged.indexOf(path);
+        if (at < 0) return;
+        var had = remove.contains(document.activeElement);
+        v.staged.splice(at, 1);
+        fillGames(v);
+        if (!had) return;
+        var next = Math.min(at, v.staged.length - 1);
+        if (next >= 0) v.removes[next].focus();
+        else v.frame.focus({ preventScroll: true });
+    }
+
+    // SaveButton_Click on the box with what the dialog holds now. Save
+    // keeps the dialog open with the focus in the name when the name is
+    // blank (428-434), and the box closes it otherwise.
+    function saveDialog(v) {
+        if (dlg !== v) return;
+        var m = model(), held = v.number.boxNumber ? v.number.boxNumber.value : null;
+        if (m && offers(v.obj, "SaveButton_Click")) {
+            m.invoke(v.obj, "SaveButton_Click", {
+                NameBoxText: v.name.value,
+                ExecutablePaths: v.staged.slice(),
+                PollingRateBoxSelectedIndex: v.select.selectedIndex,
+                PollingCustomBoxText: v.input.value,
+                CustomPollingHz: typeof held === "number" && isFinite(held) ? held : null
+            });
+        }
+        if (blank(v.name.value)) v.name.focus();
+    }
+
+    // Cancel, and Escape, since Cancel is IsCancel (20-21).
+    function cancelDialog(v) {
+        if (dlg !== v) return;
+        var m = model();
+        if (m && offers(v.obj, "Cancel")) m.invoke(v.obj, "Cancel");
+    }
+
+    // PressLandedOnSomethingClickable (Views/DialogWindow.cs 111-127): a
+    // press on a control, a scroll bar or anything that shows the hand
+    // stays with it. The body's own scroller is no control.
+    function pressable(target, frame) {
+        for (var n = target; n && n !== frame; n = n.parentNode) {
+            if (n.nodeType !== 1) continue;
+            if (n.matches("button, input, select, textarea, a[href], [role=button], [role=option], .ui-scrollbar, [data-ui=NumberBox]")) return true;
+            if (getComputedStyle(n).cursor === "pointer") return true;
+        }
+        return false;
+    }
+
+    // CenterOwner (DialogWindow.cs 56) puts the dialog in the middle of the
+    // window, here the browser's, and the dialog keeps its top as its
+    // height changes. It is as tall as its content up to the window's
+    // height less 64, past which the body scrolls (147-152). The page also
+    // keeps the dialog inside the browser's window, which has no screen
+    // around it to drag the dialog onto.
+    function placeDialog(v, center) {
+        var f = v.frame, vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+        var cap = vh - 64;
+        f.style.maxHeight = cap > 200 ? cap + "px" : "none";
+        var w = f.offsetWidth, tall = f.offsetHeight;
+        if (center) {
+            v.left = (vw - w) / 2;
+            v.top = (vh - tall) / 2;
+        }
+        v.left = Math.max(0, Math.min(v.left, vw - w));
+        v.top = Math.max(0, Math.min(v.top, vh - tall));
+        f.style.left = Math.round(v.left) + "px";
+        f.style.top = Math.round(v.top) + "px";
+    }
+
+    // The keyboard's stops in the dialog, in order.
+    function tabStops(frame) {
+        return Array.prototype.filter.call(frame.querySelectorAll("button, input, select, textarea, a[href], [tabindex]"), function (x) {
+            return x.tabIndex >= 0 && !x.disabled && x.getClientRects().length > 0;
+        });
+    }
+
+    // A window's Tab goes round its stops (KeyboardNavigation's Cycle):
+    // past the last to the first, and back.
+    function cycleTab(v, e) {
+        var stops = tabStops(v.frame);
+        e.preventDefault();
+        if (!stops.length) return;
+        var at = document.activeElement, i = stops.indexOf(at);
+        if (i < 0) {
+            (e.shiftKey ? stops[stops.length - 1] : stops[0]).focus();
+            return;
+        }
+        stops[(i + (e.shiftKey ? -1 : 1) + stops.length) % stops.length].focus();
+    }
+
+    // Enter goes to Save, the default button, unless the element it lands
+    // on takes it first, as WPF gives it to the default button only when
+    // nothing handled it (AccessKeyManager.cs 194-200 and 301-323): a
+    // button clicks itself (ButtonBase.cs 27 and 620-633), and an open list
+    // takes its highlighted item (ComboBox.cs 1383-1389). A closed list,
+    // the name and the custom rate's box leave Enter alone, and the
+    // NumberBox reads its text only when Enter comes up (wpfui NumberBox.cs
+    // 280-302), after Save has read it. Escape goes to Cancel when nothing
+    // took it: an open list closes on it instead (1375-1381).
+    function dialogKeys(v) {
+        v.src.listen(document, "keydown", function (e) {
+            if (dlg !== v || e.isComposing) return;
+            if (!v.layer.contains(e.target)) {
+                // The focus is on no element in the dialog: the key is the
+                // dialog's own, at its root.
+                e.preventDefault();
+                e.stopPropagation();
+                v.frame.focus({ preventScroll: true });
+                if (e.key === "Escape") cancelDialog(v);
+                else if (e.key === "Enter") saveDialog(v);
+                else if (e.key === "Tab") cycleTab(v, e);
+                return;
+            }
+            if (e.key !== "Enter") return;
+            var t = e.target, list = t.closest(".ui-combo");
+            if (list ? list.classList.contains("open") : t.closest("button, [role=button], a[href]")) return;
+            e.preventDefault();
+            e.stopPropagation();
+            saveDialog(v);
+        }, true);
+        // The window under the dialog takes no key from it.
+        v.src.listen(v.layer, "keydown", function (e) {
+            e.stopPropagation();
+            if (dlg !== v || e.defaultPrevented || e.isComposing) return;
+            if (e.key === "Escape") {
+                e.preventDefault();
+                cancelDialog(v);
+            } else if (e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey) {
+                cycleTab(v, e);
+            }
+        });
+    }
+
+    // DialogWindow's move (DialogWindow.cs 57-65): a press on any part of
+    // the dialog that takes no click drags it, and leaves the focus where
+    // it was. The window under it takes no press while it is open.
+    function dialogPointer(v) {
+        v.src.listen(v.layer, "mousedown", function (e) {
+            if (!v.frame.contains(e.target)) {
+                e.preventDefault();
+                return;
+            }
+            if (e.button !== 0 || pressable(e.target, v.frame)) return;
+            e.preventDefault();
+            var x0 = e.clientX, y0 = e.clientY, left = v.left, top = v.top;
+            function move(ev) {
+                v.left = left + ev.clientX - x0;
+                v.top = top + ev.clientY - y0;
+                placeDialog(v, false);
+            }
+            function up() {
+                global.removeEventListener("mousemove", move, true);
+                global.removeEventListener("mouseup", up, true);
+                v.drop = null;
+            }
+            global.addEventListener("mousemove", move, true);
+            global.addEventListener("mouseup", up, true);
+            v.drop = up;
+        });
+        v.src.listen(v.layer, "contextmenu", function (e) {
+            if (!v.frame.contains(e.target)) e.preventDefault();
+        });
+    }
+
+    // The body (33-114) in its order: the name, the games, then More with
+    // the polling rate under it.
+    function dialogBody(v, Kit) {
+        var obj = v.obj, src = v.src;
+        var stack = h("div", "pr-dlg-stack");
+
+        // The name (34-39): a row 44 tall at the least, the label and the
+        // name's box, which takes the rest of the row.
+        var nameRow = Kit.settingRow({ minHeight: 44 });
+        var name = v.name = Kit.keyboardRing(src, h("input", "text-box pr-dlg-name"));
+        name.type = "text";
+        name.spellcheck = false;
+        name.autocomplete = "off";
+        name.setAttribute("data-fills", "");
+        name.setAttribute("aria-label", W.ProfileDialog_ProfileName);
+        name.value = str(obj.NameBoxText);
+        nameRow.add(h("div", "pr-dlg-label", W.ProfileDialog_ProfileName), name);
+        stack.appendChild(nameRow);
+
+        // The games (41-53): the head, then a chip for each game.
+        var head3 = el("div", "pr-dlg-head3", W.ProfileDialog_Executables, stack);
+        head3.setAttribute("role", "heading");
+        head3.setAttribute("aria-level", "2");
+        v.games = el("div", "pr-dlg-games", null, stack);
+        v.staged = (Array.isArray(obj.ExecutablePaths) ? obj.ExecutablePaths : []).filter(function (p) { return typeof p === "string"; });
+        fillGames(v);
+
+        // More (85-87, DialogMoreRow): its line names More and its hint, and
+        // opens the polling rate under itself. It opens as the box's
+        // dialog has it, and nothing about it is kept.
+        var more = el("div", "pr-dlg-more", null, stack);
+        var toggle = el("button", "pr-dlg-more-toggle", null, more);
+        toggle.type = "button";
+        toggle.setAttribute("aria-label", W.Common_More);
+        toggle.setAttribute("aria-description", W.ProfileDialog_MoreHint);
+        toggle.appendChild(strokeGlyph("M 3.5,5.25 L 7,8.75 L 10.5,5.25", 14, 1.2));
+        el("span", "pr-dlg-more-header", W.Common_More, toggle);
+        el("span", "pr-dlg-more-hint", W.ProfileDialog_MoreHint, toggle);
+        var site = el("div", "pr-dlg-more-site", null, more);
+        site.id = "pr-dlg-more-site";
+        toggle.setAttribute("aria-controls", site.id);
+        function expand(open) {
+            more.classList.toggle("expanded", open);
+            toggle.setAttribute("aria-expanded", open ? "true" : "false");
+            site.hidden = !open;
+        }
+        expand(obj.ProfileMoreIsExpanded === true);
+        toggle.addEventListener("click", function () { expand(!more.classList.contains("expanded")); });
+
+        // The polling rate (88-112): its label, the list of PollingRateChoice
+        // entries, the custom rate's box while Custom rate is picked, and
+        // the reset.
+        var rateRow = Kit.settingRow({ minHeight: 44 });
+        rateRow.classList.add("pr-rate-row");
+        var choices = Array.isArray(obj.PollingRateBoxItems) ? obj.PollingRateBoxItems : [];
+        var select = v.select = h("select", "pr-rate-select");
+        select.setAttribute("data-ui", "ComboBox");
+        select.setAttribute("aria-label", W.ProfileDialog_PollingRate);
+        select.style.minWidth = "262px";
+        choices.forEach(function (c, i) {
+            var line = !!c && c.IsSeparator === true;
+            var o = h("option", line ? "pr-rate-line" : null, line || !c ? "" : str(c.Name));
+            o.value = String(i);
+            o.disabled = line;
+            select.appendChild(o);
+        });
+        var at = obj.PollingRateBoxSelectedIndex;
+        select.selectedIndex = typeof at === "number" && at >= 0 && at < choices.length ? at : -1;
+        select.boxItemView = function (o, i) { return rateView(choices[i]); };
+
+        var custom = h("span", "pr-rate-custom");
+        var number = v.number = el("span", "pr-rate-box", null, custom);
+        number.setAttribute("data-ui", "NumberBox");
+        number.setAttribute("data-min", String(RATE_LEAST));
+        number.setAttribute("data-max", String(RATE_MOST));
+        var input = v.input = Kit.keyboardRing(src, el("input", null, null, number), number);
+        input.type = "text";
+        input.spellcheck = false;
+        input.autocomplete = "off";
+        input.setAttribute("aria-label", W.Settings_PollingRateCustomBox);
+        input.value = typeof obj.PollingCustomBoxText === "string" ? obj.PollingCustomBoxText : "";
+        el("span", "pr-rate-unit", W.Common_Hz, custom);
+        var ms = el("span", "pr-rate-interval", null, custom);
+
+        // PollingRateBox_SelectionChanged (66-69): Custom rate shows its box.
+        v.showCustom = function () {
+            var c = choices[select.selectedIndex];
+            custom.hidden = !(c && c.IsCustom === true);
+        };
+        // PollingRateMsConverter (18-24) over the box's text and value: the
+        // typed rate while it is one, else the box's value, else 1000.
+        v.interval = function () {
+            var hz = typedRate(input.value);
+            if (hz === null) hz = heldRate(number.boxNumber ? number.boxNumber.value : null);
+            if (hz === null) hz = RATE_DEFAULT;
+            ms.textContent = msText(hz) + " " + W.Common_Ms;
+        };
+        select.addEventListener("change", v.showCustom);
+        input.addEventListener("input", v.interval);
+        input.addEventListener("change", v.interval);
+
+        // ResetPollingRate_Click (Views/DialogSettingResets.cs 49): the
+        // first entry, Use the global rate.
+        var reset = button("quiet-reset");
+        reset.setAttribute("data-ui", "SettingResetButton");
+        reset.setAttribute("data-setting-label", W.ProfileDialog_PollingRate);
+        reset.addEventListener("click", function () {
+            select.selectedIndex = choices.length ? 0 : -1;
+            if (UI && UI.refresh) UI.refresh(select);
+            v.showCustom();
+        });
+
+        rateRow.add(h("div", "pr-dlg-label", W.ProfileDialog_PollingRate), select, custom, reset);
+        site.appendChild(rateRow);
+        return stack;
+    }
+
+    // The window (DialogWindow.cs, Dialogs.xaml 593-694): the head with
+    // the title and the line under it, the body, which scrolls, and the
+    // foot with Cancel and Save (18-31).
+    function openDialog(obj, before) {
+        var Kit = global.BoxPadKit;
+        var v = dlg = { obj: obj, src: new Kit.Source(), before: before, inerted: [], drop: null, left: 0, top: 0 };
+        var layer = v.layer = h("div", "pr-dialog-layer");
+        var frame = v.frame = el("div", "pad-kit pr-dialog", null, layer);
+        frame.setAttribute("role", "dialog");
+        frame.setAttribute("aria-modal", "true");
+        frame.tabIndex = -1;
+
+        var head = el("div", "pr-dlg-head", null, frame);
+        var title = el("div", "pr-dlg-title", str(obj.Title), head);
+        title.id = "pr-dlg-title";
+        title.setAttribute("role", "heading");
+        title.setAttribute("aria-level", "1");
+        frame.setAttribute("aria-labelledby", title.id);
+        var subtitle = el("div", "pr-dlg-subtitle", str(obj.Subtitle), head);
+        subtitle.hidden = !str(obj.Subtitle);
+
+        var body = v.body = el("div", "pr-dlg-body", null, frame);
+        body.setAttribute("data-ui", "ScrollViewer");
+        body.appendChild(dialogBody(v, Kit));
+        // HorizontalScrollBarVisibility Disabled (631-632): the body never
+        // scrolls sideways, not even to show a focused part that runs past
+        // its edge.
+        v.src.listen(body, "scroll", function () { if (body.scrollLeft) body.scrollLeft = 0; });
+
+        var foot = el("div", "pr-dlg-foot", null, frame);
+        var cancel = button("pr-dlg-button", W.Common_Cancel);
+        cancel.addEventListener("click", function () { cancelDialog(v); });
+        foot.appendChild(cancel);
+        var save = button("ember-primary pr-dlg-button", W.Common_Save);
+        save.addEventListener("click", function () { saveDialog(v); });
+        foot.appendChild(save);
+
+        // The rest of the page takes no focus and no press while the dialog
+        // is open.
+        Array.prototype.forEach.call(document.body.children, function (c) {
+            if (c === layer || c.tagName === "SCRIPT" || c.hasAttribute("inert")) return;
+            c.setAttribute("inert", "");
+            v.inerted.push(c);
+        });
+        document.body.appendChild(layer);
+        if (UI && UI.upgrade) UI.upgrade(layer);
+        if (typeof obj.CustomPollingHz === "number" && isFinite(obj.CustomPollingHz) && v.number.boxNumber &&
+            v.number.boxNumber.value !== obj.CustomPollingHz) v.number.boxNumber.set(obj.CustomPollingHz);
+        v.showCustom();
+        v.interval();
+        dialogKeys(v);
+        dialogPointer(v);
+
+        placeDialog(v, true);
+        if (global.ResizeObserver) {
+            var sizer = new ResizeObserver(function () { if (dlg === v) placeDialog(v, false); });
+            sizer.observe(frame);
+            v.src.offs.push(function () { sizer.disconnect(); });
+        }
+        v.src.listen(global, "resize", function () { placeDialog(v, false); });
+
+        // The constructor's NameBox.Focus and SelectAll (78-80).
+        v.name.focus({ preventScroll: true });
+        v.name.select();
+    }
+
+    // Takes the dialog away, and gives the focus back to what had it when
+    // the dialog opened when restore is set.
+    function closeDialog(restore) {
+        var v = dlg;
+        if (!v) return;
+        dlg = null;
+        if (v.drop) v.drop();
+        if (v.select && v.select.boxCombo) v.select.boxCombo.close();
+        if (v.body.boxBar && v.body.boxBar.stop) v.body.boxBar.stop();
+        v.src.close();
+        v.layer.remove();
+        v.inerted.forEach(function (c) { c.removeAttribute("inert"); });
+        var b = v.before;
+        if (restore && b && b.isConnected && typeof b.focus === "function") b.focus({ preventScroll: true });
+    }
+
+    // Shows the dialog the box has open: a new one in place of the one
+    // shown, none when it has none.
+    function syncDialog() {
+        if (!global.BoxPadKit) {
+            if (!kitWait) {
+                kitWait = true;
+                document.addEventListener("DOMContentLoaded", function () {
+                    kitWait = false;
+                    syncDialog();
+                });
+            }
+            return;
+        }
+        var d = dlgSettings ? dlgSettings.ProfileDialog : null;
+        var obj = d && typeof d === "object" && d.$id !== undefined ? d : null;
+        if (dlg && dlg.obj === obj) return;
+        var before = dlg ? dlg.before : document.activeElement;
+        if (dlg) closeDialog(!obj);
+        if (obj) openDialog(obj, before);
+    }
+
+    function followDialog(root) {
+        dlgFollows.forEach(function (off) { off(); });
+        dlgFollows = [];
+        dlgSettings = null;
+        var m = model(), main = root && root.Main;
+        if (m && main && main.$id !== undefined) {
+            dlgFollows.push(m.on(main, "Settings", function () { followDialog(root); }));
+            var s = main.Settings;
+            if (s && s.$id !== undefined) {
+                dlgSettings = s;
+                dlgFollows.push(m.on(s, "ProfileDialog", function () { syncDialog(); }));
+            }
+        }
+        syncDialog();
+    }
+
     // -- The cards --
 
     // A card for each of ProfileItems, in its order, each kept while its
@@ -736,4 +1299,7 @@
         },
         show: function () { layout(); }
     });
+
+    var start = model();
+    if (start && start.onGraph) start.onGraph(followDialog);
 })(window);

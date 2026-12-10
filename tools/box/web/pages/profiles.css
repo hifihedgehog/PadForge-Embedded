@@ -288,3 +288,214 @@
     margin: 2px 0;
     border-top: var(--Hairline) solid var(--ControlAltFillColorTertiary);
 }
+
+/* The profile's dialog (Views/ProfileDialog.xaml), a DialogWindow
+   (Views/DialogWindow.cs, Resources/Dialogs.xaml). Under it lies a clear
+   ground over the whole page that takes every press, as the main window
+   takes none while its modal dialog is open. */
+.pr-dialog-layer { position: fixed; inset: 0; z-index: 90; }
+/* The window (Dialogs.xaml 593-694): 560 wide and as tall as its content,
+   up to the cap pages/profiles.js sets, its parts on the card fill, which
+   covers its Mica in the dark theme. Its body text is 14 in the body
+   face. Windows rounds a window's corners at 8 (DWMWCP_ROUND, wpfui
+   FluentWindow.cs 32-35 and UnsafeReflection.cs 29) and draws its edge of
+   1 in SteelPillLineBrush over the window's own pixels (DialogWindow.cs
+   175-187). The shadow Windows draws around a window is left out. */
+.pad-kit.pr-dialog {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    width: 560px;
+    max-width: 100%;
+    overflow: hidden;
+    border-radius: 8px;
+    background: var(--CardBackgroundFillColorDefaultBrush);
+    color: var(--TextFillColorPrimaryBrush);
+    font-family: var(--BodyFontFamily);
+    font-size: 14px;
+    outline: none;
+}
+.pr-dialog::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: var(--Hairline) solid var(--SteelPillLineBrush);
+    border-radius: 8px;
+    pointer-events: none;
+}
+/* The head (604-628, HeadPadding 22,20,22,0, DialogWindow.cs 35-36): the
+   title 18 SemiBold, which wraps, and 6 under it the line under it at 14
+   in the sub row's text, gone while it is empty (650-655). */
+.pr-dlg-head { flex: none; padding: 20px 22px 0; }
+.pr-dlg-title { font-size: 18px; font-weight: 600; overflow-wrap: break-word; }
+.pr-dlg-subtitle { margin-top: 6px; color: var(--SubRowTextBrush); font-size: 14px; overflow-wrap: break-word; }
+/* The body (631-634, BodyPadding 22,14,22,16): it scrolls up and down,
+   never sideways. */
+.pr-dlg-body { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 14px 22px 16px; }
+/* The foot (635-638, FootPadding 22,14,22,14) over a hairline in the soft
+   steel line: Cancel and Save at its end, 10 apart and 10 between lines
+   (DialogFootPanel, 27-31), each 36 tall at the least with 16 at its
+   sides, corners 6 and its words at 14 (DialogButton and
+   DialogPrimaryButton, 32-49). */
+.pr-dlg-foot {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 14px 22px;
+    border-top: var(--Hairline) solid var(--SteelLineSoftBrush);
+}
+.pr-dlg-foot > .pr-dlg-button { min-height: 36px; padding: 0 16px; border-radius: 6px; font-size: 14px; }
+
+/* DialogLabel (124-130): 150 wide and 10 before what it names, in the
+   middle of its row, its words wrapping. */
+.pr-dialog .pr-dlg-label { flex: none; width: 150px; margin-right: 10px; overflow-wrap: break-word; }
+/* NameBox (ProfileDialog.xaml 37-38): DialogTextBox (164-170), WPF-UI's
+   TextBox 34 tall at the least with 10 at its sides and the text view's 2,
+   corners 6, taking the rest of the row (SettingRow.Fills), as the shared
+   row's data-fills part does, which the kit's text box would hold at its
+   own width. */
+.pad-kit .text-box.pr-dlg-name { flex: 1 1000000000 0px; min-height: 34px; padding: 0 12px; border-radius: 6px; }
+/* GamesHead (41-42): DialogHead3 (140-146), 13 SemiBold in the secondary
+   text, 12 over it and 8 under it. */
+.pr-dlg-head3 { margin: 12px 0 8px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; font-weight: 600; }
+/* GamesLine (46-53): a FlexLinePanel with 8 between its parts and between
+   its lines. */
+.pr-dlg-games { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* A game's chip (ProfileDialog.xaml.cs 199-232): DialogChip (444), the
+   input chip (App.xaml 1056-1069), a pill 30 tall at the least with 12
+   at its start and 6 at its end, an edge of 1 in the chip's cold line
+   (InputChipEdgeBrush, App.xaml 205) on the raised fill, its words in the
+   chip's text (InputChipTextBrush, 206). The name is 13, 320 wide at the
+   most and cut short with an ellipsis. */
+.pr-chip {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 30px;
+    padding: 0 6px 0 12px;
+    border: var(--Hairline) solid var(--InputChipEdgeBrush, #33506A);
+    border-radius: 15px;
+    background: var(--SteelRaisedBrush);
+    color: var(--InputChipTextBrush, #CFE6F5);
+}
+.pr-chip-name { max-width: 320px; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+/* Its remove (DialogChipRemove, Dialogs.xaml 105-120): the quiet reset at
+   22 across and round, 6 after the name, its X 12 across in the
+   secondary text. */
+.ui-button.quiet-reset.pr-chip-remove { width: 22px; height: 22px; margin-left: 6px; border-radius: 11px; color: var(--TextFillColorSecondaryBrush); }
+
+/* ProfileMore (ProfileDialog.xaml 85-113): DialogMoreRow (Dialogs.xaml
+   538-585), 10 under the games. Its line is DialogMoreToggle (510-535): 42
+   tall at the least with 12 at its sides, corners 8 inside an edge of 1 in
+   the soft steel line, clear, and the card hover's fill under the
+   pointer, with the hand. In it the chevron, 14 across in the secondary
+   text, 10 before More at 14, and the hint 10 after that, 13 in the
+   tertiary text, cut short with an ellipsis. Open, the chevron turns over
+   and the rest shows 8 under the line. */
+.pr-dlg-more { margin-top: 10px; }
+.pr-dlg-more-toggle {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 42px;
+    margin: 0;
+    padding: 0 12px;
+    border: var(--Hairline) solid var(--SteelLineSoftBrush);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--TextFillColorPrimaryBrush);
+    text-align: left;
+    cursor: pointer;
+}
+.pr-dlg-more-toggle:hover { background: var(--SteelCardHoverBrush); }
+.pr-dlg-more-toggle > svg { flex: none; margin-right: 10px; color: var(--TextFillColorSecondaryBrush); }
+.pr-dlg-more.expanded .pr-dlg-more-toggle > svg { transform: rotate(180deg); }
+.pr-dlg-more-header { flex: none; font-size: 14px; }
+.pr-dlg-more-hint {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-left: 10px;
+    overflow: hidden;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.pr-dlg-more-site { padding-top: 8px; }
+
+/* The Polling Rate row (ProfileDialog.xaml 88-112), a SettingRow 44 tall
+   at the least with no part that gives way: its parts stand from the left
+   at their own widths and its reset at the row's end (SettingRow.cs
+   387-466). With Custom rate picked the parts run under the reset and on
+   past the body's edge, where the body cuts them off, as they do in
+   PadForge's dialog 560 wide. */
+.setting-row.pr-rate-row { position: relative; width: 100%; }
+.setting-row.pr-rate-row > * { flex: none; }
+.setting-row.pr-rate-row > .quiet-reset { position: absolute; top: 0; right: 0; bottom: 0; margin: auto 0; }
+/* PollingCustomPanel (97-110): 10 after the list, the box, Hz 8 after it
+   and, 8 after that, the time between two passes in the secondary text. */
+.pr-rate-custom { display: inline-flex; align-items: center; margin-left: 10px; white-space: nowrap; }
+.pr-rate-custom > .pr-rate-unit,
+.pr-rate-custom > .pr-rate-interval { margin-left: 8px; }
+.pr-rate-interval { color: var(--TextFillColorSecondaryBrush); }
+/* PollingCustomBox (98-100): WPF-UI's NumberBox (NumberBox.xaml 26-196
+   and 255-292), 86 wide at the least, in the look of WPF-UI's TextBox
+   that pages/pad-kit.css gives .text-box: the field fill inside the
+   elevation line with corners 6, lifted under the pointer, and with the
+   focus the focused fill and the accent line 2 tall along its foot. Its
+   text is 14 inside TextControlThemePadding (10, 8, 10, 7, wpfui
+   Variables.xaml 32) and the text view's 2 at each side. The spin
+   buttons stand inline, 24 square, 5 from its top (NumberBoxButtonMargin,
+   NumberBox.xaml 21). */
+.pr-rate-box {
+    display: inline-flex;
+    align-items: flex-start;
+    box-sizing: border-box;
+    min-width: 86px;
+    border: var(--Hairline) solid var(--TextControlElevationBorderBrush);
+    border-radius: var(--ControlCornerRadius);
+    background: var(--TextControlBackground);
+}
+.pr-rate-box:hover:not(:focus-within) { background: var(--TextControlBackgroundPointerOver); }
+.pr-rate-box:focus-within {
+    border-bottom-color: var(--TextControlFocusedBorderBrush, var(--EmberBrush));
+    background: var(--TextControlBackgroundFocused);
+    box-shadow: inset 0 calc(var(--Hairline) - 2px) 0 var(--TextControlFocusedBorderBrush, var(--EmberBrush));
+}
+.pr-rate-box.kb:focus-within { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 0.5px; }
+.pr-rate-box > input {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    padding: 8px 12px 7px;
+    border: 0;
+    background: transparent;
+    color: var(--TextControlForeground, #FFFFFF);
+    caret-color: var(--TextControlForeground, #FFFFFF);
+    font-size: 14px;
+    line-height: normal;
+    outline: none;
+    field-sizing: content;
+}
+.pr-rate-box > .ui-spin { margin-top: 5px; }
+
+/* A Polling Rate entry (PollingRateChoiceTemplate, PollingRateList.xaml
+   26-58), in the open list and the closed box: the name with its tag,
+   then the rate 72 wide at the least and 16 after it, and the time
+   between two passes 66 wide at the least and 8 after that, both at the
+   right in the secondary text. The tag is 12 in the hot ember on the
+   ember tint, 6 at its sides with corners 4, 8 after the name. */
+.pr-rate-view { display: grid; grid-template-columns: 1fr auto auto; align-items: center; }
+.pr-rate-words { display: flex; align-items: center; min-width: 0; }
+.pr-rate-tag { margin-left: 8px; padding: 0 6px; border-radius: 4px; background: var(--EmberTintBrush); color: var(--EmberHotBrush); font-size: 12px; }
+.pr-rate-hz { min-width: 72px; margin-left: 16px; color: var(--TextFillColorSecondaryBrush); text-align: right; }
+.pr-rate-ms { min-width: 66px; margin-left: 8px; color: var(--TextFillColorSecondaryBrush); text-align: right; }
+/* A line between groups (PollingRateChoiceItem, 14-25): an item 2 over
+   and under and 4 at its sides at no least height, a line of 1 across it
+   in the soft steel line. */
+.ui-combo-item.pr-rate-line { min-height: 0; padding: 2px 4px; line-height: 0; }
+.pr-rate-view.line { display: block; height: 1px; background: var(--SteelLineSoftBrush); }
