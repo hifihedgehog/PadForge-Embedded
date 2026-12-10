@@ -77,7 +77,7 @@ public sealed class Connection : IDisposable
 
     /// <summary>Per object sent, per member that holds a watched list, the
     /// list this connection last sent there and whether it went empty.</summary>
-    readonly Dictionary<long, Dictionary<string, (WeakReference<object> List, bool Empty)>> _lists = new();
+    readonly Dictionary<long, Dictionary<string, (WeakReference<object> List, bool Empty, bool Changed)>> _lists = new();
 
     /// <summary>The member FlushRound is reading. A change its list raises
     /// during the read is in the value sent next.</summary>
@@ -147,6 +147,8 @@ public sealed class Connection : IDisposable
     /// <summary>Changes not sent because the page holds the value (F1),
     /// sweeps run, and objects forgotten (F2), since the connection opened.</summary>
     public int SkippedUnchanged, Sweeps, Forgotten;
+    /// <summary>Of SkippedUnchanged, the lists raised again unchanged.</summary>
+    public int SkippedLists;
     /// <summary>Time spent in sweeps, in milliseconds.</summary>
     public double SweepMs;
     /// <summary>Time spent in flushes, sweeps included, in milliseconds.</summary>
@@ -298,6 +300,20 @@ public sealed class Connection : IDisposable
                 continue;
             }
             finally { _reading = reading; }
+            // The same list the member last sent, unchanged since: WPF sets a
+            // binding's target only when the value differs (DependencyObject.cs
+            // 1512, 3375-3387), so a member raised again with it changes
+            // nothing. A change of the list's items raises its own
+            // CollectionChanged, which marks it (OnCollectionChanged), and
+            // each item with an id has its own changes.
+            if (!forced && value is INotifyCollectionChanged && _lists.TryGetValue(id, out var listsOf)
+                && listsOf.TryGetValue(member, out var sentList) && !sentList.Changed
+                && sentList.List.TryGetTarget(out var wasList) && ReferenceEquals(wasList, value))
+            {
+                SkippedUnchanged++;
+                SkippedLists++;
+                continue;
+            }
             // F1: the page already holds this value.
             if (!forced && GraphWriter.IsScalar(value) && _last.TryGetValue(id, out var lastOf)
                 && lastOf.TryGetValue(member, out var was) && Equals(was, value))
@@ -497,8 +513,8 @@ public sealed class Connection : IDisposable
         if (!_lists.TryGetValue(holderId, out var listsOf)) _lists[holderId] = listsOf = new();
         bool empty = list is ICollection { Count: 0 };
         listsOf[member] = listsOf.TryGetValue(member, out var was) && was.List.TryGetTarget(out var l) && ReferenceEquals(l, list)
-            ? (was.List, empty)
-            : (new WeakReference<object>(list), empty);
+            ? (was.List, empty, false)
+            : (new WeakReference<object>(list), empty, false);
         if (Watch(list)) incc.CollectionChanged += _onCollection;
     }
 
@@ -568,6 +584,7 @@ public sealed class Connection : IDisposable
             // Nothing for the page: a list sent empty that is still empty,
             // or the member FlushRound is reading, which it sends next.
             if (sent.Empty && empty || _reading == (holderId, member)) continue;
+            listsOf[member] = (sent.List, sent.Empty, true);
             MarkDirty(holderId, member);
         }
     }
