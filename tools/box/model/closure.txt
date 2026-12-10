@@ -901,3 +901,9 @@ PadForge.App/Common/Input/Peripherals/HidFamilies/SinowealthLayouts.g.cs
 PadForge.App/Common/Input/Peripherals/HidFamilies/StreamDeckJpeg.cs
 PadForge.App/Common/Input/Peripherals/HidFamilies/ValkyrieLayouts.g.cs
 PadForge.App/Common/Input/Peripherals/HidFamilies/PluginDevicesOther.cs
+# ProfileDialog's PollingOverrideHz reads the custom rate's typed text
+# through PollingRateMsConverter.TypedRate (ProfileDialog.xaml.cs 43).
+PadForge.App/Converter/PollingRateMsConverter.cs
+# The Profiles page's starter tiles (ProfilesPage.xaml.cs 85-86 and 95-103)
+# and MainWindow's AddStarter (MainWindow.xaml.cs 411-412).
+PadForge.App/Services/StarterProfileCatalog.cs

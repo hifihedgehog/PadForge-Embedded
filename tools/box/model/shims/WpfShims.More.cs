@@ -812,6 +812,21 @@ namespace Wpf.Ui.Controls
 {
     [BoxModel.WpfShim]
     public class Button : System.Windows.Controls.Button { }
+
+    /// <summary>wpfui's TextBox (src/Wpf.Ui/Controls/TextBox/TextBox.cs 16,
+    /// lepoco/wpfui, MIT), which is WPF's TextBox.</summary>
+    [BoxModel.WpfShim]
+    public class TextBox : System.Windows.Controls.TextBox { }
+
+    /// <summary>wpfui's NumberBox (src/Wpf.Ui/Controls/NumberBox/
+    /// NumberBox.cs 26, 40-49 and 137-141, lepoco/wpfui, MIT) as far as its
+    /// value goes: Value, null until set. The box reads no keys, so the
+    /// value changes only when code sets it.</summary>
+    [BoxModel.WpfShim]
+    public class NumberBox : TextBox
+    {
+        public double? Value { get; set; }
+    }
 }
 
 

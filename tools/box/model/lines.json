@@ -970,7 +970,7 @@
         "last": 22
       },
       {
-        "text": "    /// <summary>The services PadForge's MainWindow makes and wires in its\n    /// constructor (MainWindow.xaml.cs 210 onward), made and wired here by\n    /// MainWindow's own lines in MainWindow's order. The box makes no\n    /// window, so every line that sets up a view stays out. The fields\n    /// carry MainWindow's names, so the lines compile unchanged.</summary>\n    internal sealed partial class MainWindowServices\n    {\n        internal MainViewModel _viewModel;\n        internal SettingsService _settingsService;\n        internal InputService _inputService;\n        internal DeviceService _deviceService;\n        internal RecorderService _recorderService;\n\n        /// <summary>MainWindow's controller page, x:Name PadPageView. The box\n        /// has no view: its PadPage carries the page's record events\n        /// (PadPage.RecordEvents.cs), which the page's calls raise, and the\n        /// selected pad as its DataContext, as BindPadPage sets it.</summary>\n        internal readonly PadForge.Views.PadPage PadPageView = new PadForge.Views.PadPage();\n        private System.Windows.Threading.DispatcherTimer _sdlPumpTimer;\n"
+        "text": "    /// <summary>The services PadForge's MainWindow makes and wires in its\n    /// constructor (MainWindow.xaml.cs 210 onward), made and wired here by\n    /// MainWindow's own lines in MainWindow's order. The box makes no\n    /// window, so every line that sets up a view stays out. The fields\n    /// carry MainWindow's names, so the lines compile unchanged.</summary>\n    internal sealed partial class MainWindowServices\n    {\n        internal MainViewModel _viewModel;\n        internal SettingsService _settingsService;\n        internal InputService _inputService;\n        internal DeviceService _deviceService;\n        internal RecorderService _recorderService;\n\n        /// <summary>MainWindow's controller page, x:Name PadPageView. The box\n        /// has no view: its PadPage carries the page's record events\n        /// (PadPage.RecordEvents.cs), which the page's calls raise, and the\n        /// selected pad as its DataContext, as BindPadPage sets it.</summary>\n        internal readonly PadForge.Views.PadPage PadPageView = new PadForge.Views.PadPage();\n\n        /// <summary>MainWindow's Profiles page, x:Name ProfilesPageView\n        /// (MainWindow.xaml 455). The box has no view: its ProfilesPage\n        /// carries the page's shortcut lines (ProfilesPage.Shortcuts.cs),\n        /// which the page's calls run, with the settings as its\n        /// DataContext (351).</summary>\n        internal readonly PadForge.Views.ProfilesPage ProfilesPageView = new PadForge.Views.ProfilesPage();\n        private System.Windows.Threading.DispatcherTimer _sdlPumpTimer;\n"
       },
       {
         "first": 71,
@@ -987,6 +987,10 @@
         "text": "            // 338 makes the view model the window's DataContext. The box's\n            // window has no view (BoundaryScreens.cs). WPF makes an\n            // application's first window its MainWindow when the window is\n            // made (the wpf clone's Window.cs 3662-3665), and App names it\n            // again (App.xaml.cs 590-591), so PadForge's reads of the\n            // main window's DataContext find the view model, among them\n            // the pad page's walk of every pad (PadPage.xaml.cs 4265-4275).\n            if (System.Windows.Application.Current != null)\n                System.Windows.Application.Current.MainWindow = new MainWindow { DataContext = _viewModel };"
       },
       {
+        "first": 351,
+        "last": 351
+      },
+      {
         "first": 372,
         "last": 373
       },
@@ -1001,6 +1005,10 @@
       {
         "first": 391,
         "last": 392
+      },
+      {
+        "first": 399,
+        "last": 400
       },
       {
         "first": 449,
@@ -1316,7 +1324,10 @@
       "372": "// Create services.",
       "373": "_settingsService = new SettingsService(_viewModel);",
       "379": "_inputService = new InputService(_viewModel) { SettingsService = _settingsService };",
+      "351": "ProfilesPageView.DataContext = _viewModel.Settings;",
       "391": "_deviceService = new DeviceService(_viewModel, _settingsService);",
+      "399": "ProfilesPageView.InputService = _inputService;",
+      "400": "ProfilesPageView.OnShortcutsChanged = SaveProfileShortcuts;",
       "392": "_inputService.DeviceAssignments = _deviceService;",
       "952": "// Wire device service events",
       "953": "_deviceService.WireEvents();",
@@ -2414,6 +2425,472 @@
       "1368": "bool isBt = path.IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;",
       "1369": "result.Add(new DualSenseTarget(handle, isEdge, ud.InstanceGuid, path, isBt));",
       "1459": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "ProfileDialog.Values.cs",
+    "source": "PadForge.App/Views/ProfileDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 3
+      },
+      {
+        "first": 5,
+        "last": 5
+      },
+      {
+        "first": 8,
+        "last": 8
+      },
+      {
+        "first": 10,
+        "last": 10
+      },
+      {
+        "first": 13,
+        "last": 13
+      },
+      {
+        "first": 15,
+        "last": 16
+      },
+      {
+        "first": 18,
+        "last": 19
+      },
+      {
+        "text": "    /// <summary>PadForge's profile dialog, New, Save As and Edit Profile\n    /// (#574), by its own lines: the values its controls hold, the lines\n    /// that set them for each look, the getters MainWindow's handlers read\n    /// after the dialog, and Save's gate (MainWindow.Profiles.cs). The page\n    /// draws the dialog from these values and sends what was typed with\n    /// Save (Profiles.cs, PageRoot.Profiles.cs). The controls are the WPF\n    /// and wpfui shims of the types ProfileDialog.xaml gives them, so the\n    /// lines compile unchanged. The games' chips, Browse, Add a Running\n    /// Game and the game look (187-426) are not here.</summary>\n    public partial class ProfileDialog : Window\n    {\n        // The controls these lines read and set, by their names in\n        // ProfileDialog.xaml: Save (26), the name box (37), More (85), a\n        // MoreRow, which is an Expander (FoldPart.cs 24 and 324), the\n        // polling list (91) and the custom rate's box (98).\n        internal readonly Button SaveButton = new();\n        internal readonly Wpf.Ui.Controls.TextBox NameBox = new();\n        internal readonly Expander ProfileMore = new();\n        internal readonly ComboBox PollingRateBox = new();\n        internal readonly Wpf.Ui.Controls.NumberBox PollingCustomBox = new();\n\n        /// <summary>DialogWindow's Subtitle, the line under the title\n        /// (DialogWindow.cs 25-26 and 69).</summary>\n        public object Subtitle { get; set; }\n"
+      },
+      {
+        "first": 26,
+        "last": 64
+      },
+      {
+        "text": "\n        // 66-69: Custom Rate's box shows beside the list while Custom\n        // Rate is picked, which the page draws.\n"
+      },
+      {
+        "first": 71,
+        "last": 72
+      },
+      {
+        "text": "            // 73: the window's XAML, whose title and subtitle give the Save\n            // As look (ProfileDialog.xaml 9-10). 75: the games' chips, which\n            // the page draws.\n            Title = Strings.Instance.ProfileDialog_SaveAs;\n            Subtitle = Strings.Instance.ProfileDialog_SaveAsDescription;"
+      },
+      {
+        "first": 76,
+        "last": 78
+      },
+      {
+        "text": "            // 79-80: the name box takes the focus with its text selected,\n            // which the page does."
+      },
+      {
+        "first": 81,
+        "last": 186
+      },
+      {
+        "first": 427,
+        "last": 437
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "2": "using System.Collections.Generic;",
+      "3": "using System.Collections.ObjectModel;",
+      "5": "using System.Linq;",
+      "8": "using System.Windows;",
+      "10": "using System.Windows.Controls;",
+      "13": "using PadForge.Common.Input;",
+      "15": "using PadForge.Resources.Strings;",
+      "16": "using PadForge.Services;",
+      "18": "namespace PadForge.Views",
+      "19": "{",
+      "24": "public partial class ProfileDialog : DialogWindow",
+      "26": "public string ProfileName => NameBox.Text?.Trim();",
+      "28": "public ObservableCollection<string> ExecutablePaths { get; } = new();",
+      "33": "public int PollingOverrideHz",
+      "37": "if (PollingRateBox.SelectedItem is not PollingRateChoice choice || choice.IsGlobal || choice.IsSeparator)",
+      "43": "int? typed = PadForge.Converters.PollingRateMsConverter.TypedRate(PollingCustomBox.Text);",
+      "44": "double held = CustomPollingHz ?? InputManager.DefaultPollingRateHz;",
+      "46": "return PollingRates.Resolve(hz, hz);",
+      "50": "public static readonly DependencyProperty CustomPollingHzProperty = DependencyProperty.Register(",
+      "56": "public double? CustomPollingHz",
+      "64": "private readonly PollingRateChoice[] _pollingChoices = PollingRateLevels.Choices(0, withGlobal: true);",
+      "67": "private void PollingRateBox_SelectionChanged(object sender, SelectionChangedEventArgs e)",
+      "68": "=> PollingCustomPanel.Visibility = PollingRateBox.SelectedItem is PollingRateChoice { IsCustom: true }",
+      "71": "public ProfileDialog()",
+      "72": "{",
+      "73": "InitializeComponent();",
+      "75": "ExecutablePaths.CollectionChanged += (_, _) => RebuildGames();",
+      "76": "PollingRateBox.ItemsSource = _pollingChoices;",
+      "77": "PollingRateBox.SelectedIndex = 0;",
+      "78": "NameBox.Text = Strings.Instance.ProfileDialog_DefaultName;",
+      "79": "NameBox.Focus();",
+      "80": "NameBox.SelectAll();",
+      "81": "}",
+      "87": "public void ForNew(PadForge.ViewModels.MainViewModel now = null)",
+      "89": "Title = Strings.Instance.ProfileDialog_NewTitle;",
+      "90": "Subtitle = Strings.Instance.ProfileDialog_NewDescription;",
+      "97": "internal void ForSaveAs(PadForge.ViewModels.MainViewModel now) => Reads(now);",
+      "101": "private void Reads(PadForge.ViewModels.MainViewModel now)",
+      "104": "PadForge.Common.Reach.SetStarts(SaveButton, now == null ? null : SaveStarts);",
+      "120": "internal void LoadForEdit(ProfileData profile, PadForge.ViewModels.MainViewModel now)",
+      "145": "internal IReadOnlyList<string> SaveStarts()",
+      "159": "public void LoadForEdit(string name, IEnumerable<string> exePaths, int pollingOverrideHz = 0)",
+      "175": "int hz = pollingOverrideHz <= 0 ? 0 : PollingRates.Resolve(pollingOverrideHz, pollingOverrideHz);",
+      "181": "PollingRateBox.SelectedItem = shown;",
+      "185": "ProfileMore.IsExpanded = PollingRateBox.SelectedIndex != 0;",
+      "186": "}",
+      "190": "internal static string GameName(string path)",
+      "199": "private void RebuildGames()",
+      "426": "}",
+      "428": "private void SaveButton_Click(object sender, RoutedEventArgs e)",
+      "430": "if (string.IsNullOrWhiteSpace(NameBox.Text))",
+      "432": "NameBox.Focus();",
+      "436": "DialogResult = true;",
+      "437": "}"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "MainWindow.Profiles.cs",
+    "source": "PadForge.App/MainWindow.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 1
+      },
+      {
+        "first": 12,
+        "last": 13
+      },
+      {
+        "first": 16,
+        "last": 18
+      },
+      {
+        "first": 21,
+        "last": 22
+      },
+      {
+        "text": "    /// <summary>The steps of PadForge's MainWindow behind the Profiles\n    /// page's card commands, by MainWindow's own lines, for the page's\n    /// calls (PageRoot.Profiles.cs). The fields carry MainWindow's names\n    /// and hold the services MainWindowServices made, so the lines compile\n    /// unchanged. A handler that opens the profile dialog runs in two\n    /// parts: its lines up to ShowDialog open the dialog the page shows,\n    /// and its lines after ShowDialog run when the page's Save closes the\n    /// dialog (Profiles.cs). Delete and Save Current Setup Here run after\n    /// the page's confirm.</summary>\n    internal sealed partial class MainWindowProfiles\n    {\n        private readonly MainViewModel _viewModel;\n        private readonly SettingsService _settingsService;\n        private readonly InputService _inputService;\n\n        /// <summary>The dialog open now, and in Edit the card it edits:\n        /// the handlers' locals of those names (7037, 7060, 7488 and 7494),\n        /// kept as the dialog opens for the lines after ShowDialog.</summary>\n        private Views.ProfileDialog dialog;\n        private ViewModels.ProfileListItem selected;\n\n        /// <summary>MainWindow's Profiles page (MainWindow.Services.cs).</summary>\n        private readonly Views.ProfilesPage ProfilesPageView;\n\n        internal MainWindowProfiles(BoxModel.BoxCore core)\n        {\n            _viewModel = core.ViewModel;\n            _settingsService = core.Settings;\n            _inputService = core.Input;\n            ProfilesPageView = core.ProfilesPageView;\n        }\n\n        /// <summary>MainWindow's starter line for the Profiles page\n        /// (MainWindow.xaml.cs 409-412), set once.</summary>\n        internal void WirePage()\n        {"
+      },
+      {
+        "first": 409,
+        "last": 412
+      },
+      {
+        "text": "        }\n\n        /// <summary>MainWindow's subscriptions for the Profiles page's\n        /// commands (MainWindow.xaml.cs 549-559), made once.</summary>\n        internal void Subscribe()\n        {"
+      },
+      {
+        "first": 549,
+        "last": 551
+      },
+      {
+        "text": "            // 552: Export, which writes a file through a file dialog, is\n            // owed."
+      },
+      {
+        "first": 553,
+        "last": 556
+      },
+      {
+        "text": "            // 557: Get Profiles, whose Community tab uses SteamKit2, a held\n            // part (GetProfilesDialog.xaml 132), is held."
+      },
+      {
+        "first": 558,
+        "last": 558
+      },
+      {
+        "text": "            // 559: Check for Workshop Updates, which asks Steam's web\n            // service, is owed.\n        }\n"
+      },
+      {
+        "first": 7035,
+        "last": 7036
+      },
+      {
+        "text": "            // 7037: the dialog, which the window owns.\n            var dialog = new Views.ProfileDialog();"
+      },
+      {
+        "first": 7038,
+        "last": 7038
+      },
+      {
+        "text": "            // 7039: ShowDialog. The lines after it run on the page's Save.\n            Open(dialog, NewProfileSaved);\n        }\n\n        /// <summary>OnNewProfile's lines after ShowDialog (7041-7055).</summary>\n        private void NewProfileSaved()\n        {"
+      },
+      {
+        "first": 7041,
+        "last": 7056
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 7058,
+        "last": 7059
+      },
+      {
+        "text": "            // 7060: the dialog, which the window owns.\n            var dialog = new Views.ProfileDialog();"
+      },
+      {
+        "first": 7061,
+        "last": 7061
+      },
+      {
+        "text": "            // 7062: ShowDialog. The lines after it run on the page's Save.\n            Open(dialog, SaveAsProfileSaved);\n        }\n\n        /// <summary>OnSaveAsProfile's lines after ShowDialog\n        /// (7064-7078).</summary>\n        private void SaveAsProfileSaved()\n        {"
+      },
+      {
+        "first": 7064,
+        "last": 7079
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 7081,
+        "last": 7087
+      },
+      {
+        "text": "            // 7088-7104: the confirm, which the page asks before it\n            // invokes DeleteProfileCommand. The program card's lines on it\n            // (7103) are owed."
+      },
+      {
+        "first": 7105,
+        "last": 7127
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 7129,
+        "last": 7139
+      },
+      {
+        "text": "            // 7140-7149: the confirm, which the page asks before it invokes\n            // SaveSetupHereCommand. The program card's lines on it (7140-7142\n            // and 7148) are owed."
+      },
+      {
+        "first": 7150,
+        "last": 7155
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 7329,
+        "last": 7340
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 7450,
+        "last": 7484
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 7486,
+        "last": 7493
+      },
+      {
+        "text": "            // 7494: the dialog, which the window owns.\n            var dialog = new Views.ProfileDialog();"
+      },
+      {
+        "first": 7495,
+        "last": 7495
+      },
+      {
+        "text": "            // 7496-7501: the game look offered to a profile that knows its\n            // Steam game (#591) is owed.\n            // 7502: ShowDialog. The lines after it run on the page's Save,\n            // and read the card it edits.\n            this.selected = selected;\n            Open(dialog, EditProfileSaved);\n        }\n\n        /// <summary>OnEditProfile's lines after ShowDialog\n        /// (7504-7515).</summary>\n        private void EditProfileSaved()\n        {"
+      },
+      {
+        "first": 7504,
+        "last": 7506
+      },
+      {
+        "text": "            // 7507: the game look's answer (#591) is owed with its offer."
+      },
+      {
+        "first": 7508,
+        "last": 7516
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 7542,
+        "last": 7573
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "12": "using PadForge.Common;",
+      "13": "using PadForge.Common.Input;",
+      "16": "using PadForge.Resources.Strings;",
+      "17": "using PadForge.Services;",
+      "18": "using PadForge.ViewModels;",
+      "21": "namespace PadForge",
+      "22": "{",
+      "409": "// A starter's tile on the page adds its profile as Get",
+      "411": "ProfilesPageView.AddStarter = info => _viewModel.StatusText = string.Format(",
+      "412": "Strings.Instance.Status_StarterImported_Format, AddWorkshopProfile(info.Build(), false));",
+      "549": "_viewModel.Settings.NewProfileRequested += OnNewProfile;",
+      "550": "_viewModel.Settings.SaveAsProfileRequested += OnSaveAsProfile;",
+      "551": "_viewModel.Settings.DeleteProfileRequested += OnDeleteProfile;",
+      "552": "_viewModel.Settings.ExportProfileRequested += OnExportProfile;",
+      "553": "_viewModel.Settings.SaveSetupHereRequested += OnSaveSetupHere;",
+      "554": "_viewModel.Settings.EditProfileRequested += OnEditProfile;",
+      "555": "_viewModel.Settings.LoadProfileRequested += OnLoadProfile;",
+      "556": "_viewModel.Settings.RevertToDefaultRequested += OnRevertToDefault;",
+      "557": "_viewModel.Settings.GetProfilesRequested += (_, tab) => ShowGetProfiles(tab);",
+      "558": "_viewModel.Settings.ClearWorkshopCacheRequested += OnClearWorkshopCache;",
+      "559": "_viewModel.Settings.CheckWorkshopUpdatesRequested += OnCheckWorkshopUpdates;",
+      "7035": "private void OnNewProfile(object sender, EventArgs e)",
+      "7036": "{",
+      "7037": "var dialog = new Views.ProfileDialog { Owner = this };",
+      "7038": "dialog.ForNew(_viewModel);",
+      "7039": "if (dialog.ShowDialog() != true) return;",
+      "7041": "string name = dialog.ProfileName;",
+      "7043": "var profile = _inputService.CreateEmptyProfile(name, exePaths, dialog.PollingOverrideHz);",
+      "7055": "_viewModel.StatusText = string.Format(Strings.Instance.Status_ProfileCreatedEmpty_Format, name);",
+      "7056": "}",
+      "7058": "private void OnSaveAsProfile(object sender, EventArgs e)",
+      "7059": "{",
+      "7060": "var dialog = new Views.ProfileDialog { Owner = this };",
+      "7061": "dialog.ForSaveAs(_viewModel);",
+      "7062": "if (dialog.ShowDialog() != true) return;",
+      "7064": "string name = dialog.ProfileName;",
+      "7066": "var snapshot = _inputService.CreateSnapshotProfile(name, exePaths, dialog.PollingOverrideHz);",
+      "7078": "_viewModel.StatusText = string.Format(Strings.Instance.Status_ProfileCreated_Format, name);",
+      "7079": "}",
+      "7081": "private void OnDeleteProfile(object sender, EventArgs e)",
+      "7083": "var selected = _viewModel.Settings.SelectedProfile;",
+      "7086": "if (selected == null || selected.IsDefault) return;",
+      "7087": "",
+      "7096": "bool confirmed = Views.ConfirmDialog.Show(",
+      "7103": "starts: () => _inputService.DeleteNetworkStarts(selected.Id)",
+      "7104": "if (!confirmed) return;",
+      "7105": "DeleteListedProfile(selected);",
+      "7106": "}",
+      "7113": "private void DeleteListedProfile(ViewModels.ProfileListItem selected)",
+      "7119": "PadForge.Common.Themes.GameLooks.Release(lookAppId);",
+      "7127": "}",
+      "7129": "/// <summary>Save Current Setup Here (#574): asks, then the live setup",
+      "7133": "private void OnSaveSetupHere(object sender, EventArgs e)",
+      "7139": "if (selected == null || selected.IsDefault || selected.IsActive) return;",
+      "7142": "var into = SettingsManager.Profiles.Find(p => p.Id == selected.Id);",
+      "7143": "bool confirmed = Views.ConfirmDialog.Show(",
+      "7148": "starts: () => Services.Automation.AssistantScan.SaveHereLines(into, _viewModel.Dashboard));",
+      "7149": "if (!confirmed) return;",
+      "7150": "var stored = _inputService.SaveCurrentSetupInto(selected.Id);",
+      "7155": "}",
+      "7329": "private void OnClearWorkshopCache(object sender, EventArgs e)",
+      "7333": "new PadForge.SteamWorkshop.Cache.SteamWorkshopCache().Clear();",
+      "7340": "}",
+      "7450": "/// <summary>Registers a Workshop-translated profile through the same",
+      "7454": "private string AddWorkshopProfile(Services.ProfileData profile, bool applyAfter)",
+      "7483": "return profile.Name;",
+      "7484": "}",
+      "7486": "private void OnEditProfile(object sender, EventArgs e)",
+      "7487": "{",
+      "7488": "var selected = _viewModel.Settings.SelectedProfile;",
+      "7489": "if (selected == null) return;",
+      "7491": "var profile = SettingsManager.Profiles.Find(p => p.Id == selected.Id);",
+      "7492": "if (profile == null) return;",
+      "7494": "var dialog = new Views.ProfileDialog { Owner = this };",
+      "7495": "dialog.LoadForEdit(profile, _viewModel);",
+      "7501": "dialog.OfferGameLook(lookAppId,",
+      "7502": "if (dialog.ShowDialog() != true) return;",
+      "7504": "string newName = dialog.ProfileName;",
+      "7506": "_inputService.EditProfile(selected.Id, newName, newExePaths, dialog.PollingOverrideHz);",
+      "7507": "if (dialog.GameLookOffered) TakeGameLookChoice(selected.Id, dialog);",
+      "7515": "_viewModel.StatusText = string.Format(Strings.Instance.Status_ProfileUpdated_Format, newName);",
+      "7516": "}",
+      "7542": "private void OnLoadProfile(object sender, EventArgs e)",
+      "7547": "if (selected.IsDefault) { OnRevertToDefault(sender, e); return; }",
+      "7564": "private void OnRevertToDefault(object sender, EventArgs e)",
+      "7573": "}"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "ProfilesPage.Shortcuts.cs",
+    "source": "PadForge.App/Views/ProfilesPage.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 4
+      },
+      {
+        "first": 7,
+        "last": 11
+      },
+      {
+        "first": 13,
+        "last": 16
+      },
+      {
+        "text": "        // The Profiles page's starter tiles and shortcut lines, for the\n        // page's calls (Profiles.cs, PageRoot.Profiles.cs). MainWindow\n        // sets AddStarter, InputService and OnShortcutsChanged\n        // (MainWindow.xaml.cs 399-400 in MainWindow.Services.cs, and\n        // 409-412 in MainWindow.Profiles.cs). The rest of 17-226 is the\n        // page's own: the XAML, External Control's button, the cards'\n        // clicks and menus, and a dropped profile file.\n\n        // The control ShowStarters fills, by its name in\n        // ProfilesPage.xaml (550).\n        internal readonly ItemsControl StarterTiles = new();\n\n        // 17-42, the constructor, of which the box keeps the starters'\n        // lines: the tiles are made with the page (34), and made again\n        // at a change of language, to which Loaded subscribes (38). The\n        // box's page is made once and never unloaded.\n        public ProfilesPage()\n        {"
+      },
+      {
+        "first": 34,
+        "last": 34
+      },
+      {
+        "first": 38,
+        "last": 38
+      },
+      {
+        "text": "        }\n"
+      },
+      {
+        "first": 64,
+        "last": 103
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 227,
+        "last": 517
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "2": "using System.Linq;",
+      "3": "using System.Windows;",
+      "4": "using System.Windows.Controls;",
+      "7": "using System.Windows.Threading;",
+      "8": "using PadForge.Common.Input;",
+      "9": "using PadForge.Resources.Strings;",
+      "10": "using PadForge.Services;",
+      "11": "using PadForge.ViewModels;",
+      "13": "namespace PadForge.Views",
+      "15": "public partial class ProfilesPage : UserControl",
+      "34": "ShowStarters();",
+      "38": "Strings.CultureChanged += ShowStarters;",
+      "65": "//  Starter profiles (#574)",
+      "71": "internal const int StarterTileCount = 4;",
+      "75": "internal Action<StarterProfileInfo> AddStarter { get; set; }",
+      "81": "private static extern uint GetDoubleClickTime();",
+      "85": "private void ShowStarters()",
+      "86": "=> StarterTiles.ItemsSource = StarterProfileCatalog.All.Take(StarterTileCount).ToArray();",
+      "95": "private void StarterTile_Click(object sender, RoutedEventArgs e)",
+      "103": "}",
+      "228": "//  Profile shortcuts",
+      "232": "internal InputService InputService { get; set; }",
+      "235": "internal Action OnShortcutsChanged { get; set; }",
+      "237": "private void AddShortcut_Click(object sender, RoutedEventArgs e)",
+      "242": "var shortcut = new ProfileShortcutViewModel(data, OnDeleteShortcut, OnShortcutChanged);",
+      "277": "private void ProfileChoices_DropDownOpened(object sender, EventArgs e)",
+      "283": "private void DeviceChoices_DropDownOpened(object sender, EventArgs e)",
+      "306": "private void ShortcutLearn_Click(object sender, RoutedEventArgs e)",
+      "357": "private void StopRecording()",
+      "386": "private void RecordTimer_Tick(object sender, EventArgs e)",
+      "498": "private void CancelRecording()",
+      "516": "    }",
+      "517": "}"
     },
     "prefix": "",
     "suffix": ""

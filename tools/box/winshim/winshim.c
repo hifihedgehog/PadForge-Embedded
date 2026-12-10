@@ -1034,6 +1034,15 @@ EXPORT HANDLE GetForegroundWindow(void)
     return NULL;
 }
 
+/* GetDoubleClickTime: the box has no Windows mouse settings. It returns
+   500 ms, the time SDL takes on every platform but Windows (SDL_mouse.c
+   55-60), for the Profiles page's starter tiles, where the second click of
+   a double click adds no second profile (ProfilesPage.xaml.cs 88-103). */
+EXPORT DWORD GetDoubleClickTime(void)
+{
+    return 500;
+}
+
 /* GetKeyboardLayout: the box has no input language, because the host reads the
    keys it sends through the host's own layout. It returns no layout, which the
    On-Screen Keyboard takes as none (InputService.OnScreenKeyboard.cs 105-114).
