@@ -181,17 +181,78 @@ public sealed class CoreHost
                 catch (Exception e) { _log($"model: page {s.Number}: showing {s.Tag} failed: {e.GetType().Name}: {e.Message}"); }
             }
         }
+        long shownAt = Stopwatch.GetTimestamp();
+        var own0 = Snap(s);
         _lastActor = s;
         s.Connection.Receive(json);
+        long ownAt = Stopwatch.GetTimestamp();
+        var own = Snap(s) - own0;
         if (sentTag != null) s.Tag = sentTag;
+        var others = default(Counts);
         foreach (var other in _sessions)
-            if (!ReferenceEquals(other, s)) other.Connection?.Flush();
+            if (!ReferenceEquals(other, s))
+            {
+                var before = Snap(other);
+                other.Connection?.Flush();
+                others += Snap(other) - before;
+            }
         DropFallenBehind();
         double ms = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         _applied++;
         _applyMs += ms;
         if (ms > _applyMaxMs) _applyMaxMs = ms;
+        if (ms >= SlowMessageMs)
+            _log(string.Format(CultureInfo.InvariantCulture,
+                "model: page {0}: {1} of {2:N0} characters took {3:F0} ms: {4:F0} to show its page, {5:F0} to apply it and answer ({6}), {7:F0} for the other {8} page(s) ({9})",
+                s.Number, Describe(json), json.Length, ms,
+                Stopwatch.GetElapsedTime(started, shownAt).TotalMilliseconds,
+                Stopwatch.GetElapsedTime(shownAt, ownAt).TotalMilliseconds, own,
+                Stopwatch.GetElapsedTime(ownAt).TotalMilliseconds, _sessions.Count - 1, others));
     }
+
+    /// <summary>What a page's connection has sent and spent, for the
+    /// slow-message line.</summary>
+    readonly record struct Counts(long Messages, long Chars, int Sweeps, double SweepMs, double FlushMs)
+    {
+        public static Counts operator -(Counts a, Counts b)
+            => new(a.Messages - b.Messages, a.Chars - b.Chars, a.Sweeps - b.Sweeps, a.SweepMs - b.SweepMs, a.FlushMs - b.FlushMs);
+
+        public static Counts operator +(Counts a, Counts b)
+            => new(a.Messages + b.Messages, a.Chars + b.Chars, a.Sweeps + b.Sweeps, a.SweepMs + b.SweepMs, a.FlushMs + b.FlushMs);
+
+        public override string ToString() => string.Format(CultureInfo.InvariantCulture,
+            "flushes {0:F0} ms, {1} messages, {2:N0} characters, {3} sweeps in {4:F0} ms", FlushMs, Messages, Chars, Sweeps, SweepMs);
+    }
+
+    static Counts Snap(CoreSession x)
+        => x.Connection is { } c ? new(x.Messages, x.Chars, c.Sweeps, c.SweepMs, c.FlushMs) : new(x.Messages, x.Chars, 0, 0, 0);
+
+    /// <summary>The box's own line for a slow page message: one that takes
+    /// this long is logged with its parts.</summary>
+    const double SlowMessageMs = 250;
+
+    /// <summary>A page message's op and the command or member it names, for
+    /// the slow-message line. Never its values: a set can carry a name the
+    /// user typed.</summary>
+    static string Describe(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var r = doc.RootElement;
+            if (r.ValueKind != JsonValueKind.Object || !r.TryGetProperty("op", out var op) || op.ValueKind != JsonValueKind.String)
+                return "a message";
+            string name = r.TryGetProperty("command", out var c) && c.ValueKind == JsonValueKind.String ? c.GetString()
+                : r.TryGetProperty("prop", out var pr) && pr.ValueKind == JsonValueKind.String ? pr.GetString() : null;
+            return Plain(op.GetString()) + (name == null ? "" : " " + Plain(name));
+        }
+        catch (JsonException) { return "a message"; }
+    }
+
+    /// <summary>A name as the log shows it: letters, digits, '_' and '.',
+    /// each other character as '?', and no more than 80.</summary>
+    static string Plain(string name)
+        => new string(name.Take(80).Select(ch => char.IsAsciiLetterOrDigit(ch) || ch == '_' || ch == '.' ? ch : '?').ToArray());
 
     /// <summary>The tag a page's NavigateToTag call names (PageRoot.cs), or
     /// null for any other message.</summary>

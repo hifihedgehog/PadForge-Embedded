@@ -43,6 +43,17 @@ public sealed partial class PageRoot
         {
             if (Transfers.TakePaste(StringOf(a, "token")) is string text) ((PadViewModel)o).PasteMacroText(text);
         });
+        // Text the page read from its own computer's clipboard, put on the
+        // box's clipboard, as a copy in another program puts it on Windows'.
+        // Each paste of PadForge's that reads the clipboard then takes it,
+        // and two read nothing else: an AutoEq profile's import
+        // (PadViewModel.AudioDsp.cs 211-232) and the SDL mapping dialog's
+        // (SdlMappingDialog.xaml.cs 48-52). arg: { "token" }, posted as
+        // above. Nothing goes back to the page.
+        Add(gw, typeof(PageRoot), "SetClipboardText", (_, a, _) =>
+        {
+            if (Transfers.TakePaste(StringOf(a, "token")) is string text) System.Windows.Clipboard.SetFromPage(text);
+        });
         // Copy From's dialog, which the page shows from
         // Main.Settings.CopyFromDialog (CopyFrom.cs). The page reads the line
         // under the title, the rows' two lines and the picked row, and no
