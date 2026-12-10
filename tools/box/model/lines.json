@@ -2600,7 +2600,7 @@
         "last": 558
       },
       {
-        "text": "            // 559: Check for Workshop Updates goes with Get Profiles' hold.\n            // It checks the profiles Get Profiles' Community panel makes,\n            // and its route for a stale one opens that panel (7417-7422).\n        }\n"
+        "text": "            // 559: Check for Workshop Updates is owed. Its dialog for stale\n            // profiles needs a ConfirmDialog the box can show (7417-7422).\n        }\n"
       },
       {
         "first": 7035,
@@ -2747,14 +2747,14 @@
         "last": 7495
       },
       {
-        "text": "            // 7496-7501: the game look offered to a profile that knows its\n            // Steam game (#591) goes with Get Profiles' hold. A profile learns\n            // its game only from the Community panel or from a look this\n            // offer gave it (7536).\n            // 7502: ShowDialog. The lines after it run on the page's Save,\n            // and read the card it edits.\n            this.selected = selected;\n            Open(dialog, EditProfileSaved);\n        }\n\n        /// <summary>OnEditProfile's lines after ShowDialog\n        /// (7504-7515).</summary>\n        private void EditProfileSaved()\n        {"
+        "text": "            // 7496-7501: the game look offered to a profile that knows its\n            // Steam game (#591) is owed.\n            // 7502: ShowDialog. The lines after it run on the page's Save,\n            // and read the card it edits.\n            this.selected = selected;\n            Open(dialog, EditProfileSaved);\n        }\n\n        /// <summary>OnEditProfile's lines after ShowDialog\n        /// (7504-7515).</summary>\n        private void EditProfileSaved()\n        {"
       },
       {
         "first": 7504,
         "last": 7506
       },
       {
-        "text": "            // 7507: the game look's answer (#591) is held with its offer."
+        "text": "            // 7507: the game look's answer (#591) is owed with its offer."
       },
       {
         "first": 7508,
