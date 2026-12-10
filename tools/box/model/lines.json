@@ -970,7 +970,7 @@
         "last": 22
       },
       {
-        "text": "    /// <summary>The services PadForge's MainWindow makes and wires in its\n    /// constructor (MainWindow.xaml.cs 210 onward), made and wired here by\n    /// MainWindow's own lines in MainWindow's order. The box makes no\n    /// window, so every line that sets up a view stays out. The fields\n    /// carry MainWindow's names, so the lines compile unchanged.</summary>\n    internal sealed partial class MainWindowServices\n    {\n        internal MainViewModel _viewModel;\n        internal SettingsService _settingsService;\n        internal InputService _inputService;\n        internal DeviceService _deviceService;\n        internal RecorderService _recorderService;\n\n        /// <summary>MainWindow's controller page, x:Name PadPageView. The box\n        /// has no view: its PadPage carries the page's record events\n        /// (PadPage.RecordEvents.cs), which the page's calls raise, and the\n        /// selected pad as its DataContext, as BindPadPage sets it.</summary>\n        internal readonly PadForge.Views.PadPage PadPageView = new PadForge.Views.PadPage();\n        private System.Windows.Threading.DispatcherTimer _sdlPumpTimer;\n"
+        "text": "    /// <summary>The services PadForge's MainWindow makes and wires in its\n    /// constructor (MainWindow.xaml.cs 210 onward), made and wired here by\n    /// MainWindow's own lines in MainWindow's order. The box makes no\n    /// window, so every line that sets up a view stays out. The fields\n    /// carry MainWindow's names, so the lines compile unchanged.</summary>\n    internal sealed partial class MainWindowServices\n    {\n        internal MainViewModel _viewModel;\n        internal SettingsService _settingsService;\n        internal InputService _inputService;\n        internal DeviceService _deviceService;\n        internal RecorderService _recorderService;\n\n        /// <summary>MainWindow's controller page, x:Name PadPageView. The box\n        /// has no view: its PadPage carries the page's record events\n        /// (PadPage.RecordEvents.cs), which the page's calls raise, and the\n        /// selected pad as its DataContext, as BindPadPage sets it.</summary>\n        internal readonly PadForge.Views.PadPage PadPageView = new PadForge.Views.PadPage();\n\n        /// <summary>MainWindow's Profiles page, x:Name ProfilesPageView\n        /// (MainWindow.xaml 455). The box has no view: its ProfilesPage\n        /// carries the page's shortcut lines (ProfilesPage.Shortcuts.cs),\n        /// which the page's calls run, with the settings as its\n        /// DataContext (351).</summary>\n        internal readonly PadForge.Views.ProfilesPage ProfilesPageView = new PadForge.Views.ProfilesPage();\n        private System.Windows.Threading.DispatcherTimer _sdlPumpTimer;\n"
       },
       {
         "first": 71,
@@ -987,6 +987,10 @@
         "text": "            // 338 makes the view model the window's DataContext. The box's\n            // window has no view (BoundaryScreens.cs). WPF makes an\n            // application's first window its MainWindow when the window is\n            // made (the wpf clone's Window.cs 3662-3665), and App names it\n            // again (App.xaml.cs 590-591), so PadForge's reads of the\n            // main window's DataContext find the view model, among them\n            // the pad page's walk of every pad (PadPage.xaml.cs 4265-4275).\n            if (System.Windows.Application.Current != null)\n                System.Windows.Application.Current.MainWindow = new MainWindow { DataContext = _viewModel };"
       },
       {
+        "first": 351,
+        "last": 351
+      },
+      {
         "first": 372,
         "last": 373
       },
@@ -1001,6 +1005,10 @@
       {
         "first": 391,
         "last": 392
+      },
+      {
+        "first": 399,
+        "last": 400
       },
       {
         "first": 449,
@@ -1316,7 +1324,10 @@
       "372": "// Create services.",
       "373": "_settingsService = new SettingsService(_viewModel);",
       "379": "_inputService = new InputService(_viewModel) { SettingsService = _settingsService };",
+      "351": "ProfilesPageView.DataContext = _viewModel.Settings;",
       "391": "_deviceService = new DeviceService(_viewModel, _settingsService);",
+      "399": "ProfilesPageView.InputService = _inputService;",
+      "400": "ProfilesPageView.OnShortcutsChanged = SaveProfileShortcuts;",
       "392": "_inputService.DeviceAssignments = _deviceService;",
       "952": "// Wire device service events",
       "953": "_deviceService.WireEvents();",
@@ -2781,5 +2792,61 @@
     },
     "prefix": "",
     "suffix": "    }\n}"
+  },
+  {
+    "name": "ProfilesPage.Shortcuts.cs",
+    "source": "PadForge.App/Views/ProfilesPage.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 4
+      },
+      {
+        "first": 7,
+        "last": 8
+      },
+      {
+        "first": 10,
+        "last": 11
+      },
+      {
+        "first": 13,
+        "last": 16
+      },
+      {
+        "text": "        // The Profiles page's shortcut lines, for the page's calls\n        // (Profiles.cs, PageRoot.Profiles.cs): Add Shortcut, a row's\n        // delete and change callbacks, the pickers' refresh as they\n        // open, and Learn. MainWindow sets InputService and\n        // OnShortcutsChanged (MainWindow.xaml.cs 399-400, in\n        // MainWindow.Services.cs). 17-226 are the page's own: the\n        // constructor's XAML, External Control's button, the starter\n        // tiles, the cards' clicks and menus, and a dropped profile\n        // file."
+      },
+      {
+        "first": 227,
+        "last": 517
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "2": "using System.Linq;",
+      "3": "using System.Windows;",
+      "4": "using System.Windows.Controls;",
+      "7": "using System.Windows.Threading;",
+      "8": "using PadForge.Common.Input;",
+      "10": "using PadForge.Services;",
+      "11": "using PadForge.ViewModels;",
+      "13": "namespace PadForge.Views",
+      "15": "public partial class ProfilesPage : UserControl",
+      "228": "//  Profile shortcuts",
+      "232": "internal InputService InputService { get; set; }",
+      "235": "internal Action OnShortcutsChanged { get; set; }",
+      "237": "private void AddShortcut_Click(object sender, RoutedEventArgs e)",
+      "242": "var shortcut = new ProfileShortcutViewModel(data, OnDeleteShortcut, OnShortcutChanged);",
+      "277": "private void ProfileChoices_DropDownOpened(object sender, EventArgs e)",
+      "283": "private void DeviceChoices_DropDownOpened(object sender, EventArgs e)",
+      "306": "private void ShortcutLearn_Click(object sender, RoutedEventArgs e)",
+      "357": "private void StopRecording()",
+      "386": "private void RecordTimer_Tick(object sender, EventArgs e)",
+      "498": "private void CancelRecording()",
+      "516": "    }",
+      "517": "}"
+    },
+    "prefix": "",
+    "suffix": ""
   }
 ]

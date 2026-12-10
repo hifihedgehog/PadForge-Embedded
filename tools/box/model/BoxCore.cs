@@ -140,6 +140,10 @@ namespace BoxModel
         /// page's calls raise (PadPage.RecordEvents.cs).</summary>
         public PadForge.Views.PadPage PadPageView => _services.PadPageView;
 
+        /// <summary>MainWindow's Profiles page, x:Name ProfilesPageView, which
+        /// carries the page's shortcut lines (ProfilesPage.Shortcuts.cs).</summary>
+        public PadForge.Views.ProfilesPage ProfilesPageView => _services.ProfilesPageView;
+
         /// <summary>MainWindow's constructor's part: the services and their
         /// wiring.</summary>
         public void Create() => _services.Create();

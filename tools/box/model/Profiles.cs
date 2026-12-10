@@ -4,9 +4,13 @@
 // profile dialog runs by its own lines (lines.json ProfileDialog.Values.cs).
 // The page shows the dialog and the confirms. This file holds the dialog
 // MainWindow has open, which the page reads, the values of its controls as
-// the page reads them, and the steps that open and close it.
+// the page reads them, the steps that open and close it, and the page's
+// ways into the Profiles page's shortcut lines (lines.json
+// ProfilesPage.Shortcuts.cs).
 using System;
 using System.Collections.Generic;
+using System.Windows;
+using PadForge.ViewModels;
 
 namespace PadForge.ViewModels
 {
@@ -63,6 +67,31 @@ namespace PadForge.Views
             SaveButton_Click(SaveButton, new System.Windows.RoutedEventArgs());
             return DialogResult == true;
         }
+    }
+}
+
+namespace PadForge.Views
+{
+    public partial class ProfilesPage
+    {
+        /// <summary>The page's Add Shortcut (ProfilesPage.xaml's
+        /// AddShortcut_Click).</summary>
+        internal void AddShortcut() => AddShortcut_Click(this, new RoutedEventArgs());
+
+        /// <summary>A row's Learn, and its Stop while it records: the
+        /// handler reads the row from the button's DataContext.</summary>
+        internal void Learn(ProfileShortcutViewModel row) =>
+            ShortcutLearn_Click(new FrameworkElement { DataContext = row }, new RoutedEventArgs());
+
+        /// <summary>A row's profile list as it opens, which takes in profiles
+        /// saved since the row was made.</summary>
+        internal void ProfileChoicesOpened(ProfileShortcutViewModel row) =>
+            ProfileChoices_DropDownOpened(new FrameworkElement { DataContext = row }, EventArgs.Empty);
+
+        /// <summary>A row's device list as it opens, which takes in devices
+        /// connected since the row was made.</summary>
+        internal void DeviceChoicesOpened(ProfileShortcutViewModel row) =>
+            DeviceChoices_DropDownOpened(new FrameworkElement { DataContext = row }, EventArgs.Empty);
     }
 }
 

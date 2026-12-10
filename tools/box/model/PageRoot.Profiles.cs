@@ -61,5 +61,14 @@ public sealed partial class PageRoot
         });
         // Cancel, and Escape (ProfileDialog.xaml 20-21). No arg.
         Add(gw, typeof(ProfileDialog), "Cancel", (o, _, _) => _profiles.Cancel((ProfileDialog)o));
+        // The Shortcuts card, by the Profiles page's own lines on the
+        // settings it shows (ProfilesPage.Shortcuts.cs). No arg.
+        Add(gw, typeof(PadForge.ViewModels.SettingsViewModel), "AddShortcut_Click", (_, _, _) => _core.ProfilesPageView.AddShortcut());
+        Add(gw, typeof(PadForge.ViewModels.ProfileShortcutViewModel), "ShortcutLearn_Click",
+            (o, _, _) => _core.ProfilesPageView.Learn((PadForge.ViewModels.ProfileShortcutViewModel)o));
+        Add(gw, typeof(PadForge.ViewModels.ProfileShortcutViewModel), "ProfileChoices_DropDownOpened",
+            (o, _, _) => _core.ProfilesPageView.ProfileChoicesOpened((PadForge.ViewModels.ProfileShortcutViewModel)o));
+        Add(gw, typeof(PadForge.ViewModels.ProfileShortcutViewModel), "DeviceChoices_DropDownOpened",
+            (o, _, _) => _core.ProfilesPageView.DeviceChoicesOpened((PadForge.ViewModels.ProfileShortcutViewModel)o));
     }
 }
