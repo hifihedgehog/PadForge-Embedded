@@ -437,6 +437,51 @@
     background: var(--AccentFillColorDefaultBrush);
 }
 
+/* ComboBox with IsEditable="True" (ComboBox.xaml 28-57, 252-260 and
+   318-394): the words in a text box where a plain box shows the picked
+   item's, in the same place and font, filling the box's first column and
+   as wide as its words (TextBox's measure), with an I-beam over them and
+   the caret in the box's foreground. With the focus in the words the box
+   takes ComboBoxBackgroundFocused, the pointer's lift no longer shows, and
+   the AccentBorder, a line 2 tall in ComboBoxBorderBrushFocused, runs
+   along its foot. The text box's selection is WPF's own, the system's
+   highlight at 0.4 over the words (TextBoxBase.cs 781-783, 822-823 and
+   1844-1849, AppContextDefaultValues.cs 22), since its style is the
+   template's and PadForge's ember selection (App.xaml 1606-1622) does not
+   reach it. Disabled, the box dims as a plain one does (396-400). A list
+   with no items keeps a height of 32 (363-365). */
+.ui-combo-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0 8px 0 0;
+    padding: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: inherit;
+    caret-color: var(--ComboBoxForeground);
+    field-sizing: content;
+    cursor: text;
+}
+.ui-combo-input::selection {
+    background: color-mix(in srgb, Highlight 40%, transparent);
+    color: color-mix(in srgb, Highlight 40%, var(--ComboBoxForeground));
+}
+.ui-combo-edit:focus-within,
+.ui-combo-edit:focus-within:hover {
+    border-bottom-color: var(--ComboBoxBorderBrushFocused);
+    background: var(--ComboBoxBackgroundFocused);
+    box-shadow: inset 0 calc(var(--Hairline) - 2px) 0 var(--ComboBoxBorderBrushFocused);
+}
+.ui-combo-edit:has(> .ui-combo-input:disabled) {
+    border-color: var(--ComboBoxBorderBrushDisabled);
+    background: var(--ComboBoxBackgroundDisabled);
+    color: var(--ComboBoxForegroundDisabled);
+    cursor: default;
+}
+.ui-combo-edit:has(> .ui-combo-input:disabled) .ui-combo-input { cursor: default; }
+.ui-combo-popup.empty { min-height: 32px; }
+
 /* Slider, as PadForge draws every one (EmberSlider, App.xaml 1277-1367):
    24 tall, a tray 6 tall with corners 3 on the steel ground inside a soft
    hairline, the side before the thumb filled ember 4 tall from 1 in with

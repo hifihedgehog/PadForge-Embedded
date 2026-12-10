@@ -36,6 +36,12 @@
         Common_Record: "Record", // 107
         Common_Clear: "Clear", // 109
         Common_Ms: "ms", // 121
+        Profiles_ShortcutMode_Next: "Next Profile", // 315
+        Profiles_ShortcutMode_Previous: "Previous Profile", // 316
+        Profiles_ShortcutMode_Specific: "Specific Profile", // 317
+        Profiles_ShortcutMode_ToggleWindow: "Show or Hide PadForge", // 318
+        Profiles_ShortcutMode_ToggleVCsDisabled: "Turn Virtual Controllers On or Off", // 319
+        Settings_RecordProblem_SaveLastMinute: "Save the Last 60 Seconds", // 1353
         MacroAction_DisconnectController_Tooltip: "Drops the controller’s Bluetooth link so it goes to sleep. Bluetooth connections only.", // 1547
         MacroDisconnect_Target_Label: "Target", // 1549
         MacroDisconnect_TriggeringDevice: "Triggering Device", // 1550
@@ -120,6 +126,11 @@
         Macro_PressureStart_Tooltip: "Pressure where the ramp begins. Below this, the rate stays at the Slow Interval.", // 5512
         Macro_PressureEnd_Label: "Ramp End", // 5513
         Macro_PressureEnd_Tooltip: "Pressure where the ramp tops out. At and above this, the rate is the full-press Interval.", // 5514
+        KeyboardScreens_Kind_Monochrome: "Monochrome Screen", // 6027
+        KeyboardScreens_Kind_Color: "Color Screen", // 6028
+        KeyboardScreens_Kind_Arx: "Arx Control", // 6029
+        KeyboardScreens_Kind_Strike7: "S.T.R.I.K.E. 7", // 6030
+        Macro_KeyboardScreen_Kind: "Screen", // 6118
         MacroAction_ClearKeyColors_Tooltip: "Ends the Set Key Colors actions running on this virtual controller that light one of the keys picked here, or every one when none is picked.", // 6398
         MacroAction_KeyColors_Keys: "Keys", // 6412
         MacroAction_KeyColors_AllLights: "Every Light", // 6413
@@ -135,6 +146,12 @@
         MacroAction_KeyColors_Duration: "Time", // 6423
         MacroAction_KeyColors_RestKeep: "Keep Their Colors", // 6424
         MacroAction_SetKeyColors_Hint: "The action lights the same keys on every keyboard this virtual controller lights, over the colors it sets for them under Lights & Sound. The numbers show the order picked. Countdown turns the keys off one at a time, the last one picked first, so pick 1 to 0 for a cooldown on the number row. A keyboard or mouse lights only while its Control This Device’s Lighting is on.", // 6425
+        KeyboardScreens_Kind_Overlay: "Screen Overlay", // 6437
+        Macro_KeyboardScreen_Overlay: "Overlay", // 6454
+        MacroAction_Type_ProfileShortcut: "Profile Shortcut", // 6581
+        MacroAction_Type_ProblemRecording: "Problem Recording", // 6584
+        MacroAction_ProblemRecording_Toggle: "Start or Stop Recording", // 6586
+        MacroAction_ProblemRecording_Mark: "Mark the Recording", // 6587
         Macro_CursorClampOffsetX_Label: "Offset X", // 6588
         Macro_CursorClampOffsetY_Label: "Offset Y", // 6589
         Macro_Reset_OffsetX: "Reset Offset X", // 6590
@@ -323,8 +340,9 @@
     // shows and writes, DisplayMemberPath and SelectedValuePath, Display
     // and Value unless set), group (the member it groups on, a
     // GroupStyle), tip (the member each item's tooltip reads), minWidth,
-    // minHeight, width, label, cls, watch ([obj, member] whose change
-    // refills the list) }. It shows the item whose value obj[prop] holds
+    // minHeight, width, label, cls, sizeToItems
+    // (ComboBoxWidthBehavior.SizeToItems), watch ([obj, member] whose
+    // change refills the list) }. It shows the item whose value obj[prop] holds
     // and writes the value of the one picked, as the binding writes
     // SelectedValue.
     function picker(src, obj, prop, o) {
@@ -334,6 +352,7 @@
         if (o.minHeight) select.style.minHeight = o.minHeight + "px";
         if (o.width) select.style.width = o.width + "px";
         if (o.label) select.setAttribute("aria-label", o.label);
+        if (o.sizeToItems) select.setAttribute("data-size-to-items", "");
         var display = o.display || "Display", value = o.value || "Value", values = [];
         function items() { return K.list(typeof o.items === "function" ? o.items() : o.items); }
         function words(v) { return v == null ? "" : String(v); }
@@ -1106,6 +1125,110 @@
                 part.appendChild(clearPicks(src, keyPicker(a), 14885));
                 part.appendChild(note(SW.MacroAction_ClearKeyColors_Tooltip));
                 return part;
+            }
+        },
+        // StepFieldsKeyboardScreenKind (14945-14958), which Show Keyboard
+        // Screen and Keyboard Screen Mode share (IsKeyboardScreenKindType,
+        // MacroItem.cs 3519): the kinds in their own order, 180 wide at the
+        // least and sized to its items, SelectedIndex bound to
+        // ScreenKindIndex, so the place is the kind (5280-5285 and
+        // KeyboardScreenFormats.cs 9-16). The setter takes a kind out of
+        // range as Monochrome (MacroItem.cs 5220-5230), and the reset puts
+        // back Monochrome (SettingResetCommands.cs 2088-2092).
+        {
+            flag: "IsKeyboardScreenKindType",
+            members: ["ScreenKindIndex"],
+            build: function (src, a) {
+                var row = line();
+                row.appendChild(label(SW.Macro_KeyboardScreen_Kind));
+                row.appendChild(tag(fixedCombo(src, a, "ScreenKindIndex", [
+                    { text: SW.KeyboardScreens_Kind_Monochrome },
+                    { text: SW.KeyboardScreens_Kind_Color },
+                    { text: SW.KeyboardScreens_Kind_Arx },
+                    { text: SW.KeyboardScreens_Kind_Strike7 },
+                    { text: SW.KeyboardScreens_Kind_Overlay }
+                ], { byIndex: true, minWidth: 180, sizeToItems: true, label: SW.Macro_KeyboardScreen_Kind }), 14948));
+                row.appendChild(settingReset(src, a, "ScreenKind", SW.Macro_KeyboardScreen_Kind, 14956));
+                return row;
+            }
+        },
+        // StepFieldsProfileShortcut (14961-14978): the Shortcuts card's
+        // modes, 200 wide at the least, SelectedIndex bound to
+        // ProfileShortcutModeIndex in SwitchProfileMode's order (MacroItem.cs
+        // 4905-4911, SettingsService.cs 9994-10001). While the mode names a
+        // profile (ShowsProfileShortcutName, MacroItem.cs 3431), the
+        // profile's name follows 8 after it: an editable box 200 wide at the
+        // least that offers the profiles' names (ProfileShortcutChoices,
+        // 4927-4929), takes a name no profile has yet, and writes
+        // ProfileShortcutName when the focus leaves it (pad-kit.js,
+        // editCombo). The reset puts back Specific Profile with no name
+        // (SettingResetCommands.cs 2067-2070).
+        {
+            flag: "IsProfileShortcutType",
+            members: ["ProfileShortcutModeIndex", "ShowsProfileShortcutName", "ProfileShortcutName", "ProfileShortcutChoices"],
+            build: function (src, a) {
+                var row = line();
+                row.appendChild(label(SW.MacroAction_Type_ProfileShortcut));
+                row.appendChild(tag(fixedCombo(src, a, "ProfileShortcutModeIndex", [
+                    { text: SW.Profiles_ShortcutMode_Specific },
+                    { text: SW.Profiles_ShortcutMode_Next },
+                    { text: SW.Profiles_ShortcutMode_Previous },
+                    { text: SW.Profiles_ShortcutMode_ToggleWindow },
+                    { text: SW.Profiles_ShortcutMode_ToggleVCsDisabled }
+                ], { byIndex: true, minWidth: 200, label: SW.MacroAction_Type_ProfileShortcut }), 14964));
+                var name = row.appendChild(tag(K.editCombo(src, a, "ProfileShortcutName", {
+                    items: function () { return a.ProfileShortcutChoices; },
+                    watch: [a, "ProfileShortcutChoices"],
+                    minWidth: 200, label: SW.Profiles_ShortcutMode_Specific, cls: "macro-actions-profile-name"
+                }), 14972));
+                showWhile(src, a, "ShowsProfileShortcutName", name);
+                row.appendChild(settingReset(src, a, "ProfileShortcutMode", SW.MacroAction_Type_ProfileShortcut, 14976));
+                return row;
+            }
+        },
+        // StepFieldsProblemRecording (14981-14992): what the step does to a
+        // problem recording, 200 wide at the least, SelectedIndex bound to
+        // ProblemRecordingModeIndex in ProblemRecordingMode's order
+        // (MacroItem.cs 5026-5032 and 7831-7839). The reset puts back Start
+        // or Stop Recording (SettingResetCommands.cs 2071-2073).
+        {
+            flag: "IsProblemRecordingType",
+            members: ["ProblemRecordingModeIndex"],
+            build: function (src, a) {
+                var row = line();
+                row.appendChild(label(SW.MacroAction_Type_ProblemRecording));
+                row.appendChild(tag(fixedCombo(src, a, "ProblemRecordingModeIndex", [
+                    { text: SW.MacroAction_ProblemRecording_Toggle },
+                    { text: SW.MacroAction_ProblemRecording_Mark },
+                    { text: SW.Settings_RecordProblem_SaveLastMinute }
+                ], { byIndex: true, minWidth: 200, label: SW.MacroAction_Type_ProblemRecording }), 14984));
+                row.appendChild(settingReset(src, a, "ProblemRecordingMode", SW.MacroAction_Type_ProblemRecording, 14990));
+                return row;
+            }
+        },
+        // StepFieldsScreenOverlayTarget (14996-15003), for Show Keyboard
+        // Screen and Keyboard Screen Mode with the Screen Overlay kind, Toggle
+        // Screen Overlay and Pan Keyboard Screen Picture
+        // (IsScreenOverlayTargetType, MacroItem.cs 3523): Every Overlay and
+        // the overlays by number (KeyboardScreenService.cs 1198-1203), 180
+        // wide at the least and sized to its items, writing
+        // ScreenOverlayNumber, which the setter holds to 0 through 8
+        // (MacroItem.cs 5235-5245, KeyboardScreenInfo.cs 21). The language
+        // changing makes the list again (MacroItem.cs 2939-2955). The reset
+        // puts back Every Overlay, 0 (SettingResetCommands.cs 2078-2082).
+        {
+            flag: "IsScreenOverlayTargetType",
+            members: ["ScreenOverlayChoices", "ScreenOverlayNumber"],
+            build: function (src, a) {
+                var row = line();
+                row.appendChild(label(SW.Macro_KeyboardScreen_Overlay));
+                row.appendChild(tag(picker(src, a, "ScreenOverlayNumber", {
+                    items: function () { return a.ScreenOverlayChoices; },
+                    minWidth: 180, sizeToItems: true, label: SW.Macro_KeyboardScreen_Overlay,
+                    watch: [a, "ScreenOverlayChoices"]
+                }), 14999));
+                row.appendChild(settingReset(src, a, "ScreenOverlayNumber", SW.Macro_KeyboardScreen_Overlay, 15001));
+                return row;
             }
         },
         // StepFieldsMouseMove (15924-16008), 6 under it, for the MouseMove

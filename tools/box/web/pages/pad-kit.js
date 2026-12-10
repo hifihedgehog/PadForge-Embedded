@@ -1013,6 +1013,49 @@
         return input;
     }
 
+    // ComboBox with IsEditable="True" whose Text binds with
+    // UpdateSourceTrigger=LostFocus, as the Profile Shortcut step's name box
+    // does (PadPage.xaml 14972-14975), drawn by the shared control
+    // (controls/controls.js, EditableComboBox). The words write the member
+    // when the focus leaves them, and only words the person changed by
+    // typing, by the completion or by a pick, each of which sets the
+    // ComboBox's Text (LostFocusEventManager.cs 98-106 and 163-166,
+    // BindingExpression.cs 1797-1806 and 2477-2490). A value from the box
+    // replaces the words and drops what was typed, as a transfer cleans
+    // the binding (BindingExpression.cs 1249 and 1502). o: { items (reads
+    // the list ItemsSource binds), watch ([obj, member] whose change reads
+    // it again), minWidth, label, cls }.
+    function editCombo(src, obj, prop, o) {
+        var box = h("span", o.cls || null);
+        box.setAttribute("data-ui", "EditableComboBox");
+        if (o.minWidth) box.style.minWidth = o.minWidth + "px";
+        var input = el("input", null, null, box);
+        if (o.label) input.setAttribute("aria-label", o.label);
+        var dirty = false;
+        function words(v) { return v == null ? "" : String(v); }
+        function shown(v) {
+            dirty = false;
+            if (input.boxCombo) input.boxCombo.setText(words(v));
+            else input.value = words(v);
+        }
+        function fill() {
+            input.comboItems = list(o.items()).map(words);
+            if (input.boxCombo && UI && UI.refresh) UI.refresh(input);
+        }
+        shown(obj[prop]);
+        fill();
+        input.addEventListener("textchanged", function () { dirty = true; });
+        input.addEventListener("blur", function () {
+            if (!dirty) return;
+            dirty = false;
+            src.set(obj, prop, input.value);
+            src.settle(obj, prop, function (now) { if (!dirty) shown(now); });
+        });
+        src.watch(obj, prop, shown);
+        if (o.watch) src.watch(o.watch[0], o.watch[1], fill);
+        return box;
+    }
+
     // WPF-UI's Separator (Separator.xaml) with Margin 0,8,0,8.
     function separator() { return h("div", "separator"); }
 
@@ -1031,9 +1074,9 @@
         commandButton: commandButton, resetButton: resetButton, settingReset: settingReset,
         resetAllButton: resetAllButton,
         // Values typed, slid, switched and picked
-        valueEdit: valueEdit, textEdit: textEdit, keyboardRing: keyboardRing, textSelection: textSelection,
-        chooseCaretIndex: chooseCaretIndex, uiSlider: uiSlider, switchCheck: switchCheck, comboBox: comboBox,
-        colorPicker: colorPicker,
+        valueEdit: valueEdit, textEdit: textEdit, editCombo: editCombo, keyboardRing: keyboardRing,
+        textSelection: textSelection, chooseCaretIndex: chooseCaretIndex, uiSlider: uiSlider,
+        switchCheck: switchCheck, comboBox: comboBox, colorPicker: colorPicker,
         // Rows and panels
         cardBorder: cardBorder, bareGroup: bareGroup, settingRow: settingRow, fillsSlot: fillsSlot,
         tileGrid: tileGrid, partBody: partBody, moreRow: moreRow,

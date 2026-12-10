@@ -154,9 +154,14 @@
     --AccentFillColorTertiaryBrush: #C43D0C;
     --AccentButtonForeground: #160A03;
     --ComboBoxBackground: #18202E;
+    --ComboBoxBackgroundFocused: #18202E;
     --ComboBoxBackgroundPointerOver: #212C3D;
     --ComboBoxBackgroundDisabled: #111722;
     --ComboBoxBorderBrushDisabled: #1E2734;
+    /* Not pinned: WPF-UI's own over SystemAccentColorSecondary (wpfui
+       Dark.xaml 414), which PadForge pins to the accent (EmberTheme.cs 14
+       and 94). */
+    --ComboBoxBorderBrushFocused: #FF6B2C;
     --ComboBoxDropDownGlyphForeground: #A9B4C4;
     --ComboBoxDropDownBackground: #141B28;
     --ComboBoxDropDownBorderBrush: #2A3546;

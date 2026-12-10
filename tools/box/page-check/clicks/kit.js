@@ -130,6 +130,51 @@
         return select.options[at].textContent;
     }
 
+    // The editable ComboBox (controls/controls.js, kinds.EditableComboBox),
+    // whose words the page writes when the focus leaves them
+    // (pages/pad-kit.js, editCombo). editComboType types a text over the
+    // words a letter at a time, as the browser edits a box at its
+    // selection, so typing at the end completes the words to an item they
+    // start, and then leaves the box. The words take the focus all
+    // selected (the kind's focus handler), and a page that is not the
+    // active window raises no focus, so they are selected here.
+    async function editComboType(input, text, what, gapMs) {
+        if (!input || !input.boxCombo) throw new Error(what + " is no editable ComboBox");
+        reachable(input, what);
+        input.focus();
+        input.select();
+        for (var i = 0; i < text.length; i++) {
+            if (!document.execCommand("insertText", false, text[i])) throw new Error(what + " took no typing");
+            await sleep(gapMs || 40);
+        }
+        await leave(input);
+    }
+
+    // A press on an editable ComboBox's chevron opens its list, as the
+    // kind opens it on the press, not the click. A click on the item at a
+    // place picks it, and then the box is left. Returns the item's words.
+    async function editComboPick(input, at, what) {
+        var api = input && input.boxCombo;
+        if (!api) throw new Error(what + " is no editable ComboBox");
+        var chevron = reachable(api.box.querySelector(".ui-combo-chevron"), what + "'s chevron");
+        var r = chevron.getBoundingClientRect();
+        chevron.dispatchEvent(new MouseEvent("mousedown", {
+            bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2
+        }));
+        var popup = await waitFor(function () { return document.querySelector(".ui-combo-popup"); }, 2000, what + "'s list");
+        var list = popup.querySelector(".ui-combo-list");
+        var item = popup.querySelector('.ui-combo-item[data-index="' + at + '"]');
+        if (!list || !item) throw new Error(what + "'s list has no item " + at);
+        if (item.offsetTop < list.scrollTop || item.offsetTop + item.offsetHeight > list.scrollTop + list.clientHeight) {
+            list.scrollTop = item.offsetTop - (list.clientHeight - item.offsetHeight) / 2;
+            await sleep(30);
+        }
+        var words = item.textContent;
+        click(item, what + "'s item", { noScroll: true });
+        await leave(input);
+        return words;
+    }
+
     // Moves a Slider (pages/pad-kit.js, uiSlider, an input of type range)
     // to a value with the events the browser raises when a person moves
     // it: the value, then input, then change, which a drag raises as it
@@ -289,6 +334,6 @@
     global.BoxClick = {
         sleep: sleep, deadline: deadline, step: step, waitFor: waitFor, reachable: reachable, click: click,
         leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, drag: drag, comboPick: comboPick,
-        comboShows: comboShows, fresh: fresh, listen: listen, tap: tap, asks: asks, result: result
+        editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, fresh: fresh, listen: listen, tap: tap, asks: asks, result: result
     };
 })(window);

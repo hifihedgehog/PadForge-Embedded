@@ -149,6 +149,31 @@
         { type: "SetChromaColor", flag: "IsSetChromaColorType", run: chromaColor },
         { type: "SetKeyColors", flag: "IsSetKeyColorsType", run: keyColors },
         { type: "ClearKeyColors", flag: "IsClearKeyColorsType", run: clearKeyColors },
+        // Show Keyboard Screen's kind row (StepFieldsKeyboardScreenKind,
+        // 14945-14958). The Screen Overlay kind brings the overlay row
+        // (StepFieldsScreenOverlayTarget, 14996-15003, MacroItem.cs
+        // 3523-3525), so the kind is written first. The overlay row lists
+        // Every Overlay, 0, and the overlays by number (KeyboardScreenService.cs
+        // 1198-1203). The resets put back Every Overlay and Monochrome Screen
+        // (SettingResetCommands.cs 2078-2092). Profile Shortcut
+        // (StepFieldsProfileShortcut, 14961-14978) runs its own steps
+        // (profileShortcut), since its reset puts back two members. Problem
+        // Recording's reset puts back Start or Stop Recording (2071-2073).
+        {
+            type: "ShowKeyboardScreen", flag: "IsKeyboardScreenKindType", rows: [
+                {
+                    prop: "ScreenKindIndex", pf: 14948, kind: "combo", value: 4, reset: 14956, def: 0,
+                    opens: { pf: [14999], refuse: 15001, what: "the Overlay row" }
+                },
+                { prop: "ScreenOverlayNumber", pf: 14999, kind: "pick", list: "ScreenOverlayChoices", value: 3, reset: 15001, def: 0 }
+            ]
+        },
+        { type: "ProfileShortcut", flag: "IsProfileShortcutType", run: profileShortcut },
+        {
+            type: "ProblemRecording", flag: "IsProblemRecordingType", rows: [
+                { prop: "ProblemRecordingModeIndex", pf: 14984, kind: "combo", value: 2, reset: 14990, def: 0 }
+            ]
+        },
         // Mouse Move (StepFieldsMouseMove, 15924-16008). The source axis row
         // shows while the virtual controller is the source and the device
         // rows while the assigned devices are (MacroItem.cs 3581-3585), so
@@ -309,7 +334,7 @@
         }, 4000, o.what + " to show with " + row.prop + " " + setTo(row) + (shut.length ? ", and the row of " + shut.join(" and ") + " to hide" : ""));
         var ms = Math.round(performance.now() - t0);
         if (o.part && !shown(fields.querySelector(o.part + " .macro-actions-note"))) throw new Error("the note under " + o.what + " does not show");
-        out.notes.push(o.what + " (" + o.pf.join(", ") + ") were hidden before " + row.prop + " was " + setTo(row) + ", and showed"
+        out.notes.push(o.what + " (" + o.pf.join(", ") + ") " + (o.pf.length > 1 ? "were" : "was") + " hidden before " + row.prop + " was " + setTo(row) + ", and showed"
             + (o.part ? " with their note " : " ") + ms + " ms after its control showed it" + (shut.length ? ", as the row of " + shut.join(" and ") + " hid" : ""));
     }
 
@@ -889,6 +914,76 @@
                 + " read on a fresh connection"
         });
         out.records.push({ line: 14871, check: "KeyColorTargets \"k1E\" back to \"\", read on a fresh connection" });
+    }
+
+    // Profile Shortcut (PadPage.xaml 14961-14978). A new step names a
+    // profile and no name (MacroItem.cs 4888 and 4913), so the name box
+    // (14972) shows. A name no profile has, which the box takes
+    // (4925-4929), is typed a letter at a time, then the first of the
+    // profiles' names the box offers is picked from the list, each written
+    // as the focus leaves the box (UpdateSourceTrigger=LostFocus). Next
+    // Profile hides the name box and keeps the name (3431 and 4890-4902).
+    // The reset puts back Specific Profile and empties the name
+    // (SettingResetCommands.cs 2067-2070), and the name box shows again.
+    // Each value is read on a fresh connection. The profiles' names stay
+    // out of the run's records, notes and errors. The typed name starts
+    // with a sign no profile's name starts with, so typing completes it to
+    // none.
+    var PROFILE_TYPED = "#page-check profile";
+    async function profileShortcut() {
+        var modeWhat = "the mode (14964)", nameWhat = "the name box (14972)";
+        var mode = await B.waitFor(function () { var n = pf(fields, 14964); return n && n.boxCombo && shown(n.boxCombo.box) && n; }, 4000, modeWhat);
+        var box = await B.waitFor(function () { var n = pf(fields, 14972); return shown(n) && n; }, 4000, nameWhat);
+        var input = box.querySelector("input");
+        async function holds(index, name, after) {
+            await B.waitFor(function () {
+                var a = M.byId(action.$id);
+                return a.ProfileShortcutModeIndex === index && a.ProfileShortcutName === name;
+            }, 8000, "ProfileShortcutModeIndex " + index + " and the name to read on the page" + after);
+            await B.waitFor(function () { return B.comboShows(mode) === wordsOf(mode, index) && input.value === name; }, 4000,
+                modeWhat + " and " + nameWhat + " to show them" + after);
+            var f = await B.fresh();
+            if (f.get(action.$id, "ProfileShortcutModeIndex") !== index)
+                throw new Error("a fresh connection reads ProfileShortcutModeIndex " + text(f.get(action.$id, "ProfileShortcutModeIndex")) + after + ", not " + index);
+            if (f.get(action.$id, "ProfileShortcutName") !== name) throw new Error("a fresh connection reads another ProfileShortcutName" + after);
+        }
+        await holds(0, "", " as the step starts");
+        var choices = list(M.byId(action.$id).ProfileShortcutChoices).map(String);
+        if (choices.some(function (c) { return c.charAt(0) === PROFILE_TYPED.charAt(0); }))
+            throw new Error("a profile's name starts with " + text(PROFILE_TYPED.charAt(0)) + ", so typing would complete the typed name to it");
+        if (text(list(input.comboItems)) !== text(choices)) throw new Error(nameWhat + " does not offer the " + choices.length + " names the box sends");
+        await B.editComboType(input, PROFILE_TYPED, nameWhat);
+        await holds(0, PROFILE_TYPED, " after a name was typed");
+        var kept = PROFILE_TYPED;
+        if (choices.length) {
+            kept = await B.editComboPick(input, 0, nameWhat);
+            if (kept !== choices[0]) throw new Error(nameWhat + "'s first item is not the first name the box sends");
+            await holds(0, kept, " after the first name was picked from the list");
+        } else {
+            out.notes.push("ProfileShortcut: the box offers no profile's name, so none was picked from the list");
+        }
+        await B.comboPick(mode, function (o) { return o.value === "1"; }, modeWhat);
+        await B.waitFor(function () { return !shown(box); }, 4000, nameWhat + " to hide with " + wordsOf(mode, 1) + " picked");
+        await holds(1, kept, " with " + wordsOf(mode, 1) + " picked");
+        var barred = false;
+        try { B.reachable(input, nameWhat, { noScroll: true }); } catch (e) { barred = true; }
+        if (!barred) throw new Error("the kit would type in the hidden name box");
+        B.click(pf(fields, 14976), "the reset (14976)");
+        await B.waitFor(function () { return shown(box); }, 4000, nameWhat + " to show again after the reset");
+        await holds(0, "", " after the reset");
+        out.records.push({
+            line: 14964, check: "ProfileShortcutModeIndex 0 to 1, read on a fresh connection with the name kept, the control shows it, and the name box hid"
+        });
+        out.records.push({
+            line: 14972, check: "ProfileShortcutName \"\" to " + text(PROFILE_TYPED) + ", typed a letter at a time"
+                + (choices.length ? ", then to the first of the " + choices.length + " profile names the box offers, picked from the list," : "")
+                + " each written as the focus left and read on a fresh connection, and the box shows it"
+        });
+        out.records.push({
+            line: 14976, check: "ProfileShortcutModeIndex 1 back to 0 and ProfileShortcutName back to \"\", read on a fresh connection,"
+                + " the controls show them, and the name box showed again"
+        });
+        out.notes.push("ProfileShortcut: with the name box hidden, the kit refuses to type in it");
     }
 
     async function pickType(t, catalog) {

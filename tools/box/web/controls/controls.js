@@ -517,6 +517,405 @@
         refresh();
     };
 
+    // ComboBox with IsEditable="True" (wpfui 4.3.0 ComboBox.xaml 28-57 and
+    // 148-405, under PadForge's App.xaml 305-318, and wpf ComboBox.cs). The
+    // page writes a span with data-ui="EditableComboBox" around an input,
+    // the ComboBox's PART_EditableTextBox, and sets input.comboItems to the
+    // words its ItemsSource holds. The span becomes the closed box, the
+    // input where a plain box shows the picked item's words, then the
+    // chevron. The rest of the box is the ToggleButton under the TextBox
+    // (ComboBox.xaml 195-262), so a press there opens or closes the list
+    // (ClickMode Press) and brings the focus to the words
+    // (OnMouseButtonDown, 1688-1709). The list is the plain box's, and one
+    // list is open at a time.
+    //
+    // The words and the pick follow each other as ComboBox.cs 515-845
+    // keeps them. Typing at the end of the words completes them to the
+    // first item they start, in any case, with the rest of the item's
+    // words selected (TextUpdated, 662-769, UpdateTextBox, 792-799, and
+    // TextSearch.cs 290-342 and 496-525). Typing anywhere else, or
+    // deleting, leaves the words as typed. Either way the first item they
+    // start is the pick, and none is where they start none. A pick from
+    // the list, by the keys or by the wheel puts the item's words in the
+    // box, all selected (SelectedItemUpdated, 575-601, and
+    // UpdateEditableTextBox, 816-838). Words the page sets, the source's,
+    // pick the first item they start only where the two are the same, and
+    // the caret goes to the start (TextUpdated, and TextBox.cs 1576 and
+    // 1648-1659).
+    // Each change the person makes raises "textchanged" on the input, and
+    // the page's binding writes the words when the focus leaves
+    // (pages/pad-kit.js, editCombo). After changing comboItems, the page
+    // calls BoxUI.refresh(input). It sets the source's words with
+    // input.boxCombo.setText.
+    //
+    // Keys (KeyDownHandler, 1309-1502). Up and Down pick the item before
+    // or after the pick (SelectPrev and SelectNext, 1504-1534), or in an
+    // open list the one before or after the highlighted item, the first
+    // when none is highlighted (FocusItem, 1073-1103, which picks in an
+    // editable box, and ItemsControl.cs 1919-1935). Alt with Up or Down,
+    // and F4, open or close the list, and a close picks the highlighted
+    // item (KeyboardToggleDropDown, 1820-1838). Enter closes it with that
+    // pick, and Escape without. Page Up and Page Down move through an open
+    // list as the plain box's do. Ctrl with the backslash key brings the
+    // pick into view in an open list. Home, End, Left and Right stay with
+    // the words. The wheel over the box picks the item before or after
+    // while the focus is in the box and the list is closed (OnMouseWheel,
+    // 1133-1170). The words take the focus all selected (OnGotFocus,
+    // 1047-1068). A first press in them takes the focus without moving the
+    // caret, and a press in them with the list open closes it
+    // (OnPreviewMouseButtonDown, 1711-1738). Losing the focus closes the
+    // list (OnIsKeyboardFocusWithinChanged, 1109-1128). The list opens
+    // with every word selected and the pick highlighted, or none
+    // (OnIsDropDownOpenChanged, 204-304).
+    kinds.EditableComboBox = function (box) {
+        var input = box.querySelector("input");
+        if (!input) return;
+        box.classList.add("ui-combo", "ui-combo-edit");
+        input.classList.add("ui-combo-input");
+        input.type = "text";
+        input.spellcheck = false;
+        input.autocomplete = "off";
+        input.setAttribute("role", "combobox");
+        input.setAttribute("aria-autocomplete", "inline");
+        input.setAttribute("aria-haspopup", "listbox");
+        input.setAttribute("aria-expanded", "false");
+        var chevron = h("span", "ui-combo-chevron");
+        chevron.appendChild(symbol("ChevronDown24", 11));
+        box.appendChild(chevron);
+
+        // words: the items' words. picked: the pick's place, -1 for none.
+        // hi: the highlighted item's place in the open list. text: the
+        // words the page last heard of. before: where the selection
+        // started before an edit (_textBoxSelectionStart, 634-640). away:
+        // the window lost the focus while the words had it.
+        var words = [], picked = -1, hi = -1, text = input.value, before = 0, composing = false, away = false;
+        var popup = null, list = null, items = [];
+        // String.StartsWith with ignoreCase in the current culture
+        // (TextSearch.cs 425), and String.Equals with CurrentCulture
+        // (ComboBox.cs 733-742).
+        var anyCase = new Intl.Collator(undefined, { sensitivity: "accent" });
+        var sameWords = new Intl.Collator(undefined, { sensitivity: "variant" });
+
+        // How much of word matches typed from its start, in any case, or
+        // -1 where word does not start with typed
+        // (GetMatchingPrefixAndRemainingTextLength, TextSearch.cs 290-342).
+        function prefixLength(word, typed) {
+            if (!typed || !word) return -1;
+            if (word.length < typed.length) return anyCase.compare(word, typed) === 0 ? word.length : -1;
+            for (var i = typed.length, j = i + 1; i >= 1 || j <= word.length; i--, j++) {
+                if (i >= 1 && anyCase.compare(word.slice(0, i), typed) === 0) return i;
+                if (j <= word.length && anyCase.compare(word.slice(0, j), typed) === 0) return j;
+            }
+            return -1;
+        }
+
+        // The first item whose words start with typed, -1 for none or for
+        // no words (FindMatchingPrefix, TextSearch.cs 367-491 and 496-525).
+        function firstStarting(typed) {
+            if (!typed) return -1;
+            for (var i = 0; i < words.length; i++) if (prefixLength(words[i], typed) >= 0) return i;
+            return -1;
+        }
+
+        // The item whose words are the same as t, as TextUpdated asks when
+        // Text is set (733-742): the first item t starts, if its words are
+        // t's.
+        function same(t) {
+            var at = firstStarting(t);
+            return at >= 0 && sameWords.compare(t, words[at]) === 0 ? at : -1;
+        }
+
+        // Words the person changed, which the page hears of once.
+        function changed() {
+            if (input.value === text) return;
+            text = input.value;
+            fire(input, "textchanged");
+        }
+
+        // The open list's marks: the pick's accent bar and the highlight.
+        function marks() {
+            for (var i = 0; i < items.length; i++) {
+                items[i].classList.toggle("selected", i === picked);
+                if (i === picked) items[i].setAttribute("aria-selected", "true");
+                else items[i].removeAttribute("aria-selected");
+            }
+        }
+
+        function highlight(index) {
+            if (!items.length) return;
+            index = Math.max(0, Math.min(items.length - 1, index));
+            if (items[hi]) items[hi].classList.remove("highlight");
+            hi = index;
+            items[hi].classList.add("highlight");
+            var top = items[hi].offsetTop, bottom = top + items[hi].offsetHeight;
+            if (top < list.scrollTop) list.scrollTop = top - 4;
+            else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight + 4;
+        }
+
+        // The pick highlighted and brought into view in an open list
+        // (NavigateToItem, which OnSelectionChanged runs while the list is
+        // open, 552-560).
+        function showPick() {
+            if (popup && picked >= 0) highlight(picked);
+        }
+
+        // The pick that typing or the page's words make, which leaves the
+        // words alone (SelectedIndex set by TextUpdated).
+        function pickFromWords(at) {
+            if (at === picked) return;
+            picked = at;
+            marks();
+            showPick();
+        }
+
+        // A pick by the list, the keys or the wheel: the item's words,
+        // all selected, where they differ from the box's
+        // (SelectedItemUpdated and UpdateEditableTextBox).
+        function pick(at) {
+            if (at < 0 || at >= words.length || at === picked) return;
+            picked = at;
+            marks();
+            showPick();
+            if (input.value !== words[at]) {
+                input.value = words[at];
+                input.select();
+                before = 0;
+                changed();
+            }
+        }
+
+        // Typing (TextUpdated with textBoxUpdated true).
+        function typed() {
+            var now = input.value, at = firstStarting(now);
+            if (at >= 0) {
+                var start = input.selectionStart;
+                if (start === now.length && start > before) {
+                    var word = words[at];
+                    input.value = word;
+                    input.setSelectionRange(prefixLength(word, now), word.length);
+                }
+            }
+            before = input.selectionStart || 0;
+            pickFromWords(at);
+            changed();
+        }
+
+        // The source's words (TextUpdated with textBoxUpdated false). The
+        // same Text again raises nothing.
+        function setText(t) {
+            t = t == null ? "" : String(t);
+            if (t === text && t === input.value) return;
+            text = t;
+            pickFromWords(same(t));
+            if (input.value !== t) {
+                input.value = t;
+                if (document.activeElement === input) input.setSelectionRange(0, 0);
+                before = 0;
+            }
+        }
+
+        function refresh() {
+            words = (input.comboItems || []).map(function (w) { return w == null ? "" : String(w); });
+            picked = same(input.value);
+            if (popup) {
+                makeItems();
+                popup.classList.toggle("empty", !words.length);
+                place();
+                hi = -1;
+                showPick();
+            }
+        }
+
+        function makeItems() {
+            list.textContent = "";
+            items = [];
+            hi = -1;
+            for (var i = 0; i < words.length; i++) {
+                var item = h("div", "ui-combo-item", words[i]);
+                item.setAttribute("role", "option");
+                item.dataset.index = i;
+                list.appendChild(item);
+                items.push(item);
+            }
+            marks();
+        }
+
+        function place() {
+            var r = box.getBoundingClientRect();
+            popup.style.minWidth = r.width + "px";
+            popup.style.left = r.left + "px";
+            var below = window.innerHeight - r.bottom - 1;
+            var tall = popup.offsetHeight;
+            var above = tall > below && r.top > below;
+            popup.classList.toggle("above", above);
+            popup.style.top = (above ? Math.max(4, r.top - 1 - tall) : r.bottom + 1) + "px";
+            var right = r.left + popup.offsetWidth;
+            if (right > window.innerWidth - 4) popup.style.left = Math.max(4, window.innerWidth - 4 - popup.offsetWidth) + "px";
+        }
+
+        function open() {
+            if (popup || input.disabled) return;
+            if (openCombo) openCombo.close();
+            popup = h("div", "ui-combo-popup");
+            list = h("div", "ui-combo-list");
+            var tallest = parseFloat(box.getAttribute("data-max-drop-height"));
+            if (tallest > 0) list.style.maxHeight = tallest + "px";
+            list.setAttribute("role", "listbox");
+            list.setAttribute("data-ui", "DynamicScrollViewer");
+            popup.appendChild(list);
+            makeItems();
+            // With no item the list keeps its least height, 32
+            // (ComboBox.xaml 363-365, ComboBoxPopupMinHeight at 26).
+            popup.classList.toggle("empty", !words.length);
+            list.addEventListener("mousemove", function (e) {
+                var it = e.target.closest(".ui-combo-item");
+                if (it) highlight(+it.dataset.index);
+            });
+            list.addEventListener("mousedown", function (e) { e.preventDefault(); });
+            // NotifyComboBoxItemMouseUp (1238-1247): the pick, then the
+            // list closes.
+            list.addEventListener("click", function (e) {
+                var it = e.target.closest(".ui-combo-item");
+                if (!it) return;
+                pick(+it.dataset.index);
+                close();
+            });
+            document.body.appendChild(popup);
+            UI.upgrade(list);
+            place();
+            input.select();
+            before = 0;
+            hi = -1;
+            if (picked >= 0) {
+                highlight(picked);
+                list.scrollTop = Math.max(0, items[hi].offsetTop - (list.clientHeight - items[hi].offsetHeight) / 2);
+            }
+            box.classList.add("open");
+            input.setAttribute("aria-expanded", "true");
+            openCombo = api;
+            document.addEventListener("mousedown", outside, true);
+            window.addEventListener("resize", close);
+            document.addEventListener("scroll", scrolled, true);
+            fire(input, "dropdownopened");
+        }
+
+        function close() {
+            if (!popup) return;
+            popup.remove();
+            popup = list = null;
+            items = [];
+            hi = -1;
+            box.classList.remove("open");
+            input.setAttribute("aria-expanded", "false");
+            if (openCombo === api) openCombo = null;
+            document.removeEventListener("mousedown", outside, true);
+            window.removeEventListener("resize", close);
+            document.removeEventListener("scroll", scrolled, true);
+        }
+
+        function outside(e) {
+            if (popup && !popup.contains(e.target) && !box.contains(e.target)) close();
+        }
+
+        function scrolled(e) {
+            if (popup && !popup.contains(e.target)) close();
+        }
+
+        // A close by the keys picks the highlighted item.
+        function toggle() {
+            if (!popup) { open(); return; }
+            var at = hi;
+            close();
+            pick(at);
+        }
+
+        // A move through the open list, which picks as it goes. A line
+        // past either end moves nothing (NavigateByLineInternal,
+        // ItemsControl.cs 1919-1935 and after).
+        function move(at) {
+            highlight(at);
+            pick(hi);
+        }
+
+        box.addEventListener("mousedown", function (e) {
+            if (e.button !== 0) return;
+            if (e.target === input) {
+                if (popup) { close(); return; }
+                if (document.activeElement !== input) {
+                    e.preventDefault();
+                    input.focus();
+                }
+                return;
+            }
+            e.preventDefault();
+            if (document.activeElement !== input) input.focus();
+            if (popup) close();
+            else open();
+        });
+        // A window that loses the focus leaves the words the logical focus,
+        // so coming back raises no GotFocus and selects nothing, while the
+        // list closes as the keyboard's focus leaves. The window lost it
+        // where the browser raises a blur while the page has no focus.
+        input.addEventListener("focus", function () {
+            if (away) { away = false; return; }
+            input.select();
+            before = 0;
+        });
+        input.addEventListener("blur", function (e) {
+            if (e.isTrusted && !document.hasFocus()) away = true;
+            close();
+        });
+        // A composition keeps the start it had before it began
+        // (OnEditableTextBoxSelectionChanged, 634-640).
+        input.addEventListener("beforeinput", function (e) { if (!e.isComposing) before = input.selectionStart || 0; });
+        input.addEventListener("input", function (e) {
+            if (e.isComposing) { composing = true; return; }
+            composing = false;
+            typed();
+        });
+        input.addEventListener("compositionend", function () {
+            if (!composing) return;
+            composing = false;
+            typed();
+        });
+        input.addEventListener("keydown", function (e) {
+            var k = e.key, alt = e.altKey, done = true;
+            if (k === "ArrowUp" || k === "ArrowDown") {
+                var down = k === "ArrowDown";
+                if (alt) toggle();
+                else if (popup) {
+                    var to = hi < 0 ? 0 : hi + (down ? 1 : -1);
+                    if (to >= 0 && to < words.length) move(to);
+                }
+                else if (down) { if (picked < words.length - 1) pick(picked + 1); }
+                else if (picked > 0) pick(picked - 1);
+            } else if (k === "F4" && !alt) toggle();
+            else if (k === "Escape" && popup) close();
+            else if (k === "Enter" && popup) toggle();
+            else if ((k === "PageUp" || k === "PageDown") && popup) move(hi < 0 ? 0 : hi + (k === "PageDown" ? 8 : -8));
+            else if (e.code === "Backslash" && e.ctrlKey && !alt && !e.shiftKey && !e.metaKey) showPick();
+            else done = false;
+            if (done) {
+                e.preventDefault();
+                e.stopPropagation();
+            }
+        });
+        box.addEventListener("wheel", function (e) {
+            if (!e.deltaY) return;
+            if (document.activeElement === input) {
+                if (!popup) {
+                    if (e.deltaY > 0) { if (picked < words.length - 1) pick(picked + 1); }
+                    else if (picked > 0) pick(picked - 1);
+                }
+                e.preventDefault();
+            } else if (popup) e.preventDefault();
+        }, { passive: false });
+
+        var api = { refresh: refresh, setText: setText, open: open, close: close, box: box, input: input };
+        input.boxCombo = api;
+        refresh();
+    };
+
     // InfoBar (wpfui Controls/InfoBar/InfoBar.xaml 39-150): the severity's
     // filled icon goes in front unless the page put one there, and the
     // dismiss button hides the bar and says "close".
