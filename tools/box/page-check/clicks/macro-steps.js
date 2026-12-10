@@ -946,9 +946,15 @@
             if (f.get(action.$id, "ProfileShortcutModeIndex") !== index)
                 throw new Error("a fresh connection reads ProfileShortcutModeIndex " + text(f.get(action.$id, "ProfileShortcutModeIndex")) + after + ", not " + index);
             if (f.get(action.$id, "ProfileShortcutName") !== name) throw new Error("a fresh connection reads another ProfileShortcutName" + after);
+            return f;
         }
-        await holds(0, "", " as the step starts");
+        // The names the box sends, read on a fresh connection, which the
+        // page must hold too: a list that never reached the page would
+        // otherwise read as a box with no profile.
+        var sent = (await holds(0, "", " as the step starts")).get(action.$id, "ProfileShortcutChoices");
+        if (!Array.isArray(sent)) throw new Error("a fresh connection reads no ProfileShortcutChoices");
         var choices = list(M.byId(action.$id).ProfileShortcutChoices).map(String);
+        if (text(choices) !== text(sent.map(String))) throw new Error("the page holds other profile names than a fresh connection reads");
         if (choices.some(function (c) { return c.charAt(0) === PROFILE_TYPED.charAt(0); }))
             throw new Error("a profile's name starts with " + text(PROFILE_TYPED.charAt(0)) + ", so typing would complete the typed name to it");
         if (text(list(input.comboItems)) !== text(choices)) throw new Error(nameWhat + " does not offer the " + choices.length + " names the box sends");
