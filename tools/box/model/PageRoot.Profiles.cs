@@ -140,18 +140,24 @@ public sealed partial class PageRoot
     /// <summary>Why a page may not set the target's member or run its call
     /// of this name now, or null. WPF's ShowDialog turns off the program's
     /// other windows until the dialog closes (Window.cs 344-355), so while a
-    /// dialog MainWindow shows is open, a page changes nothing outside it.
-    /// Two calls stay open. The clipboard is the computer's, not a window's.
-    /// And a drop's later files wait behind the Import Profile dialog, which
-    /// holds the drop's loop (ProfilesPage.xaml.cs 220-224, MainWindow.xaml.cs
+    /// dialog is open, a page changes nothing outside it. The dialogs are
+    /// those MainWindow shows, which the settings hold, and a pad's Shift
+    /// Layer window, which its pad holds (ShiftDialog.cs). Two calls stay
+    /// open. The clipboard is the computer's, not a window's. And a drop's
+    /// later files wait behind the Import Profile dialog, which holds the
+    /// drop's loop (ProfilesPage.xaml.cs 220-224, MainWindow.xaml.cs
     /// 7299).</summary>
     internal string Refuses(object target, string name)
     {
-        var s = _core.ViewModel?.Settings;
+        var vm = _core.ViewModel;
+        var s = vm?.Settings;
         if (s == null) return null;
-        object profile = s.ProfileDialog, import = s.ImportConfigDialog, copyFrom = s.CopyFromDialog;
-        if (profile == null && import == null && copyFrom == null) return null;
-        if (target != null && (ReferenceEquals(target, profile) || ReferenceEquals(target, import) || ReferenceEquals(target, copyFrom)))
+        object profile = s.ProfileDialog, import = s.ImportConfigDialog, copyFrom = s.CopyFromDialog, shift = null;
+        foreach (var pad in vm.Pads)
+            if (pad.ShiftDialog != null) { shift = pad.ShiftDialog; break; }
+        if (profile == null && import == null && copyFrom == null && shift == null) return null;
+        if (target != null && (ReferenceEquals(target, profile) || ReferenceEquals(target, import)
+            || ReferenceEquals(target, copyFrom) || ReferenceEquals(target, shift)))
             return null;
         if (target is PageRoot && name == "SetClipboardText") return null;
         if (target is ProfilesPage && name == "ImportDroppedFiles" && import != null) return null;
