@@ -25,9 +25,10 @@
 # The pad page's view models (model/, which the box runs with --model) come
 # from the same archive: PadForge.Engine, built for plain net10.0 with
 # model/engine-linux, the PadForge.App files model/closure.txt names, which
-# compile whole, and the blocks model/extracts.txt and model/lines.json copy
-# out of files that cannot (WORKDIR/model-extracts). model/sources.py lists
-# every path they take.
+# compile whole, the strings, tables, themes and markup
+# model/BoxModel.csproj embeds, and the blocks model/extracts.txt and
+# model/lines.json copy out of files that cannot (WORKDIR/model-extracts).
+# model/sources.py lists every path they take.
 #
 # BOX_WEB, when set, names another folder to take the box's page from in
 # place of web/, such as a copy of the page taken at a known state.
@@ -58,7 +59,7 @@ pffiles=(PadForge.App/Models2D/ControllerOverlayLayout.cs
     PadForge.App/Common/Input/PollSchedule.cs PadForge.App/Common/Input/PollRateMeter.cs
     PadForge.App/WebAssets/css/padforge.css PadForge.App/WebAssets/css/layout_view.css
     PadForge.App/WebAssets/js/layout_view.js PadForge.App/2DModels)
-mapfile -t modelfiles < <(python -I -B "$here/model/sources.py" "$here/model")
+mapfile -t modelfiles < <(python -I -B "$here/model/sources.py" "$here/model" "$pfclone" "$pfcommit")
 if [ ${#modelfiles[@]} -eq 0 ]; then
     echo "model/sources.py listed no files" >&2
     exit 1
@@ -70,7 +71,11 @@ for f in "${pffiles[@]}"; do
 done
 if [ ${#pfmissing[@]} -gt 0 ]; then
     mkdir -p "$pf"
-    git -C "$pfclone" archive "$pfcommit" "${pfmissing[@]}" | tar -x -C "$pf"
+    # 200 paths a call: Git Bash on the PC refused the whole list in one
+    # call (Argument list too long) at 924 paths, about 52,000 characters.
+    for ((i = 0; i < ${#pfmissing[@]}; i += 200)); do
+        git -C "$pfclone" archive "$pfcommit" "${pfmissing[@]:i:200}" | tar -x -C "$pf"
+    done
 fi
 # The table is written for a project without nullable checks.
 layout="$work/ControllerOverlayLayout.cs"
