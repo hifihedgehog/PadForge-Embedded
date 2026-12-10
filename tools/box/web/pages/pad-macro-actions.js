@@ -62,6 +62,24 @@
         DreamcastScreen_Mode_PlayTime: "Play Time", // 1609
         DreamcastScreen_Mode_Picture: "Chosen Picture", // 1610
         Pad_Lighting_RemoveColor: "Remove this color from the palette", // 2074
+        Pad_Lighting_Mode_Off: "Off", // 2111
+        Pad_Lighting_Mode_PlayerNumber: "Player Number (Default)", // 2112
+        Pad_Lighting_Mode_Static: "Static Color", // 2113
+        Pad_Lighting_Mode_Breathing: "Breathing (Single Color Fades)", // 2114
+        Pad_Lighting_Mode_Rainbow: "Rainbow Cycle", // 2115
+        Pad_Lighting_Mode_ColorCycle: "Color Cycle", // 2116
+        Pad_Lighting_Mode_AudioPulse: "Audio Pulse: Static Color", // 2117
+        Pad_Lighting_Mode_AudioPulseRandom: "Audio Pulse: Random Color per Beat", // 2118
+        Pad_Lighting_Mode_AudioPulseRainbow: "Audio Pulse: Rainbow Cycle", // 2119
+        Pad_Lighting_Mode_AudioThresholds: "Audio Bands: Three Colors, Hard Transitions", // 2120
+        Pad_Lighting_Mode_AudioGradient: "Audio Bands: Three Colors, Smooth Gradient", // 2121
+        Pad_Lighting_Mode_AudioCrossFade: "Audio Bands: Three Colors, Crossfade at Boundaries", // 2122
+        Pad_Lighting_Mode_Battery: "Battery: Gradient by Charge Level", // 2123
+        Pad_Lighting_Mode_Strobe: "Strobe: Square-Wave Flash", // 2124
+        Pad_Lighting_Mode_InputReactive: "Input Reactive: Random Color per Press", // 2127
+        Pad_Lighting_Mode_InputReactiveCycle: "Input Reactive: Cycle Through Palette", // 2128
+        Pad_Lighting_Mode_InputReactiveFixed: "Input Reactive: Single Color per Press", // 2129
+        Pad_Lighting_Mode_ScreenColor: "Screen Color", // 2142
         Pad_Lighting_AddColor: "Add Color", // 2183
         Pad_Lighting_KeyColors_Others: "Other Lights", // 2196
         Pad_Lighting_KeyColors_Others_Off: "Off", // 2200
@@ -98,6 +116,8 @@
         Macro_SourceAxis: "Source Axis", // 2676
         Macro_Device: "Device", // 2677
         Macro_Sensitivity: "Sensitivity", // 2693
+        MacroAction_LightbarColorClear_Tooltip: "Releases any active lightbar override on the assigned slot. Pair with a Sticky Set Lightbar Color action to undo it via another macro.", // 2727
+        MacroAction_Type_LightbarModeCycle: "Cycle Lightbar Modes", // 2731
         Macro_LightbarHold_Label: "Hold", // 2736
         Macro_LightbarHold_Reactive: "Reactive (Fade)", // 2737
         Macro_LightbarHold_Sticky: "Sticky (Hold)", // 2738
@@ -108,6 +128,8 @@
         Macro_LightbarFade_Label: "Fade", // 2744
         Macro_LightbarPalette_Label: "Palette", // 2745
         Macro_LightbarPalette_Empty: "An empty palette uses the palette on the slot’s Lighting card.", // 2746
+        Macro_LightbarTargetMode_Label: "Mode", // 2747
+        Macro_LightbarCycleModes_Hint: "Pick which lightbar modes the macro should cycle through. Each fire advances to the next checked mode.", // 2748
         Macro_SetGyroEngaged_Tooltip: "Sets the slot’s gyro engage state from a macro. Toggle flips the current state. On forces gyro engaged. Off forces it disengaged. Independent of the Aim Engage Button under Motion & Touch. The two sources OR-combine, so neither can disable what the other engaged.", // 2766
         Macro_SetGyroEngaged_Mode_Label: "Mode", // 2767
         Macro_SetGyroEngaged_Toggle: "Toggle", // 2768
@@ -601,6 +623,30 @@
         { text: SW.Macro_LightbarColorSource_Fixed, value: "Fixed" },
         { text: SW.Macro_LightbarColorSource_RandomHue, value: "RandomHue" },
         { text: SW.Macro_LightbarColorSource_PaletteStep, value: "PaletteStep" }
+    ];
+
+    // The Lightbar Mode Set part's ComboBoxItems in their order and words,
+    // each Tag the name of a LightbarMode (PadPage.xaml 15267-15284,
+    // DeviceSlotConfig.cs 2232-2270).
+    var LIGHTBAR_MODES = [
+        { text: SW.Pad_Lighting_Mode_PlayerNumber, value: "PlayerNumber" },
+        { text: SW.Pad_Lighting_Mode_Off, value: "Off" },
+        { text: SW.Pad_Lighting_Mode_Static, value: "Static" },
+        { text: SW.Pad_Lighting_Mode_Breathing, value: "Breathing" },
+        { text: SW.Pad_Lighting_Mode_Strobe, value: "Strobe" },
+        { text: SW.Pad_Lighting_Mode_Rainbow, value: "Rainbow" },
+        { text: SW.Pad_Lighting_Mode_ColorCycle, value: "ColorCycle" },
+        { text: SW.Pad_Lighting_Mode_Battery, value: "Battery" },
+        { text: SW.Pad_Lighting_Mode_ScreenColor, value: "ScreenColor" },
+        { text: SW.Pad_Lighting_Mode_AudioPulse, value: "AudioPulse" },
+        { text: SW.Pad_Lighting_Mode_AudioPulseRandom, value: "AudioPulseRandom" },
+        { text: SW.Pad_Lighting_Mode_AudioPulseRainbow, value: "AudioPulseRainbow" },
+        { text: SW.Pad_Lighting_Mode_AudioThresholds, value: "AudioThresholds" },
+        { text: SW.Pad_Lighting_Mode_AudioGradient, value: "AudioGradient" },
+        { text: SW.Pad_Lighting_Mode_AudioCrossFade, value: "AudioCrossFade" },
+        { text: SW.Pad_Lighting_Mode_InputReactive, value: "InputReactive" },
+        { text: SW.Pad_Lighting_Mode_InputReactiveCycle, value: "InputReactiveCycle" },
+        { text: SW.Pad_Lighting_Mode_InputReactiveFixed, value: "InputReactiveFixed" }
     ];
 
     // A palette color (15202-15220): a Border of 1 in the disabled text
@@ -1505,6 +1551,62 @@
                 part.appendChild(lightbarPalette(src, a));
                 part.appendChild(lightbarTime(src, a, "LightbarHoldMs", SW.Macro_TriggerHoldMs_Label, 15233, 15236, 15238));
                 part.appendChild(lightbarTime(src, a, "LightbarFadeMs", SW.Macro_LightbarFade_Label, 15243, 15246, 15248));
+                return part;
+            }
+        },
+        // StepFieldsLightbarColorClear (15253-15259), for the
+        // LightbarColorClear type (IsLightbarColorClearType, MacroItem.cs
+        // 3471): a note of what one fire does.
+        { flag: "IsLightbarColorClearType", members: [], build: function () { return note(SW.MacroAction_LightbarColorClear_Tooltip); } },
+        // StepFieldsLightbarModeSet (15261-15289), for the LightbarModeSet
+        // type (IsLightbarModeSetType, MacroItem.cs 3475): Mode, 280 wide at
+        // the least, SelectedValue bound to LightbarTargetMode by each item's
+        // Tag, with its reset. A new step holds Static (MacroItem.cs 5686),
+        // and the reset puts it back (SettingResetCommands.cs 1851-1855).
+        {
+            flag: "IsLightbarModeSetType",
+            members: ["LightbarTargetMode"],
+            build: function (src, a) {
+                var part = K.stack();
+                var row = part.appendChild(line());
+                row.appendChild(label(SW.Macro_LightbarTargetMode_Label));
+                row.appendChild(tag(fixedCombo(src, a, "LightbarTargetMode", LIGHTBAR_MODES,
+                    { minWidth: 280, label: SW.Macro_LightbarTargetMode_Label }), 15265));
+                row.appendChild(settingReset(src, a, "LightbarTargetMode", SW.Macro_LightbarTargetMode_Label, 15286));
+                return part;
+            }
+        },
+        // StepFieldsLightbarModeCycle (15291-15315), for the
+        // LightbarModeCycle type (IsLightbarModeCycleType, MacroItem.cs
+        // 3479): its name with the reset that runs the action's
+        // ResetLightbarCycleModesCommand with no parameter
+        // (MacroAction.ResetCollections.cs 19-25), the hint 6 over the
+        // boxes, then a CheckBox for each of CycleModeOptions in a WrapPanel
+        // (15300-15313). A box writes its option's IsChecked, whose setter
+        // adds its mode to LightbarCycleModesCsv or takes it out
+        // (MacroItem.cs 9231-9254). The list is made once, in the Lighting
+        // card's order (3765-3790).
+        {
+            flag: "IsLightbarModeCycleType",
+            members: ["CycleModeOptions"],
+            build: function (src, a) {
+                var part = K.stack();
+                var row = part.appendChild(line());
+                row.appendChild(label(SW.MacroAction_Type_LightbarModeCycle));
+                row.appendChild(resetPart(tag(K.settingReset(src, a, "ResetLightbarCycleModesCommand", SW.MacroAction_Type_LightbarModeCycle), 15295)));
+                part.appendChild(note(SW.Macro_LightbarCycleModes_Hint, "macro-actions-cycle-hint"));
+                var grid = el("div", "macro-actions-buttons macro-actions-cycle-modes", null, part), osrc = null;
+                function fill() {
+                    if (osrc) osrc.close();
+                    osrc = new K.Source();
+                    grid.textContent = "";
+                    K.list(a.CycleModeOptions).forEach(function (o) {
+                        if (o && typeof o === "object" && o.$id !== undefined) grid.appendChild(tag(optionBox(osrc, o), 15308));
+                    });
+                }
+                fill();
+                src.watch(a, "CycleModeOptions", function () { src.frame(fill); });
+                src.offs.push(function () { if (osrc) osrc.close(); });
                 return part;
             }
         },

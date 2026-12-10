@@ -201,6 +201,18 @@
             ]
         },
         { type: "LightbarColor", flag: "IsLightbarType", run: lightbarColor },
+        { type: "LightbarColorClear", flag: "IsLightbarColorClearType", note: true },
+        // Lightbar Mode Set (StepFieldsLightbarModeSet, 15261-15289): the
+        // mode goes by its name. Battery stands eighth in
+        // the list and is LightbarMode 14 (DeviceSlotConfig.cs 2256), so its
+        // index, 7, sent in its stead would set LightbarMode 7, Audio Pulse:
+        // Rainbow Cycle.
+        {
+            type: "LightbarModeSet", flag: "IsLightbarModeSetType", rows: [
+                { prop: "LightbarTargetMode", pf: 15265, kind: "combo", value: "Battery", reset: 15286, def: "Static" }
+            ]
+        },
+        { type: "LightbarModeCycle", flag: "IsLightbarModeCycleType", run: lightbarCycle },
         // Mouse Move (StepFieldsMouseMove, 15924-16008). The source axis row
         // shows while the virtual controller is the source and the device
         // rows while the assigned devices are (MacroItem.cs 3581-3585), so
@@ -1205,6 +1217,84 @@
                 + " then \"\", each read on a fresh connection. The remaining color's picker stayed the same"
         });
         out.notes.push("LightbarColor: with Sticky picked, the kit refuses a click on the hidden resets of 15166, 15238 and 15248, and after the source's reset on the hidden Add Color (15223)");
+    }
+
+    // Cycle Lightbar Modes (PadPage.xaml 15291-15315), a box for each of
+    // CycleModeOptions in the Lighting card's order (MacroItem.cs
+    // 3775-3782). A new step cycles 1,2,3,4,11,12,13 (6327), so Static,
+    // Breathing, Rainbow, Color Cycle and the three Input Reactive modes
+    // start checked. A box writes its option's IsChecked, whose setter
+    // writes LightbarCycleModesCsv in the order of the modes' numbers
+    // (9242-9253 and 3794-3798, DeviceSlotConfig.cs 2232-2270): Off's box
+    // checked gives 0,1,2,3,4,11,12,13, Player Number's then adds 16 at the
+    // end, and Static's cleared takes out 1. A fresh connection reads the
+    // CSV and every option's IsChecked as the step starts and after the
+    // second and the third box. Then the grid's reset (15295), which runs
+    // ResetLightbarCycleModesCommand (MacroAction.ResetCollections.cs
+    // 19-25) once the box offers it, and must be disabled while it does
+    // not.
+    var CYCLE_ORDER = ["PlayerNumber", "Off", "Static", "Breathing", "Strobe", "Rainbow", "ColorCycle", "Battery", "ScreenColor",
+        "AudioPulse", "AudioPulseRandom", "AudioPulseRainbow", "AudioThresholds", "AudioGradient", "AudioCrossFade",
+        "InputReactive", "InputReactiveCycle", "InputReactiveFixed"];
+    var CYCLE_DEFAULT = "1,2,3,4,11,12,13";
+    var CYCLE_DEFAULT_MODES = ["Static", "Breathing", "Rainbow", "ColorCycle", "InputReactive", "InputReactiveCycle", "InputReactiveFixed"];
+    async function lightbarCycle() {
+        var opts = list(M.byId(action.$id).CycleModeOptions);
+        var order = opts.map(function (o) { return o && o.Mode; });
+        if (text(order) !== text(CYCLE_ORDER)) throw new Error("CycleModeOptions holds " + text(order) + ", not the Lighting card's order");
+        var boxes = await B.waitFor(function () {
+            var all = fields.querySelectorAll('[data-pf="15308"]');
+            return all.length === opts.length && shown(all[0]) && all;
+        }, 4000, "a box for each of the " + opts.length + " CycleModeOptions (15308)");
+        opts.forEach(function (o, i) {
+            if (boxes[i].textContent !== o.Label) throw new Error("box " + i + " shows " + text(boxes[i].textContent) + ", not its option's " + text(o.Label));
+        });
+        function checked(i) { return boxes[i].querySelector("input").checked; }
+        function shows(modes) { return CYCLE_ORDER.every(function (m, i) { return checked(i) === (modes.indexOf(m) >= 0); }); }
+        async function readBack(csv, modes, when) {
+            var f = await B.fresh();
+            if (f.get(action.$id, "LightbarCycleModesCsv") !== csv)
+                throw new Error("a fresh connection reads LightbarCycleModesCsv " + text(f.get(action.$id, "LightbarCycleModesCsv")) + " " + when + ", not " + text(csv));
+            opts.forEach(function (o) {
+                if (f.get(o.$id, "IsChecked") !== (modes.indexOf(o.Mode) >= 0))
+                    throw new Error("a fresh connection reads " + o.Mode + "'s IsChecked " + text(f.get(o.$id, "IsChecked")) + " " + when + " with " + text(csv));
+            });
+        }
+        await B.waitFor(function () { return shows(CYCLE_DEFAULT_MODES); }, 4000, "the boxes of " + CYCLE_DEFAULT_MODES.join(", ") + " to show a check as the step starts");
+        await readBack(CYCLE_DEFAULT, CYCLE_DEFAULT_MODES, "as the step starts");
+        var clicks = [["Off", true, "0,1,2,3,4,11,12,13"], ["PlayerNumber", true, "0,1,2,3,4,11,12,13,16"], ["Static", false, "0,2,3,4,11,12,13,16"]];
+        var modes = CYCLE_DEFAULT_MODES.slice(), seen = [];
+        for (var i = 0; i < clicks.length; i++) {
+            var mode = clicks[i][0], on = clicks[i][1], csv = clicks[i][2], at = CYCLE_ORDER.indexOf(mode), o = opts[at], what = mode + "'s box (15308)";
+            B.click(boxes[at], what);
+            modes = on ? modes.concat([mode]) : modes.filter(function (m) { return m !== mode; });
+            seen.push(csv);
+            await waitValue(action, "LightbarCycleModesCsv", csv, "LightbarCycleModesCsv");
+            await waitValue(o, "IsChecked", on, mode + "'s IsChecked");
+            await B.waitFor(function () { return shows(modes); }, 4000, "the boxes to show " + modes.join(", ") + " checked after " + what);
+            if (i) await readBack(csv, modes, "after " + what);
+        }
+        out.records.push({
+            line: 15308, check: "LightbarCycleModesCsv " + text(CYCLE_DEFAULT) + " to " + seen.map(text).join(", then ")
+                + " as Off's box and Player Number's were checked and Static's cleared, read on a fresh connection after the second and the third with every option's IsChecked, and the boxes show it"
+        });
+        var reset = pf(fields, 15295);
+        if (!shown(reset)) throw new Error("the grid's reset (15295) does not show");
+        if (list(M.byId(action.$id).$commands).indexOf("ResetLightbarCycleModesCommand") < 0) {
+            var refused = false;
+            try { B.reachable(reset, "the grid's reset (15295)", { noScroll: true }); } catch (e) { refused = /disabled/.test(String(e && e.message)); }
+            if (!refused) throw new Error("the grid's reset (15295) is not disabled, and the box does not offer ResetLightbarCycleModesCommand");
+            out.skipped.push({ line: 15295, why: "the box does not offer ResetLightbarCycleModesCommand, so the reset stays disabled" });
+            return;
+        }
+        B.click(reset, "the grid's reset (15295)");
+        await waitValue(action, "LightbarCycleModesCsv", CYCLE_DEFAULT, "LightbarCycleModesCsv");
+        await B.waitFor(function () { return shows(CYCLE_DEFAULT_MODES); }, 4000, "the boxes to show " + CYCLE_DEFAULT_MODES.join(", ") + " checked after the reset");
+        await readBack(CYCLE_DEFAULT, CYCLE_DEFAULT_MODES, "after the reset");
+        out.records.push({
+            line: 15295, check: "LightbarCycleModesCsv " + text(seen[seen.length - 1]) + " back to " + text(CYCLE_DEFAULT)
+                + ", read on a fresh connection with every option's IsChecked, and the boxes show it"
+        });
     }
 
     async function pickType(t, catalog) {

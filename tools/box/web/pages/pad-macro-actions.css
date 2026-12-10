@@ -115,6 +115,10 @@
 }
 .macro-actions-buttons .check-box-words { margin-left: 8px; white-space: nowrap; }
 
+/* The lightbar cycle's WrapPanel (15300-15313): the button grid's boxes,
+   160 wide at the least (15310). */
+.macro-actions-buttons.macro-actions-cycle-modes .check-box-stub { min-width: 160px; }
+
 /* The key combo (14694): 160 wide to start, taking what its line has
    left (FlexLinePanel.Basis and Grow), and the line's width when it
    stands alone on a line narrower than 160 (FlexLinePanel.cs 14-24). */
@@ -134,9 +138,11 @@
    column starts. */
 .macro-actions-note.macro-actions-column-note { margin-left: 202px; }
 
-/* The pressure turbo hint (14659-14661): 6 under it, at the part's start.
-   The part's StackPanel (14593) has no margin of its own. */
-.macro-actions-note.macro-actions-turbo-hint { margin-bottom: 6px; }
+/* The pressure turbo hint (14659-14661) and the lightbar cycle's hint
+   (15297-15299): 6 under it. Neither part's StackPanel (14593 and 15292)
+   has a margin of its own. */
+.macro-actions-note.macro-actions-turbo-hint,
+.macro-actions-note.macro-actions-cycle-hint { margin-bottom: 6px; }
 
 /* Mouse Move's Sensitivity Slider (15991-15994): 180 wide, the box after
    it at FieldValueEdit's own 10 (pages/pad-kit.css). */
