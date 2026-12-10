@@ -29,7 +29,9 @@
 // [--pad-path DEVICE_PATH] [--owner] [--readback] [--motorstop]. --owner runs
 // the page's rows (OwnerRows) in place of the Step 5 sequence and ends with
 // MainWindow's close. --motorstop runs the box's motor stop at state level
-// (MotorStop) in place of the Step 5 sequence. --readback, with --keep, prints what the saved settings gave each
+// (MotorStop) in place of the Step 5 sequence. --panic throw or --panic exit
+// gives the slot a low rumble and then ends the process without MainWindow's
+// close (Panic). --readback, with --keep, prints what the saved settings gave each
 // slot once the pad is online, and stops there. The settings file is the one PadForge keeps
 // beside the program (App.xaml.cs 531), so each run starts from no settings
 // unless --keep is given. --pad-path picks the pad at that device path, where
@@ -215,6 +217,9 @@ static class CoreCheck
         }
         if (args.Contains("--motorstop") && gadget != null)
             return Finish(verdict != 0 ? verdict : MotorStop(core, vm, gadget, slot, guid), core);
+        string panic = Option(args, "--panic");
+        if (panic != null && gadget != null)
+            return Finish(verdict != 0 ? verdict : Panic(core, gadget, slot, panic), core);
         string probe = Option(args, "--probe");
         int presented = s_close && s_bridge == null ? OwnerRows(core, vm, gadget, slot, guid)
             : s_bridge == null ? CheckStep5(core, vm, gadget, slot, guid)
@@ -314,6 +319,50 @@ static class CoreCheck
         Console.WriteLine("MOTORSTOP flags after the swap back: " + Flags());
         Console.WriteLine("MOTORSTOP " + (ok ? "holds" : "WRONG"));
         return ok ? 0 : 6;
+    }
+
+    /// <summary>--panic throw or --panic exit: the process ends while the pad
+    /// rumbles, on the two ways out that skip MainWindow's close, so a capture
+    /// of the pad's reports shows whether the last one stops its motors
+    /// (App.PanicQuiesce, App.xaml.cs 574-580 and 753-759). The slot's
+    /// controller is presented on the check's port, and the slot gets low
+    /// motor values as PadForge's test rumble writes them, into
+    /// VibrationStates (InputManager.Step5.VirtualDevices.cs 322-324), for
+    /// 2 s. Then throw raises an exception that nothing catches on a new
+    /// thread, and exit calls Environment.Exit. Returns 2 for another word, 6
+    /// when the slot's controller is not presented, and 7 when the process
+    /// outlives the throw.</summary>
+    static int Panic(BoxModel.BoxCore core, CheckGadget gadget, int slot, string how)
+    {
+        if (how is not ("throw" or "exit"))
+        {
+            Console.WriteLine("RESULT --panic takes throw or exit, not " + how);
+            return 2;
+        }
+        var engine = core.Input.Engine;
+        core.Pump(TimeSpan.FromSeconds(10), () => gadget.Descriptors >= 1
+            && engine.GetVirtualControllers()[slot] is HMaestroVirtualController { IsConnected: true });
+        if (engine.GetVirtualControllers()[slot] is not HMaestroVirtualController { IsConnected: true })
+        {
+            Console.WriteLine("RESULT the slot's controller is not presented on the port");
+            return 6;
+        }
+        var raw = engine.VibrationStates;
+        var final = engine.FinalVibrationStates;
+        raw[slot].LeftMotorSpeed = 0x2000;
+        raw[slot].RightMotorSpeed = 0x2000;
+        core.Pump(TimeSpan.FromSeconds(2));
+        Console.WriteLine("PANIC " + how + ": pad " + slot + " raw " + raw[slot].LeftMotorSpeed.ToString("X4") + "/"
+            + raw[slot].RightMotorSpeed.ToString("X4") + " final " + final[slot].LeftMotorSpeed.ToString("X4") + "/"
+            + final[slot].RightMotorSpeed.ToString("X4") + " at " + Now());
+        Console.Out.Flush();
+        if (how == "exit") Environment.Exit(3);
+        var thrower = new Thread(() => throw new InvalidOperationException("the core check's --panic throw")) { Name = "panic" };
+        thrower.Start();
+        thrower.Join();
+        core.Pump(TimeSpan.FromSeconds(5));
+        Console.WriteLine("RESULT the process outlived the throw");
+        return 7;
     }
 
     /// <summary>One stop: <paramref name="pad"/>'s motors set (unless
