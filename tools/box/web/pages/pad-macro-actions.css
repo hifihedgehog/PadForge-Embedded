@@ -140,15 +140,18 @@
 .macro-actions-note.macro-actions-column-note { margin-left: 202px; }
 
 /* The pressure turbo hint (14659-14661), the hints of the lightbar and
-   pointer cycles (15297-15299 and 15324-15326) and the pointer set step's
-   (15348-15350): 6 under each. None of their parts' StackPanels (14593,
-   15292, 15319 and 15347) has a margin of its own. */
+   pointer cycles (15297-15299 and 15324-15326), and the hints over the
+   rows of the pointer set, Switch Layer and Guide LED steps (15348-15350,
+   15373-15375 and 15392-15394): 6 under each. None of their parts'
+   StackPanels (14593, 15292, 15319, 15347, 15372 and 15391) has a margin
+   of its own. */
 .macro-actions-note.macro-actions-turbo-hint,
 .macro-actions-note.macro-actions-cycle-hint,
-.macro-actions-note.macro-actions-set-hint { margin-bottom: 6px; }
+.macro-actions-note.macro-actions-row-hint { margin-bottom: 6px; }
 
-/* Mouse Move's Sensitivity Slider (15991-15994): 180 wide, the box after
-   it at FieldValueEdit's own 10 (pages/pad-kit.css). */
+/* Mouse Move's Sensitivity Slider (15991-15994) and the Guide LED step's
+   (15397-15398): 180 wide, the box after it at FieldValueEdit's own 10
+   (pages/pad-kit.css). */
 .macros-section .ui-slider.macro-actions-slider { flex: none; width: 180px; }
 
 /* RecordButton (App.xaml 1083-1110) on the source's Axis row (14642 and

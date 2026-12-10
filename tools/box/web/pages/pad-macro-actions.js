@@ -161,7 +161,12 @@
         Macro_PointerCycleModes_Hint: "Pick which pointer modes the macro should cycle through. Each fire advances to the next checked mode.", // 4326
         Macro_PointerSetMode_Hint: "Pick the pointer mode this action applies.", // 4843
         Macro_PointerSetModeName: "Pointer Mode", // 4844
+        Macro_SwitchLayerName: "Shift Layer", // 4845
+        Macro_GuideLedBrightnessName: "Guide LED Brightness", // 4846
         MacroAction_SetChromaColor_Hint: "For the duration above, paints this color on the Razer devices assigned to this virtual controller and on every other Razer device of their kinds, or on every Razer device when the Razer Chroma row is assigned. It overrides the lighting any virtual controller sets under Lights & Sound, then hands the lighting back. To hold the color for as long as the trigger is held, use While Held with Until Release. When two macros paint at once, the one lower in the list wins, so put a full-press macro below its soft-press twin. When macros on two virtual controllers paint the same kind of Razer device, the smaller player number wins. Needs Razer Synapse running.", // 4850
+        Macro_SwitchLayer_Hint: "Jumps this slot to the chosen shift layer. The layer stays engaged until another switch, a Latch or Cycle activator, or a profile switch. Base returns to the base layer. Scope this macro to a layer above to make the same button jump differently per layer.", // 4862
+        MacroAction_Type_GuideLedBrightness: "Set Guide LED Brightness", // 4875
+        Macro_GuideLedBrightness_Hint: "Applies to Xbox controllers over USB, the 2015 Steam Controller, and Switch controllers with a Home button LED. Pair two of these actions to flash the LED when a macro starts and restore it when it ends.", // 4878
         Macro_TriggerHoldMs_Label: "Hold Time", // 5140
         Macro_PulseWhileLatched: "Pulse While Latched", // 5172
         Macro_PulseWhileLatched_Tooltip: "While latched, pulse the output on and off at the repeat interval instead of holding it solid.", // 5173
@@ -1672,12 +1677,69 @@
             members: ["PointerSetMode"],
             build: function (src, a) {
                 var part = K.stack();
-                part.appendChild(note(SW.Macro_PointerSetMode_Hint, "macro-actions-set-hint"));
+                part.appendChild(note(SW.Macro_PointerSetMode_Hint, "macro-actions-row-hint"));
                 var row = part.appendChild(line());
                 row.appendChild(label(SW.Macro_PointerSetModeName));
                 row.appendChild(tag(fixedCombo(src, a, "PointerSetMode", POINTER_MODES,
                     { minWidth: 240, sizeToItems: true, label: SW.Macro_PointerSetModeName }), 15353));
                 row.appendChild(settingReset(src, a, "PointerSetMode", SW.Macro_PointerSetModeName, 15360));
+                return part;
+            }
+        },
+        // StepFieldsSwitchLayer (15371-15386), for the SwitchLayer type
+        // (IsSwitchLayerType, MacroItem.cs 3487): the hint 6 over the row,
+        // then Shift Layer, 240 wide, with its reset. Its items are the
+        // pad's SwitchLayerChoices, the Base tab and each shift layer of
+        // the slot as the tabs show them (PadViewModel.cs 2841, 2901-2907,
+        // 3011 and 3038). It shows an item's LayerName and writes its
+        // LayerMask to SwitchLayerMask, a string that holds Base in a new
+        // step and after the reset (MacroItem.cs 6392-6401,
+        // SettingResetCommands.cs 2037-2041). A mask no item holds leaves
+        // the picker empty and the step's mask as it is: WPF coerces
+        // SelectedValue to null inside the binding's transfer, which writes
+        // nothing back (wpf Selector.cs 644-664 and 1743-1754,
+        // BindingExpression.cs 1262-1275 and 1798-1806).
+        {
+            flag: "IsSwitchLayerType",
+            members: ["SwitchLayerMask"],
+            build: function (src, a, pad) {
+                var part = K.stack();
+                part.appendChild(note(SW.Macro_SwitchLayer_Hint, "macro-actions-row-hint"));
+                var row = part.appendChild(line());
+                row.appendChild(label(SW.Macro_SwitchLayerName));
+                row.appendChild(tag(picker(src, a, "SwitchLayerMask", {
+                    items: function () { return pad.SwitchLayerChoices; },
+                    display: "LayerName", value: "LayerMask", width: 240, label: SW.Macro_SwitchLayerName,
+                    watch: [pad, "SwitchLayerChoices"]
+                }), 15378));
+                row.appendChild(settingReset(src, a, "SwitchLayerMask", SW.Macro_SwitchLayerName, 15383));
+                return part;
+            }
+        },
+        // StepFieldsGuideLedBrightness (15390-15404), for the
+        // GuideLedBrightness type (IsGuideLedBrightnessType, MacroItem.cs
+        // 3537): the hint 6 over the row, then Guide LED Brightness: the
+        // Slider, 180 wide from 0 to 100 with no ticks, and its box, which
+        // writes when it loses the focus, each named Set Guide LED
+        // Brightness, then % and the reset. GuideLedPercent is an int the
+        // setter holds to 0 through 100 (6436-6447), which the Slider's
+        // double reaches as WPF's binding converts it (pages/pad-kit.js,
+        // uiSlider). A new step holds 100, and the reset puts it back
+        // (SettingResetCommands.cs 1816-1820).
+        {
+            flag: "IsGuideLedBrightnessType",
+            members: ["GuideLedPercent"],
+            build: function (src, a) {
+                var part = K.stack();
+                part.appendChild(note(SW.Macro_GuideLedBrightness_Hint, "macro-actions-row-hint"));
+                var row = part.appendChild(line());
+                row.appendChild(label(SW.Macro_GuideLedBrightnessName));
+                row.appendChild(tag(K.uiSlider(src, a, "GuideLedPercent", {
+                    min: 0, max: 100, int: true, cls: "macro-actions-slider", label: SW.MacroAction_Type_GuideLedBrightness
+                }), 15397));
+                row.appendChild(tag(K.valueEdit(src, a, "GuideLedPercent", { int: true, label: SW.MacroAction_Type_GuideLedBrightness }), 15399));
+                row.appendChild(K.unit("%"));
+                row.appendChild(settingReset(src, a, "GuideLedPercent", SW.Macro_GuideLedBrightnessName, 15401));
                 return part;
             }
         },
