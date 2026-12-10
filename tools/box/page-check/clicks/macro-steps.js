@@ -225,6 +225,8 @@
                 { prop: "PointerSetMode", pf: 15353, kind: "combo", value: "Mouse43", reset: 15360, def: "Mouse" }
             ]
         },
+        { type: "SwitchLayer", flag: "IsSwitchLayerType", run: switchLayer },
+        { type: "GuideLedBrightness", flag: "IsGuideLedBrightnessType", run: guideLed },
         // Mouse Move (StepFieldsMouseMove, 15924-16008). The source axis row
         // shows while the virtual controller is the source and the device
         // rows while the assigned devices are (MacroItem.cs 3581-3585), so
@@ -767,6 +769,30 @@
         if (got !== want) throw new Error("a fresh connection reads " + prop + " " + text(got) + after + ", not " + text(want));
         return f;
     }
+    // A Slider and its box over one int, a Lightbar Color time
+    // (lightbarTime) or the Guide LED step's brightness
+    // (pages/pad-macro-actions.js): the Slider (line) moved to a place that
+    // reaches the int as want, then the box (row.pf) typed, then the reset,
+    // each read on a fresh connection with the box and the Slider showing
+    // it.
+    async function sliderRow(line, row, to, want) {
+        var what = row.prop + "'s slider (" + line + ")";
+        var slider = await B.waitFor(function () { var n = pf(fields, line); return shown(n) && n; }, 4000, what);
+        var box = pf(fields, row.pf);
+        await B.slide(slider, to, what);
+        await waitValue(action, row.prop, want, row.prop);
+        await B.waitFor(function () { return box.value === String(want); }, 4000, "the box (" + row.pf + ") to show " + want + " after " + what + " moved to " + to);
+        await readsBack(action.$id, row.prop, want, " after " + what + " moved to " + to);
+        await drive(row);
+        await B.waitFor(function () { return slider.value === String(row.value); }, 4000, what + " to stand at " + row.value);
+        await readsBack(action.$id, row.prop, row.value, " after " + text(row.typed) + " was typed");
+        await reset(row);
+        await B.waitFor(function () { return slider.value === String(row.def); }, 4000, what + " to stand at " + row.def + " after the reset");
+        await readsBack(action.$id, row.prop, row.def, " after its reset");
+        out.records.push({ line: line, check: row.prop + " " + row.def + " to " + want + " as the slider moved to " + to + ", read on a fresh connection, and the box beside it shows " + want });
+        out.records.push({ line: row.pf, check: row.prop + " " + want + " to " + row.value + " typed as " + text(row.typed) + ", read on a fresh connection, and the box shows it with the slider at it" });
+        out.records.push({ line: row.reset, check: row.prop + " " + row.value + " back to " + row.def + ", read on a fresh connection, and the box and the slider show it" });
+    }
     function rowOf(line) { var n = seen(fields, line); return n && n.closest(".row-option-line"); }
     // The kit must refuse a click on a reset the page hides.
     function refuses(line, when) {
@@ -1107,28 +1133,6 @@
             if (!b || b.disabled) throw new Error(what + " (" + line + ") is disabled, so the box does not offer its command");
             return b;
         }
-        // A time (lightbarTime): its Slider moved to a place that reaches
-        // the int as want, then its box typed, then its reset, each read on
-        // a fresh connection with the box and the Slider showing it.
-        async function time(line, row, to, want) {
-            var what = row.prop + "'s slider (" + line + ")";
-            var slider = await B.waitFor(function () { var n = pf(fields, line); return shown(n) && n; }, 4000, what);
-            var box = pf(fields, row.pf);
-            await B.slide(slider, to, what);
-            await waitValue(action, row.prop, want, row.prop);
-            await B.waitFor(function () { return box.value === String(want); }, 4000, "the box (" + row.pf + ") to show " + want + " after " + what + " moved to " + to);
-            await readsBack(action.$id, row.prop, want, " after " + what + " moved to " + to);
-            await drive(row);
-            await B.waitFor(function () { return slider.value === String(row.value); }, 4000, what + " to stand at " + row.value);
-            await readsBack(action.$id, row.prop, row.value, " after " + text(row.typed) + " was typed");
-            await reset(row);
-            await B.waitFor(function () { return slider.value === String(row.def); }, 4000, what + " to stand at " + row.def + " after the reset");
-            await readsBack(action.$id, row.prop, row.def, " after its reset");
-            out.records.push({ line: line, check: row.prop + " " + row.def + " to " + want + " as the slider moved to " + to + ", read on a fresh connection, and the box beside it shows " + want });
-            out.records.push({ line: row.pf, check: row.prop + " " + want + " to " + row.value + " typed as " + text(row.typed) + ", read on a fresh connection, and the box shows it with the slider at it" });
-            out.records.push({ line: row.reset, check: row.prop + " " + row.value + " back to " + row.def + ", read on a fresh connection, and the box and the slider show it" });
-        }
-
         await B.waitFor(function () { var n = pf(fields, 15150); return n && n.boxCombo && shown(n.boxCombo.box) && n; }, 4000, "the hold (15150)");
         await partsShow([true, true, false, true, true], "as the step starts");
         var STARTS = [["LightbarHoldMode", "Reactive"], ["LightbarColorSource", "Fixed"], ["LightbarR", 255], ["LightbarG", 255], ["LightbarB", 255],
@@ -1147,8 +1151,8 @@
         await holds([255, 255, 255], marksAt(0, 1, 60), "white set through the page's model");
 
         // The times.
-        await time(15233, LIGHTBAR_HOLD_MS, 1234.5, 1234);
-        await time(15243, LIGHTBAR_FADE_MS, 250, 250);
+        await sliderRow(15233, LIGHTBAR_HOLD_MS, 1234.5, 1234);
+        await sliderRow(15243, LIGHTBAR_FADE_MS, 250, 250);
 
         // Palette Step, then the palette's colors.
         await drive(LIGHTBAR_SOURCE);
@@ -1341,6 +1345,88 @@
             line: c.reset, check: c.csv + " " + text(seen[seen.length - 1]) + " back to " + text(c.def)
                 + ", read on a fresh connection with every option's IsChecked, and the boxes show it"
         });
+    }
+
+    // Switch Layer (StepFieldsSwitchLayer, 15371-15386). The picker lists
+    // the pad's SwitchLayerChoices, the Base tab first and then each shift
+    // layer of the slot, by LayerName, and writes the LayerMask of the one
+    // picked (PadViewModel.cs 2901-2907, 3011 and 3038). A new step holds
+    // Base (MacroItem.cs 6392), and a slot with no shift layer offers Base
+    // alone, so SWITCH_SEED, a mask no choice holds, is first written
+    // through the page's model, as a saved step holds the mask of a layer
+    // since deleted (6381-6391). The picker then shows nothing and the box
+    // keeps the mask (pages/pad-macro-actions.js). From there the reset
+    // (15383) puts back Base (SettingResetCommands.cs 2037-2041), and so
+    // does a pick of the first choice, each read on a fresh connection.
+    // The pick is also heard as the page sends it, since the setter turns
+    // an empty write into Base as well (6399). A tab's name can be the
+    // owner's own (PadViewModel.cs 2897), so nothing here prints one.
+    var SWITCH_SEED = "page-check no layer";
+    async function switchLayer() {
+        var what = "the Shift Layer picker (15378)";
+        var node = await B.waitFor(function () {
+            var n = pf(fields, 15378);
+            return n && n.boxCombo && shown(n.boxCombo.box) && n;
+        }, 4000, what);
+        var choices = list(pad.SwitchLayerChoices);
+        if (!choices[0] || choices[0].LayerMask !== "Base") throw new Error("the pad's SwitchLayerChoices does not start with the Base tab");
+        if (choices.some(function (c) { return !c || c.LayerMask === SWITCH_SEED; })) throw new Error("a choice holds the mask the run writes, or none, so the run stops");
+        var base = choices[0].LayerName;
+        if (!base) throw new Error("the Base tab has no name, so the picker's empty box would read as it");
+        if (node.options.length !== choices.length) throw new Error(what + " lists " + node.options.length + " items, not the " + choices.length + " choices the box sent");
+        for (var i = 0; i < choices.length; i++) {
+            if (node.options[i].textContent !== choices[i].LayerName) throw new Error(what + " lists item " + i + " by other words than its choice's LayerName");
+        }
+        async function showsBase(when) {
+            await B.waitFor(function () { return B.comboShows(node) === base; }, 4000, what + " to show the Base tab's name " + when);
+        }
+        async function seed(when) {
+            M.set(action, "SwitchLayerMask", SWITCH_SEED);
+            await waitValue(action, "SwitchLayerMask", SWITCH_SEED, "SwitchLayerMask");
+            await B.waitFor(function () { return B.comboShows(node) === ""; }, 4000, what + " to show nothing for a mask no choice holds " + when);
+            await readsBack(action.$id, "SwitchLayerMask", SWITCH_SEED, " " + when);
+        }
+        await showsBase("as the step starts");
+        await readsBack(action.$id, "SwitchLayerMask", "Base", " as the step starts");
+        await seed("before the reset");
+        var resetWhat = "SwitchLayerMask's reset (15383)", button = pf(fields, 15383);
+        await B.waitFor(function () { return shown(button); }, 4000, resetWhat + " to show");
+        B.click(button, resetWhat);
+        await waitValue(action, "SwitchLayerMask", "Base", "SwitchLayerMask");
+        await showsBase("after the reset");
+        await readsBack(action.$id, "SwitchLayerMask", "Base", " after its reset");
+        await seed("before the pick");
+        var model = window.padforge.model, own = model.set, sent = [];
+        model.set = function (obj, prop, value) {
+            if (obj && obj.$id === action.$id && prop === "SwitchLayerMask") sent.push(value);
+            return own.apply(this, arguments);
+        };
+        try {
+            await B.comboPick(node, function (o) { return o.index === 0; }, what);
+            await waitValue(action, "SwitchLayerMask", "Base", "SwitchLayerMask");
+        } finally { model.set = own; }
+        if (sent.length !== 1 || sent[0] !== "Base") throw new Error("the pick sent SwitchLayerMask " + sent.length + " time(s), not Base once");
+        await showsBase("after the pick");
+        await readsBack(action.$id, "SwitchLayerMask", "Base", " after the pick");
+        out.records.push({
+            line: 15378, check: "SwitchLayerMask from a mask no choice holds, which the picker showed as nothing, to Base, picked as the first of the "
+                + choices.length + " choice(s) the box sent and sent as Base, read on a fresh connection, and the picker shows the Base tab's name"
+        });
+        out.records.push({ line: 15383, check: "SwitchLayerMask from a mask no choice holds back to Base, read on a fresh connection, and the picker shows the Base tab's name" });
+        if (choices.length === 1) out.notes.push("SwitchLayer: the slot has no shift layer, so the picker offered the Base tab alone");
+    }
+
+    // Set Guide LED Brightness (StepFieldsGuideLedBrightness, 15390-15404):
+    // GuideLedPercent, an int the setter holds to 0 through 100
+    // (MacroItem.cs 6436-6447), from the 100 a new step holds: the Slider
+    // moved to 42.5, which reaches the int as 42 (pages/pad-kit.js,
+    // uiSlider), then -5 typed in its box, which the setter holds to 0,
+    // then the reset, which puts back 100 (SettingResetCommands.cs
+    // 1816-1820).
+    var GUIDE_LED = { prop: "GuideLedPercent", pf: 15399, kind: "text", typed: "-5", value: 0, shows: "0", reset: 15401, def: 100, defShows: "100" };
+    async function guideLed() {
+        await readsBack(action.$id, "GuideLedPercent", 100, " as the step starts");
+        await sliderRow(15397, GUIDE_LED, 42.5, 42);
     }
 
     async function pickType(t, catalog) {
