@@ -210,6 +210,19 @@
         Macro_Pan_Direction: "Direction", // 6120
         Macro_Pan_Step: "Step", // 6121
         Common_Pixels: "px", // 6122
+        MacroAction_TriggerEffectStop_Tooltip: "Ends the adaptive trigger effect a macro holds on the chosen trigger. Pair it with an effect that holds until stopped.", // 6354
+        MacroAction_TriggerEffect_Side: "Trigger", // 6355
+        MacroAction_TriggerEffect_SideRight: "Right (R2)", // 6356
+        MacroAction_TriggerEffect_SideLeft: "Left (L2)", // 6357
+        MacroAction_TriggerEffect_SideBoth: "Both (L2 and R2)", // 6358
+        MacroAction_TriggerEffect_Effect: "Effect", // 6359
+        MacroAction_TriggerEffect_Invalid: "These values make no effect, so the action plays nothing. An end zone has to be past its start zone, and the second foot past the first.", // 6384
+        MacroAction_TriggerEffect_Hold: "Holds", // 6385
+        MacroAction_TriggerEffect_HoldRelease: "While the Macro’s Trigger Is Held", // 6386
+        MacroAction_TriggerEffect_HoldDuration: "For a Set Time", // 6387
+        MacroAction_TriggerEffect_HoldStopped: "Until Stopped", // 6388
+        MacroAction_TriggerEffect_Duration: "Time", // 6389
+        MacroAction_TriggerEffect_Hint: "Plays on every DualSense, DualSense Edge and Flydigi Apex on this slot. A game’s own trigger effect and a game mod’s come first, and the Adaptive Triggers card’s setting returns when the effect ends. Zones run from 0 at rest to 9 at full pull. Bow, Galloping and Machine are not official DualSense effects, and a firmware update could remove them. Xbox controllers with Translate Adaptive Trigger Vibrations on feel the vibrating effects as trigger rumble.", // 6390
         MacroAction_ClearKeyColors_Tooltip: "Ends the Set Key Colors actions running on this virtual controller that light one of the keys picked here, or every one when none is picked.", // 6398
         MacroAction_KeyColors_Keys: "Keys", // 6412
         MacroAction_KeyColors_AllLights: "Every Light", // 6413
@@ -339,10 +352,12 @@
         return node;
     }
 
-    // BoolToVisibilityConverter: shown while the member is true. A member
-    // the box did not send shows nothing.
-    function showWhile(src, obj, member, node) {
-        function sync() { K.show(node, obj[member] === true); }
+    // BoolToVisibilityConverter: shown while the member is true, or with
+    // invert, the ConverterParameter Invert, while it is false
+    // (Converter/BoolToVisibilityConverter.cs 15-26). A member the box did
+    // not send shows neither way.
+    function showWhile(src, obj, member, node, invert) {
+        function sync() { K.show(node, invert ? obj[member] === false : obj[member] === true); }
         sync();
         src.watch(obj, member, sync);
     }
@@ -430,9 +445,12 @@
     // GroupStyle), tip (the member each item's tooltip reads), minWidth,
     // minHeight, width, label, cls, sizeToItems
     // (ComboBoxWidthBehavior.SizeToItems), watch ([obj, member] whose
-    // change refills the list) }. It shows the item whose value obj[prop] holds
-    // and writes the value of the one picked, as the binding writes
-    // SelectedValue.
+    // change refills the list), item (SelectedItem bound) }. It shows the
+    // item whose value obj[prop] holds and writes the value of the one
+    // picked, as the binding writes SelectedValue. With item, an item is
+    // its own value: the picker shows the item obj[prop] names and writes
+    // the one picked, which goes to the box as { $ref } (data/model.js,
+    // mention).
     function picker(src, obj, prop, o) {
         var select = h("select", o.cls || null);
         select.setAttribute("data-ui", "ComboBox");
@@ -462,7 +480,7 @@
                 var opt = el("option", null, words(it[display]), into);
                 opt.value = String(values.length);
                 if (o.tip && it[o.tip]) opt.title = String(it[o.tip]);
-                values.push(it[value]);
+                values.push(o.item ? it : it[value]);
             });
             pick(obj[prop]);
         }
@@ -660,6 +678,21 @@
         { text: SW.Macro_RumbleHold_Sticky, value: "Sticky" }
     ];
 
+    // The trigger effect parts' ComboBoxItems in their order and words,
+    // each Tag the name of a MacroTriggerEffectSide (15484-15486 and
+    // 15557-15559) or a MacroTriggerEffectHold (15527-15529,
+    // TriggerEffectCatalog.cs 13-30).
+    var TRIGGER_SIDES = [
+        { text: SW.MacroAction_TriggerEffect_SideRight, value: "Right" },
+        { text: SW.MacroAction_TriggerEffect_SideLeft, value: "Left" },
+        { text: SW.MacroAction_TriggerEffect_SideBoth, value: "Both" }
+    ];
+    var TRIGGER_HOLDS = [
+        { text: SW.MacroAction_TriggerEffect_HoldRelease, value: "UntilRelease" },
+        { text: SW.MacroAction_TriggerEffect_HoldDuration, value: "Duration" },
+        { text: SW.MacroAction_TriggerEffect_HoldStopped, value: "UntilStopped" }
+    ];
+
     // The Lightbar Mode Set part's ComboBoxItems in their order and words,
     // each Tag the name of a LightbarMode (PadPage.xaml 15267-15284,
     // DeviceSlotConfig.cs 2232-2270).
@@ -760,26 +793,128 @@
         return part;
     }
 
-    // A row of a Slider 220 wide from 0 to o.max with no ticks, the box
-    // beside it at FieldValueEdit's own margin, written when it loses the
-    // focus, its unit and its reset: Lightbar Color's times (15231-15249)
-    // and Rumble's motors and times (15420-15461). Both bind an int, which
-    // the Slider's double reaches as WPF's binding converts it (pad-kit.js,
-    // uiSlider), and both read as the row's words, which its label and its
+    // A row of a Slider 220 wide from o.min, 0 unless set, to o.max with no
+    // ticks, the box beside it at FieldValueEdit's own margin, written when
+    // it loses the focus, its unit and its reset: Lightbar Color's times
+    // (15231-15249), Rumble's motors and times (15420-15461) and the
+    // trigger effect's Time (15533-15543). Each binds an int, which the
+    // Slider's double reaches as WPF's binding converts it (pad-kit.js,
+    // uiSlider), and each reads as the row's words, which its label and its
     // reset's SettingLabel carry alike (Common/AccessibleNames.cs 640-688).
-    // o: { prop, words, max, unit, slider, box, reset, and flag, the member
-    // the row shows while where the markup binds its Visibility }.
+    // The trigger effect's Slider and box carry the same words as names of
+    // their own (15538 and 15540). o: { prop, words, min, max, unit,
+    // slider, box, reset, and flag, the member the row shows while where
+    // the markup binds its Visibility }.
     function wideRow(src, a, o) {
         var row = line();
         if (o.flag) showWhile(src, a, o.flag, row);
         row.appendChild(label(o.words));
         row.appendChild(tag(K.uiSlider(src, a, o.prop, {
-            min: 0, max: o.max, int: true, cls: "macro-actions-wide-slider", label: o.words
+            min: o.min == null ? 0 : o.min, max: o.max, int: true, cls: "macro-actions-wide-slider", label: o.words
         }), o.slider));
         row.appendChild(tag(K.valueEdit(src, a, o.prop, { int: true, label: o.words }), o.box));
         row.appendChild(K.unit(o.unit));
         row.appendChild(settingReset(src, a, o.prop, o.words, o.reset));
         return row;
+    }
+
+    // The Trigger row both trigger effect parts open with (15479-15489 and
+    // 15552-15562): Trigger, 180 wide at the least, SelectedValue bound to
+    // TriggerEffectSide by each item's Tag, named Trigger, with its reset.
+    // pf: { combo, reset }, their lines.
+    function triggerSide(src, a, pf) {
+        var row = line();
+        row.appendChild(label(SW.MacroAction_TriggerEffect_Side));
+        row.appendChild(tag(fixedCombo(src, a, "TriggerEffectSide", TRIGGER_SIDES,
+            { minWidth: 180, label: SW.MacroAction_TriggerEffect_Side }), pf.combo));
+        row.appendChild(settingReset(src, a, "TriggerEffectSide", SW.MacroAction_TriggerEffect_Side, pf.reset));
+        return row;
+    }
+
+    // The object whose Kinds is TriggerEffectCatalog.Kinds, the effects the
+    // picker lists (TriggerEffectCatalog.cs 113-167), which the box sends
+    // on the page's root (model/PageRoot.cs, TriggerEffectCatalog), or null
+    // while it has not.
+    function triggerCatalog() {
+        var r = root(), c = r && r.TriggerEffectCatalog;
+        return c && typeof c === "object" && K.sent(c, "Kinds") ? c : null;
+    }
+
+    // A parameter's row (15503-15514). Its Label comes first. The Slider
+    // after it is 180 wide from the row's Min to its Max, snapped to whole
+    // steps, with SmallChange and LargeChange 1, which it carries as
+    // data-small-change and data-large-change for keys the shared Slider
+    // does not read yet. The box beside it, at FieldValueEdit's own margin,
+    // writes when it loses the focus. The reset runs the row's
+    // ResetValueCommand. The Slider and the box take the Label as their
+    // names, and the reset takes it as its SettingLabel. Value is an int
+    // the setter holds to Min through Max and writes into the step's
+    // values (TriggerEffectCatalog.cs 213-249). A change of language
+    // raises Label (MacroItem.cs 2952-2954).
+    function triggerRow(src, row) {
+        var node = tag(line(), 15503);
+        var name = node.appendChild(label(""));
+        var slider = node.appendChild(tag(K.uiSlider(src, row, "Value", {
+            min: row.Min, max: row.Max, snap: true, tick: 1, int: true, cls: "macro-actions-slider"
+        }), 15505));
+        slider.setAttribute("data-small-change", "1");
+        slider.setAttribute("data-large-change", "1");
+        var box = node.appendChild(tag(K.valueEdit(src, row, "Value", { int: true }), 15509));
+        var reset = tag(K.settingReset(src, row, "ResetValueCommand", ""), 15511);
+        node.appendChild(resetPart(reset));
+        function named(v) {
+            var words = v == null ? "" : String(v);
+            name.textContent = words;
+            slider.setAttribute("aria-label", words);
+            box.setAttribute("aria-label", words);
+            reset.setAttribute("data-setting-label", words);
+            if (reset.boxReset) reset.boxReset.sync();
+        }
+        named(row.Label);
+        src.watch(row, "Label", named);
+        return node;
+    }
+
+    // The parameters' rows (15500-15517): an ItemsControl over
+    // TriggerEffectRows, one row per parameter of the effect in the
+    // encoder's order, which a change of effect makes anew (MacroItem.cs
+    // 4632-4653). The list arrives whole each time it changes.
+    // The same rows in the same order leave the rows alone, so a
+    // box being typed in keeps the focus. Otherwise a row that stays keeps
+    // its container, as an ItemsControl keeps it, a new row gets its own,
+    // with its own Source, and a row that goes takes its Source with it.
+    function triggerRows(src, a) {
+        var wrap = tag(h("div", null), 15500), held = new Map(), order = [];
+        function fill() {
+            var list = K.list(a.TriggerEffectRows).filter(function (row) {
+                return row && typeof row === "object" && row.$id !== undefined;
+            });
+            if (list.length === order.length && list.every(function (row, i) { return row === order[i]; })) return;
+            var next = new Map();
+            list.forEach(function (row) {
+                if (next.has(row.$id)) return;
+                var kept = held.get(row.$id);
+                if (!kept || kept.row !== row) {
+                    var rsrc = new K.Source();
+                    kept = { row: row, src: rsrc, node: triggerRow(rsrc, row) };
+                }
+                next.set(row.$id, kept);
+                wrap.appendChild(kept.node);
+            });
+            held.forEach(function (kept, id) {
+                if (next.get(id) === kept) return;
+                kept.src.close();
+                kept.node.remove();
+            });
+            held = next;
+            order = list;
+            // The first drawing is upgraded with the part.
+            if (UI && UI.upgrade && wrap.isConnected) UI.upgrade(wrap);
+        }
+        fill();
+        src.watch(a, "TriggerEffectRows", function () { src.frame(fill); });
+        src.offs.push(function () { held.forEach(function (kept) { kept.src.close(); }); });
+        return wrap;
     }
 
     // The step's key picker (MacroItem.cs 4742), or null where the box
@@ -868,7 +1003,8 @@
     // action. A ShownPart builds its template the first time its flag is
     // on and keeps it, collapsed, while the flag is off (Controls/
     // ShownPart.cs). A part's members are listed beside it, and it is
-    // built once the box sends every one of them.
+    // built once the box sends every one of them and, where the part has
+    // ready, once ready finds what the part reads from the page's root.
     var PARTS = [
         // StepFieldsDisconnectController (14273-14300), 6 under
         // it: the target, the device while the target is one device, and
@@ -1825,6 +1961,70 @@
             members: ["RumbleStopEditorBody"],
             build: function (src, a) { return boundNote(src, a, "RumbleStopEditorBody"); }
         },
+        // StepFieldsTriggerEffect (15477-15548), for the TriggerEffect type
+        // (IsTriggerEffectType, MacroItem.cs 3191). Trigger comes first
+        // (triggerSide). Effect, 240 wide at the least, lists
+        // TriggerEffectCatalog.Kinds by Display with SelectedItem bound to
+        // TriggerEffectKind. It is named Effect and has the reset of
+        // TriggerEffectMode. The kind's setter sets TriggerEffectMode, which
+        // starts the values over and makes the rows anew (4535-4562). The
+        // rows follow (triggerRows), then the note that the values make no
+        // effect, 12, wrapped, 2 over it and 4 under it in the caution
+        // color, shown while TriggerEffectIsValid is false (4655-4659).
+        // Holds, 240 wide at the least, has SelectedValue bound to
+        // TriggerEffectHold by each item's Tag, the name Holds and its
+        // reset. Time shows while the effect holds for a set time
+        // (IsTriggerEffectTimed, 4661-4675), from 1 to 60000 ms, which the
+        // setter holds (4677-4687, wideRow). The hint stands 4 under the
+        // rest. The part waits for the catalog (triggerCatalog) as it waits
+        // for its members. A new step holds Right, Feedback with 3 and 6,
+        // UntilRelease and 500, and the resets put them back, the Effect's
+        // with Feedback's own values (4523-4564, 4661 and 4677,
+        // SettingResetCommands.cs 1926-1949).
+        {
+            flag: "IsTriggerEffectType",
+            members: ["TriggerEffectSide", "TriggerEffectKind", "TriggerEffectRows", "TriggerEffectIsValid", "TriggerEffectHold",
+                "IsTriggerEffectTimed", "TriggerEffectMs"],
+            ready: triggerCatalog,
+            build: function (src, a) {
+                var catalog = triggerCatalog(), part = K.stack();
+                part.appendChild(triggerSide(src, a, { combo: 15481, reset: 15488 }));
+                var effect = part.appendChild(line());
+                effect.appendChild(label(SW.MacroAction_TriggerEffect_Effect));
+                effect.appendChild(tag(picker(src, a, "TriggerEffectKind", {
+                    items: function () { return catalog.Kinds; }, item: true, display: "Display",
+                    minWidth: 240, label: SW.MacroAction_TriggerEffect_Effect, watch: [catalog, "Kinds"]
+                }), 15492));
+                effect.appendChild(settingReset(src, a, "TriggerEffectMode", SW.MacroAction_TriggerEffect_Effect, 15496));
+                part.appendChild(triggerRows(src, a));
+                var invalid = part.appendChild(tag(note(SW.MacroAction_TriggerEffect_Invalid, "macro-actions-trigger-invalid"), 15518));
+                showWhile(src, a, "TriggerEffectIsValid", invalid, true);
+                var hold = part.appendChild(line());
+                hold.appendChild(label(SW.MacroAction_TriggerEffect_Hold));
+                hold.appendChild(tag(fixedCombo(src, a, "TriggerEffectHold", TRIGGER_HOLDS,
+                    { minWidth: 240, label: SW.MacroAction_TriggerEffect_Hold }), 15524));
+                hold.appendChild(settingReset(src, a, "TriggerEffectHold", SW.MacroAction_TriggerEffect_Hold, 15531));
+                part.appendChild(wideRow(src, a, {
+                    flag: "IsTriggerEffectTimed", prop: "TriggerEffectMs", words: SW.MacroAction_TriggerEffect_Duration,
+                    min: 1, max: 60000, unit: SW.Common_Ms, slider: 15535, box: 15539, reset: 15542
+                }));
+                part.appendChild(note(SW.MacroAction_TriggerEffect_Hint, "macro-actions-trigger-hint"));
+                return part;
+            }
+        },
+        // StepFieldsTriggerEffectStop (15550-15567), for the
+        // TriggerEffectStop type (IsTriggerEffectStopType, MacroItem.cs
+        // 3208): Trigger (triggerSide), then the note of what stopping does.
+        {
+            flag: "IsTriggerEffectStopType",
+            members: ["TriggerEffectSide"],
+            build: function (src, a) {
+                var part = K.stack();
+                part.appendChild(triggerSide(src, a, { combo: 15554, reset: 15561 }));
+                part.appendChild(note(SW.MacroAction_TriggerEffectStop_Tooltip));
+                return part;
+            }
+        },
         // StepFieldsMouseMove (15924-16008), 6 under it, for the MouseMove
         // and MouseScroll types (IsMouseMoveType, MacroItem.cs 3163): Axis
         // From, 150 wide at the least, then the virtual controller's axis
@@ -1909,7 +2109,7 @@
             var slot = null, built = false;
             function sync() {
                 var on = K.isOn(action[p.flag]);
-                if (on && !built && K.sentAll(action, p.members || [])) {
+                if (on && !built && K.sentAll(action, p.members || []) && (!p.ready || p.ready())) {
                     built = true;
                     slot = p.build(fsrc, action, pad);
                     if (slot) {

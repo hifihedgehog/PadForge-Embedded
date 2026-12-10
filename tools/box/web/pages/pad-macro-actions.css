@@ -149,9 +149,9 @@
 .macro-actions-note.macro-actions-cycle-hint,
 .macro-actions-note.macro-actions-row-hint { margin-bottom: 6px; }
 
-/* Mouse Move's Sensitivity Slider (15991-15994) and the Guide LED step's
-   (15397-15398): 180 wide, the box after it at FieldValueEdit's own 10
-   (pages/pad-kit.css). */
+/* Mouse Move's Sensitivity Slider (15991-15994), the Guide LED step's
+   (15397-15398) and each trigger effect parameter's (15505-15508): 180
+   wide, the box after it at FieldValueEdit's own 10 (pages/pad-kit.css). */
 .macros-section .ui-slider.macro-actions-slider { flex: none; width: 180px; }
 
 /* RecordButton (App.xaml 1083-1110) on the source's Axis row (14642 and
@@ -206,15 +206,21 @@
     overflow-wrap: break-word;
 }
 
+/* The trigger effect's note that its values make no effect (15518-15521):
+   12, wrapped, in the caution color, 2 over it and 4 under it. Its hint
+   (15544-15546) stands 4 under what comes before it. */
+.macro-actions-note.macro-actions-trigger-invalid { margin: 2px 0 4px; color: var(--SystemFillColorCaution); }
+.macro-actions-note.macro-actions-trigger-hint { margin-top: 4px; }
+
 /* The color at the left, 4 over its swatch, which stands 8 over the rows
    here (14794 and 14798). */
 .macro-actions-key-colors > .ui-color-picker { align-self: flex-start; margin-bottom: 4px; }
 .macro-actions-swatch.macro-actions-key-swatch { margin-bottom: 8px; }
 
 /* Time's Slider (14832-14835), Lightbar Color's Hold Time and Fade (15233
-   and 15243), and Rumble's motors and times (15422, 15432, 15445 and
-   15455): 220 wide, the box after it at FieldValueEdit's own 10
-   (pages/pad-kit.css). */
+   and 15243), Rumble's motors and times (15422, 15432, 15445 and 15455)
+   and the trigger effect's Time (15535-15538): 220 wide, the box after it
+   at FieldValueEdit's own 10 (pages/pad-kit.css). */
 .macros-section .ui-slider.macro-actions-wide-slider { flex: none; width: 220px; }
 
 /* Lightbar Color's palette (15187-15226): 6 over what follows, its title
