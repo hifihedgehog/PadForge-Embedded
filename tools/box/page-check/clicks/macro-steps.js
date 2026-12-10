@@ -1401,9 +1401,10 @@
             if (obj && obj.$id === action.$id && prop === "SwitchLayerMask") sent.push(value);
             return own.apply(this, arguments);
         };
-        try { await B.comboPick(node, function (o) { return o.index === 0; }, what); }
-        finally { model.set = own; }
-        await waitValue(action, "SwitchLayerMask", "Base", "SwitchLayerMask");
+        try {
+            await B.comboPick(node, function (o) { return o.index === 0; }, what);
+            await waitValue(action, "SwitchLayerMask", "Base", "SwitchLayerMask");
+        } finally { model.set = own; }
         if (sent.length !== 1 || sent[0] !== "Base") throw new Error("the pick sent SwitchLayerMask " + sent.length + " time(s), not Base once");
         await showsBase("after the pick");
         await readsBack(action.$id, "SwitchLayerMask", "Base", " after the pick");
