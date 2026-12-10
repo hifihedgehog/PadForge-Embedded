@@ -12,6 +12,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading;
 
 namespace PadForge.Common.Input
 {
@@ -22,10 +23,11 @@ namespace PadForge.Common.Input
     /// read a pad through its hidraw node, which is then the path SDL gives
     /// the pad, and this writes the report the way hidapi's Linux backend
     /// does (the SDL fork's src/hidapi/linux/hid.c): it opens the node read
-    /// and write (1201), checks that the node answers hidraw's request for
-    /// its report descriptor's size (1213-1219), writes the report (1244)
-    /// and closes the node. Like hid_write (1238-1242) it refuses an empty
-    /// report.
+    /// and write, asking again while udev may still be setting the node's
+    /// permissions (1198-1207), checks that the node answers hidraw's
+    /// request for its report descriptor's size (1213-1219), writes the
+    /// report (1244) and closes the node. Like hid_write (1238-1242) it
+    /// refuses an empty report.
     ///
     /// <para>The check keeps event nodes out. SDL gives a pad it reads
     /// through evdev a path such as /dev/input/event6, which the box's user
@@ -72,9 +74,9 @@ namespace PadForge.Common.Input
         [DllImport("libc")]
         static extern int close(int fd);
 
-        // include/uapi/asm-generic/errno-base.h 9, 13, 26 and 36.
-        const int EIO = 5;
+        // include/uapi/asm-generic/errno-base.h 13, 17, 26 and 36.
         const int EBADF = 9;
+        const int EACCES = 13;
         const int EINVAL = 22;
         const int EPIPE = 32;
 
@@ -197,15 +199,25 @@ namespace PadForge.Common.Input
 
         /// <summary>Opens the node at <paramref name="path"/> read and write
         /// and checks that it answers hidraw's request for its report
-        /// descriptor's size, as hidapi's Linux backend opens a device (1201
-        /// and 1213-1219). The file descriptor, or -1 when either step
-        /// fails.</summary>
+        /// descriptor's size, as hidapi's Linux backend opens a device: an open
+        /// refused with EACCES is asked again 1 ms later, 50 times in all,
+        /// since udev may still be setting the node's permissions (1198-1207),
+        /// and then the size is asked (1213-1219). The file descriptor, or -1
+        /// when either step fails.</summary>
         static int Open(string path)
         {
-            int fd = open(path, O_RDWR | O_CLOEXEC);
+            int fd = -1, error = 0;
+            for (int attempt = 1; attempt <= 50; attempt++)
+            {
+                fd = open(path, O_RDWR | O_CLOEXEC);
+                if (fd >= 0) break;
+                error = Marshal.GetLastPInvokeError();
+                if (error != EACCES) break;
+                Thread.Sleep(1);
+            }
             if (fd < 0)
             {
-                Fail(path, "open", Marshal.GetLastPInvokeError());
+                Fail(path, "open", error);
                 return -1;
             }
             if (ioctl(fd, HIDIOCGRDESCSIZE, out _) < 0)
@@ -218,8 +230,10 @@ namespace PadForge.Common.Input
         }
 
         /// <summary>Writes <paramref name="report"/>, its report ID first, to
-        /// the hidraw node at <paramref name="path"/>. True when the kernel
-        /// took the whole report.</summary>
+        /// the hidraw node at <paramref name="path"/>. True when the write
+        /// succeeds, whatever count the kernel answers, as hid_write hands its
+        /// caller the count (1244-1247) and PadForge's Windows write takes any
+        /// completed write (PlayStationEffectWriter.cs 405).</summary>
         internal static bool Write(string path, byte[] report)
         {
             if (string.IsNullOrEmpty(path) || report == null || report.Length == 0) return false;
@@ -227,9 +241,7 @@ namespace PadForge.Common.Input
             if (fd < 0) return false;
             try
             {
-                nint sent = write(fd, report, report.Length);
-                if (sent < 0) return Fail(path, "write", Marshal.GetLastPInvokeError());
-                if (sent != report.Length) return Fail(path, $"write of {sent} of {report.Length} bytes", 0);
+                if (write(fd, report, report.Length) < 0) return Fail(path, "write", Marshal.GetLastPInvokeError());
                 return true;
             }
             finally
@@ -254,13 +266,16 @@ namespace PadForge.Common.Input
         /// <summary>RawHidOutput's WriteFile: writes
         /// <paramref name="length"/> bytes at <paramref name="buffer"/>, the
         /// report ID first, to the node behind <paramref name="handle"/>, as
-        /// hid_write does (1234-1248). The write is done when the call
-        /// returns, so no I/O is ever left pending. On a failure the last
-        /// error is the errno, or EIO for a short write, and never
-        /// ERROR_IO_PENDING, 997, on which RawHidOutput.WriteOnHandle would
-        /// wait (RawHidOutput.cs 177-181).</summary>
-        internal static bool WriteHandle(IntPtr handle, IntPtr buffer, uint length)
+        /// hid_write does (1234-1248), and answers the count the kernel took
+        /// in <paramref name="written"/>. The write is done when the call
+        /// returns, so no I/O is ever left pending. A write succeeds whatever
+        /// its count, as hid_write's does (1244-1247) and as WriteOnHandle
+        /// takes any completed write (RawHidOutput.cs 193). On a failure the
+        /// last error is the errno, never ERROR_IO_PENDING, 997, on which
+        /// WriteOnHandle would wait (RawHidOutput.cs 177-181).</summary>
+        internal static bool WriteHandle(IntPtr handle, IntPtr buffer, uint length, out uint written)
         {
+            written = 0;
             if (!s_handles.TryGetValue((int)handle, out string path)) return Refuse(EBADF);
             nint sent = write((int)handle, buffer, (nint)length);
             if (sent < 0)
@@ -269,11 +284,7 @@ namespace PadForge.Common.Input
                 Fail(path, "write", error);
                 return Refuse(error);
             }
-            if (sent != length)
-            {
-                Fail(path, $"write of {sent} of {length} bytes", 0);
-                return Refuse(EIO);
-            }
+            written = (uint)sent;
             return true;
         }
 
