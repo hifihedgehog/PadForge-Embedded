@@ -161,8 +161,11 @@
 /* Set Chroma Color (14730-14750): the picker at the left, 4 over the
    swatch, and the swatch at the left, 80 by 20 in a line of 1 in the
    disabled text color with corners 3, 6 over the hint. A Border paints its
-   background inside its line. */
-.macro-actions-chroma > .ui-color-picker { align-self: flex-start; margin-bottom: 4px; }
+   background inside its line. Lightbar Color's color (15169-15185) is
+   the same, its StackPanel's 6 under the swatch standing where the
+   swatch's own 6 stands here. */
+.macro-actions-chroma > .ui-color-picker,
+.macro-actions-lightbar-color > .ui-color-picker { align-self: flex-start; margin-bottom: 4px; }
 .macro-actions-swatch {
     flex: none;
     align-self: flex-start;
@@ -196,9 +199,36 @@
 .macro-actions-key-colors > .ui-color-picker { align-self: flex-start; margin-bottom: 4px; }
 .macro-actions-swatch.macro-actions-key-swatch { margin-bottom: 8px; }
 
-/* Time's Slider (14832-14835): 220 wide, the box after it at
-   FieldValueEdit's own 10 (pages/pad-kit.css). */
+/* Time's Slider (14832-14835), and Lightbar Color's Hold Time and Fade
+   (15233 and 15243): 220 wide, the box after it at FieldValueEdit's own
+   10 (pages/pad-kit.css). */
 .macros-section .ui-slider.macro-actions-time-slider { flex: none; width: 220px; }
+
+/* Lightbar Color's palette (15187-15226): 6 over what follows, its title
+   semibold 4 over its help, the help 4 over the colors, the colors
+   wrapping 4 over Add Color, each in a line of 1 in the disabled text
+   color with corners 4, 6 inside and 6 from the next. A color's remove
+   button (EmberIconButtonHot, App.xaml 798-800) stands at its right, 4
+   over its picker, with an ember line under the pointer
+   (pages/pad-macros.css) and the glyph in the tertiary color. Add Color is a plain Button padded 8,2 at the
+   left. */
+.macro-actions-palette { margin-bottom: 6px; }
+.macro-actions-palette-title { margin-bottom: 4px; font-weight: 600; }
+.macro-actions-note.macro-actions-palette-help { margin-bottom: 4px; }
+.macro-actions-palette-colors { display: flex; flex-wrap: wrap; align-items: flex-start; margin-bottom: 4px; }
+.macro-actions-palette-color {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    margin: 0 6px 6px 0;
+    padding: 6px;
+    border: var(--Hairline) solid var(--TextFillColorDisabledBrush);
+    border-radius: 4px;
+}
+.ui-button.macro-actions-palette-remove { align-self: flex-end; margin-bottom: 4px; }
+.macro-actions-palette-glyph { color: var(--TextFillColorTertiaryBrush); }
+.macro-actions-palette-color > .ui-color-picker { align-self: flex-start; }
+.ui-button.macro-actions-palette-add { align-self: flex-start; padding: 2px 8px; }
 
 /* The other lights' color (14852-14859): a horizontal StackPanel 202 in,
    where the control column starts, and 6 over the hint, its reset beside

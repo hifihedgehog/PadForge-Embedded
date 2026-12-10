@@ -61,6 +61,8 @@
         DreamcastScreen_Mode_Clock: "Clock", // 1608
         DreamcastScreen_Mode_PlayTime: "Play Time", // 1609
         DreamcastScreen_Mode_Picture: "Chosen Picture", // 1610
+        Pad_Lighting_RemoveColor: "Remove this color from the palette", // 2074
+        Pad_Lighting_AddColor: "Add Color", // 2183
         Pad_Lighting_KeyColors_Others: "Other Lights", // 2196
         Pad_Lighting_KeyColors_Others_Off: "Off", // 2200
         Pad_Lighting_KeyColors_Others_Color: "One Color", // 2201
@@ -96,6 +98,16 @@
         Macro_SourceAxis: "Source Axis", // 2676
         Macro_Device: "Device", // 2677
         Macro_Sensitivity: "Sensitivity", // 2693
+        Macro_LightbarHold_Label: "Hold", // 2736
+        Macro_LightbarHold_Reactive: "Reactive (Fade)", // 2737
+        Macro_LightbarHold_Sticky: "Sticky (Hold)", // 2738
+        Macro_LightbarColorSource_Label: "Color", // 2739
+        Macro_LightbarColorSource_Fixed: "Fixed", // 2740
+        Macro_LightbarColorSource_RandomHue: "Random Hue", // 2741
+        Macro_LightbarColorSource_PaletteStep: "Palette Step", // 2742
+        Macro_LightbarFade_Label: "Fade", // 2744
+        Macro_LightbarPalette_Label: "Palette", // 2745
+        Macro_LightbarPalette_Empty: "An empty palette uses the palette on the slot’s Lighting card.", // 2746
         Macro_SetGyroEngaged_Tooltip: "Sets the slot’s gyro engage state from a macro. Toggle flips the current state. On forces gyro engaged. Off forces it disengaged. Independent of the Aim Engage Button under Motion & Touch. The two sources OR-combine, so neither can disable what the other engaged.", // 2766
         Macro_SetGyroEngaged_Mode_Label: "Mode", // 2767
         Macro_SetGyroEngaged_Toggle: "Toggle", // 2768
@@ -120,6 +132,7 @@
         Macro_MouseMoveHint: "Continuously maps the selected axis to mouse movement (or scroll). Use with “Always” trigger, or a button/axis trigger with “While Held” + “Until Release.” For stick-to-mouse, create two actions: one for X axis, one for Y axis.", // 3790
         Macro_InvertAxis: "Invert Axis", // 3791
         MacroAction_SetChromaColor_Hint: "For the duration above, paints this color on the Razer devices assigned to this virtual controller and on every other Razer device of their kinds, or on every Razer device when the Razer Chroma row is assigned. It overrides the lighting any virtual controller sets under Lights & Sound, then hands the lighting back. To hold the color for as long as the trigger is held, use While Held with Until Release. When two macros paint at once, the one lower in the list wins, so put a full-press macro below its soft-press twin. When macros on two virtual controllers paint the same kind of Razer device, the smaller player number wins. Needs Razer Synapse running.", // 4850
+        Macro_TriggerHoldMs_Label: "Hold Time", // 5140
         Macro_PulseWhileLatched: "Pulse While Latched", // 5172
         Macro_PulseWhileLatched_Tooltip: "While latched, pulse the output on and off at the repeat interval instead of holding it solid.", // 5173
         MacroAction_ComboBreak_Tooltip: "The combo pauses here. Press the trigger again to continue. A held trigger must be released first.", // 5188
@@ -137,6 +150,7 @@
         Macro_PressureStart_Tooltip: "Pressure where the ramp begins. Below this, the rate stays at the Slow Interval.", // 5512
         Macro_PressureEnd_Label: "Ramp End", // 5513
         Macro_PressureEnd_Tooltip: "Pressure where the ramp tops out. At and above this, the rate is the full-press Interval.", // 5514
+        ResetLabel_HoldMode: "Hold Mode", // 5806
         KeyboardScreens_Kind_Monochrome: "Monochrome Screen", // 6027
         KeyboardScreens_Kind_Color: "Color Screen", // 6028
         KeyboardScreens_Kind_Arx: "Arx Control", // 6029
@@ -575,6 +589,104 @@
         { text: SW.Pad_Lighting_KeyColors_Others_Off, value: "Off" },
         { text: SW.Pad_Lighting_KeyColors_Others_Color, value: "Color" }
     ];
+
+    // The Lightbar Color part's ComboBoxItems in their order and words,
+    // each Tag the name of a MacroLightbarHoldMode (15152-15153) or a
+    // MacroLightbarColorSource (15162-15164, MacroItem.cs 8008-8033).
+    var LIGHTBAR_HOLDS = [
+        { text: SW.Macro_LightbarHold_Reactive, value: "Reactive" },
+        { text: SW.Macro_LightbarHold_Sticky, value: "Sticky" }
+    ];
+    var LIGHTBAR_SOURCES = [
+        { text: SW.Macro_LightbarColorSource_Fixed, value: "Fixed" },
+        { text: SW.Macro_LightbarColorSource_RandomHue, value: "RandomHue" },
+        { text: SW.Macro_LightbarColorSource_PaletteStep, value: "PaletteStep" }
+    ];
+
+    // A palette color (15202-15220): a Border of 1 in the disabled text
+    // color with corners 4, 6 inside and 6 from the next. In it, the
+    // remove button at the right, 4 over the picker: EmberIconButtonHot
+    // (App.xaml 798-800) with E738 at 12 in the tertiary color, drawn as
+    // pages/pad-sticks.js draws the same button. It runs the step's
+    // RemoveLightbarPaletteColorCommand with the color as its parameter.
+    // Then the color's picker, bound to its R, G and B.
+    function paletteColor(src, a, entry) {
+        var box = h("div", "macro-actions-palette-color");
+        var remove = h("button", "ui-button icon icon-hot macro-actions-palette-remove");
+        remove.type = "button";
+        remove.title = SW.Pad_Lighting_RemoveColor;
+        remove.setAttribute("aria-label", SW.Pad_Lighting_RemoveColor);
+        var glyph = el("i", "macro-actions-palette-glyph", null, remove);
+        glyph.setAttribute("data-ui", "SymbolIcon");
+        glyph.setAttribute("data-symbol", "Subtract24");
+        glyph.setAttribute("data-size", "16");
+        box.appendChild(tag(K.commandButton(src, remove, a, "RemoveLightbarPaletteColorCommand", entry), 15206));
+        box.appendChild(tag(K.colorPicker(src, entry, ["R", "G", "B"]), 15214));
+        return box;
+    }
+
+    // The palette (15187-15226): its title semibold, 4 over its help, the
+    // help 4 over the colors, the colors side by side and wrapping, 4 over
+    // Add Color, a plain Button padded 8,2 at the left that runs
+    // AddLightbarPaletteColorCommand. The whole stands 6 over what
+    // follows. The list arrives whole each time a color comes or goes.
+    // An ItemsControl keeps the container of an
+    // item that stays, so a color that stays keeps its picker, and a color
+    // new to the list gets its own, with its own Source.
+    function lightbarPalette(src, a) {
+        var part = K.stack("macro-actions-palette");
+        showWhile(src, a, "IsLightbarPaletteVisible", part);
+        el("div", "macro-actions-palette-title", SW.Macro_LightbarPalette_Label, part);
+        part.appendChild(note(SW.Macro_LightbarPalette_Empty, "macro-actions-palette-help"));
+        var wrap = el("div", "macro-actions-palette-colors", null, part), held = new Map();
+        function fill() {
+            var next = new Map();
+            K.list(a.LightbarPalette).forEach(function (entry) {
+                if (!entry || typeof entry !== "object" || entry.$id === undefined || next.has(entry.$id)) return;
+                var kept = held.get(entry.$id);
+                if (!kept || kept.entry !== entry) {
+                    var csrc = new K.Source();
+                    kept = { entry: entry, src: csrc, node: paletteColor(csrc, a, entry) };
+                }
+                next.set(entry.$id, kept);
+                wrap.appendChild(kept.node);
+            });
+            held.forEach(function (kept, id) {
+                if (next.get(id) === kept) return;
+                kept.src.close();
+                kept.node.remove();
+            });
+            held = next;
+            // The first drawing is upgraded with the part.
+            if (UI && UI.upgrade && wrap.isConnected) UI.upgrade(wrap);
+        }
+        fill();
+        src.watch(a, "LightbarPalette", function () { src.frame(fill); });
+        src.offs.push(function () { held.forEach(function (kept) { kept.src.close(); }); });
+        var add = h("button", "ui-button macro-actions-palette-add", SW.Pad_Lighting_AddColor);
+        add.type = "button";
+        part.appendChild(tag(K.commandButton(src, add, a, "AddLightbarPaletteColorCommand"), 15223));
+        return part;
+    }
+
+    // A Lightbar Color time (15231-15239 and 15241-15249), shown while the
+    // hold is Reactive: its label, a Slider 220 wide from 0 to 5000 with no
+    // ticks, the box beside it at FieldValueEdit's own margin, written when
+    // it loses the focus, ms and the reset. Both bind an int, which the
+    // Slider's double reaches as WPF's binding converts it (pad-kit.js,
+    // uiSlider).
+    function lightbarTime(src, a, prop, words, slider, box, reset) {
+        var row = line();
+        showWhile(src, a, "IsLightbarReactiveHold", row);
+        row.appendChild(label(words));
+        row.appendChild(tag(K.uiSlider(src, a, prop, {
+            min: 0, max: 5000, int: true, cls: "macro-actions-time-slider", label: words
+        }), slider));
+        row.appendChild(tag(K.valueEdit(src, a, prop, { int: true, label: words }), box));
+        row.appendChild(K.unit(SW.Common_Ms));
+        row.appendChild(settingReset(src, a, prop, words, reset));
+        return row;
+    }
 
     // The step's key picker (MacroItem.cs 4742), or null where the box
     // sent none.
@@ -1349,6 +1461,50 @@
                 step.appendChild(K.unit(SW.Common_Pixels));
                 step.appendChild(settingReset(src, a, "PanStep", SW.Macro_Pan_Step, 15138));
                 part.appendChild(note(SW.MacroAction_PanKeyboardScreen_Hint));
+                return part;
+            }
+        },
+        // StepFieldsLightbar (15146-15251), for the LightbarColor type
+        // (IsLightbarType, MacroItem.cs 3171). Hold: Reactive or Sticky, 140
+        // wide at the least, SelectedValue bound to LightbarHoldMode by each
+        // item's Tag, with its reset named Hold Mode. While the hold is
+        // Reactive (IsLightbarReactiveHold, MacroItem.cs 3553-3555), Color:
+        // the source, 160 wide at the least, bound to LightbarColorSource.
+        // While the hold is Sticky or the source Fixed
+        // (IsLightbarFixedColorVisible, 3569-3572), the color, 4 over its
+        // swatch, the whole 6 over what follows. While the hold is Reactive
+        // and the source Palette Step (IsLightbarPaletteVisible, 5629-5632),
+        // the palette (lightbarPalette). While the hold is Reactive, Hold
+        // Time and Fade (lightbarTime), which the setters hold to 0 through
+        // 5000 (4410-4435). Type and the hold raise all three flags
+        // (3027-3030 and 4378-4381), and the source the two it moves
+        // (4399-4400). A new step holds Reactive, Fixed, white, 0 and 600
+        // (4335-4421), and the resets put back Reactive, Fixed, 0 and 600
+        // (SettingResetCommands.cs 1831-1850). The color has no reset.
+        {
+            flag: "IsLightbarType",
+            members: ["LightbarHoldMode", "IsLightbarReactiveHold", "LightbarColorSource", "IsLightbarFixedColorVisible",
+                "LightbarR", "LightbarG", "LightbarB", "IsLightbarPaletteVisible", "LightbarPalette", "LightbarHoldMs", "LightbarFadeMs"],
+            build: function (src, a) {
+                var part = K.stack();
+                var hold = part.appendChild(line());
+                hold.appendChild(label(SW.Macro_LightbarHold_Label));
+                hold.appendChild(tag(fixedCombo(src, a, "LightbarHoldMode", LIGHTBAR_HOLDS,
+                    { minWidth: 140, label: SW.Macro_LightbarHold_Label }), 15150));
+                hold.appendChild(settingReset(src, a, "LightbarHoldMode", SW.ResetLabel_HoldMode, 15155));
+                var source = part.appendChild(line());
+                showWhile(src, a, "IsLightbarReactiveHold", source);
+                source.appendChild(label(SW.Macro_LightbarColorSource_Label));
+                source.appendChild(tag(fixedCombo(src, a, "LightbarColorSource", LIGHTBAR_SOURCES,
+                    { minWidth: 160, label: SW.Macro_LightbarColorSource_Label }), 15160));
+                source.appendChild(settingReset(src, a, "LightbarColorSource", SW.Macro_LightbarColorSource_Label, 15166));
+                var color = part.appendChild(K.stack("macro-actions-lightbar-color"));
+                showWhile(src, a, "IsLightbarFixedColorVisible", color);
+                color.appendChild(tag(K.colorPicker(src, a, ["LightbarR", "LightbarG", "LightbarB"]), 15171));
+                color.appendChild(swatch(src, a));
+                part.appendChild(lightbarPalette(src, a));
+                part.appendChild(lightbarTime(src, a, "LightbarHoldMs", SW.Macro_TriggerHoldMs_Label, 15233, 15236, 15238));
+                part.appendChild(lightbarTime(src, a, "LightbarFadeMs", SW.Macro_LightbarFade_Label, 15243, 15246, 15248));
                 return part;
             }
         },

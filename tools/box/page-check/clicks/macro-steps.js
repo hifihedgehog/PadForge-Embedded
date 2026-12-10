@@ -200,6 +200,7 @@
                 { prop: "PanStep", pf: 15136, kind: "text", typed: "5000", value: 2048, shows: "2048", reset: 15138, def: 16, defShows: "16" }
             ]
         },
+        { type: "LightbarColor", flag: "IsLightbarType", run: lightbarColor },
         // Mouse Move (StepFieldsMouseMove, 15924-16008). The source axis row
         // shows while the virtual controller is the source and the device
         // rows while the assigned devices are (MacroItem.cs 3581-3585), so
@@ -691,7 +692,9 @@
         var ring = picker.querySelector(".ui-color-ring"), bar = picker.querySelector(".ui-color-bar");
         var swatch = c.swatch ? picker.parentNode.querySelector(".macro-actions-swatch") : null;
         if (!sv || !strip || !ring || !bar || (c.swatch && !swatch)) throw new Error(what + " or its swatch is missing a part");
-        function bytes() { var a = M.byId(action.$id); return c.members.map(function (m) { return a[m]; }); }
+        // A color held elsewhere than on the step names how its bytes read
+        // on the page (page) and on a fresh connection (fresh).
+        function bytes() { return c.page ? c.page() : c.members.map(function (m) { return M.byId(action.$id)[m]; }); }
         function marks() { return [parseFloat(ring.style.left), parseFloat(ring.style.top), parseFloat(bar.style.top)]; }
         async function holds(rgb, mk, how) {
             await B.waitFor(function () { return text(bytes()) === text(rgb); }, 8000, "the bytes to read " + text(rgb) + " on the page after " + how);
@@ -701,7 +704,7 @@
                 var paint = "rgb(" + rgb.join(", ") + ")";
                 await B.waitFor(function () { return getComputedStyle(swatch).backgroundColor === paint; }, 4000, "the swatch to show " + paint + " after " + how);
             }
-            var f = await B.fresh(), got = c.members.map(function (m) { return f.get(action.$id, m); });
+            var f = await B.fresh(), got = c.fresh ? c.fresh(f) : c.members.map(function (m) { return f.get(action.$id, m); });
             if (text(got) !== text(rgb)) throw new Error("a fresh connection reads " + text(got) + " after " + how + ", not " + text(rgb));
         }
         await holds(c.from.rgb, marksAt(c.from.sat, c.from.val, c.from.hue), c.opened);
@@ -1016,6 +1019,192 @@
                 + " the controls show them, and the name box showed again"
         });
         out.notes.push("ProfileShortcut: with the name box hidden, the kit refuses to type in it");
+    }
+
+    // Lightbar Color (PadPage.xaml 15146-15251). A new step holds Reactive,
+    // Fixed, white, 0, 600 and no palette (MacroItem.cs 4335-4421 and
+    // 5558), so the source, the color and both times show, and the palette
+    // does not (3553-3555, 3569-3572 and 5629-5632). The color opens on white, as Set
+    // Chroma Color's does, and goes back to it through the page's model,
+    // since it has no reset (colorSteps). Hold Time's Slider moves to
+    // 1234.5, which reaches the int as 1234 (pages/pad-kit.js, uiSlider),
+    // and its box takes 6000 as the setter's 5000. Fade's Slider moves to
+    // 250, and its box takes -5 as 0 (4410-4435). Palette Step shows the
+    // palette and hides the color. Add Color adds white (5671-5675) twice,
+    // the first color's picker sets it, and that picker stays the same
+    // through the second add and the first's removal, as an ItemsControl
+    // keeps the container of an item that stays. Remove takes out the color
+    // it stands in (5678-5683). After each change, a fresh connection reads
+    // LightbarPaletteCsv (5650-5668) and the colors through the step's
+    // list. Sticky hides the source, the palette and both times and shows
+    // the color, and the kit must refuse their hidden resets. The resets
+    // put back Reactive, Fixed, 0 and 600 (SettingResetCommands.cs
+    // 1831-1850).
+    var LIGHTBAR_HOLD = { prop: "LightbarHoldMode", pf: 15150, kind: "combo", value: "Sticky", reset: 15155, def: "Reactive" };
+    var LIGHTBAR_SOURCE = { prop: "LightbarColorSource", pf: 15160, kind: "combo", value: "PaletteStep", reset: 15166, def: "Fixed" };
+    var LIGHTBAR_HOLD_MS = { prop: "LightbarHoldMs", pf: 15236, kind: "text", typed: "6000", value: 5000, shows: "5000", reset: 15238, def: 0, defShows: "0" };
+    var LIGHTBAR_FADE_MS = { prop: "LightbarFadeMs", pf: 15246, kind: "text", typed: "-5", value: 0, shows: "0", reset: 15248, def: 600, defShows: "600" };
+    // A control of the source row, the color, the palette and each time,
+    // whose showing lightbarColor checks in this order.
+    var LIGHTBAR_PARTS = [15160, 15171, 15223, 15233, 15243];
+    async function lightbarColor() {
+        function hex(rgb) { return rgb.map(function (v) { return (v < 16 ? "0" : "") + v.toString(16).toUpperCase(); }).join(""); }
+        function rgbOf(e) { return e && typeof e === "object" ? [e.R, e.G, e.B] : null; }
+        // The step's colors on a fresh connection, each mention of one read
+        // through the graph.
+        function freshColors(f) {
+            return list(f.obj(action.$id).LightbarPalette).map(function (o) { return rgbOf(o && o.$ref !== undefined ? f.obj(o.$ref) : o); });
+        }
+        function pickers() { return Array.prototype.slice.call(fields.querySelectorAll('[data-pf="15214"]')).filter(shown); }
+        async function partsShow(want, when) {
+            await B.waitFor(function () {
+                return LIGHTBAR_PARTS.every(function (line, i) { return shown(seen(fields, line)) === want[i]; });
+            }, 4000, "the rows of " + LIGHTBAR_PARTS.join(", ") + " to show as " + text(want) + " " + when);
+        }
+        // The palette's colors on the page, as many pickers as colors, and
+        // the colors and LightbarPaletteCsv on a fresh connection.
+        async function paletteHolds(colors, when) {
+            var csv = colors.map(hex).join(",");
+            await B.waitFor(function () {
+                var a = M.byId(action.$id);
+                return a.LightbarPaletteCsv === csv && text(list(a.LightbarPalette).map(rgbOf)) === text(colors);
+            }, 8000, "the palette to read " + text(csv) + " on the page " + when);
+            await B.waitFor(function () { return pickers().length === colors.length; }, 4000, colors.length + " palette pickers to show " + when);
+            var f = await B.fresh();
+            if (f.get(action.$id, "LightbarPaletteCsv") !== csv)
+                throw new Error("a fresh connection reads LightbarPaletteCsv " + text(f.get(action.$id, "LightbarPaletteCsv")) + " " + when + ", not " + text(csv));
+            if (text(freshColors(f)) !== text(colors))
+                throw new Error("a fresh connection reads the palette's colors " + text(freshColors(f)) + " " + when + ", not " + text(colors));
+        }
+        // A button the box must offer the command of, as commandButton
+        // enables it only then (pages/pad-kit.js).
+        function offered(line, what) {
+            var b = pf(fields, line);
+            if (!b || b.disabled) throw new Error(what + " (" + line + ") is disabled, so the box does not offer its command");
+            return b;
+        }
+        // A time (lightbarTime): its Slider moved to a place that reaches
+        // the int as want, then its box typed, then its reset, each read on
+        // a fresh connection with the box and the Slider showing it.
+        async function time(line, row, to, want) {
+            var what = row.prop + "'s slider (" + line + ")";
+            var slider = await B.waitFor(function () { var n = pf(fields, line); return shown(n) && n; }, 4000, what);
+            var box = pf(fields, row.pf);
+            await B.slide(slider, to, what);
+            await waitValue(action, row.prop, want, row.prop);
+            await B.waitFor(function () { return box.value === String(want); }, 4000, "the box (" + row.pf + ") to show " + want + " after " + what + " moved to " + to);
+            await readsBack(action.$id, row.prop, want, " after " + what + " moved to " + to);
+            await drive(row);
+            await B.waitFor(function () { return slider.value === String(row.value); }, 4000, what + " to stand at " + row.value);
+            await readsBack(action.$id, row.prop, row.value, " after " + text(row.typed) + " was typed");
+            await reset(row);
+            await B.waitFor(function () { return slider.value === String(row.def); }, 4000, what + " to stand at " + row.def + " after the reset");
+            await readsBack(action.$id, row.prop, row.def, " after its reset");
+            out.records.push({ line: line, check: row.prop + " " + row.def + " to " + want + " as the slider moved to " + to + ", read on a fresh connection, and the box beside it shows " + want });
+            out.records.push({ line: row.pf, check: row.prop + " " + want + " to " + row.value + " typed as " + text(row.typed) + ", read on a fresh connection, and the box shows it with the slider at it" });
+            out.records.push({ line: row.reset, check: row.prop + " " + row.value + " back to " + row.def + ", read on a fresh connection, and the box and the slider show it" });
+        }
+
+        await B.waitFor(function () { var n = pf(fields, 15150); return n && n.boxCombo && shown(n.boxCombo.box) && n; }, 4000, "the hold (15150)");
+        await partsShow([true, true, false, true, true], "as the step starts");
+        var STARTS = [["LightbarHoldMode", "Reactive"], ["LightbarColorSource", "Fixed"], ["LightbarR", 255], ["LightbarG", 255], ["LightbarB", 255],
+            ["LightbarHoldMs", 0], ["LightbarFadeMs", 600], ["LightbarPaletteCsv", ""]];
+        var start = await B.fresh();
+        STARTS.forEach(function (p) {
+            if (start.get(action.$id, p[0]) !== p[1]) throw new Error("a fresh connection reads " + p[0] + " " + text(start.get(action.$id, p[0])) + " as the step starts, not " + text(p[1]));
+        });
+
+        // The color.
+        var holds = await colorSteps({
+            line: 15171, members: LIGHTBAR, swatch: true, from: WHITE, opened: "the switch to Lightbar Color",
+            drag: [191, 48, 191], strip: [48, 191, 191]
+        });
+        LIGHTBAR.forEach(function (m) { M.set(action, m, 255); });
+        await holds([255, 255, 255], marksAt(0, 1, 60), "white set through the page's model");
+
+        // The times.
+        await time(15233, LIGHTBAR_HOLD_MS, 1234.5, 1234);
+        await time(15243, LIGHTBAR_FADE_MS, 250, 250);
+
+        // Palette Step, then the palette's colors.
+        await drive(LIGHTBAR_SOURCE);
+        await partsShow([true, false, true, true, true], "with Palette Step picked");
+        await readsBack(action.$id, "LightbarColorSource", "PaletteStep", " with Palette Step picked");
+        await paletteHolds([], "with Palette Step picked");
+        B.click(offered(15223, "Add Color"), "Add Color (15223)");
+        await paletteHolds([[255, 255, 255]], "after Add Color");
+        var first = pickers()[0], firstId = list(M.byId(action.$id).LightbarPalette)[0].$id;
+        await colorSteps({
+            line: 15214, members: ["R", "G", "B"], from: WHITE, opened: "Add Color", drag: [191, 48, 191], strip: [48, 191, 191],
+            page: function () { return rgbOf(M.byId(firstId)); },
+            fresh: function (f) { return freshColors(f)[0]; }
+        });
+        await paletteHolds([[48, 191, 191]], "after the first color was set with its picker");
+        B.click(offered(15223, "Add Color"), "Add Color (15223)");
+        await paletteHolds([[48, 191, 191], [255, 255, 255]], "after a second Add Color");
+        if (pickers()[0] !== first) throw new Error("the first color's picker was made again when the second color came");
+        var second = pickers()[1];
+        B.click(offered(15206, "the first color's remove button"), "the first color's remove button (15206)");
+        await paletteHolds([[255, 255, 255]], "after the first color was removed");
+        if (pickers()[0] !== second) throw new Error("the second color's picker was made again when the first color went");
+        B.click(offered(15206, "the remaining color's remove button"), "the remaining color's remove button (15206)");
+        await paletteHolds([], "after the last color was removed");
+
+        // Sticky, then the resets.
+        await drive(LIGHTBAR_HOLD);
+        await partsShow([false, true, false, false, false], "with Sticky picked");
+        var sticky = await readsBack(action.$id, "LightbarHoldMode", "Sticky", " with Sticky picked");
+        if (sticky.get(action.$id, "LightbarColorSource") !== "PaletteStep")
+            throw new Error("a fresh connection reads LightbarColorSource " + text(sticky.get(action.$id, "LightbarColorSource")) + " with Sticky picked, not \"PaletteStep\"");
+        refuses(15166, "with Sticky picked");
+        refuses(15238, "with Sticky picked");
+        refuses(15248, "with Sticky picked");
+        await reset(LIGHTBAR_HOLD);
+        await partsShow([true, false, true, true, true], "after the hold's reset");
+        await readsBack(action.$id, "LightbarHoldMode", "Reactive", " after its reset");
+        await reset(LIGHTBAR_SOURCE);
+        await partsShow([true, true, false, true, true], "after the source's reset");
+        var barred = false;
+        try { B.reachable(pf(fields, 15223), "Add Color (15223)", { noScroll: true }); } catch (e) { barred = true; }
+        if (!barred) throw new Error("the kit would click the hidden Add Color (15223)");
+        var end = await B.fresh();
+        STARTS.forEach(function (p) {
+            if (end.get(action.$id, p[0]) !== p[1]) throw new Error("a fresh connection reads " + p[0] + " " + text(end.get(action.$id, p[0])) + " at the end, not " + text(p[1]));
+        });
+
+        out.records.push({
+            line: 15150, check: "LightbarHoldMode \"Reactive\" to \"Sticky\", read on a fresh connection, and the control shows it."
+                + " The source, the palette and both times hid, and the color showed"
+        });
+        out.records.push({
+            line: 15155, check: "LightbarHoldMode \"Sticky\" back to \"Reactive\", read on a fresh connection, and the control shows it."
+                + " The source, the palette and both times showed again, and the color hid"
+        });
+        out.records.push({
+            line: 15160, check: "LightbarColorSource \"Fixed\" to \"PaletteStep\", read on a fresh connection, and the control shows it."
+                + " The palette showed, and the color hid"
+        });
+        out.records.push({
+            line: 15166, check: "LightbarColorSource \"PaletteStep\" back to \"Fixed\", read on a fresh connection, and the control shows it."
+                + " The palette hid, and the color showed"
+        });
+        out.records.push({
+            line: 15171, check: "LightbarR, LightbarG and LightbarB 255, 255, 255 to 191, 48, 191 by a drag on the square, then to 48, 191, 191 by a press on the hue strip,"
+                + " each read on a fresh connection, the marks where the pointer put them and the swatch in the color"
+        });
+        out.records.push({
+            line: 15223, check: "LightbarPalette from no color to one white color, then to two, LightbarPaletteCsv \"\" to \"FFFFFF\", then \"30BFBF,FFFFFF\""
+                + " once the first was set, each read on a fresh connection with the colors read through the step's list"
+        });
+        out.records.push({
+            line: 15214, check: "the first palette color's R, G and B 255, 255, 255 to 191, 48, 191 by a drag on the square, then to 48, 191, 191 by a press on the hue strip,"
+                + " each read on a fresh connection, then LightbarPaletteCsv \"30BFBF\". The picker stayed the same through the second add and the first color's removal"
+        });
+        out.records.push({
+            line: 15206, check: "LightbarPalette from two colors to one by the first color's remove button, then to none, LightbarPaletteCsv \"30BFBF,FFFFFF\" to \"FFFFFF\","
+                + " then \"\", each read on a fresh connection. The remaining color's picker stayed the same"
+        });
+        out.notes.push("LightbarColor: with Sticky picked, the kit refuses a click on the hidden resets of 15166, 15238 and 15248, and after the source's reset on the hidden Add Color (15223)");
     }
 
     async function pickType(t, catalog) {
