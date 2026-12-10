@@ -169,18 +169,28 @@ public sealed class PageServer
     /// preflight, which carries no access cookie.</summary>
     public const string FileHeader = "X-PadForge-File";
 
-    /// <summary>A file the page posts for an import: its body is the file,
-    /// and the answer is { "token" } for the call that imports it.</summary>
+    /// <summary>The header that marks a post as a paste: text the page read
+    /// from its own computer's clipboard, which PadForge's paste of given
+    /// text reads (PageRoot.Clipboard.cs). Another site cannot send it
+    /// either.</summary>
+    public const string PasteHeader = "X-PadForge-Paste";
+
+    /// <summary>A file the page posts for an import, or a text for a paste:
+    /// its body is the file or the text, and the answer is { "token" } for
+    /// the call that reads it.</summary>
     async Task ReceiveTransfer(HttpListenerRequest req, HttpListenerResponse res)
     {
+        bool paste = !string.IsNullOrEmpty(req.Headers[PasteHeader]);
         string header = req.Headers[FileHeader];
-        if (string.IsNullOrEmpty(header))
+        if (!paste && string.IsNullOrEmpty(header))
         {
             await Text(res, 400, "text/plain", "The file has no name.");
             return;
         }
-        var (token, why) = await Transfers.Receive(Uri.UnescapeDataString(header),
-            PadForge.Views.ProfilesPage.IsImportableFile, req.InputStream, req.ContentLength64, _stop.Token);
+        var (token, why) = paste
+            ? await Transfers.ReceivePaste(req.InputStream, req.ContentLength64, _stop.Token)
+            : await Transfers.Receive(Uri.UnescapeDataString(header),
+                PadForge.Views.ProfilesPage.IsImportableFile, req.InputStream, req.ContentLength64, _stop.Token);
         switch (why)
         {
             case Transfers.Refusal.None:
@@ -190,7 +200,7 @@ public sealed class PageServer
                 await Text(res, 415, "text/plain", "The box imports no file of that kind.");
                 break;
             case Transfers.Refusal.Size:
-                await Text(res, 413, "text/plain", "The file is larger than the box takes.");
+                await Text(res, 413, "text/plain", paste ? "The text is larger than the box takes." : "The file is larger than the box takes.");
                 break;
             case Transfers.Refusal.Full:
                 await Text(res, 507, "text/plain", "The box holds too many files not yet imported.");

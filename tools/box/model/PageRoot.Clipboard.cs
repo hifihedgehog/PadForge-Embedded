@@ -25,18 +25,21 @@ public sealed partial class PageRoot
         // A paste of text the page read from its own computer's clipboard,
         // which the box cannot read: PadForge's paste of given text
         // (PadViewModel.cs 8867 and 6399), the path its program's Paste
-        // takes. arg: { "text": text }. The settings paste runs only when
-        // the pad's Paste could (8857-8861). The box's clipboard keeps what
-        // it held.
+        // takes. Copied settings run past the 64 KB a page's message may
+        // hold, so the page posts the text to /transfer/ with the
+        // X-PadForge-Paste header first (PageServer.cs) and the call names the
+        // answer: arg { "token" }. A token reads once. The settings paste
+        // runs only when the pad's Paste could (8857-8861). The box's
+        // clipboard keeps what it held.
         Add(gw, typeof(PadViewModel), "PasteSettingsText", (o, a, _) =>
         {
             var pad = (PadViewModel)o;
-            if (StringOf(a, "text") is string text && pad.PasteSettingsCommand.CanExecute(null))
+            if (Transfers.TakePaste(StringOf(a, "token")) is string text && pad.PasteSettingsCommand.CanExecute(null))
                 pad.PasteSettingsText(text);
         });
         Add(gw, typeof(PadViewModel), "PasteMacroText", (o, a, _) =>
         {
-            if (StringOf(a, "text") is string text) ((PadViewModel)o).PasteMacroText(text);
+            if (Transfers.TakePaste(StringOf(a, "token")) is string text) ((PadViewModel)o).PasteMacroText(text);
         });
     }
 }
