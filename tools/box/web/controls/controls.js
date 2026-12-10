@@ -329,16 +329,84 @@
         return Number((minus ? "-0." : "0.") + digits + "e" + scale);
     }
 
+    // Math.Round(value, digits), which rounds half to even (Math.cs
+    // 1352-1356): a value whose size is under 1e16 is scaled by the power of
+    // ten from the table, rounded to a whole number and scaled back (35-39
+    // and 1393-1406). Round (1308-1349) adds 2^52 with the value's sign and
+    // takes it away again, which leaves the nearest whole number, ties to
+    // even, as a double's sum rounds.
+    var POW10 = [1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15];
+    function copySign(x, s) { return s < 0 || (s === 0 && 1 / s < 0) ? -Math.abs(x) : Math.abs(x); }
+    function netRound(v, digits) {
+        if (!(Math.abs(v) < 1e16)) return v;
+        var a = v * POW10[digits];
+        if (Math.abs(a) < 4503599627370496) {
+            var t = copySign(4503599627370496, a);
+            a = copySign((a + t) - t, a);
+        }
+        return a / POW10[digits];
+    }
+
+    // double.ToString("G") in the culture f, en-US unless given, which
+    // WPF-UI writes a NumberBox's value with (ValidateNumberFormatter.cs
+    // 17-20). NaN and the infinities are the culture's words
+    // (Number.Formatting.cs 567-591). Another number is written from the
+    // fewest digits that read back as the same double, which toExponential
+    // gives, as "G" takes them with no precision (474-486). The number is
+    // written out in full unless it has more than 17 digits before the
+    // point (633) or more than 3 zeros between the point and its first
+    // digit. Then it is one digit, the rest after the point, and an E with
+    // a sign and at least two digits (FormatGeneral and FormatExponent,
+    // Number.Formatting.Common.cs 933-1008). A negative number, -0 too,
+    // starts with the culture's minus (222-256).
+    function formatDouble(v, f) {
+        f = f || EN_US;
+        if (v !== v) return f.nan;
+        if (v === Infinity) return f.positiveInfinity;
+        if (v === -Infinity) return f.negativeInfinity;
+        var digits = "", scale = 0;
+        if (v !== 0) {
+            var e = Math.abs(v).toExponential(), at = e.indexOf("e");
+            digits = e.slice(0, at).replace(".", "");
+            scale = parseInt(e.slice(at + 1), 10) + 1;
+        }
+        var out = v < 0 || 1 / v < 0 ? f.negativeSign : "";
+        var pos = scale, i = 0, sci = pos > Math.max(digits.length, 17) || pos < -3;
+        if (sci) pos = 1;
+        if (pos > 0) {
+            do {
+                out += i < digits.length ? digits.charAt(i++) : "0";
+            } while (--pos > 0);
+        } else {
+            out += "0";
+        }
+        if (i < digits.length || pos < 0) {
+            out += f.decimalSeparator;
+            for (; pos < 0; pos++) out += "0";
+            out += digits.slice(i);
+        }
+        if (sci) {
+            var x = scale - 1;
+            out += "E" + (x < 0 ? f.negativeSign : f.positiveSign) + (Math.abs(x) < 10 ? "0" : "") + Math.abs(x);
+        }
+        return out;
+    }
+
     // NumberBox (wpfui Controls/NumberBox/NumberBox.xaml 17-24, 128-196):
     // a field with the up and down buttons inline, each 24 square with a 14
-    // chevron, 4 from the edge. The arrow keys step it and Page Up and Page
-    // Down step it ten times. At Enter and when the focus leaves, the text
-    // is read as ValidateInput reads it (NumberBox.cs 465-496): blank text
-    // leaves the box with no value, text that holds no number puts the
-    // value's text back, and a number is held to data-min and data-max,
-    // which are the double's whole range when the page sets none (Minimum
-    // and Maximum, 79-91). The value is rounded to data-decimals, and the
-    // input says "change" when the value changes.
+    // chevron, 4 from the edge. The buttons and the Up and Down keys step
+    // the value by data-step, the SmallChange, 1 unless set, and Page Up and
+    // Page Down by the LargeChange, 10 (NumberBox.cs 62-77, 249-277 and
+    // 340-341). When Enter comes up and when the focus leaves, the text is
+    // read as ValidateInput reads it (465-496): blank text leaves the box
+    // with no value, text that holds no number puts the value's text back,
+    // and a number is held to data-min and data-max, which are the double's
+    // whole range when the page sets none (Minimum and Maximum, 79-91).
+    // Escape coming up puts the value's text back (280-302). The value is
+    // kept as read, and its text is the value rounded to data-decimals
+    // places, the MaxDecimalPlaces, 6 unless set (54-59), and written as
+    // "G" writes it (UpdateTextToValue, 448-458). The input says "change"
+    // when the value changes.
     kinds.NumberBox = function (el) {
         var input = el.querySelector("input");
         if (!input) return;
@@ -346,8 +414,11 @@
         var max = parseFloat(el.getAttribute("data-max"));
         if (isNaN(min)) min = -Number.MAX_VALUE;
         if (isNaN(max)) max = Number.MAX_VALUE;
-        var step = parseFloat(el.getAttribute("data-step")) || 1;
-        var decimals = parseInt(el.getAttribute("data-decimals") || "0", 10);
+        var small = parseFloat(el.getAttribute("data-step")) || 1, large = 10;
+        var decimals = el.hasAttribute("data-decimals") ? parseInt(el.getAttribute("data-decimals"), 10) : 6;
+        // Math.Round takes 0 to 15 places and throws past them (Math.cs 30
+        // and 1395-1398).
+        if (!(decimals >= 0 && decimals <= 15)) throw new RangeError("data-decimals runs from 0 to 15");
         var last = null;
         // NaN is neither over nor under a limit, so it passes, as in
         // ValidateInput (486-494).
@@ -355,9 +426,14 @@
             if (v == null) return null;
             if (v > max) v = max;
             if (v < min) v = min;
-            return parseFloat(v.toFixed(decimals));
+            return v;
         }
-        function shown(v) { return v == null ? "" : v.toFixed(decimals); }
+        function shown(v) { return v == null ? "" : formatDouble(netRound(v, decimals)); }
+        // MoveCaretToTextEnd (499-502).
+        function toEnd() {
+            var n = input.value.length;
+            input.setSelectionRange(n, n);
+        }
         // Equals on two double? values (481), where NaN equals NaN.
         function same(a, b) { return a === b || (a !== a && b !== b); }
         // SetCurrentValue, then OnValueChanged (380-408): a new value
@@ -383,10 +459,15 @@
             if (v === null || same(v, last)) input.value = shown(last);
             else commit(v);
         }
-        // StepValue reads the text first (424-446).
-        function stepBy(n) {
+        // StepValue (424-446): the text is read first, and the step goes
+        // from the value, or from 0 when there is none. A step that would
+        // leave data-min..data-max is not taken. The caret goes to the end
+        // either way.
+        function stepBy(change) {
             validate();
-            commit((last == null ? 0 : last) + n * step);
+            var v = (last == null ? 0 : last) + change;
+            if (v >= min && v <= max) commit(v);
+            toEnd();
         }
         var start = netTrim(input.value);
         last = clamp(start ? parseDouble(start) : null);
@@ -394,7 +475,7 @@
         input.setAttribute("inputmode", decimals ? "decimal" : "numeric");
         input.setAttribute("role", "spinbutton");
         if (!el.querySelector(".ui-spin")) {
-            [["ChevronUp24", 1], ["ChevronDown24", -1]].forEach(function (b) {
+            [["ChevronUp24", small], ["ChevronDown24", -small]].forEach(function (b) {
                 var btn = h("button", "ui-spin");
                 btn.type = "button";
                 btn.tabIndex = -1;
@@ -406,9 +487,22 @@
             });
         }
         input.addEventListener("keydown", function (e) {
-            var n = { ArrowUp: 1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key];
+            var n = { ArrowUp: small, ArrowDown: -small, PageUp: large, PageDown: -large }[e.key];
             if (n) { e.preventDefault(); stepBy(n); }
-            else if (e.key === "Enter") validate();
+        });
+        // OnPreviewKeyUp (280-302): Enter coming up reads the text and puts
+        // the caret at its end, and Escape coming up puts the value's text
+        // back. The box takes both.
+        input.addEventListener("keyup", function (e) {
+            if (e.key === "Enter") {
+                validate();
+                toEnd();
+            } else if (e.key === "Escape") {
+                input.value = shown(last);
+            } else {
+                return;
+            }
+            e.stopPropagation();
         });
         input.addEventListener("blur", validate);
         // The change event the browser raises for typing is replaced by the
@@ -566,6 +660,15 @@
         function usableNear(index, step) {
             var at = usable(index, step);
             return at >= 0 ? at : usable(index, -step);
+        }
+
+        // SelectNext and SelectPrev (ComboBox.cs 1504-1534): the next enabled
+        // option after the pick, or the one before it. With no pick, forward
+        // goes to the first enabled option and back goes nowhere.
+        function stepPick(dir) {
+            var at = select.selectedIndex;
+            if (dir > 0 ? at >= select.options.length - 1 : at <= 0) return;
+            pick(usable(at + dir, dir));
         }
 
         function highlight(index) {
@@ -729,12 +832,21 @@
         }
 
         box.addEventListener("click", function () { if (popup) close(); else open(); });
+        // KeyDownHandler (wpf ComboBox.cs 1309-1502). Up or Down with Alt,
+        // and F4 without it, open a closed list, and close an open one with
+        // its highlighted item picked (KeyboardToggleDropDown, 1807-1838).
         box.addEventListener("keydown", function (e) {
             var k = e.key;
+            var toggles = e.altKey ? k === "ArrowUp" || k === "ArrowDown" : k === "F4";
             if (!popup) {
-                if (k === "Enter" || k === " " || k === "F4" || (e.altKey && k === "ArrowDown")) {
+                if (toggles) {
                     e.preventDefault();
                     open();
+                } else if (k === "Enter" || k === " ") {
+                    // A closed ComboBox takes neither: it has no case for
+                    // Space, and Enter only while the list is open
+                    // (1383-1389). Neither presses the box as a button.
+                    e.preventDefault();
                 } else if (/^(ArrowUp|ArrowDown|ArrowLeft|ArrowRight|PageUp|PageDown|Home|End)$/.test(k)) {
                     // Page Up and Page Down are not a closed ComboBox's
                     // (wpf ComboBox.cs 1467-1481). They go on to the page,
@@ -742,14 +854,13 @@
                     // (ScrollViewer.cs 1007-1010, 1077-1084).
                     if ((k === "PageUp" || k === "PageDown") && !ignoreClosedKeys) return;
                     e.preventDefault();
-                    if (ignoreClosedKeys) return;
-                    var at = select.selectedIndex, last = select.options.length - 1;
-                    var n = { ArrowUp: at - 1, ArrowLeft: at - 1, ArrowDown: at + 1, ArrowRight: at + 1,
-                        Home: 0, End: last }[k];
-                    var step = { ArrowUp: -1, ArrowLeft: -1, End: -1 }[k] || 1;
-                    n = usable(Math.max(0, Math.min(last, n)), step);
-                    if (n >= 0) pick(n);
-                } else if (k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && k !== " ") {
+                    // With Alt held, Left, Right, Home and End pick nothing
+                    // (1391-1465).
+                    if (ignoreClosedKeys || e.altKey) return;
+                    if (k === "Home") pick(usable(0, 1));
+                    else if (k === "End") pick(usable(select.options.length - 1, -1));
+                    else stepPick(k === "ArrowUp" || k === "ArrowLeft" ? -1 : 1);
+                } else if (k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
                     // A letter opens the list at the first match, and Enter
                     // or a click makes the pick.
                     open();
@@ -757,14 +868,14 @@
                 }
                 return;
             }
-            if (k === "Escape" || k === "Tab" || (e.altKey && k === "ArrowUp")) {
-                if (k !== "Tab") e.preventDefault();
-                close();
-            } else if (k === "Enter" || k === " ") {
+            if (toggles || k === "Enter" || k === " ") {
                 e.preventDefault();
                 var index = hi;
                 close();
                 if (!(select.options[index] && select.options[index].disabled)) pick(index);
+            } else if (k === "Escape" || k === "Tab") {
+                if (k !== "Tab") e.preventDefault();
+                close();
             } else if (/^(ArrowDown|ArrowUp|PageDown|PageUp|Home|End)$/.test(k)) {
                 e.preventDefault();
                 var end = items.length - 1, to = -1;
@@ -778,6 +889,20 @@
             }
             else if (k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); seek(k); }
         });
+        // OnMouseWheel (ComboBox.cs 1133-1169, registered at 51 to run for
+        // a handled wheel too): while the box holds the keyboard focus, the
+        // wheel steps a closed box's pick, down to the next option and up
+        // to the one before, and goes no further. Without the focus it goes
+        // on to the page, unless the list is open. PadForge's own handler
+        // for the Polling Rate list steps the same way (PollingRateListKeys.cs
+        // 57-64). A wheel with no up or down in it is left alone.
+        box.addEventListener("wheel", function (e) {
+            if (!e.deltaY) return;
+            if (document.activeElement === box) {
+                if (!popup) stepPick(e.deltaY > 0 ? 1 : -1);
+                e.preventDefault();
+            } else if (popup) e.preventDefault();
+        }, { passive: false });
         box.addEventListener("blur", function () { setTimeout(function () { if (document.activeElement !== box) close(); }, 0); });
 
         var api = { refresh: refresh, open: open, close: close, box: box };
