@@ -52,6 +52,10 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// its card commands (PageRoot.Profiles.cs).</summary>
     partial void ConfigureProfiles(GraphWriter gw);
 
+    /// <summary>Each pad's Copy and Paste and the Macros tab's, and
+    /// PadForge's handlers for them (PageRoot.Clipboard.cs).</summary>
+    partial void ConfigurePads(GraphWriter gw);
+
     /// <summary>What a pad needs once the sidebar lists it: the device facts
     /// its page reads (SelectedDeviceCaps).</summary>
     partial void Wire(PadViewModel pad);
@@ -190,6 +194,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureMacros(gw);
         ConfigureLayers(gw);
         ConfigureProfiles(gw);
+        ConfigurePads(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)

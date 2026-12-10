@@ -3055,5 +3055,113 @@
     },
     "prefix": "",
     "suffix": ""
+  },
+  {
+    "name": "MainWindow.Pads.cs",
+    "source": "PadForge.App/MainWindow.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 1
+      },
+      {
+        "first": 5,
+        "last": 5
+      },
+      {
+        "first": 12,
+        "last": 18
+      },
+      {
+        "first": 21,
+        "last": 22
+      },
+      {
+        "text": "    /// <summary>The steps of PadForge's MainWindow behind each pad's Copy\n    /// and Paste and the Macros tab's Copy and Paste, by MainWindow's own\n    /// lines, for the page's calls (PageRoot.Clipboard.cs). The fields carry\n    /// MainWindow's names and hold the services MainWindowServices made,\n    /// so the lines compile unchanged. The clipboard they read and write\n    /// is the box's own, which sends a copy made in a page's call to that\n    /// page (WpfShims.Drawing.cs).</summary>\n    internal sealed partial class MainWindowPads\n    {\n        private readonly MainViewModel _viewModel;\n        private readonly SettingsService _settingsService;\n        private readonly InputService _inputService;\n\n        internal MainWindowPads(BoxModel.BoxCore core)\n        {\n            _viewModel = core.ViewModel;\n            _settingsService = core.Settings;\n            _inputService = core.Input;\n        }\n\n        /// <summary>MainWindow's subscriptions for each pad's copy and\n        /// paste (MainWindow.xaml.cs 2377-2387), made once.</summary>\n        internal void Subscribe()\n        {"
+      },
+      {
+        "first": 2377,
+        "last": 2382
+      },
+      {
+        "text": "                // 2383: Copy From, which opens CopyFromDialog, is owed."
+      },
+      {
+        "first": 2384,
+        "last": 2385
+      },
+      {
+        "text": "                // 2386: the Macros tab's Copy From, which opens\n                // CopyFromDialog, is owed."
+      },
+      {
+        "first": 2387,
+        "last": 2387
+      },
+      {
+        "text": "        }\n"
+      },
+      {
+        "first": 8236,
+        "last": 8656
+      },
+      {
+        "text": "        // 8657-8671: the names of Copy From's rows, which only Copy From\n        // reads, are owed with it.\n"
+      },
+      {
+        "first": 8673,
+        "last": 8708
+      },
+      {
+        "text": "    }\n}"
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "5": "using System.Windows;",
+      "12": "using PadForge.Common;",
+      "13": "using PadForge.Common.Input;",
+      "14": "using PadForge.Engine;",
+      "15": "using PadForge.Engine.Data;",
+      "16": "using PadForge.Resources.Strings;",
+      "17": "using PadForge.Services;",
+      "18": "using PadForge.ViewModels;",
+      "21": "namespace PadForge",
+      "22": "{",
+      "2377": "// Wire copy/paste/copy-from for each pad.",
+      "2378": "foreach (var pad in _viewModel.Pads)",
+      "2381": "pad.CopySettingsRequested += (s, e) => OnCopySettings(capturedPad);",
+      "2382": "pad.PasteSettingsRequested += (s, e) => OnPasteSettings(capturedPad, e as PasteTextEventArgs);",
+      "2383": "pad.CopyFromRequested += (s, e) => OnCopyFrom(capturedPad);",
+      "2384": "pad.CopyMacroRequested += (s, e) => OnCopyMacro(capturedPad);",
+      "2385": "pad.PasteMacroRequested += (s, e) => OnPasteMacro(capturedPad, e as PasteTextEventArgs);",
+      "2386": "pad.CopyMacroFromRequested += (s, e) => OnCopyMacroFrom(capturedPad);",
+      "2387": "}",
+      "2388": "",
+      "8237": "//  Copy / Paste / Copy From",
+      "8240": "private void OnCopySettings(PadViewModel padVm)",
+      "8340": "PadForge.Common.ShellLaunch.SetClipboardText(ps.ToJson(copyOutputType, copyIsExtended));",
+      "8347": "        }",
+      "8352": "private void OnPasteSettings(PadViewModel padVm, PasteTextEventArgs given = null)",
+      "8356": "string json = given != null ? given.Text : Clipboard.GetText();",
+      "8560": "        }",
+      "8564": "private void OnCopyMacro(PadViewModel padVm)",
+      "8571": "PadForge.Common.ShellLaunch.SetClipboardText(SettingsService.SerializeMacrosToClipboard(new[] { data }));",
+      "8589": "internal static bool DestinationDeclaresLayer(PadForge.ViewModels.PadViewModel padVm, string mask)",
+      "8626": "private void OnPasteMacro(PadViewModel padVm, PasteTextEventArgs given = null)",
+      "8630": "var env = SettingsService.TryParseMacroClipboard(given != null ? given.Text : Clipboard.GetText());",
+      "8655": "        }",
+      "8656": "",
+      "8660": "internal static string CopyFromSlotName(PadViewModel pad)",
+      "8664": "private static string CopyFromDeviceName(Guid device)",
+      "8671": "        }",
+      "8672": "",
+      "8673": "/// <summary>The slot Paste's macro leg.",
+      "8683": "internal static void ApplySlotMacrosFromClipboard(PadViewModel padVm, string json)",
+      "8708": "        }",
+      "8709": "",
+      "8714": "private void OnCopyMacroFrom(PadViewModel padVm)"
+    },
+    "prefix": "",
+    "suffix": ""
   }
 ]
