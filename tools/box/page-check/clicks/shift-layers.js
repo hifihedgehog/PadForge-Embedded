@@ -1,9 +1,11 @@
 // Checks the pad page's shift-layer calls on a box (model/PageRoot.Layers.cs
 // and ShiftDialog.cs). It records no page-check units. It adds a macro on
 // slot 1 and adds a layer through PadForge's Shift Layer window, which the
-// box runs: AddShiftLayer_Click opens it, and the run names the layer, picks
-// Passive, which needs no input, and presses Save. Configure opens the
-// window again on the layer's values, and Cancel closes it. The run puts the
+// box runs: AddShiftLayer_Click opens it, and the run names the layer and
+// presses Save, which asks for an input in Hold. It picks the first input the
+// window lists by its id and presses Save again. Configure opens the window
+// on the layer's values, and Cancel closes it. Configure and Save rename the
+// layer, and Base's window opens, cancels and saves. The run puts the
 // macro on the layer, and deletes the layer through the window's Delete
 // Layer and then ConfirmAndDeleteLayer, as the page's confirm does. The
 // window's values print as booleans and counts. PadForge's delete
@@ -107,11 +109,22 @@
             + ", kind " + w.KindComboSelectedValue + ", Delete Layer shown " + w.DeleteLayerButtonVisible + ", "
             + list(w.InputComboGroups).length + " input groups, body rows " + list(w.BodyPanelRows).length);
         M.set(w, "LayerNameBoxText", LAYER);
-        M.set(w, "ModeComboSelectedValue", "Passive");
+        await B.waitFor(function () { return M.byId(w.$id).LayerNameBoxText === LAYER; }, 5000, "the window's name");
+        M.invoke(M.byId(w.$id), "SaveButton_Click");
+        await B.waitFor(function () { var x = M.byId(w.$id); return x && x.HintTextVisible === true; }, 5000, "Save's hint for a missing input");
+        out.notes.push("Save in Hold with no input keeps the window open with its hint: " + !!M.byId(pad1.$id).ShiftDialog);
+        var pick = null;
+        list(M.byId(w.$id).InputComboGroups).some(function (g) {
+            var items = list((g && g.$id !== undefined && M.byId(g.$id) || g || {}).Items);
+            if (items.length) { pick = items[0]; return true; }
+            return false;
+        });
+        if (!pick) throw new Error("the input picker lists no input");
+        M.set(M.byId(w.$id), "InputComboSelectedItem", pick);
         await B.waitFor(function () {
             var x = M.byId(w.$id);
-            return x.LayerNameBoxText === LAYER && x.ModeComboSelectedValue === "Passive" && x.InputRowVisible === false;
-        }, 5000, "the window's name and Passive");
+            return x.InputPlaceholderVisible === false && sameObj(x.InputComboSelectedItem, pick);
+        }, 5000, "the picked input");
         M.invoke(M.byId(w.$id), "SaveButton_Click");
         await windowClosed("Save to close the window");
         await B.waitFor(function () {
@@ -121,7 +134,7 @@
         layerAdded = true;
         mask = M.byId(pad1.$id).ActiveLayerMask;
         var f1 = await B.fresh();
-        out.notes.push("the window's Save: slot 1 at layer " + mask + " with "
+        out.notes.push("the window's Save in Hold with the input: slot 1 at layer " + mask + " with "
             + list(M.byId(pad1.$id).LayerTabs).length + " layer tabs, and a fresh connection reads "
             + f1.get(pad1.$id, "ActiveLayerMask") + " with " + list(f1.get(pad1.$id, "LayerTabs")).length);
         noteFlags(f1, "after the layer was added");
@@ -130,11 +143,39 @@
         var cw = await shiftWindow("the window for the layer");
         out.notes.push("Configure opens the window: the layer's name " + (cw.LayerNameBoxText === LAYER) + ", mode " + cw.ModeComboSelectedValue
             + ", Delete Layer shown " + cw.DeleteLayerButtonVisible);
-        if (cw.LayerNameBoxText !== LAYER || cw.ModeComboSelectedValue !== "Passive" || cw.DeleteLayerButtonVisible !== true)
+        out.notes.push("Configure's window shows the layer's input: " + (cw.InputPlaceholderVisible === false));
+        if (cw.LayerNameBoxText !== LAYER || cw.ModeComboSelectedValue !== "Hold" || cw.DeleteLayerButtonVisible !== true
+            || cw.InputPlaceholderVisible !== false)
             throw new Error("Configure's window does not show the layer");
         M.invoke(cw, "Cancel");
         await windowClosed("Cancel to close the window");
         if (list(M.byId(pad1.$id).LayerTabs).length !== tabs0 + 1) throw new Error("Cancel changed the layer tabs");
+
+        B.step("rename");
+        M.invoke(M.byId(pad1.$id), "ShiftLayer_Configure_Click", { mask: mask });
+        var rw = await shiftWindow("the window for the rename");
+        M.set(rw, "LayerNameBoxText", LAYER + "2");
+        await B.waitFor(function () { return M.byId(rw.$id).LayerNameBoxText === LAYER + "2"; }, 5000, "the new name");
+        M.invoke(M.byId(rw.$id), "SaveButton_Click");
+        await windowClosed("Save to close the renamed window");
+        var fr = await B.fresh();
+        var tabsText = JSON.stringify(list(fr.get(pad1.$id, "LayerTabs")).map(function (t) { return (t && fr.obj(t.$id)) || t; }));
+        out.notes.push("after the rename a fresh connection's tabs carry the new name: " + (tabsText.indexOf(LAYER + "2") >= 0)
+            + ", and the slot stays at the layer: " + (fr.get(pad1.$id, "ActiveLayerMask") === mask));
+        if (tabsText.indexOf(LAYER + "2") < 0) throw new Error("the rename did not reach the tabs");
+
+        B.step("base");
+        M.invoke(M.byId(pad1.$id), "ShiftLayer_Configure_Click", { mask: "Base" });
+        var bw = await shiftWindow("Base's window");
+        out.notes.push("Base's window: inputs hidden " + (bw.InputRowVisible === false) + ", More hidden " + (bw.ShiftMoreVisible === false)
+            + ", the flyout row in the body " + (list(bw.BodyPanelRows).indexOf("FlyoutRow") >= 0));
+        M.invoke(bw, "Cancel");
+        await windowClosed("Cancel to close Base's window");
+        M.invoke(M.byId(pad1.$id), "ShiftLayer_Configure_Click", { mask: "Base" });
+        var bw2 = await shiftWindow("Base's window again");
+        M.invoke(bw2, "SaveButton_Click");
+        await windowClosed("Save to close Base's window");
+        out.notes.push("Base's Save closed the window, and slot 1 stays at layer " + M.byId(pad1.$id).ActiveLayerMask);
         var first = list(M.byId(pad1.$id).Mappings)[0], firstNow = first ? (f1.obj(first.$id) || {}) : {};
         out.notes.push("with layer " + mask + " shown, the first grid row, " + firstNow.TargetSettingName
             + ", reads NoInherit " + firstNow.NoInherit);
