@@ -227,6 +227,10 @@
         },
         { type: "SwitchLayer", flag: "IsSwitchLayerType", run: switchLayer },
         { type: "GuideLedBrightness", flag: "IsGuideLedBrightnessType", run: guideLed },
+        { type: "Rumble", flag: "IsAnyRumbleSetType", run: rumble },
+        { type: "RumbleTrigger", flag: "IsAnyRumbleSetType", run: rumbleTrigger },
+        { type: "RumbleStop", flag: "IsAnyRumbleStopType", note: true },
+        { type: "RumbleTriggerStop", flag: "IsAnyRumbleStopType", note: true },
         // Mouse Move (StepFieldsMouseMove, 15924-16008). The source axis row
         // shows while the virtual controller is the source and the device
         // rows while the assigned devices are (MacroItem.cs 3581-3585), so
@@ -769,8 +773,8 @@
         if (got !== want) throw new Error("a fresh connection reads " + prop + " " + text(got) + after + ", not " + text(want));
         return f;
     }
-    // A Slider and its box over one int, a Lightbar Color time
-    // (lightbarTime) or the Guide LED step's brightness
+    // A Slider and its box over one int, a Lightbar Color or Rumble row
+    // (wideRow) or the Guide LED step's brightness
     // (pages/pad-macro-actions.js): the Slider (line) moved to a place that
     // reaches the int as want, then the box (row.pf) typed, then the reset,
     // each read on a fresh connection with the box and the Slider showing
@@ -1429,6 +1433,61 @@
         await sliderRow(15397, GUIDE_LED, 42.5, 42);
     }
 
+    // Rumble (StepFieldsAnyRumbleSet, 15408-15463), laid out as Lightbar
+    // Color is. From what a new step holds, Reactive, 100, 100, 100 and 200
+    // (MacroItem.cs 4443-4519), each motor and time goes through sliderRow.
+    // The left motor's Slider goes to 42.5, which reaches 42, and -5 typed
+    // is held to 0. The right motor's goes to 57.5, which reaches 58, and
+    // 33 is typed. Hold Time's goes to 1234.5, which reaches 1234, and 6000
+    // typed is held to 5000. Fade's goes to 250, and -5 typed is held to 0.
+    // Then Sticky hides both times, the kit must refuse their hidden
+    // resets, and the hold's reset shows them again (IsRumbleReactiveHold,
+    // 3459-3461). The resets put back the values above
+    // (SettingResetCommands.cs 1921-1925 and 1982-2001).
+    var RUMBLE_LEFT = { prop: "RumbleStrengthLeft", pf: 15425, kind: "text", typed: "-5", value: 0, shows: "0", reset: 15427, def: 100, defShows: "100" };
+    var RUMBLE_RIGHT = { prop: "RumbleStrengthRight", pf: 15435, kind: "text", typed: "33", value: 33, shows: "33", reset: 15437, def: 100, defShows: "100" };
+    var RUMBLE_HOLD_MS = { prop: "RumbleHoldMs", pf: 15448, kind: "text", typed: "6000", value: 5000, shows: "5000", reset: 15450, def: 100, defShows: "100" };
+    var RUMBLE_FADE_MS = { prop: "RumbleFadeMs", pf: 15458, kind: "text", typed: "-5", value: 0, shows: "0", reset: 15460, def: 200, defShows: "200" };
+    var RUMBLE_HOLD = { prop: "RumbleHoldMode", pf: 15412, kind: "combo", value: "Sticky", reset: 15417, def: "Reactive" };
+    var RUMBLE_STARTS = [["RumbleHoldMode", "Reactive"], ["RumbleStrengthLeft", 100], ["RumbleStrengthRight", 100], ["RumbleHoldMs", 100], ["RumbleFadeMs", 200]];
+    async function rumbleStarts() {
+        await B.waitFor(function () { var n = pf(fields, 15412); return n && n.boxCombo && shown(n.boxCombo.box) && n; }, 4000, "the hold (15412)");
+        var start = await B.fresh();
+        RUMBLE_STARTS.forEach(function (p) {
+            if (start.get(action.$id, p[0]) !== p[1]) throw new Error("a fresh connection reads " + p[0] + " " + text(start.get(action.$id, p[0])) + " as the step starts, not " + text(p[1]));
+        });
+    }
+    async function rumble() {
+        await rumbleStarts();
+        await sliderRow(15422, RUMBLE_LEFT, 42.5, 42);
+        await sliderRow(15432, RUMBLE_RIGHT, 57.5, 58);
+        await sliderRow(15445, RUMBLE_HOLD_MS, 1234.5, 1234);
+        await sliderRow(15455, RUMBLE_FADE_MS, 250, 250);
+        function timesShow(want) { return [15445, 15455].every(function (line) { return shown(pf(fields, line)) === want; }); }
+        if (!timesShow(true)) throw new Error("Hold Time and Fade (15445 and 15455) do not show while the hold is Reactive");
+        await drive(RUMBLE_HOLD);
+        await B.waitFor(function () { return timesShow(false); }, 4000, "Hold Time and Fade to hide with Sticky");
+        await readsBack(action.$id, "RumbleHoldMode", "Sticky", " after Sticky was picked");
+        refuses(15450, "with Sticky picked");
+        refuses(15460, "with Sticky picked");
+        await reset(RUMBLE_HOLD);
+        await B.waitFor(function () { return timesShow(true); }, 4000, "Hold Time and Fade to show again after the hold's reset");
+        await readsBack(action.$id, "RumbleHoldMode", "Reactive", " after its reset");
+        out.records.push({ line: 15412, check: "RumbleHoldMode \"Reactive\" to \"Sticky\", read on a fresh connection, the control shows it, and Hold Time and Fade hid" });
+        out.records.push({ line: 15417, check: "RumbleHoldMode \"Sticky\" back to \"Reactive\", read on a fresh connection, the control shows it, and Hold Time and Fade showed again" });
+        out.notes.push("Rumble: with Sticky picked, the kit refuses a click on the hidden resets of 15450 and 15460");
+    }
+    // RumbleTrigger shares the Rumble part (IsAnyRumbleSetType, MacroItem.cs
+    // 3213): the hold and all four rows show, each at what a new step
+    // holds, read on a fresh connection. It writes nothing, since the
+    // Rumble run records the same lines.
+    async function rumbleTrigger() {
+        await rumbleStarts();
+        var rows = [15422, 15432, 15445, 15455].filter(function (line) { return !shown(pf(fields, line)); });
+        if (rows.length) throw new Error("the Rumble part's rows of " + rows.join(" and ") + " do not show for RumbleTrigger");
+        out.notes.push("RumbleTrigger: the Rumble part shows for it, its hold and four rows at what a new step holds, read on a fresh connection");
+    }
+
     async function pickType(t, catalog) {
         var choice = list(catalog.Choices).filter(function (c) { return c && c.Type === t.type; })[0];
         if (!choice) throw new Error("the catalog has no " + t.type);
@@ -1498,7 +1557,10 @@
             if (t.note) {
                 // A note of the box's words: the catalog's tooltip for the
                 // type, which the part's TextBlock shows (PadPage.xaml
-                // 14384-14386, 14394-14396 and 14404-14406).
+                // 14384-14386, 14394-14396, 14404-14406 and 15255-15257).
+                // The two rumble stops' TextBlock shows RumbleStopEditorBody
+                // (15469-15471), the same words (MacroItem.cs 3221-3223,
+                // MacroTypeCatalog.cs 141 and 143).
                 await B.waitFor(function () {
                     return Array.prototype.some.call(fields.querySelectorAll(".macro-actions-note"), function (n) {
                         return shown(n) && n.textContent === choice.Tooltip;

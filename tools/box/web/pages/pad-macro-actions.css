@@ -211,10 +211,11 @@
 .macro-actions-key-colors > .ui-color-picker { align-self: flex-start; margin-bottom: 4px; }
 .macro-actions-swatch.macro-actions-key-swatch { margin-bottom: 8px; }
 
-/* Time's Slider (14832-14835), and Lightbar Color's Hold Time and Fade
-   (15233 and 15243): 220 wide, the box after it at FieldValueEdit's own
-   10 (pages/pad-kit.css). */
-.macros-section .ui-slider.macro-actions-time-slider { flex: none; width: 220px; }
+/* Time's Slider (14832-14835), Lightbar Color's Hold Time and Fade (15233
+   and 15243), and Rumble's motors and times (15422, 15432, 15445 and
+   15455): 220 wide, the box after it at FieldValueEdit's own 10
+   (pages/pad-kit.css). */
+.macros-section .ui-slider.macro-actions-wide-slider { flex: none; width: 220px; }
 
 /* Lightbar Color's palette (15187-15226): 6 over what follows, its title
    semibold 4 over its help, the help 4 over the colors, the colors

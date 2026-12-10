@@ -151,6 +151,12 @@
         Macro_CursorClampInsetX_Label: "Inset X", // 2800
         Macro_CursorClampInsetY_Label: "Inset Y", // 2801
         Macro_CursorWrite_Caveat: "While this is active, PadForge writes the cursor position every frame. Games that move the cursor themselves can interfere.", // 2802
+        Macro_RumbleHold_Label: "Hold", // 2803
+        Macro_RumbleHold_Reactive: "Reactive (Fade)", // 2804
+        Macro_RumbleHold_Sticky: "Sticky (Hold)", // 2805
+        Macro_RumbleStrengthLeft_Label: "Left Motor", // 2806
+        Macro_RumbleStrengthRight_Label: "Right Motor", // 2807
+        Macro_RumbleFadeMs_Label: "Fade", // 2808
         Macro_MouseMoveHint: "Continuously maps the selected axis to mouse movement (or scroll). Use with “Always” trigger, or a button/axis trigger with “While Held” + “Until Release.” For stick-to-mouse, create two actions: one for X axis, one for Y axis.", // 3790
         Macro_InvertAxis: "Invert Axis", // 3791
         Pad_Pointer_Mode_Mouse: "Mouse", // 4309
@@ -322,6 +328,15 @@
     // (FontSize 12, TextWrapping Wrap, TextFillColorSecondaryBrush).
     function note(words, cls) {
         return h("div", "macro-actions-note" + (cls ? " " + cls : ""), words);
+    }
+
+    // A note of a member's words, as a TextBlock whose Text is bound to it.
+    function boundNote(src, obj, member, cls) {
+        var node = note("", cls);
+        function named(v) { node.textContent = v == null ? "" : String(v); }
+        named(obj[member]);
+        src.watch(obj, member, named);
+        return node;
     }
 
     // BoolToVisibilityConverter: shown while the member is true. A member
@@ -637,6 +652,13 @@
         { text: SW.Macro_LightbarColorSource_RandomHue, value: "RandomHue" },
         { text: SW.Macro_LightbarColorSource_PaletteStep, value: "PaletteStep" }
     ];
+    // The Rumble part's ComboBoxItems in their order and words, each Tag
+    // the name of a MacroRumbleHoldMode (15414-15415, MacroItem.cs
+    // 7996-8005).
+    var RUMBLE_HOLDS = [
+        { text: SW.Macro_RumbleHold_Reactive, value: "Reactive" },
+        { text: SW.Macro_RumbleHold_Sticky, value: "Sticky" }
+    ];
 
     // The Lightbar Mode Set part's ComboBoxItems in their order and words,
     // each Tag the name of a LightbarMode (PadPage.xaml 15267-15284,
@@ -738,22 +760,25 @@
         return part;
     }
 
-    // A Lightbar Color time (15231-15239 and 15241-15249), shown while the
-    // hold is Reactive: its label, a Slider 220 wide from 0 to 5000 with no
-    // ticks, the box beside it at FieldValueEdit's own margin, written when
-    // it loses the focus, ms and the reset. Both bind an int, which the
-    // Slider's double reaches as WPF's binding converts it (pad-kit.js,
-    // uiSlider).
-    function lightbarTime(src, a, prop, words, slider, box, reset) {
+    // A row of a Slider 220 wide from 0 to o.max with no ticks, the box
+    // beside it at FieldValueEdit's own margin, written when it loses the
+    // focus, its unit and its reset: Lightbar Color's times (15231-15249)
+    // and Rumble's motors and times (15420-15461). Both bind an int, which
+    // the Slider's double reaches as WPF's binding converts it (pad-kit.js,
+    // uiSlider), and both read as the row's words, which its label and its
+    // reset's SettingLabel carry alike (Common/AccessibleNames.cs 640-688).
+    // o: { prop, words, max, unit, slider, box, reset, and flag, the member
+    // the row shows while where the markup binds its Visibility }.
+    function wideRow(src, a, o) {
         var row = line();
-        showWhile(src, a, "IsLightbarReactiveHold", row);
-        row.appendChild(label(words));
-        row.appendChild(tag(K.uiSlider(src, a, prop, {
-            min: 0, max: 5000, int: true, cls: "macro-actions-time-slider", label: words
-        }), slider));
-        row.appendChild(tag(K.valueEdit(src, a, prop, { int: true, label: words }), box));
-        row.appendChild(K.unit(SW.Common_Ms));
-        row.appendChild(settingReset(src, a, prop, words, reset));
+        if (o.flag) showWhile(src, a, o.flag, row);
+        row.appendChild(label(o.words));
+        row.appendChild(tag(K.uiSlider(src, a, o.prop, {
+            min: 0, max: o.max, int: true, cls: "macro-actions-wide-slider", label: o.words
+        }), o.slider));
+        row.appendChild(tag(K.valueEdit(src, a, o.prop, { int: true, label: o.words }), o.box));
+        row.appendChild(K.unit(o.unit));
+        row.appendChild(settingReset(src, a, o.prop, o.words, o.reset));
         return row;
     }
 
@@ -1321,7 +1346,7 @@
                 time.appendChild(label(SW.MacroAction_KeyColors_Duration));
                 var scale = logScale(600000);
                 var slider = time.appendChild(tag(K.uiSlider(src, a, "KeyColorMs", {
-                    min: 0, max: 100, cls: "macro-actions-time-slider", label: SW.MacroAction_KeyColors_Duration,
+                    min: 0, max: 100, cls: "macro-actions-wide-slider", label: SW.MacroAction_KeyColors_Duration,
                     convert: scale.convert, convertBack: scale.convertBack
                 }), 14832));
                 slider.setAttribute("data-small-change", "1");
@@ -1566,7 +1591,8 @@
         // StepFieldsLightbar (15146-15251), for the LightbarColor type
         // (IsLightbarType, MacroItem.cs 3171). Hold: Reactive or Sticky, 140
         // wide at the least, SelectedValue bound to LightbarHoldMode by each
-        // item's Tag, with its reset named Hold Mode. While the hold is
+        // item's Tag, with its reset named Hold Mode, which names the
+        // picker too (Common/AccessibleNames.cs 671-677). While the hold is
         // Reactive (IsLightbarReactiveHold, MacroItem.cs 3553-3555), Color:
         // the source, 160 wide at the least, bound to LightbarColorSource.
         // While the hold is Sticky or the source Fixed
@@ -1574,7 +1600,7 @@
         // swatch, the whole 6 over what follows. While the hold is Reactive
         // and the source Palette Step (IsLightbarPaletteVisible, 5629-5632),
         // the palette (lightbarPalette). While the hold is Reactive, Hold
-        // Time and Fade (lightbarTime), which the setters hold to 0 through
+        // Time and Fade (wideRow), which the setters hold to 0 through
         // 5000 (4410-4435). Type and the hold raise all three flags
         // (3027-3030 and 4378-4381), and the source the two it moves
         // (4399-4400). A new step holds Reactive, Fixed, white, 0 and 600
@@ -1589,7 +1615,7 @@
                 var hold = part.appendChild(line());
                 hold.appendChild(label(SW.Macro_LightbarHold_Label));
                 hold.appendChild(tag(fixedCombo(src, a, "LightbarHoldMode", LIGHTBAR_HOLDS,
-                    { minWidth: 140, label: SW.Macro_LightbarHold_Label }), 15150));
+                    { minWidth: 140, label: SW.ResetLabel_HoldMode }), 15150));
                 hold.appendChild(settingReset(src, a, "LightbarHoldMode", SW.ResetLabel_HoldMode, 15155));
                 var source = part.appendChild(line());
                 showWhile(src, a, "IsLightbarReactiveHold", source);
@@ -1602,8 +1628,14 @@
                 color.appendChild(tag(K.colorPicker(src, a, ["LightbarR", "LightbarG", "LightbarB"]), 15171));
                 color.appendChild(swatch(src, a));
                 part.appendChild(lightbarPalette(src, a));
-                part.appendChild(lightbarTime(src, a, "LightbarHoldMs", SW.Macro_TriggerHoldMs_Label, 15233, 15236, 15238));
-                part.appendChild(lightbarTime(src, a, "LightbarFadeMs", SW.Macro_LightbarFade_Label, 15243, 15246, 15248));
+                part.appendChild(wideRow(src, a, {
+                    flag: "IsLightbarReactiveHold", prop: "LightbarHoldMs", words: SW.Macro_TriggerHoldMs_Label, max: 5000, unit: SW.Common_Ms,
+                    slider: 15233, box: 15236, reset: 15238
+                }));
+                part.appendChild(wideRow(src, a, {
+                    flag: "IsLightbarReactiveHold", prop: "LightbarFadeMs", words: SW.Macro_LightbarFade_Label, max: 5000, unit: SW.Common_Ms,
+                    slider: 15243, box: 15246, reset: 15248
+                }));
                 return part;
             }
         },
@@ -1742,6 +1774,56 @@
                 row.appendChild(settingReset(src, a, "GuideLedPercent", SW.Macro_GuideLedBrightnessName, 15401));
                 return part;
             }
+        },
+        // StepFieldsAnyRumbleSet (15408-15463), for the Rumble and
+        // RumbleTrigger types (IsAnyRumbleSetType, MacroItem.cs 3213), laid
+        // out as the Lightbar Color part is. Hold: Reactive or Sticky, 140
+        // wide at the least, SelectedValue bound to RumbleHoldMode by each
+        // item's Tag, with its reset named Hold Mode, which names the
+        // picker too. Then Left Motor and Right Motor, each 0 to 100 with %,
+        // and while the hold is Reactive (IsRumbleReactiveHold, 3459-3461),
+        // Hold Time and Fade, each 0 to 5000 with ms (wideRow). The setters
+        // hold the motors to 0 through 100 and the times to 0 through 5000
+        // (4464-4519). Type and the hold raise the flag (3078 and 4453). A
+        // new step holds Reactive, 100, 100, 100 and 200, and the resets
+        // put them back (SettingResetCommands.cs 1921-1925 and 1982-2001).
+        {
+            flag: "IsAnyRumbleSetType",
+            members: ["RumbleHoldMode", "IsRumbleReactiveHold", "RumbleStrengthLeft", "RumbleStrengthRight", "RumbleHoldMs", "RumbleFadeMs"],
+            build: function (src, a) {
+                var part = K.stack();
+                var hold = part.appendChild(line());
+                hold.appendChild(label(SW.Macro_RumbleHold_Label));
+                hold.appendChild(tag(fixedCombo(src, a, "RumbleHoldMode", RUMBLE_HOLDS,
+                    { minWidth: 140, label: SW.ResetLabel_HoldMode }), 15412));
+                hold.appendChild(settingReset(src, a, "RumbleHoldMode", SW.ResetLabel_HoldMode, 15417));
+                part.appendChild(wideRow(src, a, {
+                    prop: "RumbleStrengthLeft", words: SW.Macro_RumbleStrengthLeft_Label, max: 100, unit: "%",
+                    slider: 15422, box: 15425, reset: 15427
+                }));
+                part.appendChild(wideRow(src, a, {
+                    prop: "RumbleStrengthRight", words: SW.Macro_RumbleStrengthRight_Label, max: 100, unit: "%",
+                    slider: 15432, box: 15435, reset: 15437
+                }));
+                part.appendChild(wideRow(src, a, {
+                    flag: "IsRumbleReactiveHold", prop: "RumbleHoldMs", words: SW.Macro_TriggerHoldMs_Label, max: 5000, unit: SW.Common_Ms,
+                    slider: 15445, box: 15448, reset: 15450
+                }));
+                part.appendChild(wideRow(src, a, {
+                    flag: "IsRumbleReactiveHold", prop: "RumbleFadeMs", words: SW.Macro_RumbleFadeMs_Label, max: 5000, unit: SW.Common_Ms,
+                    slider: 15455, box: 15458, reset: 15460
+                }));
+                return part;
+            }
+        },
+        // StepFieldsAnyRumbleStop (15467-15473), for the RumbleStop and
+        // RumbleTriggerStop types (IsAnyRumbleStopType, MacroItem.cs 3217):
+        // a note of RumbleStopEditorBody, what stopping does, which Type
+        // raises (3221-3223 and 3037).
+        {
+            flag: "IsAnyRumbleStopType",
+            members: ["RumbleStopEditorBody"],
+            build: function (src, a) { return boundNote(src, a, "RumbleStopEditorBody"); }
         },
         // StepFieldsMouseMove (15924-16008), 6 under it, for the MouseMove
         // and MouseScroll types (IsMouseMoveType, MacroItem.cs 3163): Axis
