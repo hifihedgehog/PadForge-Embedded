@@ -317,6 +317,8 @@ public sealed class Connection : IDisposable
     public void Receive(string json)
     {
         if (_closed) return;
+        var outer = t_current;
+        t_current = this;
         try
         {
             using var doc = JsonDocument.Parse(json);
@@ -331,7 +333,30 @@ public sealed class Connection : IDisposable
         }
         catch (JsonException e) { _log("message is not JSON: " + e.Message); }
         catch (Exception e) { _log($"message not applied: {Inner(e).GetType().Name}: {Inner(e).Message}"); }
+        finally { t_current = outer; }
         Flush();
+    }
+
+    [ThreadStatic] static Connection t_current;
+
+    /// <summary>The connection whose message is being applied on this
+    /// thread, or null: the page a call answers.</summary>
+    public static Connection Current => t_current;
+
+    /// <summary>Sends this page alone a message of the box's own, such as
+    /// a file it asked for.</summary>
+    public void Tell(string op, Action<Utf8JsonWriter> write)
+    {
+        if (_closed) return;
+        var ms = new MemoryStream();
+        using (var w = new Utf8JsonWriter(ms))
+        {
+            w.WriteStartObject();
+            w.WriteString("op", op);
+            write(w);
+            w.WriteEndObject();
+        }
+        _send(System.Text.Encoding.UTF8.GetString(ms.GetBuffer(), 0, (int)ms.Length));
     }
 
     /// <summary>{ op: "set", id, prop, value }: writes the member through its

@@ -2586,13 +2586,6 @@
       },
       {
         "first": 549,
-        "last": 551
-      },
-      {
-        "text": "            // 552: Export, which writes a file through a file dialog, is\n            // owed."
-      },
-      {
-        "first": 553,
         "last": 556
       },
       {
@@ -2671,6 +2664,13 @@
       {
         "first": 7150,
         "last": 7155
+      },
+      {
+        "text": "\n        // Export's SaveFileDialog answers Save only inside the page's\n        // ExportProfile call, with a file the box hands that page\n        // (Transfers.cs)."
+      },
+      {
+        "first": 7159,
+        "last": 7230
       },
       {
         "text": ""
@@ -2784,6 +2784,12 @@
       "7149": "if (!confirmed) return;",
       "7150": "var stored = _inputService.SaveCurrentSetupInto(selected.Id);",
       "7155": "}",
+      "7159": "private void OnExportProfile(object sender, EventArgs e)",
+      "7191": "var dlg = new Microsoft.Win32.SaveFileDialog",
+      "7194": "FileName = exportName + PadForge.Common.ProfileTransfer.FileExtension,",
+      "7197": "if (dlg.ShowDialog() != true) return;",
+      "7217": "PadForge.Common.ProfileTransfer.Export(profile, dlg.FileName);",
+      "7230": "}",
       "7329": "private void OnClearWorkshopCache(object sender, EventArgs e)",
       "7333": "new PadForge.SteamWorkshop.Cache.SteamWorkshopCache().Clear();",
       "7340": "}",

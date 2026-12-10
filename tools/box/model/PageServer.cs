@@ -136,6 +136,11 @@ public sealed class PageServer
                     await SendFile(res, Path.Combine(_o.Web, "index.html"));
                     return;
             }
+            if (path.StartsWith(TransferPath, StringComparison.Ordinal))
+            {
+                await SendTransfer(res, path[TransferPath.Length..]);
+                return;
+            }
             string file = Map(path);
             if (file == null) await Text(res, 404, "text/plain", "Not found.");
             else await SendFile(res, file);
@@ -145,6 +150,36 @@ public sealed class PageServer
             _log($"request {req.Url?.AbsolutePath} failed: {e.Message}");
             try { res.StatusCode = 500; res.Close(); } catch (Exception) { }
         }
+    }
+
+    /// <summary>Where a page fetches a file the box handed it, once, by
+    /// its token (Transfers.cs).</summary>
+    public const string TransferPath = "/transfer/";
+
+    async Task SendTransfer(HttpListenerResponse res, string token)
+    {
+        if (!Transfers.Take(token, out string file, out string name))
+        {
+            await Text(res, 404, "text/plain", "Not found.");
+            return;
+        }
+        try
+        {
+            var ascii = new StringBuilder(name.Length);
+            foreach (char c in name) ascii.Append(c >= ' ' && c < (char)0x7F && c != '"' && c != '\\' ? c : '_');
+            res.StatusCode = 200;
+            res.ContentType = "application/octet-stream";
+            res.Headers["Content-Disposition"] = $"attachment; filename=\"{ascii}\"; filename*=UTF-8''{Uri.EscapeDataString(name)}";
+            res.Headers["X-Content-Type-Options"] = "nosniff";
+            res.Headers["Cache-Control"] = "no-store";
+            using (var fs = File.OpenRead(file))
+            {
+                res.ContentLength64 = fs.Length;
+                await fs.CopyToAsync(res.OutputStream);
+            }
+            res.Close();
+        }
+        finally { Transfers.Remove(file); }
     }
 
     const string Unauthorized = """
