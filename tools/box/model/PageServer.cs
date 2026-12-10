@@ -59,6 +59,13 @@ public sealed class PageServer
     readonly Queue<long> _failures = new();
     readonly Stopwatch _clock = Stopwatch.StartNew();
 
+    /// <summary>The listener's connection for a request, which it keeps
+    /// internal (HttpListenerContext.Managed.cs 31 in dotnet/runtime at
+    /// 9596acb). Null where the listener has no such member.</summary>
+    static readonly System.Reflection.PropertyInfo s_connection = typeof(HttpListenerContext)
+        .GetProperty("Connection", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+    int _noDelayLogged;
+
     public PageServer(Options o, CoreHost host, Action<string> log)
     {
         _o = o;
@@ -254,6 +261,7 @@ public sealed class PageServer
     /// a close with 1011.</summary>
     async Task Live(HttpListenerContext ctx)
     {
+        NoDelay(ctx);
         var wsc = await ctx.AcceptWebSocketAsync(subProtocol: null);
         using var ws = wsc.WebSocket;
         using var done = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
@@ -342,6 +350,35 @@ public sealed class PageServer
             // 1989-1999), whose receive task also reads on that token.
             done.Cancel();
         }
+    }
+
+    /// <summary>Turns Nagle's algorithm off on a page's socket, as
+    /// HIDMaestro's USB/IP server does on each socket it accepts
+    /// (UsbipServer.cs 178). .NET's listener on Linux leaves it on: nothing
+    /// under its System.Net folder sets NoDelay. With it on, the kernel held
+    /// each small message written while the socket's last one was still
+    /// unacknowledged, and the computer acknowledged 45 to 55 ms later, so
+    /// the second and later changes of one flush reached the page that late.
+    /// The socket is the one under the connection's
+    /// stream (HttpConnection.cs 76-82 and 142), which the page's WebSocket
+    /// runs on (HttpWebSocket.Managed.cs 60, NetworkStream.cs 85, Socket.cs
+    /// 599-609).</summary>
+    void NoDelay(HttpListenerContext ctx)
+    {
+        string why;
+        try
+        {
+            object connection = s_connection?.GetValue(ctx);
+            if (connection?.GetType().GetProperty("ConnectedStream")?.GetValue(connection) is System.Net.Sockets.NetworkStream stream)
+            {
+                stream.Socket.NoDelay = true;
+                if (Interlocked.Exchange(ref _noDelayLogged, 1) == 0) _log("page sockets: Nagle's algorithm is off");
+                return;
+            }
+            why = connection == null ? "the listener's connection could not be reached" : "its stream is not a network stream";
+        }
+        catch (Exception e) { why = $"{e.GetType().Name}: {e.Message}"; }
+        if (Interlocked.Exchange(ref _noDelayLogged, 1) == 0) _log("page sockets: Nagle's algorithm stays on, since " + why);
     }
 
     /// <summary>Aborts the socket of a page that stopped reading. When its
