@@ -136,6 +136,8 @@ public sealed class Connection : IDisposable
     public int SkippedUnchanged, Sweeps, Forgotten;
     /// <summary>Time spent in sweeps, in milliseconds.</summary>
     public double SweepMs;
+    /// <summary>Time spent in flushes, sweeps included, in milliseconds.</summary>
+    public double FlushMs;
 
     readonly PropertyChangedEventHandler _onProperty;
     readonly NotifyCollectionChangedEventHandler _onCollection;
@@ -242,6 +244,7 @@ public sealed class Connection : IDisposable
     public int Flush()
     {
         if (_closed) return 0;
+        long started = System.Diagnostics.Stopwatch.GetTimestamp();
         BeforeFlush?.Invoke();
         // A getter read for one change can raise more (a row's Cells builds
         // the list, MappingItem.List.cs 364-371, which raises Cells on every
@@ -249,6 +252,7 @@ public sealed class Connection : IDisposable
         int n = 0;
         for (int round = 0; round < 4 && _dirty.Count > 0; round++) n += FlushRound();
         if (_sweepNeeded) Sweep();
+        FlushMs += System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         return n;
     }
 

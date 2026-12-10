@@ -182,12 +182,20 @@ public sealed class CoreHost
             }
         }
         long shownAt = Stopwatch.GetTimestamp();
+        var own0 = Snap(s);
         _lastActor = s;
         s.Connection.Receive(json);
         long ownAt = Stopwatch.GetTimestamp();
+        var own = Snap(s) - own0;
         if (sentTag != null) s.Tag = sentTag;
+        var others = default(Counts);
         foreach (var other in _sessions)
-            if (!ReferenceEquals(other, s)) other.Connection?.Flush();
+            if (!ReferenceEquals(other, s))
+            {
+                var before = Snap(other);
+                other.Connection?.Flush();
+                others += Snap(other) - before;
+            }
         DropFallenBehind();
         double ms = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         _applied++;
@@ -195,12 +203,29 @@ public sealed class CoreHost
         if (ms > _applyMaxMs) _applyMaxMs = ms;
         if (ms >= SlowMessageMs)
             _log(string.Format(CultureInfo.InvariantCulture,
-                "model: page {0}: {1} of {2:N0} characters took {3:F0} ms: {4:F0} to show its page, {5:F0} to apply it and answer, {6:F0} for the other {7} page(s)",
+                "model: page {0}: {1} of {2:N0} characters took {3:F0} ms: {4:F0} to show its page, {5:F0} to apply it and answer ({6}), {7:F0} for the other {8} page(s) ({9})",
                 s.Number, Describe(json), json.Length, ms,
                 Stopwatch.GetElapsedTime(started, shownAt).TotalMilliseconds,
-                Stopwatch.GetElapsedTime(shownAt, ownAt).TotalMilliseconds,
-                Stopwatch.GetElapsedTime(ownAt).TotalMilliseconds, _sessions.Count - 1));
+                Stopwatch.GetElapsedTime(shownAt, ownAt).TotalMilliseconds, own,
+                Stopwatch.GetElapsedTime(ownAt).TotalMilliseconds, _sessions.Count - 1, others));
     }
+
+    /// <summary>What a page's connection has sent and spent, for the
+    /// slow-message line.</summary>
+    readonly record struct Counts(long Messages, long Chars, int Sweeps, double SweepMs, double FlushMs)
+    {
+        public static Counts operator -(Counts a, Counts b)
+            => new(a.Messages - b.Messages, a.Chars - b.Chars, a.Sweeps - b.Sweeps, a.SweepMs - b.SweepMs, a.FlushMs - b.FlushMs);
+
+        public static Counts operator +(Counts a, Counts b)
+            => new(a.Messages + b.Messages, a.Chars + b.Chars, a.Sweeps + b.Sweeps, a.SweepMs + b.SweepMs, a.FlushMs + b.FlushMs);
+
+        public override string ToString() => string.Format(CultureInfo.InvariantCulture,
+            "flushes {0:F0} ms, {1} messages, {2:N0} characters, {3} sweeps in {4:F0} ms", FlushMs, Messages, Chars, Sweeps, SweepMs);
+    }
+
+    static Counts Snap(CoreSession x)
+        => x.Connection is { } c ? new(x.Messages, x.Chars, c.Sweeps, c.SweepMs, c.FlushMs) : new(x.Messages, x.Chars, 0, 0, 0);
 
     /// <summary>The box's own line for a slow page message: one that takes
     /// this long is logged with its parts.</summary>
