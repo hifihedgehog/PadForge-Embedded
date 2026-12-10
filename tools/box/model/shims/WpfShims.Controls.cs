@@ -84,6 +84,12 @@ namespace System.Windows.Controls
         public string Text { get; set; } = string.Empty;
     }
 
+    /// <summary>WPF's ListBox, a Selector (PresentationFramework/System/
+    /// Windows/Controls/ListBox.cs 24, dotnet/wpf, MIT), as far as its
+    /// selection goes.</summary>
+    [BoxModel.WpfShim]
+    public class ListBox : Primitives.Selector { }
+
     [BoxModel.WpfShim]
     public class DataGrid : Primitives.MultiSelector { }
 
@@ -121,6 +127,12 @@ namespace System.Windows.Input
     {
         public static bool IsKeyToggled(Key key) => false;
     }
+
+    /// <summary>A mouse button's event (PresentationCore/System/Windows/
+    /// Input/MouseButtonEventArgs.cs 9, dotnet/wpf, MIT). The box has no
+    /// mouse, so the event carries nothing of its own.</summary>
+    [BoxModel.WpfShim]
+    public class MouseButtonEventArgs : RoutedEventArgs { }
 }
 
 namespace Microsoft.Win32

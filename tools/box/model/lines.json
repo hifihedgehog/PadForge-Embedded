@@ -3070,31 +3070,17 @@
       },
       {
         "first": 12,
-        "last": 18
+        "last": 19
       },
       {
         "first": 21,
         "last": 22
       },
       {
-        "text": "    /// <summary>The steps of PadForge's MainWindow behind each pad's Copy\n    /// and Paste and the Macros tab's Copy and Paste, by MainWindow's own\n    /// lines, for the page's calls (PageRoot.Clipboard.cs). The fields carry\n    /// MainWindow's names and hold the services MainWindowServices made,\n    /// so the lines compile unchanged. The clipboard they read and write\n    /// is the box's own, which sends a copy made in a page's call to that\n    /// page (WpfShims.Drawing.cs).</summary>\n    internal sealed partial class MainWindowPads\n    {\n        private readonly MainViewModel _viewModel;\n        private readonly SettingsService _settingsService;\n        private readonly InputService _inputService;\n\n        internal MainWindowPads(BoxModel.BoxCore core)\n        {\n            _viewModel = core.ViewModel;\n            _settingsService = core.Settings;\n            _inputService = core.Input;\n        }\n\n        /// <summary>MainWindow's subscriptions for each pad's copy and\n        /// paste (MainWindow.xaml.cs 2377-2387), made once.</summary>\n        internal void Subscribe()\n        {"
+        "text": "    /// <summary>The steps of PadForge's MainWindow behind each pad's Copy,\n    /// Paste and Copy From and the Macros tab's, by MainWindow's own lines,\n    /// for the page's calls (PageRoot.Clipboard.cs). The fields carry\n    /// MainWindow's names and hold the services MainWindowServices made,\n    /// so the lines compile unchanged. The clipboard they read and write\n    /// is the box's own, which sends a copy made in a page's call to that\n    /// page (WpfShims.Drawing.cs). A Copy From runs in two parts: its\n    /// lines up to ShowDialog open the dialog the page shows, and the\n    /// lines from ShowDialog on run when the page's Copy or Cancel closes\n    /// it (CopyFrom.cs).</summary>\n    internal sealed partial class MainWindowPads\n    {\n        private readonly MainViewModel _viewModel;\n        private readonly SettingsService _settingsService;\n        private readonly InputService _inputService;\n\n        /// <summary>MainWindow itself, where its lines pass this as the\n        /// window that owns a dialog (8743 and 8932): the box's one\n        /// MainWindow, Application.Current.MainWindow (BoundaryScreens.cs).</summary>\n        public static implicit operator Window(MainWindowPads _) => Application.Current.MainWindow;\n\n        internal MainWindowPads(BoxModel.BoxCore core)\n        {\n            _viewModel = core.ViewModel;\n            _settingsService = core.Settings;\n            _inputService = core.Input;\n        }\n\n        /// <summary>MainWindow's subscriptions for each pad's copy, paste\n        /// and Copy From (MainWindow.xaml.cs 2377-2387), made once.</summary>\n        internal void Subscribe()\n        {"
       },
       {
         "first": 2377,
-        "last": 2382
-      },
-      {
-        "text": "                // 2383: Copy From, which opens CopyFromDialog, is owed."
-      },
-      {
-        "first": 2384,
-        "last": 2385
-      },
-      {
-        "text": "                // 2386: the Macros tab's Copy From, which opens\n                // CopyFromDialog, is owed."
-      },
-      {
-        "first": 2387,
         "last": 2387
       },
       {
@@ -3102,14 +3088,35 @@
       },
       {
         "first": 8236,
-        "last": 8656
+        "last": 8743
       },
       {
-        "text": "        // 8657-8671: the names of Copy From's rows, which only Copy From\n        // reads, are owed with it.\n"
+        "text": "            // 8744: ShowDialog. The page shows the dialog, and the lines\n            // from ShowDialog on run when its Copy or Cancel closes it.\n            OpenCopyFrom(dialog, AfterShowDialog);\n\n            void AfterShowDialog()\n            {"
       },
       {
-        "first": 8673,
-        "last": 8708
+        "first": 8744,
+        "last": 8781
+      },
+      {
+        "text": "            }"
+      },
+      {
+        "first": 8782,
+        "last": 8932
+      },
+      {
+        "text": "            // 8933: ShowDialog. The page shows the dialog, and the lines\n            // from ShowDialog on run when its Copy or Cancel closes it.\n            OpenCopyFrom(dialog, AfterShowDialog);\n\n            void AfterShowDialog()\n            {"
+      },
+      {
+        "first": 8933,
+        "last": 9055
+      },
+      {
+        "text": "            }"
+      },
+      {
+        "first": 9056,
+        "last": 9098
       },
       {
         "text": "    }\n}"
@@ -3125,6 +3132,7 @@
       "16": "using PadForge.Resources.Strings;",
       "17": "using PadForge.Services;",
       "18": "using PadForge.ViewModels;",
+      "19": "using PadForge.Views;",
       "21": "namespace PadForge",
       "22": "{",
       "2377": "// Wire copy/paste/copy-from for each pad.",
@@ -3159,7 +3167,80 @@
       "8683": "internal static void ApplySlotMacrosFromClipboard(PadViewModel padVm, string json)",
       "8708": "        }",
       "8709": "",
-      "8714": "private void OnCopyMacroFrom(PadViewModel padVm)"
+      "8714": "private void OnCopyMacroFrom(PadViewModel padVm)",
+      "8742": "var dialog = new CopyFromDialog(entries,",
+      "8743": "string.Format(Strings.Instance.CopyFrom_MacrosSubtitle_Format, CopyFromSlotName(padVm))) { Owner = this };",
+      "8744": "if (dialog.ShowDialog() != true || dialog.SelectedEntry == null) return;",
+      "8781": "_viewModel.StatusText = Strings.Instance.Status_MacroCopiedFrom;",
+      "8782": "        }",
+      "8783": "",
+      "8784": "private void OnCopyFrom(PadViewModel padVm)",
+      "8882": "void AddEntry(List<CopyFromDialog.DeviceEntry> list, UserSetting us, PadSetting ps)",
+      "8931": "var dialog = new CopyFromDialog(entries,",
+      "8932": "string.Format(Strings.Instance.CopyFrom_Subtitle_Format, CopyFromSlotName(padVm))) { Owner = this };",
+      "8933": "if (dialog.ShowDialog() == true && dialog.SelectedEntry != null)",
+      "9054": "_viewModel.StatusText = Strings.Instance.Status_SettingsCopiedFromDevice;",
+      "9055": "            }",
+      "9056": "        }",
+      "9057": "",
+      "9058": "internal static void ApplyCopyFromSettings(InputService input, SettingsService settings,",
+      "9098": "        }",
+      "9099": ""
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "CopyFromDialog.Values.cs",
+    "source": "PadForge.App/Views/CopyFromDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 13
+      },
+      {
+        "text": "    public partial class CopyFromDialog : Window"
+      },
+      {
+        "first": 15,
+        "last": 15
+      },
+      {
+        "text": "        // The controls these lines read and set, by their names in\n        // CopyFromDialog.xaml: Copy (28) and the list (34). The page reads\n        // them through CopyFrom.cs.\n        internal readonly System.Windows.Controls.Button CopyButton = new();\n        internal readonly System.Windows.Controls.ListBox DeviceList = new();\n\n        /// <summary>DialogWindow's Subtitle, the line under the title\n        /// (DialogWindow.cs 69).</summary>\n        public object Subtitle { get; set; }\n"
+      },
+      {
+        "first": 16,
+        "last": 55
+      },
+      {
+        "text": "            // 56: the window's XAML, whose named parts are the fields above."
+      },
+      {
+        "first": 57,
+        "last": 89
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "4": "using System.Windows;",
+      "5": "using System.Windows.Input;",
+      "9": "namespace PadForge.Views",
+      "10": "{",
+      "14": "public partial class CopyFromDialog : DialogWindow",
+      "15": "{",
+      "19": "public class DeviceEntry",
+      "41": "public string ReadName =>",
+      "52": "public DeviceEntry SelectedEntry { get; private set; }",
+      "54": "public CopyFromDialog(IEnumerable<DeviceEntry> devices, string subtitle)",
+      "55": "{",
+      "56": "InitializeComponent();",
+      "57": "Subtitle = subtitle;",
+      "61": "if (rows.Count > 0) DeviceList.SelectedIndex = 0;",
+      "64": "private void OkButton_Click(object sender, RoutedEventArgs e)",
+      "74": "private void CancelButton_Click(object sender, RoutedEventArgs e)",
+      "79": "private void DeviceList_MouseDoubleClick(object sender, MouseButtonEventArgs e)",
+      "88": "    }",
+      "89": "}"
     },
     "prefix": "",
     "suffix": ""
