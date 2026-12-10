@@ -378,6 +378,7 @@ public sealed class Connection : IDisposable
             {
                 case "set": Set(r); break;
                 case "invoke": Invoke(r); break;
+                case "reread": Reread(r); break;
                 default: _log($"message with op '{op}' ignored"); break;
             }
         }
@@ -504,6 +505,33 @@ public sealed class Connection : IDisposable
             return;
         }
         cmd.Execute(arg);
+    }
+
+    /// <summary>{ op: "reread", id, prop }: sends the member again as its
+    /// getter reads it now, or with no prop every member the object went out
+    /// with, as a WPF binding reads its source when a new container binds
+    /// it (BindingExpression.cs 998-1017). The change goes to this page
+    /// alone, whether or not the value moved. It changes nothing on the
+    /// box, so a dialog does not refuse it.</summary>
+    void Reread(JsonElement r)
+    {
+        long id = r.GetProperty("id").GetInt64();
+        var o = _ids.Find(id);
+        if (o == null || !_policy.TryGetValue(id, out var policy))
+        {
+            _log($"reread: no object #{id} on this connection");
+            return;
+        }
+        string prop = r.TryGetProperty("prop", out var p) && p.ValueKind == JsonValueKind.String ? p.GetString() : null;
+        bool found = false;
+        foreach (var m in _gw.ValuesOf(o.GetType(), policy))
+        {
+            if (prop != null && m.Name != prop) continue;
+            MarkDirty(id, m.Name);
+            _forced.Add((id, m.Name));
+            found = true;
+        }
+        if (!found && prop != null) _log($"reread: {_gw.TypeName(o.GetType())} has no member {prop} on the page");
     }
 
     // ── Watching what was sent ──
