@@ -48,7 +48,10 @@
     }
 
     // A card's More, then an item of its menu by its words. A press puts
-    // the focus on the More button first, as the mouse's press does.
+    // the focus on the More button first, as the mouse's press does. The
+    // menu slides in from above inside a popup that clips it (profiles.css
+    // 231-259), so the item is clicked once the slide is over, as a person
+    // clicks what has come into view.
     async function menu(name, item) {
         var card = await B.waitFor(function () { return cardOf(name); }, 8000, "the test profile's card");
         var more = card.querySelector(".pr-more");
@@ -57,7 +60,11 @@
         B.click(more, "the card's More");
         var entry = await B.waitFor(function () {
             var all = document.querySelectorAll(".pr-menu-popup .pr-menu-item");
-            for (var i = 0; i < all.length; i++) if (words(all[i]) === item) return all[i];
+            for (var i = 0; i < all.length; i++) {
+                if (words(all[i]) !== item) continue;
+                var panel = all[i].closest(".pr-menu");
+                return panel && panel.getAnimations().length === 0 ? all[i] : null;
+            }
             return null;
         }, 3000, "the menu's " + item);
         B.click(entry, "the menu's " + item);
