@@ -94,14 +94,17 @@ public static class Transfers
     }
 
     /// <summary>Takes an offer once: its file and the page's name for it.
-    /// A token the box did not give, or gave and has served, finds nothing.</summary>
+    /// A token the box did not give, has served, or gave more than ten
+    /// minutes ago finds nothing.</summary>
     public static bool Take(string token, out string path, out string name)
     {
         path = name = null;
+        Prune();
         if (token == null || !s_offers.TryRemove(token, out var o)) return false;
+        if (!File.Exists(o.Path)) { Remove(o.Path); return false; }
         path = o.Path;
         name = o.Name;
-        return File.Exists(path);
+        return true;
     }
 
     /// <summary>Deletes a served or dropped file and its folder.</summary>
