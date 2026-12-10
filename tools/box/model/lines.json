@@ -2600,7 +2600,7 @@
         "last": 558
       },
       {
-        "text": "            // 559: Check for Workshop Updates, which asks Steam's web\n            // service, is owed.\n        }\n"
+        "text": "            // 559: Check for Workshop Updates goes with Get Profiles' hold.\n            // It checks the profiles Get Profiles' Community panel makes,\n            // and its route for a stale one opens that panel (7417-7422).\n        }\n"
       },
       {
         "first": 7035,

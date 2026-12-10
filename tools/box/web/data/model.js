@@ -16,6 +16,8 @@
 //                { op: "change", id, prop, value }   one property's new value
 //   page to box  { op: "set", id, prop, value }      asks the box to write a property
 //                { op: "invoke", id, command, arg }  asks the box to run a command
+//                { op: "reread", id, prop }          asks the box to send obj[prop] again,
+//                                                    or every member when prop is left out
 // A list that changes arrives as a change of the property that holds it,
 // with the whole new list as the value.
 //
@@ -29,7 +31,8 @@
 // Fixture mode: with ?fixture=NAME in the address, the page loads
 // /fixtures/NAME.json as the graph and applies its own "set" messages
 // locally, so a page can be built and checked with no box behind it.
-// "invoke" has no effect there and is logged to the console.
+// "invoke" has no effect there and is logged to the console. "reread"
+// gives back the values the page holds, as the box would.
 (function () {
     "use strict";
 
@@ -197,6 +200,14 @@
         invoke(obj, command, arg) {
             if (send) send({ op: "invoke", id: obj.$id, command, arg: arg === undefined ? null : mention(arg) });
         },
+        // Asks the box to send obj[prop] again, or every member of obj when
+        // prop is left out, though the page holds them. The box answers this
+        // page alone with a change for each, as a WPF binding reads its
+        // source when a new container binds it (BindingExpression.cs
+        // 998-1017), and on() listeners run for each one.
+        reread(obj, prop) {
+            if (send) send(prop === undefined ? { op: "reread", id: obj.$id } : { op: "reread", id: obj.$id, prop });
+        },
         // Calls fn(value, prop, obj) on each change of obj[prop], or of any
         // property with prop "*". Returns a function that stops the calls.
         on(obj, prop, fn) {
@@ -229,6 +240,13 @@
     if (fixture) {
         send = (msg) => {
             if (msg.op === "set") receive({ op: "change", id: msg.id, prop: msg.prop, value: msg.value });
+            else if (msg.op === "reread") {
+                const o = byId.get(msg.id);
+                if (!o) return;
+                const props = msg.prop === undefined ? Object.keys(o).filter((k) => k.charAt(0) !== "$") : [msg.prop];
+                for (const k of props)
+                    if (Object.prototype.hasOwnProperty.call(o, k)) receive({ op: "change", id: msg.id, prop: k, value: mention(o[k]) });
+            }
             else console.log("invoke", msg.id, msg.command, msg.arg);
         };
         fetch("/fixtures/" + encodeURIComponent(fixture) + ".json")
