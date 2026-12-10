@@ -40,7 +40,7 @@
     // The look the page gives a count's tile, by its number's brush
     // (pages/profiles.js, TILE_LOOKS).
     var LOOKS = { WaitBrush: "wait", TextFillColorTertiaryBrush: "zero", TextFillColorPrimaryBrush: "count" };
-    var base = -1, posts = [], plainFetch = window.fetch, asked = null, heard = null;
+    var base = -1, posts = [], sent = 0, plainFetch = window.fetch, asked = null, heard = null;
 
     function list(v) { return Array.isArray(v) ? v : []; }
     function text(v) { return typeof v === "string" ? v : ""; }
@@ -110,6 +110,7 @@
     function drop(names, what) {
         var card = B.reachable(document.querySelector(".pr-card"), "a card");
         var dt = filesOf(names);
+        sent += names.filter(function (n) { return n !== NOTES; }).length;
         var enter = raise("dragenter", card, dt), over = raise("dragover", card, dt);
         if (!enter.defaultPrevented || !over.defaultPrevented) throw new Error("the page did not take " + what + "'s drag");
         if (!shown(outline())) throw new Error("the outline does not show while " + what + " is over the cards");
@@ -283,11 +284,11 @@
         // first file's dialog opens, and the second waits for it. Escape
         // closes the first with nothing imported, and the second's opens.
         B.step("two files and a note, then Escape");
-        posts.length = 0;
         drop([FILE1, NOTES, FILE2], "three files");
         await opened(FILE1);
-        await B.waitFor(function () { return posts.length === 2 && posts[1].status === 200 && invoked("ImportDroppedFiles").length === 3; }, 15000, "the second file's post");
-        if (posts[0].name !== encodeURIComponent(FILE1) || posts[1].name !== encodeURIComponent(FILE2)) throw new Error("the posts are not the two files in drop order");
+        await B.waitFor(function () { return posts.length === 3 && posts[2].status === 200 && invoked("ImportDroppedFiles").length === 3; }, 15000, "the second file's post");
+        if (posts[1].status !== 200 || posts[1].name !== encodeURIComponent(FILE1) || posts[2].name !== encodeURIComponent(FILE2))
+            throw new Error("the posts are not the two files in drop order");
         got = await boxState();
         if (!got.d || each(got.f, got.d.SourceTextInlines).map(function (r) { return text(r.Text); }).join("") !== sourceLine(FILE1, NAME1))
             throw new Error("the second file took the first's place before the first's dialog closed");
@@ -332,6 +333,16 @@
     } catch (e) {
         out.error = String(e && e.message || e);
     } finally {
+        // A dropped file still on its way would open its dialog after the
+        // clean-up, so the clean-up waits for each one's post and call.
+        try {
+            await B.waitFor(function () {
+                var taken = posts.filter(function (r) { return r.status === 200; }).length;
+                return posts.length >= sent && posts.every(function (r) { return r.status !== 0; })
+                    && (!asked || invoked("ImportDroppedFiles").length >= taken);
+            }, 15000, "the dropped files' posts");
+            await B.sleep(500);
+        } catch (e) { }
         window.fetch = plainFetch;
         if (asked) asked.stop();
         if (heard) heard.stop();
