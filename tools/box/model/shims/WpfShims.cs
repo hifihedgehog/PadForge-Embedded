@@ -473,7 +473,12 @@ namespace System.Windows
         public Window Owner { get; set; }
         public void Show() { }
         public void Hide() { }
-        public bool? ShowDialog() => false;
+        // ShowDialog answers the result the dialog closed with, and false when
+        // it closed with none (WPF Window.cs 470 and 4437-4440). The box shows
+        // no window, so a dialog nobody answers closes at once with none. A
+        // dialog the page shows runs the lines from its ShowDialog on once the
+        // page's answer has set DialogResult (CopyFrom.cs).
+        public bool? ShowDialog() => DialogResult ?? false;
         public void Close() { }
         public bool Activate() => false;
         protected virtual void OnSourceInitialized(EventArgs e) { }

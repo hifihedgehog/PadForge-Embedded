@@ -139,14 +139,16 @@ public static class Transfers
     /// (Ds4WindowsTranslator.cs 67, DsxTranslator.cs 85, RewasdTranslator.cs
     /// 249-254, ImportConfigDialog.xaml.cs 61). The name keeps its last
     /// segment over either separator, without control characters, and must
-    /// pass <paramref name="takes"/> and fit one Linux file name.</summary>
-    public static async Task<(string Token, Refusal Why)> Receive(string name, Func<string, bool> takes, Stream body, long declared, CancellationToken ct)
+    /// pass <paramref name="takes"/> and fit one Linux file name. The file
+    /// may hold <paramref name="cap"/> bytes.</summary>
+    public static async Task<(string Token, Refusal Why)> Receive(string name, Func<string, bool> takes, Stream body, long declared,
+        CancellationToken ct, long cap = MaxUpload)
     {
         Prune();
         string leaf = Leaf(name);
         if (leaf == null || s_root == null) return (null, Refusal.Name);
         if (!takes(leaf)) return (null, Refusal.Type);
-        if (declared > MaxUpload) return (null, Refusal.Size);
+        if (declared > cap) return (null, Refusal.Size);
         if (Pending() + Math.Max(declared, 0) > MaxPending) return (null, Refusal.Full);
         string token = Token();
         string dir = System.IO.Path.Combine(s_root, token);
@@ -163,7 +165,7 @@ public static class Transfers
             {
                 total += n;
                 Interlocked.Add(ref s_inFlight, n);
-                if (total > MaxUpload) { why = Refusal.Size; break; }
+                if (total > cap) { why = Refusal.Size; break; }
                 if (Pending() > MaxPending) { why = Refusal.Full; break; }
                 await file.WriteAsync(buffer.AsMemory(0, n), ct);
             }
@@ -182,6 +184,34 @@ public static class Transfers
         }
         s_uploads[token] = new Uploaded(path, DateTime.UtcNow, total);
         return (token, Refusal.None);
+    }
+
+    /// <summary>The most a pasted text may hold: PadForge's own bound on a
+    /// config it reads whole (ForeignConfigReader.cs 31). Copied settings
+    /// run to a few hundred KB, past the 64 KB a page's message may hold
+    /// (Box.cs, MaxPageMessage), so a paste comes as an upload.</summary>
+    public const long MaxPaste = 16L * 1024 * 1024;
+
+    /// <summary>The name a pasted text is kept under.</summary>
+    const string PasteName = "clipboard.txt";
+
+    /// <summary>Writes the text a page read from its own computer's
+    /// clipboard, for a paste of it (PageRoot.Clipboard.cs).</summary>
+    public static Task<(string Token, Refusal Why)> ReceivePaste(Stream body, long declared, CancellationToken ct)
+        => Receive(PasteName, _ => true, body, declared, ct, MaxPaste);
+
+    /// <summary>Takes a pasted text once and deletes its file, or null when
+    /// the token finds no paste or its bytes are not UTF-8.</summary>
+    public static string TakePaste(string token)
+    {
+        if (!TakeUpload(token, out string path)) return null;
+        try
+        {
+            if (System.IO.Path.GetFileName(path) != PasteName || new FileInfo(path).Length > MaxPaste) return null;
+            return File.ReadAllText(path, s_strict);
+        }
+        catch (Exception e) when (e is IOException or DecoderFallbackException) { return null; }
+        finally { Remove(path); }
     }
 
     /// <summary>Takes an upload once, in the call that imports it. A token

@@ -32,15 +32,27 @@ namespace System.Windows
         }
     }
 
-    /// <summary>The box has no clipboard of its own: the page copies in the
-    /// browser.</summary>
+    /// <summary>The box's clipboard: the text the last copy put there, which
+    /// the next paste reads, as Windows' clipboard serves PadForge. Text
+    /// copied in a page's call also goes to that page, which can put it on
+    /// its own computer's clipboard. The box's
+    /// dispatcher thread makes these calls, as WPF's run on its UI thread.
+    /// SetText refuses null and GetText answers "" when nothing was copied,
+    /// as WPF's do (wpf clipboard.cs 136 and 186).</summary>
     [BoxModel.WpfShim]
     public static class Clipboard
     {
-        public static void SetText(string text) { }
+        static string s_text;
+
+        public static void SetText(string text)
+        {
+            ArgumentNullException.ThrowIfNull(text);
+            s_text = text;
+            BoxModel.Channel.Connection.Current?.Tell("clipboard", w => w.WriteString("text", text));
+        }
         public static void SetDataObject(object data) { }
-        public static bool ContainsText() => false;
-        public static string GetText() => string.Empty;
+        public static bool ContainsText() => s_text != null;
+        public static string GetText() => s_text ?? string.Empty;
     }
 }
 

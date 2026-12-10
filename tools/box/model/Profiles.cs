@@ -68,8 +68,11 @@ namespace PadForge.Views
         /// <summary>The page's Save, and Enter in the dialog: what the page's
         /// dialog holds goes into the controls, and Save's own lines run
         /// (SaveButton_Click, 428-437). The custom box's held value is the
-        /// CustomPollingHz its binding writes (ProfileDialog.xaml 99). True
-        /// when Save closed the dialog.</summary>
+        /// CustomPollingHz its binding writes (ProfileDialog.xaml 99). It is
+        /// set before the box's text, since WPF-UI's NumberBox rewrites its
+        /// text on each value change and reads nothing from a text change
+        /// (NumberBox.cs 318-328 and 380-408), so the typed text is what the
+        /// box holds at Save. True when Save closed the dialog.</summary>
         internal bool Save(string name, IEnumerable<string> games, int index, string customText, double? customHz)
         {
             NameBox.Text = name;
@@ -77,8 +80,8 @@ namespace PadForge.Views
             foreach (var game in games)
                 ExecutablePaths.Add(game);
             PollingRateBox.SelectedIndex = index;
-            PollingCustomBox.Text = customText;
             CustomPollingHz = customHz;
+            PollingCustomBox.Text = customText;
             SaveButton_Click(SaveButton, new System.Windows.RoutedEventArgs());
             return DialogResult == true;
         }
