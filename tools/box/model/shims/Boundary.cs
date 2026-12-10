@@ -390,8 +390,7 @@ namespace PadForge.Views
     /// the page is the browser's (web/pages/pad.js).</summary>
     public partial class PadPage : System.Windows.Controls.UserControl
     {
-        /// <summary>PadPage.xaml.cs 83-88: the services the page reads.</summary>
-        public static PadForge.Services.RecorderService Recorder { get; set; }
+        /// <summary>PadPage.xaml.cs 85-88: the input service the page reads.</summary>
         public static PadForge.Services.InputService InputService { get; set; }
 
         internal bool ReadingForSearch { get; set; }

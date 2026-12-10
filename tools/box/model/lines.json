@@ -1000,7 +1000,10 @@
       },
       {
         "first": 383,
-        "last": 386
+        "last": 389
+      },
+      {
+        "text": "            // 390: PadPage's InputService, which no line on the box reads."
       },
       {
         "first": 391,
@@ -1360,6 +1363,7 @@
       "383": "// Crash / ProcessExit net: quiet all hardware outputs so an",
       "385": "App.PanicQuiesce = () => _inputService.PanicQuiesceOutputs();",
       "386": "_recorderService = new RecorderService(_viewModel);",
+      "389": "Views.PadPage.Recorder = _recorderService;",
       "3450": "private void SweepStatusMessage()",
       "3452": "if (!_viewModel.IsStatusDecayDue) return;",
       "3453": "if (!MotionEnabled)",
@@ -1868,123 +1872,381 @@
     "suffix": "}"
   },
   {
-    "name": "ShiftActivatorDialog.Masks.cs",
+    "name": "ShiftActivatorDialog.Values.cs",
     "source": "PadForge.App/Views/ShiftActivatorDialog.xaml.cs",
     "parts": [
       {
         "first": 1,
-        "last": 2
-      },
-      {
-        "first": 9,
-        "last": 9
-      },
-      {
-        "first": 13,
         "last": 14
       },
       {
-        "text": "    /// <summary>The Shift Layer window's mask helpers, which its Save\n    /// runs (960, with the masks the constructor reserves at 342). The\n    /// page shows the window, and the box's layer handlers derive the\n    /// mask with these (PadPage.Layers.cs).</summary>\n    public partial class ShiftActivatorDialog\n    {"
+        "text": "    /// <summary>PadForge's Shift Layer window by its own lines (#574): the\n    /// values its controls hold, the lines that set them for each kind and\n    /// mode and for Base, Save's gate and its Result, and Delete Layer. The\n    /// page draws the window from the controls' values and runs its\n    /// handlers through its calls (ShiftDialog.cs). The controls are the\n    /// WPF and wpfui shims of the types ShiftActivatorDialog.xaml gives\n    /// them, made by the box's InitializeComponent, so the lines compile\n    /// unchanged. The icon picker's popup (1106-1115) is not here.</summary>\n    public partial class ShiftActivatorDialog : Window\n    {\n        // The window's named controls, as ShiftActivatorDialog.xaml names\n        // them, in its order.\n        internal Button DeleteLayerButton;\n        internal TextBlock HintText;\n        internal Button SaveButton;\n        internal StackPanel BodyPanel;\n        internal TextBlock NameLabel;\n        internal Button IconPickerButton;\n        internal TextBlock IconPickerGlyph;\n        internal PadForge.Controls.DecorativeImage IconPickerImage;\n        internal Wpf.Ui.Controls.TextBox LayerNameBox;\n        internal PadForge.Controls.SettingRow InputRow;\n        internal TextBlock InputLabel;\n        internal ComboBox InputCombo;\n        internal TextBlock InputPlaceholder;\n        internal Wpf.Ui.Controls.Button InputRecordButton;\n        internal Wpf.Ui.Controls.Button InputClearButton;\n        internal PadForge.Controls.SettingRow ChordSecondRow;\n        internal TextBlock ChordLabel;\n        internal ComboBox ChordSecondCombo;\n        internal TextBlock ChordSecondPlaceholder;\n        internal Wpf.Ui.Controls.Button ChordSecondRecordButton;\n        internal Wpf.Ui.Controls.Button ChordSecondClearButton;\n        internal PadForge.Controls.SettingRow AxisThresholdRow;\n        internal TextBlock AxisThresholdLabel;\n        internal Slider AxisThresholdSlider;\n        internal PadForge.Controls.SettingRow UnmappedRow;\n        internal TextBlock UnmappedLabel;\n        internal ComboBox InheritUnmappedCombo;\n        internal PadForge.Controls.MoreRow ShiftMore;\n        internal StackPanel MorePanel;\n        internal PadForge.Controls.SettingRow ModeRow;\n        internal TextBlock ModeLabel;\n        internal ComboBox ModeCombo;\n        internal PadForge.Controls.SettingRow KindRow;\n        internal TextBlock KindLabel;\n        internal ComboBox KindCombo;\n        internal PadForge.Controls.SettingRow HostLayerRow;\n        internal ComboBox HostLayerCombo;\n        internal CheckBox FireOnReleaseBox;\n        internal CheckBox PostponeMappingBox;\n        internal StackPanel CycleBlock;\n        internal ListBox CycleLayersList;\n        internal CheckBox CycleWrapBox;\n        internal CheckBox CycleIncludeBaseBox;\n        internal PadForge.Controls.SettingRow DelayRow;\n        internal Slider DelaySlider;\n        internal PadForge.Controls.SettingRow AutoCancelRow;\n        internal TextBlock AutoCancelLabel;\n        internal Slider AutoCancelSlider;\n        internal PadForge.Controls.SettingRow FlyoutRow;\n        internal TextBlock FlyoutLabel;\n        internal ComboBox FlyoutCombo;\n        internal StackPanel ColorBlock;\n        internal Wpf.Ui.Controls.Button ClearColorButton;\n        internal ColorPickerControl ColorPicker;\n        internal Border ColorPreviewSwatch;\n        internal Border ColorPreviewFill;\n        internal Wpf.Ui.Controls.TextBox ColorHexBox;\n\n        /// <summary>DialogWindow's Subtitle, the line under the title\n        /// (DialogWindow.cs 25-26 and 69).</summary>\n        public object Subtitle { get; set; }\n\n        /// <summary>ShiftActivatorDialog.xaml as WPF loads it, as far as these\n        /// lines read and set it: the window's title (10), each named control\n        /// with its name and the values the XAML gives it, in the XAML's\n        /// order, the two items of the unmapped controls' list (202-203),\n        /// the handlers the XAML attaches to the selection changes these\n        /// lines make, and the two panels' rows in the XAML's order. A row\n        /// with no name holds the name box (93) or a check box (267 and 278),\n        /// and the check box rows show while their boxes do. The list's\n        /// selection is set after its items, which is where WPF's load ends.\n        /// The page draws the window and runs its click handlers through its\n        /// calls (ShiftDialog.cs).</summary>\n        public void InitializeComponent()\n        {\n            Title = Strings.Instance.Pad_Shift_DialogTitle;\n            DeleteLayerButton = new Button { Name = \"DeleteLayerButton\", Visibility = Visibility.Collapsed };\n            HintText = new TextBlock { Name = \"HintText\", Visibility = Visibility.Collapsed };\n            SaveButton = new Button { Name = \"SaveButton\" };\n            BodyPanel = new StackPanel { Name = \"BodyPanel\" };\n            NameLabel = new TextBlock { Name = \"NameLabel\", Text = Strings.Instance.Pad_Shift_NameLabel };\n            IconPickerButton = new Button { Name = \"IconPickerButton\" };\n            IconPickerGlyph = new TextBlock { Name = \"IconPickerGlyph\", Text = \"\\u21E7\" };\n            IconPickerImage = new PadForge.Controls.DecorativeImage { Name = \"IconPickerImage\", Visibility = Visibility.Collapsed };\n            LayerNameBox = new Wpf.Ui.Controls.TextBox { Name = \"LayerNameBox\" };\n            InputRow = new PadForge.Controls.SettingRow { Name = \"InputRow\" };\n            InputLabel = new TextBlock { Name = \"InputLabel\", Text = Strings.Instance.Pad_Shift_HeldWith };\n            InputCombo = new ComboBox { Name = \"InputCombo\", DisplayMemberPath = \"DisplayName\" };\n            InputCombo.SelectionChanged += InputPicker_SelectionChanged;\n            InputPlaceholder = new TextBlock { Name = \"InputPlaceholder\", Text = Strings.Instance.Pad_Shift_ChooseInput };\n            InputRecordButton = new Wpf.Ui.Controls.Button { Name = \"InputRecordButton\", Content = \"\\uE7C8\" };\n            InputClearButton = new Wpf.Ui.Controls.Button { Name = \"InputClearButton\" };\n            ChordSecondRow = new PadForge.Controls.SettingRow { Name = \"ChordSecondRow\" };\n            ChordLabel = new TextBlock { Name = \"ChordLabel\", Text = Strings.Instance.Pad_Shift_AndWith };\n            ChordSecondCombo = new ComboBox { Name = \"ChordSecondCombo\", DisplayMemberPath = \"DisplayName\" };\n            ChordSecondCombo.SelectionChanged += InputPicker_SelectionChanged;\n            ChordSecondPlaceholder = new TextBlock { Name = \"ChordSecondPlaceholder\", Text = Strings.Instance.Pad_Shift_ChooseInput };\n            ChordSecondRecordButton = new Wpf.Ui.Controls.Button { Name = \"ChordSecondRecordButton\", Content = \"\\uE7C8\" };\n            ChordSecondClearButton = new Wpf.Ui.Controls.Button { Name = \"ChordSecondClearButton\" };\n            AxisThresholdRow = new PadForge.Controls.SettingRow { Name = \"AxisThresholdRow\" };\n            AxisThresholdLabel = new TextBlock { Name = \"AxisThresholdLabel\", Text = Strings.Instance.Pad_Shift_AxisThreshold };\n            AxisThresholdSlider = new Slider { Name = \"AxisThresholdSlider\", Minimum = 0.05, Maximum = 1.0, Value = 0.5, TickFrequency = 0.05 };\n            UnmappedRow = new PadForge.Controls.SettingRow { Name = \"UnmappedRow\" };\n            UnmappedLabel = new TextBlock { Name = \"UnmappedLabel\", Text = Strings.Instance.Pad_Shift_UnmappedControls };\n            InheritUnmappedCombo = new ComboBox { Name = \"InheritUnmappedCombo\" };\n            InheritUnmappedCombo.Items.Add(new ComboBoxItem { Content = Strings.Instance.Pad_Shift_FallThroughToBase });\n            InheritUnmappedCombo.Items.Add(new ComboBoxItem { Content = Strings.Instance.Pad_Shift_DoNothing });\n            InheritUnmappedCombo.SelectedIndex = 1;\n            ShiftMore = new PadForge.Controls.MoreRow { Name = \"ShiftMore\", Header = Strings.Instance.Common_More, Hint = Strings.Instance.Pad_Shift_MoreHint };\n            MorePanel = new StackPanel { Name = \"MorePanel\" };\n            ModeRow = new PadForge.Controls.SettingRow { Name = \"ModeRow\" };\n            ModeLabel = new TextBlock { Name = \"ModeLabel\", Text = Strings.Instance.Pad_Shift_Mode };\n            ModeCombo = new ComboBox { Name = \"ModeCombo\", SelectedValuePath = \"Value\" };\n            ModeCombo.SelectionChanged += ModeCombo_SelectionChanged;\n            KindRow = new PadForge.Controls.SettingRow { Name = \"KindRow\" };\n            KindLabel = new TextBlock { Name = \"KindLabel\", Text = Strings.Instance.Pad_Shift_Kind };\n            KindCombo = new ComboBox { Name = \"KindCombo\", SelectedValuePath = \"Value\" };\n            KindCombo.SelectionChanged += KindCombo_SelectionChanged;\n            HostLayerRow = new PadForge.Controls.SettingRow { Name = \"HostLayerRow\" };\n            HostLayerCombo = new ComboBox { Name = \"HostLayerCombo\", DisplayMemberPath = \"DisplayName\", SelectedValuePath = \"LayerMask\" };\n            FireOnReleaseBox = new CheckBox { Name = \"FireOnReleaseBox\", Content = Strings.Instance.Pad_Shift_FireOnRelease };\n            PostponeMappingBox = new CheckBox { Name = \"PostponeMappingBox\", Content = Strings.Instance.Pad_Shift_PostponeMapping };\n            CycleBlock = new StackPanel { Name = \"CycleBlock\" };\n            CycleLayersList = new ListBox { Name = \"CycleLayersList\", SelectionMode = SelectionMode.Multiple };\n            CycleWrapBox = new CheckBox { Name = \"CycleWrapBox\", IsChecked = true, Content = Strings.Instance.Pad_Shift_CycleWrap };\n            CycleIncludeBaseBox = new CheckBox { Name = \"CycleIncludeBaseBox\", Content = Strings.Instance.Pad_Shift_CycleIncludeBase };\n            DelayRow = new PadForge.Controls.SettingRow { Name = \"DelayRow\" };\n            DelaySlider = new Slider { Name = \"DelaySlider\", Minimum = 0, Maximum = 2000, Value = 0, TickFrequency = 50 };\n            AutoCancelRow = new PadForge.Controls.SettingRow { Name = \"AutoCancelRow\" };\n            AutoCancelLabel = new TextBlock { Name = \"AutoCancelLabel\", Text = Strings.Instance.Pad_Shift_AutoCancel };\n            AutoCancelSlider = new Slider { Name = \"AutoCancelSlider\", Minimum = 0, Maximum = 30000, Value = 0, TickFrequency = 500 };\n            FlyoutRow = new PadForge.Controls.SettingRow { Name = \"FlyoutRow\", Visibility = Visibility.Collapsed };\n            FlyoutLabel = new TextBlock { Name = \"FlyoutLabel\", Text = Strings.Instance.Pad_Shift_Flyout };\n            FlyoutCombo = new ComboBox { Name = \"FlyoutCombo\", DisplayMemberPath = \"Name\", SelectedValuePath = \"Value\" };\n            ColorBlock = new StackPanel { Name = \"ColorBlock\" };\n            ClearColorButton = new Wpf.Ui.Controls.Button { Name = \"ClearColorButton\" };\n            ColorPicker = new ColorPickerControl { Name = \"ColorPicker\" };\n            ColorPreviewSwatch = new Border { Name = \"ColorPreviewSwatch\" };\n            ColorPreviewFill = new Border { Name = \"ColorPreviewFill\" };\n            ColorHexBox = new Wpf.Ui.Controls.TextBox { Name = \"ColorHexBox\" };\n            BodyPanel.Children.Add(new PadForge.Controls.SettingRow());\n            BodyPanel.Children.Add(InputRow);\n            BodyPanel.Children.Add(ChordSecondRow);\n            BodyPanel.Children.Add(AxisThresholdRow);\n            BodyPanel.Children.Add(UnmappedRow);\n            BodyPanel.Children.Add(ShiftMore);\n            MorePanel.Children.Add(ModeRow);\n            MorePanel.Children.Add(KindRow);\n            MorePanel.Children.Add(HostLayerRow);\n            MorePanel.Children.Add(new PadForge.Controls.SettingRow());\n            MorePanel.Children.Add(new PadForge.Controls.SettingRow());\n            MorePanel.Children.Add(CycleBlock);\n            MorePanel.Children.Add(DelayRow);\n            MorePanel.Children.Add(AutoCancelRow);\n            MorePanel.Children.Add(FlyoutRow);\n            MorePanel.Children.Add(ColorBlock);\n            ShiftMore.Content = MorePanel;\n        }\n"
       },
       {
-        "first": 34,
-        "last": 74
+        "first": 24,
+        "last": 1105
+      },
+      {
+        "text": "        // 1106-1115: the icon button opens the shared icon picker, which\n        // the page shows, and its pick sets the layer's icon."
+      },
+      {
+        "first": 1116,
+        "last": 1232
       }
     ],
     "check": {
       "1": "using System;",
-      "2": "using System.Collections.Generic;",
       "9": "using PadForge.Engine.Data;",
       "13": "namespace PadForge.Views",
       "14": "{",
       "22": "public partial class ShiftActivatorDialog : DialogWindow",
-      "34": "/// <summary>The mask identities a new or renamed layer may not",
+      "23": "{",
+      "24": "public ShiftActivator Result { get; private set; }",
       "43": "internal static HashSet<string> BuildReservedMasks(",
-      "53": "        }",
       "60": "internal static string DeriveUniqueMask(string name, HashSet<string> reserved)",
-      "74": "        }",
-      "342": "_existingLayerMasks = BuildReservedMasks(_otherActivators);",
-      "960": "string mask = DeriveUniqueMask(name, _existingLayerMasks);"
+      "114": "public ShiftActivatorDialog(string baseName, string baseColor, string baseIcon,",
+      "117": "InitializeComponent();",
+      "225": "public ShiftActivatorDialog(",
+      "233": "InitializeComponent();",
+      "545": "private static Color? ParseColor(string hex)",
+      "895": "private void SaveButton_Click(object sender, RoutedEventArgs e)",
+      "1053": "private void DeleteLayerButton_Click(object sender, RoutedEventArgs e)",
+      "1104": "}",
+      "1105": "",
+      "1106": "private void IconPickerButton_Click(object sender, RoutedEventArgs e)",
+      "1107": "{",
+      "1108": "IconPickerHost.Open(IconPickerButton, _selectedIcon,",
+      "1115": "}",
+      "1116": "",
+      "1117": "internal static readonly EmojiCategory[] EmojiCatalog = new[]",
+      "1231": "}",
+      "1232": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "DialogSettingResets.Shift.cs",
+    "source": "PadForge.App/Views/DialogSettingResets.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 31
+      }
+    ],
+    "check": {
+      "1": "using System.Windows;",
+      "3": "namespace PadForge.Views",
+      "4": "{",
+      "5": "public partial class ShiftActivatorDialog",
+      "6": "{",
+      "7": "private void ResetSetting_Click(object sender, RoutedEventArgs e)",
+      "9": "if (sender is not FrameworkElement { Tag: string field }) return;",
+      "30": "}",
+      "31": "}"
+    },
+    "prefix": "",
+    "suffix": "}"
+  },
+  {
+    "name": "ColorPickerControl.Values.cs",
+    "source": "PadForge.App/Views/ColorPickerControl.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 3
+      },
+      {
+        "first": 7,
+        "last": 9
+      },
+      {
+        "text": "    /// <summary>PadForge's color plate as far as its color goes: Red,\n    /// Green and Blue, which the Shift Layer window's lines read, set and\n    /// watch. The page draws the plate, its hue strip and its cursors from\n    /// the color, and sends the color a drag on it makes.</summary>"
+      },
+      {
+        "first": 21,
+        "last": 22
+      },
+      {
+        "text": "        // 23-29: the peer that keeps the plate out of a screen reader's\n        // control view, which the page's plate does."
+      },
+      {
+        "first": 30,
+        "last": 58
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 89,
+        "last": 90
+      },
+      {
+        "text": "            // 91-96: the plate's hue, its strip and its cursors follow the\n            // color, which the page draws."
+      },
+      {
+        "first": 97,
+        "last": 97
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "2": "using System.Windows;",
+      "3": "using System.Windows.Controls;",
+      "7": "",
+      "8": "namespace PadForge.Views",
+      "9": "{",
+      "21": "public partial class ColorPickerControl : UserControl",
+      "22": "{",
+      "28": "protected override System.Windows.Automation.Peers.AutomationPeer OnCreateAutomationPeer()",
+      "30": "",
+      "31": "public static readonly DependencyProperty RedProperty = DependencyProperty.Register(",
+      "39": "public static readonly DependencyProperty BlueProperty = DependencyProperty.Register(",
+      "41": "new FrameworkPropertyMetadata((byte)255,",
+      "57": "set => SetValue(BlueProperty, value);",
+      "58": "}",
+      "89": "private static void OnRgbChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)",
+      "90": "{",
+      "93": "c.RecomputeHsvFromRgb();",
+      "97": "}"
     },
     "prefix": "",
     "suffix": "    }\n}"
+  },
+  {
+    "name": "FoldPart.MoreRow.cs",
+    "source": "PadForge.App/Controls/FoldPart.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 3
+      },
+      {
+        "first": 5,
+        "last": 5
+      },
+      {
+        "first": 8,
+        "last": 23
+      },
+      {
+        "text": "    // The box's fold holds its Hint and its open state, which the page's\n    // fold draws."
+      },
+      {
+        "first": 24,
+        "last": 25
+      },
+      {
+        "text": "        // 26-28, 33-49 and 58-145: the stored open state of a part with a\n        // StateKey (CardFoldState), and its screen reader peer. A part with\n        // no key opens closed and is not stored (20-22), as the Shift\n        // Layer window's More (ShiftActivatorDialog.xaml 208)."
+      },
+      {
+        "first": 29,
+        "last": 32
+      },
+      {
+        "first": 50,
+        "last": 56
+      },
+      {
+        "first": 146,
+        "last": 146
+      },
+      {
+        "first": 318,
+        "last": 339
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "3": "using System.Windows;",
+      "5": "using System.Windows.Controls;",
+      "8": "",
+      "9": "namespace PadForge.Controls",
+      "10": "{",
+      "22": "/// closes it. A part with no key opens closed and is not stored.</para>",
+      "23": "/// </summary>",
+      "24": "public abstract class FoldPart : Expander",
+      "25": "{",
+      "26": "public static readonly DependencyProperty StateKeyProperty = DependencyProperty.Register(",
+      "30": "public static readonly DependencyProperty HintProperty = DependencyProperty.Register(",
+      "31": "nameof(Hint), typeof(string), typeof(FoldPart), new PropertyMetadata(string.Empty));",
+      "32": "",
+      "52": "public string Hint",
+      "56": "}",
+      "146": "}",
+      "318": "",
+      "324": "public sealed class MoreRow : FoldPart",
+      "338": "}",
+      "339": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "SettingRow.Type.cs",
+    "source": "PadForge.App/Controls/SettingRow.cs",
+    "parts": [
+      {
+        "first": 2,
+        "last": 6
+      },
+      {
+        "text": "    /// <summary>One setting's row (#574), which the Shift Layer window's\n    /// lines show and hide. The page lays the row out.</summary>"
+      },
+      {
+        "first": 61,
+        "last": 62
+      },
+      {
+        "text": "        // 63-464: the row's layout, its Grow, Fills and reach, which the\n        // page's row does."
+      },
+      {
+        "first": 465,
+        "last": 466
+      }
+    ],
+    "check": {
+      "2": "using System.Windows;",
+      "3": "using System.Windows.Controls;",
+      "5": "namespace PadForge.Controls",
+      "6": "{",
+      "61": "public sealed class SettingRow : Panel",
+      "62": "{",
+      "465": "}",
+      "466": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "DecorativeImage.Type.cs",
+    "source": "PadForge.App/Controls/DecorativeImage.cs",
+    "parts": [
+      {
+        "first": 3,
+        "last": 13
+      },
+      {
+        "first": 14,
+        "last": 15
+      },
+      {
+        "text": "        // 16-32: the Image style it takes and its screen reader peer, which\n        // the page's image does."
+      },
+      {
+        "first": 33,
+        "last": 34
+      }
+    ],
+    "check": {
+      "3": "using System.Windows.Controls;",
+      "5": "namespace PadForge.Controls",
+      "6": "{",
+      "14": "public sealed class DecorativeImage : Image",
+      "15": "{",
+      "33": "}",
+      "34": "}"
+    },
+    "prefix": "",
+    "suffix": ""
   },
   {
     "name": "PadPage.Layers.cs",
     "source": "PadForge.App/Views/PadPage.xaml.cs",
     "parts": [
       {
-        "text": "\n        /// <summary>AddShiftLayer_Click (3239-3291) after its dialog. The\n        /// page shows the Shift Layer window and sends the window's Result.\n        /// The window derives the layer's mask from its name when it saves\n        /// (ShiftActivatorDialog.xaml.cs 960), and the box derives it here\n        /// with the window's own helpers (ShiftActivatorDialog.Masks.cs),\n        /// from the activators the handler hands the window as the others\n        /// (3262-3266).</summary>\n        internal void AddShiftLayer_Click(Engine.Data.ShiftActivator result)\n        {"
+        "first": 78,
+        "last": 83
+      },
+      {
+        "text": "\n        /// <summary>AddShiftLayer_Click (3239-3291) in two parts at its\n        /// ShowDialog (3271): its lines up to ShowDialog open the Shift Layer\n        /// window, which the page shows (ShiftDialog.cs), and its lines after\n        /// ShowDialog run when the window's Save closes it.</summary>\n        internal void AddShiftLayer_Click()\n        {"
       },
       {
         "first": 3241,
-        "last": 3241
+        "last": 3268
       },
       {
-        "text": "            // 3243-3260: the inputs the window offers, which the page lists."
+        "text": "                // 3269: the window's owner, the main window."
       },
       {
-        "first": 3262,
-        "last": 3264
+        "first": 3270,
+        "last": 3270
       },
       {
-        "text": "\n            // 3266-3271: the window, made with the slot's activators as the\n            // others, closes with its Result.\n            if (result == null) return;\n            result.LayerMask = ShiftActivatorDialog.DeriveUniqueMask(result.LayerName,\n                ShiftActivatorDialog.BuildReservedMasks(existing));"
+        "text": "            // 3271: ShowDialog. The lines after it run when the window's Save\n            // closes it with a Result.\n            ShowShiftDialog(dlg, () =>\n            {\n            if (dlg.Result == null) return;"
       },
       {
-        "first": 3273,
-        "last": 3286
+        "first": 3272,
+        "last": 3290
       },
       {
-        "text": "                { result };"
+        "text": "            });"
       },
       {
-        "first": 3288,
-        "last": 3288
+        "first": 3291,
+        "last": 3301
       },
       {
-        "text": "            _currentPadVm.ActiveLayerMask = result.LayerMask;"
-      },
-      {
-        "first": 3290,
-        "last": 3291
-      },
-      {
-        "text": "\n        /// <summary>ShiftLayer_Configure_Click (3394-3538) after its dialog,\n        /// for the layer of the tab's mask (3397). The page shows the Shift\n        /// Layer window, in its Base mode for Base (3406-3408), and sends\n        /// the window's Result. The box derives a layer's mask as\n        /// AddShiftLayer_Click does, from the other activators the handler\n        /// hands the window (3448-3452). The window's Delete Layer is the\n        /// page's confirm and then ConfirmAndDeleteLayer (3460-3464).</summary>\n        internal void ShiftLayer_Configure_Click(string mask, Engine.Data.ShiftActivator result)\n        {"
+        "text": "\n        /// <summary>ShiftLayer_Configure_Click (3394-3538) for the layer of the\n        /// tab's mask (3397), in two parts at each ShowDialog (3412 and 3457),\n        /// as AddShiftLayer_Click. The window's Delete Layer closes it, and the\n        /// handler's confirm (ConfirmAndDeleteLayer, 3462) is the page's, whose\n        /// Delete calls ConfirmAndDeleteLayer's lines after it.</summary>\n        internal void ShiftLayer_Configure_Click(string mask)\n        {"
       },
       {
         "first": 3396,
         "last": 3396
       },
       {
+        "text": "            // 3397: the tab's mask, which the page sends."
+      },
+      {
         "first": 3398,
-        "last": 3405
+        "last": 3409
       },
       {
-        "text": "                // 3406-3412: the window in its Base mode closes with its\n                // Result.\n                if (result == null) return;\n                baseMs.BaseLayerName = result.LayerName ?? \"\";\n                baseMs.BaseColor = result.Color ?? \"\";\n                baseMs.BaseIcon = result.Icon ?? \"\";\n                baseMs.BaseFlyout = result.Flyout ?? \"\";"
+        "text": "                    // 3410: the window's owner, the main window."
       },
       {
-        "first": 3417,
-        "last": 3426
+        "first": 3411,
+        "last": 3411
       },
       {
-        "text": "            // 3428-3443: the inputs the window offers, which the page lists."
+        "text": "                // 3412: ShowDialog. The lines after it run when the window's\n                // Save closes it with a Result.\n                ShowShiftDialog(bdlg, () =>\n                {\n                if (bdlg.Result == null) return;"
       },
       {
-        "first": 3445,
-        "last": 3450
+        "first": 3413,
+        "last": 3418
       },
       {
-        "text": "\n            // 3452-3465: the window, made with the other activators, closes\n            // with its Result.\n            if (result == null) return;\n            result.LayerMask = ShiftActivatorDialog.DeriveUniqueMask(result.LayerName,\n                ShiftActivatorDialog.BuildReservedMasks(others));"
+        "text": "                });"
       },
       {
-        "first": 3467,
-        "last": 3474
+        "first": 3419,
+        "last": 3454
       },
       {
-        "text": "                ApplyShiftActivatorEdit(_currentPadVm.PadIndex, existing, result);"
+        "text": "                // 3455: the window's owner, the main window."
       },
       {
-        "first": 3476,
+        "first": 3456,
+        "last": 3456
+      },
+      {
+        "text": "            // 3457: ShowDialog. The lines after it run when the window's Save\n            // or its Delete Layer closes it.\n            ShowShiftDialog(dlg, () =>\n            {"
+      },
+      {
+        "first": 3458,
+        "last": 3461
+      },
+      {
+        "text": "                // 3462: ConfirmAndDeleteLayer, whose confirm the page asks\n                // next. Its Delete calls the lines after the confirm."
+      },
+      {
+        "first": 3463,
+        "last": 3537
+      },
+      {
+        "text": "            });"
+      },
+      {
+        "first": 3538,
         "last": 3635
       },
       {
@@ -2092,6 +2354,8 @@
     ],
     "check": {
       "1": "using System;",
+      "78": "/// <summary>RecorderService reference set by MainWindow at startup",
+      "83": "public static PadForge.Services.RecorderService Recorder { get; set; }",
       "3239": "private void AddShiftLayer_Click(object sender, RoutedEventArgs e)",
       "3241": "if (_currentPadVm == null) return;",
       "3249": "var first = _currentPadVm.Mappings.FirstOrDefault();",
@@ -2100,7 +2364,12 @@
       "3263": "var existing = slotMs?.ShiftActivators",
       "3264": "?? new System.Collections.Generic.List<Engine.Data.ShiftActivator>();",
       "3266": "var dlg = new ShiftActivatorDialog(available, existing: null, otherActivators: existing,",
+      "3267": "recorder: Recorder, padIndex: _currentPadVm.PadIndex, flyoutEnabled: LayerFlyoutIsOn())",
+      "3268": "{",
+      "3269": "Owner = Window.GetWindow(this),",
+      "3270": "};",
       "3271": "if (dlg.ShowDialog() != true || dlg.Result == null) return;",
+      "3272": "",
       "3273": "// Splice the new activator into the slot's MappingSet, rebuild",
       "3275": "slotMs = GetOrCreateSlotMappingSet(_currentPadVm.PadIndex);",
       "3284": "slotMs.ShiftActivators = new System.Collections.Generic.List<Engine.Data.ShiftActivator>(",
@@ -2109,7 +2378,11 @@
       "3288": "_currentPadVm.RebuildLayerTabs(slotMs.ShiftActivators);",
       "3289": "_currentPadVm.ActiveLayerMask = dlg.Result.LayerMask;",
       "3290": "_currentPadVm.ConfigItemDirtyCallback?.Invoke();",
-      "3291": "        }",
+      "3291": "}",
+      "3292": "",
+      "3293": "/// <summary>Whether the Shift Layer Flyout is on under Extras,",
+      "3298": "private static bool LayerFlyoutIsOn()",
+      "3301": "&& mainVm.Dashboard.EnableShiftLayerFlyout;",
       "3394": "private void ShiftLayer_Configure_Click(object sender, RoutedEventArgs e)",
       "3396": "if (_currentPadVm == null) return;",
       "3397": "string mask = TagToLayerMask(sender);",
@@ -2117,12 +2390,19 @@
       "3403": "if (string.Equals(mask, \"Base\", StringComparison.Ordinal))",
       "3405": "var baseMs = GetOrCreateSlotMappingSet(_currentPadVm.PadIndex);",
       "3406": "var bdlg = new ShiftActivatorDialog(",
+      "3408": "baseMs.BaseFlyout ?? \"\", flyoutEnabled: LayerFlyoutIsOn())",
+      "3409": "{",
+      "3410": "Owner = Window.GetWindow(this),",
+      "3411": "};",
       "3412": "if (bdlg.ShowDialog() != true || bdlg.Result == null) return;",
       "3413": "baseMs.BaseLayerName = bdlg.Result.LayerName ?? \"\";",
       "3414": "baseMs.BaseColor = bdlg.Result.Color ?? \"\";",
       "3415": "baseMs.BaseIcon = bdlg.Result.Icon ?? \"\";",
       "3416": "baseMs.BaseFlyout = bdlg.Result.Flyout ?? \"\";",
       "3417": "_currentPadVm.RebuildLayerTabs(baseMs.ShiftActivators);",
+      "3418": "_currentPadVm.ConfigItemDirtyCallback?.Invoke();",
+      "3419": "return;",
+      "3420": "}",
       "3422": "var slotMs = GetSlotMappingSet(_currentPadVm.PadIndex);",
       "3426": "if (existing == null) return;",
       "3428": "var available = new System.Collections.Generic.List<PadForge.ViewModels.InputChoice>();",
@@ -2131,9 +2411,16 @@
       "3448": "var others = new System.Collections.Generic.List<Engine.Data.ShiftActivator>();",
       "3450": "if (a != null && !ReferenceEquals(a, existing)) others.Add(a);",
       "3452": "var dlg = new ShiftActivatorDialog(available, existing, others,",
+      "3453": "recorder: Recorder, padIndex: _currentPadVm.PadIndex, flyoutEnabled: LayerFlyoutIsOn())",
+      "3454": "{",
+      "3455": "Owner = Window.GetWindow(this),",
+      "3456": "};",
       "3457": "if (dlg.ShowDialog() != true) return;",
       "3460": "if (dlg.DeleteRequested)",
+      "3461": "{",
       "3462": "ConfirmAndDeleteLayer(existing.LayerMask);",
+      "3463": "return;",
+      "3464": "}",
       "3465": "if (dlg.Result == null) return;",
       "3467": "// Apply edits in-place. LayerMask may change when the user",
       "3470": "using (PadForge.Services.InputService.EnterMenuEdit())",
@@ -2141,11 +2428,12 @@
       "3475": "ApplyShiftActivatorEdit(_currentPadVm.PadIndex, existing, dlg.Result);",
       "3477": "if (!string.Equals(oldMask, existing.LayerMask, StringComparison.Ordinal))",
       "3534": "RetagMacrosEverywhere(AllPadViewModels(), oldMask, existing.LayerMask);",
-      "3538": "        }",
+      "3537": "_currentPadVm.ConfigItemDirtyCallback?.Invoke();",
+      "3538": "}",
       "3540": "internal static void ApplyShiftActivatorEdit(int slot, Engine.Data.ShiftActivator existing,",
       "3603": "        }",
       "3607": "private void ClearShiftRuntimeForTouchedSlots(string oldMask, string newMask)",
-      "3635": "        }",
+      "3635": "}",
       "3646": "private string _renameTargetMask;",
       "3648": "private void ShiftLayer_Rename_Click(object sender, RoutedEventArgs e)",
       "3654": "if (string.Equals(TagToLayerMask(sender), \"Base\", StringComparison.Ordinal))",

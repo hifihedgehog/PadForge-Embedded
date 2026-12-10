@@ -1,8 +1,12 @@
 // Checks the pad page's shift-layer calls on a box (model/PageRoot.Layers.cs
-// 21 and 42). It records no page-check units. It adds a macro on slot 1, adds
-// a layer through AddShiftLayer_Click as the Shift Layer window's Save hands
-// it over, puts the macro on the layer, and deletes the layer through
-// ConfirmAndDeleteLayer as the page's confirm does. PadForge's delete
+// and ShiftDialog.cs). It records no page-check units. It adds a macro on
+// slot 1 and adds a layer through PadForge's Shift Layer window, which the
+// box runs: AddShiftLayer_Click opens it, and the run names the layer, picks
+// Passive, which needs no input, and presses Save. Configure opens the
+// window again on the layer's values, and Cancel closes it. The run puts the
+// macro on the layer, and deletes the layer through the window's Delete
+// Layer and then ConfirmAndDeleteLayer, as the page's confirm does. The
+// window's values print as booleans and counts. PadForge's delete
 // disables and untags every pad's macros on the layer, walking the main
 // window's pads (PadPage.xaml.cs 4265-4275). With walk set, the run makes
 // slot 2 as Add a Controller's Xbox tile does, puts a macro of slot 2 on
@@ -26,6 +30,15 @@
     var pad1 = null, pad2 = null, mac1 = null, mac2 = null, mask = null, made2 = false, layerAdded = false, tabs0 = 0;
     function list(v) { return Array.isArray(v) ? v : []; }
     function sameObj(a, b) { return !!a && !!b && a.$id !== undefined && a.$id === b.$id; }
+    function shiftWindow(what) {
+        return B.waitFor(function () {
+            var w = M.byId(pad1.$id).ShiftDialog;
+            return w && typeof w === "object" && M.byId(w.$id);
+        }, 8000, what);
+    }
+    function windowClosed(what) {
+        return B.waitFor(function () { return !M.byId(pad1.$id).ShiftDialog; }, 8000, what);
+    }
     function padAt(root, index) {
         return list(root && root.Pads).filter(function (p) { return p && p.PadIndex === index; })[0] || null;
     }
@@ -88,7 +101,19 @@
         if (pad2) mac2 = await newMacro(pad2, "page-check layer walk 2");
 
         B.step("the layer");
-        M.invoke(M.byId(pad1.$id), "AddShiftLayer_Click", { LayerName: LAYER });
+        M.invoke(M.byId(pad1.$id), "AddShiftLayer_Click");
+        var w = await shiftWindow("the Shift Layer window");
+        out.notes.push("+ Shift Layer opens the window: a suggested name " + !!w.LayerNameBoxText + ", mode " + w.ModeComboSelectedValue
+            + ", kind " + w.KindComboSelectedValue + ", Delete Layer shown " + w.DeleteLayerButtonVisible + ", "
+            + list(w.InputComboGroups).length + " input groups, body rows " + list(w.BodyPanelRows).length);
+        M.set(w, "LayerNameBoxText", LAYER);
+        M.set(w, "ModeComboSelectedValue", "Passive");
+        await B.waitFor(function () {
+            var x = M.byId(w.$id);
+            return x.LayerNameBoxText === LAYER && x.ModeComboSelectedValue === "Passive" && x.InputRowVisible === false;
+        }, 5000, "the window's name and Passive");
+        M.invoke(M.byId(w.$id), "SaveButton_Click");
+        await windowClosed("Save to close the window");
         await B.waitFor(function () {
             var p = M.byId(pad1.$id);
             return p.ActiveLayerMask && p.ActiveLayerMask !== "Base" && list(p.LayerTabs).length === tabs0 + 1;
@@ -96,10 +121,20 @@
         layerAdded = true;
         mask = M.byId(pad1.$id).ActiveLayerMask;
         var f1 = await B.fresh();
-        out.notes.push("AddShiftLayer_Click with LayerName " + LAYER + ": slot 1 at layer " + mask + " with "
+        out.notes.push("the window's Save: slot 1 at layer " + mask + " with "
             + list(M.byId(pad1.$id).LayerTabs).length + " layer tabs, and a fresh connection reads "
             + f1.get(pad1.$id, "ActiveLayerMask") + " with " + list(f1.get(pad1.$id, "LayerTabs")).length);
         noteFlags(f1, "after the layer was added");
+        B.step("configure");
+        M.invoke(M.byId(pad1.$id), "ShiftLayer_Configure_Click", { mask: mask });
+        var cw = await shiftWindow("the window for the layer");
+        out.notes.push("Configure opens the window: the layer's name " + (cw.LayerNameBoxText === LAYER) + ", mode " + cw.ModeComboSelectedValue
+            + ", Delete Layer shown " + cw.DeleteLayerButtonVisible);
+        if (cw.LayerNameBoxText !== LAYER || cw.ModeComboSelectedValue !== "Passive" || cw.DeleteLayerButtonVisible !== true)
+            throw new Error("Configure's window does not show the layer");
+        M.invoke(cw, "Cancel");
+        await windowClosed("Cancel to close the window");
+        if (list(M.byId(pad1.$id).LayerTabs).length !== tabs0 + 1) throw new Error("Cancel changed the layer tabs");
         var first = list(M.byId(pad1.$id).Mappings)[0], firstNow = first ? (f1.obj(first.$id) || {}) : {};
         out.notes.push("with layer " + mask + " shown, the first grid row, " + firstNow.TargetSettingName
             + ", reads NoInherit " + firstNow.NoInherit);
@@ -123,6 +158,11 @@
         noteFlags(await B.fresh(), "just before the delete");
 
         B.step("the delete");
+        M.invoke(M.byId(pad1.$id), "ShiftLayer_Configure_Click", { mask: mask });
+        var dw = await shiftWindow("the window for the delete");
+        M.invoke(dw, "DeleteLayerButton_Click");
+        await windowClosed("Delete Layer to close the window");
+        out.notes.push("Delete Layer closed the window, and the layer tabs still number " + list(M.byId(pad1.$id).LayerTabs).length);
         M.invoke(M.byId(pad1.$id), "ConfirmAndDeleteLayer", { mask: mask });
         await B.waitFor(function () {
             var p = M.byId(pad1.$id);
@@ -150,6 +190,11 @@
         out.error = String(e && e.message || e);
     } finally {
         try {
+            var open = pad1 && M.byId(pad1.$id) && M.byId(pad1.$id).ShiftDialog;
+            if (open && typeof open === "object") {
+                M.invoke(M.byId(open.$id), "Cancel");
+                await windowClosed("the window's clean-up");
+            }
             if (layerAdded && mask && pad1) {
                 M.invoke(M.byId(pad1.$id), "ConfirmAndDeleteLayer", { mask: mask });
                 await B.waitFor(function () { return M.byId(pad1.$id).ActiveLayerMask === "Base"; }, 8000, "the layer's clean-up");

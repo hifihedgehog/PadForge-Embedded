@@ -78,6 +78,8 @@ namespace System.Windows.Controls.Primitives
                     Select(null, -1);
                     return;
                 }
+                // An item the selector does not list is refused, and the
+                // selection stays (CoerceSelectedItem 393-408).
                 int at = Listed().IndexOf(value);
                 if (at < 0) return;
                 Select(value, at);
@@ -205,6 +207,16 @@ namespace System.Windows.Controls.Primitives
 
 namespace System.Windows.Controls
 {
+    /// <summary>An item a ListBox holds (PresentationFramework/System/
+    /// Windows/Controls/ListBoxItem.cs 24, dotnet/wpf, MIT), as far as its
+    /// content goes.</summary>
+    [BoxModel.WpfShim]
+    public class ListBoxItem : ContentControl { }
+
+    /// <summary>An item a ComboBox holds, a ListBoxItem (ComboBoxItem.cs 18).</summary>
+    [BoxModel.WpfShim]
+    public class ComboBoxItem : ListBoxItem { }
+
     [BoxModel.WpfShim]
     public class ComboBox : Primitives.Selector
     {
@@ -386,6 +398,17 @@ namespace System.Windows.Input
     /// mouse, so the event carries nothing of its own.</summary>
     [BoxModel.WpfShim]
     public class MouseButtonEventArgs : RoutedEventArgs { }
+
+    /// <summary>A key's event (PresentationCore/System/Windows/Input/
+    /// KeyEventArgs.cs 10, dotnet/wpf, MIT) as far as its key goes (Key,
+    /// 59). The page sends the key it took.</summary>
+    [BoxModel.WpfShim]
+    public class KeyEventArgs : RoutedEventArgs
+    {
+        public KeyEventArgs(Key key) => Key = key;
+
+        public Key Key { get; }
+    }
 }
 
 namespace Microsoft.Win32
