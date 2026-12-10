@@ -224,6 +224,22 @@
         }, function () { setTimeout(reconnect, 2000); });
     }
 
+    // A file the box wrote inside this page's call, such as an exported
+    // profile, offered as { op: "transfer", name, url }.
+    // A link to the url with the name to save under fetches it
+    // once, from this page's own origin, so the access code's cookie goes
+    // with it. Nothing goes to the model.
+    function saveTransfer(m) {
+        if (typeof m.url !== "string" || m.url.indexOf("/transfer/") !== 0) return;
+        var a = document.createElement("a");
+        a.href = m.url;
+        a.download = typeof m.name === "string" ? m.name : "";
+        a.hidden = true;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+    }
+
     function connect() {
         var proto = location.protocol === "https:" ? "wss:" : "ws:";
         var ws = new WebSocket(proto + "//" + location.host + "/ws");
@@ -235,6 +251,7 @@
             var m;
             try { m = JSON.parse(ev.data); } catch (e) { return; }
             if ((m.op === "graph" || m.op === "change") && toModel) Model.receive(m);
+            else if (m.op === "transfer") saveTransfer(m);
         };
         // When a connection's graph fails, the box closes it with 1011,
         // and the page then waits 30 s before it

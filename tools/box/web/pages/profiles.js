@@ -49,6 +49,7 @@
         ProfileDialog_PollingRate: "Polling Rate",                   // 3605
         ProfileDialog_RemoveGame_Format: "Remove {0}",               // 3613
         ProfileDialog_MoreHint: "Polling rate while this profile is loaded", // 3614
+        Profiles_Export: "Export\u2026",                              // 4392
         Settings_PollingRateCustomBox: "Custom polling rate in hertz" // 7245
     };
 
@@ -348,11 +349,13 @@
     }
 
     // The menu of a card's More (369-388), on the card's own profile:
-    // Edit, Save As, Save Current Setup Here, then a separator and Delete
-    // in the danger ink, each shown by its gate on the item. Each runs its
-    // command on the item (ProfileMenu_Click, ProfilesPage.xaml.cs
-    // 133-147), and Save Here and Delete ask first (MainWindow.xaml.cs
-    // 7081-7151). Export (379-380) is left out.
+    // Edit, Save As, Save Current Setup Here and Export, then a separator
+    // and Delete in the danger ink. Export shows on every card, and the
+    // others by their gates on the item. Each runs its command on the item
+    // (ProfileMenu_Click, ProfilesPage.xaml.cs 133-147), and Save Here and
+    // Delete ask first (MainWindow.xaml.cs 7081-7151). On the box, Export
+    // is the call ExportProfile, which hands the page the file
+    // (PageRoot.Profiles.cs, Transfer).
     function menuItems(item) {
         var edit = item.CanEdit === true;
         return [
@@ -362,17 +365,12 @@
                 run: function () { run("SaveAsProfileCommand", item); } },
             { words: W.Profiles_SaveHere, hidden: item.ShowsSaveHere !== true, enabled: offers(page.settings, "SaveSetupHereCommand"),
                 run: function () { confirmSaveHere(item); } },
+            { words: W.Profiles_Export, enabled: offers(page.settings, "ExportProfile"),
+                run: function () { run("ExportProfile", item); } },
             { separator: true, hidden: !edit },
             { words: W.Common_Delete, danger: true, hidden: !edit, enabled: offers(page.settings, "DeleteProfileCommand"),
                 run: function () { confirmDelete(item); } }
         ];
-    }
-
-    // Whether a card's menu holds an item. With Export left out, Default's
-    // card has none while another profile is the active one, and its More
-    // is left out then.
-    function hasMenu(item) {
-        return item.CanEdit === true || item.ShowsSaveAs === true || item.ShowsSaveHere === true;
     }
 
     // The three dots of More (365-367), 16 by 4.
@@ -487,7 +485,7 @@
         var count = c.stills.length;
         var inner = c.rows.clientWidth;
         if (!inner) return;
-        var more = c.more.hidden ? 0 : c.more.offsetWidth + 6;
+        var more = c.more.offsetWidth + 6;
         var result = plan(0, 0);
         for (var pass = 0; pass < 3; pass++) {
             var counted = c.count.hidden ? 0 : c.count.offsetWidth + 8;
@@ -649,7 +647,6 @@
         c.activeMark.hidden = !active;
         c.load.hidden = item.ShowsLoad !== true;
 
-        c.more.hidden = !hasMenu(item);
         c.more.setAttribute("aria-label", fmt(W.Profiles_CardMore_Format, name));
 
         if (prop === null || prop === "Controllers" || c.active !== active) {
