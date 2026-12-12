@@ -113,10 +113,55 @@ namespace HIDMaestro
             finally { lock (_lock) _pendingSlots.Remove(slot); }
         }
 
+        /// <summary>The profile the box puts on its cable for the one PadForge
+        /// asks for. A Bluetooth model goes on the cable as the same pad's
+        /// USB model, which is what a real one becomes when it is plugged in.
+        /// An Xbox pad's Bluetooth model would go out as the HID device the
+        /// pad is over Bluetooth (PresentsBluetoothHid, ControllerProfile.cs
+        /// 371-372). Over a cable the computer binds only its HID driver to
+        /// that device, so XInput never lists it and a game reads no
+        /// triggers. The USB model is the wired pad, which Windows binds to
+        /// its Xbox driver. The pairs are found by HIDMaestro's ids, as the
+        /// box's catalog has them (Catalog.CableModel,
+        /// tools/box/Catalog.cs 69-87). Only a pair with the same
+        /// main descriptor is swapped: PadForge builds the slot's frames from
+        /// its own profile (HMaestroVirtualController.cs 330-438), and
+        /// HIDMaestro packs them by the controller's (SubmitState), so the two
+        /// have to agree. Among HIDMaestro's profiles that holds for the four
+        /// Xbox pairs alone. Any other profile goes on the cable as it
+        /// is.</summary>
+        private HMProfile CableModel(HMProfile profile)
+        {
+            if (!profile.Inner.IsBluetooth) return profile;
+            string id = profile.Id, stem = id;
+            foreach (var suffix in new[] { "-bt-full", "-bt-v2", "-bt", "-ble" })
+                if (id.EndsWith(suffix, StringComparison.Ordinal))
+                {
+                    stem = id[..^suffix.Length];
+                    break;
+                }
+            var tries = new List<string> { id + "-usb", stem + "-usb" };
+            if (id.EndsWith("-bt-full", StringComparison.Ordinal)) tries.Add(stem + "-full");
+            tries.Add(stem);
+            var all = _inner.AllProfiles;
+            foreach (var t in tries)
+            {
+                if (t == id) continue;
+                foreach (var p in all)
+                    if (p.Id == t && string.Equals(p.Connection, "usb", StringComparison.OrdinalIgnoreCase))
+                        return string.Equals(p.DescriptorHex, profile.DescriptorHex, StringComparison.OrdinalIgnoreCase)
+                            ? p : profile;
+            }
+            return profile;
+        }
+
         /// <summary>HMContext.CreateAtSlot (HMContext.cs 841-911): every
-        /// refusal before anything is taken.</summary>
+        /// refusal before anything is taken. The box first swaps in the
+        /// profile it puts on its cable (CableModel), so the checks run on
+        /// the profile it presents.</summary>
         private HMController CreateAtSlot(int slot, HMProfile profile, string identityKey, HMBackend backend)
         {
+            profile = CableModel(profile);
             try
             {
                 profile.Inner.ValidateAtLoad();
