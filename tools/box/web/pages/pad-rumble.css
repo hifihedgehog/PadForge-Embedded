@@ -154,8 +154,11 @@
    comment at 136-183). Under the pointer it takes the button's fill and
    keeps its words' color (186-193). Pressed under the pointer, it takes
    the pressed fill and the pressed words' color (194-202). Disabled, its
-   words take the disabled color on no fill (203-207, with the style's own
-   transparent brushes, App.xaml 948-953). */
+   words take ButtonForegroundDisabled on no fill (203-207, with the
+   style's own transparent brushes, App.xaml 948-953). That brush is
+   wpfui's TextFillColorDisabled color (Dark.xaml 30 and 353), which
+   PadForge's theme leaves as it is: EmberTheme.cs 250 sets the
+   TextFillColorDisabledBrush brush only. */
 .rumble-section .ui-button.quiet-plain {
     min-height: 30px;
     padding: 0 10px;
@@ -166,7 +169,7 @@
 }
 .rumble-section .ui-button.quiet-plain:hover:not(:disabled) { background: var(--ButtonBackgroundPointerOver); }
 .rumble-section .ui-button.quiet-plain:hover:active:not(:disabled) { background: var(--ButtonBackgroundPressed); color: var(--ButtonForegroundPressed); }
-.rumble-section .ui-button.quiet-plain:disabled { border-color: transparent; background: transparent; color: var(--TextFillColorDisabledBrush); }
+.rumble-section .ui-button.quiet-plain:disabled { border-color: transparent; background: transparent; color: var(--ButtonForegroundDisabled); }
 
 /* The Constant Force line (7020-7062): 16 in, 4 under the switch and 8
    over the numbers. The grid's border is the control fill inside the
