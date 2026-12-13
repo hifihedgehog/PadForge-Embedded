@@ -94,7 +94,7 @@ install -d -o padforge -g padforge -m 0750 "$H"
 # 3. The program and its parts. A program file the old version had and the
 # new one lacks is removed. The user's files, such as PadForge.xml and
 # box.json, are in no list and stay.
-if systemctl is-active --quiet padforge-embedded.service 2> /dev/null; then
+if [ "$live" = yes ] && systemctl is-active --quiet padforge-embedded.service; then
     say "stopping the running box"
     systemctl stop padforge-embedded.service
 fi
