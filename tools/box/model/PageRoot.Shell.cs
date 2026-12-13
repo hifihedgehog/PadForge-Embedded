@@ -6,6 +6,7 @@
 using System.Text.Json;
 using BoxModel.Channel;
 using PadForge.Engine;
+using PadForge.Resources.Strings;
 using PadForge.ViewModels;
 
 namespace BoxModel;
@@ -48,6 +49,44 @@ public sealed partial class PageRoot
     /// call named, in PadForge's order, or null before the first.</summary>
     public IReadOnlyList<TypeBarChoice> TypeBar { get; private set; }
 
+    // The box
+    // leaves out what cannot apply on a box. PadForge gives a MIDI or VR
+    // choice that cannot be made its Windows advice as the reason: Windows
+    // MIDI Services in Settings, under Drivers, or SteamVR, which Settings
+    // installs (ControllerTypeChoice.For, AddControllerViewModel.cs 103-110,
+    // and AddRetypeButtons, MainWindow.xaml.cs 5815-5823). The parity
+    // rows are MIDI API selection and service recovery, Windows
+    // MIDI Services runtime install, and SteamVR install. The box sends such
+    // a choice with its name as its tooltip, as For gives a type with no
+    // reason, and no line. Its other members stay as PadForge built them,
+    // and a choice without that advice goes out unchanged.
+    static bool HasPcAdvice(VirtualControllerType type, string tip)
+        => type == VirtualControllerType.Midi && tip == Strings.Instance.Main_MIDI_NotRunning
+            || type == VirtualControllerType.Vr && tip == Strings.Instance.Main_VR_RequiresSteamVR;
+
+    static ControllerTypeChoice LeaveOutPcAdvice(ControllerTypeChoice c)
+        => !HasPcAdvice(c.Type, c.ToolTip) ? c : new ControllerTypeChoice
+        {
+            Type = c.Type,
+            AutomationId = c.AutomationId,
+            Name = c.Name,
+            Line = string.Empty,
+            ToolTip = c.Name,
+            IsAvailable = c.IsAvailable,
+        };
+
+    static AddControllerViewModel LeaveOutPcAdvice(AddControllerViewModel vm) => new()
+    {
+        Devices = vm.Devices,
+        SelectedDevice = vm.SelectedDevice,
+        Common = vm.Common.Select(c => LeaveOutPcAdvice(c)).ToArray(),
+        More = vm.More.Select(c => LeaveOutPcAdvice(c)).ToArray(),
+        FullNotice = vm.FullNotice,
+    };
+
+    static TypeBarChoice LeaveOutPcAdvice(TypeBarChoice c)
+        => HasPcAdvice(c.type, c.tip) ? new TypeBarChoice(c.type, c.name, c.name, c.available, c.active) : c;
+
     partial void ConfigureShell(GraphWriter gw)
     {
         _shell ??= new PadForge.MainWindowShell(_core);
@@ -62,7 +101,7 @@ public sealed partial class PageRoot
             if (a.ValueKind == JsonValueKind.Object && a.TryGetProperty("Device", out var d)
                 && d.ValueKind == JsonValueKind.String && !Guid.TryParse(d.GetString(), out device))
                 return;
-            AddController = _shell.BuildAddController(device);
+            AddController = LeaveOutPcAdvice(_shell.BuildAddController(device));
             Raise(nameof(AddController));
         });
         // The sidebar's power switch, OnSidebarPowerToggle (4824-4833).
@@ -94,7 +133,7 @@ public sealed partial class PageRoot
             if (!TryPad(a, out int pad)) return;
             var bar = new List<TypeBarChoice>();
             _shell.AddRetypeButtons(bar, pad);
-            TypeBar = bar;
+            TypeBar = bar.Select(c => LeaveOutPcAdvice(c)).ToList();
             Raise(nameof(TypeBar));
         });
         // A choice on the type bar: ChangeSlotType (4886-4936), which the

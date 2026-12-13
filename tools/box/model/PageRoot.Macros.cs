@@ -37,6 +37,52 @@ public sealed partial class PageRoot
             if (StepOf(pad, a, ids) is MacroAction step)
                 pad.SourcePickersPage?.DeviceAxisIndexPicker_DropDownOpened(step);
         });
+        // A step moved in the list of steps (PadPage.xaml 14255-14265). A
+        // drop runs ActionsList_Drop (PadPage.xaml.cs 6926-6938), whose
+        // Actions.Move puts the dragged step in the place of the step under
+        // the pointer, and Alt+Up or Alt+Down runs MoveStep (6974-6981), the
+        // same Move one place up or down. The page works out both places.
+        // The box moves only when each is a place in the list and they
+        // differ, the guards of both (6932-6935, 6978), and then picks
+        // the moved step, as each handler sets the list's SelectedItem,
+        // which is bound to SelectedAction (PadPage.xaml 14256). arg:
+        // { "From": n, "To": n }.
+        Add(gw, typeof(MacroItem), "Actions.Move", (o, a, _) =>
+        {
+            var macro = (MacroItem)o;
+            var actions = macro.Actions;
+            if (a.ValueKind != JsonValueKind.Object
+                || !a.TryGetProperty("From", out var f) || f.ValueKind != JsonValueKind.Number || !f.TryGetInt32(out int from)
+                || !a.TryGetProperty("To", out var t) || t.ValueKind != JsonValueKind.Number || !t.TryGetInt32(out int to))
+                return;
+            if (from < 0 || from >= actions.Count || to < 0 || to >= actions.Count || from == to) return;
+            var moved = actions[from];
+            actions.Move(from, to);
+            macro.SelectedAction = moved;
+        });
+        // Add from List (PadPage.xaml 13723-13754): a pick runs
+        // MacroTriggerPick_SelectionChanged (PadPage.xaml.cs 3375-3392), and
+        // these are its lines from 3382 on. Its list is the slot's
+        // SlotMacroTriggerChoices (PadViewModel.cs 1846), so the box takes
+        // only one of those, of the slot whose macro this is. arg: the
+        // choice, as {"$ref": id}.
+        Add(gw, typeof(MacroItem), "MacroTriggerPick_SelectionChanged", (o, a, ids) =>
+        {
+            var macro = (MacroItem)o;
+            if (a.ValueKind != JsonValueKind.Object || !a.TryGetProperty("$ref", out var r)
+                || r.ValueKind != JsonValueKind.Number || !r.TryGetInt64(out long id)
+                || ids.Find(id) is not InputChoice choice) return;
+            var pad = Pads.FirstOrDefault(p => p.Macros.Contains(macro));
+            if (pad == null || !pad.SlotMacroTriggerChoices.Contains(choice)) return;
+            if (!MacroItem.TryBuildTriggerEntry(choice, out var entry)) return;
+            var entries = new List<MacroItem.TriggerInputEntry>(macro.GetTriggerInputEntries());
+            foreach (var ex in entries)
+                if (ex != null && ex.DeviceGuid == entry.DeviceGuid
+                    && string.Equals(ex.Spec, entry.Spec, StringComparison.Ordinal))
+                    return;
+            entries.Add(entry);
+            macro.SetTriggerInputEntries(entries);
+        });
     }
 
     /// <summary>The step an arg names as {"$ref": id}, when it is a step of

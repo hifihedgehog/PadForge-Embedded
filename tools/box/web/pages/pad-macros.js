@@ -1008,12 +1008,12 @@
     // no pick, with its face drawn over it, the words and a chevron in the
     // text color. Picking one asks the box to add it
     // (MacroTriggerPick_SelectionChanged, PadPage.xaml.cs 3375-3392) and
-    // clears the picker. The page asks through the model's call op, so
-    // the picker works while the macro lists that call in $calls and the
-    // model has call. On the closed picker Down, Up, Home and End open the
-    // list (3349-3362), and no typed character searches, Space included, as
-    // text search is off (13736). The shared ComboBox draws no group heads
-    // yet.
+    // clears the picker. The page runs the macro's command of that name
+    // with the picked choice, so the picker works while the macro lists it
+    // among its $commands. On the closed picker Down, Up, Home and End
+    // open the list (3349-3362), and no typed character searches, Space
+    // included, as text search is off (13736). The shared ComboBox draws no
+    // group heads yet.
     function addFromList(es, pad, macro, after) {
         var grid = h("span", "macros-addlist");
         var select = el("select", "macros-addlist-combo", null, grid);
@@ -1026,9 +1026,7 @@
         face.appendChild(strokeIcon("M 1,3 L 5,7 L 9,3", 1.4, true, 10));
         var choices = [];
         function can() {
-            var m = es.model();
-            return Array.isArray(macro.$calls) && macro.$calls.indexOf("MacroTriggerPick_SelectionChanged") >= 0
-                && !!m && typeof m.call === "function";
+            return es.has(macro, "MacroTriggerPick_SelectionChanged");
         }
         function tip() {
             var box = select.boxCombo && select.boxCombo.box;
@@ -1065,7 +1063,7 @@
             select.selectedIndex = -1;
             if (UI && UI.refresh) UI.refresh(select);
             tip();
-            if (choice && can()) es.model().call(macro, "MacroTriggerPick_SelectionChanged", choice);
+            if (choice && can()) es.invoke(macro, "MacroTriggerPick_SelectionChanged", choice);
         });
         grid.addEventListener("keydown", function (e) {
             var combo = select.boxCombo;
@@ -1085,7 +1083,7 @@
         }, true);
         fill();
         es.watch(pad, "SlotMacroTriggerChoices", function () { es.frame(fill); });
-        es.watch(macro, "$calls", fill);
+        es.watch(macro, "$commands", fill);
         after.push(tip);
         return grid;
     }

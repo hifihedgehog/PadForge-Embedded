@@ -39,7 +39,6 @@
         Profiles_ShortcutMode_Next: "Next Profile", // 315
         Profiles_ShortcutMode_Previous: "Previous Profile", // 316
         Profiles_ShortcutMode_Specific: "Specific Profile", // 317
-        Profiles_ShortcutMode_ToggleWindow: "Show or Hide PadForge", // 318
         Profiles_ShortcutMode_ToggleVCsDisabled: "Turn Virtual Controllers On or Off", // 319
         Settings_RecordProblem_SaveLastMinute: "Save the Last 60 Seconds", // 1353
         MacroAction_DisconnectController_Tooltip: "Drops the controller’s Bluetooth link so it goes to sleep. Bluetooth connections only.", // 1547
@@ -194,8 +193,6 @@
         ResetLabel_HoldMode: "Hold Mode", // 5806
         KeyboardScreens_Kind_Monochrome: "Monochrome Screen", // 6027
         KeyboardScreens_Kind_Color: "Color Screen", // 6028
-        KeyboardScreens_Kind_Arx: "Arx Control", // 6029
-        KeyboardScreens_Kind_Strike7: "S.T.R.I.K.E. 7", // 6030
         KeyboardScreens_Mode_Off: "Off", // 6031
         KeyboardScreens_Mode_Stopwatch: "Stopwatch", // 6032
         KeyboardScreens_Mode_Lightbar: "Lightbar Color", // 6033
@@ -238,8 +235,6 @@
         MacroAction_KeyColors_Duration: "Time", // 6423
         MacroAction_KeyColors_RestKeep: "Keep Their Colors", // 6424
         MacroAction_SetKeyColors_Hint: "The action lights the same keys on every keyboard this virtual controller lights, over the colors it sets for them under Lights & Sound. The numbers show the order picked. Countdown turns the keys off one at a time, the last one picked first, so pick 1 to 0 for a cooldown on the number row. A keyboard or mouse lights only while its Control This Device’s Lighting is on.", // 6425
-        KeyboardScreens_Kind_Overlay: "Screen Overlay", // 6437
-        Macro_KeyboardScreen_Overlay: "Overlay", // 6454
         MacroAction_Type_ProfileShortcut: "Profile Shortcut", // 6581
         MacroAction_Type_ProblemRecording: "Problem Recording", // 6584
         MacroAction_ProblemRecording_Toggle: "Start or Stop Recording", // 6586
@@ -1038,6 +1033,11 @@
                 return part;
             }
         },
+        // Left out on the box:
+        // StepFieldsRunProgram, the program, its arguments and its working
+        // folder (PadPage.xaml 14301-14331), since the step starts a program
+        // on the PC.
+
         // StepFieldsTextBlock (14339-14362), 6 under it: the text,
         // 220 by 64, written as it is typed, its label at the row's top 12
         // down, and the delay between letters in ms, written when its box
@@ -1526,6 +1526,13 @@
         // KeyboardScreenFormats.cs 9-16). The setter takes a kind out of
         // range as Monochrome (MacroItem.cs 5220-5230), and the reset puts
         // back Monochrome (SettingResetCommands.cs 2088-2092).
+        //
+        // Left out on the box, each
+        // keeping its place so the kinds before it keep theirs: Arx Control
+        // and S.T.R.I.K.E. 7, which PadForge reaches only through their
+        // makers' software on the PC,
+        // and Screen Overlay, a window on the PC's display,
+        // PadPage.xaml 14952-14954.
         {
             flag: "IsKeyboardScreenKindType",
             members: ["ScreenKindIndex"],
@@ -1535,9 +1542,9 @@
                 row.appendChild(tag(fixedCombo(src, a, "ScreenKindIndex", [
                     { text: SW.KeyboardScreens_Kind_Monochrome },
                     { text: SW.KeyboardScreens_Kind_Color },
-                    { text: SW.KeyboardScreens_Kind_Arx },
-                    { text: SW.KeyboardScreens_Kind_Strike7 },
-                    { text: SW.KeyboardScreens_Kind_Overlay }
+                    { leftOut: true },
+                    { leftOut: true },
+                    { leftOut: true }
                 ], { byIndex: true, minWidth: 180, sizeToItems: true, label: SW.Macro_KeyboardScreen_Kind }), 14948));
                 row.appendChild(settingReset(src, a, "ScreenKind", SW.Macro_KeyboardScreen_Kind, 14956));
                 return row;
@@ -1554,6 +1561,11 @@
         // ProfileShortcutName when the focus leaves it (pad-kit.js,
         // editCombo). The reset puts back Specific Profile with no name
         // (SettingResetCommands.cs 2067-2070).
+        //
+        // Left out on the box,
+        // keeping its place so the mode after it keeps its own: Show or Hide
+        // PadForge, PadForge's window (PadPage.xaml 14969, parity
+        // item Profile Shortcut action).
         {
             flag: "IsProfileShortcutType",
             members: ["ProfileShortcutModeIndex", "ShowsProfileShortcutName", "ProfileShortcutName", "ProfileShortcutChoices"],
@@ -1564,7 +1576,7 @@
                     { text: SW.Profiles_ShortcutMode_Specific },
                     { text: SW.Profiles_ShortcutMode_Next },
                     { text: SW.Profiles_ShortcutMode_Previous },
-                    { text: SW.Profiles_ShortcutMode_ToggleWindow },
+                    { leftOut: true },
                     { text: SW.Profiles_ShortcutMode_ToggleVCsDisabled }
                 ], { byIndex: true, minWidth: 200, label: SW.MacroAction_Type_ProfileShortcut }), 14964));
                 var name = row.appendChild(tag(K.editCombo(src, a, "ProfileShortcutName", {
@@ -1597,37 +1609,17 @@
                 return row;
             }
         },
-        // StepFieldsScreenOverlayTarget (14996-15003), for Show Keyboard
-        // Screen and Keyboard Screen Mode with the Screen Overlay kind, Toggle
-        // Screen Overlay and Pan Keyboard Screen Picture
-        // (IsScreenOverlayTargetType, MacroItem.cs 3523): Every Overlay and
-        // the overlays by number (KeyboardScreenService.cs 1198-1203), 180
-        // wide at the least and sized to its items, writing
-        // ScreenOverlayNumber, which the setter holds to 0 through 8
-        // (MacroItem.cs 5235-5245, KeyboardScreenInfo.cs 21). The language
-        // changing makes the list again (MacroItem.cs 2939-2955). The reset
-        // puts back Every Overlay, 0 (SettingResetCommands.cs 2078-2082).
-        {
-            flag: "IsScreenOverlayTargetType",
-            members: ["ScreenOverlayChoices", "ScreenOverlayNumber"],
-            build: function (src, a) {
-                var row = line();
-                row.appendChild(label(SW.Macro_KeyboardScreen_Overlay));
-                row.appendChild(tag(picker(src, a, "ScreenOverlayNumber", {
-                    items: function () { return a.ScreenOverlayChoices; },
-                    minWidth: 180, sizeToItems: true, label: SW.Macro_KeyboardScreen_Overlay,
-                    watch: [a, "ScreenOverlayChoices"]
-                }), 14999));
-                row.appendChild(settingReset(src, a, "ScreenOverlayNumber", SW.Macro_KeyboardScreen_Overlay, 15001));
-                return row;
-            }
-        },
-        // StepFieldsCrosshairTarget (15006-15013) and
-        // StepFieldsTouchControllerPad (15017-15032) stay off the page:
-        // Toggle Crosshair and Show Touch Controller Pad act on what PadForge
-        // draws on the PC's screen. Show Keyboard
-        // Screen's pictures (StepFieldsShowKeyboardScreen, 15036-15076) wait
-        // for Add Picture, as Show Dreamcast Screen's do.
+        // Left out on the box, since
+        // each acts on a window PadForge draws on the PC's display:
+        // StepFieldsScreenOverlayTarget, the Screen Overlay a keyboard screen
+        // step acts on (PadPage.xaml 14993-15003, PadForge's Screen
+        // Overlay), and StepFieldsCrosshairTarget and
+        // StepFieldsTouchControllerPad, for Toggle Crosshair and Show Touch
+        // Controller Pad (PadPage.xaml 15004-15032, PadForge's On-screen
+        // extras actions).
+
+        // Show Keyboard Screen's pictures (StepFieldsShowKeyboardScreen,
+        // 15036-15076) wait for Add Picture, as Show Dreamcast Screen's do.
         //
         // StepFieldsKeyboardScreenMode (15079-15102): Show, the modes in
         // their own order, 180 wide at the least and sized to its items,
@@ -2020,6 +2012,12 @@
                 return part;
             }
         },
+        // Left out on the box:
+        // StepFieldsSystemVolume and StepFieldsAppVolume, the axis that sets
+        // the PC's master volume or one program's volume in its mixer, with
+        // the program and the limit (PadPage.xaml 15730-15922), since both
+        // drive the PC's own audio.
+
         // StepFieldsMouseMove (15924-16008), 6 under it, for the MouseMove
         // and MouseScroll types (IsMouseMoveType, MacroItem.cs 3163): Axis
         // From, 150 wide at the least, then the virtual controller's axis
@@ -2302,17 +2300,16 @@
         // Actions.Move (PadPage.xaml.cs 6936, 6979): the box moves the one
         // step with the list's own Move, so the step keeps its pick and its
         // bindings, and the list's change comes back. Actions has no
-        // setter, so the page asks with the call op, and only once the
-        // macro lists the call among the calls it takes ("$calls") and the
-        // model can send one. Until then no drag starts and Alt+Up and
-        // Alt+Down do nothing.
+        // setter, so the page runs the macro's command Actions.Move with
+        // the two places, { From, To }, while the macro lists it among its
+        // $commands. Until then no drag starts and Alt+Up and Alt+Down do
+        // nothing.
         function canMove() {
-            var m = model();
-            return K.list(macro.$calls).indexOf("Actions.Move") >= 0 && !!m && typeof m.call === "function";
+            return src.has(macro, "Actions.Move");
         }
 
         function move(from, to) {
-            if (canMove()) model().call(macro, "Actions.Move", from, to);
+            if (canMove()) src.invoke(macro, "Actions.Move", { From: from, To: to });
         }
 
         // A control inside a step takes its own press: a ButtonBase, a
