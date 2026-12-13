@@ -14,5 +14,9 @@ here=$(cd "$(dirname "$0")" && pwd)
 payload=$(realpath -e "$1")
 work=${2:-$HOME/box-image-work}
 ig=${RPI_IMAGE_GEN:-$HOME/rpi-image-gen}/rpi-image-gen
+# The builder looks for mkdosfs and fdisk, which Debian keeps in /usr/sbin,
+# outside an ordinary user's path.
+PATH=$PATH:/usr/sbin:/sbin
+export PATH
 mkdir -p "$work"
 exec "$ig" build -S "$here" -c pi4.yaml -B "$work" -- IGconf_box_payload="$payload" IGconf_sbom_enable=n

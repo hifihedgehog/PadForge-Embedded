@@ -28,6 +28,6 @@ mmdebstrap:
       d=/var/tmp/padforge-embedded-payload
       rm -rf "$1$d"
       mkdir -p "$1$d"
-      tar -xzf "$IGconf_box_payload" -C "$1$d" --strip-components=1
+      tar --no-same-owner -xzf "$IGconf_box_payload" -C "$1$d" --strip-components=1
       chroot "$1" "$d/install.sh"
       rm -rf "$1$d"
