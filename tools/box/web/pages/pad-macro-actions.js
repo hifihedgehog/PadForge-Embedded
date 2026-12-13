@@ -245,6 +245,46 @@
         Macro_Reset_OffsetY: "Reset Offset Y" // 6591
     };
 
+    // Left out on the box: these
+    // whole sentences of PadForge's leave the hints and the type list's
+    // tooltips as the page draws them (lessRuled). Set Chroma Color's hint
+    // loses its last sentence, since Razer Synapse is software on the PC.
+    // The others speak only of the Screen
+    // Overlay, a window PadForge draws on the PC's display.
+    //
+    // The box paints the macro's color straight to Razer devices, the path
+    // that runs with Synapse closed: RazerDirectBackend.cs 1147 reads the
+    // macro, and PeripheralOutputs.cs 1226-1231 paints its slot's Razer
+    // devices with no claim behind it. Show Keyboard Screen's hint
+    // (PadPage.xaml 15072) is drawn with its fields, which wait for Add
+    // Picture. The Stopwatch's tooltip and hint (6110, 6113) stay whole,
+    // since each names the Screen Overlay in a sentence about keyboard
+    // screens.
+    var RULED_OUT = [
+        "Needs Razer Synapse running.", // 4850
+        "A Screen Overlay moves when its zoom is above 100 percent, whichever slot runs the macro. " +
+            "A macro that names one overlay moves that overlay alone.", // 6117
+        "A Screen Overlay moves the same way when its zoom is above 100 percent.", // 6115
+        "The Screen Overlay takes them from any slot.", // 6102
+        "The Screen Overlay takes it from any slot.", // 6106
+        "A Screen Overlay keeps each picture’s own shape, up to 800 pixels on its longer side." // 6104
+    ];
+
+    // A line of PadForge's less the RULED_OUT sentences it holds, each
+    // taken with the space that joins it to the sentence before or after.
+    function lessRuled(words) {
+        var s = words == null ? "" : String(words);
+        RULED_OUT.forEach(function (cut) {
+            var at = s.indexOf(cut), end;
+            if (at < 0) return;
+            end = at + cut.length;
+            if (at > 0 && s.charAt(at - 1) === " ") at -= 1;
+            else if (s.charAt(end) === " ") end += 1;
+            s = s.slice(0, at) + s.slice(end);
+        });
+        return s;
+    }
+
     // Plumbing
 
     function model() { return global.padforge && global.padforge.model; }
@@ -437,7 +477,8 @@
     // function that reads it), display and value (the item's members it
     // shows and writes, DisplayMemberPath and SelectedValuePath, Display
     // and Value unless set), group (the member it groups on, a
-    // GroupStyle), tip (the member each item's tooltip reads), minWidth,
+    // GroupStyle), tip (the member each item's tooltip reads, less the
+    // RULED_OUT sentences), minWidth,
     // minHeight, width, label, cls, sizeToItems
     // (ComboBoxWidthBehavior.SizeToItems), watch ([obj, member] whose
     // change refills the list), item (SelectedItem bound) }. It shows the
@@ -474,7 +515,7 @@
                 }
                 var opt = el("option", null, words(it[display]), into);
                 opt.value = String(values.length);
-                if (o.tip && it[o.tip]) opt.title = String(it[o.tip]);
+                if (o.tip && it[o.tip]) opt.title = lessRuled(it[o.tip]);
                 values.push(o.item ? it : it[value]);
             });
             pick(obj[prop]);
@@ -1424,7 +1465,7 @@
                 var part = K.stack("macro-actions-chroma");
                 part.appendChild(tag(K.colorPicker(src, a, ["LightbarR", "LightbarG", "LightbarB"]), 14732));
                 part.appendChild(swatch(src, a));
-                part.appendChild(note(SW.MacroAction_SetChromaColor_Hint));
+                part.appendChild(note(lessRuled(SW.MacroAction_SetChromaColor_Hint)));
                 return part;
             }
         },
@@ -1527,12 +1568,13 @@
         // range as Monochrome (MacroItem.cs 5220-5230), and the reset puts
         // back Monochrome (SettingResetCommands.cs 2088-2092).
         //
-        // Left out on the box, each
-        // keeping its place so the kinds before it keep theirs: Arx Control
-        // and S.T.R.I.K.E. 7, which PadForge reaches only through their
-        // makers' software on the PC,
-        // and Screen Overlay, a window on the PC's display,
-        // PadPage.xaml 14952-14954.
+        // Left out on the box: Arx
+        // Control and S.T.R.I.K.E. 7, which PadForge reaches only through
+        // their makers' software on the PC,
+        // and Screen Overlay, a window on the PC's
+        // display, PadPage.xaml 14952-14954.
+        // They are the last three kinds, so a step that holds one of them
+        // shows no kind.
         {
             flag: "IsKeyboardScreenKindType",
             members: ["ScreenKindIndex"],
@@ -1707,7 +1749,7 @@
                 }), 15136));
                 step.appendChild(K.unit(SW.Common_Pixels));
                 step.appendChild(settingReset(src, a, "PanStep", SW.Macro_Pan_Step, 15138));
-                part.appendChild(note(SW.MacroAction_PanKeyboardScreen_Hint));
+                part.appendChild(note(lessRuled(SW.MacroAction_PanKeyboardScreen_Hint)));
                 return part;
             }
         },
