@@ -122,8 +122,6 @@
         Mapping_LeanSensitivity_Tooltip: "Per-source tilt sensitivity multiplier. 1.0 = 90° of tilt for full deflection. Values above 1.0 reach full deflection with less tilt.", // 3370
         Pad_Mapping_Accel: "Acceleration", // 3784
         Pad_Mapping_Accel_Tooltip: "Fast motion on this input is amplified, slow motion passes through unchanged. 0 keeps the response flat. Imports carry Steam’s mouse acceleration here on stick-hosted rows.", // 3785
-        Mapping_MouseCursorSensitivity: "Sensitivity", // 3404
-        Mapping_MouseCursorSensitivity_Tooltip: "Per-source cursor sensitivity. 1.0 reaches full stick deflection at 10% of the width of the pointer’s monitor from its center. Values above 1.0 reach full deflection with less cursor travel. Values below 1.0 need more.", // 3405
         Mapping_MouseSpeedSensitivity_Tooltip: "How much of the stick a speed gives. At 1.00 the stick reaches full deflection at 16,000 counts a second, at every polling rate and mouse report rate.", // 3441
         Mapping_MouseSpeedSensitivity: "Sensitivity", // 3440
         Mapping_MouseBackToCenter_Tooltip: "Once the mouse slows or stops, the stick comes back no faster than this. 0 lets it come back with the mouse.", // 3443
@@ -142,8 +140,6 @@
         Mapping_MouseTravelSteer: "Steer", // 3420
         Mapping_MouseTravelSteerInput_Tooltip: "The button that lets the mouse steer, on any device of this slot. With none picked, the mouse always steers.", // 3426
         Mapping_MouseTravelSteerInput: "Steer Input", // 3425
-        Mapping_MousePositionAnchor_Tooltip: "With a Steer Input, the stick measures from where the pointer was when steering began, as a stick on a phone’s screen starts where the finger lands. Off, it measures from the center of the pointer’s monitor.", // 3445
-        Mapping_MousePositionAnchor: "Start Where Steering Began", // 3444
         Mapping_MouseTravelSmoothing_Tooltip: "Evens out a mouse that reports unevenly. The stick trails the hand by about this long. 0 is off.", // 3428
         Mapping_MouseTravelSmoothing: "Smoothing", // 3427
         Common_Ms: "ms", // 121
@@ -3796,14 +3792,17 @@
     // The Source picker's entries carry a mouse family's line, where it has
     // one, under its name (SourceInputChoice). The Steer Input picker's
     // list is a line's own (MouseTravelLine.SteerInputs), which no filter
-    // narrows.
+    // narrows. No picker offers the inputs the page leaves out
+    // (padforge.pad.leftOutInput in pages/pad.js).
     function fillChoices(p) {
         var s = p.select;
         var filter = p.unfiltered ? null : filterOf();
+        var leftOut = global.padforge.pad.leftOutInput;
         s.textContent = "";
         var groups = Object.create(null);
         arr(p.list()).forEach(function (c) {
-            if (!c || c.$id === undefined || (filter && !pickerFilter().matches(c, filter))) return;
+            if (!c || c.$id === undefined || (leftOut && leftOut(c))) return;
+            if (filter && !pickerFilter().matches(c, filter)) return;
             var label = c.DeviceLabel == null ? "" : String(c.DeviceLabel);
             var g = groups[label];
             if (!g) {
@@ -4318,6 +4317,13 @@
     // The dials of a source's own input (SourceDials, 922-1163): Flip
     // Output where the engine reads it, and the sensitivity, the mouse's
     // and the travel's settings that fit the kind of input.
+    //
+    // Left out under the rule that what needs a game or the
+    // PC stays off the page:
+    // the two dials only a Mouse Position source shows,
+    // its Sensitivity (981-992) and Start Where Steering Began (1106-1112).
+    // The page offers no Mouse Position input (padforge.pad.leftOutInput in
+    // pages/pad.js).
     var DIALS = [
         { id: "Reset_MappingItem_InvertOutput_5776", flag: "IsInvertOutputApplicable", word: "Pad_InvertOutput", tip: "Pad_InvertOutput_Tooltip",
             sw: { prop: "InvertOutput" }, reset: ["ResetSettingCommand", "InvertOutput"] },
@@ -4330,9 +4336,6 @@
         { id: "Reset_Mapping_ParamAccel", flag: "IsParamAccelApplicable", word: "Pad_Mapping_Accel", wordTip: "Pad_Mapping_Accel_Tooltip",
             slider: { prop: "ParamAccel", min: 0, max: 5, small: 0.05, large: 0.5, tip: "Pad_Mapping_Accel_Tooltip" },
             box: { prop: "ParamAccel", fmt: "0.00" }, reset: ["ResetParamAccelCommand"] },
-        { id: "Reset_Mapping_MouseCursorSensitivity", flag: "IsMouseCursorSource", word: "Mapping_MouseCursorSensitivity",
-            slider: { prop: "MouseCursorSensitivity", min: 0.1, max: 5, small: 0.1, large: 0.5, tip: "Mapping_MouseCursorSensitivity_Tooltip" },
-            box: { prop: "MouseCursorSensitivity", fmt: "0.00" }, unit: TIMES, reset: ["ResetMouseCursorSensitivityCommand"] },
         { id: "Reset_MappingItem_ParamMouseSpeedSensitivity", flag: "IsMouseSpeedSource", word: "Mapping_MouseSpeedSensitivity",
             tip: "Mapping_MouseSpeedSensitivity_Tooltip",
             slider: { prop: "ParamMouseSpeedSensitivity", min: 0.1, max: 10, small: 0.05, large: 0.5 },
@@ -4360,9 +4363,6 @@
         { id: "Reset_MappingItem_TravelSteerInputChoice", flag: "IsTravelSteerInputShown", word: "Mapping_MouseTravelSteerInput",
             tip: "Mapping_MouseTravelSteerInput_Tooltip",
             inputs: { prop: "TravelSteerInputChoice", list: "TravelSteerInputs", width: 150 }, reset: ["ResetSettingCommand", "TravelSteerInputChoice"] },
-        { id: "Reset_MappingItem_ParamMousePositionAnchor", flag: "IsMousePositionAnchorShown", word: "Mapping_MousePositionAnchor",
-            tip: "Mapping_MousePositionAnchor_Tooltip",
-            sw: { prop: "ParamMousePositionAnchor" }, reset: ["ResetSettingCommand", "ParamMousePositionAnchor"] },
         { id: "Reset_MappingItem_ParamTravelSmoothingMs", flag: "IsMouseSteerSource", word: "Mapping_MouseTravelSmoothing",
             tip: "Mapping_MouseTravelSmoothing_Tooltip",
             slider: { prop: "ParamTravelSmoothingMs", min: 0, max: 100, small: 1, large: 10 },

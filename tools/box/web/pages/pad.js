@@ -229,6 +229,18 @@
         setListShown: function (pad, shown) { listShown[slotKey(pad)] = !!shown; }
     };
 
+    // The inputs no picker of the slot's inputs offers, in any section.
+    // Left out under the rule that what needs a game or the
+    // PC stays off the page:
+    // Mouse Position X and Y, which a mouse lists
+    // (MappingDisplayResolver.cs 2298-2301) and which read the PC's cursor
+    // (IsMouseCursorSource, MappingItem.cs 1596-1597). A source that holds
+    // one keeps it, and its picker shows no pick, as it does for an input
+    // the device filter hides.
+    padforge.pad.leftOutInput = function (c) {
+        return !!c && typeof c.Descriptor === "string" && c.Descriptor.indexOf("Mouse Position ") === 0;
+    };
+
     // The shown section is mounted again whenever the slot's PadViewModel
     // is a different object from the one it was given: when a graph
     // arrives, the first and each one after the socket reconnects or the

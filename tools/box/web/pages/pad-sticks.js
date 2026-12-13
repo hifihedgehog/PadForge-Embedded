@@ -2333,7 +2333,8 @@
     // MouseGestureCustomEngageSelectedInput, which the box finds in the
     // list (PadViewModel.Mouse.cs 142-149) and sends as a mention of that
     // entry. A pick writes the entry, whose descriptor and device the
-    // setter keeps (150-155).
+    // setter keeps (150-155). The picker does not offer the inputs the
+    // page leaves out (padforge.pad.leftOutInput in pages/pad.js).
     function inputPicker(src, pad) {
         var select = h("select", "mouse-input-picker");
         select.setAttribute("data-ui", "ComboBox");
@@ -2351,8 +2352,9 @@
         function fill() {
             select.textContent = "";
             var groups = Object.create(null);
+            var leftOut = global.padforge && global.padforge.pad && global.padforge.pad.leftOutInput;
             list(pad.SlotAvailableInputs).forEach(function (c) {
-                if (!c || typeof c !== "object" || c.$id === undefined) return;
+                if (!c || typeof c !== "object" || c.$id === undefined || (leftOut && leftOut(c))) return;
                 var label = c.DeviceLabel == null ? "" : String(c.DeviceLabel);
                 var g = groups[label];
                 if (!g) {
