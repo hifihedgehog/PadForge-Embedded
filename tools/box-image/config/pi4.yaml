@@ -26,6 +26,7 @@ layer:
   - rpi-misc-skel
   - systemd-timesyncd
   - network-manager
+  - padforge-embedded-network
   - wireless-regulatory
   - openssh-server
   - rpi-preseed
