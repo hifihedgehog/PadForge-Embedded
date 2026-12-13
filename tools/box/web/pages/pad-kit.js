@@ -377,7 +377,7 @@
     // navigator.clipboard.readText (a page on https or localhost), the page
     // reads the text, posts it to /transfer/ with X-PadForge-Paste, and calls
     // textCommand with the token the box answers. That runs PadForge's paste
-    // of given text (PadViewModel.cs 8866 and 6398). Where readText is
+    // of given text (PadViewModel.cs 8867 and 6399). Where readText is
     // missing, or the browser refuses it, boxCommand runs PadForge's Paste on
     // the box's clipboard, which holds the box's last copy. A text that does
     // not reach the box, or that the box refuses, pastes nothing.
