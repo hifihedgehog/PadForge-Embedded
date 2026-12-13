@@ -27,10 +27,23 @@
     function frame() { return document.querySelector(".pr-dialog.pr-copyfrom"); }
     function deref(f, v) { return v && typeof v === "object" && v.$ref !== undefined ? f.obj(v.$ref) : v; }
 
-    // Slot 2's Mappings More, then the menu's Copy From.
+    // Slot 2's Mappings card in its List view, then its More, then the
+    // menu's Copy From. The More shows with the list only (PadPage.xaml
+    // 3209-3232, pad-mappings.js renderHead), so the run picks List
+    // (2983-3006) first, as a person does. A pick of List while the list
+    // shows changes nothing on the page (pad-mappings.js goTab).
     async function openFromMenu(what) {
         B.step(what);
-        var more = await B.waitFor(function () { return document.querySelector(".pm-more"); }, 10000, "the Mappings card's More");
+        var listView = await B.waitFor(function () {
+            return Array.prototype.filter.call(document.querySelectorAll(".pm-headrow .segment"), function (b) {
+                return b.textContent === "List";   // Pad_View_List, Strings.resx 396
+            })[0];
+        }, 10000, "the Mappings card's List");
+        B.click(listView, "the Mappings card's List");
+        var more = await B.waitFor(function () {
+            var b = document.querySelector(".pm-more");
+            return b && !b.hidden && b.getBoundingClientRect().width > 0 ? b : null;
+        }, 10000, "the Mappings card's More in the List view");
         B.click(more, "the Mappings card's More");
         var item = await B.waitFor(function () {
             return Array.prototype.filter.call(document.querySelectorAll(".pm-menu .pm-menu-item"), function (b) {
