@@ -8,6 +8,14 @@
 // which opens it. A profile file dropped on the cards imports. The
 // controllers' pictures are left out too, and their place shows the type's
 // symbol, as PadForge's does for a type with no picture.
+//
+// Left out under the rule that the page leaves out what
+// cannot apply on a box: switching profiles by the
+// game in front on the PC, which a box cannot see.
+// That takes the Automatic Switching card with
+// its In front now line, the cards' game line and the Profile dialog's
+// Games That Load It. A profile's games stay in its saved settings, so one
+// brought from PadForge on Windows keeps them.
 (function (global) {
     "use strict";
 
@@ -41,8 +49,6 @@
         Pad_ResetSection_Format: "Reset {0}",                        // 2087
         Macro_RepeatMode: "Mode",                                    // 2687
         Profiles_Subtitle: "A profile is a full setup: its controllers, mappings and tuning.", // 3560
-        Profiles_AutoSwitch: "Switch Profiles by Game",              // 3563
-        Profiles_AutoSwitchTitle: "Automatic Switching",             // 3564
         Profiles_ExternalControlTitle: "External Control",           // 3568
         Profiles_ExternalControlDescription: "A launcher or a script can switch profiles through Automation. A profile switched this way stays until the program releases it or you switch profiles yourself.", // 3569
         Profiles_NoSlots: "No controllers",                          // 3577
@@ -53,18 +59,14 @@
         Profiles_Edit: "Edit\u2026",                                  // 3584
         Profiles_Load: "Load",                                       // 3585
         Profiles_BuiltIn: "Built-in",                                // 3586
-        Profiles_Card_NoGame: "No game set",                         // 3587
         Profiles_Active: "Active",                                   // 3590
         Profiles_CardMore_Format: "More for {0}",                    // 3591
         Profiles_DeleteConfirmTitle_Format: "Delete {0}?",           // 3592
-        Profiles_DeleteConfirmGames: "The profile and its auto-switch rule are removed. This cannot be undone.", // 3593
         Profiles_DeleteConfirmNoGames: "The profile is removed. This cannot be undone.", // 3594
         Profiles_SaveHereConfirm_Format: "Replace the setup saved in \u201c{0}\u201d with the current one? Its name and its games stay.", // 3595
         Profiles_SaveHereConfirm_Action: "Replace",                  // 3596
         ProfileDialog_ProfileName: "Name",                           // 3602
-        ProfileDialog_Executables: "Games That Load It",             // 3604
         ProfileDialog_PollingRate: "Polling Rate",                   // 3605
-        ProfileDialog_RemoveGame_Format: "Remove {0}",               // 3613
         ProfileDialog_MoreHint: "Polling rate while this profile is loaded", // 3614
         CopyFrom_Title: "Copy From",                                 // 3622
         Profiles_Export: "Export\u2026",                              // 4392
@@ -167,12 +169,15 @@
     }
 
     // OnDeleteProfile (MainWindow.xaml.cs 7081-7105): the question names
-    // the profile, and the line under it names the auto-switch rule only
-    // for a profile that has games. Then DeleteProfileCommand on the card's
+    // the profile. The line under it is the one PadForge gives a profile
+    // with no games. The auto-switch rule it names for one with games is
+    // left out under the rule that the page leaves out
+    // what cannot apply on a box.
+    // Then DeleteProfileCommand on the card's
     // item.
     function confirmDelete(item) {
         confirm(fmt(W.Profiles_DeleteConfirmTitle_Format, str(item.Name)),
-            str(item.ExecutablePaths) ? W.Profiles_DeleteConfirmGames : W.Profiles_DeleteConfirmNoGames,
+            W.Profiles_DeleteConfirmNoGames,
             W.Common_Delete).then(function (result) {
             if (result === "primary" && listed(item)) run("DeleteProfileCommand", item);
         });
@@ -580,15 +585,9 @@
         c.name = el("span", "pr-name", null, nameLine);
         c.builtIn = el("span", "pr-tag", W.Profiles_BuiltIn, nameLine);
 
-        // The game line (450-475): No game set, or the games that load the
-        // profile, the count of the rest in a cell of its own, which never
-        // trims, and every game in the tooltip.
-        c.noGame = el("div", "pr-game", W.Profiles_Card_NoGame, main);
-        c.games = el("div", "pr-game pr-games", null, main);
-        c.lead = el("span", "pr-game-lead", null, c.games);
-        c.gameNames = el("span", "pr-game-names", null, c.games);
-        c.extra = el("span", "pr-game-extra", null, c.games);
-        c.tail = el("span", "pr-game-tail", null, c.games);
+        // The game line (447-475), No game set or the games that load the
+        // profile, is left out under the rule that the page
+        // leaves out what cannot apply on a box.
 
         // No controllers (479-482), where a profile with some shows them at
         // the card's end.
@@ -656,18 +655,6 @@
         c.name.title = name;
         c.builtIn.hidden = item.IsDefault !== true;
 
-        var games = item.HasExecutables === true;
-        c.noGame.hidden = games;
-        c.games.hidden = !games;
-        var all = str(item.Executables);
-        if (all) c.games.title = all;
-        else c.games.removeAttribute("title");
-        c.lead.textContent = str(item.GameLead);
-        c.gameNames.textContent = str(item.GameNames);
-        c.extra.textContent = str(item.GameExtra);
-        c.extra.hidden = !str(item.GameExtra);
-        c.tail.textContent = str(item.GameTail);
-
         c.noSlots.hidden = item.HasNoSlots !== true;
 
         var key = focusKey(node);
@@ -698,38 +685,28 @@
     // (MainWindow.xaml.cs 7037, 7060 and 7494). Settings.ProfileDialog is
     // the open dialog or null, with its title, the line under it and what
     // its controls held when it opened (model/Profiles.cs). What the page
-    // changes in it stays here, as the dialog keeps its games until Save
-    // (43-45), and Save sends all of it at once (model/PageRoot.Profiles.cs
-    // 42-68). The box closes the dialog by setting Settings.ProfileDialog
+    // changes in it stays here until Save, which sends all of it at once
+    // (model/PageRoot.Profiles.cs 42-68). The box closes the dialog by setting Settings.ProfileDialog
     // to null. A new graph brings a new dialog object, so after a reconnect
     // the dialog is built again from the box's values, and what was typed
     // since it opened is gone. The dialog shows over any page, as the
     // window opens over the whole main window, so the page follows it from
     // the time it loads.
     //
-    // Left out: Add a Running Game and Browse
-    // (47-52), the game's look (55-78) and the custom rate box's clear
-    // button (wpfui NumberBox.xaml 111-125).
+    // Left out: the game's look (55-78) and
+    // the custom rate box's clear button (wpfui NumberBox.xaml 110-126).
+    //
+    // Left out under the rule that the page leaves out
+    // what cannot apply on a box: Games That Load It
+    // (41-53), the games whose program in front on the PC loads the
+    // profile, with its chips,
+    // Add a Running Game and Browse. Save sends the games the dialog
+    // opened with, so the profile keeps them.
 
     var dlg = null;          // the open dialog's view
     var dlgSettings = null;  // the Settings model it hangs from
     var dlgFollows = [];
     var kitWait = false;
-
-    var BACKSLASH = String.fromCharCode(92);
-
-    // GameName (ProfileDialog.xaml.cs 190-194): what Path.GetFileName
-    // leaves, the part after the last slash or backslash or after a
-    // drive's colon, or the whole entry when that is empty.
-    function gameName(path) {
-        path = str(path);
-        var root = /^[A-Za-z]:/.test(path) ? 2 : 0, i = path.length;
-        while (--i >= 0) {
-            var c = path.charAt(i);
-            if (i < root || c === BACKSLASH || c === "/") break;
-        }
-        return path.slice(i + 1) || path;
-    }
 
     // string.IsNullOrWhiteSpace, which Save asks of the name (428-434):
     // every character white space as Char.IsWhiteSpace counts it.
@@ -815,45 +792,6 @@
         el("span", "pr-rate-hz", str(choice.HzText), row);
         el("span", "pr-rate-ms", str(choice.MsText), row);
         return row;
-    }
-
-    // RebuildGames (ProfileDialog.xaml.cs 199-232): a chip for each game in
-    // the staged list, its file name with the whole entry as its tooltip,
-    // and its remove, named and tipped Remove and the name.
-    function fillGames(v) {
-        v.games.textContent = "";
-        v.removes = v.staged.map(function (path) {
-            var name = gameName(path);
-            var chip = el("div", "pr-chip", null, v.games);
-            chip.title = path;
-            el("span", "pr-chip-name", name, chip);
-            var remove = button("quiet-reset pr-chip-remove");
-            var called = fmt(W.ProfileDialog_RemoveGame_Format, name);
-            remove.title = called;
-            remove.setAttribute("aria-label", called);
-            remove.appendChild(strokeGlyph("M 3,3 L 9,9 M 9,3 L 3,9", 12, 1.3));
-            remove.addEventListener("click", function () { removeGame(v, path, remove); });
-            chip.appendChild(remove);
-            return remove;
-        });
-    }
-
-    // RemoveGame_Click (299-313): the game leaves the staged list. When its
-    // remove had the keyboard's focus, the focus goes to the remove of the
-    // chip that takes its place, else of the one before it. With no chip
-    // left PadForge gives it to Add a Running Game, which the page leaves
-    // out, so it goes to the dialog, where WPF puts the focus of an element
-    // that has gone (KeyboardDevice.cs 572-640).
-    function removeGame(v, path, remove) {
-        var at = v.staged.indexOf(path);
-        if (at < 0) return;
-        var had = remove.contains(document.activeElement);
-        v.staged.splice(at, 1);
-        fillGames(v);
-        if (!had) return;
-        var next = Math.min(at, v.staged.length - 1);
-        if (next >= 0) v.removes[next].focus();
-        else v.frame.focus({ preventScroll: true });
     }
 
     // SaveButton_Click on the box with what the dialog holds now. Save
@@ -1011,8 +949,8 @@
         });
     }
 
-    // The body (33-114) in its order: the name, the games, then More with
-    // the polling rate under it.
+    // The body (33-114) in its order: the name, then More with the polling
+    // rate under it.
     function dialogBody(v, Kit) {
         var obj = v.obj, src = v.src;
         var stack = h("div", "pr-dlg-stack");
@@ -1030,13 +968,9 @@
         nameRow.add(h("div", "pr-dlg-label", W.ProfileDialog_ProfileName), name);
         stack.appendChild(nameRow);
 
-        // The games (41-53): the head, then a chip for each game.
-        var head3 = el("div", "pr-dlg-head3", W.ProfileDialog_Executables, stack);
-        head3.setAttribute("role", "heading");
-        head3.setAttribute("aria-level", "2");
-        v.games = el("div", "pr-dlg-games", null, stack);
+        // The games the dialog opened with, which Save sends back
+        // unchanged. Games That Load It is left out (see above).
         v.staged = (Array.isArray(obj.ExecutablePaths) ? obj.ExecutablePaths : []).filter(function (p) { return typeof p === "string"; });
-        fillGames(v);
 
         // More (85-87, DialogMoreRow): its line names More and its hint, and
         // opens the polling rate under itself. It opens as the box's
@@ -1825,13 +1759,13 @@
 
     // -- The ways a profile loads by itself (579-855) --
 
-    // WaysRow (584-855), 28 under the cards: Automatic Switching, Shortcuts
-    // and External Control, a CardBorder each, in a TileGridPanel of
-    // columns 300 wide at the least with 16 between, whose rows share the
-    // whole width (FillRows), every card of a row as tall as the row's
-    // tallest (Controls/TileGridPanel.cs 76-111). layout() sets --cols. The first
-    // two cards show the Settings the cards above show. External Control
-    // shows the Dashboard (ProfilesPage.xaml.cs 52-55, MainWindow.xaml.cs
+    // WaysRow (584-855), 28 under the cards: Shortcuts and External
+    // Control, a CardBorder each, in a TileGridPanel of columns 300 wide at
+    // the least with 16 between, whose rows share the whole width
+    // (FillRows), every card of a row as tall as the row's tallest
+    // (Controls/TileGridPanel.cs 76-111). layout() sets --cols. Shortcuts
+    // shows the Settings the cards above show. External Control shows the
+    // Dashboard (ProfilesPage.xaml.cs 52-55, MainWindow.xaml.cs
     // 404), which the box sends as root.Live.Engine (model/PageRoot.cs
     // 255). What the cards start goes through one Source, and each
     // shortcut's row has one of its own. All of it stops when the graph or
@@ -1850,7 +1784,7 @@
         for (var i = 0; i < selects.length; i++) if (selects[i].boxCombo) selects[i].boxCombo.close();
     }
 
-    // A card of the row (589, 637 and 828): CardBorder (ControllerIcons.xaml
+    // A card of the row (637 and 828): CardBorder (ControllerIcons.xaml
     // 204-219), 20 in at its left, 16 over and under and 12 at its right,
     // with no margin of its own.
     function wayCard(Kit) {
@@ -1859,7 +1793,7 @@
         return card;
     }
 
-    // A card's title (591-593, 640-642 and 830-833): CardTitle
+    // A card's title (640-642 and 830-833): CardTitle
     // (ControllerIcons.xaml 221-226), a heading of level 2, with the
     // tooltip the markup gives it.
     function wayTitle(words, tip) {
@@ -1868,65 +1802,6 @@
         t.setAttribute("aria-level", "2");
         if (tip) t.title = tip;
         return t;
-    }
-
-    // The light around the in-front dot (604-607): a Halo of reach 10 at
-    // 0.4, lit, around a dot 7 across with corners of 3.5, in the dot's
-    // color. Halo.cs draws four corner pieces round one center, the dot's,
-    // each a radial brush at full strength out to the dot's edge, then
-    // falling with the square of the distance left to the reach in nine
-    // stops, each stop's alpha a whole byte (Controls/Halo.cs 277-301 and
-    // 365-383). Here that is one radial gradient 13.5 in radius under the
-    // dot. The light is at full from the start: IsLit set in the markup
-    // moves the light before the Halo is loaded (45-47), and a Halo that
-    // is not loaded holds its light where IsLit says (205-212), so no fade
-    // shows.
-    var DOT_LIGHT = (function () {
-        var corner = 3.5, reach = 10, strength = 0.4, steps = 8;
-        function stop(alpha, at) {
-            var byte = Math.round(Math.min(Math.max(alpha, 0), 1) * 255);
-            return "color-mix(in srgb, var(--ColdBrush) " + (+(byte / 2.55).toFixed(3)) + "%, transparent) " + at + "px";
-        }
-        var stops = [stop(strength, 0)];
-        for (var i = 0; i <= steps; i++) {
-            var t = i / steps;
-            stops.push(stop(strength * ((1 - t) * (1 - t)), corner + reach * t));
-        }
-        return "radial-gradient(circle " + (corner + reach) + "px at center, " + stops.join(", ") + ")";
-    })();
-
-    // Automatic Switching (589-634): the title, the line that says what is
-    // in front now while there is one (598-611, ShowsInFront,
-    // SettingsViewModel.cs 2312-2316), and the setting's row (612-632), its
-    // label, the switch, and the setting's reset at the row's end. The line
-    // is the cold dot in its light, then the program's file in the cold
-    // color between the words before and after it.
-    function autoSwitchCard(Kit, src, s) {
-        var card = wayCard(Kit);
-        card.appendChild(wayTitle(W.Profiles_AutoSwitchTitle));
-        var line = el("div", "pr-infront", null, card);
-        var halo = el("span", "pr-infront-halo", null, line);
-        el("span", "pr-infront-light", null, halo).style.backgroundImage = DOT_LIGHT;
-        el("span", "pr-infront-dot", null, halo);
-        var words = el("span", "pr-infront-words", null, line);
-        var lead = el("span", null, null, words);
-        var exe = el("span", "pr-infront-exe", null, words);
-        var tail = el("span", null, null, words);
-        function inFront() {
-            line.hidden = s.ShowsInFront !== true;
-            lead.textContent = str(s.ForegroundLead);
-            exe.textContent = str(s.ForegroundExeName);
-            tail.textContent = str(s.ForegroundTail);
-        }
-        inFront();
-        src.watch(s, ["ShowsInFront", "ForegroundLead", "ForegroundExeName", "ForegroundTail"], inFront);
-        var row = el("div", "pr-way-row", null, card);
-        el("span", "pr-way-words", W.Profiles_AutoSwitch, row);
-        row.appendChild(Kit.switchCheck(src, s, "EnableAutoProfileSwitching", W.Profiles_AutoSwitch));
-        var reset = Kit.settingReset(src, s, "ResetSettingCommand", W.Profiles_AutoSwitch, "EnableAutoProfileSwitching");
-        reset.classList.add("pr-way-reset");
-        row.appendChild(reset);
-        return card;
     }
 
     // Shortcuts (637-816): the head, a row for each of ProfileShortcuts,
@@ -2224,8 +2099,9 @@
     // External Control (828-854): the title, its tooltip the card's
     // description, and the row that says what Automation allows now
     // (AutomationAllowsLine, DashboardViewModel.Automation.cs 68-82). Open
-    // Automation, which opens the Automation extra's page, is left out
-    // until the page has that page.
+    // Automation (848-851), which opens the Automation extra's page and
+    // its Windows named pipes, is left out under the rule
+    // that the page leaves out what cannot apply on a box.
     function externalControlCard(Kit, src, engine) {
         var card = wayCard(Kit);
         card.appendChild(wayTitle(W.Profiles_ExternalControlTitle, W.Profiles_ExternalControlDescription));
@@ -2255,10 +2131,11 @@
         var main = root && root.Main, live = root && root.Live;
         var s = main && main.Settings, engine = live && live.Engine;
         var src = ways.src = new Kit.Source();
-        if (s && s.$id !== undefined) {
-            box.appendChild(autoSwitchCard(Kit, src, s));
-            box.appendChild(shortcutsCard(Kit, src, s));
-        }
+        // Automatic Switching (585-634), the first card, is left out under
+        // the rule that the page leaves out what cannot
+        // apply on a box,
+        // with its In front now line.
+        if (s && s.$id !== undefined) box.appendChild(shortcutsCard(Kit, src, s));
         if (engine && engine.$id !== undefined) box.appendChild(externalControlCard(Kit, src, engine));
         if (UI && UI.upgrade) UI.upgrade(box);
         layoutWays();

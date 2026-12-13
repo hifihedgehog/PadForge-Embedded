@@ -119,25 +119,6 @@
     line-height: 15.95px;
 }
 
-/* The game line (450-475): 13 on 18.85 in the tertiary text, 6 under the
-   name, one line that trims. The games' names, which trim, and the count
-   of the rest, 4 after them in even figures, are in the cold blue. */
-.pr-game {
-    margin-top: 6px;
-    overflow: hidden;
-    color: var(--TextFillColorTertiaryBrush);
-    font-size: 13px;
-    line-height: 18.85px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.pr-games { display: flex; align-self: flex-start; max-width: 100%; }
-/* Each run keeps its own spaces, as a TextBlock does: the space that ends
-   GameLead stays before the names. */
-.pr-games > span { flex: none; white-space: pre; }
-.pr-games > .pr-game-names { flex: 0 1 auto; min-width: 0; overflow: hidden; color: var(--ColdBrush); text-overflow: ellipsis; }
-.pr-games > .pr-game-extra { margin-left: 4px; color: var(--ColdBrush); font-variant-numeric: tabular-nums; }
-
 /* No controllers (479-482): NoSlotsChip (34-44), a pill 26 tall with
    corners 13 and 9 at its sides, the band's fill in one light steel line,
    12 in the sub row's text, 8 under the game line. */
@@ -331,20 +312,7 @@
 .pr-way-title { color: var(--TextFillColorPrimaryBrush); font-family: var(--BodyFontFamily); font-size: 16px; font-weight: 600; white-space: nowrap; }
 .pr-way > .pr-way-title { align-self: flex-start; }
 
-/* InFrontLine (598-611), 4 under the title: the dot in its light at the
-   line's top, 6 down with 8 after it, then the words 13 on 18.85 in the
-   tertiary text, centered on the line, the program's file in the cold
-   color. */
-.pr-infront { display: flex; margin-top: 4px; }
-.pr-infront-halo { position: relative; flex: none; align-self: flex-start; width: 7px; height: 7px; margin: 6px 8px 0 0; }
-/* The Halo's light (604-607), reach 10 around the dot and drawn under it.
-   pages/profiles.js paints it. */
-.pr-infront-light { position: absolute; left: -10px; top: -10px; width: 27px; height: 27px; pointer-events: none; }
-.pr-infront-dot { position: relative; display: block; width: 7px; height: 7px; border-radius: 50%; background: var(--ColdBrush); }
-.pr-infront-words { align-self: center; min-width: 0; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 18.85px; overflow-wrap: break-word; }
-.pr-infront-exe { color: var(--ColdBrush); }
-
-/* A card's row (612-632 and 839-852): 12 under what stands over it and 36
+/* A card's row (839-852): 12 under what stands over it and 36
    tall at the least, the words 14 in the primary text with 10 after
    them, then what acts at the row's end, each centered on the row. */
 .pr-way-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; min-height: 36px; margin-top: 12px; }
@@ -672,43 +640,17 @@
    row's data-fills part does, which the kit's text box would hold at its
    own width. */
 .pad-kit .text-box.pr-dlg-name { flex: 1 1000000000 0px; min-height: 34px; padding: 0 12px; border-radius: 6px; }
-/* GamesHead (41-42): DialogHead3 (140-146), 13 SemiBold in the secondary
-   text, 12 over it and 8 under it. */
+/* DialogHead3 (Resources/Dialogs.xaml 140-146), 13 SemiBold in the
+   secondary text, 12 over it and 8 under it, the Import dialog's heads. */
 .pr-dlg-head3 { margin: 12px 0 8px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; font-weight: 600; }
-/* GamesLine (46-53): a FlexLinePanel with 8 between its parts and between
-   its lines. */
-.pr-dlg-games { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-/* A game's chip (ProfileDialog.xaml.cs 199-232): DialogChip (444), the
-   input chip (App.xaml 1056-1069), a pill 30 tall at the least with 12
-   at its start and 6 at its end, an edge of 1 in the chip's cold line
-   (InputChipEdgeBrush, App.xaml 205) on the raised fill, its words in the
-   chip's text (InputChipTextBrush, 206). The name is 13, 320 wide at the
-   most and cut short with an ellipsis. */
-.pr-chip {
-    display: inline-flex;
-    align-items: center;
-    box-sizing: border-box;
-    min-height: 30px;
-    padding: 0 6px 0 12px;
-    border: var(--Hairline) solid var(--InputChipEdgeBrush, #33506A);
-    border-radius: 15px;
-    background: var(--SteelRaisedBrush);
-    color: var(--InputChipTextBrush, #CFE6F5);
-}
-.pr-chip-name { max-width: 320px; overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-/* Its remove (DialogChipRemove, Dialogs.xaml 105-120): the quiet reset at
-   22 across and round, 6 after the name, its X 12 across in the
-   secondary text. */
-.ui-button.quiet-reset.pr-chip-remove { width: 22px; height: 22px; margin-left: 6px; border-radius: 11px; color: var(--TextFillColorSecondaryBrush); }
-
 /* ProfileMore (ProfileDialog.xaml 85-113): DialogMoreRow (Dialogs.xaml
-   538-585), 10 under the games. Its line is DialogMoreToggle (510-535): 42
-   tall at the least with 12 at its sides, corners 8 inside an edge of 1 in
-   the soft steel line, clear, and the card hover's fill under the
-   pointer, with the hand. In it the chevron, 14 across in the secondary
-   text, 10 before More at 14, and the hint 10 after that, 13 in the
-   tertiary text, cut short with an ellipsis. Open, the chevron turns over
-   and the rest shows 8 under the line. */
+   538-585), 10 under what stands over it. Its line is DialogMoreToggle
+   (510-535): 42 tall at the least with 12 at its sides, corners 8 inside
+   an edge of 1 in the soft steel line, clear, and the card hover's fill
+   under the pointer, with the hand. In it the chevron, 14 across in the
+   secondary text, 10 before More at 14, and the hint 10 after that, 13 in
+   the tertiary text, cut short with an ellipsis. Open, the chevron turns
+   over and the rest shows 8 under the line. */
 .pr-dlg-more { margin-top: 10px; }
 .pr-dlg-more-toggle {
     display: flex;
