@@ -189,6 +189,14 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         // MapAllToggle_Click and ListeningStop_Click run padVm.StopMapAll()
         // (PadPage.xaml.cs 4379 and 2108). No arg.
         Add(gw, typeof(PadViewModel), "StopMapAll", (o, _, _) => ((PadViewModel)o).StopMapAll());
+        // A Force Feedback motor's Test: LeftMotor_Click and RightMotor_Click
+        // (PadPage.xaml.cs 4307-4317) run FireTestLeftMotor and
+        // FireTestRightMotor (PadViewModel.cs 8691 and 8695), and
+        // MainWindow's handlers send that motor's test through
+        // SendTestMotor (MainWindow.xaml.cs 1048-1057, in
+        // MainWindowServices). No arg.
+        Add(gw, typeof(PadViewModel), "FireTestLeftMotor", (o, _, _) => ((PadViewModel)o).FireTestLeftMotor());
+        Add(gw, typeof(PadViewModel), "FireTestRightMotor", (o, _, _) => ((PadViewModel)o).FireTestRightMotor());
         ConfigureShell(gw);
         ConfigureHome(gw);
         ConfigureMacros(gw);
