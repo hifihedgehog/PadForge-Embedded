@@ -1234,6 +1234,14 @@
         if (!outShown) last.classList.add("pv-last");
     }
 
+    // A MIDI slot's own card (MidiConfigBar, 4538-4628) is not on this
+    // page yet.
+    // Its Output Port row (4554-4567) is left out under the rule of
+    // that the page leaves out what cannot apply on a box,
+    // (MIDI Output Port (legacy API),
+    // and MIDI API selection and service recovery): it picks an existing
+    // port under the legacy Windows MIDI API.
+    //
     // The output cards (OutputGroup, PadPage.xaml 4630-4977): what shapes
     // the slot's virtual controller output right before it is sent, one
     // line each in the card's tray under the picture, in a group that
