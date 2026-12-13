@@ -246,12 +246,13 @@
 
     // A card's More opens its ContextMenu under itself (CardMore_Click,
     // ProfilesPage.xaml.cs 123-130), WPF-UI's menu by PadForge's implicit
-    // style (App.xaml 1565-1567): Placement Bottom puts the popup's top
-    // left at the button's bottom left, above the button where the
-    // viewport has no room under it, and moves it left where it would pass
-    // the viewport's right edge. The popup is the menu with 30 around it
-    // (EffectThicknessDecorator.cs), so the menu stands 30 right of and
-    // under that corner.
+    // style (App.xaml 1565-1567), with Placement Bottom, which the pad
+    // kit's menus use too (pad-kit.js placePopup): the menu's top left at
+    // the button's bottom left, above the button where the viewport has
+    // no room under it, and moved inside the viewport at an edge it
+    // passes. The popup is the menu with 30 around it for its shadow
+    // (EffectThicknessDecorator.cs), which WPF leaves out when it lines
+    // the menu up.
     //
     // As WPF's menu does: the focus goes to the menu itself with no item
     // current (ContextMenu.cs 510-530 and 592-622). Down then goes to the
@@ -322,13 +323,7 @@
         });
         document.body.appendChild(popup);
 
-        var r = anchor.getBoundingClientRect();
-        var vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
-        var x = r.left, y = r.bottom;
-        if (y + popup.offsetHeight > vh) y = Math.max(0, r.top - popup.offsetHeight);
-        if (x + popup.offsetWidth > vw) x = Math.max(0, vw - popup.offsetWidth);
-        popup.style.left = x + "px";
-        popup.style.top = y + "px";
+        global.BoxPadKit.placePopup(popup, anchor, "bottom", null, 30);
         if (animationsOn()) menu.classList.add("opening");
 
         function enabled() { return entries.filter(function (e) { return e.it.enabled; }); }

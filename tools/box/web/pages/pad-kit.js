@@ -406,14 +406,15 @@
     }
 
     // UiContextMenu
-    // A More opens its ContextMenu under itself (MoreMenu_Click,
-    // PadPage.xaml.cs 2226-2233): Placement Bottom puts the popup's top
-    // left at the button's bottom left, above the button where the screen
-    // has no room under it, and moves it left where it would pass the
-    // screen's right edge (Popup's placement). The popup is the menu with
-    // 30 around it (EffectThicknessDecorator.cs), so the menu stands 30
-    // right of and under that corner. Here the page's viewport is the
-    // screen.
+    // Where a menu opens: a More opens its ContextMenu under itself
+    // (MoreMenu_Click, PadPage.xaml.cs 2226-2233), with Placement Bottom.
+    // A right click opens an element's ContextMenu at the pointer
+    // (MousePoint), and Shift+F10 or the Menu key opens it centered on the
+    // element (Center, PopupControlService.cs 1005-1014). WPF-UI's menu
+    // carries 30 around it for its shadow (EffectThicknessDecorator,
+    // wpfui ContextMenu.xaml 29), which WPF leaves out when it lines the
+    // menu up and keeps on the screen when it moves the menu (placePopup).
+    // Here the page's viewport is the screen.
     //
     // As WPF's menu does: the focus goes to the menu itself with no item
     // current (ContextMenu.cs 510-530 and 592-622).
@@ -463,7 +464,73 @@
         global.addEventListener("keydown", s.next, true);
     }
 
-    function contextMenu(button, items) {
+    // Places a popup as WPF's Popup does (UpdatePosition, Popup.cs
+    // 1999-2210). Each of the placement's corner pairs puts a corner of the
+    // popup's content on a corner of the target (GetPointCombination,
+    // 2495-2589, with Windows' menus dropping right,
+    // SystemParameters.MenuDropAlignment false). The first pair that keeps
+    // the content whole on the screen wins, or else the one that shows the
+    // most of it (2046-2113). The popup then moves inside the screen at
+    // each edge it passes (2123-2206). The content is the popup inside its
+    // margin: WPF lines up the content's own box (GetChildInterestPoints,
+    // 2372-2412) and moves the whole popup, margin and all. mode "bottom"
+    // puts the content under the target, then over it (Bottom). "point"
+    // puts its top left at at.x, at.y, then its top right, bottom left and
+    // bottom right (MousePoint). "center" puts its center on the target's
+    // center (Center).
+    function placePopup(popup, target, mode, at, margin) {
+        var vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+        var box = popup.getBoundingClientRect(), W = box.width, H = box.height;
+        var w = Math.max(0, W - 2 * margin), h = Math.max(0, H - 2 * margin);
+        var r = target.getBoundingClientRect(), tries;
+        if (mode === "point") tries = [[at.x, at.y], [at.x - w, at.y], [at.x, at.y - h], [at.x - w, at.y - h]];
+        else if (mode === "center") tries = [[r.left + (r.width - w) / 2, r.top + (r.height - h) / 2]];
+        else tries = [[r.left, r.bottom], [r.left, r.top - h]];
+        // 0.01 is Popup's tolerance on its arithmetic (Popup.cs 2899).
+        var best = tries[0], shownBest = -1;
+        for (var i = 0; i < tries.length; i++) {
+            var x = tries[i][0], y = tries[i][1];
+            var shown = Math.max(0, Math.min(x + w, vw) - Math.max(x, 0)) * Math.max(0, Math.min(y + h, vh) - Math.max(y, 0));
+            if (shown - shownBest > 0.01) {
+                best = tries[i];
+                shownBest = shown;
+                if (Math.abs(shown - w * h) < 0.01) break;
+            }
+        }
+        var left = best[0] - margin, top = best[1] - margin;
+        if (left + W > vw) left = vw - W;
+        else if (left < 0) left = 0;
+        if (top + H > vh) top = vh - H;
+        else if (top < 0) top = 0;
+        popup.style.left = left + "px";
+        popup.style.top = top + "px";
+    }
+
+    // While a menu, or a popup that does not stay open, is up, it holds
+    // the mouse (MenuBase.cs 151-181, Popup.cs 1102-1132): a press of the
+    // left or right button outside holder closes it with close() and goes
+    // no further, and the wheel scrolls nothing outside holder. Returns
+    // what lets the mouse go.
+    function holdMouse(holder, close) {
+        var ms = new Source();
+        ms.listen(global, "pointerdown", function (e) {
+            if (holder.contains(e.target)) return;
+            e.stopPropagation();
+            e.preventDefault();
+            if (e.button !== 0 && e.button !== 2) return;
+            close();
+            swallowRest(e.button);
+        }, true);
+        ms.listen(global, "wheel", function (e) {
+            if (!holder.contains(e.target)) e.preventDefault();
+        }, { capture: true, passive: false });
+        return function () { ms.close(); };
+    }
+
+    // at, when given, opens the menu for a right click at the pointer,
+    // { x, y }, or for the keyboard centered on button, "center". Without
+    // it the menu opens under button, which then says it is expanded.
+    function contextMenu(button, items, at) {
         if (openMenu) openMenu.close();
         var ms = new Source(), before = document.activeElement;
         var popup = h("div", "kit-menu-popup");
@@ -486,14 +553,7 @@
             entries.push({ node: node, it: it });
         });
         document.body.appendChild(popup);
-
-        var r = button.getBoundingClientRect();
-        var vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
-        var x = r.left, y = r.bottom;
-        if (y + popup.offsetHeight > vh) y = Math.max(0, r.top - popup.offsetHeight);
-        if (x + popup.offsetWidth > vw) x = Math.max(0, vw - popup.offsetWidth);
-        popup.style.left = x + "px";
-        popup.style.top = y + "px";
+        placePopup(popup, button, !at ? "bottom" : at === "center" ? "center" : "point", at, 30);
         if (animationsOn()) menu.classList.add("opening");
 
         function enabled() { return entries.filter(function (e) { return e.it.enabled; }); }
@@ -527,8 +587,9 @@
             openMenu = null;
             var had = popup.contains(document.activeElement);
             ms.close();
+            letGo();
             popup.remove();
-            button.setAttribute("aria-expanded", "false");
+            if (!at) button.setAttribute("aria-expanded", "false");
             if (had && before && before.isConnected && typeof before.focus === "function") before.focus({ preventScroll: true });
         }
 
@@ -551,21 +612,11 @@
             ms.listen(e.node, "mousedown", function (ev) { ev.preventDefault(); });
             ms.listen(e.node, "click", function () { if (e.it.enabled) run(e); });
         });
-        ms.listen(global, "pointerdown", function (e) {
-            if (menu.contains(e.target)) return;
-            e.stopPropagation();
-            e.preventDefault();
-            if (e.button !== 0 && e.button !== 2) return;
-            close();
-            swallowRest(e.button);
-        }, true);
-        ms.listen(global, "wheel", function (e) {
-            if (!menu.contains(e.target)) e.preventDefault();
-        }, { capture: true, passive: false });
+        var letGo = holdMouse(menu, close);
 
         var api = { close: close };
         openMenu = api;
-        button.setAttribute("aria-expanded", "true");
+        if (!at) button.setAttribute("aria-expanded", "true");
         menu.focus({ preventScroll: true });
         return api;
     }
@@ -1281,6 +1332,7 @@
         // Menus
         contextMenu: contextMenu, MENU_SEPARATOR: SEPARATOR,
         closeContextMenu: function () { if (openMenu) openMenu.close(); }, dropMenuPress: endSwallow,
+        placePopup: placePopup, holdMouse: holdMouse,
         resetAllButton: resetAllButton,
         // Values typed, slid, switched and picked
         valueEdit: valueEdit, textEdit: textEdit, editCombo: editCombo, keyboardRing: keyboardRing,
