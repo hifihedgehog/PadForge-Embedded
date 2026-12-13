@@ -1,7 +1,7 @@
 // Checks a menu cell's Choose Icon (Views/PadPage.xaml 16979) and the icon
 // picker it opens (Views/IconPicker.xaml) on a box. The run makes slot 1
 // as Add a Controller's Xbox tile does when the box lists no slot
-// (MainWindow.xaml.cs 8784-8916), adds a menu with New Menu and opens its
+// (MainWindow.xaml.cs 6264-6281), adds a menu with New Menu and opens its
 // first cell. Choose Icon then opens the picker, which the box holds as
 // the pad's IconPicker (PadPage.xaml.cs 3209-3216). The run drives each
 // part of the picker and reads each change back on a fresh connection: the

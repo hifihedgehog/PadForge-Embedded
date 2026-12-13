@@ -1,6 +1,6 @@
 // Checks the menu editor's More fold (Views/PadPage.xaml 17156-17373) on a
 // box. The run makes slot 1 as Add a Controller's Xbox tile does when the
-// box lists no slot (MainWindow.xaml.cs 8784-8916), adds a menu with New
+// box lists no slot (MainWindow.xaml.cs 6264-6281), adds a menu with New
 // Menu, opens the fold, drives each control it shows and reads each write
 // back on a fresh connection. Click's Record goes as the Records of
 // clicks/menus-cells.js do: twice where the slot has a device online, and

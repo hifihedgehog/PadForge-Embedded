@@ -1,7 +1,7 @@
 // Checks the Menus part of Macros & Menus (Views/PadPage.xaml
 // 13549-13591 and the head of MenuEditorHost, 16456-16507) on a box. The
 // run makes slot 1 as Add a Controller's Xbox tile does when the box lists
-// no slot (MainWindow.xaml.cs 8784-8916), and deletes it at the end,
+// no slot (MainWindow.xaml.cs 6264-6281), and deletes it at the end,
 // whatever happened before. On a slot that was there, the menus it added
 // are removed instead. Each write the page sends is read back on a fresh
 // connection. The notes name no slot or device: they give counts and

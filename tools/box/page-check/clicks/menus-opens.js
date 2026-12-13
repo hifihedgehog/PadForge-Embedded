@@ -1,6 +1,6 @@
 // Checks the menu editor's Opens block (Views/PadPage.xaml 16511-16887)
 // on a box. The run makes slot 1 as Add a Controller's Xbox tile does
-// when the box lists no slot (MainWindow.xaml.cs 8784-8916), adds a menu
+// when the box lists no slot (MainWindow.xaml.cs 6264-6281), adds a menu
 // with New Menu, drives each control of the block, and reads each write
 // back on a fresh connection. At the end it removes the menu, and the
 // slot if it made it, whatever happened before. The notes name no slot

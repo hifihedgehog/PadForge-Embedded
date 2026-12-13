@@ -4,7 +4,7 @@
 // through the step's Type picker, writes each field as a person writes it,
 // puts it back with its reset, and reads each value on a fresh connection.
 // Where the box lists no slot, the run makes slot 1 as Add a Controller's
-// Xbox tile does (MainWindow.xaml.cs 8784-8916). The macro is removed at
+// Xbox tile does (MainWindow.xaml.cs 6264-6281). The macro is removed at
 // the end, and the slot if the run made it, whatever happened before.
 //
 // window.__boxClick holds the run's settings: slot (the route's slot number,
