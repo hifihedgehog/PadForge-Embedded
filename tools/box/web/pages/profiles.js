@@ -1018,12 +1018,15 @@
             e.preventDefault();
             // DragMove (Window.cs 244-253) runs the system's move loop, which
             // holds the mouse: nothing in the window sees the pointer move
-            // until the release, and DragMove then sends the release on. So
-            // the drag takes every move at the window, ahead of everything
-            // else, and lets the release through. A press that a control
-            // took without marking it handled, such as the color plate's
-            // (ColorPickerControl.xaml.cs 103-108), keeps the color at the
-            // press point, and the release ends its drag (124-128).
+            // until the release, which the loop keeps for itself. So the
+            // drag takes every move at the window, ahead of everything else.
+            // A press that a control took without marking it handled, such
+            // as the color plate's (ColorPickerControl.xaml.cs 103-108),
+            // keeps the color at the press point. In PadForge the loop's end
+            // takes the plate's capture away (HwndMouseInputProvider.cs
+            // 720-735), and the plate's drag ends on the next move with the
+            // button up (110-119). The page lets the release through, so the
+            // plate's pointerup ends it at once, with the same color.
             var x0 = e.clientX, y0 = e.clientY, left = v.left, top = v.top;
             function hold(ev) { ev.stopImmediatePropagation(); }
             function move(ev) {
