@@ -316,7 +316,9 @@
     // named by its words. A click, and a check by any other means, go to
     // the part: GoToTab with its Tag, which sets SelectedConfigTab
     // (TabBtn_Click and TabBtn_Checked, PadPage.xaml.cs 2326-2365, GoToTab
-    // 2441-2462). A RadioButton takes Space and not Enter (ButtonBase.cs
+    // 2441-2462), through the pad page's own goToTab where the box sends
+    // the tabs it follows (padforge.pad.goToTab, pages/pad.js). A RadioButton
+    // takes Space and not Enter (ButtonBase.cs
     // 27, RadioButton.cs 29). It is checked while on(pad) holds
     // (PadPage.xaml.cs 2463-2484).
     function partSwitch(src, pad, words, tab, on) {
@@ -327,7 +329,9 @@
         function partShown() { part.setAttribute("aria-checked", on(pad) ? "true" : "false"); }
         function goToPart() {
             part.setAttribute("aria-checked", "true");
-            if (K.sent(pad, "SelectedConfigTab")) src.set(pad, "SelectedConfigTab", tab);
+            var P = global.padforge && global.padforge.pad;
+            if (P && P.followsBox && P.followsBox(pad)) P.goToTab(pad, tab);
+            else if (K.sent(pad, "SelectedConfigTab")) src.set(pad, "SelectedConfigTab", tab);
         }
         var spaceDown = false;
         part.addEventListener("click", goToPart);
