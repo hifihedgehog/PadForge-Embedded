@@ -1,0 +1,94 @@
+// PadForge's shared confirm on the box. PadForge's handlers ask it with
+// ConfirmDialog.Show, which waits in ShowDialog for the answer
+// (ConfirmDialog.xaml.cs 56-65). The box cannot wait: a handler's lines up to
+// Show run, its window goes to the pad, which the page shows, and the lines
+// after Show run when the confirm's action closes it (lines.json
+// ConfirmDialog.Values.cs and PadPage.Layers.cs). This file holds the confirm
+// the pad has open, what its controls hold as the page reads them, the
+// page's ways into its two buttons, and the step that opens it.
+using System;
+using System.Windows;
+
+namespace PadForge.ViewModels
+{
+    public partial class PadViewModel
+    {
+        Views.ConfirmDialog _confirmDialog;
+
+        /// <summary>The confirm the pad's page has open, which the page
+        /// shows, or null while none is open. PadForge's pad page asks it
+        /// before a layer's delete (PadPage.xaml.cs 3948-3950).</summary>
+        public Views.ConfirmDialog ConfirmDialog
+        {
+            get => _confirmDialog;
+            internal set => SetProperty(ref _confirmDialog, value);
+        }
+    }
+}
+
+namespace PadForge.Views
+{
+    public partial class PadPage
+    {
+        /// <summary>Show's ShowDialog (ConfirmDialog.xaml.cs 63) for a window
+        /// Open made. The window loads as ShowDialog shows it, so its Loaded
+        /// line runs (45), and then the page shows it. When the action closes
+        /// it, Show returns true (64) and the handler's lines after Show run
+        /// (confirmed). Cancel and Escape close it with DialogResult false,
+        /// Show returns false, and none of them run. PadForge's confirm is
+        /// modal, so no second confirm opens over it: one the pad still has
+        /// open is canceled first.</summary>
+        void ShowConfirmDialog(ConfirmDialog dlg, Action confirmed)
+        {
+            var pad = _currentPadVm;
+            pad.ConfirmDialog?.Cancel();
+            dlg.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(pad.ConfirmDialog, dlg)) pad.ConfirmDialog = null;
+                if (dlg.Confirmed) confirmed();
+            };
+            dlg.ShowAsDialog();
+            pad.ConfirmDialog = dlg;
+        }
+    }
+
+    public partial class ConfirmDialog
+    {
+        /// <summary>The members the page reads, which PageRoot.Layers.cs
+        /// gives the channel as the window's only members.</summary>
+        internal static readonly string[] PageMembers =
+        {
+            "Title", "Subtitle", "DetailTextText", "DetailTextVisible", "ActionButtonVisible",
+            "ActionButtonContent", "ActionButtonStyle", "CancelButtonContent",
+        };
+
+        /// <summary>The thing at stake, which shows only when the caller
+        /// names one (28-32).</summary>
+        public string DetailTextText => DetailText.Text;
+        public bool DetailTextVisible => DetailText.Visibility == Visibility.Visible;
+
+        /// <summary>The action, gone for a notice (33-37), its word, and the
+        /// key of its look: DialogDangerButton, or DialogPrimaryButton for a
+        /// step forward (ConfirmDialog.xaml 22, ConfirmDialog.xaml.cs
+        /// 40-42).</summary>
+        public bool ActionButtonVisible => ActionButton.Visibility == Visibility.Visible;
+        public object ActionButtonContent => ActionButton.Content;
+        public object ActionButtonStyle => ActionButton.ResourceKeyOf(StyleProperty);
+
+        /// <summary>Cancel's word: Cancel, Close for a notice, or the
+        /// caller's (ConfirmDialog.xaml 20, ConfirmDialog.xaml.cs 36 and
+        /// 43).</summary>
+        public object CancelButtonContent => CancelButton.Content;
+
+        // The page's calls on the window's two buttons.
+
+        /// <summary>The action's Click (84-88).</summary>
+        internal void Act() => ActionButton_Click(ActionButton, new RoutedEventArgs());
+
+        /// <summary>Cancel, and Escape. Cancel is IsCancel
+        /// (ConfirmDialog.xaml 21), so WPF's Button runs the window's cancel
+        /// command (Button.cs 255-274), which sets DialogResult false
+        /// (Window.cs 3577-3583) and so closes the window.</summary>
+        internal void Cancel() => DialogResult = false;
+    }
+}

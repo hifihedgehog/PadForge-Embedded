@@ -1,10 +1,12 @@
 // The layer bar's calls on the page's root: PadForge's own handlers add,
-// configure, rename and delete the pad's shift layers on the pad's page
-// (Layers.cs, lines.json PadPage.Layers.cs). + Shift Layer and a tab's
-// Configure open PadForge's Shift Layer window, the pad's ShiftDialog
+// configure, rename, copy, paste, clear and delete the pad's shift layers on
+// the pad's page (Layers.cs, lines.json PadPage.Layers.cs). + Shift Layer and
+// a tab's Configure open PadForge's Shift Layer window, the pad's ShiftDialog
 // (ShiftDialog.cs), which the page shows and works through the window's
-// members and calls. The page shows the rename popup and the delete's
-// confirm, and makes each call where the handler goes on past them.
+// members and calls. A layer's Delete, from a tab or from the window's Delete
+// Layer, opens PadForge's confirm, the pad's ConfirmDialog (Confirm.cs), which
+// the page shows and answers through its two calls. The page shows the rename
+// popup and calls the handler where it goes on past it.
 using System.Text.Json;
 using BoxModel.Channel;
 using PadForge.ViewModels;
@@ -37,11 +39,27 @@ public sealed partial class PageRoot
         // 3750-3754). No arg.
         Add(gw, typeof(PadViewModel), "RenameLayerCancel_Click", (o, _, _) =>
             ((PadViewModel)o).LayersPage?.RenameLayerCancel_Click());
-        // The confirm's Delete after a tab's Delete, or after the window's
-        // Delete Layer closed the window (3460-3464 and 3917-3972). arg:
-        // {"mask": the layer's mask}.
-        Add(gw, typeof(PadViewModel), "ConfirmAndDeleteLayer", (o, a, _) =>
-            ((PadViewModel)o).LayersPage?.ConfirmAndDeleteLayer(StringOf(a, "mask")));
+        // A tab's Copy, Paste, Clear and Delete (3801-3819, 3821-3885,
+        // 3887-3912 and 3914-3972). A person's Paste and Clear run at once,
+        // and Delete asks the confirm first (3948-3950). arg: {"mask": the
+        // tab's mask}.
+        Add(gw, typeof(PadViewModel), "ShiftLayer_Copy_Click", (o, a, _) =>
+            ((PadViewModel)o).LayersPage?.ShiftLayer_Copy_Click(StringOf(a, "mask")));
+        Add(gw, typeof(PadViewModel), "ShiftLayer_Paste_Click", (o, a, _) =>
+            ((PadViewModel)o).LayersPage?.ShiftLayer_Paste_Click(StringOf(a, "mask")));
+        Add(gw, typeof(PadViewModel), "ShiftLayer_Clear_Click", (o, a, _) =>
+            ((PadViewModel)o).LayersPage?.ShiftLayer_Clear_Click(StringOf(a, "mask")));
+        Add(gw, typeof(PadViewModel), "ShiftLayer_Delete_Click", (o, a, _) =>
+            ((PadViewModel)o).LayersPage?.ShiftLayer_Delete_Click(StringOf(a, "mask")));
+
+        // PadForge's confirm: its title, its line, the thing at stake and
+        // its two buttons (Confirm.cs), and none of the window's own members.
+        gw.Only[typeof(ConfirmDialog)] = ConfirmDialog.PageMembers;
+        // The action's Click (ConfirmDialog.xaml 22). No arg.
+        Add(gw, typeof(ConfirmDialog), "ActionButton_Click", (o, _, _) => ((ConfirmDialog)o).Act());
+        // Cancel, and Escape, since Cancel is IsCancel (ConfirmDialog.xaml
+        // 21). No arg.
+        Add(gw, typeof(ConfirmDialog), "Cancel", (o, _, _) => ((ConfirmDialog)o).Cancel());
 
         // The Shift Layer window: its title, its subtitle and what its
         // controls hold (ShiftDialog.cs), and none of the window's own
@@ -56,8 +74,9 @@ public sealed partial class PageRoot
         Add(gw, typeof(ShiftActivatorDialog), "SaveButton_Click", (o, _, _) => ((ShiftActivatorDialog)o).Save());
         // Cancel, and Escape (ShiftActivatorDialog.xaml 81-82). No arg.
         Add(gw, typeof(ShiftActivatorDialog), "Cancel", (o, _, _) => ((ShiftActivatorDialog)o).Cancel());
-        // Delete Layer (74-76), which closes the window. The page then asks
-        // the confirm and calls ConfirmAndDeleteLayer on its Delete. No arg.
+        // Delete Layer (74-76), which closes the window. The handler's lines
+        // after the window then open the confirm (PadPage.xaml.cs 3460-3464).
+        // No arg.
         Add(gw, typeof(ShiftActivatorDialog), "DeleteLayerButton_Click", (o, _, _) => ((ShiftActivatorDialog)o).DeleteLayer());
         // The two pickers' Clear buttons (139 and 170). No arg.
         Add(gw, typeof(ShiftActivatorDialog), "InputClear_Click", (o, _, _) => ((ShiftActivatorDialog)o).InputClear());

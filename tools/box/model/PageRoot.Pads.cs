@@ -8,6 +8,12 @@ public sealed partial class PageRoot
     /// <summary>The facts of the device picked in the pad's Driven by list,
     /// by which the pad page shows and hides its groups. PadPage's own lines
     /// work them out for this pad, now and on each change that moves them
-    /// (SelectedDeviceCaps.cs).</summary>
-    partial void Wire(PadViewModel pad) => pad.WireSelectedDeviceCaps();
+    /// (SelectedDeviceCaps.cs). And each section's last tab, raised as it
+    /// moves, by which the page's section buttons open a section where it
+    /// was left (Sections.cs).</summary>
+    partial void Wire(PadViewModel pad)
+    {
+        pad.WireSelectedDeviceCaps();
+        pad.WireLastTabs();
+    }
 }

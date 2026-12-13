@@ -1,13 +1,15 @@
-// The pad's shift layers: the add, configure, rename and delete that
-// PadForge's pad page runs from its layer bar (PadPage.xaml.cs 3239-3291,
-// 3394-3538, 3648-3754 and 3917-3972). A lines.json slice, PadPage.Layers.cs,
-// copies + Shift Layer's and Configure's lines in two parts at each
-// ShowDialog of the Shift Layer window, which the box runs and the page shows
-// (ShiftDialog.cs), the rename's and the delete's lines after their popup or
-// confirm, and the helpers they call (3540-3635 and 3974-4297). The page
-// shows the rename popup and the delete's confirm, and calls the handlers on
-// the pad's own page through PageRoot.Layers.cs. This file holds what the
-// rename popup's controls hold, and the pad's page that runs the handlers.
+// The pad's shift layers: the add, configure, rename, copy, paste, clear and
+// delete that PadForge's pad page runs from its layer bar (PadPage.xaml.cs
+// 3239-3291, 3394-3538, 3648-3754 and 3801-3972). A lines.json slice,
+// PadPage.Layers.cs, copies + Shift Layer's and Configure's lines in two
+// parts at each ShowDialog of the Shift Layer window, which the box runs and
+// the page shows (ShiftDialog.cs), the rename's lines after its popup, Copy,
+// Paste and Clear whole, the delete's lines in two parts at its confirm,
+// which the box runs and the page shows (Confirm.cs), and the helpers they
+// call (3540-3635, 3787-3799 and 3974-4297). The page shows the rename popup
+// and calls the handlers on the pad's own page through PageRoot.Layers.cs.
+// This file holds what the rename popup's controls hold, and the pad's page
+// that runs the handlers.
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;

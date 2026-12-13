@@ -11,7 +11,7 @@
 // Either policy leaves out a member whose type is a WPF type, or one JSON
 // cannot hold, and records it in Members.LeftOut. The WPF views the page
 // draws (Members.Views) are the exception: each goes out as the list its
-// ListBox shows.
+// ListBox or ComboBox shows.
 using System;
 using System.Collections;
 using System.Collections.Concurrent;
@@ -111,14 +111,28 @@ public static class Members
     /// <summary>The WPF views the page draws, by class and member: the
     /// Devices page's three lists, which DevicesPage.xaml binds to its
     /// ListBoxes (840, 861 and 880), the main list in parts by kind, then
-    /// the Not Connected and Hidden folds. Each goes out as the list its
-    /// ListBox shows (GraphWriter.WriteMemberValue). Every other member of a
-    /// WPF type stays out.</summary>
+    /// the Not Connected and Hidden folds, and the menu editor's input
+    /// pickers, which PadPage.xaml binds to its ComboBoxes: a keyboard
+    /// row's, for Opens With and the Hotbar's Show or Hide (16575 and
+    /// 16748), Custom X and Y (16683 and 16708), Click (17257), and the Hotbar's
+    /// Previous, Next and Fire (16784, 16810 and 16836). Each goes out as
+    /// the list its control shows (GraphWriter.WriteMemberValue). The
+    /// pickers' views are made anew on every read (MenuEditorItem.cs
+    /// 976-983, MenuEditorItem.Hotbar.cs 100-105, MenuEditorItem.Keyboard.cs
+    /// 884), so each goes out as its items in the view's order, group by
+    /// group. Every other member of a WPF type stays out.</summary>
     public static readonly HashSet<(Type Class, string Member)> Views = new()
     {
         (typeof(PadForge.ViewModels.DevicesViewModel), nameof(PadForge.ViewModels.DevicesViewModel.MainView)),
         (typeof(PadForge.ViewModels.DevicesViewModel), nameof(PadForge.ViewModels.DevicesViewModel.NotConnectedView)),
         (typeof(PadForge.ViewModels.DevicesViewModel), nameof(PadForge.ViewModels.DevicesViewModel.HiddenView)),
+        (typeof(PadForge.ViewModels.KeyboardInputRow), nameof(PadForge.ViewModels.KeyboardInputRow.ChoicesView)),
+        (typeof(PadForge.ViewModels.MenuEditorItem), nameof(PadForge.ViewModels.MenuEditorItem.CustomXChoicesView)),
+        (typeof(PadForge.ViewModels.MenuEditorItem), nameof(PadForge.ViewModels.MenuEditorItem.CustomYChoicesView)),
+        (typeof(PadForge.ViewModels.MenuEditorItem), nameof(PadForge.ViewModels.MenuEditorItem.ClickChoicesView)),
+        (typeof(PadForge.ViewModels.MenuEditorItem), nameof(PadForge.ViewModels.MenuEditorItem.HotbarPreviousChoicesView)),
+        (typeof(PadForge.ViewModels.MenuEditorItem), nameof(PadForge.ViewModels.MenuEditorItem.HotbarNextChoicesView)),
+        (typeof(PadForge.ViewModels.MenuEditorItem), nameof(PadForge.ViewModels.MenuEditorItem.HotbarFireChoicesView)),
     };
 
     public static MemberSet Of(Type t, Policy policy) => s_cache.GetOrAdd((t, policy), k => Build(k.Item1, k.Item2));
@@ -255,6 +269,10 @@ public sealed class GraphWriter
     /// One writer serves one page connection, across all its messages: an
     /// object goes in full the first time and as {"$ref": id} after.</summary>
     public readonly HashSet<long> Sent = new();
+    /// <summary>The classes of the objects written as values, without
+    /// "$id": the items of lists built anew on every read. The page may send
+    /// one back, by its "$type" and members (Connection.TryMakeValue).</summary>
+    public readonly HashSet<Type> ValueTypes = new();
     /// <summary>Called for each object written, with its policy.</summary>
     public Action<object, Policy> ObjectWritten;
     /// <summary>Called for each list written, with the object and member that hold it.</summary>
@@ -549,7 +567,11 @@ public sealed class GraphWriter
             w.WriteNullValue();
             return;
         }
-        if (asValue) _valueDepth++;
+        if (asValue)
+        {
+            _valueDepth++;
+            ValueTypes.Add(t);
+        }
         bool full;
         try { full = WriteObjectBody(w, o, t, policy, path, reference); }
         finally { if (asValue) _valueDepth--; }

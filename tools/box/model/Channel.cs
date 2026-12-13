@@ -775,9 +775,80 @@ public sealed class Connection : IDisposable
 
     // ── Values from the page ──
 
+    /// <summary>A value this connection sent without an id, an item of a
+    /// list built anew on every read (GraphWriter.ValueTypes), sent back as
+    /// it went out: its "$type" and its members. It is made again with its
+    /// class's constructor without arguments and those members, each of
+    /// which must have a public setter. WPF's ComboBox hands its binding the
+    /// item it holds, and a list built anew is matched by Equals, as
+    /// MenuHostOption is for Steer With (MenuEditorItem.cs 11-28 and
+    /// 709-733). Without "$type" the class is the member's own, which must
+    /// be one this connection sent as a value.</summary>
+    bool TryMakeValue(JsonElement v, Type t, out object value, out string why)
+    {
+        value = null;
+        why = null;
+        Type made = null;
+        string name = null;
+        if (v.TryGetProperty("$type", out var typeEl))
+        {
+            name = typeEl.ValueKind == JsonValueKind.String ? typeEl.GetString() : null;
+            foreach (var sent in _gw.ValueTypes)
+                if (_gw.TypeName(sent) == name) { made = sent; break; }
+        }
+        else if (_gw.ValueTypes.Contains(t))
+        {
+            made = t;
+        }
+        if (made == null)
+        {
+            why = name == null
+                ? "an object value must be a mention { \"$ref\": id } or a value this connection sent, with its \"$type\""
+                : $"no {name} went out as a value on this connection";
+            return false;
+        }
+        if (!t.IsAssignableFrom(made))
+        {
+            why = $"a {_gw.TypeName(made)} is not a {t.Name}";
+            return false;
+        }
+        var make = made.GetConstructor(Type.EmptyTypes);
+        if (make == null)
+        {
+            why = $"{_gw.TypeName(made)} has no constructor without arguments";
+            return false;
+        }
+        var o = make.Invoke(null);
+        foreach (var member in v.EnumerateObject())
+        {
+            if (member.Name.StartsWith('$')) continue;
+            var p = made.GetProperty(member.Name, BindingFlags.Public | BindingFlags.Instance);
+            if (p?.SetMethod is not { IsPublic: true })
+            {
+                why = $"{_gw.TypeName(made)}.{member.Name} cannot be set";
+                return false;
+            }
+            if (!TryConvert(member.Value, p.PropertyType, out var x, out why))
+            {
+                why = $"{_gw.TypeName(made)}.{member.Name}: {why}";
+                return false;
+            }
+            try { p.SetValue(o, x); }
+            catch (Exception e)
+            {
+                why = $"{_gw.TypeName(made)}.{member.Name} setter threw {Inner(e).GetType().Name}: {Inner(e).Message}";
+                return false;
+            }
+        }
+        value = o;
+        return true;
+    }
+
     /// <summary>A JSON value as a member's type. A mention { "$ref": n } is
     /// the object of that id, which must have been sent on this connection.
-    /// null on a double or a float is NaN, the form NaN goes out in.</summary>
+    /// Any other object is a value this connection sent without an id
+    /// (TryMakeValue). null on a double or a float is NaN, the form NaN goes
+    /// out in.</summary>
     bool TryConvert(JsonElement v, Type t, out object value, out string why)
     {
         value = null;
@@ -794,7 +865,8 @@ public sealed class Connection : IDisposable
         if (under != null) t = under;
         if (v.ValueKind == JsonValueKind.Object)
         {
-            if (!v.TryGetProperty("$ref", out var refEl) || !refEl.TryGetInt64(out long refId))
+            if (!v.TryGetProperty("$ref", out var refEl)) return TryMakeValue(v, t, out value, out why);
+            if (!refEl.TryGetInt64(out long refId))
             {
                 why = "an object value must be a mention { \"$ref\": id }";
                 return false;
