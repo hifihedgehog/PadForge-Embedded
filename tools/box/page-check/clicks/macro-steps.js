@@ -442,6 +442,12 @@
         out.notes.push("during " + during + ", the page's own connection got: " + said(own) + ". A second connection got: " + said(other));
     }
 
+    // A CheckBox takes a press on its square and its words only: WPF-UI's
+    // template is a BulletDecorator at the control's left, as wide as
+    // the two (wpfui 4.3.0 CheckBox.xaml 49 and 65-69), so the rest of a
+    // box widened by MinWidth takes none. A person presses the square.
+    function square(box) { return box.querySelector(".ui-check-box") || box; }
+
     // The button grid (PadPage.xaml 14673-14686), a box for each of
     // ButtonOptions in its order. A box writes its option's IsChecked, and
     // the setter sets or clears the option's bit of ButtonFlags
@@ -476,7 +482,7 @@
         var clicks = [[0, true], [1, true], [0, false], [1, false]];
         for (var i = 0; i < clicks.length; i++) {
             var at = clicks[i][0], on = clicks[i][1], o = opts[at], what = o.Label + "'s box (14681)";
-            B.click(boxes[at], what);
+            B.click(square(boxes[at]), what);
             flags = on ? flags | o.Flag : flags & ~o.Flag;
             seen.push(flags);
             await waitValue(action, "ButtonFlags", flags, "ButtonFlags");
@@ -497,7 +503,7 @@
             out.skipped.push({ line: 14671, why: "the box does not offer ResetButtonSelectionCommand, so the reset stays disabled" });
             return;
         }
-        B.click(boxes[0], opts[0].Label + "'s box (14681)");
+        B.click(square(boxes[0]), opts[0].Label + "'s box (14681)");
         await waitValue(action, "ButtonFlags", opts[0].Flag, "ButtonFlags");
         await B.waitFor(function () { return checked(0); }, 4000, opts[0].Label + "'s box to show a check");
         B.click(reset, "the grid's reset (14671)");
@@ -1343,7 +1349,7 @@
         var modes = c.defModes.slice(), seen = [];
         for (var i = 0; i < c.clicks.length; i++) {
             var mode = c.clicks[i][0], on = c.clicks[i][1], csv = c.clicks[i][2], at = c.order.indexOf(mode), o = opts[at], what = mode + "'s box (" + c.box + ")";
-            B.click(boxes[at], what);
+            B.click(square(boxes[at]), what);
             modes = on ? modes.concat([mode]) : modes.filter(function (m) { return m !== mode; });
             seen.push(csv);
             await waitValue(action, c.csv, csv, c.csv);
