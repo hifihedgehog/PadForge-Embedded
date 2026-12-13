@@ -72,11 +72,17 @@
     // words.
     async function moreItem(words) {
         B.click(inMenus(".macros-head .macros-head-more"), "the menu editor's More");
+        // The menu slides open in 0.167 s inside a clip (pad-kit.css,
+        // .kit-menu.opening), so the item is clicked once the point at its
+        // center is the item's.
         var item = await B.waitFor(function () {
-            return Array.prototype.filter.call(document.querySelectorAll(".kit-menu-popup .kit-menu-item"), function (n) {
+            var n = Array.prototype.filter.call(document.querySelectorAll(".kit-menu-popup .kit-menu-item"), function (n) {
                 return n.textContent === words;
             })[0];
-        }, 3000, "More's " + words);
+            if (!n) return null;
+            try { B.reachable(n, "More's " + words, { noScroll: true }); } catch (e) { return null; }
+            return n;
+        }, 3000, "More's " + words + " to show whole");
         if (item.getAttribute("aria-disabled") === "true") throw new Error("More's " + words + " is disabled");
         B.click(item, "More's " + words);
     }
@@ -103,7 +109,10 @@
         // the section, which AddMenuCommand's ShowMacrosPart asks for
         // (PadViewModel.Sections.cs 226-229).
         B.step("the section");
-        var strip = await B.waitFor(function () { return document.querySelectorAll(".section-strip-button")[5]; }, 15000, "the section strip");
+        var strip = await B.waitFor(function () {
+            var b = document.querySelectorAll(".section-strip-button")[5];
+            return shown(b) && b.getBoundingClientRect().width > 0 && b;
+        }, 15000, "the section strip");
         B.click(strip, "the Macros & Menus section");
         B.click(await B.waitFor(function () { var p = macrosSwitch(); return shown(p) && p; }, 5000, "the macros' part switch"), "the macros' part switch");
         await B.waitFor(function () { return now().SelectedConfigTab === 1; }, 8000, "SelectedConfigTab 1");
