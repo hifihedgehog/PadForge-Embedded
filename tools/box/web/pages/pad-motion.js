@@ -273,22 +273,6 @@
         Pad_ResetTouchpadStickDPadMode: "Reset D-Pad Mode", // 3057
         Pad_Touchpad_StickDPadActivationThreshold: "D-Pad Activation", // 2976
         Pad_ResetTouchpadStickDPadActivationThreshold: "Reset D-Pad Activation", // 3058
-        Pad_Touchpad_Pointer_Header: "Absolute Pointer", // 3008
-        Pad_AbsolutePointer_FoldHint: "The part of the screen the pad reaches", // 3009
-        Pad_Touchpad_Pointer_Subtitle: "Tunes the Touchpad Pointer X/Y sources, which warp the cursor to your finger\u2019s position on the pad (map them to mouse X/Y on a Keyboard / Mouse virtual controller). Size 1.00 with center 0.50 maps the pad to the whole screen. Shrink the size to confine the cursor to part of the screen, and move the center to place it.", // 3010
-        Pad_ResetTouchpadPointer: "Reset Absolute Pointer", // 3048
-        Pad_Touchpad_PointerRegionSizeX: "Region Width", // 3011
-        Pad_Touchpad_PointerRegionSizeX_Tooltip: "Width of the screen area this pad maps onto, as a fraction of screen width. 1.00 covers the full width. 0.50 confines the cursor to half the screen.", // 3012
-        Pad_ResetTouchpadPointerRegionSizeX: "Reset Region Width", // 3090
-        Pad_Touchpad_PointerRegionSizeY: "Region Height", // 3013
-        Pad_Touchpad_PointerRegionSizeY_Tooltip: "Height of the screen area, as a fraction of screen height.", // 3014
-        Pad_ResetTouchpadPointerRegionSizeY: "Reset Region Height", // 3091
-        Pad_Touchpad_PointerRegionCenterX: "Region Center X", // 3015
-        Pad_Touchpad_PointerRegionCenterX_Tooltip: "Horizontal placement of that area. 0.00 is the left edge, 0.50 the middle, 1.00 the right edge.", // 3016
-        Pad_ResetTouchpadPointerRegionCenterX: "Reset Region Center X", // 3092
-        Pad_Touchpad_PointerRegionCenterY: "Region Center Y", // 3017
-        Pad_Touchpad_PointerRegionCenterY_Tooltip: "Vertical placement. 0.00 is the top edge, 0.50 the middle, 1.00 the bottom edge.", // 3018
-        Pad_ResetTouchpadPointerRegionCenterY: "Reset Region Center Y", // 3093
         Pad_Touchpad_SyntheticPressure_Header: "Synthetic Pressure", // 3035
         Pad_SyntheticPressure_FoldHint: "Pressure for pads that report a touch as full", // 3036
         Pad_Touchpad_SyntheticPressure_Subtitle: "Simulates DualShock 2 / DualShock 3 pressure buttons on pads that report a touch as full pressure (DualShock 4, DualSense, Steam Controller 2015). While enabled, this device\u2019s Pressure mapping sources read no touch as 0%, a resting touch as the Touch Pressure Level, and a pad click as 100%.", // 3037
@@ -836,7 +820,6 @@
         E809: { symbol: "Table24", size: 18.04 },              // Reference Frame (9432)
         E8B4: { symbol: "Orientation24", size: 20.21 },        // Gyro Tilt (9508)
         E774: { symbol: "Globe24", size: 21.63 },              // Compass Yaw (9591)
-        E8B0: { symbol: "Cursor24", size: 17.44 },             // Absolute Pointer (9999)
         EDA4: { symbol: "TapSingle24", size: 23.31 },          // Synthetic Pressure (10072)
         E877: { symbol: "PhoneVibrate24", size: 21.63 },       // Swipe Haptics (10123)
         E7C9: { symbol: "CursorClick24", size: 17.09 },        // Click Haptics (10164)
@@ -1830,23 +1813,9 @@
         return fold;
     }
 
-    // Absolute Pointer (9999-10059): the part of the screen the pad reaches.
-    function pointerFold(src, pad) {
-        var fold = glyphCard(src, "E8B0", {
-            key: "Pad.Touch.Pointer", header: SW.Pad_Touchpad_Pointer_Header, hint: SW.Pad_AbsolutePointer_FoldHint,
-            description: SW.Pad_Touchpad_Pointer_Subtitle,
-            action: resetAllButton(src, pad, "ResetTouchpadPointerCardCommand", SW.Pad_ResetTouchpadPointer)
-        });
-        [["SizeX", 0.05, 3, 0.05], ["SizeY", 0.05, 3, 0.05], ["CenterX", 0, 1, 0.01], ["CenterY", 0, 1, 0.01]].forEach(function (r) {
-            var tip = SW["Pad_Touchpad_PointerRegion" + r[0] + "_Tooltip"];
-            fold.body.appendChild(sliderRow(src, pad, pad, {
-                label: SW["Pad_Touchpad_PointerRegion" + r[0]], sliderTip: tip, boxTip: tip, prop: "TouchpadPointerRegion" + r[0],
-                min: r[1], max: r[2], tick: r[3], format: F2, unit: TIMES, command: "ResetTouchpadPointerRegion" + r[0] + "Command",
-                resetTip: SW["Pad_ResetTouchpadPointerRegion" + r[0]]
-            }));
-        });
-        return fold;
-    }
+    // Left out, since it needs the PC's screen: the
+    // Absolute Pointer fold (9999-10059), the part of the PC's screen the
+    // pad places the pointer in.
 
     // Synthetic Pressure (10072-10111): its two settings are the picked
     // device's own (DeviceSlotConfig.cs 273-294), reached through
@@ -2053,7 +2022,6 @@
         card.appendChild(touchpadMore(src, pad));
         var tray = card.appendChild(foldTray());
         tray.appendChild(stickFold(src, pad));
-        tray.appendChild(pointerFold(src, pad));
         tray.appendChild(pressureFold(src, pad));
         tray.appendChild(hapticsFold(src, pad, { key: "Pad.Touch.SwipeHaptics", name: "SwipeHaptics", glyph: "E877" }));
         tray.appendChild(hapticsFold(src, pad, { key: "Pad.Touch.ClickHaptics", name: "ClickHaptics", glyph: "E7C9" }));

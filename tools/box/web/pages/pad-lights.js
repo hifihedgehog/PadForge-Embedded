@@ -67,7 +67,6 @@
         Pad_Lighting_Mode_Strobe: "Strobe: Square-Wave Flash", // 2124
         Pad_Lighting_Period: "Period", // 2140
         Pad_Lighting_RainbowBrightness: "Brightness", // 2141
-        Pad_Lighting_Mode_ScreenColor: "Screen Color", // 2142
         Common_Ms: "ms", // 121
         Pad_ResetLightbarMode: "Reset Lightbar Mode", // 3748
         Pad_ResetLightbarPeriod: "Reset Period", // 3752
@@ -166,13 +165,16 @@
     // The picker's items in its order (10770-10784), each the LightbarMode
     // its Tag names (DeviceSlotConfig.cs 2232-2262), which SelectedValue
     // binds by name. The legacy values 11 to 13 have no item, so a config
-    // holding one shows none picked.
+    // holding one shows none picked. Left out on the box, as it
+    // needs the PC: Screen Color (10778), which reads the
+    // picture on the PC's display. A
+    // config holding it shows none picked as well.
     var LIGHTBAR_MODES = [
         ["PlayerNumber", "Pad_Lighting_Mode_PlayerNumber"], ["Off", "Pad_Lighting_Mode_Off"],
         ["Static", "Pad_Lighting_Mode_Static"], ["Breathing", "Pad_Lighting_Mode_Breathing"],
         ["Strobe", "Pad_Lighting_Mode_Strobe"], ["Rainbow", "Pad_Lighting_Mode_Rainbow"],
         ["ColorCycle", "Pad_Lighting_Mode_ColorCycle"], ["Battery", "Pad_Lighting_Mode_Battery"],
-        ["ScreenColor", "Pad_Lighting_Mode_ScreenColor"], ["AudioPulse", "Pad_Lighting_Mode_AudioPulse"],
+        ["AudioPulse", "Pad_Lighting_Mode_AudioPulse"],
         ["AudioPulseRandom", "Pad_Lighting_Mode_AudioPulseRandom"],
         ["AudioPulseRainbow", "Pad_Lighting_Mode_AudioPulseRainbow"],
         ["AudioThresholds", "Pad_Lighting_Mode_AudioThresholds"],

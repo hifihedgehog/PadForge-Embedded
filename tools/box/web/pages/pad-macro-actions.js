@@ -78,7 +78,6 @@
         Pad_Lighting_Mode_InputReactive: "Input Reactive: Random Color per Press", // 2127
         Pad_Lighting_Mode_InputReactiveCycle: "Input Reactive: Cycle Through Palette", // 2128
         Pad_Lighting_Mode_InputReactiveFixed: "Input Reactive: Single Color per Press", // 2129
-        Pad_Lighting_Mode_ScreenColor: "Screen Color", // 2142
         Pad_Lighting_AddColor: "Add Color", // 2183
         Pad_Lighting_KeyColors_Others: "Other Lights", // 2196
         Pad_Lighting_KeyColors_Others_Off: "Off", // 2200
@@ -86,8 +85,6 @@
         Pad_Lighting_KeyColors_ClearSelection: "Clear Selection", // 2220
         Macro_Reset_Interval: "Reset Interval", // 2359
         Macro_Reset_SlowInterval: "Reset Slow Interval", // 2360
-        Macro_Reset_InsetX: "Reset Inset X", // 2361
-        Macro_Reset_InsetY: "Reset Inset Y", // 2362
         Macro_Reset_RampStart: "Reset Ramp Start", // 2363
         Macro_Reset_RampEnd: "Reset Ramp End", // 2364
         Pad_ScrollUp: "Up", // 2597
@@ -134,21 +131,9 @@
         Macro_SetGyroEngaged_Toggle: "Toggle", // 2768
         Macro_SetGyroEngaged_On: "On", // 2769
         Macro_SetGyroEngaged_Off: "Off", // 2770
-        MacroAction_MouseRecenter_Tooltip: "Snaps the desktop cursor to the center of the primary monitor when this macro fires. Pick which axes recenter.", // 2773
-        Macro_CursorRecenterMode_Label: "Mode", // 2775
-        MacroAction_MouseFixPosition_Tooltip: "Toggles a sticky cursor pin on press. Press once to pin the cursor at the target coordinate, press again to release.", // 2777
-        Macro_CursorPinMode_Label: "Mode", // 2779
-        Macro_CursorPinX_Label: "Pin X", // 2780
-        Macro_CursorPinY_Label: "Pin Y", // 2781
-        MacroAction_MouseLimitRegion_Tooltip: "Toggles a cursor region clamp on press. Press once to keep the cursor inside the region, press again to release.", // 2783
-        Macro_MouseX_Label: "Mouse X", // 2791
-        Macro_MouseY_Label: "Mouse Y", // 2792
         Macro_NudgeDx_Label: "Horizontal Offset", // 2793
         Macro_NudgeDy_Label: "Vertical Offset", // 2794
         Macro_RepeatInterval_Label: "Interval", // 2795
-        Macro_CursorClampMode_Label: "Mode", // 2799
-        Macro_CursorClampInsetX_Label: "Inset X", // 2800
-        Macro_CursorClampInsetY_Label: "Inset Y", // 2801
         Macro_CursorWrite_Caveat: "While this is active, PadForge writes the cursor position every frame. Games that move the cursor themselves can interfere.", // 2802
         Macro_RumbleHold_Label: "Hold", // 2803
         Macro_RumbleHold_Reactive: "Reactive (Fade)", // 2804
@@ -158,14 +143,6 @@
         Macro_RumbleFadeMs_Label: "Fade", // 2808
         Macro_MouseMoveHint: "Continuously maps the selected axis to mouse movement (or scroll). Use with “Always” trigger, or a button/axis trigger with “While Held” + “Until Release.” For stick-to-mouse, create two actions: one for X axis, one for Y axis.", // 3790
         Macro_InvertAxis: "Invert Axis", // 3791
-        Pad_Pointer_Mode_Mouse: "Mouse", // 4309
-        Pad_Pointer_Mode_FpsMouse: "FPS Mouse", // 4310
-        Pad_Pointer_Mode_43: "4:3 Border", // 4311
-        Pad_Pointer_Mode_169: "16:9 Border", // 4312
-        MacroAction_Type_PointerModeCycle: "Cycle Pointer Modes", // 4322
-        Macro_PointerCycleModes_Hint: "Pick which pointer modes the macro should cycle through. Each fire advances to the next checked mode.", // 4326
-        Macro_PointerSetMode_Hint: "Pick the pointer mode this action applies.", // 4843
-        Macro_PointerSetModeName: "Pointer Mode", // 4844
         Macro_SwitchLayerName: "Shift Layer", // 4845
         Macro_GuideLedBrightnessName: "Guide LED Brightness", // 4846
         MacroAction_SetChromaColor_Hint: "For the duration above, paints this color on the Razer devices assigned to this virtual controller and on every other Razer device of their kinds, or on every Razer device when the Razer Chroma row is assigned. It overrides the lighting any virtual controller sets under Lights & Sound, then hands the lighting back. To hold the color for as long as the trigger is held, use While Held with Until Release. When two macros paint at once, the one lower in the list wins, so put a full-press macro below its soft-press twin. When macros on two virtual controllers paint the same kind of Razer device, the smaller player number wins. Needs Razer Synapse running.", // 4850
@@ -235,37 +212,30 @@
         MacroAction_KeyColors_Duration: "Time", // 6423
         MacroAction_KeyColors_RestKeep: "Keep Their Colors", // 6424
         MacroAction_SetKeyColors_Hint: "The action lights the same keys on every keyboard this virtual controller lights, over the colors it sets for them under Lights & Sound. The numbers show the order picked. Countdown turns the keys off one at a time, the last one picked first, so pick 1 to 0 for a cooldown on the number row. A keyboard or mouse lights only while its Control This Device’s Lighting is on.", // 6425
+        KeyboardScreens_Kind_Overlay: "Screen Overlay", // 6437
+        Macro_KeyboardScreen_Overlay: "Overlay", // 6454
+        MacroAction_Type_ShowTouchControllerPad: "Show Touch Controller Pad", // 6464
+        MacroAction_ShowTouchControllerPad_Named: "Pad by Name", // 6467
+        MacroAction_ShowTouchControllerPad_Next: "Next Pad", // 6468
+        MacroAction_ShowTouchControllerPad_Previous: "Previous Pad", // 6469
         MacroAction_Type_ProfileShortcut: "Profile Shortcut", // 6581
         MacroAction_Type_ProblemRecording: "Problem Recording", // 6584
         MacroAction_ProblemRecording_Toggle: "Start or Stop Recording", // 6586
-        MacroAction_ProblemRecording_Mark: "Mark the Recording", // 6587
-        Macro_CursorClampOffsetX_Label: "Offset X", // 6588
-        Macro_CursorClampOffsetY_Label: "Offset Y", // 6589
-        Macro_Reset_OffsetX: "Reset Offset X", // 6590
-        Macro_Reset_OffsetY: "Reset Offset Y" // 6591
+        MacroAction_ProblemRecording_Mark: "Mark the Recording" // 6587
     };
 
-    // Left out on the box: these
-    // whole sentences of PadForge's leave the hints and the type list's
-    // tooltips as the page draws them (lessRuled). Each of the first five
-    // speaks only of the Screen Overlay, a window PadForge draws on the
-    // PC's display. The last speaks only of
-    // the menus' Keyboard style, the on-screen keyboard,
-    // and leaves the tooltip of the menu's Style
-    // (pad-macros.js, menuOpens).
+    // Left out on the box: this
+    // whole sentence of PadForge's leaves the tooltip of a menu's Style as
+    // the page draws it (lessRuled, pad-macros.js menuOpens). It speaks
+    // only of the menus' Keyboard style, the on-screen keyboard (parity
+    // item On-Screen Keyboard).
     //
-    // Show Keyboard Screen's hint (PadPage.xaml 15072) is drawn with its
-    // fields, which wait for Add Picture. The Stopwatch's tooltip and hint
-    // (Strings.resx 6110, 6113) stay whole, since each names the Screen
-    // Overlay in a sentence about keyboard screens. Set Chroma Color's hint
-    // (4850) stays whole as well.
+    // The hints and the type list's tooltips keep the Screen Overlay's
+    // sentences (Strings.resx 6102, 6104, 6106, 6115 and 6117), since under
+    // PadForge Embedded the overlay can run on a display attached to
+    // the box. The Stopwatch's tooltip and
+    // hint (6110, 6113) and Set Chroma Color's hint (4850) stay whole too.
     var RULED_OUT = [
-        "A Screen Overlay moves when its zoom is above 100 percent, whichever slot runs the macro. " +
-            "A macro that names one overlay moves that overlay alone.", // 6117
-        "A Screen Overlay moves the same way when its zoom is above 100 percent.", // 6115
-        "The Screen Overlay takes them from any slot.", // 6102
-        "The Screen Overlay takes it from any slot.", // 6106
-        "A Screen Overlay keeps each picture’s own shape, up to 800 pixels on its longer side.", // 6104
         "Keyboard types the keys of the Windows layout in use." // 6753
     ];
 
@@ -395,26 +365,6 @@
         sync();
         src.watch(obj, member, sync);
     }
-
-    // A row of a whole number written when its box loses the focus: a
-    // TextBox with the FieldValueEdit style and Margin 0 bound to an int,
-    // which StringFormat F0 shows whole, then the row's reset.
-    function wholeRow(src, obj, prop, words, pf, reset) {
-        var row = line();
-        row.appendChild(label(words));
-        row.appendChild(tag(K.valueEdit(src, obj, prop, { int: true, cls: "macros-field", label: words }), pf));
-        row.appendChild(reset);
-        return row;
-    }
-
-    // The Mode pickers of the cursor steps: their three ComboBoxItems in
-    // the markup's order and words, each Tag the enum's name (14417-14419,
-    // 14433-14435 and 14463-14465, MacroItem.cs 7926-7948).
-    var CURSOR_AXES = [
-        { text: "X+Y", value: "XAndY" },
-        { text: "X", value: "XOnly" },
-        { text: "Y", value: "YOnly" }
-    ];
 
     // A ComboBox whose ComboBoxItems the markup lists, in its order and
     // words, each with its Tag as the value SelectedValue writes: an
@@ -749,7 +699,10 @@
 
     // The Lightbar Mode Set part's ComboBoxItems in their order and words,
     // each Tag the name of a LightbarMode (PadPage.xaml 15267-15284,
-    // DeviceSlotConfig.cs 2232-2270).
+    // DeviceSlotConfig.cs 2232-2270). Left out on the box, as it
+    // needs the PC: Screen Color (15275), which reads the
+    // picture on the PC's display. The
+    // list is bound by value, so a step that holds it shows no mode.
     var LIGHTBAR_MODES = [
         { text: SW.Pad_Lighting_Mode_PlayerNumber, value: "PlayerNumber" },
         { text: SW.Pad_Lighting_Mode_Off, value: "Off" },
@@ -759,7 +712,6 @@
         { text: SW.Pad_Lighting_Mode_Rainbow, value: "Rainbow" },
         { text: SW.Pad_Lighting_Mode_ColorCycle, value: "ColorCycle" },
         { text: SW.Pad_Lighting_Mode_Battery, value: "Battery" },
-        { text: SW.Pad_Lighting_Mode_ScreenColor, value: "ScreenColor" },
         { text: SW.Pad_Lighting_Mode_AudioPulse, value: "AudioPulse" },
         { text: SW.Pad_Lighting_Mode_AudioPulseRandom, value: "AudioPulseRandom" },
         { text: SW.Pad_Lighting_Mode_AudioPulseRainbow, value: "AudioPulseRainbow" },
@@ -769,16 +721,6 @@
         { text: SW.Pad_Lighting_Mode_InputReactive, value: "InputReactive" },
         { text: SW.Pad_Lighting_Mode_InputReactiveCycle, value: "InputReactiveCycle" },
         { text: SW.Pad_Lighting_Mode_InputReactiveFixed, value: "InputReactiveFixed" }
-    ];
-
-    // The Pointer Mode Set part's ComboBoxItems in their order and words,
-    // each Tag a PadSetting.PointerMode name. PointerSetMode holds the name
-    // as a string (PadPage.xaml 15355-15358, MacroItem.cs 6404-6418).
-    var POINTER_MODES = [
-        { text: SW.Pad_Pointer_Mode_Mouse, value: "Mouse" },
-        { text: SW.Pad_Pointer_Mode_FpsMouse, value: "FpsMouse" },
-        { text: SW.Pad_Pointer_Mode_43, value: "Mouse43" },
-        { text: SW.Pad_Pointer_Mode_169, value: "Mouse169" }
     ];
 
     // A palette color (15202-15220): a Border of 1 in the disabled text
@@ -1153,100 +1095,12 @@
         { flag: "IsGyroRecenterType", members: [], build: function () { return note(SW.MacroAction_GyroRecenter_Tooltip); } },
         { flag: "IsComboBreakType", members: [], build: function () { return note(SW.MacroAction_ComboBreak_Tooltip); } },
         { flag: "IsCenterMouseSteeringType", members: [], build: function () { return note(SW.MacroAction_CenterMouseSteering_Tooltip); } },
-        // StepFieldsMouseRecenter (14410-14423): which axes snap to the
-        // center, 160 wide at the least and sized to its items.
-        {
-            flag: "IsMouseRecenterType",
-            members: ["CursorRecenterMode"],
-            build: function (src, a) {
-                var row = line();
-                row.appendChild(label(SW.Macro_CursorRecenterMode_Label));
-                row.appendChild(tag(fixedCombo(src, a, "CursorRecenterMode", CURSOR_AXES, {
-                    minWidth: 160, sizeToItems: true, label: SW.Macro_CursorRecenterMode_Label,
-                    tip: SW.MacroAction_MouseRecenter_Tooltip
-                }), 14413));
-                row.appendChild(settingReset(src, a, "CursorRecenterMode", SW.Macro_CursorRecenterMode_Label, 14421));
-                return row;
-            }
-        },
-        // StepFieldsMouseFixPosition (14425-14453), 6 under it: which axes
-        // the pin holds, the pin's place in pixels and the caveat. The
-        // setters keep a place at 0 or more and inside the primary monitor
-        // (MacroItem.cs 5743-5761 and 7075-7087), and the resets put back
-        // the monitor's center (SettingResetCommands.cs 1776-1784). With no
-        // monitor found, the setters keep only the floor at 0 and the
-        // resets do nothing.
-        {
-            flag: "IsMouseFixPositionType",
-            members: ["CursorPinMode", "CursorPinX", "CursorPinY"],
-            build: function (src, a) {
-                var part = K.stack("macro-actions-part");
-                var mode = el("div", "row-option-line", null, part);
-                mode.appendChild(label(SW.Macro_CursorPinMode_Label));
-                mode.appendChild(tag(fixedCombo(src, a, "CursorPinMode", CURSOR_AXES, {
-                    minWidth: 160, sizeToItems: true, label: SW.Macro_CursorPinMode_Label,
-                    tip: SW.MacroAction_MouseFixPosition_Tooltip
-                }), 14429));
-                mode.appendChild(settingReset(src, a, "CursorPinMode", SW.Macro_CursorPinMode_Label, 14437));
-                part.appendChild(wholeRow(src, a, "CursorPinX", SW.Macro_CursorPinX_Label, 14441,
-                    settingReset(src, a, "CursorPinX", SW.Macro_CursorPinX_Label, 14442)));
-                part.appendChild(wholeRow(src, a, "CursorPinY", SW.Macro_CursorPinY_Label, 14446,
-                    settingReset(src, a, "CursorPinY", SW.Macro_CursorPinY_Label, 14447)));
-                part.appendChild(note(SW.Macro_CursorWrite_Caveat));
-                return part;
-            }
-        },
-        // StepFieldsMouseLimitRegion (14455-14493), 6 under it: which axes
-        // the region holds, its insets from the screen's edges and its
-        // offsets from the center in pixels, and the caveat. The inset
-        // resets put back 50 and the offset resets 0, through the action's
-        // own commands (MacroItem.cs 6299-6321). The setters keep an inset
-        // at 0 or more and each value within half the primary monitor
-        // (6259-6297 and 7089-7107).
-        {
-            flag: "IsMouseLimitRegionType",
-            members: ["CursorClampMode", "CursorClampInsetX", "CursorClampInsetY", "CursorClampOffsetX", "CursorClampOffsetY"],
-            build: function (src, a) {
-                var part = K.stack("macro-actions-part");
-                var mode = el("div", "row-option-line", null, part);
-                mode.appendChild(label(SW.Macro_CursorClampMode_Label));
-                mode.appendChild(tag(fixedCombo(src, a, "CursorClampMode", CURSOR_AXES, {
-                    minWidth: 160, sizeToItems: true, label: SW.Macro_CursorClampMode_Label,
-                    tip: SW.MacroAction_MouseLimitRegion_Tooltip
-                }), 14459));
-                mode.appendChild(settingReset(src, a, "CursorClampMode", SW.Macro_CursorClampMode_Label, 14467));
-                part.appendChild(wholeRow(src, a, "CursorClampInsetX", SW.Macro_CursorClampInsetX_Label, 14471,
-                    commandReset(src, a, "ResetCursorClampInsetXCommand", SW.Macro_Reset_InsetX, 14472)));
-                part.appendChild(wholeRow(src, a, "CursorClampInsetY", SW.Macro_CursorClampInsetY_Label, 14476,
-                    commandReset(src, a, "ResetCursorClampInsetYCommand", SW.Macro_Reset_InsetY, 14477)));
-                part.appendChild(wholeRow(src, a, "CursorClampOffsetX", SW.Macro_CursorClampOffsetX_Label, 14481,
-                    commandReset(src, a, "ResetCursorClampOffsetXCommand", SW.Macro_Reset_OffsetX, 14482)));
-                part.appendChild(wholeRow(src, a, "CursorClampOffsetY", SW.Macro_CursorClampOffsetY_Label, 14486,
-                    commandReset(src, a, "ResetCursorClampOffsetYCommand", SW.Macro_Reset_OffsetY, 14487)));
-                part.appendChild(note(SW.Macro_CursorWrite_Caveat));
-                return part;
-            }
-        },
-        // StepFieldsMoveMouseToScreenPosition (14495-14516), 6 under it:
-        // the cursor's target in pixels, then the caveat in the control
-        // column, 202 in. Pick on Screen (14509-14511) is not drawn: it
-        // reads where the cursor sits on the PC's screen, which a page
-        // cannot pick. The setters and
-        // resets work as Fix Mouse Position's (MacroItem.cs 5763-5793,
-        // SettingResetCommands.cs 1866-1874).
-        {
-            flag: "IsMoveMouseToScreenPositionType",
-            members: ["MouseX", "MouseY"],
-            build: function (src, a) {
-                var part = K.stack("macro-actions-part");
-                part.appendChild(wholeRow(src, a, "MouseX", SW.Macro_MouseX_Label, 14499,
-                    settingReset(src, a, "MouseX", SW.Macro_MouseX_Label, 14500)));
-                part.appendChild(wholeRow(src, a, "MouseY", SW.Macro_MouseY_Label, 14504,
-                    settingReset(src, a, "MouseY", SW.Macro_MouseY_Label, 14505)));
-                part.appendChild(note(SW.Macro_CursorWrite_Caveat, "macro-actions-column-note"));
-                return part;
-            }
-        },
+        // Left out on the box, since
+        // each places the pointer on the PC's screen:
+        // StepFieldsMouseRecenter,
+        // StepFieldsMouseFixPosition, StepFieldsMouseLimitRegion and
+        // StepFieldsMoveMouseToScreenPosition (PadPage.xaml 14410-14516).
+
         // StepFieldsMouseNudge (14520-14536), 6 under it: the offsets
         // in pixels, signed, each written when its box loses the focus,
         // and the caveat. StringFormat F0 on an int shows the whole
@@ -1590,13 +1444,14 @@
         // range as Monochrome (MacroItem.cs 5220-5230), and the reset puts
         // back Monochrome (SettingResetCommands.cs 2088-2092).
         //
-        // Left out on the box: Arx
-        // Control and S.T.R.I.K.E. 7, which PadForge reaches only through
-        // their makers' software on the PC,
-        // and Screen Overlay, a window on the PC's
-        // display, PadPage.xaml 14952-14954.
-        // They are the last three kinds, so a step that holds one of them
-        // shows no kind.
+        // Left out on the box, each
+        // keeping its place so the kind after it keeps its own: Arx Control
+        // and S.T.R.I.K.E. 7 (PadPage.xaml 14952-14953), which PadForge
+        // reaches only through their makers' software on the PC (parity
+        // item Keyboard screens through vendor software). A step that
+        // holds one of them shows no kind. Screen Overlay (14954) stays,
+        // since PadForge can run it on a display
+        // attached to the box.
         {
             flag: "IsKeyboardScreenKindType",
             members: ["ScreenKindIndex"],
@@ -1608,7 +1463,7 @@
                     { text: SW.KeyboardScreens_Kind_Color },
                     { leftOut: true },
                     { leftOut: true },
-                    { leftOut: true }
+                    { text: SW.KeyboardScreens_Kind_Overlay }
                 ], { byIndex: true, minWidth: 180, sizeToItems: true, label: SW.Macro_KeyboardScreen_Kind }), 14948));
                 row.appendChild(settingReset(src, a, "ScreenKind", SW.Macro_KeyboardScreen_Kind, 14956));
                 return row;
@@ -1673,14 +1528,77 @@
                 return row;
             }
         },
-        // Left out on the box, since
-        // each acts on a window PadForge draws on the PC's display:
-        // StepFieldsScreenOverlayTarget, the Screen Overlay a keyboard screen
-        // step acts on (PadPage.xaml 14993-15003, PadForge's Screen
-        // Overlay), and StepFieldsCrosshairTarget and
-        // StepFieldsTouchControllerPad, for Toggle Crosshair and Show Touch
-        // Controller Pad (PadPage.xaml 15004-15032, PadForge's On-screen
-        // extras actions).
+        // StepFieldsScreenOverlayTarget (14996-15003), for Show Keyboard
+        // Screen and Keyboard Screen Mode with the Screen Overlay kind, Toggle
+        // Screen Overlay and Pan Keyboard Screen Picture
+        // (IsScreenOverlayTargetType, MacroItem.cs 3523): Every Overlay and
+        // the overlays by number (KeyboardScreenService.cs 1198-1203), 180
+        // wide at the least and sized to its items, writing
+        // ScreenOverlayNumber, which the setter holds to 0 through 8
+        // (MacroItem.cs 5235-5245, KeyboardScreenInfo.cs 21). The language
+        // changing makes the list again (MacroItem.cs 2939-2955). The reset
+        // puts back Every Overlay, 0 (SettingResetCommands.cs 2078-2082).
+        // On PadForge Embedded the overlay can
+        // run on a display attached to the box.
+        {
+            flag: "IsScreenOverlayTargetType",
+            members: ["ScreenOverlayChoices", "ScreenOverlayNumber"],
+            build: function (src, a) {
+                var row = line();
+                row.appendChild(label(SW.Macro_KeyboardScreen_Overlay));
+                row.appendChild(tag(picker(src, a, "ScreenOverlayNumber", {
+                    items: function () { return a.ScreenOverlayChoices; },
+                    minWidth: 180, sizeToItems: true, label: SW.Macro_KeyboardScreen_Overlay,
+                    watch: [a, "ScreenOverlayChoices"]
+                }), 14999));
+                row.appendChild(settingReset(src, a, "ScreenOverlayNumber", SW.Macro_KeyboardScreen_Overlay, 15001));
+                return row;
+            }
+        },
+        // Left out on the box:
+        // StepFieldsCrosshairTarget (PadPage.xaml 15006-15013), for Toggle
+        // Crosshair, since a crosshair sits over the game on the PC's display.
+        //
+        // StepFieldsTouchControllerPad (15017-15032), for Show Touch
+        // Controller Pad (IsTouchControllerPadType, MacroItem.cs 3438): the
+        // step's name, then which pad, 200 wide at the least, SelectedIndex
+        // bound to TouchControllerPadStepIndex in TouchControllerPadStep's
+        // order, by name, next and previous (4970-4974). While the step names its pad
+        // (ShowsTouchControllerPadName, 3442-3443), the pad's name follows 8
+        // after it: an editable box 200 wide at the least that offers the
+        // pads' names (TouchControllerPadChoices, 4992-4993), takes a name no
+        // pad has yet, and writes TouchControllerPadName when the focus
+        // leaves it (pad-kit.js, editCombo). PadForge reads the names again
+        // each time the list opens (PadPage.xaml.cs 2694-2697), and the page
+        // asks the box to send them again (data/model.js, reread). The reset
+        // puts back Next Pad with no name (SettingResetCommands.cs
+        // 2074-2077). On PadForge Embedded the Touch Controller can
+        // run on a display attached to the box.
+        {
+            flag: "IsTouchControllerPadType",
+            members: ["TouchControllerPadStepIndex", "ShowsTouchControllerPadName", "TouchControllerPadName", "TouchControllerPadChoices"],
+            build: function (src, a) {
+                var row = line();
+                row.appendChild(label(SW.MacroAction_Type_ShowTouchControllerPad));
+                row.appendChild(tag(fixedCombo(src, a, "TouchControllerPadStepIndex", [
+                    { text: SW.MacroAction_ShowTouchControllerPad_Named },
+                    { text: SW.MacroAction_ShowTouchControllerPad_Next },
+                    { text: SW.MacroAction_ShowTouchControllerPad_Previous }
+                ], { byIndex: true, minWidth: 200, label: SW.MacroAction_Type_ShowTouchControllerPad }), 15020));
+                var name = row.appendChild(tag(K.editCombo(src, a, "TouchControllerPadName", {
+                    items: function () { return a.TouchControllerPadChoices; },
+                    watch: [a, "TouchControllerPadChoices"],
+                    minWidth: 200, label: SW.MacroAction_ShowTouchControllerPad_Named, cls: "macro-actions-pad-name"
+                }), 15026));
+                name.addEventListener("dropdownopened", function () {
+                    var m = model();
+                    if (m && typeof m.reread === "function") m.reread(a, "TouchControllerPadChoices");
+                });
+                showWhile(src, a, "ShowsTouchControllerPadName", name);
+                row.appendChild(settingReset(src, a, "TouchControllerPadStep", SW.MacroAction_Type_ShowTouchControllerPad, 15030));
+                return row;
+            }
+        },
 
         // Show Keyboard Screen's pictures (StepFieldsShowKeyboardScreen,
         // 15036-15076) wait for Add Picture, as Show Dreamcast Screen's do.
@@ -1866,45 +1784,11 @@
                 });
             }
         },
-        // StepFieldsPointerModeCycle (15318-15342), for the PointerModeCycle
-        // type (IsPointerModeCycleType, MacroItem.cs 3483), a mode cycle's
-        // fields (modeCycle): its reset runs ResetPointerCycleModesCommand
-        // (MacroAction.ResetCollections.cs 27-32), and its boxes
-        // (15327-15340) are PointerCycleModeOptions, the four
-        // PadSetting.PointerMode names, made once (MacroItem.cs 6487-6503).
-        // An option's IsChecked adds its mode to PointerCycleModesCsv or
-        // takes it out (9183-9198).
-        {
-            flag: "IsPointerModeCycleType",
-            members: ["PointerCycleModeOptions"],
-            build: function (src, a) {
-                return modeCycle(src, a, {
-                    options: "PointerCycleModeOptions", command: "ResetPointerCycleModesCommand", words: SW.MacroAction_Type_PointerModeCycle,
-                    hint: SW.Macro_PointerCycleModes_Hint, reset: 15322, box: 15335
-                });
-            }
-        },
-        // StepFieldsPointerModeSet (15346-15363), for the PointerModeSet
-        // type (IsPointerModeSetType, MacroItem.cs 3533): the hint 6 over
-        // the row, then Pointer Mode, 240 wide at the least and sized to its
-        // items, SelectedValue bound to PointerSetMode by each item's Tag,
-        // with its reset. PointerSetMode is a string, a mode's name
-        // (6404-6418). A new step holds Mouse, and the reset puts it back
-        // (SettingResetCommands.cs 1886-1890).
-        {
-            flag: "IsPointerModeSetType",
-            members: ["PointerSetMode"],
-            build: function (src, a) {
-                var part = K.stack();
-                part.appendChild(note(SW.Macro_PointerSetMode_Hint, "macro-actions-row-hint"));
-                var row = part.appendChild(line());
-                row.appendChild(label(SW.Macro_PointerSetModeName));
-                row.appendChild(tag(fixedCombo(src, a, "PointerSetMode", POINTER_MODES,
-                    { minWidth: 240, sizeToItems: true, label: SW.Macro_PointerSetModeName }), 15353));
-                row.appendChild(settingReset(src, a, "PointerSetMode", SW.Macro_PointerSetModeName, 15360));
-                return part;
-            }
-        },
+        // Left out on the box, since
+        // each sets how the IR pointer places the pointer on the PC's screen:
+        // StepFieldsPointerModeCycle
+        // and StepFieldsPointerModeSet (PadPage.xaml 15318-15363).
+
         // StepFieldsSwitchLayer (15371-15386), for the SwitchLayer type
         // (IsSwitchLayerType, MacroItem.cs 3487): the hint 6 over the row,
         // then Shift Layer, 240 wide, with its reset. Its items are the

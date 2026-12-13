@@ -34,7 +34,9 @@
 // plugin that added a device (1082-1087), since the box runs no plugins.
 // Since no PC program runs on a box, the card also leaves
 // out its three lines that speak of a program running on the PC
-// (1094-1109), which notices() names.
+// (1094-1109), and the game mod's line and
+// Clear Mod Effects (1125-1131). notices() names them with their parity
+// rows.
 (function () {
     "use strict";
 
@@ -78,8 +80,6 @@
         Devices_EmptyHint: "Select a device to see its settings and test its inputs.", // 1863
         Pad_TestRumble: "Test Rumble",                               // 3697
         Devices_Pair: "Pair a Controller",                           // 4613
-        Devices_ClearModEffects: "Clear Mod Effects",                // 6131
-        Devices_ClearModEffects_Tooltip: "Ends what game mods set on this controller. Its own settings return until a mod sends again.", // 6132
         Devices_HideFromList: "Hide from List",                      // 7272
         Devices_ShowInList: "Show in List",                          // 7273
         Devices_HideFromListTooltip: "Moves to the Hidden fold at the end of the list. A hidden device keeps working for its controllers, macros, scripts and recordings.", // 7274
@@ -1489,8 +1489,7 @@
     // has words: the board's small text, wrapping, secondary, 8 under what
     // stands before it (DeviceNotice, 104-108). The row's lines, then the
     // view model's three status lines, which a screen reader hears as they
-    // change (Common/LiveText.cs), then the game mod's line and Clear Mod
-    // Effects.
+    // change (Common/LiveText.cs).
     // Left out, since
     // each speaks of a program running on the Windows PC, and with them
     // DeviceWarning (109-111), the text-safe ember only they wear: the
@@ -1501,14 +1500,16 @@
     // software on the interface the pad is read through (1103-1109, parity
     // list Flydigi Enhanced Protocol, whose note names that software on
     // Windows).
+    // Left out too, since
+    // both need a game on the PC: the game mod's line (1125-1126) and Clear
+    // Mod Effects (1127-1131), which shows with it.
     var NOTICES = [
         { on: "row", text: "BlissBoxLine" },                                         // 1080-1081
         { on: "row", text: "KeyboardScreenLine" },                                   // 1089-1090
         { on: "row", text: "FalconLine" },                                           // 1092-1093
         { on: "vm", text: "HeadTrackerStatus", polite: true },                       // 1116-1117
         { on: "vm", text: "GameTelemetryStatus", polite: true },                     // 1118-1119
-        { on: "vm", text: "TwitchChatStatus", polite: true },                        // 1120-1121
-        { on: "row", text: "GameModLine" }                                           // 1125-1126
+        { on: "vm", text: "TwitchChatStatus", polite: true }                         // 1120-1121
     ];
 
     function notices(m, body) {
@@ -1520,16 +1521,6 @@
             body.appendChild(el);
             return { spec: n, el: el };
         });
-        // Clear Mod Effects (1127-1131): the board's plain button (DeviceButton,
-        // 57-62), 36 tall at least, 14 at its sides, corners 8, 8 under the
-        // line, at the start. It runs ClearModEffects (ClearModEffects_Click,
-        // xaml.cs 1060-1061).
-        c.clearMods = S.h("button", "ui-button dv-clearmods", W.Devices_ClearModEffects);
-        c.clearMods.type = "button";
-        c.clearMods.title = W.Devices_ClearModEffects_Tooltip;
-        c.clearMods.hidden = true;
-        listen(m, c.clearMods, "click", function () { if (m.vm) model().invoke(m.vm, "ClearModEffects"); });
-        body.appendChild(c.clearMods);
     }
 
     // DeviceTiles (1137-1211): two columns of one width, which the tiles
@@ -1762,8 +1753,6 @@
             n.el.hidden = text === "";
             setText(n.el, text);
         });
-        // Clear Mod Effects shows with the game mod's line (1131).
-        c.clearMods.hidden = !(str(r.GameModLine) !== "" && hasCommand(vm, "ClearModEffects"));
         drawTiles(c, r);
         drawChips(m);
     }

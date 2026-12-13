@@ -62,42 +62,6 @@
         { type: "GyroRecenter", flag: "IsGyroRecenterType", note: true },
         { type: "ComboBreak", flag: "IsComboBreakType", note: true },
         { type: "CenterMouseSteering", flag: "IsCenterMouseSteeringType", note: true },
-        // The cursor steps (MacroItem.cs 3237-3252). The box finds no
-        // monitor: the stand-in's MonitorFromPoint returns none (winshim.c
-        // 994-1007). So a value passes the setters' screen clamps, and only
-        // the floor at 0 holds (MacroItem.cs 7075-7107). A fresh step is
-        // seeded at the monitor's center only when one is found
-        // (3094-3111), so the pin and the target must read 0 after the
-        // switch (unseeded). The resets that put back the center do nothing
-        // then (SettingResetCommands.cs 1776-1784 and 1866-1874). Such a
-        // reset (center) is not clicked, and its value is typed back.
-        {
-            type: "MouseRecenter", flag: "IsMouseRecenterType", rows: [
-                { prop: "CursorRecenterMode", pf: 14413, kind: "combo", value: "YOnly", reset: 14421, def: "XAndY" }
-            ]
-        },
-        {
-            type: "MouseFixPosition", flag: "IsMouseFixPositionType", caveat: 14441, unseeded: ["CursorPinX", "CursorPinY"], rows: [
-                { prop: "CursorPinMode", pf: 14429, kind: "combo", value: "XOnly", reset: 14437, def: "XAndY" },
-                { prop: "CursorPinX", pf: 14441, kind: "text", typed: "640", value: 640, shows: "640", reset: 14442, def: 0, defShows: "0", center: true },
-                { prop: "CursorPinY", pf: 14446, kind: "text", typed: "360", value: 360, shows: "360", reset: 14447, def: 0, defShows: "0", center: true }
-            ]
-        },
-        {
-            type: "MouseLimitRegion", flag: "IsMouseLimitRegionType", caveat: 14471, rows: [
-                { prop: "CursorClampMode", pf: 14459, kind: "combo", value: "YOnly", reset: 14467, def: "XAndY" },
-                { prop: "CursorClampInsetX", pf: 14471, kind: "text", typed: "-5", value: 0, shows: "0", reset: 14472, def: 50, defShows: "50" },
-                { prop: "CursorClampInsetY", pf: 14476, kind: "text", typed: "120", value: 120, shows: "120", reset: 14477, def: 50, defShows: "50" },
-                { prop: "CursorClampOffsetX", pf: 14481, kind: "text", typed: "-40", value: -40, shows: "-40", reset: 14482, def: 0, defShows: "0" },
-                { prop: "CursorClampOffsetY", pf: 14486, kind: "text", typed: "25", value: 25, shows: "25", reset: 14487, def: 0, defShows: "0" }
-            ]
-        },
-        {
-            type: "MoveMouseToScreenPosition", flag: "IsMoveMouseToScreenPositionType", caveat: 14499, unseeded: ["MouseX", "MouseY"], rows: [
-                { prop: "MouseX", pf: 14499, kind: "text", typed: "800", value: 800, shows: "800", reset: 14500, def: 0, defShows: "0", center: true },
-                { prop: "MouseY", pf: 14504, kind: "text", typed: "450", value: 450, shows: "450", reset: 14505, def: 0, defShows: "0", center: true }
-            ]
-        },
         {
             type: "MouseNudge", flag: "IsMouseNudgeType", caveat: 14524, rows: [
                 { prop: "NudgeDx", pf: 14524, kind: "text", typed: "-7", value: -7, shows: "-7", reset: 14525, def: 0, defShows: "0" },
@@ -153,16 +117,22 @@
         { type: "SetKeyColors", flag: "IsSetKeyColorsType", run: keyColors },
         { type: "ClearKeyColors", flag: "IsClearKeyColorsType", run: clearKeyColors },
         // Show Keyboard Screen's kind row (StepFieldsKeyboardScreenKind,
-        // 14945-14958), set to Color Screen, since the page leaves out the
-        // kinds after it and the overlay row
-        // (pages/pad-macro-actions.js). The reset puts back Monochrome Screen
-        // (SettingResetCommands.cs 2088-2092). Profile Shortcut
+        // 14945-14958). The Screen Overlay kind brings the overlay row
+        // (StepFieldsScreenOverlayTarget, 14996-15003, MacroItem.cs
+        // 3523-3525), so the kind is written first. The overlay row lists
+        // Every Overlay, 0, and the overlays by number (KeyboardScreenService.cs
+        // 1198-1203). The resets put back Every Overlay and Monochrome Screen
+        // (SettingResetCommands.cs 2078-2092). Profile Shortcut
         // (StepFieldsProfileShortcut, 14961-14978) runs its own steps
         // (profileShortcut), since its reset puts back two members. Problem
         // Recording's reset puts back Start or Stop Recording (2071-2073).
         {
             type: "ShowKeyboardScreen", flag: "IsKeyboardScreenKindType", rows: [
-                { prop: "ScreenKindIndex", pf: 14948, kind: "combo", value: 1, reset: 14956, def: 0 }
+                {
+                    prop: "ScreenKindIndex", pf: 14948, kind: "combo", value: 4, reset: 14956, def: 0,
+                    opens: { pf: [14999], refuse: 15001, what: "the Overlay row" }
+                },
+                { prop: "ScreenOverlayNumber", pf: 14999, kind: "pick", list: "ScreenOverlayChoices", value: 3, reset: 15001, def: 0 }
             ]
         },
         { type: "ProfileShortcut", flag: "IsProfileShortcutType", run: profileShortcut },
@@ -171,6 +141,10 @@
                 { prop: "ProblemRecordingModeIndex", pf: 14984, kind: "combo", value: 2, reset: 14990, def: 0 }
             ]
         },
+        // Show Touch Controller Pad (StepFieldsTouchControllerPad,
+        // 15017-15032) runs its own steps (touchControllerPad), since its
+        // reset puts back two members.
+        { type: "ShowTouchControllerPad", flag: "IsTouchControllerPadType", run: touchControllerPad },
         // Keyboard Screen Mode shares the kind row, which runs with Show
         // Keyboard Screen, and adds Show (StepFieldsKeyboardScreenMode,
         // 15079-15102). A new step shows Lightbar Color, 8, and the reset
@@ -210,18 +184,6 @@
             ]
         },
         { type: "LightbarModeCycle", flag: "IsLightbarModeCycleType", run: function () { return modeCycle(LIGHTBAR_CYCLE); } },
-        { type: "PointerModeCycle", flag: "IsPointerModeCycleType", run: function () { return modeCycle(POINTER_CYCLE); } },
-        // Pointer Mode Set (StepFieldsPointerModeSet, 15346-15363):
-        // PointerSetMode is a string, a mode's name (MacroItem.cs
-        // 6404-6418), which the combo writes from each item's Tag. 4:3
-        // Border's name, Mouse43, differs from its words, so the check tells
-        // the one the page sends from the other. A new step holds Mouse, and
-        // the reset puts it back (SettingResetCommands.cs 1886-1890).
-        {
-            type: "PointerModeSet", flag: "IsPointerModeSetType", rows: [
-                { prop: "PointerSetMode", pf: 15353, kind: "combo", value: "Mouse43", reset: 15360, def: "Mouse" }
-            ]
-        },
         { type: "SwitchLayer", flag: "IsSwitchLayerType", run: switchLayer },
         { type: "GuideLedBrightness", flag: "IsGuideLedBrightnessType", run: guideLed },
         { type: "Rumble", flag: "IsAnyRumbleSetType", run: rumble },
@@ -353,21 +315,6 @@
         var want = showsFor(row, node, row.def, row.defShows);
         await B.waitFor(function () { return controlShows(row, node) === want; }, 4000,
             row.prop + "'s control to show " + text(want) + " after its reset");
-    }
-
-    // A center reset is not clicked on a box with no monitor, where it does
-    // nothing: the value is typed back, and the reset is listed as skipped.
-    async function typeBack(row) {
-        var what = row.prop + "'s control (" + row.pf + ")";
-        var node = pf(fields, row.pf);
-        await B.typeThenLeave(node, row.defShows, what);
-        await waitValue(action, row.prop, row.def, row.prop);
-        await B.waitFor(function () { return controlShows(row, node) === row.defShows; }, 4000,
-            what + " to show " + text(row.defShows) + " after it was typed back");
-        out.skipped.push({
-            line: row.reset, why: "not clicked: the box finds no monitor, and ResetSetting puts " + row.prop
-                + " back at the monitor's center only when it finds one (SettingResetCommands.cs 1776-1784 and 1866-1874)"
-        });
     }
 
     // The rows a row opens: hidden before it is written, shown once it is,
@@ -1104,6 +1051,110 @@
         out.notes.push("ProfileShortcut: with the name box hidden, the kit refuses to type in it");
     }
 
+    // Show Touch Controller Pad (StepFieldsTouchControllerPad, PadPage.xaml
+    // 15017-15032): which pad (15020) writes TouchControllerPadStepIndex in
+    // TouchControllerPadStep's order, by name, next and previous
+    // (MacroItem.cs 4970-4974). A new step shows the next pad (4947-4948),
+    // so the name box (15026) starts hidden, and Pad by Name shows it
+    // (ShowsTouchControllerPadName, 3442-3443). Opening the name box's list
+    // asks the box to send the pads' names again, as PadForge reads them
+    // again (PadPage.xaml.cs 2694-2697), and the page must then hold what a
+    // fresh connection reads. A name is typed, then the first of the names
+    // the box offers is picked where it offers any, each written as the
+    // focus leaves the box. Previous Pad hides the name box and keeps the
+    // name. The reset (15030) puts back Next Pad with no name
+    // (SettingResetCommands.cs 2074-2077). The pads' names stay out of the
+    // run's records, notes and errors, and the typed name starts with a
+    // sign no pad's name starts with, so typing completes it to none.
+    var PAD_TYPED = "#page-check pad";
+    async function touchControllerPad() {
+        var modeWhat = "which pad (15020)", nameWhat = "the pad's name box (15026)";
+        var mode = await B.waitFor(function () { var n = pf(fields, 15020); return n && n.boxCombo && shown(n.boxCombo.box) && n; }, 4000, modeWhat);
+        var box = await B.waitFor(function () { return pf(fields, 15026); }, 4000, nameWhat);
+        var input = box.querySelector("input");
+        async function holds(index, name, after) {
+            await B.waitFor(function () {
+                var a = M.byId(action.$id);
+                return a.TouchControllerPadStepIndex === index && a.TouchControllerPadName === name;
+            }, 8000, "TouchControllerPadStepIndex " + index + " and the name to read on the page" + after);
+            await B.waitFor(function () { return B.comboShows(mode) === wordsOf(mode, index) && input.value === name; }, 4000,
+                modeWhat + " and " + nameWhat + " to show them" + after);
+            var f = await B.fresh();
+            if (f.get(action.$id, "TouchControllerPadStepIndex") !== index)
+                throw new Error("a fresh connection reads TouchControllerPadStepIndex " + text(f.get(action.$id, "TouchControllerPadStepIndex")) + after + ", not " + index);
+            if (f.get(action.$id, "TouchControllerPadName") !== name) throw new Error("a fresh connection reads another TouchControllerPadName" + after);
+            return f;
+        }
+        await holds(1, "", " as the step starts");
+        if (shown(box)) throw new Error(nameWhat + " shows with " + wordsOf(mode, 1) + " picked");
+        await B.comboPick(mode, function (o) { return o.value === "0"; }, modeWhat);
+        await B.waitFor(function () { return shown(box); }, 4000, nameWhat + " to show with " + wordsOf(mode, 0) + " picked");
+        await holds(0, "", " with " + wordsOf(mode, 0) + " picked");
+
+        // The list opened and closed: one reread of the names, after which
+        // the page holds what a fresh connection reads.
+        var own = M.reread, asked = 0;
+        M.reread = function (obj, prop) {
+            if (obj && obj.$id === action.$id && prop === "TouchControllerPadChoices") asked++;
+            return own.apply(this, arguments);
+        };
+        try {
+            var chevron = B.reachable(input.boxCombo.box.querySelector(".ui-combo-chevron"), nameWhat + "'s chevron");
+            var r = chevron.getBoundingClientRect();
+            chevron.dispatchEvent(new MouseEvent("mousedown", {
+                bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2
+            }));
+            await B.waitFor(function () { return document.querySelector(".ui-combo-popup"); }, 2000, nameWhat + "'s list");
+            await B.press(input, "Escape", nameWhat);
+            await B.waitFor(function () { return !document.querySelector(".ui-combo-popup"); }, 2000, nameWhat + "'s list to close");
+        } finally {
+            M.reread = own;
+        }
+        if (asked !== 1) throw new Error("opening " + nameWhat + "'s list asked the box for the names " + asked + " times, not once");
+        var sent = (await holds(0, "", " after the list opened and closed")).get(action.$id, "TouchControllerPadChoices");
+        if (!Array.isArray(sent)) throw new Error("a fresh connection reads no TouchControllerPadChoices");
+        var choices = list(M.byId(action.$id).TouchControllerPadChoices).map(String);
+        if (text(choices) !== text(sent.map(String))) throw new Error("the page holds other pad names than a fresh connection reads");
+        if (choices.some(function (c) { return c.charAt(0) === PAD_TYPED.charAt(0); }))
+            throw new Error("a pad's name starts with " + text(PAD_TYPED.charAt(0)) + ", so typing would complete the typed name to it");
+        if (text(list(input.comboItems)) !== text(choices)) throw new Error(nameWhat + " does not offer the " + choices.length + " names the box sends");
+
+        await B.editComboType(input, PAD_TYPED, nameWhat);
+        await holds(0, PAD_TYPED, " after a name was typed");
+        var kept = PAD_TYPED;
+        if (choices.length) {
+            kept = await B.editComboPick(input, 0, nameWhat);
+            if (kept !== choices[0]) throw new Error(nameWhat + "'s first item is not the first name the box sends");
+            await holds(0, kept, " after the first name was picked from the list");
+        } else {
+            out.notes.push("ShowTouchControllerPad: the box offers no pad's name, so none was picked from the list");
+        }
+        await B.comboPick(mode, function (o) { return o.value === "2"; }, modeWhat);
+        await B.waitFor(function () { return !shown(box); }, 4000, nameWhat + " to hide with " + wordsOf(mode, 2) + " picked");
+        await holds(2, kept, " with " + wordsOf(mode, 2) + " picked");
+        var barred = false;
+        try { B.reachable(input, nameWhat, { noScroll: true }); } catch (e) { barred = true; }
+        if (!barred) throw new Error("the kit would type in the hidden name box");
+        B.click(pf(fields, 15030), "the reset (15030)");
+        await holds(1, "", " after the reset");
+        if (shown(box)) throw new Error(nameWhat + " shows after the reset");
+        out.records.push({
+            line: 15020, check: "TouchControllerPadStepIndex 1 to 0, which showed the name box, then to 2, which hid it with the name kept,"
+                + " each read on a fresh connection, and the control shows it"
+        });
+        out.records.push({
+            line: 15026, check: "TouchControllerPadName \"\" to " + text(PAD_TYPED) + ", typed a letter at a time"
+                + (choices.length ? ", then to the first of the " + choices.length + " pad names the box offers, picked from the list," : "")
+                + " each written as the focus left and read on a fresh connection, and the box shows it."
+                + " Opening its list asked the box for the names once, and the page then held what a fresh connection reads"
+        });
+        out.records.push({
+            line: 15030, check: "TouchControllerPadStepIndex 2 back to 1 and TouchControllerPadName back to \"\", read on a fresh connection,"
+                + " the controls show them, and the name box hid"
+        });
+        out.notes.push("ShowTouchControllerPad: with the name box hidden, the kit refuses to type in it");
+    }
+
     // Lightbar Color (PadPage.xaml 15146-15251). A new step holds Reactive,
     // Fixed, white, 0, 600 and no palette (MacroItem.cs 4335-4421 and
     // 5558), so the source, the color and both times show, and the palette
@@ -1289,26 +1340,6 @@
         defModes: ["Static", "Breathing", "Rainbow", "ColorCycle", "InputReactive", "InputReactiveCycle", "InputReactiveFixed"],
         clicks: [["Off", true, "0,1,2,3,4,11,12,13"], ["PlayerNumber", true, "0,1,2,3,4,11,12,13,16"], ["Static", false, "0,2,3,4,11,12,13,16"]],
         done: "Off's box and Player Number's were checked and Static's cleared"
-    };
-    // Cycle Pointer Modes (PadPage.xaml 15318-15342), a box for each of
-    // PointerCycleModeOptions, the four PadSetting.PointerMode names in the
-    // order of PointerModeNames (MacroItem.cs 6431-6432 and 6487-6503). A
-    // new step cycles all four (6357). A box writes its option's IsChecked,
-    // whose setter writes PointerCycleModesCsv in that order whatever the
-    // order of the clicks (9183-9198 and 6470-6475): 4:3 Border's box
-    // cleared gives Mouse,FpsMouse,Mouse169, Mouse's then gives
-    // FpsMouse,Mouse169, and 4:3 Border's checked again puts Mouse43 back
-    // between them, where a writer in click order would put it last. The
-    // reset (15322) runs ResetPointerCycleModesCommand
-    // (MacroAction.ResetCollections.cs 27-32).
-    var POINTER_CYCLE = {
-        options: "PointerCycleModeOptions", key: "ModeName", csv: "PointerCycleModesCsv", box: 15335, reset: 15322,
-        command: "ResetPointerCycleModesCommand", orderWords: "the order of PointerModeNames",
-        order: ["Mouse", "FpsMouse", "Mouse43", "Mouse169"],
-        def: "Mouse,FpsMouse,Mouse43,Mouse169",
-        defModes: ["Mouse", "FpsMouse", "Mouse43", "Mouse169"],
-        clicks: [["Mouse43", false, "Mouse,FpsMouse,Mouse169"], ["Mouse", false, "FpsMouse,Mouse169"], ["Mouse43", true, "FpsMouse,Mouse43,Mouse169"]],
-        done: "4:3 Border's box and Mouse's were cleared and 4:3 Border's checked again"
     };
     // A mode cycle step's boxes and its reset, as modeCycle in
     // pages/pad-macro-actions.js draws them. c: { options (the action's
@@ -1950,17 +1981,6 @@
                         : "this script does not pick from the device list"
                 });
             }
-            if (t.unseeded) {
-                // The values a fresh step is seeded with when PadForge finds
-                // a monitor (MacroItem.cs 3094-3111).
-                var seeded = await B.fresh();
-                t.unseeded.forEach(function (prop) {
-                    var got = seeded.get(action.$id, prop);
-                    if (got !== 0) throw new Error("a fresh connection reads " + prop + " " + text(got) + " after the switch to " + t.type
-                        + ", so the box found a monitor, which this script does not expect");
-                });
-                out.notes.push(t.type + ": " + t.unseeded.join(" and ") + " read 0 on a fresh connection after the switch, as PadForge leaves them when it finds no monitor");
-            }
             if (t.gate) {
                 // Before the row that shows them is written, the gated
                 // rows are not built yet, or built and hidden.
@@ -2021,8 +2041,7 @@
             tapped = t.type === "DisconnectController" ? B.tap(action.$id, WATCH) : null;
             for (var rj = t.rows.length - 1; rj >= 0; rj--) {
                 var rr = t.rows[rj];
-                if (rr.center) await typeBack(rr);
-                else await reset(rr);
+                await reset(rr);
                 if (rr.opens) await opensHide(rr);
             }
             if (t.type === "DisconnectController") {
@@ -2051,7 +2070,6 @@
             });
             t.rows.forEach(function (row) {
                 if (row.pf) out.records.push({ line: row.pf, check: row.prop + " " + text(row.def) + " to " + text(row.value) + ", read on a fresh connection, and the control shows it" });
-                if (row.center) return;
                 out.records.push({
                     line: row.reset, check: row.prop + " " + text(row.value) + " back to " + text(row.def) + ", read on a fresh connection"
                         + (row.pf ? ", and the control shows it" : ", the value set through the page's model first")
