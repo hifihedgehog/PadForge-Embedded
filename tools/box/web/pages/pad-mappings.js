@@ -2082,10 +2082,12 @@
     }
 
     // The list's More (3209-3232): the header More's first four, through
-    // the same commands, and Clear All after a separator.
+    // the same commands, and Clear All after a separator. Paste reads this
+    // computer's clipboard where the browser lets it, and the box's
+    // otherwise (pad-kit.js pasteFromComputer).
     var MENU = [
         { cmd: "CopySettingsCommand", word: MW.Common_Copy, tip: MW.Pad_CopyTooltip },
-        { cmd: "PasteSettingsCommand", word: MW.Common_Paste, tip: MW.Pad_PasteTooltip },
+        { cmd: "PasteSettingsCommand", text: "PasteSettingsText", word: MW.Common_Paste, tip: MW.Pad_PasteTooltip },
         { cmd: "CopyFromCommand", word: MW.Pad_CopyFrom, tip: MW.Pad_CopyFromTooltip },
         null,
         { cmd: "ClearMappingsCommand", word: MW.Pad_ClearAll, tip: MW.Pad_ClearMappings, danger: true, asks: true }
@@ -2436,6 +2438,7 @@
                 closeMenu();
                 if (!sec) return;
                 if (it.asks) confirmClear();
+                else if (it.text) Kit.pasteFromComputer(sec.pad, it.text, it.cmd);
                 else run(sec.pad, it.cmd);
             });
             m.appendChild(b);

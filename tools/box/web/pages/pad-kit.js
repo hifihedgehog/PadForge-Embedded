@@ -372,6 +372,39 @@
         return b;
     }
 
+    // A Paste of PadForge's, run in the click. The
+    // box cannot read this computer's clipboard. Where the browser offers
+    // navigator.clipboard.readText (a page on https or localhost), the page
+    // reads the text, posts it to /transfer/ with X-PadForge-Paste, and calls
+    // textCommand with the token the box answers. That runs PadForge's paste
+    // of given text (PadViewModel.cs 8866 and 6398). Where readText is
+    // missing, or the browser refuses it, boxCommand runs PadForge's Paste on
+    // the box's clipboard, which holds the box's last copy. A text that does
+    // not reach the box, or that the box refuses, pastes nothing.
+    function pasteFromComputer(obj, textCommand, boxCommand) {
+        var m = global.padforge && global.padforge.model;
+        if (!m || !obj) return;
+        var offered = list(obj.$commands), clip = global.navigator.clipboard;
+        function fromBox() { if (offered.indexOf(boxCommand) >= 0) m.invoke(obj, boxCommand); }
+        if (!global.isSecureContext || !clip || !clip.readText || offered.indexOf(textCommand) < 0) {
+            fromBox();
+            return;
+        }
+        clip.readText().then(function (text) {
+            return fetch("/transfer/", {
+                method: "POST",
+                credentials: "same-origin",
+                cache: "no-store",
+                headers: { "X-PadForge-Paste": "1" },
+                body: text
+            }).then(function (r) {
+                return r.status === 200 ? r.json() : null;
+            }).then(function (answer) {
+                if (answer && typeof answer.token === "string") m.invoke(obj, textCommand, { token: answer.token });
+            }, function () { });
+        }, fromBox);
+    }
+
     // The reset buttons are the shared ones (controls/controls.js,
     // web/README.md "Reset buttons"), which draw the glyph and name the
     // button for a screen reader once BoxUI.upgrade reaches them.
@@ -1076,7 +1109,7 @@
         // Words on a row
         rowLabel: rowLabel, unit: unit, description: description, stack: stack, chipSteel: chipSteel,
         // Buttons
-        commandButton: commandButton, resetButton: resetButton, settingReset: settingReset,
+        commandButton: commandButton, pasteFromComputer: pasteFromComputer, resetButton: resetButton, settingReset: settingReset,
         resetAllButton: resetAllButton,
         // Values typed, slid, switched and picked
         valueEdit: valueEdit, textEdit: textEdit, editCombo: editCombo, keyboardRing: keyboardRing,
