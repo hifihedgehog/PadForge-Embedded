@@ -1,14 +1,15 @@
-// Checks the pad page's shift-layer calls on a box (model/PageRoot.Layers.cs
-// and ShiftDialog.cs). It records no page-check units. It adds a macro on
-// slot 1 and adds a layer through PadForge's Shift Layer window, which the
-// box runs: AddShiftLayer_Click opens it, and the run names the layer and
-// presses Save, which asks for an input in Hold. It picks the first input the
-// window lists by its id and presses Save again. Configure opens the window
-// on the layer's values, and Cancel closes it. Configure and Save rename the
-// layer, and Base's window opens, cancels and saves. The run puts the
-// macro on the layer, and deletes the layer through the window's Delete
-// Layer and then ConfirmAndDeleteLayer, as the page's confirm does. The
-// window's values print as booleans and counts. PadForge's delete
+// Checks the pad page's shift-layer calls on a box (model/PageRoot.Layers.cs,
+// ShiftDialog.cs and Confirm.cs). It records no page-check units. It adds a
+// macro on slot 1 and adds a layer through PadForge's Shift Layer window,
+// which the box runs: AddShiftLayer_Click opens it, and the run names the
+// layer and presses Save, which asks for an input in Hold. It picks the first
+// input the window lists by its id and presses Save again. Configure opens
+// the window on the layer's values, and Cancel closes it. Configure and Save
+// rename the layer, and Base's window opens, cancels and saves. The run puts
+// the macro on the layer. The tab's Delete opens PadForge's confirm on the
+// pad, the pad's ConfirmDialog, and the run cancels it. The window's Delete
+// Layer opens the confirm again, and the confirm's action deletes the layer.
+// The window's values print as booleans and counts. PadForge's delete
 // disables and untags every pad's macros on the layer, walking the main
 // window's pads (PadPage.xaml.cs 4265-4275). With walk set, the run makes
 // slot 2 as Add a Controller's Xbox tile does, puts a macro of slot 2 on
@@ -43,6 +44,10 @@
     }
     function padAt(root, index) {
         return list(root && root.Pads).filter(function (p) { return p && p.PadIndex === index; })[0] || null;
+    }
+    function confirmOpen() {
+        var c = M.byId(pad1.$id).ConfirmDialog;
+        return c && typeof c === "object" ? M.byId(c.$id !== undefined ? c.$id : c.$ref) || c : null;
     }
     function noteFlags(f, when) {
         var parts = [pad1, pad2].filter(Boolean).map(function (p) {
@@ -161,7 +166,10 @@
         // PadForge renames the layer's mask with its name and moves the slot
         // to the new mask (PadPage.xaml.cs 3472-3536).
         var oldMask = mask;
-        mask = M.byId(pad1.$id).ActiveLayerMask;
+        mask = await B.waitFor(function () {
+            var p = M.byId(pad1.$id);
+            return p.ActiveLayerMask && p.ActiveLayerMask !== oldMask && p.ActiveLayerMask;
+        }, 8000, "the slot at the renamed layer's mask");
         var fr = await B.fresh();
         var tabsText = JSON.stringify(list(fr.get(pad1.$id, "LayerTabs")).map(function (t) { return (t && fr.obj(t.$id)) || t; }));
         out.notes.push("after the rename a fresh connection's tabs carry the new name: " + (tabsText.indexOf(LAYER + "2") >= 0)
@@ -202,16 +210,29 @@
         if (!macs.every(function (m) { return M.byId(m.$id).IsEnabled === true; })) throw new Error("a test macro is not enabled");
         noteFlags(await B.fresh(), "just before the delete");
 
+        B.step("the confirm");
+        M.invoke(M.byId(pad1.$id), "ShiftLayer_Delete_Click", { mask: mask });
+        var c1 = await B.waitFor(confirmOpen, 8000, "the tab's Delete to open the confirm");
+        out.notes.push("the tab's Delete opens the confirm: " + c1.Title + ", naming the layer " + (String(c1.Subtitle).indexOf(LAYER) >= 0)
+            + ", its action " + c1.ActionButtonContent + " in " + c1.ActionButtonStyle + ", and " + c1.CancelButtonContent);
+        M.invoke(c1, "Cancel");
+        await B.waitFor(function () { return M.byId(pad1.$id).ConfirmDialog === null; }, 5000, "Cancel to close the confirm");
+        await B.sleep(800);
+        if (list(M.byId(pad1.$id).LayerTabs).length !== tabs0 + 1) throw new Error("the confirm's Cancel changed the layer tabs");
+        out.notes.push("Cancel closed the confirm and kept the layer");
+
         B.step("the delete");
         M.invoke(M.byId(pad1.$id), "ShiftLayer_Configure_Click", { mask: mask });
         var dw = await shiftWindow("the window for the delete");
         M.invoke(dw, "DeleteLayerButton_Click");
         await windowClosed("Delete Layer to close the window");
-        out.notes.push("Delete Layer closed the window, and the layer tabs still number " + list(M.byId(pad1.$id).LayerTabs).length);
-        M.invoke(M.byId(pad1.$id), "ConfirmAndDeleteLayer", { mask: mask });
+        var c2 = await B.waitFor(confirmOpen, 8000, "Delete Layer to open the confirm");
+        out.notes.push("Delete Layer closed the window and opened the confirm, and the layer tabs still number "
+            + list(M.byId(pad1.$id).LayerTabs).length);
+        M.invoke(c2, "ActionButton_Click");
         await B.waitFor(function () {
             var p = M.byId(pad1.$id);
-            return p.ActiveLayerMask === "Base" && list(p.LayerTabs).length === tabs0;
+            return p.ActiveLayerMask === "Base" && list(p.LayerTabs).length === tabs0 && p.ConfirmDialog === null;
         }, 8000, "the layer's delete");
         layerAdded = false;
         await B.waitFor(function () {
@@ -221,7 +242,7 @@
         var bad = [];
         macs.forEach(function (m, i) {
             var x = f2.obj(m.$id);
-            out.notes.push("after ConfirmAndDeleteLayer, slot " + (i + 1) + "'s macro reads IsEnabled " + x.IsEnabled
+            out.notes.push("after the delete, slot " + (i + 1) + "'s macro reads IsEnabled " + x.IsEnabled
                 + " and LayerMask " + JSON.stringify(x.LayerMask) + " on a fresh connection");
             if (x.IsEnabled !== false || x.LayerMask !== "") bad.push("slot " + (i + 1) + "'s macro");
         });
@@ -240,13 +261,20 @@
                 M.invoke(M.byId(open.$id), "Cancel");
                 await windowClosed("the window's clean-up");
             }
+            var left = pad1 && M.byId(pad1.$id) && confirmOpen();
+            if (left) {
+                M.invoke(left, "Cancel");
+                await B.waitFor(function () { return M.byId(pad1.$id).ConfirmDialog === null; }, 5000, "the confirm's clean-up");
+            }
             if (layerAdded && pad1) {
                 var shown = M.byId(pad1.$id).ActiveLayerMask;
                 if (shown && shown !== "Base") mask = shown;
             }
             if (layerAdded && mask && pad1) {
                 try {
-                    M.invoke(M.byId(pad1.$id), "ConfirmAndDeleteLayer", { mask: mask });
+                    M.invoke(M.byId(pad1.$id), "ShiftLayer_Delete_Click", { mask: mask });
+                    var c3 = await B.waitFor(confirmOpen, 8000, "the confirm for the layer's clean-up");
+                    M.invoke(c3, "ActionButton_Click");
                     await B.waitFor(function () { return M.byId(pad1.$id).ActiveLayerMask === "Base"; }, 8000, "the layer's clean-up");
                 } catch (e) {
                     out.ok = false;
