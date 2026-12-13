@@ -303,21 +303,11 @@
    are (pages/home.css, .home-cards). pages/profiles.js sets --cols. */
 .pr-ways { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 28px; }
 .pr-ways > * { flex: 1 1 calc((100% - (var(--cols, 1) - 1) * 16px) / var(--cols, 1) - 0.01px); box-sizing: border-box; min-width: 0; }
-/* A card of the row (589, 637 and 828): CardBorder, 20 at its left, 16
-   over and under, 12 at its right, and no margin. */
+/* A card of the row (637): CardBorder, 20 at its left, 16 over and
+   under, 12 at its right, and no margin. */
 .pad-kit .card-border.pr-way { margin: 0; padding: 16px 12px 16px 20px; }
-/* CardTitle (ControllerIcons.xaml 221-226): 16 SemiBold in the body face.
-   A title over a card's rows stands at the card's left at its own width
-   (591-593 and 830-833). */
+/* CardTitle (ControllerIcons.xaml 221-226): 16 SemiBold in the body face. */
 .pr-way-title { color: var(--TextFillColorPrimaryBrush); font-family: var(--BodyFontFamily); font-size: 16px; font-weight: 600; white-space: nowrap; }
-.pr-way > .pr-way-title { align-self: flex-start; }
-
-/* A card's row (839-852): 12 under what stands over it and 36
-   tall at the least, the words 14 in the primary text with 10 after
-   them, then what acts at the row's end, each centered on the row. */
-.pr-way-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; min-height: 36px; margin-top: 12px; }
-.pr-way-words { margin-right: 10px; color: var(--TextFillColorPrimaryBrush); font-size: 14px; overflow-wrap: break-word; }
-.ui-button.pr-way-reset { margin-left: 10px; }
 
 /* The Shortcuts card's head (639-657): the title, and Reset All at the
    head's end, hanging 4 over and under the title's line. */

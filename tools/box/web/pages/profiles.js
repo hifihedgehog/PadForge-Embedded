@@ -49,8 +49,6 @@
         Pad_ResetSection_Format: "Reset {0}",                        // 2087
         Macro_RepeatMode: "Mode",                                    // 2687
         Profiles_Subtitle: "A profile is a full setup: its controllers, mappings and tuning.", // 3560
-        Profiles_ExternalControlTitle: "External Control",           // 3568
-        Profiles_ExternalControlDescription: "A launcher or a script can switch profiles through Automation. A profile switched this way stays until the program releases it or you switch profiles yourself.", // 3569
         Profiles_NoSlots: "No controllers",                          // 3577
         Profiles_DropToImport: "Drop to Import Profile",             // 3578
         Profiles_New: "New Profile",                                 // 3581
@@ -67,6 +65,9 @@
         Profiles_SaveHereConfirm_Action: "Replace",                  // 3596
         ProfileDialog_ProfileName: "Name",                           // 3602
         ProfileDialog_PollingRate: "Polling Rate",                   // 3605
+        ProfileDialog_SaveAsDescription: "Saves every controller\u2019s mappings and settings under one name. It loads by itself when one of its games is in front.", // 3608
+        ProfileDialog_EditDescription: "A profile loads by itself when one of its games is in front.", // 3609
+        ProfileDialog_NewDescription: "Starts with no controllers. It loads by itself when one of its games is in front.", // 3610
         ProfileDialog_MoreHint: "Polling rate while this profile is loaded", // 3614
         CopyFrom_Title: "Copy From",                                 // 3622
         Profiles_Export: "Export\u2026",                              // 4392
@@ -168,6 +169,13 @@
         return asked;
     }
 
+    // A line of PadForge's up to the end of its first sentence, where a
+    // question mark or a full stop meets the space before the next one.
+    function firstSentence(text) {
+        var m = /^.*?[.?](?= )/.exec(text);
+        return m ? m[0] : text;
+    }
+
     // OnDeleteProfile (MainWindow.xaml.cs 7081-7105): the question names
     // the profile. The line under it is the one PadForge gives a profile
     // with no games. The auto-switch rule it names for one with games is
@@ -185,9 +193,14 @@
 
     // OnSaveSetupHere (MainWindow.xaml.cs 7133-7151): Save Current Setup
     // Here as the question, the profile named in the line under it, and
-    // Replace. Then SaveSetupHereCommand on the card's item.
+    // Replace. Then SaveSetupHereCommand on the card's item. The line keeps
+    // its first sentence, cut where it ends: "Its name and its games stay."
+    // is left out under the rule that the page leaves out
+    // what cannot apply on a box,
+    // since the page no longer shows a
+    // profile's games. The box still keeps them.
     function confirmSaveHere(item) {
-        confirm(W.Profiles_SaveHere, fmt(W.Profiles_SaveHereConfirm_Format, str(item.Name)),
+        confirm(W.Profiles_SaveHere, fmt(firstSentence(W.Profiles_SaveHereConfirm_Format), str(item.Name)),
             W.Profiles_SaveHereConfirm_Action).then(function (result) {
             if (result === "primary" && listed(item)) run("SaveSetupHereCommand", item);
         });
@@ -1148,6 +1161,19 @@
         return { obj: obj, src: new global.BoxPadKit.Source(), before: before, inerted: [], drop: null, left: 0, top: 0, live: false, enter: null };
     }
 
+    // The line under the dialog's title as the box sets it
+    // (ProfileDialog.xaml 10, ProfileDialog.xaml.cs 90 and 183), less its
+    // sentence about games in front, which is left out under the rule of
+    // that the page leaves out what cannot apply on a box,
+    // (Auto-switch on app focus). Edit's
+    // line is that sentence alone and goes whole. New's and Save As's keep
+    // their first sentence.
+    function dialogSubtitle(text) {
+        if (text === W.ProfileDialog_EditDescription) return "";
+        if (text === W.ProfileDialog_NewDescription || text === W.ProfileDialog_SaveAsDescription) return firstSentence(text);
+        return text;
+    }
+
     // The profile's dialog: its title and the line under it, the body, and
     // the foot with Cancel and Save (18-31).
     function openDialog(obj, before) {
@@ -1155,8 +1181,9 @@
         v.cancel = function () { cancelDialog(v); };
         v.enter = function () { saveDialog(v); };
         dialogWindow(v, str(obj.Title), { id: "pr-dlg" });
-        v.subtitle.textContent = str(obj.Subtitle);
-        v.subtitle.hidden = !str(obj.Subtitle);
+        var subtitle = dialogSubtitle(str(obj.Subtitle));
+        v.subtitle.textContent = subtitle;
+        v.subtitle.hidden = !subtitle;
         v.body.appendChild(dialogBody(v, global.BoxPadKit));
 
         var cancel = button("pr-dlg-button", W.Common_Cancel);
@@ -1759,17 +1786,15 @@
 
     // -- The ways a profile loads by itself (579-855) --
 
-    // WaysRow (584-855), 28 under the cards: Shortcuts and External
-    // Control, a CardBorder each, in a TileGridPanel of columns 300 wide at
-    // the least with 16 between, whose rows share the whole width
-    // (FillRows), every card of a row as tall as the row's tallest
-    // (Controls/TileGridPanel.cs 76-111). layout() sets --cols. Shortcuts
-    // shows the Settings the cards above show. External Control shows the
-    // Dashboard (ProfilesPage.xaml.cs 52-55, MainWindow.xaml.cs
-    // 404), which the box sends as root.Live.Engine (model/PageRoot.cs
-    // 255). What the cards start goes through one Source, and each
-    // shortcut's row has one of its own. All of it stops when the graph or
-    // the Settings is replaced.
+    // WaysRow (584-855), 28 under the cards: of its three CardBorders,
+    // Shortcuts, in a TileGridPanel of columns 300 wide at the least with
+    // 16 between, whose rows share the whole width (FillRows), every card
+    // of a row as tall as the row's tallest (Controls/TileGridPanel.cs
+    // 76-111). layout() sets --cols. Shortcuts shows the Settings the cards
+    // above show. The other two cards are left out (followWays). What the
+    // card starts goes through one Source, and each shortcut's row has one
+    // of its own. All of it stops when the graph or the Settings is
+    // replaced.
     var ways = { box: null, src: null, shortcuts: null };
 
     // The stop glyph a shortcut's LearnButtonIcon holds while it records
@@ -1784,7 +1809,7 @@
         for (var i = 0; i < selects.length; i++) if (selects[i].boxCombo) selects[i].boxCombo.close();
     }
 
-    // A card of the row (637 and 828): CardBorder (ControllerIcons.xaml
+    // A card of the row (637): CardBorder (ControllerIcons.xaml
     // 204-219), 20 in at its left, 16 over and under and 12 at its right,
     // with no margin of its own.
     function wayCard(Kit) {
@@ -1793,7 +1818,7 @@
         return card;
     }
 
-    // A card's title (640-642 and 830-833): CardTitle
+    // A card's title (640-642): CardTitle
     // (ControllerIcons.xaml 221-226), a heading of level 2, with the
     // tooltip the markup gives it.
     function wayTitle(words, tip) {
@@ -2096,23 +2121,6 @@
         if (wraps && right > 0) keys.style.width = Math.ceil(right) + "px";
     }
 
-    // External Control (828-854): the title, its tooltip the card's
-    // description, and the row that says what Automation allows now
-    // (AutomationAllowsLine, DashboardViewModel.Automation.cs 68-82). Open
-    // Automation (848-851), which opens the Automation extra's page and
-    // its Windows named pipes, is left out under the rule
-    // that the page leaves out what cannot apply on a box.
-    function externalControlCard(Kit, src, engine) {
-        var card = wayCard(Kit);
-        card.appendChild(wayTitle(W.Profiles_ExternalControlTitle, W.Profiles_ExternalControlDescription));
-        var row = el("div", "pr-way-row", null, card);
-        var line = el("span", "pr-way-words", null, row);
-        function allows() { line.textContent = str(engine.AutomationAllowsLine); }
-        allows();
-        src.watch(engine, "AutomationAllowsLine", allows);
-        return card;
-    }
-
     // The row's columns for its width (TileGridPanel.cs 76-85), and the
     // shortcuts' keys again, whose fit a page put away could not measure.
     function layoutWays() {
@@ -2128,15 +2136,17 @@
         stopWays();
         var Kit = global.BoxPadKit, box = ways.box;
         if (!Kit || !box) return;
-        var main = root && root.Main, live = root && root.Live;
-        var s = main && main.Settings, engine = live && live.Engine;
+        var main = root && root.Main, s = main && main.Settings;
         var src = ways.src = new Kit.Source();
-        // Automatic Switching (585-634), the first card, is left out under
-        // the rule that the page leaves out what cannot
-        // apply on a box,
-        // with its In front now line.
+        // Automatic Switching (585-634) and External Control (828-854) are
+        // left out under the rule that the page leaves out
+        // what cannot apply on a box. The first, with
+        // its In front now line, switches by the game in front on the PC.
+        // The second, with what
+        // Automation allows and Open Automation, works through PadForge's
+        // Windows named pipes, and the box offers no network control
+        // channel yet.
         if (s && s.$id !== undefined) box.appendChild(shortcutsCard(Kit, src, s));
-        if (engine && engine.$id !== undefined) box.appendChild(externalControlCard(Kit, src, engine));
         if (UI && UI.upgrade) UI.upgrade(box);
         layoutWays();
     }
