@@ -1632,7 +1632,7 @@
     // one with a magnetometer (1416-1417).
     function gyroGroup(src, pad, fact) {
         var rate = fact("hasGyroRate");
-        var group = bareGroup(SW.Pad_Gyro_Header);
+        var group = bareGroup(SW.Pad_Gyro_Header, "TabGyro");
         var card = group.appendChild(cardBorder());
         card.appendChild(cardHead(src, pad, "E7AD", SW.Pad_Gyro_Header, SW.Pad_Gyro_Subtitle, "ResetGyroCardCommand",
             format(SW.Pad_ResetSection_Format, [SW.Pad_Gyro_Header])));
@@ -2043,7 +2043,7 @@
 
     // The group: the Touchpad card (9641-10525).
     function touchpadGroup(src, pad) {
-        var group = bareGroup(SW.Pad_Touchpad_Header);
+        var group = bareGroup(SW.Pad_Touchpad_Header, "TabTouchpad");
         var card = group.appendChild(cardBorder());
         card.appendChild(cardHead(src, pad, "EFA5", SW.Pad_Touchpad_Header, SW.Pad_Touchpad_Subtitle,
             "ResetTouchpadMouseCardCommand", SW.Pad_ResetTouchpadMouse));
@@ -2066,7 +2066,7 @@
     // The IR Pointer card (10535-10633): the mode, FPS Speed for the FPS
     // mouse, the note and More.
     function pointerGroup(src, pad) {
-        var group = bareGroup(SW.Pad_Pointer_Header);
+        var group = bareGroup(SW.Pad_Pointer_Header, "TabPointer");
         var card = group.appendChild(cardBorder());
         card.appendChild(cardHead(src, pad, "E962", SW.Pad_Pointer_Header, SW.Pad_Pointer_Subtitle, "ResetIrPointerCardCommand",
             format(SW.Pad_ResetSection_Format, [SW.Pad_Pointer_Header])));

@@ -2563,7 +2563,7 @@
     // box sends none of what the card binds.
     function mouseGroup(src, pad, fact) {
         if (!fact("hasMouse") || !sentAll(pad, MOUSE)) return null;
-        var group = bareGroup(SW.Pad_MouseGestures_Header);
+        var group = bareGroup(SW.Pad_MouseGestures_Header, "TabMouse");
         group.appendChild(mouseCard(src, pad));
         return group;
     }
@@ -2579,7 +2579,7 @@
         var outputOnly = fact("outputOnlyRow");
 
         // The Sticks group (5056-6240).
-        var sticks = bareGroup(SW.Pad_Sticks_Header);
+        var sticks = bareGroup(SW.Pad_Sticks_Header, "TabSticks");
         root.appendChild(sticks);
         show(sticks, !(isMidi || isVr) && !outputOnly);
         // The sticks stand two to a row where each has 600, the left
@@ -2599,7 +2599,7 @@
         var ext = pad.ExtendedConfig;
         var triggerCount = ext && typeof ext === "object" && typeof ext.TriggerCount === "number" ? ext.TriggerCount : 0;
         var rawNoTriggers = (type === "Extended" || type === "Nintendo") && triggerCount === 0;
-        var triggers = bareGroup(SW.Pad_Triggers_Header);
+        var triggers = bareGroup(SW.Pad_Triggers_Header, "TabTriggers");
         root.appendChild(triggers);
         show(triggers, !(isMidi || isKbm || isVr || rawNoTriggers) && !outputOnly);
         // Two to a row, as the sticks stand (6248-6252).

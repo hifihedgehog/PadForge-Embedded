@@ -1145,7 +1145,7 @@
     // Force Feedback card.
     function forceGroup(src, pad, fact) {
         if (!fact("hasForceFeedback") || !sentAll(pad, FORCE)) return null;
-        var group = bareGroup(RW.Pad_ForceFeedback_Header);
+        var group = bareGroup(RW.Pad_ForceFeedback_Header, "TabForceFeedback");
         var col = el("div", "stack-panel", null, group);
         var caps = pad.SelectedDeviceCaps, route = caps && typeof caps.peripheralHapticsRoute === "string"
             ? caps.peripheralHapticsRoute : "";
@@ -1331,7 +1331,7 @@
     function impulseGroup(src, pad, fact) {
         if (!fact("hasImpulseTriggers") || !sentAll(pad, IMPULSE)) return null;
         var flydigi = flydigiModel(pad) !== "None";
-        var group = bareGroup(RW.Pad_ImpulseTriggers_Header);
+        var group = bareGroup(RW.Pad_ImpulseTriggers_Header, "TabImpulseTriggers");
         var col = el("div", "stack-panel", null, group);
         if (!flydigi && sent(pad, "GameModImpulseLine")) col.appendChild(gameModLine(src, pad, "GameModImpulseLine"));
         if (flydigi && sent(pad, "GameModTriggersLine")) col.appendChild(gameModLine(src, pad, "GameModTriggersLine"));

@@ -1012,11 +1012,14 @@
     function cardBorder() { return h("div", "card-border"); }
 
     // BareGroupBox (PadPage.xaml 401-411): a group that draws nothing, with
-    // one name for a screen reader.
-    function bareGroup(name) {
+    // one name for a screen reader. A group of a stacked section is given
+    // its x:Name as data-name, by which pages/pad.js finds a tab's group
+    // (GroupOfTab, PadPage.xaml.cs 1517-1526).
+    function bareGroup(name, xName) {
         var g = h("div", "bare-group-box");
         g.setAttribute("role", "group");
         g.setAttribute("aria-label", name);
+        if (xName) g.setAttribute("data-name", xName);
         return g;
     }
 

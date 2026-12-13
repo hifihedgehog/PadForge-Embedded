@@ -4433,10 +4433,19 @@
 
     // The view
 
-    // TabBtn_Click (PadPage.xaml.cs 2326-2330). Under the picture the
+    // TabBtn_Click (PadPage.xaml.cs 2326-2330): GoToTab writes the slot's
+    // tab on a box the page follows (padforge.pad.goToTab), and the view
+    // changes at once.
+    function goTab(tab) {
+        if (!sec) return;
+        global.padforge.pad.goToTab(sec.pad, tab);
+        showTab(tab);
+    }
+
+    // Shows the picture, tab 0, or the list, tab 2. Under the picture the
     // table's rows become the picked control's, and its selection the
     // picked row or none (OnButtonsViewChanged, 1968-1975).
-    function goTab(tab) {
+    function showTab(tab) {
         if (!sec || sec.st.tab === tab) return;
         sec.st.tab = tab;
         if (!isList()) followPick();
@@ -4506,6 +4515,14 @@
         } else if (OUT_PAD.indexOf(prop) >= 0) {
             // What only the output cards read, which follow it themselves
             // (drawOutput).
+        } else if (prop === "IsButtonsListView") {
+            // The box's view of Buttons (PadViewModel.Sections.cs 139-145),
+            // which a click here, a tab set elsewhere or the box itself
+            // changed, followed on a box the page follows
+            // (OnButtonsViewChanged, PadPage.xaml.cs 4479-4482). One sent
+            // before the box answered the page's last tab is older than it.
+            var bp = global.padforge.pad;
+            if (typeof value === "boolean" && bp.followsBox(sec.pad) && bp.sentTab(sec.pad) < 0) showTab(value ? 2 : 0);
         } else {
             // The commands the box offers decide the line's Stop too.
             schedule("head", "chips", "line");
@@ -4529,6 +4546,13 @@
         el.appendChild(root);
         UI.upgrade(sec.head.el);
         if (sec.pad) hear(sec.pad, "*", onPadChange, sec.padOffs);
+        // On a box the page follows, the view of the tab the page has just
+        // written, else the view the box holds for this slot.
+        var bp = global.padforge.pad, sentTab = bp.sentTab(sec.pad);
+        if (sec.pad && bp.followsBox(sec.pad)) {
+            if (sentTab === 0 || sentTab === 2 || sentTab === 17) sec.st.tab = sentTab === 2 ? 2 : 0;
+            else if (typeof sec.pad.IsButtonsListView === "boolean") sec.st.tab = sec.pad.IsButtonsListView ? 2 : 0;
+        }
         showView();
     }
 
@@ -4553,10 +4577,12 @@
         sec = null;
     }
 
-    // The page under the card's head scrolls inside the section. A section
-    // that leaves the strip while it shows gives way to the picture, tab 0
-    // (EnsureSelectedTabAvailable, PadPage.xaml.cs 1601-1608), through
-    // toFirstTab before the page mounts this one.
+    // The page under the card's head scrolls inside the section. On a box
+    // the page does not follow, a section that leaves the strip while it
+    // shows gives way to the picture, tab 0 (EnsureSelectedTabAvailable,
+    // PadPage.xaml.cs 1601-1608), through toFirstTab before the page mounts
+    // this one. On a box it follows, the box's tab moves and its view
+    // comes with IsButtonsListView.
     global.padforge.pad.section(0, {
         mount: mount, unmount: unmount, scrolls: true,
         toFirstTab: function (pad) { stateOf(pad).tab = 0; }

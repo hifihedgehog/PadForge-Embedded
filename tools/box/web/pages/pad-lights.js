@@ -321,7 +321,7 @@
     // the box has sent the picked device's config, which every card in it
     // reads. PadForge's is never null (PadViewModel.cs 894).
     function lightingGroup(src, pad, fact) {
-        var group = bareGroup(SW.Pad_Lighting_Header);
+        var group = bareGroup(SW.Pad_Lighting_Header, "TabLighting");
         var cfg = pad.DeviceConfig && typeof pad.DeviceConfig === "object" ? pad.DeviceConfig : null;
         var lit = fact("hasLightbar") || fact("hasGuideLed") || fact("hasPeripheralLighting");
         show(group, lit && !!cfg);

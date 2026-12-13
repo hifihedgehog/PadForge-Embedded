@@ -21,8 +21,16 @@
 // controller's page opens or a new graph arrives, unmounts it while another
 // page shows, and mounts it again on the way back. A section that has not
 // registered shows its frame and its title. A section's button leaves the
-// strip while the section has nothing for this controller, and the page
-// then shows Mappings on its first tab, which Mappings opens through its
+// strip while the section has nothing for this controller.
+//
+// The section shown is the box's: the one that holds the slot's
+// SelectedConfigTab (SelectedSection, PadViewModel.Sections.cs 131-133),
+// which the section host of PadForge's page follows (PadPage.xaml 2944). A
+// section's button sets that tab (GoToSection), and the page follows each
+// tab the box sends. A tab set outside the page brings its group to the
+// top. A box that does not send SelectedConfigTab and LastTabsOfSections
+// leaves the section to the page, which then shows Mappings on its first
+// tab when the shown section leaves the strip, through Mappings'
 // toFirstTab(pad).
 //
 // Left out under the rule that the page leaves out what
@@ -168,7 +176,15 @@
             if (visible && picked === index) mountPicked();
         },
         // The section that shows.
-        get picked() { return picked; }
+        get picked() { return picked; },
+        // Whether the page follows the box's tab, and GoToTab's write for a
+        // part's switch in a section (TabBtn_Click, PadPage.xaml.cs
+        // 2326-2330), on a box the page follows.
+        followsBox: function (pad) { return followsBox(pad); },
+        goToTab: function (pad, tab) { if (followsBox(pad)) goToTab(pad, tab); },
+        // The tab the page wrote on the slot that the box has not answered
+        // yet, or -1.
+        sentTab: function (pad) { var w = pad ? writes.get(pad) : null; return w && w.count > 0 ? w.tab : -1; }
     };
 
     // The pickers' filter (PadViewModel.cs 1534-1834): what every picker of
@@ -231,6 +247,11 @@
     }
     if (padforge.model && padforge.model.onGraph) padforge.model.onGraph(function (state) {
         watched = null;
+        // A new graph starts the count of unanswered writes again: a write
+        // the box had not answered is answered in no change now, as on a
+        // reconnect or after a change the box failed to send
+        // (model/Channel.cs 25-27).
+        writes = new WeakMap();
         if (state && state.$id !== undefined) padforge.model.on(state, "*", onRoot);
         onRoot();
     });
@@ -240,6 +261,17 @@
     // something to show for this controller (FirstAvailableTab, 1575-1581).
     // Each section's tabs in page order (PadViewModel.Sections.cs 62-70):
     var SECTION_TABS = [[0, 2, 17], [3, 4, 14], [5, 9, 6, 11, 16], [8, 10, 13], [7, 12], [1, 15]];
+
+    // SectionOfTab (PadViewModel.Sections.cs 79-85): the section that holds
+    // a tab, or -1 for a number that names no tab.
+    function sectionOf(tab) {
+        for (var s = 0; s < SECTION_TABS.length; s++) if (SECTION_TABS[s].indexOf(tab) >= 0) return s;
+        return -1;
+    }
+
+    // SelectedSection (PadViewModel.Sections.cs 131-133): the section that
+    // shows for a tab, the first for a number that names no tab.
+    function sectionShownFor(tab) { return Math.max(0, sectionOf(tab)); }
 
     // VirtualControllerType by value, for a box that sends the number.
     var TYPES = ["Xbox", "PlayStation", "Extended", "Midi", "KeyboardMouse", "Nintendo", "Vr"];
@@ -300,8 +332,16 @@
             case 13: return fact("hasIrPointer") !== false;                                // 1356-1357
             case 14: return fact("hasMouse") !== false;                                    // 1358-1359
             case 11: return anyOf("hasWheel", "hasGenericWheel") !== false;                // 1360-1361
-            default: return true;                                                          // 1567-1569
+            default: return sectionOf(tab) >= 0;                                           // 1567-1569
         }
+    }
+
+    // FirstAvailableTab (1575-1581): a section's first tab that has
+    // something to show, in page order, or -1.
+    function firstShownTab(pad, section) {
+        var tabs = SECTION_TABS[section] || [];
+        for (var i = 0; i < tabs.length; i++) if (tabShows(pad, tabs[i])) return tabs[i];
+        return -1;
     }
 
     // What the page listens on: the slot's PadViewModel and the records
@@ -311,6 +351,22 @@
     // these can be replaced.
     var STRIP_MEMBERS = { SelectedDeviceCaps: 1, OutputType: 1, ExtendedConfig: 1, OutputTabVisible: 1, RumbleAudioTabVisible: 1 };
     var watched = null;
+
+    // The page's writes of each slot's tab that the box has not answered,
+    // by the slot's PadViewModel: how many, and the last one's tab. The box
+    // applies each message from the page and then sends what changed, with
+    // a written member sent back whether it changed or not
+    // (model/Channel.cs 364-389 and 433-434), so each write gets one tab
+    // back, in order. A tab that comes while a later write is unanswered is
+    // older than that write, and the page waits for the box's answer to
+    // it. The members the box's setter raises after the tab come after it,
+    // so until the last answer the page's copies of those, such as
+    // IsButtonsListView, are older than the write too (padforge.pad.sentTab).
+    // A tab that comes with no write unanswered was set outside the page.
+    // The count goes with the object: a slot's PadViewModel the box sends
+    // again in full is a new object here (data/model.js 91-96), and starts
+    // with none.
+    var writes = new WeakMap();
 
     function devicesOf(pad) { return pad && Array.isArray(pad.MappedDevices) ? pad.MappedDevices : []; }
 
@@ -337,6 +393,9 @@
             && watched.kbm === now.kbm && watched.live === now.live && watched.engine === now.engine
             && watched.summary === now.summary && sameList(watched.devices, now.devices)) return;
         if (watched) watched.offs.forEach(function (off) { off(); });
+        // The box's answers to the writes on a slot no longer shown are
+        // not heard, so they are not waited for when it shows again.
+        if (watched && watched.pad && watched.pad !== now.pad) writes.delete(watched.pad);
         watched = now;
         watched.offs = [];
         var model = padforge.model;
@@ -345,6 +404,25 @@
         }
         listen(pad, "*", function (value, prop) {
             if (STRIP_MEMBERS[prop]) syncSections();
+            // A tab from the box. The answer to the page's oldest
+            // unanswered write waits while a later write is unanswered, and
+            // the answer to the last one is followed. A tab with no write
+            // unanswered was set outside the page, by the box itself
+            // (PadViewModel.cs 319-320, 5644, 7379, 7387, 7644-7645,
+            // 9011-9012) or by another page open on the box. The page
+            // follows it and brings its group to the top, as PadForge's
+            // page does for a tab it did not select (PadPage.xaml.cs
+            // 4437-4448), with no fallback for a tab it hides. A change of
+            // what shows that came while a write was unanswered is checked
+            // once the last answer is in, as PadForge's SyncTabVisibility
+            // ran after the tab was set.
+            else if (prop === "SelectedConfigTab" && pad === padEntry() && followsBox(pad)) {
+                var w = writes.get(pad), answer = !!w && w.count > 0;
+                if (answer) w.count--;
+                if (!answer) followBox(pad, true);
+                else if (w.count === 0 && w.recheck) syncSections();
+                else if (w.count === 0) followBox(pad, false);
+            }
             changed();
         });
         listen(now.caps, "*", syncSections);
@@ -367,6 +445,19 @@
         els.buttons.forEach(function (b, index) {
             b.hidden = !!pad && !SECTION_TABS[index].some(function (tab) { return tabShows(pad, tab); });
         });
+        // On a box the page follows, the tab gives way here if it has
+        // nothing to show, and the page shows its section. While the page's
+        // own write is unanswered, the check waits for the answer.
+        if (pad && followsBox(pad)) {
+            var w = writes.get(pad);
+            if (w && w.count > 0) {
+                w.recheck = true;
+            } else {
+                if (w) w.recheck = false;
+                if (!ensureTabShown(pad)) followBox(pad, false);
+            }
+            return;
+        }
         // A section that leaves the strip while it is picked gives way to
         // the controller's picture (EnsureSelectedTabAvailable, 1601-1608).
         if (els.buttons[picked].hidden) {
@@ -589,13 +680,126 @@
         return p;
     }
 
-    // A click on a section's button shows that section. A click on the one
-    // already shown changes nothing, and its content keeps its scroll
-    // (SectionBtn_Click, GoToSection and GoToTab with keepScroll,
-    // PadPage.xaml.cs 2334-2356, 2425-2455).
+    // A click on a section's button runs GoToSection, also on the section
+    // already shown (SectionBtn_Click, PadPage.xaml.cs 2334-2338). A box the
+    // page does not follow leaves the click to the page: a click on the
+    // section shown changes nothing, and its content keeps its scroll.
     function pick(index) {
+        var pad = padEntry();
+        if (pad && followsBox(pad)) {
+            goToSection(pad, index);
+            return;
+        }
         if (index === picked && mounted) return;
         choose(index);
+    }
+
+    // Whether the page follows the box's tab: the box sends the slot's
+    // SelectedConfigTab and, for GoToSection, the tab each section was
+    // last on (LastTabOfSection, PadViewModel.Sections.cs 242-243), in
+    // section order as LastTabsOfSections.
+    function followsBox(pad) {
+        var last = pad && pad.LastTabsOfSections;
+        return !!pad && typeof pad.SelectedConfigTab === "number" && Array.isArray(last)
+            && last.length === SECTION_TABS.length;
+    }
+
+    // GoToTab's write (PadPage.xaml.cs 2441-2448): the slot's tab is set,
+    // and the strip and the host show its section at once
+    // (SyncSectionSelection, 2463-2484) while the box's answer comes.
+    function goToTab(pad, tab) {
+        var w = writes.get(pad) || { count: 0, tab: -1, recheck: false };
+        w.count++;
+        w.tab = tab;
+        writes.set(pad, w);
+        write(pad, "SelectedConfigTab", tab);
+        var s = sectionShownFor(tab);
+        if (s !== picked) choose(s);
+    }
+
+    // GoToSection (2425-2433): a section opens on the tab it was last on. A
+    // tab that is not the section's, or that this page does not show for
+    // the controller (IsTabAvailable, 1562-1570), gives way to the
+    // section's first tab that shows.
+    function goToSection(pad, index) {
+        var tab = pad.LastTabsOfSections[index];
+        if (sectionOf(tab) !== index || !tabShows(pad, tab)) tab = firstShownTab(pad, index);
+        if (tab >= 0) goToTab(pad, tab);
+    }
+
+    // The page in step with the box's tab: the tab's section shows
+    // (SelectedSection, PadViewModel.Sections.cs 131-133), and a tab set
+    // outside the page (jump) brings its group to the top (4446-4448). The
+    // box sends the tab ahead of SelectedSection in the same batch
+    // (model/Channel.cs 433-434 and 638-641), so the page works the section
+    // out from the tab.
+    function followBox(pad, jump) {
+        var tab = pad.SelectedConfigTab;
+        var s = sectionShownFor(tab);
+        if (s !== picked) choose(s);
+        if (jump) scrollGroupToTop(tab);
+    }
+
+    // EnsureSelectedTabAvailable (1601-1608), run where PadForge runs it: at
+    // the end of SyncTabVisibility (1494) and on a change of
+    // RumbleAudioTabVisible or OutputTabVisible (4513), which reach the page
+    // through syncSections. A tab with nothing to show here gives way to
+    // the first tab of its section that has, so the user stays in the
+    // section, else to the picture. The box draws no tabs
+    // (model/shims/Boundary.cs 398-400), so the page does this for it.
+    // Returns whether it moved the tab.
+    function ensureTabShown(pad) {
+        var tab = pad.SelectedConfigTab;
+        if (tabShows(pad, tab)) return false;
+        var fallback = firstShownTab(pad, sectionOf(tab));
+        goToTab(pad, fallback >= 0 ? fallback : 0);
+        return true;
+    }
+
+    // TabOfGroupName (PadPage.xaml.cs 1497-1515): each group of a stacked
+    // section by its x:Name, with the tab that shows it. A section marks
+    // each group it draws with its x:Name (pad-kit.js bareGroup).
+    var TAB_OF_GROUP_NAME = {
+        TabSticks: 3, TabTriggers: 4, TabForceFeedback: 5, TabAdaptiveTriggers: 6, TabLighting: 7, TabGyro: 8,
+        TabImpulseTriggers: 9, TabTouchpad: 10, TabWheel: 11, TabAudio: 12, TabPointer: 13, TabMouse: 14,
+        TabBassShakers: 16
+    };
+
+    // GroupOfTab (1517-1526): the group that holds a tab's content in the
+    // section shown, null for the tabs that are parts of Buttons and of
+    // Macros and Menus, and for a group the section does not draw.
+    function groupOfTab(tab) {
+        for (var name in TAB_OF_GROUP_NAME) {
+            if (TAB_OF_GROUP_NAME[name] === tab) return host ? host.querySelector('[data-name="' + name + '"]') : null;
+        }
+        return null;
+    }
+
+    // ScrollGroupToTop (2486-2501): brings a group's heading to the top of
+    // its section's column once the layout has settled. A section can draw
+    // again in the next animation frame, and its parts that size by
+    // ResizeObserver settle only after that frame's layout, which comes
+    // after the frame's animation callbacks, so the page measures in the
+    // frame after the next. The offset is the group's top in the panel
+    // that holds the section's groups, the ScrollViewer's content
+    // (2497-2499): the StackPanel that pages/pad-sticks.js draws as the
+    // section's root, and the TileGridPanel the other sections draw as
+    // their tiles. The panel's margin stays over the group, as in PadForge.
+    // Only the last tab asked for before the measure is brought up.
+    var scrollAsk = { tab: -1, frame: 0 };
+    function scrollGroupToTop(tab) {
+        scrollAsk.tab = tab;
+        if (scrollAsk.frame) return;
+        scrollAsk.frame = global.requestAnimationFrame(function () {
+            scrollAsk.frame = global.requestAnimationFrame(function () {
+                scrollAsk.frame = 0;
+                var group = groupOfTab(scrollAsk.tab), column = group && group.parentElement;
+                if (!column || !group.getClientRects().length || !host.contains(column)) return;
+                var edge = column.getBoundingClientRect().top + column.clientTop
+                    + parseFloat(global.getComputedStyle(column).paddingTop);
+                host.scrollTop = Math.max(0, group.getBoundingClientRect().top - edge);
+            });
+        });
     }
 
     // Checks a section's button, and shows the section while the page
@@ -1024,13 +1228,14 @@
         // keeps its content.
         show: function () {
             var was = visible;
-            visible = true;
             watchPad();
             // A section that left the strip while another page showed has
-            // given way before the page mounts one.
+            // given way, and the box's section for this slot is checked,
+            // before the page mounts one.
             syncSections();
+            visible = true;
             render();
-            if (!was || !mounted || mounted.pad !== padEntry()) mountPicked();
+            if (!was || !mounted || mounted.pad !== padEntry() || mounted.index !== picked) mountPicked();
         },
         hide: function () {
             visible = false;
