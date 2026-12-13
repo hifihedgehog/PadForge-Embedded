@@ -249,7 +249,9 @@
         await recordUnit(recordOf(clickSel), menu, "ClickRecordText", "MenuRecordTargetCommand", "Click", 17265, "Click Input");
 
         // Fire Mode (17279) and its reset (17291), with the caption of the
-        // mode picked (17297).
+        // mode picked (17297). The caption is a TextBlock with no name, which
+        // the gaps report counts as no unit of its own, so its check joins
+        // Fire Mode's record.
         B.step("Fire Mode");
         var fireWas = m().FireTypeIndex;
         var fires = list(m().FireOptions).map(function (it) { return it && it.$ref !== undefined ? M.byId(it.$ref) : it; });
@@ -259,7 +261,8 @@
         await B.waitFor(function () { return caption.textContent === m().SelectedFireDescription && shown(caption); }, 4000, "the caption to show the box's SelectedFireDescription");
         var f2 = await B.fresh();
         if (f2.get(menu, "SelectedFireDescription") !== caption.textContent) throw new Error("the caption differs from a fresh connection's SelectedFireDescription");
-        out.records.push({ line: 17297, check: "the caption under Fire Mode shows the SelectedFireDescription a fresh connection reads after the pick" });
+        var fireRecord = out.records.filter(function (r) { return r.line === 17279; }).pop();
+        fireRecord.check += ", and the caption under it shows the SelectedFireDescription a fresh connection reads";
         await resetTo(rowOf(await waitShown(fold, "Fire Mode", "Fire Mode to show")).querySelector(".row-option-reset button"), menu, "FireTypeIndex", fireWas, 17291, "Fire Mode's reset");
 
         // Center Cell (17304, 17306), on a Radial Ring.
