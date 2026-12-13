@@ -105,23 +105,29 @@ if ! getent passwd padforge > /dev/null; then
 fi
 install -d -o padforge -g padforge -m 0750 "$H"
 
-# 3. The program and its parts. A program file the old version had and the
-# new one lacks is removed. The user's files, such as PadForge.xml and
-# box.json, are in no list and stay.
+# 3. The program and its parts. A program file the old version listed and
+# the new one lacks is removed. The user's files, such as PadForge.xml and
+# box.json, are in no list and stay. The box's user owns its home and can
+# change anything in it, the old list included, so everything done in the
+# home runs as that user, as Debian's man-db builds its cache as its own
+# user (man-db.postinst). A list rewritten to name ../../etc/passwd, or a
+# folder in the home swapped for a link, then reaches only what that user
+# could already delete.
+as_box() { setpriv --reuid=padforge --regid=padforge --init-groups -- "$@"; }
 if [ "$live" = yes ] && systemctl is-active --quiet padforge-embedded.service; then
     say "stopping the running box"
     systemctl stop padforge-embedded.service
 fi
-( cd "$here/app" && find . -type f | sed 's|^\./||' | sort ) > "$here/program-files"
-if [ -f "$H/.program-files" ]; then
-    sort "$H/.program-files" | comm -23 - "$here/program-files" | while read -r f; do
-        rm -f "$H/$f"
-    done
-fi
-( cd "$here/app" && tar -cf - . ) | ( cd "$H" && tar -xf - --no-same-owner --no-overwrite-dir )
-install -m 0644 "$here/program-files" "$H/.program-files"
-chmod 0755 "$H/CoreCheck"
-chown -R padforge:padforge "$H"
+( cd "$here/app" && find . -type f | sed 's|^\./||' | sort ) | as_box sh -c 'cat > "$1/.program-files.new"' sh "$H"
+as_box sh -c '
+    cd "$1" || exit 1
+    [ -f .program-files ] || exit 0
+    sort .program-files | comm -23 - .program-files.new | while IFS= read -r f; do
+        rm -f -- "$f" || echo "install.sh: $f, from the old version, could not be removed"
+    done' sh "$H"
+( cd "$here/app" && tar -cf - . ) | as_box tar -xf - -C "$H" --no-overwrite-dir
+as_box chmod 0755 "$H/CoreCheck"
+as_box mv -f "$H/.program-files.new" "$H/.program-files"
 chmod 0750 "$H"
 install -d -m 0755 "$L" "$S"
 install -m 0644 "$here/lib/libSDL3.so.0" "$L/libSDL3.so.0.new" && mv -f "$L/libSDL3.so.0.new" "$L/libSDL3.so.0"

@@ -45,8 +45,9 @@
 
    Usage: usbip-gadget UDC SOCKET [--trace FILE]
           usbip-gadget --probe SOCKET
-   UDC is the controller's name under /sys/class/udc. Run as root with
-   raw_gadget.ko loaded and no other gadget bound to the controller. The
+   UDC is the controller's name under /sys/class/udc. Run it with Raw
+   Gadget loaded and no other gadget bound to the controller, as root or as
+   any user who can open /dev/raw-gadget (tools/box-install). The
    device's speed from the import reply is the speed the gadget asks dwc2
    for. SIGINT or SIGTERM ends the program, and so does the end of the
    connection to the device, which disconnects the gadget from the host.
