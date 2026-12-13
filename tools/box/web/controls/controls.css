@@ -249,6 +249,75 @@
 .ui-toggle:has(input:focus-visible) { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 0.5px; }
 .ui-toggle.disabled { opacity: 0.45; cursor: default; }
 
+/* CheckBox (wpfui 4.3.0 Controls/CheckBox/CheckBox.xaml 29-224, its colors
+   Theme/Dark.xaml 387-400 with the ones PadForge pins, EmberTheme.cs
+   105-108 and 410-412, and PadForge's corners of 4, App.xaml 1180-1187):
+   120 by 32 at the least, 11 by 5 and 6 around a square 20 across and its
+   words 8 after it at 14 (29-36, 47-59, 65-114). The pair stands in the
+   middle of the control, and the words in the middle of the square's 20,
+   where WPF's BulletDecorator puts a line shorter than the square (wpf
+   Primitives/BulletDecorator.cs 233-309). With no words it is 30 wide at
+   the least (117-124). Unchecked, the square is the field's fill inside a
+   steel line, which lightens a step under the pointer and two while
+   pressed. Checked, it fills with the accent, its hot shade under the
+   pointer and its deep one while pressed, around the check in the
+   accent's ink (131-213). Disabled, the square drops its fill for a faint
+   line, the check and the words dim, and the pointer and the press change
+   nothing (214-219), since the pointer counts as over the nearest enabled
+   element (wpf System/Windows/UIElement.cs 2062-2076, MouseDevice.cs 1502,
+   1506 and 1687). The app's focus ring goes around the whole control, as
+   on a toggle (App.xaml 1537-1552). The square's line is a Border's, so it
+   takes --Hairline. */
+.ui-check {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    min-width: 120px;
+    min-height: 32px;
+    padding: 5px 11px 6px;
+    box-sizing: border-box;
+    border-radius: 4.75px;
+    color: var(--CheckBoxForeground);
+    font-size: 14px;
+    line-height: normal;
+    white-space: nowrap;
+    user-select: none;
+    pointer-events: none;
+}
+.ui-check input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.ui-check-bullet { display: inline-flex; align-items: center; pointer-events: auto; cursor: pointer; }
+.ui-check-box { position: relative; flex: none; width: 20px; height: 20px; border-radius: 4px; background: var(--CheckBoxBackground); }
+.ui-check-stroke {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: var(--Hairline) solid var(--CheckBoxBorderBrush);
+    border-radius: 4px;
+}
+.ui-check-glyph { visibility: hidden; color: var(--TextOnAccentFillColorPrimary); }
+.ui-check-glyph.slide { animation: ui-check-slide 0.25s cubic-bezier(0.215, 0.61, 0.355, 1); }
+@keyframes ui-check-slide { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+.ui-check-text { margin-left: 8px; }
+.ui-check-text:empty { display: none; }
+.ui-check:not(:has(.ui-check-text:not(:empty))) { min-width: 30px; }
+.ui-check input:checked + .ui-check-bullet .ui-check-box { background: var(--AccentFillColorDefaultBrush); }
+.ui-check input:checked + .ui-check-bullet .ui-check-stroke { border-color: transparent; }
+.ui-check input:checked + .ui-check-bullet .ui-check-glyph { visibility: visible; }
+.ui-check:hover input:enabled:not(:checked) + .ui-check-bullet .ui-check-stroke { background: var(--ControlAltFillColorTertiary); }
+.ui-check:hover:active input:enabled:not(:checked) + .ui-check-bullet .ui-check-stroke,
+.ui-check:hover:has(input:active) input:enabled:not(:checked) + .ui-check-bullet .ui-check-stroke { background: var(--ControlAltFillColorQuarternary); }
+.ui-check:hover input:enabled:checked + .ui-check-bullet .ui-check-box { background: var(--AccentFillColorSecondaryBrush); }
+.ui-check:hover:active input:enabled:checked + .ui-check-bullet .ui-check-box,
+.ui-check:hover:has(input:active) input:enabled:checked + .ui-check-bullet .ui-check-box { background: var(--AccentFillColorTertiaryBrush); }
+.ui-check:has(input:disabled) { color: var(--TextFillColorDisabledBrush); }
+.ui-check input:disabled + .ui-check-bullet { cursor: default; }
+.ui-check input:disabled + .ui-check-bullet .ui-check-box { background: transparent; }
+.ui-check input:disabled + .ui-check-bullet .ui-check-stroke { border-color: var(--ControlStrongStrokeColorDisabled); }
+.ui-check input:disabled + .ui-check-bullet .ui-check-glyph { color: var(--TextFillColorDisabled); }
+.ui-check:has(input:focus-visible) { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 0.5px; }
+
 /* RadioButton (wpfui Controls/RadioButton/RadioButton.xaml 14-279, its
    colors Theme/Dark.xaml 560-571 with the accent PadForge pins,
    EmberTheme.cs 105-108): a ring 20 across with a line of 1, 32 tall at
@@ -408,8 +477,9 @@
 /* A disabled item (wpfui 4.3.0 ComboBox.xaml 139-141): the item's
    foreground turns ComboBoxForegroundDisabled, under the picked item's
    color, which the template sets on its ContentPresenter (135-138). The
-   pointer shows the arrow, since it is over an enabled element only
-   (wpf MouseDevice.cs 220-223). */
+   pointer shows the arrow, since it counts as over the nearest enabled
+   element (wpf System/Windows/UIElement.cs 2062-2076, MouseDevice.cs 1502,
+   1506 and 1687). */
 .ui-combo-item[aria-disabled] { cursor: default; }
 .ui-combo-item[aria-disabled]:not(.selected) { color: var(--ComboBoxForegroundDisabled); }
 /* A group's head, InputGroupHead (PadPage.xaml 812-818): its name at 12 and
@@ -443,6 +513,13 @@
     border-radius: 2px;
     background: var(--AccentFillColorDefaultBrush);
 }
+/* An option of a select with data-pick-template, as PickInList draws it
+   (ShiftActivatorDialog.xaml 59-66): its name in SemiBold over a line on
+   what it does at 13 in the secondary text, which wraps at 340, the two 2
+   in from the item's top and foot, each line on the face's own spacing. */
+.ui-combo-pick { margin: 2px 0; line-height: normal; }
+.ui-combo-pick-name { font-weight: 600; }
+.ui-combo-pick-description { max-width: 340px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; white-space: normal; }
 
 /* ComboBox with IsEditable="True" (ComboBox.xaml 28-57, 252-260 and
    318-394): the words in a text box where a plain box shows the picked

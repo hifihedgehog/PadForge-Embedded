@@ -181,6 +181,12 @@
     --TextControlPlaceholderForeground: #8693A6;
     --TextControlButtonForeground: #A9B4C4;
     --TextControlElevationBorderBrush: #2A3546;
+    --CheckBoxBackground: #0D131D;                     /* EmberTheme.cs 411 */
+    --CheckBoxBorderBrush: #6B7890;                    /* EmberTheme.cs 412 */
+    /* Not pinned: WPF-UI's own, TextFillColorPrimary (#FFFFFF, wpfui
+       Dark.xaml 27 and 389), which PadForge pins only under Windows' high
+       contrast (EmberTheme.cs 557 and 590). */
+    --CheckBoxForeground: #FFFFFF;
     --ScrollBarThumbFill: #3A4760;
     --ScrollBarTrackFillPointerOver: #121925;          /* EmberTheme.cs 416 */
     --ScrollBarButtonArrowForeground: #A9B4C4;         /* EmberTheme.cs 417 */
@@ -198,6 +204,7 @@
     --ControlAltFillColorQuarternary: rgba(255, 255, 255, 0.071);
     --ControlStrongStrokeColorDefault: rgba(255, 255, 255, 0.545);
     --ControlStrongStrokeColorDisabled: rgba(255, 255, 255, 0.157);   /* #28FFFFFF, 84 */
+    --TextFillColorDisabled: rgba(255, 255, 255, 0.365);               /* #5DFFFFFF, 30 */
     --ControlStrongFillColorDefault: rgba(255, 255, 255, 0.545);
     --ControlSolidFillColorDefault: #454545;
     /* The disc behind a range slider's thumb dot (PadForge Themes/Generic.xaml 36-50). */

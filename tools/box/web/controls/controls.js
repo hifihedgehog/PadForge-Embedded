@@ -51,6 +51,33 @@
     }
     UI.symbol = symbol;
 
+    // A SymbolIcon at FontWeight Bold, which FontIcon hands to its
+    // TextBlock (wpfui Controls/IconElement/FontIcon.cs 118-137). The
+    // Fluent face has no bold, so DirectWrite thickens the glyph with its
+    // bold simulation, whose Windows code is not public. Wine's DirectWrite
+    // widens the outline by a 24th of the em, all of it to the right, and
+    // the advance by a 50th (wine dlls/dwrite/freetype.c 424-430 and font.c
+    // 1278-1284, over FreeType's src/base/ftoutln.c 954-955 and 1057-1058).
+    // The icon takes the wider advance, and its path carries the outline
+    // twice, the second a 24th of the em to the right, which widens it as
+    // much. One path fills each pixel once, so a see-through color, as a
+    // disabled check's is, stays even where the two overlap. The outlines
+    // use M, L, Q and Z alone, each with whole x and y pairs.
+    function boldSymbol(name, size) {
+        var s = symbol(name, size);
+        var p = s.firstChild;
+        if (!p) return s;
+        var box = global.BoxSymbols.box, wide = box[0] + box[0] / 50, dx = box[0] / 24;
+        s.setAttribute("width", size * wide / box[0]);
+        s.setAttribute("viewBox", "0 0 " + wide + " " + box[1]);
+        var d = p.getAttribute("d"), n = 0;
+        p.setAttribute("d", d + d.replace(/[MLQZ]|-?[\d.]+/g, function (t) {
+            if (/[MLQZ]/.test(t)) { n = 0; return t; }
+            return n++ % 2 ? t : String(+t + dx);
+        }));
+        return s;
+    }
+
     // An icon takes the place of the element that asked for it, with its
     // classes, its id and its tooltip.
     function replace(el, s) {
@@ -158,6 +185,74 @@
         input.addEventListener("change", sync);
         el.boxToggle = { sync: sync };
         sync();
+    };
+
+    // CheckBox (wpfui 4.3.0 Controls/CheckBox/CheckBox.xaml 29-224, with
+    // PadForge's corners of 4, App.xaml 1180-1187). The page writes a label
+    // around its box and its words, and the square goes between them as
+    // the bullet of the template's BulletDecorator. Only the square and the
+    // words take the pointer, the decorator being the template's only
+    // background (65-69), so a press on the control's padding, or on the
+    // room its MinWidth leaves past the words, lands on what lies beneath.
+    // The check is Checkmark48 at 13 and Bold (84-105). Each time the box
+    // is checked while it shows, by a press or by the page, the check is
+    // drawn in from its left over a quarter second with CubicEase EaseOut
+    // (131-151), clipped as ClipConverter clips it. A box checked as it is
+    // made, or while it is hidden, shows its check whole, since the
+    // template seeks the storyboard's end on Loaded and on turning visible
+    // (153-161). No PadForge check box has a third state (IsThreeState
+    // appears nowhere in PadForge.App), so its dash is not drawn.
+    kinds.CheckBox = function (el) {
+        var input = el.querySelector("input");
+        if (!input) return;
+        var bullet = h("span", "ui-check-bullet");
+        var box = h("span", "ui-check-box");
+        var stroke = h("span", "ui-check-stroke");
+        var check = boldSymbol("Checkmark48", 13);
+        check.classList.add("ui-check-glyph");
+        stroke.appendChild(check);
+        box.appendChild(stroke);
+        bullet.appendChild(box);
+        var words = el.querySelector(".ui-check-text");
+        if (words) bullet.appendChild(words);
+        el.insertBefore(bullet, input.nextSibling);
+        var shown = input.checked, loaded = false;
+        requestAnimationFrame(function () { loaded = true; });
+        function sync() {
+            var now = input.checked;
+            if (now && !shown && loaded && el.getClientRects().length) {
+                check.classList.remove("slide");
+                void check.getBoundingClientRect();
+                check.classList.add("slide");
+            }
+            shown = now;
+        }
+        function done() { check.classList.remove("slide"); }
+        check.addEventListener("animationend", done);
+        check.addEventListener("animationcancel", done);
+        input.addEventListener("change", sync);
+        // CheckBox.OnKeyDown (wpf CheckBox.cs 65-85): plus checks the box
+        // and minus clears it, from the main keys or the number pad, and
+        // neither goes further. A key pressed with Alt and not Ctrl comes
+        // as a system key (wine server/queue.c 2401-2409), which WPF names
+        // System (wpf KeyboardDevice.cs 920-923), so the box takes neither.
+        // With Ctrl or the Windows key held the box leaves the key alone,
+        // since those are the browser's and the system's zoom keys. A key
+        // that changes the box raises input and then change, as the
+        // browser does for a press.
+        input.addEventListener("keydown", function (e) {
+            if (e.altKey || e.ctrlKey || e.metaKey) return;
+            var on = e.code === "Equal" || e.code === "NumpadAdd" ? true :
+                e.code === "Minus" || e.code === "NumpadSubtract" ? false : null;
+            if (on === null) return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (input.checked === on) return;
+            input.checked = on;
+            input.dispatchEvent(new Event("input", { bubbles: true }));
+            input.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        el.boxCheck = { sync: sync };
     };
 
     // Numbers as .NET reads them in a culture, by its NumberFormatInfo. The
@@ -600,6 +695,17 @@
     // and its class names go to its item, as an ItemContainerStyle styles
     // the item's container.
     //
+    // A select with data-pick-template has PadForge's PickTemplateSelector
+    // for its ItemTemplateSelector (Controls/PickTemplateSelector.cs, with
+    // ShiftActivatorDialog.xaml 54-67): the open list shows each option's
+    // words in SemiBold over its data-description, as PickInList does, and
+    // the closed box its words alone, as PickClosed does. Its words stay
+    // its name for a screen reader, as ChoiceOption.ToString gives its Name
+    // (ShiftActivatorDialog.xaml.cs 668-678). Without that attribute the
+    // open list shows no description: each of the pad page's described
+    // pickers has a template of its own (PadPage.xaml 761-809, 1607-1628,
+    // 1720-1734, 4676-4687 and 4818-4829), which is not drawn yet.
+    //
     // A disabled option is a ComboBoxItem whose IsEnabled is false. The
     // keys step over it: Up, Down, Left, Right, Home and End on the closed
     // box walk to the next enabled option that way and pick nothing where
@@ -607,10 +713,12 @@
     // ComboBox.cs 1504-1567). In the open list the highlight is the keyboard
     // focus, which only an enabled container takes: by line, by page and at
     // the ends (ItemsControl.cs 2106-2108, 2457-2500 and 2560-2582). The
-    // pointer is over an enabled element only (MouseDevice.cs 220-223), so
-    // a disabled item takes no MouseEnter highlight (ComboBoxItem.cs
-    // 121-129) and no click, and shows the arrow. WPF-UI draws it in
-    // ComboBoxForegroundDisabled (wpfui 4.3.0 ComboBox.xaml 139-141).
+    // pointer counts as over the nearest enabled element
+    // (wpf System/Windows/UIElement.cs 2062-2076, MouseDevice.cs 1502, 1506
+    // and 1687), so a disabled item takes no MouseEnter highlight
+    // (ComboBoxItem.cs 121-129) and no click, and shows the arrow. WPF-UI
+    // draws it in ComboBoxForegroundDisabled (wpfui 4.3.0 ComboBox.xaml
+    // 139-141).
     var openCombo = null;
 
     // ComboBoxWidthBehavior.WidthGroup (Common/ComboBoxWidthBehavior.cs
@@ -711,14 +819,14 @@
             }
         }
 
-        // The options as the open list shows them: each one's group, words
-        // and whether it is disabled.
+        // The options as the open list shows them: each one's group, words,
+        // whether it is disabled and its description.
         function optionsNow() {
             var all = [];
             for (var i = 0; i < select.options.length; i++) {
                 var o = select.options[i];
                 var g = o.parentNode && o.parentNode.tagName === "OPTGROUP" ? o.parentNode.label : null;
-                all.push([g, o.textContent, o.disabled]);
+                all.push([g, o.textContent, o.disabled, o.getAttribute("data-description")]);
             }
             return JSON.stringify(all);
         }
@@ -882,11 +990,19 @@
                     }
                 }
                 var view = select.boxItemView;
-                var item = h("div", "ui-combo-item", view ? null : o.textContent);
+                var picks = !view && select.hasAttribute("data-pick-template");
+                var item = h("div", "ui-combo-item", view || picks ? null : o.textContent);
                 if (view) {
                     item.appendChild(view(o, i));
                     if (o.textContent) item.setAttribute("aria-label", o.textContent);
                     for (var c = 0; c < o.classList.length; c++) item.classList.add(o.classList[c]);
+                } else if (picks) {
+                    // PickInList (ShiftActivatorDialog.xaml 59-66).
+                    var pick = h("div", "ui-combo-pick");
+                    pick.appendChild(h("div", "ui-combo-pick-name", o.textContent));
+                    pick.appendChild(h("div", "ui-combo-pick-description", o.getAttribute("data-description") || ""));
+                    item.appendChild(pick);
+                    if (o.textContent) item.setAttribute("aria-label", o.textContent);
                 }
                 // An ItemContainerStyle's ToolTip (PadPage.xaml 16618-16622):
                 // the option's title is its item's.
@@ -2843,13 +2959,12 @@
 
     // Redraws a control from what the page set on it: a Slider after its
     // min or max changed, a ComboBox's select after its options or value
-    // changed, a ToggleSwitch after its box was checked in code, a
-    // FoldCard or MoreRow after its data attributes changed, a reset
-    // button after its label, title or words changed, a BatteryMeter, a
-    // KindIcon or a ColorPickerControl after its data changed, a
-    // ScrollViewer or
-    // DynamicScrollViewer after a change its observers do not see, such as
-    // its overflow set in code.
+    // changed, a ToggleSwitch or a CheckBox after its box was checked in
+    // code, a FoldCard or MoreRow after its data attributes changed, a
+    // reset button after its label, title or words changed, a
+    // BatteryMeter, a KindIcon or a ColorPickerControl after its data
+    // changed, a ScrollViewer or DynamicScrollViewer after a change its
+    // observers do not see, such as its overflow set in code.
     UI.refresh = function (el) {
         if (el.classList && el.classList.contains("ui-slider") && el.tagName === "INPUT") slider(el);
         else if (el.boxReset) el.boxReset.sync();
@@ -2861,6 +2976,7 @@
         else if (el.boxBar) el.boxBar.update();
         else if (el.closest && el.closest(".ui-toggle") && el.closest(".ui-toggle").boxToggle) el.closest(".ui-toggle").boxToggle.sync();
         else if (el.boxToggle) el.boxToggle.sync();
+        else if (el.closest && el.closest(".ui-check") && el.closest(".ui-check").boxCheck) el.closest(".ui-check").boxCheck.sync();
     };
 
     UI.kinds = kinds;
