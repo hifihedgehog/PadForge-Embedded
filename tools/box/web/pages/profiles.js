@@ -871,12 +871,23 @@
     }
 
     // PressLandedOnSomethingClickable (Views/DialogWindow.cs 111-127): a
-    // press on a control, a scroll bar or anything that shows the hand
-    // stays with it. The body's own scroller is no control.
-    function pressable(target, frame) {
+    // press stays with what it lands on when that is a ButtonBase (a
+    // button, a check box, a switch, or a label, which hands its press to
+    // its control as a CheckBox's words are the CheckBox), a TextBoxBase, a
+    // Selector (a list and its rows, a tab strip), a ScrollBar or its
+    // Thumb, a ComboBox, a Slider, a MenuItem, a ScrollViewer other than
+    // the body's own (PART_BodyScroll), or anything that shows the hand
+    // (118-123). A press a control marks handled never reaches the drag,
+    // which a plain handler starts (61-65): here a control whose mousedown
+    // stops before the layer.
+    var CLICKABLE = "button, input, select, textarea, label, a[href], [contenteditable], [role=button], [role=checkbox], [role=radio], " +
+        "[role=switch], [role=listbox], [role=option], [role=tablist], [role=tab], [role=scrollbar], [role=slider], [role=menuitem], " +
+        ".ui-scrollbar, .ui-combo, [data-ui=NumberBox]";
+    function pressable(target, frame, scroller) {
         for (var n = target; n && n !== frame; n = n.parentNode) {
             if (n.nodeType !== 1) continue;
-            if (n.matches("button, input, select, textarea, a[href], [role=button], [role=option], .ui-scrollbar, [data-ui=NumberBox]")) return true;
+            if (n.matches(CLICKABLE)) return true;
+            if (n !== scroller && n.getAttribute("data-ui") === "ScrollViewer") return true;
             if (getComputedStyle(n).cursor === "pointer") return true;
         }
         return false;
@@ -935,9 +946,20 @@
     // default button, v.enter null, does nothing on Enter. Escape goes to
     // the dialog's cancel when nothing took it: an open list closes on it
     // instead (1375-1381).
+    //
+    // A layer put on the page after the window, such as the icon picker, a
+    // list's popup or a ContentDialog, keeps its keys: a WPF Popup is a
+    // window of its own (Popup.cs 3326-3352), and Enter and Escape look for
+    // their buttons in the source of the element that has the focus
+    // (AccessKeyManager.cs 429 and 439-457).
+    function overWindow(v, t) {
+        var n = t;
+        while (n && n.parentNode !== document.body) n = n.parentNode;
+        return !!n && n !== v.layer && (v.layer.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    }
     function dialogKeys(v) {
         v.src.listen(document, "keydown", function (e) {
-            if (!v.live || e.isComposing) return;
+            if (!v.live || e.isComposing || overWindow(v, e.target)) return;
             if (!v.layer.contains(e.target)) {
                 // The focus is on no element in the dialog: the key is the
                 // dialog's own, at its root.
@@ -992,7 +1014,7 @@
                 if (!e.target.closest(TAKES_RIGHT_PRESS)) e.preventDefault();
                 return;
             }
-            if (e.button !== 0 || pressable(e.target, v.frame)) return;
+            if (e.button !== 0 || pressable(e.target, v.frame, v.body)) return;
             e.preventDefault();
             var x0 = e.clientX, y0 = e.clientY, left = v.left, top = v.top;
             function move(ev) {
@@ -1012,6 +1034,37 @@
         v.src.listen(v.layer, "contextmenu", function (e) {
             if (!v.frame.contains(e.target)) e.preventDefault();
         });
+    }
+
+    // A MoreRow in the DialogMoreRow style, which ProfileDialog.xaml 85-87
+    // and ShiftActivatorDialog.xaml 208-210 use: a line that names its
+    // header and its hint and opens what it holds, site, under itself.
+    // o.id names site, o.expanded opens it at the start, and the returned
+    // expand and hint change it later.
+    function moreRow(parent, o) {
+        var more = el("div", "pr-dlg-more", null, parent);
+        var toggle = el("button", "pr-dlg-more-toggle", null, more);
+        toggle.type = "button";
+        toggle.setAttribute("aria-label", o.header);
+        toggle.appendChild(strokeGlyph("M 3.5,5.25 L 7,8.75 L 10.5,5.25", 14, 1.2));
+        el("span", "pr-dlg-more-header", o.header, toggle);
+        var hintLine = el("span", "pr-dlg-more-hint", null, toggle);
+        var site = el("div", "pr-dlg-more-site", null, more);
+        site.id = o.id;
+        toggle.setAttribute("aria-controls", site.id);
+        function expand(open) {
+            more.classList.toggle("expanded", open);
+            toggle.setAttribute("aria-expanded", open ? "true" : "false");
+            site.hidden = !open;
+        }
+        function hint(text) {
+            hintLine.textContent = text;
+            toggle.setAttribute("aria-description", text);
+        }
+        hint(o.hint);
+        expand(o.expanded === true);
+        toggle.addEventListener("click", function () { expand(!more.classList.contains("expanded")); });
+        return { node: more, toggle: toggle, site: site, expand: expand, hint: hint };
     }
 
     // The body (33-114) in its order: the name, then More with the polling
@@ -1037,27 +1090,14 @@
         // unchanged. Games That Load It is left out (see above).
         v.staged = (Array.isArray(obj.ExecutablePaths) ? obj.ExecutablePaths : []).filter(function (p) { return typeof p === "string"; });
 
-        // More (85-87, DialogMoreRow): its line names More and its hint, and
-        // opens the polling rate under itself. It opens as the box's
+        // More (85-87): it opens the polling rate under itself, as the box's
         // dialog has it, and nothing about it is kept.
-        var more = el("div", "pr-dlg-more", null, stack);
-        var toggle = el("button", "pr-dlg-more-toggle", null, more);
-        toggle.type = "button";
-        toggle.setAttribute("aria-label", W.Common_More);
-        toggle.setAttribute("aria-description", W.ProfileDialog_MoreHint);
-        toggle.appendChild(strokeGlyph("M 3.5,5.25 L 7,8.75 L 10.5,5.25", 14, 1.2));
-        el("span", "pr-dlg-more-header", W.Common_More, toggle);
-        el("span", "pr-dlg-more-hint", W.ProfileDialog_MoreHint, toggle);
-        var site = el("div", "pr-dlg-more-site", null, more);
-        site.id = "pr-dlg-more-site";
-        toggle.setAttribute("aria-controls", site.id);
-        function expand(open) {
-            more.classList.toggle("expanded", open);
-            toggle.setAttribute("aria-expanded", open ? "true" : "false");
-            site.hidden = !open;
-        }
-        expand(obj.ProfileMoreIsExpanded === true);
-        toggle.addEventListener("click", function () { expand(!more.classList.contains("expanded")); });
+        var site = moreRow(stack, {
+            id: "pr-dlg-more-site",
+            header: W.Common_More,
+            hint: W.ProfileDialog_MoreHint,
+            expanded: obj.ProfileMoreIsExpanded === true
+        }).site;
 
         // The polling rate (88-112): its label, the list of PollingRateChoice
         // entries, the custom rate's box while Custom rate is picked, and
@@ -1169,7 +1209,9 @@
 
     // Puts the window over the page. The rest of the page takes no focus
     // and no press while it is open, and a file dropped on it goes nowhere,
-    // as the window under a dialog is turned off (Window.cs 344-355).
+    // as the window under a dialog is turned off (Window.cs 344-355). Only
+    // what is on the page as it mounts is turned off: a layer put on later,
+    // such as the icon picker, stays live, and keeps its keys (dialogKeys).
     function mountWindow(v) {
         Array.prototype.forEach.call(document.body.children, function (c) {
             if (c === v.layer || c.tagName === "SCRIPT" || c.hasAttribute("inert")) return;
@@ -1200,7 +1242,7 @@
     function unmountWindow(v, restore) {
         v.live = false;
         if (v.drop) v.drop();
-        if (v.select && v.select.boxCombo) v.select.boxCombo.close();
+        closeLists(v.layer);
         if (v.body.boxBar && v.body.boxBar.stop) v.body.boxBar.stop();
         v.src.close();
         v.layer.remove();
@@ -1212,6 +1254,30 @@
     function windowView(obj, before) {
         return { obj: obj, src: new global.BoxPadKit.Source(), before: before, inerted: [], drop: null, left: 0, top: 0, live: false, enter: null };
     }
+
+    // Sets the line under the title, which a window may change while it is
+    // open (Subtitle, DialogWindow.cs 68-69). No text hides the line.
+    function setSubtitle(v, text) {
+        v.subtitle.textContent = text || "";
+        v.subtitle.hidden = !text;
+    }
+
+    // The window for other pages, used as the profile's dialogs use it.
+    // view(obj, before) makes v, and the page sets v.cancel and v.enter,
+    // which may stay null. frame(v, title, { id, wide, close, cls }) draws
+    // the window, and the page fills v.body and v.foot and sets the line
+    // under the title with subtitle(v, text). mount(v) then run(v) show
+    // it, and unmount(v, restore) takes it away and closes v.src, the
+    // window's Source. moreRow(parent, o) draws a DialogMoreRow.
+    global.BoxDialogWindow = {
+        view: windowView,
+        frame: dialogWindow,
+        mount: mountWindow,
+        run: runWindow,
+        unmount: unmountWindow,
+        subtitle: setSubtitle,
+        moreRow: moreRow
+    };
 
     // The line under the dialog's title as the box sets it
     // (ProfileDialog.xaml 10, ProfileDialog.xaml.cs 90 and 183), less its
@@ -1233,9 +1299,7 @@
         v.cancel = function () { cancelDialog(v); };
         v.enter = function () { saveDialog(v); };
         dialogWindow(v, str(obj.Title), { id: "pr-dlg" });
-        var subtitle = dialogSubtitle(str(obj.Subtitle));
-        v.subtitle.textContent = subtitle;
-        v.subtitle.hidden = !subtitle;
+        setSubtitle(v, dialogSubtitle(str(obj.Subtitle)));
         v.body.appendChild(dialogBody(v, global.BoxPadKit));
 
         var cancel = button("pr-dlg-button", W.Common_Cancel);
@@ -1671,8 +1735,7 @@
         v.cancel = function () { cfCancel(v); };
         v.enter = function () { cfCopy(v, "OkButton_Click"); };
         dialogWindow(v, W.CopyFrom_Title, { id: "pr-cf", cls: "pr-copyfrom" });
-        v.subtitle.textContent = str(obj.Subtitle);
-        v.subtitle.hidden = !str(obj.Subtitle);
+        setSubtitle(v, str(obj.Subtitle));
 
         var frame = v.listFrame = el("div", "pr-cf-list", null, v.body);
         var list = v.list = el("div", "pr-cf-scroll", null, frame);
