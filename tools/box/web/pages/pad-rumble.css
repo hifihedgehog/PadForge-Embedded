@@ -149,10 +149,13 @@
 
 /* QuietPlainButton (App.xaml 947-958) as a row's Test sets it (6906-6912):
    words 13 in the secondary color on no fill or line, 30 tall at the
-   least, 10 at its sides. Under the pointer it takes the button's fill
-   and the primary color (wpfui Button.xaml 140-151). At rest its words
-   take the disabled color on no fill (wpfui Button.xaml 168-177, with the
-   style's own transparent brushes, App.xaml 948-953). */
+   least, 10 at its sides. The style adds no trigger, so the live ones of
+   WPF-UI's DefaultButtonStyle hold (wpfui Button.xaml 185-208, after the
+   comment at 136-183). Under the pointer it takes the button's fill and
+   keeps its words' color (186-193). Pressed under the pointer, it takes
+   the pressed fill and the pressed words' color (194-202). Disabled, its
+   words take the disabled color on no fill (203-207, with the style's own
+   transparent brushes, App.xaml 948-953). */
 .rumble-section .ui-button.quiet-plain {
     min-height: 30px;
     padding: 0 10px;
@@ -161,7 +164,8 @@
     color: var(--TextFillColorSecondaryBrush);
     font-size: 13px;
 }
-.rumble-section .ui-button.quiet-plain:hover:not(:disabled) { background: var(--ButtonBackgroundPointerOver); color: var(--TextFillColorPrimaryBrush); }
+.rumble-section .ui-button.quiet-plain:hover:not(:disabled) { background: var(--ButtonBackgroundPointerOver); }
+.rumble-section .ui-button.quiet-plain:hover:active:not(:disabled) { background: var(--ButtonBackgroundPressed); color: var(--ButtonForegroundPressed); }
 .rumble-section .ui-button.quiet-plain:disabled { border-color: transparent; background: transparent; color: var(--TextFillColorDisabledBrush); }
 
 /* The Constant Force line (7020-7062): 16 in, 4 under the switch and 8
