@@ -95,6 +95,15 @@
         await B.waitFor(function () { return !q(".icon-picker-layer"); }, 3000, "the picker's layer to go after " + what);
         await boxReads("after " + what, function (f) { if (pickerOn(f)) return "still reads a picker on the pad"; });
     }
+    // A press in the picker: act sends one command on the open picker,
+    // with an argument argOk takes, heard as the page sends it.
+    function sends(command, argOk, what, act) {
+        var id = idOf(now().IconPicker);
+        var h = B.asks([command]);
+        try { act(); } finally { var g = h.stop(); }
+        if (g.length !== 1 || g[0].id !== id || !argOk(g[0].arg)) throw new Error(what + " sent " + g.length + " " + command + " calls, not one on the picker with its argument");
+    }
+    function none(a) { return a === undefined; }
     function focusBack(what) {
         if (document.activeElement !== choose) throw new Error("the keyboard did not go back to Choose Icon after " + what);
     }
@@ -163,7 +172,7 @@
 
         // The Images tab (79): its panel and the no-packages line (140).
         B.step("the Images tab");
-        B.click(tabs()[1], "the Images tab");
+        sends("ImagesTab_Checked", none, "the Images tab", function () { B.click(tabs()[1], "the Images tab"); });
         await B.waitFor(function () { var p = pk(); return p && p.ImagesTabButtonIsChecked === true && p.ImagesPanelVisible === true && p.EmojiPanelVisible !== true; }, 8000, "the Images tab on the page's model");
         await boxReads("after the Images tab", function (f) {
             var p = pickerOn(f);
@@ -186,7 +195,7 @@
 
         // The Emoji tab (76), back from Images.
         B.step("the Emoji tab");
-        B.click(tabs()[0], "the Emoji tab");
+        sends("EmojiTab_Checked", none, "the Emoji tab", function () { B.click(tabs()[0], "the Emoji tab"); });
         await B.waitFor(function () { var p = pk(); return p && p.EmojiTabButtonIsChecked === true && p.EmojiPanelVisible === true && p.ImagesPanelVisible !== true; }, 8000, "the Emoji tab on the page's model");
         await boxReads("after the Emoji tab", function (f) {
             var p = pickerOn(f);
@@ -207,7 +216,7 @@
         var catButtons = box().querySelectorAll(".icon-picker-categories > .icon-picker-category");
         if (catButtons.length !== choices.length) throw new Error("the bar shows " + catButtons.length + " categories, not " + choices.length);
         var gridWas = list(pk().EmojiGridItems).length;
-        B.click(catButtons[at], "category " + (at + 1));
+        sends("EmojiCategory_Checked", function (a) { return !!a && a.index === at; }, "category " + (at + 1), function () { B.click(catButtons[at], "category " + (at + 1)); });
         await B.waitFor(function () { var p = pk(); return p && p.ShownCategoryName === target; }, 8000, "ShownCategoryName on the page's model");
         await boxReads("after category " + (at + 1), function (f) { var p = pickerOn(f); if (!p || p.ShownCategoryName !== target) return "reads ShownCategoryName " + text(p && p.ShownCategoryName); });
         await B.waitFor(function () { var b = box().querySelectorAll(".icon-picker-categories > .icon-picker-category")[at]; return b && b.getAttribute("aria-checked") === "true"; }, 3000, "the category to show checked");
@@ -223,7 +232,7 @@
         var tile = all.filter(function (t) { return t.getAttribute("aria-label") && t.getAttribute("aria-label") !== iconWas; })[0];
         if (!tile) throw new Error("the grid holds no emoji the run can pick");
         var glyph = tile.getAttribute("aria-label");
-        B.click(tile, "emoji " + (all.indexOf(tile) + 1));
+        sends("Emoji_Click", function (a) { return !!a && a.glyph === glyph; }, "emoji " + (all.indexOf(tile) + 1), function () { B.click(tile, "emoji " + (all.indexOf(tile) + 1)); });
         await B.waitFor(function () { return c().IconName === glyph; }, 8000, "IconName on the page's model");
         await closed("the emoji");
         await boxReads("after the emoji", function (f) {
@@ -242,7 +251,7 @@
         var clear = box().querySelector(".icon-picker-foot > .icon-picker-clear");
         var clearWords = pk().ClearButtonContent;
         if (!shown(clear) || clear.textContent !== clearWords) throw new Error("Clear does not show ClearButtonContent");
-        B.click(clear, "Clear");
+        sends("Clear_Click", none, "Clear", function () { B.click(clear, "Clear"); });
         await B.waitFor(function () { return c().IconName === ""; }, 8000, "IconName \"\" on the page's model");
         await closed("Clear");
         await boxReads("after Clear", function (f) { if (f.get(cell, "IconName") !== "" || f.get(cell, "HasIcon") !== false) return "reads IconName " + text(f.get(cell, "IconName")) + " and HasIcon " + text(f.get(cell, "HasIcon")); });
