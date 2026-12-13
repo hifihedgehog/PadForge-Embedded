@@ -186,6 +186,12 @@
         Macro_Turbo_Tooltip: "Repeats the actions at the interval below for as long as the trigger is held.", // 5137
         Macro_TriggerDoublePressMs_Label: "Press Window", // 5139
         Macro_TriggerHoldMs_Label: "Hold Time", // 5140
+        Pad_Menus: "Menus", // 5202
+        Menu_EmptyHint: "Menus turn a physical stick or touchpad into an on-screen ring or grid. Press + beside Menus to make one, pick what opens it, then give each cell a name and an action.", // 5203
+        Menu_NewMenu: "New Menu", // 5204
+        Menu_Name: "Menu Name", // 5206
+        Menu_Enabled: "Enabled", // 5207
+        Menu_RemoveLastCell: "Remove Last Cell", // 5233
         Pad_Section_Macros: "Macros & Menus", // 5295
         ResetLabel_OutputChannel: "Output Channel", // 5798
         Macro_GameTelemetry: "Game Telemetry", // 6339
@@ -249,35 +255,24 @@
     // Menus are the pad kit's ContextMenu (pad-kit.js contextMenu).
     var contextMenu = K.contextMenu, SEPARATOR = K.MENU_SEPARATOR;
 
-    // The list of the slot's macros
+    // The list of the slot's macros and menus
 
-    // MacrosListCard (13485-13548 and 13592-13593): the head, the part's
-    // switch and New Macro, over the list. The list shows the pad's
-    // Macros and picks ListedMacro (13524-13525), which is SelectedMacro
-    // while the macros' part shows and takes a picked one as SelectedMacro,
-    // showing the macros' part (PadViewModel.Sections.cs 192-207).
-    function listCard(src, pad, board) {
-        var card = el("div", "card-border macros-list-card", null, board);
-
-        // The head (13489-13522): TabNavigation Local, the switch first
-        // (TabIndex 0) and New Macro after it (TabIndex 2).
-        var head = el("div", "macros-list-head", null, card);
-
-        // TabMacros (13517-13521): a RadioButton with ListHeadSwitch, named
-        // by its words. A click, and a check by any other means, go to the
-        // part: GoToTab with its Tag, 1, MacrosTabIndex, which sets
-        // SelectedConfigTab (TabBtn_Click and TabBtn_Checked, PadPage.xaml.cs
-        // 2326-2365, GoToTab 2441-2462, PadViewModel.Sections.cs 187). A
-        // RadioButton takes Space and not Enter (ButtonBase.cs 27,
-        // RadioButton.cs 29).
-        var part = el("div", "macros-list-switch", SW.Pad_Macros, head);
+    // A part's switch in a list head: a RadioButton with ListHeadSwitch,
+    // named by its words. A click, and a check by any other means, go to
+    // the part: GoToTab with its Tag, which sets SelectedConfigTab
+    // (TabBtn_Click and TabBtn_Checked, PadPage.xaml.cs 2326-2365, GoToTab
+    // 2441-2462). A RadioButton takes Space and not Enter (ButtonBase.cs
+    // 27, RadioButton.cs 29). It is checked while on(pad) holds
+    // (PadPage.xaml.cs 2463-2484).
+    function partSwitch(src, pad, words, tab, on) {
+        var part = h("div", "macros-list-switch", words);
         part.setAttribute("role", "radio");
         part.tabIndex = 0;
         K.keyboardRing(src, part);
-        function partShown() { part.setAttribute("aria-checked", macrosPart(pad) ? "true" : "false"); }
+        function partShown() { part.setAttribute("aria-checked", on(pad) ? "true" : "false"); }
         function goToPart() {
             part.setAttribute("aria-checked", "true");
-            if (K.sent(pad, "SelectedConfigTab")) src.set(pad, "SelectedConfigTab", 1);
+            if (K.sent(pad, "SelectedConfigTab")) src.set(pad, "SelectedConfigTab", tab);
         }
         var spaceDown = false;
         part.addEventListener("click", goToPart);
@@ -295,6 +290,38 @@
         part.addEventListener("blur", function () { spaceDown = false; });
         src.watch(pad, "MacrosPartIndex", partShown);
         partShown();
+        return part;
+    }
+
+    // A list head's add button: ListHeadButton in ember, named and tipped
+    // by its words, running the pad's command.
+    function addButton(src, pad, words, command) {
+        var add = h("button", "ui-button quiet-reset macros-path-button macros-list-add");
+        add.type = "button";
+        add.title = words;
+        add.setAttribute("aria-label", words);
+        add.appendChild(strokeIcon(PLUS, 1.6, false));
+        K.commandButton(src, add, pad, command);
+        return add;
+    }
+
+    // MacrosListCard (13485-13593): the macros' head over their list, then
+    // the menus' head over theirs. The macros' list shows the pad's Macros
+    // and picks ListedMacro (13524-13525), which is SelectedMacro while
+    // the macros' part shows and takes a picked one as SelectedMacro,
+    // showing the macros' part (PadViewModel.Sections.cs 192-207). The
+    // menus' list does the same with Menus and ListedMenu (13569-13570,
+    // PadViewModel.Sections.cs 209-220).
+    function listCard(src, pad, board) {
+        var card = el("div", "card-border macros-list-card", null, board);
+
+        // The head (13489-13522): TabNavigation Local, the switch first
+        // (TabIndex 0) and New Macro after it (TabIndex 2).
+        var head = el("div", "macros-list-head", null, card);
+
+        // TabMacros (13517-13521), Tag 1, MacrosTabIndex
+        // (PadViewModel.Sections.cs 187).
+        head.appendChild(partSwitch(src, pad, SW.Pad_Macros, 1, macrosPart));
 
         // More (13500-13516): ListHeadButton, named and tipped More, docked
         // before New Macro (TabIndex 1). Its menu (MoreMenu_Click) holds
@@ -329,44 +356,91 @@
         });
         head.appendChild(more);
 
-        // New Macro (13490-13499): ListHeadButton in ember, AddMacroCommand
-        // (PadViewModel.cs 6331-6345), named and tipped New Macro.
-        var add = h("button", "ui-button quiet-reset macros-path-button macros-list-add");
-        add.type = "button";
-        add.title = SW.Macro_NewMacro;
-        add.setAttribute("aria-label", SW.Macro_NewMacro);
-        add.appendChild(strokeIcon(PLUS, 1.6, false));
-        K.commandButton(src, add, pad, "AddMacroCommand");
-        head.appendChild(add);
+        // New Macro (13490-13499): AddMacroCommand (PadViewModel.cs
+        // 6331-6345).
+        head.appendChild(addButton(src, pad, SW.Macro_NewMacro, "AddMacroCommand"));
 
-        // The ListBox (13523-13548), named Macros, which tabs in once to its
-        // item with the focus (KeyboardNavigation.TabNavigation Once).
+        var macros = partList(src, pad, card, {
+            items: "Macros", listed: "ListedMacro", label: SW.Pad_Macros, row: macroRow
+        });
+
+        // The menus' head (13549-13567): a rule over it, the card's stroke
+        // 1 on top, 8 above and 4 inside (13549), and the same head as the
+        // macros', with TabMenus (TabIndex 0) and New Menu (TabIndex 1).
+        var rule = el("div", "macros-list-rule", null, card);
+        var menusHead = el("div", "macros-list-head", null, rule);
+        // TabMenus (13561-13565), Tag 15, MenusTabIndex
+        // (PadViewModel.Sections.cs 190), checked while MacrosPartIndex is 1.
+        menusHead.appendChild(partSwitch(src, pad, SW.Pad_Menus, 15, function (p) { return p.MacrosPartIndex === 1; }));
+        // New Menu (13551-13560): AddMenuCommand.
+        menusHead.appendChild(addButton(src, pad, SW.Menu_NewMenu, "AddMenuCommand"));
+
+        var menus = partList(src, pad, card, {
+            items: "Menus", listed: "ListedMenu", label: SW.Pad_Menus, row: menuRow
+        });
+
+        return {
+            close: function () {
+                macros.close();
+                menus.close();
+            }
+        };
+    }
+
+    // A macro's item (13528-13547): the dot, ember while IsEnabled and
+    // quiet while not, the name, and Layer at the end while HasLayerScope.
+    function macroRow(rs, macro, node) {
+        var dot = el("span", "macros-list-dot", null, node);
+        var name = el("span", "macros-list-name", null, node);
+        var layer = el("span", "macros-list-end", SW.Macro_Layer, node);
+        function draw() {
+            var words = macro.Name == null ? "" : String(macro.Name);
+            name.textContent = words;
+            node.setAttribute("aria-label", words);
+            dot.classList.toggle("off", macro.IsEnabled === false);
+            K.show(layer, macro.HasLayerScope === true);
+        }
+        draw();
+        rs.watch(macro, ["Name", "IsEnabled", "HasLayerScope"], draw);
+    }
+
+    // A menu's item (13573-13590): the dot, ember while Enabled and quiet
+    // while not, the name, and the menu's style, KindLabel, at the end.
+    function menuRow(rs, menu, node) {
+        var dot = el("span", "macros-list-dot", null, node);
+        var name = el("span", "macros-list-name", null, node);
+        var kind = el("span", "macros-list-end", null, node);
+        function draw() {
+            var words = menu.Name == null ? "" : String(menu.Name);
+            name.textContent = words;
+            node.setAttribute("aria-label", words);
+            dot.classList.toggle("off", menu.Enabled === false);
+            kind.textContent = menu.KindLabel == null ? "" : String(menu.KindLabel);
+        }
+        draw();
+        rs.watch(menu, ["Name", "Enabled", "KindLabel"], draw);
+    }
+
+    // A ListBox with PartList and PartListItem (13523-13548 and
+    // 13568-13591), named by o.label, which tabs in once to its item with
+    // the focus (KeyboardNavigation.TabNavigation Once). It shows the pad's
+    // o.items and picks o.listed, two ways. o.row(src, item, node) draws an
+    // item.
+    function partList(src, pad, card, o) {
         var list = el("div", "macros-list", null, card);
         list.setAttribute("role", "listbox");
-        list.setAttribute("aria-label", SW.Pad_Macros);
+        list.setAttribute("aria-label", o.label);
 
         var rows = new Map(), order = [], stop = null, pressing = false;
 
-        // An item (13528-13545, PartListItem App.xaml 1014-1047), read by
-        // its name (1017), each with its own Source for its members.
-        function makeRow(macro) {
-            var row = { macro: macro, src: new Source(), node: h("div", "macros-list-item") };
-            var node = row.node;
-            node.setAttribute("role", "option");
-            node.tabIndex = -1;
-            var dot = el("span", "macros-list-dot", null, node);
-            var name = el("span", "macros-list-name", null, node);
-            var layer = el("span", "macros-list-layer", SW.Macro_Layer, node);
-            function draw() {
-                var words = macro.Name == null ? "" : String(macro.Name);
-                name.textContent = words;
-                node.setAttribute("aria-label", words);
-                dot.classList.toggle("off", macro.IsEnabled === false);
-                K.show(layer, macro.HasLayerScope === true);
-            }
-            draw();
-            row.src.watch(macro, ["Name", "IsEnabled", "HasLayerScope"], draw);
-            K.keyboardRing(src, node);
+        // An item (PartListItem, App.xaml 1014-1047), read by its name
+        // (1017), each with its own Source for its members.
+        function makeRow(item) {
+            var row = { item: item, src: new Source(), node: h("div", "macros-list-item") };
+            row.node.setAttribute("role", "option");
+            row.node.tabIndex = -1;
+            o.row(row.src, item, row.node);
+            K.keyboardRing(src, row.node);
             return row;
         }
 
@@ -386,7 +460,7 @@
         function highlight() {
             var picked = null;
             order.forEach(function (r) {
-                var on = same(r.macro, pad.ListedMacro);
+                var on = same(r.item, pad[o.listed]);
                 r.node.classList.toggle("selected", on);
                 r.node.setAttribute("aria-selected", on ? "true" : "false");
                 if (on) picked = r;
@@ -398,12 +472,12 @@
         function fill() {
             var keep = new Map();
             order = [];
-            K.list(pad.Macros).forEach(function (m) {
+            K.list(pad[o.items]).forEach(function (m) {
                 if (!m || typeof m !== "object") return;
                 var key = m.$id !== undefined ? m.$id : m;
                 if (keep.has(key)) return;
                 var row = rows.get(key);
-                if (row && row.macro !== m) {
+                if (row && row.item !== m) {
                     dropRow(row);
                     row = null;
                 }
@@ -418,28 +492,28 @@
             highlight();
         }
 
-        // Picking writes the item to ListedMacro, as the two-way
+        // Picking writes the item to o.listed, as the two-way
         // SelectedItem binding does, and shows the box's answer
         // (BindingExpressionBase.cs 1300-1326). The item is picked here at
         // once, as the ListBox picks it before its binding writes.
         function pick(row) {
-            if (same(row.macro, pad.ListedMacro)) return;
+            if (same(row.item, pad[o.listed])) return;
             order.forEach(function (r) {
                 r.node.classList.toggle("selected", r === row);
                 r.node.setAttribute("aria-selected", r === row ? "true" : "false");
             });
-            src.set(pad, "ListedMacro", row.macro);
-            src.settle(pad, "ListedMacro", highlight);
+            src.set(pad, o.listed, row.item);
+            src.settle(pad, o.listed, highlight);
         }
 
-        // A picked item let go writes null, which ListedMacro's setter
-        // passes over (PadViewModel.Sections.cs 201-203), and the box's
-        // answer picks the macro again.
+        // A picked item let go writes null, which the setters of
+        // ListedMacro and ListedMenu pass over (PadViewModel.Sections.cs
+        // 201-203 and 216), and the box's answer picks the item again.
         function unpick(row) {
             row.node.classList.remove("selected");
             row.node.setAttribute("aria-selected", "false");
-            src.set(pad, "ListedMacro", null);
-            src.settle(pad, "ListedMacro", highlight);
+            src.set(pad, o.listed, null);
+            src.settle(pad, o.listed, highlight);
         }
 
         // NavigateToItem (ItemsControl.cs 2506-2524, ListBox.cs 898-930):
@@ -458,7 +532,7 @@
         }
 
         // TextSearch (TextSearch.cs 179-290, 360-500 and 640-700), which a
-        // ListBox runs (ListBox.cs 65) on its items' Name (13526): a typed
+        // ListBox runs (ListBox.cs 65) on its items' Name (13526, 13571): a typed
         // character goes to the first item, from the one it matched last
         // while a search runs, whose name starts with what was typed, in
         // any case. The same character again goes on to the next item that
@@ -490,7 +564,7 @@
             var prefix = lower(search.prefix), wanted = lower(search.prefix + ch);
             var match = -1, fallback = -1, used = false, first = true;
             for (var i = start; i < count;) {
-                var name = order[i].macro.Name, text = typeof name === "string" ? lower(name) : null;
+                var name = order[i].item.Name, text = typeof name === "string" ? lower(name) : null;
                 if (text !== null && text.indexOf(wanted) === 0) {
                     used = true;
                     match = i;
@@ -556,7 +630,7 @@
                     e.preventDefault();
                     if (search.prefix) {
                         if (!e.ctrlKey) doSearch(" ");
-                    } else if (e.ctrlKey && same(row.macro, pad.ListedMacro)) {
+                    } else if (e.ctrlKey && same(row.item, pad[o.listed])) {
                         unpick(row);
                     } else {
                         pick(row);
@@ -583,7 +657,7 @@
             e.preventDefault();
             setStop(row);
             row.node.focus({ preventScroll: true });
-            if (same(row.macro, pad.ListedMacro)) {
+            if (same(row.item, pad[o.listed])) {
                 if (e.ctrlKey) unpick(row);
             } else {
                 pick(row);
@@ -604,8 +678,8 @@
             if (row) setStop(row);
         });
 
-        src.watch(pad, "Macros", function () { src.frame(fill); });
-        src.watch(pad, "ListedMacro", highlight);
+        src.watch(pad, o.items, function () { src.frame(fill); });
+        src.watch(pad, o.listed, highlight);
         fill();
 
         return {
@@ -625,28 +699,74 @@
     // loads only that one (13594-13597). The macros' part (13611-13613)
     // holds the empty state and the editor of SelectedMacro, the one shown
     // while HasSelectedMacro is true (13620-13621 and 13635-13638). The
-    // menus' part is not ported, so its card stays empty.
+    // menus' part holds the same for SelectedMenu and HasSelectedMenu
+    // (16436-16458).
     function editorCard(src, pad, board) {
         var column = el("div", "macros-editor-column", null, board);
         var card = el("div", "card-border macros-editor-card", null, column);
+        var macros = editorPart(src, pad, card, {
+            shown: macrosPart, hint: SW.Macro_EmptyHint,
+            has: "HasSelectedMacro", selected: "SelectedMacro",
+            // The editor (13635-16359): the head, When, the Do part and
+            // More, one under the other. after holds what waits for the
+            // shared controls to be built.
+            build: function (es, macro, host) {
+                var after = [];
+                host.appendChild(editorHead(es, pad, macro));
+                host.appendChild(whenBlock(es, pad, macro, after));
+                // The Do part (14243-16203), mounted bare where PadForge
+                // puts it.
+                var doHost = el("div", "macros-do-host", null, host);
+                host.appendChild(moreFold(es, pad, macro, after));
+                if (UI && UI.upgrade) UI.upgrade(host);
+                after.forEach(function (fn) { fn(); });
+                var actions = global.BoxMacroActions ? global.BoxMacroActions.mount(doHost, macro, pad) : null;
+                return actions ? function () { actions.unmount(); } : null;
+            }
+        });
+        var menus = editorPart(src, pad, card, {
+            shown: function (p) { return p.MacrosPartIndex === 1; }, hint: SW.Menu_EmptyHint,
+            has: "HasSelectedMenu", selected: "SelectedMenu",
+            // MenuEditorHost (16456-16507 so far): the head.
+            build: function (es, menu, host) {
+                host.appendChild(menuHead(es, pad, menu));
+                if (UI && UI.upgrade) UI.upgrade(host);
+                return null;
+            }
+        });
+        return {
+            close: function () {
+                macros.close();
+                menus.close();
+            }
+        };
+    }
+
+    // A part of the editor's card: the empty state, and the editor of the
+    // pad's o.selected, built by o.build(src, item, host) while o.shown(pad)
+    // holds and torn down when it no longer does or another item comes.
+    // o.build may return a function that undoes what it mounted.
+    function editorPart(src, pad, card, o) {
         var part = el("div", "macros-part", null, card);
 
-        // The empty state (13614-13634): the cold flame (FlameOuterGeometry,
-        // 34, stroke 1.2 in the tertiary color) over the hint.
+        // The empty state (13614-13634, 16436-16455): the cold flame
+        // (FlameOuterGeometry, 34, stroke 1.2 in the tertiary color) over
+        // the hint.
         var empty = el("div", "macros-empty", null, part);
         var stack = el("div", "macros-empty-stack", null, empty);
         stack.appendChild(global.BoxIcons.flame(34, "cold", 1.2));
-        el("div", "macros-empty-hint", SW.Macro_EmptyHint, stack);
+        el("div", "macros-empty-hint", o.hint, stack);
 
-        // MacroEditorHost (13635-13638), whose DataContext is SelectedMacro.
+        // The host (13635-13638, 16456-16458), whose DataContext is the
+        // pad's o.selected.
         var host = el("div", "macros-editor-host", null, part);
-        var ed = { macro: null, src: null, actions: null };
+        var ed = { item: null, src: null, undo: null };
 
         function tear() {
             K.closeContextMenu();
-            if (ed.actions) {
-                ed.actions.unmount();
-                ed.actions = null;
+            if (ed.undo) {
+                ed.undo();
+                ed.undo = null;
             }
             if (ed.src) {
                 ed.src.close();
@@ -654,66 +774,58 @@
             }
             closeLists(host);
             host.textContent = "";
-            ed.macro = null;
+            ed.item = null;
         }
 
-        // The editor (13635-16359): the head, When, the Do part and More,
-        // one under the other. after holds what waits for the shared
-        // controls to be built.
-        function build(macro) {
-            var es = ed.src = new Source(), after = [];
-            ed.macro = macro;
-            host.appendChild(editorHead(es, pad, macro));
-            host.appendChild(whenBlock(es, pad, macro, after));
-            // The Do part (14243-16203), mounted bare where PadForge puts it.
-            var doHost = el("div", "macros-do-host", null, host);
-            host.appendChild(moreFold(es, pad, macro, after));
-            if (UI && UI.upgrade) UI.upgrade(host);
-            after.forEach(function (fn) { fn(); });
-            ed.actions = global.BoxMacroActions ? global.BoxMacroActions.mount(doHost, macro, pad) : null;
+        function build(item) {
+            ed.src = new Source();
+            ed.item = item;
+            ed.undo = o.build(ed.src, item, host) || null;
         }
 
         // A control of the head that had the focus has it again in the
-        // head drawn for the next macro, as WPF keeps the same controls and
+        // head drawn for the next item, as WPF keeps the same controls and
         // gives them the new DataContext.
         function sync() {
-            var on = macrosPart(pad);
+            var on = o.shown(pad);
             K.show(part, on);
-            var shows = pad.HasSelectedMacro === true;
+            var shows = pad[o.has] === true;
             K.show(empty, !shows);
             K.show(host, shows);
-            var macro = on && pad.SelectedMacro && typeof pad.SelectedMacro === "object" ? pad.SelectedMacro : null;
-            if (macro === ed.macro) return;
+            var item = on && pad[o.selected] && typeof pad[o.selected] === "object" ? pad[o.selected] : null;
+            if (item === ed.item) return;
             var active = document.activeElement;
             var key = active && host.contains(active) ? active.getAttribute("data-focus-key") : null;
             tear();
-            if (macro) build(macro);
+            if (item) build(item);
             if (key) {
                 var again = host.querySelector('[data-focus-key="' + key + '"]');
                 if (again) again.focus({ preventScroll: true });
             }
         }
 
-        src.watch(pad, ["MacrosPartIndex", "HasSelectedMacro", "SelectedMacro"], sync);
+        src.watch(pad, ["MacrosPartIndex", o.has, o.selected], sync);
         sync();
         return { close: tear };
     }
 
     // The macro editor's head
 
-    // MacroNameBox (13682-13684): HeadNameEdit, bound two ways with
-    // UpdateSourceTrigger=PropertyChanged, so each change of the text
-    // writes Name, which MacroItem keeps as written (MacroItem.cs 84-92).
-    // The box answers each write with Name. An answer to a write still
-    // waiting leaves the text alone, the last one puts the caret where WPF
-    // puts it after reading Name back (pad-kit.js, textSelection), and a
-    // Name nobody here wrote replaces the text.
-    function nameBox(es, macro) {
+    // MacroNameBox (13682-13684) and MenuNameBox (16495-16497):
+    // HeadNameEdit, bound two ways with UpdateSourceTrigger=PropertyChanged,
+    // so each change of the text writes Name, which MacroItem keeps as
+    // written (MacroItem.cs 84-92) and MenuEditorItem keeps with null as
+    // empty (MenuEditorItem.cs 249-258). The box answers each write with
+    // Name. An answer to a write still waiting leaves the text alone, the
+    // last one puts the caret where WPF puts it after reading Name back
+    // (pad-kit.js, textSelection), and a Name nobody here wrote replaces
+    // the text. label names it.
+    function nameBox(es, macro, label) {
         var input = h("input", "macros-name");
         input.type = "text";
         input.spellcheck = false;
         input.autocomplete = "off";
-        input.setAttribute("aria-label", SW.Macro_Name);
+        input.setAttribute("aria-label", label);
         input.setAttribute("data-focus-key", "name");
         var put = K.textSelection(es, input), waiting = [], typed = 0;
         function words(v) { return v == null ? "" : String(v); }
@@ -741,21 +853,16 @@
         return input;
     }
 
-    // The head (13639-13694): the name and its pencil, then Enabled, its
-    // switch, the switch's reset and More. Tab goes name, pencil, switch,
-    // reset, More (TabNavigation Local, TabIndex 0 to 3).
-    function editorHead(es, pad, macro) {
-        var head = h("div", "macros-head");
-
+    // The name and its pencil (13681-13693, 16494-16506): a FlexLinePanel
+    // with the name box and the pencil, a QuietResetButton named and tipped
+    // Rename. RenameName_Click (PadPage.xaml.cs 2238-2243) focuses the
+    // name and selects all of it. A focus the keyboard brought puts back
+    // the selection the box had a moment later (pad-kit.js,
+    // textSelection), so the whole name is selected once more after it.
+    function nameLine(es, obj, label, head) {
         var line = el("div", "macros-name-line", null, head);
-        var name = nameBox(es, macro);
+        var name = nameBox(es, obj, label);
         line.appendChild(name);
-
-        // The pencil (13685-13692): QuietResetButton, named and tipped
-        // Rename. RenameName_Click (PadPage.xaml.cs 2238-2243) focuses the
-        // name and selects all of it. A focus the keyboard brought puts
-        // back the selection the box had a moment later (pad-kit.js,
-        // textSelection), so the whole name is selected once more after it.
         var pencil = h("button", "ui-button quiet-reset macros-path-button macros-rename");
         pencil.type = "button";
         pencil.title = SW.Common_Rename;
@@ -768,6 +875,80 @@
             es.later(0, function () { if (document.activeElement === name) name.select(); });
         });
         line.appendChild(pencil);
+        return line;
+    }
+
+    // More in an editor's head (13645-13670, 16464-16484): CardIconButton,
+    // named and tipped More, which opens its menu. MoreMenu_Click gives the
+    // menu the page's DataContext, the pad (PadPage.xaml.cs 2226-2233), so
+    // items(): the menu's items as the pad kit's ContextMenu takes them.
+    function headMore(items) {
+        var more = h("button", "ui-button quiet-reset macros-path-button macros-head-more");
+        more.type = "button";
+        more.title = SW.Common_More;
+        more.setAttribute("aria-label", SW.Common_More);
+        more.setAttribute("aria-haspopup", "menu");
+        more.setAttribute("aria-expanded", "false");
+        more.setAttribute("data-focus-key", "more");
+        more.appendChild(dotsIcon());
+        more.addEventListener("click", function () { contextMenu(more, items()); });
+        return more;
+    }
+
+    // The menu editor's head (16463-16507), in the macro head's order: the
+    // name and its pencil, then Enabled, its switch, the switch's reset and
+    // More. Tab goes name, pencil, switch, reset, More (TabNavigation
+    // Local, TabIndex 0 to 3).
+    function menuHead(es, pad, menu) {
+        var head = h("div", "macros-head");
+        nameLine(es, menu, SW.Menu_Name, head);
+
+        // Enabled (16490-16491), the switch (16487-16489) and its reset
+        // (16486), ResetSettingCommand with Enabled.
+        el("span", "macros-head-enabled", SW.Menu_Enabled, head);
+        var sw = K.switchCheck(es, menu, "Enabled", SW.Menu_Enabled);
+        sw.querySelector("input").setAttribute("data-focus-key", "enabled");
+        head.appendChild(sw);
+        var reset = K.settingReset(es, menu, "ResetSettingCommand", SW.Menu_Enabled, "Enabled");
+        reset.classList.add("macros-head-reset");
+        reset.setAttribute("data-focus-key", "reset");
+        head.appendChild(reset);
+
+        // Duplicate and Remove run on the pad. Remove Last Cell runs on its
+        // SelectedMenu, this menu, and shows while the menu is a cell menu,
+        // IsCellMenu (16475-16477). Remove is in the danger ink (16479-16481).
+        head.appendChild(headMore(function () {
+            return [
+                {
+                    words: SW.Common_Duplicate,
+                    enabled: es.has(pad, "DuplicateMenuCommand"),
+                    run: function () { es.invoke(pad, "DuplicateMenuCommand"); }
+                },
+                {
+                    words: SW.Menu_RemoveLastCell,
+                    hidden: menu.IsCellMenu !== true,
+                    enabled: es.has(menu, "RemoveLastCellCommand"),
+                    run: function () { es.invoke(menu, "RemoveLastCellCommand"); }
+                },
+                SEPARATOR,
+                {
+                    words: SW.Common_Remove,
+                    danger: true,
+                    enabled: es.has(pad, "RemoveMenuCommand"),
+                    run: function () { es.invoke(pad, "RemoveMenuCommand"); }
+                }
+            ];
+        }));
+        return head;
+    }
+
+    // The head (13639-13694): the name and its pencil, then Enabled, its
+    // switch, the switch's reset and More. Tab goes name, pencil, switch,
+    // reset, More (TabNavigation Local, TabIndex 0 to 3).
+    function editorHead(es, pad, macro) {
+        var head = h("div", "macros-head");
+
+        nameLine(es, macro, SW.Macro_Name, head);
 
         // Enabled (13677-13678), the switch (13674-13676) and its reset
         // (13673), ResetSettingCommand with IsEnabled.
@@ -780,21 +961,11 @@
         reset.setAttribute("data-focus-key", "reset");
         head.appendChild(reset);
 
-        // More (13645-13670): CardIconButton, named and tipped More, which
-        // opens its menu.
-        var more = h("button", "ui-button quiet-reset macros-path-button macros-head-more");
-        more.type = "button";
-        more.title = SW.Common_More;
-        more.setAttribute("aria-label", SW.Common_More);
-        more.setAttribute("aria-haspopup", "menu");
-        more.setAttribute("aria-expanded", "false");
-        more.setAttribute("data-focus-key", "more");
-        more.appendChild(dotsIcon());
-        more.addEventListener("click", function () {
-            // Each item runs its command while the box offers it. Clear
-            // Trigger shows for a macro fired by a recorded trigger
-            // (13657-13663). Remove is in the danger ink (13666).
-            contextMenu(more, [
+        // More (13645-13670). Each item runs its command while the box
+        // offers it. Clear Trigger shows for a macro fired by a recorded
+        // trigger (13657-13663). Remove is in the danger ink (13666).
+        head.appendChild(headMore(function () {
+            return [
                 {
                     words: SW.Common_Duplicate,
                     enabled: es.has(pad, "DuplicateMacroCommand"),
@@ -818,9 +989,8 @@
                     enabled: es.has(pad, "RemoveMacroCommand"),
                     run: function () { es.invoke(pad, "RemoveMacroCommand"); }
                 }
-            ]);
-        });
-        head.appendChild(more);
+            ];
+        }));
         return head;
     }
 

@@ -123,11 +123,21 @@
     height: 28px;
 }
 .macros-section .macros-list-more { margin-left: auto; }
+/* The menus' head (13549-13567) has no More, so New Menu takes the room. */
+.macros-section .macros-list-rule .macros-list-add { margin-left: auto; }
 .macros-section .macros-list-add,
 .macros-section .macros-list-add:hover:not(:disabled),
 .macros-section .macros-list-add:focus-visible,
 .macros-section .macros-list-add:active:hover:not(:disabled),
 .macros-section .macros-list-add:disabled { color: var(--EmberTextBrush); }
+
+/* The rule over the menus' head (13549): the card's stroke, 1 on top, 8
+   under the macros' list and 4 above the head. */
+.macros-section .macros-list-rule {
+    margin-top: 8px;
+    padding-top: 4px;
+    border-top: var(--Hairline) solid var(--CardStrokeColorDefaultBrush);
+}
 
 /* The list (13523-13527): PartList (App.xaml 996-1010), its items alone,
    one under the other, and PartListItem (1011-1047), 38 tall at the least,
@@ -176,7 +186,9 @@
     white-space: nowrap;
     text-overflow: ellipsis;
 }
-.macros-section .macros-list-layer {
+/* The words at an item's end (13535-13537 and 13579-13580): a macro's
+   Layer and a menu's style, 13 in the tertiary color, 8 after the name. */
+.macros-section .macros-list-end {
     flex: none;
     margin-left: 8px;
     color: var(--TextFillColorTertiaryBrush);
