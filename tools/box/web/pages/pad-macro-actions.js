@@ -2300,17 +2300,16 @@
         // Actions.Move (PadPage.xaml.cs 6936, 6979): the box moves the one
         // step with the list's own Move, so the step keeps its pick and its
         // bindings, and the list's change comes back. Actions has no
-        // setter, so the page asks with the call op, and only once the
-        // macro lists the call among the calls it takes ("$calls") and the
-        // model can send one. Until then no drag starts and Alt+Up and
-        // Alt+Down do nothing.
+        // setter, so the page runs the macro's command Actions.Move with
+        // the two places, { From, To }, while the macro lists it among its
+        // $commands. Until then no drag starts and Alt+Up and Alt+Down do
+        // nothing.
         function canMove() {
-            var m = model();
-            return K.list(macro.$calls).indexOf("Actions.Move") >= 0 && !!m && typeof m.call === "function";
+            return src.has(macro, "Actions.Move");
         }
 
         function move(from, to) {
-            if (canMove()) model().call(macro, "Actions.Move", from, to);
+            if (canMove()) src.invoke(macro, "Actions.Move", { From: from, To: to });
         }
 
         // A control inside a step takes its own press: a ButtonBase, a
