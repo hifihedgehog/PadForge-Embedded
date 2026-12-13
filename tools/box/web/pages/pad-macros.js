@@ -12,9 +12,9 @@
 //
 // The macro editor's When block (13695-14242) and More fold
 // (16204-16361) are whenBlock and moreFold. The menus' part ports its
-// list (13549-13591) and the menu editor's head and its Opens and Cells
-// blocks (16456-17086). Not here yet: the menu editor's More fold
-// (17156-17373). Left out on the box,
+// list (13549-13591) and the menu editor's head, its Opens and Cells
+// blocks (16456-17086) and its More fold (17156-17373), whose own left-out
+// rows menuMore names. Left out on the box,
 // since the on-screen keyboard is a window on the
 // PC's screen: the menu editor's
 // Keyboard block (17087-17155) and the template of its control rows,
@@ -255,7 +255,27 @@
         Menu_Keyboard_OpensWith: "Opens With", // 6760
         Menu_Reset_OpensWith: "Reset Opens With", // 6762
         Menu_Keyboard_OpenPress: "Opens On", // 6824
-        Menu_Reset_OpenPress: "Reset Opens On" // 6826
+        Menu_Reset_OpenPress: "Reset Opens On", // 6826
+        Menu_Layer: "Layer", // 5706
+        Menu_Layer_Tip: "Choose the layer that permits this menu. Any Layer and Base both allow it under other active layers. A named layer must match the currently active layer.", // 5707
+        Menu_LayerHoldsOpen: "Layer Holds the Menu Open", // 5709
+        Menu_LayerHoldsOpen_Tip: "Keep this menu open while its named layer is active. The selected physical input steers the highlight. Any Layer and Base open the menu the way its Opens rows set.", // 5710
+        Menu_ShowOnWebController: "Show on Web Controller", // 5253
+        Menu_ShowOnWebController_Tip: "Shows this menu as a page of the web controller’s Web Menus layout, where a tap on a tile fires its cell.", // 5254
+        Menu_ClickInput: "Click Input", // 5265
+        Menu_ClickInput_Tip: "The button the On Click and On Click Release fire modes use, recordable from any assigned device. Empty keeps the host’s default: the stick click or the trackpad click. Custom Axes openers have no default, so record one to use those fire modes.", // 5266
+        Menu_Reset_Click: "Reset Click", // 2349
+        Menu_FireMode: "Fire Mode", // 5220
+        Menu_FireMode_Tip: "When the highlighted cell fires its binding. Each choice is explained below.", // 5245
+        Menu_Reset_FireMode: "Reset Fire Mode", // 2351
+        Menu_HasCenter: "Center Cell", // 5226
+        Menu_HasCenter_Tip: "Adds a center cell, selected while the stick or finger rests inside the Engage Deadzone.", // 5250
+        Menu_Deadzone: "Engage Deadzone", // 5230
+        Menu_Deadzone_Tip: "For sticks, how far to push before ring cells highlight, and before the menu opens while Opens With is empty. On radial menus it is also the center region for both sticks and touchpads: inside it, the center cell is selected when one exists.", // 5251
+        Menu_Reset_Deadzone: "Reset Engage Deadzone", // 2352
+        Dashboard_MenuOverlay: "Menu Overlay", // 5272
+        Menu_ShowLabels: "Show Labels", // 5227
+        Menu_ShowLabels_Tip: "Draw each cell’s label on the on-screen overlay." // 5252
     };
 
     // The markup's Paths: New Macro's plus (13496), the pencil (13689) and
@@ -789,13 +809,16 @@
         var menus = editorPart(src, pad, card, {
             shown: function (p) { return p.MacrosPartIndex === 1; }, hint: SW.Menu_EmptyHint,
             has: "HasSelectedMenu", selected: "SelectedMenu",
-            // MenuEditorHost (16456-17087 so far): the head, Opens and
-            // Cells.
+            // MenuEditorHost (16456-17373): the head, Opens, Cells and
+            // More, one under the other.
             build: function (es, menu, host) {
                 host.appendChild(menuHead(es, pad, menu));
                 host.appendChild(menuOpens(es, pad, menu));
                 if (UI && UI.upgrade) UI.upgrade(host);
-                return menuCells(es, menu, host);
+                var cells = menuCells(es, menu, host);
+                host.appendChild(menuMore(es, pad, menu));
+                if (UI && UI.upgrade) UI.upgrade(host);
+                return cells;
             }
         });
         return {
@@ -1734,6 +1757,137 @@
         // (Views/MenuOverlayWindow.xaml.cs 382, 394 and 482, PadForge's
         // Menu Overlay), and nothing else reads it.
         return { node: node, src: fsrc };
+    }
+
+    // The menu editor's More fold
+
+    // MenuMore (17156-17373): a MoreRow at the card's foot, with no
+    // margin, whose hint names the rows it shows for this menu
+    // (ShownNamesConverter, FoldSummaryConverters.cs 182-204): each name
+    // whose rule holds, once, joined by ", ", and Menu Overlay last,
+    // always (17166-17184).
+    //
+    // Left out, since
+    // the menu overlay is a window on the PC's screen:
+    // Reset Menu Geometry (17328), and Position X and Y, Size and
+    // Opacity with their resets (17336-17371). Menu Overlay's words stay as
+    // the head of Show Labels, with neither its tooltip nor its reset. The
+    // tooltip is enabled only on a keyboard menu (17326), a style the page
+    // leaves out. The reset, ResetGeometryCommand, sets the geometry and
+    // ShowLabels (ViewModels/MenuEditorItem.cs 1433-1441), and Show
+    // Labels' own reset puts back the one value that applies on a box.
+    // Show Labels shows on every menu the page draws, since IsCellMenu is
+    // !IsKeyboard (MenuEditorItem.Keyboard.cs 57), and it reaches the web
+    // controller's Web Menus (Services/WebMenusService.cs 182).
+    function menuMore(es, pad, menu) {
+        var more = K.moreRow("Pad.Menus.More", SW.Common_More, "", true);
+        more.classList.add("macros-more");
+        var body = more.body;
+        function hint() {
+            var pairs = [
+                [pad.HasShiftLayers, SW.Menu_Layer], [menu.ShowsLayerRow, SW.Menu_Layer],
+                [menu.ShowLayerHold, SW.Menu_LayerHoldsOpen], [menu.ShowWebControllerRow, SW.Menu_ShowOnWebController],
+                [menu.ShowsClickRow, SW.Menu_ClickInput], [menu.IsCellMenu, SW.Menu_FireMode],
+                [menu.IsRadial, SW.Menu_HasCenter], [menu.IsCellMenu, SW.Menu_Deadzone]
+            ], names = [];
+            pairs.forEach(function (p) { if (p[0] === true && names.indexOf(p[1]) < 0) names.push(p[1]); });
+            if (names.indexOf(SW.Dashboard_MenuOverlay) < 0) names.push(SW.Dashboard_MenuOverlay);
+            more.setAttribute("data-hint", names.join(", "));
+            if (more.hasAttribute("data-ui-done") && UI && UI.refresh) UI.refresh(more);
+        }
+        hint();
+        es.watch(pad, "HasShiftLayers", hint);
+        es.watch(menu, ["ShowsLayerRow", "ShowLayerHold", "ShowWebControllerRow", "ShowsClickRow", "IsCellMenu", "IsRadial"], hint);
+
+        // Layer (17195-17225), shown while the slot has shift layers or the
+        // menu carries a scope: its label and picker tipped
+        // Menu_Layer_Tip, the picker over LayerChoices writing LayerMask
+        // and showing LayerName, in MenuSettingCombos. The box keeps the
+        // list's items and bumps LayerChoicesVersion when their names
+        // change, so the picker fills again on either. Its reset,
+        // ResetLayerCommand, a SettingResetButton named Layer.
+        var layer = el("div", null, null, body);
+        function layerShown() { K.show(layer, pad.HasShiftLayers === true || menu.ShowsLayerRow === true); }
+        layerShown();
+        es.watch(pad, "HasShiftLayers", layerShown);
+        es.watch(menu, "ShowsLayerRow", layerShown);
+        var lline = rowLine(layer);
+        lline.appendChild(rowLabel(SW.Menu_Layer, SW.Menu_Layer_Tip));
+        lline.appendChild(settingPicker(es, menu, "LayerMask", "LayerChoices", {
+            display: "LayerName", value: "LayerMask", boxTip: SW.Menu_Layer_Tip, label: SW.Menu_Layer,
+            watch: [menu, ["LayerChoices", "LayerChoicesVersion"]]
+        }));
+        lline.appendChild(rowReset(K.settingReset(es, menu, "ResetLayerCommand", SW.Menu_Layer)));
+
+        // Layer Holds the Menu Open (17231-17236), shown while
+        // ShowLayerHold holds: its switch and its reset,
+        // ResetLayerHoldsOpenCommand.
+        var hold = rowLine(body);
+        showWhile(es, menu, "ShowLayerHold", hold);
+        hold.appendChild(rowLabel(SW.Menu_LayerHoldsOpen, SW.Menu_LayerHoldsOpen_Tip));
+        hold.appendChild(K.switchCheck(es, menu, "LayerHoldsOpen", SW.Menu_LayerHoldsOpen, SW.Menu_LayerHoldsOpen_Tip));
+        hold.appendChild(rowReset(K.settingReset(es, menu, "ResetLayerHoldsOpenCommand", SW.Menu_LayerHoldsOpen)));
+
+        // Show on Web Controller (17241-17246), shown while
+        // ShowWebControllerRow holds.
+        showWhile(es, menu, "ShowWebControllerRow",
+            switchRow(es, menu, "ShowOnWebController", SW.Menu_ShowOnWebController, SW.Menu_ShowOnWebController_Tip, body).parentNode);
+
+        // Click Input (17251-17275), shown while ShowsClickRow holds, laid
+        // out as Steer X is (16677-16700).
+        targetRow(es, pad, menu, body, "ShowsClickRow", "Click", SW.Menu_ClickInput, SW.Menu_ClickInput_Tip, SW.Menu_Reset_Click);
+
+        // Fire Mode (17277-17292), shown while IsCellMenu holds: its label
+        // and picker tipped Menu_FireMode_Tip, the picker over FireOptions
+        // writing FireTypeIndex in MenuSettingCombos, each item tipped by
+        // its Description, and its reset, ResetFireCommand. Under it the
+        // caption of the mode picked (17297-17299): SelectedFireDescription
+        // at 12 in the tertiary text, wrapped at 520, 202 in and 10 over
+        // what follows.
+        var fire = rowLine(body);
+        showWhile(es, menu, "IsCellMenu", fire);
+        fire.appendChild(rowLabel(SW.Menu_FireMode, SW.Menu_FireMode_Tip));
+        fire.appendChild(settingPicker(es, menu, "FireTypeIndex", "FireOptions", {
+            tip: "Description", boxTip: SW.Menu_FireMode_Tip, label: SW.Menu_FireMode
+        }));
+        fire.appendChild(commandResetPart(es, menu, "ResetFireCommand", SW.Menu_Reset_FireMode));
+        var caption = el("div", "menus-fire-caption", null, body);
+        showWhile(es, menu, "IsCellMenu", caption);
+        function captionWords() { caption.textContent = textOf(menu.SelectedFireDescription); }
+        captionWords();
+        es.watch(menu, "SelectedFireDescription", captionWords);
+
+        // Center Cell (17302-17307), shown while IsRadial holds.
+        showWhile(es, menu, "IsRadial", switchRow(es, menu, "HasCenter", SW.Menu_HasCenter, SW.Menu_HasCenter_Tip, body).parentNode);
+
+        // Engage Deadzone (17309-17320), shown while IsCellMenu holds: its
+        // label tipped Menu_Deadzone_Tip, the RowOptionDeadzoneSlider (180
+        // wide on DzSlider, PadPage.xaml 51-58 and 665-667) from 1 to 95 on
+        // DzSlider's tenths, named Engage Deadzone and tipped as its
+        // label, writing the int EngageDeadzonePercent (MenuEditorItem.cs
+        // 1394) rounded as the binding converts it, its DzValueEdit and
+        // "%", and its reset, ResetDeadzoneCommand.
+        var dz = rowLine(body);
+        showWhile(es, menu, "IsCellMenu", dz);
+        dz.appendChild(rowLabel(SW.Menu_Deadzone, SW.Menu_Deadzone_Tip));
+        dz.appendChild(K.uiSlider(es, menu, "EngageDeadzonePercent", {
+            min: 1, max: 95, tick: 0.1, snap: true, int: true, cls: "dz-slider macros-dz-slider",
+            label: SW.Menu_Deadzone, tip: SW.Menu_Deadzone_Tip
+        }));
+        dz.appendChild(K.valueEdit(es, menu, "EngageDeadzonePercent", { int: true, box: "dz-value-edit", label: SW.Menu_Deadzone }));
+        var pct = K.unit("%");
+        pct.classList.add("macros-dzpercent");
+        dz.appendChild(pct);
+        dz.appendChild(commandResetPart(es, menu, "ResetDeadzoneCommand", SW.Menu_Reset_Deadzone));
+
+        // Menu Overlay (17324-17325): EditorSubHead's words in a line 44
+        // tall at the least, 8 under what is over it.
+        var overlay = el("div", "row-option-line menus-overlay-head", null, body);
+        el("span", "macros-subhead", SW.Dashboard_MenuOverlay, overlay);
+
+        // Show Labels (17330-17335), shown while IsCellMenu holds.
+        showWhile(es, menu, "IsCellMenu", switchRow(es, menu, "ShowLabels", SW.Menu_ShowLabels, SW.Menu_ShowLabels_Tip, body).parentNode);
+        return more;
     }
 
     // When

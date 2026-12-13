@@ -639,3 +639,18 @@
 .macros-section .menus-cells-foot { display: flex; align-items: center; }
 .macros-section .menus-cells-foot > .macro-actions-add { margin-right: auto; }
 .macros-section .menus-cells-count { flex: none; margin-top: 2px; }
+
+/* The caption of the fire mode picked (17297-17299): 12 in the tertiary
+   text, wrapped at 520, 202 in from the row's start and 10 over what
+   follows. */
+.macros-section .menus-fire-caption {
+    max-width: 520px;
+    margin: 0 0 10px 202px;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 12px;
+    overflow-wrap: break-word;
+}
+
+/* Menu Overlay's line (17324): 44 tall at the least, 8 under what is over
+   it. */
+.macros-section .row-option-line.menus-overlay-head { margin-top: 8px; }
