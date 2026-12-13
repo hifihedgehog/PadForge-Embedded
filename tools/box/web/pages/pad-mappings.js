@@ -2286,47 +2286,29 @@
         // (ShiftLayerInfo.IsActive follows ActiveLayerMask, PadViewModel.cs
         // RebuildLayerTabs). A click picks it (ShiftLayerTab_Click,
         // PadPage.xaml.cs 3303-3310).
-        var focused = document.activeElement && H.layers.contains(document.activeElement)
-            ? document.activeElement.getAttribute("data-mask") : null;
-        H.layers.textContent = "";
+        //
+        // A tab keeps its button while LayerTabs holds its object, as an
+        // ItemsControl drops an item's container only when its list drops
+        // the item or is cleared (ItemContainerGenerator.cs 2383-2436 and
+        // 2763-2773). Drawing the head again for another member leaves the
+        // focus, and an open menu's way back to it, where they are. Only
+        // RebuildLayerTabs changes the list, clearing it and adding new
+        // objects (PadViewModel.cs 2883-2955), and then the row is drawn
+        // anew. The focus a tab held goes with it, as WPF moves it to the
+        // window and drops the window's hold on the old tab
+        // (KeyboardDevice.cs 586-596 and 636-643, FocusManager.cs 128-151).
         H.layers.hidden = !(pad && pad.HasShiftLayers === true);
-        if (!H.layers.hidden) {
-            arr(pad.LayerTabs).forEach(function (tab) {
-                if (!tab) return;
-                var mask = tab.LayerMask;
-                var b = h("button", "segment");
-                b.type = "button";
-                b.setAttribute("role", "radio");
-                b.setAttribute("data-mask", mask == null ? "" : String(mask));
-                b.setAttribute("aria-checked", String(mask === pad.ActiveLayerMask));
-                if (tab.IsBase !== true) {
-                    var dot = h("span", "pm-layer-dot");
-                    dot.style.background = hexToCss(tab.Color);
-                    b.appendChild(dot);
-                }
-                b.appendChild(h("span", null, tab.LayerName || ""));
-                b.addEventListener("click", function () { if (sec && sec.pad) write(sec.pad, "ActiveLayerMask", mask); });
-                // The tab's menu (3066-3094) opens at the pointer when a
-                // press raised it, and centered on the tab when the
-                // keyboard did, by Shift+F10 or the Menu key, as WPF tells
-                // the two apart (PopupControlService.cs 1006-1015). A press
-                // on the tab marks it, and a key on it clears the mark,
-                // since the keyboard raises the menu on the tab that holds
-                // the focus, after a key there.
-                var pressed = false;
-                b.addEventListener("pointerdown", function () { pressed = true; });
-                b.addEventListener("keydown", function () { pressed = false; });
-                b.addEventListener("contextmenu", function (e) {
-                    e.preventDefault();
-                    var at = pressed ? { x: e.clientX, y: e.clientY } : "center";
-                    pressed = false;
-                    layerMenu(mask, b, at);
-                });
-                H.layers.appendChild(b);
-                hear(tab, "*", function () { schedule("head"); }, sec.headOffs);
-                if (focused !== null && focused === b.getAttribute("data-mask")) b.focus();
-            });
+        var tabs = H.layers.hidden ? [] : arr(pad.LayerTabs).filter(function (tab) { return !!tab; });
+        var drawn = H.layers.children, same = drawn.length === tabs.length;
+        for (var i = 0; same && i < tabs.length; i++) same = tabs[i].$id !== undefined && drawn[i].pmTabId === tabs[i].$id;
+        if (!same) {
+            H.layers.textContent = "";
+            tabs.forEach(function (tab) { H.layers.appendChild(makeTab(tab)); });
         }
+        tabs.forEach(function (tab, i) {
+            fillTab(drawn[i], tab, pad);
+            hear(tab, "*", function () { schedule("head"); }, sec.headOffs);
+        });
         // The rename popup stands under its tab, which this has just drawn
         // again.
         syncRename();
@@ -2522,6 +2504,67 @@
         if (sec.head) sec.head.more.setAttribute("aria-expanded", "false");
     }
 
+    // A tab's button, the template's RadioButton (PadPage.xaml 3026-3095),
+    // made once for its ShiftLayerInfo. fillTab writes what the template
+    // binds each time the head is drawn, and the button reads its mask
+    // when it is used, since LayerMask can change (ShiftLayerInfo.cs
+    // 19-24).
+    function makeTab(tab) {
+        var b = h("button", "segment");
+        b.type = "button";
+        b.setAttribute("role", "radio");
+        b.pmTabId = tab.$id;
+        b.appendChild(h("span", null, ""));
+        b.addEventListener("click", function () { if (sec && sec.pad) write(sec.pad, "ActiveLayerMask", b.pmMask); });
+        // The tab's menu (3066-3094) opens at the pointer when a press
+        // raised it, and centered on the tab when the keyboard did, by
+        // Shift+F10 or the Menu key, as WPF tells the two apart
+        // (PopupControlService.cs 1006-1015). A press on the tab marks it,
+        // and a key on it clears the mark, since the keyboard raises the
+        // menu on the tab that holds the focus, after a key there.
+        var pressed = false;
+        b.addEventListener("pointerdown", function () { pressed = true; });
+        b.addEventListener("keydown", function () { pressed = false; });
+        b.addEventListener("contextmenu", function (e) {
+            e.preventDefault();
+            var at = pressed ? { x: e.clientX, y: e.clientY } : "center";
+            pressed = false;
+            layerMenu(b.pmMask, b, at);
+        });
+        // On the page a right press leaves the keyboard with the control that
+        // held it, and the menu gives it back there when it goes. PadForge's
+        // window clears the keyboard on a press outside a ComboBox, a text
+        // box, a PasswordBox or a ListBox (MainWindow.xaml.cs 182-208, wired
+        // at 274). A RadioButton takes it back on the left button only
+        // (ButtonBase.cs 412-422, RadioButton.cs 253-258), and neither the
+        // tab's template and style (PadPage.xaml 3026-3031,
+        // ControllerIcons.xaml 400-430) nor PadPage.xaml.cs adds a
+        // right-press handler. Once the menu has gone, the window hands the
+        // keyboard to the control that held it last, while that control is in
+        // the window (KeyboardDevice.cs 636-643, FrameworkElement.cs
+        // 5321-5340, FocusManager.cs 128-151). The browser gives a button the
+        // focus on a right press, unless its mousedown is canceled.
+        b.addEventListener("mousedown", function (e) { if (e.button === 2) e.preventDefault(); });
+        return b;
+    }
+
+    // The dot shows on every tab but Base (IsBase, 3036-3049), before the
+    // layer's name.
+    function fillTab(b, tab, pad) {
+        var mask = tab.LayerMask;
+        b.pmMask = mask;
+        b.setAttribute("data-mask", mask == null ? "" : String(mask));
+        b.setAttribute("aria-checked", String(mask === pad.ActiveLayerMask));
+        var dot = b.querySelector(".pm-layer-dot");
+        if (tab.IsBase === true) {
+            if (dot) b.removeChild(dot);
+        } else {
+            if (!dot) b.insertBefore(dot = h("span", "pm-layer-dot"), b.firstChild);
+            dot.style.background = hexToCss(tab.Color);
+        }
+        b.lastChild.textContent = tab.LayerName || "";
+    }
+
     // A tab's menu (3052-3094), on every tab, Base too, each item on the
     // tab's mask (Tag, 3031): Configure and Rename, Copy, Paste and Clear,
     // then Delete. Rename opens the rename popup (PadPage.xaml.cs
@@ -2584,11 +2627,7 @@
     // popup's own window cannot pass the focus on (KeyboardNavigation.cs
     // 1012-1034).
     function renameLayer(mask) {
-        var H = sec.head, at = document.activeElement;
         sec.renameMask = mask;
-        // Where the focus goes back when the popup closes: the tab that held
-        // it, as the menu gave it back there.
-        sec.renameBack = H && at && H.layers.contains(at) ? at.getAttribute("data-mask") : null;
         run(sec.pad, "ShiftLayer_Rename_Click", { mask: mask });
     }
 
@@ -2707,21 +2746,21 @@
         run(sec.pad, "RenameLayerCancel_Click");
     }
 
-    // The box closed it: the popup fades out, and a focus it held goes
-    // back to the tab Rename came from.
+    // The box closed it: the popup fades out. A focus it holds stays in it
+    // while it fades and leaves with it, after Save as after Cancel. A
+    // Popup keeps its window until the fade ends (Popup.cs 1668-1695), and
+    // when the window goes WPF finds nothing above the box to take the
+    // focus and gives it to the main window itself (KeyboardDevice.cs
+    // 586-596 and 636-643). The window remembers the box as its focused
+    // element and lets go of it, now that the box is in no window
+    // (FrameworkElement.cs 5321-5340, FocusManager.cs 128-151), so no
+    // control holds the focus after, the tab included.
     function closeRename() {
         var r = sec.rename;
         r.closing = true;
-        var had = r.el.contains(document.activeElement);
         if (r.letGo) { r.letGo(); r.letGo = null; }
         r.src.close();
-        r.el.setAttribute("aria-hidden", "true");
-        var back = tabOf(sec.renameBack);
-        sec.renameMask = sec.renameBack = null;
-        if (had) {
-            if (back) back.focus({ preventScroll: true });
-            else r.input.blur();
-        }
+        sec.renameMask = null;
         if (r.el.classList.contains("still")) dropRename();
         else {
             r.el.classList.add("closing");
@@ -2736,6 +2775,7 @@
         if (r.timer) global.clearTimeout(r.timer);
         if (r.letGo) r.letGo();
         if (!r.closing) r.src.close();
+        if (r.el.contains(document.activeElement)) document.activeElement.blur();
         if (r.el.parentNode) r.el.parentNode.removeChild(r.el);
     }
 
@@ -4779,7 +4819,7 @@
             pad: pad || null, st: stateOf(pad), root: root, type: "", rows: [], cols: [],
             offs: [], padOffs: [], listOffs: [], headOffs: [], popOffs: [], popTimers: [], flags: {}, frame: 0,
             head: null, chips: null, list: null, menu: null, cellDown: null, keepClosed: null,
-            renameOffs: [], rename: null, renameMask: null, renameBack: null
+            renameOffs: [], rename: null, renameMask: null
         };
         sec.type = typeOf(sec.pad);
         buildHead();
