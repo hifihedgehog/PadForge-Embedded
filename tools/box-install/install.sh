@@ -185,11 +185,16 @@ fi
 echo raw_gadget > /etc/modules-load.d/padforge-embedded.conf
 install -m 0644 "$here/70-padforge-embedded.rules" /etc/udev/rules.d/70-padforge-embedded.rules
 
-# 5. Raspberry Pi: the USB-C port as a USB device port.
+# 5. Raspberry Pi: the USB-C port as a USB device port. An image builder
+# that writes config.txt after this script has run, as rpi-image-gen does
+# from its layers' fragments (boot-firmware.d/hooks/late/preimage10-configtxt),
+# carries the line in a fragment of its own (tools/box-image).
 reboot=no
 C=/boot/firmware/config.txt
-if [ -f "$C" ] && dpkg-query -W -f '${Status}\n' 'linux-image-rpi-*' 2> /dev/null | grep -q 'ok installed'; then
-    if ! grep -q '^dtoverlay=dwc2,dr_mode=peripheral' "$C"; then
+if dpkg-query -W -f '${Status}\n' 'linux-image-rpi-*' 2> /dev/null | grep -q 'ok installed'; then
+    if [ ! -f "$C" ]; then
+        say "there is no $C, so the USB-C port's mode is left to whatever writes it"
+    elif ! grep -q '^dtoverlay=dwc2,dr_mode=peripheral' "$C"; then
         cp "$C" "$C.before-padforge-embedded"
         printf '\n[all]\n# The USB-C port as a USB device port, for PadForge Embedded\ndtoverlay=dwc2,dr_mode=peripheral\n' >> "$C"
         say "set the USB-C port to device mode in $C, which takes effect after a reboot"
