@@ -8,8 +8,9 @@
 /* The header: 36 at the sides and 22 over it (2275). */
 .pad-head { flex: none; margin: 22px 36px 0; }
 
-/* Line 1 (2276-2588): what the controller is, then its state pill. */
-.pad-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+/* Line 1 (2276-2588): what the controller is, then its state pill and More,
+   in columns of *, Auto and Auto (2277-2281). */
+.pad-line { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; }
 .pad-id { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; }
 .pad-dock { display: flex; align-items: center; min-width: 0; max-width: 100%; }
 
@@ -83,6 +84,10 @@
 .state-pill.pad-power:hover { opacity: 0.85; }
 .pad-power-flame { display: flex; margin-right: 8px; }
 .pad-power-word { max-width: 204px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* More (2550-2569): 40 by 38 with no padding and no least height, 14 after
+   the power button, its dots 16.2 by 3.2 in the secondary text. */
+.ui-button.pad-more { width: 40px; height: 38px; min-height: 0; padding: 0; margin-left: 14px; }
+.pad-more-dots { display: block; width: 16.2px; height: 3.2px; fill: var(--TextFillColorSecondaryBrush); }
 
 /* Line 2 (2594-2610): "Driven by" in a box as tall as a line of pills, 12
    before the pills, which wrap beside it. The list spans the column once

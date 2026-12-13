@@ -25,21 +25,25 @@
 // then shows Mappings on its first tab, which Mappings opens through its
 // toFirstTab(pad).
 //
-// Not drawn yet: the More button and its menu (PadPage.xaml 2546-2582),
-// SteamVR's state after a VR slot's name (2425-2439), whose settings view
-// model the box does not send, and the assignment offer under Driven by
-// (2826 on).
+// Not drawn yet: SteamVR's state after a VR slot's name (2425-2439), whose
+// settings view model the box does not send, and the assignment offer
+// under Driven by (2826 on).
 (function (global) {
     "use strict";
 
     var S = global.BoxShell, UI = global.BoxUI, Icons = global.BoxIcons;
     var h = S.h;
+    var SVG_NS = "http://www.w3.org/2000/svg";
     var padforge = global.padforge = global.padforge || {};
 
     // PadForge's words (Resources/Strings/Strings.resx, line by key).
     var PW = {
         Common_Cancel: "Cancel",                                // 63
+        Common_Copy: "Copy",                                    // 71
+        Common_Paste: "Paste",                                  // 72
         Common_Enabled: "Enabled",                              // 75
+        Common_More: "More",                                    // 79
+        Main_DeleteVC: "Delete virtual controller",             // 179
         Home_Card_Power: "Turn this controller on or off",      // 339
         Home_Device_NotConnected: "Not connected",              // 343
         Home_Device_Sending: "Sending input now",               // 350
@@ -47,7 +51,14 @@
         Pad_AddDevice: "Add Device",                            // 389
         Pad_Transport_Bluetooth: "Bluetooth",                   // 390
         Pad_Battery_Low: "Low",                                 // 394
+        Pad_ClearMappings: "Clear Mappings",                    // 2088
+        Pad_ClearMappingsConfirm: "Every mapping on this layer will be cleared. Source assignments, extra sources, and combine settings reset to defaults.", // 2089
         Pad_Preset: "Preset",                                   // 2236
+        Pad_CopyTooltip: "Copy all mappings and settings to clipboard", // 2396
+        Pad_PasteTooltip: "Paste mappings and settings from clipboard", // 2397
+        Pad_CopyFrom: "Copy From" + String.fromCharCode(0x2026), // 2398
+        Pad_CopyFromTooltip: "Copy settings from another configured device", // 2399
+        Pad_ClearAll: "Clear All",                              // 2401
         Pad_Section_Sticks: "Sticks & Triggers",                // 5291
         Pad_Section_Rumble: "Rumble & Haptics",                 // 5292
         Pad_Section_Motion: "Motion & Touch",                   // 5293
@@ -366,6 +377,7 @@
 
     var els = {};
     var K = null;         // the pad kit (pages/pad-kit.js), which loads after this file
+    var moreMenu = null;  // the header More's menu while it is open
     var drawn = { pad: undefined };   // what the header shows of which slot
     var frame = 0;
 
@@ -397,7 +409,7 @@
         var head = h("div", "pad-head");
 
         // Line 1 (PadPage.xaml 2276-2588): the type tile and the title, the
-        // Preset, then the power button.
+        // Preset, then the power button and More.
         var line = h("div", "pad-line");
         var id = h("div", "pad-id");
         var dock = h("div", "pad-dock");
@@ -449,6 +461,28 @@
         });
         els.halo.appendChild(els.power);
         line.appendChild(els.halo);
+
+        // More (2546-2587): what acts on the whole controller, a Button 40
+        // by 38 and 14 after the power button, tipped More. Its dots are
+        // three of 3.2 across, 6.5 apart, in the secondary text (2567-2569).
+        // Its name, "More, Xbox #1", is set as the title is (2559-2565).
+        els.more = h("button", "ui-button pad-more");
+        els.more.type = "button";
+        els.more.title = PW.Common_More;
+        els.more.setAttribute("aria-haspopup", "menu");
+        els.more.setAttribute("aria-expanded", "false");
+        var dots = document.createElementNS(SVG_NS, "svg");
+        dots.setAttribute("class", "pad-more-dots");
+        dots.setAttribute("viewBox", "0 0 16.2 3.2");
+        dots.setAttribute("aria-hidden", "true");
+        dots.setAttribute("focusable", "false");
+        var dotsPath = document.createElementNS(SVG_NS, "path");
+        dotsPath.setAttribute("d", "M0,1.6 a1.6,1.6 0 1 0 3.2,0 a1.6,1.6 0 1 0 -3.2,0 M6.5,1.6 a1.6,1.6 0 1 0 3.2,0 a1.6,1.6 0 1 0 -3.2,0"
+            + " M13,1.6 a1.6,1.6 0 1 0 3.2,0 a1.6,1.6 0 1 0 -3.2,0");
+        dots.appendChild(dotsPath);
+        els.more.appendChild(dots);
+        els.more.addEventListener("click", openMore);
+        line.appendChild(els.more);
         head.appendChild(line);
 
         // Line 2 (PadPage.xaml 2590-2824): the devices that drive the
@@ -548,6 +582,7 @@
     // the resets are made for this one's PadViewModel.
     function newPad(pad) {
         if (drawn.src) drawn.src.close();
+        closeMore();
         drawn = { pad: pad, type: undefined, pills: [], src: null };
         els.hm.list = els.kbm.list = undefined;
         els.hm.value = els.kbm.value = undefined;
@@ -583,6 +618,10 @@
 
         els.typeName.textContent = pad && typeof pad.OutputTypeDisplayName === "string" ? pad.OutputTypeDisplayName : "";
         els.instance.textContent = pad && pad.TypeInstanceLabel != null ? " #" + pad.TypeInstanceLabel : "";
+        // "{0}, {1} #{2}" of Common_More, OutputTypeDisplayName and
+        // TypeInstanceLabel (2559-2565).
+        els.more.setAttribute("aria-label", PW.Common_More + ", " + (pad && typeof pad.OutputTypeDisplayName === "string" ? pad.OutputTypeDisplayName : "")
+            + " #" + (pad && pad.TypeInstanceLabel != null ? pad.TypeInstanceLabel : ""));
         els.buttons[0].querySelector(".section-name").textContent = sectionName(0, pad);
 
         renderPreset(pad);
@@ -850,6 +889,88 @@
         });
     }
 
+    // More's menu (2570-2586), opened under it by MoreMenu_Click
+    // (PadPage.xaml.cs 2226-2233): Copy, Paste and Copy From with their
+    // tooltips, each enabled while the box offers its command, then Clear
+    // All and Delete virtual controller in the danger ink. Paste reads this
+    // computer's clipboard where the browser lets it (pad-kit.js
+    // pasteFromComputer).
+    function offers(obj, name) { return !!obj && Array.isArray(obj.$commands) && obj.$commands.indexOf(name) >= 0; }
+
+    // The menu acts on the slot it opened for, so it goes with that slot or
+    // the page.
+    function closeMore() {
+        if (moreMenu) moreMenu.close();
+        moreMenu = null;
+    }
+
+    function openMore() {
+        K = K || global.BoxPadKit;
+        var pad = drawn.pad;
+        if (!pad || !K) return;
+        moreMenu = K.contextMenu(els.more, [
+            {
+                words: PW.Common_Copy, tip: PW.Pad_CopyTooltip,
+                enabled: offers(pad, "CopySettingsCommand"),
+                run: function () { S.invoke(pad, "CopySettingsCommand"); }
+            },
+            {
+                words: PW.Common_Paste, tip: PW.Pad_PasteTooltip,
+                enabled: offers(pad, "PasteSettingsCommand"),
+                run: function () { K.pasteFromComputer(pad, "PasteSettingsText", "PasteSettingsCommand"); }
+            },
+            {
+                words: PW.Pad_CopyFrom, tip: PW.Pad_CopyFromTooltip,
+                enabled: offers(pad, "CopyFromCommand"),
+                run: function () { S.invoke(pad, "CopyFromCommand"); }
+            },
+            K.MENU_SEPARATOR,
+            {
+                words: PW.Pad_ClearAll, tip: PW.Pad_ClearMappings, danger: true,
+                enabled: offers(pad, "ClearMappingsCommand"),
+                run: function () { askToClearAll(pad); }
+            },
+            {
+                // DeleteController_Click raises DeleteRequested with the
+                // slot's index (PadPage.xaml.cs 2608-2612), and MainWindow
+                // runs DeleteSlotDeferred on it (MainWindow.xaml.cs 2478),
+                // which leaves this page for Home (4965-4967), as the
+                // sidebar's delete does (shell.js).
+                words: PW.Main_DeleteVC, danger: true,
+                enabled: offers(S.root(), "DeleteSlotDeferred"),
+                run: function () {
+                    if (S.invoke(S.root(), "DeleteSlotDeferred", { PadIndex: pad.PadIndex })) S.expectMove(false);
+                }
+            }
+        ]);
+    }
+
+    // ClearAllMappings_Click (PadPage.xaml.cs 4402-4423): ConfirmDialog
+    // (Views/ConfirmDialog.xaml 9-29) asks with Clear Mappings as its title,
+    // what goes as its line and Clear All on its button, Cancel first with
+    // the focus, and a yes runs ClearMappingsCommand. The handler's Base
+    // layer step for a Bliss-Box port's owed mapping (4416-4421) has no call
+    // on the box.
+    function askToClearAll(pad) {
+        var asked = UI.ContentDialog.show({
+            title: PW.Pad_ClearMappings,
+            content: PW.Pad_ClearMappingsConfirm,
+            primaryButtonText: PW.Pad_ClearAll,
+            primaryAppearance: "ember-destructive",
+            closeButtonText: PW.Common_Cancel
+        });
+        var smokes = document.querySelectorAll(".ui-dialog-smoke");
+        var foot = smokes.length ? smokes[smokes.length - 1].querySelector(".ui-dialog-foot") : null;
+        if (foot && foot.children.length > 1) {
+            var cancel = foot.lastElementChild;
+            foot.insertBefore(cancel, foot.firstElementChild);
+            cancel.focus();
+        }
+        asked.then(function (result) {
+            if (result === "primary" && S.padOf(pad.PadIndex) === pad) S.invoke(pad, "ClearMappingsCommand");
+        });
+    }
+
     // TakeFocus (PadPage.xaml.cs 2578-2589): the page's first control that
     // can take the focus.
     function focusFirst(page) {
@@ -879,6 +1000,8 @@
         },
         hide: function () {
             visible = false;
+            closeMore();
+            if (K) K.dropMenuPress();
             unmountShown();
             if (host) host.textContent = "";
         },

@@ -820,12 +820,14 @@
     // (4965-4967). For 10 s after such a call, the page follows the box's
     // next SelectedNavTag that is no echo of its own. Any other change came
     // from another page on the same box and is left alone: PadForge has one
-    // window, and each page keeps its own.
+    // window, and each page keeps its own. A page that makes either call
+    // says so through Shell.expectMove.
     var moving = null;
     function expectMove(focus) {
         if (moving) clearTimeout(moving.timer);
         moving = { focus: !!focus, timer: setTimeout(function () { moving = null; }, 10000) };
     }
+    Shell.expectMove = expectMove;
     function followTag(tag) {
         var now = Date.now();
         sentTags = sentTags.filter(function (s) { return now - s.at < 5000; });

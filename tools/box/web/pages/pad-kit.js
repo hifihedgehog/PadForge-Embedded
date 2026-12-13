@@ -405,6 +405,171 @@
         }, fromBox);
     }
 
+    // UiContextMenu
+    // A More opens its ContextMenu under itself (MoreMenu_Click,
+    // PadPage.xaml.cs 2226-2233): Placement Bottom puts the popup's top
+    // left at the button's bottom left, above the button where the screen
+    // has no room under it, and moves it left where it would pass the
+    // screen's right edge (Popup's placement). The popup is the menu with
+    // 30 around it (EffectThicknessDecorator.cs), so the menu stands 30
+    // right of and under that corner. Here the page's viewport is the
+    // screen.
+    //
+    // As WPF's menu does: the focus goes to the menu itself with no item
+    // current (ContextMenu.cs 510-530 and 592-622).
+    // Down then goes to the first item and Up to the last
+    // (ContextMenu.cs 407-440), and Tab and the arrows go round its
+    // enabled items (ContextMenu.xaml 41-43). Enter runs the current item
+    // (MenuItem.cs 1915-1921). Space, Home and End do nothing. The pointer
+    // over an enabled item makes it current, and leaving it lets it go.
+    // Escape closes the menu (MenuBase.cs 438-455). A press of the left or
+    // right button outside it closes it and goes no further, since the
+    // menu holds the mouse (MenuBase.cs 151-181), and so the wheel scrolls
+    // nothing under it while it is open. Closed, the focus goes back to
+    // where it was.
+
+    var SEPARATOR = {};
+    var openMenu = null;   // { close } of the menu that is open
+    var swallow = null;    // the rest of the press that closed one
+
+    function endSwallow() {
+        if (!swallow) return;
+        var s = swallow;
+        swallow = null;
+        s.types.forEach(function (type) { global.removeEventListener(type, s.eat, true); });
+        global.removeEventListener("pointerdown", s.next, true);
+        global.removeEventListener("keydown", s.next, true);
+    }
+
+    // The release, click and context menu of the press that closed a menu
+    // reach nothing, as the menu's capture took them. They end with the
+    // left button's click or the right button's context menu, with the
+    // next press or key, or when the page part that opened it goes
+    // (dropMenuPress).
+    function swallowRest(button) {
+        endSwallow();
+        var last = button === 2 ? "contextmenu" : "click";
+        var s = swallow = {
+            types: ["pointerup", "mouseup", "click", "auxclick", "contextmenu"],
+            eat: function (e) {
+                e.stopPropagation();
+                e.preventDefault();
+                if (e.type === last && swallow === s) endSwallow();
+            },
+            next: function () { if (swallow === s) endSwallow(); }
+        };
+        s.types.forEach(function (type) { global.addEventListener(type, s.eat, true); });
+        global.addEventListener("pointerdown", s.next, true);
+        global.addEventListener("keydown", s.next, true);
+    }
+
+    function contextMenu(button, items) {
+        if (openMenu) openMenu.close();
+        var ms = new Source(), before = document.activeElement;
+        var popup = h("div", "kit-menu-popup");
+        var menu = el("div", "kit-menu", null, popup);
+        menu.setAttribute("role", "menu");
+        menu.tabIndex = -1;
+        var entries = [], current = null;
+        items.forEach(function (it) {
+            if (it === SEPARATOR) {
+                el("div", "kit-menu-separator", null, menu).setAttribute("role", "separator");
+                return;
+            }
+            if (it.hidden) return;
+            var node = el("div", "kit-menu-item" + (it.danger ? " danger" : ""), null, menu);
+            node.setAttribute("role", "menuitem");
+            node.tabIndex = -1;
+            el("span", null, it.words, node);
+            if (it.tip) node.title = it.tip;
+            if (!it.enabled) node.setAttribute("aria-disabled", "true");
+            entries.push({ node: node, it: it });
+        });
+        document.body.appendChild(popup);
+
+        var r = button.getBoundingClientRect();
+        var vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+        var x = r.left, y = r.bottom;
+        if (y + popup.offsetHeight > vh) y = Math.max(0, r.top - popup.offsetHeight);
+        if (x + popup.offsetWidth > vw) x = Math.max(0, vw - popup.offsetWidth);
+        popup.style.left = x + "px";
+        popup.style.top = y + "px";
+        if (animationsOn()) menu.classList.add("opening");
+
+        function enabled() { return entries.filter(function (e) { return e.it.enabled; }); }
+
+        function setCurrent(e) {
+            if (current) current.node.classList.remove("current");
+            current = e;
+            if (e) {
+                e.node.classList.add("current");
+                e.node.focus({ preventScroll: true });
+            } else {
+                menu.focus({ preventScroll: true });
+            }
+        }
+
+        function step(by) {
+            var list = enabled();
+            if (!list.length) return;
+            var i = current ? list.indexOf(current) : -1;
+            if (i < 0) setCurrent(by > 0 ? list[0] : list[list.length - 1]);
+            else setCurrent(list[(i + by + list.length) % list.length]);
+        }
+
+        function run(e) {
+            close();
+            e.it.run();
+        }
+
+        function close() {
+            if (openMenu !== api) return;
+            openMenu = null;
+            var had = popup.contains(document.activeElement);
+            ms.close();
+            popup.remove();
+            button.setAttribute("aria-expanded", "false");
+            if (had && before && before.isConnected && typeof before.focus === "function") before.focus({ preventScroll: true });
+        }
+
+        ms.listen(menu, "keydown", function (e) {
+            switch (e.key) {
+                case "ArrowDown": step(1); break;
+                case "ArrowUp": step(-1); break;
+                case "Tab": step(e.shiftKey ? -1 : 1); break;
+                case "Enter": if (current) run(current); break;
+                case "Escape": close(); break;
+                case " ": case "Home": case "End": case "ArrowLeft": case "ArrowRight": case "PageUp": case "PageDown": break;
+                default: return;
+            }
+            e.preventDefault();
+            e.stopPropagation();
+        });
+        entries.forEach(function (e) {
+            ms.listen(e.node, "mouseenter", function () { if (e.it.enabled) setCurrent(e); });
+            ms.listen(e.node, "mouseleave", function () { if (current === e) setCurrent(null); });
+            ms.listen(e.node, "mousedown", function (ev) { ev.preventDefault(); });
+            ms.listen(e.node, "click", function () { if (e.it.enabled) run(e); });
+        });
+        ms.listen(global, "pointerdown", function (e) {
+            if (menu.contains(e.target)) return;
+            e.stopPropagation();
+            e.preventDefault();
+            if (e.button !== 0 && e.button !== 2) return;
+            close();
+            swallowRest(e.button);
+        }, true);
+        ms.listen(global, "wheel", function (e) {
+            if (!menu.contains(e.target)) e.preventDefault();
+        }, { capture: true, passive: false });
+
+        var api = { close: close };
+        openMenu = api;
+        button.setAttribute("aria-expanded", "true");
+        menu.focus({ preventScroll: true });
+        return api;
+    }
+
     // The reset buttons are the shared ones (controls/controls.js,
     // web/README.md "Reset buttons"), which draw the glyph and name the
     // button for a screen reader once BoxUI.upgrade reaches them.
@@ -1110,6 +1275,9 @@
         rowLabel: rowLabel, unit: unit, description: description, stack: stack, chipSteel: chipSteel,
         // Buttons
         commandButton: commandButton, pasteFromComputer: pasteFromComputer, resetButton: resetButton, settingReset: settingReset,
+        // Menus
+        contextMenu: contextMenu, MENU_SEPARATOR: SEPARATOR,
+        closeContextMenu: function () { if (openMenu) openMenu.close(); }, dropMenuPress: endSwallow,
         resetAllButton: resetAllButton,
         // Values typed, slid, switched and picked
         valueEdit: valueEdit, textEdit: textEdit, editCombo: editCombo, keyboardRing: keyboardRing,
