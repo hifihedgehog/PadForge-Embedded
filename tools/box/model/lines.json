@@ -2177,7 +2177,10 @@
       },
       {
         "first": 3291,
-        "last": 3301
+        "last": 3297
+      },
+      {
+        "text": "        // 3298-3301 read Extras' Shift Layer Flyout switch. The box shows no\n        // flyout: PadForge draws it on the PC's screen,\n        // and the page leaves out what cannot apply on a box.\n        // The window opens as PadForge\n        // opens it with the flyout off, and its save keeps each layer's\n        // flyout choice (ShiftActivatorDialog.xaml.cs 214-222).\n        private static bool LayerFlyoutIsOn() => false;"
       },
       {
         "first": 3320,
@@ -2247,10 +2250,24 @@
         "last": 3646
       },
       {
-        "text": "\n        /// <summary>ShiftLayer_Rename_Click (3648-3688) for the layer of the\n        /// tab's mask (3660). The popup's state is the pad's\n        /// RenameLayerPopup (Layers.cs), which the page's popup shows. The\n        /// page places the popup at the tab and focuses its box (3675-3687),\n        /// and Base's Rename opens the Configure window, which is the\n        /// page's (3654-3658).</summary>\n        internal void ShiftLayer_Rename_Click(string mask)\n        {\n            if (string.Equals(mask, \"Base\", StringComparison.Ordinal))\n                return;"
+        "text": "\n        /// <summary>ShiftLayer_Rename_Click (3648-3688) for the layer of the\n        /// tab's mask (3660). On Base it runs Configure for Base\n        /// (3654-3658). The popup's state is the pad's RenameLayerPopup\n        /// (Layers.cs), which the page's popup shows. The page places the\n        /// popup at the tab and focuses its box (3675-3687).</summary>\n        internal void ShiftLayer_Rename_Click(string mask)\n        {"
       },
       {
-        "first": 3659,
+        "first": 3650,
+        "last": 3653
+      },
+      {
+        "text": "            // 3654: the tab's mask, which the page sends.\n            if (string.Equals(mask, \"Base\", StringComparison.Ordinal))"
+      },
+      {
+        "first": 3655,
+        "last": 3655
+      },
+      {
+        "text": "                ShiftLayer_Configure_Click(mask);"
+      },
+      {
+        "first": 3657,
         "last": 3659
       },
       {
@@ -2410,6 +2427,7 @@
       "3291": "}",
       "3292": "",
       "3293": "/// <summary>Whether the Shift Layer Flyout is on under Extras,",
+      "3297": "reachable (design time, a detached host).</summary>",
       "3298": "private static bool LayerFlyoutIsOn()",
       "3301": "&& mainVm.Dashboard.EnableShiftLayerFlyout;",
       "3324": "private static System.Collections.Generic.List<Engine.Data.MappingRow> _shiftLayerClipboard;",
@@ -2466,8 +2484,12 @@
       "3635": "}",
       "3646": "private string _renameTargetMask;",
       "3648": "private void ShiftLayer_Rename_Click(object sender, RoutedEventArgs e)",
+      "3650": "// The Base tab's Rename edits the base APPEARANCE (name,",
       "3654": "if (string.Equals(TagToLayerMask(sender), \"Base\", StringComparison.Ordinal))",
+      "3655": "{",
       "3656": "ShiftLayer_Configure_Click(sender, e);",
+      "3657": "return;",
+      "3658": "}",
       "3659": "if (_currentPadVm == null) return;",
       "3660": "string mask = TagToLayerMask(sender);",
       "3661": "if (string.IsNullOrEmpty(mask)) return;",
