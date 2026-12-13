@@ -136,7 +136,7 @@
         // Not Now (2860-2864) on slot 3.
         await makeSlot(2, "slot 3");
         var three = await shown(2, "slot 3");
-        out.notes.push("slot 3's offer names " + (three.guid === two.guid ? "the same device" : "another device") + " as slot 2's did");
+        out.notes.push("slot 3's offer showed at " + seconds() + " and names " + (three.guid === two.guid ? "the same device" : "another device") + " as slot 2's did");
 
         // The pad unplugged and plugged in again by hand while slot 3's page
         // is open: the band goes when the box retires the offer and comes
@@ -174,9 +174,10 @@
         if (carries(f3, again, three.guid)) throw new Error("Not Now put the device on slot 3");
         out.records.push({ line: 2860, check: "Not Now invokes DismissAssignOfferCommand on the open empty slot: the box clears the offer and does not offer that device there again after the page leaves and returns, read on a fresh connection" });
 
-        out.records.push({ line: 2832, check: "The band shows while the box holds an offer for the open slot and hides when the box clears it, read on a fresh connection"
-            + (replugged ? ", also when the box retires the offer as the pad is unplugged and raises it again as the pad returns" : "") });
-        out.records.push({ line: 2852, check: "The band's words are the box's AssignOfferText, read on a fresh connection" });
+        // The band (2832) and its words (2852) are no units of the page-gaps
+        // list, so what the run saw of them goes in the notes.
+        out.notes.push("the band showed with the box's AssignOfferText at each of " + (replugged ? 3 : 2)
+            + " offers and hid at each of " + (replugged ? 3 : 2) + " clears, read on a fresh connection");
         out.ok = true;
     } catch (e) {
         out.error = String(e && e.message || e);
