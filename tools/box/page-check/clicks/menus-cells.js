@@ -287,7 +287,7 @@
         out.records.push({ line: 17028, check: "Reset Cell on the open cell puts Label \"Run\" back to " + text(labelWas) + ", read on a fresh connection" });
         var icon = fields().querySelector(".menus-cell-none");
         out.notes.push("the open cell's Icon row shows " + (shown(icon) ? "No Icon" : "an icon") + " while HasIcon is " + text(M.byId(cell).HasIcon));
-        out.skipped.push({ line: 16983, why: "the cell carries no icon, and the page has no icon picker to give it one" });
+        out.skipped.push({ line: 16983, why: "the cell carries no icon here. clicks/menus-icon.js gives one through the icon picker and records the reset" });
 
         // Add Cell (17072) and the count's reset (17083). The box makes the
         // cells anew and opens the new last one (MenuEditorItem.cs

@@ -220,7 +220,7 @@ def main():
     if record:
         runs = json.load(open(RUNS, encoding="utf-8"))
         today = datetime.date.today().isoformat()
-        new = [{"file": res["file"], "line": rec["line"], "box": box, "date": today, "web": commit, "check": rec["check"]}
+        new = [{"file": rec.get("file") or res["file"], "line": rec["line"], "box": box, "date": today, "web": commit, "check": rec["check"]}
                for rec in res.get("records") or []]
         lines_new = {(n["file"], n["line"]) for n in new}
         runs = [r for r in runs if (r["file"], r["line"]) not in lines_new] + new
