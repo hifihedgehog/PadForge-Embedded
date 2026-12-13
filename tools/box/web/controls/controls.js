@@ -583,7 +583,8 @@
     // ItemsControl.cs 1098-1115): typed characters search nothing.
     // data-tip is the ComboBox's own ToolTip, which the closed ComboBox
     // shows in place of the picked item's words. data-size-to-items is
-    // ComboBoxWidthBehavior.SizeToItems (below). data-max-drop-height is
+    // ComboBoxWidthBehavior.SizeToItems (below), and data-width-group its
+    // WidthGroup (widthGroup). data-max-drop-height is
     // the markup's MaxDropDownHeight (open). When its list opens, the
     // select says "dropdownopened", as the ComboBox raises DropDownOpened
     // (wpf ComboBox.cs 204-264), and a list that is open when the page
@@ -611,6 +612,27 @@
     // 121-129) and no click, and shows the arrow. WPF-UI draws it in
     // ComboBoxForegroundDisabled (wpfui 4.3.0 ComboBox.xaml 139-141).
     var openCombo = null;
+
+    // ComboBoxWidthBehavior.WidthGroup (Common/ComboBoxWidthBehavior.cs
+    // 35-37 and 223-246): each member of a group sized to its items keeps
+    // its own measure, and every member on the page, hidden ones included,
+    // since ReapplyGroup tests IsLoaded and not visibility, takes the
+    // group's widest measure, no wider than its own MaxWidth. A member not
+    // measured yet counts once it is.
+    function widthGroup(name) {
+        var boxes = [], most = 0;
+        var selects = document.querySelectorAll("select[data-width-group][data-size-to-items]");
+        for (var i = 0; i < selects.length; i++) {
+            var b = selects[i].getAttribute("data-width-group") === name && selects[i].boxCombo ? selects[i].boxCombo.box : null;
+            if (!b || !b.isConnected || !(b.boxMeasured > 0)) continue;
+            boxes.push(b);
+            if (b.boxMeasured > most) most = b.boxMeasured;
+        }
+        boxes.forEach(function (b) {
+            var max = parseFloat(getComputedStyle(b).maxWidth);
+            b.style.width = (isFinite(max) ? Math.min(most, max) : most) + "px";
+        });
+    }
 
     // While a ComboBox's list is open, the ComboBox holds the mouse (wpf
     // ComboBox.cs 218-220), so every wheel comes to it, and it takes each
@@ -725,7 +747,10 @@
             if (isFinite(min) && w < min) w = min;
             if (w > 420) w = 420;
             if (isFinite(max) && w > max) w = max;
-            box.style.width = w + "px";
+            box.boxMeasured = w;
+            var group = select.getAttribute("data-width-group");
+            if (group) widthGroup(group);
+            else box.style.width = w + "px";
         }
         if (select.hasAttribute("data-size-to-items")) {
             requestAnimationFrame(sizeToItems);
@@ -863,6 +888,9 @@
                     if (o.textContent) item.setAttribute("aria-label", o.textContent);
                     for (var c = 0; c < o.classList.length; c++) item.classList.add(o.classList[c]);
                 }
+                // An ItemContainerStyle's ToolTip (PadPage.xaml 16618-16622):
+                // the option's title is its item's.
+                if (o.title) item.title = o.title;
                 item.setAttribute("role", "option");
                 item.dataset.index = i;
                 if (i === select.selectedIndex) {

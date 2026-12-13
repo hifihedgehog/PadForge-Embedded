@@ -10,9 +10,12 @@
 // pages/pad-macro-actions.js, which the editor mounts where PadForge
 // puts it.
 //
-// Not here yet: the editor's When block (13695-14242) and its More fold
-// (16204-16361). Left out by order: the menus' part (13549-13591 and the
-// menus' editor).
+// The macro editor's When block (13695-14242) and More fold
+// (16204-16361) are whenBlock and moreFold. The menus' part ports its
+// list (13549-13591) and the menu editor's head and Opens block
+// (16456-16887). Not here yet: the menu editor's Cells and More blocks
+// (16888-17437, less the Keyboard block, 17088-17150, which the
+// box leaves out).
 //
 // Copy, Paste and Copy From are the list's More (13500-13516), and Copy is
 // in the head's More too (13656). The box runs MainWindow's handlers for
@@ -45,12 +48,18 @@
         Macro_EmptyHint: "Pick a macro in the list, or press + beside Macros to make one.", // 429
         Pad_Macros: "Macros", // 1899
         Pad_ResetSection_Format: "Reset {0}", // 2087
+        Menu_Reset_Style: "Reset Style", // 2344
+        Menu_Reset_CustomX: "Reset Custom X", // 2347
+        Menu_Reset_CustomY: "Reset Custom Y", // 2348
+        Menu_Reset_HostHalf: "Reset Pad Half", // 2350
         Common_Reset_DeadZone: "Reset Deadzone", // 2356
         Macro_Reset_HoldTime: "Reset Hold Time", // 2357
         Macro_Reset_PressWindow: "Reset Press Window", // 2358
         Macro_Reset_Interval: "Reset Interval", // 2359
+        Pad_Reset_AxisToButtonDeadZone: "Reset Axis-to-Button Deadzone", // 2365
         Pad_CopyFrom: "Copy From" + String.fromCharCode(0x2026), // 2398
         Pad_CopyFromTooltip: "Copy settings from another configured device", // 2399
+        Pad_HeaderDeadZone: "Axis-to-Button Deadzone", // 2418
         Pad_Invert: "Invert", // 2419
         Pad_Half: "Half", // 2420
         Pad_Formula_Insert: "Insert", // 2474
@@ -191,13 +200,42 @@
         Menu_NewMenu: "New Menu", // 5204
         Menu_Name: "Menu Name", // 5206
         Menu_Enabled: "Enabled", // 5207
+        Menu_Opens_Header: "Opens", // 5208
+        Menu_Style: "Style", // 5209
+        Menu_HostHalf: "Pad Half", // 5216
         Menu_RemoveLastCell: "Remove Last Cell", // 5233
+        Menu_Style_Tip: "Radial Ring picks a cell by direction, like a weapon wheel. Touch Grid picks a cell by position: where the finger sits on the pad, or where the stick points. Hotbar shows a row of cells, steps along it and fires the selected cell, each with its own control.", // 5242
+        Menu_HostHalf_Tip: "Limit this menu to one half of the trackpad, so two menus can share the pad.", // 5244
+        Menu_CustomX: "Steer X", // 5262
+        Menu_CustomY: "Steer Y", // 5263
+        Menu_CustomAxis_Tip: "Record any two axes to steer the menu, each pushed past the Engage Deadzone. While Opens With is empty, that push opens the menu too. This is how joysticks, wheels, and other non-gamepad devices host menus.", // 5264
         Pad_Section_Macros: "Macros & Menus", // 5295
         ResetLabel_OutputChannel: "Output Channel", // 5798
         Macro_GameTelemetry: "Game Telemetry", // 6339
         Macro_ScriptValue: "Script Value", // 6340
         Macro_DeviceConnection: "Device Connection", // 6341
-        Macro_UntilNextPress: "Until Next Press" // 6592
+        Macro_UntilNextPress: "Until Next Press", // 6592
+        Menu_Hotbar_Show: "Show or Hide", // 6733
+        Menu_Hotbar_Show_Tip: "Shows the bar, and hides it on the next press. A bar hidden this way opens on its middle cell next time.", // 6734
+        Menu_Hotbar_Previous: "Previous", // 6735
+        Menu_Hotbar_Previous_Tip: "Selects the cell to the left, skipping cells with nothing set.", // 6736
+        Menu_Hotbar_Next: "Next", // 6737
+        Menu_Hotbar_Next_Tip: "Selects the cell to the right, skipping cells with nothing set.", // 6738
+        Menu_Hotbar_Fire: "Fire", // 6739
+        Menu_Hotbar_Fire_Tip: "Fires the selected cell, as Fire Mode says.", // 6740
+        Menu_Hotbar_Caption: "Show or Hide brings up a row of cells, Previous and Next step along it, and Fire fires the selected cell. A control left empty takes the Opens With direction: down, left, right or up.", // 6741
+        Menu_Hotbar_Wrap: "Wrap Around", // 6742
+        Menu_Hotbar_Wrap_Tip: "Stepping past the last cell goes to the first, and back. Off, the selection stops at either end.", // 6743
+        Menu_Hotbar_DismissOnFire: "Hide After Firing", // 6744
+        Menu_Hotbar_DismissOnFire_Tip: "Fire hides the bar. Off, the bar stays up and the same cell can fire again.", // 6745
+        Menu_Hotbar_Recenter: "Re-Center Each Time", // 6746
+        Menu_Hotbar_Recenter_Tip: "While the bar is hidden, the selection goes back to the middle cell. Off, a bar that Fire hid opens on the cell it fired.", // 6747
+        Menu_Reset_HotbarControl: "Reset Control", // 6748
+        Menu_Style_Caption: "Radial Ring, Touch Grid and Hotbar fire their cells’ actions. Keyboard types the keys of the Windows layout in use.", // 6753
+        Menu_Keyboard_OpensWith: "Opens With", // 6760
+        Menu_Reset_OpensWith: "Reset Opens With", // 6762
+        Menu_Keyboard_OpenPress: "Opens On", // 6824
+        Menu_Reset_OpenPress: "Reset Opens On" // 6826
     };
 
     // The markup's Paths: New Macro's plus (13496), the pencil (13689) and
@@ -727,9 +765,10 @@
         var menus = editorPart(src, pad, card, {
             shown: function (p) { return p.MacrosPartIndex === 1; }, hint: SW.Menu_EmptyHint,
             has: "HasSelectedMenu", selected: "SelectedMenu",
-            // MenuEditorHost (16456-16507 so far): the head.
+            // MenuEditorHost (16456-16887 so far): the head and Opens.
             build: function (es, menu, host) {
                 host.appendChild(menuHead(es, pad, menu));
+                host.appendChild(menuOpens(es, menu));
                 if (UI && UI.upgrade) UI.upgrade(host);
                 return null;
             }
@@ -1121,6 +1160,325 @@
         line.appendChild(sw);
         line.appendChild(settingResetPart(src, obj, member, words));
         return sw;
+    }
+
+    // The menu editor's Opens block
+
+    function textOf(v) { return v == null ? "" : String(v); }
+
+    // A ToolTip that stacks TextBlocks (16523-16529, 16654-16661,
+    // 16737-16743): its parts that hold words, a blank line between two.
+    function paragraphs(parts) {
+        return parts.filter(function (p) { return p; }).join("\n\n");
+    }
+
+    // A ComboBox's own ToolTip bound to a member of the box's, which the
+    // closed box shows (controls.js, data-tip).
+    function boxTipFrom(src, obj, member, select) {
+        function sync() {
+            var t = textOf(obj[member]);
+            if (t) select.setAttribute("data-tip", t);
+            else select.removeAttribute("data-tip");
+            if (UI && UI.refresh) UI.refresh(select);
+        }
+        sync();
+        src.watch(obj, member, sync);
+    }
+
+    // A ComboBox that sets a menu's setting (16532-16537, 16612-16623,
+    // 16664-16669, 16878-16883): 260 wide at the least and sized to its
+    // widest item, in the width group MenuSettingCombos
+    // (ComboBoxWidthBehavior.SizeToItems and WidthGroup), each item
+    // showing its Label and the pick writing its Value. o adds to or
+    // overrides those (pad-macro-actions.js, picker).
+    function settingPicker(src, menu, prop, list, o) {
+        var p = {
+            items: function () { return menu[list]; }, display: "Label", value: "Value",
+            minWidth: 260, sizeToItems: true, watch: [menu, list]
+        };
+        Object.keys(o).forEach(function (k) { p[k] = o[k]; });
+        var select = global.BoxMacroActions.picker(src, menu, prop, p);
+        select.setAttribute("data-width-group", "MenuSettingCombos");
+        return select;
+    }
+
+    // An input's ComboBox (16575-16583 and those like it): 36 tall and
+    // 260 wide at the least, its items grouped by DeviceLabel under
+    // InputGroupHead (812-818), each showing its DisplayName, the pick
+    // writing value of it. The box sends the view as a list of items in
+    // its order, with no ids.
+    function inputPicker(src, obj, list, prop, value, o) {
+        var p = {
+            items: function () { return obj[list]; }, display: "DisplayName", value: value, group: "DeviceLabel",
+            minWidth: 260, minHeight: 36, watch: [obj, list]
+        };
+        Object.keys(o).forEach(function (k) { p[k] = o[k]; });
+        return global.BoxMacroActions.picker(src, obj, prop, p);
+    }
+
+    // An input's row (16569-16604 and those like it): a FlexLinePanel 4
+    // over and under, its label at the top with 8 over it, a vertical
+    // StackPanel of the picker's line and what stands under it, and the
+    // reset at the top with 2 over it.
+    function inputRow(parent, label, parts, reset) {
+        var line = rowLine(parent);
+        line.classList.add("menus-input-line");
+        label.classList.add("menus-label-top");
+        line.appendChild(label);
+        var stack = el("div", "menus-input-stack", null, line);
+        parts.forEach(function (p) { stack.appendChild(p); });
+        reset.classList.add("menus-reset-top");
+        line.appendChild(reset);
+        return line;
+    }
+
+    // The picker's line (16573-16580): a horizontal StackPanel of the
+    // picker and its Record, which waits (see menuOpens).
+    function pickLine(select) {
+        var line = h("div", "menus-input-pick");
+        line.appendChild(select);
+        return line;
+    }
+
+    // The line under a picker (16586-16598, 16694-16698): 12, 1 under it
+    // and 4 in, cut short with an ellipsis, in the secondary text, and in
+    // EmberTextBrush while the opener's row records (recorder).
+    function underLine(src, obj, member, recorder) {
+        var line = h("div", "menus-input-under");
+        function words() { line.textContent = textOf(obj[member]); }
+        words();
+        src.watch(obj, member, words);
+        if (recorder) {
+            var ink = function () { line.classList.toggle("recording", recorder.IsRecording === true); };
+            ink();
+            src.watch(recorder, "IsRecording", ink);
+        }
+        return line;
+    }
+
+    // KeyboardThresholdTemplate (16369-16387): where an analog input
+    // presses, shown while ShowsThreshold holds, 4 in and 4 under what is
+    // over it. Axis-to-Button Deadzone in the secondary text at 12, 8
+    // before the DzSlider (51-58), 120 wide from 1 to 99 in whole steps,
+    // its DzValueEdit (App.xaml 1393) and "%" (DzPercent, 1438-1442), and
+    // its reset. ThresholdName names the slider and the box for a screen
+    // reader.
+    function threshold(src, row) {
+        var part = h("div", "menus-threshold");
+        showWhile(src, row, "ShowsThreshold", part);
+        el("span", "menus-threshold-label", SW.Pad_HeaderDeadZone, part);
+        var slider = part.appendChild(K.uiSlider(src, row, "ThresholdPercent", {
+            min: 1, max: 99, tick: 1, snap: true, int: true, cls: "dz-slider menus-threshold-slider"
+        }));
+        var edit = part.appendChild(K.valueEdit(src, row, "ThresholdPercent", { int: true, box: "dz-value-edit" }));
+        var pct = K.unit("%");
+        pct.classList.add("macros-dzpercent");
+        part.appendChild(pct);
+        part.appendChild(K.resetButton(src, row, "ResetThresholdCommand", SW.Pad_Reset_AxisToButtonDeadZone));
+        function name() {
+            var n = textOf(row.ThresholdName);
+            [slider, edit].forEach(function (x) {
+                if (n) x.setAttribute("aria-label", n);
+                else x.removeAttribute("aria-label");
+            });
+        }
+        name();
+        src.watch(row, "ThresholdName", name);
+        return part;
+    }
+
+    // What binds OpenRow, the menu's opener (16569 and 16747): built on
+    // the row the box sends, and again if another comes. MenuEditorItem
+    // keeps one row for the menu (MenuEditorItem.Keyboard.cs 443).
+    function openRowPart(es, menu, host, build) {
+        var rs = null, drawn;
+        function draw() {
+            var row = menu.OpenRow && typeof menu.OpenRow === "object" ? menu.OpenRow : null;
+            if (rs && same(row, drawn)) return;
+            closeLists(host);
+            if (rs) rs.close();
+            rs = new Source();
+            drawn = row;
+            host.textContent = "";
+            if (row) build(rs, row);
+            if (host.isConnected && UI && UI.upgrade) UI.upgrade(host);
+        }
+        draw();
+        es.watch(menu, "OpenRow", function () { es.frame(draw); });
+        es.offs.push(function () { if (rs) rs.close(); });
+    }
+
+    // A row of an input the menu records by its descriptor (16677-16726
+    // and 16778-16855), shown while shownBy holds: its label and picker
+    // tipped tip, the picker over key + ChoicesView writing key +
+    // Selected by Descriptor, key + Subtitle under it, and its reset,
+    // "Reset" + key + "Command".
+    function targetRow(es, menu, parent, shownBy, key, words, tip, resetTip) {
+        var select = inputPicker(es, menu, key + "ChoicesView", key + "Selected", "Descriptor", { boxTip: tip, label: words });
+        var line = inputRow(parent, rowLabel(words, tip), [pickLine(select), underLine(es, menu, key + "Subtitle")],
+            commandResetPart(es, menu, "Reset" + key + "Command", resetTip));
+        showWhile(es, menu, shownBy, line);
+    }
+
+    // MenuOpensBlock (16511-16887): an EditorBlock headed Opens, its rows
+    // in the markup's order. Left out on the box,
+    // since the on-screen keyboard is a window on the
+    // PC's screen: the Keyboard style,
+    // and the rows only it shows, Keyboard Layout with its reset and its
+    // description (16540-16559) and Open for Text Boxes with its reset
+    // (16636-16642). The Record beside each input's picker (16584, 16670,
+    // 16691, 16716, 16757, 16793, 16819 and 16845) waits until the box
+    // answers MenuKeyboardRecordCommand, MenuHostRecordCommand and
+    // MenuRecordTargetCommand.
+    function menuOpens(es, menu) {
+        var block = h("div", "macros-block menus-opens");
+        el("div", "macros-block-head", SW.Menu_Opens_Header, block);
+
+        // Style (16521-16539): its label tipped Menu_Style_Tip over
+        // Menu_Style_Caption, less the caption's sentence on the Keyboard
+        // style (pad-macro-actions.js, RULED_OUT), and its picker over
+        // KindOptions writing KindIndex, less the Keyboard style, Value 2
+        // (MenuKind.Keyboard, MenuDefinitionEntry.cs 11-16).
+        var style = rowLine(block);
+        style.appendChild(rowLabel(SW.Menu_Style,
+            paragraphs([SW.Menu_Style_Tip, global.BoxMacroActions.lessRuled(SW.Menu_Style_Caption)])));
+        style.appendChild(settingPicker(es, menu, "KindIndex", "KindOptions", {
+            boxTip: SW.Menu_Style_Tip, label: SW.Menu_Style,
+            leftOut: function (it) { return it.Value === 2; }
+        }));
+        style.appendChild(commandResetPart(es, menu, "ResetStyleCommand", SW.Menu_Reset_Style));
+
+        // Opens With (16568-16604), shown while ShowsOpensWithRow holds:
+        // the opener's row, its label and picker tipped OpenerTip, the
+        // picker over ChoicesView writing SelectedKey by Key, the row's
+        // Subtitle under it and its press point, and its reset,
+        // ResetInputCommand.
+        var opensWith = el("div", null, null, block);
+        showWhile(es, menu, "ShowsOpensWithRow", opensWith);
+        openRowPart(es, menu, opensWith, function (rs, row) {
+            var label = rowLabel(SW.Menu_Keyboard_OpensWith);
+            tipFrom(rs, row, "OpenerTip", [label]);
+            var select = inputPicker(rs, row, "ChoicesView", "SelectedKey", "Key", { label: SW.Menu_Keyboard_OpensWith });
+            boxTipFrom(rs, row, "OpenerTip", select);
+            inputRow(opensWith, label, [pickLine(select), underLine(rs, row, "Subtitle", row), threshold(rs, row)],
+                commandResetPart(rs, row, "ResetInputCommand", SW.Menu_Reset_OpensWith));
+        });
+
+        // Opens On (16610-16635), shown while ShowsOpensOnRow holds: its
+        // label and picker tipped OpenPressTip, the picker over
+        // OpenPressOptions writing OpenPressIndex, each item tipped by its
+        // Description (16617-16621). 12 after it, while ShowsOpenPressMs
+        // holds, OpenPressMsLabel in the secondary text 8 before a
+        // CardNumberBox (240-249) of OpenPressMs, tipped OpenPressTip and
+        // written when it loses the focus, and ms (DzPercent, 6 after
+        // it). Its reset, ResetOpenPressCommand.
+        var opensOn = rowLine(block);
+        showWhile(es, menu, "ShowsOpensOnRow", opensOn);
+        var onLabel = opensOn.appendChild(rowLabel(SW.Menu_Keyboard_OpenPress));
+        var onPick = opensOn.appendChild(settingPicker(es, menu, "OpenPressIndex", "OpenPressOptions", {
+            tip: "Description", label: SW.Menu_Keyboard_OpenPress
+        }));
+        var ms = el("span", "menus-ms", null, opensOn);
+        showWhile(es, menu, "ShowsOpenPressMs", ms);
+        var msLabel = el("span", "menus-ms-label", null, ms);
+        var msEdit = ms.appendChild(K.valueEdit(es, menu, "OpenPressMs", { int: true, box: "text-box", cls: "menus-number" }));
+        ms.appendChild(K.unit(SW.Common_Ms));
+        opensOn.appendChild(commandResetPart(es, menu, "ResetOpenPressCommand", SW.Menu_Reset_OpenPress));
+        tipFrom(es, menu, "OpenPressTip", [onLabel, msEdit]);
+        boxTipFrom(es, menu, "OpenPressTip", onPick);
+        function msWords() {
+            var t = textOf(menu.OpenPressMsLabel);
+            msLabel.textContent = t;
+            if (t) msEdit.setAttribute("aria-label", t);
+            else msEdit.removeAttribute("aria-label");
+        }
+        msWords();
+        es.watch(menu, "OpenPressMsLabel", msWords);
+
+        // Steer With (16650-16673), shown while IsCellMenu holds: its
+        // label HostInputLabel, tipped HostInputTip over HostInputCaption,
+        // and the picker over HostOptions, 36 tall at the least and tipped
+        // HostInputTip, whose SelectedItem is SelectedHost. HostOptions
+        // are made anew on each read (MenuEditorItem.cs 643), so the item
+        // shown is the one equal to SelectedHost as MenuHostOption.Equals
+        // has it, by Descriptor and Label (18-28), and the one picked goes
+        // whole to the box (data/model.js, mention). Its reset,
+        // ResetHostCommand, tipped HostResetTip.
+        var steer = rowLine(block);
+        showWhile(es, menu, "IsCellMenu", steer);
+        var steerLabel = steer.appendChild(rowLabel(""));
+        var steerPick = steer.appendChild(settingPicker(es, menu, "SelectedHost", "HostOptions", {
+            item: true, minHeight: 36,
+            equals: function (a, b) { return a.Descriptor === b.Descriptor && a.Label === b.Label; }
+        }));
+        var steerReset = K.resetButton(es, menu, "ResetHostCommand", null);
+        steer.appendChild(rowReset(steerReset));
+        boxTipFrom(es, menu, "HostInputTip", steerPick);
+        function steerWords() {
+            var t = textOf(menu.HostInputLabel);
+            steerLabel.textContent = t;
+            if (t) steerPick.setAttribute("aria-label", t);
+            else steerPick.removeAttribute("aria-label");
+            var tip = paragraphs([textOf(menu.HostInputTip), textOf(menu.HostInputCaption)]);
+            if (tip) steerLabel.title = tip;
+            else steerLabel.removeAttribute("title");
+            var reset = textOf(menu.HostResetTip);
+            if (reset) steerReset.title = reset;
+            else steerReset.removeAttribute("title");
+            if (UI && UI.refresh) UI.refresh(steerReset);
+        }
+        steerWords();
+        es.watch(menu, ["HostInputLabel", "HostInputTip", "HostInputCaption", "HostResetTip"], steerWords);
+
+        // Steer X and Steer Y (16677-16726), shown while ShowsCustomAxesRows
+        // holds.
+        targetRow(es, menu, block, "ShowsCustomAxesRows", "CustomX", SW.Menu_CustomX, SW.Menu_CustomAxis_Tip, SW.Menu_Reset_CustomX);
+        targetRow(es, menu, block, "ShowsCustomAxesRows", "CustomY", SW.Menu_CustomY, SW.Menu_CustomAxis_Tip, SW.Menu_Reset_CustomY);
+
+        // The Hotbar's Show or Hide (16733-16777), shown while IsHotbar
+        // holds: its label tipped Menu_Hotbar_Show_Tip over
+        // Menu_Hotbar_Caption, then the opener's row as in Opens With, its
+        // picker tipped Menu_Hotbar_Show_Tip, and its reset the row's
+        // ResetInputCommand, tipped Reset Control.
+        var show = el("div", null, null, block);
+        showWhile(es, menu, "IsHotbar", show);
+        openRowPart(es, menu, show, function (rs, row) {
+            var label = rowLabel(SW.Menu_Hotbar_Show, paragraphs([SW.Menu_Hotbar_Show_Tip, SW.Menu_Hotbar_Caption]));
+            var select = inputPicker(rs, row, "ChoicesView", "SelectedKey", "Key", {
+                boxTip: SW.Menu_Hotbar_Show_Tip, label: SW.Menu_Hotbar_Show
+            });
+            inputRow(show, label, [pickLine(select), underLine(rs, row, "Subtitle", row), threshold(rs, row)],
+                commandResetPart(rs, row, "ResetInputCommand", SW.Menu_Reset_HotbarControl));
+        });
+
+        // Previous, Next and Fire (16778-16855), shown while IsHotbar
+        // holds.
+        targetRow(es, menu, block, "IsHotbar", "HotbarPrevious", SW.Menu_Hotbar_Previous, SW.Menu_Hotbar_Previous_Tip, SW.Menu_Reset_HotbarControl);
+        targetRow(es, menu, block, "IsHotbar", "HotbarNext", SW.Menu_Hotbar_Next, SW.Menu_Hotbar_Next_Tip, SW.Menu_Reset_HotbarControl);
+        targetRow(es, menu, block, "IsHotbar", "HotbarFire", SW.Menu_Hotbar_Fire, SW.Menu_Hotbar_Fire_Tip, SW.Menu_Reset_HotbarControl);
+
+        // Wrap Around, Hide After Firing and Re-Center Each Time
+        // (16856-16873), shown while IsHotbar holds.
+        [
+            ["HotbarWrap", SW.Menu_Hotbar_Wrap, SW.Menu_Hotbar_Wrap_Tip],
+            ["HotbarDismissOnFire", SW.Menu_Hotbar_DismissOnFire, SW.Menu_Hotbar_DismissOnFire_Tip],
+            ["HotbarRecenter", SW.Menu_Hotbar_Recenter, SW.Menu_Hotbar_Recenter_Tip]
+        ].forEach(function (s) {
+            showWhile(es, menu, "IsHotbar", switchRow(es, menu, s[0], s[1], s[2], block).parentNode);
+        });
+
+        // Pad Half (16876-16885), shown while ShowsHostHalfRow holds: its
+        // label and picker tipped Menu_HostHalf_Tip, the picker over
+        // HostHalfOptions writing HostHalfIndex, and its reset,
+        // ResetHostHalfCommand.
+        var half = rowLine(block);
+        showWhile(es, menu, "ShowsHostHalfRow", half);
+        half.appendChild(rowLabel(SW.Menu_HostHalf, SW.Menu_HostHalf_Tip));
+        half.appendChild(settingPicker(es, menu, "HostHalfIndex", "HostHalfOptions", {
+            boxTip: SW.Menu_HostHalf_Tip, label: SW.Menu_HostHalf
+        }));
+        half.appendChild(commandResetPart(es, menu, "ResetHostHalfCommand", SW.Menu_Reset_HostHalf));
+        return block;
     }
 
     // When

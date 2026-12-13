@@ -247,9 +247,12 @@
 
     // Left out on the box: these
     // whole sentences of PadForge's leave the hints and the type list's
-    // tooltips as the page draws them (lessRuled). Each speaks only of the
-    // Screen Overlay, a window PadForge draws on the PC's display (parity
-    // item Screen Overlay).
+    // tooltips as the page draws them (lessRuled). Each of the first five
+    // speaks only of the Screen Overlay, a window PadForge draws on the
+    // PC's display. The last speaks only of
+    // the menus' Keyboard style, the on-screen keyboard,
+    // and leaves the tooltip of the menu's Style
+    // (pad-macros.js, menuOpens).
     //
     // Show Keyboard Screen's hint (PadPage.xaml 15072) is drawn with its
     // fields, which wait for Add Picture. The Stopwatch's tooltip and hint
@@ -262,7 +265,8 @@
         "A Screen Overlay moves the same way when its zoom is above 100 percent.", // 6115
         "The Screen Overlay takes them from any slot.", // 6102
         "The Screen Overlay takes it from any slot.", // 6106
-        "A Screen Overlay keeps each picture’s own shape, up to 800 pixels on its longer side." // 6104
+        "A Screen Overlay keeps each picture’s own shape, up to 800 pixels on its longer side.", // 6104
+        "Keyboard types the keys of the Windows layout in use." // 6753
     ];
 
     // A line of PadForge's less the RULED_OUT sentences it holds, each
@@ -476,12 +480,15 @@
     // RULED_OUT sentences), minWidth,
     // minHeight, width, label, cls, sizeToItems
     // (ComboBoxWidthBehavior.SizeToItems), watch ([obj, member] whose
-    // change refills the list), item (SelectedItem bound) }. It shows the
-    // item whose value obj[prop] holds and writes the value of the one
-    // picked, as the binding writes SelectedValue. With item, an item is
-    // its own value: the picker shows the item obj[prop] names and writes
-    // the one picked, which goes to the box as { $ref } (data/model.js,
-    // mention).
+    // change refills the list), item (SelectedItem bound), equals (with
+    // item, the item's Equals where the list's items are made anew on each
+    // read), boxTip (the ComboBox's own ToolTip), leftOut (true for an item
+    // the box cannot use, which the list leaves out) }. It
+    // shows the item whose value obj[prop] holds and writes the value of
+    // the one picked, as the binding writes SelectedValue. With item, an
+    // item is its own value: the picker shows the item obj[prop] names and
+    // writes the one picked, which goes to the box as { $ref }, or whole
+    // where the box sent it with no id (data/model.js, mention).
     function picker(src, obj, prop, o) {
         var select = h("select", o.cls || null);
         select.setAttribute("data-ui", "ComboBox");
@@ -490,6 +497,7 @@
         if (o.width) select.style.width = o.width + "px";
         if (o.label) select.setAttribute("aria-label", o.label);
         if (o.sizeToItems) select.setAttribute("data-size-to-items", "");
+        if (o.boxTip) select.setAttribute("data-tip", o.boxTip);
         var display = o.display || "Display", value = o.value || "Value", values = [];
         function items() { return K.list(typeof o.items === "function" ? o.items() : o.items); }
         function words(v) { return v == null ? "" : String(v); }
@@ -498,7 +506,7 @@
             values = [];
             var groups = Object.create(null);
             items().forEach(function (it) {
-                if (!it || typeof it !== "object") return;
+                if (!it || typeof it !== "object" || (o.leftOut && o.leftOut(it))) return;
                 var into = select;
                 if (o.group) {
                     var name = words(it[o.group]);
@@ -515,14 +523,29 @@
             });
             pick(obj[prop]);
         }
+        // A grouped list draws its items group by group, each group where
+        // its first item stands, as a ListCollectionView with a
+        // PropertyGroupDescription puts each item in the group of its name
+        // and a new group last (wpf CollectionViewGroupRoot.cs 513-567), so
+        // an option's place may differ from its item's: each option's
+        // value is its item's place in values.
         function pick(v) {
-            var at = indexOf(values, v);
-            if (select.selectedIndex !== at) select.selectedIndex = at;
+            var at = -1, shown = -1;
+            if (o.equals) {
+                for (var i = 0; i < values.length && at < 0; i++) if (v && o.equals(values[i], v)) at = i;
+            } else {
+                at = indexOf(values, v);
+            }
+            for (var j = 0; at >= 0 && j < select.options.length; j++) {
+                if (select.options[j].value === String(at)) { shown = j; break; }
+            }
+            if (select.selectedIndex !== shown) select.selectedIndex = shown;
             if (UI && UI.refresh) UI.refresh(select);
         }
         select.addEventListener("change", function () {
-            var i = select.selectedIndex;
-            if (i < 0 || i >= values.length) return;
+            var opt = select.options[select.selectedIndex];
+            var i = opt ? Number(opt.value) : -1;
+            if (!(i >= 0 && i < values.length)) return;
             src.set(obj, prop, values[i]);
             src.settle(obj, prop, pick);
         });
@@ -2528,5 +2551,5 @@
         return { unmount: unmount };
     }
 
-    global.BoxMacroActions = { mount: mount };
+    global.BoxMacroActions = { mount: mount, picker: picker, lessRuled: lessRuled };
 })(window);

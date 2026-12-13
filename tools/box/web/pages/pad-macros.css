@@ -535,3 +535,55 @@
 /* MacroMore (16211) has no margin: the card has no padding to take back. */
 .macros-section .more-row.macros-more { margin: 0; }
 .macros-section .macros-var-part { display: flex; align-items: center; }
+
+/* The menu editor's Opens block (16511-16887). An input's row (16569 and
+   those like it) has 4 over and under it, its label at the top with 8
+   over it, and its reset at the top with 2 over it (Margin 10,2,0,0).
+   Its StackPanel holds the picker's line and what stands under it, as
+   wide as the widest of them, the picker as wide as it is. */
+.macros-section .row-option-line.menus-input-line { margin: 4px 0; }
+.macros-section .row-option-label.menus-label-top { align-self: flex-start; margin-top: 8px; }
+.macros-section .row-option-reset.menus-reset-top { align-self: flex-start; padding-top: 2px; }
+.macros-section .menus-input-stack { display: flex; flex-direction: column; flex: 0 1 auto; min-width: 0; }
+.macros-section .menus-input-pick { display: flex; align-items: center; }
+.macros-section .menus-input-pick > .ui-combo { flex: none; }
+
+/* The line under a picker (16586-16598): 12, 1 under it and 4 in, cut
+   short with an ellipsis, in the secondary text, and in EmberTextBrush
+   while the opener's row records. An empty TextBlock keeps its line. */
+.macros-section .menus-input-under {
+    min-height: 1lh;
+    margin: 1px 0 0 4px;
+    overflow: hidden;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 12px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.macros-section .menus-input-under.recording { color: var(--EmberTextBrush); }
+
+/* KeyboardThresholdTemplate (16369-16387): 4 in and 4 under, its words
+   12 in the secondary text 8 before the slider, 120 wide. "%" follows
+   the box with no gap (DzPercent, App.xaml 1438-1442). */
+.macros-section .menus-threshold { display: flex; align-items: center; margin: 4px 0 0 4px; }
+.macros-section .menus-threshold-label { flex: none; margin-right: 8px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; }
+.macros-section .ui-slider.menus-threshold-slider { flex: none; width: 120px; }
+
+/* Opens On's hold time (16624-16633): 12 after the picker, its words in
+   the secondary text 8 before the box. */
+.macros-section .menus-ms { display: flex; align-items: center; margin-left: 12px; }
+.macros-section .menus-ms-label { flex: none; margin-right: 8px; color: var(--TextFillColorSecondaryBrush); }
+
+/* CardNumberBox (240-249): WPF-UI's TextBox 64 wide and 34 tall at the
+   least, its digits at the right in tabular figures, Padding 8,0 and the
+   text view's 2 at each side, on SteelFieldBrush. The style's Background
+   shows at rest: WPF-UI's triggers set the fill under the pointer, with
+   the focus and disabled (wpfui TextBox.xaml 65 and 94-111). */
+.pad-kit .text-box.menus-number {
+    width: 64px;
+    min-height: 34px;
+    padding: 0 10px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+.pad-kit .text-box.menus-number:not(:hover):not(:focus):not(:disabled) { background: var(--SteelFieldBrush); }
