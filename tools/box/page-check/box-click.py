@@ -4,18 +4,21 @@ Usage: python -I -B box-click.py BOX SCRIPT [--route HASH] [--set JSON]
                                  [--limit SECONDS] [--out DIR] [--record]
                                  [--home NAME]
 
-BOX is the SSH host of a test box that serves the page on port 8080 from a
-folder in its home folder, ~/NAME/web, and keeps its access code in
-~/NAME/box.json. NAME is core unless --home gives another:
-a test box runs from ~/core, and
-the live box from ~/core-live. SCRIPT is
+BOX is the SSH host of a board on the box image (tools/box-image), whose
+padforge-embedded.service serves the page on port 8080 from
+/usr/share/padforge-embedded/web and keeps its access code in
+/var/lib/padforge-embedded/box.json, both as install.sh lays them out.
+With --home NAME the box is one started from the board's home folder,
+which serves ~/NAME/web and keeps its code in ~/NAME/box.json. SCRIPT is
 a section's script in clicks/. The run:
 
 1. refuses while tools/box/web has uncommitted changes, since a
    record names the commit the page was at;
-2. unpacks the page files of HEAD, as committed, over the box's ~/NAME/web,
-   which the box reads on each request, and leaves the files PadForge's
-   WebAssets put there;
+2. unpacks the page files of HEAD, as committed, over the box's page
+   folder, which the box reads on each request, and leaves the files
+   PadForge's WebAssets put there. The installed box's folder belongs to
+   root, so the files go in through sudo, owned by root with root's umask,
+   and the next install.sh replaces the whole folder;
 3. reads the access code and the box's addresses over SSH and keeps them
    in memory only;
 4. checks each page file the box serves against the bytes it shipped;
@@ -74,7 +77,7 @@ def main():
     if len(args) < 2 or args[0].startswith("--"):
         sys.exit(__doc__)
     box, script = args.pop(0), os.path.abspath(args.pop(0))
-    route, settings, limit, out, record, home = "#/pad/1", {}, 240, None, False, "core"
+    route, settings, limit, out, record, home = "#/pad/1", {}, 240, None, False, None
     while args:
         a = args.pop(0)
         if a == "--route":
@@ -93,8 +96,8 @@ def main():
             sys.exit("unknown argument: " + a)
     # The name goes into the box's shell commands, so it is a plain folder
     # name: a letter or digit first, which rules out . and ..
-    if not (home[:1].isascii() and home[:1].isalnum()
-            and all(c.isascii() and (c.isalnum() or c in "._-") for c in home)):
+    if home is not None and not (home[:1].isascii() and home[:1].isalnum()
+                                 and all(c.isascii() and (c.isalnum() or c in "._-") for c in home)):
         sys.exit("--home takes a folder name: a letter or digit, then letters, digits, '.', '_' or '-'")
 
     # 1. The page as committed.
@@ -110,11 +113,17 @@ def main():
                 files[m.name] = t.extractfile(m).read()
 
     # 2. Shipped over the box's page folder.
-    ssh(box, "mkdir -p ~/%s/web && tar -C ~/%s/web -xf -" % (home, home), data=archive)
+    if home is None:
+        web, state, sudo = "/usr/share/padforge-embedded/web", "/var/lib/padforge-embedded/box.json", "sudo -n "
+        ssh(box, "sudo -n tar -C %s --no-same-owner --no-same-permissions -xf -" % web, data=archive)
+    else:
+        web, state, sudo = "~/%s/web" % home, "~/%s/box.json" % home, ""
+        ssh(box, "mkdir -p %s && tar -C %s -xf -" % (web, web), data=archive)
 
     # 3. The code and the address, in one call.
-    lines = ssh(box, "python3 -c \"import json,os; print(json.load(open(os.path.expanduser('~/%s/box.json')))['Code'])\"; "
-                     "hostname -I" % home).decode().split()
+    # box.json ends with no newline, so echo ends the code's line.
+    lines = ssh(box, "%ssed -n 's/.*\"[Cc]ode\" *: *\"\\([0-9]*\\)\".*/\\1/p' %s; echo; hostname -I"
+                % (sudo, state)).decode().split()
     code = lines[0] if lines else ""
     if len(code) != 6 or not code.isdigit():
         sys.exit("no access code read from %s" % box)

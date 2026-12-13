@@ -9,13 +9,17 @@
 # The page comes from the git checkout PAGES (default ../pages) at
 # PAGECOMMIT (default its HEAD), since the page is ported on its own branch,
 # with PadForge's layout script and styles laid out as the box's web folder lays
-# them out. SDL and the art come from the board, where the test box's came
-# from: SDL is the fork's build in ~/build/sdl
-# and the art is build.sh's, in ~/assets. Raw Gadget's source comes from the
-# clone in ../sources/raw-gadget at RAWGADGET (default 8c6de54), read
-# with git show so its line ends are the repository's.
+# them out. SDL and the art come from the folder INPUTS (default
+# ../inputs), which holds copies of what the test box ran: SDL is
+# the fork's build from the board's ~/build/sdl
+# and the art is build.sh's from its ~/assets. Each file must match the
+# sha256 list beside it, sdl/libSDL3.so.0.sha256 and assets.sha256. Raw
+# Gadget's source comes from the clone in ../sources/raw-gadget at
+# RAWGADGET (default 8c6de54), read with git show so its line ends are the
+# repository's.
 #
-# Usage: CORE=... [PAGES=...] [PAGECOMMIT=...] [RAWGADGET=...] payload.sh OUT_DIR
+# Usage: CORE=... [PAGES=...] [PAGECOMMIT=...] [RAWGADGET=...] [INPUTS=...]
+#        payload.sh OUT_DIR
 set -euo pipefail
 C="${CORE:?CORE must name the core folder, which holds pf and dll}"
 out="${1:?the output folder}"
@@ -59,14 +63,21 @@ echo "$rgc" > "$p/src/raw-gadget/VERSION"
 git -C "$pages" archive "$pagecommit" tools/box/web | tar -x -C "$p" --strip-components=2
 cp "$C/pf/PadForge.App/WebAssets/css/padforge.css" "$C/pf/PadForge.App/WebAssets/css/layout_view.css" "$p/web/css/"
 cp "$C/pf/PadForge.App/WebAssets/js/layout_view.js" "$p/web/js/"
-ssh "${BOARD:?}" 'cat ~/build/sdl/libSDL3.so.0' > "$p/lib/libSDL3.so.0"
-ssh "${BOARD:?}" 'tar -C ~ -cf - assets' | tar -x -C "$p"
+inputs="${INPUTS:-$repo/../inputs}"
+(cd "$inputs/sdl" && sha256sum -c --quiet libSDL3.so.0.sha256) || { echo "SDL in $inputs/sdl does not match its sha256"; exit 1; }
+(cd "$inputs" && sha256sum -c --quiet assets.sha256) || { echo "the art in $inputs/assets does not match assets.sha256"; exit 1; }
+listed="$(wc -l < "$inputs/assets.sha256")"
+found="$(find "$inputs/assets" -type f | wc -l)"
+[ "$listed" -eq "$found" ] || { echo "$inputs/assets holds $found files, assets.sha256 lists $listed"; exit 1; }
+cp "$inputs/sdl/libSDL3.so.0" "$p/lib/libSDL3.so.0"
+cp -r "$inputs/assets" "$p/assets"
 {
     echo "box $commit"
     echo "page $pagecommit"
     echo "PadForge $pfc"
     echo "raw-gadget $rgc"
-    echo "SDL $(sha256sum "$p/lib/libSDL3.so.0" | cut -c1-16), the board's ~/build/sdl"
+    echo "SDL $(sha256sum "$p/lib/libSDL3.so.0" | cut -c1-16), the fork's build from the board's ~/build/sdl"
+    echo "art $(sha256sum < "$inputs/assets.sha256" | cut -c1-16), $listed files"
     echo "HIDMaestro.Core $(sha256sum "$C/dll/HIDMaestro.Core.dll" | cut -c1-16)"
     echo "PadForge.Engine $(sha256sum "$C/dll/PadForge.Engine.dll" | cut -c1-16)"
 } > "$p/VERSIONS"
