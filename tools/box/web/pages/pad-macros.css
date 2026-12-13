@@ -81,7 +81,7 @@
 
 /* The list's head (13489): a DockPanel 12 in from the card's start and 4
    under its top, 32 tall at the least, the part's switch at its start and
-   New Macro docked at its end. */
+   More and New Macro docked at its end. */
 .macros-section .macros-list-head {
     display: flex;
     align-items: center;
@@ -111,15 +111,18 @@
 .macros-section .macros-path-button:active:hover:not(:disabled) { color: var(--TextFillColorPrimaryBrush); }
 
 /* ListHeadButton (92-98) on QuietResetButton (App.xaml 731-752): 28
-   square, centered. New Macro's own Foreground, EmberTextBrush (13491),
-   outranks the style's triggers, and its plus is stroked in it (13497), so
-   the plus is ember in every state. */
+   square, centered. More (13500) and New Macro (13490) dock at the head's
+   end, New Macro last, so More takes the room the switch leaves. New
+   Macro's own Foreground, EmberTextBrush (13491), outranks the style's
+   triggers, and its plus is stroked in it (13497), so the plus is ember in
+   every state. */
+.macros-section .macros-list-more,
 .macros-section .macros-list-add {
     flex: none;
     width: 28px;
     height: 28px;
-    margin-left: auto;
 }
+.macros-section .macros-list-more { margin-left: auto; }
 .macros-section .macros-list-add,
 .macros-section .macros-list-add:hover:not(:disabled),
 .macros-section .macros-list-add:focus-visible,

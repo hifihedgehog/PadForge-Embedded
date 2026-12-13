@@ -12,9 +12,13 @@
 //
 // Not here yet: the editor's When block (13695-14242) and its More fold
 // (16204-16361). Left out by order: the menus' part (13549-13591 and the
-// menus' editor), and Copy, Paste and Copy From, which are the list's More
-// button (13500-13516) and the head menu's Copy (13656). Those wait for
-// the box to run MainWindow's handlers for them.
+// menus' editor).
+//
+// Copy, Paste and Copy From are the list's More (13500-13516), and Copy is
+// in the head's More too (13656). The box runs MainWindow's handlers for
+// them (model/PageRoot.Clipboard.cs). Paste reads this computer's
+// clipboard where the browser lets it, and the box's otherwise (pad-kit.js
+// pasteFromComputer).
 //
 // The box runs PadForge's PadViewModel and MacroItem. The page shows their
 // members as the box sends them, writes the ones the markup binds two
@@ -30,6 +34,8 @@
     var SW = {
         Common_Delete: "Delete", // 64
         Common_Remove: "Remove", // 66
+        Common_Copy: "Copy", // 71
+        Common_Paste: "Paste", // 72
         Common_Duplicate: "Duplicate", // 73
         Common_Rename: "Rename", // 74
         Common_Enabled: "Enabled", // 75
@@ -43,6 +49,8 @@
         Macro_Reset_HoldTime: "Reset Hold Time", // 2357
         Macro_Reset_PressWindow: "Reset Press Window", // 2358
         Macro_Reset_Interval: "Reset Interval", // 2359
+        Pad_CopyFrom: "Copy From" + String.fromCharCode(0x2026), // 2398
+        Pad_CopyFromTooltip: "Copy settings from another configured device", // 2399
         Pad_Invert: "Invert", // 2419
         Pad_Half: "Half", // 2420
         Pad_Formula_Insert: "Insert", // 2474
@@ -313,6 +321,7 @@
             node.setAttribute("role", "menuitem");
             node.tabIndex = -1;
             el("span", null, it.words, node);
+            if (it.tip) node.title = it.tip;
             if (!it.enabled) node.setAttribute("aria-disabled", "true");
             entries.push({ node: node, it: it });
         });
@@ -447,6 +456,39 @@
         part.addEventListener("blur", function () { spaceDown = false; });
         src.watch(pad, "MacrosPartIndex", partShown);
         partShown();
+
+        // More (13500-13516): ListHeadButton, named and tipped More, docked
+        // before New Macro (TabIndex 1). Its menu (MoreMenu_Click) holds
+        // Copy, Paste and Copy From, the last tipped Pad_CopyFromTooltip,
+        // each enabled while the box offers its command.
+        var more = h("button", "ui-button quiet-reset macros-path-button macros-list-more");
+        more.type = "button";
+        more.title = SW.Common_More;
+        more.setAttribute("aria-label", SW.Common_More);
+        more.setAttribute("aria-haspopup", "menu");
+        more.setAttribute("aria-expanded", "false");
+        more.appendChild(dotsIcon());
+        more.addEventListener("click", function () {
+            contextMenu(more, [
+                {
+                    words: SW.Common_Copy,
+                    enabled: src.has(pad, "CopyMacroCommand"),
+                    run: function () { src.invoke(pad, "CopyMacroCommand"); }
+                },
+                {
+                    words: SW.Common_Paste,
+                    enabled: src.has(pad, "PasteMacroCommand"),
+                    run: function () { K.pasteFromComputer(pad, "PasteMacroText", "PasteMacroCommand"); }
+                },
+                {
+                    words: SW.Pad_CopyFrom,
+                    tip: SW.Pad_CopyFromTooltip,
+                    enabled: src.has(pad, "CopyMacroFromCommand"),
+                    run: function () { src.invoke(pad, "CopyMacroFromCommand"); }
+                }
+            ]);
+        });
+        head.appendChild(more);
 
         // New Macro (13490-13499): ListHeadButton in ember, AddMacroCommand
         // (PadViewModel.cs 6331-6345), named and tipped New Macro.
@@ -900,7 +942,7 @@
         head.appendChild(reset);
 
         // More (13645-13670): CardIconButton, named and tipped More, which
-        // opens its menu. Copy (13656) is left out with the list's More.
+        // opens its menu.
         var more = h("button", "ui-button quiet-reset macros-path-button macros-head-more");
         more.type = "button";
         more.title = SW.Common_More;
@@ -918,6 +960,11 @@
                     words: SW.Common_Duplicate,
                     enabled: es.has(pad, "DuplicateMacroCommand"),
                     run: function () { es.invoke(pad, "DuplicateMacroCommand"); }
+                },
+                {
+                    words: SW.Common_Copy,
+                    enabled: es.has(pad, "CopyMacroCommand"),
+                    run: function () { es.invoke(pad, "CopyMacroCommand"); }
                 },
                 {
                     words: SW.Macro_ClearTrigger,
