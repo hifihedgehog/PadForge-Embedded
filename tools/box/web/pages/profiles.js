@@ -146,6 +146,18 @@
         run("LoadProfileCommand", item);
     }
 
+    // Left out of the confirms below and of the Profile and Import Profile
+    // dialogs, under the rule that the page leaves out what
+    // cannot apply on a box:
+    // the lines PadForge's question card shows
+    // when an outside program presses Delete or Save Current Setup Here
+    // (MainWindow.xaml.cs 7103 and 7148), Import (7297-7298) or the Profile
+    // dialog's Save (ProfileDialog.xaml.cs 104), naming what the press would
+    // turn on that listens on the network (Reach.Starts). Outside programs
+    // reach PadForge only through Automation's Windows named pipes, which
+    // the box does not serve, so no program can press these buttons on a
+    // box.
+    //
     // The shared confirm (Views/ConfirmDialog.xaml 9-23, .cs 56-65): the
     // question as its title, what happens under it, and Cancel first with
     // the first focus, so Enter and Esc both land on it. Both of the
