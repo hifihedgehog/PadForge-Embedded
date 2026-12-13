@@ -13,9 +13,12 @@
 // The macro editor's When block (13695-14242) and More fold
 // (16204-16361) are whenBlock and moreFold. The menus' part ports its
 // list (13549-13591) and the menu editor's head and its Opens and Cells
-// blocks (16456-17087). Not here yet: the menu editor's More block
-// (17151-17437). The box leaves out its Keyboard block
-// (17088-17150).
+// blocks (16456-17086). Not here yet: the menu editor's More fold
+// (17156-17373). Left out on the box,
+// since the on-screen keyboard is a window on the
+// PC's screen: the menu editor's
+// Keyboard block (17087-17155) and the template of its control rows,
+// KeyboardControlRowTemplate (16393-16433), which only that block uses.
 //
 // Copy, Paste and Copy From are the list's More (13500-13516), and Copy is
 // in the head's More too (13656). The box runs MainWindow's handlers for

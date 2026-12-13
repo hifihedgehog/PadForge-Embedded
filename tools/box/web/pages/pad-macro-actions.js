@@ -2234,7 +2234,7 @@
         }
 
         // StepFields_KeyDown (PadPage.xaml.cs 6896-6905), on both lists'
-        // StepFields (14268, 16906): a key that would move the list's pick
+        // StepFields (16031, 16906): a key that would move the list's pick
         // stops at the fields when no field took it.
         function openFields(step) {
             var f = o.fields(step.item);
