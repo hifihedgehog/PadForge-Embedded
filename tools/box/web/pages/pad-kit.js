@@ -410,7 +410,7 @@
     // (MoreMenu_Click, PadPage.xaml.cs 2226-2233), with Placement Bottom.
     // A right click opens an element's ContextMenu at the pointer
     // (MousePoint), and Shift+F10 or the Menu key opens it centered on the
-    // element (Center, PopupControlService.cs 1005-1014). WPF-UI's menu
+    // element (Center, PopupControlService.cs 1006-1015). WPF-UI's menu
     // carries 30 around it for its shadow (EffectThicknessDecorator,
     // wpfui ContextMenu.xaml 29), which WPF leaves out when it lines the
     // menu up and keeps on the screen when it moves the menu (placePopup).
@@ -618,12 +618,14 @@
         // where a browser can raise contextmenu on the press. A context
         // menu asked for inside the menu, by the right button, Shift+F10 or
         // the Menu key, opens none: its items have none of their own
-        // (PopupControlService.cs 213-247).
+        // (PopupControlService.cs 213-247). A press anywhere on the menu,
+        // by any button, moves no focus: an item takes the keyboard as the
+        // pointer enters it (setCurrent), and a Separator, disabled from
+        // the start (Separator.cs 23), takes none.
         var rightDown = false;
         entries.forEach(function (e) {
             ms.listen(e.node, "mouseenter", function () { if (e.it.enabled) setCurrent(e); });
             ms.listen(e.node, "mouseleave", function () { if (current === e) setCurrent(null); });
-            ms.listen(e.node, "mousedown", function (ev) { ev.preventDefault(); });
             ms.listen(e.node, "click", function () { if (e.it.enabled) run(e); });
             ms.listen(e.node, "mouseup", function (ev) {
                 if (ev.button !== 2 || !rightDown) return;
@@ -633,7 +635,10 @@
                 run(e);
             });
         });
-        ms.listen(menu, "mousedown", function (ev) { if (ev.button === 2) rightDown = true; });
+        ms.listen(menu, "mousedown", function (ev) {
+            ev.preventDefault();
+            if (ev.button === 2) rightDown = true;
+        });
         ms.listen(popup, "contextmenu", function (ev) {
             ev.preventDefault();
             ev.stopPropagation();

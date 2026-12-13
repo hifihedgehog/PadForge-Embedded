@@ -387,12 +387,14 @@
         // where a browser can raise contextmenu on the press. A context
         // menu asked for inside the menu, by the right button, Shift+F10 or
         // the Menu key, opens none: its items have none of their own
-        // (PopupControlService.cs 213-247).
+        // (PopupControlService.cs 213-247). A press anywhere on the menu,
+        // by any button, moves no focus: an item takes the keyboard as the
+        // pointer enters it (setCurrent), and a Separator, disabled from
+        // the start (Separator.cs 23), takes none.
         var rightDown = false;
         entries.forEach(function (e) {
             bag.listen(e.node, "mouseenter", function () { if (e.it.enabled) setCurrent(e); });
             bag.listen(e.node, "mouseleave", function () { if (current === e) setCurrent(null); });
-            bag.listen(e.node, "mousedown", function (ev) { ev.preventDefault(); });
             bag.listen(e.node, "click", function () { if (e.it.enabled) runItem(e); });
             bag.listen(e.node, "mouseup", function (ev) {
                 if (ev.button !== 2 || !rightDown) return;
@@ -402,7 +404,10 @@
                 runItem(e);
             });
         });
-        bag.listen(menu, "mousedown", function (ev) { if (ev.button === 2) rightDown = true; });
+        bag.listen(menu, "mousedown", function (ev) {
+            ev.preventDefault();
+            if (ev.button === 2) rightDown = true;
+        });
         bag.listen(popup, "contextmenu", function (ev) {
             ev.preventDefault();
             ev.stopPropagation();
@@ -964,6 +969,10 @@
         });
     }
 
+    // What takes the keyboard on a right press in a dialog: a text box and
+    // a ComboBox (dialogPointer).
+    var TAKES_RIGHT_PRESS = 'input:not([type]), input[type="text"], input[type="search"], input[type="number"], input[type="password"], textarea, .ui-combo';
+
     // DialogWindow's move (DialogWindow.cs 57-65): a press on any part of
     // the dialog that takes no click drags it, and leaves the focus where
     // it was. The window under it takes no press while it is open.
@@ -971,6 +980,16 @@
         v.src.listen(v.layer, "mousedown", function (e) {
             if (!v.frame.contains(e.target)) {
                 e.preventDefault();
+                return;
+            }
+            // A right press inside moves the keyboard only to a text box or
+            // a ComboBox, which take it on any button (TextEditorMouse.cs
+            // 179-193, ComboBox.cs 48 and 1687-1697). A button takes it on
+            // the left button only (ButtonBase.cs 413-422), DialogWindow
+            // moves nothing on a right press, and a list's row takes it by
+            // its own handler (cfPointer).
+            if (e.button === 2) {
+                if (!e.target.closest(TAKES_RIGHT_PRESS)) e.preventDefault();
                 return;
             }
             if (e.button !== 0 || pressable(e.target, v.frame)) return;
