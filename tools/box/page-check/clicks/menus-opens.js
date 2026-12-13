@@ -194,10 +194,19 @@
             return shown(t) && t;
         }, 5000, "the press point to show");
         var pctWas = M.byId(rowId()).ThresholdPercent, pct = pctWas === 70 ? 60 : 70;
+        // The slider (16376) moves in whole steps from 1 to 99, its ticks
+        // of 1 snapping it (DzSlider, 51-58).
+        var thrSlider = thr.querySelector("input.ui-slider");
+        var slid = pctWas === 40 ? 30 : 40;
+        await B.slide(thrSlider, slid, "the press point's slider");
+        await B.waitFor(function () { return M.byId(rowId()).ThresholdPercent === slid; }, 8000, "ThresholdPercent " + slid + " on the page's model");
+        await boxReads("after the press point's slider", function (f) { if (f.get(rowId(), "ThresholdPercent") !== slid) return "reads ThresholdPercent " + text(f.get(rowId(), "ThresholdPercent")); });
+        out.records.push({ line: 16376, check: "the press point's slider moved to " + slid + " writes ThresholdPercent " + pctWas + " to " + slid + ", read on a fresh connection" });
         await B.typeThenLeave(thr.querySelector("input.dz-value-edit"), String(pct), "the press point's box");
         await B.waitFor(function () { return M.byId(rowId()).ThresholdPercent === pct; }, 8000, "ThresholdPercent on the page's model");
         await boxReads("after the press point", function (f) { if (f.get(rowId(), "ThresholdPercent") !== pct) return "reads ThresholdPercent " + text(f.get(rowId(), "ThresholdPercent")); });
-        out.records.push({ line: 16380, check: "the press point's box ThresholdPercent " + pctWas + " to " + pct + ", read on a fresh connection" });
+        await B.waitFor(function () { return +thrSlider.value === pct; }, 3000, "the slider to show " + pct);
+        out.records.push({ line: 16380, check: "the press point's box ThresholdPercent " + slid + " to " + pct + " when it loses the focus, read on a fresh connection, and the slider shows " + pct });
         await resetTo(thr.querySelector(".quiet-reset"), rowId(), "ThresholdPercent", pctWas, 16384, "the press point's reset");
 
         B.step("Opens On");
