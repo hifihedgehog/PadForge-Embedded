@@ -151,22 +151,16 @@
         { type: "SetKeyColors", flag: "IsSetKeyColorsType", run: keyColors },
         { type: "ClearKeyColors", flag: "IsClearKeyColorsType", run: clearKeyColors },
         // Show Keyboard Screen's kind row (StepFieldsKeyboardScreenKind,
-        // 14945-14958). The Screen Overlay kind brings the overlay row
-        // (StepFieldsScreenOverlayTarget, 14996-15003, MacroItem.cs
-        // 3523-3525), so the kind is written first. The overlay row lists
-        // Every Overlay, 0, and the overlays by number (KeyboardScreenService.cs
-        // 1198-1203). The resets put back Every Overlay and Monochrome Screen
-        // (SettingResetCommands.cs 2078-2092). Profile Shortcut
+        // 14945-14958), set to Color Screen, since the page leaves out the
+        // kinds after it and the overlay row
+        // (pages/pad-macro-actions.js). The reset puts back Monochrome Screen
+        // (SettingResetCommands.cs 2088-2092). Profile Shortcut
         // (StepFieldsProfileShortcut, 14961-14978) runs its own steps
         // (profileShortcut), since its reset puts back two members. Problem
         // Recording's reset puts back Start or Stop Recording (2071-2073).
         {
             type: "ShowKeyboardScreen", flag: "IsKeyboardScreenKindType", rows: [
-                {
-                    prop: "ScreenKindIndex", pf: 14948, kind: "combo", value: 4, reset: 14956, def: 0,
-                    opens: { pf: [14999], refuse: 15001, what: "the Overlay row" }
-                },
-                { prop: "ScreenOverlayNumber", pf: 14999, kind: "pick", list: "ScreenOverlayChoices", value: 3, reset: 15001, def: 0 }
+                { prop: "ScreenKindIndex", pf: 14948, kind: "combo", value: 1, reset: 14956, def: 0 }
             ]
         },
         { type: "ProfileShortcut", flag: "IsProfileShortcutType", run: profileShortcut },

@@ -863,7 +863,9 @@
     // ComboBox
     // The shared ComboBox over a select. items: [{ text, value }]. By
     // index the select's value is the item's position, as SelectedIndex
-    // binds it. o: { width, label, byIndex }.
+    // binds it. An item { leftOut: true } draws nothing and keeps its
+    // place, so the items after it keep their positions and a value at
+    // its place shows no item. o: { width, label, byIndex }.
     function comboBox(src, obj, prop, items, o) {
         var select = h("select");
         select.setAttribute("data-ui", "ComboBox");
@@ -871,6 +873,7 @@
         if (o.minWidth) select.style.minWidth = o.minWidth + "px";
         if (o.label) select.setAttribute("aria-label", o.label);
         items.forEach(function (it, i) {
+            if (it.leftOut) return;
             var opt = el("option", null, it.text, select);
             opt.value = o.byIndex ? String(i) : String(it.value);
         });
