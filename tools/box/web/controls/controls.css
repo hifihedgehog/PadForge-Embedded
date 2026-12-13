@@ -326,9 +326,11 @@
    1.2 under the pointer and shrinks to 0.95 while pressed, and the fill
    takes the accent's third shade under the pointer. Unchecked, the ring's
    fill steps up under the pointer and while pressed, when its line dims.
-   The app's focus ring goes around the whole control, as on a toggle
-   (App.xaml 1537-1552). */
-.ui-radio { position: relative; display: inline-flex; align-items: center; min-height: 32px; border-radius: 4.75px; color: var(--TextFillColorPrimaryBrush); font-size: 14px; cursor: default; user-select: none; }
+   The words take RadioButtonForeground, WPF-UI's white (Dark.xaml 27 and
+   560), which PadForge pins only under Windows' high contrast
+   (EmberTheme.cs 557 and 590). The app's focus ring goes around the whole
+   control, as on a toggle (App.xaml 1537-1552). */
+.ui-radio { position: relative; display: inline-flex; align-items: center; min-height: 32px; border-radius: 4.75px; color: var(--RadioButtonForeground); font-size: 14px; cursor: default; user-select: none; }
 .ui-radio input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
 .ui-radio-ring {
     position: relative;

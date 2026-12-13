@@ -184,9 +184,10 @@
     --CheckBoxBackground: #0D131D;                     /* EmberTheme.cs 411 */
     --CheckBoxBorderBrush: #6B7890;                    /* EmberTheme.cs 412 */
     /* Not pinned: WPF-UI's own, TextFillColorPrimary (#FFFFFF, wpfui
-       Dark.xaml 27 and 389), which PadForge pins only under Windows' high
-       contrast (EmberTheme.cs 557 and 590). */
+       Dark.xaml 27, 389 and 560), which PadForge pins only under Windows'
+       high contrast (EmberTheme.cs 557 and 590). */
     --CheckBoxForeground: #FFFFFF;
+    --RadioButtonForeground: #FFFFFF;
     --ScrollBarThumbFill: #3A4760;
     --ScrollBarTrackFillPointerOver: #121925;          /* EmberTheme.cs 416 */
     --ScrollBarButtonArrowForeground: #A9B4C4;         /* EmberTheme.cs 417 */
@@ -894,11 +895,12 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .section-title { color: var(--TextFillColorSecondaryBrush); font-size: 13px; font-weight: 600; line-height: 18.85px; }
 .addc-driven { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 8px; }
 /* A choice under Driven By (AddControllerView.xaml 14-21): a radio 36 tall
-   at the least, its words 2 after the radio's own 8: the name at 14, then
-   at 13 in the tertiary color how it is linked and its battery, the level
-   with tabular figures and its picture centered on the line. */
+   at the least, its words 2 after the radio's own 8 in the primary text
+   color they set for themselves (20): the name at 14, then at 13 in the
+   tertiary color how it is linked and its battery, the level with tabular
+   figures and its picture centered on the line. */
 .addc-choice { min-height: 36px; }
-.addc-choice-text { margin-left: 2px; font-size: 14px; }
+.addc-choice-text { margin-left: 2px; color: var(--TextFillColorPrimaryBrush); font-size: 14px; }
 .addc-choice-line { color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 .addc-choice-level { font-variant-numeric: tabular-nums; }
 .addc-choice-glyph > .ui-symbol { vertical-align: -0.125em; }
