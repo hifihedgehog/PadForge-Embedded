@@ -168,32 +168,9 @@
 /* A line's switch (9556-9565): the switch and its reset side by side. */
 .motion-section .fold-switch { display: inline-flex; align-items: center; }
 
-/* WPF-UI's CheckBox (wpfui src/Wpf.Ui/Controls/CheckBox/CheckBox.xaml
-   29-224) as a Gyro On button (9291): 120 by 32 at the least, padded
-   0,5,11,6, a box 20 square and its words 8 after it, 14 in the primary
-   color (CheckBoxForeground, wpfui
-   src/Wpf.Ui/Resources/Theme/Dark.xaml 389). A stub until the shared
-   CheckBox lands: the browser draws the box. */
-.motion-section .check-box-stub {
-    display: inline-flex;
-    align-items: center;
-    box-sizing: border-box;
-    min-width: 120px;
-    min-height: 32px;
-    padding: 5px 11px 6px 0;
-    color: var(--TextFillColorPrimaryBrush);
-    font-size: 14px;
-    cursor: pointer;
-}
-.motion-section .check-box-stub > input {
-    flex: none;
-    width: 20px;
-    height: 20px;
-    margin: 0;
-    accent-color: var(--EmberBrush);
-    cursor: inherit;
-}
-.motion-section .check-box-words { margin-left: 8px; white-space: nowrap; }
+/* WPF-UI's CheckBox as a Gyro On button (9291), the shared CheckBox
+   (web/README.md) with no padding at its left (Padding 0,5,11,6). */
+.motion-section .check-list .ui-check { padding-left: 0; }
 
 /* Gyro On Buttons (9242-9298): the label 12 down and the reset 6 down, on
    the list's first button. The list is 260 wide and 160 tall at the most,

@@ -627,18 +627,20 @@
     }
 
     // WPF-UI's CheckBox (wpfui src/Wpf.Ui/Controls/CheckBox/CheckBox.xaml
-    // 29-224, PadForge's implicit style App.xaml 1185-1187), 120 by 32 at
-    // the least, its words 8 after a box 20 square. A stub, with the
-    // browser's own box in the box's place, until the shared CheckBox
-    // lands (web/README.md, Coming next). It writes the member as the
-    // binding does.
+    // 29-224, PadForge's implicit style App.xaml 1185-1187), the shared
+    // one (web/README.md, CheckBox). It writes the member as the binding
+    // does, and a check the box sets is drawn in as a press draws it.
     function checkBox(src, obj, prop, words) {
-        var lab = h("label", "check-box-stub");
-        lab.setAttribute("data-stub", "CheckBox");
+        var lab = h("label", "ui-check");
+        lab.setAttribute("data-ui", "CheckBox");
         var input = el("input", null, null, lab);
         input.type = "checkbox";
-        el("span", "check-box-words", words, lab);
-        function shown(v) { input.checked = v === true; }
+        el("span", "ui-check-text", words, lab);
+        if (UI && UI.upgrade) UI.upgrade(lab);
+        function shown(v) {
+            input.checked = v === true;
+            if (UI && UI.refresh) UI.refresh(input);
+        }
         shown(obj[prop]);
         input.addEventListener("change", function () {
             src.set(obj, prop, input.checked);
