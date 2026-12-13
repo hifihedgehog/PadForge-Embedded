@@ -120,6 +120,12 @@
    and 15337). */
 .macro-actions-buttons.macro-actions-cycle-modes .check-box-stub { min-width: 160px; }
 
+/* The Do part's plain TextBoxes, the text (14343), the cycle's steps
+   (14544) and the key combo (14694): WPF-UI's, their padding
+   TextControlThemePadding (wpfui Variables.xaml 32: 10, 8, 10, 7) and the
+   text view's 2 at each side, as Hold Time's (pad-macros.css). */
+.pad-kit .text-box.macro-actions-text { padding: 8px 12px 7px; }
+
 /* The key combo (14694): 160 wide to start, taking what its line has
    left (FlexLinePanel.Basis and Grow), and the line's width when it
    stands alone on a line narrower than 160 (FlexLinePanel.cs 14-24). */

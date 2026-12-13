@@ -438,7 +438,7 @@
     // does (pad-macros.js, nameBox). o: { multiline (AcceptsReturn with
     // TextWrapping Wrap: a textarea), width, height, tip, label }.
     function liveText(src, obj, prop, o) {
-        var input = K.keyboardRing(src, h(o.multiline ? "textarea" : "input", "text-box" + (o.multiline ? " macro-actions-multiline" : "")));
+        var input = K.keyboardRing(src, h(o.multiline ? "textarea" : "input", "text-box macro-actions-text" + (o.multiline ? " macro-actions-multiline" : "")));
         if (!o.multiline) input.type = "text";
         input.spellcheck = false;
         input.autocomplete = "off";
@@ -1277,7 +1277,7 @@
                 var part = K.stack("macro-actions-part");
                 var row = el("div", "row-option-line", null, part);
                 row.appendChild(label(SW.Macro_CycleSteps_Label));
-                var steps = row.appendChild(tag(K.textEdit(src, a, "CycleStepsCsv", { label: SW.Macro_CycleSteps_Label }), 14544));
+                var steps = row.appendChild(tag(K.textEdit(src, a, "CycleStepsCsv", { cls: "macro-actions-text", label: SW.Macro_CycleSteps_Label }), 14544));
                 steps.style.width = "220px";
                 row.appendChild(settingReset(src, a, "CycleStepsCsv", SW.Macro_CycleSteps_Label, 14546));
                 var wrap = el("div", "row-option-line", null, part);
