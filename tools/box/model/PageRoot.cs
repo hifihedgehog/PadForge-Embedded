@@ -56,6 +56,10 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// PadForge's handlers for them (PageRoot.Clipboard.cs).</summary>
     partial void ConfigurePads(GraphWriter gw);
 
+    /// <summary>A menu cell's and the Shift Layer window's icon picker
+    /// (PageRoot.Icons.cs).</summary>
+    partial void ConfigureIcons(GraphWriter gw);
+
     /// <summary>What a pad needs once the sidebar lists it: the device facts
     /// its page reads (SelectedDeviceCaps).</summary>
     partial void Wire(PadViewModel pad);
@@ -203,6 +207,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureLayers(gw);
         ConfigureProfiles(gw);
         ConfigurePads(gw);
+        ConfigureIcons(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)

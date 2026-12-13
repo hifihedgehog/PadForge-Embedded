@@ -138,20 +138,28 @@ public sealed partial class PageRoot
     }
 
     /// <summary>Why a page may not set the target's member or run its call
-    /// of this name now, or null. WPF's ShowDialog turns off the program's
-    /// other windows until the dialog closes (Window.cs 344-355), so while a
-    /// dialog is open, a page changes nothing outside it. The dialogs are
-    /// those MainWindow shows, which the settings hold, and a pad's Shift
-    /// Layer window, which its pad holds (ShiftDialog.cs). Two calls stay
-    /// open. The clipboard is the computer's, not a window's. And a drop's
-    /// later files wait behind the Import Profile dialog, which holds the
-    /// drop's loop (ProfilesPage.xaml.cs 220-224, MainWindow.xaml.cs
-    /// 7299).</summary>
+    /// of this name now, or null. While an icon picker is open, wherever it
+    /// was opened, the page reaches only that picker. WPF captures the mouse
+    /// to a popup that does not stay open (Popup.cs 1134-1176), so a press
+    /// outside it reaches no other control and only closes it (1102-1122),
+    /// which on the page is the picker's Dismiss (IconPicker.cs). WPF's
+    /// ShowDialog turns off the program's other windows until the dialog
+    /// closes (Window.cs 344-355), so while a dialog is open, a page changes
+    /// nothing outside it. The dialogs are those MainWindow shows, which the
+    /// settings hold, and a pad's Shift Layer window, which its pad holds
+    /// (ShiftDialog.cs). Two calls stay open. The clipboard is the
+    /// computer's, not a window's. And a drop's later files wait behind the
+    /// Import Profile dialog, which holds the drop's loop
+    /// (ProfilesPage.xaml.cs 220-224, MainWindow.xaml.cs 7299).</summary>
     internal string Refuses(object target, string name)
     {
         var vm = _core.ViewModel;
         var s = vm?.Settings;
         if (s == null) return null;
+        if (target is PageRoot && name == "SetClipboardText") return null;
+        foreach (var pad in vm.Pads)
+            if (pad.IconPicker is { } picker)
+                return ReferenceEquals(target, picker) ? null : "the icon picker is open";
         object profile = s.ProfileDialog, import = s.ImportConfigDialog, copyFrom = s.CopyFromDialog, shift = null;
         foreach (var pad in vm.Pads)
             if (pad.ShiftDialog != null) { shift = pad.ShiftDialog; break; }
@@ -159,7 +167,6 @@ public sealed partial class PageRoot
         if (target != null && (ReferenceEquals(target, profile) || ReferenceEquals(target, import)
             || ReferenceEquals(target, copyFrom) || ReferenceEquals(target, shift)))
             return null;
-        if (target is PageRoot && name == "SetClipboardText") return null;
         if (target is ProfilesPage && name == "ImportDroppedFiles" && import != null) return null;
         return "a dialog is open";
     }

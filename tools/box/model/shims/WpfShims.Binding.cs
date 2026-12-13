@@ -48,6 +48,7 @@ namespace System.Windows.Controls
     public sealed class ItemContainerGenerator
     {
         public DependencyObject ContainerFromItem(object item) => null;
+        public DependencyObject ContainerFromIndex(int index) => null;
     }
 }
 
