@@ -692,10 +692,10 @@
 .dv-typeline-id > .ui-button { grid-row: 1; min-height: 30px; margin-left: 10px; padding: 0 11px; border-radius: 8px; font-size: 13px; }
 .dv-typeline-id > .dv-rumble { grid-column: 2; }
 .dv-typeline-id > .dv-hide, .dv-typeline-id > .dv-show { grid-column: 3; }
-/* DeviceNotice and DeviceWarning (104-111): the small text, wrapping,
-   secondary, 8 under what stands before it, or the text-safe ember. */
+/* DeviceNotice (104-108): the small text, wrapping, secondary, 8 under
+   what stands before it. DeviceWarning (109-111) is left out with the
+   lines that wore it (devices.js notices()). */
 .dv-notice { margin-top: 8px; color: var(--TextFillColorSecondaryBrush); overflow-wrap: break-word; }
-.dv-notice.warning { color: var(--EmberTextBrush); }
 /* Clear Mod Effects (1127-1131), DeviceButton (57-62): 36 tall at least
    with 14 at its sides, corners 8, 8 under the line, at the start. */
 .dv-idbody > .dv-clearmods { align-self: flex-start; margin-top: 8px; border-radius: 8px; }
