@@ -606,11 +606,37 @@
             e.preventDefault();
             e.stopPropagation();
         });
+        // A right press inside the menu, released on an enabled item, runs
+        // it, and the rest of the press then reaches nothing. WPF clicks an
+        // item on the right button's release only inside a ContextMenu
+        // (MenuItem.cs 1455-1463 and 1496-1513, InsideContextMenu
+        // 2225-2240, which ContextMenu.cs 473 sets). Each menu drawn here
+        // stands for a PadForge ContextMenu whose items open no submenu, so
+        // every item takes the right button. WPF opens a context menu on
+        // the right button's release (PopupControlService.cs 190-209), so
+        // the release of the press that opened this menu runs nothing,
+        // where a browser can raise contextmenu on the press. A context
+        // menu asked for inside the menu, by the right button, Shift+F10 or
+        // the Menu key, opens none: its items have none of their own
+        // (PopupControlService.cs 213-247).
+        var rightDown = false;
         entries.forEach(function (e) {
             ms.listen(e.node, "mouseenter", function () { if (e.it.enabled) setCurrent(e); });
             ms.listen(e.node, "mouseleave", function () { if (current === e) setCurrent(null); });
             ms.listen(e.node, "mousedown", function (ev) { ev.preventDefault(); });
             ms.listen(e.node, "click", function () { if (e.it.enabled) run(e); });
+            ms.listen(e.node, "mouseup", function (ev) {
+                if (ev.button !== 2 || !rightDown) return;
+                rightDown = false;
+                if (!e.it.enabled) return;
+                swallowRest(2);
+                run(e);
+            });
+        });
+        ms.listen(menu, "mousedown", function (ev) { if (ev.button === 2) rightDown = true; });
+        ms.listen(popup, "contextmenu", function (ev) {
+            ev.preventDefault();
+            ev.stopPropagation();
         });
         var letGo = holdMouse(menu, close);
 
