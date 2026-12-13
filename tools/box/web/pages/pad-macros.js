@@ -189,6 +189,10 @@
         Menu_MacroPicker_Tip: "The macro this cell triggers. The macro’s own trigger mode applies while the cell is fired.", // 4408
         Menu_ChooseIcon_Tip: "Choose this cell’s icon: an emoji, an entry from an icon package, or an image file.", // 4409
         Menu_Icon_None: "No Icon", // 4410
+        Menu_Icon_PickTitle: "Pick an Icon", // 4411
+        IconPicker_Emoji: "Emoji", // 4412
+        IconPicker_Images: "Images", // 4413
+        IconPicker_NoPackages: "No icon packages added yet. Use Browse Files for an image or an icon package.", // 4414
         Macro_HoldForMs: "On Long Press", // 5124
         Macro_ShortPress: "On Short Press", // 5125
         Macro_ShortPress_Tooltip: "Fires once when the trigger is released before the hold time elapses. Holding past the threshold fires nothing, so pairing it with On Long Press on the same button gives tap-vs-hold.", // 5126
@@ -1725,9 +1729,14 @@
         // (16965-16969); the picture's placeholder, E8B9 at 14 in the
         // secondary text, tipped IconName, while ShowIconGlyph holds
         // (16970-16975); and No Icon in the tertiary text while HasIcon is
-        // false (16976-16978). Then the reset of IconName. The picture the
-        // icon resolves to (16959-16963) and Choose Icon (16979-16982) wait
-        // until the box serves the picture and the icon picker.
+        // false (16976-16978). Then Choose Icon (16979-16982), a button of
+        // WPF-UI's showing EB9F at 14, named and tipped
+        // Menu_ChooseIcon_Tip, whose Click opens the icon picker for the
+        // cell under itself (MenuCellChooseIcon_Click, PadPage.xaml.cs
+        // 3205-3216, and the icon picker below). It shows while the box
+        // offers that call. Then the reset of IconName. The picture the
+        // icon resolves to (16959-16963) waits until the box serves it: the
+        // box decodes no images (model/IconPicker.cs).
         var icon = rowLine(node);
         icon.appendChild(rowLabel(SW.Menu_Cell_Icon, SW.Menu_ChooseIcon_Tip));
         var emoji = el("span", "menus-cell-emoji", null, icon);
@@ -1741,6 +1750,18 @@
         showWhile(fsrc, cell, "IsGlyphIcon", emoji);
         showWhile(fsrc, cell, "ShowIconGlyph", glyph);
         showWhile(fsrc, cell, "HasIcon", none, true);
+        // Image24 at 13.96 stands in for EB9F as for E8B9 above: EB9F, a
+        // picture too, inks 1.0 by 0.75 of its em in Segoe MDL2 Assets
+        // (measured), as E8B9 does.
+        var choose = el("button", "ui-button menus-cell-choose", null, icon);
+        choose.type = "button";
+        choose.title = SW.Menu_ChooseIcon_Tip;
+        choose.setAttribute("aria-label", SW.Menu_ChooseIcon_Tip);
+        choose.appendChild(UI.symbol("Image24", 13.96));
+        K.show(choose, fsrc.has(cell, "MenuCellChooseIcon_Click"));
+        choose.addEventListener("click", function () {
+            openIconPicker(fsrc, cell, "MenuCellChooseIcon_Click", choose);
+        });
         function iconName() {
             var t = textOf(cell.IconName);
             emoji.textContent = t;
@@ -1759,6 +1780,345 @@
         return { node: node, src: fsrc };
     }
 
+    // The icon picker
+
+    // IconPicker (Views/IconPicker.xaml and IconPicker.xaml.cs), PadForge's
+    // one picker for a menu cell's icon and a shift layer's icon, in the
+    // popup IconPickerHost.Open opens under the button that asks for it
+    // (IconPicker.xaml.cs 275-315). The box holds the open picker as the
+    // pad's IconPicker and refuses every other call and set from the page
+    // until it closes (model/IconPicker.cs, Popups), as WPF holds the mouse
+    // for a popup that does not stay open (Popup.cs 1102-1122 and
+    // 1134-1176). So the page draws the picker of any pad over everything,
+    // whichever page shows, on a layer that keeps the pointer from all
+    // under it, and a press outside the picker sends Dismiss, which closes
+    // it (the kit's holdMouse). A pick, Clear or Escape closes it too, and
+    // the pad's IconPicker goes back to null.
+    //
+    // BoxIconPicker.open(src, obj, call, anchor) opens it from a page: it
+    // runs call on obj with no arg, and the picker the box then opens
+    // stands under anchor. A cell's Choose Icon opens it so, and the Shift
+    // Layer window's icon button opens it the same way with
+    // IconPickerButton_Click (ShiftActivatorDialog.xaml.cs 1106-1115).
+    var picker = { anchor: null, shown: null, last: null };
+
+    function openIconPicker(src, obj, call, anchor) {
+        picker.anchor = anchor || null;
+        src.invoke(obj, call);
+    }
+
+    // The calls that close the picker through CloseToAnchor, which gives
+    // the keyboard back to the button that opened it (IconPicker.xaml.cs
+    // 289-303). A press outside leaves the focus where it was.
+    var PICKER_TO_ANCHOR = ["Emoji_Click", "Image_Click", "Clear_Click", "Picker_PreviewKeyDown"];
+
+    // Draws the picker pk that pad holds, its parts following the members
+    // the box sends (model/IconPicker.cs, PageMembers).
+    function drawIconPicker(pad, pk) {
+        var ps = new Source();
+        function send(call, arg) {
+            picker.last = call;
+            ps.invoke(pk, call, arg);
+        }
+        var layer = h("div", "icon-picker-layer");
+        // The picker, 420 wide with corners of 12 on the card's fill inside
+        // the pill line, its shadow 12 soft and 2 down at 0.30
+        // (IconPicker.xaml 64-71).
+        var box = el("div", "icon-picker", null, layer);
+        box.setAttribute("role", "dialog");
+        box.setAttribute("aria-modal", "true");
+        box.setAttribute("aria-label", SW.Menu_Icon_PickTitle);
+        // The body, 22 in from the sides and 16 over and under (72).
+        var body = el("div", "icon-picker-body", null, box);
+
+        // The tab switch (74-82): Emoji and Images in a SegmentTrack, each a
+        // SegmentRadio whose Checked runs SetTab (IconPicker.xaml.cs
+        // 221-235). A press on the checked one raises no Checked
+        // (ToggleButton.cs 153-167).
+        var track = el("div", "segment-track icon-picker-tabs", null, body);
+        track.setAttribute("role", "radiogroup");
+        function tab(words, member, call) {
+            var b = el("button", "segment", words, track);
+            b.type = "button";
+            b.setAttribute("role", "radio");
+            b.addEventListener("click", function () {
+                if (pk[member] !== true) send(call);
+            });
+            function sync() { b.setAttribute("aria-checked", pk[member] === true ? "true" : "false"); }
+            sync();
+            ps.watch(pk, member, sync);
+            return b;
+        }
+        var emojiTab = tab(SW.IconPicker_Emoji, "EmojiTabButtonIsChecked", "EmojiTab_Checked");
+        var imagesTab = tab(SW.IconPicker_Images, "ImagesTabButtonIsChecked", "ImagesTab_Checked");
+
+        // Emoji (88-132): the categories' bar 12 under the switch and 8 over
+        // the grid, each category a SegmentRadio 32 square, 4 before the
+        // next, showing its own emoji at 16 in the emoji faces
+        // (CategoryRadio, 53-61), tipped and named by its DisplayName and
+        // checked while the grid shows it (ShownCategoryName). Its Checked
+        // shows that category (IconPicker.xaml.cs 237-241), and a press on
+        // the checked one
+        // raises none. Then the grid, 180 tall, scrolling up and down with
+        // its bar in the body's right inset (111-113): eight to a row
+        // (TileGridPanel MinItemWidth 40, Gap 6, MaxColumns 8), each emoji
+        // a tile at 18 in the emoji faces whose Click picks it
+        // (IconPicker.xaml.cs 243-247).
+        var emojiPanel = el("div", "icon-picker-emoji", null, body);
+        var bar = el("div", "icon-picker-categories", null, emojiPanel);
+        var emojiScroll = el("div", "icon-picker-scroll", null, emojiPanel);
+        emojiScroll.setAttribute("data-ui", "ScrollViewer");
+        var grid = el("div", "icon-picker-grid", null, emojiScroll);
+        function categories() {
+            bar.textContent = "";
+            K.list(pk.EmojiCategoryBarItems).forEach(function (choice, i) {
+                var c = choice && typeof choice === "object" ? choice.Category : null;
+                if (!c || typeof c !== "object") return;
+                var b = el("button", "segment icon-picker-category", textOf(c.Glyph), bar);
+                b.type = "button";
+                b.setAttribute("role", "radio");
+                b.title = textOf(c.DisplayName);
+                b.setAttribute("aria-label", textOf(c.DisplayName));
+                b.categoryName = c.Name;
+                b.addEventListener("click", function () {
+                    if (pk.ShownCategoryName !== c.Name) send("EmojiCategory_Checked", { index: i });
+                });
+            });
+            shownCategory();
+        }
+        function shownCategory() {
+            Array.prototype.forEach.call(bar.children, function (b) {
+                b.setAttribute("aria-checked", b.categoryName === pk.ShownCategoryName ? "true" : "false");
+            });
+        }
+        // A choice (IconTile, 21-52): a 40 square with corners of 8 on the
+        // raised fill inside the pill line, the lift fill under the
+        // pointer, and the icon held now on the ember pick fill inside the
+        // ember edge, under the pointer too (IsCurrent).
+        function tile(parent, current) {
+            var b = el("button", "icon-picker-tile", null, parent);
+            b.type = "button";
+            if (current) b.classList.add("current");
+            return b;
+        }
+        function emojis() {
+            grid.textContent = "";
+            K.list(pk.EmojiGridItems).forEach(function (it) {
+                if (!it || typeof it !== "object") return;
+                var g = textOf(it.Glyph);
+                var b = tile(grid, it.IsCurrent === true);
+                b.classList.add("emoji");
+                b.textContent = g;
+                b.setAttribute("aria-label", g);
+                b.addEventListener("click", function () {
+                    if (g) send("Emoji_Click", { glyph: g });
+                });
+            });
+            if (UI && UI.refresh) UI.refresh(emojiScroll);
+        }
+
+        // Images (136-175): 232 tall, scrolling up and down with its bar in
+        // the body's right inset. The line for no packages, 13 in the
+        // tertiary text and wrapping, 12 under the switch, while no package
+        // is registered (NoPackagesTextVisible), then each package: its name
+        // at 13 in the tertiary text, 12 over and 8 under it, cut with an
+        // ellipsis and tipped with itself, over its entries eight to a row,
+        // each a tile with 3 inside it, tipped and named by its Name, whose
+        // Click picks its Reference (IconPicker.xaml.cs 249-253). An entry's
+        // picture is a WPF
+        // image the box does not send, and on a box the tab lists no
+        // entries, since the box decodes none (model/IconPicker.cs).
+        var imagesPanel = el("div", "icon-picker-images", null, body);
+        var imagesScroll = el("div", "icon-picker-scroll tall", null, imagesPanel);
+        imagesScroll.setAttribute("data-ui", "ScrollViewer");
+        var imagesStack = el("div", "icon-picker-stack", null, imagesScroll);
+        var noPackages = el("div", "icon-picker-none", SW.IconPicker_NoPackages, imagesStack);
+        var groups = el("div", null, null, imagesStack);
+        function packages() {
+            groups.textContent = "";
+            K.list(pk.PackageGroupsItems).forEach(function (g) {
+                if (!g || typeof g !== "object") return;
+                var name = el("div", "icon-picker-package", textOf(g.Name), groups);
+                name.title = textOf(g.Name);
+                var icons = el("div", "icon-picker-grid", null, groups);
+                K.list(g.Icons).forEach(function (it) {
+                    if (!it || typeof it !== "object") return;
+                    var b = tile(icons, it.IsCurrent === true);
+                    b.classList.add("image");
+                    b.title = textOf(it.Name);
+                    b.setAttribute("aria-label", textOf(it.Name));
+                    var reference = textOf(it.Reference);
+                    b.addEventListener("click", function () {
+                        if (reference) send("Image_Click", { reference: reference });
+                    });
+                });
+            });
+            if (UI && UI.refresh) UI.refresh(imagesScroll);
+        }
+        function panels() {
+            K.show(emojiPanel, pk.EmojiPanelVisible === true);
+            K.show(imagesPanel, pk.ImagesPanelVisible === true);
+            K.show(noPackages, pk.NoPackagesTextVisible === true);
+            if (UI && UI.refresh) {
+                UI.refresh(emojiScroll);
+                UI.refresh(imagesScroll);
+            }
+        }
+
+        // The foot (182-188), over a hairline in the soft steel line, 22 in
+        // from the sides and 14 over and under: Clear, a quiet dialog button
+        // 36 tall at the least with 16 at its sides, corners of 6 and its
+        // words at 14 (DialogQuietButton, Dialogs.xaml 59-67), leading the
+        // foot (DialogFootPanel, 27-31), in the words the box gives it
+        // (ClearButtonContent, No Icon on a menu cell). Its Click clears the
+        // icon (IconPicker.xaml.cs 255). Browse Files, the dialog button at
+        // the foot's end (IconPicker.xaml 185-186), waits until the box takes uploads: the box has no call
+        // for it.
+        var foot = el("div", "icon-picker-foot", null, box);
+        var clear = el("button", "ui-button quiet icon-picker-clear", null, foot);
+        clear.type = "button";
+        clear.addEventListener("click", function () { send("Clear_Click"); });
+        function clearWords() { clear.textContent = textOf(pk.ClearButtonContent); }
+
+        categories();
+        emojis();
+        packages();
+        panels();
+        clearWords();
+        ps.watch(pk, "EmojiCategoryBarItems", categories);
+        ps.watch(pk, "ShownCategoryName", shownCategory);
+        ps.watch(pk, "EmojiGridItems", emojis);
+        ps.watch(pk, "PackageGroupsItems", packages);
+        ps.watch(pk, ["EmojiPanelVisible", "ImagesPanelVisible", "NoPackagesTextVisible"], panels);
+        ps.watch(pk, "ClearButtonContent", clearWords);
+
+        // The open tab takes the keyboard focus (FocusOpenTab,
+        // IconPicker.xaml.cs 93-97, run as the popup opens, 313-314), and the
+        // focus stays in the picker.
+        function focusOpenTab() {
+            (pk.ImagesPanelVisible === true ? imagesTab : emojiTab).focus();
+        }
+        // Escape anywhere in the picker runs Picker_PreviewKeyDown with the
+        // key (PreviewKeyDown, IconPicker.xaml 8, and IconPicker.xaml.cs
+        // 259-264), and Tab
+        // goes round the picker's parts and never out of it
+        // (KeyboardNavigation.TabNavigation Cycle, 7).
+        function focusables() {
+            return Array.prototype.filter.call(box.querySelectorAll("button"), function (b) {
+                return !b.disabled && b.getClientRects().length > 0;
+            });
+        }
+        ps.listen(box, "keydown", function (e) {
+            if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                send("Picker_PreviewKeyDown", { key: "Escape" });
+            } else if (e.key === "Tab") {
+                var all = focusables();
+                if (!all.length) return;
+                var at = all.indexOf(document.activeElement);
+                if (e.shiftKey && at <= 0) {
+                    e.preventDefault();
+                    all[all.length - 1].focus();
+                } else if (!e.shiftKey && at === all.length - 1) {
+                    e.preventDefault();
+                    all[0].focus();
+                }
+            }
+        });
+        ps.listen(document, "focusin", function (e) {
+            if (!box.contains(e.target)) focusOpenTab();
+        });
+
+        // Placement Bottom under the button that opened it
+        // (IconPicker.xaml.cs 279-288), by
+        // the kit's placePopup, its height held to the room under the
+        // button or over it, whichever is more (Popup.cs 2222-2263). One
+        // the page did not open, or whose button is gone, stands in the
+        // window's center, as a dialog does.
+        function place() {
+            var a = picker.anchor;
+            var vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
+            if (a && a.isConnected && a.getClientRects().length > 0) {
+                var r = a.getBoundingClientRect();
+                box.style.maxHeight = Math.max(0, Math.max(vh - r.bottom, r.top)) + "px";
+                K.placePopup(box, a, "bottom", null, 0);
+            } else {
+                box.style.maxHeight = vh + "px";
+                var b = box.getBoundingClientRect();
+                box.style.left = Math.max(0, (vw - b.width) / 2) + "px";
+                box.style.top = Math.max(0, (vh - b.height) / 2) + "px";
+            }
+        }
+
+        document.body.appendChild(layer);
+        if (UI && UI.upgrade) UI.upgrade(layer);
+        place();
+        ps.listen(global, "resize", place);
+        var release = K.holdMouse(box, function () { send("Dismiss"); });
+        // PopupAnimation Fade (285): the popup's opacity from 0 to 1 over
+        // 150 ms as it opens, and back to 0 as it closes (PopupRoot.cs
+        // 290-294, Popup.cs 2901-2902).
+        if (K.animationsOn()) box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 150, easing: "linear" });
+        focusOpenTab();
+        picker.shown = { pad: pad, pk: pk, ps: ps, layer: layer, box: box, release: release };
+    }
+
+    // Takes the picker off the page. fade runs the closing fade, and a
+    // close by a pick, Clear or Escape gives the focus back to the button
+    // that opened it.
+    function closeIconPicker(fade) {
+        var s = picker.shown;
+        if (!s) return;
+        picker.shown = null;
+        s.release();
+        s.ps.close();
+        var back = PICKER_TO_ANCHOR.indexOf(picker.last) >= 0 ? picker.anchor : null;
+        picker.anchor = null;
+        picker.last = null;
+        if (fade && K.animationsOn()) {
+            s.layer.style.pointerEvents = "none";
+            var a = s.box.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150, easing: "linear", fill: "forwards" });
+            a.onfinish = function () { s.layer.remove(); };
+        } else s.layer.remove();
+        if (back && back.isConnected && !back.disabled && back.getClientRects().length > 0) back.focus();
+    }
+
+    // Every pad's IconPicker, from each graph on: the picker of the first
+    // pad that holds one is drawn. The box opens one at a time, since it
+    // refuses every other call while one is open.
+    function watchIconPickers() {
+        var M = global.padforge && global.padforge.model;
+        if (!M || !M.onGraph) return;
+        var rs = null, padsSrc = null;
+        M.onGraph(function (root) {
+            if (rs) rs.close();
+            if (padsSrc) padsSrc.close();
+            padsSrc = null;
+            closeIconPicker(false);
+            rs = new Source();
+            function sync() {
+                var pad = K.list(root.Pads).filter(function (p) {
+                    return p && typeof p === "object" && p.IconPicker && typeof p.IconPicker === "object";
+                })[0];
+                var pk = pad ? pad.IconPicker : null;
+                if (picker.shown && picker.shown.pk === pk) return;
+                closeIconPicker(!pk);
+                if (pk) drawIconPicker(pad, pk);
+            }
+            function pads() {
+                if (padsSrc) padsSrc.close();
+                padsSrc = new Source();
+                K.list(root.Pads).forEach(function (p) {
+                    if (p && typeof p === "object") padsSrc.watch(p, "IconPicker", sync);
+                });
+                sync();
+            }
+            rs.watch(root, "Pads", pads);
+            pads();
+        });
+    }
+
     // The menu editor's More fold
 
     // MenuMore (17156-17373): a MoreRow at the card's foot, with no
@@ -1772,7 +2132,7 @@
     // Reset Menu Geometry (17328), and Position X and Y, Size and
     // Opacity with their resets (17336-17371). Menu Overlay's words stay as
     // the head of Show Labels, with neither its tooltip nor its reset. The
-    // tooltip is enabled only on a keyboard menu (17326), a style the page
+    // tooltip is enabled only on a keyboard menu (17326-17327), a style the page
     // leaves out. The reset, ResetGeometryCommand, sets the geometry and
     // ShowLabels (ViewModels/MenuEditorItem.cs 1433-1441), and Show
     // Labels' own reset puts back the one value that applies on a box.
@@ -2632,6 +2992,9 @@
         shown.watch.watch(pad, "Macros", function () { if (shown) shown.watch.frame(draw); });
         draw();
     }
+
+    watchIconPickers();
+    global.BoxIconPicker = { open: openIconPicker };
 
     global.padforge = global.padforge || {};
     if (global.padforge.pad && global.padforge.pad.section) global.padforge.pad.section(5, { mount: mount, unmount: unmount });

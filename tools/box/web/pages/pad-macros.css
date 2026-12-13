@@ -633,6 +633,8 @@
 }
 .macros-section .menus-cell-glyph { flex: none; display: inline-flex; margin-right: 10px; color: var(--TextFillColorSecondaryBrush); }
 .macros-section .menus-cell-none { flex: none; margin-right: 10px; color: var(--TextFillColorTertiaryBrush); }
+/* Choose Icon (16979-16982): a button of WPF-UI's, centered down the line. */
+.macros-section .menus-cell-choose { flex: none; align-self: center; }
 
 /* Add Cell at the start of its line and the reset of the count at its
    end, 2 down and centered (17067-17084). */
@@ -654,3 +656,105 @@
 /* Menu Overlay's line (17324): 44 tall at the least, 8 under what is over
    it. */
 .macros-section .row-option-line.menus-overlay-head { margin-top: 8px; }
+
+/* The icon picker (Views/IconPicker.xaml), drawn over everything on a
+   layer that keeps the pointer from all under it (pad-macros.js, the icon
+   picker). */
+.icon-picker-layer { position: fixed; inset: 0; z-index: 1000; }
+/* The picker (64-71): 420 wide, corners of 12, a line of 1 in the pill
+   line on the card's fill, its shadow 12 soft, 2 down and black at 0.30. A
+   height held to the room it has clips it, as a popup's root clips its
+   content (Popup.cs 2222-2263). */
+.icon-picker {
+    position: fixed;
+    box-sizing: border-box;
+    width: 420px;
+    overflow: hidden;
+    border: var(--Hairline) solid var(--SteelPillLineBrush);
+    border-radius: 12px;
+    background: var(--CardBackgroundFillColorDefaultBrush);
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3);
+    color: var(--TextFillColorPrimaryBrush);
+}
+/* The body (72): 22 in from the sides, 16 over and under. */
+.icon-picker-body { padding: 16px 22px; }
+/* The tab switch (74-82), at the body's left. */
+.icon-picker .icon-picker-tabs { display: flex; width: max-content; }
+/* The categories' bar (93-108): 12 under the switch, 8 over the grid,
+   each category a segment 32 square with no padding, 4 before the next,
+   its emoji at 16 in the emoji faces (CategoryRadio, 53-61, and
+   Common/TextFaces.cs 28). */
+.icon-picker-categories { display: flex; margin: 12px 0 8px; }
+.icon-picker .icon-picker-category {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    min-height: 32px;
+    margin-right: 4px;
+    padding: 0;
+    font-family: "Segoe UI Emoji", "Segoe UI Symbol", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    font-size: 16px;
+}
+/* The grids' viewers (111-113, 137-139): 180 tall, or 232 on Images,
+   scrolling up and down only, 16 into the body's right inset, with what
+   they hold 16 in from their right, so the bar stands clear of the last
+   column. */
+.icon-picker-scroll { height: 180px; margin-right: -16px; overflow-x: hidden; overflow-y: auto; }
+.icon-picker-scroll.tall { height: 232px; }
+.icon-picker-scroll > * { margin-right: 16px; }
+/* The tiles' panels (116, 153): TileGridPanel with MinItemWidth 40, Gap 6
+   and MaxColumns 8, which gives the picker's 374 eight columns. */
+.icon-picker-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }
+/* A choice (IconTile, 21-52): 40 square at its column's left, corners of
+   8, a line of 1 in the pill line on the raised fill, the lift fill under
+   the pointer, and the icon held now on the ember pick fill inside the
+   ember edge, under the pointer too. An emoji is at 18 in the emoji faces
+   (121-127), and a package entry has 3 inside it (158). */
+.icon-picker-tile {
+    justify-self: start;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: var(--Hairline) solid var(--SteelPillLineBrush);
+    border-radius: 8px;
+    background: var(--SteelRaisedBrush);
+    color: var(--TextFillColorPrimaryBrush);
+    cursor: pointer;
+}
+.icon-picker-tile:hover { background: var(--SteelLiftBrush); }
+.icon-picker-tile.current, .icon-picker-tile.current:hover { background: var(--EmberCardPickBrush); border-color: var(--EmberBrush); }
+.icon-picker-tile.emoji {
+    font-family: "Segoe UI Emoji", "Segoe UI Symbol", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    font-size: 18px;
+}
+.icon-picker-tile.image { padding: 3px; }
+/* The line for no packages (140-142): 13 in the tertiary text, wrapping,
+   12 under the switch. */
+.icon-picker-none { margin-top: 12px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
+/* A package's name (147-150): 13 in the tertiary text, 12 over and 8
+   under it, cut with an ellipsis. */
+.icon-picker-package {
+    margin: 12px 0 8px;
+    overflow: hidden;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+/* The foot (182-188): a hairline in the soft steel line over it, 22 in
+   from the sides and 14 over and under, its buttons 10 apart and 10
+   between lines, the quiet one leading (DialogFootPanel, Dialogs.xaml
+   27-31). Clear is 36 tall at the least with 16 at its sides, corners of
+   6 and its words at 14 (DialogQuietButton, 59-67). */
+.icon-picker-foot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 14px 22px;
+    border-top: var(--Hairline) solid var(--SteelLineSoftBrush);
+}
+.icon-picker-foot > .icon-picker-clear { min-height: 36px; padding: 0 16px; border-radius: 6px; font-size: 14px; }
