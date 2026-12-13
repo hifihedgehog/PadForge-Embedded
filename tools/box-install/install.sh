@@ -104,10 +104,11 @@ if [ -f "$H/.program-files" ]; then
         rm -f "$H/$f"
     done
 fi
-( cd "$here/app" && tar -cf - . ) | ( cd "$H" && tar -xf - --no-same-owner )
+( cd "$here/app" && tar -cf - . ) | ( cd "$H" && tar -xf - --no-same-owner --no-overwrite-dir )
 install -m 0644 "$here/program-files" "$H/.program-files"
 chmod 0755 "$H/CoreCheck"
 chown -R padforge:padforge "$H"
+chmod 0750 "$H"
 install -d -m 0755 "$L" "$S"
 install -m 0644 "$here/lib/libSDL3.so.0" "$L/libSDL3.so.0.new" && mv -f "$L/libSDL3.so.0.new" "$L/libSDL3.so.0"
 gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$L/libwinshim.so.new" "$here/src/winshim.c" -lpthread
@@ -139,8 +140,12 @@ if [ -n "$headers" ]; then
     dkms status "raw-gadget/$v" | grep -q . || dkms add "raw-gadget/$v"
     for h in $headers; do
         k=${h#linux-headers-}
-        say "building Raw Gadget for kernel $k"
-        dkms install "raw-gadget/$v" -k "$k"
+        if dkms status "raw-gadget/$v" -k "$k" | grep -q ': installed'; then
+            say "Raw Gadget $v is already built for kernel $k"
+        else
+            say "building Raw Gadget for kernel $k"
+            dkms install "raw-gadget/$v" -k "$k"
+        fi
     done
 fi
 echo raw_gadget > /etc/modules-load.d/padforge-embedded.conf

@@ -20,9 +20,11 @@ R=$(realpath "$1"); T=$2; IDS=$3; G=$4; L=$5; E=$6; C=$7
 [ -d "$R/usr" ] || { echo "no root at $R"; exit 2; }
 # The process name, since this script's own arguments name the box's files.
 if pgrep -x dotnet > /dev/null; then echo "a box already runs, nothing started"; exit 2; fi
+# A process that has just left the root can hold /dev for a moment.
 unmount() {
     for m in run/udev dev sys proc; do
-        mountpoint -q "$R/$m" && umount -R "$R/$m"
+        mountpoint -q "$R/$m" || continue
+        umount -R "$R/$m" 2> /dev/null || { sleep 2; umount -R "$R/$m"; }
     done
     echo "mounts left under the root: $(grep -c " $R/" /proc/self/mountinfo)"
 }
