@@ -163,9 +163,9 @@
 
         // The Hotbar's switches (16856-16873) and controls (16733-16855).
         B.step("the Hotbar");
-        await switchUnit("Wrap Around", "HotbarWrap", 16859, 16860);
-        await switchUnit("Hide After Firing", "HotbarDismissOnFire", 16865, 16866);
-        await switchUnit("Re-Center Each Time", "HotbarRecenter", 16871, 16872);
+        await switchUnit("Wrap Around", "HotbarWrap", 16858, 16860);
+        await switchUnit("Hide After Firing", "HotbarDismissOnFire", 16864, 16866);
+        await switchUnit("Re-Center Each Time", "HotbarRecenter", 16870, 16872);
         var button = function (it) { return /Button/.test(it.Descriptor || ""); };
         var desc = function (it) { return it.Descriptor; };
         var hb = [["Previous", "HotbarPrevious", 16784, 16802], ["Next", "HotbarNext", 16810, 16828], ["Fire", "HotbarFire", 16836, 16854]];
