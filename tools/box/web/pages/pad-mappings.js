@@ -62,6 +62,14 @@
         Pad_ClearMappings: "Clear Mappings",         // 2088
         Pad_ClearMappingsConfirm: "Every mapping on this layer will be cleared. Source assignments, extra sources, and combine settings reset to defaults.", // 2089
         Common_Cancel: "Cancel",                     // 63
+        Common_Save: "Save",                         // 62
+        Pad_Shift_Configure: "Configure Activator…",  // 4068
+        Pad_Shift_Rename: "Rename Layer…",           // 4069
+        Pad_Shift_Copy: "Copy Layer Rows",           // 4074
+        Pad_Shift_Paste: "Paste Rows into Layer",    // 4075
+        Pad_Shift_Clear: "Clear Layer Rows",         // 4076
+        Pad_Shift_Delete: "Delete Layer",            // 4077
+        Pad_Shift_LayerName: "Layer Name",           // 4045
         Pad_Chip_Curve: "Curve",                     // 432
         Pad_Gyro: "Gyro",                            // 3213
         Pad_Chip_ShiftLayers: "Shift Layers",        // 433
@@ -2298,11 +2306,30 @@
                 }
                 b.appendChild(h("span", null, tab.LayerName || ""));
                 b.addEventListener("click", function () { if (sec && sec.pad) write(sec.pad, "ActiveLayerMask", mask); });
+                // The tab's menu (3066-3094) opens at the pointer when a
+                // press raised it, and centered on the tab when the
+                // keyboard did, by Shift+F10 or the Menu key, as WPF tells
+                // the two apart (PopupControlService.cs 1006-1015). A press
+                // on the tab marks it, and a key on it clears the mark,
+                // since the keyboard raises the menu on the tab that holds
+                // the focus, after a key there.
+                var pressed = false;
+                b.addEventListener("pointerdown", function () { pressed = true; });
+                b.addEventListener("keydown", function () { pressed = false; });
+                b.addEventListener("contextmenu", function (e) {
+                    e.preventDefault();
+                    var at = pressed ? { x: e.clientX, y: e.clientY } : "center";
+                    pressed = false;
+                    layerMenu(mask, b, at);
+                });
                 H.layers.appendChild(b);
                 hear(tab, "*", function () { schedule("head"); }, sec.headOffs);
                 if (focused !== null && focused === b.getAttribute("data-mask")) b.focus();
             });
         }
+        // The rename popup stands under its tab, which this has just drawn
+        // again.
+        syncRename();
 
         // The hint shows under the picture once a click on a control there
         // asks the box to record for its row.
@@ -2493,6 +2520,223 @@
         menu.off();
         if (menu.el.parentNode) menu.el.parentNode.removeChild(menu.el);
         if (sec.head) sec.head.more.setAttribute("aria-expanded", "false");
+    }
+
+    // A tab's menu (3052-3094), on every tab, Base too, each item on the
+    // tab's mask (Tag, 3031): Configure and Rename, Copy, Paste and Clear,
+    // then Delete. Rename opens the rename popup (PadPage.xaml.cs
+    // 3648-3688). On Base the box runs Configure for it (3654-3658), and
+    // Configure and Delete open windows the page does not show yet, so the
+    // three stand disabled. Copy, Paste and Clear run at once for a person
+    // (3801-3912). Copy keeps the layer's rows in a list every slot
+    // shares, never the clipboard (3321-3324, 3801-3819), and Paste puts
+    // that list on the layer (3821-3822), or does nothing while nothing
+    // has been copied (PasteLayer, 3829-3840). An item the box does not
+    // offer stands disabled.
+    function layerMenu(mask, tabButton, at) {
+        var pad = sec && sec.pad;
+        if (!pad) return;
+        var pop = pad.RenameLayerPopup;
+        function on(command, go) {
+            return function () { if (sec && sec.pad === pad && offers(pad, command)) go(); };
+        }
+        Kit.contextMenu(tabButton, [
+            { words: MW.Pad_Shift_Configure, enabled: false },
+            {
+                words: MW.Pad_Shift_Rename,
+                enabled: mask !== "Base" && !!pop && typeof pop === "object" && offers(pad, "ShiftLayer_Rename_Click"),
+                run: on("ShiftLayer_Rename_Click", function () { renameLayer(mask); })
+            },
+            Kit.MENU_SEPARATOR,
+            {
+                words: MW.Pad_Shift_Copy, enabled: offers(pad, "ShiftLayer_Copy_Click"),
+                run: on("ShiftLayer_Copy_Click", function () { run(pad, "ShiftLayer_Copy_Click", { mask: mask }); })
+            },
+            {
+                words: MW.Pad_Shift_Paste, enabled: offers(pad, "ShiftLayer_Paste_Click"),
+                run: on("ShiftLayer_Paste_Click", function () { run(pad, "ShiftLayer_Paste_Click", { mask: mask }); })
+            },
+            {
+                words: MW.Pad_Shift_Clear, enabled: offers(pad, "ShiftLayer_Clear_Click"),
+                run: on("ShiftLayer_Clear_Click", function () { run(pad, "ShiftLayer_Clear_Click", { mask: mask }); })
+            },
+            Kit.MENU_SEPARATOR,
+            { words: MW.Pad_Shift_Delete, enabled: false }
+        ], at);
+    }
+
+    // The rename popup (RenameLayerPopup, PadPage.xaml 3694-3723), which
+    // shows while the box's RenameLayerPopup is open: Layer Name over
+    // RenameLayerBox, the hint RenameLayerHint while the box shows it, and
+    // Save and Cancel. Save, and Enter in the box (RenameLayerBox_KeyDown,
+    // PadPage.xaml.cs 3690-3702), send the box's text to
+    // RenameLayerSave_Click. Cancel, Escape and a press outside the popup
+    // (StaysOpen False, which holds the mouse, pad-kit.js holdMouse) run
+    // RenameLayerCancel_Click. The popup opens and closes with the box's
+    // IsOpen, never before, so each of these reaches the box.
+    //
+    // A Popup under its target (Placement Bottom) on FlyoutSurface (App.xaml
+    // 1575-1580) with 10 inside and a stack 240 wide at the least, fading
+    // in and out over 150 (PopupAnimation Fade, Popup.cs 1705-1710 and
+    // 2901-2902, PopupRoot.cs 290-294). Its target is the tab Rename came
+    // from, or the row of tabs (3675-3678), and it follows the target as
+    // the tabs are drawn again. Tab goes round its three controls, as a
+    // popup's own window cannot pass the focus on (KeyboardNavigation.cs
+    // 1012-1034).
+    function renameLayer(mask) {
+        var H = sec.head, at = document.activeElement;
+        sec.renameMask = mask;
+        // Where the focus goes back when the popup closes: the tab that held
+        // it, as the menu gave it back there.
+        sec.renameBack = H && at && H.layers.contains(at) ? at.getAttribute("data-mask") : null;
+        run(sec.pad, "ShiftLayer_Rename_Click", { mask: mask });
+    }
+
+    function renamePopup() {
+        var pop = sec && sec.pad && sec.pad.RenameLayerPopup;
+        return pop && typeof pop === "object" && pop.$id !== undefined ? pop : null;
+    }
+
+    function tabOf(mask) {
+        var H = sec && sec.head;
+        if (!H || mask == null) return null;
+        var tabs = H.layers.children;
+        for (var i = 0; i < tabs.length; i++) if (tabs[i].getAttribute("data-mask") === mask) return tabs[i];
+        return null;
+    }
+
+    function syncRename() {
+        if (!sec || !sec.head) return;
+        var pop = renamePopup(), open = !!pop && pop.IsOpen === true, r = sec.rename;
+        if (open && (!r || r.closing)) {
+            if (r) dropRename();
+            openRename(pop);
+        } else if (!open && r && !r.closing) {
+            closeRename();
+        } else if (r && !r.closing) {
+            r.hint.textContent = pop.HintText == null ? "" : String(pop.HintText);
+            r.hint.hidden = pop.HintVisible !== true;
+            placeRename();
+        }
+    }
+
+    function openRename(pop) {
+        var r = sec.rename = { closing: false, timer: 0 };
+        var el = r.el = h("div", "ui-flyout pad-kit pm-rename-pop");
+        el.setAttribute("role", "dialog");
+        el.setAttribute("aria-label", MW.Pad_Shift_LayerName);
+        if (!Kit.animationsOn()) el.classList.add("still");
+        var stack = h("div", "pm-rename-stack");
+        stack.appendChild(h("div", "pm-rename-label", MW.Pad_Shift_LayerName));
+        r.src = new Kit.Source();
+        var input = r.input = Kit.keyboardRing(r.src, h("input", "text-box pm-rename-box"));
+        input.type = "text";
+        input.spellcheck = false;
+        input.autocomplete = "off";
+        input.setAttribute("aria-label", MW.Pad_Shift_LayerName);
+        // RenameLayerBox.Text as the box set it when it opened (3669-3672).
+        input.value = pop.Text == null ? "" : String(pop.Text);
+        stack.appendChild(input);
+        r.hint = h("div", "pm-rename-hint");
+        r.hint.setAttribute("aria-live", "polite");
+        r.hint.textContent = pop.HintText == null ? "" : String(pop.HintText);
+        r.hint.hidden = pop.HintVisible !== true;
+        stack.appendChild(r.hint);
+        var foot = h("div", "pm-rename-buttons");
+        var save = r.save = h("button", "ui-button ember-primary pm-rename-save", MW.Common_Save);
+        save.type = "button";
+        var cancel = r.cancel = h("button", "ui-button pm-rename-cancel", MW.Common_Cancel);
+        cancel.type = "button";
+        foot.appendChild(save);
+        foot.appendChild(cancel);
+        stack.appendChild(foot);
+        el.appendChild(stack);
+        document.body.appendChild(el);
+
+        save.addEventListener("click", saveRename);
+        cancel.addEventListener("click", cancelRename);
+        // Enter while an input method composes is the method's.
+        input.addEventListener("keydown", function (e) {
+            if (e.key !== "Enter" || e.isComposing) return;
+            e.preventDefault();
+            saveRename();
+        });
+        el.addEventListener("keydown", function (e) {
+            if (e.key === "Escape") {
+                e.preventDefault();
+                e.stopPropagation();
+                cancelRename();
+            } else if (e.key === "Tab") {
+                var ring = [input, save, cancel], i = ring.indexOf(document.activeElement);
+                e.preventDefault();
+                ring[(i < 0 ? 0 : i + (e.shiftKey ? ring.length - 1 : 1)) % ring.length].focus();
+            }
+        });
+        r.letGo = Kit.holdMouse(el, cancelRename);
+        placeRename();
+        // Focus and SelectAll once the popup is laid out (3680-3686).
+        input.focus({ preventScroll: true });
+        input.select();
+    }
+
+    function placeRename() {
+        var r = sec && sec.rename;
+        if (!r || r.closing) return;
+        Kit.placePopup(r.el, tabOf(sec.renameMask) || sec.head.layers, "bottom", null, 0);
+    }
+
+    // Save: the box's handler shows a hint and keeps the popup open, or
+    // renames the layer and closes it (3704-3748). On a hint it gives the
+    // box the focus (3712), and on a name another layer has it also
+    // selects the text (3729-3732), the hint for a name left after the
+    // trim. A rename that closes the popup takes the focus with it.
+    function saveRename() {
+        var r = sec && sec.rename;
+        if (!r || r.closing) return;
+        var text = r.input.value;
+        run(sec.pad, "RenameLayerSave_Click", { text: text });
+        r.input.focus({ preventScroll: true });
+        if (text.trim()) r.input.select();
+    }
+
+    function cancelRename() {
+        var r = sec && sec.rename;
+        if (!r || r.closing) return;
+        // The press outside goes no further, and the next one is the page's.
+        if (r.letGo) { r.letGo(); r.letGo = null; }
+        run(sec.pad, "RenameLayerCancel_Click");
+    }
+
+    // The box closed it: the popup fades out, and a focus it held goes
+    // back to the tab Rename came from.
+    function closeRename() {
+        var r = sec.rename;
+        r.closing = true;
+        var had = r.el.contains(document.activeElement);
+        if (r.letGo) { r.letGo(); r.letGo = null; }
+        r.src.close();
+        r.el.setAttribute("aria-hidden", "true");
+        var back = tabOf(sec.renameBack);
+        sec.renameMask = sec.renameBack = null;
+        if (had) {
+            if (back) back.focus({ preventScroll: true });
+            else r.input.blur();
+        }
+        if (r.el.classList.contains("still")) dropRename();
+        else {
+            r.el.classList.add("closing");
+            r.timer = global.setTimeout(function () { if (sec && sec.rename === r) dropRename(); }, 150);
+        }
+    }
+
+    function dropRename() {
+        var r = sec && sec.rename;
+        if (!r) return;
+        sec.rename = null;
+        if (r.timer) global.clearTimeout(r.timer);
+        if (r.letGo) r.letGo();
+        if (!r.closing) r.src.close();
+        if (r.el.parentNode) r.el.parentNode.removeChild(r.el);
     }
 
     // ClearAllMappings_Click (PadPage.xaml.cs 4402-4423): the shared confirm
@@ -4534,7 +4778,8 @@
         sec = {
             pad: pad || null, st: stateOf(pad), root: root, type: "", rows: [], cols: [],
             offs: [], padOffs: [], listOffs: [], headOffs: [], popOffs: [], popTimers: [], flags: {}, frame: 0,
-            head: null, chips: null, list: null, menu: null, cellDown: null, keepClosed: null
+            head: null, chips: null, list: null, menu: null, cellDown: null, keepClosed: null,
+            renameOffs: [], rename: null, renameMask: null, renameBack: null
         };
         sec.type = typeOf(sec.pad);
         buildHead();
@@ -4546,6 +4791,10 @@
         el.appendChild(root);
         UI.upgrade(sec.head.el);
         if (sec.pad) hear(sec.pad, "*", onPadChange, sec.padOffs);
+        // The rename popup follows the box's, from the head's first drawing
+        // on (renderHead).
+        var rename = renamePopup();
+        if (rename) hear(rename, "*", syncRename, sec.renameOffs);
         // On a box the page follows, the view of the tab the page has just
         // written, else the view the box holds for this slot.
         var bp = global.padforge.pad, sentTab = bp.sentTab(sec.pad);
@@ -4574,6 +4823,8 @@
         dropFilter();
         dropList();
         dropPicture();
+        stop(sec.renameOffs);
+        dropRename();
         sec = null;
     }
 

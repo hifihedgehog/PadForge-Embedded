@@ -303,6 +303,37 @@
    CheckBoxBorderBrush, the accent with a check in the text on the accent
    when on, the words 8 after it, 2 over and under each. */
 .ui-flyout.pm-filter-pop { padding: 10px; min-width: 220px; box-sizing: border-box; background: var(--ComboBoxDropDownBackground); }
+
+/* The rename popup (3694-3723): FlyoutSurface (App.xaml 1575-1580), with
+   no shadow, as a Popup draws none, and 10 inside, around a stack 240 wide
+   at the least. Layer Name in the secondary text, 4 over the box. The
+   box is WPF-UI's TextBox with TextControlThemePadding (Variables.xaml 32)
+   and the text view's 2 at each side, 8 over the hint in the caution
+   color, 6 over the buttons. A Popup measures its content with no width
+   limit and narrows it only to the screen (PopupRoot.cs 137-200, Popup.cs
+   2618-2641), so a long hint widens the popup and wraps only at the
+   screen's edge, here the viewport's. Save (EmberAccentButton, App.xaml
+   867-881) and Cancel, 72 wide at the least and 6 apart, at the end. The
+   popup fades in and out over 150 (Popup.cs 2901-2902, PopupRoot.cs
+   290-294), straight, as a DoubleAnimation runs. */
+.ui-flyout.pm-rename-pop {
+    padding: 10px;
+    background: var(--ComboBoxDropDownBackground);
+    box-shadow: none;
+    animation: pm-pop-in 0.15s linear;
+}
+.ui-flyout.pm-rename-pop.closing { animation: pm-pop-out 0.15s linear forwards; pointer-events: none; }
+.ui-flyout.pm-rename-pop.still { animation: none; }
+@keyframes pm-pop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pm-pop-out { from { opacity: 1; } to { opacity: 0; } }
+.pm-rename-stack { display: flex; flex-direction: column; min-width: 240px; }
+.pm-rename-label { margin-bottom: 4px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; }
+.pad-kit .text-box.pm-rename-box { width: 100%; margin-bottom: 8px; padding: 8px 12px 7px; }
+.pm-rename-hint { margin-bottom: 6px; color: var(--SystemFillColorCautionBrush, var(--SystemFillColorCaution)); font-size: 14px; overflow-wrap: break-word; }
+.pm-rename-hint[hidden] { display: none; }
+.pm-rename-buttons { display: flex; justify-content: flex-end; }
+.pm-rename-buttons .ui-button { min-width: 72px; }
+.pm-rename-buttons .pm-rename-save { margin-right: 6px; }
 .pm-filter-head { margin-bottom: 6px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
 .pm-check {
     position: relative;
