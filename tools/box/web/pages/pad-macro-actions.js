@@ -247,21 +247,16 @@
 
     // Left out on the box: these
     // whole sentences of PadForge's leave the hints and the type list's
-    // tooltips as the page draws them (lessRuled). Set Chroma Color's hint
-    // loses its last sentence, since Razer Synapse is software on the PC.
-    // The others speak only of the Screen
-    // Overlay, a window PadForge draws on the PC's display.
+    // tooltips as the page draws them (lessRuled). Each speaks only of the
+    // Screen Overlay, a window PadForge draws on the PC's display (parity
+    // item Screen Overlay).
     //
-    // The box paints the macro's color straight to Razer devices, the path
-    // that runs with Synapse closed: RazerDirectBackend.cs 1147 reads the
-    // macro, and PeripheralOutputs.cs 1226-1231 paints its slot's Razer
-    // devices with no claim behind it. Show Keyboard Screen's hint
-    // (PadPage.xaml 15072) is drawn with its fields, which wait for Add
-    // Picture. The Stopwatch's tooltip and hint (6110, 6113) stay whole,
-    // since each names the Screen Overlay in a sentence about keyboard
-    // screens.
+    // Show Keyboard Screen's hint (PadPage.xaml 15072) is drawn with its
+    // fields, which wait for Add Picture. The Stopwatch's tooltip and hint
+    // (Strings.resx 6110, 6113) stay whole, since each names the Screen
+    // Overlay in a sentence about keyboard screens. Set Chroma Color's hint
+    // (4850) stays whole as well.
     var RULED_OUT = [
-        "Needs Razer Synapse running.", // 4850
         "A Screen Overlay moves when its zoom is above 100 percent, whichever slot runs the macro. " +
             "A macro that names one overlay moves that overlay alone.", // 6117
         "A Screen Overlay moves the same way when its zoom is above 100 percent.", // 6115
@@ -1465,7 +1460,7 @@
                 var part = K.stack("macro-actions-chroma");
                 part.appendChild(tag(K.colorPicker(src, a, ["LightbarR", "LightbarG", "LightbarB"]), 14732));
                 part.appendChild(swatch(src, a));
-                part.appendChild(note(lessRuled(SW.MacroAction_SetChromaColor_Hint)));
+                part.appendChild(note(SW.MacroAction_SetChromaColor_Hint));
                 return part;
             }
         },
