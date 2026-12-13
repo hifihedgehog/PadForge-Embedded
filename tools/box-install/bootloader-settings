@@ -1,0 +1,44 @@
+#!/bin/sh
+# Turns off network install in a Raspberry Pi's bootloader, as Raspberry
+# Pi's boot-time white paper (RP-010196-WP-1, Network Install) advises for a
+# device that does not need it: NET_INSTALL_ENABLED=0 and
+# NET_INSTALL_AT_POWER_ON=0. The bootloader's documentation sets
+# NET_INSTALL_ENABLED to 1 by default on the Pi 4B, the Pi 5 and the
+# keyboard models, which then start USB and list every device at each boot
+# to look for a keyboard (rpi-documentation, eeprom-bootloader.adoc). On
+# a Pi 400, with a controller in a USB port, that cost about 61 s of each
+# reboot.
+#
+# The settings go in as the white paper puts them in, with
+# rpi-eeprom-config --apply, which writes them into the newest bootloader
+# image for the board and has the bootloader take that image at the next
+# boot. rpi-eeprom-update carries a bootloader's settings into each newer
+# image it installs (its prepareImage), so the change outlasts updates.
+# The boot order is left alone: a box starts from its card, which is first
+# in the default order. Boards with no bootloader image to update, such as
+# the Pi 3, are left alone. Run as root.
+set -eu
+latest=$(rpi-eeprom-update -l 2> /dev/null) || latest=""
+if [ -z "$latest" ] || [ ! -f "$latest" ]; then
+    echo "bootloader-settings: no bootloader image for this board, nothing changed"
+    exit 0
+fi
+current=$(rpi-eeprom-config 2> /dev/null) || {
+    echo "bootloader-settings: the bootloader's settings could not be read, nothing changed"
+    exit 0
+}
+# Unset, NET_INSTALL_ENABLED is 1 and NET_INSTALL_AT_POWER_ON is 0.
+enabled=$(printf '%s\n' "$current" | sed -n 's/^NET_INSTALL_ENABLED=//p' | sort -u)
+atpower=$(printf '%s\n' "$current" | sed -n 's/^NET_INSTALL_AT_POWER_ON=//p' | sort -u)
+if [ "$enabled" = 0 ] && { [ -z "$atpower" ] || [ "$atpower" = 0 ]; }; then
+    echo "bootloader-settings: network install is off already, nothing changed"
+    exit 0
+fi
+f=$(mktemp)
+printf '%s\n' "$current" | grep -v -E '^(NET_INSTALL_ENABLED|NET_INSTALL_AT_POWER_ON)=' > "$f" || true
+printf '\n[all]\nNET_INSTALL_ENABLED=0\nNET_INSTALL_AT_POWER_ON=0\n' >> "$f"
+status=0
+rpi-eeprom-config --apply "$f" || status=$?
+rm -f "$f"
+[ "$status" = 0 ] || exit "$status"
+echo "bootloader-settings: network install turned off, from the next boot"

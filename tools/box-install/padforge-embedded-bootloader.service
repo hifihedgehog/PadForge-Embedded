@@ -1,0 +1,16 @@
+[Unit]
+Description=PadForge Embedded bootloader settings
+# Once per install, so a later change made by hand stays, with a stamp as
+# rpi-preseed's first-boot unit has one (rpi-image-gen, rpi-preseed.adoc).
+ConditionPathExists=!/var/lib/padforge-embedded-bootloader/done
+ConditionPathExists=/usr/bin/rpi-eeprom-config
+After=rpi-eeprom-update.service
+
+[Service]
+Type=oneshot
+StateDirectory=padforge-embedded-bootloader
+ExecStart=/usr/lib/padforge-embedded/bootloader-settings
+ExecStartPost=/usr/bin/touch /var/lib/padforge-embedded-bootloader/done
+
+[Install]
+WantedBy=multi-user.target

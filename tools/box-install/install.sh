@@ -5,7 +5,7 @@
 # it), on the board itself or in an image's root through chroot. It can be
 # run again to update the box: the box's settings and access code stay.
 #
-#   install.sh [--no-start]
+#   install.sh [--no-start] [--keep-bootloader]
 #
 # What it does, in order:
 #  1. Installs the packages the box needs at run time (the file packages)
@@ -27,7 +27,9 @@
 #     box's user and nothing runs under sudo.
 #  5. On a Raspberry Pi, turns the USB-C port into a USB device port
 #     (dtoverlay=dwc2,dr_mode=peripheral in config.txt), which takes effect
-#     after a reboot.
+#     after a reboot, and installs padforge-embedded-bootloader.service,
+#     which turns off network install in the bootloader once
+#     (bootloader-settings). --keep-bootloader leaves the bootloader alone.
 #  6. Installs padforge-embedded.service and enables it. On a running system
 #     it also starts it, unless --no-start or step 5 needs a reboot first.
 #
@@ -38,9 +40,11 @@ set -eu
 export LC_ALL=C
 here=$(cd "$(dirname "$0")" && pwd)
 start=yes
+bootloader=yes
 for a in "$@"; do
     case "$a" in
         --no-start) start=no ;;
+        --keep-bootloader) bootloader=no ;;
         *)
             echo "unknown option $a"
             exit 2
@@ -190,6 +194,17 @@ if [ -f "$C" ] && dpkg-query -W -f '${Status}\n' 'linux-image-rpi-*' 2> /dev/nul
         printf '\n[all]\n# The USB-C port as a USB device port, for PadForge Embedded\ndtoverlay=dwc2,dr_mode=peripheral\n' >> "$C"
         say "set the USB-C port to device mode in $C, which takes effect after a reboot"
         reboot=yes
+    fi
+    if [ "$bootloader" = yes ]; then
+        install -m 0755 "$here/bootloader-settings" "$L/bootloader-settings"
+        install -m 0644 "$here/padforge-embedded-bootloader.service" /etc/systemd/system/padforge-embedded-bootloader.service
+        systemctl enable padforge-embedded-bootloader.service
+        if [ "$live" = yes ]; then
+            systemctl daemon-reload
+            systemctl start padforge-embedded-bootloader.service || say "the bootloader's settings were not changed, see journalctl -u padforge-embedded-bootloader"
+        fi
+    else
+        say "leaving the bootloader's settings as they are"
     fi
 fi
 
