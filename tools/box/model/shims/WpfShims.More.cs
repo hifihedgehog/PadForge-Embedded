@@ -444,6 +444,16 @@ namespace System.Windows.Controls
     [BoxModel.WpfShim]
     public class UserControl : ContentControl { }
 
+    /// <summary>A radio button (RadioButton.cs 20, dotnet/wpf, MIT) and the
+    /// name of its group (GroupName, 199-209). The box unchecks no other
+    /// button of the group: the lines set each button's IsChecked
+    /// themselves, and the page draws the buttons from that.</summary>
+    [BoxModel.WpfShim]
+    public class RadioButton : Primitives.ToggleButton
+    {
+        public string GroupName { get; set; } = string.Empty;
+    }
+
     [BoxModel.WpfShim]
     public class Button : Primitives.ButtonBase { }
 }

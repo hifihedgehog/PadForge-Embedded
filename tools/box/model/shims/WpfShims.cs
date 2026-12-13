@@ -464,6 +464,16 @@ namespace System.Windows
         // A window is collapsed until it is shown (WPF Window.cs 53-58). The box
         // shows none, so a window's IsVisible stays false.
         public Window() => Visibility = Visibility.Collapsed;
+
+        /// <summary>The window an element is in, which WPF reads from a
+        /// property each window passes down its tree (Window.cs 522-532).
+        /// The box builds no tree, so no element is in a window.</summary>
+        public static Window GetWindow(DependencyObject dependencyObject)
+        {
+            ArgumentNullException.ThrowIfNull(dependencyObject);
+            return null;
+        }
+
         public string Title { get; set; }
         public double Left { get; set; } = double.NaN;
         public double Top { get; set; } = double.NaN;
@@ -1007,6 +1017,10 @@ namespace System.Windows
         public object FindResource(object key) => Resources.Contains(key) ? Resources[key] : Application.Current?.FindResource(key);
         public object TryFindResource(object key) => Resources.Contains(key) ? Resources[key] : Application.Current?.TryFindResource(key);
         public object FindName(string name) => null;
+        /// <summary>WPF asks the scroller above the element to show it
+        /// (FrameworkElement.cs 3274-3281). The box lays nothing out and
+        /// scrolls nothing, so the request goes nowhere.</summary>
+        public void BringIntoView() { }
         public Controls.ContextMenu ContextMenu { get; set; }
         public DependencyObject TemplatedParent => null;
         // A resource reference takes the resource's value now. The box has
@@ -2064,17 +2078,54 @@ namespace System.Windows.Controls
     {
         public List<UIElement> Children { get; } = new();
     }
+
+    /// <summary>A grid (Grid.cs 30, dotnet/wpf, MIT) as the panel it is.
+    /// The box lays nothing out, so its rows and columns are not
+    /// here.</summary>
+    [BoxModel.WpfShim]
+    public class Grid : Panel { }
 }
 
 namespace System.Windows.Controls.Primitives
 {
+    /// <summary>A popup (PresentationFramework/System/Windows/Controls/
+    /// Primitives/Popup.cs, dotnet/wpf, MIT) as far as its child, its
+    /// placement and its open state go, with WPF's defaults: Placement
+    /// Bottom (431-437), StaysOpen true (525-531), PopupAnimation None
+    /// (755-760) and AllowsTransparency false (794-797). The box draws no
+    /// popup. Each change of IsOpen goes to Popups, which gives the page a
+    /// popup whose child it shows (IconPicker.cs).</summary>
     [BoxModel.WpfShim]
     public class Popup : FrameworkElement
     {
-        public bool IsOpen { get; set; }
+        bool _isOpen;
+
+        public bool IsOpen
+        {
+            get => _isOpen;
+            set
+            {
+                if (_isOpen == value) return;
+                _isOpen = value;
+                BoxModel.Popups.IsOpenChanged(this);
+            }
+        }
+
         public UIElement Child { get; set; }
         public UIElement PlacementTarget { get; set; }
+        public PlacementMode Placement { get; set; } = PlacementMode.Bottom;
+        public bool StaysOpen { get; set; } = true;
+        public PopupAnimation PopupAnimation { get; set; }
+        public bool AllowsTransparency { get; set; }
     }
+
+    /// <summary>PlacementMode.cs (dotnet/wpf, MIT), in its order.</summary>
+    [BoxModel.WpfShim]
+    public enum PlacementMode { Absolute, Relative, Bottom, Center, Right, AbsolutePoint, RelativePoint, Mouse, MousePoint, Left, Top, Custom }
+
+    /// <summary>PopupAnimation.cs (dotnet/wpf, MIT), in its order.</summary>
+    [BoxModel.WpfShim]
+    public enum PopupAnimation { None, Fade, Slide, Scroll }
 
     [BoxModel.WpfShim]
     public abstract class ButtonBase : ContentControl

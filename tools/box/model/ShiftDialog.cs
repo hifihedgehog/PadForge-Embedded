@@ -48,6 +48,12 @@ namespace PadForge.Views
             var pad = _currentPadVm;
             dlg.Closed += (_, _) =>
             {
+                // The icon picker the window's icon button opened closes
+                // with the window. No page call closes the window while the
+                // picker is open (PageRoot.Refuses), as in WPF a press on the
+                // window lands outside the popup, which only closes it
+                // (Popup.cs 1102-1122). This covers any other close.
+                if (pad.IconPickerPopup != null) pad.IconPickerPopup.IsOpen = false;
                 if (ReferenceEquals(pad.ShiftDialog, dlg)) pad.ShiftDialog = null;
                 if (dlg.DialogResult == true) saved();
             };
@@ -411,6 +417,11 @@ namespace PadForge.Views
         internal void Cancel() { DialogResult = false; Changed(); }
 
         internal void DeleteLayer() { DeleteLayerButton_Click(DeleteLayerButton, Args()); Changed(); }
+
+        /// <summary>The icon button (ShiftActivatorDialog.xaml 96-97), which
+        /// opens the shared icon picker under it (1106-1115). Its pick sets
+        /// the button's glyph or picture.</summary>
+        internal void PickIcon() { IconPickerButton_Click(IconPickerButton, Args()); Changed(); }
         internal void InputClear() { InputClear_Click(InputClearButton, Args()); Changed(); }
         internal void ChordSecondClear() { ChordSecondClear_Click(ChordSecondClearButton, Args()); Changed(); }
 
