@@ -544,17 +544,20 @@ static class CoreCheck
     }
 
     /// <summary>--serve: the box. PadForge's services start on the model's
-    /// thread, then the page server takes requests until SIGTERM.</summary>
+    /// thread, then the page server takes requests until SIGTERM. --no-sudo
+    /// runs the gadget script and the bridge as this process's user
+    /// (BoxGadget), as an installed box does (tools/box-install).</summary>
     static int Serve(string[] args, string sdl, string winshim)
     {
         static void Line(string text) => Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff} {text}");
         BoxModel.BoxCore.Prepare(sdl, winshim, Line);
         string gadgetScript = Option(args, "--gadget");
+        bool asRoot = !args.Contains("--no-sudo");
         var host = new BoxModel.CoreHost(() =>
         {
             if (gadgetScript == null) return new CheckGadget();
-            BoxModel.BoxGadget.ClearLeftovers();
-            return new BoxModel.BoxGadget(Path.GetFullPath(gadgetScript), Option(args, "--trace"), Line);
+            BoxModel.BoxGadget.ClearLeftovers(asRoot);
+            return new BoxModel.BoxGadget(Path.GetFullPath(gadgetScript), Option(args, "--trace"), Line, asRoot);
         }, AppContext.BaseDirectory, Line);
         if (!host.Start(TimeSpan.FromMinutes(2)))
         {

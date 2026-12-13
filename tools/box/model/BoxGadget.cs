@@ -4,13 +4,22 @@ using System.Globalization;
 namespace BoxModel
 {
     /// <summary>The board's USB device port. The gadget bridge
-    /// (tools/usb-gadget/usbip-gadget.c), run as root by gadget-run.sh,
-    /// imports the device served on the port's socket and plays it on the
+    /// (tools/usb-gadget/usbip-gadget.c), run by gadget-run.sh, imports the
+    /// device served on the port's socket and plays it on the
     /// board's USB controller to the computer the box plugs into. It takes
     /// the place of Windows' host controller, usbip-win2's vhci driver, which
     /// imports HIDMaestro's devices there. The bridge imports bus id 1-1 only
     /// (usbip-gadget.c 456-479), and gadget-run.sh drives the one controller
     /// under /sys/class/udc, so the box has one port.
+    ///
+    /// <para>On a development board the script and the bridge run as root
+    /// under sudo -n, and the script loads Raw Gadget when it is missing. An
+    /// installed box (tools/box-install) runs them as its own user instead:
+    /// Raw Gadget is loaded at boot and its node is open to the box's group,
+    /// and the bridge needs nothing else: raw_gadget.c makes no capability
+    /// check, the bridge's one device is /dev/raw-gadget (usbip-gadget.c
+    /// 1232), and it reads the controller's speed from /sys, which any user
+    /// may (636).</para>
     ///
     /// <para>The bridge starts as Supervisor starts it
     /// (Supervisor.cs 264-296) and stops as it stops it (321-342): SIGTERM
@@ -47,6 +56,7 @@ namespace BoxModel
         private const int StopWaitMs = 5000, KillWaitMs = 2000;
 
         private readonly string _script, _trace;
+        private readonly bool _asRoot;
         private readonly Action<string> _line;
         private readonly object _lock = new();
         private readonly Stopwatch _clock = Stopwatch.StartNew();
@@ -62,12 +72,14 @@ namespace BoxModel
         /// <paramref name="line"/> takes each line the bridge and the script
         /// print, and each line this port prints, which start with
         /// "box-gadget:". It is called on the threads that read the
-        /// processes' output.</summary>
-        public BoxGadget(string script, string trace = null, Action<string> line = null)
+        /// processes' output. <paramref name="asRoot"/> runs the script and
+        /// pkill under sudo -n, false as this process's own user.</summary>
+        public BoxGadget(string script, string trace = null, Action<string> line = null, bool asRoot = true)
         {
             _script = script ?? throw new ArgumentNullException(nameof(script));
             _trace = trace;
             _line = line ?? (_ => { });
+            _asRoot = asRoot;
         }
 
         public int Ports => 1;
@@ -89,15 +101,17 @@ namespace BoxModel
         }
 
         /// <summary>Stops a bridge an earlier run left, as the Supervisor
-        /// does at its start (Supervisor.cs 98-114). The bridge runs as root
-        /// under sudo, so it can outlive the program that started it.</summary>
-        public static void ClearLeftovers()
+        /// does at its start (Supervisor.cs 98-114). The bridge is the
+        /// script's child, not this process's, so it can outlive the program
+        /// that started it. <paramref name="asRoot"/> is the
+        /// constructor's.</summary>
+        public static void ClearLeftovers(bool asRoot = true)
         {
             if (!Running()) return;
-            Sudo("pkill", "-TERM", "-x", Bridge);
+            Signal(asRoot, "-TERM");
             var waited = Stopwatch.StartNew();
             while (Running() && waited.ElapsedMilliseconds < StopWaitMs) Thread.Sleep(50);
-            if (Running()) Sudo("pkill", "-KILL", "-x", Bridge);
+            if (Running()) Signal(asRoot, "-KILL");
         }
 
         public void Plug(int port, string socketPath, BoxDeviceInfo device)
@@ -138,11 +152,11 @@ namespace BoxModel
             {
                 if (!p.HasExited)
                 {
-                    Sudo("pkill", "-TERM", "-x", Bridge);
+                    Signal(_asRoot, "-TERM");
                     if (!p.WaitForExit(StopWaitMs))
                     {
                         _line("box-gadget: the bridge did not stop in 5 s and is killed");
-                        Sudo("pkill", "-KILL", "-x", Bridge);
+                        Signal(_asRoot, "-KILL");
                         p.WaitForExit(KillWaitMs);
                     }
                 }
@@ -152,16 +166,22 @@ namespace BoxModel
         }
 
         /// <summary>sudo -n sh gadget-run.sh - SOCKET, each argument its own,
-        /// as the Supervisor starts it.</summary>
+        /// as the Supervisor starts it, or sh gadget-run.sh - SOCKET as this
+        /// process's user.</summary>
         private void StartLocked()
         {
-            var psi = new ProcessStartInfo("sudo")
+            var psi = new ProcessStartInfo(_asRoot ? "sudo" : "sh")
             {
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false,
             };
-            foreach (string a in new[] { "-n", "sh", _script, "-", _socket }) psi.ArgumentList.Add(a);
+            if (_asRoot)
+            {
+                psi.ArgumentList.Add("-n");
+                psi.ArgumentList.Add("sh");
+            }
+            foreach (string a in new[] { _script, "-", _socket }) psi.ArgumentList.Add(a);
             if (_trace != null)
             {
                 psi.ArgumentList.Add("--trace");
@@ -271,11 +291,17 @@ namespace BoxModel
             return p.ExitCode == 0;
         }
 
-        private static void Sudo(params string[] args)
+        /// <summary>pkill SIGNAL -x usbip-gadget, under sudo -n when
+        /// <paramref name="asRoot"/>.</summary>
+        private static void Signal(bool asRoot, string signal)
         {
-            var psi = new ProcessStartInfo("sudo") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
-            psi.ArgumentList.Add("-n");
-            foreach (string a in args) psi.ArgumentList.Add(a);
+            var psi = new ProcessStartInfo(asRoot ? "sudo" : "pkill") { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
+            if (asRoot)
+            {
+                psi.ArgumentList.Add("-n");
+                psi.ArgumentList.Add("pkill");
+            }
+            foreach (string a in new[] { signal, "-x", Bridge }) psi.ArgumentList.Add(a);
             using var p = Process.Start(psi);
             if (p != null && !p.WaitForExit(StopWaitMs))
             {

@@ -1,0 +1,33 @@
+[Unit]
+Description=PadForge Embedded
+# The box starts without waiting for a network. Its page server listens on
+# every address (model/PageServer.cs, Bind "*") and its USB/IP links are Unix
+# sockets, so nothing at startup needs one.
+
+[Service]
+# A system user that install.sh makes. The input group opens the
+# controllers' event and hidraw nodes, and the box's own group opens
+# /dev/raw-gadget (70-padforge-embedded.rules).
+User=padforge
+Group=padforge
+SupplementaryGroups=input
+Environment=SDL_VIDEO_DRIVER=dummy
+# PadForge keeps its settings and other files beside its program
+# (App.xaml.cs 531, SettingsService.cs 251), so the box's program lives in
+# its user's home, which the user owns.
+WorkingDirectory=/var/lib/padforge-embedded
+# Started this early, the box could reach SDL while udev still has the
+# boot's device events queued, before 70-padforge-embedded.rules has opened
+# a pad's hidraw node to the input group. SDL could then read the pad
+# through evdev and find it again through HIDAPI once the node opens.
+# udevadm settle waits for that queue to empty, and a timeout does not
+# stop the box.
+ExecStartPre=-/usr/bin/udevadm settle --timeout=30
+ExecStart=/var/lib/padforge-embedded/CoreCheck /usr/lib/padforge-embedded/libSDL3.so.0 0 --serve --no-sudo --gadget /usr/lib/padforge-embedded/gadget-run --web /usr/share/padforge-embedded/web --assets /usr/share/padforge-embedded/assets --state /var/lib/padforge-embedded/box.json
+Restart=on-failure
+RestartSec=3
+KillMode=mixed
+TimeoutStopSec=40
+
+[Install]
+WantedBy=multi-user.target

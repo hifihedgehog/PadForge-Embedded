@@ -1,0 +1,27 @@
+# Debian 13 (trixie) packages the box needs at run time, each under the part
+# that needs it. One name per line. install.sh passes them to apt-get.
+#
+# .NET 10's runtime, which the box brings in its own folder: ICU for culture
+# data, OpenSSL for System.Security.Cryptography (the box's key store,
+# model/shims/BoundaryDataProtection.cs), zlib and the time zone data.
+# libc6, libgcc-s1 and libstdc++6 are in every Debian system.
+libicu76
+libssl3t64
+zlib1g
+tzdata
+# SDL3 loads these by name at run time (the .note.dlopen entries of
+# libSDL3.so.0), so ldd does not show them: libudev to find and watch
+# controllers, libusb for the devices SDL reaches only through it, the
+# GameCube adapter among them (src/hidapi/SDL_hidapi.c 795-812).
+libudev1
+libusb-1.0-0
+# Commands: pgrep and pkill, which the box runs (model/BoxGadget.cs),
+# udevadm (padforge-embedded.service), and modprobe and depmod (install.sh
+# and DKMS). The installed box runs nothing under sudo. The test setup's layout,
+# which starts the bridge with sudo -n, needs sudo as well.
+procps
+kmod
+udev
+# The page's address is the board's name with .local (model/PageServer.cs
+# 85), which mDNS answers.
+avahi-daemon

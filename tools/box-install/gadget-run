@@ -1,0 +1,36 @@
+#!/bin/sh
+# Runs the gadget bridge on the board's USB device controller until it exits,
+# as the box's own user (the box's --no-sudo, model/BoxGadget.cs). Raw Gadget
+# is loaded at boot (/etc/modules-load.d/padforge-embedded.conf) and its node
+# is open to the box's group (70-padforge-embedded.rules), so nothing here
+# needs root. tools/usb-gadget/gadget-run.sh does the same as
+# root and loads the module itself.
+# Usage: gadget-run LOGFILE SOCKET [usbip-gadget options]
+# SOCKET is the device's USB/IP socket. A LOGFILE of - sends the output to
+# standard output, where the box reads it.
+L=${1:?log file, or -}
+S=${2:?socket}
+shift 2
+G=/usr/lib/padforge-embedded/usbip-gadget
+run() {
+    echo "gadget-run: $S, uptime $(cut -d' ' -f1 /proc/uptime)"
+    if [ ! -e /dev/raw-gadget ]; then
+        echo "gadget-run: /dev/raw-gadget is missing, so the raw_gadget module is not loaded"
+        return
+    fi
+    # The first controller, where a board has more than one.
+    U=$(ls /sys/class/udc 2> /dev/null | head -1)
+    if [ -z "$U" ]; then
+        echo "gadget-run: no USB device controller under /sys/class/udc"
+        return
+    fi
+    echo "gadget-run: controller $U"
+    "$G" "$U" "$S" "$@"
+    echo "gadget-run: usbip-gadget exited with status $?"
+}
+if [ "$L" = "-" ]; then
+    run "$@" 2>&1
+else
+    mkdir -p "$(dirname "$L")"
+    run "$@" >> "$L" 2>&1
+fi

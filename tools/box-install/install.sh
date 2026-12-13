@@ -1,0 +1,180 @@
+#!/bin/sh
+# Turns a Debian 13 (trixie) system into the box: a controller adapter that
+# reads controllers through SDL and plays PadForge's devices on the board's
+# USB device port. Run as root from the unpacked payload (payload.sh makes
+# it), on the board itself or in an image's root through chroot. It can be
+# run again to update the box: the box's settings and access code stay.
+#
+#   install.sh [--no-start]
+#
+# What it does, in order:
+#  1. Installs the packages the box needs at run time (the file packages)
+#     and those that build its native parts: gcc and libc6-dev for the
+#     Windows call shim and the gadget bridge, and DKMS with each installed
+#     kernel's headers for Raw Gadget, which Raspberry Pi's kernels do not
+#     carry (CONFIG_USB_RAW_GADGET is not set).
+#  2. Makes the system user padforge, whose home /var/lib/padforge-embedded
+#     holds the box's program, because PadForge keeps its settings and other
+#     files beside its program (App.xaml.cs 531, SettingsService.cs 251).
+#  3. Puts SDL, the shim, the bridge and its script in
+#     /usr/lib/padforge-embedded and the page and the controller art in
+#     /usr/share/padforge-embedded, all owned by root.
+#  4. Builds Raw Gadget with DKMS for each installed kernel, loads it at boot
+#     and opens its node to the box's group alone, so the bridge runs as the
+#     box's user and nothing runs under sudo.
+#  5. On a Raspberry Pi, turns the USB-C port into a USB device port
+#     (dtoverlay=dwc2,dr_mode=peripheral in config.txt), which takes effect
+#     after a reboot.
+#  6. Installs padforge-embedded.service and enables it. On a running system
+#     it also starts it, unless --no-start or step 5 needs a reboot first.
+#
+# Kernels are taken from /lib/modules, not from the running kernel, so the
+# same script builds an image's root, where the running kernel is the build
+# machine's.
+set -eu
+export LC_ALL=C
+here=$(cd "$(dirname "$0")" && pwd)
+start=yes
+for a in "$@"; do
+    case "$a" in
+        --no-start) start=no ;;
+        *)
+            echo "unknown option $a"
+            exit 2
+            ;;
+    esac
+done
+[ "$(id -u)" = 0 ] || { echo "install.sh must run as root"; exit 1; }
+. /etc/os-release
+[ "${VERSION_CODENAME:-}" = trixie ] || { echo "this script is for Debian 13 (trixie), not ${PRETTY_NAME:-this system}"; exit 1; }
+arch=$(dpkg --print-architecture)
+[ "$arch" = "$(cat "$here/arch")" ] || { echo "this payload is for $(cat "$here/arch"), the system is $arch"; exit 1; }
+# A running system boots with systemd, whose folder exists only then. In an
+# image's root it does not, and nothing is reloaded or started.
+if [ -d /run/systemd/system ]; then live=yes; else live=no; fi
+L=/usr/lib/padforge-embedded
+S=/usr/share/padforge-embedded
+H=/var/lib/padforge-embedded
+say() { echo "install.sh: $*"; }
+
+# 1. Packages. Each installed kernel needs its headers for DKMS unless it
+# carries Raw Gadget itself. A root with no kernel, such as a test root,
+# gets no module.
+say "reading the package lists"
+apt-get update -q
+kernels=$(ls /lib/modules 2> /dev/null || true)
+[ -n "$kernels" ] || say "no kernel under /lib/modules, so Raw Gadget is not built"
+headers=""
+for k in $kernels; do
+    if [ -n "$(find "/lib/modules/$k/kernel" -name 'raw_gadget.ko*' 2> /dev/null)" ]; then
+        say "kernel $k carries raw_gadget"
+    elif apt-cache show "linux-headers-$k" > /dev/null 2>&1; then
+        headers="$headers linux-headers-$k"
+    else
+        say "no headers for kernel $k in the package lists, so Raw Gadget cannot be built for it"
+        say "update the system (apt full-upgrade), reboot into the new kernel and run this script again"
+        exit 1
+    fi
+done
+runtime=$(grep -v '^#' "$here/packages" | grep . | tr '\n' ' ')
+build="gcc libc6-dev make"
+[ -z "$headers" ] || build="$build dkms$headers"
+say "installing packages"
+# shellcheck disable=SC2086
+DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends $runtime $build
+
+# 2. The box's user.
+getent group input > /dev/null || groupadd --system input
+if ! getent passwd padforge > /dev/null; then
+    useradd --system --user-group --home-dir "$H" --no-create-home --shell /usr/sbin/nologin \
+        --comment "PadForge Embedded" padforge
+fi
+install -d -o padforge -g padforge -m 0750 "$H"
+
+# 3. The program and its parts. A program file the old version had and the
+# new one lacks is removed. The user's files, such as PadForge.xml and
+# box.json, are in no list and stay.
+if systemctl is-active --quiet padforge-embedded.service 2> /dev/null; then
+    say "stopping the running box"
+    systemctl stop padforge-embedded.service
+fi
+( cd "$here/app" && find . -type f | sed 's|^\./||' | sort ) > "$here/program-files"
+if [ -f "$H/.program-files" ]; then
+    sort "$H/.program-files" | comm -23 - "$here/program-files" | while read -r f; do
+        rm -f "$H/$f"
+    done
+fi
+( cd "$here/app" && tar -cf - . ) | ( cd "$H" && tar -xf - --no-same-owner )
+install -m 0644 "$here/program-files" "$H/.program-files"
+chmod 0755 "$H/CoreCheck"
+chown -R padforge:padforge "$H"
+install -d -m 0755 "$L" "$S"
+install -m 0644 "$here/lib/libSDL3.so.0" "$L/libSDL3.so.0.new" && mv -f "$L/libSDL3.so.0.new" "$L/libSDL3.so.0"
+gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$L/libwinshim.so.new" "$here/src/winshim.c" -lpthread
+mv -f "$L/libwinshim.so.new" "$L/libwinshim.so"
+gcc -O2 -Wall -Wextra -pthread -o "$L/usbip-gadget.new" "$here/src/usbip-gadget.c"
+mv -f "$L/usbip-gadget.new" "$L/usbip-gadget"
+install -m 0755 "$here/gadget-run" "$L/gadget-run"
+for d in web assets; do
+    rm -rf "$S/$d.new"
+    cp -r "$here/$d" "$S/$d.new"
+    chown -R root:root "$S/$d.new"
+    chmod -R u=rwX,go=rX "$S/$d.new"
+    rm -rf "$S/$d"
+    mv "$S/$d.new" "$S/$d"
+done
+
+# 4. Raw Gadget.
+v=$(cat "$here/src/raw-gadget/VERSION")
+if [ -n "$headers" ]; then
+    for old in $(dkms status raw-gadget 2> /dev/null | sed -n 's|^raw-gadget/\([^,:]*\).*|\1|p' | sort -u); do
+        [ "$old" = "$v" ] || dkms remove "raw-gadget/$old" --all
+    done
+    if [ ! -d "/usr/src/raw-gadget-$v" ]; then
+        install -d "/usr/src/raw-gadget-$v"
+        install -m 0644 "$here/src/raw-gadget/raw_gadget.c" "$here/src/raw-gadget/raw_gadget.h" \
+            "$here/src/raw-gadget/Makefile" "/usr/src/raw-gadget-$v/"
+        sed "s/@VERSION@/$v/" "$here/dkms.conf" > "/usr/src/raw-gadget-$v/dkms.conf"
+    fi
+    dkms status "raw-gadget/$v" | grep -q . || dkms add "raw-gadget/$v"
+    for h in $headers; do
+        k=${h#linux-headers-}
+        say "building Raw Gadget for kernel $k"
+        dkms install "raw-gadget/$v" -k "$k"
+    done
+fi
+echo raw_gadget > /etc/modules-load.d/padforge-embedded.conf
+install -m 0644 "$here/70-padforge-embedded.rules" /etc/udev/rules.d/70-padforge-embedded.rules
+
+# 5. Raspberry Pi: the USB-C port as a USB device port.
+reboot=no
+C=/boot/firmware/config.txt
+if [ -f "$C" ] && dpkg-query -W -f '${Status}\n' 'linux-image-rpi-*' 2> /dev/null | grep -q 'ok installed'; then
+    if ! grep -q '^dtoverlay=dwc2,dr_mode=peripheral' "$C"; then
+        cp "$C" "$C.before-padforge-embedded"
+        printf '\n[all]\n# The USB-C port as a USB device port, for PadForge Embedded\ndtoverlay=dwc2,dr_mode=peripheral\n' >> "$C"
+        say "set the USB-C port to device mode in $C, which takes effect after a reboot"
+        reboot=yes
+    fi
+fi
+
+# 6. The service.
+install -m 0644 "$here/padforge-embedded.service" /etc/systemd/system/padforge-embedded.service
+systemctl enable padforge-embedded.service
+if [ "$live" = yes ]; then
+    systemctl daemon-reload
+    udevadm control --reload
+    modprobe raw_gadget 2> /dev/null || say "raw_gadget did not load for the running kernel $(uname -r)"
+    udevadm trigger --subsystem-match=hidraw --subsystem-match=misc --action=change
+    if [ "$reboot" = yes ]; then
+        say "installed. Reboot to start the box"
+    elif [ "$start" = yes ]; then
+        systemctl start padforge-embedded.service
+        say "installed and started"
+    else
+        say "installed, not started"
+    fi
+else
+    say "installed into this root. The box starts at its first boot"
+fi
+say "the access code for the page is in $H/box.json once the box has started"

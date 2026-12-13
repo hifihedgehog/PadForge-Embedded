@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Makes the payload that install.sh installs, as a folder and a .tar.gz of it
+# in OUT_DIR: the box's program published for linux-arm64 with .NET's runtime
+# included, SDL, the page, the controller art, the sources the board builds
+# (the Windows call shim, the gadget bridge and Raw Gadget), and the
+# installer's own files. It refuses while anything under
+# tools/ differs from HEAD.
+#
+# The page comes from the git checkout PAGES (default ../pages) at
+# PAGECOMMIT (default its HEAD), since the page is ported on its own branch,
+# with PadForge's layout script and styles laid out as the box's web folder lays
+# them out. SDL and the art come from the board, where the test box's came
+# from: SDL is the fork's build in ~/build/sdl
+# and the art is build.sh's, in ~/assets. Raw Gadget's source comes from the
+# clone in ../sources/raw-gadget at RAWGADGET (default 8c6de54), read
+# with git show so its line ends are the repository's.
+#
+# Usage: CORE=... [PAGES=...] [PAGECOMMIT=...] [RAWGADGET=...] payload.sh OUT_DIR
+set -euo pipefail
+C="${CORE:?CORE must name the core folder, which holds pf and dll}"
+out="${1:?the output folder}"
+here="$(cd "$(dirname "$0")" && pwd)"
+repo="$(git -C "$here" rev-parse --show-toplevel)"
+commit="$(git -C "$repo" rev-parse --short HEAD)"
+if [ -n "$(git -C "$repo" status --porcelain -- tools)" ]; then
+    echo "tools/ differs from HEAD $commit, no payload made"
+    git -C "$repo" status --short -- tools | head -10
+    exit 1
+fi
+pages="${PAGES:-$repo/../pages}"
+pagecommit="$(git -C "$pages" rev-parse --short "${PAGECOMMIT:-HEAD}")"
+rg="${SOURCES:-$repo/../sources}/raw-gadget"
+rgc="$(git -C "$rg" rev-parse --short=7 "${RAWGADGET:-8c6de54}")"
+pfc="$(git -C "$C/pf" rev-parse --short=9 HEAD)"
+
+mkdir -p "$C/logs"
+RID=linux-arm64 bash "$repo/tools/box/corecheck/build/corebuild.sh" "$repo/tools/box/model" \
+    "$C/work-payload" "$C/logs/payload-$commit.log" > "$C/logs/payload-$commit.out" 2>&1 || true
+if ! tail -1 "$C/logs/payload-$commit.out" | grep -q "errors 0"; then
+    echo "the build of $commit failed, no payload made"; tail -3 "$C/logs/payload-$commit.out"; exit 1
+fi
+
+name="padforge-embedded-$commit-arm64"
+p="$out/$name"
+rm -rf "$p" "$out/$name.tar.gz"
+mkdir -p "$p/app" "$p/lib" "$p/src/raw-gadget" "$p/web/css" "$p/web/js"
+cp -r "$C/work-payload/out/." "$p/app/"
+for f in install.sh packages gadget-run padforge-embedded.service 70-padforge-embedded.rules dkms.conf; do
+    cp "$here/$f" "$p/"
+done
+echo arm64 > "$p/arch"
+git -C "$repo" show "HEAD:tools/box/winshim/winshim.c" > "$p/src/winshim.c"
+git -C "$repo" show "HEAD:tools/usb-gadget/usbip-gadget.c" > "$p/src/usbip-gadget.c"
+for f in raw_gadget.c raw_gadget.h Makefile; do
+    git -C "$rg" show "$rgc:raw_gadget/$f" > "$p/src/raw-gadget/$f"
+done
+echo "$rgc" > "$p/src/raw-gadget/VERSION"
+git -C "$pages" archive "$pagecommit" tools/box/web | tar -x -C "$p" --strip-components=2
+cp "$C/pf/PadForge.App/WebAssets/css/padforge.css" "$C/pf/PadForge.App/WebAssets/css/layout_view.css" "$p/web/css/"
+cp "$C/pf/PadForge.App/WebAssets/js/layout_view.js" "$p/web/js/"
+ssh "${BOARD:?}" 'cat ~/build/sdl/libSDL3.so.0' > "$p/lib/libSDL3.so.0"
+ssh "${BOARD:?}" 'tar -C ~ -cf - assets' | tar -x -C "$p"
+{
+    echo "box $commit"
+    echo "page $pagecommit"
+    echo "PadForge $pfc"
+    echo "raw-gadget $rgc"
+    echo "SDL $(sha256sum "$p/lib/libSDL3.so.0" | cut -c1-16), the board's ~/build/sdl"
+    echo "HIDMaestro.Core $(sha256sum "$C/dll/HIDMaestro.Core.dll" | cut -c1-16)"
+    echo "PadForge.Engine $(sha256sum "$C/dll/PadForge.Engine.dll" | cut -c1-16)"
+} > "$p/VERSIONS"
+tar -C "$out" -czf "$out/$name.tar.gz" "$name"
+echo "made $out/$name.tar.gz, $(du -sh "$out/$name.tar.gz" | cut -f1)"
+cat "$p/VERSIONS"
