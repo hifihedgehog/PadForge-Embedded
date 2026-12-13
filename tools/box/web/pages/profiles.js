@@ -1016,17 +1016,29 @@
             }
             if (e.button !== 0 || pressable(e.target, v.frame, v.body)) return;
             e.preventDefault();
+            // DragMove (Window.cs 244-253) runs the system's move loop, which
+            // holds the mouse: nothing in the window sees the pointer move
+            // until the release, and DragMove then sends the release on. So
+            // the drag takes every move at the window, ahead of everything
+            // else, and lets the release through. A press that a control
+            // took without marking it handled, such as the color plate's
+            // (ColorPickerControl.xaml.cs 103-108), keeps the color at the
+            // press point, and the release ends its drag (124-128).
             var x0 = e.clientX, y0 = e.clientY, left = v.left, top = v.top;
+            function hold(ev) { ev.stopImmediatePropagation(); }
             function move(ev) {
+                ev.stopImmediatePropagation();
                 v.left = left + ev.clientX - x0;
                 v.top = top + ev.clientY - y0;
                 placeDialog(v, false);
             }
             function up() {
+                global.removeEventListener("pointermove", hold, true);
                 global.removeEventListener("mousemove", move, true);
                 global.removeEventListener("mouseup", up, true);
                 v.drop = null;
             }
+            global.addEventListener("pointermove", hold, true);
             global.addEventListener("mousemove", move, true);
             global.addEventListener("mouseup", up, true);
             v.drop = up;
