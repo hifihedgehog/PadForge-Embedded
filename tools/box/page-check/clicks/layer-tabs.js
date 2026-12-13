@@ -1,17 +1,22 @@
 // Checks a layer tab's menu (Views/PadPage.xaml 3066-3094) and the rename
 // popup (3694-3723) on a box. The run makes slot 1 as Add a Controller's
 // Xbox tile does when the box lists no slot (MainWindow.xaml.cs
-// 8784-8916), and adds two layers through PadForge's Shift Layer window,
-// which the box runs (AddShiftLayer_Click, PadPage.xaml.cs 3239-3291), as
-// clicks/shift-layers.js does, since the page does not draw that window
-// yet. While the first layer is shown it turns on NoInherit for the first
-// grid row, as the row's switch does (PadPage.xaml 1639-1640). The box's
+// 6264-6281), and adds two layers through the box's calls for PadForge's
+// Shift Layer window (AddShiftLayer_Click, PadPage.xaml.cs 3239-3291), as
+// clicks/shift-layers.js does. The window's own controls are
+// clicks/shift-window.js's. While the first layer is shown it turns on
+// NoInherit for the first grid row, as the row's switch does (PadPage.xaml
+// 1639-1640). The box's
 // 250 ms save writes each grid row into the shown layer's rows, NoInherit
 // with it (SettingsService.cs 6229 and 1191-1252).
 //
 // Every check then goes through the page. A right press on a tab opens its
-// menu at the pointer, and a click on an item runs it. Rename opens the
-// popup (PadPage.xaml.cs 3648-3688). The run checks the popup's hint for an
+// menu at the pointer, and a click on an item runs it. Configure Activator
+// opens the Shift Layer window on the tab's layer (PadPage.xaml.cs
+// 3394-3538), which the page draws, and the run closes it with the
+// window's Cancel. Rename opens the popup (3648-3688), and on the Base tab
+// it opens Base's window (3654-3658), which Escape closes. The run checks
+// the popup's hint for an
 // emptied box and for the other layer's name, Save, Cancel, Enter and
 // Escape in its box (3690-3754), and a press outside it. Copy, Paste and
 // Clear (3801-3912) are read through the first grid row's NoInherit, which
@@ -62,6 +67,7 @@
 
     function list(v) { return Array.isArray(v) ? v : []; }
     function text(v) { return JSON.stringify(v); }
+    function many(n, one, more) { return n + " " + (n === 1 ? one : more); }
     function shown(node) { return !!node && node.getClientRects().length > 0; }
     function idOf(v) { return v && typeof v === "object" ? (v.$id !== undefined ? v.$id : v.$ref) : undefined; }
     function deref(v) { return v && typeof v === "object" && v.$ref !== undefined ? M.byId(v.$ref) : v; }
@@ -75,12 +81,14 @@
     function popNow() { var p = deref(now().RenameLayerPopup); return p && typeof p === "object" ? p : null; }
     function rowNow() { return M.byId(row); }
     function confirmOpen() { var c = deref(now().ConfirmDialog); return c && typeof c === "object" ? c : null; }
+    function winNow() { var w = deref(now().ShiftDialog); return w && typeof w === "object" && w.$id !== undefined ? M.byId(w.$id) : null; }
 
     // What a fresh connection reads.
     function fDeref(f, v) { return v && typeof v === "object" && v.$ref !== undefined ? f.obj(v.$ref) : v; }
     function fTabs(f) { return list(f.get(pad.$id, "LayerTabs")).map(function (t) { return fDeref(f, t); }).filter(Boolean); }
     function fTab(f, mask) { return fTabs(f).filter(function (t) { return t.LayerMask === mask; })[0] || null; }
     function fPop(f) { return fDeref(f, f.get(pad.$id, "RenameLayerPopup")) || null; }
+    function fWin(f) { var w = fDeref(f, f.get(pad.$id, "ShiftDialog")); return w && typeof w === "object" ? w : null; }
     async function boxReads(what, check) {
         var f = await B.fresh();
         var bad = check(f);
@@ -108,10 +116,10 @@
     function menuItems() { var p = menuPopup(); return p ? Array.prototype.slice.call(p.querySelectorAll(".kit-menu > .kit-menu-item")) : []; }
     function popEl() { return q(".pm-rename-pop:not(.closing)"); }
 
-    // The Shift Layer window, which the box runs and the page does not
-    // draw yet, worked through its members as shift-layers.js does: the
-    // name, the first input the picker lists, then Save, which adds the
-    // layer and shows it. The new layer is known by its tab, not by the
+    // The Shift Layer window, worked through its members as
+    // shift-layers.js does while the page draws it: the name, the first
+    // input the picker lists, then Save, which adds the layer and shows
+    // it. The new layer is known by its tab, not by the
     // count, since a slot's tab list starts empty and the first rebuild
     // puts Base in it too (PadViewModel.cs 2825 and 2883-2907).
     async function addLayer(name) {
@@ -173,8 +181,8 @@
         await B.sleep(0);
     }
 
-    // The tab's menu: six items, Configure Activator and Delete Layer
-    // disabled, Rename disabled on Base. After a right press its top left
+    // The tab's menu: six items, Delete Layer disabled, since the page does
+    // not draw the confirm it asks yet. After a right press its top left
     // is at the pointer, and after Shift+F10 it stands centered on the tab
     // where the tab stood as the menu opened (PopupControlService.cs
     // 1006-1015), each unless the window's edge moved it. The menu slides
@@ -197,7 +205,7 @@
             if (!atPointer && m.right < vw - 1 && m.bottom < vh - 1) throw new Error("the menu after " + what + " does not stand at the pointer");
         }
         var off = menuItems().map(function (n) { return n.getAttribute("aria-disabled") === "true"; });
-        var want = [true, mask === "Base", false, false, false, true];
+        var want = [false, false, false, false, false, true];
         if (text(off) !== text(want)) throw new Error("the menu after " + what + " has disabled items " + text(off) + ", not " + text(want));
         return { items: menuItems(), atPointer: atPointer, centered: centered };
     }
@@ -223,6 +231,24 @@
         if (input.value !== name) throw new Error("the popup's box holds " + text(input.value) + " after " + what);
         if (document.activeElement !== input || input.selectionStart !== 0 || input.selectionEnd !== input.value.length) throw new Error("the popup's box does not hold the keyboard with its text selected after " + what);
         return { el: el, input: input, menu: menu };
+    }
+
+    // The Shift Layer window after an item opened it: the pad's ShiftDialog
+    // on the page's model, and the page's window with its name box.
+    async function windowOpened(what) {
+        var w = await B.waitFor(winNow, 8000, "the pad's ShiftDialog on the page's model after " + what);
+        var d = await B.waitFor(function () {
+            var x = q(".sh-dialog");
+            return shown(x) && shown(x.querySelector(".sh-name")) && x;
+        }, 5000, "the Shift Layer window to show after " + what);
+        return { obj: w, el: d, name: d.querySelector(".sh-name"), del: d.querySelector(".sh-delete") };
+    }
+    // The window gone: ShiftDialog null on the page's model and on a fresh
+    // connection, and the page's window gone.
+    async function windowGone(what, check) {
+        await B.waitFor(function () { return !now().ShiftDialog; }, 8000, "the pad's ShiftDialog null after " + what);
+        await B.waitFor(function () { return !q(".sh-dialog"); }, 3000, "the window to go after " + what);
+        await boxReads("after " + what, function (f) { return fWin(f) ? "reads the window open" : check(f); });
     }
 
     // No control holds the keyboard: the page's own body has it, as the main
@@ -287,7 +313,7 @@
         }
         tabs0 = tabsNow().length;
         if (tabsNow().some(function (t) { return t.IsBase !== true; })) throw new Error("the slot holds layers before the run");
-        out.notes.push((made ? "the run made the slot" : "the slot was there") + ", with " + tabs0 + " layer tabs");
+        out.notes.push((made ? "the run made the slot" : "the slot was there") + ", with " + many(tabs0, "layer tab", "layer tabs"));
         location.hash = "#/pad/" + slot;
         var strip = await B.waitFor(function () {
             var b = document.querySelectorAll(".section-strip-button")[0];
@@ -320,19 +346,17 @@
         await B.waitFor(function () { return shown(tabButton("Base")) && shown(tabButton(maskA)) && shown(tabButton(maskB)); }, 8000, "the page's layer tabs");
 
         // Rename Layer (3071), on the first layer's tab while the second is
-        // shown. The disabled items are clicked first and send nothing.
+        // shown. Delete Layer, which stands disabled, is clicked first and
+        // sends nothing.
         B.step("Rename");
         leftPress(tabButton(maskB), "the second layer's tab");
         var menu = await openMenu(maskA, "a right press on the first layer's tab");
         var words = menu.items.map(function (n) { return n.textContent; });
-        var quiet = B.asks(["ShiftLayer_Configure_Click", "ShiftLayer_Delete_Click"]);
-        try {
-            B.click(menu.items[0], "Configure Activator");
-            B.click(menu.items[5], "Delete Layer");
-        } finally { var none = quiet.stop(); }
-        if (none.length) throw new Error("a disabled item sent " + none[0].command);
-        if (menuItems().length !== 6) throw new Error("a click on a disabled item closed the menu");
-        out.notes.push("a tab's menu reads " + text(words) + ", and Configure Activator and Delete Layer stand disabled: a click on each sends nothing and leaves the menu open");
+        var quiet = B.asks(["ShiftLayer_Delete_Click"]);
+        try { B.click(menu.items[5], "Delete Layer"); } finally { var none = quiet.stop(); }
+        if (none.length) throw new Error("the disabled Delete Layer sent " + none[0].command);
+        if (menuItems().length !== 6) throw new Error("a click on the disabled Delete Layer closed the menu");
+        out.notes.push("a tab's menu reads " + text(words) + ", and Delete Layer stands disabled: a click on it sends nothing and leaves the menu open");
         await runItem(menu.items, 1, "ShiftLayer_Rename_Click", maskArg(maskA), "Rename Layer");
         await B.waitFor(function () { var p = popNow(); return p && p.IsOpen === true; }, 8000, "RenameLayerPopup open on the page's model");
         var el = await B.waitFor(function () { var e = popEl(); return shown(e) && e; }, 3000, "the popup to show");
@@ -350,10 +374,10 @@
         var under = Math.abs(pr.top - t.bottom) <= 1, over = Math.abs(pr.bottom - t.top) <= 1;
         var leftOk = Math.abs(pr.left - t.left) <= 1 || Math.abs(pr.right - document.documentElement.clientWidth) <= 1;
         if (!leftOk || (!under && !over)) throw new Error("the popup does not stand under or over the tab");
-        record(3071, "a right press on a layer's tab opens its menu " + (menu.atPointer ? "at the pointer" : "inside the window's edge") +
-            ", Configure Activator and Delete Layer disabled. Rename Layer sends ShiftLayer_Rename_Click with the tab's mask: RenameLayerPopup's IsOpen true, " +
+        var renameSaid = "a right press on a layer's tab opens its menu " + (menu.atPointer ? "at the pointer" : "inside the window's edge") +
+            ", Delete Layer disabled. Rename Layer sends ShiftLayer_Rename_Click with the tab's mask: RenameLayerPopup's IsOpen true, " +
             "Text the layer's name and the hint hidden, read on a fresh connection. The popup stands " + (under ? "under" : "over") +
-            " the tab, its box holding the keyboard with the name selected. The page cancels each right press on a tab, so the browser leaves the keyboard where it was");
+            " the tab, its box holding the keyboard with the name selected. The page cancels each right press on a tab, so the browser leaves the keyboard where it was";
 
         // The hint (3706): an emptied box, then the other layer's name by
         // Enter. Each keeps the popup open with the box holding the keyboard.
@@ -519,6 +543,37 @@
             await keyboardStays();
         }
         await leftPressHolds(maskB, "the second layer's tab");
+
+        // Configure Activator (3068) on the first layer's tab: the box opens
+        // the Shift Layer window on that layer, with Delete Layer, and the
+        // window's Cancel closes it with nothing changed (3457). The page
+        // gives the keyboard back to the tab that held it before the menu,
+        // as WPF's main window gives it to the control that last held it.
+        B.step("Configure Activator");
+        var mc = await openMenu(maskA, "a right press on the first layer's tab, for Configure Activator");
+        await runItem(mc.items, 0, "ShiftLayer_Configure_Click", maskArg(maskA), "Configure Activator on the first layer's tab");
+        var cw = await windowOpened("Configure Activator");
+        if (cw.name.value !== NAMES[2]) throw new Error("the window's name box holds " + text(cw.name.value) + ", not the layer's name");
+        if (!shown(cw.del) || !cw.del.disabled) throw new Error("Delete Layer is not shown disabled in the window of a layer");
+        await boxReads("after Configure Activator", function (f) {
+            var w = fWin(f);
+            if (!w) return "reads no window";
+            if (w.LayerNameBoxText !== NAMES[2]) return "reads another name in the window";
+            if (w.DeleteLayerButtonVisible !== true) return "reads Delete Layer hidden";
+        });
+        var hk = B.asks(["Cancel", "SaveButton_Click"]);
+        try { B.click(cw.el.querySelector(".pr-dlg-foot .pr-dlg-button:not(.ember-primary)"), "the window's Cancel"); } finally { var gk = hk.stop(); }
+        if (gk.length !== 1 || gk[0].command !== "Cancel" || gk[0].id !== cw.obj.$id) throw new Error("the window's Cancel sent " + gk.length + " calls, not one Cancel on the window");
+        await windowGone("the window's Cancel", function (f) {
+            var tb = fTab(f, maskA);
+            if (!tb || tb.LayerName !== NAMES[2]) return "reads the layer renamed";
+            if (f.get(pad.$id, "ActiveLayerMask") !== maskB) return "reads the slot on another layer";
+        });
+        heldBy = { el: tabButton(maskB), name: "the second layer's tab", command: "Configure Activator and the window's Cancel" };
+        keyboardBack("once the window has gone");
+        record(3068, "Configure Activator on a layer's tab, with another layer shown, sends ShiftLayer_Configure_Click with the tab's mask: the pad's ShiftDialog opens on that layer, " +
+            "its name in the window and Delete Layer shown, read on a fresh connection, and the page shows the window with Delete Layer disabled. The window's Cancel sends Cancel: " +
+            "the window closes with the layer's name and the shown layer as they were, read on a fresh connection, and the keyboard goes back to the tab that held it before the menu");
         B.step("Copy and Paste");
         await layerItem(maskA, 2, "ShiftLayer_Copy_Click", "the first layer's tab", maskB);
         await rowReads(maskB, false, "Copy on the first layer");
@@ -549,7 +604,36 @@
         await leftPressHolds("Base", "the Base tab");
         if (baseValue !== false) throw new Error("the first grid row reads NoInherit " + baseValue + " on Base, so a Paste of Base's rows would not differ from the first layer's");
         await layerItem("Base", 2, "ShiftLayer_Copy_Click", "the Base tab", "Base");
-        out.notes.push("the Base tab's Rename stands disabled, as a click there runs Configure in PadForge");
+        // Rename Layer on the Base tab: PadForge runs Configure for Base
+        // (3654-3658), whose window holds Base's name, color and icon
+        // (3403-3420), and opens no rename popup. Delete Layer stays hidden,
+        // as the window shows it only for a layer that exists
+        // (ShiftActivatorDialog.xaml 74 and .xaml.cs 428-434). Escape in the
+        // window closes it.
+        B.step("Rename on Base");
+        var mb = await openMenu("Base", "a right press on the Base tab, for Rename Layer");
+        await runItem(mb.items, 1, "ShiftLayer_Rename_Click", maskArg("Base"), "Rename Layer on the Base tab");
+        var bw = await windowOpened("Rename Layer on the Base tab");
+        if (shown(bw.del)) throw new Error("Base's window shows Delete Layer");
+        if (q(".pm-rename-pop")) throw new Error("Rename Layer on the Base tab opened the rename popup");
+        await boxReads("after Rename Layer on the Base tab", function (f) {
+            var w = fWin(f), p = fPop(f);
+            if (!w) return "reads no window";
+            if (w.DeleteLayerButtonVisible === true) return "reads Delete Layer shown in Base's window";
+            if (p && p.IsOpen === true) return "reads the rename popup open";
+        });
+        var hb = B.asks(["Cancel", "SaveButton_Click", "RenameLayerCancel_Click"]), tookB;
+        try { tookB = await B.press(bw.name, "Escape", "the name box of Base's window"); } finally { var gb = hb.stop(); }
+        if (!tookB) throw new Error("Escape in Base's window was left to the browser");
+        if (gb.length !== 1 || gb[0].command !== "Cancel" || gb[0].id !== bw.obj.$id) throw new Error("Escape in Base's window sent " + gb.length + " calls, not one Cancel on the window");
+        await windowGone("Escape in Base's window", function (f) {
+            if (f.get(pad.$id, "ActiveLayerMask") !== "Base") return "reads the slot on another layer";
+        });
+        heldBy = { el: tabButton("Base"), name: "the Base tab", command: "Rename Layer on the Base tab and Escape in its window" };
+        keyboardBack("once the window has gone");
+        record(3071, renameSaid + ". On the Base tab Rename Layer sends ShiftLayer_Rename_Click with Base's mask, and the box opens Base's Shift Layer window, " +
+            "with no Delete Layer and the rename popup closed, read on a fresh connection. Escape there sends Cancel: the window closes, read on a fresh connection, " +
+            "and the keyboard goes back to the Base tab");
         leftPress(tabButton(maskB), "the second layer's tab");
         await rowReads(maskB, true, "showing the second layer again");
         await leftPressHolds(maskB, "the second layer's tab");
@@ -614,14 +698,15 @@
                         await B.waitFor(function () { return !tabOf(mk) && !now().ConfirmDialog; }, 8000, "a layer's delete");
                     }
                     var fl = await B.fresh();
-                    out.notes.push("clean-up: " + left.length + " test layers deleted with Base shown, and a fresh connection reads " + fTabs(fl).length + " layer tabs, " + tabs0 + " at the start");
+                    out.notes.push("clean-up: " + many(left.length, "test layer", "test layers") + " deleted with Base shown, and a fresh connection reads " +
+                        many(fTabs(fl).length, "layer tab", "layer tabs") + ", " + tabs0 + " at the start");
                 }
             }
             if (made && pad && M.byId(pad.$id)) {
                 M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: slot - 1 });
                 await B.waitFor(function () { return !padOf(M.root()); }, 10000, "the slot's delete");
                 var f9 = await B.fresh();
-                out.notes.push("clean-up: a fresh connection lists " + list((f9.obj(M.root().$id) || {}).Pads).length + " pads");
+                out.notes.push("clean-up: a fresh connection lists " + many(list((f9.obj(M.root().$id) || {}).Pads).length, "pad", "pads"));
             }
             location.hash = startHash;
         } catch (e) {

@@ -217,18 +217,12 @@
 /* A layer's dot (3036-3049): 8 round, 6 before its name. */
 .pm-layer-dot { flex: none; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; }
 
-/* Add Layer (3103-3113): QuietButton (App.xaml 926-946) at 34 tall with 10
-   at its sides, the words in the primary text, 12 before what follows. */
-.ui-button.pm-addlayer {
-    min-height: 34px;
-    margin-right: 12px;
-    padding: 0 10px;
-    border-color: transparent;
-    background: transparent;
-    color: var(--TextFillColorPrimaryBrush);
-}
-.ui-button.pm-addlayer:hover { background: var(--SteelRaisedBrush); }
-.ui-button.pm-addlayer:active { background: var(--SteelLiftBrush); border-color: transparent; color: var(--TextFillColorPrimaryBrush); }
+/* Add Layer (3103-3113): QuietButton (App.xaml 926-946), which the
+   shared quiet look ports, at 34 tall with 10 at its sides, the words in
+   the primary text, 12 before what follows. While the box does not offer
+   its command it takes the shared disabled color. */
+.ui-button.pm-addlayer { min-height: 34px; margin-right: 12px; padding: 0 10px; color: var(--TextFillColorPrimaryBrush); }
+.ui-button.pm-addlayer:disabled { color: var(--ButtonForegroundDisabled); }
 
 /* The hint over the picture (3115-3118): 13 in the tertiary text, 4 in
    and 4 over and under, wrapping on a line of its own where it does not

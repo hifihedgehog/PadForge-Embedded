@@ -63,6 +63,8 @@
         Pad_ClearMappingsConfirm: "Every mapping on this layer will be cleared. Source assignments, extra sources, and combine settings reset to defaults.", // 2089
         Common_Cancel: "Cancel",                     // 63
         Common_Save: "Save",                         // 62
+        Pad_Shift_AddLayer: "Add Layer",             // 4038
+        Pad_Shift_AddLayer_Tooltip: "Add a shift layer. A second mapping table that activates while a button is held or toggled.", // 4039
         Pad_Shift_Configure: "Configure Activator…",  // 4068
         Pad_Shift_Rename: "Rename Layer…",           // 4069
         Pad_Shift_Copy: "Copy Layer Rows",           // 4074
@@ -2135,6 +2137,17 @@
         H.layers.hidden = true;
         lead.appendChild(H.layers);
 
+        // Add Layer (AddShiftLayerButton, 3103-3113): a QuietButton in the
+        // primary text color with a plus, shown with the list, where a new
+        // layer's rows are edited.
+        H.add = h("button", "ui-button quiet pm-addlayer");
+        H.add.type = "button";
+        H.add.title = MW.Pad_Shift_AddLayer_Tooltip;
+        H.add.appendChild(UI.strokeIcon(Icons.LINES.plus, 14, 2));
+        H.add.appendChild(h("span", null, MW.Pad_Shift_AddLayer));
+        H.add.hidden = true;
+        lead.appendChild(H.add);
+
         // How to map a control, over the picture (PictureHint, 3114-3118).
         H.hint = h("div", "pm-hint");
         H.hint.hidden = true;
@@ -2260,6 +2273,12 @@
             schedule("list");
         });
 
+        // AddShiftLayer_Click (PadPage.xaml.cs 3239-3291) on the box, which
+        // opens the Shift Layer window that pad-shift.js draws.
+        H.add.addEventListener("click", function () {
+            if (sec && sec.pad) run(sec.pad, "AddShiftLayer_Click");
+        });
+
         // MapAllToggle_Click (PadPage.xaml.cs 4374-4383): Stop while Map All
         // runs, else Map All.
         H.mapAll.addEventListener("click", function () {
@@ -2317,6 +2336,11 @@
         // asks the box to record for its row.
         H.hint.textContent = pictureHintText(sec.type);
         H.hint.hidden = list || !offers(pad, "ControllerElementRecordRequested") || !(picture && picture.records === true);
+
+        // Add Layer shows with the list (IsButtonsListView, 3109) and
+        // stands disabled while the box does not offer its command.
+        H.add.hidden = !list;
+        H.add.disabled = !offers(pad, "AddShiftLayer_Click");
 
         H.tools.hidden = !list;
         // The search box shows while the box sends the slot's search, and
@@ -2567,28 +2591,38 @@
 
     // A tab's menu (3052-3094), on every tab, Base too, each item on the
     // tab's mask (Tag, 3031): Configure and Rename, Copy, Paste and Clear,
-    // then Delete. Rename opens the rename popup (PadPage.xaml.cs
-    // 3648-3688). On Base the box runs Configure for it (3654-3658), and
-    // Configure and Delete open windows the page does not show yet, so the
-    // three stand disabled. Copy, Paste and Clear run at once for a person
-    // (3801-3912). Copy keeps the layer's rows in a list every slot
-    // shares, never the clipboard (3321-3324, 3801-3819), and Paste puts
-    // that list on the layer (3821-3822), or does nothing while nothing
-    // has been copied (PasteLayer, 3829-3840). An item the box does not
-    // offer stands disabled.
+    // then Delete. Configure opens the Shift Layer window
+    // (ShiftLayer_Configure_Click, PadPage.xaml.cs 3394-3538), which
+    // pad-shift.js draws, on Base the window of Base's name and color
+    // (3403-3420). Rename opens the rename popup (3648-3688). On Base the
+    // box runs Configure for it (3654-3658) and opens no popup, so the page
+    // sets no renameMask. Delete asks a confirm (ConfirmAndDeleteLayer,
+    // 3914-3920) the page does not show yet, so it stands disabled. Copy,
+    // Paste and Clear run at once for a person (3801-3912). Copy keeps the
+    // layer's rows in a list every slot shares, never the clipboard
+    // (3321-3324, 3801-3819), and Paste puts that list on the layer
+    // (3821-3822), or does nothing while nothing has been copied
+    // (PasteLayer, 3829-3840). An item the box does not offer stands
+    // disabled.
     function layerMenu(mask, tabButton, at) {
         var pad = sec && sec.pad;
         if (!pad) return;
-        var pop = pad.RenameLayerPopup;
+        var pop = pad.RenameLayerPopup, base = mask === "Base";
         function on(command, go) {
             return function () { if (sec && sec.pad === pad && offers(pad, command)) go(); };
         }
         Kit.contextMenu(tabButton, [
-            { words: MW.Pad_Shift_Configure, enabled: false },
+            {
+                words: MW.Pad_Shift_Configure, enabled: offers(pad, "ShiftLayer_Configure_Click"),
+                run: on("ShiftLayer_Configure_Click", function () { run(pad, "ShiftLayer_Configure_Click", { mask: mask }); })
+            },
             {
                 words: MW.Pad_Shift_Rename,
-                enabled: mask !== "Base" && !!pop && typeof pop === "object" && offers(pad, "ShiftLayer_Rename_Click"),
-                run: on("ShiftLayer_Rename_Click", function () { renameLayer(mask); })
+                enabled: (base || (!!pop && typeof pop === "object")) && offers(pad, "ShiftLayer_Rename_Click"),
+                run: on("ShiftLayer_Rename_Click", function () {
+                    if (base) run(pad, "ShiftLayer_Rename_Click", { mask: mask });
+                    else renameLayer(mask);
+                })
             },
             Kit.MENU_SEPARATOR,
             {

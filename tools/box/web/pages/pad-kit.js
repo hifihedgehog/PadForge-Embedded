@@ -829,7 +829,7 @@
         }
         shown(obj[prop]);
         input.addEventListener("input", function () { dirty = true; });
-        input.addEventListener("blur", function () {
+        function commit() {
             if (!dirty) return;
             var v = parseTyped(input.value, o.int);
             if (v !== undefined && ((o.lo != null && v < o.lo) || (o.hi != null && v > o.hi))) v = undefined;
@@ -844,9 +844,15 @@
             answer = true;
             src.set(obj, prop, v);
             src.settle(obj, prop, function (now) { if (!dirty) shown(now); });
-        });
+        }
+        input.addEventListener("blur", commit);
         src.watch(obj, prop, shown);
         input.setEnabled = function (on) { input.disabled = !on; };
+        // Writes the typed text now, as the focus leaving does: a window's
+        // default button that Enter presses writes the focused box first
+        // (ShiftActivatorDialog.xaml.cs 899-900, BindingExpression
+        // UpdateSource).
+        input.commit = commit;
         return input;
     }
 
@@ -1292,15 +1298,18 @@
         }
         shown(obj[prop]);
         input.addEventListener("input", function () { dirty = true; });
-        input.addEventListener("blur", function () {
+        function commit() {
             if (!dirty) return;
             dirty = false;
             answer = true;
             src.set(obj, prop, input.value);
             src.settle(obj, prop, function (now) { if (!dirty) shown(now); });
-        });
+        }
+        input.addEventListener("blur", commit);
         src.watch(obj, prop, shown);
         input.setEnabled = function (on) { input.disabled = !on; };
+        // Writes the typed text now, as valueEdit's commit does.
+        input.commit = commit;
         return input;
     }
 
