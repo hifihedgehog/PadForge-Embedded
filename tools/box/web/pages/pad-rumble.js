@@ -351,10 +351,18 @@
 
     // A ComboBox in a row, MinWidth wide at the least (220 or 260 in the
     // markup), its tooltip the markup's. items: [{ text, value }].
-    // o: { minWidth, label, tip, byIndex }.
+    // o: { minWidth, label, tip, byIndex, group }. group is the markup's
+    // ComboBoxWidthBehavior.WidthGroup, which the Trigger Routing pickers
+    // set with SizeToItems (7202): the shared ComboBox sizes the box to its
+    // widest item and gives each member of the group the group's widest
+    // (controls/controls.js, widthGroup).
     function combo(src, obj, prop, items, o) {
         var select = comboBox(src, obj, prop, items, { minWidth: o.minWidth, label: o.label, byIndex: o.byIndex });
         if (o.tip) select.title = o.tip;
+        if (o.group) {
+            select.setAttribute("data-size-to-items", "");
+            select.setAttribute("data-width-group", o.group);
+        }
         select.setEnabled = function (on) {
             select.disabled = !on;
             if (UI && UI.refresh) UI.refresh(select);
@@ -456,7 +464,7 @@
     // A combo row (SettingRow MinHeight 44).
     function comboRow(src, obj, o) {
         var pick = combo(src, obj, o.prop, o.items, { minWidth: o.minWidth || 220, label: o.label, tip: o.comboTip,
-            byIndex: o.byIndex });
+            byIndex: o.byIndex, group: o.group });
         var reset = o.setting ? settingReset(src, obj, "ResetSettingCommand", o.label, o.setting)
             : resetButton(src, obj, o.reset, o.resetTip);
         return enabling(settingRow({ minHeight: 44 }).add((o.sub ? subLabel : label)(o.label, o.tip), pick, reset),
@@ -1020,7 +1028,9 @@
     // A trigger's rows (7194-7280, 7285-7373): a group named for the
     // trigger, its title, then Source, Mode, Scale, the activator with the
     // picked input's device under it, and the activator's mode. The
-    // pickers of names write the item's Tag (SelectedValuePath).
+    // pickers of names write the item's Tag (SelectedValuePath). Both
+    // triggers' six pickers are one width group, TriggerRoutingCombos
+    // (7202, 7215, 7272, 7293, 7306, 7363).
     function routeRows(src, pad, side) {
         var p = side + "TriggerRoute", name = side === "Left" ? RW.Pad_TriggerRouting_LeftTrigger
             : RW.Pad_TriggerRouting_RightTrigger;
@@ -1029,11 +1039,13 @@
         var title = el("div", "card-subsection-title route-title", name, col);
         if (side === "Right") title.classList.add("second");
         col.appendChild(comboRow(src, pad, { label: RW.Pad_TriggerRouting_Source, prop: p + "Source", minWidth: 260,
+            group: "TriggerRoutingCombos",
             items: tagItems([["Pad_TriggerRouting_Source_None", "None"], ["Pad_TriggerRouting_Source_MainLeft", "MainLeft"],
                 ["Pad_TriggerRouting_Source_MainRight", "MainRight"], ["Pad_TriggerRouting_Source_MaxOfBoth", "MaxOfBoth"],
                 ["Pad_TriggerRouting_Source_SumOfBoth", "SumOfBoth"]]),
             reset: "Reset" + side + "TriggerRouteSourceCommand", resetTip: RW.Pad_ResetTriggerRouteSource }));
         col.appendChild(comboRow(src, pad, { label: RW.Pad_TriggerRouting_Mode, prop: p + "Mode", minWidth: 260,
+            group: "TriggerRoutingCombos",
             items: tagItems([["Pad_TriggerRouting_Mode_Off", "Off"], ["Pad_TriggerRouting_Mode_Duplicate", "Duplicate"],
                 ["Pad_TriggerRouting_Mode_Redirect", "Redirect"]]),
             reset: "Reset" + side + "TriggerRouteModeCommand", resetTip: RW.Pad_ResetTriggerRouteMode }));
@@ -1059,7 +1071,7 @@
         src.watch(pad, [p + "ActivatorSelectedInput", p + "Activator"], drawWords);
 
         col.appendChild(comboRow(src, pad, { label: RW.Pad_TriggerRouting_ActivatorMode, prop: p + "ActivatorMode",
-            minWidth: 260, items: tagItems([["Settings_GyroAimEngageMode_Hold", "Hold"],
+            minWidth: 260, group: "TriggerRoutingCombos", items: tagItems([["Settings_GyroAimEngageMode_Hold", "Hold"],
                 ["Settings_GyroAimEngageMode_Toggle", "Toggle"],
                 ["Settings_GyroAimEngageMode_ReleaseToEngage", "ReleaseToEngage"],
                 ["Pad_TriggerRouting_ActivatorMode_AlwaysOn", "AlwaysOn"]]),
