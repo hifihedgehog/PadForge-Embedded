@@ -12,10 +12,10 @@
 //
 // The macro editor's When block (13695-14242) and More fold
 // (16204-16361) are whenBlock and moreFold. The menus' part ports its
-// list (13549-13591) and the menu editor's head and Opens block
-// (16456-16887). Not here yet: the menu editor's Cells and More blocks
-// (16888-17437, less the Keyboard block, 17088-17150, which the
-// box leaves out).
+// list (13549-13591) and the menu editor's head and its Opens and Cells
+// blocks (16456-17087). Not here yet: the menu editor's More block
+// (17151-17437). The box leaves out its Keyboard block
+// (17088-17150).
 //
 // Copy, Paste and Copy From are the list's More (13500-13516), and Copy is
 // in the head's More too (13656). The box runs MainWindow's handlers for
@@ -43,6 +43,8 @@
         Common_Rename: "Rename", // 74
         Common_Enabled: "Enabled", // 75
         Common_More: "More", // 79
+        Common_Stop: "Stop", // 105
+        Common_Record: "Record", // 107
         Common_Clear: "Clear", // 109
         Common_Ms: "ms", // 121
         Macro_EmptyHint: "Pick a macro in the list, or press + beside Macros to make one.", // 429
@@ -52,6 +54,7 @@
         Menu_Reset_CustomX: "Reset Custom X", // 2347
         Menu_Reset_CustomY: "Reset Custom Y", // 2348
         Menu_Reset_HostHalf: "Reset Pad Half", // 2350
+        Menu_Reset_Cell: "Reset Cell", // 2354
         Common_Reset_DeadZone: "Reset Deadzone", // 2356
         Macro_Reset_HoldTime: "Reset Hold Time", // 2357
         Macro_Reset_PressWindow: "Reset Press Window", // 2358
@@ -179,6 +182,10 @@
         Macro_AxisDirection_Any: "Any", // 3794
         Macro_AxisDirection_Positive: "Positive", // 3795
         Macro_AxisDirection_Negative: "Negative", // 3796
+        Menu_Binding_Macro: "Macro", // 4407
+        Menu_MacroPicker_Tip: "The macro this cell triggers. The macro’s own trigger mode applies while the cell is fired.", // 4408
+        Menu_ChooseIcon_Tip: "Choose this cell’s icon: an emoji, an entry from an icon package, or an image file.", // 4409
+        Menu_Icon_None: "No Icon", // 4410
         Macro_HoldForMs: "On Long Press", // 5124
         Macro_ShortPress: "On Short Press", // 5125
         Macro_ShortPress_Tooltip: "Fires once when the trigger is released before the hold time elapses. Holding past the threshold fires nothing, so pairing it with On Long Press on the same button gives tap-vs-hold.", // 5126
@@ -203,9 +210,19 @@
         Menu_Opens_Header: "Opens", // 5208
         Menu_Style: "Style", // 5209
         Menu_HostHalf: "Pad Half", // 5216
+        Menu_Cells: "Cells", // 5225
+        Menu_AddCell: "Add Cell", // 5232
         Menu_RemoveLastCell: "Remove Last Cell", // 5233
+        Menu_EditCell: "Edit Cell", // 5234
+        Menu_Cell_Name: "Name", // 5235
+        Menu_Cell_Action: "Action", // 5236
+        Menu_Cell_Icon: "Icon", // 5237
+        Menu_Binding_Key: "Keyboard Key", // 5240
+        Menu_Binding_Button: "Controller Button", // 5241
         Menu_Style_Tip: "Radial Ring picks a cell by direction, like a weapon wheel. Touch Grid picks a cell by position: where the finger sits on the pad, or where the stick points. Hotbar shows a row of cells, steps along it and fires the selected cell, each with its own control.", // 5242
         Menu_HostHalf_Tip: "Limit this menu to one half of the trackpad, so two menus can share the pad.", // 5244
+        Menu_CellLabel_Tip: "Text shown on this cell in the overlay.", // 5258
+        Menu_BindingKind_Tip: "What this cell does when it fires: “Keyboard Key” presses a keyboard key, “Controller Button” presses a button on this slot’s virtual controller. A cell set to “None” still fires as a menu-item source for mappings and macro triggers.", // 5259
         Menu_CustomX: "Steer X", // 5262
         Menu_CustomY: "Steer Y", // 5263
         Menu_CustomAxis_Tip: "Record any two axes to steer the menu, each pushed past the Engage Deadzone. While Opens With is empty, that push opens the menu too. This is how joysticks, wheels, and other non-gamepad devices host menus.", // 5264
@@ -765,12 +782,13 @@
         var menus = editorPart(src, pad, card, {
             shown: function (p) { return p.MacrosPartIndex === 1; }, hint: SW.Menu_EmptyHint,
             has: "HasSelectedMenu", selected: "SelectedMenu",
-            // MenuEditorHost (16456-16887 so far): the head and Opens.
+            // MenuEditorHost (16456-17087 so far): the head, Opens and
+            // Cells.
             build: function (es, menu, host) {
                 host.appendChild(menuHead(es, pad, menu));
-                host.appendChild(menuOpens(es, menu));
+                host.appendChild(menuOpens(es, pad, menu));
                 if (UI && UI.upgrade) UI.upgrade(host);
-                return null;
+                return menuCells(es, menu, host);
             }
         });
         return {
@@ -1232,12 +1250,40 @@
         return line;
     }
 
-    // The picker's line (16573-16580): a horizontal StackPanel of the
-    // picker and its Record, which waits (see menuOpens).
-    function pickLine(select) {
+    // The picker's line (16573-16585): a horizontal StackPanel of the
+    // picker and its Record.
+    function pickLine(select, record) {
         var line = h("div", "menus-input-pick");
         line.appendChild(select);
+        line.appendChild(record);
         return line;
+    }
+
+    // RecordButton (App.xaml 1083-1110) beside an input's picker (16584,
+    // 16670, 16691, 16716, 16757, 16793, 16819 and 16845): the ember dot,
+    // 7 across, and the word Record, the dot a square and the word Stop
+    // while its content, obj[icon], is the stop glyph, E71A
+    // (MenuEditorItem.cs 1227). obj[text] names it. It runs the pad's
+    // command, the TabItem's DataContext, with arg. A press starts the
+    // recording and the next one stops it. The recorder hears only the
+    // slot's own devices that are online (RecorderService.cs 301-340).
+    var GLYPH_STOP = String.fromCharCode(0xE71A);
+    function recordButton(src, pad, obj, icon, text, command, arg) {
+        var b = h("button", "ui-button macro-actions-record");
+        b.type = "button";
+        el("span", "macro-actions-record-mark", null, b);
+        var word = el("span", null, SW.Common_Record, b);
+        function draw() {
+            var stopping = obj[icon] === GLYPH_STOP;
+            b.classList.toggle("stop", stopping);
+            word.textContent = stopping ? SW.Common_Stop : SW.Common_Record;
+            var name = textOf(obj[text]);
+            if (name) b.setAttribute("aria-label", name);
+            else b.removeAttribute("aria-label");
+        }
+        draw();
+        src.watch(obj, [icon, text], draw);
+        return K.commandButton(src, b, pad, command, arg);
     }
 
     // The line under a picker (16586-16598, 16694-16698): 12, 1 under it
@@ -1311,11 +1357,14 @@
     // A row of an input the menu records by its descriptor (16677-16726
     // and 16778-16855), shown while shownBy holds: its label and picker
     // tipped tip, the picker over key + ChoicesView writing key +
-    // Selected by Descriptor, key + Subtitle under it, and its reset,
+    // Selected by Descriptor, its Record, which runs
+    // MenuRecordTargetCommand with key and shows key + RecordIcon and
+    // key + RecordText, key + Subtitle under them, and its reset,
     // "Reset" + key + "Command".
-    function targetRow(es, menu, parent, shownBy, key, words, tip, resetTip) {
+    function targetRow(es, pad, menu, parent, shownBy, key, words, tip, resetTip) {
         var select = inputPicker(es, menu, key + "ChoicesView", key + "Selected", "Descriptor", { boxTip: tip, label: words });
-        var line = inputRow(parent, rowLabel(words, tip), [pickLine(select), underLine(es, menu, key + "Subtitle")],
+        var record = recordButton(es, pad, menu, key + "RecordIcon", key + "RecordText", "MenuRecordTargetCommand", key);
+        var line = inputRow(parent, rowLabel(words, tip), [pickLine(select, record), underLine(es, menu, key + "Subtitle")],
             commandResetPart(es, menu, "Reset" + key + "Command", resetTip));
         showWhile(es, menu, shownBy, line);
     }
@@ -1326,11 +1375,8 @@
     // PC's screen: the Keyboard style,
     // and the rows only it shows, Keyboard Layout with its reset and its
     // description (16540-16559) and Open for Text Boxes with its reset
-    // (16636-16642). The Record beside each input's picker (16584, 16670,
-    // 16691, 16716, 16757, 16793, 16819 and 16845) waits until the box
-    // answers MenuKeyboardRecordCommand, MenuHostRecordCommand and
-    // MenuRecordTargetCommand.
-    function menuOpens(es, menu) {
+    // (16636-16642).
+    function menuOpens(es, pad, menu) {
         var block = h("div", "macros-block menus-opens");
         el("div", "macros-block-head", SW.Menu_Opens_Header, block);
 
@@ -1350,9 +1396,10 @@
 
         // Opens With (16568-16604), shown while ShowsOpensWithRow holds:
         // the opener's row, its label and picker tipped OpenerTip, the
-        // picker over ChoicesView writing SelectedKey by Key, the row's
-        // Subtitle under it and its press point, and its reset,
-        // ResetInputCommand.
+        // picker over ChoicesView writing SelectedKey by Key, its Record,
+        // which runs MenuKeyboardRecordCommand with the row and shows the
+        // row's RecordIcon and RecordText, the row's Subtitle under them
+        // and its press point, and its reset, ResetInputCommand.
         var opensWith = el("div", null, null, block);
         showWhile(es, menu, "ShowsOpensWithRow", opensWith);
         openRowPart(es, menu, opensWith, function (rs, row) {
@@ -1360,7 +1407,8 @@
             tipFrom(rs, row, "OpenerTip", [label]);
             var select = inputPicker(rs, row, "ChoicesView", "SelectedKey", "Key", { label: SW.Menu_Keyboard_OpensWith });
             boxTipFrom(rs, row, "OpenerTip", select);
-            inputRow(opensWith, label, [pickLine(select), underLine(rs, row, "Subtitle", row), threshold(rs, row)],
+            var record = recordButton(rs, pad, row, "RecordIcon", "RecordText", "MenuKeyboardRecordCommand", row);
+            inputRow(opensWith, label, [pickLine(select, record), underLine(rs, row, "Subtitle", row), threshold(rs, row)],
                 commandResetPart(rs, row, "ResetInputCommand", SW.Menu_Reset_OpensWith));
         });
 
@@ -1402,8 +1450,9 @@
         // are made anew on each read (MenuEditorItem.cs 643), so the item
         // shown is the one equal to SelectedHost as MenuHostOption.Equals
         // has it, by Descriptor and Label (18-28), and the one picked goes
-        // whole to the box (data/model.js, mention). Its reset,
-        // ResetHostCommand, tipped HostResetTip.
+        // whole to the box (data/model.js, mention). Its Record runs
+        // MenuHostRecordCommand and shows HostRecordIcon and
+        // HostRecordText. Its reset, ResetHostCommand, tipped HostResetTip.
         var steer = rowLine(block);
         showWhile(es, menu, "IsCellMenu", steer);
         var steerLabel = steer.appendChild(rowLabel(""));
@@ -1411,6 +1460,7 @@
             item: true, minHeight: 36,
             equals: function (a, b) { return a.Descriptor === b.Descriptor && a.Label === b.Label; }
         }));
+        steer.appendChild(recordButton(es, pad, menu, "HostRecordIcon", "HostRecordText", "MenuHostRecordCommand"));
         var steerReset = K.resetButton(es, menu, "ResetHostCommand", null);
         steer.appendChild(rowReset(steerReset));
         boxTipFrom(es, menu, "HostInputTip", steerPick);
@@ -1432,14 +1482,14 @@
 
         // Steer X and Steer Y (16677-16726), shown while ShowsCustomAxesRows
         // holds.
-        targetRow(es, menu, block, "ShowsCustomAxesRows", "CustomX", SW.Menu_CustomX, SW.Menu_CustomAxis_Tip, SW.Menu_Reset_CustomX);
-        targetRow(es, menu, block, "ShowsCustomAxesRows", "CustomY", SW.Menu_CustomY, SW.Menu_CustomAxis_Tip, SW.Menu_Reset_CustomY);
+        targetRow(es, pad, menu, block, "ShowsCustomAxesRows", "CustomX", SW.Menu_CustomX, SW.Menu_CustomAxis_Tip, SW.Menu_Reset_CustomX);
+        targetRow(es, pad, menu, block, "ShowsCustomAxesRows", "CustomY", SW.Menu_CustomY, SW.Menu_CustomAxis_Tip, SW.Menu_Reset_CustomY);
 
         // The Hotbar's Show or Hide (16733-16777), shown while IsHotbar
         // holds: its label tipped Menu_Hotbar_Show_Tip over
         // Menu_Hotbar_Caption, then the opener's row as in Opens With, its
-        // picker tipped Menu_Hotbar_Show_Tip, and its reset the row's
-        // ResetInputCommand, tipped Reset Control.
+        // picker tipped Menu_Hotbar_Show_Tip and its Record the row's, and
+        // its reset the row's ResetInputCommand, tipped Reset Control.
         var show = el("div", null, null, block);
         showWhile(es, menu, "IsHotbar", show);
         openRowPart(es, menu, show, function (rs, row) {
@@ -1447,15 +1497,16 @@
             var select = inputPicker(rs, row, "ChoicesView", "SelectedKey", "Key", {
                 boxTip: SW.Menu_Hotbar_Show_Tip, label: SW.Menu_Hotbar_Show
             });
-            inputRow(show, label, [pickLine(select), underLine(rs, row, "Subtitle", row), threshold(rs, row)],
+            var record = recordButton(rs, pad, row, "RecordIcon", "RecordText", "MenuKeyboardRecordCommand", row);
+            inputRow(show, label, [pickLine(select, record), underLine(rs, row, "Subtitle", row), threshold(rs, row)],
                 commandResetPart(rs, row, "ResetInputCommand", SW.Menu_Reset_HotbarControl));
         });
 
         // Previous, Next and Fire (16778-16855), shown while IsHotbar
         // holds.
-        targetRow(es, menu, block, "IsHotbar", "HotbarPrevious", SW.Menu_Hotbar_Previous, SW.Menu_Hotbar_Previous_Tip, SW.Menu_Reset_HotbarControl);
-        targetRow(es, menu, block, "IsHotbar", "HotbarNext", SW.Menu_Hotbar_Next, SW.Menu_Hotbar_Next_Tip, SW.Menu_Reset_HotbarControl);
-        targetRow(es, menu, block, "IsHotbar", "HotbarFire", SW.Menu_Hotbar_Fire, SW.Menu_Hotbar_Fire_Tip, SW.Menu_Reset_HotbarControl);
+        targetRow(es, pad, menu, block, "IsHotbar", "HotbarPrevious", SW.Menu_Hotbar_Previous, SW.Menu_Hotbar_Previous_Tip, SW.Menu_Reset_HotbarControl);
+        targetRow(es, pad, menu, block, "IsHotbar", "HotbarNext", SW.Menu_Hotbar_Next, SW.Menu_Hotbar_Next_Tip, SW.Menu_Reset_HotbarControl);
+        targetRow(es, pad, menu, block, "IsHotbar", "HotbarFire", SW.Menu_Hotbar_Fire, SW.Menu_Hotbar_Fire_Tip, SW.Menu_Reset_HotbarControl);
 
         // Wrap Around, Hide After Firing and Re-Center Each Time
         // (16856-16873), shown while IsHotbar holds.
@@ -1479,6 +1530,203 @@
         }));
         half.appendChild(commandResetPart(es, menu, "ResetHostHalfCommand", SW.Menu_Reset_HostHalf));
         return block;
+    }
+
+    // The menu editor's Cells block
+
+    // MenuCellsBlock (16888-17087): an EditorBlock headed Cells, shown
+    // while IsCellMenu holds, over the menu's cells, Add Cell and the
+    // reset of how many cells the menu has. It is built into parent after
+    // the editor's other controls, as the Do part is, since the list opens
+    // the picked cell's fields as it is made (pad-macro-actions.js,
+    // partList). Gives back what takes it down.
+    function menuCells(es, menu, parent) {
+        var A = global.BoxMacroActions;
+        var block = el("div", "macros-block menus-cells", null, parent);
+        showWhile(es, menu, "IsCellMenu", block);
+        el("div", "macros-block-head", SW.Menu_Cells, block);
+
+        // CellsList (16898-16901): a PartList of CellItems, the step's look
+        // read by the cell's RowName (234-237), with the cell's fields and
+        // head below. A ListBox with no name of its own reads as the label
+        // before it, Cells (Common/AccessibleNames.cs 85, 360 and
+        // 611-625). The list has no handlers of its own, so no drag and no
+        // Alt+Up or Alt+Down: a cell's number is what a mapping or a macro
+        // names it by (17059-17066).
+        var cells = A.partList(es, block, {
+            owner: menu, items: "Cells", selected: "SelectedCell", label: SW.Menu_Cells, name: "RowName",
+            head: function (isrc, cell, head) { return cellHead(isrc, menu, cell, head); },
+            fields: cellFields,
+            move: null
+        });
+
+        // Add Cell and the count's reset (17067-17084): Add Cell a
+        // QuietTextButton drawn out 14, so its plus stands at the cells'
+        // edge, the plus 14 square with 8 after it, running AddCellCommand.
+        // At the line's end, 2 down, the reset of CellCount, named by
+        // Cells.
+        var foot = el("div", "menus-cells-foot", null, block);
+        var add = h("button", "ui-button quiet macro-actions-quiet-text macro-actions-add");
+        add.type = "button";
+        add.setAttribute("aria-label", SW.Menu_AddCell);
+        var plus = A.pathIcon("M 7,3 L 7,11 M 3,7 L 11,7", 14, 1.3);
+        plus.classList.add("macro-actions-add-plus");
+        add.appendChild(plus);
+        el("span", null, SW.Menu_AddCell, add);
+        K.commandButton(es, add, menu, "AddCellCommand");
+        foot.appendChild(add);
+        var count = K.settingReset(es, menu, "ResetSettingCommand", SW.Menu_Cells, "CellCount");
+        count.classList.add("menus-cells-count");
+        foot.appendChild(count);
+        if (UI && UI.upgrade) UI.upgrade(block);
+        return function () {
+            cells.close();
+            closeLists(block);
+            block.remove();
+        };
+    }
+
+    // A cell's head, the list's ItemTemplate (17008-17055): the cell's
+    // number, its Index, 18 wide with 10 after it, 13 in tabular figures
+    // in the tertiary text (17018-17021); its name, RowName, cut short
+    // with an ellipsis and in the tertiary text while IsPlaceName holds
+    // (17023, 17045-17047); what it does, Summary, 13 in the tertiary
+    // text, 10 after the name and 6 before the buttons, 320 wide at the
+    // most and cut short (17025-17027); Reset Cell, a StepButton holding
+    // E72C at 12, running the cell's ResetCellCommand (17028-17033); and
+    // Edit Cell, a StepButton holding the pencil, 16 square in a line of
+    // 1.3 round at its ends and joins, running the menu's EditCellCommand
+    // with the cell (17034-17042), which opens the cell, or closes it when
+    // it is the open one (MenuEditorItem.cs 1476-1477). The open cell
+    // shows Reset Cell, and both buttons are Tab stops on it (17048-17053).
+    function cellHead(isrc, menu, cell, head) {
+        var A = global.BoxMacroActions;
+        head.classList.add("menus-cell-head");
+        var num = el("span", "macro-actions-step-number", null, head);
+        var name = el("span", "menus-cell-name", null, head);
+        var sum = el("span", "menus-cell-summary", null, head);
+        var reset = A.stepButton(SW.Menu_Reset_Cell);
+        reset.classList.add("menus-cell-reset");
+        // ResetButton's look draws the reset glyph's stand-in at the size
+        // of E72C at 12 (controls/controls.js).
+        reset.setAttribute("data-ui", "ResetButton");
+        reset.hidden = true;
+        K.commandButton(isrc, reset, cell, "ResetCellCommand");
+        head.appendChild(reset);
+        var edit = A.stepButton(SW.Menu_EditCell);
+        edit.classList.add("menus-cell-edit");
+        edit.appendChild(strokeIcon(PENCIL, 1.3, true));
+        K.commandButton(isrc, edit, menu, "EditCellCommand", cell);
+        head.appendChild(edit);
+        function draw() {
+            num.textContent = textOf(cell.Index);
+            name.textContent = textOf(cell.RowName);
+            name.classList.toggle("place", cell.IsPlaceName === true);
+            sum.textContent = textOf(cell.Summary);
+        }
+        draw();
+        isrc.watch(cell, ["Index", "RowName", "IsPlaceName", "Summary"], draw);
+        return { picked: [reset], tabs: [reset, edit] };
+    }
+
+    // A cell's ComboBox in its Action row (16920-16950): 140 wide at the
+    // least, sized to its widest item, in its own width group, each item
+    // showing its Label and the pick writing value of it. o adds to those
+    // (pad-macro-actions.js, picker).
+    function cellPicker(src, cell, prop, list, value, group, o) {
+        var p = {
+            items: function () { return cell[list]; }, display: "Label", value: value,
+            minWidth: 140, sizeToItems: true, watch: [cell, list]
+        };
+        Object.keys(o).forEach(function (k) { p[k] = o[k]; });
+        var select = global.BoxMacroActions.picker(src, cell, prop, p);
+        select.setAttribute("data-width-group", group);
+        return select;
+    }
+
+    // A cell's fields, the list's StepFields (16906-17005), which the open
+    // cell shows under its head.
+    function cellFields(cell) {
+        var fsrc = new Source();
+        var node = h("div", "macro-actions-fields stack-panel menus-cell-fields");
+
+        // Name (16909-16914): its label and the TextBox, 260 wide, tipped
+        // Menu_CellLabel_Tip, writing Label when it loses the focus, and
+        // its reset. The box has no name of its own, so it reads as its
+        // row's reset names the setting, Name (Common/AccessibleNames.cs
+        // 30-33 and 611-625).
+        var name = rowLine(node);
+        name.appendChild(rowLabel(SW.Menu_Cell_Name, SW.Menu_CellLabel_Tip));
+        name.appendChild(K.textEdit(fsrc, cell, "Label", { cls: "menus-cell-label", tip: SW.Menu_CellLabel_Tip, label: SW.Menu_Cell_Name }));
+        name.appendChild(settingResetPart(fsrc, cell, "Label", SW.Menu_Cell_Name));
+
+        // Action (16918-16952): its label tipped Menu_BindingKind_Tip, the
+        // kind's picker over BindingKindOptions writing BindingKind, tipped
+        // the same, then, 8 after it, the key's, the button's or the
+        // macro's picker as ShowKeyPicker, ShowButtonPicker and
+        // ShowMacroPicker show them, writing SelectedKeyVk by Vk,
+        // SelectedButtonFlag by Value and SelectedMacroName by Descriptor,
+        // and the reset of BindingKind. The kind's picker has no name of its
+        // own and reads as the reset names the setting, Action. The other
+        // three carry their names, and the macro's is tipped
+        // Menu_MacroPicker_Tip.
+        var act = rowLine(node);
+        act.appendChild(rowLabel(SW.Menu_Cell_Action, SW.Menu_BindingKind_Tip));
+        act.appendChild(cellPicker(fsrc, cell, "BindingKind", "BindingKindOptions", "Value", "MenuCellKindCombos", {
+            boxTip: SW.Menu_BindingKind_Tip, label: SW.Menu_Cell_Action
+        }));
+        [
+            ["ShowKeyPicker", "SelectedKeyVk", "KeyOptions", "Vk", "MenuCellKeyCombos", { label: SW.Menu_Binding_Key }],
+            ["ShowButtonPicker", "SelectedButtonFlag", "ButtonOptions", "Value", "MenuCellButtonCombos", { label: SW.Menu_Binding_Button }],
+            ["ShowMacroPicker", "SelectedMacroName", "MacroOptions", "Descriptor", "MenuCellMacroCombos", {
+                label: SW.Menu_Binding_Macro, boxTip: SW.Menu_MacroPicker_Tip
+            }]
+        ].forEach(function (p) {
+            var part = el("span", "menus-cell-pick", null, act);
+            part.appendChild(cellPicker(fsrc, cell, p[1], p[2], p[3], p[4], p[5]));
+            showWhile(fsrc, cell, p[0], part);
+        });
+        act.appendChild(settingResetPart(fsrc, cell, "BindingKind", SW.Menu_Cell_Action));
+
+        // Icon (16957-16984): its label tipped Menu_ChooseIcon_Tip, then
+        // what stands for the icon the cell carries, each 10 before what
+        // follows: the emoji itself, 16 wide and centered, at 13 in the
+        // emoji faces (Common/TextFaces.cs 28), while IsGlyphIcon holds
+        // (16965-16969); the picture's placeholder, E8B9 at 14 in the
+        // secondary text, tipped IconName, while ShowIconGlyph holds
+        // (16970-16975); and No Icon in the tertiary text while HasIcon is
+        // false (16976-16978). Then the reset of IconName. The picture the
+        // icon resolves to (16959-16964) and Choose Icon (16979-16982) wait
+        // until the box serves the picture and the icon picker.
+        var icon = rowLine(node);
+        icon.appendChild(rowLabel(SW.Menu_Cell_Icon, SW.Menu_ChooseIcon_Tip));
+        var emoji = el("span", "menus-cell-emoji", null, icon);
+        var glyph = el("span", "menus-cell-glyph", null, icon);
+        // Image24 stands in for E8B9 (controls/symbols.js). E8B9 inks 1.0
+        // by 0.75 of its em and Image24 0.75 by 0.752 of its box, so at 14
+        // the stand-in is 13.96, its ink fitting the glyph's by the lesser
+        // ratio, as on the picture's 2D/3D button (pages/pad-mappings.js).
+        glyph.appendChild(UI.symbol("Image24", 13.96));
+        var none = el("span", "menus-cell-none", SW.Menu_Icon_None, icon);
+        showWhile(fsrc, cell, "IsGlyphIcon", emoji);
+        showWhile(fsrc, cell, "ShowIconGlyph", glyph);
+        showWhile(fsrc, cell, "HasIcon", none, true);
+        function iconName() {
+            var t = textOf(cell.IconName);
+            emoji.textContent = t;
+            if (t) glyph.title = t;
+            else glyph.removeAttribute("title");
+        }
+        iconName();
+        fsrc.watch(cell, "IconName", iconName);
+        icon.appendChild(settingResetPart(fsrc, cell, "IconName", SW.Menu_Cell_Icon));
+
+        // Icon Size and its reset (16985-17003) are left out under the
+        // box's rule against windows of the PC: the size scales the
+        // cell's icon on the menu overlay, a window on the PC's screen
+        // (Views/MenuOverlayWindow.xaml.cs 382, 394 and 482, PadForge's
+        // Menu Overlay), and nothing else reads it.
+        return { node: node, src: fsrc };
     }
 
     // When

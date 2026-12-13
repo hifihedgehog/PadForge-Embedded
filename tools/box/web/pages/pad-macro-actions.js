@@ -2151,10 +2151,11 @@
         return row;
     }
 
-    // A part's build(src, action, pad) gets the pad the macro is on, for
-    // the calls a part asks the box to run on the pad's page.
-    function buildFields(step, pad) {
-        var action = step.action, fsrc = new K.Source();
+    // An open step's fields: the Type row, then each part the step's
+    // flags show. A part's build(src, action, pad) gets the pad the macro
+    // is on, for the calls a part asks the box to run on the pad's page.
+    function buildFields(action, pad) {
+        var fsrc = new K.Source();
         var fields = h("div", "macro-actions-fields stack-panel");
         var type = typeRow(fsrc, action);
         if (type) fields.appendChild(type);
@@ -2180,137 +2181,106 @@
             if (p.members) fsrc.watch(action, p.members, sync);
             sync();
         });
-        // StepFields_KeyDown (PadPage.xaml.cs 6896-6905): a key that would
-        // move the list's pick stops at the fields when no field took it.
-        fields.addEventListener("keydown", function (e) {
-            if (/^(ArrowUp|ArrowDown|PageUp|PageDown|Home|End)$/.test(e.key)) e.stopPropagation();
-        });
-        step.fields = fields;
-        step.fsrc = fsrc;
-        step.item.appendChild(fields);
-        if (UI && UI.upgrade) UI.upgrade(fields);
+        return { node: fields, src: fsrc };
     }
 
-    function dropFields(step) {
-        if (!step.fields) return;
-        closeLists(step.fields);
-        step.fsrc.close();
-        step.fields.remove();
-        step.fields = null;
-        step.fsrc = null;
-    }
+    // The list
 
-    // The part
-
-    function mount(host, macro, pad) {
-        if (!host || !macro) return { unmount: function () { } };
-        var src = new K.Source(), steps = new Map(), order = [], dragging = null, gone = false;
-
-        // MacroDoBlock (14244-14246): an EditorBlock, a hairline over it and
-        // 20 at its start, with its head, Do.
-        var block = el("div", "macro-actions-block", null, host);
-        el("div", "macro-actions-head", SW.Macro_Do_Header, block);
-
-        // ActionsList (14255-14265): a PartList of StepItems (App.xaml
-        // 998-1010, PadPage.xaml 184-227), one under the other, with no
-        // scroll view of its own. A ListBox with no name of its own reads
-        // as the label before it, Do (Common/AccessibleNames.cs 85, 360 and
-        // 611-625).
-        var list = el("div", "macro-actions-list", null, block);
+    // A PartList of StepItems (App.xaml 998-1010, PadPage.xaml 184-227),
+    // one under the other, with no scroll view of its own, in parent:
+    // the Do part's steps (ActionsList, 14255-14265) and a menu's cells
+    // (CellsList, 16898-16901), which both lists draw alike. o: {
+    //   owner: the object whose list it is, the ListBox's DataContext;
+    //   items and selected: the members ItemsSource and SelectedItem bind;
+    //   label: the list's name for a screen reader;
+    //   name: the member an item is read by (StepItem 187, CellItem 236);
+    //   head(isrc, item, head): fills an item's head from its
+    //     ItemTemplate and gives back { picked: [buttons shown only on the
+    //     picked item], tabs: [buttons that are Tab stops on it], place(i):
+    //     what the item shows of its place, i from 0 };
+    //   fields(item): the picked item's fields, { node, src }, made when it
+    //     is picked and dropped when it is not (the StepFields template);
+    //   move: for the Do part alone, { can(), run(from, to) }, the drag and
+    //     Alt+Up and Alt+Down of ActionsList's handlers (PadPage.xaml.cs
+    //     6870-6970), which CellsList has none of }.
+    // Gives back { list, close }.
+    function partList(src, parent, o) {
+        var owner = o.owner, steps = new Map(), order = [], dragging = null;
+        var list = el("div", "macro-actions-list", null, parent);
         list.setAttribute("role", "listbox");
-        list.setAttribute("aria-label", SW.Macro_Do_Header);
+        list.setAttribute("aria-label", o.label);
 
-        // Add Action (16192-16201): a QuietTextButton drawn out 14, so its
-        // plus stands at the steps' edge, running AddActionCommand.
-        var add = h("button", "ui-button quiet macro-actions-quiet-text macro-actions-add");
-        add.type = "button";
-        add.setAttribute("aria-label", SW.Macro_AddAction);
-        var plus = pathIcon("M 7,3 L 7,11 M 3,7 L 11,7", 14, 1.3);
-        plus.classList.add("macro-actions-add-plus");
-        add.appendChild(plus);
-        el("span", null, SW.Macro_AddAction, add);
-        K.commandButton(src, add, macro, "AddActionCommand");
-        block.appendChild(add);
+        function items() { return K.list(owner[o.items]); }
+        function picked() { return owner[o.selected]; }
 
-        function actions() { return K.list(macro.Actions); }
-
-        // A step's own button (StepButton, 230-233): a QuietResetButton
-        // that is no Tab stop while its step is not picked.
-        function stepButton(words) {
-            var b = h("button", "ui-button quiet-reset macro-actions-step-button");
-            b.type = "button";
-            b.title = words;
-            b.setAttribute("aria-label", words);
-            b.tabIndex = -1;
-            return b;
+        function makeStep(item) {
+            var isrc = new K.Source();
+            var node = h("div", "macro-actions-step");
+            node.setAttribute("role", "option");
+            node.tabIndex = 0;
+            // The head (199-206): what a press picks and a drag takes hold
+            // of.
+            var head = el("div", "macro-actions-step-head", null, node);
+            head.draggable = canMove();
+            var parts = o.head(isrc, item, head);
+            var step = { item: item, node: node, head: head, parts: parts, src: isrc, fields: null };
+            function named() {
+                var t = item[o.name] == null ? "" : String(item[o.name]);
+                node.setAttribute("aria-label", t);
+            }
+            named();
+            isrc.watch(item, o.name, named);
+            return step;
         }
 
-        function makeStep(action) {
-            var ssrc = new K.Source();
-            var item = h("div", "macro-actions-step");
-            item.setAttribute("role", "option");
-            item.tabIndex = 0;
-            // The head (199-206): what a drag takes hold of.
-            var head = el("div", "macro-actions-step-head", null, item);
-            head.draggable = canMove();
-            // The item's template (16147-16187): the step's number, its words,
-            // and its Duplicate and Remove.
-            var num = el("span", "macro-actions-step-number", null, head);
-            var text = el("span", "macro-actions-step-text", null, head);
-            var dup = stepButton(SW.Common_Duplicate);
-            dup.classList.add("macro-actions-duplicate");
-            // E8C8 at 13 (16166), Copy24 in its place (web/README.md).
-            // E8C8 inks 0.875 by 1 of its em (segmdl2.ttf) and Copy24
-            // 0.668 by 0.832 of its box, so no one size inks both sides
-            // alike: at 16.3 the two ink the same area, 10.9 by 13.6 where
-            // E8C8 inks 11.4 by 13, both centered in their boxes.
-            dup.appendChild(UI.symbol("Copy24", 16.3));
-            K.commandButton(ssrc, dup, macro, "DuplicateActionCommand");
-            head.appendChild(dup);
-            var rem = stepButton(SW.Common_Remove);
-            rem.classList.add("macro-actions-remove");
-            rem.appendChild(pathIcon("M 3.5,3.5 L 10.5,10.5 M 10.5,3.5 L 3.5,10.5", 14, 1.3));
-            K.commandButton(ssrc, rem, macro, "RemoveStepCommand", action);
-            head.appendChild(rem);
-            var step = { action: action, item: item, head: head, num: num, text: text, dup: dup, rem: rem, src: ssrc, fields: null, fsrc: null };
-            function words() {
-                var t = action.DisplayText == null ? "" : String(action.DisplayText);
-                text.textContent = t;
-                // A step is read by what it does (187).
-                item.setAttribute("aria-label", t);
-            }
-            words();
-            ssrc.watch(action, "DisplayText", words);
-            return step;
+        // StepFields_KeyDown (PadPage.xaml.cs 6896-6905), on both lists'
+        // StepFields (14268, 16906): a key that would move the list's pick
+        // stops at the fields when no field took it.
+        function openFields(step) {
+            var f = o.fields(step.item);
+            f.node.addEventListener("keydown", function (e) {
+                if (/^(ArrowUp|ArrowDown|PageUp|PageDown|Home|End)$/.test(e.key)) e.stopPropagation();
+            });
+            step.fields = f;
+            step.node.appendChild(f.node);
+            if (UI && UI.upgrade) UI.upgrade(f.node);
+        }
+
+        function dropFields(step) {
+            if (!step.fields) return;
+            closeLists(step.fields.node);
+            step.fields.src.close();
+            step.fields.node.remove();
+            step.fields = null;
         }
 
         function dropStep(step) {
             dropFields(step);
             step.src.close();
-            step.item.remove();
+            step.node.remove();
         }
 
-        // The steps in the order of Actions, each kept while its action is
-        // in the list, so a step that moves keeps its element and its
-        // focus.
+        // The items in the list's order, each kept while its object is in
+        // the list, so an item that moves keeps its element and its focus.
         function render() {
-            var now = actions().filter(function (a) { return a && typeof a === "object" && a.$id !== undefined; });
+            var now = items().filter(function (a) { return a && typeof a === "object" && a.$id !== undefined; });
             var keep = new Set(now.map(function (a) { return a.$id; }));
             steps.forEach(function (step, id) {
                 if (!keep.has(id)) { dropStep(step); steps.delete(id); }
             });
-            var focused = document.activeElement, refocus = null;
+            var focused = document.activeElement, refocus = null, made = [];
             now.forEach(function (a, i) {
                 var step = steps.get(a.$id);
-                if (!step) { step = makeStep(a); steps.set(a.$id, step); }
-                if (step.item.contains(focused)) refocus = focused;
-                // OneBasedIndexConverter of the item's AlternationIndex
-                // (16156-16159, Converter/OneBasedIndexConverter.cs 16-17).
-                step.num.textContent = String(i + 1);
-                if (list.children[i] !== step.item) list.insertBefore(step.item, list.children[i] || null);
+                if (!step) { step = makeStep(a); steps.set(a.$id, step); made.push(step); }
+                if (step.node.contains(focused)) refocus = focused;
+                if (step.parts.place) step.parts.place(i);
+                if (list.children[i] !== step.node) list.insertBefore(step.node, list.children[i] || null);
             });
+            // An item made here has its shared controls drawn once it
+            // stands in the list.
+            if (UI && UI.upgrade) made.forEach(function (step) { UI.upgrade(step.node); });
             order = now;
-            // A step that moved keeps the focus, brought into view
+            // An item that moved keeps the focus, brought into view
             // (6956-6959).
             if (refocus && document.activeElement !== refocus && document.contains(refocus)) {
                 refocus.focus({ preventScroll: true });
@@ -2319,19 +2289,18 @@
             pick();
         }
 
-        // The picked step is open (216-222): an ember rim, the ember fill on
-        // its head, its fields under the head, Duplicate shown and both its
-        // buttons Tab stops (16181-16185).
+        // The picked item is open (216-222): an ember rim, the ember fill
+        // on its head, its fields under the head, and the buttons its
+        // template shows and makes Tab stops on the picked item alone.
         function pick() {
-            var picked = macro.SelectedAction;
+            var p = picked();
             steps.forEach(function (step) {
-                var on = same(step.action, picked);
-                step.item.setAttribute("aria-selected", on ? "true" : "false");
-                step.item.classList.toggle("picked", on);
-                step.dup.hidden = !on;
-                step.dup.tabIndex = on ? 0 : -1;
-                step.rem.tabIndex = on ? 0 : -1;
-                if (on && !step.fields) buildFields(step, pad);
+                var on = same(step.item, p);
+                step.node.setAttribute("aria-selected", on ? "true" : "false");
+                step.node.classList.toggle("picked", on);
+                (step.parts.picked || []).forEach(function (b) { b.hidden = !on; });
+                (step.parts.tabs || []).forEach(function (b) { b.tabIndex = on ? 0 : -1; });
+                if (on && !step.fields) openFields(step);
                 else if (!on && step.fields) dropFields(step);
             });
         }
@@ -2341,63 +2310,50 @@
             if (!item || item.parentNode !== list) return null;
             for (var i = 0; i < order.length; i++) {
                 var step = steps.get(order[i].$id);
-                if (step && step.item === item) return step;
+                if (step && step.node === item) return step;
             }
             return null;
         }
 
-        function choose(action) {
-            if (!same(macro.SelectedAction, action)) src.set(macro, "SelectedAction", action);
+        function choose(item) {
+            if (!same(picked(), item)) src.set(owner, o.selected, item);
         }
 
-        function focusStep(action) {
-            var step = steps.get(action.$id);
+        function focusStep(item) {
+            var step = steps.get(item.$id);
             if (!step) return;
-            step.item.focus({ preventScroll: true });
-            step.item.scrollIntoView({ block: "nearest" });
+            step.node.focus({ preventScroll: true });
+            step.node.scrollIntoView({ block: "nearest" });
         }
 
-        // Actions.Move (PadPage.xaml.cs 6936, 6979): the box moves the one
-        // step with the list's own Move, so the step keeps its pick and its
-        // bindings, and the list's change comes back. Actions has no
-        // setter, so the page runs the macro's command Actions.Move with
-        // the two places, { From, To }, while the macro lists it among its
-        // $commands. Until then no drag starts and Alt+Up and Alt+Down do
-        // nothing.
-        function canMove() {
-            return src.has(macro, "Actions.Move");
-        }
+        function canMove() { return !!o.move && o.move.can(); }
 
-        function move(from, to) {
-            if (canMove()) src.invoke(macro, "Actions.Move", { From: from, To: to });
-        }
-
-        // A control inside a step takes its own press: a ButtonBase, a
+        // A control inside an item takes its own press: a ButtonBase, a
         // TextBox, a ComboBox and the other controls mark it handled, and
-        // the step never sees it (wpf ListBoxItem.cs 241-249).
+        // the item never sees it (wpf ListBoxItem.cs 241-249).
         var CONTROL = "button, input, select, textarea, label, a[href], [tabindex], [contenteditable]";
         function takenByControl(step, node) {
             var c = node && node.closest ? node.closest(CONTROL) : null;
-            return !!c && c !== step.item && step.item.contains(c);
+            return !!c && c !== step.node && step.node.contains(c);
         }
 
-        // A step the keys or the pointer go to takes the focus, and the
+        // An item the keys or the pointer go to takes the focus, and the
         // pick unless Ctrl is held (ListBox.FocusItem and
         // MakeKeyboardSelection, ListBox.cs 898-913 and 970-980).
         var quiet = false;
-        function navigate(action, ctrl) {
-            if (!ctrl) choose(action);
+        function navigate(item, ctrl) {
+            if (!ctrl) choose(item);
             quiet = true;
-            focusStep(action);
+            focusStep(item);
             quiet = false;
         }
 
-        // A press on a step with the left or the right button gives it the
-        // focus and the pick, and a press with Ctrl on the picked step
+        // A press on an item with the left or the right button gives it
+        // the focus and the pick, and a press with Ctrl on the picked item
         // takes the pick away (ListBoxItem.cs 241-273, ListBox.cs
-        // 691-716). A left press on the head may start a drag
+        // 691-716). With move, a left press on the head may start a drag
         // (PadPage.xaml.cs 6870-6893). Any other left press holds the list
-        // until the button comes up, and the pointer goes to each step it
+        // until the button comes up, and the pointer goes to each item it
         // enters meanwhile (ListBox.cs 691-699 and 761-767, ListBoxItem.cs
         // 280-294).
         var pressedHead = null, holding = false;
@@ -2407,7 +2363,7 @@
             if (e.button !== 0 && e.button !== 2) return;
             var step = stepOf(e.target);
             if (!step || takenByControl(step, e.target)) return;
-            if (e.button === 0 && step.head.contains(e.target)) {
+            if (e.button === 0 && o.move && step.head.contains(e.target)) {
                 pressedHead = step;
                 // A drag starts from this press only while the box takes
                 // the move.
@@ -2415,32 +2371,32 @@
             } else if (e.button === 0) {
                 holding = true;
             }
-            if (!same(macro.SelectedAction, step.action)) choose(step.action);
-            else if (e.ctrlKey) src.set(macro, "SelectedAction", null);
+            if (!same(picked(), step.item)) choose(step.item);
+            else if (e.ctrlKey) src.set(owner, o.selected, null);
         });
         list.addEventListener("mouseover", function (e) {
             if (!holding) return;
             if (!(e.buttons & 1)) { holding = false; return; }
             var step = stepOf(e.target);
-            if (step && !step.item.contains(e.relatedTarget)) navigate(step.action, e.ctrlKey);
+            if (step && !step.node.contains(e.relatedTarget)) navigate(step.item, e.ctrlKey);
         });
         src.listen(document, "mouseup", function (e) { if (e.button === 0) holding = false; }, true);
 
-        // The focus the keys bring to a step from inside the list brings
+        // The focus the keys bring to an item from inside the list brings
         // the pick with it (ListBox.cs 575-603), so Tab and Shift+Tab pick
-        // each step they reach from the one before.
+        // each item they reach from the one before.
         src.keyboardLast();
         list.addEventListener("focusin", function (e) {
             var step = stepOf(e.target);
-            if (quiet || !step || e.target !== step.item || !src.keyboardLast()) return;
-            if (e.relatedTarget && list.contains(e.relatedTarget)) choose(step.action);
+            if (quiet || !step || e.target !== step.node || !src.keyboardLast()) return;
+            if (e.relatedTarget && list.contains(e.relatedTarget)) choose(step.item);
         });
 
-        // The drag (6907-6938): a step taken by its head and dropped on
-        // another moves there, or to the end when dropped between steps.
-        // Drag and drop draws no picture of the step, as WPF's drag draws
-        // none: the drag's picture is a blank element, on the page only
-        // while the drag starts.
+        // The drag (6907-6938), with move: an item taken by its head and
+        // dropped on another moves there, or to the end when dropped
+        // between items. Drag and drop draws no picture of the item, as
+        // WPF's drag draws none: the drag's picture is a blank element, on
+        // the page only while the drag starts.
         var blank = null;
         function dropBlank() {
             if (blank) { blank.remove(); blank = null; }
@@ -2448,9 +2404,9 @@
         list.addEventListener("dragstart", function (e) {
             var step = stepOf(e.target);
             if (!step || step !== pressedHead || e.target !== step.head || !canMove()) { e.preventDefault(); return; }
-            dragging = step.action;
+            dragging = step.item;
             e.dataTransfer.effectAllowed = "move";
-            e.dataTransfer.setData("text/x-padforge-macro-action", String(step.action.$id));
+            e.dataTransfer.setData("text/x-padforge-macro-action", String(step.item.$id));
             dropBlank();
             blank = h("span", "macro-actions-drag-image");
             document.body.appendChild(blank);
@@ -2467,20 +2423,20 @@
             e.preventDefault();
             var from = indexOf(order, dragging);
             var target = stepOf(e.target);
-            var to = target ? indexOf(order, target.action) : order.length - 1;
+            var to = target ? indexOf(order, target.item) : order.length - 1;
             var moved = dragging;
             dragging = null;
             if (from < 0 || to < 0 || to === from) return;
-            move(from, to);
+            o.move.run(from, to);
             choose(moved);
         });
         list.addEventListener("dragend", function () { dragging = null; pressedHead = null; });
 
-        // Whether the open step's fields hold a control the focus can
+        // Whether the open item's fields hold a control the focus can
         // reach.
         function fieldsHoldControl(step) {
             if (!step.fields) return false;
-            var all = step.fields.querySelectorAll("button, input, select, textarea, [tabindex]");
+            var all = step.fields.node.querySelectorAll("button, input, select, textarea, [tabindex]");
             for (var i = 0; i < all.length; i++) {
                 var c = all[i];
                 if (!c.disabled && c.tabIndex >= 0 && c.getClientRects().length) return true;
@@ -2488,30 +2444,30 @@
             return false;
         }
 
-        // The keys (ListBox.OnKeyDown, wpf ListBox.cs 305-500, and
-        // ActionsList_PreviewKeyDown, PadPage.xaml.cs 6943-6970). Up and
-        // Down go to the step before or after, Home and PageUp to the
-        // first, End and PageDown to the last: the list has no scroll
-        // view, so a page is the whole list (ItemsControl.cs 2747-2850).
-        // Up past the first and Down past the last leave the key to the
-        // page. Down from one of the open step's buttons goes to the step
-        // itself, since the nearest control that way is in its fields
-        // (ItemsControl.cs 1919-2143). Space on a step gives it the pick,
-        // and with Ctrl takes the pick from the picked step. Alt+Up and
-        // Alt+Down move the picked step one place while the step itself
-        // has the focus, and it keeps the focus.
+        // The keys (ListBox.OnKeyDown, wpf ListBox.cs 305-500, and, with
+        // move, ActionsList_PreviewKeyDown, PadPage.xaml.cs 6943-6970). Up
+        // and Down go to the item before or after, Home and PageUp to the
+        // first, End and PageDown to the last: the list has no scroll view,
+        // so a page is the whole list (ItemsControl.cs 2747-2850). Up past
+        // the first and Down past the last leave the key to the page. Down
+        // from one of the open item's buttons goes to the item itself,
+        // since the nearest control that way is in its fields
+        // (ItemsControl.cs 1919-2143). Space on an item gives it the pick,
+        // and with Ctrl takes the pick from the picked item. With move,
+        // Alt+Up and Alt+Down move the picked item one place while the item
+        // itself has the focus, and it keeps the focus.
         list.addEventListener("keydown", function (e) {
             var step = stepOf(e.target);
-            if (!step || (step.fields && step.fields.contains(e.target))) return;
-            var onItem = e.target === step.item;
-            if (e.altKey && !e.ctrlKey && !e.shiftKey && !e.metaKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+            if (!step || (step.fields && step.fields.node.contains(e.target))) return;
+            var onItem = e.target === step.node;
+            if (o.move && e.altKey && !e.ctrlKey && !e.shiftKey && !e.metaKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
                 if (!onItem) return;
                 e.preventDefault();
-                var picked = indexOf(order, macro.SelectedAction);
-                var to = picked + (e.key === "ArrowUp" ? -1 : 1);
-                if (!canMove() || picked < 0 || to < 0 || to >= order.length) return;
-                var moving = order[picked];
-                move(picked, to);
+                var at0 = indexOf(order, picked());
+                var to = at0 + (e.key === "ArrowUp" ? -1 : 1);
+                if (!canMove() || at0 < 0 || to < 0 || to >= order.length) return;
+                var moving = order[at0];
+                o.move.run(at0, to);
                 choose(moving);
                 return;
             }
@@ -2519,12 +2475,12 @@
             // 391-438).
             if (e.key === " " && onItem && !(e.altKey && !e.ctrlKey) && !e.metaKey) {
                 e.preventDefault();
-                if (e.ctrlKey && same(macro.SelectedAction, step.action)) src.set(macro, "SelectedAction", null);
-                else choose(step.action);
+                if (e.ctrlKey && same(picked(), step.item)) src.set(owner, o.selected, null);
+                else choose(step.item);
                 return;
             }
             if (e.altKey || e.metaKey) return;
-            var at = indexOf(order, step.action);
+            var at = indexOf(order, step.item);
             var next = { ArrowUp: at - 1, ArrowDown: at + 1, Home: 0, PageUp: 0, End: order.length - 1, PageDown: order.length - 1 }[e.key];
             if (next === undefined) return;
             if (e.key === "ArrowDown" && !onItem && fieldsHoldControl(step)) next = at;
@@ -2533,23 +2489,116 @@
             navigate(order[next], e.ctrlKey);
         });
 
-        src.watch(macro, "Actions", render);
-        src.watch(macro, "SelectedAction", pick);
+        src.watch(owner, o.items, render);
+        src.watch(owner, o.selected, pick);
         render();
+
+        function close() {
+            steps.forEach(dropStep);
+            steps.clear();
+            closeLists(list);
+            dropBlank();
+            list.remove();
+        }
+        return { list: list, close: close };
+    }
+
+    // A step's own button, or a cell's (StepButton, 230-233): a
+    // QuietResetButton that is no Tab stop while its item is not picked.
+    function stepButton(words) {
+        var b = h("button", "ui-button quiet-reset macro-actions-step-button");
+        b.type = "button";
+        b.title = words;
+        b.setAttribute("aria-label", words);
+        b.tabIndex = -1;
+        return b;
+    }
+
+    // The part
+
+    function mount(host, macro, pad) {
+        if (!host || !macro) return { unmount: function () { } };
+        var src = new K.Source(), gone = false;
+
+        // MacroDoBlock (14244-14246): an EditorBlock, a hairline over it and
+        // 20 at its start, with its head, Do.
+        var block = el("div", "macro-actions-block", null, host);
+        el("div", "macro-actions-head", SW.Macro_Do_Header, block);
+
+        // ActionsList (14255-14265). A ListBox with no name of its own
+        // reads as the label before it, Do (Common/AccessibleNames.cs 85,
+        // 360 and 611-625). Each step is read by what it does (187).
+        var steps = partList(src, block, {
+            owner: macro, items: "Actions", selected: "SelectedAction", label: SW.Macro_Do_Header, name: "DisplayText",
+            // The item's template (16147-16187): the step's number, its
+            // words, and its Duplicate and Remove. The open step has
+            // Duplicate, and both its buttons are Tab stops (16181-16185).
+            head: function (isrc, action, head) {
+                var num = el("span", "macro-actions-step-number", null, head);
+                var text = el("span", "macro-actions-step-text", null, head);
+                var dup = stepButton(SW.Common_Duplicate);
+                dup.classList.add("macro-actions-duplicate");
+                // E8C8 at 13 (16166), Copy24 in its place (web/README.md).
+                // E8C8 inks 0.875 by 1 of its em (segmdl2.ttf) and Copy24
+                // 0.668 by 0.832 of its box, so no one size inks both sides
+                // alike: at 16.3 the two ink the same area, 10.9 by 13.6
+                // where E8C8 inks 11.4 by 13, both centered in their boxes.
+                dup.appendChild(UI.symbol("Copy24", 16.3));
+                K.commandButton(isrc, dup, macro, "DuplicateActionCommand");
+                head.appendChild(dup);
+                var rem = stepButton(SW.Common_Remove);
+                rem.classList.add("macro-actions-remove");
+                rem.appendChild(pathIcon("M 3.5,3.5 L 10.5,10.5 M 10.5,3.5 L 3.5,10.5", 14, 1.3));
+                K.commandButton(isrc, rem, macro, "RemoveStepCommand", action);
+                head.appendChild(rem);
+                function words() { text.textContent = action.DisplayText == null ? "" : String(action.DisplayText); }
+                words();
+                isrc.watch(action, "DisplayText", words);
+                return {
+                    picked: [dup], tabs: [dup, rem],
+                    // OneBasedIndexConverter of the item's AlternationIndex
+                    // (16156-16159, Converter/OneBasedIndexConverter.cs
+                    // 16-17).
+                    place: function (i) { num.textContent = String(i + 1); }
+                };
+            },
+            fields: function (action) { return buildFields(action, pad); },
+            // Actions.Move (PadPage.xaml.cs 6936, 6979): the box moves the
+            // one step with the list's own Move, so the step keeps its pick
+            // and its bindings, and the list's change comes back. Actions
+            // has no setter, so the page runs the macro's command
+            // Actions.Move with the two places, { From, To }, while the
+            // macro lists it among its $commands. Until then no drag starts
+            // and Alt+Up and Alt+Down do nothing.
+            move: {
+                can: function () { return src.has(macro, "Actions.Move"); },
+                run: function (from, to) { if (src.has(macro, "Actions.Move")) src.invoke(macro, "Actions.Move", { From: from, To: to }); }
+            }
+        });
+
+        // Add Action (16192-16201): a QuietTextButton drawn out 14, so its
+        // plus stands at the steps' edge, running AddActionCommand.
+        var add = h("button", "ui-button quiet macro-actions-quiet-text macro-actions-add");
+        add.type = "button";
+        add.setAttribute("aria-label", SW.Macro_AddAction);
+        var plus = pathIcon("M 7,3 L 7,11 M 3,7 L 11,7", 14, 1.3);
+        plus.classList.add("macro-actions-add-plus");
+        add.appendChild(plus);
+        el("span", null, SW.Macro_AddAction, add);
+        K.commandButton(src, add, macro, "AddActionCommand");
+        block.appendChild(add);
         if (UI && UI.upgrade) UI.upgrade(block);
 
         function unmount() {
             if (gone) return;
             gone = true;
-            steps.forEach(dropStep);
-            steps.clear();
+            steps.close();
             closeLists(block);
             src.close();
-            dropBlank();
             block.remove();
         }
         return { unmount: unmount };
     }
 
-    global.BoxMacroActions = { mount: mount, picker: picker, lessRuled: lessRuled };
+    global.BoxMacroActions = { mount: mount, picker: picker, lessRuled: lessRuled, partList: partList, stepButton: stepButton, pathIcon: pathIcon };
 })(window);
