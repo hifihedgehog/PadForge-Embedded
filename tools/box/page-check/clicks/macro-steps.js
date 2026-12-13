@@ -3,7 +3,9 @@
 // a macro with New Macro and a step with Add Action, picks each part's type
 // through the step's Type picker, writes each field as a person writes it,
 // puts it back with its reset, and reads each value on a fresh connection.
-// The macro is removed at the end, whatever happened before.
+// Where the box lists no slot, the run makes slot 1 as Add a Controller's
+// Xbox tile does (MainWindow.xaml.cs 8784-8916). The macro is removed at
+// the end, and the slot if the run made it, whatever happened before.
 //
 // window.__boxClick holds the run's settings: slot (the route's slot number,
 // 1 unless given), baseline (how many macros the slot must hold before the
@@ -272,7 +274,7 @@
         return n && n.boxCombo ? n.boxCombo.box : n;
     }
 
-    var pad = null, macro = null, action = null, fields = null, built = null;
+    var pad = null, macro = null, action = null, fields = null, built = null, madeSlot = false, startHash = location.hash;
 
     async function waitValue(obj, prop, value, what) {
         await B.waitFor(function () { return M.byId(obj.$id) && M.byId(obj.$id)[prop] === value; }, 8000,
@@ -572,7 +574,9 @@
     // (6526-6530). Both are picked again, and Clear empties both
     // (MacroItem.cs 6171-6186). Record starts a recording of the device's
     // axes, and no recording has run on a box yet, so it is checked as
-    // drawn and not clicked.
+    // drawn and not clicked. A slot with no device, as the run makes one,
+    // maps no device, so the box lists none (PadPage.xaml.cs 6500-6508):
+    // both pickers must then list nothing, and the picks are passed over.
     var SOURCE_CALLS = ["DeviceAxisPicker_DropDownOpened", "DeviceAxisIndexPicker_DropDownOpened"];
     function onStep(g, c) { return g.command === c && g.id === pad.$id && g.arg && g.arg.$ref === action.$id; }
     async function sourcePickers(L, made) {
@@ -601,49 +605,78 @@
             if (f.get(action.$id, "SourceDeviceGuid") !== guid) throw new Error("a fresh connection reads SourceDeviceGuid " + text(f.get(action.$id, "SourceDeviceGuid")) + after + ", not " + text(guid));
             if (f.get(action.$id, "SourceDeviceAxisIndex") !== index) throw new Error("a fresh connection reads SourceDeviceAxisIndex " + text(f.get(action.$id, "SourceDeviceAxisIndex")) + after + ", not " + index);
         }
+        async function pickBoth() {
+            var heard = B.asks(SOURCE_CALLS), d = devs[0], axs, x;
+            try {
+                await B.comboPick(dev, function (o) { return o.index === 0; }, devWhat);
+                await value("SourceDeviceGuid", d.InstanceGuid, dev, d.ResolvedName, "");
+                axs = await listed(axis, "Axes", "DisplayName", axisWhat, d.ResolvedName + "'s axes for " + axisWhat);
+                x = axs[0];
+                await B.comboPick(axis, function (o) { return o.index === 0; }, axisWhat);
+                await value("SourceDeviceAxisIndex", x.InputIndex, axis, x.DisplayName, "");
+            } finally {
+                heard.stop();
+            }
+            SOURCE_CALLS.forEach(function (c) {
+                if (!heard.got.some(function (g) { return onStep(g, c); })) throw new Error("opening the list sent no " + c + " on the pad for the step");
+            });
+            out.notes.push("opening the Device and Axis lists sent " + SOURCE_CALLS.join(" and ") + " on the pad with the step, heard on the page's own model");
+            await readBoth(d.InstanceGuid, x.InputIndex, "");
+            B.click(pf(fields, L.axisReset), "the Axis reset (" + L.axisReset + ")");
+            await value("SourceDeviceAxisIndex", -1, axis, "", " after its reset");
+            await readBoth(d.InstanceGuid, -1, " after the Axis reset");
+            B.click(pf(fields, L.deviceReset), "the Device reset (" + L.deviceReset + ")");
+            await value("SourceDeviceGuid", EMPTY, dev, "", " after its reset");
+            await B.waitFor(function () { return !held("Axes").length && !axis.options.length; }, 8000, axisWhat + " to list no axis with no device picked");
+            await readBoth(EMPTY, -1, " after the Device reset");
+            await B.comboPick(dev, function (o) { return o.index === 0; }, devWhat);
+            await value("SourceDeviceGuid", d.InstanceGuid, dev, d.ResolvedName, " the second time");
+            await listed(axis, "Axes", "DisplayName", axisWhat, d.ResolvedName + "'s axes again for " + axisWhat);
+            await B.comboPick(axis, function (o) { return o.index === 0; }, axisWhat);
+            await value("SourceDeviceAxisIndex", x.InputIndex, axis, x.DisplayName, " the second time");
+            B.click(pf(fields, L.clear), "Clear (" + L.clear + ")");
+            await value("SourceDeviceGuid", EMPTY, dev, "", " after Clear");
+            await value("SourceDeviceAxisIndex", -1, axis, "", " after Clear");
+            await readBoth(EMPTY, -1, " after Clear");
+            out.records.push({
+                line: L.device, check: "SourceDeviceGuid " + text(EMPTY) + " to the InstanceGuid of " + d.ResolvedName + ", picked from the " + devs.length
+                    + " device(s) the box listed for slot " + slot + " when the part was made, read on a fresh connection, and the picker shows it"
+            });
+            out.records.push({
+                line: L.axis, check: "SourceDeviceAxisIndex -1 to " + x.InputIndex + " (" + x.DisplayName + "), picked from the " + axs.length
+                    + " axes the box listed once the device was picked, read on a fresh connection, and the picker shows it"
+            });
+            out.records.push({ line: L.axisReset, check: "SourceDeviceAxisIndex " + x.InputIndex + " back to -1, read on a fresh connection, and the picker shows none" });
+            out.records.push({ line: L.deviceReset, check: "SourceDeviceGuid back to " + text(EMPTY) + ", read on a fresh connection, the picker shows none, and the box emptied the axis list" });
+            out.records.push({ line: L.clear, check: "SourceDeviceGuid and SourceDeviceAxisIndex back to " + text(EMPTY) + " and -1 together, read on a fresh connection, and both pickers show none" });
+        }
         var a = M.byId(action.$id);
         if (a.SourceDeviceGuid !== EMPTY || a.SourceDeviceAxisIndex !== -1)
             throw new Error("the step starts with SourceDeviceGuid " + text(a.SourceDeviceGuid) + " and SourceDeviceAxisIndex " + text(a.SourceDeviceAxisIndex));
         SOURCE_CALLS.forEach(function (c) {
             if (!made.some(function (g) { return onStep(g, c); })) throw new Error("the page sent no " + c + " on the pad for the step as the part was made");
         });
-        var devs = await listed(dev, "Devices", "ResolvedName", devWhat, "the devices of slot " + slot + " for " + devWhat);
-        if (held("Axes").length || axis.options.length) throw new Error(axisWhat + " lists axes with no device picked");
-        out.notes.push("as the part was made, the page sent " + SOURCE_CALLS.join(" and ") + " on the pad with the step, heard on its own model, and "
-            + devWhat + " listed the " + devs.length + " device(s) the box found for slot " + slot + " ("
-            + devs.map(function (d) { return d.ResolvedName; }).join(", ") + ") before any list opened");
-        var heard = B.asks(SOURCE_CALLS), d = devs[0], axs, x;
+        var devs;
         try {
-            await B.comboPick(dev, function (o) { return o.index === 0; }, devWhat);
-            await value("SourceDeviceGuid", d.InstanceGuid, dev, d.ResolvedName, "");
-            axs = await listed(axis, "Axes", "DisplayName", axisWhat, d.ResolvedName + "'s axes for " + axisWhat);
-            x = axs[0];
-            await B.comboPick(axis, function (o) { return o.index === 0; }, axisWhat);
-            await value("SourceDeviceAxisIndex", x.InputIndex, axis, x.DisplayName, "");
-        } finally {
-            heard.stop();
+            devs = await listed(dev, "Devices", "ResolvedName", devWhat, "the devices of slot " + slot + " for " + devWhat);
+        } catch (e) {
+            if (!madeSlot || held("Devices").length || list(M.byId(pad.$id).MappedDevices).length) throw e;
+            devs = [];
         }
-        SOURCE_CALLS.forEach(function (c) {
-            if (!heard.got.some(function (g) { return onStep(g, c); })) throw new Error("opening the list sent no " + c + " on the pad for the step");
-        });
-        out.notes.push("opening the Device and Axis lists sent " + SOURCE_CALLS.join(" and ") + " on the pad with the step, heard on the page's own model");
-        await readBoth(d.InstanceGuid, x.InputIndex, "");
-        B.click(pf(fields, L.axisReset), "the Axis reset (" + L.axisReset + ")");
-        await value("SourceDeviceAxisIndex", -1, axis, "", " after its reset");
-        await readBoth(d.InstanceGuid, -1, " after the Axis reset");
-        B.click(pf(fields, L.deviceReset), "the Device reset (" + L.deviceReset + ")");
-        await value("SourceDeviceGuid", EMPTY, dev, "", " after its reset");
-        await B.waitFor(function () { return !held("Axes").length && !axis.options.length; }, 8000, axisWhat + " to list no axis with no device picked");
-        await readBoth(EMPTY, -1, " after the Device reset");
-        await B.comboPick(dev, function (o) { return o.index === 0; }, devWhat);
-        await value("SourceDeviceGuid", d.InstanceGuid, dev, d.ResolvedName, " the second time");
-        await listed(axis, "Axes", "DisplayName", axisWhat, d.ResolvedName + "'s axes again for " + axisWhat);
-        await B.comboPick(axis, function (o) { return o.index === 0; }, axisWhat);
-        await value("SourceDeviceAxisIndex", x.InputIndex, axis, x.DisplayName, " the second time");
-        B.click(pf(fields, L.clear), "Clear (" + L.clear + ")");
-        await value("SourceDeviceGuid", EMPTY, dev, "", " after Clear");
-        await value("SourceDeviceAxisIndex", -1, axis, "", " after Clear");
-        await readBoth(EMPTY, -1, " after Clear");
+        if (held("Axes").length || axis.options.length) throw new Error(axisWhat + " lists axes with no device picked");
+        if (!devs.length) {
+            if (dev.options.length) throw new Error(devWhat + " lists " + dev.options.length + " items while the box lists no device");
+            out.notes.push("as the part was made, the page sent " + SOURCE_CALLS.join(" and ") + " on the pad with the step, heard on its own model. The slot the run made "
+                + "maps no device, so the box listed none, and " + devWhat + " and " + axisWhat + " list nothing");
+            [L.device, L.axis, L.axisReset, L.deviceReset, L.clear].forEach(function (line) {
+                out.skipped.push({ line: line, why: "the slot the run made maps no device, so the box lists none to pick (PadPage.xaml.cs 6500-6508)" });
+            });
+        } else {
+            out.notes.push("as the part was made, the page sent " + SOURCE_CALLS.join(" and ") + " on the pad with the step, heard on its own model, and "
+                + devWhat + " listed the " + devs.length + " device(s) the box found for slot " + slot + " ("
+                + devs.map(function (d) { return d.ResolvedName; }).join(", ") + ") before any list opened");
+        }
+        if (devs.length) await pickBoth();
         var rec = pf(fields, L.record), tip = M.byId(action.$id).SourceRecordTooltip, recWhat = "Record (" + L.record + ")";
         if (!shown(rec)) throw new Error(recWhat + " does not show");
         if (rec.textContent !== "Record") throw new Error(recWhat + " reads " + text(rec.textContent));
@@ -654,17 +687,6 @@
             line: L.record, why: "drawn and not clicked: Record starts a recording of the device's axes (MacroItem.cs 6160-6165), and no recording has run on a box yet. It reads Record, is named "
                 + text(tip) + ", and is " + (offers ? "enabled, as the box offers RecordSourceCommand" : "disabled, as the box does not offer RecordSourceCommand")
         });
-        out.records.push({
-            line: L.device, check: "SourceDeviceGuid " + text(EMPTY) + " to the InstanceGuid of " + d.ResolvedName + ", picked from the " + devs.length
-                + " device(s) the box listed for slot " + slot + " when the part was made, read on a fresh connection, and the picker shows it"
-        });
-        out.records.push({
-            line: L.axis, check: "SourceDeviceAxisIndex -1 to " + x.InputIndex + " (" + x.DisplayName + "), picked from the " + axs.length
-                + " axes the box listed once the device was picked, read on a fresh connection, and the picker shows it"
-        });
-        out.records.push({ line: L.axisReset, check: "SourceDeviceAxisIndex " + x.InputIndex + " back to -1, read on a fresh connection, and the picker shows none" });
-        out.records.push({ line: L.deviceReset, check: "SourceDeviceGuid back to " + text(EMPTY) + ", read on a fresh connection, the picker shows none, and the box emptied the axis list" });
-        out.records.push({ line: L.clear, check: "SourceDeviceGuid and SourceDeviceAxisIndex back to " + text(EMPTY) + " and -1 together, read on a fresh connection, and both pickers show none" });
     }
 
     // Mouse Move's Sensitivity Slider (15991-15994), once the rows are
@@ -1824,8 +1846,18 @@
     try {
         if (!B || !M) throw new Error("the kit or the page's model is missing");
         B.deadline(args.limitMs || 200000);
-        var root = await B.waitFor(function () { var r = M.root(); return padOf(r) && r; }, 20000, "the graph with slot " + slot);
+        var root = await B.waitFor(function () { return M.root(); }, 20000, "the graph");
         pad = padOf(root);
+        if (!pad) {
+            if (slot !== 1 || list(root.Pads).length) throw new Error("slot " + slot + " is not listed");
+            B.step("slot 1");
+            M.invoke(root, "CreateController", { Type: "Xbox", Device: null });
+            pad = await B.waitFor(function () { return padOf(M.root()); }, 10000, "slot 1 on the graph");
+            madeSlot = true;
+            root = M.root();
+            location.hash = "#/pad/" + slot;
+        }
+        out.notes.push(madeSlot ? "the run made the slot" : "the slot was there");
         var catalog = root.MacroTypeCatalog;
         if (!catalog || !list(catalog.Choices).length) throw new Error("the box sent no MacroTypeCatalog");
         var before = list(pad.Macros);
@@ -1836,7 +1868,11 @@
         // Macros & Menus, the sixth section (pages/pad.js SECTIONS), and the
         // macros' part (pages/pad-macros.js, TabMacros).
         B.step("the section");
-        B.click(document.querySelectorAll(".section-strip-button")[5], "the Macros & Menus section");
+        var strip = await B.waitFor(function () {
+            var b = document.querySelectorAll(".section-strip-button")[5];
+            return shown(b) && b.getBoundingClientRect().width > 0 && b;
+        }, 15000, "the section strip");
+        B.click(strip, "the Macros & Menus section");
         var part = await B.waitFor(function () { var p = document.querySelector(".macros-list-switch"); return shown(p) && p; }, 5000, "the macros' part switch");
         if (part.getAttribute("aria-checked") !== "true") B.click(part, "the macros' part switch");
 
@@ -2051,6 +2087,18 @@
                 var after = await B.fresh();
                 if (list(after.get(pad.$id, "Macros")).length !== baseline) throw new Error("a fresh connection still sees the test macro");
                 out.notes.push("the test macro was removed, and a fresh connection reads " + baseline + " macros on slot " + slot);
+            } catch (e) {
+                out.ok = false;
+                out.error = (out.error ? out.error + "; " : "") + "clean-up: " + String(e && e.message || e);
+            }
+        }
+        if (madeSlot) {
+            try {
+                M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: slot - 1 });
+                await B.waitFor(function () { return !padOf(M.root()); }, 10000, "the slot's delete");
+                var f3 = await B.fresh();
+                out.notes.push("clean-up: a fresh connection lists " + list((f3.obj(M.root().$id) || {}).Pads).length + " pads");
+                location.hash = startHash;
             } catch (e) {
                 out.ok = false;
                 out.error = (out.error ? out.error + "; " : "") + "clean-up: " + String(e && e.message || e);
