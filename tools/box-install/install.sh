@@ -12,7 +12,10 @@
 #     and those that build its native parts: gcc and libc6-dev for the
 #     Windows call shim and the gadget bridge, and DKMS with each installed
 #     kernel's headers for Raw Gadget, which Raspberry Pi's kernels do not
-#     carry (CONFIG_USB_RAW_GADGET is not set).
+#     carry (CONFIG_USB_RAW_GADGET is not set). It also installs the headers'
+#     metapackage beside each kernel metapackage (linux-image-rpi-v8 gets
+#     linux-headers-rpi-v8), so each kernel update brings its headers and
+#     DKMS builds the module for the new kernel as it arrives.
 #  2. Makes the system user padforge, whose home /var/lib/padforge-embedded
 #     holds the box's program, because PadForge keeps its settings and other
 #     files beside its program (App.xaml.cs 531, SettingsService.cs 251).
@@ -57,28 +60,39 @@ S=/usr/share/padforge-embedded
 H=/var/lib/padforge-embedded
 say() { echo "install.sh: $*"; }
 
-# 1. Packages. Each installed kernel needs its headers for DKMS unless it
-# carries Raw Gadget itself. A root with no kernel, such as a test root,
-# gets no module.
+# 1. Packages. A kernel is a folder under /lib/modules that an installed
+# package owns (trixie's packages record /usr/lib/modules), so the leftovers
+# of a removed kernel are passed over. Each kernel that does not carry Raw
+# Gadget needs its headers for DKMS. A root with no kernel, such as a test
+# root, gets no module.
 say "reading the package lists"
 apt-get update -q
-kernels=$(ls /lib/modules 2> /dev/null || true)
-[ -n "$kernels" ] || say "no kernel under /lib/modules, so Raw Gadget is not built"
-headers=""
-for k in $kernels; do
-    if [ -n "$(find "/lib/modules/$k/kernel" -name 'raw_gadget.ko*' 2> /dev/null)" ]; then
-        say "kernel $k carries raw_gadget"
-    elif apt-cache show "linux-headers-$k" > /dev/null 2>&1; then
-        headers="$headers linux-headers-$k"
+kernels=""
+for k in $(ls /lib/modules 2> /dev/null || true); do
+    if dpkg -S "/usr/lib/modules/$k/kernel" > /dev/null 2>&1 || dpkg -S "/lib/modules/$k/kernel" > /dev/null 2>&1; then
+        kernels="$kernels $k"
     else
-        say "no headers for kernel $k in the package lists, so Raw Gadget cannot be built for it"
-        say "update the system (apt full-upgrade), reboot into the new kernel and run this script again"
-        exit 1
+        say "passing over /lib/modules/$k, which no installed package owns"
     fi
 done
+[ -n "$kernels" ] || say "no kernel under /lib/modules, so Raw Gadget is not built"
+carries() { [ -n "$(find "/lib/modules/$1/kernel" -name 'raw_gadget.ko*' 2> /dev/null)" ]; }
+headers=""
+dkms=""
+for k in $kernels; do
+    if carries "$k"; then
+        say "kernel $k carries raw_gadget"
+        continue
+    fi
+    dkms=dkms
+    if apt-cache show "linux-headers-$k" > /dev/null 2>&1; then headers="$headers linux-headers-$k"; fi
+done
+for m in $(dpkg-query -W -f '${Package} ${Status}\n' 'linux-image-*' 2> /dev/null | awk '$NF == "installed" { print $1 }' | grep -v '^linux-image-[0-9]'); do
+    h="linux-headers-${m#linux-image-}"
+    if apt-cache show "$h" > /dev/null 2>&1; then headers="$headers $h"; fi
+done
 runtime=$(grep -v '^#' "$here/packages" | grep . | tr '\n' ' ')
-build="gcc libc6-dev make"
-[ -z "$headers" ] || build="$build dkms$headers"
+build="gcc libc6-dev make $dkms$headers"
 say "installing packages"
 # shellcheck disable=SC2086
 DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends $runtime $build
@@ -125,9 +139,20 @@ for d in web assets; do
     mv "$S/$d.new" "$S/$d"
 done
 
-# 4. Raw Gadget.
+# 4. Raw Gadget, built for each kernel whose headers are installed (its
+# build link exists) and that does not carry the module.
 v=$(cat "$here/src/raw-gadget/VERSION")
-if [ -n "$headers" ]; then
+need=""
+for k in $kernels; do
+    if carries "$k"; then continue; fi
+    if [ -e "/lib/modules/$k/build" ]; then
+        need="$need $k"
+    else
+        say "kernel $k has no headers installed, so Raw Gadget is not built for it"
+        say "update the system (apt full-upgrade), reboot into the new kernel and run this script again"
+    fi
+done
+if [ -n "$need" ]; then
     for old in $(dkms status raw-gadget 2> /dev/null | sed -n 's|^raw-gadget/\([^,:]*\).*|\1|p' | sort -u); do
         [ "$old" = "$v" ] || dkms remove "raw-gadget/$old" --all
     done
@@ -138,8 +163,7 @@ if [ -n "$headers" ]; then
         sed "s/@VERSION@/$v/" "$here/dkms.conf" > "/usr/src/raw-gadget-$v/dkms.conf"
     fi
     dkms status "raw-gadget/$v" | grep -q . || dkms add "raw-gadget/$v"
-    for h in $headers; do
-        k=${h#linux-headers-}
+    for k in $need; do
         if dkms status "raw-gadget/$v" -k "$k" | grep -q ': installed'; then
             say "Raw Gadget $v is already built for kernel $k"
         else

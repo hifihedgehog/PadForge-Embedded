@@ -18,8 +18,9 @@
 set -u
 R=$(realpath "$1"); T=$2; IDS=$3; G=$4; L=$5; E=$6; C=$7
 [ -d "$R/usr" ] || { echo "no root at $R"; exit 2; }
-# The process name, since this script's own arguments name the box's files.
-if pgrep -x dotnet > /dev/null; then echo "a box already runs, nothing started"; exit 2; fi
+# By process name, since this script's own arguments name the box's files:
+# the test setup's box runs under dotnet, an installed box as CoreCheck.
+if pgrep -x dotnet > /dev/null || pgrep -x CoreCheck > /dev/null; then echo "a box already runs, nothing started"; exit 2; fi
 # A process that has just left the root can hold /dev for a moment.
 unmount() {
     for m in run/udev dev sys proc; do
