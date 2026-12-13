@@ -2187,7 +2187,11 @@
         "last": 3301
       },
       {
-        "text": "\n        /// <summary>ShiftLayer_Configure_Click (3394-3538) for the layer of the\n        /// tab's mask (3397), in two parts at each ShowDialog (3412 and 3457),\n        /// as AddShiftLayer_Click. The window's Delete Layer closes it, and the\n        /// handler's confirm (ConfirmAndDeleteLayer, 3462) is the page's, whose\n        /// Delete calls ConfirmAndDeleteLayer's lines after it.</summary>\n        internal void ShiftLayer_Configure_Click(string mask)\n        {"
+        "first": 3320,
+        "last": 3324
+      },
+      {
+        "text": "\n        /// <summary>ShiftLayer_Configure_Click (3394-3538) for the layer of the\n        /// tab's mask (3397), in two parts at each ShowDialog (3412 and 3457),\n        /// as AddShiftLayer_Click. The window's Delete Layer closes it, and the\n        /// handler's ConfirmAndDeleteLayer (3462) asks the confirm, which the\n        /// page shows.</summary>\n        internal void ShiftLayer_Configure_Click(string mask)\n        {"
       },
       {
         "first": 3396,
@@ -2233,13 +2237,6 @@
       },
       {
         "first": 3458,
-        "last": 3461
-      },
-      {
-        "text": "                // 3462: ConfirmAndDeleteLayer, whose confirm the page asks\n                // next. Its Delete calls the lines after the confirm."
-      },
-      {
-        "first": 3463,
         "last": 3537
       },
       {
@@ -2331,24 +2328,63 @@
         "last": 3754
       },
       {
-        "text": "\n        /// <summary>ConfirmAndDeleteLayer (3917-3972) after its confirm. The\n        /// page asks first, for a tab's Delete and for the Shift Layer\n        /// window's Delete Layer, and calls this on the confirm's Delete\n        /// (3948-3950).</summary>\n        internal void ConfirmAndDeleteLayer(string mask)\n        {"
+        "first": 3786,
+        "last": 3799
       },
       {
-        "first": 3922,
-        "last": 3929
+        "text": "\n        /// <summary>ShiftLayer_Copy_Click (3801-3819) for the layer of the\n        /// tab's mask, which the page sends in place of the menu item's Tag\n        /// (3804).</summary>\n        internal void ShiftLayer_Copy_Click(string mask)\n        {"
       },
       {
-        "text": "\n            // 3931-3938: the confirm's words, which the page shows."
+        "first": 3803,
+        "last": 3803
       },
       {
-        "first": 3939,
-        "last": 3946
+        "text": "            // 3804: the tab's mask, which the page sends."
       },
       {
-        "text": "\n            // 3948-3950: the confirm, which the page asked before this call.\n"
+        "first": 3805,
+        "last": 3819
       },
       {
-        "first": 3952,
+        "text": "\n        /// <summary>ShiftLayer_Paste_Click (3821-3822) for the layer of the\n        /// tab's mask, which the page sends.</summary>\n        internal void ShiftLayer_Paste_Click(string mask)\n            => PasteLayer(_currentPadVm, mask, _shiftLayerClipboard);"
+      },
+      {
+        "first": 3823,
+        "last": 3886
+      },
+      {
+        "text": "        /// <summary>ShiftLayer_Clear_Click (3887-3912) for the layer of the\n        /// tab's mask, which the page sends (3890).</summary>\n        internal void ShiftLayer_Clear_Click(string mask)\n        {"
+      },
+      {
+        "first": 3889,
+        "last": 3889
+      },
+      {
+        "text": "            // 3890: the tab's mask, which the page sends."
+      },
+      {
+        "first": 3891,
+        "last": 3913
+      },
+      {
+        "text": "        /// <summary>ShiftLayer_Delete_Click (3914-3915) for the layer of the\n        /// tab's mask, which the page sends.</summary>\n        internal void ShiftLayer_Delete_Click(string mask)\n            => ConfirmAndDeleteLayer(mask);"
+      },
+      {
+        "first": 3916,
+        "last": 3947
+      },
+      {
+        "text": "            // 3948-3950: ConfirmDialog.Show, which the page shows\n            // (ShowConfirmDialog, Confirm.cs). The lines after it run when\n            // the confirm's action closes it, and none of them run when\n            // Cancel or Escape closes it. Its owner, the main window, is\n            // left out: the page centers the confirm.\n            ShowConfirmDialog(ConfirmDialog.Open(Strings.Instance.Pad_Shift_DeleteConfirmTitle,\n                    confirmText, Strings.Instance.Pad_Shift_Delete), () =>\n            {"
+      },
+      {
+        "first": 3951,
+        "last": 3971
+      },
+      {
+        "text": "            });"
+      },
+      {
+        "first": 3972,
         "last": 4297
       }
     ],
@@ -2383,6 +2419,7 @@
       "3293": "/// <summary>Whether the Shift Layer Flyout is on under Extras,",
       "3298": "private static bool LayerFlyoutIsOn()",
       "3301": "&& mainVm.Dashboard.EnableShiftLayerFlyout;",
+      "3324": "private static System.Collections.Generic.List<Engine.Data.MappingRow> _shiftLayerClipboard;",
       "3394": "private void ShiftLayer_Configure_Click(object sender, RoutedEventArgs e)",
       "3396": "if (_currentPadVm == null) return;",
       "3397": "string mask = TagToLayerMask(sender);",
@@ -2482,6 +2519,22 @@
       "3752": "_renameTargetMask = null;",
       "3753": "RenameLayerPopup.IsOpen = false;",
       "3754": "        }",
+      "3787": "internal static Engine.Data.MappingRow CloneLayerRow(Engine.Data.MappingRow source, string layer)",
+      "3799": "        }",
+      "3801": "private void ShiftLayer_Copy_Click(object sender, RoutedEventArgs e)",
+      "3803": "if (_currentPadVm == null) return;",
+      "3804": "string mask = TagToLayerMask(sender);",
+      "3819": "        }",
+      "3821": "private void ShiftLayer_Paste_Click(object sender, RoutedEventArgs e)",
+      "3822": "=> PasteLayer(_currentPadVm, TagToLayerMask(sender), _shiftLayerClipboard);",
+      "3829": "internal static void PasteLayer(PadViewModel pad, string mask,",
+      "3885": "        }",
+      "3887": "private void ShiftLayer_Clear_Click(object sender, RoutedEventArgs e)",
+      "3889": "if (_currentPadVm == null) return;",
+      "3890": "string mask = TagToLayerMask(sender);",
+      "3912": "        }",
+      "3914": "private void ShiftLayer_Delete_Click(object sender, RoutedEventArgs e)",
+      "3915": "=> ConfirmAndDeleteLayer(TagToLayerMask(sender));",
       "3917": "/// <summary>Asks before a layer is deleted, then deletes it. A",
       "3920": "private void ConfirmAndDeleteLayer(string mask)",
       "3922": "if (_currentPadVm == null) return;",
@@ -2491,9 +2544,11 @@
       "3939": "// Capture the pad VM BEFORE the confirm (audit 2026-07-25 round",
       "3946": "var padVmAtOpen = _currentPadVm;",
       "3948": "if (!ConfirmDialog.Show(Window.GetWindow(this), Strings.Instance.Pad_Shift_DeleteConfirmTitle,",
+      "3949": "confirmText, Strings.Instance.Pad_Shift_Delete))",
       "3950": "return;",
       "3952": "// Re-validate after the confirm (R20): the activator may have",
       "3965": "ExecuteLayerDelete(slotMs, activator, mask, AllPadViewModels());",
+      "3971": "padVmAtOpen.ConfigItemDirtyCallback?.Invoke();",
       "3972": "        }",
       "3989": "internal static void ExecuteLayerDelete(",
       "4098": "internal static bool RelatedSlotStillDeclares(",
@@ -2508,7 +2563,7 @@
       "4296": "??= new Engine.Data.MappingSet();",
       "4297": "        }"
     },
-    "prefix": "using System;\nusing System.Windows;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
+    "prefix": "using System;\nusing System.Windows;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
     "suffix": "    }\n}"
   },
   {
@@ -3531,6 +3586,65 @@
       "89": "}"
     },
     "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "ConfirmDialog.Values.cs",
+    "source": "PadForge.App/Views/ConfirmDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 9
+      },
+      {
+        "text": "    /// <summary>PadForge's shared confirm (#574) by its own lines: the\n    /// constructor that sets its words and the action's look, and the\n    /// action's Click. The controls are the WPF shims of the types\n    /// ConfirmDialog.xaml gives them, made by the box's\n    /// InitializeComponent, so the lines compile unchanged. Show waits\n    /// for the answer in ShowDialog (56-65), and the box cannot wait: Open\n    /// makes the window as Show does, and the caller hands it to the page\n    /// with the lines that follow its Show (Confirm.cs). Notice (67-74)\n    /// and Place (76-82) are not here.</summary>\n    public partial class ConfirmDialog : Window"
+      },
+      {
+        "first": 17,
+        "last": 46
+      },
+      {
+        "text": "\n        // The window's named controls, as ConfirmDialog.xaml names them,\n        // in its order.\n        internal Button CancelButton;\n        internal Button ActionButton;\n        internal TextBlock DetailText;\n\n        /// <summary>DialogWindow's Subtitle, the line under the title\n        /// (DialogWindow.cs 25-26 and 69).</summary>\n        public object Subtitle { get; set; }\n\n        /// <summary>ConfirmDialog.xaml as WPF loads it, as far as these\n        /// lines read and set it: Cancel's word (20), the action's danger\n        /// look (22), kept as its key since the page draws from the key, and\n        /// the detail line, collapsed (29).</summary>\n        public void InitializeComponent()\n        {\n            CancelButton = new Button { Name = \"CancelButton\", Content = Strings.Instance.Common_Cancel };\n            ActionButton = new Button { Name = \"ActionButton\" };\n            ActionButton.SetResourceReference(StyleProperty, \"DialogDangerButton\");\n            DetailText = new TextBlock { Name = \"DetailText\", Visibility = Visibility.Collapsed };\n        }\n\n        /// <summary>Show (56-65) up to its ShowDialog (63): the window\n        /// Show makes, which the caller hands to the page.</summary>\n        internal static ConfirmDialog Open(string title, string message, string actionText, string detail = null,\n            ConfirmKind kind = ConfirmKind.Destructive, string cancelText = null)\n        {"
+      },
+      {
+        "first": 60,
+        "last": 60
+      },
+      {
+        "text": "            // 61: a program card's starts (#600), which the box has no\n            // cards for. 62: Place, which sets the owner. The page centers\n            // the confirm.\n            return dlg;\n        }\n\n        /// <summary>What Show returns once the window has closed (64): true\n        /// only when the action closed it.</summary>\n        internal bool Confirmed => _confirmed;\n"
+      },
+      {
+        "first": 84,
+        "last": 90
+      }
+    ],
+    "check": {
+      "1": "using System.Windows;",
+      "2": "using PadForge.Resources.Strings;",
+      "4": "namespace PadForge.Views",
+      "8": "public enum ConfirmKind { Destructive, Primary }",
+      "16": "public partial class ConfirmDialog : DialogWindow",
+      "17": "    {",
+      "18": "private bool _confirmed;",
+      "23": "private ConfirmDialog(string title, string message, string actionText, string detail, ConfirmKind kind, string cancelText)",
+      "25": "InitializeComponent();",
+      "26": "Title = title;",
+      "27": "Subtitle = message;",
+      "42": "ActionButton.SetResourceReference(StyleProperty, \"DialogPrimaryButton\");",
+      "45": "Loaded += (_, _) => CancelButton.Focus();",
+      "46": "        }",
+      "56": "public static bool Show(Window owner, string title, string message, string actionText, string detail = null,",
+      "60": "var dlg = new ConfirmDialog(title, message, actionText ?? string.Empty, detail, kind, cancelText);",
+      "61": "if (starts != null) PadForge.Common.Reach.SetStarts(dlg.ActionButton, starts);",
+      "62": "Place(dlg, owner);",
+      "63": "dlg.ShowDialog();",
+      "64": "return dlg._confirmed;",
+      "84": "private void ActionButton_Click(object sender, RoutedEventArgs e)",
+      "86": "_confirmed = true;",
+      "87": "DialogResult = true;",
+      "90": "}"
+    },
+    "prefix": "using System.Windows.Controls;",
     "suffix": ""
   }
 ]
