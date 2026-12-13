@@ -26,8 +26,7 @@
 // toFirstTab(pad).
 //
 // Not drawn yet: SteamVR's state after a VR slot's name (2425-2439), whose
-// settings view model the box does not send, and the assignment offer
-// under Driven by (2826 on).
+// settings view model the box does not send.
 (function (global) {
     "use strict";
 
@@ -64,6 +63,8 @@
         Pad_Section_Motion: "Motion & Touch",                   // 5293
         Pad_Section_Lights: "Lights & Sound",                   // 5294
         Pad_Section_Macros: "Macros & Menus",                   // 5295
+        Pad_AssignOffer_Assign: "Assign",                       // 5545
+        Pad_AssignOffer_Dismiss: "Not Now",                     // 5546
         ResetLabel_InputSurfaces: "Input Surfaces",             // 5797
         Pad_UnassignTooltip: "Unassign from this controller",   // 7265
         Pad_UnassignConfirmTitle: "Unassign Device",            // 7266
@@ -512,6 +513,32 @@
         devices.appendChild(els.flow);
         head.appendChild(devices);
 
+        // The assignment offer (2826-2866): a band in the wait colors 12
+        // under Driven by, shown while HasAssignOffer, when a device connected
+        // while this page was open and a setting under Assignment Prompts
+        // applies (InputService.cs 5910-5989). The box writes the sentence
+        // (AssignOfferText, PadViewModel.cs 1424-1428). Its door is E8DE,
+        // which cannot ship, so DoorArrowLeft24 stands in (2849-2851). Assign
+        // gives the device to this controller as a drop does
+        // (MainWindow.xaml.cs 1038-1042). Not Now stops this device's offer
+        // to this controller for the session (InputService.cs 5991).
+        els.offer = h("div", "pad-offer");
+        els.offer.hidden = true;
+        var door = UI.symbol("DoorArrowLeft24", 16);
+        door.classList.add("pad-offer-door");
+        els.offer.appendChild(door);
+        els.offerText = h("div", "pad-offer-line");
+        els.offer.appendChild(els.offerText);
+        els.offerAssign = h("button", "ui-button ember-primary pad-offer-assign", PW.Pad_AssignOffer_Assign);
+        els.offerAssign.type = "button";
+        els.offerAssign.addEventListener("click", function () { S.invoke(drawn.pad, "AcceptAssignOfferCommand"); });
+        els.offer.appendChild(els.offerAssign);
+        els.offerDismiss = h("button", "ui-button quiet pad-offer-dismiss", PW.Pad_AssignOffer_Dismiss);
+        els.offerDismiss.type = "button";
+        els.offerDismiss.addEventListener("click", function () { S.invoke(drawn.pad, "DismissAssignOfferCommand"); });
+        els.offer.appendChild(els.offerDismiss);
+        head.appendChild(els.offer);
+
         // The sections (PadPage.xaml 2868-2927).
         var band = h("div", "section-band");
         els.strip = h("div", "section-strip");
@@ -627,6 +654,17 @@
         renderPreset(pad);
         renderPower(sum);
         renderDevices(pad);
+        renderOffer(pad);
+    }
+
+    // Each button is enabled while the box offers its command.
+    function renderOffer(pad) {
+        var on = !!pad && pad.HasAssignOffer === true;
+        els.offer.hidden = !on;
+        if (!on) return;
+        els.offerText.textContent = typeof pad.AssignOfferText === "string" ? pad.AssignOfferText : "";
+        els.offerAssign.disabled = !offers(pad, "AcceptAssignOfferCommand");
+        els.offerDismiss.disabled = !offers(pad, "DismissAssignOfferCommand");
     }
 
     function renderPreset(pad) {

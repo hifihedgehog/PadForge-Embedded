@@ -80,6 +80,9 @@ DEFAULT = [
     # with a bolt and no level, for the eleven charging glyphs.
     "Battery024", "Battery124", "Battery224", "Battery324", "Battery424", "Battery524",
     "Battery624", "Battery724", "Battery824", "Battery924", "Battery1024", "BatteryCharge24",
+    # The pad page's assignment offer: E8DE, a door with an arrow into it
+    # (PadPage.xaml 2849).
+    "DoorArrowLeft24",
 ]
 
 

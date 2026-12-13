@@ -89,6 +89,28 @@
 .ui-button.pad-more { width: 40px; height: 38px; min-height: 0; padding: 0; margin-left: 14px; }
 .pad-more-dots { display: block; width: 16.2px; height: 3.2px; fill: var(--TextFillColorSecondaryBrush); }
 
+/* The assignment offer (2832-2866): 12 under line 2, padded 20, 12, 16
+   and 12, rounded 10, the wait well inside a hairline of the wait edge.
+   Its columns are the door, the sentence, Assign and Not Now. The door is
+   16 in the wait color and 14 before the sentence, which is at 14 and
+   wraps. Assign stands 16 after it and 4 before Not Now, both padded 14 at
+   the sides. */
+.pad-offer {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    align-items: center;
+    margin-top: 12px;
+    padding: 12px 16px 12px 20px;
+    border: var(--Hairline) solid var(--WaitEdgeBrush);
+    border-radius: 10px;
+    background: var(--WaitWellBrush);
+}
+.pad-offer[hidden] { display: none; }
+.pad-offer-door { margin-right: 14px; color: var(--WaitBrush); }
+.pad-offer-line { color: var(--TextFillColorPrimaryBrush); font-size: 14px; line-height: 1.33; overflow-wrap: anywhere; }
+.pad-offer .ui-button { padding: 0 14px; }
+.pad-offer-assign { margin: 0 4px 0 16px; }
+
 /* Line 2 (2594-2610): "Driven by" in a box as tall as a line of pills, 12
    before the pills, which wrap beside it. The list spans the column once
    its pills take a second line, so Add Device starts under them
