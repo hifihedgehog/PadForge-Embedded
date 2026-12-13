@@ -315,6 +315,125 @@
     border-top: var(--Hairline) solid var(--ControlAltFillColorTertiary);
 }
 
+/* WaysRow (584-855), 28 under the cards: a TileGridPanel of columns 300
+   wide at the least with 16 between them and between its rows, whose
+   rows share the whole width (FillRows), every card of a row as tall as
+   the row's tallest (Controls/TileGridPanel.cs 76-111), as Home's cards
+   are (pages/home.css, .home-cards). pages/profiles.js sets --cols. */
+.pr-ways { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 28px; }
+.pr-ways > * { flex: 1 1 calc((100% - (var(--cols, 1) - 1) * 16px) / var(--cols, 1) - 0.01px); box-sizing: border-box; min-width: 0; }
+/* A card of the row (589, 637 and 828): CardBorder, 20 at its left, 16
+   over and under, 12 at its right, and no margin. */
+.pad-kit .card-border.pr-way { margin: 0; padding: 16px 12px 16px 20px; }
+/* CardTitle (ControllerIcons.xaml 221-226): 16 SemiBold in the body face.
+   A title over a card's rows stands at the card's left at its own width
+   (591-593 and 830-833). */
+.pr-way-title { color: var(--TextFillColorPrimaryBrush); font-family: var(--BodyFontFamily); font-size: 16px; font-weight: 600; white-space: nowrap; }
+.pr-way > .pr-way-title { align-self: flex-start; }
+
+/* InFrontLine (598-611), 4 under the title: the dot in its light at the
+   line's top, 6 down with 8 after it, then the words 13 on 18.85 in the
+   tertiary text, centered on the line, the program's file in the cold
+   color. */
+.pr-infront { display: flex; margin-top: 4px; }
+.pr-infront-halo { position: relative; flex: none; align-self: flex-start; width: 7px; height: 7px; margin: 6px 8px 0 0; }
+/* The Halo's light (604-607), reach 10 around the dot and drawn under it.
+   pages/profiles.js paints it. */
+.pr-infront-light { position: absolute; left: -10px; top: -10px; width: 27px; height: 27px; pointer-events: none; }
+.pr-infront-dot { position: relative; display: block; width: 7px; height: 7px; border-radius: 50%; background: var(--ColdBrush); }
+.pr-infront-words { align-self: center; min-width: 0; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 18.85px; overflow-wrap: break-word; }
+.pr-infront-exe { color: var(--ColdBrush); }
+
+/* A card's row (612-632 and 839-852): 12 under what stands over it and 36
+   tall at the least, the words 14 in the primary text with 10 after
+   them, then what acts at the row's end, each centered on the row. */
+.pr-way-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; min-height: 36px; margin-top: 12px; }
+.pr-way-words { margin-right: 10px; color: var(--TextFillColorPrimaryBrush); font-size: 14px; overflow-wrap: break-word; }
+.ui-button.pr-way-reset { margin-left: 10px; }
+
+/* The Shortcuts card's head (639-657): the title, and Reset All at the
+   head's end, hanging 4 over and under the title's line. */
+.pr-way-head { display: flex; align-items: center; }
+.ui-button.pr-way-end { flex: none; margin: -4px 0 -4px auto; }
+
+/* The shortcuts (663-801): 4 under the head, and 5 into the room over Add
+   Shortcut. */
+.pr-sc-rows { display: flex; flex-direction: column; margin: 4px 0 -5px; }
+/* A shortcut's row (691-798): a FlexLinePanel 2 over and under, its parts
+   14 apart on lines 40 tall at the least with none between, each part
+   centered on its line, a part alone on a line narrower than it taking
+   the line's width, and Delete against the end of its line
+   (Controls/FlexLinePanel.cs 131-189, 227-253 and 334-366). A part is a
+   row of its own, each control centered on it. A part narrower than its
+   controls clips them, as WPF clips an element arranged narrower than it
+   asked (wpf FrameworkElement.cs 4597-4607 and 4862-4874). The clip
+   leaves 2 for the focus ring (shell.css 268), which WPF draws in the
+   adorner layer, apart from the part's clip (wpf KeyboardNavigation.cs
+   849-865). */
+.pr-sc-row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; margin: 2px 0; }
+.pr-sc-part { flex: 0 1 auto; display: flex; align-items: center; min-width: 0; min-height: 40px; overflow: clip; overflow-clip-margin: 2px; }
+.pr-sc-part.pr-sc-end { margin-left: auto; }
+/* A picker's reset (703, 715 and 791), 4 after it. */
+.ui-button.pr-sc-reset { flex: none; margin-left: 4px; }
+/* ShortcutWord (13-18): 13 in the tertiary text, 8 before what follows. */
+.pr-sc-word { flex: none; margin-right: 8px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+
+/* The keys (727-754): a WrapPanel 420 wide at the most, which clips a key
+   wider than that at 420 (wpf FrameworkElement.cs 4676-4715 and
+   4889-4900). Each key stands 2 over and under, and each after the first
+   stands 6 after the one before it, with a + and 6 before its chip. */
+.pr-sc-keys { flex: none; display: flex; flex-wrap: wrap; align-items: center; max-width: 420px; overflow: clip; }
+.pr-sc-key { display: flex; align-items: center; margin: 2px 0 2px 6px; }
+.pr-sc-key:first-child { margin-left: 0; }
+.pr-sc-plus { margin-right: 6px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+/* ShortcutKey (19-31): 26 tall with corners of 7 and 9 at its sides, a
+   hairline in the steel line on the band's fill, the input's name at 12
+   in the primary text and the device after it in the tertiary, each run
+   keeping its spaces. */
+.pr-sc-chip {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: 26px;
+    padding: 0 9px;
+    border: var(--Hairline) solid var(--SteelLineBrush);
+    border-radius: 7px;
+    background: var(--SteelBandBrush);
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 12px;
+    white-space: pre;
+}
+.pr-sc-tail { color: var(--TextFillColorTertiaryBrush); }
+
+/* ComboNote (755-771): 13 in the tertiary text, the ember while the row
+   records, and 8 after the keys while there are any. */
+.pr-sc-note { flex: none; color: var(--TextFillColorTertiaryBrush); font-size: 13px; white-space: nowrap; }
+.pr-sc-note.recording { color: var(--EmberHotBrush); }
+.pr-sc-note.after-keys { margin-left: 8px; }
+
+/* Record (772-774): RecordButton (App.xaml 1083-1110), the plain button
+   32 tall at the least with 12 at its sides, 10 after what stands before
+   it. Its face is RecordFace: the ember dot, 7 across and 8 before the
+   word, a square with corners of 1 while it records. */
+.ui-button.pr-sc-record { flex: none; min-height: 32px; margin-left: 10px; padding: 0 12px; }
+.pr-sc-mark { flex: none; width: 7px; height: 7px; margin-right: 8px; border-radius: 3.5px; background: var(--EmberBrush); }
+.pr-sc-record.stop .pr-sc-mark { border-radius: 1px; }
+
+/* Clear (775-781): CardIconButton (App.xaml 992-995), the quiet reset's
+   32 with its glyph in the primary text the markup sets, 6 after Record. */
+.ui-button.quiet-reset.pr-sc-clear { flex: none; margin-left: 6px; color: var(--TextFillColorPrimaryBrush); }
+
+/* QuietTextButton (App.xaml 1074-1082): the quiet button in the primary
+   text with 14 at its sides, in the disabled text while disabled. */
+.ui-button.pr-quiet-text { padding: 0 14px; color: var(--TextFillColorPrimaryBrush); }
+.ui-button.pr-quiet-text:disabled { color: var(--TextFillColorDisabledBrush); }
+/* Delete (795-797): 32 tall at the least with 10 at its sides. */
+.ui-button.pr-sc-delete { flex: none; min-height: 32px; padding: 0 10px; }
+/* Add Shortcut (805-814): 8 under the shortcuts with 8 at its sides, at
+   the card's left, the plus 8 before its words. */
+.ui-button.pr-sc-add { align-self: flex-start; margin-top: 8px; padding: 0 8px; }
+.pr-sc-plus-icon { flex: none; margin-right: 8px; }
+
 /* The profile's dialog (Views/ProfileDialog.xaml), a DialogWindow
    (Views/DialogWindow.cs, Resources/Dialogs.xaml). Under it lies a clear
    ground over the whole page that takes every press, as the main window

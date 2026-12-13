@@ -25,11 +25,26 @@
         Common_Delete: "Delete",                                     // 64
         Common_Copy: "Copy",                                         // 71
         Common_More: "More",                                         // 79
+        Common_Stop: "Stop",                                         // 105
+        Common_Record: "Record",                                     // 107
+        Common_Clear: "Clear",                                       // 109
         Common_Ms: "ms",                                             // 121
         Common_Hz: "Hz",                                             // 125
+        Profiles_Shortcuts: "Shortcuts",                             // 312
+        Profiles_ShortcutsDescription: "Assign button combos to switch profiles from any controller.", // 313
+        Profiles_AddShortcut: "Add Shortcut",                        // 314
+        Profiles_Shortcut_When: "when",                              // 325
+        Profiles_Shortcut_On: "on",                                  // 326
         Common_MoreCount_Format: "+{0}",                             // 349
         Dashboard_SlotCard_Configure: "Configure this controller",   // 385
+        Pad_ScopeDevice: "Device",                                   // 387
+        Pad_ResetSection_Format: "Reset {0}",                        // 2087
+        Macro_RepeatMode: "Mode",                                    // 2687
         Profiles_Subtitle: "A profile is a full setup: its controllers, mappings and tuning.", // 3560
+        Profiles_AutoSwitch: "Switch Profiles by Game",              // 3563
+        Profiles_AutoSwitchTitle: "Automatic Switching",             // 3564
+        Profiles_ExternalControlTitle: "External Control",           // 3568
+        Profiles_ExternalControlDescription: "A launcher or a script can switch profiles through Automation. A profile switched this way stays until the program releases it or you switch profiles yourself.", // 3569
         Profiles_NoSlots: "No controllers",                          // 3577
         Profiles_DropToImport: "Drop to Import Profile",             // 3578
         Profiles_New: "New Profile",                                 // 3581
@@ -57,6 +72,7 @@
         Workshop_StatClean: "Clean",                                 // 5061
         Workshop_StatPartial: "Partial",                             // 5062
         Workshop_StatSkipped: "Skipped",                             // 5063
+        ResetLabel_Profile: "Profile",                               // 5796
         Import_DialogTitle: "Import Profile",                        // 6493
         Import_Confirm: "Import",                                    // 6496
         Import_NeedsALook: "Needs a Look",                           // 6497
@@ -1773,6 +1789,7 @@
     // keeping its column's width in a row that is not full. Then each
     // card's row of pictures for its new width.
     function layout() {
+        layoutWays();
         var grid = page.grid;
         if (!grid || !grid.clientWidth) return;
         var columns = Math.max(1, Math.floor((grid.clientWidth + 16) / (470 + 16)));
@@ -1798,11 +1815,464 @@
             }
         }
         fill();
+        followWays(root);
     }
 
     function stopFollowing() {
         page.follows.forEach(function (off) { off(); });
         page.follows = [];
+    }
+
+    // -- The ways a profile loads by itself (579-855) --
+
+    // WaysRow (584-855), 28 under the cards: Automatic Switching, Shortcuts
+    // and External Control, a CardBorder each, in a TileGridPanel of
+    // columns 300 wide at the least with 16 between, whose rows share the
+    // whole width (FillRows), every card of a row as tall as the row's
+    // tallest (Controls/TileGridPanel.cs 76-111). layout() sets --cols. The first
+    // two cards show the Settings the cards above show. External Control
+    // shows the Dashboard (ProfilesPage.xaml.cs 52-55, MainWindow.xaml.cs
+    // 404), which the box sends as root.Live.Engine (model/PageRoot.cs
+    // 255). What the cards start goes through one Source, and each
+    // shortcut's row has one of its own. All of it stops when the graph or
+    // the Settings is replaced.
+    var ways = { box: null, src: null, shortcuts: null };
+
+    // The stop glyph a shortcut's LearnButtonIcon holds while it records
+    // (ProfileShortcutViewModel.cs 469).
+    var STOP_GLYPH = String.fromCharCode(0xE71A);
+
+    // Every ComboBox under node closes its list before node goes, so no
+    // list stays open over the page with its listeners on the document
+    // (pages/pad-macro-actions.js, closeLists).
+    function closeLists(node) {
+        var selects = node.querySelectorAll("select");
+        for (var i = 0; i < selects.length; i++) if (selects[i].boxCombo) selects[i].boxCombo.close();
+    }
+
+    // A card of the row (589, 637 and 828): CardBorder (ControllerIcons.xaml
+    // 204-219), 20 in at its left, 16 over and under and 12 at its right,
+    // with no margin of its own.
+    function wayCard(Kit) {
+        var card = Kit.cardBorder();
+        card.classList.add("pr-way");
+        return card;
+    }
+
+    // A card's title (591-593, 640-642 and 830-833): CardTitle
+    // (ControllerIcons.xaml 221-226), a heading of level 2, with the
+    // tooltip the markup gives it.
+    function wayTitle(words, tip) {
+        var t = h("div", "pr-way-title", words);
+        t.setAttribute("role", "heading");
+        t.setAttribute("aria-level", "2");
+        if (tip) t.title = tip;
+        return t;
+    }
+
+    // The light around the in-front dot (604-607): a Halo of reach 10 at
+    // 0.4, lit, around a dot 7 across with corners of 3.5, in the dot's
+    // color. Halo.cs draws four corner pieces round one center, the dot's,
+    // each a radial brush at full strength out to the dot's edge, then
+    // falling with the square of the distance left to the reach in nine
+    // stops, each stop's alpha a whole byte (Controls/Halo.cs 277-301 and
+    // 365-383). Here that is one radial gradient 13.5 in radius under the
+    // dot. The light is at full from the start: IsLit set in the markup
+    // moves the light before the Halo is loaded (45-47), and a Halo that
+    // is not loaded holds its light where IsLit says (205-212), so no fade
+    // shows.
+    var DOT_LIGHT = (function () {
+        var corner = 3.5, reach = 10, strength = 0.4, steps = 8;
+        function stop(alpha, at) {
+            var byte = Math.round(Math.min(Math.max(alpha, 0), 1) * 255);
+            return "color-mix(in srgb, var(--ColdBrush) " + (+(byte / 2.55).toFixed(3)) + "%, transparent) " + at + "px";
+        }
+        var stops = [stop(strength, 0)];
+        for (var i = 0; i <= steps; i++) {
+            var t = i / steps;
+            stops.push(stop(strength * ((1 - t) * (1 - t)), corner + reach * t));
+        }
+        return "radial-gradient(circle " + (corner + reach) + "px at center, " + stops.join(", ") + ")";
+    })();
+
+    // Automatic Switching (589-634): the title, the line that says what is
+    // in front now while there is one (598-611, ShowsInFront,
+    // SettingsViewModel.cs 2312-2316), and the setting's row (612-632), its
+    // label, the switch, and the setting's reset at the row's end. The line
+    // is the cold dot in its light, then the program's file in the cold
+    // color between the words before and after it.
+    function autoSwitchCard(Kit, src, s) {
+        var card = wayCard(Kit);
+        card.appendChild(wayTitle(W.Profiles_AutoSwitchTitle));
+        var line = el("div", "pr-infront", null, card);
+        var halo = el("span", "pr-infront-halo", null, line);
+        el("span", "pr-infront-light", null, halo).style.backgroundImage = DOT_LIGHT;
+        el("span", "pr-infront-dot", null, halo);
+        var words = el("span", "pr-infront-words", null, line);
+        var lead = el("span", null, null, words);
+        var exe = el("span", "pr-infront-exe", null, words);
+        var tail = el("span", null, null, words);
+        function inFront() {
+            line.hidden = s.ShowsInFront !== true;
+            lead.textContent = str(s.ForegroundLead);
+            exe.textContent = str(s.ForegroundExeName);
+            tail.textContent = str(s.ForegroundTail);
+        }
+        inFront();
+        src.watch(s, ["ShowsInFront", "ForegroundLead", "ForegroundExeName", "ForegroundTail"], inFront);
+        var row = el("div", "pr-way-row", null, card);
+        el("span", "pr-way-words", W.Profiles_AutoSwitch, row);
+        row.appendChild(Kit.switchCheck(src, s, "EnableAutoProfileSwitching", W.Profiles_AutoSwitch));
+        var reset = Kit.settingReset(src, s, "ResetSettingCommand", W.Profiles_AutoSwitch, "EnableAutoProfileSwitching");
+        reset.classList.add("pr-way-reset");
+        row.appendChild(reset);
+        return card;
+    }
+
+    // Shortcuts (637-816): the head, a row for each of ProfileShortcuts,
+    // and Add Shortcut. The head (639-658) holds the title, its tooltip the
+    // card's description, and Reset All docked at the head's end
+    // (QuietResetButton, App.xaml 741), its tooltip Reset Shortcuts. The
+    // rows (663-801) are out of the screen reader's tree while there are
+    // none (665-676). Each row is kept while its shortcut stays in the list.
+    function shortcutsCard(Kit, src, s) {
+        var card = wayCard(Kit);
+        var head = el("div", "pr-way-head", null, card);
+        head.appendChild(wayTitle(W.Profiles_Shortcuts, W.Profiles_ShortcutsDescription));
+        var resetAll = Kit.resetAllButton(src, s, "ResetShortcutsCommand", fmt(W.Pad_ResetSection_Format, W.Profiles_Shortcuts));
+        resetAll.classList.add("pr-way-end");
+        head.appendChild(resetAll);
+        var state = ways.shortcuts = { list: el("div", "pr-sc-rows", null, card), rows: [] };
+        state.list.setAttribute("role", "list");
+        function fillRows() {
+            var kept = new Map(), next = [], made = [];
+            state.rows.forEach(function (r) { kept.set(r.item, r); });
+            Kit.list(s.ProfileShortcuts).forEach(function (item) {
+                if (!item || typeof item !== "object" || item.$id === undefined) return;
+                var r = kept.get(item);
+                if (r) kept.delete(item);
+                else made.push(r = shortcutRow(Kit, item));
+                next.push(r);
+            });
+            kept.forEach(dropRow);
+            next.forEach(function (r, i) {
+                if (state.list.children[i] !== r.el) state.list.insertBefore(r.el, state.list.children[i] || null);
+            });
+            state.rows = next;
+            state.list.hidden = next.length === 0;
+            made.forEach(function (r) {
+                if (UI && UI.upgrade) UI.upgrade(r.el);
+                fitKeys(r.keys);
+            });
+        }
+        fillRows();
+        src.watch(s, "ProfileShortcuts", fillRows);
+        // Add Shortcut (805-814): AddShortcut_Click (ProfilesPage.xaml.cs
+        // 237-245) adds a shortcut to the next profile with no buttons.
+        var add = button("quiet pr-quiet-text pr-sc-add", null);
+        add.setAttribute("aria-label", W.Profiles_AddShortcut);
+        add.appendChild(plusIcon());
+        el("span", null, W.Profiles_AddShortcut, add);
+        card.appendChild(Kit.commandButton(src, add, s, "AddShortcut_Click"));
+        return card;
+    }
+
+    // Add Shortcut's plus (809-811): a Path 14 by 14 at its own
+    // coordinates, stroked 1.3 with round ends in the button's color.
+    function plusIcon() {
+        var s = document.createElementNS(NS, "svg");
+        s.setAttribute("width", "14");
+        s.setAttribute("height", "14");
+        s.setAttribute("viewBox", "0 0 14 14");
+        s.setAttribute("class", "stroke-icon pr-sc-plus-icon");
+        s.setAttribute("stroke-width", "1.3");
+        s.setAttribute("aria-hidden", "true");
+        s.setAttribute("focusable", "false");
+        var p = document.createElementNS(NS, "path");
+        p.setAttribute("d", "M 7,3 L 7,11 M 3,7 L 11,7");
+        s.appendChild(p);
+        return s;
+    }
+
+    // A shortcut's row (691-798), which reads as a sentence: the action,
+    // the profile for Specific Profile, when and the buttons, on and the
+    // device, then Delete. Each picker's reset stands right after it. The
+    // parts wrap on a narrow card (FlexLinePanel, pages/profiles.css).
+    function shortcutRow(Kit, item) {
+        var src = new Kit.Source();
+        var r = { item: item, src: src, pickers: [], el: h("div", "pr-sc-row"), keys: null };
+        r.el.setAttribute("role", "listitem");
+        function part() { return el("div", "pr-sc-part", null, r.el); }
+        function picker(at, prop, o) {
+            var select = listPicker(Kit, src, item, prop, o);
+            r.pickers.push(select);
+            at.appendChild(select);
+            var reset = Kit.settingReset(src, item, "ResetSettingCommand", o.label, prop);
+            reset.classList.add("pr-sc-reset");
+            at.appendChild(reset);
+        }
+
+        // The action (692-706), named Mode for a screen reader. Each item
+        // shows its name cut with an ellipsis, its tooltip the whole name
+        // (697-701).
+        picker(part(), "SwitchMode", { items: "SwitchModes", value: "Mode", minWidth: 200, maxWidth: 280, label: W.Macro_RepeatMode, tips: true });
+
+        // The profile, for Specific Profile only (708-718). Its list is
+        // made again as it opens (ProfileChoices_DropDownOpened,
+        // ProfilesPage.xaml.cs 277-281).
+        var profile = part();
+        picker(profile, "TargetProfileId", {
+            items: "ProfileChoices", value: "ProfileId", minWidth: 160, maxWidth: 240,
+            label: W.ResetLabel_Profile, opened: "ProfileChoices_DropDownOpened"
+        });
+        function specific() { profile.hidden = item.IsSpecificMode !== true; }
+        specific();
+        src.watch(item, "IsSpecificMode", specific);
+
+        // when, the buttons as keys, what stands after them, Record and
+        // Clear (725-782). The keys' tooltip and their name for a screen
+        // reader are the shortcut's buttons as one line
+        // (ButtonComboDisplay).
+        var combo = part();
+        el("span", "pr-sc-word", W.Profiles_Shortcut_When, combo);
+        var keys = r.keys = el("div", "pr-sc-keys", null, combo);
+        keys.setAttribute("role", "list");
+        var note = el("span", "pr-sc-note", null, combo);
+        // A key for each of ComboParts (727-754): the input's name and the
+        // device after it, two spaces in, with a + before every key but
+        // the first.
+        function drawKeys() {
+            keys.textContent = "";
+            var n = 0;
+            Kit.list(item.ComboParts).forEach(function (p) {
+                if (!p || typeof p !== "object") return;
+                var key = el("div", "pr-sc-key", null, keys);
+                key.setAttribute("role", "listitem");
+                if (n++ > 0) el("span", "pr-sc-plus", "+", key);
+                var chip = el("span", "pr-sc-chip", null, key);
+                el("span", null, str(p.Name), chip);
+                el("span", "pr-sc-tail", str(p.DeviceTail), chip);
+            });
+            fitKeys(keys);
+        }
+        function drawTip() {
+            var t = str(item.ButtonComboDisplay);
+            if (t) {
+                keys.title = t;
+                keys.setAttribute("aria-label", t);
+            } else {
+                keys.removeAttribute("title");
+                keys.removeAttribute("aria-label");
+            }
+        }
+        // What stands after the keys (755-771): None while there are none,
+        // and the seconds left while it records, shown only while it says
+        // something (StringToVisibilityConverter.cs 13-17).
+        function drawNote() {
+            var text = str(item.ComboNote);
+            note.textContent = text;
+            note.hidden = !text;
+            note.classList.toggle("recording", item.IsRecording === true);
+            note.classList.toggle("after-keys", item.HasCombo === true);
+        }
+        drawKeys();
+        drawTip();
+        drawNote();
+        src.watch(item, "ComboParts", drawKeys);
+        src.watch(item, "ButtonComboDisplay", drawTip);
+        src.watch(item, ["ComboNote", "IsRecording", "HasCombo"], drawNote);
+
+        // Record (772-774): RecordButton (App.xaml 1083-1110), which
+        // records the shortcut's buttons, and stops while it records
+        // (ShortcutLearn_Click, ProfilesPage.xaml.cs 306-355). Its face is
+        // the ember dot and Record, the dot a square and the word Stop
+        // while its glyph is the stop glyph. LearnButtonText names it.
+        var record = button("pr-sc-record", null);
+        el("span", "pr-sc-mark", null, record);
+        var word = el("span", null, W.Common_Record, record);
+        function drawRecord() {
+            var stopping = item.LearnButtonIcon === STOP_GLYPH;
+            record.classList.toggle("stop", stopping);
+            word.textContent = stopping ? W.Common_Stop : W.Common_Record;
+            if (item.LearnButtonText) record.setAttribute("aria-label", str(item.LearnButtonText));
+            else record.removeAttribute("aria-label");
+        }
+        drawRecord();
+        src.watch(item, ["LearnButtonIcon", "LearnButtonText"], drawRecord);
+        combo.appendChild(Kit.commandButton(src, record, item, "ShortcutLearn_Click"));
+
+        // Clear (775-781): CardIconButton, named and tipped Clear, its
+        // glyph CloseLineGeometry (Resources/Shell.xaml 22) at 16 stroked
+        // 1.8, which empties the buttons.
+        var clear = button("quiet-reset pr-sc-clear", null);
+        clear.title = W.Common_Clear;
+        clear.setAttribute("aria-label", W.Common_Clear);
+        clear.appendChild(UI.strokeIcon("M6 6 L18 18 M18 6 L6 18", 16, 1.8));
+        combo.appendChild(Kit.commandButton(src, clear, item, "ClearCommand"));
+
+        // on, the device (784-794), named Device for a screen reader. Its
+        // list is made again as it opens (DeviceChoices_DropDownOpened,
+        // ProfilesPage.xaml.cs 283-287).
+        var device = part();
+        el("span", "pr-sc-word", W.Profiles_Shortcut_On, device);
+        picker(device, "TriggerDeviceGuid", {
+            items: "DeviceChoices", value: "DeviceGuid", minWidth: 200, maxWidth: 280,
+            label: W.Pad_ScopeDevice, opened: "DeviceChoices_DropDownOpened"
+        });
+
+        // Delete (795-797): QuietTextButton, against the end of its line.
+        var end = part();
+        end.classList.add("pr-sc-end");
+        end.appendChild(Kit.commandButton(src, button("quiet pr-quiet-text pr-sc-delete", W.Common_Delete), item, "DeleteCommand"));
+        return r;
+    }
+
+    function dropRow(r) {
+        closeLists(r.el);
+        r.src.close();
+        r.pickers.forEach(function (p) { p.closeNames(); });
+        r.el.remove();
+    }
+
+    // A ComboBox over one of a shortcut's lists (693-702, 710-714 and
+    // 786-790), as pages/pad-macro-actions.js's picker draws one: the list
+    // is ItemsSource, each item shows its DisplayName, and the box shows,
+    // and a pick writes, the item's value member (SelectedValuePath and
+    // SelectedValue). A new list the box sends shows at once, and so does
+    // an item's new name, as the items rename in place
+    // (ProfileShortcutViewModel.cs 57-82, 196-202 and 535-593). Showing a
+    // list writes nothing, as the box makes a list again and puts the
+    // shortcut's value back itself (146-165 and 211-240): only a pick
+    // writes. o: { items, value, minWidth, maxWidth, label, tips (each
+    // item shows its name through an ItemTemplate whose tooltip is the
+    // name, as the box and the open list show an item through
+    // select.boxItemView, controls/controls.js), opened (the call that
+    // makes the list again as it opens, DropDownOpened) }.
+    function listPicker(Kit, src, obj, prop, o) {
+        var select = h("select");
+        select.setAttribute("data-ui", "ComboBox");
+        select.style.minWidth = o.minWidth + "px";
+        select.style.maxWidth = o.maxWidth + "px";
+        select.setAttribute("aria-label", o.label);
+        if (o.tips) select.boxItemView = function (opt) {
+            var t = h("span", null, opt.textContent);
+            t.title = opt.textContent;
+            return t;
+        };
+        var values = [], names = null;
+        function pick(v) {
+            var at = values.indexOf(v);
+            if (select.selectedIndex !== at) select.selectedIndex = at;
+            if (UI && UI.refresh) UI.refresh(select);
+        }
+        function fill() {
+            if (names) names.close();
+            names = new Kit.Source();
+            select.textContent = "";
+            values = [];
+            Kit.list(obj[o.items]).forEach(function (it) {
+                if (!it || typeof it !== "object") return;
+                var opt = el("option", null, str(it.DisplayName), select);
+                opt.value = String(values.length);
+                values.push(it[o.value]);
+                names.watch(it, "DisplayName", function (v) {
+                    opt.textContent = str(v);
+                    if (UI && UI.refresh) UI.refresh(select);
+                });
+            });
+            pick(obj[prop]);
+        }
+        select.addEventListener("change", function () {
+            var i = select.selectedIndex;
+            if (i < 0 || i >= values.length) return;
+            src.set(obj, prop, values[i]);
+            src.settle(obj, prop, pick);
+        });
+        if (o.opened) select.addEventListener("dropdownopened", function () {
+            if (src.has(obj, o.opened)) src.invoke(obj, o.opened);
+        });
+        src.watch(obj, prop, pick);
+        src.watch(obj, o.items, fill);
+        select.closeNames = function () {
+            if (names) names.close();
+            names = null;
+        };
+        fill();
+        return select;
+    }
+
+    // The keys' WrapPanel (733-737) is as wide as its widest line (wpf
+    // WrapPanel.cs 210-261), so Record stands right after the keys. A box
+    // that wraps in CSS keeps all of its 420 once it wraps, so while the
+    // keys take more than one line the box is set to the widest line's
+    // width, rounded up. Each line keeps its keys: none is wider than the
+    // widest, and a key that did not fit in 420 does not fit in less.
+    function fitKeys(keys) {
+        keys.style.width = "";
+        var kids = keys.children;
+        if (kids.length < 2) return;
+        var left = keys.getBoundingClientRect().left, top = null, wraps = false, right = 0;
+        for (var i = 0; i < kids.length; i++) {
+            var b = kids[i].getBoundingClientRect();
+            if (top === null) top = b.top;
+            else if (Math.abs(b.top - top) > 0.5) wraps = true;
+            right = Math.max(right, b.right - left);
+        }
+        if (wraps && right > 0) keys.style.width = Math.ceil(right) + "px";
+    }
+
+    // External Control (828-854): the title, its tooltip the card's
+    // description, and the row that says what Automation allows now
+    // (AutomationAllowsLine, DashboardViewModel.Automation.cs 68-82). Open
+    // Automation, which opens the Automation extra's page, is left out
+    // until the page has that page.
+    function externalControlCard(Kit, src, engine) {
+        var card = wayCard(Kit);
+        card.appendChild(wayTitle(W.Profiles_ExternalControlTitle, W.Profiles_ExternalControlDescription));
+        var row = el("div", "pr-way-row", null, card);
+        var line = el("span", "pr-way-words", null, row);
+        function allows() { line.textContent = str(engine.AutomationAllowsLine); }
+        allows();
+        src.watch(engine, "AutomationAllowsLine", allows);
+        return card;
+    }
+
+    // The row's columns for its width (TileGridPanel.cs 76-85), and the
+    // shortcuts' keys again, whose fit a page put away could not measure.
+    function layoutWays() {
+        var box = ways.box;
+        if (!box || !box.clientWidth) return;
+        box.style.setProperty("--cols", Math.max(1, Math.floor((box.clientWidth + 16) / (300 + 16))));
+        if (ways.shortcuts) ways.shortcuts.rows.forEach(function (r) { fitKeys(r.keys); });
+    }
+
+    // The row follows the Settings and the Dashboard of each graph, made
+    // again when the Settings is replaced (follow).
+    function followWays(root) {
+        stopWays();
+        var Kit = global.BoxPadKit, box = ways.box;
+        if (!Kit || !box) return;
+        var main = root && root.Main, live = root && root.Live;
+        var s = main && main.Settings, engine = live && live.Engine;
+        var src = ways.src = new Kit.Source();
+        if (s && s.$id !== undefined) {
+            box.appendChild(autoSwitchCard(Kit, src, s));
+            box.appendChild(shortcutsCard(Kit, src, s));
+        }
+        if (engine && engine.$id !== undefined) box.appendChild(externalControlCard(Kit, src, engine));
+        if (UI && UI.upgrade) UI.upgrade(box);
+        layoutWays();
+    }
+
+    function stopWays() {
+        if (ways.shortcuts) ways.shortcuts.rows.forEach(dropRow);
+        ways.shortcuts = null;
+        if (ways.src) ways.src.close();
+        ways.src = null;
+        if (ways.box) {
+            closeLists(ways.box);
+            ways.box.textContent = "";
+        }
     }
 
     // -- A profile file dropped on the cards (ProfilesPage.xaml.cs 172-225) --
@@ -1942,8 +2412,10 @@
             overlay.appendChild(dashedRim());
             el("span", null, W.Profiles_DropToImport, overlay);
             dropHost(host, overlay);
+            ways.box = el("div", "pad-kit pr-ways", null, column);
             refuseDrops(column);
             root.appendChild(column);
+            if (document.fonts && document.fonts.ready) document.fonts.ready.then(layoutWays);
             if (global.ResizeObserver) new ResizeObserver(layout).observe(page.grid);
             var m = model();
             if (m && m.onGraph) m.onGraph(follow);
