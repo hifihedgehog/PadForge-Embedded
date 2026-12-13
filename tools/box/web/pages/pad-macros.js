@@ -1726,7 +1726,7 @@
         // secondary text, tipped IconName, while ShowIconGlyph holds
         // (16970-16975); and No Icon in the tertiary text while HasIcon is
         // false (16976-16978). Then the reset of IconName. The picture the
-        // icon resolves to (16959-16964) and Choose Icon (16979-16982) wait
+        // icon resolves to (16959-16963) and Choose Icon (16979-16982) wait
         // until the box serves the picture and the icon picker.
         var icon = rowLine(node);
         icon.appendChild(rowLabel(SW.Menu_Cell_Icon, SW.Menu_ChooseIcon_Tip));
