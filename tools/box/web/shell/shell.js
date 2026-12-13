@@ -240,6 +240,58 @@
         a.remove();
     }
 
+    // Text PadForge copied inside this page's call, sent to this page alone
+    // as { op: "clipboard", text } ahead of the call's changes,
+    // goes on this computer's clipboard, as Clipboard.SetText
+    // puts it on Windows' (model/shims/WpfShims.Drawing.cs). The steps are
+    // copy-to-clipboard's (index.ts 136-164): navigator.clipboard.writeText
+    // on a secure page (https or localhost), and execCommand("copy") over
+    // plain http or when the browser refuses the write. A copy the browser
+    // refuses leaves this computer's clipboard as it was. Nothing goes to
+    // the model.
+    function putOnClipboard(m) {
+        if (typeof m.text !== "string") return;
+        var text = m.text;
+        if (window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText)
+            navigator.clipboard.writeText(text).then(null, function () { copyByCommand(text); });
+        else copyByCommand(text);
+    }
+
+    // execCommand("copy") on a hidden span that the selection holds alone
+    // (copy-to-clipboard index.ts 60-91 and 104-134). The selection, and the
+    // focus of a text box that held it, come back afterward as
+    // toggle-selection puts them back (index.js 2-39).
+    function copyByCommand(text) {
+        var sel = document.getSelection();
+        if (!sel) return false;
+        var ranges = [], active = null;
+        for (var i = 0; i < sel.rangeCount; i++) ranges.push(sel.getRangeAt(i));
+        if (ranges.length && document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) {
+            active = document.activeElement;
+            active.blur();
+        }
+        sel.removeAllRanges();
+        var mark = document.createElement("span"), range = document.createRange(), done = false;
+        mark.textContent = text;
+        mark.setAttribute("aria-hidden", "true");
+        mark.style.cssText = "all: unset; position: fixed; top: 0; clip: rect(0, 0, 0, 0); white-space: pre;"
+            + " -webkit-user-select: text; user-select: text;";
+        document.body.appendChild(mark);
+        try {
+            range.selectNodeContents(mark);
+            sel.addRange(range);
+            done = document.execCommand("copy");
+        } catch (e) {
+            done = false;
+        } finally {
+            sel.removeAllRanges();
+            mark.remove();
+            ranges.forEach(function (r) { sel.addRange(r); });
+            if (active) active.focus();
+        }
+        return done;
+    }
+
     function connect() {
         var proto = location.protocol === "https:" ? "wss:" : "ws:";
         var ws = new WebSocket(proto + "//" + location.host + "/ws");
@@ -252,6 +304,7 @@
             try { m = JSON.parse(ev.data); } catch (e) { return; }
             if ((m.op === "graph" || m.op === "change") && toModel) Model.receive(m);
             else if (m.op === "transfer") saveTransfer(m);
+            else if (m.op === "clipboard") putOnClipboard(m);
         };
         // When a connection's graph fails, the box closes it with 1011,
         // and the page then waits 30 s before it
