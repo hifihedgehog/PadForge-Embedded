@@ -32,6 +32,9 @@
 // Left out: the lists' type-ahead search (ListBox's IsTextSearchEnabled),
 // Page Up and Page Down in a list, and the card's line that names the
 // plugin that added a device (1082-1087), since the box runs no plugins.
+// Since no PC program runs on a box, the card also leaves
+// out its two warnings of a program running on the PC (1098-1109), which
+// notices() names.
 (function () {
     "use strict";
 
@@ -1488,14 +1491,18 @@
     // text-safe ember (DeviceWarning, 109-111). The row's lines, then the
     // view model's three status lines, which a screen reader hears as they
     // change (Common/LiveText.cs), then the game mod's line and Clear Mod
-    // Effects. A line with its own flag shows by the flag.
+    // Effects.
+    // Left out, since
+    // each warns of a program running on the Windows PC: the handheld
+    // maker's tool that still reacts to its buttons (1098-1102, parity
+    // list Handheld PC hidden buttons), and Flydigi's software on the
+    // interface the pad is read through (1103-1109, Flydigi
+    // Enhanced Protocol, whose note names that software on Windows).
     var NOTICES = [
         { on: "row", text: "BlissBoxLine" },                                         // 1080-1081
         { on: "row", text: "KeyboardScreenLine" },                                   // 1089-1090
         { on: "row", text: "FalconLine" },                                           // 1092-1093
         { on: "row", text: "AnalogKeyboardLine", warning: true },                    // 1096-1097
-        { on: "row", text: "HandheldDaemonWarning", flag: "HasHandheldDaemonWarning", warning: true }, // 1101-1102
-        { on: "row", text: "FlydigiServiceWarning", flag: "HasFlydigiServiceWarning", warning: true }, // 1108-1109
         { on: "vm", text: "HeadTrackerStatus", polite: true },                       // 1116-1117
         { on: "vm", text: "GameTelemetryStatus", polite: true },                     // 1118-1119
         { on: "vm", text: "TwitchChatStatus", polite: true },                        // 1120-1121
@@ -1750,7 +1757,7 @@
         c.show.hidden = !(vm.CanShowPicked === true && hasCommand(vm, "ShowInListCommand"));
         c.notices.forEach(function (n) {
             var from = n.spec.on === "vm" ? vm : r, text = str(from[n.spec.text]);
-            n.el.hidden = n.spec.flag ? from[n.spec.flag] !== true : text === "";
+            n.el.hidden = text === "";
             setText(n.el, text);
         });
         // Clear Mod Effects shows with the game mod's line (1131).
