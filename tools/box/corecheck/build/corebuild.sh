@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # Builds the core check and BoxModel from a model folder, against CORE's
-# PadForge checkout and DLL copies. Usage: CORE=... corebuild.sh MODEL_DIR WORK_DIR LOG
+# PadForge checkout and DLL copies. With RID set, it publishes them for that
+# runtime with .NET's runtime included (dotnet publish --self-contained), as
+# tools/box-install/payload.sh does for an installed box.
+# Usage: CORE=... [RID=linux-arm64] corebuild.sh MODEL_DIR WORK_DIR LOG
 set -uo pipefail
 model="$1"; work="$2"; log="$3"
+verb=(build); [ -z "${RID:-}" ] || verb=(publish -r "$RID" --self-contained true)
 C="${CORE:?CORE must name the core folder, which holds pf and dll}"
 pf="$C/pf"
 mkdir -p "$work"
@@ -18,7 +22,7 @@ python -I -B "$model/lines.py" "$pf" bb59658c8 "$model/lines.json" "$work/model-
     echo '  </ItemGroup>'
     echo '</Project>'
 } > "$work/model-closure.props"
-dotnet build "$model/../corecheck/CoreCheck.csproj" -c Release -nologo -v q --configfile "$model/nuget.config" \
+dotnet "${verb[@]}" "$model/../corecheck/CoreCheck.csproj" -c Release -nologo -v q --configfile "$model/nuget.config" \
     -p:HMCoreDll="$C/dll/HIDMaestro.Core.dll" -p:PfEngineDll="$C/dll/PadForge.Engine.dll" \
     -p:ModelClosureProps="$work/model-closure.props" -p:ModelExtractDir="$work/model-extracts" \
     -p:PadForgeRoot="$pf" -o "$work/out" > "$log" 2>&1

@@ -1,0 +1,3 @@
+[all]
+# The USB-C port as a USB device port (tools/box-install/install.sh, step 5)
+dtoverlay=dwc2,dr_mode=peripheral

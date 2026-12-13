@@ -1,0 +1,30 @@
+# Debian 13 (trixie) packages the box needs at run time, each under the part
+# that needs it. One name per line. install.sh passes them to apt-get.
+#
+# .NET 10's runtime, which the box brings in its own folder: it loads ICU
+# for culture data at its start and OpenSSL for System.Security.Cryptography
+# (the box's key store, model/shims/BoundaryDataProtection.cs), and reads
+# the time zone data. Its own libraries link only against libc6, libgcc-s1
+# and libstdc++6, which are in every Debian system, and it carries its own
+# zlib (dotnet/runtime, System.IO.Compression.Native, built with zlib-ng).
+# .NET's own Debian list (dotnet-runtime-deps-debian.proj) also names
+# libgssapi-krb5-2, which only Kerberos sign-in loads.
+libicu76
+libssl3t64
+tzdata
+# SDL3 loads these by name at run time (the .note.dlopen entries of
+# libSDL3.so.0), so ldd does not show them: libudev to find and watch
+# controllers, libusb for the devices SDL reaches only through it, the
+# GameCube adapter among them (src/hidapi/SDL_hidapi.c 795-812).
+libudev1
+libusb-1.0-0
+# Commands: pgrep and pkill, which the box runs (model/BoxGadget.cs),
+# udevadm (padforge-embedded.service), and modprobe and depmod (install.sh
+# and DKMS). The installed box runs nothing under sudo. The test setup's layout,
+# which starts the bridge with sudo -n, needs sudo as well.
+procps
+kmod
+udev
+# The page's address is the board's name with .local (model/PageServer.cs
+# 85), which mDNS answers.
+avahi-daemon

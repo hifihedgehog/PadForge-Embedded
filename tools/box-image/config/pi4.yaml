@@ -1,0 +1,33 @@
+# The box's image for the Raspberry Pi 4 and 400, built by rpi-image-gen
+# (build.sh). Debian 13 with no desktop. NetworkManager brings up Ethernet,
+# and the Wi-Fi network that rpi-preseed writes as a keyfile at the first
+# boot from rpi-preseed.toml on the boot partition, the file Raspberry Pi
+# Imager writes for an OS whose init_format is rpi-preseed. The layer list
+# follows rpi-image-gen's examples/multi-user-kiosk, which puts
+# NetworkManager where the minimal base has systemd-networkd and iwd.
+device:
+  layer: rpi4
+  # The first user can use sudo without a password, as Raspberry Pi OS's
+  # first user can. It has no password and no SSH key until rpi-preseed.toml
+  # names it and gives it a key or a password.
+  user1sudo: nopasswd
+
+image:
+  layer: image-rpios
+  name: padforge-embedded-pi4
+  boot_part_size: 512M
+  root_part_size: 8G
+
+layer:
+  - debian-trixie-arm64-multi
+  - rpi-debian-trixie
+  - rpi-misc-utils
+  - rpi-essential-base
+  - rpi-misc-skel
+  - systemd-timesyncd
+  - network-manager
+  - padforge-embedded-network
+  - wireless-regulatory
+  - openssh-server
+  - rpi-preseed
+  - padforge-embedded

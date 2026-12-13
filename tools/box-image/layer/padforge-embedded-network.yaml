@@ -1,0 +1,23 @@
+# METABEGIN
+# X-Env-Layer-Name: padforge-embedded-network
+# X-Env-Layer-Category: connectivity
+# X-Env-Layer-Desc: What NetworkManager needs on the box beyond the
+#  builder's network-manager layer, which installs NetworkManager alone
+#  (mmdebstrap installs no recommended packages).
+# X-Env-Layer-Version: 1.0.0
+# X-Env-Layer-Requires: network-manager
+# METAEND
+---
+mmdebstrap:
+  packages:
+    # NetworkManager's Wi-Fi supplicant, which it recommends.
+    - wpasupplicant
+    # Raspberry Pi OS's network settings (raspberrypi-net-mods 1.4.5): eth0
+    # and wlan0 in place of systemd's predictable names, as Raspberry Pi
+    # Imager's settings expect, and no random MAC address in Wi-Fi scans
+    # (rpi-no-scan-rand-mac-address.conf).
+    - raspberrypi-net-mods
+    # raspi-config's do_wifi_country, which rpi-preseed runs for the Wi-Fi
+    # country, sets it at once with iw and unblocks Wi-Fi with rfkill.
+    - iw
+    - rfkill

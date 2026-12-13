@@ -1,0 +1,10 @@
+# The box reads controllers through SDL's HIDAPI drivers and writes their
+# output reports to their hidraw nodes, as PadForge reads and writes their
+# HID interfaces on Windows. Debian leaves a hidraw node root-only, and SDL
+# then reads the pad through evdev, where a DualSense has no mic button,
+# touchpad or light bar. This gives the input group, which already opens
+# every event node, the same access to every hidraw node.
+SUBSYSTEM=="hidraw", GROUP="input", MODE="0660"
+# Raw Gadget's node, which the bridge opens to play the box's device on the
+# USB device controller, goes to the box's group alone.
+KERNEL=="raw-gadget", GROUP="padforge", MODE="0660"

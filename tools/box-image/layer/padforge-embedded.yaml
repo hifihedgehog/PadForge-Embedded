@@ -1,0 +1,33 @@
+# METABEGIN
+# X-Env-Layer-Name: padforge-embedded
+# X-Env-Layer-Category: app
+# X-Env-Layer-Desc: The box, installed into the image's root by
+#  tools/box-install/install.sh from the archive payload.sh makes. Its
+#  config.txt fragment sets the USB-C port to device mode, since the
+#  builder writes config.txt after this layer's hook has run.
+# X-Env-Layer-Version: 1.0.0
+# X-Env-Layer-RequiresProvider: systemd
+#
+# X-Env-VarPrefix: box
+#
+# X-Env-Var-payload:
+# X-Env-Var-payload-Desc: The archive payload.sh makes, such as
+#  padforge-embedded-<commit>-arm64.tar.gz.
+# X-Env-Var-payload-Required: y
+# X-Env-Var-payload-Valid: file-nzero
+# X-Env-Var-payload-Set: y
+# METAEND
+---
+mmdebstrap:
+  packages:
+    # rpi-preseed hashes a password given in plain text with mkpasswd.
+    - whois
+  customize-hooks:
+    - |-
+      set -eu
+      d=/var/tmp/padforge-embedded-payload
+      rm -rf "$1$d"
+      mkdir -p "$1$d"
+      tar --no-same-owner -xzf "$IGconf_box_payload" -C "$1$d" --strip-components=1
+      chroot "$1" "$d/install.sh"
+      rm -rf "$1$d"
