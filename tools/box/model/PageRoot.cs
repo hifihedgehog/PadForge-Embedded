@@ -269,7 +269,23 @@ public sealed class LiveRoot
 /// which PadForge's markup reads as a static.</summary>
 public sealed class CatalogRoot
 {
-    public IReadOnlyList<MacroTypeChoice> Choices => PadForge.ViewModels.MacroTypeCatalog.Choices;
+    // The box
+    // leaves out what cannot apply on a box: the step types that act only
+    // on the PC, which MacroTypeCatalog.cs 161-180 adds. They are Run
+    // Program, System Volume and App
+    // Volume (System Volume and App Volume), and the overlays, crosshair,
+    // magnifier and touch controller drawn on the PC's screen (On-screen
+    // extras actions). The others go out in PadForge's order.
+    static readonly HashSet<MacroActionType> PcOnly = new()
+    {
+        MacroActionType.RunProgram, MacroActionType.SystemVolume, MacroActionType.AppVolume,
+        MacroActionType.ToggleTouchpadOverlay, MacroActionType.ToggleScreenOverlay, MacroActionType.ToggleCrosshair,
+        MacroActionType.ToggleMagnifier, MacroActionType.MagnifierWhileHeld, MacroActionType.ToggleTouchController,
+        MacroActionType.ShowTouchControllerPad, MacroActionType.TouchControllerWhileHeld,
+    };
+
+    public IReadOnlyList<MacroTypeChoice> Choices =>
+        PadForge.ViewModels.MacroTypeCatalog.Choices.Where(c => !PcOnly.Contains(c.Type)).ToList();
 }
 
 /// <summary>The Adaptive Trigger Effect step's effects
