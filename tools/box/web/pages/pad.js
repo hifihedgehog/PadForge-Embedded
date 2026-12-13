@@ -25,8 +25,10 @@
 // then shows Mappings on its first tab, which Mappings opens through its
 // toFirstTab(pad).
 //
-// Not drawn yet: SteamVR's state after a VR slot's name (2425-2439), whose
-// settings view model the box does not send.
+// Left out under the rule that the page leaves out what
+// cannot apply on a box:
+// SteamVR's state after a VR slot's name (2425-2439), which
+// says whether SteamVR is installed on the PC.
 (function (global) {
     "use strict";
 
@@ -69,7 +71,6 @@
         Pad_UnassignTooltip: "Unassign from this controller",   // 7265
         Pad_UnassignConfirmTitle: "Unassign Device",            // 7266
         Pad_UnassignConfirm_Format: "{0} will stop driving {1}, and its inputs will be taken out of this controller’s mappings.", // 7267
-        Pad_UnassignConfirmLast: "It drives no other controller, so Hide from Games (HidHide) and Consume Mapped Inputs (Hooks) turn off for it.", // 7268
         Common_Unassign: "Unassign"                             // 7269
     };
 
@@ -883,30 +884,25 @@
 
     // The X on a pill (UnassignDevice_Click and AskToUnassign, PadPage.xaml.cs
     // 2637-2659): a device with no InstanceGuid is passed over. The question
-    // names the device and the controller, and says that Hide from Games and
-    // Consume Mapped Inputs turn off while the device drives no other
-    // controller and either is on (UnassignQuestionFor, 2625-2629). PadForge
-    // reads both from the device's saved record (SettingsManager). The page
-    // reads the device's row, which PadForge keeps equal to it
-    // (InputService.cs 17932-17933 and 18008, DeviceService.cs 154, 218 and
-    // 241-247): with no row, as with no record, the device drives no other
-    // controller and hides nothing. A yes takes the device off the slot
-    // (MainWindow.xaml.cs 2497).
+    // names the device and the controller (UnassignQuestionFor, 2625-2629),
+    // and a yes takes the device off the slot (MainWindow.xaml.cs 2497).
+    // The detail PadForge adds under it is left out under the rule of
+    // that the page leaves out what cannot apply on a box,
+    // (Hide from Games (HidHide), and
+    // Consume Mapped Inputs (Hooks)). It says both turn off for a device
+    // that drives no other controller. Hide from Games hides a device from
+    // the PC's games, and Consume Mapped Inputs keeps its mapped keys and
+    // buttons from the PC's programs. The PC never sees a device the box
+    // reads, so neither has anything to do on a box.
     function askToUnassign(pad, d) {
         if (!pad || !d || typeof d.InstanceGuid !== "string" || !/[1-9a-f]/i.test(d.InstanceGuid)) return;
-        var r = S.root(), rows = r && r.Live && Array.isArray(r.Live.Devices) ? r.Live.Devices : [], row = null;
-        rows.forEach(function (x) { if (x && x.InstanceGuid === d.InstanceGuid) row = x; });
-        var slots = row && Array.isArray(row.AssignedSlots) ? row.AssignedSlots : [];
-        var last = slots.every(function (s) { return s === pad.PadIndex; });
-        var hidingOn = !!row && (row.HidHideEnabled === true || row.ConsumeInputEnabled === true);
         var controller = (pad.OutputTypeDisplayName || "") + " #" + (pad.TypeInstanceLabel == null ? "" : pad.TypeInstanceLabel);
         var name = typeof d.Name === "string" ? d.Name : "";
         // ConfirmDialog (Views/ConfirmDialog.xaml 9-29): the question is the
-        // title, what happens is the line under it, and the detail is at 13
-        // in the secondary text. Cancel comes first and has the focus.
+        // title and what happens is the line under it. Cancel comes first
+        // and has the focus.
         var content = h("div", "pad-confirm");
         content.appendChild(h("div", "pad-confirm-message", S.format(PW.Pad_UnassignConfirm_Format, name, controller)));
-        if (last && hidingOn) content.appendChild(h("div", "pad-confirm-detail", PW.Pad_UnassignConfirmLast));
         var asked = UI.ContentDialog.show({
             title: PW.Pad_UnassignConfirmTitle,
             content: content,

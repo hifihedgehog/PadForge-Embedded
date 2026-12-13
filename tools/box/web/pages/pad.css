@@ -209,10 +209,6 @@
 .ui-button.quiet.pad-add-device { min-height: 34px; margin: 4px 0 4px -2px; padding: 0 10px; font-size: 13px; }
 .ui-button > svg.pad-add-plus { flex: none; margin-right: 6px; }
 
-/* The unassign question's words (ConfirmDialog.xaml 26-29): the detail at
-   13 in the secondary text, under what happens. */
-.pad-confirm-detail { margin-top: 14px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; }
-
 /* The section strip (2873-2927): 16 under line 2 on a soft hairline. A
    button is its icon and its name, 30 apart, 10 over and 12 under
    (SectionStripButton, 339-371). The shown section's name is SemiBold in
