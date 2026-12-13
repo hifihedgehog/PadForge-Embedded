@@ -87,38 +87,21 @@
    14496, 14521, 14541, 14668, 14691 and 15925): 6 under its rows. */
 .macro-actions-part { margin-bottom: 6px; }
 
-/* The button grid's WrapPanel (14673-14686), its CheckBoxes WPF-UI's
-   (CheckBox.xaml 29-224) as the item's template sets them (14681-14683):
-   70 by 32 at the least, padded 11,5,11,6, 8 after and 4 under each, a
-   box 20 square and its words 8 after it, 14 in the secondary text. A
-   stub until the shared CheckBox lands: the browser draws the box. */
+/* The button grid's WrapPanel (14673-14686), its CheckBoxes the shared
+   CheckBox (web/README.md) as the item's template sets them (14681-14683):
+   70 wide at the least, 8 after and 4 under each, its words in the
+   secondary text. */
 .macro-actions-buttons { display: flex; flex-wrap: wrap; align-items: center; }
-.macro-actions-buttons .check-box-stub {
-    display: inline-flex;
-    align-items: center;
-    box-sizing: border-box;
+.macro-actions-buttons .ui-check {
     min-width: 70px;
-    min-height: 32px;
     margin: 0 8px 4px 0;
-    padding: 5px 11px 6px;
     color: var(--TextFillColorSecondaryBrush);
-    font-size: 14px;
-    cursor: pointer;
 }
-.macro-actions-buttons .check-box-stub > input {
-    flex: none;
-    width: 20px;
-    height: 20px;
-    margin: 0;
-    accent-color: var(--EmberBrush);
-    cursor: inherit;
-}
-.macro-actions-buttons .check-box-words { margin-left: 8px; white-space: nowrap; }
 
 /* The lightbar cycle's WrapPanel (15300-15313) and the pointer cycle's
    (15327-15340): the button grid's boxes, 160 wide at the least (15310
    and 15337). */
-.macro-actions-buttons.macro-actions-cycle-modes .check-box-stub { min-width: 160px; }
+.macro-actions-buttons.macro-actions-cycle-modes .ui-check { min-width: 160px; }
 
 /* The Do part's plain TextBoxes, the text (14343), the cycle's steps
    (14544) and the key combo (14694): WPF-UI's, their padding

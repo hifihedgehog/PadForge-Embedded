@@ -996,16 +996,20 @@
     // WPF-UI's CheckBox (wpfui 4.3.0 CheckBox.xaml 29-224, PadForge's
     // implicit style App.xaml 1185-1187) for an option of a list the box
     // sends: its words the option's Label, its check the option's
-    // IsChecked, which it writes as the TwoWay binding does. A stub, with
-    // the browser's own box in the box's place, until the shared CheckBox
-    // lands (web/README.md, Coming next).
+    // IsChecked, which it writes as the TwoWay binding does. It is the
+    // shared CheckBox (web/README.md, CheckBox), and a check the box sets
+    // is drawn in as a press draws it.
     function optionBox(src, option) {
-        var lab = h("label", "check-box-stub");
-        lab.setAttribute("data-stub", "CheckBox");
+        var lab = h("label", "ui-check");
+        lab.setAttribute("data-ui", "CheckBox");
         var input = el("input", null, null, lab);
         input.type = "checkbox";
-        var words = el("span", "check-box-words", null, lab);
-        function shown(v) { input.checked = v === true; }
+        var words = el("span", "ui-check-text", null, lab);
+        if (UI && UI.upgrade) UI.upgrade(lab);
+        function shown(v) {
+            input.checked = v === true;
+            if (UI && UI.refresh) UI.refresh(input);
+        }
         function named(v) { words.textContent = v == null ? "" : String(v); }
         shown(option.IsChecked);
         named(option.Label);
