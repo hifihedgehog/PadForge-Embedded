@@ -1736,7 +1736,8 @@
         // 3205-3216, and the icon picker below). It shows while the box
         // offers that call. Then the reset of IconName. The picture the
         // icon resolves to (16959-16963) waits until the box serves it: the
-        // box decodes no images (model/IconPicker.cs).
+        // box decodes no images (model/IconPicker.cs 150-152 and
+        // model/shims/WpfShims.Drawing.cs 286-301).
         var icon = rowLine(node);
         icon.appendChild(rowLabel(SW.Menu_Cell_Icon, SW.Menu_ChooseIcon_Tip));
         var emoji = el("span", "menus-cell-emoji", null, icon);
@@ -1925,9 +1926,9 @@
         // ellipsis and tipped with itself, over its entries eight to a row,
         // each a tile with 3 inside it, tipped and named by its Name, whose
         // Click picks its Reference (IconPicker.xaml.cs 249-253). An entry's
-        // picture is a WPF
-        // image the box does not send, and on a box the tab lists no
-        // entries, since the box decodes none (model/IconPicker.cs).
+        // picture is a WPF image the box does not send, and on a box the tab
+        // lists no entries, since the box decodes none (model/IconPicker.cs
+        // 150-152 and model/shims/WpfShims.Drawing.cs 286-301).
         var imagesPanel = el("div", "icon-picker-images", null, body);
         var imagesScroll = el("div", "icon-picker-scroll tall", null, imagesPanel);
         imagesScroll.setAttribute("data-ui", "ScrollViewer");
