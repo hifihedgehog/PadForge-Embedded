@@ -103,7 +103,7 @@
         try { act(); } finally { var g = h.stop(); }
         if (g.length !== 1 || g[0].id !== id || !argOk(g[0].arg)) throw new Error(what + " sent " + g.length + " " + command + " calls, not one on the picker with its argument");
     }
-    function none(a) { return a === undefined; }
+    function noArg(a) { return a === undefined; }
     function focusBack(what) {
         if (document.activeElement !== choose) throw new Error("the keyboard did not go back to Choose Icon after " + what);
     }
@@ -172,7 +172,7 @@
 
         // The Images tab (79): its panel and the no-packages line (140).
         B.step("the Images tab");
-        sends("ImagesTab_Checked", none, "the Images tab", function () { B.click(tabs()[1], "the Images tab"); });
+        sends("ImagesTab_Checked", noArg, "the Images tab", function () { B.click(tabs()[1], "the Images tab"); });
         await B.waitFor(function () { var p = pk(); return p && p.ImagesTabButtonIsChecked === true && p.ImagesPanelVisible === true && p.EmojiPanelVisible !== true; }, 8000, "the Images tab on the page's model");
         await boxReads("after the Images tab", function (f) {
             var p = pickerOn(f);
@@ -195,7 +195,7 @@
 
         // The Emoji tab (76), back from Images.
         B.step("the Emoji tab");
-        sends("EmojiTab_Checked", none, "the Emoji tab", function () { B.click(tabs()[0], "the Emoji tab"); });
+        sends("EmojiTab_Checked", noArg, "the Emoji tab", function () { B.click(tabs()[0], "the Emoji tab"); });
         await B.waitFor(function () { var p = pk(); return p && p.EmojiTabButtonIsChecked === true && p.EmojiPanelVisible === true && p.ImagesPanelVisible !== true; }, 8000, "the Emoji tab on the page's model");
         await boxReads("after the Emoji tab", function (f) {
             var p = pickerOn(f);
@@ -251,7 +251,7 @@
         var clear = box().querySelector(".icon-picker-foot > .icon-picker-clear");
         var clearWords = pk().ClearButtonContent;
         if (!shown(clear) || clear.textContent !== clearWords) throw new Error("Clear does not show ClearButtonContent");
-        sends("Clear_Click", none, "Clear", function () { B.click(clear, "Clear"); });
+        sends("Clear_Click", noArg, "Clear", function () { B.click(clear, "Clear"); });
         await B.waitFor(function () { return c().IconName === ""; }, 8000, "IconName \"\" on the page's model");
         await closed("Clear");
         await boxReads("after Clear", function (f) { if (f.get(cell, "IconName") !== "" || f.get(cell, "HasIcon") !== false) return "reads IconName " + text(f.get(cell, "IconName")) + " and HasIcon " + text(f.get(cell, "HasIcon")); });
