@@ -274,19 +274,22 @@ public sealed class LiveRoot
 /// which PadForge's markup reads as a static.</summary>
 public sealed class CatalogRoot
 {
-    // The box
-    // leaves out what cannot apply on a box: the step types that act only
-    // on the PC, which MacroTypeCatalog.cs 161-180 adds. They are Run
-    // Program, System Volume and App
-    // Volume (System Volume and App Volume), and the overlays, crosshair,
-    // magnifier and touch controller drawn on the PC's screen (On-screen
-    // extras actions). The others go out in PadForge's order.
+    // The box leaves out the step types that need the
+    // PC. Run Program, System Volume and App Volume act on the PC itself.
+    // The
+    // Crosshair sits over the game on the PC's display and the Magnifier
+    // must see that display. The Recenter, Fix
+    // Position, Limit Region and Move to Screen Position steps place the
+    // pointer on the PC's screen, and Pointer Mode Set and
+    // Cycle switch to modes that do. The overlay and touch controller steps
+    // stay, since they draw on a display attached to the box. The others
+    // go out in PadForge's order.
     static readonly HashSet<MacroActionType> PcOnly = new()
     {
         MacroActionType.RunProgram, MacroActionType.SystemVolume, MacroActionType.AppVolume,
-        MacroActionType.ToggleTouchpadOverlay, MacroActionType.ToggleScreenOverlay, MacroActionType.ToggleCrosshair,
-        MacroActionType.ToggleMagnifier, MacroActionType.MagnifierWhileHeld, MacroActionType.ToggleTouchController,
-        MacroActionType.ShowTouchControllerPad, MacroActionType.TouchControllerWhileHeld,
+        MacroActionType.ToggleCrosshair, MacroActionType.ToggleMagnifier, MacroActionType.MagnifierWhileHeld,
+        MacroActionType.MouseRecenter, MacroActionType.MouseFixPosition, MacroActionType.MouseLimitRegion,
+        MacroActionType.MoveMouseToScreenPosition, MacroActionType.PointerModeSet, MacroActionType.PointerModeCycle,
     };
 
     public IReadOnlyList<MacroTypeChoice> Choices =>
