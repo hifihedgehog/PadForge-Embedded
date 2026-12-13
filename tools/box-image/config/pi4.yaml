@@ -9,7 +9,10 @@ device:
   layer: rpi4
   # The first user can use sudo without a password, as Raspberry Pi OS's
   # first user can. It has no password and no SSH key until rpi-preseed.toml
-  # names it and gives it a key or a password.
+  # gives it a key or a password. Without Raspberry Pi's userconf-pi,
+  # rpi-preseed 0.2.1 renames it in /etc/passwd alone and leaves /etc/shadow,
+  # /etc/group and its home under the old name, so a development build names
+  # it with IGconf_device_user1 instead (build.sh).
   user1sudo: nopasswd
 
 image:
@@ -30,4 +33,5 @@ layer:
   - wireless-regulatory
   - openssh-server
   - rpi-preseed
+  - padforge-embedded-firstboot
   - padforge-embedded

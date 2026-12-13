@@ -1,0 +1,16 @@
+# METABEGIN
+# X-Env-Layer-Name: padforge-embedded-firstboot
+# X-Env-Layer-Category: device
+# X-Env-Layer-Desc: How the box comes up at its first boot. rpi-preseed
+#  runs before NetworkManager and avahi and sets the running hostname
+#  (padforge-embedded-firstboot.d), and the first user's sudoers file gets
+#  the mode visudo requires.
+# X-Env-Layer-Version: 1.0.0
+# X-Env-Layer-Requires: rpi-preseed,network-manager,device-user-admin
+# METAEND
+---
+mmdebstrap:
+  customize-hooks:
+    # rpi-image-gen's mkuser (bin/mkuser, line 79) writes this file with the
+    # default umask, 0644, and visudo -c rejects any mode but 0440.
+    - test ! -f $1/etc/sudoers.d/010_rpi-nopasswd || chmod 0440 $1/etc/sudoers.d/010_rpi-nopasswd
