@@ -93,7 +93,19 @@
         }
         return null;
     }
+    function many(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
     function hasGuid(v) { return typeof v === "string" && /[1-9a-f]/i.test(v); }
+    // What a profile's card draws: one picture for each of its controllers
+    // (fillStills, pages/profiles.js), shown or held back for room, and
+    // No controllers while it has none.
+    function drawn(name) {
+        var card = cardOf(name);
+        return card ? { pictures: card.querySelectorAll(".pr-still").length, none: shown(card.querySelector(".pr-no-slots")) } : null;
+    }
+    function draws(name, count) {
+        var d = drawn(name);
+        return !!d && d.pictures === count && d.none === (count === 0);
+    }
     function footPress(dlg, words) {
         var all = dlg.querySelectorAll(".pr-dlg-foot button");
         for (var i = 0; i < all.length; i++) {
@@ -226,7 +238,7 @@
             return v && typeof v === "object" && Array.isArray(v.Devices) && v;
         }, 20000, "the Devices page's model");
         var rows = list(vm.Devices).map(mine).filter(function (r) { return r && typeof r === "object"; });
-        out.notes.push("the Devices page lists " + rows.length + " devices");
+        out.notes.push("the Devices page lists " + many(rows.length, "device"));
         if (!rows.length) {
             out.skipped.push({ file: DEVICES, line: 469, why: "the box lists no device, so no row has an X" });
             return;
@@ -283,7 +295,7 @@
         }
         var pads = list(M.root().Pads).map(mine).filter(function (p) { return p && typeof p === "object"; });
         var withDevice = pads.filter(function (p) { return devs(p).length > 0; });
-        out.notes.push("the box lists " + pads.length + " slots, " + withDevice.length + " of them with a device");
+        out.notes.push("the box lists " + many(pads.length, "slot") + ", " + withDevice.length + " of them with a device");
         if (!withDevice.length) {
             out.skipped.push({ file: PAD, line: 2794, why: "no slot lists a device, so no pill has an X" });
             return;
@@ -347,7 +359,8 @@
         var itemId = item.$id, sid = settings().$id;
         var slots = list(M.root().Pads).length, before = list(item.Controllers).length;
         var saved = format(SAVED, NAME), line = format(SAVE_HERE.line, NAME);
-        out.notes.push("the box lists " + base + " profiles before the run, and has " + slots + " slots. The run's profile shows " + before + " controllers");
+        out.notes.push("the box lists " + many(base, "profile") + " before the run, and has " + many(slots, "slot") + ". The run's profile shows " + many(before, "controller"));
+        await B.waitFor(function () { return draws(NAME, before); }, 8000, "the run's profile card to draw its " + before + " controllers");
 
         var more = null;
         async function open(what) {
@@ -360,6 +373,7 @@
             var fr = await B.fresh();
             var it = fr.obj(itemId);
             if (!it || list(it.Controllers).length !== before) throw new Error("a fresh connection reads the run's profile changed after " + what);
+            if (!draws(NAME, before)) throw new Error("the run's profile card draws other controllers after " + what);
             if (text((fr.obj(main().$id) || {}).StatusText) === saved) throw new Error("a fresh connection reads Status_ProfileSetupSaved_Format after " + what);
         }
         await keepThree(SAVE_HERE, line, open, function () { return more; }, kept);
@@ -380,19 +394,20 @@
         var it = fr.obj(itemId), now = it ? list(it.Controllers).length : -1;
         if (now !== slots || it.HasNoSlots !== (slots === 0))
             throw new Error("a fresh connection reads the run's profile with " + now + " controllers after " + what + ", not the box's " + slots);
+        await B.waitFor(function () { return draws(NAME, slots); }, 8000, "the run's profile card to draw the box's " + slots + " controllers");
         await B.sleep(1500);
         if (document.activeElement !== more) throw new Error("the keyboard is not on the card's More once the box has answered " + what + ": it is on " + where());
-        out.notes.push("Replace: one SaveSetupHereCommand, and a fresh connection read the run's profile with " + now + " controllers and Status_ProfileSetupSaved_Format");
-        if (slots > 0 && before !== slots) {
+        out.notes.push("Replace: one SaveSetupHereCommand, a fresh connection read the run's profile with " + many(now, "controller") + " and Status_ProfileSetupSaved_Format, and its card draws " + many(slots, "picture"));
+        if (slots > 0 && before === 0) {
             out.records.push({
                 file: PROFILES, line: 376, check: "Save Current Setup Here in a profile card's More asks PadForge's confirm: Profiles_SaveHere as its title, " +
                     "the first sentence of Profiles_SaveHereConfirm_Format with the profile's name under it, no detail and no X, 560 wide, Cancel then Replace in the danger look " +
                     "with Cancel holding the keyboard and the page under it turned off. Escape, Enter while no button holds the keyboard, and Cancel send nothing and leave the profile's " +
-                    "controllers as they were, read on a fresh connection. Replace sends one SaveSetupHereCommand on the profile: the box puts the live setup in it, so its card goes from " +
-                    before + " controllers to the box's " + slots + ", and sets Status_ProfileSetupSaved_Format, both read on a fresh connection. After each answer the keyboard is back on More"
+                    "controllers as they were, read on a fresh connection. Replace sends one SaveSetupHereCommand on the profile: the box puts the live setup in it and sets Status_ProfileSetupSaved_Format, both read on a fresh connection, " +
+                    "where the profile's controllers go from " + before + " to the box's " + slots + ", and its card draws " + many(slots, "picture") + " in place of No controllers. After each answer the keyboard is back on More"
             });
         } else {
-            out.notes.push("the run's profile showed as many controllers as the box has slots before Replace, so its card cannot show the change, and the run records nothing for Save Current Setup Here");
+            out.notes.push("the box has no slot, or the run's profile had controllers before Replace, so its card cannot show the change, and the run records nothing for Save Current Setup Here");
         }
     }
 
@@ -436,7 +451,7 @@
                 var f9 = await B.fresh();
                 var left = list(f9.get(settings().$id, "ProfileItems")).length;
                 if (base >= 0 && left !== base) throw new Error("a fresh connection reads " + left + " profiles, not " + base);
-                out.notes.push("clean-up: the run's profile was deleted, and a fresh connection reads " + left + " profiles");
+                out.notes.push("clean-up: the run's profile was deleted, and a fresh connection reads " + many(left, "profile"));
             }
             if (fold && fold.boxFold) fold.boxFold.expand(false);
             location.hash = startHash;
