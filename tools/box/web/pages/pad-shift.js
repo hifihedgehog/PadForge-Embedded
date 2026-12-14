@@ -870,17 +870,11 @@
     // PadForge's confirm (Views/ConfirmDialog.xaml and .xaml.cs), which a
     // layer's Delete asks, from a tab or from the window's Delete Layer
     // (PadPage.xaml.cs 3914-3972 and 3460-3464). The box holds it open as
-    // the pad's ConfirmDialog (model/Confirm.cs) and sends all its words:
-    // the question as the title, what happens as the line under it, and,
-    // when the caller names one, the thing at stake as the body, 13 in the
-    // secondary text (29). The body is padded 22,14,22,18 (7). The foot
-    // holds Cancel, then the action in DialogDangerButton (22), or in
-    // DialogPrimaryButton for a step forward (.cs 41-42), as the key the box
-    // sends names. A notice has no action, and its Cancel reads Close (35-36).
-    // Cancel is the default and the cancel and takes the first focus
-    // (19-21, .cs 45), so Enter and Escape answer Cancel, and the action
-    // runs on a click, or on Enter once Tab has brought the focus to it.
-    var LOOKS = { DialogDangerButton: "ember-destructive", DialogPrimaryButton: "ember-primary" };
+    // the pad's ConfirmDialog (model/Confirm.cs) and sends all its words,
+    // and the key of the action's look, DialogDangerButton or, for a step
+    // forward, DialogPrimaryButton (.cs 41-42). BoxDialogWindow's confirm
+    // draws it as every confirm on the page is drawn (pages/profiles.js
+    // confirmFrame), and its Cancel and action go to the box as calls.
 
     // The confirm drawn now, or null.
     var asked = null;
@@ -893,23 +887,16 @@
         v.cancel = function () {
             if (asked === v && src.has(d, "Cancel")) src.invoke(d, "Cancel");
         };
-        v.enter = v.cancel;
-        Win.frame(v, str(d.Title), { id: "cf-dlg", cls: "cf-dialog" });
-        Win.subtitle(v, str(d.Subtitle));
-        var detail = el("div", "cf-detail", str(d.DetailTextText), v.body);
-        detail.hidden = d.DetailTextVisible !== true;
-        var cancel = button("pr-dlg-button", str(d.CancelButtonContent));
-        cancel.addEventListener("click", function () { v.cancel(); });
-        v.foot.appendChild(cancel);
-        if (d.ActionButtonVisible === true) {
-            var key = typeof d.ActionButtonStyle === "string" && LOOKS.hasOwnProperty(d.ActionButtonStyle)
-                ? d.ActionButtonStyle : "DialogDangerButton";
-            var act = button(LOOKS[key] + " pr-dlg-button", str(d.ActionButtonContent));
-            act.addEventListener("click", function () {
-                if (asked === v && src.has(d, "ActionButton_Click")) src.invoke(d, "ActionButton_Click");
-            });
-            v.foot.appendChild(act);
-        }
+        var cancel = Win.confirm(v, {
+            title: str(d.Title),
+            subtitle: str(d.Subtitle),
+            detail: d.DetailTextVisible === true ? str(d.DetailTextText) : null,
+            cancel: str(d.CancelButtonContent),
+            action: d.ActionButtonVisible === true ? str(d.ActionButtonContent) : null,
+            primary: d.ActionButtonStyle === "DialogPrimaryButton"
+        }, function () {
+            if (asked === v && src.has(d, "ActionButton_Click")) src.invoke(d, "ActionButton_Click");
+        });
         Win.mount(v);
         Win.run(v);
         cancel.focus({ preventScroll: true });

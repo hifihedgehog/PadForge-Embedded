@@ -2813,26 +2813,17 @@
 
     // ClearAllMappings_Click (PadPage.xaml.cs 4402-4423): the shared confirm
     // first, then ClearMappingsCommand. The confirm (Views/ConfirmDialog.xaml
-    // 19-23, .cs 47) puts Cancel first, with the first focus, so Enter and
+    // 19-23, .cs 45) puts Cancel first, with the first focus, so Enter and
     // Escape both land on Cancel.
     function confirmClear() {
         var pad = sec.pad;
-        var asked = UI.ContentDialog.show({
+        global.BoxDialogWindow.ask({
             title: MW.Pad_ClearMappings,
-            content: MW.Pad_ClearMappingsConfirm,
-            primaryButtonText: MW.Pad_ClearAll,
-            primaryAppearance: "ember-destructive",
-            closeButtonText: MW.Common_Cancel
-        });
-        var smokes = document.querySelectorAll(".ui-dialog-smoke");
-        var foot = smokes.length ? smokes[smokes.length - 1].querySelector(".ui-dialog-foot") : null;
-        if (foot && foot.children.length > 1) {
-            var cancel = foot.lastElementChild;
-            foot.insertBefore(cancel, foot.firstElementChild);
-            cancel.focus();
-        }
-        asked.then(function (result) {
-            if (result === "primary" && sec && sec.pad === pad) run(pad, "ClearMappingsCommand");
+            subtitle: MW.Pad_ClearMappingsConfirm,
+            cancel: MW.Common_Cancel,
+            action: MW.Pad_ClearAll
+        }).then(function (yes) {
+            if (yes && sec && sec.pad === pad) run(pad, "ClearMappingsCommand");
         });
     }
 

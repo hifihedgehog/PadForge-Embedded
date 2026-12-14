@@ -1117,24 +1117,13 @@
         // ConfirmDialog (Views/ConfirmDialog.xaml 9-29): the question is the
         // title and what happens is the line under it. Cancel comes first
         // and has the focus.
-        var content = h("div", "pad-confirm");
-        content.appendChild(h("div", "pad-confirm-message", S.format(PW.Pad_UnassignConfirm_Format, name, controller)));
-        var asked = UI.ContentDialog.show({
+        global.BoxDialogWindow.ask({
             title: PW.Pad_UnassignConfirmTitle,
-            content: content,
-            primaryButtonText: PW.Common_Unassign,
-            primaryAppearance: "ember-destructive",
-            closeButtonText: PW.Common_Cancel
-        });
-        var smokes = document.querySelectorAll(".ui-dialog-smoke");
-        var foot = smokes.length ? smokes[smokes.length - 1].querySelector(".ui-dialog-foot") : null;
-        if (foot && foot.children.length > 1) {
-            var cancel = foot.lastElementChild;
-            foot.insertBefore(cancel, foot.firstElementChild);
-            cancel.focus();
-        }
-        asked.then(function (result) {
-            if (result !== "primary" || S.padOf(pad.PadIndex) !== pad || devicesOf(pad).indexOf(d) < 0) return;
+            subtitle: S.format(PW.Pad_UnassignConfirm_Format, name, controller),
+            cancel: PW.Common_Cancel,
+            action: PW.Common_Unassign
+        }).then(function (yes) {
+            if (!yes || S.padOf(pad.PadIndex) !== pad || devicesOf(pad).indexOf(d) < 0) return;
             S.invoke(pad, "UnassignDeviceRequested", { Device: d.InstanceGuid });
         });
     }
@@ -1202,22 +1191,13 @@
     // layer step for a Bliss-Box port's owed mapping (4416-4421) has no call
     // on the box.
     function askToClearAll(pad) {
-        var asked = UI.ContentDialog.show({
+        global.BoxDialogWindow.ask({
             title: PW.Pad_ClearMappings,
-            content: PW.Pad_ClearMappingsConfirm,
-            primaryButtonText: PW.Pad_ClearAll,
-            primaryAppearance: "ember-destructive",
-            closeButtonText: PW.Common_Cancel
-        });
-        var smokes = document.querySelectorAll(".ui-dialog-smoke");
-        var foot = smokes.length ? smokes[smokes.length - 1].querySelector(".ui-dialog-foot") : null;
-        if (foot && foot.children.length > 1) {
-            var cancel = foot.lastElementChild;
-            foot.insertBefore(cancel, foot.firstElementChild);
-            cancel.focus();
-        }
-        asked.then(function (result) {
-            if (result === "primary" && S.padOf(pad.PadIndex) === pad) S.invoke(pad, "ClearMappingsCommand");
+            subtitle: PW.Pad_ClearMappingsConfirm,
+            cancel: PW.Common_Cancel,
+            action: PW.Pad_ClearAll
+        }).then(function (yes) {
+            if (yes && S.padOf(pad.PadIndex) === pad) S.invoke(pad, "ClearMappingsCommand");
         });
     }
 

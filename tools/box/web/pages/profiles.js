@@ -164,21 +164,7 @@
     // page's confirms keep the action's danger look (ConfirmKind's
     // default, Destructive).
     function confirm(title, message, action) {
-        var asked = UI.ContentDialog.show({
-            title: title,
-            content: message,
-            primaryButtonText: action,
-            primaryAppearance: "ember-destructive",
-            closeButtonText: W.Common_Cancel
-        });
-        var smokes = document.querySelectorAll(".ui-dialog-smoke");
-        var foot = smokes.length ? smokes[smokes.length - 1].querySelector(".ui-dialog-foot") : null;
-        if (foot && foot.children.length > 1) {
-            var cancel = foot.lastElementChild;
-            foot.insertBefore(cancel, foot.firstElementChild);
-            cancel.focus();
-        }
-        return asked;
+        return askConfirm({ title: title, subtitle: message, cancel: W.Common_Cancel, action: action });
     }
 
     // A line of PadForge's up to the end of its first sentence, where a
@@ -198,8 +184,8 @@
     function confirmDelete(item) {
         confirm(fmt(W.Profiles_DeleteConfirmTitle_Format, str(item.Name)),
             W.Profiles_DeleteConfirmNoGames,
-            W.Common_Delete).then(function (result) {
-            if (result === "primary" && listed(item)) run("DeleteProfileCommand", item);
+            W.Common_Delete).then(function (yes) {
+            if (yes && listed(item)) run("DeleteProfileCommand", item);
         });
     }
 
@@ -213,8 +199,8 @@
     // profile's games. The box still keeps them.
     function confirmSaveHere(item) {
         confirm(W.Profiles_SaveHere, fmt(firstSentence(W.Profiles_SaveHereConfirm_Format), str(item.Name)),
-            W.Profiles_SaveHereConfirm_Action).then(function (result) {
-            if (result === "primary" && listed(item)) run("SaveSetupHereCommand", item);
+            W.Profiles_SaveHereConfirm_Action).then(function (yes) {
+            if (yes && listed(item)) run("SaveSetupHereCommand", item);
         });
     }
 
@@ -947,9 +933,9 @@
     // the dialog's cancel when nothing took it: an open list closes on it
     // instead (1375-1381).
     //
-    // A layer put on the page after the window, such as the icon picker, a
-    // list's popup or a ContentDialog, keeps its keys: a WPF Popup is a
-    // window of its own (Popup.cs 3326-3352), and Enter and Escape look for
+    // A layer put on the page after the window, such as the icon picker or
+    // a list's popup, keeps its keys: a WPF Popup is a window of its own
+    // (Popup.cs 3326-3352), and Enter and Escape look for
     // their buttons in the source of the element that has the focus
     // (AccessKeyManager.cs 429 and 439-457).
     function overWindow(v, t) {
@@ -1277,6 +1263,59 @@
         v.subtitle.hidden = !text;
     }
 
+    // PadForge's shared confirm (Views/ConfirmDialog.xaml and .xaml.cs) in
+    // the window's frame: a DialogWindow 560 wide with no X (DialogWindow.cs
+    // 31-32). The question is the title, what happens is the line under it
+    // (.cs 26-27), and the thing at stake, when the caller names one, is the
+    // body, 13 in the secondary text and wrapping (28-32, xaml 29), which is
+    // padded 22,14,22,18 (7). The foot holds Cancel, then the action in
+    // DialogDangerButton (22), or in DialogPrimaryButton for a step forward
+    // (.cs 41-42). A notice has no action (33-37). Cancel is the default and
+    // the cancel and takes the first focus (19-21, .cs 45), so Enter and
+    // Escape answer Cancel, and the action runs on a click, or on Enter once
+    // Tab has brought the focus to it. w holds the words: title, subtitle,
+    // detail (shown when given), cancel, action (none for a notice) and
+    // primary. The page sets v.cancel first, and act runs for the action.
+    // Returns Cancel, which takes the focus once the window runs.
+    function confirmFrame(v, w, act) {
+        dialogWindow(v, w.title, { id: "cf-dlg", cls: "cf-dialog" });
+        setSubtitle(v, w.subtitle);
+        var detail = el("div", "cf-detail", w.detail || "", v.body);
+        detail.hidden = !w.detail;
+        var cancel = button("pr-dlg-button", w.cancel);
+        cancel.addEventListener("click", function () { v.cancel(); });
+        v.foot.appendChild(cancel);
+        if (w.action != null) {
+            var a = button((w.primary ? "ember-primary" : "ember-destructive") + " pr-dlg-button", w.action);
+            a.addEventListener("click", act);
+            v.foot.appendChild(a);
+        }
+        v.enter = function () { v.cancel(); };
+        return cancel;
+    }
+
+    // The confirm for a question the page asks itself, where PadForge's
+    // handler calls ConfirmDialog.Show and acts on the answer
+    // (ConfirmDialog.xaml.cs 56-65). Resolves to true for the action and to
+    // false for Cancel, Enter or Escape, once the window has gone and the
+    // focus is back where it was.
+    function askConfirm(w) {
+        return new Promise(function (resolve) {
+            var v = windowView(null, document.activeElement), done = false;
+            function answer(yes) {
+                if (done) return;
+                done = true;
+                unmountWindow(v, true);
+                resolve(yes);
+            }
+            v.cancel = function () { answer(false); };
+            var cancel = confirmFrame(v, w, function () { answer(true); });
+            mountWindow(v);
+            runWindow(v);
+            cancel.focus({ preventScroll: true });
+        });
+    }
+
     // The window for other pages, used as the profile's dialogs use it.
     // view(obj, before) makes v, and the page sets v.cancel and v.enter,
     // which may stay null. frame(v, title, { id, wide, close, cls }) draws
@@ -1284,6 +1323,9 @@
     // under the title with subtitle(v, text). mount(v) then run(v) show
     // it, and unmount(v, restore) takes it away and closes v.src, the
     // window's Source. moreRow(parent, o) draws a DialogMoreRow.
+    // confirm(v, w, act) draws PadForge's confirm in place of frame, and
+    // ask(w) asks one and resolves to the answer (confirmFrame and
+    // askConfirm).
     global.BoxDialogWindow = {
         view: windowView,
         frame: dialogWindow,
@@ -1291,7 +1333,9 @@
         run: runWindow,
         unmount: unmountWindow,
         subtitle: setSubtitle,
-        moreRow: moreRow
+        moreRow: moreRow,
+        confirm: confirmFrame,
+        ask: askConfirm
     };
 
     // The line under the dialog's title as the box sets it

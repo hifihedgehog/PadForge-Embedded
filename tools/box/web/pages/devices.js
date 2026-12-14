@@ -1330,29 +1330,20 @@
         if (e.target.closest(".dv-x")) confirmRemove(m, row);
     }
 
-    // The shared confirm (Views/ConfirmDialog.xaml 9-23, .cs 47): the
+    // The shared confirm (Views/ConfirmDialog.xaml 9-23, .cs 45): the
     // question as its title, what happens under it, Cancel first with the
     // first focus, so Enter and Esc both land on it. Then RemoveDevice for
     // the row's device. The pairing clears that follow a DualShock 3's or
     // a PS Move's removal (RemoveRows, 622-672) are Windows' own.
     function confirmRemove(m, row) {
         var vm = m.vm;
-        var asked = UI.ContentDialog.show({
+        window.BoxDialogWindow.ask({
             title: W.Devices_RemoveConfirmTitle,
-            content: S.format(W.Devices_RemoveConfirm_Format, str(row.DeviceName)),
-            primaryButtonText: W.Common_Remove,
-            primaryAppearance: "ember-destructive",
-            closeButtonText: W.Common_Cancel
-        });
-        var smokes = document.querySelectorAll(".ui-dialog-smoke");
-        var foot = smokes.length ? smokes[smokes.length - 1].querySelector(".ui-dialog-foot") : null;
-        if (foot && foot.children.length > 1) {
-            var cancel = foot.lastElementChild;
-            foot.insertBefore(cancel, foot.firstElementChild);
-            cancel.focus();
-        }
-        asked.then(function (result) {
-            if (result !== "primary" || mounted !== m || m.vm !== vm || arr(vm.Devices).indexOf(row) < 0) return;
+            subtitle: S.format(W.Devices_RemoveConfirm_Format, str(row.DeviceName)),
+            cancel: W.Common_Cancel,
+            action: W.Common_Remove
+        }).then(function (yes) {
+            if (!yes || mounted !== m || m.vm !== vm || arr(vm.Devices).indexOf(row) < 0) return;
             model().invoke(vm, "RemoveDevice", row);
         });
     }

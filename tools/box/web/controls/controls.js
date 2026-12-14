@@ -1673,59 +1673,6 @@
         }
     };
 
-    // ContentDialog (wpfui Controls/ContentDialog/ContentDialog.xaml): a box
-    // over the smoke with a title, the content and up to three buttons.
-    // show() resolves to "primary", "secondary" or "none" (the close button,
-    // Escape or a click on the smoke).
-    UI.ContentDialog = {
-        show: function (o) {
-            return new Promise(function (resolve) {
-                var smoke = h("div", "ui-dialog-smoke");
-                var box = h("div", "ui-dialog");
-                box.setAttribute("role", "dialog");
-                box.setAttribute("aria-modal", "true");
-                var top = h("div", "ui-dialog-top");
-                if (o.title) {
-                    var title = h("div", "ui-dialog-title", o.title);
-                    title.id = "ui-dialog-title";
-                    box.setAttribute("aria-labelledby", title.id);
-                    top.appendChild(title);
-                }
-                var content = h("div", "ui-dialog-content");
-                if (o.content instanceof Node) content.appendChild(o.content);
-                else if (o.content != null) content.textContent = o.content;
-                top.appendChild(content);
-                box.appendChild(top);
-                var foot = h("div", "ui-dialog-foot");
-                var first = null;
-                function done(result) {
-                    document.removeEventListener("keydown", key, true);
-                    smoke.remove();
-                    resolve(result);
-                }
-                [["primary", o.primaryButtonText, o.primaryAppearance || "primary"],
-                    ["secondary", o.secondaryButtonText, ""],
-                    ["none", o.closeButtonText, ""]].forEach(function (b) {
-                    if (!b[1]) return;
-                    var btn = h("button", "ui-button" + (b[2] ? " " + b[2] : ""), b[1]);
-                    btn.type = "button";
-                    btn.addEventListener("click", function () { done(b[0]); });
-                    foot.appendChild(btn);
-                    if (!first) first = btn;
-                });
-                if (foot.firstChild) box.appendChild(foot);
-                smoke.appendChild(box);
-                smoke.addEventListener("mousedown", function (e) { if (e.target === smoke) done("none"); });
-                function key(e) {
-                    if (e.key === "Escape") { e.preventDefault(); done("none"); }
-                }
-                document.addEventListener("keydown", key, true);
-                document.body.appendChild(smoke);
-                if (first) first.focus();
-            });
-        }
-    };
-
     // CardFoldState (PadForge Common/CardFoldState.cs): the keys of the fold
     // parts that are open, one set for the whole page and apart from any
     // profile. PadForge saves it with its own settings. Here it is kept in
