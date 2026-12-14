@@ -437,7 +437,14 @@
     text-align: left;
     cursor: pointer;
 }
-.ui-combo:hover { background: var(--ComboBoxBackgroundPointerOver); }
+/* The pointer's fill shows only while the keyboard's focus is outside the
+   box (ComboBox.xaml 386-393). Focus in the open list counts as the box's,
+   since its Popup is the template's and passes the flag up (wpf
+   Primitives/Popup.cs 1333-1340), and the list closes when focus leaves
+   (wpf Controls/ComboBox.cs 1108-1126). The page's list lies outside the box, so an
+   open box counts as focused. The conditions add no weight, so both
+   disabled rules still win. */
+.ui-combo:hover:where(:not(:focus-within):not(.open)) { background: var(--ComboBoxBackgroundPointerOver); }
 .ui-combo:disabled { border-color: var(--ComboBoxBorderBrushDisabled); background: var(--ComboBoxBackgroundDisabled); color: var(--ComboBoxForegroundDisabled); cursor: default; }
 .ui-combo-text { flex: 1 1 auto; min-width: 0; margin-right: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ui-combo-text.placeholder { color: var(--TextFillColorTertiaryBrush); }
