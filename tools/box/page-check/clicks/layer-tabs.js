@@ -33,7 +33,9 @@
 // PadForge's confirm (ConfirmAndDeleteLayer, PadPage.xaml.cs 3914-3972),
 // the pad's ConfirmDialog, which the page draws over the page, and the run
 // answers it with Escape, then with Enter while no button holds the
-// keyboard, then with the action, which deletes the layer. The window's
+// keyboard, then with the action, which deletes the layer. While the first
+// confirm is open, a Rename Layer call sent past the page must open
+// nothing, since the box refuses calls outside an open dialog. The window's
 // Delete Layer, from Configure Activator on the first layer's tab, closes
 // the window and opens the confirm (3460-3464), which the run cancels. The
 // delete draws the tabs anew (3966-3969), which leaves no control with the
@@ -713,6 +715,20 @@
             if (!c || c.Title !== c1.obj.Title || c.Subtitle !== c1.obj.Subtitle) return "reads another confirm";
             if (!fTab(f, maskB)) return "reads the layer gone before the answer";
         });
+        // While the confirm is open the box takes no call outside it, as
+        // ShowDialog turns off the main window (Window.cs 344-355, Refuses
+        // in model/PageRoot.Profiles.cs). Rename Layer on the first layer's
+        // tab, sent past the page, opens no popup and leaves the confirm
+        // open. The confirm's own Cancel below is the call that passes.
+        M.invoke(now(), "ShiftLayer_Rename_Click", { mask: maskA });
+        await B.sleep(1000);
+        await boxReads("after Rename Layer sent while the confirm is open", function (f) {
+            var p = fPop(f);
+            if (p && p.IsOpen === true) return "reads the rename popup open";
+            if (!fDeref(f, f.get(pad.$id, "ConfirmDialog"))) return "reads the confirm closed";
+        });
+        var pk = popNow();
+        if (pk && pk.IsOpen === true) throw new Error("the page's model reads the rename popup open after Rename Layer sent while the confirm is open");
         var hdx = B.asks(["Cancel", "ActionButton_Click"]), tookX;
         try { tookX = await B.press(c1.cancel, "Escape", "the confirm's Cancel"); } finally { var gdx = hdx.stop(); }
         if (!tookX) throw new Error("Escape in the confirm was left to the browser");
@@ -750,7 +766,8 @@
         record(3090, "Delete Layer on a layer's tab, with Base shown, sends ShiftLayer_Delete_Click with the tab's mask: the box opens PadForge's confirm as the pad's ConfirmDialog, " +
             "titled " + text(c1.obj.Title) + " with a line that names the layer, read on a fresh connection, and the page shows it with the box's words over the page, which it turns off, " +
             "Cancel holding the keyboard. Escape there sends Cancel, and so does Enter while no button holds the keyboard: the confirm closes with the layer kept, read on a fresh connection, " +
-            "nothing left turned off and the keyboard back on the Base tab. The action sends ActionButton_Click: the layer's tab goes and Base stays shown, read on a fresh connection, " +
+            "nothing left turned off and the keyboard back on the Base tab. While the confirm is open, Rename Layer sent past the page opens no popup, read on a fresh connection. " +
+            "The action sends ActionButton_Click: the layer's tab goes and Base stays shown, read on a fresh connection, " +
             "and the tabs are drawn anew, so no control holds the keyboard");
         recordIn(CONFIRM, 19, "Cancel holds the keyboard as the confirm opens. Escape, and Enter while no button holds the keyboard, send Cancel on the pad's ConfirmDialog, " +
             "which closes it with nothing done, read on a fresh connection");
@@ -795,6 +812,12 @@
                 out.notes.push("clean-up: an open menu was closed");
             }
             if (pad && M.byId(pad.$id)) {
+                var c0 = confirmOpen();
+                if (c0) {
+                    M.invoke(c0, "Cancel");
+                    await B.waitFor(function () { return !now().ConfirmDialog; }, 5000, "the confirm's clean-up");
+                    out.notes.push("clean-up: an open confirm was canceled");
+                }
                 var p0 = popNow();
                 if (p0 && p0.IsOpen === true) {
                     M.invoke(now(), "RenameLayerCancel_Click");
@@ -806,12 +829,6 @@
                     M.invoke(M.byId(w0.$id), "Cancel");
                     await B.waitFor(function () { return !now().ShiftDialog; }, 8000, "the window's clean-up");
                     out.notes.push("clean-up: an open Shift Layer window was canceled");
-                }
-                var c0 = confirmOpen();
-                if (c0) {
-                    M.invoke(c0, "Cancel");
-                    await B.waitFor(function () { return !now().ConfirmDialog; }, 5000, "the confirm's clean-up");
-                    out.notes.push("clean-up: an open confirm was canceled");
                 }
                 var left = masks.filter(function (m) { return !!tabOf(m); });
                 if (left.length) {
