@@ -1,6 +1,8 @@
 # Access point side of the setup access point test. Run as root through
 # systemd-run from a copy that starts with common.sh, with the start time in
-# seconds since 1970 and one or more modes: psk-default, psk-pmf-off, open.
+# seconds since 1970 and one or more modes: psk-default, psk-pmf-off, open,
+# psk-utf8. psk-utf8 is psk-pmf-off with the name in $D/utf8-name and the
+# password in $D/psk-utf8, both UTF-8.
 # Each mode holds its own network for one phase, 90 seconds unless the
 # environment sets PHASE.
 L=$D/access-point.log
@@ -24,6 +26,10 @@ add_profile() {
       802-11-wireless.mode ap 802-11-wireless.band bg 802-11-wireless.channel 6 \
       wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$PSK" wifi-sec.proto rsn wifi-sec.pairwise ccmp wifi-sec.group ccmp \
       wifi-sec.pmf disable ipv4.method shared ipv6.method disabled ;;
+    psk-utf8) LC_ALL=C.UTF-8 nmcli connection add save no type wifi ifname wlan0 con-name ap-test autoconnect no \
+      ssid "$(cat $D/utf8-name)" 802-11-wireless.mode ap 802-11-wireless.band bg 802-11-wireless.channel 6 \
+      wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$(cat $D/psk-utf8)" wifi-sec.proto rsn wifi-sec.pairwise ccmp \
+      wifi-sec.group ccmp wifi-sec.pmf disable ipv4.method shared ipv6.method disabled ;;
     open) nmcli connection add save no type wifi ifname wlan0 con-name ap-test autoconnect no ssid nm-ap-open \
       802-11-wireless.mode ap 802-11-wireless.band bg 802-11-wireless.channel 6 \
       ipv4.method shared ipv6.method disabled ;;
