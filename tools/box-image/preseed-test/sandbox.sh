@@ -12,7 +12,7 @@
 # to a tmpfs, since rpi-preseed redacts the file it applied there.
 #
 # Every case has a host name, a Wi-Fi network and a locale. CASE picks the
-# rest. The first five are what Imager's wizard holds (imager_toml.py):
+# rest. All but board are what Imager's wizard holds (imager_toml.py):
 #
 #   rename    a user tester with a password, and SSH with a key (the default)
 #   same      the image's first user's own name, a password and SSH with a key
@@ -20,6 +20,9 @@
 #   wifionly  no user and SSH off
 #   taken     the user name padforge, the box's own system user, with a
 #             password and SSH with a key
+#   group     the user name users, a group the image holds with no user
+#             of that name, with a password and SSH with a key. The file
+#             is applied twice, as at two boots.
 #
 # board is the file the test boards' cards carry, as the script that
 # prepares the cards writes it: the first user's own name
@@ -40,7 +43,7 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 img=$(realpath -e "$1")
 case=${2:-rename}
 case $case in
-    rename|same|nossh|wifionly|taken|board) ;;
+    rename|same|nossh|wifionly|taken|group|board) ;;
     *)
         echo "sandbox.sh: no case $case"
         exit 2
@@ -80,6 +83,7 @@ old=$(awk -F: '$3==1000 {print $1}' "$r/etc/passwd")
 case $case in
     same|board) user=$old ;;
     taken) user=padforge ;;
+    group) user=users ;;
     *)
         user=tester
         ;;
@@ -88,6 +92,7 @@ wants=$r/etc/systemd/system/multi-user.target.wants
 echo "case $case"
 echo "rpi-preseed: $(chroot "$r" dpkg-query -W rpi-preseed | cut -f2)"
 echo "first user before: $old, applied stamp before: $(test -e "$r/var/lib/rpi-preseed/applied" && echo yes || echo no)"
+echo "$user before: in passwd $(awk -F: -v u="$user" '$1==u' "$r/etc/passwd" | wc -l), in group $(awk -F: -v u="$user" '$1==u' "$r/etc/group" | wc -l)"
 echo "before: ssh.service enabled $(test -L "$wants/ssh.service" && echo yes || echo no), sshswitch enabled $(test -L "$wants/padforge-embedded-sshswitch.service" && echo yes || echo no)"
 
 ssh-keygen -q -t ed25519 -N '' -C preseed-test -f "$t/key"
@@ -110,7 +115,7 @@ settings = {
 }
 if case != "wifionly":
     settings.update({"sshUserName": user, "sshUserPassword": password_hash})
-if case in ("rename", "same", "taken"):
+if case in ("rename", "same", "taken", "group"):
     settings.update({"sshEnabled": True, "sshPasswordAuth": False, "sshAuthorizedKeys": key})
 json.dump(settings, open(path, "w"))
 EOF
@@ -139,15 +144,27 @@ else
 fi
 echo "rpi-preseed.toml sections: $(grep '^\[' "$r/boot/firmware/rpi-preseed.toml" | tr '\n' ' ')"
 
-set +e
-unshare --pid --fork --mount-proc="$r/proc" chroot "$r" /usr/bin/rpi-preseed apply-base > "$t/apply.log" 2>&1
-rc=$?
-set -e
-echo "apply-base exit $rc"
 yn() { if "$@" > /dev/null 2>&1; then echo yes; else echo no; fi; }
 named() { awk -F: -v u="$1" '$1==u {f=1} END {exit !f}' "$2"; }
 member() { awk -F: -v u="$1" '{n=split($4, m, ","); for (i=1; i<=n; i++) if (m[i]==u) print $1}' "$2" | tr '\n' ' '; }
 s=$r/var/lib/rpi-preseed
+apply_once() {
+    set +e
+    unshare --pid --fork --mount-proc="$r/proc" chroot "$r" /usr/bin/rpi-preseed apply-base > "$t/apply.log" 2>&1
+    rc=$?
+    set -e
+    echo "apply-base exit $rc"
+}
+apply_once
+# A name that is a group with no user of that name gets past usermod -l and
+# fails at groupmod (_rename_user_live in src/apply/user.sh at 01a35de).
+# rpi-preseed keeps the file for the next boot, so the case applies it again.
+if [ "$case" = group ]; then
+    echo "after the first apply: applied stamp $(yn test -e "$s/applied"), failed stamp $(yn test -e "$s/apply-failed"), uid 1000 $(awk -F: '$3==1000 {print $1, $6}' "$r/etc/passwd"), gid 1000 $(awk -F: '$3==1000 {print $1}' "$r/etc/group")"
+    tr '\037' ' ' < "$s/report.keys.tab" 2>/dev/null | grep '^user' | sed 's/^/  | /'
+    grep -E 'usermod|groupmod|user:' "$t/apply.log" | sed 's/^/  | /'
+    apply_once
+fi
 echo "applied stamp: $(yn test -e "$s/applied"), failed stamp: $(yn test -e "$s/apply-failed")"
 # report_key separates the fields with the unit separator (src/lib/log.sh).
 echo "report:"; tr '\037' ' ' < "$s/report.keys.tab" 2>/dev/null | sed 's/^/  | /' || echo "  (none)"
