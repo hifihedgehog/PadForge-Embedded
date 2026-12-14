@@ -33,9 +33,10 @@
 #  6. Where network-manager is installed, installs the setup helper
 #     (setup_helper.py), which opens a Wi-Fi access point while the box has
 #     no network and joins the network a user picks on the page's setup
-#     view, with the redirect on the access point's port 80 (setup-redirect)
-#     and the file that has NetworkManager's dnsmasq answer every name with
-#     the access point's address.
+#     view, the redirect on port 80 (setup-redirect), which sends the access
+#     point's visitors to that view and others to the page at port 8080, and
+#     the file that has NetworkManager's dnsmasq answer every name with the
+#     access point's address.
 #  7. Installs padforge-embedded.service and enables it. On a running system
 #     it also starts it and the setup helper, unless --no-start or step 5
 #     needs a reboot first.
@@ -253,9 +254,13 @@ if [ "$live" = yes ]; then
         say "installed. Reboot to start the box"
     elif [ "$start" = yes ]; then
         # A restart takes a new helper. The helper it stops closes its access
-        # point and leaves the saved networks alone.
+        # point and leaves the saved networks alone. Another program that
+        # holds port 80 keeps the redirect from listening, and the page
+        # still answers at port 8080.
         if [ "$setup" = yes ]; then
-            systemctl restart padforge-embedded-setup-redirect.socket padforge-embedded-setup.service
+            systemctl restart padforge-embedded-setup.service
+            systemctl restart padforge-embedded-setup-redirect.socket ||
+                say "the redirect on port 80 did not start, so the page answers at port 8080 alone"
         fi
         systemctl start padforge-embedded.service
         say "installed and started"

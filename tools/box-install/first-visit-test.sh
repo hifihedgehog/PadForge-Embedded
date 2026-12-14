@@ -10,12 +10,18 @@
 # other machine reaches it while its code is unused. The setup helper's
 # address goes on that device and a stand-in helper reports the access
 # point up, so the setup routes answer as on a box in setup
-# (OnSetupNetwork in PageServer.cs). The installed box, its state file and
-# its port are left alone. The test prints statuses and yes or no, never
-# the code, and removes its folder at the end. Requests go through
-# Python's http.client, since the box image carries no curl.
+# (OnSetupNetwork in PageServer.cs). A second address on the device stands
+# in for a home network's. The payload's redirect on port 80
+# (setup-redirect) runs there under systemd-socket-activate, one copy for
+# each connection with the connection on standard input, as its socket unit
+# starts it, and the test follows its answers to the page. The page
+# answers at port 8080, the redirect's target, which the namespace leaves
+# free. The installed box, its state file and its ports are left alone.
+# The test prints statuses and yes or no, never the code, and removes its
+# folder at the end. Requests go through Python's http.client, since the
+# box image carries no curl.
 #
-# Usage: first-visit-test.sh PAYLOAD_DIR [PORT]
+# Usage: first-visit-test.sh PAYLOAD_DIR
 set -uo pipefail
 if [ -z "${FIRST_VISIT_NS:-}" ]; then
     FIRST_VISIT_NS=1 exec unshare -rn bash "$0" "$@"
@@ -26,14 +32,18 @@ if [ "$(ip -o link show | wc -l)" != 1 ]; then
 fi
 ip link set lo up || exit 2
 ip addr add 10.42.0.1/24 dev lo || exit 2
+ip addr add 10.42.0.2/24 dev lo || exit 2
 p=$(realpath -e "$1")
-port=${2:-8099}
+port=8080
 sdl=/usr/lib/padforge-embedded/libSDL3.so.0
 [ -e "$sdl" ] || { echo "no installed SDL at $sdl"; exit 2; }
-if ss -Hltn "sport = :$port" | grep -q .; then
-    echo "port $port is taken"
-    exit 2
-fi
+command -v systemd-socket-activate > /dev/null || { echo "no systemd-socket-activate"; exit 2; }
+for q in "$port" 80; do
+    if ss -Hltn "sport = :$q" | grep -q .; then
+        echo "port $q is taken"
+        exit 2
+    fi
+done
 t=$(mktemp -d /var/tmp/first-visit-test.XXXXXX)
 cp -r "$p/app" "$t/app"
 # The payload carries the program at mode 644 and install.sh sets 755.
@@ -41,6 +51,7 @@ chmod 0755 "$t/app/CoreCheck"
 state=$t/state/box.json
 pid=
 hpid=
+rpid=
 # The stand-in helper answers a join as setup_helper.py's serve answers
 # one it accepts, and any other request as it answers a state request
 # while its access point is up. It logs each request's op and nothing
@@ -95,6 +106,7 @@ stop() {
 cleanup() {
     stop
     [ -z "$hpid" ] || kill "$hpid" 2> /dev/null
+    [ -z "$rpid" ] || kill "$rpid" 2> /dev/null
     rm -rf --one-file-system "$t"
 }
 trap cleanup EXIT
@@ -144,14 +156,62 @@ EOF
 get() {
     python3 -I "$t/http.py" "$addr" "$port" "$1" "$2" "$t" "${3:-GET}" "${@:4}"
 }
+# get80 HOST PATH [METHOD]: the same request to port 80.
+get80() {
+    python3 -I "$t/http.py" "$addr" 80 "$1" "$2" "$t" "${3:-GET}"
+}
+# follow: a GET of the last answer's Location, as a browser sends it.
+follow() {
+    local fa fp fh fpath
+    read -r fa fp fh fpath < <(python3 -I -c 'import sys, urllib.parse as up; p = up.urlsplit(sys.argv[1]); print(p.hostname, p.port, p.netloc, p.path + ("?" + p.query if p.query else ""))' "$(header Location)")
+    python3 -I "$t/http.py" "$fa" "$fp" "$fh" "$fpath" "$t" GET
+}
+# raw HEX: sends the bytes HEX to port 80 of $addr, closes its side and
+# prints the status, with the headers and body as get leaves them.
+cat > "$t/raw.py" <<'EOF'
+import socket, sys
+addr, data, out = sys.argv[1:4]
+open(out + "/body", "wb").close()
+open(out + "/head", "w").close()
+try:
+    s = socket.create_connection((addr, 80), timeout=10)
+    s.sendall(bytes.fromhex(data))
+    s.shutdown(socket.SHUT_WR)
+    got = b""
+    while True:
+        d = s.recv(4096)
+        if not d:
+            break
+        got += d
+except OSError:
+    print("000")
+    sys.exit(0)
+head, _, body = got.partition(b"\r\n\r\n")
+lines = head.decode("latin-1").split("\r\n")
+open(out + "/head", "w").write("".join(l + "\n" for l in lines[1:]))
+open(out + "/body", "wb").write(body)
+print(lines[0].split(" ")[1] if len(lines[0].split(" ")) > 1 else "000")
+EOF
+raw() {
+    python3 -I "$t/raw.py" "$addr" "$1" "$t"
+}
+hexof() { printf '%s' "$1" | od -An -tx1 | tr -d ' \n'; }
 # The state file's code and CodeUsed, read here and never printed.
 code() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["Code"])' "$state"; }
 used() { python3 -c 'import json,sys; print("yes" if json.load(open(sys.argv[1])).get("CodeUsed") else "no")' "$state"; }
 has() { grep -qF -- "$1" "$2" && echo yes || echo no; }
 header() { grep -i "^$1:" "$t/head" | tr -d '\r' | cut -d' ' -f2-; }
+# to URL: whether the last answer's Location is URL.
+to() { [ "$(header Location)" = "$1" ] && echo yes || echo no; }
 
 addr=127.0.0.1
 start || exit 1
+: > "$t/redirect.err"
+systemd-socket-activate -l 0.0.0.0:80 -a --inetd /bin/sh -c 'exec python3 -I "$0" 2>> "$1"' \
+    "$p/setup-redirect" "$t/redirect.err" > "$t/activate.log" 2>&1 &
+rpid=$!
+for _ in $(seq 1 50); do ss -Hltn 'sport = :80' | grep -q . && break; sleep 0.1; done
+ss -Hltn 'sport = :80' | grep -q . || { echo "the redirect did not listen"; cat "$t/activate.log"; exit 1; }
 me=$(hostname)
 local_host="127.0.0.1:$port"
 echo "state file made: $([ -s "$state" ] && echo yes || echo no), mode $(stat -c %a "$state"), code used: $(used)"
@@ -223,6 +283,59 @@ echo "HEAD /first-visit: $s"
 wrong=$(python3 -c 'import sys; c=sys.argv[1]; print("%06d" % ((int(c) + 1) % 1000000))' "$c")
 s=$(get "$local_host" "/?code=$wrong")
 echo "/ with a wrong code: $s, the view $(has '<title>Access Code</title>' "$t/body"), code used: $(used)"
+
+# The redirect on port 80, while the code is unused.
+s=$(get80 "$me.local" /)
+echo "port 80 on 127.0.0.1, /: $s, to http://127.0.0.1:$port/ $(to "http://127.0.0.1:$port/"), cache $(header Cache-Control)"
+s=$(follow)
+echo "  followed: $s, the first-visit view $(has '<title>Access Code</title>' "$t/body")"
+s=$(get80 "$me.local" "/?code=$c")
+echo "  /?code= and the code: $s, the code kept in the Location $(to "http://127.0.0.1:$port/?code=$c"), not followed"
+addr=10.42.0.2
+s=$(get80 "$me.local" "/?a=1&b=%2F")
+echo "port 80 on the second address, /?a=1&b=%2F: $s, to the same path and query there $(to "http://10.42.0.2:$port/?a=1&b=%2F")"
+s=$(follow)
+echo "  followed: $s, the first-visit view $(has '<title>Access Code</title>' "$t/body")"
+addr=10.42.0.1
+printf '%s' '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Setup</title></head><body><a href="http://10.42.0.1:8080/setup">http://10.42.0.1:8080/setup</a></body></html>' > "$t/setup-body"
+n=0
+for path in / /generate_204 /hotspot-detect.html "/?code=$c" /setup; do
+    s=$(get80 connectivitycheck.gstatic.com "$path")
+    if [ "$s" = 302 ] && [ "$(to http://10.42.0.1:8080/setup)" = yes ] && cmp -s "$t/body" "$t/setup-body"; then
+        n=$((n + 1))
+    fi
+done
+echo "port 80 on the access point's address: $n of 5 paths answer 302 with the setup view's Location and the body the redirect gave before"
+s=$(get80 connectivitycheck.gstatic.com /generate_204 HEAD)
+echo "  HEAD: $s, to the setup view $(to http://10.42.0.1:8080/setup)"
+s=$(follow)
+echo "  followed: $s, the setup view $(has '<title>Set Up Wi-Fi</title>' "$t/body")"
+addr=127.0.0.1
+root="http://127.0.0.1:$port/"
+s=$(get80 evil.example /)
+echo "port 80 with Host evil.example: $s, to 127.0.0.1 $(to "$root")"
+s=$(get80 "$me.local" //evil.example/x)
+echo "  //evil.example/x: $s, to that path on 127.0.0.1 $(to "http://127.0.0.1:$port//evil.example/x"), host of the Location $(python3 -I -c 'import sys, urllib.parse as up; print(up.urlsplit(sys.argv[1]).hostname)' "$(header Location)")"
+s=$(get80 "$me.local" http://evil.example/)
+echo "  an absolute target: $s, to the root $(to "$root")"
+s=$(get80 "$me.local" '/"<x>')
+echo "  a target with a quote and angle brackets: $s, to the root $(to "$root")"
+s=$(get80 "$me.local" "/$(printf 'a%.0s' $(seq 1 2100))")
+echo "  a target of 2,101 characters: $s, to the root $(to "$root")"
+s=$(get80 "$me.local" / HEAD)
+echo "  HEAD /: $s, to the root $(to "$root")"
+s=$(get80 "$me.local" / POST)
+echo "  POST /: $s, to the root $(to "$root")"
+s=$(raw "$(hexof 'GET /')c3a9$(hexof ' HTTP/1.1')0d0a0d0a")
+echo "  a target with a byte outside ASCII: $s, to the root $(to "$root")"
+s=$(raw "$(hexof 'GET /a b HTTP/1.1')0d0a0d0a")
+echo "  a request line of four parts: $s, to the root $(to "$root")"
+s=$(raw "$(hexof 'GET /ok HTTP/1.1')")
+echo "  a request line with no line end: $s, to /ok $(to "http://127.0.0.1:$port/ok")"
+s=$(raw "")
+echo "  no request at all: $s, to the root $(to "$root")"
+echo "the redirect's error output: $(wc -l < "$t/redirect.err") lines"
+
 echo "code used before its first use: $(used)"
 
 s=$(get "$local_host" "/?code=$c" GET save "$t/jar")
@@ -235,9 +348,17 @@ s=$(get "evil.example:$port" /)
 echo "/ after, Host evil.example: $s"
 s=$(get "$local_host" / GET send "$t/jar")
 echo "/ after, with the cookie: $s, the view $(has '<title>Access Code</title>' "$t/body")"
+s=$(get80 "$me.local" "/?code=$c")
+echo "port 80 after, /?code= and the code: $s, the code kept $(to "http://127.0.0.1:$port/?code=$c")"
+s=$(follow)
+echo "  followed: $s, the page $(has '<title>PadForge</title>' "$t/body"), the view $(has '<title>Access Code</title>' "$t/body")"
+s=$(get80 "$me.local" /)
+echo "port 80 after, /: $s, to the root $(to "http://127.0.0.1:$port/")"
+s=$(follow)
+echo "  followed, no cookie: $s, the view $(has '<title>Access Code</title>' "$t/body"), code in it $(has "$c" "$t/body")"
 
 stop
 start || exit 1
 s=$(get "$local_host" /)
 echo "after a restart, / with no cookie: $s, the view $(has '<title>Access Code</title>' "$t/body"), code used: $(used)"
-echo "log lines naming the code: $(grep -cF -- "$c" "$t/serve.log")"
+echo "log lines naming the code: $(grep -cF -- "$c" "$t/serve.log"), the redirect's error output: $(wc -l < "$t/redirect.err") lines"

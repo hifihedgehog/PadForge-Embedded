@@ -1,5 +1,5 @@
 [Unit]
-Description=PadForge Embedded setup redirect, one connection
+Description=PadForge Embedded redirect on port 80, one connection
 # systemd.socket(5) recommends this for instances started with Accept=yes.
 CollectMode=inactive-or-failed
 
