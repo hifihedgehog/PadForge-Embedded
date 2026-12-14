@@ -509,10 +509,13 @@
     // While a menu, or a popup that does not stay open, is up, it holds
     // the mouse (MenuBase.cs 151-181, Popup.cs 1102-1132): a press of the
     // left or right button outside holder closes it with close() and goes
-    // no further, and the wheel scrolls nothing outside holder. Returns
-    // what lets the mouse go.
+    // no further, and the wheel scrolls nothing outside holder. It also
+    // closes as the page's window loses the focus, as both close when the
+    // app is deactivated (Popup.cs 1752-1758 and 1790-1801, ContextMenu.cs
+    // 505-508). Returns what lets the mouse go.
     function holdMouse(holder, close) {
         var ms = new Source();
+        ms.listen(global, "blur", function () { close(); });
         ms.listen(global, "pointerdown", function (e) {
             if (holder.contains(e.target)) return;
             e.stopPropagation();

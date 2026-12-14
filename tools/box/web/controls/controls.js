@@ -1657,12 +1657,18 @@
             el.style.top = top + "px";
             function away(e) { if (!el.contains(e.target) && !target.contains(e.target)) UI.Flyout.hide(el); }
             function key(e) { if (e.key === "Escape") { UI.Flyout.hide(el); target.focus(); } }
+            // The flyout's popup does not stay open (Flyout.xaml 29), so it
+            // closes as the app is deactivated (Popup.cs 1752-1758 and
+            // 1790-1801): here, as the page's window loses the focus.
+            function gone() { UI.Flyout.hide(el); }
             el._boxOff = function () {
                 document.removeEventListener("mousedown", away, true);
                 document.removeEventListener("keydown", key, true);
+                window.removeEventListener("blur", gone);
             };
             document.addEventListener("mousedown", away, true);
             document.addEventListener("keydown", key, true);
+            window.addEventListener("blur", gone);
             fire(el, "open");
         },
         hide: function (el) {
