@@ -2177,10 +2177,7 @@
       },
       {
         "first": 3291,
-        "last": 3297
-      },
-      {
-        "text": "        // 3298-3301 read Extras' Shift Layer Flyout switch. The box shows no\n        // flyout: PadForge draws it on the PC's screen,\n        // and the page leaves out what cannot apply on a box.\n        // The window opens as PadForge\n        // opens it with the flyout off, and its save keeps each layer's\n        // flyout choice (ShiftActivatorDialog.xaml.cs 214-222).\n        private static bool LayerFlyoutIsOn() => false;"
+        "last": 3301
       },
       {
         "first": 3320,
