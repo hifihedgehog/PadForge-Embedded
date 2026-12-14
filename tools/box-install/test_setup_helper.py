@@ -143,11 +143,51 @@ class Scans(unittest.TestCase):
     def test_valid_password(self):
         self.assertTrue(sh.valid_password("none", ""))
         self.assertFalse(sh.valid_password("none", "x"))
+        self.assertTrue(sh.valid_password("owe", ""))
         self.assertTrue(sh.valid_password("wpa-psk", "12345678"))
         self.assertFalse(sh.valid_password("wpa-psk", "1234567"))
+        self.assertTrue(sh.valid_password("wpa-psk", "x" * 63))
         self.assertFalse(sh.valid_password("wpa-psk", "x" * 64))
-        self.assertFalse(sh.valid_password("wpa-psk", "1234567" + chr(0xE9)))
+        self.assertTrue(sh.valid_password("wpa-psk", "0123456789abcdefABCDEF" * 2 + "01234567890123456789"))
+        self.assertFalse(sh.valid_password("wpa-psk", "0123456789abcdefABCDEF" * 2 + "0123456789012345678g"))
+        # Bytes, not characters: 7 characters and 8 bytes.
+        self.assertTrue(sh.valid_password("wpa-psk", "123456" + chr(0xE9)))
+        self.assertFalse(sh.valid_password("wpa-psk", chr(0xE9) * 32))
+        self.assertTrue(sh.valid_password("sae", chr(0xE9) * 32))
+        self.assertTrue(sh.valid_password("sae", "x"))
+        self.assertTrue(sh.valid_password("sae", "x" * 200))
+        self.assertFalse(sh.valid_password("sae", ""))
+        self.assertFalse(sh.valid_password("wpa-psk", "1234" + chr(9) + "5678"))
+        self.assertFalse(sh.valid_password("sae", "abc" + chr(127)))
         self.assertFalse(sh.valid_password(None, "12345678"))
+
+    def test_display_name(self):
+        self.assertEqual(sh.display_name(b"Home"), "Home")
+        phone = "Bob" + chr(0x2019) + "s iPhone"
+        self.assertEqual(sh.display_name(phone.encode("utf-8")), phone)
+        # Not UTF-8, so read as ISO-8859-1, as nmcli does in C.UTF-8.
+        self.assertEqual(sh.display_name(b"Caf\xe9"), "Caf" + chr(0xE9))
+        self.assertEqual(sh.display_name(b"a\tb"), "a?b")
+        self.assertEqual(sh.shown("a" + chr(9) + "b" + chr(127)), "a?b?")
+
+    def test_run_gives_nmcli_c_utf8(self):
+        seen = {}
+
+        class Done:
+            returncode = 0
+            stdout = b"ok"
+
+        def fake_run(args, **kw):
+            seen.update(kw["env"])
+            return Done()
+
+        real = sh.subprocess.run
+        sh.subprocess.run = fake_run
+        try:
+            self.assertEqual(sh.run(["nmcli"]), (0, "ok"))
+        finally:
+            sh.subprocess.run = real
+        self.assertEqual(seen["LC_ALL"], "C.UTF-8")
 
 
 class Keyfiles(unittest.TestCase):
@@ -347,6 +387,20 @@ class States(unittest.TestCase):
         self.assertEqual(self.h.state, "connected")
         self.assertIn(("up", "home"), self.nm.calls)
 
+    def test_retry_joins_a_saved_network_whose_name_is_not_utf8(self):
+        raw = b"Caf\xe9"
+        self.nm.scan_list = sh.parse_scan("%s:60:WPA2:Infra" % raw.hex().upper(), b"box-setup-0001")
+        # nmcli in C.UTF-8 shows these bytes as ISO-8859-1.
+        self.nm.saved = [("cafe", "Caf" + chr(0xE9))]
+        self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
+        self.clock.t += 181
+        self.h.step()
+        self.assertEqual(self.h.state, "connected")
+        self.assertIn(("up", "cafe"), self.nm.calls)
+
     def test_a_client_holds_off_the_retry(self):
         self.nm.scan_list = [net("Home")]
         self.nm.saved = [("home", "Home")]
@@ -401,6 +455,20 @@ class States(unittest.TestCase):
         self.assertIn(("delete", "old"), self.nm.calls)
         self.assertNotIn(("delete", "other"), self.nm.calls)
         self.assertIsNone(self.h.answer({"op": "state"})["error"])
+
+    def test_join_replaces_an_old_profile_whose_name_has_a_tab(self):
+        raw = b"a\tb"
+        self.nm.scan_list = sh.parse_scan("%s:60:WPA2:Infra" % raw.hex().upper(), b"box-setup-0001")
+        self.nm.saved = [("old", "a" + chr(9) + "b")]
+        self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        nid = self.h.networks[0]["id"]
+        self.assertEqual(self.h.networks[0]["ssid"], "a?b")
+        self.assertTrue(self.h.answer({"op": "join", "id": nid, "password": "12345678"})["accepted"])
+        self.h.step()
+        self.assertEqual(self.h.state, "connected")
+        self.assertIn(("delete", "old"), self.nm.calls)
 
     def test_join_failure_reopens_with_the_error(self):
         self.nm.scan_list = [net("Home")]

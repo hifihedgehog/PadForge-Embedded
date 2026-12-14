@@ -60,8 +60,12 @@ def log(msg):
 # Commands
 
 def run(args, timeout=90):
-    """Runs a command without a shell. Returns its exit code and stdout."""
-    env = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"}
+    """Runs a command without a shell. Returns its exit code and stdout.
+    In the C locale nmcli writes each character outside ASCII as '?', in a
+    network's name and in a password alike, and in C.UTF-8 it writes them
+    as they are. Debian's
+    libc-bin carries C.UTF-8."""
+    env = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C.UTF-8"}
     try:
         p = subprocess.run(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                            stderr=subprocess.DEVNULL, env=env, timeout=timeout)
@@ -124,9 +128,22 @@ def ssid_bytes_value(raw):
 
 
 def display_name(raw):
-    """A network name for the page and for a profile's id: UTF-8, with any
-    control character shown as '?'."""
-    text = raw.decode("utf-8", "replace")
+    """A network name for the page and for a profile's id, as nmcli shows it
+    in C.UTF-8: the bytes read as UTF-8 when they are UTF-8 and as
+    ISO-8859-1 when they are not (nm_utils_ssid_to_utf8 and the encodings
+    it tries, src/libnm-core-impl/nm-utils.c 391-402, 435-460 and 574-620 at
+    eaa5d5d), with any control character shown as '?'."""
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        text = raw.decode("iso-8859-1")
+    return shown(text)
+
+
+def shown(text):
+    """Text with any control character shown as '?'. A saved network's name
+    from nmcli goes through this before it is compared with a scanned
+    network's display_name."""
     return "".join("?" if ord(c) < 32 or ord(c) == 127 else c for c in text)
 
 
@@ -233,14 +250,26 @@ def parse_scan(text, own_raw):
     return sorted(best.values(), key=lambda n: (-n["signal"], n["ssid"]))
 
 
+HEX_DIGITS = frozenset("0123456789abcdefABCDEF")
+
+
 def valid_password(key_mgmt, password):
+    """rpi-preseed's rule for a network's password (src/lib/validate.sh
+    210-264 at 01a35de): none for an open network, and for a secured one a
+    64-digit hex key, or else 8 to 63 bytes of UTF-8 for WPA2 and any
+    non-empty password for WPA3. NetworkManager takes a WPA2 password by the
+    same lengths (nm_utils_wpa_psk_valid, src/libnm-core-impl/nm-utils.c
+    1238-1260 at eaa5d5d). The helper also refuses a control character."""
     if key_mgmt in ("none", "owe"):
         return password == ""
-    if key_mgmt in ("wpa-psk", "sae"):
-        if not 8 <= len(password) <= 63:
-            return False
-        return all(32 <= ord(c) <= 126 for c in password)
-    return False
+    if key_mgmt not in ("wpa-psk", "sae"):
+        return False
+    if any(ord(c) < 32 or ord(c) == 127 for c in password):
+        return False
+    if len(password) == 64 and all(c in HEX_DIGITS for c in password):
+        return True
+    n = len(password.encode("utf-8"))
+    return 8 <= n <= 63 if key_mgmt == "wpa-psk" else n > 0
 
 
 # Settings
@@ -338,15 +367,6 @@ class Nm:
             return None
         line = out[:-1] if out.endswith("\n") else out
         return split_terse(line)[0] if line else ""
-
-    def uuids_named(self, conn_id):
-        code, out = self.run(["nmcli", "-t", "-f", "NAME,UUID", "connection", "show"])
-        found = []
-        for line in out.splitlines():
-            f = split_terse(line)
-            if len(f) >= 2 and f[0] == conn_id:
-                found.append(f[1])
-        return found
 
     def saved_wifi(self, skip):
         """The saved networks' UUIDs and names, as nmcli shows the names."""
@@ -508,7 +528,7 @@ class Helper:
         self.networks_from(self.nm.scan(self.name_raw))
         visible = {n["ssid"] for n in self.networks}
         for conn_uuid, ssid in self.nm.saved_wifi(skip={self.hotspot_uuid}):
-            if ssid in visible and self.nm.up(conn_uuid, 30):
+            if shown(ssid) in visible and self.nm.up(conn_uuid, 30):
                 log("a saved network joined")
                 self._set("connected")
                 return
@@ -585,7 +605,7 @@ class Helper:
             self.join_request = None
         if error is None:
             for old_uuid, ssid in self.nm.saved_wifi(skip={self.hotspot_uuid, conn_uuid}):
-                if ssid == display_name(raw):
+                if shown(ssid) == display_name(raw):
                     self.nm.delete(old_uuid)
             with self.lock:
                 self.error = None
