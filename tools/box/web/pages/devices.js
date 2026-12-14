@@ -33,10 +33,9 @@
 // Page Up and Page Down in a list, and the card's line that names the
 // plugin that added a device (1082-1087), since the box runs no plugins.
 // Since no PC program runs on a box, the card also leaves
-// out its three lines that speak of a program running on the PC
-// (1094-1109), and the game mod's line and
-// Clear Mod Effects (1125-1131). notices() names them with their parity
-// rows.
+// out its two warnings of a program running on the PC (1098-1109), and
+// the game mod's line and Clear Mod Effects
+// (1125-1131). notices() names them.
 (function () {
     "use strict";
 
@@ -1487,19 +1486,18 @@
 
     // What PadForge says about the device (1078-1131), each line while it
     // has words: the board's small text, wrapping, secondary, 8 under what
-    // stands before it (DeviceNotice, 104-108). The row's lines, then the
+    // stands before it (DeviceNotice, 104-108), or the same in the
+    // text-safe ember (DeviceWarning, 109-111). The row's lines, then the
     // view model's three status lines, which a screen reader hears as they
-    // change (Common/LiveText.cs).
+    // change (Common/LiveText.cs). The Razer board's line that asks for
+    // Razer Synapse (1094-1097) stays, as the page
+    // keeps analog keyboards on a box.
     // Left out, since
-    // each speaks of a program running on the Windows PC, and with them
-    // DeviceWarning (109-111), the text-safe ember only they wear: the
-    // Razer board's line that asks for Razer Synapse (1094-1097, parity
-    // list Read Analog Keyboards, whose note says a box cannot run
-    // Synapse), the handheld maker's tool that still reacts to its buttons
-    // (1098-1102, Handheld PC hidden buttons), and Flydigi's
-    // software on the interface the pad is read through (1103-1109, parity
-    // list Flydigi Enhanced Protocol, whose note names that software on
-    // Windows).
+    // each warns of a program running on the Windows PC: the handheld
+    // maker's tool that still reacts to its buttons (1098-1102, parity
+    // list Handheld PC hidden buttons), and Flydigi's software on the
+    // interface the pad is read through (1103-1109, Flydigi
+    // Enhanced Protocol, whose note names that software on Windows).
     // Left out too, since
     // both need a game on the PC: the game mod's line (1125-1126) and Clear
     // Mod Effects (1127-1131), which shows with it.
@@ -1507,6 +1505,7 @@
         { on: "row", text: "BlissBoxLine" },                                         // 1080-1081
         { on: "row", text: "KeyboardScreenLine" },                                   // 1089-1090
         { on: "row", text: "FalconLine" },                                           // 1092-1093
+        { on: "row", text: "AnalogKeyboardLine", warning: true },                    // 1096-1097
         { on: "vm", text: "HeadTrackerStatus", polite: true },                       // 1116-1117
         { on: "vm", text: "GameTelemetryStatus", polite: true },                     // 1118-1119
         { on: "vm", text: "TwitchChatStatus", polite: true }                         // 1120-1121
@@ -1515,7 +1514,7 @@
     function notices(m, body) {
         var c = m.ident;
         c.notices = NOTICES.map(function (n) {
-            var el = S.h("div", "dv-small dv-notice");
+            var el = S.h("div", "dv-small dv-notice" + (n.warning ? " warning" : ""));
             if (n.polite) el.setAttribute("aria-live", "polite");
             el.hidden = true;
             body.appendChild(el);

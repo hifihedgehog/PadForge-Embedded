@@ -692,10 +692,10 @@
 .dv-typeline-id > .ui-button { grid-row: 1; min-height: 30px; margin-left: 10px; padding: 0 11px; border-radius: 8px; font-size: 13px; }
 .dv-typeline-id > .dv-rumble { grid-column: 2; }
 .dv-typeline-id > .dv-hide, .dv-typeline-id > .dv-show { grid-column: 3; }
-/* DeviceNotice (104-108): the small text, wrapping, secondary, 8 under
-   what stands before it. DeviceWarning (109-111) is left out with the
-   lines that wore it (devices.js notices()). */
+/* DeviceNotice and DeviceWarning (104-111): the small text, wrapping,
+   secondary, 8 under what stands before it, or the text-safe ember. */
 .dv-notice { margin-top: 8px; color: var(--TextFillColorSecondaryBrush); overflow-wrap: break-word; }
+.dv-notice.warning { color: var(--EmberTextBrush); }
 
 /* DeviceTiles (1137): two columns of one width, filled in order by the
    tiles that show, 12 under what stands before them and 5 past the body
