@@ -126,10 +126,12 @@ wrong = secrets.token_hex(10)
 body = json.dumps({"id": mine[0]["id"], "password": wrong}).encode("utf-8")
 st_, data = http_ok("10.42.0.1", "/setup/join", "POST", body, {"Content-Type": "application/json", "X-PadForge-Setup": "1"})
 r = json.loads(data) if st_ == 200 else {}
-host = socket.gethostname().split(".")[0]
-say("wrong password: the join answers %s, accepted %s, code equals box.json's %s, address is this board's name with the code %s" % (
-    st_, r.get("accepted"), "yes" if code and r.get("code") == code else "no",
-    "yes" if code and r.get("address") == "http://%s.local:8080/?code=%s" % (host, code) else "no"))
+page = "http://%s.local:8080/" % socket.gethostname().split(".")[0]
+addr = r.get("address")
+say("wrong password: the join answers %s, accepted %s, carries a code %s%s, address %s" % (
+    st_, r.get("accepted"), "yes" if "code" in r else "no",
+    (", equal to box.json's " + ("yes" if code and r.get("code") == code else "no")) if "code" in r else "",
+    "with the code" if code and addr == page + "?code=" + code else ("without a code" if addr == page else "other")))
 t0, last = time.monotonic(), None
 while time.monotonic() - t0 < 150:
     time.sleep(2)

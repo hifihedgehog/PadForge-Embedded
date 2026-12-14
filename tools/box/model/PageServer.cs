@@ -268,6 +268,7 @@ public sealed class PageServer
     public const string SetupHeader = "X-PadForge-Setup";
 
     const int MaxJoinBody = 4096;
+    const int JoinBodyMs = 10000;
     const int HelperTimeoutMs = 3000;
     const int MaxHelperAnswer = 256 * 1024;
 
@@ -413,12 +414,17 @@ public sealed class PageServer
             return;
         }
         var body = new byte[length];
-        int read = 0;
-        while (read < body.Length)
+        int read = await ReadBody(req.InputStream, body, JoinBodyMs);
+        if (read < 0)
         {
-            int n = await req.InputStream.ReadAsync(body.AsMemory(read), _stop.Token);
-            if (n == 0) break;
-            read += n;
+            _log("setup: a join's body did not come within its time, and its connection was closed");
+            // The listener writes the status line as it aborts
+            // (HttpResponseStream.Managed.cs 56-90 and
+            // HttpListenerResponse.Managed.cs 162-235 at 9596acb), and it
+            // would say 200.
+            res.StatusCode = 408;
+            res.Abort();
+            return;
         }
         string id = null, password = null;
         try
@@ -467,6 +473,33 @@ public sealed class PageServer
         }
         _log("setup: the helper took a join, and its answer left out the access code, which has opened the page");
         await Text(res, 200, "application/json", JsonSerializer.Serialize(new { accepted = true, address = page }));
+    }
+
+    /// <summary>Reads a request's body into <paramref name="body"/> and
+    /// returns its length, or -1 when it has not all come within
+    /// <paramref name="ms"/>. The listener's timer covers a request's headers
+    /// alone (HttpConnection.cs 182-201 in dotnet/runtime at 9596acb), and
+    /// its request stream does not override ReadAsync, so a token cannot
+    /// stop a read that waits: the caller aborts the response instead, which
+    /// closes the connection (HttpConnection.cs 504-545) and ends the
+    /// read.</summary>
+    async Task<int> ReadBody(Stream stream, byte[] body, int ms)
+    {
+        int read = 0;
+        var deadline = Task.Delay(ms, _stop.Token);
+        while (read < body.Length)
+        {
+            var next = stream.ReadAsync(body, read, body.Length - read);
+            if (await Task.WhenAny(next, deadline) != next)
+            {
+                _ = next.ContinueWith(r => _ = r.Exception, TaskContinuationOptions.OnlyOnFaulted);
+                return -1;
+            }
+            int n = await next;
+            if (n == 0) break;
+            read += n;
+        }
+        return read;
     }
 
     const string Unauthorized = """
