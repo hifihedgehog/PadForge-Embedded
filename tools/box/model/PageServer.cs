@@ -141,6 +141,7 @@ public sealed class PageServer
             }
             if (!Admitted(req, res))
             {
+                if (await FirstVisit(req, res, path)) return;
                 Failed();
                 await Text(res, 401, "text/html", Unauthorized);
                 return;
@@ -506,13 +507,97 @@ public sealed class PageServer
         return read;
     }
 
+    // PadForge's refusal on its plain address, in its words for this page
+    // (RefusePlain, WebControllerServer.cs 925-958).
     const string Unauthorized = """
-        <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>PadForge</title>
+        <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>PadForge Embedded</title>
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <link rel="icon" href="data:,"></head>
         <body style="background:#0a0e15;color:#eef2f7;font-family:system-ui,sans-serif;padding:40px">
-        <p>This page needs its access code. Open the address PadForge prints, which ends in ?code=.</p></body></html>
+        <p>This page opens only with its access code. Use the full address, code included.</p></body></html>
         """;
+
+    const string WrongHost = """
+        <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>PadForge Embedded</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <link rel="icon" href="data:,"></head>
+        <body style="background:#0a0e15;color:#eef2f7;font-family:system-ui,sans-serif;padding:40px">
+        <p>Open this page by the box's address or by its name ending in .local.</p></body></html>
+        """;
+
+    // The first visit
+
+    /// <summary>The first visit,
+    /// for a box set up through Raspberry Pi Imager or by a
+    /// cable, which never opens the setup network. Until the code has
+    /// opened the page once (CodeUsed), a GET of / without the code answers
+    /// with the first-visit view, and a GET of /first-visit with the code
+    /// and the address that carries it, as the setup view's join answers.
+    /// Serving them leaves the window open. Only the code's own use closes
+    /// it (Admitted), as Home Assistant's onboarding closes when its owner
+    /// exists (UserOnboardingView in homeassistant/components/onboarding/
+    /// views.py at 21a8468) and Jellyfin's setup policy when its wizard
+    /// is completed (FirstTimeSetupHandler.cs at 645b813), so a reload, a
+    /// prefetch or a link checker cannot use up the hand-over. Neither
+    /// answer counts as a failed try. Both answer only a request whose
+    /// Host names the box (<see cref="NamesThisBox"/>), and any other
+    /// gets <see cref="WrongHost"/>.</summary>
+    async Task<bool> FirstVisit(HttpListenerRequest req, HttpListenerResponse res, string path)
+    {
+        if (path is not ("/" or "/first-visit") || req.HttpMethod != "GET") return false;
+        string view = Path.Combine(_o.Web, "first-visit.html");
+        bool open;
+        lock (_saved) open = !_saved.CodeUsed;
+        if (!open || !File.Exists(view)) return false;
+        if (!NamesThisBox(req.UserHostName))
+        {
+            await Text(res, 403, "text/html", WrongHost);
+            return true;
+        }
+        if (path == "/")
+        {
+            await Text(res, 200, "text/html", await File.ReadAllTextAsync(view));
+            return true;
+        }
+        string code = _saved.Code;
+        string page = $"http://{Environment.MachineName}.local:{_o.Port}/";
+        res.Headers["X-Content-Type-Options"] = "nosniff";
+        await Text(res, 200, "application/json",
+            JsonSerializer.Serialize(new { code, address = page + "?code=" + code }));
+        return true;
+    }
+
+    /// <summary>True when a request's Host header, its port left out, is
+    /// an IPv4 address in four parts, a bracketed IPv6 address, the box's
+    /// own name, or a name under .local. The listener answers any Host for
+    /// a prefix of "*" (SearchListener, HttpEndPointListener.cs 175-229 in
+    /// dotnet/runtime at 9596acb), so without this check a page whose own
+    /// name a DNS answer points at the box could read the code. Its
+    /// browser sends that name, which is none of these: a public DNS
+    /// answer cannot give a .local name, which the browser asks for over
+    /// multicast DNS on the home network. Syncthing checks the Host of a
+    /// GUI with no password in the same way (localhostMiddleware and
+    /// addressIsLocalhost in lib/api/api.go at f685b98).</summary>
+    static bool NamesThisBox(string host)
+    {
+        if (string.IsNullOrEmpty(host)) return false;
+        string name;
+        if (host.StartsWith('['))
+        {
+            int end = host.IndexOf(']');
+            if (end < 0) return false;
+            return IPAddress.TryParse(host[1..end], out var v6)
+                && v6.AddressFamily == AddressFamily.InterNetworkV6;
+        }
+        int colon = host.IndexOf(':');
+        name = colon >= 0 ? host[..colon] : host;
+        if (name.EndsWith('.')) name = name[..^1];
+        string[] parts = name.Split('.');
+        if (parts.Length == 4 && parts.All(p => p.Length is > 0 and <= 3 && p.All(char.IsAsciiDigit)))
+            return IPAddress.TryParse(name, out _);
+        return name.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase)
+            || (name.Length > 6 && name.EndsWith(".local", StringComparison.OrdinalIgnoreCase));
+    }
 
     bool Admitted(HttpListenerRequest req, HttpListenerResponse res)
     {
