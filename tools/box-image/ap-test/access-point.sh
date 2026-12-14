@@ -1,10 +1,11 @@
 # Access point side of the setup access point test. Run as root through
 # systemd-run from a copy that starts with common.sh, with the start time in
 # seconds since 1970 and one or more modes: psk-default, psk-pmf-off, open.
-# Each mode holds its own network for one 90-second phase.
+# Each mode holds its own network for one phase, 90 seconds unless the
+# environment sets PHASE.
 L=$D/access-point.log
 START=$1; shift
-PHASE=90
+PHASE=${PHASE:-90}
 PSK=$(cat $D/psk)
 U=$(nmcli -g UUID,TYPE,DEVICE connection show --active | grep ':802-11-wireless:wlan0$' | cut -d: -f1)
 echo "$U" > $D/home-uuid; sync
