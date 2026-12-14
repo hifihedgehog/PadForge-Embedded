@@ -7,9 +7,11 @@
 #  (padforge-embedded-firstboot.d), and the first user's sudoers rule gets
 #  the mode visudo requires and the file a rename rewrites. sshd stays off
 #  until Raspberry Pi Imager's SSH setting turns it on, as on Raspberry Pi
-#  OS.
+#  OS. The root partition and file system grow to fill the card at the
+#  first boot, as on Raspberry Pi OS (padforge-embedded-resize in the
+#  initramfs and the unit of that name).
 # X-Env-Layer-Version: 1.0.0
-# X-Env-Layer-Requires: rpi-preseed,network-manager,device-user-admin,openssh-server
+# X-Env-Layer-Requires: rpi-preseed,network-manager,device-user-admin,openssh-server,rpi-linux-base
 #
 # X-Env-VarPrefix: box
 #
@@ -22,6 +24,10 @@
 # METAEND
 ---
 mmdebstrap:
+  packages:
+    # The initramfs grows the root partition with parted. The image has it
+    # now only because raspi-config depends on it.
+    - parted
   customize-hooks:
     # rpi-image-gen's mkuser (bin/mkuser, line 79) writes the first user's
     # rule to 010_rpi-nopasswd with the default umask, 0644, and visudo -c
@@ -42,6 +48,8 @@ mmdebstrap:
     - chmod 0644 $1/usr/lib/systemd/system/rpi-preseed.service.d/padforge-embedded.conf
     - chmod 0644 $1/usr/lib/systemd/system/padforge-embedded-sshswitch.service
     - chmod 0755 $1/usr/lib/padforge-embedded-firstboot/sshswitch
+    - chmod 0644 $1/usr/lib/systemd/system/padforge-embedded-resize.service
+    - $BDEBSTRAP_HOOKS/enable-units "$1" padforge-embedded-resize
     # rpi-image-gen's openssh-server layer enables sshd, and Debian's default
     # sshd_config takes passwords, so a card Imager writes with a password and
     # SSH off would still take that password over SSH. Raspberry Pi OS ships
