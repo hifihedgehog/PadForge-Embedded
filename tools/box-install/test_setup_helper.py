@@ -492,6 +492,51 @@ class States(unittest.TestCase):
         self.assertIn(("delete", new_uuid_holder["u"]), self.nm.calls)
         self.assertEqual([f for f in os.listdir(self.tmp.name) if f.startswith("setup-")], [])
 
+    def test_stop_during_a_join_does_not_reopen(self):
+        self.nm.scan_list = [net("Home")]
+        self.h.step()
+        nid = self.h.networks[0]["id"]
+        self.assertTrue(self.h.answer({"op": "join", "id": nid, "password": "12345678"})["accepted"])
+        real_up = self.nm.up
+
+        def stopped_up(conn_uuid, wait):
+            if conn_uuid != self.h.hotspot_uuid:
+                self.h.stopping = True
+                self.nm.calls.append(("up", conn_uuid))
+                return False
+            return real_up(conn_uuid, wait)
+
+        self.nm.up = stopped_up
+        before = len(self.nm.calls)
+        self.h.step()
+        after = self.nm.calls[before:]
+        self.assertNotIn(("scan",), after)
+        self.assertNotIn(("up", self.h.hotspot_uuid), after)
+        self.assertEqual([f for f in os.listdir(self.tmp.name) if f.startswith("setup-")], [])
+
+    def test_stop_during_a_retry_tries_no_more_networks(self):
+        self.nm.scan_list = [net("Home"), net("Work")]
+        self.nm.saved = [("home", "Home"), ("work", "Work")]
+        self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
+        real_up = self.nm.up
+
+        def stopped_up(conn_uuid, wait):
+            if conn_uuid != self.h.hotspot_uuid:
+                self.h.stopping = True
+                self.nm.calls.append(("up", conn_uuid))
+                return False
+            return real_up(conn_uuid, wait)
+
+        self.nm.up = stopped_up
+        self.clock.t += 181
+        before = len(self.nm.calls)
+        self.h.step()
+        after = self.nm.calls[before:]
+        self.assertEqual([c for c in after if c[0] == "up"], [("up", "home")])
+
     def test_join_refusals(self):
         self.assertEqual(self.h.answer({"op": "join", "id": "41", "password": ""})["error"], "not ready")
         self.nm.scan_list = [net("Home"), net("Open", "none"), net("Work", None)]

@@ -528,6 +528,8 @@ class Helper:
         self.networks_from(self.nm.scan(self.name_raw))
         visible = {n["ssid"] for n in self.networks}
         for conn_uuid, ssid in self.nm.saved_wifi(skip={self.hotspot_uuid}):
+            if self.stopping:
+                return
             if shown(ssid) in visible and self.nm.up(conn_uuid, 30):
                 log("a saved network joined")
                 self._set("connected")
@@ -545,6 +547,14 @@ class Helper:
             self.networks = nets
 
     def _open_hotspot(self, scan):
+        # A stop that comes during a join or a retry ends the run here, not
+        # after another scan and access point. systemd signals the helper's
+        # nmcli along with the helper, so a join under way fails at once
+        # (KillMode=control-group, systemd.kill(5)), and it kills whatever
+        # is left after 90 seconds (DefaultTimeoutStopSec=,
+        # systemd-system.conf(5)).
+        if self.stopping:
+            return
         if scan:
             self.networks_from(self.nm.scan(self.name_raw))
         key_mgmt = "wpa-psk" if self.password else "none"
