@@ -272,6 +272,16 @@ def valid_password(key_mgmt, password):
     return 8 <= n <= 63 if key_mgmt == "wpa-psk" else n > 0
 
 
+def valid_ap_password(password):
+    """The setup network's own password from setup.json: 8 to 63 printable
+    ASCII characters. A stranger's phone types it to join the setup
+    network, so the helper takes no 64-digit key and nothing outside ASCII
+    for it, which valid_password takes for a network the box joins. This
+    is the helper's choice. comitup takes any password of 8 characters or
+    more for its access point (comitup/nm.py 296-299 at ecc71ca)."""
+    return 8 <= len(password) <= 63 and all(32 <= ord(c) <= 126 for c in password)
+
+
 # Settings
 
 def load_settings(path, state_dir):
@@ -288,7 +298,7 @@ def load_settings(path, state_dir):
         pass
     if not isinstance(name, str) or not 1 <= len(name.encode("utf-8")) <= 32:
         name = "box-setup-" + board_number(state_dir)
-    if not isinstance(password, str) or not valid_password("wpa-psk", password):
+    if not isinstance(password, str) or not valid_ap_password(password):
         password = None
     return name, password
 

@@ -7,6 +7,7 @@ whitespace skip before a value (glib/gkeyfile.c 1782-1788 and 4724-4790 at
 0850e3eec), and NetworkManager's get_bytes (src/libnm-core-impl/nm-keyfile.c
 1453-1583 at eaa5d5d)."""
 
+import json
 import os
 import random
 import sys
@@ -584,6 +585,14 @@ class Settings(unittest.TestCase):
             n, pw = sh.load_settings(p, d)
             self.assertRegex(n, r"^box-setup-\d{4}$")
             self.assertEqual(pw, "long enough")
+            # A key or a password that a join would take, but that a phone
+            # joining the setup network would have to type.
+            for refused in ("0123456789abcdef" * 4, "caf" + chr(0xE9) + "-password", "x" * 64):
+                with open(p, "w", encoding="utf-8") as f:
+                    json.dump({"password": refused}, f)
+                n, pw = sh.load_settings(p, d)
+                self.assertIsNone(pw)
+                self.assertTrue(sh.valid_password("sae", refused))
 
 
 if __name__ == "__main__":
