@@ -283,14 +283,18 @@ public sealed class PageServer
     /// 154-163 in dotnet/runtime at 9596acb), never its Host header, which
     /// the client writes. For a prefix of "*" the listener's socket is IPv4
     /// (HttpEndPointManager.cs 113-116, HttpEndPointListener.cs 63), so the
-    /// address compares as it is. A helper that is missing, refuses or is
-    /// slow counts as no access point.</summary>
+    /// address compares as it is. The Host must also name the box
+    /// (<see cref="NamesThisBox"/>): the join hands over the code as the
+    /// first visit does, and a page whose own name a DNS answer points at
+    /// this address could otherwise send it. A helper that is missing,
+    /// refuses or is slow counts as no access point.</summary>
     async Task<bool> OnSetupNetwork(HttpListenerRequest req)
     {
         var local = req.LocalEndPoint?.Address;
         if (local == null) return false;
         if (local.IsIPv4MappedToIPv6) local = local.MapToIPv4();
         if (!local.Equals(SetupAddress)) return false;
+        if (!NamesThisBox(req.UserHostName)) return false;
         using var answer = await AskHelper(new { op = "state" });
         if (answer == null) return false;
         return Str(answer.RootElement, "state") == "hotspot"
