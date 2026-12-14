@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Access Code</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <link rel="icon" href="data:,">
+<!-- The box's first-visit view,
+     for a box set up through Raspberry
+     Pi Imager or by a cable, which never opens the setup network. The page
+     server serves it at / without the access code until the code has opened
+     the page once, and /first-visit answers with the code and the address
+     that carries it (model/PageServer.cs, FirstVisit). It is one file, as
+     setup.html is, and takes that view's look, its address and code cards
+     and its copy steps. Its words are PadForge's for its web controller's
+     code (Dashboard_WebAccessCode, Dashboard_WebAccessCodeHint and Copy
+     Address in Strings.resx). -->
+<style>
+    /* shell/shell.css, :root: PadForge's dark theme. */
+    :root {
+        --BodyFontFamily: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+        --DisplayFontFamily: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+        --EmberRingBrush: rgba(255, 107, 44, 0.549);
+        --EmberCardPickBrush: #24160D;
+        --ColdBrush: #7CC7EA;
+        --TextFillColorPrimaryBrush: #EEF2F7;
+        --TextFillColorSecondaryBrush: #A9B4C4;
+        --TextFillColorTertiaryBrush: #8693A6;
+        --TextFillColorDisabledBrush: #566278;
+        --ApplicationBackgroundBrush: #0B1018;
+        --CardBackgroundFillColorDefaultBrush: #121925;
+        --CardBackgroundFillColorSecondaryBrush: #18202E;
+        --CardStrokeColorDefaultBrush: #1E2734;
+        --CardStrokeColorDefaultTop: #2C374A;
+        --ControlElevationBorderBrush: #2A3546;
+        --ButtonBackground: #18202E;
+        --ButtonBackgroundPointerOver: #212C3D;
+        --ButtonBackgroundPressed: #141B27;
+        --ButtonBackgroundDisabled: #111722;
+        --ButtonBorderBrushPressed: #2A3546;
+        --ButtonBorderBrushDisabled: #1E2734;
+        --ButtonForegroundPressed: #A9B4C4;
+        --ButtonForegroundDisabled: rgba(255, 255, 255, 0.365);
+        --AccentFillColorDefaultBrush: #FF6B2C;
+        --AccentFillColorSecondaryBrush: #FF8A57;
+        --AccentFillColorTertiaryBrush: #C43D0C;
+        --AccentButtonForeground: #160A03;
+        --TextControlBackground: #0D131D;
+        --TextControlBackgroundPointerOver: #101724;
+        --TextControlBackgroundFocused: #0D131D;
+        --TextControlPlaceholderForeground: #8693A6;
+        --TextControlButtonForeground: #A9B4C4;
+        --TextControlElevationBorderBrush: #2A3546;
+        --SubtleFillColorSecondary: rgba(255, 255, 255, 0.059);
+        --SystemFillColorCritical: #FF99A4;
+        --SystemFillColorCriticalBackground: #442726;
+        --SystemFillColorAttentionBackground: rgba(255, 255, 255, 0.031);
+        --ControlCornerRadius: 6px;
+        --Hairline: 1px;
+    }
+    @media (resolution: 1.5dppx) { :root { --Hairline: 1.3334px; } }
+    @media (resolution: 1.75dppx), (resolution: 3.5dppx) { :root { --Hairline: 1.1429px; } }
+
+    html, body {
+        margin: 0;
+        background: var(--ApplicationBackgroundBrush);
+        color: var(--TextFillColorPrimaryBrush);
+        font: 14px/20px var(--BodyFontFamily);
+    }
+    button, input { font: inherit; color: inherit; }
+    [hidden] { display: none !important; }
+
+    /* shell.css, .page-column and .page-title: 26 over the display face at
+       28. The column is a phone's width at most. */
+    main { max-width: 560px; margin: 0 auto; padding: 26px 16px 36px; }
+    h1 { margin: 0; font: 600 28px/40.6px var(--DisplayFontFamily); }
+    .lead { margin: 4px 0 16px; color: var(--TextFillColorSecondaryBrush); }
+
+    /* controls.css, SymbolIcon. */
+    .ui-symbol { display: inline-block; flex: none; fill: currentColor; vertical-align: middle; }
+
+    /* controls.css, CardControl. */
+    .ui-card {
+        display: flex;
+        align-items: center;
+        width: 100%;
+        padding: 16px 14px;
+        box-sizing: border-box;
+        border: var(--Hairline) solid var(--CardStrokeColorDefaultBrush);
+        border-top-color: var(--CardStrokeColorDefaultTop);
+        border-radius: var(--ControlCornerRadius);
+        background: var(--CardBackgroundFillColorDefaultBrush);
+        text-align: left;
+    }
+    .ui-card > .ui-card-icon { flex: none; display: flex; margin-right: 14px; color: var(--TextFillColorPrimaryBrush); }
+    .ui-card > .ui-card-head { flex: 1 1 auto; min-width: 0; }
+    .ui-card > .ui-card-content { flex: none; display: flex; align-items: center; gap: 8px; margin-left: 14px; color: var(--TextFillColorSecondaryBrush); }
+    .ui-card-header { font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+    .ui-card-desc { margin-top: 2px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; line-height: 16px; }
+
+    /* controls.css, Button and its Primary appearance. */
+    .ui-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 36px;
+        padding: 0 14px;
+        box-sizing: border-box;
+        border: var(--Hairline) solid var(--ControlElevationBorderBrush);
+        border-radius: var(--ControlCornerRadius);
+        background: var(--ButtonBackground);
+        color: var(--TextFillColorPrimaryBrush);
+        font-size: 14px;
+        line-height: 20px;
+        white-space: nowrap;
+        cursor: pointer;
+        user-select: none;
+    }
+    .ui-button > .ui-symbol { margin-right: 8px; }
+    .ui-button:hover { background: var(--ButtonBackgroundPointerOver); }
+    .ui-button:active { background: var(--ButtonBackgroundPressed); border-color: var(--ButtonBorderBrushPressed); color: var(--ButtonForegroundPressed); }
+    .ui-button:disabled {
+        border-color: var(--ButtonBorderBrushDisabled);
+        background: var(--ButtonBackgroundDisabled);
+        color: var(--ButtonForegroundDisabled);
+        cursor: default;
+    }
+    .ui-button.primary { background: var(--AccentFillColorDefaultBrush); border-color: transparent; color: var(--AccentButtonForeground); }
+    .ui-button.primary:hover { background: var(--AccentFillColorSecondaryBrush); }
+    .ui-button.primary:active { background: var(--AccentFillColorTertiaryBrush); color: #FFFFFF; }
+    .ui-button.primary:disabled { border-color: var(--ButtonBorderBrushDisabled); background: var(--ButtonBackgroundDisabled); color: var(--ButtonForegroundDisabled); }
+    .ui-button:focus-visible { outline: 1.5px solid var(--ColdBrush); outline-offset: 0.5px; }
+
+    /* controls.css, InfoBar, with its Error severity. */
+    .ui-infobar {
+        display: flex;
+        align-items: flex-start;
+        padding: 12px 16px;
+        border: var(--Hairline) solid var(--CardStrokeColorDefaultBrush);
+        border-radius: var(--ControlCornerRadius);
+        background: var(--SystemFillColorAttentionBackground);
+    }
+    .ui-infobar.error { background: var(--SystemFillColorCriticalBackground); }
+    .ui-infobar > .ui-symbol { margin: 2px 14px 0 0; color: var(--AccentFillColorDefaultBrush); }
+    .ui-infobar.error > .ui-symbol { color: var(--SystemFillColorCritical); }
+    .ui-infobar-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+
+    .handover { display: flex; flex-direction: column; gap: 12px; }
+    .handover .ui-card { flex-wrap: wrap; row-gap: 8px; }
+    .address { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+    .code { font: 600 20px/28px var(--DisplayFontFamily); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+    .label { color: var(--TextFillColorSecondaryBrush); font-size: 12px; line-height: 16px; }
+    a.ui-button { text-decoration: none; }
+    .open-row { display: flex; }
+</style>
+</head>
+<body>
+<main>
+    <h1>Access Code</h1>
+    <p class="lead">The box's page opens only with this code, and the address below includes it.</p>
+
+    <section class="handover" id="handover" hidden>
+        <div class="ui-card">
+            <div class="ui-card-head">
+                <div class="ui-card-header address" id="address"></div>
+            </div>
+            <button type="button" class="ui-button" id="copy"></button>
+        </div>
+        <div class="ui-card">
+            <div class="ui-card-head">
+                <div class="label">Access Code</div>
+                <div class="code" id="code"></div>
+            </div>
+        </div>
+        <div class="open-row"><a class="ui-button primary" id="open" href="/">Open Page</a></div>
+        <p class="lead">The code shows here until it first opens the box's page. Keep the address to open the page on another device.</p>
+    </section>
+
+    <div class="ui-infobar error" id="problem" role="alert" hidden>
+        <span id="problem-icon"></span>
+        <div class="ui-infobar-text" id="problem-text"></div>
+    </div>
+</main>
+<script>
+(function () {
+    "use strict";
+
+    // Icon outlines from Fluent UI System Icons (MIT, Copyright (c) 2020
+    // Microsoft Corporation), as WPF-UI 4.3.0 ships them, written by the
+    // page's tools/symbols.py at wpfui 153baade for Copy24 and the filled
+    // DismissCircle24, as setup.html carries them. The page's own
+    // controls/symbols.js does not load here: this view is one file.
+    var SYMBOLS = {
+        Copy24: "M115 96L115 141L115 359Q115 388 134.5 407.5Q154 427 182 427L362 427Q357 441 344.5 449.5Q332 458 318 458L182 458Q163 458 144.5 450.5Q126 443 112 429.5Q98 416 90.5 397.5Q83 379 83 359L83 141Q83 125 92 113Q101 101 115 96ZM370 42Q389 42 403 55.5Q417 69 417 89L417 359Q417 379 403 392.5Q389 406 370 406L182 406Q163 406 149 392.5Q135 379 135 359L135 89Q135 69 149 55.5Q163 42 182 42L370 42ZM370 73L182 73Q176 73 171.5 77.5Q167 82 167 89L167 359Q167 366 171.5 370.5Q176 375 182 375L370 375Q376 375 380.5 370.5Q385 366 385 359L385 89Q385 82 380.5 77.5Q376 73 370 73Z",
+        DismissCircle24: "M250 42Q307 42 354.5 70Q402 98 430 145.5Q458 193 458 250Q458 307 430 354.5Q402 402 354.5 430Q307 458 250 458Q193 458 145.5 430Q98 402 70 354.5Q42 307 42 250Q42 193 70 145.5Q98 98 145.5 70Q193 42 250 42ZM324 176L322 175Q318 172 313 172Q308 172 303 175L250 228L197 175Q193 172 188 172Q183 172 178 175L175 178Q172 182 172 187Q172 192 175 197L228 250L175 303Q172 307 172 312Q172 317 175 322L178 325Q182 328 187 328Q192 328 197 325L250 272L303 325Q307 328 312 328Q317 328 322 325L325 322Q328 318 328 313Q328 308 325 303L272 250L325 197Q328 193 328 188Q328 183 325 178L322 175L324 176Z"
+    };
+    var NS = "http://www.w3.org/2000/svg";
+
+    // SymbolIcon, as the page's controls.js draws one (symbol).
+    function symbol(name, size) {
+        var s = document.createElementNS(NS, "svg");
+        s.setAttribute("width", size);
+        s.setAttribute("height", size);
+        s.setAttribute("viewBox", "0 0 500 500");
+        s.setAttribute("class", "ui-symbol");
+        s.setAttribute("aria-hidden", "true");
+        s.setAttribute("focusable", "false");
+        var p = document.createElementNS(NS, "path");
+        p.setAttribute("d", SYMBOLS[name]);
+        s.appendChild(p);
+        return s;
+    }
+
+    document.getElementById("problem-icon").replaceWith(symbol("DismissCircle24", 16));
+    var copy = document.getElementById("copy");
+    copy.appendChild(symbol("Copy24", 16));
+    copy.appendChild(document.createTextNode("Copy Address"));
+
+    function say(text) {
+        document.getElementById("problem-text").textContent = text;
+        document.getElementById("problem").hidden = !text;
+    }
+
+    // The code and the address that carries it. Open Page takes the code on
+    // this address, so the page's cookie is this address's. The code's first
+    // use there closes this view for good (PageServer.cs, Admitted).
+    function load() {
+        fetch("/first-visit", { cache: "no-store" }).then(function (r) {
+            if (!r.ok) throw new Error(String(r.status));
+            return r.json();
+        }).then(function (a) {
+            if (!a.code || !a.address) throw new Error("no code");
+            document.getElementById("address").textContent = a.address;
+            document.getElementById("code").textContent = a.code;
+            document.getElementById("open").href = "/?code=" + encodeURIComponent(a.code);
+            document.getElementById("handover").hidden = false;
+            say("");
+        }, function () {
+            document.getElementById("handover").hidden = true;
+            say("The box did not hand over its code. Reload this page.");
+        });
+    }
+
+    // copy-to-clipboard's steps (index.ts 136-164), as the page's shell.js
+    // puts text on the clipboard: navigator.clipboard on a secure page, and
+    // execCommand("copy") on a hidden span over plain http, which this view
+    // always is.
+    function copyText(text) {
+        if (window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(null, function () { copyByCommand(text); });
+            return;
+        }
+        copyByCommand(text);
+    }
+
+    // execCommand("copy") on a hidden span that the selection holds alone,
+    // the selection and a text box's focus put back afterward, as shell.js
+    // does it (copyByCommand).
+    function copyByCommand(text) {
+        var sel = document.getSelection();
+        if (!sel) return false;
+        var ranges = [], active = null;
+        for (var i = 0; i < sel.rangeCount; i++) ranges.push(sel.getRangeAt(i));
+        if (ranges.length && document.activeElement && /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) {
+            active = document.activeElement;
+            active.blur();
+        }
+        sel.removeAllRanges();
+        var mark = document.createElement("span"), range = document.createRange(), done = false;
+        mark.textContent = text;
+        mark.setAttribute("aria-hidden", "true");
+        mark.style.cssText = "all: unset; position: fixed; top: 0; clip: rect(0, 0, 0, 0); white-space: pre;"
+            + " -webkit-user-select: text; user-select: text;";
+        document.body.appendChild(mark);
+        try {
+            range.selectNodeContents(mark);
+            sel.addRange(range);
+            done = document.execCommand("copy");
+        } catch (e) {
+            done = false;
+        } finally {
+            sel.removeAllRanges();
+            mark.remove();
+            ranges.forEach(function (r) { sel.addRange(r); });
+            if (active) active.focus();
+        }
+        return done;
+    }
+
+    copy.addEventListener("click", function () {
+        copyText(document.getElementById("address").textContent);
+    });
+
+    load();
+})();
+</script>
+</body>
+</html>
