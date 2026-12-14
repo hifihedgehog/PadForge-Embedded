@@ -2770,6 +2770,13 @@
       },
       {
         "first": 1924,
+        "last": 1926
+      },
+      {
+        "text": "            // The box sets no pointer mode applier, so a Set Pointer Mode or\n            // Cycle Pointer Modes step brought in a PC's settings changes\n            // nothing. The steps are left out, since the other modes\n            // need the PC's screen, and the box runs FPS Mouse\n            // whatever a setting holds (the lookup above). PadForge's applier\n            // writes the step's mode into the setting (ApplyPointerMode, 893),\n            // and on the box, whose PointerMode holds FpsMouse alone, its\n            // check at 908 would mark the settings to save at every fire of a\n            // step whose mode is not FPS Mouse."
+      },
+      {
+        "first": 1941,
         "last": 8000
       },
       {
@@ -2795,6 +2802,12 @@
       "1922": "if (string.IsNullOrEmpty(deviceGuid) || !Guid.TryParse(deviceGuid, out var pg)) return (0, 35f);",
       "1923": "if (slotIndex < 0 || slotIndex >= InputManager.MaxPads) return (0, 35f);",
       "1924": "return irPointerModeSnapshot.Get((pg, slotIndex));",
+      "1927": "// PointerModeCycle applier (#203): ALL PointerMode writes happen",
+      "1932": "InputManager.PointerModeCycleApply = (slotIdx, targetMode) =>",
+      "1937": "new Action(() => ApplyPointerMode(slotIdx, targetMode)));",
+      "1939": "catch { /* engine shutting down mid-fire */ }",
+      "1940": "};",
+      "1942": "// Guide LED macro applier (#209): the poll thread hands",
       "8000": "ps.IrSmoothing = (padVm.IrSmoothingPercent / 100.0).ToString(System.Globalization.CultureInfo.InvariantCulture);",
       "8001": "ps.PointerMode = string.IsNullOrEmpty(padVm.PointerMode) ? \"Mouse\" : padVm.PointerMode;",
       "8002": "ps.PointerFpsSpeed = padVm.PointerFpsSpeed.ToString(ic);",
