@@ -18,8 +18,10 @@
 #   same      the image's first user's own name, a password and SSH with a key
 #   nossh     a user tester with a password, and SSH off
 #   wifionly  no user and SSH off
-#   taken     the user name padforge, the box's own system user, with a
-#             password and SSH with a key
+#   taken     the user name of the box's own system user, read from its
+#             unit's User= line, with a password and SSH with a key
+#   padforge  the user name padforge, which the box's system user held
+#             until it became _padforge, with a password and SSH with a key
 #   group     the user name users, a group the image holds with no user
 #             of that name, with a password and SSH with a key. The file
 #             is applied twice, as at two boots.
@@ -43,7 +45,7 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 img=$(realpath -e "$1")
 case=${2:-rename}
 case $case in
-    rename|same|nossh|wifionly|taken|group|board) ;;
+    rename|same|nossh|wifionly|taken|padforge|group|board) ;;
     *)
         echo "sandbox.sh: no case $case"
         exit 2
@@ -82,7 +84,8 @@ mount --bind /dev "$r/dev"
 old=$(awk -F: '$3==1000 {print $1}' "$r/etc/passwd")
 case $case in
     same|board) user=$old ;;
-    taken) user=padforge ;;
+    taken) user=$(sed -n 's/^User=//p' "$r/etc/systemd/system/padforge-embedded.service") ;;
+    padforge) user=padforge ;;
     group) user=users ;;
     *)
         user=tester
@@ -115,7 +118,7 @@ settings = {
 }
 if case != "wifionly":
     settings.update({"sshUserName": user, "sshUserPassword": password_hash})
-if case in ("rename", "same", "taken", "group"):
+if case in ("rename", "same", "taken", "padforge", "group"):
     settings.update({"sshEnabled": True, "sshPasswordAuth": False, "sshAuthorizedKeys": key})
 json.dump(settings, open(path, "w"))
 EOF

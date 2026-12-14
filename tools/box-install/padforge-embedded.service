@@ -8,8 +8,8 @@ Description=PadForge Embedded
 # A system user that install.sh makes. The input group opens the
 # controllers' event and hidraw nodes, and the box's own group opens
 # /dev/raw-gadget (70-padforge-embedded.rules).
-User=padforge
-Group=padforge
+User=_padforge
+Group=_padforge
 SupplementaryGroups=input
 Environment=SDL_VIDEO_DRIVER=dummy
 # PadForge keeps its settings and other files beside its program

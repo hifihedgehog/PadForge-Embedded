@@ -16,9 +16,11 @@
 #     metapackage beside each kernel metapackage (linux-image-rpi-v8 gets
 #     linux-headers-rpi-v8), so each kernel update brings its headers and
 #     DKMS builds the module for the new kernel as it arrives.
-#  2. Makes the system user padforge, whose home /var/lib/padforge-embedded
+#  2. Makes the system user _padforge, whose home /var/lib/padforge-embedded
 #     holds the box's program, because PadForge keeps its settings and other
-#     files beside its program (App.xaml.cs 531, SettingsService.cs 251).
+#     files beside its program (App.xaml.cs 531, SettingsService.cs 251). A
+#     box installed before the user had that name gets its account renamed
+#     from padforge.
 #  3. Puts SDL, the shim, the bridge and its script in
 #     /usr/lib/padforge-embedded and the page and the controller art in
 #     /usr/share/padforge-embedded, all owned by root.
@@ -109,13 +111,47 @@ say "installing packages"
 # shellcheck disable=SC2086
 DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends $runtime $build
 
-# 2. The box's user.
+# 2. The box's user. Debian's adduser lets a system account's name begin
+# with _ and not a person's (SYS_NAME_REGEX and NAME_REGEX in
+# /etc/adduser.conf), and the image's _apt begins with it too, so the name
+# padforge stays free for the user's own account, which Raspberry Pi
+# Imager can make. A box installed before had the system
+# account padforge. It is found by its home and its system UID, not by its
+# name, since a person's account can now have that name, and it keeps its
+# UID and GID, so its files keep their owner. It is renamed with usermod
+# and groupmod while nothing runs as it, as rpi-preseed renames the first
+# user (_rename_user_live and _uid1000_busy in src/apply/user.sh, lines 336
+# and 10 at 01a35de).
+U=_padforge
 getent group input > /dev/null || groupadd --system input
-if ! getent passwd padforge > /dev/null; then
-    useradd --system --user-group --home-dir "$H" --no-create-home --shell /usr/sbin/nologin \
-        --comment "PadForge Embedded" padforge
+acct=$(awk -F: -v h="$H" '$6 == h && $3 > 0 && $3 < 1000 { print $1; exit }' /etc/passwd)
+if [ -n "$acct" ] && [ "$acct" != "$U" ]; then
+    if getent passwd "$U" > /dev/null; then
+        say "the account $U exists and its home is not $H, so the box's account $acct keeps its name"
+        exit 1
+    fi
+    if [ "$live" = yes ] && systemctl is-active --quiet padforge-embedded.service; then
+        say "stopping the running box"
+        systemctl stop padforge-embedded.service
+    fi
+    usermod -l "$U" "$acct"
+    say "renamed the box's account $acct to $U"
+    acct=$U
 fi
-install -d -o padforge -g padforge -m 0750 "$H"
+if [ -z "$acct" ]; then
+    if getent group "$U" > /dev/null; then opt="--gid $U"; else opt=--user-group; fi
+    # shellcheck disable=SC2086
+    useradd --system $opt --home-dir "$H" --no-create-home --shell /usr/sbin/nologin \
+        --comment "PadForge Embedded" "$U"
+fi
+# The account's own group goes with it, also after a run that stopped
+# between the two renames.
+grp=$(getent group "$(id -g "$U")" | cut -d: -f1)
+if [ "$grp" = padforge ]; then
+    groupmod -n "$U" padforge
+    say "renamed the box's group padforge to $U"
+fi
+install -d -o "$U" -g "$U" -m 0750 "$H"
 
 # 3. The program and its parts. A program file the old version listed and
 # the new one lacks is removed. The user's files, such as PadForge.xml and
@@ -125,7 +161,7 @@ install -d -o padforge -g padforge -m 0750 "$H"
 # user (man-db.postinst). A list rewritten to name ../../etc/passwd, or a
 # folder in the home swapped for a link, then reaches only what that user
 # could already delete.
-as_box() { setpriv --reuid=padforge --regid=padforge --init-groups -- "$@"; }
+as_box() { setpriv --reuid="$U" --regid="$U" --init-groups -- "$@"; }
 if [ "$live" = yes ] && systemctl is-active --quiet padforge-embedded.service; then
     say "stopping the running box"
     systemctl stop padforge-embedded.service

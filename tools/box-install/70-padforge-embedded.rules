@@ -7,4 +7,4 @@
 SUBSYSTEM=="hidraw", GROUP="input", MODE="0660"
 # Raw Gadget's node, which the bridge opens to play the box's device on the
 # USB device controller, goes to the box's group alone.
-KERNEL=="raw-gadget", GROUP="padforge", MODE="0660"
+KERNEL=="raw-gadget", GROUP="_padforge", MODE="0660"

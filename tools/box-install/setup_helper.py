@@ -43,7 +43,7 @@ HOTSPOT_ID = "padforge-embedded-setup"
 HOTSPOT_FILE = RUN_KEYFILES + "/" + HOTSPOT_ID + ".nmconnection"
 IFNAME = "wlan0"
 ADDRESS = "10.42.0.1"
-PAGE_USER = "padforge"
+PAGE_USER = "_padforge"
 
 RETRY_S = 180        # comitup's hotspot timeout (comitup/states.py 29)
 IDLE_LIMIT_S = 1800  # the access point closes after 30 minutes with no client
