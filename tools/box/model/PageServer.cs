@@ -80,7 +80,7 @@ public sealed class PageServer
         _o = o;
         _host = host;
         _log = log ?? (_ => { });
-        _saved = LoadSaved(o.StateFile);
+        _saved = LoadSaved(o.StateFile, _log);
     }
 
     /// <summary>Serves until SIGTERM or SIGINT, then stops the host, which
@@ -887,7 +887,7 @@ public sealed class PageServer
     static Task Send(WebSocket ws, string text, CancellationToken ct) =>
         ws.SendAsync(Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, true, ct);
 
-    static Saved LoadSaved(string path)
+    static Saved LoadSaved(string path, Action<string> log)
     {
         Saved s;
         bool noRecord = false;
@@ -912,9 +912,12 @@ public sealed class PageServer
             // used. Home Assistant likewise marks a step done in a store
             // written before the step existed (_async_migrate_func and
             // async_setup, homeassistant/components/onboarding/__init__.py
-            // 58-72 and 114-126 at 21a8468).
+            // 58-72 and 114-126 at 21a8468). A file that cannot be written
+            // leaves the code used until the program stops, as MarkCodeUsed
+            // does, and the next start counts it again.
             s.CodeUsed = true;
-            Save(path, s);
+            try { Save(path, s); }
+            catch (Exception e) { log("could not record that the access code was already in use: " + e.Message); }
         }
         return s;
     }

@@ -372,4 +372,18 @@ s=$(get "$local_host" /)
 echo "  / with no cookie: $s, the view $(has '<title>Access Code</title>' "$t/body"), code in it $(has "$c" "$t/body"), code used: $(used), the same code $([ "$(code)" = "$c" ] && echo yes || echo no)"
 s=$(get "$local_host" /first-visit)
 echo "  /first-visit: $s, code in it $(has "$c" "$t/body")"
+
+# The same file when it cannot be written: a folder in the way of the
+# program's temporary copy (Save in PageServer.cs) makes the write fail even
+# for the namespace's root. The code still counts as used, and the program
+# logs that it could not record it.
+stop
+python3 -I -c 'import json, sys; d = json.load(open(sys.argv[1])); d.pop("CodeUsed", None); json.dump(d, open(sys.argv[1], "w"))' "$state"
+mkdir "$state.tmp"
+start || exit 1
+s=$(get "$local_host" /)
+echo "  with the file unwritable, / with no cookie: $s, the view $(has '<title>Access Code</title>' "$t/body"), code in it $(has "$c" "$t/body"), CodeUsed in the file: $(python3 -I -c 'import json, sys; d = json.load(open(sys.argv[1])); print("absent" if "CodeUsed" not in d else ("yes" if d["CodeUsed"] else "no"))' "$state"), the log says it could not record it: $(grep -c 'could not record that the access code was already in use' "$t/serve.log")"
+s=$(get "$local_host" /first-visit)
+echo "  /first-visit: $s, code in it $(has "$c" "$t/body")"
+rmdir "$state.tmp"
 echo "log lines naming the code: $(grep -cF -- "$c" "$t/serve.log"), the redirect's error output: $(wc -l < "$t/redirect.err") lines"
