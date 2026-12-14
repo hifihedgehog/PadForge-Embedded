@@ -3,7 +3,8 @@
 // exists, Home shows the panel in place of the rest of Home, with the game
 // controller the box sees (FirstRunDeviceGuid and FirstRunDeviceName,
 // DashboardViewModel.FirstRun.cs 47-126) and the three common types
-// (FirstRunTypes, 543). The Xbox tile runs FirstRunTypeChosen, which makes
+// (FirstRunTypes, 543, each a FirstRunTypeTile, 436-437). The Xbox tile's
+// FirstRunTile_Click raises FirstRunTypeChosen, which makes
 // the controller with that device (MainWindow.xaml.cs 2416). The run reads
 // on a fresh connection that the box made slot 1 with the device the panel
 // named.
@@ -82,7 +83,7 @@
         var f2 = await B.fresh(), p2 = f2.obj(pad.$id);
         if (!p2 || !carries(f2, p2, guid)) throw new Error("a fresh connection does not list the panel's device on slot 1");
         out.notes.push("slot 1 listed the panel's device at " + seconds());
-        out.records.push({ line: 543, check: "The first-run panel's Xbox tile runs CreateController for the Xbox type with the device the panel names, and the box makes slot 1 with that device, read on a fresh connection" });
+        out.records.push({ line: 437, check: "The first-run panel's Xbox tile runs CreateController for the Xbox type with the device the panel names, and the box makes slot 1 with that device, read on a fresh connection" });
 
         if (args.holdMs) {
             B.step("the hold");

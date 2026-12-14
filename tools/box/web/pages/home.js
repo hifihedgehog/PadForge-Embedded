@@ -433,6 +433,7 @@
             b.appendChild(icon);
             b.appendChild(h("div", "tile-name", W.Type[t[0]]));
             b.appendChild(h("div", "tile-line", t[1]));
+            // FirstRunTile_Click (HomePage.xaml.cs 119-123) raises
             // FirstRunTypeChosen (MainWindow.xaml.cs 2416): the controller
             // is made with the first page's device.
             b.addEventListener("click", function () {
