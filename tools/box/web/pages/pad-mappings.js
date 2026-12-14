@@ -3797,7 +3797,7 @@
     function fillChoices(p) {
         var s = p.select;
         var filter = p.unfiltered ? null : filterOf();
-        var leftOut = global.padforge.pad.leftOutInput;
+        var leftOut = global.padforge && global.padforge.pad && global.padforge.pad.leftOutInput;
         s.textContent = "";
         var groups = Object.create(null);
         arr(p.list()).forEach(function (c) {
