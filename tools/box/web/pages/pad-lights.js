@@ -167,8 +167,9 @@
     // binds by name. The legacy values 11 to 13 have no item, so a config
     // holding one shows none picked. Left out on the box, as it
     // needs the PC: Screen Color (10778), which reads the
-    // picture on the PC's display. A
-    // config holding it shows none picked as well.
+    // picture on the PC's display, and
+    // the rows that mode shows (10831-10952). A config holding it shows
+    // none picked as well.
     var LIGHTBAR_MODES = [
         ["PlayerNumber", "Pad_Lighting_Mode_PlayerNumber"], ["Off", "Pad_Lighting_Mode_Off"],
         ["Static", "Pad_Lighting_Mode_Static"], ["Breathing", "Pad_Lighting_Mode_Breathing"],
