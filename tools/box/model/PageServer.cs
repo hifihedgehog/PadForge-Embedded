@@ -486,7 +486,11 @@ public sealed class PageServer
     async Task<int> ReadBody(Stream stream, byte[] body, int ms)
     {
         int read = 0;
-        var deadline = Task.Delay(ms, _stop.Token);
+        // Time alone ends the wait. At a stop the listener closes the
+        // connection (HttpConnection.cs 308-317 and HttpListener.Managed.cs
+        // 228-236 at 9596acb), the read fails, and the request is logged as
+        // failed, not as late.
+        var deadline = Task.Delay(ms);
         while (read < body.Length)
         {
             var next = stream.ReadAsync(body, read, body.Length - read);
