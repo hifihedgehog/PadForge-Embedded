@@ -2,18 +2,27 @@
 # Applies the rpi-preseed.toml that Raspberry Pi Imager writes to a copy of
 # a box image's root, and prints what the first boot would leave behind.
 #
-#   sandbox.sh IMAGE.img.zst
+#   sandbox.sh IMAGE [CASE]
 #
+# IMAGE is the .img.zst the build makes, or the .img it decompresses to.
 # Run as root on an x86 Debian machine that runs arm64 programs through
 # qemu-user's binfmt entries, as the image build does (WSL on a PC).
 # The image is read through a read-only loop device. The root is an overlay
 # whose changes go to a temporary folder, and the boot partition is copied
 # to a tmpfs, since rpi-preseed redacts the file it applied there.
 #
-# The settings are what Imager's wizard holds after a user name and password,
-# SSH with a key, a Wi-Fi network and a locale (imager_toml.py). The values
-# are made at run time or published test values: a throwaway key and
-# password, and the network of the IEEE 802.11i PSK test vector (SSID
+# The settings are what Imager's wizard holds (imager_toml.py). Every case
+# has a host name, a Wi-Fi network and a locale. CASE picks the rest:
+#
+#   rename    a user tester with a password, and SSH with a key (the default)
+#   same      the image's first user's own name, a password and SSH with a key
+#   nossh     a user tester with a password, and SSH off
+#   wifionly  no user and SSH off
+#   taken     the user name padforge, the box's own system user, with a
+#             password and SSH with a key
+#
+# The values are made at run time or published test values: a throwaway key
+# and password, and the network of the IEEE 802.11i PSK test vector (SSID
 # "IEEE", passphrase "password").
 #
 # rpi-preseed runs in a PID namespace of its own with its own /proc. Its
@@ -22,8 +31,16 @@
 # the build machine UID 1000 is the build user.
 set -eu
 export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-[ $# -eq 1 ] || { echo "usage: sandbox.sh IMAGE.img.zst"; exit 2; }
+[ $# -eq 1 ] || [ $# -eq 2 ] || { echo "usage: sandbox.sh IMAGE [CASE]"; exit 2; }
 img=$(realpath -e "$1")
+case=${2:-rename}
+case $case in
+    rename|same|nossh|wifionly|taken) ;;
+    *)
+        echo "sandbox.sh: no case $case"
+        exit 2
+        ;;
+esac
 here=$(cd "$(dirname "$0")" && pwd)
 t=$(mktemp -d /var/tmp/preseed-test.XXXXXX)
 r=$t/root
@@ -33,11 +50,19 @@ cleanup() {
         if mountpoint -q "$m"; then umount "$m"; fi
     done
     [ -z "$dev" ] || losetup -d "$dev"
-    rm -rf "$t"
+    rm -rf --one-file-system "$t"
 }
 trap cleanup EXIT
-zstd -dq -o "$t/image.img" -- "$img"
-dev=$(losetup -P -r -f --show "$t/image.img")
+case $img in
+    *.zst)
+        zstd -dq -o "$t/image.img" -- "$img"
+        raw=$t/image.img
+        ;;
+    *)
+        raw=$img
+        ;;
+esac
+dev=$(losetup -P -r -f --show "$raw")
 mkdir -p "$t/lower" "$t/boot" "$t/upper" "$t/work" "$r"
 mount -o ro "${dev}p2" "$t/lower"
 mount -o ro "${dev}p1" "$t/boot"
@@ -47,23 +72,28 @@ cp -r "$t/boot/." "$r/boot/firmware/"
 mount --bind /dev "$r/dev"
 
 old=$(awk -F: '$3==1000 {print $1}' "$r/etc/passwd")
+case $case in
+    same) user=$old ;;
+    taken) user=padforge ;;
+    *)
+        user=tester
+        ;;
+esac
+wants=$r/etc/systemd/system/multi-user.target.wants
+echo "case $case"
 echo "rpi-preseed: $(chroot "$r" dpkg-query -W rpi-preseed | cut -f2)"
 echo "first user before: $old, applied stamp before: $(test -e "$r/var/lib/rpi-preseed/applied" && echo yes || echo no)"
+echo "before: ssh.service enabled $(test -L "$wants/ssh.service" && echo yes || echo no), sshswitch enabled $(test -L "$wants/padforge-embedded-sshswitch.service" && echo yes || echo no)"
 
 ssh-keygen -q -t ed25519 -N '' -C preseed-test -f "$t/key"
 key=$(cat "$t/key.pub")
 pass=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')
 hash=$(printf '%s\n' "$pass" | chroot "$r" mkpasswd -m yescrypt -s)
-python3 - "$t/settings.json" "$hash" "$key" <<'EOF'
+python3 - "$t/settings.json" "$hash" "$key" "$case" "$user" <<'EOF'
 import json, sys
-path, password_hash, key = sys.argv[1:]
-json.dump({
+path, password_hash, key, case, user = sys.argv[1:]
+settings = {
     "hostname": "box-test",
-    "sshUserName": "tester",
-    "sshUserPassword": password_hash,
-    "sshEnabled": True,
-    "sshPasswordAuth": False,
-    "sshAuthorizedKeys": key,
     "wifiSSID": "IEEE",
     "wifiSsidOctetsBase64": "SUVFRQ==",
     "wifiPassword": "password",
@@ -72,7 +102,12 @@ json.dump({
     "recommendedWifiCountry": "US",
     "timezone": "America/New_York",
     "keyboard": "us",
-}, open(path, "w"))
+}
+if case != "wifionly":
+    settings.update({"sshUserName": user, "sshUserPassword": password_hash})
+if case in ("rename", "same", "taken"):
+    settings.update({"sshEnabled": True, "sshPasswordAuth": False, "sshAuthorizedKeys": key})
+json.dump(settings, open(path, "w"))
 EOF
 python3 "$here/imager_toml.py" "$t/settings.json" > "$r/boot/firmware/rpi-preseed.toml"
 echo "rpi-preseed.toml sections: $(grep '^\[' "$r/boot/firmware/rpi-preseed.toml" | tr '\n' ' ')"
@@ -92,11 +127,14 @@ echo "report:"; tr '\037' ' ' < "$s/report.keys.tab" 2>/dev/null | sed 's/^/  | 
 echo "uid 1000: $(awk -F: '$3==1000 {print $1, $4, $6, $7}' "$r/etc/passwd")"
 echo "gid 1000: $(awk -F: '$3==1000 {print $1}' "$r/etc/group")"
 for f in passwd shadow group gshadow; do
-    echo "$f: tester $(yn named tester "$r/etc/$f"), $old $(yn named "$old" "$r/etc/$f")"
+    echo "$f: $user $(yn named "$user" "$r/etc/$f"), $old $(yn named "$old" "$r/etc/$f")"
 done
-echo "groups listing tester: $(member tester "$r/etc/group")"
+echo "groups listing $user: $(member "$user" "$r/etc/group")"
 echo "groups listing $old: $(member "$old" "$r/etc/group")"
-echo "shadow hash is the one given: $(yn test "$(awk -F: '$1=="tester" {print $2}' "$r/etc/shadow")" = "$hash")"
+shadow_of() { awk -F: -v u="$1" -v h="$hash" '$1==u {print ($2==h ? "the hash given" : ($2 ~ /^[!*]/ ? "locked" : "another value"))}' "$r/etc/shadow"; }
+echo "shadow field of $user: $(shadow_of "$user"), of $old: $(shadow_of "$old")"
+# The Wi-Fi keyfiles are left out, since a keyfile's name is its network's.
+echo "files under /etc naming $old: $(grep -rlw -- "$old" "$r/etc" 2>/dev/null | grep -v '/NetworkManager/system-connections/' | sed "s#^$r##" | tr '\n' ' ')"
 echo "homes: $(ls -ln "$r/home" | awk 'NR>1 {print $3":"$4, $NF}' | tr '\n' ' ')"
 for ak in $(find "$r/home" -name authorized_keys); do
     echo "authorized_keys ${ak#$r}: lines $(wc -l < "$ak"), is the key $(yn test "$(cat "$ak")" = "$key"), owner $(stat -c '%u:%g %a' "$ak")"
@@ -105,10 +143,24 @@ echo "hostname: $(cat "$r/etc/hostname"), hosts: $(grep '^127\.0\.1\.1' "$r/etc/
 echo "wlan keyfiles: $(grep -l '^ssid=IEEE$' "$r"/etc/NetworkManager/system-connections/* 2>/dev/null | wc -l) for IEEE, modes $(stat -c %a "$r"/etc/NetworkManager/system-connections/* 2>/dev/null | tr '\n' ' ')"
 echo "localtime: $(readlink "$r/etc/localtime")"
 echo "keyboard: $(grep '^XKBLAYOUT' "$r/etc/default/keyboard" 2>/dev/null)"
-echo "ssh enabled: $(yn test -L "$r/etc/systemd/system/multi-user.target.wants/ssh.service"), sshd password logins: $(grep -rh '^PasswordAuthentication' "$r/etc/ssh/sshd_config" "$r/etc/ssh/sshd_config.d" 2>/dev/null | tr '\n' ' ')"
+f=$r/boot/firmware/ssh
+echo "after the apply: ssh flag on the boot partition $(yn test -e "$f"), ssh.service enabled $(yn test -L "$wants/ssh.service"), sshd_config.d: $(ls "$r/etc/ssh/sshd_config.d" | tr '\n' ' ')"
+if [ -x "$r/usr/lib/padforge-embedded-firstboot/sshswitch" ]; then
+    set +e
+    chroot "$r" /usr/lib/padforge-embedded-firstboot/sshswitch > "$t/sshswitch.log" 2>&1
+    sw=$?
+    set -e
+    echo "after sshswitch (exit $sw): ssh flag $(yn test -e "$f"), ssh.service enabled $(yn test -L "$wants/ssh.service")"
+    sed 's/^/  | /' "$t/sshswitch.log"
+fi
+# sshd -T prints the settings sshd would run with. It needs a host key,
+# which the image makes at its first boot, so a throwaway one is given.
+ssh-keygen -q -t ed25519 -N '' -C preseed-test-host -f "$r/var/tmp/sandbox-host-key"
+mkdir -p "$r/run/sshd"
+echo "sshd -T: $(chroot "$r" /usr/sbin/sshd -T -h /var/tmp/sandbox-host-key 2>&1 | grep -E '^(passwordauthentication|kbdinteractiveauthentication|pubkeyauthentication|permitrootlogin|authenticationmethods) ' | tr '\n' ',')"
 echo "sudoers.d: $(ls "$r/etc/sudoers.d" | tr '\n' ' '), visudo -c: $(chroot "$r" visudo -c > /dev/null 2>&1 && echo pass || echo FAIL)"
 echo "nopasswd rules: $(cat "$r"/etc/sudoers.d/*nopasswd* 2>/dev/null | grep -v '^#' | awk '{print $1}' | tr '\n' ' ')"
 c=$r/boot/firmware/rpi-preseed.toml
-echo "config left on boot: $(yn test -f "$c"), hash in it $(yn grep -qF "$hash" "$c"), wifi password in it $(yn grep -q '^password = "password"' "$c")"
+echo "config left on boot: $(yn test -f "$c"), hash in it $(yn grep -qF -- "$hash" "$c"), wifi password in it $(yn grep -q '^password = "password"' "$c")"
 echo "apply log, last lines:"; tail -n 15 "$t/apply.log" | sed 's/^/  | /'
 echo SANDBOX_END

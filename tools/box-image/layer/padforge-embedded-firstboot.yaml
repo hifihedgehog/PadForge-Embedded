@@ -5,7 +5,9 @@
 #  is built from Raspberry Pi's source (rpi-preseed-deb.sh), runs before
 #  NetworkManager and avahi and sets the running hostname
 #  (padforge-embedded-firstboot.d), and the first user's sudoers rule gets
-#  the mode visudo requires and the file a rename rewrites.
+#  the mode visudo requires and the file a rename rewrites. sshd stays off
+#  until Raspberry Pi Imager's SSH setting turns it on, as on Raspberry Pi
+#  OS.
 # X-Env-Layer-Version: 1.0.0
 # X-Env-Layer-Requires: rpi-preseed,network-manager,device-user-admin
 #
@@ -38,6 +40,16 @@ mmdebstrap:
     # synth_layer_pre, lib/common.sh), which a Windows checkout gives as
     # 0755, and systemd warns about a drop-in marked executable.
     - chmod 0644 $1/usr/lib/systemd/system/rpi-preseed.service.d/padforge-embedded.conf
+    - chmod 0644 $1/usr/lib/systemd/system/padforge-embedded-sshswitch.service
+    - chmod 0755 $1/usr/lib/padforge-embedded-firstboot/sshswitch
+    # rpi-image-gen's openssh-server layer enables sshd, and Debian's default
+    # sshd_config takes passwords, so a card Imager writes with a password and
+    # SSH off would still take that password over SSH. Raspberry Pi OS ships
+    # sshd off, and its sshswitch.service turns it on when the boot partition
+    # holds a file named ssh, which rpi-preseed writes when Imager's SSH
+    # setting is on. padforge-embedded-sshswitch.service is that service.
+    - $BDEBSTRAP_HOOKS/disable-units "$1" ssh
+    - $BDEBSTRAP_HOOKS/enable-units "$1" padforge-embedded-sshswitch
     - |-
       set -eu
       cp "$IGconf_box_preseed" "$1/var/tmp/rpi-preseed.deb"

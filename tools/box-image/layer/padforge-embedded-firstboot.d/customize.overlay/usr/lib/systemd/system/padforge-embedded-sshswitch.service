@@ -1,0 +1,13 @@
+# Raspberry Pi OS's sshswitch.service (debian/raspberrypi-sys-mods.sshswitch.service
+# in raspberrypi-sys-mods at 15fa448), after rpi-preseed, which writes the
+# file at the first boot, and after this image's host key service.
+[Unit]
+Description=Turn on SSH if /boot/firmware/ssh is present
+After=rpi-preseed.service ssh-hostkeys-generate.service boot-firmware.mount
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/padforge-embedded-firstboot/sshswitch
+
+[Install]
+WantedBy=multi-user.target
