@@ -309,10 +309,35 @@ class States(unittest.TestCase):
         self.h.step()
         self.assertEqual(self.h.state, "hotspot")
 
+    def test_saved_network_at_start_waits_before_opening(self):
+        self.nm.scan_list = [net("Away")]
+        self.nm.saved = [("home", "Home")]
+        self.h.step()
+        self.assertEqual(self.h.state, "connecting")
+        self.assertNotIn(("up", self.h.hotspot_uuid), self.nm.calls)
+        self.clock.t += 119
+        self.h.step()
+        self.assertEqual(self.h.state, "connecting")
+        self.clock.t += 2
+        self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
+
+    def test_saved_network_that_comes_back_in_the_wait(self):
+        self.nm.saved = [("home", "Home")]
+        self.h.step()
+        self.clock.t += 60
+        self.nm.active_rows = [("home", "802-11-wireless", "activated")]
+        self.h.step()
+        self.assertEqual(self.h.state, "connected")
+        self.assertNotIn(("up", self.h.hotspot_uuid), self.nm.calls)
+
     def test_retry_joins_a_saved_network(self):
         self.nm.scan_list = [net("Home")]
         self.nm.saved = [("home", "Home")]
         self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
         self.nm.active_rows = [(self.h.hotspot_uuid, "802-11-wireless", "activated")]
         self.clock.t += 179
         self.h.step()
@@ -326,6 +351,9 @@ class States(unittest.TestCase):
         self.nm.scan_list = [net("Home")]
         self.nm.saved = [("home", "Home")]
         self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
         self.clock.t += 170
         self.nm.station_count = 1
         self.h.step()
@@ -355,6 +383,8 @@ class States(unittest.TestCase):
     def test_join_saves_checks_and_replaces_the_old_profile(self):
         self.nm.scan_list = [net("Home")]
         self.nm.saved = [("old", "Home"), ("other", "Elsewhere")]
+        self.h.step()
+        self.clock.t += 121
         self.h.step()
         nid = self.h.networks[0]["id"]
         self.assertEqual(self.h.answer({"op": "join", "id": nid, "password": " pass:\\word "}), {"accepted": True})

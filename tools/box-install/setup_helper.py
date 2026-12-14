@@ -484,7 +484,13 @@ class Helper:
                 self._set("connecting")
                 return
         self.lost_since = self.lost_since or now
-        if state == "starting" or now - self.lost_since >= self.lost_s:
+        # A box with no saved network has nothing to wait for at its start.
+        # One with a saved network gives it lost_s from the start, as after a
+        # loss, so that a box that boots before its router does not open the
+        # access point at once. comitup also tries its saved networks before
+        # its first access point (comitup/states.py 106-141).
+        first = state == "starting" and not self.nm.saved_wifi(skip={self.hotspot_uuid})
+        if first or now - self.lost_since >= self.lost_s:
             self._open_hotspot(scan=True)
         else:
             self._set("connecting")

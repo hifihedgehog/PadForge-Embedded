@@ -33,6 +33,12 @@ if [ -n "$(git -C "$repo" status --porcelain -- tools)" ]; then
 fi
 pages="${PAGES:-$repo/../pages}"
 pagecommit="$(git -C "$pages" rev-parse --short "${PAGECOMMIT:-HEAD}")"
+# A page without the setup view would leave the setup network's redirect
+# pointing at a missing file (setup-redirect, model/PageServer.cs).
+if ! git -C "$pages" cat-file -e "$pagecommit:tools/box/web/setup.html" 2> /dev/null; then
+    echo "the page at $pagecommit has no tools/box/web/setup.html, no payload made"
+    exit 1
+fi
 rg="${SOURCES:-$repo/../sources}/raw-gadget"
 rgc="$(git -C "$rg" rev-parse --short=7 "${RAWGADGET:-8c6de54}")"
 pfc="$(git -C "$C/pf" rev-parse --short=9 HEAD)"

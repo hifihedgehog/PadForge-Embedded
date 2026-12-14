@@ -45,6 +45,9 @@ public sealed class PageServer
     {
         public string Profile { get; set; }
         public string Code { get; set; }
+        /// <summary>True once the code has opened the page. Until then a
+        /// join on the setup view hands the code over (Join).</summary>
+        public bool CodeUsed { get; set; }
     }
 
     const string Cookie = "bx";
@@ -386,8 +389,10 @@ public sealed class PageServer
     /// <summary>A join from the setup view, { id, password }, passed to the
     /// helper, which answers before its access point closes, as wifi-connect
     /// answers its connect request (src/server.rs 182-203 at 8c0b37d). An
-    /// accepted join's answer carries the access code and the address to
-    /// open once the box is on the chosen network (Plan, item 4). The
+    /// accepted join's answer carries the address to open once the box is on
+    /// the chosen network, and the access code until the code has opened the
+    /// page once (Plan, item 4). A box that is set up and has reopened its
+    /// open setup network then gives no code to whoever joins it. The
     /// password goes to the helper alone and into no log.</summary>
     async Task Join(HttpListenerRequest req, HttpListenerResponse res)
     {
@@ -449,10 +454,19 @@ public sealed class PageServer
             await Text(res, 200, "application/json", JsonSerializer.Serialize(new { accepted = false, error }));
             return;
         }
-        _log("setup: the helper took a join, and its answer carried the access code");
-        string code = _saved.Code;
-        string address = $"http://{Environment.MachineName}.local:{_o.Port}/?code={code}";
-        await Text(res, 200, "application/json", JsonSerializer.Serialize(new { accepted = true, code, address }));
+        bool handOver;
+        lock (_saved) handOver = !_saved.CodeUsed;
+        string page = $"http://{Environment.MachineName}.local:{_o.Port}/";
+        if (handOver)
+        {
+            _log("setup: the helper took a join, and its answer carried the access code");
+            string code = _saved.Code;
+            await Text(res, 200, "application/json",
+                JsonSerializer.Serialize(new { accepted = true, code, address = page + "?code=" + code }));
+            return;
+        }
+        _log("setup: the helper took a join, and its answer left out the access code, which has opened the page");
+        await Text(res, 200, "application/json", JsonSerializer.Serialize(new { accepted = true, address = page }));
     }
 
     const string Unauthorized = """
@@ -471,10 +485,27 @@ public sealed class PageServer
         {
             // The cookie carries the code for the page's other requests.
             res.Headers.Add("Set-Cookie", $"{Cookie}={code}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Strict");
+            MarkCodeUsed();
             return true;
         }
         var c = req.Cookies[Cookie];
-        return c != null && Same(c.Value, code);
+        if (c == null || !Same(c.Value, code)) return false;
+        MarkCodeUsed();
+        return true;
+    }
+
+    /// <summary>Records once, in the state file, that the code has opened
+    /// the page, so that a join on the setup view stops handing it over
+    /// (Join). The page server is the state file's only writer.</summary>
+    void MarkCodeUsed()
+    {
+        lock (_saved)
+        {
+            if (_saved.CodeUsed) return;
+            _saved.CodeUsed = true;
+            try { Save(_o.StateFile, _saved); }
+            catch (Exception e) { _log("could not record that the access code has opened the page: " + e.Message); }
+        }
     }
 
     static bool Same(string a, string b) =>
