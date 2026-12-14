@@ -972,7 +972,8 @@
     // IsChecked, whose setter adds its mode to the action's cycle CSV or
     // takes it out. o: { options (the list's member), command (the
     // reset's), words (the step's name), hint, reset and box (their
-    // PadPage.xaml lines) }.
+    // PadPage.xaml lines), leftOut (the Modes whose boxes the page leaves
+    // out, if any) }.
     function modeCycle(src, a, o) {
         var part = K.stack();
         var row = part.appendChild(line());
@@ -985,7 +986,9 @@
             osrc = new K.Source();
             grid.textContent = "";
             K.list(a[o.options]).forEach(function (option) {
-                if (option && typeof option === "object" && option.$id !== undefined) grid.appendChild(tag(optionBox(osrc, option), o.box));
+                if (!option || typeof option !== "object" || option.$id === undefined) return;
+                if (o.leftOut && o.leftOut.indexOf(option.Mode) >= 0) return;
+                grid.appendChild(tag(optionBox(osrc, option), o.box));
             });
         }
         fill();
@@ -1773,14 +1776,17 @@
         // 19-25), and its boxes (15300-15313) are CycleModeOptions, made
         // once in the Lighting card's order (MacroItem.cs 3765-3790). An
         // option's IsChecked adds its mode to LightbarCycleModesCsv or takes
-        // it out (9231-9254).
+        // it out (9231-9254). Left out on the box, as it needs
+        // the PC: Screen Color's box (3778), whose mode reads
+        // the picture on the PC's display.
+        // A cycle that holds it keeps it.
         {
             flag: "IsLightbarModeCycleType",
             members: ["CycleModeOptions"],
             build: function (src, a) {
                 return modeCycle(src, a, {
                     options: "CycleModeOptions", command: "ResetLightbarCycleModesCommand", words: SW.MacroAction_Type_LightbarModeCycle,
-                    hint: SW.Macro_LightbarCycleModes_Hint, reset: 15295, box: 15308
+                    hint: SW.Macro_LightbarCycleModes_Hint, reset: 15295, box: 15308, leftOut: ["ScreenColor"]
                 });
             }
         },

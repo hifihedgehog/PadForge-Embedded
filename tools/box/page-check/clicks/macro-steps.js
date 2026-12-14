@@ -1329,7 +1329,9 @@
     // checked gives 0,1,2,3,4,11,12,13, Player Number's then adds 16 at the
     // end, and Static's cleared takes out 1. The reset (15295) runs
     // ResetLightbarCycleModesCommand (MacroAction.ResetCollections.cs
-    // 19-25).
+    // 19-25). The page draws no box for Screen Color, left out under the
+    // page's own rules (pages/pad-macro-actions.js), so the boxes are
+    // matched to the options it draws.
     var LIGHTBAR_CYCLE = {
         options: "CycleModeOptions", key: "Mode", csv: "LightbarCycleModesCsv", box: 15308, reset: 15295,
         command: "ResetLightbarCycleModesCommand", orderWords: "the Lighting card's order",
@@ -1339,7 +1341,7 @@
         def: "1,2,3,4,11,12,13",
         defModes: ["Static", "Breathing", "Rainbow", "ColorCycle", "InputReactive", "InputReactiveCycle", "InputReactiveFixed"],
         clicks: [["Off", true, "0,1,2,3,4,11,12,13"], ["PlayerNumber", true, "0,1,2,3,4,11,12,13,16"], ["Static", false, "0,2,3,4,11,12,13,16"]],
-        done: "Off's box and Player Number's were checked and Static's cleared"
+        done: "Off's box and Player Number's were checked and Static's cleared", leftOut: ["ScreenColor"]
     };
     // A mode cycle step's boxes and its reset, as modeCycle in
     // pages/pad-macro-actions.js draws them. c: { options (the action's
@@ -1348,7 +1350,8 @@
     // reset's), order (the modes in the list's order) and orderWords, def
     // (a new step's CSV) and defModes (the modes it checks), clicks ([mode,
     // checked after, CSV after] for each box clicked) and done (their
-    // words) }. Each box's words are its option's Label. A fresh
+    // words), leftOut (the modes the page draws no box for) }. Each box's
+    // words are its option's Label. A fresh
     // connection reads the CSV and every option's IsChecked as the step
     // starts and after the second and the third box. Then the reset, which
     // runs the command once the box offers it, and must be disabled while
@@ -1357,15 +1360,18 @@
         var opts = list(M.byId(action.$id)[c.options]);
         var order = opts.map(function (o) { return o && o[c.key]; });
         if (text(order) !== text(c.order)) throw new Error(c.options + " holds " + text(order) + ", not " + c.orderWords);
+        var left = c.leftOut || [];
+        var drawn = opts.filter(function (o) { return left.indexOf(o[c.key]) < 0; });
+        var drawnOrder = drawn.map(function (o) { return o[c.key]; });
         var boxes = await B.waitFor(function () {
             var all = fields.querySelectorAll('[data-pf="' + c.box + '"]');
-            return all.length === opts.length && shown(all[0]) && all;
-        }, 4000, "a box for each of the " + opts.length + " " + c.options + " (" + c.box + ")");
-        opts.forEach(function (o, i) {
+            return all.length === drawn.length && shown(all[0]) && all;
+        }, 4000, "a box for each of the " + drawn.length + " " + c.options + " the page draws (" + c.box + ")");
+        drawn.forEach(function (o, i) {
             if (boxes[i].textContent !== o.Label) throw new Error("box " + i + " shows " + text(boxes[i].textContent) + ", not its option's " + text(o.Label));
         });
         function checked(i) { return boxes[i].querySelector("input").checked; }
-        function shows(modes) { return c.order.every(function (m, i) { return checked(i) === (modes.indexOf(m) >= 0); }); }
+        function shows(modes) { return drawnOrder.every(function (m, i) { return checked(i) === (modes.indexOf(m) >= 0); }); }
         async function readBack(csv, modes, when) {
             var f = await B.fresh();
             if (f.get(action.$id, c.csv) !== csv)
@@ -1379,7 +1385,7 @@
         await readBack(c.def, c.defModes, "as the step starts");
         var modes = c.defModes.slice(), seen = [];
         for (var i = 0; i < c.clicks.length; i++) {
-            var mode = c.clicks[i][0], on = c.clicks[i][1], csv = c.clicks[i][2], at = c.order.indexOf(mode), o = opts[at], what = mode + "'s box (" + c.box + ")";
+            var mode = c.clicks[i][0], on = c.clicks[i][1], csv = c.clicks[i][2], at = drawnOrder.indexOf(mode), o = drawn[at], what = mode + "'s box (" + c.box + ")";
             B.click(square(boxes[at]), what);
             modes = on ? modes.concat([mode]) : modes.filter(function (m) { return m !== mode; });
             seen.push(csv);
@@ -1391,6 +1397,7 @@
         out.records.push({
             line: c.box, check: c.csv + " " + text(c.def) + " to " + seen.map(text).join(", then ")
                 + " as " + c.done + ", read on a fresh connection after the second and the third with every option's IsChecked, and the boxes show it"
+                + (left.length ? ". The page draws " + drawn.length + " boxes in " + c.orderWords + ", with none for " + left.join(" or ") + ", which the box lists" : "")
         });
         var reset = pf(fields, c.reset), resetWhat = "the grid's reset (" + c.reset + ")";
         if (!shown(reset)) throw new Error(resetWhat + " does not show");
