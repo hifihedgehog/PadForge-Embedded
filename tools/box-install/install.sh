@@ -19,8 +19,9 @@
 #  2. Makes the system user _padforge, whose home /var/lib/padforge-embedded
 #     holds the box's program, because PadForge keeps its settings and other
 #     files beside its program (App.xaml.cs 531, SettingsService.cs 251). A
-#     box installed before the user had that name gets its account renamed
-#     from padforge.
+#     box installed before the user had that name gets its account and group
+#     renamed from padforge, and its unit, udev rule and setup helper take
+#     the new name before the new ones replace them.
 #  3. Puts SDL, the shim, the bridge and its script in
 #     /usr/lib/padforge-embedded and the page and the controller art in
 #     /usr/share/padforge-embedded, all owned by root.
@@ -115,28 +116,59 @@ DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends $ru
 # with _ and not a person's (SYS_NAME_REGEX and NAME_REGEX in
 # /etc/adduser.conf), and the image's _apt begins with it too, so the name
 # padforge stays free for the user's own account, which Raspberry Pi
-# Imager can make. A box installed before had the system
-# account padforge. It is found by its home and its system UID, not by its
-# name, since a person's account can now have that name, and it keeps its
-# UID and GID, so its files keep their owner. It is renamed with usermod
-# and groupmod while nothing runs as it, as rpi-preseed renames the first
-# user (_rename_user_live and _uid1000_busy in src/apply/user.sh, lines 336
-# and 10 at 01a35de).
+# Imager can make. useradd, usermod and groupmod take the name
+# (is_valid_name in shadow's lib/chkname.c at 4.17.4). A box installed
+# before had the system account padforge. It is found by its home and its
+# system UID, not by its name, since a person's account can now have that
+# name, and it keeps its UID and GID, so its files keep their owner. It is
+# renamed as rpi-preseed renames the first user (apply_user and
+# _rename_user_live in src/apply/user.sh at 01a35de): never while a process
+# runs as it, with usermod and then groupmod, and the files that name it
+# are rewritten at once, so a run that stops before the new files replace
+# them leaves a box that starts under the new name. Every check that can
+# refuse runs before anything changes.
 U=_padforge
 getent group input > /dev/null || groupadd --system input
 acct=$(awk -F: -v h="$H" '$6 == h && $3 > 0 && $3 < 1000 { print $1; exit }' /etc/passwd)
-if [ -n "$acct" ] && [ "$acct" != "$U" ]; then
-    if getent passwd "$U" > /dev/null; then
+grp=
+if [ -n "$acct" ]; then
+    grp=$(getent group "$(id -g "$acct")" | cut -d: -f1)
+    if [ "$acct" != "$U" ] && getent passwd "$U" > /dev/null; then
         say "the account $U exists and its home is not $H, so the box's account $acct keeps its name"
         exit 1
     fi
+    if [ "$grp" = padforge ] && getent group "$U" > /dev/null; then
+        say "the group $U exists and is not the box's, so the box's group padforge keeps its name"
+        exit 1
+    fi
+fi
+if [ -n "$acct" ] && { [ "$acct" != "$U" ] || [ "$grp" = padforge ]; }; then
+    was=no
     if [ "$live" = yes ] && systemctl is-active --quiet padforge-embedded.service; then
         say "stopping the running box"
         systemctl stop padforge-embedded.service
+        was=yes
     fi
-    usermod -l "$U" "$acct"
-    say "renamed the box's account $acct to $U"
-    acct=$U
+    # usermod refuses an account that a process has as its real, effective
+    # or saved UID (user_busy, lib/user_busy.c 137-139, called at
+    # src/usermod.c 2195-2207 in shadow at 4.17.4), and the box would stay
+    # stopped. This looks for the same three on every thread, starts the
+    # box again and refuses before anything changes. pgrep -u, which
+    # rpi-preseed uses, sees the effective UID alone.
+    if ps -e -L -o ruid=,euid=,suid= | awk -v u="$(id -u "$acct")" '$1 == u || $2 == u || $3 == u { f = 1 } END { exit !f }'; then
+        say "a process still runs as $acct, so the box's account keeps its name"
+        if [ "$was" = yes ]; then systemctl start padforge-embedded.service; fi
+        exit 1
+    fi
+    if [ "$acct" != "$U" ]; then
+        usermod -l "$U" "$acct"
+        say "renamed the box's account $acct to $U"
+        acct=$U
+    fi
+    if [ "$grp" = padforge ]; then
+        groupmod -n "$U" padforge
+        say "renamed the box's group padforge to $U"
+    fi
 fi
 if [ -z "$acct" ]; then
     if getent group "$U" > /dev/null; then opt="--gid $U"; else opt=--user-group; fi
@@ -144,13 +176,17 @@ if [ -z "$acct" ]; then
     useradd --system $opt --home-dir "$H" --no-create-home --shell /usr/sbin/nologin \
         --comment "PadForge Embedded" "$U"
 fi
-# The account's own group goes with it, also after a run that stopped
-# between the two renames.
-grp=$(getent group "$(id -g "$U")" | cut -d: -f1)
-if [ "$grp" = padforge ]; then
-    groupmod -n "$U" padforge
-    say "renamed the box's group padforge to $U"
-fi
+# The unit, the udev rule and the setup helper that an earlier install put
+# in place name the account until steps 4, 6 and 7 replace them, so they
+# take its new name now, as rpi-preseed rewrites the sudoers files that
+# name the first user after its rename.
+for f in /etc/systemd/system/padforge-embedded.service /etc/udev/rules.d/70-padforge-embedded.rules "$L/setup-helper"; do
+    if [ -f "$f" ] && grep -qE '^(User|Group)=padforge$|GROUP="padforge"|^PAGE_USER = "padforge"$' "$f"; then
+        sed -i -e 's/^User=padforge$/User=_padforge/' -e 's/^Group=padforge$/Group=_padforge/' \
+            -e 's/GROUP="padforge"/GROUP="_padforge"/' -e 's/^PAGE_USER = "padforge"$/PAGE_USER = "_padforge"/' "$f"
+        say "$f now names $U"
+    fi
+done
 install -d -o "$U" -g "$U" -m 0750 "$H"
 
 # 3. The program and its parts. A program file the old version listed and
