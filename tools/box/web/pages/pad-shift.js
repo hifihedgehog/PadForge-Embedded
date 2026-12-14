@@ -18,14 +18,10 @@
 // Not drawn: Record beside each input (InputRecordButton and
 // ChordSecondRecordButton, 136-138 and 167-169), whose calls the box does
 // not take, and the picture a layer's icon can be (IconPickerImage,
-// 104-106), which the page has no way to load. The flyout row (FlyoutRow,
-// 366-380), which sets how long the Shift Layer Flyout shows the layer on
-// the PC's screen, is left out under the rule that the page leaves
-// out what cannot apply on a box, as the box leaves
-// FlyoutRowVisible false. Delete Layer shows where PadForge shows it and
-// takes no click yet: it opens a confirm the page does not draw yet
-// (DeleteLayerButton_Click, ShiftActivatorDialog.xaml.cs 1053-1057,
-// PadPage.xaml.cs 3460-3464).
+// 104-106), which the page has no way to load. Delete Layer shows where
+// PadForge shows it and takes no click yet: it opens a confirm the page
+// does not draw yet (DeleteLayerButton_Click, ShiftActivatorDialog.xaml.cs
+// 1053-1057, PadPage.xaml.cs 3460-3464).
 (function (global) {
     "use strict";
 
@@ -54,6 +50,7 @@
         Pad_Shift_Mode: "Mode", // 4058
         Pad_Shift_Kind: "Activator Kind", // 4093
         Pad_Shift_HostLayer: "Only While in Layer", // 4086
+        Pad_Shift_Flyout: "Flyout", // 4111
         Pad_Shift_HostLayer_Tooltip: "The input only counts while the chosen layer is active. The check happens when the input goes down and holds for the whole press. Any Layer means the input always counts. Author each layer\u2019s exits on that layer, with another activator or a Switch Layer macro.", // 4088
         Pad_Shift_FireOnRelease: "Fire on Release", // 4106
         Pad_Shift_FireOnRelease_Tooltip: "Waits until the button is let go before this activator fires. If a hold delay is set, the press must last that long for the release to count.", // 4107
@@ -619,7 +616,7 @@
     // name by its place among those with none: the name row in the body,
     // Fire on Release's row and then Also Fire's in More. Base's window
     // moves FlyoutRow and ColorBlock to the body (CollapseForBaseMode,
-    // 181-189). A row the page does not draw, FlyoutRow, is passed over.
+    // 181-189).
     var BODY = ["", "InputRow", "ChordSecondRow", "AxisThresholdRow", "UnmappedRow", "ShiftMore"];
     var MORE = ["ModeRow", "KindRow", "HostLayerRow", "", "", "CycleBlock", "DelayRow", "AutoCancelRow", "FlyoutRow", "ColorBlock"];
     function place(into, names, rows, unnamed) {
@@ -703,6 +700,19 @@
             format: function (x) { return Kit.fixedF(x, 0); }, boxMinWidth: 42, unit: SW.Common_Ms,
             reset: Kit.resetButton(src, d, "ResetAutoCancel_Click", SW.Pad_ResetShiftAutoCancel)
         });
+        // The flyout row (366-380): how long the Shift Layer Flyout shows
+        // the layer, filled by InitFlyoutRow (ShiftActivatorDialog.xaml.cs
+        // 196-213) with three choices for a shift layer and two for Base,
+        // and the label's and the picker's tooltip the one for the window's
+        // kind. It shows while the flyout is on under Extras, Overlays
+        // (PadPage.xaml.cs 3298-3301), which the box reads as PadForge
+        // does. As the overlays under Extras can, the
+        // flyout can run on a display attached to the box.
+        rows.FlyoutRow = choiceRow(v, Kit, SW.Pad_Shift_Flyout, str(d.FlyoutLabelToolTip),
+            choicePicker(v, Kit, "FlyoutComboSelectedValue", {
+                items: "FlyoutComboItems", display: "Name", value: "Value",
+                label: SW.Pad_Shift_Flyout, tip: str(d.FlyoutComboToolTip)
+            }), "Flyout");
         rows.ColorBlock = colorBlock(v, Kit);
 
         // Each row shows while the box shows its part: a check box's row
@@ -710,7 +720,8 @@
         [["InputRow", "InputRowVisible"], ["ChordSecondRow", "ChordSecondRowVisible"],
             ["AxisThresholdRow", "AxisThresholdRowVisible"], ["UnmappedRow", "UnmappedRowVisible"],
             ["ShiftMore", "ShiftMoreVisible"], ["KindRow", "KindRowVisible"], ["HostLayerRow", "HostLayerRowVisible"],
-            ["CycleBlock", "CycleBlockVisible"], ["DelayRow", "DelayRowVisible"], ["AutoCancelRow", "AutoCancelRowVisible"]
+            ["CycleBlock", "CycleBlockVisible"], ["DelayRow", "DelayRowVisible"], ["AutoCancelRow", "AutoCancelRowVisible"],
+            ["FlyoutRow", "FlyoutRowVisible"]
         ].forEach(function (p) { shownBy(src, d, rows[p[0]], p[1]); });
         shownBy(src, d, fire, "FireOnReleaseBoxVisible");
         shownBy(src, d, postpone, "PostponeMappingBoxVisible");
