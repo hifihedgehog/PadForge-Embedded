@@ -890,11 +890,30 @@ public sealed class PageServer
     static Saved LoadSaved(string path)
     {
         Saved s;
-        try { s = JsonSerializer.Deserialize<Saved>(File.ReadAllText(path)) ?? new Saved(); }
+        bool noRecord = false;
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(path));
+            s = doc.Deserialize<Saved>() ?? new Saved();
+            noRecord = doc.RootElement.ValueKind == JsonValueKind.Object
+                && !doc.RootElement.TryGetProperty(nameof(Saved.CodeUsed), out _);
+        }
         catch (Exception) { s = new Saved(); }
         if (string.IsNullOrEmpty(s.Code) || s.Code.Length != 6 || !s.Code.All(char.IsAsciiDigit))
         {
             s.Code = RandomNumberGenerator.GetInt32(0, 1000000).ToString("D6", CultureInfo.InvariantCulture);
+            Save(path, s);
+        }
+        else if (noRecord)
+        {
+            // A state file written before box.json recorded CodeUsed
+            // holds a code that already reached the box's owner, read from
+            // the file or carried by every join's answer, so it counts as
+            // used. Home Assistant likewise marks a step done in a store
+            // written before the step existed (_async_migrate_func and
+            // async_setup, homeassistant/components/onboarding/__init__.py
+            // 58-72 and 114-126 at 21a8468).
+            s.CodeUsed = true;
             Save(path, s);
         }
         return s;

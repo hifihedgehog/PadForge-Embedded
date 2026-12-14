@@ -361,4 +361,15 @@ stop
 start || exit 1
 s=$(get "$local_host" /)
 echo "after a restart, / with no cookie: $s, the view $(has '<title>Access Code</title>' "$t/body"), code used: $(used)"
+
+# A state file written before box.json recorded CodeUsed holds the
+# profile and the code alone. The program counts that code as used.
+stop
+python3 -I -c 'import json, sys; d = json.load(open(sys.argv[1])); d.pop("CodeUsed", None); json.dump(d, open(sys.argv[1], "w"))' "$state"
+echo "the state file without CodeUsed: $(python3 -I -c 'import json, sys; print("yes" if "CodeUsed" not in json.load(open(sys.argv[1])) else "no")' "$state")"
+start || exit 1
+s=$(get "$local_host" /)
+echo "  / with no cookie: $s, the view $(has '<title>Access Code</title>' "$t/body"), code in it $(has "$c" "$t/body"), code used: $(used), the same code $([ "$(code)" = "$c" ] && echo yes || echo no)"
+s=$(get "$local_host" /first-visit)
+echo "  /first-visit: $s, code in it $(has "$c" "$t/body")"
 echo "log lines naming the code: $(grep -cF -- "$c" "$t/serve.log"), the redirect's error output: $(wc -l < "$t/redirect.err") lines"
