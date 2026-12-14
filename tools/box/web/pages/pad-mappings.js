@@ -2592,14 +2592,13 @@
     // pad-shift.js draws, on Base the window of Base's name and color
     // (3403-3420). Rename opens the rename popup (3648-3688). On Base the
     // box runs Configure for it (3654-3658) and opens no popup, so the page
-    // sets no renameMask. Delete asks a confirm (ConfirmAndDeleteLayer,
-    // 3914-3920) the page does not show yet, so it stands disabled. Copy,
-    // Paste and Clear run at once for a person (3801-3912). Copy keeps the
-    // layer's rows in a list every slot shares, never the clipboard
-    // (3321-3324, 3801-3819), and Paste puts that list on the layer
-    // (3821-3822), or does nothing while nothing has been copied
-    // (PasteLayer, 3829-3840). An item the box does not offer stands
-    // disabled.
+    // sets no renameMask. Delete runs ShiftLayer_Delete_Click, which asks
+    // PadForge's confirm (ConfirmAndDeleteLayer, 3914-3972) on the box, and
+    // pad-shift.js draws it. Copy, Paste and Clear run at once for a person
+    // (3801-3912). Copy keeps the layer's rows in a list every slot shares,
+    // never the clipboard (3321-3324, 3801-3819), and Paste puts that list on
+    // the layer (3821-3822), or does nothing while nothing has been copied
+    // (PasteLayer, 3829-3840). An item the box does not offer stands disabled.
     function layerMenu(mask, tabButton, at) {
         var pad = sec && sec.pad;
         if (!pad) return;
@@ -2634,7 +2633,10 @@
                 run: on("ShiftLayer_Clear_Click", function () { run(pad, "ShiftLayer_Clear_Click", { mask: mask }); })
             },
             Kit.MENU_SEPARATOR,
-            { words: MW.Pad_Shift_Delete, enabled: false }
+            {
+                words: MW.Pad_Shift_Delete, enabled: offers(pad, "ShiftLayer_Delete_Click"),
+                run: on("ShiftLayer_Delete_Click", function () { run(pad, "ShiftLayer_Delete_Click", { mask: mask }); })
+            }
         ], at);
     }
 

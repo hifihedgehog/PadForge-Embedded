@@ -18,10 +18,12 @@
 // Not drawn: Record beside each input (InputRecordButton and
 // ChordSecondRecordButton, 136-138 and 167-169), whose calls the box does
 // not take, and the picture a layer's icon can be (IconPickerImage,
-// 104-106), which the page has no way to load. Delete Layer shows where
-// PadForge shows it and takes no click yet: it opens a confirm the page
-// does not draw yet (DeleteLayerButton_Click, ShiftActivatorDialog.xaml.cs
-// 1053-1057, PadPage.xaml.cs 3460-3464).
+// 104-106), which the page has no way to load.
+//
+// Delete Layer closes the window, and the box then asks PadForge's confirm
+// (PadPage.xaml.cs 3460-3464), as a layer tab's Delete does. The box holds
+// the confirm as the pad's ConfirmDialog (model/Confirm.cs), and this file
+// draws it in the same frame (The confirm, below).
 (function (global) {
     "use strict";
 
@@ -735,13 +737,18 @@
 
     // The foot (70-87): Delete Layer leading it, DialogQuietButton
     // (Dialogs.xaml 59-67), shown for a layer that exists and is not Base
-    // (430-434). Then the hint that stops a save, DialogFootNote (159-163)
+    // (430-434). It closes the window (DeleteLayerButton_Click,
+    // ShiftActivatorDialog.xaml.cs 1053-1057), and the box asks the
+    // confirm. Then the hint that stops a save, DialogFootNote (159-163)
     // in the wait color, read out politely (common:LiveText.Polite), and
     // Cancel and Save, the default button.
     function foot(v) {
         var d = v.obj, src = v.src;
         var del = button("sh-delete", SW.Pad_Shift_Delete);
-        del.disabled = true;
+        del.disabled = !src.has(d, "DeleteLayerButton_Click");
+        del.addEventListener("click", function () {
+            if (shown === v && src.has(d, "DeleteLayerButton_Click")) src.invoke(d, "DeleteLayerButton_Click");
+        });
         shownBy(src, d, del, "DeleteLayerButtonVisible");
         var hint = h("div", "sh-hint");
         hint.setAttribute("aria-live", "polite");
@@ -858,11 +865,72 @@
         global.BoxDialogWindow.unmount(v, restore);
     }
 
+    // -- The confirm --
+
+    // PadForge's confirm (Views/ConfirmDialog.xaml and .xaml.cs), which a
+    // layer's Delete asks, from a tab or from the window's Delete Layer
+    // (PadPage.xaml.cs 3914-3972 and 3460-3464). The box holds it open as
+    // the pad's ConfirmDialog (model/Confirm.cs) and sends all its words:
+    // the question as the title, what happens as the line under it, and,
+    // when the caller names one, the thing at stake as the body, 13 in the
+    // secondary text (29). The body is padded 22,14,22,18 (7). The foot
+    // holds Cancel, then the action in DialogDangerButton (22), or in
+    // DialogPrimaryButton for a step forward (.cs 41-42), the one key the
+    // box sends. A notice has no action, and its Cancel reads Close (35-36).
+    // Cancel is the default and the cancel and takes the first focus
+    // (19-21, .cs 45), so Enter and Escape answer Cancel, and the action
+    // runs on a click, or on Enter once Tab has brought the focus to it.
+    var LOOKS = { DialogDangerButton: "ember-destructive", DialogPrimaryButton: "ember-primary" };
+
+    // The confirm drawn now, or null.
+    var asked = null;
+
+    function openConfirm(pad, d, before) {
+        var Win = global.BoxDialogWindow;
+        var v = asked = Win.view(d, before);
+        var src = v.src;
+        v.pad = pad;
+        v.cancel = function () {
+            if (asked === v && src.has(d, "Cancel")) src.invoke(d, "Cancel");
+        };
+        v.enter = v.cancel;
+        Win.frame(v, str(d.Title), { id: "cf-dlg", cls: "cf-dialog" });
+        Win.subtitle(v, str(d.Subtitle));
+        var detail = el("div", "cf-detail", str(d.DetailTextText), v.body);
+        detail.hidden = d.DetailTextVisible !== true;
+        var cancel = button("pr-dlg-button", str(d.CancelButtonContent));
+        cancel.addEventListener("click", function () { v.cancel(); });
+        v.foot.appendChild(cancel);
+        if (d.ActionButtonVisible === true) {
+            var key = typeof d.ActionButtonStyle === "string" && LOOKS.hasOwnProperty(d.ActionButtonStyle)
+                ? d.ActionButtonStyle : "DialogDangerButton";
+            var act = button(LOOKS[key] + " pr-dlg-button", str(d.ActionButtonContent));
+            act.addEventListener("click", function () {
+                if (asked === v && src.has(d, "ActionButton_Click")) src.invoke(d, "ActionButton_Click");
+            });
+            v.foot.appendChild(act);
+        }
+        Win.mount(v);
+        Win.run(v);
+        cancel.focus({ preventScroll: true });
+    }
+
+    function closeConfirm(restore) {
+        var v = asked;
+        if (!v) return;
+        asked = null;
+        global.BoxDialogWindow.unmount(v, restore);
+    }
+
     // -- Following the box --
 
-    // The window of the first pad whose ShiftDialog holds one, from each
-    // graph on. The box opens one window at a time, since it refuses every
-    // other call while one is open.
+    // The window of the first pad whose ShiftDialog holds one, and the
+    // confirm of the first pad whose ConfirmDialog holds one, from each
+    // graph on. The box opens one at a time, since it refuses every other
+    // call while one is open. Delete Layer closes the window and opens the
+    // confirm in one call, so the confirm waits until the window has gone:
+    // the window gives back the page it turned off as it goes, which would
+    // free the page under a confirm drawn over it.
     function follow() {
         var M = model();
         if (!M || !M.onGraph) return;
@@ -872,6 +940,7 @@
             if (padsSrc) padsSrc.close();
             padsSrc = null;
             closeWindow(false);
+            closeConfirm(false);
             var Kit = global.BoxPadKit;
             if (!Kit || !global.BoxDialogWindow) return;
             rootSrc = new Kit.Source();
@@ -882,14 +951,27 @@
                 var before = shown ? shown.before : document.activeElement;
                 closeWindow(!d);
                 if (d) openWindow(pad, d, before);
+                else confirmSync();
+            }
+            function confirmSync() {
+                var pad = list(root.Pads).filter(function (p) { return known(p) && known(p.ConfirmDialog); })[0];
+                var d = pad ? pad.ConfirmDialog : null;
+                if (asked ? asked.obj === d : !d) return;
+                var before = asked ? asked.before : document.activeElement;
+                closeConfirm(!d);
+                if (d && !shown) openConfirm(pad, d, before);
             }
             function pads() {
                 if (padsSrc) padsSrc.close();
                 padsSrc = new Kit.Source();
                 list(root.Pads).forEach(function (p) {
-                    if (known(p)) padsSrc.watch(p, "ShiftDialog", sync);
+                    if (known(p)) {
+                        padsSrc.watch(p, "ShiftDialog", sync);
+                        padsSrc.watch(p, "ConfirmDialog", confirmSync);
+                    }
                 });
                 sync();
+                confirmSync();
             }
             rootSrc.watch(root, "Pads", pads);
             pads();

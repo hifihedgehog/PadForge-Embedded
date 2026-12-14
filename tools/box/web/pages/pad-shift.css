@@ -228,3 +228,9 @@
     color: var(--ButtonForegroundPressed);
 }
 .sh-dialog .ui-button.sh-delete:disabled { border-color: transparent; background: transparent; color: var(--ButtonForegroundDisabled); }
+
+/* PadForge's confirm (Views/ConfirmDialog.xaml) in the same frame: the
+   body padded 22,14,22,18 (7), holding the thing at stake when the box
+   sends one, 13 in the secondary text and wrapping (29). */
+.cf-dialog .pr-dlg-body { padding-bottom: 18px; }
+.cf-detail { color: var(--TextFillColorSecondaryBrush); font-size: 13px; overflow-wrap: break-word; }
