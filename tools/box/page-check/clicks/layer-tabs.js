@@ -40,6 +40,13 @@
 // the window and opens the confirm (3460-3464), which the run cancels. The
 // delete draws the tabs anew (3966-3969), which leaves no control with the
 // keyboard, so a left press gives the Base tab the keyboard again first.
+// Last, with the first layer shown, the window's Delete Layer and the
+// confirm's action delete it, and the slot shows Base (3966). PadForge's
+// switch to Base saves the shown grid first, under the deleted mask
+// (PadViewModel.cs 2782-2783, InputService.cs 11351-11355, SettingsService.cs
+// 6229 and 1201-1232), so the slot keeps rows of a layer it no longer has.
+// A slot the run made takes them with it. After a run on a slot that was
+// there before, put the settings back from a copy.
 //
 // The keyboard goes where WPF puts it. PadForge's window clears it on a
 // press outside a ComboBox, a text box, a PasswordBox or a ListBox
@@ -797,9 +804,38 @@
         await confirmGone("the confirm's Cancel", function (f) { if (!fTab(f, maskA)) return "reads the first layer gone"; });
         heldBy = { el: tabButton("Base"), name: "the Base tab", command: "the window's Delete Layer and the confirm's Cancel" };
         keyboardBack("once the confirm has gone");
+
+        // The window's Delete Layer on the shown layer, answered with the
+        // action: the slot shows Base after the delete (3966), and the grid
+        // reads Base's rows again, where the first row's NoInherit is off.
+        B.step("the shown layer's delete");
+        leftPress(tabButton(maskA), "the first layer's tab");
+        await B.waitFor(function () { return now().ActiveLayerMask === maskA && rowNow().NoInherit === true; }, 8000, "the first layer shown with its first grid row's NoInherit on");
+        await leftPressHolds(maskA, "the first layer's tab");
+        var dsm = await openMenu(maskA, "a right press on the shown layer's tab, for its delete");
+        await runItem(dsm.items, 0, "ShiftLayer_Configure_Click", maskArg(maskA), "Configure Activator on the shown layer's tab");
+        var dsw = await windowOpened("Configure Activator on the shown layer's tab");
+        var hds = B.asks(["DeleteLayerButton_Click", "Cancel", "SaveButton_Click"]);
+        try { B.click(dsw.del, "the window's Delete Layer on the shown layer"); } finally { var gds = hds.stop(); }
+        if (gds.length !== 1 || gds[0].command !== "DeleteLayerButton_Click" || gds[0].id !== dsw.obj.$id) throw new Error("the window's Delete Layer on the shown layer sent " + gds.length + " calls, not one DeleteLayerButton_Click on the window");
+        var c5 = await confirmShown("the window's Delete Layer on the shown layer");
+        var hcs = B.asks(["Cancel", "ActionButton_Click"]);
+        try { B.click(c5.act, "the confirm's action on the shown layer"); } finally { var gas = hcs.stop(); }
+        if (gas.length !== 1 || gas[0].command !== "ActionButton_Click" || gas[0].id !== c5.obj.$id) throw new Error("the confirm's action on the shown layer sent " + gas.length + " calls, not one ActionButton_Click on it");
+        await confirmGone("the confirm's action on the shown layer", function (f) {
+            if (fTab(f, maskA)) return "reads the shown layer still there";
+            if (fTabs(f).length !== tabs2 - 2) return "reads " + fTabs(f).length + " layer tabs";
+            if (f.get(pad.$id, "ActiveLayerMask") !== "Base") return "reads the slot on another layer";
+            if (!f.obj(row) || f.obj(row).NoInherit !== false) return "reads the first grid row's NoInherit other than Base's false";
+        });
+        await B.waitFor(function () { return !tabButton(maskA) && now().ActiveLayerMask === "Base" && rowNow().NoInherit === false; }, 3000, "the shown layer's tab to go and the grid to read Base");
+        masks = masks.filter(function (m) { return m !== maskA; });
+        noKeyboard("after the shown layer's delete, which draws the tabs anew");
         recordIn(WIN, 74, "Delete Layer in the window of a saved layer sends DeleteLayerButton_Click: the window closes and the box opens PadForge's confirm, " +
             "its line naming the layer, read on a fresh connection, and the page shows the confirm once the window has gone, with the page under it turned off. " +
-            "The confirm's Cancel keeps the layer, read on a fresh connection, and the keyboard goes back to the Base tab, which held it before the menu");
+            "The confirm's Cancel keeps the layer, read on a fresh connection, and the keyboard goes back to the Base tab, which held it before the menu. " +
+            "With the layer shown, Delete Layer and the confirm's action delete it: the slot shows Base and the grid's first row reads Base's NoInherit false where the layer's read true, " +
+            "read on a fresh connection, and the tabs are drawn anew, so no control holds the keyboard");
         out.ok = true;
     } catch (e) {
         out.error = String(e && e.message || e);
