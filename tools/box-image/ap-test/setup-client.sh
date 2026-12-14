@@ -2,7 +2,8 @@
 # from a copy that starts with common.sh, with the start time in seconds
 # since 1970 and the setup network's name. It joins the open setup network
 # 25 seconds after the start, checks the name answers, the redirect on
-# port 80 and the page, then leaves and rejoins home.
+# port 80, the page's setup routes and the routes that keep the access
+# code, then leaves and rejoins home.
 L=$D/setup-client.log
 START=$1; NAME=$2
 U=$(nmcli -g UUID,TYPE,DEVICE connection show --active | grep ':802-11-wireless:wlan0$' | cut -d: -f1)
@@ -28,7 +29,7 @@ if nmcli --wait 45 connection up cl-test >/dev/null 2>&1; then say "joined in $(
 fi
 say "address in 10.42.0.0/24 $(ip -4 -o addr show wlan0 | grep -q ' 10\.42\.0\.[0-9]*/24 ' && echo yes || echo no)"
 python3 -I - <<'PY' >> $L 2>&1
-import http.client, socket, time
+import http.client, json, socket, time
 def say(m): print(time.strftime("%H:%M:%S"), m, flush=True)
 name = "connectivity-check.example"
 try:
@@ -50,10 +51,24 @@ try:
     say("port 80 answers %d, location is the setup view: %s" % (st, "yes" if loc == "http://10.42.0.1:8080/setup" else "no"))
 except Exception as e:
     say("port 80 failed: " + type(e).__name__)
-for path in ("/", "/setup"):
+def page(path):
+    c = http.client.HTTPConnection("10.42.0.1", 8080, timeout=6)
+    c.request("GET", path, headers={"Host": "10.42.0.1:8080"})
+    r = c.getresponse()
+    body = r.read()
+    c.close()
+    return r.status, body
+for path in ("/", "/index.html", "/ws", "/transfer/", "/setup", "/setup/state", "/setup/networks"):
     try:
-        st, loc = get("10.42.0.1", 8080, path, "10.42.0.1:8080")
-        say("page %s answers %d" % (path, st))
+        st, body = page(path)
+        note = ""
+        if st == 200 and path == "/setup":
+            note = ", the setup view: %s" % ("yes" if b"<h1>Set Up Wi-Fi</h1>" in body else "no")
+        elif st == 200 and path == "/setup/state":
+            note = ", state %s" % json.loads(body).get("state")
+        elif st == 200 and path == "/setup/networks":
+            note = ", %d networks" % len(json.loads(body).get("networks", []))
+        say("page %s answers %d%s" % (path, st, note))
     except Exception as e:
         say("page %s failed: %s" % (path, type(e).__name__))
 PY
