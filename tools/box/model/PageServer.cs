@@ -537,21 +537,21 @@ public sealed class PageServer
     /// opened the page once (CodeUsed), a GET of / without the code answers
     /// with the first-visit view, and a GET of /first-visit with the code
     /// and the address that carries it, as the setup view's join answers.
-    /// The address names the box by the IPv4 address the visit reached, as
-    /// PadForge's web controller gives its PC's own address
-    /// (GetLocalIpAddress, WebControllerServer.cs 2654-2666 at ac1b8cc8a).
-    /// The join gives the .local name because it answers before the box
-    /// has an address on the new network, and another box with the same
-    /// name can hold that name.
     /// Serving them leaves the window open. Only the code's own use closes
     /// it (Admitted), as Home Assistant's onboarding closes when its owner
-    /// exists (UserOnboardingView in homeassistant/components/onboarding/
-    /// views.py at 21a8468) and Jellyfin's setup policy when its wizard
-    /// is completed (FirstTimeSetupHandler.cs at 645b813), so a reload, a
-    /// prefetch or a link checker cannot use up the hand-over. Neither
-    /// answer counts as a failed try. Both answer only a request whose
-    /// Host names the box (<see cref="NamesThisBox"/>), and any other
-    /// gets <see cref="WrongHost"/>.</summary>
+    /// exists (UserOnboardingView, homeassistant/components/onboarding/
+    /// views.py 176-247 at 21a8468) and Jellyfin's setup policy when its
+    /// wizard is completed (FirstTimeSetupHandler.cs 28-31 at 645b813),
+    /// so a reload, a prefetch or a link checker cannot use up the
+    /// hand-over. Neither answer counts as a failed try. Both answer only
+    /// a request whose Host names the box (<see cref="NamesThisBox"/>),
+    /// and any other gets <see cref="WrongHost"/>. The address names the
+    /// box by the IPv4 address the visit reached, as PadForge's web
+    /// controller gives its PC's own address (GetLocalIpAddress,
+    /// WebControllerServer.cs 2654-2666 at ac1b8cc8a). A .local name can
+    /// belong to another box with the same name. The join still gives
+    /// that name, since it answers before the box has an address on the
+    /// new network.</summary>
     async Task<bool> FirstVisit(HttpListenerRequest req, HttpListenerResponse res, string path)
     {
         if (path is not ("/" or "/first-visit") || req.HttpMethod != "GET") return false;
@@ -590,13 +590,14 @@ public sealed class PageServer
     /// Its browser sends that name, which is none of these: a public DNS
     /// answer cannot give a .local name, which the browser asks for over
     /// multicast DNS on the home network, and no outside page is named
-    /// localhost. Syncthing checks the Host of a GUI with no password the
-    /// same way and takes the same localhost names (localhostMiddleware
-    /// and addressIsLocalhost, lib/api/api.go 624-633 and 1835-1856 at
-    /// f685b98). A bracketed IPv6 address never reaches this check: the
-    /// listener cuts the Host at its first colon and answers 400 to the
-    /// rest (FinishInitialization, HttpListenerRequest.Managed.cs 141-175,
-    /// and HttpConnection.cs 294-298).</summary>
+    /// localhost. Syncthing checks the Host the same way for a GUI that
+    /// listens on localhost, and takes the same localhost names
+    /// (localhostMiddleware and addressIsLocalhost, lib/api/api.go
+    /// 394-397, 624-633 and 1835-1856 at f685b98). A bracketed IPv6
+    /// address never reaches this check: the listener cuts the Host at
+    /// its first colon and answers 400 to the rest (FinishInitialization,
+    /// HttpListenerRequest.Managed.cs 141-175, and HttpConnection.cs
+    /// 294-298).</summary>
     static bool NamesThisBox(string host)
     {
         if (string.IsNullOrEmpty(host)) return false;
