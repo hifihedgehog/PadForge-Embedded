@@ -475,35 +475,17 @@
 .sticks-section .check-wrap { display: flex; flex-wrap: wrap; align-items: center; }
 
 /* WPF-UI's CheckBox (CheckBox.xaml 29-224) with the WrapPanel's padding of
-   0,5,11,6 (6503-6507): 120 by 32 at the least, a box 20 square and its
-   words 8 after it, 14 in the secondary color, which the markup sets and
-   the disabled look leaves (6508-6530). A stub until the shared CheckBox
-   lands: the browser draws the box. The words' line is the face's own,
-   which puts their ink where PadForge's is on pad-mouse-gestures.jpg at a
-   real 1.5 scale and emulated, where 1.33 puts it 1 to 2 device pixels
-   high. */
-.sticks-section .check-box-stub {
-    display: inline-flex;
-    align-items: center;
-    box-sizing: border-box;
-    min-width: 120px;
-    min-height: 32px;
+   0,5,11,6 (6503-6507), the shared CheckBox (web/README.md): 2 over and
+   under and 10 before the next, its words in the secondary text, which the
+   markup sets on each box (6508-6530). That is the box's own value, which
+   outranks the template's disabled trigger (CheckBox.xaml 214-219, wpf
+   WindowsBase/System/Windows/EffectiveValueEntry.cs 613-627), so a
+   disabled box keeps the secondary text. */
+.sticks-section .check-wrap .ui-check {
     margin: 2px 10px 2px 0;
-    padding: 5px 11px 6px 0;
+    padding-left: 0;
     color: var(--TextFillColorSecondaryBrush);
-    font-size: 14px;
-    cursor: pointer;
 }
-.sticks-section .check-box-stub > input {
-    flex: none;
-    width: 20px;
-    height: 20px;
-    margin: 0;
-    accent-color: var(--EmberBrush);
-    cursor: inherit;
-}
-.sticks-section .check-box-words { margin-left: 8px; white-space: nowrap; }
-.sticks-section .check-box-stub.disabled { cursor: default; }
 
 /* The custom input's picker (6544-6555): the shared ComboBox, 260 at the
    least and 4 in (Padding 4,2). Over it while no input is picked, the
