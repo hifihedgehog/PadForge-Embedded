@@ -41,16 +41,18 @@ chmod 0755 "$t/app/CoreCheck"
 state=$t/state/box.json
 pid=
 hpid=
-# The stand-in helper answers every request as setup_helper.py's serve
-# answers a state request while its access point is up, and logs each
-# request's op.
+# The stand-in helper answers a join as setup_helper.py's serve answers
+# one it accepts, and any other request as it answers a state request
+# while its access point is up. It logs each request's op and nothing
+# else.
 cat > "$t/helper.py" <<'EOF'
 import json, socket, sys
 path, log = sys.argv[1:3]
 s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
 s.bind(path)
 s.listen(8)
-answer = json.dumps({"state": "hotspot", "address": "10.42.0.1", "networks": []}).encode() + b"\n"
+state = json.dumps({"state": "hotspot", "address": "10.42.0.1", "networks": []}).encode() + b"\n"
+joined = json.dumps({"accepted": True}).encode() + b"\n"
 while True:
     c, _ = s.accept()
     with c:
@@ -63,7 +65,7 @@ while True:
                     break
                 data += d
             op = json.loads(data).get("op")
-            c.sendall(answer)
+            c.sendall(joined if op == "join" else state)
         except (OSError, ValueError):
             op = "unreadable"
     with open(log, "a") as f:
@@ -101,14 +103,16 @@ python3 -I "$t/helper.py" "$t/helper.sock" "$t/helper.log" &
 hpid=$!
 for _ in $(seq 1 50); do [ -S "$t/helper.sock" ] && break; sleep 0.1; done
 
-# get HOST PATH [METHOD] [save|send JAR]: a request to $addr. It prints the
-# status (000 when no answer came within 10 seconds) and leaves the body in
-# $t/body and the headers in $t/head. save keeps the answer's cookie in JAR,
-# send sends it.
+# get HOST PATH [METHOD] [save|send JAR | join BODY]: a request to $addr.
+# It prints the status (000 when no answer came within 10 seconds) and
+# leaves the body in $t/body and the headers in $t/head. save keeps the
+# answer's cookie in JAR, send sends it, and join sends BODY with the
+# setup view's header.
 cat > "$t/http.py" <<'EOF'
 import http.client, sys
 addr, port, host, path, out, method = sys.argv[1:7]
 jar_op, jar = (sys.argv[7:9] + [None, None])[:2]
+sent_body = jar.encode() if jar_op == "join" else b""
 open(out + "/body", "wb").close()
 open(out + "/head", "w").close()
 try:
@@ -116,10 +120,13 @@ try:
     c.putrequest(method, path, skip_host=True, skip_accept_encoding=True)
     c.putheader("Host", host)
     if method == "POST":
-        c.putheader("Content-Length", "0")
+        c.putheader("Content-Length", str(len(sent_body)))
+    if jar_op == "join":
+        c.putheader("X-PadForge-Setup", "1")
+        c.putheader("Content-Type", "application/json")
     if jar_op == "send":
         c.putheader("Cookie", open(jar).read().strip())
-    c.endheaders()
+    c.endheaders(sent_body or None)
     r = c.getresponse()
     body = r.read()
 except (OSError, http.client.HTTPException):
@@ -187,9 +194,11 @@ echo "on the access point's address, /setup: $s, the setup view $(has '<title>Se
 s=$(get "10.42.0.1:$port" /setup/state)
 echo "  /setup/state: $s, state hotspot $(has '"state":"hotspot"' "$t/body")"
 s=$(get "10.42.0.1:$port" /)
-echo "  /: $s, the first-visit view $(has '<title>Access Code</title>' "$t/body")"
+echo "  /: $s, the first-visit view $(has '<title>Access Code</title>' "$t/body"), code in it $(has "$c" "$t/body")"
 s=$(get "$me.local:$port" /first-visit)
-echo "  /first-visit with Host $me.local: $s, $(address 10.42.0.1)"
+echo "  /first-visit with Host $me.local: $s, code in it $(has "$c" "$t/body")"
+s=$(get "10.42.0.1:$port" /setup/join POST join '{"id":"test","password":"test"}')
+echo "  a join the helper accepts: $s, accepted $(has '"accepted":true' "$t/body"), $(address "$me.local"), code used: $(used)"
 s=$(get "$me.local:$port" /setup)
 echo "  /setup with Host $me.local: $s, the setup view $(has '<title>Set Up Wi-Fi</title>' "$t/body")"
 s=$(get "evil.example:$port" /setup)

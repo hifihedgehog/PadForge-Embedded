@@ -546,15 +546,23 @@ public sealed class PageServer
     /// hand-over. Neither answer counts as a failed try. Both answer only
     /// a request whose Host names the box (<see cref="NamesThisBox"/>),
     /// and any other gets <see cref="WrongHost"/>. The address names the
-    /// box by the IPv4 address the visit reached, as PadForge's web
-    /// controller gives its PC's own address (GetLocalIpAddress,
-    /// WebControllerServer.cs 2654-2666 at ac1b8cc8a). A .local name can
-    /// belong to another box with the same name. The join still gives
-    /// that name, since it answers before the box has an address on the
-    /// new network.</summary>
+    /// box by the IPv4 address the visit reached. PadForge's web
+    /// controller also names its PC by an IP address, the one its
+    /// outbound route uses (GetLocalIpAddress, WebControllerServer.cs
+    /// 2654-2666 at ac1b8cc8a), and a .local name can belong to another
+    /// box with the same name. The join still gives that name, since it
+    /// answers before the box has an address on the new network. For the
+    /// same reason the first visit declines on the setup network's
+    /// address (<see cref="SetupAddress"/>): an address given there ends
+    /// when the access point closes, and opening the page there would use
+    /// the code before the join could hand it over (Join).</summary>
     async Task<bool> FirstVisit(HttpListenerRequest req, HttpListenerResponse res, string path)
     {
         if (path is not ("/" or "/first-visit") || req.HttpMethod != "GET") return false;
+        var local = req.LocalEndPoint?.Address;
+        if (local == null) return false;
+        if (local.IsIPv4MappedToIPv6) local = local.MapToIPv4();
+        if (local.Equals(SetupAddress)) return false;
         string view = Path.Combine(_o.Web, "first-visit.html");
         bool open;
         lock (_saved) open = !_saved.CodeUsed;
@@ -570,9 +578,7 @@ public sealed class PageServer
             return true;
         }
         string code = _saved.Code;
-        var local = req.LocalEndPoint?.Address;
-        if (local != null && local.IsIPv4MappedToIPv6) local = local.MapToIPv4();
-        string host = local?.AddressFamily == AddressFamily.InterNetwork
+        string host = local.AddressFamily == AddressFamily.InterNetwork
             ? local.ToString() : Environment.MachineName + ".local";
         string page = $"http://{host}:{_o.Port}/";
         res.Headers["X-Content-Type-Options"] = "nosniff";
