@@ -290,6 +290,77 @@
         B.step("Show Labels");
         await switchUnit("Show Labels", "ShowLabels", 17332, 17334);
 
+        // Screen Position X and Y, Size and Opacity (17338-17370): each box
+        // typed and left, read on a fresh connection, then its reset. The
+        // box clamps what it takes (MenuEditorItem.cs 1370-1392).
+        B.step("geometry");
+        var GEO = [["PosXPercent", "Screen Position X", 17338, 17343, 30], ["PosYPercent", "Screen Position Y", 17347, 17352, 70],
+            ["ScalePercent", "Size", 17356, 17361, 150], ["OpacityPercent", "Opacity", 17365, 17370, 60]];
+        function geoBox(words) {
+            return B.waitFor(function () {
+                var f = fold(), i = f && f.querySelector('input.menus-number[aria-label="' + words + '"]');
+                return i && shown(i) && i;
+            }, 8000, words + " to show");
+        }
+        async function geoType(g, value) {
+            var box = await geoBox(g[1]);
+            await B.typeThenLeave(box, String(value), g[1] + "'s box");
+            await B.waitFor(function () { return m()[g[0]] === value; }, 8000, g[0] + " " + value + " on the page's model");
+            await B.waitFor(function () { return box.value === String(value); }, 3000, g[1] + "'s box to show " + value);
+            return box;
+        }
+        // Their tooltips (Strings.resx 5255-5257), the label's and the box's.
+        var APOS = String.fromCharCode(0x2019), POS_TIP = "Where the overlay" + APOS + "s center sits on screen, in percent. 50 and 50 is the middle.";
+        var GEO_TIPS = { PosXPercent: POS_TIP, PosYPercent: POS_TIP, ScalePercent: "Overlay size, in percent of its normal size.", OpacityPercent: "Overlay opacity. 100% is fully solid." };
+        var geoWas = GEO.map(function (g) { return m()[g[0]]; });
+        for (var gi = 0; gi < GEO.length; gi++) {
+            var g = GEO[gi], was = geoWas[gi], to = g[4] === was ? g[4] + 5 : g[4];
+            var gBox = await geoType(g, to);
+            await boxReads("after " + g[1], function (f) { if (f.get(menu, g[0]) !== to) return "reads " + g[0] + " " + text(f.get(menu, g[0])); });
+            var gLabel = rowOf(gBox).querySelector(".row-option-label");
+            if (gBox.title !== GEO_TIPS[g[0]] || !gLabel || gLabel.title !== GEO_TIPS[g[0]]) throw new Error(g[1] + "'s label and box do not carry PadForge's tooltip");
+            out.records.push({ line: g[2], check: g[1] + "'s box, tipped as its label is, typed " + to + " writes " + g[0] + " " + text(was) + " to " + to + " when it loses the focus, read on a fresh connection, and the box shows it" });
+            await resetTo(resetOf(gBox), menu, g[0], was, g[3], g[1] + "'s reset");
+        }
+        // Size typed past its top: the box takes 400 (MenuEditorItem.cs
+        // 1385), and the page's box shows what the box kept.
+        var sizeBox = await geoBox("Size");
+        await B.typeThenLeave(sizeBox, "999", "Size's box");
+        await B.waitFor(function () { return m().ScalePercent === 400; }, 8000, "ScalePercent 400 on the page's model");
+        await B.waitFor(function () { return sizeBox.value === "400"; }, 3000, "Size's box to show 400");
+        var sizeRecord = out.records.filter(function (r) { return r.line === 17356; }).pop();
+        sizeRecord.check += ", and 999 typed there leaves ScalePercent 400, the most the box takes, which the box shows";
+
+        // Reset Menu Geometry (17328), at the end of Menu Overlay's head:
+        // with each value moved and Show Labels off, it puts back 50, 50,
+        // 100, 90 and Show Labels on (MenuEditorItem.cs 1433-1441).
+        B.step("Reset Menu Geometry");
+        var labelsWas = m().ShowLabels;
+        for (var gj = 0; gj < GEO.length; gj++) await geoType(GEO[gj], GEO[gj][4]);
+        var labelsBox = fold().querySelector('.switch-check-box input[aria-label="Show Labels"]');
+        if (m().ShowLabels === true) {
+            B.click(labelsBox, "Show Labels");
+            await B.waitFor(function () { return m().ShowLabels === false; }, 8000, "ShowLabels false on the page's model");
+        }
+        var head = fold().querySelector(".menus-overlay-head");
+        var geoReset = head && head.querySelector(":scope > .row-option-reset .quiet-reset");
+        if (!geoReset || geoReset.title !== "Reset Menu Geometry") throw new Error("Menu Overlay's head holds no reset tipped Reset Menu Geometry");
+        B.click(geoReset, "Reset Menu Geometry");
+        var DEF = { PosXPercent: 50, PosYPercent: 50, ScalePercent: 100, OpacityPercent: 90, ShowLabels: true };
+        await B.waitFor(function () { return Object.keys(DEF).every(function (k) { return m()[k] === DEF[k]; }); }, 8000, "the geometry and Show Labels back on the page's model");
+        await boxReads("after Reset Menu Geometry", function (f) {
+            var bad = Object.keys(DEF).filter(function (k) { return f.get(menu, k) !== DEF[k]; });
+            if (bad.length) return "reads " + bad.map(function (k) { return k + " " + text(f.get(menu, k)); }).join(", ");
+        });
+        out.records.push({ line: 17328, check: "Reset Menu Geometry, with the four values moved and Show Labels off, puts PosXPercent, PosYPercent, ScalePercent and OpacityPercent back to 50, 50, 100 and 90 and ShowLabels to true, read on a fresh connection" });
+        for (var gk = 0; gk < GEO.length; gk++) {
+            if (m()[GEO[gk][0]] !== geoWas[gk]) await geoType(GEO[gk], geoWas[gk]);
+        }
+        if (m().ShowLabels !== labelsWas) {
+            B.click(fold().querySelector('.switch-check-box input[aria-label="Show Labels"]'), "Show Labels");
+            await B.waitFor(function () { return m().ShowLabels === labelsWas; }, 8000, "ShowLabels back to " + labelsWas);
+        }
+
         // Show on Web Controller (17243, 17245), on a Touch Grid.
         B.step("Show on Web Controller");
         var styleWas = m().KindIndex;
