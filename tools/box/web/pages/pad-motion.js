@@ -1299,7 +1299,9 @@
     // item for it (PickerWords, PadPage.xaml 434-451), Record 4 after it,
     // the reset, and the picked input's device under the row, 182 in. The
     // input picked is GyroAimEngageSelectedInput, which the box sends as a
-    // mention of the list's entry. A pick writes the entry.
+    // mention of the list's entry. A pick writes the entry. The picker does
+    // not offer the inputs the page leaves out (padforge.pad.leftOutInput in
+    // pages/pad.js).
     function engageButtonRows(src, pad) {
         var col = stack();
         var select = h("select", "motion-input-picker");
@@ -1317,8 +1319,9 @@
         function fill() {
             select.textContent = "";
             var groups = Object.create(null);
+            var leftOut = global.padforge && global.padforge.pad && global.padforge.pad.leftOutInput;
             list(pad.SlotAvailableInputs).forEach(function (c) {
-                if (!c || typeof c !== "object" || c.$id === undefined) return;
+                if (!c || typeof c !== "object" || c.$id === undefined || (leftOut && leftOut(c))) return;
                 var label = text(c.DeviceLabel);
                 var g = groups[label];
                 if (!g) {

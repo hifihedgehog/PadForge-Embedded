@@ -932,6 +932,8 @@
     // box finds in the list (PadViewModel.cs 4617-4647) and sends as a
     // mention of that entry. A pick writes the entry. Over it while no
     // input is picked, the saved input in words (PickerWords, 434-451).
+    // The picker does not offer the inputs the page leaves out
+    // (padforge.pad.leftOutInput in pages/pad.js).
     function routePicker(src, pad, side) {
         var selected = side + "TriggerRouteActivatorSelectedInput";
         var select = h("select", "route-picker");
@@ -949,8 +951,9 @@
         function fill() {
             select.textContent = "";
             var groups = Object.create(null);
+            var leftOut = global.padforge && global.padforge.pad && global.padforge.pad.leftOutInput;
             list(pad.SlotAvailableInputs).forEach(function (c) {
-                if (!c || typeof c !== "object" || c.$id === undefined) return;
+                if (!c || typeof c !== "object" || c.$id === undefined || (leftOut && leftOut(c))) return;
                 var name = c.DeviceLabel == null ? "" : String(c.DeviceLabel);
                 var g = groups[name];
                 if (!g) {

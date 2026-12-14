@@ -1266,11 +1266,13 @@
     // 260 wide at the least, its items grouped by DeviceLabel under
     // InputGroupHead (812-818), each showing its DisplayName, the pick
     // writing value of it. The box sends the view as a list of items in
-    // its order, with no ids.
+    // its order, with no ids. The picker does not offer the inputs the page
+    // leaves out (padforge.pad.leftOutInput in pages/pad.js).
     function inputPicker(src, obj, list, prop, value, o) {
         var p = {
             items: function () { return obj[list]; }, display: "DisplayName", value: value, group: "DeviceLabel",
-            minWidth: 260, minHeight: 36, watch: [obj, list]
+            minWidth: 260, minHeight: 36, watch: [obj, list],
+            leftOut: global.padforge && global.padforge.pad && global.padforge.pad.leftOutInput
         };
         Object.keys(o).forEach(function (k) { p[k] = o[k]; });
         return global.BoxMacroActions.picker(src, obj, prop, p);
@@ -2338,7 +2340,8 @@
     // among its $commands. On the closed picker Down, Up, Home and End
     // open the list (3349-3362), and no typed character searches, Space
     // included, as text search is off (13736). The shared ComboBox draws no
-    // group heads yet.
+    // group heads yet. The list does not offer the inputs the page leaves
+    // out (padforge.pad.leftOutInput in pages/pad.js).
     function addFromList(es, pad, macro, after) {
         var grid = h("span", "macros-addlist");
         var select = el("select", "macros-addlist-combo", null, grid);
@@ -2361,8 +2364,9 @@
             select.textContent = "";
             choices = [];
             var groups = [], byName = Object.create(null);
+            var leftOut = global.padforge && global.padforge.pad && global.padforge.pad.leftOutInput;
             K.list(pad.SlotMacroTriggerChoices).forEach(function (c) {
-                if (!c || typeof c !== "object") return;
+                if (!c || typeof c !== "object" || (leftOut && leftOut(c))) return;
                 var name = c.DeviceLabel == null ? "" : String(c.DeviceLabel);
                 if (!byName[name]) {
                     byName[name] = { name: name, items: [] };
