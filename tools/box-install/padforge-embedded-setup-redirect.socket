@@ -1,0 +1,16 @@
+[Unit]
+Description=PadForge Embedded setup redirect
+# Port 80 on the setup access point's address only. FreeBind lets the socket
+# bind before the address exists, which it does only while the access point
+# is up (systemd.socket(5), FreeBind=). The image has no nft or iptables for
+# a redirect rule.
+
+[Socket]
+ListenStream=10.42.0.1:80
+FreeBind=yes
+Accept=yes
+MaxConnections=32
+MaxConnectionsPerSource=16
+
+[Install]
+WantedBy=sockets.target

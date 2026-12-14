@@ -1,0 +1,687 @@
+#!/usr/bin/python3 -I
+"""The box's setup helper.
+
+When the box has no network, it opens a Wi-Fi access point through
+NetworkManager, and it joins the network a user picks on the page's setup
+view. It runs as root, answers a fixed set of requests from the page server
+on a Unix socket, serves no HTTP and never reads box.json.
+
+Requests are one line of JSON each, and so are the answers:
+  {"op": "state"}     the helper's state, the access point's name and
+                      address while it is up, and the last join's failure
+  {"op": "networks"}  the networks of the last scan
+  {"op": "join", "id": HEX, "password": TEXT}
+                      join the scanned network whose name's bytes are HEX.
+                      The answer comes before the access point closes,
+                      as wifi-connect answers its connect request
+                      (src/server.rs 182-203, src/network.rs 220-293).
+
+The helper logs no network name and no password.
+"""
+
+import argparse
+import json
+import os
+import secrets
+import signal
+import socket
+import struct
+import subprocess
+import sys
+import threading
+import time
+import uuid as uuidlib
+
+SOCKET_PATH = "/run/padforge-embedded-setup/helper.sock"
+STATE_DIR = "/var/lib/padforge-embedded-setup"
+SETTINGS_FILE = "/etc/padforge-embedded/setup.json"
+ETC_KEYFILES = "/etc/NetworkManager/system-connections"
+# NetworkManager keeps a keyfile in this folder in memory only
+# (nm-keyfile-internal.h 112, nms-keyfile-plugin.c 169-171 at eaa5d5d).
+RUN_KEYFILES = "/run/NetworkManager/system-connections"
+HOTSPOT_ID = "padforge-embedded-setup"
+HOTSPOT_FILE = RUN_KEYFILES + "/" + HOTSPOT_ID + ".nmconnection"
+IFNAME = "wlan0"
+ADDRESS = "10.42.0.1"
+PAGE_USER = "padforge"
+
+RETRY_S = 180        # comitup's hotspot timeout (comitup/states.py 29)
+IDLE_LIMIT_S = 1800  # the access point closes after 30 minutes with no client
+LOST_S = 120         # a lost connection gets this long to come back
+JOIN_DELAY_S = 2.0   # lets the page server's answer reach the phone first
+STARTUP_WAIT_S = 120
+MAX_REQUEST = 8192   # wifi-connect's MAX_CONNECT_BODY_LENGTH (src/server.rs)
+
+
+def log(msg):
+    print(msg, flush=True)
+
+
+# Commands
+
+def run(args, timeout=90):
+    """Runs a command without a shell. Returns its exit code and stdout."""
+    env = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"}
+    try:
+        p = subprocess.run(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                           stderr=subprocess.DEVNULL, env=env, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired):
+        return 1, ""
+    return p.returncode, p.stdout.decode("utf-8", "replace")
+
+
+def split_terse(line):
+    """Splits one line of nmcli's terse output, whose fields escape ':' and
+    '\\' with a backslash."""
+    fields, cur, i = [], [], 0
+    while i < len(line):
+        c = line[i]
+        if c == "\\" and i + 1 < len(line):
+            cur.append(line[i + 1])
+            i += 2
+            continue
+        if c == ":":
+            fields.append("".join(cur))
+            cur = []
+        else:
+            cur.append(c)
+        i += 1
+    fields.append("".join(cur))
+    return fields
+
+
+# Keyfiles
+
+def gkeyfile_escape(s):
+    """Escapes a string value as GLib's key file writer does
+    (g_key_file_parse_string_as_value, glib/gkeyfile.c 4835-4924 at
+    0850e3eec): a backslash, a newline and a carriage return always, and
+    spaces and tabs while they lead the value."""
+    out, leading = [], True
+    for c in s:
+        if c == " " and leading:
+            out.append("\\s")
+        elif c == "\t" and leading:
+            out.append("\\t")
+        elif c == "\n":
+            out.append("\\n")
+        elif c == "\r":
+            out.append("\\r")
+        elif c == "\\":
+            out.append("\\\\")
+            leading = False
+        else:
+            out.append(c)
+            leading = False
+    return "".join(out)
+
+
+def ssid_bytes_value(raw):
+    """A network name as NetworkManager's integer list, which its keyfile
+    reader takes as raw bytes whatever they hold (get_bytes,
+    src/libnm-core-impl/nm-keyfile.c 1453-1583 at eaa5d5d)."""
+    return "".join("%d;" % b for b in raw)
+
+
+def display_name(raw):
+    """A network name for the page and for a profile's id: UTF-8, with any
+    control character shown as '?'."""
+    text = raw.decode("utf-8", "replace")
+    return "".join("?" if ord(c) < 32 or ord(c) == 127 else c for c in text)
+
+
+def keyfile_text(conn_id, conn_uuid, ssid_raw, key_mgmt, psk, hotspot=False):
+    """A NetworkManager keyfile in the layout rpi-preseed writes
+    (src/apply/wlan.sh, _apply_wlan_nm, at 01a35de), for a network the box
+    joins or for the setup access point."""
+    lines = ["[connection]", "id=" + gkeyfile_escape(conn_id), "uuid=" + conn_uuid, "type=wifi"]
+    if hotspot:
+        lines += ["autoconnect=false", "interface-name=" + IFNAME]
+    lines += ["", "[wifi]"]
+    if hotspot:
+        # Channel 6 is the channel the first runs used.
+        lines += ["band=bg", "channel=6", "mode=ap"]
+    else:
+        lines += ["mode=infrastructure"]
+    lines += ["ssid=" + ssid_bytes_value(ssid_raw), ""]
+    if key_mgmt != "none":
+        lines += ["[wifi-security]", "key-mgmt=" + key_mgmt]
+        if psk is not None:
+            lines.append("psk=" + gkeyfile_escape(psk))
+        if hotspot:
+            # A Pi 400 could not join the access point in WPA2 and WPA3
+            # transition mode, which NetworkManager offers unless pmf is
+            # disable, 1.
+            lines += ["pmf=1", "proto=rsn;", "pairwise=ccmp;", "group=ccmp;"]
+        lines.append("")
+    if hotspot:
+        lines += ["[ipv4]", "address1=%s/24" % ADDRESS, "method=shared", "",
+                  "[ipv6]", "method=disabled", ""]
+    else:
+        lines += ["[ipv4]", "method=auto", "", "[ipv6]", "addr-gen-mode=default", "method=auto", ""]
+    return "\n".join(lines)
+
+
+def write_atomic(path, text, mode=0o600):
+    """Writes a file through a synced temporary file and a rename, then syncs
+    the folder, as rpi-preseed's atomic_write does with the sync after the
+    rename of 4e9cd5a."""
+    folder = os.path.dirname(path)
+    tmp = os.path.join(folder, ".%s.%s.tmp" % (os.path.basename(path), secrets.token_hex(4)))
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
+    try:
+        os.write(fd, text.encode("utf-8"))
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    try:
+        os.replace(tmp, path)
+    except OSError:
+        os.unlink(tmp)
+        raise
+    if not hasattr(os, "O_DIRECTORY"):
+        return  # Windows, where the tests run, cannot open a folder
+    dfd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(dfd)
+    finally:
+        os.close(dfd)
+
+
+# Scans
+
+def classify(security):
+    """The key management for a scanned network's security, in rpi-preseed's
+    terms (none, owe, wpa-psk, sae), or None for one the setup view cannot
+    join (802.1X or WEP)."""
+    words = security.split()
+    if not words:
+        return "none"
+    if "802.1X" in words or "WEP" in words:
+        return None
+    if "OWE" in words:
+        return "owe"
+    if ("WPA1" in words or "WPA2" in words) and "WPA3" not in words:
+        return "wpa-psk"
+    if "WPA2" in words and "WPA3" in words:
+        return "wpa-psk"
+    if "WPA3" in words:
+        return "sae"
+    return None
+
+
+def parse_scan(text, own_raw):
+    """The networks in nmcli's terse SSID-HEX,SIGNAL,SECURITY,MODE listing,
+    strongest first, one entry a name, without hidden networks and without
+    the box's own access point."""
+    best = {}
+    for line in text.splitlines():
+        f = split_terse(line)
+        if len(f) < 4 or f[3] != "Infra" or not f[0]:
+            continue
+        try:
+            raw = bytes.fromhex(f[0])
+            signal_ = int(f[1] or 0)
+        except ValueError:
+            continue
+        if not raw or raw == own_raw:
+            continue
+        key = raw.hex().upper()
+        if key not in best or signal_ > best[key]["signal"]:
+            best[key] = {"id": key, "ssid": display_name(raw), "signal": signal_,
+                         "security": f[2], "key_mgmt": classify(f[2])}
+    return sorted(best.values(), key=lambda n: (-n["signal"], n["ssid"]))
+
+
+def valid_password(key_mgmt, password):
+    if key_mgmt in ("none", "owe"):
+        return password == ""
+    if key_mgmt in ("wpa-psk", "sae"):
+        if not 8 <= len(password) <= 63:
+            return False
+        return all(32 <= ord(c) <= 126 for c in password)
+    return False
+
+
+# Settings
+
+def load_settings(path, state_dir):
+    """The access point's name and optional password. The name defaults to
+    box-setup- and a number the board keeps, as comitup keeps its
+    comitup-NNN (conf/comitup.conf)."""
+    name, password = None, None
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        name = data.get("name")
+        password = data.get("password")
+    except (OSError, ValueError, AttributeError):
+        pass
+    if not isinstance(name, str) or not 1 <= len(name.encode("utf-8")) <= 32:
+        name = "box-setup-" + board_number(state_dir)
+    if not isinstance(password, str) or not valid_password("wpa-psk", password):
+        password = None
+    return name, password
+
+
+def board_number(state_dir):
+    path = os.path.join(state_dir, "number")
+    try:
+        with open(path, encoding="ascii") as f:
+            n = f.read().strip()
+        if len(n) == 4 and n.isdigit():
+            return n
+    except OSError:
+        pass
+    n = "%04d" % secrets.randbelow(10000)
+    try:
+        os.makedirs(state_dir, mode=0o755, exist_ok=True)
+        write_atomic(path, n + "\n", 0o644)
+    except OSError:
+        pass
+    return n
+
+
+# NetworkManager
+
+class Nm:
+    """The NetworkManager calls the helper makes, through nmcli and iw."""
+
+    def __init__(self, runner=run):
+        self.run = runner
+
+    def wait_startup(self, seconds):
+        self.run(["nm-online", "-s", "-q", "-t", str(seconds)], timeout=seconds + 10)
+
+    def active(self):
+        code, out = self.run(["nmcli", "-t", "-f", "UUID,TYPE,STATE", "connection", "show", "--active"])
+        rows = []
+        for line in out.splitlines():
+            f = split_terse(line)
+            if len(f) >= 3:
+                rows.append((f[0], f[1], f[2]))
+        return rows
+
+    def network_state(self, hotspot_uuid):
+        state = "none"
+        for u, kind, st in self.active():
+            if u == hotspot_uuid or kind == "loopback":
+                continue
+            if st == "activated":
+                return "connected"
+            if st == "activating":
+                state = "activating"
+        return state
+
+    def scan(self, own_raw):
+        code, out = self.run(["nmcli", "-t", "-f", "SSID-HEX,SIGNAL,SECURITY,MODE", "device", "wifi",
+                              "list", "--rescan", "yes", "ifname", IFNAME], timeout=60)
+        return parse_scan(out, own_raw)
+
+    def load(self, path):
+        return self.run(["nmcli", "connection", "load", path])[0] == 0
+
+    def up(self, conn_uuid, wait):
+        return self.run(["nmcli", "--wait", str(wait), "connection", "up", "uuid", conn_uuid],
+                        timeout=wait + 15)[0] == 0
+
+    def down(self, conn_uuid):
+        self.run(["nmcli", "connection", "down", "uuid", conn_uuid], timeout=30)
+
+    def delete(self, conn_uuid):
+        return self.run(["nmcli", "connection", "delete", "uuid", conn_uuid], timeout=30)[0] == 0
+
+    def psk(self, conn_uuid):
+        code, out = self.run(["nmcli", "-s", "-g", "802-11-wireless-security.psk", "connection", "show",
+                              "uuid", conn_uuid])
+        if code != 0:
+            return None
+        line = out[:-1] if out.endswith("\n") else out
+        return split_terse(line)[0] if line else ""
+
+    def uuids_named(self, conn_id):
+        code, out = self.run(["nmcli", "-t", "-f", "NAME,UUID", "connection", "show"])
+        found = []
+        for line in out.splitlines():
+            f = split_terse(line)
+            if len(f) >= 2 and f[0] == conn_id:
+                found.append(f[1])
+        return found
+
+    def saved_wifi(self, skip):
+        """The saved networks' UUIDs and names, as nmcli shows the names."""
+        code, out = self.run(["nmcli", "-t", "-f", "UUID,TYPE", "connection", "show"])
+        found = []
+        for line in out.splitlines():
+            f = split_terse(line)
+            if len(f) < 2 or f[1] != "802-11-wireless" or f[0] in skip:
+                continue
+            c2, o2 = self.run(["nmcli", "-t", "-f", "802-11-wireless.mode,802-11-wireless.ssid",
+                               "connection", "show", "uuid", f[0]])
+            mode, ssid = "", ""
+            for l2 in o2.splitlines():
+                g = split_terse(l2)
+                if len(g) >= 2 and g[0] == "802-11-wireless.mode":
+                    mode = g[1]
+                elif len(g) >= 2 and g[0] == "802-11-wireless.ssid":
+                    ssid = g[1]
+            if mode in ("", "infrastructure"):
+                found.append((f[0], ssid))
+        return found
+
+    def stations(self):
+        code, out = self.run(["iw", "dev", IFNAME, "station", "dump"], timeout=15)
+        return sum(1 for line in out.splitlines() if line.startswith("Station "))
+
+
+# The helper
+
+class Helper:
+    def __init__(self, nm, name, password, clock=time.monotonic, sleep=time.sleep,
+                 etc_dir=ETC_KEYFILES, hotspot_file=HOTSPOT_FILE,
+                 retry_s=RETRY_S, idle_limit_s=IDLE_LIMIT_S, lost_s=LOST_S, join_delay_s=JOIN_DELAY_S):
+        self.nm = nm
+        self.name = name
+        self.name_raw = name.encode("utf-8")
+        self.password = password
+        self.clock = clock
+        self.sleep = sleep
+        self.etc_dir = etc_dir
+        self.hotspot_file = hotspot_file
+        self.retry_s = retry_s
+        self.idle_limit_s = idle_limit_s
+        self.lost_s = lost_s
+        self.join_delay_s = join_delay_s
+        self.lock = threading.Lock()
+        self.state = "starting"
+        self.error = None
+        self.networks = []
+        self.hotspot_uuid = str(uuidlib.uuid5(uuidlib.NAMESPACE_URL, "padforge-embedded-setup"))
+        self.hotspot_since = None
+        self.first_open = None
+        self.last_client = None
+        self.lost_since = None
+        self.gave_up = False
+        self.join_request = None
+        self.stopping = False
+
+    # Requests from the page server, on the socket's thread
+
+    def answer(self, req):
+        op = req.get("op") if isinstance(req, dict) else None
+        with self.lock:
+            if op == "state":
+                up = self.state == "hotspot"
+                return {"state": self.state, "name": self.name if up else None,
+                        "address": ADDRESS if up else None, "error": self.error}
+            if op == "networks":
+                return {"networks": [{"id": n["id"], "ssid": n["ssid"], "signal": n["signal"],
+                                      "security": n["key_mgmt"] or "unsupported"} for n in self.networks]}
+            if op == "join":
+                return self._accept_join(req)
+        return {"error": "unknown request"}
+
+    def _accept_join(self, req):
+        if self.state != "hotspot" or self.join_request is not None:
+            return {"accepted": False, "error": "not ready"}
+        nid, password = req.get("id"), req.get("password", "")
+        if not isinstance(nid, str) or not isinstance(password, str):
+            return {"accepted": False, "error": "bad request"}
+        net = next((n for n in self.networks if n["id"] == nid), None)
+        if net is None or bytes.fromhex(net["id"]) == self.name_raw:
+            return {"accepted": False, "error": "unknown network"}
+        if net["key_mgmt"] is None:
+            return {"accepted": False, "error": "unsupported network"}
+        if not valid_password(net["key_mgmt"], password):
+            return {"accepted": False, "error": "bad password"}
+        self.join_request = (net, password)
+        self.state = "joining"
+        return {"accepted": True}
+
+    # The state machine, on the main thread
+
+    def run(self, open_now=False):
+        self._remove_hotspot()
+        if not open_now:
+            self.nm.wait_startup(STARTUP_WAIT_S)
+        else:
+            self._open_hotspot(scan=True)
+        while not self.stopping:
+            self.step()
+            self.sleep(2)
+        self._remove_hotspot()
+
+    def step(self):
+        with self.lock:
+            req, state = self.join_request, self.state
+        if req is not None:
+            self._join(*req)
+            return
+        now = self.clock()
+        net = self.nm.network_state(self.hotspot_uuid)
+        if state == "hotspot":
+            if net == "connected":
+                log("another connection came up, closing the access point")
+                self._close_hotspot()
+                self._set("connected")
+                return
+            if self.nm.stations() > 0:
+                self.last_client = now
+            quiet_since = max(self.hotspot_since, self.last_client or self.hotspot_since)
+            if now - quiet_since >= self.retry_s:
+                self._retry_saved(now)
+            return
+        if net == "connected":
+            self.lost_since = None
+            self._set("connected")
+            return
+        if self.gave_up:
+            self._set("off")
+            return
+        if net == "activating":
+            self.lost_since = self.lost_since or now
+            if now - self.lost_since < self.lost_s:
+                self._set("connecting")
+                return
+        self.lost_since = self.lost_since or now
+        if state == "starting" or now - self.lost_since >= self.lost_s:
+            self._open_hotspot(scan=True)
+        else:
+            self._set("connecting")
+
+    def _set(self, state):
+        with self.lock:
+            if self.state != state:
+                log("state " + state)
+            self.state = state
+
+    def _retry_saved(self, now):
+        log("no client for %d s, trying the saved networks" % self.retry_s)
+        self._close_hotspot()
+        self._set("connecting")
+        self.networks_from(self.nm.scan(self.name_raw))
+        visible = {n["ssid"] for n in self.networks}
+        for conn_uuid, ssid in self.nm.saved_wifi(skip={self.hotspot_uuid}):
+            if ssid in visible and self.nm.up(conn_uuid, 30):
+                log("a saved network joined")
+                self._set("connected")
+                return
+        last_seen = max(self.first_open, self.last_client or self.first_open)
+        if self.clock() - last_seen >= self.idle_limit_s:
+            log("no client for %d s, the access point stays closed until the next start" % self.idle_limit_s)
+            self.gave_up = True
+            self._set("off")
+            return
+        self._open_hotspot(scan=False)
+
+    def networks_from(self, nets):
+        with self.lock:
+            self.networks = nets
+
+    def _open_hotspot(self, scan):
+        if scan:
+            self.networks_from(self.nm.scan(self.name_raw))
+        key_mgmt = "wpa-psk" if self.password else "none"
+        text = keyfile_text(HOTSPOT_ID, self.hotspot_uuid, self.name_raw, key_mgmt, self.password, hotspot=True)
+        try:
+            write_atomic(self.hotspot_file, text)
+        except OSError as e:
+            log("could not write the access point's profile: %s" % e.strerror)
+            self._set("off")
+            self.gave_up = True
+            return
+        if not self.nm.load(self.hotspot_file) or not self.nm.up(self.hotspot_uuid, 40):
+            log("the access point did not come up")
+            self._remove_hotspot()
+            self._set("connecting")
+            self.lost_since = self.clock()
+            return
+        now = self.clock()
+        self.hotspot_since = now
+        self.first_open = self.first_open or now
+        self._set("hotspot")
+        log("access point up")
+
+    def _close_hotspot(self):
+        self.nm.down(self.hotspot_uuid)
+        self.hotspot_since = None
+
+    def _remove_hotspot(self):
+        self.nm.down(self.hotspot_uuid)
+        self.nm.delete(self.hotspot_uuid)
+        try:
+            os.unlink(self.hotspot_file)
+        except OSError:
+            pass
+
+    def _join(self, net, password):
+        self.sleep(self.join_delay_s)
+        log("joining the chosen network")
+        self._close_hotspot()
+        raw = bytes.fromhex(net["id"])
+        conn_uuid = str(uuidlib.uuid4())
+        path = os.path.join(self.etc_dir, "setup-%s.nmconnection" % conn_uuid)
+        key_mgmt = net["key_mgmt"]
+        psk = password if key_mgmt in ("wpa-psk", "sae") else None
+        error = None
+        try:
+            write_atomic(path, keyfile_text(display_name(raw), conn_uuid, raw, key_mgmt, psk))
+        except OSError:
+            error = "could not save"
+        if error is None and not self.nm.load(path):
+            error = "could not save"
+        if error is None and psk is not None and self.nm.psk(conn_uuid) != psk:
+            error = "could not save"
+        if error is None and not (self.nm.up(conn_uuid, 45)
+                                  and self.nm.network_state(self.hotspot_uuid) == "connected"):
+            error = "could not join"
+        with self.lock:
+            self.join_request = None
+        if error is None:
+            for old_uuid, ssid in self.nm.saved_wifi(skip={self.hotspot_uuid, conn_uuid}):
+                if ssid == display_name(raw):
+                    self.nm.delete(old_uuid)
+            with self.lock:
+                self.error = None
+            log("joined the chosen network")
+            self._set("connected")
+            return
+        log("join failed: " + error)
+        self.nm.delete(conn_uuid)
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+        with self.lock:
+            self.error = error
+        self._open_hotspot(scan=True)
+
+
+# The socket
+
+def peer_allowed(conn, page_uid):
+    creds = conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
+    pid, uid, gid = struct.unpack("3i", creds)
+    return uid == 0 or uid == page_uid
+
+
+def serve(helper, path, page_uid, page_gid):
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
+    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    srv.bind(path)
+    os.chown(path, 0, page_gid)
+    os.chmod(path, 0o660)
+    srv.listen(8)
+
+    def loop():
+        while True:
+            conn, _ = srv.accept()
+            try:
+                conn.settimeout(5)
+                if not peer_allowed(conn, page_uid):
+                    continue
+                buf = b""
+                while b"\n" not in buf and len(buf) <= MAX_REQUEST:
+                    chunk = conn.recv(4096)
+                    if not chunk:
+                        break
+                    buf += chunk
+                if len(buf) > MAX_REQUEST:
+                    reply = {"error": "too long"}
+                else:
+                    try:
+                        reply = helper.answer(json.loads(buf.split(b"\n", 1)[0].decode("utf-8")))
+                    except (ValueError, UnicodeDecodeError):
+                        reply = {"error": "bad request"}
+                conn.sendall((json.dumps(reply) + "\n").encode("utf-8"))
+            except OSError:
+                pass
+            finally:
+                conn.close()
+
+    t = threading.Thread(target=loop, daemon=True)
+    t.start()
+    return srv
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(description="The box's setup helper.")
+    ap.add_argument("--socket", default=SOCKET_PATH)
+    ap.add_argument("--settings", default=SETTINGS_FILE)
+    ap.add_argument("--state-dir", default=STATE_DIR)
+    ap.add_argument("--open-now", action="store_true",
+                    help="open the access point at once, even with a connection up (tests)")
+    ap.add_argument("--retry", type=int, default=RETRY_S)
+    ap.add_argument("--idle-limit", type=int, default=IDLE_LIMIT_S)
+    ap.add_argument("--lost", type=int, default=LOST_S)
+    a = ap.parse_args(argv)
+    if os.geteuid() != 0:
+        log("the setup helper runs as root")
+        return 1
+    import pwd
+    try:
+        pw = pwd.getpwnam(PAGE_USER)
+    except KeyError:
+        log("no user " + PAGE_USER)
+        return 1
+    name, password = load_settings(a.settings, a.state_dir)
+    helper = Helper(Nm(), name, password, retry_s=a.retry, idle_limit_s=a.idle_limit, lost_s=a.lost)
+
+    def stop(signum, frame):
+        helper.stopping = True
+
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    os.makedirs(os.path.dirname(a.socket), mode=0o755, exist_ok=True)
+    serve(helper, a.socket, pw.pw_uid, pw.pw_gid)
+    log("setup helper started, access point %s" % ("with a password" if password else "open"))
+    helper.run(open_now=a.open_now)
+    log("setup helper stopped")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

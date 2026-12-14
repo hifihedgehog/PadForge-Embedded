@@ -1,0 +1,16 @@
+[Unit]
+Description=PadForge Embedded setup redirect, one connection
+# systemd.socket(5) recommends this for instances started with Accept=yes.
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=/usr/bin/python3 -I /usr/lib/padforge-embedded/setup-redirect
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+DynamicUser=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+RuntimeMaxSec=15

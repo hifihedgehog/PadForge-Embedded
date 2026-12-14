@@ -1,0 +1,50 @@
+#!/usr/bin/python3 -I
+"""Answers one HTTP request on the setup access point's port 80 with a
+redirect to the page's setup view, so that a phone's sign-in check, which a
+name answered with the access point's address sends here, finds the view.
+wifi-connect redirects a request for another host to its own page the same
+way (RedirectMiddleware, src/server.rs 90-106 at 8c0b37d).
+
+systemd starts one copy for each connection, with the connection on
+standard input (padforge-embedded-setup-redirect.socket, Accept=yes). It
+runs under a user of its own and reads nothing but the request's headers,
+which it discards."""
+
+import socket
+import sys
+
+TARGET = "http://10.42.0.1:8080/setup"
+MAX_HEAD = 8192
+
+
+def main():
+    conn = socket.socket(fileno=0)
+    conn.settimeout(5)
+    head = b""
+    try:
+        while b"\r\n\r\n" not in head and b"\n\n" not in head and len(head) < MAX_HEAD:
+            chunk = conn.recv(2048)
+            if not chunk:
+                break
+            head += chunk
+    except OSError:
+        pass
+    body = ('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Setup</title></head>'
+            '<body><a href="%s">%s</a></body></html>' % (TARGET, TARGET)).encode("utf-8")
+    reply = ("HTTP/1.1 302 Found\r\n"
+             "Location: %s\r\n"
+             "Content-Type: text/html; charset=utf-8\r\n"
+             "Content-Length: %d\r\n"
+             "Cache-Control: no-store\r\n"
+             "Connection: close\r\n\r\n" % (TARGET, len(body))).encode("ascii") + body
+    try:
+        conn.sendall(reply)
+        conn.shutdown(socket.SHUT_WR)
+    except OSError:
+        pass
+    conn.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
