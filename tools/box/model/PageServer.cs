@@ -10,6 +10,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Net;
+using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -31,6 +32,11 @@ public sealed class PageServer
         /// <summary>The box's state file, which holds the page's access
         /// code.</summary>
         public string StateFile = "";
+        /// <summary>The setup helper's socket
+        /// (/run/padforge-embedded-setup/helper.sock on the box,
+        /// tools/box-install/setup_helper.py), which the setup routes ask.
+        /// Empty turns the setup routes off.</summary>
+        public string SetupSocket = "";
     }
 
     /// <summary>The box's state file (Box.cs's Saved). Profile is the
@@ -116,6 +122,15 @@ public sealed class PageServer
         try
         {
             string path = req.Url?.AbsolutePath ?? "/";
+            // The setup view's routes answer without the access code, and only
+            // on the setup helper's access point while it is up.
+            // Any other
+            // request, and these routes anywhere else, go on to the code.
+            if (IsSetupRoute(path) && await OnSetupNetwork(req))
+            {
+                await Setup(req, res, path);
+                return;
+            }
             if (TooManyFailures())
             {
                 await Text(res, 429, "text/plain", "Too many tries. Wait a minute.");
@@ -235,6 +250,209 @@ public sealed class PageServer
             res.Close();
         }
         finally { Transfers.Remove(file); }
+    }
+
+    // The setup view
+
+    /// <summary>The address of the setup helper's access point, ADDRESS in
+    /// tools/box-install/setup_helper.py. A request that did not reach this
+    /// address never asks the helper.</summary>
+    static readonly IPAddress SetupAddress = IPAddress.Parse("10.42.0.1");
+
+    /// <summary>The header the setup view's join carries. A form on another
+    /// site cannot send it, and a script there would need a preflight, which
+    /// the box does not answer, as with <see cref="FileHeader"/>.</summary>
+    public const string SetupHeader = "X-PadForge-Setup";
+
+    const int MaxJoinBody = 4096;
+    const int HelperTimeoutMs = 3000;
+    const int MaxHelperAnswer = 256 * 1024;
+
+    static bool IsSetupRoute(string path) =>
+        path is "/setup" or "/setup/state" or "/setup/networks" or "/setup/join";
+
+    /// <summary>True when the request reached the access point's address and
+    /// the setup helper reports its access point up at that address. The
+    /// address is the request's local end point, the address its connection
+    /// reached (HttpListenerRequest.Managed.cs 332 and HttpConnection.cs
+    /// 154-163 in dotnet/runtime at 9596acb), never its Host header, which
+    /// the client writes. For a prefix of "*" the listener's socket is IPv4
+    /// (HttpEndPointManager.cs 113-116, HttpEndPointListener.cs 63), so the
+    /// address compares as it is. A helper that is missing, refuses or is
+    /// slow counts as no access point.</summary>
+    async Task<bool> OnSetupNetwork(HttpListenerRequest req)
+    {
+        var local = req.LocalEndPoint?.Address;
+        if (local == null) return false;
+        if (local.IsIPv4MappedToIPv6) local = local.MapToIPv4();
+        if (!local.Equals(SetupAddress)) return false;
+        using var answer = await AskHelper(new { op = "state" });
+        if (answer == null) return false;
+        return Str(answer.RootElement, "state") == "hotspot"
+            && IPAddress.TryParse(Str(answer.RootElement, "address"), out var ap) && ap.Equals(local);
+    }
+
+    /// <summary>A string member of a JSON object, or null.</summary>
+    static string Str(JsonElement e, string name) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String
+            ? v.GetString() : null;
+
+    /// <summary>One request to the setup helper and its answer, each one line
+    /// of JSON (setup_helper.py, serve). Null when the helper is not there,
+    /// refuses the connection or does not answer within
+    /// <see cref="HelperTimeoutMs"/>.</summary>
+    async Task<JsonDocument> AskHelper(object request)
+    {
+        if (string.IsNullOrEmpty(_o.SetupSocket)) return null;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+        timeout.CancelAfter(HelperTimeoutMs);
+        try
+        {
+            using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+            await socket.ConnectAsync(new UnixDomainSocketEndPoint(_o.SetupSocket), timeout.Token);
+            await using var stream = new NetworkStream(socket, ownsSocket: false);
+            byte[] line = [.. JsonSerializer.SerializeToUtf8Bytes(request), (byte)'\n'];
+            await stream.WriteAsync(line, timeout.Token);
+            using var answer = new MemoryStream();
+            var buffer = new byte[4096];
+            while (answer.Length <= MaxHelperAnswer)
+            {
+                int n = await stream.ReadAsync(buffer, timeout.Token);
+                if (n == 0) break;
+                answer.Write(buffer, 0, n);
+                if (buffer[n - 1] == (byte)'\n') break;
+            }
+            return JsonDocument.Parse(answer.ToArray());
+        }
+        catch (Exception) { return null; }
+    }
+
+    /// <summary>The setup view's routes (Plan, items 3 and 4): the view
+    /// itself, the helper's state and last scan, and the join.</summary>
+    async Task Setup(HttpListenerRequest req, HttpListenerResponse res, string path)
+    {
+        string method = path == "/setup/join" ? "POST" : "GET";
+        if (req.HttpMethod != method)
+        {
+            res.Headers["Allow"] = method;
+            await Text(res, 405, "text/plain", "Method not allowed.");
+            return;
+        }
+        switch (path)
+        {
+            case "/setup":
+                await SendFile(res, Path.Combine(_o.Web, "setup.html"));
+                return;
+            case "/setup/state":
+            {
+                using var a = await AskHelper(new { op = "state" });
+                if (a == null)
+                {
+                    await Text(res, 503, "text/plain", "The setup helper did not answer.");
+                    return;
+                }
+                await Text(res, 200, "application/json", JsonSerializer.Serialize(new
+                {
+                    state = Str(a.RootElement, "state"),
+                    error = Str(a.RootElement, "error"),
+                }));
+                return;
+            }
+            case "/setup/networks":
+            {
+                using var a = await AskHelper(new { op = "networks" });
+                if (a == null || a.RootElement.ValueKind != JsonValueKind.Object
+                    || !a.RootElement.TryGetProperty("networks", out var list) || list.ValueKind != JsonValueKind.Array)
+                {
+                    await Text(res, 503, "text/plain", "The setup helper did not answer.");
+                    return;
+                }
+                var networks = new List<object>();
+                foreach (var n in list.EnumerateArray())
+                {
+                    int signal = n.ValueKind == JsonValueKind.Object && n.TryGetProperty("signal", out var s)
+                        && s.ValueKind == JsonValueKind.Number && s.TryGetInt32(out int v) ? v : 0;
+                    networks.Add(new { id = Str(n, "id"), ssid = Str(n, "ssid"), signal, security = Str(n, "security") });
+                }
+                await Text(res, 200, "application/json", JsonSerializer.Serialize(new { networks }));
+                return;
+            }
+            default:
+                await Join(req, res);
+                return;
+        }
+    }
+
+    /// <summary>A join from the setup view, { id, password }, passed to the
+    /// helper, which answers before its access point closes, as wifi-connect
+    /// answers its connect request (src/server.rs 182-203 at 8c0b37d). An
+    /// accepted join's answer carries the access code and the address to
+    /// open once the box is on the chosen network (Plan, item 4). The
+    /// password goes to the helper alone and into no log.</summary>
+    async Task Join(HttpListenerRequest req, HttpListenerResponse res)
+    {
+        if (string.IsNullOrEmpty(req.Headers[SetupHeader]))
+        {
+            await Text(res, 400, "text/plain", "The join has no setup header.");
+            return;
+        }
+        long length = req.ContentLength64;
+        if (length < 0)
+        {
+            await Text(res, 411, "text/plain", "The join has no length.");
+            return;
+        }
+        if (length > MaxJoinBody)
+        {
+            await Text(res, 413, "text/plain", "The join is larger than the box takes.");
+            return;
+        }
+        var body = new byte[length];
+        int read = 0;
+        while (read < body.Length)
+        {
+            int n = await req.InputStream.ReadAsync(body.AsMemory(read), _stop.Token);
+            if (n == 0) break;
+            read += n;
+        }
+        string id = null, password = null;
+        try
+        {
+            using var doc = JsonDocument.Parse(body.AsMemory(0, read));
+            var root = doc.RootElement;
+            if (root.ValueKind == JsonValueKind.Object)
+            {
+                id = Str(root, "id");
+                // An open network takes no password, so none given is an
+                // empty one.
+                password = !root.TryGetProperty("password", out var p) ? ""
+                    : p.ValueKind == JsonValueKind.String ? p.GetString() : null;
+            }
+        }
+        catch (JsonException) { }
+        if (id == null || password == null)
+        {
+            await Text(res, 400, "text/plain", "The box cannot read this join.");
+            return;
+        }
+        using var a = await AskHelper(new { op = "join", id, password });
+        if (a == null)
+        {
+            await Text(res, 503, "text/plain", "The setup helper did not answer.");
+            return;
+        }
+        if (!(a.RootElement.ValueKind == JsonValueKind.Object && a.RootElement.TryGetProperty("accepted", out var accepted)
+              && accepted.ValueKind == JsonValueKind.True))
+        {
+            string error = Str(a.RootElement, "error");
+            _log("setup: the helper refused a join: " + (error ?? "no reason given"));
+            await Text(res, 200, "application/json", JsonSerializer.Serialize(new { accepted = false, error }));
+            return;
+        }
+        _log("setup: the helper took a join, and its answer carried the access code");
+        string code = _saved.Code;
+        string address = $"http://{Environment.MachineName}.local:{_o.Port}/?code={code}";
+        await Text(res, 200, "application/json", JsonSerializer.Serialize(new { accepted = true, code, address }));
     }
 
     const string Unauthorized = """

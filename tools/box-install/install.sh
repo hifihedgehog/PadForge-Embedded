@@ -30,8 +30,15 @@
 #     after a reboot, and installs padforge-embedded-bootloader.service,
 #     which turns off network install in the bootloader once
 #     (bootloader-settings). --keep-bootloader leaves the bootloader alone.
-#  6. Installs padforge-embedded.service and enables it. On a running system
-#     it also starts it, unless --no-start or step 5 needs a reboot first.
+#  6. Where network-manager is installed, installs the setup helper
+#     (setup_helper.py), which opens a Wi-Fi access point while the box has
+#     no network and joins the network a user picks on the page's setup
+#     view, with the redirect on the access point's port 80 (setup-redirect)
+#     and the file that has NetworkManager's dnsmasq answer every name with
+#     the access point's address.
+#  7. Installs padforge-embedded.service and enables it. On a running system
+#     it also starts it and the setup helper, unless --no-start or step 5
+#     needs a reboot first.
 #
 # Kernels are taken from /lib/modules, not from the running kernel, so the
 # same script builds an image's root, where the running kernel is the build
@@ -213,7 +220,28 @@ if dpkg-query -W -f '${Status}\n' 'linux-image-rpi-*' 2> /dev/null | grep -q 'ok
     fi
 fi
 
-# 6. The service.
+# 6. Setup without a screen. The helper runs nmcli and nm-online, and the
+# access point is NetworkManager's shared mode, so a system whose network
+# another program runs gets none of it and keeps its network as it is. The
+# folder for the dnsmasq file is network-manager's own.
+setup=no
+if dpkg-query -W -f '${Status}\n' network-manager 2> /dev/null | grep -q 'ok installed'; then
+    setup=yes
+    install -m 0755 "$here/setup_helper.py" "$L/setup-helper"
+    install -m 0755 "$here/setup-redirect" "$L/setup-redirect"
+    for u in padforge-embedded-setup.service padforge-embedded-setup-redirect.socket \
+        padforge-embedded-setup-redirect@.service; do
+        install -m 0644 "$here/$u" "/etc/systemd/system/$u"
+    done
+    D=/etc/NetworkManager/dnsmasq-shared.d
+    [ -d "$D" ] || install -d -m 0755 "$D"
+    install -m 0644 "$here/dnsmasq-setup.conf" "$D/padforge-embedded-setup.conf"
+    systemctl enable padforge-embedded-setup.service padforge-embedded-setup-redirect.socket
+else
+    say "network-manager is not installed, so the box opens no setup access point"
+fi
+
+# 7. The service.
 install -m 0644 "$here/padforge-embedded.service" /etc/systemd/system/padforge-embedded.service
 systemctl enable padforge-embedded.service
 if [ "$live" = yes ]; then
@@ -224,6 +252,11 @@ if [ "$live" = yes ]; then
     if [ "$reboot" = yes ]; then
         say "installed. Reboot to start the box"
     elif [ "$start" = yes ]; then
+        # A restart takes a new helper. The helper it stops closes its access
+        # point and leaves the saved networks alone.
+        if [ "$setup" = yes ]; then
+            systemctl restart padforge-embedded-setup-redirect.socket padforge-embedded-setup.service
+        fi
         systemctl start padforge-embedded.service
         say "installed and started"
     else

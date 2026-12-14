@@ -575,6 +575,7 @@ static class CoreCheck
             Web = Path.GetFullPath(Option(args, "--web") ?? Path.Combine(AppContext.BaseDirectory, "web")),
             Assets = Path.GetFullPath(Option(args, "--assets") ?? Path.Combine(AppContext.BaseDirectory, "assets")),
             StateFile = Path.GetFullPath(Option(args, "--state") ?? Path.Combine(AppContext.BaseDirectory, "box.json")),
+            SetupSocket = Option(args, "--setup-socket") ?? "",
         };
         return new BoxModel.PageServer(o, host, Line).Run();
     }

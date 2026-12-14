@@ -23,7 +23,11 @@ WorkingDirectory=/var/lib/padforge-embedded
 # udevadm settle waits for that queue to empty, and a timeout does not
 # stop the box.
 ExecStartPre=-/usr/bin/udevadm settle --timeout=30
-ExecStart=/var/lib/padforge-embedded/CoreCheck /usr/lib/padforge-embedded/libSDL3.so.0 0 --serve --no-sudo --gadget /usr/lib/padforge-embedded/gadget-run --web /usr/share/padforge-embedded/web --assets /usr/share/padforge-embedded/assets --state /var/lib/padforge-embedded/box.json
+# --setup-socket names the setup helper's socket. The page's setup routes
+# ask the helper whether its access point is up, and answer without the
+# access code only then (model/PageServer.cs). With no helper, every route
+# keeps the code.
+ExecStart=/var/lib/padforge-embedded/CoreCheck /usr/lib/padforge-embedded/libSDL3.so.0 0 --serve --no-sudo --gadget /usr/lib/padforge-embedded/gadget-run --web /usr/share/padforge-embedded/web --assets /usr/share/padforge-embedded/assets --state /var/lib/padforge-embedded/box.json --setup-socket /run/padforge-embedded-setup/helper.sock
 Restart=on-failure
 RestartSec=3
 KillMode=mixed
