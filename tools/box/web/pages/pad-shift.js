@@ -875,8 +875,8 @@
     // when the caller names one, the thing at stake as the body, 13 in the
     // secondary text (29). The body is padded 22,14,22,18 (7). The foot
     // holds Cancel, then the action in DialogDangerButton (22), or in
-    // DialogPrimaryButton for a step forward (.cs 41-42), the one key the
-    // box sends. A notice has no action, and its Cancel reads Close (35-36).
+    // DialogPrimaryButton for a step forward (.cs 41-42), as the key the box
+    // sends names. A notice has no action, and its Cancel reads Close (35-36).
     // Cancel is the default and the cancel and takes the first focus
     // (19-21, .cs 45), so Enter and Escape answer Cancel, and the action
     // runs on a click, or on Enter once Tab has brought the focus to it.
