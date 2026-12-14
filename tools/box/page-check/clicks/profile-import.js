@@ -219,9 +219,7 @@
         }, 3000, "the menu's Delete");
         B.click(entry, "the menu's Delete");
         var yes = await B.waitFor(function () {
-            var smokes = document.querySelectorAll(".ui-dialog-smoke");
-            var foot = smokes.length ? smokes[smokes.length - 1].querySelector(".ui-dialog-foot") : null;
-            var all = foot ? foot.querySelectorAll("button") : [];
+            var all = document.querySelectorAll(".cf-dialog .pr-dlg-foot button");
             for (var i = 0; i < all.length; i++) if (words(all[i]) === "Delete") return all[i];
             return null;
         }, 3000, "the confirm's Delete");
