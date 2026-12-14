@@ -924,12 +924,69 @@ public sealed class PageServer
 
     static void Save(string path, Saved s)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
+        string dir = Path.GetDirectoryName(Path.GetFullPath(path));
+        Directory.CreateDirectory(dir);
         string tmp = path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(s));
+        // The new file reaches the card before the rename puts it in place,
+        // and the folder's record of the rename after it, as systemd writes
+        // a file with WRITE_STRING_FILE_SYNC (write_string_file_atomic_at,
+        // src/basic/fileio.c 186-187 and 269-274 at v257.13) and as
+        // Syncthing's AtomicWriter.Close writes one (lib/osutil/atomic.go
+        // 87, 99 and 124-128 at f685b98). The root's file system holds a
+        // rename for up to 30 seconds (commit=30), and a power cut in that
+        // time loses it.
+        using (var f = new FileStream(tmp, FileMode.Create, FileAccess.Write))
+        {
+            JsonSerializer.Serialize(f, s);
+            f.Flush(flushToDisk: true);
+        }
         // The code is the page's key, so only its owner reads the file.
         if (!OperatingSystem.IsWindows())
             File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         File.Move(tmp, path, overwrite: true);
+        if (!OperatingSystem.IsWindows()) SyncFolder(dir);
+    }
+
+    // Linux's own calls, imported as shims/BoundaryHidWrite.cs imports
+    // them. O_RDONLY is 0 and O_CLOEXEC 0x80000 on arm64 as elsewhere
+    // (include/uapi/asm-generic/fcntl.h 19 and 62, which
+    // arch/arm64/include/uapi/asm/fcntl.h includes at 28 without changing
+    // them). EINVAL is 22, EROFS 30 and EOPNOTSUPP 95
+    // (include/uapi/asm-generic/errno-base.h 26 and 34, errno.h 78).
+    const int O_CLOEXEC = 0x80000;
+    const int EINVAL = 22;
+    const int EROFS = 30;
+    const int EOPNOTSUPP = 95;
+
+    [DllImport("libc", SetLastError = true)]
+    static extern int open(string path, int flags);
+
+    [DllImport("libc", SetLastError = true)]
+    static extern int fsync(int fd);
+
+    [DllImport("libc")]
+    static extern int close(int fd);
+
+    /// <summary>Writes a folder's entries to the card, so that a rename in
+    /// it outlasts a power cut. .NET opens no folder as a file
+    /// (SafeFileHandle.Unix.cs 325-328 in dotnet/runtime at 9596acb), so
+    /// this opens the folder read-only, as Syncthing does, and syncs it, as
+    /// systemd's fsync_directory_of_file does (src/basic/sync-util.c
+    /// 11-66). A file system that cannot sync is let be, as .NET's
+    /// FlushToDisk lets one be for a file (FileStreamHelpers.Unix.cs
+    /// 40-57).</summary>
+    static void SyncFolder(string dir)
+    {
+        int fd = open(dir, O_CLOEXEC);
+        if (fd < 0) throw new IOException($"could not open {dir} to sync it, errno {Marshal.GetLastPInvokeError()}");
+        try
+        {
+            if (fsync(fd) < 0)
+            {
+                int e = Marshal.GetLastPInvokeError();
+                if (e is not (EINVAL or EROFS or EOPNOTSUPP)) throw new IOException($"could not sync {dir}, errno {e}");
+            }
+        }
+        finally { close(fd); }
     }
 }
