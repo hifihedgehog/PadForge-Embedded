@@ -217,7 +217,7 @@
             <div class="join-row">
                 <div class="ui-field" id="password-field">
                     <input type="password" id="password" placeholder="Password" aria-label="Password"
-                           autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="63">
+                           autocomplete="off" autocapitalize="off" spellcheck="false">
                     <button type="button" class="ui-reveal" id="reveal" aria-label="Show password" aria-pressed="false"></button>
                 </div>
                 <button type="submit" class="ui-button primary" id="connect">Connect</button>
@@ -350,6 +350,7 @@
         say("");
         form.hidden = false;
         field.hidden = !needsPassword(net);
+        password.required = needsPassword(net);
         password.value = "";
         if (needsPassword(net)) password.focus();
         else connect.focus();
