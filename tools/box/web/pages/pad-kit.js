@@ -983,6 +983,79 @@
         return select;
     }
 
+    // The Polling Rate list (Resources/PollingRateList.xaml), on the
+    // Settings page and in a profile's dialog, as App.xaml and Dialogs.xaml
+    // merge it. pad-kit.css draws its entries.
+
+    // The rates the loop runs at (InputManager.cs 38) and its default (41).
+    var RATE_LEAST = 60, RATE_MOST = 10000, RATE_DEFAULT = 1000;
+
+    function str(v) { return typeof v === "string" ? v : ""; }
+
+    // TypedRate (Converter/PollingRateMsConverter.cs 28-30): the text as
+    // int.TryParse reads an integer with group separators in English, the
+    // page's language: white space around it, a sign, then digits with
+    // commas after the first. Null for text that is no rate the loop runs
+    // at.
+    function typedRate(text) {
+        var s = str(text), a = 0, b = s.length;
+        function white(c) { return c === 32 || (c >= 9 && c <= 13); }
+        while (a < b && white(s.charCodeAt(a))) a++;
+        while (b > a && white(s.charCodeAt(b - 1))) b--;
+        s = s.slice(a, b);
+        var sign = 1;
+        if (s.charAt(0) === "+" || s.charAt(0) === "-") {
+            if (s.charAt(0) === "-") sign = -1;
+            s = s.slice(1);
+        }
+        if (!/^[0-9][0-9,]*$/.test(s)) return null;
+        var hz = sign * parseInt(s.split(",").join(""), 10);
+        return hz >= RATE_LEAST && hz <= RATE_MOST ? hz : null;
+    }
+
+    // HeldRate (32-37): the box's value rounded half to even, as
+    // Math.Round does, and held to the loop's rates.
+    function heldRate(v) {
+        if (typeof v !== "number" || !isFinite(v)) return null;
+        return Math.min(RATE_MOST, Math.max(RATE_LEAST, roundEven(v)));
+    }
+
+    // MsText (Common/Input/PollingRateLevels.cs 54-61): the time between
+    // two passes in ms, two decimals at most from 1 ms up and three below,
+    // and no trailing zero.
+    function msText(hz) {
+        var ms = 1000 / Math.max(1, hz);
+        return String(Number(ms.toFixed(ms >= 1 ? 2 : 3)));
+    }
+
+    // PollingRateMsConverter (18-24) over the custom box's text and value:
+    // the typed rate while it is one, else the box's value, else 1000, as
+    // the time between two passes with ms after it.
+    function rateInterval(text, held, ms) {
+        var hz = typedRate(text);
+        if (hz === null) hz = heldRate(held);
+        if (hz === null) hz = RATE_DEFAULT;
+        return msText(hz) + " " + ms;
+    }
+
+    // PollingRateChoiceTemplate (Resources/PollingRateList.xaml 26-58),
+    // which the list's items and the closed box show: a line across for a
+    // line between groups, else the name with its tag when it has one, then
+    // the rate and the time between two passes.
+    function rateView(choice) {
+        var row = h("div", "pr-rate-view");
+        if (!choice || choice.IsSeparator === true) {
+            row.classList.add("line");
+            return row;
+        }
+        var words = el("span", "pr-rate-words", null, row);
+        el("span", null, str(choice.Name), words);
+        if (choice.Tag !== null && choice.Tag !== undefined) el("span", "pr-rate-tag", str(choice.Tag), words);
+        el("span", "pr-rate-hz", str(choice.HzText), row);
+        el("span", "pr-rate-ms", str(choice.MsText), row);
+        return row;
+    }
+
     // ColorPickerControl (Views/ColorPickerControl.xaml.cs) as the shared
     // control draws it (controls/controls.js), its Red, Green and Blue
     // bound both ways to the members props names, in that order. A byte the
@@ -1384,6 +1457,9 @@
         valueEdit: valueEdit, textEdit: textEdit, editCombo: editCombo, keyboardRing: keyboardRing,
         textSelection: textSelection, chooseCaretIndex: chooseCaretIndex, uiSlider: uiSlider,
         switchCheck: switchCheck, comboBox: comboBox, colorPicker: colorPicker,
+        // The Polling Rate list
+        RATE_LEAST: RATE_LEAST, RATE_MOST: RATE_MOST, typedRate: typedRate, heldRate: heldRate,
+        msText: msText, rateInterval: rateInterval, rateView: rateView,
         // Rows and panels
         cardBorder: cardBorder, bareGroup: bareGroup, settingRow: settingRow, fillsSlot: fillsSlot,
         tileGrid: tileGrid, partBody: partBody, moreRow: moreRow,

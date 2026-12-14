@@ -733,20 +733,3 @@
     field-sizing: content;
 }
 .pr-rate-box > .ui-spin { margin-top: 5px; }
-
-/* A Polling Rate entry (PollingRateChoiceTemplate, PollingRateList.xaml
-   26-58), in the open list and the closed box: the name with its tag,
-   then the rate 72 wide at the least and 16 after it, and the time
-   between two passes 66 wide at the least and 8 after that, both at the
-   right in the secondary text. The tag is 12 in the hot ember on the
-   ember tint, 6 at its sides with corners 4, 8 after the name. */
-.pr-rate-view { display: grid; grid-template-columns: 1fr auto auto; align-items: center; }
-.pr-rate-words { display: flex; align-items: center; min-width: 0; }
-.pr-rate-tag { margin-left: 8px; padding: 0 6px; border-radius: 4px; background: var(--EmberTintBrush); color: var(--EmberHotBrush); font-size: 12px; }
-.pr-rate-hz { min-width: 72px; margin-left: 16px; color: var(--TextFillColorSecondaryBrush); text-align: right; }
-.pr-rate-ms { min-width: 66px; margin-left: 8px; color: var(--TextFillColorSecondaryBrush); text-align: right; }
-/* A line between groups (PollingRateChoiceItem, 14-25): an item 2 over
-   and under and 4 at its sides at no least height, a line of 1 across it
-   in the soft steel line. */
-.ui-combo-item.pr-rate-line { min-height: 0; padding: 2px 4px; line-height: 0; }
-.pr-rate-view.line { display: block; height: 1px; background: var(--SteelLineSoftBrush); }

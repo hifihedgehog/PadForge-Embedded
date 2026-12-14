@@ -39,7 +39,11 @@
         sectionRumble: "M10 5 h4 a2 2 0 0 1 2 2 v10 a2 2 0 0 1 -2 2 h-4 a2 2 0 0 1 -2 -2 v-10 a2 2 0 0 1 2 -2 z M4.5 9 v6 M2 10.5 v3 M19.5 9 v6 M22 10.5 v3",
         sectionMotion: "M20 12 a8 8 0 1 1 -2.6 -5.9 M20 4 v4 h-4",
         sectionLights: "M9.5 18 h5 M10.5 21 h3 M12 3 a6 6 0 0 0 -3.5 10.9 c0.6 0.5 1 1.2 1 2 V16 h5 v-0.1 c0 -0.8 0.4 -1.5 1 -2 A6 6 0 0 0 12 3 z",
-        sectionMacros: "M13 3 L5 13.5 h5.5 L10 21 l8.5 -11 H13 z"
+        sectionMacros: "M13 3 L5 13.5 h5.5 L10 21 l8.5 -11 H13 z",
+        // The Settings page's Hardware and Data & Privacy groups (Shell.xaml
+        // 57-58).
+        chip: "M8 6 h8 a2 2 0 0 1 2 2 v8 a2 2 0 0 1 -2 2 h-8 a2 2 0 0 1 -2 -2 v-8 a2 2 0 0 1 2 -2 z M9 3 v3 M15 3 v3 M9 18 v3 M15 18 v3 M3 9 h3 M3 15 h3 M18 9 h3 M18 15 h3",
+        shield: "M12 3 L5 6 v5 c0 4.5 3 8 7 10 c4 -2 7 -5.5 7 -10 V6 z"
     };
 
     // The stick whole (ControllerIcons.xaml 27-42): the outer ring of

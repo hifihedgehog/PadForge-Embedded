@@ -756,45 +756,6 @@
         return true;
     }
 
-    // The rates the loop runs at (InputManager.cs 38 and 41).
-    var RATE_LEAST = 60, RATE_MOST = 10000, RATE_DEFAULT = 1000;
-
-    // TypedRate (Converter/PollingRateMsConverter.cs 28-30): the text as
-    // int.TryParse reads an integer with group separators in English, the
-    // page's language: white space around it, a sign, then digits with
-    // commas after the first. Null for text that is no rate the loop runs
-    // at.
-    function typedRate(text) {
-        var s = str(text), a = 0, b = s.length;
-        function white(c) { return c === 32 || (c >= 9 && c <= 13); }
-        while (a < b && white(s.charCodeAt(a))) a++;
-        while (b > a && white(s.charCodeAt(b - 1))) b--;
-        s = s.slice(a, b);
-        var sign = 1;
-        if (s.charAt(0) === "+" || s.charAt(0) === "-") {
-            if (s.charAt(0) === "-") sign = -1;
-            s = s.slice(1);
-        }
-        if (!/^[0-9][0-9,]*$/.test(s)) return null;
-        var hz = sign * parseInt(s.split(",").join(""), 10);
-        return hz >= RATE_LEAST && hz <= RATE_MOST ? hz : null;
-    }
-
-    // HeldRate (32-37): the box's value rounded half to even, as
-    // Math.Round does, and held to the loop's rates.
-    function heldRate(v) {
-        if (typeof v !== "number" || !isFinite(v)) return null;
-        return Math.min(RATE_MOST, Math.max(RATE_LEAST, global.BoxPadKit.roundEven(v)));
-    }
-
-    // MsText (Common/Input/PollingRateLevels.cs 54-61): the time between
-    // two passes in ms, two decimals at most from 1 ms up and three below,
-    // and no trailing zero.
-    function msText(hz) {
-        var ms = 1000 / Math.max(1, hz);
-        return String(Number(ms.toFixed(ms >= 1 ? 2 : 3)));
-    }
-
     function strokeGlyph(d, size, width) {
         var s = document.createElementNS(NS, "svg");
         s.setAttribute("width", String(size));
@@ -811,24 +772,6 @@
         p.setAttribute("stroke-linejoin", "round");
         s.appendChild(p);
         return s;
-    }
-
-    // PollingRateChoiceTemplate (Resources/PollingRateList.xaml 26-58),
-    // which the list's items and the closed box show: a line across for a
-    // line between groups, else the name with its tag when it has one, then
-    // the rate and the time between two passes.
-    function rateView(choice) {
-        var row = h("div", "pr-rate-view");
-        if (!choice || choice.IsSeparator === true) {
-            row.classList.add("line");
-            return row;
-        }
-        var words = el("span", "pr-rate-words", null, row);
-        el("span", null, str(choice.Name), words);
-        if (choice.Tag !== null && choice.Tag !== undefined) el("span", "pr-rate-tag", str(choice.Tag), words);
-        el("span", "pr-rate-hz", str(choice.HzText), row);
-        el("span", "pr-rate-ms", str(choice.MsText), row);
-        return row;
     }
 
     // SaveButton_Click on the box with what the dialog holds now. Save
@@ -1119,13 +1062,13 @@
         });
         var at = obj.PollingRateBoxSelectedIndex;
         select.selectedIndex = typeof at === "number" && at >= 0 && at < choices.length ? at : -1;
-        select.boxItemView = function (o, i) { return rateView(choices[i]); };
+        select.boxItemView = function (o, i) { return Kit.rateView(choices[i]); };
 
         var custom = h("span", "pr-rate-custom");
         var number = v.number = el("span", "pr-rate-box", null, custom);
         number.setAttribute("data-ui", "NumberBox");
-        number.setAttribute("data-min", String(RATE_LEAST));
-        number.setAttribute("data-max", String(RATE_MOST));
+        number.setAttribute("data-min", String(Kit.RATE_LEAST));
+        number.setAttribute("data-max", String(Kit.RATE_MOST));
         var input = v.input = Kit.keyboardRing(src, el("input", null, null, number), number);
         input.type = "text";
         input.spellcheck = false;
@@ -1140,13 +1083,10 @@
             var c = choices[select.selectedIndex];
             custom.hidden = !(c && c.IsCustom === true);
         };
-        // PollingRateMsConverter (18-24) over the box's text and value: the
-        // typed rate while it is one, else the box's value, else 1000.
+        // PollingRateMsConverter (18-24) over the box's text and value
+        // (Kit.rateInterval).
         v.interval = function () {
-            var hz = typedRate(input.value);
-            if (hz === null) hz = heldRate(number.boxNumber ? number.boxNumber.value : null);
-            if (hz === null) hz = RATE_DEFAULT;
-            ms.textContent = msText(hz) + " " + W.Common_Ms;
+            ms.textContent = Kit.rateInterval(input.value, number.boxNumber ? number.boxNumber.value : null, W.Common_Ms);
         };
         select.addEventListener("change", v.showCustom);
         input.addEventListener("input", v.interval);
