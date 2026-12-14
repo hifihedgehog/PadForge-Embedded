@@ -568,34 +568,33 @@ public sealed class PageServer
     }
 
     /// <summary>True when a request's Host header, its port left out, is
-    /// an IPv4 address in four parts, a bracketed IPv6 address, the box's
-    /// own name, or a name under .local. The listener answers any Host for
-    /// a prefix of "*" (SearchListener, HttpEndPointListener.cs 175-229 in
-    /// dotnet/runtime at 9596acb), so without this check a page whose own
-    /// name a DNS answer points at the box could read the code. Its
-    /// browser sends that name, which is none of these: a public DNS
+    /// an IPv4 address in four parts, the box's own name, a name under
+    /// .local, or localhost or a name under it. The listener answers any
+    /// Host for a prefix of "*" (SearchListener, HttpEndPointListener.cs
+    /// 175-229 in dotnet/runtime at 9596acb), so without this check a page
+    /// whose own name a DNS answer points at the box could read the code.
+    /// Its browser sends that name, which is none of these: a public DNS
     /// answer cannot give a .local name, which the browser asks for over
-    /// multicast DNS on the home network. Syncthing checks the Host of a
-    /// GUI with no password in the same way (localhostMiddleware and
-    /// addressIsLocalhost in lib/api/api.go at f685b98).</summary>
+    /// multicast DNS on the home network, and no outside page is named
+    /// localhost. Syncthing checks the Host of a GUI with no password the
+    /// same way and takes the same localhost names (localhostMiddleware
+    /// and addressIsLocalhost, lib/api/api.go 624-633 and 1835-1856 at
+    /// f685b98). A bracketed IPv6 address never reaches this check: the
+    /// listener cuts the Host at its first colon and answers 400 to the
+    /// rest (FinishInitialization, HttpListenerRequest.Managed.cs 141-175,
+    /// and HttpConnection.cs 294-298).</summary>
     static bool NamesThisBox(string host)
     {
         if (string.IsNullOrEmpty(host)) return false;
-        string name;
-        if (host.StartsWith('['))
-        {
-            int end = host.IndexOf(']');
-            if (end < 0) return false;
-            return IPAddress.TryParse(host[1..end], out var v6)
-                && v6.AddressFamily == AddressFamily.InterNetworkV6;
-        }
         int colon = host.IndexOf(':');
-        name = colon >= 0 ? host[..colon] : host;
+        string name = colon >= 0 ? host[..colon] : host;
         if (name.EndsWith('.')) name = name[..^1];
         string[] parts = name.Split('.');
         if (parts.Length == 4 && parts.All(p => p.Length is > 0 and <= 3 && p.All(char.IsAsciiDigit)))
             return IPAddress.TryParse(name, out _);
         return name.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase)
+            || name.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
             || (name.Length > 6 && name.EndsWith(".local", StringComparison.OrdinalIgnoreCase));
     }
 

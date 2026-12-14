@@ -3,13 +3,26 @@
 # tools/box/model/PageServer.cs) on a board. The program comes
 # from an unpacked payload (payload.sh) and runs from a copy in a folder of
 # its own, since PadForge keeps its settings and the box its transfers
-# beside the program, with a fresh state file, on 127.0.0.1 at its own port
-# and with the board's installed SDL. The installed box, its state file and
-# its port are left alone. The test prints statuses and yes or no, never
-# the code, and removes its folder at the end.
+# beside the program, with a fresh state file, at its own port and with the
+# board's installed SDL. It listens on every address, as the installed box
+# does, so the listener passes every Host to the page server, and it runs
+# in a network namespace of its own that holds only the loopback device,
+# so no other machine reaches it while its code is unused. The installed
+# box, its state file and its port are left alone. The test prints
+# statuses and yes or no, never
+# the code, and removes its folder at the end. Requests go through
+# Python's http.client, since the box image carries no curl.
 #
 # Usage: first-visit-test.sh PAYLOAD_DIR [PORT]
 set -uo pipefail
+if [ -z "${FIRST_VISIT_NS:-}" ]; then
+    FIRST_VISIT_NS=1 exec unshare -rn bash "$0" "$@"
+fi
+if [ "$(ip -o link show | wc -l)" != 1 ]; then
+    echo "not in a network namespace of the test's own"
+    exit 2
+fi
+ip link set lo up || exit 2
 p=$(realpath -e "$1")
 port=${2:-8099}
 sdl=/usr/lib/padforge-embedded/libSDL3.so.0
@@ -20,11 +33,13 @@ if ss -Hltn "sport = :$port" | grep -q .; then
 fi
 t=$(mktemp -d /var/tmp/first-visit-test.XXXXXX)
 cp -r "$p/app" "$t/app"
+# The payload carries the program at mode 644 and install.sh sets 755.
+chmod 0755 "$t/app/CoreCheck"
 state=$t/state/box.json
 pid=
 start() {
     : > "$t/serve.log"
-    "$t/app/CoreCheck" "$sdl" 0 --serve --no-sudo --bind 127.0.0.1 --port "$port" \
+    "$t/app/CoreCheck" "$sdl" 0 --serve --no-sudo --port "$port" \
         --web "$p/web" --assets "$p/assets" --state "$state" >> "$t/serve.log" 2>&1 &
     pid=$!
     for _ in $(seq 1 240); do
@@ -48,12 +63,40 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# get HOST PATH [CURL OPTIONS...]: the status, the body in $t/body and the
-# headers in $t/head.
+# get HOST PATH [METHOD] [save|send JAR]: prints the status (000 when no
+# answer came within 10 seconds) and leaves the body in $t/body and the
+# headers in $t/head. save keeps the answer's cookie in JAR, send sends it.
+cat > "$t/http.py" <<'EOF'
+import http.client, sys
+port, host, path, out, method = sys.argv[1:6]
+jar_op, jar = (sys.argv[6:8] + [None, None])[:2]
+open(out + "/body", "wb").close()
+open(out + "/head", "w").close()
+try:
+    c = http.client.HTTPConnection("127.0.0.1", int(port), timeout=10)
+    c.putrequest(method, path, skip_host=True, skip_accept_encoding=True)
+    c.putheader("Host", host)
+    if method == "POST":
+        c.putheader("Content-Length", "0")
+    if jar_op == "send":
+        c.putheader("Cookie", open(jar).read().strip())
+    c.endheaders()
+    r = c.getresponse()
+    body = r.read()
+except (OSError, http.client.HTTPException):
+    print("000")
+    sys.exit(0)
+open(out + "/body", "wb").write(body)
+with open(out + "/head", "w") as f:
+    for k, v in r.getheaders():
+        f.write("%s: %s\n" % (k, v))
+if jar_op == "save":
+    sent = [v.split(";")[0] for k, v in r.getheaders() if k.lower() == "set-cookie"]
+    open(jar, "w").write("; ".join(sent))
+print(r.status)
+EOF
 get() {
-    local host=$1 path=$2
-    shift 2
-    curl -s -o "$t/body" -D "$t/head" -w '%{http_code}' -H "Host: $host" "$@" "http://127.0.0.1:$port$path"
+    python3 -I "$t/http.py" "$port" "$1" "$2" "$t" "${3:-GET}" "${@:4}"
 }
 # The state file's code and CodeUsed, read here and never printed.
 code() { python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["Code"])' "$state"; }
@@ -79,12 +122,14 @@ print("  code is the state file's: %s, address is http://%s.local:%s/?code= and 
     "yes" if a.get("code") == code else "no", me, port,
     "yes" if a.get("address") == "http://%s.local:%s/?code=%s" % (me, port, code) else "no"))
 EOF
-for h in "$me.local:$port" "$me" "$me.local." "[::1]:$port" "127.0.0.1"; do
+for h in "$me.local:$port" "$me" "$me.local." "127.0.0.1" "localhost:$port" "view.localhost"; do
     s1=$(get "$h" /)
     s2=$(get "$h" /first-visit)
     echo "Host $h: / $s1, /first-visit $s2"
 done
-for h in "evil.example:$port" "$me.evil.example" "127.0.0.1.evil.example" "$me.local.evil.example" "1.2.3:$port"; do
+s=$(get "[::1]:$port" /)
+echo "Host [::1]:$port, which the listener refuses itself: / $s"
+for h in "evil.example:$port" "$me.evil.example" "127.0.0.1.evil.example" "$me.local.evil.example" "localhost.evil.example" "1.2.3:$port"; do
     s1=$(get "$h" /)
     b1=$(has "$c" "$t/body")
     s2=$(get "$h" /first-visit)
@@ -98,16 +143,16 @@ for _ in $(seq 1 15); do
     done
 done
 echo "30 loads in the window: 429 answers $n429"
-s=$(get "$local_host" /first-visit -X POST)
+s=$(get "$local_host" /first-visit POST)
 echo "POST /first-visit: $s"
-s=$(get "$local_host" /first-visit -X HEAD)
+s=$(get "$local_host" /first-visit HEAD)
 echo "HEAD /first-visit: $s"
 wrong=$(python3 -c 'import sys; c=sys.argv[1]; print("%06d" % ((int(c) + 1) % 1000000))' "$c")
 s=$(get "$local_host" "/?code=$wrong")
 echo "/ with a wrong code: $s, the view $(has '<title>Access Code</title>' "$t/body"), code used: $(used)"
 echo "code used before its first use: $(used)"
 
-s=$(get "$local_host" "/?code=$c" -c "$t/jar")
+s=$(get "$local_host" "/?code=$c" GET save "$t/jar")
 echo "/ with the code: $s, the view $(has '<title>Access Code</title>' "$t/body"), cookie set $(grep -qi '^set-cookie: bx=' "$t/head" && echo yes || echo no), code used: $(used)"
 s=$(get "$local_host" /)
 echo "/ after, no cookie: $s, the view $(has '<title>Access Code</title>' "$t/body"), code in it $(has "$c" "$t/body")"
@@ -115,7 +160,7 @@ s=$(get "$local_host" /first-visit)
 echo "/first-visit after, no cookie: $s, code in it $(has "$c" "$t/body")"
 s=$(get "evil.example:$port" /)
 echo "/ after, Host evil.example: $s"
-s=$(get "$local_host" / -b "$t/jar")
+s=$(get "$local_host" / GET send "$t/jar")
 echo "/ after, with the cookie: $s, the view $(has '<title>Access Code</title>' "$t/body")"
 
 stop
