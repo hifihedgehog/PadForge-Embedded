@@ -129,11 +129,17 @@
 
     // An answer that leaves the rows as they were: no ClearMappingsCommand,
     // and the first grid row's Invert still on, read on a fresh connection.
+    // The page acts on the answer once the confirm's promise settles, after
+    // the click, so each run listens until the confirm has gone and a
+    // moment more, the same window in which Clear All's call is heard.
     async function answerKeeps(more, answer, what) {
         var c = await confirmShown(what);
         var heard = B.asks(["ClearMappingsCommand"]);
-        try { await answer(c); } finally { var got = heard.stop(); }
-        await confirmGone(more, what);
+        try {
+            await answer(c);
+            await confirmGone(more, what);
+            await B.sleep(100);
+        } finally { var got = heard.stop(); }
         if (got.length) throw new Error(what + " sent " + got.length + " ClearMappingsCommand calls");
         await B.sleep(500);
         if (rowNow().IsInverted !== true) throw new Error("the page's model reads the first grid row's Invert off after " + what);
@@ -148,8 +154,11 @@
     async function answerClears(more, what) {
         var c = await confirmShown(what);
         var heard = B.asks(["ClearMappingsCommand"]);
-        try { B.click(c.act, "the confirm's Clear All"); } finally { var got = heard.stop(); }
-        await confirmGone(more, what);
+        try {
+            B.click(c.act, "the confirm's Clear All");
+            await confirmGone(more, what);
+            await B.sleep(100);
+        } finally { var got = heard.stop(); }
         if (got.length !== 1 || got[0].id !== pad.$id) throw new Error(what + " sent " + got.length + " ClearMappingsCommand calls, not one on the slot");
         await B.waitFor(function () { return rowNow().IsInverted === false; }, 8000, "the first grid row's Invert off on the page's model after " + what);
         await boxReads("after " + what, function (f) { if (f.obj(row).IsInverted !== false) return "reads the first grid row's Invert on"; });
