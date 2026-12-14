@@ -236,7 +236,7 @@
             </div>
             <button type="button" class="ui-button" id="copy"></button>
         </div>
-        <div class="ui-card">
+        <div class="ui-card" id="code-card">
             <div class="ui-card-head">
                 <div class="label">Access Code</div>
                 <div class="code" id="code"></div>
@@ -442,7 +442,8 @@
 
     // The join's answer comes before the box leaves this network, so the
     // code and the address to open next stay on this page from here on
-    // (Plan, item 4).
+    // (Plan, item 4). Once the code has opened the box's page, the answer
+    // carries no code, and the code's card stays hidden.
     function handOver(net, a) {
         joined = net;
         pick.hidden = true;
@@ -450,7 +451,8 @@
         document.getElementById("handover-text").textContent =
             "The box is joining " + net.ssid + ". Put this phone on " + net.ssid + ", then open this address.";
         document.getElementById("address").textContent = a.address;
-        document.getElementById("code").textContent = a.code;
+        document.getElementById("code").textContent = a.code || "";
+        document.getElementById("code-card").hidden = !a.code;
         document.getElementById("handover-after").textContent =
             "If the box cannot join " + net.ssid + ", this network comes back, and this page says why.";
         handover.hidden = false;
