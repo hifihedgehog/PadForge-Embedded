@@ -391,10 +391,7 @@
         Pad_TriggerMode: "Mode", // 1996
         Pad_Pointer_Mode_Tooltip: "How the aim drives the OS cursor. Mouse points absolutely. FPS Mouse turns the offset from screen center into smooth cursor velocity. The border modes confine the cursor to a 4:3 or 16:9 region and pin it to the border while you aim outside it.", // 4308
         Pad_Pointer_ModeTitle: "Pointer Mode", // 4307
-        Pad_Pointer_Mode_Mouse: "Mouse", // 4309
         Pad_Pointer_Mode_FpsMouse: "FPS Mouse", // 4310
-        Pad_Pointer_Mode_43: "4:3 Border", // 4311
-        Pad_Pointer_Mode_169: "16:9 Border", // 4312
         Pad_ResetPointerMode: "Reset Pointer Mode", // 4316
         Pad_Pointer_FpsSpeed: "FPS Speed", // 4313
         Pad_Pointer_FpsSpeed_Tooltip: "Cursor speed at full deflection. 35 matches the Touchmote-lineage default.", // 4314
@@ -2043,12 +2040,16 @@
         var card = group.appendChild(cardBorder());
         card.appendChild(cardHead(src, pad, "E962", SW.Pad_Pointer_Header, SW.Pad_Pointer_Subtitle, "ResetIrPointerCardCommand",
             format(SW.Pad_ResetSection_Format, [SW.Pad_Pointer_Header])));
+        // The mode (10553-10567). Left out, since they need the PC's screen:
+        // Mouse, 4:3 Border and 16:9 Border (10560,
+        // 10562 and 10563), which place the cursor on the PC's screen.
+        // The box holds FPS Mouse alone,
+        // whatever a setting brought from a PC says, and both resets give it
+        // (the box's slice of PadViewModel.cs 6990 and 6998). The tooltip
+        // keeps PadForge's words.
         card.appendChild(pickerRow(src, pad, SW.Pad_TriggerMode, SW.Pad_Pointer_Mode_Tooltip,
             comboBox(src, pad, "PointerMode", [
-                { text: SW.Pad_Pointer_Mode_Mouse, value: "Mouse" },
-                { text: SW.Pad_Pointer_Mode_FpsMouse, value: "FpsMouse" },
-                { text: SW.Pad_Pointer_Mode_43, value: "Mouse43" },
-                { text: SW.Pad_Pointer_Mode_169, value: "Mouse169" }
+                { text: SW.Pad_Pointer_Mode_FpsMouse, value: "FpsMouse" }
             ], { fills: true, minWidth: 120, maxWidth: 240, name: SW.Pad_Pointer_ModeTitle, tip: SW.Pad_Pointer_Mode_Tooltip }),
             "ResetPointerModeCommand", SW.Pad_ResetPointerMode));
         // Shown for the FPS mouse alone (10569-10588).
