@@ -537,6 +537,12 @@ public sealed class PageServer
     /// opened the page once (CodeUsed), a GET of / without the code answers
     /// with the first-visit view, and a GET of /first-visit with the code
     /// and the address that carries it, as the setup view's join answers.
+    /// The address names the box by the IPv4 address the visit reached, as
+    /// PadForge's web controller gives its PC's own address
+    /// (GetLocalIpAddress, WebControllerServer.cs 2654-2666 at ac1b8cc8a).
+    /// The join gives the .local name because it answers before the box
+    /// has an address on the new network, and another box with the same
+    /// name can hold that name.
     /// Serving them leaves the window open. Only the code's own use closes
     /// it (Admitted), as Home Assistant's onboarding closes when its owner
     /// exists (UserOnboardingView in homeassistant/components/onboarding/
@@ -564,7 +570,11 @@ public sealed class PageServer
             return true;
         }
         string code = _saved.Code;
-        string page = $"http://{Environment.MachineName}.local:{_o.Port}/";
+        var local = req.LocalEndPoint?.Address;
+        if (local != null && local.IsIPv4MappedToIPv6) local = local.MapToIPv4();
+        string host = local?.AddressFamily == AddressFamily.InterNetwork
+            ? local.ToString() : Environment.MachineName + ".local";
+        string page = $"http://{host}:{_o.Port}/";
         res.Headers["X-Content-Type-Options"] = "nosniff";
         await Text(res, 200, "application/json",
             JsonSerializer.Serialize(new { code, address = page + "?code=" + code }));

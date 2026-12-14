@@ -154,14 +154,19 @@ s=$(get "$local_host" /)
 echo "/ on 127.0.0.1: $s, the view $(has '<title>Access Code</title>' "$t/body"), code in it $(has "$c" "$t/body"), cache $(header Cache-Control)"
 s=$(get "$local_host" /first-visit)
 echo "/first-visit on 127.0.0.1: $s, type $(header Content-Type), cache $(header Cache-Control), nosniff $(header X-Content-Type-Options)"
-python3 - "$t/body" "$c" "$me" "$port" <<'EOF'
+# address ADDRESS: whether /first-visit's answer, in $t/body, holds the
+# state file's code and the address http://ADDRESS:PORT/?code=CODE.
+address() {
+    python3 -I - "$t/body" "$c" "$1" "$port" <<'EOF'
 import json, sys
-body, code, me, port = sys.argv[1:]
+body, code, host, port = sys.argv[1:]
 a = json.load(open(body))
-print("  code is the state file's: %s, address is http://%s.local:%s/?code= and the code: %s" % (
-    "yes" if a.get("code") == code else "no", me, port,
-    "yes" if a.get("address") == "http://%s.local:%s/?code=%s" % (me, port, code) else "no"))
+print("code is the state file's: %s, address is http://%s:%s/?code= and the code: %s" % (
+    "yes" if a.get("code") == code else "no", host, port,
+    "yes" if a.get("address") == "http://%s:%s/?code=%s" % (host, port, code) else "no"))
 EOF
+}
+echo "  $(address 127.0.0.1)"
 for h in "$me.local:$port" "$me" "$me.local." "127.0.0.1" "localhost:$port" "view.localhost"; do
     s1=$(get "$h" /)
     s2=$(get "$h" /first-visit)
@@ -183,6 +188,8 @@ s=$(get "10.42.0.1:$port" /setup/state)
 echo "  /setup/state: $s, state hotspot $(has '"state":"hotspot"' "$t/body")"
 s=$(get "10.42.0.1:$port" /)
 echo "  /: $s, the first-visit view $(has '<title>Access Code</title>' "$t/body")"
+s=$(get "$me.local:$port" /first-visit)
+echo "  /first-visit with Host $me.local: $s, $(address 10.42.0.1)"
 s=$(get "$me.local:$port" /setup)
 echo "  /setup with Host $me.local: $s, the setup view $(has '<title>Set Up Wi-Fi</title>' "$t/body")"
 s=$(get "evil.example:$port" /setup)
