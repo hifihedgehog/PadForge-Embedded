@@ -14,8 +14,9 @@
 // (ShiftActivatorDialog.xaml.cs 895-1032). Each write goes to the box as
 // the page sends it, and the run reads it back on a fresh connection.
 // Configure on the new layer's tab then opens the window on the saved
-// values, with Delete Layer shown and disabled. A name typed there and
+// values, with Delete Layer shown and enabled. A name typed there and
 // Cancel leave the layer as it was, and Escape closes the window too.
+// Delete Layer's click, and the confirm it opens, are clicks/layer-tabs.js's.
 //
 // The keyboard goes where WPF puts it. A press on a button gives it the
 // keyboard, which a scripted click does not, so the run gives it the
@@ -370,7 +371,7 @@
             "read on a fresh connection. The keyboard goes back to Add Layer");
 
         // Configure on the new layer's tab: the saved values, Delete Layer
-        // shown and disabled, then a name typed and Cancel (81).
+        // shown and enabled, then a name typed and Cancel (81).
         B.step("Configure");
         await rightPress(tabButton(mask), "a right press on the new layer's tab");
         var g8 = await heard(function () { B.click(menuItems()[0], "Configure Activator"); });
@@ -385,7 +386,7 @@
             if (w.DeleteLayerButtonVisible !== true) return "reads Delete Layer hidden";
         });
         var del = inDlg(".sh-delete");
-        if (!shown(del) || !del.disabled) throw new Error("Delete Layer is not shown disabled in the window of a saved layer");
+        if (!shown(del) || del.disabled) throw new Error("Delete Layer is not shown enabled in the window of a saved layer");
         B.step("Cancel");
         name = nameBox();
         name.focus();
@@ -395,7 +396,7 @@
         if (said(g9) !== "set LayerNameBoxText, Cancel") throw new Error("a name typed and Cancel sent " + said(g9));
         await windowClosed("Cancel");
         await boxReads("after Cancel", function (f) { var t = fTab(f, mask); if (!t || t.LayerName !== NAME) return "reads the layer renamed"; });
-        record(WIN, 81, "Configure Activator on the layer's tab opens the window on the saved name, mode, delay, color and emoji, with Delete Layer shown and disabled. " +
+        record(WIN, 81, "Configure Activator on the layer's tab opens the window on the saved name, mode, delay, color and emoji, with Delete Layer shown and enabled. " +
             "A name typed there goes to the box as the name loses the keyboard, and Cancel closes the window: the layer's name as saved, read on a fresh connection");
 
         // Escape in the window closes it the same way.
@@ -409,7 +410,6 @@
         if (said(g10) !== "Cancel") throw new Error("Escape sent " + said(g10));
         await windowClosed("Escape");
         out.notes.push("Escape in the window's name box sends Cancel, and a fresh connection reads the window closed");
-        out.skipped.push({ line: 74, why: WIN + ": Delete Layer stands disabled until the page draws the confirm it opens" });
         out.ok = true;
     } catch (e) {
         out.error = String(e && e.message || e);

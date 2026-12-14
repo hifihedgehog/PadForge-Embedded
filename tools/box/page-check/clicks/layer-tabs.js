@@ -29,6 +29,16 @@
 // (PadForge.Engine Data/MappingRow.cs 43). Each change is read back on a
 // fresh connection.
 //
+// Delete Layer runs with Base shown. From the second layer's tab it opens
+// PadForge's confirm (ConfirmAndDeleteLayer, PadPage.xaml.cs 3914-3972),
+// the pad's ConfirmDialog, which the page draws over the page, and the run
+// answers it with Escape, then with Enter while no button holds the
+// keyboard, then with the action, which deletes the layer. The window's
+// Delete Layer, from Configure Activator on the first layer's tab, closes
+// the window and opens the confirm (3460-3464), which the run cancels. The
+// delete draws the tabs anew (3966-3969), which leaves no control with the
+// keyboard, so a left press gives the Base tab the keyboard again first.
+//
 // The keyboard goes where WPF puts it. PadForge's window clears it on a
 // press outside a ComboBox, a text box, a PasswordBox or a ListBox
 // (MainWindow.xaml.cs 182-208), and a tab takes it back on a left press
@@ -96,6 +106,8 @@
         return f;
     }
     function record(line, check) { out.records.push({ file: PAGE, line: line, check: check }); }
+    function recordIn(file, line, check) { out.records.push({ file: file, line: line, check: check }); }
+    var CONFIRM = "Views/ConfirmDialog.xaml", WIN = "Views/ShiftActivatorDialog.xaml";
 
     function q(sel) { return document.querySelector(sel); }
     function tabButton(mask) {
@@ -181,8 +193,7 @@
         await B.sleep(0);
     }
 
-    // The tab's menu: six items, Delete Layer disabled, since the page does
-    // not draw the confirm it asks yet. After a right press its top left
+    // The tab's menu: six items, each enabled. After a right press its top left
     // is at the pointer, and after Shift+F10 it stands centered on the tab
     // where the tab stood as the menu opened (PopupControlService.cs
     // 1006-1015), each unless the window's edge moved it. The menu slides
@@ -205,7 +216,7 @@
             if (!atPointer && m.right < vw - 1 && m.bottom < vh - 1) throw new Error("the menu after " + what + " does not stand at the pointer");
         }
         var off = menuItems().map(function (n) { return n.getAttribute("aria-disabled") === "true"; });
-        var want = [false, false, false, false, false, true];
+        var want = [false, false, false, false, false, false];
         if (text(off) !== text(want)) throw new Error("the menu after " + what + " has disabled items " + text(off) + ", not " + text(want));
         return { items: menuItems(), atPointer: atPointer, centered: centered };
     }
@@ -249,6 +260,42 @@
         await B.waitFor(function () { return !now().ShiftDialog; }, 8000, "the pad's ShiftDialog null after " + what);
         await B.waitFor(function () { return !q(".sh-dialog"); }, 3000, "the window to go after " + what);
         await boxReads("after " + what, function (f) { return fWin(f) ? "reads the window open" : check(f); });
+    }
+
+    // The confirm on the page after an item or Delete Layer opened it: the
+    // pad's ConfirmDialog on the page's model, and the page's confirm with
+    // the box's words, Cancel holding the keyboard and the page under it
+    // turned off. The confirm's layer is the page's last part.
+    async function confirmShown(what) {
+        var c = await B.waitFor(confirmOpen, 8000, "the pad's ConfirmDialog on the page's model after " + what);
+        var d = await B.waitFor(function () {
+            var x = q(".cf-dialog");
+            return shown(x) && !q(".sh-dialog") && x;
+        }, 5000, "the confirm to show after " + what);
+        var foot = Array.prototype.slice.call(d.querySelectorAll(".pr-dlg-foot > button"));
+        var cancel = foot[0], act = foot[1];
+        if (d.querySelector(".pr-dlg-title").textContent !== c.Title) throw new Error("the confirm's title is not the box's after " + what);
+        if (d.querySelector(".pr-dlg-subtitle").textContent !== c.Subtitle) throw new Error("the line under the confirm's title is not the box's after " + what);
+        if (shown(d.querySelector(".cf-detail")) !== (c.DetailTextVisible === true)) throw new Error("the confirm's detail shows other than the box says after " + what);
+        if (foot.length !== 2 || cancel.textContent !== c.CancelButtonContent || act.textContent !== c.ActionButtonContent || !act.classList.contains("ember-destructive"))
+            throw new Error("the confirm's foot is not Cancel then the action in the danger look after " + what);
+        if (document.activeElement !== cancel) throw new Error("Cancel does not hold the keyboard after " + what + ": " + where());
+        var layer = d.closest(".pr-dialog-layer");
+        var live = Array.prototype.filter.call(document.body.children, function (n) {
+            return n !== layer && n.tagName !== "SCRIPT" && !n.hasAttribute("inert");
+        });
+        if (live.length || document.body.lastElementChild !== layer) throw new Error("the page under the confirm is not turned off after " + what);
+        return { obj: c, el: d, cancel: cancel, act: act };
+    }
+    // The confirm gone: ConfirmDialog null on the page's model and on a
+    // fresh connection, the page's confirm gone and nothing left turned off.
+    async function confirmGone(what, check) {
+        await B.waitFor(function () { return !now().ConfirmDialog; }, 8000, "the pad's ConfirmDialog null after " + what);
+        await B.waitFor(function () { return !q(".cf-dialog"); }, 3000, "the confirm to go after " + what);
+        if (document.querySelector("body > [inert]")) throw new Error("part of the page stays turned off after " + what);
+        return boxReads("after " + what, function (f) {
+            return fDeref(f, f.get(pad.$id, "ConfirmDialog")) ? "reads the confirm open" : check(f);
+        });
     }
 
     // No control holds the keyboard: the page's own body has it, as the main
@@ -346,17 +393,12 @@
         await B.waitFor(function () { return shown(tabButton("Base")) && shown(tabButton(maskA)) && shown(tabButton(maskB)); }, 8000, "the page's layer tabs");
 
         // Rename Layer (3071), on the first layer's tab while the second is
-        // shown. Delete Layer, which stands disabled, is clicked first and
-        // sends nothing.
+        // shown.
         B.step("Rename");
         leftPress(tabButton(maskB), "the second layer's tab");
         var menu = await openMenu(maskA, "a right press on the first layer's tab");
         var words = menu.items.map(function (n) { return n.textContent; });
-        var quiet = B.asks(["ShiftLayer_Delete_Click"]);
-        try { B.click(menu.items[5], "Delete Layer"); } finally { var none = quiet.stop(); }
-        if (none.length) throw new Error("the disabled Delete Layer sent " + none[0].command);
-        if (menuItems().length !== 6) throw new Error("a click on the disabled Delete Layer closed the menu");
-        out.notes.push("a tab's menu reads " + text(words) + ", and Delete Layer stands disabled: a click on it sends nothing and leaves the menu open");
+        out.notes.push("a tab's menu reads " + text(words) + ", each item enabled");
         await runItem(menu.items, 1, "ShiftLayer_Rename_Click", maskArg(maskA), "Rename Layer");
         await B.waitFor(function () { var p = popNow(); return p && p.IsOpen === true; }, 8000, "RenameLayerPopup open on the page's model");
         var el = await B.waitFor(function () { var e = popEl(); return shown(e) && e; }, 3000, "the popup to show");
@@ -375,7 +417,7 @@
         var leftOk = Math.abs(pr.left - t.left) <= 1 || Math.abs(pr.right - document.documentElement.clientWidth) <= 1;
         if (!leftOk || (!under && !over)) throw new Error("the popup does not stand under or over the tab");
         var renameSaid = "a right press on a layer's tab opens its menu " + (menu.atPointer ? "at the pointer" : "inside the window's edge") +
-            ", Delete Layer disabled. Rename Layer sends ShiftLayer_Rename_Click with the tab's mask: RenameLayerPopup's IsOpen true, " +
+            ". Rename Layer sends ShiftLayer_Rename_Click with the tab's mask: RenameLayerPopup's IsOpen true, " +
             "Text the layer's name and the hint hidden, read on a fresh connection. The popup stands " + (under ? "under" : "over") +
             " the tab, its box holding the keyboard with the name selected. The page cancels each right press on a tab, so the browser leaves the keyboard where it was";
 
@@ -554,7 +596,7 @@
         await runItem(mc.items, 0, "ShiftLayer_Configure_Click", maskArg(maskA), "Configure Activator on the first layer's tab");
         var cw = await windowOpened("Configure Activator");
         if (cw.name.value !== NAMES[2]) throw new Error("the window's name box holds " + text(cw.name.value) + ", not the layer's name");
-        if (!shown(cw.del) || !cw.del.disabled) throw new Error("Delete Layer is not shown disabled in the window of a layer");
+        if (!shown(cw.del) || cw.del.disabled) throw new Error("Delete Layer is not shown enabled in the window of a layer");
         await boxReads("after Configure Activator", function (f) {
             var w = fWin(f);
             if (!w) return "reads no window";
@@ -572,7 +614,7 @@
         heldBy = { el: tabButton(maskB), name: "the second layer's tab", command: "Configure Activator and the window's Cancel" };
         keyboardBack("once the window has gone");
         record(3068, "Configure Activator on a layer's tab, with another layer shown, sends ShiftLayer_Configure_Click with the tab's mask: the pad's ShiftDialog opens on that layer, " +
-            "its name in the window and Delete Layer shown, read on a fresh connection, and the page shows the window with Delete Layer disabled. The window's Cancel sends Cancel: " +
+            "its name in the window and Delete Layer shown, read on a fresh connection, and the page shows the window with Delete Layer. The window's Cancel sends Cancel: " +
             "the window closes with the layer's name and the shown layer as they were, read on a fresh connection, and the keyboard goes back to the tab that held it before the menu");
         B.step("Copy and Paste");
         await layerItem(maskA, 2, "ShiftLayer_Copy_Click", "the first layer's tab", maskB);
@@ -654,6 +696,93 @@
         record(3085, "Clear, from the menu Shift+F10 raises on the shown layer's tab, sends ShiftLayer_Clear_Click with the tab's mask and takes the layer's rows off: " +
             "the first grid row's NoInherit, true from a Paste, reads false on a fresh connection. That menu stands centered on the tab" + (cm.centered ? "" : " as far as the window's edge allows") +
             ", and it gives the keyboard back to the tab when it has gone, where it stays once the box has answered");
+
+        // Delete Layer (3090), with Base shown: Escape, then Enter while no
+        // button holds the keyboard, each answer Cancel, the default and
+        // the cancel (ConfirmDialog.xaml 19-21), and the action deletes.
+        B.step("Delete Layer");
+        leftPress(tabButton("Base"), "the Base tab");
+        await B.waitFor(function () { return now().ActiveLayerMask === "Base"; }, 8000, "Base shown for the delete");
+        await leftPressHolds("Base", "the Base tab");
+        var dm = await openMenu(maskB, "a right press on the second layer's tab, for Delete Layer");
+        await runItem(dm.items, 5, "ShiftLayer_Delete_Click", maskArg(maskB), "Delete Layer on the second layer's tab");
+        var c1 = await confirmShown("Delete Layer");
+        if (c1.obj.Subtitle.indexOf(NAMES[1]) < 0) throw new Error("the confirm's line does not name the layer");
+        await boxReads("after Delete Layer", function (f) {
+            var c = fDeref(f, f.get(pad.$id, "ConfirmDialog"));
+            if (!c || c.Title !== c1.obj.Title || c.Subtitle !== c1.obj.Subtitle) return "reads another confirm";
+            if (!fTab(f, maskB)) return "reads the layer gone before the answer";
+        });
+        var hdx = B.asks(["Cancel", "ActionButton_Click"]), tookX;
+        try { tookX = await B.press(c1.cancel, "Escape", "the confirm's Cancel"); } finally { var gdx = hdx.stop(); }
+        if (!tookX) throw new Error("Escape in the confirm was left to the browser");
+        if (gdx.length !== 1 || gdx[0].command !== "Cancel" || gdx[0].id !== c1.obj.$id) throw new Error("Escape in the confirm sent " + gdx.length + " calls, not one Cancel on it");
+        await confirmGone("Escape in the confirm", function (f) { if (!fTab(f, maskB)) return "reads the layer gone"; });
+        heldBy = { el: tabButton("Base"), name: "the Base tab", command: "Delete Layer and Escape in the confirm" };
+        keyboardBack("once the confirm has gone");
+
+        var dm2 = await openMenu(maskB, "a second right press on the second layer's tab");
+        await runItem(dm2.items, 5, "ShiftLayer_Delete_Click", maskArg(maskB), "a second Delete Layer");
+        var c2 = await confirmShown("a second Delete Layer");
+        c2.el.focus({ preventScroll: true });
+        var he2 = B.asks(["Cancel", "ActionButton_Click"]), tookE;
+        try { tookE = await B.press(c2.el, "Enter", "the confirm with no button holding the keyboard"); } finally { var ge2 = he2.stop(); }
+        if (!tookE) throw new Error("Enter in the confirm was left to the browser");
+        if (ge2.length !== 1 || ge2[0].command !== "Cancel" || ge2[0].id !== c2.obj.$id) throw new Error("Enter in the confirm sent " + ge2.length + " calls, not one Cancel on it");
+        await confirmGone("Enter in the confirm", function (f) { if (!fTab(f, maskB)) return "reads the layer gone"; });
+        heldBy = { el: tabButton("Base"), name: "the Base tab", command: "Delete Layer and Enter in the confirm" };
+        keyboardBack("once the confirm has gone");
+
+        var dm3 = await openMenu(maskB, "a third right press on the second layer's tab");
+        await runItem(dm3.items, 5, "ShiftLayer_Delete_Click", maskArg(maskB), "a third Delete Layer");
+        var c3 = await confirmShown("a third Delete Layer");
+        var ha = B.asks(["Cancel", "ActionButton_Click"]);
+        try { B.click(c3.act, "the confirm's action"); } finally { var ga = ha.stop(); }
+        if (ga.length !== 1 || ga[0].command !== "ActionButton_Click" || ga[0].id !== c3.obj.$id) throw new Error("the confirm's action sent " + ga.length + " calls, not one ActionButton_Click on it");
+        await confirmGone("the confirm's action", function (f) {
+            if (fTab(f, maskB)) return "reads the layer still there";
+            if (fTabs(f).length !== tabs2 - 1) return "reads " + fTabs(f).length + " layer tabs";
+            if (f.get(pad.$id, "ActiveLayerMask") !== "Base") return "reads the slot on another layer";
+        });
+        await B.waitFor(function () { return !tabButton(maskB); }, 3000, "the deleted layer's tab to go");
+        masks = masks.filter(function (m) { return m !== maskB; });
+        noKeyboard("after the delete, which draws the tabs anew");
+        record(3090, "Delete Layer on a layer's tab, with Base shown, sends ShiftLayer_Delete_Click with the tab's mask: the box opens PadForge's confirm as the pad's ConfirmDialog, " +
+            "titled " + text(c1.obj.Title) + " with a line that names the layer, read on a fresh connection, and the page shows it with the box's words over the page, which it turns off, " +
+            "Cancel holding the keyboard. Escape there sends Cancel, and so does Enter while no button holds the keyboard: the confirm closes with the layer kept, read on a fresh connection, " +
+            "nothing left turned off and the keyboard back on the Base tab. The action sends ActionButton_Click: the layer's tab goes and Base stays shown, read on a fresh connection, " +
+            "and the tabs are drawn anew, so no control holds the keyboard");
+        recordIn(CONFIRM, 19, "Cancel holds the keyboard as the confirm opens. Escape, and Enter while no button holds the keyboard, send Cancel on the pad's ConfirmDialog, " +
+            "which closes it with nothing done, read on a fresh connection");
+        recordIn(CONFIRM, 22, "The action, " + text(c3.obj.ActionButtonContent) + " in the danger look, sends ActionButton_Click on the pad's ConfirmDialog: the confirm closes and the layer is deleted, read on a fresh connection");
+
+        // The window's Delete Layer (ShiftActivatorDialog.xaml 74): the
+        // window closes and the confirm opens on the page, over nothing of
+        // the window's, and Cancel keeps the layer.
+        B.step("the window's Delete Layer");
+        leftPress(tabButton("Base"), "the Base tab drawn anew");
+        await leftPressHolds("Base", "the Base tab drawn anew");
+        var dw = await openMenu(maskA, "a right press on the first layer's tab, for the window's Delete Layer");
+        await runItem(dw.items, 0, "ShiftLayer_Configure_Click", maskArg(maskA), "Configure Activator for the window's Delete Layer");
+        var ww = await windowOpened("Configure Activator for the window's Delete Layer");
+        var hd = B.asks(["DeleteLayerButton_Click", "Cancel", "SaveButton_Click"]);
+        try { B.click(ww.del, "the window's Delete Layer"); } finally { var gd = hd.stop(); }
+        if (gd.length !== 1 || gd[0].command !== "DeleteLayerButton_Click" || gd[0].id !== ww.obj.$id) throw new Error("the window's Delete Layer sent " + gd.length + " calls, not one DeleteLayerButton_Click on the window");
+        var c4 = await confirmShown("the window's Delete Layer");
+        if (c4.obj.Subtitle.indexOf(NAMES[2]) < 0) throw new Error("the confirm's line does not name the first layer");
+        await boxReads("after the window's Delete Layer", function (f) {
+            if (fWin(f)) return "reads the window open";
+            if (!fDeref(f, f.get(pad.$id, "ConfirmDialog"))) return "reads no confirm";
+        });
+        var hcc = B.asks(["Cancel", "ActionButton_Click"]);
+        try { B.click(c4.cancel, "the confirm's Cancel"); } finally { var gcc = hcc.stop(); }
+        if (gcc.length !== 1 || gcc[0].command !== "Cancel" || gcc[0].id !== c4.obj.$id) throw new Error("the confirm's Cancel sent " + gcc.length + " calls, not one Cancel on it");
+        await confirmGone("the confirm's Cancel", function (f) { if (!fTab(f, maskA)) return "reads the first layer gone"; });
+        heldBy = { el: tabButton("Base"), name: "the Base tab", command: "the window's Delete Layer and the confirm's Cancel" };
+        keyboardBack("once the confirm has gone");
+        recordIn(WIN, 74, "Delete Layer in the window of a saved layer sends DeleteLayerButton_Click: the window closes and the box opens PadForge's confirm, " +
+            "its line naming the layer, read on a fresh connection, and the page shows the confirm once the window has gone, with the page under it turned off. " +
+            "The confirm's Cancel keeps the layer, read on a fresh connection, and the keyboard goes back to the Base tab, which held it before the menu");
         out.ok = true;
     } catch (e) {
         out.error = String(e && e.message || e);
