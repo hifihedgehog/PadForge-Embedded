@@ -203,8 +203,8 @@ s=$(get "$me.local:$port" /setup)
 echo "  /setup with Host $me.local: $s, the setup view $(has '<title>Set Up Wi-Fi</title>' "$t/body")"
 s=$(get "evil.example:$port" /setup)
 echo "  /setup with Host evil.example: $s, the setup view $(has '<title>Set Up Wi-Fi</title>' "$t/body")"
-s=$(get "evil.example:$port" /setup/join POST)
-echo "  /setup/join with Host evil.example: $s"
+s=$(get "evil.example:$port" /setup/join POST join '{"id":"test","password":"test"}')
+echo "  the same join with Host evil.example: $s, code in it $(has "$c" "$t/body")"
 addr=127.0.0.1
 s=$(get "$local_host" /setup)
 echo "on 127.0.0.1, /setup: $s, the setup view $(has '<title>Set Up Wi-Fi</title>' "$t/body")"
