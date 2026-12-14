@@ -57,6 +57,14 @@
             r = el.getBoundingClientRect();
         }
         var top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        // A part inside the view can still sit outside the visible area of
+        // a box that scrolls, such as a window's body under its buttons. A
+        // user scrolls that box to the part, so the run does too, once.
+        if ((!top || (top !== el && !el.contains(top))) && !(o && o.noScroll)) {
+            el.scrollIntoView({ block: "center", inline: "nearest" });
+            r = el.getBoundingClientRect();
+            top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        }
         if (!top || (top !== el && !el.contains(top))) throw new Error(what + " is covered at its center by " + describe(top));
         return el;
     }
