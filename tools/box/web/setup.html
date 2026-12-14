@@ -350,7 +350,6 @@
         say("");
         form.hidden = false;
         field.hidden = !needsPassword(net);
-        password.required = needsPassword(net);
         password.value = "";
         if (needsPassword(net)) password.focus();
         else connect.focus();
