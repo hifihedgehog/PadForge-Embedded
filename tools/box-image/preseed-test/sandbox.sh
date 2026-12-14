@@ -11,8 +11,8 @@
 # whose changes go to a temporary folder, and the boot partition is copied
 # to a tmpfs, since rpi-preseed redacts the file it applied there.
 #
-# The settings are what Imager's wizard holds (imager_toml.py). Every case
-# has a host name, a Wi-Fi network and a locale. CASE picks the rest:
+# Every case has a host name, a Wi-Fi network and a locale. CASE picks the
+# rest. The first five are what Imager's wizard holds (imager_toml.py):
 #
 #   rename    a user tester with a password, and SSH with a key (the default)
 #   same      the image's first user's own name, a password and SSH with a key
@@ -20,6 +20,11 @@
 #   wifionly  no user and SSH off
 #   taken     the user name padforge, the box's own system user, with a
 #             password and SSH with a key
+#
+# board is the file the test boards' cards carry, as the script that
+# prepares the cards writes it: the first user's own name
+# with passwordless sudo and no password, SSH with a key and password logins
+# off, and the network by ssid_hex with its 64-digit key and key_mgmt.
 #
 # The values are made at run time or published test values: a throwaway key
 # and password, and the network of the IEEE 802.11i PSK test vector (SSID
@@ -35,7 +40,7 @@ export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 img=$(realpath -e "$1")
 case=${2:-rename}
 case $case in
-    rename|same|nossh|wifionly|taken) ;;
+    rename|same|nossh|wifionly|taken|board) ;;
     *)
         echo "sandbox.sh: no case $case"
         exit 2
@@ -73,7 +78,7 @@ mount --bind /dev "$r/dev"
 
 old=$(awk -F: '$3==1000 {print $1}' "$r/etc/passwd")
 case $case in
-    same) user=$old ;;
+    same|board) user=$old ;;
     taken) user=padforge ;;
     *)
         user=tester
@@ -109,7 +114,29 @@ if case in ("rename", "same", "taken"):
     settings.update({"sshEnabled": True, "sshPasswordAuth": False, "sshAuthorizedKeys": key})
 json.dump(settings, open(path, "w"))
 EOF
-python3 "$here/imager_toml.py" "$t/settings.json" > "$r/boot/firmware/rpi-preseed.toml"
+wifisecret=password
+if [ "$case" = board ]; then
+    # The key is the 802.11i PBKDF2 of the passphrase over the SSID.
+    wifisecret=$(python3 -c 'import hashlib; print(hashlib.pbkdf2_hmac("sha1", b"password", b"IEEE", 4096, 32).hex())')
+    python3 - "$r/boot/firmware/rpi-preseed.toml" "$key" "$user" "$wifisecret" <<'EOF'
+import sys
+path, key, user, secret = sys.argv[1:]
+for v in (key, user, secret):
+    assert '"' not in v and "\\" not in v
+q = lambda v: '"' + v + '"'
+open(path, "w", newline="\n").write(
+    'config_version = "1.1"\n\n'
+    "[system]\nhostname = " + q("box-test") + "\n\n"
+    "[user]\nname = " + q(user) + "\npasswordless_sudo = true\n\n"
+    "[ssh]\nenabled = true\npassword_authentication = false\n"
+    "authorized_keys = [" + q(key) + "]\n\n"
+    "[wlan]\nssid_hex = " + q(b"IEEE".hex()) + "\npassword = " + q(secret) + "\n"
+    "key_mgmt = " + q("wpa-psk") + "\nhidden = false\ncountry = " + q("US") + "\n\n"
+    "[locale]\ntimezone = " + q("America/New_York") + "\n")
+EOF
+else
+    python3 "$here/imager_toml.py" "$t/settings.json" > "$r/boot/firmware/rpi-preseed.toml"
+fi
 echo "rpi-preseed.toml sections: $(grep '^\[' "$r/boot/firmware/rpi-preseed.toml" | tr '\n' ' ')"
 
 set +e
@@ -140,7 +167,8 @@ for ak in $(find "$r/home" -name authorized_keys); do
     echo "authorized_keys ${ak#$r}: lines $(wc -l < "$ak"), is the key $(yn test "$(cat "$ak")" = "$key"), owner $(stat -c '%u:%g %a' "$ak")"
 done
 echo "hostname: $(cat "$r/etc/hostname"), hosts: $(grep '^127\.0\.1\.1' "$r/etc/hosts" | tr '\t' ' ')"
-echo "wlan keyfiles: $(grep -l '^ssid=IEEE$' "$r"/etc/NetworkManager/system-connections/* 2>/dev/null | wc -l) for IEEE, modes $(stat -c %a "$r"/etc/NetworkManager/system-connections/* 2>/dev/null | tr '\n' ' ')"
+# An SSID given as ssid_hex is written as its bytes in decimal (hex_to_nm_bytes in src/lib/common.sh).
+echo "wlan keyfiles: $(grep -lE '^ssid=(IEEE|73;69;69;69;)$' "$r"/etc/NetworkManager/system-connections/* 2>/dev/null | wc -l) for IEEE, modes $(stat -c %a "$r"/etc/NetworkManager/system-connections/* 2>/dev/null | tr '\n' ' ')"
 echo "localtime: $(readlink "$r/etc/localtime")"
 echo "keyboard: $(grep '^XKBLAYOUT' "$r/etc/default/keyboard" 2>/dev/null)"
 f=$r/boot/firmware/ssh
@@ -161,6 +189,6 @@ echo "sshd -T: $(chroot "$r" /usr/sbin/sshd -T -h /var/tmp/sandbox-host-key 2>&1
 echo "sudoers.d: $(ls "$r/etc/sudoers.d" | tr '\n' ' '), visudo -c: $(chroot "$r" visudo -c > /dev/null 2>&1 && echo pass || echo FAIL)"
 echo "nopasswd rules: $(cat "$r"/etc/sudoers.d/*nopasswd* 2>/dev/null | grep -v '^#' | awk '{print $1}' | tr '\n' ' ')"
 c=$r/boot/firmware/rpi-preseed.toml
-echo "config left on boot: $(yn test -f "$c"), hash in it $(yn grep -qF -- "$hash" "$c"), wifi password in it $(yn grep -q '^password = "password"' "$c")"
+echo "config left on boot: $(yn test -f "$c"), hash in it $(yn grep -qF -- "$hash" "$c"), wifi password in it $(yn grep -qF -- "password = \"$wifisecret\"" "$c")"
 echo "apply log, last lines:"; tail -n 15 "$t/apply.log" | sed 's/^/  | /'
 echo SANDBOX_END

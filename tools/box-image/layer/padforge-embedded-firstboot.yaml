@@ -9,7 +9,7 @@
 #  until Raspberry Pi Imager's SSH setting turns it on, as on Raspberry Pi
 #  OS.
 # X-Env-Layer-Version: 1.0.0
-# X-Env-Layer-Requires: rpi-preseed,network-manager,device-user-admin
+# X-Env-Layer-Requires: rpi-preseed,network-manager,device-user-admin,openssh-server
 #
 # X-Env-VarPrefix: box
 #
