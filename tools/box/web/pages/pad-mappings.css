@@ -365,48 +365,6 @@
 .pm-check input:focus-visible + .pm-check-box { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 2px; }
 .pm-check-words { margin-left: 8px; }
 
-/* WPF-UI's ContextMenu and MenuItem (ContextMenu.xaml 28-36, MenuItem.xaml
-   29-48 and 245-345) as PadForge pins them (EmberTheme.cs 396): 3 over and
-   under the items inside a hairline with corners 8, each item 8 by 6
-   inside a 4 by 1 margin with corners 4, the hovered one raised, and a
-   separator line in MenuBarItemBorderBrush (Dark.xaml 521), whose style
-   (MenuItem.xaml 29-48) puts its margin of 1 both around the separator and
-   around the line inside it, so 2 over and under it. */
-.pm-menu {
-    position: fixed;
-    z-index: 96;
-    padding: 3px 0;
-    border: var(--Hairline) solid var(--SurfaceStrokeColorFlyout);
-    border-radius: 8px;
-    background: #141B28;
-    box-shadow: 0 10px 20px rgba(32, 32, 32, 0.135);
-    color: var(--TextFillColorPrimaryBrush);
-    font-size: 14px;
-    animation: ui-fade 0.167s ease-out;
-}
-.pm-menu-item {
-    display: block;
-    width: calc(100% - 8px);
-    margin: 1px 4px;
-    padding: 6px 8px;
-    box-sizing: border-box;
-    border: 0;
-    border-radius: 4px;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    line-height: 20px;
-    text-align: left;
-    white-space: nowrap;
-    cursor: pointer;
-}
-.pm-menu:focus { outline: none; }
-.pm-menu-item:hover, .pm-menu-item:focus-visible { outline: none; background: var(--SubtleFillColorSecondary); }
-.pm-menu-item:active { background: rgba(255, 255, 255, 0.039); }
-.pm-menu-item:disabled, .pm-menu-item.danger:disabled { background: transparent; color: var(--TextFillColorDisabledBrush); cursor: default; }
-.pm-menu-item.danger { color: var(--DangerInkBrush); }
-.pm-menu-sep { margin: 2px 0; border-top: var(--Hairline) solid var(--ControlAltFillColorTertiary); }
-
 /* The list's chips (3240-3497): the card's sides behind a wrap of chips 16
    from them and 10 under the head. A chip is ChipEmber (ControllerIcons.xaml
    66-76) at 8 by 2, 6 apart, a hand under the pointer: the cold flame

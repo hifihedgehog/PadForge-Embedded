@@ -2283,10 +2283,9 @@
             else run(sec.pad, "MapAllCommand");
         });
 
-        H.more.addEventListener("click", function (e) {
-            if (sec && sec.menu) closeMenu();
-            else openMore(e.detail === 0);
-        });
+        // A press on More while its menu is open closes the menu and goes no
+        // further (pad-kit.js holdMouse), so a click here always opens it.
+        H.more.addEventListener("click", function () { if (sec) openMore(); });
     }
 
     function renderHead() {
@@ -2455,73 +2454,36 @@
         else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     }
 
-    // MoreMenu_Click (PadPage.xaml.cs 2226-2233): the menu opens under the
-    // button. A command the box does not offer stands disabled.
-    function openMore(byKeys) {
+    // MoreMenu_Click (PadPage.xaml.cs 2226-2233): the list's More opens its
+    // ContextMenu (3214-3229) under itself through the kit's menu, as the
+    // header's More opens the same menu with Delete after it (pad.js
+    // openMore). A command the box does not offer stands disabled. The
+    // menu gives the keyboard back to More as it closes (ContextMenu.cs
+    // 592-622), so More has it again once the confirm Clear All opens has
+    // gone.
+    function openMore() {
         closeMenu();
-        var H = sec.head, pad = sec.pad;
-        var m = h("div", "pm-menu");
-        m.setAttribute("role", "menu");
-        m.tabIndex = -1;
-        MENU.forEach(function (it) {
-            if (!it) { m.appendChild(h("div", "pm-menu-sep")); return; }
-            var b = h("button", "pm-menu-item" + (it.danger ? " danger" : ""), it.word);
-            b.type = "button";
-            b.tabIndex = -1;
-            b.title = it.tip;
-            b.setAttribute("role", "menuitem");
-            b.disabled = !offers(pad, it.cmd);
-            b.addEventListener("click", function () {
-                closeMenu();
-                if (!sec) return;
-                if (it.asks) confirmClear();
-                else if (it.text) Kit.pasteFromComputer(sec.pad, it.text, it.cmd);
-                else run(sec.pad, it.cmd);
-            });
-            m.appendChild(b);
-        });
-        document.body.appendChild(m);
-        var r = H.more.getBoundingClientRect();
-        m.style.left = Math.max(4, Math.min(r.left, global.innerWidth - 4 - m.offsetWidth)) + "px";
-        m.style.top = Math.min(r.bottom + 2, global.innerHeight - 4 - m.offsetHeight) + "px";
-        H.more.setAttribute("aria-expanded", "true");
-
-        function items() { return Array.prototype.filter.call(m.querySelectorAll(".pm-menu-item"), function (b) { return !b.disabled; }); }
-        function away(e) { if (!m.contains(e.target) && !H.more.contains(e.target)) closeMenu(); }
-        function onKey(e) {
-            var list = items(), at = list.indexOf(document.activeElement);
-            if (e.key === "Escape") { e.preventDefault(); closeMenu(); H.more.focus(); }
-            else if (e.key === "Tab") closeMenu();
-            else if (e.key === "ArrowDown" && list.length) { e.preventDefault(); list[(at + 1) % list.length].focus(); }
-            else if (e.key === "ArrowUp" && list.length) { e.preventDefault(); list[at <= 0 ? list.length - 1 : at - 1].focus(); }
-            else if (e.key === "Home" && list.length) { e.preventDefault(); list[0].focus(); }
-            else if (e.key === "End" && list.length) { e.preventDefault(); list[list.length - 1].focus(); }
-        }
-        function gone() { closeMenu(); }
-        document.addEventListener("mousedown", away, true);
-        m.addEventListener("keydown", onKey);
-        global.addEventListener("resize", gone);
-        global.addEventListener("blur", gone);
-        sec.menu = {
-            el: m,
-            off: function () {
-                document.removeEventListener("mousedown", away, true);
-                global.removeEventListener("resize", gone);
-                global.removeEventListener("blur", gone);
-            }
-        };
-        var list = items();
-        if (byKeys && list.length) list[0].focus();
-        else m.focus({ preventScroll: true });
+        var pad = sec.pad;
+        sec.menu = Kit.contextMenu(sec.head.more, MENU.map(function (it) {
+            if (!it) return Kit.MENU_SEPARATOR;
+            return {
+                words: it.word, tip: it.tip, danger: !!it.danger,
+                enabled: offers(pad, it.cmd),
+                run: function () {
+                    if (!sec) return;
+                    if (it.asks) confirmClear();
+                    else if (it.text) Kit.pasteFromComputer(sec.pad, it.text, it.cmd);
+                    else run(sec.pad, it.cmd);
+                }
+            };
+        }));
     }
 
     function closeMenu() {
         if (!sec || !sec.menu) return;
         var menu = sec.menu;
         sec.menu = null;
-        menu.off();
-        if (menu.el.parentNode) menu.el.parentNode.removeChild(menu.el);
-        if (sec.head) sec.head.more.setAttribute("aria-expanded", "false");
+        menu.close();
     }
 
     // A tab's button, the template's RadioButton (PadPage.xaml 3026-3095),
