@@ -46,7 +46,7 @@
         }, 10000, "the Mappings card's More in the List view");
         B.click(more, "the Mappings card's More");
         var item = await B.waitFor(function () {
-            return Array.prototype.filter.call(document.querySelectorAll(".pm-menu .pm-menu-item"), function (b) {
+            return Array.prototype.filter.call(document.querySelectorAll(".kit-menu-popup .kit-menu-item"), function (b) {
                 return b.textContent === MENU_WORD;
             })[0];
         }, 3000, "the menu's Copy From");
