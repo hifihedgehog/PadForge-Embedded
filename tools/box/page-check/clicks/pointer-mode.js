@@ -6,11 +6,12 @@
 // back with the value it holds (model/Channel.cs Set), so the page's copy
 // reads FpsMouse again as well.
 //
-// Last, the run sets FPS Speed to SPEED. PadForge copies it into the
-// setting of the slot's selected device (InputService.cs 8002), and the box
-// copies no mode beside it (8001 is left out of its slice), so the
-// setting's own mode stays as it was. The run's caller reads both in
-// PadForge.xml.
+// The run sets FPS Speed to SPEED before the card's reset, so the reset
+// has a value to take back to 35, and sets it again at the end. PadForge
+// copies it into the setting of the slot's selected device
+// (InputService.cs 8002), and the box copies no mode beside it (8001 is
+// left out of its slice), so the setting's own mode stays as it was. The
+// run's caller reads which lines of PadForge.xml changed.
 //
 // The run takes the first slot the box lists, or makes slot 1 as Add a
 // Controller's Xbox tile does when the box lists none (MainWindow.xaml.cs
@@ -83,10 +84,13 @@
         M.invoke(now(), "ResetPointerModeCommand");
         await B.sleep(400);
         await boxHolds("after Reset Pointer Mode", { PointerMode: MODE });
+        M.set(now(), "PointerFpsSpeed", SPEED);
+        await pageHolds("after the first set of FPS Speed", { PointerFpsSpeed: SPEED });
+        await boxHolds("after the first set of FPS Speed", { PointerFpsSpeed: SPEED, PointerMode: MODE });
         M.invoke(now(), "ResetIrPointerCardCommand");
         await B.waitFor(function () { return now().PointerFpsSpeed === 35; }, 5000, "FPS Speed 35 after the card's reset");
         await boxHolds("after the card's reset", { PointerMode: MODE, PointerFpsSpeed: 35 });
-        out.notes.push("Reset Pointer Mode and the card's reset each left " + text(MODE) + ", and the card's reset set FPS Speed 35");
+        out.notes.push("Reset Pointer Mode and the card's reset each left " + text(MODE) + ", and the card's reset took FPS Speed from " + SPEED + " to 35");
 
         M.set(now(), "PointerFpsSpeed", SPEED);
         await pageHolds("after the set of FPS Speed", { PointerFpsSpeed: SPEED, PointerMode: MODE });
