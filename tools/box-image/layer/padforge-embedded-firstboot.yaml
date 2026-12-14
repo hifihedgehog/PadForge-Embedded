@@ -2,15 +2,50 @@
 # X-Env-Layer-Name: padforge-embedded-firstboot
 # X-Env-Layer-Category: device
 # X-Env-Layer-Desc: How the box comes up at its first boot. rpi-preseed
-#  runs before NetworkManager and avahi and sets the running hostname
-#  (padforge-embedded-firstboot.d), and the first user's sudoers file gets
-#  the mode visudo requires.
+#  is built from Raspberry Pi's source (rpi-preseed-deb.sh), runs before
+#  NetworkManager and avahi and sets the running hostname
+#  (padforge-embedded-firstboot.d), and the first user's sudoers rule gets
+#  the mode visudo requires and the file a rename rewrites.
 # X-Env-Layer-Version: 1.0.0
 # X-Env-Layer-Requires: rpi-preseed,network-manager,device-user-admin
+#
+# X-Env-VarPrefix: box
+#
+# X-Env-Var-preseed:
+# X-Env-Var-preseed-Desc: The rpi-preseed package rpi-preseed-deb.sh makes,
+#  installed over the release the rpi-preseed layer installs.
+# X-Env-Var-preseed-Required: y
+# X-Env-Var-preseed-Valid: file-nzero
+# X-Env-Var-preseed-Set: y
 # METAEND
 ---
 mmdebstrap:
   customize-hooks:
-    # rpi-image-gen's mkuser (bin/mkuser, line 79) writes this file with the
-    # default umask, 0644, and visudo -c rejects any mode but 0440.
-    - test ! -f $1/etc/sudoers.d/010_rpi-nopasswd || chmod 0440 $1/etc/sudoers.d/010_rpi-nopasswd
+    # rpi-image-gen's mkuser (bin/mkuser, line 79) writes the first user's
+    # rule to 010_rpi-nopasswd with the default umask, 0644, and visudo -c
+    # rejects any mode but 0440. A rename keeps the rule only in Raspberry Pi
+    # OS's file, 010_pi-nopasswd (_rename_user_live in rpi-preseed's
+    # src/apply/user.sh at 01a35de, as userconf 10-11 in userconf-pi), so the
+    # rule moves there.
+    - |-
+      set -eu
+      f=$1/etc/sudoers.d/010_rpi-nopasswd
+      if [ -f "$f" ]; then
+        chmod 0440 "$f"
+        mv "$f" "$1/etc/sudoers.d/010_pi-nopasswd"
+      fi
+    # The overlay keeps the modes of the checkout it came from (rsync -a in
+    # synth_layer_pre, lib/common.sh), which a Windows checkout gives as
+    # 0755, and systemd warns about a drop-in marked executable.
+    - chmod 0644 $1/usr/lib/systemd/system/rpi-preseed.service.d/padforge-embedded.conf
+    - |-
+      set -eu
+      cp "$IGconf_box_preseed" "$1/var/tmp/rpi-preseed.deb"
+      want=$(chroot "$1" dpkg-deb -f /var/tmp/rpi-preseed.deb Version)
+      chroot "$1" dpkg -i /var/tmp/rpi-preseed.deb
+      rm -f "$1/var/tmp/rpi-preseed.deb"
+      have=$(chroot "$1" dpkg-query -W rpi-preseed | cut -f2)
+      if [ "$have" != "$want" ]; then
+        echo "padforge-embedded-firstboot: rpi-preseed is $have, not $want"
+        exit 1
+      fi
