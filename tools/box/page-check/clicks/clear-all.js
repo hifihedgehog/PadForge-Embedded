@@ -6,10 +6,10 @@
 // (pages/profiles.js askConfirm): Clear Mappings as the question, what goes
 // as the line under it, no detail and no X, 560 wide, then Cancel and Clear
 // All in the danger look, with Cancel holding the keyboard and the page
-// under it turned off. The box holds no confirm for it. Escape, Enter and
-// Cancel leave the rows as they were and send nothing. Clear All sends one
-// ClearMappingsCommand, which clears every row, its Invert with the rest
-// (PadViewModel.cs 8750-8785).
+// under it turned off. The box holds no confirm for it. Escape, Enter while
+// no button holds the keyboard, and Cancel leave the rows as they were and
+// send nothing. Clear All sends one ClearMappingsCommand, which clears
+// every row, its Invert with the rest (PadViewModel.cs 8750-8785).
 //
 // The run makes slot 1 as Add a Controller's Xbox tile does when the box
 // lists no slot (MainWindow.xaml.cs 6264-6281), and deletes it at the end,
@@ -26,7 +26,8 @@
 // the focus as the browser does at a press.
 //
 // The notes name no slot or device: they give counts and PadForge's own
-// words. window.__boxClick holds nothing for this run.
+// words. window.__boxClick holds the run's settings: limitMs, its time
+// limit.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
@@ -217,7 +218,7 @@
         await fourAnswers(headMore, "the header's More");
         record(2579, "Clear All in the header's More asks PadForge's confirm: " + TITLE + " as its title, Pad_ClearMappingsConfirm under it, no detail and no X, 560 wide, " +
             "Cancel then Clear All in the danger look with Cancel holding the keyboard and the page under it turned off, and no confirm on the box. " +
-            "Escape, Enter and Cancel send nothing and leave the first grid row's Invert on, read on a fresh connection. Clear All sends one ClearMappingsCommand on the slot, " +
+            "Escape, Enter while no button holds the keyboard, and Cancel send nothing and leave the first grid row's Invert on, read on a fresh connection. Clear All sends one ClearMappingsCommand on the slot, " +
             "which takes the row's Invert off, read on a fresh connection. After each answer the keyboard is back on More");
 
         // The list's More (3209-3232), which shows with the list (3213).
@@ -230,7 +231,7 @@
         await fourAnswers(listMore, "the Mappings card's More");
         record(3227, "Clear All in the Mappings list's More asks PadForge's confirm: " + TITLE + " as its title, Pad_ClearMappingsConfirm under it, no detail and no X, 560 wide, " +
             "Cancel then Clear All in the danger look with Cancel holding the keyboard and the page under it turned off, and no confirm on the box. " +
-            "Escape, Enter and Cancel send nothing and leave the first grid row's Invert on, read on a fresh connection. Clear All sends one ClearMappingsCommand on the slot, " +
+            "Escape, Enter while no button holds the keyboard, and Cancel send nothing and leave the first grid row's Invert on, read on a fresh connection. Clear All sends one ClearMappingsCommand on the slot, " +
             "which takes the row's Invert off, read on a fresh connection. After each answer the keyboard is back on More");
         out.ok = true;
     } catch (e) {
