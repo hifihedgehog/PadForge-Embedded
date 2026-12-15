@@ -788,6 +788,14 @@
 .dv-chip:hover:not(:disabled) { background-color: var(--SteelLiftBrush); }
 .dv-chip.checked { border-color: var(--EmberBrush); background-color: var(--EmberBrush); color: var(--EmberInkBrush); font-weight: 600; }
 .dv-chip.checked:hover:not(:disabled) { border-color: var(--EmberLiftBrush); background-color: var(--EmberLiftBrush); }
+/* A chip of the card for several devices while some of them are on its
+   controller and some are not (3166-3175): an ember edge and the
+   text-safe ember for its words and its mark. A style's trigger outranks
+   its template's (WPF's value precedence), so the edge and the words
+   hold over the chip's own looks, and its fill still lifts under the
+   pointer and turns ember when the chip is turned on. */
+.dv-chip.partly,
+.dv-chip.partly.checked:hover:not(:disabled) { border-color: var(--EmberBrush); color: var(--EmberTextBrush); }
 .dv-chip:disabled { cursor: default; }
 .dv-chipicon { display: flex; flex: none; align-items: center; justify-content: center; width: var(--dv-typemark); height: var(--dv-typemark); margin-top: var(--dv-chipmark); }
 /* As a pill's mark (1264-1269). */
@@ -1157,3 +1165,90 @@
    (Controls/FlexLinePanel.cs 14-24). */
 .dv-details-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
 .dv-details-line > .ui-button { min-width: 0; max-width: 100%; border-radius: 8px; }
+
+/* The card for several devices (BatchCard, 3044-3045): a CardBorder with
+   no padding and no margin. Its stage (3047-3058) and its body (3096) are
+   the device's own card's (.dv-stage, .dv-stage-cool, .dv-idbody). */
+.dv-batch.card-border { margin: 0; padding: 0; }
+/* The tiles' cell (3061-3072) in the stage's middle, 64 square, each tile
+   in it moved by its X and Y and stacked by its Z (drawBatchStack). */
+.dv-batch-stack {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 64px;
+    height: 64px;
+    margin: -32px 0 0 -32px;
+    isolation: isolate;
+    pointer-events: none;
+}
+/* A tile (3075-3090): corners 16, the field's fill inside the soft steel
+   line, its kind at 30 in its middle, tertiary. The front one is raised
+   steel inside the steel line, its kind primary. A Border's fill lies
+   inside its edge. */
+.dv-batch-tile {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    border: var(--Hairline) solid var(--SteelLineSoftBrush);
+    border-radius: 16px;
+    background: var(--SteelFieldBrush) padding-box;
+    color: var(--TextFillColorTertiaryBrush);
+}
+.dv-batch-tile.front { border-color: var(--SteelLineBrush); background-color: var(--SteelRaisedBrush); color: var(--TextFillColorPrimaryBrush); }
+/* The kinds (3103-3105): the board's small text, tertiary, wrapping. */
+.dv-batch-kinds { color: var(--TextFillColorTertiaryBrush); overflow-wrap: break-word; }
+/* The first ones by name (3107-3132): 10 under the kinds, the ground's
+   fill inside the pane line, corners 10, 12 in at its sides and 8 over
+   and under. A StackPanel adds its items' margins, so the names stand in
+   a column whose margins do not collapse. */
+.dv-batch-names {
+    display: flex;
+    flex-direction: column;
+    margin-top: 10px;
+    padding: 8px 12px;
+    border: var(--Hairline) solid var(--SteelPaneLineBrush);
+    border-radius: 10px;
+    background: var(--SteelGroundBrush) padding-box;
+}
+/* A name (3113-3123): 2 over and under, its kind at 14 at the start of a
+   column of 22, tertiary, then the name at 13, secondary, cut with an
+   ellipsis, both in the line's middle. */
+.dv-batch-name { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; margin: 2px 0; }
+.dv-batch-name > .kind-icon { justify-self: start; color: var(--TextFillColorTertiaryBrush); }
+.dv-batch-nametext {
+    overflow: hidden;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+    line-height: normal;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+/* How many more (3128-3130): 22 in and 2 under the names, 13, tertiary. */
+.dv-batch-more { margin: 2px 0 0 22px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: normal; }
+/* What can be done to all of them (3194-3196): 18 under Used By, a
+   hairline in the pane line over it and 16 between that and its buttons.
+   Hide from List and Show in List (3197-3217): WPF-UI's buttons the
+   width of the body, 34 tall at the least with WPF-UI's 11 at their
+   sides and 5 over and 6 under their words (wpfui Button.xaml 16 and
+   227), corners 8, 14, the eye 8 before the words, 8 over what
+   follows. */
+.dv-batch-actions {
+    display: flex;
+    flex-direction: column;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: var(--Hairline) solid var(--SteelPaneLineBrush);
+}
+.dv-batch-actions > .ui-button { min-height: 34px; margin-bottom: 8px; padding: 5px 11px 6px; border-radius: 8px; font-size: 14px; }
+/* Copy Details and Remove Devices (FlexLinePanel, Gap 8, LineGap 8,
+   3222-3229): one line while both fit, each from its own width with what
+   the line has left shared between them, else one under the other, each
+   the line's width (Controls/FlexLinePanel.cs 14-24). DeviceButton and
+   DeviceRemoveButton (57-67): 36 tall at the least with 14 at their
+   sides, corners 8. */
+.dv-batch-line { display: flex; flex-wrap: wrap; gap: 8px; }
+.dv-batch-line > .ui-button { flex: 1 1 auto; min-width: 0; max-width: 100%; border-radius: 8px; }

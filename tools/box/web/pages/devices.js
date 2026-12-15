@@ -8,12 +8,13 @@
 //
 // The list card (761-892) holds the table's head, the line that says no
 // row matches, the main list in its parts, the Not Connected and Hidden
-// folds and the drag hint. The panel (895-905) holds the hint for no pick
-// and the selected device's first three cards: who it is (908-1279), Test
-// Inputs (1281-2357), whose readout draws every kind of device but a MIDI
-// one, since MidiPreviewView is not ported yet, and SDL Mapping
-// (2359-2502), whose dialog pages/devices-sdl.js shows. The cards after
-// them are not ported yet.
+// folds and the drag hint. The panel (895-3236) holds the hint for no
+// pick, the selected device's cards and the card for several picked
+// devices (3037-3234). The selected device's cards: who it is (908-1279),
+// Test Inputs (1281-2357), whose readout draws every kind of device but a
+// MIDI one, since MidiPreviewView is not ported yet, SDL Mapping
+// (2359-2502), whose dialog pages/devices-sdl.js shows, Settings
+// (2504-2828) and Details (2830-3035).
 //
 // Where the state comes from: Root.Devices, PadForge's DevicesViewModel,
 // with its rows (DeviceRowViewModel) in Devices. The box runs PadForge's
@@ -169,7 +170,9 @@
         Devices_HideFromList: "Hide from List",                      // 7272
         Devices_ShowInList: "Show in List",                          // 7273
         Devices_HideFromListTooltip: "Moves to the Hidden fold at the end of the list. A hidden device keeps working for its controllers, macros, scripts and recordings.", // 7274
-        Devices_Group_Hidden: "Hidden"                               // 7275
+        Devices_Group_Hidden: "Hidden",                              // 7275
+        Devices_RemoveDevices: "Remove Devices",                     // 7276
+        Devices_RemoveDevicesConfirm_Format: "{0} devices will be removed from the device list and their saved settings forgotten." // 7277
     };
 
     // The link marks (Resources/Shell.xaml 24 and 36-38), on the 24 grid.
@@ -971,6 +974,7 @@
         if (m.vm && (d.panel || d.sdl)) drawSdl(m);
         if (d.panel || d.settings) drawSettings(m);
         if (d.panel) drawDetails(m);
+        if (d.batch) drawBatch(m);
         m.dirtyRows.forEach(function (v) { if (m.rows.get(v.row.$id) === v) drawRow(m, v); });
         m.dirtyRows.clear();
         measure(m);
@@ -980,6 +984,7 @@
             m.panelScroll.scrollTop = view.scroll.panel;
             m.body.scrollTop = view.scroll.body;
         }
+        revealPicked(m);
     }
 
     // -- The layout (xaml.cs 37, 121-168) --
@@ -1026,6 +1031,7 @@
             }
         }
         if (!m.body.hidden && !m.selected.hidden) fitCard(m);
+        if (!m.body.hidden && !m.batch.el.hidden) fitBatch(m);
         // WPF-UI lays a scroll bar over its padding (wpfui
         // Controls/ScrollViewer/ScrollViewer.xaml 38-54). Here each
         // scroller keeps its bar's gutter, which its padding gives back.
@@ -1092,6 +1098,28 @@
             LISTS.forEach(function (k) { if (k !== key) m.sel[k] = new Set(); });
             drawSelection(m);
         }
+        m.reveal = m.stacked === true && added.length > 0 ? picked : null;
+    }
+
+    // The handler's last step (229-233): in the stacked layout a change
+    // that picked a row brings the panel's first card into view, the card
+    // for several devices while several are picked, else the device's own
+    // card, the least way, as focusRow does. ScrollViewer brings it after
+    // the layout that shows the card. Here that waits for the box's
+    // answer: the pick asked for, then the card that shows it. A pick the
+    // box answers otherwise brings nothing.
+    function revealPicked(m) {
+        var want = m.reveal;
+        if (!want || m.picked) return;
+        var have = m.vm ? arr(m.vm.PickedDevices) : [];
+        if (have.length !== want.length || want.some(function (r, i) { return have[i] !== r; })) {
+            m.reveal = null;
+            return;
+        }
+        var card = want.length > 1 ? m.batch.el : m.ident.el;
+        if (!card.getClientRects().length) return;
+        m.reveal = null;
+        card.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
 
     // WPF's ListBox in its Extended mode (wpf ListBox.cs 691-753 and
@@ -1723,9 +1751,12 @@
     // after it, 12. Not in use, it is raised steel in the steel line with
     // the sub-row text, lifting under the pointer. In use, it is ember with
     // dark words in SemiBold, a lighter ember under the pointer. Its name
-    // for a screen reader is the controller's.
-    function makeChip(item) {
-        var v = { item: item, checked: item.IsAssigned === true, typeKey: undefined };
+    // for a screen reader is the controller's. command is the one its
+    // click runs: ToggleSlotCommand for the selected device's chips, and
+    // BatchToggleSlotCommand for those of the card for several devices
+    // (batchChips).
+    function makeChip(item, command) {
+        var v = { item: item, command: command, checked: item.IsAssigned === true, typeKey: undefined };
         v.wrap = S.h("div", "dv-chipitem");
         v.wrap.setAttribute("role", "listitem");
         var b = v.button = S.h("button", "dv-chip");
@@ -1755,10 +1786,16 @@
         v.button.setAttribute("aria-label", str(item.Label));
         v.button.classList.toggle("checked", v.checked);
         v.button.setAttribute("aria-pressed", v.checked ? "true" : "false");
-        // The command's CanExecute (HasSelectedDevice, DevicesViewModel.cs
-        // 1328) holds while the card shows. A box that does not take the
-        // command leaves the chip unable to act.
-        v.button.disabled = !hasCommand(m.vm, "ToggleSlotCommand");
+        // A chip of the card for several devices has an ember edge and
+        // words while some of them are on its controller and some are not
+        // (the IsPartly trigger, 3166-3175, which RefreshBatchSlots sets,
+        // Pick.cs 194-199).
+        v.button.classList.toggle("partly", v.command === "BatchToggleSlotCommand" && item.IsPartly === true);
+        // Each command's CanExecute holds while its card shows:
+        // ToggleSlotCommand's HasSelectedDevice (DevicesViewModel.cs 1328)
+        // and BatchToggleSlotCommand's IsBatch (Pick.cs 226). A box that
+        // does not take the command leaves the chip unable to act.
+        v.button.disabled = !hasCommand(m.vm, v.command);
     }
 
     // The chips follow ActiveSlotItems (DevicesViewModel.cs 1316). The
@@ -1772,7 +1809,7 @@
         var entries = items.map(function (item) {
             var v = m.chips.get(item);
             if (!v) {
-                v = makeChip(item);
+                v = makeChip(item, "ToggleSlotCommand");
                 m.chips.set(item, v);
             }
             drawChip(m, v);
@@ -1794,8 +1831,8 @@
 
     // ToggleButton.OnClick: the chip turns before its command runs and
     // shows what it turned to until its item's IsAssigned changes, to which
-    // it is bound one way (1257). The command takes the controller's pad
-    // index (1258-1259).
+    // it is bound one way (1257, 3160). The command takes the controller's
+    // pad index (1258-1259, 3161-3162).
     function chipClick(m, e) {
         var b = e.target.closest(".dv-chip");
         if (!b || b.disabled || !m.vm) return;
@@ -1803,23 +1840,48 @@
         v.checked = !v.checked;
         drawChip(m, v);
         schedule(m);
-        model().invoke(m.vm, "ToggleSlotCommand", v.item.PadIndex);
+        model().invoke(m.vm, v.command, v.item.PadIndex);
     }
 
-    // Listens to each controller's item, once for each list the box sends.
-    function hearSlots(m) {
-        m.slotSubs.forEach(function (stop) { stop(); });
-        m.slotSubs = [];
-        var md = model();
-        arr(m.vm.ActiveSlotItems).forEach(function (item) {
+    // Listens to each controller's item, once for each list the box sends:
+    // ActiveSlotItems for the selected device's chips, and BatchSlotItems
+    // for those of the card for several devices.
+    function hearChipItems(m, items, chipsKey, dirty) {
+        var md = model(), stops = [];
+        arr(items).forEach(function (item) {
             if (!item || typeof item !== "object" || item.$id === undefined) return;
-            m.slotSubs.push(md.on(item, "*", function (value, prop) {
-                var v = m.chips.get(item);
+            stops.push(md.on(item, "*", function (value, prop) {
+                var v = m[chipsKey].get(item);
                 if (v && prop === "IsAssigned") v.checked = item.IsAssigned === true;
-                m.dirty.panel = true;
+                m.dirty[dirty] = true;
                 schedule(m);
             }));
         });
+        return stops;
+    }
+
+    function hearSlots(m) {
+        m.slotSubs.forEach(function (stop) { stop(); });
+        m.slotSubs = hearChipItems(m, m.vm.ActiveSlotItems, "chips", "panel");
+    }
+
+    function hearBatchSlots(m) {
+        m.batchSlotSubs.forEach(function (stop) { stop(); });
+        m.batchSlotSubs = hearChipItems(m, m.vm.BatchSlotItems, "batchChips", "batch");
+    }
+
+    // A KindIcon bound to a row's KindGlyph and KindShape, the shape by the
+    // key the box sends, DeviceTypeKey (controls/controls.js, kindIcon),
+    // drawn again when either changes. v keeps the key it was drawn for.
+    function setKind(v, icon, r) {
+        var key = str(r.KindGlyph) + "|" + str(r.DeviceTypeKey);
+        if (key === v.kindKey) return;
+        v.kindKey = key;
+        if (r.KindGlyph) icon.setAttribute("data-glyph", r.KindGlyph);
+        else icon.removeAttribute("data-glyph");
+        if (r.DeviceTypeKey) icon.setAttribute("data-kind", r.DeviceTypeKey);
+        else icon.removeAttribute("data-kind");
+        UI.refresh(icon);
     }
 
     function drawPanel(m) {
@@ -1834,15 +1896,7 @@
         c.floor.classList.toggle("lit", online && r.IsAssigned === true);
         // StageKind (1000-1014): the row's kind, by its glyph and its
         // shape, secondary, the steel mark while not connected.
-        var kindKey = str(r.KindGlyph) + "|" + str(r.DeviceTypeKey);
-        if (kindKey !== c.kindKey) {
-            c.kindKey = kindKey;
-            if (r.KindGlyph) c.kind.setAttribute("data-glyph", r.KindGlyph);
-            else c.kind.removeAttribute("data-glyph");
-            if (r.DeviceTypeKey) c.kind.setAttribute("data-kind", r.DeviceTypeKey);
-            else c.kind.removeAttribute("data-kind");
-            UI.refresh(c.kind);
-        }
+        setKind(c, c.kind, r);
         c.kindWrap.hidden = vm.ShowSelectedKind !== true;
         drawPicture(m);
         setText(c.heading, str(r.DeviceName));
@@ -3565,6 +3619,239 @@
         UI.upgrade(c.raw);
     }
 
+    // -- Several devices picked (BatchCard, 3037-3234) --
+
+    // BatchCard (3044-3045): a CardBorder with no padding and no margin
+    // that shows while IsBatch holds (DevicesViewModel.Pick.cs 46), after
+    // the selected device's cards, which hide meanwhile since SelectedDevice
+    // is none (Pick.cs 62). The stage, then the body, 20 in at its sides,
+    // 16 over and 18 under (3096): how many devices, their kinds, the first
+    // ones by name, Used By for all of them, then what can be done to all
+    // of them at once.
+    function batchCard(m) {
+        var c = m.batch = { tiles: [], names: [] };
+        c.el = S.h("div", "card-border dv-batch");
+        c.el.hidden = true;
+        // BatchStage (3047-3095): the device's stage (stage) with its cool
+        // light (3051-3058) and the picked devices' tiles in one cell in
+        // its middle (3061-3093), drawn by drawBatchStack.
+        var st = S.h("div", "dv-stage");
+        st.appendChild(S.h("div", "dv-stage-cool"));
+        c.stack = S.h("div", "dv-batch-stack");
+        st.appendChild(c.stack);
+        c.el.appendChild(st);
+        var body = S.h("div", "dv-idbody");
+        // BatchHeading (3097-3102): BatchTitle as the device's name stands
+        // (1025-1030).
+        c.heading = S.h("h2", "dv-heading");
+        body.appendChild(c.heading);
+        // BatchKinds (3103-3105): the board's small text, tertiary,
+        // wrapping.
+        c.kinds = S.h("div", "dv-small dv-batch-kinds");
+        body.appendChild(c.kinds);
+        // The first ones by name and how many more (3106-3132): 10 under
+        // the kinds, the ground's fill inside the pane line, corners 10, 12
+        // in at its sides and 8 over and under. The names, drawn by
+        // drawBatchNames, stand before BatchMore, 22 in and 2 under them,
+        // 13, tertiary, which shows while HasBatchMore holds.
+        c.nameBox = S.h("div", "dv-batch-names");
+        c.more = S.h("div", "dv-batch-more");
+        c.more.hidden = true;
+        c.nameBox.appendChild(c.more);
+        body.appendChild(c.nameBox);
+        body.appendChild(batchChips(m));
+        body.appendChild(batchActions(m));
+        c.el.appendChild(body);
+        return c.el;
+    }
+
+    // BatchUsedByChips (3141-3189): the selected device's Used By list
+    // (usedBy) without New Controller, which takes one device. It shows
+    // while a controller exists (HasBatchSlots, Pick.cs 206). Each chip
+    // puts every picked device on its controller, or takes all of them off
+    // while all are on it (BatchToggleSlotCommand, Pick.cs 217-226).
+    // PadForge numbers only the selected device's chips for a screen
+    // reader (NumberUsedBy, xaml.cs 64-69). This list's chips are numbered
+    // by WPF from the list's items (wpf ItemAutomationPeer.cs 320-332),
+    // the label among them, so the first chip reads as the second. Here
+    // the label is no entry, and the browser numbers the chips alone.
+    function batchChips(m) {
+        var c = m.batch;
+        var list = c.chips = S.h("div", "dv-chips");
+        list.setAttribute("role", "list");
+        list.setAttribute("aria-label", W.Devices_UsedBy);
+        list.hidden = true;
+        var label = c.chipsLabel = S.h("div", "dv-chipslabel", W.Devices_UsedBy);
+        label.setAttribute("aria-hidden", "true");
+        list.appendChild(label);
+        listen(m, list, "click", function (e) { chipClick(m, e); });
+        return list;
+    }
+
+    // What can be done to all of them at once (3190-3231): 18 under Used
+    // By, under a hairline in the pane line with 16 between it and what
+    // follows. Hide from List and Show in List (3197-3217), each its
+    // command, as on the device's own card (typeLine), shown while
+    // CanHidePicked and CanShowPicked hold, each with 8 under it. Then a
+    // line of Copy Details, which runs CopyDossier_Click (xaml.cs
+    // 1109-1129) for every picked device, and
+    // Remove Devices (confirmRemoveAll).
+    function batchActions(m) {
+        var c = m.batch;
+        var box = S.h("div", "dv-batch-actions");
+        c.hide = cardButton(m, "dv-batch-hide", UI.symbol("EyeOff24", 16), W.Devices_HideFromList, W.Devices_HideFromListTooltip, function () {
+            if (m.vm) model().invoke(m.vm, "HideFromListCommand");
+        });
+        box.appendChild(c.hide);
+        c.show = cardButton(m, "dv-batch-show", UI.symbol("Eye24", 16), W.Devices_ShowInList, null, function () {
+            if (m.vm) model().invoke(m.vm, "ShowInListCommand");
+        });
+        box.appendChild(c.show);
+        var line = S.h("div", "dv-batch-line");
+        c.copy = cardButton(m, "dv-devbutton", null, W.Devices_CopyDetails, null, function () {
+            detailsCall(m, "CopyDossier_Click");
+        });
+        c.remove = cardButton(m, "ember-destructive", null, W.Devices_RemoveDevices, null, function () {
+            confirmRemoveAll(m);
+        });
+        line.appendChild(c.copy);
+        line.appendChild(c.remove);
+        box.appendChild(line);
+        return box;
+    }
+
+    // RemoveDevices_Click (xaml.cs 591-603): the shared confirm once for
+    // the devices picked when it opens, with their count, then each removed
+    // as confirmRemove removes one, a device the list no longer holds
+    // passed by. The pairing clears that follow are Windows' own
+    // (RemoveRows, 622-672).
+    function confirmRemoveAll(m) {
+        var vm = m.vm;
+        if (!vm || vm.IsBatch !== true) return;
+        var rows = arr(vm.PickedDevices).slice();
+        window.BoxDialogWindow.ask({
+            title: W.Devices_RemoveDevices,
+            subtitle: S.format(W.Devices_RemoveDevicesConfirm_Format, rows.length),
+            cancel: W.Common_Cancel,
+            action: W.Common_Remove
+        }).then(function (yes) {
+            if (!yes || mounted !== m || m.vm !== vm) return;
+            rows.forEach(function (row) {
+                if (arr(vm.Devices).indexOf(row) >= 0) model().invoke(vm, "RemoveDevice", row);
+            });
+        });
+    }
+
+    function drawBatch(m) {
+        var c = m.batch, vm = m.vm;
+        c.el.hidden = !(vm && vm.IsBatch === true);
+        if (c.el.hidden) return;
+        drawBatchStack(m);
+        setText(c.heading, str(vm.BatchTitle));
+        setText(c.kinds, str(vm.BatchKinds));
+        drawBatchNames(m);
+        c.chips.hidden = vm.HasBatchSlots !== true;
+        drawBatchChips(m);
+        c.hide.hidden = !(vm.CanHidePicked === true && hasCommand(vm, "HideFromListCommand"));
+        c.show.hidden = !(vm.CanShowPicked === true && hasCommand(vm, "ShowInListCommand"));
+        c.copy.disabled = !hasCommand(vm, "CopyDossier_Click");
+        c.remove.disabled = !hasCommand(vm, "RemoveDevice");
+    }
+
+    // BatchStack (Pick.cs 108-120): up to three tiles in one cell, the
+    // first picked in front at the lower left, each moved by its X and Y
+    // and stacked by its Z (3068-3079). A tile (3075-3090): 64 square,
+    // corners 16, the field's fill inside the soft steel line, its row's
+    // kind at 30 in its middle, tertiary. The front one is raised steel
+    // inside the steel line, its kind primary. The box writes the list
+    // anew on each read, its tiles without ids, and each tile's Row is the
+    // row itself.
+    function drawBatchStack(m) {
+        var c = m.batch;
+        var tiles = arr(m.vm.BatchStack).filter(function (t) { return t && typeof t === "object" && t.Row && typeof t.Row === "object"; });
+        while (c.tiles.length > tiles.length) c.stack.removeChild(c.tiles.pop().el);
+        tiles.forEach(function (t, i) {
+            var v = c.tiles[i];
+            if (!v) {
+                v = c.tiles[i] = { el: S.h("div", "dv-batch-tile"), kindKey: null };
+                v.icon = UI.kindIcon(null, null, 30);
+                v.el.appendChild(v.icon);
+                c.stack.appendChild(v.el);
+            }
+            setKind(v, v.icon, t.Row);
+            v.el.classList.toggle("front", t.IsFront === true);
+            v.el.style.transform = "translate(" + num(t.X) + "px, " + num(t.Y) + "px)";
+            v.el.style.zIndex = String(num(t.Z));
+        });
+    }
+
+    // BatchNames (Pick.cs 94), the first picked devices (3110-3127). The
+    // box writes the list anew on each read, its rows as copies without
+    // their ids, so each name is drawn from its row in Devices, found by
+    // its InstanceGuid, as WPF's items are the rows and follow them. A name
+    // (3113-3123): 2 over and under, its row's kind at 14 at the start of
+    // a column of 22, tertiary, then DeviceName at 13, secondary, cut with
+    // an ellipsis, with DeviceName as its tooltip, both in the line's
+    // middle.
+    function drawBatchNames(m) {
+        var c = m.batch, vm = m.vm, devices = arr(vm.Devices);
+        var rows = arr(vm.BatchNames).filter(function (n) { return n && typeof n === "object"; }).map(function (n) {
+            if (n.$id !== undefined) return n;
+            for (var i = 0; i < devices.length; i++) {
+                if (devices[i] && devices[i].InstanceGuid === n.InstanceGuid) return devices[i];
+            }
+            return n;
+        });
+        while (c.names.length > rows.length) c.nameBox.removeChild(c.names.pop().el);
+        rows.forEach(function (r, i) {
+            var v = c.names[i];
+            if (!v) {
+                v = c.names[i] = { el: S.h("div", "dv-batch-name"), kindKey: null };
+                v.icon = UI.kindIcon(null, null, 14);
+                v.text = S.h("span", "dv-batch-nametext");
+                v.el.appendChild(v.icon);
+                v.el.appendChild(v.text);
+                c.nameBox.insertBefore(v.el, c.more);
+            }
+            setKind(v, v.icon, r);
+            var name = str(r.DeviceName);
+            setText(v.text, name);
+            if (v.text.title !== name) v.text.title = name;
+        });
+        c.more.hidden = vm.HasBatchMore !== true;
+        setText(c.more, str(vm.BatchMore));
+    }
+
+    // The chips follow BatchSlotItems (Pick.cs 132), whose items stay while
+    // the controllers stay the same (RefreshBatchSlots, 171-193), so a chip
+    // pressed from the keyboard keeps the focus.
+    function drawBatchChips(m) {
+        var c = m.batch;
+        var items = arr(m.vm.BatchSlotItems).filter(function (item) { return item && typeof item === "object"; });
+        var keep = new Set(items);
+        m.batchChips.forEach(function (v, item) { if (!keep.has(item)) m.batchChips.delete(item); });
+        arrange(c.chips, items.map(function (item) {
+            var v = m.batchChips.get(item);
+            if (!v) {
+                v = makeChip(item, "BatchToggleSlotCommand");
+                m.batchChips.set(item, v);
+            }
+            drawChip(m, v);
+            return v.wrap;
+        }), 1);
+    }
+
+    // The heading and the kinds take whole lines as the device's own card's
+    // do, and the chips' names their rounded widths (fitCard).
+    function fitBatch(m) {
+        var c = m.batch;
+        fitLines(c.heading, 29);
+        fitLines(c.kinds, 18.85);
+        if (c.chips.hidden) return;
+        fitWidth(c.chipsLabel, 10);
+        m.batchChips.forEach(function (v) { fitWidth(v.label, 6, v.checked); });
+    }
+
     // -- The model --
 
     function stopSubs(m) {
@@ -3576,6 +3863,8 @@
         m.rowSubs = new Map();
         m.slotSubs.forEach(function (stop) { stop(); });
         m.slotSubs = [];
+        m.batchSlotSubs.forEach(function (stop) { stop(); });
+        m.batchSlotSubs = [];
         m.sdlSubs.forEach(function (stop) { stop(); });
         m.sdlSubs = [];
     }
@@ -3597,6 +3886,12 @@
                 if (m.vm && r === m.vm.SelectedDevice) {
                     m.dirty.panel = true;
                     m.dirty.test = true;
+                    schedule(m);
+                }
+                // The card for several devices draws the picked rows'
+                // kinds and names.
+                if (m.vm && m.vm.IsBatch === true && arr(m.vm.PickedDevices).indexOf(r) >= 0) {
+                    m.dirty.batch = true;
                     schedule(m);
                 }
                 if (v && v.row === r) {
@@ -3630,6 +3925,9 @@
     var PANEL_PROPS = { HasSelectedDevice: 1, SelectedDevice: 1, ShowSelectedKind: 1, SelectedPictureArt: 1,
         CanHidePicked: 1, CanShowPicked: 1, HeadTrackerStatus: 1, GameTelemetryStatus: 1, TwitchChatStatus: 1,
         ActiveSlotItems: 1, CanAddController: 1, $commands: 1 };
+    // What the card for several devices reads from it (batchCard).
+    var BATCH_PROPS = { IsBatch: 1, BatchTitle: 1, BatchKinds: 1, BatchNames: 1, HasBatchMore: 1, BatchMore: 1,
+        BatchStack: 1, BatchSlotItems: 1, HasBatchSlots: 1, CanHidePicked: 1, CanShowPicked: 1, Devices: 1, $commands: 1 };
 
     function attach(m, root) {
         stopSubs(m);
@@ -3645,9 +3943,12 @@
         m.release = null;
         m.chips.forEach(function (v) { if (v.wrap.parentNode) v.wrap.parentNode.removeChild(v.wrap); });
         m.chips = new Map();
+        m.batchChips.forEach(function (v) { if (v.wrap.parentNode) v.wrap.parentNode.removeChild(v.wrap); });
+        m.batchChips = new Map();
+        m.reveal = null;
         var vm = root && root.Devices && typeof root.Devices === "object" ? root.Devices : null;
         m.vm = vm;
-        m.dirty = { vm: true, lists: true, pick: true, panel: true, test: true, sdl: true, settings: true };
+        m.dirty = { vm: true, lists: true, pick: true, panel: true, test: true, sdl: true, settings: true, batch: true };
         if (vm) {
             m.subs.push(model().on(vm, "*", function (value, prop) {
                 // The box's pick is newer than the one the page asked for.
@@ -3657,7 +3958,9 @@
                 else if (prop === "Devices") hearRows(m);
                 else if (prop === "CanAddController") m.dirty.useIt = true;
                 else if (prop === "ActiveSlotItems") hearSlots(m);
+                else if (prop === "BatchSlotItems") hearBatchSlots(m);
                 if (PANEL_PROPS[prop]) m.dirty.panel = true;
+                if (BATCH_PROPS[prop]) m.dirty.batch = true;
                 if (prop === "ShowSettingsCard" || prop === "HasResettableSettings") m.dirty.settings = true;
                 if (TEST_LISTS.indexOf(prop) >= 0) hearTest(m);
                 if (prop === "SdlMapping") {
@@ -3670,6 +3973,7 @@
             }));
             hearRows(m);
             hearSlots(m);
+            hearBatchSlots(m);
             hearTest(m);
             hearSdl(m);
         }
@@ -3688,7 +3992,8 @@
             drops: S.takesDeviceDrops === true,
             stacked: null, wide: null, searchWidth: null, restored: false,
             ident: null, chips: new Map(), slotSubs: [], pic: null, picShown: null,
-            test: null, testSubs: [], sdl: null, sdlSubs: []
+            test: null, testSubs: [], sdl: null, sdlSubs: [],
+            batch: null, batchChips: new Map(), batchSlotSubs: [], reveal: null
         };
         mounted = m;
         root.classList.add("dv-page");
@@ -3719,6 +4024,7 @@
         m.selected.appendChild(settingsCard(m));
         m.selected.appendChild(detailsCard(m));
         panel.appendChild(m.selected);
+        panel.appendChild(batchCard(m));
         m.panelScroll.appendChild(panel);
         m.body.appendChild(m.listScroll);
         m.body.appendChild(m.panelScroll);
