@@ -216,12 +216,15 @@
                 // Reload drops a change the file does not hold yet. The run
                 // keeps the status lines it raises: Reload reads the file
                 // through LoadAppSettings (SettingsService.cs 6698 and 520),
-                // whose NFC, voice, handheld and learned key map loads
-                // (2526-2541) each raise a change event (NfcTagRegistry.cs
-                // 219, VoicePhraseRegistry.cs 205, HandheldButtonRegistry.cs
-                // 278, LearnedKeyMaps.cs 143), and InputService queues a Save
-                // for each (InputService.cs 11472-11504, 11641-11645,
-                // 11665-11695 and 11785-11803).
+                // whose NFC, voice, chat word, handheld and learned key map
+                // loads (2526-2541) each raise a change event
+                // (NfcTagRegistry.cs 219, VoicePhraseRegistry.cs 205,
+                // ChatCommandRegistry.cs 246, HandheldButtonRegistry.cs 278,
+                // LearnedKeyMaps.cs 143). While the engine runs InputService
+                // queues a Save for each (InputService.cs 11472-11504,
+                // 11641-11645, 11665-11695 and 11785-11803,
+                // InputService.TwitchChat.cs 213-233), since Start subscribes
+                // them (InputService.cs 920 and 1044-1058).
                 B.step("Reload");
                 var t1 = await dirty("BatteryNotifyFull", !v0, "before Reload");
                 var said1 = B.tap(M.root().Main.$id, ["StatusText"]), tp1 = performance.now();
