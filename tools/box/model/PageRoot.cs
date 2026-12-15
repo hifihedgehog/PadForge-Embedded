@@ -60,6 +60,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// (PageRoot.Icons.cs).</summary>
     partial void ConfigureIcons(GraphWriter gw);
 
+    /// <summary>The Settings page's buttons (PageRoot.Settings.cs).</summary>
+    partial void ConfigureSettings(GraphWriter gw);
+
     /// <summary>What a pad needs once the sidebar lists it: the device facts
     /// its page reads (SelectedDeviceCaps).</summary>
     partial void Wire(PadViewModel pad);
@@ -208,6 +211,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureProfiles(gw);
         ConfigurePads(gw);
         ConfigureIcons(gw);
+        ConfigureSettings(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)
