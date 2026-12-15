@@ -396,14 +396,14 @@
         "last": 1327
       },
       {
-        "text": "                lightingRoute = route;\n            }\n            // 1328-1369: the lighting route line shows its route (1328-1329), and the tabs and cards SyncTabVisibility sets from these locals. The Key Colors and LED Strips cards (1331-1332) also attach the pad's KeyColors and LedStrips (5448-5484). Both test the page's cards first, so the box runs neither. 1369 keeps the wheel's row for the page's live centering view (2715-2728)."
+        "text": "                lightingRoute = route;\n            }\n            // 1328-1368: the lighting route line shows its route (1328-1329), and the tabs and cards SyncTabVisibility sets from these locals. The Key Colors and LED Strips cards (1331-1332) also attach the pad's KeyColors and LedStrips (5448-5484). Both test the page's cards first, so the box runs neither."
       },
       {
-        "first": 1370,
-        "last": 1371
+        "first": 1369,
+        "last": 1372
       },
       {
-        "text": "            // 1372-1456: the page's live centering timer (1372), the cards SyncTabVisibility sets from these locals, and the lightbar preview (1442-1447)."
+        "text": "            // 1373-1456: the cards SyncTabVisibility sets from these locals, and the lightbar preview (1442-1447)."
       },
       {
         "first": 1457,
@@ -460,10 +460,12 @@
       "1331": "SyncKeyColorsCard(hasPeripheralLighting ? lightingRow : null);",
       "1332": "SyncLedStripsCard(hasPeripheralLighting ? lightingRow : null);",
       "1361": "TabWheel.Visibility = (hasWheel || hasGenericWheel) ? Visibility.Visible : Visibility.Collapsed;",
+      "1368": "// that connects after its settings loaded has its modes from here.",
       "1369": "_centeringRow = hasWheel || hasGenericWheel ? selectedRow : null;",
       "1370": "if (selectedRow != null && DataContext is PadViewModel centeringVm)",
       "1371": "centeringVm.SetCenteringWheel(wheelFacts);",
       "1372": "SyncCenteringLiveTimer();",
+      "1373": "if (IndicatorLedsCard != null)",
       "1442": "if (hasLightbar)",
       "1445": "BuildLightbarPreview(lightbarIsDs4);",
       "1457": "if (DataContext is PadViewModel vmTouch && hasTouchpad)",
@@ -478,7 +480,7 @@
       "1494": "EnsureSelectedTabAvailable();",
       "1495": "        }"
     },
-    "prefix": "using System;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        /// <summary>The device facts of SyncTabVisibility (969-1495) as a\n        /// SelectedDeviceCaps record. On the way it makes the method's\n        /// writes to the pad: the wheel's centering facts (1370-1371), the\n        /// touchpad count and gesture settings (1457-1465) and the mouse\n        /// gesture settings (1469-1470).</summary>\n        internal SelectedDeviceCaps SelectedDeviceCapsOf()\n        {",
+    "prefix": "using System;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        /// <summary>The device facts of SyncTabVisibility (969-1495) as a\n        /// SelectedDeviceCaps record. On the way it makes the method's\n        /// writes to the pad: the wheel's row and centering facts and the\n        /// start of its live view (1369-1372), the touchpad count and\n        /// gesture settings (1457-1465) and the mouse gesture settings\n        /// (1469-1470).</summary>\n        internal SelectedDeviceCaps SelectedDeviceCapsOf()\n        {",
     "suffix": "        }\n    }\n}"
   },
   {
@@ -572,6 +574,7 @@
       "4835": "Dispatcher.BeginInvoke(new Action(() => OnDeviceConfigChanged(sender, e)));",
       "4837": "            }",
       "4843": "switch (e.PropertyName)",
+      "4844": "            {",
       "4890": "break;",
       "4891": "// The route line follows the switch even where no claim",
       "4894": "case nameof(ViewModels.DeviceSlotConfig.PeripheralLightingEnabled):",
@@ -583,6 +586,41 @@
       "4904": "        }"
     },
     "prefix": "using System;\nusing System.ComponentModel;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "PadPage.CenteringLive.cs",
+    "source": "PadForge.App/Views/PadPage.xaml.cs",
+    "parts": [
+      {
+        "first": 2713,
+        "last": 2727
+      },
+      {
+        "text": "            // IsLoaded (2728) is the box page's own: true while the box's window shows this page's pad (model/CenteringLive.cs)."
+      },
+      {
+        "first": 2728,
+        "last": 2767
+      }
+    ],
+    "check": {
+      "2710": "//  Centering card (#588)",
+      "2713": "/// <summary>The selected device's row while it is a wheel with a",
+      "2715": "private PadForge.Engine.Data.UserDevice _centeringRow;",
+      "2723": "private System.Windows.Threading.DispatcherTimer _centeringLiveTimer;",
+      "2725": "private void SyncCenteringLiveTimer()",
+      "2727": "var vm = _currentPadVm;",
+      "2728": "bool wanted = IsLoaded && vm != null && _centeringRow != null",
+      "2730": "&& vm.IsTabShown(PadViewModel.WheelTabIndex);",
+      "2737": "vm?.UpdateCenteringLive(default);",
+      "2749": "if (PadForge.Common.AmbientMotionProbe.Instance.IsWindowMinimized) return;",
+      "2757": "private void UpdateCenteringLive()",
+      "2766": "vm.UpdateCenteringLive(row.Centering.Live(PadForge.Engine.Steering.WheelCenteringRuntime.NowMs()));",
+      "2767": "        }",
+      "2769": "/// <summary>Opens the Release Test on the selected wheel. Apply keeps"
+    },
+    "prefix": "using System;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        // 2709-2712: the section's heading. The Release Test (2769-2781) opens a window, which the box does not.",
     "suffix": "    }\n}"
   },
   {

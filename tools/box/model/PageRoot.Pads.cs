@@ -10,10 +10,12 @@ public sealed partial class PageRoot
     /// work them out for this pad, now and on each change that moves them
     /// (SelectedDeviceCaps.cs). And each section's last tab, raised as it
     /// moves, by which the page's section buttons open a section where it
-    /// was left (Sections.cs).</summary>
+    /// was left (Sections.cs). And the Centering card's chart lines, which
+    /// the page draws the chart from (CenteringChart.cs).</summary>
     partial void Wire(PadViewModel pad)
     {
         pad.WireSelectedDeviceCaps();
         pad.WireLastTabs();
+        pad.WireCenteringChart();
     }
 }

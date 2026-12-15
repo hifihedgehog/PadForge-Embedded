@@ -94,6 +94,13 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         // the items change (MainViewModel.cs 269-275).
         _main.NavControllerItemsRefreshed += (_, _) => SyncPads();
         SyncPads();
+        // The page that shows a pad is loaded while the window shows it
+        // (CenteringLive.cs), and NavigateToTag moves the window
+        // (MainViewModel.cs 418-429).
+        _main.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainViewModel.SelectedNavTag)) ShowPadPages();
+        };
     }
 
     /// <summary>The MainViewModel members the page reads.</summary>
@@ -309,6 +316,16 @@ public sealed partial class PageRoot : INotifyPropertyChanged
             Wire(pad);
             Pads.Add(pad);
         }
+        ShowPadPages();
+    }
+
+    /// <summary>Tells each pad's page whether the window shows its pad:
+    /// MainViewModel.SelectedPad, which the shown page's tag gives
+    /// (MainViewModel.cs 444-466).</summary>
+    void ShowPadPages()
+    {
+        var shown = _main.SelectedPad;
+        foreach (var pad in _main.Pads) pad.ShowPageOnBox(ReferenceEquals(pad, shown));
     }
 }
 
