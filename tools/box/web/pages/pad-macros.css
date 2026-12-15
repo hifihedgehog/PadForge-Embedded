@@ -501,7 +501,6 @@
 .macros-section .macros-var-letter { margin-right: 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .macros-section .macros-var .macros-var-pick { margin-right: 8px; }
 .macros-section .macros-var .macros-var-reset { margin: 0 8px 0 4px; }
-.pad-kit .text-box.macros-var-script { min-width: 220px; margin-right: 8px; }
 .macros-section .macros-var-summary {
     flex: 0 1 auto;
     min-width: 120px;

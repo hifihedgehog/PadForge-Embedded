@@ -41,6 +41,15 @@
 // out its two warnings of a program running on the PC (1098-1109), and
 // the game mod's line and Clear Mod Effects
 // (1125-1131). notices() names them.
+//
+// Scripts left out, since the page leaves
+// out what cannot apply on a box:
+// what names a device for PadForge's scripts, which
+// reach PadForge through its Windows named pipe while the box offers no
+// network control channel.
+// That is Details' Script ID row with its
+// Copy (2979-3000), once Details is ported, and the controls by the names
+// scripts use under Test Inputs' More (testCard).
 (function () {
     "use strict";
 
@@ -78,7 +87,6 @@
         Devices_UsedBy: "Used By",                                   // 1765
         Devices_UsedBy_New: "New Controller",                        // 1766
         Devices_More_TestInputs: "Every axis, button and sensor",    // 1768
-        Devices_More_ScriptNames: "Its controls by the names scripts use", // 1769
         Devices_Detail_Link: "Link",                                 // 1779
         Devices_Detail_Battery: "Battery",                           // 1780
         Devices_RemoveTooltip: "Remove this device and its settings", // 1849
@@ -2127,25 +2135,28 @@
         t.plainHost = S.h("div", "dv-rawhost");
         t.el.appendChild(t.plainHost);
         t.raw = rawView(t);
-        // TestMore (2328-2355): its hint names the full readout for a
-        // gamepad and the script names for any other device. A device with
-        // neither shows no More.
+        // TestMore (2328-2355), whose hint names a gamepad's full readout
+        // (2335-2337). Left out, since the
+        // page leaves out what cannot apply on a box:
+        // the controls by the
+        // names scripts use (2350-2353, DeviceRowViewModel.ScriptId.cs
+        // 18-44), with the hint that names them (2333) and the More they
+        // alone give a device that is no gamepad (2338-2344). PadForge's
+        // scripts reach it through its Windows named pipe, and the box
+        // offers no network control channel.
+        // So More shows
+        // for a gamepad alone.
         t.more = S.h("div");
         t.more.setAttribute("data-ui", "MoreRow");
         t.more.setAttribute("data-state-key", "Devices.TestInputs.More");
         t.more.setAttribute("data-header", W.Common_More);
-        t.more.setAttribute("data-hint", W.Devices_More_ScriptNames);
+        t.more.setAttribute("data-hint", W.Devices_More_TestInputs);
         var stack = S.h("div", "dv-morestack");
         // RawMoreHost (2349).
         t.moreHost = S.h("div", "dv-rawhost");
         stack.appendChild(t.moreHost);
-        // The controls by the names scripts use (2350-2353): 13, wrapping,
-        // secondary, 6 over and 4 under, 8 from the end.
-        t.names = S.h("div", "dv-scriptnames");
-        stack.appendChild(t.names);
         t.more.appendChild(stack);
         t.el.appendChild(t.more);
-        t.hint = W.Devices_More_ScriptNames;
         t.plainHost.appendChild(t.raw);
         t.gamepad = false;
         return t.el;
@@ -2801,17 +2812,8 @@
             }
         }
         drawRaw(m, vm, t);
-        // TestMore (2331-2347) and the script names (2350-2353).
-        var hasNames = r.HasScriptControlNames === true;
-        t.more.hidden = !gamepad && r.HasScriptControlNames === false;
-        var hint = gamepad ? W.Devices_More_TestInputs : W.Devices_More_ScriptNames;
-        if (t.hint !== hint) {
-            t.hint = hint;
-            t.more.setAttribute("data-hint", hint);
-            UI.refresh(t.more);
-        }
-        t.names.hidden = !hasNames;
-        setText(t.names, str(r.ScriptControlNames));
+        // TestMore (2335-2337), for a gamepad alone (testCard).
+        t.more.hidden = !gamepad;
     }
 
     function drawRaw(m, vm, t) {

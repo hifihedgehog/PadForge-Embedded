@@ -1053,7 +1053,3 @@
 .dv-xyz { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 8px; padding: 6px 10px; }
 .dv-xyzname { color: var(--TextFillColorTertiaryBrush); font-size: 12px; line-height: normal; text-align: center; }
 .dv-xyzvalue { color: var(--ColdBrush); font-size: 13px; font-variant-numeric: tabular-nums; line-height: normal; text-align: center; }
-/* Under More (2348-2353): the readout, then the controls by the names
-   scripts use at 13 in the secondary color, wrapping, 6 over, 4 under
-   and 8 from the end. */
-.dv-scriptnames { margin: 6px 8px 4px 0; color: var(--TextFillColorSecondaryBrush); font-size: 13px; line-height: normal; }

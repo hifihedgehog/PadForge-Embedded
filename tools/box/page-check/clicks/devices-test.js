@@ -9,13 +9,15 @@
 // - Each trigger's percent and bar are the box's value, tertiary at 0.
 // - The held buttons' chips are TestPressed's names, and None shows while
 //   NothingPressed holds.
-// - More's hint names the full readout for a gamepad, and the readout
-//   stands under More for one and in the card for any other device.
+// - More shows for a gamepad alone, its hint names the full readout, and
+//   the readout stands under More for one and in the card for any other
+//   device.
 // - Opened, the readout has a row for each of RawAxes with its raw value
 //   and bar, a cell for each of RawButtons, a compass for each of RawPovs,
 //   the motion sensors' values to three places, the touchpad's name, and a
 //   row for each voice phrase.
-// - The script names show while the row has them.
+// - No script names show, since the page leaves them
+//   out.
 // The notes name no device: they give counts and kinds only.
 (async function () {
     "use strict";
@@ -117,14 +119,11 @@
         var more = card.querySelector(".more-row");
         if (!more) throw new Error("no More row");
         var hint = more.querySelector(".fold-hint");
-        var r = vm.SelectedDevice;
-        var hasNames = r.HasScriptControlNames === true;
-        if (!gamepad && r.HasScriptControlNames === false) {
-            if (shown(more)) throw new Error("More shows for a device with no readout under it and no names");
+        if (!gamepad) {
+            if (shown(more)) throw new Error("More shows for a device whose readout stands in the card");
         } else {
             if (!shown(more)) throw new Error("More is hidden");
-            var wantHint = gamepad ? "Every axis, button and sensor" : "Its controls by the names scripts use";
-            if (!hint || hint.textContent !== wantHint) throw new Error("More's hint reads " + (hint && hint.textContent));
+            if (!hint || hint.textContent !== "Every axis, button and sensor") throw new Error("More's hint reads " + (hint && hint.textContent));
         }
         var raw = card.querySelector(".dv-raw");
         var underMore = more.contains(raw);
@@ -178,14 +177,9 @@
         if (vm.ShowVoicePhrases === true && voice.length !== list(vm.VoicePhrases).length) throw new Error(voice.length + " voice rows for " + list(vm.VoicePhrases).length);
         out.notes.push("the readout draws " + axes.length + " axes, " + cells.length + " buttons, " + povs.length + " hats and " + voice.length + " voice rows, as the box sends them");
 
-        B.step("the script names");
-        var names = card.querySelector(".dv-scriptnames");
-        if (shown(names) !== hasNames) throw new Error("the script names are " + (shown(names) ? "shown" : "hidden") + " while HasScriptControlNames is " + r.HasScriptControlNames);
-        if (hasNames) {
-            if (names.textContent !== r.ScriptControlNames) throw new Error("the script names are not the row's");
-            out.records.push({ line: 2350, check: "the script names under More are the row's ScriptControlNames" });
-        }
-        out.notes.push("script names " + (hasNames ? "shown" : "hidden"));
+        B.step("no script names");
+        if (/scripts? (use|name)/i.test(card.textContent)) throw new Error("the card names the controls for scripts");
+        out.notes.push("no script names in the card");
         // The card in view for the run's last picture.
         card.scrollIntoView({ block: "start" });
         await B.sleep(300);
