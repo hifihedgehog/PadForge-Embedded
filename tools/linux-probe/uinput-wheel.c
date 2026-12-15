@@ -12,8 +12,20 @@
    G29's: X, Y, a twist and a throttle, one hat and eight buttons from
    BTN_TRIGGER, so udev marks it ID_INPUT_JOYSTICK and SDL opens it as a
    joystick through evdev (SDL_evdev_capabilities.c 97-123 in the SDL fork
-   at a322fcfced). It has no force feedback and no hidraw node, so nothing a
-   wheel writer sends can reach it. Its name is "PadForge Test Wheel".
+   at a322fcfced). Its name is "PadForge Test Wheel".
+
+   It reports the force feedback a G29 reports under hid-lg4ff: constant
+   force and autocenter (hid-lg4ff.c 88-92 and 1350-1352 at rpi-6.18.y
+   c9052a6) and the gain and 16 effects input_ff_create_memless adds
+   (ff-memless.c 27, 513 and 515). So SDL opens it as a haptic device
+   (SDL_syshaptic.c 88-117 and 504-515 in the SDL fork) and PadForge keeps
+   a force feedback state for it (UserDevice.cs 1116-1120),
+   which its force feedback pass needs before it steps the wheel's
+   centering (InputManager.Step2.UpdateInputStates.cs 959-984 and 1721).
+   The kernel holds an effect's upload or erase until this process answers
+   it, for up to 30 s (uinput.c 193-199 at linux-input 62f4c99), so each
+   one is accepted as it comes, as uinput.h 173-209 sets out. It has no
+   hidraw node, so the raw HID wheel writers cannot reach it.
 
    X rests at its middle. With sweep, X turns 300 of its 1023 each way of
    its middle and back once every 4 s, written every 20 ms, so the wheel's
@@ -22,6 +34,7 @@
    Usage: uinput-wheel SECONDS [sweep]   (needs write access to
    /dev/uinput; build with -lm). */
 #include <fcntl.h>
+#include <linux/input.h>
 #include <linux/uinput.h>
 #include <math.h>
 #include <signal.h>
@@ -52,6 +65,38 @@ static void abs_axis(int code, int min, int max, int value)
         perror("abs setup");
 }
 
+/* What the box asked of the wheel's force feedback, for the closing line. */
+static unsigned uploads, erases, plays;
+
+/* Answers the kernel's force feedback requests waiting on the device, and
+   counts the rest: an effect played or stopped, the gain and the autocenter
+   come as EV_FF events (uinput.c 231-244). */
+static void serve(void)
+{
+    struct input_event e;
+    while (read(fd, &e, sizeof e) == (ssize_t)sizeof e) {
+        if (e.type == EV_UINPUT && e.code == UI_FF_UPLOAD) {
+            struct uinput_ff_upload up;
+            memset(&up, 0, sizeof up);
+            up.request_id = e.value;
+            if (ioctl(fd, UI_BEGIN_FF_UPLOAD, &up) < 0) { perror("begin upload"); continue; }
+            up.retval = 0;
+            if (ioctl(fd, UI_END_FF_UPLOAD, &up) < 0) perror("end upload");
+            uploads++;
+        } else if (e.type == EV_UINPUT && e.code == UI_FF_ERASE) {
+            struct uinput_ff_erase er;
+            memset(&er, 0, sizeof er);
+            er.request_id = e.value;
+            if (ioctl(fd, UI_BEGIN_FF_ERASE, &er) < 0) { perror("begin erase"); continue; }
+            er.retval = 0;
+            if (ioctl(fd, UI_END_FF_ERASE, &er) < 0) perror("end erase");
+            erases++;
+        } else if (e.type == EV_FF) {
+            plays++;
+        }
+    }
+}
+
 static void emit(int type, int code, int value)
 {
     struct input_event e;
@@ -67,7 +112,7 @@ int main(int argc, char **argv)
 {
     int seconds = argc > 1 ? atoi(argv[1]) : 30;
     int sweep = argc > 2 && strcmp(argv[2], "sweep") == 0;
-    fd = open("/dev/uinput", O_WRONLY | O_NONBLOCK);
+    fd = open("/dev/uinput", O_RDWR | O_NONBLOCK);
     if (fd < 0) {
         perror("open /dev/uinput");
         return 1;
@@ -83,6 +128,10 @@ int main(int argc, char **argv)
     abs_axis(ABS_THROTTLE, 0, 255, 0);
     abs_axis(ABS_HAT0X, -1, 1, 0);
     abs_axis(ABS_HAT0Y, -1, 1, 0);
+    ioctl(fd, UI_SET_EVBIT, EV_FF);
+    ioctl(fd, UI_SET_FFBIT, FF_CONSTANT);
+    ioctl(fd, UI_SET_FFBIT, FF_AUTOCENTER);
+    ioctl(fd, UI_SET_FFBIT, FF_GAIN);
     struct uinput_setup s;
     memset(&s, 0, sizeof s);
     s.id.bustype = BUS_USB;
@@ -90,6 +139,7 @@ int main(int argc, char **argv)
     s.id.product = 0xc24f;
     s.id.version = 1;
     strncpy(s.name, "PadForge Test Wheel", UINPUT_MAX_NAME_SIZE - 1);
+    s.ff_effects_max = 16;
     if (ioctl(fd, UI_DEV_SETUP, &s) < 0 || ioctl(fd, UI_DEV_CREATE) < 0) {
         perror("create");
         return 1;
@@ -97,6 +147,7 @@ int main(int argc, char **argv)
     printf("CREATED for %d s%s\n", seconds, sweep ? ", sweeping X" : "");
     fflush(stdout);
     for (int i = 0; i < seconds * 50 && !stop; i++) {
+        serve();
         if (sweep) {
             emit(EV_ABS, ABS_X, 512 + (int)lround(300.0 * sin(2.0 * M_PI * i / 200.0)));
             emit(EV_SYN, SYN_REPORT, 0);
@@ -105,6 +156,6 @@ int main(int argc, char **argv)
     }
     ioctl(fd, UI_DEV_DESTROY);
     close(fd);
-    printf("down\n");
+    printf("down: %u uploads, %u erases, %u other force feedback events\n", uploads, erases, plays);
     return 0;
 }
