@@ -9,7 +9,9 @@
 // The list card (761-892) holds the table's head, the line that says no
 // row matches, the main list in its parts, the Not Connected and Hidden
 // folds and the drag hint. The panel (895-905) holds the hint for no pick
-// and the selected device's first card (908-1279). The cards after it are
+// and the selected device's first two cards: who it is (908-1279) and Test
+// Inputs (1281-2357), whose readout draws every kind of device but a MIDI
+// one, since MidiPreviewView is not ported yet. The cards after them are
 // not ported yet.
 //
 // Where the state comes from: Root.Devices, PadForge's DevicesViewModel,
@@ -51,6 +53,8 @@
         Common_Cancel: "Cancel",                                     // 63
         Common_Remove: "Remove",                                     // 66
         Common_Refresh: "Refresh",                                   // 70
+        Common_More: "More",                                         // 79
+        Common_None: "None",                                         // 120
         Home_Offer_Use: "Use It",                                    // 366
         Pad_Battery_Low: "Low",                                      // 394
         Devices_IdentifyTooltip: "Rumbles this device so you can tell which one it is.", // 1050
@@ -59,6 +63,7 @@
         DeviceType_Wheel: "Wheel",                                   // 1533
         DeviceType_Mouse: "Mouse",                                   // 1537
         DeviceType_Keyboard: "Keyboard",                             // 1538
+        Devices_BlissBoxPressure: "DualShock 2 Pressure",            // 1596
         Devices_Title: "Devices",                                    // 1754
         Devices_ConnectedCount_Format: "{0} connected",              // 1755
         Devices_SearchPlaceholder: "Search devices",                 // 1756
@@ -69,6 +74,8 @@
         Devices_NoMatch: "No devices match.",                        // 1761
         Devices_UsedBy: "Used By",                                   // 1765
         Devices_UsedBy_New: "New Controller",                        // 1766
+        Devices_More_TestInputs: "Every axis, button and sensor",    // 1768
+        Devices_More_ScriptNames: "Its controls by the names scripts use", // 1769
         Devices_Detail_Link: "Link",                                 // 1779
         Devices_Detail_Battery: "Battery",                           // 1780
         Devices_RemoveTooltip: "Remove this device and its settings", // 1849
@@ -76,9 +83,32 @@
         Devices_RemoveConfirm_Format: "{0} will be removed from the device list and its saved settings forgotten.", // 1851
         Devices_DragAssignHint: "Drag a device onto a controller in the sidebar to assign it.", // 1852
         Devices_ToggleAssignment: "Assigns this device to this controller, or takes it off.", // 1854
+        Devices_RawInputState: "Test Inputs",                        // 1862
         Devices_EmptyHint: "Select a device to see its settings and test its inputs.", // 1863
+        Devices_Axes: "Axes",                                        // 1864
+        Devices_Buttons: "Buttons",                                  // 1865
+        Devices_Keyboard: "Keyboard",                                // 1866
+        Devices_AnalogKeys: "Key Depth",                             // 1867
+        Devices_AnalogKeysHint: "Press a key to see how far down it goes.", // 1868
+        Devices_Mouse: "Mouse",                                      // 1869
+        Devices_DPadPOV: "D-Pad / POV",                              // 1870
+        Devices_POV: "POV ",                                         // 1871
+        Devices_Gyroscope: "Gyroscope",                              // 1872
+        Devices_Accelerometer: "Accelerometer",                      // 1873
+        Devices_AccelAux: "Aux Accelerometer",                       // 3170
+        Devices_GyroAux: "Aux Gyroscope",                            // 3171
         Pad_TestRumble: "Test Rumble",                               // 3697
+        Btn_LeftTrigger: "Left Trigger",                             // 3815
+        Btn_RightTrigger: "Right Trigger",                           // 3816
+        Stick_LeftThumbstick: "Left Thumbstick",                     // 3817
+        Stick_RightThumbstick: "Right Thumbstick",                   // 3818
+        Pad_Shift_KindButton: "Button",                              // 4094
         Devices_Pair: "Pair a Controller",                           // 4613
+        Nfc_Title: "NFC Tags",                                       // 4675
+        Handheld_Title: "Hidden Buttons",                            // 4756
+        Handheld_NoneLearned: "No buttons learned yet.",             // 4770
+        Voice_Title: "Voice Macros",                                 // 5548
+        Devices_FalconHandle: "Handle",                              // 6125
         Devices_HideFromList: "Hide from List",                      // 7272
         Devices_ShowInList: "Show in List",                          // 7273
         Devices_HideFromListTooltip: "Moves to the Hidden fold at the end of the list. A hidden device keeps working for its controllers, macros, scripts and recordings.", // 7274
@@ -875,6 +905,7 @@
         if (m.vm && (d.lists || d.pick)) syncListSelection(m);
         if (m.vm && d.useIt) m.rows.forEach(function (v) { m.dirtyRows.add(v); });
         if (m.vm && d.panel) drawPanel(m);
+        if (m.vm && (d.panel || d.test)) drawTest(m);
         m.dirtyRows.forEach(function (v) { if (m.rows.get(v.row.$id) === v) drawRow(m, v); });
         m.dirtyRows.clear();
         measure(m);
@@ -1985,11 +2016,851 @@
         m.pic = m.picShown = null;
     }
 
+    // -- Test Inputs (1281-2357) --
+
+    // The lists the card draws, each a list of objects whose own members
+    // change as the device moves.
+    var TEST_LISTS = ["RawAxes", "RawButtons", "RawPovs", "KeyboardKeys", "AnalogKeys", "BlissBoxPressure",
+        "NfcTags", "ConsumerButtons", "HandheldButtons", "VoicePhrases"];
+    // The kinds of device whose readout shows no axes (1477-1511,
+    // 1524-1558) and no numbered buttons (1595-1629, 1637-1671). Each has
+    // a view of its own, or none.
+    var NO_AXES = ["IsKeyboardDevice", "IsMouseDevice", "IsTouchpadDevice", "IsMidiDevice", "IsAnalogKeyboardDevice",
+        "IsNfcDevice", "IsMicrophoneDevice", "IsConsumerDevice", "IsHeadsetMotionDevice", "ShowNamedButtons", "IsSystemMotionDevice"];
+    var NO_BUTTONS = ["IsKeyboardDevice", "IsMouseDevice", "IsMidiDevice", "IsAnalogKeyboardDevice", "IsNfcDevice",
+        "IsMicrophoneDevice", "IsConsumerDevice", "IsHeadsetMotionDevice", "ShowNamedButtons", "IsSystemMotionDevice", "IsHeadTrackerDevice"];
+    // The touchpad dots' fills (2175-2184, 2201-2210), and the Falcon's
+    // (1467).
+    var TOUCH_FILLS = ["#CCFF6600", "#CC0066FF", "#CC4CAF50", "#CCBA68C8", "#CCFFEB3B"];
+
+    var SVG_NS = "http://www.w3.org/2000/svg";
+    function svgEl(tag, attrs, parent) {
+        var e = document.createElementNS(SVG_NS, tag);
+        if (attrs) Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+        if (parent) parent.appendChild(e);
+        return e;
+    }
+    function setAttr(e, name, value) {
+        var v = String(value);
+        if (e.getAttribute(name) !== v) e.setAttribute(name, v);
+    }
+    function anyOf(vm, names) { return names.some(function (n) { return vm[n] === true; }); }
+    function num(v) { return typeof v === "number" && isFinite(v) ? v : 0; }
+    function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+    // The standard formats F3 and P0 as .NET writes them in English, from
+    // the kit's F (pages/pad-kit.js, fixedF): P0 is the value's F2 with
+    // its point taken out, as pages/pad-rumble.js writes it.
+    function fixed3(v) {
+        var K = window.BoxPadKit;
+        return typeof v === "number" && isFinite(v) && K ? K.fixedF(v, 3) : "";
+    }
+    function percent(v) {
+        var K = window.BoxPadKit;
+        if (typeof v !== "number" || !isFinite(v) || !K) return "";
+        var n = parseInt(K.fixedF(Math.abs(v), 2).replace(".", ""), 10);
+        return (v < 0 || (v === 0 && 1 / v < 0) ? "-" : "") + n + "%";
+    }
+
+    // ActivityBar (App.xaml 1254-1275) in the cold blue, as the card sets
+    // each one: a track 6 tall on the field fill inside a soft hairline,
+    // corners 3, the indicator 1 in with corners 2. A ProgressBar from 0
+    // to 1: the indicator takes the value's share of the track. name is
+    // the bar's name for a screen reader.
+    function activityBar(name) {
+        var bar = S.h("div", "dv-activity");
+        bar.setAttribute("role", "progressbar");
+        if (name) bar.setAttribute("aria-label", name);
+        bar.setAttribute("aria-valuemin", "0");
+        bar.setAttribute("aria-valuemax", "1");
+        var fill = S.h("div", "dv-activity-fill");
+        bar.appendChild(fill);
+        bar.share = null;
+        bar.draw = function (v) {
+            var t = clamp(num(v), 0, 1);
+            if (bar.share === t) return;
+            bar.share = t;
+            fill.style.setProperty("--share", String(t));
+            bar.setAttribute("aria-valuenow", String(t));
+        };
+        bar.draw(0);
+        return bar;
+    }
+
+    // RawSectionLabel (126-128): DeviceSectionTitle, the board's heading of
+    // the second level, 8 over it and 6 under it.
+    function rawLabel(text) {
+        var e = S.h("h2", "dv-rawlabel", text || "");
+        return e;
+    }
+
+    // TestCard (1292-2357): a CardBorder 12 over the next card, shown while
+    // ShowTestCard holds. Its title at 15 on lines of 21.75, 4 over what
+    // follows, then the gamepad test, the full readout's own place, and
+    // More. The readout stands under More for a device in SDL's gamepad
+    // layout and in its own place for any other (PlaceRawView, xaml.cs
+    // 374-380).
+    function testCard(m) {
+        var t = m.test = { lists: {} };
+        t.el = S.h("div", "card-border dv-test");
+        t.el.appendChild(S.h("div", "dv-test-title", W.Devices_RawInputState));
+        t.el.appendChild(gamepadTest(t));
+        // RawPlainHost (2323).
+        t.plainHost = S.h("div", "dv-rawhost");
+        t.el.appendChild(t.plainHost);
+        t.raw = rawView(t);
+        // TestMore (2328-2355): its hint names the full readout for a
+        // gamepad and the script names for any other device. A device with
+        // neither shows no More.
+        t.more = S.h("div");
+        t.more.setAttribute("data-ui", "MoreRow");
+        t.more.setAttribute("data-state-key", "Devices.TestInputs.More");
+        t.more.setAttribute("data-header", W.Common_More);
+        t.more.setAttribute("data-hint", W.Devices_More_ScriptNames);
+        var stack = S.h("div", "dv-morestack");
+        // RawMoreHost (2349).
+        t.moreHost = S.h("div", "dv-rawhost");
+        stack.appendChild(t.moreHost);
+        // The controls by the names scripts use (2350-2353): 13, wrapping,
+        // secondary, 6 over and 4 under, 8 from the end.
+        t.names = S.h("div", "dv-scriptnames");
+        stack.appendChild(t.names);
+        t.more.appendChild(stack);
+        t.el.appendChild(t.more);
+        t.hint = W.Devices_More_ScriptNames;
+        t.plainHost.appendChild(t.raw);
+        t.gamepad = false;
+        return t.el;
+    }
+
+    // GamepadTest (1299-1450): 8 over it, 8 from the end and 4 under it,
+    // shown while ShowGamepadTest holds. A FlexLinePanel (Gap 16, LineGap
+    // 14) holds the two sticks and the triggers, which take 130 at the
+    // least and the rest of the line. Then the buttons held now.
+    function gamepadTest(t) {
+        t.pad = S.h("div", "dv-gamepad");
+        var line = S.h("div", "dv-testline");
+        t.left = stickRing(W.Stick_LeftThumbstick);
+        t.right = stickRing(W.Stick_RightThumbstick);
+        line.appendChild(t.left.el);
+        line.appendChild(t.right.el);
+        var triggers = S.h("div", "dv-triggers");
+        t.lt = triggerRow(W.Btn_LeftTrigger);
+        t.rt = triggerRow(W.Btn_RightTrigger);
+        triggers.appendChild(t.lt.el);
+        triggers.appendChild(t.rt.el);
+        line.appendChild(triggers);
+        t.pad.appendChild(line);
+        // PressedLine (1429-1449): a WrapPanel 14 under the line, the lead
+        // and the tail of its format around the names, each name on a chip,
+        // and None while nothing is held.
+        var pressed = S.h("div", "dv-pressed");
+        t.lead = S.h("div", "dv-devlabel dv-pressed-lead");
+        t.chips = S.h("div", "dv-pressed-chips");
+        t.none = S.h("div", "dv-pressed-none", W.Common_None);
+        t.tail = S.h("div", "dv-devlabel dv-pressed-tail");
+        pressed.appendChild(t.lead);
+        pressed.appendChild(t.chips);
+        pressed.appendChild(t.none);
+        pressed.appendChild(t.tail);
+        t.chipsKey = null;
+        t.pad.appendChild(pressed);
+        return t.pad;
+    }
+
+    // A stick (1311-1337, 1338-1364): a picture named for the stick whose
+    // help text says where the stick is, "X {0:P0}, Y {1:P0}". In a square
+    // of 84, the ring 80 across in the ground's fill inside a line of 1.5,
+    // a cross and a half-way ring at 1 in the soft line, then a line from
+    // the middle to the stick's place, cold at 0.6 on 1.5 with round ends,
+    // and the dot, 12 across in cold. NormToCanvasConverter
+    // (Converter/NormToCanvasConverter.cs) puts the line's end at the
+    // value times 80, held to the square, and the dot's corner at the value
+    // times 80 less 6, held to 0 and 68. WPF draws a shape's line inside
+    // its box, so the ring's circle stands half its line in.
+    function stickRing(name) {
+        var r = { x: null, y: null, help: null };
+        r.el = S.h("div", "dv-stick");
+        r.el.setAttribute("role", "img");
+        r.el.setAttribute("aria-label", name);
+        var s = svgEl("svg", { width: 84, height: 84, viewBox: "0 0 84 84", "aria-hidden": "true", focusable: "false" }, r.el);
+        var g = svgEl("g", { transform: "translate(2 2)" }, s);
+        svgEl("circle", { "class": "dv-stick-ring", cx: 40, cy: 40, r: 39.25 }, g);
+        svgEl("path", { "class": "dv-stick-marks", d: "M40,4 V76 M4,40 H76 M60,40 A20,20 0 1 1 20,40 A20,20 0 1 1 60,40" }, g);
+        r.line = svgEl("line", { "class": "dv-stick-line", x1: 40, y1: 40, x2: 0, y2: 0 }, g);
+        r.dot = svgEl("circle", { "class": "dv-stick-dot", cx: 6, cy: 6, r: 6 }, g);
+        return r;
+    }
+
+    function drawStick(r, x, y) {
+        if (r.x === x && r.y === y) return;
+        r.x = x;
+        r.y = y;
+        // The converter answers 0 for a value that is not a number.
+        var nx = typeof x === "number" ? x : NaN, ny = typeof y === "number" ? y : NaN;
+        setAttr(r.line, "x2", isNaN(nx) ? 0 : clamp(nx * 80, 0, 80));
+        setAttr(r.line, "y2", isNaN(ny) ? 0 : clamp(ny * 80, 0, 80));
+        setAttr(r.dot, "cx", (isNaN(nx) ? 0 : clamp(nx * 80 - 6, 0, 68)) + 6);
+        setAttr(r.dot, "cy", (isNaN(ny) ? 0 : clamp(ny * 80 - 6, 0, 68)) + 6);
+        var help = "X " + percent(x) + ", Y " + percent(y);
+        if (r.help !== help) {
+            r.help = help;
+            r.el.setAttribute("aria-description", help);
+        }
+    }
+
+    // A trigger (1368-1425): its name in DeviceLabel, trimmed, and how far
+    // it is pulled as a whole percent at 12 with tabular figures, 8 from
+    // the name, cold while it is pulled at all and tertiary at 0. The bar
+    // spans both, 6 under them. The first trigger stands 12 over the
+    // second.
+    function triggerRow(name) {
+        var r = { value: null };
+        r.el = S.h("div", "dv-trigger");
+        r.name = S.h("div", "dv-devlabel dv-trigger-name", name);
+        r.text = S.h("div", "dv-trigger-value");
+        r.bar = activityBar(name);
+        r.el.appendChild(r.name);
+        r.el.appendChild(r.text);
+        r.el.appendChild(r.bar);
+        return r;
+    }
+
+    function drawTrigger(r, v) {
+        if (r.value === v) return;
+        r.value = v;
+        r.bar.draw(v);
+        setText(r.text, percent(v));
+        r.text.classList.toggle("rest", v === 0);
+    }
+
+    // RawFullView (1454-2321): the readout of every axis, button and
+    // sensor, 6 over it and 8 from the end. Each part shows for the kinds
+    // of device whose readout it is.
+    function rawView(t) {
+        var v = S.h("div", "dv-raw");
+        // The Falcon's handle (1458-1470): a square of 100 on the field fill
+        // inside the line, corners 6, the handle a dot 14 across.
+        t.falcon = S.h("div", "dv-rawpart");
+        t.falcon.appendChild(rawLabel(W.Devices_FalconHandle));
+        t.falconBox = S.h("div", "dv-rawfield dv-falconbox");
+        t.falconDot = touchDot(0);
+        t.falconBox.appendChild(t.falconDot);
+        t.falcon.appendChild(t.falconBox);
+        v.appendChild(t.falcon);
+        // Axes (1473-1585): each axis's name in a column as wide as the
+        // longest, 56 at the least and 160 at the most, then its bar and
+        // its raw value in a column of 52.
+        t.axesLabel = rawLabel(W.Devices_Axes);
+        v.appendChild(t.axesLabel);
+        t.axes = S.h("div", "dv-axes");
+        v.appendChild(t.axes);
+        // Buttons (1591-1700): a round cell 24 across for each, 1 around
+        // it, its number at 12, tipped "Button n".
+        t.buttonsLabel = rawLabel(W.Devices_Buttons);
+        v.appendChild(t.buttonsLabel);
+        t.buttons = S.h("div", "dv-wrap dv-buttons");
+        v.appendChild(t.buttons);
+        // NFC tags (1703-1738).
+        t.nfc = S.h("div", "dv-rawpart");
+        t.nfc.appendChild(rawLabel(W.Nfc_Title));
+        t.nfcRows = S.h("div", "dv-namedrows");
+        t.nfc.appendChild(t.nfcRows);
+        v.appendChild(t.nfc);
+        // Consumer Control (1740-1766): a chip for each named button.
+        t.consumer = S.h("div", "dv-rawpart");
+        t.consumer.appendChild(rawLabel(W.Devices_Buttons));
+        t.consumerChips = S.h("div", "dv-wrap");
+        t.consumer.appendChild(t.consumerChips);
+        v.appendChild(t.consumer);
+        // Key Depth (1771-1810): the hint until a key has been pressed, then
+        // a chip for each key with its depth.
+        t.analog = S.h("div", "dv-rawpart");
+        t.analog.appendChild(rawLabel(W.Devices_AnalogKeys));
+        t.analogHint = S.h("div", "dv-analoghint", W.Devices_AnalogKeysHint);
+        t.analog.appendChild(t.analogHint);
+        t.analogChips = S.h("div", "dv-wrap");
+        t.analog.appendChild(t.analogChips);
+        v.appendChild(t.analog);
+        // DualShock 2 Pressure (1821-1857).
+        t.bliss = S.h("div", "dv-rawpart");
+        t.bliss.appendChild(rawLabel(W.Devices_BlissBoxPressure));
+        t.blissChips = S.h("div", "dv-wrap");
+        t.bliss.appendChild(t.blissChips);
+        v.appendChild(t.bliss);
+        // Keyboard (1859-1909): the layout's keys on a canvas of 556 by 136
+        // in a Viewbox that only shrinks it, at the readout's start.
+        t.keyboardLabel = rawLabel(W.Devices_Keyboard);
+        v.appendChild(t.keyboardLabel);
+        t.keyboard = svgEl("svg", { "class": "dv-keyboard", viewBox: "0 0 556 136", role: "img", "aria-label": W.Devices_Keyboard }, v);
+        t.keyboardKeys = svgEl("g", null, t.keyboard);
+        // Mouse (1911-1941): the mouse's drawing in a Viewbox 280 tall at
+        // the most that only shrinks it, at the readout's start.
+        t.mouseLabel = rawLabel(W.Devices_Mouse);
+        v.appendChild(t.mouseLabel);
+        t.mouse = mousePicture();
+        v.appendChild(t.mouse.el);
+        // D-Pad / POV (1973-2033): a compass 36 across for each hat, then
+        // its name, 12 apart.
+        t.povsLabel = rawLabel(W.Devices_DPadPOV);
+        v.appendChild(t.povsLabel);
+        t.povs = S.h("div", "dv-wrap dv-povs");
+        v.appendChild(t.povs);
+        // The motion sensors (2035-2156): X, Y and Z in three columns on the
+        // field fill, each to three places.
+        t.gyro = xyzPart(v, W.Devices_Gyroscope, "Gyro");
+        t.accel = xyzPart(v, W.Devices_Accelerometer, "Accel");
+        t.accelAux = xyzPart(v, W.Devices_AccelAux, "AccelAux");
+        t.gyroAux = xyzPart(v, W.Devices_GyroAux, "GyroAux");
+        // The touchpads (2158-2212): 100 tall on the field fill, a dot for
+        // each finger down.
+        t.pad1 = touchPart(v, "Touchpad");
+        t.pad2 = touchPart(v, "Pad2");
+        // Named buttons (2214-2281): a handheld's learned buttons, and the
+        // named rows of other devices.
+        t.named = S.h("div", "dv-rawpart");
+        t.namedLabel = rawLabel(W.Devices_Buttons);
+        t.named.appendChild(t.namedLabel);
+        t.namedNone = S.h("div", "dv-namednone", W.Handheld_NoneLearned);
+        t.named.appendChild(t.namedNone);
+        t.namedRows = S.h("div", "dv-namedrows dv-handheldrows");
+        t.named.appendChild(t.namedRows);
+        v.appendChild(t.named);
+        // Voice Macros (2283-2320).
+        t.voice = S.h("div", "dv-rawpart");
+        t.voice.appendChild(rawLabel(W.Voice_Title));
+        t.voiceRows = S.h("div", "dv-namedrows");
+        t.voice.appendChild(t.voiceRows);
+        v.appendChild(t.voice);
+        return v;
+    }
+
+    // A dot 14 across, its corner at the value times the box's width or
+    // height less 7 (UpdateTouchpadDots and UpdateFalconDot, xaml.cs
+    // 472-528). The box's line is a hairline, so the width the dot reads
+    // is the padding box's and two hairlines.
+    function touchDot(i) {
+        var d = S.h("div", "dv-touchdot");
+        d.style.background = TOUCH_FILLS[i];
+        d.place = null;
+        return d;
+    }
+
+    function placeDot(d, x, y) {
+        var key = num(x) + "," + num(y);
+        if (d.place === key) return;
+        d.place = key;
+        d.style.setProperty("--x", String(num(x)));
+        d.style.setProperty("--y", String(num(y)));
+    }
+
+    function xyzPart(parent, word, prefix) {
+        var p = { prefix: prefix, values: [] };
+        p.label = rawLabel(word);
+        parent.appendChild(p.label);
+        p.box = S.h("div", "dv-rawfield dv-xyz");
+        ["X", "Y", "Z"].forEach(function (axis) {
+            var col = S.h("div", "dv-xyzcol");
+            col.appendChild(S.h("div", "dv-xyzname", axis));
+            var value = S.h("div", "dv-xyzvalue");
+            col.appendChild(value);
+            p.box.appendChild(col);
+            p.values.push(value);
+        });
+        parent.appendChild(p.box);
+        return p;
+    }
+
+    function drawXyz(vm, p) {
+        var shown = vm["Has" + p.prefix + "Data"] === true;
+        p.label.hidden = !shown;
+        p.box.hidden = !shown;
+        if (!shown) return;
+        ["X", "Y", "Z"].forEach(function (axis, i) { setText(p.values[i], fixed3(vm[p.prefix + axis])); });
+    }
+
+    function touchPart(parent, prefix) {
+        var p = { prefix: prefix, dots: [] };
+        p.label = rawLabel("");
+        parent.appendChild(p.label);
+        p.box = S.h("div", "dv-rawfield dv-touchbox");
+        for (var i = 0; i < 5; i++) {
+            var d = touchDot(i);
+            p.box.appendChild(d);
+            p.dots.push(d);
+        }
+        parent.appendChild(p.box);
+        return p;
+    }
+
+    function drawTouch(vm, p) {
+        var first = p.prefix === "Touchpad";
+        var shown = vm[first ? "HasTouchpadData" : "HasSecondTouchpadData"] === true;
+        p.label.hidden = !shown;
+        p.box.hidden = !shown;
+        if (!shown) return;
+        setText(p.label, str(vm[first ? "TouchpadLabel" : "Touchpad2Label"]));
+        p.dots.forEach(function (d, i) {
+            d.hidden = vm[p.prefix + "Down" + i] !== true;
+            if (!d.hidden) placeDot(d, vm[p.prefix + "X" + i], vm[p.prefix + "Y" + i]);
+        });
+    }
+
+    // Keeps a list's views in the order of its objects, making a view for
+    // an object new to the list and dropping one whose object left it.
+    function syncList(lists, key, box, items, make) {
+        var held = lists[key] || (lists[key] = new Map());
+        var keep = new Set(), views = [];
+        items.forEach(function (item) {
+            if (!item || typeof item !== "object") return;
+            keep.add(item);
+            var v = held.get(item);
+            if (!v) {
+                v = make(item);
+                v.item = item;
+                held.set(item, v);
+            }
+            views.push(v);
+        });
+        held.forEach(function (v, item) {
+            if (keep.has(item)) return;
+            if (v.el.parentNode) v.el.parentNode.removeChild(v.el);
+            held.delete(item);
+        });
+        views.forEach(function (v, i) {
+            if (box.children[i] !== v.el) box.insertBefore(v.el, box.children[i] || null);
+        });
+        return views;
+    }
+
+    // An axis (1561-1583): its name at 13 in the tertiary color, trimmed
+    // and tipped with itself, its bar 4 from each side, and its raw value
+    // at 13 in cold, right-aligned with tabular figures.
+    function axisView(item) {
+        var v = { el: S.h("div", "dv-axis") };
+        v.name = S.h("div", "dv-axisname");
+        v.bar = activityBar("");
+        v.raw = S.h("div", "dv-axisraw");
+        v.el.appendChild(v.name);
+        v.el.appendChild(v.bar);
+        v.el.appendChild(v.raw);
+        return v;
+    }
+
+    function drawAxis(v) {
+        var name = str(v.item.Name);
+        if (v.name.textContent !== name) {
+            v.name.textContent = name;
+            v.name.title = name;
+            v.bar.setAttribute("aria-label", name);
+        }
+        v.bar.draw(v.item.NormalizedValue);
+        setText(v.raw, str(v.item.RawValue));
+    }
+
+    // A raw cell's edge and words turn cold while its button is held
+    // (RawCellBorder and RawCellLabel, 20-53), and a named row's while it
+    // is lit (RawCellBorderActive, 35-44).
+    function buttonView(item) {
+        var v = { el: S.h("div", "dv-rawcell dv-buttoncell") };
+        v.num = S.h("div", "dv-cellword");
+        v.el.appendChild(v.num);
+        return v;
+    }
+
+    function drawButton(v) {
+        var n = str(v.item.DisplayNumber);
+        if (v.num.textContent !== n) {
+            v.num.textContent = n;
+            v.el.title = W.Pad_Shift_KindButton + " " + n;
+        }
+        v.el.classList.toggle("held", v.item.IsPressed === true);
+    }
+
+    // A named row (1711-1734, 2254-2277, 2293-2316): corners 4, 1 over and
+    // under it, 8 and 5 inside, its name at 12, cold while lit, and its
+    // UID at 12 in the tertiary color, 8 from the name. A handheld's UID
+    // is 220 wide at the most.
+    function namedView(item) {
+        var v = { el: S.h("div", "dv-rawcell dv-namedrow") };
+        v.name = S.h("div", "dv-namedname");
+        v.uid = S.h("div", "dv-nameduid");
+        v.el.appendChild(v.name);
+        v.el.appendChild(v.uid);
+        return v;
+    }
+
+    function drawNamed(v) {
+        setText(v.name, str(v.item.Name));
+        setText(v.uid, str(v.item.Uid));
+        v.el.classList.toggle("lit", v.item.IsActive === true);
+    }
+
+    // A Consumer Control chip (1752-1760): corners 4, 2 around it, 8 and 4
+    // inside, its name at 12 in the raw cell's words.
+    function consumerView(item) {
+        var v = { el: S.h("div", "dv-rawcell dv-consumerchip") };
+        v.name = S.h("div", "dv-cellword");
+        v.el.appendChild(v.name);
+        return v;
+    }
+
+    function drawConsumer(v) {
+        setText(v.name, str(v.item.Name));
+        v.el.classList.toggle("held", v.item.IsPressed === true);
+    }
+
+    // A key depth chip (1785-1806): corners 4, 2 around it, 6 and 4
+    // inside, 84 wide at the least, the key's name trimmed beside its
+    // depth, 4 apart, and the bar 3 under them. A DualShock 2 chip
+    // (1833-1853) is 142 wide at the least with its name alone on its
+    // line and the bar beside the depth, 6 apart, 2 under the name.
+    function depthView(bliss) {
+        return function () {
+            var v = { el: S.h("div", "dv-rawcell " + (bliss ? "dv-blisschip" : "dv-depthchip")) };
+            v.name = S.h("div", "dv-cellword dv-depthname");
+            v.depth = S.h("div", "dv-depthtext");
+            v.bar = activityBar("");
+            if (bliss) {
+                v.el.appendChild(v.name);
+                var row = S.h("div", "dv-depthrow");
+                row.appendChild(v.bar);
+                row.appendChild(v.depth);
+                v.el.appendChild(row);
+            } else {
+                var head = S.h("div", "dv-depthrow");
+                head.appendChild(v.name);
+                head.appendChild(v.depth);
+                v.el.appendChild(head);
+                v.el.appendChild(v.bar);
+            }
+            return v;
+        };
+    }
+
+    function drawDepth(v) {
+        var name = str(v.item.Name);
+        if (v.name.textContent !== name) {
+            v.name.textContent = name;
+            v.bar.setAttribute("aria-label", name);
+        }
+        setText(v.depth, str(v.item.DepthText));
+        v.bar.draw(v.item.Depth);
+        v.el.classList.toggle("held", v.item.IsPressed === true);
+    }
+
+    // A hat (1997-2030): a compass 36 across on the field fill inside the
+    // line, a dot 4 across at its middle, and a line of 2.5 in cold from
+    // the middle 13 up with a round end, turned to the hat's angle and
+    // hidden while the hat is centered. Then "POV " and its number at 12
+    // in the tertiary color, 6 from the compass.
+    function povView(item) {
+        var v = { el: S.h("div", "dv-pov") };
+        var s = svgEl("svg", { width: 36, height: 36, viewBox: "0 0 36 36", "aria-hidden": "true", focusable: "false" }, v.el);
+        svgEl("circle", { "class": "dv-pov-ring", cx: 18, cy: 18, r: 17.5 }, s);
+        svgEl("circle", { "class": "dv-pov-middle", cx: 18, cy: 18, r: 2 }, s);
+        // The hand's end is round and its start square: a line with square
+        // ends and a dot of its width at the end.
+        v.hand = svgEl("g", null, s);
+        svgEl("line", { "class": "dv-pov-line", x1: 18, y1: 18, x2: 18, y2: 5 }, v.hand);
+        svgEl("circle", { "class": "dv-pov-end", cx: 18, cy: 5, r: 1.25 }, v.hand);
+        var name = S.h("div", "dv-povname");
+        name.appendChild(document.createTextNode(W.Devices_POV));
+        v.index = document.createTextNode("");
+        name.appendChild(v.index);
+        v.el.appendChild(name);
+        v.angle = null;
+        return v;
+    }
+
+    function drawPov(v) {
+        var i = str(v.item.Index);
+        if (v.index.data !== i) v.index.data = i;
+        var centered = v.item.IsCentered === true;
+        if (centered) v.hand.setAttribute("visibility", "hidden");
+        else v.hand.removeAttribute("visibility");
+        var a = num(v.item.AngleDegrees);
+        if (v.angle !== a) {
+            v.angle = a;
+            v.hand.setAttribute("transform", "rotate(" + a + " 18 18)");
+        }
+    }
+
+    // A key (1897-1906): the key's place and size from the layout, corners
+    // 3, the raw cell's fill and edge, its label at 8 in the middle, tipped
+    // with itself. The edge is a line of 1 inside the key.
+    function keyView(item) {
+        var v = { el: svgEl("g", { "class": "dv-key" }) };
+        v.rect = svgEl("rect", { rx: 2.5, ry: 2.5 }, v.el);
+        v.text = svgEl("text", { "text-anchor": "middle" }, v.el);
+        v.tip = svgEl("title", null, v.el);
+        v.box = null;
+        return v;
+    }
+
+    function drawKey(v) {
+        var it = v.item, x = num(it.X), y = num(it.Y), w = num(it.KeyWidth), hgt = num(it.KeyHeight);
+        var box = x + "," + y + "," + w + "," + hgt;
+        if (v.box !== box) {
+            v.box = box;
+            setAttr(v.rect, "x", x + 0.5);
+            setAttr(v.rect, "y", y + 0.5);
+            setAttr(v.rect, "width", Math.max(0, w - 1));
+            setAttr(v.rect, "height", Math.max(0, hgt - 1));
+            // A TextBlock at 8 in the key's middle: its line is 8 times the
+            // face's line spacing tall, 2724 over 2048, and its baseline the
+            // face's ascent under the line's top, 2210 over 2048.
+            setAttr(v.text, "x", x + w / 2);
+            setAttr(v.text, "y", y + (hgt - 8 * 2724 / 2048) / 2 + 8 * 2210 / 2048);
+        }
+        var label = str(it.Label);
+        if (v.text.textContent !== label) {
+            v.text.textContent = label;
+            v.tip.textContent = label;
+        }
+        v.el.classList.toggle("held", it.IsPressed === true);
+    }
+
+    // MousePreviewControl (MousePreviewControl.xaml.cs) over MouseGlyph
+    // (MouseGlyph.cs) and MouseArt (MouseArt.g.cs): the mouse's art on a
+    // canvas of the art's width and its height and 6, each control an
+    // art layer used as an alpha mask over a flat fill, the movement ring
+    // and its dot, the scroll arrows, then the art's own line-work over
+    // all. The dark theme's fills: the shell a gradient from #555555 to
+    // #3A3A3A, the line-work #404040, the buttons #606060, the wheel
+    // #383838 and the dot #888888. A held control and a moving dot are
+    // the cold input color, and the dot and the arrows carry its glow,
+    // blur 8 at 0.45 (ThemeLook.InputGlow), while lit.
+    var MOUSE = {
+        W: 211.6667, H: 296.3333, CX: 108.205, WHEEL_TOP: 29.209, WHEEL_BOTTOM: 88.126,
+        BODY_TOP: 14.230, BODY_BOTTOM: 287.096, MOVE: 62,
+        layers: [
+            ["body", "mouse_body.png", [28.206, 14.230, 159.998, 272.866]],
+            ["lmb", "mouse_lmb.png", [36.443, 8.488, 70.389, 167.015]],
+            ["rmb", "mouse_rmb.png", [109.577, 8.488, 70.639, 167.015]],
+            ["wheel", "mouse_wheel.png", [94.351, 29.209, 27.706, 58.917]],
+            ["x1", "mouse_sideupper.png", [19.469, 94.118, 11.482, 40.693]],
+            ["x2", "mouse_sidelower.png", [18.970, 136.808, 9.485, 39.694]]
+        ]
+    };
+    MOUSE.MOVE_TOP = MOUSE.BODY_TOP + (MOUSE.BODY_BOTTOM - MOUSE.BODY_TOP) * 0.72 - MOUSE.MOVE / 2;
+
+    function mousePicture() {
+        var p = { lit: {} };
+        p.el = S.h("div", "dv-mouse");
+        p.el.setAttribute("role", "img");
+        p.el.setAttribute("aria-label", W.Devices_Mouse);
+        var s = svgEl("svg", { viewBox: "0 0 " + MOUSE.W + " " + (MOUSE.H + 6), "aria-hidden": "true", focusable: "false" }, p.el);
+        var defs = svgEl("defs", null, s);
+        var shell = svgEl("linearGradient", { id: "dv-mouse-shell", x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
+        svgEl("stop", { offset: 0, "stop-color": "#555555" }, shell);
+        svgEl("stop", { offset: 1, "stop-color": "#3A3A3A" }, shell);
+        var glow = svgEl("filter", { id: "dv-mouse-glow", x: "-100%", y: "-100%", width: "300%", height: "300%",
+            "color-interpolation-filters": "sRGB" }, defs);
+        svgEl("feGaussianBlur", { "in": "SourceAlpha", stdDeviation: 8 / 3, result: "b" }, glow);
+        svgEl("feFlood", { "class": "dv-mouse-glowcolor", "flood-opacity": 0.45, result: "c" }, glow);
+        svgEl("feComposite", { "in": "c", in2: "b", operator: "in", result: "g" }, glow);
+        var merge = svgEl("feMerge", null, glow);
+        svgEl("feMergeNode", { "in": "g" }, merge);
+        svgEl("feMergeNode", { "in": "SourceGraphic" }, merge);
+        function layer(key, file, r, fill) {
+            var id = "dv-mouse-mask-" + key;
+            var mask = svgEl("mask", { id: id, maskUnits: "userSpaceOnUse", x: r[0], y: r[1], width: r[2], height: r[3] }, defs);
+            mask.style.maskType = "alpha";
+            svgEl("image", { href: "/img/2DModels/MOUSE/" + file, x: r[0], y: r[1], width: r[2], height: r[3], preserveAspectRatio: "none" }, mask);
+            return svgEl("rect", { x: r[0], y: r[1], width: r[2], height: r[3], fill: fill, mask: "url(#" + id + ")" }, s);
+        }
+        MOUSE.layers.forEach(function (l) {
+            var fill = l[0] === "body" ? "url(#dv-mouse-shell)" : l[0] === "wheel" ? "#383838" : "#606060";
+            p[l[0]] = layer(l[0], l[1], l[2], fill);
+        });
+        var cx = MOUSE.CX, half = MOUSE.MOVE / 2, ringC = MOUSE.MOVE_TOP + half;
+        svgEl("circle", { cx: cx, cy: ringC, r: half - 0.6, fill: "rgba(0, 0, 0, 0.1176)", stroke: "#404040", "stroke-width": 1.2 }, s);
+        [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(function (d) {
+            svgEl("line", { x1: cx + d[0] * half * 0.76, y1: ringC + d[1] * half * 0.76, x2: cx + d[0] * half * 0.98,
+                y2: ringC + d[1] * half * 0.98, stroke: "#404040", "stroke-width": 1.1 }, s);
+        });
+        p.dot = svgEl("circle", { cx: cx, cy: ringC, r: 5, fill: "#888888" }, s);
+        var wt = MOUSE.WHEEL_TOP, wb = MOUSE.WHEEL_BOTTOM;
+        p.up = svgEl("polygon", { points: [cx, wt + 5, cx - 4.5, wt + 12, cx + 4.5, wt + 12].join(" "), fill: "#404040" }, s);
+        p.down = svgEl("polygon", { points: [cx, wb - 5, cx - 4.5, wb - 12, cx + 4.5, wb - 12].join(" "), fill: "#404040" }, s);
+        layer("line", "mouse_line.png", [0, 0, MOUSE.W, MOUSE.H], "#404040");
+        p.key = null;
+        return p;
+    }
+
+    // OnRendering (MousePreviewControl.xaml.cs 104-187): the buttons are
+    // the first five raw buttons, left, middle, right, back and forward.
+    // The dot moves 23 from the ring's middle at a full motion, and lights
+    // past 0.01. A scroll lights its arrow at 0.3 and 0.7 of its strength,
+    // grown by 0.4 of it about the arrow.
+    function drawMouse(vm, p) {
+        var b = arr(vm.RawButtons);
+        function held(i) { return !!b[i] && b[i].IsPressed === true; }
+        var mx = num(vm.MouseMotionX), my = num(vm.MouseMotionY), scroll = num(vm.MouseScrollIntensity);
+        var key = [held(0), held(1), held(2), held(3), held(4), mx, my, scroll].join(",");
+        if (p.key === key) return;
+        p.key = key;
+        var cold = "var(--ColdInputBrush)";
+        p.lmb.style.fill = held(0) ? cold : "";
+        p.rmb.style.fill = held(2) ? cold : "";
+        p.wheel.style.fill = held(1) ? cold : "";
+        p.x1.style.fill = held(3) ? cold : "";
+        p.x2.style.fill = held(4) ? cold : "";
+        var half = MOUSE.MOVE / 2, deflect = half - 8;
+        p.dot.setAttribute("cx", MOUSE.CX + mx * deflect);
+        p.dot.setAttribute("cy", MOUSE.MOVE_TOP + half - my * deflect);
+        var moving = Math.abs(mx) > 0.01 || Math.abs(my) > 0.01;
+        p.dot.style.fill = moving ? cold : "";
+        if (moving) p.dot.setAttribute("filter", "url(#dv-mouse-glow)");
+        else p.dot.removeAttribute("filter");
+        var strength = Math.min(Math.abs(scroll), 1);
+        function arrow(e, lit, y) {
+            if (lit) {
+                e.style.fill = cold;
+                e.setAttribute("opacity", 0.3 + 0.7 * strength);
+                var k = 1 + 0.4 * strength;
+                e.setAttribute("transform", "translate(" + MOUSE.CX + " " + y + ") scale(" + k + ") translate(" + (-MOUSE.CX) + " " + (-y) + ")");
+                e.setAttribute("filter", "url(#dv-mouse-glow)");
+            } else {
+                e.style.fill = "";
+                e.removeAttribute("opacity");
+                e.removeAttribute("transform");
+                e.removeAttribute("filter");
+            }
+        }
+        arrow(p.up, scroll > 0.01, MOUSE.WHEEL_TOP + 9);
+        arrow(p.down, scroll < -0.01, MOUSE.WHEEL_BOTTOM - 9);
+    }
+
+    // Listens to each object of the card's lists, once for each list the
+    // box sends.
+    function hearTest(m) {
+        m.testSubs.forEach(function (stop) { stop(); });
+        m.testSubs = [];
+        var md = model(), vm = m.vm;
+        if (!vm) return;
+        TEST_LISTS.forEach(function (key) {
+            arr(vm[key]).forEach(function (item) {
+                if (!item || typeof item !== "object" || item.$id === undefined) return;
+                m.testSubs.push(md.on(item, "*", function () {
+                    m.dirty.test = true;
+                    schedule(m);
+                }));
+            });
+        });
+    }
+
+    function drawTest(m) {
+        var vm = m.vm, t = m.test, r = selectedRow(m);
+        t.el.hidden = !(r && vm.ShowTestCard === true);
+        if (t.el.hidden) return;
+        var gamepad = vm.ShowGamepadTest === true;
+        // PlaceRawView (xaml.cs 374-380).
+        if (t.gamepad !== gamepad || !t.raw.parentNode) {
+            t.gamepad = gamepad;
+            (gamepad ? t.moreHost : t.plainHost).appendChild(t.raw);
+        }
+        t.pad.hidden = !gamepad;
+        if (gamepad) {
+            drawStick(t.left, vm.TestLeftX, vm.TestLeftY);
+            drawStick(t.right, vm.TestRightX, vm.TestRightY);
+            drawTrigger(t.lt, vm.TestLeftTrigger);
+            drawTrigger(t.rt, vm.TestRightTrigger);
+            setText(t.lead, str(vm.TestPressedLead));
+            setText(t.tail, str(vm.TestPressedTail));
+            t.none.hidden = vm.NothingPressed !== true;
+            var names = arr(vm.TestPressed).map(str);
+            var chipsKey = names.join("\n");
+            if (t.chipsKey !== chipsKey) {
+                t.chipsKey = chipsKey;
+                t.chips.textContent = "";
+                names.forEach(function (n) {
+                    var chip = S.h("div", "dv-pressed-chip");
+                    chip.appendChild(S.h("div", "dv-pressed-word", n));
+                    t.chips.appendChild(chip);
+                });
+            }
+        }
+        drawRaw(m, vm, t);
+        // TestMore (2331-2347) and the script names (2350-2353).
+        var hasNames = r.HasScriptControlNames === true;
+        t.more.hidden = !gamepad && r.HasScriptControlNames === false;
+        var hint = gamepad ? W.Devices_More_TestInputs : W.Devices_More_ScriptNames;
+        if (t.hint !== hint) {
+            t.hint = hint;
+            t.more.setAttribute("data-hint", hint);
+            UI.refresh(t.more);
+        }
+        t.names.hidden = !hasNames;
+        setText(t.names, str(r.ScriptControlNames));
+    }
+
+    function drawRaw(m, vm, t) {
+        var lists = t.lists;
+        t.falcon.hidden = vm.IsFalconDevice !== true;
+        if (!t.falcon.hidden) placeDot(t.falconDot, vm.FalconDotX, vm.FalconDotY);
+
+        var noAxes = anyOf(vm, NO_AXES), noButtons = anyOf(vm, NO_BUTTONS);
+        t.axesLabel.hidden = vm.HasRawData !== true || noAxes;
+        t.axes.hidden = noAxes;
+        if (!noAxes) syncList(lists, "axes", t.axes, arr(vm.RawAxes), axisView).forEach(drawAxis);
+        t.buttonsLabel.hidden = vm.HasRawData !== true || noButtons;
+        t.buttons.hidden = noButtons;
+        if (!noButtons) syncList(lists, "buttons", t.buttons, arr(vm.RawButtons), buttonView).forEach(drawButton);
+
+        t.nfc.hidden = vm.IsNfcDevice !== true;
+        if (!t.nfc.hidden) syncList(lists, "nfc", t.nfcRows, arr(vm.NfcTags), namedView).forEach(drawNamed);
+        t.consumer.hidden = vm.IsConsumerDevice !== true;
+        if (!t.consumer.hidden) syncList(lists, "consumer", t.consumerChips, arr(vm.ConsumerButtons), consumerView).forEach(drawConsumer);
+        t.analog.hidden = vm.IsAnalogKeyboardDevice !== true;
+        if (!t.analog.hidden) {
+            t.analogHint.hidden = vm.HasAnalogKeys === true;
+            syncList(lists, "analog", t.analogChips, arr(vm.AnalogKeys), depthView(false)).forEach(drawDepth);
+        }
+        t.bliss.hidden = vm.HasBlissBoxPressure !== true;
+        if (!t.bliss.hidden) syncList(lists, "bliss", t.blissChips, arr(vm.BlissBoxPressure), depthView(true)).forEach(drawDepth);
+
+        var keyboard = vm.IsKeyboardDevice === true;
+        t.keyboardLabel.hidden = !keyboard;
+        if (keyboard) t.keyboard.removeAttribute("display");
+        else t.keyboard.setAttribute("display", "none");
+        if (keyboard) syncList(lists, "keys", t.keyboardKeys, arr(vm.KeyboardKeys), keyView).forEach(drawKey);
+
+        var mouse = vm.IsMouseDevice === true;
+        t.mouseLabel.hidden = !mouse;
+        t.mouse.el.hidden = !mouse;
+        if (mouse) drawMouse(vm, t.mouse);
+
+        var povs = arr(vm.RawPovs);
+        t.povsLabel.hidden = povs.length === 0;
+        syncList(lists, "povs", t.povs, povs, povView).forEach(drawPov);
+
+        drawXyz(vm, t.gyro);
+        drawXyz(vm, t.accel);
+        drawXyz(vm, t.accelAux);
+        drawXyz(vm, t.gyroAux);
+        drawTouch(vm, t.pad1);
+        drawTouch(vm, t.pad2);
+
+        t.named.hidden = vm.ShowNamedButtons !== true;
+        if (!t.named.hidden) {
+            var handheld = vm.IsHandheldDevice === true, rows = arr(vm.HandheldButtons);
+            setText(t.namedLabel, handheld ? W.Handheld_Title : W.Devices_Buttons);
+            t.namedNone.hidden = !(handheld && rows.length === 0);
+            syncList(lists, "named", t.namedRows, rows, namedView).forEach(drawNamed);
+        }
+        t.voice.hidden = vm.ShowVoicePhrases !== true;
+        if (!t.voice.hidden) syncList(lists, "voice", t.voiceRows, arr(vm.VoicePhrases), namedView).forEach(drawNamed);
+    }
+
     // -- The model --
 
     function stopSubs(m) {
         m.subs.forEach(function (stop) { stop(); });
         m.subs = [];
+        m.testSubs.forEach(function (stop) { stop(); });
+        m.testSubs = [];
         m.rowSubs.forEach(function (stops) { stops.forEach(function (stop) { stop(); }); });
         m.rowSubs = new Map();
         m.slotSubs.forEach(function (stop) { stop(); });
@@ -2012,6 +2883,7 @@
                 // a list shows the row.
                 if (m.vm && r === m.vm.SelectedDevice) {
                     m.dirty.panel = true;
+                    m.dirty.test = true;
                     schedule(m);
                 }
                 if (v && v.row === r) {
@@ -2062,7 +2934,7 @@
         m.chips = new Map();
         var vm = root && root.Devices && typeof root.Devices === "object" ? root.Devices : null;
         m.vm = vm;
-        m.dirty = { vm: true, lists: true, pick: true, panel: true };
+        m.dirty = { vm: true, lists: true, pick: true, panel: true, test: true };
         if (vm) {
             m.subs.push(model().on(vm, "*", function (value, prop) {
                 // The box's pick is newer than the one the page asked for.
@@ -2073,11 +2945,14 @@
                 else if (prop === "CanAddController") m.dirty.useIt = true;
                 else if (prop === "ActiveSlotItems") hearSlots(m);
                 if (PANEL_PROPS[prop]) m.dirty.panel = true;
+                if (TEST_LISTS.indexOf(prop) >= 0) hearTest(m);
+                m.dirty.test = true;
                 m.dirty.vm = true;
                 schedule(m);
             }));
             hearRows(m);
             hearSlots(m);
+            hearTest(m);
         }
         schedule(m);
     }
@@ -2093,7 +2968,8 @@
             keys: false, release: null, arm: null, picked: null, drag: null,
             drops: S.takesDeviceDrops === true,
             stacked: null, wide: null, searchWidth: null, restored: false,
-            ident: null, chips: new Map(), slotSubs: [], pic: null, picShown: null
+            ident: null, chips: new Map(), slotSubs: [], pic: null, picShown: null,
+            test: null, testSubs: []
         };
         mounted = m;
         root.classList.add("dv-page");
@@ -2119,6 +2995,7 @@
         m.selected = S.h("div", "dv-selected");
         m.selected.hidden = true;
         m.selected.appendChild(identityCard(m));
+        m.selected.appendChild(testCard(m));
         panel.appendChild(m.selected);
         m.panelScroll.appendChild(panel);
         m.body.appendChild(m.listScroll);
