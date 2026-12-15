@@ -6,9 +6,9 @@
 // haptic tones.
 //
 // Ported so far: the Lighting group, its game mod line, the Lighting
-// card's head, the mode card's Mode, Period and Brightness rows, and the
-// Guide Button LED line in the card's tray. The rest of the group and the
-// Audio group follow.
+// card's head, the mode card's settings but for Screen Color's rows, and
+// the Guide Button LED line in the card's tray. The rest of the tray, the
+// picture of the lit lightbar and the Audio group follow.
 //
 // The section reads PadForge's own objects as the box sends them: the
 // slot's entry in Pads, a PadViewModel, and the entry's DeviceConfig, the
@@ -31,7 +31,9 @@
         resetButton = K.resetButton, resetAllButton = K.resetAllButton, valueEdit = K.valueEdit,
         uiSlider = K.uiSlider, comboBox = K.comboBox, fillsSlot = K.fillsSlot, cardBorder = K.cardBorder,
         bareGroup = K.bareGroup, settingRow = K.settingRow, tileGrid = K.tileGrid, foldTray = K.foldTray,
-        foldCard = K.foldCard;
+        foldCard = K.foldCard, colorPicker = K.colorPicker, toByte = K.toByte, textEdit = K.textEdit,
+        switchCheck = K.switchCheck, settingReset = K.settingReset, commandButton = K.commandButton,
+        fixedF = K.fixedF, list = K.list, format = K.format, sent = K.sent;
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key).
@@ -71,6 +73,55 @@
         Pad_ResetLightbarMode: "Reset Lightbar Mode", // 3748
         Pad_ResetLightbarPeriod: "Reset Period", // 3752
         Pad_ResetLightbarRainbowBrightness: "Reset Brightness", // 3753
+        Pad_Lighting_ColorCycleSmooth: "Blend Smoothly Between Palette Colors", // 2182
+        Pad_Lighting_PaletteHeader: "Palette", // 2181
+        Pad_Lighting_RemoveColor: "Remove this color from the palette", // 2074
+        Pad_Lighting_Hex: "Hex", // 2072
+        Pad_Lighting_HexTooltip: "Enter a six-digit hex color (RRGGBB or #RRGGBB) and press Enter or click away to apply.", // 2073
+        Pad_Lighting_AddColor: "Add Color", // 2183
+        Pad_Lighting_ResetPalette: "Reset Palette", // 2184
+        Pad_Lighting_ResetPaletteTooltip: "Replace the current palette with the four default colors (red, green, blue, yellow).", // 2185
+        Pad_Lighting_AudioLightbar_Sensitivity: "Sensitivity", // 2103
+        Pad_ResetAudioLightbarSensitivity: "Reset Sensitivity", // 3756
+        Pad_Lighting_AudioLightbar_LowToMid: "Low-to-Mid Boundary", // 2108
+        Pad_ResetAudioLowToMidPercent: "Reset Low-to-Mid Boundary", // 3757
+        Pad_Lighting_AudioLightbar_MidToHigh: "Mid-to-High Boundary", // 2109
+        Pad_ResetAudioMidToHighPercent: "Reset Mid-to-High Boundary", // 3758
+        Pad_Lighting_AudioLightbar_CrossFadeWidth: "Crossfade Width", // 2104
+        Pad_ResetAudioCrossFadePercent: "Reset Crossfade Width", // 3759
+        Pad_ResetLightbarRed: "Reset Red", // 3760
+        Pad_ResetLightbarGreen: "Reset Green", // 3761
+        Pad_ResetLightbarBlue: "Reset Blue", // 3762
+        Pad_Lighting_BatteryLowColor: "Low Battery", // 2125
+        Pad_Lighting_BatteryHighColor: "Full Battery", // 2126
+        Pad_Lighting_KeyColors_LightColor_Format: "{0}: {1}", // 2232
+        Pad_Lighting_AudioLightbar_LowColor: "Quiet Color", // 2105
+        Pad_Lighting_AudioLightbar_MidColor: "Medium Color", // 2106
+        Pad_Lighting_AudioLightbar_HighColor: "Loud Color", // 2107
+        ResetLabel_LowColor: "Low Color", // 5803
+        ResetLabel_MidColor: "Mid Color", // 5804
+        ResetLabel_HighColor: "High Color", // 5805
+        Pad_ResetAudioLowR: "Reset Low Band Red", // 3763
+        Pad_ResetAudioLowG: "Reset Low Band Green", // 3764
+        Pad_ResetAudioLowB: "Reset Low Band Blue", // 3765
+        Pad_ResetAudioMidR: "Reset Mid Band Red", // 3766
+        Pad_ResetAudioMidG: "Reset Mid Band Green", // 3767
+        Pad_ResetAudioMidB: "Reset Mid Band Blue", // 3768
+        Pad_ResetAudioHighR: "Reset High Band Red", // 3769
+        Pad_ResetAudioHighG: "Reset High Band Green", // 3770
+        Pad_ResetAudioHighB: "Reset High Band Blue", // 3771
+        Pad_Lighting_InputReactive: "Input Reactive", // 2132
+        Pad_Lighting_InputReactive_Off: "Off", // 2133
+        Pad_Lighting_InputReactive_Random: "Random Color per Press", // 2134
+        Pad_Lighting_InputReactive_Cycle: "Cycle Through Palette", // 2135
+        Pad_Lighting_InputReactive_Fixed: "Base Color per Press", // 2136
+        Pad_ResetInputReactive: "Reset Input Reactive", // 2137
+        Pad_Lighting_InputHold: "Pulse Hold", // 2234
+        Pad_ResetLightbarInputHold: "Reset Pulse Hold", // 3754
+        Pad_Lighting_InputDecay: "Pulse Decay", // 2235
+        Pad_ResetLightbarInputDecay: "Reset Pulse Decay", // 3755
+        Pad_Lighting_InputReactive_FixedColor: "Per-Press Flash Color", // 2138
+        Pad_Lighting_GamesWin_Hint: "Games take over whenever they write lighting.", // 2071
         Pad_Lighting_GuideLed: "Guide Button LED", // 4863
         Pad_GuideLed_FoldHint: "The glow of the Guide or Home button", // 4864
         Pad_Lighting_GuideLed_Subtitle: "Brightness of the glowing Guide or Home button. Xbox One and later " +
@@ -154,12 +205,13 @@
     // LightbarModeCard (10741-11916), the card's body for a device with a
     // lightbar or a lit peripheral (PadPage.xaml.cs 1297-1299): its
     // settings, and the lit lightbar beside or under them
-    // (LightbarPreviewPanel, 11909-11915). Ported so far: the Mode, Period
-    // and Brightness rows. The picture, which PadForge builds in code, is
-    // not ported, and a PartBodyPanel whose live view is collapsed gives
-    // the settings its whole width (PartBodyPanel.cs 128-133, 151-155).
-    // Null where it does not show, or where the box has not sent the
-    // members it binds.
+    // (LightbarPreviewPanel, 11909-11915). The settings are ported but for
+    // Screen Color's. The picture, which PadForge builds in code, is not
+    // ported, and a PartBodyPanel whose live view is collapsed gives the
+    // settings its whole width (PartBodyPanel.cs 128-133, 151-155). Null
+    // where it does not show, or where the box has not sent the members the
+    // Mode, Period and Brightness rows bind. A later part whose members the
+    // box has not sent is not drawn.
     var LIGHTBAR = ["LightbarMode", "LightbarPeriodMs", "LightbarRainbowBrightness"];
 
     // The picker's items in its order (10770-10784), each the LightbarMode
@@ -183,6 +235,14 @@
         ["AudioCrossFade", "Pad_Lighting_Mode_AudioCrossFade"]
     ];
 
+    // The modes each part of the card shows for, by the names its
+    // EnumEqualityVisibilityConverter is given.
+    var PERIOD_MODES = ["Breathing", "Rainbow", "ColorCycle", "AudioPulseRainbow", "Strobe"]; // 10800
+    var AUDIO_MODES = ["AudioPulse", "AudioPulseRandom", "AudioPulseRainbow", "AudioThresholds", "AudioGradient",
+        "AudioCrossFade"]; // 11060
+    var BAND_MODES = ["AudioThresholds", "AudioGradient", "AudioCrossFade"]; // 11072, 11484
+    var SINGLE_MODES = ["Static", "Breathing", "AudioPulse", "Strobe"]; // 11118
+
     // EnumEqualityVisibilityConverter (Converter/
     // EnumEqualityVisibilityConverter.cs 23-35): shown while the value's
     // name is one of the names given, in any case, and hidden with no value.
@@ -192,10 +252,513 @@
         return names.some(function (n) { return n.toLowerCase() === name; });
     }
 
+    // -- The color parts --
+
+    // ChannelRedBrush, ChannelGreenBrush and ChannelBlueBrush
+    // (EmberTheme.cs 235-237) by the letters DzLabelTight shows.
+    var CHANNELS = [["R", "red"], ["G", "green"], ["B", "blue"]];
+
+    // An RGB row's parts: DzLabelTight (PadPage.xaml 295-300) in the
+    // channel's color, DzRgbSlider (306-314), whole steps from 0 to 255,
+    // and DzValueEditTight (315-322), WPF-UI's TextBox, which writes the
+    // byte typed when it loses the focus.
+    function rgbParts(src, obj, prop, letter, channel) {
+        return [
+            h("span", "dz-label-tight " + channel, letter),
+            uiSlider(src, obj, prop, { min: 0, max: 255, tick: 1, snap: true, label: letter, cls: "dz-rgb-slider" }),
+            valueEdit(src, obj, prop, { int: true, lo: 0, hi: 255, box: "text-box", cls: "dz-value-edit-tight", label: letter })
+        ];
+    }
+
+    // A color's three RGB rows, each a SettingRow 44 high at the least with
+    // its reset (ResetButtonTight, 325). resets[i] is channel i's command
+    // and tooltip.
+    function rgbRows(src, obj, props, resets) {
+        return CHANNELS.map(function (c, i) {
+            var row = settingRow({ minHeight: 44 });
+            row.add.apply(row, rgbParts(src, obj, props[i], c[0], c[1]));
+            row.add(resetButton(src, obj, resets[i][0], resets[i][1]));
+            return row;
+        });
+    }
+
+    // RgbToBrushConverter (Converter/RgbToBrushConverter.cs): a swatch in
+    // the color the three members make, each read as a byte.
+    function swatchOf(src, obj, props, cls) {
+        var swatch = h("span", cls);
+        function paint() {
+            swatch.style.backgroundColor = "rgb(" + toByte(obj[props[0]]) + ", " + toByte(obj[props[1]]) + ", " +
+                toByte(obj[props[2]]) + ")";
+        }
+        paint();
+        src.watch(obj, props, paint);
+        return swatch;
+    }
+
+    // A color as PadPage's code writes it in a hex box, two capital hex
+    // digits a channel, $"{r:X2}{g:X2}{b:X2}" (PadPage.xaml.cs 4923, 4989
+    // and 5558).
+    function hexText(r, g, b) {
+        return [r, g, b].map(function (v) {
+            var s = toByte(v).toString(16).toUpperCase();
+            return s.length < 2 ? "0" + s : s;
+        }).join("");
+    }
+
+    // A color as LightbarHexBox_Apply and AudioHexBox_Apply read one
+    // (PadPage.xaml.cs 5539-5548, 4964-4973): the text trimmed as
+    // String.Trim trims it, one # taken off its front, and then six
+    // characters, each pair a byte as byte.TryParse reads it with
+    // NumberStyles.HexNumber: one or two hex digits, white space (a space,
+    // or 9 to 13) before or after them, and NULs at the end
+    // (TryParseBinaryIntegerHexNumberStyle, Number.Parsing.cs 516-716,
+    // IsWhite and TrailingZeros, Number.Parsing.Common.cs 302-309). Null
+    // for any other text.
+    var HEX_PAIR = /^[\t\n\v\f\r ]*([0-9A-Fa-f]{1,2})[\t\n\v\f\r ]*\0*$/;
+    function hexColor(text) {
+        var t = UI.netTrim(String(text));
+        if (t.charAt(0) === "#") t = t.slice(1);
+        if (t.length !== 6) return null;
+        var out = [];
+        for (var i = 0; i < 6; i += 2) {
+            var m = HEX_PAIR.exec(t.slice(i, i + 2));
+            if (!m) return null;
+            out.push(parseInt(m[1], 16));
+        }
+        return out;
+    }
+
+    // A hex box that PadPage's code fills and reads (LightbarHexBox,
+    // 11285-11290, and each audio band's, 11519-11523): WPF-UI's TextBox
+    // in tabular figures, its text the color as RRGGBB, set when the
+    // section draws (PadPage.xaml.cs 549 and 780, through
+    // SyncLightbarHexBox, 4985-4990, and SyncOneAudioHex, 4918-4924) and
+    // when one of the color's members changes while the box does not hold
+    // the keyboard (4845-4849, 4873-4890). Enter and leaving the box apply
+    // its text (5523-5532, 4946-4956): a color hexColor reads goes to the
+    // three members, and the box shows the color as RRGGBB whatever the
+    // text was (5555-5558, 4978). sync() sets the text from the
+    // members, as the Sync methods do, and put(text) sets it.
+    function hexBox(src, obj, props, cls) {
+        var input = K.keyboardRing(src, h("input", "text-box " + cls));
+        var put = K.textSelection(src, input);
+        input.type = "text";
+        input.spellcheck = false;
+        input.autocomplete = "off";
+        input.title = SW.Pad_Lighting_HexTooltip;
+        input.setAttribute("aria-label", SW.Pad_Lighting_Hex);
+        function current() { return hexText(obj[props[0]], obj[props[1]], obj[props[2]]); }
+        function sync() { put(current(), false); }
+        function apply() {
+            var c = hexColor(input.value);
+            if (c) props.forEach(function (p, i) { src.set(obj, p, c[i]); });
+            put(c ? hexText(c[0], c[1], c[2]) : current(), false);
+        }
+        sync();
+        src.watch(obj, props, function () { if (global.document.activeElement !== input) sync(); });
+        input.addEventListener("keydown", function (e) { if (e.key === "Enter") apply(); });
+        input.addEventListener("blur", apply);
+        input.sync = sync;
+        input.put = function (text) { put(text, false); };
+        return input;
+    }
+
+    // A plain button holding a glyph and its words, 10 by 4 inside, the
+    // glyph 6 before the words (11040-11054): E710 at 12, Add24 at 16
+    // standing in, and E72C at 12, ArrowClockwise24 at 16 standing in
+    // (web/tools/symbols.py).
+    function glyphButton(words, symbol, cls) {
+        var b = h("button", "ui-button " + cls);
+        b.type = "button";
+        var glyph = el("i", null, null, b);
+        glyph.setAttribute("data-ui", "SymbolIcon");
+        glyph.setAttribute("data-symbol", symbol);
+        glyph.setAttribute("data-size", "16");
+        el("span", null, words, b);
+        return b;
+    }
+
+    // -- The card's parts, in its order --
+
+    // Blend Smoothly (10954-10960), for Color Cycle: its words at the
+    // row's start (EndsLabel), and at its end the switch, its words its
+    // name, and its SettingResetButton.
+    function smoothRow(src, cfg) {
+        if (!sent(cfg, "LightbarColorCycleSmooth")) return null;
+        return settingRow({ ends: true, minHeight: 44 }).add(
+            rowLabel("ends-label", SW.Pad_Lighting_ColorCycleSmooth),
+            switchCheck(src, cfg, "LightbarColorCycleSmooth", SW.Pad_Lighting_ColorCycleSmooth),
+            settingReset(src, cfg, "ResetLightbarColorCycleSmoothCommand", SW.Pad_Lighting_ColorCycleSmooth));
+    }
+
+    // A palette color (10983-11036, 11742-11795): a box on the control fill
+    // inside the control stroke with corners 8, 10 inside and 8 to its
+    // right and under it, holding its remove button at the right
+    // (EmberIconButtonHot, App.xaml 798-800, E738 at 12 in the tertiary
+    // color, Subtract24 standing in) 4 over the picker, the picker 8 over
+    // the hex line, and the three RGB lines, each 4 over the next. The hex
+    // line is the color 36 by 28 with corners 4 inside the control stroke
+    // and the entry's Hex, 6 after it, padded 6 by 2 in tabular figures,
+    // which writes when it loses the focus (LightbarPaletteEntry.Hex,
+    // DeviceSlotConfig.cs 2197-2217).
+    var RGB = ["R", "G", "B"];
+
+    function paletteEntry(src, cfg, entry, removeCommand) {
+        var box = h("div", "lighting-palette-entry");
+        var remove = h("button", "ui-button icon icon-hot lighting-palette-remove");
+        remove.type = "button";
+        remove.title = SW.Pad_Lighting_RemoveColor;
+        remove.setAttribute("aria-label", SW.Pad_Lighting_RemoveColor);
+        var glyph = el("i", "lighting-palette-remove-glyph", null, remove);
+        glyph.setAttribute("data-ui", "SymbolIcon");
+        glyph.setAttribute("data-symbol", "Subtract24");
+        glyph.setAttribute("data-size", "16");
+        box.appendChild(commandButton(src, remove, cfg, removeCommand, entry));
+        box.appendChild(colorPicker(src, entry, RGB));
+        var line = el("div", "lighting-entry-hex-line", null, box);
+        line.appendChild(swatchOf(src, entry, RGB, "lighting-entry-swatch"));
+        line.appendChild(textEdit(src, entry, "Hex", { cls: "lighting-entry-hex", label: SW.Pad_Lighting_Hex, tip: SW.Pad_Lighting_HexTooltip }));
+        CHANNELS.forEach(function (c) {
+            var row = el("div", "lighting-rgb-line", null, box);
+            rgbParts(src, entry, c[0], c[0], c[1]).forEach(function (part) { row.appendChild(part); });
+        });
+        return box;
+    }
+
+    // A palette (10973-11056 for Color Cycle's, 11730-11815 for Input
+    // Reactive's own, DeviceSlotConfig.cs 1345-1359): shown while its
+    // member says so (ShowPaletteForBase and ShowPaletteForOverlay,
+    // 921-938), its title semibold 6 over the colors, the colors side by
+    // side, wrapping, 8 over its buttons, and Add Color and Reset Palette 8
+    // apart, 8 over what follows. The colors are drawn again whole when the
+    // list changes, each with its own Source.
+    var BASE_PALETTE = {
+        list: "LightbarPalette", shown: "ShowPaletteForBase", add: "AddPaletteColorCommand",
+        remove: "RemovePaletteColorCommand", reset: "ResetPaletteCommand"
+    };
+    var OVERLAY_PALETTE = {
+        list: "LightbarInputReactivePalette", shown: "ShowPaletteForOverlay",
+        add: "AddInputReactivePaletteColorCommand", remove: "RemoveInputReactivePaletteColorCommand",
+        reset: "ResetInputReactivePaletteCommand"
+    };
+
+    function palette(src, cfg, o) {
+        if (!sentAll(cfg, [o.list, o.shown])) return null;
+        var col = h("div", "stack-panel lighting-palette");
+        el("div", "lighting-palette-title", SW.Pad_Lighting_PaletteHeader, col);
+        var wrap = el("div", "lighting-palette-wrap", null, col);
+        var inner = null;
+        function draw() {
+            if (inner) inner.close();
+            inner = new Source();
+            wrap.textContent = "";
+            list(cfg[o.list]).forEach(function (entry) {
+                if (entry && typeof entry === "object") wrap.appendChild(paletteEntry(inner, cfg, entry, o.remove));
+            });
+            // The first drawing is upgraded with the section.
+            if (UI && UI.upgrade && wrap.isConnected) UI.upgrade(wrap);
+        }
+        draw();
+        src.watch(cfg, o.list, function () { src.frame(draw); });
+        src.offs.push(function () { if (inner) inner.close(); });
+        var buttons = el("div", "lighting-palette-buttons", null, col);
+        buttons.appendChild(commandButton(src, glyphButton(SW.Pad_Lighting_AddColor, "Add24", "lighting-palette-add"), cfg, o.add));
+        var reset = glyphButton(SW.Pad_Lighting_ResetPalette, "ArrowClockwise24", "lighting-palette-reset");
+        reset.title = SW.Pad_Lighting_ResetPaletteTooltip;
+        buttons.appendChild(commandButton(src, reset, cfg, o.reset));
+        function shown(v) { show(col, v === true); }
+        shown(cfg[o.shown]);
+        src.watch(cfg, o.shown, shown);
+        return col;
+    }
+
+    // A row of a value on a slider (11059-11106, 11702-11721): its label,
+    // the slider growing in the row, the value typed in place, its unit
+    // where it has one, and its reset. o: { label, prop, min, max, tick,
+    // int, digits, unit, command, tip }, digits the decimals of the box's
+    // StringFormat F where it has one.
+    function sliderRow(src, cfg, o) {
+        var row = settingRow({ grow: true, valueWidth: 80, minHeight: 44 }).add(
+            rowLabel("dz-label", o.label),
+            uiSlider(src, cfg, o.prop, { min: o.min, max: o.max, tick: o.tick, snap: true, int: !!o.int, cls: "dz-slider", label: o.label }),
+            valueEdit(src, cfg, o.prop, {
+                int: !!o.int, label: o.label,
+                format: typeof o.digits === "number" ? function (v) { return fixedF(v, o.digits); } : undefined
+            }));
+        if (o.unit) row.add(unit(o.unit));
+        row.add(resetButton(src, cfg, o.command, o.tip));
+        return row;
+    }
+
+    // The audio modes' rows (11059-11106): Sensitivity for every audio
+    // mode, a gain from 1 to 20 in tenths (DeviceSlotConfig.cs 1550-1554),
+    // the two band boundaries for the three band modes, whole percents
+    // from 0 to 100 (1601-1615), and Crossfade Width for Crossfade at
+    // Boundaries, from 0 to 50 in halves (1625-1629). Each is a double.
+    var AUDIO_ROWS = ["AudioLightbarSensitivity", "AudioLowToMidPercent", "AudioMidToHighPercent", "AudioCrossFadePercent"];
+
+    function audioRows(src, cfg) {
+        if (!sentAll(cfg, AUDIO_ROWS)) return null;
+        var sensitivity = sliderRow(src, cfg, {
+            label: SW.Pad_Lighting_AudioLightbar_Sensitivity, prop: "AudioLightbarSensitivity", min: 1, max: 20,
+            tick: 0.1, digits: 1, command: "ResetAudioLightbarSensitivityCommand", tip: SW.Pad_ResetAudioLightbarSensitivity
+        });
+        var bounds = h("div", "stack-panel");
+        bounds.appendChild(sliderRow(src, cfg, {
+            label: SW.Pad_Lighting_AudioLightbar_LowToMid, prop: "AudioLowToMidPercent", min: 0, max: 100, tick: 1,
+            digits: 0, unit: "%", command: "ResetAudioLowToMidPercentCommand", tip: SW.Pad_ResetAudioLowToMidPercent
+        }));
+        bounds.appendChild(sliderRow(src, cfg, {
+            label: SW.Pad_Lighting_AudioLightbar_MidToHigh, prop: "AudioMidToHighPercent", min: 0, max: 100, tick: 1,
+            digits: 0, unit: "%", command: "ResetAudioMidToHighPercentCommand", tip: SW.Pad_ResetAudioMidToHighPercent
+        }));
+        var crossfade = sliderRow(src, cfg, {
+            label: SW.Pad_Lighting_AudioLightbar_CrossFadeWidth, prop: "AudioCrossFadePercent", min: 0, max: 50,
+            tick: 0.5, digits: 1, unit: "%", command: "ResetAudioCrossFadePercentCommand", tip: SW.Pad_ResetAudioCrossFadePercent
+        });
+        return [[sensitivity, AUDIO_MODES], [bounds, BAND_MODES], [crossfade, ["AudioCrossFade"]]];
+    }
+
+    // The swatches (11136-11265): eight ClickBorders 24 square, corners 6,
+    // 6 apart, on the steel raised fill inside the soft steel line, which
+    // turns cold under the pointer, each its color 3 in from its edge at
+    // corners 3, and its tooltip the color's hex. A press of the left
+    // button (ClickMode Press, ClickBorder.cs 82-87), which leaves the
+    // focus where it was, or Enter or Space while it has the focus with no
+    // modifier held (96-105), runs LightbarSwatch_Click (PadPage.xaml.cs
+    // 5568-5586): the color goes to the three members and the hex box
+    // shows it.
+    var SWATCHES = ["0000FF", "FF0000", "00FF00", "FF00FF", "FFBF00", "00FFFF", "FFFFFF", "FF6B2C"];
+
+    function swatchRow(src, cfg, props, hex) {
+        var row = h("div", "lightbar-swatches");
+        SWATCHES.forEach(function (tag) {
+            var b = el("div", "lightbar-swatch", null, row);
+            b.tabIndex = 0;
+            b.setAttribute("role", "button");
+            b.title = "#" + tag;
+            b.setAttribute("aria-label", "#" + tag);
+            var fill = el("span", "lightbar-swatch-fill", null, b);
+            fill.style.backgroundColor = "#" + tag;
+            function click() {
+                var c = hexColor(tag);
+                props.forEach(function (p, i) { src.set(cfg, p, c[i]); });
+                hex.put(tag);
+            }
+            b.addEventListener("mousedown", function (e) {
+                if (e.button !== 0) return;
+                e.preventDefault();
+                click();
+            });
+            b.addEventListener("keydown", function (e) {
+                if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+                if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    click();
+                }
+            });
+        });
+        return row;
+    }
+
+    // The single color (11115-11311), for Static, Breathing, Audio Pulse
+    // and Strobe: in a box as wide as what it holds, on the control fill
+    // inside the control stroke with corners 8, 12 inside and 8 over what
+    // follows. The swatches stand 2 under the picker's 12 and 10 over the
+    // hex line, and the hex line stands 10 over the three RGB rows. The hex
+    // line is a grid of 64, 60 and the rest: the color 48 by 36 with
+    // corners 4 inside the control stroke, the word Hex 8 into its column
+    // in the secondary color, and LightbarHexBox, 100 wide and padded 6 by
+    // 4.
+    var SINGLE = ["LightbarRed", "LightbarGreen", "LightbarBlue"];
+
+    function singleColor(src, cfg) {
+        if (!sentAll(cfg, SINGLE)) return null;
+        var box = h("div", "lighting-color-box lighting-single");
+        box.appendChild(colorPicker(src, cfg, SINGLE));
+        var hex = hexBox(src, cfg, SINGLE, "lightbar-hex");
+        box.appendChild(swatchRow(src, cfg, SINGLE, hex));
+        var line = el("div", "lightbar-hex-line", null, box);
+        line.appendChild(swatchOf(src, cfg, SINGLE, "lightbar-hex-swatch"));
+        el("span", "lightbar-hex-label", SW.Pad_Lighting_Hex, line);
+        line.appendChild(hex);
+        rgbRows(src, cfg, SINGLE, [["ResetLightbarRedCommand", SW.Pad_ResetLightbarRed],
+            ["ResetLightbarGreenCommand", SW.Pad_ResetLightbarGreen],
+            ["ResetLightbarBlueCommand", SW.Pad_ResetLightbarBlue]]).forEach(function (r) { box.appendChild(r); });
+        return box;
+    }
+
+    // A color block of Battery's and the audio bands' (Low Battery's,
+    // 11328-11401, and the four like it): a group named by its title,
+    // holding a box on the control fill inside the control stroke with
+    // corners 8, 12 inside and 8 to its right and under it. Its title
+    // stands semibold 8 over the picker, the picker 8 over the swatch line,
+    // and the swatch line 8 over the three RGB rows. The swatch is 36 by 28
+    // with corners 4 inside the control stroke. o: { title, props, resets,
+    // dock }: dock, where given, stands 6 after the swatch and takes the
+    // rest of the line (11517-11524).
+    function colorBlock(src, cfg, o) {
+        var group = bareGroup(o.title);
+        var box = el("div", "lighting-color-box lighting-block", null, group);
+        el("div", "lighting-block-title", o.title, box);
+        box.appendChild(colorPicker(src, cfg, o.props));
+        var line = el("div", "lighting-block-line", null, box);
+        line.appendChild(swatchOf(src, cfg, o.props, "lighting-block-swatch"));
+        if (o.dock) line.appendChild(o.dock);
+        rgbRows(src, cfg, o.props, o.resets).forEach(function (r) { box.appendChild(r); });
+        return group;
+    }
+
+    // Battery's colors (11322-11477), Low Battery and Full Battery, side by
+    // side while the card has the room and wrapping when it has not, 4
+    // under the row above. Each channel's reset is tipped with the block's
+    // title and the channel's reset, "{0}: {1}" (FormatTextConverter,
+    // Converter/FoldSummaryConverters.cs 141-155).
+    var BATTERY = [["LightbarBatteryLow", "Pad_Lighting_BatteryLowColor"], ["LightbarBatteryHigh", "Pad_Lighting_BatteryHighColor"]];
+    var CHANNEL_RESETS = ["Pad_ResetLightbarRed", "Pad_ResetLightbarGreen", "Pad_ResetLightbarBlue"];
+
+    function batteryColors(src, cfg) {
+        var members = [];
+        BATTERY.forEach(function (b) { RGB.forEach(function (c) { members.push(b[0] + c); }); });
+        if (!sentAll(cfg, members)) return null;
+        var wrap = h("div", "lighting-block-wrap");
+        BATTERY.forEach(function (b) {
+            var title = SW[b[1]];
+            wrap.appendChild(colorBlock(src, cfg, {
+                title: title,
+                props: RGB.map(function (c) { return b[0] + c; }),
+                resets: RGB.map(function (c, i) {
+                    return ["Reset" + b[0] + c + "Command", format(SW.Pad_Lighting_KeyColors_LightColor_Format, [title, SW[CHANNEL_RESETS[i]]])];
+                })
+            }));
+        });
+        return wrap;
+    }
+
+    // The audio bands' colors (11484-11667), Quiet, Medium and Loud, side
+    // by side while the card has the room and wrapping when it has not,
+    // each with its hex box filling the line and, docked at the line's
+    // end, a SettingResetButton named by the band's color. The reset runs
+    // ResetAudioColor_Click (PadPage.SettingResets.cs 117-129), which hands
+    // WriteAudioRgb the Tag, low, mid or high, where WriteAudioRgb writes
+    // only for Low, Mid or High (PadPage.xaml.cs 4935-4944), so it writes
+    // no color, and then SyncAudioHexBoxes (4911-4916) sets each band's
+    // box from its color. The page does the same.
+    var BANDS = [["Low", "Pad_Lighting_AudioLightbar_LowColor", "ResetLabel_LowColor"],
+        ["Mid", "Pad_Lighting_AudioLightbar_MidColor", "ResetLabel_MidColor"],
+        ["High", "Pad_Lighting_AudioLightbar_HighColor", "ResetLabel_HighColor"]];
+
+    function bandColors(src, cfg) {
+        var props = BANDS.map(function (b) { return RGB.map(function (c) { return "Audio" + b[0] + c; }); });
+        if (!props.every(function (p) { return sentAll(cfg, p); })) return null;
+        var wrap = h("div", "lighting-block-wrap");
+        var boxes = props.map(function (p) { return hexBox(src, cfg, p, "band-hex"); });
+        BANDS.forEach(function (b, i) {
+            var dock = h("span", "band-hex-dock");
+            dock.appendChild(boxes[i]);
+            var reset = h("button", "ui-button quiet-reset");
+            reset.type = "button";
+            reset.setAttribute("data-ui", "SettingResetButton");
+            reset.setAttribute("data-setting-label", SW[b[2]]);
+            reset.addEventListener("click", function () { boxes.forEach(function (x) { x.sync(); }); });
+            dock.appendChild(reset);
+            wrap.appendChild(colorBlock(src, cfg, {
+                title: SW[b[1]], props: props[i], dock: dock,
+                resets: RGB.map(function (c) { return ["ResetAudio" + b[0] + c + "Command", SW["Pad_ResetAudio" + b[0] + c]]; })
+            }));
+        });
+        return wrap;
+    }
+
+    // Input Reactive (11681-11692): the overlay's picker, shown always, by
+    // the enum's names in its order, Off, Random, Cycle and Fixed
+    // (DeviceSlotConfig.cs 2347-2362), as SelectedIndex binds it through
+    // EnumIndexConverter (Converter/EnumIndexConverter.cs 17-32). It takes
+    // the row's room up to 444 and stands at its left as wide as its words,
+    // 120 at the least.
+    function reactiveRow(src, cfg) {
+        if (!sent(cfg, "InputReactiveMode")) return null;
+        var picker = comboBox(src, cfg, "InputReactiveMode", [
+            { text: SW.Pad_Lighting_InputReactive_Off, value: "Off" },
+            { text: SW.Pad_Lighting_InputReactive_Random, value: "Random" },
+            { text: SW.Pad_Lighting_InputReactive_Cycle, value: "Cycle" },
+            { text: SW.Pad_Lighting_InputReactive_Fixed, value: "Fixed" }
+        ], { minWidth: 120, label: SW.Pad_Lighting_InputReactive });
+        picker.style.maxWidth = "444px";
+        return settingRow({ grow: true, valueWidth: 80, minHeight: 44 }).add(
+            rowLabel("dz-label", SW.Pad_Lighting_InputReactive),
+            fillsSlot(picker, 444),
+            resetButton(src, cfg, "ResetInputReactiveModeCommand", SW.Pad_ResetInputReactive));
+    }
+
+    // Pulse Hold and Pulse Decay (11701-11722), while the overlay is on
+    // (IsInputReactiveActive, DeviceSlotConfig.cs 915): whole ms from 0 to
+    // 5000 in steps of 50 (1503-1519).
+    function pulseRows(src, cfg) {
+        if (!sentAll(cfg, ["IsInputReactiveActive", "LightbarInputHoldMs", "LightbarInputDecayMs"])) return null;
+        var rows = h("div", "stack-panel");
+        rows.appendChild(sliderRow(src, cfg, {
+            label: SW.Pad_Lighting_InputHold, prop: "LightbarInputHoldMs", min: 0, max: 5000, tick: 50, int: true,
+            unit: SW.Common_Ms, command: "ResetLightbarInputHoldCommand", tip: SW.Pad_ResetLightbarInputHold
+        }));
+        rows.appendChild(sliderRow(src, cfg, {
+            label: SW.Pad_Lighting_InputDecay, prop: "LightbarInputDecayMs", min: 0, max: 5000, tick: 50, int: true,
+            unit: SW.Common_Ms, command: "ResetLightbarInputDecayCommand", tip: SW.Pad_ResetLightbarInputDecay
+        }));
+        function shown(v) { show(rows, v === true); }
+        shown(cfg.IsInputReactiveActive);
+        src.watch(cfg, "IsInputReactiveActive", shown);
+        return rows;
+    }
+
+    // Per-Press Flash Color (11821-11878), while the overlay is Fixed
+    // (IsInputReactiveFixed, DeviceSlotConfig.cs 950-951): a group named by
+    // its title, holding a box as wide as what it holds on the control
+    // fill inside the control stroke with corners 8, 12 inside and 8 over
+    // what follows. Its title stands semibold 8 over the picker, and the
+    // picker 12 over the three RGB rows, whose resets are tipped as
+    // Battery's are.
+    var FLASH = ["InputReactiveR", "InputReactiveG", "InputReactiveB"];
+
+    function flashColor(src, cfg) {
+        if (!sentAll(cfg, FLASH.concat(["IsInputReactiveFixed"]))) return null;
+        var title = SW.Pad_Lighting_InputReactive_FixedColor;
+        var group = bareGroup(title);
+        var box = el("div", "lighting-color-box lighting-flash", null, group);
+        el("div", "lighting-block-title", title, box);
+        box.appendChild(colorPicker(src, cfg, FLASH));
+        rgbRows(src, cfg, FLASH, RGB.map(function (c, i) {
+            return ["ResetInputReactive" + c + "Command", format(SW.Pad_Lighting_KeyColors_LightColor_Format, [title, SW[CHANNEL_RESETS[i]]])];
+        })).forEach(function (r) { box.appendChild(r); });
+        function shown(v) { show(group, v === true); }
+        shown(cfg.IsInputReactiveFixed);
+        src.watch(cfg, "IsInputReactiveFixed", shown);
+        return group;
+    }
+
+    // LightbarGamesLine (11888-11905): 13 in the tertiary color, wrapping,
+    // 4 over and under and 8 short of the right, shown while the mode is
+    // Player Number and the overlay is off.
+    function gamesLine(src, cfg) {
+        if (!sent(cfg, "IsInputReactiveActive")) return null;
+        var line = h("div", "lightbar-games-line", SW.Pad_Lighting_GamesWin_Hint);
+        function shown() { show(line, cfg.LightbarMode === "PlayerNumber" && cfg.IsInputReactiveActive === false); }
+        shown();
+        src.watch(cfg, ["LightbarMode", "IsInputReactiveActive"], shown);
+        return line;
+    }
+
     function lightbarModeBody(src, cfg, fact) {
         if (!(fact("hasLightbar") || fact("hasPeripheralLighting")) || !sentAll(cfg, LIGHTBAR)) return null;
         var body = h("div", "part-body-panel");
         var settings = el("div", "stack-panel", null, body);
+        // The parts that show for some modes, each with its modes.
+        var byMode = [];
+        function add(part, modes) {
+            if (!part) return;
+            settings.appendChild(part);
+            if (modes) byMode.push([part, modes]);
+        }
 
         // The mode (10744-10787): the row's room up to 444, standing at its
         // left as wide as its words, 120 at the least.
@@ -203,7 +766,7 @@
             return { text: SW[m[1]], value: m[0] };
         }), { minWidth: 120, label: SW.Pad_Lighting_Mode });
         picker.style.maxWidth = "444px";
-        settings.appendChild(settingRow({ grow: true, valueWidth: 80, minHeight: 44 }).add(
+        add(settingRow({ grow: true, valueWidth: 80, minHeight: 44 }).add(
             rowLabel("dz-label", SW.Pad_Lighting_Mode),
             fillsSlot(picker, 444),
             resetButton(src, cfg, "ResetLightbarModeCommand", SW.Pad_ResetLightbarMode)));
@@ -211,33 +774,31 @@
         // The period (10799-10809), for the modes that run on a clock: from
         // 250 to 10000 ms in steps of 250, which the setter also holds it to
         // (DeviceSlotConfig.cs 985-989).
-        var period = settingRow({ grow: true, valueWidth: 80, minHeight: 44 }).add(
-            rowLabel("dz-label", SW.Pad_Lighting_Period),
-            uiSlider(src, cfg, "LightbarPeriodMs", {
-                min: 250, max: 10000, tick: 250, snap: true, int: true, cls: "dz-slider", label: SW.Pad_Lighting_Period
-            }),
-            valueEdit(src, cfg, "LightbarPeriodMs", { int: true, label: SW.Pad_Lighting_Period }),
-            unit(SW.Common_Ms),
-            resetButton(src, cfg, "ResetLightbarPeriodCommand", SW.Pad_ResetLightbarPeriod));
-        settings.appendChild(period);
+        add(sliderRow(src, cfg, {
+            label: SW.Pad_Lighting_Period, prop: "LightbarPeriodMs", min: 250, max: 10000, tick: 250, int: true,
+            unit: SW.Common_Ms, command: "ResetLightbarPeriodCommand", tip: SW.Pad_ResetLightbarPeriod
+        }), PERIOD_MODES);
 
         // The brightness (10813-10823), for Rainbow alone: a whole percent
         // from 0 to 100 (DeviceSlotConfig.cs 1137-1141).
-        var brightness = settingRow({ grow: true, valueWidth: 80, minHeight: 44 }).add(
-            rowLabel("dz-label", SW.Pad_Lighting_RainbowBrightness),
-            uiSlider(src, cfg, "LightbarRainbowBrightness", {
-                min: 0, max: 100, tick: 1, snap: true, int: true, cls: "dz-slider",
-                label: SW.Pad_Lighting_RainbowBrightness
-            }),
-            valueEdit(src, cfg, "LightbarRainbowBrightness", { int: true, label: SW.Pad_Lighting_RainbowBrightness }),
-            unit("%"),
-            resetButton(src, cfg, "ResetLightbarRainbowBrightnessCommand", SW.Pad_ResetLightbarRainbowBrightness));
-        settings.appendChild(brightness);
+        add(sliderRow(src, cfg, {
+            label: SW.Pad_Lighting_RainbowBrightness, prop: "LightbarRainbowBrightness", min: 0, max: 100, tick: 1,
+            int: true, unit: "%", command: "ResetLightbarRainbowBrightnessCommand", tip: SW.Pad_ResetLightbarRainbowBrightness
+        }), ["Rainbow"]);
 
-        function shown(v) {
-            show(period, modeIs(v, ["Breathing", "Rainbow", "ColorCycle", "AudioPulseRainbow", "Strobe"]));
-            show(brightness, modeIs(v, ["Rainbow"]));
-        }
+        add(smoothRow(src, cfg), ["ColorCycle"]);
+        add(palette(src, cfg, BASE_PALETTE));
+        (audioRows(src, cfg) || []).forEach(function (r) { add(r[0], r[1]); });
+        add(singleColor(src, cfg), SINGLE_MODES);
+        add(batteryColors(src, cfg), ["Battery"]);
+        add(bandColors(src, cfg), BAND_MODES);
+        add(reactiveRow(src, cfg));
+        add(pulseRows(src, cfg));
+        add(palette(src, cfg, OVERLAY_PALETTE));
+        add(flashColor(src, cfg));
+        add(gamesLine(src, cfg));
+
+        function shown(v) { byMode.forEach(function (m) { show(m[0], modeIs(v, m[1])); }); }
         shown(cfg.LightbarMode);
         src.watch(cfg, "LightbarMode", shown);
         return body;

@@ -2933,5 +2933,8 @@
     };
 
     UI.kinds = kinds;
+    // String.Trim, for a page that reads typed text as PadForge's code
+    // does (pages/pad-lights.js, the hex boxes).
+    UI.netTrim = netTrim;
     global.BoxUI = UI;
 })(window);

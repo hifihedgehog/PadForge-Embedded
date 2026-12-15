@@ -33,3 +33,162 @@
     color: var(--EmberTextBrush);
     overflow-wrap: break-word;
 }
+
+/* The Lighting card's color parts (10954-11905). */
+
+/* DzLabelTight, DzRgbSlider and DzValueEditTight (PadPage.xaml 295-322):
+   the channel's letter 14 wide in semibold, in the channel's color
+   (EmberTheme.cs 235-237), the slider 148 wide and 6 after it, and the
+   box 48 wide and 6 after the slider, padded 2 by 1, its digits at the
+   right. A slider with a width of its own never grows in a row
+   (SettingRow.cs 181-182, 215-224). */
+.lights-section .dz-label-tight { flex: none; width: 14px; font-weight: 600; }
+.lights-section .dz-label-tight.red { color: var(--ChannelRedBrush, #EF5350); }
+.lights-section .dz-label-tight.green { color: var(--ChannelGreenBrush, #66BB6A); }
+.lights-section .dz-label-tight.blue { color: var(--ChannelBlueBrush, #42A5F5); }
+.lights-section .ui-slider.dz-rgb-slider,
+.lights-section .setting-row > .ui-slider.dz-rgb-slider { flex: none; width: 148px; margin-left: 6px; }
+.lights-section .text-box.dz-value-edit-tight { width: 48px; margin-left: 6px; padding: 1px 4px; text-align: right; }
+
+/* A color's box (11115-11117, 11330-11331, 11823-11825): the control
+   fill inside the control stroke, corners 8, 12 inside. The single color
+   and the flash color stand at the left as wide as what they hold, 8 over
+   what follows. Battery's and the bands' stand side by side, 8 to the
+   right of and over the next. */
+.lights-section .lighting-color-box {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    padding: 12px;
+    border: var(--Hairline) solid var(--ControlStrokeColorDefaultBrush);
+    border-radius: 8px;
+    background: var(--ControlFillColorDefaultBrush);
+}
+.lights-section .lighting-single,
+.lights-section .lighting-flash { width: fit-content; max-width: 100%; margin-bottom: 8px; }
+.lights-section .lighting-block { margin: 0 8px 8px 0; }
+
+/* Battery's and the bands' WrapPanel (11325, 11487): 4 under the row
+   above, each block given the line's height. */
+.lights-section .lighting-block-wrap { display: flex; flex-wrap: wrap; margin-top: 4px; }
+
+/* A block's title (11333-11334): semibold, 8 over the picker. */
+.lights-section .lighting-block-title { margin-bottom: 8px; font-weight: 600; }
+
+/* ColorPickerControl at the left: 12 over the swatches in the single
+   color (11120) and over the RGB rows in the flash color (11829), 8 over
+   the swatch line in a block (11335) and over the hex line in a palette
+   color (10995). */
+.lights-section .lighting-color-box > .ui-color-picker,
+.lights-section .lighting-palette-entry > .ui-color-picker { flex: none; align-self: flex-start; margin-bottom: 8px; }
+.lights-section .lighting-single > .ui-color-picker,
+.lights-section .lighting-flash > .ui-color-picker { margin-bottom: 12px; }
+
+/* The swatches (11136-11265): 2 under the picker's 12 and 10 over the hex
+   line, each 24 square with corners 6 on the raised steel inside the soft
+   steel line, which turns cold under the pointer, 6 before the next, and
+   the hand pointer. Its color stands 3 in from its edge, corners 3. The
+   keyboard's focus takes the theme's ring (shell/shell.css). */
+.lights-section .lightbar-swatches { display: flex; margin: 2px 0 10px; }
+.lights-section .lightbar-swatch {
+    flex: none;
+    display: flex;
+    box-sizing: border-box;
+    width: 24px;
+    height: 24px;
+    margin-right: 6px;
+    border: var(--Hairline) solid var(--SteelLineSoftBrush);
+    border-radius: 6px;
+    background: var(--SteelRaisedBrush);
+    cursor: pointer;
+}
+.lights-section .lightbar-swatch:hover { border-color: var(--ColdBrush); }
+.lights-section .lightbar-swatch-fill { flex: 1 1 auto; margin: 3px; border-radius: 3px; pointer-events: none; }
+
+/* The single color's hex line (11266-11290): columns of 64, 60 and the
+   rest, 10 over the RGB rows. The swatch is 48 by 36 inside the control
+   stroke, corners 4. The word Hex stands 8 into its column in the
+   secondary color. LightbarHexBox is 100 wide at the column's left,
+   padded 6 by 4, in tabular figures. */
+.lights-section .lightbar-hex-line { display: grid; grid-template-columns: 64px 60px minmax(0, 1fr); align-items: center; margin-bottom: 10px; }
+.lights-section .lightbar-hex-swatch {
+    display: block;
+    box-sizing: border-box;
+    width: 48px;
+    height: 36px;
+    border: var(--Hairline) solid var(--ControlStrokeColorDefaultBrush);
+    border-radius: 4px;
+}
+.lights-section .lightbar-hex-label { margin-left: 8px; color: var(--TextFillColorSecondaryBrush); }
+.lights-section .text-box.lightbar-hex { justify-self: start; width: 100px; padding: 4px 8px; font-variant-numeric: tabular-nums; }
+
+/* A block's swatch line (11340-11355, 11502-11525) and a palette color's
+   hex line (10999-11017), 8 over what follows: the color 36 by 28 inside
+   the control stroke, corners 4, and in a band's line and a palette
+   color's, 6 after it, the hex box padded 6 by 2 in tabular figures,
+   taking the rest of the line. A band's box has its reset docked at the
+   line's end. */
+.lights-section .lighting-block-line,
+.lights-section .lighting-entry-hex-line { display: flex; align-items: center; margin-bottom: 8px; }
+.lights-section .lighting-block-swatch,
+.lights-section .lighting-entry-swatch {
+    flex: none;
+    display: block;
+    box-sizing: border-box;
+    width: 36px;
+    height: 28px;
+    border: var(--Hairline) solid var(--ControlStrokeColorDefaultBrush);
+    border-radius: 4px;
+}
+.lights-section .band-hex-dock { flex: 1 1 0; display: flex; align-items: center; min-width: 0; margin-left: 6px; }
+.lights-section .text-box.band-hex,
+.lights-section .text-box.lighting-entry-hex { flex: 1 1 0; width: 0; min-width: 0; padding: 2px 8px; font-variant-numeric: tabular-nums; }
+.lights-section .text-box.lighting-entry-hex { margin-left: 6px; }
+
+/* A palette (10973-11056, 11730-11815): its title semibold 6 over the
+   colors, the colors wrapping 8 over the buttons, each 10 inside the
+   control stroke on the control fill with corners 8, 8 to the right of
+   and over the next. */
+.lights-section .lighting-palette-title { margin-bottom: 6px; font-weight: 600; }
+.lights-section .lighting-palette-wrap { display: flex; flex-wrap: wrap; margin-bottom: 8px; }
+.lights-section .lighting-palette-entry {
+    display: flex;
+    flex-direction: column;
+    box-sizing: border-box;
+    margin: 0 8px 8px 0;
+    padding: 10px;
+    border: var(--Hairline) solid var(--ControlStrokeColorDefaultBrush);
+    border-radius: 8px;
+    background: var(--ControlFillColorDefaultBrush);
+}
+
+/* A color's remove button (10987-10994): EmberIconButtonHot (App.xaml
+   798-800), the icon button with an ember line under the pointer, at the
+   color's right and 4 over its picker, the glyph in the tertiary color. */
+.lights-section .ui-button.icon.icon-hot:hover:not(:disabled) { border-color: var(--EmberBrush); }
+.lights-section .ui-button.lighting-palette-remove { align-self: flex-end; margin-bottom: 4px; }
+.lights-section .lighting-palette-remove-glyph { color: var(--TextFillColorTertiaryBrush); }
+
+/* A palette color's RGB lines (11019-11033): a horizontal StackPanel
+   each, 4 apart. */
+.lights-section .lighting-rgb-line { display: flex; align-items: center; margin-bottom: 4px; }
+.lights-section .lighting-rgb-line:last-child { margin-bottom: 0; }
+
+/* Add Color and Reset Palette (11039-11054): plain buttons padded 10 by
+   4, 8 apart, 8 over what follows, each glyph's ink 6 before its words.
+   Add24 and ArrowClockwise24 at 16 have the ink of E710 and E72C at 12
+   with 2 to spare at each side. */
+.lights-section .lighting-palette-buttons { display: flex; align-items: center; margin-bottom: 8px; }
+.lights-section .ui-button.lighting-palette-add,
+.lights-section .ui-button.lighting-palette-reset { flex: none; padding: 4px 10px; }
+.lights-section .ui-button.lighting-palette-reset { margin-left: 8px; }
+.lights-section .lighting-palette-buttons .ui-button > .ui-symbol { margin: 0 4px 0 -2px; }
+
+/* LightbarGamesLine (11888-11890): 13 in the tertiary color, wrapping, 4
+   over and under and 8 short of the right. */
+.lights-section .lightbar-games-line {
+    margin: 4px 8px 4px 0;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+    overflow-wrap: break-word;
+}
