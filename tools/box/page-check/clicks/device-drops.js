@@ -80,7 +80,7 @@
         if (S.navItems().length) throw new Error("the box lists " + S.navItems().length + " controllers at the start: run this where it lists none");
         if (S.takesDeviceDrops !== true) throw new Error("the shell takes no device drop: the box offers no OnSidebarCardDrop");
         var vm = M.root().Devices;
-        var device = list(vm.Devices).filter(function (r) { return r && r.IsOnline === true && r.IsHidden !== true; })[0];
+        var device = list(vm.Devices).filter(function (r) { return r && r.IsOnline === true && r.IsHiddenFromList !== true; })[0];
         if (!device) throw new Error("no connected device to drag");
         for (var t = 0; t < 2; t++) {
             B.step("making controller " + (t + 1));
@@ -181,7 +181,7 @@
         // Two picked rows onto the second pill: a click picks the device,
         // a Ctrl click adds another row, and a drag of the first carries
         // both, the dragged one first (xaml.cs 1212-1219).
-        var other = list(vm.Devices).filter(function (r) { return r && r !== device && r.IsHidden !== true && rowElOf(r) && box(rowElOf(r)).height > 0; })[0];
+        var other = list(vm.Devices).filter(function (r) { return r && r !== device && r.IsHiddenFromList !== true && rowElOf(r) && box(rowElOf(r)).height > 0; })[0];
         if (!other) {
             out.skipped.push("two picked rows: the list shows no second device");
         } else {

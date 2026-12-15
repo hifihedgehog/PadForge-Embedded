@@ -337,6 +337,22 @@
         return seen;
     }
 
+    // The page as the focused window, through cdp.py's cdpFocus binding,
+    // or not. A headless page is never the focused window, so focus() and
+    // blur() move the focus with no focus or blur event, and leave raises
+    // the blur by hand. With the page focused, the browser raises them as
+    // a person's browser does: a script that checks what a blur does
+    // within a page's own handlers, which a script cannot reach, turns it
+    // on, and waits here until document.hasFocus() says so. Turned off,
+    // the page went on reporting the focus (seen on a board's page),
+    // so nothing is waited for then.
+    async function focusPage(on) {
+        if (typeof global.cdpFocus !== "function") throw new Error("cdp.py's focus binding is not on the page");
+        global.cdpFocus(JSON.stringify({ enabled: !!on }));
+        if (on) await waitFor(function () { return document.hasFocus(); }, 3000, "the page to take the focus");
+        else await sleep(100);
+    }
+
     // The words a shared ComboBox's box shows.
     function comboShows(select) {
         var t = select && select.boxCombo && select.boxCombo.box.querySelector(".ui-combo-text");
@@ -453,7 +469,7 @@
     global.BoxClick = {
         sleep: sleep, deadline: deadline, step: step, waitFor: waitFor, reachable: reachable, click: click,
         leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, press: press, drag: drag, mouse: mouse, mouseDrag: mouseDrag,
-        dragHold: dragHold, dragEvent: dragEvent, comboPick: comboPick,
+        dragHold: dragHold, dragEvent: dragEvent, focusPage: focusPage, comboPick: comboPick,
         editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, fresh: fresh, listen: listen, tap: tap, asks: asks, result: result
     };
 })(window);

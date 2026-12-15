@@ -17,8 +17,10 @@ A step is one of:
                             Alt+ and Meta+)
 
 A script can also move and press the mouse as a mouse does, through the
-page's cdpMouse binding (mouse below), and carry a drag the page starts
-to a drop, through the cdpDrag binding (dragcall below).
+page's cdpMouse binding (mouse below), carry a drag the page starts to a
+drop, through the cdpDrag binding (dragcall below), and have the page
+act as the focused window, through the cdpFocus binding (focuscall
+below).
 
 An eval that returns a promise is waited for, 30 s at most unless
 --eval-timeout gives longer. WebGL draws with SwiftShader, in software,
@@ -150,6 +152,8 @@ def main():
                     mouse(msg["params"].get("payload", ""))
                 elif m == "Runtime.bindingCalled" and msg["params"].get("name") == "cdpDrag":
                     dragcall(msg["params"].get("payload", ""))
+                elif m == "Runtime.bindingCalled" and msg["params"].get("name") == "cdpFocus":
+                    focuscall(msg["params"].get("payload", ""))
                 elif m == "Input.dragIntercepted":
                     held["data"] = msg["params"].get("data")
                 elif "error" in msg and msg.get("id") != until_id:
@@ -214,10 +218,26 @@ def main():
             if kind in ("drop", "dragCancel"):
                 held["data"] = None
 
+        # A headless browser's page is never the focused window, so focus()
+        # and blur() move the focus with no focus or blur event. The page
+        # calls cdpFocus with {"enabled": true} to have the browser act as
+        # if the page were the focused, active window, which raises those
+        # events as a person's browser does, and with false to stop
+        # (Emulation.setFocusEmulationEnabled). The reply is not waited for,
+        # as for the mouse.
+        def focuscall(payload):
+            try:
+                ev = json.loads(payload)
+            except ValueError:
+                print("cdpFocus: not JSON")
+                return
+            send("Emulation.setFocusEmulationEnabled", {"enabled": bool(ev.get("enabled", True))})
+
         for method in ("Runtime.enable", "Log.enable", "Page.enable"):
             pump(send(method))
         pump(send("Runtime.addBinding", {"name": "cdpMouse"}))
         pump(send("Runtime.addBinding", {"name": "cdpDrag"}))
+        pump(send("Runtime.addBinding", {"name": "cdpFocus"}))
         pump(send("Emulation.setDeviceMetricsOverride",
                   {"width": 1600, "height": 1000, "deviceScaleFactor": 1, "mobile": False}))
         for step in steps:

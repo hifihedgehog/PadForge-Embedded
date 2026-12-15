@@ -37,7 +37,7 @@
         B.deadline(100000);
         location.hash = "#/devices";
         var vm = await B.waitFor(function () { var r = M.root(); return r && r.Devices; }, 20000, "Root.Devices");
-        var pick = list(vm.Devices).filter(function (r) { return r && r.IsOnline === true && r.IsHidden !== true; })[0];
+        var pick = list(vm.Devices).filter(function (r) { return r && r.IsOnline === true && r.IsHiddenFromList !== true; })[0];
         if (!pick) throw new Error("no connected device to pick");
         if (vm.SelectedDevice !== pick) M.invoke(vm, "SetPicked", [pick]);
         await B.waitFor(function () { return vm.SelectedDevice === pick; }, 8000, "the pick");
