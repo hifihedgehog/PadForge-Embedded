@@ -3235,21 +3235,25 @@
     // (2521-2524).
     //
     // Of the card's parts the page draws Mouse DPI (2633-2647). The others
-    // are off the page, each for its reason:
-    // - Hide from Games, the tablet's line and the driver switches
-    //   (2535-2567, 2600-2621) work through HidHide and Windows' drivers.
-    //   They are Windows only and left out.
-    // - Consume Mapped Inputs (2568-2590) waits on a grab of the device on
-    //   Linux, and the touchpad's line (2624-2626) on the touchpad's
-    //   switch.
-    // - The idle countdown and Quick Charge (2657-2698) turn a pad off
-    //   through Windows' Bluetooth API (BluetoothLinkHelper.cs 707-756),
-    //   which the box does not have yet.
+    // are off the page, each for its reason, as this list
+    // names them:
+    // - Hide from Games and the tablet's line (2535-2567) work through
+    //   HidHide (Hide from Games (HidHide)), Consume Mapped Inputs
+    //   (2568-2590) through Windows' low-level input hooks (Consume Mapped
+    //   Inputs (Hooks)), and the driver switches and the touchpad's line
+    //   (2600-2626) take a device from Windows (Use Only in PadForge).
+    //   Each is Windows only and left out, with nothing in its place.
+    // - The idle countdown and Quick Charge (2657-2698) drop a pad's
+    //   Bluetooth link through Windows' Bluetooth API
+    //   (BluetoothLinkHelper.cs 707-756), which the box has no counterpart
+    //   for yet.
     // - Native Arrows (2701-2712) is written through MainWindow's Bliss-Box
     //   handler (MainWindow.BlissBox.cs 159-166), which the box does not
     //   carry yet.
-    // - Gun Calibrate (2721-2736) shows its targets on the screen the game
-    //   is on, and is left out.
+    // - Gun Calibrate and its line (2721-2736) are left out under the
+    //   rule for what needs the PC's screen: Light gun aim range and
+    //   calibration draws its four targets on the screen the gun aims at,
+    //   the PC's.
     // - The device tools (2751-2826) come with their dialogs.
     // So the card shows while ShowSettingsCard holds and a part it draws
     // shows.
