@@ -172,8 +172,13 @@
             var row = versionOf(W.Runtime).parentNode;
             var gap = row.getBoundingClientRect().right - versionOf(W.Runtime).getBoundingClientRect().right;
             if (Math.abs(gap - 44) > 1) throw new Error(".NET Runtime's version stands " + gap.toFixed(1) + " from its row's end, not 44");
+            // Each version row is 30 with 2 over and under, kept whole in
+            // the item's StackPanel (SettingsPage.xaml 21-23 and 1896-1915).
+            var tops = [W.AppVersion, W.Runtime, W.Sdl].map(function (l) { return versionOf(l).parentNode.getBoundingClientRect().top; });
+            if (Math.abs(tops[1] - tops[0] - 34) > 1 || Math.abs(tops[2] - tops[1] - 34) > 1)
+                throw new Error("the version rows stand " + (tops[1] - tops[0]).toFixed(1) + " and " + (tops[2] - tops[1]).toFixed(1) + " apart, not 34");
             out.notes.push("the Data group shows: the buttons' line is " + Math.round(lr.width) + " wide and 44 tall with Reset to Defaults at its end, "
-                + "and each version stands 44 from its row's end");
+                + "each version stands 44 from its row's end, and the version rows stand 34 apart");
 
             B.step("the search");
             await B.typeLive(search(), "runtime", "the search box", 40);

@@ -183,6 +183,17 @@
 #page-settings .st-item.st-rule {
     box-shadow: inset 0 var(--Hairline) 0 0 var(--SteelLineSoftBrush);
 }
+/* SettingItem is a StackPanel (Controls/SettingItem.cs 21): its parts one
+   under the next, each margin kept whole, as the kit's StackPanel is
+   (pad-kit.css 138-139). A block box joins the 2 under one row and the 2
+   over the next into one 2, which stood the Diagnostics card's version
+   rows 32 apart where PadForge's stand 34 (1896-1915). An item the search
+   leaves out keeps the hidden attribute's display. */
+#page-settings .st-item:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
 /* SettingRow (16-23): 20 in from the card's edge and 10 from its end, 2
    over and under. The groups' host sets Ends with no reach (313), so the
    row is the item's width and its parts stand at its end
