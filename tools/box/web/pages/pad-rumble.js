@@ -1425,8 +1425,8 @@
         return card;
     }
 
-    // SteeringTorqueChart (Controls/SteeringCharts.cs 120-301) on the
-    // charts' base (12-111): the torque at the rim against the wheel's
+    // SteeringTorqueChart (Controls/SteeringCharts.cs 121-325) on the
+    // charts' base (13-111): the torque at the rim against the wheel's
     // angle. The plot is the chart less 30 at the left for the torque's
     // numbers and 18 under it for the angle's, in the plot's fill with its
     // edge. The grid marks the angle's steps and the torque's, the axes
@@ -1435,12 +1435,12 @@
     // enough to draw, the same car at 25 mph as a line, the car at the speed
     // in use as an ember band the friction tall, and the live mark where the
     // wheel stands, then the limit's label. Left stays left whatever the
-    // reading order (37-39). The curves are the box's samples
+    // reading order (41-43). The curves are the box's samples
     // (model/CenteringChart.cs), angle i at -span + span * i / samples.
     var CHART_HEIGHT = 132, FOOT_ROOM = 18, SIDE_ROOM = 30, WIDEST_SPAN = 90;
     var chartClips = 0;
 
-    // NiceStep (80-87).
+    // NiceStep (82-89).
     function niceStep(most) {
         if (!(most > 0)) return 1;
         var power = Math.pow(10, Math.floor(Math.log10(most / 2)));
@@ -1449,14 +1449,14 @@
         return 10 * power;
     }
 
-    // AngleStep (308-314).
+    // AngleStep (316-322).
     function angleStep(span) {
         var third = span / 3, steps = [30, 20, 15, 10, 5, 2, 1];
         for (var i = 0; i < steps.length; i++) if (steps[i] <= third + 0.01) return steps[i];
         return 1;
     }
 
-    // Reach (168-175): a tenth past the band's top, or past the wheel's
+    // Reach (174-180): a tenth past the band's top, or past the wheel's
     // limit where it is no more than twice the top.
     function chartReach(lines) {
         var top = Math.min(lines.PeakTorque + lines.Friction, lines.WheelTorque);
@@ -1465,10 +1465,10 @@
         return { reach: reach > 0.01 ? reach : 1, limitShown: limitShown };
     }
 
-    // Number (91-92): with a real minus sign.
+    // Number (92-93): with a real minus sign.
     function chartNumber(v, digits) { return (v < 0 ? "\u2212" : "") + fixedF(Math.abs(v), digits); }
 
-    // Crisp (75): a one pixel line on a whole pixel, Math.Round's even
+    // Crisp (77): a one pixel line on a whole pixel, Math.Round's even
     // rounding.
     function crisp(v) { return roundEven(v) + 0.5; }
 
@@ -1489,7 +1489,7 @@
             root.setAttribute("aria-label", words(pad.CenteringChartName));
             var w = width, hgt = CHART_HEIGHT;
             if (w <= SIDE_ROOM + 2 || hgt <= FOOT_ROOM + 2) return;
-            // The plot (61-62).
+            // The plot (73).
             var left = SIDE_ROOM, top = 0, pw = Math.max(1, w - SIDE_ROOM - 1), ph = Math.max(1, hgt - FOOT_ROOM);
             var right = left + pw, bottom = top + ph;
             svg("rect", { x: crisp(left) - 0.5, y: 0.5, width: pw, height: ph - 1, "class": "sc-field" }, root);
@@ -1498,7 +1498,7 @@
             var at = lines ? chartReach(lines) : { reach: 1, limitShown: false }, reach = at.reach;
             function X(degrees) { return left + (degrees + span) / (2 * span) * pw; }
             function Y(torque) { return top + (0.5 - torque / (2 * reach)) * ph; }
-            // The grid (196-219).
+            // The grid (197-220).
             var step = angleStep(span), d, s, t;
             for (d = step; d < span - 0.01; d += step)
                 [-1, 1].forEach(function (side) {
@@ -1514,7 +1514,7 @@
             svg("line", { x1: crisp(X(0)), y1: top, x2: crisp(X(0)), y2: bottom, "class": "sc-axis" }, root);
             svg("line", { x1: left, y1: crisp(Y(0)), x2: right, y2: crisp(Y(0)), "class": "sc-axis" }, root);
             // The numbers up the side, centered on their line, and along the
-            // foot, centered on theirs and held inside the plot (222-234).
+            // foot, centered on theirs and held inside the plot (222-235).
             for (t = -Math.floor(reach / tStep) * tStep; t <= reach; t += tStep) {
                 if (Math.abs(t) < tStep / 2) t = 0;
                 text(chartNumber(t, digits), SIDE_ROOM - 8, Y(t), "side");
@@ -1526,7 +1526,7 @@
                 foot.setAttribute("x", clamp(X(s) - fw / 2, left, right - fw));
             }
             if (!lines) return;
-            // Inside the plot (238-299).
+            // Inside the plot (239-299), then the limit's label (301-307).
             var defs = svg("defs", null, root);
             svg("rect", { x: left, y: top, width: pw, height: ph }, svg("clipPath", { id: clipId }, defs));
             var inside = svg("g", { "clip-path": "url(#" + clipId + ")" }, root);

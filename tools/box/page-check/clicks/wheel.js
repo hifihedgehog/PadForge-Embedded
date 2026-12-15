@@ -19,7 +19,7 @@
 //   CenteringModeSpringLabel, and Auto Centering Strength's slider and box
 //   write and its reset writes 0 (4900-4901).
 // - Vehicle mode. The Vehicle rows show and the strength row hides. The
-//   chart draws the box's samples as SteeringCharts.cs 182-301 draws them:
+//   chart draws the box's samples as SteeringCharts.cs 182-308 draws them:
 //   the field, 361 points on the reference line and on each edge of the
 //   band, the first and the middle point where PadForge's X and Y put them,
 //   the angle's and the torque's numbers at PadForge's steps, the wheel's
@@ -82,7 +82,7 @@
         peakOver: "This car asks more torque than the wheel has, so the top of the curve is cut off.", // 4245
         limit: "Wheel limit {0} N" + DOT + "m" // 4234
     };
-    // The chart's sizes (SteeringCharts.cs 16-22, 163 and 166, PadPage.xaml
+    // The chart's sizes (SteeringCharts.cs 16-22, 163 and 167, PadPage.xaml
     // 8348).
     var HEIGHT = 132, FOOT = 18, SIDE = 30, SAMPLES = 180;
 
@@ -156,8 +156,8 @@
         return heard.got.length;
     }
 
-    // The chart's scale, from SteeringCharts.cs: NiceStep (80-87), Reach
-    // (168-175), AngleStep (308-314) and Number (91-92).
+    // The chart's scale, from SteeringCharts.cs: NiceStep (82-89), Reach
+    // (174-180), AngleStep (316-322) and Number (92-93).
     function niceStep(most) {
         if (!(most > 0)) return 1;
         var power = Math.pow(10, Math.floor(Math.log10(most / 2)));
