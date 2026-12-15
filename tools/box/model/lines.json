@@ -4135,5 +4135,45 @@
     },
     "prefix": "",
     "suffix": "    }\n}"
+  },
+  {
+    "name": "DevicesPage.SettingsCard.cs",
+    "source": "PadForge.App/Views/DevicesPage.xaml.cs",
+    "parts": [
+      {
+        "first": 6,
+        "last": 7
+      },
+      {
+        "first": 12,
+        "last": 13
+      },
+      {
+        "text": "    /// <summary>The Devices page's Settings card's Mouse DPI box, by\n    /// the page's own lines. The box makes one page for the Devices view\n    /// model (PageRoot.SdlMapping.cs), and the page calls the handler\n    /// after it sets the row's MouseDpi (PageRoot.DevicesSettings.cs).</summary>\n    public partial class DevicesPage : UserControl\n    {"
+      },
+      {
+        "first": 782,
+        "last": 792
+      }
+    ],
+    "check": {
+      "6": "using System.Windows;",
+      "7": "using System.Windows.Controls;",
+      "12": "namespace PadForge.Views",
+      "13": "{",
+      "24": "public partial class DevicesPage : UserControl",
+      "782": "/// <summary>The Mouse DPI box lost focus (#600): the number goes to the",
+      "783": "/// row and is saved, as the idle countdown's is.</summary>",
+      "784": "private void MouseDpi_LostFocus(object sender, RoutedEventArgs e)",
+      "785": "        {",
+      "786": "var vm = DataContext as ViewModels.DevicesViewModel;",
+      "788": "if (dev == null) return;",
+      "789": "if (sender is System.Windows.Controls.TextBox tb)",
+      "790": "tb.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty)?.UpdateSource();",
+      "791": "vm.NotifyDeviceHidingChanged(dev.InstanceGuid);",
+      "792": "        }"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
   }
 ]
