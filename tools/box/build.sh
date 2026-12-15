@@ -89,6 +89,7 @@ dotnet build "$pf/PadForge.Engine/PadForge.Engine.Linux.csproj" -c Release -nolo
 engine="$pf/PadForge.Engine/bin/Release/net10.0/PadForge.Engine.dll"
 python -I -B "$here/model/extract.py" "$pf" "$here/model/extracts.txt" "$work/model-extracts"
 python -I -B "$here/model/lines.py" "$pf" "$pfcommit" "$here/model/lines.json" "$work/model-extracts"
+python -I -B "$here/model/baseline.py" "$pf" "$work/model-extracts"
 {
     echo '<Project>'
     echo '  <ItemGroup>'

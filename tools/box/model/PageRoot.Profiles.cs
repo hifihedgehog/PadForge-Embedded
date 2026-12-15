@@ -147,12 +147,14 @@ public sealed partial class PageRoot
     /// closes (Window.cs 344-355), so while a dialog is open, a page changes
     /// nothing outside it. The dialogs are those MainWindow shows, which the
     /// settings hold, a pad's Shift Layer window, which its pad holds
-    /// (ShiftDialog.cs), and the confirm a pad's page asks, which its pad
-    /// holds too (Confirm.cs), since ConfirmDialog.Show waits in ShowDialog
-    /// (ConfirmDialog.xaml.cs 56-65). Two calls stay open. The clipboard is the
-    /// computer's, not a window's. And a drop's later files wait behind the
-    /// Import Profile dialog, which holds the drop's loop
-    /// (ProfilesPage.xaml.cs 220-224, MainWindow.xaml.cs 7299).</summary>
+    /// (ShiftDialog.cs), the confirm a pad's page asks, which its pad holds
+    /// too (Confirm.cs), since ConfirmDialog.Show waits in ShowDialog
+    /// (ConfirmDialog.xaml.cs 56-65), and the Devices page's SDL mapping
+    /// dialog, which the Devices view model holds (SdlMapping.cs). Two
+    /// calls stay open. The clipboard is the computer's, not a window's.
+    /// And a drop's later files wait behind the Import Profile dialog,
+    /// which holds the drop's loop (ProfilesPage.xaml.cs 220-224,
+    /// MainWindow.xaml.cs 7299).</summary>
     internal string Refuses(object target, string name)
     {
         var vm = _core.ViewModel;
@@ -162,15 +164,18 @@ public sealed partial class PageRoot
         foreach (var pad in vm.Pads)
             if (pad.IconPicker is { } picker)
                 return ReferenceEquals(target, picker) ? null : "the icon picker is open";
-        object profile = s.ProfileDialog, import = s.ImportConfigDialog, copyFrom = s.CopyFromDialog, shift = null, confirm = null;
+        object profile = s.ProfileDialog, import = s.ImportConfigDialog, copyFrom = s.CopyFromDialog, shift = null, confirm = null,
+            sdl = vm.Devices?.SdlMappingDialog;
         foreach (var pad in vm.Pads)
         {
             shift ??= pad.ShiftDialog;
             confirm ??= pad.ConfirmDialog;
         }
-        if (profile == null && import == null && copyFrom == null && shift == null && confirm == null) return null;
+        if (profile == null && import == null && copyFrom == null && shift == null && confirm == null && sdl == null)
+            return null;
         if (target != null && (ReferenceEquals(target, profile) || ReferenceEquals(target, import)
-            || ReferenceEquals(target, copyFrom) || ReferenceEquals(target, shift) || ReferenceEquals(target, confirm)))
+            || ReferenceEquals(target, copyFrom) || ReferenceEquals(target, shift) || ReferenceEquals(target, confirm)
+            || ReferenceEquals(target, sdl)))
             return null;
         if (target is ProfilesPage && name == "ImportDroppedFiles" && import != null) return null;
         return "a dialog is open";

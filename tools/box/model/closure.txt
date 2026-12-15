@@ -41,9 +41,7 @@ PadForge.App/Common/Input/ControllerDatabaseAddress.cs
 PadForge.App/Common/Input/ControllerDatabaseBaseline.cs
 PadForge.App/Common/Input/ControllerDatabaseDownload.cs
 PadForge.App/Common/Input/ControllerDatabaseLayout.cs
-PadForge.App/Common/Input/ControllerDatabaseMapping.cs
 PadForge.App/Common/Input/ControllerDatabaseMine.cs
-PadForge.App/Common/Input/ControllerDatabaseRow.cs
 PadForge.App/Common/Input/ControllerDatabaseSource.cs
 PadForge.App/Common/Input/ControllerDatabaseStatus.cs
 PadForge.App/Common/Input/ControllerDatabaseUse.cs

@@ -1,0 +1,74 @@
+// The Devices page's SDL Mapping card (#600 items 45 to 48): its Copy, and its
+// Paste, Find and Guess, which open the SDL mapping dialog the page shows
+// (SdlMapping.cs). Remove Mine and Map Again are the card's own commands, and
+// the controller picker is its PickedController, which the page sets.
+using BoxModel.Channel;
+using PadForge.Services;
+using PadForge.ViewModels;
+using PadForge.Views;
+
+namespace BoxModel;
+
+public sealed partial class PageRoot
+{
+    /// <summary>The Devices page for the Devices view model, made once for
+    /// the root, since Configure runs for each page connection. Its SDL
+    /// Mapping handlers are PadForge's own (lines.json
+    /// DevicesPage.SdlMapping.cs).</summary>
+    DevicesPage _devicesPage;
+
+    partial void ConfigureSdlMapping(GraphWriter gw)
+    {
+        _devicesPage ??= new DevicesPage { DataContext = _main.Devices };
+        // Copy (DevicesPage.xaml 2398): the card's CopyCommand. Its copy
+        // lands after an await (SdlMappingCard.cs 299-321), when no page's
+        // message is being applied, so the box's clipboard tells no page.
+        // The copy goes on the box's clipboard as PadForge's does, and to the
+        // page that pressed Copy as the clipboard's answer.
+        // The command takes one run at a time
+        // (CommunityToolkit.Mvvm 8.4.2, AsyncRelayCommandOptions.None: "a
+        // command is disabled if there is a pending asynchronous execution
+        // running"), so a Copy that comes while one runs is refused, and the
+        // page a copy goes to is the one that started it. No arg.
+        Add(gw, typeof(SdlMappingCard), "Copy", (o, _, _) =>
+        {
+            var card = (SdlMappingCard)o;
+            if (!card.CopyCommand.CanExecute(null)) return;
+            var page = Connection.Current;
+            card.SetClipboard = text =>
+            {
+                PadForge.Common.ShellLaunch.SetClipboardText(text);
+                if (Connection.Current == null) page?.Tell("clipboard", w => w.WriteString("text", text));
+            };
+            card.CopyCommand.Execute(null);
+        });
+        // Paste, Find and Guess (DevicesPage.xaml 2408, 2413 and 2417), which
+        // open the dialog for the card's device. Paste's dialog takes the
+        // box's clipboard when its text passes the check
+        // (SdlMappingDialog.xaml.cs 97-105), so the page puts its computer's
+        // clipboard there first where it can (SetClipboardText,
+        // PageRoot.Clipboard.cs). No arg.
+        Add(gw, typeof(SdlMappingCard), "SdlPaste_Click", (o, _, _) => _devicesPage.SdlPaste());
+        Add(gw, typeof(SdlMappingCard), "SdlFind_Click", (o, _, _) => _devicesPage.SdlFind());
+        Add(gw, typeof(SdlMappingCard), "SdlGuess_Click", (o, _, _) => _devicesPage.SdlGuess());
+        // The dialog, which the page shows from Devices.SdlMappingDialog. The
+        // page reads what its controls hold, and each Find row's two lines and
+        // the words a screen reader says for it, and no row's ID.
+        gw.Only[typeof(SdlMappingDialog)] = SdlMappingDialog.PageMembers;
+        gw.Only[typeof(SdlFindRow)] = new[] { "Name", "Detail", "ReadName" };
+        // Its primary button, Paste or Apply, and Enter. No arg.
+        Add(gw, typeof(SdlMappingDialog), "Primary_Click", (o, _, _) => ((SdlMappingDialog)o).Primary());
+        // Its Cancel, Escape and its close button. No arg.
+        Add(gw, typeof(SdlMappingDialog), "Cancel", (o, _, _) => ((SdlMappingDialog)o).Cancel());
+        // A click on a row of Find's list, and a left double click on one.
+        // arg: { "index": the row's place, from 0 }.
+        Add(gw, typeof(SdlMappingDialog), "Select", (o, a, _) =>
+        {
+            if (TryInt(a, "index", out int index)) ((SdlMappingDialog)o).Select(index);
+        });
+        Add(gw, typeof(SdlMappingDialog), "FindList_MouseDoubleClick", (o, a, _) =>
+        {
+            if (TryInt(a, "index", out int index)) ((SdlMappingDialog)o).DoubleClick(index);
+        });
+    }
+}

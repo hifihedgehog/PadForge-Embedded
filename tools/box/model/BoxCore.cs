@@ -113,6 +113,9 @@ namespace BoxModel
             var app = System.Windows.Application.Current == null ? new PadForge.App() : null;
             PadForge.App.CaptureStartupUICulture();
             app?.WireCrashNet();
+            // The dialog's words that name the rows' platform say Linux
+            // (PlatformWords.cs).
+            PlatformWords.Apply();
             PortLink.Check();
             BoxPorts.Gadget = port();
             BoxPorts.SocketDirectory = socketDirectory;
