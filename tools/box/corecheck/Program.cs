@@ -27,8 +27,9 @@
 //
 // Usage: CoreCheck SDL_LIBRARY [SECONDS] [--keep] [--gadget GADGET_RUN_SH]
 // [--pad-path DEVICE_PATH] [--pad VID:PID] [--owner] [--readback] [--motorstop]
-// [--panic throw|exit]. --pad takes the pad with those IDs in place of the
-// Series pad. --owner runs
+// [--panic throw|exit] [--pointer]. --pad takes the pad with those IDs in place
+// of the Series pad. --pointer checks the box's IR pointer mode (Pointer) in
+// place of the Step 5 sequence. --owner runs
 // the page's rows (OwnerRows) in place of the Step 5 sequence and ends with
 // MainWindow's close. --motorstop runs the box's motor stop at state level
 // (MotorStop) in place of the Step 5 sequence. --panic throw or --panic exit
@@ -224,6 +225,8 @@ static class CoreCheck
             verdict = !agree ? 4 : fileShare.Length > 0 ? 0 : 3;
         }
         if (n == 0) Console.WriteLine("RESULT the pad has no setting for any slot");
+        if (args.Contains("--pointer"))
+            return Finish(Pointer(core, vm, slot, guid), core);
         if (args.Contains("--graph"))
         {
             core.Pump(TimeSpan.FromSeconds(2));
@@ -572,6 +575,7 @@ static class CoreCheck
             Web = Path.GetFullPath(Option(args, "--web") ?? Path.Combine(AppContext.BaseDirectory, "web")),
             Assets = Path.GetFullPath(Option(args, "--assets") ?? Path.Combine(AppContext.BaseDirectory, "assets")),
             StateFile = Path.GetFullPath(Option(args, "--state") ?? Path.Combine(AppContext.BaseDirectory, "box.json")),
+            SetupSocket = Option(args, "--setup-socket") ?? "",
         };
         return new BoxModel.PageServer(o, host, Line).Run();
     }
@@ -842,6 +846,67 @@ static class CoreCheck
 
     /// <summary>The PadSetting of the pad's setting for the slot, the values
     /// the engine reads.</summary>
+    /// <summary>--pointer: the box's IR pointer mode (lines.json InputService.cs
+    /// and PadViewModel.cs). PadForge's lookup gives mode 0, Mouse, for a
+    /// setting that holds Mouse, a device string that is no GUID, a device
+    /// with no setting on the slot and a slot out of range (InputService.cs
+    /// 1896, 1910-1917 and 1922-1923). The box's gives mode 1, FPS Mouse, for
+    /// each, with the setting's own speed. The slot's page holds FpsMouse
+    /// while its setting keeps the Mouse a new setting takes (PadSetting.cs
+    /// 732). A set of FPS Speed reaches the setting and the lookup while the
+    /// mode beside it stays (InputService.cs 8001-8002), a set of Mouse leaves
+    /// the page at FpsMouse, and no pointer mode applier is set (1927-1940).
+    /// Prints values and counts, no device. Returns 0 when all of it holds,
+    /// else 7.</summary>
+    static int Pointer(BoxModel.BoxCore core, MainViewModel vm, int slot, Guid guid)
+    {
+        var lookup = PadForge.Engine.Common.Mapping.SourceCoercion.IrPointerModeProvider;
+        var padVm = vm.Pads[slot];
+        var ps = PadSettingOf(slot, guid);
+        if (lookup == null || ps == null)
+        {
+            Console.WriteLine("RESULT pointer: " + (lookup == null ? "no lookup is set" : "the slot has no setting"));
+            return 7;
+        }
+        bool ok = true;
+        void Say(string what, bool good)
+        {
+            Console.WriteLine("POINTER " + what + (good ? "" : " WRONG"));
+            ok &= good;
+        }
+        core.Pump(TimeSpan.FromSeconds(1));
+        Say("page " + padVm.PointerMode + ", setting " + ps.PointerMode,
+            padVm.PointerMode == "FpsMouse" && ps.PointerMode == "Mouse");
+        var cases = new (string Name, string Device, int Slot)[]
+        {
+            ("the slot's own setting", guid.ToString(), slot),
+            ("a device string that is no GUID", "no-guid", slot),
+            ("a device with no setting", Guid.NewGuid().ToString(), slot),
+            ("a slot out of range", guid.ToString(), InputManager.MaxPads),
+        };
+        foreach (var c in cases)
+        {
+            var (mode, speed) = lookup(c.Device, c.Slot);
+            Say("lookup for " + c.Name + ": mode " + mode + ", speed " + speed, mode == 1 && speed == 35f);
+        }
+        int speedBefore = padVm.PointerFpsSpeed;
+        padVm.PointerFpsSpeed = 47;
+        core.Pump(TimeSpan.FromSeconds(1));
+        var (m2, s2) = lookup(guid.ToString(), slot);
+        Say("FPS Speed " + speedBefore + " to 47: setting " + ps.PointerFpsSpeed + " beside mode " + ps.PointerMode
+            + ", lookup mode " + m2 + ", speed " + s2, ps.PointerFpsSpeed == "47" && ps.PointerMode == "Mouse" && m2 == 1 && s2 == 47f);
+        padVm.PointerMode = "Mouse";
+        core.Pump(TimeSpan.FromMilliseconds(500));
+        Say("a set of Mouse leaves the page at " + padVm.PointerMode + " and the setting at " + ps.PointerMode,
+            padVm.PointerMode == "FpsMouse" && ps.PointerMode == "Mouse");
+        Say("pointer mode applier " + (InputManager.PointerModeCycleApply == null ? "not set" : "set"),
+            InputManager.PointerModeCycleApply == null);
+        padVm.PointerFpsSpeed = speedBefore;
+        core.Pump(TimeSpan.FromMilliseconds(500));
+        Console.WriteLine("RESULT pointer " + (ok ? "ok" : "failed") + " at " + Now());
+        return ok ? 0 : 7;
+    }
+
     static PadSetting PadSettingOf(int slot, Guid guid)
     {
         lock (SettingsManager.UserSettings.SyncRoot)

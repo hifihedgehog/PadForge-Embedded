@@ -1,0 +1,88 @@
+#!/usr/bin/python3 -I
+"""Answers one HTTP request on port 80 with a redirect to the page on port
+8080, so that the page opens at the box's name or address alone.
+
+On the setup access point's address the redirect goes to the page's setup
+view whatever the request asked for, so that a phone's sign-in check, which
+a name answered with the access point's address sends here, finds the view.
+wifi-connect redirects a request for another host to its own page the same
+way (RedirectMiddleware, src/server.rs 90-106 at 8c0b37d).
+
+On any other address the redirect keeps the request's path and query, as
+Syncthing's redirect from HTTP to HTTPS does (redirectToHTTPSMiddleware,
+lib/api/api.go 594-605 at f685b98). Syncthing takes the host from the
+request's Host header. This takes the address the connection reached, as
+the page's first visit does (FirstVisit in model/PageServer.cs). Nothing in
+the request then chooses where the redirect goes, and the browser stays on
+the box that answered even when two boxes share a name ending in .local, as
+every card of one image does until a settings file names the board. A
+target that is not a path with an optional query, in the characters RFC
+3986 allows there, goes to the page's root.
+
+systemd starts one copy for each connection, with the connection on
+standard input (padforge-embedded-setup-redirect.socket, Accept=yes). It
+runs under a user of its own and reads nothing but the request's head,
+and it keeps nothing of that but the target."""
+
+import html
+import re
+import socket
+import sys
+
+PAGE_PORT = 8080
+SETUP_ADDRESS = "10.42.0.1"
+TARGET = "http://10.42.0.1:8080/setup"
+MAX_HEAD = 8192
+MAX_TARGET = 2048
+# RFC 3986's pchar, "/" and "?": a path and an optional query.
+ORIGIN_FORM = re.compile(rb"/[A-Za-z0-9\-._~%!$&'()*+,;=:@/?]*")
+
+
+def target_of(head):
+    parts = head.split(b"\n", 1)[0].rstrip(b"\r").split(b" ")
+    if len(parts) == 3 and len(parts[1]) <= MAX_TARGET and ORIGIN_FORM.fullmatch(parts[1]):
+        return parts[1].decode("ascii")
+    return "/"
+
+
+def main():
+    conn = socket.socket(fileno=0)
+    conn.settimeout(5)
+    head = b""
+    try:
+        while b"\r\n\r\n" not in head and b"\n\n" not in head and len(head) < MAX_HEAD:
+            chunk = conn.recv(2048)
+            if not chunk:
+                break
+            head += chunk
+    except OSError:
+        pass
+    try:
+        local = conn.getsockname()[0]
+    except OSError:
+        conn.close()
+        return 0
+    if local == SETUP_ADDRESS:
+        location, title = TARGET, "Setup"
+    else:
+        location, title = "http://%s:%d%s" % (local, PAGE_PORT, target_of(head)), "PadForge Embedded"
+    link = html.escape(location)
+    body = ('<!DOCTYPE html><html><head><meta charset="utf-8"><title>%s</title></head>'
+            '<body><a href="%s">%s</a></body></html>' % (title, link, link)).encode("utf-8")
+    reply = ("HTTP/1.1 302 Found\r\n"
+             "Location: %s\r\n"
+             "Content-Type: text/html; charset=utf-8\r\n"
+             "Content-Length: %d\r\n"
+             "Cache-Control: no-store\r\n"
+             "Connection: close\r\n\r\n" % (location, len(body))).encode("ascii") + body
+    try:
+        conn.sendall(reply)
+        conn.shutdown(socket.SHUT_WR)
+    except OSError:
+        pass
+    conn.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

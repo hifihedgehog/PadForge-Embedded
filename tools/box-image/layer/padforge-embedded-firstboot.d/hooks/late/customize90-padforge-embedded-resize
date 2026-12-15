@@ -1,0 +1,27 @@
+#!/bin/bash
+# Fails the build unless the initramfs the Pi boots, /boot/firmware/initramfs8,
+# runs scripts/local-premount/padforge-embedded-resize and can run the tools
+# that script calls. Running each tool inside the unpacked initramfs shows
+# its libraries came along too. A late hook, so rpi-image-gen's
+# customize60-initramfs-tools has built the initramfs by now.
+set -eu
+root=$1
+fail() {
+    echo "padforge-embedded-firstboot: $*" >&2
+    exit 1
+}
+tmp=$(chroot "$root" mktemp -d)
+trap 'rm -rf "${root:?}$tmp"' EXIT
+chroot "$root" unmkinitramfs /boot/firmware/initramfs8 "$tmp"
+main=$tmp
+if [ -d "$root$tmp/main" ]; then
+    main=$tmp/main
+fi
+grep -qxF '/scripts/local-premount/padforge-embedded-resize "$@"' "$root$main/scripts/local-premount/ORDER" ||
+    fail "the initramfs does not run padforge-embedded-resize"
+chroot "$root$main" /bin/sh -c 'cat /init' >/dev/null ||
+    fail "the initramfs cannot run sh and cat"
+chroot "$root$main" /bin/lsblk --version >/dev/null ||
+    fail "the initramfs cannot run lsblk"
+chroot "$root$main" /bin/parted --version >/dev/null ||
+    fail "the initramfs cannot run parted"

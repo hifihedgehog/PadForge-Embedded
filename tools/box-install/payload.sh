@@ -33,6 +33,16 @@ if [ -n "$(git -C "$repo" status --porcelain -- tools)" ]; then
 fi
 pages="${PAGES:-$repo/../pages}"
 pagecommit="$(git -C "$pages" rev-parse --short "${PAGECOMMIT:-HEAD}")"
+# A page without the setup view would leave the setup network's redirect
+# pointing at a missing file (setup-redirect, model/PageServer.cs), and one
+# without the first-visit view would leave a box set up through Raspberry Pi
+# Imager with no way to its code (FirstVisit in model/PageServer.cs).
+for view in setup.html first-visit.html; do
+    if ! git -C "$pages" cat-file -e "$pagecommit:tools/box/web/$view" 2> /dev/null; then
+        echo "the page at $pagecommit has no tools/box/web/$view, no payload made"
+        exit 1
+    fi
+done
 rg="${SOURCES:-$repo/../sources}/raw-gadget"
 rgc="$(git -C "$rg" rev-parse --short=7 "${RAWGADGET:-8c6de54}")"
 pfc="$(git -C "$C/pf" rev-parse --short=9 HEAD)"
@@ -50,7 +60,9 @@ rm -rf "$p" "$out/$name.tar.gz"
 mkdir -p "$p/app" "$p/lib" "$p/src/raw-gadget" "$p/web/css" "$p/web/js"
 cp -r "$C/work-payload/out/." "$p/app/"
 for f in install.sh packages gadget-run padforge-embedded.service 70-padforge-embedded.rules dkms.conf \
-    bootloader-settings padforge-embedded-bootloader.service; do
+    bootloader-settings padforge-embedded-bootloader.service setup_helper.py setup-redirect \
+    padforge-embedded-setup.service padforge-embedded-setup-redirect.socket \
+    padforge-embedded-setup-redirect@.service dnsmasq-setup.conf; do
     cp "$here/$f" "$p/"
 done
 echo arm64 > "$p/arch"

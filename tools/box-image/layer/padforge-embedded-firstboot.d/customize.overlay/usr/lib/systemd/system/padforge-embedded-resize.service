@@ -1,0 +1,66 @@
+# Grows the root file system into the partition the initramfs grew
+# (scripts/local-premount/padforge-embedded-resize), trims the card, takes
+# the word resize off the kernel command line, then disables itself.
+#
+# A port of rpi-resize.service from Raspberry Pi OS's raspberrypi-sys-mods
+# (debian/raspberrypi-sys-mods.rpi-resize.service at 15fa448), under the
+# license below. The original runs once through ConditionFirstBoot=yes and
+# relies on first-boot-complete.target, and the word comes off in the
+# initramfs (scripts/local-bottom/set_partuuid). This image ships an empty
+# /etc/machine-id, which systemd does not count as a first boot
+# (machine-id(5), "First Boot Semantics"), so this unit runs on every boot
+# while it is enabled. It takes the word off only after
+# systemd-growfs-root.service has succeeded, so a boot cut short before
+# then grows the partition and the file system again on the next boot.
+# rpi-preseed also rewrites cmdline.txt at the first boot, so this unit
+# runs after it. In the other order rpi-preseed would wait for the grow,
+# and NetworkManager and the logins wait for rpi-preseed.
+#
+# Copyright (c) 2025, Raspberry Pi Ltd.
+# Copyright 2015 Raspberry Pi Foundation
+#
+# Redistribution and use in source and binary forms, with or without
+# modification, are permitted provided that the following conditions are met:
+#
+# 1. Redistributions of source code must retain the above copyright notice, this
+#    list of conditions and the following disclaimer.
+#
+# 2. Redistributions in binary form must reproduce the above copyright notice,
+#    this list of conditions and the following disclaimer in the documentation
+#    and/or other materials provided with the distribution.
+#
+# 3. Neither the name of the copyright holder nor the names of its
+#    contributors may be used to endorse or promote products derived from
+#    this software without specific prior written permission.
+#
+# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+# AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+# IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+# DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+# FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+# DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+# SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+# CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+# OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+# OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+[Unit]
+Description=Grow and trim root filesystem on first boot
+Before=fstrim.service
+After=systemd-remount-fs.service systemd-growfs-root.service rpi-preseed.service
+Requires=systemd-growfs-root.service
+Wants=fstrim.service
+RequiresMountsFor=/boot/firmware
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/sed -i "s| resize||g" /boot/firmware/cmdline.txt
+ExecStart=/usr/bin/sync --file-system /boot/firmware/cmdline.txt
+ExecStartPost=/usr/bin/systemctl disable %n
+RemainAfterExit=yes
+
+[Install]
+WantedBy=sysinit.target

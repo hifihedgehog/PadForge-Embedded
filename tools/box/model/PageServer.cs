@@ -10,6 +10,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Net;
+using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -31,6 +32,11 @@ public sealed class PageServer
         /// <summary>The box's state file, which holds the page's access
         /// code.</summary>
         public string StateFile = "";
+        /// <summary>The setup helper's socket
+        /// (/run/padforge-embedded-setup/helper.sock on the box,
+        /// tools/box-install/setup_helper.py), which the setup routes ask.
+        /// Empty turns the setup routes off.</summary>
+        public string SetupSocket = "";
     }
 
     /// <summary>The box's state file (Box.cs's Saved). Profile is the
@@ -39,6 +45,9 @@ public sealed class PageServer
     {
         public string Profile { get; set; }
         public string Code { get; set; }
+        /// <summary>True once the code has opened the page. Until then a
+        /// join on the setup view hands the code over (Join).</summary>
+        public bool CodeUsed { get; set; }
     }
 
     const string Cookie = "bx";
@@ -71,7 +80,7 @@ public sealed class PageServer
         _o = o;
         _host = host;
         _log = log ?? (_ => { });
-        _saved = LoadSaved(o.StateFile);
+        _saved = LoadSaved(o.StateFile, _log);
     }
 
     /// <summary>Serves until SIGTERM or SIGINT, then stops the host, which
@@ -116,6 +125,15 @@ public sealed class PageServer
         try
         {
             string path = req.Url?.AbsolutePath ?? "/";
+            // The setup view's routes answer without the access code, and only
+            // on the setup helper's access point while it is up.
+            // Any other
+            // request, and these routes anywhere else, go on to the code.
+            if (IsSetupRoute(path) && await OnSetupNetwork(req))
+            {
+                await Setup(req, res, path);
+                return;
+            }
             if (TooManyFailures())
             {
                 await Text(res, 429, "text/plain", "Too many tries. Wait a minute.");
@@ -123,6 +141,7 @@ public sealed class PageServer
             }
             if (!Admitted(req, res))
             {
+                if (await FirstVisit(req, res, path)) return;
                 Failed();
                 await Text(res, 401, "text/html", Unauthorized);
                 return;
@@ -237,13 +256,368 @@ public sealed class PageServer
         finally { Transfers.Remove(file); }
     }
 
+    // The setup view
+
+    /// <summary>The address of the setup helper's access point, ADDRESS in
+    /// tools/box-install/setup_helper.py. A request that did not reach this
+    /// address never asks the helper.</summary>
+    static readonly IPAddress SetupAddress = IPAddress.Parse("10.42.0.1");
+
+    /// <summary>The header the setup view's join carries. A form on another
+    /// site cannot send it, and a script there would need a preflight, which
+    /// the box does not answer, as with <see cref="FileHeader"/>.</summary>
+    public const string SetupHeader = "X-PadForge-Setup";
+
+    const int MaxJoinBody = 4096;
+    const int JoinBodyMs = 10000;
+    const int HelperTimeoutMs = 3000;
+    const int MaxHelperAnswer = 256 * 1024;
+
+    static bool IsSetupRoute(string path) =>
+        path is "/setup" or "/setup/state" or "/setup/networks" or "/setup/join";
+
+    /// <summary>True when the request reached the access point's address and
+    /// the setup helper reports its access point up at that address. The
+    /// address is the request's local end point, the address its connection
+    /// reached (HttpListenerRequest.Managed.cs 332 and HttpConnection.cs
+    /// 154-163 in dotnet/runtime at 9596acb), never its Host header, which
+    /// the client writes. For a prefix of "*" the listener's socket is IPv4
+    /// (HttpEndPointManager.cs 113-116, HttpEndPointListener.cs 63), so the
+    /// address compares as it is. The Host must also name the box
+    /// (<see cref="NamesThisBox"/>): the join hands over the code as the
+    /// first visit does, and a page whose own name a DNS answer points at
+    /// this address could otherwise send it. A helper that is missing,
+    /// refuses or is slow counts as no access point.</summary>
+    async Task<bool> OnSetupNetwork(HttpListenerRequest req)
+    {
+        var local = req.LocalEndPoint?.Address;
+        if (local == null) return false;
+        if (local.IsIPv4MappedToIPv6) local = local.MapToIPv4();
+        if (!local.Equals(SetupAddress)) return false;
+        if (!NamesThisBox(req.UserHostName)) return false;
+        using var answer = await AskHelper(new { op = "state" });
+        if (answer == null) return false;
+        return Str(answer.RootElement, "state") == "hotspot"
+            && IPAddress.TryParse(Str(answer.RootElement, "address"), out var ap) && ap.Equals(local);
+    }
+
+    /// <summary>A string member of a JSON object, or null.</summary>
+    static string Str(JsonElement e, string name) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String
+            ? v.GetString() : null;
+
+    /// <summary>One request to the setup helper and its answer, each one line
+    /// of JSON (setup_helper.py, serve). Null when the helper is not there,
+    /// refuses the connection or does not answer within
+    /// <see cref="HelperTimeoutMs"/>.</summary>
+    async Task<JsonDocument> AskHelper(object request)
+    {
+        if (string.IsNullOrEmpty(_o.SetupSocket)) return null;
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+        timeout.CancelAfter(HelperTimeoutMs);
+        try
+        {
+            using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+            await socket.ConnectAsync(new UnixDomainSocketEndPoint(_o.SetupSocket), timeout.Token);
+            await using var stream = new NetworkStream(socket, ownsSocket: false);
+            byte[] line = [.. JsonSerializer.SerializeToUtf8Bytes(request), (byte)'\n'];
+            await stream.WriteAsync(line, timeout.Token);
+            using var answer = new MemoryStream();
+            var buffer = new byte[4096];
+            while (answer.Length <= MaxHelperAnswer)
+            {
+                int n = await stream.ReadAsync(buffer, timeout.Token);
+                if (n == 0) break;
+                answer.Write(buffer, 0, n);
+                if (buffer[n - 1] == (byte)'\n') break;
+            }
+            return JsonDocument.Parse(answer.ToArray());
+        }
+        catch (Exception) { return null; }
+    }
+
+    /// <summary>The setup view's routes (Plan, items 3 and 4): the view
+    /// itself, the helper's state and last scan, and the join.</summary>
+    async Task Setup(HttpListenerRequest req, HttpListenerResponse res, string path)
+    {
+        string method = path == "/setup/join" ? "POST" : "GET";
+        if (req.HttpMethod != method)
+        {
+            res.Headers["Allow"] = method;
+            await Text(res, 405, "text/plain", "Method not allowed.");
+            return;
+        }
+        switch (path)
+        {
+            case "/setup":
+                await SendFile(res, Path.Combine(_o.Web, "setup.html"));
+                return;
+            case "/setup/state":
+            {
+                using var a = await AskHelper(new { op = "state" });
+                if (a == null)
+                {
+                    await Text(res, 503, "text/plain", "The setup helper did not answer.");
+                    return;
+                }
+                await Text(res, 200, "application/json", JsonSerializer.Serialize(new
+                {
+                    state = Str(a.RootElement, "state"),
+                    error = Str(a.RootElement, "error"),
+                }));
+                return;
+            }
+            case "/setup/networks":
+            {
+                using var a = await AskHelper(new { op = "networks" });
+                if (a == null || a.RootElement.ValueKind != JsonValueKind.Object
+                    || !a.RootElement.TryGetProperty("networks", out var list) || list.ValueKind != JsonValueKind.Array)
+                {
+                    await Text(res, 503, "text/plain", "The setup helper did not answer.");
+                    return;
+                }
+                var networks = new List<object>();
+                foreach (var n in list.EnumerateArray())
+                {
+                    int signal = n.ValueKind == JsonValueKind.Object && n.TryGetProperty("signal", out var s)
+                        && s.ValueKind == JsonValueKind.Number && s.TryGetInt32(out int v) ? v : 0;
+                    networks.Add(new { id = Str(n, "id"), ssid = Str(n, "ssid"), signal, security = Str(n, "security") });
+                }
+                await Text(res, 200, "application/json", JsonSerializer.Serialize(new { networks }));
+                return;
+            }
+            default:
+                await Join(req, res);
+                return;
+        }
+    }
+
+    /// <summary>A join from the setup view, { id, password }, passed to the
+    /// helper, which answers before its access point closes, as wifi-connect
+    /// answers its connect request (src/server.rs 182-203 at 8c0b37d). An
+    /// accepted join's answer carries the address to open once the box is on
+    /// the chosen network, and the access code until the code has opened the
+    /// page once (Plan, item 4). A box that is set up and has reopened its
+    /// open setup network then gives no code to whoever joins it. The
+    /// password goes to the helper alone and into no log.</summary>
+    async Task Join(HttpListenerRequest req, HttpListenerResponse res)
+    {
+        if (string.IsNullOrEmpty(req.Headers[SetupHeader]))
+        {
+            await Text(res, 400, "text/plain", "The join has no setup header.");
+            return;
+        }
+        long length = req.ContentLength64;
+        if (length < 0)
+        {
+            await Text(res, 411, "text/plain", "The join has no length.");
+            return;
+        }
+        if (length > MaxJoinBody)
+        {
+            await Text(res, 413, "text/plain", "The join is larger than the box takes.");
+            return;
+        }
+        var body = new byte[length];
+        int read = await ReadBody(req.InputStream, body, JoinBodyMs);
+        if (read < 0)
+        {
+            _log("setup: a join's body did not come within its time, and its connection was closed");
+            // The listener writes the status line as it aborts
+            // (HttpResponseStream.Managed.cs 56-90 and
+            // HttpListenerResponse.Managed.cs 162-235 at 9596acb), and it
+            // would say 200.
+            res.StatusCode = 408;
+            res.Abort();
+            return;
+        }
+        string id = null, password = null;
+        try
+        {
+            using var doc = JsonDocument.Parse(body.AsMemory(0, read));
+            var root = doc.RootElement;
+            if (root.ValueKind == JsonValueKind.Object)
+            {
+                id = Str(root, "id");
+                // An open network takes no password, so none given is an
+                // empty one.
+                password = !root.TryGetProperty("password", out var p) ? ""
+                    : p.ValueKind == JsonValueKind.String ? p.GetString() : null;
+            }
+        }
+        catch (JsonException) { }
+        if (id == null || password == null)
+        {
+            await Text(res, 400, "text/plain", "The box cannot read this join.");
+            return;
+        }
+        using var a = await AskHelper(new { op = "join", id, password });
+        if (a == null)
+        {
+            await Text(res, 503, "text/plain", "The setup helper did not answer.");
+            return;
+        }
+        if (!(a.RootElement.ValueKind == JsonValueKind.Object && a.RootElement.TryGetProperty("accepted", out var accepted)
+              && accepted.ValueKind == JsonValueKind.True))
+        {
+            string error = Str(a.RootElement, "error");
+            _log("setup: the helper refused a join: " + (error ?? "no reason given"));
+            await Text(res, 200, "application/json", JsonSerializer.Serialize(new { accepted = false, error }));
+            return;
+        }
+        bool handOver;
+        lock (_saved) handOver = !_saved.CodeUsed;
+        string page = $"http://{Environment.MachineName}.local:{_o.Port}/";
+        if (handOver)
+        {
+            _log("setup: the helper took a join, and its answer carried the access code");
+            string code = _saved.Code;
+            await Text(res, 200, "application/json",
+                JsonSerializer.Serialize(new { accepted = true, code, address = page + "?code=" + code }));
+            return;
+        }
+        _log("setup: the helper took a join, and its answer left out the access code, which has opened the page");
+        await Text(res, 200, "application/json", JsonSerializer.Serialize(new { accepted = true, address = page }));
+    }
+
+    /// <summary>Reads a request's body into <paramref name="body"/> and
+    /// returns its length, or -1 when it has not all come within
+    /// <paramref name="ms"/>. The listener's timer covers a request's headers
+    /// alone (HttpConnection.cs 182-201 in dotnet/runtime at 9596acb), and
+    /// its request stream does not override ReadAsync, so a token cannot
+    /// stop a read that waits: the caller aborts the response instead, which
+    /// closes the connection (HttpConnection.cs 504-545) and ends the
+    /// read.</summary>
+    async Task<int> ReadBody(Stream stream, byte[] body, int ms)
+    {
+        int read = 0;
+        // Time alone ends the wait. At a stop the listener closes the
+        // connection (HttpConnection.cs 308-317 and HttpListener.Managed.cs
+        // 228-236 at 9596acb), the read fails, and the request is logged as
+        // failed, not as late.
+        var deadline = Task.Delay(ms);
+        while (read < body.Length)
+        {
+            var next = stream.ReadAsync(body, read, body.Length - read);
+            if (await Task.WhenAny(next, deadline) != next)
+            {
+                _ = next.ContinueWith(r => _ = r.Exception, TaskContinuationOptions.OnlyOnFaulted);
+                return -1;
+            }
+            int n = await next;
+            if (n == 0) break;
+            read += n;
+        }
+        return read;
+    }
+
+    // PadForge's refusal on its plain address, in its words for this page
+    // (RefusePlain, WebControllerServer.cs 925-958).
     const string Unauthorized = """
-        <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>PadForge</title>
+        <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>PadForge Embedded</title>
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <link rel="icon" href="data:,"></head>
         <body style="background:#0a0e15;color:#eef2f7;font-family:system-ui,sans-serif;padding:40px">
-        <p>This page needs its access code. Open the address PadForge prints, which ends in ?code=.</p></body></html>
+        <p>This page opens only with its access code. Use the full address, code included.</p></body></html>
         """;
+
+    const string WrongHost = """
+        <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>PadForge Embedded</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <link rel="icon" href="data:,"></head>
+        <body style="background:#0a0e15;color:#eef2f7;font-family:system-ui,sans-serif;padding:40px">
+        <p>Open this page by the box's address or by its name ending in .local.</p></body></html>
+        """;
+
+    // The first visit
+
+    /// <summary>The first visit,
+    /// for a box set up through Raspberry Pi Imager or by a
+    /// cable, which never opens the setup network. Until the code has
+    /// opened the page once (CodeUsed), a GET of / without the code answers
+    /// with the first-visit view, and a GET of /first-visit with the code
+    /// and the address that carries it, as the setup view's join answers.
+    /// Serving them leaves the window open. Only the code's own use closes
+    /// it (Admitted), as Home Assistant's onboarding closes when its owner
+    /// exists (UserOnboardingView, homeassistant/components/onboarding/
+    /// views.py 176-247 at 21a8468) and Jellyfin's setup policy when its
+    /// wizard is completed (FirstTimeSetupHandler.cs 28-31 at 645b813),
+    /// so a reload, a prefetch or a link checker cannot use up the
+    /// hand-over. Neither answer counts as a failed try. Both answer only
+    /// a request whose Host names the box (<see cref="NamesThisBox"/>),
+    /// and any other gets <see cref="WrongHost"/>. The address names the
+    /// box by the IPv4 address the visit reached. PadForge's web
+    /// controller also names its PC by an IP address, the one its
+    /// outbound route uses (GetLocalIpAddress, WebControllerServer.cs
+    /// 2654-2666 at ac1b8cc8a), and a .local name can belong to another
+    /// box with the same name. The join still gives that name, since it
+    /// answers before the box has an address on the new network. For the
+    /// same reason the first visit declines on the setup network's
+    /// address (<see cref="SetupAddress"/>): an address given there ends
+    /// when the access point closes, and opening the page there would use
+    /// the code before the join could hand it over (Join).</summary>
+    async Task<bool> FirstVisit(HttpListenerRequest req, HttpListenerResponse res, string path)
+    {
+        if (path is not ("/" or "/first-visit") || req.HttpMethod != "GET") return false;
+        var local = req.LocalEndPoint?.Address;
+        if (local == null) return false;
+        if (local.IsIPv4MappedToIPv6) local = local.MapToIPv4();
+        if (local.Equals(SetupAddress)) return false;
+        string view = Path.Combine(_o.Web, "first-visit.html");
+        bool open;
+        lock (_saved) open = !_saved.CodeUsed;
+        if (!open || !File.Exists(view)) return false;
+        if (!NamesThisBox(req.UserHostName))
+        {
+            await Text(res, 403, "text/html", WrongHost);
+            return true;
+        }
+        if (path == "/")
+        {
+            await Text(res, 200, "text/html", await File.ReadAllTextAsync(view));
+            return true;
+        }
+        string code = _saved.Code;
+        string host = local.AddressFamily == AddressFamily.InterNetwork
+            ? local.ToString() : Environment.MachineName + ".local";
+        string page = $"http://{host}:{_o.Port}/";
+        res.Headers["X-Content-Type-Options"] = "nosniff";
+        await Text(res, 200, "application/json",
+            JsonSerializer.Serialize(new { code, address = page + "?code=" + code }));
+        return true;
+    }
+
+    /// <summary>True when a request's Host header, its port left out, is
+    /// an IPv4 address in four parts, the box's own name, a name under
+    /// .local, or localhost or a name under it. The listener answers any
+    /// Host for a prefix of "*" (SearchListener, HttpEndPointListener.cs
+    /// 175-229 in dotnet/runtime at 9596acb), so without this check a page
+    /// whose own name a DNS answer points at the box could read the code.
+    /// Its browser sends that name, which is none of these: a public DNS
+    /// answer cannot give a .local name, which the browser asks for over
+    /// multicast DNS on the home network, and no outside page is named
+    /// localhost. Syncthing checks the Host the same way for a GUI that
+    /// listens on localhost, and takes the same localhost names
+    /// (localhostMiddleware and addressIsLocalhost, lib/api/api.go
+    /// 394-397, 624-633 and 1835-1856 at f685b98). A bracketed IPv6
+    /// address never reaches this check: the listener cuts the Host at
+    /// its first colon and answers 400 to the rest (FinishInitialization,
+    /// HttpListenerRequest.Managed.cs 141-175, and HttpConnection.cs
+    /// 294-298).</summary>
+    static bool NamesThisBox(string host)
+    {
+        if (string.IsNullOrEmpty(host)) return false;
+        int colon = host.IndexOf(':');
+        string name = colon >= 0 ? host[..colon] : host;
+        if (name.EndsWith('.')) name = name[..^1];
+        string[] parts = name.Split('.');
+        if (parts.Length == 4 && parts.All(p => p.Length is > 0 and <= 3 && p.All(char.IsAsciiDigit)))
+            return IPAddress.TryParse(name, out _);
+        return name.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase)
+            || name.Equals("localhost", StringComparison.OrdinalIgnoreCase)
+            || name.EndsWith(".localhost", StringComparison.OrdinalIgnoreCase)
+            || (name.Length > 6 && name.EndsWith(".local", StringComparison.OrdinalIgnoreCase));
+    }
 
     bool Admitted(HttpListenerRequest req, HttpListenerResponse res)
     {
@@ -253,10 +627,27 @@ public sealed class PageServer
         {
             // The cookie carries the code for the page's other requests.
             res.Headers.Add("Set-Cookie", $"{Cookie}={code}; Path=/; Max-Age=2592000; HttpOnly; SameSite=Strict");
+            MarkCodeUsed();
             return true;
         }
         var c = req.Cookies[Cookie];
-        return c != null && Same(c.Value, code);
+        if (c == null || !Same(c.Value, code)) return false;
+        MarkCodeUsed();
+        return true;
+    }
+
+    /// <summary>Records once, in the state file, that the code has opened
+    /// the page, so that a join on the setup view stops handing it over
+    /// (Join). The page server is the state file's only writer.</summary>
+    void MarkCodeUsed()
+    {
+        lock (_saved)
+        {
+            if (_saved.CodeUsed) return;
+            _saved.CodeUsed = true;
+            try { Save(_o.StateFile, _saved); }
+            catch (Exception e) { _log("could not record that the access code has opened the page: " + e.Message); }
+        }
     }
 
     static bool Same(string a, string b) =>
@@ -496,27 +887,106 @@ public sealed class PageServer
     static Task Send(WebSocket ws, string text, CancellationToken ct) =>
         ws.SendAsync(Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, true, ct);
 
-    static Saved LoadSaved(string path)
+    static Saved LoadSaved(string path, Action<string> log)
     {
         Saved s;
-        try { s = JsonSerializer.Deserialize<Saved>(File.ReadAllText(path)) ?? new Saved(); }
+        bool noRecord = false;
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(path));
+            s = doc.Deserialize<Saved>() ?? new Saved();
+            noRecord = doc.RootElement.ValueKind == JsonValueKind.Object
+                && !doc.RootElement.TryGetProperty(nameof(Saved.CodeUsed), out _);
+        }
         catch (Exception) { s = new Saved(); }
         if (string.IsNullOrEmpty(s.Code) || s.Code.Length != 6 || !s.Code.All(char.IsAsciiDigit))
         {
             s.Code = RandomNumberGenerator.GetInt32(0, 1000000).ToString("D6", CultureInfo.InvariantCulture);
             Save(path, s);
         }
+        else if (noRecord)
+        {
+            // A state file written before box.json recorded CodeUsed
+            // holds a code that already reached the box's owner, read from
+            // the file or carried by every join's answer, so it counts as
+            // used. Home Assistant likewise marks a step done in a store
+            // written before the step existed (_async_migrate_func and
+            // async_setup, homeassistant/components/onboarding/__init__.py
+            // 58-72 and 114-126 at 21a8468). A file that cannot be written
+            // leaves the code used until the program stops, as MarkCodeUsed
+            // does, and the next start counts it again.
+            s.CodeUsed = true;
+            try { Save(path, s); }
+            catch (Exception e) { log("could not record that the access code was already in use: " + e.Message); }
+        }
         return s;
     }
 
     static void Save(string path, Saved s)
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path)));
+        string dir = Path.GetDirectoryName(Path.GetFullPath(path));
+        Directory.CreateDirectory(dir);
         string tmp = path + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(s));
+        // The new file reaches the card before the rename puts it in place,
+        // and the folder's record of the rename after it, as systemd writes
+        // a file with WRITE_STRING_FILE_SYNC (write_string_file_atomic_at,
+        // src/basic/fileio.c 186-187 and 269-274 at v257.13) and as
+        // Syncthing's AtomicWriter.Close writes one (lib/osutil/atomic.go
+        // 87, 99 and 124-128 at f685b98). The root's file system holds a
+        // rename for up to 30 seconds (commit=30), and a power cut in that
+        // time loses it.
+        using (var f = new FileStream(tmp, FileMode.Create, FileAccess.Write))
+        {
+            JsonSerializer.Serialize(f, s);
+            f.Flush(flushToDisk: true);
+        }
         // The code is the page's key, so only its owner reads the file.
         if (!OperatingSystem.IsWindows())
             File.SetUnixFileMode(tmp, UnixFileMode.UserRead | UnixFileMode.UserWrite);
         File.Move(tmp, path, overwrite: true);
+        if (!OperatingSystem.IsWindows()) SyncFolder(dir);
+    }
+
+    // Linux's own calls, imported as shims/BoundaryHidWrite.cs imports
+    // them. O_RDONLY is 0 and O_CLOEXEC 0x80000 on arm64 as elsewhere
+    // (include/uapi/asm-generic/fcntl.h 19 and 62, which
+    // arch/arm64/include/uapi/asm/fcntl.h includes at 28 without changing
+    // them). EINVAL is 22, EROFS 30 and EOPNOTSUPP 95
+    // (include/uapi/asm-generic/errno-base.h 26 and 34, errno.h 78).
+    const int O_CLOEXEC = 0x80000;
+    const int EINVAL = 22;
+    const int EROFS = 30;
+    const int EOPNOTSUPP = 95;
+
+    [DllImport("libc", SetLastError = true)]
+    static extern int open(string path, int flags);
+
+    [DllImport("libc", SetLastError = true)]
+    static extern int fsync(int fd);
+
+    [DllImport("libc")]
+    static extern int close(int fd);
+
+    /// <summary>Writes a folder's entries to the card, so that a rename in
+    /// it outlasts a power cut. .NET opens no folder as a file
+    /// (SafeFileHandle.Unix.cs 325-328 in dotnet/runtime at 9596acb), so
+    /// this opens the folder read-only, as Syncthing does, and syncs it, as
+    /// systemd's fsync_directory_of_file does (src/basic/sync-util.c
+    /// 11-66). A file system that cannot sync is let be, as .NET's
+    /// FlushToDisk lets one be for a file (FileStreamHelpers.Unix.cs
+    /// 40-57).</summary>
+    static void SyncFolder(string dir)
+    {
+        int fd = open(dir, O_CLOEXEC);
+        if (fd < 0) throw new IOException($"could not open {dir} to sync it, errno {Marshal.GetLastPInvokeError()}");
+        try
+        {
+            if (fsync(fd) < 0)
+            {
+                int e = Marshal.GetLastPInvokeError();
+                if (e is not (EINVAL or EROFS or EOPNOTSUPP)) throw new IOException($"could not sync {dir}, errno {e}");
+            }
+        }
+        finally { close(fd); }
     }
 }

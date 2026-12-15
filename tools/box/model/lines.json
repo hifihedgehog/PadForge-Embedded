@@ -2177,10 +2177,7 @@
       },
       {
         "first": 3291,
-        "last": 3297
-      },
-      {
-        "text": "        // 3298-3301 read Extras' Shift Layer Flyout switch. The box shows no\n        // flyout: PadForge draws it on the PC's screen,\n        // and the page leaves out what cannot apply on a box.\n        // The window opens as PadForge\n        // opens it with the flyout off, and its save keeps each layer's\n        // flyout choice (ShiftActivatorDialog.xaml.cs 214-222).\n        private static bool LayerFlyoutIsOn() => false;"
+        "last": 3301
       },
       {
         "first": 3320,
@@ -2711,6 +2708,20 @@
       },
       {
         "first": 6684,
+        "last": 6989
+      },
+      {
+        "text": "        // The box runs FPS Mouse alone (the setter below).\n        private string _pointerMode = \"FpsMouse\";"
+      },
+      {
+        "first": 6991,
+        "last": 6997
+      },
+      {
+        "text": "            // Mouse and the two border modes place the cursor on the PC's\n            // screen, which the box does not see. They are left out under the\n            // rule for what needs the PC's screen (the other IR pointer\n            // modes), so the box holds FpsMouse whatever it is given: a setting\n            // brought from a PC, either reset (7063, 7089) or a Set Pointer\n            // Mode step (InputService.cs 910).\n            set => SetProperty(ref _pointerMode, \"FpsMouse\");"
+      },
+      {
+        "first": 6999,
         "last": 10034
       }
     ],
@@ -2721,7 +2732,112 @@
       "6649": "&& !PadForge.Common.Input.RemoteLinkOutputRouter.IsPeerPath(ud.DevicePath)",
       "6682": "if ((ushort)ud.ProdId != 0x0CE6 && (ushort)ud.ProdId != 0x0DF2) return false;",
       "6683": "return (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;",
+      "6990": "private string _pointerMode = \"Mouse\";",
+      "6995": "public string PointerMode",
+      "6997": "get => _pointerMode;",
+      "6998": "set => SetProperty(ref _pointerMode, string.IsNullOrEmpty(value) ? \"Mouse\" : value);",
+      "7063": "_resetPointerModeCommand ??= new RelayCommand(() => PointerMode = \"Mouse\");",
+      "7089": "PointerMode = \"Mouse\";",
       "10034": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "InputService.cs",
+    "source": "PadForge.App/Services/InputService.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 1895
+      },
+      {
+        "text": "                // The box runs FPS Mouse (1) on every path, whatever mode the\n                // setting holds. Mouse and the two border modes place the cursor\n                // on the PC's screen, so they are left out on the box:\n                // that screen belongs to another computer, and the box\n                // finds no screen (winshim.c MonitorFromPoint). The speed stays\n                // the setting's.\n                if (pmSettings == null) return (1, 35f);"
+      },
+      {
+        "first": 1897,
+        "last": 1909
+      },
+      {
+        "text": "                if (pmPs == null) return (1, 35f);\n                int mode = 1;"
+      },
+      {
+        "first": 1918,
+        "last": 1921
+      },
+      {
+        "text": "                if (string.IsNullOrEmpty(deviceGuid) || !Guid.TryParse(deviceGuid, out var pg)) return (1, 35f);\n                if (slotIndex < 0 || slotIndex >= InputManager.MaxPads) return (1, 35f);"
+      },
+      {
+        "first": 1924,
+        "last": 1926
+      },
+      {
+        "text": "            // The box sets no pointer mode applier, so a Set Pointer Mode or\n            // Cycle Pointer Modes step brought in a PC's settings changes\n            // nothing. The steps are left out, since the other modes\n            // need the PC's screen, and the box runs FPS Mouse\n            // whatever a setting holds (the lookup above). PadForge's applier\n            // writes the step's mode into the setting (ApplyPointerMode, 893),\n            // and on the box, whose PointerMode holds FpsMouse alone, its\n            // check at 908 would mark the settings to save at every fire of a\n            // step whose mode is not FPS Mouse."
+      },
+      {
+        "first": 1941,
+        "last": 8000
+      },
+      {
+        "text": "            // The box writes no pointer mode. Its PointerMode holds\n            // FpsMouse alone (PadViewModel.cs 6998), so a setting brought\n            // from a PC keeps the mode the PC set."
+      },
+      {
+        "first": 8002,
+        "last": 23472
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "1895": "var pmSettings = SettingsManager.UserSettings;",
+      "1896": "if (pmSettings == null) return (0, 35f);",
+      "1897": "PadSetting pmPs = null;",
+      "1910": "if (pmPs == null) return (0, 35f);",
+      "1911": "int mode = pmPs.PointerMode switch",
+      "1913": "\"FpsMouse\" => 1,",
+      "1916": "_ => 0,",
+      "1917": "};",
+      "1918": "return (mode, TryParseFloatPs(pmPs.PointerFpsSpeed, 35f));",
+      "1920": "PadForge.Engine.Common.Mapping.SourceCoercion.IrPointerModeProvider = (deviceGuid, slotIndex) =>",
+      "1922": "if (string.IsNullOrEmpty(deviceGuid) || !Guid.TryParse(deviceGuid, out var pg)) return (0, 35f);",
+      "1923": "if (slotIndex < 0 || slotIndex >= InputManager.MaxPads) return (0, 35f);",
+      "1924": "return irPointerModeSnapshot.Get((pg, slotIndex));",
+      "1927": "// PointerModeCycle applier (#203): ALL PointerMode writes happen",
+      "1932": "InputManager.PointerModeCycleApply = (slotIdx, targetMode) =>",
+      "1937": "new Action(() => ApplyPointerMode(slotIdx, targetMode)));",
+      "1939": "catch { /* engine shutting down mid-fire */ }",
+      "1940": "};",
+      "1942": "// Guide LED macro applier (#209): the poll thread hands",
+      "8000": "ps.IrSmoothing = (padVm.IrSmoothingPercent / 100.0).ToString(System.Globalization.CultureInfo.InvariantCulture);",
+      "8001": "ps.PointerMode = string.IsNullOrEmpty(padVm.PointerMode) ? \"Mouse\" : padVm.PointerMode;",
+      "8002": "ps.PointerFpsSpeed = padVm.PointerFpsSpeed.ToString(ic);",
+      "23472": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "SettingsService.cs",
+    "source": "PadForge.App/Services/SettingsService.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 6295
+      },
+      {
+        "text": "                    // The box writes no pointer mode. Its PointerMode holds\n                    // FpsMouse alone (PadViewModel.cs 6998), so a setting brought\n                    // from a PC keeps the mode the PC set."
+      },
+      {
+        "first": 6297,
+        "last": 10002
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "6295": "ps.IrSmoothing = (padVm.IrSmoothingPercent / 100.0).ToString(ic);",
+      "6296": "ps.PointerMode = string.IsNullOrEmpty(padVm.PointerMode) ? \"Mouse\" : padVm.PointerMode;",
+      "6297": "ps.PointerFpsSpeed = padVm.PointerFpsSpeed.ToString(ic);",
+      "10002": "}"
     },
     "prefix": "",
     "suffix": ""

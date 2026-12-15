@@ -1,0 +1,599 @@
+"""Tests for setup_helper.py that run on any machine, with NetworkManager
+stood in for. Run: python -I -B tools/box-install/test_setup_helper.py
+
+The escaping tests read values back with Python ports of the readers that
+read the box's keyfiles: GLib's g_key_file_parse_value_as_string and the
+whitespace skip before a value (glib/gkeyfile.c 1782-1788 and 4724-4790 at
+0850e3eec), and NetworkManager's get_bytes (src/libnm-core-impl/nm-keyfile.c
+1453-1583 at eaa5d5d)."""
+
+import json
+import os
+import random
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import setup_helper as sh  # noqa: E402
+
+
+def glib_read_value(raw_after_equals):
+    """GLib's reading of a string value: skip the whitespace after '=', then
+    undo \\s, \\n, \\t, \\r and \\\\. Any other escape is an error."""
+    v = raw_after_equals
+    i = 0
+    while i < len(v) and v[i] in " \t\n\r\f\v":
+        i += 1
+    v = v[i:]
+    out, i = [], 0
+    while i < len(v):
+        c = v[i]
+        if c == "\\":
+            i += 1
+            if i >= len(v):
+                raise ValueError("escape at end of line")
+            e = v[i]
+            m = {"s": " ", "n": "\n", "t": "\t", "r": "\r", "\\": "\\"}
+            if e not in m:
+                raise ValueError("invalid escape")
+            out.append(m[e])
+        else:
+            out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def nm_get_bytes(value):
+    """NetworkManager's get_bytes for a value that holds only digits,
+    whitespace and semicolons: an integer list, each number followed by
+    ';'. Returns None where NetworkManager would fall back to a string."""
+    if not value or any(not (c.isspace() or c.isdigit() or c == ";") for c in value):
+        return None
+    out, i = [], 0
+    while True:
+        while i < len(value) and value[i].isspace():
+            i += 1
+        if i >= len(value):
+            break
+        if not value[i].isdigit():
+            return None
+        n, k = 0, 0
+        while k < 3 and i < len(value) and value[i].isdigit():
+            n = 10 * n + int(value[i])
+            i += 1
+            k += 1
+        if n > 255:
+            return None
+        out.append(n)
+        while i < len(value) and value[i].isspace():
+            i += 1
+        if i >= len(value) or value[i] != ";":
+            return None
+        i += 1
+    return bytes(out) if out else None
+
+
+def keyfile_sections(text):
+    sections, cur = {}, None
+    for line in text.split("\n"):
+        if line.startswith("[") and line.endswith("]"):
+            cur = line[1:-1]
+            sections[cur] = {}
+        elif "=" in line and cur is not None:
+            k, v = line.split("=", 1)
+            sections[cur][k] = v
+    return sections
+
+
+class Escaping(unittest.TestCase):
+    def test_split_terse(self):
+        self.assertEqual(sh.split_terse("a\\:b:c"), ["a:b", "c"])
+        self.assertEqual(sh.split_terse("x\\\\:y"), ["x\\", "y"])
+        self.assertEqual(sh.split_terse(""), [""])
+
+    def test_gkeyfile_escape_cases(self):
+        self.assertEqual(sh.gkeyfile_escape("  a b \\c"), "\\s\\sa b \\\\c")
+        self.assertEqual(sh.gkeyfile_escape("\ta"), "\\ta")
+        self.assertEqual(sh.gkeyfile_escape("a\nb\r"), "a\\nb\\r")
+        self.assertEqual(sh.gkeyfile_escape("ab  "), "ab  ")
+
+    def test_password_round_trip(self):
+        rng = random.Random(7)
+        alphabet = [chr(c) for c in range(32, 127)]
+        samples = [" leading", "trailing ", "  both  ", "a\\b", "\\\\", "semi;colon", "co:lon", "#hash"]
+        samples += ["".join(rng.choice(alphabet) for _ in range(rng.randint(8, 63))) for _ in range(500)]
+        for s in samples:
+            self.assertEqual(glib_read_value(sh.gkeyfile_escape(s)), s, repr(s))
+
+    def test_ssid_bytes_round_trip(self):
+        rng = random.Random(11)
+        samples = [b"A", b"16;17;", b" x ", bytes([0, 255, 59, 92]), ("caf" + chr(0xE9)).encode("utf-8")]
+        samples += [bytes(rng.randrange(256) for _ in range(rng.randint(1, 32))) for _ in range(300)]
+        for raw in samples:
+            self.assertEqual(nm_get_bytes(sh.ssid_bytes_value(raw)), raw, raw)
+
+
+class Scans(unittest.TestCase):
+    def test_classify(self):
+        self.assertEqual(sh.classify(""), "none")
+        self.assertEqual(sh.classify("WPA2"), "wpa-psk")
+        self.assertEqual(sh.classify("WPA1 WPA2"), "wpa-psk")
+        self.assertEqual(sh.classify("WPA2 WPA3"), "wpa-psk")
+        self.assertEqual(sh.classify("WPA3"), "sae")
+        self.assertEqual(sh.classify("OWE"), "owe")
+        self.assertIsNone(sh.classify("WPA2 802.1X"))
+        self.assertIsNone(sh.classify("WEP"))
+
+    def test_parse_scan(self):
+        own = b"box-setup-0001"
+        lines = [
+            "%s:40:WPA2:Infra" % b"Home".hex().upper(),
+            "%s:70:WPA2:Infra" % b"Home".hex().upper(),
+            "%s:90::Infra" % own.hex().upper(),
+            ":80:WPA2:Infra",
+            "%s:60:WPA3:Infra" % b"Next".hex().upper(),
+            "%s:99::Ad-Hoc" % b"Adhoc".hex().upper(),
+            "ZZ:10::Infra",
+        ]
+        nets = sh.parse_scan("\n".join(lines), own)
+        self.assertEqual([n["ssid"] for n in nets], ["Home", "Next"])
+        self.assertEqual(nets[0]["signal"], 70)
+        self.assertEqual(nets[1]["key_mgmt"], "sae")
+
+    def test_valid_password(self):
+        self.assertTrue(sh.valid_password("none", ""))
+        self.assertFalse(sh.valid_password("none", "x"))
+        self.assertTrue(sh.valid_password("owe", ""))
+        self.assertTrue(sh.valid_password("wpa-psk", "12345678"))
+        self.assertFalse(sh.valid_password("wpa-psk", "1234567"))
+        self.assertTrue(sh.valid_password("wpa-psk", "x" * 63))
+        self.assertFalse(sh.valid_password("wpa-psk", "x" * 64))
+        self.assertTrue(sh.valid_password("wpa-psk", "0123456789abcdefABCDEF" * 2 + "01234567890123456789"))
+        self.assertFalse(sh.valid_password("wpa-psk", "0123456789abcdefABCDEF" * 2 + "0123456789012345678g"))
+        # Bytes, not characters: 7 characters and 8 bytes.
+        self.assertTrue(sh.valid_password("wpa-psk", "123456" + chr(0xE9)))
+        self.assertFalse(sh.valid_password("wpa-psk", chr(0xE9) * 32))
+        self.assertTrue(sh.valid_password("sae", chr(0xE9) * 32))
+        self.assertTrue(sh.valid_password("sae", "x"))
+        self.assertTrue(sh.valid_password("sae", "x" * 200))
+        self.assertFalse(sh.valid_password("sae", ""))
+        self.assertFalse(sh.valid_password("wpa-psk", "1234" + chr(9) + "5678"))
+        self.assertFalse(sh.valid_password("sae", "abc" + chr(127)))
+        self.assertFalse(sh.valid_password(None, "12345678"))
+
+    def test_display_name(self):
+        self.assertEqual(sh.display_name(b"Home"), "Home")
+        phone = "Bob" + chr(0x2019) + "s iPhone"
+        self.assertEqual(sh.display_name(phone.encode("utf-8")), phone)
+        # Not UTF-8, so read as ISO-8859-1, as nmcli does in C.UTF-8.
+        self.assertEqual(sh.display_name(b"Caf\xe9"), "Caf" + chr(0xE9))
+        self.assertEqual(sh.display_name(b"a\tb"), "a?b")
+        self.assertEqual(sh.shown("a" + chr(9) + "b" + chr(127)), "a?b?")
+
+    def test_run_gives_nmcli_c_utf8(self):
+        seen = {}
+
+        class Done:
+            returncode = 0
+            stdout = b"ok"
+
+        def fake_run(args, **kw):
+            seen.update(kw["env"])
+            return Done()
+
+        real = sh.subprocess.run
+        sh.subprocess.run = fake_run
+        try:
+            self.assertEqual(sh.run(["nmcli"]), (0, "ok"))
+        finally:
+            sh.subprocess.run = real
+        self.assertEqual(seen["LC_ALL"], "C.UTF-8")
+
+
+class Keyfiles(unittest.TestCase):
+    def test_hotspot_open(self):
+        s = keyfile_sections(sh.keyfile_text("padforge-embedded-setup", "u", b"box", "none", None, hotspot=True))
+        self.assertEqual(s["wifi"]["mode"], "ap")
+        self.assertEqual(s["wifi"]["channel"], "6")
+        self.assertEqual(s["connection"]["autoconnect"], "false")
+        self.assertNotIn("wifi-security", s)
+        self.assertEqual(s["ipv4"]["method"], "shared")
+        self.assertEqual(s["ipv4"]["address1"], "10.42.0.1/24")
+        self.assertEqual(s["ipv6"]["method"], "disabled")
+
+    def test_hotspot_password_turns_pmf_off(self):
+        s = keyfile_sections(sh.keyfile_text("id", "u", b"box", "wpa-psk", " pass\\word", hotspot=True))
+        self.assertEqual(s["wifi-security"]["pmf"], "1")
+        self.assertEqual(s["wifi-security"]["key-mgmt"], "wpa-psk")
+        self.assertEqual(glib_read_value(s["wifi-security"]["psk"]), " pass\\word")
+
+    def test_joined_network(self):
+        raw = ("Caf" + chr(0xE9) + " " + chr(0x2615) + ";").encode("utf-8")
+        s = keyfile_sections(sh.keyfile_text(sh.display_name(raw), "u", raw, "sae", "secret pass"))
+        self.assertEqual(s["wifi"]["mode"], "infrastructure")
+        self.assertEqual(nm_get_bytes(s["wifi"]["ssid"]), raw)
+        self.assertEqual(s["wifi-security"]["key-mgmt"], "sae")
+        self.assertNotIn("pmf", s["wifi-security"])
+        self.assertEqual(s["ipv4"]["method"], "auto")
+        open_ = keyfile_sections(sh.keyfile_text("x", "u", b"x", "none", None))
+        self.assertNotIn("wifi-security", open_)
+        owe = keyfile_sections(sh.keyfile_text("x", "u", b"x", "owe", None))
+        self.assertEqual(owe["wifi-security"], {"key-mgmt": "owe"})
+
+    def test_write_atomic(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "a.nmconnection")
+            sh.write_atomic(p, "x\n")
+            sh.write_atomic(p, "y\n")
+            with open(p) as f:
+                self.assertEqual(f.read(), "y\n")
+            self.assertEqual(os.listdir(d), ["a.nmconnection"])
+
+
+class FakeNm:
+    """NetworkManager stood in for: connections by UUID, a scan list, the
+    keyfiles the helper wrote, and switches for what fails."""
+
+    def __init__(self):
+        self.active_rows = []
+        self.scan_list = []
+        self.loaded = {}
+        self.saved = []
+        self.station_count = 0
+        self.up_ok = {}
+        self.calls = []
+
+    def wait_startup(self, seconds):
+        self.calls.append(("wait_startup",))
+
+    def network_state(self, hotspot_uuid):
+        st = "none"
+        for u, kind, state in self.active_rows:
+            if u == hotspot_uuid or kind == "loopback":
+                continue
+            if state == "activated":
+                return "connected"
+            if state == "activating":
+                st = "activating"
+        return st
+
+    def scan(self, own_raw):
+        self.calls.append(("scan",))
+        return [dict(n) for n in self.scan_list]
+
+    def load(self, path):
+        with open(path, encoding="utf-8") as f:
+            s = keyfile_sections(f.read())
+        self.loaded[s["connection"]["uuid"]] = s
+        self.calls.append(("load", s["connection"]["uuid"]))
+        return True
+
+    def up(self, conn_uuid, wait):
+        self.calls.append(("up", conn_uuid))
+        ok = self.up_ok.get(conn_uuid, True)
+        if ok:
+            kind = "802-11-wireless"
+            self.active_rows = [r for r in self.active_rows if r[1] != kind]
+            self.active_rows.append((conn_uuid, kind, "activated"))
+        return ok
+
+    def down(self, conn_uuid):
+        self.calls.append(("down", conn_uuid))
+        self.active_rows = [r for r in self.active_rows if r[0] != conn_uuid]
+
+    def delete(self, conn_uuid):
+        self.calls.append(("delete", conn_uuid))
+        self.loaded.pop(conn_uuid, None)
+        self.saved = [s for s in self.saved if s[0] != conn_uuid]
+        self.active_rows = [r for r in self.active_rows if r[0] != conn_uuid]
+        return True
+
+    def psk(self, conn_uuid):
+        sec = self.loaded.get(conn_uuid, {}).get("wifi-security", {})
+        return glib_read_value(sec["psk"]) if "psk" in sec else None
+
+    def saved_wifi(self, skip):
+        return [s for s in self.saved if s[0] not in skip]
+
+    def stations(self):
+        return self.station_count
+
+
+class Clock:
+    def __init__(self):
+        self.t = 1000.0
+
+    def __call__(self):
+        return self.t
+
+
+def net(name, key_mgmt="wpa-psk", signal_=50):
+    raw = name.encode("utf-8")
+    return {"id": raw.hex().upper(), "ssid": name, "signal": signal_, "security": "WPA2", "key_mgmt": key_mgmt}
+
+
+class States(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.nm = FakeNm()
+        self.clock = Clock()
+        self.h = sh.Helper(self.nm, "box-setup-0001", None, clock=self.clock, sleep=lambda s: None,
+                           etc_dir=self.tmp.name, hotspot_file=os.path.join(self.tmp.name, "hotspot.nmconnection"),
+                           retry_s=180, idle_limit_s=1800, lost_s=120, join_delay_s=0)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_connected_at_start_stays_off_the_air(self):
+        self.nm.active_rows = [("home", "802-11-wireless", "activated")]
+        self.h.step()
+        self.assertEqual(self.h.state, "connected")
+        self.assertNotIn(("up", self.h.hotspot_uuid), self.nm.calls)
+
+    def test_no_connection_at_start_opens_the_access_point(self):
+        self.nm.scan_list = [net("Home")]
+        self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
+        self.assertIn(("up", self.h.hotspot_uuid), self.nm.calls)
+        self.assertEqual(self.nm.loaded[self.h.hotspot_uuid]["wifi"]["mode"], "ap")
+        self.assertEqual(self.h.answer({"op": "state"})["address"], "10.42.0.1")
+        self.assertEqual(self.h.answer({"op": "networks"})["networks"][0]["ssid"], "Home")
+
+    def test_activating_waits_before_opening(self):
+        self.h.state = "connected"
+        self.nm.active_rows = [("home", "802-11-wireless", "activating")]
+        self.h.step()
+        self.assertEqual(self.h.state, "connecting")
+        self.clock.t += 121
+        self.nm.active_rows = []
+        self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
+
+    def test_saved_network_at_start_waits_before_opening(self):
+        self.nm.scan_list = [net("Away")]
+        self.nm.saved = [("home", "Home")]
+        self.h.step()
+        self.assertEqual(self.h.state, "connecting")
+        self.assertNotIn(("up", self.h.hotspot_uuid), self.nm.calls)
+        self.clock.t += 119
+        self.h.step()
+        self.assertEqual(self.h.state, "connecting")
+        self.clock.t += 2
+        self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
+
+    def test_saved_network_that_comes_back_in_the_wait(self):
+        self.nm.saved = [("home", "Home")]
+        self.h.step()
+        self.clock.t += 60
+        self.nm.active_rows = [("home", "802-11-wireless", "activated")]
+        self.h.step()
+        self.assertEqual(self.h.state, "connected")
+        self.assertNotIn(("up", self.h.hotspot_uuid), self.nm.calls)
+
+    def test_retry_joins_a_saved_network(self):
+        self.nm.scan_list = [net("Home")]
+        self.nm.saved = [("home", "Home")]
+        self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
+        self.nm.active_rows = [(self.h.hotspot_uuid, "802-11-wireless", "activated")]
+        self.clock.t += 179
+        self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
+        self.clock.t += 2
+        self.h.step()
+        self.assertEqual(self.h.state, "connected")
+        self.assertIn(("up", "home"), self.nm.calls)
+
+    def test_retry_joins_a_saved_network_whose_name_is_not_utf8(self):
+        raw = b"Caf\xe9"
+        self.nm.scan_list = sh.parse_scan("%s:60:WPA2:Infra" % raw.hex().upper(), b"box-setup-0001")
+        # nmcli in C.UTF-8 shows these bytes as ISO-8859-1.
+        self.nm.saved = [("cafe", "Caf" + chr(0xE9))]
+        self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
+        self.clock.t += 181
+        self.h.step()
+        self.assertEqual(self.h.state, "connected")
+        self.assertIn(("up", "cafe"), self.nm.calls)
+
+    def test_a_client_holds_off_the_retry(self):
+        self.nm.scan_list = [net("Home")]
+        self.nm.saved = [("home", "Home")]
+        self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
+        self.clock.t += 170
+        self.nm.station_count = 1
+        self.h.step()
+        self.clock.t += 100
+        self.nm.station_count = 0
+        self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
+        self.assertNotIn(("up", "home"), self.nm.calls)
+
+    def test_idle_limit_closes_for_good(self):
+        self.nm.scan_list = [net("Away")]
+        self.h.step()
+        for _ in range(10):
+            self.clock.t += 181
+            self.h.step()
+            if self.h.state == "off":
+                break
+        self.assertEqual(self.h.state, "off")
+        self.assertTrue(self.h.gave_up)
+        self.clock.t += 5000
+        self.h.step()
+        self.assertEqual(self.h.state, "off")
+        self.nm.active_rows = [("home", "802-11-wireless", "activated")]
+        self.h.step()
+        self.assertEqual(self.h.state, "connected")
+
+    def test_join_saves_checks_and_replaces_the_old_profile(self):
+        self.nm.scan_list = [net("Home")]
+        self.nm.saved = [("old", "Home"), ("other", "Elsewhere")]
+        self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        nid = self.h.networks[0]["id"]
+        self.assertEqual(self.h.answer({"op": "join", "id": nid, "password": " pass:\\word "}), {"accepted": True})
+        self.assertEqual(self.h.state, "joining")
+        self.assertEqual(self.h.answer({"op": "join", "id": nid, "password": "12345678"})["accepted"], False)
+        self.h.step()
+        self.assertEqual(self.h.state, "connected")
+        files = [f for f in os.listdir(self.tmp.name) if f.startswith("setup-")]
+        self.assertEqual(len(files), 1)
+        with open(os.path.join(self.tmp.name, files[0]), encoding="utf-8") as f:
+            s = keyfile_sections(f.read())
+        self.assertEqual(glib_read_value(s["wifi-security"]["psk"]), " pass:\\word ")
+        self.assertEqual(nm_get_bytes(s["wifi"]["ssid"]), b"Home")
+        self.assertIn(("delete", "old"), self.nm.calls)
+        self.assertNotIn(("delete", "other"), self.nm.calls)
+        self.assertIsNone(self.h.answer({"op": "state"})["error"])
+
+    def test_join_replaces_an_old_profile_whose_name_has_a_tab(self):
+        raw = b"a\tb"
+        self.nm.scan_list = sh.parse_scan("%s:60:WPA2:Infra" % raw.hex().upper(), b"box-setup-0001")
+        self.nm.saved = [("old", "a" + chr(9) + "b")]
+        self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        nid = self.h.networks[0]["id"]
+        self.assertEqual(self.h.networks[0]["ssid"], "a?b")
+        self.assertTrue(self.h.answer({"op": "join", "id": nid, "password": "12345678"})["accepted"])
+        self.h.step()
+        self.assertEqual(self.h.state, "connected")
+        self.assertIn(("delete", "old"), self.nm.calls)
+
+    def test_join_failure_reopens_with_the_error(self):
+        self.nm.scan_list = [net("Home")]
+        self.h.step()
+        nid = self.h.networks[0]["id"]
+        self.assertTrue(self.h.answer({"op": "join", "id": nid, "password": "wrongpass"})["accepted"])
+        new_uuid_holder = {}
+        real_up = self.nm.up
+
+        def failing_up(conn_uuid, wait):
+            if conn_uuid != self.h.hotspot_uuid:
+                new_uuid_holder["u"] = conn_uuid
+                self.nm.calls.append(("up", conn_uuid))
+                return False
+            return real_up(conn_uuid, wait)
+
+        self.nm.up = failing_up
+        self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
+        self.assertEqual(self.h.answer({"op": "state"})["error"], "could not join")
+        self.assertIn(("delete", new_uuid_holder["u"]), self.nm.calls)
+        self.assertEqual([f for f in os.listdir(self.tmp.name) if f.startswith("setup-")], [])
+
+    def test_stop_during_a_join_does_not_reopen(self):
+        self.nm.scan_list = [net("Home")]
+        self.h.step()
+        nid = self.h.networks[0]["id"]
+        self.assertTrue(self.h.answer({"op": "join", "id": nid, "password": "12345678"})["accepted"])
+        real_up = self.nm.up
+
+        def stopped_up(conn_uuid, wait):
+            if conn_uuid != self.h.hotspot_uuid:
+                self.h.stopping = True
+                self.nm.calls.append(("up", conn_uuid))
+                return False
+            return real_up(conn_uuid, wait)
+
+        self.nm.up = stopped_up
+        before = len(self.nm.calls)
+        self.h.step()
+        after = self.nm.calls[before:]
+        self.assertNotIn(("scan",), after)
+        self.assertNotIn(("up", self.h.hotspot_uuid), after)
+        self.assertEqual([f for f in os.listdir(self.tmp.name) if f.startswith("setup-")], [])
+
+    def test_stop_during_a_retry_tries_no_more_networks(self):
+        self.nm.scan_list = [net("Home"), net("Work")]
+        self.nm.saved = [("home", "Home"), ("work", "Work")]
+        self.h.step()
+        self.clock.t += 121
+        self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
+        real_up = self.nm.up
+
+        def stopped_up(conn_uuid, wait):
+            if conn_uuid != self.h.hotspot_uuid:
+                self.h.stopping = True
+                self.nm.calls.append(("up", conn_uuid))
+                return False
+            return real_up(conn_uuid, wait)
+
+        self.nm.up = stopped_up
+        self.clock.t += 181
+        before = len(self.nm.calls)
+        self.h.step()
+        after = self.nm.calls[before:]
+        self.assertEqual([c for c in after if c[0] == "up"], [("up", "home")])
+
+    def test_join_refusals(self):
+        self.assertEqual(self.h.answer({"op": "join", "id": "41", "password": ""})["error"], "not ready")
+        self.nm.scan_list = [net("Home"), net("Open", "none"), net("Work", None)]
+        self.h.step()
+        self.assertEqual(self.h.answer({"op": "join", "id": "FFFF", "password": "12345678"})["error"],
+                         "unknown network")
+        self.assertEqual(self.h.answer({"op": "join", "id": net("Home")["id"], "password": "short"})["error"],
+                         "bad password")
+        self.assertEqual(self.h.answer({"op": "join", "id": net("Open")["id"], "password": "x"})["error"],
+                         "bad password")
+        self.assertEqual(self.h.answer({"op": "join", "id": net("Work")["id"], "password": "12345678"})["error"],
+                         "unsupported network")
+        self.assertEqual(self.h.answer({"op": "join", "id": 5, "password": "12345678"})["error"], "bad request")
+        self.assertEqual(self.h.answer({"op": "nope"}), {"error": "unknown request"})
+        self.assertEqual(self.h.answer([1]), {"error": "unknown request"})
+
+    def test_another_connection_closes_the_access_point(self):
+        self.h.step()
+        self.assertEqual(self.h.state, "hotspot")
+        self.nm.active_rows.append(("wired", "802-3-ethernet", "activated"))
+        self.h.step()
+        self.assertEqual(self.h.state, "connected")
+        self.assertIn(("down", self.h.hotspot_uuid), self.nm.calls)
+
+
+class Settings(unittest.TestCase):
+    def test_defaults_and_number_kept(self):
+        with tempfile.TemporaryDirectory() as d:
+            n1, p1 = sh.load_settings(os.path.join(d, "missing.json"), d)
+            n2, p2 = sh.load_settings(os.path.join(d, "missing.json"), d)
+            self.assertRegex(n1, r"^box-setup-\d{4}$")
+            self.assertEqual(n1, n2)
+            self.assertIsNone(p1)
+
+    def test_settings_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "setup.json")
+            with open(p, "w", encoding="utf-8") as f:
+                f.write('{"name": "Living room box", "password": "short"}')
+            n, pw = sh.load_settings(p, d)
+            self.assertEqual(n, "Living room box")
+            self.assertIsNone(pw)
+            with open(p, "w", encoding="utf-8") as f:
+                f.write('{"password": "long enough"}')
+            n, pw = sh.load_settings(p, d)
+            self.assertRegex(n, r"^box-setup-\d{4}$")
+            self.assertEqual(pw, "long enough")
+            # A key or a password that a join would take, but that a phone
+            # joining the setup network would have to type.
+            for refused in ("0123456789abcdef" * 4, "caf" + chr(0xE9) + "-password", "x" * 64):
+                with open(p, "w", encoding="utf-8") as f:
+                    json.dump({"password": refused}, f)
+                n, pw = sh.load_settings(p, d)
+                self.assertIsNone(pw)
+                self.assertTrue(sh.valid_password("sae", refused))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,19 @@
+[Unit]
+Description=PadForge Embedded setup helper
+# Opens the setup access point when the box has no network and joins the
+# network a user picks on the page's setup view (setup_helper.py,
+# as root). It waits for
+# NetworkManager's startup itself (nm-online -s).
+Wants=NetworkManager.service
+After=NetworkManager.service
+
+[Service]
+ExecStart=/usr/bin/python3 -I /usr/lib/padforge-embedded/setup-helper
+RuntimeDirectory=padforge-embedded-setup
+RuntimeDirectoryMode=0755
+StateDirectory=padforge-embedded-setup
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,35 @@
+#!/bin/bash
+# Fails the build unless cmdline.txt carries the word resize once, after the
+# first word, since padforge-embedded-resize.service takes it off by
+# removing " resize", and unless that unit is enabled. No other word may
+# start with resize, or the same edit would cut it short. A late hook in a
+# layer that requires rpi-linux-base, so that layer's preimage10-cmdline has
+# written cmdline.txt by now.
+set -eu
+root=$1
+fail() {
+    echo "padforge-embedded-firstboot: $*" >&2
+    exit 1
+}
+f=$root/boot/firmware/cmdline.txt
+[ -f "$f" ] || fail "the image has no cmdline.txt"
+line=$(< "$f")
+if [[ $line == *$'\r'* || $line == *$'\n'* ]]; then
+    fail "cmdline.txt is not one line"
+fi
+read -ra words <<< "$line"
+n=0
+for i in "${!words[@]}"; do
+    case ${words[$i]} in
+        resize)
+            [ "$i" -gt 0 ] || fail "resize is the first word of cmdline.txt"
+            n=$((n + 1))
+            ;;
+        resize*)
+            fail "cmdline.txt has ${words[$i]}"
+            ;;
+    esac
+done
+[ "$n" -eq 1 ] || fail "cmdline.txt has resize $n times"
+[ -L "$root/etc/systemd/system/sysinit.target.wants/padforge-embedded-resize.service" ] ||
+    fail "padforge-embedded-resize.service is not enabled"

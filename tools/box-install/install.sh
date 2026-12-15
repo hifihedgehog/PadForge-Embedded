@@ -16,9 +16,12 @@
 #     metapackage beside each kernel metapackage (linux-image-rpi-v8 gets
 #     linux-headers-rpi-v8), so each kernel update brings its headers and
 #     DKMS builds the module for the new kernel as it arrives.
-#  2. Makes the system user padforge, whose home /var/lib/padforge-embedded
+#  2. Makes the system user _padforge, whose home /var/lib/padforge-embedded
 #     holds the box's program, because PadForge keeps its settings and other
-#     files beside its program (App.xaml.cs 531, SettingsService.cs 251).
+#     files beside its program (App.xaml.cs 531, SettingsService.cs 251). A
+#     box installed before the user had that name gets its account and group
+#     renamed from padforge, and its unit, udev rule and setup helper take
+#     the new name before the new ones replace them.
 #  3. Puts SDL, the shim, the bridge and its script in
 #     /usr/lib/padforge-embedded and the page and the controller art in
 #     /usr/share/padforge-embedded, all owned by root.
@@ -30,8 +33,16 @@
 #     after a reboot, and installs padforge-embedded-bootloader.service,
 #     which turns off network install in the bootloader once
 #     (bootloader-settings). --keep-bootloader leaves the bootloader alone.
-#  6. Installs padforge-embedded.service and enables it. On a running system
-#     it also starts it, unless --no-start or step 5 needs a reboot first.
+#  6. Where network-manager is installed, installs the setup helper
+#     (setup_helper.py), which opens a Wi-Fi access point while the box has
+#     no network and joins the network a user picks on the page's setup
+#     view, the redirect on port 80 (setup-redirect), which sends the access
+#     point's visitors to that view and others to the page at port 8080, and
+#     the file that has NetworkManager's dnsmasq answer every name with the
+#     access point's address.
+#  7. Installs padforge-embedded.service and enables it. On a running system
+#     it also starts it and the setup helper, unless --no-start or step 5
+#     needs a reboot first.
 #
 # Kernels are taken from /lib/modules, not from the running kernel, so the
 # same script builds an image's root, where the running kernel is the build
@@ -101,13 +112,82 @@ say "installing packages"
 # shellcheck disable=SC2086
 DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends $runtime $build
 
-# 2. The box's user.
+# 2. The box's user. Debian's adduser lets a system account's name begin
+# with _ and not a person's (SYS_NAME_REGEX and NAME_REGEX in
+# /etc/adduser.conf), and the image's _apt begins with it too, so the name
+# padforge stays free for the user's own account, which Raspberry Pi
+# Imager can make. useradd, usermod and groupmod take the name
+# (is_valid_name in shadow's lib/chkname.c at 4.17.4). A box installed
+# before had the system account padforge. It is found by its home and its
+# system UID, not by its name, since a person's account can now have that
+# name, and it keeps its UID and GID, so its files keep their owner. It is
+# renamed as rpi-preseed renames the first user (apply_user and
+# _rename_user_live in src/apply/user.sh at 01a35de): never while a process
+# runs as it, with usermod and then groupmod, and the files that name it
+# are rewritten at once, so a run that stops before the new files replace
+# them leaves a box that starts under the new name. Every check that can
+# refuse runs before anything changes.
+U=_padforge
 getent group input > /dev/null || groupadd --system input
-if ! getent passwd padforge > /dev/null; then
-    useradd --system --user-group --home-dir "$H" --no-create-home --shell /usr/sbin/nologin \
-        --comment "PadForge Embedded" padforge
+acct=$(awk -F: -v h="$H" '$6 == h && $3 > 0 && $3 < 1000 { print $1; exit }' /etc/passwd)
+grp=
+if [ -n "$acct" ]; then
+    grp=$(getent group "$(id -g "$acct")" | cut -d: -f1)
+    if [ "$acct" != "$U" ] && getent passwd "$U" > /dev/null; then
+        say "the account $U exists and its home is not $H, so the box's account $acct keeps its name"
+        exit 1
+    fi
+    if [ "$grp" = padforge ] && getent group "$U" > /dev/null; then
+        say "the group $U exists and is not the box's, so the box's group padforge keeps its name"
+        exit 1
+    fi
 fi
-install -d -o padforge -g padforge -m 0750 "$H"
+if [ -n "$acct" ] && { [ "$acct" != "$U" ] || [ "$grp" = padforge ]; }; then
+    was=no
+    if [ "$live" = yes ] && systemctl is-active --quiet padforge-embedded.service; then
+        say "stopping the running box"
+        systemctl stop padforge-embedded.service
+        was=yes
+    fi
+    # usermod refuses an account that a process has as its real, effective
+    # or saved UID (user_busy, lib/user_busy.c 137-139, called at
+    # src/usermod.c 2195-2207 in shadow at 4.17.4), and the box would stay
+    # stopped. This looks for the same three on every thread, starts the
+    # box again and refuses before anything changes. pgrep -u, which
+    # rpi-preseed uses, sees the effective UID alone.
+    if ps -e -L -o ruid=,euid=,suid= | awk -v u="$(id -u "$acct")" '$1 == u || $2 == u || $3 == u { f = 1 } END { exit !f }'; then
+        say "a process still runs as $acct, so the box's account keeps its name"
+        if [ "$was" = yes ]; then systemctl start padforge-embedded.service; fi
+        exit 1
+    fi
+    if [ "$acct" != "$U" ]; then
+        usermod -l "$U" "$acct"
+        say "renamed the box's account $acct to $U"
+        acct=$U
+    fi
+    if [ "$grp" = padforge ]; then
+        groupmod -n "$U" padforge
+        say "renamed the box's group padforge to $U"
+    fi
+fi
+if [ -z "$acct" ]; then
+    if getent group "$U" > /dev/null; then opt="--gid $U"; else opt=--user-group; fi
+    # shellcheck disable=SC2086
+    useradd --system $opt --home-dir "$H" --no-create-home --shell /usr/sbin/nologin \
+        --comment "PadForge Embedded" "$U"
+fi
+# The unit, the udev rule and the setup helper that an earlier install put
+# in place name the account until steps 4, 6 and 7 replace them, so they
+# take its new name now, as rpi-preseed rewrites the sudoers files that
+# name the first user after its rename.
+for f in /etc/systemd/system/padforge-embedded.service /etc/udev/rules.d/70-padforge-embedded.rules "$L/setup-helper"; do
+    if [ -f "$f" ] && grep -qE '^(User|Group)=padforge$|GROUP="padforge"|^PAGE_USER = "padforge"$' "$f"; then
+        sed -i -e 's/^User=padforge$/User=_padforge/' -e 's/^Group=padforge$/Group=_padforge/' \
+            -e 's/GROUP="padforge"/GROUP="_padforge"/' -e 's/^PAGE_USER = "padforge"$/PAGE_USER = "_padforge"/' "$f"
+        say "$f now names $U"
+    fi
+done
+install -d -o "$U" -g "$U" -m 0750 "$H"
 
 # 3. The program and its parts. A program file the old version listed and
 # the new one lacks is removed. The user's files, such as PadForge.xml and
@@ -117,7 +197,7 @@ install -d -o padforge -g padforge -m 0750 "$H"
 # user (man-db.postinst). A list rewritten to name ../../etc/passwd, or a
 # folder in the home swapped for a link, then reaches only what that user
 # could already delete.
-as_box() { setpriv --reuid=padforge --regid=padforge --init-groups -- "$@"; }
+as_box() { setpriv --reuid="$U" --regid="$U" --init-groups -- "$@"; }
 if [ "$live" = yes ] && systemctl is-active --quiet padforge-embedded.service; then
     say "stopping the running box"
     systemctl stop padforge-embedded.service
@@ -213,7 +293,28 @@ if dpkg-query -W -f '${Status}\n' 'linux-image-rpi-*' 2> /dev/null | grep -q 'ok
     fi
 fi
 
-# 6. The service.
+# 6. Setup without a screen. The helper runs nmcli and nm-online, and the
+# access point is NetworkManager's shared mode, so a system whose network
+# another program runs gets none of it and keeps its network as it is. The
+# folder for the dnsmasq file is network-manager's own.
+setup=no
+if dpkg-query -W -f '${Status}\n' network-manager 2> /dev/null | grep -q 'ok installed'; then
+    setup=yes
+    install -m 0755 "$here/setup_helper.py" "$L/setup-helper"
+    install -m 0755 "$here/setup-redirect" "$L/setup-redirect"
+    for u in padforge-embedded-setup.service padforge-embedded-setup-redirect.socket \
+        padforge-embedded-setup-redirect@.service; do
+        install -m 0644 "$here/$u" "/etc/systemd/system/$u"
+    done
+    D=/etc/NetworkManager/dnsmasq-shared.d
+    [ -d "$D" ] || install -d -m 0755 "$D"
+    install -m 0644 "$here/dnsmasq-setup.conf" "$D/padforge-embedded-setup.conf"
+    systemctl enable padforge-embedded-setup.service padforge-embedded-setup-redirect.socket
+else
+    say "network-manager is not installed, so the box opens no setup access point"
+fi
+
+# 7. The service.
 install -m 0644 "$here/padforge-embedded.service" /etc/systemd/system/padforge-embedded.service
 systemctl enable padforge-embedded.service
 if [ "$live" = yes ]; then
@@ -224,6 +325,15 @@ if [ "$live" = yes ]; then
     if [ "$reboot" = yes ]; then
         say "installed. Reboot to start the box"
     elif [ "$start" = yes ]; then
+        # A restart takes a new helper. The helper it stops closes its access
+        # point and leaves the saved networks alone. Another program that
+        # holds port 80 keeps the redirect from listening, and the page
+        # still answers at port 8080.
+        if [ "$setup" = yes ]; then
+            systemctl restart padforge-embedded-setup.service
+            systemctl restart padforge-embedded-setup-redirect.socket ||
+                say "the redirect on port 80 did not start, so the page answers at port 8080 alone"
+        fi
         systemctl start padforge-embedded.service
         say "installed and started"
     else

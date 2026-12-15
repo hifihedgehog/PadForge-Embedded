@@ -12,7 +12,7 @@ pf="$C/pf"
 mkdir -p "$work"
 rm -rf "$work/model-extracts"
 python -I -B "$model/extract.py" "$pf" "$model/extracts.txt" "$work/model-extracts" > "$work/extract.log" || { echo "extract failed"; cat "$work/extract.log"; exit 1; }
-python -I -B "$model/lines.py" "$pf" bb59658c8 "$model/lines.json" "$work/model-extracts" > "$work/lines.log" || { echo "lines failed"; tail "$work/lines.log"; exit 1; }
+python -I -B "$model/lines.py" "$pf" ac1b8cc8a "$model/lines.json" "$work/model-extracts" > "$work/lines.log" || { echo "lines failed"; tail "$work/lines.log"; exit 1; }
 {
     echo '<Project>'
     echo '  <ItemGroup>'
