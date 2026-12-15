@@ -375,14 +375,28 @@
         "last": 1249
       },
       {
-        "text": "            // 1250-1259: a row that only takes output hides the Sticks and Triggers tabs, and the route line's control is tested for null."
+        "text": "            // 1250-1259: a row that only takes output hides the Sticks and Triggers tabs, and the route line's control is tested for null. Each route line's lines declare a route of their own, so each runs in a block that hands its route on.\n            string hapticsRoute;\n            {"
       },
       {
         "first": 1260,
         "last": 1262
       },
       {
-        "text": "            // 1263-1369: the route line shows route ?? string.Empty (1263), and the tabs, cards and route lines SyncTabVisibility sets from these locals. The Key Colors and LED Strips cards (1331-1332) also attach the pad's KeyColors and LedStrips (5448-5484). Both test the page's cards first, so the box runs neither. 1369 keeps the wheel's row for the page's live centering view (2715-2728)."
+        "text": "                hapticsRoute = route;\n            }\n            // 1263-1308: the haptics route line shows its route (1263-1264), and the tabs, cards and lines SyncTabVisibility sets from these locals."
+      },
+      {
+        "first": 1309,
+        "last": 1313
+      },
+      {
+        "text": "            // 1314-1317: the Lighting Hold row and the Lighting Control line take the hold offered (ShowLightingHold and ShowLightingControlLine, 641-702), which the page applies, and the lighting route line's control is tested for null.\n            string lightingRoute;\n            {"
+      },
+      {
+        "first": 1318,
+        "last": 1327
+      },
+      {
+        "text": "                lightingRoute = route;\n            }\n            // 1328-1369: the lighting route line shows its route (1328-1329), and the tabs and cards SyncTabVisibility sets from these locals. The Key Colors and LED Strips cards (1331-1332) also attach the pad's KeyColors and LedStrips (5448-5484). Both test the page's cards first, so the box runs neither. 1369 keeps the wheel's row for the page's live centering view (2715-2728)."
       },
       {
         "first": 1370,
@@ -400,7 +414,7 @@
         "last": 1470
       },
       {
-        "text": "            // 1471-1495: the header's sections and the selected tab follow the groups (1493-1494), which the page sets.\n            return SelectedDeviceCaps.Of(hasAdaptiveTriggers, flydigiModel, hasLightbar, lightbarIsDs4,\n                hasIndicatorLeds, hasGuideLed, hasForceFeedback, hasGyro, hasGyroRate, hasMouse, hasIrPointer,\n                hasImpulseTriggers, hasS2Mag, simulatesGyro, hasRumble, hasTouchpad, hasWheel, hasGenericWheel,\n                hasAudio, hasPeripheralHaptics, hasPeripheralLighting, vendorLightingRow, outputOnlyRow, falconRow,\n                route);"
+        "text": "            // 1471-1495: the header's sections and the selected tab follow the groups (1493-1494), which the page sets.\n            return SelectedDeviceCaps.Of(hasAdaptiveTriggers, flydigiModel, hasLightbar, lightbarIsDs4,\n                hasIndicatorLeds, hasGuideLed, hasForceFeedback, hasGyro, hasGyroRate, hasMouse, hasIrPointer,\n                hasImpulseTriggers, hasS2Mag, simulatesGyro, hasRumble, hasTouchpad, hasWheel, hasGenericWheel,\n                hasAudio, hasPeripheralHaptics, hasPeripheralLighting, vendorLightingRow, outputOnlyRow, falconRow,\n                hapticsRoute,\n                offeredHold, lightingRoute);"
       }
     ],
     "check": {
@@ -433,6 +447,16 @@
       "1261": "PadForge.Common.Input.Peripherals.PeripheralRouteText.Haptics(peripheralRow, slotLive)",
       "1262": ": null;",
       "1263": "PeripheralHapticsRoute.Text = route ?? string.Empty;",
+      "1309": "// The Lighting Hold row sits under the switch for a mouse or",
+      "1313": "int offeredHold = hasPeripheralLighting && !vendorLightingRow ? OfferedLightingHold(lightingRow) : 0;",
+      "1314": "ShowLightingHold(PeripheralClaimLevelRow, PeripheralClaimLevelPicker, PeripheralClaimLevelHostModeItem, offeredHold);",
+      "1316": "if (PeripheralLightingRoute != null)",
+      "1318": "// The hold this controller's claim carries, as the",
+      "1321": "int claimLevel = vendorLightingRow ? 0",
+      "1323": "string route = hasPeripheralLighting",
+      "1325": "slotLive && (vendorLightingRow || routeVm?.DeviceConfig?.PeripheralLightingEnabled == true),",
+      "1327": ": null;",
+      "1328": "PeripheralLightingRoute.Text = route ?? string.Empty;",
       "1331": "SyncKeyColorsCard(hasPeripheralLighting ? lightingRow : null);",
       "1332": "SyncLedStripsCard(hasPeripheralLighting ? lightingRow : null);",
       "1361": "TabWheel.Visibility = (hasWheel || hasGenericWheel) ? Visibility.Visible : Visibility.Collapsed;",
@@ -473,7 +497,7 @@
       },
       {
         "first": 601,
-        "last": 621
+        "last": 639
       },
       {
         "first": 2402,
@@ -482,6 +506,34 @@
       {
         "first": 4783,
         "last": 4790
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 4825,
+        "last": 4837
+      },
+      {
+        "text": "            // 4838-4842: the hex boxes' comment."
+      },
+      {
+        "first": 4843,
+        "last": 4844
+      },
+      {
+        "text": "                // 4845-4890: the hex boxes, the preview and the audio colors' boxes, which the page draws itself."
+      },
+      {
+        "first": 4891,
+        "last": 4897
+      },
+      {
+        "text": "                // 4898-4902: the palette's items, which need no case."
+      },
+      {
+        "first": 4903,
+        "last": 4904
       }
     ],
     "check": {
@@ -505,15 +557,32 @@
       "620": "}));",
       "621": "        }",
       "623": "/// <summary>The lighting holds a mouse or keyboard offers above",
+      "633": "internal static int OfferedLightingHold(PadForge.Engine.Data.UserDevice ud)",
+      "639": "        }",
+      "641": "/// <summary>Shows the Lighting Hold row for a device that offers a",
       "2402": "/// <summary>The lines this page composes from the string table and",
       "2406": "private void RewordComposedLines() => SyncTabVisibility();",
       "2408": "/// <summary>A section's name as its header button says it, for",
       "4783": "/// <summary>Refreshes the groups' visibility when the slot's",
       "4786": "private void OnMappedDevicesChanged(object sender,",
       "4789": "SyncTabVisibility();",
-      "4790": "        }"
+      "4790": "        }",
+      "4825": "private void OnDeviceConfigChanged(object sender, PropertyChangedEventArgs e)",
+      "4833": "if (!Dispatcher.CheckAccess())",
+      "4835": "Dispatcher.BeginInvoke(new Action(() => OnDeviceConfigChanged(sender, e)));",
+      "4837": "            }",
+      "4843": "switch (e.PropertyName)",
+      "4890": "break;",
+      "4891": "// The route line follows the switch even where no claim",
+      "4894": "case nameof(ViewModels.DeviceSlotConfig.PeripheralLightingEnabled):",
+      "4895": "case nameof(ViewModels.DeviceSlotConfig.PeripheralClaimLevel):",
+      "4896": "SyncTabVisibility();",
+      "4897": "break;",
+      "4898": "// Palette items (LightbarPaletteEntry) carry their own",
+      "4903": "            }",
+      "4904": "        }"
     },
-    "prefix": "using System;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
+    "prefix": "using System;\nusing System.ComponentModel;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
     "suffix": "    }\n}"
   },
   {
