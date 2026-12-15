@@ -843,11 +843,14 @@
 }
 .dv-chip:focus-visible::after { inset: calc(-2px - var(--Hairline)); }
 
-/* TestCard (1292-2357): a CardBorder, 12 over the card after it. Its
-   title (1295-1297) is CardTitle at 15 on lines of 21.75, SemiBold in
-   the body face, 4 over what follows, put on its baseline as the page's
+/* TestCard (1293-2357): a CardBorder, 12 over the card after it, its
+   parts one under the next with their margins added, as a StackPanel
+   stacks them (1295), where a block's margins would fold together: the
+   title's 4 and GamepadTest's 8 make 12 (1296, 1299). Its title
+   (1296-1298) is CardTitle at 15 on lines of 21.75, SemiBold in the
+   body face, 4 over what follows, put on its baseline as the page's
    other set lines are (--dv-rise-title). */
-.dv-test.card-border { margin: 0 0 12px; }
+.dv-test.card-border { display: flex; flex-direction: column; margin: 0 0 12px; }
 .dv-test-title {
     position: relative;
     top: var(--dv-rise-title);
@@ -927,11 +930,13 @@
 .dv-pressed-none { margin: 0 6px 6px 0; color: var(--TextFillColorTertiaryBrush); font-size: 12px; line-height: normal; }
 .dv-pressed-tail { margin: 0 0 6px; }
 
-/* RawFullView (1454): 6 over it and 8 from the end. RawSectionLabel
-   (126-128): DeviceSectionTitle, 13 SemiBold in the secondary color on
-   lines of 18.85, 8 over and 6 under. A part in a StackPanel of its own
-   stands 8 over the next. */
-.dv-raw { margin: 6px 8px 0 0; }
+/* RawFullView (1454): 6 over it and 8 from the end, a StackPanel whose
+   parts keep their margins whole, so a part's 8 under it and the next
+   label's 8 over it make 16 (1520 and 127). RawSectionLabel (126-128):
+   DeviceSectionTitle, 13 SemiBold in the secondary color on lines of
+   18.85, 8 over and 6 under. A part in a StackPanel of its own stands 8
+   over the next. */
+.dv-raw { display: flex; flex-direction: column; margin: 6px 8px 0 0; }
 .dv-rawlabel {
     position: relative;
     top: var(--dv-rise-small);
@@ -941,7 +946,7 @@
     font-weight: 600;
     line-height: var(--dv-line-small);
 }
-.dv-rawpart { margin-bottom: 8px; }
+.dv-rawpart { display: flex; flex-direction: column; margin-bottom: 8px; }
 .dv-wrap { display: flex; flex-wrap: wrap; }
 /* A raw cell (RawCellBorder, RawCellBorderActive and RawCellLabel,
    20-53): the field fill inside a hairline, the edge cold while its

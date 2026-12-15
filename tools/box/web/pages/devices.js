@@ -2151,7 +2151,7 @@
         return e;
     }
 
-    // TestCard (1292-2357): a CardBorder 12 over the next card, shown while
+    // TestCard (1293-2357): a CardBorder 12 over the next card, shown while
     // ShowTestCard holds. Its title at 15 on lines of 21.75, 4 over what
     // follows, then the gamepad test, the full readout's own place, and
     // More. The readout stands under More for a device in SDL's gamepad
