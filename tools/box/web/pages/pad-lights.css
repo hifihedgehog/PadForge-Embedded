@@ -192,3 +192,17 @@
     font-size: 13px;
     overflow-wrap: break-word;
 }
+
+/* A Player Pattern item (11995-12154), in the closed box and in the open
+   list, which stands outside the section: five pips 6 before its words,
+   each 6 round with 3 after it, centered on the line. Lit is ember
+   (LedPipOn), unlit a steel outline of 1 (LedPipOff), and a pip whose
+   pattern follows the player's number an ember outline (LedPipAuto). An
+   Ellipse draws its stroke inside its bounds (wpf Ellipse.cs 109-116), as
+   a border does here. */
+.led-pattern { display: inline-flex; align-items: center; }
+.led-pips { display: inline-flex; align-items: center; flex: none; margin-right: 6px; }
+.led-pip { box-sizing: border-box; flex: none; width: 6px; height: 6px; margin-right: 3px; border-radius: 50%; }
+.led-pip.on { background: var(--EmberBrush); }
+.led-pip.off { border: 1px solid var(--SteelLineBrush); }
+.led-pip.auto { border: 1px solid var(--EmberBrush); }

@@ -7,8 +7,9 @@
 //
 // Ported so far: the Lighting group, its game mod line, the Lighting
 // card's head, the mode card's settings but for Screen Color's rows, and
-// the Guide Button LED line in the card's tray. The rest of the tray, the
-// picture of the lit lightbar and the Audio group follow.
+// the Indicator LEDs and Guide Button LED lines in the card's tray. The
+// rest of the tray, the picture of the lit lightbar and the Audio group
+// follow.
 //
 // The section reads PadForge's own objects as the box sends them: the
 // slot's entry in Pads, a PadViewModel, and the entry's DeviceConfig, the
@@ -122,6 +123,33 @@
         Pad_ResetLightbarInputDecay: "Reset Pulse Decay", // 3755
         Pad_Lighting_InputReactive_FixedColor: "Per-Press Flash Color", // 2138
         Pad_Lighting_GamesWin_Hint: "Games take over whenever they write lighting.", // 2071
+        Pad_Lighting_IndicatorLeds: "Indicator LEDs", // 2080
+        Pad_IndicatorLeds_FoldHint: "LED Brightness, Player Pattern, Mute LED Mode", // 2081
+        Pad_Lighting_IndicatorLeds_Subtitle: "Player number row (5 LEDs below the touchpad) and the mute LED " +
+            "above the mic. The brightness control physically only affects the player row. The firmware exposes " +
+            "mute LED states (Off / Solid / Pulse) but no separate mute brightness register.", // 2082
+        Pad_ResetIndicatorLeds: "Reset Indicator LEDs", // 2084
+        Pad_Lighting_LedBrightness: "LED Brightness", // 2092
+        Pad_Lighting_PlayerLed_Brightness_High: "High", // 2100
+        Pad_Lighting_PlayerLed_Brightness_Medium: "Medium", // 2101
+        Pad_Lighting_PlayerLed_Brightness_Low: "Low", // 2102
+        Pad_ResetLedBrightness: "Reset LED Brightness", // 3749
+        Pad_Lighting_PlayerPattern: "Player Pattern", // 2090
+        Pad_Lighting_PlayerLed_PlayerNumber: "Player Number (Default)", // 2094
+        Pad_Lighting_PlayerLed_Off: "Off", // 2093
+        Pad_Lighting_PlayerLed_P1: "Player 1", // 2095
+        Pad_Lighting_PlayerLed_P2: "Player 2", // 2096
+        Pad_Lighting_PlayerLed_P3: "Player 3", // 2097
+        Pad_Lighting_PlayerLed_P4: "Player 4", // 2098
+        Pad_Lighting_PlayerLed_All: "All", // 2099
+        Pad_ResetPlayerPattern: "Reset Player Pattern", // 3750
+        Pad_Lighting_MuteLedMode: "Mute LED Mode", // 2091
+        Pad_Lighting_MicLed_Off: "Off", // 2075
+        Pad_Lighting_MicLed_Solid: "Solid", // 2076
+        Pad_Lighting_MicLed_Pulse: "Pulse", // 2077
+        Pad_Lighting_MicLed_FollowDevice: "Follow Audio Device", // 2078
+        Pad_ResetMuteLedMode: "Reset Mute LED Mode", // 3751
+        Pad_Lighting_MicLed_FollowDevice_Picker: "Audio Device", // 2079
         Pad_Lighting_GuideLed: "Guide Button LED", // 4863
         Pad_GuideLed_FoldHint: "The glow of the Guide or Home button", // 4864
         Pad_Lighting_GuideLed_Subtitle: "Brightness of the glowing Guide or Home button. Xbox One and later " +
@@ -814,6 +842,177 @@
         return body;
     }
 
+    // The Indicator LEDs line (11927-12190)
+
+    // LED Brightness's items (11966-11968): PlayerLedBrightness's names in
+    // its order, High, Medium and Low (DeviceSlotConfig.cs 2146-2151), as
+    // SelectedIndex binds them through EnumIndexConverter
+    // (Converter/EnumIndexConverter.cs 17-32). The line's summary reads the
+    // same names (11939-11946).
+    var LED_BRIGHTNESS = [
+        { text: SW.Pad_Lighting_PlayerLed_Brightness_High, value: "High" },
+        { text: SW.Pad_Lighting_PlayerLed_Brightness_Medium, value: "Medium" },
+        { text: SW.Pad_Lighting_PlayerLed_Brightness_Low, value: "Low" }
+    ];
+
+    // Player Pattern's items (12013-12154), each the PlayerLedMode its Tag
+    // names (DeviceSlotConfig.cs 2122-2132), as SelectedValue binds them by
+    // SelectedValuePath Tag (11991-11992), and the five pips its template
+    // draws: o lit (LedPipOn), - unlit (LedPipOff) and a an ember outline,
+    // the pattern following the player's number (LedPipAuto). Battery's
+    // words are the Guide LED's Battery Level (12132-12136).
+    var LED_PATTERNS = [
+        { text: SW.Pad_Lighting_PlayerLed_PlayerNumber, value: "PlayerNumber", pips: "aaaaa" },
+        { text: SW.Pad_Lighting_PlayerLed_Off, value: "Off", pips: "-----" },
+        { text: SW.Pad_Lighting_PlayerLed_P1, value: "Player1", pips: "--o--" },
+        { text: SW.Pad_Lighting_PlayerLed_P2, value: "Player2", pips: "-o-o-" },
+        { text: SW.Pad_Lighting_PlayerLed_P3, value: "Player3", pips: "o-o-o" },
+        { text: SW.Pad_Lighting_PlayerLed_P4, value: "Player4", pips: "oo-oo" },
+        { text: SW.Pad_Lighting_PlayerLed_All, value: "All", pips: "ooooo" },
+        { text: SW.Pad_Lighting_GuideLed_Battery, value: "Battery", pips: "ooo--" }
+    ];
+
+    // Mute LED Mode's items (12162-12165): MicLedMode's names in its order
+    // (DeviceSlotConfig.cs 2085-2091), by EnumIndexConverter.
+    var MIC_LED_MODES = [
+        { text: SW.Pad_Lighting_MicLed_Off, value: "Off" },
+        { text: SW.Pad_Lighting_MicLed_Solid, value: "Solid" },
+        { text: SW.Pad_Lighting_MicLed_Pulse, value: "Pulse" },
+        { text: SW.Pad_Lighting_MicLed_FollowDevice, value: "FollowDeviceMute" }
+    ];
+
+    // A Player Pattern item as its ContentTemplate draws it, in the open
+    // list and in the closed box alike (the select's boxItemView,
+    // controls/controls.js): a row of five pips, 6 before the words, each
+    // pip 6 round with 3 after it (11995-12012). pad-lights.css draws them.
+    function pipRow(pips, words) {
+        var row = h("span", "led-pattern");
+        var set = el("span", "led-pips", null, row);
+        for (var i = 0; i < pips.length; i++) {
+            var c = pips.charAt(i);
+            el("span", "led-pip " + (c === "o" ? "on" : c === "a" ? "auto" : "off"), null, set);
+        }
+        el("span", "led-pattern-words", words, row);
+        return row;
+    }
+
+    // The Audio Device picker (12180-12186): the endpoints in
+    // MicLedAvailableDevices by Display, writing the picked one's Id to
+    // MicLedFollowDeviceId (DisplayMemberPath and SelectedValuePath), as a
+    // macro step's pickers do (pages/pad-macro-actions.js, picker). An Id
+    // the list does not hold shows no item. A new list shows at once, and
+    // showing it writes nothing. Each time the list opens, the page asks
+    // the box to run MicLedDevicePicker_DropDownOpened (PadPage.xaml.cs
+    // 6451-6467) on the pad's page, which makes the list again
+    // (DeviceSlotConfig.cs 770-774) and keeps the picked Id. The pad lists
+    // the call among its $commands while the box offers it
+    // (model/PageRoot.cs). The box's list is empty:
+    // BuildMicLedDeviceList reads Windows' audio endpoints and gives an
+    // empty list where it cannot (776-793).
+    function audioDevicePicker(src, cfg, pad) {
+        var select = h("select");
+        select.setAttribute("data-ui", "ComboBox");
+        select.style.minWidth = "120px";
+        select.style.maxWidth = "340px";
+        select.setAttribute("aria-label", SW.Pad_Lighting_MicLed_FollowDevice_Picker);
+        var ids = [];
+        function pick(v) {
+            var at = ids.indexOf(v);
+            if (select.selectedIndex !== at) select.selectedIndex = at;
+            if (UI && UI.refresh) UI.refresh(select);
+        }
+        function fill() {
+            select.textContent = "";
+            ids = [];
+            list(cfg.MicLedAvailableDevices).forEach(function (it) {
+                if (!it || typeof it !== "object") return;
+                var opt = el("option", null, it.Display == null ? "" : String(it.Display), select);
+                opt.value = String(ids.length);
+                ids.push(it.Id);
+            });
+            pick(cfg.MicLedFollowDeviceId);
+        }
+        select.addEventListener("change", function () {
+            var i = select.selectedIndex;
+            if (i < 0 || i >= ids.length) return;
+            src.set(cfg, "MicLedFollowDeviceId", ids[i]);
+            src.settle(cfg, "MicLedFollowDeviceId", pick);
+        });
+        select.addEventListener("dropdownopened", function () {
+            if (src.has(pad, "MicLedDevicePicker_DropDownOpened")) src.invoke(pad, "MicLedDevicePicker_DropDownOpened");
+        });
+        src.watch(cfg, "MicLedFollowDeviceId", pick);
+        src.watch(cfg, "MicLedAvailableDevices", fill);
+        fill();
+        return select;
+    }
+
+    // The line, shown for a device with a player row and a mute LED: a
+    // DualSense or a DualSense Edge, or a relayed device that reports them,
+    // such as a phone drawing a DualSense (PadPage.xaml.cs 1166, 1168-1182
+    // and 1373-1374). Its icon is EF31 at 18, its summary the brightness by
+    // its name, and it has a Reset All. The icon is steel, since no IsOn is bound (FoldPart.cs 183-184).
+    // EF31 is a traffic light, which Fluent lacks, and GridCircles24 stands
+    // in for it (web/tools/symbols.py) at 20.83: EF31 inks 0.870 by 1.0 of
+    // its em in Segoe Fluent Icons and GridCircles24 0.752 by 0.752 of its
+    // box, so 18 grows by the lesser ratio. Its rows are the brightness,
+    // the pattern, the mute LED's mode and, while that follows an audio
+    // device, the device. Null where it does not show, or where the box
+    // has not sent the members it binds.
+    var INDICATOR = ["PlayerLedBrightness", "PlayerLedMode", "MicLedMode", "IsMicLedFollowDevice",
+        "MicLedFollowDeviceId", "MicLedAvailableDevices"];
+
+    function indicatorLedsLine(src, cfg, pad, fact) {
+        if (!fact("hasIndicatorLeds") || !sentAll(cfg, INDICATOR)) return null;
+        var line = foldCard(src, {
+            key: "Pad.Lights.Indicators", header: SW.Pad_Lighting_IndicatorLeds, hint: SW.Pad_IndicatorLeds_FoldHint,
+            description: SW.Pad_Lighting_IndicatorLeds_Subtitle, symbol: "GridCircles24", size: 20.83,
+            action: resetAllButton(src, cfg, "ResetIndicatorLedsAllCommand", SW.Pad_ResetIndicatorLeds)
+        });
+        var body = line.body;
+
+        // The summary (11939-11946): IndexTextConverter's name for the
+        // brightness's place, nothing for a place the list lacks
+        // (Converter/FoldSummaryConverters.cs 111-130).
+        function summary(v) {
+            var at = LED_BRIGHTNESS.map(function (b) { return b.value; }).indexOf(v);
+            line.setSummary(at >= 0 ? LED_BRIGHTNESS[at].text : "");
+        }
+        summary(cfg.PlayerLedBrightness);
+        src.watch(cfg, "PlayerLedBrightness", summary);
+
+        // Each picker takes the row's room up to 340 and stands at its left
+        // as wide as its words, 120 at the least.
+        function row(labelWords, picker, reset) {
+            picker.style.maxWidth = "340px";
+            return settingRow({ grow: true, valueWidth: 80, minHeight: 44 }).add(
+                rowLabel("dz-label", labelWords), fillsSlot(picker, 340), reset);
+        }
+        body.appendChild(row(SW.Pad_Lighting_LedBrightness,
+            comboBox(src, cfg, "PlayerLedBrightness", LED_BRIGHTNESS, { minWidth: 120, label: SW.Pad_Lighting_LedBrightness }),
+            resetButton(src, cfg, "ResetPlayerLedBrightnessCommand", SW.Pad_ResetLedBrightness)));
+
+        var pattern = comboBox(src, cfg, "PlayerLedMode", LED_PATTERNS, { minWidth: 120, label: SW.Pad_Lighting_PlayerPattern });
+        pattern.boxItemView = function (opt, i) { return pipRow(LED_PATTERNS[i] ? LED_PATTERNS[i].pips : "", opt.textContent); };
+        body.appendChild(row(SW.Pad_Lighting_PlayerPattern, pattern,
+            resetButton(src, cfg, "ResetPlayerLedModeCommand", SW.Pad_ResetPlayerPattern)));
+
+        body.appendChild(row(SW.Pad_Lighting_MuteLedMode,
+            comboBox(src, cfg, "MicLedMode", MIC_LED_MODES, { minWidth: 120, label: SW.Pad_Lighting_MuteLedMode }),
+            resetButton(src, cfg, "ResetMicLedModeCommand", SW.Pad_ResetMuteLedMode)));
+
+        // The Audio Device row (12177-12189), while the mute LED follows an
+        // audio device (IsMicLedFollowDevice, BoolToVisibilityConverter),
+        // its reset ResetSettingCommand for MicLedFollowDeviceId.
+        var device = row(SW.Pad_Lighting_MicLed_FollowDevice_Picker, audioDevicePicker(src, cfg, pad),
+            settingReset(src, cfg, "ResetSettingCommand", SW.Pad_Lighting_MicLed_FollowDevice_Picker, "MicLedFollowDeviceId"));
+        function follows(v) { show(device, v === true); }
+        follows(cfg.IsMicLedFollowDevice);
+        src.watch(cfg, "IsMicLedFollowDevice", follows);
+        body.appendChild(device);
+        return line;
+    }
+
     // The Guide Button LED line (12262-12316), shown for a device whose
     // Guide or Home button lights (PadPage.xaml.cs 1110-1113, 1346-1347):
     // its icon, E706 at 18, and its Reset All. The icon is steel, since no
@@ -877,7 +1076,7 @@
     // The Lighting card (10706-12319): its head, the mode card, then the
     // lights' lines in the card's tray, PartTray (ControllerIcons.xaml
     // 835-847).
-    function lightingCard(src, cfg, fact) {
+    function lightingCard(src, cfg, pad, fact) {
         var card = cardBorder();
         card.classList.add("lighting-card");
         card.appendChild(lightingHead(src, cfg, fact));
@@ -885,6 +1084,8 @@
         if (mode) card.appendChild(mode);
         var tray = foldTray();
         card.appendChild(tray);
+        var indicators = indicatorLedsLine(src, cfg, pad, fact);
+        if (indicators) tray.appendChild(indicators);
         var guide = guideLedLine(src, cfg, fact);
         if (guide) tray.appendChild(guide);
         return card;
@@ -902,7 +1103,7 @@
         if (!lit || !cfg) return group;
         var stack = el("div", "stack-panel", null, group);
         stack.appendChild(gameModLine(src, pad));
-        stack.appendChild(lightingCard(src, cfg, fact));
+        stack.appendChild(lightingCard(src, cfg, pad, fact));
         return group;
     }
 
