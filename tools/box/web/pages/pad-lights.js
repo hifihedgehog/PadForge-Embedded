@@ -614,23 +614,27 @@
     // under the row above. Each channel's reset is tipped with the block's
     // title and the channel's reset, "{0}: {1}" (FormatTextConverter,
     // Converter/FoldSummaryConverters.cs 141-155).
-    var BATTERY = [["LightbarBatteryLow", "Pad_Lighting_BatteryLowColor"], ["LightbarBatteryHigh", "Pad_Lighting_BatteryHighColor"]];
+    var BATTERY = [
+        { title: "Pad_Lighting_BatteryLowColor", props: ["LightbarBatteryLowR", "LightbarBatteryLowG", "LightbarBatteryLowB"],
+            resets: ["ResetLightbarBatteryLowRCommand", "ResetLightbarBatteryLowGCommand", "ResetLightbarBatteryLowBCommand"] },
+        { title: "Pad_Lighting_BatteryHighColor", props: ["LightbarBatteryHighR", "LightbarBatteryHighG", "LightbarBatteryHighB"],
+            resets: ["ResetLightbarBatteryHighRCommand", "ResetLightbarBatteryHighGCommand", "ResetLightbarBatteryHighBCommand"] }
+    ];
     var CHANNEL_RESETS = ["Pad_ResetLightbarRed", "Pad_ResetLightbarGreen", "Pad_ResetLightbarBlue"];
 
+    // A titled block's resets, each command with its tooltip.
+    function titledResets(title, commands) {
+        return commands.map(function (command, i) {
+            return [command, format(SW.Pad_Lighting_KeyColors_LightColor_Format, [title, SW[CHANNEL_RESETS[i]]])];
+        });
+    }
+
     function batteryColors(src, cfg) {
-        var members = [];
-        BATTERY.forEach(function (b) { RGB.forEach(function (c) { members.push(b[0] + c); }); });
-        if (!sentAll(cfg, members)) return null;
+        if (!BATTERY.every(function (b) { return sentAll(cfg, b.props); })) return null;
         var wrap = h("div", "lighting-block-wrap");
         BATTERY.forEach(function (b) {
-            var title = SW[b[1]];
-            wrap.appendChild(colorBlock(src, cfg, {
-                title: title,
-                props: RGB.map(function (c) { return b[0] + c; }),
-                resets: RGB.map(function (c, i) {
-                    return ["Reset" + b[0] + c + "Command", format(SW.Pad_Lighting_KeyColors_LightColor_Format, [title, SW[CHANNEL_RESETS[i]]])];
-                })
-            }));
+            var title = SW[b.title];
+            wrap.appendChild(colorBlock(src, cfg, { title: title, props: b.props, resets: titledResets(title, b.resets) }));
         });
         return wrap;
     }
@@ -644,27 +648,34 @@
     // only for Low, Mid or High (PadPage.xaml.cs 4935-4944), so it writes
     // no color, and then SyncAudioHexBoxes (4911-4916) sets each band's
     // box from its color. The page does the same.
-    var BANDS = [["Low", "Pad_Lighting_AudioLightbar_LowColor", "ResetLabel_LowColor"],
-        ["Mid", "Pad_Lighting_AudioLightbar_MidColor", "ResetLabel_MidColor"],
-        ["High", "Pad_Lighting_AudioLightbar_HighColor", "ResetLabel_HighColor"]];
+    var BANDS = [
+        { title: "Pad_Lighting_AudioLightbar_LowColor", label: "ResetLabel_LowColor", props: ["AudioLowR", "AudioLowG", "AudioLowB"],
+            resets: [["ResetAudioLowRCommand", "Pad_ResetAudioLowR"], ["ResetAudioLowGCommand", "Pad_ResetAudioLowG"],
+                ["ResetAudioLowBCommand", "Pad_ResetAudioLowB"]] },
+        { title: "Pad_Lighting_AudioLightbar_MidColor", label: "ResetLabel_MidColor", props: ["AudioMidR", "AudioMidG", "AudioMidB"],
+            resets: [["ResetAudioMidRCommand", "Pad_ResetAudioMidR"], ["ResetAudioMidGCommand", "Pad_ResetAudioMidG"],
+                ["ResetAudioMidBCommand", "Pad_ResetAudioMidB"]] },
+        { title: "Pad_Lighting_AudioLightbar_HighColor", label: "ResetLabel_HighColor", props: ["AudioHighR", "AudioHighG", "AudioHighB"],
+            resets: [["ResetAudioHighRCommand", "Pad_ResetAudioHighR"], ["ResetAudioHighGCommand", "Pad_ResetAudioHighG"],
+                ["ResetAudioHighBCommand", "Pad_ResetAudioHighB"]] }
+    ];
 
     function bandColors(src, cfg) {
-        var props = BANDS.map(function (b) { return RGB.map(function (c) { return "Audio" + b[0] + c; }); });
-        if (!props.every(function (p) { return sentAll(cfg, p); })) return null;
+        if (!BANDS.every(function (b) { return sentAll(cfg, b.props); })) return null;
         var wrap = h("div", "lighting-block-wrap");
-        var boxes = props.map(function (p) { return hexBox(src, cfg, p, "band-hex"); });
+        var boxes = BANDS.map(function (b) { return hexBox(src, cfg, b.props, "band-hex"); });
         BANDS.forEach(function (b, i) {
             var dock = h("span", "band-hex-dock");
             dock.appendChild(boxes[i]);
             var reset = h("button", "ui-button quiet-reset");
             reset.type = "button";
             reset.setAttribute("data-ui", "SettingResetButton");
-            reset.setAttribute("data-setting-label", SW[b[2]]);
+            reset.setAttribute("data-setting-label", SW[b.label]);
             reset.addEventListener("click", function () { boxes.forEach(function (x) { x.sync(); }); });
             dock.appendChild(reset);
             wrap.appendChild(colorBlock(src, cfg, {
-                title: SW[b[1]], props: props[i], dock: dock,
-                resets: RGB.map(function (c) { return ["ResetAudio" + b[0] + c + "Command", SW["Pad_ResetAudio" + b[0] + c]]; })
+                title: SW[b.title], props: b.props, dock: dock,
+                resets: b.resets.map(function (r) { return [r[0], SW[r[1]]]; })
             }));
         });
         return wrap;
@@ -719,6 +730,7 @@
     // picker 12 over the three RGB rows, whose resets are tipped as
     // Battery's are.
     var FLASH = ["InputReactiveR", "InputReactiveG", "InputReactiveB"];
+    var FLASH_RESETS = ["ResetInputReactiveRCommand", "ResetInputReactiveGCommand", "ResetInputReactiveBCommand"];
 
     function flashColor(src, cfg) {
         if (!sentAll(cfg, FLASH.concat(["IsInputReactiveFixed"]))) return null;
@@ -727,9 +739,7 @@
         var box = el("div", "lighting-color-box lighting-flash", null, group);
         el("div", "lighting-block-title", title, box);
         box.appendChild(colorPicker(src, cfg, FLASH));
-        rgbRows(src, cfg, FLASH, RGB.map(function (c, i) {
-            return ["ResetInputReactive" + c + "Command", format(SW.Pad_Lighting_KeyColors_LightColor_Format, [title, SW[CHANNEL_RESETS[i]]])];
-        })).forEach(function (r) { box.appendChild(r); });
+        rgbRows(src, cfg, FLASH, titledResets(title, FLASH_RESETS)).forEach(function (r) { box.appendChild(r); });
         function shown(v) { show(group, v === true); }
         shown(cfg.IsInputReactiveFixed);
         src.watch(cfg, "IsInputReactiveFixed", shown);
