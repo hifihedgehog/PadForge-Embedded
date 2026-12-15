@@ -1,8 +1,11 @@
 /* Stand-ins for the Windows calls HIDMaestro.Core makes on its USB/IP device
    path, so its own UsbipEmulatedDevice and HMController run in one process on
-   a Raspberry Pi. BoxBridge loads this library for kernel32.dll, advapi32.dll
-   and cfgmgr32.dll (WinShim.cs). Any other Windows library stays unresolved,
-   so a call outside this set fails loudly instead of doing nothing.
+   a Raspberry Pi, and for the calls PadForge's code makes on the box.
+   BoxBridge loads this library for kernel32.dll, advapi32.dll and
+   cfgmgr32.dll (WinShim.cs), and the box for those and for user32.dll,
+   winmm.dll, setupapi.dll, hid.dll and winscard.dll (model/BoxCore.cs
+   s_standIns). Any other Windows library stays unresolved, so a call outside
+   this set fails loudly instead of doing nothing.
 
    What each call stands in for, and the HIDMaestro code that makes it:
 
@@ -43,12 +46,20 @@
    Win32 error codes go in errno, which .NET reads as the last P/Invoke error
    for a call declared SetLastError on Unix. */
 #define _GNU_SOURCE
+#include <dirent.h>
 #include <dlfcn.h>
 #include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
+#include <linux/input.h>
 #include <pthread.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/epoll.h>
+#include <sys/inotify.h>
+#include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <sys/syscall.h>
 #include <time.h>
@@ -83,7 +94,7 @@ typedef uint16_t WCHAR;
 #define WIN_BUILTIN_ADMINISTRATORS_SID 26
 #define FILETIME_UNIX_EPOCH 116444736000000000LL /* 100 ns units from 1601 to 1970 */
 
-enum kind { K_EVENT = 1, K_TIMER, K_SECTION, K_PIPE };
+enum kind { K_EVENT = 1, K_TIMER, K_SECTION, K_PIPE, K_HIDFILE };
 
 struct object {
     enum kind kind;
@@ -96,6 +107,8 @@ struct object {
     int64_t due_ns, period_ns;
     uint8_t *base;      /* section */
     size_t size;
+    uint16_t vid, pid, version; /* HID file: a keyboard's or mouse's path opened */
+    WCHAR *product;
 };
 
 struct handle {
@@ -198,6 +211,8 @@ static void release(struct object *o)
     }
     if (o->kind == K_SECTION && o->base)
         munmap(o->base, o->size);
+    if (o->kind == K_HIDFILE)
+        free(o->product);
     free(o);
 }
 
@@ -819,22 +834,25 @@ EXPORT DWORD SetThreadExecutionState(DWORD flags)
 }
 
 /* Files and devices, for PadForge's HidHideController (HidHideController.cs
-   427, 781, 878, 2589 and 2608). The box has no Windows file or device
-   namespace, so every open fails with ERROR_FILE_NOT_FOUND, the answer
-   HidHideController gives for a PC with no HidHide, whose control device is
-   not there (lines 419-423). */
+   427, 781, 878, 2589 and 2608) and its Raw Input reader. The box has no
+   Windows file or device namespace. The path of a keyboard or mouse that Raw
+   Input lists opens, for the reader's HidD_GetAttributes and
+   HidD_GetProductString (open_device_path, below). Every other open fails
+   with ERROR_FILE_NOT_FOUND, the answer HidHideController gives for a PC
+   with no HidHide, whose control device is not there (lines 419-423). */
+static HANDLE open_device_path(const WCHAR *name);
+
 EXPORT HANDLE CreateFileW(const WCHAR *name, DWORD access, DWORD share, void *security, DWORD disposition,
                           DWORD flags, HANDLE template_file)
 {
-    (void)name;
     (void)access;
     (void)share;
     (void)security;
     (void)disposition;
     (void)flags;
     (void)template_file;
-    errno = ERROR_FILE_NOT_FOUND;
-    return (HANDLE)(intptr_t)-1;
+    HANDLE h = open_device_path(name);
+    return h ? h : (HANDLE)(intptr_t)-1;
 }
 
 /* The device tree as setupapi and hid.dll read it, for PadForge's device
@@ -903,14 +921,11 @@ EXPORT void HidD_GetHidGuid(GUID *guid)
         *guid = hid;
 }
 
-/* Modules and windows, for the Engine's raw input readers (RawInputListener.cs
-   1619-1650, PrecisionTouchpadReader.cs 1065-1094). GetModuleHandleW of no
-   name answers the program's own handle, as Windows answers the .exe's. A
-   named Windows module is never loaded on the box (ERROR_MOD_NOT_FOUND). The
-   box has no window system: RegisterClassExW registers no class
-   (ERROR_NOT_SUPPORTED), and CreateWindowExW then finds none to make a window
-   from (ERROR_CANNOT_FIND_WND_CLASS). Both readers stop there, RawInputListener
-   with "Windows did not make its message window" (1645-1650). */
+/* Modules, for the Engine's raw input readers (RawInputListener.cs 1619-1650,
+   PrecisionTouchpadReader.cs 1065-1094). GetModuleHandleW of no name answers
+   the program's own handle, as Windows answers the .exe's. A named Windows
+   module is never loaded on the box (ERROR_MOD_NOT_FOUND). The readers' window
+   classes and windows are further down, with Raw Input. */
 #define ERROR_NOT_SUPPORTED 50
 #define ERROR_MOD_NOT_FOUND 126
 #define ERROR_CANNOT_FIND_WND_CLASS 1407
@@ -922,13 +937,6 @@ EXPORT HANDLE GetModuleHandleW(const WCHAR *name)
         return NULL;
     }
     return dlopen(NULL, RTLD_NOW);
-}
-
-EXPORT uint16_t RegisterClassExW(const void *window_class)
-{
-    (void)window_class;
-    errno = ERROR_NOT_SUPPORTED;
-    return 0;
 }
 
 /* Window events, for PadForge's foreground watch (InputService.UiPark.cs
@@ -977,38 +985,6 @@ EXPORT HANDLE GetCurrentThread(void)
     return (HANDLE)(intptr_t)-2;
 }
 
-/* UnregisterClassW for a class the box never registered: FALSE with
-   ERROR_CLASS_DOES_NOT_EXIST, as Windows answers. WindowsTabletReader's
-   cleanup calls it after a failed start (MessageLoop's finally). */
-#define ERROR_CLASS_DOES_NOT_EXIST 1411
-
-EXPORT BOOL UnregisterClassW(const WCHAR *class_name, HANDLE instance)
-{
-    (void)class_name;
-    (void)instance;
-    errno = ERROR_CLASS_DOES_NOT_EXIST;
-    return 0;
-}
-
-EXPORT HANDLE CreateWindowExW(DWORD ex_style, const WCHAR *class_name, const WCHAR *window_name, DWORD style, int x,
-                              int y, int width, int height, HANDLE parent, HANDLE menu, HANDLE instance, void *param)
-{
-    (void)ex_style;
-    (void)class_name;
-    (void)window_name;
-    (void)style;
-    (void)x;
-    (void)y;
-    (void)width;
-    (void)height;
-    (void)parent;
-    (void)menu;
-    (void)instance;
-    (void)param;
-    errno = ERROR_CANNOT_FIND_WND_CLASS;
-    return NULL;
-}
-
 /* Displays, for PadForge's DisplayBounds (Common/Crosshairs/DisplayBounds.cs
    46-59), which TouchControllerService reads while InputService is built.
    The box has no display. EnumDisplayMonitors finds no monitor and returns
@@ -1044,21 +1020,2041 @@ EXPORT BOOL GetMonitorInfoW(void *monitor, void *info)
     return 0;
 }
 
-/* Raw Input, for the Engine's RawInputListener, which the poll loop asks for
-   its keyboards and mice on every pass (RawInputListener.cs 808-825). The box
-   has no Raw Input, so GetRawInputDeviceList lists no device, as Windows does
-   when none is attached: the count call, with no list, sets the count to 0 and
-   returns 0, and ReadHandles takes that as an empty listing (lines 813-814).
-   A list of another element size fails as Windows fails it. */
-EXPORT uint32_t GetRawInputDeviceList(void *list, uint32_t *count, uint32_t size)
+/* ---- user32: message-only windows, their queues, and Raw Input ---- */
+
+/* The Engine reads keyboards and mice through Raw Input (RawInputListener.cs
+   1608-1745): a message-only window, the keyboard and mouse usages
+   registered to it with RIDEV_INPUTSINK, and each WM_INPUT record read with
+   GetRawInputData. The touchpad and tablet readers make message-only windows
+   of their own (PrecisionTouchpadReader.cs 1063-1131, WindowsTabletReader.cs
+   251-300). The box has no window system, so this library keeps the part of
+   one those readers use: window classes, message-only windows, a message
+   queue for each thread, and the Raw Input calls, with the box's keyboards
+   and mice read from evdev. Each call answers as Wine's does, at the lines
+   cited with it.
+
+   What the box leaves out. A window other than a message-only one (parent
+   HWND_MESSAGE) is not made (ERROR_NOT_SUPPORTED), since the box has no
+   display: the touch controller overlay's class now registers, and its
+   window fails as before (TouchControllerOverlay.cs 232-243). A window is
+   sent none of the messages of its making or its end (WM_NCCREATE,
+   WM_CREATE, WM_DESTROY), and none of the three readers' window procedures
+   acts on them. GetMessageW takes no filter, which no caller passes.
+   TranslateMessage translates nothing, since the box posts no WM_KEYDOWN,
+   and DefWindowProcW returns 0.
+
+   Raw Input lists keyboards and mice only. A Consumer Control collection, a
+   touchpad, a pen or a touchscreen needs a HID collection's preparsed data
+   (RIM_TYPEHID), which evdev does not give, so none is listed and the
+   touchpad and tablet readers find nothing. No WM_INPUT_DEVICE_CHANGE is
+   sent: Wine sends it only for a usage registered with RIDEV_DEVNOTIFY
+   (rawinput.c 603-625 and 648, queue.c 2138), the Engine registers its
+   keyboards and mice without it, and no HID collection is listed for the
+   usages that carry it. The Engine lists its keyboards and mice again on
+   every pass (RawInputListener.cs 808-825), so it sees them come and go.
+   The box never has the foreground, so a record goes only to a usage
+   registered with RIDEV_INPUTSINK, with RIM_INPUTSINK in the message's
+   wParam (queue.c 2139-2143). A key still reaches the Linux console as
+   well, since nothing grabs the device. */
+
+#define WM_QUIT 0x0012u
+#define WM_INPUT 0x00FFu
+#define WM_KEYDOWN 0x0100u
+#define WM_KEYUP 0x0101u
+#define WM_SYSKEYDOWN 0x0104u
+#define WM_SYSKEYUP 0x0105u
+#define ERROR_ACCESS_DENIED 5
+#define ERROR_INSUFFICIENT_BUFFER 122
+#define ERROR_NOACCESS 998
+#define ERROR_INVALID_WINDOW_HANDLE 1400
+#define ERROR_CLASS_ALREADY_EXISTS 1410
+#define ERROR_CLASS_DOES_NOT_EXIST 1411
+#define ERROR_CLASS_HAS_WINDOWS 1412
+#define ERROR_NOT_ENOUGH_QUOTA 1816
+#define HWND_MESSAGE ((HANDLE)(intptr_t)-3)
+#define RIM_TYPEMOUSE 0u
+#define RIM_TYPEKEYBOARD 1u
+#define RIM_INPUTSINK 1
+#define RIDEV_REMOVE 0x1u
+#define RIDEV_INPUTSINK 0x100u
+#define RID_INPUT 0x10000003u
+#define RID_HEADER 0x10000005u
+#define RIDI_PREPARSEDDATA 0x20000005u
+#define RIDI_DEVICENAME 0x20000007u
+#define RIDI_DEVICEINFO 0x2000000Bu
+#define RI_KEY_BREAK 0x1u
+#define RI_KEY_E0 0x2u
+#define RI_KEY_E1 0x4u
+#define RI_MOUSE_WHEEL 0x0400u
+#define RI_MOUSE_HORIZONTAL_WHEEL 0x0800u
+#define MOUSE_MOVE_ABSOLUTE 0x1u
+#define VK_LBUTTON 0x01
+#define VK_RBUTTON 0x02
+#define VK_MBUTTON 0x04
+#define VK_XBUTTON1 0x05
+#define VK_XBUTTON2 0x06
+#define VK_CLEAR 0x0C
+#define VK_SHIFT 0x10
+#define VK_CONTROL 0x11
+#define VK_MENU 0x12
+#define VK_PRIOR 0x21
+#define VK_NEXT 0x22
+#define VK_END 0x23
+#define VK_HOME 0x24
+#define VK_LEFT 0x25
+#define VK_UP 0x26
+#define VK_RIGHT 0x27
+#define VK_DOWN 0x28
+#define VK_INSERT 0x2D
+#define VK_DELETE 0x2E
+#define VK_NUMPAD0 0x60
+#define VK_DECIMAL 0x6E
+#define VK_F10 0x79
+#define VK_NUMLOCK 0x90
+#define VK_LSHIFT 0xA0
+#define VK_RSHIFT 0xA1
+#define VK_LCONTROL 0xA2
+#define VK_RCONTROL 0xA3
+#define VK_LMENU 0xA4
+#define VK_RMENU 0xA5
+
+/* Wine sets no limit on a queue. This library stops one at 10,000 messages,
+   so a pump that no longer reads cannot grow it without end. A post past the
+   limit fails with ERROR_NOT_ENOUGH_QUOTA, and a record past it is
+   dropped. */
+#define QUEUE_LIMIT 10000u
+
+typedef intptr_t (*WNDPROC)(HANDLE window, uint32_t message, intptr_t wparam, intptr_t lparam);
+
+typedef struct
 {
-    if (count == NULL || size != 2 * sizeof(void *))
+    uint32_t cbSize, style;
+    WNDPROC lpfnWndProc;
+    int32_t cbClsExtra, cbWndExtra;
+    HANDLE hInstance, hIcon, hCursor, hbrBackground;
+    const WCHAR *lpszMenuName, *lpszClassName;
+    HANDLE hIconSm;
+} WNDCLASSEXW;
+
+typedef struct
+{
+    HANDLE hwnd;
+    uint32_t message;
+    intptr_t wParam, lParam;
+    uint32_t time;
+    POINT pt;
+    uint32_t lPrivate;
+} MSG;
+
+typedef struct
+{
+    uint32_t dwType, dwSize;
+    HANDLE hDevice;
+    intptr_t wParam;
+} RAWINPUTHEADER;
+
+typedef struct
+{
+    uint16_t MakeCode, Flags, Reserved, VKey;
+    uint32_t Message, ExtraInformation;
+} RAWKEYBOARD;
+
+typedef struct
+{
+    uint16_t usFlags, pad;
+    uint16_t usButtonFlags, usButtonData;
+    uint32_t ulRawButtons;
+    int32_t lLastX, lLastY;
+    uint32_t ulExtraInformation;
+} RAWMOUSE;
+
+typedef struct
+{
+    uint16_t usUsagePage, usUsage;
+    uint32_t dwFlags;
+    HANDLE hwndTarget;
+} RAWINPUTDEVICE;
+
+typedef struct
+{
+    HANDLE hDevice;
+    uint32_t dwType;
+} RAWINPUTDEVICELIST;
+
+typedef struct
+{
+    uint32_t cbSize, dwType;
+    union
     {
+        struct
+        {
+            uint32_t dwId, dwNumberOfButtons, dwSampleRate;
+            int32_t fHasHorizontalWheel;
+        } mouse;
+        struct
+        {
+            uint32_t dwType, dwSubType, dwKeyboardMode, dwNumberOfFunctionKeys, dwNumberOfIndicators,
+                dwNumberOfKeysTotal;
+        } keyboard;
+    } u;
+} RID_DEVICE_INFO;
+
+typedef struct
+{
+    uint32_t Size;
+    uint16_t VendorID, ProductID, VersionNumber;
+} HIDD_ATTRIBUTES;
+
+/* The sizes PadForge's declarations give these structures on a 64-bit
+   build (RawInputListener.cs 82-205). */
+_Static_assert(sizeof(WNDCLASSEXW) == 80, "WNDCLASSEXW");
+_Static_assert(sizeof(MSG) == 48, "MSG");
+_Static_assert(sizeof(RAWINPUTHEADER) == 24, "RAWINPUTHEADER");
+_Static_assert(sizeof(RAWKEYBOARD) == 16, "RAWKEYBOARD");
+_Static_assert(sizeof(RAWMOUSE) == 24, "RAWMOUSE");
+_Static_assert(sizeof(RAWINPUTDEVICE) == 16, "RAWINPUTDEVICE");
+_Static_assert(sizeof(RAWINPUTDEVICELIST) == 16, "RAWINPUTDEVICELIST");
+_Static_assert(sizeof(RID_DEVICE_INFO) == 32, "RID_DEVICE_INFO");
+_Static_assert(sizeof(HIDD_ATTRIBUTES) == 12, "HIDD_ATTRIBUTES");
+
+struct wclass
+{
+    struct wclass *next;
+    WCHAR *name;
+    uint16_t atom;
+    WNDPROC proc;
+    int windows;
+};
+
+struct record
+{
+    uint32_t id, type;
+    HANDLE device;
+    union
+    {
+        RAWKEYBOARD keyboard;
+        RAWMOUSE mouse;
+    } data;
+};
+
+struct qmsg
+{
+    struct qmsg *next;
+    HANDLE hwnd;
+    uint32_t message, time;
+    intptr_t wparam, lparam;
+    struct record *record;
+};
+
+struct queue
+{
+    struct queue *next;
+    DWORD thread;
+    struct qmsg *head, *tail;
+    unsigned count;
+    pthread_cond_t ready;
+    struct record *current; /* the record of the last WM_INPUT GetMessageW returned */
+};
+
+struct window
+{
+    struct window *next;
+    HANDLE hwnd;
+    struct wclass *cls;
+    struct queue *queue; /* its thread's */
+};
+
+struct notice
+{
+    struct notice *next;
+};
+
+/* One evdev node: a keyboard, a mouse or both. */
+struct node
+{
+    struct node *next;
+    uint64_t id; /* its key in the reader's epoll set, from 1 */
+    int fd;
+    char name[16]; /* "eventN" */
+    int keyboard, mouse, absolute, high_res_wheel, high_res_hwheel;
+    HANDLE keyboard_handle, mouse_handle;
+    WCHAR *keyboard_path, *mouse_path, *product;
+    uint16_t vid, pid, version;
+    int dropping;          /* after SYN_DROPPED, until the next SYN_REPORT */
+    uint8_t held_vk[256];  /* for each key code, the virtual key its make set, or 0 */
+    uint8_t held_buttons;  /* a bit for each entry of mouse_buttons */
+    uint16_t button_flags; /* this frame's */
+    int32_t dx, dy, wheel, hwheel, ax, ay, ax_min, ax_max, ay_min, ay_max;
+    int moved;
+};
+
+static pthread_mutex_t ui = PTHREAD_MUTEX_INITIALIZER;
+static struct wclass *classes;
+static struct window *windows;
+static struct queue *queues;
+static struct notice *notices;
+static struct node *nodes; /* in the order they were found */
+static uintptr_t next_hwnd = 0x100010;
+static uintptr_t next_device = 0x10001;
+static uint64_t next_node = 1;
+static uint32_t next_record = 1;
+static RAWINPUTDEVICE registrations[64];
+static unsigned registration_count;
+/* For each virtual key: 0x80 down, 0x40 pressed since GetAsyncKeyState last
+   read it, 0x01 toggled. Wine's desktop key state (queue.c 1610-1680). */
+static uint8_t keystate[256];
+static int alt_pressed;
+static pthread_key_t queue_key;
+static pthread_once_t queue_key_once = PTHREAD_ONCE_INIT;
+static pthread_once_t reader_once = PTHREAD_ONCE_INIT;
+static int reader_epoll = -1, reader_inotify = -1;
+
+static size_t wide_len(const WCHAR *s)
+{
+    size_t n = 0;
+    while (s[n])
+        n++;
+    return n;
+}
+
+static WCHAR *wide_copy(const WCHAR *s)
+{
+    size_t n = wide_len(s) + 1;
+    WCHAR *c = malloc(n * sizeof *c);
+    if (c)
+        memcpy(c, s, n * sizeof *c);
+    return c;
+}
+
+/* Class names and device paths match without regard to case, as Wine's atom
+   table matches names (atom.c 255). The names here are ASCII. */
+static int wide_equal(const WCHAR *a, const WCHAR *b)
+{
+    for (;; a++, b++) {
+        WCHAR x = *a, y = *b;
+        if (x >= 'a' && x <= 'z')
+            x -= 'a' - 'A';
+        if (y >= 'a' && y <= 'z')
+            y -= 'a' - 'A';
+        if (x != y)
+            return 0;
+        if (!x)
+            return 1;
+    }
+}
+
+static uint32_t tick_ms(void)
+{
+    return (uint32_t)(mono_ns() / 1000000);
+}
+
+/* Caller holds ui. A class by name, or by an atom below 0x10000. */
+static struct wclass *find_class(const WCHAR *name)
+{
+    uintptr_t atom = (uintptr_t)name;
+    for (struct wclass *c = classes; c; c = c->next)
+        if (atom < 0x10000 ? c->atom == atom : wide_equal(c->name, name))
+            return c;
+    return NULL;
+}
+
+/* Caller holds ui. */
+static struct window *find_window(HANDLE hwnd)
+{
+    for (struct window *w = windows; w; w = w->next)
+        if (w->hwnd == hwnd)
+            return w;
+    return NULL;
+}
+
+static void queue_gone(void *p);
+
+static void make_queue_key(void)
+{
+    pthread_key_create(&queue_key, queue_gone);
+}
+
+/* Caller holds ui. The calling thread's queue, made when make is set: a
+   thread gets its queue from its first window call, as on Windows. */
+static struct queue *own_queue(int make)
+{
+    pthread_once(&queue_key_once, make_queue_key);
+    struct queue *q = pthread_getspecific(queue_key);
+    if (q || !make)
+        return q;
+    q = calloc(1, sizeof *q);
+    if (!q)
+        return NULL;
+    if (pthread_setspecific(queue_key, q)) {
+        free(q);
+        return NULL;
+    }
+    pthread_cond_init(&q->ready, NULL);
+    q->thread = (DWORD)syscall(SYS_gettid);
+    q->next = queues;
+    queues = q;
+    return q;
+}
+
+static void free_message(struct qmsg *m)
+{
+    free(m->record);
+    free(m);
+}
+
+/* Caller holds ui. The record, when there is one, becomes the queue's. */
+static int post(struct queue *q, HANDLE hwnd, uint32_t message, intptr_t wparam, intptr_t lparam,
+                struct record *record)
+{
+    if (q->count >= QUEUE_LIMIT) {
+        errno = ERROR_NOT_ENOUGH_QUOTA;
+        return 0;
+    }
+    struct qmsg *m = malloc(sizeof *m);
+    if (!m) {
+        errno = ERROR_NOT_ENOUGH_MEMORY;
+        return 0;
+    }
+    m->next = NULL;
+    m->hwnd = hwnd;
+    m->message = message;
+    m->time = tick_ms();
+    m->wparam = wparam;
+    m->lparam = lparam;
+    m->record = record;
+    if (q->tail)
+        q->tail->next = m;
+    else
+        q->head = m;
+    q->tail = m;
+    q->count++;
+    pthread_cond_signal(&q->ready);
+    return 1;
+}
+
+/* Caller holds ui. The window's posted messages go with it. */
+static void destroy_window(struct window *w)
+{
+    struct queue *q = w->queue;
+    struct qmsg **p = &q->head, *last = NULL;
+    while (*p) {
+        struct qmsg *m = *p;
+        if (m->hwnd == w->hwnd) {
+            *p = m->next;
+            q->count--;
+            free_message(m);
+        } else {
+            last = m;
+            p = &m->next;
+        }
+    }
+    q->tail = last;
+    w->cls->windows--;
+    for (struct window **pp = &windows; *pp; pp = &(*pp)->next)
+        if (*pp == w) {
+            *pp = w->next;
+            break;
+        }
+    free(w);
+}
+
+/* A thread's end takes its windows and its queue, as on Windows. */
+static void queue_gone(void *p)
+{
+    struct queue *q = p;
+    pthread_mutex_lock(&ui);
+    for (struct window *w = windows, *next; w; w = next) {
+        next = w->next;
+        if (w->queue == q)
+            destroy_window(w);
+    }
+    for (struct queue **pp = &queues; *pp; pp = &(*pp)->next)
+        if (*pp == q) {
+            *pp = q->next;
+            break;
+        }
+    while (q->head) {
+        struct qmsg *m = q->head;
+        q->head = m->next;
+        free_message(m);
+    }
+    free(q->current);
+    pthread_mutex_unlock(&ui);
+    pthread_cond_destroy(&q->ready);
+    free(q);
+}
+
+/* RegisterClassExW, as Wine's NtUserRegisterClassExWOW (win32u class.c
+   601-606) and the server's create_class (server class.c 205-283): a
+   WNDCLASSEXW of its own size and no negative extra bytes, the name copied,
+   ERROR_CLASS_ALREADY_EXISTS for a name already registered, and the lowest
+   free atom from 0xC001, 0xC000 being reserved (atom.c 192-199). */
+EXPORT uint16_t RegisterClassExW(const WNDCLASSEXW *wc)
+{
+    if (!wc || wc->cbSize != sizeof *wc || wc->cbClsExtra < 0 || wc->cbWndExtra < 0 ||
+        (uintptr_t)wc->lpszClassName < 0x10000) {
+        errno = ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    WCHAR *name = wide_copy(wc->lpszClassName);
+    if (!name) {
+        errno = ERROR_NOT_ENOUGH_MEMORY;
+        return 0;
+    }
+    pthread_mutex_lock(&ui);
+    if (find_class(name)) {
+        pthread_mutex_unlock(&ui);
+        free(name);
+        errno = ERROR_CLASS_ALREADY_EXISTS;
+        return 0;
+    }
+    uint16_t atom = 0;
+    for (uint32_t a = 0xC001; a <= 0xFFFF && !atom; a++) {
+        struct wclass *c = classes;
+        while (c && c->atom != a)
+            c = c->next;
+        if (!c)
+            atom = (uint16_t)a;
+    }
+    struct wclass *c = atom ? calloc(1, sizeof *c) : NULL;
+    if (!c || !own_queue(1)) {
+        pthread_mutex_unlock(&ui);
+        free(c);
+        free(name);
+        errno = ERROR_NOT_ENOUGH_MEMORY;
+        return 0;
+    }
+    c->name = name;
+    c->atom = atom;
+    c->proc = wc->lpfnWndProc;
+    c->next = classes;
+    classes = c;
+    pthread_mutex_unlock(&ui);
+    errno = 0;
+    return atom;
+}
+
+/* UnregisterClassW, by name or by atom, as the server's destroy_class
+   (server class.c 288-300): ERROR_CLASS_DOES_NOT_EXIST for no such class,
+   and ERROR_CLASS_HAS_WINDOWS while a window of it is left. */
+EXPORT BOOL UnregisterClassW(const WCHAR *class_name, HANDLE instance)
+{
+    (void)instance;
+    pthread_mutex_lock(&ui);
+    struct wclass *c = find_class(class_name);
+    if (!c || c->windows) {
+        pthread_mutex_unlock(&ui);
+        errno = c ? ERROR_CLASS_HAS_WINDOWS : ERROR_CLASS_DOES_NOT_EXIST;
+        return 0;
+    }
+    for (struct wclass **p = &classes; *p; p = &(*p)->next)
+        if (*p == c) {
+            *p = c->next;
+            break;
+        }
+    pthread_mutex_unlock(&ui);
+    free(c->name);
+    free(c);
+    errno = 0;
+    return 1;
+}
+
+/* CreateWindowExW makes a message-only window, owned by the calling thread,
+   of a class given by name or by atom. */
+EXPORT HANDLE CreateWindowExW(DWORD ex_style, const WCHAR *class_name, const WCHAR *window_name, DWORD style, int x,
+                              int y, int width, int height, HANDLE parent, HANDLE menu, HANDLE instance, void *param)
+{
+    (void)ex_style;
+    (void)window_name;
+    (void)style;
+    (void)x;
+    (void)y;
+    (void)width;
+    (void)height;
+    (void)menu;
+    (void)instance;
+    (void)param;
+    if (parent != HWND_MESSAGE) {
+        errno = ERROR_NOT_SUPPORTED;
+        return NULL;
+    }
+    pthread_mutex_lock(&ui);
+    struct wclass *c = find_class(class_name);
+    if (!c) {
+        pthread_mutex_unlock(&ui);
+        errno = ERROR_CANNOT_FIND_WND_CLASS;
+        return NULL;
+    }
+    struct queue *q = own_queue(1);
+    struct window *w = q ? malloc(sizeof *w) : NULL;
+    if (!w) {
+        pthread_mutex_unlock(&ui);
+        errno = ERROR_NOT_ENOUGH_MEMORY;
+        return NULL;
+    }
+    HANDLE hwnd = (HANDLE)next_hwnd;
+    next_hwnd += 0x10;
+    w->hwnd = hwnd;
+    w->cls = c;
+    w->queue = q;
+    c->windows++;
+    w->next = windows;
+    windows = w;
+    pthread_mutex_unlock(&ui);
+    errno = 0;
+    return hwnd;
+}
+
+/* DestroyWindow destroys only a window of the calling thread, and answers
+   ERROR_ACCESS_DENIED for any other handle, as Wine's user_destroy_window
+   does (window.c 5458-5466). Each reader destroys its window on the thread
+   that made it (RawInputListener.cs 1735, PrecisionTouchpadReader.cs 1119,
+   WindowsTabletReader.cs 294). */
+EXPORT BOOL DestroyWindow(HANDLE hwnd)
+{
+    pthread_mutex_lock(&ui);
+    struct window *w = find_window(hwnd);
+    if (!w || w->queue != own_queue(0)) {
+        pthread_mutex_unlock(&ui);
+        errno = ERROR_ACCESS_DENIED;
+        return 0;
+    }
+    destroy_window(w);
+    pthread_mutex_unlock(&ui);
+    errno = 0;
+    return 1;
+}
+
+/* PostMessageW, as Wine's NtUserPostMessage (message.c 4686-4716): no window
+   posts to the calling thread (4709), and an unknown window fails with
+   ERROR_INVALID_WINDOW_HANDLE. The box has no top-level windows to
+   broadcast to. */
+EXPORT BOOL PostMessageW(HANDLE hwnd, uint32_t message, intptr_t wparam, intptr_t lparam)
+{
+    pthread_mutex_lock(&ui);
+    struct window *w = hwnd ? find_window(hwnd) : NULL;
+    struct queue *q = hwnd ? (w ? w->queue : NULL) : own_queue(1);
+    if (!q) {
+        pthread_mutex_unlock(&ui);
+        errno = hwnd ? ERROR_INVALID_WINDOW_HANDLE : ERROR_NOT_ENOUGH_MEMORY;
+        return 0;
+    }
+    int ok = post(q, hwnd, message, wparam, lparam, NULL);
+    pthread_mutex_unlock(&ui);
+    if (ok)
+        errno = 0;
+    return ok;
+}
+
+/* PostThreadMessageW: a thread with no queue fails with
+   ERROR_INVALID_PARAMETER, as Wine's server answers (queue.c 3147-3162). */
+EXPORT BOOL PostThreadMessageW(DWORD thread, uint32_t message, intptr_t wparam, intptr_t lparam)
+{
+    pthread_mutex_lock(&ui);
+    struct queue *q = queues;
+    while (q && q->thread != thread)
+        q = q->next;
+    int ok = q && post(q, NULL, message, wparam, lparam, NULL);
+    pthread_mutex_unlock(&ui);
+    if (!q)
+        errno = ERROR_INVALID_PARAMETER;
+    else if (ok)
+        errno = 0;
+    return ok;
+}
+
+/* GetMessageW waits for the thread's next message and returns FALSE for
+   WM_QUIT (message.c 3611-3642). A WM_INPUT's record becomes the thread's,
+   the one GetRawInputData reads, in place of the one before, and the
+   message's lParam is its id (process_rawinput_message, rawinput.c
+   568-597). */
+EXPORT BOOL GetMessageW(MSG *msg, HANDLE hwnd, uint32_t first, uint32_t last)
+{
+    if (!msg) {
+        errno = ERROR_NOACCESS;
+        return -1;
+    }
+    if (hwnd || first || last) {
+        errno = ERROR_INVALID_PARAMETER;
+        return -1;
+    }
+    pthread_mutex_lock(&ui);
+    struct queue *q = own_queue(1);
+    if (!q) {
+        pthread_mutex_unlock(&ui);
+        errno = ERROR_NOT_ENOUGH_MEMORY;
+        return -1;
+    }
+    while (!q->head)
+        pthread_cond_wait(&q->ready, &ui);
+    struct qmsg *m = q->head;
+    q->head = m->next;
+    if (!q->head)
+        q->tail = NULL;
+    q->count--;
+    if (m->record) {
+        free(q->current);
+        q->current = m->record;
+        m->record = NULL;
+    }
+    pthread_mutex_unlock(&ui);
+    msg->hwnd = m->hwnd;
+    msg->message = m->message;
+    msg->wParam = m->wparam;
+    msg->lParam = m->lparam;
+    msg->time = m->time;
+    msg->pt.x = msg->pt.y = 0;
+    msg->lPrivate = 0;
+    free(m);
+    errno = 0;
+    return msg->message != WM_QUIT;
+}
+
+/* DispatchMessageW calls the window's procedure outside the lock. A thread
+   message returns 0, and an unknown window fails with
+   ERROR_INVALID_WINDOW_HANDLE (message.c 4034-4069). */
+EXPORT intptr_t DispatchMessageW(const MSG *msg)
+{
+    if (!msg || !msg->hwnd)
+        return 0;
+    pthread_mutex_lock(&ui);
+    struct window *w = find_window(msg->hwnd);
+    WNDPROC proc = w ? w->cls->proc : NULL;
+    pthread_mutex_unlock(&ui);
+    if (!w) {
+        errno = ERROR_INVALID_WINDOW_HANDLE;
+        return 0;
+    }
+    return proc ? proc(msg->hwnd, msg->message, msg->wParam, msg->lParam) : 0;
+}
+
+EXPORT BOOL TranslateMessage(const MSG *msg)
+{
+    (void)msg;
+    return 0;
+}
+
+EXPORT intptr_t DefWindowProcW(HANDLE hwnd, uint32_t message, intptr_t wparam, intptr_t lparam)
+{
+    (void)hwnd;
+    (void)message;
+    (void)wparam;
+    (void)lparam;
+    return 0;
+}
+
+/* RegisterDeviceNotificationW, for the tablet reader (WindowsTabletReader.cs
+   271): a handle that is never notified, since no device interface is ever
+   listed (SetupDiGetClassDevsW's set is empty). */
+EXPORT HANDLE RegisterDeviceNotificationW(HANDLE recipient, const void *filter, DWORD flags)
+{
+    (void)recipient;
+    (void)filter;
+    (void)flags;
+    struct notice *n = malloc(sizeof *n);
+    if (!n) {
+        errno = ERROR_NOT_ENOUGH_MEMORY;
+        return NULL;
+    }
+    pthread_mutex_lock(&ui);
+    n->next = notices;
+    notices = n;
+    pthread_mutex_unlock(&ui);
+    errno = 0;
+    return n;
+}
+
+EXPORT BOOL UnregisterDeviceNotification(HANDLE handle)
+{
+    pthread_mutex_lock(&ui);
+    for (struct notice **p = &notices; *p; p = &(*p)->next)
+        if (*p == handle) {
+            struct notice *n = *p;
+            *p = n->next;
+            pthread_mutex_unlock(&ui);
+            free(n);
+            errno = 0;
+            return 1;
+        }
+    pthread_mutex_unlock(&ui);
+    errno = ERROR_INVALID_HANDLE;
+    return 0;
+}
+
+/* ---- Raw Input: the keyboards and mice, read from evdev ---- */
+
+static void start_reader(void);
+
+/* RegisterRawInputDevices, as Wine's (rawinput.c 627-700): an element of its
+   own size, RIDEV_INPUTSINK only with a window and RIDEV_REMOVE only
+   without, and one registration for each usage, which a later one replaces
+   and RIDEV_REMOVE takes away. */
+EXPORT BOOL RegisterRawInputDevices(const RAWINPUTDEVICE *devices, uint32_t count, uint32_t size)
+{
+    if (size != sizeof(RAWINPUTDEVICE)) {
+        errno = ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    if (!devices && count) {
+        errno = ERROR_NOACCESS;
+        return 0;
+    }
+    for (uint32_t i = 0; i < count; i++)
+        if (((devices[i].dwFlags & RIDEV_INPUTSINK) && !devices[i].hwndTarget) ||
+            ((devices[i].dwFlags & RIDEV_REMOVE) && devices[i].hwndTarget)) {
+            errno = ERROR_INVALID_PARAMETER;
+            return 0;
+        }
+    start_reader();
+    pthread_mutex_lock(&ui);
+    for (uint32_t i = 0; i < count; i++) {
+        unsigned at = 0;
+        while (at < registration_count && (registrations[at].usUsagePage != devices[i].usUsagePage ||
+                                           registrations[at].usUsage != devices[i].usUsage))
+            at++;
+        if (devices[i].dwFlags & RIDEV_REMOVE) {
+            if (at < registration_count) {
+                memmove(&registrations[at], &registrations[at + 1],
+                        (registration_count - at - 1) * sizeof registrations[0]);
+                registration_count--;
+            }
+        } else if (at < registration_count) {
+            registrations[at] = devices[i];
+        } else if (registration_count < sizeof registrations / sizeof registrations[0]) {
+            registrations[registration_count++] = devices[i];
+        } else {
+            pthread_mutex_unlock(&ui);
+            errno = ERROR_NOT_ENOUGH_MEMORY;
+            return 0;
+        }
+    }
+    pthread_mutex_unlock(&ui);
+    errno = 0;
+    return 1;
+}
+
+/* Caller holds ui. Posts the record to the window that usage 6 (keyboard)
+   or 2 (mouse) of page 1 is registered to with RIDEV_INPUTSINK, or frees
+   it. */
+static void deliver(struct record *r, uint16_t usage)
+{
+    struct window *w = NULL;
+    for (unsigned i = 0; i < registration_count; i++)
+        if (registrations[i].usUsagePage == 1 && registrations[i].usUsage == usage) {
+            if (registrations[i].dwFlags & RIDEV_INPUTSINK)
+                w = find_window(registrations[i].hwndTarget);
+            break;
+        }
+    if (!w) {
+        free(r);
+        return;
+    }
+    r->id = next_record++;
+    if (!next_record)
+        next_record = 1;
+    if (!post(w->queue, w->hwnd, WM_INPUT, RIM_INPUTSINK, (intptr_t)r->id, r))
+        free(r);
+}
+
+/* GetRawInputData reads the record of the thread's last WM_INPUT, as Wine's
+   (rawinput.c 494-566): the header size must be RAWINPUTHEADER's, no buffer
+   asks the size, and a short one fails with ERROR_INSUFFICIENT_BUFFER. The
+   header's wParam is 0, as Wine's raw records carry it (queue.c 2000 and
+   2044). */
+EXPORT uint32_t GetRawInputData(HANDLE handle, uint32_t command, void *data, uint32_t *size, uint32_t header_size)
+{
+    pthread_mutex_lock(&ui);
+    struct queue *q = own_queue(0);
+    struct record *r = q ? q->current : NULL;
+    int error = 0;
+    uint32_t result = 0;
+    if (!r || (uintptr_t)handle != r->id)
+        error = ERROR_INVALID_HANDLE;
+    else if (header_size != sizeof(RAWINPUTHEADER) || (command != RID_HEADER && command != RID_INPUT))
+        error = ERROR_INVALID_PARAMETER;
+    else if (!size)
+        error = ERROR_NOACCESS;
+    else {
+        uint32_t body = r->type == RIM_TYPEKEYBOARD ? sizeof(RAWKEYBOARD) : sizeof(RAWMOUSE);
+        uint32_t want = sizeof(RAWINPUTHEADER) + (command == RID_INPUT ? body : 0);
+        if (!data) {
+            *size = want;
+        } else if (*size < want) {
+            error = ERROR_INSUFFICIENT_BUFFER;
+        } else {
+            RAWINPUTHEADER h = { r->type, sizeof(RAWINPUTHEADER) + body, r->device, 0 };
+            memcpy(data, &h, sizeof h);
+            if (command == RID_INPUT)
+                memcpy((uint8_t *)data + sizeof h, &r->data, body);
+            result = command == RID_INPUT ? h.dwSize : sizeof h;
+        }
+    }
+    pthread_mutex_unlock(&ui);
+    errno = error;
+    return error ? (uint32_t)-1 : result;
+}
+
+/* GetRawInputDeviceList, as Wine's (rawinput.c 327-371), with the mice
+   before the keyboards, the order Wine finds them in (rawinput.c
+   303-304). */
+EXPORT uint32_t GetRawInputDeviceList(RAWINPUTDEVICELIST *list, uint32_t *count, uint32_t size)
+{
+    if (size != sizeof(RAWINPUTDEVICELIST)) {
         errno = ERROR_INVALID_PARAMETER;
         return (uint32_t)-1;
     }
-    if (list == NULL) *count = 0;
-    return 0;
+    if (!count) {
+        errno = ERROR_NOACCESS;
+        return (uint32_t)-1;
+    }
+    start_reader();
+    pthread_mutex_lock(&ui);
+    uint32_t n = 0;
+    for (int keyboards = 0; keyboards < 2; keyboards++)
+        for (struct node *d = nodes; d; d = d->next) {
+            if (!(keyboards ? d->keyboard : d->mouse))
+                continue;
+            if (list && n < *count) {
+                list[n].hDevice = keyboards ? d->keyboard_handle : d->mouse_handle;
+                list[n].dwType = keyboards ? RIM_TYPEKEYBOARD : RIM_TYPEMOUSE;
+            }
+            n++;
+        }
+    pthread_mutex_unlock(&ui);
+    if (!list) {
+        *count = n;
+        errno = 0;
+        return 0;
+    }
+    if (*count < n) {
+        *count = n;
+        errno = ERROR_INSUFFICIENT_BUFFER;
+        return (uint32_t)-1;
+    }
+    errno = 0;
+    return n;
+}
+
+/* Caller holds ui. The node of a Raw Input handle, and whether the handle
+   is its mouse. */
+static struct node *find_device(HANDLE handle, int *mouse)
+{
+    for (struct node *d = nodes; d; d = d->next) {
+        if (d->keyboard && d->keyboard_handle == handle) {
+            *mouse = 0;
+            return d;
+        }
+        if (d->mouse && d->mouse_handle == handle) {
+            *mouse = 1;
+            return d;
+        }
+    }
+    return NULL;
+}
+
+/* GetRawInputDeviceInfoW, as Wine's (rawinput.c 379-449): a name's length
+   counts characters and its null, and the device information is Wine's for
+   every keyboard and every mouse (rawinput.c 74-75). A keyboard or a mouse
+   has no preparsed data. */
+EXPORT uint32_t GetRawInputDeviceInfoW(HANDLE handle, uint32_t command, void *data, uint32_t *size)
+{
+    if (!size) {
+        errno = ERROR_NOACCESS;
+        return (uint32_t)-1;
+    }
+    if (command != RIDI_DEVICENAME && command != RIDI_DEVICEINFO && command != RIDI_PREPARSEDDATA) {
+        errno = ERROR_INVALID_PARAMETER;
+        return (uint32_t)-1;
+    }
+    start_reader();
+    pthread_mutex_lock(&ui);
+    int mouse = 0;
+    struct node *d = find_device(handle, &mouse);
+    if (!d) {
+        pthread_mutex_unlock(&ui);
+        errno = ERROR_INVALID_HANDLE;
+        return (uint32_t)-1;
+    }
+    uint32_t have = *size, len = 0;
+    if (command == RIDI_DEVICENAME) {
+        const WCHAR *path = mouse ? d->mouse_path : d->keyboard_path;
+        len = (uint32_t)wide_len(path) + 1;
+        if (data && len <= have)
+            memcpy(data, path, len * sizeof(WCHAR));
+    } else if (command == RIDI_DEVICEINFO) {
+        RID_DEVICE_INFO info;
+        memset(&info, 0, sizeof info);
+        info.cbSize = sizeof info;
+        info.dwType = mouse ? RIM_TYPEMOUSE : RIM_TYPEKEYBOARD;
+        if (mouse) {
+            info.u.mouse.dwId = 1;
+            info.u.mouse.dwNumberOfButtons = 5;
+        } else {
+            info.u.keyboard.dwKeyboardMode = 1;
+            info.u.keyboard.dwNumberOfFunctionKeys = 12;
+            info.u.keyboard.dwNumberOfIndicators = 3;
+            info.u.keyboard.dwNumberOfKeysTotal = 101;
+        }
+        len = sizeof info;
+        if (data && len <= have)
+            memcpy(data, &info, len);
+    }
+    *size = len;
+    pthread_mutex_unlock(&ui);
+    if (!data) {
+        errno = 0;
+        return 0;
+    }
+    if (have < len) {
+        errno = ERROR_INSUFFICIENT_BUFFER;
+        return (uint32_t)-1;
+    }
+    errno = 0;
+    return len;
+}
+
+/* GetAsyncKeyState, as Wine's (input.c 871-899): 0x8000 while the key is
+   down, and 1 once for a press since the last ask. */
+EXPORT int16_t GetAsyncKeyState(int key)
+{
+    if (key < 0 || key >= 256)
+        return 0;
+    start_reader();
+    pthread_mutex_lock(&ui);
+    uint8_t state = keystate[key];
+    keystate[key] &= (uint8_t)~0x40;
+    pthread_mutex_unlock(&ui);
+    return (int16_t)((state & 0x80 ? 0x8000 : 0) | (state & 0x40 ? 1 : 0));
+}
+
+/* A device's path opens as a file for PadForge's HidD_GetAttributes and
+   HidD_GetProductString (RawInputListener.cs 1077-1116 and 1379-1420). The
+   file holds the device's ids and product string as they were when it was
+   opened. */
+static HANDLE open_device_path(const WCHAR *name)
+{
+    static const char prefix[] = "\\\\?\\HID#";
+    errno = ERROR_FILE_NOT_FOUND;
+    if (!name)
+        return NULL;
+    for (size_t i = 0; i < sizeof prefix - 1; i++)
+        if (name[i] != (WCHAR)prefix[i])
+            return NULL;
+    start_reader();
+    struct object init;
+    memset(&init, 0, sizeof init);
+    int found = 0;
+    pthread_mutex_lock(&ui);
+    for (struct node *d = nodes; d && !found; d = d->next)
+        if ((d->keyboard && wide_equal(d->keyboard_path, name)) || (d->mouse && wide_equal(d->mouse_path, name))) {
+            init.vid = d->vid;
+            init.pid = d->pid;
+            init.version = d->version;
+            init.product = d->product ? wide_copy(d->product) : NULL;
+            found = 1;
+        }
+    pthread_mutex_unlock(&ui);
+    if (!found) {
+        errno = ERROR_FILE_NOT_FOUND;
+        return NULL;
+    }
+    HANDLE h = create(K_HIDFILE, NULL, &init);
+    if (!h)
+        free(init.product);
+    return h;
+}
+
+/* HidD_GetAttributes, as Wine's (hid/hidd.c 62-79). */
+EXPORT BOOL HidD_GetAttributes(HANDLE file, HIDD_ATTRIBUTES *attributes)
+{
+    pthread_mutex_lock(&lock);
+    struct handle *h = lookup(file);
+    if (!h || h->obj->kind != K_HIDFILE || !attributes) {
+        pthread_mutex_unlock(&lock);
+        errno = attributes ? ERROR_INVALID_HANDLE : ERROR_NOACCESS;
+        return 0;
+    }
+    attributes->Size = sizeof *attributes;
+    attributes->VendorID = h->obj->vid;
+    attributes->ProductID = h->obj->pid;
+    attributes->VersionNumber = h->obj->version;
+    pthread_mutex_unlock(&lock);
+    errno = 0;
+    return 1;
+}
+
+/* HidD_GetProductString, as Wine answers it (hid/hidd.c 129-133,
+   hidclass.sys device.c 576-603, winebus.sys main.c 1447-1451): the string
+   with its null, or ERROR_INSUFFICIENT_BUFFER when that does not fit. A
+   device with no name answers an empty string. */
+EXPORT BOOL HidD_GetProductString(HANDLE file, void *buffer, uint32_t length)
+{
+    static const WCHAR none = 0;
+    pthread_mutex_lock(&lock);
+    struct handle *h = lookup(file);
+    if (!h || h->obj->kind != K_HIDFILE) {
+        pthread_mutex_unlock(&lock);
+        errno = ERROR_INVALID_HANDLE;
+        return 0;
+    }
+    const WCHAR *product = h->obj->product ? h->obj->product : &none;
+    size_t bytes = (wide_len(product) + 1) * sizeof(WCHAR);
+    int error = bytes > length || !buffer ? ERROR_INSUFFICIENT_BUFFER : 0;
+    if (!error)
+        memcpy(buffer, product, bytes);
+    pthread_mutex_unlock(&lock);
+    errno = error;
+    return !error;
+}
+
+/* The keys. key_map's scan codes and virtual keys come from the reference
+   clones keymap.py names, and keymap.py --check winshim.c compares the
+   table here with what it makes. */
+struct key_entry
+{
+    uint16_t scan;
+    uint8_t vk, numpad;
+};
+
+/* Made by keymap.py. Index: Linux key code. scan: Windows' scan code,
+   0x1xx for an E0 key and 0x2xx for an E1 key. vk: the United States
+   layout's virtual-key code. numpad: KBDNUMPAD, a key NumLock turns into
+   a digit. */
+static const struct key_entry key_map[256] = {
+    [  1] = { 0x001, 0x1B, 0 }, /* KEY_ESC, VK_ESCAPE */
+    [  2] = { 0x002, 0x31, 0 }, /* KEY_1, '1' */
+    [  3] = { 0x003, 0x32, 0 }, /* KEY_2, '2' */
+    [  4] = { 0x004, 0x33, 0 }, /* KEY_3, '3' */
+    [  5] = { 0x005, 0x34, 0 }, /* KEY_4, '4' */
+    [  6] = { 0x006, 0x35, 0 }, /* KEY_5, '5' */
+    [  7] = { 0x007, 0x36, 0 }, /* KEY_6, '6' */
+    [  8] = { 0x008, 0x37, 0 }, /* KEY_7, '7' */
+    [  9] = { 0x009, 0x38, 0 }, /* KEY_8, '8' */
+    [ 10] = { 0x00A, 0x39, 0 }, /* KEY_9, '9' */
+    [ 11] = { 0x00B, 0x30, 0 }, /* KEY_0, '0' */
+    [ 12] = { 0x00C, 0xBD, 0 }, /* KEY_MINUS, VK_OEM_MINUS */
+    [ 13] = { 0x00D, 0xBB, 0 }, /* KEY_EQUAL, VK_OEM_PLUS */
+    [ 14] = { 0x00E, 0x08, 0 }, /* KEY_BACKSPACE, VK_BACK */
+    [ 15] = { 0x00F, 0x09, 0 }, /* KEY_TAB, VK_TAB */
+    [ 16] = { 0x010, 0x51, 0 }, /* KEY_Q, 'Q' */
+    [ 17] = { 0x011, 0x57, 0 }, /* KEY_W, 'W' */
+    [ 18] = { 0x012, 0x45, 0 }, /* KEY_E, 'E' */
+    [ 19] = { 0x013, 0x52, 0 }, /* KEY_R, 'R' */
+    [ 20] = { 0x014, 0x54, 0 }, /* KEY_T, 'T' */
+    [ 21] = { 0x015, 0x59, 0 }, /* KEY_Y, 'Y' */
+    [ 22] = { 0x016, 0x55, 0 }, /* KEY_U, 'U' */
+    [ 23] = { 0x017, 0x49, 0 }, /* KEY_I, 'I' */
+    [ 24] = { 0x018, 0x4F, 0 }, /* KEY_O, 'O' */
+    [ 25] = { 0x019, 0x50, 0 }, /* KEY_P, 'P' */
+    [ 26] = { 0x01A, 0xDB, 0 }, /* KEY_LEFTBRACE, VK_OEM_4 */
+    [ 27] = { 0x01B, 0xDD, 0 }, /* KEY_RIGHTBRACE, VK_OEM_6 */
+    [ 28] = { 0x01C, 0x0D, 0 }, /* KEY_ENTER, VK_RETURN */
+    [ 29] = { 0x01D, 0xA2, 0 }, /* KEY_LEFTCTRL, VK_LCONTROL */
+    [ 30] = { 0x01E, 0x41, 0 }, /* KEY_A, 'A' */
+    [ 31] = { 0x01F, 0x53, 0 }, /* KEY_S, 'S' */
+    [ 32] = { 0x020, 0x44, 0 }, /* KEY_D, 'D' */
+    [ 33] = { 0x021, 0x46, 0 }, /* KEY_F, 'F' */
+    [ 34] = { 0x022, 0x47, 0 }, /* KEY_G, 'G' */
+    [ 35] = { 0x023, 0x48, 0 }, /* KEY_H, 'H' */
+    [ 36] = { 0x024, 0x4A, 0 }, /* KEY_J, 'J' */
+    [ 37] = { 0x025, 0x4B, 0 }, /* KEY_K, 'K' */
+    [ 38] = { 0x026, 0x4C, 0 }, /* KEY_L, 'L' */
+    [ 39] = { 0x027, 0xBA, 0 }, /* KEY_SEMICOLON, VK_OEM_1 */
+    [ 40] = { 0x028, 0xDE, 0 }, /* KEY_APOSTROPHE, VK_OEM_7 */
+    [ 41] = { 0x029, 0xC0, 0 }, /* KEY_GRAVE, VK_OEM_3 */
+    [ 42] = { 0x02A, 0xA0, 0 }, /* KEY_LEFTSHIFT, VK_LSHIFT */
+    [ 43] = { 0x02B, 0xDC, 0 }, /* KEY_BACKSLASH, VK_OEM_5 */
+    [ 44] = { 0x02C, 0x5A, 0 }, /* KEY_Z, 'Z' */
+    [ 45] = { 0x02D, 0x58, 0 }, /* KEY_X, 'X' */
+    [ 46] = { 0x02E, 0x43, 0 }, /* KEY_C, 'C' */
+    [ 47] = { 0x02F, 0x56, 0 }, /* KEY_V, 'V' */
+    [ 48] = { 0x030, 0x42, 0 }, /* KEY_B, 'B' */
+    [ 49] = { 0x031, 0x4E, 0 }, /* KEY_N, 'N' */
+    [ 50] = { 0x032, 0x4D, 0 }, /* KEY_M, 'M' */
+    [ 51] = { 0x033, 0xBC, 0 }, /* KEY_COMMA, VK_OEM_COMMA */
+    [ 52] = { 0x034, 0xBE, 0 }, /* KEY_DOT, VK_OEM_PERIOD */
+    [ 53] = { 0x035, 0xBF, 0 }, /* KEY_SLASH, VK_OEM_2 */
+    [ 54] = { 0x036, 0xA1, 0 }, /* KEY_RIGHTSHIFT, VK_RSHIFT */
+    [ 55] = { 0x037, 0x6A, 0 }, /* KEY_KPASTERISK, VK_MULTIPLY */
+    [ 56] = { 0x038, 0xA4, 0 }, /* KEY_LEFTALT, VK_LMENU */
+    [ 57] = { 0x039, 0x20, 0 }, /* KEY_SPACE, VK_SPACE */
+    [ 58] = { 0x03A, 0x14, 0 }, /* KEY_CAPSLOCK, VK_CAPITAL */
+    [ 59] = { 0x03B, 0x70, 0 }, /* KEY_F1, VK_F1 */
+    [ 60] = { 0x03C, 0x71, 0 }, /* KEY_F2, VK_F2 */
+    [ 61] = { 0x03D, 0x72, 0 }, /* KEY_F3, VK_F3 */
+    [ 62] = { 0x03E, 0x73, 0 }, /* KEY_F4, VK_F4 */
+    [ 63] = { 0x03F, 0x74, 0 }, /* KEY_F5, VK_F5 */
+    [ 64] = { 0x040, 0x75, 0 }, /* KEY_F6, VK_F6 */
+    [ 65] = { 0x041, 0x76, 0 }, /* KEY_F7, VK_F7 */
+    [ 66] = { 0x042, 0x77, 0 }, /* KEY_F8, VK_F8 */
+    [ 67] = { 0x043, 0x78, 0 }, /* KEY_F9, VK_F9 */
+    [ 68] = { 0x044, 0x79, 0 }, /* KEY_F10, VK_F10 */
+    [ 69] = { 0x045, 0x90, 0 }, /* KEY_NUMLOCK, VK_NUMLOCK */
+    [ 70] = { 0x046, 0x91, 0 }, /* KEY_SCROLLLOCK, VK_SCROLL */
+    [ 71] = { 0x047, 0x24, 1 }, /* KEY_KP7, VK_HOME */
+    [ 72] = { 0x048, 0x26, 1 }, /* KEY_KP8, VK_UP */
+    [ 73] = { 0x049, 0x21, 1 }, /* KEY_KP9, VK_PRIOR */
+    [ 74] = { 0x04A, 0x6D, 0 }, /* KEY_KPMINUS, VK_SUBTRACT */
+    [ 75] = { 0x04B, 0x25, 1 }, /* KEY_KP4, VK_LEFT */
+    [ 76] = { 0x04C, 0x0C, 1 }, /* KEY_KP5, VK_CLEAR */
+    [ 77] = { 0x04D, 0x27, 1 }, /* KEY_KP6, VK_RIGHT */
+    [ 78] = { 0x04E, 0x6B, 0 }, /* KEY_KPPLUS, VK_ADD */
+    [ 79] = { 0x04F, 0x23, 1 }, /* KEY_KP1, VK_END */
+    [ 80] = { 0x050, 0x28, 1 }, /* KEY_KP2, VK_DOWN */
+    [ 81] = { 0x051, 0x22, 1 }, /* KEY_KP3, VK_NEXT */
+    [ 82] = { 0x052, 0x2D, 1 }, /* KEY_KP0, VK_INSERT */
+    [ 83] = { 0x053, 0x2E, 1 }, /* KEY_KPDOT, VK_DELETE */
+    [ 84] = { 0x05A, 0xEE, 0 }, /* 84, VK_OEM_WSCTRL */
+    [ 86] = { 0x056, 0xE2, 0 }, /* KEY_102ND, VK_OEM_102 */
+    [ 87] = { 0x057, 0x7A, 0 }, /* KEY_F11, VK_F11 */
+    [ 88] = { 0x058, 0x7B, 0 }, /* KEY_F12, VK_F12 */
+    [ 89] = { 0x073, 0xC1, 0 }, /* KEY_RO, VK_ABNT_C1, USB usage's */
+    [ 94] = { 0x07B, 0xEB, 0 }, /* KEY_MUHENKAN, VK_OEM_PA1, USB usage's */
+    [ 95] = { 0x05C, 0xEA, 0 }, /* KEY_KPJPCOMMA, VK_OEM_JUMP, USB usage's */
+    [ 96] = { 0x11C, 0x0D, 0 }, /* KEY_KPENTER, VK_RETURN */
+    [ 97] = { 0x11D, 0xA3, 0 }, /* KEY_RIGHTCTRL, VK_RCONTROL */
+    [ 98] = { 0x135, 0x6F, 0 }, /* KEY_KPSLASH, VK_DIVIDE */
+    [ 99] = { 0x137, 0x2C, 0 }, /* KEY_SYSRQ, VK_SNAPSHOT, USB usage's */
+    [100] = { 0x138, 0xA5, 0 }, /* KEY_RIGHTALT, VK_RMENU */
+    [101] = { 0x059, 0x0C, 0 }, /* KEY_LINEFEED, VK_CLEAR */
+    [102] = { 0x147, 0x24, 0 }, /* KEY_HOME, VK_HOME */
+    [103] = { 0x148, 0x26, 0 }, /* KEY_UP, VK_UP */
+    [104] = { 0x149, 0x21, 0 }, /* KEY_PAGEUP, VK_PRIOR */
+    [105] = { 0x14B, 0x25, 0 }, /* KEY_LEFT, VK_LEFT */
+    [106] = { 0x14D, 0x27, 0 }, /* KEY_RIGHT, VK_RIGHT */
+    [107] = { 0x14F, 0x23, 0 }, /* KEY_END, VK_END */
+    [108] = { 0x150, 0x28, 0 }, /* KEY_DOWN, VK_DOWN */
+    [109] = { 0x151, 0x22, 0 }, /* KEY_PAGEDOWN, VK_NEXT */
+    [110] = { 0x152, 0x2D, 0 }, /* KEY_INSERT, VK_INSERT */
+    [111] = { 0x153, 0x2E, 0 }, /* KEY_DELETE, VK_DELETE */
+    [113] = { 0x120, 0xAD, 0 }, /* KEY_MUTE, VK_VOLUME_MUTE */
+    [114] = { 0x12E, 0xAE, 0 }, /* KEY_VOLUMEDOWN, VK_VOLUME_DOWN */
+    [115] = { 0x130, 0xAF, 0 }, /* KEY_VOLUMEUP, VK_VOLUME_UP */
+    [117] = { 0x059, 0x0C, 0 }, /* KEY_KPEQUAL, VK_CLEAR, USB usage's */
+    [118] = { 0x07B, 0xEB, 0 }, /* KEY_KPPLUSMINUS, VK_OEM_PA1 */
+    [119] = { 0x21D, 0x13, 0 }, /* KEY_PAUSE, VK_PAUSE */
+    [120] = { 0x062, 0xFB, 0 }, /* KEY_SCALE, VK_ZOOM */
+    [121] = { 0x07E, 0xC2, 0 }, /* KEY_KPCOMMA, VK_ABNT_C2, USB usage's */
+    [123] = { 0x071, 0xE9, 0 }, /* KEY_HANJA, VK_OEM_RESET, USB usage's */
+    [125] = { 0x15B, 0x5B, 0 }, /* KEY_LEFTMETA, VK_LWIN */
+    [126] = { 0x15C, 0x5C, 0 }, /* KEY_RIGHTMETA, VK_RWIN */
+    [127] = { 0x15D, 0x5D, 0 }, /* KEY_COMPOSE, VK_APPS, USB usage's */
+    [128] = { 0x168, 0xA9, 0 }, /* KEY_STOP, VK_BROWSER_STOP */
+    [134] = { 0x05C, 0xEA, 0 }, /* KEY_OPEN, VK_OEM_JUMP */
+    [136] = { 0x165, 0xAA, 0 }, /* KEY_FIND, VK_BROWSER_SEARCH */
+    [139] = { 0x15D, 0x5D, 0 }, /* KEY_MENU, VK_APPS */
+    [142] = { 0x15F, 0x5F, 0 }, /* KEY_SLEEP, VK_SLEEP */
+    [148] = { 0x16B, 0xB6, 0 }, /* KEY_PROG1, VK_LAUNCH_APP1 */
+    [149] = { 0x121, 0xB7, 0 }, /* KEY_PROG2, VK_LAUNCH_APP2 */
+    [155] = { 0x16C, 0xB4, 0 }, /* KEY_MAIL, VK_LAUNCH_MAIL */
+    [156] = { 0x166, 0xAB, 0 }, /* KEY_BOOKMARKS, VK_BROWSER_FAVORITES */
+    [157] = { 0x071, 0xE9, 0 }, /* KEY_COMPUTER, VK_OEM_RESET */
+    [158] = { 0x16A, 0xA6, 0 }, /* KEY_BACK, VK_BROWSER_BACK */
+    [159] = { 0x169, 0xA7, 0 }, /* KEY_FORWARD, VK_BROWSER_FORWARD */
+    [163] = { 0x119, 0xB0, 0 }, /* KEY_NEXTSONG, VK_MEDIA_NEXT_TRACK */
+    [164] = { 0x122, 0xB3, 0 }, /* KEY_PLAYPAUSE, VK_MEDIA_PLAY_PAUSE */
+    [165] = { 0x110, 0xB1, 0 }, /* KEY_PREVIOUSSONG, VK_MEDIA_PREV_TRACK */
+    [166] = { 0x124, 0xB2, 0 }, /* KEY_STOPCD, VK_MEDIA_STOP */
+    [172] = { 0x132, 0xAC, 0 }, /* KEY_HOMEPAGE, VK_BROWSER_HOME */
+    [173] = { 0x167, 0xA8, 0 }, /* KEY_REFRESH, VK_BROWSER_REFRESH */
+    [174] = { 0x05B, 0xF1, 0 }, /* KEY_EXIT, VK_OEM_FINISH */
+    [183] = { 0x064, 0x7C, 0 }, /* KEY_F13, VK_F13 */
+    [184] = { 0x065, 0x7D, 0 }, /* KEY_F14, VK_F14 */
+    [185] = { 0x066, 0x7E, 0 }, /* KEY_F15, VK_F15 */
+    [186] = { 0x067, 0x7F, 0 }, /* KEY_F16, VK_F16 */
+    [187] = { 0x068, 0x80, 0 }, /* KEY_F17, VK_F17 */
+    [188] = { 0x069, 0x81, 0 }, /* KEY_F18, VK_F18 */
+    [189] = { 0x06A, 0x82, 0 }, /* KEY_F19, VK_F19 */
+    [190] = { 0x06B, 0x83, 0 }, /* KEY_F20, VK_F20 */
+    [191] = { 0x06C, 0x84, 0 }, /* KEY_F21, VK_F21 */
+    [192] = { 0x06D, 0x85, 0 }, /* KEY_F22, VK_F22 */
+    [193] = { 0x06E, 0x86, 0 }, /* KEY_F23, VK_F23 */
+    [194] = { 0x076, 0x87, 0 }, /* KEY_F24, VK_F24 */
+    [210] = { 0x137, 0x2C, 0 }, /* KEY_PRINT, VK_SNAPSHOT */
+    [223] = { 0x146, 0x03, 0 }, /* KEY_CANCEL, VK_CANCEL */
+    [226] = { 0x16D, 0xB5, 0 }, /* KEY_MEDIA, VK_LAUNCH_MEDIA_SELECT */
+};
+
+/* Wine's set_input_key_state (queue.c 1610-1619): a press that finds the key
+   up flips its toggle. down is the bits a press sets, or 0. Caller holds
+   ui. */
+static void set_key(uint8_t vk, uint8_t down)
+{
+    if (down) {
+        if (!(keystate[vk] & 0x80))
+            keystate[vk] ^= 0x01;
+        keystate[vk] |= down;
+    } else {
+        keystate[vk] &= (uint8_t)~0x80;
+    }
+}
+
+/* Wine's update_key_state for a key (queue.c 1622-1680): a press sets 0xC0,
+   the desktop's value, and the left and right Ctrl, Alt and Shift make the
+   plain keys down while either is. Caller holds ui. */
+static void update_key(uint8_t vk, int down)
+{
+    set_key(vk, down ? 0xC0 : 0);
+    if (vk == VK_LCONTROL || vk == VK_RCONTROL)
+        set_key(VK_CONTROL, (keystate[VK_LCONTROL] | keystate[VK_RCONTROL]) & 0x80);
+    else if (vk == VK_LMENU || vk == VK_RMENU)
+        set_key(VK_MENU, (keystate[VK_LMENU] | keystate[VK_RMENU]) & 0x80);
+    else if (vk == VK_LSHIFT || vk == VK_RSHIFT)
+        set_key(VK_SHIFT, (keystate[VK_LSHIFT] | keystate[VK_RSHIFT]) & 0x80);
+}
+
+/* A keyboard's make or break, as Wine's queue_keyboard_message builds it
+   (queue.c 2329-2466) and rawkeyboard_init fills the record (2039-2076).
+   The message is WM_SYSKEYDOWN or WM_SYSKEYUP for Alt without Ctrl, for a
+   key under Alt without Ctrl, and for F10. With NumLock on and Shift up, a
+   numpad key reads as its digit. Shift, Ctrl and Alt go out as the plain
+   key, and Shift without E0. The key state takes the key after the record
+   is sent, as in Wine's queue_hardware_message (1849-1859).
+
+   Pause goes out as one record: make code 0x1D with RI_KEY_E1 and VK_PAUSE,
+   kbdus.c's E1 entry. RawInputDemo reads that record as Pause
+   (RawInputDeviceKeyboard.cpp 254-258). Windows follows it with a second
+   record, make code 0x45, which SDL reads to finish the sequence
+   (SDL_windowsevents.c 759-763 and 796-803). The box sends no second
+   record, since the Engine reads a key by its virtual key
+   (RawInputListener.cs 1993-2005). Caller holds ui. */
+static void key_event(struct node *d, unsigned code, int down)
+{
+    if (!d->keyboard || code >= 256 || !key_map[code].vk)
+        return;
+    const struct key_entry *e = &key_map[code];
+    uint8_t vk = e->vk;
+    uint32_t message = down ? WM_KEYDOWN : WM_KEYUP;
+    if (vk == VK_LMENU || vk == VK_RMENU) {
+        if (!down) {
+            if ((keystate[VK_MENU] & 0x80) && alt_pressed) {
+                message = WM_SYSKEYUP;
+                alt_pressed = 0;
+            }
+        } else if (!(keystate[VK_CONTROL] & 0x80)) {
+            message = WM_SYSKEYDOWN;
+            alt_pressed = 1;
+        }
+    } else if (vk == VK_LCONTROL || vk == VK_RCONTROL) {
+        if (!down && (keystate[VK_MENU] & 0x80)) {
+            message = WM_SYSKEYUP;
+            alt_pressed = 0;
+        }
+    } else if (vk == VK_F10 || (!(keystate[VK_CONTROL] & 0x80) && (keystate[VK_MENU] & 0x80))) {
+        message = down ? WM_SYSKEYDOWN : WM_SYSKEYUP;
+        alt_pressed = 0;
+    }
+    if (e->numpad && (keystate[VK_NUMLOCK] & 0x01) && !(keystate[VK_SHIFT] & 0x80)) {
+        static const uint8_t from[] = { VK_INSERT, VK_END,   VK_DOWN, VK_NEXT,  VK_LEFT,  VK_CLEAR,
+                                        VK_RIGHT,  VK_HOME, VK_UP,   VK_PRIOR, VK_DELETE };
+        static const uint8_t to[] = { VK_NUMPAD0,     VK_NUMPAD0 + 1, VK_NUMPAD0 + 2, VK_NUMPAD0 + 3,
+                                      VK_NUMPAD0 + 4, VK_NUMPAD0 + 5, VK_NUMPAD0 + 6, VK_NUMPAD0 + 7,
+                                      VK_NUMPAD0 + 8, VK_NUMPAD0 + 9, VK_DECIMAL };
+        for (size_t i = 0; i < sizeof from; i++)
+            if (vk == from[i]) {
+                vk = to[i];
+                break;
+            }
+    }
+    struct record *r = calloc(1, sizeof *r);
+    if (r) {
+        RAWKEYBOARD *k = &r->data.keyboard;
+        r->type = RIM_TYPEKEYBOARD;
+        r->device = d->keyboard_handle;
+        k->MakeCode = e->scan & 0xFF;
+        k->Flags = (down ? 0 : RI_KEY_BREAK) | (e->scan >> 8 == 1 ? RI_KEY_E0 : 0) | (e->scan >> 8 == 2 ? RI_KEY_E1 : 0);
+        k->VKey = vk;
+        if (vk == VK_LSHIFT || vk == VK_RSHIFT) {
+            k->VKey = VK_SHIFT;
+            k->Flags &= (uint16_t)~RI_KEY_E0;
+        } else if (vk == VK_LCONTROL || vk == VK_RCONTROL) {
+            k->VKey = VK_CONTROL;
+        } else if (vk == VK_LMENU || vk == VK_RMENU) {
+            k->VKey = VK_MENU;
+        }
+        k->Message = message;
+        deliver(r, 6);
+    }
+    update_key(vk, down);
+    d->held_vk[code] = down ? vk : 0;
+}
+
+/* The mouse buttons Raw Input carries, in SDL's order of evdev's buttons
+   (SDL_evdev.c 142-151): left, right, middle, then side and extra as the
+   fourth and fifth (XBUTTON1 and XBUTTON2). Forward, back and task have no
+   place in a RAWMOUSE. */
+static const struct
+{
+    uint16_t code, down, up;
+    uint8_t vk;
+} mouse_buttons[] = {
+    { BTN_LEFT, 0x0001, 0x0002, VK_LBUTTON },   { BTN_RIGHT, 0x0004, 0x0008, VK_RBUTTON },
+    { BTN_MIDDLE, 0x0010, 0x0020, VK_MBUTTON }, { BTN_SIDE, 0x0040, 0x0080, VK_XBUTTON1 },
+    { BTN_EXTRA, 0x0100, 0x0200, VK_XBUTTON2 },
+};
+
+#define MOUSE_BUTTONS (sizeof mouse_buttons / sizeof mouse_buttons[0])
+
+static int32_t clamp_wheel(int32_t v)
+{
+    return v > 32767 ? 32767 : v < -32768 ? -32768 : v;
+}
+
+static int32_t absolute_scale(int32_t v, int32_t min, int32_t max)
+{
+    if (max <= min)
+        return 0;
+    int64_t s = (int64_t)(v - min) * 65535 / (max - min);
+    return (int32_t)(s < 0 ? 0 : s > 65535 ? 65535 : s);
+}
+
+/* Caller holds ui. */
+static struct record *mouse_record(struct node *d)
+{
+    struct record *r = calloc(1, sizeof *r);
+    if (!r)
+        return NULL;
+    r->type = RIM_TYPEMOUSE;
+    r->device = d->mouse_handle;
+    if (d->absolute) {
+        r->data.mouse.usFlags = MOUSE_MOVE_ABSOLUTE;
+        r->data.mouse.lLastX = absolute_scale(d->ax, d->ax_min, d->ax_max);
+        r->data.mouse.lLastY = absolute_scale(d->ay, d->ay_min, d->ay_max);
+    }
+    return r;
+}
+
+/* One SYN_REPORT frame of a mouse. Its motion, buttons and wheel go out in
+   one record, as SDL sends a frame's motion and wheel together (SDL_evdev.c
+   488-524) and Wine's rawmouse_init fills a record and sends it only when
+   something moved or changed (queue.c 1983-2036). The horizontal wheel goes
+   in a second record, since a RAWMOUSE carries one wheel's amount. A wheel
+   moves 120 a notch, REL_WHEEL_HI_RES's unit and Windows' WHEEL_DELTA, or
+   REL_WHEEL's notches times 120 on a mouse without it (event-codes.rst
+   194-216, SDL_evdev.c 466-485 and 930-935). An absolute pointer's position
+   is scaled to 0-65535 with MOUSE_MOVE_ABSOLUTE, the form the Engine reads
+   for its buttons and wheel and whose motion it skips (RawInputListener.cs
+   1895-1918). Caller holds ui. */
+static void mouse_frame(struct node *d)
+{
+    if ((d->absolute ? d->moved : d->dx || d->dy) || d->button_flags || d->wheel) {
+        struct record *r = mouse_record(d);
+        if (r) {
+            if (!d->absolute) {
+                r->data.mouse.lLastX = d->dx;
+                r->data.mouse.lLastY = d->dy;
+            }
+            r->data.mouse.usButtonFlags = d->button_flags;
+            if (d->wheel) {
+                r->data.mouse.usButtonFlags |= RI_MOUSE_WHEEL;
+                r->data.mouse.usButtonData = (uint16_t)clamp_wheel(d->wheel);
+            }
+            deliver(r, 2);
+        }
+    }
+    if (d->hwheel) {
+        struct record *r = mouse_record(d);
+        if (r) {
+            r->data.mouse.usButtonFlags = RI_MOUSE_HORIZONTAL_WHEEL;
+            r->data.mouse.usButtonData = (uint16_t)clamp_wheel(d->hwheel);
+            deliver(r, 2);
+        }
+    }
+    for (size_t i = 0; i < MOUSE_BUTTONS; i++)
+        if (d->button_flags & (mouse_buttons[i].down | mouse_buttons[i].up))
+            set_key(mouse_buttons[i].vk, d->button_flags & mouse_buttons[i].down ? 0xC0 : 0);
+    d->dx = d->dy = d->wheel = d->hwheel = d->moved = 0;
+    d->button_flags = 0;
+}
+
+#define BITS_LONG (8 * sizeof(long))
+#define LONGS(n) (((n) + BITS_LONG - 1) / BITS_LONG)
+#define TEST_BIT(bit, array) (((array)[(bit) / BITS_LONG] >> ((bit) % BITS_LONG)) & 1)
+
+/* After SYN_DROPPED the kernel's key state is read, and every key and button
+   that changed in the gap is sent (event-codes.rst 113-118). Caller holds
+   ui. */
+static void resync(struct node *d)
+{
+    unsigned long keys[LONGS(KEY_CNT)];
+    memset(keys, 0, sizeof keys);
+    if (ioctl(d->fd, EVIOCGKEY(sizeof keys), keys) < 0)
+        return;
+    for (unsigned code = 1; code < 256; code++)
+        if ((int)TEST_BIT(code, keys) != (d->held_vk[code] != 0))
+            key_event(d, code, (int)TEST_BIT(code, keys));
+    if (!d->mouse)
+        return;
+    d->dx = d->dy = d->wheel = d->hwheel = d->moved = 0;
+    d->button_flags = 0;
+    for (size_t i = 0; i < MOUSE_BUTTONS; i++) {
+        int now = (int)TEST_BIT(mouse_buttons[i].code, keys), was = (d->held_buttons >> i) & 1;
+        if (now != was) {
+            d->button_flags |= now ? mouse_buttons[i].down : mouse_buttons[i].up;
+            d->held_buttons ^= (uint8_t)(1u << i);
+        }
+    }
+    mouse_frame(d);
+}
+
+/* One evdev event. A key's value 1 is its make, 2 its repeat, which goes out
+   as a make, as Wine's key repeat sends one (queue.c 2312-2318 and
+   2433-2451), and 0 its break (event-codes.rst 120-128). Caller holds
+   ui. */
+static void node_event(struct node *d, const struct input_event *ev)
+{
+    if (d->dropping) {
+        if (ev->type == EV_SYN && ev->code == SYN_REPORT) {
+            d->dropping = 0;
+            resync(d);
+        }
+        return;
+    }
+    switch (ev->type) {
+    case EV_KEY:
+        if (ev->code < 256) {
+            key_event(d, ev->code, ev->value != 0);
+            break;
+        }
+        if (!d->mouse || ev->value == 2)
+            break;
+        for (size_t i = 0; i < MOUSE_BUTTONS; i++)
+            if (ev->code == mouse_buttons[i].code) {
+                d->button_flags |= ev->value ? mouse_buttons[i].down : mouse_buttons[i].up;
+                if (ev->value)
+                    d->held_buttons |= (uint8_t)(1u << i);
+                else
+                    d->held_buttons &= (uint8_t)~(1u << i);
+            }
+        break;
+    case EV_REL:
+        if (!d->mouse)
+            break;
+        if (ev->code == REL_X && !d->absolute)
+            d->dx += ev->value;
+        else if (ev->code == REL_Y && !d->absolute)
+            d->dy += ev->value;
+        else if (ev->code == REL_WHEEL && !d->high_res_wheel)
+            d->wheel += ev->value * 120;
+        else if (ev->code == REL_WHEEL_HI_RES)
+            d->wheel += ev->value;
+        else if (ev->code == REL_HWHEEL && !d->high_res_hwheel)
+            d->hwheel += ev->value * 120;
+        else if (ev->code == REL_HWHEEL_HI_RES)
+            d->hwheel += ev->value;
+        break;
+    case EV_ABS:
+        if (!d->mouse || !d->absolute)
+            break;
+        if (ev->code == ABS_X) {
+            d->ax = ev->value;
+            d->moved = 1;
+        } else if (ev->code == ABS_Y) {
+            d->ay = ev->value;
+            d->moved = 1;
+        }
+        break;
+    case EV_SYN:
+        if (ev->code == SYN_DROPPED)
+            d->dropping = 1;
+        else if (ev->code == SYN_REPORT && d->mouse)
+            mouse_frame(d);
+        break;
+    }
+}
+
+/* SDL's test of an event node's name (SDL_sysjoystick.c 655-688). */
+static int is_event_node(const char *name)
+{
+    if (strncmp(name, "event", 5) || !name[5])
+        return 0;
+    for (const char *p = name + 5; *p; p++)
+        if (*p < '0' || *p > '9')
+            return 0;
+    return 1;
+}
+
+/* Which nodes are keyboards and mice. A keyboard has every key code from 1
+   to 31, Esc through S, the test SDL and udev both make
+   (SDL_evdev_capabilities.c 157-163, udev-builtin-input_id.c 349-353),
+   and it is made on every node, as udev makes it apart from its pointer
+   tests (lines 398-401). A mouse has relative X and Y and a left button, or
+   absolute X and Y and a left button with no pen or finger tool, SDL's two
+   mouse tests (SDL_evdev_capabilities.c 97-104 and 126-130). An
+   accelerometer and a touchpad are neither (lines 62-65 and 72-76), nor is
+   a pen tablet or a touchscreen. A node marked as a pointing stick is a
+   mouse only when those tests find one, as udev wants a mouse button of it
+   (udev-builtin-input_id.c 193-198, 258-264 and 298-301). SDL takes every
+   pointing stick for a mouse (SDL_evdev_capabilities.c 67-70), but the
+   kernel marks every remote control receiver as one (rc-main.c 1824-1828),
+   the Raspberry Pi's HDMI CEC inputs among them, which have no button and
+   send only keys (cec-adap.c 2162-2196). A mouse with relative X and Y is
+   relative, as SDL reads it (SDL_evdev.c 930-935). */
+static void classify(int fd, struct node *d)
+{
+    unsigned long props[LONGS(INPUT_PROP_CNT)], ev[LONGS(EV_CNT)], abs[LONGS(ABS_CNT)], key[LONGS(KEY_CNT)],
+        rel[LONGS(REL_CNT)];
+    memset(props, 0, sizeof props);
+    memset(ev, 0, sizeof ev);
+    memset(abs, 0, sizeof abs);
+    memset(key, 0, sizeof key);
+    memset(rel, 0, sizeof rel);
+    ioctl(fd, EVIOCGPROP(sizeof props), props);
+    ioctl(fd, EVIOCGBIT(0, sizeof ev), ev);
+    ioctl(fd, EVIOCGBIT(EV_ABS, sizeof abs), abs);
+    ioctl(fd, EVIOCGBIT(EV_KEY, sizeof key), key);
+    ioctl(fd, EVIOCGBIT(EV_REL, sizeof rel), rel);
+    d->keyboard = d->mouse = d->absolute = 0;
+    if (TEST_BIT(INPUT_PROP_ACCELEROMETER, props))
+        return;
+    if ((key[0] & 0xFFFFFFFEul) == 0xFFFFFFFEul)
+        d->keyboard = 1;
+    if (TEST_BIT(INPUT_PROP_TOPBUTTONPAD, props) || TEST_BIT(INPUT_PROP_BUTTONPAD, props) ||
+        TEST_BIT(INPUT_PROP_SEMI_MT, props))
+        return;
+    if (TEST_BIT(EV_ABS, ev) && !TEST_BIT(EV_KEY, ev) &&
+        ((TEST_BIT(ABS_X, abs) && TEST_BIT(ABS_Y, abs) && TEST_BIT(ABS_Z, abs)) ||
+         (TEST_BIT(ABS_RX, abs) && TEST_BIT(ABS_RY, abs) && TEST_BIT(ABS_RZ, abs))))
+        return;
+    if (TEST_BIT(EV_ABS, ev) && TEST_BIT(ABS_X, abs) && TEST_BIT(ABS_Y, abs) && !TEST_BIT(BTN_STYLUS, key) &&
+        !TEST_BIT(BTN_TOOL_PEN, key) && !TEST_BIT(BTN_TOOL_FINGER, key) && TEST_BIT(BTN_MOUSE, key))
+        d->mouse = 1;
+    if (TEST_BIT(EV_REL, ev) && TEST_BIT(REL_X, rel) && TEST_BIT(REL_Y, rel) && TEST_BIT(BTN_MOUSE, key))
+        d->mouse = 1;
+    if (d->mouse) {
+        d->absolute = !(TEST_BIT(REL_X, rel) && TEST_BIT(REL_Y, rel));
+        d->high_res_wheel = (int)TEST_BIT(REL_WHEEL_HI_RES, rel);
+        d->high_res_hwheel = (int)TEST_BIT(REL_HWHEEL_HI_RES, rel);
+    }
+}
+
+/* The first line of a sysfs file, or 0 with out untouched when it cannot be
+   read. */
+static int read_line(const char *path, char *out, size_t size)
+{
+    char text[512];
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0)
+        return 0;
+    ssize_t n = read(fd, text, sizeof text - 1);
+    close(fd);
+    if (n < 0)
+        return 0;
+    text[n] = 0;
+    text[strcspn(text, "\r\n")] = 0;
+    snprintf(out, size, "%s", text);
+    return 1;
+}
+
+/* The nearest folder at or above dir whose subsystem is the one named, as
+   udev_device_get_parent_with_subsystem_devtype finds it. A USB device, as
+   against one of its interfaces, is the one with an idVendor file, which
+   the kernel gives the device alone (drivers/usb/core/sysfs.c 703 and
+   780-789). */
+static int sysfs_parent(const char *dir, const char *subsystem, int usb_device, char *out, size_t size)
+{
+    char at[PATH_MAX], link[PATH_MAX], probe[PATH_MAX + 16];
+    snprintf(at, sizeof at, "%s", dir);
+    for (;;) {
+        snprintf(probe, sizeof probe, "%s/subsystem", at);
+        ssize_t n = readlink(probe, link, sizeof link - 1);
+        if (n > 0) {
+            link[n] = 0;
+            const char *base = strrchr(link, '/');
+            base = base ? base + 1 : link;
+            snprintf(probe, sizeof probe, "%s/idVendor", at);
+            if (!strcmp(base, subsystem) && (!usb_device || !access(probe, F_OK))) {
+                snprintf(out, size, "%s", at);
+                return 1;
+            }
+        }
+        char *slash = strrchr(at, '/');
+        if (!slash || slash == at || !strcmp(at, "/sys/devices"))
+            return 0;
+        *slash = 0;
+    }
+}
+
+/* The name and version Wine's evdev bus gives a device (winebus.sys
+   bus_udev.c 1110-1172, 1367-1369 and 1218-1229): the HID device's HID_NAME
+   (the kernel's hid-core.c 2987), then the USB device's product string,
+   whose product file exists only when the device has one (sysfs.c
+   829-844), unless the device is on Bluetooth, whose USB parent is the
+   radio. With neither, the evdev name. The USB device's bcdDevice is the
+   version, and otherwise the input id's. */
+static void device_strings(const char *node, const struct input_id *id, const char *evname, char *product,
+                           size_t size, uint16_t *version)
+{
+    char path[PATH_MAX], input[PATH_MAX], dir[PATH_MAX], file[PATH_MAX + 16], line[512];
+    product[0] = 0;
+    *version = id->version;
+    snprintf(path, sizeof path, "/sys/class/input/%s/device", node);
+    if (realpath(path, input)) {
+        if (sysfs_parent(input, "hid", 0, dir, sizeof dir)) {
+            snprintf(file, sizeof file, "%s/uevent", dir);
+            FILE *f = fopen(file, "re");
+            if (f) {
+                while (fgets(line, sizeof line, f))
+                    if (!strncmp(line, "HID_NAME=", 9)) {
+                        line[strcspn(line, "\r\n")] = 0;
+                        snprintf(product, size, "%s", line + 9);
+                        break;
+                    }
+                fclose(f);
+            }
+        }
+        if (id->bustype != BUS_BLUETOOTH && sysfs_parent(input, "usb", 1, dir, sizeof dir)) {
+            snprintf(file, sizeof file, "%s/product", dir);
+            read_line(file, product, size);
+            snprintf(file, sizeof file, "%s/bcdDevice", dir);
+            if (read_line(file, line, sizeof line))
+                *version = (uint16_t)strtoul(line, NULL, 16);
+        }
+    }
+    if (!product[0])
+        snprintf(product, size, "%s", evname);
+}
+
+/* UTF-8 to UTF-16, with a bad byte as U+FFFD. */
+static WCHAR *widen(const char *s)
+{
+    size_t n = strlen(s);
+    WCHAR *w = malloc((2 * n + 1) * sizeof *w), *o = w;
+    if (!w)
+        return NULL;
+    const unsigned char *p = (const unsigned char *)s;
+    while (*p) {
+        uint32_t c = *p++;
+        int more = c >= 0xF0 && c < 0xF8 ? 3 : c >= 0xE0 && c < 0xF0 ? 2 : c >= 0xC0 && c < 0xE0 ? 1 : 0;
+        if (c >= 0x80 && !more) {
+            *o++ = 0xFFFD;
+            continue;
+        }
+        c &= more == 3 ? 0x07 : more == 2 ? 0x0F : more == 1 ? 0x1F : 0x7F;
+        int ok = 1;
+        for (int i = 0; i < more; i++) {
+            if ((*p & 0xC0) != 0x80) {
+                ok = 0;
+                break;
+            }
+            c = c << 6 | (*p++ & 0x3F);
+        }
+        if (!ok || c > 0x10FFFF) {
+            *o++ = 0xFFFD;
+        } else if (c >= 0x10000) {
+            c -= 0x10000;
+            *o++ = (WCHAR)(0xD800 | c >> 10);
+            *o++ = (WCHAR)(0xDC00 | (c & 0x3FF));
+        } else {
+            *o++ = (WCHAR)c;
+        }
+    }
+    *o = 0;
+    return w;
+}
+
+static uint32_t fnv(uint32_t h, const void *p, size_t n)
+{
+    const uint8_t *b = p;
+    while (n--) {
+        h ^= *b++;
+        h *= 16777619u;
+    }
+    return h;
+}
+
+/* Caller holds ui. A device path of Windows' form,
+   \\?\HID#VID_v&PID_p#instance#{interface class}, with the keyboard or the
+   mouse interface class (Wine's ntddkbd.h 22 and ntddmou.h 22, listed by
+   rawinput.c 234-243) and upper case up to the instance, as Wine writes it
+   (rawinput.c 97-102). The instance is a hash of the bus, the ids, the
+   device's serial number or else its place on the bus, and its name, so a
+   device keeps its path across a restart. */
+static WCHAR *device_path(const struct input_id *id, const char *uniq, const char *phys, const char *name,
+                          int mouse)
+{
+    static const char *const guids[] = { "884b96c3-56ef-11d1-bc8c-00a0c91405dd",
+                                         "378de44c-56ef-11d1-bc8c-00a0c91405dd" };
+    const char *place = uniq[0] ? uniq : phys;
+    uint32_t h = 2166136261u;
+    h = fnv(h, &id->bustype, sizeof id->bustype);
+    h = fnv(h, &id->vendor, sizeof id->vendor);
+    h = fnv(h, &id->product, sizeof id->product);
+    h = fnv(h, place, strlen(place));
+    h = fnv(h, name, strlen(name));
+    h = fnv(h, &mouse, sizeof mouse);
+    char text[128];
+    for (;; h++) {
+        snprintf(text, sizeof text, "\\\\?\\HID#VID_%04X&PID_%04X#%08x&0&0000#{%s}", id->vendor, id->product, h,
+                 guids[mouse]);
+        WCHAR *path = widen(text);
+        if (!path)
+            return NULL;
+        int taken = 0;
+        for (struct node *d = nodes; d && !taken; d = d->next)
+            taken = (d->keyboard && wide_equal(d->keyboard_path, path)) ||
+                    (d->mouse && wide_equal(d->mouse_path, path));
+        if (!taken)
+            return path;
+        free(path);
+    }
+}
+
+static void free_node(struct node *d)
+{
+    free(d->keyboard_path);
+    free(d->mouse_path);
+    free(d->product);
+    free(d);
+}
+
+/* Opens and lists an event node that is a keyboard or a mouse. A node that
+   cannot be opened yet is tried again at its next IN_ATTRIB, as SDL waits
+   for udev to set its permissions (SDL_sysjoystick.c 718-757). Called on
+   the reader thread, or by the start before that thread runs. */
+static void add_node(const char *name)
+{
+    if (!is_event_node(name) || strlen(name) >= sizeof((struct node *)0)->name)
+        return;
+    pthread_mutex_lock(&ui);
+    struct node *e = nodes;
+    while (e && strcmp(e->name, name))
+        e = e->next;
+    pthread_mutex_unlock(&ui);
+    if (e)
+        return;
+    char path[64];
+    snprintf(path, sizeof path, "/dev/input/%s", name);
+    int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0)
+        return;
+    struct node *d = calloc(1, sizeof *d);
+    if (!d) {
+        close(fd);
+        return;
+    }
+    classify(fd, d);
+    if (!d->keyboard && !d->mouse) {
+        close(fd);
+        free(d);
+        return;
+    }
+    d->fd = fd;
+    strcpy(d->name, name);
+    struct input_id id;
+    memset(&id, 0, sizeof id);
+    ioctl(fd, EVIOCGID, &id);
+    char evname[256] = "", phys[256] = "", uniq[256] = "", product[512];
+    ioctl(fd, EVIOCGNAME(sizeof evname - 1), evname);
+    ioctl(fd, EVIOCGPHYS(sizeof phys - 1), phys);
+    ioctl(fd, EVIOCGUNIQ(sizeof uniq - 1), uniq);
+    d->vid = id.vendor;
+    d->pid = id.product;
+    device_strings(name, &id, evname, product, sizeof product, &d->version);
+    d->product = widen(product);
+    if (d->mouse && d->absolute) {
+        struct input_absinfo x, y;
+        if (!ioctl(fd, EVIOCGABS(ABS_X), &x) && !ioctl(fd, EVIOCGABS(ABS_Y), &y)) {
+            d->ax_min = x.minimum;
+            d->ax_max = x.maximum;
+            d->ay_min = y.minimum;
+            d->ay_max = y.maximum;
+            d->ax = x.value;
+            d->ay = y.value;
+        }
+    }
+    unsigned long leds[LONGS(LED_CNT)];
+    memset(leds, 0, sizeof leds);
+    int have_leds = d->keyboard && ioctl(fd, EVIOCGLED(sizeof leds), leds) >= 0;
+    pthread_mutex_lock(&ui);
+    if (d->keyboard) {
+        d->keyboard_path = device_path(&id, uniq, phys, evname, 0);
+        d->keyboard_handle = (HANDLE)next_device;
+        next_device += 4;
+        /* NumLock's toggle starts as the first keyboard's light shows it, as
+           Wine's X11 driver takes the toggle from the X server's lock state
+           (winex11.drv keyboard.c 1494-1502). From then on the NumLock key
+           flips it. */
+        int other = 0;
+        for (struct node *o = nodes; o && !other; o = o->next)
+            other = o->keyboard;
+        if (!other && have_leds) {
+            if (TEST_BIT(LED_NUML, leds))
+                keystate[VK_NUMLOCK] |= 0x01;
+            else
+                keystate[VK_NUMLOCK] &= (uint8_t)~0x01;
+        }
+    }
+    if (d->mouse) {
+        d->mouse_path = device_path(&id, uniq, phys, evname, 1);
+        d->mouse_handle = (HANDLE)next_device;
+        next_device += 4;
+    }
+    d->id = next_node++;
+    struct epoll_event watch = { .events = EPOLLIN };
+    watch.data.u64 = d->id;
+    if ((d->keyboard && !d->keyboard_path) || (d->mouse && !d->mouse_path) ||
+        epoll_ctl(reader_epoll, EPOLL_CTL_ADD, fd, &watch) < 0) {
+        pthread_mutex_unlock(&ui);
+        close(fd);
+        free_node(d);
+        return;
+    }
+    struct node **tail = &nodes;
+    while (*tail)
+        tail = &(*tail)->next;
+    *tail = d;
+    pthread_mutex_unlock(&ui);
+}
+
+/* A node that left. Its held keys and buttons are let go in the key state,
+   which no break record will do now, and it leaves the list. This is this
+   library's choice, so no key stays down for GetAsyncKeyState. Caller holds
+   ui. */
+static void remove_node(struct node *d)
+{
+    for (unsigned code = 0; code < 256; code++)
+        if (d->held_vk[code])
+            update_key(d->held_vk[code], 0);
+    for (size_t i = 0; i < MOUSE_BUTTONS; i++)
+        if ((d->held_buttons >> i) & 1)
+            set_key(mouse_buttons[i].vk, 0);
+    for (struct node **p = &nodes; *p; p = &(*p)->next)
+        if (*p == d) {
+            *p = d->next;
+            break;
+        }
+    close(d->fd);
+    free_node(d);
+}
+
+/* Caller holds ui. */
+static struct node *node_by_id(uint64_t id)
+{
+    struct node *d = nodes;
+    while (d && d->id != id)
+        d = d->next;
+    return d;
+}
+
+/* /dev/input's changes, as SDL reads them (SDL_sysjoystick.c 718-757): a
+   node made, moved in or given new permissions is tried, and one deleted or
+   moved away leaves. */
+static void read_watch(void)
+{
+    char buffer[4096] __attribute__((aligned(__alignof__(struct inotify_event))));
+    for (;;) {
+        ssize_t len = read(reader_inotify, buffer, sizeof buffer);
+        if (len <= 0)
+            return;
+        for (char *p = buffer; p < buffer + len;) {
+            const struct inotify_event *e = (const struct inotify_event *)p;
+            if (e->len && is_event_node(e->name)) {
+                if (e->mask & (IN_CREATE | IN_MOVED_TO | IN_ATTRIB)) {
+                    add_node(e->name);
+                } else if (e->mask & (IN_DELETE | IN_MOVED_FROM)) {
+                    pthread_mutex_lock(&ui);
+                    struct node *d = nodes;
+                    while (d && strcmp(d->name, e->name))
+                        d = d->next;
+                    if (d)
+                        remove_node(d);
+                    pthread_mutex_unlock(&ui);
+                }
+            }
+            p += sizeof *e + e->len;
+        }
+    }
+}
+
+/* The reader: every listed node and the /dev/input watch in one epoll set.
+   Once it runs, it alone adds and removes nodes, so a node's descriptor
+   stays open while it reads it. A read that fails with anything but EAGAIN
+   or EINTR, or that reads nothing, is a device that left. */
+static void *reader(void *arg)
+{
+    (void)arg;
+    struct epoll_event ready[16];
+    struct input_event events[64];
+    for (;;) {
+        int n = epoll_wait(reader_epoll, ready, 16, -1);
+        if (n < 0) {
+            if (errno == EINTR)
+                continue;
+            return NULL;
+        }
+        for (int i = 0; i < n; i++) {
+            uint64_t id = ready[i].data.u64;
+            if (!id) {
+                read_watch();
+                continue;
+            }
+            for (;;) {
+                pthread_mutex_lock(&ui);
+                struct node *d = node_by_id(id);
+                int fd = d ? d->fd : -1;
+                pthread_mutex_unlock(&ui);
+                if (fd < 0)
+                    break;
+                ssize_t got = read(fd, events, sizeof events);
+                if (got < 0 && errno == EINTR)
+                    continue;
+                if (got < 0 && errno == EAGAIN)
+                    break;
+                pthread_mutex_lock(&ui);
+                d = node_by_id(id);
+                if (d && got < (ssize_t)sizeof events[0]) {
+                    remove_node(d);
+                    d = NULL;
+                }
+                for (ssize_t k = 0; d && k < got / (ssize_t)sizeof events[0]; k++)
+                    node_event(d, &events[k]);
+                pthread_mutex_unlock(&ui);
+                if (!d)
+                    break;
+            }
+        }
+    }
+}
+
+/* The reader starts at the first Raw Input call. It watches /dev/input
+   before it lists the nodes there, as SDL does (SDL_sysjoystick.c
+   1035-1056), so no node made between the two is missed, and it runs on a
+   thread of its own from then on. */
+static void reader_start(void)
+{
+    reader_epoll = epoll_create1(EPOLL_CLOEXEC);
+    if (reader_epoll < 0)
+        return;
+    reader_inotify = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+    if (reader_inotify >= 0) {
+        struct epoll_event watch = { .events = EPOLLIN };
+        watch.data.u64 = 0;
+        if (inotify_add_watch(reader_inotify, "/dev/input", IN_CREATE | IN_DELETE | IN_MOVE | IN_ATTRIB) < 0 ||
+            epoll_ctl(reader_epoll, EPOLL_CTL_ADD, reader_inotify, &watch) < 0) {
+            close(reader_inotify);
+            reader_inotify = -1;
+        }
+    }
+    DIR *dir = opendir("/dev/input");
+    if (dir) {
+        struct dirent *e;
+        while ((e = readdir(dir)))
+            add_node(e->d_name);
+        closedir(dir);
+    }
+    pthread_t thread;
+    pthread_attr_t attributes;
+    pthread_attr_init(&attributes);
+    pthread_attr_setdetachstate(&attributes, PTHREAD_CREATE_DETACHED);
+    pthread_create(&thread, &attributes, reader, NULL);
+    pthread_attr_destroy(&attributes);
+}
+
+/* Callers must not hold ui, which the start takes. */
+static void start_reader(void)
+{
+    pthread_once(&reader_once, reader_start);
 }
 
 /* The foreground window, for PadForge's foreground probe (InputService.cs
@@ -1126,10 +3122,11 @@ EXPORT int32_t SCardEstablishContext(DWORD scope, const void *reserved1, const v
    declares these calls by their plain names (CreateFile in Ds3DirectService.cs
    and five other files, SetupDiGetClassDevs in seven, GetModuleHandle in three,
    GetMonitorInfo in two, CreateWindowEx and RegisterClassEx in
-   OverlayNative.cs, SystemParametersInfo in OskWindows.cs), so each plain name
-   answers as its W form. GetMonitorInfo and SystemParametersInfo are declared
-   with the default character set and bind their A forms on Windows. Neither
-   answer here carries text, so the answer is the same. */
+   OverlayNative.cs, SystemParametersInfo in OskWindows.cs, PostThreadMessage
+   in PrecisionTouchpadReader.cs), so each plain name answers as its W form.
+   GetMonitorInfo, SystemParametersInfo and PostThreadMessage are declared with
+   the default character set and bind their A forms on Windows. None of those
+   answers carries text, so the answer is the same. */
 EXPORT HANDLE CreateFile(const WCHAR *name, DWORD access, DWORD share, void *security, DWORD disposition,
                          DWORD flags, HANDLE template_file)
 {
@@ -1151,7 +3148,7 @@ EXPORT BOOL GetMonitorInfo(void *monitor, void *info)
     return GetMonitorInfoW(monitor, info);
 }
 
-EXPORT uint16_t RegisterClassEx(const void *window_class)
+EXPORT uint16_t RegisterClassEx(const WNDCLASSEXW *window_class)
 {
     return RegisterClassExW(window_class);
 }
@@ -1166,6 +3163,11 @@ EXPORT HANDLE CreateWindowEx(DWORD ex_style, const WCHAR *class_name, const WCHA
 EXPORT BOOL SystemParametersInfo(DWORD action, DWORD param, void *value, DWORD ini)
 {
     return SystemParametersInfoW(action, param, value, ini);
+}
+
+EXPORT BOOL PostThreadMessage(DWORD thread, uint32_t message, intptr_t wparam, intptr_t lparam)
+{
+    return PostThreadMessageW(thread, message, wparam, lparam);
 }
 
 /* For BoxBridge's start-up check that errno reaches .NET as the last error. */
