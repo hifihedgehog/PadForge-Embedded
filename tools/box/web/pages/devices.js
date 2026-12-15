@@ -3235,14 +3235,17 @@
     // (2521-2524).
     //
     // Of the card's parts the page draws Mouse DPI (2633-2647). The others
-    // are off the page, each for its reason, as this list
-    // names them:
+    // are off the page, each for its reason:
     // - Hide from Games and the tablet's line (2535-2567) work through
-    //   HidHide (Hide from Games (HidHide)), Consume Mapped Inputs
-    //   (2568-2590) through Windows' low-level input hooks (Consume Mapped
-    //   Inputs (Hooks)), and the driver switches and the touchpad's line
-    //   (2600-2626) take a device from Windows (Use Only in PadForge).
-    //   Each is Windows only and left out, with nothing in its place.
+    //   HidHide, and the driver switches and the touchpad's line
+    //   (2600-2626) take a device from Windows.
+    // Each is
+    //   Windows only and left out, with nothing in its place.
+    // - Consume Mapped Inputs (2568-2590) holds mapped keys back from
+    //   other programs through Windows' low-level input hooks. On the box
+    //   the Linux console reads the same keys, and holding them back from
+    //   it needs a grab of the device that passes on the keys it does not
+    //   hold, which the box does not do yet.
     // - The idle countdown and Quick Charge (2657-2698) drop a pad's
     //   Bluetooth link through Windows' Bluetooth API
     //   (BluetoothLinkHelper.cs 707-756), which the box has no counterpart
