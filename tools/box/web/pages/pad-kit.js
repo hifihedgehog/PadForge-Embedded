@@ -1083,7 +1083,11 @@
     // index the select's value is the item's position, as SelectedIndex
     // binds it. An item { leftOut: true } draws nothing and keeps its
     // place, so the items after it keep their positions and a value at
-    // its place shows no item. o: { width, label, byIndex }.
+    // its place shows no item. An item { collapsed: true } is a collapsed
+    // and disabled ComboBoxItem: the open list leaves it out and the keys
+    // step over it, and a value at it still shows its words in the closed
+    // box (the ComboBox's hidden option, controls/controls.js). o: { width,
+    // label, byIndex }.
     function comboBox(src, obj, prop, items, o) {
         var select = h("select");
         select.setAttribute("data-ui", "ComboBox");
@@ -1094,6 +1098,7 @@
             if (it.leftOut) return;
             var opt = el("option", null, it.text, select);
             opt.value = o.byIndex ? String(i) : String(it.value);
+            if (it.collapsed) opt.hidden = opt.disabled = true;
         });
         function pick(v) {
             select.value = v == null ? "" : String(v);

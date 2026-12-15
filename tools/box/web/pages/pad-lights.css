@@ -34,6 +34,18 @@
     overflow-wrap: break-word;
 }
 
+/* PeripheralLightingRoute (10702-10703): ember, wrapping, 12 over what
+   follows. */
+.lights-section .peripheral-route {
+    margin-bottom: 12px;
+    color: var(--EmberTextBrush);
+    overflow-wrap: break-word;
+}
+
+/* The Lighting Control line's switch and its reset (12205-12213): a
+   horizontal StackPanel at the line's end. */
+.lights-section .fold-switch { display: inline-flex; align-items: center; }
+
 /* The Lighting card's color parts (10954-11905). */
 
 /* DzLabelTight, DzRgbSlider and DzValueEditTight (PadPage.xaml 295-322):

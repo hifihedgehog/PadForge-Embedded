@@ -719,6 +719,15 @@
     // (ComboBoxItem.cs 121-129) and no click, and shows the arrow. WPF-UI
     // draws it in ComboBoxForegroundDisabled (wpfui 4.3.0 ComboBox.xaml
     // 139-141).
+    //
+    // A hidden option is a collapsed ComboBoxItem: the open list leaves it
+    // out, and a pick of it still shows its words in the closed box, since
+    // the selection box shows a ComboBoxItem's Content whatever its
+    // visibility (wpf ComboBox.cs 847-864). Hidden alone, the keys still
+    // reach it, so the page disables it too, as PadForge's code does for
+    // such an item (PadPage.xaml.cs 641-685). It is out of the list a
+    // screen reader counts, which PadForge reaches by giving the other
+    // items their count (ItemAutomationPeer.cs 297-351).
     var openCombo = null;
 
     // ComboBoxWidthBehavior.WidthGroup (Common/ComboBoxWidthBehavior.cs
@@ -820,13 +829,13 @@
         }
 
         // The options as the open list shows them: each one's group, words,
-        // whether it is disabled and its description.
+        // whether it is disabled or hidden and its description.
         function optionsNow() {
             var all = [];
             for (var i = 0; i < select.options.length; i++) {
                 var o = select.options[i];
                 var g = o.parentNode && o.parentNode.tagName === "OPTGROUP" ? o.parentNode.label : null;
-                all.push([g, o.textContent, o.disabled, o.getAttribute("data-description")]);
+                all.push([g, o.textContent, o.disabled, o.hidden, o.getAttribute("data-description")]);
             }
             return JSON.stringify(all);
         }
@@ -1014,6 +1023,7 @@
                     item.setAttribute("aria-selected", "true");
                 }
                 if (o.disabled) item.setAttribute("aria-disabled", "true");
+                if (o.hidden) item.hidden = true;
                 into.appendChild(item);
                 items.push(item);
             }

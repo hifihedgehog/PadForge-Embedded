@@ -5,11 +5,11 @@
 // vendor row, and Audio (12673-13445), for a device with a speaker or
 // haptic tones.
 //
-// Ported so far: the Lighting group, its game mod line, the Lighting
-// card's head, the mode card's settings but for Screen Color's rows, and
-// the Indicator LEDs and Guide Button LED lines in the card's tray. The
-// rest of the tray, the picture of the lit lightbar and the Audio group
-// follow.
+// Ported so far: the Lighting group, its game mod line and lighting route
+// line, the Lighting card's head, the mode card's settings but for Screen
+// Color's rows, and the Indicator LEDs, Lighting Control and Guide Button
+// LED lines in the card's tray. The rest of the tray, the picture of the
+// lit lightbar and the Audio group follow.
 //
 // The section reads PadForge's own objects as the box sends them: the
 // slot's entry in Pads, a PadViewModel, and the entry's DeviceConfig, the
@@ -150,6 +150,27 @@
         Pad_Lighting_MicLed_FollowDevice: "Follow Audio Device", // 2078
         Pad_ResetMuteLedMode: "Reset Mute LED Mode", // 3751
         Pad_Lighting_MicLed_FollowDevice_Picker: "Audio Device", // 2079
+        Pad_Lighting_ControlCard: "Lighting Control", // 2022
+        Pad_LightingControl_FoldHint: "Control This Device" + String.fromCharCode(0x2019) + "s Lighting, Lighting Hold", // 2023
+        Pad_Lighting_ControlDevice: "Control This Device" + String.fromCharCode(0x2019) + "s Lighting", // 2021
+        Pad_Lighting_ControlDevice_Tooltip: "Off stops this virtual controller from lighting the device. A vendor row, " +
+            "or another device of its kind lit through the same software, can still set its color. A Set Chroma " +
+            "Color macro on this virtual controller still paints a Razer device.", // 2024
+        Pad_Lighting_ClaimLevel: "Lighting Hold", // 2025
+        Pad_Lighting_ClaimLevel_Colors: "Colors Only", // 2026
+        Pad_Lighting_ClaimLevel_Power: "Colors and Lighting Power", // 2027
+        Pad_Lighting_ClaimLevel_HostMode: "Colors, Lighting Power, and On-Board Memory Mode Off", // 2028
+        Pad_Lighting_ClaimLevel_Tooltip: "Colors Only leaves the device" + String.fromCharCode(0x2019) + "s power " +
+            "saving and its saved profile alone. Choose Colors and Lighting Power when the device" +
+            String.fromCharCode(0x2019) + "s own idle effect takes the color away. The device then stops dimming its " +
+            "lights by itself. Choose the last option when the device shows its own profile" +
+            String.fromCharCode(0x2019) + "s lighting over the color. Its on-board memory mode then goes off while it " +
+            "is lit and back on when it stops, and while it is off the profile saved on the device (its buttons, " +
+            "DPI, and report rate) does not apply.", // 2029
+        Pad_Lighting_ClaimLevel_TooltipNoHostMode: "Colors Only leaves the device" + String.fromCharCode(0x2019) +
+            "s power saving and its saved profile alone. Choose Colors and Lighting Power when the device" +
+            String.fromCharCode(0x2019) + "s own idle effect takes the color away. The device then stops dimming its " +
+            "lights by itself.", // 2030
         Pad_Lighting_GuideLed: "Guide Button LED", // 4863
         Pad_GuideLed_FoldHint: "The glow of the Guide or Home button", // 4864
         Pad_Lighting_GuideLed_Subtitle: "Brightness of the glowing Guide or Home button. Xbox One and later " +
@@ -1013,6 +1034,104 @@
         return line;
     }
 
+    // The Lighting Control line (12192-12260)
+
+    // Lighting Hold's items (12253-12255): PeripheralClaimLevel's names in
+    // its order, Colors, Power and HostMode (DeviceSlotConfig.cs
+    // 2397-2409), as SelectedIndex binds them through EnumIndexConverter.
+    var HOLDS = [
+        { text: SW.Pad_Lighting_ClaimLevel_Colors, value: "Colors" },
+        { text: SW.Pad_Lighting_ClaimLevel_Power, value: "Power" },
+        { text: SW.Pad_Lighting_ClaimLevel_HostMode, value: "HostMode" }
+    ];
+
+    // SizeLightingHold (PadPage.xaml.cs 288-309): the picker's cap is its
+    // widest option in the language, the hidden one too, its words rounded
+    // up with the closed box's 52 and 8 of slack (LightingHoldCap,
+    // 274-286), in place of the markup's 534, which holds the Spanish last
+    // option. The box is measured in its own face once it is drawn and
+    // again once the page's fonts have loaded, as the shared ComboBox
+    // measures a box sized to its items (controls/controls.js).
+    var HOLD_MAX = 534, PICKER_CHROME = 52, PICKER_SLACK = 8;
+    var holdMeter = null;
+
+    function capHold(src, picker, slot) {
+        function size() {
+            var box = picker.boxCombo && picker.boxCombo.box;
+            if (src.closed || !box || !box.isConnected) return;
+            var cs = getComputedStyle(box);
+            holdMeter = holdMeter || document.createElement("canvas").getContext("2d");
+            holdMeter.font = cs.fontStyle + " " + cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+            var widest = 0;
+            HOLDS.forEach(function (o) { if (o.text) widest = Math.max(widest, holdMeter.measureText(o.text).width); });
+            if (widest <= 0) return;
+            var cap = Math.ceil(widest) + PICKER_CHROME + PICKER_SLACK;
+            box.style.maxWidth = cap + "px";
+            slot.style.setProperty("--MaxWidth", cap + "px");
+        }
+        src.frame(size);
+        if (document.fonts && document.fonts.ready) document.fonts.ready.then(size);
+    }
+
+    // The line, shown for a lit mouse or keyboard and never for a vendor or
+    // unit row, which lighting is all of (PadPage.xaml.cs 1304-1308). Its
+    // icon, E7E8 at 18, is Power24 at 22.17, as the Motion section's
+    // Engage line draws it, lit while the switch is on (IsOn). The switch
+    // and its reset stand on the line, open or closed (FoldCard.Switch,
+    // 12205-12213). The switch is SwitchCheckBox, which draws no words:
+    // its Content is its name for a screen reader (ControllerIcons.xaml
+    // 993-1003). The line opens to the Lighting Hold row for a device that
+    // offers a hold, and a device that offers none has the line alone,
+    // which does not open, with no hint (ShowLightingControlLine, 687-702).
+    // The hold offered is the box's, OfferedLightingHold's (633-639), as
+    // the device facts carry it (offeredHold). Null where it does not
+    // show, or where the box has not sent the members it binds.
+    var CONTROL = ["PeripheralLightingEnabled", "PeripheralClaimLevel"];
+
+    function lightingControlLine(src, cfg, pad, fact) {
+        if (!fact("hasPeripheralLighting") || fact("vendorLightingRow") || !sentAll(cfg, CONTROL)) return null;
+        var caps = pad.SelectedDeviceCaps;
+        var offered = caps && typeof caps === "object" && typeof caps.offeredHold === "number" ? caps.offeredHold : 0;
+        var sw = h("span", "fold-switch");
+        sw.appendChild(switchCheck(src, cfg, "PeripheralLightingEnabled", SW.Pad_Lighting_ControlDevice,
+            SW.Pad_Lighting_ControlDevice_Tooltip));
+        sw.appendChild(settingReset(src, cfg, "ResetPeripheralLightingEnabledCommand", SW.Pad_Lighting_ControlDevice));
+        var line = foldCard(src, {
+            key: "Pad.Lights.Control", header: SW.Pad_Lighting_ControlCard,
+            hint: offered >= 1 ? SW.Pad_LightingControl_FoldHint : "", symbol: "Power24", size: 22.17, sw: sw
+        });
+        function lit(v) { line.setOn(v === true); }
+        lit(cfg.PeripheralLightingEnabled);
+        src.watch(cfg, "PeripheralLightingEnabled", lit);
+        if (offered < 1) {
+            line.setAttribute("data-can-open", "false");
+            return line;
+        }
+
+        // The Lighting Hold row (12244-12258), for a device that offers a
+        // hold (ShowLightingHold, 641-685). The last option shows only
+        // where the device offers it. Elsewhere it is collapsed and
+        // disabled, so a choice of it saved earlier still shows as the
+        // pick, and the tooltip stops before the sentences that name it.
+        // Typing a letter selects nothing (IsTextSearchEnabled). The picker
+        // takes the row's room up to its cap, standing at its left as wide
+        // as its words, 120 at the least. The label takes the section's
+        // label column (DzLabel).
+        var picker = comboBox(src, cfg, "PeripheralClaimLevel", HOLDS.map(function (o, i) {
+            return { text: o.text, value: o.value, collapsed: i === 2 && offered < 2 };
+        }), { minWidth: 120, label: SW.Pad_Lighting_ClaimLevel });
+        picker.setAttribute("data-text-search", "off");
+        picker.setAttribute("data-tip", offered >= 2 ? SW.Pad_Lighting_ClaimLevel_Tooltip
+            : SW.Pad_Lighting_ClaimLevel_TooltipNoHostMode);
+        picker.style.maxWidth = HOLD_MAX + "px";
+        var slot = fillsSlot(picker, HOLD_MAX);
+        capHold(src, picker, slot);
+        line.body.appendChild(settingRow({ grow: true, valueWidth: 80, minHeight: 44 }).add(
+            rowLabel("dz-label", SW.Pad_Lighting_ClaimLevel), slot,
+            settingReset(src, cfg, "ResetPeripheralClaimLevelCommand", SW.Pad_Lighting_ClaimLevel)));
+        return line;
+    }
+
     // The Guide Button LED line (12262-12316), shown for a device whose
     // Guide or Home button lights (PadPage.xaml.cs 1110-1113, 1346-1347):
     // its icon, E706 at 18, and its Reset All. The icon is steel, since no
@@ -1086,57 +1205,128 @@
         card.appendChild(tray);
         var indicators = indicatorLedsLine(src, cfg, pad, fact);
         if (indicators) tray.appendChild(indicators);
+        var control = lightingControlLine(src, cfg, pad, fact);
+        if (control) tray.appendChild(control);
         var guide = guideLedLine(src, cfg, fact);
         if (guide) tray.appendChild(guide);
         return card;
     }
 
+    // PeripheralLightingPanel (10696-10704), for a lit mouse, keyboard or
+    // vendor row (PadPage.xaml.cs 1302-1303): the route line, in ember,
+    // wrapping, 12 over what follows, shown while it has words (1328-1329).
+    // Its words are the box's, PeripheralRouteText.Lighting's (1316-1330),
+    // as the device facts carry them (peripheralLightingRoute). Null for
+    // any other device. setRoute writes the line's words.
+    function routePanel(fact) {
+        if (!fact("hasPeripheralLighting")) return null;
+        var panel = h("div", "peripheral-lighting-panel");
+        var line = el("div", "peripheral-route", null, panel);
+        panel.setRoute = function (words) {
+            line.textContent = words;
+            show(line, words !== "");
+        };
+        return panel;
+    }
+
+    // The route line's words in the entry's device facts, or none.
+    function routeOf(pad) {
+        var caps = pad.SelectedDeviceCaps;
+        return caps && typeof caps === "object" && typeof caps.peripheralLightingRoute === "string"
+            ? caps.peripheralLightingRoute : "";
+    }
+
     // The group, shown for a device with a lightbar, a Guide button LED or
     // a lit mouse, keyboard or vendor row (PadPage.xaml.cs 1289-1291), once
     // the box has sent the picked device's config, which every card in it
-    // reads. PadForge's is never null (PadViewModel.cs 894).
+    // reads. PadForge's is never null (PadViewModel.cs 894). boxRoute is
+    // its route panel, or null.
     function lightingGroup(src, pad, fact) {
         var group = bareGroup(SW.Pad_Lighting_Header, "TabLighting");
+        group.boxRoute = null;
         var cfg = pad.DeviceConfig && typeof pad.DeviceConfig === "object" ? pad.DeviceConfig : null;
         var lit = fact("hasLightbar") || fact("hasGuideLed") || fact("hasPeripheralLighting");
         show(group, lit && !!cfg);
         if (!lit || !cfg) return group;
         var stack = el("div", "stack-panel", null, group);
         stack.appendChild(gameModLine(src, pad));
+        var route = routePanel(fact);
+        if (route) {
+            route.setRoute(routeOf(pad));
+            stack.appendChild(route);
+            group.boxRoute = route;
+        }
         stack.appendChild(lightingCard(src, cfg, pad, fact));
         return group;
     }
 
     // The section (PadPage.xaml 10642-10680): its groups as tiles of at
     // least 600, 16 apart, as few columns as still need no more rows, a
-    // group alone taking the row.
+    // group alone taking the row. Returns the lighting route panel, or
+    // null.
     function build(src, root, pad) {
         var fact = deviceFacts(pad);
         var tiles = tileGrid(src, el("div", "lights-tiles", null, root), { min: 600, gap: 16, rowGap: 0, balance: true });
-        tiles.appendChild(lightingGroup(src, pad, fact));
+        var lighting = lightingGroup(src, pad, fact);
+        tiles.appendChild(lighting);
         tiles.relayout();
+        return lighting.boxRoute;
     }
 
-    // The section shown: its root, the entry it shows and the Source of
-    // what it drew. A device picked in Driven by brings another config
-    // (PadViewModel.cs 888-907) and other facts, and the section draws
-    // again whole.
+    // The section shown: its root, the entry it shows, the Source of what
+    // it drew and the config and facts it drew from. A device picked in
+    // Driven by brings another config (PadViewModel.cs 888-907) and other
+    // facts, and the section draws again whole. New words for the lighting
+    // route line alone, which the Control This Device's Lighting switch and
+    // the Lighting Hold bring (PadPage.xaml.cs 4891-4897), rewrite that
+    // line, as PadForge's page writes its text (1328-1329), and the switch
+    // keeps the focus.
     var shown = null;
+
+    // The facts the section draws from: each member of the entry's device
+    // facts but the route line's words.
+    function shapeOf(caps) {
+        if (!caps || typeof caps !== "object") return "";
+        return JSON.stringify(Object.keys(caps).filter(function (k) {
+            return k.charAt(0) !== "$" && k !== "peripheralLightingRoute";
+        }).sort().map(function (k) { return [k, caps[k]]; }));
+    }
+
+    // Follows the members of the entry's device facts, which the box may
+    // send anew or change in place.
+    function watchCaps() {
+        if (shown.capsSrc) shown.capsSrc.close();
+        var caps = shown.caps = shown.pad.SelectedDeviceCaps;
+        shown.capsSrc = new Source();
+        if (caps && typeof caps === "object") shown.capsSrc.watch(caps, "*", function () { shown.watch.frame(changed); });
+    }
 
     function redraw() {
         if (!shown) return;
         if (shown.src) shown.src.close();
         var src = shown.src = new Source();
         shown.root.textContent = "";
-        build(src, shown.root, shown.pad);
-        var caps = shown.pad.SelectedDeviceCaps;
-        if (caps && typeof caps === "object") src.watch(caps, "*", function () { shown.watch.frame(redraw); });
+        shown.config = shown.pad.DeviceConfig;
+        shown.shape = shapeOf(shown.pad.SelectedDeviceCaps);
+        shown.route = build(src, shown.root, shown.pad);
+        watchCaps();
         if (UI && UI.upgrade) UI.upgrade(shown.root);
+    }
+
+    function changed() {
+        if (!shown) return;
+        if (shown.pad.DeviceConfig !== shown.config || shapeOf(shown.pad.SelectedDeviceCaps) !== shown.shape) {
+            redraw();
+            return;
+        }
+        if (shown.pad.SelectedDeviceCaps !== shown.caps) watchCaps();
+        if (shown.route) shown.route.setRoute(routeOf(shown.pad));
     }
 
     function unmount() {
         if (!shown) return;
         if (shown.src) shown.src.close();
+        if (shown.capsSrc) shown.capsSrc.close();
         shown.watch.close();
         shown = null;
     }
@@ -1159,8 +1349,9 @@
         root.setAttribute("role", "region");
         root.setAttribute("aria-label", SW.Pad_Section_Lights);
         host.appendChild(root);
-        shown = { root: root, pad: pad, src: null, watch: new Source() };
-        shown.watch.watch(pad, ["DeviceConfig", "SelectedDeviceCaps"], function () { shown.watch.frame(redraw); });
+        shown = { root: root, pad: pad, src: null, capsSrc: null, caps: null, config: null, shape: "", route: null,
+            watch: new Source() };
+        shown.watch.watch(pad, ["DeviceConfig", "SelectedDeviceCaps"], function () { shown.watch.frame(changed); });
         redraw();
     }
 
