@@ -38,10 +38,15 @@
    configuration describe the high-speed one.
 
    Usage: persona UDC FILE [FEED]
-   UDC is the controller's name under /sys/class/udc. dwc2 names its gadget
-   after the device, so the name goes in both fields of the init call (the
-   Raw Gadget README's table of tested boards). Run as root with raw_gadget.ko
-   loaded and no other gadget bound to the controller. SIGINT or SIGTERM ends
+   UDC is the controller's name under /sys/class/udc. The init call takes it
+   as the device name, and as the driver name the gadget's own name, which
+   the controller's uevent gives as USB_UDC_NAME (the Raw Gadget README,
+   drivers/usb/gadget/udc/core.c 1926) and Raw Gadget's bind compares
+   (raw_gadget.c 290). dwc2 names its gadget after the device (gadget.c
+   5020), so both fields hold fe980000.usb on a Pi 4. dummy_hcd's
+   controller dummy_udc.0 has the gadget name dummy_udc (dummy_hcd.c 59 and
+   1113). Run as root with raw_gadget.ko loaded and no other gadget bound to
+   the controller. SIGINT or SIGTERM ends
    the program, and closing the Raw Gadget file disconnects the device. Once a
    second it prints the reports the host took and the spread of the gaps
    between them, in the format test-pad and x360-pad use.
@@ -127,6 +132,7 @@ static struct blob msos_string, msos_feature[6];
 /* The device as it runs. */
 static int fd = -1;
 static char udc[UDC_NAME_LENGTH_MAX];
+static char udc_driver[UDC_NAME_LENGTH_MAX];
 static volatile sig_atomic_t stop;
 static atomic_int io_on;
 static int configured;
@@ -553,6 +559,27 @@ static void stall_why(const struct usb_ctrlrequest *c, const char *why)
 static void stall(const struct usb_ctrlrequest *c)
 {
     stall_why(c, "");
+}
+
+/* The controller's gadget name, USB_UDC_NAME in its uevent, or its device
+   name when the file has none. */
+static void read_udc_driver(void)
+{
+    char path[300], line[256];
+    snprintf(udc_driver, sizeof udc_driver, "%s", udc);
+    snprintf(path, sizeof path, "/sys/class/udc/%s/uevent", udc);
+    FILE *f = fopen(path, "r");
+    if (!f)
+        return;
+    while (fgets(line, sizeof line, f)) {
+        if (strncmp(line, "USB_UDC_NAME=", 13) != 0)
+            continue;
+        line[strcspn(line, "\n")] = 0;
+        if (line[13] && strlen(line + 13) < sizeof udc_driver)
+            snprintf(udc_driver, sizeof udc_driver, "%s", line + 13);
+        break;
+    }
+    fclose(f);
 }
 
 static int at_high_speed(void)
@@ -1053,6 +1080,7 @@ int main(int argc, char **argv)
     }
     setvbuf(stdout, NULL, _IOLBF, 0);
     strcpy(udc, argv[1]);
+    read_udc_driver();
     load(argv[2]);
 
     memset(&sa, 0, sizeof sa); /* no SA_RESTART, so the signals interrupt blocked ioctls */
@@ -1081,7 +1109,7 @@ int main(int argc, char **argv)
     if (fd < 0)
         die("cannot open /dev/raw-gadget", strerror(errno));
     memset(&init, 0, sizeof init);
-    strcpy((char *)init.driver_name, udc);
+    strcpy((char *)init.driver_name, udc_driver);
     strcpy((char *)init.device_name, udc);
     init.speed = speed_high && !connect_full ? USB_SPEED_HIGH : USB_SPEED_FULL;
     if (ioctl(fd, USB_RAW_IOCTL_INIT, &init) < 0)

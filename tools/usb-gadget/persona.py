@@ -16,6 +16,8 @@ Usage: python -I -B persona.py HIDMAESTRO_DIR PROFILE_ID OUTFILE [options]
                         leftStickY fields, 12 bits each:
                         X = (count & 0xfff) - 2048, Y = ((count >> 12) & 0xfff) - 2048.
 
+  --idle HEX            the idle input report of a derived HID device, in hex,
+                        at the length of its longest input report.
 Test options that change the presentation, each noted in the file:
   --connect-full        a high-speed device connects at full speed.
   --bcd-device N        bcdDevice. Windows keeps the Microsoft OS descriptor
@@ -45,8 +47,12 @@ The presentation is resolved as HIDMaestro's USB/IP backend resolves it
 profile's usbConfiguration carries device and configuration descriptors, the
 XUSB function when its xinput block names xusbCompanion
 (profiles/models/xusb-companion.json, chosen and filled as XusbFunction.cs
-For and Build do), and derived HID otherwise. The derived kind is not written
-here, and a profile that needs it stops with a message.
+For and Build do), and derived HID otherwise. The derived kind is written for
+a profile with no usbConfiguration at all, at full speed, as Derive builds it
+(UsbPresentation.cs 193-353): pins, a high-speed derived device, and the GIP
+and Bluetooth HID forms stop with a message. Its idle input report is given
+with --idle, since the report builder (HidReportBuilder.cs) is not
+written here.
 
 One byte is changed for the board and noted in the file. Raw Gadget passes
 the device descriptor through untouched, and dwc2 runs its control endpoint
@@ -244,6 +250,90 @@ def uses_report_ids(desc):
     return False
 
 
+def report_lengths(desc):
+    """The longest input report's and the longest output report's lengths on
+    the wire, and whether the descriptor declares an output report, counted
+    as HIDMaestro's HidReportMap counts them (HidReportMap.cs 82-87, 194-231
+    and 346): globals persist and stack with Push and Pop, each report ID of
+    each kind counts its bits from zero, every Input, Output and Feature item
+    adds its size times its count, constant or not, and a report's length is
+    its data bytes and a report ID byte when the ID is not 0."""
+    found, g, stack, i = {}, {"size": 0, "count": 0, "id": 0}, [], 0
+    while i < len(desc):
+        b = desc[i]
+        if b == 0xFE:  # long item: bDataSize, bLongItemTag, data
+            if i + 1 >= len(desc):
+                fail("the report descriptor ends inside a long item")
+            i += 3 + desc[i + 1]
+            continue
+        size = 4 if (b & 3) == 3 else b & 3
+        if i + 1 + size > len(desc):
+            fail("the report descriptor's last item runs past its end")
+        data = int.from_bytes(desc[i + 1:i + 1 + size], "little")
+        kind, tag = (b >> 2) & 3, b >> 4
+        if kind == 0 and tag in (0x8, 0x9, 0xB):
+            key = ({0x8: "input", 0x9: "output", 0xB: "feature"}[tag], g["id"])
+            found[key] = found.get(key, 0) + g["size"] * g["count"]
+        elif kind == 1:
+            if tag == 0x7:
+                g["size"] = data
+            elif tag == 0x8:
+                g["id"] = data
+            elif tag == 0x9:
+                g["count"] = data
+            elif tag == 0xA:
+                stack.append(dict(g))
+            elif tag == 0xB and stack:
+                g = stack.pop()
+        i += 1 + size
+
+    def longest(which):
+        return max([(n + 7) // 8 + (1 if rid else 0) for (k, rid), n in found.items() if k == which], default=0)
+    return longest("input"), longest("output"), any(k == "output" for k, _ in found)
+
+
+def derive(profile, report_desc, rel):
+    """The device descriptor and the full-speed configuration of a derived HID
+    device with no pins, as UsbPresentation.Derive builds them (193-353):
+    bcdUSB 0x0200, class 0, bMaxPacketSize0 64, the profile's IDs, bcdDevice
+    its versionNumber or 0x0100, string 1 the manufacturer and 2 the product
+    where the profile has them, 3 the serial, 4 a configuration string where
+    it has one, one configuration of value 1, bus powered at 500 mA, one HID
+    interface of class 3, subclass 0 and protocol 0 with the HID class
+    descriptor 09 21 11 01 00 01 22 and the report descriptor's length, an
+    interrupt IN endpoint 0x81 and, where an output report is declared, an
+    interrupt OUT endpoint 0x01, each sized to its longest report, 1 ms
+    apart. Answers the device, the configuration and the longest input
+    report's length."""
+    longest_in, longest_out, declares_output = report_lengths(report_desc)
+    # DeviceOrchestrator.DriverInputReport (4244-4261): inputReportSize
+    # where it is set, and an extended report's size.
+    longest_in = max(longest_in, profile.get("inputReportSize") or 0)
+    ext = profile.get("extendedReport") or {}
+    longest_in = max(longest_in, ext.get("size") or 0)
+    if longest_in <= 0:
+        longest_in = 8
+    if max(longest_in, longest_out) > 64:
+        fail("%s derives a high-speed device, which is not written here" % rel)
+    version = profile.get("versionNumber")
+    bcd = number(version, "versionNumber") if version is not None else 0x0100
+    vid, pid = number(profile["vid"], "vid"), number(profile["pid"], "pid")
+    device = bytearray([18, 0x01, 0x00, 0x02, 0x00, 0x00, 0x00, 64, vid & 0xFF, vid >> 8, pid & 0xFF, pid >> 8,
+                        bcd & 0xFF, bcd >> 8, 1 if profile.get("manufacturerString") else 0,
+                        2 if profile.get("productString") else 0, 3, 1])
+    i_config = 4 if profile.get("configurationString") else 0
+    eps = [(0x81, min(longest_in, 64))]
+    if declares_output:
+        eps.append((0x01, min(max(1, longest_out), 64)))
+    total = 9 + 9 + 9 + 7 * len(eps)
+    config = bytearray([9, 0x02, total & 0xFF, total >> 8, 0x01, 0x01, i_config, 0x80, 250,
+                        9, 0x04, 0x00, 0x00, len(eps), 0x03, 0x00, 0x00, 0x00,
+                        9, 0x21, 0x11, 0x01, 0x00, 0x01, 0x22, len(report_desc) & 0xFF, len(report_desc) >> 8])
+    for address, size in eps:
+        config += bytes([7, 0x05, address, 0x03, size & 0xFF, size >> 8, 1])
+    return device, config, longest_in
+
+
 def bits(spec):
     lo, hi = (int(x) for x in spec.split("-"))
     if not 0 <= lo <= hi:
@@ -424,6 +514,7 @@ def main():
     ap.add_argument("--xusb-codes")
     ap.add_argument("--drop-xusb-descriptor", action="store_true")
     ap.add_argument("--no-msos", action="store_true")
+    ap.add_argument("--idle")
     a = ap.parse_args()
 
     src = Sources(a.root)
@@ -523,8 +614,33 @@ def main():
         vid, pid = presented
         notes.append("XUSB function '%s' of profiles/models/xusb-companion.json" % fn["name"])
     else:
-        fail("%s has no authored usbConfiguration and is not an XUSB companion profile. "
-             "The derived HID presentation (UsbPresentation.cs) is not written in this script." % rel)
+        if profile.get("usbConfiguration") is not None:
+            fail("%s pins a derived HID device, and pins are not written here" % rel)
+        if xinput.get("via") or profile.get("bluetoothHid"):
+            fail("%s presents the GIP function or its Bluetooth HID device, which are not written here" % rel)
+        if a.ids or a.xusb_codes or a.drop_xusb_descriptor or a.no_msos or a.hid_only:
+            fail("--ids, --xusb-codes, --drop-xusb-descriptor, --no-msos and --hid-only do not apply to a derived device")
+        kind = "derived HID"
+        report_desc = hexbytes(profile["descriptor"])
+        device, main_cfg, input_length = derive(profile, report_desc, rel)
+        other, speed, hid_iface = None, "full", 0
+        strings = {}
+        if device[14]:
+            strings[device[14]] = ("text", NEUTRAL[1])
+        if device[15]:
+            strings[device[15]] = ("text", NEUTRAL[2])
+        strings[device[16]] = ("hostname", None)
+        if main_cfg[6]:
+            strings[main_cfg[6]] = ("text", "PadForge")
+        report_spec = profile.get("extendedReport")
+        if a.idle:
+            report_spec = None
+            idle = bytearray(hexbytes(a.idle))
+            if len(idle) != input_length:
+                fail("--idle has %d bytes and the longest input report %d" % (len(idle), input_length))
+            notes.append("test change: idle input report %s given on the command line" % hx(idle))
+        elif not report_spec:
+            fail("%s has no extendedReport, so give the idle report with --idle" % rel)
 
     if a.bcd_device:
         v = number(a.bcd_device, "--bcd-device")
@@ -575,9 +691,12 @@ def main():
     if hs_cfg and set(endpoints(fs_cfg)) != set(endpoints(hs_cfg)):
         fail("the two configurations list different endpoints")
 
-    report, claimed = build_input(report_spec, counters)
-    notes.append("idle report: sticks centered, triggers and buttons at 0, hat neutral, fingers lifted, "
-                 "motion 0, battery level 10 and full, where the report has those fields")
+    if report_spec is None:
+        report, claimed = idle, set()
+    else:
+        report, claimed = build_input(report_spec, counters)
+        notes.append("idle report: sticks centered, triggers and buttons at 0, hat neutral, fingers lifted, "
+                     "motion 0, battery level 10 and full, where the report has those fields")
     if a.count_bytes is not None:
         span = set(range(a.count_bytes, a.count_bytes + 4))
         if a.count_bytes + 4 > len(report) or span & claimed:
