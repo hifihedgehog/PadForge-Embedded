@@ -233,6 +233,20 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         // PadPage.SourcePickers.cs). No arg.
         Add(gw, typeof(PadViewModel), "MicLedDevicePicker_DropDownOpened",
             (o, _, _) => ((PadViewModel)o).SourcePickersPage?.MicLedDevicePicker_DropDownOpened());
+        // The Audio group's lists, read again as its section comes on the
+        // page: PadPage's SelectedSection handler runs RefreshAudioGroup
+        // when Lights & Sound opens on another of its groups and the
+        // slot's device has the Audio group (PadPage.xaml.cs 4460-4472),
+        // which reads the sound macros, the device's audio facts and the
+        // Mirror Source list again (PadViewModel.cs 8631-8651). The page
+        // asks for it when it draws the section (pages/pad-lights.js on
+        // the page branch). No arg.
+        Add(gw, typeof(PadViewModel), "RefreshAudioGroup", (o, _, _) => ((PadViewModel)o).RefreshAudioGroup());
+        // The Mirror Source picker, each time its list opens (PadPage.xaml
+        // 12761): MirrorSource_DropDownOpened (PadPage.xaml.cs 2681-2684)
+        // runs RefreshMirrorSources (PadViewModel.cs 7130-7191), which makes
+        // the list again in place and keeps the picked Id. No arg.
+        Add(gw, typeof(PadViewModel), "RefreshMirrorSources", (o, _, _) => ((PadViewModel)o).RefreshMirrorSources());
         ConfigureShell(gw);
         ConfigureHome(gw);
         ConfigureMacros(gw);
