@@ -1,5 +1,5 @@
 // The Centering card's live view: the chart's mark, the angle and the torque,
-// a game's speed and the status line (PadPage.xaml 8310-8354). PadForge's
+// a game's speed and the status line (PadPage.xaml 8309-8354). PadForge's
 // page runs it on a timer while the page is loaded, the selected device is a
 // wheel in Vehicle mode and the Wheel group is on the page
 // (SyncCenteringLiveTimer and UpdateCenteringLive, PadPage.xaml.cs
