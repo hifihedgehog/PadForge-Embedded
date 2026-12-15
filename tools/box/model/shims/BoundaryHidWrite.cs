@@ -29,19 +29,28 @@ namespace PadForge.Common.Input
     /// report (1244) and closes the node. Like hid_write (1238-1242) it
     /// refuses an empty report.
     ///
-    /// <para>A path that is no hidraw node is refused before it is opened.
-    /// SDL gives a pad it reads through evdev a path such as
-    /// /dev/input/event6, which the box's user can open, and a write there
-    /// reaches the kernel's input layer as input events. Such a node fails
-    /// the size request with EINVAL, but closing it holds the closing thread
-    /// for an RCU grace period: evdev_release waits in synchronize_rcu
-    /// (drivers/input/evdev.c 431-455 and 376-383 at raspberrypi-linux
-    /// c9052a6), as a joystick node's release does (joydev.c 176-183). A
-    /// wheel's vendor writers ask again on every pass until the wheel takes
-    /// their settings (InputManager.Step2.UpdateInputStates.cs 1844-1874 at
-    /// the version used here), and with a test wheel on a slot the poll thread spent 44
-    /// to 46 ms of each pass in that close. The write now fails at once, as
-    /// a write to a path that is no HID device fails on Windows.</para>
+    /// <para>SDL gives a pad it reads through evdev a path such as
+    /// /dev/input/event6, where on Windows it gives the pad's HID interface,
+    /// which PadForge's vendor writers open (RawHidOutput.cs 80-87). Such a
+    /// path is taken to the hidraw node of the same HID device through sysfs
+    /// (<see cref="HidrawOf"/>), and the write goes there. The kernel drives
+    /// some wheels' force feedback itself, and SDL then reads them through
+    /// evdev: a MOMO Force, a MOMO Racing or a WingMan Formula Force GP under
+    /// hid-lg4ff (hid-lg4ff.c 132-142 at raspberrypi-linux c9052a6), which
+    /// SDL's own Logitech driver does not take (the SDL fork's
+    /// src/joystick/hidapi/SDL_hidapi_lg4ff.c 34-49).</para>
+    ///
+    /// <para>The event node itself is never opened. A write there reaches
+    /// the kernel's input layer as input events, and closing it holds the
+    /// closing thread for an RCU grace period: evdev_release waits in
+    /// synchronize_rcu (drivers/input/evdev.c 431-455 and 376-383), as a
+    /// joystick node's release does (joydev.c 176-183). A wheel's vendor
+    /// writers ask again on every pass until the wheel takes their settings
+    /// (InputManager.Step2.UpdateInputStates.cs 1844-1874), and
+    /// with a test wheel on a slot the poll thread spent 44 to 46 ms of each
+    /// pass in that close. A path that is no hidraw node and has none in
+    /// sysfs, such as a uinput device's, fails at once, as a write to a path
+    /// that is no HID device fails on Windows.</para>
     ///
     /// <para>The kernel sends a hidraw write as an output report on the
     /// device's interrupt OUT endpoint and returns the bytes sent
@@ -96,7 +105,7 @@ namespace PadForge.Common.Input
         static ulong HidiocSFeature(uint length) => 0xC0004806UL | ((ulong)length << 16);
         const uint MaxRequestSize = (1 << 14) - 1;
 
-        static readonly HashSet<string> s_said = new();
+        static readonly HashSet<(string Path, string Step, int Error)> s_said = new();
 
         /// <summary>The nodes RawHidOutput holds open, by file descriptor,
         /// each with the path it was opened by.</summary>
@@ -122,6 +131,63 @@ namespace PadForge.Common.Input
         /// <summary>True for a hidraw node's path, whether the node is there
         /// now or not.</summary>
         internal static bool IsHidrawPath(string path) => NumberOf(path) != null;
+
+        /// <summary>The hidraw node of the HID device behind an input event
+        /// node's path, /dev/input/event and its digits, or null. evdev names
+        /// the node after its number (drivers/input/evdev.c 1371) and hangs
+        /// it from the input device (1380), the input device of a HID device
+        /// hangs from the HID device (drivers/hid/hid-input.c 2120), and so
+        /// does that device's hidraw node (drivers/hid/hidraw.c 628). So
+        /// /sys/class/input/eventN/device/device/hidraw holds the one hidraw
+        /// node of the same HID device, for a HID device bound with hidraw.
+        /// A device that is no HID device, such as a uinput device, has no
+        /// such folder. It reads sysfs alone, at each open, since the kernel
+        /// gives an event node's number to the next device once the first is
+        /// gone. A path that had no hidraw node is looked up again only after
+        /// <see cref="NoHidrawRecheckMs"/>, since a wheel's writers try a
+        /// wheel whose writes fail again on every pass, about six times a
+        /// pass: the range and the auto-center
+        /// (InputManager.Step2.UpdateInputStates.cs 1844-1874) and each
+        /// centering effect (WheelCenteringWriter.cs 259-315 at
+        /// the version used here). Each lookup is a file-status call through sysfs, 9
+        /// microseconds on a Raspberry Pi 400.</summary>
+        internal static string HidrawOf(string path)
+        {
+            const string Node = "/dev/input/event";
+            if (path == null || path.Length == Node.Length || !path.StartsWith(Node, StringComparison.Ordinal)) return null;
+            for (int i = Node.Length; i < path.Length; i++)
+                if (path[i] < '0' || path[i] > '9') return null;
+            long now = Environment.TickCount64;
+            if (s_noHidrawUntil.TryGetValue(path, out long until) && now < until) return null;
+            // The folder is looked for first, which throws nothing.
+            string folder = "/sys/class/input/event" + path.Substring(Node.Length) + "/device/device/hidraw";
+            string node = null;
+            if (Directory.Exists(folder))
+            {
+                try
+                {
+                    string[] found = Directory.GetDirectories(folder);
+                    if (found.Length == 1) node = "/dev/" + Path.GetFileName(found[0]);
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+            if (node != null && IsHidrawPath(node))
+            {
+                s_noHidrawUntil.TryRemove(path, out _);
+                return node;
+            }
+            s_noHidrawUntil[path] = now + NoHidrawRecheckMs;
+            return null;
+        }
+
+        /// <summary>How long a path that had no hidraw node goes before
+        /// <see cref="HidrawOf"/> looks it up again, in milliseconds.</summary>
+        internal const long NoHidrawRecheckMs = 100;
+
+        /// <summary>For each event node's path that had no hidraw node, the
+        /// Environment.TickCount64 at which it may be looked up again.</summary>
+        static readonly ConcurrentDictionary<string, long> s_noHidrawUntil = new(StringComparer.Ordinal);
 
         /// <summary>The link of the device behind a hidraw node, told as
         /// hidapi's Linux backend tells its bus (the SDL fork's
@@ -211,11 +277,14 @@ namespace PadForge.Common.Input
         /// refused with EACCES is asked again 1 ms later, 50 times in all,
         /// since udev may still be setting the node's permissions (1198-1207),
         /// and then the size is asked (1213-1219). The file descriptor, or -1
-        /// when either step fails. A path that is no hidraw node fails first,
-        /// with ENODEV and unopened (see the class's notes).</summary>
+        /// when either step fails. An input event node's path opens the
+        /// hidraw node of the same HID device (<see cref="HidrawOf"/>), and a
+        /// path that is neither fails first, with ENODEV and unopened (see
+        /// the class's notes).</summary>
         static int Open(string path)
         {
-            if (!IsHidrawPath(path))
+            string node = IsHidrawPath(path) ? path : HidrawOf(path);
+            if (node == null)
             {
                 Fail(path, "hidraw path", ENODEV);
                 Marshal.SetLastPInvokeError(ENODEV);
@@ -224,7 +293,7 @@ namespace PadForge.Common.Input
             int fd = -1, error = 0;
             for (int attempt = 1; attempt <= 50; attempt++)
             {
-                fd = open(path, O_RDWR | O_CLOEXEC);
+                fd = open(node, O_RDWR | O_CLOEXEC);
                 if (fd >= 0) break;
                 error = Marshal.GetLastPInvokeError();
                 if (error != EACCES) break;
@@ -346,7 +415,7 @@ namespace PadForge.Common.Input
         static bool Fail(string path, string step, int error)
         {
             bool first;
-            lock (s_said) first = s_said.Add($"{path} {step} {error}");
+            lock (s_said) first = s_said.Add((path, step, error));
             if (first) PadForge.Engine.SdlDiagLog.WriteLine($"HIDWRITE {step} failed on {path}, errno {error}");
             return false;
         }
