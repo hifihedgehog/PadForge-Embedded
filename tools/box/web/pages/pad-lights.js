@@ -8,8 +8,8 @@
 // Ported so far: the Lighting group, its game mod line and lighting route
 // line, the Lighting card's head, the mode card's settings but for Screen
 // Color's rows, and the Indicator LEDs, Lighting Control and Guide Button
-// LED lines in the card's tray. The rest of the tray, the picture of the
-// lit lightbar and the Audio group follow.
+// LED lines in the card's tray. The rest of the tray and the picture of
+// the lit lightbar follow. The Audio group is pages/pad-audio.js.
 //
 // The section reads PadForge's own objects as the box sends them: the
 // slot's entry in Pads, a PadViewModel, and the entry's DeviceConfig, the
@@ -1262,13 +1262,14 @@
 
     // The section (PadPage.xaml 10642-10680): its groups as tiles of at
     // least 600, 16 apart, as few columns as still need no more rows, a
-    // group alone taking the row. Returns the lighting route panel, or
-    // null.
+    // group alone taking the row: Lighting, then Audio (pages/pad-audio.js).
+    // Returns the lighting route panel, or null.
     function build(src, root, pad) {
         var fact = deviceFacts(pad);
         var tiles = tileGrid(src, el("div", "lights-tiles", null, root), { min: 600, gap: 16, rowGap: 0, balance: true });
         var lighting = lightingGroup(src, pad, fact);
         tiles.appendChild(lighting);
+        if (global.BoxPadAudio) tiles.appendChild(global.BoxPadAudio.group(src, pad, fact));
         tiles.relayout();
         return lighting.boxRoute;
     }
@@ -1353,6 +1354,17 @@
             watch: new Source() };
         shown.watch.watch(pad, ["DeviceConfig", "SelectedDeviceCaps"], function () { shown.watch.frame(changed); });
         redraw();
+        // The box reads the Audio group's lists again as the section comes
+        // on the page with that group (RefreshAudioGroup, PadViewModel.cs
+        // 8631-8651), as PadForge's page asks when the section opens on
+        // another of its groups (PadPage.xaml.cs 4460-4472) and the slot's
+        // tab asks when it is the group's (PadViewModel.cs 8626). A page
+        // that loads with the section open has had neither, so the page
+        // asks whatever the tab. The pad lists the call among its
+        // $commands while the box offers it (model/PageRoot.cs on
+        // the box).
+        if (deviceFacts(pad)("hasAudio") && shown.watch.has(pad, "RefreshAudioGroup"))
+            shown.watch.invoke(pad, "RefreshAudioGroup");
     }
 
     global.padforge = global.padforge || {};

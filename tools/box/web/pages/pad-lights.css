@@ -218,3 +218,12 @@
 .led-pip.on { background: var(--EmberBrush); }
 .led-pip.off { border: 1px solid var(--SteelLineBrush); }
 .led-pip.auto { border: 1px solid var(--EmberBrush); }
+
+/* The Audio group (pages/pad-audio.js). DzSubLabel (10659-10663): 154
+   wide, 16 in, in the sub-row color. */
+.lights-section .dz-label.dz-sub-label { width: 154px; margin-left: 16px; color: var(--SubRowTextBrush); }
+/* Test and Stop All Sounds (13047-13054): plain Buttons padded 10 by 4,
+   6 apart. */
+.lights-section .audio-test-row { display: flex; align-items: center; }
+.lights-section .ui-button.audio-test-button { padding: 4px 10px; }
+.lights-section .ui-button.audio-stop-all { margin-left: 6px; }

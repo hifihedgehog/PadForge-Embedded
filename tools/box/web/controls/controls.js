@@ -2182,7 +2182,8 @@
     // the same waves at its sides. PadForge draws its rumble and lights
     // section lines (PadPage.xaml 2898 and 2914) apart from these glyphs
     // (6785 and 10715). E7AD, an arrow turning clockwise around a dot (8792
-    // and 9552), takes the clockwise arrow without the dot. ink is the box
+    // and 9552), takes the clockwise arrow without the dot, and E767, the
+    // Audio group's speaker (12682), the speaker with two waves. ink is the box
     // the glyph inks, in 32nds of the em from its top left, read from
     // segmdl2.ttf. That font's line is one em and every glyph one em wide,
     // so a GlyphText of it, and the icon, is a square of the font size.
@@ -2201,6 +2202,7 @@
         F119: { symbol: "HeadsetVr24", ink: [0, 6, 32, 24] },      // VR controller
         F0E2: { symbol: "Grid24", ink: [0, 0, 30, 30] },           // GridView
         E781: { symbol: "LightbulbFilament24", ink: [0, 0, 30, 32] }, // the Lighting group's glyph
+        E767: { symbol: "Speaker224", ink: [0, 1.86, 31.98, 30.14] }, // the Audio group's glyph
         E877: { symbol: "PhoneVibrate24", ink: [0, 0, 32, 32] },   // the Force Feedback group's glyph
         E7AD: { symbol: "ArrowRotateClockwise24", ink: [0, 0, 32, 32] }, // the Gyro card's glyph
         EC4A: { symbol: "Gauge24", ink: [0, 0, 30, 30] },          // SpeedHigh
