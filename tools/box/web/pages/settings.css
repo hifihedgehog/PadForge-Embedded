@@ -392,3 +392,82 @@
 #page-settings .more-row.st-more > .fold-body {
     padding: 0;
 }
+
+/* A card whose head is its title alone (1863-1864 and 1894-1895):
+   CardTitle, 20 in, 10 at its end and 16 over and under, on one line. */
+#page-settings .st-card-title.st-bare-title {
+    margin: 16px 10px 16px 20px;
+}
+
+/* The settings file's path (1866-1867): 13 in the cold color, 20 in, 10
+   at its end, 14 over and 6 under, and it wraps. */
+#page-settings .st-file-path {
+    margin: 14px 10px 6px 20px;
+    color: var(--ColdBrush);
+    font-size: 13px;
+    overflow-wrap: break-word;
+}
+/* The buttons' FlexLinePanel (1870-1878): 12 between the buttons and
+   between lines, each line 44 tall at the least with the buttons in its
+   middle, 20 in and 54 at its end, the row's 10 and the reset's 44, and 4
+   under. A button is 36 tall, so 4 over and under it make each line 44.
+   Reset to Defaults stands against the end of its line (AtEnd with
+   EndsApart, Controls/FlexLinePanel.cs 227-253). */
+#page-settings .st-file-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin: 0 54px 4px 20px;
+}
+#page-settings .st-file-line > .ui-button {
+    flex: none;
+    margin: 4px 0;
+}
+#page-settings .st-file-line > .st-reset-defaults {
+    margin-left: auto;
+}
+/* Reset to Defaults (1875-1877): the page's plain button with its words
+   in the danger ink and its edge in the dark ember. The template takes the
+   edge under the pointer from ControlElevationBorderBrush, and pressed or
+   disabled the plain button's edge and words (wpfui
+   Controls/Button/Button.xaml 186-206). */
+#page-settings .ui-button.st-reset-defaults {
+    border-color: var(--EmberEdgeBrush);
+    color: var(--DangerInkBrush);
+}
+#page-settings .ui-button.st-reset-defaults:hover {
+    border-color: var(--ControlElevationBorderBrush);
+}
+#page-settings .ui-button.st-reset-defaults:active {
+    border-color: var(--ButtonBorderBrushPressed);
+    color: var(--ButtonForegroundPressed);
+}
+#page-settings .ui-button.st-reset-defaults:disabled {
+    border-color: var(--ButtonBorderBrushDisabled);
+    color: var(--ButtonForegroundDisabled);
+}
+/* Unsaved Changes (1879-1881): 13 in the wait color, 20 in, 10 at its end
+   and 10 under, on one line. */
+#page-settings .st-unsaved {
+    margin: 0 10px 10px 20px;
+    overflow: hidden;
+    color: var(--WaitBrush);
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+/* The versions (1897-1914): the label in the secondary color, and the
+   version at 13 in the primary color with tabular figures, 44 from the
+   row's end, on one line. */
+#page-settings .st-version-label {
+    color: var(--TextFillColorSecondaryBrush);
+}
+#page-settings .st-version {
+    flex: none;
+    margin-right: 44px;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}

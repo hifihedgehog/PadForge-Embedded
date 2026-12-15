@@ -10,7 +10,12 @@
 // what the search box holds (SettingsSearchText) and each setting.
 //
 // The Input group is drawn: Input Engine, Assignment Prompts and Battery
-// Alerts (771-1113). General, Hardware and Data & Privacy have their
+// Alerts (771-1113). Of Data & Privacy (1771-2107) the page draws the
+// Settings File card and the Diagnostics card's three versions, and not
+// yet the Diagnostics card's recorder, snapshot and log rows. That group's
+// Community Configs card (1776-1855) stays off the box with the SteamKit2
+// files its Steam Workshop panel uses, which the box does not
+// decides. General and Hardware have their
 // buttons and no cards yet. The page opens on General, as PadForge's does
 // (SettingsViewModel.cs 222-230), so it opens empty until General is
 // ported.
@@ -23,7 +28,11 @@
 // management, the HIDMaestro driver row and uninstall, the BthPS3 Bluetooth
 // driver, the Windows MIDI Services runtime install and the SteamVR
 // install, and the fold of HidHide Options (1673-1767), each a parity
-// gap of that name.
+// gap of that name. Under the same rule the Settings File card
+// leaves out Open Folder (1874), which opens the folder that holds the
+// settings file on the PC's desktop through the shell (OnOpenSettingsFolder,
+// MainWindow.xaml.cs 7022-7033). The box keeps that file in its own
+// storage and has no desktop to open a folder on.
 (function () {
     "use strict";
 
@@ -37,6 +46,7 @@
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key).
     var W = {
+        Common_Save: "Save",                                         // 62
         Common_More: "More",                                         // 79
         Common_Ms: "ms",                                             // 121
         Common_MinutesZeroNever: "minutes (0 = never)",              // 124
@@ -57,6 +67,16 @@
             "Windows wakes the engine at most {0} times a second, so a higher rate runs several passes at each " +
             "wake. While a profile with its own polling rate is active, that rate applies instead. This value " +
             "returns when the profile deactivates.",                // 1159
+        Settings_SettingsFile: "Settings File",                      // 1323
+        Settings_SettingsFileDesc: "Save, reload, or reset your configuration.", // 1324
+        Settings_Reload: "Reload",                                   // 1325
+        Settings_ResetToDefaults: "Reset to Defaults",               // 1326
+        Settings_UnsavedChanges: "Unsaved Changes",                  // 1328
+        Settings_Diagnostics: "Diagnostics",                         // 1329
+        Settings_DiagnosticsDesc: "Version information, plus engine event logging for troubleshooting.", // 1330
+        Settings_AppVersion: "App Version",                          // 1422
+        Settings_DotNetRuntime: ".NET Runtime",                      // 1423
+        Settings_SdlVersion: "SDL Version",                          // 1424
         Pad_ResetSection_Format: "Reset {0}",                        // 2087
         Settings_HmInactivityTimeout: "Inactivity Timeout",          // 4034
         Settings_HmInactivityTimeoutTooltip: "Seconds before a virtual controller is destroyed when all of its " +
@@ -669,6 +689,84 @@
         return c;
     }
 
+    // -- The Data & Privacy group (1771-2107) --
+
+    function dataGroup(m) {
+        return [fileCard(m), diagnosticsCard(m)];
+    }
+
+    // A card whose head is its title alone (1863-1864 and 1894-1895):
+    // CardTitle, tipped with the Terms, 20 in, 10 at its end and 16 over
+    // and under, with no Reset All.
+    function titleCard(title, terms) {
+        var c = S.h("div", "card-border st-card");
+        c.setAttribute("data-card", title);
+        c.setAttribute("data-terms", terms);
+        var t = S.h("div", "st-card-title st-bare-title", title);
+        t.title = terms;
+        c.appendChild(t);
+        return c;
+    }
+
+    // Settings File (1859-1884), one item: the settings file's path in the
+    // cold color, the line of its buttons, and Unsaved Changes in the wait
+    // color while a change waits to be saved (HasUnsavedChanges). Save is
+    // the card's main action (EmberAccentButton) and runs SaveCommand,
+    // Reload runs ReloadCommand and Reset to Defaults runs ResetCommand,
+    // whose handlers on the box are PadForge's (MainWindow.xaml.cs
+    // 476-537). Reset to Defaults stands at the line's end in the danger
+    // ink on the dark ember edge. PadForge asks nothing before it runs, and
+    // neither does the page.
+    function fileCard(m) {
+        var vm = m.vm, Kit = m.kit;
+        var c = titleCard(W.Settings_SettingsFile, W.Settings_SettingsFileDesc);
+        var item = settingItem();
+        var path = S.h("div", "st-file-path");
+        item.appendChild(path);
+        var line = S.h("div", "st-file-line");
+        [[W.Common_Save, "SaveCommand", " ember-primary"], [W.Settings_Reload, "ReloadCommand", ""],
+         [W.Settings_ResetToDefaults, "ResetCommand", " st-reset-defaults"]].forEach(function (p) {
+            var b = S.h("button", "ui-button" + p[2], p[0]);
+            b.type = "button";
+            line.appendChild(Kit.commandButton(m.src, b, vm, p[1]));
+        });
+        item.appendChild(line);
+        var unsaved = S.h("div", "st-unsaved", W.Settings_UnsavedChanges);
+        item.appendChild(unsaved);
+        function sync() {
+            path.textContent = str(vm.SettingsFilePath);
+            unsaved.hidden = vm.HasUnsavedChanges !== true;
+        }
+        m.src.watch(vm, ["SettingsFilePath", "HasUnsavedChanges"], sync);
+        sync();
+        c.appendChild(item);
+        return c;
+    }
+
+    // Diagnostics (1890-2106), its first item: the app's build
+    // (ApplicationVersion), the .NET runtime's version and SDL's, which the
+    // box sets as PadForge's window does as it loads (MainWindow.xaml.cs
+    // 3514-3533), each in a row 30 tall at the least (1896-1915). The label
+    // is in the secondary color, and the version at 13 with tabular figures
+    // stands 44 from the row's end, in the reset's slot.
+    function diagnosticsCard(m) {
+        var vm = m.vm, Kit = m.kit;
+        var c = titleCard(W.Settings_Diagnostics, W.Settings_DiagnosticsDesc);
+        var item = settingItem();
+        [[W.Settings_AppVersion, "ApplicationVersion"], [W.Settings_DotNetRuntime, "RuntimeVersion"],
+         [W.Settings_SdlVersion, "SdlVersion"]].forEach(function (p) {
+            var r = Kit.settingRow({ minHeight: 30 });
+            var value = S.h("span", "st-version");
+            r.add(Kit.rowLabel("st-label st-version-label", p[0]), value);
+            item.appendChild(r);
+            function sync() { value.textContent = str(vm[p[1]]); }
+            m.src.watch(vm, p[1], sync);
+            sync();
+        });
+        c.appendChild(item);
+        return c;
+    }
+
     // -- The frame (247-325) --
 
     // What the page wrote to the box and the box has not answered yet. The
@@ -976,6 +1074,7 @@
         if (document.activeElement !== m.search.input) m.search.input.value = m.query;
         m.search.sync();
         inputGroup(m).forEach(function (c) { m.groups.Input.panel.appendChild(c); });
+        dataGroup(m).forEach(function (c) { m.groups.Data.panel.appendChild(c); });
         UI.upgrade(m.root);
 
         // The box's group and words, from this page or another.
