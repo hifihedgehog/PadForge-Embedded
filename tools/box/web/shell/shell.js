@@ -815,7 +815,7 @@
     function pillOnDevice(padIndex, x, y) {
         if (current !== "devices" || typeof Shell.deviceAt !== "function" || typeof x !== "number" || typeof y !== "number") return;
         var device = Shell.deviceAt(x, y);
-        if (device) invoke(rootOf(), "TryAssignDeviceFromSidebarDrop", { PadIndex: padIndex, Device: device });
+        if (device) invoke(rootOf(), "TryAssignDeviceFromSidebarDrop", { PadIndex: padIndex, Device: { $ref: device.$id } });
     }
 
     // Devices dropped on a pill (4589-4593 and 5476-5525). A drag from the
@@ -891,7 +891,7 @@
             var rows = droppedDevices(e.dataTransfer);
             if (!rows.length) return;
             e.preventDefault();
-            invoke(rootOf(), "OnSidebarCardDrop", { PadIndex: at.pad, Devices: rows });
+            invoke(rootOf(), "OnSidebarCardDrop", { PadIndex: at.pad, Devices: rows.map(function (r) { return { $ref: r.$id }; }) });
         });
     }
 

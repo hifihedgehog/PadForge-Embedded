@@ -112,8 +112,11 @@ def main():
         ws = websocket.create_connection(target["webSocketDebuggerUrl"], timeout=30)
         ids = [0]
 
+        sent_methods = {}
+
         def send(method, params=None):
             ids[0] += 1
+            sent_methods[ids[0]] = method
             ws.send(json.dumps({"id": ids[0], "method": method, "params": params or {}}))
             return ids[0]
 
@@ -149,6 +152,10 @@ def main():
                     dragcall(msg["params"].get("payload", ""))
                 elif m == "Input.dragIntercepted":
                     held["data"] = msg["params"].get("data")
+                elif "error" in msg and msg.get("id") != until_id:
+                    # A reply nobody waits for, such as a mouse or drag
+                    # event's, says only here that the browser refused it.
+                    print(f"cdp error for {sent_methods.get(msg.get('id'), '?')}: {msg['error'].get('message')}")
                 if until_id is not None and msg.get("id") == until_id:
                     return msg
 

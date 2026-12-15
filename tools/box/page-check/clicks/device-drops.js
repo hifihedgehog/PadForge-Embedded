@@ -29,6 +29,9 @@
     var startHash = location.hash, made = [], asked = null, holding = false;
 
     function list(v) { return Array.isArray(v) ? v : []; }
+    // A call's arg names a row as {"$ref": id}, as the box reads it
+    // (PageRoot.cs, Rows and Row).
+    function refersTo(v, row) { return !!v && typeof v === "object" && v.$ref === row.$id; }
     function box(el) { return el.getBoundingClientRect(); }
     function middle(el) { var r = box(el); return [r.left + r.width / 2, r.top + r.height / 2]; }
     function pillOf(pad) {
@@ -122,7 +125,7 @@
         if (document.querySelector(".dv-dragcard")) throw new Error("the drag's card stayed after the drop");
         if (lit().length) throw new Error("a pill kept the edge after the drop");
         var drops = sent("OnSidebarCardDrop");
-        if (drops.length !== 1 || drops[0].arg.PadIndex !== first || list(drops[0].arg.Devices).length !== 1 || drops[0].arg.Devices[0] !== device)
+        if (drops.length !== 1 || drops[0].arg.PadIndex !== first || list(drops[0].arg.Devices).length !== 1 || !refersTo(drops[0].arg.Devices[0], device))
             throw new Error("the drop sent " + drops.length + " OnSidebarCardDrop, to slot " + (drops[0] && drops[0].arg.PadIndex)
                 + " with " + (drops[0] ? list(drops[0].arg.Devices).length : 0) + " devices");
         await B.waitFor(function () { return uses(first, device); }, 8000, "slot " + first + "'s MappedDevices to hold the device");
@@ -146,7 +149,7 @@
         await B.mouse("mouseReleased", target[0], target[1], 0);
         await B.sleep(200);
         var tries = sent("TryAssignDeviceFromSidebarDrop");
-        if (tries.length !== 1 || tries[0].arg.PadIndex !== second || tries[0].arg.Device !== device)
+        if (tries.length !== 1 || tries[0].arg.PadIndex !== second || !refersTo(tries[0].arg.Device, device))
             throw new Error("the pill's release over the row sent " + tries.length + " TryAssignDeviceFromSidebarDrop, to slot "
                 + (tries[0] && tries[0].arg.PadIndex));
         await B.waitFor(function () { return uses(second, device); }, 8000, "slot " + second + "'s MappedDevices to hold the device");

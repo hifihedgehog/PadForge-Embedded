@@ -305,19 +305,35 @@
         if (typeof global.cdpDrag !== "function") throw new Error("cdp.py's drag binding is not on the page");
         var name = DRAG_EVENTS[type];
         if (!name) throw new Error("no drag event " + type);
+        // A dragOver that takes the drag onto another element is answered
+        // with dragenter there and dragleave where it was, and dragover
+        // comes only with the next dragOver, as the system's drag loop
+        // sends one on each move and on its timer (seen on a board's
+        // page). So that dragOver is followed by a second one.
+        var names = type === "dragOver" ? [name, "dragenter"] : [name];
+        var got = await dragSend(type, x, y, names);
+        if (got === "dragenter" && type === "dragOver") got = await dragSend(type, x, y, [name]);
+        if (!got) throw new Error("the page had no " + name + " a second after the drag's " + type + " at " + Math.round(x) + "," + Math.round(y)
+            + " over " + describe(document.elementFromPoint(x, y)));
+        await sleep(16);
+    }
+
+    // Sends one drag event and resolves to the name of the first of names
+    // the page gets from the browser within a second, or null.
+    function dragSend(type, x, y, names) {
         var seen = new Promise(function (resolve) {
-            var timer = setTimeout(function () { global.removeEventListener(name, on, true); resolve(false); }, 1000);
+            var timer = setTimeout(function () { stop(); resolve(null); }, 1000);
             function on(e) {
                 if (!e.isTrusted) return;
                 clearTimeout(timer);
-                global.removeEventListener(name, on, true);
-                resolve(true);
+                stop();
+                resolve(e.type);
             }
-            global.addEventListener(name, on, true);
+            function stop() { names.forEach(function (n) { global.removeEventListener(n, on, true); }); }
+            names.forEach(function (n) { global.addEventListener(n, on, true); });
         });
         global.cdpDrag(JSON.stringify({ type: type, x: x, y: y }));
-        if (!(await seen)) throw new Error("the page had no " + name + " a second after the drag's " + type);
-        await sleep(16);
+        return seen;
     }
 
     // The words a shared ComboBox's box shows.
