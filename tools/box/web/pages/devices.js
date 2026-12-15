@@ -22,8 +22,8 @@
 // parts, { Name, ItemCount, Items }, in DeviceFilter's order with no part
 // for no rows, and NotConnectedView and HiddenView as rows. The page
 // writes Filter, Connection and SearchText, and asks the box for the
-// pick (SetPicked), a removal (RemoveDevice) and the two commands of the
-// title row. From the selected device's card it asks the box to rumble the
+// pick (SetPicked), a removal (RemoveDevice, or RemoveDevices for several)
+// and the two commands of the title row. From the selected device's card it asks the box to rumble the
 // device (IdentifyDevice), runs the card's commands and opens Add a
 // Controller. The SDL Mapping card reads the view model's SdlMapping,
 // PadForge's SdlMappingCard, and asks the box for its Copy, Paste, Find
@@ -3721,10 +3721,9 @@
     }
 
     // RemoveDevices_Click (xaml.cs 591-603): the shared confirm once for
-    // the devices picked when it opens, with their count, then each removed
-    // as confirmRemove removes one, a device the list no longer holds
-    // passed by. The pairing clears that follow are Windows' own
-    // (RemoveRows, 622-672).
+    // the devices picked when it opens, with their count, then the box's
+    // RemoveDevices with those devices, which runs RemoveRows once with all
+    // of them as the handler does (PageRoot.cs).
     function confirmRemoveAll(m) {
         var vm = m.vm;
         if (!vm || vm.IsBatch !== true) return;
@@ -3736,9 +3735,7 @@
             action: W.Common_Remove
         }).then(function (yes) {
             if (!yes || mounted !== m || m.vm !== vm) return;
-            rows.forEach(function (row) {
-                if (arr(vm.Devices).indexOf(row) >= 0) model().invoke(vm, "RemoveDevice", row);
-            });
+            model().invoke(vm, "RemoveDevices", rows);
         });
     }
 
@@ -3755,7 +3752,7 @@
         c.hide.hidden = !(vm.CanHidePicked === true && hasCommand(vm, "HideFromListCommand"));
         c.show.hidden = !(vm.CanShowPicked === true && hasCommand(vm, "ShowInListCommand"));
         c.copy.disabled = !hasCommand(vm, "CopyDossier_Click");
-        c.remove.disabled = !hasCommand(vm, "RemoveDevice");
+        c.remove.disabled = !hasCommand(vm, "RemoveDevices");
     }
 
     // BatchStack (Pick.cs 108-120): up to three tiles in one cell, the
