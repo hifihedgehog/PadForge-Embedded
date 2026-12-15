@@ -105,7 +105,7 @@ namespace PadForge.Common.Input
         static ulong HidiocSFeature(uint length) => 0xC0004806UL | ((ulong)length << 16);
         const uint MaxRequestSize = (1 << 14) - 1;
 
-        static readonly HashSet<string> s_said = new();
+        static readonly HashSet<(string Path, string Step, int Error)> s_said = new();
 
         /// <summary>The nodes RawHidOutput holds open, by file descriptor,
         /// each with the path it was opened by.</summary>
@@ -155,13 +155,12 @@ namespace PadForge.Common.Input
         {
             const string Node = "/dev/input/event";
             if (path == null || path.Length == Node.Length || !path.StartsWith(Node, StringComparison.Ordinal)) return null;
-            string number = path.Substring(Node.Length);
-            foreach (char c in number)
-                if (c < '0' || c > '9') return null;
+            for (int i = Node.Length; i < path.Length; i++)
+                if (path[i] < '0' || path[i] > '9') return null;
             long now = Environment.TickCount64;
             if (s_noHidrawUntil.TryGetValue(path, out long until) && now < until) return null;
             // The folder is looked for first, which throws nothing.
-            string folder = "/sys/class/input/event" + number + "/device/device/hidraw";
+            string folder = "/sys/class/input/event" + path.Substring(Node.Length) + "/device/device/hidraw";
             string node = null;
             if (Directory.Exists(folder))
             {
@@ -416,7 +415,7 @@ namespace PadForge.Common.Input
         static bool Fail(string path, string step, int error)
         {
             bool first;
-            lock (s_said) first = s_said.Add($"{path} {step} {error}");
+            lock (s_said) first = s_said.Add((path, step, error));
             if (first) PadForge.Engine.SdlDiagLog.WriteLine($"HIDWRITE {step} failed on {path}, errno {error}");
             return false;
         }
