@@ -128,6 +128,18 @@ public sealed partial class PageRoot : INotifyPropertyChanged
             if (Row(a, ids) is DeviceRowViewModel row && vm.Devices.Contains(row))
                 PadForge.Views.DevicesPageSteps.RemoveRows(vm, new[] { row });
         });
+        // Remove Devices on the card for several devices, after the page's
+        // confirm: RemoveDevices_Click (DevicesPage.xaml.cs 591-603) runs
+        // RemoveRows once with the devices picked when its confirm opened,
+        // so a DualShock 3 or a PS Move family controller among them takes
+        // one claim and one clear (615-621). A row the box no longer knows
+        // is passed by. arg: the rows, as {"$ref": id} each, in the pick's
+        // order.
+        Add(gw, typeof(DevicesViewModel), "RemoveDevices", (o, a, ids) =>
+        {
+            var rows = Rows(a, ids);
+            if (rows.Count > 0) PadForge.Views.DevicesPageSteps.RemoveRows((DevicesViewModel)o, rows);
+        });
 
         // The page's navigation: NavigateToTag (MainWindow.xaml.cs
         // 6941-6995), which the sidebar's selection runs (6929-6939). The
