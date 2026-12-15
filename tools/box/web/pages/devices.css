@@ -1105,3 +1105,33 @@
    DetailKey as wide as its words, 10 over it and 4 under it. */
 .dv-sdl-unused { margin-top: 8px; color: var(--TextFillColorSecondaryBrush); overflow-wrap: break-word; }
 .dv-detail-key.dv-sdl-rowlabel { width: auto; margin: 10px 0 4px; }
+
+/* SettingsCard (2508-2828): a CardBorder with Padding 20,14,12,10, 12
+   over the card after it, its parts one under the next with their
+   margins added (StackPanel, 2510). The kit's TextBox look holds under
+   pad-kit. */
+.dv-settings.card-border { display: flex; flex-direction: column; margin: 0 0 12px; padding: 14px 12px 10px 20px; }
+/* Its head (2511-2527): a DockPanel 4 over the rows, the title docked at
+   the left and centered down it (CardTitle, ControllerIcons.xaml
+   221-226), Reset All docked right, 12 from it (App.xaml 741, 2515). */
+.dv-settings-head { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+.dv-settings-head > .dv-test-title { min-width: 0; margin-bottom: 0; }
+.dv-settings-head > .reset-all { margin-left: auto; }
+/* MouseDpiRows (2633-2647). The label is DeviceRowLabel (71-80): 14 on
+   20.3, wrapping, in the primary text, 12 before the box. The box is
+   DeviceNumberBox (81-89): WPF-UI's TextBox 60 wide and 34 tall at the
+   least, its digits at the right, Padding 8,0 and the text view's 2 at
+   each side, corners 8, 10 before the reset. The note under them is
+   DeviceSmall in the secondary text, wrapping, 8 over what follows. */
+.dv-settings-dpi { display: flex; flex-direction: column; }
+.dv-settings-label {
+    position: relative;
+    top: var(--dv-rise-name);
+    margin-right: 12px;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 14px;
+    line-height: var(--dv-line-name);
+    overflow-wrap: break-word;
+}
+.pad-kit .text-box.dv-number { width: 60px; min-height: 34px; margin-right: 10px; padding: 0 10px; border-radius: 8px; text-align: right; }
+.dv-settings-note { margin-bottom: 8px; color: var(--TextFillColorSecondaryBrush); overflow-wrap: break-word; }

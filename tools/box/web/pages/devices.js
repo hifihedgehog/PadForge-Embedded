@@ -90,6 +90,7 @@
         Devices_NoMatch: "No devices match.",                        // 1761
         Devices_UsedBy: "Used By",                                   // 1765
         Devices_UsedBy_New: "New Controller",                        // 1766
+        Devices_SettingsCard: "Settings",                            // 1767
         Devices_More_TestInputs: "Every axis, button and sensor",    // 1768
         Devices_Detail_Link: "Link",                                 // 1779
         Devices_Detail_Battery: "Battery",                           // 1780
@@ -110,8 +111,12 @@
         Devices_POV: "POV ",                                         // 1871
         Devices_Gyroscope: "Gyroscope",                              // 1872
         Devices_Accelerometer: "Accelerometer",                      // 1873
+        Pad_ResetSection_Format: "Reset {0}",                        // 2087
         Devices_AccelAux: "Aux Accelerometer",                       // 3170
         Devices_GyroAux: "Aux Gyroscope",                            // 3171
+        Devices_MouseDpi: "Mouse DPI",                               // 3460
+        Devices_MouseDpi_Tooltip: "The counts this mouse reports for each inch it moves, as its maker\u2019s software sets it.", // 3461
+        Devices_MouseDpi_Note: "With the DPI set, Mouse Travel also shows its travel in centimeters. 0 means not set.", // 3462
         Pad_TestRumble: "Test Rumble",                               // 3697
         Btn_LeftTrigger: "Left Trigger",                             // 3815
         Btn_RightTrigger: "Right Trigger",                           // 3816
@@ -948,6 +953,7 @@
         if (m.vm && d.panel) drawPanel(m);
         if (m.vm && (d.panel || d.test)) drawTest(m);
         if (m.vm && (d.panel || d.sdl)) drawSdl(m);
+        if (d.panel || d.settings) drawSettings(m);
         m.dirtyRows.forEach(function (v) { if (m.rows.get(v.row.$id) === v) drawRow(m, v); });
         m.dirtyRows.clear();
         measure(m);
@@ -1242,6 +1248,7 @@
             if (!m.drops) e.preventDefault();
             return;
         }
+        leavePanel(m);
         view.active[key] = v.row.InstanceGuid;
         pressed(m, key, v.row, e.button, mods);
     }
@@ -3216,6 +3223,115 @@
         }));
     }
 
+    // -- Settings (2504-2828) --
+
+    // SettingsCard (2508-2828): a CardBorder with Padding 20,14,12,10, 12
+    // over the card after it, its parts one under the next with their
+    // margins added (StackPanel, 2510). Its head (2511-2527) is a DockPanel
+    // 4 over what follows: the title, CardTitle at 15 on lines of 21.75,
+    // and Reset All docked right 12 from it (QuietResetButton's Dock,
+    // App.xaml 741), the view model's ResetSettingsCardCommand, shown while
+    // HasResettableSettings holds, its tooltip Reset and the title
+    // (2521-2524).
+    //
+    // Of the card's parts the page draws Mouse DPI (2633-2647). The others
+    // are off the page, each for its reason:
+    // - Hide from Games, the tablet's line and the driver switches
+    //   (2535-2567, 2600-2621) work through HidHide and Windows' drivers.
+    //   They are Windows only and left out.
+    // - Consume Mapped Inputs (2568-2590) waits on a grab of the device on
+    //   Linux, and the touchpad's line (2624-2626) on the touchpad's
+    //   switch.
+    // - The idle countdown and Quick Charge (2657-2698) turn a pad off
+    //   through Windows' Bluetooth API (BluetoothLinkHelper.cs 707-756),
+    //   which the box does not have yet.
+    // - Native Arrows (2701-2712) is written through MainWindow's Bliss-Box
+    //   handler (MainWindow.BlissBox.cs 159-166), which the box does not
+    //   carry yet.
+    // - Gun Calibrate (2721-2736) shows its targets on the screen the game
+    //   is on, and is left out.
+    // - The device tools (2751-2826) come with their dialogs.
+    // So the card shows while ShowSettingsCard holds and a part it draws
+    // shows.
+    function settingsCard(m) {
+        var c = m.settings = { src: null, vm: null, row: null, commands: null };
+        c.el = S.h("div", "card-border pad-kit dv-settings");
+        c.el.hidden = true;
+        return c.el;
+    }
+
+    function selectedRow(m) {
+        var d = m.vm ? m.vm.SelectedDevice : null;
+        return d && typeof d === "object" && d.$id !== undefined ? d : null;
+    }
+
+    // The card is made again for each device and each view model, as the
+    // bindings follow SelectedDevice. Its Source closes first, so a box
+    // that loses the focus as it goes writes nothing to the device it
+    // showed.
+    function settingsDrop(c) {
+        if (c.src) c.src.close();
+        c.src = null;
+        while (c.el.firstChild) c.el.removeChild(c.el.firstChild);
+    }
+
+    function drawSettings(m) {
+        var c = m.settings, vm = m.vm, row = selectedRow(m), K = window.BoxPadKit;
+        var commands = vm ? vm.$commands : null;
+        if (c.vm !== vm || c.row !== row || c.commands !== commands) {
+            settingsDrop(c);
+            c.vm = vm;
+            c.row = row;
+            c.commands = commands;
+        }
+        var dpi = !!row && row.ShowMouseDpi === true;
+        c.el.hidden = !(vm && vm.ShowSettingsCard === true && dpi);
+        if (c.el.hidden || !K) return;
+        if (!c.src) settingsBuild(c, K);
+        c.resetAll.hidden = vm.HasResettableSettings !== true;
+        c.dpi.hidden = !dpi;
+    }
+
+    function settingsBuild(c, K) {
+        var src = c.src = new K.Source(), vm = c.vm, row = c.row;
+        var head = S.h("div", "dv-settings-head");
+        head.appendChild(S.h("div", "dv-test-title", W.Devices_SettingsCard));
+        c.resetAll = K.resetAllButton(src, vm, "ResetSettingsCardCommand", K.format(W.Pad_ResetSection_Format, [W.Devices_SettingsCard]));
+        head.appendChild(c.resetAll);
+        c.el.appendChild(head);
+
+        // MouseDpiRows (2633-2647): a SettingRow 44 tall at the least,
+        // tipped Devices_MouseDpi_Tooltip, of the label, which fills
+        // (DeviceRowLabel, 71-80), the box, DeviceNumberBox (81-89) bound
+        // to the row's MouseDpi and written when it loses the focus, and
+        // the row's reset, ResetSelectedDeviceSettingCommand with
+        // MouseDpi. Then the note. The box's LostFocus runs
+        // MouseDpi_LostFocus (DevicesPage.xaml.cs 784-792), which saves
+        // the row: the box's call, after its write.
+        c.dpi = S.h("div", "dv-settings-dpi");
+        var line = K.settingRow({ minHeight: 44 });
+        line.title = W.Devices_MouseDpi_Tooltip;
+        var label = S.h("span", "dv-settings-label", W.Devices_MouseDpi);
+        label.setAttribute("data-fills", "");
+        var box = K.valueEdit(src, row, "MouseDpi", { int: true, box: "text-box", cls: "dv-number", label: W.Devices_MouseDpi });
+        box.addEventListener("blur", function () {
+            if (src.has(vm, "MouseDpi_LostFocus")) src.invoke(vm, "MouseDpi_LostFocus");
+        });
+        line.add(label, box, K.settingReset(src, vm, "ResetSelectedDeviceSettingCommand", W.Devices_MouseDpi, "MouseDpi"));
+        c.dpi.appendChild(line);
+        c.dpi.appendChild(S.h("div", "dv-small dv-settings-note", W.Devices_MouseDpi_Note));
+        c.el.appendChild(c.dpi);
+        UI.upgrade(c.el);
+    }
+
+    // The focus leaves the panel, as it does when a row takes it before
+    // the press picks the row (ListBoxItem.cs 267-274): a box in the
+    // panel writes what it holds for its own device first.
+    function leavePanel(m) {
+        var held = document.activeElement;
+        if (held && m.selected && m.selected.contains(held)) held.blur();
+    }
+
     // -- The model --
 
     function stopSubs(m) {
@@ -3298,7 +3414,7 @@
         m.chips = new Map();
         var vm = root && root.Devices && typeof root.Devices === "object" ? root.Devices : null;
         m.vm = vm;
-        m.dirty = { vm: true, lists: true, pick: true, panel: true, test: true, sdl: true };
+        m.dirty = { vm: true, lists: true, pick: true, panel: true, test: true, sdl: true, settings: true };
         if (vm) {
             m.subs.push(model().on(vm, "*", function (value, prop) {
                 // The box's pick is newer than the one the page asked for.
@@ -3309,6 +3425,7 @@
                 else if (prop === "CanAddController") m.dirty.useIt = true;
                 else if (prop === "ActiveSlotItems") hearSlots(m);
                 if (PANEL_PROPS[prop]) m.dirty.panel = true;
+                if (prop === "ShowSettingsCard" || prop === "HasResettableSettings") m.dirty.settings = true;
                 if (TEST_LISTS.indexOf(prop) >= 0) hearTest(m);
                 if (prop === "SdlMapping") {
                     hearSdl(m);
@@ -3366,6 +3483,7 @@
         m.selected.appendChild(identityCard(m));
         m.selected.appendChild(testCard(m));
         m.selected.appendChild(sdlCard(m));
+        m.selected.appendChild(settingsCard(m));
         panel.appendChild(m.selected);
         m.panelScroll.appendChild(panel);
         m.body.appendChild(m.listScroll);
@@ -3435,6 +3553,8 @@
         window.clearTimeout(m.search.timer);
         window.clearTimeout(m.search.caret);
         window.clearTimeout(m.sdl.settle);
+        leavePanel(m);
+        settingsDrop(m.settings);
         endCard(m);
         dropPictures(m);
         stopSubs(m);
