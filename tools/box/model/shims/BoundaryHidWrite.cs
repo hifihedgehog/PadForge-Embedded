@@ -29,12 +29,19 @@ namespace PadForge.Common.Input
     /// report (1244) and closes the node. Like hid_write (1238-1242) it
     /// refuses an empty report.
     ///
-    /// <para>The check keeps event nodes out. SDL gives a pad it reads
-    /// through evdev a path such as /dev/input/event6, which the box's user
-    /// can open, and a write there reaches the kernel's input layer as input
-    /// events. An event node answers the request with EINVAL, so the write
-    /// fails, as a write to a path that is no HID device fails on
-    /// Windows.</para>
+    /// <para>A path that is no hidraw node is refused before it is opened.
+    /// SDL gives a pad it reads through evdev a path such as
+    /// /dev/input/event6, which the box's user can open, and a write there
+    /// reaches the kernel's input layer as input events. Such a node fails
+    /// the size request with EINVAL, but closing it holds the closing thread
+    /// for an RCU grace period: evdev_release waits in synchronize_rcu
+    /// (drivers/input/evdev.c 431-453 and 376-383 at raspberrypi-linux
+    /// c9052a6), as a joystick node's release does (joydev.c 176-183). A
+    /// wheel's vendor writers ask again on every pass until the wheel takes
+    /// their settings (InputManager.Step2.UpdateInputStates.cs 1844-1874 at
+    /// the version used here), and with a test wheel on a slot the poll thread spent 44
+    /// to 46 ms of each pass in that close. The write now fails at once, as
+    /// a write to a path that is no HID device fails on Windows.</para>
     ///
     /// <para>The kernel sends a hidraw write as an output report on the
     /// device's interrupt OUT endpoint and returns the bytes sent
@@ -74,9 +81,10 @@ namespace PadForge.Common.Input
         [DllImport("libc")]
         static extern int close(int fd);
 
-        // include/uapi/asm-generic/errno-base.h 13, 17, 26 and 36.
+        // include/uapi/asm-generic/errno-base.h 13, 17, 23, 26 and 36.
         const int EBADF = 9;
         const int EACCES = 13;
+        const int ENODEV = 19;
         const int EINVAL = 22;
         const int EPIPE = 32;
 
@@ -203,9 +211,16 @@ namespace PadForge.Common.Input
         /// refused with EACCES is asked again 1 ms later, 50 times in all,
         /// since udev may still be setting the node's permissions (1198-1207),
         /// and then the size is asked (1213-1219). The file descriptor, or -1
-        /// when either step fails.</summary>
+        /// when either step fails. A path that is no hidraw node fails first,
+        /// with ENODEV and unopened (see the class's notes).</summary>
         static int Open(string path)
         {
+            if (!IsHidrawPath(path))
+            {
+                Fail(path, "hidraw path", ENODEV);
+                Marshal.SetLastPInvokeError(ENODEV);
+                return -1;
+            }
             int fd = -1, error = 0;
             for (int attempt = 1; attempt <= 50; attempt++)
             {
