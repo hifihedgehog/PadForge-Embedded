@@ -2823,8 +2823,10 @@
 
         var keyboard = vm.IsKeyboardDevice === true;
         t.keyboardLabel.hidden = !keyboard;
-        if (keyboard) t.keyboard.removeAttribute("display");
-        else t.keyboard.setAttribute("display", "none");
+        // An SVG element has no hidden property, and its attribute takes
+        // the page's rule for it (shell.css, [hidden]).
+        if (keyboard) t.keyboard.removeAttribute("hidden");
+        else t.keyboard.setAttribute("hidden", "");
         if (keyboard) syncList(lists, "keys", t.keyboardKeys, arr(vm.KeyboardKeys), keyView).forEach(drawKey);
 
         var mouse = vm.IsMouseDevice === true;
