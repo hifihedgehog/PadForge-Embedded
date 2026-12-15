@@ -245,10 +245,12 @@
         return (v < 0 || 1 / v < 0 ? "-" : "") + s;
     }
 
-    // What a TextBox's binding reads back from typed text: a double by
-    // NumberStyles.Float, an int by NumberStyles.Integer, in the invariant
-    // form. Undefined for text that is not one, which the binding keeps
-    // out of the source and marks invalid.
+    // What a converter of PadForge's own reads back from typed text: a
+    // double by NumberStyles.Float, as FractionToPercentConverter reads one
+    // (PadPage.xaml.cs 7056-7065), an int by NumberStyles.Integer, in the
+    // en-US form. Undefined for text that is not one, which the binding
+    // keeps out of the source. A box bound with no converter reads typed
+    // text as parseBound does.
     var TYPED_FLOAT = /^[\t\n\v\f\r ]*[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?[\t\n\v\f\r ]*$/;
     var TYPED_INT = /^[\t\n\v\f\r ]*[+-]?\d+[\t\n\v\f\r ]*$/;
     function parseTyped(text, isInt) {
@@ -261,6 +263,127 @@
         if (!TYPED_FLOAT.test(text)) return undefined;
         var v = Number(t);
         return isFinite(v) ? v : undefined;
+    }
+
+    // What WPF's default converter reads back from text typed into a box
+    // bound to a number with no converter (wpf DefaultValueConverter.cs,
+    // TryParse 194-238 and SystemConvertConverter 452-463): the type's
+    // Parse with NumberStyles.Any in the binding's culture, which on
+    // PadForge writes numbers as en-US does (UiLanguage.cs 24-30, 66-70),
+    // then System.Convert's parse, which takes no text Any refuses. So
+    // "1,600", "$800", "(5)", "5-" and "1.6e3" are numbers, and "1600.5"
+    // is no int. The scan is .NET's (dotnet runtime 591ede8,
+    // Number.Parsing.Common.cs, TryParseNumber 13-277 and
+    // TryStringToNumber 280-299) with en-US's signs, "$", "." and ",", and
+    // an int is made from it as TryNumberBufferToBinaryInteger makes one
+    // (Number.Parsing.cs 116-170): ten digits at most before the point,
+    // only zeros after it, within the int's range, and for an unsigned
+    // type no minus but that of a zero written with no point. A double is
+    // the value scanned, rounded once, as .NET rounds it. .NET also takes
+    // en-US's infinity and NaN words for a double (TryParseFloat 948-1022),
+    // and a double too large to hold is infinity. A page's message carries
+    // neither, so those give no number here. Undefined for text that is no
+    // number, which the binding keeps out of the source and marks invalid.
+    function anyWhite(c) { return c === 0x20 || (c >= 0x09 && c <= 0x0D); }
+    function anyDigit(c) { return c >= 0x30 && c <= 0x39; }
+    function scanAny(text) {
+        var n = text.length, p = 0;
+        function at(i) { return i < n ? text.charCodeAt(i) : 0; }
+        var SIGN = 1, PARENS = 2, DIGITS = 4, NONZERO = 8, POINT = 16, CURRENCY = 32;
+        var state = 0, negative = false, currency = true, c = at(0);
+        // The white before a sign is passed over, and after one only once
+        // "$" has come (NumberNegativePattern 1).
+        for (;;) {
+            if (!anyWhite(c) || ((state & SIGN) && !(state & CURRENCY))) {
+                if (!(state & SIGN) && (c === 0x2B || c === 0x2D)) {
+                    state |= SIGN;
+                    if (c === 0x2D) negative = true;
+                } else if (c === 0x28 && !(state & SIGN)) {
+                    state |= SIGN | PARENS;
+                    negative = true;
+                } else if (currency && c === 0x24) {
+                    state |= CURRENCY;
+                    currency = false;
+                } else break;
+            }
+            c = at(++p);
+        }
+        // The digits from the first that is not 0, and how many of them
+        // stand before the point.
+        var digits = "", scale = 0;
+        for (;;) {
+            if (anyDigit(c)) {
+                state |= DIGITS;
+                if (c !== 0x30 || (state & NONZERO)) {
+                    digits += String.fromCharCode(c);
+                    if (!(state & POINT)) scale++;
+                    state |= NONZERO;
+                } else if (state & POINT) scale--;
+            } else if (!(state & POINT) && c === 0x2E) {
+                state |= POINT;
+            } else if (!((state & DIGITS) && !(state & POINT) && c === 0x2C)) break;
+            c = at(++p);
+        }
+        if (!(state & DIGITS)) return null;
+        if (c === 0x45 || c === 0x65) {
+            var back = p, minus = false;
+            c = at(++p);
+            if (c === 0x2B) c = at(++p);
+            else if (c === 0x2D) { minus = true; c = at(++p); }
+            if (anyDigit(c)) {
+                var exp = 0;
+                do {
+                    if (exp >= 100000000) {
+                        exp = 2147483647;
+                        scale = 0;
+                        while (anyDigit(c)) c = at(++p);
+                        break;
+                    }
+                    exp = exp * 10 + (c - 0x30);
+                    c = at(++p);
+                } while (anyDigit(c));
+                scale += minus ? -exp : exp;
+            } else {
+                p = back;
+                c = at(p);
+            }
+        }
+        for (;;) {
+            if (!anyWhite(c)) {
+                if (!(state & SIGN) && (c === 0x2B || c === 0x2D)) {
+                    state |= SIGN;
+                    if (c === 0x2D) negative = true;
+                } else if (c === 0x29 && (state & PARENS)) {
+                    state &= ~PARENS;
+                } else if (currency && c === 0x24) {
+                    currency = false;
+                } else break;
+            }
+            c = at(++p);
+        }
+        if (state & PARENS) return null;
+        // What is left may only be NUL characters (TrailingZeros 302-307).
+        for (; p < n; p++) if (text.charCodeAt(p) !== 0) return null;
+        return { negative: negative, digits: digits, scale: digits ? scale : 0, point: !!(state & POINT) };
+    }
+    function parseBound(text, isInt, unsigned) {
+        var s = scanAny(String(text));
+        if (!s) return undefined;
+        if (!isInt) {
+            var v = s.digits ? Number((s.negative ? "-" : "") + "0." + s.digits + "e" + s.scale) : (s.negative ? -0 : 0);
+            return isFinite(v) ? v : undefined;
+        }
+        // An int keeps ten digits and fails on any digit past them that
+        // is not 0. A zero written with no point is not negative.
+        var kept = s.digits.slice(0, 10), count = kept.replace(/0+$/, "").length;
+        if (/[1-9]/.test(s.digits.slice(10))) return undefined;
+        var negative = s.negative && (s.digits !== "" || s.point);
+        if (s.scale > 10 || s.scale < count || (unsigned && negative)) return undefined;
+        var whole = kept.slice(0, count);
+        for (var i = count; i < s.scale; i++) whole += "0";
+        var m = count ? Number(whole) : 0;
+        if (negative ? m > 2147483648 : m > 2147483647) return undefined;
+        return negative && m ? -m : m;
     }
 
     // A one-shot timer the section stops on close.
@@ -800,14 +923,16 @@
 
     // DzValueEdit (PadPage.xaml 5029, FieldValueEdit 468-508)
     // A value typed in place: it writes when it loses focus, and only text
-    // the person changed (UpdateSourceTrigger=LostFocus). Text that is not
-    // a number stays, ringed red, and goes nowhere. A new value from the
-    // box replaces the text. o: { int, lo, hi, format(v), box, cls, label,
+    // the person changed (UpdateSourceTrigger=LostFocus), read as WPF's
+    // default converter reads it (parseBound). Text that is not a number
+    // stays, ringed red, and goes nowhere. A new value from the box
+    // replaces the text. o: { int, lo, hi, format(v), box, cls, label,
     // tip }: lo and hi the range of an integer type narrower than an int,
-    // as a byte's 0 to 255, past which ByteConverter fails as for text, and
-    // box the look, FieldValueEdit's unless set (text-box is WPF-UI's
-    // TextBox, which DzValueEditTight is based on, PadPage.xaml 315, and
-    // which takes the keyboard's ring).
+    // as a byte's 0 to 255, past which the type's Parse fails as it does
+    // for text, a least of 0 marking the type unsigned, and box the look,
+    // FieldValueEdit's unless set (text-box is WPF-UI's TextBox, which
+    // DzValueEditTight is based on, PadPage.xaml 315, and which takes the
+    // keyboard's ring).
     function valueEdit(src, obj, prop, o) {
         o = o || {};
         var input = h("input", (o.box || "field-value-edit") + (o.cls ? " " + o.cls : ""));
@@ -836,7 +961,7 @@
         input.addEventListener("input", function () { dirty = true; });
         function commit() {
             if (!dirty) return;
-            var v = parseTyped(input.value, o.int);
+            var v = parseBound(input.value, o.int, o.lo != null && o.lo >= 0);
             if (v !== undefined && ((o.lo != null && v < o.lo) || (o.hi != null && v > o.hi))) v = undefined;
             if (v === undefined) {
                 input.classList.add("invalid");
@@ -1442,7 +1567,7 @@
         svg: svg, el: el, clamp: clamp, roundEven: roundEven, round: round, format: format,
         animationsOn: animationsOn, look: look, Source: Source,
         // Values
-        numText: numText, fixed: fixed, fixedF: fixedF, parseTyped: parseTyped, sent: sent, sentAll: sentAll,
+        numText: numText, fixed: fixed, fixedF: fixedF, parseTyped: parseTyped, parseBound: parseBound, sent: sent, sentAll: sentAll,
         isOn: isOn, toByte: toByte, show: show,
         // The pad and its device
         TYPES: TYPES, outputType: outputType, deviceFacts: deviceFacts, list: list, numberOr: numberOr,
