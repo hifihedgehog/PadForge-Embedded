@@ -3321,14 +3321,30 @@
     //   Bluetooth link through Windows' Bluetooth API
     //   (BluetoothLinkHelper.cs 707-756), which the box has no counterpart
     //   for yet.
-    // - Native Arrows (2701-2712) is written through MainWindow's Bliss-Box
-    //   handler (MainWindow.BlissBox.cs 159-166), which the box does not
-    //   carry yet.
+    // - Native Arrows (2701-2712) shows only once a Bliss-Box port's
+    //   channel is open, which the AGPL hold keeps off the box, and it is
+    //   written through MainWindow's Bliss-Box handler
+    //   (MainWindow.BlissBox.cs 159-166), which the box does not carry yet.
     // - Gun Calibrate and its line (2721-2736) are left out under the
     //   rule for what needs the PC's screen: Light gun aim range and
     //   calibration draws its four targets on the screen the gun aims at,
     //   the PC's.
-    // - The device tools (2751-2826) come with their dialogs.
+    // - The device tools (2751-2826) are not drawn, since on the box no
+    //   tool's flag can turn true or the tool would do nothing there. The
+    //   driver switch and its undo (2754, 2757) and Learn / Manage Hidden
+    //   Buttons (2784) are Windows only. Read as iCade Controller and Read
+    //   as Keyboard (2760, 2764) set a hint only the SDL fork's Windows
+    //   driver reads, and ShowReadAsICade still turns true on the box for
+    //   a Bluetooth keyboard. The fork reads a Namco USIO on Windows only
+    //   (2767, 2771). NFC tags, voice macros and Map Key Lights (2775,
+    //   2778, 2787) wait on readers, microphones, Bluetooth pads and
+    //   lighting the box does not list yet. Manage Chat Commands (2781)
+    //   waits on the Extras page's Read Twitch Chat. A Bliss-Box port's
+    //   buttons (2790-2809) wait on its channel, which the AGPL hold keeps
+    //   off the box. The keyboard screen (2810) and the Flydigi screen
+    //   (2813) wait on the box finding and opening HID collections, and
+    //   Calibrate Reach (2817) on a Force Dimension library the box can
+    //   load. This list gives each reason with its lines.
     // So the card shows while ShowSettingsCard holds and a part it draws
     // shows.
     function settingsCard(m) {
