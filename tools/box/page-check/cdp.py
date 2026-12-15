@@ -16,6 +16,9 @@ A step is one of:
                             Tab, Enter or Escape, after any of Shift+, Ctrl+,
                             Alt+ and Meta+)
 
+A script can also move and press the mouse as a mouse does, through the
+page's cdpMouse binding (mouse below).
+
 An eval that returns a promise is waited for, 30 s at most unless
 --eval-timeout gives longer. WebGL draws with SwiftShader, in software,
 unless --gpu asks for the machine's GPU through Direct3D 11. The Edge
@@ -139,11 +142,34 @@ def main():
                 elif m == "Log.entryAdded":
                     e = msg["params"]["entry"]
                     print(f"log.{e.get('level')}: {e.get('text')} {e.get('url', '')}")
+                elif m == "Runtime.bindingCalled" and msg["params"].get("name") == "cdpMouse":
+                    mouse(msg["params"].get("payload", ""))
                 if until_id is not None and msg.get("id") == until_id:
                     return msg
 
+        # A script's real mouse: the page calls cdpMouse with a JSON event,
+        # {"type": "mousePressed", "mouseMoved" or "mouseReleased", "x", "y",
+        # "button": "left" or "none", "buttons", "clickCount"}, in the
+        # page's CSS pixels, and the browser gets it as input, as a mouse
+        # gives it. The reply is not waited for, so a script that is itself
+        # being waited for can send them.
+        def mouse(payload):
+            try:
+                ev = json.loads(payload)
+            except ValueError:
+                print("cdpMouse: not JSON")
+                return
+            if ev.get("type") not in ("mousePressed", "mouseMoved", "mouseReleased"):
+                print("cdpMouse: unknown type", ev.get("type"))
+                return
+            send("Input.dispatchMouseEvent", {
+                "type": ev["type"], "x": float(ev.get("x", 0)), "y": float(ev.get("y", 0)),
+                "button": ev.get("button", "none"), "buttons": int(ev.get("buttons", 0)),
+                "clickCount": int(ev.get("clickCount", 0)), "pointerType": "mouse"})
+
         for method in ("Runtime.enable", "Log.enable", "Page.enable"):
             pump(send(method))
+        pump(send("Runtime.addBinding", {"name": "cdpMouse"}))
         pump(send("Emulation.setDeviceMetricsOverride",
                   {"width": 1600, "height": 1000, "deviceScaleFactor": 1, "mobile": False}))
         for step in steps:

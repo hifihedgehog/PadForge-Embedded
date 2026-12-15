@@ -248,6 +248,43 @@
         await sleep(0);
     }
 
+    // The real mouse, through cdp.py's cdpMouse binding: the browser takes
+    // each event as input, as a mouse gives it, so pointer capture, the
+    // click a release raises and the pointer's hover all run as they do
+    // under a hand. type is mouseMoved, mousePressed or mouseReleased, at
+    // x and y in the page's pixels, with the left button held while
+    // buttons is 1. Each waits until the page has the event.
+    async function mouse(type, x, y, buttons) {
+        if (typeof global.cdpMouse !== "function") throw new Error("cdp.py's mouse binding is not on the page");
+        var name = type === "mousePressed" ? "pointerdown" : type === "mouseReleased" ? "pointerup" : "pointermove";
+        var seen = new Promise(function (resolve) {
+            var timer = setTimeout(function () { global.removeEventListener(name, on, true); resolve(false); }, 1000);
+            function on(e) {
+                if (!e.isTrusted) return;
+                clearTimeout(timer);
+                global.removeEventListener(name, on, true);
+                resolve(true);
+            }
+            global.addEventListener(name, on, true);
+        });
+        global.cdpMouse(JSON.stringify({
+            type: type, x: x, y: y, button: type === "mouseMoved" && !buttons ? "none" : "left",
+            buttons: buttons, clickCount: type === "mouseMoved" ? 0 : 1
+        }));
+        if (!(await seen)) throw new Error("the page had no " + name + " a second after the mouse's " + type);
+        await sleep(16);
+    }
+
+    // A drag with the real mouse along points in the page's pixels: to
+    // the first, pressed there, through the rest with the button held, and
+    // let go at the last.
+    async function mouseDrag(at) {
+        await mouse("mouseMoved", at[0][0], at[0][1], 0);
+        await mouse("mousePressed", at[0][0], at[0][1], 1);
+        for (var i = 1; i < at.length; i++) await mouse("mouseMoved", at[i][0], at[i][1], 1);
+        await mouse("mouseReleased", at[at.length - 1][0], at[at.length - 1][1], 0);
+    }
+
     // The words a shared ComboBox's box shows.
     function comboShows(select) {
         var t = select && select.boxCombo && select.boxCombo.box.querySelector(".ui-combo-text");
@@ -363,7 +400,7 @@
 
     global.BoxClick = {
         sleep: sleep, deadline: deadline, step: step, waitFor: waitFor, reachable: reachable, click: click,
-        leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, press: press, drag: drag, comboPick: comboPick,
+        leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, press: press, drag: drag, mouse: mouse, mouseDrag: mouseDrag, comboPick: comboPick,
         editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, fresh: fresh, listen: listen, tap: tap, asks: asks, result: result
     };
 })(window);
