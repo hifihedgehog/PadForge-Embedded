@@ -205,10 +205,13 @@ namespace PadForge.Views
 
         /// <summary>A click on the row of Find's list at index, from 0, which
         /// picks it: the list's SelectionChanged runs PickFound (320-327). An
-        /// index the list does not hold picks nothing.</summary>
+        /// index of -1 lets the picked row go, as a click or Space with
+        /// Control on the picked row does in a list of one pick (ListBox.cs
+        /// 703-712, MakeToggleSelection 801-808). Any other index the list
+        /// does not hold picks nothing.</summary>
         internal void Select(int index)
         {
-            if (index >= 0 && index < FindList.Items.Count) FindList.SelectedIndex = index;
+            if (index >= -1 && index < FindList.Items.Count) FindList.SelectedIndex = index;
             Changed();
         }
 
