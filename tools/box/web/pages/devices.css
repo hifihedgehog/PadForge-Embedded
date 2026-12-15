@@ -1053,3 +1053,50 @@
 .dv-xyz { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 8px; padding: 6px 10px; }
 .dv-xyzname { color: var(--TextFillColorTertiaryBrush); font-size: 12px; line-height: normal; text-align: center; }
 .dv-xyzvalue { color: var(--ColdBrush); font-size: 13px; font-variant-numeric: tabular-nums; line-height: normal; text-align: center; }
+
+/* SDL Mapping (2359-2502): a CardBorder 12 over the card after it, its
+   parts one under the next with their margins added, as a StackPanel
+   stacks them, where a block's margins would fold together. Its title
+   is Test Inputs' at 15 on 21.75, 8 over what follows (2370-2372). */
+.dv-sdl.card-border { display: flex; flex-direction: column; margin: 0 0 12px; }
+.dv-sdl > .dv-test-title { margin-bottom: 8px; }
+/* A detail row (DockPanel, Margin 0,5): DetailKey (114-120), 96 wide and
+   12 before the value, in the tertiary text, wrapping, then DetailValue
+   (121-125), which takes the rest of the row, in the primary text,
+   wrapping, with tabular figures. From is in the text-safe ember while
+   the row is the user's own (2379-2389). */
+.dv-detail { display: flex; align-items: flex-start; margin: 5px 0; }
+.dv-detail-key { flex: none; width: 96px; margin-right: 12px; color: var(--TextFillColorTertiaryBrush); overflow-wrap: break-word; }
+.dv-detail-value { flex: 1 1 auto; min-width: 0; color: var(--TextFillColorPrimaryBrush); font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
+.dv-detail-value.yours { color: var(--EmberTextBrush); }
+/* The card's lines of buttons (FlexLinePanel, Gap 8, LineGap 8, 10 over
+   them, 2396 and 2488): each DeviceButton (57-62), 36 tall at the least
+   with 14 at its sides and corners 8, in its line's middle. A button
+   alone on a line narrower than it takes the line's width
+   (Controls/FlexLinePanel.cs 14-24). */
+.dv-sdl-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.dv-sdl-line > .ui-button { min-width: 0; max-width: 100%; border-radius: 8px; }
+/* The note under Remove Mine and the result (2422-2429): DeviceSmall in
+   the secondary text, wrapping, 8 from the end, 10 and 8 under what
+   stands over them. */
+.dv-sdl-note { margin: 10px 8px 0 0; color: var(--TextFillColorSecondaryBrush); overflow-wrap: break-word; }
+.dv-sdl-note.dv-sdl-result { margin-top: 8px; }
+/* What More holds (2435-2499): a StackPanel 4 over and under and 8 from
+   the end. The controller list stands at the left, 10 over the places'
+   head (2436-2439). */
+.dv-sdl-morestack { display: flex; flex-direction: column; margin: 4px 8px 4px 0; }
+.dv-sdl-picker { align-self: flex-start; margin-bottom: 10px; }
+/* The places' head and each place (2440-2478): three columns of one
+   width. The head's keys are as wide as their words, each 12 before the
+   next column. The places stand 4 under the head, each 3 over and under,
+   what SDL's row says in WaitBrush where it differs from the input now. */
+.dv-sdl-places-head, .dv-sdl-place { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+.dv-sdl-places-head > .dv-detail-key { width: auto; }
+.dv-sdl-places { display: flex; flex-direction: column; margin-top: 4px; }
+.dv-sdl-place { margin: 3px 0; }
+.dv-sdl-place > .differs { color: var(--WaitBrush); }
+/* The fields no control takes (2479-2482): DeviceSmall in the secondary
+   text, wrapping, 8 under the places. The row's label (2483-2485): a
+   DetailKey as wide as its words, 10 over it and 4 under it. */
+.dv-sdl-unused { margin-top: 8px; color: var(--TextFillColorSecondaryBrush); overflow-wrap: break-word; }
+.dv-detail-key.dv-sdl-rowlabel { width: auto; margin: 10px 0 4px; }

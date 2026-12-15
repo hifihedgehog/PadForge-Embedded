@@ -1,0 +1,67 @@
+/* The SDL mapping dialog (Views/SdlMappingDialog.xaml, bb59658c8), drawn by
+   pages/devices-sdl.js in BoxDialogWindow's frame (pages/profiles.css).
+   It is Wide (9), with its own body padding of 24,14,24,18, which wins
+   over the padding a Wide dialog gives its body (Dialogs.xaml 644-648 and
+   687-692). */
+.pr-dialog.wide.sdl-dialog .pr-dlg-body { padding: 14px 24px 18px; }
+.sdl-stack,
+.sdl-find { display: flex; flex-direction: column; }
+
+/* The search box (41-44): DialogTextBox (Dialogs.xaml 164-170), WPF-UI's
+   TextBox 34 tall at the least with 10 at its sides and the text view's 2,
+   corners 6, as wide as the dialog's body, its placeholder in the
+   placeholder's color while it is empty (wpfui TextBox.xaml 167-174 and
+   226-227). */
+.pad-kit .text-box.sdl-search {
+    display: block;
+    width: 100%;
+    min-height: 34px;
+    padding: 0 12px;
+    border-radius: 6px;
+}
+.pad-kit .text-box.sdl-search::placeholder { color: var(--TextControlPlaceholderForeground); opacity: 1; }
+
+/* The list (45-63): DialogList 12 under the search box (pr-cf-list,
+   pages/profiles.css), and in it FindList at most 300 tall (49), its rows
+   in a scroll view of its own that scrolls up and down, never sideways
+   (DialogListBox, Dialogs.xaml 261-276). */
+.sdl-list { margin-top: 12px; }
+.sdl-scroll { max-height: 300px; overflow-x: hidden; overflow-y: auto; outline: none; }
+/* A row is DialogPickListItem (Dialogs.xaml 297-314 and 361-363): Copy
+   From's row (pr-cf-row) with no radio mark, and the picked fill on the
+   picked row, which comes after the hover's in the template and so wins
+   under the pointer too. */
+.pr-cf-row.sdl-pick[aria-selected="true"] { background: var(--EmberCardPickBrush); }
+
+/* The row box (69-73): DialogTextBox at least 64 and at most 220 tall,
+   which the script grows with its text, padded 10,8 with the text view's
+   2 at its sides, its text at its top, wrapping a word longer than the
+   line (TextWrapping Wrap). WPF-UI's text box draws no scroll bar
+   (DefaultTextBoxScrollViewerStyle.xaml 4-23). */
+.pad-kit .text-box.sdl-rowbox {
+    display: block;
+    width: 100%;
+    min-height: 64px;
+    max-height: 220px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    resize: none;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: none;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+}
+
+/* VerdictLine (77-78): 12 under the box, 14 and wrapping, its lead in
+   ColdBrush or WaitBrush (SdlMappingDialog.xaml.cs 161) and its detail in
+   the tertiary text. */
+.sdl-verdict { margin-top: 12px; font-size: 14px; overflow-wrap: break-word; }
+.sdl-lead.cold { color: var(--ColdBrush); }
+.sdl-lead.wait { color: var(--WaitBrush); }
+.sdl-verdict-detail { color: var(--TextFillColorTertiaryBrush); }
+/* ChangeLine (82): 10 under what is over it, 14 and wrapping. */
+.sdl-change { margin-top: 10px; font-size: 14px; overflow-wrap: break-word; }
+/* FindEmpty (64-65) and NoteLine (84): DialogNote (Dialogs.xaml 147-151),
+   13 in the tertiary text and wrapping, 10 under what is over it. */
+.sdl-note { margin-top: 10px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }

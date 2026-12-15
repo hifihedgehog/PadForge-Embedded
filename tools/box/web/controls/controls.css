@@ -80,6 +80,18 @@
 .ui-button.ember-destructive { background: transparent; border-color: var(--DangerEdgeBrush); color: var(--DangerInkBrush); }
 .ui-button.ember-destructive:hover { background: var(--Ember33Brush); border-color: var(--DangerEdgeDeepBrush); }
 .ui-button.ember-destructive:active { background: var(--Ember22Brush); border-color: var(--DangerEdgeDeepBrush); color: var(--DangerInkBrush); }
+/* Disabled, both look as any disabled button does: WPF-UI's button
+   template sets its border's fill and line and its words' color on
+   IsEnabled false over what a style sets (wpfui Button.xaml 203-206),
+   and EmberAccentButton and EmberDestructiveButton take that template
+   (App.xaml 867 and 914, DefaultButtonStyle). */
+.ui-button.ember-primary:disabled,
+.ui-button.ember-destructive:disabled {
+    background: var(--ButtonBackgroundDisabled);
+    border-color: var(--ButtonBorderBrushDisabled);
+    color: var(--ButtonForegroundDisabled);
+    cursor: default;
+}
 .ui-button.quiet { background: transparent; border-color: transparent; color: var(--TextFillColorSecondaryBrush); }
 .ui-button.quiet:hover { background: var(--SteelRaisedBrush); color: var(--TextFillColorPrimaryBrush); }
 .ui-button.quiet:active { background: var(--SteelLiftBrush); border-color: transparent; color: var(--TextFillColorPrimaryBrush); }

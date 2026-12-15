@@ -871,7 +871,10 @@
     // 620-633), and an open list takes its highlighted item (ComboBox.cs
     // 1383-1389). A closed list, the name and the custom rate's box leave
     // Enter alone, and the NumberBox reads its text only when Enter comes up
-    // (wpfui NumberBox.cs 280-302), after Save has read it. A dialog with no
+    // (wpfui NumberBox.cs 280-302), after Save has read it. A text box that
+    // takes Enter as a new line, marked data-accepts-return, keeps it, as
+    // its EnterBreak command takes the key when AcceptsReturn is on
+    // (TextEditorTyping.cs 1012-1043). A dialog with no
     // default button, v.enter null, does nothing on Enter. Escape goes to
     // the dialog's cancel when nothing took it: an open list closes on it
     // instead (1375-1381).
@@ -902,7 +905,7 @@
             }
             if (e.key !== "Enter" || !v.enter) return;
             var t = e.target, list = t.closest(".ui-combo");
-            if (list ? list.classList.contains("open") : t.closest("button, [role=button], a[href]")) return;
+            if (list ? list.classList.contains("open") : t.closest("button, [role=button], a[href], [data-accepts-return]")) return;
             e.preventDefault();
             e.stopPropagation();
             v.enter();

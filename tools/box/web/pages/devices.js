@@ -9,10 +9,11 @@
 // The list card (761-892) holds the table's head, the line that says no
 // row matches, the main list in its parts, the Not Connected and Hidden
 // folds and the drag hint. The panel (895-905) holds the hint for no pick
-// and the selected device's first two cards: who it is (908-1279) and Test
+// and the selected device's first three cards: who it is (908-1279), Test
 // Inputs (1281-2357), whose readout draws every kind of device but a MIDI
-// one, since MidiPreviewView is not ported yet. The cards after them are
-// not ported yet.
+// one, since MidiPreviewView is not ported yet, and SDL Mapping
+// (2359-2502), whose dialog pages/devices-sdl.js shows. The cards after
+// them are not ported yet.
 //
 // Where the state comes from: Root.Devices, PadForge's DevicesViewModel,
 // with its rows (DeviceRowViewModel) in Devices. The box runs PadForge's
@@ -23,8 +24,11 @@
 // pick (SetPicked), a removal (RemoveDevice) and the two commands of the
 // title row. From the selected device's card it asks the box to rumble the
 // device (IdentifyDevice), runs the card's commands and opens Add a
-// Controller. Until the graph holds a DevicesViewModel the page shows its
-// title alone.
+// Controller. The SDL Mapping card reads the view model's SdlMapping,
+// PadForge's SdlMappingCard, and asks the box for its Copy, Paste, Find
+// and Guess, its two commands and the controller it reads for.
+// Until the graph holds a DevicesViewModel the
+// page shows its title alone.
 //
 // A row's drag onto a controller in the sidebar (xaml.cs 1159-1287) and
 // the hint that tells of it (887-890) follow the shell: the hint shows
@@ -120,6 +124,27 @@
         Handheld_NoneLearned: "No buttons learned yet.",             // 4770
         Voice_Title: "Voice Macros",                                 // 5548
         Devices_FalconHandle: "Handle",                              // 6125
+        SdlMapping_Title: "SDL Mapping",                             // 6917
+        SdlMapping_ReadAs: "Read as",                                // 6918
+        SdlMapping_From: "From",                                     // 6919
+        SdlMapping_Id: "ID",                                         // 6920
+        SdlMapping_Copy: "Copy SDL Mapping",                         // 6934
+        SdlMapping_CopyTip: "Puts the device\u2019s mapping on the clipboard as a row of the community database, under the device\u2019s ID with its checksum and version zeroed.", // 6935
+        SdlMapping_Paste: "Paste SDL Mapping\u2026",                 // 6936
+        SdlMapping_PasteTip: "Takes a row for this device, checks it, keeps it as yours and applies it at once.", // 6937
+        SdlMapping_Find: "Find a Mapping\u2026",                     // 6938
+        SdlMapping_FindTip: "Searches every row PadForge carries by name and applies the one you pick to this device, for a clone whose IDs differ.", // 6939
+        SdlMapping_Guess: "Guess a Layout",                          // 6940
+        SdlMapping_GuessTip: "Guesses a gamepad layout from the device\u2019s axes, buttons and hats, for a device no database knows. Check it in Test Inputs.", // 6941
+        SdlMapping_RemoveMine: "Remove Mine",                        // 6942
+        SdlMapping_RemoveMineNote: "Remove Mine puts back the row and the controller rows from before.", // 6943
+        SdlMapping_MapAgain: "Map Again",                            // 6944
+        SdlMapping_MapAgainTip: "Makes the device\u2019s rows on each controller it is on again from SDL\u2019s layout, as assigning it does.", // 6945
+        SdlMapping_CommunityLink: "Community Database Page",         // 6946
+        SdlMapping_Controller: "Controller",                         // 6949
+        SdlMapping_Col_InputNow: "Its input now",                    // 6951
+        SdlMapping_Col_RowSays: "SDL\u2019s row says",               // 6952
+        SdlMapping_TheRow: "The row",                                // 6956
         Devices_HideFromList: "Hide from List",                      // 7272
         Devices_ShowInList: "Show in List",                          // 7273
         Devices_HideFromListTooltip: "Moves to the Hidden fold at the end of the list. A hidden device keeps working for its controllers, macros, scripts and recordings.", // 7274
@@ -136,6 +161,11 @@
 
     // The rumble section's line (SectionRumbleGeometry, Resources/Shell.xaml
     // 44), on the 24 grid.
+    // The community database's page on making a row
+    // (ControllerDatabaseController.Devices.cs 118), which Community
+    // Database Page opens (DevicesPage.xaml.cs 979-986).
+    var SDL_COMMUNITY_PAGE = "https://github.com/mdqinc/SDL_GameControllerDB#create-new-mappings";
+
     var RUMBLE_LINE = "M10 5 h4 a2 2 0 0 1 2 2 v10 a2 2 0 0 1 -2 2 h-4 a2 2 0 0 1 -2 -2 v-10 a2 2 0 0 1 2 -2 z M4.5 9 v6 M2 10.5 v3 M19.5 9 v6 M22 10.5 v3";
 
     // A slot badge's type (VirtualControllerType), sent by its name, and
@@ -917,6 +947,7 @@
         if (m.vm && d.useIt) m.rows.forEach(function (v) { m.dirtyRows.add(v); });
         if (m.vm && d.panel) drawPanel(m);
         if (m.vm && (d.panel || d.test)) drawTest(m);
+        if (m.vm && (d.panel || d.sdl)) drawSdl(m);
         m.dirtyRows.forEach(function (v) { if (m.rows.get(v.row.$id) === v) drawRow(m, v); });
         m.dirtyRows.clear();
         measure(m);
@@ -2876,6 +2907,315 @@
         if (!t.voice.hidden) syncList(lists, "voice", t.voiceRows, arr(vm.VoicePhrases), namedView).forEach(drawNamed);
     }
 
+    // -- SDL Mapping (2359-2502) --
+
+    // The card's view model, the device view model's SdlMapping (the card's
+    // DataContext, 2367), PadForge's SdlMappingCard, or null.
+    function sdlOf(m) {
+        var c = m.vm ? m.vm.SdlMapping : null;
+        return c && typeof c === "object" && c.$id !== undefined ? c : null;
+    }
+
+    // A detail row (DockPanel, Margin 0,5): DetailKey (114-120), then
+    // DetailValue (121-125), which takes the rest of the row.
+    function detailRow(parent, key) {
+        var row = S.h("div", "dv-detail");
+        row.appendChild(S.h("div", "dv-small dv-detail-key", key));
+        var value = S.h("div", "dv-small dv-detail-value");
+        row.appendChild(value);
+        parent.appendChild(row);
+        return { row: row, value: value };
+    }
+
+    // A DeviceButton (57-62) on the card, its tooltip as its title. A click
+    // goes to the card the page shows.
+    function sdlButton(m, line, words, tip, act) {
+        var b = cardButton(m, "dv-devbutton", null, words, tip, function () {
+            var card = sdlOf(m);
+            if (card) act(card);
+        });
+        line.appendChild(b);
+        return b;
+    }
+
+    function sdlCall(card, command) {
+        if (hasCommand(card, command)) model().invoke(card, command);
+    }
+
+    // SdlMappingCard (2366-2502): a CardBorder 20 in at the left, 14 over,
+    // 12 at the right and under, and 12 over the card after it, shown while
+    // ShowCard holds. Its title at 15 on lines of 21.75, 8 over what
+    // follows (2370-2372). Then Read as, From while ShowFrom holds, in the
+    // text-safe ember while the row is the user's own (FromIsYours), and
+    // the ID while ShowId holds (2373-2395). Then the buttons (2396-2421),
+    // the note that Remove Mine puts back the rows from before while the
+    // row is the user's own (2422-2425), the result, which a screen reader
+    // hears as it changes (2426-2429, Common/LiveText.cs), and More
+    // (2430-2500).
+    function sdlCard(m) {
+        var c = m.sdl = { choices: [], choicesKey: null, pickedAt: null, placesKey: null, settle: 0 };
+        c.el = S.h("div", "card-border dv-sdl");
+        c.el.hidden = true;
+        c.el.appendChild(S.h("div", "dv-test-title", W.SdlMapping_Title));
+        c.readAs = detailRow(c.el, W.SdlMapping_ReadAs);
+        c.from = detailRow(c.el, W.SdlMapping_From);
+        // The ID is the same token in every language (2391).
+        c.id = detailRow(c.el, W.SdlMapping_Id);
+
+        // The buttons (FlexLinePanel, Gap 8, LineGap 8, 10 under the rows).
+        // Copy SDL Mapping runs the card's CopyCommand through the box's
+        // Copy, which sends the row to this page's clipboard when the copy
+        // lands. Remove Mine is the card's
+        // RemoveMineCommand, and Paste, Find and Guess open the dialog
+        // (DevicesPage.xaml.cs 950-977), which pages/devices-sdl.js shows.
+        var line = S.h("div", "dv-sdl-line");
+        c.copy = sdlButton(m, line, W.SdlMapping_Copy, W.SdlMapping_CopyTip, function (card) { sdlCall(card, "Copy"); });
+        c.removeMine = sdlButton(m, line, W.SdlMapping_RemoveMine, W.SdlMapping_RemoveMineNote, function (card) {
+            sdlCall(card, "RemoveMineCommand");
+        });
+        c.paste = sdlButton(m, line, W.SdlMapping_Paste, W.SdlMapping_PasteTip, sdlPaste);
+        c.find = sdlButton(m, line, W.SdlMapping_Find, W.SdlMapping_FindTip, function (card) { sdlCall(card, "SdlFind_Click"); });
+        c.guess = sdlButton(m, line, W.SdlMapping_Guess, W.SdlMapping_GuessTip, function (card) { sdlCall(card, "SdlGuess_Click"); });
+        c.el.appendChild(line);
+        c.mineNote = S.h("div", "dv-small dv-sdl-note", W.SdlMapping_RemoveMineNote);
+        c.el.appendChild(c.mineNote);
+        c.result = S.h("div", "dv-small dv-sdl-note dv-sdl-result");
+        c.result.setAttribute("aria-live", "polite");
+        c.el.appendChild(c.result);
+
+        // More (2430-2434), kept open or closed under its StateKey, with
+        // the card's MoreHint as its hint, shown while ShowMore holds. What
+        // it holds stands 4 over and under and 8 from the end (2435).
+        c.more = S.h("div");
+        c.more.setAttribute("data-ui", "MoreRow");
+        c.more.setAttribute("data-state-key", "Devices.SdlMapping.More");
+        c.more.setAttribute("data-header", W.Common_More);
+        c.more.setAttribute("data-hint", "");
+        var stack = S.h("div", "dv-sdl-morestack");
+
+        // The controller the places are read for (2436-2439): a ComboBox of
+        // the controllers the device is on, by their names
+        // (SdlControllerChoice.ToString, SdlMappingCard.cs 28-31), its pick
+        // the card's PickedController, at the left, 160 wide at the least
+        // and 10 over what follows, shown while ShowControllerPicker holds.
+        c.pickerWrap = S.h("div", "dv-sdl-picker");
+        c.picker = S.h("select");
+        c.picker.setAttribute("data-ui", "ComboBox");
+        c.picker.setAttribute("aria-label", W.SdlMapping_Controller);
+        c.picker.style.minWidth = "160px";
+        c.pickerWrap.appendChild(c.picker);
+        stack.appendChild(c.pickerWrap);
+        listen(m, c.picker, "change", function () { sdlPick(m); });
+
+        // The places' head (2440-2451), shown while ShowPlaces holds: three
+        // columns of one width, each a DetailKey as wide as its words.
+        c.head = S.h("div", "dv-sdl-places-head");
+        c.placesHeader = S.h("div", "dv-small dv-detail-key");
+        c.head.appendChild(c.placesHeader);
+        c.head.appendChild(S.h("div", "dv-small dv-detail-key", W.SdlMapping_Col_InputNow));
+        c.head.appendChild(S.h("div", "dv-small dv-detail-key", W.SdlMapping_Col_RowSays));
+        stack.appendChild(c.head);
+        // The places (2452-2478), 4 under the head (drawSdlPlaces).
+        c.places = S.h("div", "dv-sdl-places");
+        stack.appendChild(c.places);
+        // The row's fields no control of SDL's layout takes (2479-2482),
+        // shown while ShowUnused holds: DeviceSmall in the secondary text,
+        // wrapping, 8 under the places.
+        c.unused = S.h("div", "dv-small dv-sdl-unused");
+        stack.appendChild(c.unused);
+        // The row (2483-2487), shown while ShowRow holds: its label, a
+        // DetailKey as wide as its words, 10 over it and 4 under it, then
+        // the row as a DetailValue.
+        c.rowLabel = S.h("div", "dv-small dv-detail-key dv-sdl-rowlabel", W.SdlMapping_TheRow);
+        stack.appendChild(c.rowLabel);
+        c.rowText = S.h("div", "dv-small dv-detail-value");
+        stack.appendChild(c.rowText);
+        // Map Again, the card's MapAgainCommand, shown while ShowMapAgain
+        // holds, and Community Database Page, which opens the community's
+        // page on this computer, where DevicesPage.xaml.cs 979-986 opens it
+        // in the PC's browser (2488-2498).
+        var line2 = S.h("div", "dv-sdl-line");
+        c.mapAgain = sdlButton(m, line2, W.SdlMapping_MapAgain, W.SdlMapping_MapAgainTip, function (card) {
+            sdlCall(card, "MapAgainCommand");
+        });
+        c.community = sdlButton(m, line2, W.SdlMapping_CommunityLink, null, function () {
+            window.open(SDL_COMMUNITY_PAGE, "_blank", "noopener,noreferrer");
+        });
+        stack.appendChild(line2);
+        c.more.appendChild(stack);
+        c.el.appendChild(c.more);
+        return c.el;
+    }
+
+    // Paste SDL Mapping (2407-2411, DevicesPage.xaml.cs 950-956). The
+    // dialog opens with the clipboard's text when that text passes the
+    // check (SdlMappingDialog.xaml.cs 97-105). This computer's clipboard,
+    // where the browser lets the page read it, goes on the box's first
+    // (SetClipboardText), as a paste on Windows
+    // reads what another program copied. Where the browser does not, or
+    // the read or its upload fails, the dialog takes what the box's
+    // clipboard holds.
+    function sdlPaste(card) {
+        var md = model(), root = md ? md.root() : null, clip = navigator.clipboard;
+        if (!md || !hasCommand(card, "SdlPaste_Click")) return;
+        function open() { md.invoke(card, "SdlPaste_Click"); }
+        if (!window.isSecureContext || !clip || !clip.readText || !hasCommand(root, "SetClipboardText")) {
+            open();
+            return;
+        }
+        clip.readText().then(function (text) {
+            return fetch("/transfer/", {
+                method: "POST",
+                credentials: "same-origin",
+                cache: "no-store",
+                headers: { "X-PadForge-Paste": "1" },
+                body: text
+            }).then(function (r) {
+                return r.status === 200 ? r.json() : null;
+            }).then(function (answer) {
+                if (answer && typeof answer.token === "string") md.invoke(root, "SetClipboardText", { token: answer.token });
+            });
+        }).then(open, open);
+    }
+
+    // A controller picked in the list: PickedController on the card, as
+    // its TwoWay binding writes it (2436). The list shows the box's pick
+    // again a moment later, as a binding reads its source back after
+    // writing it, since a set the box cannot apply comes back with nothing
+    // (pages/pad-kit.js, Source.settle).
+    function sdlPick(m) {
+        var c = m.sdl, card = sdlOf(m), i = c.picker.selectedIndex;
+        if (!card || i < 0 || i >= c.choices.length) return;
+        model().set(card, "PickedController", c.choices[i]);
+        window.clearTimeout(c.settle);
+        c.settle = window.setTimeout(function () {
+            if (mounted !== m) return;
+            c.pickedAt = null;
+            m.dirty.sdl = true;
+            schedule(m);
+        }, SETTLE_MS);
+    }
+
+    // A button shows while its Visibility binding holds, and takes a click
+    // while the box offers what it runs.
+    function sdlShow(b, shown, offered) {
+        b.hidden = !shown;
+        b.disabled = !offered;
+    }
+
+    function drawSdl(m) {
+        var c = m.sdl, card = sdlOf(m);
+        c.el.hidden = !(card && card.ShowCard === true);
+        if (c.el.hidden) return;
+        setText(c.readAs.value, str(card.ReadAsText));
+        c.from.row.hidden = card.ShowFrom !== true;
+        setText(c.from.value, str(card.FromText));
+        c.from.value.classList.toggle("yours", card.FromIsYours === true);
+        c.id.row.hidden = card.ShowId !== true;
+        setText(c.id.value, str(card.IdText));
+        sdlShow(c.copy, card.ShowCopy === true, hasCommand(card, "Copy"));
+        sdlShow(c.removeMine, card.HasMine === true, hasCommand(card, "RemoveMineCommand"));
+        sdlShow(c.paste, card.ShowPaste === true, hasCommand(card, "SdlPaste_Click"));
+        sdlShow(c.find, true, hasCommand(card, "SdlFind_Click"));
+        sdlShow(c.guess, card.ShowGuess === true, hasCommand(card, "SdlGuess_Click"));
+        c.mineNote.hidden = card.HasMine !== true;
+        c.result.hidden = card.ShowResult !== true;
+        setText(c.result, str(card.Result));
+        c.more.hidden = card.ShowMore !== true;
+        var hint = str(card.MoreHint);
+        if (c.more.getAttribute("data-hint") !== hint) {
+            c.more.setAttribute("data-hint", hint);
+            UI.refresh(c.more);
+        }
+        drawSdlPicker(c, card);
+        var places = card.ShowPlaces === true;
+        c.head.hidden = !places;
+        c.places.hidden = !places;
+        setText(c.placesHeader, str(card.PlacesHeader));
+        drawSdlPlaces(c, arr(card.Places));
+        c.unused.hidden = card.ShowUnused !== true;
+        setText(c.unused, str(card.UnusedText));
+        c.rowLabel.hidden = card.ShowRow !== true;
+        c.rowText.hidden = card.ShowRow !== true;
+        setText(c.rowText, str(card.RowText));
+        sdlShow(c.mapAgain, card.ShowMapAgain === true, hasCommand(card, "MapAgainCommand"));
+    }
+
+    // The list's controllers, made again when they change, and its pick,
+    // the one PickedController names. SdlControllerChoice is a record, so
+    // a choice of the same slot and name is the same choice, as WPF's
+    // Selector finds the item it equals.
+    function drawSdlPicker(c, card) {
+        c.pickerWrap.hidden = card.ShowControllerPicker !== true;
+        var choices = arr(card.Controllers).filter(function (x) { return x && typeof x === "object" && x.$id !== undefined; });
+        var key = choices.map(function (x) { return x.$id + ":" + str(x.Name); }).join("|");
+        if (key !== c.choicesKey) {
+            c.choicesKey = key;
+            c.choices = choices;
+            while (c.picker.firstChild) c.picker.removeChild(c.picker.firstChild);
+            choices.forEach(function (x, i) {
+                var o = S.h("option", null, str(x.Name));
+                o.value = String(i);
+                c.picker.appendChild(o);
+            });
+            c.pickedAt = null;
+        }
+        var picked = card.PickedController, at = choices.indexOf(picked);
+        if (at < 0 && picked && typeof picked === "object") {
+            for (var i = 0; i < choices.length; i++) {
+                if (choices[i].Slot === picked.Slot && choices[i].Name === picked.Name) {
+                    at = i;
+                    break;
+                }
+            }
+        }
+        if (c.pickedAt !== at) {
+            c.pickedAt = at;
+            c.picker.selectedIndex = at;
+            UI.refresh(c.picker);
+        }
+    }
+
+    // The places (2452-2478): for each of the picked controller's rows,
+    // its target, its input now and what SDL's row says, three columns of
+    // one width in DetailValue, the last in WaitBrush where they differ,
+    // each row 3 over and under and read by its ReadName. A place does not
+    // change once made (SdlPlaceRow's members are init-only,
+    // SdlMappingCard.cs 16-25), so the rows are made again only when the
+    // list holds other places.
+    function drawSdlPlaces(c, places) {
+        var rows = places.filter(function (p) { return p && typeof p === "object" && p.$id !== undefined; });
+        var key = rows.map(function (p) { return p.$id; }).join("|");
+        if (key === c.placesKey) return;
+        c.placesKey = key;
+        while (c.places.firstChild) c.places.removeChild(c.places.firstChild);
+        rows.forEach(function (p) {
+            var row = S.h("div", "dv-sdl-place");
+            row.setAttribute("role", "group");
+            row.setAttribute("aria-label", str(p.ReadName));
+            row.appendChild(S.h("div", "dv-small dv-detail-value", str(p.Target)));
+            row.appendChild(S.h("div", "dv-small dv-detail-value", str(p.Input)));
+            var says = S.h("div", "dv-small dv-detail-value", str(p.RowSays));
+            says.classList.toggle("differs", p.Differs === true);
+            row.appendChild(says);
+            c.places.appendChild(row);
+        });
+    }
+
+    // Listens to the card, once for each card the box sends. A place and a
+    // controller do not change once made (drawSdlPicker, drawSdlPlaces), so
+    // a change in either list comes as the card's.
+    function hearSdl(m) {
+        m.sdlSubs.forEach(function (stop) { stop(); });
+        m.sdlSubs = [];
+        var card = sdlOf(m);
+        if (!card) return;
+        m.sdlSubs.push(model().on(card, "*", function () {
+            m.dirty.sdl = true;
+            schedule(m);
+        }));
+    }
+
     // -- The model --
 
     function stopSubs(m) {
@@ -2887,6 +3227,8 @@
         m.rowSubs = new Map();
         m.slotSubs.forEach(function (stop) { stop(); });
         m.slotSubs = [];
+        m.sdlSubs.forEach(function (stop) { stop(); });
+        m.sdlSubs = [];
     }
 
     // Listens to each row and its badges, once.
@@ -2956,7 +3298,7 @@
         m.chips = new Map();
         var vm = root && root.Devices && typeof root.Devices === "object" ? root.Devices : null;
         m.vm = vm;
-        m.dirty = { vm: true, lists: true, pick: true, panel: true, test: true };
+        m.dirty = { vm: true, lists: true, pick: true, panel: true, test: true, sdl: true };
         if (vm) {
             m.subs.push(model().on(vm, "*", function (value, prop) {
                 // The box's pick is newer than the one the page asked for.
@@ -2968,6 +3310,10 @@
                 else if (prop === "ActiveSlotItems") hearSlots(m);
                 if (PANEL_PROPS[prop]) m.dirty.panel = true;
                 if (TEST_LISTS.indexOf(prop) >= 0) hearTest(m);
+                if (prop === "SdlMapping") {
+                    hearSdl(m);
+                    m.dirty.sdl = true;
+                }
                 m.dirty.test = true;
                 m.dirty.vm = true;
                 schedule(m);
@@ -2975,6 +3321,7 @@
             hearRows(m);
             hearSlots(m);
             hearTest(m);
+            hearSdl(m);
         }
         schedule(m);
     }
@@ -2991,7 +3338,7 @@
             drops: S.takesDeviceDrops === true,
             stacked: null, wide: null, searchWidth: null, restored: false,
             ident: null, chips: new Map(), slotSubs: [], pic: null, picShown: null,
-            test: null, testSubs: []
+            test: null, testSubs: [], sdl: null, sdlSubs: []
         };
         mounted = m;
         root.classList.add("dv-page");
@@ -3018,6 +3365,7 @@
         m.selected.hidden = true;
         m.selected.appendChild(identityCard(m));
         m.selected.appendChild(testCard(m));
+        m.selected.appendChild(sdlCard(m));
         panel.appendChild(m.selected);
         m.panelScroll.appendChild(panel);
         m.body.appendChild(m.listScroll);
@@ -3086,6 +3434,7 @@
         m.frame = 0;
         window.clearTimeout(m.search.timer);
         window.clearTimeout(m.search.caret);
+        window.clearTimeout(m.sdl.settle);
         endCard(m);
         dropPictures(m);
         stopSubs(m);
