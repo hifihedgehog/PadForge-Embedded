@@ -35,7 +35,7 @@ namespace PadForge.Common.Input
     /// reaches the kernel's input layer as input events. Such a node fails
     /// the size request with EINVAL, but closing it holds the closing thread
     /// for an RCU grace period: evdev_release waits in synchronize_rcu
-    /// (drivers/input/evdev.c 431-453 and 376-383 at raspberrypi-linux
+    /// (drivers/input/evdev.c 431-455 and 376-383 at raspberrypi-linux
     /// c9052a6), as a joystick node's release does (joydev.c 176-183). A
     /// wheel's vendor writers ask again on every pass until the wheel takes
     /// their settings (InputManager.Step2.UpdateInputStates.cs 1844-1874 at

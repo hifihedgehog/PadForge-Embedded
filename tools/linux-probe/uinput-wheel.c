@@ -29,9 +29,12 @@
 
    X rests at its middle. With sweep, X turns 300 of its 1023 each way of
    its middle and back once every 4 s, written every 20 ms, so the wheel's
-   angle that PadForge reads moves while it runs.
+   angle that PadForge reads moves while it runs. With hold N, X stands N
+   from its middle for the whole run, so the wheel stays still off center.
+   SDL reads that value when it first updates the joystick
+   (SDL_sysjoystick.c 1911-1913 in the SDL fork at a322fcfced).
 
-   Usage: uinput-wheel SECONDS [sweep]   (needs write access to
+   Usage: uinput-wheel SECONDS [sweep | hold N]   (needs write access to
    /dev/uinput; build with -lm). */
 #include <fcntl.h>
 #include <linux/input.h>
@@ -112,6 +115,9 @@ int main(int argc, char **argv)
 {
     int seconds = argc > 1 ? atoi(argv[1]) : 30;
     int sweep = argc > 2 && strcmp(argv[2], "sweep") == 0;
+    int hold = argc > 3 && strcmp(argv[2], "hold") == 0 ? atoi(argv[3]) : 0;
+    if (hold < -512) hold = -512;
+    if (hold > 511) hold = 511;
     fd = open("/dev/uinput", O_RDWR | O_NONBLOCK);
     if (fd < 0) {
         perror("open /dev/uinput");
@@ -122,7 +128,7 @@ int main(int argc, char **argv)
     ioctl(fd, UI_SET_EVBIT, EV_KEY);
     ioctl(fd, UI_SET_EVBIT, EV_ABS);
     for (int b = 0; b < 8; b++) ioctl(fd, UI_SET_KEYBIT, BTN_TRIGGER + b);
-    abs_axis(ABS_X, 0, 1023, 512);
+    abs_axis(ABS_X, 0, 1023, 512 + hold);
     abs_axis(ABS_Y, 0, 1023, 0);
     abs_axis(ABS_RZ, 0, 255, 0);
     abs_axis(ABS_THROTTLE, 0, 255, 0);
@@ -144,7 +150,10 @@ int main(int argc, char **argv)
         perror("create");
         return 1;
     }
-    printf("CREATED for %d s%s\n", seconds, sweep ? ", sweeping X" : "");
+    if (hold)
+        printf("CREATED for %d s, holding X at %d\n", seconds, 512 + hold);
+    else
+        printf("CREATED for %d s%s\n", seconds, sweep ? ", sweeping X" : "");
     fflush(stdout);
     for (int i = 0; i < seconds * 50 && !stop; i++) {
         serve();
