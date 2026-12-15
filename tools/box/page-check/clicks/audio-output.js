@@ -289,7 +289,7 @@
         if (B.comboShows(picker) === W.systemDefault || sourcesText().indexOf(GONE + "=") >= 0)
             throw new Error("Mirror Source shows " + B.comboShows(picker) + " with the list " + sourcesText() + " for an Id it does not list");
         var asksBefore = asked("RefreshMirrorSources");
-        B.click(picker.boxCombo.box, "Mirror Source's picker");
+        await B.openList(picker.boxCombo.box, "Mirror Source's picker");
         await B.waitFor(function () { return asked("RefreshMirrorSources") === asksBefore + 1; }, 3000, "the picker's RefreshMirrorSources");
         await sourcesAre("=" + W.systemDefault + "|" + GONE + "=" + W.unavailable, "the list with the gone source");
         // The list held two items before the box made it again, the second
@@ -314,7 +314,7 @@
         await holds(padId, ["SelectedMirrorSourceId"], [""], "the picker's Id after the pick");
         // The stale item stays until the list is made again.
         if (sourcesText() !== "=" + W.systemDefault + "|" + GONE + "=" + W.unavailable) throw new Error("the list reads " + sourcesText() + " before it opens again");
-        B.click(picker.boxCombo.box, "Mirror Source's picker");
+        await B.openList(picker.boxCombo.box, "Mirror Source's picker");
         await B.waitFor(function () { return asked("RefreshMirrorSources") === asksBefore + 2; }, 3000, "the picker's second RefreshMirrorSources");
         await sourcesAre("=" + W.systemDefault, "the list without the gone source");
         await B.waitFor(function () { return popupItems().length === 1; }, 4000, "the open list's one item");

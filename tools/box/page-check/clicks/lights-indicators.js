@@ -166,7 +166,7 @@
         // -- Player Pattern --
         B.step("Player Pattern's list");
         var pat = pickerOf(pattern);
-        B.click(pat.boxCombo.box, "Player Pattern");
+        await B.openList(pat.boxCombo.box, "Player Pattern");
         var popup = await B.waitFor(function () { return document.querySelector(".ui-combo-popup"); }, 2000, "Player Pattern's list");
         var items = popup.querySelectorAll(".ui-combo-item");
         if (items.length !== PATTERNS.length) throw new Error("Player Pattern's list has " + items.length + " items");
@@ -217,7 +217,7 @@
         try {
             await B.sleep(1000);
             quiet = heard.got.length;
-            B.click(dp.boxCombo.box, "Audio Device");
+            await B.openList(dp.boxCombo.box, "Audio Device");
             await B.waitFor(function () { return document.querySelector(".ui-combo-popup"); }, 2000, "the Audio Device list");
             await B.waitFor(function () { return heard.got.length > quiet; }, 5000, "a new MicLedAvailableDevices after the list opened");
             came = heard.got.length - quiet;

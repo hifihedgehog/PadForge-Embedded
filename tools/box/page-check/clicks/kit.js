@@ -69,6 +69,17 @@
         return el;
     }
 
+    // Two animation frames, past the events of a scroll made before them,
+    // or 200 ms where the page draws no frames.
+    function frames() {
+        return new Promise(function (resolve) {
+            var timer = setTimeout(resolve, 200);
+            requestAnimationFrame(function () {
+                requestAnimationFrame(function () { clearTimeout(timer); resolve(); });
+            });
+        });
+    }
+
     function click(el, what, o) {
         reachable(el, what, o);
         el.click();
@@ -114,6 +125,19 @@
         await leave(input);
     }
 
+    // A click on a list's box that opens it (controls/controls.js,
+    // kinds.ComboBox). A box outside the view is scrolled to first. The
+    // scroll's event comes in a later frame, and a scroll outside an open
+    // list closes it (kinds.ComboBox and kinds.EditableComboBox,
+    // scrolled), so the click waits for it to pass, as a person scrolls to
+    // a box before pressing it. Clicked at once, the list it opened closed
+    // under the next step.
+    async function openList(box, what) {
+        reachable(box, what);
+        await frames();
+        click(box, what);
+    }
+
     // The shared ComboBox (controls/controls.js, kinds.ComboBox): a click
     // on its box opens its list, and a click on an item picks it. match
     // picks the select's option. Returns the item's words.
@@ -125,7 +149,7 @@
             if (match(select.options[i])) { at = i; break; }
         }
         if (at < 0) throw new Error(what + " has no such item");
-        click(api.box, what);
+        await openList(api.box, what);
         var popup = await waitFor(function () { return document.querySelector(".ui-combo-popup"); }, 2000, what + "'s list");
         var list = popup.querySelector(".ui-combo-list");
         var item = popup.querySelector('.ui-combo-item[data-index="' + at + '"]');
@@ -159,16 +183,25 @@
     }
 
     // A press on an editable ComboBox's chevron opens its list, as the
-    // kind opens it on the press, not the click. A click on the item at a
-    // place picks it, and then the box is left. Returns the item's words.
-    async function editComboPick(input, at, what) {
+    // kind opens it on the press, not the click. A chevron outside the view
+    // is scrolled to first, and the press waits for the scroll's event to
+    // pass, as openList does.
+    async function pressChevron(input, what) {
         var api = input && input.boxCombo;
         if (!api) throw new Error(what + " is no editable ComboBox");
         var chevron = reachable(api.box.querySelector(".ui-combo-chevron"), what + "'s chevron");
+        await frames();
         var r = chevron.getBoundingClientRect();
         chevron.dispatchEvent(new MouseEvent("mousedown", {
             bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2
         }));
+    }
+
+    // The chevron's press opens the list (pressChevron). A click on the
+    // item at a place picks it, and then the box is left. Returns the
+    // item's words.
+    async function editComboPick(input, at, what) {
+        await pressChevron(input, what);
         var popup = await waitFor(function () { return document.querySelector(".ui-combo-popup"); }, 2000, what + "'s list");
         var list = popup.querySelector(".ui-combo-list");
         var item = popup.querySelector('.ui-combo-item[data-index="' + at + '"]');
@@ -470,6 +503,6 @@
         sleep: sleep, deadline: deadline, step: step, waitFor: waitFor, reachable: reachable, click: click,
         leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, press: press, drag: drag, mouse: mouse, mouseDrag: mouseDrag,
         dragHold: dragHold, dragEvent: dragEvent, focusPage: focusPage, comboPick: comboPick,
-        editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, fresh: fresh, listen: listen, tap: tap, asks: asks, result: result
+        openList: openList, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, fresh: fresh, listen: listen, tap: tap, asks: asks, result: result
     };
 })(window);

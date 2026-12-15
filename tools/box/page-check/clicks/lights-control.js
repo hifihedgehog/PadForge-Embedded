@@ -289,7 +289,7 @@
         if (B.comboShows(picker) !== start[1]) throw new Error("the closed box shows " + B.comboShows(picker) + " at " + start[0]);
 
         // The open list.
-        B.click(cbox, "the Lighting Hold picker");
+        await B.openList(cbox, "the Lighting Hold picker");
         var popup = await B.waitFor(function () { return document.querySelector(".ui-combo-popup"); }, 2000, "the picker's list");
         var items = Array.prototype.filter.call(popup.querySelectorAll(".ui-combo-item"), function (x) { return shown(x); });
         var seen = items.map(function (x) { return x.textContent; });

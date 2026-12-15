@@ -1099,11 +1099,7 @@
             return own.apply(this, arguments);
         };
         try {
-            var chevron = B.reachable(input.boxCombo.box.querySelector(".ui-combo-chevron"), nameWhat + "'s chevron");
-            var r = chevron.getBoundingClientRect();
-            chevron.dispatchEvent(new MouseEvent("mousedown", {
-                bubbles: true, cancelable: true, button: 0, buttons: 1, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2
-            }));
+            await B.pressChevron(input, nameWhat);
             await B.waitFor(function () { return document.querySelector(".ui-combo-popup"); }, 2000, nameWhat + "'s list");
             await B.press(input, "Escape", nameWhat);
             await B.waitFor(function () { return !document.querySelector(".ui-combo-popup"); }, 2000, nameWhat + "'s list to close");
