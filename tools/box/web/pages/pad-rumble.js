@@ -1354,9 +1354,434 @@
         return group;
     }
 
+    // The Wheel group (PadPage.xaml 8122-8528)
+
+    // What the Wheel card binds on the entry (8133-8189).
+    var WHEEL = ["WheelRotationRangeEnabled", "WheelRotationRange", "WheelRangeMinimum", "WheelRangeMaximum", "WheelRpmLeds"];
+    // What the Centering card binds (8197-8489). Its chart's lines are the
+    // box's samples of CenteringPreview (model/CenteringChart.cs).
+    var CENTERING = ["CenteringMode", "CenteringModeSpringLabel", "CenteringVehicleAvailable", "CenteringStrengthShown",
+        "WheelAutoCenter", "CenteringIsVehicle", "CenteringVehicleOptions", "CenteringVehicle", "CenteringSpeedSource",
+        "CenteringSpeedText", "CenteringSpeedIsLive", "CenteringSpeedUnit", "CenteringWeight", "CenteringWheelRangeShown",
+        "CenteringWheelRange", "CenteringStatusText", "CenteringHasStatus", "CenteringSpeedLegend",
+        "CenteringReferenceLegend", "CenteringLiveShown", "CenteringAngleText", "CenteringTorqueText", "CenteringLiveAngle",
+        "CenteringLiveTorque", "CenteringChartLines", "CenteringChartName", "CenteringOnCenterFeelText",
+        "CenteringStiffnessText", "CenteringLinearityText", "CenteringPeakText", "CenteringPeakOfText",
+        "CenteringPeakOverLimit", "CenteringMoreHint", "CenteringOnCenter", "CenteringAssist", "CenteringDamping",
+        "CenteringFrictionShown", "CenteringFrictionNm", "CenteringGrip", "CenteringFixedSpeedShown",
+        "CenteringFixedSpeedMost", "CenteringWheelTorqueNm"];
+
+    // A string member's text, or none.
+    function words(v) { return typeof v === "string" ? v : ""; }
+
+    // The two cards' marks (8136-8142, 8200-8206): a path on a 24 square
+    // drawn 26 across (Viewbox), stroked ember 1.8 with round caps, 1 in
+    // and 13 before the title. The Centering card's joins are round too.
+    var WHEEL_MARK = "M2,12 A10,10 0 1 1 22,12 A10,10 0 1 1 2,12 Z M9.4,12 A2.6,2.6 0 1 1 14.6,12 A2.6,2.6 0 1 1 9.4,12 Z " +
+        "M9.4,12 L2.2,12 M14.6,12 L21.8,12 M12,14.6 L12,21.8";
+    var CENTERING_MARK = "M12,3 L12,21 M2,12 L8.5,12 M6,9.5 L8.5,12 L6,14.5 M22,12 L15.5,12 M18,9.5 L15.5,12 L18,14.5";
+
+    function strokeMark(d, roundJoins) {
+        var s = svg("svg", { width: 26, height: 26, viewBox: "0 0 24 24", "class": "stroke-mark" + (roundJoins ? " round-joins" : ""),
+            "aria-hidden": "true", focusable: "false" });
+        svg("path", { d: d }, s);
+        return s;
+    }
+
+    // A Slider whose ends the markup binds (8170, 8472): the member's
+    // values set them, and each change of one sets it again. A value past
+    // a new end shows at the end and is not written.
+    function boundEnds(src, slider, obj, least, most) {
+        function sync() {
+            if (least) slider.min = String(numberOr(obj[least], 0));
+            if (most) slider.max = String(numberOr(obj[most], 100));
+            if (UI && UI.refresh) UI.refresh(slider);
+        }
+        sync();
+        src.watch(obj, [least, most].filter(Boolean), sync);
+    }
+
+    // The Wheel card (8133-8189): Set Rotation Range, the range under it,
+    // which rests while the switch is off, and RPM Shift LEDs.
+    function wheelCard(src, pad) {
+        var card = cardBorder();
+        card.classList.add("wheel-card");
+        card.appendChild(cardHead(src, pad, {
+            mark: strokeMark(WHEEL_MARK, false), title: RW.Pad_Wheel, tip: RW.Pad_Wheel_Subtitle,
+            command: "ResetWheelAllCommand", resetTip: RW.Pad_ResetWheel
+        }));
+        card.appendChild(switchRow(src, pad, { label: RW.Pad_Wheel_SetRotationRange, prop: "WheelRotationRangeEnabled",
+            switchTip: RW.Pad_Wheel_SetRotationRangeTooltip, setting: "WheelRotationRangeEnabled" }));
+        var range = sliderRow(src, pad, { label: RW.Pad_Wheel_RotationRange, prop: "WheelRotationRange", sub: true,
+            min: numberOr(pad.WheelRangeMinimum, 0), max: numberOr(pad.WheelRangeMaximum, 100), int: true, unit: "\u00b0",
+            reset: "ResetWheelRotationRangeCommand", resetTip: RW.Pad_ResetRotationRange });
+        boundEnds(src, range.querySelector(".ui-slider"), pad, "WheelRangeMinimum", "WheelRangeMaximum");
+        function sync() { range.setEnabled(pad.WheelRotationRangeEnabled === true); }
+        sync();
+        src.watch(pad, "WheelRotationRangeEnabled", sync);
+        card.appendChild(range);
+        card.appendChild(switchRow(src, pad, { label: RW.Pad_Wheel_RpmLeds, prop: "WheelRpmLeds",
+            reset: "ResetWheelRpmLedsCommand", resetTip: RW.Pad_ResetRpmLeds }));
+        return card;
+    }
+
+    // SteeringTorqueChart (Controls/SteeringCharts.cs 120-301) on the
+    // charts' base (12-111): the torque at the rim against the wheel's
+    // angle. The plot is the chart less 30 at the left for the torque's
+    // numbers and 18 under it for the angle's, in the plot's fill with its
+    // edge. The grid marks the angle's steps and the torque's, the axes
+    // cross at zero, and the numbers are 12 in the tertiary color. With a
+    // preview, inside the plot: the wheel's limit dashed where it is near
+    // enough to draw, the same car at 25 mph as a line, the car at the speed
+    // in use as an ember band the friction tall, and the live mark where the
+    // wheel stands, then the limit's label. Left stays left whatever the
+    // reading order (37-39). The curves are the box's samples
+    // (model/CenteringChart.cs), angle i at -span + span * i / samples.
+    var CHART_HEIGHT = 132, FOOT_ROOM = 18, SIDE_ROOM = 30, WIDEST_SPAN = 90;
+    var chartClips = 0;
+
+    // NiceStep (80-87).
+    function niceStep(most) {
+        if (!(most > 0)) return 1;
+        var power = Math.pow(10, Math.floor(Math.log10(most / 2)));
+        var times = [1, 2, 5, 10];
+        for (var i = 0; i < times.length; i++) if (most / (times[i] * power) <= 4) return times[i] * power;
+        return 10 * power;
+    }
+
+    // AngleStep (308-314).
+    function angleStep(span) {
+        var third = span / 3, steps = [30, 20, 15, 10, 5, 2, 1];
+        for (var i = 0; i < steps.length; i++) if (steps[i] <= third + 0.01) return steps[i];
+        return 1;
+    }
+
+    // Reach (168-175): a tenth past the band's top, or past the wheel's
+    // limit where it is no more than twice the top.
+    function chartReach(lines) {
+        var top = Math.min(lines.PeakTorque + lines.Friction, lines.WheelTorque);
+        var limitShown = lines.WheelTorque <= 2 * top;
+        var reach = (limitShown ? Math.max(top, lines.WheelTorque) : top) * 1.1;
+        return { reach: reach > 0.01 ? reach : 1, limitShown: limitShown };
+    }
+
+    // Number (91-92): with a real minus sign.
+    function chartNumber(v, digits) { return (v < 0 ? "\u2212" : "") + fixedF(Math.abs(v), digits); }
+
+    // Crisp (75): a one pixel line on a whole pixel, Math.Round's even
+    // rounding.
+    function crisp(v) { return roundEven(v) + 0.5; }
+
+    function steeringChart(src, pad) {
+        var root = svg("svg", { "class": "steering-chart", height: CHART_HEIGHT, role: "img", dir: "ltr" });
+        var clipId = "steering-clip-" + (++chartClips);
+        var width = 0;
+        function path(points) {
+            return points.map(function (p, i) { return (i ? "L" : "M") + p[0].toFixed(2) + "," + p[1].toFixed(2); }).join(" ");
+        }
+        function text(words, x, y, cls) {
+            var t = svg("text", { x: x, y: y, "class": "sc-label" + (cls ? " " + cls : "") }, root);
+            t.textContent = words;
+            return t;
+        }
+        function draw() {
+            root.textContent = "";
+            root.setAttribute("aria-label", words(pad.CenteringChartName));
+            var w = width, hgt = CHART_HEIGHT;
+            if (w <= SIDE_ROOM + 2 || hgt <= FOOT_ROOM + 2) return;
+            // The plot (61-62).
+            var left = SIDE_ROOM, top = 0, pw = Math.max(1, w - SIDE_ROOM - 1), ph = Math.max(1, hgt - FOOT_ROOM);
+            var right = left + pw, bottom = top + ph;
+            svg("rect", { x: crisp(left) - 0.5, y: 0.5, width: pw, height: ph - 1, "class": "sc-field" }, root);
+            var lines = pad.CenteringChartLines && typeof pad.CenteringChartLines === "object" ? pad.CenteringChartLines : null;
+            var span = lines ? lines.SpanDegrees : WIDEST_SPAN;
+            var at = lines ? chartReach(lines) : { reach: 1, limitShown: false }, reach = at.reach;
+            function X(degrees) { return left + (degrees + span) / (2 * span) * pw; }
+            function Y(torque) { return top + (0.5 - torque / (2 * reach)) * ph; }
+            // The grid (196-219).
+            var step = angleStep(span), d, s, t;
+            for (d = step; d < span - 0.01; d += step)
+                [-1, 1].forEach(function (side) {
+                    var x = crisp(X(side * d));
+                    svg("line", { x1: x, y1: top, x2: x, y2: bottom, "class": "sc-grid" }, root);
+                });
+            var tStep = niceStep(reach), digits = tStep < 1 ? (tStep < 0.1 ? 2 : 1) : 0;
+            for (t = tStep; t < reach; t += tStep)
+                [-1, 1].forEach(function (side) {
+                    var y = crisp(Y(side * t));
+                    svg("line", { x1: left, y1: y, x2: right, y2: y, "class": "sc-grid" }, root);
+                });
+            svg("line", { x1: crisp(X(0)), y1: top, x2: crisp(X(0)), y2: bottom, "class": "sc-axis" }, root);
+            svg("line", { x1: left, y1: crisp(Y(0)), x2: right, y2: crisp(Y(0)), "class": "sc-axis" }, root);
+            // The numbers up the side, centered on their line, and along the
+            // foot, centered on theirs and held inside the plot (222-234).
+            for (t = -Math.floor(reach / tStep) * tStep; t <= reach; t += tStep) {
+                if (Math.abs(t) < tStep / 2) t = 0;
+                text(chartNumber(t, digits), SIDE_ROOM - 8, Y(t), "side");
+            }
+            for (s = -Math.floor(span / step) * step; s <= span + 0.01; s += step) {
+                if (Math.abs(s) < step / 2) s = 0;
+                var foot = text(chartNumber(s, 0) + "\u00b0", 0, bottom + 2, "foot");
+                var fw = foot.getComputedTextLength();
+                foot.setAttribute("x", clamp(X(s) - fw / 2, left, right - fw));
+            }
+            if (!lines) return;
+            // Inside the plot (238-299).
+            var defs = svg("defs", null, root);
+            svg("rect", { x: left, y: top, width: pw, height: ph }, svg("clipPath", { id: clipId }, defs));
+            var inside = svg("g", { "clip-path": "url(#" + clipId + ")" }, root);
+            function held(torque) { return clamp(torque, -lines.WheelTorque, lines.WheelTorque); }
+            if (at.limitShown)
+                [-1, 1].forEach(function (side) {
+                    var y = crisp(Y(side * lines.WheelTorque));
+                    svg("line", { x1: left, y1: y, x2: right, y2: y, "class": "sc-limit" }, inside);
+                });
+            var ref = list(lines.Reference), curve = list(lines.Curve), n = Math.min(ref.length, curve.length);
+            var samples = (n - 1) / 2, upper = [], lower = [], line = [];
+            for (var i = 0; i < n; i++) {
+                var deg = -span + span * i / samples;
+                line.push([X(deg), Y(held(numberOr(ref[i], 0)))]);
+                upper.push([X(deg), Y(held(numberOr(curve[i], 0) + lines.Friction))]);
+                lower.push([X(deg), Y(held(numberOr(curve[i], 0) - lines.Friction))]);
+            }
+            if (n > 1) {
+                svg("path", { d: path(line), "class": "sc-reference" }, inside);
+                svg("path", { d: path(upper.concat(lower.reverse())) + " Z", "class": "sc-band" }, inside);
+            }
+            if (pad.CenteringLiveShown === true) {
+                var cx = X(clamp(numberOr(pad.CenteringLiveAngle, 0), -span, span));
+                var cy = Y(clamp(numberOr(pad.CenteringLiveTorque, 0), -reach, reach));
+                svg("circle", { cx: cx, cy: cy, r: 8, "class": "sc-live-glow" }, inside);
+                svg("circle", { cx: cx, cy: cy, r: 5, "class": "sc-live" }, inside);
+            }
+            if (at.limitShown && RW.Pad_Centering_WheelLimit_Format)
+                text(format(RW.Pad_Centering_WheelLimit_Format, fixedF(lines.WheelTorque, 1)), left + 8, Y(lines.WheelTorque) + 2, "foot");
+        }
+        var sizer = new ResizeObserver(function (entries) {
+            width = entries[0].contentRect.width;
+            src.frame(draw);
+        });
+        sizer.observe(root);
+        src.offs.push(function () { sizer.disconnect(); });
+        src.watch(pad, ["CenteringChartLines", "CenteringChartName", "CenteringLiveShown", "CenteringLiveAngle", "CenteringLiveTorque"],
+            function () { src.frame(draw); });
+        return root;
+    }
+
+    // A legend pill (ControllerIcons.xaml 771-786) with its mark (8322-8333).
+    function legendPill(src, pad, prop, cls, mark) {
+        var pill = h("span", "legend-pill" + (cls ? " " + cls : ""));
+        el("span", mark, null, pill);
+        var t = el("span", "legend-pill-words", null, pill);
+        function sync() { t.textContent = words(pad[prop]); }
+        sync();
+        src.watch(pad, prop, sync);
+        return pill;
+    }
+
+    // A reading in the well's line (8337-8344): its name, then the figure
+    // in its own color, then its unit.
+    function liveReading(src, pad, name, prop, cls, after) {
+        var line = h("span", "centering-reading");
+        line.appendChild(document.createTextNode(name + " "));
+        var figure = el("span", cls, null, line);
+        line.appendChild(document.createTextNode(after));
+        function sync() { figure.textContent = words(pad[prop]); }
+        sync();
+        src.watch(pad, prop, sync);
+        return line;
+    }
+
+    // A measure under the chart (8357-8405): its name 12 in the tertiary
+    // color, then its figure SemiBold with its unit 12 in the tertiary
+    // color, each cut short with an ellipsis.
+    function measure(src, pad, name, tip, prop, unitWords, unitProp) {
+        var cell = h("div", "centering-measure");
+        if (tip) cell.title = tip;
+        el("div", "centering-measure-name", name, cell);
+        var value = el("div", "centering-measure-value", null, cell);
+        var figure = el("span", "centering-measure-figure", null, value);
+        value.appendChild(document.createTextNode(" "));
+        var u = el("span", "centering-measure-unit", unitWords || "", value);
+        function sync() {
+            figure.textContent = words(pad[prop]);
+            if (unitProp) u.textContent = words(pad[unitProp]);
+        }
+        sync();
+        src.watch(pad, unitProp ? [prop, unitProp] : prop, sync);
+        return cell;
+    }
+
+    // The well (8317-8408): the chart's name, its legends and, while the
+    // wheel runs in Vehicle mode, its angle and torque, then the chart and
+    // the four measures read off the curve.
+    function centeringWell(src, pad) {
+        var well = h("div", "live-well centering-well");
+        var line = el("div", "flex-line-panel centering-line", null, well);
+        el("span", "centering-chart-title", RW.Pad_Centering_Chart, line);
+        line.appendChild(legendPill(src, pad, "CenteringSpeedLegend", "ember", "legend-dot"));
+        line.appendChild(legendPill(src, pad, "CenteringReferenceLegend", null, "legend-dash"));
+        var live = el("span", "centering-live", null, line);
+        live.appendChild(liveReading(src, pad, RW.Pad_Centering_Angle, "CenteringAngleText", "cold-figure", "\u00b0"));
+        live.appendChild(liveReading(src, pad, RW.Pad_Centering_Torque, "CenteringTorqueText", "hot-figure", " N\u00b7m"));
+        showWhile(src, pad, "CenteringLiveShown", live);
+        well.appendChild(steeringChart(src, pad));
+        var grid = el("div", "centering-measures", null, well);
+        grid.appendChild(measure(src, pad, RW.Pad_Centering_OnCenterFeel, RW.Pad_Centering_OnCenterFeel_Tooltip,
+            "CenteringOnCenterFeelText", "N\u00b7m/g"));
+        grid.appendChild(measure(src, pad, RW.Pad_Centering_TorqueStiffness, RW.Pad_Centering_TorqueStiffness_Tooltip,
+            "CenteringStiffnessText", "N\u00b7m/deg"));
+        grid.appendChild(measure(src, pad, RW.Pad_Centering_Linearity, RW.Pad_Centering_Linearity_Tooltip,
+            "CenteringLinearityText", "%"));
+        // Peak Torque, gold with the over-limit tooltip while the car asks
+        // more than the wheel has (8378-8405).
+        var peak = measure(src, pad, RW.Pad_Centering_PeakTorque, null, "CenteringPeakText", null, "CenteringPeakOfText");
+        function over() {
+            var on = pad.CenteringPeakOverLimit === true;
+            peak.classList.toggle("over", on);
+            peak.title = on ? RW.Pad_Centering_PeakOver : RW.Pad_Centering_PeakTorque_Tooltip;
+        }
+        over();
+        src.watch(pad, "CenteringPeakOverLimit", over);
+        grid.appendChild(peak);
+        return well;
+    }
+
+    // The Centering card (8197-8526): Mode, Spring's strength or Vehicle's
+    // rows, the status line and the well, and More. The Release Test at
+    // the card's foot (8491-8523) opens a window of its own, which the page
+    // does not draw yet, so More is the card's foot.
+    function centeringCard(src, pad) {
+        var card = cardBorder();
+        card.classList.add("centering-card");
+        card.appendChild(cardHead(src, pad, {
+            mark: strokeMark(CENTERING_MARK, true), title: RW.Pad_Centering, tip: RW.Pad_Centering_Subtitle,
+            command: "ResetCenteringAllCommand", resetTip: RW.Pad_ResetCentering
+        }));
+
+        // Mode, for a wheel that can run Vehicle (8218-8229). Its first
+        // choice reads Off on a wheel with no spring.
+        var mode = combo(src, pad, "CenteringMode", [{ text: words(pad.CenteringModeSpringLabel), value: 0 },
+            { text: RW.Pad_Centering_Mode_Vehicle, value: 1 }], { minWidth: 220, label: RW.Pad_Centering_Mode,
+            tip: RW.Pad_Centering_Mode_Tooltip, byIndex: true });
+        src.watch(pad, "CenteringModeSpringLabel", function (v) {
+            mode.options[0].textContent = words(v);
+            if (UI && UI.refresh) UI.refresh(mode);
+        });
+        card.appendChild(showWhile(src, pad, "CenteringVehicleAvailable", settingRow({ minHeight: 44 }).add(
+            label(RW.Pad_Centering_Mode, RW.Pad_Centering_Mode_Tooltip), mode,
+            settingReset(src, pad, "ResetSettingCommand", RW.Pad_Centering_Mode, "CenteringMode"))));
+
+        // Spring: the wheel's own spring at one strength (8231-8240).
+        card.appendChild(showWhile(src, pad, "CenteringStrengthShown", sliderRow(src, pad, { label: RW.Pad_Wheel_Autocenter,
+            prop: "WheelAutoCenter", tick: 1, int: true, unit: "%", reset: "ResetWheelAutoCenterCommand",
+            resetTip: RW.Pad_ResetAutocenter })));
+
+        // Vehicle (8242-8488).
+        var vehicle = showWhile(src, pad, "CenteringIsVehicle", h("div", "stack-panel"));
+        var cars = combo(src, pad, "CenteringVehicle", list(pad.CenteringVehicleOptions).map(function (o) {
+            return { text: words(o && o.Display), value: o && o.Value };
+        }), { minWidth: 220, label: RW.Pad_Centering_Vehicle, tip: RW.Pad_Centering_Vehicle_Tooltip });
+        vehicle.appendChild(settingRow({ minHeight: 44 }).add(label(RW.Pad_Centering_Vehicle, RW.Pad_Centering_Vehicle_Tooltip),
+            cars, settingReset(src, pad, "ResetSettingCommand", RW.Pad_Centering_Vehicle, "CenteringVehicle")));
+
+        // Speed: where it comes from, then the speed the car is taken to
+        // drive at now, lit while a game sends it (8255-8282).
+        var speedFrom = combo(src, pad, "CenteringSpeedSource", indexItems(["Pad_Centering_FromGame", "Pad_Centering_Speed_Fixed"]),
+            { minWidth: 220, label: RW.Pad_Centering_Speed, tip: RW.Pad_Centering_Speed_Tooltip, byIndex: true });
+        var speed = h("span", "centering-speed");
+        var speedText = el("span", "centering-speed-text", null, speed);
+        var speedUnit = el("span", "centering-speed-unit", null, speed);
+        function syncSpeed() {
+            speedText.textContent = words(pad.CenteringSpeedText);
+            speedText.classList.toggle("live", pad.CenteringSpeedIsLive === true);
+            speedUnit.textContent = words(pad.CenteringSpeedUnit);
+        }
+        syncSpeed();
+        src.watch(pad, ["CenteringSpeedText", "CenteringSpeedIsLive", "CenteringSpeedUnit"], syncSpeed);
+        vehicle.appendChild(settingRow({ minHeight: 44 }).add(label(RW.Pad_Centering_Speed, RW.Pad_Centering_Speed_Tooltip),
+            speedFrom, speed, settingReset(src, pad, "ResetSettingCommand", RW.Pad_Centering_Speed, "CenteringSpeedSource")));
+
+        vehicle.appendChild(sliderRow(src, pad, { label: RW.Pad_Centering_Weight, tip: RW.Pad_Centering_Weight_Tooltip,
+            sliderTip: RW.Pad_Centering_Weight_Tooltip, prop: "CenteringWeight", min: 0, max: 200, tick: 1, int: true, unit: "%",
+            setting: "CenteringWeight" }));
+        // Wheel Range, where PadForge does not set the range (8295-8307).
+        vehicle.appendChild(showWhile(src, pad, "CenteringWheelRangeShown", sliderRow(src, pad, {
+            label: RW.Pad_Centering_WheelRange, tip: RW.Pad_Centering_WheelRange_Tooltip,
+            sliderTip: RW.Pad_Centering_WheelRange_Tooltip, prop: "CenteringWheelRange", min: 40, max: 2520, tick: 10, int: true,
+            unit: "\u00b0", setting: "CenteringWheelRange" })));
+
+        // What holds the force back, while something does (8309-8313).
+        var status = el("div", "centering-status", null, vehicle);
+        status.setAttribute("aria-live", "polite");
+        function syncStatus() {
+            status.textContent = words(pad.CenteringStatusText);
+            show(status, pad.CenteringHasStatus === true);
+        }
+        syncStatus();
+        src.watch(pad, ["CenteringStatusText", "CenteringHasStatus"], syncStatus);
+
+        vehicle.appendChild(centeringWell(src, pad));
+
+        // More (8410-8489).
+        var more = moreRow("Pad.Rumble.Centering.More", RW.Common_More, words(pad.CenteringMoreHint));
+        src.watch(pad, "CenteringMoreHint", function (v) {
+            more.setAttribute("data-hint", words(v));
+            if (UI && UI.refresh) UI.refresh(more);
+        });
+        var body = more.body;
+        body.appendChild(sliderRow(src, pad, { label: RW.Pad_Centering_OnCenterFeel, tip: RW.Pad_Centering_OnCenter_Tooltip,
+            sliderTip: RW.Pad_Centering_OnCenter_Tooltip, prop: "CenteringOnCenter", min: 0, max: 200, tick: 1, int: true,
+            unit: "%", setting: "CenteringOnCenter" }));
+        body.appendChild(sliderRow(src, pad, { label: RW.Pad_Centering_Assist, tip: RW.Pad_Centering_Assist_Tooltip,
+            sliderTip: RW.Pad_Centering_Assist_Tooltip, prop: "CenteringAssist", min: 0, max: 200, tick: 1, int: true,
+            unit: "%", setting: "CenteringAssist" }));
+        body.appendChild(sliderRow(src, pad, { label: RW.Pad_Centering_Damping, tip: RW.Pad_Centering_Damping_Tooltip,
+            sliderTip: RW.Pad_Centering_Damping_Tooltip, prop: "CenteringDamping", min: 0, max: 200, tick: 1, int: true,
+            unit: "%", setting: "CenteringDamping" }));
+        body.appendChild(showWhile(src, pad, "CenteringFrictionShown", sliderRow(src, pad, { label: RW.Pad_Centering_Friction,
+            tip: RW.Pad_Centering_Friction_Tooltip, sliderTip: RW.Pad_Centering_Friction_Tooltip, prop: "CenteringFrictionNm",
+            min: 0, max: 1.5, tick: 0.05, format: function (v) { return fixedF(v, 2); }, unit: "N\u00b7m",
+            setting: "CenteringFriction" })));
+        body.appendChild(comboRow(src, pad, { label: RW.Pad_Centering_Grip, tip: RW.Pad_Centering_Grip_Tooltip,
+            comboTip: RW.Pad_Centering_Grip_Tooltip, prop: "CenteringGrip", byIndex: true, setting: "CenteringGrip",
+            items: indexItems(["Pad_Centering_FromGame", "Pad_Centering_Grip_Dry", "Pad_Centering_Grip_Wet",
+                "Pad_Centering_Grip_Snow", "Pad_Centering_Grip_Ice"]) }));
+        // Fixed Speed, in the unit the speed is shown in, up to that unit's
+        // most (8469-8478).
+        var fixed = sliderRow(src, pad, { label: RW.Pad_Centering_FixedSpeed, tip: RW.Pad_Centering_FixedSpeed_Tooltip,
+            sliderTip: RW.Pad_Centering_FixedSpeed_Tooltip, prop: "CenteringFixedSpeedShown", min: 0,
+            max: numberOr(pad.CenteringFixedSpeedMost, 100), tick: 1, int: true, unit: words(pad.CenteringSpeedUnit),
+            setting: "CenteringFixedSpeed" });
+        boundEnds(src, fixed.querySelector(".ui-slider"), pad, null, "CenteringFixedSpeedMost");
+        var fixedUnit = fixed.querySelector(".dz-percent");
+        src.watch(pad, "CenteringSpeedUnit", function (v) { fixedUnit.textContent = words(v); });
+        body.appendChild(fixed);
+        // Wheel Torque, typed (8479-8487).
+        body.appendChild(settingRow({ minHeight: 44 }).add(label(RW.Pad_Centering_WheelTorque, RW.Pad_Centering_WheelTorque_Tooltip),
+            valueEdit(src, pad, "CenteringWheelTorqueNm", { format: function (v) { return fixedF(v, 1); },
+                label: RW.Pad_Centering_WheelTorque, tip: RW.Pad_Centering_WheelTorque_Tooltip, cls: "edit-lead" }),
+            unit("N\u00b7m"), settingReset(src, pad, "ResetSettingCommand", RW.Pad_Centering_WheelTorque, "CenteringWheelTorque")));
+        vehicle.appendChild(more);
+        card.appendChild(vehicle);
+        return card;
+    }
+
+    // The group (8128-8528), shown for a wheel that can center
+    // (PadPage.xaml.cs 1361): the Wheel card for a Logitech, a Fanatec or
+    // a Thrustmaster wheel (1365-1366), and the Centering card.
+    function wheelGroup(src, pad, fact) {
+        var native = fact("hasWheel");
+        if (!(native || fact("hasGenericWheel")) || !sentAll(pad, CENTERING)) return null;
+        var group = bareGroup(RW.Pad_Wheel, "TabWheel");
+        var col = el("div", "stack-panel", null, group);
+        if (native && sentAll(pad, WHEEL)) col.appendChild(wheelCard(src, pad));
+        col.appendChild(centeringCard(src, pad));
+        return group;
+    }
+
     // Groups not yet written: each draws nothing.
     function adaptiveGroup() { return null; }
-    function wheelGroup() { return null; }
     function bassGroup() { return null; }
 
     // The section (PadPage.xaml 6602-8714)
