@@ -56,7 +56,11 @@
    The kernel holds the process that sends an effect until this one
    answers, so the run waits on the device between its 20 ms steps and
    answers each request as it comes. The closing line counts the requests
-   by effect and gives the last and the largest constant force level.
+   by effect and gives the last and the largest constant force level, and
+   the last spring's coefficients on its first axis, which SDL copies from
+   its own (SDL_syshaptic.c 843-844) and PadForge sets both to the Auto
+   Centering Strength's share of 32767 (ForceFeedbackState.cs 957-958 and
+   1082-1083 at bb59658c8).
 
    Usage: uinput-wheel SECONDS [sweep | hold N] [generic] [nospring]
    [noconstant] [periodic]   (needs write access to /dev/uinput; build
@@ -99,6 +103,7 @@ static void abs_axis(int code, int min, int max, int value)
 static unsigned uploads, erases, plays;
 static unsigned constants, springs, dampers, frictions;
 static int last_level, largest_level;
+static int spring_right, spring_left;
 
 /* Answers the kernel's force feedback requests waiting on the device, and
    counts the rest: an effect played or stopped, the gain and the autocenter
@@ -119,7 +124,11 @@ static void serve(void)
                 constants++;
                 last_level = up.effect.u.constant.level;
                 if (abs(last_level) > abs(largest_level)) largest_level = last_level;
-            } else if (up.effect.type == FF_SPRING) springs++;
+            } else if (up.effect.type == FF_SPRING) {
+                springs++;
+                spring_right = up.effect.u.condition[0].right_coeff;
+                spring_left = up.effect.u.condition[0].left_coeff;
+            }
             else if (up.effect.type == FF_DAMPER) dampers++;
             else if (up.effect.type == FF_FRICTION) frictions++;
         } else if (e.type == EV_UINPUT && e.code == UI_FF_ERASE) {
@@ -238,7 +247,9 @@ int main(int argc, char **argv)
     ioctl(fd, UI_DEV_DESTROY);
     close(fd);
     printf("down: %u uploads (%u constant, %u spring, %u damper, %u friction), %u erases, "
-           "%u other force feedback events; constant level last %d, largest %d\n",
-           uploads, constants, springs, dampers, frictions, erases, plays, last_level, largest_level);
+           "%u other force feedback events; constant level last %d, largest %d; "
+           "spring coefficients last %d right, %d left\n",
+           uploads, constants, springs, dampers, frictions, erases, plays, last_level, largest_level,
+           spring_right, spring_left);
     return 0;
 }
