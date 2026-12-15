@@ -75,7 +75,7 @@
         stopAllTip: "Stop every macro sound on this pad" // 4340
     };
     var PATHS = ["Automatic", "StereoHeadset", "MonoHeadset", "HeadsetAndSpeaker", "SpeakerOnly", "FollowHeadphoneJack"];
-    var GONE = "padforge-gone";
+    var GONE = "padforge-gone", OPEN_GONE = "padforge-gone-open";
 
     function list(v) { return Array.isArray(v) ? v : []; }
     function rec(line, check) { out.records.push({ line: line, check: check }); }
@@ -171,10 +171,17 @@
         padId = pad.$id;
         cfgId = pad.DeviceConfig.$id;
         out.notes.push("made slot " + pi + ", whose device has the Audio group");
-        // PadForge makes the list only when the group comes on the page or
-        // its picker opens, so a new controller's list is empty.
-        if (list(pad.MirrorSourceOptions).length !== 0)
-            throw new Error("the new controller's Mirror Source list holds " + list(pad.MirrorSourceOptions).length + " items before the section opens");
+        // Each slot keeps one PadViewModel for the program's life
+        // (MainViewModel.cs 142-145), which reads the Mirror Source list
+        // itself when a device is picked while Lights & Sound is its
+        // section (PadViewModel.cs 1916), so the list may hold items before
+        // the page opens the section. A saved source no item has, set
+        // first, shows the section's refresh: the list comes to hold it as
+        // (Unavailable Device) (7156-7158).
+        M.set(pad, "SelectedMirrorSourceId", OPEN_GONE);
+        await holds(cfgId, ["AudioMirrorSourceId"], [OPEN_GONE], "a saved source the list does not hold");
+        if (sourcesText().indexOf(OPEN_GONE) >= 0) throw new Error("the list holds the source before the section opens: " + sourcesText());
+        out.notes.push("Mirror Source items before the section opens: " + list(pad.MirrorSourceOptions).length);
 
         // -- The section opens: the group, its head and the list --
         heard = B.asks(["RefreshAudioGroup", "RefreshMirrorSources", "SoundTestCommand", "SoundStopAllCommand"]);
@@ -211,8 +218,13 @@
         var noRoute = c.querySelector(":scope > .card-description");
         if (!noRoute || shown(noRoute)) throw new Error("the no-route line " + (noRoute ? "shows" : "is missing") + " for a device with a speaker");
         await B.waitFor(function () { return asked("RefreshAudioGroup") >= 1; }, 5000, "the section's RefreshAudioGroup");
-        await sourcesAre("=" + W.systemDefault, "the list after the section opens");
-        out.notes.push("the section's opening asked RefreshAudioGroup " + asked("RefreshAudioGroup") + " times, and the list holds System Default");
+        await sourcesAre("=" + W.systemDefault + "|" + OPEN_GONE + "=" + W.unavailable, "the list after the section opens");
+        out.notes.push("the section's opening asked RefreshAudioGroup " + asked("RefreshAudioGroup") + " times, and the list came to "
+            + "hold System Default and the saved source as (Unavailable Device)");
+        // Back to System Default for the card's own checks. The stale item
+        // stays until the list is made again.
+        M.set(P(), "SelectedMirrorSourceId", "");
+        await holds(cfgId, ["AudioMirrorSourceId"], [""], "System Default again");
 
         // -- Master Volume --
         B.step("Master Volume");
@@ -274,15 +286,28 @@
         M.set(P(), "SelectedMirrorSourceId", GONE);
         await holds(cfgId, ["AudioMirrorSourceId"], [GONE], "a saved source the box does not have");
         await holds(padId, ["SelectedMirrorSourceId"], [GONE], "the picker's Id");
-        if (B.comboShows(picker) === W.systemDefault) throw new Error("Mirror Source still shows System Default for an Id it does not list");
+        if (B.comboShows(picker) === W.systemDefault || sourcesText().indexOf(GONE + "=") >= 0)
+            throw new Error("Mirror Source shows " + B.comboShows(picker) + " with the list " + sourcesText() + " for an Id it does not list");
         var asksBefore = asked("RefreshMirrorSources");
         B.click(picker.boxCombo.box, "Mirror Source's picker");
         await B.waitFor(function () { return asked("RefreshMirrorSources") === asksBefore + 1; }, 3000, "the picker's RefreshMirrorSources");
         await sourcesAre("=" + W.systemDefault + "|" + GONE + "=" + W.unavailable, "the list with the gone source");
-        await B.waitFor(function () { return popupItems().length === 2; }, 4000, "the open list's two items");
-        var items = popupItems();
-        if (items[1].textContent !== W.unavailable || !items[1].classList.contains("selected"))
-            throw new Error("the open list's second item reads " + items[1].textContent + (items[1].classList.contains("selected") ? "" : ", not picked"));
+        // The list held two items before the box made it again, the second
+        // the other gone source, which reads the same words. The page
+        // draws the new list with its second item picked once it has the
+        // box's change, since the picked Id is that item's.
+        var items;
+        try {
+            items = await B.waitFor(function () {
+                var it = popupItems();
+                return it.length === 2 && it[1].classList.contains("selected") && it;
+            }, 4000, "the open list's second item picked");
+        } catch (e) {
+            var now = popupItems();
+            throw new Error(String(e && e.message || e) + ": the open list holds " + now.length + " items, picked at "
+                + now.map(function (it) { return it.classList.contains("selected"); }).indexOf(true));
+        }
+        if (items[1].textContent !== W.unavailable) throw new Error("the open list's second item reads " + items[1].textContent);
         if (B.comboShows(picker) !== W.unavailable) throw new Error("Mirror Source shows " + B.comboShows(picker));
         B.click(items[0], "System Default in the open list", { noScroll: true });
         await holds(cfgId, ["AudioMirrorSourceId"], [""], "System Default picked");
@@ -410,6 +435,9 @@
     } finally {
         try {
             if (heard) heard.stop();
+            // The slot's PadViewModel and the device's settings outlive the
+            // controller, so a run that stopped part way puts the card back.
+            if (padId != null && !out.ok && P()) M.invoke(P(), "ResetSoundOutputAllCommand");
             [picker, path].forEach(function (sel) { if (sel && sel.boxCombo) sel.boxCombo.close(); });
             if (moreWasOpen === false) {
                 var m2 = card() && card().querySelector(".more-row");

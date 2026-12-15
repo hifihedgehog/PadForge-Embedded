@@ -800,7 +800,7 @@
         select.tabIndex = -1;
         select.parentNode.insertBefore(box, select.nextSibling);
 
-        var popup = null, list = null, items = [], hi = -1, made = null, wheel = null;
+        var popup = null, list = null, items = [], hi = -1, made = null, marked = -1, wheel = null;
         var guardsMappings = select.getAttribute("data-closed-keys") === "mappings";
         var ignoreClosedKeys = guardsMappings || select.getAttribute("data-closed-keys") === "ignore";
         // IsTextSearchEnabled, true on a ComboBox (wpf ComboBox.cs 45).
@@ -825,6 +825,20 @@
                 makeItems();
                 place();
                 highlightPicked();
+            } else if (popup && select.selectedIndex !== marked) {
+                // OnSelectionChanged (wpf ComboBox.cs 547-560): a pick made
+                // from outside while the list is open, over the same items,
+                // moves the selected mark, and NavigateToItem brings the new
+                // pick into view by the least scroll and takes the highlight
+                // to it (ItemsControl.cs 2529-2558, ComboBox.cs 1073-1084).
+                // A disabled pick is scrolled to and takes no highlight, as
+                // when the list opens (highlightPicked).
+                markPicked();
+                var at = select.selectedIndex;
+                if (items[at]) {
+                    if (select.options[at].disabled) intoView(items[at]);
+                    else highlight(at);
+                }
             }
         }
 
@@ -912,9 +926,26 @@
             if (items[hi]) items[hi].classList.remove("highlight");
             hi = index;
             items[hi].classList.add("highlight");
-            var top = items[hi].offsetTop, bottom = top + items[hi].offsetHeight;
+            intoView(items[hi]);
+        }
+
+        // An item scrolled into the open list's view, by the least that
+        // shows it whole.
+        function intoView(item) {
+            var top = item.offsetTop, bottom = top + item.offsetHeight;
             if (top < list.scrollTop) list.scrollTop = top - 4;
             else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight + 4;
+        }
+
+        // The selected mark on the open list's item of the pick.
+        function markPicked() {
+            marked = select.selectedIndex;
+            for (var i = 0; i < items.length; i++) {
+                var on = i === marked;
+                items[i].classList.toggle("selected", on);
+                if (on) items[i].setAttribute("aria-selected", "true");
+                else items[i].removeAttribute("aria-selected");
+            }
         }
 
         function place() {
@@ -1028,6 +1059,7 @@
                 items.push(item);
             }
             made = optionsNow();
+            marked = select.selectedIndex;
         }
 
         // The picked item highlighted and scrolled to the list's middle, or
