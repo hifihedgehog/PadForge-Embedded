@@ -9,7 +9,8 @@
 // Spring mode, then sets Vehicle mode, which starts the centering afresh
 // (WheelCenteringRuntime.cs 147), and reads CenteringLiveTorque and
 // CenteringLiveAngle every 20 ms. --set '{"seconds":S}' reads for S
-// seconds, 3 by default. It hands back numbers only, and leaves the
+// seconds, 3 by default, and "name" takes the wheel by its row's name,
+// "PadForge Test Wheel" by default. It hands back numbers only, and leaves the
 // controller and Vehicle mode in place, so restore the board's settings after
 // it.
 (async function () {
@@ -28,6 +29,7 @@
     try {
         if (!B || !M || !S) throw new Error("the kit, the page's model or the shell is missing");
         var seconds = typeof args.seconds === "number" && args.seconds > 0 ? args.seconds : 3;
+        var wheelName = typeof args.name === "string" && args.name ? args.name : "PadForge Test Wheel";
         B.deadline(args.limitMs || 120000);
         await B.waitFor(function () {
             var r = M.root();
@@ -35,9 +37,9 @@
         }, 20000, "the graph's controllers and devices");
         if (S.navItems().length === 0) {
             var wheels = list(M.root().Devices.Devices).filter(function (r) {
-                return r && r.IsOnline === true && r.IsHiddenFromList !== true && r.ProductName === "PadForge Test Wheel";
+                return r && r.IsOnline === true && r.IsHiddenFromList !== true && r.ProductName === wheelName;
             });
-            if (wheels.length !== 1) throw new Error(wheels.length + " connected rows carry the test wheel's name, not 1");
+            if (wheels.length !== 1) throw new Error(wheels.length + " connected rows carry the wheel's name, not 1");
             M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: String(wheels[0].InstanceGuid) });
             await B.waitFor(function () { return S.navItems().length === 1; }, 10000, "the controller in the sidebar");
             out.notes.push("made a controller holding the test wheel");
