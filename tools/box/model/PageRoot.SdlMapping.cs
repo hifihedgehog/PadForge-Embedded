@@ -70,5 +70,21 @@ public sealed partial class PageRoot
         {
             if (TryInt(a, "index", out int index)) ((SdlMappingDialog)o).DoubleClick(index);
         });
+        // Text for the search box or the row box that is too long for a
+        // page's message, such as a whole
+        // gamecontrollerdb.txt, which Paste takes (Strings.resx,
+        // SdlMappingDialog_Refused_Empty). The page posts it to /transfer/
+        // as a paste, and the call sets the member as a set does. arg:
+        // { "member": "SearchBoxText" or "RowBoxText", "token" }. A token
+        // reads once.
+        Add(gw, typeof(SdlMappingDialog), "SetBoxText", (o, a, _) =>
+        {
+            var dialog = (SdlMappingDialog)o;
+            string member = StringOf(a, "member");
+            if (member != "SearchBoxText" && member != "RowBoxText") return;
+            if (Transfers.TakePaste(StringOf(a, "token")) is not string text) return;
+            if (member == "SearchBoxText") dialog.SearchBoxText = text;
+            else dialog.RowBoxText = text;
+        });
     }
 }
