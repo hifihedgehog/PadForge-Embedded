@@ -161,7 +161,8 @@ def main():
 
         # A script's real mouse: the page calls cdpMouse with a JSON event,
         # {"type": "mousePressed", "mouseMoved" or "mouseReleased", "x", "y",
-        # "button": "left" or "none", "buttons", "clickCount"}, in the
+        # "button": "left" or "none", "buttons", "clickCount" and
+        # "modifiers" (Alt 1, Ctrl 2, Meta 4, Shift 8)}, in the
         # page's CSS pixels, and the browser gets it as input, as a mouse
         # gives it. The reply is not waited for, so a script that is itself
         # being waited for can send them.
@@ -177,7 +178,8 @@ def main():
             send("Input.dispatchMouseEvent", {
                 "type": ev["type"], "x": float(ev.get("x", 0)), "y": float(ev.get("y", 0)),
                 "button": ev.get("button", "none"), "buttons": int(ev.get("buttons", 0)),
-                "clickCount": int(ev.get("clickCount", 0)), "pointerType": "mouse"})
+                "clickCount": int(ev.get("clickCount", 0)), "modifiers": int(ev.get("modifiers", 0)),
+                "pointerType": "mouse"})
 
         # A script's drag and drop. A headless browser has no system drag
         # loop, so a drag the page starts goes nowhere. The page calls

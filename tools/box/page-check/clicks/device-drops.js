@@ -17,6 +17,11 @@
 //   (5362-5364 and 5444-5474), the box puts the device on that controller
 //   too, and the release opens no page.
 // - A pill let go over the page's title sends nothing.
+// - With a second row in the list, a click on the device's row and a Ctrl
+//   click on the other pick both, and a drag of the first shows the
+//   count 2 (DevicesPage.xaml.cs 1212-1219) and its drop on the second
+//   pill sends both, the dragged one first, and the box puts the other
+//   device on that controller.
 // The controllers it made are deleted at the end, whatever happened before.
 // Run it with the settings copied first and put back after, and
 // a virtual controller plugged in (tools/linux-probe/uinput-series.c on
@@ -172,6 +177,57 @@
         if (sent("TryAssignDeviceFromSidebarDrop").length + sent("OnSidebarCardDrop").length !== before)
             throw new Error("a pill let go over the title sent a call");
         out.notes.push("a pill let go over the page's title sent nothing");
+
+        // Two picked rows onto the second pill: a click picks the device,
+        // a Ctrl click adds another row, and a drag of the first carries
+        // both, the dragged one first (xaml.cs 1212-1219).
+        var other = list(vm.Devices).filter(function (r) { return r && r !== device && r.IsHidden !== true && rowElOf(r) && box(rowElOf(r)).height > 0; })[0];
+        if (!other) {
+            out.skipped.push("two picked rows: the list shows no second device");
+        } else {
+            B.step("two picked rows onto the second pill");
+            if (uses(second, other)) throw new Error("slot " + second + " holds the second device before its drag");
+            var one = middle(rowElOf(device).querySelector(".dv-namecell") || rowElOf(device));
+            await B.mouse("mouseMoved", one[0], one[1], 0);
+            await B.mouse("mousePressed", one[0], one[1], 1);
+            await B.mouse("mouseReleased", one[0], one[1], 0);
+            var two = middle(rowElOf(other).querySelector(".dv-namecell") || rowElOf(other));
+            await B.mouse("mouseMoved", two[0], two[1], 0, 2);
+            await B.mouse("mousePressed", two[0], two[1], 1, 2);
+            await B.mouse("mouseReleased", two[0], two[1], 0, 2);
+            await B.waitFor(function () {
+                var p = list(M.root().Devices.PickedDevices);
+                return p.length === 2 && p.indexOf(device) >= 0 && p.indexOf(other) >= 0;
+            }, 5000, "the two rows picked");
+            before = sent("OnSidebarCardDrop").length;
+            await B.dragHold(true);
+            holding = true;
+            one = middle(rowElOf(device).querySelector(".dv-namecell") || rowElOf(device));
+            await B.mouse("mouseMoved", one[0], one[1], 0);
+            await B.mouse("mousePressed", one[0], one[1], 1);
+            window.cdpMouse(JSON.stringify({ type: "mouseMoved", x: one[0] + 8, y: one[1], button: "left", buttons: 1, clickCount: 0 }));
+            await B.sleep(60);
+            window.cdpMouse(JSON.stringify({ type: "mouseMoved", x: one[0] + 16, y: one[1] + 4, button: "left", buttons: 1, clickCount: 0 }));
+            var card2 = await B.waitFor(function () { return document.querySelector(".dv-dragcard"); }, 3000, "the two rows' drag card");
+            var count = card2.querySelector(".dv-dragcount");
+            if (!count || count.textContent !== "2") throw new Error("the drag of two picked rows shows the count " + (count ? count.textContent : "none"));
+            var q = on(pillOf(second), 0.5);
+            await B.dragEvent("dragEnter", q[0], q[1]);
+            await B.dragEvent("dragOver", q[0], q[1]);
+            if (lit().length !== 1 || lit()[0] !== pillOf(second)) throw new Error("the second pill does not wear the edge alone under the two rows");
+            await B.dragEvent("drop", q[0], q[1]);
+            await release(q[0], q[1]);
+            await B.dragHold(false);
+            holding = false;
+            var both = sent("OnSidebarCardDrop").slice(before);
+            if (both.length !== 1 || both[0].arg.PadIndex !== second || list(both[0].arg.Devices).length !== 2
+                || !refersTo(both[0].arg.Devices[0], device) || !refersTo(both[0].arg.Devices[1], other))
+                throw new Error("the drop of two rows sent " + both.length + " OnSidebarCardDrop with "
+                    + (both[0] ? list(both[0].arg.Devices).length : 0) + " devices");
+            await B.waitFor(function () { return uses(second, other); }, 8000, "slot " + second + "'s MappedDevices to hold the second device");
+            if (!uses(second, device)) throw new Error("the drop of two rows took the first device off slot " + second);
+            out.notes.push("two picked rows dragged by the first onto the pill of slot " + second + " showed the count 2, sent OnSidebarCardDrop with both, the dragged one first, and the box put the second device on that controller");
+        }
         out.ok = true;
     } catch (e) {
         out.ok = false;

@@ -253,8 +253,9 @@
     // click a release raises and the pointer's hover all run as they do
     // under a hand. type is mouseMoved, mousePressed or mouseReleased, at
     // x and y in the page's pixels, with the left button held while
-    // buttons is 1. Each waits until the page has the event.
-    async function mouse(type, x, y, buttons) {
+    // buttons is 1, and the keys held that modifiers names (Alt 1, Ctrl
+    // 2, Meta 4, Shift 8). Each waits until the page has the event.
+    async function mouse(type, x, y, buttons, modifiers) {
         if (typeof global.cdpMouse !== "function") throw new Error("cdp.py's mouse binding is not on the page");
         var name = type === "mousePressed" ? "pointerdown" : type === "mouseReleased" ? "pointerup" : "pointermove";
         var seen = new Promise(function (resolve) {
@@ -269,7 +270,7 @@
         });
         global.cdpMouse(JSON.stringify({
             type: type, x: x, y: y, button: type === "mouseMoved" && !buttons ? "none" : "left",
-            buttons: buttons, clickCount: type === "mouseMoved" ? 0 : 1
+            buttons: buttons, clickCount: type === "mouseMoved" ? 0 : 1, modifiers: modifiers || 0
         }));
         if (!(await seen)) throw new Error("the page had no " + name + " a second after the mouse's " + type);
         await sleep(16);
