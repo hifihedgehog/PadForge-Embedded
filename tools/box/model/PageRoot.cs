@@ -239,8 +239,10 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         // slot's device has the Audio group (PadPage.xaml.cs 4460-4472),
         // which reads the sound macros, the device's audio facts and the
         // Mirror Source list again (PadViewModel.cs 8631-8651). The page
-        // asks for it when it draws the section (pages/pad-lights.js on
-        // the page branch). No arg.
+        // asks for it each time the section comes on the page for a device
+        // with the group (pages/pad-lights.js on the page branch). A device
+        // that changes while the section is open has its list read again
+        // by the view model itself (1916 and 1982). No arg.
         Add(gw, typeof(PadViewModel), "RefreshAudioGroup", (o, _, _) => ((PadViewModel)o).RefreshAudioGroup());
         // The Mirror Source picker, each time its list opens (PadPage.xaml
         // 12761): MirrorSource_DropDownOpened (PadPage.xaml.cs 2681-2684)
