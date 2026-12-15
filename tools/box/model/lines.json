@@ -533,7 +533,7 @@
         "last": 22
       },
       {
-        "text": "    /// <summary>The steps of PadForge's MainWindow behind the sidebar's\n    /// power switch and Delete, the pad page header's switch, the type bar\n    /// and Add a Controller, by MainWindow's own lines, for the page's\n    /// calls on its root (PageRoot.Shell.cs). The box makes no window, so\n    /// the lines that open, close and draw the popups stay out. The fields\n    /// carry MainWindow's names and hold the services MainWindowServices\n    /// made, so the lines compile unchanged. The methods the calls run are\n    /// internal where MainWindow's are private (4886, 4954, 6286).</summary>\n    internal sealed class MainWindowShell\n    {\n        private readonly BoxModel.BoxCore _core;\n        private readonly MainViewModel _viewModel;\n        private readonly SettingsService _settingsService;\n        private readonly InputService _inputService;\n        private readonly DeviceService _deviceService;\n\n        internal MainWindowShell(BoxModel.BoxCore core)\n        {\n            _core = core;\n            _viewModel = core.ViewModel;\n            _settingsService = core.Settings;\n            _inputService = core.Input;\n            _deviceService = core.Devices;\n        }\n\n        /// <summary>MainWindow's Dispatcher: the model thread's, where the\n        /// services were made and the page's calls run.</summary>\n        private System.Windows.Threading.Dispatcher Dispatcher => _core.Dispatcher;\n\n        /// <summary>The pad page header's switch: the handler MainWindow\n        /// gives PadPage.SlotEnabledToggled (MainWindow.xaml.cs 2489-2493),\n        /// with the event's own arguments (PadPage.xaml.cs 59).</summary>\n        internal void SlotEnabledToggled((int SlotIndex, bool IsEnabled) args)\n        {"
+        "text": "    /// <summary>The steps of PadForge's MainWindow behind the sidebar's\n    /// power switch and Delete, its drops of devices, the pad page\n    /// header's switch, the type bar and Add a Controller, by MainWindow's\n    /// own lines, for the page's calls on its root (PageRoot.Shell.cs). The\n    /// box makes no window, so the lines that open, close and draw the\n    /// popups stay out. The fields carry MainWindow's names and hold the\n    /// services MainWindowServices made, so the lines compile unchanged.\n    /// The methods the calls run are internal where MainWindow's are\n    /// private (4886, 4954, 5450, 5481, 6286).</summary>\n    internal sealed class MainWindowShell\n    {\n        private readonly BoxModel.BoxCore _core;\n        private readonly MainViewModel _viewModel;\n        private readonly SettingsService _settingsService;\n        private readonly InputService _inputService;\n        private readonly DeviceService _deviceService;\n\n        internal MainWindowShell(BoxModel.BoxCore core)\n        {\n            _core = core;\n            _viewModel = core.ViewModel;\n            _settingsService = core.Settings;\n            _inputService = core.Input;\n            _deviceService = core.Devices;\n        }\n\n        /// <summary>MainWindow's Dispatcher: the model thread's, where the\n        /// services were made and the page's calls run.</summary>\n        private System.Windows.Threading.Dispatcher Dispatcher => _core.Dispatcher;\n\n        /// <summary>The pad page header's switch: the handler MainWindow\n        /// gives PadPage.SlotEnabledToggled (MainWindow.xaml.cs 2489-2493),\n        /// with the event's own arguments (PadPage.xaml.cs 59).</summary>\n        internal void SlotEnabledToggled((int SlotIndex, bool IsEnabled) args)\n        {"
       },
       {
         "first": 2491,
@@ -615,6 +615,23 @@
       {
         "first": 4959,
         "last": 4981
+      },
+      {
+        "text": "\n        /// <summary>A sidebar card dropped on a Devices-page device card\n        /// gives the device to the card's slot (5444-5474), and Devices-page\n        /// devices dropped on a sidebar card go to its slot (5476-5496).\n        /// The page finds the device card under the drop, as WPF's hit test\n        /// does (5452-5467), and the devices the drag carries, as\n        /// DroppedDevices reads them (5483-5486). WPF's routing of the drop\n        /// (5494) is the page's.</summary>\n        internal void TryAssignDeviceFromSidebarDrop(int padIndex, ViewModels.DeviceRowViewModel device)\n        {"
+      },
+      {
+        "first": 5468,
+        "last": 5469
+      },
+      {
+        "text": "        }\n\n        internal void OnSidebarCardDrop(int padIndex, Guid[] guids)\n        {"
+      },
+      {
+        "first": 5487,
+        "last": 5493
+      },
+      {
+        "text": "            }\n        }"
       },
       {
         "text": "\n        /// <summary>The type bar's choices for a slot, as AddRetypeButtons\n        /// (MainWindow.xaml.cs 5719-5824) works them out: one record in\n        /// <paramref name=\"bar\"/> for each AddChoice call, in PadForge's\n        /// order. The bar's popup, buttons and icons are the page's\n        /// (5732-5758, 5764-5801), and so is the click, which closes the bar\n        /// and asks for ChangeSlotType (5795-5800).</summary>\n        internal void AddRetypeButtons(List<BoxModel.TypeBarChoice> bar, int padIndex)\n        {"
@@ -721,6 +738,22 @@
       "4963": "private void DeleteSlotNow(int slotIndex)",
       "4967": "SelectNavItemByTag(\"Home\");",
       "4981": "        }",
+      "5444": "Cross-panel drag assignment",
+      "5450": "private void TryAssignDeviceFromSidebarDrop(int padIndex)",
+      "5452": "if (DevicesPageView.Visibility != Visibility.Visible) return;",
+      "5466": "fe.DataContext is ViewModels.DeviceRowViewModel device)",
+      "5468": "Dispatcher.BeginInvoke(new Action(() =>",
+      "5469": "_deviceService.AssignDeviceToSlot(device.InstanceGuid, padIndex)));",
+      "5474": "        }",
+      "5481": "private void OnSidebarCardDrop(object sender, DragEventArgs e)",
+      "5486": "Guid[] guids = DroppedDevices(e.Data);",
+      "5487": "if (guids.Length > 0)",
+      "5489": "Dispatcher.BeginInvoke(new Action(() =>",
+      "5492": "_deviceService.AssignDeviceToSlot(guid, padIndex);",
+      "5493": "}));",
+      "5494": "e.Handled = true;",
+      "5495": "            }",
+      "5496": "        }",
       "5719": "private void AddRetypeButtons(System.Windows.Controls.StackPanel stack, Popup popup, int padIndex)",
       "5721": "var current = _viewModel.Pads[padIndex].OutputType;",
       "5726": "EnsureDriverStatusCurrent();",
@@ -1123,7 +1156,7 @@
         "last": 2684
       },
       {
-        "text": "        }\n\n        /// <summary>MainWindow.xaml.cs 2698-2714, the engine's start when the\n        /// command line or the Start Engine Automatically setting asks for it.\n        /// The command line's own steps stay out (2703, 2712 and\n        /// 2715-2719): the box's PadForge starts with no switches.</summary>\n        internal void Start()\n        {"
+        "text": "        }\n\n        /// <summary>MainWindow.xaml.cs 2698-2714, the engine's start when the\n        /// command line or the Start Engine Automatically setting asks for it.\n        /// The command line's own steps stay out (2703, 2712 and\n        /// 2715-2719): the box's PadForge starts with no switches. Then the\n        /// controller database's controller (2745-2747), made and started at\n        /// the constructor's end as MainWindow makes and starts it.</summary>\n        internal void Start()\n        {"
       },
       {
         "first": 2698,
@@ -1142,7 +1175,21 @@
         "last": 2714
       },
       {
+        "text": "            // 2740-2743 start the app's own updates, which install Windows\n            // builds. 2744-2747 start the controller database's controller\n            // (#600), which runs the Settings page's Controller Database row\n            // and the Devices page's SDL Mapping card."
+      },
+      {
+        "first": 2745,
+        "last": 2747
+      },
+      {
         "text": "        }\n"
+      },
+      {
+        "first": 2751,
+        "last": 2751
+      },
+      {
+        "text": ""
       },
       {
         "first": 2952,
@@ -1165,6 +1212,16 @@
       {
         "first": 3719,
         "last": 3721
+      },
+      {
+        "text": "\n                // 3731-3732: a controller database download (#600) ends."
+      },
+      {
+        "first": 3732,
+        "last": 3732
+      },
+      {
+        "text": ""
       },
       {
         "first": 3734,
@@ -1361,6 +1418,15 @@
       "1029": "_sdlPumpTimer.Start();",
       "2547": "_settingsService.Initialize();",
       "2713": "_inputService.Start();",
+      "2740": "// In-app updates (#457).",
+      "2744": "// The Controller Database row of the same card (#600).",
+      "2745": "_controllerDatabaseController = new Services.ControllerDatabaseController(_viewModel, _settingsService.MarkDirty,",
+      "2746": "() => _inputService?.RefreshDeviceList());",
+      "2747": "_controllerDatabaseController.Start();",
+      "2748": "        }",
+      "2751": "private Services.ControllerDatabaseController _controllerDatabaseController;",
+      "3731": "// And a controller database download (#600).",
+      "3732": "_controllerDatabaseController?.Dispose();",
       "2698": "// --engine on or off decides whether the engine starts",
       "2700": "bool startEngine = App.StartupRequest.Engine ?? _viewModel.Settings.AutoStartEngine;",
       "2703": "RunStartSteps(CommandLineSwitches.StartPhase.BeforeEngine);",
@@ -3864,6 +3930,208 @@
       "3213": "IconPickerHost.Open(sender as UIElement, cell.IconName,",
       "3215": "reference => cell.SetIcon(reference));",
       "3216": "        }"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "ControllerDatabaseRow.Platform.cs",
+    "source": "PadForge.App/Common/Input/ControllerDatabaseRow.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 30
+      },
+      {
+        "text": "        // 31-33 name Windows, the platform PadForge's SDL runs on. The\n        // box's SDL runs on Linux and names its rows so\n        // too, so a row the box reads, keeps or writes is\n        // a Linux row, as each of PadForge's is a Windows row. The names\n        // stay, since other files read them.\n        /// <summary>What marks a line as a row of the box's platform.</summary>\n        internal const string WindowsField = \"platform:Linux,\";\n        private const string WindowsTail = \",platform:Linux,\";"
+      },
+      {
+        "first": 34,
+        "last": 250
+      }
+    ],
+    "check": {
+      "7": "namespace PadForge.Common.Input",
+      "31": "/// <summary>What marks a line as a Windows row.</summary>",
+      "32": "internal const string WindowsField = \"platform:Windows,\";",
+      "33": "private const string WindowsTail = \",platform:Windows,\";",
+      "34": "private const int GuidLength = 32;"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "ControllerDatabaseMapping.Platform.cs",
+    "source": "PadForge.App/Common/Input/ControllerDatabaseMapping.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 240
+      },
+      {
+        "text": "                        // 241 takes Windows rows. The box takes rows for\n                        // Linux, the platform its SDL runs on\n                        // (ControllerDatabaseRow.Platform.cs).\n                        if (!string.Equals(value, \"Linux\", StringComparison.Ordinal)) { why = SdlRowRefusal.OtherPlatform; return false; }"
+      },
+      {
+        "first": 242,
+        "last": 534
+      }
+    ],
+    "check": {
+      "7": "namespace PadForge.Common.Input",
+      "240": "case \"platform\":",
+      "241": "if (!string.Equals(value, \"Windows\", StringComparison.Ordinal)) { why = SdlRowRefusal.OtherPlatform; return false; }",
+      "242": "continue;",
+      "151": "return sb.Append(ControllerDatabaseRow.WindowsField).ToString();"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "SdlMappingDialog.Values.cs",
+    "source": "PadForge.App/Views/SdlMappingDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 22
+      },
+      {
+        "text": "    // The box's dialog: PadForge's lines, with the box's\n    // InitializeComponent for what SdlMappingDialog.xaml gives them. The\n    // controls are the WPF and wpfui shims of the types the XAML gives\n    // them, so the lines compile unchanged. DialogWindow (23) is\n    // PadForge's frame for its dialogs, which the page draws, so the\n    // dialog is the Window the frame is.\n    public partial class SdlMappingDialog : Window\n    {\n        // The dialog's named controls, as SdlMappingDialog.xaml names\n        // them, in its order.\n        internal Button OpenFileButton;\n        internal Button PrimaryButton;\n        internal StackPanel FindPart;\n        internal Wpf.Ui.Controls.TextBox SearchBox;\n        internal ListBox FindList;\n        internal TextBlock FindEmpty;\n        internal Wpf.Ui.Controls.TextBox RowBox;\n        internal TextBlock VerdictLine;\n        internal System.Windows.Documents.Run VerdictLead;\n        internal System.Windows.Documents.Run VerdictDetail;\n        internal TextBlock ChangeLine;\n        internal TextBlock NoteLine;\n\n        /// <summary>SdlMappingDialog.xaml as WPF loads it, as far as these\n        /// lines read and set it: the dialog's title (10), and each named\n        /// control with the values the XAML gives it, in the XAML's order,\n        /// with the handlers it attaches to the changes these lines make:\n        /// the two boxes' TextChanged (44 and 73) and the list's\n        /// SelectionChanged (51). A run's text is empty until set, as WPF's\n        /// Run's is. The page draws the dialog and runs its buttons and a\n        /// double click on its list through its calls (SdlMapping.cs).</summary>\n        public void InitializeComponent()\n        {\n            Title = Strings.Instance.SdlMappingDialog_Title;\n            OpenFileButton = new Button { Name = \"OpenFileButton\", Visibility = Visibility.Collapsed, Content = Strings.Instance.SdlMappingDialog_OpenFile };\n            PrimaryButton = new Button { Name = \"PrimaryButton\", IsEnabled = false, Content = Strings.Instance.SdlMappingDialog_Paste };\n            FindPart = new StackPanel { Name = \"FindPart\", Visibility = Visibility.Collapsed };\n            SearchBox = new Wpf.Ui.Controls.TextBox { Name = \"SearchBox\" };\n            SearchBox.TextChanged += Search_TextChanged;\n            FindList = new ListBox { Name = \"FindList\", SelectionMode = SelectionMode.Single };\n            FindList.SelectionChanged += FindList_SelectionChanged;\n            FindEmpty = new TextBlock { Name = \"FindEmpty\", Visibility = Visibility.Collapsed, Text = Strings.Instance.SdlMappingDialog_FindNone };\n            RowBox = new Wpf.Ui.Controls.TextBox { Name = \"RowBox\" };\n            RowBox.TextChanged += RowBox_TextChanged;\n            VerdictLine = new TextBlock { Name = \"VerdictLine\" };\n            VerdictLead = new System.Windows.Documents.Run { Text = string.Empty };\n            VerdictDetail = new System.Windows.Documents.Run { Text = string.Empty };\n            ChangeLine = new TextBlock { Name = \"ChangeLine\", Visibility = Visibility.Collapsed };\n            NoteLine = new TextBlock { Name = \"NoteLine\" };\n        }\n"
+      },
+      {
+        "first": 25,
+        "last": 160
+      },
+      {
+        "text": "            // 161 colors the lead by the brush the theme gives\n            // ColdBrush or WaitBrush. The page draws the lead in the brush\n            // the box names.\n            VerdictLeadBrush = verdict.Ok ? \"ColdBrush\" : \"WaitBrush\";"
+      },
+      {
+        "first": 162,
+        "last": 328
+      },
+      {
+        "text": "        // 329-347: a double click on the list (FindList_MouseDoubleClick),\n        // which applies the picked row when it lands on a row with the\n        // left button (PicksARow), as WPF's visual tree tells. The page\n        // draws the list, and its left double click on a row is the\n        // dialog's DoubleClick call, which picks the row and closes the\n        // dialog with true as 331-332 do (SdlMapping.cs)."
+      },
+      {
+        "first": 348,
+        "last": 476
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "10": "using PadForge.Resources.Strings;",
+      "14": "namespace PadForge.Views",
+      "15": "{",
+      "22": "/// </summary>",
+      "23": "public partial class SdlMappingDialog : DialogWindow",
+      "24": "{",
+      "25": "internal enum Mode { Paste, Find, Guess, AddRows }",
+      "57": "InitializeComponent();",
+      "122": "internal static bool Show(SdlMappingDialog dialog, Window owner)",
+      "155": "private void Check()",
+      "160": "VerdictLead.Text = verdict.Lead;",
+      "161": "VerdictLead.Foreground = (System.Windows.Media.Brush)FindResource(verdict.Ok ? \"ColdBrush\" : \"WaitBrush\");",
+      "162": "VerdictDetail.Text = verdict.Detail ?? string.Empty;",
+      "320": "private void FindList_SelectionChanged(object sender, SelectionChangedEventArgs e) => PickFound(FindList.SelectedItem as SdlFindRow);",
+      "327": "}",
+      "328": "",
+      "329": "private void FindList_MouseDoubleClick(object sender, MouseButtonEventArgs e)",
+      "331": "if (PicksARow(FindList, e.OriginalSource as DependencyObject, e.ChangedButton) && FindList.SelectedItem is SdlFindRow)",
+      "332": "DialogResult = true;",
+      "339": "internal static bool PicksARow(ItemsControl list, DependencyObject source, MouseButton button)",
+      "347": "}",
+      "348": "",
+      "349": "/// <summary>",
+      "410": "FindList.ScrollIntoView(FindList.SelectedItem);",
+      "470": "private void Primary_Click(object sender, RoutedEventArgs e)",
+      "475": "}",
+      "476": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "DevicesPage.SdlMapping.cs",
+    "source": "PadForge.App/Views/DevicesPage.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 1
+      },
+      {
+        "first": 4,
+        "last": 4
+      },
+      {
+        "first": 6,
+        "last": 7
+      },
+      {
+        "first": 12,
+        "last": 13
+      },
+      {
+        "text": "    /// <summary>The Devices page's SDL Mapping card's buttons that open\n    /// its dialog, by the page's own lines. The box makes one page for\n    /// the Devices view model (PageRoot.SdlMapping.cs). ShowDialog waits\n    /// until the dialog closes, and the page shows the dialog instead\n    /// (SdlMapping.cs).</summary>\n    public partial class DevicesPage : UserControl\n    {"
+      },
+      {
+        "first": 945,
+        "last": 954
+      },
+      {
+        "text": "            // 955: ShowDialog, and Paste's row applied when the dialog\n            // closes with true.\n            ShowSdlMappingDialog(dialog, () => _ = card.ApplyAsync(dialog.PickedRow));"
+      },
+      {
+        "first": 956,
+        "last": 966
+      },
+      {
+        "text": "            // 967: the same, with the apply awaited as 967 awaits it.\n            ShowSdlMappingDialog(dialog, async () => await card.ApplyAsync(dialog.PickedRow));"
+      },
+      {
+        "first": 968,
+        "last": 975
+      },
+      {
+        "text": "            // 976: the same as 955.\n            ShowSdlMappingDialog(dialog, () => _ = card.ApplyAsync(dialog.PickedRow));"
+      },
+      {
+        "first": 977,
+        "last": 978
+      },
+      {
+        "text": "        // 979-986: Community opens the community database's page\n        // (ControllerDatabaseController.CommunityPage) in the browser. The\n        // page opens it as a link in its own browser."
+      },
+      {
+        "first": 987,
+        "last": 989
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "4": "using System.Linq;",
+      "6": "using System.Windows;",
+      "7": "using System.Windows.Controls;",
+      "12": "namespace PadForge.Views",
+      "13": "{",
+      "24": "public partial class DevicesPage : UserControl",
+      "945": "SDL Mapping (#600 items 45 to 48)",
+      "948": "private ViewModels.SdlMappingCard SdlCard => (DataContext as ViewModels.DevicesViewModel)?.SdlMapping;",
+      "950": "private void SdlPaste_Click(object sender, RoutedEventArgs e)",
+      "955": "if (SdlMappingDialog.Show(dialog, Window.GetWindow(this))) _ = card.ApplyAsync(dialog.PickedRow);",
+      "956": "}",
+      "958": "private async void SdlFind_Click(object sender, RoutedEventArgs e)",
+      "966": "dialog.SetRows(rows, missing);",
+      "967": "if (SdlMappingDialog.Show(dialog, Window.GetWindow(this))) await card.ApplyAsync(dialog.PickedRow);",
+      "968": "}",
+      "970": "private void SdlGuess_Click(object sender, RoutedEventArgs e)",
+      "976": "if (SdlMappingDialog.Show(dialog, Window.GetWindow(this))) _ = card.ApplyAsync(dialog.PickedRow);",
+      "977": "}",
+      "978": "",
+      "979": "private void SdlCommunity_Click(object sender, RoutedEventArgs e)",
+      "983": "FileName = PadForge.Services.ControllerDatabaseController.CommunityPage,",
+      "986": "}",
+      "987": "",
+      "988": "private static string SdlGuidOf(ViewModels.SdlMappingCard card)",
+      "989": "=> PadForge.Common.Input.SettingsManager.FindDeviceByInstanceGuid(card.Instance)?.SdlGuid;"
     },
     "prefix": "",
     "suffix": "    }\n}"

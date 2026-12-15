@@ -149,6 +149,26 @@ public sealed partial class PageRoot
             if (type == VirtualControllerType.KeyboardMouse) BoxPorts.KeyboardMouseByHand = true;
             _shell.ChangeSlotType(pad, type);
         });
+        // Devices-page devices dropped on a sidebar card: OnSidebarCardDrop
+        // (5481-5496) gives each to the card's slot. The page's drag carries
+        // the rows the Devices page's drag sets (DevicesPage.xaml.cs
+        // 1159-1287), as DroppedDevices reads them (5500-5507).
+        // arg: { "PadIndex": n, "Devices": the rows, as {"$ref": id} each }.
+        Add(gw, typeof(PageRoot), "OnSidebarCardDrop", (_, a, ids) =>
+        {
+            if (!TryPad(a, out int pad) || !a.TryGetProperty("Devices", out var list)) return;
+            _shell.OnSidebarCardDrop(pad, Rows(list, ids).Select(r => r.InstanceGuid).ToArray());
+        });
+        // A sidebar card dropped on a Devices-page device card, on the
+        // Devices page: TryAssignDeviceFromSidebarDrop (5450-5474), which the
+        // end of a sidebar card's drag runs when the drop moved no card
+        // (5362-5364). The page finds the device card under the drop.
+        // arg: { "PadIndex": n, "Device": the row, as {"$ref": id} }.
+        Add(gw, typeof(PageRoot), "TryAssignDeviceFromSidebarDrop", (_, a, ids) =>
+        {
+            if (TryPad(a, out int pad) && a.TryGetProperty("Device", out var d) && Row(d, ids) is DeviceRowViewModel row)
+                _shell.TryAssignDeviceFromSidebarDrop(pad, row);
+        });
     }
 
     /// <summary>The slot an arg's PadIndex names, when it names one.

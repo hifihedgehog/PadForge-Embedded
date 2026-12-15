@@ -57,7 +57,10 @@
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Resources/Strings/Languages.tsv" LogicalName="PadForge.Languages.tsv" WithCulture="false" />
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/gamecontrollerdb_padforge.txt" LogicalName="PadForge.gamecontrollerdb_padforge.txt" WithCulture="false" />
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Resources/Themes/*.pftheme" LogicalName="PadForge.Themes.%(Filename)%(Extension)" />
-    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/gamecontrollerdb_baseline.txt" LogicalName="PadForge.gamecontrollerdb_baseline.txt" WithCulture="false" />
+    <!-- PadForge's baseline with each K line read as N, which baseline.py
+         writes beside the extracts: the fork carries the community's rows
+         in its Windows build alone. -->
+    <EmbeddedResource Include="$(ModelExtractDir)/gamecontrollerdb_baseline.txt" LogicalName="PadForge.gamecontrollerdb_baseline.txt" WithCulture="false" />
   </ItemGroup>
   <!-- Search builds its index from the pages' markup and its catalog from
        the dialogs' markup, read at run time (SearchSources.cs), under the

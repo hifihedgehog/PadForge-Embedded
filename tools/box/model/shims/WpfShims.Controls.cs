@@ -226,15 +226,21 @@ namespace System.Windows.Controls
     /// <summary>WPF's TextBox (PresentationFramework/System/Windows/
     /// Controls/TextBox.cs, dotnet/wpf, MIT) as far as its text goes: Text,
     /// empty until set and never null (TextProperty 653-666, Text 673-677,
-    /// CoerceText 1916-1924). The page draws the caret and the selection,
-    /// so SelectAll (Primitives/TextBoxBase.cs 150) has nothing to select
-    /// on the box.</summary>
+    /// CoerceText 1916-1924). A change of Text raises TextChanged before the
+    /// set returns, as WPF's does: the property's callback puts the new text
+    /// in the box's content (OnTextPropertyChanged 1545-1570 and 1573-1669),
+    /// and the content's change raises the event (Primitives/TextBoxBase.cs,
+    /// OnTextContainerChanged 1349-1397 and OnTextChanged 1000-1003). A set
+    /// to the text the box holds changes nothing and raises nothing. The page
+    /// draws the caret and the selection, so SelectAll
+    /// (Primitives/TextBoxBase.cs 150) has nothing to select on the
+    /// box.</summary>
     [BoxModel.WpfShim]
     public class TextBox : Control
     {
         public static readonly DependencyProperty TextProperty =
             DependencyProperty.Register("Text", typeof(string), typeof(TextBox),
-                new FrameworkPropertyMetadata(string.Empty, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, null, CoerceText));
+                new FrameworkPropertyMetadata(string.Empty, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, OnTextPropertyChanged, CoerceText));
 
         public string Text
         {
@@ -242,10 +248,28 @@ namespace System.Windows.Controls
             set => SetValue(TextProperty, value);
         }
 
+        /// <summary>WPF's TextChanged (Primitives/TextBoxBase.cs 901-925).</summary>
+        public event TextChangedEventHandler TextChanged;
+
         public void SelectAll() { }
 
         static object CoerceText(DependencyObject d, object value) => value ?? string.Empty;
+
+        static void OnTextPropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            var box = (TextBox)d;
+            box.TextChanged?.Invoke(box, new TextChangedEventArgs { Source = box });
+        }
     }
+
+    /// <summary>WPF's TextChangedEventArgs (PresentationFramework/System/
+    /// Windows/Controls/TextChangedEventArgs.cs 60, dotnet/wpf, MIT). The
+    /// handlers on the box read none of its undo action or changes.</summary>
+    [BoxModel.WpfShim]
+    public class TextChangedEventArgs : RoutedEventArgs { }
+
+    [BoxModel.WpfShim]
+    public delegate void TextChangedEventHandler(object sender, TextChangedEventArgs e);
 
     /// <summary>WPF's ListBox, a Selector (PresentationFramework/System/
     /// Windows/Controls/ListBox.cs 24, dotnet/wpf, MIT), as far as its
@@ -299,6 +323,11 @@ namespace System.Windows.Controls
         public SelectionMode SelectionMode { get; set; } = SelectionMode.Single;
 
         public System.Collections.ObjectModel.ObservableCollection<object> SelectedItems { get; } = new();
+
+        /// <summary>WPF's ScrollIntoView (ListBox.cs 118-129), which scrolls
+        /// the list until the item shows. The page draws the list and scrolls
+        /// it to its selected row, so the box has nothing to scroll.</summary>
+        public void ScrollIntoView(object item) { }
     }
 
     /// <summary>WPF's SelectionMode (PresentationFramework/System/Windows/
