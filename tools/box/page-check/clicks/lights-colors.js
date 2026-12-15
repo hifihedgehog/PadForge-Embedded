@@ -321,8 +321,8 @@
         // Reset Palette, from the four colors a new slot holds, then 30
         // rounds of Add Color and Reset Palette, the added color's remove
         // button, then the first color's until one color is left, whose
-        // remove takes nothing away (DeviceSlotConfig.cs 1339), and Reset
-        // Palette again.
+        // remove takes nothing away (DeviceSlotConfig.cs 1372 at 04fa34486),
+        // and Reset Palette again.
         // Each press changes the list under the palette's lock while Color
         // Cycle's tick reads it. Before PadForge's fix 04fa34486 the change
         // announced itself inside the lock, and the pass it started waited
@@ -332,9 +332,9 @@
         // Reset presses froze the box that way in a test. Since the fix a
         // change is announced after the lock is released, and the tick reads
         // a copy the change published, with no lock (DeviceSlotConfig.cs
-        // 1303, 1319 and 1340 at 04fa34486). At that rate a box without the
-        // fix lives through the 32 Reset presses about once in 770 runs. A
-        // color's own parts change the color, not the list (107-110).
+        // 1303, 1319 and 1340 at 04fa34486). Each of the three freezes came
+        // at one of a run's first two Reset presses. A color's own parts
+        // change the color, not the list (107-110).
         B.step("Color Cycle's palette");
         function cc(sel, what) { B.click(one(palettes()[0], sel, what), what); }
         function drawn(n, what) { return B.waitFor(function () { var e = entryEls(palettes()[0]); return e.length === n && e; }, 5000, what); }
@@ -356,7 +356,7 @@
         B.click(one(added, ".lighting-palette-remove", "the added color's remove button"), "the added color's remove button");
         await paletteIs("LightbarPalette", DEFAULTS, "the added color's remove button");
         // Down to one color, whose remove button then takes nothing away
-        // (1339).
+        // (1372 at 04fa34486).
         var left = DEFAULTS.split(" ");
         while (left.length > 1) {
             var first = (await drawn(left.length, left.length + " colors drawn"))[0];
@@ -378,7 +378,7 @@
             + ROUNDS + " times from five colors and once from one. The box answered each read on a fresh connection");
         rec(11040, "Color Cycle's Add Color adds FF0000 after FFFF00, " + (ROUNDS + 1) + " times while Color Cycle ran. Each read on a fresh connection");
         rec(10987, "a Color Cycle color's remove button takes that color away, the added one and then the first three, and on the one color left it takes "
-            + "nothing away (DeviceSlotConfig.cs 1339). Each read on a fresh connection");
+            + "nothing away (DeviceSlotConfig.cs 1372 at 04fa34486). Each read on a fresh connection");
         var colors = DEFAULTS.split(" ");
         var at = colors.length - 1;
         var withLast = function (tag) { return colors.slice(0, at).concat([tag]).join(" "); };
