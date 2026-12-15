@@ -1774,7 +1774,14 @@
         "last": 716
       },
       {
-        "text": "        }\n\n        /// <summary>DeviceAxisPicker_DropDownOpened (6469-6512) for a step's\n        /// Device picker, which the page calls on the picker's Loaded and\n        /// DropDownOpened, as the markup does (PadPage.xaml 14630-14631). The\n        /// action's SourcePickers holds what the picker held, the\n        /// ItemsSource and Tag the handler sets (SourcePickers.cs), so the\n        /// action comes in the sender's place (6474-6476).</summary>\n        internal void DeviceAxisPicker_DropDownOpened(MacroAction action)\n        {\n            HookDeviceAxisPickerRefresh(action, axisPicker: false);"
+        "text": "        }\n\n        /// <summary>MicLedDevicePicker_DropDownOpened (6451-6467) for the\n        /// Indicator LEDs line's Audio Device picker, which the page calls\n        /// each time the picker's list opens, as the markup does\n        /// (PadPage.xaml 12185). The handler reads neither its sender nor\n        /// its event, so neither comes.</summary>\n        internal void MicLedDevicePicker_DropDownOpened()"
+      },
+      {
+        "first": 6452,
+        "last": 6467
+      },
+      {
+        "text": "\n        /// <summary>DeviceAxisPicker_DropDownOpened (6469-6512) for a step's\n        /// Device picker, which the page calls on the picker's Loaded and\n        /// DropDownOpened, as the markup does (PadPage.xaml 14630-14631). The\n        /// action's SourcePickers holds what the picker held, the\n        /// ItemsSource and Tag the handler sets (SourcePickers.cs), so the\n        /// action comes in the sender's place (6474-6476).</summary>\n        internal void DeviceAxisPicker_DropDownOpened(MacroAction action)\n        {\n            HookDeviceAxisPickerRefresh(action, axisPicker: false);"
       },
       {
         "first": 6477,
@@ -1890,6 +1897,13 @@
       "1": "using System;",
       "76": "private PadViewModel _currentPadVm;",
       "716": "_currentPadVm = DataContext as PadViewModel;",
+      "6451": "private void MicLedDevicePicker_DropDownOpened(object sender, EventArgs e)",
+      "6452": "        {",
+      "6453": "if (_currentPadVm?.DeviceConfig is { } cfg)",
+      "6462": "var keep = cfg.MicLedFollowDeviceId;",
+      "6463": "cfg.RefreshMicLedDevices();",
+      "6465": "cfg.MicLedFollowDeviceId = keep;",
+      "6467": "        }",
       "6472": "private void DeviceAxisPicker_DropDownOpened(object sender, EventArgs e)",
       "6474": "if (sender is not ComboBox cb)",
       "6476": "HookDeviceAxisPickerRefresh(cb, axisPicker: false);",

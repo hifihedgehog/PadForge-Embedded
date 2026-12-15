@@ -226,6 +226,13 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         // MainWindowServices). No arg.
         Add(gw, typeof(PadViewModel), "FireTestLeftMotor", (o, _, _) => ((PadViewModel)o).FireTestLeftMotor());
         Add(gw, typeof(PadViewModel), "FireTestRightMotor", (o, _, _) => ((PadViewModel)o).FireTestRightMotor());
+        // The Indicator LEDs line's Audio Device picker, each time its list
+        // opens (PadPage.xaml 12185): MicLedDevicePicker_DropDownOpened
+        // (PadPage.xaml.cs 6451-6467) on the pad's page, which makes the
+        // endpoint list again and keeps the picked endpoint (lines.json,
+        // PadPage.SourcePickers.cs). No arg.
+        Add(gw, typeof(PadViewModel), "MicLedDevicePicker_DropDownOpened",
+            (o, _, _) => ((PadViewModel)o).SourcePickersPage?.MicLedDevicePicker_DropDownOpened());
         ConfigureShell(gw);
         ConfigureHome(gw);
         ConfigureMacros(gw);
