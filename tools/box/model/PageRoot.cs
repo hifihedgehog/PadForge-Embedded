@@ -70,6 +70,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>The Devices page's Settings card (PageRoot.DevicesSettings.cs).</summary>
     partial void ConfigureDevicesSettings(GraphWriter gw);
 
+    /// <summary>The Devices page's Details card (PageRoot.DevicesDetails.cs).</summary>
+    partial void ConfigureDevicesDetails(GraphWriter gw);
+
     /// <summary>What a pad needs once the sidebar lists it: the device facts
     /// its page reads (SelectedDeviceCaps).</summary>
     partial void Wire(PadViewModel pad);
@@ -221,6 +224,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureSettings(gw);
         ConfigureSdlMapping(gw);
         ConfigureDevicesSettings(gw);
+        ConfigureDevicesDetails(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)

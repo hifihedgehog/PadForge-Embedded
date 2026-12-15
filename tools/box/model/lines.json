@@ -4175,5 +4175,133 @@
     },
     "prefix": "",
     "suffix": "    }\n}"
+  },
+  {
+    "name": "DevicesPage.DetailsCard.cs",
+    "source": "PadForge.App/Views/DevicesPage.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 1
+      },
+      {
+        "first": 4,
+        "last": 4
+      },
+      {
+        "first": 6,
+        "last": 7
+      },
+      {
+        "first": 10,
+        "last": 10
+      },
+      {
+        "first": 12,
+        "last": 13
+      },
+      {
+        "text": "    /// <summary>The Devices page's Details card's handlers, by the\n    /// page's own lines. The box makes one page for the Devices view\n    /// model (PageRoot.SdlMapping.cs), and the page calls each handler\n    /// as its control's event would (PageRoot.DevicesDetails.cs).</summary>\n    public partial class DevicesPage : UserControl\n    {"
+      },
+      {
+        "first": 92,
+        "last": 102
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 675,
+        "last": 689
+      },
+      {
+        "text": "            // 690-714: the warning flyout shown before input blocking turns\n            // on for a keyboard, mouse or Consumer Control row, which\n            // ShowHidingWarningFlyout builds in WPF (817-909). The page calls\n            // this handler for Force Raw Joystick Mode alone, and that switch\n            // never reaches the flyout. It shows for a gamepad, which is none\n            // of those rows, and for a row already read raw, where a click\n            // can only turn it off (ShowInputModeSection,\n            // DeviceRowViewModel.cs 1186). Hide from Games and Consume Mapped\n            // Inputs, whose switches do reach it, are not on the page.\n"
+      },
+      {
+        "first": 716,
+        "last": 721
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 911,
+        "last": 936
+      },
+      {
+        "text": "\n            // 938-942: ShellLaunch.Start hands the address to Windows' shell,\n            // which opens it in the PC's browser. The box has no browser, so\n            // the address goes to the page that made the call, which opens\n            // it in its own.\n            OpenOnPage(sb.ToString());"
+      },
+      {
+        "first": 943,
+        "last": 943
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 1098,
+        "last": 1157
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "4": "using System.Linq;",
+      "6": "using System.Windows;",
+      "7": "using System.Windows.Controls;",
+      "10": "using PadForge.Resources.Strings;",
+      "12": "namespace PadForge.Views",
+      "13": "{",
+      "24": "public partial class DevicesPage : UserControl",
+      "92": "/// <summary>The link as Copy Details writes it, the same in every",
+      "94": "internal static string DossierLink(PadForge.Common.DeviceLink link)",
+      "101": "_ => null,",
+      "102": "            };",
+      "675": "        /// <summary>",
+      "676": "/// Handles the HidHide / ConsumeInput / ForceRaw toggle clicks. Uses the",
+      "684": "private void HidingToggle_Click(object sender, RoutedEventArgs e)",
+      "685": "        {",
+      "686": "var vm = DataContext as ViewModels.DevicesViewModel;",
+      "687": "var dev = vm?.SelectedDevice;",
+      "688": "if (dev == null) return;",
+      "689": "",
+      "690": "var cb = sender as CheckBox;",
+      "698": "bool cloaksKeyboardClass = dev.ShowConsumeToggle || dev.DeviceTypeKey == \"ConsumerControl\";",
+      "699": "if (cb?.IsChecked == true && cloaksKeyboardClass)",
+      "712": "ShowHidingWarningFlyout(cb, vm, dev, HidingWarning(isHidHide, dev.DeviceTypeKey == \"Mouse\", isMerged), isHidHide);",
+      "713": "return;",
+      "714": "            }",
+      "715": "",
+      "716": "// Force raw mode toggle changes how many buttons/axes are displayed",
+      "718": "vm.LastRawStateDeviceGuid = Guid.Empty;",
+      "720": "vm.NotifyDeviceHidingChanged(dev.InstanceGuid);",
+      "721": "        }",
+      "817": "private void ShowHidingWarningFlyout(CheckBox cb, ViewModels.DevicesViewModel vm,",
+      "909": "        }",
+      "911": "private void SubmitMapping_Click(object sender, RoutedEventArgs e)",
+      "913": "if (DataContext is not ViewModels.DevicesViewModel vm || vm.SelectedDevice is not { } dev)",
+      "917": "sb.Append(\"https://github.com/hifihedgehog/PadForge/issues/new?template=device_mapping.yml\");",
+      "935": "sb.Append(Uri.EscapeDataString(dev.SdlGuid));",
+      "936": "            }",
+      "937": "",
+      "938": "PadForge.Common.ShellLaunch.Start(new System.Diagnostics.ProcessStartInfo",
+      "940": "FileName = sb.ToString(),",
+      "941": "UseShellExecute = true",
+      "942": "            });",
+      "943": "        }",
+      "1100": "        /// <summary>",
+      "1101": "/// Copies the device's details as plain text, in locale-neutral",
+      "1109": "private void CopyDossier_Click(object sender, RoutedEventArgs e)",
+      "1111": "if (DataContext is not ViewModels.DevicesViewModel vm || vm.PickedCount == 0)",
+      "1114": "var mainVm = Application.Current.MainWindow?.DataContext as ViewModels.MainViewModel;",
+      "1119": "PadForge.Common.ShellLaunch.SetClipboardText(string.Join(Environment.NewLine,",
+      "1120": "vm.PickedDevices.Select(Dossier)));",
+      "1122": "mainVm.StatusText = Strings.Instance.Status_DossierCopied;",
+      "1129": "        }",
+      "1132": "internal static string Dossier(ViewModels.DeviceRowViewModel dev)",
+      "1156": "return sb.ToString();",
+      "1157": "        }"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
   }
 ]
