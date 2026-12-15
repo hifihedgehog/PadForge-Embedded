@@ -1,19 +1,1031 @@
-// Settings, from PadForge's Views/SettingsPage.xaml (bb59658c8), where the page
-// holds the app's settings in groups.
-// The box has no state for this page yet, so the page shows its frame and
-// its title: the column at 36 from the sides and 26 from the top
-// (Views/SettingsPage.xaml 254-259). The port of the page replaces this
-// file and pages/settings.css.
+// Settings, from PadForge's Views/SettingsPage.xaml with SettingsPage.xaml.cs,
+// Controls/SettingSearch.cs and Controls/SettingItem.cs (bb59658c8). Line
+// numbers are SettingsPage.xaml's unless a file is named.
+//
+// The page is PadForge's frame (247-325): the title beside the search box,
+// and under them the group buttons beside the groups, with the line that
+// says no setting matches over the groups. It draws the box's
+// SettingsViewModel, Main.Settings in the box's graph, and writes to it as
+// PadForge's bindings do: the group a button opens (SelectedSettingsGroup),
+// what the search box holds (SettingsSearchText) and each setting.
+//
+// The Input group is drawn: Input Engine, Assignment Prompts and Battery
+// Alerts (771-1113). General, Hardware and Data & Privacy have their
+// buttons and no cards yet. The page opens on General, as PadForge's does
+// (SettingsViewModel.cs 222-230), so it opens empty until General is
+// ported.
+//
+// Left out under the rule that the page
+// leaves out what cannot apply on a box, since the box has no window and
+// no Windows drivers: the Input Engine card's row Continue Polling When
+// Window Loses Focus (805-815), and the Drivers group with its button
+// (302-306, 1312-1768). That group holds the rows of HidHide driver
+// management, the HIDMaestro driver row and uninstall, the BthPS3 Bluetooth
+// driver, the Windows MIDI Services runtime install and the SteamVR
+// install, and the fold of HidHide Options (1673-1767), each a parity
+// gap of that name.
 (function () {
     "use strict";
 
     var S = window.BoxShell;
+    var UI = window.BoxUI;
+    var Icons = window.BoxIcons;
 
+    function model() { return window.padforge && window.padforge.model; }
+    function str(v) { return typeof v === "string" ? v : ""; }
+
+    // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
+    // key).
+    var W = {
+        Common_More: "More",                                         // 79
+        Common_Ms: "ms",                                             // 121
+        Common_MinutesZeroNever: "minutes (0 = never)",              // 124
+        Common_Hz: "Hz",                                             // 125
+        Settings_Title: "Settings",                                  // 1088
+        Settings_Group_General: "General",                           // 1089
+        Settings_Group_Input: "Input",                               // 1090
+        Settings_Group_Hardware: "Hardware",                         // 1091
+        Settings_Group_Data: "Data & Privacy",                       // 1093
+        Settings_SearchPlaceholder: "Search settings",               // 1094
+        Settings_SearchNone_Format: "No settings match \u201C{0}\u201D.", // 1095
+        Settings_InputEngine: "Input Engine",                        // 1153
+        Settings_InputEngineDesc: "Configure polling behavior and background processing.", // 1154
+        Settings_AutoStart: "Auto-Start Engine on Launch",           // 1156
+        Settings_PollingRate: "Polling Rate (Unless a Profile Overrides It)", // 1158
+        Settings_PollingRateTooltip_Format: "The engine reads every device and updates the virtual controllers " +
+            "this many times a second, from 60 to 10000. A higher rate uses more processor time. On this PC, " +
+            "Windows wakes the engine at most {0} times a second, so a higher rate runs several passes at each " +
+            "wake. While a profile with its own polling rate is active, that rate applies instead. This value " +
+            "returns when the profile deactivates.",                // 1159
+        Pad_ResetSection_Format: "Reset {0}",                        // 2087
+        Settings_HmInactivityTimeout: "Inactivity Timeout",          // 4034
+        Settings_HmInactivityTimeoutTooltip: "Seconds before a virtual controller is destroyed when all of its " +
+            "mapped devices are offline. 0 disables. Surviving controllers of the same type shift up to fill " +
+            "the gap and re-bind to lower slots.",                   // 4035
+        Settings_SecondsZeroNever: "seconds (0 = never)",            // 4036
+        Settings_BatteryNotify: "Battery Alerts",                    // 5524
+        Settings_BatteryNotifyDesc: "Get notified when a controller\u2019s battery runs low, before it dies mid-game.", // 5525
+        Settings_BatteryNotifyEnable: "Notify When Battery Runs Low", // 5526
+        Settings_BatteryNotifyThreshold: "Notify at or Below",       // 5527
+        Settings_BatteryNotifyVibrate: "Also Vibrate the Controller", // 5528
+        Settings_BatteryNotifyTest: "Test Notification",             // 5529
+        Settings_BatteryNotifyTestLabel: "Check the Notice",         // 5530
+        Settings_BatteryNotifyRepeat: "Repeat the Notice Every",     // 5531
+        Settings_BatteryNotifyFull: "Notify When Fully Charged",     // 5532
+        Settings_More_BatteryAlerts: "Also Vibrate the Controller, Repeat the Notice Every, Notify When Fully Charged", // 5533
+        Settings_AssignOffer: "Assignment Prompts",                  // 5536
+        Settings_AssignOfferDesc: "When a device connects while a virtual controller\u2019s page is open, PadForge " +
+            "can offer to assign it there, and Home can offer a new device a virtual controller of its own. " +
+            "Nothing is assigned until you accept an offer. Keyboards, mice, touchpads, and media keys are " +
+            "never offered.",                                        // 5537
+        Settings_AssignOfferNew: "Offer New Devices to the Open Virtual Controller", // 5538
+        Settings_AssignOfferNew_Tooltip: "Only devices PadForge has never seen before. Devices it already knows " +
+            "connect without a prompt.",                             // 5539
+        Settings_AssignOfferEmpty: "Offer Any Connecting Device When the Open Virtual Controller Has No Devices", // 5540
+        Settings_AssignOfferEmpty_Tooltip: "New or already known. Once the virtual controller has a device " +
+            "assigned, this prompt no longer appears.",              // 5541
+        Settings_AssignOfferHome: "Offer New Devices on Home",       // 5542
+        Settings_AssignOfferHome_Tooltip: "Home asks once about each new device that no virtual controller uses. " +
+            "Use It makes a virtual controller for it, and Not Now ends the offer for that device.", // 5543
+        Settings_PollingRateCustomBox: "Custom polling rate in hertz", // 7245
+        Settings_PollingPicking: "Timing this PC to pick its polling rate\u2026", // 7254
+        Settings_PollingPickRate: "Rate",                            // 7261
+        Settings_PollingPickProcessor: "Processor"                   // 7262
+    };
+
+    // string.Format with the arguments in order, as FormatTextConverter
+    // gives them (Converter/FoldSummaryConverters.cs 141-158): an int reads
+    // as ToString() writes it, digits with no separators.
+    function format(f, args) {
+        return f.replace(/\{(\d+)\}/g, function (all, i) { return args[+i] == null ? "" : String(args[+i]); });
+    }
+
+    // The groups in their order (SettingsPage.xaml.cs 55-62), each with its
+    // button's icon (279-306): the sidebar's Settings and Devices lines,
+    // the chip and the shield (Resources/Shell.xaml 16, 19, 57 and 58).
+    // The key is the SettingsGroup the box names (SettingsViewModel.cs
+    // 2622).
+    var GROUPS = [
+        { key: "General", words: W.Settings_Group_General, icon: "settings" },
+        { key: "Input", words: W.Settings_Group_Input, icon: "devices" },
+        { key: "Hardware", words: W.Settings_Group_Hardware, icon: "chip" },
+        { key: "Data", words: W.Settings_Group_Data, icon: "shield" }
+    ];
+
+    // -- The search (Controls/SettingSearch.cs) --
+
+    // Words (54-57): the query split on white space, as String.Split with
+    // no separators splits it (char.IsWhiteSpace), each word kept that
+    // holds a letter or a digit (char.IsLetterOrDigit).
+    var WHITE = /[\t-\r \u0085\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000]+/;
+    var LETTER_OR_DIGIT = /[\p{L}\p{Nd}]/u;
+    function searchWords(query) {
+        return str(query).split(WHITE).filter(function (w) { return LETTER_OR_DIGIT.test(w); });
+    }
+
+    // Matches (60-67): every word is in the text, compared as the
+    // interface's language compares text with case, accents, width, kana
+    // type and symbols set aside (CompareInfo.IndexOf with Loose, 48-49).
+    // The page folds both texts and looks for each word in the text: NFKD
+    // for width, combining marks dropped for accents, lower case for case,
+    // and white space, punctuation and symbols dropped for symbols. Kana
+    // type is not folded.
+    var IGNORED = /[\p{M}\p{Z}\p{P}\p{S}\p{Cc}\p{Cf}]/gu;
+    function fold(s) { return str(s).normalize("NFKD").toLowerCase().replace(IGNORED, ""); }
+    function matches(text, words) {
+        if (!words.length || !text) return false;
+        var t = fold(text);
+        for (var i = 0; i < words.length; i++) if (t.indexOf(fold(words[i])) < 0) return false;
+        return true;
+    }
+
+    // TextOf (75-109): what an item shows and says. Each TextBlock's text,
+    // each control's string content (a switch's words, which name the
+    // switch and are not drawn), each string tooltip and each Terms in it.
+    // A reset button's words are left out, and so is any part collapsed
+    // inside the item. A ComboBox gives its tooltip and none of its items,
+    // and the rows of a list (st-template) give nothing, since a list's
+    // items are not in the logical tree. A NumberBox gives its tooltip and
+    // not its digits.
+    function textOf(item) {
+        var out = [];
+        function add(s) { if (s && /\S/.test(s)) out.push(s); }
+        function gather(node, isItem) {
+            if (node.nodeType === 3) {
+                add(node.nodeValue);
+                return;
+            }
+            if (node.nodeType !== 1) return;
+            var kind = node.getAttribute("data-ui");
+            if (kind === "SettingResetButton") return;
+            if (kind === "ComboBox") {
+                add(node.getAttribute("data-tip"));
+                return;
+            }
+            if (node.classList.contains("ui-combo") || node.classList.contains("st-template")) return;
+            if (!isItem && node.hidden) return;
+            if (node.tagName === "INPUT") {
+                if (node.type === "checkbox") add(node.getAttribute("aria-label"));
+                return;
+            }
+            add(node.title);
+            add(node.getAttribute("data-terms"));
+            for (var c = node.firstChild; c; c = c.nextSibling) gather(c, false);
+        }
+        gather(item, true);
+        return out.join(" ");
+    }
+
+    // An item (SettingItem.cs): its own rule shows it or not (stOwn), and
+    // while the search leaves it out it stays hidden whatever that rule
+    // says (IsFilteredOut, 28-37 and 69-74).
+    function filterOut(item, out) {
+        item.stFiltered = out;
+        item.hidden = out || !item.stOwn;
+    }
+    function holdsItems(part) { return !!part.querySelector(".st-item"); }
+
+    // Walk (156-201): the items under a part, filtered, and how many show.
+    // A container's count is its items'. A leaf counts when it matches and
+    // its own rule shows it. A fold part with a match inside opens for the
+    // search. A More row's word and hint are not its rows' context
+    // (180-183).
+    function walk(parent, context, words, opened) {
+        var count = 0;
+        for (var c = parent.firstElementChild; c; c = c.nextElementSibling) {
+            if (c.classList.contains("st-item")) {
+                if (holdsItems(c)) {
+                    var inner = walk(c, context, words, opened);
+                    filterOut(c, inner === 0);
+                    if (c.stOwn) count += inner;
+                } else {
+                    var match = matches(textOf(c) + " " + context, words);
+                    filterOut(c, !match);
+                    if (match && c.stOwn) count++;
+                }
+            } else if (c.boxFold) {
+                var found = walk(c, context, words, opened);
+                if (found > 0 && !c.boxFold.expanded) {
+                    c.boxFold.showForSearch(true);
+                    opened.push(c);
+                }
+                count += found;
+            } else {
+                count += walk(c, context, words, opened);
+            }
+        }
+        return count;
+    }
+
+    // Filter (115-127): each card under a group's panel is walked with its
+    // title, its Terms and the group's name for context, and a card where
+    // nothing shows collapses.
+    function filter(panel, groupName, words, opened) {
+        var shown = 0;
+        panel.querySelectorAll(".st-card").forEach(function (card) {
+            var context = [card.getAttribute("data-card"), card.getAttribute("data-terms"), groupName]
+                .filter(function (s) { return s && /\S/.test(s); }).join(" ");
+            var count = walk(card, context, words, opened);
+            card.hidden = count === 0;
+            shown += count;
+        });
+        return shown;
+    }
+
+    // Clear (131-141): every item and card as the page's own rules have it.
+    function clearFilter(panel) {
+        panel.querySelectorAll(".st-item").forEach(function (item) { filterOut(item, false); });
+        panel.querySelectorAll(".st-card").forEach(function (card) { card.hidden = false; });
+    }
+
+    // -- Parts --
+
+    // A SettingItem (SettingItem.cs) with the page's hairline over it, the
+    // card's whole width (Rule, 23-27), or with none.
+    function settingItem(rule) {
+        var item = S.h("div", "st-item" + (rule === false ? "" : " st-rule"));
+        item.stOwn = true;
+        item.stFiltered = false;
+        return item;
+    }
+
+    // A card (777-779 and the others): CardBorder with no padding and 14
+    // under it (264-271), its title and Terms the search's context, its
+    // head a DockPanel 52 tall at the least, 20 in at its start and 10 at
+    // its end, with the title at 16 SemiBold (CardTitle, ControllerIcons.xaml
+    // 221-226), tipped with the Terms, and Reset All docked at its end,
+    // tipped Reset and the card's title, which runs ResetCardCommand with
+    // the card's name.
+    function card(m, title, terms, part) {
+        var c = S.h("div", "card-border st-card");
+        c.setAttribute("data-card", title);
+        c.setAttribute("data-terms", terms);
+        var head = S.h("div", "st-card-head");
+        var t = S.h("div", "st-card-title", title);
+        t.title = terms;
+        head.appendChild(t);
+        head.appendChild(m.kit.resetAllButton(m.src, m.vm, "ResetCardCommand",
+            format(W.Pad_ResetSection_Format, [title]), part));
+        c.appendChild(head);
+        return c;
+    }
+
+    // A row (SettingRow, MinHeight 44) whose label is DzLabel's words, which
+    // wrap in the room the row's parts leave (74-78).
+    function row(m, label) {
+        var r = m.kit.settingRow({ minHeight: 44 });
+        r.add(m.kit.rowLabel("st-label", label));
+        return r;
+    }
+
+    // SettingResetButton for a member, tipped Reset and the row's label.
+    function reset(m, prop, label) {
+        return m.kit.settingReset(m.src, m.vm, "ResetSettingCommand", label, prop);
+    }
+
+    // A switch row: the label, the switch with the same words and the
+    // tooltip the markup gives it, and the reset.
+    function switchItem(m, prop, label, tip, rule) {
+        var item = settingItem(rule);
+        var r = row(m, label);
+        var sw = m.kit.switchCheck(m.src, m.vm, prop, label, tip);
+        r.add(sw, reset(m, prop, label));
+        item.appendChild(r);
+        item.stSwitch = sw;
+        return item;
+    }
+
+    // A whole number in the page's NumberBox (52-72): WPF-UI's NumberBox,
+    // 64 wide unless asked wider, its digits at the right, corners 6 and
+    // no spin buttons, though the arrow keys and Page Up and Down still
+    // step it (settings.css). Its Value is bound both ways to an int
+    // member and written whenever the box takes a value (UpdateSourceTrigger
+    // PropertyChanged): on Enter, when the focus leaves, and on a step.
+    // WPF writes a double to an int as Convert.ToInt32 does, to the
+    // nearest, a half to the even neighbor, and writes nothing for no
+    // value, which no int takes. The box's value shows again a moment
+    // later (settle). An answer to one of the box's own writes moves
+    // nothing, so steps taken faster than the box answers do not flicker
+    // (ours).
+    function numberBox(m, prop, o) {
+        var box = S.h("span", "st-number" + (o.cls ? " " + o.cls : ""));
+        box.setAttribute("data-ui", "NumberBox");
+        box.setAttribute("data-min", String(o.min));
+        box.setAttribute("data-max", String(o.max));
+        if (o.tip) box.title = o.tip;
+        var input = m.kit.keyboardRing(m.src, S.h("input", "text-box"));
+        input.type = "text";
+        input.spellcheck = false;
+        input.autocomplete = "off";
+        input.setAttribute("aria-label", o.label);
+        var v = m.vm[prop];
+        input.value = typeof v === "number" ? String(v) : "";
+        box.appendChild(input);
+        var sent = [];
+        function shown(now) {
+            if (box.boxNumber && typeof now === "number") box.boxNumber.set(now);
+            if (o.after) o.after();
+        }
+        input.addEventListener("change", function () {
+            var value = box.boxNumber ? box.boxNumber.value : null;
+            if (typeof value === "number" && isFinite(value)) {
+                var whole = m.kit.roundEven(value);
+                sent.push(whole);
+                m.src.set(m.vm, prop, whole);
+            }
+            m.src.settle(m.vm, prop, shown);
+            if (o.after) o.after();
+        });
+        m.src.watch(m.vm, prop, function (now) { if (!ours(sent, now)) shown(now); });
+        box.stInput = input;
+        box.setEnabled = function (on) { input.disabled = !on; };
+        return box;
+    }
+
+    // A unit after its number (DzPercent, 104-108): 12 after it, on one
+    // line.
+    function unit(words) { return S.h("span", "st-unit", words); }
+
+    // -- The Input group (771-1113) --
+
+    function inputGroup(m) {
+        var cards = [];
+
+        // Input Engine (777-946).
+        var engine = card(m, W.Settings_InputEngine, W.Settings_InputEngineDesc, "InputEngine");
+        engine.appendChild(switchItem(m, "AutoStartEngine", W.Settings_AutoStart));
+        engine.appendChild(pollingItem(m));
+        var timeout = settingItem();
+        var tr = row(m, W.Settings_HmInactivityTimeout);
+        tr.add(numberBox(m, "HmInactivityDestroyTimeoutSeconds", {
+            min: 0, max: 3600, label: W.Settings_HmInactivityTimeout, tip: W.Settings_HmInactivityTimeoutTooltip
+        }), unit(W.Settings_SecondsZeroNever), reset(m, "HmInactivityDestroyTimeoutSeconds", W.Settings_HmInactivityTimeout));
+        timeout.appendChild(tr);
+        engine.appendChild(timeout);
+        cards.push(engine);
+
+        // Assignment Prompts (953-1003).
+        var offers = card(m, W.Settings_AssignOffer, W.Settings_AssignOfferDesc, "AssignmentPrompts");
+        offers.appendChild(switchItem(m, "AssignOfferNewDevice", W.Settings_AssignOfferNew, W.Settings_AssignOfferNew_Tooltip));
+        offers.appendChild(switchItem(m, "AssignOfferEmptySlot", W.Settings_AssignOfferEmpty, W.Settings_AssignOfferEmpty_Tooltip));
+        offers.appendChild(switchItem(m, "AssignOfferHome", W.Settings_AssignOfferHome, W.Settings_AssignOfferHome_Tooltip));
+        cards.push(offers);
+
+        cards.push(batteryCard(m));
+        return cards;
+    }
+
+    // The Polling Rate item (826-930): the row, and under it the note on how
+    // the rate was picked, the progress of a pick, its links and the how.
+    function pollingItem(m) {
+        var Kit = m.kit, vm = m.vm, item = settingItem();
+        var r = row(m, W.Settings_PollingRate);
+
+        // PollingRateList (829-841): the list of PollingRateChoice entries,
+        // 262 wide at the least, whose pick is the entry the box holds
+        // (SelectedItem, TwoWay). A pick of a line writes nothing
+        // (SettingsViewModel.PollingRate.cs 151-152), and the keys step over
+        // the lines (PollingRateListKeys.StepsOverLines, as the shared
+        // ComboBox steps over disabled options). Its tooltip says how often
+        // the engine is woken (FormatTextConverter over
+        // PollingWakesPerSecond).
+        var select = S.h("select", "st-rate-list");
+        select.setAttribute("data-ui", "ComboBox");
+        select.setAttribute("aria-label", W.Settings_PollingRate);
+        select.style.minWidth = "262px";
+        var choices = [];
+        select.boxItemView = function (o, i) { return Kit.rateView(choices[i]); };
+        function tip() {
+            var wakes = vm.PollingWakesPerSecond;
+            select.setAttribute("data-tip", typeof wakes === "number" ? format(W.Settings_PollingRateTooltip_Format, [wakes]) : "");
+            if (UI && UI.refresh && select.hidden) UI.refresh(select);
+        }
+        function pick() {
+            select.selectedIndex = choices.indexOf(vm.SelectedPollingRateChoice);
+            if (UI && UI.refresh && select.hidden) UI.refresh(select);
+        }
+        // The list keeps its entries and rewords them in place when the
+        // pick or the language changes (RewordPollingRateRow, 198-208), so
+        // the page watches each entry's words as well as the list.
+        var watched = [];
+        function list() {
+            choices = Array.isArray(vm.PollingRateChoices) ? vm.PollingRateChoices : [];
+            while (select.firstChild) select.removeChild(select.firstChild);
+            choices.forEach(function (c, i) {
+                var line = !c || c.IsSeparator === true;
+                var o = S.h("option", line ? "pr-rate-line" : null, line ? "" : str(c.Name));
+                o.value = String(i);
+                o.disabled = line;
+                select.appendChild(o);
+                if (!line && watched.indexOf(c) < 0) {
+                    watched.push(c);
+                    m.src.watch(c, ["Name", "Tag", "HzText", "MsText"], function () { m.src.frame(list); });
+                }
+            });
+            pick();
+        }
+        select.addEventListener("change", function () {
+            var c = choices[select.selectedIndex];
+            if (c && c.IsSeparator !== true) m.src.set(vm, "SelectedPollingRateChoice", c);
+            m.src.settle(vm, "SelectedPollingRateChoice", pick);
+        });
+        m.src.watch(vm, "PollingRateChoices", list);
+        m.src.watch(vm, "SelectedPollingRateChoice", pick);
+        m.src.watch(vm, "PollingWakesPerSecond", tip);
+        tip();
+        list();
+
+        // The custom rate (842-857): 10 after the list while the rate shows
+        // as Custom Rate, the box 86 wide at the least, Hz 8 after it and
+        // the time between two passes 8 after that in the secondary text
+        // (PollingRateMsConverter over the box's text and value).
+        var custom = S.h("span", "st-rate-custom");
+        var ms = S.h("span", "st-rate-ms");
+        var number = numberBox(m, "PollingRateCustomHz", {
+            min: Kit.RATE_LEAST, max: Kit.RATE_MOST, label: W.Settings_PollingRateCustomBox, cls: "st-rate-box",
+            after: function () { interval(); }
+        });
+        function interval() {
+            ms.textContent = Kit.rateInterval(number.stInput.value, number.boxNumber ? number.boxNumber.value : null, W.Common_Ms);
+        }
+        number.stInput.addEventListener("input", interval);
+        custom.appendChild(number);
+        custom.appendChild(S.h("span", "st-rate-hz", W.Common_Hz));
+        custom.appendChild(ms);
+        function customShown() {
+            custom.hidden = vm.PollingRateIsCustom !== true;
+            interval();
+        }
+        m.src.watch(vm, "PollingRateIsCustom", customShown);
+        customShown();
+
+        // The note of a profile that holds its own rate (858-860): in the
+        // wait color, beside the list and before it, the part of the row
+        // that gives way and wraps (RowStatus, 109-121), shown while it has
+        // words.
+        var note = S.h("span", "st-row-status st-wait");
+        note.setAttribute("data-fills", "");
+        note.setAttribute("data-aside", "");
+        function noteShown() {
+            note.textContent = str(vm.PollingOverrideNote);
+            note.hidden = !str(vm.PollingOverrideNote);
+        }
+        m.src.watch(vm, "PollingOverrideNote", noteShown);
+        noteShown();
+
+        r.add(select, custom, note, reset(m, "PollingRateHz", W.Settings_PollingRate));
+        item.appendChild(r);
+        item.appendChild(pickNote(m));
+        return item;
+    }
+
+    // Under the Polling Rate row (865-928), 20 in at the sides and 12 over
+    // the next row. First the note in three runs, the middle one SemiBold
+    // in the text color, which a screen reader reads when it changes
+    // (LiveText.Polite). Then the progress while a pick measures, the
+    // links How It Was Picked (while there is a pick) and Pick Again, and
+    // the how, open on asking.
+    function pickNote(m) {
+        var vm = m.vm;
+        var under = S.h("div", "st-pick");
+        var line = S.h("div", "st-pick-note");
+        line.setAttribute("aria-live", "polite");
+        var lead = S.h("span"), bold = S.h("span", "st-pick-bold"), trail = S.h("span");
+        line.appendChild(lead);
+        line.appendChild(bold);
+        line.appendChild(trail);
+        under.appendChild(line);
+
+        var bar = progressBar(m, W.Settings_PollingPicking);
+        under.appendChild(bar);
+
+        var links = S.h("div", "st-pick-links");
+        var how = linkButton(m, "TogglePollingPickHowCommand");
+        how.classList.add("st-pick-how-link");
+        var again = linkButton(m, "PickPollingRateAgainCommand");
+        links.appendChild(how);
+        links.appendChild(again);
+        under.appendChild(links);
+
+        // The how (879-926): on the control's second fill, 12 by 10 inside,
+        // corners 8, its words, then the table of rates under Rate and
+        // Processor, each column as wide as its widest cell, the rows the
+        // pick took in the hot ember.
+        var box = S.h("div", "st-pick-how");
+        var howText = S.h("div", "st-pick-how-text");
+        var table = S.h("div", "st-pick-table");
+        table.appendChild(S.h("span"));
+        table.appendChild(S.h("span", "st-pick-head", W.Settings_PollingPickRate));
+        table.appendChild(S.h("span", "st-pick-head", W.Settings_PollingPickProcessor));
+        var rowsAt = S.h("div", "st-template st-pick-rows");
+        table.appendChild(rowsAt);
+        box.appendChild(howText);
+        box.appendChild(table);
+        under.appendChild(box);
+
+        function rows() {
+            while (rowsAt.firstChild) rowsAt.removeChild(rowsAt.firstChild);
+            (Array.isArray(vm.PollingPickRows) ? vm.PollingPickRows : []).forEach(function (p) {
+                var hot = p && p.IsPicked === true ? " st-picked" : "";
+                rowsAt.appendChild(S.h("span", "st-pick-cell" + hot, str(p && p.Name)));
+                rowsAt.appendChild(S.h("span", "st-pick-cell st-pick-num" + hot, str(p && p.HzText)));
+                rowsAt.appendChild(S.h("span", "st-pick-cell st-pick-num" + hot, str(p && p.ShareText)));
+            });
+        }
+        function sync() {
+            lead.textContent = str(vm.PollingPickLead);
+            bold.textContent = str(vm.PollingPickBold);
+            trail.textContent = str(vm.PollingPickTrail);
+            bar.setShown(vm.PollingPickMeasuring === true);
+            links.hidden = vm.PollingPickLinksShown !== true;
+            how.textContent = str(vm.PollingPickHowLink);
+            how.hidden = vm.PollingPickHowLinkShown !== true;
+            again.textContent = str(vm.PollingPickAgainLink);
+            box.hidden = vm.PollingPickHowOpen !== true;
+            howText.textContent = str(vm.PollingPickHowText);
+            rows();
+        }
+        m.src.watch(vm, ["PollingPickLead", "PollingPickBold", "PollingPickTrail", "PollingPickMeasuring",
+            "PollingPickLinksShown", "PollingPickHowLink", "PollingPickHowLinkShown", "PollingPickAgainLink",
+            "PollingPickHowOpen", "PollingPickHowText", "PollingPickRows"], function () { m.src.frame(sync); });
+        sync();
+        return under;
+    }
+
+    // LinkButton (App.xaml 968-989): its words underlined at 13 in the hot
+    // ember, in the link's hover color under the pointer, running a command
+    // of the box's.
+    function linkButton(m, command) {
+        var b = S.h("button", "st-link");
+        b.type = "button";
+        return m.kit.commandButton(m.src, b, m.vm, command);
+    }
+
+    // WPF-UI's ProgressBar while it is indeterminate (wpfui
+    // Controls/ProgressBar/ProgressBar.xaml 60-108), 4 tall and 6 under the
+    // note: its track clear (ProgressBarIndeterminateBackground,
+    // ControlFillColorTransparent, wpfui Dark.xaml 553), and inside it, 1
+    // in, a glow 200 wide with corners 2 in the accent
+    // (ProgressBarForeground, SystemAccentColorPrimary, Dark.xaml 550,
+    // ember in PadForge, EmberTheme.cs 105). WPF moves the glow from just
+    // out of sight at the start to 200 past the end at 200 a second, whole
+    // pixels of travel, then waits a second and starts over, and stops it
+    // while the bar is not shown (wpf ProgressBar.cs 220-263 at 3cff265).
+    function progressBar(m, name) {
+        var bar = S.h("div", "st-progress");
+        bar.hidden = true;
+        bar.setAttribute("role", "progressbar");
+        bar.setAttribute("aria-label", name);
+        var clip = S.h("div", "st-progress-clip");
+        var glow = S.h("div", "st-progress-glow");
+        clip.appendChild(glow);
+        bar.appendChild(clip);
+        var run = null, width = -1;
+        function start() {
+            var w = bar.hidden ? 0 : clip.clientWidth;
+            if (w === width) return;
+            width = w;
+            if (run) run.cancel();
+            run = null;
+            if (w <= 0) return;
+            var travel = Math.floor(w + 400) / 200 * 1000, pause = 1000;
+            run = glow.animate([
+                { transform: "translateX(-200px)", offset: 0 },
+                { transform: "translateX(" + (w + 200) + "px)", offset: travel / (travel + pause) },
+                { transform: "translateX(" + (w + 200) + "px)", offset: 1 }
+            ], { duration: travel + pause, iterations: Infinity });
+        }
+        var sizer = new ResizeObserver(start);
+        sizer.observe(clip);
+        m.src.offs.push(function () {
+            sizer.disconnect();
+            if (run) run.cancel();
+        });
+        bar.setShown = function (on) {
+            if (bar.hidden === !on) return;
+            bar.hidden = !on;
+            start();
+        };
+        return bar;
+    }
+
+    // Battery Alerts (1009-1110): Notify When Battery Runs Low and its
+    // threshold, the test, and under More the vibration, the repeat and the
+    // notice when full. The threshold, the test, the vibration and the
+    // repeat are enabled while the low notice is on (1043, 1057, 1075 and
+    // 1088).
+    function batteryCard(m) {
+        var vm = m.vm, Kit = m.kit;
+        var c = card(m, W.Settings_BatteryNotify, W.Settings_BatteryNotifyDesc, "BatteryAlerts");
+        c.appendChild(switchItem(m, "BatteryNotifyEnabled", W.Settings_BatteryNotifyEnable));
+
+        var threshold = settingItem();
+        var tr = row(m, W.Settings_BatteryNotifyThreshold);
+        var thresholdBox = numberBox(m, "BatteryNotifyThreshold", { min: 5, max: 50, label: W.Settings_BatteryNotifyThreshold });
+        tr.add(thresholdBox, unit("%"), reset(m, "BatteryNotifyThreshold", W.Settings_BatteryNotifyThreshold));
+        threshold.appendChild(tr);
+        c.appendChild(threshold);
+
+        // Check the Notice (1050-1063): Test Notification runs
+        // TestBatteryNotify_Click (SettingsPage.xaml.cs 274-275) on the box,
+        // and keeps the reset's slot, 44 at its end, so it ends where the
+        // card's switches end. It has no reset.
+        var test = settingItem();
+        var xr = row(m, W.Settings_BatteryNotifyTestLabel);
+        var tb = S.h("button", "ui-button st-button", W.Settings_BatteryNotifyTest);
+        tb.type = "button";
+        Kit.commandButton(m.src, tb, vm, "TestBatteryNotify_Click");
+        xr.add(tb);
+        test.appendChild(xr);
+        c.appendChild(test);
+
+        // More (1064-1109): the More row draws the hairline over itself and
+        // over its open part, so the item that holds it and the first row
+        // in it draw none.
+        var moreItem = settingItem(false);
+        var more = Kit.moreRow("Settings.Input.BatteryAlerts.More", W.Common_More, W.Settings_More_BatteryAlerts);
+        more.classList.add("st-more");
+        var vibrate = switchItem(m, "BatteryNotifyVibrate", W.Settings_BatteryNotifyVibrate, null, false);
+        more.body.appendChild(vibrate);
+        var repeat = settingItem();
+        var rr = row(m, W.Settings_BatteryNotifyRepeat);
+        var repeatBox = numberBox(m, "BatteryNotifyRepeatMinutes", { min: 0, max: 60, label: W.Settings_BatteryNotifyRepeat });
+        rr.add(repeatBox, unit(W.Common_MinutesZeroNever), reset(m, "BatteryNotifyRepeatMinutes", W.Settings_BatteryNotifyRepeat));
+        repeat.appendChild(rr);
+        more.body.appendChild(repeat);
+        more.body.appendChild(switchItem(m, "BatteryNotifyFull", W.Settings_BatteryNotifyFull));
+        moreItem.appendChild(more);
+        c.appendChild(moreItem);
+
+        function enabled() {
+            var on = vm.BatteryNotifyEnabled === true;
+            thresholdBox.setEnabled(on);
+            tb.setEnabled(on);
+            vibrate.stSwitch.setEnabled(on);
+            repeatBox.setEnabled(on);
+        }
+        m.src.watch(vm, "BatteryNotifyEnabled", enabled);
+        enabled();
+        return c;
+    }
+
+    // -- The frame (247-325) --
+
+    // What the page wrote to the box and the box has not answered yet. The
+    // box answers each write in order with the value it then holds,
+    // so an answer to one of the page's own writes
+    // moves nothing, and any other value is the box's own or another
+    // page's.
+    function ours(sent, v) {
+        var at = sent.indexOf(v);
+        if (at < 0) {
+            sent.length = 0;
+            return false;
+        }
+        sent.splice(0, at + 1);
+        return true;
+    }
+
+    // SettingsSearchBox (279-298): WPF-UI's TextBox with the search line at
+    // 14 as its icon, 36 tall at the least, 10 inside at its sides, corners
+    // 8, which is the Devices page's search box (pages/devices.css) on a
+    // basis of 300. Its text goes to SettingsSearchText as each letter lands
+    // (TwoWay, PropertyChanged), and the page applies it at once, as
+    // PadForge's view model raises the change in the same call. Escape
+    // empties a box that holds text (SearchBox_PreviewKeyDown,
+    // SettingsPage.xaml.cs 252-257).
+    function searchBox(m) {
+        var box = S.h("div", "dv-search st-search");
+        var icon = UI.strokeIcon(Icons.LINES.search, 14, 2);
+        icon.classList.add("dv-search-icon");
+        box.appendChild(icon);
+        var slot = S.h("div", "dv-search-slot");
+        var hint = S.h("span", "dv-search-hint", W.Settings_SearchPlaceholder);
+        hint.setAttribute("aria-hidden", "true");
+        var input = S.h("input", "dv-search-input");
+        input.type = "text";
+        input.autocomplete = "off";
+        input.spellcheck = false;
+        input.setAttribute("aria-label", W.Settings_SearchPlaceholder);
+        slot.appendChild(hint);
+        slot.appendChild(input);
+        box.appendChild(slot);
+        // The clear button (wpfui TextBox.xaml 175-204, TextBox.cs 207-244):
+        // 4 from the end while the box has the focus and text. It empties
+        // the box and keeps the focus in it.
+        var clear = S.h("button", "dv-search-clear");
+        clear.type = "button";
+        clear.tabIndex = -1;
+        clear.hidden = true;
+        clear.setAttribute("aria-hidden", "true");
+        clear.appendChild(UI.symbol("Dismiss24", 14));
+        box.appendChild(clear);
+        box.appendChild(S.h("span", "dv-search-accent"));
+        var s = m.search = { box: box, input: input, caret: 0 };
+
+        function syncClear() { clear.hidden = !(document.activeElement === input && input.value !== ""); }
+        s.sync = function () {
+            hint.hidden = input.value !== "";
+            syncClear();
+        };
+        function typed() {
+            m.query = input.value;
+            if (m.vm) {
+                m.sentWords.push(input.value);
+                m.src.set(m.vm, "SettingsSearchText", input.value);
+            }
+            s.sync();
+            applyView(m, true);
+        }
+        m.page.listen(input, "input", typed);
+        // OnGotFocus (wpfui TextBox.cs 207-214) puts the caret at the end.
+        // A browser selects the whole text on a keyboard focus after the
+        // focus event, so the caret is put back a moment later, as on the
+        // Devices page (pages/devices.js).
+        m.page.keyboardLast();
+        m.page.listen(input, "focus", function () {
+            var keys = m.page.keyboardLast();
+            box.classList.add("focused");
+            input.classList.toggle("kb", keys);
+            syncClear();
+            window.clearTimeout(s.caret);
+            if (!keys) return;
+            s.caret = window.setTimeout(function () {
+                s.caret = 0;
+                if (mounted === m && document.activeElement === input) input.setSelectionRange(input.value.length, input.value.length);
+            }, 0);
+        });
+        m.page.listen(input, "blur", function () {
+            box.classList.remove("focused");
+            input.classList.remove("kb");
+            syncClear();
+        });
+        m.page.listen(input, "keydown", function (e) {
+            if (e.key !== "Escape" || input.value === "") return;
+            input.value = "";
+            typed();
+            e.preventDefault();
+            e.stopPropagation();
+        });
+        m.page.listen(clear, "mousedown", function (e) { e.preventDefault(); });
+        m.page.listen(clear, "click", function () {
+            input.value = "";
+            typed();
+            input.focus();
+        });
+        s.sync();
+        return box;
+    }
+
+    // A group button (SettingsGroupButton, 124-172): its line icon at 16 on
+    // a stroke of 1.8, 10 before its name, 38 tall at the least, 14 in and
+    // 12 at its end, 2 over the next, corners 8, and the ember bar at its
+    // leading edge while its group shows. A press empties the search box
+    // and opens its group (Group_Checked, SettingsPage.xaml.cs 176-182). A
+    // radio button that is checked already raises no Checked, so a press on
+    // the open group's button does nothing. The arrows move the focus to
+    // the button above or below, as WPF's directional navigation does.
+    function groupButton(m, g) {
+        var b = S.h("button", "st-group-button");
+        b.type = "button";
+        b.setAttribute("role", "radio");
+        b.setAttribute("aria-checked", "false");
+        b.appendChild(S.h("span", "st-pick-bar"));
+        var icon = UI.strokeIcon(Icons.LINES[g.icon], 16, 1.8);
+        icon.classList.add("st-group-icon");
+        b.appendChild(icon);
+        b.appendChild(S.h("span", "st-group-words", g.words));
+        m.page.listen(b, "click", function () {
+            if (!b.classList.contains("checked")) openGroup(m, g.key);
+        });
+        m.page.listen(b, "keydown", function (e) {
+            var step = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+            if (!step) return;
+            var at = m.buttons.indexOf(b) + step;
+            if (at >= 0 && at < m.buttons.length) m.buttons[at].focus();
+            e.preventDefault();
+        });
+        return b;
+    }
+
+    function openGroup(m, key) {
+        if (!m.vm) return;
+        m.search.input.value = "";
+        m.query = "";
+        m.group = key;
+        m.sentWords.push("");
+        m.src.set(m.vm, "SettingsSearchText", "");
+        m.sentGroups.push(key);
+        m.src.set(m.vm, "SelectedSettingsGroup", key);
+        m.search.sync();
+        applyView(m, true);
+    }
+
+    // ApplyView (SettingsPage.xaml.cs 107-153): the selected group while
+    // the box is empty, and while it holds a word the matching rows of
+    // every group under their headings, the first heading with nothing over
+    // it and the next 16 under the card above. A fold the last search
+    // opened is closed first. The line says no setting matches when none
+    // does. The group buttons read checked only while the box is empty
+    // (SyncGroupButtons, 157-169). A change of the group or the words
+    // scrolls the page to its top (Vm_PropertyChanged, 79-83).
+    function applyView(m, toTop) {
+        m.applyQueued = false;
+        m.opened.forEach(function (part) { part.boxFold.endSearch(); });
+        m.opened = [];
+        var words = searchWords(m.query);
+        var searching = words.length > 0;
+        var selected = m.group || "General";
+        var total = 0, first = true;
+        GROUPS.forEach(function (g) {
+            var v = m.groups[g.key];
+            if (!searching) {
+                clearFilter(v.panel);
+                v.heading.hidden = true;
+                v.panel.hidden = g.key !== selected;
+                return;
+            }
+            var shown = filter(v.panel, g.words, words, m.opened);
+            total += shown;
+            v.panel.hidden = shown === 0;
+            v.heading.hidden = shown === 0;
+            if (shown === 0) return;
+            v.heading.classList.toggle("st-first", first);
+            first = false;
+        });
+        if (searching && total === 0) {
+            m.none.textContent = format(W.Settings_SearchNone_Format, [m.query.trim()]);
+            m.none.hidden = false;
+        } else {
+            m.none.hidden = true;
+        }
+        m.buttons.forEach(function (b, i) {
+            var on = !searching && GROUPS[i].key === selected;
+            b.classList.toggle("checked", on);
+            b.setAttribute("aria-checked", on ? "true" : "false");
+        });
+        if (toTop) m.root.scrollTop = 0;
+    }
+
+    // A change on the box while the box holds a word filters again on the
+    // next frame, as a row whose own rule changes mid-search is filtered
+    // too (QueueApply, 84-90 and 100-105).
+    function queueApply(m) {
+        if (m.applyQueued || !searchWords(m.query).length) return;
+        m.applyQueued = true;
+        m.src.frame(function () { if (mounted === m && m.applyQueued) applyView(m, false); });
+    }
+
+    // -- Mount --
+
+    var mounted = null;
+    // The page's place when it was left: PadForge keeps the page and its
+    // scroll offset, and only a change of the group or the words scrolls
+    // it.
+    var kept = 0;
+
+    function mount(root) {
+        var Kit = window.BoxPadKit;
+        var m = {
+            root: root, kit: Kit, page: new Kit.Source(), src: new Kit.Source(), vm: null, query: "",
+            group: "General", sentWords: [], sentGroups: [], opened: [], buttons: [], groups: {},
+            applyQueued: false, off: null
+        };
+        mounted = m;
+
+        // PageColumn (264-325): 36 at the sides, 26 over the title, 1040
+        // wide at the most at the page's start. The title and the search
+        // box share a line that wraps (FlexLinePanel, 266-299).
+        var column = S.h("div", "page-column pad-kit st-page");
+        var titles = S.h("div", "st-title-line");
+        titles.appendChild(S.h("h1", "page-title st-title", W.Settings_Title));
+        titles.appendChild(searchBox(m));
+        column.appendChild(titles);
+
+        // The group buttons and the groups (301-325), a line that wraps.
+        var body = S.h("div", "st-body");
+        var list = S.h("div", "st-group-list");
+        list.setAttribute("role", "radiogroup");
+        GROUPS.forEach(function (g) {
+            var b = groupButton(m, g);
+            m.buttons.push(b);
+            list.appendChild(b);
+        });
+        body.appendChild(list);
+
+        // GroupsHost (313-325): the rows end at the cards' end and take the
+        // card's width (SettingRow.Ends, Reach Infinity).
+        var host = S.h("div", "st-groups");
+        host.setAttribute("data-setting-row-ends", "");
+        m.none = S.h("div", "st-none");
+        m.none.setAttribute("role", "status");
+        m.none.setAttribute("aria-live", "polite");
+        m.none.hidden = true;
+        host.appendChild(m.none);
+        GROUPS.forEach(function (g) {
+            var panel = S.h("section", "st-group");
+            panel.hidden = true;
+            var heading = S.h("h2", "st-heading", g.words);
+            heading.hidden = true;
+            panel.appendChild(heading);
+            host.appendChild(panel);
+            m.groups[g.key] = { panel: panel, heading: heading };
+        });
+        body.appendChild(host);
+        column.appendChild(body);
+        root.appendChild(column);
+
+        // Ctrl+F puts the caret in the search box and selects its text
+        // (Page_PreviewKeyDown, SettingsPage.xaml.cs 243-250).
+        m.page.listen(root, "keydown", function (e) {
+            if (!e.ctrlKey || (e.key !== "f" && e.key !== "F")) return;
+            m.search.input.focus();
+            window.clearTimeout(m.search.caret);
+            m.search.caret = 0;
+            m.search.input.select();
+            e.preventDefault();
+        });
+        m.page.listen(root, "scroll", function () { if (mounted === m) kept = root.scrollTop; }, { passive: true });
+
+        applyView(m, false);
+        var md = model();
+        if (md) m.off = md.onGraph(function (r) { if (mounted === m) attach(m, r); });
+    }
+
+    // The graph's Settings. The cards are drawn again for each graph, and
+    // the page takes the group and the words the box holds.
+    function attach(m, r) {
+        m.src.close();
+        m.src = new m.kit.Source();
+        m.opened = [];
+        m.sentWords = [];
+        m.sentGroups = [];
+        var vm = r && r.Main && r.Main.Settings && typeof r.Main.Settings === "object" ? r.Main.Settings : null;
+        m.vm = vm;
+        GROUPS.forEach(function (g) {
+            var v = m.groups[g.key];
+            while (v.panel.lastChild !== v.heading) v.panel.removeChild(v.panel.lastChild);
+        });
+        m.search.input.disabled = !vm;
+        if (!vm) {
+            applyView(m, false);
+            return;
+        }
+        m.query = str(vm.SettingsSearchText);
+        m.group = str(vm.SelectedSettingsGroup) || "General";
+        if (document.activeElement !== m.search.input) m.search.input.value = m.query;
+        m.search.sync();
+        inputGroup(m).forEach(function (c) { m.groups.Input.panel.appendChild(c); });
+        UI.upgrade(m.root);
+
+        // The box's group and words, from this page or another.
+        m.src.watch(vm, "SettingsSearchText", function (v) {
+            v = str(v);
+            if (ours(m.sentWords, v) || v === m.query) return;
+            m.query = v;
+            if (document.activeElement !== m.search.input) m.search.input.value = v;
+            m.search.sync();
+            applyView(m, true);
+        });
+        m.src.watch(vm, "SelectedSettingsGroup", function (v) {
+            v = str(v) || "General";
+            if (ours(m.sentGroups, v) || v === m.group) return;
+            m.group = v;
+            applyView(m, true);
+        });
+        m.src.watch(vm, "*", function () { if (mounted === m) queueApply(m); });
+        applyView(m, false);
+        m.root.scrollTop = kept;
+    }
+
+    function unmount() {
+        var m = mounted;
+        if (!m) return;
+        // Leaving the page empties the search box (OnIsVisibleChanged,
+        // SettingsPage.xaml.cs 95-98), written before the page lets go of
+        // the box. Words that change scroll the page to its top (79-83).
+        if (m.vm && (m.query !== "" || str(m.vm.SettingsSearchText) !== "")) {
+            m.src.set(m.vm, "SettingsSearchText", "");
+            kept = 0;
+        }
+        mounted = null;
+        window.clearTimeout(m.search.caret);
+        m.src.close();
+        m.page.close();
+        if (m.off) m.off();
+        while (m.root.firstChild) m.root.removeChild(m.root.firstChild);
+    }
+
+    // The shell shows a page on each route to it, and hides it on a route
+    // elsewhere. A page that shows already stays as it is.
     S.page("settings", {
-        build: function (root) {
-            var column = S.h("div", "page-column");
-            column.appendChild(S.h("h1", "page-title", S.words.Settings_Title));
-            root.appendChild(column);
+        show: function (root) {
+            if (mounted && mounted.root === root) return;
+            unmount();
+            mount(root);
+        },
+        hide: function () {
+            unmount();
         }
     });
 })();

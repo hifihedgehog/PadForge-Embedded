@@ -680,9 +680,11 @@
     }
 
     // ResetAllButton (App.xaml 765-796): Reset All in words, docked at the
-    // end of a card's head (QuietResetButton, 741). setTip changes its
-    // tooltip and the name a screen reader reads from it.
-    function resetAllButton(src, obj, command, tip) {
+    // end of a card's head (QuietResetButton, 741), running command with
+    // arg, as the Settings page's cards run ResetCardCommand with the
+    // card's name. setTip changes its tooltip and the name a screen reader
+    // reads from it.
+    function resetAllButton(src, obj, command, tip, arg) {
         var b = h("button", "ui-button quiet-reset reset-all", SW.Pad_ResetAll);
         b.type = "button";
         b.setAttribute("data-ui", "ResetAllButton");
@@ -692,7 +694,7 @@
             if (b.boxReset) b.boxReset.sync();
         };
         b.setTip(tip);
-        return commandButton(src, b, obj, command);
+        return commandButton(src, b, obj, command, arg);
     }
 
     // The keyboard's focus visual, on WPF-UI's TextBox (pad-kit.css,

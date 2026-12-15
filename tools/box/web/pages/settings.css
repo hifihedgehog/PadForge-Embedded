@@ -1,2 +1,394 @@
-/* Settings's own styles. The page shows its frame and title alone, from
-   shell/shell.css (.page-column, .page-title). */
+/* Settings (pages/settings.js), from PadForge's Views/SettingsPage.xaml
+   (bb59658c8). Line numbers are that file's unless another is named.
+   index.html loads this file before pages/pad-kit.css, so every rule here
+   starts at the page's root, whose id outweighs the kit's classes. */
+
+/* The title and the search box (273-299): a FlexLinePanel with 16 between
+   its parts and 12 between its lines. Each part takes its basis, the
+   title 200 and the search box 300, and a part that no longer fits starts
+   the next line. The title takes what the line leaves (Grow 1). A part
+   alone on a line narrower than its basis takes the line's width
+   (Controls/FlexLinePanel.cs 130-160 and 166-235). Both stand at their
+   line's middle. */
+#page-settings .st-title-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 16px;
+    row-gap: 12px;
+}
+#page-settings .st-title {
+    flex: 1 1 200px;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+}
+/* SettingsSearchBox (279-298): the Devices page's search box
+   (pages/devices.css), on a basis of 300 in place of its width. */
+#page-settings .dv-search.st-search {
+    flex: 0 1 300px;
+    width: auto;
+    min-width: 0;
+}
+
+/* The group buttons and the groups (301-325): a FlexLinePanel 20 under the
+   title with 28 between its parts and 20 between its lines. The buttons
+   stand in a column 190 wide, and the groups take what the line leaves up
+   to 822, so at the column's 1040 the cards end where the search box
+   ends. Both stand at their line's top. */
+#page-settings .st-body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    column-gap: 28px;
+    row-gap: 20px;
+    margin-top: 20px;
+}
+#page-settings .st-group-list {
+    display: flex;
+    flex: 0 0 190px;
+    flex-direction: column;
+    width: 190px;
+}
+#page-settings .st-groups {
+    flex: 999 1 480px;
+    min-width: 0;
+    max-width: 822px;
+}
+
+/* SettingsGroupButton (131-183): 38 tall at the least, 2 over the next,
+   14 in and 12 at its end, corners 8, its name at 14 in the secondary
+   color. Under the pointer the steel hover fill and the text color.
+   While its group shows, the raised fill, the text color at SemiBold, the
+   icon in the ember and the ember bar, 3 by 18 with corners 1.5, at its
+   leading edge's middle. A press on it outranks the pointer. The keyboard
+   draws EmberFocusVisual (App.xaml 1537-1553), which PadForge makes every
+   control's focus visual (1552-1553). */
+#page-settings .st-group-button {
+    position: relative;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 38px;
+    margin: 0 0 2px;
+    padding: 0 12px 0 14px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    font: 400 14px var(--BodyFontFamily);
+    text-align: left;
+    cursor: pointer;
+}
+#page-settings .st-group-button:hover {
+    background: var(--SteelPaneHoverBrush);
+    color: var(--TextFillColorPrimaryBrush);
+}
+#page-settings .st-group-button.checked {
+    background: var(--SteelRaisedBrush);
+    color: var(--TextFillColorPrimaryBrush);
+    font-weight: 600;
+}
+#page-settings .st-group-button:focus-visible {
+    outline: 1.5px solid var(--EmberHotBrush);
+    outline-offset: 0.5px;
+}
+/* The icon (151-154): 10 before the name, in the tertiary color, or the
+   ember while the group shows. */
+#page-settings .st-group-icon {
+    flex: none;
+    margin-right: 10px;
+    color: var(--TextFillColorTertiaryBrush);
+}
+#page-settings .st-group-button.checked .st-group-icon {
+    color: var(--EmberBrush);
+}
+/* The name (155-161): 6 over and under it, and it wraps. */
+#page-settings .st-group-words {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin: 6px 0;
+    overflow-wrap: break-word;
+}
+#page-settings .st-pick-bar {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    display: none;
+    width: 3px;
+    height: 18px;
+    margin-top: -9px;
+    border-radius: 1.5px;
+    background: var(--EmberBrush);
+}
+#page-settings .st-group-button.checked .st-pick-bar {
+    display: block;
+}
+
+/* SearchNoneLine (315-317): 9 under the line over it, 14 in the secondary
+   color, and it wraps. */
+#page-settings .st-none {
+    margin-top: 9px;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 14px;
+    overflow-wrap: break-word;
+}
+
+/* A group's heading while the box holds a word (SectionTitle,
+   Resources/ControllerIcons.xaml 103-114): the body face at 13 SemiBold
+   in the secondary color, 12 over its cards, and 16 under the card above
+   it, or nothing over the first (SettingsPage.xaml.cs 137-141). */
+#page-settings .st-heading {
+    margin: 16px 0 12px;
+    color: var(--TextFillColorSecondaryBrush);
+    font: 600 13px var(--BodyFontFamily);
+}
+#page-settings .st-heading.st-first {
+    margin-top: 0;
+}
+
+/* A card (264-271): the shared CardBorder with no padding, since its head
+   and its rows keep theirs and the hairlines run from edge to edge, and
+   14 under it. */
+#page-settings .card-border.st-card {
+    margin: 0 0 14px;
+    padding: 0;
+}
+/* The card's head (781): 52 tall at the least, 20 in and 10 at its end,
+   the title docked at its start and Reset All at its end, both at its
+   middle. The title is CardTitle (ControllerIcons.xaml 221-226), the body
+   face at 16 SemiBold, on one line. */
+#page-settings .st-card-head {
+    display: flex;
+    align-items: center;
+    min-height: 52px;
+    margin: 0 10px 0 20px;
+}
+#page-settings .st-card-title {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--TextFillColorPrimaryBrush);
+    font: 600 16px var(--BodyFontFamily);
+    white-space: nowrap;
+}
+#page-settings .st-card-head > .reset-all {
+    flex: none;
+    margin-left: auto;
+}
+
+/* SettingItem (23-28, Controls/SettingItem.cs 52-61): the hairline over
+   each row, the card's whole width, which takes no room. */
+#page-settings .st-item.st-rule {
+    box-shadow: inset 0 var(--Hairline) 0 0 var(--SteelLineSoftBrush);
+}
+/* SettingRow (16-23): 20 in from the card's edge and 10 from its end, 2
+   over and under. The groups' host sets Ends with no reach (313), so the
+   row is the item's width and its parts stand at its end
+   (controls/controls.css, Ends), the label taking the room they leave. */
+#page-settings .st-item > .setting-row {
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    margin: 2px 10px 2px 20px;
+}
+/* DzLabel (74-78, App.xaml 1376-1382): 12 before the parts after it, and
+   it wraps. */
+#page-settings .st-label {
+    margin-right: 12px;
+    overflow-wrap: break-word;
+}
+/* DzPercent (104-108, App.xaml 1438-1442): 13 in the text color, 12 after
+   its number, on one line. */
+#page-settings .st-unit {
+    flex: none;
+    margin-left: 12px;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 13px;
+    white-space: nowrap;
+}
+/* RowStatus (109-128): 13, 12 before the row's control, right-aligned,
+   and it wraps. The polling rate's note is in the wait color (858-860). */
+#page-settings .st-row-status {
+    margin-right: 12px;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+    text-align: right;
+    overflow-wrap: break-word;
+}
+#page-settings .st-row-status.st-wait {
+    color: var(--WaitBrush);
+}
+
+/* The page's NumberBox (52-72): WPF-UI's NumberBox in the look
+   pages/pad-kit.css gives .text-box, 64 wide and 34 tall at the least,
+   corners 6, its digits at the right 8 inside its Padding and 2 inside
+   the text view (TextBoxView.cs 35-36), and no spin buttons. With no
+   icon and no buttons the text takes the whole box (wpfui
+   Controls/NumberBox/NumberBox.xaml 220-260). */
+#page-settings .st-number {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+}
+#page-settings .st-number > .ui-spin {
+    display: none;
+}
+#page-settings .st-number > .text-box {
+    width: 64px;
+    min-height: 34px;
+    padding: 0 10px;
+    border-radius: 6px;
+    text-align: right;
+}
+/* The custom rate's box (844-847): MinWidth 86 over the style's Width 64,
+   so 86. */
+#page-settings .st-rate-box > .text-box {
+    width: 86px;
+}
+/* The custom rate (842-857): 10 after the list, Hz 8 after the box and
+   the time between two passes 8 after that, in the secondary color, all
+   DzPercent's 13. */
+#page-settings .st-rate-custom {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    margin-left: 10px;
+    white-space: nowrap;
+}
+#page-settings .st-rate-hz,
+#page-settings .st-rate-ms {
+    margin-left: 8px;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 13px;
+}
+#page-settings .st-rate-ms {
+    color: var(--TextFillColorSecondaryBrush);
+}
+
+/* Under the Polling Rate row (865-928): 20 in at both sides and 12 over
+   the next row. The note is 13 in the tertiary color, wrapping, its
+   middle run SemiBold in the text color. */
+#page-settings .st-pick {
+    margin: 0 20px 12px;
+}
+#page-settings .st-pick-note {
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+    overflow-wrap: break-word;
+}
+#page-settings .st-pick-bold {
+    color: var(--TextFillColorPrimaryBrush);
+    font-weight: 600;
+}
+/* The progress of a pick (869-871, wpfui
+   Controls/ProgressBar/ProgressBar.xaml 60-108): 4 tall, 6 under the
+   note, a clear track, and 1 inside it a clip that holds the glow, 200
+   wide with corners 2 in the accent, which settings.js moves. */
+#page-settings .st-progress {
+    position: relative;
+    height: 4px;
+    margin-top: 6px;
+}
+#page-settings .st-progress-clip {
+    position: absolute;
+    inset: 1px;
+    overflow: hidden;
+}
+#page-settings .st-progress-glow {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 200px;
+    border-radius: 2px;
+    background: var(--EmberBrush);
+    transform: translateX(-200px);
+}
+/* The links (872-878): 6 under what is over them, in a line, How It Was
+   Picked 14 before Pick Again. LinkButton (App.xaml 968-989): its words
+   at 13 in the hot ember, underlined, on a line of 18.85, in the link's
+   hover color under the pointer. */
+#page-settings .st-pick-links {
+    display: flex;
+    align-items: center;
+    margin-top: 6px;
+}
+#page-settings .st-link {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--EmberHotBrush);
+    font: 400 13px/18.85px var(--BodyFontFamily);
+    text-decoration: underline;
+    cursor: pointer;
+}
+#page-settings .st-link:hover {
+    color: var(--LinkHoverBrush);
+}
+#page-settings .st-link:disabled {
+    cursor: default;
+}
+#page-settings .st-link:focus-visible {
+    outline: 1.5px solid var(--EmberHotBrush);
+    outline-offset: 0.5px;
+}
+#page-settings .st-link.st-pick-how-link {
+    margin-right: 14px;
+}
+/* The how (879-926): 8 under the links, 12 by 10 inside, corners 8, on
+   the control's second fill. Its words are 13 in the secondary color and
+   wrap. Under them, 6 down and at its start, the table: each column as
+   wide as its widest cell, the rate and the share 14 after the column
+   before and right-aligned, all 13 in the secondary color, and the rows
+   the pick took in the hot ember. */
+#page-settings .st-pick-how {
+    margin-top: 8px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--ControlFillColorSecondaryBrush);
+}
+#page-settings .st-pick-how-text {
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+    overflow-wrap: break-word;
+}
+#page-settings .st-pick-table {
+    display: grid;
+    grid-template-columns: auto auto auto;
+    justify-content: start;
+    margin-top: 6px;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+}
+#page-settings .st-template {
+    display: contents;
+}
+#page-settings .st-pick-head,
+#page-settings .st-pick-num {
+    margin-left: 14px;
+    text-align: right;
+}
+#page-settings .st-pick-cell.st-picked {
+    color: var(--EmberHotBrush);
+}
+
+/* Test Notification (1054-1055): the page's button, 36 tall with 14 at
+   its sides (30-37), which keeps the reset's slot, 44 at its end. */
+#page-settings .st-button {
+    flex: none;
+    margin-right: 44px;
+}
+
+/* More (1064-1109): the card has no padding, so the row stands at the
+   card's edges with no margin of its own (Margin 0), and the open part's
+   padding (20, 8, 12, 12) is what its rows hand back (-20, -8, -12,
+   -12). */
+#page-settings .more-row.st-more {
+    margin: 0;
+}
+#page-settings .more-row.st-more > .fold-body {
+    padding: 0;
+}
