@@ -61,7 +61,8 @@ public sealed partial class PageRoot
         // Its Cancel, Escape and its close button. No arg.
         Add(gw, typeof(SdlMappingDialog), "Cancel", (o, _, _) => ((SdlMappingDialog)o).Cancel());
         // A click on a row of Find's list, and a left double click on one.
-        // arg: { "index": the row's place, from 0 }.
+        // arg: { "index": the row's place, from 0 }. Select with -1 lets the
+        // picked row go (SdlMapping.cs).
         Add(gw, typeof(SdlMappingDialog), "Select", (o, a, _) =>
         {
             if (TryInt(a, "index", out int index)) ((SdlMappingDialog)o).Select(index);
