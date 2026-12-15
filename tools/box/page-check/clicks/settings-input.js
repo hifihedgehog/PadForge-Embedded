@@ -4,19 +4,20 @@
 //
 // The first part only reads: the box's Settings view model and its
 // commands, the three cards, the Polling Rate list's pick and note, and
-// each switch and number against the box's own values. With "writes":
-// true in --set the run then presses what a person presses: each group
-// button, the search box with words whose rows PadForge's search
-// (Controls/SettingSearch.cs) would show, Ctrl+F, each switch, each
-// number, the Polling Rate list, its custom box and its reset, and each
-// card's Reset All, reading every write back on a fresh connection. A
-// button or a letter applies the view on the page at once, before the box
-// answers, so only the fresh connection shows that the box took the
-// write. With "pick": true as well, Pick Again runs last. While an engine
-// runs, the box then measures itself and saves the rate it picks, so the
-// settings file differs by design (InputService.RatePick.cs 86-150), and
-// with no engine the ask waits for the next start. The clean-up puts back each value the run changed, the words
-// and the group the box held at the start, and reads them on a fresh
+// each switch and number against the box's own values. With "writes": true
+// in --set the run then presses what a person presses: each group button,
+// the search box with words whose rows PadForge's search
+// (Controls/SettingSearch.cs) would show, Ctrl+F, each switch, each number,
+// the Polling Rate list, its custom box and its reset, Test Notification
+// while the box offers its call, and each card's Reset All, reading every
+// write back on a fresh connection. A button or a letter applies the view
+// on the page at once, before the box answers, so only the fresh connection
+// shows that the box took the write. With "pick": true as well, Pick Again
+// runs last. While an engine runs, the box then measures itself and saves
+// the rate it picks, so the settings file differs by design
+// (InputService.RatePick.cs 86-150), and with no engine the ask waits for
+// the next start. The clean-up puts back each value the run changed, the
+// words and the group the box held at the start, and reads them on a fresh
 // connection. The notes give values, counts and words only.
 (async function () {
     "use strict";
@@ -273,7 +274,9 @@
         var test = q(".st-card .st-button");
         if (!test) throw new Error("no Test Notification button");
         if (!testOffered && !test.disabled) throw new Error("Test Notification is enabled with no command on the box");
-        if (testOffered) out.notes.push("the box offers TestBatteryNotify_Click");
+        if (testOffered && test.disabled !== (s.BatteryNotifyEnabled !== true))
+            throw new Error("Test Notification is " + (test.disabled ? "disabled" : "enabled") + " with BatteryNotifyEnabled " + s.BatteryNotifyEnabled);
+        if (testOffered) out.notes.push("the box offers TestBatteryNotify_Click, and Test Notification follows BatteryNotifyEnabled");
         else out.skipped.push({ line: 1051, why: "Test Notification stays disabled: the box does not offer TestBatteryNotify_Click (SettingsPage.xaml.cs 274-275) yet" });
         out.notes.push("read only: the page shows the box's three Input cards, its list pick, its note and each switch and number");
 
@@ -420,19 +423,43 @@
             B.step("Battery Alerts");
             var low = await flip(W.NotifyLow, "BatteryNotifyEnabled");
             function dependents() {
-                return [numberOf(W.Threshold), q("input", switchOf(W.Vibrate)), numberOf(W.Repeat)].map(function (x) { return !x.disabled; });
+                var parts = [numberOf(W.Threshold), q("input", switchOf(W.Vibrate)), numberOf(W.Repeat)];
+                if (testOffered) parts.push(test);
+                return parts.map(function (x) { return !x.disabled; });
             }
             if (low) throw new Error("Notify When Battery Runs Low was off at the start");
-            if (dependents().some(Boolean)) throw new Error("the threshold, the vibration or the repeat stayed enabled with the notice off");
+            if (dependents().some(Boolean)) throw new Error("the threshold, the test, the vibration or the repeat stayed enabled with the notice off");
             await flip(W.NotifyLow, "BatteryNotifyEnabled");
-            if (!dependents().every(Boolean)) throw new Error("the threshold, the vibration or the repeat stayed disabled with the notice on");
+            if (!dependents().every(Boolean)) throw new Error("the threshold, the test, the vibration or the repeat stayed disabled with the notice on");
             out.records.push({ line: 1028, check: "the switch Notify When Battery Runs Low sets BatteryNotifyEnabled true to false and back, read on a fresh connection. "
-                + "The threshold, Also Vibrate the Controller and the repeat are disabled while it is off" });
+                + "The threshold, " + (testOffered ? "Test Notification, " : "") + "Also Vibrate the Controller and the repeat are disabled while it is off" });
             var th0 = vm().BatteryNotifyThreshold, th1 = th0 === 20 ? 25 : 20;
             await typeNumber(W.Threshold, "BatteryNotifyThreshold", th1);
             await stepNumber(W.Threshold, "BatteryNotifyThreshold", "ArrowDown", th1 - 1);
             out.records.push({ line: 1038, check: "Notify at or Below typed " + th1 + " and left: BatteryNotifyThreshold " + th0 + " to " + th1 + ", then ArrowDown steps it to "
                 + (th1 - 1) + ", each read on a fresh connection and shown in the box" });
+
+            // Test Notification (1050-1063): PadForge's notice at the
+            // threshold for the first online device, or Controller with none
+            // (Battery_LowText_Format and Battery_UnnamedController,
+            // Strings.resx 5522-5523), on the status line, which the page
+            // shows on its message line.
+            if (testOffered) {
+                var main = M.root().Main, notice = new RegExp("^(.+): " + (th1 - 1) + "% battery remaining$");
+                var asked = B.asks(["TestBatteryNotify_Click"]);
+                B.click(test, "Test Notification");
+                var noticeWords = await B.waitFor(function () { var m = notice.exec(main.StatusText || ""); return m && m[0]; }, 8000, "the notice on the box's status line");
+                var named = notice.exec(noticeWords)[1];
+                var sent = asked.stop();
+                if (sent.length !== 1 || sent[0].arg !== undefined) throw new Error("Test Notification sent " + sent.length + " calls, not one with no arg");
+                var f4 = await B.fresh();
+                if (f4.get(main.$id, "StatusText") !== noticeWords) throw new Error("a fresh connection reads another status line after Test Notification");
+                var msgLine = document.getElementById("message-line");
+                if (!msgLine || msgLine.hidden || msgLine.textContent !== noticeWords) throw new Error("the message line does not show the notice");
+                out.notes.push("Test Notification named " + (named === "Controller" ? "Controller, no device being online" : "a device") + " in the notice");
+                out.records.push({ line: 1051, check: "Test Notification sends TestBatteryNotify_Click with no arg: the box's status line reads the low-battery notice at the threshold, "
+                    + (th1 - 1) + "%, read on a fresh connection, and the page's message line shows it" });
+            }
             B.click(q(".fold-head", more()), "Battery Alerts' More");
             await B.waitFor(function () { return more().classList.contains("expanded"); }, 2000, "More to open");
             await flip(W.Vibrate, "BatteryNotifyVibrate", 1072, "under More");
