@@ -285,6 +285,41 @@
         await mouse("mouseReleased", at[at.length - 1][0], at[at.length - 1][1], 0);
     }
 
+    // The browser's own drag and drop, through cdp.py's cdpDrag binding.
+    // dragHold(true) has the browser hand cdp.py each drag the page starts
+    // with the real mouse, which a headless browser cannot carry itself,
+    // and dragHold(false) stops that. dragEvent gives the browser the held
+    // drag's dragEnter, dragOver, drop or dragCancel at x and y in the
+    // page's pixels, as the system's drag loop would, and waits until the
+    // page has the event that answers it: dragenter, dragover, drop, or
+    // the source's dragend for a cancel.
+    var DRAG_EVENTS = { dragEnter: "dragenter", dragOver: "dragover", drop: "drop", dragCancel: "dragend" };
+
+    async function dragHold(on) {
+        if (typeof global.cdpDrag !== "function") throw new Error("cdp.py's drag binding is not on the page");
+        global.cdpDrag(JSON.stringify({ type: "intercept", enabled: !!on }));
+        await sleep(100);
+    }
+
+    async function dragEvent(type, x, y) {
+        if (typeof global.cdpDrag !== "function") throw new Error("cdp.py's drag binding is not on the page");
+        var name = DRAG_EVENTS[type];
+        if (!name) throw new Error("no drag event " + type);
+        var seen = new Promise(function (resolve) {
+            var timer = setTimeout(function () { global.removeEventListener(name, on, true); resolve(false); }, 1000);
+            function on(e) {
+                if (!e.isTrusted) return;
+                clearTimeout(timer);
+                global.removeEventListener(name, on, true);
+                resolve(true);
+            }
+            global.addEventListener(name, on, true);
+        });
+        global.cdpDrag(JSON.stringify({ type: type, x: x, y: y }));
+        if (!(await seen)) throw new Error("the page had no " + name + " a second after the drag's " + type);
+        await sleep(16);
+    }
+
     // The words a shared ComboBox's box shows.
     function comboShows(select) {
         var t = select && select.boxCombo && select.boxCombo.box.querySelector(".ui-combo-text");
@@ -400,7 +435,8 @@
 
     global.BoxClick = {
         sleep: sleep, deadline: deadline, step: step, waitFor: waitFor, reachable: reachable, click: click,
-        leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, press: press, drag: drag, mouse: mouse, mouseDrag: mouseDrag, comboPick: comboPick,
+        leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, press: press, drag: drag, mouse: mouse, mouseDrag: mouseDrag,
+        dragHold: dragHold, dragEvent: dragEvent, comboPick: comboPick,
         editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, fresh: fresh, listen: listen, tap: tap, asks: asks, result: result
     };
 })(window);

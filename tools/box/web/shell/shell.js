@@ -356,11 +356,19 @@
     }
 
     // A new graph: the page watches its parts, shows the message line's
-    // words, draws the pane and tells the box which page shows.
+    // words, draws the pane and tells the box which page shows. The pills
+    // take a dropped device where the box has the drop's call
+    // (model/PageRoot.Shell.cs), and the Devices page's rows start a drag
+    // while they do (pages/devices.js).
     function onGraph() {
         watch();
         var r = rootOf();
         showStatus(r && r.Main ? r.Main.StatusText : "");
+        var drops = !!r && Array.isArray(r.$commands) && r.$commands.indexOf("OnSidebarCardDrop") >= 0;
+        if (drops !== (Shell.takesDeviceDrops === true)) {
+            Shell.takesDeviceDrops = drops;
+            emit("deviceDrops");
+        }
         render();
         leaveGonePad();
         tellCurrent();
@@ -581,7 +589,7 @@
         var d = pillDrag;
         if (!d || e.pointerId !== d.pointer || e.button !== 0) return;
         if (!d.dragging) { pillListen(false); pillDrag = null; return; }
-        endPillDrag(false);
+        endPillDrag(false, e.clientX, e.clientY);
         // The release is the drag's (5049-5050): the click it raises opens
         // no page and closes no dialog.
         swallowClick = true;
@@ -763,9 +771,12 @@
     // two slots (5304-5315) or moves the slot to its place in its type's
     // group (5316-5360). Both run the statements Home's card moves run
     // (2510-2511 and 2516-2517), which the root's SlotSwapRequested and
-    // SlotMoveRequested calls carry. A drawing asked for during the drag
-    // runs now, ahead of the move's own (5369-5379).
-    function endPillDrag(cancel) {
+    // SlotMoveRequested calls carry. A drop that does neither, let go past
+    // the pills' column or where the pill moves nowhere, puts the device
+    // under the pointer on the pill's controller (5362-5364, pillOnDevice).
+    // A drawing asked for during the drag runs now, ahead of the move's
+    // own (5369-5379). x and y are the release's place.
+    function endPillDrag(cancel, x, y) {
         var d = pillDrag;
         pillDrag = null;
         pillListen(false);
@@ -776,18 +787,112 @@
         d.ghost.remove();
         d.line.remove();
         if (!cancel) {
+            var handled = false;
             if (d.swapMode && d.swap >= 0) {
                 invoke(rootOf(), "SlotSwapRequested", { PadIndexA: d.pad, PadIndexB: d.swap });
+                handled = true;
             } else if (!d.swapMode && d.drop >= 0) {
                 var target = d.drop <= d.pos ? d.drop : d.drop <= d.pos + 1 ? d.pos : d.drop - 1;
                 if (target !== d.pos) {
                     var type = outputTypeOf(d.pad), cards = pillBounds(), start = -1;
                     for (var i = 0; i < cards.length; i++) if (outputTypeOf(cards[i].pad) === type) { start = i; break; }
-                    if (start >= 0) invoke(rootOf(), "SlotMoveRequested", { SourcePadIndex: d.pad, TargetVisualPos: target - start });
+                    if (start >= 0) {
+                        invoke(rootOf(), "SlotMoveRequested", { SourcePadIndex: d.pad, TargetVisualPos: target - start });
+                        handled = true;
+                    }
                 }
             }
+            if (!handled) pillOnDevice(d.pad, x, y);
         }
         if (d.redraw) renderSlots();
+    }
+
+    // TryAssignDeviceFromSidebarDrop (5444-5474): while the Devices page
+    // shows, the device whose row is under the pointer goes on the pill's
+    // controller, through the root's call of the same name. The Devices
+    // page finds the row (Shell.deviceAt, pages/devices.js), since only a
+    // row of its lists has a device for its DataContext.
+    function pillOnDevice(padIndex, x, y) {
+        if (current !== "devices" || typeof Shell.deviceAt !== "function" || typeof x !== "number" || typeof y !== "number") return;
+        var device = Shell.deviceAt(x, y);
+        if (device) invoke(rootOf(), "TryAssignDeviceFromSidebarDrop", { PadIndex: padIndex, Device: device });
+    }
+
+    // Devices dropped on a pill (4589-4593 and 5476-5525). A drag from the
+    // Devices page carries the first device's Guid and every device's
+    // (pages/devices.js, rowDragStart). Over a pill that drag links, and
+    // the pill wears the accent edge (OnSidebarCardDragOver, 5509-5520),
+    // which it gives back when the drag leaves it (5522-5525). A drop puts
+    // every device it carries on the pill's controller, through the root's
+    // OnSidebarCardDrop (5481-5507). WPF raises no DragLeave after a drop
+    // (DragDrop.cs 1073-1111), and PadForge's card is made again with its
+    // own edge once its controller changes (4595), so the drop gives the
+    // edge back here, where a pill outlives its drawing. A pill takes no
+    // other drag, which goes on to the window, as the card's handlers act
+    // on a device only (5500-5506 and 5511).
+    var DEVICE_GUID = "deviceinstanceguid", DEVICE_GUIDS = "deviceinstanceguids";
+    var dropLit = null;
+
+    // The pill a drag event is over and its slot, or null.
+    function dropPill(e) {
+        var list = $("slot-list"), entry = e.target && e.target.closest ? e.target.closest(".slot-entry") : null;
+        var pill = entry && list.contains(entry) ? entry.firstElementChild : null;
+        return pill && pill.contains(e.target) ? { pill: pill, pad: +entry.getAttribute("data-pad") } : null;
+    }
+
+    // GetDataPresent("DeviceInstanceGuid") (5511), which every device drag
+    // sets. A browser keeps a drag's types in lowercase.
+    function carriesDevice(e) {
+        var types = e.dataTransfer ? e.dataTransfer.types : null;
+        return !!types && Array.prototype.indexOf.call(types, DEVICE_GUID) >= 0;
+    }
+
+    // SetSwapHighlight and ClearSwapHighlight (5248-5279) for a device
+    // drag. A pill is lit once, however many DragOver events it hears.
+    function lightDrop(pill) {
+        if (dropLit === pill) return;
+        if (dropLit) dropLit.classList.remove("swap-target");
+        dropLit = pill;
+        if (pill) pill.classList.add("swap-target");
+    }
+
+    // DroppedDevices (5500-5507): every device a drag of several picked
+    // rows carries, else the one device every drag carries, as the rows of
+    // the root's Devices.
+    function droppedDevices(data) {
+        var guids;
+        try { guids = JSON.parse(data.getData(DEVICE_GUIDS) || "[]"); } catch (err) { guids = []; }
+        if (!Array.isArray(guids) || !guids.length) {
+            var one = data.getData(DEVICE_GUID);
+            guids = one ? [one] : [];
+        }
+        var r = rootOf(), rows = r && r.Devices && Array.isArray(r.Devices.Devices) ? r.Devices.Devices : [];
+        return guids.map(function (g) {
+            return rows.filter(function (row) { return row && typeof row === "object" && String(row.InstanceGuid) === String(g); })[0];
+        }).filter(Boolean);
+    }
+
+    function takeDeviceDrops() {
+        var list = $("slot-list");
+        list.addEventListener("dragover", function (e) {
+            var at = dropPill(e);
+            if (!at || !Shell.takesDeviceDrops || !carriesDevice(e)) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "link";
+            lightDrop(at.pill);
+        });
+        list.addEventListener("dragleave", function (e) {
+            if (dropPill(e)) lightDrop(null);
+        });
+        list.addEventListener("drop", function (e) {
+            var at = dropPill(e);
+            if (!at || !Shell.takesDeviceDrops || !carriesDevice(e)) return;
+            lightDrop(null);
+            var rows = droppedDevices(e.dataTransfer);
+            if (!rows.length) return;
+            e.preventDefault();
+            invoke(rootOf(), "OnSidebarCardDrop", { PadIndex: at.pad, Devices: rows });
+        });
     }
 
     // A controller's page whose slot is gone, deleted here or on another
@@ -1707,6 +1812,7 @@
         document.querySelector("#pane .pane-list").setAttribute("data-ui", "DynamicScrollViewer");
         UI.upgrade(document.body);
         search.addEventListener("click", openSearch);
+        takeDeviceDrops();
         $("add-controller").addEventListener("click", function (e) {
             e.preventDefault();
             openAddController($("add-controller"));

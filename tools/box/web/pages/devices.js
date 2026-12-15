@@ -27,9 +27,12 @@
 // title alone.
 //
 // A row's drag onto a controller in the sidebar (xaml.cs 1159-1287) and
-// the hint that tells of it (887-890) wait for the shell: the hint shows
-// and a drag starts only while BoxShell.takesDeviceDrops says the
-// sidebar takes the drop and the box assigns the device.
+// the hint that tells of it (887-890) follow the shell: the hint shows
+// and a drag starts while BoxShell.takesDeviceDrops says the sidebar
+// takes the drop, which the box's OnSidebarCardDrop assigns
+// (shell/shell.js, takeDeviceDrops). A controller's pill let go over a
+// row assigns the row's device (MainWindow.xaml.cs 5444-5474), which the
+// shell finds through BoxShell.deviceAt.
 //
 // Left out: the lists' type-ahead search (ListBox's IsTextSearchEnabled),
 // Page Up and Page Down in a list, and the card's line that names the
@@ -1347,6 +1350,21 @@
         m.dragHint.hidden = !m.drops;
         m.rows.forEach(function (v) { v.el.draggable = m.drops; });
     }
+
+    // TryAssignDeviceFromSidebarDrop's hit test (MainWindow.xaml.cs
+    // 5452-5473): the device of the row under a point of the window while
+    // this page shows, or null. A row of a list is the only part of the
+    // page whose DataContext is a device (DevicesPage.xaml, its lists'
+    // rows), so a point anywhere else finds none.
+    S.deviceAt = function (x, y) {
+        var m = mounted;
+        if (!m) return null;
+        var hit = document.elementFromPoint(x, y);
+        var rowEl = hit && hit.closest ? hit.closest(".dv-row") : null;
+        if (!rowEl || !m.root.contains(rowEl) || !rowEl.boxRowView) return null;
+        var row = rowEl.boxRowView.row;
+        return row && typeof row === "object" ? row : null;
+    };
 
     // Use It and the X (UseIt_Click 355-360, RemoveDevice_Click 571-588).
     function rowClick(m, e) {

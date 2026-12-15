@@ -17,7 +17,8 @@ A step is one of:
                             Alt+ and Meta+)
 
 A script can also move and press the mouse as a mouse does, through the
-page's cdpMouse binding (mouse below).
+page's cdpMouse binding (mouse below), and carry a drag the page starts
+to a drop, through the cdpDrag binding (dragcall below).
 
 An eval that returns a promise is waited for, 30 s at most unless
 --eval-timeout gives longer. WebGL draws with SwiftShader, in software,
@@ -144,6 +145,10 @@ def main():
                     print(f"log.{e.get('level')}: {e.get('text')} {e.get('url', '')}")
                 elif m == "Runtime.bindingCalled" and msg["params"].get("name") == "cdpMouse":
                     mouse(msg["params"].get("payload", ""))
+                elif m == "Runtime.bindingCalled" and msg["params"].get("name") == "cdpDrag":
+                    dragcall(msg["params"].get("payload", ""))
+                elif m == "Input.dragIntercepted":
+                    held["data"] = msg["params"].get("data")
                 if until_id is not None and msg.get("id") == until_id:
                     return msg
 
@@ -167,9 +172,43 @@ def main():
                 "button": ev.get("button", "none"), "buttons": int(ev.get("buttons", 0)),
                 "clickCount": int(ev.get("clickCount", 0)), "pointerType": "mouse"})
 
+        # A script's drag and drop. A headless browser has no system drag
+        # loop, so a drag the page starts goes nowhere. The page calls
+        # cdpDrag with {"type": "intercept", "enabled"}, and while it is on
+        # the browser hands each drag that starts here, with its data,
+        # instead (Input.setInterceptDrags, Input.dragIntercepted). Then
+        # {"type": "dragEnter", "dragOver", "drop" or "dragCancel", "x",
+        # "y"}, in the page's CSS pixels, gives the browser that event of
+        # the held drag at that place (Input.dispatchDragEvent). A drop or
+        # a cancel ends the drag. The reply is not waited for, as for the
+        # mouse.
+        held = {"data": None}
+
+        def dragcall(payload):
+            try:
+                ev = json.loads(payload)
+            except ValueError:
+                print("cdpDrag: not JSON")
+                return
+            kind = ev.get("type")
+            if kind == "intercept":
+                send("Input.setInterceptDrags", {"enabled": bool(ev.get("enabled", True))})
+                return
+            if kind not in ("dragEnter", "dragOver", "drop", "dragCancel"):
+                print("cdpDrag: unknown type", kind)
+                return
+            if held["data"] is None:
+                print("cdpDrag: no drag is held")
+                return
+            send("Input.dispatchDragEvent", {
+                "type": kind, "x": float(ev.get("x", 0)), "y": float(ev.get("y", 0)), "data": held["data"]})
+            if kind in ("drop", "dragCancel"):
+                held["data"] = None
+
         for method in ("Runtime.enable", "Log.enable", "Page.enable"):
             pump(send(method))
         pump(send("Runtime.addBinding", {"name": "cdpMouse"}))
+        pump(send("Runtime.addBinding", {"name": "cdpDrag"}))
         pump(send("Emulation.setDeviceMetricsOverride",
                   {"width": 1600, "height": 1000, "deviceScaleFactor": 1, "mobile": False}))
         for step in steps:
