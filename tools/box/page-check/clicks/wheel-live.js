@@ -92,6 +92,10 @@
             + (moving.length ? Math.round(moving[0].t) : -1) + " ms, 95 percent of the last at " + Math.round(settled) + " ms");
         out.notes.push("last torque " + (last ? round(last.torque, 3) : "none") + " N.m at an angle of " + (last ? round(last.angle, 1) : "none")
             + " degrees; the largest " + round(most, 3) + "; " + torques.size + " distinct torques");
+        var turns = [];
+        for (var k = 1; k < samples.length; k++)
+            if (samples[k].shown !== samples[k - 1].shown) turns.push((samples[k].shown ? "on" : "off") + " at " + Math.round(samples[k].t) + " ms");
+        out.notes.push("the live view turned " + (turns.length ? turns.join(", ") : "neither on nor off after it first showed"));
         out.notes.push("status line shown " + (M.byId(pad.$id).CenteringHasStatus === true));
         out.ok = true;
     } catch (e) {
