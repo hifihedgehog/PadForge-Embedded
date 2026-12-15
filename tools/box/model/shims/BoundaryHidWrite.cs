@@ -151,9 +151,13 @@ namespace PadForge.Common.Input
             string number = path.Substring(Node.Length);
             foreach (char c in number)
                 if (c < '0' || c > '9') return null;
+            // A device with no such folder is asked again on every pass, so
+            // the folder is looked for first, which throws nothing.
+            string folder = "/sys/class/input/event" + number + "/device/device/hidraw";
+            if (!Directory.Exists(folder)) return null;
             try
             {
-                string[] found = Directory.GetDirectories("/sys/class/input/event" + number + "/device/device/hidraw");
+                string[] found = Directory.GetDirectories(folder);
                 if (found.Length != 1) return null;
                 string node = "/dev/" + Path.GetFileName(found[0]);
                 return IsHidrawPath(node) ? node : null;
