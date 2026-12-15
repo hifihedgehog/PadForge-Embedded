@@ -171,8 +171,10 @@
         padId = pad.$id;
         cfgId = pad.DeviceConfig.$id;
         out.notes.push("made slot " + pi + ", whose device has the Audio group");
-        var before = list(pad.MirrorSourceOptions).length;
-        out.notes.push("Mirror Source items before the section opens: " + before);
+        // PadForge makes the list only when the group comes on the page or
+        // its picker opens, so a new controller's list is empty.
+        if (list(pad.MirrorSourceOptions).length !== 0)
+            throw new Error("the new controller's Mirror Source list holds " + list(pad.MirrorSourceOptions).length + " items before the section opens");
 
         // -- The section opens: the group, its head and the list --
         heard = B.asks(["RefreshAudioGroup", "RefreshMirrorSources", "SoundTestCommand", "SoundStopAllCommand"]);
@@ -355,9 +357,16 @@
         await B.waitFor(function () { return asked("SoundStopAllCommand") === 1; }, 3000, "Stop All's command");
         // The box answers after both: a fresh connection still reads the pad.
         await holds(padId, ["SoundMasterVolume", "HasSelectedDevice"], [100, true], "the pad after Test and Stop All");
-        rec(13048, "Test is enabled while a device is picked, sends SoundTestCommand once, and the box answers after it on a "
-            + "fresh connection. The box has no sound sink for the device, so nothing plays");
-        rec(13051, "Stop All Sounds sends SoundStopAllCommand once, and the box answers after it on a fresh connection");
+        // A call the box does not have, whose refusal the box's log must
+        // show beside no refusal of the run's own calls (Channel.cs,
+        // Invoke). The log is read after the run.
+        M.invoke(P(), "BoxAudioControlCall");
+        out.notes.push("asked the box for BoxAudioControlCall, which it does not have, as the log's control");
+        rec(13048, "Test is enabled while a device is picked and sends SoundTestCommand once. The box's log for the run holds "
+            + "no refusal of it beside the control call's, and the box answers after it on a fresh connection. By PadForge's "
+            + "source nothing plays, since the box has no sound sink for the device");
+        rec(13051, "Stop All Sounds sends SoundStopAllCommand once. The box's log for the run holds no refusal of it beside "
+            + "the control call's, and the box answers after it on a fresh connection");
 
         // -- Reset All --
         B.step("Reset All");
@@ -376,17 +385,24 @@
         // back too.
         M.set(C(), "Ds5AudioBufferLength", 64);
         M.set(C(), "AudioLimiterEnabled", false);
-        await holds(cfgId, ["Ds5AudioBufferLength", "AudioLimiterEnabled"], [64, false], "the buffer and the limiter changed");
+        // The mirror's Engage gate, whose rows follow: it gates the
+        // haptic-tone pads alone (DeviceSlotConfig.cs 303-307 at
+        // 04fa34486), so on a DualSense it changes nothing else.
+        M.set(C(), "AudioMirrorEngageMode", "Rumble");
+        M.set(C(), "AudioMirrorEngageReleaseMs", 800);
+        await holds(cfgId, ["Ds5AudioBufferLength", "AudioLimiterEnabled", "AudioMirrorEngageMode", "AudioMirrorEngageReleaseMs"],
+            [64, false, "Rumble", 800], "the buffer, the limiter and the Engage gate changed");
         // By the real mouse, with the focus in Headphone Volume's box or
         // the picker: a press takes the focus before the click, as WPF's
         // button does (ButtonBase.cs 413-422).
         await realClick(resetAll, "the card's Reset All");
         await holds(padId, ["SoundMasterVolume", "SelectedMirrorSourceId"], [100, ""], "Reset All on the pad");
         await holds(cfgId, ["AudioPassthroughEnabled", "AudioMirrorSourceId", "HeadphoneVolume", "AudioOutputPath", "Ds5AudioBufferLength",
-            "AudioLimiterEnabled", "AudioMirrorEngageMode"], [false, "", 100, "Automatic", 48, true, "Always"], "Reset All on the device");
+            "AudioLimiterEnabled", "AudioMirrorEngageMode", "AudioMirrorEngageReleaseMs"], [false, "", 100, "Automatic", 48, true, "Always", 500],
+            "Reset All on the device");
         rec(12701, "the card's Reset All, from Master Volume 30, the mirror on with a gone source, Headphone Volume 40, Speaker "
-            + "Only, the buffer at 64 and the limiter off, puts back 100, off, \"\", 100, Automatic, 48 and on, and the "
-            + "mirror's Engage at Always. Read on a fresh connection");
+            + "Only, the buffer at 64, the limiter off and the Engage gate at Rumble with 800 ms, puts back 100, off, \"\", "
+            + "100, Automatic, 48, on, Always and 500. Read on a fresh connection");
         out.ok = true;
     } catch (e) {
         out.ok = false;
