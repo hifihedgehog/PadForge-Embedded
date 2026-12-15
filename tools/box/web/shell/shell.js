@@ -405,6 +405,8 @@
     // the old pill goes to the same button of the new one (4184-4190,
     // 4596-4604).
     function renderSlots() {
+        // A drag holds the pills as they are until it ends (pillDrag).
+        if (pillDrag && pillDrag.dragging) { pillDrag.redraw = true; return; }
         var list = $("slot-list");
         var keep = {};
         navItems().forEach(function (item, i) {
@@ -432,6 +434,7 @@
         pill.setAttribute("role", "link");
         pill.tabIndex = 0;
         pill.addEventListener("click", function () { go("#/pad/" + (padIndex + 1)); });
+        pill.addEventListener("pointerdown", function (e) { pillPress(e, pill, padIndex); });
         pill.addEventListener("keydown", function (e) {
             if (e.target === pill && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); go("#/pad/" + (padIndex + 1)); }
         });
@@ -525,6 +528,266 @@
         // A turned-off slot's pill recedes further than a cold one
         // (MainWindow.xaml.cs 4511-4514).
         pill.classList.toggle("off", !item.IsEnabled);
+    }
+
+    // Moving the pills (MainWindow.xaml.cs 4984-5440). A left press on a
+    // pill, not on one of its buttons, marks it (OnCardDragStart,
+    // 5003-5016). A move past the drag distance with the button held starts
+    // the drag (OnNavViewDragMove, 5019-5042): a copy of the pill as it
+    // stands follows the pointer from the place it was taken, the pill goes
+    // clear, and the drop starts at the pill's own place (BeginCardDrag,
+    // 5065-5100). The release drops it (OnNavViewDragEnd, 5045-5053) and
+    // opens no page, Escape cancels it (5056-5063), and so does a move with
+    // the button up (5021-5026). A pointer the browser takes back
+    // (pointercancel) sends no release, so it ends the drag that way too.
+    // A press that never moves that far is a click, which opens the
+    // controller. The pills are drawn again after the drag, not during it
+    // (3973-3981, 4178, 5369-5379).
+    var DRAG_DISTANCE = 4;   // SystemParameters.MinimumHorizontalDragDistance and its vertical twin, Windows' default
+    var pillDrag = null;
+    var swallowClick = false;
+
+    function pillPress(e, pill, padIndex) {
+        if (e.button !== 0 || (pillDrag && pillDrag.dragging)) return;
+        pillListen(false);
+        pillDrag = null;
+        if (e.target.closest("button")) return;
+        pillDrag = { pill: pill, pad: padIndex, pointer: e.pointerId, x: e.clientX, y: e.clientY, dragging: false };
+        pillListen(true);
+    }
+
+    function pillListen(on) {
+        var f = on ? document.addEventListener : document.removeEventListener;
+        f.call(document, "pointermove", pillMove, true);
+        f.call(document, "pointerup", pillUp, true);
+        f.call(document, "pointercancel", pillCancel, true);
+        f.call(document, "keydown", pillKey, true);
+    }
+
+    function pillMove(e) {
+        var d = pillDrag;
+        if (!d || e.pointerId !== d.pointer) return;
+        if (!(e.buttons & 1)) {
+            if (d.dragging) endPillDrag(true);
+            else { pillListen(false); pillDrag = null; }
+            return;
+        }
+        if (d.dragging) updatePillDrag(d, e.clientX, e.clientY);
+        else if (Math.abs(e.clientX - d.x) > DRAG_DISTANCE || Math.abs(e.clientY - d.y) > DRAG_DISTANCE)
+            beginPillDrag(d, e.clientX, e.clientY);
+    }
+
+    function pillUp(e) {
+        var d = pillDrag;
+        if (!d || e.pointerId !== d.pointer || e.button !== 0) return;
+        if (!d.dragging) { pillListen(false); pillDrag = null; return; }
+        endPillDrag(false);
+        // The release is the drag's (5049-5050): the click it raises opens
+        // no page and closes no dialog.
+        swallowClick = true;
+        setTimeout(function () { swallowClick = false; }, 0);
+    }
+
+    function pillCancel(e) {
+        var d = pillDrag;
+        if (!d || e.pointerId !== d.pointer) return;
+        if (d.dragging) endPillDrag(true);
+        else { pillListen(false); pillDrag = null; }
+    }
+
+    // Escape ends the drag with the button still held. The pill lost the
+    // pointer to the drag as it began (5099), so the release that follows
+    // opens no page either.
+    function pillKey(e) {
+        if (!pillDrag || !pillDrag.dragging || e.key !== "Escape") return;
+        var pointer = pillDrag.pointer;
+        endPillDrag(true);
+        e.preventDefault();
+        e.stopPropagation();
+        // A release the page never saw, outside the window, leaves the next
+        // press its own click.
+        function up(ev) {
+            if (ev.pointerId !== pointer) return;
+            done();
+            swallowClick = true;
+            setTimeout(function () { swallowClick = false; }, 0);
+        }
+        function done() {
+            document.removeEventListener("pointerup", up, true);
+            document.removeEventListener("pointerdown", done, true);
+        }
+        document.addEventListener("pointerup", up, true);
+        document.addEventListener("pointerdown", done, true);
+    }
+
+    window.addEventListener("click", function (e) {
+        if (!swallowClick) return;
+        swallowClick = false;
+        e.preventDefault();
+        e.stopPropagation();
+    }, true);
+
+    // GetControllerCardBounds (5385-5405): each pill's edges, in the
+    // sidebar's order.
+    function pillBounds() {
+        return Array.prototype.map.call($("slot-list").children, function (entry) {
+            var pill = entry.firstElementChild, r = pill.getBoundingClientRect();
+            return { pad: +entry.getAttribute("data-pad"), pill: pill, left: r.left, top: r.top, bottom: r.bottom, width: r.width };
+        });
+    }
+
+    // _viewModel.Pads[pad].OutputType, which the drag reads for a slot's
+    // type (5169, 5175, 5221-5233, 5337-5342).
+    function outputTypeOf(padIndex) {
+        var pad = Shell.padOf(padIndex);
+        return pad ? String(pad.OutputType) : null;
+    }
+
+    function beginPillDrag(d, x, y) {
+        var cards = pillBounds();
+        if (!cards.length) return;
+        var pos = -1;
+        for (var i = 0; i < cards.length; i++) if (cards[i].pad === d.pad) { pos = i; break; }
+        if (pos < 0) return;
+        // The copy (CaptureCardVisual, 5407-5427) stands where the pill
+        // stood under the pointer, at its size and cut to its edges, so a
+        // lit pill's light stays behind. The pill is under the pointer as
+        // it is taken, so the copy wears the pointer's fill and the X.
+        var r = d.pill.getBoundingClientRect();
+        var ghost = d.pill.cloneNode(true);
+        ghost.classList.add("slot-ghost");
+        ghost.setAttribute("aria-hidden", "true");
+        ghost.removeAttribute("tabindex");
+        ghost.inert = true;
+        ghost.style.width = r.width + "px";
+        ghost.style.height = r.height + "px";
+        document.body.appendChild(ghost);
+        // InsertionLineAdorner (5562-5586): a bar 3 tall in the accent.
+        var line = h("div", "slot-insert");
+        line.hidden = true;
+        document.body.appendChild(line);
+        d.dragging = true;
+        d.pos = pos;
+        d.grab = { x: x - r.left, y: y - r.top };
+        d.ghost = ghost;
+        d.line = line;
+        d.swapMode = false;
+        d.swap = -1;
+        d.target = null;
+        d.drop = pos;
+        d.redraw = false;
+        d.pill.classList.add("dragging");
+        try { d.pill.setPointerCapture(d.pointer); } catch (err) { /* a pointer already gone ends at its next move */ }
+        moveGhost(d, x, y);
+    }
+
+    function moveGhost(d, x, y) {
+        d.ghost.style.left = (x - d.grab.x) + "px";
+        d.ghost.style.top = (y - d.grab.y) + "px";
+    }
+
+    // UpdateDragPosition (5102-5212). Within 20 of the pills' column, the
+    // middle half of another pill of the same type swaps with it, a place
+    // above a pill's middle inserts before it, and below the last one
+    // inserts at the end. A swap onto another type falls back to the end,
+    // and an insert counts only next to a pill of the source's type
+    // (IsInsertionInSameTypeGroup, 5214-5236). Past the column nothing is
+    // marked and nothing drops.
+    function updatePillDrag(d, x, y) {
+        moveGhost(d, x, y);
+        var cards = pillBounds();
+        if (!cards.length) return;
+        var colLeft = cards[0].left, colRight = cards[0].left + cards[0].width;
+        if (x < colLeft - 20 || x > colRight + 20) {
+            d.swapMode = false;
+            d.drop = -1;
+            d.swap = -1;
+            swapTarget(d, null);
+            d.line.hidden = true;
+            return;
+        }
+        var isSwap = false, swapAt = -1, drop = cards.length;
+        for (var i = 0; i < cards.length; i++) {
+            var edge = (cards[i].bottom - cards[i].top) * 0.25;
+            var topEdge = cards[i].top + edge, bottomEdge = cards[i].bottom - edge;
+            if (y >= topEdge && y <= bottomEdge) {
+                if (i !== d.pos) { isSwap = true; swapAt = i; }
+                else drop = d.pos;
+                break;
+            } else if (y < topEdge) {
+                drop = i;
+                break;
+            }
+        }
+        var type = outputTypeOf(d.pad);
+        if (isSwap && outputTypeOf(cards[swapAt].pad) !== type) isSwap = false;
+        if (!isSwap && !sameTypeGroup(drop, type, cards)) drop = -1;
+        d.swapMode = isSwap;
+        if (isSwap) {
+            d.drop = -1;
+            d.swap = cards[swapAt].pad;
+            d.line.hidden = true;
+            swapTarget(d, cards[swapAt].pill);
+            return;
+        }
+        d.drop = drop;
+        d.swap = -1;
+        swapTarget(d, null);
+        if (drop < 0 || drop === d.pos || drop === d.pos + 1) { d.line.hidden = true; return; }
+        var lineY = drop === 0 ? cards[0].top - 1
+            : drop >= cards.length ? cards[cards.length - 1].bottom + 1
+            : (cards[drop - 1].bottom + cards[drop].top) / 2;
+        d.line.style.left = cards[0].left + "px";
+        d.line.style.top = (lineY - 1) + "px";
+        d.line.style.width = cards[0].width + "px";
+        d.line.hidden = false;
+    }
+
+    function sameTypeGroup(at, type, cards) {
+        if (at < 0) return false;
+        if (at > 0 && outputTypeOf(cards[at - 1].pad) === type) return true;
+        if (at < cards.length && outputTypeOf(cards[at].pad) === type) return true;
+        return false;
+    }
+
+    // SetSwapHighlight and ClearSwapHighlight (5238-5279): the pill a drop
+    // would swap with takes the accent edge, and gives it back after.
+    function swapTarget(d, pill) {
+        if (d.target === pill) return;
+        if (d.target) d.target.classList.remove("swap-target");
+        d.target = pill;
+        if (pill) pill.classList.add("swap-target");
+    }
+
+    // EndCardDrag (5281-5381): the pill shows again, and a drop swaps the
+    // two slots (5304-5315) or moves the slot to its place in its type's
+    // group (5316-5360). Both run the statements Home's card moves run
+    // (2510-2511 and 2516-2517), which the root's SlotSwapRequested and
+    // SlotMoveRequested calls carry. A drawing asked for during the drag
+    // runs now, ahead of the move's own (5369-5379).
+    function endPillDrag(cancel) {
+        var d = pillDrag;
+        pillDrag = null;
+        pillListen(false);
+        if (!d || !d.dragging) return;
+        try { if (d.pill.hasPointerCapture(d.pointer)) d.pill.releasePointerCapture(d.pointer); } catch (err) { /* already gone */ }
+        d.pill.classList.remove("dragging");
+        swapTarget(d, null);
+        d.ghost.remove();
+        d.line.remove();
+        if (!cancel) {
+            if (d.swapMode && d.swap >= 0) {
+                invoke(rootOf(), "SlotSwapRequested", { PadIndexA: d.pad, PadIndexB: d.swap });
+            } else if (!d.swapMode && d.drop >= 0) {
+                var target = d.drop <= d.pos ? d.drop : d.drop <= d.pos + 1 ? d.pos : d.drop - 1;
+                if (target !== d.pos) {
+                    var type = outputTypeOf(d.pad), cards = pillBounds(), start = -1;
+                    for (var i = 0; i < cards.length; i++) if (outputTypeOf(cards[i].pad) === type) { start = i; break; }
+                    if (start >= 0) invoke(rootOf(), "SlotMoveRequested", { SourcePadIndex: d.pad, TargetVisualPos: target - start });
+                }
+            }
+        }
+        if (d.redraw) renderSlots();
     }
 
     // A controller's page whose slot is gone, deleted here or on another

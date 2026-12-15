@@ -561,6 +561,25 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .slot-delete:hover { border-color: var(--EmberBrush); background: var(--SteelRaisedBrush); }
 .slot-delete:active { background: var(--SteelPressedBrush); transform: scale(0.94); }
 
+/* A pill's drag (MainWindow.xaml.cs 4984-5440). The pill goes clear while
+   it moves (5096), and the one a drop would swap with takes the accent
+   edge (5238-5258), SystemAccentColorSecondaryBrush, which EmberTheme pins
+   to the accent on dark (Common/EmberTheme.cs 94-96): ember. The copy that
+   follows the pointer is the pill as it stood under the pointer
+   (CaptureCardVisual 5407-5427, CardDragAdorner 5530-5560): the pointer's
+   fill and the X shown, cut to its edges, so a lit pill's light stays
+   behind. The line where a drop inserts is a bar 3 tall in the accent
+   (InsertionLineAdorner 5562-5586). Both stand over the pane, the page and
+   a dialog, as the window's adorners do, and under the type bar. */
+.slot-pill.dragging { opacity: 0; }
+.slot-pill.swap-target, .slot-pill.swap-target:hover { border-color: var(--EmberBrush); }
+.slot-pill.slot-ghost { position: fixed; z-index: 35; margin: 0; pointer-events: none; background: var(--SteelPaneHoverBrush); }
+.slot-pill.slot-ghost, .slot-pill.picked.lit.slot-ghost { box-shadow: none; }
+.slot-pill.picked.slot-ghost { background: var(--EmberPickBrush); }
+.slot-pill.slot-ghost .slot-delete-host { opacity: 1; background: var(--SteelPaneHoverBrush); }
+.slot-pill.picked.slot-ghost .slot-delete-host { background: var(--EmberPickBrush); }
+.slot-insert { position: fixed; z-index: 35; height: 3px; background: var(--EmberBrush); pointer-events: none; }
+
 /* The type bar (MainWindow.xaml.cs 5609-5824): the seven types in a row on
    the raised steel with the pill's edge, corners 10 and 6 inside, under a
    shadow of blur 8 at 0.3, 2 down and to the right (5660-5683). Each
