@@ -45,8 +45,9 @@
 
    Usage: usbip-gadget UDC SOCKET [--trace FILE]
           usbip-gadget --probe SOCKET
-   UDC is the controller's name under /sys/class/udc. Run it with Raw
-   Gadget loaded and no other gadget bound to the controller, as root or as
+   UDC is the controller's name under /sys/class/udc. Raw Gadget binds to
+   it under the gadget name in its uevent file (read_udc_driver). Run it with
+   Raw Gadget loaded and no other gadget bound to the controller, as root or as
    any user who can open /dev/raw-gadget (tools/box-install). The
    device's speed from the import reply is the speed the gadget asks dwc2
    for. SIGINT or SIGTERM ends the program, and so does the end of the
@@ -573,7 +574,34 @@ static void read_descriptors(void)
 
 static int fd = -1;
 static char udc[UDC_NAME_LENGTH_MAX];
+static char udc_driver[UDC_NAME_LENGTH_MAX];
 static int configured;
+
+/* The controller's gadget name, USB_UDC_NAME in its uevent, or its device
+   name when the file has none. Raw Gadget binds only when the init call's
+   driver name is the gadget's name (raw_gadget.c 290), and the uevent carries
+   that name (udc/core.c 1926). dwc2 names its gadget after its device
+   (dwc2/gadget.c 5020), dummy_hcd names it dummy_udc (dummy_hcd.c 59), and
+   the Raw Gadget README lists dwc3 and musb boards where the two differ. As
+   persona.c reads it. */
+static void read_udc_driver(void)
+{
+    char path[300], line[256];
+    snprintf(udc_driver, sizeof udc_driver, "%s", udc);
+    snprintf(path, sizeof path, "/sys/class/udc/%s/uevent", udc);
+    FILE *f = fopen(path, "r");
+    if (!f)
+        return;
+    while (fgets(line, sizeof line, f)) {
+        if (strncmp(line, "USB_UDC_NAME=", 13) != 0)
+            continue;
+        line[strcspn(line, "\n")] = 0;
+        if (line[13] && strlen(line + 13) < sizeof udc_driver)
+            snprintf(udc_driver, sizeof udc_driver, "%s", line + 13);
+        break;
+    }
+    fclose(f);
+}
 
 static struct {
     struct usb_raw_ep_io io;
@@ -1224,6 +1252,7 @@ int main(int argc, char **argv)
         setvbuf(trace, NULL, _IOLBF, 0); /* readable while the program runs */
     }
     strcpy(udc, argv[1]);
+    read_udc_driver();
     import_device(argv[2]);
     reader_start();
     read_descriptors();
@@ -1234,7 +1263,7 @@ int main(int argc, char **argv)
     if (fd < 0)
         die("cannot open /dev/raw-gadget", strerror(errno));
     memset(&init, 0, sizeof init);
-    strcpy((char *)init.driver_name, udc);
+    strcpy((char *)init.driver_name, udc_driver);
     strcpy((char *)init.device_name, udc);
     init.speed = (uint8_t)device_speed;
     if (ioctl(fd, USB_RAW_IOCTL_INIT, &init) < 0)
