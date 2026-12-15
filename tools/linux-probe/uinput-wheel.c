@@ -34,17 +34,44 @@
    SDL reads that value when it first updates the joystick
    (SDL_sysjoystick.c 1911-1913 in the SDL fork at a322fcfced).
 
-   Usage: uinput-wheel SECONDS [sweep | hold N]   (needs write access to
-   /dev/uinput; build with -lm). */
+   With generic it takes the IDs of a Simagic wheelbase (0483:0522), which
+   SDL types a wheel (SDL_joystick.c 632) and PadForge's native writers do
+   not take. PadForge maps SDL's wheel type to its Driving type
+   (SdlDeviceWrapper.cs 3273 at bb59658c8) and reads such a wheel's modes
+   from its haptic features: Vehicle with a constant force, Spring with a
+   spring (WheelCenteringFacts.cs 50-59, ForceFeedbackState.cs 931-936 and
+   1110-1115). It then reports a constant force, a spring, a damper, a
+   friction and the gain, each a haptic feature to SDL (SDL_syshaptic.c
+   100-113), and PadForge steps its centering in the generic branch
+   (InputManager.Step2.UpdateInputStates.cs 1950-1969). PadForge lists no
+   torque for these IDs (WheelTorqueList.cs 33-60). nospring leaves the
+   spring out. noconstant leaves the constant force out, and PadForge then
+   closes the haptic device, which has no left-right, sine or constant
+   effect (SdlDeviceWrapper.cs 1099-1112). periodic adds a periodic sine,
+   as hid-pidff lists for a wheel that has one (hid-pidff.c 1374-1377 at
+   rpi-6.18.y c9052a6). The kernel then adds rumble to the device
+   (ff-core.c 326-328), which SDL lists as left-right (SDL_syshaptic.c
+   114).
+
+   The kernel holds the process that sends an effect until this one
+   answers, so the run waits on the device between its 20 ms steps and
+   answers each request as it comes. The closing line counts the requests
+   by effect and gives the last and the largest constant force level.
+
+   Usage: uinput-wheel SECONDS [sweep | hold N] [generic] [nospring]
+   [noconstant] [periodic]   (needs write access to /dev/uinput; build
+   with -lm). */
 #include <fcntl.h>
 #include <linux/input.h>
 #include <linux/uinput.h>
 #include <math.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
+#include <time.h>
 #include <unistd.h>
 
 static int fd;
@@ -70,6 +97,8 @@ static void abs_axis(int code, int min, int max, int value)
 
 /* What the box asked of the wheel's force feedback, for the closing line. */
 static unsigned uploads, erases, plays;
+static unsigned constants, springs, dampers, frictions;
+static int last_level, largest_level;
 
 /* Answers the kernel's force feedback requests waiting on the device, and
    counts the rest: an effect played or stopped, the gain and the autocenter
@@ -86,6 +115,13 @@ static void serve(void)
             up.retval = 0;
             if (ioctl(fd, UI_END_FF_UPLOAD, &up) < 0) perror("end upload");
             uploads++;
+            if (up.effect.type == FF_CONSTANT) {
+                constants++;
+                last_level = up.effect.u.constant.level;
+                if (abs(last_level) > abs(largest_level)) largest_level = last_level;
+            } else if (up.effect.type == FF_SPRING) springs++;
+            else if (up.effect.type == FF_DAMPER) dampers++;
+            else if (up.effect.type == FF_FRICTION) frictions++;
         } else if (e.type == EV_UINPUT && e.code == UI_FF_ERASE) {
             struct uinput_ff_erase er;
             memset(&er, 0, sizeof er);
@@ -97,6 +133,23 @@ static void serve(void)
         } else if (e.type == EV_FF) {
             plays++;
         }
+    }
+}
+
+static long long now_ms(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (long long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
+/* Waits until the given time, answering each request as it comes. */
+static void serve_until(long long until)
+{
+    struct pollfd p = { .fd = fd, .events = POLLIN };
+    long long left;
+    while (!stop && (left = until - now_ms()) > 0) {
+        if (poll(&p, 1, (int)left) > 0) serve();
     }
 }
 
@@ -114,8 +167,15 @@ static void emit(int type, int code, int value)
 int main(int argc, char **argv)
 {
     int seconds = argc > 1 ? atoi(argv[1]) : 30;
-    int sweep = argc > 2 && strcmp(argv[2], "sweep") == 0;
-    int hold = argc > 3 && strcmp(argv[2], "hold") == 0 ? atoi(argv[3]) : 0;
+    int sweep = 0, hold = 0, generic = 0, spring = 1, constant = 1, periodic = 0;
+    for (int a = 2; a < argc; a++) {
+        if (strcmp(argv[a], "sweep") == 0) sweep = 1;
+        else if (strcmp(argv[a], "hold") == 0 && a + 1 < argc) hold = atoi(argv[++a]);
+        else if (strcmp(argv[a], "generic") == 0) generic = 1;
+        else if (strcmp(argv[a], "nospring") == 0) spring = 0;
+        else if (strcmp(argv[a], "noconstant") == 0) constant = 0;
+        else if (strcmp(argv[a], "periodic") == 0) periodic = 1;
+    }
     if (hold < -512) hold = -512;
     if (hold > 511) hold = 511;
     fd = open("/dev/uinput", O_RDWR | O_NONBLOCK);
@@ -135,14 +195,24 @@ int main(int argc, char **argv)
     abs_axis(ABS_HAT0X, -1, 1, 0);
     abs_axis(ABS_HAT0Y, -1, 1, 0);
     ioctl(fd, UI_SET_EVBIT, EV_FF);
-    ioctl(fd, UI_SET_FFBIT, FF_CONSTANT);
-    ioctl(fd, UI_SET_FFBIT, FF_AUTOCENTER);
+    if (constant) ioctl(fd, UI_SET_FFBIT, FF_CONSTANT);
+    if (generic) {
+        if (spring) ioctl(fd, UI_SET_FFBIT, FF_SPRING);
+        ioctl(fd, UI_SET_FFBIT, FF_DAMPER);
+        ioctl(fd, UI_SET_FFBIT, FF_FRICTION);
+        if (periodic) {
+            ioctl(fd, UI_SET_FFBIT, FF_PERIODIC);
+            ioctl(fd, UI_SET_FFBIT, FF_SINE);
+        }
+    } else {
+        ioctl(fd, UI_SET_FFBIT, FF_AUTOCENTER);
+    }
     ioctl(fd, UI_SET_FFBIT, FF_GAIN);
     struct uinput_setup s;
     memset(&s, 0, sizeof s);
     s.id.bustype = BUS_USB;
-    s.id.vendor = 0x046d;
-    s.id.product = 0xc24f;
+    s.id.vendor = generic ? 0x0483 : 0x046d;
+    s.id.product = generic ? 0x0522 : 0xc24f;
     s.id.version = 1;
     strncpy(s.name, "PadForge Test Wheel", UINPUT_MAX_NAME_SIZE - 1);
     s.ff_effects_max = 16;
@@ -150,21 +220,25 @@ int main(int argc, char **argv)
         perror("create");
         return 1;
     }
-    if (hold)
-        printf("CREATED for %d s, holding X at %d\n", seconds, 512 + hold);
-    else
-        printf("CREATED for %d s%s\n", seconds, sweep ? ", sweeping X" : "");
+    printf("CREATED for %d s%s%s%s%s, X %s %d\n", seconds, generic ? ", generic" : "",
+           generic && !spring ? ", no spring" : "", !constant ? ", no constant force" : "",
+           generic && periodic ? ", periodic" : "",
+           sweep ? "sweeping about" : "at", 512 + hold);
     fflush(stdout);
+    long long next = now_ms();
     for (int i = 0; i < seconds * 50 && !stop; i++) {
         serve();
         if (sweep) {
             emit(EV_ABS, ABS_X, 512 + (int)lround(300.0 * sin(2.0 * M_PI * i / 200.0)));
             emit(EV_SYN, SYN_REPORT, 0);
         }
-        usleep(20000);
+        next += 20;
+        serve_until(next);
     }
     ioctl(fd, UI_DEV_DESTROY);
     close(fd);
-    printf("down: %u uploads, %u erases, %u other force feedback events\n", uploads, erases, plays);
+    printf("down: %u uploads (%u constant, %u spring, %u damper, %u friction), %u erases, "
+           "%u other force feedback events; constant level last %d, largest %d\n",
+           uploads, constants, springs, dampers, frictions, erases, plays, last_level, largest_level);
     return 0;
 }
