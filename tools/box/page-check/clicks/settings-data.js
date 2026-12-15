@@ -208,14 +208,26 @@
                 await freshReads({ BatteryNotifyFull: v0 }, "after the auto-save put the value back");
                 out.notes.push("control: with no press the auto-save cleared Unsaved Changes " + ms(quiet) + " and " + ms(quiet2) + " after a change");
 
-                // Reload drops a change the file does not hold yet.
+                // Reload drops a change the file does not hold yet. The run
+                // keeps the status lines it raises: Reload reads the file
+                // through LoadAppSettings (SettingsService.cs 6698 and 520),
+                // whose NFC, voice, handheld and learned key map loads
+                // (2526-2541) each raise a change event (NfcTagRegistry.cs
+                // 219, VoicePhraseRegistry.cs 205, HandheldButtonRegistry.cs
+                // 278, LearnedKeyMaps.cs 143), and InputService queues a Save
+                // for each (InputService.cs 11472-11504, 11641-11645,
+                // 11665-11695 and 11785-11803).
                 B.step("Reload");
                 var t1 = await dirty("BatteryNotifyFull", !v0, "before Reload");
+                var said1 = B.tap(M.root().Main.$id, ["StatusText"]), tp1 = performance.now();
                 B.click(fileButton(W.Reload), "Reload");
                 var p1 = performance.now() - t1;
                 if (p1 >= PRESS_BY_MS) throw new Error("Reload was pressed " + ms(p1) + " after the change, too near the auto-save");
                 await B.waitFor(function () { return vm().BatteryNotifyFull === v0; }, 3000, "Reload to bring back BatteryNotifyFull " + v0);
                 await B.sleep(QUIET_MS + 1000);
+                var lines1 = said1.stop();
+                out.notes.push("after Reload the status lines were " + (lines1.length
+                    ? lines1.map(function (h) { return text(h.value) + " at " + ms(h.t - tp1); }).join(", ") : "none"));
                 await freshReads({ BatteryNotifyFull: v0 }, (QUIET_MS + 1000) + " ms after Reload");
                 fileChecks.push("Reload, pressed " + ms(p1) + " after BatteryNotifyFull went " + v0 + " to " + !v0
                     + ", brought back " + v0 + " from the file, and a fresh connection still read " + v0 + " 3 s later, past the auto-save");
@@ -253,25 +265,42 @@
                 // (SettingsService.cs 7946-7947), then the reset.
                 B.step("Reset to Defaults");
                 r0 = { full: vm().BatteryNotifyFull, repeat: vm().BatteryNotifyRepeatMinutes };
-                M.set(vm(), "BatteryNotifyFull", true);
-                M.set(vm(), "BatteryNotifyRepeatMinutes", 5);
-                changed = true;
-                await B.waitFor(function () { return vm().BatteryNotifyFull === true && vm().BatteryNotifyRepeatMinutes === 5; }, 3000, "the two values off their defaults");
-                B.click(fileButton(W.Save), "Save before the reset");
-                await clean(3000, "after the Save before the reset");
+                if (vm().HasUnsavedChanges === true) await clean(QUIET_MS + 3000, "before the reset's values");
+                var off = [["BatteryNotifyFull", true], ["BatteryNotifyRepeatMinutes", 5]].filter(function (p) { return vm()[p[0]] !== p[1]; });
+                for (var i = 0; i < off.length; i++) await dirty(off[i][0], off[i][1], "before the reset");
+                if (off.length) {
+                    B.click(fileButton(W.Save), "Save before the reset");
+                    await clean(3000, "after the Save before the reset");
+                }
                 await freshReads({ BatteryNotifyFull: true, BatteryNotifyRepeatMinutes: 5 }, "before the reset");
-                var heard = B.tap(vm().$id, ["HasUnsavedChanges"]);
+                // The reset marks the file unsaved as it ends
+                // (SettingsService.cs 6676-6682), after its LoadAppSettings
+                // (6625) has queued the registries' saves, as Reload's does
+                // above. Those saves then write the file and clear the mark
+                // well inside the auto-save's 2 s. The run keeps every
+                // Unsaved Changes message and status line the box raises
+                // after the press, with its time, and waits until Unsaved
+                // Changes has stayed clear for 3 s.
+                var heard = B.tap(vm().$id, ["HasUnsavedChanges"]), said = B.tap(M.root().Main.$id, ["StatusText"]);
                 var tr = performance.now();
                 B.click(fileButton(W.ResetToDefaults), "Reset to Defaults");
                 resetRan = true;
                 await B.waitFor(function () { return vm().BatteryNotifyFull === false && vm().BatteryNotifyRepeatMinutes === 0; }, 8000, "the reset's defaults");
-                var tc = await clean(QUIET_MS + 6000, "after the reset");
-                var marks = heard.stop().filter(function (h) { return h.value === true; }).length;
-                if (!marks) throw new Error("the reset raised no Unsaved Changes");
-                var f9 = await freshReads({ BatteryNotifyFull: false, BatteryNotifyRepeatMinutes: 0 }, "after the reset");
+                await B.waitFor(function () { return heard.got.some(function (h) { return h.value === true; }); }, 8000, "the reset to raise Unsaved Changes");
+                await B.waitFor(function () {
+                    var last = heard.got[heard.got.length - 1];
+                    return last && last.value === false && performance.now() - last.t > 3000 && vm().HasUnsavedChanges === false;
+                }, QUIET_MS + 12000, "Unsaved Changes to stay clear for 3 s after the reset");
+                var marks = heard.stop(), lines = said.stop();
+                out.notes.push("after Reset to Defaults: Unsaved Changes " + marks.map(function (h) { return h.value + " at " + ms(h.t - tr); }).join(", ")
+                    + ". Status lines: " + (lines.length ? lines.map(function (h) { return text(h.value) + " at " + ms(h.t - tr); }).join(", ") : "none"));
+                if (shows(unsavedLine())) throw new Error("Unsaved Changes still shows after the box cleared it after the reset");
+                var f9 = await freshReads({ BatteryNotifyFull: false, BatteryNotifyRepeatMinutes: 0, HasUnsavedChanges: false }, "after the reset");
                 var root9 = f9.obj(M.root().$id) || {};
-                fileChecks.push("Reset to Defaults, with BatteryNotifyFull true and BatteryNotifyRepeatMinutes 5 saved, gave false and 0, "
-                    + "raised Unsaved Changes, which the auto-save cleared " + ms(tc - tr) + " after the press, and a fresh connection read false and 0");
+                var lastUp = marks.filter(function (h) { return h.value === true; }).pop(), lastDown = marks[marks.length - 1];
+                fileChecks.push("Reset to Defaults, with BatteryNotifyFull true and BatteryNotifyRepeatMinutes 5 saved, gave false and 0. "
+                    + "Unsaved Changes last came " + ms(lastUp.t - tr) + " after the press and last cleared " + ms(lastDown.t - tr)
+                    + " after it, and a fresh connection read false, 0 and no unsaved change");
                 out.notes.push("after the reset a fresh connection reads the group " + text(f9.get(vm().$id, "SelectedSettingsGroup"))
                     + " and lists " + list(root9.Pads).length + " pads. The caller restores the settings file");
             }

@@ -325,8 +325,8 @@
 
     // The page's own connection, heard the same way: the change messages
     // the shell hands to padforge.model.receive, which it looks up on each
-    // message (web/shell/shell.js 122 and 234-238), until stop() puts the
-    // page's function back.
+    // message (web/shell/shell.js 122 and 234-238), in got as they come,
+    // until stop() puts the page's function back.
     function tap(id, members) {
         var model = global.padforge && global.padforge.model;
         if (!model || typeof model.receive !== "function") throw new Error("the page's model has no receive");
@@ -336,7 +336,7 @@
                 got.push({ t: performance.now(), prop: m.prop, value: m.value });
             return own.apply(this, arguments);
         };
-        return { stop: function () { model.receive = own; return got; } };
+        return { got: got, stop: function () { model.receive = own; return got; } };
     }
 
     // The calls and commands the page sends, heard the same way: each
