@@ -1555,7 +1555,7 @@
                 svg("circle", { cx: cx, cy: cy, r: 5, "class": "sc-live" }, inside);
             }
             if (at.limitShown && RW.Pad_Centering_WheelLimit_Format)
-                text(format(RW.Pad_Centering_WheelLimit_Format, fixedF(lines.WheelTorque, 1)), left + 8, Y(lines.WheelTorque) + 2, "foot limit");
+                text(format(RW.Pad_Centering_WheelLimit_Format, [fixedF(lines.WheelTorque, 1)]), left + 8, Y(lines.WheelTorque) + 2, "foot limit");
         }
         var sizer = new ResizeObserver(function (entries) {
             width = entries[0].contentRect.width;
