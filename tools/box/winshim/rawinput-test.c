@@ -133,6 +133,8 @@ intptr_t DispatchMessageW(const MSG *);
 int TranslateMessage(const MSG *);
 int PostMessageW(HANDLE, uint32_t, intptr_t, intptr_t);
 int PostThreadMessage(uint32_t, uint32_t, intptr_t, intptr_t);
+int PostThreadMessageW(uint32_t, uint32_t, intptr_t, intptr_t);
+HANDLE SetWindowsHookExW(int, intptr_t (*)(int, intptr_t, intptr_t), HANDLE, uint32_t);
 uint32_t GetCurrentThreadId(void);
 HANDLE GetModuleHandleW(const char16_t *);
 int RegisterRawInputDevices(const RAWINPUTDEVICE *, uint32_t, uint32_t);
@@ -761,6 +763,52 @@ static void post_mouse(HANDLE hwnd, int listen)
     EQ(listen ? "mouse registration error" : "mouse removal error", error, 0);
 }
 
+/* The hook thread, as InputHookManager.HookThreadProc runs it
+   (InputHookManager.cs 648-685): both low-level hooks asked for, the start
+   signaled, then a pump until WM_QUIT. It waits after the signal until the
+   test lets it go, so the WM_QUIT is posted before its first GetMessageW. */
+struct hook_thread {
+    pthread_t thread;
+    pthread_mutex_t lock;
+    pthread_cond_t cond;
+    int ready, go;
+    uint32_t tid;
+    HANDLE keyboard, mouse;
+    int keyboard_errno, mouse_errno;
+    int messages;
+};
+
+static intptr_t hook_proc(int code, intptr_t wparam, intptr_t lparam)
+{
+    (void)code;
+    (void)wparam;
+    (void)lparam;
+    return 0;
+}
+
+static void *hook_main(void *arg)
+{
+    struct hook_thread *h = arg;
+    h->tid = GetCurrentThreadId();
+    HANDLE module = GetModuleHandleW(NULL);
+    errno = 0;
+    h->keyboard = SetWindowsHookExW(13 /* WH_KEYBOARD_LL */, hook_proc, module, 0);
+    h->keyboard_errno = errno;
+    errno = 0;
+    h->mouse = SetWindowsHookExW(14 /* WH_MOUSE_LL */, hook_proc, module, 0);
+    h->mouse_errno = errno;
+    pthread_mutex_lock(&h->lock);
+    h->ready = 1;
+    pthread_cond_broadcast(&h->cond);
+    while (!h->go)
+        pthread_cond_wait(&h->cond, &h->lock);
+    pthread_mutex_unlock(&h->lock);
+    MSG msg;
+    while (GetMessageW(&msg, NULL, 0, 0))
+        h->messages++;
+    return NULL;
+}
+
 static uint32_t idle_tid;
 
 static void *tid_thread(void *arg)
@@ -789,6 +837,37 @@ int main(void)
     EQ("thread message to a thread with no queue fails", PostThreadMessage(idle_tid, 0x400, 0, 0), 0);
     EQ("thread message to a thread with no queue error", errno, 87);
     pthread_join(idle, NULL);
+
+    /* The hooks are refused, and the refusal makes the thread's queue, so
+       Stop's WM_QUIT (InputHookManager.cs 505-517) reaches the thread even
+       before its first GetMessageW. */
+    struct hook_thread h = {0};
+    pthread_mutex_init(&h.lock, NULL);
+    pthread_cond_init(&h.cond, NULL);
+    pthread_create(&h.thread, NULL, hook_main, &h);
+    pthread_mutex_lock(&h.lock);
+    while (!h.ready)
+        pthread_cond_wait(&h.cond, &h.lock);
+    pthread_mutex_unlock(&h.lock);
+    check(h.keyboard == NULL, "the keyboard hook is refused", h.keyboard != NULL, 0);
+    EQ("the keyboard hook error", h.keyboard_errno, 50);
+    check(h.mouse == NULL, "the mouse hook is refused", h.mouse != NULL, 0);
+    EQ("the mouse hook error", h.mouse_errno, 50);
+    errno = 0;
+    EQ("quit posted to the hook thread before its pump", PostThreadMessageW(h.tid, WM_QUIT, 0, 0), 1);
+    EQ("quit to the hook thread error", errno, 0);
+    pthread_mutex_lock(&h.lock);
+    h.go = 1;
+    pthread_cond_broadcast(&h.cond);
+    pthread_mutex_unlock(&h.lock);
+    struct timespec until;
+    clock_gettime(CLOCK_REALTIME, &until);
+    until.tv_sec += 2;
+    check(pthread_timedjoin_np(h.thread, NULL, &until) == 0, "the hook thread ends", 0, 1);
+    EQ("the hook thread's pump saw only the quit", h.messages, 0);
+    errno = 0;
+    EQ("thread message to the ended hook thread fails", PostThreadMessageW(h.tid, 0x400, 0, 0), 0);
+    EQ("thread message to the ended hook thread error", errno, 87);
 
     /* The keyboard is made before the first Raw Input call, so the reader's
        first scan finds it. */

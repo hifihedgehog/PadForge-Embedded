@@ -1050,12 +1050,16 @@ EXPORT BOOL GetMonitorInfoW(void *monitor, void *info)
    sent: Wine sends it only for a usage registered with RIDEV_DEVNOTIFY
    (rawinput.c 603-625 and 648, queue.c 2138), the Engine registers its
    keyboards and mice without it, and no HID collection is listed for the
-   usages that carry it. The Engine lists its keyboards and mice again on
-   every pass (RawInputListener.cs 808-825), so it sees them come and go.
-   The box never has the foreground, so a record goes only to a usage
-   registered with RIDEV_INPUTSINK, with RIM_INPUTSINK in the message's
-   wParam (queue.c 2139-2143). A key still reaches the Linux console as
-   well, since nothing grabs the device. */
+   usages that carry it. The Engine reads the lists in full on its first
+   pass and after each device change its main window hears, and otherwise
+   reads the handles every 15 s and the lists again when those moved
+   (InputManager.Step1.UpdateDevices.cs 128-150, 179-215 and 555-571,
+   RawInputListener.cs 808-825). The box hears no device change
+   (MainWindow.xaml.cs 6682), so a keyboard or mouse plugged in or pulled
+   out shows on that 15 s look. The box never has the foreground, so a
+   record goes only to a usage registered with RIDEV_INPUTSINK, with
+   RIM_INPUTSINK in the message's wParam (queue.c 2139-2143). A key still
+   reaches the Linux console as well, since nothing grabs the device. */
 
 #define WM_QUIT 0x0012u
 #define WM_INPUT 0x00FFu
@@ -1781,6 +1785,31 @@ EXPORT BOOL UnregisterDeviceNotification(HANDLE handle)
     return 0;
 }
 
+/* SetWindowsHookExW, for InputHookManager's thread (InputHookManager.cs
+   42-48 and 648-685), which PadForge starts when a mapping holds a key or a
+   mouse button back from the computer, or a layer or chord needs the hooks
+   (InputService.cs 16946-16968 and 16984-17024). The box cannot yet hold a
+   key back from the Linux console, so the hook is refused with
+   ERROR_NOT_SUPPORTED, and PadForge holds back no key, since it holds one
+   only when its hook swallowed it (InputHookManager.cs 775-776). The refusal
+   is the shim's own. The call still makes the calling thread's queue, as
+   Windows does on a thread's first call into its window system (ReactOS:
+   traphdlr.c 1780-1791, win32.c 88-95, main.c 930-943 and 543), so the
+   thread waits in GetMessageW and Stop's WM_QUIT finds it
+   (InputHookManager.cs 505-517). */
+EXPORT HANDLE SetWindowsHookExW(int id, void *proc, HANDLE module, DWORD thread)
+{
+    (void)id;
+    (void)proc;
+    (void)module;
+    (void)thread;
+    pthread_mutex_lock(&ui);
+    own_queue(1);
+    pthread_mutex_unlock(&ui);
+    errno = ERROR_NOT_SUPPORTED;
+    return NULL;
+}
+
 /* ---- Raw Input: the keyboards and mice, read from evdev ---- */
 
 static void start_reader(void);
@@ -2471,9 +2500,10 @@ static void mouse_frame(struct node *d)
 #define LONGS(n) (((n) + BITS_LONG - 1) / BITS_LONG)
 #define TEST_BIT(bit, array) (((array)[(bit) / BITS_LONG] >> ((bit) % BITS_LONG)) & 1)
 
-/* After SYN_DROPPED the kernel's key state is read, and every key and button
-   that changed in the gap is sent (event-codes.rst 113-118). Caller holds
-   ui. */
+/* After SYN_DROPPED the kernel's key state and an absolute pointer's
+   position are read, and every key, button and position that changed in
+   the gap is sent (event-codes.rst 113-118). Motion and wheel turns in the
+   gap are lost, since the kernel keeps no total of them. Caller holds ui. */
 static void resync(struct node *d)
 {
     unsigned long keys[LONGS(KEY_CNT)];
@@ -2493,6 +2523,13 @@ static void resync(struct node *d)
             d->button_flags |= now ? mouse_buttons[i].down : mouse_buttons[i].up;
             d->held_buttons ^= (uint8_t)(1u << i);
         }
+    }
+    struct input_absinfo x, y;
+    if (d->absolute && !ioctl(d->fd, EVIOCGABS(ABS_X), &x) && !ioctl(d->fd, EVIOCGABS(ABS_Y), &y) &&
+        (x.value != d->ax || y.value != d->ay)) {
+        d->ax = x.value;
+        d->ay = y.value;
+        d->moved = 1;
     }
     mouse_frame(d);
 }
