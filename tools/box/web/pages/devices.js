@@ -3260,11 +3260,6 @@
         return c.el;
     }
 
-    function selectedRow(m) {
-        var d = m.vm ? m.vm.SelectedDevice : null;
-        return d && typeof d === "object" && d.$id !== undefined ? d : null;
-    }
-
     // The card is made again for each device and each view model, as the
     // bindings follow SelectedDevice. Its Source closes first, so a box
     // that loses the focus as it goes writes nothing to the device it
