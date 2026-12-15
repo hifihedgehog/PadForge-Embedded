@@ -141,9 +141,16 @@ namespace PadForge.Common.Input
         /// /sys/class/input/eventN/device/device/hidraw holds the one hidraw
         /// node of the same HID device, for a HID device bound with hidraw.
         /// A device that is no HID device, such as a uinput device, has no
-        /// such folder. It reads sysfs alone, and reads it at each open, since
-        /// the kernel gives an event node's number to the next device once
-        /// the first is gone.</summary>
+        /// such folder. It reads sysfs alone, at each open, since the kernel
+        /// gives an event node's number to the next device once the first is
+        /// gone. A path that had no hidraw node is looked up again only after
+        /// <see cref="NoHidrawRecheckMs"/>, since a wheel's writers try a
+        /// wheel whose writes fail again on every pass, about six times a
+        /// pass: the range and the auto-center
+        /// (InputManager.Step2.UpdateInputStates.cs 1844-1874) and each
+        /// centering effect (WheelCenteringWriter.cs 259-315 at
+        /// the version used here). Each lookup is a file-status call through sysfs, 9
+        /// microseconds on a Raspberry Pi 400.</summary>
         internal static string HidrawOf(string path)
         {
             const string Node = "/dev/input/event";
@@ -151,20 +158,37 @@ namespace PadForge.Common.Input
             string number = path.Substring(Node.Length);
             foreach (char c in number)
                 if (c < '0' || c > '9') return null;
-            // A device with no such folder is asked again on every pass, so
-            // the folder is looked for first, which throws nothing.
+            long now = Environment.TickCount64;
+            if (s_noHidrawUntil.TryGetValue(path, out long until) && now < until) return null;
+            // The folder is looked for first, which throws nothing.
             string folder = "/sys/class/input/event" + number + "/device/device/hidraw";
-            if (!Directory.Exists(folder)) return null;
-            try
+            string node = null;
+            if (Directory.Exists(folder))
             {
-                string[] found = Directory.GetDirectories(folder);
-                if (found.Length != 1) return null;
-                string node = "/dev/" + Path.GetFileName(found[0]);
-                return IsHidrawPath(node) ? node : null;
+                try
+                {
+                    string[] found = Directory.GetDirectories(folder);
+                    if (found.Length == 1) node = "/dev/" + Path.GetFileName(found[0]);
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
             }
-            catch (IOException) { return null; }
-            catch (UnauthorizedAccessException) { return null; }
+            if (node != null && IsHidrawPath(node))
+            {
+                s_noHidrawUntil.TryRemove(path, out _);
+                return node;
+            }
+            s_noHidrawUntil[path] = now + NoHidrawRecheckMs;
+            return null;
         }
+
+        /// <summary>How long a path that had no hidraw node goes before
+        /// <see cref="HidrawOf"/> looks it up again, in milliseconds.</summary>
+        internal const long NoHidrawRecheckMs = 100;
+
+        /// <summary>For each event node's path that had no hidraw node, the
+        /// Environment.TickCount64 at which it may be looked up again.</summary>
+        static readonly ConcurrentDictionary<string, long> s_noHidrawUntil = new(StringComparer.Ordinal);
 
         /// <summary>The link of the device behind a hidraw node, told as
         /// hidapi's Linux backend tells its bus (the SDL fork's
