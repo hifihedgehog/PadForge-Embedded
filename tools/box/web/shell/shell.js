@@ -257,6 +257,18 @@
         else copyByCommand(text);
     }
 
+    // An address PadForge opened in the PC's browser inside this page's
+    // call, sent to this page alone as { op: "open", url } ahead of the
+    // call's changes, opens in a new tab of this
+    // browser, as ShellLaunch.Start opens it in Windows' default one. Only
+    // an https address opens. The tab gets no opener and no referrer, so
+    // the site learns nothing of the box. A browser that refuses the open,
+    // since it came after the click's moment, leaves the page as it was.
+    function openOnPage(m) {
+        if (typeof m.url !== "string" || !/^https:\/\//i.test(m.url)) return;
+        window.open(m.url, "_blank", "noopener,noreferrer");
+    }
+
     // execCommand("copy") on a hidden span that the selection holds alone
     // (copy-to-clipboard index.ts 60-91 and 104-134). The selection, and the
     // focus of a text box that held it, come back afterward as
@@ -305,6 +317,7 @@
             if ((m.op === "graph" || m.op === "change") && toModel) Model.receive(m);
             else if (m.op === "transfer") saveTransfer(m);
             else if (m.op === "clipboard") putOnClipboard(m);
+            else if (m.op === "open") openOnPage(m);
         };
         // When a connection's graph fails, the box closes it with 1011,
         // and the page then waits 30 s before it
@@ -1701,6 +1714,7 @@
         if ((c >= 0xE85A && c <= 0xE862) || c === 0xE83E || c === 0xEA93) return "BatteryCharge24";
         return null;
     }
+    Shell.batterySymbol = batterySymbol;
 
     function drawAddController(d, vm) {
         d.full.textContent = vm.FullNotice || "";

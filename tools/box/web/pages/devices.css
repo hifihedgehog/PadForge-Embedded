@@ -1135,3 +1135,25 @@
 }
 .pad-kit .text-box.dv-number { width: 60px; min-height: 34px; margin-right: 10px; padding: 0 10px; border-radius: 8px; text-align: right; }
 .dv-settings-note { margin-bottom: 8px; color: var(--TextFillColorSecondaryBrush); overflow-wrap: break-word; }
+
+/* DetailsCard (2863-3034): a FoldList with no gap under it (Gap="0") and
+   one FoldCard, the shared fold line (ControllerIcons.xaml 526). Open, a
+   StackPanel 4 under the line and 2 over the fold's foot (2877) stacks
+   the rows (.dv-detail), Force Raw Joystick Mode and the actions with
+   their margins added. */
+.fold-list.dv-details { --Gap: 0px; }
+.dv-details-stack { display: flex; flex-direction: column; margin: 4px 0 2px; }
+/* An Xbox Elite's note on its paddles (2890-2897): a DetailValue in the
+   tertiary text, 4 under the capabilities. */
+.dv-details-paddle { margin-top: 4px; color: var(--TextFillColorTertiaryBrush); }
+/* Force Raw Joystick Mode (3004-3015): its SettingRow 6 under the rows,
+   the switch 10 before the reset. */
+.dv-details-raw { margin-top: 6px; }
+.pad-kit .switch-check-box.dv-details-switch { margin-right: 10px; }
+/* The actions (FlexLinePanel, Gap 8, LineGap 8, 6 under what stands over
+   them, 3019): DeviceButton and DeviceRemoveButton (57-70), each 36 tall
+   at the least with 14 at its sides and corners 8, in its line's middle.
+   A button alone on a line narrower than it takes the line's width
+   (Controls/FlexLinePanel.cs 14-24). */
+.dv-details-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.dv-details-line > .ui-button { min-width: 0; max-width: 100%; border-radius: 8px; }

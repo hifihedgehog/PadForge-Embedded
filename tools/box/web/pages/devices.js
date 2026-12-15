@@ -52,8 +52,8 @@
 // reach PadForge through its Windows named pipe while the box offers no
 // network control channel.
 // That is Details' Script ID row with its
-// Copy (2979-3000), once Details is ported, and the controls by the names
-// scripts use under Test Inputs' More (testCard).
+// Copy (2980-2998) and the controls by the names scripts use under Test
+// Inputs' More (testCard).
 (function () {
     "use strict";
 
@@ -79,6 +79,7 @@
         DeviceType_Wheel: "Wheel",                                   // 1533
         DeviceType_Mouse: "Mouse",                                   // 1537
         DeviceType_Keyboard: "Keyboard",                             // 1538
+        Devices_Dossier: "Details",                                  // 1573
         Devices_BlissBoxPressure: "DualShock 2 Pressure",            // 1596
         Devices_Title: "Devices",                                    // 1754
         Devices_ConnectedCount_Format: "{0} connected",              // 1755
@@ -92,13 +93,28 @@
         Devices_UsedBy_New: "New Controller",                        // 1766
         Devices_SettingsCard: "Settings",                            // 1767
         Devices_More_TestInputs: "Every axis, button and sensor",    // 1768
+        Devices_Details_FoldHint: "IDs, path, capabilities, Force Raw Joystick Mode", // 1771
+        Devices_Details_FoldHintShort: "IDs, path, capabilities",    // 1772
+        Devices_CopyDetails: "Copy Details",                         // 1773
+        Devices_Detail_Product: "Product",                           // 1774
+        Devices_Detail_Type: "Type",                                 // 1775
+        Devices_Detail_Capabilities: "Capabilities",                 // 1776
         Devices_Detail_Link: "Link",                                 // 1779
         Devices_Detail_Battery: "Battery",                           // 1780
+        Devices_Detail_Path: "Path",                                 // 1781
+        Devices_Detail_Serial: "Serial Number",                      // 1782
+        Devices_Detail_AppGuid: "App GUID",                          // 1783
+        Devices_Detail_SdlGuid: "SDL GUID",                          // 1784
+        Devices_Detail_Firmware: "Firmware",                         // 1785
+        Devices_Detail_Revision: "Revision",                         // 1786
         Devices_RemoveTooltip: "Remove this device and its settings", // 1849
         Devices_RemoveConfirmTitle: "Remove Device",                 // 1850
         Devices_RemoveConfirm_Format: "{0} will be removed from the device list and its saved settings forgotten.", // 1851
         Devices_DragAssignHint: "Drag a device onto a controller in the sidebar to assign it.", // 1852
+        Devices_SubmitMapping: "Submit Device Mapping",              // 1853
         Devices_ToggleAssignment: "Assigns this device to this controller, or takes it off.", // 1854
+        Devices_ForceRaw: "Force Raw Joystick Mode (Bypass Gamepad Remapping)", // 1855
+        Devices_ForceRawTooltip: "Read raw HID indices instead of SDL\u2019s gamepad mapping. Use when SDL misidentifies button/axis layout.", // 1856
         Devices_RawInputState: "Test Inputs",                        // 1862
         Devices_EmptyHint: "Select a device to see its settings and test its inputs.", // 1863
         Devices_Axes: "Axes",                                        // 1864
@@ -954,6 +970,7 @@
         if (m.vm && (d.panel || d.test)) drawTest(m);
         if (m.vm && (d.panel || d.sdl)) drawSdl(m);
         if (d.panel || d.settings) drawSettings(m);
+        if (d.panel) drawDetails(m);
         m.dirtyRows.forEach(function (v) { if (m.rows.get(v.row.$id) === v) drawRow(m, v); });
         m.dirtyRows.clear();
         measure(m);
@@ -3334,6 +3351,220 @@
         if (held && m.selected && m.selected.contains(held)) held.blur();
     }
 
+    // -- Details (2830-3035) --
+
+    // The card of a plugin's device (PluginDeviceCard, 2830-2858) is left
+    // out, since the page leaves out what
+    // cannot apply on a box: it shows for a device a
+    // plugin added, and Plugins are Windows programs PadForge starts on
+    // the PC, of which the box starts none.
+    //
+    // DetailsCard (2863-3034): a FoldList with no gap under it holding one
+    // FoldCard, DetailsFold, named Details and kept open or closed under
+    // its StateKey, Devices.Details. Its hint names Force Raw Joystick
+    // Mode too while the device's ShowInputModeSection holds (2867-2876).
+    // Open, a StackPanel 4 under the line and 2 over the fold's foot
+    // (2877) holds the device's rows (DockPanel, Margin 0,5, detailRow),
+    // Force Raw Joystick Mode and the actions on the record. The values
+    // wrap, a path anywhere (2859-2862). A row bound to a string shows
+    // while it has text (StringToVisibility, StringToVisibilityConverter.cs
+    // 13-18). The Script ID row (2980-2998) is left out (the head of this
+    // file).
+    function detailsCard(m) {
+        var c = m.details = { src: null, vm: null, row: null, commands: null, linkKey: null, batteryKey: null };
+        c.el = S.h("div", "fold-list dv-details");
+        c.fold = S.h("div");
+        c.fold.setAttribute("data-ui", "FoldCard");
+        c.fold.setAttribute("data-state-key", "Devices.Details");
+        c.fold.setAttribute("data-header", W.Devices_Dossier);
+        c.fold.setAttribute("data-hint", W.Devices_Details_FoldHintShort);
+        var stack = S.h("div", "dv-details-stack");
+        // Product, Type and Capabilities (2878-2899). Under the
+        // capabilities, while HasPaddleNote holds, an Xbox Elite's note on
+        // its paddles, 4 under them in the tertiary text.
+        c.product = detailRow(stack, W.Devices_Detail_Product);
+        c.type = detailRow(stack, W.Devices_Detail_Type);
+        c.caps = detailRow(stack, W.Devices_Detail_Capabilities);
+        c.capsText = S.h("div");
+        c.paddle = S.h("div", "dv-details-paddle");
+        c.caps.value.appendChild(c.capsText);
+        c.caps.value.appendChild(c.paddle);
+        // VID:PID while HasVidPid (2900-2909), the same token in every
+        // language.
+        c.vidPid = detailRow(stack, "VID:PID");
+        // Link while HasLink (2910-2921) and Battery while HasBattery
+        // (2922-2934), drawn by drawDetailLink and drawDetailBattery.
+        c.link = detailRow(stack, W.Devices_Detail_Link);
+        c.battery = detailRow(stack, W.Devices_Detail_Battery);
+        // The path HidHide hides, then a bridged device's connection path,
+        // which is empty whenever the first shows (2935-2949).
+        c.path = detailRow(stack, W.Devices_Detail_Path);
+        c.connPath = detailRow(stack, W.Devices_Detail_Path);
+        // Serial Number, Firmware and Revision (2950-2970), App GUID
+        // (2971-2974) and SDL GUID (2975-2979).
+        c.serial = detailRow(stack, W.Devices_Detail_Serial);
+        c.firmware = detailRow(stack, W.Devices_Detail_Firmware);
+        c.revision = detailRow(stack, W.Devices_Detail_Revision);
+        c.appGuid = detailRow(stack, W.Devices_Detail_AppGuid);
+        c.sdlGuid = detailRow(stack, W.Devices_Detail_SdlGuid);
+        // Force Raw Joystick Mode (2999-3015), drawn for the row it stands
+        // in (detailsBuild).
+        c.raw = S.h("div", "pad-kit dv-details-raw");
+        c.raw.hidden = true;
+        stack.appendChild(c.raw);
+        // The actions (3016-3031). Copy Details runs CopyDossier_Click
+        // (DevicesPage.xaml.cs 1109-1129), which puts the picked devices'
+        // details on the box's clipboard and so on this page's.
+        // Submit Device Mapping, shown while
+        // ShowSubmitMapping holds, runs SubmitMapping_Click (911-943),
+        // whose address for the device the box sends this page to open.
+        // Remove Device asks the shared confirm and
+        // removes the selected device (RemoveDevice_Click, 571-588,
+        // confirmRemove), its tooltip Devices_RemoveTooltip.
+        var line = S.h("div", "dv-details-line");
+        c.copy = cardButton(m, "dv-devbutton", null, W.Devices_CopyDetails, null, function () {
+            detailsCall(m, "CopyDossier_Click");
+        });
+        c.submit = cardButton(m, "dv-devbutton", null, W.Devices_SubmitMapping, null, function () {
+            detailsCall(m, "SubmitMapping_Click");
+        });
+        c.remove = cardButton(m, "ember-destructive", null, W.Devices_RemoveConfirmTitle, W.Devices_RemoveTooltip, function () {
+            var r = selectedRow(m);
+            if (r) confirmRemove(m, r);
+        });
+        [c.copy, c.submit, c.remove].forEach(function (b) { line.appendChild(b); });
+        stack.appendChild(line);
+        c.fold.appendChild(stack);
+        c.el.appendChild(c.fold);
+        return c.el;
+    }
+
+    function detailsCall(m, command) {
+        if (m.vm && hasCommand(m.vm, command)) model().invoke(m.vm, command);
+    }
+
+    // Force Raw's row is made again for each device and each view model,
+    // as its bindings follow SelectedDevice.
+    function detailsDrop(c) {
+        if (c.src) c.src.close();
+        c.src = null;
+        while (c.raw.firstChild) c.raw.removeChild(c.raw.firstChild);
+    }
+
+    function drawDetails(m) {
+        var c = m.details, vm = m.vm, r = selectedRow(m), K = window.BoxPadKit;
+        var commands = vm ? vm.$commands : null;
+        if (c.vm !== vm || c.row !== r || c.commands !== commands) {
+            detailsDrop(c);
+            c.vm = vm;
+            c.row = r;
+            c.commands = commands;
+        }
+        if (!r) return;
+        var hint = r.ShowInputModeSection === true ? W.Devices_Details_FoldHint : W.Devices_Details_FoldHintShort;
+        if (c.fold.getAttribute("data-hint") !== hint) {
+            c.fold.setAttribute("data-hint", hint);
+            UI.refresh(c.fold);
+        }
+        setText(c.product.value, str(r.ProductName));
+        setText(c.type.value, str(r.DeviceType));
+        setText(c.capsText, str(r.CapabilitiesSummary));
+        setText(c.paddle, str(r.PaddleNote));
+        c.paddle.hidden = r.HasPaddleNote !== true;
+        c.vidPid.row.hidden = r.HasVidPid !== true;
+        setText(c.vidPid.value, str(r.VendorIdHex) + ":" + str(r.ProductIdHex));
+        c.link.row.hidden = r.HasLink !== true;
+        drawDetailLink(c, r);
+        c.battery.row.hidden = r.HasBattery !== true;
+        drawDetailBattery(c, r);
+        detailText(c.path, r.HidHideInstancePath);
+        detailText(c.connPath, r.DossierConnectionPath);
+        detailText(c.serial, r.SerialNumber);
+        detailText(c.firmware, r.FirmwareVersion);
+        detailText(c.revision, r.ProductRevision);
+        setText(c.appGuid.value, str(r.InstanceGuid));
+        detailText(c.sdlGuid, r.SdlGuid);
+        var raw = r.ShowInputModeSection === true;
+        c.raw.hidden = !raw;
+        if (raw && K && vm && !c.src) detailsBuild(c, K);
+        // A button takes a click while the box offers what it runs.
+        c.copy.disabled = !hasCommand(vm, "CopyDossier_Click");
+        c.submit.hidden = r.ShowSubmitMapping !== true;
+        c.submit.disabled = !hasCommand(vm, "SubmitMapping_Click");
+        c.remove.disabled = !hasCommand(vm, "RemoveDevice");
+    }
+
+    function detailText(d, v) {
+        var s = typeof v === "string" ? v : "";
+        d.row.hidden = !s;
+        setText(d.value, s);
+    }
+
+    // The link (2917-2920): LinkMarkText, a Bluetooth link's glyph (U+E702
+    // of Segoe MDL2 Assets, which cannot ship, so Fluent's Bluetooth
+    // stands in at the value's 13, centered on the line) and a space, then
+    // LinkText, the value's name for a screen reader (2918).
+    function drawDetailLink(c, r) {
+        var mark = str(r.LinkMarkText), words = str(r.LinkText), key = mark + "|" + words;
+        if (c.linkKey === key) return;
+        c.linkKey = key;
+        var v = c.link.value;
+        v.textContent = "";
+        if (mark && mark.codePointAt(0) === 0xE702) {
+            var sym = UI.symbol("Bluetooth24", 13);
+            sym.classList.add("dv-details-glyph");
+            v.appendChild(sym);
+            mark = mark.slice(1);
+        }
+        v.appendChild(document.createTextNode(mark + words));
+    }
+
+    // The battery (2928-2933): BatteryGlyph, a glyph of Segoe MDL2 Assets
+    // for the level, for which Fluent's battery stands in (BoxShell's
+    // batterySymbol) at the value's 13, centered on the line, then
+    // BatteryGap, BatteryText in tabular figures and LineTail. A screen
+    // reader reads the words, as BatteryLine names the value (2929).
+    function drawDetailBattery(c, r) {
+        var glyph = str(r.BatteryGlyph), tail = str(r.BatteryGap) + str(r.BatteryText) + str(r.LineTail);
+        var key = glyph + "|" + tail;
+        if (c.batteryKey === key) return;
+        c.batteryKey = key;
+        var v = c.battery.value;
+        v.textContent = "";
+        var sym = S.batterySymbol ? S.batterySymbol(glyph) : null;
+        if (sym) {
+            var pic = UI.symbol(sym, 13);
+            pic.classList.add("dv-details-glyph");
+            v.appendChild(pic);
+        }
+        v.appendChild(document.createTextNode(tail));
+    }
+
+    // Force Raw Joystick Mode (3004-3015): a SettingRow 44 tall at the
+    // least and 6 under the rows, of the label (DeviceRowLabel, 71-80),
+    // which fills and carries the tooltip, the switch (SwitchCheckBox), 10
+    // before the reset, bound to the row's ForceRawJoystickMode with the
+    // same tooltip, and the row's reset, ResetSelectedDeviceSettingCommand
+    // with ForceRawJoystickMode. The switch's Click runs HidingToggle_Click
+    // (DevicesPage.xaml.cs 684-721), which saves the row: the box's call,
+    // after the switch's write, since the switch toggles before it raises
+    // Click (wpf ToggleButton.cs 245-249).
+    function detailsBuild(c, K) {
+        var src = c.src = new K.Source(), vm = c.vm, row = c.row;
+        var line = K.settingRow({ minHeight: 44 });
+        var label = S.h("span", "dv-settings-label", W.Devices_ForceRaw);
+        label.setAttribute("data-fills", "");
+        label.title = W.Devices_ForceRawTooltip;
+        var sw = K.switchCheck(src, row, "ForceRawJoystickMode", W.Devices_ForceRaw, W.Devices_ForceRawTooltip);
+        sw.classList.add("dv-details-switch");
+        sw.querySelector("input").addEventListener("change", function () {
+            if (src.has(vm, "HidingToggle_Click")) src.invoke(vm, "HidingToggle_Click");
+        });
+        line.add(label, sw, K.settingReset(src, vm, "ResetSelectedDeviceSettingCommand", W.Devices_ForceRaw, "ForceRawJoystickMode"));
+        c.raw.appendChild(line);
+        UI.upgrade(c.raw);
+    }
+
     // -- The model --
 
     function stopSubs(m) {
@@ -3486,6 +3717,7 @@
         m.selected.appendChild(testCard(m));
         m.selected.appendChild(sdlCard(m));
         m.selected.appendChild(settingsCard(m));
+        m.selected.appendChild(detailsCard(m));
         panel.appendChild(m.selected);
         m.panelScroll.appendChild(panel);
         m.body.appendChild(m.listScroll);
@@ -3557,6 +3789,7 @@
         window.clearTimeout(m.sdl.settle);
         leavePanel(m);
         settingsDrop(m.settings);
+        detailsDrop(m.details);
         endCard(m);
         dropPictures(m);
         stopSubs(m);
