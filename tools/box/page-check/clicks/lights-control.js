@@ -201,6 +201,7 @@
         var swReset = one(swEl, 'button[data-ui="SettingResetButton"]', "the switch's reset");
         if (input.getAttribute("aria-label") !== W.sw) throw new Error("the switch's name is " + input.getAttribute("aria-label"));
         if (swReset.title !== W.reset.replace("{0}", W.sw)) throw new Error("the switch's reset reads " + swReset.title);
+        var noHold = false;
         if (offered < 1) {
             if (ln.getAttribute("data-can-open") !== "false" || head.tabIndex !== -1)
                 throw new Error("the line of a device that offers no hold can open");
@@ -213,8 +214,7 @@
             await B.sleep(300);
             if (ln.classList.contains("expanded") || ln.querySelector(".setting-row"))
                 throw new Error("the line of a device that offers no hold opened or holds a row");
-            rec(687, "a lit mouse that offers no hold has the Lighting Control line alone: it does not open and has no hint",
-                "Views/PadPage.xaml.cs");
+            noHold = true;
         }
 
         // -- The switch and the route line --
@@ -241,8 +241,11 @@
         writes.push("PeripheralLightingEnabled=false (reset)");
         await B.waitFor(function () { return !ln.hasAttribute("data-on"); }, 3000, "the line's icon to go dark");
         await B.waitFor(function () { return sentRoute(S.padOf(pi)) === "" && route() === rt && !shown(rt); }, 6000, "the route line to hide");
-        rec(12202, "the Lighting Control line shows for a lit mouse in the Lighting card's tray with its words and its Power icon, "
-            + "lit while the switch is on. The switch writes PeripheralLightingEnabled and its reset turns it off. Read on a fresh connection");
+        rec(12207, "the Lighting Control switch shows for a lit mouse in the line in the Lighting card's tray, with the line's words and its Power icon, "
+            + "lit while the switch is on, and writes PeripheralLightingEnabled. Read on a fresh connection"
+            + (noHold ? ". For a lit mouse that offers no hold the line has no hint, and a press on its name opens nothing (PadPage.xaml.cs 687)" : ""));
+        rec(12211, "the Lighting Control switch's reset, named for the switch, turns PeripheralLightingEnabled off and the line's icon goes dark. "
+            + "Read on a fresh connection");
         rec(10702, "the lighting route line shows the box's words for a lit mouse that is away while its switch is on and a second "
             + "device keeps the controller, and hides when the switch is off. The switch keeps the focus while the words change");
 
@@ -325,9 +328,10 @@
                 + "box is capped at its widest option, each pick writes PeripheralClaimLevel and its reset sets Colors Only. "
                 + "Read on a fresh connection");
         } else if (start[0] === "HostMode") {
-            rec(641, "for a lit mouse that offers one hold, Lighting Hold's last option is out of the open list, Down steps over it, "
-                + "a saved pick of it shows in the closed box, and the tooltip stops before the sentences that name it. Its picks "
-                + "and reset write PeripheralClaimLevel. Read on a fresh connection", "Views/PadPage.xaml.cs");
+            // Not a record: 12244's is the run that offers both holds.
+            out.notes.push("for a lit mouse that offers one hold, Lighting Hold's last option is out of the open list, Down steps over it, "
+                + "a saved pick of it shows in the closed box, and the tooltip stops before the sentences that name it (PadPage.xaml.cs 641-685). "
+                + "Its picks and reset write PeripheralClaimLevel. Read on a fresh connection");
         } else {
             out.notes.push("the run started at " + start[0] + ", so it proves nothing of a saved pick of the last option");
         }
