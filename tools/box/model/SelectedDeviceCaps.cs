@@ -2,12 +2,14 @@
 // list can do, by the lines PadForge's pad page shows and hides its groups
 // with (PadPage.SyncTabVisibility, PadPage.xaml.cs 969-1495). Two lines.json
 // slices carry the page's own code. PadPage.SelectedDeviceCaps.cs copies the
-// device loop (1017-1241), the haptics route line (1247-1249, 1260-1262) and
+// device loop (1017-1241), the haptics route line (1247-1249, 1260-1262), the
+// lighting hold offered (1309-1313), the lighting route line (1318-1327) and
 // the method's writes to the pad (1370-1371, 1457-1465, 1469-1470).
 // PadPage.DeviceFactEvents.cs copies the subscriptions and handlers that run
-// the loop again (564-583, 601-621, 2402-2406, 4783-4790). This file holds
-// the record of the loop's locals, the page's wiring to its pad, and the
-// pad's side.
+// the loop again (564-583, 601-621, 2402-2406, 4783-4790, and the lighting
+// cases of OnDeviceConfigChanged, 4825-4904) and OfferedLightingHold
+// (623-639). This file holds the record of the loop's locals, the page's
+// wiring to its pad, and the pad's side.
 using System.ComponentModel;
 using PadForge.Engine.Data;
 using PadForge.Engine.Flydigi;
@@ -19,12 +21,13 @@ namespace PadForge.ViewModels
     /// <summary>
     /// The locals of PadPage.SyncTabVisibility (PadPage.xaml.cs 1017-1065) for
     /// the device picked in the pad's Driven by list, as its device loop works
-    /// them out (1067-1241), under the names PadPage gives them, and the text
-    /// of the haptics route line (1258-1264). With no device picked, or none
-    /// found for the pick, each keeps its starting value: false,
-    /// FlydigiApexModel.None and an empty route. falconRow holds whether the
-    /// loop found a Novint Falcon row (1091), the test SyncFalconCard makes
-    /// (963-967).
+    /// them out (1067-1241), under the names PadPage gives them, the text of
+    /// the haptics route line (1258-1264), the lighting hold the device
+    /// offers (1313) and the text of the lighting route line (1316-1330).
+    /// With no device picked, or none found for the pick, each keeps its
+    /// starting value: false, FlydigiApexModel.None, a hold of 0 and empty
+    /// routes. falconRow holds whether the loop found a Novint Falcon row
+    /// (1091), the test SyncFalconCard makes (963-967).
     ///
     /// The rows the loop reads are PadForge's own. Step 1 opens each device
     /// and fills its row with UserDevice.LoadFromSdlDevice
@@ -58,15 +61,18 @@ namespace PadForge.ViewModels
         public bool outputOnlyRow { get; private set; }
         public bool falconRow { get; private set; }
         public string peripheralHapticsRoute { get; private set; }
+        public int offeredHold { get; private set; }
+        public string peripheralLightingRoute { get; private set; }
 
-        /// <summary>The record of the loop's locals and the route line's
-        /// route.</summary>
+        /// <summary>The record of the loop's locals, the route lines'
+        /// routes and the hold offered.</summary>
         internal static SelectedDeviceCaps Of(bool hasAdaptiveTriggers, FlydigiApexModel flydigiModel,
             bool hasLightbar, bool lightbarIsDs4, bool hasIndicatorLeds, bool hasGuideLed, bool hasForceFeedback,
             bool hasGyro, bool hasGyroRate, bool hasMouse, bool hasIrPointer, bool hasImpulseTriggers,
             bool hasS2Mag, bool simulatesGyro, bool hasRumble, bool hasTouchpad, bool hasWheel,
             bool hasGenericWheel, bool hasAudio, bool hasPeripheralHaptics, bool hasPeripheralLighting,
-            bool vendorLightingRow, bool outputOnlyRow, UserDevice falconRow, string route)
+            bool vendorLightingRow, bool outputOnlyRow, UserDevice falconRow, string hapticsRoute,
+            int offeredHold, string lightingRoute)
             => new SelectedDeviceCaps
             {
                 hasAdaptiveTriggers = hasAdaptiveTriggers,
@@ -93,8 +99,10 @@ namespace PadForge.ViewModels
                 vendorLightingRow = vendorLightingRow,
                 outputOnlyRow = outputOnlyRow,
                 falconRow = falconRow != null,
-                // What the route line shows (1263).
-                peripheralHapticsRoute = route ?? string.Empty,
+                // What the route lines show (1263 and 1328).
+                peripheralHapticsRoute = hapticsRoute ?? string.Empty,
+                offeredHold = offeredHold,
+                peripheralLightingRoute = lightingRoute ?? string.Empty,
             };
     }
 
@@ -155,9 +163,11 @@ namespace PadForge.Views
             // OnDataContextChanged's take of the pad (716), which the macro
             // steps' source pickers read (PadPage.SourcePickers.cs).
             page.TakeCurrentPadVm();
-            // OnDataContextChanged (716-729): the pad's changes and its device
-            // list.
+            // OnDataContextChanged (716-729): the pad's changes, its device
+            // config's through the forwarder that follows the config across
+            // a change of device (720-727), and its device list.
             vm.PropertyChanged += page.OnPadVmPropertyChangedForDeviceFacts;
+            vm.ActiveDeviceConfigPropertyChanged += page.OnDeviceConfigChanged;
             if (vm.MappedDevices != null)
                 vm.MappedDevices.CollectionChanged += page.OnMappedDevicesChanged;
             // The constructor (143): a change of language composes the route
@@ -169,15 +179,17 @@ namespace PadForge.Views
             return page;
         }
 
-        /// <summary>The branch of OnPadVmPropertyChanged for a change of the
-        /// picked device (4527-4537). Its other branches that run
+        /// <summary>The branches of OnPadVmPropertyChanged for a change of
+        /// the picked device (4527-4537) and of the device config it anchors
+        /// (4538-4552), whose Control This Device's Lighting switch the
+        /// lighting route line reads. Its other branches that run
         /// SyncTabVisibility do it for what the device facts do not read: the
-        /// slot's type (4521-4526, through ApplyViewMode at 941), its profile
-        /// (4553-4584) and the device's lighting config (4538-4552), which
-        /// the lighting route line reads.</summary>
+        /// slot's type (4521-4526, through ApplyViewMode at 941) and its
+        /// profile (4553-4584).</summary>
         private void OnPadVmPropertyChangedForDeviceFacts(object sender, PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(PadViewModel.SelectedMappedDevice))
+            if (e.PropertyName == nameof(PadViewModel.SelectedMappedDevice)
+                || e.PropertyName == nameof(PadViewModel.DeviceConfig))
                 SyncTabVisibility();
         }
 
