@@ -20,9 +20,10 @@
 //   4845-4851).
 // - Each RGB row's slider and box write its channel, and its reset puts
 //   the channel's default back (DeviceSlotConfig.cs 1791-1801).
-// - Color Cycle's switch and its reset, and a palette color's Hex, R box
-//   and G slider (2197-2217). The palette's Add Color, Remove and Reset
-//   Palette are left out (the palette step says why).
+// - Color Cycle's switch and its reset, the palette's Reset Palette, Add
+//   Color and remove buttons, pressed again and again while Color Cycle
+//   runs (the palette step says why), and a palette color's Hex, R box and
+//   G slider (2197-2217).
 // - The audio rows, the bands' hex boxes, and the bands' resets, which
 //   write no color (PadPage.SettingResets.cs 117-129).
 // - Battery's colors and their resets' tooltips, "{0}: {1}".
@@ -317,20 +318,69 @@
         rec(10955, "Blend Smoothly Between Palette Colors, shown in Color Cycle: the switch turns LightbarColorCycleSmooth on and off, "
             + "and its reset turns it on and the switch shows it. Each read on a fresh connection");
 
-        // Add Color, Remove and Reset Palette are not pressed. Each changes
-        // the list inside the palette's lock, and the change runs the
-        // effects pass on the same thread, which then waits for the device
-        // lock that a Color Cycle tick holds while it waits for the palette
-        // lock (DeviceSlotConfig.cs 1311-1342 and 2023-2034,
-        // UserEffectsDispatcher.cs 1426, 3688-4649 and 4507,
-        // Ds5EffectSynthesizer.cs 928). Reset Palette froze the box that way
-        // in a test. A color's own
-        // parts change the color, not the list, and take no lock (107-110).
+        // Reset Palette, from the four colors a new slot holds, then 30
+        // rounds of Add Color and Reset Palette, the added color's remove
+        // button, then the first color's until one color is left, whose
+        // remove takes nothing away (DeviceSlotConfig.cs 1339), and Reset
+        // Palette again.
+        // Each press changes the list under the palette's lock while Color
+        // Cycle's tick reads it. Before PadForge's fix 04fa34486 the change
+        // announced itself inside the lock, and the pass it started waited
+        // for the device lock that a tick held while it waited for the
+        // palette lock (1311-1342 and 2023-2034, UserEffectsDispatcher.cs
+        // 1426, 3688-4649 and 4507, Ds5EffectSynthesizer.cs 928). 3 of 16
+        // Reset presses froze the box that way in a test. Since the fix a
+        // change is announced after the lock is released, and the tick reads
+        // a copy the change published, with no lock (DeviceSlotConfig.cs
+        // 1303, 1319 and 1340 at 04fa34486). At that rate a box without the
+        // fix lives through the 32 Reset presses about once in 770 runs. A
+        // color's own parts change the color, not the list (107-110).
         B.step("Color Cycle's palette");
-        var colors = paletteText("LightbarPalette").split(" ");
+        function cc(sel, what) { B.click(one(palettes()[0], sel, what), what); }
+        function drawn(n, what) { return B.waitFor(function () { var e = entryEls(palettes()[0]); return e.length === n && e; }, 5000, what); }
+        var pressStart = Date.now();
+        cc(".lighting-palette-reset", "Color Cycle's Reset Palette");
+        await paletteIs("LightbarPalette", DEFAULTS, "Color Cycle's Reset Palette at the start");
+        var ROUNDS = 30, roundsStart = Date.now();
+        for (var round = 1; round <= ROUNDS; round++) {
+            cc(".lighting-palette-add", "Color Cycle's Add Color");
+            await paletteIs("LightbarPalette", DEFAULTS + " FF0000", "Color Cycle's Add Color, round " + round);
+            cc(".lighting-palette-reset", "Color Cycle's Reset Palette");
+            await paletteIs("LightbarPalette", DEFAULTS, "Color Cycle's Reset Palette, round " + round);
+        }
+        var roundsEnd = Date.now();
+        await drawn(4, "four colors drawn after the resets");
+        cc(".lighting-palette-add", "Color Cycle's Add Color");
+        await paletteIs("LightbarPalette", DEFAULTS + " FF0000", "Color Cycle's Add Color before a remove");
+        var added = (await drawn(5, "Color Cycle's added color"))[4];
+        B.click(one(added, ".lighting-palette-remove", "the added color's remove button"), "the added color's remove button");
+        await paletteIs("LightbarPalette", DEFAULTS, "the added color's remove button");
+        // Down to one color, whose remove button then takes nothing away
+        // (1339).
+        var left = DEFAULTS.split(" ");
+        while (left.length > 1) {
+            var first = (await drawn(left.length, left.length + " colors drawn"))[0];
+            B.click(one(first, ".lighting-palette-remove", "the first color's remove button"), "the first color's remove button");
+            left = left.slice(1);
+            await paletteIs("LightbarPalette", left.join(" "), "the first color's remove button, " + left.length + " left");
+        }
+        var last = (await drawn(1, "one color drawn"))[0];
+        B.click(one(last, ".lighting-palette-remove", "the last color's remove button"), "the last color's remove button");
+        await B.sleep(800);
+        await paletteIs("LightbarPalette", left.join(" "), "the last color's remove button");
+        cc(".lighting-palette-reset", "Color Cycle's Reset Palette");
+        await paletteIs("LightbarPalette", DEFAULTS, "Color Cycle's Reset Palette from one color");
+        await drawn(4, "four colors drawn after the last reset");
+        var pressEnd = Date.now();
+        out.notes.push("by the page's clock, in ms after the epoch: the palette presses " + pressStart + " to " + pressEnd
+            + ", the Add and Reset rounds " + roundsStart + " to " + roundsEnd);
+        rec(11047, "Color Cycle's Reset Palette, pressed " + (ROUNDS + 2) + " times while Color Cycle ran for the test DualSense, puts back red, green, blue and yellow, "
+            + ROUNDS + " times from five colors and once from one. The box answered each read on a fresh connection");
+        rec(11040, "Color Cycle's Add Color adds FF0000 after FFFF00, " + (ROUNDS + 1) + " times while Color Cycle ran. Each read on a fresh connection");
+        rec(10987, "a Color Cycle color's remove button takes that color away, the added one and then the first three, and on the one color left it takes "
+            + "nothing away (DeviceSlotConfig.cs 1339). Each read on a fresh connection");
+        var colors = DEFAULTS.split(" ");
         var at = colors.length - 1;
-        if (!colors[at] || colors[at] === "?" || entryEls(palettes()[0]).length !== colors.length)
-            throw new Error("Color Cycle's palette is not drawn as the model holds it");
         var withLast = function (tag) { return colors.slice(0, at).concat([tag]).join(" "); };
         await B.typeThenLeave(one(entryEls(palettes()[0])[at], "input.lighting-entry-hex", "the last color's Hex"), "3366CC", "the last color's Hex");
         await paletteIs("LightbarPalette", withLast("3366CC"), "3366CC in the last color's Hex");
