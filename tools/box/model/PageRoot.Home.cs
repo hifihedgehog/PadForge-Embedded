@@ -19,8 +19,8 @@ public sealed partial class PageRoot
         if (_home == null)
         {
             _home = new PadForge.MainWindowHome(_core);
-            // MainWindow sets the version once, as its window loads
-            // (OnLoaded, MainWindow.xaml.cs 3469, 3514-3515).
+            // MainWindow sets the versions once, as its window loads
+            // (OnLoaded, MainWindow.xaml.cs 3469, 3514-3533).
             _home.SetVersion();
         }
         // A card dragged onto another card of its group: HomePage raises

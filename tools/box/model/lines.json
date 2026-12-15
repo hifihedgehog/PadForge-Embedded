@@ -845,11 +845,11 @@
         "last": 2517
       },
       {
-        "text": "        }\n\n        /// <summary>The version lines of MainWindow's OnLoaded (3469,\n        /// 3514-3515): the build line and the version the About page shows\n        /// (AboutPage.xaml 85-86).</summary>\n        internal void SetVersion()\n        {"
+        "text": "        }\n\n        /// <summary>The version lines of MainWindow's OnLoaded (3469,\n        /// 3514-3533): the build line and the version the About page shows\n        /// (AboutPage.xaml 85-86), and the .NET runtime and SDL versions the\n        /// Settings page's Diagnostics card shows (SettingsPage.xaml\n        /// 1897-1914).</summary>\n        internal void SetVersion()\n        {"
       },
       {
         "first": 3514,
-        "last": 3515
+        "last": 3533
       },
       {
         "text": "        }\n\n        /// <summary>MainWindow's RebuildControllerSection (3970-4073) draws\n        /// NavView's controller entries again from NavControllerItems, which\n        /// the page draws, and keeps the selected entry, which is the page's.\n        /// Its last line, the uninstall buttons' guards (4071-4072), is the\n        /// one the box runs.</summary>\n        private void RebuildControllerSection()\n        {"
@@ -892,6 +892,16 @@
       "3469": "private void OnLoaded(object sender, RoutedEventArgs e)",
       "3514": "_viewModel.Settings.ApplicationVersion = Services.BuildIdentity.Display;",
       "3515": "_viewModel.Settings.VersionNumber = Services.BuildIdentity.VersionText(Services.BuildIdentity.Version);",
+      "3516": "_viewModel.Settings.RuntimeVersion = Environment.Version.ToString();",
+      "3520": "try",
+      "3522": "var sdlVersion = SDL3.SDL.SDL_Linked_Version();",
+      "3523": "_viewModel.Settings.SdlVersion = $\"{sdlVersion.major}.{sdlVersion.minor}.{sdlVersion.patch}\";",
+      "3525": "catch (DllNotFoundException)",
+      "3527": "_viewModel.Settings.SdlVersionState = SettingsViewModel.SdlVersionKind.NotFound;",
+      "3528": "_viewModel.SetStatus(Strings.Instance.Status_SDL3NotFoundDownloadAgain, persist: true);",
+      "3530": "catch",
+      "3532": "_viewModel.Settings.SdlVersionState = SettingsViewModel.SdlVersionKind.Unknown;",
+      "3533": "}",
       "3970": "private void RebuildControllerSection()",
       "3998": "while (NavView.MenuItems.Count > ControllerInsertIndex)",
       "4071": "// Refresh uninstall button guards (disabled when slots of that type exist).",
