@@ -180,17 +180,22 @@
         B.click(item, "Player Pattern's Off", { noScroll: true });
         await holds(["PlayerLedMode"], ["Off"], "Player Pattern Off");
         writes.push("PlayerLedMode=Off");
-        for (var k = 2; k < PATTERNS.length; k++) {
-            B.step("Player Pattern " + PATTERNS[k][0]);
-            await pick(pat, PATTERNS[k][0], "PlayerLedMode", "Player Pattern");
+        // Battery comes right after Off: a full or unknown charge lights all
+        // five pips (Ds5EffectSynthesizer.cs 182-186), the byte All writes,
+        // so after All the device's log would show no change for it.
+        var order = [7, 2, 3, 4, 5, 6];
+        for (var k = 0; k < order.length; k++) {
+            var p = PATTERNS[order[k]];
+            B.step("Player Pattern " + p[0]);
+            await pick(pat, p[0], "PlayerLedMode", "Player Pattern");
             var closed = pat.boxCombo.box.querySelector(".ui-combo-text");
-            if (!closed || pipsOf(closed) !== PATTERNS[k][1]) throw new Error("the closed box shows " + (closed ? pipsOf(closed) : "nothing") + " for " + PATTERNS[k][0]);
+            if (!closed || pipsOf(closed) !== p[1]) throw new Error("the closed box shows " + (closed ? pipsOf(closed) : "nothing") + " for " + p[0]);
         }
         B.click(resetOf(pattern), "Player Pattern's reset");
         await holds(["PlayerLedMode"], ["PlayerNumber"], "Player Pattern's reset");
         writes.push("PlayerLedMode=PlayerNumber (reset)");
         await B.waitFor(function () { var t = pat.boxCombo.box.querySelector(".ui-combo-text"); return t && pipsOf(t) === "aaaaa"; }, 3000, "the closed box's pips at Player Number");
-        rec(11985, "Player Pattern's list draws each item's five pips as its template does, Off, Player 1 to 4, All and Battery each "
+        rec(11985, "Player Pattern's list draws each item's five pips as its template does, Off, Battery, Player 1 to 4 and All each "
             + "write their PlayerLedMode with the closed box showing the pick's pips, and its reset sets Player Number. Read on a fresh connection");
 
         // -- Mute LED Mode and the Audio Device row --
