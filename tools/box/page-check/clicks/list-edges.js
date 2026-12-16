@@ -24,6 +24,9 @@
 //   element that leaves its window (MouseDevice.cs 688-746 and 787-800),
 //   and the ComboBox closes as it loses the mouse (1651-1683). Its close
 //   is raised once, and the new section's picker opens a list of its own.
+// - Each row's pick writes the preset's curve and the preset's name
+//   follows it, and the row's reset puts back Linear, each read on a
+//   fresh connection (PadPage.xaml.cs 6392-6403 and 6416-6425).
 // The view stands in for the screen a Popup keeps to (Popup.cs 2655). The
 // run makes slot 1 as Add a Controller's Xbox tile does when the box lists
 // no slot (MainWindow.xaml.cs 6264-6281), with the page as the focused
@@ -37,6 +40,10 @@
     var out = B.result("Views/PadPage.xaml");
     // PadForge's word (Strings.resx 2693): Macro_Sensitivity.
     var SENSITIVITY = "Sensitivity";
+    // PadForge's presets (CurveLut.cs 136-142): Linear, which each reset
+    // writes (TriggerConfigItem.cs 152, StickConfigItem.cs 710), Smooth
+    // and Aggressive.
+    var LINEAR = "0,0;1,1", SMOOTH = "0,0;0.5,0.2;1,1", AGGRESSIVE = "0,0;0.5,0.8;1,1";
     var made = false, focused = false, undo = null, startHash = location.hash;
 
     function list(v) { return Array.isArray(v) ? v : []; }
@@ -45,6 +52,12 @@
     function near(a, b, d) { return Math.abs(a - b) < d; }
     function padOf(root) {
         return list(root && root.Pads).filter(function (p) { return p && p.PadIndex === 0; })[0] || null;
+    }
+    function deref(v) { return v && typeof v === "object" && v.$ref !== undefined ? M.byId(v.$ref) : v; }
+    // The slot's first stick or trigger on the page's model.
+    function firstOf(member) {
+        var p = padOf(M.root());
+        return p && deref(list(p[member])[0]);
     }
     function popups() { return document.querySelectorAll(".ui-combo-popup").length; }
     function popup() { return document.querySelector(".ui-combo-popup"); }
@@ -114,6 +127,44 @@
         return pop;
     }
 
+    // The name member and each curve member hold name and curve on the
+    // page's model and on a fresh connection.
+    async function holdsCurve(id, nameProp, curveProps, name, curve, what) {
+        function holds(o) {
+            return !!o && o[nameProp] === name && curveProps.every(function (c) { return o[c] === curve; });
+        }
+        function reads(o) {
+            return (o && o[nameProp]) + " and " + curveProps.map(function (c) { return o && o[c]; }).join(", ");
+        }
+        try {
+            await B.waitFor(function () { return holds(M.byId(id)); }, 6000, what);
+        } catch (e) {
+            throw new Error(String(e && e.message || e) + ": the model reads " + reads(M.byId(id)));
+        }
+        var f = await B.fresh(), o = f.obj(id);
+        if (!holds(o)) throw new Error(what + ": a fresh connection reads " + reads(o));
+    }
+
+    // Picks the preset at index from sel's list, then presses the row's
+    // reset. The pick writes the preset's curve and the name follows it,
+    // and the reset writes Linear (CurveLut.cs 136-142).
+    async function pickAndReset(sel, member, nameProp, curveProps, index, curve, what) {
+        var item = firstOf(member);
+        if (!item) throw new Error("no " + what + " on the graph");
+        var first = sel.options[0].textContent, name = sel.options[index].textContent;
+        await holdsCurve(item.$id, nameProp, curveProps, first, LINEAR, what + " at the slot's start");
+        await B.comboPick(sel, function (o) { return o.index === index; }, what);
+        await holdsCurve(item.$id, nameProp, curveProps, name, curve, what + "'s pick of " + name);
+        if (B.comboShows(sel) !== name) throw new Error(what + "'s box shows " + B.comboShows(sel) + " after the pick of " + name);
+        var row = sel.closest(".setting-row");
+        var reset = row && row.querySelector('button[data-ui="ResetButton"]');
+        if (!reset) throw new Error(what + "'s row has no reset");
+        B.click(reset, what + "'s reset");
+        await holdsCurve(item.$id, nameProp, curveProps, first, LINEAR, what + "'s reset");
+        if (B.comboShows(sel) !== first) throw new Error(what + "'s box shows " + B.comboShows(sel) + " after the reset");
+        out.notes.push(what + ": " + name + " wrote " + curve + ", and the reset put back " + first + ", " + LINEAR);
+    }
+
     async function closeBy(sel, what) {
         await B.press(sel.boxCombo.box, "Escape", what);
         await B.waitFor(function () { return popups() === 0; }, 2000, what + "'s list to close");
@@ -177,6 +228,14 @@
             + "(wpf Popup.cs 2297, 2343 and 2513-2514), the child's own box lined up inside its 30,0,30,30 margin (2372-2412, "
             + "EffectThicknessDecorator.cs 197-201)");
 
+        // A pick and the row's reset (TriggerPreset_SelectionChanged,
+        // PadPage.xaml.cs 6416-6425, and ResetSensitivityCommand at 6329).
+        B.step("a trigger preset and its reset");
+        await pickAndReset(sel, "TriggerConfigs", "PresetName", ["SensitivityCurve"], 1, SMOOTH, "the trigger's Sensitivity picker");
+        rec(6320, "picking Smooth from the list writes the trigger's curve " + SMOOTH + " and its name follows (TriggerPreset_SelectionChanged, "
+            + "PadPage.xaml.cs 6416-6425, TriggerConfigItem.cs 32), and the row's reset (6329) puts back Linear, " + LINEAR
+            + " (TriggerConfigItem.cs 152), each read on a fresh connection with the box showing the name");
+
         // A redraw while the list is open, with the section unscrolled, so
         // the redraw moves no scroll and no scroll closes the list
         // (controls.js, kinds.ComboBox scrolled). The picker is the left
@@ -202,6 +261,11 @@
         if (popups() !== 1) throw new Error(popups() + " lists stand open");
         await closeBy(stick2, "the new stick Sensitivity picker");
         out.notes.push("a redraw with the section unscrolled: " + closes + " close, " + popups() + " lists open after the new picker's closed");
+        B.step("a stick preset and its reset");
+        await pickAndReset(stick2, "StickConfigs", "PresetNameBoth", ["SensitivityCurveX", "SensitivityCurveY"], 2, AGGRESSIVE, "the stick's Sensitivity picker");
+        rec(5126, "picking Aggressive from the list writes both of the stick's curves " + AGGRESSIVE + " and PresetNameBoth follows "
+            + "(StickPresetBoth_SelectionChanged, PadPage.xaml.cs 6392-6403, StickConfigItem.cs 114-128), and the row's reset (5134) puts back "
+            + "Linear, " + LINEAR + ", on both (StickConfigItem.cs 710), each read on a fresh connection with the box showing the name");
         rec(5126, "a list open while a redraw takes its picker off the page closes, raising its close once, and the new picker opens a list of "
             + "its own: the ComboBox holds the mouse while its list is open (wpf ComboBox.cs 217-220), the mouse lets go of an element that "
             + "leaves its window (MouseDevice.cs 688-746 and 787-800), and the ComboBox closes as it loses the mouse (1651-1683)");

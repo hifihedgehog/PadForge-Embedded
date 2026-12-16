@@ -2602,9 +2602,12 @@
         if (!H.pop.hidden) { UI.Flyout.hide(H.pop); return; }
         fillFilter();
         UI.Flyout.show(H.pop, H.filter, "bottom");
-        // Placement Bottom: the popup's start under the button's start.
-        var r = H.filter.getBoundingClientRect();
-        H.pop.style.left = Math.max(4, Math.min(r.left, global.innerWidth - 4 - H.pop.offsetWidth)) + "px";
+        // Placement Bottom with no offset (3153-3155), whose child, a
+        // FlyoutSurface Border, has no margin (App.xaml 1576-1580): the
+        // popup's top left on the button's bottom left, or its bottom left
+        // on the button's top left where it shows more of itself there, as
+        // the kit's placePopup puts a popup (wpf Popup.cs 1999-2210).
+        Kit.placePopup(H.pop, H.filter, "bottom", null, 0);
         H.filter.setAttribute("aria-pressed", "true");
         // DeviceFilterPopup_Opened (PadPage.xaml.cs 2384-2390): a keyboard
         // that opened it goes to the first box. A pointer leaves the focus.

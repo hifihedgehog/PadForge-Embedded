@@ -291,12 +291,23 @@
 .pm-dots { display: block; width: 16.2px; height: 3.2px; fill: var(--TextFillColorPrimaryBrush); }
 
 /* The device filter (3153-3171): FlyoutSurface (App.xaml 1575-1580) with 10
-   inside, 220 at least, under its button. The rows are WPF-UI's CheckBox
+   inside, 220 at least, under its button. It casts no shadow, as a Popup
+   draws none and only offers HasDropShadow for a template to read
+   (Popup.cs 821-849), and FlyoutSurface sets no Effect. It opens and closes
+   at once: its Popup sets no PopupAnimation, which is None unless set
+   (Popup.cs 760). The rows are WPF-UI's CheckBox
    (CheckBox.xaml 29-59): 11 by 5 inside (6 under), 120 wide and 32 tall at
    least, a 20 box with corners 4 on CheckBoxBackground in
    CheckBoxBorderBrush, the accent with a check in the text on the accent
    when on, the words 8 after it, 2 over and under each. */
-.ui-flyout.pm-filter-pop { padding: 10px; min-width: 220px; box-sizing: border-box; background: var(--ComboBoxDropDownBackground); }
+.ui-flyout.pm-filter-pop {
+    padding: 10px;
+    min-width: 220px;
+    box-sizing: border-box;
+    background: var(--ComboBoxDropDownBackground);
+    box-shadow: none;
+    animation: none;
+}
 
 /* The rename popup (3694-3723): FlyoutSurface (App.xaml 1575-1580), with
    no shadow, as a Popup draws none, and 10 inside, around a stack 240 wide
