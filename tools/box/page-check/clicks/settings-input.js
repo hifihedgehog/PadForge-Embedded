@@ -40,6 +40,7 @@
         NotifyLow: "Notify When Battery Runs Low",                         // 5526
         Threshold: "Notify at or Below",                                   // 5527
         Vibrate: "Also Vibrate the Controller",                            // 5528
+        Test: "Test Notification",                                         // 5529
         Repeat: "Repeat the Notice Every",                                 // 5531
         Full: "Notify When Fully Charged",                                 // 5532
         CustomBox: "Custom polling rate in hertz",                         // 7245
@@ -271,7 +272,10 @@
             if (!input) throw new Error("no number box " + p[0]);
             if (input.value !== String(s[p[1]])) throw new Error(p[0] + " shows " + text(input.value) + ", not the box's " + s[p[1]]);
         });
-        var test = q(".st-card .st-button");
+        // Found by its words: Update Now in the General group, drawn above
+        // Input, is a card button as well.
+        var test = Array.prototype.filter.call(document.querySelectorAll(".st-card .st-button"),
+            function (b) { return b.textContent.trim() === W.Test; })[0];
         if (!test) throw new Error("no Test Notification button");
         if (!testOffered && !test.disabled) throw new Error("Test Notification is enabled with no command on the box");
         if (testOffered && test.disabled !== (s.BatteryNotifyEnabled !== true))
