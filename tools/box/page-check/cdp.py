@@ -2,7 +2,8 @@
 errors, runs optional scripts, and saves screenshots. No window opens, so
 nothing shows on the screen.
 
-Usage: python cdp.py [--gpu] [--eval-timeout SECONDS] URL OUTPREFIX STEPS...
+Usage: python cdp.py [--gpu] [--eval-timeout SECONDS] [--context-menu-on-press]
+                     URL OUTPREFIX STEPS...
 A step is one of:
   wait:SECONDS
   eval:JAVASCRIPT          (prints the result, cut at 2000 characters)
@@ -24,7 +25,11 @@ below), and take another window size, through the cdpView binding
 (viewcall below).
 
 An eval that returns a promise is waited for, 30 s at most unless
---eval-timeout gives longer. WebGL draws with SwiftShader, in software,
+--eval-timeout gives longer. --context-menu-on-press has Edge raise a
+right press's contextmenu with the press, as Chromium does on macOS and
+Linux, where on Windows it comes with the release (context_menu_on_mouse_up,
+web_preferences.h 64, read in WebFrameWidgetImpl::HandleMouseDown and
+HandleMouseUp). WebGL draws with SwiftShader, in software,
 unless --gpu asks for the machine's GPU through Direct3D 11. The Edge
 profile lives beside OUTPREFIX. Each run lets Edge pick a free DevTools
 port and reads it from the profile's DevToolsActivePort file, so runs
@@ -55,11 +60,15 @@ MODIFIERS = {"Alt": 1, "Ctrl": 2, "Meta": 4, "Shift": 8}
 
 def main():
     args = sys.argv[1:]
-    gpu, eval_timeout = False, 30.0
+    gpu, eval_timeout, blink = False, 30.0, []
     while args and args[0].startswith("--"):
         flag = args.pop(0)
         if flag == "--gpu":
             gpu = True
+        elif flag == "--context-menu-on-press":
+            # Blink applies --blink-settings after the platform's own
+            # preferences (WebViewImpl::UpdateWebPreferences).
+            blink = ["--blink-settings=showContextMenuOnMouseUp=false"]
         elif flag == "--eval-timeout":
             eval_timeout = float(args.pop(0))
         else:
@@ -79,7 +88,7 @@ def main():
     edge = subprocess.Popen([
         EDGE, "--headless=new", "--remote-debugging-port=0", "--remote-allow-origins=*",
         f"--user-data-dir={profile}", "--window-size=1600,1000", "--no-first-run",
-        "--disable-extensions", *angle, "about:blank",
+        "--disable-extensions", *angle, *blink, "about:blank",
     ])
     try:
         port = None

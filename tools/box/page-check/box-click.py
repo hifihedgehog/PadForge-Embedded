@@ -2,7 +2,7 @@
 
 Usage: python -I -B box-click.py BOX SCRIPT [--route HASH] [--set JSON]
                                  [--limit SECONDS] [--out DIR] [--record]
-                                 [--home NAME]
+                                 [--home NAME] [--context-menu-on-press]
 
 BOX is the SSH host of a board on the box image (tools/box-image), whose
 padforge-embedded.service serves the page on port 8080 from
@@ -28,6 +28,9 @@ a section's script in clicks/. The run:
    in OUT (a folder in the system's temp folder unless --out);
 6. with --record, writes each record of a run that passed to the file of runs,
    in place of an earlier record for the same unit.
+
+--context-menu-on-press has Edge raise a right press's context menu with
+the press, as Chromium does on macOS and Linux (cdp.py).
 
 --limit (240 unless given) is the time the script may start steps in. The
 run itself may take 120 s more, for the script's own clean-up. Nothing
@@ -77,7 +80,7 @@ def main():
     if len(args) < 2 or args[0].startswith("--"):
         sys.exit(__doc__)
     box, script = args.pop(0), os.path.abspath(args.pop(0))
-    route, settings, limit, out, record, home = "#/pad/1", {}, 240, None, False, None
+    route, settings, limit, out, record, home, edge_flags = "#/pad/1", {}, 240, None, False, None, []
     while args:
         a = args.pop(0)
         if a == "--route":
@@ -92,6 +95,8 @@ def main():
             record = True
         elif a == "--home":
             home = args.pop(0)
+        elif a == "--context-menu-on-press":
+            edge_flags.append(a)
         else:
             sys.exit("unknown argument: " + a)
     # The name goes into the box's shell commands, so it is a plain folder
@@ -179,7 +184,7 @@ def main():
              "evalfile:" + KIT, "evalfile:" + script, "save:" + result_path, "shot:end"]
     url = base + "/?code=" + code + route
     try:
-        r = subprocess.run([sys.executable, "-I", "-B", CDP, "--eval-timeout", str(limit + 120), url,
+        r = subprocess.run([sys.executable, "-I", "-B", CDP, "--eval-timeout", str(limit + 120), *edge_flags, url,
                             os.path.join(out, name), *steps], capture_output=True, text=True, encoding="utf-8",
                            errors="replace", timeout=limit + 300)
         print(scrub(r.stdout), end="")
