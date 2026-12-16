@@ -2303,9 +2303,9 @@
         Win.mount(v);
         Win.run(v);
         // The first part that takes the focus gets it (InitialFocus.First,
-        // 44): the mode's picker.
-        var first = modeRow.querySelector(".ui-combo, select");
-        if (first) first.focus({ preventScroll: true });
+        // 44): the mode's picker, the shared ComboBox's button.
+        var first = modeRow.querySelector(".ui-combo") || mode;
+        first.focus({ preventScroll: true });
     }
 
     function closeKs(restore) {
