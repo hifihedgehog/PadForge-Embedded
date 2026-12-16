@@ -1209,9 +1209,14 @@
         if (!tag) return;
         var now = Date.now(), r = rootOf();
         sentTags = sentTags.filter(function (s) { return now - s.at < 5000; });
-        if (!always && !sentTags.length && r && r.Main && r.Main.SelectedNavTag === tag) return;
+        var held = !sentTags.length && !!(r && r.Main && r.Main.SelectedNavTag === tag);
+        if (held && !always) return;
         if (!invoke(r, "NavigateToTag", tag)) return;
-        sentTags.push({ tag: tag, at: now });
+        // A tag the box already holds draws no answer: SelectedNavTag
+        // raises its change only when its value changes (MainViewModel.cs
+        // 423, and the box sends what is raised, Channel.cs 544-545), so
+        // nothing is kept to wait for one.
+        if (!held) sentTags.push({ tag: tag, at: now });
     }
     function tellCurrent() {
         var r = parse(location.hash);

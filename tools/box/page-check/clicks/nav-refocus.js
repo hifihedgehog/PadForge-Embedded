@@ -15,8 +15,10 @@
 // visibilitychange events, and checks that no NavigateToTag goes out and the
 // entries keep their ids. It then goes Home and back, which must send both
 // tags, and clicks the shown controller's pill, Add a Controller and the
-// shown Home item, each of which must send its page's tag once. It writes
-// no records. Run it on the board with the settings copied first and put back
+// shown Home item, each of which must send its page's tag once. After the
+// pill and Add a Controller, focus and visibility inside the 5 s the shell
+// keeps a sent tag must send nothing more, as a tag the box already holds
+// draws no answer to wait for. It writes no records. Run it on the board with the settings copied first and put back
 // after, and the test DualSense running. The notes name no device.
 (async function () {
     "use strict";
@@ -160,20 +162,52 @@
         // again on every click in the sidebar, Add a Controller's too
         // (6436-6458 and 6943-6945).
         B.step("the sidebar's clicks on the page that shows");
+        // The entries are built anew after a send (BindPadPage, 7012-7014):
+        // this waits for them to hold their ids for 1 s.
+        async function settle(what) {
+            var last = "", since = Date.now();
+            await B.waitFor(function () {
+                var now = ids();
+                if (now !== last) { last = now; since = Date.now(); }
+                return now !== "" && Date.now() - since >= 1000;
+            }, 10000, what);
+        }
+        // Focus and visibility inside the 5 s a sent tag is kept, after a
+        // send that drew no answer.
+        async function quietAfter(what, at) {
+            var before = ids();
+            navs = [];
+            window.dispatchEvent(new Event("focus"));
+            document.dispatchEvent(new Event("visibilitychange"));
+            var raised = Date.now() - at;
+            await B.sleep(1500);
+            if (raised >= 4500) throw new Error("focus came " + raised + " ms after " + what + ", too late to fall in the 5 s");
+            if (navs.length) throw new Error("focus and visibility " + raised + " ms after " + what + " sent NavigateToTag " + navs.join(", "));
+            if (ids() !== before) throw new Error("focus and visibility after " + what + " built the slot's filter entries anew");
+            out.notes.push("focus and visibility " + raised + " ms after " + what + ": no NavigateToTag, the entries kept their ids");
+        }
         var pill = document.querySelector('#slot-list .slot-entry[data-pad="' + pi + '"] .slot-pill');
         if (!shown(pill)) throw new Error("no pill for the controller in the sidebar");
         navs = [];
+        var t0 = Date.now();
         B.click(pill, "the controller's pill");
-        await B.sleep(1000);
+        await B.sleep(500);
+        await settle("the entries after the pill's click");
         if (navs.join(",") !== tag) throw new Error("a click on the shown controller's pill sent " + (navs.join(", ") || "nothing"));
+        await quietAfter("the pill's click", t0);
         navs = [];
+        t0 = Date.now();
         B.click(document.getElementById("add-controller"), "Add a Controller");
         await B.waitFor(function () { return shown(document.querySelector(".shell-dialog-frame.add")); }, 5000, "Add a Controller");
-        await B.sleep(1000);
+        await B.sleep(500);
+        await settle("the entries after Add a Controller's click");
         var sent = navs.join(",");
+        var quiet = null;
+        try { await quietAfter("Add a Controller's click", t0); } catch (e) { quiet = e; }
         S.closeDialog(false);
         await B.waitFor(function () { return !document.querySelector(".shell-dialog-frame.add"); }, 5000, "Add a Controller to close");
         if (sent !== tag) throw new Error("a click on Add a Controller sent " + (sent || "nothing"));
+        if (quiet) throw quiet;
         location.hash = "#/home";
         await B.waitFor(function () { return M.root().Main.SelectedNavTag === "Home"; }, 10000, "the box on Home");
         navs = [];
