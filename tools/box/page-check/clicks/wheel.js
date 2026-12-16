@@ -45,10 +45,10 @@
 //   shown beside it, and Wheel Torque moves the chart's limit.
 // - The card's Reset All, from changed values, goes back to Spring mode with
 //   the defaults (713-728).
-// The Release Test is not on the page.
-// The controller is deleted at the end, whatever happened
-// before. Run it with the settings copied first and put back
-// after, and the test wheel running with sweep. The notes name no device.
+// The Release Test is clicks/release-test.js's. The controller is deleted
+// at the end, whatever happened before. Run it on the board with the settings
+// copied first and put back after, and the test wheel running with sweep.
+// The notes name no device.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
@@ -585,7 +585,7 @@
             + "(CenteringWheelRangeShown), and the test wheel is one whose range it sets: the run checked that the row stays hidden" });
         out.skipped.push({ line: 8310, why: "the status line is a readout with no control: the run checked that it shows only "
             + "while CenteringHasStatus" });
-        out.skipped.push({ line: 8492, why: "the Release Test is not on the page" });
+        out.skipped.push({ line: 8492, why: "the Release Test is clicks/release-test.js's" });
         out.ok = true;
     } catch (e) {
         out.ok = false;
