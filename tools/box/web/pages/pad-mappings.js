@@ -365,7 +365,20 @@
         Pad_KeepAwake_Reset_Axis: "Reset Held Axis", // 2341
         Pad_KeepAwake_Deflection_Label: "Deflection", // 2337
         Pad_KeepAwake_Deflection_Tooltip: "Held level as a percent of full stick travel. 25% keeps most games engaged while sitting under their movement dead zone. Raise it if the game still switches away. Lower it if the character drifts.", // 2338
-        Pad_KeepAwake_Reset_Deflection: "Reset Deflection" // 2342
+        Pad_KeepAwake_Reset_Deflection: "Reset Deflection", // 2342
+        Pad_ExtendedCard_Title: "Extended Controller", // 2244
+        Pad_ExtendedResetDefaultsTooltip: "Snap every override field back to the current profile’s catalog values (Product String, VID, PID, stick/trigger/POV/button counts) and clear the OEM override flag.", // 2291
+        Pad_ExtendedCustomize: "Customize",          // 2289
+        Pad_ExtendedCustomizeTooltip: "Enable the identity and layout override fields below. When off, the virtual controller uses the selected profile’s built-in identity and HID descriptor exactly as shipped by HIDMaestro.", // 2290
+        Pad_ExtendedProductString: "Product String", // 2292
+        Pad_ExtendedProductStringTooltip: "Overrides the iProduct string the OS reports to games and joy.cpl. Drives the Device Manager FriendlyName when no separate description is set.", // 2293
+        Pad_ExtendedVid: "VID",                      // 2296
+        Pad_ExtendedPid: "PID",                      // 2297
+        Pad_ExtendedSticks: "Sticks",                // 2239
+        Pad_ExtendedTriggers: "Triggers",            // 2240
+        Pad_ExtendedPOVs: "POVs",                    // 2241
+        Pad_ExtendedButtons: "Buttons",              // 2242
+        Pad_ExtendedForceFeedback: "Force Feedback"  // 2298
     };
 
     function clamp01(v) { return Math.max(0, Math.min(1, v || 0)); }
@@ -891,11 +904,11 @@
     // PadPage.xaml.cs 1768-1774, 1989-2029): what the page's viewport has
     // left after the room under the page (24) and a Keyboard + Mouse slot's
     // foot, the bar under the picture with one plain source, and the output
-    // cards folded, in whole screen pixels and two less than fits, and 200
-    // at least. The foot and the slot's own card under the picture's card
-    // (FoldedSlotCardHeight, 1804) are not on this page yet, so they take no
-    // room. The line a recording shows is a row the page grows by, and
-    // takes none.
+    // cards folded with an Extended slot's card over them (FoldedSlotCardHeight,
+    // 1800-1822), in whole screen pixels and two less than fits, and 200
+    // at least. The foot and a MIDI slot's card are not on this page yet,
+    // so they take no room. The line a recording shows is a row the page
+    // grows by, and takes none.
     var PICTURE_MIN = 200, PAGE_FOOT = 24, PAGE_SIDE = 36;
 
     // PictureBarBaseHeight, _barMeasured and _foldedOutputMeasured
@@ -939,8 +952,9 @@
         if (viewport <= 0) return;
         var around = PAGE_FOOT;
         var bar = steadyFoldedHeight(!els.bar.hidden, plainBarHeight(), "bar");
-        // A type has cards when the output group is its (OutputTabVisible).
-        // A MIDI slot's own card (ShowMidiCard) is not on this page yet.
+        // A type has cards when the output group is its (OutputTabVisible),
+        // an Extended slot among them. A MIDI slot's own card (ShowMidiCard)
+        // is not on this page yet.
         var folded = steadyFoldedHeight(!!sec.pad && sec.pad.OutputTabVisible === true, foldedOutputHeight(), "folded");
         var ratio = global.devicePixelRatio > 0 ? global.devicePixelRatio : 1;
         var pixels = Math.floor((viewport - around - bar - folded) * ratio + 0.001) - 2;
@@ -969,6 +983,7 @@
         buildBar(body);
         buildOutput(body);
         page.appendChild(body);
+        buildExtended(page);
         scroll.appendChild(page);
         sec.root.appendChild(scroll);
 
@@ -1003,6 +1018,7 @@
         // The output cards are drawn on the page, which renderPicked then
         // lays out and sizes the picture for.
         drawOutput(true);
+        drawExtended(true);
         renderPicked();
         followView();
     }
@@ -1017,6 +1033,7 @@
             stop(els.configOffs);
             dropEditor();
             dropOutput();
+            dropExtended();
             els.sizer.disconnect();
             els.barSizer.disconnect();
             if (els.scroll.parentNode) els.scroll.parentNode.removeChild(els.scroll);
@@ -1355,14 +1372,192 @@
         els.out = null;
     }
 
+    // An Extended slot's card (ExtendedConfigBar, PadPage.xaml 4423-4521),
+    // in the row under the card's body (ButtonsSlotCardRow, Grid.Row 6,
+    // 3523), while ShowExtendedCard holds (PadViewModel.Sections.cs 159). It
+    // is a CardBorder 16 under the row above it (4423-4425): its title
+    // (CardTitle) with Reset All docked at its end, 12 after the title and
+    // enabled while Customize is checked (4427-4435), the Customize row
+    // (4448-4456), and the rows Customize shows while it is checked
+    // (4458-4520). The box runs PadForge's handlers for them on the pad's
+    // page (model/ExtendedCard.cs on the core branch): the switch and the
+    // boxes' text are the card's members, and a box's LostFocus and Enter
+    // and the buttons are its calls. Force Feedback binds the slot's config
+    // (4516). Import From Device and Clone Device (4436-4446) are not on
+    // this card yet. OEM Name Override (4467-4475) is left out under the
+    // rule that what needs the PC stays off the page: it writes a label in the
+    // registry of the PC that runs PadForge (InputManager.Step5.
+    // VirtualDevices.cs 452-453 and 628-629), which a host of the box never
+    // reads. The card sizes the picture again when its height changes, as
+    // it carries OutputGroup_SizeChanged (4424, PadPage.xaml.cs 2074-2077).
+    var EXT_PAD = ["ShowExtendedCard", "ExtendedConfigBar"];
+    // Each box's row (4461-4511): its x:Name, its label, the label's
+    // tooltip, its width and its reset's Tag. The product string's box is
+    // WPF-UI's TextBox 280 wide and 34 tall at the least (4463), the two
+    // ids CardNumberBox at 78 (4478 and 4484) and the counts CardNumberBox
+    // (240-249).
+    var EXT_BOXES = [
+        ["ExtendedProductStringBox", "Pad_ExtendedProductString", "Pad_ExtendedProductStringTooltip", "pm-ext-name", "ProductString"],
+        ["ExtendedVidBox", "Pad_ExtendedVid", null, "pm-ext-number pm-ext-id", "VendorId"],
+        ["ExtendedPidBox", "Pad_ExtendedPid", null, "pm-ext-number pm-ext-id", "ProductId"],
+        ["RawStickCountBox", "Pad_ExtendedSticks", null, "pm-ext-number", "ThumbstickCount"],
+        ["ExtendedTriggerCountBox", "Pad_ExtendedTriggers", null, "pm-ext-number", "TriggerCount"],
+        ["RawPovCountBox", "Pad_ExtendedPOVs", null, "pm-ext-number", "PovCount"],
+        ["RawButtonCountBox", "Pad_ExtendedButtons", null, "pm-ext-number", "ButtonCount"]
+    ];
+
+    function buildExtended(page) {
+        var card = Kit.cardBorder();
+        card.classList.add("pad-kit", "pm-ext-card");
+        card.hidden = true;
+        page.appendChild(card);
+        var x = els.ext = { card: card, rows: null, src: null, watch: new Kit.Source(), height: -1, sizer: null };
+        if (sec.pad) x.watch.watch(sec.pad, EXT_PAD.concat(["ExtendedConfig"]), askExtended);
+        x.sizer = new ResizeObserver(function () {
+            if (!els || els.ext !== x) return;
+            var hgt = card.hidden ? 0 : card.getBoundingClientRect().height;
+            if (hgt === x.height) return;
+            x.height = hgt;
+            sizePicture();
+        });
+        x.sizer.observe(card);
+    }
+
+    function askExtended() { if (els && els.ext) els.ext.watch.frame(redrawExtended); }
+    function redrawExtended() { drawExtended(false); }
+
+    // The card drawn again whole on one Source, closed before the next
+    // drawing. The first drawing leaves the picture's height to
+    // renderPicked.
+    function drawExtended(first) {
+        var x = els && els.ext;
+        if (!x) return;
+        if (x.src) x.src.close();
+        var src = x.src = new Kit.Source();
+        x.card.textContent = "";
+        x.rows = null;
+        var pad = sec.pad, bar = pad && pad.ExtendedConfigBar, cfg = pad && pad.ExtendedConfig;
+        var on = !!pad && pad.ShowExtendedCard === true && !!bar && typeof bar === "object" && !!cfg && typeof cfg === "object";
+        if (on) fillExtended(src, x, bar, cfg);
+        x.card.hidden = !on;
+        if (first) return;
+        sizePicture();
+    }
+
+    function dropExtended() {
+        var x = els && els.ext;
+        if (!x) return;
+        if (x.src) x.src.close();
+        x.watch.close();
+        x.sizer.disconnect();
+        els.ext = null;
+    }
+
+    function fillExtended(src, x, bar, cfg) {
+        // The head (4426-4435): a DockPanel 4 over the rows.
+        var head = h("div", "card-head pm-ext-head");
+        head.appendChild(h("span", "pm-ext-title", MW.Pad_ExtendedCard_Title));
+        var resetAll = Kit.resetAllButton(src, bar, "ExtendedResetDefaults_Click", MW.Pad_ExtendedResetDefaultsTooltip);
+        resetAll.classList.add("card-head-end");
+        head.appendChild(resetAll);
+        x.card.appendChild(head);
+        // Customize (4448-4456): the label and the switch tipped alike.
+        var customize = Kit.settingRow({ minHeight: 44 });
+        customize.add(Kit.rowLabel("pm-ext-label", MW.Pad_ExtendedCustomize, MW.Pad_ExtendedCustomizeTooltip),
+            Kit.switchCheck(src, bar, "ExtendedCustomizeChkIsChecked", MW.Pad_ExtendedCustomize, MW.Pad_ExtendedCustomizeTooltip),
+            Kit.settingReset(src, bar, "ResetExtendedSetting_Click", MW.Pad_ExtendedCustomize, { tag: "Customize" }));
+        x.card.appendChild(customize);
+        // What Customize shows (4458-4520): the boxes, then Force Feedback,
+        // whose switch binds the slot's config (4512-4519).
+        var rows = x.rows = Kit.stack();
+        EXT_BOXES.forEach(function (b) {
+            var words = MW[b[1]];
+            var row = Kit.settingRow({ minHeight: 44 });
+            row.add(Kit.rowLabel("pm-ext-label", words, b[2] ? MW[b[2]] : null),
+                extBox(src, bar, b[0], b[3], words),
+                Kit.settingReset(src, bar, "ResetExtendedSetting_Click", words, { tag: b[4] }));
+            rows.appendChild(row);
+        });
+        var ffb = Kit.settingRow({ minHeight: 44 });
+        ffb.add(Kit.rowLabel("pm-ext-label", MW.Pad_ExtendedForceFeedback),
+            Kit.switchCheck(src, cfg, "ForceFeedbackEnabled", MW.Pad_ExtendedForceFeedback),
+            Kit.settingReset(src, bar, "ResetExtendedSetting_Click", MW.Pad_ExtendedForceFeedback, { tag: "ForceFeedbackEnabled" }));
+        rows.appendChild(ffb);
+        x.card.appendChild(rows);
+        function customized() {
+            var on = bar.ExtendedCustomizeChkIsChecked === true;
+            rows.hidden = !on;
+            resetAll.setEnabled(on);
+        }
+        customized();
+        src.watch(bar, "ExtendedCustomizeChkIsChecked", customized);
+        // The buttons follow the calls the box offers on the card.
+        src.watch(bar, "$commands", askExtended);
+        UI.upgrade(x.card);
+    }
+
+    // One of the card's boxes: a TextBox with no binding, whose handlers
+    // the XAML attaches to its LostFocus and its KeyDown (4464-4509). Its
+    // text is the card's member, the box's x:Name and Text. Text typed
+    // here goes to the box when the box loses the focus or takes Enter,
+    // and the handler runs after it, on each loss of the focus, typed or
+    // not, as WPF raises LostFocus. The text the box holds shows whenever
+    // it changes, as the card's lines set the box's Text.
+    function extBox(src, bar, name, cls, words) {
+        var prop = name + "Text";
+        var input = Kit.keyboardRing(src, h("input", "text-box " + cls));
+        var put = Kit.textSelection(src, input);
+        input.type = "text";
+        input.spellcheck = false;
+        input.autocomplete = "off";
+        input.setAttribute("aria-label", words);
+        var dirty = false;
+        function shown(t) {
+            put(t == null ? "" : String(t), false);
+            dirty = false;
+        }
+        shown(bar[prop]);
+        function typed() {
+            if (!dirty) return;
+            dirty = false;
+            src.set(bar, prop, input.value);
+        }
+        input.addEventListener("input", function () { dirty = true; });
+        input.addEventListener("blur", function () {
+            typed();
+            if (src.has(bar, "LostFocus")) src.invoke(bar, "LostFocus", { box: name });
+        });
+        input.addEventListener("keydown", function (e) {
+            if (e.key !== "Enter") return;
+            typed();
+            if (src.has(bar, "KeyDown")) src.invoke(bar, "KeyDown", { box: name, key: "Enter" });
+        });
+        src.watch(bar, prop, shown);
+        return input;
+    }
+
+    // FoldedSlotCardHeight (PadPage.xaml.cs 1800-1822), its Extended branch:
+    // the card with its margins, less what Customize shows while it shows.
+    // Nothing while the card is hidden or not laid out.
+    function foldedSlotCardHeight() {
+        var x = els && els.ext;
+        if (!x || x.card.hidden || !x.card.getClientRects().length) return 0;
+        var cs = getComputedStyle(x.card);
+        var card = x.card.getBoundingClientRect().height + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+        if (x.rows && !x.rows.hidden) card -= x.rows.getBoundingClientRect().height;
+        return Math.max(0, card);
+    }
+
     // FoldedOutputHeight (PadPage.xaml.cs 1785-1798): the group with its
     // list's 1 under it, here the body's hairline, less what each open card
-    // shows under its line (ExpandSite, ControllerIcons.xaml 926-928). Not
-    // a number while the group is hidden or not laid out. The slot's own
-    // card is not on this page yet.
+    // shows under its line (ExpandSite, ControllerIcons.xaml 926-928), and
+    // the slot's own card folded (foldedSlotCardHeight). While the group is
+    // hidden or not laid out, the slot's card alone, or not a number with
+    // none.
     function foldedOutputHeight() {
+        var own = foldedSlotCardHeight();
         var o = els && els.out;
-        if (!o || o.group.hidden || !o.group.getClientRects().length) return NaN;
+        if (!o || o.group.hidden || !o.group.getClientRects().length) return own > 0 ? own : NaN;
         var body = o.group.parentNode;
         var height = o.group.getBoundingClientRect().height + (parseFloat(getComputedStyle(body).borderBottomWidth) || 0);
         o.lines.forEach(function (line) {
@@ -1370,7 +1565,7 @@
             var site = line.querySelector(":scope > .fold-body");
             if (site) height -= site.getBoundingClientRect().height;
         });
-        return Math.max(0, height);
+        return Math.max(0, height) + own;
     }
 
     // Whether the box has sent every one of members on obj. Where it has
@@ -4785,9 +4980,9 @@
         } else if (prop === "PickerDeviceFilterEntries") {
             if (sec.head && !sec.head.pop.hidden) fillFilter();
             schedule("head");
-        } else if (OUT_PAD.indexOf(prop) >= 0) {
-            // What only the output cards read, which follow it themselves
-            // (drawOutput).
+        } else if (OUT_PAD.indexOf(prop) >= 0 || EXT_PAD.indexOf(prop) >= 0) {
+            // What only the output cards and the Extended card read, which
+            // follow it themselves (drawOutput and drawExtended).
         } else if (prop === "IsButtonsListView") {
             // The box's view of Buttons (PadViewModel.Sections.cs 139-145),
             // which a click here, a tab set elsewhere or the box itself

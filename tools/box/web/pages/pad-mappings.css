@@ -1005,3 +1005,51 @@
 
 /* Keep Awake's own switch and its reset at the line's end (4911-4921). */
 .pm-lineswitch { display: flex; align-items: center; }
+
+/* An Extended slot's card (ExtendedConfigBar, PadPage.xaml 4423-4521): a
+   CardBorder 16 under the row above it and none under it (4423). Its head
+   is a DockPanel 4 over the rows (4426): the title in CardTitle, 16
+   SemiBold in the body face (ControllerIcons.xaml 221-226), and Reset All
+   docked at the head's end, 12 after the title (4430-4434). */
+.pad-kit .card-border.pm-ext-card { margin: 16px 0 0; }
+.pm-ext-card .card-head.pm-ext-head { margin: 0 0 4px; }
+.pm-ext-card .pm-ext-title {
+    flex: none;
+    margin-right: 12px;
+    color: var(--TextFillColorPrimaryBrush);
+    font-family: var(--BodyFontFamily);
+    font-size: 16px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* DzLabel (App.xaml 1376-1382): 230 wide, 12 before the control, wrapping,
+   in the primary text. */
+.pm-ext-card .pm-ext-label {
+    flex: none;
+    width: 230px;
+    margin-right: 12px;
+    overflow-wrap: break-word;
+    color: var(--TextFillColorPrimaryBrush);
+}
+
+/* The product string's box (4463): PadForge's TextBox on WPF-UI's (App.xaml
+   1616-1619), 280 wide and 34 tall at the least, its padding
+   TextControlThemePadding (wpfui Variables.xaml 32: 10, 8, 10, 7) and the
+   text view's 2 at each side. */
+.pad-kit .text-box.pm-ext-name { width: 280px; min-height: 34px; padding: 8px 12px 7px; }
+
+/* CardNumberBox (240-249): 64 wide and 34 tall at the least, its digits at
+   the right in tabular figures, Padding 8,0 and the text view's 2 at each
+   side, on SteelFieldBrush at rest, as WPF-UI's triggers set the fill
+   under the pointer, with the focus and disabled (wpfui TextBox.xaml 65 and
+   94-111). The two ids are 78 wide (4478 and 4484). */
+.pad-kit .text-box.pm-ext-number {
+    width: 64px;
+    min-height: 34px;
+    padding: 0 10px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+.pad-kit .text-box.pm-ext-number:not(:hover):not(:focus):not(:disabled) { background: var(--SteelFieldBrush); }
+.pad-kit .text-box.pm-ext-id { width: 78px; }
