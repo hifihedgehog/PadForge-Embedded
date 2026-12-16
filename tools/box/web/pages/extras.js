@@ -293,9 +293,9 @@
 
     // -- Parts an extra's page shares --
 
-    // The crumb (549-555): Extras, a slash, the extra's name. ExtrasCrumb is
-    // LinkButton (69, App.xaml 968-989): its words at 13 in the hot ember,
-    // underlined, in the link's hover color under the pointer.
+    // The crumb (549-555 and 1362-1368): Extras, a slash, the extra's name.
+    // ExtrasCrumb is LinkButton (69, App.xaml 968-989): its words at 13 in
+    // the hot ember, underlined, in the link's hover color under the pointer.
     function crumb(m, name) {
         var c = S.h("div", "ex-crumb");
         var back = S.h("button", "ex-link ex-crumb-link", W.Extras_Title);
@@ -756,6 +756,8 @@
         }
         var connect = button("ui-button ember-primary ex-peer-button", W.Dashboard_RemoteLinkConnectButton, "ConnectCommand");
         var assign = button("ui-button ex-peer-button", W.RemoteLink_AssignDevices, "AssignmentsCommand");
+        // Rename puts the focus in the name with its text picked
+        // (PeerRename_Click, ExtrasPage.xaml.cs 201-206).
         var rename = button("ui-button quiet ex-peer-button", W.Common_Rename);
         rename.addEventListener("click", function () { name.focus(); name.select(); });
         button("ui-button quiet ex-peer-button", W.RemoteLink_Revoke, "RevokeCommand");
