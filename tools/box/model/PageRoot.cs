@@ -17,6 +17,8 @@
 // - TriggerEffectCatalog: the static catalog the Adaptive Trigger Effect
 //   step's effect picker lists (TriggerEffectCatalog.cs 113, PadPage.xaml
 //   15492).
+// - TelemetryChoices: the choices of the custom telemetry formats dialog's
+//   pickers (PageRoot.TelemetryFormats.cs).
 // The page reaches the code-behind steps of PadForge's window and pages
 // through calls (Configure), each the handler's own statements. The sidebar's
 // and Add a Controller's calls are in PageRoot.Shell.cs, and the root raises
@@ -83,6 +85,10 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>The Extras page's Manage Chat Commands and the dialog it
     /// opens (PageRoot.ChatCommands.cs).</summary>
     partial void ConfigureChatCommands(GraphWriter gw);
+
+    /// <summary>Game Telemetry's custom formats button and the dialog it
+    /// opens (PageRoot.TelemetryFormats.cs).</summary>
+    partial void ConfigureTelemetryFormats(GraphWriter gw);
 
     /// <summary>What a pad needs once the sidebar lists it: the device facts
     /// its page reads (SelectedDeviceCaps).</summary>
@@ -285,6 +291,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureDevicesSettings(gw);
         ConfigureDevicesDetails(gw);
         ConfigureChatCommands(gw);
+        ConfigureTelemetryFormats(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)
