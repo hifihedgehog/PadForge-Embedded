@@ -386,6 +386,17 @@
         else await sleep(100);
     }
 
+    // Stands the page as a window w by h, as a person's smaller window
+    // does, or with no sizes as the 1600 by 1000 every run starts at
+    // (cdp.py viewcall), and waits for the view to take that size.
+    async function viewSize(w, h) {
+        if (typeof global.cdpView !== "function") throw new Error("cdp.py's view binding is not on the page");
+        global.cdpView(JSON.stringify(w ? { width: w, height: h } : {}));
+        var W = w || 1600, H = h || 1000;
+        await waitFor(function () { return innerWidth === W && innerHeight === H; }, 3000, "the view to stand " + W + " by " + H);
+        await sleep(100);
+    }
+
     // The words a shared ComboBox's box shows.
     function comboShows(select) {
         var t = select && select.boxCombo && select.boxCombo.box.querySelector(".ui-combo-text");
@@ -531,6 +542,6 @@
         sleep: sleep, deadline: deadline, step: step, waitFor: waitFor, reachable: reachable, click: click,
         leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, press: press, drag: drag, mouse: mouse, mouseDrag: mouseDrag,
         dragHold: dragHold, dragEvent: dragEvent, focusPage: focusPage, comboPick: comboPick,
-        openList: openList, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, toViewBottom: toViewBottom, fresh: fresh, listen: listen, tap: tap, asks: asks, result: result
+        openList: openList, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, toViewBottom: toViewBottom, viewSize: viewSize, fresh: fresh, listen: listen, tap: tap, asks: asks, result: result
     };
 })(window);

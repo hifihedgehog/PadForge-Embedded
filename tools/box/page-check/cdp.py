@@ -20,7 +20,8 @@ A script can also move and press the mouse as a mouse does, through the
 page's cdpMouse binding (mouse below), carry a drag the page starts to a
 drop, through the cdpDrag binding (dragcall below), and have the page
 act as the focused window, through the cdpFocus binding (focuscall
-below).
+below), and stand as a window of another size, through the cdpView binding
+(viewcall below).
 
 An eval that returns a promise is waited for, 30 s at most unless
 --eval-timeout gives longer. WebGL draws with SwiftShader, in software,
@@ -154,6 +155,8 @@ def main():
                     dragcall(msg["params"].get("payload", ""))
                 elif m == "Runtime.bindingCalled" and msg["params"].get("name") == "cdpFocus":
                     focuscall(msg["params"].get("payload", ""))
+                elif m == "Runtime.bindingCalled" and msg["params"].get("name") == "cdpView":
+                    viewcall(msg["params"].get("payload", ""))
                 elif m == "Input.dragIntercepted":
                     held["data"] = msg["params"].get("data")
                 elif "error" in msg and msg.get("id") != until_id:
@@ -233,11 +236,27 @@ def main():
                 return
             send("Emulation.setFocusEmulationEnabled", {"enabled": bool(ev.get("enabled", True))})
 
+        # The page calls cdpView with {"width": W, "height": H} to stand as
+        # a window of that size, as a person's smaller window does, and with
+        # {} to go back to the 1600 by 1000 every run starts at
+        # (Emulation.setDeviceMetricsOverride). The reply is not waited for,
+        # as for the mouse: the page waits for its own resize.
+        def viewcall(payload):
+            try:
+                ev = json.loads(payload)
+            except ValueError:
+                print("cdpView: not JSON")
+                return
+            send("Emulation.setDeviceMetricsOverride", {
+                "width": int(ev.get("width", 1600)), "height": int(ev.get("height", 1000)),
+                "deviceScaleFactor": 1, "mobile": False})
+
         for method in ("Runtime.enable", "Log.enable", "Page.enable"):
             pump(send(method))
         pump(send("Runtime.addBinding", {"name": "cdpMouse"}))
         pump(send("Runtime.addBinding", {"name": "cdpDrag"}))
         pump(send("Runtime.addBinding", {"name": "cdpFocus"}))
+        pump(send("Runtime.addBinding", {"name": "cdpView"}))
         pump(send("Emulation.setDeviceMetricsOverride",
                   {"width": 1600, "height": 1000, "deviceScaleFactor": 1, "mobile": False}))
         for step in steps:

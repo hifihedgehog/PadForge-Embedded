@@ -15,7 +15,9 @@
 //   Popup sets no PopupAnimation, which is None unless set (Popup.cs 760).
 // - Where the view has no room under the button, it opens over it, its
 //   bottom on the button's top: Bottom's second pair, the button's top
-//   left on the child's bottom left.
+//   left on the child's bottom left. The button's row does not scroll in
+//   the List view, so the run makes the view short (kit.js viewSize), as
+//   a window whose bottom is near the button.
 // - The device's box (3164) writes its entry's IsShown, unchecked and then
 //   checked again, each read on a fresh connection (IsShown and
 //   OnPickerEntryToggled, PadViewModel.cs 1824-1828 and 1808-1814).
@@ -27,7 +29,7 @@
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
     var args = window.__boxClick || {};
     var out = B.result("Views/PadPage.xaml");
-    var startHash = location.hash, made = [], focused = false, back = null, pi = -1;
+    var startHash = location.hash, made = [], focused = false, sized = false, pi = -1;
     // The names SDL gives the test DualSense: its PS5 driver's own, or the
     // persona's strings.
     var NAMES = ["DualSense Wireless Controller", "PadForge Test pad"];
@@ -110,6 +112,23 @@
         }, 10000, "the Mappings card's List");
         B.click(listView, "the Mappings card's List");
         await B.waitFor(function () { return shown(button()) && entries().length > 0; }, 15000, "the filter button and the slot's filter entries");
+        // PadForge builds the slot's entries anew on each refresh of its
+        // inputs (RebuildPickerDeviceFilterEntries, PadViewModel.cs
+        // 1767-1785), and making a slot and opening its page set off a few
+        // in the first second: the box opens the new slot's page itself
+        // (MainWindow.xaml.cs 6275-6280), and each visit to a controller's
+        // page refreshes them (BindPadPage, 7012-7014). A click that reaches
+        // the box after it replaced the entry is lost, as the box holds no
+        // object of that id, so the run waits for the entries to hold still
+        // for 1.5 s. A click does not build them anew: the setter refilters
+        // the pickers and marks the settings changed (PadViewModel.cs
+        // 1808-1814, InputService.cs 9379-9382).
+        var lastIds = "", since = Date.now();
+        await B.waitFor(function () {
+            var ids = entries().map(function (x) { return x.$id; }).join(",");
+            if (ids !== lastIds) { lastIds = ids; since = Date.now(); }
+            return ids !== "" && Date.now() - since >= 1500;
+        }, 15000, "the slot's filter entries to hold still");
         var en = entries()[0];
         if (typeof en.IsShown !== "boolean") throw new Error("the first filter entry carries no IsShown");
         var b0 = button();
@@ -147,8 +166,13 @@
 
         // Over the button, with no room under it.
         B.step("the popup over the button");
-        back = B.toViewBottom(b0, "the filter button");
-        await B.sleep(150);
+        // The List view scrolls inside its card and the button's row stays
+        // put, so the run makes the view short instead, its bottom under the
+        // button by half the popup's height.
+        var ph = s.height, bt = b0.getBoundingClientRect();
+        if (bt.top < ph + 8) throw new Error("the view has no room over the button for the popup's " + ph.toFixed(1));
+        sized = true;
+        await B.viewSize(1600, Math.ceil(bt.bottom + ph / 2));
         await open("the filter popup over its button");
         s = stand("over");
         if (!s.over) throw new Error("with " + s.room.toFixed(1) + " under the button, the popup opened under it");
@@ -156,8 +180,8 @@
             throw new Error("the popup over the button has its bottom " + s.bottom.toFixed(2) + " from the button's top and stands " + s.left.toFixed(2) + " from " + side(s));
         out.notes.push("over the button, with " + s.room.toFixed(1) + " under it: the popup's bottom " + s.bottom.toFixed(2) + " from the button's top, " + s.left.toFixed(2) + " from " + side(s));
         await shut("the filter popup over its button");
-        back();
-        back = null;
+        await B.viewSize();
+        sized = false;
         rec(3164, "the device filter's popup (3153-3171) opens with its top on the filter button's bottom, and where the view has no room "
             + "under the button, over it with its bottom on the button's top: Placement Bottom with no offset and a FlyoutSurface child with "
             + "no margin (App.xaml 1576-1580, wpf Popup.cs 2513-2514). Its left is on the button's, or where that would take it past the "
@@ -171,7 +195,7 @@
         out.error = String(e && e.message || e);
     } finally {
         try {
-            if (back) back();
+            if (sized) await B.viewSize();
             if (shown(pop())) await B.press(button(), "Escape", "the filter button");
             if (focused) await B.focusPage(false);
             var left = S.navItems().map(function (n) { return n.PadIndex; }).filter(function (p) { return made.indexOf(p) >= 0; });
