@@ -1,11 +1,16 @@
 // The SDL mapping dialog: PadForge's SdlMappingDialog
 // (Views/SdlMappingDialog.xaml and SdlMappingDialog.xaml.cs, bb59658c8),
 // for Paste SDL Mapping, Find a Mapping and Guess a Layout, as the box
-// holds it open for the Devices page's SDL Mapping card. The card's Paste,
-// Find and Guess open it (DevicesPage.xaml.cs 950-977, pages/devices.js,
+// holds it open for the Devices page's SDL Mapping card, and for Add Rows
+// From a File or the Clipboard, as the box holds it open for the Settings
+// page's Controller Database row. The card's Paste, Find and Guess open it
+// (DevicesPage.xaml.cs 950-977, pages/devices.js,
 // model/PageRoot.SdlMapping.cs), and Main.Devices.SdlMappingDialog holds
 // it until it closes, when it goes back to null (model/SdlMapping.cs). The
-// box runs the dialog's own handlers: the page draws the dialog from the
+// row's Add Rows opens it (SettingsPage.xaml.cs 314-323, pages/settings.js,
+// model/PageRoot.Settings.cs), and Main.Settings.SdlMappingDialog holds it
+// the same way (model/DownloadFrom.cs). The box runs the dialog's own
+// handlers: the page draws the dialog from the
 // members the box sends, sets SearchBoxText and RowBoxText as their boxes
 // are typed in, and sends each click as a call.
 // The box answers a set with the member's value, and sends every other
@@ -16,9 +21,15 @@
 // every set and call outside it, and
 // the page under it takes no press and no focus.
 //
-// Not drawn: the foot's Open a File button (OpenFileButton, 26-28), which
-// shows only in Add Rows (SdlMappingDialog.xaml.cs 90-95), a mode the card
-// never opens (DevicesPage.xaml.cs 950-977).
+// In Add Rows the foot leads with Open a File (OpenFileButton, 26-28,
+// SdlMappingDialog.xaml.cs 90-95), which sends a file from this computer
+// to the box, for the dialog's file picker to answer with.
+//
+// This file also draws PadForge's DownloadFromDialog
+// (Views/DownloadFromDialog.xaml and DownloadFromDialog.xaml.cs), which
+// the Controller Database row's Change opens (SettingsPage.xaml.cs
+// 327-332), and which Main.Settings.DownloadFromDialog holds while it is
+// open (model/DownloadFrom.cs).
 (function (global) {
     "use strict";
 
@@ -31,10 +42,17 @@
     // come from the box.
     var W = {
         Common_Cancel: "Cancel", // 63
+        Common_OK: "OK", // 67
+        SdlMappingDialog_OpenFile: "Open a File\u2026", // 6984
         SdlMappingDialog_Search: "Search by name, ID or VID:PID", // 6987
         SdlMappingDialog_FindList: "Rows PadForge carries", // 6988
         SdlMappingDialog_FindNone: "No row matches.", // 6989
-        SdlMappingDialog_RowBox: "SDL mapping row" // 6993
+        SdlMappingDialog_RowBox: "SDL mapping row", // 6993
+        ControllerDatabase_DownloadFromNote: "HTTPS only. From an address that is not the community\u2019s, " +
+            "PadForge takes new rows only.", // 7043
+        ControllerDatabase_DownloadFromBox: "Address", // 7046
+        ControllerDatabase_DownloadFromRule: "PadForge takes an address of up to 2,048 characters that starts with " +
+            "https:// and names a host, on the default port, with no user name, password or part after #." // 7047
     };
 
     function model() { return global.padforge && global.padforge.model; }
@@ -707,11 +725,56 @@
         return stack;
     }
 
-    // The foot (24-35): Cancel, then Paste or Apply, DialogPrimaryButton,
-    // enabled while the check passed or a row of Find's list is picked
-    // (163 and 325).
+    // Open a File (26-28): the computer's own file picker, which offers
+    // text files first and every file after them, as the dialog's filter
+    // does (SdlMappingDialog.xaml.cs 419-423), then the file to the box at
+    // /transfer/ marked for an open dialog, and its token to OpenFile_Click,
+    // which reads it as the file the picker chose and puts its text in the
+    // row box. The
+    // click waits behind the texts typed before it, as Paste does, so the
+    // file's text is the last the row box takes. WPF's file dialog holds
+    // the window until it closes, so a second press waits for the first
+    // file to reach the box.
+    function openFile(v) {
+        if (shown !== v || v.uploading || !v.src.has(v.obj, "OpenFile_Click")) return;
+        var input = h("input");
+        input.type = "file";
+        input.accept = ".txt";
+        input.addEventListener("change", function () {
+            var file = input.files && input.files[0];
+            if (!file || shown !== v) return;
+            v.uploading = true;
+            global.fetch("/transfer/", {
+                method: "POST",
+                credentials: "same-origin",
+                cache: "no-store",
+                headers: { "X-PadForge-File": encodeURIComponent(file.name), "X-PadForge-Open": "1" },
+                body: file
+            }).then(function (r) {
+                return r.status === 200 ? r.json() : null;
+            }).then(function (answer) {
+                if (shown !== v || !answer || typeof answer.token !== "string") return;
+                var before = v.afterSend;
+                v.afterSend = function () {
+                    if (before) before();
+                    if (shown === v && v.src.has(v.obj, "OpenFile_Click"))
+                        v.src.invoke(v.obj, "OpenFile_Click", { token: answer.token });
+                };
+                pump(v);
+            }, function () { }).then(function () { v.uploading = false; });
+        });
+        input.click();
+    }
+
+    // The foot (24-35): Open a File, DialogQuietButton, leading it while
+    // the box says it is Visible, then Cancel, then Paste, Apply or Add,
+    // DialogPrimaryButton, enabled while the check passed or a row of
+    // Find's list is picked (163 and 325).
     function foot(v) {
         var d = v.obj, src = v.src;
+        var file = button("sdl-open-file", W.SdlMappingDialog_OpenFile);
+        file.addEventListener("click", function () { openFile(v); });
+        shownBy(src, d, file, "OpenFileButtonVisible");
         var no = button("pr-dlg-button", W.Common_Cancel);
         no.addEventListener("click", function () { cancel(v); });
         var yes = button("ember-primary pr-dlg-button", str(d.PrimaryButtonContent));
@@ -722,11 +785,12 @@
         }
         yesShown();
         src.watch(d, ["PrimaryButtonContent", "PrimaryButtonEnabled"], yesShown);
+        v.foot.appendChild(file);
         v.foot.appendChild(no);
         v.foot.appendChild(yes);
     }
 
-    function openDialog(d, before) {
+    function openSdlDialog(d, before) {
         var Kit = global.BoxPadKit, Win = global.BoxDialogWindow;
         var v = shown = Win.view(d, before);
         var src = v.src;
@@ -740,6 +804,7 @@
         v.picks = 0;
         v.stop = null;
         v.pressing = false;
+        v.uploading = false;
         v.search = { active: false, prefix: "", matched: -1, chars: [], round: 0 };
         v.searching = function () { return false; };
         v.listWait = false;
@@ -768,6 +833,85 @@
         }
     }
 
+    // -- The Download From dialog --
+
+    // OK (21-23), and Enter, since it is IsDefault: Ok_Click on the box once
+    // the address typed before it has gone. When the box refuses the
+    // address it shows the line that says why and puts the focus in the box
+    // (DownloadFromDialog.xaml.cs 29-33), which the page does once the box
+    // would have answered.
+    function ok(v) {
+        if (shown !== v) return;
+        v.afterSend = function () {
+            if (shown !== v || !v.src.has(v.obj, "Ok_Click")) return;
+            v.src.invoke(v.obj, "Ok_Click");
+            v.src.settle(v.obj, "ErrorTextVisible", function (now) {
+                if (shown === v && now === true) v.addressBox.focus({ preventScroll: true });
+            });
+        };
+        pump(v);
+    }
+
+    // The window (DownloadFromDialog.xaml): Wide (9), with no X and the
+    // padding a Wide dialog gives its body. The body (27-38) is the address
+    // box, DialogTextBox as the search box above is, its words its
+    // placeholder and its name (28-31), which the box opens with Download
+    // From's address (DownloadFromDialog.xaml.cs 18) and whose text goes to
+    // the box as it is typed, which hides the line under it (24). That line
+    // says why OK did not take the address, 10 under the box at 13 in the
+    // wait color and wrapping, read out politely, while the box says it
+    // shows (33-35). The note, DialogNote, is 10 under that (36-37). The
+    // foot is Cancel, then OK, DialogPrimaryButton (17-25).
+    function openFromDialog(d, before) {
+        var Kit = global.BoxPadKit, Win = global.BoxDialogWindow;
+        var v = shown = Win.view(d, before);
+        var src = v.src;
+        v.queue = [];
+        v.busy = false;
+        v.afterSend = null;
+        v.cancel = function () { cancel(v); };
+        v.enter = function () { ok(v); };
+        Win.frame(v, str(d.Title), { id: "df-dlg", wide: true, cls: "df-dialog" });
+        Win.subtitle(v, "");
+        src.watch(d, "Title", function (t) {
+            var title = v.frame.querySelector(".pr-dlg-title");
+            if (title) title.textContent = str(t);
+        });
+        var stack = h("div", "sdl-stack");
+        var input = v.addressBox = Kit.keyboardRing(src, h("input", "text-box df-box"));
+        input.type = "text";
+        input.spellcheck = false;
+        input.autocomplete = "off";
+        input.placeholder = W.ControllerDatabase_DownloadFromBox;
+        input.setAttribute("aria-label", W.ControllerDatabase_DownloadFromBox);
+        liveBox(v, Kit, input, "AddressBoxText", {});
+        stack.appendChild(input);
+        var error = el("div", "df-error", W.ControllerDatabase_DownloadFromRule, stack);
+        error.setAttribute("aria-live", "polite");
+        shownBy(src, d, error, "ErrorTextVisible");
+        el("div", "sdl-note", W.ControllerDatabase_DownloadFromNote, stack);
+        v.body.appendChild(stack);
+        var no = button("pr-dlg-button", W.Common_Cancel);
+        no.addEventListener("click", function () { cancel(v); });
+        var yes = button("ember-primary pr-dlg-button", W.Common_OK);
+        yes.addEventListener("click", function () { ok(v); });
+        v.foot.appendChild(no);
+        v.foot.appendChild(yes);
+        var fromKeyboard = keyLast;
+        Win.mount(v);
+        Win.run(v);
+        // InitialFocus.First on the address box (28): when a key opened the
+        // dialog, the box takes the focus, and when the mouse did, nothing
+        // does.
+        if (fromKeyboard && !v.frame.contains(document.activeElement)) input.focus({ preventScroll: true });
+    }
+
+    // The dialog for the object the box holds open, by its class.
+    function openDialog(d, before) {
+        if (d.$type === "DownloadFromDialog") openFromDialog(d, before);
+        else openSdlDialog(d, before);
+    }
+
     function closeDialog(restore) {
         var v = shown;
         if (!v) return;
@@ -775,45 +919,57 @@
         v.pressing = false;
         v.queue = [];
         v.afterSend = null;
-        if (v.list.boxBar && v.list.boxBar.stop) v.list.boxBar.stop();
+        if (v.list && v.list.boxBar && v.list.boxBar.stop) v.list.boxBar.stop();
         global.BoxDialogWindow.unmount(v, restore);
     }
 
     // -- Following the box --
 
-    // The dialog the Devices view model holds (root.Devices, the same
-    // object as Main.Devices), from each graph on, as pad-shift.js follows
-    // the Shift Layer window: a new dialog in place of the one shown, none
-    // when it goes back to null. The box shows one at a time (SdlMapping.cs,
-    // ShowSdlMappingDialog).
+    // The dialog the box holds open for a page, from each graph on, as
+    // pad-shift.js follows the Shift Layer window: the Devices view model's
+    // SDL mapping dialog (root.Devices, the same object as Main.Devices),
+    // and the settings' Add Rows and Download From (Main.Settings). A new
+    // dialog takes the place of the one shown, and none is shown once each
+    // goes back to null. The box keeps one open at a time, since while one
+    // is open it refuses the calls that open another (PageRoot.Profiles.cs,
+    // Refuses), and each page's own opener closes the one it holds first
+    // (SdlMapping.cs, ShowSdlMappingDialog, and DownloadFrom.cs).
     function follow() {
         var M = model();
         if (!M || !M.onGraph) return;
-        var rootSrc = null, devSrc = null;
+        var rootSrc = null, holdSrc = null;
         M.onGraph(function (root) {
             if (rootSrc) rootSrc.close();
-            if (devSrc) devSrc.close();
-            devSrc = null;
+            if (holdSrc) holdSrc.close();
+            holdSrc = null;
             closeDialog(false);
             var Kit = global.BoxPadKit;
             if (!Kit || !global.BoxDialogWindow) return;
             rootSrc = new Kit.Source();
-            var devices = null;
+            var devices = null, settings = null;
+            function held() {
+                return (devices && known(devices.SdlMappingDialog))
+                    || (settings && (known(settings.SdlMappingDialog) || known(settings.DownloadFromDialog)))
+                    || null;
+            }
             function sync() {
-                var d = devices ? known(devices.SdlMappingDialog) : null;
+                var d = held();
                 if (shown ? shown.obj === d : !d) return;
                 var before = shown ? shown.before : document.activeElement;
                 closeDialog(!d);
                 if (d) openDialog(d, before);
             }
             function follows() {
-                if (devSrc) devSrc.close();
-                devSrc = new Kit.Source();
+                if (holdSrc) holdSrc.close();
+                holdSrc = new Kit.Source();
                 devices = known(root.Devices);
-                if (devices) devSrc.watch(devices, "SdlMappingDialog", sync);
+                var main = known(root.Main);
+                settings = main ? known(main.Settings) : null;
+                if (devices) holdSrc.watch(devices, "SdlMappingDialog", sync);
+                if (settings) holdSrc.watch(settings, ["SdlMappingDialog", "DownloadFromDialog"], sync);
                 sync();
             }
-            rootSrc.watch(root, "Devices", follows);
+            rootSrc.watch(root, ["Devices", "Main"], follows);
             follows();
         });
     }

@@ -9,16 +9,15 @@
 // PadForge's bindings do: the group a button opens (SelectedSettingsGroup),
 // what the search box holds (SettingsSearchText) and each setting.
 //
+// General draws the Updates card with its Controller Database row (504-767).
 // The Input group is drawn: Input Engine, Assignment Prompts and Battery
 // Alerts (771-1113). Of Data & Privacy (1771-2107) the page draws the
 // Settings File card and the Diagnostics card's three versions, and not
 // yet the Diagnostics card's recorder, snapshot and log rows. That group's
 // Community Configs card (1776-1855) stays off the box with the SteamKit2
 // files its Steam Workshop panel uses, which the box does not
-// decides. General and Hardware have their
-// buttons and no cards yet. The page opens on General, as PadForge's does
-// (SettingsViewModel.cs 222-230), so it opens empty until General is
-// ported.
+// decides. Hardware has its button and no
+// cards yet. General's Language and Theme rows are not drawn yet.
 //
 // Left out under the rule that the page
 // leaves out what cannot apply on a box, since the box has no window and
@@ -33,6 +32,21 @@
 // settings file on the PC's desktop through the shell (OnOpenSettingsFolder,
 // MainWindow.xaml.cs 7022-7033). The box keeps that file in its own
 // storage and has no desktop to open a folder on.
+//
+// Also left out under the same rule: the Updates card's rows that
+// update PadForge itself (529-639), the status with Check Now, Release Notes and
+// Install and Restart, and the switches Check for Updates Automatically,
+// Install Updates Automatically and Include Pre-Releases. PadForge's
+// updater (UpdateController) replaces PadForge.exe on the PC with a
+// release from PadForge's GitHub, and the box does not run it. Its own
+// update and rollback come with the box's image.
+// That covers the Updates rows. The card's Reset
+// All stays, as PadForge's ResetCard runs it on the box.
+//
+// Windows-only: the General group's Window card (417-499): Minimize to
+// Tray, Close to Tray, Always Show Tray Icon, Start Minimized, Start at
+// Login, which makes a logon task on the PC, and the line saying the
+// folder PadForge.exe runs from. The box has no window, tray or logon.
 (function () {
     "use strict";
 
@@ -48,6 +62,7 @@
     var W = {
         Common_Save: "Save",                                         // 62
         Common_More: "More",                                         // 79
+        Common_Clear: "Clear",                                       // 109
         Common_Ms: "ms",                                             // 121
         Common_MinutesZeroNever: "minutes (0 = never)",              // 124
         Common_Hz: "Hz",                                             // 125
@@ -67,6 +82,23 @@
             "Windows wakes the engine at most {0} times a second, so a higher rate runs several passes at each " +
             "wake. While a profile with its own polling rate is active, that rate applies instead. This value " +
             "returns when the profile deactivates.",                // 1159
+        Settings_Updates: "Updates",                                 // 1176
+        Settings_UpdatesDesc: "Check GitHub for new versions of PadForge and install them from here, and update " +
+            "the controller database. PadForge contacts only GitHub (api.github.com, github.com and its download " +
+            "servers, and raw.githubusercontent.com for the controller database), and the address you set under " +
+            "the Controller Database row\u2019s Download From. The only data it sends is its own version number " +
+            "and, for the controller database, the tag the server gave the last download.", // 1177
+        Settings_ControllerDatabase: "Controller Database",          // 1187
+        Settings_ControllerDatabaseDesc: "Update Now downloads the community controller database " +
+            "(SDL_GameControllerDB) from GitHub, or from the address set under More, and keeps, in the settings " +
+            "file, the mappings this version of PadForge lacks. They are in use at once. From another address it " +
+            "keeps new mappings only. A new mapping is first used only for a controller that SDL reports as a " +
+            "gamepad or as no particular type, that nothing else reads as a gamepad, that is not assigned and that " +
+            "is not in Force Raw Joystick Mode. Once in use, it stays in use after the controller is assigned. The " +
+            "reset removes the downloaded mappings and sets Download From back to the community\u2019s file, which " +
+            "the next Update Now downloads. Your own rows, under More, stay.", // 1188
+        Settings_ControllerDatabaseUpdateNow: "Update Now",          // 1189
+        Settings_ControllerDatabaseUpdating: "Updating\u2026",       // 1190
         Settings_SettingsFile: "Settings File",                      // 1323
         Settings_SettingsFileDesc: "Save, reload, or reset your configuration.", // 1324
         Settings_Reload: "Reload",                                   // 1325
@@ -107,6 +139,16 @@
         Settings_AssignOfferHome: "Offer New Devices on Home",       // 5542
         Settings_AssignOfferHome_Tooltip: "Home asks once about each new device that no virtual controller uses. " +
             "Use It makes a virtual controller for it, and Not Now ends the offer for that device.", // 5543
+        Settings_More_ControllerDatabase: "Where it downloads from, your own rows", // 7032
+        ControllerDatabase_YourRows: "Your Rows",                    // 7033
+        ControllerDatabase_YourRowsTip: "Rows you add here, or paste on a device\u2019s SDL Mapping card, win for " +
+            "their devices over every other source and stay through the reset.", // 7034
+        ControllerDatabase_AddRows: "Add Rows From a File or the Clipboard\u2026", // 7035
+        ControllerDatabase_DownloadFrom: "Download From",            // 7042
+        ControllerDatabase_DownloadFromNote: "HTTPS only. From an address that is not the community\u2019s, " +
+            "PadForge takes new rows only.",                         // 7043
+        ControllerDatabase_DownloadFromChange: "Change\u2026",       // 7044
+        ControllerDatabase_UseCommunityFile: "Use the Community\u2019s File", // 7045
         Settings_PollingRateCustomBox: "Custom polling rate in hertz", // 7245
         Settings_PollingPicking: "Timing this PC to pick its polling rate\u2026", // 7254
         Settings_PollingPickRate: "Rate",                            // 7261
@@ -365,6 +407,200 @@
     // A unit after its number (DzPercent, 104-108): 12 after it, on one
     // line.
     function unit(words) { return S.h("span", "st-unit", words); }
+
+    // -- The General group (322-768) --
+
+    function generalGroup(m) {
+        return [updatesCard(m)];
+    }
+
+    // Updates (504-767): the card's head, whose Reset All puts back the
+    // three update switches and the controller database
+    // (SettingResetCommands.cs 29), and the Controller Database row. The
+    // card's update rows are left out (the header says why).
+    function updatesCard(m) {
+        var c = card(m, W.Settings_Updates, W.Settings_UpdatesDesc, "Updates");
+        c.appendChild(databaseItem(m));
+        return c;
+    }
+
+    // The Controller Database row (648-765, #600), an item whose Terms are
+    // the row's description. The row: its label tipped with the
+    // description, Update Now, the status line before it as a row's report
+    // stands (RowStatus, 120-129) with tabular figures, and the reset,
+    // which empties the section (SettingResetCommands.cs 135). Update Now
+    // says Updating while a download runs and takes no press then, as its
+    // command cannot run then (SettingsViewModel.cs 1315-1329). Under the
+    // row, the line on what the last update came to (675-688), and under
+    // More, Download From and Your Rows (699-764).
+    function databaseItem(m) {
+        var vm = m.vm, Kit = m.kit;
+        var item = settingItem();
+        item.setAttribute("data-terms", W.Settings_ControllerDatabaseDesc);
+        var r = Kit.settingRow({ minHeight: 44 });
+        var label = Kit.rowLabel("st-label", W.Settings_ControllerDatabase);
+        label.title = W.Settings_ControllerDatabaseDesc;
+        var update = S.h("button", "ui-button st-button");
+        update.type = "button";
+        update.title = W.Settings_ControllerDatabaseDesc;
+        Kit.commandButton(m.src, update, vm, "UpdateControllerDatabaseCommand");
+        var status = S.h("span", "st-row-status st-tabular");
+        status.setAttribute("data-fills", "");
+        status.setAttribute("data-aside", "");
+        status.setAttribute("aria-live", "polite");
+        function rowShown() {
+            var busy = vm.IsControllerDatabaseUpdating === true;
+            update.textContent = busy ? W.Settings_ControllerDatabaseUpdating : W.Settings_ControllerDatabaseUpdateNow;
+            update.setEnabled(!busy);
+            status.textContent = str(vm.ControllerDatabaseStatus);
+            status.hidden = !str(vm.ControllerDatabaseStatus);
+        }
+        m.src.watch(vm, ["IsControllerDatabaseUpdating", "ControllerDatabaseStatus"], rowShown);
+        rowShown();
+        r.add(label, update, status, reset(m, "ControllerDatabaseStatus", W.Settings_ControllerDatabase));
+        item.appendChild(r);
+
+        // The line under the row (675-688): 13, wrapping, 20 in, 54 at its
+        // end and 10 under, in the tertiary color, or the wait color when
+        // the update warns, shown while it has words.
+        var result = S.h("div", "st-db-result");
+        result.setAttribute("aria-live", "polite");
+        function resultShown() {
+            var t = str(vm.ControllerDatabaseResult);
+            result.textContent = t;
+            result.hidden = !t;
+            result.classList.toggle("st-wait", vm.ControllerDatabaseResultIsWarning === true);
+        }
+        m.src.watch(vm, ["ControllerDatabaseResult", "ControllerDatabaseResultIsWarning"], resultShown);
+        resultShown();
+        item.appendChild(result);
+
+        // More (699-764): the row stands at the item's edges with no margin
+        // of its own and draws the hairline over itself, and its open part
+        // holds Download From, with no hairline over it, and Your Rows.
+        var more = Kit.moreRow("Settings.General.ControllerDatabase.More", W.Common_More, W.Settings_More_ControllerDatabase);
+        more.classList.add("st-more");
+        more.body.appendChild(fromItem(m));
+        more.body.appendChild(rowsItem(m));
+        item.appendChild(more);
+        return item;
+    }
+
+    // The grid of a line under the Controller Database row's More (705-712
+    // and 731-738): 20 in, 10 at its end and 12 over and under, its label
+    // in a column 270 wide, tipped, and its column of words and buttons 20
+    // after that. The buttons stand 12 apart, 10 under the words, in a line
+    // that wraps (FlexLinePanel, Gap 12, LineGap 12).
+    function dbGrid(words, tip) {
+        var grid = S.h("div", "st-db-grid");
+        var label = S.h("div", "st-label st-db-label", words);
+        label.title = tip;
+        grid.appendChild(label);
+        grid.col = S.h("div", "st-db-col");
+        grid.appendChild(grid.col);
+        grid.buttons = S.h("div", "st-db-buttons");
+        return grid;
+    }
+    function dbButton(words) {
+        var b = S.h("button", "ui-button", words);
+        b.type = "button";
+        return b;
+    }
+
+    // Download From (704-729): the address Update Now downloads from, in
+    // the hot ember and wrapping, the note at 13 in the tertiary color 2
+    // under it, then Change, which opens the Download From dialog on the
+    // box (ChangeDatabaseAddress_Click, SettingsPage.xaml.cs 327-332, model
+    // DownloadFrom.cs, pages/devices-sdl.js), and, while an address of the
+    // user's stands in place of the community's, Use the Community's File.
+    function fromItem(m) {
+        var vm = m.vm, Kit = m.kit;
+        var item = settingItem(false);
+        var grid = dbGrid(W.ControllerDatabase_DownloadFrom, W.ControllerDatabase_DownloadFromNote);
+        var address = S.h("div", "st-db-address");
+        grid.col.appendChild(address);
+        grid.col.appendChild(S.h("div", "st-db-note", W.ControllerDatabase_DownloadFromNote));
+        var change = Kit.commandButton(m.src, dbButton(W.ControllerDatabase_DownloadFromChange), vm, "ChangeDatabaseAddress_Click");
+        var community = Kit.commandButton(m.src, dbButton(W.ControllerDatabase_UseCommunityFile), vm, "UseCommunityDatabaseCommand");
+        grid.buttons.appendChild(change);
+        grid.buttons.appendChild(community);
+        grid.col.appendChild(grid.buttons);
+        item.appendChild(grid);
+        function sync() {
+            address.textContent = str(vm.ControllerDatabaseAddress);
+            community.hidden = vm.HasOwnControllerDatabaseAddress !== true;
+        }
+        m.src.watch(vm, ["ControllerDatabaseAddress", "HasOwnControllerDatabaseAddress"], sync);
+        sync();
+        return item;
+    }
+
+    // Your Rows (730-762): the line on the user's own rows, and the line on
+    // the rows of a profile variable PadForge does not keep while it has
+    // words, both at 13 with tabular figures in the tertiary color, then
+    // Add Rows and, while the user has rows, Clear, whose command runs only
+    // then (SettingsViewModel.cs 1424-1427).
+    function rowsItem(m) {
+        var vm = m.vm, Kit = m.kit;
+        var item = settingItem();
+        var grid = dbGrid(W.ControllerDatabase_YourRows, W.ControllerDatabase_YourRowsTip);
+        var mine = S.h("div", "st-db-line st-tabular");
+        mine.setAttribute("aria-live", "polite");
+        var profile = S.h("div", "st-db-line st-tabular");
+        profile.setAttribute("aria-live", "polite");
+        grid.col.appendChild(mine);
+        grid.col.appendChild(profile);
+        var add = dbButton(W.ControllerDatabase_AddRows);
+        add.addEventListener("click", function () { addRows(m); });
+        var clear = Kit.commandButton(m.src, dbButton(W.Common_Clear), vm, "ClearControllerDatabaseMineCommand");
+        grid.buttons.appendChild(add);
+        grid.buttons.appendChild(clear);
+        grid.col.appendChild(grid.buttons);
+        item.appendChild(grid);
+        function sync() {
+            mine.textContent = str(vm.ControllerDatabaseMineStatus);
+            profile.textContent = str(vm.ControllerDatabaseProfileRowsStatus);
+            profile.hidden = !str(vm.ControllerDatabaseProfileRowsStatus);
+            add.disabled = !m.src.has(vm, "AddDatabaseRows_Click");
+            var any = vm.HasControllerDatabaseMine === true;
+            clear.hidden = !any;
+            clear.setEnabled(any);
+        }
+        m.src.watch(vm, ["ControllerDatabaseMineStatus", "ControllerDatabaseProfileRowsStatus", "HasControllerDatabaseMine"], sync);
+        sync();
+        return item;
+    }
+
+    // Add Rows From a File or the Clipboard (752-754, SettingsPage.xaml.cs
+    // 314-323). The dialog opens with the clipboard's text when that text
+    // passes the check (319, SdlMappingDialog.xaml.cs 117-118). This
+    // computer's clipboard, where the browser lets the page read it, goes
+    // on the box's first (SetClipboardText), as the
+    // Devices page's Paste SDL Mapping does (pages/devices.js, sdlPaste).
+    // Where the browser does not, or the read or its upload fails, the
+    // dialog takes what the box's clipboard holds.
+    function addRows(m) {
+        var md = model(), root = md ? md.root() : null, clip = navigator.clipboard, vm = m.vm;
+        if (!md || !m.src.has(vm, "AddDatabaseRows_Click")) return;
+        function open() { md.invoke(vm, "AddDatabaseRows_Click"); }
+        if (!window.isSecureContext || !clip || !clip.readText || !m.src.has(root, "SetClipboardText")) {
+            open();
+            return;
+        }
+        clip.readText().then(function (text) {
+            return fetch("/transfer/", {
+                method: "POST",
+                credentials: "same-origin",
+                cache: "no-store",
+                headers: { "X-PadForge-Paste": "1" },
+                body: text
+            }).then(function (r) {
+                return r.status === 200 ? r.json() : null;
+            }).then(function (answer) {
+                if (answer && typeof answer.token === "string") md.invoke(root, "SetClipboardText", { token: answer.token });
+            });
+        }).then(open, open);
+    }
 
     // -- The Input group (771-1113) --
 
@@ -1073,6 +1309,7 @@
         m.group = str(vm.SelectedSettingsGroup) || "General";
         if (document.activeElement !== m.search.input) m.search.input.value = m.query;
         m.search.sync();
+        generalGroup(m).forEach(function (c) { m.groups.General.panel.appendChild(c); });
         inputGroup(m).forEach(function (c) { m.groups.Input.panel.appendChild(c); });
         dataGroup(m).forEach(function (c) { m.groups.Data.panel.appendChild(c); });
         UI.upgrade(m.root);

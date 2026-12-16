@@ -482,3 +482,69 @@
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
+
+/* Tabular figures, for the Controller Database row's report and the lines
+   on the user's rows (669, 740 and 748). */
+#page-settings .st-tabular {
+    font-variant-numeric: tabular-nums;
+}
+
+/* The line under the Controller Database row (675-688): 13, wrapping,
+   20 in, 54 at its end and 10 under, in the tertiary color, or the wait
+   color when the update warns. */
+#page-settings .st-db-result {
+    margin: 0 54px 10px 20px;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+    overflow-wrap: break-word;
+}
+#page-settings .st-db-result.st-wait {
+    color: var(--WaitBrush);
+}
+
+/* A line under the Controller Database row's More (705-712 and 731-738):
+   a grid 20 in, 10 at its end and 12 over and under, its label in a
+   column 270 wide, centered as DzLabel stands, and its column of words
+   and buttons 20 after that. */
+#page-settings .st-db-grid {
+    display: grid;
+    grid-template-columns: 270px minmax(0, 1fr);
+    margin: 12px 10px 12px 20px;
+}
+#page-settings .st-db-label {
+    align-self: center;
+}
+#page-settings .st-db-col {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    margin-left: 20px;
+}
+/* The address in the hot ember, wrapping (713-714), and the note at 13 in
+   the tertiary color 2 under it (715-717). */
+#page-settings .st-db-address {
+    color: var(--EmberHotBrush);
+    overflow-wrap: break-word;
+}
+#page-settings .st-db-note {
+    margin-top: 2px;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+    overflow-wrap: break-word;
+}
+/* The lines on the user's rows (739-750): 13 in the tertiary color, and
+   they wrap. */
+#page-settings .st-db-line {
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+    overflow-wrap: break-word;
+}
+/* The buttons (718-726 and 751-759): a line 10 under the words, 12 apart,
+   that wraps with 12 between its lines (FlexLinePanel, Gap 12, LineGap
+   12). */
+#page-settings .st-db-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 12px;
+    margin-top: 10px;
+}

@@ -65,3 +65,47 @@
 /* FindEmpty (64-65) and NoteLine (84): DialogNote (Dialogs.xaml 147-151),
    13 in the tertiary text and wrapping, 10 under what is over it. */
 .sdl-note { margin-top: 10px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
+
+/* Open a File (26-28): DialogQuietButton (Dialogs.xaml 59-67) on
+   QuietPlainButton (App.xaml 947-958), as the Release Test's Run Again
+   is drawn (pages/pad-rumble.css): 36 tall at the least with 16 at its
+   sides, corners 6 and its words at 14 in the secondary text, on no fill
+   or line. Under the pointer it takes the button's hover fill, and
+   pressed the pressed fill and words. It leads the foot (AtEnd False,
+   Dialogs.xaml 66), where the others stand at its end. */
+.sdl-dialog .pr-dlg-foot > .ui-button.sdl-open-file {
+    margin-right: auto;
+    min-height: 36px;
+    padding: 0 16px;
+    border-color: transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 14px;
+}
+.sdl-dialog .pr-dlg-foot > .ui-button.sdl-open-file:hover { border-color: transparent; background: var(--ButtonBackgroundPointerOver); }
+.sdl-dialog .pr-dlg-foot > .ui-button.sdl-open-file:active:not(:hover) {
+    border-color: transparent;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+}
+.sdl-dialog .pr-dlg-foot > .ui-button.sdl-open-file:hover:active {
+    border-color: transparent;
+    background: var(--ButtonBackgroundPressed);
+    color: var(--ButtonForegroundPressed);
+}
+
+/* The Download From dialog (Views/DownloadFromDialog.xaml), Wide with the
+   padding a Wide dialog gives its body. Its address box (28-31) is
+   DialogTextBox, as the SDL dialog's search box is. The line that says
+   why OK did not take the address (33-35) is 10 under the box, 13 in the
+   wait color and wrapping. */
+.pad-kit .text-box.df-box {
+    display: block;
+    width: 100%;
+    min-height: 34px;
+    padding: 0 12px;
+    border-radius: 6px;
+}
+.pad-kit .text-box.df-box::placeholder { color: var(--TextControlPlaceholderForeground); opacity: 1; }
+.df-error { margin-top: 10px; color: var(--WaitBrush); font-size: 13px; overflow-wrap: break-word; }
