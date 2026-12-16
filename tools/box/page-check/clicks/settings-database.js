@@ -8,6 +8,10 @@
 //   with the box's address, and Your Rows, with the box's line on the
 //   user's rows. Use the Community's File and Clear show only when the box
 //   says they apply.
+// - A search for words that only Your Rows holds shows the row with More
+//   opened for it, and words that only the row's own description holds
+//   leave the row out, as PadForge's search reads only the items a
+//   container item holds (SettingSearch.cs 159-204).
 // - Change pressed with the mouse sends ChangeDatabaseAddress_Click, and
 //   the box opens the Download From dialog with Download From's address,
 //   no control in it holding the focus. An address PadForge refuses, typed
@@ -214,6 +218,49 @@
         if (shows(buttonIn(rowsGrid, W.clear)) !== mine0) throw new Error("Clear shows against HasControllerDatabaseMine " + mine0);
         out.notes.push("More shows Download From with the box's address and Your Rows with the box's line, the user's rows "
             + (mine0 ? "present" : "none") + ", Use the Community's File hidden and Clear " + (mine0 ? "shown" : "hidden"));
+
+        // -- The search over the row (SettingSearch.cs 159-204) --
+        // The row's item holds the two items under More (SettingsPage.xaml
+        // 648-765), so the search reads only theirs, each with the card's
+        // title, the card's Terms and the group's name. "clipboard" is in Your
+        // Rows alone: the row shows with More opened for the search and
+        // Download From filtered out. "joystick" is in the row's own Terms
+        // and tooltips alone, which a container's walk does not read: the row
+        // and the card go. Escape ends each search, and More closes again.
+        B.step("the search");
+        if (more().classList.contains("expanded")) {
+            B.click(q(".fold-head", more()), "the row's More");
+            await B.waitFor(function () { return !more().classList.contains("expanded"); }, 2000, "More to close");
+        }
+        function searchBox() { return q(".st-search .dv-search-input"); }
+        function inner(words) { var g = grid(words); return g && g.closest(".st-item"); }
+        async function searchFor(words) {
+            await B.typeLive(searchBox(), words, "the search box", 40);
+            await B.waitFor(function () { return vm().SettingsSearchText === words; }, 8000, "SettingsSearchText " + words);
+            await freshReads(sid, "SettingsSearchText", words, "after typing " + words);
+        }
+        async function searchEnded() {
+            if (!(await B.press(searchBox(), "Escape", "the search box"))) throw new Error("Escape in the search box was not taken");
+            await B.waitFor(function () { return vm().SettingsSearchText === ""; }, 8000, "SettingsSearchText empty");
+            await B.waitFor(function () { return shows(card()) && !more().classList.contains("expanded"); }, 3000, "the row back with More closed");
+        }
+        await searchFor("clipboard");
+        await B.waitFor(function () { return more().classList.contains("expanded"); }, 3000, "More to open for \"clipboard\"");
+        if (!shows(card()) || !shows(item()) || !shows(q(".st-label", item()))) throw new Error("\"clipboard\" hides the row");
+        if (!shows(inner(W.yourRows))) throw new Error("\"clipboard\" hides Your Rows");
+        if (!inner(W.downloadFrom).hidden) throw new Error("\"clipboard\" leaves Download From in");
+        await searchEnded();
+        await searchFor("joystick");
+        await B.waitFor(function () { return item().hidden && card().hidden; }, 3000, "\"joystick\" to leave the row and its card out");
+        if (more().classList.contains("expanded")) throw new Error("\"joystick\" opened More");
+        await searchEnded();
+        if (inner(W.downloadFrom).hidden || inner(W.yourRows).hidden) throw new Error("the end of the search left an item under More filtered out");
+        record(PAGE, 649, "a search for \"clipboard\", in Your Rows alone, shows the row with More opened for it and Download From "
+            + "filtered out, and \"joystick\", in the row's own Terms and tooltips alone, leaves the row and the Updates card out, "
+            + "since the search reads only the items the row's item holds. Escape ends each, More closes, and the box holds "
+            + "each search's words, read on a fresh connection");
+        B.click(q(".fold-head", more()), "the row's More");
+        await B.waitFor(function () { return more().classList.contains("expanded"); }, 2000, "More to open again");
 
         // -- Change with the mouse: a refused address, then Cancel --
         B.step("Change and a refused address");
