@@ -335,6 +335,13 @@
     // the Crosshair sits over the game on the PC's
     // display, and the Magnifier zooms what the PC's display shows (parity
     // list, Crosshair and Magnifier).
+    //
+    // Automation (520-526 and 3109-3571) and Plugins (527-533 and 3572-3962)
+    // are left out, since the page leaves out
+    // what cannot apply on a box:
+    // outside programs, scripts and plugins reach
+    // PadForge through its Windows named pipes, and the box offers no
+    // network control channel.
     var EXTRAS = [
         {
             key: "WebController", group: "Play", symbol: "Globe24", title: W.Dashboard_WebController,
