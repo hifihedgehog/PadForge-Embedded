@@ -777,7 +777,7 @@
    4 under them (1928-1932), each box with 11 after its words and 6 under
    them, 10 after it and 2 over and under, in the secondary color
    (1935-1940). The duration's slider 240 wide at the most, its box at 12
-   (1973-1978), and Output's picker 300 wide at the most (1987). */
+   (1973-1978). */
 #page-extras .ex-ov-first {
     margin-top: 20px;
 }
@@ -833,27 +833,21 @@
 #page-extras .ex-ov-edit {
     font-size: 12px;
 }
-#page-extras .ex-ov-output {
-    max-width: 300px;
-}
 
 /* The Touch Controller (2092-2423). New Pad's plus at 14 with a 2 stroke
-   before its words (2156-2161). The pickers 300 wide at the most (2178,
-   2308, 2333, 2340, 2388). No pads yet 6 over and under (2185). A pad's
-   line 10 over and under, its well, its name and its buttons 16 apart on
-   lines 10 apart, a hairline over each line but the first (2191-2203). The
-   well 196 by 124 with corners 6 on the field's fill (2206-2207). The name
-   200 wide at the least and growing (2211), Pad Shown 6 under it at 13 in
-   the hot ember (2218), Arrange and Duplicate 10 before the next button
-   (2223-2228). Fade When Idle's box at the control column (2277). The
-   second note 4 under the first (2420). */
+   before its words (2156-2161). The pickers fill their rows up to 300
+   (2178, 2308, 2333, 2340 and 2388, fillsSlot). No pads yet 6 over and
+   under (2185). A pad's line 10 over and under, its well, its name and its
+   buttons 16 apart on lines 10 apart, a hairline over each line but the
+   first (2191-2203). The well 196 by 124 with corners 6 on the field's
+   fill (2206-2207). The name 200 wide at the least and growing (2211), Pad
+   Shown 6 under it at 13 in the hot ember (2218), Arrange and Duplicate 10
+   before the next button (2223-2228). Fade When Idle's box at the control
+   column (2277). The second note 4 under the first (2420). */
 #page-extras .ex-tc-new {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-}
-#page-extras .ex-tc-pick {
-    max-width: 300px;
 }
 #page-extras .ex-tc-none {
     margin: 6px 0;

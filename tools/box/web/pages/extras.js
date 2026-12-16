@@ -1439,9 +1439,7 @@
             [{ text: W.Extras_Overlays_Output_Window, value: 0 }, { text: W.Extras_Overlays_Output_RivaTuner, value: 1, leftOut: true },
              { text: W.Extras_Overlays_Output_Both, value: 2, leftOut: true }],
             { label: W.Extras_Overlays_Output, byIndex: true });
-        outputs.setAttribute("data-fills", "");
-        outputs.classList.add("ex-ov-output");
-        output.add(outputs, reset(m, "OverlayOutputIndex", W.Extras_Overlays_Output));
+        output.add(kit.fillsSlot(outputs, 300), reset(m, "OverlayOutputIndex", W.Extras_Overlays_Output));
         timing.appendChild(output);
         page.appendChild(timing);
 
@@ -1631,9 +1629,7 @@
             items: function () { return tcp.PadChoices; }, display: "Label", value: "Id",
             label: W.Extras_TouchController_PadShown, watch: [tcp, "PadChoices"]
         });
-        shown.setAttribute("data-fills", "");
-        shown.classList.add("ex-tc-pick");
-        shownRow.add(shown, reset(m, "TouchControllerPadId", W.Extras_TouchController_PadShown));
+        shownRow.add(kit.fillsSlot(shown, 300), reset(m, "TouchControllerPadId", W.Extras_TouchController_PadShown));
         pads.appendChild(shownRow);
         pads.appendChild(S.h("div", "ex-small ex-rownote", W.Extras_TouchController_PadShownNote));
         var none = S.h("div", "ex-small ex-tc-none", W.Extras_TouchController_NoPads);
@@ -1688,9 +1684,7 @@
             items: function () { return tcp.DisplayChoices; }, display: "Label", value: "Id",
             label: W.Pad_Lighting_ScreenDisplay, watch: [tcp, "DisplayChoices"]
         });
-        displays.setAttribute("data-fills", "");
-        displays.classList.add("ex-tc-pick");
-        displayRow.add(displays, reset(m, "TouchControllerDisplay", W.Pad_Lighting_ScreenDisplay));
+        displayRow.add(kit.fillsSlot(displays, 300), reset(m, "TouchControllerDisplay", W.Pad_Lighting_ScreenDisplay));
         display.appendChild(displayRow);
         page.appendChild(display);
 
@@ -1776,9 +1770,7 @@
         var r = row(m, label);
         var items = list(holder[names]).map(function (s, i) { return { text: str(s), value: i }; });
         var combo = m.kit.comboBox(m.src, m.vm, prop, items, { label: label, byIndex: true });
-        combo.setAttribute("data-fills", "");
-        combo.classList.add("ex-tc-pick");
-        r.add(combo, reset(m, prop, label));
+        r.add(m.kit.fillsSlot(combo, 300), reset(m, prop, label));
         return r;
     }
 
