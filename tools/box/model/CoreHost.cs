@@ -294,6 +294,8 @@ public sealed class CoreHost
                 + "were not sent. {4} sweeps forgot {5} objects in {6:F1} ms. {7}",
                 s.Number, s.Messages, s.Chars, c.SkippedUnchanged, c.Sweeps, c.Forgotten, c.SweepMs, Stats()));
         s.Connection?.Dispose();
+        // A Release Test with no page left to show it stops (PageRoot.ReleaseTest.cs).
+        if (_sessions.Count == 0) _root?.LastPageClosed();
     }
 
     void DropFallenBehind()

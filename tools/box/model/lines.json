@@ -4837,5 +4837,156 @@
     },
     "prefix": "",
     "suffix": "    }\n}"
+  },
+  {
+    "name": "ReleaseTraceChart.Values.cs",
+    "source": "PadForge.App/Controls/SteeringCharts.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 2
+      },
+      {
+        "first": 4,
+        "last": 4
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 9,
+        "last": 10
+      },
+      {
+        "first": 327,
+        "last": 334
+      },
+      {
+        "text": "    // 335: SteeringChartBase is the two charts' frame, grid and labels,\n    // which the page draws (web/pages/pad-rumble.js).\n    public sealed class ReleaseTraceChart : FrameworkElement"
+      },
+      {
+        "first": 336,
+        "last": 376
+      },
+      {
+        "text": "        // 377-446: the room for the side's labels, OnRender, Trace and\n        // Side, by which the page draws the chart from what the box sends\n        // of it (ReleaseTest.cs, ReleaseTraceLines)."
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "2": "using System.Collections.Generic;",
+      "4": "using System.Windows;",
+      "9": "namespace PadForge.Controls",
+      "335": "public sealed class ReleaseTraceChart : SteeringChartBase",
+      "337": "public static readonly DependencyProperty BeforeProperty = DependencyProperty.Register(",
+      "351": "new FrameworkPropertyMetadata(2.5, FrameworkPropertyMetadataOptions.AffectsRender));",
+      "371": "public double Seconds { get => (double)GetValue(SecondsProperty); set => SetValue(SecondsProperty, value); }",
+      "375": "MinHeight = 172;",
+      "376": "        }",
+      "380": "protected override double SideRoom => 40;",
+      "446": "=> trace != null && trace.Count > 0 && trace[0] < 0 ? -1.0 : 1.0;"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "ReleaseTestDialog.Values.cs",
+    "source": "PadForge.App/Views/ReleaseTestDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 25
+      },
+      {
+        "text": "    // 26: DialogWindow is PadForge's window look, which the page draws.\n    public partial class ReleaseTestDialog : Window"
+      },
+      {
+        "first": 27,
+        "last": 56
+      },
+      {
+        "text": "            // 57-63: on Loaded, a window opened by a key press puts the\n            // focus on Start (KeyboardPopup.FromKeyboard). The box holds no\n            // focus, so the page does this (web/pages/pad-rumble.js)."
+      },
+      {
+        "first": 64,
+        "last": 65
+      },
+      {
+        "text": "\n        // The window's named controls, as ReleaseTestDialog.xaml names\n        // them, in its order.\n        internal Button RunAgainBtn;\n        internal Button StartBtn;\n        internal Button StopBtn;\n        internal Button ApplyBtn;\n        internal PadForge.Controls.ReleaseTraceChart Chart;\n        internal TextBlock StatusText;\n        internal System.Windows.Controls.Primitives.UniformGrid Figures;\n        internal System.Windows.Documents.Run FrictionFigure;\n        internal System.Windows.Documents.Run InertiaFigure;\n        internal System.Windows.Documents.Run DampingFigure;\n        internal TextBlock ResultText;\n\n        /// <summary>DialogWindow's Subtitle, the line under the title\n        /// (DialogWindow.cs 25-26 and 69).</summary>\n        public object Subtitle { get; set; }\n\n        /// <summary>ReleaseTestDialog.xaml as WPF loads it, as far as these\n        /// lines read and set it: the title (8), Run Again, Stop and Apply\n        /// collapsed (20, 28 and 31), the chart's height (42), the figures\n        /// hidden in three columns (69) and the controls' names.</summary>\n        public void InitializeComponent()\n        {\n            Title = Strings.Instance.Pad_Centering_ReleaseTest;\n            RunAgainBtn = new Button { Name = \"RunAgainBtn\", Visibility = Visibility.Collapsed };\n            StartBtn = new Button { Name = \"StartBtn\" };\n            StopBtn = new Button { Name = \"StopBtn\", Visibility = Visibility.Collapsed };\n            ApplyBtn = new Button { Name = \"ApplyBtn\", Visibility = Visibility.Collapsed };\n            Chart = new PadForge.Controls.ReleaseTraceChart { Name = \"Chart\", Height = 172 };\n            StatusText = new TextBlock { Name = \"StatusText\" };\n            Figures = new System.Windows.Controls.Primitives.UniformGrid { Name = \"Figures\", Columns = 3, Visibility = Visibility.Hidden };\n            FrictionFigure = new System.Windows.Documents.Run();\n            InertiaFigure = new System.Windows.Documents.Run();\n            DampingFigure = new System.Windows.Documents.Run();\n            ResultText = new TextBlock { Name = \"ResultText\" };\n        }"
+      },
+      {
+        "first": 66,
+        "last": 228
+      }
+    ],
+    "check": {
+      "11": "namespace PadForge.Views",
+      "26": "public partial class ReleaseTestDialog : DialogWindow",
+      "29": "private const int PollMs = 50;",
+      "36": "public ReleaseTestDialog(UserDevice device, PadViewModel vm)",
+      "38": "InitializeComponent();",
+      "51": "_timer.Tick += (_, _) => Poll();",
+      "52": "Closed += (_, _) =>",
+      "56": "            };",
+      "60": "Loaded += (_, _) =>",
+      "62": "if (PadForge.Common.KeyboardPopup.FromKeyboard) StartBtn.Focus();",
+      "64": "ShowReady(Strings.Instance.Common_Ready);",
+      "65": "        }",
+      "68": "public WheelCalibration Result { get; private set; }",
+      "167": "private void Start_Click(object sender, RoutedEventArgs e)",
+      "183": "private void Stop_Click(object sender, RoutedEventArgs e)",
+      "189": "private void Apply_Click(object sender, RoutedEventArgs e)",
+      "199": "internal void Poll()",
+      "227": "    }",
+      "228": "}"
+    },
+    "prefix": "using System.Windows.Controls;",
+    "suffix": ""
+  },
+  {
+    "name": "PadPage.ReleaseTest.cs",
+    "source": "PadForge.App/Views/PadPage.xaml.cs",
+    "parts": [
+      {
+        "first": 2769,
+        "last": 2771
+      },
+      {
+        "text": "        /// <remarks>On the box the lines run in two parts at ShowDialog\n        /// (2778): the lines up to it open the window, which the page shows\n        /// (ReleaseTest.cs), and the lines after it run when Apply closes\n        /// the window.</remarks>\n        internal void CenteringReleaseTest_Click()"
+      },
+      {
+        "first": 2773,
+        "last": 2777
+      },
+      {
+        "text": "            // 2778: ShowDialog. The lines after it run when Apply closes the\n            // window with true.\n            ShowReleaseTest(dialog, () =>\n            {"
+      },
+      {
+        "first": 2779,
+        "last": 2780
+      },
+      {
+        "text": "            });"
+      },
+      {
+        "first": 2781,
+        "last": 2781
+      }
+    ],
+    "check": {
+      "2769": "/// <summary>Opens the Release Test on the selected wheel. Apply keeps",
+      "2772": "private void CenteringReleaseTest_Click(object sender, RoutedEventArgs e)",
+      "2773": "        {",
+      "2774": "var vm = _currentPadVm;",
+      "2775": "var row = _centeringRow;",
+      "2776": "if (vm == null || row == null) return;",
+      "2777": "var dialog = new ReleaseTestDialog(row, vm) { Owner = Window.GetWindow(this) };",
+      "2778": "if (dialog.ShowDialog() != true) return;",
+      "2779": "vm.CenteringMeasured = true;",
+      "2780": "(Application.Current.MainWindow as MainWindow)?.SettingsService?.MarkDirty();",
+      "2781": "        }"
+    },
+    "prefix": "using System.Windows;\n\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
+    "suffix": "    }\n}"
   }
 ]
