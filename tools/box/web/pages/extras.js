@@ -36,6 +36,7 @@
         Extras_Tile_RemoteLink: "Drive the virtual controllers on another PC.", // 449
         Extras_Tile_MotionServer: "Send controller motion to emulators.", // 450
         Extras_Tile_Overlays: "Show menus, layers, profile switches and device connections while you play.", // 452
+        Extras_Tile_TouchpadOverlay: "An on-screen touch surface for PlayStation touchpad games.", // 453
         Extras_More_WebController: "Port, plain HTTP, access code",  // 460
         Extras_More_RemoteLink: "Auto-Reconnect, port, pairing identity, connect by address", // 461
         Extras_More_GameTelemetry: "Ports, Full Speed, Custom Formats", // 463
@@ -78,6 +79,7 @@
         Extras_Overlays_SavedInProfile: "Every setting on this page is saved in the profile, so each game\u2019s profile " +
             "keeps its own.",                                        // 499
         Extras_CopyAddress: "Copy Address",                          // 500
+        Extras_PlaceOnScreen: "Place on Screen",                     // 501
         Extras_WebController_ConnectTitle: "Connect a Phone",        // 502
         Extras_WebController_Step1: "Put the phone on the same network as this PC.", // 503
         Extras_WebController_Step2: "Scan the code with its camera.", // 504
@@ -94,6 +96,8 @@
         Extras_RemoteLink_NoNearby: "No unpaired PCs nearby.",       // 516
         Extras_RemoteLink_PairHowTo: "Turn Remote Link on in PadForge on the other PC. It shows here, and you " +
             "compare a short code on both screens.",                 // 517
+        Extras_TouchpadOverlay_LookAndPlace: "Look and Place",       // 518
+        Extras_TouchpadOverlay_DragHint: "Drag it with the right mouse button or three fingers to move it.", // 519
         Dashboard_MotionServer: "Motion Server",                     // 799
         Dashboard_DsuDescription: "DSU/CemuHook Motion Provider protocol server for gyro and accelerometer data.", // 800
         Dashboard_EnableDsu: "Enable DSU Motion Server (CemuHook Motion Provider Protocol)", // 801
@@ -134,6 +138,12 @@
             "connecting. It would have to pair again.",              // 1068
         RemoteLink_Revoke: "Revoke",                                 // 1069
         RemoteLink_RevokeAll: "Revoke All",                          // 1070
+        Dashboard_TouchpadOverlay: "Touchpad Overlay",               // 1071
+        Dashboard_TouchpadOverlayDescription: "An on-screen touch surface for PlayStation touchpad games, for a " +
+            "touch screen.",                                         // 1072
+        Dashboard_EnableTouchpadOverlay: "Enable Touchpad Overlay",  // 1073
+        Dashboard_TouchpadOverlayOpacity: "Opacity",                 // 1074
+        Dashboard_TouchpadOverlayResetPosition: "Reset Position",    // 1075
         DeviceType_Gamepad: "Gamepad",                               // 1531
         DeviceType_Joystick: "Joystick",                             // 1532
         DeviceType_Wheel: "Wheel",                                   // 1533
@@ -310,6 +320,13 @@
             key: "Overlays", group: "Screen", symbol: "Navigation24", title: W.Dashboard_Overlays,
             line: W.Extras_Tile_Overlays, switchLabel: W.Dashboard_Overlays,
             on: "OverlaysAnyEnabled", page: overlaysPage, resetCommand: "ResetOverlaysCommand"
+        },
+        // TapSingle24 stands in for MDL2's EDA4, as on the Touchpad card
+        // (pages/pad-motion.js, EDA4).
+        {
+            key: "TouchpadOverlay", group: "Screen", symbol: "TapSingle24", title: W.Dashboard_TouchpadOverlay,
+            line: W.Extras_Tile_TouchpadOverlay, switchLabel: W.Dashboard_EnableTouchpadOverlay,
+            on: "EnableTouchpadOverlay", status: "TouchpadOverlayStatus", page: touchpadOverlayPage
         }
     ];
     var GROUPS = [{ key: "Play", words: W.Extras_Group_Play }, { key: "Send", words: W.Extras_Group_Send },
@@ -1447,6 +1464,42 @@
         well.setAttribute("aria-hidden", "true");
         well.innerHTML = '<svg viewBox="0 0 84 48" preserveAspectRatio="xMidYMid meet">' + PREVIEWS[kind] + "</svg>";
         return well;
+    }
+
+    // -- The Touchpad Overlay's page (2009-2088) --
+
+    function touchpadOverlayPage(m, x) {
+        var vm = m.vm, kit = m.kit;
+        var page = S.h("section", "ex-extra-page");
+        page.setAttribute("data-key", x.key);
+        page.appendChild(crumb(m, W.Dashboard_TouchpadOverlay));
+        page.appendChild(pageHead(m, x, W.Dashboard_TouchpadOverlayDescription));
+
+        // Showing or not (2038-2051): the flame burns while the overlay's
+        // window shows.
+        page.appendChild(statusCard(m, "EnableTouchpadOverlay", "IsTouchpadOverlayRunning", "TouchpadOverlayStatus"));
+
+        // Look and Place (2052-2087): the opacity on its slider, typed in
+        // place as a percent, and the overlay put back in its place.
+        var card = headCard(m, W.Extras_TouchpadOverlay_LookAndPlace, "", "ResetTouchpadOverlayCardCommand");
+        var opacity = row(m, W.Dashboard_TouchpadOverlayOpacity);
+        var slider = kit.uiSlider(m.src, vm, "TouchpadOverlayOpacity",
+            { min: 0, max: 1, small: 0.05, large: 0.1, label: W.Dashboard_TouchpadOverlayOpacity });
+        slider.classList.add("ex-ov-slider");
+        var edit = kit.valueEdit(m.src, vm, "TouchpadOverlayOpacityPercent",
+            { int: true, label: W.Dashboard_TouchpadOverlayOpacity, box: "dz-value-edit" });
+        edit.classList.add("ex-ov-edit");
+        opacity.add(slider, edit, kit.unit("%"), commandReset(m, "ResetOpacityCommand", W.Dashboard_TouchpadOverlayOpacity));
+        card.appendChild(opacity);
+        var place = row(m, W.Extras_PlaceOnScreen);
+        var put = S.h("button", "ui-button ex-button", W.Dashboard_TouchpadOverlayResetPosition);
+        put.type = "button";
+        kit.commandButton(m.src, put, vm, "ResetTouchpadOverlayPositionCommand");
+        place.add(put);
+        card.appendChild(place);
+        card.appendChild(S.h("div", "ex-small ex-rownote", W.Extras_TouchpadOverlay_DragHint));
+        page.appendChild(card);
+        return page;
     }
 
     // -- Remote Link's page (1357-1622) --
