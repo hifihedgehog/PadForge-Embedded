@@ -18,7 +18,7 @@
 // its picker and its Import. The box leaves it out until it lists its own
 // HID interfaces (model/ManagePresets.cs). Not ported: the arrow keys in
 // the list. WPF moves the focus by where the rows and their buttons stand
-// (ItemsControl.cs 1919-2139, KeyboardNavigation.cs 2595-2954), which can
+// (ItemsControl.cs 1919-2143, KeyboardNavigation.cs 2595-2954), which can
 // put it on a row's own button, and those moves have not been checked
 // against PadForge running.
 (function (global) {

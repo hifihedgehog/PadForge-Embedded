@@ -65,13 +65,13 @@
 // - Each row's pick writes the preset's curve and the preset's name
 //   follows it, and the row's reset puts back Linear, each read on a
 //   fresh connection (PadPage.xaml.cs 6392-6403 and 6416-6425).
-// The view stands in for the screen a Popup keeps to (Popup.cs 2655). The
-// run makes slot 1 as Add a Controller's Xbox tile does when the box lists
-// no slot (MainWindow.xaml.cs 6264-6281), with the page as the focused
-// window (focusPage), changes its type to PlayStation (ChangeSlotType,
-// MainWindow.xaml.cs 4886) and deletes it at the end, whatever happened
-// before. Run it with the settings copied first and put back
-// after. The notes name no slot or device.
+// The view stands in for the screen a Popup keeps to (GetScreenBounds,
+// Popup.cs 2655-2695). The run makes slot 1 as Add a Controller's Xbox tile
+// does when the box lists no slot (MainWindow.xaml.cs 6264-6281), with the
+// page as the focused window (focusPage), changes its type to PlayStation
+// (ChangeSlotType, MainWindow.xaml.cs 4886) and deletes it at the end,
+// whatever happened before. Run it on a board with the settings copied first
+// and put back after. The notes name no slot or device.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
@@ -384,7 +384,7 @@
         rec(6320, "a press of the left, middle or right button outside the open list closes it, raising its close once, and the press reaches "
             + "nothing, as the ComboBox holds the mouse while its list is open and handles a press outside it (wpf ComboBox.cs 219-220, "
             + "1651-1686 and 1688-1709). After a left or middle press no click follows, as a button clicks only on a release while its own "
-            + "press holds it (ButtonBase.cs 413-440 and 477-493), and the next press opens the list. A right press's release goes on, and "
+            + "press holds it (ButtonBase.cs 413-471 and 477-497), and the next press opens the list. A right press's release goes on, and "
             + "its context menu reaches what is under the pointer (PopupControlService.cs 190-210). Pressed with the real mouse");
 
         // Over the box: the box 8 over the bottom of the view.
@@ -579,7 +579,7 @@
         out.notes.push("a held press outside: the script's click landed " + probeClicks + " time, and the point under the press heard " + heard5.tally());
         rec(6320, "while a left press outside the open list is held, a script's click() lands and a key changes nothing: the press's "
             + "release and click still reach nothing under the pointer, which heard the moves, as the ComboBox took the press and a button "
-            + "clicks only on a release while its own press holds it (ComboBox.cs 1688-1709, ButtonBase.cs 413-440 and 477-493). Pressed "
+            + "clicks only on a release while its own press holds it (ComboBox.cs 1688-1709, ButtonBase.cs 413-471 and 477-497). Pressed "
             + "with the real mouse");
 
         B.step("the window's blur while the list is open");

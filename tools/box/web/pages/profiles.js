@@ -267,14 +267,14 @@
     // BoxUI.restOfPress takes it. The release and click of a left press
     // that closed it reach nothing, since the press went to the menu
     // (MenuBase.cs 151-180) and a button clicks only on a release while its
-    // own press holds it (ButtonBase.cs 413-440 and 477-493). The right
+    // own press holds it (ButtonBase.cs 413-471 and 477-497). The right
     // release that picks an item raises no context menu, as the item
     // handles it (MenuItem.cs 1489-1532). After a right press outside, WPF
     // has let the mouse go (MenuBase.cs 862-865), so its release can raise
     // the context menu of what is under the pointer (PopupControlService.cs
     // 190-210). The page eats that one as well. A
     // press of another button outside goes to the menu, which keeps the
-    // mouse (MenuBase.cs 806-807), so its release and middle click reach
+    // mouse (MenuBase.cs 806-823), so its release and middle click reach
     // nothing either. press is the event that began it, and endSoon is for
     // a mouse's release already under way.
     function swallowRest(press, endSoon) {
@@ -365,7 +365,7 @@
         // 2225-2240, which ContextMenu.cs 473 sets). Each menu drawn here
         // stands for a PadForge ContextMenu whose items open no submenu, so
         // every item takes the right button. WPF opens a context menu on
-        // the right button's release (PopupControlService.cs 190-209), so
+        // the right button's release (PopupControlService.cs 190-210), so
         // the release of the press that opened this menu runs nothing,
         // where a browser can raise contextmenu on the press. A context
         // menu asked for inside the menu, by the right button, Shift+F10 or

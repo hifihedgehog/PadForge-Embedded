@@ -1113,7 +1113,7 @@
     // unless it is in the page already, by the page's own focusFirst
     // (PadPage.xaml.cs 2578-2590). PadForge asks it for a controller opened
     // from the keyboard: a tile of Add a Controller and Search's controller
-    // result (MainWindow.xaml.cs 6264-6280, SearchNavigator.cs 65-67 and
+    // result (MainWindow.xaml.cs 6264-6281, SearchNavigator.cs 65-67 and
     // 162-167). One opened by the pointer leaves the focus where it is.
     function takeFocus(page) {
         if (!page.focusFirst || page.root.hidden || page.root.contains(document.activeElement)) return;

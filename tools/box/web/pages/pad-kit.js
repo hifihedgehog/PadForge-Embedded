@@ -567,8 +567,8 @@
     // BoxUI.restOfPress takes it. The release and click of a left press
     // that closed one reach nothing, since the press went to the menu or
     // popup (MenuBase.cs 151-180, Popup.cs 1102-1132) and a button clicks
-    // only on a release while its own press holds it (ButtonBase.cs 413-440
-    // and 477-493). The right release that picks an item raises no context
+    // only on a release while its own press holds it (ButtonBase.cs 413-471
+    // and 477-497). The right release that picks an item raises no context
     // menu, as the item handles it (MenuItem.cs 1489-1532). After a right
     // press outside, WPF has let the mouse go (MenuBase.cs 862-865,
     // Popup.cs 1668-1695), so its release can raise the context menu of
@@ -628,7 +628,7 @@
     }
 
     // While a menu, or a popup that does not stay open, is up, it holds the
-    // mouse (MenuBase.cs 806-807, Popup.cs 1134-1177). A press of the left
+    // mouse (MenuBase.cs 806-823, Popup.cs 1134-1177). A press of the left
     // or right button outside holder closes it with close() and goes no
     // further (MenuBase.cs 151-180, Popup.cs 1064-1100 and 1102-1132). A
     // press of another button outside closes nothing and goes no further
@@ -738,7 +738,7 @@
         // 2225-2240, which ContextMenu.cs 473 sets). Each menu drawn here
         // stands for a PadForge ContextMenu whose items open no submenu, so
         // every item takes the right button. WPF opens a context menu on
-        // the right button's release (PopupControlService.cs 190-209), so
+        // the right button's release (PopupControlService.cs 190-210), so
         // the release of the press that opened this menu runs nothing,
         // where a browser can raise contextmenu on the press. A context
         // menu asked for inside the menu, by the right button, Shift+F10 or

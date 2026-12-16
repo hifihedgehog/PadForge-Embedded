@@ -1357,7 +1357,7 @@
         return group;
     }
 
-    // The Adaptive Triggers group (PadPage.xaml 7687-8120)
+    // The Adaptive Triggers group (PadPage.xaml 7691-8120)
 
     // What the group binds on the slot's DeviceConfig, a DeviceSlotConfig
     // (ViewModels/DeviceSlotConfig.cs 116-206), for each trigger.

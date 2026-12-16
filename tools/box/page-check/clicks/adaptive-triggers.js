@@ -1,5 +1,5 @@
 // Clicks the Rumble & Haptics section's Adaptive Triggers group
-// (pages/pad-rumble.js, PadPage.xaml 7687-8120) on a box with a DualSense:
+// (pages/pad-rumble.js, PadPage.xaml 7691-8120) on a box with a DualSense:
 // the test one that tools/linux-probe/uhid-persona.c makes,
 // run with "pulse 5 128", which pulls its left trigger half way for half a
 // second in each second (the trigger's byte follows the report's ID,
@@ -40,7 +40,7 @@
 //   Frequency and GameCube.
 // What reaches the device is read from the test DualSense's own log after
 // the run: output report 0x02 carries the right trigger's block at bytes
-// 11-21 and the left's at 22-32 (SDL_hidapi_ps5.c 175-176 and 1127-1133
+// 11-21 and the left's at 22-32 (SDL_hidapi_ps5.c 177-178 and 1127-1133
 // in the SDL fork at a322fcfced), each block encoded by
 // Ds5EffectSynthesizer.cs 1239-1295. The notes give the order of the writes
 // for that reading. The controller is deleted at the end, whatever happened

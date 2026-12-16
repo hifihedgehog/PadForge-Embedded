@@ -423,7 +423,7 @@
 }
 .ui-spin:hover { background: var(--SubtleFillColorSecondary); }
 
-/* ComboBox (ComboBox.xaml 19-25, 90-146, 263-311; App.xaml 305-318): 34
+/* ComboBox (ComboBox.xaml 19-25, 90-146 and 263-314, App.xaml 305-318): 34
    tall with 8 by 6 around the words, which sit in the middle, and an 11
    chevron 8 after them and 10 before the edge. The list opens 1 under the
    box, at least as wide, corners 8, its items no taller than 200 together,

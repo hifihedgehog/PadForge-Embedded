@@ -1798,8 +1798,8 @@
     // (IconPicker.xaml.cs 275-315). The box holds the open picker as the
     // pad's IconPicker and refuses every other call and set from the page
     // until it closes (model/IconPicker.cs, Popups), as WPF holds the mouse
-    // for a popup that does not stay open (Popup.cs 1102-1122 and
-    // 1134-1176). So the page draws the picker of any pad over everything,
+    // for a popup that does not stay open (Popup.cs 1102-1132 and
+    // 1134-1177). So the page draws the picker of any pad over everything,
     // whichever page shows, on a layer that keeps the pointer from all
     // under it, and a press outside the picker sends Dismiss, which closes
     // it (the kit's holdMouse). A pick, Clear or Escape closes it too, and

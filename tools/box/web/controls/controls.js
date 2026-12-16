@@ -710,12 +710,12 @@
     // there. Up, Down, Left and Right go to the nearest enabled item that
     // way by KeyboardNavigation's rule, and nowhere past the list's edge,
     // as the items stand in a Contained scope (NavigateByLine,
-    // ItemsControl.cs 1919-2139, with KeyboardNavigation.cs 1283-1297,
+    // ItemsControl.cs 1919-2143, with KeyboardNavigation.cs 1283-1297,
     // 2529-2700 and 2817-2955). Page Up and Page Down go to the item at the
     // list's top or foot nearest the highlighted one's column, as with no
-    // ScrollViewer the page is the whole list (NavigateByPageInternal
-    // 2227-2323 and GetFirstItemOnCurrentPage 2747-2853 in ItemsControl.cs,
-    // with FindElementAtViewportEdge and ComputeRangeScore,
+    // ScrollViewer the page is the whole list (in ItemsControl.cs,
+    // NavigateByPageInternal 2227-2323 and GetFirstItemOnCurrentPage
+    // 2747-2853, with FindElementAtViewportEdge and ComputeRangeScore,
     // KeyboardNavigation.cs 2974-3088 and 3094-3130). Home and End go to
     // the first and the last enabled item.
     //
@@ -761,8 +761,8 @@
     // (1688-1709): nothing under the pointer has it. The release then goes
     // to what is under the pointer. After any press but a right one it
     // raises no click there, since a button is pressed by its own press and
-    // clicks only on a release while pressed (ButtonBase.cs 413-440 and
-    // 477-493). After a right press it can open the context menu of what
+    // clicks only on a release while pressed (ButtonBase.cs 413-471 and
+    // 477-497). After a right press it can open the context menu of what
     // is under the pointer (PopupControlService.cs 190-210), so its release
     // goes on. outsidePress takes the press, and the rest of any but a
     // right one (restOfPress).

@@ -2342,7 +2342,7 @@
         // move, ActionsList_PreviewKeyDown, PadPage.xaml.cs 6943-6970). Up
         // and Down go to the item before or after, Home and PageUp to the
         // first, End and PageDown to the last: the list has no scroll view,
-        // so a page is the whole list (ItemsControl.cs 2747-2850). Up past
+        // so a page is the whole list (ItemsControl.cs 2747-2853). Up past
         // the first and Down past the last leave the key to the page. Down
         // from one of the open item's buttons goes to the item itself,
         // since the nearest control that way is in its fields
