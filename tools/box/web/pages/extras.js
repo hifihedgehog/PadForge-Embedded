@@ -488,10 +488,12 @@
         page.appendChild(cards);
 
         // More (693-791): the port, and the plain HTTP address with its own
-        // port, This PC Only and the access code.
+        // port, This PC Only and the access code. Each extra's More is a
+        // MoreCardRow (ControllerIcons.xaml 680-737), a card of its own in
+        // a FoldList, with no margin and no hairline over it.
         var folds = S.h("div", "fold-list ex-folds");
         var more = kit.moreRow("Extras.WebController.More", W.Common_More, W.Extras_More_WebController);
-        more.classList.add("ex-more");
+        more.classList.add("more-card-row", "ex-more");
         moreRows(m, more.body);
         folds.appendChild(more);
         page.appendChild(folds);
@@ -701,7 +703,7 @@
         // More (1569-1618).
         var folds = S.h("div", "fold-list ex-folds");
         var more = kit.moreRow("Extras.RemoteLink.More", W.Common_More, W.Extras_More_RemoteLink);
-        more.classList.add("ex-more");
+        more.classList.add("more-card-row", "ex-more");
         remoteMore(m, rl, more.body);
         folds.appendChild(more);
         page.appendChild(folds);
@@ -948,7 +950,7 @@
         // More (1673-1688): the port, in ExtraPortBox at its own 96.
         var folds = S.h("div", "fold-list ex-folds");
         var more = kit.moreRow("Extras.MotionServer.More", W.Common_More, W.Dashboard_Port);
-        more.classList.add("ex-more");
+        more.classList.add("more-card-row", "ex-more");
         var port = row(m, W.Dashboard_MotionServerPort);
         var box = portBox(m, "DsuMotionServerPort", W.Dashboard_MotionServerPort);
         box.classList.add("ex-port");
