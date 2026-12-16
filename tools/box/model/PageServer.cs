@@ -21,6 +21,35 @@ namespace BoxModel;
 
 public sealed class PageServer
 {
+    /// <summary>The port the box's own page takes requests on, set before
+    /// PadForge's services start, so a listener of theirs that starts first
+    /// meets it too. Zero while no page is to be served.</summary>
+    public static int HeldPort;
+
+    /// <summary>Refuses a listener prefix of PadForge's on the page's port.
+    /// In this process .NET's listener shares one socket among the listeners
+    /// on a port and gives every request to the page's prefix of "*"
+    /// (SearchListener, HttpEndPointListener.cs 175-229 in dotnet/runtime at
+    /// 9596acb), so a prefix of PadForge's there would start and answer
+    /// nothing. On Windows http.sys refuses a prefix on a port another
+    /// program holds, and PadForge then says the port is in use
+    /// (WebControllerServer.cs 512-519). This refuses it the same way, with
+    /// the sharing violation's code (32).</summary>
+    internal static void RefuseHeld(string prefix)
+    {
+        int held = HeldPort;
+        if (held <= 0 || string.IsNullOrEmpty(prefix)) return;
+        int at = prefix.IndexOf("://", StringComparison.Ordinal);
+        if (at < 0) return;
+        string rest = prefix.Substring(at + 3);
+        int hostEnd = rest.StartsWith("[", StringComparison.Ordinal) ? rest.IndexOf(']') + 1 : rest.IndexOfAny(new[] { ':', '/' });
+        if (hostEnd <= 0 || hostEnd >= rest.Length || rest[hostEnd] != ':') return;
+        int portEnd = rest.IndexOf('/', hostEnd);
+        string portText = portEnd < 0 ? rest.Substring(hostEnd + 1) : rest.Substring(hostEnd + 1, portEnd - hostEnd - 1);
+        if (int.TryParse(portText, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int port) && port == held)
+            throw new HttpListenerException(32, "The box's own page takes requests on port " + held + ".");
+    }
+
     public sealed class Options
     {
         public int Port = 8080;
