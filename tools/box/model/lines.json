@@ -4839,6 +4839,107 @@
     "suffix": "    }\n}"
   },
   {
+    "name": "SettingsPage.ControllerDatabase.cs",
+    "source": "PadForge.App/Views/SettingsPage.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 1
+      },
+      {
+        "first": 5,
+        "last": 6
+      },
+      {
+        "first": 10,
+        "last": 11
+      },
+      {
+        "first": 13,
+        "last": 14
+      },
+      {
+        "text": "    /// <summary>The Settings page's Controller Database buttons that open\n    /// a dialog, by the page's own lines: Add Rows and Download From's\n    /// Change. The box makes one page for the Settings view model\n    /// (PageRoot.Settings.cs). ShowDialog waits until the dialog closes,\n    /// and the page shows the dialog instead (DownloadFrom.cs).</summary>\n    public partial class SettingsPage : UserControl\n    {"
+      },
+      {
+        "first": 311,
+        "last": 320
+      },
+      {
+        "text": "            // 321: ShowDialog, which answers once the page closes the\n            // dialog: true when its Add took the rows.\n            if (!await ShowSdlMappingDialogAsync(dialog)) return;"
+      },
+      {
+        "first": 322,
+        "last": 330
+      },
+      {
+        "text": "            // 331: ShowDialog, and the address taken when the dialog\n            // closes with true.\n            ShowDownloadFromDialog(dialog, () => vm.ChooseControllerDatabaseAddress(dialog.Address));"
+      },
+      {
+        "first": 332,
+        "last": 332
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "5": "using System.Windows;",
+      "6": "using System.Windows.Controls;",
+      "10": "using PadForge.Resources.Strings;",
+      "11": "using PadForge.ViewModels;",
+      "13": "namespace PadForge.Views",
+      "14": "{",
+      "15": "public partial class SettingsPage : UserControl",
+      "311": "/// <summary>Add Rows From a File or the Clipboard (#600 item 49): the",
+      "314": "private async void AddDatabaseRows_Click(object sender, RoutedEventArgs e)",
+      "319": "string text = SdlMappingDialog.AddRowsText(SdlMappingDialog.ReadClipboard(), vm.ControllerDatabaseProfileRowsText);",
+      "320": "var dialog = new SdlMappingDialog(SdlMappingDialog.Mode.AddRows, null, null, null, text);",
+      "321": "if (!SdlMappingDialog.Show(dialog, Window.GetWindow(this))) return;",
+      "322": "await vm.AddControllerDatabaseRows(dialog.PickedRows);",
+      "327": "private void ChangeDatabaseAddress_Click(object sender, RoutedEventArgs e)",
+      "330": "var dialog = new DownloadFromDialog(vm.ControllerDatabaseAddress) { Owner = Window.GetWindow(this) };",
+      "331": "if (dialog.ShowDialog() == true) vm.ChooseControllerDatabaseAddress(dialog.Address);",
+      "332": "}"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "DownloadFromDialog.Values.cs",
+    "source": "PadForge.App/Views/DownloadFromDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 12
+      },
+      {
+        "text": "    // The box's dialog: PadForge's lines, with the box's\n    // InitializeComponent for what DownloadFromDialog.xaml gives them.\n    // The controls are the WPF and wpfui shims of the types the XAML\n    // gives them, so the lines compile unchanged. DialogWindow (13) is\n    // PadForge's frame for its dialogs, which the page draws, so the\n    // dialog is the Window the frame is.\n    public partial class DownloadFromDialog : Window\n    {\n        // The dialog's named controls, as DownloadFromDialog.xaml names\n        // them, in its order.\n        internal Button OkButton;\n        internal Wpf.Ui.Controls.TextBox AddressBox;\n        internal TextBlock ErrorText;\n\n        /// <summary>DownloadFromDialog.xaml as WPF loads it, as far as\n        /// these lines read and set it: the dialog's title (10), and each\n        /// named control with the values the XAML gives it, in the XAML's\n        /// order, with the handler it attaches to the box's TextChanged\n        /// (28-31). The error line is collapsed until OK refuses the text\n        /// (34-36). The page draws the dialog and runs its buttons through\n        /// its calls (DownloadFrom.cs).</summary>\n        public void InitializeComponent()\n        {\n            Title = PadForge.Resources.Strings.Strings.Instance.ControllerDatabase_DownloadFrom;\n            OkButton = new Button { Name = \"OkButton\", Content = PadForge.Resources.Strings.Strings.Instance.Common_OK };\n            AddressBox = new Wpf.Ui.Controls.TextBox { Name = \"AddressBox\" };\n            AddressBox.TextChanged += AddressBox_TextChanged;\n            ErrorText = new TextBlock { Name = \"ErrorText\", Visibility = Visibility.Collapsed,\n                Text = PadForge.Resources.Strings.Strings.Instance.ControllerDatabase_DownloadFromRule };\n        }\n"
+      },
+      {
+        "first": 15,
+        "last": 39
+      }
+    ],
+    "check": {
+      "1": "using System.Windows;",
+      "2": "using System.Windows.Controls;",
+      "3": "using PadForge.Common.Input;",
+      "5": "namespace PadForge.Views",
+      "13": "public partial class DownloadFromDialog : DialogWindow",
+      "14": "{",
+      "15": "internal DownloadFromDialog(string address)",
+      "17": "InitializeComponent();",
+      "18": "AddressBox.Text = address ?? string.Empty;",
+      "24": "private void AddressBox_TextChanged(object sender, TextChangedEventArgs e) => ErrorText.Visibility = Visibility.Collapsed;",
+      "27": "private void Ok_Click(object sender, RoutedEventArgs e)",
+      "29": "if (!ControllerDatabaseAddress.TryRead(AddressBox.Text, out string address))",
+      "36": "DialogResult = true;",
+      "38": "}",
+      "39": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
     "name": "ReleaseTraceChart.Values.cs",
     "source": "PadForge.App/Controls/SteeringCharts.cs",
     "parts": [

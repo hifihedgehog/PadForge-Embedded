@@ -71,6 +71,15 @@ public sealed partial class PageRoot
         {
             if (TryInt(a, "index", out int index)) ((SdlMappingDialog)o).DoubleClick(index);
         });
+        // Add Rows' Open a File (SdlMappingDialog.xaml 26-28) with a file
+        // the page posted first, marked for an open dialog (PageServer.cs,
+        // OpenHeader), since the dialog offers All Files beside its text
+        // files (SdlMappingDialog.xaml.cs 419-423). arg: { "token": text }.
+        // A token the box does not hold does nothing.
+        Add(gw, typeof(SdlMappingDialog), "OpenFile_Click", (o, a, _) =>
+        {
+            if (Transfers.TakeUpload(StringOf(a, "token"), out string path)) ((SdlMappingDialog)o).OpenFile(path);
+        });
         // Text for the search box or the row box that is too long for a
         // page's message, such as a whole
         // gamecontrollerdb.txt, which Paste takes (Strings.resx,
