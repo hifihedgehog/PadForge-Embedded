@@ -5436,5 +5436,89 @@
     },
     "prefix": "",
     "suffix": ""
+  },
+  {
+    "name": "ChatCommandsDialog.Values.cs",
+    "source": "PadForge.App/Views/ChatCommandsDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 16
+      },
+      {
+        "text": "    // The box's dialog: PadForge's lines, with the box's\n    // InitializeComponent for what ChatCommandsDialog.xaml gives them. The\n    // controls are the WPF and wpfui shims of the types the XAML gives\n    // them, so the lines compile unchanged. DialogWindow (17) is\n    // PadForge's frame for its dialogs, which the page draws, so the\n    // dialog is the Window the frame is.\n    public partial class ChatCommandsDialog : Window\n    {\n        // The dialog's named controls, as ChatCommandsDialog.xaml names\n        // them, in its order.\n        internal Wpf.Ui.Controls.TextBox WordBox;\n        internal System.Windows.Controls.Button AddBtn;\n        internal System.Windows.Controls.TextBlock MessageText;\n        internal System.Windows.Controls.StackPanel WordsBlock;\n        internal System.Windows.Controls.ListBox WordListBox;\n\n        /// <summary>ChatCommandsDialog.xaml as WPF loads it, as far as these\n        /// lines read and set it: the dialog's title (9), and each named\n        /// control with the values the XAML gives it, in the XAML's order.\n        /// The line under the Word box starts collapsed (51-52). The page\n        /// draws the dialog and runs its buttons and the Word box's Enter\n        /// through its calls (ChatCommands.cs).</summary>\n        public void InitializeComponent()\n        {\n            Title = Strings.Instance.TwitchChat_DialogTitle;\n            WordBox = new Wpf.Ui.Controls.TextBox { Name = \"WordBox\" };\n            AddBtn = new System.Windows.Controls.Button { Name = \"AddBtn\", Content = Strings.Instance.TwitchChat_AddButton };\n            MessageText = new System.Windows.Controls.TextBlock { Name = \"MessageText\", Visibility = Visibility.Collapsed };\n            WordsBlock = new System.Windows.Controls.StackPanel { Name = \"WordsBlock\" };\n            WordListBox = new System.Windows.Controls.ListBox { Name = \"WordListBox\" };\n        }\n"
+      },
+      {
+        "first": 19,
+        "last": 125
+      }
+    ],
+    "check": {
+      "1": "using System.Collections.ObjectModel;",
+      "6": "using PadForge.Resources.Strings;",
+      "8": "namespace PadForge.Views",
+      "16": "/// </summary>",
+      "17": "public partial class ChatCommandsDialog : DialogWindow",
+      "18": "{",
+      "19": "/// <summary>A word in the list, shown as viewers type it.</summary>",
+      "28": "private readonly ObservableCollection<WordRow> _rows = new();",
+      "32": "InitializeComponent();",
+      "35": "Loaded += (_, _) => WordBox.Focus();",
+      "46": "private void AddButton_Click(object sender, RoutedEventArgs e)",
+      "67": "WordBox.Text = string.Empty;",
+      "68": "WordBox.Focus();",
+      "88": "private void RemoveButton_Click(object sender, RoutedEventArgs e)",
+      "97": "WordBox.Focus();",
+      "101": "private void RestoreButton_Click(object sender, RoutedEventArgs e)",
+      "108": "private void WordBox_KeyDown(object sender, KeyEventArgs e)",
+      "117": "private void RefreshList()",
+      "122": "WordsBlock.Visibility = _rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;",
+      "124": "}",
+      "125": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "ExtrasPage.ChatCommands.cs",
+    "source": "PadForge.App/Views/ExtrasPage.xaml.cs",
+    "parts": [
+      {
+        "first": 3,
+        "last": 4
+      },
+      {
+        "first": 10,
+        "last": 11
+      },
+      {
+        "text": "    /// <summary>The Extras page's Words Viewers Can Type, whose Manage\n    /// Chat Commands opens the chat commands dialog, by the page's own\n    /// lines. The box makes one page for the Dashboard view model\n    /// (PageRoot.ChatCommands.cs). ShowDialog waits until the dialog\n    /// closes, and the page shows the dialog instead\n    /// (ChatCommands.cs).</summary>\n    public partial class ExtrasPage : UserControl\n    {"
+      },
+      {
+        "first": 190,
+        "last": 194
+      },
+      {
+        "text": "            // 195: ShowDialog.\n            ShowChatCommandsDialog(dlg);"
+      },
+      {
+        "first": 196,
+        "last": 196
+      }
+    ],
+    "check": {
+      "3": "using System.Windows;",
+      "4": "using System.Windows.Controls;",
+      "10": "namespace PadForge.Views",
+      "11": "{",
+      "28": "public partial class ExtrasPage : UserControl",
+      "190": "/// <summary>Opens the chat command words (#555), as the Twitch Chat row",
+      "192": "private void ManageChatCommands_Click(object sender, RoutedEventArgs e)",
+      "194": "var dlg = new ChatCommandsDialog { Owner = Window.GetWindow(this) };",
+      "195": "dlg.ShowDialog();",
+      "196": "}"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
   }
 ]

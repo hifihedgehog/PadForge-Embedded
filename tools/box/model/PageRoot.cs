@@ -17,8 +17,6 @@
 // - TriggerEffectCatalog: the static catalog the Adaptive Trigger Effect
 //   step's effect picker lists (TriggerEffectCatalog.cs 113, PadPage.xaml
 //   15492).
-// - ChatCommands: the Twitch Chat row's words, which the page's Chat
-//   Commands dialog shows (PageRoot.ChatCommands.cs).
 // The page reaches the code-behind steps of PadForge's window and pages
 // through calls (Configure), each the handler's own statements. The sidebar's
 // and Add a Controller's calls are in PageRoot.Shell.cs, and the root raises
@@ -82,7 +80,8 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>The Devices page's Details card (PageRoot.DevicesDetails.cs).</summary>
     partial void ConfigureDevicesDetails(GraphWriter gw);
 
-    /// <summary>The Chat Commands dialog's calls (PageRoot.ChatCommands.cs).</summary>
+    /// <summary>The Extras page's Manage Chat Commands and the dialog it
+    /// opens (PageRoot.ChatCommands.cs).</summary>
     partial void ConfigureChatCommands(GraphWriter gw);
 
     /// <summary>What a pad needs once the sidebar lists it: the device facts
