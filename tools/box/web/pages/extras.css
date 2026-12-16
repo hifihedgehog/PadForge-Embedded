@@ -702,8 +702,12 @@
    it. A row's note at the control column, 312 in, 4 into the row over it
    and 10 over the next (810-814). The per-axis note 10 under the port's
    row and 2 over the axes (988). */
-#page-extras .ex-ht-card {
+#page-extras .ex-extra-card {
     margin: 16px 0 0;
+}
+/* A card's title with no Reset All beside it, 4 over its rows (1107). */
+#page-extras .ex-card-title-alone {
+    margin-bottom: 4px;
 }
 #page-extras .ex-ht-note {
     margin: -4px 12px 10px 312px;

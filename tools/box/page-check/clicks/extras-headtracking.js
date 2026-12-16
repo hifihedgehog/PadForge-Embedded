@@ -63,7 +63,7 @@
     function inputOf(words, root) { return q('input[aria-label="' + words + '"]', root || page()); }
     function resetOf(words) { return q('button[data-setting-label="' + words + '"]', page()); }
     function cardOf(title) {
-        return qa(".ex-ht-card", page()).filter(function (c) { return q(".ex-card-title", c).textContent === title; })[0];
+        return qa(".ex-extra-card", page()).filter(function (c) { return q(".ex-card-title", c).textContent === title; })[0];
     }
     function statusText() { return q(".ex-status-card .ex-status-text", page()); }
     function flameIs(heat) {

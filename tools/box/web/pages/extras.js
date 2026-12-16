@@ -29,16 +29,22 @@
         Extras_Group_Send: "Send It Elsewhere",                      // 442
         Extras_Tile_WebController: "Use a phone or tablet as a controller.", // 445
         Extras_Tile_HeadTracking: "Look around with a head tracker or VR headset.", // 446
+        Extras_Tile_GameTelemetry: "Map speed, pedals and gears from driving games.", // 447
         Extras_Tile_RemoteLink: "Drive the virtual controllers on another PC.", // 449
         Extras_Tile_MotionServer: "Send controller motion to emulators.", // 450
         Extras_More_WebController: "Port, plain HTTP, access code",  // 460
         Extras_More_RemoteLink: "Auto-Reconnect, port, pairing identity, connect by address", // 461
+        Extras_More_GameTelemetry: "Ports, Full Speed, Custom Formats", // 463
         Extras_PageLine_HeadTracking: "Look around with a head tracker or VR headset while both thumbs stay on the " +
             "buttons.",                                              // 465
+        Extras_PageLine_GameTelemetry: "Map the speed, pedals and gears a driving game sends, like any input.", // 466
         Extras_PageLine_MotionServer: "Send controller motion to emulators that read a DSU motion source.", // 467
+        Extras_StatusHint_GameTelemetry: "Turn on telemetry output in the game and point it at this PC and port.", // 469
         Extras_StatusHint_MotionServer: "In an emulator on this PC, add a motion source at 127.0.0.1 and this port.", // 470
         Extras_Note_HeadTracking: "The head pose is the Head Tracker row on [Devices]. Map head yaw to a stick axis " +
             "in a controller\u2019s Mappings section.",                // 472
+        Extras_Note_GameTelemetry: "The values are the Game Telemetry row on [Devices]. Map them in a " +
+            "controller\u2019s Mappings section or use them to trigger macros.", // 473
         Extras_HeadTracking_Sources: "Sources",                      // 475
         Extras_HeadTracking_UdpHint: "OpenTrack and anything that sends its UDP format.", // 476
         Extras_HeadTracking_Range: "Range",                          // 477
@@ -132,6 +138,25 @@
         Dashboard_HeadTrackingAxisX: "Lean Left and Right",          // 4744
         Dashboard_HeadTrackingAxisY: "Rise and Crouch",              // 4745
         Dashboard_HeadTrackingAxisZ: "Lean Forward and Back",        // 4746
+        Dashboard_GameTelemetry: "Game Telemetry",                   // 6215
+        Dashboard_GameTelemetryDescription: "Puts the telemetry driving games send, and Assetto Corsa\u2019s shared " +
+            "memory, on the Game Telemetry row of the Devices page. Map its speed, pedals and gears like any input, " +
+            "trigger macros with them, or test them in a Custom Expression. While it listens, a wheel\u2019s RPM shift " +
+            "LEDs read the game from here too.",                     // 6216
+        Dashboard_EnableGameTelemetry: "Listen for Game Telemetry",  // 6217
+        Dashboard_GameTelemetryGame: "Game",                         // 6218
+        Dashboard_GameTelemetryGame_Tooltip: "Auto-Detect tells the game from its packets. Picking Project CARS 2 " +
+            "and Automobilista 2, or the truck simulators, also sets the port those games always send to.", // 6219
+        Dashboard_GameTelemetryPort: "Game Telemetry Port",          // 6220
+        Dashboard_GameTelemetryForwardPort: "Forward to Port",       // 6221
+        Dashboard_GameTelemetryForwardPort_Tooltip: "Copies every packet to this port on this PC, so another program " +
+            "such as SimHub keeps receiving it. 0 forwards nothing.", // 6222
+        Dashboard_GameTelemetryFullSpeed: "Full Speed (km/h)",       // 6223
+        Dashboard_GameTelemetryFullSpeed_Tooltip: "The speed that moves the Speed axis all the way.", // 6224
+        Dashboard_GameTelemetryFooter: "Turn on telemetry output in each game and point it at this PC and port. F1, " +
+            "the Codemasters games and EA SPORTS WRC use 20777 unless changed, Project CARS 2 and Automobilista 2 " +
+            "always use 5606, and MrHokss\u2019s plugin for the truck simulators uses 49001. Assetto Corsa and ACC need " +
+            "no port.",                                              // 6227
         Dashboard_RemoteLinkMyCode: "This PC\u2019s Code",                  // 5517
         Dashboard_RemoteLinkMyCode_Hint: "Swap codes with the other person: paste theirs into Connect by " +
             "Address, under More, while they paste yours, then you both click Pair / Connect. That opens a direct " +
@@ -167,6 +192,13 @@
             line: W.Extras_Tile_HeadTracking, switchLabel: W.Dashboard_HeadTracking,
             on: "HeadTrackingAnyEnabled", status: "HeadTrackingStatus", page: headTrackingPage,
             resetCommand: "ResetHeadTrackingSourcesCommand"
+        },
+        // Gauge24 stands in for MDL2's EC4A, SpeedHigh, as for the telemetry
+        // device kind (controls/controls.js, EC4A).
+        {
+            key: "GameTelemetry", group: "Play", symbol: "Gauge24", title: W.Dashboard_GameTelemetry,
+            line: W.Extras_Tile_GameTelemetry, switchLabel: W.Dashboard_EnableGameTelemetry,
+            on: "EnableGameTelemetry", status: "GameTelemetryStatus", page: gameTelemetryPage
         },
         // Router24 stands in for MDL2's E969, a device sending.
         {
@@ -828,23 +860,16 @@
 
         // The note (1042-1044): Devices in its brackets is a link to the
         // Devices page (DevicesLink_Click, ExtrasPage.xaml.cs 174-175).
-        var foot = S.h("div", "ex-small ex-note");
-        var text = W.Extras_Note_HeadTracking, a = text.indexOf("["), b = text.indexOf("]", a + 1);
-        foot.appendChild(document.createTextNode(text.slice(0, a)));
-        var link = S.h("button", "ex-link ex-inline-link", text.slice(a + 1, b));
-        link.type = "button";
-        link.addEventListener("click", function () { S.go("#/devices"); });
-        foot.appendChild(link);
-        foot.appendChild(document.createTextNode(text.slice(b + 1)));
-        page.appendChild(foot);
+        page.appendChild(linkNote(W.Extras_Note_HeadTracking, "#/devices"));
         return page;
     }
 
-    // An ExtraCard (865-911 and 913-950): the title, with its tooltip where
-    // PadForge gives one, and Reset All at its end with Reset and the title
-    // as its tooltip (Pad_ResetSection_Format), 4 over the rows.
+    // An ExtraCard with a head (865-911 and 913-950): the title, with its
+    // tooltip where PadForge gives one, and Reset All at its end with Reset
+    // and the title as its tooltip (Pad_ResetSection_Format), 4 over the
+    // rows.
     function headCard(m, title, tip, command) {
-        var card = S.h("div", "card-border ex-ht-card");
+        var card = S.h("div", "card-border ex-extra-card");
         var head = S.h("div", "ex-card-head");
         var words = S.h("h2", "ex-card-title", title);
         if (tip) words.title = tip;
@@ -867,6 +892,150 @@
         box.classList.add("ex-w72");
         r.add(box, commandReset(m, command, label));
         return r;
+    }
+
+    // -- Game Telemetry's page (1047-1172) --
+    // Games PadForge Does Not Know (1159-1166) waits for
+    // CustomTelemetryFormatsDialog, which its button opens, to come to the
+    // page.
+
+    function gameTelemetryPage(m, x) {
+        var vm = m.vm, kit = m.kit;
+        var page = S.h("section", "ex-extra-page");
+        page.setAttribute("data-key", x.key);
+        page.appendChild(crumb(m, W.Dashboard_GameTelemetry));
+        page.appendChild(pageHead(m, x, W.Extras_PageLine_GameTelemetry, W.Dashboard_GameTelemetryDescription));
+
+        // The row's status line (1084-1103): the flame, which burns while a
+        // game's data arrives, and what to do in the game while the picked
+        // game sends to a port (GameTelemetryReadsUdp).
+        page.appendChild(statusCard(m, "EnableGameTelemetry", "IsGameTelemetryReceiving", "GameTelemetryStatus",
+            { hint: W.Extras_StatusHint_GameTelemetry, hintWhile: "GameTelemetryReadsUdp" }));
+
+        // The game picker (1104-1119), which rests while the switch is off:
+        // GameTelemetryOptions by Display, the pick bound as SelectedItem.
+        var card = S.h("div", "card-border ex-extra-card");
+        card.appendChild(S.h("h2", "ex-card-title ex-card-title-alone", W.Dashboard_GameTelemetryGame));
+        var gameRow = row(m, W.Dashboard_GameTelemetryGame, W.Dashboard_GameTelemetryGame_Tooltip);
+        var pick = window.BoxMacroActions.picker(m.src, vm, "SelectedGameTelemetryOption", {
+            items: function () { return vm.GameTelemetryOptions; }, display: "Display", item: true,
+            minWidth: 320, minHeight: 34, label: W.Dashboard_GameTelemetryGame, watch: [vm, "GameTelemetryOptions"]
+        });
+        pick.setAttribute("data-tip", W.Dashboard_GameTelemetryGame_Tooltip);
+        var gameReset = commandReset(m, "ResetGameTelemetryGameCommand", W.Dashboard_GameTelemetryGame);
+        gameRow.add(pick, gameReset);
+        card.appendChild(gameRow);
+        page.appendChild(card);
+
+        // More (1120-1169): the two ports, which rest while Assetto Corsa is
+        // picked, and Full Speed, all three resting while the switch is off.
+        var folds = S.h("div", "fold-list ex-folds");
+        var more = kit.moreRow("Extras.GameTelemetry.More", W.Common_More, W.Extras_More_GameTelemetry);
+        more.classList.add("more-card-row", "ex-more");
+        var portRow = row(m, W.Dashboard_GameTelemetryPort, W.Dashboard_GameTelemetryFooter);
+        var port = numberBox(m, "GameTelemetryPort", W.Dashboard_GameTelemetryPort,
+            { min: 1024, max: 65535, delay: 1000, tip: W.Dashboard_GameTelemetryFooter });
+        port.classList.add("ex-narrow");
+        var portReset = commandReset(m, "ResetGameTelemetryPortCommand", W.Dashboard_GameTelemetryPort);
+        portRow.add(port, portReset);
+        more.body.appendChild(portRow);
+        var forwardRow = row(m, W.Dashboard_GameTelemetryForwardPort, W.Dashboard_GameTelemetryForwardPort_Tooltip);
+        var forward = numberBox(m, "GameTelemetryForwardPort", W.Dashboard_GameTelemetryForwardPort,
+            { min: 0, max: 65535, delay: 1000, tip: W.Dashboard_GameTelemetryForwardPort_Tooltip });
+        forward.classList.add("ex-narrow");
+        var forwardReset = commandReset(m, "ResetGameTelemetryForwardPortCommand", W.Dashboard_GameTelemetryForwardPort);
+        forwardRow.add(forward, forwardReset);
+        more.body.appendChild(forwardRow);
+        var speedRow = row(m, W.Dashboard_GameTelemetryFullSpeed, W.Dashboard_GameTelemetryFullSpeed_Tooltip);
+        var speed = numberBox(m, "GameTelemetryFullSpeed", W.Dashboard_GameTelemetryFullSpeed,
+            { min: 10, max: 1000, tip: W.Dashboard_GameTelemetryFullSpeed_Tooltip });
+        speed.classList.add("ex-narrow");
+        var speedReset = commandReset(m, "ResetGameTelemetryFullSpeedCommand", W.Dashboard_GameTelemetryFullSpeed);
+        speedRow.add(speed, speedReset);
+        more.body.appendChild(speedRow);
+        function rests() {
+            var on = vm.EnableGameTelemetry === true, udp = on && vm.GameTelemetryReadsUdp === true;
+            pick.disabled = !on;
+            if (UI && UI.refresh) UI.refresh(pick);
+            gameReset.setEnabled(on);
+            restLabel(gameRow, on);
+            [[portRow, port, portReset], [forwardRow, forward, forwardReset]].forEach(function (r) {
+                r[1].setEnabled(udp);
+                r[2].setEnabled(udp);
+                restLabel(r[0], udp);
+            });
+            speed.setEnabled(on);
+            speedReset.setEnabled(on);
+            restLabel(speedRow, on);
+        }
+        m.src.watch(vm, ["EnableGameTelemetry", "GameTelemetryReadsUdp"], rests);
+        rests();
+        folds.appendChild(more);
+        page.appendChild(folds);
+
+        // The note (1170-1171), its Devices a link to the Devices page.
+        page.appendChild(linkNote(W.Extras_Note_GameTelemetry, "#/devices"));
+        return page;
+    }
+
+    // A row's label in the disabled color while its row rests (ExtraLabel,
+    // 129-139).
+    function restLabel(r, on) {
+        var label = r.querySelector(".ex-label");
+        if (label) label.classList.toggle("disabled", !on);
+    }
+
+    // An ExtraStatusCard (106-109): the flame, lit while the extra works,
+    // and the status. o.hint puts a gray line under the status, with
+    // o.hintTip as its tooltip, shown while o.hintWhile holds where given,
+    // and stands the flame 1 down at their top (1655-1671 and 1084-1103).
+    // With none, the flame and the status are centered (1394-1405).
+    function statusCard(m, onProp, liveProp, statusProp, o) {
+        var vm = m.vm;
+        o = o || {};
+        var card = S.h("div", "card-border ex-status-card" + (o.hint ? " ex-status-top" : ""));
+        card.appendChild(statusFlame(m, onProp, liveProp));
+        var words = S.h(o.hint ? "div" : "span", "ex-status-text");
+        words.setAttribute("aria-live", "polite");
+        function statusShown() { words.textContent = str(vm[statusProp]); }
+        m.src.watch(vm, statusProp, statusShown);
+        statusShown();
+        if (!o.hint) {
+            card.appendChild(words);
+            return card;
+        }
+        var stack = S.h("div", "ex-status-stack");
+        stack.appendChild(words);
+        var hint = S.h("div", "ex-small ex-status-hint", o.hint);
+        if (o.hintTip) hint.title = o.hintTip;
+        stack.appendChild(hint);
+        card.appendChild(stack);
+        if (o.hintWhile) {
+            var hintShown = function () { hint.hidden = vm[o.hintWhile] !== true; };
+            m.src.watch(vm, o.hintWhile, hintShown);
+            hintShown();
+        }
+        return card;
+    }
+
+    // An ExtraNote whose words in brackets are a link (1044 and 1171,
+    // BracketPartConverter): the words before, the link, the words after.
+    // The link goes to route, as DevicesLink_Click opens Devices
+    // (ExtrasPage.xaml.cs 174-175).
+    function linkNote(text, route) {
+        var foot = S.h("div", "ex-small ex-note");
+        var a = text.indexOf("["), b = a < 0 ? -1 : text.indexOf("]", a + 1);
+        if (a < 0 || b < 0) {
+            foot.textContent = text;
+            return foot;
+        }
+        foot.appendChild(document.createTextNode(text.slice(0, a)));
+        var link = S.h("button", "ex-link ex-inline-link", text.slice(a + 1, b));
+        link.type = "button";
+        link.addEventListener("click", function () { S.go(route); });
+        foot.appendChild(link);
+        foot.appendChild(document.createTextNode(text.slice(b + 1)));
+        return foot;
     }
 
     // -- Remote Link's page (1357-1622) --
