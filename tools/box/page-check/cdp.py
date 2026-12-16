@@ -20,7 +20,7 @@ A script can also move and press the mouse as a mouse does, through the
 page's cdpMouse binding (mouse below), carry a drag the page starts to a
 drop, through the cdpDrag binding (dragcall below), and have the page
 act as the focused window, through the cdpFocus binding (focuscall
-below), and stand as a window of another size, through the cdpView binding
+below), and take another window size, through the cdpView binding
 (viewcall below).
 
 An eval that returns a promise is waited for, 30 s at most unless
@@ -236,8 +236,8 @@ def main():
                 return
             send("Emulation.setFocusEmulationEnabled", {"enabled": bool(ev.get("enabled", True))})
 
-        # The page calls cdpView with {"width": W, "height": H} to stand as
-        # a window of that size, as a person's smaller window does, and with
+        # The page calls cdpView with {"width": W, "height": H} to take
+        # that window size, as a person's smaller window does, and with
         # {} to go back to the 1600 by 1000 every run starts at
         # (Emulation.setDeviceMetricsOverride). The reply is not waited for,
         # as for the mouse: the page waits for its own resize.

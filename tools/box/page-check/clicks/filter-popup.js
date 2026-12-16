@@ -247,7 +247,11 @@
             + "view's right edge, its right is on that edge, as WPF moves a popup back onto the screen (Popup.cs 2152-2154) "
             + "(this run: " + side(s) + "). It casts no shadow and opens with no animation, as its Popup sets no PopupAnimation "
             + "(None unless set, Popup.cs 760) and draws no shadow (Popup.cs 821-849). The device's box writes its entry's IsShown, unchecked and checked again "
-            + "(PadViewModel.cs 1824-1828 and 1808-1814), each read on a fresh connection");
+            + "(PadViewModel.cs 1824-1828 and 1808-1814), each read on a fresh connection. Escape inside it closes it and gives the "
+            + "button the focus (DeviceFilterPopup_KeyDown, PadPage.xaml.cs 2392-2400), and Escape on the button leaves it open, as neither "
+            + "the Popup nor its ToggleButton handles Escape. A press outside closes it and goes no further, and a press on the button "
+            + "closes it without opening it again, as StaysOpen False (3155) holds the mouse (Popup.cs 1102-1123). Grown by 40 and back "
+            + "while open over the button, it kept its bottom on the button's top (Popup.cs 1855-1877 and 1920-1927)");
         out.ok = true;
     } catch (e) {
         out.ok = false;

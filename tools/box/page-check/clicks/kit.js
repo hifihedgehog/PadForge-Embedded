@@ -386,8 +386,8 @@
         else await sleep(100);
     }
 
-    // Stands the page as a window w by h, as a person's smaller window
-    // does, or with no sizes as the 1600 by 1000 every run starts at
+    // Sizes the page's window to w by h, as a person's smaller window
+    // does, or with no sizes back to the 1600 by 1000 every run starts at
     // (cdp.py viewcall), and waits for the view to take that size.
     async function viewSize(w, h) {
         if (typeof global.cdpView !== "function") throw new Error("cdp.py's view binding is not on the page");
