@@ -30,6 +30,7 @@
         Extras_Tile_WebController: "Use a phone or tablet as a controller.", // 445
         Extras_Tile_HeadTracking: "Look around with a head tracker or VR headset.", // 446
         Extras_Tile_GameTelemetry: "Map speed, pedals and gears from driving games.", // 447
+        Extras_Tile_TwitchChat: "Let viewers press buttons by typing in chat.", // 448
         Extras_Tile_RemoteLink: "Drive the virtual controllers on another PC.", // 449
         Extras_Tile_MotionServer: "Send controller motion to emulators.", // 450
         Extras_More_WebController: "Port, plain HTTP, access code",  // 460
@@ -58,6 +59,9 @@
         Extras_WebController_NoPhones: "No phones connected.",       // 507
         Extras_WebController_PhonesHint: "A phone that connects shows here and on the Devices page, where you " +
             "assign it to a controller.",                            // 508
+        Extras_TwitchChat_ChannelPlaceholder: "Your channel",        // 509
+        Extras_TwitchChat_LiveTitle: "While You Are Live",           // 512
+        Extras_TwitchChat_DisplayTitle: "Picture for Your Broadcast", // 513
         Extras_RemoteLink_NoPaired: "No paired PCs.",                // 514
         Extras_RemoteLink_PairAnother: "Pair Another PC",            // 515
         Extras_RemoteLink_NoNearby: "No unpaired PCs nearby.",       // 516
@@ -157,6 +161,33 @@
             "the Codemasters games and EA SPORTS WRC use 20777 unless changed, Project CARS 2 and Automobilista 2 " +
             "always use 5606, and MrHokss\u2019s plugin for the truck simulators uses 49001. Assetto Corsa and ACC need " +
             "no port.",                                              // 6227
+        Dashboard_TwitchChat: "Twitch Chat",                         // 6229
+        Dashboard_TwitchChatDescription: "Let the people watching your stream play by typing in its chat. PadForge " +
+            "reads the chat without signing in and never posts in it.", // 6230
+        Dashboard_EnableTwitchChat: "Read Twitch Chat",              // 6231
+        Dashboard_TwitchChatChannel: "Channel",                      // 6232
+        Dashboard_TwitchChatChannel_Tooltip: "Your channel\u2019s name or its twitch.tv address.", // 6233
+        Dashboard_TwitchChatClaimApproval: "Who Approves !claim",    // 6234
+        Dashboard_TwitchChatClaimApproval_Tooltip: "Who can give a viewer the sole control they ask for with " +
+            "!claim, by typing !accept @name. Two viewers can be one person with spare accounts.", // 6235
+        TwitchChat_Approval_Streamer: "Only You",                    // 6236
+        TwitchChat_Approval_Moderators: "You and Your Moderators",   // 6237
+        TwitchChat_Approval_Viewers: "You, Your Moderators or Two Other Viewers", // 6238
+        TwitchChat_Pause: "Pause",                                   // 6239
+        TwitchChat_Resume: "Resume",                                 // 6240
+        TwitchChat_Pause_Tooltip: "Stops the command playing, clears the line and ignores chat commands until you " +
+            "resume.",                                               // 6241
+        TwitchChat_Skip: "Skip",                                     // 6242
+        TwitchChat_Skip_Tooltip: "Stops the command playing. The next one in line starts.", // 6243
+        TwitchChat_ClearLine: "Clear Line",                          // 6244
+        TwitchChat_ClearLine_Tooltip: "Drops the commands waiting in line. The one playing finishes.", // 6245
+        TwitchChat_EndClaim: "End Claim",                            // 6246
+        TwitchChat_EndClaim_Tooltip: "Ends the sole control a viewer took with !claim.", // 6247
+        Dashboard_TwitchChatDisplay: "Add this address to OBS as a browser source.", // 6254
+        Dashboard_TwitchChatDisplayOff: "The picture needs the Web Controller and its plain HTTP address. Turn on " +
+            "Also Serve Plain HTTP on the Web Controller page, under More. This PC Only is enough for OBS on this PC.", // 6255
+        Dashboard_TwitchChatFooter: "Viewers take turns with !claim and skip a command with !skip. The newest 20 " +
+            "commands wait in line, and a command plays for at most 10 seconds.", // 6256
         Dashboard_RemoteLinkMyCode: "This PC\u2019s Code",                  // 5517
         Dashboard_RemoteLinkMyCode_Hint: "Swap codes with the other person: paste theirs into Connect by " +
             "Address, under More, while they paste yours, then you both click Pair / Connect. That opens a direct " +
@@ -199,6 +230,13 @@
             key: "GameTelemetry", group: "Play", symbol: "Gauge24", title: W.Dashboard_GameTelemetry,
             line: W.Extras_Tile_GameTelemetry, switchLabel: W.Dashboard_EnableGameTelemetry,
             on: "EnableGameTelemetry", status: "GameTelemetryStatus", page: gameTelemetryPage
+        },
+        // ChatMultiple24 stands in for MDL2's E8F2, ChatBubbles, as for the
+        // Twitch chat device kind (controls/controls.js, E8F2).
+        {
+            key: "TwitchChat", group: "Play", symbol: "ChatMultiple24", title: W.Dashboard_TwitchChat,
+            line: W.Extras_Tile_TwitchChat, switchLabel: W.Dashboard_EnableTwitchChat,
+            on: "EnableTwitchChat", status: "TwitchChatStatus", page: twitchChatPage
         },
         // Router24 stands in for MDL2's E969, a device sending.
         {
@@ -421,17 +459,17 @@
 
     // StatusFlame (ExtraMarks.cs 47-80, ControllerIcons.xaml 1273-1305): an
     // outline while the extra is off, gold while it is on and waits, ember
-    // while it works.
-    function statusFlame(m, onProp, liveProp) {
+    // while it works, which pausedProp, where given, holds back (1229-1240).
+    function statusFlame(m, onProp, liveProp, pausedProp) {
         var box = S.h("span", "ex-flame");
         box.setAttribute("aria-hidden", "true");
         function update() {
-            var on = m.vm[onProp] === true, live = on && m.vm[liveProp] === true;
+            var on = m.vm[onProp] === true, live = on && m.vm[liveProp] === true && !(pausedProp && m.vm[pausedProp] === true);
             box.textContent = "";
             box.appendChild(Icons.flame(12, live ? "lit" : on ? "cooling" : "cold", 1.2));
             box.classList.toggle("wait", on && !live);
         }
-        m.src.watch(m.vm, [onProp, liveProp], update);
+        m.src.watch(m.vm, pausedProp ? [onProp, liveProp, pausedProp] : [onProp, liveProp], update);
         update();
         return box;
     }
@@ -985,16 +1023,17 @@
         if (label) label.classList.toggle("disabled", !on);
     }
 
-    // An ExtraStatusCard (106-109): the flame, lit while the extra works,
-    // and the status. o.hint puts a gray line under the status, with
-    // o.hintTip as its tooltip, shown while o.hintWhile holds where given,
-    // and stands the flame 1 down at their top (1655-1671 and 1084-1103).
-    // With none, the flame and the status are centered (1394-1405).
+    // An ExtraStatusCard (106-109): the flame, lit while the extra works
+    // and o.paused does not hold (1229-1240), and the status. o.hint puts a
+    // gray line under the status, with o.hintTip as its tooltip, shown while
+    // o.hintWhile holds where given, and stands the flame 1 down at their top
+    // (1655-1671 and 1084-1103). With none, the flame and the status are
+    // centered (1394-1405).
     function statusCard(m, onProp, liveProp, statusProp, o) {
         var vm = m.vm;
         o = o || {};
         var card = S.h("div", "card-border ex-status-card" + (o.hint ? " ex-status-top" : ""));
-        card.appendChild(statusFlame(m, onProp, liveProp));
+        card.appendChild(statusFlame(m, onProp, liveProp, o.paused));
         var words = S.h(o.hint ? "div" : "span", "ex-status-text");
         words.setAttribute("aria-live", "polite");
         function statusShown() { words.textContent = str(vm[statusProp]); }
@@ -1036,6 +1075,148 @@
         foot.appendChild(link);
         foot.appendChild(document.createTextNode(text.slice(b + 1)));
         return foot;
+    }
+
+    // -- Twitch Chat's page (1178-1355) --
+    // Its board draws the labels 200 wide (1188-1193). Words Viewers Can
+    // Type (1274-1283) waits for the chat commands dialog its button opens
+    // (ManageChatCommands_Click, ExtrasPage.xaml.cs 192-196) to come to the
+    // page.
+
+    function twitchChatPage(m, x) {
+        var vm = m.vm, kit = m.kit;
+        var page = S.h("section", "ex-extra-page");
+        page.setAttribute("data-key", x.key);
+        page.appendChild(crumb(m, W.Dashboard_TwitchChat));
+        page.appendChild(pageHead(m, x, W.Dashboard_TwitchChatDescription));
+
+        // The row's status line (1221-1244): the flame burns while the chat
+        // is read, and waits while it is paused or has no channel.
+        page.appendChild(statusCard(m, "EnableTwitchChat", "IsTwitchChatRunning", "TwitchChatStatus", { paused: "TwitchChatPaused" }));
+
+        // The channel and who approves a claim (1245-1285), which rest
+        // while the switch is off.
+        var channelCard = S.h("div", "card-border ex-extra-card");
+        channelCard.appendChild(S.h("h2", "ex-card-title ex-card-title-alone", W.Dashboard_TwitchChatChannel));
+        var channelRow = row(m, W.Dashboard_TwitchChatChannel, W.Dashboard_TwitchChatChannel_Tooltip);
+        var channel = textField(m, "TwitchChatChannel", W.Dashboard_TwitchChatChannel,
+            { placeholder: W.Extras_TwitchChat_ChannelPlaceholder, tip: W.Dashboard_TwitchChatChannel_Tooltip, delay: 1000 });
+        channel.classList.add("ex-tw-channel");
+        channelRow.add(channel);
+        channelCard.appendChild(channelRow);
+        var approvalRow = row(m, W.Dashboard_TwitchChatClaimApproval, W.Dashboard_TwitchChatClaimApproval_Tooltip);
+        var approval = kit.comboBox(m.src, vm, "TwitchChatClaimApprovalIndex",
+            [{ text: W.TwitchChat_Approval_Streamer, value: 0 }, { text: W.TwitchChat_Approval_Moderators, value: 1 },
+             { text: W.TwitchChat_Approval_Viewers, value: 2 }],
+            { minWidth: 300, label: W.Dashboard_TwitchChatClaimApproval, byIndex: true });
+        approval.setAttribute("data-tip", W.Dashboard_TwitchChatClaimApproval_Tooltip);
+        var approvalReset = reset(m, "TwitchChatClaimApprovalIndex", W.Dashboard_TwitchChatClaimApproval);
+        approvalRow.add(approval, approvalReset);
+        channelCard.appendChild(approvalRow);
+        page.appendChild(channelCard);
+        function channelRests() {
+            var on = vm.EnableTwitchChat === true;
+            channel.disabled = !on;
+            restLabel(channelRow, on);
+            approval.disabled = !on;
+            if (UI && UI.refresh) UI.refresh(approval);
+            approvalReset.setEnabled(on);
+            restLabel(approvalRow, on);
+        }
+        m.src.watch(vm, "EnableTwitchChat", channelRests);
+        channelRests();
+
+        // While You Are Live (1286-1316): Pause, which reads Resume while
+        // the chat is paused, Skip, Clear Line and End Claim, live while the
+        // row is open (IsTwitchChatOpen), 12 apart on lines 44 tall at the
+        // least and 8 apart, and the footer.
+        var live = S.h("div", "card-border ex-extra-card");
+        live.appendChild(S.h("h2", "ex-card-title ex-card-title-alone", W.Extras_TwitchChat_LiveTitle));
+        var line = S.h("div", "ex-tw-live");
+        function liveButton(words, tip, command) {
+            var b = S.h("button", "ui-button ex-button", words);
+            b.type = "button";
+            b.title = tip;
+            kit.commandButton(m.src, b, vm, command);
+            line.appendChild(b);
+            return b;
+        }
+        var pause = liveButton(W.TwitchChat_Pause, W.TwitchChat_Pause_Tooltip, "TwitchChatPauseCommand");
+        pause.classList.add("ex-tw-pause");
+        var buttons = [pause,
+            liveButton(W.TwitchChat_Skip, W.TwitchChat_Skip_Tooltip, "TwitchChatSkipCommand"),
+            liveButton(W.TwitchChat_ClearLine, W.TwitchChat_ClearLine_Tooltip, "TwitchChatClearCommand"),
+            liveButton(W.TwitchChat_EndClaim, W.TwitchChat_EndClaim_Tooltip, "TwitchChatEndClaimCommand")];
+        live.appendChild(line);
+        live.appendChild(S.h("div", "ex-small ex-tw-footer", W.Dashboard_TwitchChatFooter));
+        page.appendChild(live);
+        function liveShown() {
+            pause.textContent = vm.TwitchChatPaused === true ? W.TwitchChat_Resume : W.TwitchChat_Pause;
+            var open = vm.IsTwitchChatOpen === true;
+            buttons.forEach(function (b) { b.setEnabled(open); });
+        }
+        m.src.watch(vm, ["TwitchChatPaused", "IsTwitchChatOpen"], liveShown);
+        liveShown();
+
+        // Picture for Your Broadcast (1317-1354): the address of the
+        // controller picture on the plain address with Copy Address, or why
+        // there is none.
+        var display = S.h("div", "card-border ex-extra-card");
+        display.appendChild(S.h("h2", "ex-card-title ex-card-title-alone", W.Extras_TwitchChat_DisplayTitle));
+        var shown = S.h("div", "ex-tw-display");
+        shown.appendChild(S.h("div", "ex-tw-display-words", W.Dashboard_TwitchChatDisplay));
+        var addressLine = S.h("div", "ex-tw-address-line");
+        var address = S.h("span", "ex-address");
+        address.setAttribute("aria-label", W.Dashboard_TwitchChatDisplay);
+        addressLine.appendChild(address);
+        var copy = S.h("button", "ui-button ex-copy", W.Extras_CopyAddress);
+        copy.type = "button";
+        kit.commandButton(m.src, copy, vm, "CopyTwitchChatDisplayUrlCommand");
+        addressLine.appendChild(copy);
+        shown.appendChild(addressLine);
+        display.appendChild(shown);
+        var off = S.h("div", "ex-small ex-tw-display-off", W.Dashboard_TwitchChatDisplayOff);
+        display.appendChild(off);
+        page.appendChild(display);
+        function displayShown() {
+            var url = str(vm.TwitchChatDisplayUrl);
+            address.textContent = url;
+            shown.hidden = url === "";
+            off.hidden = vm.TwitchChatDisplayUrl != null;
+        }
+        m.src.watch(vm, "TwitchChatDisplayUrl", displayShown);
+        displayShown();
+        return page;
+    }
+
+    // A TextBox as the boards draw one (ExtraField, 172-180), whose text
+    // goes to the box o.delay after the last key (Delay=1000, 1256), with
+    // its placeholder and tooltip. o: { placeholder, tip, delay }.
+    function textField(m, prop, label, o) {
+        var input = m.kit.keyboardRing(m.src, S.h("input", "text-box ex-field"));
+        input.type = "text";
+        input.spellcheck = false;
+        input.autocomplete = "off";
+        input.setAttribute("aria-label", label);
+        if (o.placeholder) input.placeholder = o.placeholder;
+        if (o.tip) input.title = o.tip;
+        var sent = [], timer = 0;
+        function write() {
+            window.clearTimeout(timer);
+            timer = 0;
+            if (input.value !== str(m.vm[prop])) {
+                sent.push(input.value);
+                m.src.set(m.vm, prop, input.value);
+            }
+        }
+        input.addEventListener("input", function () {
+            window.clearTimeout(timer);
+            timer = window.setTimeout(write, o.delay || 0);
+        });
+        function shown() { if (document.activeElement !== input) input.value = str(m.vm[prop]); }
+        m.src.watch(m.vm, prop, function (now) { if (!ours(sent, now)) shown(); });
+        shown();
+        return input;
     }
 
     // -- Remote Link's page (1357-1622) --

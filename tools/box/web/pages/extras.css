@@ -457,6 +457,9 @@
 #page-extras .ex-extra-page[data-key="HeadTracking"] .ex-label {
     width: 300px;
 }
+#page-extras .ex-extra-page[data-key="TwitchChat"] .ex-label {
+    width: 200px;
+}
 #page-extras .ex-label.disabled {
     color: var(--TextFillColorDisabledBrush);
 }
@@ -714,4 +717,49 @@
 }
 #page-extras .ex-ht-axis-note {
     margin: 10px 0 2px;
+}
+
+/* Twitch Chat (1178-1355). The channel's ExtraField 220 wide (1255).
+   ExtraButton (205-209): 36 tall at the least, 14 inside at its sides,
+   Pause 90 wide at the least (1291). The streamer's buttons on a
+   FlexLinePanel, 12 apart, on lines 44 tall at the least and 8 apart
+   (1290), the footer 2 under them and 4 over the card's foot (1314). The
+   picture's words 6 under the title and 8 over the address (1324), the
+   address and Copy Address on lines as the buttons' (1326-1336), and why
+   there is no picture 6 under the title and 4 over the foot (1340-1352). */
+#page-extras .ex-tw-channel {
+    width: 220px;
+}
+#page-extras .ex-button {
+    min-height: 36px;
+    padding: 0 14px;
+}
+#page-extras .ex-tw-pause {
+    min-width: 90px;
+}
+#page-extras .ex-tw-live,
+#page-extras .ex-tw-address-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+}
+#page-extras .ex-tw-live > *,
+#page-extras .ex-tw-address-line > * {
+    margin: 4px 0;
+}
+#page-extras .ex-tw-address-line > .ex-copy {
+    margin: 6px 0;
+}
+#page-extras .ex-tw-footer {
+    margin: 2px 0 4px;
+}
+#page-extras .ex-tw-display-words {
+    margin: 6px 0 8px;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 14px;
+    overflow-wrap: break-word;
+}
+#page-extras .ex-tw-display-off {
+    margin: 6px 0 4px;
 }
