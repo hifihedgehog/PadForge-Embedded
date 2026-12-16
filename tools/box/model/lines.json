@@ -1205,6 +1205,10 @@
         "last": 828
       },
       {
+        "first": 944,
+        "last": 945
+      },
+      {
         "first": 952,
         "last": 957
       },
@@ -1680,7 +1684,8 @@
       "9408": "        }",
       "346": "HomePageView.DataContext = _viewModel.Dashboard;",
       "398": "InitializeProblemRecorder();",
-      "3681": "Services.ProblemRecorder.Instance.Shutdown();"
+      "3681": "Services.ProblemRecorder.Instance.Shutdown();",
+      "945": "WireKeyboardScreens();"
     },
     "prefix": "",
     "suffix": "    }\n}"
@@ -5614,5 +5619,138 @@
     },
     "prefix": "",
     "suffix": "    }\n}"
+  },
+  {
+    "name": "MainWindow.KeyboardScreens.cs",
+    "source": "PadForge.App/MainWindow.KeyboardScreens.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 13
+      },
+      {
+        "text": "    /// <summary>MainWindow's keyboard screen lines (MainWindow.KeyboardScreens.cs),\n    /// which MainWindow's constructor wires (MainWindow.xaml.cs 945): what each\n    /// Screen Overlay shows, its Choose and its Reset All. The fields carry\n    /// MainWindow's names, so the lines compile unchanged.</summary>\n    internal sealed partial class MainWindowServices\n    {"
+      },
+      {
+        "first": 16,
+        "last": 34
+      },
+      {
+        "text": "            // 35-60: Mad Catz's Strike7 library, downloaded or picked, and the\n            // Visual C++ 2008 runtime it links, which only Windows loads."
+      },
+      {
+        "first": 61,
+        "last": 109
+      },
+      {
+        "text": "            // 110-112: KeyboardScreenDialog.Show, which shows the dialog and\n            // answers the user's choice, or null on a cancel. The page shows\n            // the dialog (KeyboardScreens.cs), and the lines after it run\n            // when it closes with a choice.\n            ShowKeyboardScreenDialog(KeyboardScreenDialog.Open(service, screen, service.Get(row),\n                DreamcastScreenService.ActiveProfileName(), profilePicture, overlaySize), choice =>\n            {"
+      },
+      {
+        "first": 113,
+        "last": 125
+      },
+      {
+        "text": "            });"
+      },
+      {
+        "first": 126,
+        "last": 126
+      }
+    ],
+    "check": {
+      "12": "namespace PadForge",
+      "13": "{",
+      "14": "public partial class MainWindow",
+      "21": "private void WireKeyboardScreens()",
+      "28": "_viewModel.Dashboard.ChooseScreenOverlayContentRequested += (_, item) => ConfigureScreenOverlay(item);",
+      "35": "// A download that lands is the library from now on, in place of a",
+      "61": "}",
+      "110": "var choice = KeyboardScreenDialog.Show(this, service, screen, service.Get(row),",
+      "112": "if (choice == null) return;",
+      "113": "if (profile != null) profile.KeyboardScreenPicture = choice.ProfilePicture;",
+      "126": "}"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "KeyboardScreenDialog.Values.cs",
+    "source": "PadForge.App/Views/KeyboardScreenDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 22
+      },
+      {
+        "text": "    // The box's dialog: PadForge's lines, with the box's\n    // InitializeComponent for what KeyboardScreenDialog.xaml gives them. The\n    // controls are the WPF and wpfui shims of the types the XAML gives\n    // them, so the lines compile unchanged. DialogWindow (23) is PadForge's\n    // frame for its dialogs, which the page draws, so the dialog is the\n    // Window the frame is.\n    public partial class KeyboardScreenDialog : Window\n    {\n        // The dialog's named controls, as KeyboardScreenDialog.xaml names\n        // them, in its order.\n        internal System.Windows.Controls.Button SaveButton;\n        internal System.Windows.Controls.Border PreviewFrame;\n        internal System.Windows.Controls.Image PreviewImage;\n        internal ScreenOverlayContentView OverlayPreview;\n        internal System.Windows.Controls.ComboBox ModeBox;\n        internal System.Windows.Controls.TextBlock HintText;\n        internal PadForge.Controls.SettingRow PictureRow;\n        internal System.Windows.Controls.Button ChoosePictureButton;\n        internal System.Windows.Controls.StackPanel ProfilePicturePanel;\n        internal System.Windows.Controls.Button ChooseProfilePictureButton;\n        internal System.Windows.Controls.Button RemoveProfilePictureButton;\n        internal PadForge.Controls.SettingRow LightbarSlotRow;\n        internal System.Windows.Controls.ComboBox LightbarSlotBox;\n        internal PadForge.Controls.SettingRow ZoomRow;\n        internal Wpf.Ui.Controls.TextBox ZoomBox;\n        internal PadForge.Controls.SettingRow PanRow;\n        internal Wpf.Ui.Controls.TextBox PanXBox;\n        internal Wpf.Ui.Controls.TextBox PanYBox;\n\n        /// <summary>KeyboardScreenDialog.xaml as WPF loads it, as far as these\n        /// lines read and set it: each named control with the values the XAML\n        /// gives it, in the XAML's order, with the two lists'\n        /// SelectionChanged (72 and 101). The constructor sets the title. The\n        /// page draws the dialog and runs its buttons through its calls\n        /// (KeyboardScreens.cs).</summary>\n        public void InitializeComponent()\n        {\n            SaveButton = new System.Windows.Controls.Button { Name = \"SaveButton\", Content = Strings.Instance.Common_Save };\n            PreviewFrame = new System.Windows.Controls.Border { Name = \"PreviewFrame\" };\n            PreviewImage = new System.Windows.Controls.Image { Name = \"PreviewImage\" };\n            OverlayPreview = new ScreenOverlayContentView { Name = \"OverlayPreview\", Visibility = Visibility.Collapsed };\n            ModeBox = new System.Windows.Controls.ComboBox { Name = \"ModeBox\", DisplayMemberPath = \"Name\" };\n            ModeBox.SelectionChanged += ModeBox_SelectionChanged;\n            HintText = new System.Windows.Controls.TextBlock { Name = \"HintText\" };\n            PictureRow = new PadForge.Controls.SettingRow { Name = \"PictureRow\", Visibility = Visibility.Collapsed };\n            ChoosePictureButton = new System.Windows.Controls.Button { Name = \"ChoosePictureButton\", Content = Strings.Instance.DreamcastScreen_ChoosePicture };\n            ProfilePicturePanel = new System.Windows.Controls.StackPanel { Name = \"ProfilePicturePanel\", Visibility = Visibility.Collapsed };\n            ChooseProfilePictureButton = new System.Windows.Controls.Button { Name = \"ChooseProfilePictureButton\" };\n            RemoveProfilePictureButton = new System.Windows.Controls.Button { Name = \"RemoveProfilePictureButton\", Content = Strings.Instance.DreamcastScreen_RemoveProfilePicture };\n            LightbarSlotRow = new PadForge.Controls.SettingRow { Name = \"LightbarSlotRow\", Visibility = Visibility.Collapsed };\n            LightbarSlotBox = new System.Windows.Controls.ComboBox { Name = \"LightbarSlotBox\", DisplayMemberPath = \"Name\" };\n            LightbarSlotBox.SelectionChanged += LightbarSlotBox_SelectionChanged;\n            ZoomRow = new PadForge.Controls.SettingRow { Name = \"ZoomRow\", Visibility = Visibility.Collapsed };\n            ZoomBox = new Wpf.Ui.Controls.TextBox { Name = \"ZoomBox\" };\n            PanRow = new PadForge.Controls.SettingRow { Name = \"PanRow\", Visibility = Visibility.Collapsed };\n            PanXBox = new Wpf.Ui.Controls.TextBox { Name = \"PanXBox\" };\n            PanYBox = new Wpf.Ui.Controls.TextBox { Name = \"PanYBox\" };\n        }\n"
+      },
+      {
+        "first": 25,
+        "last": 124
+      },
+      {
+        "text": "        // 126-134: Show, which makes the dialog, shows it and answers the\n        // choice once it closes, or null on a cancel. The page shows the\n        // dialog, so the box makes it here and shows it (KeyboardScreens.cs),\n        // and Chosen answers as 133 does once it has closed.\n        internal static KeyboardScreenDialog Open(KeyboardScreenService service, KeyboardScreenInfo screen,\n            KeyboardScreenData current, string profileName, string profilePicture, Size? overlaySize = null)\n            => new KeyboardScreenDialog(service, screen, current, profileName, profilePicture, overlaySize);\n\n        internal Result Chosen => _saved ? new Result(_mode, _picture, _panX, _panY, _profilePicture, _zoom, _lightbarSlot) : null;"
+      },
+      {
+        "first": 135,
+        "last": 220
+      },
+      {
+        "text": "            // 221-222 draw the preview, the overlay's view or the screen's\n            // picture, which the box cannot draw: it decodes no picture and\n            // lays out no view. The page leaves the preview out."
+      },
+      {
+        "first": 223,
+        "last": 224
+      },
+      {
+        "text": "        // 225-253: PickPicture, Choose Picture and Choose Picture for the\n        // profile, which read a picture file, and the box decodes none\n        // (KeyboardScreenRenderer.LoadPicture). The page leaves them out."
+      },
+      {
+        "first": 254,
+        "last": 291
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "14": "namespace PadForge.Views",
+      "22": "/// </summary>",
+      "23": "public partial class KeyboardScreenDialog : DialogWindow",
+      "24": "{",
+      "63": "InitializeComponent();",
+      "124": "public sealed record Result(",
+      "126": "internal static Result Show(Window owner, KeyboardScreenService service, KeyboardScreenInfo screen,",
+      "133": "return dialog._saved ? new Result(",
+      "136": "private static string ModeHint(KeyboardScreenMode mode)",
+      "221": "if (_overlay) OverlayPreview.Show(",
+      "223": "}",
+      "227": "private string PickPicture()",
+      "254": "private void RemoveProfilePicture_Click(object sender, RoutedEventArgs e)",
+      "291": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "DialogSettingResets.KeyboardScreen.cs",
+    "source": "PadForge.App/Views/DialogSettingResets.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 4
+      },
+      {
+        "first": 80,
+        "last": 113
+      }
+    ],
+    "check": {
+      "1": "using System.Windows;",
+      "3": "namespace PadForge.Views",
+      "4": "{",
+      "80": "public partial class KeyboardScreenDialog",
+      "113": "}"
+    },
+    "prefix": "",
+    "suffix": "}"
   }
 ]
