@@ -26,7 +26,7 @@
     var args = window.__boxClick || {};
     var out = B.result("MainWindow.xaml");
     var origInvoke = window.padforge && window.padforge.model && window.padforge.model.invoke;
-    var startHash = location.hash, made = [], focused = false, sized = false, pi = -1;
+    var startHash = location.hash, made = [], focused = false, pi = -1;
     // The names SDL gives the test DualSense: its PS5 driver's own, or the
     // persona's strings.
     var NAMES = ["DualSense Wireless Controller", "PadForge Test pad"];
@@ -34,46 +34,10 @@
     var LIST = "List";
 
     function list(v) { return Array.isArray(v) ? v : []; }
-    function rec(line, check) { out.records.push({ line: line, check: check }); }
     function shown(el) { return !!el && el.getClientRects().length > 0; }
-    function near(a, b, d) { return Math.abs(a - b) < d; }
     function deref(v) { return v && typeof v === "object" && v.$ref !== undefined ? M.byId(v.$ref) : v; }
     function button() { return document.querySelector("#pad-section-host .pm-toggle"); }
-    function pop() { return document.querySelector(".pm-filter-pop"); }
     function entries() { var p = S.padOf(pi); return list(p && p.PickerDeviceFilterEntries).map(deref).filter(Boolean); }
-
-    // Where the open popup stands against the button. Its left belongs on
-    // the button's left, or where that would take it past the view's right
-    // edge, its right on that edge: WPF moves a popup that runs past the
-    // screen's right back onto it (Popup.cs 2152-2154), and the view is the
-    // page's screen.
-    function stand(what) {
-        var p = pop(), b = button();
-        if (!shown(p)) throw new Error(what + ": the popup is not open");
-        var pr = p.getBoundingClientRect(), br = b.getBoundingClientRect(), vw = document.documentElement.clientWidth;
-        var nudged = br.left + pr.width > vw, want = nudged ? vw - pr.width : Math.max(0, br.left);
-        return { top: pr.top - br.bottom, bottom: pr.bottom - br.top, left: pr.left - want, nudged: nudged,
-            room: innerHeight - br.bottom, height: pr.height, over: pr.bottom <= br.top + 1 };
-    }
-    function side(s) { return s.nudged ? "its right on the view's right edge" : "its left on the button's left"; }
-
-    async function open(what) {
-        B.click(button(), "the filter button");
-        await B.waitFor(function () { return shown(pop()); }, 2000, what);
-        await B.waitFor(function () { return pop().getAnimations().length === 0; }, 2000, what + "'s fade");
-    }
-
-    async function shut(what) {
-        await B.press(button(), "Escape", "the filter button");
-        await B.waitFor(function () { return !shown(pop()); }, 2000, what + " to close");
-    }
-
-    // The entry's IsShown on the page's model and on a fresh connection.
-    async function holdsShown(id, want, what) {
-        await B.waitFor(function () { var e = M.byId(id); return e && e.IsShown === want; }, 6000, what);
-        var f = await B.fresh(), o = f.obj(id);
-        if (!o || o.IsShown !== want) throw new Error(what + ": a fresh connection reads IsShown " + (o && o.IsShown));
-    }
 
     try {
         if (!B || !M || !S) throw new Error("the kit, the page's model or the shell is missing");

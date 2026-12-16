@@ -259,7 +259,7 @@
     } finally {
         try {
             if (sized) await B.viewSize();
-            if (shown(pop())) await B.press(button(), "Escape", "the filter button");
+            if (shown(pop())) await B.press(pop().querySelector("input[type=checkbox]") || pop(), "Escape", "the filter popup");
             if (focused) await B.focusPage(false);
             var left = S.navItems().map(function (n) { return n.PadIndex; }).filter(function (p) { return made.indexOf(p) >= 0; });
             for (var q = 0; q < left.length; q++) {
