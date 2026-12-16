@@ -763,3 +763,74 @@
 #page-extras .ex-tw-display-off {
     margin: 6px 0 4px;
 }
+
+/* ExtraRowNote (149-152): a row's gray note at the control column, 272 in,
+   4 into the row over it and 10 over the next. */
+#page-extras .ex-rownote {
+    margin: -4px 12px 10px 272px;
+}
+/* The Overlays (1771-2007). What Shows stands 20 under the head (1807).
+   Each row's drawing in OverlaysPreviewWell (364-372): 84 by 48 with a
+   hairline of the card's stroke, corners 6, on the field's fill, and the
+   row's name over its hint 14 from the drawing and from the switch
+   (1826). Device Kinds under an 84-wide gap, its title 2 over the boxes,
+   4 under them (1928-1932), each box with 11 after its words and 6 under
+   them, 10 after it and 2 over and under, in the secondary color
+   (1935-1940). The duration's slider 240 wide at the most, its box at 12
+   (1973-1978), and Output's picker 300 wide at the most (1987). */
+#page-extras .ex-ov-first {
+    margin-top: 20px;
+}
+#page-extras .ex-ov-well {
+    flex: none;
+    box-sizing: border-box;
+    width: 84px;
+    height: 48px;
+    border: var(--Hairline) solid var(--CardStrokeColorDefaultBrush);
+    border-radius: 6px;
+    background: var(--SteelFieldBrush);
+}
+#page-extras .ex-ov-well > svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+#page-extras .ex-ov-words {
+    min-width: 0;
+    margin: 0 14px;
+}
+#page-extras .ex-ov-name {
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 14px;
+    overflow-wrap: break-word;
+}
+#page-extras .ex-ov-spacer {
+    flex: none;
+    width: 84px;
+}
+#page-extras .ex-ov-kinds {
+    min-width: 0;
+    margin: 0 14px 4px;
+}
+#page-extras .ex-ov-kinds-title {
+    margin-bottom: 2px;
+}
+#page-extras .ex-ov-boxes {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+}
+#page-extras .ex-ov-boxes .ex-check {
+    margin: 2px 10px 2px 0;
+    padding: 5px 11px 6px 0;
+    color: var(--TextFillColorSecondaryBrush);
+}
+#page-extras .ex-ov-slider {
+    max-width: 240px;
+}
+#page-extras .ex-ov-edit {
+    font-size: 12px;
+}
+#page-extras .ex-ov-output {
+    max-width: 300px;
+}

@@ -22,17 +22,20 @@
         Common_On: "On",                                             // 77
         Common_Off: "Off",                                           // 78
         Common_More: "More",                                         // 79
+        Common_Seconds: "seconds",                                   // 123
         Home_ShowQr: "Show QR",                                      // 364
         Extras_Title: "Extras",                                      // 438
         Extras_Subtitle: "Optional features. Each one stays out of the way until you turn it on.", // 439
         Extras_Group_Play: "More Ways to Play",                      // 441
         Extras_Group_Send: "Send It Elsewhere",                      // 442
+        Extras_Group_Screen: "On Screen",                            // 443
         Extras_Tile_WebController: "Use a phone or tablet as a controller.", // 445
         Extras_Tile_HeadTracking: "Look around with a head tracker or VR headset.", // 446
         Extras_Tile_GameTelemetry: "Map speed, pedals and gears from driving games.", // 447
         Extras_Tile_TwitchChat: "Let viewers press buttons by typing in chat.", // 448
         Extras_Tile_RemoteLink: "Drive the virtual controllers on another PC.", // 449
         Extras_Tile_MotionServer: "Send controller motion to emulators.", // 450
+        Extras_Tile_Overlays: "Show menus, layers, profile switches and device connections while you play.", // 452
         Extras_More_WebController: "Port, plain HTTP, access code",  // 460
         Extras_More_RemoteLink: "Auto-Reconnect, port, pairing identity, connect by address", // 461
         Extras_More_GameTelemetry: "Ports, Full Speed, Custom Formats", // 463
@@ -46,10 +49,34 @@
             "in a controller\u2019s Mappings section.",                // 472
         Extras_Note_GameTelemetry: "The values are the Game Telemetry row on [Devices]. Map them in a " +
             "controller\u2019s Mappings section or use them to trigger macros.", // 473
+        Extras_Note_Overlays: "A menu\u2019s own place, size and opacity are set on the menu, in a controller\u2019s " +
+            "[Macros & Menus] section.",                             // 474
         Extras_HeadTracking_Sources: "Sources",                      // 475
         Extras_HeadTracking_UdpHint: "OpenTrack and anything that sends its UDP format.", // 476
         Extras_HeadTracking_Range: "Range",                          // 477
         Extras_HeadTracking_AxisNote: "Per-Axis Range. Zero follows the range above.", // 478
+        Extras_Overlays_WhatShows: "What Shows",                     // 481
+        Extras_Overlays_MenuHint: "The ring, grid or bar of a menu while it is open.", // 482
+        Extras_Overlays_ShiftLayerHint: "The layer\u2019s name when a shift layer turns on, for the time that layer " +
+            "sets.",                                                 // 483
+        Extras_Overlays_ProfileHint: "The profile\u2019s name when the profile changes.", // 484
+        Extras_Overlays_ControllersOverlayHint: "Whether the virtual controllers just turned on or off, from the " +
+            "shortcut or a macro.",                                  // 485
+        Extras_Overlays_DeviceDisconnectedHint: "A mapped device\u2019s name when it disconnects.", // 486
+        Extras_Overlays_DeviceConnectedHint: "A mapped device\u2019s name and the virtual controllers it drives, when " +
+            "it connects.",                                          // 487
+        Extras_Overlays_UnmappedDeviceHint: "A device\u2019s name when it connects and no virtual controller uses it.", // 488
+        Extras_Overlays_UnmappedKinds: "Device Kinds",               // 489
+        Extras_Overlays_DurationOutput: "Duration and Output",       // 490
+        Extras_Overlays_Duration: "Duration",                        // 491
+        Extras_Overlays_DurationNote: "How long the profile, controller and device overlays stay. A disconnect stays " +
+            "twice as long, and the Shift Layer Flyout stays as long as its layer sets.", // 492
+        Extras_Overlays_Output: "Output",                            // 493
+        Extras_Overlays_Output_Window: "PadForge\u2019s Window",      // 494
+        Extras_Overlays_Output_RivaTuner: "RivaTuner",               // 495
+        Extras_Overlays_Output_Both: "Both",                         // 496
+        Extras_Overlays_SavedInProfile: "Every setting on this page is saved in the profile, so each game\u2019s profile " +
+            "keeps its own.",                                        // 499
         Extras_CopyAddress: "Copy Address",                          // 500
         Extras_WebController_ConnectTitle: "Connect a Phone",        // 502
         Extras_WebController_Step1: "Put the phone on the same network as this PC.", // 503
@@ -107,6 +134,12 @@
             "connecting. It would have to pair again.",              // 1068
         RemoteLink_Revoke: "Revoke",                                 // 1069
         RemoteLink_RevokeAll: "Revoke All",                          // 1070
+        DeviceType_Gamepad: "Gamepad",                               // 1531
+        DeviceType_Joystick: "Joystick",                             // 1532
+        DeviceType_Wheel: "Wheel",                                   // 1533
+        DeviceType_Mouse: "Mouse",                                   // 1537
+        DeviceType_Keyboard: "Keyboard",                             // 1538
+        Devices_Filter_Other: "Other",                               // 1758
         Pad_ResetSection_Format: "Reset {0}",                        // 2087
         Pad_ResetAll: "Reset All",                                   // 2400
         Macro_Name: "Name",                                          // 2603
@@ -142,6 +175,26 @@
         Dashboard_HeadTrackingAxisX: "Lean Left and Right",          // 4744
         Dashboard_HeadTrackingAxisY: "Rise and Crouch",              // 4745
         Dashboard_HeadTrackingAxisZ: "Lean Forward and Back",        // 4746
+        Dashboard_MenuOverlay: "Menu Overlay",                       // 5272
+        Dashboard_Overlays: "Overlays",                              // 5273
+        Dashboard_OverlaysDescription: "On-screen indicators PadForge shows while you play. Turning one off never " +
+            "changes behavior, only whether it is shown.",           // 5274
+        Dashboard_ShiftLayerFlyout: "Shift Layer Flyout",            // 5275
+        Dashboard_ProfileOverlay: "Profile Switch Overlay",          // 5276
+        Dashboard_ControllersOverlay: "Controllers On or Off",       // 5277
+        Dashboard_DeviceDisconnectedOverlay: "Device Disconnected Overlay", // 5278
+        Dashboard_DeviceConnectedOverlay: "Device Connected Overlay", // 5279
+        Dashboard_UnmappedDeviceOverlay: "Unmapped Device Overlay",  // 5280
+        Dashboard_MenuOverlayDescription: "Show the on-screen ring or grid while a radial or touch menu is engaged. " +
+            "Menus still fire with the overlay off.",                // 5281
+        Dashboard_RemoteLinkMyCode: "This PC\u2019s Code",                  // 5517
+        Dashboard_RemoteLinkMyCode_Hint: "Swap codes with the other person: paste theirs into Connect by " +
+            "Address, under More, while they paste yours, then you both click Pair / Connect. That opens a direct " +
+            "path across the internet, no VPN needed. The code refreshes while Remote Link runs.", // 5518
+        RemoteLink_AllowAssignments: "Allow Remote Assignment Changes", // 5725
+        RemoteLink_AssignmentPermissionDescription: "Lets this peer assign its shared devices to this PC\u2019s " +
+            "existing virtual controllers. Turning this off preserves existing assignments.", // 5728
+        RemoteLink_AssignDevices: "Assign Shared Devices",            // 5731
         Dashboard_GameTelemetry: "Game Telemetry",                   // 6215
         Dashboard_GameTelemetryDescription: "Puts the telemetry driving games send, and Assetto Corsa\u2019s shared " +
             "memory, on the Game Telemetry row of the Devices page. Map its speed, pedals and gears like any input, " +
@@ -187,15 +240,7 @@
         Dashboard_TwitchChatDisplayOff: "The picture needs the Web Controller and its plain HTTP address. Turn on " +
             "Also Serve Plain HTTP on the Web Controller page, under More. This PC Only is enough for OBS on this PC.", // 6255
         Dashboard_TwitchChatFooter: "Viewers take turns with !claim and skip a command with !skip. The newest 20 " +
-            "commands wait in line, and a command plays for at most 10 seconds.", // 6256
-        Dashboard_RemoteLinkMyCode: "This PC\u2019s Code",                  // 5517
-        Dashboard_RemoteLinkMyCode_Hint: "Swap codes with the other person: paste theirs into Connect by " +
-            "Address, under More, while they paste yours, then you both click Pair / Connect. That opens a direct " +
-            "path across the internet, no VPN needed. The code refreshes while Remote Link runs.", // 5518
-        RemoteLink_AllowAssignments: "Allow Remote Assignment Changes", // 5725
-        RemoteLink_AssignmentPermissionDescription: "Lets this peer assign its shared devices to this PC\u2019s " +
-            "existing virtual controllers. Turning this off preserves existing assignments.", // 5728
-        RemoteLink_AssignDevices: "Assign Shared Devices"            // 5731
+            "commands wait in line, and a command plays for at most 10 seconds." // 6256
     };
 
     var mounted = null, shownKey = null;
@@ -257,9 +302,18 @@
             key: "MotionServer", group: "Send", symbol: "ArrowRotateClockwise24", title: W.Dashboard_MotionServer,
             line: W.Extras_Tile_MotionServer, switchLabel: W.Dashboard_EnableDsu,
             on: "EnableDsuMotionServer", status: "DsuServerStatus", page: motionServerPage
+        },
+        // Navigation24 stands in for MDL2's E700, GlobalNavButton. The tile
+        // shows no status (476-481), and the switch's reset is
+        // ResetOverlaysCommand (1804).
+        {
+            key: "Overlays", group: "Screen", symbol: "Navigation24", title: W.Dashboard_Overlays,
+            line: W.Extras_Tile_Overlays, switchLabel: W.Dashboard_Overlays,
+            on: "OverlaysAnyEnabled", page: overlaysPage, resetCommand: "ResetOverlaysCommand"
         }
     ];
-    var GROUPS = [{ key: "Play", words: W.Extras_Group_Play }, { key: "Send", words: W.Extras_Group_Send }];
+    var GROUPS = [{ key: "Play", words: W.Extras_Group_Play }, { key: "Send", words: W.Extras_Group_Send },
+        { key: "Screen", words: W.Extras_Group_Screen }];
 
     // -- The page --
 
@@ -1067,7 +1121,7 @@
     // An ExtraNote whose words in brackets are a link (1044 and 1171,
     // BracketPartConverter): the words before, the link, the words after.
     // The link goes to route, as DevicesLink_Click opens Devices
-    // (ExtrasPage.xaml.cs 174-175).
+    // (ExtrasPage.xaml.cs 174-175), or runs it where it is a function.
     function linkNote(text, route) {
         var foot = S.h("div", "ex-small ex-note");
         var a = text.indexOf("["), b = a < 0 ? -1 : text.indexOf("]", a + 1);
@@ -1078,7 +1132,10 @@
         foot.appendChild(document.createTextNode(text.slice(0, a)));
         var link = S.h("button", "ex-link ex-inline-link", text.slice(a + 1, b));
         link.type = "button";
-        link.addEventListener("click", function () { S.go(route); });
+        link.addEventListener("click", function () {
+            if (typeof route === "function") route();
+            else S.go(route);
+        });
         foot.appendChild(link);
         foot.appendChild(document.createTextNode(text.slice(b + 1)));
         return foot;
@@ -1224,6 +1281,172 @@
         m.src.watch(m.vm, prop, function (now) { if (!ours(sent, now)) shown(); });
         shown();
         return input;
+    }
+
+    // -- The Overlays' page (1771-2007) --
+    // Each overlay has a switch, and the page's switch is on while any is
+    // (OverlaysAnyEnabled). Each row shows a drawing of what it turns on.
+    // Output's RivaTuner and Both, which draw inside a game on the PC, its
+    // note and the note that RivaTuner is not running (1986-1999) stay out
+    // since the box runs no game.
+
+    function overlaysPage(m, x) {
+        var vm = m.vm, kit = m.kit;
+        var page = S.h("section", "ex-extra-page");
+        page.setAttribute("data-key", x.key);
+        page.appendChild(crumb(m, W.Dashboard_Overlays));
+        page.appendChild(pageHead(m, x, W.Dashboard_OverlaysDescription));
+
+        // What Shows (1807-1954), 20 under the head: a row 64 tall at the
+        // least for each overlay.
+        var card = headCard(m, W.Extras_Overlays_WhatShows, "", "ResetOverlaysCommand");
+        card.classList.add("ex-ov-first");
+        [["EnableMenuOverlay", W.Dashboard_MenuOverlay, W.Extras_Overlays_MenuHint, "menu", W.Dashboard_MenuOverlayDescription],
+            ["EnableShiftLayerFlyout", W.Dashboard_ShiftLayerFlyout, W.Extras_Overlays_ShiftLayerHint, "shift"],
+            ["EnableProfileOverlay", W.Dashboard_ProfileOverlay, W.Extras_Overlays_ProfileHint, "profile"],
+            ["EnableControllersOverlay", W.Dashboard_ControllersOverlay, W.Extras_Overlays_ControllersOverlayHint, "controllers"],
+            ["EnableDeviceDisconnectedOverlay", W.Dashboard_DeviceDisconnectedOverlay, W.Extras_Overlays_DeviceDisconnectedHint, "disconnected"],
+            ["EnableDeviceConnectedOverlay", W.Dashboard_DeviceConnectedOverlay, W.Extras_Overlays_DeviceConnectedHint, "connected"],
+            ["EnableUnmappedDeviceOverlay", W.Dashboard_UnmappedDeviceOverlay, W.Extras_Overlays_UnmappedDeviceHint, "unmapped"]
+        ].forEach(function (o) {
+            var r = m.kit.settingRow({ minHeight: 64 });
+            var words = S.h("div", "ex-ov-words");
+            words.setAttribute("data-fills", "");
+            var name = S.h("div", "ex-ov-name", o[1]);
+            if (o[4]) name.title = o[4];
+            words.appendChild(name);
+            words.appendChild(S.h("div", "ex-small", o[2]));
+            r.add(overlayPreview(o[3]), words, kit.switchCheck(m.src, vm, o[0], o[1], o[4] || ""), reset(m, o[0], o[1]));
+            card.appendChild(r);
+        });
+        // Device Kinds (1925-1952): under the row's name, in the Devices
+        // page's own words, the boxes live while the unmapped overlay is on.
+        var kinds = m.kit.settingRow({});
+        var spacer = S.h("div", "ex-ov-spacer");
+        var kindWords = S.h("div", "ex-ov-kinds");
+        kindWords.setAttribute("data-fills", "");
+        kindWords.appendChild(S.h("div", "ex-small ex-ov-kinds-title", W.Extras_Overlays_UnmappedKinds));
+        var boxes = S.h("div", "ex-ov-boxes");
+        var kindBoxes = [["UnmappedOverlayGamepads", W.DeviceType_Gamepad], ["UnmappedOverlayJoysticks", W.DeviceType_Joystick],
+            ["UnmappedOverlayWheels", W.DeviceType_Wheel], ["UnmappedOverlayKeyboards", W.DeviceType_Keyboard],
+            ["UnmappedOverlayMice", W.DeviceType_Mouse], ["UnmappedOverlayOthers", W.Devices_Filter_Other]].map(function (k) {
+            var b = checkBox(m, k[0], k[1]);
+            boxes.appendChild(b);
+            return b;
+        });
+        kindWords.appendChild(boxes);
+        kinds.add(spacer, kindWords, reset(m, "UnmappedDeviceOverlayKinds", W.Extras_Overlays_UnmappedKinds));
+        card.appendChild(kinds);
+        function kindsOn() {
+            var on = vm.EnableUnmappedDeviceOverlay === true;
+            kindBoxes.forEach(function (b) { b.setEnabled(on); });
+        }
+        m.src.watch(vm, "EnableUnmappedDeviceOverlay", kindsOn);
+        kindsOn();
+        page.appendChild(card);
+
+        // Duration and Output (1955-2001): the duration's slider, its box
+        // and seconds, its note, and Output with PadForge's Window alone.
+        var timing = headCard(m, W.Extras_Overlays_DurationOutput, "", "ResetOverlayTimingCommand");
+        var duration = row(m, W.Extras_Overlays_Duration);
+        var slider = kit.uiSlider(m.src, vm, "OverlayDurationSeconds",
+            { min: 1, max: 10, tick: 1, snap: true, small: 1, large: 1, int: true, label: W.Extras_Overlays_Duration });
+        slider.classList.add("ex-ov-slider");
+        var edit = kit.valueEdit(m.src, vm, "OverlayDurationSeconds", { int: true, label: W.Extras_Overlays_Duration, box: "dz-value-edit" });
+        edit.classList.add("ex-ov-edit");
+        duration.add(slider, edit, kit.unit(W.Common_Seconds), reset(m, "OverlayDurationSeconds", W.Extras_Overlays_Duration));
+        timing.appendChild(duration);
+        timing.appendChild(S.h("div", "ex-small ex-rownote", W.Extras_Overlays_DurationNote));
+        var output = row(m, W.Extras_Overlays_Output);
+        var outputs = kit.comboBox(m.src, vm, "OverlayOutputIndex",
+            [{ text: W.Extras_Overlays_Output_Window, value: 0 }, { text: W.Extras_Overlays_Output_RivaTuner, value: 1, leftOut: true },
+             { text: W.Extras_Overlays_Output_Both, value: 2, leftOut: true }],
+            { label: W.Extras_Overlays_Output, byIndex: true });
+        outputs.setAttribute("data-fills", "");
+        outputs.classList.add("ex-ov-output");
+        output.add(outputs, reset(m, "OverlayOutputIndex", W.Extras_Overlays_Output));
+        timing.appendChild(output);
+        page.appendChild(timing);
+
+        // The notes (2003-2006): every setting is the profile's, and a
+        // menu's own place is set on it, Macros & Menus a link that opens
+        // the first controller's Menus (MenusLink_Click, ExtrasPage.xaml.cs
+        // 177-178, OpenFirstControllerMenus, MainWindow.xaml.cs 6042-6056).
+        page.appendChild(S.h("div", "ex-small ex-note", W.Extras_Overlays_SavedInProfile));
+        page.appendChild(linkNote(W.Extras_Note_Overlays, function () { openFirstControllerMenus(m); }));
+        return page;
+    }
+
+    // OpenFirstControllerMenus: the first controller in the sidebar opens
+    // on its Menus tab (PadViewModel.MenusTabIndex, 15), or Home opens
+    // while there is none.
+    function openFirstControllerMenus(m) {
+        var first = S.navItems()[0];
+        if (!first) {
+            S.go("#/home");
+            return;
+        }
+        var pad = first.PadIndex >= 0 ? S.padOf(first.PadIndex) : null;
+        if (pad) m.src.set(pad, "SelectedConfigTab", 15);
+        S.go("#/pad/" + (first.PadIndex + 1));
+    }
+
+    // The shared CheckBox (controls/controls.js, kinds.CheckBox) over a
+    // member of the Dashboard, with its words.
+    function checkBox(m, prop, words) {
+        var lab = S.h("label", "ui-check ex-check");
+        lab.setAttribute("data-ui", "CheckBox");
+        var input = document.createElement("input");
+        input.type = "checkbox";
+        lab.appendChild(input);
+        lab.appendChild(S.h("span", "ui-check-text", words));
+        function checked(on) {
+            input.checked = on === true;
+            if (UI && UI.refresh) UI.refresh(input);
+        }
+        checked(m.vm[prop]);
+        input.addEventListener("change", function () {
+            m.src.set(m.vm, prop, input.checked);
+            m.src.settle(m.vm, prop, checked);
+        });
+        m.src.watch(m.vm, prop, checked);
+        lab.setEnabled = function (on) {
+            input.disabled = !on;
+            lab.classList.toggle("disabled", !on);
+        };
+        return lab;
+    }
+
+    // The Overlays board's drawings (238-363), on its 84 by 48 grid in a
+    // well of SteelFieldBrush with a hairline and corners of 6
+    // (OverlaysPreviewWell, 364-372). Grounds, lines and pale marks are the
+    // overlays' own fixed colors, and the menu's arc and the profile's
+    // flame the accent's.
+    var PILL = '<rect x="10" y="14" width="64" height="20" rx="6" fill="#2D2E2E" stroke="#3A475A" stroke-width="1"/>';
+    var BAR = '<rect x="32" y="21.5" width="34" height="5" rx="2.5" fill="#A9B4C4"/>';
+    var PREVIEWS = {
+        menu: '<path d="M27,24 A15,15 0 1 1 57,24 A15,15 0 1 1 27,24 Z" fill="none" stroke="#3A475A" stroke-width="9"/>' +
+            '<path d="M42,9 A15,15 0 0 1 57,24" fill="none" style="stroke: var(--EmberBrush)" stroke-width="9"/>',
+        shift: '<rect x="14" y="14" width="56" height="20" rx="6" fill="#2D2E2E" stroke="#3A475A" stroke-width="1"/>' +
+            '<path d="M24,28 V22 L21,25 M24,22 L27,25" fill="none" stroke="#EEF2F7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>' +
+            '<rect x="34" y="21.5" width="28" height="5" rx="2.5" fill="#A9B4C4"/>',
+        profile: PILL + '<path d="M22,19 C22.5,20.8 24.8,21.8 24.8,24.3 A2.8,2.8 0 0 1 19.2,24.3 C19.2,21.8 21.5,20.8 22,19 Z" ' +
+            'style="fill: var(--EmberBrush)"/>' + BAR,
+        disconnected: PILL + '<path d="M22,19.6 L26.2,27 H17.8 Z" fill="none" stroke="#FFB900" stroke-width="1.3" stroke-linejoin="round"/>' +
+            '<path d="M22,22.4 V24.3 M22,25.6 V25.7" fill="none" stroke="#FFB900" stroke-width="1.1" stroke-linecap="round"/>' + BAR,
+        connected: PILL + '<path d="M18.4,24.2 L21.1,26.9 L26,20.9" fill="none" stroke="#37C852" stroke-width="1.7" ' +
+            'stroke-linecap="round" stroke-linejoin="round"/>' + BAR,
+        controllers: PILL + '<path d="M24.25,21.62 A3.5,3.5 0 1 1 19.75,21.62 M22,19.6 V24" fill="none" stroke="#E81B1C" ' +
+            'stroke-width="1.3" stroke-linecap="round"/>' + BAR,
+        unmapped: PILL + '<path d="M18.6,21.4 H25.4 A1.8,1.8 0 0 1 27.1,22.8 L27.6,25.6 A1.1,1.1 0 0 1 25.8,26.5 L24.6,25.3 ' +
+            'H19.4 L18.2,26.5 A1.1,1.1 0 0 1 16.4,25.6 L16.9,22.8 A1.8,1.8 0 0 1 18.6,21.4 Z" fill="none" stroke="#FFB900" ' +
+            'stroke-width="1.2" stroke-linejoin="round"/>' + BAR
+    };
+    function overlayPreview(kind) {
+        var well = S.h("div", "ex-ov-well");
+        well.setAttribute("aria-hidden", "true");
+        well.innerHTML = '<svg viewBox="0 0 84 48" preserveAspectRatio="xMidYMid meet">' + PREVIEWS[kind] + "</svg>";
+        return well;
     }
 
     // -- Remote Link's page (1357-1622) --

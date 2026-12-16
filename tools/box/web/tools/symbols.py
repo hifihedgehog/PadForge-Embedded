@@ -84,8 +84,10 @@ DEFAULT = [
     # (PadPage.xaml 2849).
     "DoorArrowLeft24",
     # Extras: E969, a device sending, on Remote Link's tile and badge
-    # (ExtrasPage.xaml 450 and 1375), which Router24 stands in for.
-    "Router24",
+    # (ExtrasPage.xaml 450 and 1375), which Router24 stands in for, and
+    # E700, GlobalNavButton, on the Overlays' (476 and 1793), which
+    # Navigation24 stands in for.
+    "Router24", "Navigation24",
 ]
 
 
