@@ -783,12 +783,12 @@
     // taken, so a click that no press raised, as from a script's click() or
     // a key, goes on. A script's press raises no trusted events, so for one
     // the script's own events are taken instead, until the task that
-    // pressed ends. A person's mouse press is taken until its release has
-    // run: Chromium raises the release's click or middle click with the
-    // release, and a right press's context menu with the release on
-    // Windows but with the press on macOS and Linux, where the release
-    // comes after it (context_menu_on_mouse_up, web_preferences.h 64, read
-    // in web_frame_widget_impl.cc 1200-1211 and 1264-1269, and the click in
+    // pressed ends. A person's mouse press is taken until its release has run:
+    // Chromium (at 971a7443) raises the release's click or middle click with
+    // the release, and a right press's context menu with the release on
+    // Windows but with the press on macOS and Linux, where the release comes
+    // after it (context_menu_on_mouse_up, web_preferences.h 64, read in
+    // web_frame_widget_impl.cc 1200-1211 and 1264-1269, and the click in
     // pointer_event_manager.cc 1272-1286). A touch's click comes after its
     // release, so a touch or a pen waits for last. The taking ends as well
     // when the press is canceled or at the next press. With endSoon it ends

@@ -4,8 +4,10 @@
 // while it is open (pad-kit.js holdMouse). A left or right press outside
 // closes it and a middle press closes nothing, and the rest of each press
 // reaches nothing on the page (pad-kit.js swallowRest and
-// BoxUI.restOfPress, after MenuBase.cs 151-180 and 806-823). The press
-// after each reaches the page whole. The run makes slot 1 as Add a
+// BoxUI.restOfPress, after MenuBase.cs 151-180 and 806-823). A right
+// press on an item, released there, runs it, and what comes after that
+// release reaches nothing either. The press after each reaches the page
+// whole. The run makes slot 1 as Add a
 // Controller's Xbox tile does when the box lists no slot (MainWindow.xaml.cs
 // 6264-6281), and deletes it at the end, whatever happened before. It
 // writes nothing else to the box. The notes give event kinds, counts and
@@ -40,10 +42,14 @@
     // What the browser raised, in its order, as the window's capture hears
     // it before any listener the page adds later, and what of it reached
     // the document.
-    var order = [], reached = {};
+    var order = [], reached = {}, reachedOrder = [];
     function heard(e) { if (e.isTrusted) order.push(e.type); }
-    function got(e) { if (e.isTrusted) reached[e.type] = (reached[e.type] || 0) + 1; }
-    function fresh() { order = []; reached = {}; }
+    function got(e) {
+        if (!e.isTrusted) return;
+        reached[e.type] = (reached[e.type] || 0) + 1;
+        reachedOrder.push(e.type);
+    }
+    function fresh() { order = []; reached = {}; reachedOrder = []; }
     function tally() { return KINDS.map(function (k) { return k + " " + (reached[k] || 0); }).join(", "); }
     function none() { return KINDS.every(function (k) { return !reached[k]; }); }
     function whole() {
@@ -152,6 +158,36 @@
         await B.press(document.activeElement && popup().contains(document.activeElement) ? document.activeElement : menu, "Escape", "the More menu");
         await B.waitFor(function () { return !popup() && more().getAttribute("aria-expanded") === "false"; }, 5000, "Escape to close the More menu");
         await next(at, "middle press");
+        out.notes.push("the press after it reached the page whole: " + order.join(" "));
+
+        // A right press on the menu's first enabled item, released there,
+        // runs the item, as a ContextMenu's item takes the right button
+        // (MenuItem.cs 1455-1463 and 1496-1513). The More menu's first is
+        // Copy, which puts the slot's settings on the box's clipboard and
+        // saves nothing. The press and its release reach the item. What
+        // comes after the release, its middle click and on Windows its
+        // context menu, reaches nothing (pad-kit.js contextMenu, swallowRest
+        // with endSoon), and the press after it reaches the page whole.
+        B.step("a right press and release on an item");
+        await openMenu("for the right press on an item");
+        var items = popup().querySelectorAll(".kit-menu-item"), item = null, index = -1;
+        for (var i = 0; i < items.length && !item; i++) {
+            if (items[i].getAttribute("aria-disabled") !== "true") { item = items[i]; index = i; }
+        }
+        if (!item) throw new Error("the More menu has no enabled item");
+        fresh();
+        await press(center(item), "right", 2);
+        if (popup() || more().getAttribute("aria-expanded") !== "false")
+            throw new Error("the More menu stayed open after a right release on its item " + (index + 1));
+        var up = reachedOrder.lastIndexOf("mouseup");
+        if (up < 0 || up !== reachedOrder.length - 1)
+            throw new Error("after the right release on item " + (index + 1) + ", the page heard " + reachedOrder.join(" ")
+                + ", the browser raised " + order.join(" "));
+        out.notes.push("right press and release on item " + (index + 1) + ": the menu closed, the page heard "
+            + reachedOrder.join(" ") + " and nothing after the release, the browser raised " + order.join(" "));
+        var at2 = plainPoint();
+        if (!at2) throw new Error("no point in the view with nothing under it that takes a press, after the item ran");
+        await next(at2, "right release on an item");
         out.notes.push("the press after it reached the page whole: " + order.join(" "));
         out.ok = true;
     } catch (e) {
