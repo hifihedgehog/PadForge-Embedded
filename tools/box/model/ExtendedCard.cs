@@ -11,8 +11,11 @@
 // page what the controls hold and its ways into the handlers the XAML
 // attaches to them (PageRoot.ExtendedCard.cs).
 //
-// Import From Device and Clone Device (4436-4446) are not on the box's card
-// yet. The OEM Name Override row (4467-4475) is left out
+// Clone Device 1:1 (4442-4445) runs its handler, a lines.json slice
+// PadPage.ExtendedClone.cs, whose notices and confirm the page shows
+// (Confirm.cs). Import From Device (4438-4441), which opens the Controller
+// Presets dialog, is not on the box's card yet. The OEM Name Override row
+// (4467-4475) is left out
 // here: Step 5 writes it only to DirectInput's
 // label in the registry of the PC that runs PadForge
 // (InputManager.Step5.VirtualDevices.cs 452-453 and 628-629), which a host
@@ -149,6 +152,7 @@ namespace PadForge.ViewModels
         internal void BoxKeyDown(string box, string key) => Page?.ExtendedBoxKeyDown(box, key);
         internal void ResetDefaults() => Page?.ExtendedResetDefaults();
         internal void ResetSetting(string tag) => Page?.ResetExtendedSetting(tag);
+        internal void Clone() => Page?.ExtendedClone();
     }
 
     public partial class PadViewModel
@@ -281,6 +285,17 @@ namespace PadForge.Views
             if (string.IsNullOrEmpty(tag) || !ExtendedCardShown) return;
             if (tag != nameof(ExtendedSlotConfig.Customize) && !ExtendedCustomRowsShown) return;
             ResetExtendedSetting_Click(new FrameworkElement { Tag = tag }, ExtendedArgs());
+            ExtendedConfigBarHeard();
+        }
+
+        /// <summary>Clone Device 1:1 (4442-4445), in the row under the card's
+        /// head, which shows with the card. The handler reads neither its
+        /// sender nor its arguments. It shows a notice or asks the confirm,
+        /// and the apply runs when the confirm's action closes it.</summary>
+        internal void ExtendedClone()
+        {
+            if (!ExtendedCardShown) return;
+            ExtendedCloneBtn_Click(null, ExtendedArgs());
             ExtendedConfigBarHeard();
         }
     }

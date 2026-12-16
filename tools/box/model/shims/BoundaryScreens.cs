@@ -170,6 +170,17 @@ namespace PadForge
     public partial class MainWindow : Window
     {
         public void ShowTrayBalloon(string title, string text) { }
+
+        /// <summary>The services the box makes and wires in MainWindow's
+        /// place, which make this window (MainWindow.Services.cs).</summary>
+        internal MainWindowServices Services;
+
+        /// <summary>MainWindow.xaml.cs 57: the app's SettingsService, which
+        /// pages and dialogs reach through Application.Current.MainWindow,
+        /// the Extended card's Clone Device 1:1 among them (PadPage.xaml.cs
+        /// 6016-6019). It reads the services' own field, as PadForge's reads
+        /// the window's.</summary>
+        public global::PadForge.Services.SettingsService SettingsService => Services?._settingsService;
     }
 }
 

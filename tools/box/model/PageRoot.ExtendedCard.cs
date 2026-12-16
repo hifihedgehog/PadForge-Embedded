@@ -3,7 +3,8 @@
 // page (ExtendedCard.cs, lines.json PadPage.ExtendedCard.cs and
 // PadPage.ExtendedSettingResets.cs). The page sets the Customize switch and
 // the boxes' text through the card's members, and sends what WPF raises
-// after: a box's LostFocus and Enter, and the buttons' Clicks.
+// after: a box's LostFocus and Enter, and the buttons' Clicks, Clone Device
+// 1:1's among them (lines.json PadPage.ExtendedClone.cs).
 using BoxModel.Channel;
 using PadForge.ViewModels;
 
@@ -35,5 +36,10 @@ public sealed partial class PageRoot
         // (PadPage.SettingResets.cs 10-44). arg: {"tag": the button's Tag}.
         Add(gw, typeof(ExtendedConfigBar), "ResetExtendedSetting_Click", (o, a, _) =>
             ((ExtendedConfigBar)o).ResetSetting(StringOf(a, "tag")));
+        // Clone Device 1:1 (4442-4445): ExtendedCloneBtn_Click
+        // (PadPage.xaml.cs 5844-5907), which shows a notice or asks the
+        // confirm as the pad's ConfirmDialog. No arg.
+        Add(gw, typeof(ExtendedConfigBar), "ExtendedCloneBtn_Click", (o, _, _) =>
+            ((ExtendedConfigBar)o).Clone());
     }
 }
