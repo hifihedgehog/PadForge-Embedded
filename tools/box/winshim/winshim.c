@@ -62,6 +62,7 @@
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <sys/resource.h>
+#include <sys/stat.h>
 #include <sys/syscall.h>
 #include <time.h>
 #include <unistd.h>
@@ -849,25 +850,289 @@ EXPORT DWORD SetThreadExecutionState(DWORD flags)
 }
 
 /* Files and devices, for PadForge's HidHideController (HidHideController.cs
-   427, 781, 878, 2589 and 2608) and its Raw Input reader. The box has no
-   Windows file or device namespace. The path of a keyboard or mouse that Raw
-   Input lists opens, for the reader's HidD_GetAttributes and
-   HidD_GetProductString (open_device_path, below). Every other open fails
-   with ERROR_FILE_NOT_FOUND, the answer HidHideController gives for a PC
-   with no HidHide, whose control device is not there (lines 419-423). */
+   427, 781, 878, 2589 and 2608), its Raw Input reader and its recording
+   store. The box has no Windows device namespace. The path of a keyboard or
+   mouse that Raw Input lists opens, for the reader's HidD_GetAttributes and
+   HidD_GetProductString (open_device_path, below). A file or folder named by
+   its Linux path opens for reading (open_file_path, below). Every other open
+   fails with ERROR_FILE_NOT_FOUND, the answer HidHideController gives for a
+   PC with no HidHide, whose control device is not there (lines 419-423). */
 static HANDLE open_device_path(const WCHAR *name);
+static HANDLE open_file_path(const WCHAR *name, DWORD access, DWORD disposition, DWORD flags);
 
 EXPORT HANDLE CreateFileW(const WCHAR *name, DWORD access, DWORD share, void *security, DWORD disposition,
                           DWORD flags, HANDLE template_file)
 {
-    (void)access;
     (void)share;
     (void)security;
-    (void)disposition;
-    (void)flags;
     (void)template_file;
     HANDLE h = open_device_path(name);
-    return h ? h : (HANDLE)(intptr_t)-1;
+    if (h)
+        return h;
+    return open_file_path(name, access, disposition, flags);
+}
+
+/* ---- kernel32: files by their Linux path ---- */
+
+/* PadForge's recording store deletes a waiting recording, and sweeps the
+   files it left, through one handle per file: opened without following a
+   link at its name, its attributes, its final path and its age read on that
+   handle, which then deletes it (RecordingStore.cs 125-136, 142-181 and
+   225-273). The store's handle is a SafeFileHandle, which on Linux is a file
+   descriptor that .NET closes. So a file or folder named by an absolute
+   Linux path opens here as a descriptor, for reading only and only when it
+   exists (OPEN_EXISTING, no write access), as the store opens it. A folder
+   opens only with FILE_FLAG_BACKUP_SEMANTICS, as on Windows. With
+   FILE_FLAG_OPEN_REPARSE_POINT the open does not follow a link: a link opens
+   as itself (O_PATH), and its attributes then say it is a link
+   (FILE_ATTRIBUTE_REPARSE_POINT), which the store refuses. Any other open
+   fails with ERROR_FILE_NOT_FOUND, as before. */
+#define ERROR_PATH_NOT_FOUND 3
+#define ERROR_ACCESS_DENIED 5
+#define ERROR_INSUFFICIENT_BUFFER 122
+#define OPEN_EXISTING 3u
+#define GENERIC_WRITE_ACCESS 0x40000000u
+#define GENERIC_ALL_ACCESS 0x10000000u
+#define FILE_WRITE_ACCESS 0x0116u /* FILE_WRITE_DATA, FILE_APPEND_DATA, FILE_WRITE_EA, FILE_WRITE_ATTRIBUTES */
+#define FILE_FLAG_OPEN_REPARSE_POINT 0x00200000u
+#define FILE_FLAG_BACKUP_SEMANTICS 0x02000000u
+#define FILE_ATTRIBUTE_DIRECTORY 0x10u
+#define FILE_ATTRIBUTE_NORMAL 0x80u
+#define FILE_ATTRIBUTE_REPARSE_POINT 0x400u
+
+/* A UTF-16 path as UTF-8, surrogate pairs joined, or NULL. */
+static char *utf8_path(const WCHAR *w)
+{
+    size_t n = 0;
+    if (!w)
+        return NULL;
+    while (w[n])
+        n++;
+    char *s = malloc(n * 3 + 1);
+    if (!s)
+        return NULL;
+    size_t o = 0;
+    for (size_t i = 0; i < n; i++) {
+        uint32_t c = w[i];
+        if (c >= 0xD800 && c <= 0xDBFF && i + 1 < n && w[i + 1] >= 0xDC00 && w[i + 1] <= 0xDFFF)
+            c = 0x10000 + ((c - 0xD800) << 10) + (w[++i] - 0xDC00);
+        else if (c >= 0xD800 && c <= 0xDFFF) {
+            free(s);
+            return NULL;
+        }
+        if (c < 0x80)
+            s[o++] = (char)c;
+        else if (c < 0x800) {
+            s[o++] = (char)(0xC0 | (c >> 6));
+            s[o++] = (char)(0x80 | (c & 0x3F));
+        } else if (c < 0x10000) {
+            s[o++] = (char)(0xE0 | (c >> 12));
+            s[o++] = (char)(0x80 | ((c >> 6) & 0x3F));
+            s[o++] = (char)(0x80 | (c & 0x3F));
+        } else {
+            s[o++] = (char)(0xF0 | (c >> 18));
+            s[o++] = (char)(0x80 | ((c >> 12) & 0x3F));
+            s[o++] = (char)(0x80 | ((c >> 6) & 0x3F));
+            s[o++] = (char)(0x80 | (c & 0x3F));
+        }
+    }
+    s[o] = 0;
+    return s;
+}
+
+static HANDLE open_file_path(const WCHAR *name, DWORD access, DWORD disposition, DWORD flags)
+{
+    if (!name || name[0] != '/' || disposition != OPEN_EXISTING
+        || (access & (GENERIC_WRITE_ACCESS | GENERIC_ALL_ACCESS | FILE_WRITE_ACCESS))) {
+        errno = ERROR_FILE_NOT_FOUND;
+        return (HANDLE)(intptr_t)-1;
+    }
+    char *path = utf8_path(name);
+    if (!path) {
+        errno = ERROR_FILE_NOT_FOUND;
+        return (HANDLE)(intptr_t)-1;
+    }
+    int nofollow = (flags & FILE_FLAG_OPEN_REPARSE_POINT) ? O_NOFOLLOW : 0;
+    int fd = open(path, O_RDONLY | O_CLOEXEC | nofollow);
+    if (fd < 0 && errno == ELOOP && nofollow)
+        fd = open(path, O_PATH | O_CLOEXEC | O_NOFOLLOW);
+    int failed = errno;
+    free(path);
+    if (fd < 0) {
+        errno = failed == ENOENT ? ERROR_FILE_NOT_FOUND
+            : failed == ENOTDIR ? ERROR_PATH_NOT_FOUND
+            : failed == EACCES || failed == EPERM ? ERROR_ACCESS_DENIED
+            : ERROR_FILE_NOT_FOUND;
+        return (HANDLE)(intptr_t)-1;
+    }
+    struct stat st;
+    if (fstat(fd, &st) != 0 || (S_ISDIR(st.st_mode) && !(flags & FILE_FLAG_BACKUP_SEMANTICS))) {
+        close(fd);
+        errno = ERROR_ACCESS_DENIED;
+        return (HANDLE)(intptr_t)-1;
+    }
+    errno = 0;
+    return (HANDLE)(intptr_t)fd;
+}
+
+/* The descriptor a file handle holds, or -1 for any other handle. The
+   stand-in's own handles are heap addresses, far above any descriptor. */
+static int file_fd(HANDLE h)
+{
+    intptr_t v = (intptr_t)h;
+    return v >= 0 && v < (1 << 20) ? (int)v : -1;
+}
+
+/* A time as FILETIME: 100 ns units from 1601. */
+static int64_t filetime(struct timespec ts)
+{
+    return FILETIME_UNIX_EPOCH + (int64_t)ts.tv_sec * 10000000 + ts.tv_nsec / 100;
+}
+
+/* BY_HANDLE_FILE_INFORMATION (fileapi.h), 52 bytes. */
+typedef struct
+{
+    DWORD attributes;
+    DWORD creation_low, creation_high, access_low, access_high, write_low, write_high;
+    DWORD volume_serial, size_high, size_low, links, index_high, index_low;
+} BY_HANDLE_FILE_INFORMATION;
+
+/* GetFileInformationByHandle from the descriptor's stat: a folder, a link or
+   a plain file, the last access and write times, the size, the link count,
+   the device as the volume and the inode as the file's index. Linux's stat
+   keeps no creation time, so it reads 0. */
+EXPORT BOOL GetFileInformationByHandle(HANDLE h, BY_HANDLE_FILE_INFORMATION *info)
+{
+    struct stat st;
+    int fd = file_fd(h);
+    if (fd < 0 || !info || fstat(fd, &st) != 0) {
+        errno = ERROR_INVALID_HANDLE;
+        return 0;
+    }
+    memset(info, 0, sizeof(*info));
+    info->attributes = S_ISDIR(st.st_mode) ? FILE_ATTRIBUTE_DIRECTORY
+        : S_ISLNK(st.st_mode) ? FILE_ATTRIBUTE_REPARSE_POINT : FILE_ATTRIBUTE_NORMAL;
+    int64_t at = filetime(st.st_atim), wt = filetime(st.st_mtim);
+    info->access_low = (DWORD)at;
+    info->access_high = (DWORD)((uint64_t)at >> 32);
+    info->write_low = (DWORD)wt;
+    info->write_high = (DWORD)((uint64_t)wt >> 32);
+    info->volume_serial = (DWORD)st.st_dev;
+    info->size_high = (DWORD)((uint64_t)st.st_size >> 32);
+    info->size_low = (DWORD)st.st_size;
+    info->links = (DWORD)st.st_nlink;
+    info->index_high = (DWORD)((uint64_t)st.st_ino >> 32);
+    info->index_low = (DWORD)st.st_ino;
+    errno = 0;
+    return 1;
+}
+
+/* The path the descriptor names now, from /proc/self/fd, or NULL. */
+static char *fd_path(int fd)
+{
+    char link[64], *path = malloc(PATH_MAX);
+    if (!path)
+        return NULL;
+    snprintf(link, sizeof(link), "/proc/self/fd/%d", fd);
+    ssize_t n = readlink(link, path, PATH_MAX - 1);
+    if (n <= 0) {
+        free(path);
+        return NULL;
+    }
+    path[n] = 0;
+    return path;
+}
+
+/* GetFinalPathNameByHandleW: the descriptor's path as Linux resolves it, in
+   UTF-16. It gives the characters written, not counting the closing zero,
+   or the room needed with the zero when the buffer is too small, as Windows
+   does. The path has no \\?\ prefix, which the store would strip
+   (RecordingStore.cs 309-317). */
+EXPORT DWORD GetFinalPathNameByHandleW(HANDLE h, WCHAR *buffer, DWORD length, DWORD flags)
+{
+    (void)flags;
+    int fd = file_fd(h);
+    char *path = fd >= 0 ? fd_path(fd) : NULL;
+    if (!path) {
+        errno = ERROR_INVALID_HANDLE;
+        return 0;
+    }
+    WCHAR *w = malloc((strlen(path) + 1) * sizeof(WCHAR) * 2);
+    if (!w) {
+        free(path);
+        errno = ERROR_NOT_ENOUGH_MEMORY;
+        return 0;
+    }
+    size_t n = 0;
+    for (const unsigned char *s = (const unsigned char *)path; *s;) {
+        uint32_t c;
+        int more;
+        if (*s < 0x80) { c = *s; more = 0; }
+        else if ((*s & 0xE0) == 0xC0) { c = *s & 0x1F; more = 1; }
+        else if ((*s & 0xF0) == 0xE0) { c = *s & 0x0F; more = 2; }
+        else { c = *s & 0x07; more = 3; }
+        s++;
+        for (int i = 0; i < more && (*s & 0xC0) == 0x80; i++, s++)
+            c = (c << 6) | (*s & 0x3F);
+        if (c >= 0x10000) {
+            c -= 0x10000;
+            w[n++] = (WCHAR)(0xD800 + (c >> 10));
+            w[n++] = (WCHAR)(0xDC00 + (c & 0x3FF));
+        } else
+            w[n++] = (WCHAR)c;
+    }
+    free(path);
+    if (!buffer || length <= n) {
+        free(w);
+        errno = ERROR_INSUFFICIENT_BUFFER;
+        return (DWORD)(n + 1);
+    }
+    memcpy(buffer, w, n * sizeof(WCHAR));
+    buffer[n] = 0;
+    free(w);
+    errno = 0;
+    return (DWORD)n;
+}
+
+/* SetFileInformationByHandle with FileDispositionInfo (4) or
+   FileDispositionInfoEx (21) that asks for the delete: the file or folder
+   the descriptor names goes. Windows deletes through the handle itself.
+   Linux has no delete by descriptor, so the name the descriptor resolves to
+   now goes, which the store has just read and checked on that descriptor
+   (RecordingStore.cs 244-273). A disposition that asks for no delete changes
+   nothing. Any other class fails with ERROR_INVALID_PARAMETER. */
+EXPORT BOOL SetFileInformationByHandle(HANDLE h, int info_class, const void *info, DWORD size)
+{
+    int fd = file_fd(h);
+    if (fd < 0) {
+        errno = ERROR_INVALID_HANDLE;
+        return 0;
+    }
+    if (!info || !((info_class == 4 && size >= 1) || (info_class == 21 && size >= 4))) {
+        errno = ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    int del = info_class == 4 ? ((const unsigned char *)info)[0] != 0 : (((const uint32_t *)info)[0] & 1u) != 0;
+    if (!del) {
+        errno = 0;
+        return 1;
+    }
+    struct stat st;
+    char *path = fd_path(fd);
+    if (!path || fstat(fd, &st) != 0) {
+        free(path);
+        errno = ERROR_INVALID_HANDLE;
+        return 0;
+    }
+    int r = S_ISDIR(st.st_mode) ? rmdir(path) : unlink(path);
+    int failed = errno;
+    free(path);
+    if (r != 0) {
+        errno = failed == ENOENT ? ERROR_FILE_NOT_FOUND : ERROR_ACCESS_DENIED;
+        return 0;
+    }
+    errno = 0;
+    return 1;
 }
 
 /* The device tree as setupapi and hid.dll read it, for PadForge's device
@@ -1030,6 +1295,212 @@ EXPORT BOOL GetThreadTimes(HANDLE thread, int64_t *creation, int64_t *exit_time,
     if (user)
         user[0] = (int64_t)ru.ru_utime.tv_sec * 10000000 + (int64_t)ru.ru_utime.tv_usec * 10;
     return 1;
+}
+
+/* ---- The recorder's health line ---- */
+
+/* PadForge's problem recorder writes a health line every ten seconds:
+   PadForge's memory, processor and handles, its window and drawing objects,
+   and the machine's free memory, load and power (ProblemRecorder.Watch.cs
+   1033-1090). It runs on the recorder's thread, where a call the stand-in
+   lacked ended the recording (ProblemRecorder.cs 1019-1029). The box answers
+   each call from Linux's own counts. */
+
+/* GetCurrentProcess returns the pseudo handle for the calling process, -1,
+   as Windows does. */
+EXPORT HANDLE GetCurrentProcess(void)
+{
+    return (HANDLE)(intptr_t)-1;
+}
+
+/* A line of /proc/self/status or /proc/meminfo such as "VmRSS:  1234 kB", in
+   bytes, or -1 when the file has no such line. */
+static int64_t proc_kb(const char *file, const char *key)
+{
+    FILE *f = fopen(file, "r");
+    if (!f)
+        return -1;
+    char line[256];
+    size_t n = strlen(key);
+    int64_t v = -1;
+    while (fgets(line, sizeof(line), f)) {
+        if (strncmp(line, key, n) == 0 && line[n] == ':') {
+            long long kb;
+            if (sscanf(line + n + 1, "%lld", &kb) == 1)
+                v = (int64_t)kb * 1024;
+            break;
+        }
+    }
+    fclose(f);
+    return v;
+}
+
+/* PROCESS_MEMORY_COUNTERS (psapi.h). */
+typedef struct
+{
+    DWORD cb, page_faults;
+    size_t peak_working_set, working_set, quota_peak_paged, quota_paged, quota_peak_nonpaged, quota_nonpaged,
+        pagefile, peak_pagefile;
+} PROCESS_MEMORY_COUNTERS;
+
+/* K32GetProcessMemoryInfo for this process: the working set is what Linux
+   holds resident (VmRSS) and its peak (VmHWM), and the private bytes, which
+   Windows counts as PagefileUsage, are the anonymous memory resident or
+   swapped out (RssAnon and VmSwap). The page faults are the process's minor
+   and major faults. Another process fails with ERROR_INVALID_HANDLE. */
+EXPORT BOOL K32GetProcessMemoryInfo(HANDLE process, PROCESS_MEMORY_COUNTERS *counters, DWORD size)
+{
+    if (process != (HANDLE)(intptr_t)-1) {
+        errno = ERROR_INVALID_HANDLE;
+        return 0;
+    }
+    if (!counters || size < sizeof(PROCESS_MEMORY_COUNTERS)) {
+        errno = ERROR_INSUFFICIENT_BUFFER;
+        return 0;
+    }
+    int64_t rss = proc_kb("/proc/self/status", "VmRSS"), hwm = proc_kb("/proc/self/status", "VmHWM");
+    int64_t anon = proc_kb("/proc/self/status", "RssAnon"), swap = proc_kb("/proc/self/status", "VmSwap");
+    if (rss < 0) {
+        errno = ERROR_ACCESS_DENIED;
+        return 0;
+    }
+    struct rusage ru;
+    memset(counters, 0, sizeof(*counters));
+    counters->cb = sizeof(PROCESS_MEMORY_COUNTERS);
+    if (getrusage(RUSAGE_SELF, &ru) == 0)
+        counters->page_faults = (DWORD)(ru.ru_minflt + ru.ru_majflt);
+    counters->working_set = (size_t)rss;
+    counters->peak_working_set = (size_t)(hwm > rss ? hwm : rss);
+    counters->pagefile = (size_t)((anon > 0 ? anon : 0) + (swap > 0 ? swap : 0));
+    counters->peak_pagefile = counters->pagefile;
+    errno = 0;
+    return 1;
+}
+
+/* GetProcessHandleCount for this process: the descriptors it holds open, the
+   one that lists them left out. */
+EXPORT BOOL GetProcessHandleCount(HANDLE process, DWORD *count)
+{
+    if (process != (HANDLE)(intptr_t)-1 || !count) {
+        errno = ERROR_INVALID_HANDLE;
+        return 0;
+    }
+    DIR *d = opendir("/proc/self/fd");
+    if (!d) {
+        errno = ERROR_ACCESS_DENIED;
+        return 0;
+    }
+    DWORD n = 0;
+    struct dirent *e;
+    while ((e = readdir(d)) != NULL)
+        if (e->d_name[0] != '.')
+            n++;
+    closedir(d);
+    count[0] = n > 0 ? n - 1 : 0;
+    errno = 0;
+    return 1;
+}
+
+/* GetSystemTimes: the machine's idle, kernel and user time in 100 ns units,
+   from /proc/stat's first line, in clock ticks. Windows counts the idle time
+   inside the kernel time, and PadForge reads the busy share as the kernel
+   and user time less the idle time (ProblemRecorder.Watch.cs 1055-1063), so
+   the kernel time here holds the idle and I/O wait time too. */
+EXPORT BOOL GetSystemTimes(int64_t *idle, int64_t *kernel, int64_t *user)
+{
+    FILE *f = fopen("/proc/stat", "r");
+    unsigned long long u = 0, ni = 0, sy = 0, id = 0, io = 0, irq = 0, sirq = 0;
+    int got = f ? fscanf(f, "cpu %llu %llu %llu %llu %llu %llu %llu", &u, &ni, &sy, &id, &io, &irq, &sirq) : 0;
+    if (f)
+        fclose(f);
+    long hz = sysconf(_SC_CLK_TCK);
+    if (got < 4 || hz <= 0) {
+        errno = ERROR_ACCESS_DENIED;
+        return 0;
+    }
+    int64_t per = 10000000 / hz;
+    int64_t idle_t = (int64_t)(id + io) * per;
+    if (idle)
+        idle[0] = idle_t;
+    if (kernel)
+        kernel[0] = (int64_t)(sy + irq + sirq) * per + idle_t;
+    if (user)
+        user[0] = (int64_t)(u + ni) * per;
+    errno = 0;
+    return 1;
+}
+
+/* MEMORYSTATUSEX (sysinfoapi.h), 64 bytes. */
+typedef struct
+{
+    DWORD length, memory_load;
+    uint64_t total_phys, avail_phys, total_page_file, avail_page_file, total_virtual, avail_virtual,
+        avail_extended_virtual;
+} MEMORYSTATUSEX;
+
+/* GlobalMemoryStatusEx from /proc/meminfo: the machine's memory and what is
+   available (MemTotal and MemAvailable), and with the swap added the commit
+   room. The process's address space is not counted and reads 0. A length
+   other than the structure's fails with ERROR_INVALID_PARAMETER, as on
+   Windows. */
+EXPORT BOOL GlobalMemoryStatusEx(MEMORYSTATUSEX *status)
+{
+    if (!status || status->length != sizeof(MEMORYSTATUSEX)) {
+        errno = ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    int64_t total = proc_kb("/proc/meminfo", "MemTotal"), avail = proc_kb("/proc/meminfo", "MemAvailable");
+    int64_t swap = proc_kb("/proc/meminfo", "SwapTotal"), swap_free = proc_kb("/proc/meminfo", "SwapFree");
+    if (total <= 0 || avail < 0) {
+        errno = ERROR_ACCESS_DENIED;
+        return 0;
+    }
+    memset((char *)status + 4, 0, sizeof(MEMORYSTATUSEX) - 4);
+    status->memory_load = (DWORD)((total - avail) * 100 / total);
+    status->total_phys = (uint64_t)total;
+    status->avail_phys = (uint64_t)avail;
+    status->total_page_file = (uint64_t)total + (uint64_t)(swap > 0 ? swap : 0);
+    status->avail_page_file = (uint64_t)avail + (uint64_t)(swap_free > 0 ? swap_free : 0);
+    errno = 0;
+    return 1;
+}
+
+/* SYSTEM_POWER_STATUS (winbase.h). */
+typedef struct
+{
+    unsigned char ac_line_status, battery_flag, battery_life_percent, system_status_flag;
+    DWORD battery_life_time, battery_full_life_time;
+} SYSTEM_POWER_STATUS;
+
+/* GetSystemPowerStatus: the Raspberry Pi boards list no power supply in
+   /sys/class/power_supply, so the box says the power source and the battery
+   are unknown (255), as Windows says when it cannot tell, and PadForge
+   writes "power source unknown". */
+EXPORT BOOL GetSystemPowerStatus(SYSTEM_POWER_STATUS *status)
+{
+    if (!status) {
+        errno = ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    status->ac_line_status = 255;
+    status->battery_flag = 255;
+    status->battery_life_percent = 255;
+    status->system_status_flag = 0;
+    status->battery_life_time = 0xFFFFFFFFu;
+    status->battery_full_life_time = 0xFFFFFFFFu;
+    errno = 0;
+    return 1;
+}
+
+/* GetGuiResources: the box draws no windows, so the count of window and
+   drawing objects is 0 for any process, the answer Windows gives a process
+   with none. */
+EXPORT DWORD GetGuiResources(HANDLE process, DWORD flags)
+{
+    (void)process;
+    (void)flags;
+    errno = 0;
+    return 0;
 }
 
 /* Displays, for PadForge's DisplayBounds (Common/Crosshairs/DisplayBounds.cs
