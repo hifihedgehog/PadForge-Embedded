@@ -46,8 +46,11 @@ namespace PadForge.Views
         public string Password { get; private set; } = "";
     }
 
-    /// <summary>SettingsPage.xaml.cs 15, a page. The box makes none, so these
-    /// members are never reached.</summary>
+    /// <summary>SettingsPage.xaml.cs 15, a page. The box makes one, for the
+    /// handlers its page's calls run (PageRoot.Settings.cs, lines.json
+    /// SettingsPage.ControllerDatabase.cs). These members serve the group
+    /// buttons and the search, which the page draws, and are never
+    /// reached.</summary>
     public partial class SettingsPage : System.Windows.Controls.UserControl
     {
         internal PadForge.ViewModels.SettingsGroup? GroupOf(DependencyObject part) => throw new NotSupportedException(NoPage);

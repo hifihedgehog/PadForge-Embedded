@@ -79,7 +79,7 @@ namespace PadForge.Views
             "Title", "PrimaryButtonContent", "PrimaryButtonEnabled", "FindPartVisible", "SearchBoxText",
             "FindListItems", "FindListSelectedIndex", "FindEmptyVisible", "RowBoxVisible", "RowBoxText",
             "VerdictLineVisible", "VerdictLeadText", "VerdictLeadBrush", "VerdictDetailText", "ChangeLineVisible",
-            "ChangeLineText", "NoteLineText",
+            "ChangeLineText", "NoteLineText", "OpenFileButtonVisible",
         };
 
         static readonly System.Reflection.PropertyInfo[] PageProps =
@@ -180,6 +180,11 @@ namespace PadForge.Views
         public string ChangeLineText => ChangeLine.Text;
         public string NoteLineText => NoteLine.Text;
 
+        /// <summary>The foot's Open a File, which shows only in Add Rows
+        /// (90-95), the mode the Settings page's Add Rows opens
+        /// (DownloadFrom.cs).</summary>
+        public bool OpenFileButtonVisible => Shows(OpenFileButton);
+
         // The page's calls on the dialog's handlers.
 
         /// <summary>The primary button, Paste or Apply, and Enter, since it is
@@ -200,6 +205,27 @@ namespace PadForge.Views
         internal void Cancel()
         {
             DialogResult = false;
+            Changed();
+        }
+
+        /// <summary>Open a File (417-449) with the file the page sent, which
+        /// the open dialog answers with (Transfers.cs, ArmOpen): its text,
+        /// read once and no more than the cap, goes in the row box, which
+        /// runs the check. OpenFile_Click reads the file before it returns,
+        /// so the box deletes it then. A button that does not show takes no
+        /// click, as in WPF.</summary>
+        internal void OpenFile(string path)
+        {
+            try
+            {
+                if (!Shows(OpenFileButton)) return;
+                using (BoxModel.Transfers.ArmOpen(path))
+                    OpenFile_Click(OpenFileButton, new RoutedEventArgs());
+            }
+            finally
+            {
+                BoxModel.Transfers.Remove(path);
+            }
             Changed();
         }
 

@@ -151,8 +151,10 @@ public sealed partial class PageRoot
     /// too (Confirm.cs), since ConfirmDialog.Show waits in ShowDialog
     /// (ConfirmDialog.xaml.cs 56-65), a pad's Release Test window, which
     /// its pad holds as well (ReleaseTest.cs), the Devices page's SDL mapping
-    /// dialog, which the Devices view model holds (SdlMapping.cs), and
-    /// Controller Presets, which the settings hold (ManagePresets.cs). Its
+    /// dialog, which the Devices view model holds (SdlMapping.cs), the
+    /// Settings page's Add Rows and Download From, which the settings hold
+    /// (DownloadFrom.cs), and Controller Presets, which the settings hold
+    /// (ManagePresets.cs). Its
     /// Delete asks the confirm over it as ShowDialog does
     /// (ManageProfilesDialog.xaml.cs 175-178), so while that confirm is
     /// up, the page reaches only the confirm. Two calls stay open. The
@@ -170,7 +172,8 @@ public sealed partial class PageRoot
             if (pad.IconPicker is { } picker)
                 return ReferenceEquals(target, picker) ? null : "the icon picker is open";
         object profile = s.ProfileDialog, import = s.ImportConfigDialog, copyFrom = s.CopyFromDialog, shift = null, confirm = null,
-            release = null, sdl = vm.Devices?.SdlMappingDialog, presets = s.ManageProfilesDialog;
+            release = null, sdl = vm.Devices?.SdlMappingDialog, presets = s.ManageProfilesDialog,
+            addRows = s.SdlMappingDialog, downloadFrom = s.DownloadFromDialog;
         foreach (var pad in vm.Pads)
         {
             shift ??= pad.ShiftDialog;
@@ -178,12 +181,13 @@ public sealed partial class PageRoot
             release ??= pad.ReleaseTestDialog;
         }
         if (profile == null && import == null && copyFrom == null && shift == null && confirm == null && release == null
-            && sdl == null && presets == null)
+            && sdl == null && presets == null && addRows == null && downloadFrom == null)
             return null;
         if (presets != null && confirm != null && ReferenceEquals(target, presets)) return "a dialog is open";
         if (target != null && (ReferenceEquals(target, profile) || ReferenceEquals(target, import)
             || ReferenceEquals(target, copyFrom) || ReferenceEquals(target, shift) || ReferenceEquals(target, confirm)
-            || ReferenceEquals(target, release) || ReferenceEquals(target, sdl) || ReferenceEquals(target, presets)))
+            || ReferenceEquals(target, release) || ReferenceEquals(target, sdl) || ReferenceEquals(target, presets)
+            || ReferenceEquals(target, addRows) || ReferenceEquals(target, downloadFrom)))
             return null;
         if (target is ProfilesPage && name == "ImportDroppedFiles" && import != null) return null;
         return "a dialog is open";
