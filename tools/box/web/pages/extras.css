@@ -823,6 +823,8 @@
 #page-extras .ex-ov-boxes .ex-check {
     margin: 2px 10px 2px 0;
     padding: 5px 11px 6px 0;
+}
+#page-extras .ex-ov-boxes .ex-check:not(:has(input:disabled)) {
     color: var(--TextFillColorSecondaryBrush);
 }
 #page-extras .ex-ov-slider {
