@@ -396,7 +396,19 @@
         head.appendChild(lead);
         var sw = S.h("div", "ex-page-switch");
         var on = kit.switchCheck(m.src, vm, x.on, W.Dashboard_EnableWeb);
-        on.classList.add("shows-state");
+        // SwitchLook.ShowState (569, ControllerIcons.xaml 1013-1036): On or
+        // Off 10 before the track, in the secondary color, and in the hot
+        // ember while on.
+        var state = S.h("span", "ex-sw-state");
+        state.setAttribute("aria-hidden", "true");
+        on.insertBefore(state, on.firstChild);
+        function stateShown() {
+            var lit = vm[x.on] === true;
+            state.textContent = lit ? W.Common_On : W.Common_Off;
+            state.classList.toggle("on", lit);
+        }
+        m.src.watch(vm, x.on, stateShown);
+        stateShown();
         sw.appendChild(on);
         sw.appendChild(reset(m, x.on, W.Dashboard_EnableWeb));
         head.appendChild(sw);

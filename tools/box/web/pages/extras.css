@@ -257,6 +257,13 @@
     display: flex;
     align-items: center;
 }
+#page-extras .ex-sw-state {
+    margin-right: 10px;
+    color: var(--TextFillColorSecondaryBrush);
+}
+#page-extras .ex-sw-state.on {
+    color: var(--EmberHotBrush);
+}
 /* ExtraBadge (ControllerIcons.xaml 1246-1268): 40 square, corners 10, the
    raised steel with the glyph at 18 in the secondary color, and the ember
    well with the hot ember while on. */
