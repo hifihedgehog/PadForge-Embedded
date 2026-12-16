@@ -441,15 +441,28 @@
     margin-top: 6px;
 }
 
-/* More (693-791), 16 under the cards. The rows' labels are 230 wide
-   (545-547), ExtraLabel (129-139): 14 in the text color, 12 before the
-   row's parts, wrapping. */
+/* More, 16 under the cards, in a FoldList with no gap under it (Gap="0",
+   693, 951, 1569 and 1673). The rows' labels are DzLabel (141-143), 260
+   wide, which the Web Controller's page draws 230 wide (545-547) and Head
+   Tracking's 300 (806-809). ExtraLabel (129-139): 14 in the text color,
+   12 before the row's parts, wrapping, and in the disabled color while
+   its row rests. */
 #page-extras .ex-folds {
     margin-top: 16px;
+    --Gap: 0px;
+}
+#page-extras .ex-extra-page[data-key="WebController"] .ex-label {
+    width: 230px;
+}
+#page-extras .ex-extra-page[data-key="HeadTracking"] .ex-label {
+    width: 300px;
+}
+#page-extras .ex-label.disabled {
+    color: var(--TextFillColorDisabledBrush);
 }
 #page-extras .ex-label {
     flex: none;
-    width: 230px;
+    width: 260px;
     margin-right: 12px;
     color: var(--TextFillColorPrimaryBrush);
     font-size: 14px;
@@ -477,6 +490,12 @@
 }
 #page-extras .ex-number.ex-port > .text-box {
     width: 96px;
+}
+/* ExtraNumberBox 72 wide, its text at the right (156-164, 931-1035). */
+#page-extras .ex-number.ex-w72 > .text-box {
+    width: 72px;
+    text-align: right;
+    font-variant-numeric: normal;
 }
 /* ExtraField (174-181): 120 wide, 34 tall at the least, 10 inside at its
    sides, the code's figures tabular. New Code 12 after it, 34 tall at the
@@ -669,7 +688,26 @@
 #page-extras .ex-host {
     width: 200px;
 }
-/* ExtraNote under the folds (1620). */
+/* ExtraNote (210-212) under the folds (1044 and 1620), 14 under them. */
 #page-extras .ex-note {
-    margin-top: 16px;
+    margin-top: 14px;
+}
+/* A link in a note (213-222): the link's color, underlined, lighter under
+   the pointer, in the note's own words. */
+#page-extras .ex-inline-link {
+    display: inline;
+    font: inherit;
+}
+/* Head Tracking (794-1046). ExtraCard (121-123): 16 under what is over
+   it. A row's note at the control column, 312 in, 4 into the row over it
+   and 10 over the next (810-814). The per-axis note 10 under the port's
+   row and 2 over the axes (988). */
+#page-extras .ex-ht-card {
+    margin: 16px 0 0;
+}
+#page-extras .ex-ht-note {
+    margin: -4px 12px 10px 312px;
+}
+#page-extras .ex-ht-axis-note {
+    margin: 10px 0 2px;
 }

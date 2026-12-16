@@ -28,12 +28,21 @@
         Extras_Group_Play: "More Ways to Play",                      // 441
         Extras_Group_Send: "Send It Elsewhere",                      // 442
         Extras_Tile_WebController: "Use a phone or tablet as a controller.", // 445
+        Extras_Tile_HeadTracking: "Look around with a head tracker or VR headset.", // 446
         Extras_Tile_RemoteLink: "Drive the virtual controllers on another PC.", // 449
         Extras_Tile_MotionServer: "Send controller motion to emulators.", // 450
         Extras_More_WebController: "Port, plain HTTP, access code",  // 460
         Extras_More_RemoteLink: "Auto-Reconnect, port, pairing identity, connect by address", // 461
+        Extras_PageLine_HeadTracking: "Look around with a head tracker or VR headset while both thumbs stay on the " +
+            "buttons.",                                              // 465
         Extras_PageLine_MotionServer: "Send controller motion to emulators that read a DSU motion source.", // 467
         Extras_StatusHint_MotionServer: "In an emulator on this PC, add a motion source at 127.0.0.1 and this port.", // 470
+        Extras_Note_HeadTracking: "The head pose is the Head Tracker row on [Devices]. Map head yaw to a stick axis " +
+            "in a controller\u2019s Mappings section.",                // 472
+        Extras_HeadTracking_Sources: "Sources",                      // 475
+        Extras_HeadTracking_UdpHint: "OpenTrack and anything that sends its UDP format.", // 476
+        Extras_HeadTracking_Range: "Range",                          // 477
+        Extras_HeadTracking_AxisNote: "Per-Axis Range. Zero follows the range above.", // 478
         Extras_CopyAddress: "Copy Address",                          // 500
         Extras_WebController_ConnectTitle: "Connect a Phone",        // 502
         Extras_WebController_Step1: "Put the phone on the same network as this PC.", // 503
@@ -56,6 +65,9 @@
         Dashboard_RemoteLinkPort: "Remote Link Port",                // 804
         Dashboard_MotionServerPort: "Motion Server Port",            // 805
         Dashboard_DsuFooter: "Provides gyro and accelerometer data to Cemu, Dolphin, Yuzu, etc.", // 806
+        Dashboard_HeadTrackingFooter: "Works with OpenTrack and any tracker that sends its UDP output or writes " +
+            "FreeTrack 2.0 shared memory, and with an OpenXR runtime on this machine that can run a session in the " +
+            "background.",                                           // 1018
         Dashboard_WebController: "Web Controller",                   // 1038
         Dashboard_WebDescription: "Use a phone or tablet as a controller. Nothing to install on the phone.", // 1039
         Dashboard_EnableWeb: "Enable Web Controller Server",         // 1040
@@ -85,11 +97,41 @@
             "connecting. It would have to pair again.",              // 1068
         RemoteLink_Revoke: "Revoke",                                 // 1069
         RemoteLink_RevokeAll: "Revoke All",                          // 1070
+        Pad_ResetSection_Format: "Reset {0}",                        // 2087
+        Pad_ResetAll: "Reset All",                                   // 2400
         Macro_Name: "Name",                                          // 2603
         RemoteLink_IdentityTitle: "Pairing Identity",                // 4440
         RemoteLink_IdentityDescription: "How this PC\u2019s pairing identity is stored. Choose a portable mode " +
             "to carry your pairings on a thumb drive between machines.", // 4443
         RemoteLink_AutoReconnect: "Auto-Reconnect",                  // 4519
+        Dashboard_HeadTracking: "Head Tracking",                     // 4713
+        Dashboard_HeadTrackingDesc: "Reads a head pose from OpenTrack\u2019s UDP output, from the FreeTrack 2.0 " +
+            "shared memory, or from a VR headset through an OpenXR runtime, and exposes it as six axes on a Head " +
+            "Tracker device: yaw, pitch, roll, and the three translations. Map head yaw to a stick axis to look " +
+            "around while both thumbs stay on the buttons.",          // 4714
+        Dashboard_HeadTrackingEnable: "Enable UDP Tracking Input",   // 4715
+        Dashboard_HeadTrackingEnable_Tooltip: "Receive head tracking over UDP. FreeTrack input can be enabled " +
+            "separately.",                                           // 4716
+        Dashboard_HeadTrackingPort: "UDP Port",                      // 4732
+        Dashboard_HeadTrackingPort_Tooltip: "The port OpenTrack\u2019s \u201cUDP over network\u201d output sends to. " +
+            "OpenTrack\u2019s default is 4242.",                      // 4733
+        Dashboard_HeadTrackingRotationRange: "Rotation Range (degrees)", // 4734
+        Dashboard_HeadTrackingRotationRange_Tooltip: "Head rotation that moves the yaw, pitch, and roll axes to " +
+            "full deflection.",                                      // 4735
+        Dashboard_HeadTrackingTranslationRange: "Translation Range (cm)", // 4736
+        Dashboard_HeadTrackingTranslationRange_Tooltip: "Head travel that moves the X, Y, and Z axes to full " +
+            "deflection.",                                           // 4737
+        Dashboard_HeadTrackingAxisRanges: "Per-Axis Range",          // 4738
+        Dashboard_HeadTrackingAxisRangesDesc: "Set one axis on its own. Zero follows the range above. Rotation is " +
+            "in degrees, travel in centimeters.",                    // 4739
+        Dashboard_HeadTrackingAxisRange_Tooltip: "Movement on this axis at full deflection. Zero follows the shared " +
+            "range above.",                                          // 4740
+        Dashboard_HeadTrackingAxisYaw: "Yaw",                        // 4741
+        Dashboard_HeadTrackingAxisPitch: "Pitch",                    // 4742
+        Dashboard_HeadTrackingAxisRoll: "Roll",                      // 4743
+        Dashboard_HeadTrackingAxisX: "Lean Left and Right",          // 4744
+        Dashboard_HeadTrackingAxisY: "Rise and Crouch",              // 4745
+        Dashboard_HeadTrackingAxisZ: "Lean Forward and Back",        // 4746
         Dashboard_RemoteLinkMyCode: "This PC\u2019s Code",                  // 5517
         Dashboard_RemoteLinkMyCode_Hint: "Swap codes with the other person: paste theirs into Connect by " +
             "Address, under More, while they paste yours, then you both click Pair / Connect. That opens a direct " +
@@ -116,6 +158,15 @@
             key: "WebController", group: "Play", symbol: "Globe24", title: W.Dashboard_WebController,
             line: W.Extras_Tile_WebController, switchLabel: W.Dashboard_EnableWeb, action: W.Home_ShowQr,
             on: "EnableWebController", status: "WebControllerStatus", page: webControllerPage
+        },
+        // Person24 stands in for MDL2's E77B, Contact, as for the head
+        // tracker's device kind (controls/controls.js, E77B). The switch's
+        // reset is ResetHeadTrackingSourcesCommand (842).
+        {
+            key: "HeadTracking", group: "Play", symbol: "Person24", title: W.Dashboard_HeadTracking,
+            line: W.Extras_Tile_HeadTracking, switchLabel: W.Dashboard_HeadTracking,
+            on: "HeadTrackingAnyEnabled", status: "HeadTrackingStatus", page: headTrackingPage,
+            resetCommand: "ResetHeadTrackingSourcesCommand"
         },
         // Router24 stands in for MDL2's E969, a device sending.
         {
@@ -394,14 +445,19 @@
         return true;
     }
 
-    // A port in the page's NumberBox (ExtraPortBox, 167-170): WPF-UI's
-    // NumberBox 120 wide, 1024 to 65535, written a second after the last
-    // change (Delay=1000, 702 and 720), on Enter and when the focus leaves.
-    function portBox(m, prop, label) {
+    // A number as the boards draw one (ExtraNumberBox and ExtraPortBox,
+    // 153-171). WPF-UI's NumberBox takes typed text as its value on Enter
+    // and when it loses the focus (NumberBox.cs 280-315), and the shared
+    // NumberBox says "change" then (controls/controls.js, kinds.NumberBox).
+    // A binding's Delay holds the write that long after Enter, while losing
+    // the focus writes at once (UpdateSource, 304-315). o: { min, max,
+    // delay, tip }.
+    function numberBox(m, prop, label, o) {
         var box = S.h("span", "ex-number");
         box.setAttribute("data-ui", "NumberBox");
-        box.setAttribute("data-min", "1024");
-        box.setAttribute("data-max", "65535");
+        box.setAttribute("data-min", String(o.min));
+        box.setAttribute("data-max", String(o.max));
+        if (o.tip) box.title = o.tip;
         var input = m.kit.keyboardRing(m.src, S.h("input", "text-box"));
         input.type = "text";
         input.spellcheck = false;
@@ -425,19 +481,31 @@
             }
             m.src.settle(m.vm, prop, shown);
         }
-        input.addEventListener("change", write);
-        input.addEventListener("input", function () {
+        input.addEventListener("change", function () {
             window.clearTimeout(timer);
-            timer = window.setTimeout(write, 1000);
+            timer = 0;
+            if (o.delay && document.activeElement === input) timer = window.setTimeout(write, o.delay);
+            else write();
         });
         m.src.watch(m.vm, prop, function (now) { if (!ours(sent, now)) shown(now); });
         box.stInput = input;
+        box.setEnabled = function (on) {
+            input.disabled = !on;
+            box.classList.toggle("disabled", !on);
+        };
         return box;
     }
 
-    // An extra's head (556-575, 1369-1388 and 1634-1653): the badge, the
-    // title and its line, with a tooltip where PadForge gives one, then the
-    // switch with its state and its reset.
+    // A port: 1024 to 65535, written a second after Enter (Delay=1000, 702,
+    // 720, 1585 and 1682).
+    function portBox(m, prop, label) {
+        return numberBox(m, prop, label, { min: 1024, max: 65535, delay: 1000 });
+    }
+
+    // An extra's head (556-575, 823-844, 1369-1388 and 1634-1653): the
+    // badge, the title and its line, with a tooltip where PadForge gives
+    // one, then the switch with its state and its reset, ResetSettingCommand
+    // or the extra's own command.
     function pageHead(m, x, line, lineTip) {
         var vm = m.vm, kit = m.kit;
         var head = S.h("div", "ex-page-head");
@@ -466,7 +534,7 @@
         m.src.watch(vm, x.on, stateShown);
         stateShown();
         sw.appendChild(on);
-        sw.appendChild(reset(m, x.on, x.switchLabel));
+        sw.appendChild(x.resetCommand ? commandReset(m, x.resetCommand, x.switchLabel) : reset(m, x.on, x.switchLabel));
         head.appendChild(sw);
         return head;
     }
@@ -673,6 +741,128 @@
         }
         m.src.watch(vm, ["WebControllerPlainStatus", "WebControllerPlainUrl", "HasWebControllerPlainQr", "WebControllerPlainQrPng"], plainShown);
         plainShown();
+    }
+
+    // -- Head Tracking's page (794-1046) --
+    // Its board draws the labels 300 wide (806-809) and a row's note at the
+    // control column (810-814). The page's switch is on while any of the
+    // three inputs is (HeadTrackingAnyEnabled). The FreeTrack and OpenXR
+    // inputs, OpenXR's runtime and Set Neutral, which acts on the headset
+    // alone (Strings.resx 4748), are Windows-only,
+    // so the page draws the UDP input, the ranges, the UDP
+    // port and the note.
+
+    function headTrackingPage(m, x) {
+        var vm = m.vm, kit = m.kit;
+        var page = S.h("section", "ex-extra-page");
+        page.setAttribute("data-key", x.key);
+        page.appendChild(crumb(m, W.Dashboard_HeadTracking));
+        page.appendChild(pageHead(m, x, W.Extras_PageLine_HeadTracking, W.Dashboard_HeadTrackingDesc));
+
+        // The Head Tracker row's source line (845-863): the flame, which
+        // burns while a pose arrives, and the status.
+        var status = S.h("div", "card-border ex-status-card");
+        status.appendChild(statusFlame(m, "HeadTrackingAnyEnabled", "IsHeadTrackingReceiving"));
+        var words = S.h("span", "ex-status-text");
+        words.setAttribute("aria-live", "polite");
+        status.appendChild(words);
+        page.appendChild(status);
+        function statusShown() { words.textContent = str(vm.HeadTrackingStatus); }
+        m.src.watch(vm, "HeadTrackingStatus", statusShown);
+        statusShown();
+
+        // Sources (864-911): the UDP input with its note.
+        var sources = headCard(m, W.Extras_HeadTracking_Sources, W.Dashboard_HeadTrackingFooter, "ResetHeadTrackingSourcesCommand");
+        var udp = row(m, W.Dashboard_HeadTrackingEnable, W.Dashboard_HeadTrackingEnable_Tooltip);
+        udp.add(kit.switchCheck(m.src, vm, "HeadTrackingEnabled", W.Dashboard_HeadTrackingEnable, W.Dashboard_HeadTrackingEnable_Tooltip),
+            commandReset(m, "ResetHeadTrackingEnabledCommand", W.Dashboard_HeadTrackingEnable));
+        sources.appendChild(udp);
+        sources.appendChild(S.h("div", "ex-small ex-ht-note", W.Extras_HeadTracking_UdpHint));
+        page.appendChild(sources);
+
+        // Range (912-950): the rotation and translation that reach full
+        // deflection.
+        var range = headCard(m, W.Extras_HeadTracking_Range, "", "ResetHeadTrackingRangesCommand");
+        range.appendChild(rangeRow(m, "HeadTrackingRotationRange", W.Dashboard_HeadTrackingRotationRange,
+            W.Dashboard_HeadTrackingRotationRange_Tooltip, 1, 180, "ResetHeadTrackingRotationRangeCommand"));
+        range.appendChild(rangeRow(m, "HeadTrackingTranslationRange", W.Dashboard_HeadTrackingTranslationRange,
+            W.Dashboard_HeadTrackingTranslationRange_Tooltip, 1, 500, "ResetHeadTrackingTranslationRangeCommand"));
+        page.appendChild(range);
+
+        // More (951-1040): the UDP port, which rests while the UDP input is
+        // off (964-974), then the per-axis ranges under their note. The hint
+        // names the settings under More (955-962), two of them here.
+        var folds = S.h("div", "fold-list ex-folds");
+        var more = kit.moreRow("Extras.HeadTracking.More", W.Common_More,
+            W.Dashboard_HeadTrackingPort + ", " + W.Dashboard_HeadTrackingAxisRanges);
+        more.classList.add("more-card-row", "ex-more");
+        var portRow = row(m, W.Dashboard_HeadTrackingPort, W.Dashboard_HeadTrackingPort_Tooltip);
+        var port = numberBox(m, "HeadTrackingUdpPort", W.Dashboard_HeadTrackingPort,
+            { min: 1, max: 65535, delay: 1000, tip: W.Dashboard_HeadTrackingPort_Tooltip });
+        port.classList.add("ex-w72");
+        var portReset = commandReset(m, "ResetHeadTrackingPortCommand", W.Dashboard_HeadTrackingPort);
+        portRow.add(port, portReset);
+        more.body.appendChild(portRow);
+        function portOn() {
+            var on = vm.HeadTrackingEnabled === true;
+            port.setEnabled(on);
+            portReset.setEnabled(on);
+            var label = portRow.querySelector(".ex-label");
+            if (label) label.classList.toggle("disabled", !on);
+        }
+        m.src.watch(vm, "HeadTrackingEnabled", portOn);
+        portOn();
+        var note = S.h("div", "ex-small ex-ht-axis-note", W.Extras_HeadTracking_AxisNote);
+        note.title = W.Dashboard_HeadTrackingAxisRangesDesc;
+        more.body.appendChild(note);
+        [["Yaw", 180], ["Pitch", 180], ["Roll", 180], ["X", 500], ["Y", 500], ["Z", 500]].forEach(function (a) {
+            more.body.appendChild(rangeRow(m, "HeadTrackingRange" + a[0], W["Dashboard_HeadTrackingAxis" + a[0]],
+                W.Dashboard_HeadTrackingAxisRange_Tooltip, 0, a[1], "ResetHeadTrackingRange" + a[0] + "Command", true));
+        });
+        folds.appendChild(more);
+        page.appendChild(folds);
+
+        // The note (1042-1044): Devices in its brackets is a link to the
+        // Devices page (DevicesLink_Click, ExtrasPage.xaml.cs 174-175).
+        var foot = S.h("div", "ex-small ex-note");
+        var text = W.Extras_Note_HeadTracking, a = text.indexOf("["), b = text.indexOf("]", a + 1);
+        foot.appendChild(document.createTextNode(text.slice(0, a)));
+        var link = S.h("button", "ex-link ex-inline-link", text.slice(a + 1, b));
+        link.type = "button";
+        link.addEventListener("click", function () { S.go("#/devices"); });
+        foot.appendChild(link);
+        foot.appendChild(document.createTextNode(text.slice(b + 1)));
+        page.appendChild(foot);
+        return page;
+    }
+
+    // An ExtraCard (865-911 and 913-950): the title, with its tooltip where
+    // PadForge gives one, and Reset All at its end with Reset and the title
+    // as its tooltip (Pad_ResetSection_Format), 4 over the rows.
+    function headCard(m, title, tip, command) {
+        var card = S.h("div", "card-border ex-ht-card");
+        var head = S.h("div", "ex-card-head");
+        var words = S.h("h2", "ex-card-title", title);
+        if (tip) words.title = tip;
+        head.appendChild(words);
+        var all = S.h("button", "ui-button quiet-reset reset-all", W.Pad_ResetAll);
+        all.type = "button";
+        all.title = W.Pad_ResetSection_Format.replace("{0}", title);
+        m.kit.commandButton(m.src, all, m.vm, command);
+        head.appendChild(all);
+        card.appendChild(head);
+        return card;
+    }
+
+    // A range's row (928-948 and 990-1037): its label, its NumberBox 72
+    // wide with its tooltip, written on Enter and when the focus leaves,
+    // and its reset. The per-axis rows' labels carry no tooltip.
+    function rangeRow(m, prop, label, tip, min, max, command, axis) {
+        var r = row(m, label, axis ? "" : tip);
+        var box = numberBox(m, prop, label, { min: min, max: max, tip: tip });
+        box.classList.add("ex-w72");
+        r.add(box, commandReset(m, command, label));
+        return r;
     }
 
     // -- Remote Link's page (1357-1622) --
