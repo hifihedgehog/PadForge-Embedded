@@ -194,6 +194,15 @@ public sealed class PageServer
     /// either.</summary>
     public const string PasteHeader = "X-PadForge-Paste";
 
+    /// <summary>The header that marks a posted file as one for an open
+    /// dialog of PadForge's that offers All Files, such as Controller
+    /// Presets' Import from File (ManageProfilesDialog.xaml.cs 190-196,
+    /// Strings.resx FileDialog_AllFilesFilter), so the box takes a file of
+    /// any name, which the call then names by its token
+    /// (PageRoot.ExtendedCard.cs). Another site cannot send it
+    /// either.</summary>
+    public const string OpenHeader = "X-PadForge-Open";
+
     /// <summary>A file the page posts for an import, or a text for a paste:
     /// its body is the file or the text, and the answer is { "token" } for
     /// the call that reads it.</summary>
@@ -206,10 +215,11 @@ public sealed class PageServer
             await Text(res, 400, "text/plain", "The file has no name.");
             return;
         }
+        bool open = !string.IsNullOrEmpty(req.Headers[OpenHeader]);
         var (token, why) = paste
             ? await Transfers.ReceivePaste(req.InputStream, req.ContentLength64, _stop.Token)
             : await Transfers.Receive(Uri.UnescapeDataString(header),
-                PadForge.Views.ProfilesPage.IsImportableFile, req.InputStream, req.ContentLength64, _stop.Token);
+                open ? _ => true : PadForge.Views.ProfilesPage.IsImportableFile, req.InputStream, req.ContentLength64, _stop.Token);
         switch (why)
         {
             case Transfers.Refusal.None:

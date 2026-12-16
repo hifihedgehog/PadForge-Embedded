@@ -3038,6 +3038,157 @@
     "suffix": "    }\n}"
   },
   {
+    "name": "ManageProfilesDialog.Values.cs",
+    "source": "PadForge.App/Views/ManageProfilesDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 17
+      },
+      {
+        "text": "    public partial class ManageProfilesDialog : Window"
+      },
+      {
+        "first": 19,
+        "last": 19
+      },
+      {
+        "text": "        // The controls these lines read and set, by their names in\n        // ManageProfilesDialog.xaml: the presets added and their list (49\n        // and 53), Import from File (104), the connected devices' picker\n        // and its Import, which starts turned off (113 and 117), and the\n        // status line (122). The page reads them through ManagePresets.cs.\n        internal readonly System.Windows.Controls.StackPanel ImportedBlock = new();\n        internal readonly System.Windows.Controls.ListBox ImportedList = new();\n        internal readonly System.Windows.Controls.Button ImportFromFileButton = new();\n        internal readonly System.Windows.Controls.ComboBox DeviceList = new();\n        internal readonly System.Windows.Controls.Button ImportButton = new() { IsEnabled = false };\n        internal readonly System.Windows.Controls.TextBlock StatusText = new();\n"
+      },
+      {
+        "first": 20,
+        "last": 89
+      },
+      {
+        "text": "            // 90: InitializeComponent, which makes the controls above."
+      },
+      {
+        "first": 91,
+        "last": 94
+      },
+      {
+        "text": "                // 95: the connected devices' count, left out with their\n                // picker until the box lists its HID interfaces\n                // (ManagePresets.cs)."
+      },
+      {
+        "first": 96,
+        "last": 126
+      },
+      {
+        "text": "            // The page hears what the controls hold now. SetBusy(false)\n            // ends each import, after its last await (231 and 368), so\n            // the page hears the import's list and status line too.\n            Changed();"
+      },
+      {
+        "first": 127,
+        "last": 157
+      },
+      {
+        "text": "                // 158-159, with the file's name as the page saves it in\n                // place of the box's path (Transfers.cs).\n                StatusText.Text = string.Format(\n                    Strings.Instance.ManageProfiles_StatusExported_Format, BoxModel.Transfers.ShownName(dlg.FileName));"
+      },
+      {
+        "first": 160,
+        "last": 174
+      },
+      {
+        "text": "            // 175-178: ConfirmDialog.Show, which the page shows over this\n            // dialog (ShowConfirm, ManagePresets.cs). The lines after it\n            // run when the confirm's action closes it, and none of them\n            // run when Cancel or Escape closes it. Its owner, this\n            // dialog, is left out: the page centers the confirm.\n            ShowConfirm(ConfirmDialog.Open(Strings.Instance.ManageProfiles_DeleteTitle,\n                    string.Format(Strings.Instance.ManageProfiles_DeleteConfirm_Format, row.Name),\n                    Strings.Instance.ManageProfiles_Delete), () =>\n            {"
+      },
+      {
+        "first": 180,
+        "last": 184
+      },
+      {
+        "text": "            });"
+      },
+      {
+        "first": 185,
+        "last": 379
+      }
+    ],
+    "check": {
+      "11": "namespace PadForge.Views",
+      "17": "/// </summary>",
+      "18": "public partial class ManageProfilesDialog : DialogWindow",
+      "19": "{",
+      "20": "/// <summary>Row model for the imported-profiles list.</summary>",
+      "83": "public string ImportedProfileId { get; private set; }",
+      "87": "public ManageProfilesDialog(Services.SettingsService settingsService)",
+      "89": "_settingsService = settingsService;",
+      "90": "InitializeComponent();",
+      "91": "",
+      "94": "RefreshImportedList();",
+      "95": "_ = PopulateDevices(sayCount: true);",
+      "96": "ImportFromFileButton.Focus();",
+      "98": "Closed += (_, _) => _closed = true;",
+      "113": "private void SetBusy(bool busy)",
+      "126": "back.Focus();",
+      "127": "}",
+      "143": "private void ExportRow_Click(object sender, RoutedEventArgs e)",
+      "153": "if (dlg.ShowDialog(this) != true) return;",
+      "157": "_settingsService.ExportUserProfile(row.Id, dlg.FileName);",
+      "158": "StatusText.Text = string.Format(",
+      "159": "Strings.Instance.ManageProfiles_StatusExported_Format, dlg.FileName);",
+      "160": "}",
+      "171": "private void DeleteRow_Click(object sender, RoutedEventArgs e)",
+      "173": "if ((sender as FrameworkElement)?.Tag is not ImportedProfileRow row) return;",
+      "174": "",
+      "175": "if (!ConfirmDialog.Show(this, Strings.Instance.ManageProfiles_DeleteTitle,",
+      "176": "string.Format(Strings.Instance.ManageProfiles_DeleteConfirm_Format, row.Name),",
+      "177": "Strings.Instance.ManageProfiles_Delete))",
+      "178": "return;",
+      "179": "",
+      "180": "_settingsService.RemoveUserProfile(row.Id);",
+      "184": "ImportFromFileButton.Focus();",
+      "185": "}",
+      "197": "if (dlg.ShowDialog(this) != true) return;",
+      "231": "finally { SetBusy(false); }",
+      "336": "private void CloseButton_Click(object sender, RoutedEventArgs e)",
+      "337": "=> DialogResult = !string.IsNullOrWhiteSpace(ImportedProfileId);",
+      "368": "finally { SetBusy(false); }",
+      "378": "}",
+      "379": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "PadPage.ExtendedImport.cs",
+    "source": "PadForge.App/Views/PadPage.xaml.cs",
+    "parts": [
+      {
+        "first": 5809,
+        "last": 5820
+      },
+      {
+        "text": "            // 5821: ShowDialog, which the page shows (ShowPresetsDialog,\n            // ManagePresets.cs). The lines from it on run once the dialog\n            // closes, when the box's ShowDialog answers the result it\n            // closed with.\n            ShowPresetsDialog(dialog, () =>\n            {"
+      },
+      {
+        "first": 5821,
+        "last": 5833
+      },
+      {
+        "text": "            });"
+      },
+      {
+        "first": 5834,
+        "last": 5834
+      }
+    ],
+    "check": {
+      "5809": "private void ExtendedImportBtn_Click(object sender, RoutedEventArgs e)",
+      "5811": "if (DataContext is not PadViewModel vm) return;",
+      "5814": "var settingsService = mainWindow?.SettingsService;",
+      "5817": "var dialog = new ManageProfilesDialog(settingsService)",
+      "5819": "Owner = Application.Current.MainWindow",
+      "5820": "};",
+      "5821": "if (dialog.ShowDialog() == true && !string.IsNullOrWhiteSpace(dialog.ImportedProfileId))",
+      "5831": "Common.Input.SettingsManager.StampNintendoWire(vm.PadIndex, dialog.ImportedProfileId);",
+      "5832": "vm.ProfileId = dialog.ImportedProfileId;",
+      "5833": "}",
+      "5834": "}",
+      "5835": ""
+    },
+    "prefix": "using System.Windows;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
+    "suffix": "    }\n}"
+  },
+  {
     "name": "DeviceTransport.cs",
     "source": "PadForge.App/Common/DeviceTransport.cs",
     "parts": [

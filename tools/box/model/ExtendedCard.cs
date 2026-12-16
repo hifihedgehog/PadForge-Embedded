@@ -13,11 +13,11 @@
 //
 // Clone Device 1:1 (4442-4445) runs its handler, a lines.json slice
 // PadPage.ExtendedClone.cs, whose notices and confirm the page shows
-// (Confirm.cs). Import From Device (4438-4441), which opens the Controller
-// Presets dialog, is not on the box's card yet. The OEM Name Override row
-// (4467-4475) is left out
-// here: Step 5 writes it only to DirectInput's
-// label in the registry of the PC that runs PadForge
+// (Confirm.cs). Controller Presets... (4438-4441) runs its handler, a
+// lines.json slice PadPage.ExtendedImport.cs, whose dialog the page shows
+// (ManagePresets.cs). The OEM Name Override row (4467-4475) is left out
+// here: Step 5 writes it only
+// to DirectInput's label in the registry of the PC that runs PadForge
 // (InputManager.Step5.VirtualDevices.cs 452-453 and 628-629), which a host
 // of the box never reads. Its handler and its reset run as PadForge's.
 // Force Feedback (4514-4518) binds the slot's config itself, which the page
@@ -153,6 +153,7 @@ namespace PadForge.ViewModels
         internal void ResetDefaults() => Page?.ExtendedResetDefaults();
         internal void ResetSetting(string tag) => Page?.ResetExtendedSetting(tag);
         internal void Clone() => Page?.ExtendedClone();
+        internal void Import() => Page?.ExtendedImport();
     }
 
     public partial class PadViewModel

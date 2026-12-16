@@ -369,23 +369,6 @@ namespace PadForge.Views
         public void ShowProfileName(string profileName) { }
     }
 
-    /// <summary>Views/ManageProfilesDialog.xaml.cs, a WPF dialog: on the box
-    /// it opens nothing.</summary>
-    public partial class ManageProfilesDialog : System.Windows.Window
-    {
-        /// <summary>ManageProfilesDialog.xaml.cs 20-31, as PadForge declares
-        /// it: the row the settings service builds for the dialog's list
-        /// (SettingsService.GetUserProfileRows, SettingsService.cs
-        /// 6724-6747).</summary>
-        public sealed class ImportedProfileRow
-        {
-            public string Id { get; init; }
-            public string Name { get; init; }
-            public string Problem { get; init; }
-            public override string ToString() => Name;
-        }
-    }
-
     /// <summary>Views/PadPage.xaml.cs, the pad page's WPF view: on the box
     /// the page is the browser's (web/pages/pad.js).</summary>
     public partial class PadPage : System.Windows.Controls.UserControl
