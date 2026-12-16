@@ -125,7 +125,15 @@ namespace PadForge.ViewModels
         /// twice.</summary>
         internal void WireSelectedDeviceCaps()
         {
-            _deviceFactsPage ??= PadForge.Views.PadPage.ForDeviceFacts(this);
+            if (_deviceFactsPage == null)
+            {
+                _deviceFactsPage = PadForge.Views.PadPage.ForDeviceFacts(this);
+                // The Extended card's config and syncs (743-747, 547 and 778,
+                // ExtendedCard.cs), once the pad holds its page: the card's
+                // members read the controls through it, and the first read
+                // is what the page is taken to have heard.
+                _deviceFactsPage.WireExtendedCard();
+            }
             _deviceFactsPage.SyncDeviceFacts();
         }
 
@@ -179,9 +187,6 @@ namespace PadForge.Views
             Strings.CultureChanged += page.RewordComposedLines;
             // PadPage_Loaded (564-583).
             page.SubscribeDeviceFactEvents();
-            // The Extended card's config and syncs (743-747, 547 and 778,
-            // ExtendedCard.cs).
-            page.WireExtendedCard();
             return page;
         }
 
