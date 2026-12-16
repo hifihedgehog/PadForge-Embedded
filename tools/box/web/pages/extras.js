@@ -29,8 +29,11 @@
         Extras_Group_Send: "Send It Elsewhere",                      // 442
         Extras_Tile_WebController: "Use a phone or tablet as a controller.", // 445
         Extras_Tile_RemoteLink: "Drive the virtual controllers on another PC.", // 449
+        Extras_Tile_MotionServer: "Send controller motion to emulators.", // 450
         Extras_More_WebController: "Port, plain HTTP, access code",  // 460
         Extras_More_RemoteLink: "Auto-Reconnect, port, pairing identity, connect by address", // 461
+        Extras_PageLine_MotionServer: "Send controller motion to emulators that read a DSU motion source.", // 467
+        Extras_StatusHint_MotionServer: "In an emulator on this PC, add a motion source at 127.0.0.1 and this port.", // 470
         Extras_CopyAddress: "Copy Address",                          // 500
         Extras_WebController_ConnectTitle: "Connect a Phone",        // 502
         Extras_WebController_Step1: "Put the phone on the same network as this PC.", // 503
@@ -45,8 +48,14 @@
         Extras_RemoteLink_NoNearby: "No unpaired PCs nearby.",       // 516
         Extras_RemoteLink_PairHowTo: "Turn Remote Link on in PadForge on the other PC. It shows here, and you " +
             "compare a short code on both screens.",                 // 517
+        Dashboard_MotionServer: "Motion Server",                     // 799
+        Dashboard_DsuDescription: "DSU/CemuHook Motion Provider protocol server for gyro and accelerometer data.", // 800
+        Dashboard_EnableDsu: "Enable DSU Motion Server (CemuHook Motion Provider Protocol)", // 801
+        Dashboard_Port: "Port",                                      // 802
         Dashboard_WebControllerPort: "Web Controller Port",          // 803
         Dashboard_RemoteLinkPort: "Remote Link Port",                // 804
+        Dashboard_MotionServerPort: "Motion Server Port",            // 805
+        Dashboard_DsuFooter: "Provides gyro and accelerometer data to Cemu, Dolphin, Yuzu, etc.", // 806
         Dashboard_WebController: "Web Controller",                   // 1038
         Dashboard_WebDescription: "Use a phone or tablet as a controller. Nothing to install on the phone.", // 1039
         Dashboard_EnableWeb: "Enable Web Controller Server",         // 1040
@@ -113,6 +122,13 @@
             key: "RemoteLink", group: "Send", symbol: "Router24", title: W.Dashboard_RemoteLink,
             line: W.Extras_Tile_RemoteLink, switchLabel: W.Dashboard_EnableRemoteLink,
             on: "EnableRemoteLink", status: "RemoteLinkStatus", page: remoteLinkPage
+        },
+        // ArrowRotateClockwise24 stands in for MDL2's E7AD, Rotate, as on the
+        // Gyro card (controls/controls.js, E7AD).
+        {
+            key: "MotionServer", group: "Send", symbol: "ArrowRotateClockwise24", title: W.Dashboard_MotionServer,
+            line: W.Extras_Tile_MotionServer, switchLabel: W.Dashboard_EnableDsu,
+            on: "EnableDsuMotionServer", status: "DsuServerStatus", page: motionServerPage
         }
     ];
     var GROUPS = [{ key: "Play", words: W.Extras_Group_Play }, { key: "Send", words: W.Extras_Group_Send }];
@@ -418,16 +434,19 @@
         return box;
     }
 
-    // An extra's head (556-575 and 1369-1388): the badge, the title and its
-    // line, then the switch with its state and its reset.
-    function pageHead(m, x, line) {
+    // An extra's head (556-575, 1369-1388 and 1634-1653): the badge, the
+    // title and its line, with a tooltip where PadForge gives one, then the
+    // switch with its state and its reset.
+    function pageHead(m, x, line, lineTip) {
         var vm = m.vm, kit = m.kit;
         var head = S.h("div", "ex-page-head");
         var lead = S.h("div", "ex-page-lead");
         lead.appendChild(badge(m, x));
         var titles = S.h("div", "ex-page-titles");
         titles.appendChild(S.h("h1", "ex-title", x.title));
-        titles.appendChild(S.h("div", "ex-line", line));
+        var said = S.h("div", "ex-line", line);
+        if (lineTip) said.title = lineTip;
+        titles.appendChild(said);
         lead.appendChild(titles);
         head.appendChild(lead);
         var sw = S.h("div", "ex-page-switch");
@@ -897,6 +916,47 @@
         function hostShown() { if (document.activeElement !== host) host.value = str(vm.RemoteLinkConnectHost); }
         m.src.watch(vm, "RemoteLinkConnectHost", hostShown);
         hostShown();
+    }
+
+    // -- Motion Server's page (1623-1690) --
+
+    function motionServerPage(m, x) {
+        var vm = m.vm, kit = m.kit;
+        var page = S.h("section", "ex-extra-page");
+        page.setAttribute("data-key", x.key);
+        page.appendChild(crumb(m, W.Dashboard_MotionServer));
+        page.appendChild(pageHead(m, x, W.Extras_PageLine_MotionServer, W.Dashboard_DsuDescription));
+
+        // Serving or not (1655-1671): ExtraStatusCard with the flame 14
+        // before the status and 1 down at their top, and the hint 2 under
+        // the status, with its tooltip.
+        var status = S.h("div", "card-border ex-status-card ex-status-top");
+        status.appendChild(statusFlame(m, "EnableDsuMotionServer", "IsDsuServerRunning"));
+        var stack = S.h("div", "ex-status-stack");
+        var words = S.h("div", "ex-status-text");
+        words.setAttribute("aria-live", "polite");
+        stack.appendChild(words);
+        var hint = S.h("div", "ex-small ex-status-hint", W.Extras_StatusHint_MotionServer);
+        hint.title = W.Dashboard_DsuFooter;
+        stack.appendChild(hint);
+        status.appendChild(stack);
+        page.appendChild(status);
+        function statusShown() { words.textContent = str(vm.DsuServerStatus); }
+        m.src.watch(vm, "DsuServerStatus", statusShown);
+        statusShown();
+
+        // More (1673-1688): the port, in ExtraPortBox at its own 96.
+        var folds = S.h("div", "fold-list ex-folds");
+        var more = kit.moreRow("Extras.MotionServer.More", W.Common_More, W.Dashboard_Port);
+        more.classList.add("ex-more");
+        var port = row(m, W.Dashboard_MotionServerPort);
+        var box = portBox(m, "DsuMotionServerPort", W.Dashboard_MotionServerPort);
+        box.classList.add("ex-port");
+        port.add(box, commandReset(m, "ResetDsuPortCommand", W.Dashboard_MotionServerPort));
+        more.body.appendChild(port);
+        folds.appendChild(more);
+        page.appendChild(folds);
+        return page;
     }
 
     S.page("extras", {

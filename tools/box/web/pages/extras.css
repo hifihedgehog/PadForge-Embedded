@@ -455,8 +455,10 @@
     font-size: 14px;
     overflow-wrap: break-word;
 }
-/* ExtraPortBox (156-170): WPF-UI's NumberBox 120 wide, 34 tall at the
-   least, 8 inside at its sides. */
+/* ExtraPortBox (156-171): WPF-UI's NumberBox 34 tall at the least, 8
+   inside at its sides, its figures tabular and its text at the left, 120
+   wide on the Web Controller's page (701 and 719) and 96, its own width,
+   on Motion Server's (1680). */
 #page-extras .ex-number {
     display: inline-flex;
     flex: none;
@@ -470,6 +472,11 @@
     min-height: 34px;
     padding: 0 8px;
     border-radius: 6px;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+}
+#page-extras .ex-number.ex-port > .text-box {
+    width: 96px;
 }
 /* ExtraField (174-181): 120 wide, 34 tall at the least, 10 inside at its
    sides, the code's figures tabular. New Code 12 after it, 34 tall at the
@@ -505,15 +512,33 @@
 
 /* Remote Link (1357-1622). ExtraStatusCard (106-109): 20 at its start, 14
    over and under, 16 at its end, 20 under the head, the flame 14 before
-   the status. */
+   the status, both centered (1400-1403). The flame and the status stand in
+   a row: the kit's cards are columns (pad-kit.css, .card-border), which
+   put the flame over the status. */
 #page-extras .ex-status-card {
     display: flex;
+    flex-direction: row;
     align-items: center;
     margin: 20px 0 0;
     padding: 14px 16px 14px 20px;
 }
 #page-extras .ex-status-card .ex-flame {
     margin-right: 14px;
+}
+/* Motion Server's (1655-1671): the flame 1 down and the words at the top,
+   the hint 2 under the status. */
+#page-extras .ex-status-card.ex-status-top {
+    align-items: flex-start;
+}
+#page-extras .ex-status-top .ex-flame {
+    margin-top: 1px;
+}
+#page-extras .ex-status-stack {
+    flex: 1;
+    min-width: 0;
+}
+#page-extras .ex-status-hint {
+    margin-top: 2px;
 }
 #page-extras .ex-paired,
 #page-extras .ex-pair {
@@ -626,11 +651,13 @@
 #page-extras .ex-pair .ex-warn {
     margin: 4px 0;
 }
-/* The port's box 80 wide (1584), the identity's hint at the control column
-   with 44 at its end and 8 under it (1602), and the address box 200 wide
-   (1608). */
+/* The port's box, ExtraNumberBox 80 wide with its text at the right
+   (156-164 and 1584), the identity's hint at the control column with 44 at
+   its end and 8 under it (1602), and the address box 200 wide (1608). */
 #page-extras .ex-number.ex-narrow > .text-box {
     width: 80px;
+    text-align: right;
+    font-variant-numeric: normal;
 }
 #page-extras .ex-row-note {
     margin: 0 44px 8px 272px;
