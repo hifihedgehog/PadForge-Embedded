@@ -360,10 +360,10 @@
 
     // -- Parts an extra's page shares --
 
-    // The crumb (549-555, 1362-1368 and 1627-1633): Extras, a slash, the
-    // extra's name. ExtrasCrumb is LinkButton (69, App.xaml 968-989): its
-    // words at 13 in the hot ember, underlined, in the link's hover color
-    // under the pointer.
+    // The crumb atop each extra's page, as 549-555 draw the Web Controller's:
+    // Extras, a slash, the extra's name. ExtrasCrumb is LinkButton (69,
+    // App.xaml 968-989): its words at 13 in the hot ember, underlined, in
+    // the link's hover color under the pointer.
     function crumb(m, name) {
         var c = S.h("div", "ex-crumb");
         var back = S.h("button", "ex-link ex-crumb-link", W.Extras_Title);
@@ -502,10 +502,10 @@
         return numberBox(m, prop, label, { min: 1024, max: 65535, delay: 1000 });
     }
 
-    // An extra's head (556-575, 823-844, 1369-1388 and 1634-1653): the
-    // badge, the title and its line, with a tooltip where PadForge gives
-    // one, then the switch with its state and its reset, ResetSettingCommand
-    // or the extra's own command.
+    // An extra's head, as 556-575 draw the Web Controller's: the badge, the
+    // title and its line, with a tooltip where PadForge gives one, then the
+    // switch with its state and its reset, ResetSettingCommand or the
+    // extra's own command.
     function pageHead(m, x, line, lineTip) {
         var vm = m.vm, kit = m.kit;
         var head = S.h("div", "ex-page-head");
@@ -815,9 +815,13 @@
         var note = S.h("div", "ex-small ex-ht-axis-note", W.Extras_HeadTracking_AxisNote);
         note.title = W.Dashboard_HeadTrackingAxisRangesDesc;
         more.body.appendChild(note);
-        [["Yaw", 180], ["Pitch", 180], ["Roll", 180], ["X", 500], ["Y", 500], ["Z", 500]].forEach(function (a) {
-            more.body.appendChild(rangeRow(m, "HeadTrackingRange" + a[0], W["Dashboard_HeadTrackingAxis" + a[0]],
-                W.Dashboard_HeadTrackingAxisRange_Tooltip, 0, a[1], "ResetHeadTrackingRange" + a[0] + "Command", true));
+        [["HeadTrackingRangeYaw", W.Dashboard_HeadTrackingAxisYaw, 180, "ResetHeadTrackingRangeYawCommand"],
+            ["HeadTrackingRangePitch", W.Dashboard_HeadTrackingAxisPitch, 180, "ResetHeadTrackingRangePitchCommand"],
+            ["HeadTrackingRangeRoll", W.Dashboard_HeadTrackingAxisRoll, 180, "ResetHeadTrackingRangeRollCommand"],
+            ["HeadTrackingRangeX", W.Dashboard_HeadTrackingAxisX, 500, "ResetHeadTrackingRangeXCommand"],
+            ["HeadTrackingRangeY", W.Dashboard_HeadTrackingAxisY, 500, "ResetHeadTrackingRangeYCommand"],
+            ["HeadTrackingRangeZ", W.Dashboard_HeadTrackingAxisZ, 500, "ResetHeadTrackingRangeZCommand"]].forEach(function (a) {
+            more.body.appendChild(rangeRow(m, a[0], a[1], W.Dashboard_HeadTrackingAxisRange_Tooltip, 0, a[2], a[3], true));
         });
         folds.appendChild(more);
         page.appendChild(folds);
