@@ -1512,12 +1512,17 @@
     // with the label, the Word box taking the rest and Add 10 after it.
     // The line under it is read out politely and takes no room while it
     // says nothing. The heading and the list are gone while there is no
-    // word. The Word box holds 24 letters at the most (39), and Enter in it
-    // runs WordBox_KeyDown, which takes Enter as Add (108-115). When an add
-    // takes a word, the box empties the Word box and gives it the focus
-    // (67-68), and the page hears WordBoxText then.
+    // word. The Word box holds 24 letters at the most (39). Its text goes to
+    // the box as it is typed, as WordBoxText, which Add and Enter read (48),
+    // and Enter in it runs WordBox_KeyDown, which takes Enter as Add
+    // (108-115). An answer to a text still waiting leaves the box alone,
+    // and a text nobody here typed replaces it. When an add takes a word,
+    // the box empties the Word box and gives it the focus (67-68). The page
+    // reads WordBoxText again 400 ms after each text and each press, as a
+    // binding reads its source back (pages/pad-kit.js, settle), since a
+    // press that comes in the flush of the last key brings no change back.
     function chatBody(v, Kit) {
-        var d = v.obj;
+        var d = v.obj, sent = [], typed = 0;
         var wordRow = Kit.settingRow({ minHeight: 44 });
         var word = v.word = Kit.keyboardRing(v.src, S.h("input", "text-box pr-dlg-name cc-word"));
         word.type = "text";
@@ -1528,21 +1533,41 @@
         word.title = W.TwitchChat_DialogHint;
         word.setAttribute("aria-label", W.TwitchChat_WordLabel);
         word.setAttribute("data-fills", "");
+        var add = S.h("button", "ui-button ember-primary cc-add", W.TwitchChat_AddButton);
+        add.type = "button";
+        wordRow.add(S.h("div", "pr-dlg-label cc-label", W.TwitchChat_WordLabel), word, add);
+        v.body.appendChild(wordRow);
+        function textShown(now) {
+            var t = str(now);
+            if (word.value === t) return;
+            word.value = t;
+            if (t === "") word.focus({ preventScroll: true });
+        }
+        function readBack() {
+            var round = ++typed;
+            v.src.settle(d, "WordBoxText", function (now) {
+                if (round !== typed) return;
+                sent.length = 0;
+                textShown(now);
+            });
+        }
+        function press(name) {
+            chatCall(v, name);
+            readBack();
+        }
+        word.addEventListener("input", function () {
+            if (chatShown !== v) return;
+            sent.push(word.value);
+            v.src.set(d, "WordBoxText", word.value);
+            readBack();
+        });
         word.addEventListener("keydown", function (e) {
             if (e.key !== "Enter" || e.isComposing) return;
             e.preventDefault();
-            chatCall(v, "WordBox_KeyDown", { text: word.value });
+            press("WordBox_KeyDown");
         });
-        var add = S.h("button", "ui-button ember-primary cc-add", W.TwitchChat_AddButton);
-        add.type = "button";
-        add.addEventListener("click", function () { chatCall(v, "AddButton_Click", { text: word.value }); });
-        wordRow.add(S.h("div", "pr-dlg-label cc-label", W.TwitchChat_WordLabel), word, add);
-        v.body.appendChild(wordRow);
-        v.src.watch(d, "WordBoxText", function () {
-            var t = str(d.WordBoxText);
-            if (word.value !== t) word.value = t;
-            if (t === "") word.focus({ preventScroll: true });
-        });
+        add.addEventListener("click", function () { press("AddButton_Click"); });
+        v.src.watch(d, "WordBoxText", function (now) { if (!ours(sent, now)) textShown(now); });
 
         var message = S.h("div", "cc-message");
         message.setAttribute("aria-live", "polite");
