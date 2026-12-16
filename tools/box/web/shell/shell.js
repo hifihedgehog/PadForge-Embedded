@@ -40,6 +40,12 @@
         Common_Idle: "Idle",                           // 99
         Common_Offline: "Offline",                     // 101
         Common_Close: "Close",                         // 4674
+        Review_Title: "Read Your Recording",           // 1373
+        Review_Lead: "Read what you will share. Turn off a part to leave it out, then save. Nothing leaves this PC unless you post it.", // 1388
+        Review_Empty: "Nothing of this part happened while it recorded.", // 1402
+        Review_Delete: "Delete",                       // 1403
+        Review_CopySummary: "Copy Summary",            // 1404
+        Review_Save: "Save\u2026",                     // 1406
         ControllerType: {                              // 130-136
             xbox: "Xbox", playstation: "PlayStation", nintendo: "Nintendo", extended: "Extended",
             keyboardmouse: "Keyboard + Mouse", midi: "MIDI", vr: "VR"
@@ -61,7 +67,7 @@
         Search_Hint_Anywhere_Format: "{0} from anywhere", // 170
         Search_Group_Pages: "Pages",                   // 171
         Search_Group_Actions: "Actions",               // 172
-        Search_NoResults_Format: "Nothing in PadForge matches “{0}”.", // 177
+        Search_NoResults_Format: "Nothing in PadForge matches \u201C{0}\u201D.", // 177
         Main_DeleteVC: "Delete virtual controller",    // 179
         Main_EngineStopped: "Engine stopped",          // 186
         Main_AwaitingDevices: "Awaiting devices",      // 187
@@ -79,7 +85,7 @@
         Devices_Title: "Devices",                      // 1754
         Profiles_Title: "Profiles",                    // 3559
         Dashboard_PollingHz_Format: "{0} Hz",          // 3665, "{0:F0} Hz"
-        Dashboard_PollingDash: "–",               // 3666
+        Dashboard_PollingDash: "\u2013",               // 3666
         Key_Enter: "Enter",                            // 3904
         Key_Escape: "Esc",                             // 3910
         Key_Control: "Ctrl"                            // MainWindow.xaml.cs 6132
@@ -318,6 +324,7 @@
             else if (m.op === "transfer") saveTransfer(m);
             else if (m.op === "clipboard") putOnClipboard(m);
             else if (m.op === "open") openOnPage(m);
+            else if (m.op === "lines" && dialog && dialog.kind === "review" && dialog.review) dialog.review.lines(m);
         };
         // When a connection's graph fails, the box closes it with 1011,
         // and the page then waits 30 s before it
@@ -352,6 +359,7 @@
                 if (prop === "NavControllerItems") { watch(); leaveGonePad(); }
                 else if (prop === "StatusText") showStatus(value);
                 else if (prop === "SelectedNavTag") followTag(value);
+                else if (prop === "RecordingReview") reviewChanged();
                 schedule();
             }));
             navItems().forEach(function (n) { watching.push(Model.on(n, "*", schedule)); });
@@ -385,6 +393,7 @@
         render();
         leaveGonePad();
         tellCurrent();
+        reviewChanged();
     }
 
     // The message line (MainWindow.xaml 407-440): the MainViewModel's
@@ -1282,8 +1291,9 @@
 
     // Dialogs over the page area (Controls/ShellDialog.cs,
     // ControllerIcons.xaml 1426-1467): the ground and the frame, kind
-    // "search" or "add". Escape closes either and gives the focus back to
-    // what opened it (ShellDialog.cs 93-112, MainWindow.xaml.cs 2413, 6107).
+    // "search", "add" or "review". Escape closes Search and Add a Controller
+    // and gives the focus back to what opened it (ShellDialog.cs 93-112,
+    // MainWindow.xaml.cs 2413, 6107), and asks the box to close the review.
     // Search also closes on a press on its ground (MainWindow.xaml 470,
     // ShellDialog.cs 57-65 and 114-124), or outside it on the pane or the
     // title bar, its box there excepted (MainWindow.xaml.cs 6146-6157). Add
@@ -1337,7 +1347,8 @@
     document.addEventListener("keydown", function (e) {
         if (e.key === "Escape" && dialog && !e.defaultPrevented) {
             e.preventDefault();
-            closeDialog(true);
+            if (dialog.kind === "review") closeReview();
+            else closeDialog(true);
         } else if ((e.key === "k" || e.key === "K") && e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) {
             e.preventDefault();
             openSearch();
@@ -1842,6 +1853,245 @@
             if (invoke(rootOf(), "CreateController", { Type: c.Type, Device: device })) expectMove(fromKeyboard);
         });
         return b;
+    }
+
+    // Read Your Recording (Views/RecordingReviewView.xaml, MainWindow.xaml
+    // 475-482): the review of a finished problem recording, which the box
+    // holds as the main view model's RecordingReview while it is open
+    // (MainWindow.ProblemRecording.cs 301-363). It opens in the dialog frame
+    // at most 1100 wide when the box opens a review, and closes when the
+    // box's review closes. Escape and the X ask the box to close it
+    // (ShellDialog.cs 107-112, MainWindow.ProblemRecording.cs 102-103 and
+    // 358-363), which waits while a save runs (RecordingReviewModel.cs
+    // 428-435). Save and Post and the line under it (187-193) are left out:
+    // nothing about the box goes to a public page before it is announced.
+    // The footnote (197-198) is left out: it tells of Windows' save box,
+    // Downloads and Explorer, and the box hands the file to the browser.
+
+    // A line's height in the part shown: 13 pixel words at Segoe UI's line
+    // spacing of 1.33, and 1 above and below (RecordingReviewView.xaml
+    // 141 and 158).
+    var REVIEW_LINE = 13 * 1.33 + 2;
+    // The lines the list keeps read past each end of what it shows, and
+    // the lines one read asks for.
+    var REVIEW_AHEAD = 40, REVIEW_READ = 200;
+
+    function reviewChanged() {
+        var r = rootOf(), vm = r && r.Main ? r.Main.RecordingReview : null;
+        if (!vm) {
+            if (dialog && dialog.kind === "review") closeDialog(true);
+            return;
+        }
+        if (dialog && dialog.kind === "review" && dialog.vm === vm) return;
+        openReview(vm);
+    }
+
+    function closeReview() {
+        var d = dialog;
+        if (d && d.kind === "review") invoke(d.vm, "Close_Click", null);
+    }
+
+    function openReview(vm) {
+        var Kit = global.BoxPadKit;
+        var d = openDialog("review", W.Review_Title, document.activeElement);
+        d.vm = vm;
+        var src = Kit ? new Kit.Source() : null;
+        var frame = d.frame;
+
+        // The head (67-93): the title and when it ran and why it stopped,
+        // the lead and the X.
+        var head = h("div", "rv-head");
+        var titles = h("div", "rv-titles");
+        var line1 = h("div", "rv-titleline");
+        line1.appendChild(h("h1", "rv-title", W.Review_Title));
+        var span = h("span", "rv-span");
+        line1.appendChild(span);
+        titles.appendChild(line1);
+        titles.appendChild(h("div", "rv-lead", W.Review_Lead));
+        head.appendChild(titles);
+        var close = h("button", "ui-button quiet quiet-close");
+        close.type = "button";
+        close.title = W.Common_Close;
+        close.setAttribute("aria-label", W.Common_Close);
+        close.appendChild(Icons.line("close", 16, 1.8));
+        close.addEventListener("click", closeReview);
+        head.appendChild(close);
+        frame.appendChild(head);
+
+        // The parts and the part shown (95-167).
+        var body = h("div", "rv-body");
+        var left = h("div", "rv-left");
+        var list = h("div", "rv-parts");
+        list.setAttribute("role", "list");
+        list.setAttribute("aria-label", W.Review_Title);
+        left.appendChild(list);
+        var sizes = h("div", "rv-sizes");
+        left.appendChild(sizes);
+        var scrub = h("div", "rv-scrub");
+        scrub.setAttribute("aria-live", "polite");
+        left.appendChild(scrub);
+        body.appendChild(left);
+
+        var panel = h("div", "rv-panel");
+        var heading = h("h2", "rv-heading");
+        panel.appendChild(heading);
+        var partSizes = h("div", "rv-partsizes");
+        panel.appendChild(partSizes);
+        var empty = h("div", "rv-empty", W.Review_Empty);
+        panel.appendChild(empty);
+        var scroller = h("div", "rv-lines");
+        scroller.setAttribute("data-ui", "ScrollViewer");
+        scroller.setAttribute("role", "list");
+        scroller.tabIndex = 0;
+        var sizer = h("div", "rv-lines-size");
+        scroller.appendChild(sizer);
+        panel.appendChild(scroller);
+        body.appendChild(panel);
+        frame.appendChild(body);
+
+        // Delete at the start, Copy Summary and Save... at the end (169-191),
+        // then the status line (194-196).
+        var buttons = h("div", "rv-buttons");
+        var del = h("button", "ui-button rv-button", W.Review_Delete);
+        del.type = "button";
+        del.addEventListener("click", function () { invoke(vm, "Delete_Click", null); });
+        buttons.appendChild(del);
+        var end = h("div", "rv-end");
+        var copy = h("button", "ui-button rv-button");
+        copy.type = "button";
+        copy.setAttribute("aria-label", W.Review_CopySummary);
+        copy.addEventListener("click", function () { invoke(vm, "CopySummary_Click", null); });
+        end.appendChild(copy);
+        var save = h("button", "ui-button rv-button rv-save", W.Review_Save);
+        save.type = "button";
+        save.addEventListener("click", function () { invoke(vm, "Save_Click", null); });
+        end.appendChild(save);
+        buttons.appendChild(end);
+        frame.appendChild(buttons);
+        var status = h("div", "rv-status");
+        status.setAttribute("aria-live", "polite");
+        frame.appendChild(status);
+
+        // A part's row (21-63): its switch, then its name and size as a
+        // button that shows it, raised while it is the part shown. The
+        // switch is named by the part's name, and the button by its Show
+        // words (33 and 37).
+        var rows = (vm.Parts || []).filter(Boolean).map(function (row) {
+            var el = h("div", "rv-part");
+            el.setAttribute("role", "listitem");
+            var sw = Kit && src ? Kit.switchCheck(src, row, "Keep", row.Name || "") : h("span");
+            el.appendChild(sw);
+            var show = h("button", "rv-show");
+            show.type = "button";
+            show.setAttribute("aria-label", row.ShowName || "");
+            show.appendChild(h("span", "rv-show-name", row.Name || ""));
+            var size = h("span", "rv-show-size");
+            show.appendChild(size);
+            show.addEventListener("click", function () {
+                invoke(row, "ShowPart_Click", null);
+                // ScrollIntoView of the first line (RecordingReviewView.xaml.cs 52).
+                scroller.scrollTop = 0;
+            });
+            el.appendChild(show);
+            list.appendChild(el);
+            function update() {
+                el.classList.toggle("selected", !!row.IsSelected);
+                size.textContent = row.SizeText || "";
+                if (sw.setEnabled) sw.setEnabled(row.IsRecorded !== false);
+            }
+            if (src) src.watch(row, ["IsSelected", "SizeText", "IsRecorded"], update);
+            update();
+            return sw;
+        });
+
+        // The lines of the part shown (132-164), read from the box as the
+        // list shows them: PadForge's list asks the review's line list only
+        // for the lines it shows (RecordingReview.cs 334-335).
+        var lines = { shown: null, total: 0, read: {}, asked: null, widest: 0 };
+        function shownId() { return vm.Shown && vm.Shown.$id !== undefined ? vm.Shown.$id : null; }
+        function want() {
+            var first = Math.floor(scroller.scrollTop / REVIEW_LINE);
+            var count = Math.ceil(scroller.clientHeight / REVIEW_LINE) + 1;
+            var from = Math.max(0, first - REVIEW_AHEAD), to = Math.min(lines.total, first + count + REVIEW_AHEAD);
+            for (var i = from; i < to; i++) {
+                if (!lines.read[i]) return i;
+            }
+            return -1;
+        }
+        function ask(from) {
+            var key = lines.shown + ":" + from;
+            if (lines.asked === key) return;
+            lines.asked = key;
+            invoke(vm, "ShownLines_Read", { From: from, Count: REVIEW_READ });
+        }
+        function drawLines() {
+            sizer.textContent = "";
+            sizer.style.height = (lines.total * REVIEW_LINE) + "px";
+            var first = Math.floor(scroller.scrollTop / REVIEW_LINE);
+            var count = Math.ceil(scroller.clientHeight / REVIEW_LINE) + 1;
+            for (var i = first; i < Math.min(lines.total, first + count); i++) {
+                var l = lines.read[i];
+                if (!l) continue;
+                var row = h("div", "rv-line");
+                row.setAttribute("role", "listitem");
+                row.style.top = (i * REVIEW_LINE) + "px";
+                row.appendChild(h("span", "rv-line-text", l[0]));
+                if (l[1]) row.appendChild(h("span", "rv-line-percent", l[1]));
+                sizer.appendChild(row);
+                lines.widest = Math.max(lines.widest, row.offsetWidth);
+            }
+            // The list's width is its widest line drawn so far, as a
+            // virtualizing panel measures only the lines it shows.
+            sizer.style.width = lines.widest + "px";
+            var from = want();
+            if (from >= 0) ask(from);
+        }
+        function shownChanged() {
+            var id = shownId();
+            if (id === lines.shown) return;
+            lines = { shown: id, total: 0, read: {}, asked: null, widest: 0 };
+            scroller.scrollTop = 0;
+            scroller.scrollLeft = 0;
+            sizer.textContent = "";
+            sizer.style.height = "0";
+            // A part with no lines answers with none.
+            if (id !== null) ask(0);
+        }
+        scroller.addEventListener("scroll", drawLines);
+        d.review = {
+            lines: function (m) {
+                if (m.id !== vm.$id || m.shown !== lines.shown) return;
+                lines.total = m.total | 0;
+                (m.lines || []).forEach(function (l, i) { lines.read[(m.from | 0) + i] = l; });
+                lines.asked = null;
+                drawLines();
+            }
+        };
+
+        function update() {
+            span.textContent = vm.SpanText || "";
+            sizes.textContent = vm.SizesText || "";
+            scrub.textContent = vm.ScrubText || "";
+            scrub.classList.toggle("failed", !!vm.CheckFailed);
+            heading.textContent = vm.ShownHeading || "";
+            partSizes.textContent = vm.ShownSizes || "";
+            empty.hidden = !vm.ShownEmpty;
+            del.disabled = vm.CanDelete === false;
+            copy.textContent = vm.CopyWords || W.Review_CopySummary;
+            save.disabled = vm.CanSave !== true;
+            status.textContent = vm.Status || "";
+            status.hidden = !vm.Status;
+            shownChanged();
+        }
+        if (src) src.watch(vm, ["SpanText", "SizesText", "ScrubText", "CheckFailed", "Shown", "ShownHeading", "ShownSizes",
+            "ShownEmpty", "CanDelete", "CopyWords", "CanSave", "Status"], update);
+        update();
+        d.closed = function () { if (src) src.close(); };
+        UI.upgrade(frame);
+        // The first part's switch takes the focus, or the X when there is
+        // none (RecordingReviewView.xaml.cs 25-31).
+        var first = rows.length ? rows[0].querySelector("input") : null;
+        (first && !first.disabled ? first : close).focus();
     }
 
     // Start

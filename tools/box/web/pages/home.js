@@ -28,7 +28,7 @@
     // key). Where a line names PadForge, the box's word takes its place.
     var W = {
         Common_Start: "Start",                                          // 106
-        Common_Stopping: "Stopping…",                                   // 87
+        Common_Stopping: "Stopping\u2026",                                   // 87
         Common_MoreCount_Format: "+{0}",                                // 349
         Main_DeleteVC: "Delete virtual controller",                     // 179
         Main_AddController: "Add Controller",                           // 142
@@ -51,6 +51,8 @@
         Home_Controllers: "Controllers",                                // 354
         Home_OpenExtras: "Open Extras",                                 // 363
         Home_Offer_Use: "Use It",                                       // 366
+        Home_RecordingWaiting_Review: "Review",                         // 1420
+        Review_Delete: "Delete",                                        // 1403
         Home_FirstRun_Title: "What should games see?",                  // 367
         // 368 and 369 open with PadForge's name. The box stands in for it.
         Home_FirstRun_Body: "The box turns this controller into the one your games expect. Pick one to begin. You can change it later with one click.",
@@ -200,6 +202,9 @@
             homeCards: engine.HomeCards == null ? HOME_CARDS.Auto : engine.HomeCards,
             offer: engine.HasHomeOffer ? { guid: engine.HomeOfferGuid, lead: engine.HomeOfferLead || "",
                 name: engine.HomeOfferName || "", tail: engine.HomeOfferTail || "" } : null,
+            // The waiting recording (RecordingWaitingCard.xaml 17-43), shown
+            // while HasWaitingRecording.
+            waiting: engine.HasWaitingRecording ? { text: engine.WaitingRecordingText || "" } : null,
             first: firstRunView(key, engine.FirstRunDeviceGuid, engine.FirstRunDeviceName, firstRow)
         };
     }
@@ -478,6 +483,7 @@
         column.appendChild(h("h1", "page-title home-title", W.Home_Title));
         column.appendChild(drawEngine(view));
         if (view.offer) column.appendChild(drawOffer(view));
+        if (view.waiting) column.appendChild(drawWaiting(view));
 
         // The heading and the size of the cards (841-879).
         var head = h("div", "home-heading");
@@ -596,6 +602,30 @@
         var dismiss = button("quiet", W.Pad_AssignOffer_Dismiss);
         dismiss.addEventListener("click", function () { send(view, "DismissHomeOfferCommand", null); });
         bar.appendChild(dismiss);
+        return bar;
+    }
+
+    // The waiting recording (HomePage.xaml 835, RecordingWaitingCard.xaml
+    // 17-43): the offer's band with the recorder's dot, the line and Review
+    // and Delete. Review opens Read Your Recording and Delete deletes the
+    // recording (RecordingWaitingCard.xaml.cs 22-28, MainWindow.ProblemRecording.cs
+    // 104-115). The box runs the card's own handlers.
+    function drawWaiting(view) {
+        var bar = h("div", "home-offer home-waiting");
+        var dot = h("span", "home-waiting-dot");
+        dot.setAttribute("aria-hidden", "true");
+        bar.appendChild(dot);
+        var text = h("div", "home-offer-line", view.waiting.text);
+        text.setAttribute("aria-live", "polite");
+        bar.appendChild(text);
+        var buttons = h("div", "home-offer-buttons");
+        var review = button("ember-primary", W.Home_RecordingWaiting_Review);
+        review.addEventListener("click", function () { send(view, "RecordingReview_Click", null); });
+        buttons.appendChild(review);
+        var del = button("quiet", W.Review_Delete);
+        del.addEventListener("click", function () { send(view, "RecordingDelete_Click", null); });
+        buttons.appendChild(del);
+        bar.appendChild(buttons);
         return bar;
     }
 

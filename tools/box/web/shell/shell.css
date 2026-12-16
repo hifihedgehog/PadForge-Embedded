@@ -831,6 +831,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
 }
 .shell-dialog-frame.search { max-width: 660px; }
+.shell-dialog-frame.review { max-width: 1100px; }
 
 /* Search (Views/SearchPanel.xaml 84-193): the query row, the results under
    their group labels, and a foot of key hints. */
@@ -900,6 +901,64 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 .search-foot.bare { border-top: 0; }
 .search-foot .key-chip { margin-right: 4px; }
+
+/* Read Your Recording (Views/RecordingReviewView.xaml 66-199). The head:
+   the title at 20 with the span at 14 beside it, 3 up from its foot, the
+   lead at 14 under them, and the X. The body: the parts in a column 330
+   wide and the part shown beside it. The frame ends 22 under the status
+   line, where the footnote the box leaves out ended (197). */
+.rv-head { display: flex; align-items: flex-start; margin: 22px 24px 0; }
+.rv-titles { flex: 1 1 auto; min-width: 0; }
+.rv-titleline { display: flex; flex-wrap: wrap; align-items: flex-end; }
+.rv-title { margin: 0 14px 0 0; color: var(--TextFillColorPrimaryBrush); font-size: 20px; font-weight: 600; line-height: 29px; }
+.rv-span { margin-bottom: 3px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; line-height: 20px; }
+.rv-lead { margin-top: 6px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; line-height: 20.3px; }
+.rv-head .quiet-close { flex: none; margin-left: 16px; border-radius: 6px; }
+.rv-body { display: flex; align-items: flex-start; margin: 18px 24px 0; }
+.rv-left { flex: none; width: 330px; }
+/* A part's row (24-62): 46 high at least, 10 in at each side, 1 above and
+   below, raised while it is the part shown. */
+.rv-part {
+    display: flex; align-items: center; box-sizing: border-box;
+    min-height: 46px; margin: 1px 0; padding: 0 10px; border-radius: 6px;
+}
+.rv-part.selected { background: var(--SteelRaisedBrush); }
+.rv-show {
+    display: flex; flex: 1 1 auto; align-items: center; min-width: 0; min-height: 40px;
+    margin-left: 14px; padding: 0; border: 0; background: transparent; cursor: pointer; text-align: left;
+}
+.rv-show-name { flex: 1 1 auto; min-width: 0; color: var(--TextFillColorPrimaryBrush); font-size: 15px; }
+.rv-show-size { flex: none; margin-left: 12px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; font-variant-numeric: tabular-nums; }
+.rv-sizes { margin: 16px 0 0 10px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
+.rv-scrub { margin: 10px 0 0 10px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; overflow-wrap: break-word; }
+.rv-scrub.failed { color: var(--DangerInkBrush); }
+/* The part shown (120-166): a card 10 round with a steel line, 16 from the
+   parts, its heading, its sizes and its lines in a list 420 high. */
+.rv-panel {
+    flex: 1 1 auto; min-width: 0; box-sizing: border-box; margin-left: 16px; padding: 14px 10px 12px 18px;
+    border: var(--Hairline) solid var(--SteelLineBrush); border-radius: 10px;
+    background: var(--CardBackgroundFillColorDefaultBrush);
+}
+.rv-heading { margin: 0; color: var(--TextFillColorSecondaryBrush); font-size: 14px; font-weight: 400; }
+.rv-partsizes { min-height: 1em; margin: 2px 0 8px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; font-variant-numeric: tabular-nums; }
+.rv-empty { color: var(--TextFillColorSecondaryBrush); font-size: 14px; }
+.rv-lines { position: relative; height: 420px; overflow: auto; }
+.rv-lines:focus-visible { outline: none; }
+.rv-lines-size { position: relative; min-width: 100%; }
+.rv-line {
+    position: absolute; left: 0; box-sizing: border-box; height: 19.29px; padding: 1px 0;
+    font-size: 13px; line-height: 17.29px; white-space: pre;
+}
+.rv-line-text { color: var(--TextFillColorPrimaryBrush); }
+.rv-line-percent { margin-left: 14px; color: var(--TextFillColorTertiaryBrush); }
+/* Delete at the start, Copy Summary and Save... at the end (170-191), each
+   40 high with 18 at each side, and the status line under them (194). */
+.rv-buttons { display: flex; align-items: center; justify-content: space-between; margin: 18px 24px 0; }
+.rv-end { display: flex; align-items: center; }
+.ui-button.rv-button { min-height: 40px; padding: 0 18px; }
+.ui-button.rv-save { margin-left: 12px; }
+.rv-status { margin: 10px 24px 0; color: var(--TextFillColorPrimaryBrush); font-size: 14px; overflow-wrap: break-word; }
+.shell-dialog-frame.review { padding-bottom: 22px; }
 
 /* Add a Controller (Views/AddControllerView.xaml 93-181). */
 .addc-head { display: flex; align-items: flex-start; margin: 22px 24px 0; }

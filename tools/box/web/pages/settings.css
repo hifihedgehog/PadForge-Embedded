@@ -548,3 +548,80 @@
     gap: 12px 12px;
     margin-top: 10px;
 }
+
+/* The Diagnostics card's rows (1923-2101). DiagnosticsLabel (83-87): the
+   label 290 wide, 20 before what follows it, wrapping. */
+#page-settings .st-diag-label {
+    flex: none;
+    width: 290px;
+    margin-right: 20px;
+}
+/* The line beside the label (1925-1931, 1962-1964, 2077-2079): 10 over
+   and under and 12 before what follows, at 13 in the secondary color,
+   wrapping. The recorder's status stands 6 under the hint in the text
+   color. */
+#page-settings .st-diag-side {
+    margin: 10px 12px 10px 0;
+}
+#page-settings .st-diag-hint {
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+    overflow-wrap: break-word;
+}
+#page-settings .st-diag-status {
+    margin-top: 6px;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 13px;
+    overflow-wrap: break-word;
+}
+#page-settings .st-tabular {
+    font-variant-numeric: tabular-nums;
+}
+/* Save the Last 60 Seconds (2080-2082): 12 before the switch. */
+#page-settings .st-diag-save {
+    flex: none;
+    margin-right: 12px;
+}
+/* What to Record (2002-2072): the label at the top, 12 down, the parts 8
+   over and 10 under, 12 before the reset, and the reset at the top, 10
+   down. */
+#page-settings .setting-row.st-diag-top {
+    align-items: flex-start;
+}
+#page-settings .st-diag-top > .st-diag-label {
+    margin-top: 12px;
+}
+#page-settings .st-diag-parts {
+    margin: 8px 12px 10px 0;
+}
+#page-settings .st-diag-top > .quiet-reset {
+    margin-top: 10px;
+}
+/* The parts in two columns of equal width (UniformGrid Columns 2), each
+   its switch and its word, 3 over and under and 16 after. The word is 14
+   in the text color, 12 after the switch, and disabled with the parts
+   (RecordPartWord, 91-104). The hint is 6 under the parts. */
+#page-settings .st-part-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#page-settings .st-part {
+    display: flex;
+    align-items: center;
+    margin: 3px 16px 3px 0;
+}
+#page-settings .st-part > .switch-check-box {
+    flex: none;
+}
+#page-settings .st-part-word {
+    margin-left: 12px;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 14px;
+    cursor: pointer;
+}
+#page-settings .st-part-word.disabled {
+    color: var(--TextFillColorDisabledBrush);
+}
+#page-settings .st-part-hint {
+    margin-top: 6px;
+}

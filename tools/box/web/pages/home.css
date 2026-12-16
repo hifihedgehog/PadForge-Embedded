@@ -138,6 +138,15 @@
 .home-offer-line b { font-weight: 600; }
 .home-offer .ui-button { padding: 0 14px; }
 .home-offer .ui-button.quiet { margin-left: 4px; }
+/* The waiting recording (RecordingWaitingCard.xaml 17-43): the recorder's
+   dot, 14 across with a 2 pixel rim inside it, and the two buttons side by
+   side as in their StackPanel. */
+.home-waiting-dot {
+    flex: none; box-sizing: border-box; width: 14px; height: 14px; margin: 0 3px;
+    border: 2px solid var(--WaitEdgeBrush); border-radius: 50%;
+    background: var(--WaitBrush);
+}
+.home-offer-buttons { display: flex; flex: none; align-items: center; }
 
 /* The controllers' heading and the size of their cards (841-879). */
 .home-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 10px; margin: 28px 0 12px; }

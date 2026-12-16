@@ -12,8 +12,9 @@
 // General draws the Updates card with its Controller Database row (504-767).
 // The Input group is drawn: Input Engine, Assignment Prompts and Battery
 // Alerts (771-1113). Of Data & Privacy (1771-2107) the page draws the
-// Settings File card and the Diagnostics card's three versions, and not
-// yet the Diagnostics card's recorder, snapshot and log rows. That group's
+// Settings File card and the Diagnostics card: its three versions, Record a
+// Problem, Save a Snapshot, and under More What to Record, Keep the Last 60
+// Seconds and Write Typed Letters and Numbers as One Key. That group's
 // Community Configs card (1776-1855) stays off the box with the SteamKit2
 // files its Steam Workshop panel uses, which the box does not
 // decides. Hardware has its button and no
@@ -32,6 +33,12 @@
 // settings file on the PC's desktop through the shell (OnOpenSettingsFolder,
 // MainWindow.xaml.cs 7022-7033). The box keeps that file in its own
 // storage and has no desktop to open a folder on.
+// The Diagnostics card's Keep a Diagnostics Log
+// (1972-1987) is left out under it too: its log is a file beside the
+// program, which its Open Log Folder opens on the PC's desktop
+// (OpenDiagFolder_Click, SettingsPage.xaml.cs 334-347), and nothing on the
+// page reads a file of the box's. A recording's Diagnostics Lines part
+// carries the same lines.
 //
 // Also left out under the same rule: the Updates card's rows that
 // update PadForge itself (529-639), the status with Check Now, Release Notes and
@@ -106,6 +113,44 @@
         Settings_UnsavedChanges: "Unsaved Changes",                  // 1328
         Settings_Diagnostics: "Diagnostics",                         // 1329
         Settings_DiagnosticsDesc: "Version information, plus engine event logging for troubleshooting.", // 1330
+        Settings_DiagnosticsSnapshot: "Save a Snapshot\u2026",         // 1333
+        Settings_DiagnosticsSnapshotTooltip: "Takes the app, Windows, your devices and settings as they are now, " +
+            "with the most recent engine events, and opens them for you to read before you save them. Works " +
+            "even when the diagnostics log is off.",                 // 1334
+        Settings_RecordProblem: "Record a Problem",                  // 1336
+        Settings_RecordProblem_Start: "Start Recording",             // 1337
+        Settings_RecordProblem_Stop_Format: "Stop Recording ({0})",  // 1338
+        Settings_RecordProblem_Tooltip: "Records until Stop Recording, 30 minutes or a 20 MB zip, then opens " +
+            "the recording for you to read before you save it.",     // 1340
+        Settings_RecordProblem_Hint: "Start, make the problem happen, then stop. Then read what it holds, part " +
+            "by part, and save it where you like. Every key pressed on every device while it records is in it, " +
+            "keyboards and mice included. User names, serial numbers, addresses and typed names are replaced " +
+            "before anything is written.",                           // 1341
+        Settings_RecordProblem_KeepLastMinute: "Keep the Last 60 Seconds", // 1351
+        Settings_RecordProblem_KeepLastMinuteTooltip: "While the engine runs, holds in memory the last minute of " +
+            "what a recording holds, for a problem that comes once an evening. Save the Last 60 Seconds opens it " +
+            "for you to read before you save it.",                   // 1352
+        Settings_RecordProblem_SaveLastMinute: "Save the Last 60 Seconds", // 1353
+        Settings_RecordProblem_HideTypedKeys: "Write Typed Letters and Numbers as One Key", // 1354
+        Settings_RecordProblem_HideTypedKeysTooltip: "A recording writes the letter and number keys that no " +
+            "mapping or macro reads as one key, each press at its own time. Every other key, and every key a " +
+            "mapping or macro reads, is written as pressed.",        // 1355
+        Settings_More_Diagnostics: "What to record, the last 60 seconds, typed letters", // 1356
+        Settings_SaveSnapshot: "Save a Snapshot",                    // 1357
+        Settings_SaveSnapshot_Hint: "PadForge, Windows, your devices and settings as they are now, through the " +
+            "same review.",                                          // 1358
+        Settings_RecordProblem_WhatToRecord: "What to Record",       // 1360
+        Settings_RecordProblem_WhatToRecord_Hint: "Every part is on by default. A part turned off is left out of " +
+            "the next recording, and the file says which parts it holds.", // 1361
+        Settings_RecordProblem_KeepLastMinute_Hint: "For a problem that comes once an evening.", // 1362
+        Recording_Part_SettingsAndDevices: "Settings and Devices",   // 1365
+        Recording_Part_Input: "Input",                               // 1366
+        Recording_Part_Output: "Output",                             // 1367
+        Recording_Part_Feedback: "Feedback",                         // 1368
+        Recording_Part_Timing: "Timing",                             // 1369
+        Recording_Part_WindowAndErrors: "Window and Errors",         // 1370
+        Recording_Part_Activity: "Activity",                         // 1371
+        Recording_Part_DiagnosticsLines: "Diagnostics Lines",        // 1372
         Settings_AppVersion: "App Version",                          // 1422
         Settings_DotNetRuntime: ".NET Runtime",                      // 1423
         Settings_SdlVersion: "SDL Version",                          // 1424
@@ -1000,7 +1045,183 @@
             sync();
         });
         c.appendChild(item);
+        c.appendChild(recordItem(m));
+        c.appendChild(snapshotItem(m));
+        c.appendChild(diagnosticsMore(m));
         return c;
+    }
+
+    // A row of the Diagnostics card's (1923, 1960, 2002, 2075 and 2092):
+    // Ends off and no reach, so its parts stand in order from the left
+    // across the item's whole width and the reset at its end
+    // (controls/controls.css, SettingRow). The label (DiagnosticsLabel,
+    // 83-87) stands in a column 290 wide, 20 before what follows it, and
+    // wraps there.
+    function diagRow(m, label) {
+        var r = m.kit.settingRow({ minHeight: 44 });
+        r.setAttribute("data-ends", "false");
+        r.style.setProperty("--SettingRow-Reach", "100%");
+        r.add(m.kit.rowLabel("st-label st-diag-label", label));
+        return r;
+    }
+
+    // The line beside a Diagnostics row's label (1925-1931, 1962-1964 and
+    // 2077-2079): it fills the room the row leaves, 10 over and under and
+    // 12 before what follows, at 13 in the secondary color, wrapping.
+    function diagSide(words) {
+        var side = S.h("div", "st-diag-side");
+        side.setAttribute("data-fills", "");
+        side.setAttribute("data-aside", "");
+        if (words) side.appendChild(S.h("div", "st-diag-hint", words));
+        return side;
+    }
+
+    // Record a Problem (1916-1956, #600): the hint, the recorder's status
+    // line under it in the text color while it has words
+    // (ProblemRecordingStatus), and the button in the reset's slot, with
+    // tabular figures. The button says Start Recording, and while a
+    // recording runs Stop Recording with the time and size the box gives
+    // (IsProblemRecording, ProblemRecordingElapsed, 1937-1953, through
+    // FormatTextConverter, FoldSummaryConverters.cs 143-155, which gives no
+    // words while the time has none). RecordProblem_Click
+    // (SettingsPage.xaml.cs 296) runs on the box.
+    function recordItem(m) {
+        var vm = m.vm;
+        var item = settingItem();
+        var r = diagRow(m, W.Settings_RecordProblem);
+        var side = diagSide(W.Settings_RecordProblem_Hint);
+        var status = S.h("div", "st-diag-status");
+        status.setAttribute("aria-live", "polite");
+        side.appendChild(status);
+        var b = S.h("button", "ui-button st-button st-tabular");
+        b.type = "button";
+        b.title = W.Settings_RecordProblem_Tooltip;
+        m.kit.commandButton(m.src, b, vm, "RecordProblem_Click");
+        function shown() {
+            var t = str(vm.ProblemRecordingStatus);
+            status.textContent = t;
+            status.hidden = !t;
+            b.textContent = vm.IsProblemRecording !== true ? W.Settings_RecordProblem_Start
+                : typeof vm.ProblemRecordingElapsed === "string" ? format(W.Settings_RecordProblem_Stop_Format, [vm.ProblemRecordingElapsed]) : "";
+        }
+        m.src.watch(vm, ["ProblemRecordingStatus", "IsProblemRecording", "ProblemRecordingElapsed"], shown);
+        shown();
+        r.add(side, b);
+        item.appendChild(r);
+        return item;
+    }
+
+    // Save a Snapshot (1957-1971, #600): its hint, and Save a Snapshot... in
+    // the reset's slot, which runs SaveDiagSnapshot_Click
+    // (SettingsPage.xaml.cs 283-288) on the box.
+    function snapshotItem(m) {
+        var item = settingItem();
+        var r = diagRow(m, W.Settings_SaveSnapshot);
+        var b = S.h("button", "ui-button st-button", W.Settings_DiagnosticsSnapshot);
+        b.type = "button";
+        b.title = W.Settings_DiagnosticsSnapshotTooltip;
+        m.kit.commandButton(m.src, b, m.vm, "SaveDiagSnapshot_Click");
+        r.add(diagSide(W.Settings_SaveSnapshot_Hint), b);
+        item.appendChild(r);
+        return item;
+    }
+
+    // The Diagnostics card's More (1988-2104), built as Battery Alerts
+    // builds its own: What to Record, with no hairline over it, Keep the
+    // Last 60 Seconds and Write Typed Letters and Numbers as One Key.
+    function diagnosticsMore(m) {
+        var vm = m.vm, Kit = m.kit;
+        var moreItem = settingItem(false);
+        var more = Kit.moreRow("Settings.Data.Diagnostics.More", W.Common_More, W.Settings_More_Diagnostics);
+        more.classList.add("st-more");
+        more.body.appendChild(whatToRecord(m));
+
+        // Keep the Last 60 Seconds (2074-2090): its hint, Save the Last 60
+        // Seconds 12 before the switch while the switch is on, which runs
+        // SaveLastMinute_Click (SettingsPage.xaml.cs 298) on the box, the
+        // switch and its reset.
+        var keep = settingItem();
+        var kr = diagRow(m, W.Settings_RecordProblem_KeepLastMinute);
+        var save = S.h("button", "ui-button st-diag-save", W.Settings_RecordProblem_SaveLastMinute);
+        save.type = "button";
+        Kit.commandButton(m.src, save, vm, "SaveLastMinute_Click");
+        kr.add(diagSide(W.Settings_RecordProblem_KeepLastMinute_Hint), save,
+            Kit.switchCheck(m.src, vm, "ProblemRecordingKeepLastMinute", W.Settings_RecordProblem_KeepLastMinute,
+                W.Settings_RecordProblem_KeepLastMinuteTooltip),
+            reset(m, "ProblemRecordingKeepLastMinute", W.Settings_RecordProblem_KeepLastMinute));
+        function saveShown() { save.hidden = vm.ProblemRecordingKeepLastMinute !== true; }
+        m.src.watch(vm, "ProblemRecordingKeepLastMinute", saveShown);
+        saveShown();
+        keep.appendChild(kr);
+        more.body.appendChild(keep);
+
+        // Write Typed Letters and Numbers as One Key (2091-2101): the
+        // switch after the label and its reset.
+        var typed = settingItem();
+        var tr = diagRow(m, W.Settings_RecordProblem_HideTypedKeys);
+        tr.add(Kit.switchCheck(m.src, vm, "ProblemRecordingHideTypedKeys", W.Settings_RecordProblem_HideTypedKeys,
+            W.Settings_RecordProblem_HideTypedKeysTooltip),
+            reset(m, "ProblemRecordingHideTypedKeys", W.Settings_RecordProblem_HideTypedKeys));
+        typed.appendChild(tr);
+        more.body.appendChild(typed);
+        moreItem.appendChild(more);
+        return moreItem;
+    }
+
+    // What to Record (2001-2073): the label at the top, 12 down, the parts
+    // in two columns, each its switch and its word 12 after it, 3 over and
+    // under and 16 after, then the hint 6 under them, and the reset at the
+    // top, 10 down. The parts can be chosen while no recording runs
+    // (CanChooseRecordingParts), and a part's word then shows disabled. A
+    // press on a word turns its switch and gives the switch the focus, as
+    // a press on a check box's own word does (RecordPartWord, 88-104,
+    // RecordPartWord_Click, SettingsPage.xaml.cs 300-309), on the left
+    // button's release (MouseLeftButtonUp).
+    function whatToRecord(m) {
+        var vm = m.vm, Kit = m.kit;
+        var item = settingItem(false);
+        var r = diagRow(m, W.Settings_RecordProblem_WhatToRecord);
+        r.classList.add("st-diag-top");
+        var parts = S.h("div", "st-diag-parts");
+        parts.setAttribute("data-fills", "");
+        var grid = S.h("div", "st-part-grid");
+        grid.setAttribute("role", "group");
+        grid.setAttribute("aria-label", W.Settings_RecordProblem_WhatToRecord);
+        var made = [];
+        [["RecordSettingsAndDevices", W.Recording_Part_SettingsAndDevices], ["RecordInput", W.Recording_Part_Input],
+         ["RecordOutput", W.Recording_Part_Output], ["RecordFeedback", W.Recording_Part_Feedback],
+         ["RecordTiming", W.Recording_Part_Timing], ["RecordWindowAndErrors", W.Recording_Part_WindowAndErrors],
+         ["RecordActivity", W.Recording_Part_Activity], ["RecordDiagnosticsLines", W.Recording_Part_DiagnosticsLines]].forEach(function (p) {
+            var cell = S.h("div", "st-part");
+            var sw = Kit.switchCheck(m.src, vm, p[0], p[1]);
+            var word = S.h("span", "st-part-word", p[1]);
+            word.addEventListener("mouseup", function (e) {
+                if (e.button !== 0) return;
+                var input = sw.querySelector("input");
+                if (!input || input.disabled) return;
+                input.checked = !input.checked;
+                input.dispatchEvent(new Event("change", { bubbles: true }));
+                input.focus();
+            });
+            cell.appendChild(sw);
+            cell.appendChild(word);
+            grid.appendChild(cell);
+            made.push({ sw: sw, word: word });
+        });
+        parts.appendChild(grid);
+        parts.appendChild(S.h("div", "st-diag-hint st-part-hint", W.Settings_RecordProblem_WhatToRecord_Hint));
+        r.add(parts, reset(m, "ProblemRecordingLeaveOut", W.Settings_RecordProblem_WhatToRecord));
+        item.appendChild(r);
+        function can() {
+            var on = vm.CanChooseRecordingParts !== false;
+            made.forEach(function (p) {
+                p.sw.setEnabled(on);
+                p.word.classList.toggle("disabled", !on);
+            });
+        }
+        m.src.watch(vm, "CanChooseRecordingParts", can);
+        can();
+        return item;
     }
 
     // -- The frame (247-325) --
