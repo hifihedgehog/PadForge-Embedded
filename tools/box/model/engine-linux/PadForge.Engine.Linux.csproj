@@ -1,9 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <!-- PadForge.Engine built for plain net10.0. build.sh copies this file
        beside the original PadForge.Engine.csproj in an archive of a pinned
-       PadForge commit and builds it there. It differs from the original only
-       in the target framework (net10.0-windows there). Every source file of
-       the Engine is compiled, as in the app. -->
+       PadForge commit and builds it there. It differs from the original in
+       the target framework (net10.0-windows there) and in data protection:
+       in place of the System.Security.Cryptography.ProtectedData package,
+       whose Linux build throws, build.sh puts the box's own
+       DataProtection.cs beside this file. Every source file of the Engine is
+       compiled, as in the app. -->
   <PropertyGroup>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <TargetFramework>net10.0</TargetFramework>
@@ -18,7 +21,6 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.13" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\SharedVersion.cs" Link="Properties\SharedVersion.cs" />

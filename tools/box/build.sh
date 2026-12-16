@@ -84,6 +84,7 @@ layout="$work/ControllerOverlayLayout.cs"
 # The model's engine, its copied blocks and the props file that names the
 # files it compiles whole.
 cp "$here/model/engine-linux/PadForge.Engine.Linux.csproj" "$pf/PadForge.Engine/"
+cp "$here/model/engine-linux/DataProtection.cs" "$pf/PadForge.Engine/BoxDataProtection.cs"
 dotnet build "$pf/PadForge.Engine/PadForge.Engine.Linux.csproj" -c Release -nologo -v q \
     --configfile "$here/model/nuget.config"
 engine="$pf/PadForge.Engine/bin/Release/net10.0/PadForge.Engine.dll"
