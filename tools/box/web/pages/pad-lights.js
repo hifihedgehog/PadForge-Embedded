@@ -1156,15 +1156,15 @@
         // 2158-2167), as SelectedIndex binds it through EnumIndexConverter
         // (Converter/EnumIndexConverter.cs 17-32). It takes the row's room
         // up to 340 and stands at its left as wide as its words, 120 at the
-        // least. Its tooltip stays on the select until the shared ComboBox
-        // shows a select's own (web/README.md, Coming next).
+        // least. Its tooltip is the markup's, which the shared ComboBox
+        // shows on its box (data-tip).
         var picker = comboBox(src, cfg, "GuideLedMode", [
             { text: SW.Pad_Lighting_GuideLed_DeviceDefault, value: "DeviceDefault" },
             { text: SW.Pad_Lighting_GuideLed_Fixed, value: "Fixed" },
             { text: SW.Pad_Lighting_GuideLed_Battery, value: "Battery" }
         ], { minWidth: 120, label: SW.Pad_Lighting_Mode });
         picker.style.maxWidth = "340px";
-        picker.title = SW.Pad_Lighting_GuideLed_Mode_Tooltip;
+        picker.setAttribute("data-tip", SW.Pad_Lighting_GuideLed_Mode_Tooltip);
         body.appendChild(settingRow({ grow: true, valueWidth: 80, minHeight: 44 }).add(
             rowLabel("dz-label", SW.Pad_Lighting_Mode),
             fillsSlot(picker, 340),

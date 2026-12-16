@@ -645,7 +645,7 @@
     // through the kit's fillsSlot.
     function pickerFits(select, o) {
         if (o.maxWidth) select.style.maxWidth = o.maxWidth + "px";
-        if (o.tip) select.title = o.tip;
+        if (o.tip) select.setAttribute("data-tip", o.tip);
         return o.fills ? fillsSlot(select, o.maxWidth) : select;
     }
 
@@ -1303,7 +1303,7 @@
         var col = stack();
         var select = h("select", "motion-input-picker");
         select.setAttribute("data-ui", "ComboBox");
-        select.title = SW.Settings_GyroAimEngageButton_Tooltip;
+        select.setAttribute("data-tip", SW.Settings_GyroAimEngageButton_Tooltip);
         function choose() {
             var c = pad.GyroAimEngageSelectedInput;
             var want = c && typeof c === "object" && c.$id !== undefined ? String(c.$id) : null, at = -1;

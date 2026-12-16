@@ -478,7 +478,22 @@
    (App.xaml 306-307): its fill shows with no thumb while every item fits
    (Track.cs 604-640, ScrollBar.cs 190-194). */
 .ui-combo-list { max-height: 200px; overflow-y: scroll; }
+/* A list in columns (data-columns), an ItemsPanel UniformGrid's
+   (UniformGrid.cs 161-219): equal cells, each as wide as the widest item
+   and as tall as the tallest, filled across from the top left, in a list
+   that does not scroll. It is as wide as its cells, since a Popup
+   measures its content with no limit (PopupRoot.cs 137-200). */
+.ui-combo-list.ui-combo-grid { display: grid; grid-auto-rows: 1fr; width: max-content; max-height: none; overflow: visible; }
 .ui-combo-popup.above { animation-name: ui-rise; }
+/* PopupAnimation Fade (data-popup-animation): the popup's opacity runs
+   from 0 to 1 over 150 as it opens and back to 0 as it closes, straight,
+   and it takes no pointer while it closes (wpf Popup.cs 1668-1712 and
+   2901, PopupRoot.cs 290-294). */
+.ui-combo-popup.ui-combo-fade,
+.ui-combo-popup.ui-combo-fade.above { animation: ui-combo-fade-in 0.15s linear; }
+.ui-combo-popup.ui-combo-fade.closing { animation: ui-combo-fade-out 0.15s linear forwards; pointer-events: none; }
+@keyframes ui-combo-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ui-combo-fade-out { from { opacity: 1; } to { opacity: 0; } }
 @keyframes ui-drop { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
 @keyframes ui-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 .ui-combo-item {

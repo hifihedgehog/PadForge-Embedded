@@ -13,7 +13,7 @@
 
 /* The section's own text at 12 sits on the face's own line, as the kit
    sets its own 12 and 18 (pages/pad-kit.css 23-31). */
-.rumble-section :is(.stat-label, .route-device-line, .cf-words, .at-card-name) { line-height: normal; }
+.rumble-section :is(.stat-label, .route-device-line, .cf-words) { line-height: normal; }
 
 /* The section's rows (6609-6625): DzLabel 170 wide, 12 before the control,
    wrapped, in the primary text, and DzSubLabel 154 wide and 16 in, in
@@ -255,6 +255,106 @@
 /* A game mod's line over a trigger card (7399-7408): ember words, wrapped,
    12 over the card. */
 .rumble-section .game-mod-line { margin: 0 0 12px; color: var(--EmberTextBrush); overflow-wrap: break-word; }
+
+/* AtModePicker (562-627) as each trigger's markup sets it (7741 and
+   7933): the box 34 tall, as wide as its slot from 140 to 220,
+   corners 6, a hairline in SteelLineBrush on SteelRaisedBrush, and
+   SteelLiftBrush under the pointer. Its words are 14, WPF-UI's implicit
+   ToggleButton style's size (wpfui 4.3.0 ToggleButton.xaml 30), in the
+   primary text, 10 in and 8 clear of the chevron, cut short with an
+   ellipsis. The chevron is the template's own path, drawn by
+   pages/pad-rumble.js 10 square and 10 from the end in the secondary
+   text, and it does not turn. A disabled picker is at 0.45. */
+.rumble-section .fills-slot > .ui-combo.at-mode-picker {
+    flex: 1 1 auto;
+    min-width: 140px;
+    max-width: 220px;
+    height: 34px;
+    min-height: 0;
+    padding: 0;
+    border: var(--Hairline) solid var(--SteelLineBrush);
+    border-radius: 6px;
+    background: var(--SteelRaisedBrush);
+    color: var(--TextFillColorPrimaryBrush);
+}
+.rumble-section .ui-combo.at-mode-picker:hover:not(:disabled) { background: var(--SteelLiftBrush); }
+.rumble-section .ui-combo.at-mode-picker:disabled { opacity: 0.45; }
+.rumble-section .ui-combo.at-mode-picker .ui-combo-text { margin: 0 8px 0 10px; }
+.rumble-section .ui-combo.at-mode-picker .ui-combo-chevron { margin: 0 10px 0 0; }
+.rumble-section .at-mode-chevron path {
+    fill: none;
+    stroke: var(--TextFillColorSecondaryBrush);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* The picker's open list (612-617), which the page puts on the page's
+   body: the flyout surface (FlyoutSurface, App.xaml 1575-1580) with 5
+   inside and no shadow. Each card (AtModeCard, 534-561) is 146 wide with
+   3 around it, corners 8, a hairline in SteelLineBrush on the control
+   fill, 8 by 6 inside, its text in the primary color. The card the keys
+   or the pointer are on takes SteelLiftBrush, and the picked card the
+   ember tint in an Ember66Brush line, over the highlight. No bar marks
+   the pick. The card's name (AtModeCardName, 637-641) is 12 SemiBold,
+   wrapped, and its graph is 40 tall and 6 under it. */
+.ui-combo-popup.at-mode-popup { padding: 5px; box-shadow: none; }
+.at-mode-popup .ui-combo-item.at-mode-card {
+    box-sizing: border-box;
+    width: 146px;
+    margin: 3px;
+    padding: 6px 8px;
+    border: var(--Hairline) solid var(--SteelLineBrush);
+    border-radius: 8px;
+    background: var(--ControlFillColorDefaultBrush);
+    color: var(--TextFillColorPrimaryBrush);
+    line-height: normal;
+    white-space: normal;
+}
+.at-mode-popup .ui-combo-item.at-mode-card.highlight { background: var(--SteelLiftBrush); }
+.at-mode-popup .ui-combo-item.at-mode-card.selected { border-color: var(--Ember66Brush); background: var(--EmberTintBrush); color: var(--TextFillColorPrimaryBrush); }
+.at-mode-popup .ui-combo-item.at-mode-card.selected::before { content: none; }
+.at-mode-popup .at-card-name { font-size: 12px; font-weight: 600; overflow-wrap: break-word; }
+.at-mode-popup .at-card-graph { height: 40px; margin-top: 6px; }
+
+/* The graph beside a trigger's picker (7858-7865): 125 by 36, 10 after
+   the picker. */
+.rumble-section .at-beside-graph { flex: none; width: 125px; height: 36px; margin-left: 10px; }
+
+/* TriggerEffectGraph (Views/Controls/TriggerEffectGraph.xaml and
+   .xaml.cs), compact: a hairline in ControlStrokeColorDefaultBrush on the
+   control fill, corners 6 and 5 by 4 inside (ApplyCompactChrome), around
+   a plot that clips what it draws. The track is ControlStrokeColorSecondary
+   and so are the ticks, 0.5 wide at 0.4 (196-222). The effect is filled
+   with EmberFillBrush, across from EmberDeepColor through EmberColor to
+   EmberLightColor at 0.85 (37-51, App.xaml 66-68, Common/Themes/
+   ThemeLook.cs 47-51). The click and the waves are 2 wide in
+   AccentFillColorSecondaryBrush, the waves with round joins (338-353,
+   436-448), and the trigger's pull is a ColdBrush line 1.5 wide
+   (296-312). */
+:is(.rumble-section, .at-mode-popup) .at-graph {
+    box-sizing: border-box;
+    padding: 4px 5px;
+    border: var(--Hairline) solid var(--ControlStrokeColorDefaultBrush);
+    border-radius: 6px;
+    background: var(--ControlFillColorDefaultBrush);
+}
+:is(.rumble-section, .at-mode-popup) .at-graph-plot { display: block; width: 100%; height: 100%; overflow: hidden; }
+:is(.rumble-section, .at-mode-popup) .at-graph-track { fill: var(--ControlStrokeColorSecondaryBrush); }
+:is(.rumble-section, .at-mode-popup) .at-graph-tick { stroke: var(--ControlStrokeColorSecondaryBrush); stroke-width: 0.5; opacity: 0.4; }
+:is(.rumble-section, .at-mode-popup) .at-graph-fill { fill-opacity: 0.85; }
+:is(.rumble-section, .at-mode-popup) .at-fill-deep { stop-color: var(--EmberDeepColor, #C43D0C); }
+:is(.rumble-section, .at-mode-popup) .at-fill-mid { stop-color: var(--EmberColor); }
+:is(.rumble-section, .at-mode-popup) .at-fill-light { stop-color: var(--EmberLightColor, #FFA24D); }
+:is(.rumble-section, .at-mode-popup) .at-graph-click { stroke: var(--AccentFillColorSecondaryBrush); stroke-width: 2; }
+:is(.rumble-section, .at-mode-popup) .at-graph-wave { fill: none; stroke: var(--AccentFillColorSecondaryBrush); stroke-width: 2; stroke-linejoin: round; }
+:is(.rumble-section, .at-mode-popup) .at-graph-live { stroke: var(--ColdBrush); stroke-width: 1.5; pointer-events: none; }
+
+/* Range (7891-7904): the two thumbs 280 wide, and "to" between its ends'
+   boxes, 13 in the secondary text, 6 after the first and 3 before the
+   second. */
+.rumble-section .range-slider.at-range { flex: none; width: 280px; }
+.rumble-section .at-range-to { margin: 0 3px 0 6px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; }
 
 /* The Wheel group's marks (8136-8142, 8200-8206): a path on a 24 square
    drawn 26 across (Viewbox), 1 in from the card's edge and 13 before the

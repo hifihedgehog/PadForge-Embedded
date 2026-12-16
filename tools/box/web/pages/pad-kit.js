@@ -926,13 +926,18 @@
     // the person changed (UpdateSourceTrigger=LostFocus), read as WPF's
     // default converter reads it (parseBound). Text that is not a number
     // stays, ringed red, and goes nowhere. A new value from the box
-    // replaces the text. o: { int, lo, hi, format(v), box, cls, label,
-    // tip }: lo and hi the range of an integer type narrower than an int,
-    // as a byte's 0 to 255, past which the type's Parse fails as it does
-    // for text, a least of 0 marking the type unsigned, and box the look,
-    // FieldValueEdit's unless set (text-box is WPF-UI's TextBox, which
-    // DzValueEditTight is based on, PadPage.xaml 315, and which takes the
-    // keyboard's ring).
+    // replaces the text. o: { int, lo, hi, format(v), convertBack(text),
+    // box, cls, label, tip }: lo and hi the range of an integer type
+    // narrower than an int, as a byte's 0 to 255, past which the type's
+    // Parse fails as it does for text, a least of 0 marking the type
+    // unsigned, and box the look, FieldValueEdit's unless set (text-box is
+    // WPF-UI's TextBox, which DzValueEditTight is based on, PadPage.xaml
+    // 315, and which takes the keyboard's ring). For a box bound through a
+    // converter, format is its Convert and convertBack its ConvertBack: the
+    // value the text goes to the box as, or undefined where the converter
+    // gives Binding.DoNothing, which writes nothing and raises no error, so
+    // the text stays and is not ringed (wpf BindingExpression.cs
+    // 2129-2131).
     function valueEdit(src, obj, prop, o) {
         o = o || {};
         var input = h("input", (o.box || "field-value-edit") + (o.cls ? " " + o.cls : ""));
@@ -961,6 +966,15 @@
         input.addEventListener("input", function () { dirty = true; });
         function commit() {
             if (!dirty) return;
+            if (o.convertBack) {
+                var back = o.convertBack(input.value);
+                if (back === undefined) return;
+                dirty = false;
+                answer = true;
+                src.set(obj, prop, back);
+                src.settle(obj, prop, function (now) { if (!dirty) shown(now); });
+                return;
+            }
             var v = parseBound(input.value, o.int, o.lo != null && o.lo >= 0);
             if (v !== undefined && ((o.lo != null && v < o.lo) || (o.hi != null && v > o.hi))) v = undefined;
             if (v === undefined) {
@@ -1048,6 +1062,139 @@
         src.watch(obj, prop, shown);
         input.setEnabled = function (on) { input.disabled = !on; };
         return input;
+    }
+
+    // RangeSlider (Controls/RangeSlider.cs, Themes/Generic.xaml 5-105)
+    // Two thumbs on one track, each a Tab stop the keys move. opts: { min,
+    // max, label, toWord, onLower(v), onUpper(v), done(), reflect(v) }:
+    // toWord the words after the label in the upper thumb's name
+    // (Common_To), and reflect, for ends bound through a converter, the
+    // value the binding shows again as soon as it writes one, its
+    // converter's Convert of its ConvertBack: WPF shows the member again
+    // after every write (wpf BindingExpressionBase.cs 1298-1328), so a
+    // dragged end lands there at once.
+
+    var SmallStep = 1, LargeStep = 10;
+
+    function rangeSlider(opts) {
+        var min = opts.min || 0, max = opts.max == null ? 100 : opts.max;
+        var lower = min, upper = max, active = null;
+        var root = h("div", "range-slider");
+        el("div", "range-slider-track", null, root);
+        var fill = el("div", "range-slider-fill", null, root);
+        var thumbs = [false, true].map(function (isUpper) {
+            var t = el("div", "range-thumb", null, root);
+            el("span", "range-thumb-dot", null, t);
+            t.tabIndex = 0;
+            t.setAttribute("role", "slider");
+            t.setAttribute("aria-label", opts.label ? (isUpper ? opts.label + ", " + opts.toWord : opts.label) : "");
+            t.isUpper = isUpper;
+            return t;
+        });
+
+        function usable() { return root.clientWidth - 20; }
+
+        function render() {
+            var w = usable(), range = max - min;
+            if (w <= 0 || range <= 0) return;
+            var lo = (lower - min) / range * w, hi = (upper - min) / range * w;
+            thumbs[0].style.left = lo + "px";
+            thumbs[1].style.left = hi + "px";
+            fill.style.left = (lo + 10) + "px";
+            fill.style.width = Math.max(0, hi - lo) + "px";
+            thumbs.forEach(function (t) {
+                var b = bounds(t.isUpper);
+                t.setAttribute("aria-valuenow", t.isUpper ? upper : lower);
+                t.setAttribute("aria-valuemin", b[0]);
+                t.setAttribute("aria-valuemax", b[1]);
+            });
+        }
+
+        function bounds(isUpper) { return isUpper ? [lower, max] : [min, upper]; }
+
+        // SetEnd (168-174).
+        function setEnd(isUpper, v) {
+            var b = bounds(isUpper);
+            v = round(clamp(v, b[0], b[1]), 1);
+            if (isUpper ? v === upper : v === lower) return;
+            if (isUpper) upper = v;
+            else lower = v;
+            (isUpper ? opts.onUpper : opts.onLower)(v);
+            if (opts.reflect) {
+                // The coercion runs again on the value shown (108-110).
+                var back = opts.reflect(v);
+                if (isUpper) upper = round(clamp(back, lower, max), 1);
+                else lower = round(clamp(back, min, upper), 1);
+            }
+            render();
+        }
+
+        // Nudged (181-191): the slider reads left to right in every
+        // language, so Left and Down always lower it.
+        function nudged(v, key, least, most) {
+            switch (key) {
+                case "ArrowLeft": case "ArrowDown": return Math.max(least, v - SmallStep);
+                case "ArrowRight": case "ArrowUp": return Math.min(most, v + SmallStep);
+                case "PageDown": return Math.max(least, v - LargeStep);
+                case "PageUp": return Math.min(most, v + LargeStep);
+                case "Home": return least;
+                case "End": return most;
+            }
+            return NaN;
+        }
+
+        thumbs.forEach(function (t) {
+            var grab = 0;
+            t.addEventListener("keydown", function (e) {
+                var b = bounds(t.isUpper), next = nudged(t.isUpper ? upper : lower, e.key, b[0], b[1]);
+                if (isNaN(next)) return;
+                e.preventDefault();
+                setEnd(t.isUpper, next);
+                if (opts.done) opts.done();
+            });
+            // A Thumb's DragDelta is the pointer's distance from where it
+            // took the thumb, so the thumb follows the pointer (204-220).
+            t.addEventListener("pointerdown", function (e) {
+                if (e.button !== 0) return;
+                e.preventDefault();
+                grab = e.clientX - t.getBoundingClientRect().left;
+                active = t;
+                t.classList.add("dragging");
+                t.setPointerCapture(e.pointerId);
+            });
+            t.addEventListener("pointermove", function (e) {
+                if (active !== t) return;
+                var w = usable();
+                if (w <= 0) return;
+                var delta = (e.clientX - t.getBoundingClientRect().left - grab) / w * (max - min);
+                var v = t.isUpper ? upper : lower, b = bounds(t.isUpper);
+                setEnd(t.isUpper, round(clamp(v + delta, b[0], b[1]), 1));
+            });
+            function release() {
+                if (active !== t) return;
+                active = null;
+                t.classList.remove("dragging");
+                if (opts.done) opts.done();
+            }
+            t.addEventListener("pointerup", release);
+            t.addEventListener("lostpointercapture", release);
+        });
+
+        var sizer = new ResizeObserver(render);
+        sizer.observe(root);
+
+        return {
+            el: root,
+            stop: function () { sizer.disconnect(); },
+            // CoerceLowerValue and CoerceUpperValue (88-104). The end under
+            // the pointer keeps its place while the box answers.
+            set: function (lo, hi) {
+                var dragLower = active === thumbs[0], dragUpper = active === thumbs[1];
+                if (!dragUpper) upper = round(Math.min(Math.max(hi, dragLower ? lower : Math.max(lo, min)), max), 1);
+                if (!dragLower) lower = round(Math.min(Math.max(lo, min), upper), 1);
+                render();
+            }
+        };
     }
 
     // SwitchCheckBox (ControllerIcons.xaml 1004-1044)
@@ -1587,7 +1734,7 @@
         resetAllButton: resetAllButton,
         // Values typed, slid, switched and picked
         valueEdit: valueEdit, textEdit: textEdit, editCombo: editCombo, keyboardRing: keyboardRing,
-        textSelection: textSelection, chooseCaretIndex: chooseCaretIndex, uiSlider: uiSlider,
+        textSelection: textSelection, chooseCaretIndex: chooseCaretIndex, uiSlider: uiSlider, rangeSlider: rangeSlider,
         switchCheck: switchCheck, comboBox: comboBox, colorPicker: colorPicker,
         // The Polling Rate list
         RATE_LEAST: RATE_LEAST, RATE_MOST: RATE_MOST, typedRate: typedRate, heldRate: heldRate,

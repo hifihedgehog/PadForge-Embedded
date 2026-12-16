@@ -874,127 +874,6 @@
         };
     }
 
-    // RangeSlider (Controls/RangeSlider.cs, Themes/Generic.xaml 5-105)
-    // Two thumbs on one track, each a Tab stop the keys move. opts: { min,
-    // max, label, onLower(v), onUpper(v), done() }.
-
-    var SmallStep = 1, LargeStep = 10;
-
-    function rangeSlider(opts) {
-        var min = opts.min || 0, max = opts.max == null ? 100 : opts.max;
-        var lower = min, upper = max, active = null;
-        var root = h("div", "range-slider");
-        el("div", "range-slider-track", null, root);
-        var fill = el("div", "range-slider-fill", null, root);
-        var thumbs = [false, true].map(function (isUpper) {
-            var t = el("div", "range-thumb", null, root);
-            el("span", "range-thumb-dot", null, t);
-            t.tabIndex = 0;
-            t.setAttribute("role", "slider");
-            t.setAttribute("aria-label", opts.label ? (isUpper ? opts.label + ", " + SW.Common_To : opts.label) : "");
-            t.isUpper = isUpper;
-            return t;
-        });
-
-        function usable() { return root.clientWidth - 20; }
-
-        function render() {
-            var w = usable(), range = max - min;
-            if (w <= 0 || range <= 0) return;
-            var lo = (lower - min) / range * w, hi = (upper - min) / range * w;
-            thumbs[0].style.left = lo + "px";
-            thumbs[1].style.left = hi + "px";
-            fill.style.left = (lo + 10) + "px";
-            fill.style.width = Math.max(0, hi - lo) + "px";
-            thumbs.forEach(function (t) {
-                var b = bounds(t.isUpper);
-                t.setAttribute("aria-valuenow", t.isUpper ? upper : lower);
-                t.setAttribute("aria-valuemin", b[0]);
-                t.setAttribute("aria-valuemax", b[1]);
-            });
-        }
-
-        function bounds(isUpper) { return isUpper ? [lower, max] : [min, upper]; }
-
-        // SetEnd (168-174).
-        function setEnd(isUpper, v) {
-            var b = bounds(isUpper);
-            v = round(clamp(v, b[0], b[1]), 1);
-            if (isUpper ? v === upper : v === lower) return;
-            if (isUpper) upper = v;
-            else lower = v;
-            render();
-            (isUpper ? opts.onUpper : opts.onLower)(v);
-        }
-
-        // Nudged (181-191): the slider reads left to right in every
-        // language, so Left and Down always lower it.
-        function nudged(v, key, least, most) {
-            switch (key) {
-                case "ArrowLeft": case "ArrowDown": return Math.max(least, v - SmallStep);
-                case "ArrowRight": case "ArrowUp": return Math.min(most, v + SmallStep);
-                case "PageDown": return Math.max(least, v - LargeStep);
-                case "PageUp": return Math.min(most, v + LargeStep);
-                case "Home": return least;
-                case "End": return most;
-            }
-            return NaN;
-        }
-
-        thumbs.forEach(function (t) {
-            var grab = 0;
-            t.addEventListener("keydown", function (e) {
-                var b = bounds(t.isUpper), next = nudged(t.isUpper ? upper : lower, e.key, b[0], b[1]);
-                if (isNaN(next)) return;
-                e.preventDefault();
-                setEnd(t.isUpper, next);
-                if (opts.done) opts.done();
-            });
-            // A Thumb's DragDelta is the pointer's distance from where it
-            // took the thumb, so the thumb follows the pointer (204-220).
-            t.addEventListener("pointerdown", function (e) {
-                if (e.button !== 0) return;
-                e.preventDefault();
-                grab = e.clientX - t.getBoundingClientRect().left;
-                active = t;
-                t.classList.add("dragging");
-                t.setPointerCapture(e.pointerId);
-            });
-            t.addEventListener("pointermove", function (e) {
-                if (active !== t) return;
-                var w = usable();
-                if (w <= 0) return;
-                var delta = (e.clientX - t.getBoundingClientRect().left - grab) / w * (max - min);
-                var v = t.isUpper ? upper : lower, b = bounds(t.isUpper);
-                setEnd(t.isUpper, round(clamp(v + delta, b[0], b[1]), 1));
-            });
-            function release() {
-                if (active !== t) return;
-                active = null;
-                t.classList.remove("dragging");
-                if (opts.done) opts.done();
-            }
-            t.addEventListener("pointerup", release);
-            t.addEventListener("lostpointercapture", release);
-        });
-
-        var sizer = new ResizeObserver(render);
-        sizer.observe(root);
-
-        return {
-            el: root,
-            stop: function () { sizer.disconnect(); },
-            // CoerceLowerValue and CoerceUpperValue (88-104). The end under
-            // the pointer keeps its place while the box answers.
-            set: function (lo, hi) {
-                var dragLower = active === thumbs[0], dragUpper = active === thumbs[1];
-                if (!dragUpper) upper = round(Math.min(Math.max(hi, dragLower ? lower : Math.max(lo, min)), max), 1);
-                if (!dragLower) lower = round(Math.min(Math.max(lo, min), upper), 1);
-                render();
-            }
-        };
-    }
-
     // The stick's radar (PadPage.xaml 5186-5371)
     // The ground, the deadzone's shapes by PadForge's converters
     // (CrossGeometryConverter, SlopedWedgeGeometryConverter,
@@ -2111,8 +1990,8 @@
             pending[prop] = v;
             src.frame(flush);
         }
-        var slider = rangeSlider({
-            min: 0, max: 100, label: SW.Pad_Range,
+        var slider = K.rangeSlider({
+            min: 0, max: 100, label: SW.Pad_Range, toWord: SW.Common_To,
             onLower: function (v) { queue("DeadZone", v); },
             onUpper: function (v) { queue("MaxRange", v); },
             done: function () { src.settle(item, "DeadZone", draw); }
@@ -2339,7 +2218,7 @@
         var select = h("select", "mouse-input-picker");
         select.setAttribute("data-ui", "ComboBox");
         select.setAttribute("aria-label", SW.Pad_MouseGestures_CustomInput);
-        select.title = SW.Pad_MouseGestures_CustomInput_Tooltip;
+        select.setAttribute("data-tip", SW.Pad_MouseGestures_CustomInput_Tooltip);
         function choose() {
             var c = pad.MouseGestureCustomEngageSelectedInput;
             var want = c && typeof c === "object" && c.$id !== undefined ? String(c.$id) : null, at = -1;

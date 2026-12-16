@@ -1612,7 +1612,7 @@
         var s = h("select", o.cls || null);
         s.setAttribute("data-ui", "ComboBox");
         if (o.minWidth) s.style.minWidth = o.minWidth + "px";
-        if (o.tip) s.title = o.tip;
+        if (o.tip) s.setAttribute("data-tip", o.tip);
         function items() { return arr(obj[o.list]).filter(function (it) { return !!it && typeof it === "object"; }); }
         function fill() {
             s.textContent = "";
@@ -3897,7 +3897,7 @@
         s.setAttribute("data-ui", "ComboBox");
         s.setAttribute("data-closed-keys", "mappings");
         if (label) s.setAttribute("aria-label", label);
-        if (tip) s.title = tip;
+        if (tip) s.setAttribute("data-tip", tip);
         return s;
     }
 
@@ -3907,7 +3907,7 @@
         var s = h("select", "pm-plainpicker");
         s.setAttribute("data-ui", "ComboBox");
         if (label) s.setAttribute("aria-label", label);
-        if (tip) s.title = tip;
+        if (tip) s.setAttribute("data-tip", tip);
         return s;
     }
 

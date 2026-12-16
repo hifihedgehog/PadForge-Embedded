@@ -682,9 +682,10 @@
     // WidthGroup (widthGroup). data-max-drop-height is
     // the markup's MaxDropDownHeight (open). When its list opens, the
     // select says "dropdownopened", as the ComboBox raises DropDownOpened
-    // (wpf ComboBox.cs 204-264), and a list that is open when the page
-    // refreshes the select after changing its options is made again from
-    // them (refresh).
+    // (wpf ComboBox.cs 204-264), and "dropdownclosed" once its popup is
+    // gone (close), and a list that is open when the page refreshes the
+    // select after changing its options is made again from them
+    // (refresh).
     //
     // select.boxItemView is the markup's ItemTemplate: a function the page
     // sets before the upgrade, given an option and its index, that returns
@@ -693,7 +694,30 @@
     // SelectionBoxItem through the ItemTemplate (wpf ComboBox.cs 847-946).
     // The option's words stay its name for a screen reader and its tooltip,
     // and its class names go to its item, as an ItemContainerStyle styles
-    // the item's container.
+    // the item's container. With data-box-words the closed box shows the
+    // pick's words and not its view, as a template whose box shows
+    // SelectedItem.(TextSearch.Text) does (PadPage.xaml 603, the Adaptive
+    // Triggers pickers).
+    //
+    // data-popup-class names classes the open list's popup takes, for a
+    // template that draws its own popup, which takes no least width from
+    // the box, data-popup-animation="fade" is that Popup's PopupAnimation
+    // Fade, and data-drop-gap its VerticalOffset under the box (PadPage.xaml
+    // 612-613). A select with data-columns lays its items out in that
+    // many columns of equal cells, as an ItemsPanel UniformGrid does (571),
+    // in a list that does not scroll, as a popup with no ScrollViewer has
+    // none (612-617). Its keys move through the open list as WPF's do
+    // there. Up, Down, Left and Right go to the nearest enabled item that
+    // way by KeyboardNavigation's rule, and nowhere past the list's edge,
+    // as the items stand in a Contained scope (NavigateByLine,
+    // ItemsControl.cs 1919-2139, with KeyboardNavigation.cs 1283-1297,
+    // 2529-2700 and 2817-2954). Page Up and Page Down go to the item at the
+    // list's top or foot nearest the highlighted one's column, as with no
+    // ScrollViewer the page is the whole list (NavigateByPageInternal
+    // 2227-2323 and GetFirstItemOnCurrentPage 2747-2849 in ItemsControl.cs,
+    // with FindElementAtViewportEdge and ComputeRangeScore,
+    // KeyboardNavigation.cs 2974-3123). Home and End go to the first and
+    // the last enabled item.
     //
     // A select with data-pick-template has PadForge's PickTemplateSelector
     // for its ItemTemplateSelector (Controls/PickTemplateSelector.cs, with
@@ -805,11 +829,20 @@
         var ignoreClosedKeys = guardsMappings || select.getAttribute("data-closed-keys") === "ignore";
         // IsTextSearchEnabled, true on a ComboBox (wpf ComboBox.cs 45).
         var searches = select.getAttribute("data-text-search") !== "off";
+        // A UniformGrid's columns, or 0 for the stock list (data-columns).
+        var columns = parseInt(select.getAttribute("data-columns"), 10) || 0;
+        var boxWords = select.hasAttribute("data-box-words");
+        // A template's own popup (data-popup-class), and its PopupAnimation
+        // where data-popup-animation is "fade". The popup that fades out
+        // after its list closes, while it does.
+        var popupLooks = select.getAttribute("data-popup-class") || "";
+        var fades = select.getAttribute("data-popup-animation") === "fade";
+        var fading = null;
 
         function refresh() {
             var o = select.options[select.selectedIndex];
             text.textContent = o ? o.textContent : (select.getAttribute("data-placeholder") || "");
-            if (o && select.boxItemView) {
+            if (o && select.boxItemView && !boxWords) {
                 text.textContent = "";
                 text.appendChild(select.boxItemView(o, select.selectedIndex));
             }
@@ -950,13 +983,19 @@
 
         function place() {
             var r = box.getBoundingClientRect();
-            popup.style.minWidth = r.width + "px";
+            // The popup's gap below the box: 1, or the markup's
+            // VerticalOffset where data-drop-gap gives one.
+            var gap = parseFloat(select.getAttribute("data-drop-gap"));
+            if (!(gap >= 0)) gap = 1;
+            // WPF-UI's list is as wide as the box at the least (wpfui 4.3.0
+            // ComboBox.xaml 279). A template's own popup sets no MinWidth.
+            if (!popupLooks) popup.style.minWidth = r.width + "px";
             popup.style.left = r.left + "px";
-            var below = window.innerHeight - r.bottom - 1;
+            var below = window.innerHeight - r.bottom - gap;
             var tall = popup.offsetHeight;
             var above = tall > below && r.top > below;
             popup.classList.toggle("above", above);
-            popup.style.top = (above ? Math.max(4, r.top - 1 - tall) : r.bottom + 1) + "px";
+            popup.style.top = (above ? Math.max(4, r.top - gap - tall) : r.bottom + gap) + "px";
             var right = r.left + popup.offsetWidth;
             if (right > window.innerWidth - 4) popup.style.left = Math.max(4, window.innerWidth - 4 - popup.offsetWidth) + "px";
         }
@@ -964,17 +1003,32 @@
         function open() {
             if (popup || box.disabled) return;
             if (openCombo) openCombo.close();
+            if (fading) {
+                fading.remove();
+                fading = null;
+            }
             popup = h("div", "ui-combo-popup");
+            var looks = popupLooks.split(/\s+/);
+            for (var c = 0; c < looks.length; c++) if (looks[c]) popup.classList.add(looks[c]);
+            if (fades) popup.classList.add("ui-combo-fade");
             list = h("div", "ui-combo-list");
-            // MaxDropDownHeight caps the list's scroll view (wpfui 4.3.0
-            // ComboBox.xaml 299-301): 200 for every picker (App.xaml 307),
-            // or the markup's own where data-max-drop-height gives one.
-            var tallest = parseFloat(select.getAttribute("data-max-drop-height"));
-            if (tallest > 0) list.style.maxHeight = tallest + "px";
             list.setAttribute("role", "listbox");
-            // The list scrolls in a DynamicScrollViewer (ComboBox.xaml
-            // 300-310).
-            list.setAttribute("data-ui", "DynamicScrollViewer");
+            if (columns > 0) {
+                // A UniformGrid of equal cells, the widest item's width and
+                // the tallest's height, with no scroll view around it.
+                list.classList.add("ui-combo-grid");
+                list.style.gridTemplateColumns = "repeat(" + columns + ", 1fr)";
+            } else {
+                // MaxDropDownHeight caps the list's scroll view (wpfui
+                // 4.3.0 ComboBox.xaml 299-301): 200 for every picker
+                // (App.xaml 307), or the markup's own where
+                // data-max-drop-height gives one.
+                var tallest = parseFloat(select.getAttribute("data-max-drop-height"));
+                if (tallest > 0) list.style.maxHeight = tallest + "px";
+                // The list scrolls in a DynamicScrollViewer (ComboBox.xaml
+                // 300-310).
+                list.setAttribute("data-ui", "DynamicScrollViewer");
+            }
             popup.appendChild(list);
             makeItems();
             list.addEventListener("mousemove", function (e) {
@@ -1077,9 +1131,123 @@
             if (select.selectedIndex >= 0 && items[hi]) list.scrollTop = Math.max(0, items[hi].offsetTop - (list.clientHeight - items[hi].offsetHeight) / 2);
         }
 
+        // The grid's keys (data-columns), on the items' rectangles in the
+        // page, enabled and shown items alone, as only an enabled container
+        // takes the focus. Within a thousandth counts as equal, as
+        // DoubleUtil's closeness does for WPF's layout.
+        var CLOSE = 1e-3;
+        function gridRects() {
+            var all = [];
+            for (var i = 0; i < items.length; i++)
+                if (!select.options[i].disabled && !items[i].hidden) all.push({ at: i, r: items[i].getBoundingClientRect() });
+            return all;
+        }
+
+        // GetDistance (KeyboardNavigation.cs 2553-2591): from the source's
+        // corner that leads that way to the same corner of the target.
+        function gridDistance(s, t, way) {
+            var sx = way === "Left" ? s.right : s.left, tx = way === "Left" ? t.right : t.left;
+            var sy = way === "Up" ? s.bottom : s.top, ty = way === "Up" ? t.bottom : t.top;
+            return Math.sqrt((sx - tx) * (sx - tx) + (sy - ty) * (sy - ty));
+        }
+
+        // FindNextInDirection (KeyboardNavigation.cs 2817-2872) from the
+        // highlighted item, which MoveNext measures the range from
+        // (2876-2954): an item counts that lies wholly that way
+        // (IsInDirection, 2595-2610) or overlaps the source across that way
+        // and lies past its near edge (IsInRange, 2649-2700). One in range
+        // scores its distance straight that way (GetPerpDistance,
+        // 2529-2549), any other the corners' distance. The lowest score
+        // wins, the nearer corner breaks a tie, and the first in the list's
+        // order keeps a full tie. None found, the Contained scope keeps the
+        // highlight where it is (2933-2934).
+        function gridLine(from, way) {
+            var s = items[from].getBoundingClientRect();
+            var across = way === "Left" || way === "Right";
+            var lo = across ? s.top : s.left, hi2 = across ? s.bottom : s.right;
+            var best = -1, bestRect = null, bestScore = 0;
+            gridRects().forEach(function (c) {
+                if (c.at === from) return;
+                var t = c.r;
+                var inWay = way === "Right" ? s.right <= t.left + CLOSE
+                    : way === "Left" ? s.left >= t.right - CLOSE
+                    : way === "Up" ? s.top >= t.bottom - CLOSE
+                    : s.bottom <= t.top + CLOSE;
+                var inRange = across
+                    ? t.bottom > lo + CLOSE && t.top < hi2 - CLOSE &&
+                        (way === "Right" ? t.left > s.left + CLOSE : t.right < s.right - CLOSE)
+                    : t.right > lo + CLOSE && t.left < hi2 - CLOSE &&
+                        (way === "Down" ? t.top > s.top + CLOSE : t.bottom < s.bottom - CLOSE);
+                if (!inWay && !inRange) return;
+                var score = !inRange ? gridDistance(s, t, way)
+                    : way === "Right" ? t.left - s.left
+                    : way === "Left" ? s.right - t.right
+                    : way === "Up" ? s.bottom - t.bottom
+                    : t.top - s.top;
+                if (best < 0 || score < bestScore - CLOSE ||
+                    (Math.abs(score - bestScore) <= CLOSE && gridDistance(s, bestRect, way) > gridDistance(s, t, way))) {
+                    best = c.at;
+                    bestRect = t;
+                    bestScore = score;
+                }
+            });
+            return best;
+        }
+
+        // ComputeRangeScore (KeyboardNavigation.cs 3094-3129): how much two
+        // spans share, less than nothing by the gap where they part.
+        function gridShare(a0, a1, b0, b1) {
+            if (a0 > b0 + CLOSE) {
+                var t0 = a0, t1 = a1;
+                a0 = b0; a1 = b1; b0 = t0; b1 = t1;
+            }
+            return a1 < b1 - CLOSE ? a1 - b0 : b1 - b0;
+        }
+
+        // GetFirstItemOnCurrentPage with no ScrollViewer (ItemsControl.cs
+        // 2747-2849): FindElementAtViewportEdge (KeyboardNavigation.cs
+        // 2974-3087) takes the item with the highest top for Page Up, or
+        // the lowest foot for Page Down, and of those the one that shares
+        // the most of the highlighted item's span across.
+        function gridEdge(from, down) {
+            var s = items[from].getBoundingClientRect();
+            var best = -1, bestEdge = 0, bestShare = 0;
+            gridRects().forEach(function (c) {
+                var t = c.r;
+                var edge = down ? t.bottom : -t.top;
+                var share = gridShare(s.left, s.right, t.left, t.right);
+                if (best < 0 || edge > bestEdge + CLOSE ||
+                    (Math.abs(edge - bestEdge) <= CLOSE && share > bestShare + CLOSE)) {
+                    best = c.at;
+                    bestEdge = edge;
+                    bestShare = share;
+                }
+            });
+            return best;
+        }
+
         function close() {
             if (!popup) return;
-            popup.remove();
+            // A popup that fades goes on showing for the fade's 150, and
+            // takes no pointer (wpf Popup.cs 1668-1712 and 2901). The select
+            // says "dropdownclosed" once the popup is gone, as the ComboBox
+            // raises DropDownClosed when its Popup closes (ComboBox.cs
+            // 306-309, Popup.cs 1633-1643). A list opened again while its
+            // popup fades cuts the fade short and is no close, as the Popup
+            // then drops the destroy it had waiting (Popup.cs 344-357).
+            if (fades) {
+                var gone = fading = popup;
+                gone.classList.add("closing");
+                setTimeout(function () {
+                    if (fading !== gone) return;
+                    gone.remove();
+                    fading = null;
+                    fire(select, "dropdownclosed");
+                }, 150);
+            } else {
+                popup.remove();
+                fire(select, "dropdownclosed");
+            }
             popup = list = null;
             items = [];
             hi = -1;
@@ -1230,6 +1398,21 @@
             } else if (k === "Escape" || k === "Tab") {
                 if (k !== "Tab") e.preventDefault();
                 close();
+            } else if (columns > 0 && /^(ArrowDown|ArrowUp|ArrowLeft|ArrowRight|PageDown|PageUp|Home|End)$/.test(k)) {
+                // The grid's keys (ComboBox.cs 1326-1481). Left, Right, Home
+                // and End are not the list's while Alt is held. With nothing
+                // highlighted a line key goes to the first item
+                // (NavigateByLineInternal, ItemsControl.cs 1928-1935) and a
+                // page key nowhere (2731-2745 and 2849-2851).
+                if (e.altKey && /^(ArrowLeft|ArrowRight|Home|End)$/.test(k)) return;
+                e.preventDefault();
+                var go = -1;
+                if (k === "Home") go = usable(0, 1);
+                else if (k === "End") go = usable(items.length - 1, -1);
+                else if (hi < 0) go = /^Arrow/.test(k) ? usable(0, 1) : -1;
+                else if (k === "PageUp" || k === "PageDown") go = gridEdge(hi, k === "PageDown");
+                else go = gridLine(hi, k.slice(5));
+                if (go >= 0) highlight(go);
             } else if (/^(ArrowDown|ArrowUp|PageDown|PageUp|Home|End)$/.test(k)) {
                 e.preventDefault();
                 var end = items.length - 1, to = -1;

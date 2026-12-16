@@ -400,3 +400,55 @@
    in the soft steel line. */
 .ui-combo-item.pr-rate-line { min-height: 0; padding: 2px 4px; line-height: 0; }
 .pr-rate-view.line { display: block; height: 1px; background: var(--SteelLineSoftBrush); }
+
+/* RangeSlider (Controls/RangeSlider.cs, Themes/Generic.xaml 5-108), the
+   kit's rangeSlider (pad-kit.js): 22 tall, a track 4 tall with corners 2,
+   10 in from each end, the thumb color between the two thumbs, and two
+   thumbs 20 across: the outer thumb fill inside the control line, round,
+   and a dot 12 across in the thumb color, hot under the pointer and while
+   dragged. The thumb the keyboard is on has an ember ring 1.5 wide, 3
+   outside it. */
+.pad-kit .range-slider { position: relative; box-sizing: border-box; height: 22px; touch-action: none; }
+.pad-kit .range-slider-track {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    top: 9px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--SliderTrackFill);
+}
+.pad-kit .range-slider:hover > .range-slider-track { background: var(--SliderTrackFillPointerOver); }
+.pad-kit .range-slider-fill {
+    position: absolute;
+    top: 9px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--SliderThumbBackground);
+}
+.pad-kit .range-thumb {
+    position: absolute;
+    top: 1px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 20px;
+    height: 20px;
+    border: var(--Hairline) solid var(--ControlElevationBorderBrush);
+    border-radius: 50%;
+    background: var(--SliderOuterThumbBackground);
+    cursor: ew-resize;
+    outline: none;
+}
+.pad-kit .range-thumb-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--SliderThumbBackground); }
+.pad-kit .range-thumb:hover > .range-thumb-dot,
+.pad-kit .range-thumb.dragging > .range-thumb-dot { background: var(--SliderThumbBackgroundPointerOver); }
+.pad-kit .range-thumb:focus-visible::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    box-sizing: border-box;
+    border: 1.5px solid var(--EmberHotBrush);
+    border-radius: 50%;
+}
