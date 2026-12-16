@@ -27,13 +27,12 @@ public sealed partial class PageRoot
         // the word as viewers type it (ChatCommandsDialog.xaml.cs 20-26).
         gw.Only[typeof(ChatCommandsDialog)] = ChatCommandsDialog.PageMembers;
         gw.Only[typeof(ChatCommandsDialog.WordRow)] = new[] { "Word", "Display" };
-        // Add (ChatCommandsDialog.xaml 44-46), with the Word box's text as
-        // the page holds it. arg: { "text" }.
-        Add(gw, typeof(ChatCommandsDialog), "AddButton_Click", (o, a, _) =>
-            ((ChatCommandsDialog)o).PressAdd(StringOf(a, "text")));
-        // Enter in the Word box (39), with its text. arg: { "text" }.
-        Add(gw, typeof(ChatCommandsDialog), "WordBox_KeyDown", (o, a, _) =>
-            ((ChatCommandsDialog)o).PressEnter(StringOf(a, "text")));
+        // Add (ChatCommandsDialog.xaml 44-46), which reads the Word box's
+        // text, WordBoxText, which the page sets as the box is typed in. No
+        // arg.
+        Add(gw, typeof(ChatCommandsDialog), "AddButton_Click", (o, _, _) => ((ChatCommandsDialog)o).PressAdd());
+        // Enter in the Word box (39). No arg.
+        Add(gw, typeof(ChatCommandsDialog), "WordBox_KeyDown", (o, _, _) => ((ChatCommandsDialog)o).PressEnter());
         // A row's Remove (70-72). arg: { "$ref": row }.
         Add(gw, typeof(ChatCommandsDialog), "RemoveButton_Click", (o, a, ids) =>
         {
