@@ -9,8 +9,8 @@
 //   are several, takes it away.
 // - The first overlay's switch and its reset, its opacity typed and slid
 //   and its reset, Reset Position, and Reset All. Its Shows row names what
-//   it shows. Choose opens KeyboardScreenDialog, which the page does not
-//   draw yet.
+//   it shows. Choose, which opens KeyboardScreenDialog, has a script of
+//   its own (clicks/extras-screenchoose.js).
 //
 // The script puts back each value it changed. Restore the board's settings
 // after the run all the same.
@@ -148,7 +148,7 @@
         if (asked.join(",") !== "ResetPositionCommand,ResetAllCommand") throw new Error("the commands sent were " + asked.join(","));
         out.records.push({ line: 2515, check: "Reset Position pressed with the mouse sends the overlay's ResetPositionCommand" });
         out.records.push({ line: 2474, check: "Reset All, with Reset and the overlay's number as its tooltip, sends the overlay's ResetAllCommand: the opacity back" });
-        out.skipped.push({ line: 2496, why: "Choose opens KeyboardScreenDialog, which the page does not draw yet. The row names the box's ShowsText" });
+        out.notes.push("2496, the Shows row and Choose, is checked by clicks/extras-screenchoose.js");
         out.ok = true;
     } catch (err) {
         out.error = String(err && err.message || err);

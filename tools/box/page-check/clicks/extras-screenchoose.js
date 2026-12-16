@@ -11,8 +11,12 @@
 //   the slot. The mode's reset puts the lightbar's color back.
 // - Save stores Clock, and the overlay's Shows row names it. Escape keeps
 //   what was saved. The overlay's Reset All puts the lightbar's color back.
+// - Profile Picture shows its hint with no Remove Profile Picture, since
+//   the profile has no picture, and Picture shows its hint. Save stores
+//   Picture with no picture, since the box decodes none.
 //
-// Restore the board's settings after the run.
+// It leaves Picture saved, so that the box's saved settings can be checked
+// for it after the run. Restore the board's settings after the run.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
@@ -138,6 +142,25 @@
         await realClick(all, "Reset All");
         await B.waitFor(function () { return str(overlay().ShowsText) === shown0 && q(".ex-so-shows", card()).textContent === shown0; }, 8000, "Reset All to put the lightbar's color back");
         out.notes.push("Reset All puts what the overlay shows back, through MainWindow's ResetScreenOverlayChoices");
+
+        // -- Profile Picture and Picture --
+        B.step("pictures");
+        await openDialog();
+        var dd = dlg(), pic = modeAt("Picture"), prof = modeAt("ProfilePicture");
+        if (pic < 0 || prof < 0) throw new Error("Show offers no picture modes");
+        var hintBefore = str(dd.HintTextText);
+        await pickIndex(selects()[0], prof);
+        await B.waitFor(function () {
+            return dd.ModeBoxSelectedIndex === prof && str(dd.HintTextText) !== hintBefore && dd.ProfilePicturePanelVisible === true &&
+                dd.RemoveProfilePictureButtonVisible !== true && !shows(q(".ks-button", frame()));
+        }, 8000, "Profile Picture's hint with no Remove");
+        var hintProfile = str(dd.HintTextText);
+        await pickIndex(selects()[0], pic);
+        await B.waitFor(function () { return dd.ModeBoxSelectedIndex === pic && str(dd.HintTextText) !== hintProfile && !shows(selects()[1].closest(".setting-row")); },
+            8000, "Picture's hint");
+        await realClick(qa(".pr-dlg-foot button", frame())[1], "Save");
+        await B.waitFor(function () { return !dlg() && !frame() && str(overlay().ShowsText) !== shown0 && str(overlay().ShowsText) !== shownClock; }, 8000, "Picture saved");
+        out.notes.push("left saved: Picture, with no picture");
         out.ok = true;
     } catch (err) {
         out.error = String(err && err.message || err);
