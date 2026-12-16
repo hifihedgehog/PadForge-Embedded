@@ -1,2 +1,497 @@
-/* Extras's own styles. The page shows its frame and title alone, from
-   shell/shell.css (.page-column, .page-title). */
+/* Extras (Views/ExtrasPage.xaml at bb59658c8): the catalog and the Web
+   Controller's page. Text with no size of its own is 14 (380). */
+#page-extras .ex-page {
+    font-size: 14px;
+}
+
+/* ExtraTitle (91-98): the display face at 28 SemiBold in the text color,
+   wrapping, on lines of 40.6. */
+#page-extras .ex-title {
+    margin: 0;
+    color: var(--TextFillColorPrimaryBrush);
+    font: 600 28px/40.6px var(--DisplayFontFamily);
+    overflow-wrap: break-word;
+}
+/* ExtraSmall (81-84): CardDescription (ControllerIcons.xaml 255-261) on
+   lines of 18.85. ExtraLine (100-103) drops its margin. */
+#page-extras .ex-line,
+#page-extras .ex-small {
+    margin: 0;
+    color: var(--TextFillColorTertiaryBrush);
+    font: 400 13px/18.85px var(--BodyFontFamily);
+    overflow-wrap: break-word;
+}
+#page-extras .ex-subtitle {
+    margin-top: 2px;
+}
+
+/* The catalog's head (397-411): the titles at least 320 wide take the
+   line, and the count stands at its foot, 16 after them, the number in the
+   display face at 20 SemiBold in the hot ember with tabular figures. */
+#page-extras .ex-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+}
+#page-extras .ex-head-titles {
+    flex: 1 1 320px;
+    min-width: 0;
+}
+#page-extras .ex-count {
+    align-self: flex-end;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 14px;
+}
+#page-extras .ex-count-number {
+    color: var(--EmberHotBrush);
+    font: 600 20px var(--DisplayFontFamily);
+    font-variant-numeric: tabular-nums;
+}
+/* PageSectionTitle with 26 over it and 12 under it (413-414). */
+#page-extras .ex-section-title {
+    margin: 26px 0 12px;
+    color: var(--TextFillColorPrimaryBrush);
+    font: 600 16px var(--BodyFontFamily);
+}
+/* TileGridPanel (415): tiles at least 240 wide, 14 apart, sharing their
+   row's width. */
+#page-extras .ex-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 14px;
+}
+
+/* ExtraTile (ControllerIcons.xaml 1092-1240): the card 145 tall at the
+   least, the face under its parts, which stand 16 in and 14 from its
+   foot. */
+#page-extras .ex-tile {
+    position: relative;
+    min-height: 145px;
+    margin: 0;
+    padding: 0;
+}
+#page-extras .ex-open {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    border-radius: inherit;
+    background: transparent;
+    cursor: pointer;
+}
+#page-extras .ex-parts {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto 1fr;
+    min-height: calc(145px - 30px);
+    margin: 16px 16px 14px;
+    pointer-events: none;
+}
+#page-extras .ex-parts .switch-check-box,
+#page-extras .ex-parts .ex-action {
+    pointer-events: auto;
+}
+/* The square: 44, corners 11, the steel field with the card's stroke, the
+   glyph at 19 in the tertiary color, in the secondary while on. */
+#page-extras .ex-square {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    box-sizing: border-box;
+    border: 1px solid var(--CardStrokeColorDefaultBrush);
+    border-radius: 11px;
+    background: var(--SteelFieldBrush);
+    color: var(--TextFillColorTertiaryBrush);
+    align-self: center;
+}
+#page-extras .ex-square svg {
+    fill: currentColor;
+}
+#page-extras .ex-tile.on .ex-square {
+    color: var(--TextFillColorSecondaryBrush);
+}
+/* The name: 16 SemiBold, 12 at each side, wrapping, in the link's hover
+   color under the pointer. */
+#page-extras .ex-tile-title {
+    align-self: center;
+    margin: 0 12px;
+    color: var(--TextFillColorPrimaryBrush);
+    font: 600 16px var(--BodyFontFamily);
+    overflow-wrap: break-word;
+}
+#page-extras .ex-tile:has(.ex-open:hover) .ex-tile-title {
+    color: var(--LinkHoverBrush);
+}
+#page-extras .ex-parts > .switch-check-box {
+    align-self: center;
+}
+/* The line: CardDescription on lines of 18.85, 10 under the head. */
+#page-extras .ex-tile-line {
+    grid-column: 1 / 4;
+    margin-top: 10px;
+    color: var(--TextFillColorTertiaryBrush);
+    font: 400 13px/18.85px var(--BodyFontFamily);
+}
+/* The foot, 30 tall at the least, 10 under the line, at the tile's foot:
+   a dot of 7 while on, the word or the status at 13, cut short, and the
+   action. */
+#page-extras .ex-foot {
+    grid-column: 1 / 4;
+    align-self: end;
+    display: flex;
+    align-items: center;
+    min-height: 30px;
+    margin-top: 10px;
+    min-width: 0;
+}
+#page-extras .ex-dot {
+    display: none;
+    flex: none;
+    width: 7px;
+    height: 7px;
+    margin-right: 8px;
+    border-radius: 50%;
+    background: var(--TextFillColorTertiaryBrush);
+}
+#page-extras .ex-tile.on .ex-dot {
+    display: inline-block;
+}
+#page-extras .ex-state {
+    flex: none;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+}
+#page-extras .ex-tile.on .ex-state {
+    color: var(--TextFillColorSecondaryBrush);
+}
+#page-extras .ex-status {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#page-extras .ex-action {
+    flex: none;
+    min-height: 30px;
+    margin-left: 10px;
+    padding: 0 11px;
+    font-size: 13px;
+}
+/* Lit (1188-1208): the ember edge, a light around the card, a warm wash
+   from its upper corner, the warm square with its own light, the glyph,
+   the dot and the words in ember, SemiBold. */
+#page-extras .ex-tile.lit {
+    border-color: var(--EmberRingBrush);
+    box-shadow: 0 0 37.5px rgba(255, 107, 44, 0.065), 0 0 0 1px rgba(255, 107, 44, 0.16);
+    background-image: radial-gradient(ellipse 90% 130% at 0 0, var(--Ember21Color) 0%, var(--Ember00Color) 60%);
+}
+#page-extras .ex-tile.lit .ex-square {
+    border-color: var(--EmberRingSoftBrush);
+    background: var(--EmberTintBrush);
+    color: var(--EmberHotBrush);
+    box-shadow: 0 0 20px rgba(255, 107, 44, 0.14);
+}
+#page-extras .ex-tile.lit .ex-dot {
+    background: var(--EmberBrush);
+    box-shadow: 0 0 10px rgba(255, 107, 44, 0.45);
+}
+#page-extras .ex-tile.lit .ex-state,
+#page-extras .ex-tile.lit .ex-status {
+    color: var(--EmberHotBrush);
+    font-weight: 600;
+}
+
+/* An extra's page. The crumb (549-555): ExtrasCrumb, LinkButton (69,
+   App.xaml 968-989), and ExtrasCrumbText (70-75) at 13 on lines of 18.85
+   in the tertiary color, the slash 4 from each. */
+#page-extras .ex-crumb {
+    display: flex;
+    align-items: center;
+}
+#page-extras .ex-link {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--EmberHotBrush);
+    font: 400 13px/18.85px var(--BodyFontFamily);
+    text-decoration: underline;
+    cursor: pointer;
+}
+#page-extras .ex-link:hover {
+    color: var(--LinkHoverBrush);
+}
+#page-extras .ex-crumb-text {
+    color: var(--TextFillColorTertiaryBrush);
+    font: 400 13px/18.85px var(--BodyFontFamily);
+}
+#page-extras .ex-crumb-slash {
+    margin: 0 4px;
+}
+/* The head (556-575): the badge and the titles, at least 328 wide and 14
+   before the switch, which wraps under them when the line is short. */
+#page-extras .ex-page-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-top: 10px;
+}
+#page-extras .ex-page-lead {
+    display: flex;
+    align-items: center;
+    flex: 1 1 328px;
+    min-width: 0;
+    margin-right: 14px;
+}
+#page-extras .ex-page-titles {
+    min-width: 0;
+    margin-left: 14px;
+}
+#page-extras .ex-page-switch {
+    display: flex;
+    align-items: center;
+}
+/* ExtraBadge (ControllerIcons.xaml 1246-1268): 40 square, corners 10, the
+   raised steel with the glyph at 18 in the secondary color, and the ember
+   well with the hot ember while on. */
+#page-extras .ex-badge {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: var(--SteelRaisedBrush);
+    color: var(--TextFillColorSecondaryBrush);
+}
+#page-extras .ex-badge svg {
+    fill: currentColor;
+}
+#page-extras .ex-badge.on {
+    background: var(--EmberWellBrush);
+    color: var(--EmberHotBrush);
+}
+
+/* Connect a Phone and Phones (577-691): side by side while both fit,
+   bases 460 and 300, 16 apart, the first taking what is left. ExtraCard
+   (121-128) with 20 at its sides, 14 over and 20 under. */
+#page-extras .ex-cards {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 16px;
+    margin-top: 20px;
+}
+#page-extras .ex-card {
+    margin: 0;
+    padding: 14px 20px 20px;
+}
+#page-extras .ex-connect {
+    flex: 999 1 460px;
+    min-width: 0;
+}
+#page-extras .ex-phones {
+    flex: 1 1 300px;
+    min-width: 0;
+}
+/* ExtraCardTitle (85-89): CardTitle on lines of 23.2. */
+#page-extras .ex-card-title {
+    margin: 0;
+    color: var(--TextFillColorPrimaryBrush);
+    font: 600 16px/23.2px var(--BodyFontFamily);
+}
+#page-extras .ex-connect-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 20px 28px;
+    margin-top: 14px;
+}
+/* The code: 168 square, corners 10, white with 6 inside, drawn pixel for
+   pixel (588-593). */
+#page-extras .ex-qr {
+    flex: none;
+    box-sizing: border-box;
+    width: 168px;
+    height: 168px;
+    padding: 6px;
+    border-radius: 10px;
+    background: #fff;
+}
+#page-extras .ex-qr img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+}
+#page-extras .ex-connect-side {
+    flex: 1 1 240px;
+    min-width: 0;
+}
+/* A step: its number right-aligned in a 20 gutter, 5 before the words,
+   8 under each but the last (596-619). ExtraStatusText (110-117): 14 in
+   the text color, wrapping, on lines of 20.3. */
+#page-extras .ex-step {
+    display: grid;
+    grid-template-columns: 20px minmax(0, 1fr);
+    margin-bottom: 8px;
+}
+#page-extras .ex-step:last-of-type {
+    margin-bottom: 0;
+}
+#page-extras .ex-step-number {
+    padding-right: 5px;
+    color: var(--TextFillColorPrimaryBrush);
+    font: 400 14px/20.3px var(--BodyFontFamily);
+    text-align: right;
+}
+#page-extras .ex-status-text {
+    color: var(--TextFillColorPrimaryBrush);
+    font: 400 14px/20.3px var(--BodyFontFamily);
+    overflow-wrap: break-word;
+}
+/* The address and Copy Address, 10 apart, 16 under the steps (621-627).
+   ExtraAddress (183-189): 13 in the cold color with tabular figures. */
+#page-extras .ex-address-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    margin-top: 16px;
+}
+#page-extras .ex-address {
+    color: var(--ColdBrush);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+#page-extras .ex-copy {
+    min-height: 32px;
+    padding: 0 12px;
+}
+/* Why there is no address, with the status flame 12 before it (630-635),
+   and the warning with the gold flame 10 before it (638-642). */
+#page-extras .ex-why,
+#page-extras .ex-warn {
+    display: flex;
+    align-items: flex-start;
+}
+#page-extras .ex-why {
+    margin-top: 16px;
+}
+#page-extras .ex-warn {
+    margin-top: 12px;
+}
+#page-extras .ex-flame {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    margin-right: 12px;
+}
+#page-extras .ex-warn .ex-flame {
+    width: 16px;
+    height: 16px;
+    margin: 1px 10px 0 0;
+}
+#page-extras .ex-warn-text {
+    color: var(--WaitBrush);
+    font: 400 14px/20.3px var(--BodyFontFamily);
+    overflow-wrap: break-word;
+}
+/* Phones (647-690): 14 under the title, a phone 32 tall at the least with
+   its flame 10 before its name at 14 SemiBold, and the hint 6 under. */
+#page-extras .ex-phones-body {
+    margin-top: 14px;
+}
+#page-extras .ex-phone {
+    display: flex;
+    align-items: center;
+    min-height: 32px;
+}
+#page-extras .ex-phone .ex-flame {
+    width: 16px;
+    height: 16px;
+    margin-right: 10px;
+}
+#page-extras .ex-phone-name {
+    overflow: hidden;
+    color: var(--TextFillColorPrimaryBrush);
+    font: 600 14px var(--BodyFontFamily);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#page-extras .ex-phones-hint {
+    margin-top: 6px;
+}
+
+/* More (693-791), 16 under the cards. The rows' labels are 230 wide
+   (545-547), ExtraLabel (129-139): 14 in the text color, 12 before the
+   row's parts, wrapping. */
+#page-extras .ex-folds {
+    margin-top: 16px;
+}
+#page-extras .ex-label {
+    flex: none;
+    width: 230px;
+    margin-right: 12px;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 14px;
+    overflow-wrap: break-word;
+}
+/* ExtraPortBox (156-170): WPF-UI's NumberBox 120 wide, 34 tall at the
+   least, 8 inside at its sides. */
+#page-extras .ex-number {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+}
+#page-extras .ex-number > .ui-spin {
+    display: none;
+}
+#page-extras .ex-number > .text-box {
+    width: 120px;
+    min-height: 34px;
+    padding: 0 8px;
+    border-radius: 6px;
+}
+/* ExtraField (174-181): 120 wide, 34 tall at the least, 10 inside at its
+   sides, the code's figures tabular. New Code 12 after it, 34 tall at the
+   least, 14 inside at its sides (738-745). */
+#page-extras .ex-field {
+    width: 120px;
+    min-height: 34px;
+    box-sizing: border-box;
+    padding: 0 10px;
+    border-radius: 6px;
+    font-variant-numeric: tabular-nums;
+}
+#page-extras .ex-renew {
+    min-height: 34px;
+    margin-left: 12px;
+    padding: 0 14px;
+}
+#page-extras .ex-plain-slot {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+#page-extras .ex-plain-slot .ex-address-line,
+#page-extras .ex-plain-slot .ex-warn {
+    margin-top: 0;
+}
+/* The plain address's code: 144 square at the control column, 242 in, 8
+   over the next row (781-787). */
+#page-extras .ex-plain-qr {
+    width: 144px;
+    height: 144px;
+    margin: 0 0 8px 242px;
+}
