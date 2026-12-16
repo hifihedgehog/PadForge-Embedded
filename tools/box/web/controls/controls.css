@@ -488,8 +488,9 @@
    (ComboBox.xaml 337-346), with no shadow until the slide is over
    (274-275, EffectThicknessDecorator.cs 117-126). The curve here differs
    from the circle's by at most 0.0018 of the way. It opens with no fade
-   and closes at once, as the style sets PopupAnimation None (172) and
-   PadForge's style keeps WPF-UI's template (App.xaml 305-318). */
+   and closes at once, as the style sets PopupAnimation None
+   (ComboBox.xaml 172) and PadForge's style keeps WPF-UI's template
+   (App.xaml 305-318). */
 @keyframes ui-drop {
     from { transform: translateY(-90px); clip-path: inset(90px -30px -30px); box-shadow: none; }
     to { transform: none; clip-path: inset(0 -30px -30px); box-shadow: none; }

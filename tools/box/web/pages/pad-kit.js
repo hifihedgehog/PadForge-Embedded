@@ -1111,7 +1111,7 @@
 
         function bounds(isUpper) { return isUpper ? [lower, max] : [min, upper]; }
 
-        // SetEnd (168-174).
+        // SetEnd (RangeSlider.cs 168-174).
         function setEnd(isUpper, v) {
             var b = bounds(isUpper);
             v = round(clamp(v, b[0], b[1]), 1);
@@ -1120,7 +1120,8 @@
             else lower = v;
             (isUpper ? opts.onUpper : opts.onLower)(v);
             if (opts.reflect) {
-                // The coercion runs again on the value shown (108-110).
+                // The coercion runs again on the value shown
+                // (RangeSlider.cs 109-110).
                 var back = opts.reflect(v);
                 if (isUpper) upper = round(clamp(back, lower, max), 1);
                 else lower = round(clamp(back, min, upper), 1);
@@ -1128,8 +1129,8 @@
             render();
         }
 
-        // Nudged (181-191): the slider reads left to right in every
-        // language, so Left and Down always lower it.
+        // Nudged (RangeSlider.cs 181-191): the slider reads left to right
+        // in every language, so Left and Down always lower it.
         function nudged(v, key, least, most) {
             switch (key) {
                 case "ArrowLeft": case "ArrowDown": return Math.max(least, v - SmallStep);
@@ -1156,8 +1157,9 @@
             // (Generic.xaml 29-30). The browser's own press focuses it, and
             // shows no ring, as WPF draws a focus visual only after the
             // keyboard (KeyboardNavigation.cs 832-899). A Thumb's DragDelta
-            // is the pointer's distance from where it took the thumb, so the
-            // thumb follows the pointer (204-220).
+            // is the pointer's distance from where it took the thumb, so
+            // the thumb follows the pointer (wpf Thumb.cs 281-311,
+            // RangeSlider.cs 204-220).
             t.addEventListener("pointerdown", function (e) {
                 if (e.button !== 0) return;
                 grab = e.clientX - t.getBoundingClientRect().left;
@@ -1189,8 +1191,9 @@
         return {
             el: root,
             stop: function () { sizer.disconnect(); },
-            // CoerceLowerValue and CoerceUpperValue (88-104). The end under
-            // the pointer keeps its place while the box answers.
+            // CoerceLowerValue and CoerceUpperValue (RangeSlider.cs
+            // 88-104). The end under the pointer keeps its place while the
+            // box answers.
             set: function (lo, hi) {
                 var dragLower = active === thumbs[0], dragUpper = active === thumbs[1];
                 if (!dragUpper) upper = round(Math.min(Math.max(hi, dragLower ? lower : Math.max(lo, min)), max), 1);

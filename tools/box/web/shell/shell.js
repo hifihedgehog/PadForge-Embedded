@@ -1197,7 +1197,7 @@
     // builds the slot's picker lists anew (7012-7014). PadForge's window
     // sends a tag on each move it makes for a person and on each click in
     // its sidebar, to the page that shows too (ActivateNavItem 4611-4631,
-    // SelectNavItemByTag 6366-6373, NavView_ItemInvoked 6436-6458 and
+    // SelectNavItemByTag 6366-6373, NavView_ItemInvoked 6440-6458 and
     // 6943-6945), and the page sends those always. PadForge sends none on
     // its focus. The page also tells the box on its focus, on its coming
     // back into view and on each graph (tellCurrent), on an address it did
@@ -1223,9 +1223,9 @@
         if (r) tell(tagOf(r));
     }
     // NavView_ItemInvoked sends the selected item's tag again on every
-    // click in the sidebar, Add a Controller's included (6436-6458 and
-    // 6943-6945). A sidebar item's link to the page that shows changes no
-    // address, so its click sends the tag here.
+    // click in the sidebar, Add a Controller's included (MainWindow.xaml.cs
+    // 6440-6458 and 6943-6945). A sidebar item's link to the page that
+    // shows changes no address, so its click sends the tag here.
     function resend() {
         var r = parse(location.hash);
         if (r) tell(tagOf(r), true);

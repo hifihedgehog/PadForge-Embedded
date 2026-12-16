@@ -714,7 +714,7 @@
     // 2529-2700 and 2817-2955). Page Up and Page Down go to the item at the
     // list's top or foot nearest the highlighted one's column, as with no
     // ScrollViewer the page is the whole list (NavigateByPageInternal
-    // 2227-2323 and GetFirstItemOnCurrentPage 2747-2849 in ItemsControl.cs,
+    // 2227-2323 and GetFirstItemOnCurrentPage 2747-2853 in ItemsControl.cs,
     // with FindElementAtViewportEdge and ComputeRangeScore,
     // KeyboardNavigation.cs 2974-3088 and 3094-3130). Home and End go to
     // the first and the last enabled item.
@@ -1121,11 +1121,11 @@
         // ComboBox.cs 219-220). The mouse lets go of an element that turns
         // disabled, stops showing or leaves its window (MouseDevice.cs
         // 688-760, 787-801 and 833-861), and the ComboBox then closes its
-        // list (1651-1686). The page hears of the box leaving the page or
-        // no longer showing from a ResizeObserver, which sizes it 0 then,
-        // and of the select turning disabled from its attribute. The list
-        // also closes as the page's window loses the focus, since the
-        // keyboard's focus then leaves the ComboBox
+        // list (ComboBox.cs 1651-1686). The page hears of the box leaving
+        // the page or no longer showing from a ResizeObserver, which sizes
+        // it 0 then, and of the select turning disabled from its attribute.
+        // The list also closes as the page's window loses the focus, since
+        // the keyboard's focus then leaves the ComboBox
         // (HwndKeyboardInputProvider.cs 325-363 and 697-726,
         // KeyboardDevice.cs 949-959, ComboBox.cs 1109-1128).
         var held = null, unwatch = null;
@@ -1302,14 +1302,14 @@
 
         // FindNextInDirection (KeyboardNavigation.cs 2817-2872) from the
         // highlighted item, which MoveNext measures the range from
-        // (2876-2954): an item counts that lies wholly that way
+        // (2874-2955): an item counts that lies wholly that way
         // (IsInDirection, 2595-2610) or overlaps the source across that way
         // and lies past its near edge (IsInRange, 2649-2700). One in range
         // scores its distance straight that way (GetPerpDistance,
-        // 2529-2549), any other the corners' distance. The lowest score
+        // 2529-2548), any other the corners' distance. The lowest score
         // wins, the nearer corner breaks a tie, and the first in the list's
         // order keeps a full tie. None found, the Contained scope keeps the
-        // highlight where it is (2933-2934).
+        // highlight where it is (2932-2933).
         function gridLine(from, way) {
             var s = items[from].getBoundingClientRect();
             var across = way === "Left" || way === "Right";
@@ -1354,7 +1354,7 @@
         }
 
         // GetFirstItemOnCurrentPage with no ScrollViewer (ItemsControl.cs
-        // 2747-2849): FindElementAtViewportEdge (KeyboardNavigation.cs
+        // 2747-2853): FindElementAtViewportEdge (KeyboardNavigation.cs
         // 2974-3088) takes the item with the highest top for Page Up, or
         // the lowest foot for Page Down, and of those the one that shares
         // the most of the highlighted item's span across.
@@ -1578,7 +1578,7 @@
                 // and End are not the list's while Alt is held. With nothing
                 // highlighted a line key goes to the first item
                 // (NavigateByLineInternal, ItemsControl.cs 1928-1935) and a
-                // page key nowhere (2731-2745 and 2849-2851).
+                // page key nowhere (2731-2745 and 2851-2852).
                 if (e.altKey && /^(ArrowLeft|ArrowRight|Home|End)$/.test(k)) return;
                 e.preventDefault();
                 var go = -1;

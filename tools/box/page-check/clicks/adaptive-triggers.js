@@ -7,8 +7,8 @@
 // device, as lights-indicators.js does, opens its Rumble & Haptics section
 // and reads each write back on a fresh connection. What it checks:
 // - The group shows the card's title and both triggers' rows at Off, with
-//   their settings and the graphs beside their pickers hidden (7884-7886,
-//   8076-8078 and 630-636).
+//   their settings and the graphs beside their pickers hidden (PadPage.xaml
+//   7884-7886, 8076-8078 and 630-636).
 // - A picker's box is 34 tall and 140 to 220 wide, shows the pick's words
 //   and the picker's tooltip, and draws the template's chevron (562-627).
 // - Its open list: seven cards 146 wide in three columns of equal cells,
@@ -55,7 +55,8 @@
     // The names SDL gives the test DualSense: its PS5 driver's own, or the
     // persona's strings.
     var NAMES = ["DualSense Wireless Controller", "PadForge Test pad"];
-    // The modes in the markup's order (7747-7854), with their words.
+    // The modes in the markup's order (PadPage.xaml 7747-7854), with their
+    // words.
     var MODES = [["Off", "Off"], ["Feedback", "Feedback"], ["Weapon", "Weapon"], ["Vibration", "Vibration"],
         ["MultiplePositionFeedback", "Multiple-Position Feedback"], ["SlopeFeedback", "Slope Feedback"],
         ["MultiplePositionVibration", "Multiple-Position Vibration"]];
@@ -246,11 +247,11 @@
         });
         if (!near(rects[1].left - rects[0].left, 152, 0.6) || !near(rects[3].top - rects[0].top, rects[0].height + 6, 0.6))
             throw new Error("the cells are " + (rects[1].left - rects[0].left).toFixed(2) + " apart across and " + (rects[3].top - rects[0].top).toFixed(2) + " down");
-        // Placement Bottom with VerticalOffset 4 (612-613): the list's top 4
-        // under the box's bottom, moved in from the view's right edge where
-        // it would cross it, as a Popup keeps to the screen
-        // (controls/controls.js, place). The step "the list over its box"
-        // opens it where it has no room under the box.
+        // Placement Bottom with VerticalOffset 4 (PadPage.xaml 612-613):
+        // the list's top 4 under the box's bottom, moved in from the view's
+        // right edge where it would cross it, as a Popup keeps to the
+        // screen (controls/controls.js, place). The step "the list over its
+        // box" opens it where it has no room under the box.
         var pr = pop.getBoundingClientRect();
         br = box.getBoundingClientRect();
         var wantLeft = br.left + pr.width > innerWidth - 4 ? Math.max(4, innerWidth - 4 - pr.width) : br.left;
@@ -316,8 +317,8 @@
         // them (wpf Popup.cs 2298 and 2343), and Bottom's second pair puts
         // the target's top left on the child's bottom left (2513-2514), so
         // the list's bottom stands 4 under the box's top. The popup's child
-        // is the template's Border, with no margin (612-616, FlyoutSurface
-        // in App.xaml 1575-1580).
+        // is the template's Border, with no margin (PadPage.xaml 614-616,
+        // FlyoutSurface in App.xaml 1575-1580).
         B.step("the list over its box");
         var back = B.toViewBottom(box, "the left picker");
         try {

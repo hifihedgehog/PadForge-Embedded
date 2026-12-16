@@ -162,12 +162,12 @@
             + "(AccessibleNames.cs 344-379, RangeSlider.cs 301-306), reading DeadZone and MaxRange, the ends beside it as \"{0:0} to {0:0}%\" "
             + "(6298-6305), and its reset's tooltip Reset Range");
 
-        // The reset (6306).
+        // The reset (PadPage.xaml 6306).
         B.step("the reset");
         B.click(p.reset, "the Range row's reset");
         await holds(0, 100, "the reset");
 
-        // The keys (Nudged, 181-191).
+        // The keys (Nudged, RangeSlider.cs 181-191).
         B.step("the keys");
         p = row();
         await key(p.thumbs[0], "ArrowRight", "the lower thumb");
@@ -204,7 +204,7 @@
             + "as WPF reads a source again after it updates it (BindingExpressionBase.cs 1298-1330). The upper thumb then lies over the lower, "
             + "as the template draws it after (Generic.xaml 89-96), and the lower thumb's End stops at 1");
 
-        // A press, then a drag (204-227).
+        // A press, then a drag (RangeSlider.cs 204-227).
         B.step("a press and a drag");
         p = row();
         p.thumbs[1].focus();

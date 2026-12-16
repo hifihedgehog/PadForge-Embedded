@@ -3,13 +3,13 @@
 // DualSense: the test one that tools/linux-probe/uhid-persona.c makes on
 // the board. The run makes an Xbox controller holding that device, as
 // adaptive-triggers.js does, opens its first section and checks:
-// - The popup opens under the filter button, its top on the button's
-//   bottom and its left on the button's left. It is a Popup with
-//   Placement Bottom and no offset (3153-3155), and its child, a
-//   FlyoutSurface Border, has no margin (App.xaml 1575-1580), so WPF puts
-//   the child's top left on the button's bottom left (wpf Popup.cs
-//   2513-2514 and 2372-2412). Where that would take it past the view's
-//   right edge, its right is on that edge (Popup.cs 2152-2154).
+// - The popup opens under the filter button, its top on the button's bottom
+//   and its left on the button's left. It is a Popup with Placement Bottom
+//   and no offset (PadPage.xaml 3153-3155), and its child, a FlyoutSurface
+//   Border, has no margin (App.xaml 1575-1580), so WPF puts the child's top
+//   left on the button's bottom left (wpf Popup.cs 2513-2514 and
+//   2372-2412). Where that would take it past the view's right edge, its
+//   right is on that edge (Popup.cs 2152-2154).
 // - It casts no shadow and opens with no animation: a Popup draws no
 //   shadow (Popup.cs 821-849), FlyoutSurface sets no Effect, and this
 //   Popup sets no PopupAnimation, which is None unless set (Popup.cs 760).
@@ -18,9 +18,10 @@
 //   left on the child's bottom left. The button's row does not scroll in
 //   the List view, so the run makes the view short (kit.js viewSize), as
 //   a window whose bottom is near the button.
-// - The device's box (3164) writes its entry's IsShown, unchecked and then
-//   checked again, each read on a fresh connection (IsShown and
-//   OnPickerEntryToggled, PadViewModel.cs 1824-1828 and 1808-1814).
+// - The device's box (PadPage.xaml 3164-3165) writes its entry's IsShown,
+//   unchecked and then checked again, each read on a fresh connection
+//   (IsShown and OnPickerEntryToggled, PadViewModel.cs 1824-1828 and
+//   1808-1814).
 // The controller is deleted at the end, whatever happened before. Run it
 // with the settings copied first and put back after, and the
 // test DualSense running. The notes name no device.
@@ -117,7 +118,7 @@
         }, 15000, "the section strip");
         B.click(strip, "the first section");
         // The filter button stands in ListTools, which shows with the List
-        // view (IsButtonsListView, 3123-3124).
+        // view (IsButtonsListView, PadPage.xaml 3124-3125).
         var listView = await B.waitFor(function () {
             return Array.prototype.filter.call(document.querySelectorAll(".pm-headrow .segment"), function (b) { return b.textContent === LIST && shown(b); })[0];
         }, 10000, "the Mappings card's List");
@@ -176,8 +177,8 @@
         if (b0.getAttribute("aria-pressed") !== "false") throw new Error("the closed popup's button reads pressed");
 
         // Neither WPF's Popup nor its ToggleButton handles Escape, and the
-        // popup's own handler is on its Border (3157): Escape on the button
-        // leaves it open.
+        // popup's own handler is on its Border (PadPage.xaml 3157): Escape
+        // on the button leaves it open.
         B.step("Escape on the button");
         await open("the filter popup");
         await B.press(b0, "Escape", "the filter button");
@@ -185,8 +186,9 @@
         if (!shown(pop())) throw new Error("Escape on the filter button closed the popup");
         out.notes.push("Escape on the button left the popup open");
 
-        // StaysOpen False (3155): the popup holds the mouse, so a press
-        // outside closes it and goes no further (Popup.cs 1102-1132).
+        // StaysOpen False (PadPage.xaml 3155): the popup holds the mouse,
+        // so a press outside closes it and goes no further (Popup.cs
+        // 1102-1132).
         B.step("a press outside");
         var field = document.querySelector("#pad-section-host .pm-search input");
         if (!shown(field)) throw new Error("no search box beside the filter button");

@@ -18,10 +18,11 @@
 //   (2513-2514).
 // - Under its box and over it alike, the list slides down 90 over 0.167 s
 //   on a circle's ease out (ComboBox.xaml 337-346) inside a window that
-//   ends at the list's top (273-276), so nothing shows over the top edge
-//   it comes to rest at. It does not fade (PopupAnimation None, 172), and
-//   it has no shadow until the slide is over (EffectThicknessDecorator.cs
-//   117-126). Its chevron turns over 0.167 s at an even rate (331-336).
+//   ends at the list's top (273-276), so nothing shows over the top edge it
+//   comes to rest at. It does not fade (PopupAnimation None, 172), and it
+//   has no shadow until the slide is over (EffectThicknessDecorator.cs
+//   117-126). Its chevron turns over 0.167 s at an even rate (ComboBox.xaml
+//   331-336).
 // - A press of the left, middle or right button outside the open list
 //   closes it and reaches nothing, since the ComboBox holds the mouse and
 //   handles that press (ComboBox.cs 219-220, 1651-1686 and 1688-1709).
@@ -51,16 +52,16 @@
 //   697-726, KeyboardDevice.cs 949-959, ComboBox.cs 1109-1128). A blur of
 //   the box alone, with the box keeping the focus, leaves it open. The
 //   run raises both blurs.
-// - The list closes when a redraw takes its box off the page: here the
-//   left stick's Sensitivity list (5126-5135) is open, with the section
-//   unscrolled, as the slot's type changes and the section draws again
-//   whole (pad-sticks.js mount). WPF's ComboBox holds the mouse
-//   while its list is open (ComboBox.cs 219-220), the mouse lets go of an
-//   element that leaves its window (MouseDevice.cs 688-746 and 787-801),
-//   and the ComboBox closes as it loses the mouse (1651-1686). Its close
-//   is raised once, and the new section's picker opens a list of its own.
-//   It closes too when its select turns disabled and when its box stops
-//   showing (MouseDevice.cs 748-760 and 833-861).
+// - The list closes when a redraw takes its box off the page: here the left
+//   stick's Sensitivity list (PadPage.xaml 5126-5135) is open, with the
+//   section unscrolled, as the slot's type changes and the section draws
+//   again whole (pad-sticks.js mount). WPF's ComboBox holds the mouse while
+//   its list is open (ComboBox.cs 219-220), the mouse lets go of an element
+//   that leaves its window (MouseDevice.cs 688-746 and 787-801), and the
+//   ComboBox closes as it loses the mouse (ComboBox.cs 1651-1686). Its
+//   close is raised once, and the new section's picker opens a list of its
+//   own. It closes too when its select turns disabled and when its box
+//   stops showing (MouseDevice.cs 748-760 and 833-861).
 // - Each row's pick writes the preset's curve and the preset's name
 //   follows it, and the row's reset puts back Linear, each read on a
 //   fresh connection (PadPage.xaml.cs 6392-6403 and 6416-6425).
@@ -267,10 +268,9 @@
         // (PadSetting.cs 225-238, loaded at InputService.cs 8303-8308), and
         // the delete's reset sets the view model back to LINEAR
         // (PadViewModel.cs 5562 and 5568-5573) through setters that leave
-        // the config items as they were (5787), which take the view
-        // model's values only when they are built or synced (5962, 6105).
-        // PadForge reads "0" as Linear (CurveLut.cs 48-51, 89 and
-        // 167-168).
+        // the config items as they were (5787), which take the view model's
+        // values only when they are built or synced (5962-6018, 6105-6111).
+        // PadForge reads "0" as Linear (CurveLut.cs 48-51, 89 and 167-168).
         await holdsCurve(item.$id, nameProp, curveProps, first, [LINEAR, "0"], what + " at the slot's start");
         var start = M.byId(item.$id)[curveProps[0]];
         await B.comboPick(sel, function (o) { return o.index === index; }, what);
@@ -613,7 +613,7 @@
         // A redraw while the list is open, with the section unscrolled, so
         // the redraw moves no scroll and no scroll closes the list
         // (controls.js, kinds.ComboBox scrolled). The picker is the left
-        // stick's Sensitivity (5126-5135), which shows there.
+        // stick's Sensitivity (PadPage.xaml 5126-5135), which shows there.
         B.step("a redraw while the list is open");
         var host = scrollBox(sel.boxCombo.box);
         host.scrollTop = 0;

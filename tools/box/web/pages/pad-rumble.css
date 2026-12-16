@@ -256,15 +256,15 @@
    12 over the card. */
 .rumble-section .game-mod-line { margin: 0 0 12px; color: var(--EmberTextBrush); overflow-wrap: break-word; }
 
-/* AtModePicker (562-627) as each trigger's markup sets it (7741 and
-   7933): the box 34 tall, as wide as its slot from 140 to 220,
+/* AtModePicker (PadPage.xaml 562-627) as each trigger's markup sets it
+   (7741 and 7933): the box 34 tall, as wide as its slot from 140 to 220,
    corners 6, a hairline in SteelLineBrush on SteelRaisedBrush, and
    SteelLiftBrush under the pointer. Its words are 14, WPF-UI's implicit
    ToggleButton style's size (wpfui 4.3.0 ToggleButton.xaml 30), in the
    primary text, 10 in and 8 clear of the chevron, cut short with an
    ellipsis. The chevron is the template's own path, drawn by
-   pages/pad-rumble.js 10 square and 10 from the end in the secondary
-   text, and it does not turn. A disabled picker is at 0.45. */
+   pages/pad-rumble.js 10 square and 10 from the end in the secondary text,
+   and it does not turn. A disabled picker is at 0.45. */
 .rumble-section .fills-slot > .ui-combo.at-mode-picker {
     flex: 1 1 auto;
     min-width: 140px;
@@ -289,15 +289,16 @@
     stroke-linejoin: round;
 }
 
-/* The picker's open list (612-617), which the page puts on the page's
-   body: the flyout surface (FlyoutSurface, App.xaml 1575-1580) with 5
-   inside and no shadow. Each card (AtModeCard, 534-561) is 146 wide with
-   3 around it, corners 8, a hairline in SteelLineBrush on the control
-   fill, 8 by 6 inside, its text in the primary color. The card the keys
-   or the pointer are on takes SteelLiftBrush, and the picked card the
-   ember tint in an Ember66Brush line, over the highlight. No bar marks
-   the pick. The card's name (AtModeCardName, 637-641) is 12 SemiBold,
-   wrapped, and its graph is 40 tall and 6 under it. */
+/* The picker's open list (PadPage.xaml 612-617), which the page puts on
+   the page's body: the flyout surface (FlyoutSurface, App.xaml 1575-1580)
+   with 5 inside and no shadow. Each card (AtModeCard, PadPage.xaml
+   534-561) is 146 wide with 3 around it, corners 8, a hairline in
+   SteelLineBrush on the control fill, 8 by 6 inside, its text in the
+   primary color. The card the keys or the pointer are on takes
+   SteelLiftBrush, and the picked card the ember tint in an Ember66Brush
+   line, over the highlight. No bar marks the pick. The card's name
+   (AtModeCardName, 637-641) is 12 SemiBold, wrapped, and its graph is 40
+   tall and 6 under it. */
 .ui-combo-popup.at-mode-popup { padding: 5px; box-shadow: none; }
 .at-mode-popup .ui-combo-item.at-mode-card {
     box-sizing: border-box;
@@ -317,21 +318,22 @@
 .at-mode-popup .at-card-name { font-size: 12px; font-weight: 600; overflow-wrap: break-word; }
 .at-mode-popup .at-card-graph { height: 40px; margin-top: 6px; }
 
-/* The graph beside a trigger's picker (7858-7865): 125 by 36, 10 after
-   the picker. */
+/* The graph beside a trigger's picker (PadPage.xaml 7858-7865): 125 by 36,
+   10 after the picker. */
 .rumble-section .at-beside-graph { flex: none; width: 125px; height: 36px; margin-left: 10px; }
 
 /* TriggerEffectGraph (Views/Controls/TriggerEffectGraph.xaml and
    .xaml.cs), compact: a hairline in ControlStrokeColorDefaultBrush on the
    control fill, corners 6 and 5 by 4 inside (ApplyCompactChrome), around
    a plot that clips what it draws. The track is ControlStrokeColorSecondary
-   and so are the ticks, 0.5 wide at 0.4 (196-222). The effect is filled
-   with EmberFillBrush, across from EmberDeepColor through EmberColor to
-   EmberLightColor at 0.85 (37-51, App.xaml 66-68, Common/Themes/
-   ThemeLook.cs 47-51). The click and the waves are 2 wide in
-   AccentFillColorSecondaryBrush, the waves with round joins (338-353,
-   436-448), and the trigger's pull is a ColdBrush line 1.5 wide
-   (296-312). */
+   and so are the ticks, 0.5 wide at 0.4 (TriggerEffectGraph.xaml.cs
+   197-224). The effect is filled with EmberFillBrush, across from
+   EmberDeepColor through EmberColor to EmberLightColor at 0.85 (37-51,
+   App.xaml 66-68, Common/Themes/ThemeLook.cs 47-51). The click and the
+   waves are 2 wide in AccentFillColorSecondaryBrush, the waves with round
+   joins (DrawClickMarker and DrawWave, TriggerEffectGraph.xaml.cs 341-355
+   and 426-449), and the trigger's pull is a ColdBrush line 1.5 wide
+   (UpdateLiveMarker, 290-320). */
 :is(.rumble-section, .at-mode-popup) .at-graph {
     box-sizing: border-box;
     padding: 4px 5px;
@@ -350,9 +352,9 @@
 :is(.rumble-section, .at-mode-popup) .at-graph-wave { fill: none; stroke: var(--AccentFillColorSecondaryBrush); stroke-width: 2; stroke-linejoin: round; }
 :is(.rumble-section, .at-mode-popup) .at-graph-live { stroke: var(--ColdBrush); stroke-width: 1.5; pointer-events: none; }
 
-/* Range (7891-7904): the two thumbs 280 wide, and "to" between its ends'
-   boxes, 13 in the secondary text, 6 after the first and 3 before the
-   second. */
+/* Range (PadPage.xaml 7891-7904): the two thumbs 280 wide, and "to" between
+   its ends' boxes, 13 in the secondary text, 6 after the first and 3 before
+   the second. */
 .rumble-section .range-slider.at-range { flex: none; width: 280px; }
 .rumble-section .at-range-to { margin: 0 3px 0 6px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; }
 

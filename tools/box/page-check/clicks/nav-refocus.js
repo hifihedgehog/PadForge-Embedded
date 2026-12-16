@@ -7,7 +7,7 @@
 // 6986-6988), and BindPadPage builds the slot's picker lists anew
 // (7012-7014), so each such send replaced the slot's lists. PadForge's own
 // window sends a tag from its sidebar and its own moves (ActivateNavItem
-// 4611-4630, SelectNavItemByTag 6366-6371, NavView_ItemInvoked 6440-6458),
+// 4611-4631, SelectNavItemByTag 6366-6373, NavView_ItemInvoked 6440-6458),
 // never on its focus.
 // The run makes an Xbox controller holding the test DualSense
 // (tools/linux-probe/uhid-persona.c), waits on its page for the
@@ -72,7 +72,7 @@
         }, 15000, "the section strip");
         B.click(strip, "the first section");
         // The filter button stands in ListTools, which shows with the List
-        // view (IsButtonsListView, 3123-3124).
+        // view (IsButtonsListView, PadPage.xaml 3124-3125).
         var listView = await B.waitFor(function () {
             return Array.prototype.filter.call(document.querySelectorAll(".pm-headrow .segment"), function (b) { return b.textContent === LIST && shown(b); })[0];
         }, 10000, "the Mappings card's List");
@@ -124,7 +124,7 @@
         // 6034-6037 and 6366-6373), a sidebar item through ActivateNavItem
         // (4611-4631), and NavView_ItemInvoked sends the selected item's tag
         // again on every click in the sidebar, Add a Controller's too
-        // (6436-6458 and 6943-6945).
+        // (6440-6458 and 6943-6945).
         B.step("the sidebar's clicks on the page that shows");
         // The entries are built anew after a send (BindPadPage, 7012-7014):
         // this waits for them to hold their ids for 1 s.

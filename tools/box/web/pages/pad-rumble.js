@@ -1364,7 +1364,7 @@
     var ADAPTIVE = ["LeftTriggerMode", "LeftStartPosition", "LeftEndPosition", "LeftStrength", "LeftFrequency",
         "RightTriggerMode", "RightStartPosition", "RightEndPosition", "RightStrength", "RightFrequency"];
 
-    // The mode cards in the markup's order (7747-7854): each
+    // The mode cards in the markup's order (PadPage.xaml 7747-7854): each
     // AdaptiveTriggerMode by name, as the box sends one, and the key of its
     // words, whose tooltip's key ends in _Tooltip.
     var AT_MODES = [["Off", "Pad_AT_Off"], ["Feedback", "Pad_AT_Feedback"], ["Weapon", "Pad_AT_Weapon"],
@@ -1417,13 +1417,14 @@
     }
 
     // TriggerEffectGraph (Views/Controls/TriggerEffectGraph.xaml and
-    // .xaml.cs), compact as every one in the group is: corners 6 and 5 by 4
-    // inside, on ControlFillColorDefaultBrush in a ControlStrokeColorDefault
-    // line, around a plot of one trigger's effect from let go at the left
-    // to pulled all the way at the right, with no mode label. read() gives
-    // { mode, start, end, strength, frequency, live, marker } as they stand:
-    // the mode by name, the bytes, the trigger's pull from 0 to 1, and
-    // whether its marker shows. draw() draws the plot again, mark() the
+    // TriggerEffectGraph.xaml.cs, whose lines the comments below cite),
+    // compact as every one in the group is: corners 6 and 5 by 4 inside, on
+    // ControlFillColorDefaultBrush in a ControlStrokeColorDefault line,
+    // around a plot of one trigger's effect from let go at the left to
+    // pulled all the way at the right, with no mode label. read() gives
+    // { mode, start, end, strength, frequency, live, marker } as they
+    // stand: the mode by name, the bytes, the trigger's pull from 0 to 1,
+    // and whether its marker shows. draw() draws the plot again, mark() the
     // marker alone, and the plot is drawn again when its size changes.
     var graphCount = 0;
     function triggerGraph(src, read, cls) {
@@ -1435,20 +1436,20 @@
             if (cls2) attrs["class"] = cls2;
             return svg(tag, attrs, plot);
         }
-        // DrawFilledRect (318-332): corners 2, in EmberFillBrush.
+        // DrawFilledRect (326-339): corners 2, in EmberFillBrush.
         function rect(x0, x1, strH) {
             if (x1 <= x0) return;
             shape("rect", { x: x0, y: plotH - strH, width: x1 - x0, height: strH, rx: 2, ry: 2,
                 fill: "url(#" + fillId + ")" }, "at-graph-fill");
         }
-        // DrawClickMarker (334-348): the click point, 4 over the fill.
+        // DrawClickMarker (341-355): the click point, 4 over the fill.
         function click(x, strH) {
             shape("line", { x1: x, y1: plotH - strH - 4, x2: x, y2: plotH }, "at-graph-click");
         }
-        // ClampZone (444): the firmware's tenth a byte falls in.
+        // ClampZone (451): the firmware's tenth a byte falls in.
         function zone(p) { return clamp(Math.floor(p * 10 / 256), 0, 9); }
         // The zones from the start's to the end's, every other one from the
-        // first (350-367, 405-421).
+        // first (357-375, 406-424).
         function eachZone(v, fn) {
             var a = zone(v.start), b = zone(v.end);
             if (b < a) { var t = a; a = b; b = t; }
@@ -1457,7 +1458,7 @@
                 fn(w * i / 10, w * (i + 1) / 10);
             }
         }
-        // DrawWave (423-442): 12 points a cycle about the fill's middle.
+        // DrawWave (426-449): 12 points a cycle about the fill's middle.
         function wave(x0, x1, strH, cycles) {
             if (x1 <= x0) return;
             var n = Math.max(2, cycles * 12), midY = plotH - strH / 2, amp = strH / 2, pts = [];
@@ -1467,7 +1468,7 @@
             }
             shape("polyline", { points: pts.join(" ") }, "at-graph-wave");
         }
-        // DrawEffectProfile (230-278).
+        // DrawEffectProfile (232-282).
         function profile(v) {
             if (v.mode === "Off" || v.strength === 0) return;
             if ((v.mode === "Vibration" || v.mode === "MultiplePositionVibration") && v.frequency === 0) return;
@@ -1489,8 +1490,8 @@
                     if (endX > startX) eachZone(v, function (zx0, zx1) { rect(zx0 + 1, zx1 - 1, strH); });
                     break;
                 case "SlopeFeedback":
-                    // DrawSlopeRamp (369-386): up from the start to the end,
-                    // then held at the top.
+                    // DrawSlopeRamp (377-394): up from the start to the
+                    // end, then held at the top.
                     if (endX <= startX) endX = Math.min(w, startX + 1);
                     shape("polygon", { points: startX + "," + plotH + " " + endX + "," + (plotH - strH) + " " +
                         w + "," + (plotH - strH) + " " + w + "," + plotH, fill: "url(#" + fillId + ")" }, "at-graph-fill");
@@ -1502,7 +1503,7 @@
             }
         }
 
-        // Redraw (179-228): the track 2 tall with corners 1 along the foot,
+        // Redraw (181-230): the track 2 tall with corners 1 along the foot,
         // ticks 4 tall at the nine inner tenths, the effect, and the marker
         // last, over every shape.
         box.draw = function () {
@@ -1526,7 +1527,7 @@
             box.mark();
         };
 
-        // UpdateLiveMarker (281-312): a cold line 1.5 wide at the trigger's
+        // UpdateLiveMarker (290-320): a cold line 1.5 wide at the trigger's
         // pull, from 1 down to the foot, while the graph shows it, the pull
         // is known and the plot has a width and a height.
         box.mark = function () {
@@ -1566,14 +1567,14 @@
         };
     }
 
-    // A trigger's mode picker (AtModePicker, 562-627, as 7741-7855 sets it):
-    // a box 34 tall, 140 to 220 wide, filling its row, that names the
-    // trigger's effect by the pick's TextSearch.Text, with a chevron. Open,
-    // the seven mode cards stand in three columns on the flyout surface 4
-    // under the box, each the mode's name over its effect's graph on the
-    // trigger's own settings, the picked card's with the trigger's pull on
-    // it. The cards are made each time the list opens, and what they watch
-    // stops when it closes.
+    // A trigger's mode picker (AtModePicker, PadPage.xaml 562-627, as
+    // 7741-7855 sets it): a box 34 tall, 140 to 220 wide, filling its row,
+    // that names the trigger's effect by the pick's TextSearch.Text, with a
+    // chevron. Open, the seven mode cards stand in three columns on the
+    // flyout surface 4 under the box, each the mode's name over its
+    // effect's graph on the trigger's own settings, the picked card's with
+    // the trigger's pull on it. The cards are made each time the list
+    // opens, and what they watch stops when it closes.
     function modePicker(src, pad, cfg, side) {
         var prop = side + "TriggerMode";
         var select = comboBox(src, cfg, prop, AT_MODES.map(function (m) { return { text: RW[m[1]], value: m[0] }; }),
@@ -1597,8 +1598,8 @@
         }
         function drawAll() { graphs.forEach(function (g) { g.draw(); }); }
         function markAll() { graphs.forEach(function (g) { g.mark(); }); }
-        // The card (7751-7757 and the like): AtModeCardName over the
-        // graph, 40 tall and 6 under the name.
+        // The card (PadPage.xaml 7751-7757 and the like): AtModeCardName
+        // over the graph, 40 tall and 6 under the name.
         select.boxItemView = function (o, at) {
             if (at === 0) {
                 stopCards();
@@ -1620,8 +1621,9 @@
         };
         select.addEventListener("dropdownclosed", stopCards);
         src.offs.push(stopCards);
-        // The template's chevron (606-609), a path on a 10 square, in the
-        // place of the shared box's glyph once the page has made the box.
+        // The template's chevron (PadPage.xaml 606-609), a path on a 10
+        // square, in the place of the shared box's glyph once the page has
+        // made the box.
         src.frame(function () {
             var box = select.boxCombo && select.boxCombo.box;
             var slot = box && box.querySelector(".ui-combo-chevron");
@@ -1634,11 +1636,11 @@
         return select;
     }
 
-    // A trigger's row (7739-7878): its name, its mode picker, the effect's
-    // graph 125 by 36 and 10 after the picker while the trigger has an
-    // effect (AtModeGraph, 630-636), its reset, and GameCube docked at the
-    // end. GameCube fills Range and Strength with a GameCube trigger's
-    // click whatever the mode (DeviceSlotConfig.cs 1710-1726).
+    // A trigger's row (PadPage.xaml 7739-7878): its name, its mode picker,
+    // the effect's graph 125 by 36 and 10 after the picker while the
+    // trigger has an effect (AtModeGraph, 630-636), its reset, and GameCube
+    // docked at the end. GameCube fills Range and Strength with a GameCube
+    // trigger's click whatever the mode (DeviceSlotConfig.cs 1710-1726).
     function triggerRow(src, pad, cfg, side) {
         var prop = side + "TriggerMode";
         var beside = triggerGraph(src, function () {
@@ -1667,8 +1669,8 @@
     }
 
     // A byte typed as a percent (DzValueEdit with BytePercentConverter,
-    // 7898, 7901 and 7911): the box shows the byte's whole percent, and text
-    // it reads as a number goes back as the byte.
+    // PadPage.xaml 7898, 7901 and 7911): the box shows the byte's whole
+    // percent, and text it reads as a number goes back as the byte.
     function byteEdit(src, cfg, prop, name, cls) {
         return valueEdit(src, cfg, prop, { label: name, cls: cls, format: function (b) { return String(toPercent(b)); },
             convertBack: function (text) {
@@ -1677,17 +1679,19 @@
             } });
     }
 
-    // A trigger's settings (7880-7924), under its row while it has an
-    // effect: Range on two thumbs with both ends typed beside it, Strength
-    // and Frequency (Hz). Range and Strength show the bytes as percents.
+    // A trigger's settings (PadPage.xaml 7880-7924), under its row while it
+    // has an effect: Range on two thumbs with both ends typed beside it,
+    // Strength and Frequency (Hz). Range and Strength show the bytes as
+    // percents.
     function triggerSettings(src, cfg, side) {
         var panel = stack();
         var start = side + "StartPosition", end = side + "EndPosition";
 
-        // Range (7891-7904). Its thumbs write each end as it moves, here once
-        // a frame, and the box's ends show again a moment after a drag or a
-        // key ends (Source.settle). A dragged end lands on the whole percent
-        // its byte shows as, as the binding shows it again (reflect).
+        // Range (PadPage.xaml 7891-7904). Its thumbs write each end as it
+        // moves, here once a frame, and the box's ends show again a moment
+        // after a drag or a key ends (Source.settle). A dragged end lands
+        // on the whole percent its byte shows as, as the binding shows it
+        // again (reflect).
         var pending = {};
         function flush() {
             var sentNow = pending;
@@ -1716,28 +1720,29 @@
             byteEdit(src, cfg, end, RW.Pad_AT_Range + ", " + RW.Common_To, "edit-lead"), unit("%"),
             resetButton(src, cfg, "Reset" + side + "RangeCommand", RW.Pad_ResetRange)));
 
-        // Strength (7906-7914), slid and typed as a percent.
+        // Strength (PadPage.xaml 7906-7914), slid and typed as a percent.
         panel.appendChild(settingRow({ minHeight: 44 }).add(subLabel(RW.Pad_AT_Strength),
             dzSlider(src, cfg, side + "Strength", RW.Pad_AT_Strength, { tick: 1, convert: toPercent, convertBack: toByte }),
             byteEdit(src, cfg, side + "Strength", RW.Pad_AT_Strength), unit("%"),
             resetButton(src, cfg, "Reset" + side + "StrengthCommand", RW.Pad_ResetStrength)));
 
-        // Frequency (7916-7923), the byte as it is.
+        // Frequency (PadPage.xaml 7916-7923), the byte as it is.
         panel.appendChild(settingRow({ minHeight: 44 }).add(subLabel(RW.Pad_AT_Frequency),
             dzSlider(src, cfg, side + "Frequency", RW.Pad_AT_Frequency, { max: 255, tick: 1, int: true }),
             valueEdit(src, cfg, side + "Frequency", { int: true, lo: 0, hi: 255, label: RW.Pad_AT_Frequency }),
             resetButton(src, cfg, "Reset" + side + "FrequencyCommand", RW.Pad_ResetFrequency)));
 
-        // Collapsed while the trigger is Off (7881-7889).
+        // Collapsed while the trigger is Off (PadPage.xaml 7881-7889).
         function sync() { show(panel, cfg[side + "TriggerMode"] !== "Off"); }
         sync();
         src.watch(cfg, side + "TriggerMode", sync);
         return panel;
     }
 
-    // The card (7705-8118): the trigger mark, the title, whose tooltip says
-    // what the card drives (PadPage.xaml.cs 1276-1282), the device chip and
-    // Reset All for both triggers, then each trigger's row and settings.
+    // The card (PadPage.xaml 7705-8118): the trigger mark, the title, whose
+    // tooltip says what the card drives (PadPage.xaml.cs 1276-1282), the
+    // device chip and Reset All for both triggers, then each trigger's row
+    // and settings.
     function adaptiveCard(src, pad, cfg) {
         var card = cardBorder();
         card.classList.add("adaptive-card");
@@ -1756,9 +1761,9 @@
         return card;
     }
 
-    // The group (7691-8120), shown for a DualSense, a DualSense Edge or a
-    // Flydigi pad (PadPage.xaml.cs 1017, 1159, 1205 and 1266-1267): a game
-    // mod's line (7697-7699) and the card.
+    // The group (PadPage.xaml 7691-8120), shown for a DualSense, a
+    // DualSense Edge or a Flydigi pad (PadPage.xaml.cs 1017, 1159, 1205 and
+    // 1266-1267): a game mod's line (PadPage.xaml 7697-7699) and the card.
     function adaptiveGroup(src, pad, fact) {
         var cfg = pad.DeviceConfig;
         if (!fact("hasAdaptiveTriggers") || !cfg || typeof cfg !== "object" || !sentAll(cfg, ADAPTIVE)) return null;
