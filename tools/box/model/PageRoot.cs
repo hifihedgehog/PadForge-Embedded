@@ -90,6 +90,10 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// opens (PageRoot.TelemetryFormats.cs).</summary>
     partial void ConfigureTelemetryFormats(GraphWriter gw);
 
+    /// <summary>The keyboard screen dialog a Screen Overlay's Choose opens
+    /// (PageRoot.KeyboardScreens.cs).</summary>
+    partial void ConfigureKeyboardScreens(GraphWriter gw);
+
     /// <summary>What a pad needs once the sidebar lists it: the device facts
     /// its page reads (SelectedDeviceCaps).</summary>
     partial void Wire(PadViewModel pad);
@@ -292,6 +296,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureDevicesDetails(gw);
         ConfigureChatCommands(gw);
         ConfigureTelemetryFormats(gw);
+        ConfigureKeyboardScreens(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)
