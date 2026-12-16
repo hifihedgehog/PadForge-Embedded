@@ -388,17 +388,23 @@
         await B.waitFor(function () { return thumbs[1].getAttribute("aria-valuenow") === "99" && re[1].value === "99"; }, 3000, "the upper end at 99");
         // A press takes the focus to the thumb, with no ring (wpf Thumb.cs
         // 214-220, KeyboardNavigation.cs 832-844), and one that moves
-        // nothing writes nothing.
+        // nothing writes nothing. The page is the focused window here
+        // (focusPage), so the thumb matches :focus, and the ring, the
+        // thumb's ::after under :focus-visible (pad-kit.css), is read as
+        // drawn or not.
         re[0].focus();
         await realClick(thumbs[0], "Range's lower thumb");
         await B.waitFor(function () { return document.activeElement === thumbs[0]; }, 2000, "the lower thumb focused by a press");
-        if (thumbs[0].matches(":focus-visible")) throw new Error("a press rings the lower thumb");
+        if (!thumbs[0].matches(":focus")) throw new Error("the lower thumb, focused by a press, does not match :focus");
+        var ring = getComputedStyle(thumbs[0], "::after").content;
+        if (thumbs[0].matches(":focus-visible") || (ring && ring !== "none")) throw new Error("a press rings the lower thumb");
+        out.notes.push("the pressed thumb matches :focus, and its ring's content is " + ring);
         await B.sleep(600);
         await holds(["LeftStartPosition", "LeftEndPosition"], [0, 252], "a press that moves nothing");
         rec(7891, "Range's start typed in its box (7898) as 25 lands as 64 and -infinity as 0");
         rec(7891, "Range's end typed in its box (7901) as 50 lands as 128 and \" INFINITY \" as 255, shown again as 100");
         rec(7891, "Range's slider (7893) is 280 wide, its thumbs are named Range and \"Range, to\", the upper one's Left key writes 99 percent "
-            + "as 252, and a press focuses a thumb with no ring and writes nothing (Thumb.cs 214-220)");
+            + "as 252, and a press focuses a thumb (it matches :focus) with no ring and writes nothing (Thumb.cs 214-220)");
 
         // -- Frequency --
         B.step("Frequency");
