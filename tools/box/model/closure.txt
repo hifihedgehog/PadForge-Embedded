@@ -524,7 +524,6 @@ PadForge.App/Services/Plugins/PluginInputPick.cs
 PadForge.App/Services/Plugins/TestController.cs
 PadForge.App/Services/ProblemRecorder.Watch.cs
 PadForge.App/Services/ProblemRecorder.cs
-PadForge.App/Services/ProblemRecorderHost.Facts.cs
 PadForge.App/Services/ProblemRecorderHost.cs
 PadForge.App/Services/QrCode.cs
 PadForge.App/Services/RemoteAssignmentService.cs

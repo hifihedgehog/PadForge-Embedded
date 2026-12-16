@@ -5378,5 +5378,30 @@
     },
     "prefix": "",
     "suffix": "    }\n}"
+  },
+  {
+    "name": "ProblemRecorderHost.Facts.cs",
+    "source": "PadForge.App/Services/ProblemRecorderHost.Facts.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 241
+      },
+      {
+        "text": "            // 242: the Windows build, its version name and edition (WindowsLine,\n            // 173-185), which on the box would read its empty registry and the\n            // kernel's build under Windows' name. The box names the system it runs\n            // on (BoxSystem.cs).\n            into.Add(BoxModel.BoxSystem.Line());"
+      },
+      {
+        "first": 243,
+        "last": 604
+      }
+    ],
+    "check": {
+      "240": "public virtual void FactLines(List<string> into)",
+      "242": "into.Add(WindowsLine());",
+      "243": "into.Add(TimeZoneLine());",
+      "604": "}"
+    },
+    "prefix": "",
+    "suffix": ""
   }
 ]
