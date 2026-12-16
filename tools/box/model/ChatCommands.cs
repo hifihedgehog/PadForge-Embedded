@@ -118,9 +118,19 @@ namespace PadForge.Views
             }
         }
 
-        /// <summary>The Word box's text (38-43). The page holds what is typed
-        /// there and sends it with Add and with Enter.</summary>
-        public string WordBoxText => WordBox.Text;
+        /// <summary>The Word box's text (38-43). The page sets it as the box
+        /// is typed in, so Add and Enter read what was typed, as WPF's
+        /// handlers read the box's Text (48).</summary>
+        public string WordBoxText
+        {
+            get => WordBox.Text;
+            set
+            {
+                if (Shut) return;
+                WordBox.Text = value ?? string.Empty;
+                Changed();
+            }
+        }
 
         /// <summary>The line under the Word box: the last add's result, or
         /// why the word cannot be one (51-52, Say 40-44).</summary>
@@ -142,39 +152,25 @@ namespace PadForge.Views
         /// after does nothing, as a closed window takes no click.</summary>
         internal bool Shut;
 
-        /// <summary>The Word box's text as the page holds it when it presses
-        /// Add or Enter. The page holds that text already, so it hears no
-        /// change for it, and hears the box's text again only when the
-        /// handler changes it (67).</summary>
-        void Typed(string text)
-        {
-            WordBox.Text = text ?? string.Empty;
-            if (_heard == null) return;
-            int i = Array.IndexOf(PageMembers, nameof(WordBoxText));
-            _heard[i] = WordBox.Text;
-        }
-
         /// <summary>Whether a row is one of the list's rows, as only those
         /// take a click.</summary>
         bool Listed(WordRow row)
             => row != null && WordListBox.ItemsSource is IEnumerable rows && rows.Cast<object>().Contains(row);
 
-        /// <summary>Add (44-46), with the Word box's text.</summary>
-        internal void PressAdd(string text)
+        /// <summary>Add (44-46).</summary>
+        internal void PressAdd()
         {
             if (Shut) return;
-            Typed(text);
             AddButton_Click(AddBtn, new RoutedEventArgs());
             Changed();
         }
 
-        /// <summary>Enter in the Word box (39), with its text, which
-        /// WordBox_KeyDown takes as Add (108-115). The page sends no other
-        /// key, since the handler acts on none.</summary>
-        internal void PressEnter(string text)
+        /// <summary>Enter in the Word box (39), which WordBox_KeyDown takes
+        /// as Add (108-115). The page sends no other key, since the handler
+        /// acts on none.</summary>
+        internal void PressEnter()
         {
             if (Shut) return;
-            Typed(text);
             WordBox_KeyDown(WordBox, new KeyEventArgs(Key.Enter));
             Changed();
         }
