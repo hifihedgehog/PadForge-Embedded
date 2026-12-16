@@ -1689,7 +1689,8 @@
         page.appendChild(display);
 
         // The notes (2417-2420): the pad's row on Devices, and the macro
-        // steps in a controller's Macros & Menus.
+        // steps in a controller's Macros & Menus (DevicesLink_Click and
+        // MenusLink_Click, ExtrasPage.xaml.cs 174-178).
         page.appendChild(linkNote(W.Extras_Note_TouchController, "#/devices"));
         var macros = linkNote(W.Extras_Note_TouchController_Macros, function () { openFirstControllerMenus(m); });
         macros.classList.add("ex-note-next");
