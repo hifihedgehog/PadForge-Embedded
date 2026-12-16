@@ -1794,10 +1794,10 @@
 
     // -- The Screen Overlay's page (2424-2530) --
     // Each overlay has its own switch, so the head has none: Add Overlay
-    // stands in its place. Choose (2498-2500) opens KeyboardScreenDialog
-    // (ConfigureScreenOverlay, MainWindow.KeyboardScreens.cs 72-76), which
-    // the page does not draw yet, so an overlay's Shows row names what it
-    // shows without it.
+    // stands in its place. Choose (2498-2500) opens the keyboard screen
+    // dialog (ConfigureScreenOverlay, MainWindow.KeyboardScreens.cs 72-76),
+    // which the page does not draw yet, so an overlay's Shows row names what
+    // it shows without it.
 
     function screenOverlayPage(m, x) {
         var vm = m.vm, kit = m.kit;
