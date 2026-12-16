@@ -24,6 +24,8 @@
 //   element that leaves its window (MouseDevice.cs 688-746 and 787-800),
 //   and the ComboBox closes as it loses the mouse (1651-1683). Its close
 //   is raised once, and the new section's picker opens a list of its own.
+//   It closes too when its select turns disabled and when its box stops
+//   showing (MouseDevice.cs 749-760 and 833-861).
 // - Each row's pick writes the preset's curve and the preset's name
 //   follows it, and the row's reset puts back Linear, each read on a
 //   fresh connection (PadPage.xaml.cs 6392-6403 and 6416-6425).
@@ -128,10 +130,12 @@
     }
 
     // The name member and each curve member hold name and curve on the
-    // page's model and on a fresh connection.
+    // page's model and on a fresh connection. curve may list the values
+    // that each pass.
     async function holdsCurve(id, nameProp, curveProps, name, curve, what) {
+        var curves = [].concat(curve);
         function holds(o) {
-            return !!o && o[nameProp] === name && curveProps.every(function (c) { return o[c] === curve; });
+            return !!o && o[nameProp] === name && curveProps.every(function (c) { return curves.indexOf(o[c]) >= 0; });
         }
         function reads(o) {
             return (o && o[nameProp]) + " and " + curveProps.map(function (c) { return o && o[c]; }).join(", ");
@@ -152,7 +156,13 @@
         var item = firstOf(member);
         if (!item) throw new Error("no " + what + " on the graph");
         var first = sel.options[0].textContent, name = sel.options[index].textContent;
-        await holdsCurve(item.$id, nameProp, curveProps, first, LINEAR, what + " at the slot's start");
+        // A slot whose settings come from a device's stored ones starts at
+        // their default "0" (PadSetting.cs 225-238, loaded at
+        // InputService.cs 8303-8308), which PadForge reads as Linear
+        // (CurveLut.cs 48-51, 89 and 167-168). A slot with none keeps the
+        // view model's own default, LINEAR.
+        await holdsCurve(item.$id, nameProp, curveProps, first, [LINEAR, "0"], what + " at the slot's start");
+        var start = M.byId(item.$id)[curveProps[0]];
         await B.comboPick(sel, function (o) { return o.index === index; }, what);
         await holdsCurve(item.$id, nameProp, curveProps, name, curve, what + "'s pick of " + name);
         if (B.comboShows(sel) !== name) throw new Error(what + "'s box shows " + B.comboShows(sel) + " after the pick of " + name);
@@ -162,7 +172,7 @@
         B.click(reset, what + "'s reset");
         await holdsCurve(item.$id, nameProp, curveProps, first, LINEAR, what + "'s reset");
         if (B.comboShows(sel) !== first) throw new Error(what + "'s box shows " + B.comboShows(sel) + " after the reset");
-        out.notes.push(what + ": " + name + " wrote " + curve + ", and the reset put back " + first + ", " + LINEAR);
+        out.notes.push(what + ": the slot started at " + start + ", " + name + " wrote " + curve + ", and the reset put back " + first + ", " + LINEAR);
     }
 
     async function closeBy(sel, what) {
@@ -269,6 +279,40 @@
         rec(5126, "a list open while a redraw takes its picker off the page closes, raising its close once, and the new picker opens a list of "
             + "its own: the ComboBox holds the mouse while its list is open (wpf ComboBox.cs 217-220), the mouse lets go of an element that "
             + "leaves its window (MouseDevice.cs 688-746 and 787-800), and the ComboBox closes as it loses the mouse (1651-1683)");
+
+        // The mouse also lets go of an element that turns disabled or stops
+        // showing (MouseDevice.cs 749-760 and 833-861), so the list closes
+        // then too, raising its close once each time.
+        B.step("a list whose select turns disabled, then whose box stops showing");
+        var shut = 0;
+        stick2.addEventListener("dropdownclosed", function () { shut++; });
+        await B.openList(stick2.boxCombo.box, "the stick's Sensitivity picker");
+        await opened("the stick's Sensitivity picker's list");
+        stick2.disabled = true;
+        try {
+            await B.waitFor(function () { return popups() === 0; }, 2000, "the list to close as its select turned disabled");
+            await B.sleep(100);
+            if (shut !== 1) throw new Error("the list closed as its select turned disabled raised " + shut + " closes");
+        } finally {
+            stick2.disabled = false;
+            if (window.UI && window.UI.refresh) window.UI.refresh(stick2);
+        }
+        var stickCard = stick2.closest(".stick-card");
+        if (!stickCard) throw new Error("the stick's picker stands in no stick card");
+        await B.openList(stick2.boxCombo.box, "the stick's Sensitivity picker");
+        await opened("the stick's Sensitivity picker's list");
+        stickCard.style.display = "none";
+        try {
+            await B.waitFor(function () { return popups() === 0; }, 2000, "the list to close as its box stopped showing");
+            await B.sleep(100);
+            if (shut !== 2) throw new Error("the list closed as its box stopped showing raised " + (shut - 1) + " closes");
+        } finally {
+            stickCard.style.display = "";
+        }
+        out.notes.push("the stick's list closed, raising its close once, as its select turned disabled and as its card stopped showing");
+        rec(5126, "a list open while its select turns disabled closes, and one open while its box stops showing closes, each raising its close "
+            + "once: the mouse lets go of an element that is no longer enabled or no longer showing (wpf MouseDevice.cs 749-760 and 833-861), "
+            + "and the ComboBox closes as it loses the mouse (ComboBox.cs 1651-1683)");
         out.ok = true;
     } catch (e) {
         out.error = String(e && e.message || e);

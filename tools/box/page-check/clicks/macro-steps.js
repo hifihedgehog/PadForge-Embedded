@@ -1125,6 +1125,39 @@
         } else {
             out.notes.push("ShowTouchControllerPad: the box offers no pad's name, so none was picked from the list");
         }
+        // The name box's list over its box, where the view has no room
+        // under it: its bottom 1 under the box's top (wpfui 4.3.0
+        // ComboBox.xaml 272, wpf Popup.cs 2297, 2343 and 2513-2514).
+        var ebox = input.boxCombo.box, back = B.toViewBottom(ebox, nameWhat);
+        try {
+            await B.sleep(150);
+            await B.pressChevron(input, nameWhat);
+            var ep = await B.waitFor(function () { return document.querySelector(".ui-combo-popup"); }, 2000, nameWhat + "'s list over its box");
+            await B.waitFor(function () { return ep.getAnimations().length === 0; }, 2000, nameWhat + "'s list's opening");
+            var epr = ep.getBoundingClientRect(), ebr = ebox.getBoundingClientRect();
+            if (!ep.classList.contains("above"))
+                throw new Error(nameWhat + "'s list opened under its box with " + (innerHeight - ebr.bottom).toFixed(1) + " under it");
+            if (Math.abs(epr.bottom - ebr.top - 1) >= 1)
+                throw new Error(nameWhat + "'s list over its box has its bottom " + (epr.bottom - ebr.top).toFixed(2) + " from the box's top, not 1");
+            await B.press(input, "Escape", nameWhat);
+            await B.waitFor(function () { return !document.querySelector(".ui-combo-popup"); }, 2000, nameWhat + "'s list over its box to close");
+        } finally {
+            back();
+        }
+        // The list closes when its box stops showing: Previous Pad, written
+        // while the list is open, hides the name box (MacroItem.cs
+        // 3442-3443), and the mouse lets go of an element that stops showing
+        // (MouseDevice.cs 749-760 and 833-861, ComboBox.cs 1651-1683).
+        await B.pressChevron(input, nameWhat);
+        await B.waitFor(function () { return document.querySelector(".ui-combo-popup"); }, 2000, nameWhat + "'s list");
+        M.set(M.byId(action.$id), "TouchControllerPadStepIndex", 2);
+        await B.waitFor(function () { return !shown(box); }, 4000, nameWhat + " to hide with its list open");
+        await B.waitFor(function () { return !document.querySelector(".ui-combo-popup"); }, 2000, nameWhat + "'s list to close as its box hid");
+        M.set(M.byId(action.$id), "TouchControllerPadStepIndex", 0);
+        await B.waitFor(function () { return shown(box); }, 4000, nameWhat + " to show again");
+        await holds(0, kept, " after the list closed with its box");
+        out.notes.push("ShowTouchControllerPad: the name box's list opened over its box with its bottom 1 under the box's top, and closed as Previous Pad hid the box");
+
         await B.comboPick(mode, function (o) { return o.value === "2"; }, modeWhat);
         await B.waitFor(function () { return !shown(box); }, 4000, nameWhat + " to hide with " + wordsOf(mode, 2) + " picked");
         await holds(2, kept, " with " + wordsOf(mode, 2) + " picked");
