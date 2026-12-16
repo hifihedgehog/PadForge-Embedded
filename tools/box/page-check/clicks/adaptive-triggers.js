@@ -221,6 +221,9 @@
         var grid = one(pop, ".ui-combo-list.ui-combo-grid", "the list's grid");
         var c = cards(pop);
         if (c.length !== 7) throw new Error("the list holds " + c.length + " cards");
+        await B.waitFor(function () {
+            return Array.prototype.every.call(c, function (e) { var s = shapes(e); return s.track === 1 && s.ticks === 9; });
+        }, 2000, "each card's graph to draw its track and ticks");
         var rects = Array.prototype.map.call(c, function (e) { return e.getBoundingClientRect(); });
         MODES.forEach(function (m, i) {
             var nm = c[i].querySelector(".at-card-name");
@@ -235,12 +238,15 @@
         if (!near(rects[1].left - rects[0].left, 152, 0.6) || !near(rects[3].top - rects[0].top, rects[0].height + 6, 0.6))
             throw new Error("the cells are " + (rects[1].left - rects[0].left).toFixed(2) + " apart across and " + (rects[3].top - rects[0].top).toFixed(2) + " down");
         // Placement Bottom with VerticalOffset 4 (612-613), over the box
-        // where the view has no room under it, as a Popup flips.
+        // where the view has no room under it, as a Popup flips, and moved
+        // in from the view's right edge where it would cross it, as a
+        // Popup keeps to the screen (controls/controls.js, place).
         var pr = pop.getBoundingClientRect();
         br = box.getBoundingClientRect();
         var gap = pop.classList.contains("above") ? br.top - pr.bottom : pr.top - br.bottom;
-        if (!near(gap, 4, 1) || !near(pr.left, br.left, 1))
-            throw new Error("the popup stands " + gap.toFixed(2) + " from the box and " + (pr.left - br.left).toFixed(2) + " across");
+        var wantLeft = br.left + pr.width > innerWidth - 4 ? Math.max(4, innerWidth - 4 - pr.width) : br.left;
+        if (!near(gap, 4, 1) || !near(pr.left, wantLeft, 1))
+            throw new Error("the popup stands " + gap.toFixed(2) + " from the box and " + (pr.left - wantLeft).toFixed(2) + " from its place across");
         out.notes.push("the popup opened " + (pop.classList.contains("above") ? "over" : "under") + " the box");
         if (!c[0].classList.contains("selected") || c[0].getAttribute("aria-selected") !== "true") throw new Error("the Off card is not marked as the pick");
         if (lit(pop) !== 0) throw new Error("the list opened with card " + (lit(pop) + 1) + " highlighted");
@@ -294,6 +300,7 @@
         writes.push("LeftTriggerMode=Weapon");
         await B.waitFor(function () { return shown(L.panel) && shown(L.beside) && B.comboShows(L.picker) === "Weapon"; }, 3000, "the settings and the graph at Weapon");
         if (shown(R.panel) || shown(R.beside)) throw new Error("the right trigger's settings show with the left's mode");
+        await B.waitFor(function () { return shapes(L.beside).clicks.length > 0; }, 2000, "the graph beside the picker to draw Weapon");
         var bs = shapes(L.beside);
         if (!near(L.beside.getBoundingClientRect().width, 125, 0.6) || !near(L.beside.getBoundingClientRect().height, 36, 0.6))
             throw new Error("the graph beside the picker is not 125 by 36");
@@ -400,11 +407,16 @@
         await B.openList(L.box, "the left picker");
         pop = await B.waitFor(popup, 2000, "the left picker's list");
         c = cards(pop);
+        // The cards' graphs draw once the list has its size, a frame after
+        // it opens.
+        await B.waitFor(function () { return shapes(c[1]).fills.length > 0 && shapes(c[2]).clicks.length > 0; }, 2000, "the cards' graphs");
         var fb = shapes(c[1]), wp = shapes(c[2]);
-        if (fb.fills.length !== 1 || !near(parseFloat(fb.fills[0].getAttribute("x")), 144 / 255 * fb.w, 0.5))
-            throw new Error("the Feedback card's fill does not start at the trigger's start");
-        if (wp.fills.length !== 1 || wp.clicks.length !== 1 || !near(parseFloat(wp.clicks[0].getAttribute("x1")), 160 / 255 * wp.w, 0.5))
-            throw new Error("the Weapon card's click is not at the trigger's end");
+        var fbx = fb.fills.length ? parseFloat(fb.fills[0].getAttribute("x")) : NaN;
+        if (fb.fills.length !== 1 || !near(fbx, 144 / 255 * fb.w, 0.5))
+            throw new Error("the Feedback card draws " + fb.fills.length + " fills, the first at " + fbx + " on a plot " + fb.w + " wide");
+        var wpx = wp.clicks.length ? parseFloat(wp.clicks[0].getAttribute("x1")) : NaN;
+        if (wp.fills.length !== 1 || wp.clicks.length !== 1 || !near(wpx, 160 / 255 * wp.w, 0.5))
+            throw new Error("the Weapon card draws " + wp.fills.length + " fills and " + wp.clicks.length + " clicks, the click at " + wpx + " on a plot " + wp.w + " wide");
         if (!c[2].classList.contains("selected") || !markerShown(c[2].querySelector(".at-card-graph"))) throw new Error("the picked Weapon card does not mark the pull");
         if (markerShown(c[1].querySelector(".at-card-graph"))) throw new Error("a card not picked marks the pull");
         await B.press(L.box, "Escape", "the left picker");
@@ -442,6 +454,7 @@
         await holds(["RightTriggerMode", "LeftTriggerMode"], ["Vibration", "Off"], "Vibration by the keys");
         writes.push("RightTriggerMode=Vibration");
         await B.waitFor(function () { return shown(R.panel) && shown(R.beside) && !shown(L.panel); }, 3000, "the right trigger's settings");
+        await B.waitFor(function () { return shapes(R.beside).waves.length > 0; }, 2000, "the right graph to draw Vibration");
         var rbs = shapes(R.beside);
         if (rbs.waves.length !== 1) throw new Error("the graph at Vibration draws " + rbs.waves.length + " waves");
         await typed(edits(R.frequency)[0], "40", "the right Frequency");
