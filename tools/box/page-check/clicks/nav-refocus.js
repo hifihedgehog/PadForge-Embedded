@@ -18,8 +18,9 @@
 // shown Home item, each of which must send its page's tag once. After the
 // pill and Add a Controller, focus and visibility inside the 5 s the shell
 // keeps a sent tag must send nothing more, as a tag the box already holds
-// draws no answer to wait for. It writes no records. Run it on the board with the settings copied first and put back
-// after, and the test DualSense running. The notes name no device.
+// draws no answer to wait for. It writes no records. Run it on the board with
+// the settings copied first and put back after, and the test DualSense
+// running. The notes name no device.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;

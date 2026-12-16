@@ -26,9 +26,9 @@
 // brightness at 43 and the player row at 44 (HIDMaestro's
 // dualsense-composite profile, and SDL_hidapi_ps5.c 175 and 183-184 in the
 // SDL fork at a322fcfced). The notes give the order of the writes for that
-// reading. The controller is deleted at the end, whatever happened before. Run it on a board with the settings
-// copied first and put back after, and the test DualSense running. The
-// notes name no device.
+// reading. The controller is deleted at the end, whatever happened before.
+// Run it with the settings copied first and put back after, and
+// the test DualSense running. The notes name no device.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;

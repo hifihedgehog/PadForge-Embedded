@@ -16,10 +16,11 @@
 //   Friction under More on a wheel with a friction effect (414, 8446).
 // A wheel with no wheel facts after 8 s is reported with its rumble and
 // force feedback facts and whether the group shows. It makes a controller
-// holding the wheel, or takes the one a run before it left. --set '{"seconds":S}' reads the live torque for S seconds, 3 by
-// default, and '{"rangeOff":true}' turns Set Rotation Range off first. It
-// hands back booleans and numbers, and leaves the controller in place, so
-// restore the board's settings after it.
+// holding the wheel, or takes the one a run before it left. --set
+// '{"seconds":S}' reads the live torque for S seconds, 3 by default, and
+// '{"rangeOff":true}' turns Set Rotation Range off first. It hands back
+// booleans and numbers, and leaves the controller in place, so restore
+// the board's settings after it.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
