@@ -895,9 +895,9 @@
     }
 
     // -- Game Telemetry's page (1047-1172) --
-    // Games PadForge Does Not Know (1159-1166) waits for
-    // CustomTelemetryFormatsDialog, which its button opens, to come to the
-    // page.
+    // Games PadForge Does Not Know (1159-1166) waits for the custom formats
+    // dialog its button opens (GameTelemetryFormatsButton_Click,
+    // ExtrasPage.xaml.cs 182-188) to come to the page.
 
     function gameTelemetryPage(m, x) {
         var vm = m.vm, kit = m.kit;
