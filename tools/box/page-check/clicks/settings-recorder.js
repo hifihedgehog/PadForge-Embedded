@@ -69,6 +69,13 @@
     var g0 = null, q0 = null;
 
     function list(v) { return Array.isArray(v) ? v : []; }
+    // A check added to the record of a unit the run already proved, or a
+    // record of its own.
+    function proved(file, line, check) {
+        var r = out.records.filter(function (x) { return x.file === file && x.line === line; })[0];
+        if (r) r.check += ", and " + check;
+        else out.records.push({ file: file, line: line, check: check });
+    }
     function q(sel, root) { return (root || document).querySelector(sel); }
     function qa(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
     function vm() { var r = M.root(); return r && r.Main && r.Main.Settings; }
@@ -211,7 +218,6 @@
             await B.waitFor(function () { return vm().ProblemRecordingElapsed !== e1; }, 4000, "the recording's time to move");
             if (recordButton().textContent !== W.stopLead + vm().ProblemRecordingElapsed + ")") throw new Error("the button kept an old time");
             out.notes.push("Start Recording started the box's recorder, and the button read Stop Recording with the box's moving time");
-            out.records.push({ line: 1935, check: "Start Recording pressed with the mouse sends RecordProblem_Click once, the box's IsProblemRecording turns true and the button reads Stop Recording with ProblemRecordingElapsed as it moves" });
             await B.sleep(2500);
 
             B.step("Stop Recording");
@@ -235,9 +241,8 @@
             await B.waitFor(function () { return q(".rv-scrub", frame()).textContent === String(review().ScrubText || ""); }, 3000, "the scrub line to read the box's ScrubText");
             if (q(".rv-scrub", fr).classList.contains("failed") !== (review().CheckFailed === true)) throw new Error("the scrub line's color differs from the box's CheckFailed");
             out.records.push({ file: RV, line: 34, check: "each part's row shows the box's Name and SizeText, its button named by ShowName, and the raised row is the part the box shows" });
-            out.records.push({ file: RV, line: 104, check: "the sizes line reads the box's SizesText" });
-            out.records.push({ file: RV, line: 106, check: "the scrub line reads the box's ScrubText, in the danger color while CheckFailed" });
-            out.records.push({ file: RV, line: 124, check: "the part shown's heading, sizes and empty line read the box's ShownHeading, ShownSizes and ShownEmpty" });
+            out.notes.push("the sizes line read the box's SizesText, and the scrub line its ScrubText, in the danger color while CheckFailed");
+            out.records.push({ file: RV, line: 132, check: "the part shown's heading, sizes and empty line read the box's ShownHeading, ShownSizes and ShownEmpty" });
 
             // -- A long part read in its middle --
             var withLines = null;
@@ -261,8 +266,8 @@
                     }, 8000, "the lines in the middle of the part");
                     out.notes.push("the list read the lines at " + mid + " of " + t2 + " when it scrolled there");
                 }
-                out.records.push({ file: RV, line: 36, check: "a part's name pressed with the mouse sends ShowPart_Click on its row once, and the box shows that part" });
-                out.records.push({ file: RV, line: 132, check: "the list draws the part's lines that it shows, read from the box with ShownLines_Read, and reads them again where it scrolls in a long part" });
+                proved(RV, 34, "a part's name pressed with the mouse sends ShowPart_Click on its row once, and the box shows that part");
+                proved(RV, 132, "the list draws the part's lines that it shows, read from the box with ShownLines_Read, and reads them again where it scrolls in a long part");
             }
 
             // -- A part's switch --
@@ -302,7 +307,7 @@
             var e = engine();
             await B.waitFor(function () { return engine().HasWaitingRecording === true; }, 8000, "the recording to wait on Home");
             out.notes.push("Escape closed the review through the box, the focus went back to the record button and the recording waits");
-            out.records.push({ file: "MainWindow.xaml", line: 478, check: "Stop Recording sends RecordProblem_Click again: the recorder stops and Read Your Recording opens on the box and in the page's dialog frame, titled, with the focus on the first part's switch. Escape sends Close_Click, the box's review closes, the page's dialog goes with it and the focus goes back to the record button" });
+            out.records.push({ line: 1923, check: "Start Recording pressed with the mouse sends RecordProblem_Click once, the box's IsProblemRecording turns true and the button reads Stop Recording with ProblemRecordingElapsed as it moves. Stop Recording sends RecordProblem_Click again: the recorder stops and Read Your Recording opens on the box and in the page's dialog frame, titled, with the focus on the first part's switch. Escape sends Close_Click, the box's review closes, the page's dialog goes with it and the focus goes back to the record button" });
             if (slots()) {
                 location.hash = "#/home";
                 await B.waitFor(function () { return shows(band()); }, 8000, "Home's waiting band");
@@ -310,7 +315,7 @@
                 if (bl.textContent !== String(engine().WaitingRecordingText || "")) throw new Error("the band's line differs from the box's WaitingRecordingText");
                 if (!buttonIn(band(), W.review) || !buttonIn(band(), W.del)) throw new Error("the band lacks Review or Delete");
                 out.notes.push("Home shows the waiting band with the box's line, Review and Delete");
-                out.records.push({ file: CARD, line: 17, check: "a recording waiting shows Home's band with the box's WaitingRecordingText, Review and Delete" });
+                out.records.push({ file: CARD, line: 25, check: "a recording waiting shows Home's band with the box's WaitingRecordingText, Review and Delete" });
             } else out.notes.push("the box lists no controller, so Home shows its first run and no band, as HomeContent holds the band");
         } else {
             // -- Phase 2: Review and Save --
@@ -357,7 +362,7 @@
             await B.sleep(500);
             if (engine().HasWaitingRecording === true) throw new Error("a deleted snapshot still waits");
             out.notes.push("Save a Snapshot opened the review of a snapshot, and Delete closed it with nothing waiting");
-            out.records.push({ line: 1966, check: "Save a Snapshot sends SaveDiagSnapshot_Click once, and the review opens on the snapshot" });
+            out.records.push({ line: 1960, check: "Save a Snapshot sends SaveDiagSnapshot_Click once, and the review opens on the snapshot" });
             out.records.push({ file: RV, line: 176, check: "Delete sends Delete_Click once, and the review closes with nothing waiting" });
 
             // -- Keep the Last 60 Seconds --
@@ -402,8 +407,7 @@
                 await B.waitFor(function () { return vm().ProblemRecordingKeepLastMinute === false; }, 5000, "the switch off");
             }
             out.notes.push("Keep the Last 60 Seconds on showed its Save, which opened the review, the X closed it, " + (slots() ? "the band's Delete" : "RecordingDelete_Click, with no band while the box lists no controller,") + " deleted it, and the switch went back off");
-            out.records.push({ line: 2080, check: "Save the Last 60 Seconds shows while Keep the Last 60 Seconds is on and sends SaveLastMinute_Click once, which opens the review" });
-            out.records.push({ line: 2083, check: "Keep the Last 60 Seconds turned on with the mouse sets the box's ProblemRecordingKeepLastMinute true, and off again false" });
+            out.records.push({ line: 2075, check: "Keep the Last 60 Seconds turned on with the mouse sets the box's ProblemRecordingKeepLastMinute true, Save the Last 60 Seconds then shows and sends SaveLastMinute_Click once, which opens the review, and the switch turned off sets it false" });
             out.records.push({ file: RV, line: 85, check: "the X sends Close_Click once, the review closes and the recording waits on Home" });
             if (slots()) out.records.push({ file: CARD, line: 36, check: "the band's Delete sends RecordingDelete_Click once on the Dashboard, and nothing waits after" });
         }
