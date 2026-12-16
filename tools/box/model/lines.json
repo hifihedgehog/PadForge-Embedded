@@ -5520,5 +5520,99 @@
     },
     "prefix": "",
     "suffix": "    }\n}"
+  },
+  {
+    "name": "CustomTelemetryFormatsDialog.Values.cs",
+    "source": "PadForge.App/Views/CustomTelemetryFormatsDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 17
+      },
+      {
+        "text": "    // The box's dialog: PadForge's lines, with the box's\n    // InitializeComponent for what CustomTelemetryFormatsDialog.xaml gives\n    // them. The controls are the WPF and wpfui shims of the types the XAML\n    // gives them, so the lines compile unchanged. DialogWindow (18) is\n    // PadForge's frame for its dialogs, which the page draws, so the\n    // dialog is the Window the frame is.\n    public partial class CustomTelemetryFormatsDialog : Window\n    {\n        // The named controls these lines read and set, as\n        // CustomTelemetryFormatsDialog.xaml names them, in its order.\n        internal System.Windows.Controls.TextBlock ProblemText;\n        internal System.Windows.Controls.Button SaveButton;\n        internal System.Windows.Controls.ListBox FormatList;\n        internal System.Windows.Controls.Button DuplicateFormatButton;\n        internal System.Windows.Controls.Button DeleteFormatButton;\n        internal System.Windows.Controls.ScrollViewer EditorScroll;\n        internal System.Windows.Controls.StackPanel EditorPanel;\n        internal PadForge.Controls.MoreRow FormatMore;\n\n        /// <summary>CustomTelemetryFormatsDialog.xaml as WPF loads it, as far\n        /// as these lines read and set it: the dialog's title (13), and each\n        /// named control they touch with the values the XAML gives it, in\n        /// the XAML's order, with the list's SelectionChanged (76). The page\n        /// draws the dialog and runs its buttons through its calls\n        /// (TelemetryFormats.cs).</summary>\n        public void InitializeComponent()\n        {\n            Title = Strings.Instance.Telemetry_Formats_Title;\n            ProblemText = new System.Windows.Controls.TextBlock { Name = \"ProblemText\" };\n            SaveButton = new System.Windows.Controls.Button { Name = \"SaveButton\", Content = Strings.Instance.Common_Save };\n            FormatList = new System.Windows.Controls.ListBox { Name = \"FormatList\", SelectionMode = System.Windows.Controls.SelectionMode.Single };\n            FormatList.SelectionChanged += FormatList_SelectionChanged;\n            DuplicateFormatButton = new System.Windows.Controls.Button { Name = \"DuplicateFormatButton\", Content = Strings.Instance.Common_Duplicate };\n            DeleteFormatButton = new System.Windows.Controls.Button { Name = \"DeleteFormatButton\", Content = Strings.Instance.Common_Delete };\n            EditorScroll = new System.Windows.Controls.ScrollViewer { Name = \"EditorScroll\" };\n            EditorPanel = new System.Windows.Controls.StackPanel { Name = \"EditorPanel\" };\n            FormatMore = new PadForge.Controls.MoreRow { Name = \"FormatMore\", Header = Strings.Instance.Common_More, Hint = Strings.Instance.Telemetry_Formats_More };\n        }\n"
+      },
+      {
+        "first": 20,
+        "last": 142
+      },
+      {
+        "text": "            // 143-153: a text box or a NumberBox that still holds the focus\n            // pushes its text, and Save takes the focus. The page sends a box's\n            // text before it presses Save (pages/extras.js), so the formats\n            // hold every value typed."
+      },
+      {
+        "first": 154,
+        "last": 168
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "8": "using PadForge.ViewModels;",
+      "10": "namespace PadForge.Views",
+      "17": "/// </summary>",
+      "18": "public partial class CustomTelemetryFormatsDialog : DialogWindow",
+      "19": "{",
+      "20": "private readonly ObservableCollection<TelemetryFormatEdit> _formats = new();",
+      "27": "InitializeComponent();",
+      "41": "EditorPanel.DataContext = selected;",
+      "42": "EditorScroll.Visibility = selected != null ? Visibility.Visible : Visibility.Hidden;",
+      "47": "if (UsesMore(selected)) FormatMore.IsExpanded = true;",
+      "77": "private void AddFormatButton_Click(object sender, RoutedEventArgs e)",
+      "120": "if ((sender as FrameworkElement)?.DataContext is not TelemetryFieldEdit field) return;",
+      "141": "private void SaveButton_Click(object sender, RoutedEventArgs e)",
+      "142": "{",
+      "143": "// A text box that still has focus has not pushed its value.",
+      "153": "System.Windows.Input.FocusManager.SetFocusedElement(this, SaveButton);",
+      "154": "string problem = Problem(_formats);",
+      "163": "DialogResult = true;",
+      "166": "private void CancelButton_Click(object sender, RoutedEventArgs e) => DialogResult = false;",
+      "167": "}",
+      "168": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "ExtrasPage.GameTelemetryFormats.cs",
+    "source": "PadForge.App/Views/ExtrasPage.xaml.cs",
+    "parts": [
+      {
+        "first": 3,
+        "last": 4
+      },
+      {
+        "first": 10,
+        "last": 11
+      },
+      {
+        "text": "    /// <summary>Game Telemetry's Games PadForge Does Not Know, whose\n    /// button opens the custom telemetry formats, by the page's own lines.\n    /// The box makes one page for the Dashboard view model\n    /// (PageRoot.ChatCommands.cs and PageRoot.TelemetryFormats.cs).\n    /// ShowDialog waits until the dialog closes, and the page shows the\n    /// dialog instead (TelemetryFormats.cs).</summary>\n    public partial class ExtrasPage : UserControl\n    {"
+      },
+      {
+        "first": 180,
+        "last": 185
+      },
+      {
+        "text": "            // 186-187: ShowDialog, and the list the user saved kept when the\n            // dialog closes with true.\n            ShowTelemetryFormatsDialog(dlg, () =>\n            {\n                if (dlg.Result != null)\n                    vm.GameTelemetryFormats = dlg.Result;\n            });"
+      },
+      {
+        "first": 188,
+        "last": 188
+      }
+    ],
+    "check": {
+      "3": "using System.Windows;",
+      "4": "using System.Windows.Controls;",
+      "10": "namespace PadForge.Views",
+      "11": "{",
+      "28": "public partial class ExtrasPage : UserControl",
+      "180": "/// <summary>Opens the custom telemetry formats (#531) and keeps the",
+      "182": "private void GameTelemetryFormatsButton_Click(object sender, RoutedEventArgs e)",
+      "184": "if (DataContext is not ViewModels.DashboardViewModel vm) return;",
+      "185": "var dlg = new CustomTelemetryFormatsDialog(vm.GameTelemetryFormats) { Owner = Window.GetWindow(this) };",
+      "186": "if (dlg.ShowDialog() == true && dlg.Result != null)",
+      "187": "vm.GameTelemetryFormats = dlg.Result;",
+      "188": "}"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
   }
 ]

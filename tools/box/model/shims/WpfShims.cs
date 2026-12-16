@@ -2069,6 +2069,14 @@ namespace System.Windows.Controls
         public object Content { get; set; }
     }
 
+    /// <summary>A scroll view (PresentationFramework/System/Windows/Controls/
+    /// ScrollViewer.cs, dotnet/wpf, MIT) as a ContentControl. The box lays
+    /// nothing out, so it holds what the lines set on it.</summary>
+    [BoxModel.WpfShim]
+    public class ScrollViewer : ContentControl
+    {
+    }
+
     [BoxModel.WpfShim]
     public class ItemsControl : Control
     {
