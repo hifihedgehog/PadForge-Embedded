@@ -17,7 +17,9 @@
 
     // PadForge's words (Strings.resx at bb59658c8, line by key).
     var W = {
+        Common_Remove: "Remove",                                     // 66
         Common_Copy: "Copy",                                         // 71
+        Common_Duplicate: "Duplicate",                               // 73
         Common_Rename: "Rename",                                     // 74
         Common_On: "On",                                             // 77
         Common_Off: "Off",                                           // 78
@@ -37,6 +39,7 @@
         Extras_Tile_MotionServer: "Send controller motion to emulators.", // 450
         Extras_Tile_Overlays: "Show menus, layers, profile switches and device connections while you play.", // 452
         Extras_Tile_TouchpadOverlay: "An on-screen touch surface for PlayStation touchpad games.", // 453
+        Extras_Tile_TouchController: "A controller you build, drawn over the game on a touch screen.", // 454
         Extras_More_WebController: "Port, plain HTTP, access code",  // 460
         Extras_More_RemoteLink: "Auto-Reconnect, port, pairing identity, connect by address", // 461
         Extras_More_GameTelemetry: "Ports, Full Speed, Custom Formats", // 463
@@ -98,6 +101,48 @@
             "compare a short code on both screens.",                 // 517
         Extras_TouchpadOverlay_LookAndPlace: "Look and Place",       // 518
         Extras_TouchpadOverlay_DragHint: "Drag it with the right mouse button or three fingers to move it.", // 519
+        Extras_TouchController_Description: "A pad you build, over the game on a touch screen. Its controls map like " +
+            "any controller\u2019s.",                                  // 594
+        Extras_TouchController_Show: "Show Touch Controller",        // 595
+        Extras_TouchController_Card_Pads: "Pads",                    // 605
+        Extras_TouchController_NoPads: "No pads yet. New Pad makes one from a starter and opens Arrange on the " +
+            "screen.",                                               // 606
+        Extras_TouchController_NewPad: "New Pad",                    // 607
+        Extras_TouchController_PadShown: "Pad Shown",                // 608
+        Extras_TouchController_PadShownNote: "Each profile keeps its own. A pad made with New Pad becomes the pad " +
+            "shown.",                                                // 609
+        Extras_TouchController_PadName: "Pad Name",                  // 613
+        Extras_TouchController_Arrange: "Arrange",                   // 614
+        Extras_TouchController_Card_Look: "Look",                    // 618
+        Extras_TouchController_Opacity: "Opacity",                   // 619
+        Extras_TouchController_OpacityNote: "How solid the controls are at rest. A pressed control lights at full " +
+            "strength.",                                             // 620
+        Extras_TouchController_FadeIdle: "Fade When Idle",           // 621
+        Extras_TouchController_FadeIdleNote: "The pad fades this long after the last touch. The first touch brings " +
+            "it back.",                                              // 622
+        Extras_TouchController_FadeWhileOther: "Fade While Another Device Plays", // 623
+        Extras_TouchController_FadeWhileOtherNote: "The pad fades while another device on the same virtual " +
+            "controller sends input, such as a handheld\u2019s built-in pad.", // 624
+        Extras_TouchController_Size: "Size",                         // 625
+        Extras_TouchController_Labels: "Labels",                     // 626
+        Extras_TouchController_LabelsNote: "Follow Mapping shows what each control does on the controller it is " +
+            "mapped to, in that controller\u2019s own glyphs.",        // 630
+        Extras_TouchController_Card_Feel: "Feel",                    // 631
+        Extras_TouchController_NewSticks: "New Sticks",              // 632
+        Extras_TouchController_DPad: "D-Pad",                        // 635
+        Extras_TouchController_NewNote: "New Pad and Arrange give new sticks and D-pads these. A placed control keeps " +
+            "its own, which Arrange changes.",                       // 638
+        Extras_TouchController_Slide: "Slide Between Buttons",       // 639
+        Extras_TouchController_SlideNote: "A thumb that slides off a button onto another lets go of the first and " +
+            "presses the second.",                                   // 640
+        Extras_TouchController_PressSound: "Press Sound",            // 641
+        Extras_TouchController_PressRumble: "Press Rumble",          // 642
+        Extras_TouchController_PressRumbleNote: "A short pulse on the rumble devices assigned to the same virtual " +
+            "controller, such as a handheld\u2019s built-in pad.",     // 643
+        Extras_TouchController_Card_Display: "Display",              // 644
+        Extras_Note_TouchController: "The pad is the Touch Controller row on [Devices], mapped like any controller.", // 650
+        Extras_Note_TouchController_Macros: "Toggle Touch Controller, Show Touch Controller Pad and Touch Controller " +
+            "(While Held) are steps in a controller\u2019s [Macros & Menus].", // 651
         Dashboard_MotionServer: "Motion Server",                     // 799
         Dashboard_DsuDescription: "DSU/CemuHook Motion Provider protocol server for gyro and accelerometer data.", // 800
         Dashboard_EnableDsu: "Enable DSU Motion Server (CemuHook Motion Provider Protocol)", // 801
@@ -144,6 +189,7 @@
         Dashboard_EnableTouchpadOverlay: "Enable Touchpad Overlay",  // 1073
         Dashboard_TouchpadOverlayOpacity: "Opacity",                 // 1074
         Dashboard_TouchpadOverlayResetPosition: "Reset Position",    // 1075
+        Dashboard_TouchController: "Touch Controller",               // 1077
         DeviceType_Gamepad: "Gamepad",                               // 1531
         DeviceType_Joystick: "Joystick",                             // 1532
         DeviceType_Wheel: "Wheel",                                   // 1533
@@ -151,8 +197,10 @@
         DeviceType_Keyboard: "Keyboard",                             // 1538
         Devices_Filter_Other: "Other",                               // 1758
         Pad_ResetSection_Format: "Reset {0}",                        // 2087
+        Pad_Lighting_ScreenDisplay: "Display",                       // 2144
         Pad_ResetAll: "Reset All",                                   // 2400
         Macro_Name: "Name",                                          // 2603
+        Settings_SecondsZeroNever: "seconds (0 = never)",            // 4036
         RemoteLink_IdentityTitle: "Pairing Identity",                // 4440
         RemoteLink_IdentityDescription: "How this PC\u2019s pairing identity is stored. Choose a portable mode " +
             "to carry your pairings on a thumb drive between machines.", // 4443
@@ -327,6 +375,16 @@
             key: "TouchpadOverlay", group: "Screen", symbol: "TapSingle24", title: W.Dashboard_TouchpadOverlay,
             line: W.Extras_Tile_TouchpadOverlay, switchLabel: W.Dashboard_EnableTouchpadOverlay,
             on: "EnableTouchpadOverlay", status: "TouchpadOverlayStatus", page: touchpadOverlayPage
+        },
+        // Games24 stands in for MDL2's E7FC, Game, as for the gamepad device
+        // kind (controls/controls.js, E7FC). The tile's status is the
+        // TouchControllerPage's line (489-495).
+        {
+            key: "TouchController", group: "Screen", symbol: "Games24", title: W.Dashboard_TouchController,
+            line: W.Extras_Tile_TouchController, switchLabel: W.Extras_TouchController_Show,
+            on: "EnableTouchController", page: touchControllerPage,
+            statusOf: function (vm) { return vm.TouchControllerPage && vm.TouchControllerPage.StatusLine; },
+            statusWatch: { obj: function (vm) { return vm.TouchControllerPage; }, prop: "StatusLine" }
         }
     ];
     var GROUPS = [{ key: "Play", words: W.Extras_Group_Play }, { key: "Send", words: W.Extras_Group_Send },
@@ -488,7 +546,8 @@
         parts.appendChild(foot);
         t.appendChild(parts);
         function update() {
-            var on = vm[x.on] === true, lit = on && vm.IsEngineOn === true, words = str(vm[x.status]);
+            var on = vm[x.on] === true, lit = on && vm.IsEngineOn === true;
+            var words = x.statusOf ? str(x.statusOf(vm)) : str(vm[x.status]);
             t.classList.toggle("on", on);
             t.classList.toggle("lit", lit);
             word.textContent = on ? W.Common_On : W.Common_Off;
@@ -502,6 +561,7 @@
             if (action) action.hidden = !lit;
         }
         m.src.watch(vm, [x.on, x.status, "IsEngineOn"], update);
+        if (x.statusWatch && x.statusWatch.obj(vm)) m.src.watch(x.statusWatch.obj(vm), x.statusWatch.prop, update);
         update();
         return t;
     }
@@ -984,7 +1044,7 @@
     // tooltip where PadForge gives one, and Reset All at its end with Reset
     // and the title as its tooltip (Pad_ResetSection_Format), 4 over the
     // rows.
-    function headCard(m, title, tip, command) {
+    function headCard(m, title, tip, command, holder) {
         var card = S.h("div", "card-border ex-extra-card");
         var head = S.h("div", "ex-card-head");
         var words = S.h("h2", "ex-card-title", title);
@@ -993,7 +1053,7 @@
         var all = S.h("button", "ui-button quiet-reset reset-all", W.Pad_ResetAll);
         all.type = "button";
         all.title = W.Pad_ResetSection_Format.replace("{0}", title);
-        m.kit.commandButton(m.src, all, m.vm, command);
+        m.kit.commandButton(m.src, all, holder || m.vm, command);
         head.appendChild(all);
         card.appendChild(head);
         return card;
@@ -1500,6 +1560,226 @@
         card.appendChild(S.h("div", "ex-small ex-rownote", W.Extras_TouchpadOverlay_DragHint));
         page.appendChild(card);
         return page;
+    }
+
+    // -- The Touch Controller's page (2092-2423) --
+    // Its own view model is the Dashboard's TouchControllerPage. A pad's
+    // picture is PadForge's pad renderer drawing into a RenderTargetBitmap,
+    // which draws nothing on the box (shims/WpfShims.cs, RenderTargetBitmap),
+    // so each pad's well stands empty. Hide From Recordings and Windows
+    // Gestures (2394-2414), which act on Windows' screen capture and
+    // Windows' touch settings, are Windows-only,
+    // and the footer on exclusive full screen (2422), a game's on the
+    // PC, stays out.
+
+    function touchControllerPage(m, x) {
+        var vm = m.vm, kit = m.kit, tcp = vm.TouchControllerPage;
+        var page = S.h("section", "ex-extra-page");
+        page.setAttribute("data-key", x.key);
+        page.appendChild(crumb(m, W.Dashboard_TouchController));
+        page.appendChild(pageHead(m, x, W.Extras_TouchController_Description));
+        if (!tcp) return page;
+
+        // Showing or not (2131-2146): the flame burns while the pad is on
+        // the screen and takes touches (TouchControllerPage.IsShowing), and
+        // the line names the pad and the display, or why nothing shows.
+        var status = S.h("div", "card-border ex-status-card");
+        var flame = S.h("span", "ex-flame");
+        flame.setAttribute("aria-hidden", "true");
+        status.appendChild(flame);
+        var line = S.h("span", "ex-status-text");
+        line.setAttribute("aria-live", "polite");
+        status.appendChild(line);
+        page.appendChild(status);
+        function statusShown() {
+            var on = vm.EnableTouchController === true, live = on && tcp.IsShowing === true;
+            flame.textContent = "";
+            flame.appendChild(Icons.flame(12, live ? "lit" : on ? "cooling" : "cold", 1.2));
+            flame.classList.toggle("wait", on && !live);
+            line.textContent = str(tcp.StatusLine);
+        }
+        m.src.watch(vm, "EnableTouchController", statusShown);
+        m.src.watch(tcp, ["IsShowing", "StatusLine"], statusShown);
+        statusShown();
+
+        // Pads (2147-2243): New Pad at the head opens the starters, Pad
+        // Shown is the profile's choice with its note, and each pad is a
+        // line under a hairline but the first.
+        var pads = S.h("div", "card-border ex-extra-card");
+        var head = S.h("div", "ex-card-head");
+        head.appendChild(S.h("h2", "ex-card-title", W.Extras_TouchController_Card_Pads));
+        var newPad = S.h("button", "ui-button ex-button ex-tc-new");
+        newPad.type = "button";
+        newPad.setAttribute("aria-haspopup", "menu");
+        newPad.appendChild(Icons.shape(Icons.LINES.plus, 14, { stroke: 2, cls: "line-shape" }));
+        newPad.appendChild(S.h("span", null, W.Extras_TouchController_NewPad));
+        // TouchControllerNewPad_Click opens the button's ContextMenu under
+        // it (2156-2174): the four starters, each NewPadCommand with its
+        // name.
+        newPad.addEventListener("click", function () {
+            var starters = [["FullGamepad", "StarterFullGamepad"], ["Racing", "StarterRacing"],
+                ["Handheld", "StarterHandheld"], ["TouchArea", "StarterTouchArea"]];
+            kit.contextMenu(newPad, starters.map(function (s) {
+                return { words: str(tcp[s[1]]), enabled: m.src.has(tcp, "NewPadCommand"),
+                    run: function () { m.src.invoke(tcp, "NewPadCommand", s[0]); } };
+            }));
+        });
+        head.appendChild(newPad);
+        pads.appendChild(head);
+        var shownRow = row(m, W.Extras_TouchController_PadShown);
+        var shown = window.BoxMacroActions.picker(m.src, tcp, "PadShown", {
+            items: function () { return tcp.PadChoices; }, display: "Label", value: "Id",
+            label: W.Extras_TouchController_PadShown, watch: [tcp, "PadChoices"]
+        });
+        shown.setAttribute("data-fills", "");
+        shown.classList.add("ex-tc-pick");
+        shownRow.add(shown, reset(m, "TouchControllerPadId", W.Extras_TouchController_PadShown));
+        pads.appendChild(shownRow);
+        pads.appendChild(S.h("div", "ex-small ex-rownote", W.Extras_TouchController_PadShownNote));
+        var none = S.h("div", "ex-small ex-tc-none", W.Extras_TouchController_NoPads);
+        pads.appendChild(none);
+        var list = S.h("div", "ex-tc-pads");
+        pads.appendChild(list);
+        function padsShown() {
+            list.textContent = "";
+            var rows = Array.isArray(tcp.Pads) ? tcp.Pads : [];
+            rows.forEach(function (p, i) { list.appendChild(padRow(m, p, i === 0)); });
+            none.hidden = tcp.HasNoPads !== true;
+            if (UI && UI.upgrade) UI.upgrade(list);
+        }
+        m.src.watch(tcp, ["Pads", "HasNoPads"], padsShown);
+        padsShown();
+        page.appendChild(pads);
+
+        // Look (2244-2315).
+        var look = headCard(m, W.Extras_TouchController_Card_Look, "", "ResetLookCommand", tcp);
+        look.appendChild(percentRow(m, "TouchControllerOpacityPercent", W.Extras_TouchController_Opacity, 10, 100));
+        look.appendChild(S.h("div", "ex-small ex-rownote", W.Extras_TouchController_OpacityNote));
+        var fade = row(m, W.Extras_TouchController_FadeIdle);
+        var fadeEdit = kit.valueEdit(m.src, vm, "TouchControllerFadeIdleSeconds",
+            { int: true, label: W.Extras_TouchController_FadeIdle, box: "dz-value-edit" });
+        fadeEdit.classList.add("ex-ov-edit", "ex-tc-first");
+        fade.add(fadeEdit, kit.unit(W.Settings_SecondsZeroNever), reset(m, "TouchControllerFadeIdleSeconds", W.Extras_TouchController_FadeIdle));
+        look.appendChild(fade);
+        look.appendChild(S.h("div", "ex-small ex-rownote", W.Extras_TouchController_FadeIdleNote));
+        look.appendChild(switchRow(m, "TouchControllerFadeWhileOtherPlays", W.Extras_TouchController_FadeWhileOther));
+        look.appendChild(S.h("div", "ex-small ex-rownote", W.Extras_TouchController_FadeWhileOtherNote));
+        look.appendChild(percentRow(m, "TouchControllerSizePercent", W.Extras_TouchController_Size, 50, 200));
+        look.appendChild(listRow(m, tcp, "LabelNames", "TouchControllerLabelsIndex", W.Extras_TouchController_Labels));
+        look.appendChild(S.h("div", "ex-small ex-rownote", W.Extras_TouchController_LabelsNote));
+        page.appendChild(look);
+
+        // Feel (2316-2370).
+        var feel = headCard(m, W.Extras_TouchController_Card_Feel, "", "ResetFeelCommand", tcp);
+        feel.appendChild(listRow(m, tcp, "StickNames", "TouchControllerNewSticksIndex", W.Extras_TouchController_NewSticks));
+        feel.appendChild(listRow(m, tcp, "DpadNames", "TouchControllerNewDpadsIndex", W.Extras_TouchController_DPad));
+        feel.appendChild(S.h("div", "ex-small ex-rownote", W.Extras_TouchController_NewNote));
+        feel.appendChild(switchRow(m, "TouchControllerSlideBetweenButtons", W.Extras_TouchController_Slide));
+        feel.appendChild(S.h("div", "ex-small ex-rownote", W.Extras_TouchController_SlideNote));
+        feel.appendChild(switchRow(m, "TouchControllerPressSound", W.Extras_TouchController_PressSound));
+        feel.appendChild(switchRow(m, "TouchControllerPressRumble", W.Extras_TouchController_PressRumble));
+        feel.appendChild(S.h("div", "ex-small ex-rownote", W.Extras_TouchController_PressRumbleNote));
+        page.appendChild(feel);
+
+        // Display (2371-2393): the display the pad shows on, by its Id.
+        var display = headCard(m, W.Extras_TouchController_Card_Display, "", "ResetDisplayCommand", tcp);
+        var displayRow = row(m, W.Pad_Lighting_ScreenDisplay);
+        var displays = window.BoxMacroActions.picker(m.src, tcp, "Display", {
+            items: function () { return tcp.DisplayChoices; }, display: "Label", value: "Id",
+            label: W.Pad_Lighting_ScreenDisplay, watch: [tcp, "DisplayChoices"]
+        });
+        displays.setAttribute("data-fills", "");
+        displays.classList.add("ex-tc-pick");
+        displayRow.add(displays, reset(m, "TouchControllerDisplay", W.Pad_Lighting_ScreenDisplay));
+        display.appendChild(displayRow);
+        page.appendChild(display);
+
+        // The notes (2417-2420): the pad's row on Devices, and the macro
+        // steps in a controller's Macros & Menus.
+        page.appendChild(linkNote(W.Extras_Note_TouchController, "#/devices"));
+        var macros = linkNote(W.Extras_Note_TouchController_Macros, function () { openFirstControllerMenus(m); });
+        macros.classList.add("ex-note-next");
+        page.appendChild(macros);
+        return page;
+    }
+
+    // A pad's line (2190-2238): its well 196 by 124 with corners 6, its name
+    // typed over in place (PeerNameEdit, LostFocus) with Pad Shown in the
+    // hot ember while the profile shows it, then Arrange, Duplicate and
+    // Remove.
+    function padRow(m, p, first) {
+        var kit = m.kit;
+        var r = S.h("div", "ex-tc-pad" + (first ? "" : " ex-rule"));
+        var well = S.h("div", "ex-tc-well");
+        well.setAttribute("role", "img");
+        r.appendChild(well);
+        var who = S.h("div", "ex-tc-who");
+        var name = S.h("input", "text-box ex-peer-name ex-tc-name");
+        name.type = "text";
+        name.maxLength = 40;
+        name.setAttribute("aria-label", W.Extras_TouchController_PadName);
+        who.appendChild(name);
+        var chosen = S.h("div", "ex-tc-chosen", W.Extras_TouchController_PadShown);
+        who.appendChild(chosen);
+        r.appendChild(who);
+        var buttons = S.h("div", "ex-tc-buttons");
+        [[W.Extras_TouchController_Arrange, "ArrangeCommand"], [W.Common_Duplicate, "DuplicateCommand"],
+            [W.Common_Remove, "RemoveCommand"]].forEach(function (b) {
+            var button = S.h("button", "ui-button ex-button", b[0]);
+            button.type = "button";
+            kit.commandButton(m.src, button, p, b[1]);
+            buttons.appendChild(button);
+        });
+        r.appendChild(buttons);
+        // The name is written when the focus leaves and on Enter, and Escape
+        // brings back the pad's own (PeerName_KeyDown, ExtrasPage.xaml.cs
+        // 623-636).
+        function commit() { if (name.value !== str(p.Name)) m.src.set(p, "Name", name.value); }
+        name.addEventListener("blur", commit);
+        name.addEventListener("keydown", function (e) {
+            if (e.key === "Enter") { commit(); e.preventDefault(); }
+            else if (e.key === "Escape") { name.value = str(p.Name); e.preventDefault(); e.stopPropagation(); }
+        });
+        function update() {
+            if (document.activeElement !== name) name.value = str(p.Name);
+            well.setAttribute("aria-label", str(p.Name));
+            chosen.hidden = p.IsChosen !== true;
+        }
+        m.src.watch(p, ["Name", "IsChosen"], update);
+        update();
+        return r;
+    }
+
+    // A percent on an EmberSlider 240 wide at the most, snapping to whole
+    // percents, its box at 12 and %, and its reset (2259-2271 and
+    // 2293-2305).
+    function percentRow(m, prop, label, min, max) {
+        var kit = m.kit, r = row(m, label);
+        var slider = kit.uiSlider(m.src, m.vm, prop, { min: min, max: max, tick: 1, snap: true, small: 5, large: 10, int: true, label: label });
+        slider.classList.add("ex-ov-slider");
+        var edit = kit.valueEdit(m.src, m.vm, prop, { int: true, label: label, box: "dz-value-edit" });
+        edit.classList.add("ex-ov-edit");
+        r.add(slider, edit, kit.unit("%"), reset(m, prop, label));
+        return r;
+    }
+
+    // A switch's row with its reset.
+    function switchRow(m, prop, label) {
+        var r = row(m, label);
+        r.add(m.kit.switchCheck(m.src, m.vm, prop, label), reset(m, prop, label));
+        return r;
+    }
+
+    // A ComboBox 300 wide at the most over a list of names the view model
+    // gives, its index the Dashboard's member, and its reset.
+    function listRow(m, holder, names, prop, label) {
+        var r = row(m, label);
+        var items = list(holder[names]).map(function (s, i) { return { text: str(s), value: i }; });
+        var combo = m.kit.comboBox(m.src, m.vm, prop, items, { label: label, byIndex: true });
+        combo.setAttribute("data-fills", "");
+        combo.classList.add("ex-tc-pick");
+        r.add(combo, reset(m, prop, label));
+        return r;
     }
 
     // -- Remote Link's page (1357-1622) --
