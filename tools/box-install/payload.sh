@@ -67,6 +67,7 @@ for f in install.sh packages gadget-run padforge-embedded.service 70-padforge-em
 done
 echo arm64 > "$p/arch"
 git -C "$repo" show "HEAD:tools/box/winshim/winshim.c" > "$p/src/winshim.c"
+git -C "$repo" show "HEAD:tools/box/sdlbox/sdlbox.c" > "$p/src/sdlbox.c"
 git -C "$repo" show "HEAD:tools/usb-gadget/usbip-gadget.c" > "$p/src/usbip-gadget.c"
 for f in raw_gadget.c raw_gadget.h Makefile; do
     git -C "$rg" show "$rgc:raw_gadget/$f" > "$p/src/raw-gadget/$f"
