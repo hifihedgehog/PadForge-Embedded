@@ -309,9 +309,10 @@
 
     // -- Parts an extra's page shares --
 
-    // The crumb (549-555 and 1362-1368): Extras, a slash, the extra's name.
-    // ExtrasCrumb is LinkButton (69, App.xaml 968-989): its words at 13 in
-    // the hot ember, underlined, in the link's hover color under the pointer.
+    // The crumb (549-555, 1362-1368 and 1627-1633): Extras, a slash, the
+    // extra's name. ExtrasCrumb is LinkButton (69, App.xaml 968-989): its
+    // words at 13 in the hot ember, underlined, in the link's hover color
+    // under the pointer.
     function crumb(m, name) {
         var c = S.h("div", "ex-crumb");
         var back = S.h("button", "ex-link ex-crumb-link", W.Extras_Title);
