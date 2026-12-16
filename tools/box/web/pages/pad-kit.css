@@ -407,8 +407,9 @@
    thumbs 20 across: the outer thumb fill inside the control line, round,
    and a dot 12 across in the thumb color, hot under the pointer and while
    dragged. The thumb the keyboard is on has an ember ring 1.5 wide, 3
-   outside it. */
-.pad-kit .range-slider { position: relative; box-sizing: border-box; height: 22px; touch-action: none; }
+   outside it. A press there starts no text selection, as WPF has none to
+   start. */
+.pad-kit .range-slider { position: relative; box-sizing: border-box; height: 22px; touch-action: none; user-select: none; }
 .pad-kit .range-slider-track {
     position: absolute;
     left: 10px;

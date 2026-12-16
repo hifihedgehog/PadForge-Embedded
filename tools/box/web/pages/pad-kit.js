@@ -1152,11 +1152,15 @@
                 setEnd(t.isUpper, next);
                 if (opts.done) opts.done();
             });
-            // A Thumb's DragDelta is the pointer's distance from where it
-            // took the thumb, so the thumb follows the pointer (204-220).
+            // A press takes the keyboard focus to the thumb, as a Thumb's
+            // does (wpf Thumb.cs 214-220), these being Tab stops
+            // (Generic.xaml 29-30). The browser's own press focuses it, and
+            // shows no ring, as WPF draws a focus visual only after the
+            // keyboard (KeyboardNavigation.cs 832-844). A Thumb's DragDelta
+            // is the pointer's distance from where it took the thumb, so the
+            // thumb follows the pointer (204-220).
             t.addEventListener("pointerdown", function (e) {
                 if (e.button !== 0) return;
-                e.preventDefault();
                 grab = e.clientX - t.getBoundingClientRect().left;
                 active = t;
                 t.classList.add("dragging");

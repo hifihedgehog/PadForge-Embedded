@@ -22,8 +22,9 @@
 //   (BytePercentConverter.cs): 50 as 128, 25 as 64, Infinity and 1e400
 //   as 255 and -Infinity as 0. Text that is no number writes nothing and
 //   is not ringed. A Frequency of 300 is ringed and writes nothing, 40
-//   writes 40. The Range's upper thumb steps a percent by its keys, and
-//   Strength's slider writes 30 percent as 76.
+//   writes 40. The Range's upper thumb steps a percent by its keys, a
+//   press focuses a thumb with no ring and writes nothing, and Strength's
+//   slider writes 30 percent as 76.
 // - GameCube fills 0x90, 0xA0 and 0xFF and leaves the mode
 //   (DeviceSlotConfig.cs 1762-1777), and the cards' graphs draw the
 //   trigger's settings, the picked card's with the trigger's pull.
@@ -282,8 +283,15 @@
         B.step("a list opened again while it fades");
         await B.openList(box, "the left picker");
         await B.waitFor(popup, 2000, "the left picker's list");
-        await B.press(box, "Escape", "the left picker");
-        await B.openList(box, "the left picker");
+        // Escape and the click that opens the list again in one go, so the
+        // click lands inside the fade's 150 however long the page's frames
+        // take (openList waits for two).
+        box.focus();
+        var esc = { key: "Escape", code: "Escape", bubbles: true, cancelable: true, composed: true };
+        box.dispatchEvent(new KeyboardEvent("keydown", esc));
+        box.dispatchEvent(new KeyboardEvent("keyup", esc));
+        if (!document.querySelector(".ui-combo-popup.closing")) throw new Error("Escape left no fading popup");
+        B.click(box, "the left picker");
         await B.waitFor(popup, 2000, "the list opened again");
         if (anyPopup() !== 1) throw new Error(anyPopup() + " popups stand after the list opened again");
         await B.sleep(400);
@@ -377,10 +385,19 @@
         await holds(["LeftEndPosition"], [252], "Range's upper thumb a step down");
         writes.push("LeftEndPosition=252");
         await B.waitFor(function () { return thumbs[1].getAttribute("aria-valuenow") === "99" && re[1].value === "99"; }, 3000, "the upper end at 99");
+        // A press takes the focus to the thumb, with no ring (wpf Thumb.cs
+        // 214-220, KeyboardNavigation.cs 832-844), and one that moves
+        // nothing writes nothing.
+        re[0].focus();
+        await realClick(thumbs[0], "Range's lower thumb");
+        await B.waitFor(function () { return document.activeElement === thumbs[0]; }, 2000, "the lower thumb focused by a press");
+        if (thumbs[0].matches(":focus-visible")) throw new Error("a press rings the lower thumb");
+        await B.sleep(600);
+        await holds(["LeftStartPosition", "LeftEndPosition"], [0, 252], "a press that moves nothing");
         rec(7898, "Range's start typed as 25 lands as 64 and -infinity as 0");
         rec(7901, "Range's end typed as 50 lands as 128 and \" INFINITY \" as 255, shown again as 100");
-        rec(7893, "Range's slider is 280 wide, its thumbs are named Range and \"Range, to\", and the upper one's Left key writes 99 percent "
-            + "as 252");
+        rec(7893, "Range's slider is 280 wide, its thumbs are named Range and \"Range, to\", the upper one's Left key writes 99 percent "
+            + "as 252, and a press focuses a thumb with no ring and writes nothing (Thumb.cs 214-220)");
 
         // -- Frequency --
         B.step("Frequency");

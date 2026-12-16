@@ -1429,7 +1429,7 @@
     function triggerGraph(src, read, cls) {
         var box = h("div", "at-graph" + (cls ? " " + cls : ""));
         var plot = svg("svg", { "class": "at-graph-plot", "aria-hidden": "true", focusable: "false" }, box);
-        var fillId = "at-graph-fill-" + (++graphCount), marker = null, w = 0, plotH = 0;
+        var fillId = "at-graph-fill-" + (++graphCount), marker = null, w = 0, tall = 0, plotH = 0;
 
         function shape(tag, attrs, cls2) {
             if (cls2) attrs["class"] = cls2;
@@ -1510,8 +1510,9 @@
             marker = null;
             var r = plot.getBoundingClientRect();
             w = r.width;
-            if (w <= 0 || r.height <= 0) return;
-            plotH = Math.max(1, r.height);
+            tall = r.height;
+            if (w <= 0 || tall <= 0) return;
+            plotH = Math.max(1, tall);
             var grad = svg("linearGradient", { id: fillId, x1: 0, y1: 0.5, x2: 1, y2: 0.5 }, svg("defs", null, plot));
             svg("stop", { offset: 0, "class": "at-fill-deep" }, grad);
             svg("stop", { offset: 0.5, "class": "at-fill-mid" }, grad);
@@ -1526,11 +1527,11 @@
         };
 
         // UpdateLiveMarker (281-312): a cold line 1.5 wide at the trigger's
-        // pull, from 1 down to the foot, while the graph shows it and the
-        // pull is known.
+        // pull, from 1 down to the foot, while the graph shows it, the pull
+        // is known and the plot has a width and a height.
         box.mark = function () {
             var v = read();
-            if (!v.marker || !(v.live >= 0) || w <= 0) {
+            if (!v.marker || !(v.live >= 0) || w <= 0 || tall <= 0) {
                 if (marker) marker.setAttribute("display", "none");
                 return;
             }
