@@ -906,3 +906,10 @@ PadForge.App/Services/StarterProfileCatalog.cs
 # Import Profile's source line splits the format around the tool's name
 # (ImportConfigDialog.xaml.cs 62).
 PadForge.App/Common/FormatRuns.cs
+# Read Your Recording, the review a finished problem recording opens in
+# (MainWindow.ProblemRecording.cs 301-355), and the copy its Save makes.
+PadForge.App/Common/Recording/RecordingReviewModel.cs
+PadForge.App/Common/Recording/RecordingSave.cs
+# The percent words the review shows beside each line of a part
+# (RecordingPercentConverter.cs 11-12), read with the lines it sends.
+PadForge.App/Common/Recording/RecordingPercent.cs

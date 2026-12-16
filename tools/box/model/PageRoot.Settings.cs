@@ -1,6 +1,12 @@
 // The Settings page's calls on the page's root: the steps of
-// SettingsPage.xaml.cs that the page's buttons run.
+// SettingsPage.xaml.cs that the page's buttons run, and those of Read Your
+// Recording and Home's waiting recording card, which the Settings page's
+// recordings open.
+using System.IO;
+using System.Text.Json;
+using System.Threading.Tasks;
 using BoxModel.Channel;
+using PadForge.Common.Recording;
 using PadForge.ViewModels;
 using PadForge.Views;
 
@@ -13,6 +19,10 @@ public sealed partial class PageRoot
     /// Controller Database handlers are PadForge's own (lines.json
     /// SettingsPage.ControllerDatabase.cs).</summary>
     SettingsPage _settingsPage;
+
+    /// <summary>The most lines of a recording's part that one read sends,
+    /// the box's own number. The list shows about 22 at a time.</summary>
+    const int MostLinesRead = 500;
 
     partial void ConfigureSettings(GraphWriter gw)
     {
@@ -46,5 +56,110 @@ public sealed partial class PageRoot
         Add(gw, typeof(DownloadFromDialog), "Ok_Click", (o, _, _) => ((DownloadFromDialog)o).Ok());
         // Its Cancel, Escape and its close button. No arg.
         Add(gw, typeof(DownloadFromDialog), "Cancel", (o, _, _) => ((DownloadFromDialog)o).Cancel());
+        // The Diagnostics card's Start or Stop Recording, Save a Snapshot and
+        // Save the Last 60 Seconds (SettingsPage.xaml 1946-1955, 1959-1971
+        // and 2074-2091), by the page's own handlers (SettingsPage.xaml.cs
+        // 283-298), which ask MainWindow's recorder lines
+        // (MainWindow.ProblemRecording.cs 138-161). What they make opens in
+        // Read Your Recording, the main view model's RecordingReview. No arg.
+        Add(gw, typeof(SettingsViewModel), "RecordProblem_Click", (_, _, _) => _settingsPage.RecordProblem());
+        Add(gw, typeof(SettingsViewModel), "SaveDiagSnapshot_Click", (_, _, _) => _settingsPage.SaveDiagSnapshot());
+        Add(gw, typeof(SettingsViewModel), "SaveLastMinute_Click", (_, _, _) => _settingsPage.SaveLastMinute());
+        // Home's waiting recording card's Review and Delete
+        // (RecordingWaitingCard.xaml.cs 21-29), which MainWindow takes
+        // (MainWindow.ProblemRecording.cs 104-109). The card reads the
+        // Dashboard view model's WaitingRecording. No arg.
+        Add(gw, typeof(DashboardViewModel), "RecordingReview_Click", (_, _, _) => _core.HomePageView.RecordingWaitingCard.Review());
+        Add(gw, typeof(DashboardViewModel), "RecordingDelete_Click", (_, _, _) => _core.HomePageView.RecordingWaitingCard.Delete());
+        // Read Your Recording's calls, as RecordingReviewView.xaml.cs 49-71
+        // passes the clicks to the review its view shows. A part's Show
+        // (49-53). No arg: the call names the part's row.
+        Add(gw, typeof(RecordingReviewModel.PartRow), "ShowPart_Click", (o, _, _) => _main.RecordingReview?.Select((RecordingReviewModel.PartRow)o));
+        // Save (55-59), with the file handed to the page that asked. The
+        // review's save box is armed for this call alone (Transfers.cs), and
+        // the review asks it before its first wait (RecordingReviewModel.cs
+        // 361-362), so the box's path comes back before the copy runs off
+        // the dispatcher's thread. When the copy was written, the page gets
+        // { "op": "transfer", "name": text, "url": text } and fetches the url
+        // once. Save and Post (61-65) is left out:
+        // nothing about the box goes to a public page before it is
+        // announced. No arg.
+        Add(gw, typeof(RecordingReviewModel), "Save_Click", async (o, _, _) =>
+        {
+            var connection = Connection.Current;
+            Task saving;
+            var save = Transfers.ArmSave();
+            try { saving = ((RecordingReviewModel)o).SaveAsync(); }
+            finally { save.Dispose(); }
+            await saving;
+            string token = save.Offer();
+            if (token == null) return;
+            string name = save.Name;
+            connection?.Tell("transfer", w =>
+            {
+                w.WriteString("name", name);
+                w.WriteString("url", PageServer.TransferPath + token);
+            });
+        });
+        // Copy Summary (67), whose text goes to the page's clipboard through
+        // the box's (ShellLaunch.SetClipboardText, WpfShims.Drawing.cs). No
+        // arg.
+        Add(gw, typeof(RecordingReviewModel), "CopySummary_Click", (o, _, _) => ((RecordingReviewModel)o).CopySummary());
+        // Delete (69). No arg.
+        Add(gw, typeof(RecordingReviewModel), "Delete_Click", (o, _, _) => ((RecordingReviewModel)o).Delete());
+        // The X (71), and Escape. No arg.
+        Add(gw, typeof(RecordingReviewModel), "Close_Click", (_, _, _) => _core.CloseRecordingReview());
+        // The part shown, line by line (RecordingReviewView.xaml 132-164).
+        // PadForge's ListBox virtualizes, and asks the review's line list
+        // only for the lines it shows, by index (RecordingReview.cs 304-335).
+        // A part can run to millions of lines (MostLines, RecordingReview.cs
+        // 125), so the review goes to the page without its ShownLines, and
+        // the page asks for the lines it shows in the same way. Each line
+        // comes with its percent words, as the list's converter gives them
+        // (RecordingPercentConverter.cs 11-12). The answer goes to the page
+        // that asked: { "op": "lines", "id": the review, "shown": the part's
+        // row, "total": n, "from": n, "lines": [[line, percent], ...] }, at
+        // most MostLinesRead of them. arg: { "From": n, "Count": n }.
+        gw.Only[typeof(RecordingReviewModel)] = AllBut(typeof(RecordingReviewModel), "ShownLines");
+        Add(gw, typeof(RecordingReviewModel), "ShownLines_Read", (o, a, ids) =>
+        {
+            var review = (RecordingReviewModel)o;
+            var shown = review.Shown;
+            if (shown == null || a.ValueKind != JsonValueKind.Object
+                || !a.TryGetProperty("From", out var f) || f.ValueKind != JsonValueKind.Number || !f.TryGetInt32(out int from)
+                || !a.TryGetProperty("Count", out var c) || c.ValueKind != JsonValueKind.Number || !c.TryGetInt32(out int count))
+                return;
+            var lines = review.ShownLines;
+            int total = lines.Count;
+            from = Math.Clamp(from, 0, total);
+            count = Math.Clamp(count, 0, Math.Min(MostLinesRead, total - from));
+            var read = new (string Line, string Percent)[count];
+            try
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    string line = lines[from + i];
+                    read[i] = (line, RecordingPercent.Of(line));
+                }
+            }
+            catch (IOException) { return; }
+            long reviewId = ids.Of(review), shownId = ids.Of(shown);
+            Connection.Current?.Tell("lines", w =>
+            {
+                w.WriteNumber("id", reviewId);
+                w.WriteNumber("shown", shownId);
+                w.WriteNumber("total", total);
+                w.WriteNumber("from", from);
+                w.WriteStartArray("lines");
+                foreach (var (line, percent) in read)
+                {
+                    w.WriteStartArray();
+                    w.WriteStringValue(line);
+                    w.WriteStringValue(percent);
+                    w.WriteEndArray();
+                }
+                w.WriteEndArray();
+            });
+        });
     }
 }
