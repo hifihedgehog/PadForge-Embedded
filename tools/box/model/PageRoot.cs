@@ -97,6 +97,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         // This is the model thread, which owns the views as WPF's UI thread
         // owns them (DevicesViewModel.List.cs 101-103).
         _main.Devices.EnsureListViews();
+        // The Web Controller's QR codes go to the page as PNGs beside
+        // PadForge's bitmaps (WebControllerQr.cs).
+        _main.Dashboard.FollowQrPng();
         // MainWindow rebuilds its sidebar on this event, raised once after
         // the items change (MainViewModel.cs 269-275).
         _main.NavControllerItemsRefreshed += (_, _) => SyncPads();
