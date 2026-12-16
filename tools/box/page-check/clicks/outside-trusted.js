@@ -175,8 +175,13 @@
             if (items[i].getAttribute("aria-disabled") !== "true") { item = items[i]; index = i; }
         }
         if (!item) throw new Error("the More menu has no enabled item");
+        // The menu slides in as it opens, so the item's place is read once
+        // the slide has ended, and the point must be on the item.
+        await B.waitFor(function () { var p = popup(); return p && p.getAnimations({ subtree: true }).length === 0; }, 3000, "the menu's opening slide");
+        var ic = center(item), onIt = document.elementFromPoint(ic.x, ic.y);
+        if (!onIt || !item.contains(onIt)) throw new Error("the item's center is over " + (onIt ? nameOf(onIt) : "nothing"));
         fresh();
-        await press(center(item), "right", 2);
+        await press(ic, "right", 2);
         if (popup() || more().getAttribute("aria-expanded") !== "false")
             throw new Error("the More menu stayed open after a right release on its item " + (index + 1));
         var up = reachedOrder.lastIndexOf("mouseup");
