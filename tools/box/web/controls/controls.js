@@ -755,42 +755,104 @@
     var openCombo = null;
 
     // While its list is open the ComboBox holds the mouse (wpf ComboBox.cs
-    // 217-220), and it closes the list rather than let the mouse go
+    // 219-220), and it closes the list rather than let the mouse go
     // (1651-1686), so a press of any button outside the list and the box
     // goes to the ComboBox, which closes the list and handles the press
     // (1688-1709): nothing under the pointer has it. The release then goes
-    // to what is under the pointer. After a left or middle press it raises
-    // no click there, since a button is pressed by its own press and clicks
-    // only on a release while pressed (ButtonBase.cs 413-440 and 477-493).
-    // After a right press it can
-    // open the context menu of what is under the pointer
-    // (PopupControlService.cs 190-210), so it goes on. outsidePress takes
-    // the press, and the rest of a left or middle one up to its click,
-    // which ends with that click or with the next press or key.
+    // to what is under the pointer. After any press but a right one it
+    // raises no click there, since a button is pressed by its own press and
+    // clicks only on a release while pressed (ButtonBase.cs 413-440 and
+    // 477-493). After a right press it can open the context menu of what
+    // is under the pointer (PopupControlService.cs 190-210), so its release
+    // goes on. outsidePress takes the press, and the rest of any but a
+    // right one (restOfPress).
     var eating = null;
     function outsidePress(e, close) {
         e.stopPropagation();
         e.preventDefault();
         close();
         if (eating) eating();
-        if (e.button === 2) return;
-        var last = e.button === 1 ? "auxclick" : "click";
-        var types = ["mousedown", "pointerup", "mouseup", "click", "auxclick"];
+        eating = e.button === 2 ? null : restOfPress(e.button === 0 ? "click" : "auxclick");
+    }
+
+    // The rest of a press that a list, a menu or a popup took while it held
+    // the mouse: the release, and the click, middle click or context menu
+    // that comes of it (last). None of it reaches the page. A click that no
+    // press raised, as from a script's click() or a key, goes on. The
+    // taking ends with last, when the press is canceled, or at the next
+    // press. With endSoon it ends as well once the events of the moment
+    // have run, for a mouse's release already under way, whose click and
+    // context menu come with it. A touch's click comes after its release,
+    // so a touch waits for it. Returns what ends the taking at once.
+    function restOfPress(last, endSoon) {
+        var types = ["mousedown", "pointerup", "mouseup", "click", "auxclick", "contextmenu"], over = false;
         function eat(ev) {
+            if (!ev.isTrusted || ((ev.type === "click" || ev.type === "auxclick") && ev.detail === 0)) return;
             ev.stopPropagation();
             ev.preventDefault();
             if (ev.type === last) done();
         }
         function done() {
-            types.forEach(function (t) { window.removeEventListener(t, eat, true); });
-            window.removeEventListener("pointerdown", done, true);
-            window.removeEventListener("keydown", done, true);
-            if (eating === done) eating = null;
+            if (over) return;
+            over = true;
+            types.forEach(function (t) { global.removeEventListener(t, eat, true); });
+            global.removeEventListener("pointerdown", done, true);
+            global.removeEventListener("pointercancel", done, true);
         }
-        types.forEach(function (t) { window.addEventListener(t, eat, true); });
-        window.addEventListener("pointerdown", done, true);
-        window.addEventListener("keydown", done, true);
-        eating = done;
+        types.forEach(function (t) { global.addEventListener(t, eat, true); });
+        global.addEventListener("pointerdown", done, true);
+        global.addEventListener("pointercancel", done, true);
+        if (endSoon) setTimeout(done, 0);
+        return done;
+    }
+
+    // What the left button's release does while a list is open. Over an
+    // item it picks the item and closes the list, wherever the press went
+    // down (ComboBoxItem.cs 108-117, ComboBox.cs 1238-1247). A part that
+    // handles the release itself keeps it from the ComboBox, whose own
+    // handler takes no handled release (Generated/UIElement.cs 731): the
+    // box, which is the ToggleButton WPF-UI lays over the ComboBox and
+    // handles every one (ButtonBase.cs 477-497), and the list's scroll bar,
+    // whose arrows and track are RepeatButtons and whose thumb handles one
+    // only while it drags (Thumb.cs 253-264). takes(target) says whether a
+    // part of the box handles it. The text of an editable box handles one
+    // only while it holds the mouse (TextEditorMouse.cs 327-333), which the
+    // ComboBox holds while its list is open. A release anywhere else, off
+    // the items, closes the list with nothing picked once the pointer has
+    // been over the items since the list opened (OnMouseLeftButtonUp,
+    // ComboBox.cs 1745-1760, OnMouseMove, 1762-1802, and the reset as the
+    // list opens, 208). The release that picks or closes, and the click
+    // that comes of it, reach nothing else. Returns what stops the watch.
+    function watchRelease(list, choose, shut, takes) {
+        var entered = false;
+        function overItems(t) { return t !== list && list.contains(t); }
+        function barTakes(t, e) {
+            var part = t.closest(".ui-scrollbar-line, .ui-scrollbar-track, .ui-scrollbar-thumb");
+            if (!part || !list.parentNode || !list.parentNode.contains(part)) return false;
+            return !part.classList.contains("ui-scrollbar-thumb") || part.hasPointerCapture(e.pointerId);
+        }
+        function moved(e) { if (overItems(e.target)) entered = true; }
+        function up(e) {
+            var t = e.target;
+            if (e.button !== 0 || !t || !t.closest) return;
+            var it = t.closest(".ui-combo-item");
+            if (it && list.contains(it)) {
+                if (it.getAttribute("aria-disabled")) return;
+                e.stopPropagation();
+                restOfPress("click", e.pointerType === "mouse");
+                choose(+it.dataset.index);
+            } else if (entered && !overItems(t) && !takes(t) && !barTakes(t, e)) {
+                e.stopPropagation();
+                restOfPress("click", e.pointerType === "mouse");
+                shut();
+            }
+        }
+        document.addEventListener("pointermove", moved, true);
+        document.addEventListener("pointerup", up, true);
+        return function () {
+            document.removeEventListener("pointermove", moved, true);
+            document.removeEventListener("pointerup", up, true);
+        };
     }
 
     // ComboBoxWidthBehavior.WidthGroup (Common/ComboBoxWidthBehavior.cs
@@ -815,7 +877,7 @@
     }
 
     // While a ComboBox's list is open, the ComboBox holds the mouse (wpf
-    // ComboBox.cs 218-220), so every wheel comes to it, and it takes each
+    // ComboBox.cs 219-220), so every wheel comes to it, and it takes each
     // one (OnMouseWheel, 1161-1167). Over the list, the list's ScrollViewer
     // takes the wheel and scrolls if it can (ScrollViewer.cs 1101-1117).
     // Nothing else on the page scrolls by the wheel then. Returns the
@@ -1049,13 +1111,17 @@
         }
 
         // While its list is open the ComboBox holds the mouse (wpf
-        // ComboBox.cs 217-220). The mouse lets go of an element that turns
+        // ComboBox.cs 219-220). The mouse lets go of an element that turns
         // disabled, stops showing or leaves its window (MouseDevice.cs
         // 688-760, 787-801 and 833-861), and the ComboBox then closes its
         // list (1651-1686). The page hears of the box leaving the page or
         // no longer showing from a ResizeObserver, which sizes it 0 then,
-        // and of the select turning disabled from its attribute.
-        var held = null;
+        // and of the select turning disabled from its attribute. The list
+        // also closes as the page's window loses the focus, since the
+        // keyboard's focus then leaves the ComboBox
+        // (HwndKeyboardInputProvider.cs 325-363 and 697-726,
+        // KeyboardDevice.cs 949-959, ComboBox.cs 1109-1128).
+        var held = null, unwatch = null;
         function hold() {
             function lost() {
                 if (popup && (!box.isConnected || !box.getClientRects().length || select.disabled)) close();
@@ -1105,12 +1171,17 @@
                 if (it && !it.getAttribute("aria-disabled")) highlight(+it.dataset.index);
             });
             list.addEventListener("mousedown", function (e) { e.preventDefault(); });
+            // The release over an item picks it (watchRelease), and so does
+            // a click that no press raised, as from a script's click().
             list.addEventListener("click", function (e) {
+                if (e.isTrusted && e.detail > 0) return;
                 var it = e.target.closest(".ui-combo-item");
                 if (!it || it.getAttribute("aria-disabled")) return;
                 close();
                 pick(+it.dataset.index);
             });
+            unwatch = watchRelease(list, function (at) { close(); pick(at); }, close,
+                function (t) { return box.contains(t); });
             document.body.appendChild(popup);
             UI.upgrade(list);
             place();
@@ -1121,6 +1192,7 @@
             hold();
             document.addEventListener("pointerdown", outside, true);
             window.addEventListener("resize", close);
+            window.addEventListener("blur", close);
             document.addEventListener("scroll", scrolled, true);
             wheel = holdWheel(list);
             document.addEventListener("wheel", wheel, { capture: true, passive: false });
@@ -1328,8 +1400,13 @@
                 held();
                 held = null;
             }
+            if (unwatch) {
+                unwatch();
+                unwatch = null;
+            }
             document.removeEventListener("pointerdown", outside, true);
             window.removeEventListener("resize", close);
+            window.removeEventListener("blur", close);
             document.removeEventListener("scroll", scrolled, true);
             document.removeEventListener("wheel", wheel, true);
             wheel = null;
@@ -1415,7 +1492,24 @@
             }
         }
 
-        box.addEventListener("click", function () { if (popup) close(); else open(); });
+        // A left press on the box opens or closes the list as it goes down,
+        // since the box is the ToggleButton that WPF-UI lays over the
+        // ComboBox, which presses with ClickMode Press (ComboBox.xaml
+        // 242-250, ButtonBase.cs 413-471). A press of any button takes the
+        // focus to the box (OnMouseButtonDown, ComboBox.cs 1688-1709). A
+        // click that no press raised, as from a script's click(), opens or
+        // closes the list as well.
+        box.addEventListener("pointerdown", function (e) {
+            box.focus({ preventScroll: true });
+            if (e.button !== 0) return;
+            if (popup) close();
+            else open();
+        });
+        box.addEventListener("click", function (e) {
+            if (e.isTrusted && e.detail > 0) return;
+            if (popup) close();
+            else open();
+        });
         // KeyDownHandler (wpf ComboBox.cs 1309-1502). Up or Down with Alt,
         // and F4 without it, open a closed list, and close an open one with
         // its highlighted item picked (KeyboardToggleDropDown, 1807-1838).
@@ -1748,7 +1842,7 @@
 
         // The list closes as the box leaves the page, stops showing or
         // turns disabled, as the plain box's does (kinds.ComboBox, hold).
-        var held = null;
+        var held = null, unwatch = null;
         function hold() {
             function lost() {
                 if (popup && (!box.isConnected || !box.getClientRects().length || input.disabled)) close();
@@ -1782,13 +1876,19 @@
             });
             list.addEventListener("mousedown", function (e) { e.preventDefault(); });
             // NotifyComboBoxItemMouseUp (1238-1247): the pick, then the
-            // list closes.
+            // list closes, on the release over an item (watchRelease) or on
+            // a click that no press raised, as from a script's click(). The
+            // box's text lets a release go on to the ComboBox
+            // (TextEditorMouse.cs 327-333).
             list.addEventListener("click", function (e) {
+                if (e.isTrusted && e.detail > 0) return;
                 var it = e.target.closest(".ui-combo-item");
                 if (!it) return;
                 pick(+it.dataset.index);
                 close();
             });
+            unwatch = watchRelease(list, function (at) { pick(at); close(); }, close,
+                function (t) { return box.contains(t) && t !== input; });
             document.body.appendChild(popup);
             UI.upgrade(list);
             place();
@@ -1823,6 +1923,10 @@
             if (held) {
                 held();
                 held = null;
+            }
+            if (unwatch) {
+                unwatch();
+                unwatch = null;
             }
             document.removeEventListener("pointerdown", outside, true);
             window.removeEventListener("resize", close);
@@ -3260,5 +3364,6 @@
     // String.Trim, for a page that reads typed text as PadForge's code
     // does (pages/pad-lights.js, the hex boxes).
     UI.netTrim = netTrim;
+    UI.restOfPress = restOfPress;
     global.BoxUI = UI;
 })(window);

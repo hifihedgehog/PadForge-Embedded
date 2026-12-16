@@ -254,43 +254,31 @@
 
     var SEPARATOR = {};
     var openMenu = null;   // { close } of the menu that is open
-    var swallow = null;    // the rest of the press that closed one
+    var swallow = null;    // what ends the rest of the press that closed one
 
     function endSwallow() {
         if (!swallow) return;
-        var s = swallow;
+        var done = swallow;
         swallow = null;
-        s.types.forEach(function (type) { global.removeEventListener(type, s.eat, true); });
-        global.removeEventListener("pointerdown", s.next, true);
-        global.removeEventListener("keydown", s.next, true);
+        done();
     }
 
-    // The rest of a press that ends at a menu. The release and click of a
-    // left press that closed it reach nothing, since the press went to the
-    // menu (MenuBase.cs 151-180) and a button clicks only on a release
-    // while its own press holds it (ButtonBase.cs 413-440 and 477-493). The
-    // right release that picks an item raises no context menu, as the item
+    // The rest of a press that ends at a menu, taken as
+    // BoxUI.restOfPress takes it. The release and click of a left press
+    // that closed it reach nothing, since the press went to the menu
+    // (MenuBase.cs 151-180) and a button clicks only on a release while its
+    // own press holds it (ButtonBase.cs 413-440 and 477-493). The right
+    // release that picks an item raises no context menu, as the item
     // handles it (MenuItem.cs 1489-1532). After a right press outside, WPF
     // has let the mouse go (MenuBase.cs 862-865), so its release can raise
     // the context menu of what is under the pointer (PopupControlService.cs
-    // 190-210). The page eats that one as well.
-    // The eating ends with the left button's click or the right button's
-    // context menu, or with the next press or key.
-    function swallowRest(which) {
+    // 190-210). The page eats that one as well. A
+    // press of another button outside goes to the menu, which keeps the
+    // mouse (MenuBase.cs 806-807), so its release and middle click reach
+    // nothing either. endSoon is for a mouse's release already under way.
+    function swallowRest(which, endSoon) {
         endSwallow();
-        var last = which === 2 ? "contextmenu" : "click";
-        var s = swallow = {
-            types: ["pointerup", "mouseup", "click", "auxclick", "contextmenu"],
-            eat: function (e) {
-                e.stopPropagation();
-                e.preventDefault();
-                if (e.type === last && swallow === s) endSwallow();
-            },
-            next: function () { if (swallow === s) endSwallow(); }
-        };
-        s.types.forEach(function (type) { global.addEventListener(type, s.eat, true); });
-        global.addEventListener("pointerdown", s.next, true);
-        global.addEventListener("keydown", s.next, true);
+        swallow = UI.restOfPress(which === 0 ? "click" : which === 2 ? "contextmenu" : "auxclick", endSoon);
     }
 
     function contextMenu(anchor, items) {
@@ -393,7 +381,7 @@
                 if (ev.button !== 2 || !rightDown) return;
                 rightDown = false;
                 if (!e.it.enabled) return;
-                swallowRest(2);
+                swallowRest(2, true);
                 runItem(e);
             });
         });
@@ -409,8 +397,7 @@
             if (menu.contains(e.target)) return;
             e.stopPropagation();
             e.preventDefault();
-            if (e.button !== 0 && e.button !== 2) return;
-            close();
+            if (e.button === 0 || e.button === 2) close();
             swallowRest(e.button);
         }, true);
         bag.listen(global, "wheel", function (e) {

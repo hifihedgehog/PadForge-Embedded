@@ -24,15 +24,38 @@
 //   117-126). Its chevron turns over 0.167 s at an even rate (331-336).
 // - A press of the left, middle or right button outside the open list
 //   closes it and reaches nothing, since the ComboBox holds the mouse and
-//   handles that press (ComboBox.cs 217-220, 1651-1686 and 1688-1709).
+//   handles that press (ComboBox.cs 219-220, 1651-1686 and 1688-1709).
 //   After a left or middle press no click follows, and the next press
 //   lands. A right press's release goes on to what is under the pointer
 //   (PopupControlService.cs 190-210). The run presses with the real mouse.
+// - A left press on the closed box opens the list as it goes down and
+//   takes the focus to the box: the box is WPF-UI's ToggleButton with
+//   ClickMode Press (wpfui 4.3.0 ComboBox.xaml 242-250, ButtonBase.cs
+//   413-471), and the ComboBox takes the focus on a press (ComboBox.cs
+//   1688-1709). A left release over the box leaves the list open, even
+//   after the pointer has been over the items, since the toggle handles
+//   every left release (ButtonBase.cs 477-497) and the ComboBox's own
+//   handler takes no handled one (Generated/UIElement.cs 731). Let go over
+//   an item, the press picks it and closes the list (ComboBoxItem.cs
+//   108-117, ComboBox.cs 1238-1247). Let go off the list and the box after
+//   the pointer has been over the items, it closes the list with nothing
+//   picked (ComboBox.cs 1745-1760, 1762-1802 and 208). The release and its
+//   click reach nothing in either case.
+// - A left press on a text box beside the open list closes the list and
+//   leaves the focus on the list's box, and the text box hears nothing of
+//   the press. While a left press outside the list is held, a script's
+//   click() lands and a key changes nothing, so the press's release and
+//   click still reach nothing.
+// - The list closes as the page's window loses the focus, as the keyboard
+//   leaves the ComboBox then (HwndKeyboardInputProvider.cs 325-363 and
+//   697-726, KeyboardDevice.cs 949-959, ComboBox.cs 1109-1128). A blur of
+//   the box alone, with the box keeping the focus, leaves it open. The
+//   run raises both blurs.
 // - The list closes when a redraw takes its box off the page: here the
 //   left stick's Sensitivity list (5126-5135) is open, with the section
 //   unscrolled, as the slot's type changes and the section draws again
 //   whole (pad-sticks.js mount). WPF's ComboBox holds the mouse
-//   while its list is open (ComboBox.cs 217-220), the mouse lets go of an
+//   while its list is open (ComboBox.cs 219-220), the mouse lets go of an
 //   element that leaves its window (MouseDevice.cs 688-746 and 787-801),
 //   and the ComboBox closes as it loses the mouse (1651-1686). Its close
 //   is raised once, and the new section's picker opens a list of its own.
@@ -75,6 +98,32 @@
     }
     function popups() { return document.querySelectorAll(".ui-combo-popup").length; }
     function popup() { return document.querySelector(".ui-combo-popup"); }
+    function center(el) {
+        var r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }
+    function kindOf(el) {
+        var c = el && el.getAttribute && el.getAttribute("class");
+        return el ? el.tagName.toLowerCase() + (c ? "." + c.split(" ")[0] : "") : "nothing";
+    }
+    // Counts the events of the types named that reach el, at el or from
+    // below it.
+    function hear(el, types) {
+        var n = {};
+        function on(e) { n[e.type] = (n[e.type] || 0) + 1; }
+        types.forEach(function (k) { el.addEventListener(k, on); });
+        return {
+            n: n,
+            stop: function () { types.forEach(function (k) { el.removeEventListener(k, on); }); },
+            tally: function () { return types.map(function (k) { return k + " " + (n[k] || 0); }).join(", "); }
+        };
+    }
+    // A point off the open list and its box, and the element there.
+    function offList(sel, what) {
+        var pop = popup(), hit = document.elementFromPoint(20, 20);
+        if (!hit || (pop && pop.contains(hit)) || sel.boxCombo.box.contains(hit)) throw new Error(what + ": no point off the list and its box");
+        return hit;
+    }
 
     // The left trigger's Sensitivity row, the third of its card's first
     // rows (triggerFirstRows), and its picker.
@@ -333,7 +382,7 @@
         await opened("the Sensitivity picker's list on the press after them");
         await closeBy(sel, "the Sensitivity picker");
         rec(6320, "a press of the left, middle or right button outside the open list closes it, raising its close once, and the press reaches "
-            + "nothing, as the ComboBox holds the mouse while its list is open and handles a press outside it (wpf ComboBox.cs 217-220, "
+            + "nothing, as the ComboBox holds the mouse while its list is open and handles a press outside it (wpf ComboBox.cs 219-220, "
             + "1651-1686 and 1688-1709). After a left or middle press no click follows, as a button clicks only on a release while its own "
             + "press holds it (ButtonBase.cs 413-440 and 477-493), and the next press opens the list. A right press's release goes on, and "
             + "its context menu reaches what is under the pointer (PopupControlService.cs 190-210). Pressed with the real mouse");
@@ -373,6 +422,194 @@
             + "PadPage.xaml.cs 6416-6425, TriggerConfigItem.cs 32), and the row's reset (6329) puts back Linear, " + LINEAR
             + " (TriggerConfigItem.cs 152), each read on a fresh connection with the box showing the name");
 
+        // The pointer on the box and the list, with the real mouse. Each
+        // cell starts with the list closed and the box in the view's
+        // middle.
+        B.step("a press on the box, held over the items and let go on the box");
+        var box = sel.boxCombo.box, first = sel.options[0].textContent, tItem = firstOf("TriggerConfigs");
+        if (!tItem) throw new Error("no trigger on the graph");
+        box.scrollIntoView({ block: "center", inline: "nearest" });
+        await B.sleep(150);
+        if (popups()) throw new Error("a list stood open before the pointer's steps");
+        var bc = center(box);
+        await B.mouse("mouseMoved", bc.x, bc.y, 0);
+        await B.mouse("mousePressed", bc.x, bc.y, 1);
+        var openPressed = popups(), focusPressed = document.activeElement === box;
+        if (openPressed !== 1) throw new Error("the left press held on the closed box left " + openPressed + " lists open");
+        if (!focusPressed) throw new Error("the left press on the box left the focus on " + kindOf(document.activeElement));
+        var pop1 = await opened("the list the press opened");
+        var item1 = pop1.querySelector('.ui-combo-item[data-index="1"]');
+        if (!item1) throw new Error("the list has no second item");
+        var ic = center(item1), at1 = document.elementFromPoint(ic.x, ic.y);
+        if (!at1 || !item1.contains(at1)) throw new Error("the second item is covered at its middle by " + kindOf(at1));
+        await B.mouse("mouseMoved", ic.x, ic.y, 1);
+        await B.mouse("mouseMoved", bc.x, bc.y, 1);
+        await B.mouse("mouseReleased", bc.x, bc.y, 0);
+        await B.sleep(150);
+        if (popups() !== 1) throw new Error("the release on the box after the items left " + popups() + " lists open");
+        if (B.comboShows(sel) !== first) throw new Error("the release on the box picked " + B.comboShows(sel));
+        out.notes.push("left press held on the closed box: lists open " + openPressed + ", the box focused " + focusPressed
+            + "; let go on the box after the items: lists open " + popups());
+        await closeBy(sel, "the Sensitivity picker");
+        rec(6320, "a left press on the closed box opens the list as the press goes down and takes the focus to the box, since the box is "
+            + "WPF-UI's ToggleButton with ClickMode Press over the ComboBox (wpfui 4.3.0 ComboBox.xaml 242-250, wpf ButtonBase.cs 413-471) "
+            + "and the ComboBox takes the focus on a press (ComboBox.cs 1688-1709). A left release over the box leaves the list open, even "
+            + "after the pointer has been over the items, as the toggle handles every left release (ButtonBase.cs 477-497) and the "
+            + "ComboBox's own handler takes no handled one (Generated/UIElement.cs 731). Pressed with the real mouse");
+
+        B.step("a press on the box let go over an item");
+        await B.mouse("mousePressed", bc.x, bc.y, 1);
+        var pop2 = await opened("the list the press opened");
+        var item2 = pop2.querySelector('.ui-combo-item[data-index="1"]'), pickName = sel.options[1].textContent;
+        var i2 = center(item2), heard2 = hear(document, ["pointermove", "pointerup", "mouseup", "click"]);
+        try {
+            await B.mouse("mouseMoved", i2.x, i2.y, 1);
+            await B.mouse("mouseReleased", i2.x, i2.y, 0);
+            await B.sleep(200);
+        } finally {
+            heard2.stop();
+        }
+        if (popups()) throw new Error("the release over " + pickName + " left the list open");
+        if (!heard2.n.pointermove) throw new Error("the page heard no move over the item: " + heard2.tally());
+        if (heard2.n.pointerup || heard2.n.mouseup || heard2.n.click) throw new Error("the release over the item reached the page: " + heard2.tally());
+        await holdsCurve(tItem.$id, "PresetName", ["SensitivityCurve"], pickName, SMOOTH, "the release over " + pickName);
+        if (B.comboShows(sel) !== pickName) throw new Error("the box shows " + B.comboShows(sel) + " after the release over " + pickName);
+        var reset2 = sel.closest(".setting-row").querySelector('button[data-ui="ResetButton"]');
+        B.click(reset2, "the trigger Sensitivity's reset");
+        await holdsCurve(tItem.$id, "PresetName", ["SensitivityCurve"], first, LINEAR, "the reset after the release's pick");
+        out.notes.push("let go over " + pickName + ": the document heard " + heard2.tally());
+        rec(6320, "a left press on the box held over Smooth and let go there picks Smooth, writing the trigger's curve " + SMOOTH
+            + " read on a fresh connection, and closes the list, as the item handles the release (ComboBoxItem.cs 108-117, ComboBox.cs "
+            + "1238-1247). The release and its click reach nothing else, while the page heard the moves over the item. Pressed with the "
+            + "real mouse");
+
+        B.step("a press on the box held over the items and let go off the list");
+        var shut3 = 0;
+        function shuts3() { shut3++; }
+        await B.mouse("mouseMoved", bc.x, bc.y, 0);
+        await B.mouse("mousePressed", bc.x, bc.y, 1);
+        var pop3 = await opened("the list the press opened");
+        var i3 = center(pop3.querySelector('.ui-combo-item[data-index="1"]'));
+        var hit3 = offList(sel, "the release off the list"), heard3 = hear(hit3, ["pointermove", "pointerup", "mouseup", "click"]);
+        sel.addEventListener("dropdownclosed", shuts3);
+        try {
+            await B.mouse("mouseMoved", i3.x, i3.y, 1);
+            await B.mouse("mouseMoved", 20, 20, 1);
+            await B.mouse("mouseReleased", 20, 20, 0);
+            await B.sleep(200);
+        } finally {
+            heard3.stop();
+            sel.removeEventListener("dropdownclosed", shuts3);
+        }
+        if (popups()) throw new Error("the release off the list after the items left it open");
+        if (shut3 !== 1) throw new Error("the release off the list raised " + shut3 + " closes");
+        if (B.comboShows(sel) !== first) throw new Error("the release off the list picked " + B.comboShows(sel));
+        if (!heard3.n.pointermove) throw new Error("the point off the list heard no move: " + heard3.tally());
+        if (heard3.n.pointerup || heard3.n.mouseup || heard3.n.click) throw new Error("the release off the list reached the point under it: " + heard3.tally());
+        await holdsCurve(tItem.$id, "PresetName", ["SensitivityCurve"], first, LINEAR, "the release off the list");
+        out.notes.push("let go off the list after the items: " + shut3 + " close, the point under it heard " + heard3.tally());
+        rec(6320, "a left press on the box held over the items and let go off the list and the box closes the list with nothing picked, "
+            + "raising its close once, as the ComboBox closes the list on a left release off its items once the pointer has been over "
+            + "them (ComboBox.cs 1745-1760, 1762-1802 and 208). The release and its click reach nothing under the pointer, which heard "
+            + "the moves. Pressed with the real mouse");
+
+        B.step("a press on a text box beside the open list");
+        await B.mouse("mouseMoved", bc.x, bc.y, 0);
+        await B.mouse("mousePressed", bc.x, bc.y, 1);
+        await B.mouse("mouseReleased", bc.x, bc.y, 0);
+        await opened("the list the press opened");
+        if (document.activeElement !== box) throw new Error("the box does not hold the focus before the press beside the list, " + kindOf(document.activeElement) + " does");
+        var tbs = Array.prototype.filter.call(document.querySelectorAll("#pad-section-host input"), function (i) {
+            var ty = (i.getAttribute("type") || "text").toLowerCase();
+            return (ty === "text" || ty === "number") && shown(i) && !i.disabled && !i.closest(".ui-combo");
+        });
+        var tb = null, tc = null;
+        for (var ti = 0; ti < tbs.length && !tb; ti++) {
+            var c4 = center(tbs[ti]);
+            if (c4.x < 5 || c4.y < 5 || c4.x > innerWidth - 5 || c4.y > innerHeight - 5) continue;
+            var at4 = document.elementFromPoint(c4.x, c4.y);
+            if (at4 && tbs[ti].contains(at4)) { tb = tbs[ti]; tc = c4; }
+        }
+        if (!tb) throw new Error("no text box in the view beside the open list");
+        var heard4 = hear(tb, ["pointermove", "pointerdown", "mousedown", "pointerup", "mouseup", "click", "focus"]);
+        try {
+            await B.mouse("mouseMoved", tc.x, tc.y, 0);
+            await B.mouse("mousePressed", tc.x, tc.y, 1);
+            await B.mouse("mouseReleased", tc.x, tc.y, 0);
+            await B.sleep(200);
+        } finally {
+            heard4.stop();
+        }
+        if (popups()) throw new Error("the press on the text box left the list open");
+        if (document.activeElement !== box) throw new Error("the press on the text box moved the focus to " + kindOf(document.activeElement));
+        if (!heard4.n.pointermove) throw new Error("the text box heard no move: " + heard4.tally());
+        if (heard4.n.pointerdown || heard4.n.mousedown || heard4.n.pointerup || heard4.n.mouseup || heard4.n.click || heard4.n.focus)
+            throw new Error("the press beside the list reached the text box: " + heard4.tally());
+        out.notes.push("a press on a text box beside the open list: the box focused " + (document.activeElement === box) + ", the text box heard " + heard4.tally());
+        rec(6320, "a left press on a text box beside the open list closes the list and leaves the focus on the list's box. The text box "
+            + "hears no press, release, click or focus, only the moves, as the ComboBox holds the mouse while its list is open and handles "
+            + "the press (ComboBox.cs 219-220 and 1688-1709). Pressed with the real mouse");
+
+        B.step("a held press outside the list, with a script's click and a key while it is held");
+        await B.mouse("mouseMoved", bc.x, bc.y, 0);
+        await B.mouse("mousePressed", bc.x, bc.y, 1);
+        await B.mouse("mouseReleased", bc.x, bc.y, 0);
+        await opened("the list the press opened");
+        var hit5 = offList(sel, "the held press"), heard5 = hear(hit5, ["pointermove", "pointerup", "mouseup", "click"]);
+        var probe = document.createElement("div"), probeClicks = 0, shutHeld = false;
+        probe.addEventListener("click", function () { probeClicks++; });
+        document.body.appendChild(probe);
+        try {
+            await B.mouse("mouseMoved", 20, 20, 0);
+            await B.mouse("mousePressed", 20, 20, 1);
+            shutHeld = popups() === 0;
+            probe.click();
+            hit5.dispatchEvent(new KeyboardEvent("keydown", { key: "Shift", code: "ShiftLeft", bubbles: true, cancelable: true }));
+            hit5.dispatchEvent(new KeyboardEvent("keyup", { key: "Shift", code: "ShiftLeft", bubbles: true, cancelable: true }));
+            await B.mouse("mouseReleased", 20, 20, 0);
+            await B.sleep(200);
+        } finally {
+            heard5.stop();
+            probe.remove();
+        }
+        if (!shutHeld) throw new Error("the held press outside left the list open");
+        if (probeClicks !== 1) throw new Error("a script's click() during the held press landed " + probeClicks + " times");
+        if (!heard5.n.pointermove) throw new Error("the point off the list heard no move: " + heard5.tally());
+        if (heard5.n.pointerup || heard5.n.mouseup || heard5.n.click) throw new Error("the held press's release reached the point under it: " + heard5.tally());
+        out.notes.push("a held press outside: the script's click landed " + probeClicks + " time, and the point under the press heard " + heard5.tally());
+        rec(6320, "while a left press outside the open list is held, a script's click() lands and a key changes nothing: the press's "
+            + "release and click still reach nothing under the pointer, which heard the moves, as the ComboBox took the press and a button "
+            + "clicks only on a release while its own press holds it (ComboBox.cs 1688-1709, ButtonBase.cs 413-440 and 477-493). Pressed "
+            + "with the real mouse");
+
+        B.step("the window's blur while the list is open");
+        await B.mouse("mouseMoved", bc.x, bc.y, 0);
+        await B.mouse("mousePressed", bc.x, bc.y, 1);
+        await B.mouse("mouseReleased", bc.x, bc.y, 0);
+        await opened("the list the press opened");
+        if (document.activeElement !== box) throw new Error("the box does not hold the focus before the blurs, " + kindOf(document.activeElement) + " does");
+        var shut6 = 0;
+        function shuts6() { shut6++; }
+        sel.addEventListener("dropdownclosed", shuts6);
+        var afterBoxBlur = -1;
+        try {
+            box.dispatchEvent(new FocusEvent("blur"));
+            await B.sleep(150);
+            afterBoxBlur = popups();
+            window.dispatchEvent(new FocusEvent("blur"));
+            await B.sleep(150);
+        } finally {
+            sel.removeEventListener("dropdownclosed", shuts6);
+        }
+        if (afterBoxBlur !== 1) throw new Error("the box's own blur, with the box keeping the focus, left " + afterBoxBlur + " lists open");
+        if (popups()) throw new Error("the window's blur left the list open");
+        if (shut6 !== 1) throw new Error("the window's blur raised " + shut6 + " closes");
+        out.notes.push("the box's own blur: lists open " + afterBoxBlur + "; the window's blur: lists open " + popups() + ", " + shut6 + " close");
+        rec(6320, "the open list closes when the page's window loses the focus, raising its close once, while a blur of the box alone, "
+            + "with the box keeping the focus, leaves it open: WPF deactivates the keyboard when its window loses the focus "
+            + "(HwndKeyboardInputProvider.cs 325-363 and 697-726, KeyboardDevice.cs 949-959), and the ComboBox closes its list as the "
+            + "focus leaves it (ComboBox.cs 1109-1128). The run raises the blurs");
+
         // A redraw while the list is open, with the section unscrolled, so
         // the redraw moves no scroll and no scroll closes the list
         // (controls.js, kinds.ComboBox scrolled). The picker is the left
@@ -404,7 +641,7 @@
             + "(StickPresetBoth_SelectionChanged, PadPage.xaml.cs 6392-6403, StickConfigItem.cs 114-129), and the row's reset (5134) puts back "
             + "Linear, " + LINEAR + ", on both (StickConfigItem.cs 710), each read on a fresh connection with the box showing the name");
         rec(5126, "a list open while a redraw takes its picker off the page closes, raising its close once, and the new picker opens a list of "
-            + "its own: the ComboBox holds the mouse while its list is open (wpf ComboBox.cs 217-220), the mouse lets go of an element that "
+            + "its own: the ComboBox holds the mouse while its list is open (wpf ComboBox.cs 219-220), the mouse lets go of an element that "
             + "leaves its window (MouseDevice.cs 688-746 and 787-801), and the ComboBox closes as it loses the mouse (1651-1686)");
 
         // The mouse also lets go of an element that turns disabled or stops

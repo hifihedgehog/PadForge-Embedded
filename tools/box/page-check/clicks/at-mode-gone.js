@@ -5,7 +5,7 @@
 // whole (pad-rumble.js mount) and takes the list's box off the page. The
 // list is the AtModePicker's, whose Popup fades (PopupAnimation Fade,
 // PadPage.xaml 612-613). WPF's ComboBox holds the mouse while its list is
-// open (ComboBox.cs 217-220), the mouse lets go of an element that leaves
+// open (ComboBox.cs 219-220), the mouse lets go of an element that leaves
 // its window (MouseDevice.cs 688-746 and 787-801, Windows/UIElement.cs
 // 2392), and the ComboBox closes as it loses the mouse (ComboBox.cs
 // 1651-1686). The run checks that no list stands 250 ms after the box

@@ -125,8 +125,10 @@
         await leave(input);
     }
 
-    // A click on a list's box that opens it (controls/controls.js,
-    // kinds.ComboBox). A box outside the view is scrolled to first. The
+    // A click() on a list's box that opens it (controls/controls.js,
+    // kinds.ComboBox). A person's press opens the list as it goes down, and
+    // a click that no press raised, as click() raises, opens it as well. A
+    // box outside the view is scrolled to first. The
     // scroll's event comes in a later frame, and a scroll outside an open
     // list closes it (kinds.ComboBox and kinds.EditableComboBox,
     // scrolled), so the click waits for it to pass, as a person scrolls to
@@ -150,9 +152,10 @@
         return popup;
     }
 
-    // The shared ComboBox (controls/controls.js, kinds.ComboBox): a click
-    // on its box opens its list, and a click on an item picks it. match
-    // picks the select's option. Returns the item's words.
+    // The shared ComboBox (controls/controls.js, kinds.ComboBox): a
+    // click() on its box opens its list, and a click() on an item picks
+    // it, as a person's press on the box and release over the item do.
+    // match picks the select's option. Returns the item's words.
     async function comboPick(select, match, what) {
         var api = select && select.boxCombo;
         if (!api) throw new Error(what + " is no shared ComboBox");

@@ -554,45 +554,33 @@
 
     var SEPARATOR = {};
     var openMenu = null;   // { close } of the menu that is open
-    var swallow = null;    // the rest of the press that closed one
+    var swallow = null;    // what ends the rest of the press that closed one
 
     function endSwallow() {
         if (!swallow) return;
-        var s = swallow;
+        var done = swallow;
         swallow = null;
-        s.types.forEach(function (type) { global.removeEventListener(type, s.eat, true); });
-        global.removeEventListener("pointerdown", s.next, true);
-        global.removeEventListener("keydown", s.next, true);
+        done();
     }
 
-    // The rest of a press that ends at a menu or a held popup. The release
-    // and click of a left press that closed one reach nothing, since the
-    // press went to the menu or popup (MenuBase.cs 151-180, Popup.cs
-    // 1102-1132) and a button clicks only on a release while its own press
-    // holds it (ButtonBase.cs 413-440 and 477-493). The right release that
-    // picks an item raises no context menu, as the item handles it
-    // (MenuItem.cs 1489-1532). After a right press outside, WPF has let the
-    // mouse go (MenuBase.cs 862-865, Popup.cs 1668-1695), so its release
-    // can raise the context menu of what is under the pointer
-    // (PopupControlService.cs 190-210). The page eats that one as well.
-    // The eating ends with the left button's
-    // click or the right button's context menu, with the next press or
-    // key, or when the page part that opened it goes (dropMenuPress).
-    function swallowRest(button) {
+    // The rest of a press that ends at a menu or a held popup, taken as
+    // BoxUI.restOfPress takes it. The release and click of a left press
+    // that closed one reach nothing, since the press went to the menu or
+    // popup (MenuBase.cs 151-180, Popup.cs 1102-1132) and a button clicks
+    // only on a release while its own press holds it (ButtonBase.cs 413-440
+    // and 477-493). The right release that picks an item raises no context
+    // menu, as the item handles it (MenuItem.cs 1489-1532). After a right
+    // press outside, WPF has let the mouse go (MenuBase.cs 862-865,
+    // Popup.cs 1668-1695), so its release can raise the context menu of
+    // what is under the pointer (PopupControlService.cs 190-210). The page
+    // eats that one as well. A press of another
+    // button outside goes to the menu or popup, which keeps the mouse, so
+    // its release and middle click reach nothing either. The eating also
+    // ends when the page part that opened it goes (dropMenuPress). endSoon
+    // is for a mouse's release already under way.
+    function swallowRest(button, endSoon) {
         endSwallow();
-        var last = button === 2 ? "contextmenu" : "click";
-        var s = swallow = {
-            types: ["pointerup", "mouseup", "click", "auxclick", "contextmenu"],
-            eat: function (e) {
-                e.stopPropagation();
-                e.preventDefault();
-                if (e.type === last && swallow === s) endSwallow();
-            },
-            next: function () { if (swallow === s) endSwallow(); }
-        };
-        s.types.forEach(function (type) { global.addEventListener(type, s.eat, true); });
-        global.addEventListener("pointerdown", s.next, true);
-        global.addEventListener("keydown", s.next, true);
+        swallow = UI.restOfPress(button === 0 ? "click" : button === 2 ? "contextmenu" : "auxclick", endSoon);
     }
 
     // Places a popup as WPF's Popup does (UpdatePosition, Popup.cs
@@ -637,12 +625,14 @@
         popup.style.top = top + "px";
     }
 
-    // While a menu, or a popup that does not stay open, is up, it holds
-    // the mouse (MenuBase.cs 151-180, Popup.cs 1102-1132): a press of the
-    // left or right button outside holder closes it with close() and goes
-    // no further, and the wheel scrolls nothing outside holder. It also
-    // closes as the page's window loses the focus, as both close when the
-    // app is deactivated (Popup.cs 1752-1758 and 1790-1801, ContextMenu.cs
+    // While a menu, or a popup that does not stay open, is up, it holds the
+    // mouse (MenuBase.cs 806-807, Popup.cs 1134-1177). A press of the left
+    // or right button outside holder closes it with close() and goes no
+    // further (MenuBase.cs 151-180, Popup.cs 1064-1100 and 1102-1132). A
+    // press of another button outside closes nothing and goes no further
+    // either, and the wheel scrolls nothing outside holder. It also closes
+    // as the page's window loses the focus, as both close when the app is
+    // deactivated (Popup.cs 1753-1759 and 1790-1801, ContextMenu.cs
     // 505-508). Returns what lets the mouse go.
     function holdMouse(holder, close) {
         var ms = new Source();
@@ -651,8 +641,7 @@
             if (holder.contains(e.target)) return;
             e.stopPropagation();
             e.preventDefault();
-            if (e.button !== 0 && e.button !== 2) return;
-            close();
+            if (e.button === 0 || e.button === 2) close();
             swallowRest(e.button);
         }, true);
         ms.listen(global, "wheel", function (e) {
@@ -765,7 +754,7 @@
                 if (ev.button !== 2 || !rightDown) return;
                 rightDown = false;
                 if (!e.it.enabled) return;
-                swallowRest(2);
+                swallowRest(2, true);
                 run(e);
             });
         });
