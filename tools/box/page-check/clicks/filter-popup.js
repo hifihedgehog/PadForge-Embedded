@@ -66,9 +66,20 @@
         await B.waitFor(function () { return pop().getAnimations().length === 0; }, 2000, what + "'s fade");
     }
 
+    // Escape inside the popup closes it and gives the focus back to the
+    // button (DeviceFilterPopup_KeyDown, PadPage.xaml.cs 2392-2400).
     async function shut(what) {
-        await B.press(button(), "Escape", "the filter button");
+        await B.press(pop().querySelector("input[type=checkbox]"), "Escape", what + "'s first box");
         await B.waitFor(function () { return !shown(pop()); }, 2000, what + " to close");
+        if (document.activeElement !== button()) throw new Error("Escape in " + what + " left the focus off the filter button");
+    }
+
+    async function realClick(el, what) {
+        B.reachable(el, what);
+        var r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        await B.mouse("mouseMoved", x, y, 0);
+        await B.mouse("mousePressed", x, y, 1);
+        await B.mouse("mouseReleased", x, y, 0);
     }
 
     // The entry's IsShown on the page's model and on a fresh connection.
@@ -164,6 +175,41 @@
         await shut("the filter popup");
         if (b0.getAttribute("aria-pressed") !== "false") throw new Error("the closed popup's button reads pressed");
 
+        // Neither WPF's Popup nor its ToggleButton handles Escape, and the
+        // popup's own handler is on its Border (3157): Escape on the button
+        // leaves it open.
+        B.step("Escape on the button");
+        await open("the filter popup");
+        await B.press(b0, "Escape", "the filter button");
+        await B.sleep(200);
+        if (!shown(pop())) throw new Error("Escape on the filter button closed the popup");
+        out.notes.push("Escape on the button left the popup open");
+
+        // StaysOpen False (3155): the popup holds the mouse, so a press
+        // outside closes it and goes no further (Popup.cs 1102-1123).
+        B.step("a press outside");
+        var field = document.querySelector("#pad-section-host .pm-search input");
+        if (!shown(field)) throw new Error("no search box beside the filter button");
+        if (document.activeElement === field) throw new Error("the search box holds the focus before the press");
+        await realClick(field, "the search box");
+        await B.waitFor(function () { return !shown(pop()); }, 2000, "the popup to close on a press outside");
+        await B.sleep(150);
+        if (document.activeElement === field) throw new Error("the press outside the popup went on to the search box");
+        if (b0.getAttribute("aria-pressed") !== "false") throw new Error("the button reads pressed after a press outside closed the popup");
+        out.notes.push("a press on the search box closed the popup and did not reach the box");
+
+        // A press on the button while the popup is open closes it, and the
+        // button's click never comes, so it stays closed.
+        B.step("a press on the button");
+        await realClick(b0, "the filter button");
+        await B.waitFor(function () { return shown(pop()); }, 2000, "the popup to open on a press");
+        await B.waitFor(function () { return pop().getAnimations().length === 0; }, 2000, "the popup's fade");
+        await realClick(b0, "the filter button");
+        await B.sleep(300);
+        if (shown(pop())) throw new Error("a press on the button left the popup open, or opened it again");
+        if (b0.getAttribute("aria-pressed") !== "false") throw new Error("the button reads pressed after a press closed the popup");
+        out.notes.push("a press on the button closed the popup, which stayed closed");
+
         // Over the button, with no room under it.
         B.step("the popup over the button");
         // The List view scrolls inside its card and the button's row stays
@@ -179,6 +225,19 @@
         if (!near(s.bottom, 0, 1) || !near(s.left, 0, 1))
             throw new Error("the popup over the button has its bottom " + s.bottom.toFixed(2) + " from the button's top and stands " + s.left.toFixed(2) + " from " + side(s));
         out.notes.push("over the button, with " + s.room.toFixed(1) + " under it: the popup's bottom " + s.bottom.toFixed(2) + " from the button's top, " + s.left.toFixed(2) + " from " + side(s));
+        // A Popup places itself again when its size changes while it is
+        // open (Popup.cs 1855-1877 and 1920-1927).
+        var grow = document.createElement("div");
+        grow.style.height = "40px";
+        pop().appendChild(grow);
+        await B.sleep(150);
+        s = stand("grown");
+        if (!s.over || !near(s.bottom, 0, 1)) throw new Error("grown by 40 over the button, the popup's bottom stands " + s.bottom.toFixed(2) + " from the button's top");
+        grow.remove();
+        await B.sleep(150);
+        s = stand("shrunk");
+        if (!s.over || !near(s.bottom, 0, 1)) throw new Error("shrunk back over the button, the popup's bottom stands " + s.bottom.toFixed(2) + " from the button's top");
+        out.notes.push("grown by 40 and back, the popup kept its bottom on the button's top");
         await shut("the filter popup over its button");
         await B.viewSize();
         sized = false;

@@ -2471,9 +2471,17 @@
         }
 
         H.filter.addEventListener("click", function (e) { toggleFilter(e.detail === 0); });
-        H.pop.addEventListener("close", function () {
-            H.filter.setAttribute("aria-pressed", "false");
-            if (sec && sec.head === H) dropFilter();
+        // DeviceFilterPopup_KeyDown (PadPage.xaml.cs 2392-2400), on the
+        // popup's Border (3157): Escape inside the popup closes it and gives
+        // the focus back to the button. Neither WPF's Popup nor its
+        // ToggleButton handles Escape, so Escape on the button leaves the
+        // popup open.
+        H.pop.addEventListener("keydown", function (e) {
+            if (e.key !== "Escape" || !sec || sec.head !== H) return;
+            e.preventDefault();
+            e.stopPropagation();
+            closeFilter();
+            H.filter.focus();
         });
         H.pop.addEventListener("keydown", cycleTab);
 
@@ -2560,7 +2568,7 @@
         H.field.hidden = !searchable(pad);
         syncSearch(false);
         H.filter.hidden = !filterable(pad);
-        if (!list || H.filter.hidden) UI.Flyout.hide(H.pop);
+        if (!list || H.filter.hidden) closeFilter();
         H.scope.hidden = !(pad && pad.KbmSurfaceScopeVisible === true);
         if (H.scopeSel.value !== st.scope) {
             H.scopeSel.value = st.scope;
@@ -2599,15 +2607,29 @@
     // the pickers follow the slot's HiddenPickerDeviceKeys (onPadChange).
     function toggleFilter(byKeys) {
         var H = sec.head;
-        if (!H.pop.hidden) { UI.Flyout.hide(H.pop); return; }
+        if (!H.pop.hidden) { closeFilter(); return; }
         fillFilter();
-        UI.Flyout.show(H.pop, H.filter, "bottom");
+        if (H.pop.parentNode !== document.body) document.body.appendChild(H.pop);
+        H.pop.classList.add("ui-flyout");
+        H.pop.hidden = false;
         // Placement Bottom with no offset (3153-3155), whose child, a
         // FlyoutSurface Border, has no margin (App.xaml 1576-1580): the
         // popup's top left on the button's bottom left, or its bottom left
         // on the button's top left where it shows more of itself there, as
-        // the kit's placePopup puts a popup (wpf Popup.cs 1999-2210).
-        Kit.placePopup(H.pop, H.filter, "bottom", null, 0);
+        // the kit's placePopup puts a popup (wpf Popup.cs 1999-2210). A
+        // Popup places itself again when its size changes while it is open
+        // (OnWindowResize and Reposition, Popup.cs 1855-1877 and 1920-1927),
+        // as when the box changes the entries under it (fillFilter).
+        function place() { if (!H.pop.hidden) Kit.placePopup(H.pop, H.filter, "bottom", null, 0); }
+        place();
+        H.sizer = new ResizeObserver(place);
+        H.sizer.observe(H.pop);
+        // StaysOpen False (3155): while it is open the popup holds the
+        // mouse, so a press outside it closes it and goes no further, the
+        // wheel scrolls nothing outside it, and the window's deactivation
+        // closes it (pad-kit.js holdMouse, Popup.cs 1102-1123). A press on
+        // the button closes it too, and the button's click never comes.
+        H.letGo = Kit.holdMouse(H.pop, closeFilter);
         H.filter.setAttribute("aria-pressed", "true");
         // DeviceFilterPopup_Opened (PadPage.xaml.cs 2384-2390): a keyboard
         // that opened it goes to the first box. A pointer leaves the focus.
@@ -2615,6 +2637,19 @@
             var first = H.pop.querySelector("input");
             if (first) first.focus();
         }
+    }
+
+    // The ToggleButton's IsChecked going false closes the Popup, whose
+    // IsOpen is bound to it (3153): from the button, a press outside, Escape
+    // inside, the window's deactivation, or the list going away.
+    function closeFilter() {
+        var H = sec && sec.head;
+        if (!H || H.pop.hidden) return;
+        H.pop.hidden = true;
+        if (H.letGo) { H.letGo(); H.letGo = null; }
+        if (H.sizer) { H.sizer.disconnect(); H.sizer = null; }
+        H.filter.setAttribute("aria-pressed", "false");
+        dropFilter();
     }
 
     // The popup's boxes, drawn again when the entries change while it is
@@ -5064,7 +5099,7 @@
         sec.frame = 0;
         closeMenu();
         if (sec.head) {
-            UI.Flyout.hide(sec.head.pop);
+            closeFilter();
             if (sec.head.pop.parentNode) sec.head.pop.parentNode.removeChild(sec.head.pop);
             if (sec.head.searchTimer) global.clearTimeout(sec.head.searchTimer);
             sec.head.searchTimer = 0;
