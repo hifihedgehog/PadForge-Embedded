@@ -783,21 +783,30 @@
     // taken, so a click that no press raised, as from a script's click() or
     // a key, goes on. A script's press raises no trusted events, so for one
     // the script's own events are taken instead, until the task that
-    // pressed ends. The taking ends with last, when the press is canceled,
-    // or at the next press. With endSoon it ends as well once the events of
-    // the moment have run, for a mouse's release already under way, whose
-    // click and context menu come with it. A touch's click comes after its
-    // release, so a touch waits for it. Returns what ends the taking at
-    // once.
+    // pressed ends. A person's mouse press is taken until its release has
+    // run: Chromium raises the release's click or middle click with the
+    // release, and a right press's context menu with the release on
+    // Windows but with the press on macOS and Linux, where the release
+    // comes after it (context_menu_on_mouse_up, web_preferences.h 64, read
+    // in web_frame_widget_impl.cc 1200-1211 and 1264-1269, and the click in
+    // pointer_event_manager.cc 1272-1286). A touch's click comes after its
+    // release, so a touch or a pen waits for last. The taking ends as well
+    // when the press is canceled or at the next press. With endSoon it ends
+    // once the events of the moment have run, for a mouse's release already
+    // under way. Returns what ends the taking at once.
     function restOfPress(last, endSoon, press) {
         var types = ["mousedown", "pointerup", "mouseup", "click", "auxclick", "contextmenu"], over = false;
-        var person = press.isTrusted;
+        var person = press.isTrusted, mouse = press.pointerType === "mouse";
         function eat(ev) {
             if (ev.isTrusted !== person) return;
             if (person && (ev.type === "click" || ev.type === "auxclick") && ev.detail === 0) return;
             ev.stopPropagation();
             ev.preventDefault();
-            if (ev.type === last) done();
+            if (person && mouse) {
+                if (ev.type === "pointerup") setTimeout(done, 0);
+            } else if (ev.type === last) {
+                done();
+            }
         }
         function done() {
             if (over) return;
