@@ -944,7 +944,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .rv-empty { color: var(--TextFillColorSecondaryBrush); font-size: 14px; }
 .rv-lines { position: relative; height: 420px; overflow: auto; }
 .rv-lines:focus-visible { outline: none; }
-.rv-lines-size { position: relative; min-width: 100%; }
+/* The lines drawn past the list's end stay inside it, so the bar's range
+   is the sizer's height alone. */
+.rv-lines-size { position: relative; min-width: 100%; overflow: hidden; }
 .rv-line {
     position: absolute; left: 0; box-sizing: border-box; height: 19.29px; padding: 1px 0;
     font-size: 13px; line-height: 17.29px; white-space: pre;

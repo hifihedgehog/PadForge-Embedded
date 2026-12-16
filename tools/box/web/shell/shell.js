@@ -1875,6 +1875,16 @@
     // The lines the list keeps read past each end of what it shows, and
     // the lines one read asks for.
     var REVIEW_AHEAD = 40, REVIEW_READ = 200;
+    // PadForge's list scrolls by lines (ScrollViewer.CanContentScroll,
+    // RecordingReviewView.xaml 135): the line at its top stands whole, a
+    // wheel notch moves it SystemParameters.WheelScrollLines lines, 3 by
+    // default, and its bar spans the lines however many there are. The
+    // page's bar spans the lines' height held under REVIEW_MOST pixels,
+    // since Firefox lays out no box taller than about 17.9 million (Mozilla
+    // bug 1686928), and the line at the top follows the bar's share of its
+    // range. Chromium's wheel notch is 100 pixels, and Firefox's counts 3
+    // lines.
+    var REVIEW_MOST = 15e6, REVIEW_WHEEL = 3, REVIEW_NOTCH = 100;
 
     function reviewChanged() {
         var r = rootOf(), vm = r && r.Main ? r.Main.RecordingReview : null;
@@ -2009,11 +2019,29 @@
         // The lines of the part shown (132-164), read from the box as the
         // list shows them: PadForge's list asks the review's line list only
         // for the lines it shows (RecordingReview.cs 334-335).
-        var lines = { shown: null, total: 0, read: {}, asked: null, widest: 0 };
+        var lines = { shown: null, total: 0, read: {}, asked: null, widest: 0, top: 0, setAt: 0 };
         function shownId() { return vm.Shown && vm.Shown.$id !== undefined ? vm.Shown.$id : null; }
+        // The whole lines the list shows, the last line that can stand at
+        // its top, and the bar's range in pixels.
+        function fits() { return Math.max(1, Math.floor(scroller.clientHeight / REVIEW_LINE)); }
+        function lastTop() { return Math.max(0, lines.total - fits()); }
+        function range() { return Math.max(0, scroller.scrollHeight - scroller.clientHeight); }
+        // The line at the top for a place of the bar.
+        function lineAt(px) {
+            var last = lastTop(), room = range();
+            return last > 0 && room > 0 ? Math.min(last, Math.max(0, Math.round(px / room * last))) : 0;
+        }
+        // Puts line n at the top, and the bar where that line stands.
+        function toLine(n) {
+            var last = lastTop(), room = range();
+            lines.top = Math.max(0, Math.min(last, n));
+            scroller.scrollTop = last > 0 ? lines.top / last * room : 0;
+            lines.setAt = scroller.scrollTop;
+            drawLines();
+        }
         function want() {
-            var first = Math.floor(scroller.scrollTop / REVIEW_LINE);
-            var count = Math.ceil(scroller.clientHeight / REVIEW_LINE) + 1;
+            var first = lines.top;
+            var count = fits() + 1;
             var from = Math.max(0, first - REVIEW_AHEAD), to = Math.min(lines.total, first + count + REVIEW_AHEAD);
             for (var i = from; i < to; i++) {
                 if (!lines.read[i]) return i;
@@ -2028,15 +2056,16 @@
         }
         function drawLines() {
             sizer.textContent = "";
-            sizer.style.height = (lines.total * REVIEW_LINE) + "px";
-            var first = Math.floor(scroller.scrollTop / REVIEW_LINE);
-            var count = Math.ceil(scroller.clientHeight / REVIEW_LINE) + 1;
+            sizer.style.height = Math.min(lines.total * REVIEW_LINE, REVIEW_MOST) + "px";
+            lines.top = Math.min(lines.top, lastTop());
+            var first = lines.top;
+            var count = fits() + 1;
             for (var i = first; i < Math.min(lines.total, first + count); i++) {
                 var l = lines.read[i];
                 if (!l) continue;
                 var row = h("div", "rv-line");
                 row.setAttribute("role", "listitem");
-                row.style.top = (i * REVIEW_LINE) + "px";
+                row.style.top = (scroller.scrollTop + (i - first) * REVIEW_LINE) + "px";
                 row.appendChild(h("span", "rv-line-text", l[0]));
                 if (l[1]) row.appendChild(h("span", "rv-line-percent", l[1]));
                 sizer.appendChild(row);
@@ -2051,7 +2080,7 @@
         function shownChanged() {
             var id = shownId();
             if (id === lines.shown) return;
-            lines = { shown: id, total: 0, read: {}, asked: null, widest: 0 };
+            lines = { shown: id, total: 0, read: {}, asked: null, widest: 0, top: 0, setAt: 0 };
             scroller.scrollTop = 0;
             scroller.scrollLeft = 0;
             sizer.textContent = "";
@@ -2059,7 +2088,43 @@
             // A part with no lines answers with none.
             if (id !== null) ask(0);
         }
-        scroller.addEventListener("scroll", drawLines);
+        // A move of the bar, by a drag, a key or a page's own scroll, takes
+        // the line at the bar's place to the top. The bar a line's own move
+        // set keeps its line, since a long part has more lines than the bar
+        // has pixels.
+        scroller.addEventListener("scroll", function () {
+            if (Math.abs(scroller.scrollTop - lines.setAt) >= 1) {
+                lines.top = lineAt(scroller.scrollTop);
+                lines.setAt = scroller.scrollTop;
+            }
+            drawLines();
+        });
+        // The wheel moves the lines 3 a notch. A pad's small moves add up to
+        // a line at a time. Ctrl and the wheel zoom, and a sideways move
+        // scrolls the long lines, as the browser does.
+        var wheelLeft = 0;
+        scroller.addEventListener("wheel", function (e) {
+            if (e.ctrlKey || !lines.total || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+            e.preventDefault();
+            wheelLeft += e.deltaMode === 1 ? e.deltaY
+                : e.deltaMode === 2 ? e.deltaY * fits()
+                : e.deltaY * REVIEW_WHEEL / REVIEW_NOTCH;
+            var step = wheelLeft < 0 ? Math.ceil(wheelLeft) : Math.floor(wheelLeft);
+            if (!step) return;
+            wheelLeft -= step;
+            toLine(lines.top + step);
+        }, { passive: false });
+        // The keys move the lines as a ListBox's do: a line, a page, the
+        // first and the last.
+        scroller.addEventListener("keydown", function (e) {
+            if (e.altKey || e.ctrlKey || e.metaKey || !lines.total) return;
+            var to = e.key === "ArrowDown" ? lines.top + 1 : e.key === "ArrowUp" ? lines.top - 1
+                : e.key === "PageDown" ? lines.top + fits() : e.key === "PageUp" ? lines.top - fits()
+                : e.key === "Home" ? 0 : e.key === "End" ? lastTop() : null;
+            if (to === null) return;
+            e.preventDefault();
+            toLine(to);
+        });
         d.review = {
             lines: function (m) {
                 if (m.id !== vm.$id || m.shown !== lines.shown) return;
