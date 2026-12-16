@@ -265,10 +265,17 @@
         global.removeEventListener("keydown", s.next, true);
     }
 
-    // The release, click and context menu of the press that closed a menu
-    // reach nothing, as the menu's capture took them. They end with the
-    // left button's click or the right button's context menu, or with the
-    // next press or key.
+    // The rest of a press that ends at a menu. The release and click of a
+    // left press that closed it reach nothing, since the press went to the
+    // menu (MenuBase.cs 151-181) and a button clicks only on a release
+    // while its own press holds it (ButtonBase.cs 413-440 and 477-493). The
+    // right release that picks an item raises no context menu, as the item
+    // handles it (MenuItem.cs 1489-1532). After a right press outside, WPF
+    // has let the mouse go (MenuBase.cs 845-850), so its release can raise
+    // the context menu of what is under the pointer (PopupControlService.cs
+    // 189-209). The page eats that one as well.
+    // The eating ends with the left button's click or the right button's
+    // context menu, or with the next press or key.
     function swallowRest(which) {
         endSwallow();
         var last = which === 2 ? "contextmenu" : "click";
@@ -409,6 +416,11 @@
         bag.listen(global, "wheel", function (e) {
             if (!menu.contains(e.target)) e.preventDefault();
         }, { capture: true, passive: false });
+        // It closes as the page's window loses the focus, since a
+        // ContextMenu closes when the app is deactivated (Popup.cs
+        // 1753-1759 and 1790-1801, ContextMenu.cs 505-508), as the pad
+        // page's menus do (pad-kit.js, holdMouse).
+        bag.listen(global, "blur", function () { close(); });
 
         var api = { close: close };
         openMenu = api;

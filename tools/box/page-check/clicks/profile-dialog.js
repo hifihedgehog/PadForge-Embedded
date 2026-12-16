@@ -179,6 +179,21 @@
             throw new Error("Save did not add one profile with the typed name");
         await B.waitFor(function () { return named(NAME).length === 1 && cardOf(NAME); }, 8000, "the new profile's card");
 
+        // The card's menu closes as the page's window loses the focus, as a
+        // ContextMenu closes when the app is deactivated (Popup.cs
+        // 1753-1759 and 1790-1801, ContextMenu.cs 505-508). The headless
+        // page raises no blur of its own, so the run raises it.
+        B.step("the card's menu as the window loses the focus");
+        var more0 = cardOf(NAME).querySelector(".pr-more");
+        B.reachable(more0, "the card's More");
+        more0.focus();
+        B.click(more0, "the card's More");
+        await B.waitFor(function () { return document.querySelector(".pr-menu-popup"); }, 3000, "the card's menu");
+        window.dispatchEvent(new Event("blur"));
+        await B.waitFor(function () { return !document.querySelector(".pr-menu-popup"); }, 2000, "the menu to close as the window lost the focus");
+        if (more0.getAttribute("aria-expanded") !== "false") throw new Error("More still reads expanded after its menu closed");
+        out.notes.push("the card's menu closed as the window lost the focus");
+
         // Edit reads back the name, Custom rate and the rate, with More
         // open. The reset, a new name and Enter save it on the global rate.
         B.step("Edit, read back");

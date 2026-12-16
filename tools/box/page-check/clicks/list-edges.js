@@ -22,6 +22,12 @@
 //   it comes to rest at. It does not fade (PopupAnimation None, 172), and
 //   it has no shadow until the slide is over (EffectThicknessDecorator.cs
 //   117-126). Its chevron turns over 0.167 s at an even rate (331-336).
+// - A press of the left, middle or right button outside the open list
+//   closes it and reaches nothing, since the ComboBox holds the mouse and
+//   handles that press (ComboBox.cs 217-220, 1651-1686 and 1688-1709).
+//   After a left or middle press no click follows, and the next press
+//   lands. A right press's release goes on to what is under the pointer
+//   (PopupControlService.cs 189-209). The run presses with the real mouse.
 // - The list closes when a redraw takes its box off the page: here the
 //   left stick's Sensitivity list (5126-5135) is open, with the section
 //   unscrolled, as the slot's type changes and the section draws again
@@ -277,6 +283,60 @@
         out.notes.push("under the box: top " + s.top.toFixed(2) + " under it, left " + s.left.toFixed(2) + " from its left, " + s.width.toFixed(1) + " wide on a box " + s.boxWidth.toFixed(1) + " wide");
         out.notes.push("the slide under the box: " + slid);
         await closeBy(sel, "the Sensitivity picker");
+
+        // Presses outside the open list with the real mouse, at a point
+        // off the list and its box. Each closes the list, raising its close
+        // once, and the press reaches nothing there. A left or middle press
+        // raises no click, and the next press lands. A right press's
+        // release goes on, and its context menu reaches what is under the
+        // pointer.
+        B.step("presses outside the open list");
+        var counted = {}, kinds = ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "auxclick", "contextmenu"];
+        function count(e) { counted[e.type] = (counted[e.type] || 0) + 1; }
+        function shuts() { shutCount++; }
+        var shutCount = 0, pressNotes = [];
+        var presses = [["left", 1], ["middle", 4], ["right", 2]];
+        for (var pn = 0; pn < presses.length; pn++) {
+            var which = presses[pn][0], mask = presses[pn][1];
+            await B.openList(sel.boxCombo.box, "the Sensitivity picker");
+            var pop0 = await opened("the Sensitivity picker's list before the " + which + " press");
+            var px = 20, py = 20, hit = document.elementFromPoint(px, py);
+            if (!hit || pop0.contains(hit) || sel.boxCombo.box.contains(hit)) throw new Error("no point off the list and its box");
+            counted = {};
+            shutCount = 0;
+            kinds.forEach(function (k) { hit.addEventListener(k, count); });
+            sel.addEventListener("dropdownclosed", shuts);
+            try {
+                await B.mouse("mouseMoved", px, py, 0);
+                await B.mouse("mousePressed", px, py, mask, 0, which);
+                await B.mouse("mouseReleased", px, py, 0, 0, which);
+                await B.sleep(200);
+            } finally {
+                kinds.forEach(function (k) { hit.removeEventListener(k, count); });
+                sel.removeEventListener("dropdownclosed", shuts);
+            }
+            var tally = kinds.map(function (k) { return k + " " + (counted[k] || 0); }).join(", ");
+            if (popups()) throw new Error("the list stayed open after a " + which + " press outside it");
+            if (shutCount !== 1) throw new Error("the " + which + " press outside raised " + shutCount + " closes");
+            if (counted.pointerdown || counted.mousedown) throw new Error("the " + which + " press outside reached the page: " + tally);
+            if (which !== "right" && (counted.pointerup || counted.mouseup || counted.click || counted.auxclick))
+                throw new Error("the " + which + " press outside let its release through: " + tally);
+            if (which === "right" && counted.contextmenu !== 1) throw new Error("the right press's release raised no context menu under the pointer: " + tally);
+            pressNotes.push(which + ": " + tally);
+        }
+        out.notes.push("presses outside the open list, as the point under them heard them: " + pressNotes.join("; "));
+        await B.mouse("mouseMoved", 1, 1, 0);
+        var br0 = sel.boxCombo.box.getBoundingClientRect();
+        await B.mouse("mouseMoved", br0.left + br0.width / 2, br0.top + br0.height / 2, 0);
+        await B.mouse("mousePressed", br0.left + br0.width / 2, br0.top + br0.height / 2, 1);
+        await B.mouse("mouseReleased", br0.left + br0.width / 2, br0.top + br0.height / 2, 0);
+        await opened("the Sensitivity picker's list on the press after them");
+        await closeBy(sel, "the Sensitivity picker");
+        rec(6320, "a press of the left, middle or right button outside the open list closes it, raising its close once, and the press reaches "
+            + "nothing, as the ComboBox holds the mouse while its list is open and handles a press outside it (wpf ComboBox.cs 217-220, "
+            + "1651-1686 and 1688-1709). After a left or middle press no click follows, as a button clicks only on a release while its own "
+            + "press holds it (ButtonBase.cs 413-440 and 477-493), and the next press opens the list. A right press's release goes on, and "
+            + "its context menu reaches what is under the pointer (PopupControlService.cs 189-209). Pressed with the real mouse");
 
         // Over the box: the box 8 over the bottom of the view.
         B.step("the list over its box");

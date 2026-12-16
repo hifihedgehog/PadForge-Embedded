@@ -754,6 +754,45 @@
     // items their count (ItemAutomationPeer.cs 297-351).
     var openCombo = null;
 
+    // While its list is open the ComboBox holds the mouse (wpf ComboBox.cs
+    // 217-220), and it closes the list rather than let the mouse go
+    // (1651-1686), so a press of any button outside the list and the box
+    // goes to the ComboBox, which closes the list and handles the press
+    // (1688-1709): nothing under the pointer has it. The release then goes
+    // to what is under the pointer. After a left or middle press it raises
+    // no click there, since a button is pressed by its own press and clicks
+    // only on a release while pressed (ButtonBase.cs 413-440 and 477-493).
+    // After a right press it can
+    // open the context menu of what is under the pointer
+    // (PopupControlService.cs 189-209), so it goes on. outsidePress takes
+    // the press, and the rest of a left or middle one up to its click,
+    // which ends with that click or with the next press or key.
+    var eating = null;
+    function outsidePress(e, close) {
+        e.stopPropagation();
+        e.preventDefault();
+        close();
+        if (eating) eating();
+        if (e.button === 2) return;
+        var last = e.button === 1 ? "auxclick" : "click";
+        var types = ["mousedown", "pointerup", "mouseup", "click", "auxclick"];
+        function eat(ev) {
+            ev.stopPropagation();
+            ev.preventDefault();
+            if (ev.type === last) done();
+        }
+        function done() {
+            types.forEach(function (t) { window.removeEventListener(t, eat, true); });
+            window.removeEventListener("pointerdown", done, true);
+            window.removeEventListener("keydown", done, true);
+            if (eating === done) eating = null;
+        }
+        types.forEach(function (t) { window.addEventListener(t, eat, true); });
+        window.addEventListener("pointerdown", done, true);
+        window.addEventListener("keydown", done, true);
+        eating = done;
+    }
+
     // ComboBoxWidthBehavior.WidthGroup (Common/ComboBoxWidthBehavior.cs
     // 35-37 and 223-246): each member of a group sized to its items keeps
     // its own measure, and every member on the page, hidden ones included,
@@ -1080,7 +1119,7 @@
             box.setAttribute("aria-expanded", "true");
             openCombo = api;
             hold();
-            document.addEventListener("mousedown", outside, true);
+            document.addEventListener("pointerdown", outside, true);
             window.addEventListener("resize", close);
             document.addEventListener("scroll", scrolled, true);
             wheel = holdWheel(list);
@@ -1289,7 +1328,7 @@
                 held();
                 held = null;
             }
-            document.removeEventListener("mousedown", outside, true);
+            document.removeEventListener("pointerdown", outside, true);
             window.removeEventListener("resize", close);
             document.removeEventListener("scroll", scrolled, true);
             document.removeEventListener("wheel", wheel, true);
@@ -1297,7 +1336,7 @@
         }
 
         function outside(e) {
-            if (popup && !popup.contains(e.target) && !box.contains(e.target)) close();
+            if (popup && !popup.contains(e.target) && !box.contains(e.target)) outsidePress(e, close);
         }
 
         function scrolled(e) {
@@ -1764,7 +1803,7 @@
             input.setAttribute("aria-expanded", "true");
             openCombo = api;
             hold();
-            document.addEventListener("mousedown", outside, true);
+            document.addEventListener("pointerdown", outside, true);
             window.addEventListener("resize", close);
             document.addEventListener("scroll", scrolled, true);
             wheel = holdWheel(list);
@@ -1785,7 +1824,7 @@
                 held();
                 held = null;
             }
-            document.removeEventListener("mousedown", outside, true);
+            document.removeEventListener("pointerdown", outside, true);
             window.removeEventListener("resize", close);
             document.removeEventListener("scroll", scrolled, true);
             document.removeEventListener("wheel", wheel, true);
@@ -1793,7 +1832,7 @@
         }
 
         function outside(e) {
-            if (popup && !popup.contains(e.target) && !box.contains(e.target)) close();
+            if (popup && !popup.contains(e.target) && !box.contains(e.target)) outsidePress(e, close);
         }
 
         function scrolled(e) {

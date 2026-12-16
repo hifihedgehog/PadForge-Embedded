@@ -565,11 +565,19 @@
         global.removeEventListener("keydown", s.next, true);
     }
 
-    // The release, click and context menu of the press that closed a menu
-    // reach nothing, as the menu's capture took them. They end with the
-    // left button's click or the right button's context menu, with the
-    // next press or key, or when the page part that opened it goes
-    // (dropMenuPress).
+    // The rest of a press that ends at a menu or a held popup. The release
+    // and click of a left press that closed one reach nothing, since the
+    // press went to the menu or popup (MenuBase.cs 151-181, Popup.cs
+    // 1102-1132) and a button clicks only on a release while its own press
+    // holds it (ButtonBase.cs 413-440 and 477-493). The right release that
+    // picks an item raises no context menu, as the item handles it
+    // (MenuItem.cs 1489-1532). After a right press outside, WPF has let the
+    // mouse go (MenuBase.cs 845-850, Popup.cs 1668-1673), so its release
+    // can raise the context menu of what is under the pointer
+    // (PopupControlService.cs 189-209). The page eats that one as well.
+    // The eating ends with the left button's
+    // click or the right button's context menu, with the next press or
+    // key, or when the page part that opened it goes (dropMenuPress).
     function swallowRest(button) {
         endSwallow();
         var last = button === 2 ? "contextmenu" : "click";
