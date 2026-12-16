@@ -2613,10 +2613,10 @@
         H.pop.classList.add("ui-flyout");
         H.pop.hidden = false;
         // Placement Bottom with no offset (3153-3155), whose child, a
-        // FlyoutSurface Border, has no margin (App.xaml 1576-1580): the
+        // FlyoutSurface Border, has no margin (App.xaml 1575-1580): the
         // popup's top left on the button's bottom left, or its bottom left
         // on the button's top left where it shows more of itself there, as
-        // the kit's placePopup puts a popup (wpf Popup.cs 1999-2210). A
+        // the kit's placePopup puts a popup (wpf Popup.cs 1999-2217). A
         // Popup places itself again when its size changes while it is open
         // (OnWindowResize and Reposition, Popup.cs 1855-1877 and 1920-1927),
         // as when the box changes the entries under it (fillFilter).
@@ -2627,7 +2627,7 @@
         // StaysOpen False (3155): while it is open the popup holds the
         // mouse, so a press outside it closes it and goes no further, the
         // wheel scrolls nothing outside it, and the window's deactivation
-        // closes it (pad-kit.js holdMouse, Popup.cs 1102-1123). A press on
+        // closes it (pad-kit.js holdMouse, Popup.cs 1102-1132). A press on
         // the button closes it too, and the button's click never comes.
         H.letGo = Kit.holdMouse(H.pop, closeFilter);
         H.filter.setAttribute("aria-pressed", "true");

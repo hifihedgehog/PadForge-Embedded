@@ -164,7 +164,7 @@
         if (document.activeElement !== tabs()[0]) throw new Error("the Emoji tab does not hold the keyboard");
         var a = choose.getBoundingClientRect(), r = pbox.getBoundingClientRect();
         // Its left edge is the button's, unless the window's right edge
-        // nudged it in (Popup.cs 1999-2210).
+        // nudged it in (Popup.cs 1999-2217).
         var leftOk = Math.abs(r.left - a.left) <= 1 || Math.abs(r.right - document.documentElement.clientWidth) <= 1;
         if (!leftOk || (Math.abs(r.top - a.bottom) > 1 && Math.abs(r.bottom - a.top) > 1)) throw new Error("the picker does not stand under or over Choose Icon");
         record(PAGE, 16979, "Choose Icon on the open cell sends MenuCellChooseIcon_Click, and the pad's IconPicker goes from null to a picker on the Emoji tab, read on a fresh connection. " +

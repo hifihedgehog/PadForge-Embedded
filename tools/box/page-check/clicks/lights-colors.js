@@ -23,7 +23,7 @@
 // - Color Cycle's switch and its reset, the palette's Reset Palette, Add
 //   Color and remove buttons, pressed again and again while Color Cycle
 //   runs (the palette step says why), and a palette color's Hex, R box and
-//   G slider (2197-2217).
+//   G slider (2196-2219).
 // - The audio rows, the bands' hex boxes, and the bands' resets, which
 //   write no color (PadPage.SettingResets.cs 117-129).
 // - Battery's colors and their resets' tooltips, "{0}: {1}".

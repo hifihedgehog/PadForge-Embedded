@@ -4,7 +4,7 @@
 // into view and on each graph (shell/shell.js tellCurrent), as several
 // pages can share one box. PadForge's NavigateToTag binds the controller's
 // page anew for any controller's tag, the one showing too (MainWindow.xaml.cs
-// 6985-6987), and BindPadPage builds the slot's picker lists anew
+// 6986-6988), and BindPadPage builds the slot's picker lists anew
 // (7012-7014), so each such send replaced the slot's lists. PadForge's own
 // window sends a tag from its sidebar and its own moves (ActivateNavItem
 // 4611-4630, SelectNavItemByTag 6366-6371, NavView_ItemInvoked 6440-6458),
@@ -80,7 +80,7 @@
         await B.waitFor(function () { return shown(button()) && entries().length > 0; }, 15000, "the filter button and the slot's filter entries");
         // PadForge builds the slot's entries anew on each refresh of its
         // inputs (RebuildPickerDeviceFilterEntries, PadViewModel.cs
-        // 1767-1785), and making a slot and opening its page set off a few
+        // 1767-1786), and making a slot and opening its page set off a few
         // in the first second: the box opens the new slot's page itself
         // (MainWindow.xaml.cs 6275-6280), and each visit to a controller's
         // page refreshes them (BindPadPage, 7012-7014). A click that reaches

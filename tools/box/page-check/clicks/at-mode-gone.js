@@ -1,14 +1,14 @@
 // Opens the left trigger's mode list in the Adaptive Triggers group
-// (pages/pad-rumble.js, PadPage.xaml 7691-7884) on a box with the test
+// (pages/pad-rumble.js, PadPage.xaml 7741-7855) on a box with the test
 // DualSense (tools/linux-probe/uhid-persona.c), and changes
 // the slot's type while it is open, which draws the Rumble section again
 // whole (pad-rumble.js mount) and takes the list's box off the page. The
 // list is the AtModePicker's, whose Popup fades (PopupAnimation Fade,
 // PadPage.xaml 612-613). WPF's ComboBox holds the mouse while its list is
 // open (ComboBox.cs 217-220), the mouse lets go of an element that leaves
-// its window (MouseDevice.cs 688-746 and 787-800, Windows/UIElement.cs
+// its window (MouseDevice.cs 688-746 and 787-801, Windows/UIElement.cs
 // 2392), and the ComboBox closes as it loses the mouse (ComboBox.cs
-// 1651-1683). The run checks that no list stands 250 ms after the box
+// 1651-1686). The run checks that no list stands 250 ms after the box
 // left, past the fade's 150 (Popup.cs 2901), and that the close was
 // raised once. It writes no records, since 7739's belong to
 // adaptive-triggers.js. The controller is deleted at the end, whatever

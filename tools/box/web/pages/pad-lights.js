@@ -449,7 +449,7 @@
     // line is the color 36 by 28 with corners 4 inside the control stroke
     // and the entry's Hex, 6 after it, padded 6 by 2 in tabular figures,
     // which writes when it loses the focus (LightbarPaletteEntry.Hex,
-    // DeviceSlotConfig.cs 2197-2217).
+    // DeviceSlotConfig.cs 2196-2219).
     var RGB = ["R", "G", "B"];
 
     function paletteEntry(src, cfg, entry, removeCommand) {
@@ -475,7 +475,7 @@
     }
 
     // A palette (10973-11056 for Color Cycle's, 11730-11815 for Input
-    // Reactive's own, DeviceSlotConfig.cs 1345-1359): shown while its
+    // Reactive's own, DeviceSlotConfig.cs 1345-1374): shown while its
     // member says so (ShowPaletteForBase and ShowPaletteForOverlay,
     // 921-938), its title semibold 6 over the colors, the colors side by
     // side, wrapping, 8 over its buttons, and Add Color and Reset Palette 8
@@ -877,7 +877,7 @@
     ];
 
     // Player Pattern's items (12013-12154), each the PlayerLedMode its Tag
-    // names (DeviceSlotConfig.cs 2122-2132), as SelectedValue binds them by
+    // names (DeviceSlotConfig.cs 2122-2142), as SelectedValue binds them by
     // SelectedValuePath Tag (11991-11992), and the five pips its template
     // draws: o lit (LedPipOn), - unlit (LedPipOff) and a an ember outline,
     // the pattern following the player's number (LedPipAuto). Battery's

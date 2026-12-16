@@ -1127,7 +1127,7 @@
         }
         // The name box's list over its box, where the view has no room
         // under it: its bottom 1 under the box's top (wpfui 4.3.0
-        // ComboBox.xaml 272, wpf Popup.cs 2297, 2343 and 2513-2514).
+        // ComboBox.xaml 272, wpf Popup.cs 2298, 2343 and 2513-2514).
         var ebox = input.boxCombo.box, back = B.toViewBottom(ebox, nameWhat);
         try {
             await B.sleep(150);
@@ -1147,7 +1147,7 @@
         // The list closes when its box stops showing: Previous Pad, written
         // while the list is open, hides the name box (MacroItem.cs
         // 3442-3443), and the mouse lets go of an element that stops showing
-        // (MouseDevice.cs 749-760 and 833-861, ComboBox.cs 1651-1683).
+        // (MouseDevice.cs 748-760 and 833-861, ComboBox.cs 1651-1686).
         await B.pressChevron(input, nameWhat);
         await B.waitFor(function () { return document.querySelector(".ui-combo-popup"); }, 2000, nameWhat + "'s list");
         M.set(M.byId(action.$id), "TouchControllerPadStepIndex", 2);

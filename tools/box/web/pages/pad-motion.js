@@ -1818,7 +1818,7 @@
     // pad places the pointer in.
 
     // Synthetic Pressure (10072-10111): its two settings are the picked
-    // device's own (DeviceSlotConfig.cs 273-294), reached through
+    // device's own (DeviceSlotConfig.cs 274-296), reached through
     // DeviceConfig, and its resets are the entry's.
     function pressureFold(src, pad) {
         var cfg = pad.DeviceConfig && typeof pad.DeviceConfig === "object" ? pad.DeviceConfig : null;

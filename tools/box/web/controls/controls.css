@@ -481,7 +481,7 @@
 /* The list's popup is a window as big as the list with 30 more at its
    sides and foot and none over it (EffectThicknessDecorator Thickness
    30,0,30,30, wpfui 4.3.0 ComboBox.xaml 273-276, set as the window's
-   child's margin, EffectThicknessDecorator.cs 163-166 and 197-201), so
+   child's margin, EffectThicknessDecorator.cs 163-166 and 197-203), so
    nothing shows over the list's top edge, its shadow included. The list
    opens as WPF-UI's does: it slides down 90 into that window over 0.167
    seconds on a circle's ease out, under the box or over it alike
@@ -489,7 +489,7 @@
    (274-275, EffectThicknessDecorator.cs 117-126). The curve here differs
    from the circle's by at most 0.0018 of the way. It opens with no fade
    and closes at once, as the style sets PopupAnimation None (172) and
-   PadForge's style keeps WPF-UI's template (App.xaml 305-317). */
+   PadForge's style keeps WPF-UI's template (App.xaml 305-318). */
 @keyframes ui-drop {
     from { transform: translateY(-90px); clip-path: inset(90px -30px -30px); box-shadow: none; }
     to { transform: none; clip-path: inset(0 -30px -30px); box-shadow: none; }
@@ -499,15 +499,15 @@
    (Track.cs 604-640, ScrollBar.cs 190-194). */
 .ui-combo-list { max-height: 200px; overflow-y: scroll; }
 /* A list in columns (data-columns), an ItemsPanel UniformGrid's
-   (UniformGrid.cs 161-219): equal cells, each as wide as the widest item
+   (UniformGrid.cs 161-225): equal cells, each as wide as the widest item
    and as tall as the tallest, filled across from the top left, in a list
    that does not scroll. It is as wide as its cells, since a Popup
    measures its content with no limit (PopupRoot.cs 137-200). */
 .ui-combo-list.ui-combo-grid { display: grid; grid-auto-rows: 1fr; width: max-content; max-height: none; overflow: visible; }
 /* PopupAnimation Fade (data-popup-animation): the popup's opacity runs
    from 0 to 1 over 150 as it opens and back to 0 as it closes, straight,
-   and it takes no pointer while it closes (wpf Popup.cs 1668-1712 and
-   2901, PopupRoot.cs 290-294). */
+   and it takes no pointer while it closes (wpf Popup.cs 1668-1695,
+   1698-1720 and 2901, PopupRoot.cs 290-294). */
 .ui-combo-popup.ui-combo-fade { animation: ui-combo-fade-in 0.15s linear; }
 .ui-combo-popup.ui-combo-fade.closing { animation: ui-combo-fade-out 0.15s linear forwards; pointer-events: none; }
 @keyframes ui-combo-fade-in { from { opacity: 0; } to { opacity: 1; } }

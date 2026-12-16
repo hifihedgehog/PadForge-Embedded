@@ -248,7 +248,7 @@
     // nothing. The pointer over an enabled item makes it current, and
     // leaving it lets it go. Escape closes the menu (MenuBase.cs 438-455).
     // A press of the left or right button outside it closes it and goes no
-    // further, since the menu holds the mouse (MenuBase.cs 151-181), and so
+    // further, since the menu holds the mouse (MenuBase.cs 151-180), and so
     // the wheel scrolls nothing under it while it is open. Closed, the
     // focus goes back to where it was.
 
@@ -267,7 +267,7 @@
 
     // The rest of a press that ends at a menu. The release and click of a
     // left press that closed it reach nothing, since the press went to the
-    // menu (MenuBase.cs 151-181) and a button clicks only on a release
+    // menu (MenuBase.cs 151-180) and a button clicks only on a release
     // while its own press holds it (ButtonBase.cs 413-440 and 477-493). The
     // right release that picks an item raises no context menu, as the item
     // handles it (MenuItem.cs 1489-1532). After a right press outside, WPF

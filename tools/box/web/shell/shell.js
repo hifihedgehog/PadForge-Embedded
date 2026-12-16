@@ -1193,7 +1193,7 @@
     // its Dashboard gives the shown controller's summary (6979-6984). Each
     // tag sent is kept for 5 s, or until the box's SelectedNavTag comes back
     // with it. NavigateToTag binds the controller's page anew for any
-    // controller's tag, the one showing too (6985-6987), and BindPadPage
+    // controller's tag, the one showing too (6986-6988), and BindPadPage
     // builds the slot's picker lists anew (7012-7014). PadForge's window
     // sends a tag on each move it makes for a person and on each click in
     // its sidebar, to the page that shows too (ActivateNavItem 4611-4631,

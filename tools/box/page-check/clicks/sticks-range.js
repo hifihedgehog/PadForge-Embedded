@@ -25,7 +25,7 @@
 //   template draws it after (Generic.xaml 89-96), and the lower thumb's
 //   End, reached by the keyboard, stops at 1.
 // - A press focuses a thumb with no ring and writes nothing (wpf Thumb.cs
-//   214-220, KeyboardNavigation.cs 832-844), and a drag moves the lower
+//   214-246, KeyboardNavigation.cs 832-899), and a drag moves the lower
 //   thumb by the pointer's distance over the track's usable width
 //   (RangeSlider.cs 204-227).
 // The slot is deleted at the end, whatever happened before. Run it on
@@ -236,7 +236,7 @@
         if (Math.abs(at - got / 100 * nowUsable) > 1) throw new Error("the lower thumb stands at " + at + " of " + nowUsable + " for " + got);
         out.notes.push("the pressed thumb matches :focus, and its ring's content is " + ring + ". A drag of " + (x1 - x0)
             + " over " + usable + " wrote " + got + " for " + want + ", the thumb at " + at + " of " + nowUsable + " after");
-        rec("a press focuses a thumb (it matches :focus) with no ring and writes nothing (Thumb.cs 214-220), and a drag moves the lower thumb "
+        rec("a press focuses a thumb (it matches :focus) with no ring and writes nothing (Thumb.cs 214-246), and a drag moves the lower thumb "
             + "by the pointer's distance over the track's usable width, the row's width less a thumb's (RangeSlider.cs 204-227)");
 
         B.click(row().reset, "the Range row's reset");

@@ -1,5 +1,5 @@
 // Clicks the Rumble & Haptics section's Adaptive Triggers group
-// (pages/pad-rumble.js, PadPage.xaml 7686-8120) on a box with a DualSense:
+// (pages/pad-rumble.js, PadPage.xaml 7687-8120) on a box with a DualSense:
 // the test one that tools/linux-probe/uhid-persona.c makes,
 // run with "pulse 5 128", which pulls its left trigger half way for half a
 // second in each second (the trigger's byte follows the report's ID,
@@ -7,14 +7,15 @@
 // device, as lights-indicators.js does, opens its Rumble & Haptics section
 // and reads each write back on a fresh connection. What it checks:
 // - The group shows the card's title and both triggers' rows at Off, with
-//   their settings and the graphs beside their pickers hidden (7691-7884).
+//   their settings and the graphs beside their pickers hidden (7884-7886,
+//   8076-8078 and 630-636).
 // - A picker's box is 34 tall and 140 to 220 wide, shows the pick's words
 //   and the picker's tooltip, and draws the template's chevron (562-627).
 // - Its open list: seven cards 146 wide in three columns of equal cells,
 //   each its mode's name over its graph, the pick marked, on a popup 4
 //   under the box that fades in and fades out (534-561, 571, 612-617).
 //   Where the view has no room under the box, the popup opens over it,
-//   its bottom 4 under the box's top (wpf Popup.cs 2297, 2343 and
+//   its bottom 4 under the box's top (wpf Popup.cs 2298, 2343 and
 //   2513-2514).
 // - The open list's keys move through the grid as WPF's do there, and
 //   Escape picks nothing. A list opened again while it fades raises no
@@ -29,19 +30,19 @@
 //   press focuses a thumb with no ring and writes nothing, and Strength's
 //   slider writes 30 percent as 76.
 // - GameCube fills 0x90, 0xA0 and 0xFF and leaves the mode
-//   (DeviceSlotConfig.cs 1762-1777), and the cards' graphs draw the
+//   (DeviceSlotConfig.cs 1710-1726), and the cards' graphs draw the
 //   trigger's settings, the picked card's with the trigger's pull.
 // - The graph beside the picker marks the trigger's pull
 //   (DeviceLeftTrigger, PadViewModel.cs 9209).
 // - Each row's reset, the trigger's reset and the card's Reset All
-//   (DeviceSlotConfig.cs 1692-1754).
+//   (DeviceSlotConfig.cs 1640-1702).
 // - The right trigger takes Vibration by the keys and Enter, and its own
 //   Frequency and GameCube.
 // What reaches the device is read from the test DualSense's own log after
 // the run: output report 0x02 carries the right trigger's block at bytes
 // 11-21 and the left's at 22-32 (SDL_hidapi_ps5.c 175-176 and 1127-1133
 // in the SDL fork at a322fcfced), each block encoded by
-// Ds5EffectSynthesizer.cs 1239-1300. The notes give the order of the writes
+// Ds5EffectSynthesizer.cs 1239-1295. The notes give the order of the writes
 // for that reading. The controller is deleted at the end, whatever happened
 // before. Run it with the settings copied first and put back
 // after, and the test DualSense running. The notes name no device.
@@ -195,7 +196,7 @@
             if (shown(t.beside)) throw new Error("the graph beside a picker shows at Off");
         });
         rec(7739, "the group (7691) shows for the test DualSense with the card's title and its DualSense tooltip, and both triggers' rows at Off, "
-            + "PadForge's defaults (DeviceSlotConfig.cs 145-202) read on a fresh connection");
+            + "PadForge's defaults (DeviceSlotConfig.cs 116-206) read on a fresh connection");
         rec(7891, "a trigger's Range, Strength and Frequency rows (7880-7924) and the graph beside its picker (AtModeGraph 630-636) "
             + "are hidden while it is Off");
 
@@ -307,16 +308,16 @@
         await B.press(box, "Escape", "the left picker");
         await B.waitFor(function () { return anyPopup() === 0 && closes === 2; }, 1500, "the close of the list left to fade");
         rec(7739, "a list opened again while its popup (612-617) fades raises no close, and one left to fade raises one once it is gone "
-            + "(Popup.cs 344-357 and 1633-1643, ComboBox.cs 306-309)");
+            + "(Popup.cs 344-357 and 1633-1648, ComboBox.cs 306-309)");
 
         // -- Over the box --
         // Where the view has no room under the box, the list opens over it.
         // WPF moves the target's corners by the offsets before it pairs
-        // them (wpf Popup.cs 2297 and 2343), and Bottom's second pair puts
+        // them (wpf Popup.cs 2298 and 2343), and Bottom's second pair puts
         // the target's top left on the child's bottom left (2513-2514), so
         // the list's bottom stands 4 under the box's top. The popup's child
         // is the template's Border, with no margin (612-616, FlyoutSurface
-        // in App.xaml 1576-1580).
+        // in App.xaml 1575-1580).
         B.step("the list over its box");
         var back = B.toViewBottom(box, "the left picker");
         try {
@@ -338,7 +339,7 @@
             back();
         }
         rec(7739, "where the view has no room under the box, the list opens over it with its bottom 4 under the box's top: the offset moves the "
-            + "target's corners before Bottom's second pair puts the target's top left on the popup's bottom left (wpf Popup.cs 2297, 2343 "
+            + "target's corners before Bottom's second pair puts the target's top left on the popup's bottom left (wpf Popup.cs 2298, 2343 "
             + "and 2513-2514)");
 
         // -- Weapon from its card --
@@ -426,7 +427,7 @@
         writes.push("LeftEndPosition=252");
         await B.waitFor(function () { return thumbs[1].getAttribute("aria-valuenow") === "99" && re[1].value === "99"; }, 3000, "the upper end at 99");
         // A press takes the focus to the thumb, with no ring (wpf Thumb.cs
-        // 214-220, KeyboardNavigation.cs 832-844), and one that moves
+        // 214-246, KeyboardNavigation.cs 832-899), and one that moves
         // nothing writes nothing. The page is the focused window here
         // (focusPage), so the thumb matches :focus, and the ring, the
         // thumb's ::after under :focus-visible (pad-kit.css), is read as
@@ -443,7 +444,7 @@
         rec(7891, "Range's start typed in its box (7898) as 25 lands as 64 and -infinity as 0");
         rec(7891, "Range's end typed in its box (7901) as 50 lands as 128 and \" INFINITY \" as 255, shown again as 100");
         rec(7891, "Range's slider (7893) is 280 wide, its thumbs are named Range and \"Range, to\", the upper one's Left key writes 99 percent "
-            + "as 252, and a press focuses a thumb (it matches :focus) with no ring and writes nothing (Thumb.cs 214-220)");
+            + "as 252, and a press focuses a thumb (it matches :focus) with no ring and writes nothing (Thumb.cs 214-246)");
 
         // -- Frequency --
         B.step("Frequency");

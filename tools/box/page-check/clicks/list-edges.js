@@ -1,19 +1,19 @@
 // Opens the left trigger's Sensitivity preset list in Sticks & Triggers
-// (pages/pad-sticks.js presetCombo, PadPage.xaml 6320-6331) on a box. The
+// (pages/pad-sticks.js presetCombo, PadPage.xaml 6320-6330) on a box. The
 // picker is a stock ComboBox in WPF-UI's style (wpfui 4.3.0 ComboBox.xaml
-// 263-300), drawn by the page's shared ComboBox (controls/controls.js,
+// 263-314), drawn by the page's shared ComboBox (controls/controls.js,
 // kinds.ComboBox), so what the run checks holds for every list of that
 // kind:
 // - Under its box, the list's top stands 1 under the box's bottom and its
 //   left on the box's left. The Popup is Placement Bottom with
 //   VerticalOffset 1 (ComboBox.xaml 263-272). Its child, the
 //   EffectThicknessDecorator, takes a margin of 30,0,30,30
-//   (EffectThicknessDecorator.cs 163-165 and 197-201), and WPF lines up
+//   (EffectThicknessDecorator.cs 163-166 and 197-203), and WPF lines up
 //   the child's own box, inside that margin, on the target's corner (wpf
 //   Popup.cs 2372-2412), so the margin moves the list nowhere.
 // - Over its box, where the view has no room under it, the list's bottom
 //   stands 1 under the box's top. WPF moves the target's corners by the
-//   offsets before it pairs them (Popup.cs 2297 and 2343), and Bottom's
+//   offsets before it pairs them (Popup.cs 2298 and 2343), and Bottom's
 //   second pair puts the target's top left on the child's bottom left
 //   (2513-2514).
 // - Under its box and over it alike, the list slides down 90 over 0.167 s
@@ -33,11 +33,11 @@
 //   unscrolled, as the slot's type changes and the section draws again
 //   whole (pad-sticks.js mount). WPF's ComboBox holds the mouse
 //   while its list is open (ComboBox.cs 217-220), the mouse lets go of an
-//   element that leaves its window (MouseDevice.cs 688-746 and 787-800),
-//   and the ComboBox closes as it loses the mouse (1651-1683). Its close
+//   element that leaves its window (MouseDevice.cs 688-746 and 787-801),
+//   and the ComboBox closes as it loses the mouse (1651-1686). Its close
 //   is raised once, and the new section's picker opens a list of its own.
 //   It closes too when its select turns disabled and when its box stops
-//   showing (MouseDevice.cs 749-760 and 833-861).
+//   showing (MouseDevice.cs 748-760 and 833-861).
 // - Each row's pick writes the preset's curve and the preset's name
 //   follows it, and the row's reset puts back Linear, each read on a
 //   fresh connection (PadPage.xaml.cs 6392-6403 and 6416-6425).
@@ -54,9 +54,9 @@
     var out = B.result("Views/PadPage.xaml");
     // PadForge's word (Strings.resx 2693): Macro_Sensitivity.
     var SENSITIVITY = "Sensitivity";
-    // PadForge's presets (CurveLut.cs 136-142): Linear, which each reset
-    // writes (TriggerConfigItem.cs 152, StickConfigItem.cs 710), Smooth
-    // and Aggressive.
+    // Three of PadForge's six presets (CurveLut.cs 136-144): Linear, which
+    // each reset writes (TriggerConfigItem.cs 152, StickConfigItem.cs 710),
+    // Smooth and Aggressive.
     var LINEAR = "0,0;1,1", SMOOTH = "0,0;0.5,0.2;1,1", AGGRESSIVE = "0,0;0.5,0.8;1,1";
     var made = false, focused = false, undo = null, startHash = location.hash;
 
@@ -208,7 +208,7 @@
 
     // Picks the preset at index from sel's list, then presses the row's
     // reset. The pick writes the preset's curve and the name follows it,
-    // and the reset writes Linear (CurveLut.cs 136-142).
+    // and the reset writes Linear (CurveLut.cs 138).
     async function pickAndReset(sel, member, nameProp, curveProps, index, curve, what) {
         var item = firstOf(member);
         if (!item) throw new Error("no " + what + " on the graph");
@@ -354,15 +354,15 @@
         await closeBy(sel, "the Sensitivity picker");
         undo();
         undo = null;
-        rec(6320, "the Sensitivity picker's list (6323-6328, a stock ComboBox, wpfui 4.3.0 ComboBox.xaml 263-300) opens with its top 1 under "
+        rec(6320, "the Sensitivity picker's list (6323-6328, a stock ComboBox, wpfui 4.3.0 ComboBox.xaml 263-314) opens with its top 1 under "
             + "the box and its left on the box's, at least the box's width, and where the view has no room under the box, over it with its "
             + "bottom 1 under the box's top: Placement Bottom with VerticalOffset 1, the offset moving the target's corners before they pair "
-            + "(wpf Popup.cs 2297, 2343 and 2513-2514), the child's own box lined up inside its 30,0,30,30 margin (2372-2412, "
-            + "EffectThicknessDecorator.cs 197-201)");
+            + "(wpf Popup.cs 2298, 2343 and 2513-2514), the child's own box lined up inside its 30,0,30,30 margin (2372-2412, "
+            + "EffectThicknessDecorator.cs 197-203)");
         rec(6320, "the Sensitivity picker's list slides down 90 over 0.167 s on a circle's ease out, under its box and over it alike, "
             + "showing nothing over the top edge it comes to rest at, with no fade and no shadow until the slide is over, read at 0, 30, "
             + "60, 100 and 140 ms of the slide paused just after the click (wpfui 4.3.0 ComboBox.xaml 337-346, its window the list with "
-            + "30,0,30,30 more, 273-276, EffectThicknessDecorator.cs 117-126 and 197-201, PopupAnimation None at 172), and its chevron "
+            + "30,0,30,30 more, 273-276, EffectThicknessDecorator.cs 117-126 and 197-203, PopupAnimation None at 172), and its chevron "
             + "turns over 0.167 s at an even rate (331-336)");
 
         // A pick and the row's reset (TriggerPreset_SelectionChanged,
@@ -401,14 +401,14 @@
         B.step("a stick preset and its reset");
         await pickAndReset(stick2, "StickConfigs", "PresetNameBoth", ["SensitivityCurveX", "SensitivityCurveY"], 2, AGGRESSIVE, "the stick's Sensitivity picker");
         rec(5126, "picking Aggressive from the list writes both of the stick's curves " + AGGRESSIVE + " and PresetNameBoth follows "
-            + "(StickPresetBoth_SelectionChanged, PadPage.xaml.cs 6392-6403, StickConfigItem.cs 114-128), and the row's reset (5134) puts back "
+            + "(StickPresetBoth_SelectionChanged, PadPage.xaml.cs 6392-6403, StickConfigItem.cs 114-129), and the row's reset (5134) puts back "
             + "Linear, " + LINEAR + ", on both (StickConfigItem.cs 710), each read on a fresh connection with the box showing the name");
         rec(5126, "a list open while a redraw takes its picker off the page closes, raising its close once, and the new picker opens a list of "
             + "its own: the ComboBox holds the mouse while its list is open (wpf ComboBox.cs 217-220), the mouse lets go of an element that "
-            + "leaves its window (MouseDevice.cs 688-746 and 787-800), and the ComboBox closes as it loses the mouse (1651-1683)");
+            + "leaves its window (MouseDevice.cs 688-746 and 787-801), and the ComboBox closes as it loses the mouse (1651-1686)");
 
         // The mouse also lets go of an element that turns disabled or stops
-        // showing (MouseDevice.cs 749-760 and 833-861), so the list closes
+        // showing (MouseDevice.cs 748-760 and 833-861), so the list closes
         // then too, raising its close once each time.
         B.step("a list whose select turns disabled, then whose box stops showing");
         var shut = 0;
@@ -438,8 +438,8 @@
         }
         out.notes.push("the stick's list closed, raising its close once, as its select turned disabled and as its card stopped showing");
         rec(5126, "a list open while its select turns disabled closes, and one open while its box stops showing closes, each raising its close "
-            + "once: the mouse lets go of an element that is no longer enabled or no longer showing (wpf MouseDevice.cs 749-760 and 833-861), "
-            + "and the ComboBox closes as it loses the mouse (ComboBox.cs 1651-1683)");
+            + "once: the mouse lets go of an element that is no longer enabled or no longer showing (wpf MouseDevice.cs 748-760 and 833-861), "
+            + "and the ComboBox closes as it loses the mouse (ComboBox.cs 1651-1686)");
         out.ok = true;
     } catch (e) {
         out.error = String(e && e.message || e);

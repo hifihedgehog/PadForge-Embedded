@@ -1357,10 +1357,10 @@
         return group;
     }
 
-    // The Adaptive Triggers group (PadPage.xaml 7686-8120)
+    // The Adaptive Triggers group (PadPage.xaml 7687-8120)
 
     // What the group binds on the slot's DeviceConfig, a DeviceSlotConfig
-    // (ViewModels/DeviceSlotConfig.cs 115-206), for each trigger.
+    // (ViewModels/DeviceSlotConfig.cs 116-206), for each trigger.
     var ADAPTIVE = ["LeftTriggerMode", "LeftStartPosition", "LeftEndPosition", "LeftStrength", "LeftFrequency",
         "RightTriggerMode", "RightStartPosition", "RightEndPosition", "RightStrength", "RightFrequency"];
 
@@ -1383,7 +1383,7 @@
     // number too large to hold is infinity, and so are "Infinity",
     // "+Infinity" and "-Infinity" in either case of their letters, between
     // any white space String.Trim takes off (dotnet runtime 591ede8,
-    // Number.Parsing.cs 948-1022). Undefined for NaN, which ConvertBack
+    // Number.Parsing.cs 948-1028). Undefined for NaN, which ConvertBack
     // refuses, and for text that is no number.
     var FLOAT_SHAPE = /^[\t\n\v\f\r ]*[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?[\t\n\v\f\r ]*$/;
     function trimWide(text) {
@@ -1638,7 +1638,7 @@
     // graph 125 by 36 and 10 after the picker while the trigger has an
     // effect (AtModeGraph, 630-636), its reset, and GameCube docked at the
     // end. GameCube fills Range and Strength with a GameCube trigger's
-    // click whatever the mode (DeviceSlotConfig.cs 1762-1777).
+    // click whatever the mode (DeviceSlotConfig.cs 1710-1726).
     function triggerRow(src, pad, cfg, side) {
         var prop = side + "TriggerMode";
         var beside = triggerGraph(src, function () {
@@ -1736,7 +1736,7 @@
     }
 
     // The card (7705-8118): the trigger mark, the title, whose tooltip says
-    // what the card drives (PadPage.xaml.cs 1276-1279), the device chip and
+    // what the card drives (PadPage.xaml.cs 1276-1282), the device chip and
     // Reset All for both triggers, then each trigger's row and settings.
     function adaptiveCard(src, pad, cfg) {
         var card = cardBorder();

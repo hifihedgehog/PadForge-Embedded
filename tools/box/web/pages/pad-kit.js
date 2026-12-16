@@ -273,14 +273,14 @@
     // then System.Convert's parse, which takes no text Any refuses. So
     // "1,600", "$800", "(5)", "5-" and "1.6e3" are numbers, and "1600.5"
     // is no int. The scan is .NET's (dotnet runtime 591ede8,
-    // Number.Parsing.Common.cs, TryParseNumber 13-277 and
+    // Number.Parsing.Common.cs, TryParseNumber 13-278 and
     // TryStringToNumber 280-299) with en-US's signs, "$", "." and ",", and
     // an int is made from it as TryNumberBufferToBinaryInteger makes one
-    // (Number.Parsing.cs 116-170): ten digits at most before the point,
+    // (Number.Parsing.cs 116-174): ten digits at most before the point,
     // only zeros after it, within the int's range, and for an unsigned
     // type no minus but that of a zero written with no point. A double is
     // the value scanned, rounded once, as .NET rounds it. .NET also takes
-    // en-US's infinity and NaN words for a double (TryParseFloat 948-1022),
+    // en-US's infinity and NaN words for a double (TryParseFloat 948-1028),
     // and a double too large to hold is infinity. A page's message carries
     // neither, so those give no number here. Undefined for text that is no
     // number, which the binding keeps out of the source and marks invalid.
@@ -548,7 +548,7 @@
     // over an enabled item makes it current, and leaving it lets it go.
     // Escape closes the menu (MenuBase.cs 438-455). A press of the left or
     // right button outside it closes it and goes no further, since the
-    // menu holds the mouse (MenuBase.cs 151-181), and so the wheel scrolls
+    // menu holds the mouse (MenuBase.cs 151-180), and so the wheel scrolls
     // nothing under it while it is open. Closed, the focus goes back to
     // where it was.
 
@@ -567,12 +567,12 @@
 
     // The rest of a press that ends at a menu or a held popup. The release
     // and click of a left press that closed one reach nothing, since the
-    // press went to the menu or popup (MenuBase.cs 151-181, Popup.cs
+    // press went to the menu or popup (MenuBase.cs 151-180, Popup.cs
     // 1102-1132) and a button clicks only on a release while its own press
     // holds it (ButtonBase.cs 413-440 and 477-493). The right release that
     // picks an item raises no context menu, as the item handles it
     // (MenuItem.cs 1489-1532). After a right press outside, WPF has let the
-    // mouse go (MenuBase.cs 862-865, Popup.cs 1668-1673), so its release
+    // mouse go (MenuBase.cs 862-865, Popup.cs 1668-1695), so its release
     // can raise the context menu of what is under the pointer
     // (PopupControlService.cs 190-210). The page eats that one as well.
     // The eating ends with the left button's
@@ -596,7 +596,7 @@
     }
 
     // Places a popup as WPF's Popup does (UpdatePosition, Popup.cs
-    // 1999-2210). Each of the placement's corner pairs puts a corner of the
+    // 1999-2217). Each of the placement's corner pairs puts a corner of the
     // popup's content on a corner of the target (GetPointCombination,
     // 2495-2589, with Windows' menus dropping right,
     // SystemParameters.MenuDropAlignment false). The first pair that keeps
@@ -638,7 +638,7 @@
     }
 
     // While a menu, or a popup that does not stay open, is up, it holds
-    // the mouse (MenuBase.cs 151-181, Popup.cs 1102-1132): a press of the
+    // the mouse (MenuBase.cs 151-180, Popup.cs 1102-1132): a press of the
     // left or right button outside holder closes it with close() and goes
     // no further, and the wheel scrolls nothing outside holder. It also
     // closes as the page's window loses the focus, as both close when the
@@ -1072,14 +1072,14 @@
         return input;
     }
 
-    // RangeSlider (Controls/RangeSlider.cs, Themes/Generic.xaml 5-105)
+    // RangeSlider (Controls/RangeSlider.cs, Themes/Generic.xaml 5-108)
     // Two thumbs on one track, each a Tab stop the keys move. opts: { min,
     // max, label, toWord, onLower(v), onUpper(v), done(), reflect(v) }:
     // toWord the words after the label in the upper thumb's name
     // (Common_To), and reflect, for ends bound through a converter, the
     // value the binding shows again as soon as it writes one, its
     // converter's Convert of its ConvertBack: WPF shows the member again
-    // after every write (wpf BindingExpressionBase.cs 1298-1328), so a
+    // after every write (wpf BindingExpressionBase.cs 1298-1330), so a
     // dragged end lands there at once.
 
     var SmallStep = 1, LargeStep = 10;
@@ -1161,10 +1161,10 @@
                 if (opts.done) opts.done();
             });
             // A press takes the keyboard focus to the thumb, as a Thumb's
-            // does (wpf Thumb.cs 214-220), these being Tab stops
+            // does (wpf Thumb.cs 214-246), these being Tab stops
             // (Generic.xaml 29-30). The browser's own press focuses it, and
             // shows no ring, as WPF draws a focus visual only after the
-            // keyboard (KeyboardNavigation.cs 832-844). A Thumb's DragDelta
+            // keyboard (KeyboardNavigation.cs 832-899). A Thumb's DragDelta
             // is the pointer's distance from where it took the thumb, so the
             // thumb follows the pointer (204-220).
             t.addEventListener("pointerdown", function (e) {
@@ -1646,7 +1646,7 @@
     // UpdateSourceTrigger=LostFocus: it writes when it loses focus, and
     // only text the person changed. The setter puts the text in its own
     // form or keeps the old value (PadViewModel.cs 5304-5331,
-    // DeviceSlotConfig.cs 2196-2215), and the box's value shows again once
+    // DeviceSlotConfig.cs 2196-2219), and the box's value shows again once
     // the box has answered. o: { cls, label, tip }.
     function textEdit(src, obj, prop, o) {
         var input = keyboardRing(src, h("input", "text-box" + (o.cls ? " " + o.cls : "")));

@@ -682,7 +682,7 @@
     // WidthGroup (widthGroup). data-max-drop-height is
     // the markup's MaxDropDownHeight (open). When its list opens, the
     // select says "dropdownopened", as the ComboBox raises DropDownOpened
-    // (wpf ComboBox.cs 204-264), and "dropdownclosed" once its popup is
+    // (wpf ComboBox.cs 264), and "dropdownclosed" once its popup is
     // gone (close), and a list that is open when the page refreshes the
     // select after changing its options is made again from them
     // (refresh).
@@ -711,13 +711,13 @@
     // way by KeyboardNavigation's rule, and nowhere past the list's edge,
     // as the items stand in a Contained scope (NavigateByLine,
     // ItemsControl.cs 1919-2139, with KeyboardNavigation.cs 1283-1297,
-    // 2529-2700 and 2817-2954). Page Up and Page Down go to the item at the
+    // 2529-2700 and 2817-2955). Page Up and Page Down go to the item at the
     // list's top or foot nearest the highlighted one's column, as with no
     // ScrollViewer the page is the whole list (NavigateByPageInternal
     // 2227-2323 and GetFirstItemOnCurrentPage 2747-2849 in ItemsControl.cs,
     // with FindElementAtViewportEdge and ComputeRangeScore,
-    // KeyboardNavigation.cs 2974-3123). Home and End go to the first and
-    // the last enabled item.
+    // KeyboardNavigation.cs 2974-3088 and 3094-3130). Home and End go to
+    // the first and the last enabled item.
     //
     // A select with data-pick-template has PadForge's PickTemplateSelector
     // for its ItemTemplateSelector (Controls/PickTemplateSelector.cs, with
@@ -1033,12 +1033,12 @@
             // Placement Bottom puts the list's top left on the box's bottom
             // left, or else its bottom left on the box's top left (wpf
             // Popup.cs 2513-2514), with the box's corners moved down by the
-            // offset first (2297 and 2343): under the box the list's top
+            // offset first (2298 and 2343): under the box the list's top
             // stands gap under the box's bottom, and over it the list's
             // bottom stands gap under the box's top. WPF lines up the
             // child's own box inside any margin it has (2372-2412), so the
             // 30,0,30,30 WPF-UI gives its list (EffectThicknessDecorator.cs
-            // 163-165 and 197-201) moves the list nowhere.
+            // 163-166 and 197-203) moves the list nowhere.
             var below = window.innerHeight - r.bottom - gap;
             var tall = popup.offsetHeight;
             var above = tall > below && r.top > below;
@@ -1051,8 +1051,8 @@
         // While its list is open the ComboBox holds the mouse (wpf
         // ComboBox.cs 217-220). The mouse lets go of an element that turns
         // disabled, stops showing or leaves its window (MouseDevice.cs
-        // 688-760, 787-800 and 833-861), and the ComboBox then closes its
-        // list (1651-1683). The page hears of the box leaving the page or
+        // 688-760, 787-801 and 833-861), and the ComboBox then closes its
+        // list (1651-1686). The page hears of the box leaving the page or
         // no longer showing from a ResizeObserver, which sizes it 0 then,
         // and of the select turning disabled from its attribute.
         var held = null;
@@ -1089,7 +1089,7 @@
                 list.style.gridTemplateColumns = "repeat(" + columns + ", 1fr)";
             } else {
                 // MaxDropDownHeight caps the list's scroll view (wpfui
-                // 4.3.0 ComboBox.xaml 299-301): 200 for every picker
+                // 4.3.0 ComboBox.xaml 300-301): 200 for every picker
                 // (App.xaml 307), or the markup's own where
                 // data-max-drop-height gives one.
                 var tallest = parseFloat(select.getAttribute("data-max-drop-height"));
@@ -1264,7 +1264,7 @@
             return best;
         }
 
-        // ComputeRangeScore (KeyboardNavigation.cs 3094-3129): how much two
+        // ComputeRangeScore (KeyboardNavigation.cs 3094-3130): how much two
         // spans share, less than nothing by the gap where they part.
         function gridShare(a0, a1, b0, b1) {
             if (a0 > b0 + CLOSE) {
@@ -1276,7 +1276,7 @@
 
         // GetFirstItemOnCurrentPage with no ScrollViewer (ItemsControl.cs
         // 2747-2849): FindElementAtViewportEdge (KeyboardNavigation.cs
-        // 2974-3087) takes the item with the highest top for Page Up, or
+        // 2974-3088) takes the item with the highest top for Page Up, or
         // the lowest foot for Page Down, and of those the one that shares
         // the most of the highlighted item's span across.
         function gridEdge(from, down) {
@@ -1299,10 +1299,10 @@
         function close() {
             if (!popup) return;
             // A popup that fades goes on showing for the fade's 150, and
-            // takes no pointer (wpf Popup.cs 1668-1712 and 2901). The select
-            // says "dropdownclosed" once the popup is gone, as the ComboBox
-            // raises DropDownClosed when its Popup closes (ComboBox.cs
-            // 306-309, Popup.cs 1633-1643). A list opened again while its
+            // takes no pointer (wpf Popup.cs 1668-1695, 1698-1720 and 2901).
+            // The select says "dropdownclosed" once the popup is gone, as the
+            // ComboBox raises DropDownClosed when its Popup closes (ComboBox.cs
+            // 306-309, Popup.cs 1633-1648). A list opened again while its
             // popup fades cuts the fade short and is no close, as the Popup
             // then drops the destroy it had waiting (Popup.cs 344-357).
             if (fades) {
@@ -1473,7 +1473,7 @@
                 if (k !== "Tab") e.preventDefault();
                 close();
             } else if (columns > 0 && /^(ArrowDown|ArrowUp|ArrowLeft|ArrowRight|PageDown|PageUp|Home|End)$/.test(k)) {
-                // The grid's keys (ComboBox.cs 1326-1481). Left, Right, Home
+                // The grid's keys (ComboBox.cs 1325-1481). Left, Right, Home
                 // and End are not the list's while Alt is held. With nothing
                 // highlighted a line key goes to the first item
                 // (NavigateByLineInternal, ItemsControl.cs 1928-1935) and a

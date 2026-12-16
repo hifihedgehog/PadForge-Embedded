@@ -6,7 +6,7 @@
 // - The popup opens under the filter button, its top on the button's
 //   bottom and its left on the button's left. It is a Popup with
 //   Placement Bottom and no offset (3153-3155), and its child, a
-//   FlyoutSurface Border, has no margin (App.xaml 1576-1580), so WPF puts
+//   FlyoutSurface Border, has no margin (App.xaml 1575-1580), so WPF puts
 //   the child's top left on the button's bottom left (wpf Popup.cs
 //   2513-2514 and 2372-2412). Where that would take it past the view's
 //   right edge, its right is on that edge (Popup.cs 2152-2154).
@@ -125,7 +125,7 @@
         await B.waitFor(function () { return shown(button()) && entries().length > 0; }, 15000, "the filter button and the slot's filter entries");
         // PadForge builds the slot's entries anew on each refresh of its
         // inputs (RebuildPickerDeviceFilterEntries, PadViewModel.cs
-        // 1767-1785), and making a slot and opening its page set off a few
+        // 1767-1786), and making a slot and opening its page set off a few
         // in the first second: the box opens the new slot's page itself
         // (MainWindow.xaml.cs 6275-6280), and each visit to a controller's
         // page refreshes them (BindPadPage, 7012-7014). A click that reaches
@@ -186,7 +186,7 @@
         out.notes.push("Escape on the button left the popup open");
 
         // StaysOpen False (3155): the popup holds the mouse, so a press
-        // outside closes it and goes no further (Popup.cs 1102-1123).
+        // outside closes it and goes no further (Popup.cs 1102-1132).
         B.step("a press outside");
         var field = document.querySelector("#pad-section-host .pm-search input");
         if (!shown(field)) throw new Error("no search box beside the filter button");
@@ -243,14 +243,14 @@
         sized = false;
         rec(3164, "the device filter's popup (3153-3171) opens with its top on the filter button's bottom, and where the view has no room "
             + "under the button, over it with its bottom on the button's top: Placement Bottom with no offset and a FlyoutSurface child with "
-            + "no margin (App.xaml 1576-1580, wpf Popup.cs 2513-2514). Its left is on the button's, or where that would take it past the "
+            + "no margin (App.xaml 1575-1580, wpf Popup.cs 2513-2514). Its left is on the button's, or where that would take it past the "
             + "view's right edge, its right is on that edge, as WPF moves a popup back onto the screen (Popup.cs 2152-2154) "
             + "(this run: " + side(s) + "). It casts no shadow and opens with no animation, as its Popup sets no PopupAnimation "
             + "(None unless set, Popup.cs 760) and draws no shadow (Popup.cs 821-849). The device's box writes its entry's IsShown, unchecked and checked again "
             + "(PadViewModel.cs 1824-1828 and 1808-1814), each read on a fresh connection. Escape inside it closes it and gives the "
             + "button the focus (DeviceFilterPopup_KeyDown, PadPage.xaml.cs 2392-2400), and Escape on the button leaves it open, as neither "
             + "the Popup nor its ToggleButton handles Escape. A press outside closes it and goes no further, and a press on the button "
-            + "closes it without opening it again, as StaysOpen False (3155) holds the mouse (Popup.cs 1102-1123). Grown by 40 and back "
+            + "closes it without opening it again, as StaysOpen False (3155) holds the mouse (Popup.cs 1102-1132). Grown by 40 and back "
             + "while open over the button, it kept its bottom on the button's top (Popup.cs 1855-1877 and 1920-1927)");
         out.ok = true;
     } catch (e) {
