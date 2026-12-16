@@ -772,22 +772,29 @@
         e.preventDefault();
         close();
         if (eating) eating();
-        eating = e.button === 2 ? null : restOfPress(e.button === 0 ? "click" : "auxclick");
+        eating = e.button === 2 ? null : restOfPress(e.button === 0 ? "click" : "auxclick", false, e);
     }
 
     // The rest of a press that a list, a menu or a popup took while it held
     // the mouse: the release, and the click, middle click or context menu
-    // that comes of it (last). None of it reaches the page. A click that no
-    // press raised, as from a script's click() or a key, goes on. The
-    // taking ends with last, when the press is canceled, or at the next
-    // press. With endSoon it ends as well once the events of the moment
-    // have run, for a mouse's release already under way, whose click and
-    // context menu come with it. A touch's click comes after its release,
-    // so a touch waits for it. Returns what ends the taking at once.
-    function restOfPress(last, endSoon) {
+    // that comes of it (last). None of it reaches the page. press is the
+    // event that began the taking, the press itself or, for a list, its
+    // release. A person's press raises trusted events, and only those are
+    // taken, so a click that no press raised, as from a script's click() or
+    // a key, goes on. A script's press raises no trusted events, so for one
+    // the script's own events are taken instead, until the task that
+    // pressed ends. The taking ends with last, when the press is canceled,
+    // or at the next press. With endSoon it ends as well once the events of
+    // the moment have run, for a mouse's release already under way, whose
+    // click and context menu come with it. A touch's click comes after its
+    // release, so a touch waits for it. Returns what ends the taking at
+    // once.
+    function restOfPress(last, endSoon, press) {
         var types = ["mousedown", "pointerup", "mouseup", "click", "auxclick", "contextmenu"], over = false;
+        var person = press.isTrusted;
         function eat(ev) {
-            if (!ev.isTrusted || ((ev.type === "click" || ev.type === "auxclick") && ev.detail === 0)) return;
+            if (ev.isTrusted !== person) return;
+            if (person && (ev.type === "click" || ev.type === "auxclick") && ev.detail === 0) return;
             ev.stopPropagation();
             ev.preventDefault();
             if (ev.type === last) done();
@@ -802,7 +809,7 @@
         types.forEach(function (t) { global.addEventListener(t, eat, true); });
         global.addEventListener("pointerdown", done, true);
         global.addEventListener("pointercancel", done, true);
-        if (endSoon) setTimeout(done, 0);
+        if (endSoon || !person) setTimeout(done, 0);
         return done;
     }
 
@@ -839,11 +846,11 @@
             if (it && list.contains(it)) {
                 if (it.getAttribute("aria-disabled")) return;
                 e.stopPropagation();
-                restOfPress("click", e.pointerType === "mouse");
+                restOfPress("click", e.pointerType === "mouse", e);
                 choose(+it.dataset.index);
             } else if (entered && !overItems(t) && !takes(t) && !barTakes(t, e)) {
                 e.stopPropagation();
-                restOfPress("click", e.pointerType === "mouse");
+                restOfPress("click", e.pointerType === "mouse", e);
                 shut();
             }
         }

@@ -576,11 +576,13 @@
     // eats that one as well. A press of another
     // button outside goes to the menu or popup, which keeps the mouse, so
     // its release and middle click reach nothing either. The eating also
-    // ends when the page part that opened it goes (dropMenuPress). endSoon
-    // is for a mouse's release already under way.
-    function swallowRest(button, endSoon) {
+    // ends when the page part that opened it goes (dropMenuPress). press is
+    // the event that began it, and endSoon is for a mouse's release already
+    // under way.
+    function swallowRest(press, endSoon) {
         endSwallow();
-        swallow = UI.restOfPress(button === 0 ? "click" : button === 2 ? "contextmenu" : "auxclick", endSoon);
+        var b = press.button;
+        swallow = UI.restOfPress(b === 0 ? "click" : b === 2 ? "contextmenu" : "auxclick", endSoon, press);
     }
 
     // Places a popup as WPF's Popup does (UpdatePosition, Popup.cs
@@ -642,7 +644,7 @@
             e.stopPropagation();
             e.preventDefault();
             if (e.button === 0 || e.button === 2) close();
-            swallowRest(e.button);
+            swallowRest(e);
         }, true);
         ms.listen(global, "wheel", function (e) {
             if (!holder.contains(e.target)) e.preventDefault();
@@ -754,7 +756,7 @@
                 if (ev.button !== 2 || !rightDown) return;
                 rightDown = false;
                 if (!e.it.enabled) return;
-                swallowRest(2, true);
+                swallowRest(ev, true);
                 run(e);
             });
         });

@@ -275,10 +275,12 @@
     // 190-210). The page eats that one as well. A
     // press of another button outside goes to the menu, which keeps the
     // mouse (MenuBase.cs 806-807), so its release and middle click reach
-    // nothing either. endSoon is for a mouse's release already under way.
-    function swallowRest(which, endSoon) {
+    // nothing either. press is the event that began it, and endSoon is for
+    // a mouse's release already under way.
+    function swallowRest(press, endSoon) {
         endSwallow();
-        swallow = UI.restOfPress(which === 0 ? "click" : which === 2 ? "contextmenu" : "auxclick", endSoon);
+        var b = press.button;
+        swallow = UI.restOfPress(b === 0 ? "click" : b === 2 ? "contextmenu" : "auxclick", endSoon, press);
     }
 
     function contextMenu(anchor, items) {
@@ -381,7 +383,7 @@
                 if (ev.button !== 2 || !rightDown) return;
                 rightDown = false;
                 if (!e.it.enabled) return;
-                swallowRest(2, true);
+                swallowRest(ev, true);
                 runItem(e);
             });
         });
@@ -398,7 +400,7 @@
             e.stopPropagation();
             e.preventDefault();
             if (e.button === 0 || e.button === 2) close();
-            swallowRest(e.button);
+            swallowRest(e);
         }, true);
         bag.listen(global, "wheel", function (e) {
             if (!menu.contains(e.target)) e.preventDefault();
