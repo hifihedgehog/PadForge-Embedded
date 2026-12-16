@@ -1,0 +1,229 @@
+// Opens the left trigger's Sensitivity preset list in Sticks & Triggers
+// (pages/pad-sticks.js presetCombo, PadPage.xaml 6320-6331) on a box. The
+// picker is a stock ComboBox in WPF-UI's style (wpfui 4.3.0 ComboBox.xaml
+// 263-300), drawn by the page's shared ComboBox (controls/controls.js,
+// kinds.ComboBox), so what the run checks holds for every list of that
+// kind:
+// - Under its box, the list's top stands 1 under the box's bottom and its
+//   left on the box's left. The Popup is Placement Bottom with
+//   VerticalOffset 1 (ComboBox.xaml 263-272). Its child, the
+//   EffectThicknessDecorator, takes a margin of 30,0,30,30
+//   (EffectThicknessDecorator.cs 163-165 and 197-201), and WPF lines up
+//   the child's own box, inside that margin, on the target's corner (wpf
+//   Popup.cs 2372-2412), so the margin moves the list nowhere.
+// - Over its box, where the view has no room under it, the list's bottom
+//   stands 1 under the box's top. WPF moves the target's corners by the
+//   offsets before it pairs them (Popup.cs 2297 and 2343), and Bottom's
+//   second pair puts the target's top left on the child's bottom left
+//   (2513-2514).
+// - The list closes when a redraw takes its box off the page: here the
+//   left stick's Sensitivity list (5126-5135) is open, with the section
+//   unscrolled, as the slot's type changes and the section draws again
+//   whole (pad-sticks.js mount). WPF's ComboBox holds the mouse
+//   while its list is open (ComboBox.cs 217-220), the mouse lets go of an
+//   element that leaves its window (MouseDevice.cs 688-746 and 787-800),
+//   and the ComboBox closes as it loses the mouse (1651-1683). Its close
+//   is raised once, and the new section's picker opens a list of its own.
+// The view stands in for the screen a Popup keeps to (Popup.cs 2655). The
+// run makes slot 1 as Add a Controller's Xbox tile does when the box lists
+// no slot (MainWindow.xaml.cs 6264-6281), with the page as the focused
+// window (focusPage), changes its type to PlayStation (ChangeSlotType,
+// MainWindow.xaml.cs 4886) and deletes it at the end, whatever happened
+// before. Run it with the settings copied first and put back
+// after. The notes name no slot or device.
+(async function () {
+    "use strict";
+    var B = window.BoxClick, M = window.padforge && window.padforge.model;
+    var out = B.result("Views/PadPage.xaml");
+    // PadForge's word (Strings.resx 2693): Macro_Sensitivity.
+    var SENSITIVITY = "Sensitivity";
+    var made = false, focused = false, undo = null, startHash = location.hash;
+
+    function list(v) { return Array.isArray(v) ? v : []; }
+    function rec(line, check) { out.records.push({ line: line, check: check }); }
+    function shown(node) { return !!node && node.getClientRects().length > 0; }
+    function near(a, b, d) { return Math.abs(a - b) < d; }
+    function padOf(root) {
+        return list(root && root.Pads).filter(function (p) { return p && p.PadIndex === 0; })[0] || null;
+    }
+    function popups() { return document.querySelectorAll(".ui-combo-popup").length; }
+    function popup() { return document.querySelector(".ui-combo-popup"); }
+
+    // The left trigger's Sensitivity row, the third of its card's first
+    // rows (triggerFirstRows), and its picker.
+    function picker() {
+        var card = document.querySelector("#pad-section-host .trigger-card");
+        var rows = card ? card.querySelectorAll(".first-rows > .setting-row") : [];
+        var row = rows[2];
+        var sel = row && row.querySelector('select[data-ui="ComboBox"]');
+        if (!sel || !sel.boxCombo) throw new Error("no Sensitivity picker on the first trigger card");
+        var label = row.querySelector(".dz-label");
+        if (!label || label.textContent !== SENSITIVITY) throw new Error("the third row's label reads " + JSON.stringify(label && label.textContent));
+        return sel;
+    }
+
+    // The left stick's Sensitivity picker, the second of its card's first
+    // rows (stickFirstRows).
+    function stickPicker() {
+        var card = document.querySelector("#pad-section-host .stick-card");
+        var rows = card ? card.querySelectorAll(".first-rows > .setting-row") : [];
+        var sel = rows[1] && rows[1].querySelector('select[data-ui="ComboBox"]');
+        if (!sel || !sel.boxCombo) throw new Error("no Sensitivity picker on the first stick card");
+        var label = rows[1].querySelector(".dz-label");
+        if (!label || label.textContent !== SENSITIVITY) throw new Error("the stick's second row's label reads " + JSON.stringify(label && label.textContent));
+        return sel;
+    }
+
+    // The box that scrolls el.
+    function scrollBox(el) {
+        var s = el.parentElement;
+        while (s && !/(auto|scroll)/.test(getComputedStyle(s).overflowY)) s = s.parentElement;
+        if (!s) throw new Error("no scroll box holds the picker");
+        return s;
+    }
+
+    // A picker find() gives that is shown and still there half a second
+    // later, as a type change draws the section again more than once.
+    async function settled(find, what) {
+        for (var i = 0; i < 20; i++) {
+            var q = await B.waitFor(function () {
+                try { var p = find(); return shown(p.boxCombo.box) && p; } catch (e) { return false; }
+            }, 10000, what);
+            await B.sleep(500);
+            if (q.isConnected && shown(q.boxCombo.box)) return q;
+        }
+        throw new Error(what + " kept being drawn again");
+    }
+
+    // Where the open list stands against its box.
+    function stand(sel, what) {
+        var pop = popup();
+        if (!pop) throw new Error(what + ": no list is open");
+        var pr = pop.getBoundingClientRect(), br = sel.boxCombo.box.getBoundingClientRect();
+        return {
+            above: pop.classList.contains("above"), top: pr.top - br.bottom, bottom: pr.bottom - br.top,
+            left: pr.left - br.left, width: pr.width, boxWidth: br.width, room: innerHeight - br.bottom
+        };
+    }
+
+    // The open list, once its drop or rise has run (controls.css ui-drop
+    // and ui-rise move it 12 over 0.167 s), so it stands where it rests.
+    async function opened(what) {
+        var pop = await B.waitFor(popup, 2000, what);
+        await B.waitFor(function () { return pop.getAnimations().length === 0; }, 2000, what + "'s opening to run");
+        return pop;
+    }
+
+    async function closeBy(sel, what) {
+        await B.press(sel.boxCombo.box, "Escape", what);
+        await B.waitFor(function () { return popups() === 0; }, 2000, what + "'s list to close");
+    }
+
+    try {
+        if (!B || !M) throw new Error("the kit or the page's model is missing");
+        B.deadline((window.__boxClick || {}).limitMs || 300000);
+        var root = await B.waitFor(function () { return M.root(); }, 20000, "the graph");
+        if (padOf(root) || list(root.Pads).length) throw new Error("the box lists a slot: the run changes a slot's type, so it runs only on a slot it makes");
+        B.step("slot 1");
+        M.invoke(root, "CreateController", { Type: "Xbox", Device: null });
+        await B.waitFor(function () { return padOf(M.root()); }, 10000, "slot 1 on the graph");
+        made = true;
+        await B.focusPage(true);
+        focused = true;
+        location.hash = "#/pad/1";
+        var strip = await B.waitFor(function () {
+            var b = document.querySelectorAll(".section-strip-button")[1];
+            return shown(b) && b.getBoundingClientRect().width > 0 && b;
+        }, 15000, "the section strip");
+        B.click(strip, "Sticks & Triggers");
+        var sel = await B.waitFor(function () {
+            try { var q = picker(); return shown(q.boxCombo.box) && q; } catch (e) { return false; }
+        }, 10000, "the left trigger's Sensitivity picker");
+        if (sel.getAttribute("aria-label") !== SENSITIVITY) throw new Error("the picker is named " + sel.getAttribute("aria-label"));
+        if (sel.hasAttribute("data-popup-class") || sel.hasAttribute("data-drop-gap")) throw new Error("the picker is not a stock ComboBox");
+        if (!sel.options.length) throw new Error("the picker lists no preset");
+
+        // Under the box: the view's middle leaves the list room under it.
+        B.step("the list under its box");
+        sel.boxCombo.box.scrollIntoView({ block: "center", inline: "nearest" });
+        await B.sleep(150);
+        await B.openList(sel.boxCombo.box, "the Sensitivity picker");
+        await opened("the Sensitivity picker's list");
+        var s = stand(sel, "under");
+        if (s.above) throw new Error("with " + s.room.toFixed(1) + " under the box, the list opened over it");
+        if (!near(s.top, 1, 1) || !near(s.left, 0, 1))
+            throw new Error("the list under its box stands " + s.top.toFixed(2) + " under it and " + s.left.toFixed(2) + " from its left");
+        if (s.width < s.boxWidth - 0.5) throw new Error("the list is " + s.width.toFixed(1) + " wide under a box " + s.boxWidth.toFixed(1) + " wide");
+        out.notes.push("under the box: top " + s.top.toFixed(2) + " under it, left " + s.left.toFixed(2) + " from its left, " + s.width.toFixed(1) + " wide on a box " + s.boxWidth.toFixed(1) + " wide");
+        await closeBy(sel, "the Sensitivity picker");
+
+        // Over the box: the box 8 over the bottom of the view.
+        B.step("the list over its box");
+        undo = B.toViewBottom(sel.boxCombo.box, "the Sensitivity picker");
+        await B.sleep(150);
+        await B.openList(sel.boxCombo.box, "the Sensitivity picker");
+        await opened("the Sensitivity picker's list over its box");
+        s = stand(sel, "over");
+        if (!s.above) throw new Error("with " + s.room.toFixed(1) + " under the box, the list opened under it");
+        if (!near(s.bottom, 1, 1) || !near(s.left, 0, 1))
+            throw new Error("the list over its box has its bottom " + s.bottom.toFixed(2) + " from the box's top and its left " + s.left.toFixed(2) + " from the box's");
+        out.notes.push("over the box, with " + s.room.toFixed(1) + " under it: the list's bottom " + s.bottom.toFixed(2) + " under the box's top");
+        await closeBy(sel, "the Sensitivity picker");
+        undo();
+        undo = null;
+        rec(6320, "the Sensitivity picker's list (6323-6328, a stock ComboBox, wpfui 4.3.0 ComboBox.xaml 263-300) opens with its top 1 under "
+            + "the box and its left on the box's, at least the box's width, and where the view has no room under the box, over it with its "
+            + "bottom 1 under the box's top: Placement Bottom with VerticalOffset 1, the offset moving the target's corners before they pair "
+            + "(wpf Popup.cs 2297, 2343 and 2513-2514), the child's own box lined up inside its 30,0,30,30 margin (2372-2412, "
+            + "EffectThicknessDecorator.cs 197-201)");
+
+        // A redraw while the list is open, with the section unscrolled, so
+        // the redraw moves no scroll and no scroll closes the list
+        // (controls.js, kinds.ComboBox scrolled). The picker is the left
+        // stick's Sensitivity (5126-5135), which shows there.
+        B.step("a redraw while the list is open");
+        var host = scrollBox(sel.boxCombo.box);
+        host.scrollTop = 0;
+        await B.sleep(150);
+        var stick = stickPicker();
+        var closes = 0;
+        stick.addEventListener("dropdownclosed", function () { closes++; });
+        await B.openList(stick.boxCombo.box, "the stick's Sensitivity picker");
+        await opened("the stick's Sensitivity picker's list");
+        if (host.scrollTop !== 0) throw new Error("the section scrolled to " + host.scrollTop + " for the stick's picker");
+        M.invoke(M.root(), "ChangeSlotType", { PadIndex: 0, Type: "PlayStation" });
+        await B.waitFor(function () { return !stick.isConnected; }, 10000, "the section drawn again for the new type");
+        var stick2 = await settled(stickPicker, "the new section's stick Sensitivity picker");
+        if (host.scrollTop !== 0) throw new Error("the redraw scrolled the section to " + host.scrollTop);
+        if (popups() !== 0) throw new Error("the list stays open after a redraw took its box off the page (" + popups() + " popups, " + closes + " closes)");
+        if (closes !== 1) throw new Error("the list gone with its box raised " + closes + " closes");
+        await B.openList(stick2.boxCombo.box, "the new stick Sensitivity picker");
+        await opened("the new stick Sensitivity picker's list");
+        if (popups() !== 1) throw new Error(popups() + " lists stand open");
+        await closeBy(stick2, "the new stick Sensitivity picker");
+        out.notes.push("a redraw with the section unscrolled: " + closes + " close, " + popups() + " lists open after the new picker's closed");
+        rec(5126, "a list open while a redraw takes its picker off the page closes, raising its close once, and the new picker opens a list of "
+            + "its own: the ComboBox holds the mouse while its list is open (wpf ComboBox.cs 217-220), the mouse lets go of an element that "
+            + "leaves its window (MouseDevice.cs 688-746 and 787-800), and the ComboBox closes as it loses the mouse (1651-1683)");
+        out.ok = true;
+    } catch (e) {
+        out.error = String(e && e.message || e);
+    } finally {
+        try {
+            if (undo) undo();
+            if (focused) await B.focusPage(false);
+            if (made) {
+                M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: 0 });
+                await B.waitFor(function () { return !padOf(M.root()); }, 10000, "the slot's delete");
+                var f9 = await B.fresh();
+                out.notes.push("clean-up: a fresh connection lists " + list((f9.obj(M.root().$id) || {}).Pads).length + " pads");
+            }
+            location.hash = startHash;
+        } catch (e) {
+            out.ok = false;
+            out.error = (out.error ? out.error + "; " : "") + "clean-up: " + String(e && e.message || e);
+        }
+    }
+    if (!out.ok) out.records = [];
+    return out;
+})()

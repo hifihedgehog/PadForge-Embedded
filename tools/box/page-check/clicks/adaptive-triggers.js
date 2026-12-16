@@ -13,6 +13,9 @@
 // - Its open list: seven cards 146 wide in three columns of equal cells,
 //   each its mode's name over its graph, the pick marked, on a popup 4
 //   under the box that fades in and fades out (534-561, 571, 612-617).
+//   Where the view has no room under the box, the popup opens over it,
+//   its bottom 4 under the box's top (wpf Popup.cs 2297, 2343 and
+//   2513-2514).
 // - The open list's keys move through the grid as WPF's do there, and
 //   Escape picks nothing. A list opened again while it fades raises no
 //   close, and one left to fade raises one, after its popup is gone.
@@ -215,6 +218,9 @@
         B.step("the open list");
         var closes = 0;
         L.picker.addEventListener("dropdownclosed", function () { closes++; });
+        // From the view's middle the list has room under the box.
+        box.scrollIntoView({ block: "center", inline: "nearest" });
+        await B.sleep(150);
         await B.openList(box, "the left picker");
         var pop = await B.waitFor(popup, 2000, "the left picker's list");
         if (!pop.classList.contains("at-mode-popup") || !pop.classList.contains("ui-combo-fade"))
@@ -239,17 +245,18 @@
         });
         if (!near(rects[1].left - rects[0].left, 152, 0.6) || !near(rects[3].top - rects[0].top, rects[0].height + 6, 0.6))
             throw new Error("the cells are " + (rects[1].left - rects[0].left).toFixed(2) + " apart across and " + (rects[3].top - rects[0].top).toFixed(2) + " down");
-        // Placement Bottom with VerticalOffset 4 (612-613), over the box
-        // where the view has no room under it, as a Popup flips, and moved
-        // in from the view's right edge where it would cross it, as a
-        // Popup keeps to the screen (controls/controls.js, place).
+        // Placement Bottom with VerticalOffset 4 (612-613): the list's top 4
+        // under the box's bottom, moved in from the view's right edge where
+        // it would cross it, as a Popup keeps to the screen
+        // (controls/controls.js, place). The step "the list over its box"
+        // opens it where it has no room under the box.
         var pr = pop.getBoundingClientRect();
         br = box.getBoundingClientRect();
-        var gap = pop.classList.contains("above") ? br.top - pr.bottom : pr.top - br.bottom;
         var wantLeft = br.left + pr.width > innerWidth - 4 ? Math.max(4, innerWidth - 4 - pr.width) : br.left;
-        if (!near(gap, 4, 1) || !near(pr.left, wantLeft, 1))
-            throw new Error("the popup stands " + gap.toFixed(2) + " from the box and " + (pr.left - wantLeft).toFixed(2) + " from its place across");
-        out.notes.push("the popup opened " + (pop.classList.contains("above") ? "over" : "under") + " the box");
+        if (pop.classList.contains("above")) throw new Error("with " + (innerHeight - br.bottom).toFixed(1) + " under the box, the list opened over it");
+        if (!near(pr.top - br.bottom, 4, 1) || !near(pr.left, wantLeft, 1))
+            throw new Error("the popup stands " + (pr.top - br.bottom).toFixed(2) + " under the box and " + (pr.left - wantLeft).toFixed(2) + " from its place across");
+        out.notes.push("the popup opened under the box");
         if (!c[0].classList.contains("selected") || c[0].getAttribute("aria-selected") !== "true") throw new Error("the Off card is not marked as the pick");
         if (lit(pop) !== 0) throw new Error("the list opened with card " + (lit(pop) + 1) + " highlighted");
         if (c[0].querySelectorAll(".at-graph-fill, .at-graph-wave, .at-graph-click").length) throw new Error("the Off card draws an effect");
@@ -301,6 +308,38 @@
         await B.waitFor(function () { return anyPopup() === 0 && closes === 2; }, 1500, "the close of the list left to fade");
         rec(7739, "a list opened again while its popup (612-617) fades raises no close, and one left to fade raises one once it is gone "
             + "(Popup.cs 344-357 and 1633-1643, ComboBox.cs 306-309)");
+
+        // -- Over the box --
+        // Where the view has no room under the box, the list opens over it.
+        // WPF moves the target's corners by the offsets before it pairs
+        // them (wpf Popup.cs 2297 and 2343), and Bottom's second pair puts
+        // the target's top left on the child's bottom left (2513-2514), so
+        // the list's bottom stands 4 under the box's top. The popup's child
+        // is the template's Border, with no margin (612-616, FlyoutSurface
+        // in App.xaml 1576-1580).
+        B.step("the list over its box");
+        var back = B.toViewBottom(box, "the left picker");
+        try {
+            await B.sleep(150);
+            await B.openList(box, "the left picker");
+            pop = await B.waitFor(popup, 2000, "the left picker's list over its box");
+            pr = pop.getBoundingClientRect();
+            br = box.getBoundingClientRect();
+            var room = innerHeight - br.bottom;
+            if (!pop.classList.contains("above")) throw new Error("with " + room.toFixed(1) + " under the box, the list opened under it");
+            wantLeft = br.left + pr.width > innerWidth - 4 ? Math.max(4, innerWidth - 4 - pr.width) : br.left;
+            if (!near(pr.bottom - br.top, 4, 1) || !near(pr.left, wantLeft, 1))
+                throw new Error("the popup over the box has its bottom " + (pr.bottom - br.top).toFixed(2) + " from the box's top and stands "
+                    + (pr.left - wantLeft).toFixed(2) + " from its place across");
+            out.notes.push("over the box, with " + room.toFixed(1) + " under it, the popup's bottom stands " + (pr.bottom - br.top).toFixed(2) + " under the box's top");
+            await B.press(box, "Escape", "the left picker");
+            await B.waitFor(function () { return anyPopup() === 0 && closes === 3; }, 1500, "the close of the list over the box");
+        } finally {
+            back();
+        }
+        rec(7739, "where the view has no room under the box, the list opens over it with its bottom 4 under the box's top: the offset moves the "
+            + "target's corners before Bottom's second pair puts the target's top left on the popup's bottom left (wpf Popup.cs 2297, 2343 "
+            + "and 2513-2514)");
 
         // -- Weapon from its card --
         B.step("Weapon");

@@ -495,6 +495,34 @@
 
     // What a script hands back: the records of units whose writes the box
     // read back, the units it passed over and why, and notes.
+    // Puts el's bottom 8 over the bottom of what its scroll box shows, so a
+    // list it opens has no room under it: by a scroll, and where the
+    // scroll cannot reach so far, with room added over the box's content.
+    // Returns what puts the scroll box back.
+    function toViewBottom(el, what) {
+        var s = el.parentElement;
+        while (s && !/(auto|scroll)/.test(getComputedStyle(s).overflowY)) s = s.parentElement;
+        if (!s) throw new Error("no scroll box holds " + what);
+        var keep = s.style.paddingTop, top0 = s.scrollTop;
+        var floor = Math.min(s.getBoundingClientRect().bottom, innerHeight) - 8;
+        var want = s.scrollTop + el.getBoundingClientRect().bottom - floor;
+        if (want < 0) {
+            s.style.paddingTop = (parseFloat(getComputedStyle(s).paddingTop) - want) + "px";
+            want = 0;
+        }
+        s.scrollTop = want;
+        var at = el.getBoundingClientRect().bottom;
+        function back() {
+            s.style.paddingTop = keep;
+            s.scrollTop = top0;
+        }
+        if (Math.abs(at - floor) >= 2) {
+            back();
+            throw new Error(what + "'s bottom went to " + at.toFixed(1) + ", not " + floor.toFixed(1));
+        }
+        return back;
+    }
+
     function result(file) {
         return { file: file, ok: false, records: [], skipped: [], notes: [], error: null };
     }
@@ -503,6 +531,6 @@
         sleep: sleep, deadline: deadline, step: step, waitFor: waitFor, reachable: reachable, click: click,
         leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, press: press, drag: drag, mouse: mouse, mouseDrag: mouseDrag,
         dragHold: dragHold, dragEvent: dragEvent, focusPage: focusPage, comboPick: comboPick,
-        openList: openList, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, fresh: fresh, listen: listen, tap: tap, asks: asks, result: result
+        openList: openList, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, toViewBottom: toViewBottom, fresh: fresh, listen: listen, tap: tap, asks: asks, result: result
     };
 })(window);

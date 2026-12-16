@@ -991,13 +991,43 @@
             // ComboBox.xaml 279). A template's own popup sets no MinWidth.
             if (!popupLooks) popup.style.minWidth = r.width + "px";
             popup.style.left = r.left + "px";
+            // Placement Bottom puts the list's top left on the box's bottom
+            // left, or else its bottom left on the box's top left (wpf
+            // Popup.cs 2513-2514), with the box's corners moved down by the
+            // offset first (2297 and 2343): under the box the list's top
+            // stands gap under the box's bottom, and over it the list's
+            // bottom stands gap under the box's top. WPF lines up the
+            // child's own box inside any margin it has (2372-2412), so the
+            // 30,0,30,30 WPF-UI gives its list (EffectThicknessDecorator.cs
+            // 163-165 and 197-201) moves the list nowhere.
             var below = window.innerHeight - r.bottom - gap;
             var tall = popup.offsetHeight;
             var above = tall > below && r.top > below;
             popup.classList.toggle("above", above);
-            popup.style.top = (above ? Math.max(4, r.top - gap - tall) : r.bottom + gap) + "px";
+            popup.style.top = (above ? Math.max(4, r.top + gap - tall) : r.bottom + gap) + "px";
             var right = r.left + popup.offsetWidth;
             if (right > window.innerWidth - 4) popup.style.left = Math.max(4, window.innerWidth - 4 - popup.offsetWidth) + "px";
+        }
+
+        // While its list is open the ComboBox holds the mouse (wpf
+        // ComboBox.cs 217-220). The mouse lets go of an element that turns
+        // disabled, stops showing or leaves its window (MouseDevice.cs
+        // 688-760, 787-800 and 833-861), and the ComboBox then closes its
+        // list (1651-1683). The page hears of the box leaving the page or
+        // no longer showing from a ResizeObserver, which sizes it 0 then,
+        // and of the select turning disabled from its attribute.
+        var held = null;
+        function hold() {
+            function lost() {
+                if (popup && (!box.isConnected || !box.getClientRects().length || select.disabled)) close();
+            }
+            var size = new ResizeObserver(lost), state = new MutationObserver(lost);
+            size.observe(box);
+            state.observe(select, { attributes: true, attributeFilter: ["disabled"] });
+            held = function () {
+                size.disconnect();
+                state.disconnect();
+            };
         }
 
         function open() {
@@ -1049,6 +1079,7 @@
             box.classList.add("open");
             box.setAttribute("aria-expanded", "true");
             openCombo = api;
+            hold();
             document.addEventListener("mousedown", outside, true);
             window.addEventListener("resize", close);
             document.addEventListener("scroll", scrolled, true);
@@ -1254,6 +1285,10 @@
             box.classList.remove("open");
             box.setAttribute("aria-expanded", "false");
             if (openCombo === api) openCombo = null;
+            if (held) {
+                held();
+                held = null;
+            }
             document.removeEventListener("mousedown", outside, true);
             window.removeEventListener("resize", close);
             document.removeEventListener("scroll", scrolled, true);
@@ -1661,13 +1696,31 @@
             var r = box.getBoundingClientRect();
             popup.style.minWidth = r.width + "px";
             popup.style.left = r.left + "px";
+            // As the plain box's list stands (kinds.ComboBox, place), with
+            // WPF-UI's VerticalOffset of 1 (wpfui 4.3.0 ComboBox.xaml 272).
             var below = window.innerHeight - r.bottom - 1;
             var tall = popup.offsetHeight;
             var above = tall > below && r.top > below;
             popup.classList.toggle("above", above);
-            popup.style.top = (above ? Math.max(4, r.top - 1 - tall) : r.bottom + 1) + "px";
+            popup.style.top = (above ? Math.max(4, r.top + 1 - tall) : r.bottom + 1) + "px";
             var right = r.left + popup.offsetWidth;
             if (right > window.innerWidth - 4) popup.style.left = Math.max(4, window.innerWidth - 4 - popup.offsetWidth) + "px";
+        }
+
+        // The list closes as the box leaves the page, stops showing or
+        // turns disabled, as the plain box's does (kinds.ComboBox, hold).
+        var held = null;
+        function hold() {
+            function lost() {
+                if (popup && (!box.isConnected || !box.getClientRects().length || input.disabled)) close();
+            }
+            var size = new ResizeObserver(lost), state = new MutationObserver(lost);
+            size.observe(box);
+            state.observe(input, { attributes: true, attributeFilter: ["disabled"] });
+            held = function () {
+                size.disconnect();
+                state.disconnect();
+            };
         }
 
         function open() {
@@ -1710,6 +1763,7 @@
             box.classList.add("open");
             input.setAttribute("aria-expanded", "true");
             openCombo = api;
+            hold();
             document.addEventListener("mousedown", outside, true);
             window.addEventListener("resize", close);
             document.addEventListener("scroll", scrolled, true);
@@ -1727,6 +1781,10 @@
             box.classList.remove("open");
             input.setAttribute("aria-expanded", "false");
             if (openCombo === api) openCombo = null;
+            if (held) {
+                held();
+                held = null;
+            }
             document.removeEventListener("mousedown", outside, true);
             window.removeEventListener("resize", close);
             document.removeEventListener("scroll", scrolled, true);
