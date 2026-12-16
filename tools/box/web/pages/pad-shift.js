@@ -869,7 +869,9 @@
 
     // PadForge's confirm (Views/ConfirmDialog.xaml and .xaml.cs), which a
     // layer's Delete asks, from a tab or from the window's Delete Layer
-    // (PadPage.xaml.cs 3914-3972 and 3460-3464). The box holds it open as
+    // (PadPage.xaml.cs 3914-3972 and 3460-3464), and which the Extended
+    // card's Clone Device 1:1 asks or shows as a notice with no action
+    // (5844-5907, ConfirmDialog.xaml.cs 33-37). The box holds it open as
     // the pad's ConfirmDialog (model/Confirm.cs) and sends all its words,
     // and the key of the action's look, DialogDangerButton or, for a step
     // forward, DialogPrimaryButton (.cs 41-42). BoxDialogWindow's confirm

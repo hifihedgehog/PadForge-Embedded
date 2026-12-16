@@ -471,6 +471,11 @@
    body padded 22,14,22,18 (7), holding the thing at stake when the caller
    names one, 13 in the secondary text and wrapping (29). */
 .cf-dialog .pr-dlg-body { padding-bottom: 18px; }
+/* A confirm's message is a string, which DialogWindow draws in a wrapping
+   TextBlock (Dialogs.xaml 613-620). A TextBlock keeps the string's line
+   breaks and spaces, as Clone Device 1:1's two paragraphs need
+   (PadPage.xaml.cs 5882). */
+.cf-dialog .pr-dlg-subtitle { white-space: pre-wrap; }
 .cf-detail { color: var(--TextFillColorSecondaryBrush); font-size: 13px; overflow-wrap: break-word; }
 
 /* Import Profile (Views/ImportConfigDialog.xaml). The line under the

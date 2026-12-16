@@ -1023,6 +1023,11 @@
     white-space: nowrap;
 }
 
+/* The WrapPanel under the head (4437): 4 over and under, as padding, since
+   WPF's margins add where a page's vertical margins would collapse into the
+   head's 4. */
+.pm-ext-card .pm-ext-whole { display: flex; flex-wrap: wrap; align-items: flex-start; padding: 4px 0; }
+
 /* DzLabel (App.xaml 1376-1382): 230 wide, 12 before the control, wrapping,
    in the primary text. */
 .pm-ext-card .pm-ext-label {
