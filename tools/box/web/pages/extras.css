@@ -1159,3 +1159,37 @@
    wrapping, in the wait color, taking the room the buttons leave from a
    basis of 160. */
 .tf-dialog .tf-problem { flex: 1 1 160px; min-width: 0; color: var(--WaitBrush); font-size: 13px; overflow-wrap: break-word; }
+
+/* Choose What It Shows: PadForge's KeyboardScreenDialog
+   (Views/KeyboardScreenDialog.xaml at bb59658c8), drawn by pages/extras.js
+   in BoxDialogWindow's frame (pages/profiles.css). */
+
+/* The window (10): 700 wide. Choose What It Shows on an overlay's card
+   (2498-2500): ExtraButton 12 after what it shows. */
+.pad-kit.pr-dialog.ks-dialog { width: 700px; }
+#page-extras .ui-button.ex-so-choose {
+    margin-left: 12px;
+}
+/* The columns (44-49): the preview's frame 300 wide, 20 before the rows. */
+.ks-dialog .ks-body { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 20px; align-items: start; }
+/* PreviewFrame (54-55): 300 by 190, corners 8, black inside an edge of 1
+   in the pill line. */
+.ks-dialog .ks-preview {
+    box-sizing: border-box;
+    width: 300px;
+    height: 190px;
+    border: var(--Hairline) solid var(--SteelPillLineBrush);
+    border-radius: 8px;
+    background: #000000;
+}
+/* ScreenLabel (22-24): DialogLabel 90 wide, 10 before its control, its
+   words wrapping. */
+.ks-dialog .ks-label { flex: none; width: 90px; margin-right: 10px; color: var(--TextFillColorPrimaryBrush); overflow-wrap: break-word; }
+/* The pickers (71 and 100): DialogSelect no wider than 200. */
+.ks-dialog .ks-select { max-width: 200px; }
+/* HintText (76): DialogNote (Dialogs.xaml 147-151), 13 in the tertiary
+   text and wrapping, 4 under the mode's row and 8 over what follows. */
+.ks-dialog .ks-hint { margin: 4px 0 8px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
+/* Remove Profile Picture (89-91): DialogButton, 36 tall at the least with
+   16 at its sides, corners 6 and its words at 14, 4 over and under. */
+.ks-dialog .ui-button.ks-button { margin: 4px 0; min-height: 36px; padding: 0 16px; border-radius: 6px; font-size: 14px; }

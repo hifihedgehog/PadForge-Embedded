@@ -30,6 +30,7 @@
         Common_More: "More",                                         // 79
         Common_Seconds: "seconds",                                   // 123
         Home_ShowQr: "Show QR",                                      // 364
+        Dashboard_Slot: "Slot",                                      // 386
         Extras_Title: "Extras",                                      // 438
         Extras_Subtitle: "Optional features. Each one stays out of the way until you turn it on.", // 439
         Extras_Group_Play: "More Ways to Play",                      // 441
@@ -208,6 +209,8 @@
         DeviceType_Wheel: "Wheel",                                   // 1533
         DeviceType_Mouse: "Mouse",                                   // 1537
         DeviceType_Keyboard: "Keyboard",                             // 1538
+        DreamcastScreen_Mode_Label: "Show",                          // 1603
+        DreamcastScreen_RemoveProfilePicture: "Remove Profile Picture", // 1620
         Devices_Filter_Other: "Other",                               // 1758
         Pad_ResetSection_Format: "Reset {0}",                        // 2087
         Pad_Lighting_ScreenDisplay: "Display",                       // 2144
@@ -267,6 +270,7 @@
         RemoteLink_AssignmentPermissionDescription: "Lets this peer assign its shared devices to this PC\u2019s " +
             "existing virtual controllers. Turning this off preserves existing assignments.", // 5728
         RemoteLink_AssignDevices: "Assign Shared Devices",            // 5731
+        KeyboardScreen_Subtitle: "Pick what it shows. Nothing changes until you save.", // 6093
         Dashboard_GameTelemetry: "Game Telemetry",                   // 6215
         Dashboard_GameTelemetryDescription: "Puts the telemetry driving games send, and Assetto Corsa\u2019s shared " +
             "memory, on the Game Telemetry row of the Devices page. Map its speed, pedals and gears like any input, " +
@@ -368,6 +372,7 @@
         Dashboard_ScreenOverlayDescription: "A picture, a timer, the time or a lightbar\u2019s color above other " +
             "windows, with no keyboard screen needed.",              // 6429
         Dashboard_EnableScreenOverlay: "Enable Screen Overlay",      // 6430
+        Dashboard_ScreenOverlayChoose: "Choose What It Shows\u2026",   // 6431
         Dashboard_ScreenOverlayAdd: "Add Overlay"                   // 6449
     };
 
@@ -2189,6 +2194,167 @@
         window.BoxDialogWindow.unmount(v, restore);
     }
 
+    // -- Choose What It Shows --
+    // PadForge's KeyboardScreenDialog (Views/KeyboardScreenDialog.xaml and
+    // .xaml.cs), which a Screen Overlay's Choose opens through MainWindow's
+    // ConfigureScreenOverlay (MainWindow.KeyboardScreens.cs 72-76). The box
+    // runs the dialog's own lines and holds it as the settings'
+    // KeyboardScreenDialog until it closes (model/KeyboardScreens.cs). The
+    // page draws the dialog from the members the box sends and sends each
+    // press as a call. BoxDialogWindow
+    // (pages/profiles.js) draws the window, 700 wide with no X (10).
+    //
+    // Not drawn: the picture in the preview's frame, Choose Picture and its
+    // reset, the profile's Choose Picture, the zoom and the pan, which wait
+    // for the box to decode pictures. A keyboard
+    // screen's own dialog, from its row on the Devices page, waits for
+    // step 3.
+
+    // The dialog drawn now, or null.
+    var ksShown = null;
+
+    // A call on the dialog, while it is the one drawn.
+    function ksCall(v, name) {
+        if (ksShown === v) v.src.invoke(v.obj, name);
+    }
+
+    // A picker over the box's items by their Name, bound by SelectedIndex
+    // (71-73 and 100-103), which the box takes as the list's pick.
+    function ksSelect(v, itemsProp, indexProp, label) {
+        var d = v.obj, select = S.h("select", "ks-select");
+        select.setAttribute("data-ui", "ComboBox");
+        select.setAttribute("aria-label", label);
+        function pick() {
+            select.selectedIndex = typeof d[indexProp] === "number" ? d[indexProp] : -1;
+            if (UI && UI.refresh) UI.refresh(select);
+        }
+        function fill() {
+            select.textContent = "";
+            list(d[itemsProp]).forEach(function (it, i) {
+                var o = S.h("option", null, str(it.Name));
+                o.value = String(i);
+                select.appendChild(o);
+            });
+            pick();
+        }
+        fill();
+        select.addEventListener("change", function () {
+            v.src.set(d, indexProp, Number(select.value));
+            v.src.settle(d, indexProp, pick);
+        });
+        v.src.watch(d, itemsProp, fill);
+        v.src.watch(d, indexProp, pick);
+        return select;
+    }
+
+    // The window (44-135): the preview's frame, 300 by 190 with corners 8,
+    // black inside an edge in the pill line, 20 before the column of rows.
+    // Show, the mode's picker with its reset, then the hint 4 under it and
+    // 8 over what follows, Remove Profile Picture for Profile Picture while
+    // the profile has one, and the slot's row for Lightbar. The foot holds
+    // Cancel and Save, the default, so Enter saves.
+    function openKs(d, before) {
+        var Kit = window.BoxPadKit, Win = window.BoxDialogWindow;
+        var v = ksShown = Win.view(d, before);
+        v.cancel = function () { ksCall(v, "Cancel"); };
+        v.enter = function () { ksCall(v, "SaveButton_Click"); };
+        Win.frame(v, str(d.Title), { id: "ks-dlg", cls: "ks-dialog" });
+        Win.subtitle(v, W.KeyboardScreen_Subtitle);
+        var body = S.h("div", "ks-body");
+        var preview = S.h("div", "ks-preview");
+        preview.setAttribute("aria-hidden", "true");
+        body.appendChild(preview);
+        var col = S.h("div", "ks-column");
+        var modeRow = Kit.settingRow({ minHeight: 44 });
+        var mode = ksSelect(v, "ModeBoxItems", "ModeBoxSelectedIndex", W.DreamcastScreen_Mode_Label);
+        modeRow.add(S.h("div", "ks-label", W.DreamcastScreen_Mode_Label), mode,
+            Kit.settingReset(v.src, d, "ResetMode_Click", W.DreamcastScreen_Mode_Label));
+        col.appendChild(modeRow);
+        var hint = S.h("div", "ks-hint");
+        hint.setAttribute("aria-live", "polite");
+        col.appendChild(hint);
+        function hinted() { hint.textContent = str(d.HintTextText); }
+        hinted();
+        v.src.watch(d, "HintTextText", hinted);
+        var remove = S.h("button", "ui-button ks-button", W.DreamcastScreen_RemoveProfilePicture);
+        remove.type = "button";
+        remove.addEventListener("click", function () { ksCall(v, "RemoveProfilePicture_Click"); });
+        col.appendChild(remove);
+        function removeShown() { remove.hidden = !(d.ProfilePicturePanelVisible === true && d.RemoveProfilePictureButtonVisible === true); }
+        removeShown();
+        v.src.watch(d, ["ProfilePicturePanelVisible", "RemoveProfilePictureButtonVisible"], removeShown);
+        var slotRow = Kit.settingRow({ minHeight: 44 });
+        slotRow.add(S.h("div", "ks-label", W.Dashboard_Slot), ksSelect(v, "LightbarSlotBoxItems", "LightbarSlotBoxSelectedIndex", W.Dashboard_Slot),
+            Kit.settingReset(v.src, d, "ResetLightbarSlot_Click", W.Dashboard_Slot));
+        col.appendChild(slotRow);
+        function slotShown() { slotRow.hidden = d.LightbarSlotRowVisible !== true; }
+        slotShown();
+        v.src.watch(d, "LightbarSlotRowVisible", slotShown);
+        body.appendChild(col);
+        v.body.appendChild(body);
+        var cancel = S.h("button", "ui-button pr-dlg-button", W.Common_Cancel);
+        cancel.type = "button";
+        cancel.addEventListener("click", function () { v.cancel(); });
+        var save = S.h("button", "ui-button ember-primary pr-dlg-button", W.Common_Save);
+        save.type = "button";
+        save.addEventListener("click", function () { v.enter(); });
+        v.foot.appendChild(cancel);
+        v.foot.appendChild(save);
+        Win.mount(v);
+        Win.run(v);
+        // The first part that takes the focus gets it (InitialFocus.First,
+        // 44): the mode's picker.
+        var first = modeRow.querySelector(".ui-combo, select");
+        if (first) first.focus({ preventScroll: true });
+    }
+
+    function closeKs(restore) {
+        var v = ksShown;
+        if (!v) return;
+        ksShown = null;
+        window.BoxDialogWindow.unmount(v, restore);
+    }
+
+    // The dialog the settings hold (root.Main.Settings), from each graph on,
+    // as pages/pad-presets.js follows Controller Presets.
+    function followSettingsDialog() {
+        var M = model();
+        if (!M || !M.onGraph) return;
+        var rootSrc = null, mainSrc = null, setSrc = null;
+        M.onGraph(function (root) {
+            [rootSrc, mainSrc, setSrc].forEach(function (s) { if (s) s.close(); });
+            mainSrc = setSrc = null;
+            closeKs(false);
+            var Kit = window.BoxPadKit;
+            if (!Kit || !window.BoxDialogWindow) return;
+            rootSrc = new Kit.Source();
+            var settings = null;
+            function sync() {
+                var d = settings ? known(settings.KeyboardScreenDialog) : null;
+                if (ksShown ? ksShown.obj === d : !d) return;
+                var before = ksShown ? ksShown.before : document.activeElement;
+                closeKs(!d);
+                if (d) openKs(d, before);
+            }
+            function followSettings(main) {
+                if (setSrc) setSrc.close();
+                setSrc = new Kit.Source();
+                settings = main ? known(main.Settings) : null;
+                if (settings) setSrc.watch(settings, "KeyboardScreenDialog", sync);
+                sync();
+            }
+            function followMain() {
+                if (mainSrc) mainSrc.close();
+                mainSrc = new Kit.Source();
+                var main = known(root.Main);
+                if (main) mainSrc.watch(main, "Settings", function () { followSettings(main); });
+                followSettings(main);
+            }
+            rootSrc.watch(root, "Main", followMain);
+            followMain();
+        });
+    }
+
     // A TextBox as the boards draw one (ExtraField, 172-180), whose text
     // goes to the box o.delay after the last key (Delay=1000, 1256), with
     // its placeholder and tooltip. o: { placeholder, tip, delay }.
@@ -2636,10 +2802,7 @@
 
     // -- The Screen Overlay's page (2424-2530) --
     // Each overlay has its own switch, so the head has none: Add Overlay
-    // stands in its place. Choose (2498-2500) opens the keyboard screen
-    // dialog (ConfigureScreenOverlay, MainWindow.KeyboardScreens.cs 72-76),
-    // which the page does not draw yet, so an overlay's Shows row names what
-    // it shows without it.
+    // stands in its place.
 
     function screenOverlayPage(m, x) {
         var vm = m.vm, kit = m.kit;
@@ -2710,9 +2873,16 @@
         on.add(kit.switchCheck(m.src, o, "Enabled", W.Dashboard_EnableScreenOverlay),
             kit.settingReset(m.src, o, "ResetEnabledCommand", W.Dashboard_EnableScreenOverlay));
         card.appendChild(on);
+        // Shows (2496-2501): what the overlay shows, and Choose What It
+        // Shows, ExtraButton 12 after it, which runs the overlay's
+        // ChooseCommand and opens KeyboardScreenDialog (Choose What It Shows,
+        // below).
         var shows = row(m, W.Extras_ScreenOverlay_Shows);
         var what = S.h("span", "ex-so-shows");
-        shows.add(what);
+        var choose = S.h("button", "ui-button ex-button ex-so-choose", W.Dashboard_ScreenOverlayChoose);
+        choose.type = "button";
+        kit.commandButton(m.src, choose, o, "ChooseCommand");
+        shows.add(what, choose);
         card.appendChild(shows);
         var opacity = row(m, W.Dashboard_TouchpadOverlayOpacity);
         var slider = kit.uiSlider(m.src, o, "Opacity", { min: 0, max: 1, small: 0.05, large: 0.1, label: W.Dashboard_TouchpadOverlayOpacity });
@@ -3030,4 +3200,5 @@
         build: function (root) { mount(root); }
     });
     followDialogs();
+    followSettingsDialog();
 })();
