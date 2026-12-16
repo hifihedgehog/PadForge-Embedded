@@ -1010,3 +1010,152 @@
    Controls/FlexLinePanel.cs 227-251). */
 .cc-dialog .pr-dlg-foot { align-items: center; }
 .cc-dialog .pr-dlg-foot > .cc-restore + .pr-dlg-button { margin-left: auto; }
+
+/* Custom Formats: PadForge's CustomTelemetryFormatsDialog
+   (Views/CustomTelemetryFormatsDialog.xaml at bb59658c8), drawn by
+   pages/extras.js in BoxDialogWindow's frame (pages/profiles.css). Its
+   styles are Resources/Dialogs.xaml's and App.xaml's. */
+
+/* The window (10-12): wide, 1040 by 680, its head 24 at its sides and 20
+   over it, its body 24 at its sides and 16 over and under and still, and
+   its foot 24 at its sides and 14 over and under. */
+.pad-kit.pr-dialog.wide.tf-dialog { width: 1040px; height: 680px; }
+.pr-dialog.wide.tf-dialog .pr-dlg-head { padding: 20px 24px 0; }
+.pr-dialog.wide.tf-dialog .pr-dlg-body { display: flex; flex-direction: column; padding: 16px 24px; overflow: hidden; }
+.pr-dialog.wide.tf-dialog .pr-dlg-foot { align-items: center; padding: 14px 24px; }
+/* The columns (63-68): the formats 230 wide, 20 before the editor, each
+   scrolling up and down by itself, never sideways (73 and 106-107). The
+   editor keeps its room while no format is picked (42, Hidden). */
+.tf-dialog .tf-body { display: grid; grid-template-columns: 230px minmax(0, 1fr); column-gap: 20px; flex: 1 1 auto; min-height: 0; }
+.tf-dialog .tf-column { min-height: 0; overflow-x: hidden; overflow-y: auto; }
+.tf-dialog .tf-editor.tf-hidden { visibility: hidden; }
+/* FormatList (75-88): PartList (App.xaml 998-1010), its rows alone, and
+   PartListItem (1014-1047), 38 tall at the least with 12 at its sides,
+   corners 6 and 4 under each (80), in the sub row's text, the row-hover
+   fill under the pointer and the hand. The picked row stands on the ember
+   fill in the primary text at SemiBold. A name too long is cut short with
+   an ellipsis (85). */
+.tf-dialog .tf-list { display: flex; flex-direction: column; outline: none; }
+.tf-dialog .tf-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 38px;
+    margin-bottom: 4px;
+    padding: 0 12px;
+    border-radius: 6px;
+    color: var(--SubRowTextBrush);
+    cursor: pointer;
+    outline: none;
+}
+.tf-dialog .tf-item:hover { background: var(--SteelCardHoverBrush); }
+.tf-dialog .tf-item.picked { background: var(--EmberCardPickBrush); color: var(--TextFillColorPrimaryBrush); font-weight: 600; }
+.tf-dialog .tf-item-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* The theme's focus visual on a ListBoxItem (Aero2.NormalColor.xaml
+   2240-2248), as pages/profiles.css draws it, while the keyboard brought
+   the focus there. */
+.tf-dialog .tf-item.kb::after {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    pointer-events: none;
+    background:
+        repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 3px) left top / 100% 1px no-repeat,
+        repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 3px) left bottom / 100% 1px no-repeat,
+        repeating-linear-gradient(180deg, #000 0 1px, transparent 1px 3px) left top / 1px 100% no-repeat,
+        repeating-linear-gradient(180deg, #000 0 1px, transparent 1px 3px) right top / 1px 100% no-repeat;
+}
+/* Add, Duplicate and Delete (91-102), 6 apart and 6 between lines, 8 under
+   the list. Add is DialogButton 32 tall at the least with 12 at its sides
+   (Dialogs.xaml 32-39), Duplicate DialogQuietButton and Delete
+   DialogQuietDangerButton 32 tall with 10 at their sides (59-67 and
+   77-87). */
+.tf-dialog .tf-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tf-dialog .ui-button.tf-add { min-height: 32px; padding: 0 12px; border-radius: 6px; font-size: 14px; }
+/* The quiet buttons, DialogQuietButton on QuietPlainButton (App.xaml
+   947-958): corners 6 and words at 14 in the secondary text on no fill or
+   line, the button's hover fill under the pointer and the pressed fill and
+   words while pressed, and the disabled words on no fill (wpfui
+   Button.xaml 186-206). Delete's words are the danger ink. */
+.tf-dialog .ui-button.tf-quiet {
+    min-height: 36px;
+    padding: 0 16px;
+    border-color: transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 14px;
+}
+.tf-dialog .ui-button.tf-quiet.danger { color: var(--DangerInkBrush); }
+.tf-dialog .ui-button.tf-quiet:hover:not(:disabled) { border-color: transparent; background: var(--ButtonBackgroundPointerOver); }
+.tf-dialog .ui-button.tf-quiet:active:not(:hover):not(:disabled) { border-color: transparent; background: transparent; }
+.tf-dialog .ui-button.tf-quiet:hover:active:not(:disabled) {
+    border-color: transparent;
+    background: var(--ButtonBackgroundPressed);
+    color: var(--ButtonForegroundPressed);
+}
+.tf-dialog .ui-button.tf-quiet:disabled { border-color: transparent; background: transparent; color: var(--ButtonForegroundDisabled); }
+.tf-dialog .ui-button.tf-small { min-height: 32px; padding: 0 10px; }
+/* FormatLabel (25-27): DialogLabel 110 wide, 10 before its control, in the
+   middle of its line, its words wrapping. FormatInlineLabel (29-33): 10
+   before its control. Both in the primary text. */
+.tf-dialog .tf-label { flex: none; width: 110px; margin-right: 10px; color: var(--TextFillColorPrimaryBrush); overflow-wrap: break-word; }
+.tf-dialog .tf-inline { flex: none; margin-right: 10px; color: var(--TextFillColorPrimaryBrush); }
+/* Name and Required Key (112 and 295): DialogTextBox taking the rest of the
+   row (pages/profiles.css, .pr-dlg-name). */
+.pad-kit .text-box.tf-fill { flex: 1 1000000000 0px; min-height: 34px; padding: 0 12px; border-radius: 6px; }
+/* PacketsLine and GearLine (120 and 300): FlexLinePanel, each part on lines
+   42 tall at the least that wrap, 22 apart with no gap between lines. */
+.tf-dialog .tf-line { display: flex; flex-wrap: wrap; align-items: center; column-gap: 22px; }
+.tf-dialog .tf-part { display: flex; align-items: center; min-height: 42px; }
+/* Fields (152-155): DialogHead3 14 under the line and nothing under it. */
+.tf-dialog .pr-dlg-head3.tf-head { margin: 14px 0 0; }
+/* FieldHeads and each field row (160-197 and 203-261): the columns 1.1,
+   1.55, 0.7, 0.75, 0.7, 0.6 and 0.6 shares and 32 for the remove, 6
+   apart. The heads stand 8 under Fields and each row 6 under the last.
+   JSON Key spans Offset's and Type's columns. */
+.tf-dialog .tf-cols {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.55fr) minmax(0, 0.7fr) minmax(0, 0.75fr) minmax(0, 0.7fr) minmax(0, 0.6fr) minmax(0, 0.6fr) 32px;
+    column-gap: 6px;
+    align-items: center;
+}
+.tf-dialog .tf-heads { margin-top: 8px; }
+.tf-dialog .tf-row { margin-top: 6px; }
+.tf-dialog .tf-c-name { grid-column: 1; }
+.tf-dialog .tf-c-target { grid-column: 2; }
+.tf-dialog .tf-c-offset { grid-column: 3; }
+.tf-dialog .tf-c-type { grid-column: 4; }
+.tf-dialog .tf-c-key { grid-column: 3 / span 2; }
+.tf-dialog .tf-c-scale { grid-column: 5; }
+.tf-dialog .tf-c-min { grid-column: 6; }
+.tf-dialog .tf-c-max { grid-column: 7; }
+.tf-dialog .tf-remove { grid-column: 8; }
+/* EditorSubHead (App.xaml 1050-1055): 12 SemiBold in the tertiary text,
+   cut short with an ellipsis (178). */
+.tf-dialog .tf-subhead { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--TextFillColorTertiaryBrush); font-size: 12px; font-weight: 600; }
+/* A row's boxes (FieldBox, 46-48, on DialogTextBox, Dialogs.xaml 164-170):
+   34 tall at the least with the text 12 in, corners 6, filling their
+   columns. */
+.tf-dialog .text-box.tf-cell { box-sizing: border-box; width: 100%; min-width: 0; min-height: 34px; padding: 0 12px; border-radius: 6px; }
+/* FormatNumberBox (37-44): WPF-UI's NumberBox with no spin and no clear
+   button, 34 tall at the least, 10 inside at its sides with the text
+   view's 2, 90 wide where it stands on a line (133 and 313), and filling
+   its column in a row. */
+.tf-dialog .tf-number { display: inline-flex; align-items: center; min-width: 0; }
+.tf-dialog .tf-number > .ui-spin { display: none; }
+.tf-dialog .tf-number > .text-box { box-sizing: border-box; width: 100%; min-width: 0; min-height: 34px; padding: 0 12px; border-radius: 6px; }
+.tf-dialog .tf-number.tf-w90 { width: 90px; }
+/* A row's remove (253-260): DialogIconButton (Dialogs.xaml 89-92), the
+   quiet reset in the secondary text, its X 14 across drawn 1.2 wide. */
+.tf-dialog .ui-button.quiet-reset.tf-remove:not(:hover):not(:focus-visible) { color: var(--TextFillColorSecondaryBrush); }
+/* Add Field (269-280): the quiet button 8 under the rows, pulled 16 left
+   so its plus stands on the column's edge, the plus 8 before its words. */
+.tf-dialog .ui-button.tf-add-field { display: inline-flex; align-items: center; gap: 8px; margin: 8px 0 0 -16px; }
+/* More (285-288): DialogMoreRow 14 under Add Field. */
+.tf-dialog .pr-dlg-more.tf-more { margin-top: 14px; }
+/* ProblemText (54-55): DialogFootNote (Dialogs.xaml 159-163), 13 and
+   wrapping, in the wait color, taking the room the buttons leave from a
+   basis of 160. */
+.tf-dialog .tf-problem { flex: 1 1 160px; min-width: 0; color: var(--WaitBrush); font-size: 13px; overflow-wrap: break-word; }

@@ -17,6 +17,10 @@
 
     // PadForge's words (Strings.resx at bb59658c8, line by key).
     var W = {
+        Common_Save: "Save",                                         // 62
+        Common_Cancel: "Cancel",                                     // 63
+        Common_Delete: "Delete",                                     // 64
+        Common_Add: "Add",                                           // 65
         Common_Remove: "Remove",                                     // 66
         Common_Copy: "Copy",                                         // 71
         Common_Duplicate: "Duplicate",                               // 73
@@ -60,6 +64,7 @@
         Extras_HeadTracking_UdpHint: "OpenTrack and anything that sends its UDP format.", // 476
         Extras_HeadTracking_Range: "Range",                          // 477
         Extras_HeadTracking_AxisNote: "Per-Axis Range. Zero follows the range above.", // 478
+        Extras_GameTelemetry_UnknownGames: "Games PadForge Does Not Know", // 479
         Extras_Overlays_WhatShows: "What Shows",                     // 481
         Extras_Overlays_MenuHint: "The ring, grid or bar of a menu while it is open.", // 482
         Extras_Overlays_ShiftLayerHint: "The layer\u2019s name when a shift layer turns on, for the time that layer " +
@@ -277,6 +282,8 @@
             "such as SimHub keeps receiving it. 0 forwards nothing.", // 6222
         Dashboard_GameTelemetryFullSpeed: "Full Speed (km/h)",       // 6223
         Dashboard_GameTelemetryFullSpeed_Tooltip: "The speed that moves the Speed axis all the way.", // 6224
+        Dashboard_GameTelemetryFormats: "Custom Formats\u2026",      // 6225
+        Dashboard_GameTelemetryFormats_Tooltip: "Describes the packets of a game PadForge does not know, field by field.", // 6226
         Dashboard_GameTelemetryFooter: "Turn on telemetry output in each game and point it at this PC and port. F1, " +
             "the Codemasters games and EA SPORTS WRC use 20777 unless changed, Project CARS 2 and Automobilista 2 " +
             "always use 5606, and MrHokss\u2019s plugin for the truck simulators uses 49001. Assetto Corsa and ACC need " +
@@ -322,6 +329,41 @@
         TwitchChat_RestoreButton: "Restore Usual Words",             // 6265
         TwitchChat_RestoreButton_Tooltip: "Adds back any of the preset words you removed: a, b, x, y, lb, rb, lt, rt, " +
             "select, start, ls, rs, up, down, left and right.",      // 6266
+        Telemetry_Formats_Title: "Custom Formats",                   // 6290
+        Telemetry_Formats_Description: "Describe the telemetry packets of a game PadForge does not know.", // 6291
+        Telemetry_Formats_Add: "Add Format",                         // 6292
+        Telemetry_Formats_Name: "Name",                              // 6294
+        Telemetry_Formats_Kind: "Packets",                           // 6295
+        Telemetry_Formats_Length: "Length (bytes)",                  // 6298
+        Telemetry_Formats_Length_Tooltip: "Only packets of exactly this many bytes are read with this format. With 0, " +
+            "any packet is read, and Auto-Detect leaves the format alone, so pick it by name.", // 6299
+        Telemetry_Formats_Key: "Required Key",                       // 6300
+        Telemetry_Formats_Key_Tooltip: "Only JSON packets that carry this key are read with this format. Left empty, any " +
+            "packet is read, and Auto-Detect leaves the format alone, so pick it by name.", // 6301
+        Telemetry_Formats_ByteOrder: "Byte Order",                   // 6302
+        Telemetry_Formats_ByteOrder_Tooltip: "Little-Endian puts each number\u2019s least significant byte first, as games " +
+            "on a PC almost always do. Big-Endian puts the most significant byte first.", // 6303
+        Telemetry_Formats_GearValues: "Gear Values",                 // 6306
+        Telemetry_Formats_GearValues_Tooltip: "The gear field has its own numbers for reverse and neutral, as Forza\u2019s 0 " +
+            "and 11 are. When this is off, a negative gear is reverse and 0 is neutral.", // 6307
+        Telemetry_Formats_GearReverse: "Reverse",                    // 6308
+        Telemetry_Formats_GearNeutral: "Neutral",                    // 6309
+        Telemetry_Formats_More: "Required Key for JSON packets, gear values", // 6310
+        Telemetry_Formats_Fields: "Fields",                          // 6311
+        Telemetry_Formats_FieldsHint: "Each field reads a number at its offset, or under its key in JSON (dots reach into " +
+            "nested objects), and multiplies it by the scale. After the scale, speed is in km/h, the pedals run from 0 to 1, " +
+            "and steering from -1 at full left to 1 at full right. A variable\u2019s axis runs from its Min at rest to its " +
+            "Max at full.",                                          // 6312
+        Telemetry_Formats_ColTarget: "Reads Into",                   // 6313
+        Telemetry_Formats_ColName: "Variable Name",                  // 6314
+        Telemetry_Formats_ColOffset: "Offset",                       // 6315
+        Telemetry_Formats_ColType: "Type",                           // 6316
+        Telemetry_Formats_ColKey: "JSON Key",                        // 6317
+        Telemetry_Formats_ColScale: "Scale",                         // 6318
+        Telemetry_Formats_ColMin: "Min",                             // 6319
+        Telemetry_Formats_ColMax: "Max",                             // 6320
+        Telemetry_Formats_AddField: "Add Field",                     // 6321
+        Telemetry_Formats_RemoveField: "Remove Field",               // 6322
         Dashboard_ScreenOverlay: "Screen Overlay",                   // 6428
         Dashboard_ScreenOverlayDescription: "A picture, a timer, the time or a lightbar\u2019s color above other " +
             "windows, with no keyboard screen needed.",              // 6429
@@ -1119,9 +1161,6 @@
     }
 
     // -- Game Telemetry's page (1047-1172) --
-    // Games PadForge Does Not Know (1159-1166) waits for the custom formats
-    // dialog its button opens (GameTelemetryFormatsButton_Click,
-    // ExtrasPage.xaml.cs 182-188) to come to the page.
 
     function gameTelemetryPage(m, x) {
         var vm = m.vm, kit = m.kit;
@@ -1177,6 +1216,19 @@
         var speedReset = commandReset(m, "ResetGameTelemetryFullSpeedCommand", W.Dashboard_GameTelemetryFullSpeed);
         speedRow.add(speed, speedReset);
         more.body.appendChild(speedRow);
+        // Games PadForge Does Not Know (1162-1169), outside the part the
+        // switch rests, so its button stays live with the switch off:
+        // ExtraButton, which opens CustomTelemetryFormatsDialog
+        // (GameTelemetryFormatsButton_Click, ExtrasPage.xaml.cs 182-188), and
+        // the box holds it as the Dashboard's CustomTelemetryFormatsDialog
+        // until it closes (Custom Formats, below).
+        var formatsRow = row(m, W.Extras_GameTelemetry_UnknownGames);
+        var formats = S.h("button", "ui-button ex-button", W.Dashboard_GameTelemetryFormats);
+        formats.type = "button";
+        formats.title = W.Dashboard_GameTelemetryFormats_Tooltip;
+        formats.addEventListener("click", function () { m.src.invoke(vm, "GameTelemetryFormatsButton_Click"); });
+        formatsRow.add(formats);
+        more.body.appendChild(formatsRow);
         function rests() {
             var on = vm.EnableGameTelemetry === true, udp = on && vm.GameTelemetryReadsUdp === true;
             pick.disabled = !on;
@@ -1645,35 +1697,39 @@
         window.BoxDialogWindow.unmount(v, restore);
     }
 
-    // The dialog the Dashboard holds (root.Live.Engine), from each graph
+    // The dialogs the Dashboard holds (root.Live.Engine), from each graph
     // on, as pages/pad-presets.js follows Controller Presets: a new dialog
-    // in place of the one shown, none when it goes back to null. It shows
+    // in place of the one shown, none when it goes back to null. Each shows
     // wherever the page is, as a dialog stays over PadForge's window.
-    function followChat() {
+    function followDialogs() {
         var M = model();
         if (!M || !M.onGraph) return;
+        var followed = [
+            { prop: "ChatCommandsDialog", shown: function () { return chatShown; }, open: openChat, close: closeChat },
+            { prop: "CustomTelemetryFormatsDialog", shown: function () { return tfShown; }, open: openTf, close: closeTf }
+        ];
         var rootSrc = null, liveSrc = null, engineSrc = null;
         M.onGraph(function (root) {
             [rootSrc, liveSrc, engineSrc].forEach(function (s) { if (s) s.close(); });
             liveSrc = engineSrc = null;
-            closeChat(false);
+            followed.forEach(function (f) { f.close(false); });
             var Kit = window.BoxPadKit;
             if (!Kit || !window.BoxDialogWindow) return;
             rootSrc = new Kit.Source();
             var engine = null;
-            function sync() {
-                var d = engine ? known(engine.ChatCommandsDialog) : null;
-                if (chatShown ? chatShown.obj === d : !d) return;
-                var before = chatShown ? chatShown.before : document.activeElement;
-                closeChat(!d);
-                if (d) openChat(d, before);
+            function sync(f) {
+                var d = engine ? known(engine[f.prop]) : null, s = f.shown();
+                if (s ? s.obj === d : !d) return;
+                var before = s ? s.before : document.activeElement;
+                f.close(!d);
+                if (d) f.open(d, before);
             }
             function followEngine(live) {
                 if (engineSrc) engineSrc.close();
                 engineSrc = new Kit.Source();
                 engine = live ? known(live.Engine) : null;
-                if (engine) engineSrc.watch(engine, "ChatCommandsDialog", sync);
-                sync();
+                if (engine) followed.forEach(function (f) { engineSrc.watch(engine, f.prop, function () { sync(f); }); });
+                followed.forEach(sync);
             }
             function followLive() {
                 if (liveSrc) liveSrc.close();
@@ -1685,6 +1741,452 @@
             rootSrc.watch(root, "Live", followLive);
             followLive();
         });
+    }
+
+    // -- Custom Formats --
+    // PadForge's CustomTelemetryFormatsDialog
+    // (Views/CustomTelemetryFormatsDialog.xaml and .xaml.cs), which Games
+    // PadForge Does Not Know's button opens. The box runs the dialog's own
+    // lines and holds it as the Dashboard's CustomTelemetryFormatsDialog
+    // until it closes (model/TelemetryFormats.cs). The page draws the dialog
+    // from the members the box sends, sets the picked format's members and
+    // its fields' as the XAML binds them, and sends each press as a call.
+    // BoxDialogWindow
+    // (pages/profiles.js) draws the window, wide, 1040 by 680 and with no X,
+    // its body still and each column scrolling by itself (10-12 and 22).
+    //
+    // Not ported: PageUp and PageDown in the formats' list, which WPF's
+    // ListBox moves by a page (wpf ListBox.cs 474-480), and the list's text
+    // search (wpf TextSearch.cs). A Scale, Min or Max that is no number
+    // keeps its text and leaves the field as it was, where WPF also draws
+    // the box's validation error.
+
+    // The dialog drawn now, or null.
+    var tfShown = null;
+
+    // A call on the dialog, while it is the one drawn.
+    function tfCall(v, name, arg) {
+        if (tfShown === v) v.src.invoke(v.obj, name, arg);
+    }
+
+    // The pickers' choices (TelemetryChoices, CustomTelemetryFormatEditor.cs
+    // 289-336), which the box gives as its root's TelemetryChoices.
+    function tfChoices(name) {
+        var M = model(), r = M && M.root(), c = r && r.TelemetryChoices;
+        return list(c && c[name]).map(function (x) { return { text: str(x.Display), value: x.Value }; });
+    }
+
+    // What the shared parts read for a member of the picked format or of
+    // one of its fields: the object, the editor's Source and the kit.
+    function tfBind(v, obj) { return { vm: obj, src: v.ed, kit: window.BoxPadKit }; }
+
+    // A picker bound by SelectedValue to a choice's Value (125-127, 142-146,
+    // 225-228 and 233-237): an enum by its name or a bool, which the box
+    // takes as the member's own type.
+    function tfSelect(v, obj, prop, items, label, tip) {
+        var select = S.h("select", "tf-select");
+        select.setAttribute("data-ui", "ComboBox");
+        select.setAttribute("aria-label", label);
+        if (tip) select.setAttribute("data-tip", tip);
+        items.forEach(function (it, i) {
+            var opt = S.h("option", null, it.text);
+            opt.value = String(i);
+            select.appendChild(opt);
+        });
+        function pick(now) {
+            var at = -1;
+            items.forEach(function (it, i) { if (it.value === now) at = i; });
+            select.selectedIndex = at;
+            if (UI && UI.refresh) UI.refresh(select);
+        }
+        pick(obj[prop]);
+        select.addEventListener("change", function () {
+            var it = items[Number(select.value)];
+            if (!it) return;
+            v.ed.set(obj, prop, it.value);
+            v.ed.settle(obj, prop, function (now) { pick(now); });
+        });
+        v.ed.watch(obj, prop, function (now) { pick(now); });
+        return select;
+    }
+
+    // A double in a TextBox bound with UpdateSourceTrigger=LostFocus
+    // (242-252): its text goes to the box when the box loses the focus with
+    // a new text, as a number, and the box's value shows again once it has
+    // answered. A text that is no number stays and sends nothing.
+    function tfDouble(v, obj, prop, label) {
+        var input = window.BoxPadKit.keyboardRing(v.ed, S.h("input", "text-box tf-cell"));
+        input.type = "text";
+        input.spellcheck = false;
+        input.autocomplete = "off";
+        input.setAttribute("aria-label", label);
+        function shown() { input.value = typeof obj[prop] === "number" ? String(obj[prop]) : ""; }
+        shown();
+        input.addEventListener("change", function () {
+            var t = input.value.trim(), n = t === "" ? NaN : Number(t);
+            if (!isFinite(n)) return;
+            v.ed.set(obj, prop, n);
+            v.ed.settle(obj, prop, shown);
+        });
+        v.ed.watch(obj, prop, function () { if (document.activeElement !== input) shown(); });
+        return input;
+    }
+
+    // An X or a plus drawn as a stroke, as the XAML's Paths draw them
+    // (257-259 and 273-276).
+    function tfStroke(d) {
+        var NS = "http://www.w3.org/2000/svg";
+        var s = document.createElementNS(NS, "svg");
+        s.setAttribute("width", "14");
+        s.setAttribute("height", "14");
+        s.setAttribute("viewBox", "0 0 14 14");
+        s.setAttribute("aria-hidden", "true");
+        var p = document.createElementNS(NS, "path");
+        p.setAttribute("d", d);
+        p.setAttribute("fill", "none");
+        p.setAttribute("stroke", "currentColor");
+        p.setAttribute("stroke-width", "1.2");
+        p.setAttribute("stroke-linecap", "round");
+        s.appendChild(p);
+        return s;
+    }
+
+    // A part shown while a member holds, as BoolToVisibilityConverter
+    // collapses it.
+    function tfShows(v, obj, prop, node) {
+        function shown() { node.hidden = obj[prop] !== true; }
+        shown();
+        v.ed.watch(obj, prop, shown);
+    }
+
+    // A field row (202-261) in the heads' columns: its name, enabled for a
+    // variable, what it reads into, the offset and the type for a binary
+    // format or the key across both for a JSON one, the scale, Min and
+    // Max, the last two enabled for a variable, and its remove.
+    function tfFieldRow(v, field) {
+        var b = tfBind(v, field);
+        var r = S.h("div", "tf-cols tf-row");
+        var name = textField(b, "Name", W.Telemetry_Formats_ColName, {});
+        name.classList.add("tf-cell", "tf-c-name");
+        var target = tfSelect(v, field, "Target", tfChoices("Targets"), W.Telemetry_Formats_ColTarget);
+        target.classList.add("tf-c-target");
+        var offset = numberBox(b, "Offset", W.Telemetry_Formats_ColOffset, { min: 0, max: 65506 });
+        offset.classList.add("tf-number", "tf-c-offset");
+        var type = tfSelect(v, field, "Type", tfChoices("Types"), W.Telemetry_Formats_ColType);
+        type.classList.add("tf-c-type");
+        var key = textField(b, "Key", W.Telemetry_Formats_ColKey, {});
+        key.classList.add("tf-cell", "tf-c-key");
+        var scale = tfDouble(v, field, "Scale", W.Telemetry_Formats_ColScale);
+        scale.classList.add("tf-c-scale");
+        var min = tfDouble(v, field, "Min", W.Telemetry_Formats_ColMin);
+        min.classList.add("tf-c-min");
+        var max = tfDouble(v, field, "Max", W.Telemetry_Formats_ColMax);
+        max.classList.add("tf-c-max");
+        var remove = S.h("button", "ui-button quiet-reset tf-remove");
+        remove.type = "button";
+        remove.title = W.Telemetry_Formats_RemoveField;
+        remove.setAttribute("aria-label", W.Telemetry_Formats_RemoveField);
+        remove.appendChild(tfStroke("M 3.5,3.5 L 10.5,10.5 M 10.5,3.5 L 3.5,10.5"));
+        remove.addEventListener("click", function () { tfCall(v, "RemoveFieldButton_Click", field); });
+        [name, target, offset, type, key, scale, min, max, remove].forEach(function (x) { r.appendChild(x); });
+        tfShows(v, field, "IsBinary", offset);
+        tfShows(v, field, "IsBinary", type);
+        tfShows(v, field, "IsJson", key);
+        function variable() {
+            var on = field.IsVariable === true;
+            name.disabled = min.disabled = max.disabled = !on;
+        }
+        variable();
+        v.ed.watch(field, "IsVariable", variable);
+        return r;
+    }
+
+    // The editor (106-330) for the picked format, drawn again when another
+    // is picked. Hidden keeps its room while no format is picked (42).
+    function tfEditor(v) {
+        var Kit = window.BoxPadKit, d = v.obj;
+        if (v.ed) v.ed.close();
+        v.ed = new Kit.Source();
+        v.editor.textContent = "";
+        v.editor.classList.toggle("tf-hidden", d.EditorScrollVisible !== true);
+        var fmt = known(d.EditorPanelDataContext);
+        if (!fmt) return;
+        var b = tfBind(v, fmt);
+
+        // Name (109-115): a row 42 tall at the least, the box taking the
+        // rest of it.
+        var nameRow = Kit.settingRow({ minHeight: 42 });
+        var name = textField(b, "Name", W.Telemetry_Formats_Name, {});
+        name.classList.add("tf-fill");
+        name.setAttribute("data-fills", "");
+        nameRow.add(S.h("div", "tf-label", W.Telemetry_Formats_Name), name);
+        v.editor.appendChild(nameRow);
+
+        // What the packets are (117-148): Packets, and Length and Byte
+        // Order for a binary format, each with its label, on lines 42 tall
+        // at the least that wrap, 22 apart.
+        var line = S.h("div", "tf-line");
+        var kindPart = S.h("div", "tf-part");
+        kindPart.appendChild(S.h("div", "tf-label", W.Telemetry_Formats_Kind));
+        kindPart.appendChild(tfSelect(v, fmt, "Kind", tfChoices("Kinds"), W.Telemetry_Formats_Kind));
+        var lengthPart = S.h("div", "tf-part");
+        lengthPart.appendChild(S.h("div", "tf-inline", W.Telemetry_Formats_Length));
+        var length = numberBox(b, "Length", W.Telemetry_Formats_Length, { min: 0, max: 65507, tip: W.Telemetry_Formats_Length_Tooltip });
+        length.classList.add("tf-number", "tf-w90");
+        lengthPart.appendChild(length);
+        var orderPart = S.h("div", "tf-part");
+        orderPart.appendChild(S.h("div", "tf-inline", W.Telemetry_Formats_ByteOrder));
+        orderPart.appendChild(tfSelect(v, fmt, "BigEndian", tfChoices("ByteOrders"), W.Telemetry_Formats_ByteOrder,
+            W.Telemetry_Formats_ByteOrder_Tooltip));
+        [kindPart, lengthPart, orderPart].forEach(function (x) { line.appendChild(x); });
+        tfShows(v, fmt, "IsBinary", lengthPart);
+        tfShows(v, fmt, "IsBinary", orderPart);
+        v.editor.appendChild(line);
+
+        // Fields (152-155), DialogHead3 14 under the line, with what a field
+        // reads as its tooltip, and the column heads 8 under it in the rows'
+        // columns (160-197): Offset and Type for a binary format, JSON Key
+        // across both for a JSON one.
+        var head = S.h("div", "pr-dlg-head3 tf-head", W.Telemetry_Formats_Fields);
+        head.title = W.Telemetry_Formats_FieldsHint;
+        head.setAttribute("role", "heading");
+        head.setAttribute("aria-level", "2");
+        v.editor.appendChild(head);
+        var heads = S.h("div", "tf-cols tf-heads");
+        [["tf-c-name", W.Telemetry_Formats_ColName], ["tf-c-target", W.Telemetry_Formats_ColTarget],
+         ["tf-c-offset", W.Telemetry_Formats_ColOffset, "IsBinary"], ["tf-c-type", W.Telemetry_Formats_ColType, "IsBinary"],
+         ["tf-c-key", W.Telemetry_Formats_ColKey, "IsJson"], ["tf-c-scale", W.Telemetry_Formats_ColScale],
+         ["tf-c-min", W.Telemetry_Formats_ColMin], ["tf-c-max", W.Telemetry_Formats_ColMax]].forEach(function (c) {
+            var t = S.h("div", "tf-subhead " + c[0], c[1]);
+            heads.appendChild(t);
+            if (c[2]) tfShows(v, fmt, c[2], t);
+        });
+        v.editor.appendChild(heads);
+        var rows = S.h("div", "tf-rows");
+        v.editor.appendChild(rows);
+        function rowsShown() {
+            rows.textContent = "";
+            list(fmt.Fields).filter(known).forEach(function (f) { rows.appendChild(tfFieldRow(v, f)); });
+            if (v.live && UI && UI.upgrade) UI.upgrade(rows);
+        }
+        rowsShown();
+        v.ed.watch(fmt, "Fields", rowsShown);
+
+        // Add Field (269-280): the quiet button 8 under the rows, pulled 16
+        // left so its plus stands on the column's edge.
+        var addField = S.h("button", "ui-button tf-quiet tf-add-field");
+        addField.type = "button";
+        addField.setAttribute("aria-label", W.Telemetry_Formats_AddField);
+        addField.appendChild(tfStroke("M 7,2.9 L 7,11.1 M 2.9,7 L 11.1,7"));
+        addField.appendChild(S.h("span", null, W.Telemetry_Formats_AddField));
+        addField.addEventListener("click", function () { tfCall(v, "AddFieldButton_Click"); });
+        v.editor.appendChild(addField);
+
+        // More (285-328), 14 under Add Field: Required Key for a JSON
+        // format, and the gear values, Reverse and Neutral live while Gear
+        // Values is on. It opens by itself for a format that uses either
+        // (47), and its opening goes to the box as FormatMoreIsExpanded.
+        var Win = window.BoxDialogWindow;
+        var more = Win.moreRow(v.editor, { id: "tf-more", header: W.Common_More, hint: W.Telemetry_Formats_More,
+            expanded: d.FormatMoreIsExpanded === true });
+        more.node.classList.add("tf-more");
+        more.toggle.addEventListener("click", function () {
+            v.ed.set(d, "FormatMoreIsExpanded", more.node.classList.contains("expanded"));
+        });
+        v.ed.watch(d, "FormatMoreIsExpanded", function () { more.expand(d.FormatMoreIsExpanded === true); });
+        var keyRow = Kit.settingRow({ minHeight: 42 });
+        var keyLabel = S.h("div", "tf-label", W.Telemetry_Formats_Key);
+        keyLabel.title = W.Telemetry_Formats_Key_Tooltip;
+        var key = textField(b, "Key", W.Telemetry_Formats_Key, { tip: W.Telemetry_Formats_Key_Tooltip });
+        key.classList.add("tf-fill");
+        key.setAttribute("data-fills", "");
+        keyRow.add(keyLabel, key);
+        tfShows(v, fmt, "IsJson", keyRow);
+        more.site.appendChild(keyRow);
+        var gear = S.h("div", "tf-line");
+        var gearPart = S.h("div", "tf-part");
+        var gearLabel = S.h("div", "tf-label", W.Telemetry_Formats_GearValues);
+        gearLabel.title = W.Telemetry_Formats_GearValues_Tooltip;
+        gearPart.appendChild(gearLabel);
+        gearPart.appendChild(Kit.switchCheck(v.ed, fmt, "UseGearValues", W.Telemetry_Formats_GearValues,
+            W.Telemetry_Formats_GearValues_Tooltip));
+        gear.appendChild(gearPart);
+        var gearBoxes = [["GearReverse", W.Telemetry_Formats_GearReverse], ["GearNeutral", W.Telemetry_Formats_GearNeutral]].map(function (g) {
+            var part = S.h("div", "tf-part");
+            part.appendChild(S.h("div", "tf-inline", g[1]));
+            var box = numberBox(b, g[0], g[1], { min: -1000, max: 1000 });
+            box.classList.add("tf-number", "tf-w90");
+            part.appendChild(box);
+            gear.appendChild(part);
+            return box;
+        });
+        function gearLive() {
+            var on = fmt.UseGearValues === true;
+            gearBoxes.forEach(function (x) { x.setEnabled(on); });
+        }
+        gearLive();
+        v.ed.watch(fmt, "UseGearValues", gearLive);
+        more.site.appendChild(gear);
+        if (v.live && UI && UI.upgrade) UI.upgrade(v.editor);
+    }
+
+    // The list's one stop for Tab (TabNavigation Once, wpf ListBox.cs 62):
+    // the picked row, the first while none is picked.
+    function tfStop(v) {
+        var at = v.obj.FormatListSelectedIndex;
+        v.rows.forEach(function (r, i) { r.tabIndex = (at >= 0 ? i === at : i === 0) ? 0 : -1; });
+    }
+
+    // Picks the format at a place in the list, as a press or a key picks
+    // the row (57-58), and gives its row the focus.
+    function tfPick(v, at) {
+        if (at < 0 || at >= v.rows.length) return;
+        v.rows[at].focus({ preventScroll: true });
+        if (v.obj.FormatListSelectedIndex !== at) v.src.set(v.obj, "FormatListSelectedIndex", at);
+    }
+
+    // The formats (75-88): PartList's rows, each read by its name and cut
+    // short with an ellipsis, 4 apart, the picked one on the ember fill.
+    // A press picks a row, and the arrow keys, Home and End move the pick
+    // (wpf ListBox.cs 342-389).
+    function tfRows(v) {
+        if (v.ls) v.ls.close();
+        v.ls = new window.BoxPadKit.Source();
+        v.list.textContent = "";
+        v.rows = list(v.obj.FormatListItems).filter(known).map(function (f, i) {
+            var r = S.h("div", "tf-item");
+            r.setAttribute("role", "option");
+            var t = S.h("span", "tf-item-name");
+            r.appendChild(t);
+            function named() {
+                t.textContent = str(f.Name);
+                r.setAttribute("aria-label", str(f.Name));
+            }
+            named();
+            v.ls.watch(f, "Name", named);
+            r.addEventListener("mousedown", function (e) {
+                if (e.button !== 0) return;
+                e.preventDefault();
+                tfPick(v, i);
+            });
+            r.addEventListener("focus", function () { r.classList.toggle("kb", v.src.keyboardLast()); });
+            r.addEventListener("blur", function () { r.classList.remove("kb"); });
+            v.list.appendChild(r);
+            return r;
+        });
+        tfPicked(v);
+    }
+
+    function tfPicked(v) {
+        var at = v.obj.FormatListSelectedIndex;
+        v.rows.forEach(function (r, i) {
+            r.classList.toggle("picked", i === at);
+            r.setAttribute("aria-selected", i === at ? "true" : "false");
+        });
+        tfStop(v);
+    }
+
+    function tfListKeys(v) {
+        v.src.listen(v.list, "keydown", function (e) {
+            if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+            var i = v.rows.indexOf(e.target), to = -1;
+            if (i < 0) return;
+            if (e.key === "ArrowDown") to = Math.min(i + 1, v.rows.length - 1);
+            else if (e.key === "ArrowUp") to = Math.max(i - 1, 0);
+            else if (e.key === "Home") to = 0;
+            else if (e.key === "End") to = v.rows.length - 1;
+            else return;
+            e.preventDefault();
+            tfPick(v, to);
+        });
+    }
+
+    // The window: the formats' column 230 wide with Add, Duplicate and
+    // Delete under the list (70-104), 20 before the editor's column
+    // (106-330), and the foot (51-61): the first problem that stops a save,
+    // in the wait color, taking the room the buttons leave, then Cancel and
+    // Save, the default, so Enter saves. Save first takes the focus, which
+    // sends the text a box still holds, as 143-153 push it.
+    function openTf(d, before) {
+        var Win = window.BoxDialogWindow;
+        var v = tfShown = Win.view(d, before);
+        v.rows = [];
+        v.ed = null;
+        v.ls = null;
+        v.src.keyboardLast();
+        Win.frame(v, W.Telemetry_Formats_Title, { id: "tf-dlg", wide: true, cls: "tf-dialog" });
+        Win.subtitle(v, W.Telemetry_Formats_Description);
+        var body = S.h("div", "tf-body");
+        var left = S.h("div", "tf-column");
+        left.setAttribute("data-ui", "ScrollViewer");
+        v.list = S.h("div", "tf-list");
+        v.list.setAttribute("role", "listbox");
+        v.list.setAttribute("aria-label", W.Telemetry_Formats_Title);
+        left.appendChild(v.list);
+        var buttons = S.h("div", "tf-buttons");
+        var add = S.h("button", "ui-button tf-add", W.Common_Add);
+        add.type = "button";
+        add.setAttribute("aria-label", W.Telemetry_Formats_Add);
+        add.addEventListener("click", function () { tfCall(v, "AddFormatButton_Click"); });
+        var duplicate = S.h("button", "ui-button tf-quiet tf-small", W.Common_Duplicate);
+        duplicate.type = "button";
+        duplicate.addEventListener("click", function () { tfCall(v, "DuplicateFormatButton_Click"); });
+        var del = S.h("button", "ui-button tf-quiet tf-small danger", W.Common_Delete);
+        del.type = "button";
+        del.addEventListener("click", function () { tfCall(v, "DeleteFormatButton_Click"); });
+        [add, duplicate, del].forEach(function (x) { buttons.appendChild(x); });
+        left.appendChild(buttons);
+        v.editor = S.h("div", "tf-column tf-editor");
+        v.editor.setAttribute("data-ui", "ScrollViewer");
+        body.appendChild(left);
+        body.appendChild(v.editor);
+        v.body.appendChild(body);
+        function enabled() {
+            duplicate.disabled = d.DuplicateFormatButtonIsEnabled !== true;
+            del.disabled = d.DeleteFormatButtonIsEnabled !== true;
+        }
+        enabled();
+        v.src.watch(d, ["DuplicateFormatButtonIsEnabled", "DeleteFormatButtonIsEnabled"], enabled);
+        tfRows(v);
+        v.src.watch(d, "FormatListItems", function () { tfRows(v); });
+        v.src.watch(d, "FormatListSelectedIndex", function () { tfPicked(v); });
+        tfListKeys(v);
+        tfEditor(v);
+        v.src.watch(d, "EditorPanelDataContext", function () { tfEditor(v); });
+        v.src.watch(d, "EditorScrollVisible", function () { v.editor.classList.toggle("tf-hidden", d.EditorScrollVisible !== true); });
+
+        var problem = S.h("div", "tf-problem");
+        problem.setAttribute("aria-live", "polite");
+        function problemShown() { problem.textContent = str(d.ProblemTextText); }
+        problemShown();
+        v.src.watch(d, "ProblemTextText", problemShown);
+        var cancel = S.h("button", "ui-button pr-dlg-button", W.Common_Cancel);
+        cancel.type = "button";
+        cancel.addEventListener("click", function () { v.cancel(); });
+        var save = S.h("button", "ui-button ember-primary pr-dlg-button", W.Common_Save);
+        save.type = "button";
+        save.addEventListener("click", function () { v.enter(); });
+        [problem, cancel, save].forEach(function (x) { v.foot.appendChild(x); });
+        v.cancel = function () { tfCall(v, "CancelButton_Click"); };
+        v.enter = function () {
+            if (document.activeElement !== save) save.focus({ preventScroll: true });
+            tfCall(v, "SaveButton_Click");
+        };
+        Win.mount(v);
+        Win.run(v);
+        // The first part that takes the focus gets it (InitialFocus.First,
+        // 63): the list's stop, or Add with no format.
+        var first = v.rows.filter(function (r) { return r.tabIndex === 0; })[0] || add;
+        first.focus({ preventScroll: true });
+    }
+
+    function closeTf(restore) {
+        var v = tfShown;
+        if (!v) return;
+        tfShown = null;
+        if (v.ed) v.ed.close();
+        if (v.ls) v.ls.close();
+        window.BoxDialogWindow.unmount(v, restore);
     }
 
     // A TextBox as the boards draw one (ExtraField, 172-180), whose text
@@ -2527,5 +3029,5 @@
     S.page("extras", {
         build: function (root) { mount(root); }
     });
-    followChat();
+    followDialogs();
 })();
