@@ -27,7 +27,7 @@
 //   handles that press (ComboBox.cs 217-220, 1651-1686 and 1688-1709).
 //   After a left or middle press no click follows, and the next press
 //   lands. A right press's release goes on to what is under the pointer
-//   (PopupControlService.cs 189-209). The run presses with the real mouse.
+//   (PopupControlService.cs 190-210). The run presses with the real mouse.
 // - The list closes when a redraw takes its box off the page: here the
 //   left stick's Sensitivity list (5126-5135) is open, with the section
 //   unscrolled, as the slot's type changes and the section draws again
@@ -336,7 +336,7 @@
             + "nothing, as the ComboBox holds the mouse while its list is open and handles a press outside it (wpf ComboBox.cs 217-220, "
             + "1651-1686 and 1688-1709). After a left or middle press no click follows, as a button clicks only on a release while its own "
             + "press holds it (ButtonBase.cs 413-440 and 477-493), and the next press opens the list. A right press's release goes on, and "
-            + "its context menu reaches what is under the pointer (PopupControlService.cs 189-209). Pressed with the real mouse");
+            + "its context menu reaches what is under the pointer (PopupControlService.cs 190-210). Pressed with the real mouse");
 
         // Over the box: the box 8 over the bottom of the view.
         B.step("the list over its box");
