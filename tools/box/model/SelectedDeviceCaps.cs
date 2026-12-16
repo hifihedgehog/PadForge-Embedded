@@ -179,6 +179,9 @@ namespace PadForge.Views
             Strings.CultureChanged += page.RewordComposedLines;
             // PadPage_Loaded (564-583).
             page.SubscribeDeviceFactEvents();
+            // The Extended card's config and syncs (743-747, 547 and 778,
+            // ExtendedCard.cs).
+            page.WireExtendedCard();
             return page;
         }
 
