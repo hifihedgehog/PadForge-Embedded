@@ -407,6 +407,10 @@
     // outside programs, scripts and plugins reach
     // PadForge through its Windows named pipes, and the box offers no
     // network control channel.
+    // The views Automation hosts
+    // stay out with it: Assistants on the web, Assistants on this network
+    // and Answer from another device (AssistantsWebCard.xaml 19-214,
+    // AssistantsWebSwitch.xaml 21-190 and AssistantsAnswerRow.xaml 14-64).
     var EXTRAS = [
         {
             key: "WebController", group: "Play", symbol: "Globe24", title: W.Dashboard_WebController,
