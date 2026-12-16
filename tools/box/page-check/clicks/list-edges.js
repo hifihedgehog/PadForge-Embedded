@@ -16,6 +16,12 @@
 //   offsets before it pairs them (Popup.cs 2297 and 2343), and Bottom's
 //   second pair puts the target's top left on the child's bottom left
 //   (2513-2514).
+// - Under its box and over it alike, the list slides down 90 over 0.167 s
+//   on a circle's ease out (ComboBox.xaml 337-346) inside a window that
+//   ends at the list's top (273-276), so nothing shows over the top edge
+//   it comes to rest at. It does not fade (PopupAnimation None, 172), and
+//   it has no shadow until the slide is over (EffectThicknessDecorator.cs
+//   117-126). Its chevron turns over 0.167 s at an even rate (331-336).
 // - The list closes when a redraw takes its box off the page: here the
 //   left stick's Sensitivity list (5126-5135) is open, with the section
 //   unscrolled, as the slot's type changes and the section draws again
@@ -121,8 +127,50 @@
         };
     }
 
-    // The open list, once its drop or rise has run (controls.css ui-drop
-    // and ui-rise move it 12 over 0.167 s), so it stands where it rests.
+    // The list's slide as the click that opened it leaves it, paused and
+    // read at fixed times, then run to its end. At each time it must stand
+    // where the circle's ease out puts a slide of 90 over 0.167 s, show
+    // nothing over the top edge it comes to rest at, and have no fade and
+    // no shadow. At its end it has the shadow and no slide. Returns the
+    // readings for the notes.
+    function slide(what) {
+        var pop = popup();
+        if (!pop) throw new Error(what + ": no list is open");
+        var runs = pop.getAnimations();
+        var names = runs.map(function (x) { return x.animationName || "?"; }).join(", ");
+        if (runs.length !== 1 || runs[0].animationName !== "ui-drop") throw new Error(what + ": the list opened with " + (names || "no animation"));
+        var a = runs[0], rows = [];
+        a.pause();
+        [0, 30, 60, 100, 140].forEach(function (t) {
+            a.currentTime = t;
+            var cs = getComputedStyle(pop);
+            var m = /matrix\(([^)]*)\)/.exec(cs.transform);
+            var ty = m ? parseFloat(m[1].split(",")[5]) : NaN;
+            var c = /^inset\(\s*(-?[\d.]+)px/.exec(cs.clipPath);
+            var p = t / 167;
+            rows.push({
+                t: t, ty: ty, clip: c ? parseFloat(c[1]) : NaN, want: -90 * (1 - Math.sqrt(1 - (1 - p) * (1 - p))),
+                shadow: cs.boxShadow, opacity: cs.opacity, top: pop.getBoundingClientRect().top + (c ? parseFloat(c[1]) : NaN)
+            });
+        });
+        a.finish();
+        var end = getComputedStyle(pop), rest = pop.getBoundingClientRect().top;
+        rows.forEach(function (r) {
+            var at = what + " at " + r.t + " ms";
+            if (!near(r.ty, r.want, 0.5)) throw new Error(at + " stood " + r.ty.toFixed(2) + " from where it rests, not " + r.want.toFixed(2));
+            if (!near(r.clip, -r.ty, 0.05)) throw new Error(at + " showed from " + r.clip.toFixed(2) + " down on a slide of " + r.ty.toFixed(2));
+            if (!near(r.top, rest, 0.05)) throw new Error(at + " showed its top " + (r.top - rest).toFixed(2) + " from where it rests");
+            if (r.shadow !== "none") throw new Error(at + " had a shadow");
+            if (r.opacity !== "1") throw new Error(at + " was at opacity " + r.opacity);
+        });
+        if (end.transform !== "none") throw new Error(what + " still stood moved after its slide");
+        if (end.clipPath !== "inset(0px -30px -30px)") throw new Error(what + " is cut to " + end.clipPath + " after its slide");
+        if (end.boxShadow !== "rgba(32, 32, 32, 0.135) 0px 10px 20px 0px") throw new Error(what + " has the shadow " + end.boxShadow + " after its slide");
+        return rows.map(function (r) { return r.t + " ms " + r.ty.toFixed(2); }).join(", ");
+    }
+
+    // The open list, once its slide has run (controls.css ui-drop moves
+    // it 90 over 0.167 s), so it stands where it rests.
     async function opened(what) {
         var pop = await B.waitFor(popup, 2000, what);
         await B.waitFor(function () { return pop.getAnimations().length === 0; }, 2000, what + "'s opening to run");
@@ -213,13 +261,18 @@
         sel.boxCombo.box.scrollIntoView({ block: "center", inline: "nearest" });
         await B.sleep(150);
         await B.openList(sel.boxCombo.box, "the Sensitivity picker");
+        var slid = slide("the list under its box");
         await opened("the Sensitivity picker's list");
+        var turn = getComputedStyle(sel.boxCombo.box.querySelector(".ui-combo-chevron .ui-symbol"));
+        if (turn.transitionDuration !== "0.167s" || turn.transitionTimingFunction !== "linear")
+            throw new Error("the chevron turns over " + turn.transitionDuration + " on " + turn.transitionTimingFunction);
         var s = stand(sel, "under");
         if (s.above) throw new Error("with " + s.room.toFixed(1) + " under the box, the list opened over it");
         if (!near(s.top, 1, 1) || !near(s.left, 0, 1))
             throw new Error("the list under its box stands " + s.top.toFixed(2) + " under it and " + s.left.toFixed(2) + " from its left");
         if (s.width < s.boxWidth - 0.5) throw new Error("the list is " + s.width.toFixed(1) + " wide under a box " + s.boxWidth.toFixed(1) + " wide");
         out.notes.push("under the box: top " + s.top.toFixed(2) + " under it, left " + s.left.toFixed(2) + " from its left, " + s.width.toFixed(1) + " wide on a box " + s.boxWidth.toFixed(1) + " wide");
+        out.notes.push("the slide under the box: " + slid);
         await closeBy(sel, "the Sensitivity picker");
 
         // Over the box: the box 8 over the bottom of the view.
@@ -227,12 +280,14 @@
         undo = B.toViewBottom(sel.boxCombo.box, "the Sensitivity picker");
         await B.sleep(150);
         await B.openList(sel.boxCombo.box, "the Sensitivity picker");
+        slid = slide("the list over its box");
         await opened("the Sensitivity picker's list over its box");
         s = stand(sel, "over");
         if (!s.above) throw new Error("with " + s.room.toFixed(1) + " under the box, the list opened under it");
         if (!near(s.bottom, 1, 1) || !near(s.left, 0, 1))
             throw new Error("the list over its box has its bottom " + s.bottom.toFixed(2) + " from the box's top and its left " + s.left.toFixed(2) + " from the box's");
         out.notes.push("over the box, with " + s.room.toFixed(1) + " under it: the list's bottom " + s.bottom.toFixed(2) + " under the box's top");
+        out.notes.push("the slide over the box: " + slid);
         await closeBy(sel, "the Sensitivity picker");
         undo();
         undo = null;
@@ -241,6 +296,11 @@
             + "bottom 1 under the box's top: Placement Bottom with VerticalOffset 1, the offset moving the target's corners before they pair "
             + "(wpf Popup.cs 2297, 2343 and 2513-2514), the child's own box lined up inside its 30,0,30,30 margin (2372-2412, "
             + "EffectThicknessDecorator.cs 197-201)");
+        rec(6320, "the Sensitivity picker's list slides down 90 over 0.167 s on a circle's ease out, under its box and over it alike, "
+            + "showing nothing over the top edge it comes to rest at, with no fade and no shadow until the slide is over, read at 0, 30, "
+            + "60, 100 and 140 ms of the slide paused just after the click (wpfui 4.3.0 ComboBox.xaml 337-346, its window the list with "
+            + "30,0,30,30 more, 273-276, EffectThicknessDecorator.cs 117-126 and 197-201, PopupAnimation None at 172), and its chevron "
+            + "turns over 0.167 s at an even rate (331-336)");
 
         // A pick and the row's reset (TriggerPreset_SelectionChanged,
         // PadPage.xaml.cs 6416-6425, and ResetSensitivityCommand at 6329).
