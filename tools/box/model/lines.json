@@ -5403,5 +5403,38 @@
     },
     "prefix": "",
     "suffix": ""
+  },
+  {
+    "name": "WebControllerListener.cs",
+    "source": "PadForge.App/Services/WebControllerListener.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 27
+      },
+      {
+        "text": "            // The box's own page holds a port in this process, where a prefix of\n            // PadForge's would start and answer nothing. It is refused as http.sys\n            // refuses a port another program holds (PageServer.RefuseHeld).\n            BoxModel.PageServer.RefuseHeld(prefix);"
+      },
+      {
+        "first": 28,
+        "last": 36
+      },
+      {
+        "text": "            // The box's own page holds a port in this process, where a prefix of\n            // PadForge's would start and answer nothing. It is refused as http.sys\n            // refuses a port another program holds (PageServer.RefuseHeld).\n            BoxModel.PageServer.RefuseHeld(prefix);"
+      },
+      {
+        "first": 37,
+        "last": 43
+      }
+    ],
+    "check": {
+      "25": "public void Start(string prefix)",
+      "27": "PadForge.Engine.Common.NetworkListenerGate.EnterPrefix(prefix);",
+      "34": "public void AddPrefix(string prefix)",
+      "36": "PadForge.Engine.Common.NetworkListenerGate.EnterPrefix(prefix);",
+      "43": "}"
+    },
+    "prefix": "",
+    "suffix": ""
   }
 ]

@@ -56,6 +56,13 @@
   <ItemGroup Condition="'$(PadForgeRoot)' != ''">
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Resources/Strings/Languages.tsv" LogicalName="PadForge.Languages.tsv" WithCulture="false" />
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/gamecontrollerdb_padforge.txt" LogicalName="PadForge.gamecontrollerdb_padforge.txt" WithCulture="false" />
+    <!-- The web controller's pages, which WebControllerServer serves from
+         the assembly by path (WebControllerServer.cs 1013-1018), under the
+         names PadForge.App.csproj 261 gives them: PadForge.WebAssets and the
+         path with dots. -->
+    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/WebAssets/*.*" LogicalName="PadForge.WebAssets.%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/WebAssets/css/*.*" LogicalName="PadForge.WebAssets.css.%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/WebAssets/js/*.*" LogicalName="PadForge.WebAssets.js.%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Resources/Themes/*.pftheme" LogicalName="PadForge.Themes.%(Filename)%(Extension)" />
     <!-- PadForge's baseline with each K line read as N, which baseline.py
          writes beside the extracts: the fork carries the community's rows

@@ -282,7 +282,6 @@ PadForge.App/Models2D/ControllerOverlayLayout.cs
 PadForge.App/Services/DisplayPose.cs
 PadForge.App/Services/RecorderService.cs
 PadForge.App/Services/WebControllerAccess.cs
-PadForge.App/Services/WebControllerListener.cs
 PadForge.App/Services/WebControllerTls.cs
 PadForge.App/ViewModels/GameTelemetryOption.cs
 PadForge.App/ViewModels/MenuEditorItem.cs

@@ -556,6 +556,10 @@ static class CoreCheck
         BoxModel.BoxCore.Prepare(sdl, winshim, Line);
         string gadgetScript = Option(args, "--gadget");
         bool asRoot = !args.Contains("--no-sudo");
+        // The page's port, held before PadForge's services start, so a
+        // listener of theirs on it is refused (PageServer.RefuseHeld).
+        int pagePort = int.TryParse(Option(args, "--port"), out int port) ? port : 8080;
+        BoxModel.PageServer.HeldPort = pagePort;
         var host = new BoxModel.CoreHost(() =>
         {
             if (gadgetScript == null) return new CheckGadget();
@@ -570,7 +574,7 @@ static class CoreCheck
         }
         var o = new BoxModel.PageServer.Options
         {
-            Port = int.TryParse(Option(args, "--port"), out int port) ? port : 8080,
+            Port = pagePort,
             Bind = Option(args, "--bind") ?? "*",
             Web = Path.GetFullPath(Option(args, "--web") ?? Path.Combine(AppContext.BaseDirectory, "web")),
             Assets = Path.GetFullPath(Option(args, "--assets") ?? Path.Combine(AppContext.BaseDirectory, "assets")),
