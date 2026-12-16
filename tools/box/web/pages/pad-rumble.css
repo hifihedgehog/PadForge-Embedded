@@ -406,8 +406,12 @@
    color; the ember one's line EmberEdgeBrush on EmberWellBrush, its words
    EmberHotBrush. Each holds its mark 6 before its words in tabular
    figures (8322-8333): a dot 6 across in ember, or a bar 10 by 2 with
-   corners 1 in the tertiary color. */
-.rumble-section .legend-pill {
+   corners 1 in the tertiary color. The Release Test window's legends are
+   the same pills (Dialogs.xaml 446-447), with LegendPillCold (787-791),
+   ColdDeepBrush on ColdTintBrush with its words in ColdBrush, for the
+   release with the measurement, whose bar is ColdBrush
+   (ReleaseTestDialog.xaml 50-63). */
+:is(.rumble-section, .rt-dialog) .legend-pill {
     box-sizing: border-box;
     min-height: 20px;
     padding: 0 8px;
@@ -418,9 +422,11 @@
     font-size: 12px;
     font-variant-numeric: tabular-nums;
 }
-.rumble-section .legend-pill.ember { border-color: var(--EmberEdgeBrush); background: var(--EmberWellBrush); color: var(--EmberHotBrush); }
-.rumble-section .legend-dot { flex: none; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--EmberBrush); }
-.rumble-section .legend-dash { flex: none; width: 10px; height: 2px; margin-right: 6px; border-radius: 1px; background: var(--TextFillColorTertiaryBrush); }
+:is(.rumble-section, .rt-dialog) .legend-pill.ember { border-color: var(--EmberEdgeBrush); background: var(--EmberWellBrush); color: var(--EmberHotBrush); }
+:is(.rumble-section, .rt-dialog) .legend-dot { flex: none; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--EmberBrush); }
+:is(.rumble-section, .rt-dialog) .legend-dash { flex: none; width: 10px; height: 2px; margin-right: 6px; border-radius: 1px; background: var(--TextFillColorTertiaryBrush); }
+.rt-dialog .legend-pill.cold { border-color: var(--ColdDeepBrush); background: var(--ColdTintBrush); color: var(--ColdBrush); }
+.rt-dialog .legend-dash.cold { background: var(--ColdBrush); }
 
 /* The angle and the torque (8335-8344): 13 in tabular figures in the
    tertiary color, the angle's figure cold and the torque's EmberHotBrush,
@@ -442,14 +448,16 @@
    is a line 1.25 wide in the numbers' color (252-265), and the car at the
    speed in use a band in ember at a fifth, edged ember 1.5, both with
    round joins (267-290). The live mark is an ember dot of radius 5 in a
-   ring of ember at 0.28 out to radius 8 (292-297). */
+   ring of ember at 0.28 out to radius 8 (292-297). The Release Test
+   window's chart draws its grid, its axes and its numbers the same way
+   (SteeringChartBase, 13-111). */
 .rumble-section .steering-chart { display: block; width: 100%; height: 132px; margin-top: 6px; }
 .rumble-section .sc-field { fill: var(--SteelFieldBrush); stroke: var(--SteelLineSoftBrush); stroke-width: 1; }
-.rumble-section .sc-grid { stroke: var(--SteelWellLineBrush); stroke-width: 1; }
-.rumble-section .sc-axis { stroke: var(--SteelPillLineBrush); stroke-width: 1; }
-.rumble-section .sc-label { fill: var(--TextFillColorTertiaryBrush); font-family: var(--BodyFontFamily); font-size: 12px; font-weight: 400; }
-.rumble-section .sc-label.side { text-anchor: end; dominant-baseline: central; }
-.rumble-section .sc-label.foot { dominant-baseline: text-before-edge; }
+:is(.rumble-section, .rt-dialog) .sc-grid { stroke: var(--SteelWellLineBrush); stroke-width: 1; }
+:is(.rumble-section, .rt-dialog) .sc-axis { stroke: var(--SteelPillLineBrush); stroke-width: 1; }
+:is(.rumble-section, .rt-dialog) .sc-label { fill: var(--TextFillColorTertiaryBrush); font-family: var(--BodyFontFamily); font-size: 12px; font-weight: 400; }
+:is(.rumble-section, .rt-dialog) .sc-label.side { text-anchor: end; dominant-baseline: central; }
+:is(.rumble-section, .rt-dialog) .sc-label.foot { dominant-baseline: text-before-edge; }
 .rumble-section .sc-limit { stroke: var(--TextFillColorTertiaryBrush); stroke-width: 1; stroke-dasharray: 5 4; stroke-linecap: square; }
 .rumble-section .sc-reference { fill: none; stroke: var(--TextFillColorTertiaryBrush); stroke-width: 1.25; stroke-linejoin: round; }
 .rumble-section .sc-band { fill: var(--EmberBrush); fill-opacity: 0.2; stroke: var(--EmberBrush); stroke-width: 1.5; stroke-linejoin: round; }
@@ -460,13 +468,129 @@
    clear of the next. A measure's name is 12 in the tertiary color, and its
    figure SemiBold in tabular figures with its unit 12 in the tertiary
    color, each cut short with an ellipsis. Peak Torque's figure is
-   WaitBrush while the car asks more than the wheel has (8389-8400). */
+   WaitBrush while the car asks more than the wheel has (8389-8400). The
+   Release Test window's figures are drawn the same way
+   (ReleaseTestDialog.xaml 70-90). */
 .rumble-section .centering-measures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 8px; }
-.rumble-section .centering-measure { min-width: 0; margin-right: 12px; }
-.rumble-section .centering-measure:last-child { margin-right: 0; }
-.rumble-section :is(.centering-measure-name, .centering-measure-value) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.rumble-section .centering-measure-name { color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
-.rumble-section .centering-measure-value { color: var(--TextFillColorPrimaryBrush); font-variant-numeric: tabular-nums; }
-.rumble-section .centering-measure-figure { font-weight: 600; }
-.rumble-section .centering-measure-unit { color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
+:is(.rumble-section, .rt-dialog) .centering-measure { min-width: 0; margin-right: 12px; }
+:is(.rumble-section, .rt-dialog) .centering-measure:last-child { margin-right: 0; }
+:is(.rumble-section, .rt-dialog) :is(.centering-measure-name, .centering-measure-value) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:is(.rumble-section, .rt-dialog) .centering-measure-name { color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
+:is(.rumble-section, .rt-dialog) .centering-measure-value { color: var(--TextFillColorPrimaryBrush); font-variant-numeric: tabular-nums; }
+:is(.rumble-section, .rt-dialog) .centering-measure-figure { font-weight: 600; }
+:is(.rumble-section, .rt-dialog) .centering-measure-unit { color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
 .rumble-section .centering-measure.over .centering-measure-value { color: var(--WaitBrush); }
+
+/* The Release Test at the Centering card's foot (8491-8523): CardFootLink
+   (ControllerIcons.xaml 801-828), a row 48 tall at the least with 20 at
+   each side, under a hairline in SteelLineSoftBrush. Its margin takes back
+   the card's padding as the More row's does, and it stands 12 under the
+   row before it, where the More row's own take-back leaves it. Under the
+   pointer it takes SteelCardHoverBrush in the card's inner corners. Its
+   words take the page's text size, since the style sets none. It holds
+   an icon 18 square stroked 1.3 in the tertiary color, its name SemiBold
+   12 after the icon, the line on what it does 13 in the tertiary color
+   12 after the name and 12 before the state, cut short with an ellipsis,
+   the state 13 in the tertiary color 14 before the chevron, and the
+   chevron 10 square stroked 1.4 in the secondary color, all with round
+   ends and joins. */
+.rumble-section .card-foot-link {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 48px;
+    margin: 12px -12px -12px -20px;
+    padding: 0 20px;
+    border: 0;
+    border-top: var(--Hairline) solid var(--SteelLineSoftBrush);
+    border-radius: 0 0 11px 11px;
+    background: transparent;
+    color: var(--TextFillColorPrimaryBrush);
+    line-height: normal;
+    text-align: left;
+    cursor: pointer;
+}
+.rumble-section .card-foot-link:hover { background: var(--SteelCardHoverBrush); }
+.rumble-section .card-foot-link > svg { flex: none; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.rumble-section .card-foot-link > .foot-icon { stroke: var(--TextFillColorTertiaryBrush); stroke-width: 1.3; }
+.rumble-section .card-foot-link > .foot-name { flex: none; margin-left: 12px; font-weight: 600; }
+.rumble-section .card-foot-link > .foot-desc {
+    flex: 1 1 0;
+    min-width: 0;
+    margin: 0 12px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+}
+.rumble-section .card-foot-link > .foot-state { flex: none; margin-right: 14px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+.rumble-section .card-foot-link > .foot-chevron { stroke: var(--TextFillColorSecondaryBrush); stroke-width: 1.4; }
+
+/* The Release Test window (pad-rumble.js, The Release Test window):
+   PadForge's Views/ReleaseTestDialog.xaml (bb59658c8) in the dialog frame
+   that pages/profiles.css draws, 560 wide, with its words at 14
+   (Dialogs.xaml 674-682). */
+
+/* The chart's well (39-43): corners 8, a hairline in SteelLineSoftBrush on
+   SteelFieldBrush, and 12 over the chart, 6 at its right and under it and
+   none at its left. The chart is 172 tall (42). The release before the
+   test is a line 1.5 wide in the tertiary color and the one with the
+   measurement a line 2 wide in ColdBrush, both with round joins and flat
+   ends (SteeringCharts.cs 416-421). */
+.rt-dialog .release-well {
+    padding: 12px 6px 6px 0;
+    border: var(--Hairline) solid var(--SteelLineSoftBrush);
+    border-radius: 8px;
+    background: var(--SteelFieldBrush);
+}
+.rt-dialog .release-chart { display: block; width: 100%; height: 172px; }
+.rt-dialog .release-before { fill: none; stroke: var(--TextFillColorTertiaryBrush); stroke-width: 1.5; stroke-linejoin: round; }
+.rt-dialog .release-after { fill: none; stroke: var(--ColdBrush); stroke-width: 2; stroke-linejoin: round; }
+
+/* The line under the chart (46-64): a FlexLinePanel 8 under the chart
+   with Gap 8, LineGap 6 and lines 20 tall at the least, each part centered
+   down its line. The state is 13 in the secondary color, wraps, and grows
+   from 200. The legends are AtEnd, so with EndsApart they stand at the
+   end of their line, on a line of their own as at the end of the state's
+   (Controls/FlexLinePanel.cs 37-42). */
+.rt-dialog .release-line { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 6px; margin-top: 8px; }
+.rt-dialog .release-line > * { display: flex; align-items: center; min-height: 20px; }
+.rt-dialog .release-status { flex: 1 1 200px; min-width: 0; color: var(--TextFillColorSecondaryBrush); font-size: 13px; overflow-wrap: break-word; }
+.rt-dialog .release-status + .legend-pill { margin-left: auto; }
+
+/* The figures (69-91): three equal columns 14 under the line, each but
+   the last 12 clear of the next. */
+.rt-dialog .release-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 14px; }
+
+/* What the measurement changed (95-96): 12 under the figures, 40 tall at
+   the least, wrapping, in SubRowTextBrush. */
+.rt-dialog .release-result { min-height: 40px; margin-top: 12px; color: var(--SubRowTextBrush); overflow-wrap: break-word; }
+
+/* Run Again (20-22): DialogQuietButton (Dialogs.xaml 59-67) on
+   QuietPlainButton (App.xaml 947-958), 36 tall at the least with 16 at
+   its sides, corners 6 and its words at 14 in the secondary text, on no
+   fill or line. Under the pointer it takes the button's hover fill, and
+   pressed the pressed fill and words. It leads the foot (AtEnd False,
+   Dialogs.xaml 66), where the others stand at its end. */
+.rt-dialog .pr-dlg-foot > .ui-button.release-again {
+    margin-right: auto;
+    min-height: 36px;
+    padding: 0 16px;
+    border-color: transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 14px;
+}
+.rt-dialog .pr-dlg-foot > .ui-button.release-again:hover { border-color: transparent; background: var(--ButtonBackgroundPointerOver); }
+.rt-dialog .pr-dlg-foot > .ui-button.release-again:active:not(:hover) {
+    border-color: transparent;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+}
+.rt-dialog .pr-dlg-foot > .ui-button.release-again:hover:active {
+    border-color: transparent;
+    background: var(--ButtonBackgroundPressed);
+    color: var(--ButtonForegroundPressed);
+}

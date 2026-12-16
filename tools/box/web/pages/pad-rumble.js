@@ -26,11 +26,15 @@
     // and nothing else changes: Pad_Centering_WheelTorque_Tooltip, Pad_Falcon_Description,
     // Pad_ForceFeedback_Subtitle, Pad_Wheel_SetRotationRangeTooltip.
     var RW = {
+        Common_Apply: "Apply", // 4290
+        Common_Cancel: "Cancel", // 63
         Common_Hz: "Hz", // 125
         Common_More: "More", // 79
         Common_None: "None", // 120
         Common_Off: "Off", // 78
         Common_On: "On", // 77
+        Common_Start: "Start", // 106
+        Common_Stop: "Stop", // 105
         Common_To: "to", // 6123
         Common_Unassigned: "Unassigned", // 126
         Instr_Out: "Output", // 431
@@ -293,6 +297,10 @@
         Pad_Wheel_SetRotationRange: "Set Rotation Range", // 4119
         Pad_Wheel_SetRotationRangeTooltip: "Clear this to leave the range to the wheel and its own software. PadForge then sends the wheel no range.", // 4120
         Pad_Wheel_Subtitle: "Steering range and shift lights for force feedback wheels.", // 4208
+        ReleaseTest_After: "After", // 4275
+        ReleaseTest_Before: "Before", // 4274
+        ReleaseTest_Inertia: "Inertia", // 4285
+        ReleaseTest_RunAgain: "Run Again", // 4289
         Settings_AudioRumble: "Audio Rumble", // 4025
         Settings_AudioRumbleDesc: "Drive controller rumble from system audio bass frequencies.", // 4027
         Settings_AudioRumble_Cutoff: "Bass Cutoff (Hz)", // 4030
@@ -2067,10 +2075,42 @@
         return well;
     }
 
+    // The Release Test (8491-8523): the card's foot, a CardFootLink
+    // (ControllerIcons.xaml 801-828) under More. It holds an icon, its name
+    // SemiBold, a line on what it does, cut short with an ellipsis, the
+    // wheel's measurement state, and a chevron along the row, since it
+    // opens a window: CenteringReleaseTest_Click (PadPage.xaml.cs
+    // 2772-2781), which the box runs, opens PadForge's Release Test window
+    // as the pad's ReleaseTestDialog (The Release Test window, below). Its
+    // help text is the line on what it does (8495). Its ItemStatus, the
+    // state (8496), has no ARIA counterpart, so the state follows that
+    // line in the button's description.
+    var releaseFeet = 0;
+    function releaseFoot(src, pad) {
+        var b = h("button", "card-foot-link");
+        b.type = "button";
+        b.setAttribute("aria-label", RW.Pad_Centering_ReleaseTest);
+        var id = "release-foot-" + (++releaseFeet);
+        var icon = svg("svg", { "class": "foot-icon", width: 18, height: 18, viewBox: "0 0 18 18", "aria-hidden": "true" }, b);
+        svg("path", { d: "M3.5,6.5 A6,6 0 1 1 3,9.5 M3,3 L3,6.8 L6.8,6.8 M9,5.5 L9,9 L11.3,10.6" }, icon);
+        el("span", "foot-name", RW.Pad_Centering_ReleaseTest, b);
+        var desc = el("span", "foot-desc", RW.Pad_Centering_ReleaseTest_Desc, b);
+        desc.id = id + "-desc";
+        var state = el("span", "foot-state", null, b);
+        state.id = id + "-state";
+        b.setAttribute("aria-describedby", desc.id + " " + state.id);
+        var chevron = svg("svg", { "class": "foot-chevron", width: 10, height: 10, viewBox: "0 0 10 10", "aria-hidden": "true" }, b);
+        svg("path", { d: "M 3,1 L 7,5 L 3,9" }, chevron);
+        function sync() { state.textContent = words(pad.CenteringReleaseStatus); }
+        sync();
+        src.watch(pad, "CenteringReleaseStatus", sync);
+        b.addEventListener("click", function () { src.invoke(pad, "CenteringReleaseTest_Click"); });
+        return b;
+    }
+
     // The Centering card (8197-8526): Mode, Spring's strength or Vehicle's
-    // rows, the status line and the well, and More. The Release Test at
-    // the card's foot (8491-8523) opens a window of its own, which the page
-    // does not draw yet, so More is the card's foot.
+    // rows, the status line and the well, More, and the Release Test at the
+    // card's foot (releaseFoot).
     function centeringCard(src, pad) {
         var card = cardBorder();
         card.classList.add("centering-card");
@@ -2143,8 +2183,12 @@
 
         vehicle.appendChild(centeringWell(src, pad));
 
-        // More (8410-8489).
-        var more = moreRow("Pad.Rumble.Centering.More", RW.Common_More, words(pad.CenteringMoreHint));
+        // More (8410-8489). The Release Test stands under it as the card's
+        // foot, so More is not the foot (IsFoot False, 8411). A box that
+        // sends no state for the Release Test, or offers no way to open it,
+        // leaves More the foot.
+        var released = sent(pad, "CenteringReleaseStatus") && src.has(pad, "CenteringReleaseTest_Click");
+        var more = moreRow("Pad.Rumble.Centering.More", RW.Common_More, words(pad.CenteringMoreHint), !released);
         src.watch(pad, "CenteringMoreHint", function (v) {
             more.setAttribute("data-hint", words(v));
             if (UI && UI.refresh) UI.refresh(more);
@@ -2183,6 +2227,7 @@
                 label: RW.Pad_Centering_WheelTorque, tip: RW.Pad_Centering_WheelTorque_Tooltip, cls: "edit-lead" }),
             unit("N\u00b7m"), settingReset(src, pad, "ResetSettingCommand", RW.Pad_Centering_WheelTorque, "CenteringWheelTorque")));
         vehicle.appendChild(more);
+        if (released) vehicle.appendChild(releaseFoot(src, pad));
         card.appendChild(vehicle);
         return card;
     }
@@ -2264,6 +2309,310 @@
             "DeviceConfig"], function () { shown.watch.frame(redraw); });
         redraw();
     }
+
+    // -- The Release Test window --
+
+    // PadForge's ReleaseTestDialog (Views/ReleaseTestDialog.xaml and
+    // ReleaseTestDialog.xaml.cs, bb59658c8) as the box holds it open for a
+    // pad. The Centering card's foot runs CenteringReleaseTest_Click on the
+    // pad (releaseFoot), and the pad's ReleaseTestDialog then holds the
+    // window (model/ReleaseTest.cs) until it closes, when it
+    // goes back to null. The box runs the window: the test, the window's
+    // 50 ms timer, and the three states that set the status line, the
+    // chart, the figures, the sentence on what the measurement changed and
+    // the foot's buttons. The page draws the window from those members and
+    // sends each button as a call: Start and Run Again Start_Click (20-22
+    // and 25-27), Stop Stop_Click (28-30), Apply Apply_Click (31-33), and Cancel and
+    // Escape Cancel (23-24). BoxDialogWindow (pages/profiles.js) draws
+    // the frame, a DialogWindow 560 wide with no X. While the window is
+    // open the box refuses every set and call outside it,
+    // and the page under it takes no press and no
+    // focus.
+
+    // The window drawn now, or null.
+    var tested = null;
+
+    // Whether a key was the input the page took last, which PadForge reads
+    // as KeyboardPopup.FromKeyboard (Common/KeyboardPopup.cs 27) as the
+    // window loads (ReleaseTestDialog.xaml.cs 57-63): a key going down or
+    // up makes it the keyboard, a mouse button or the wheel the mouse
+    // (KeyboardDevice.cs 730 and 746, MouseDevice.cs 1721, 1757 and 1765).
+    // It is followed from the start, as pages/devices-sdl.js follows it,
+    // since the key that opens the window comes before the window.
+    var keyLast = false;
+    ["keydown", "keyup"].forEach(function (t) {
+        global.addEventListener(t, function () { keyLast = true; }, true);
+    });
+    ["pointerdown", "pointerup", "wheel"].forEach(function (t) {
+        global.addEventListener(t, function () { keyLast = false; }, { capture: true, passive: true });
+    });
+
+    function known(o) { return o && typeof o === "object" && o.$id !== undefined ? o : null; }
+
+    function dialogButton(cls, text) {
+        var b = h("button", "ui-button " + cls, text);
+        b.type = "button";
+        return b;
+    }
+
+    // ReleaseTraceChart (Controls/SteeringCharts.cs 327-446), 172 tall
+    // (ReleaseTestDialog.xaml 42): the wheel's angle over the seconds after
+    // each release. The plot leaves 40 at its left for the angles
+    // (SideRoom, 380) and 18 under it for the times (FootRoom, 19), and
+    // reaches a tenth past the release angle up and down (387-388). The
+    // grid is a line every half second and a line at each release angle,
+    // and the axes are the plot's left edge and its middle line (396-401).
+    // The angles, the release angle, 0 and its negative, end 6 before the
+    // plot, each centered on its line (403-407), and the times stand under
+    // their line and inside the plot, the last with its unit (408-414). In
+    // the plot, the release before the test is a line 1.5 wide in the
+    // labels' color and the one with the measurement a line 2 wide in
+    // ColdBrush, both with round joins (416-421). Left stays left whatever
+    // the reading order (41-43). The box sends the angles Trace draws
+    // (ReleaseTraceLines, model/ReleaseTest.cs): the first,
+    // the one every tenth millisecond after it, and the last, with the
+    // count of milliseconds.
+    var RELEASE_HEIGHT = 172, RELEASE_SIDE = 40;
+
+    // Trace (427-441): one release as a line through its angle at 0 ms,
+    // every 10 ms after, and its last millisecond, turned over when it was
+    // let go on the negative side (Side, 445-446), so both start above the
+    // middle line.
+    function releaseTrace(parent, drawn, count, cls, X, Y) {
+        if (drawn.length < 2 || !(count >= 2)) return;
+        var side = numberOr(drawn[0], 0) < 0 ? -1 : 1, d = "";
+        for (var i = 0; i < drawn.length; i++) {
+            var ms = i === drawn.length - 1 ? count - 1 : 10 * i;
+            d += (i ? "L" : "M") + X(ms / 1000).toFixed(2) + "," + Y(side * numberOr(drawn[i], 0)).toFixed(2);
+        }
+        svg("path", { d: d, "class": cls }, parent);
+    }
+
+    function releaseChart(src, d) {
+        var root = svg("svg", { "class": "release-chart", height: RELEASE_HEIGHT, role: "img", dir: "ltr" });
+        var clipId = "release-clip-" + (++chartClips);
+        var width = 0;
+        function text(words, x, y, cls) {
+            var t = svg("text", { x: x, y: y, "class": "sc-label" + (cls ? " " + cls : "") }, root);
+            t.textContent = words;
+            return t;
+        }
+        function draw() {
+            root.textContent = "";
+            root.setAttribute("aria-label", words(d.ChartName));
+            var w = width, hgt = RELEASE_HEIGHT;
+            if (w <= RELEASE_SIDE + 2 || hgt <= FOOT_ROOM + 2) return;
+            // The plot (SteeringChartBase.Plot, 73).
+            var left = RELEASE_SIDE, top = 0, pw = Math.max(1, w - RELEASE_SIDE - 1), ph = Math.max(1, hgt - FOOT_ROOM);
+            var right = left + pw, bottom = top + ph;
+            var lines = d.ChartLines && typeof d.ChartLines === "object" ? d.ChartLines : null;
+            // The chart's own release angle and span until the box sends
+            // its lines (345-351).
+            var angle = Math.max(1, Math.abs(numberOr(lines && lines.ReleaseAngle, 90)));
+            var reach = angle * 1.1, seconds = Math.max(0.1, numberOr(lines && lines.Seconds, 2.5));
+            function X(time) { return left + time / seconds * pw; }
+            function Y(degrees) { return top + (0.5 - degrees / (2 * reach)) * ph; }
+            var t, x;
+            for (t = 0.5; t < seconds - 0.01; t += 0.5) {
+                x = crisp(X(t));
+                svg("line", { x1: x, y1: top, x2: x, y2: bottom, "class": "sc-grid" }, root);
+            }
+            [-1, 1].forEach(function (side) {
+                var y = crisp(Y(side * angle));
+                svg("line", { x1: left, y1: y, x2: right, y2: y, "class": "sc-grid" }, root);
+            });
+            svg("line", { x1: crisp(left), y1: top, x2: crisp(left), y2: bottom, "class": "sc-axis" }, root);
+            svg("line", { x1: left, y1: crisp(Y(0)), x2: right, y2: crisp(Y(0)), "class": "sc-axis" }, root);
+            [angle, 0, -angle].forEach(function (degrees) {
+                text(chartNumber(degrees, 0) + "\u00b0", RELEASE_SIDE - 6, Y(degrees), "side");
+            });
+            for (t = 0; t <= seconds + 0.01; t += 0.5) {
+                var last = t + 0.5 > seconds + 0.01;
+                var foot = text(fixedF(t, t === 0 ? 0 : 1) + (last ? " s" : ""), 0, bottom + 2, "foot");
+                var fw = foot.getComputedTextLength();
+                foot.setAttribute("x", clamp(X(t) - fw / 2, left, right - fw));
+            }
+            if (!lines) return;
+            var defs = svg("defs", null, root);
+            svg("rect", { x: left, y: top, width: pw, height: ph }, svg("clipPath", { id: clipId }, defs));
+            var inside = svg("g", { "clip-path": "url(#" + clipId + ")" }, root);
+            releaseTrace(inside, list(lines.Before), lines.BeforeCount, "release-before", X, Y);
+            releaseTrace(inside, list(lines.After), lines.AfterCount, "release-after", X, Y);
+        }
+        var sizer = new ResizeObserver(function (entries) {
+            width = entries[0].contentRect.width;
+            src.frame(draw);
+        });
+        sizer.observe(root);
+        src.offs.push(function () { sizer.disconnect(); });
+        src.watch(d, ["ChartLines", "ChartName"], function () { src.frame(draw); });
+        return root;
+    }
+
+    // A legend (50-63): the steel pill with a bar in the labels' color, or
+    // the cold one with a bar in ColdBrush (DialogLegendPill and
+    // DialogLegendPillCold, Dialogs.xaml 446-447), each bar 10 by 2 with
+    // corners 1, 6 before its words.
+    function releaseLegend(cls, label) {
+        var pill = h("span", "legend-pill" + (cls ? " " + cls : ""));
+        el("span", "legend-dash" + (cls ? " " + cls : ""), null, pill);
+        el("span", "legend-pill-words", label, pill);
+        return pill;
+    }
+
+    // The window's body (37-97): the chart in its well, the line with the
+    // test's state and the two legends, the three figures, and the
+    // sentence on what the measurement changed.
+    function releaseBody(v) {
+        var d = v.obj, src = v.src, body = v.body;
+        var well = el("div", "release-well", null, body);
+        well.appendChild(releaseChart(src, d));
+        // The state reads out as it changes (LiveText.Polite, 48).
+        var line = el("div", "release-line", null, body);
+        var status = el("div", "release-status", null, line);
+        status.setAttribute("aria-live", "polite");
+        function syncStatus() { status.textContent = words(d.StatusTextText); }
+        syncStatus();
+        src.watch(d, "StatusTextText", syncStatus);
+        line.appendChild(releaseLegend(null, RW.ReleaseTest_Before));
+        line.appendChild(releaseLegend("cold", RW.ReleaseTest_After));
+        // What the test measured (66-91), each figure a measure's name over
+        // its figure and unit, as the Centering card's measures are drawn.
+        // The three keep their room while there is no measurement
+        // (Visibility Hidden, ShowFigures 123-131).
+        var figures = el("div", "release-figures", null, body);
+        figures.appendChild(measure(src, d, RW.Pad_Centering_Friction, null, "FrictionFigureText", "N\u00b7m"));
+        figures.appendChild(measure(src, d, RW.ReleaseTest_Inertia, null, "InertiaFigureText", "kg\u00b7m\u00b2"));
+        figures.appendChild(measure(src, d, RW.Pad_Centering_Damping, null, "DampingFigureText", "N\u00b7m\u00b7s/rad"));
+        function syncFigures() { figures.style.visibility = d.FiguresVisible === true ? "" : "hidden"; }
+        syncFigures();
+        src.watch(d, "FiguresVisible", syncFigures);
+        // What the measurement changed (93-96), which reads out as it
+        // changes.
+        var result = el("div", "release-result", null, body);
+        result.setAttribute("aria-live", "polite");
+        function syncResult() { result.textContent = words(d.ResultTextText); }
+        syncResult();
+        src.watch(d, "ResultTextText", syncResult);
+    }
+
+    // The foot (18-35): Run Again leads it as a DialogQuietButton, and
+    // Cancel, a DialogButton, then Start, Stop and Apply, each a
+    // DialogPrimaryButton, stand at its end. Each shows while the box says
+    // it is Visible (Buttons, 105-119). A button that leaves while it has
+    // the focus hands it to the one that takes its place, Start, Stop or
+    // Apply (107-118). The box raises the four members one by one, so the
+    // page sets them together at the next frame, and a hand-off whose
+    // button has not come yet waits for it.
+    function releaseFootButtons(v, call) {
+        var d = v.obj, src = v.src;
+        var again = dialogButton("release-again", RW.ReleaseTest_RunAgain);
+        var cancel = dialogButton("pr-dlg-button", RW.Common_Cancel);
+        var start = v.start = dialogButton("ember-primary pr-dlg-button", RW.Common_Start);
+        var stop = dialogButton("ember-primary pr-dlg-button", RW.Common_Stop);
+        var apply = dialogButton("ember-primary pr-dlg-button", RW.Common_Apply);
+        again.addEventListener("click", function () { call("Start_Click"); });
+        cancel.addEventListener("click", function () { v.cancel(); });
+        start.addEventListener("click", function () { call("Start_Click"); });
+        stop.addEventListener("click", function () { call("Stop_Click"); });
+        apply.addEventListener("click", function () { call("Apply_Click"); });
+        [again, cancel, start, stop, apply].forEach(function (b) { v.foot.appendChild(b); });
+        var shownNow = null, handing = false;
+        function sync() {
+            var now = [d.StartBtnVisible === true, d.StopBtnVisible === true, d.RunAgainBtnVisible === true,
+                d.ApplyBtnVisible === true];
+            if (shownNow && now.every(function (on, i) { return on === shownNow[i]; })) return;
+            var had = handing || [start, stop, again, apply].indexOf(document.activeElement) >= 0;
+            shownNow = now;
+            start.hidden = !now[0];
+            stop.hidden = !now[1];
+            again.hidden = !now[2];
+            apply.hidden = !now[3];
+            var to = now[0] ? start : now[1] ? stop : now[3] ? apply : null;
+            handing = had && !to;
+            if (had && to) to.focus({ preventScroll: true });
+        }
+        sync();
+        src.watch(d, ["StartBtnVisible", "StopBtnVisible", "RunAgainBtnVisible", "ApplyBtnVisible"],
+            function () { src.frame(sync); });
+    }
+
+    function openRelease(pad, d, before) {
+        var Win = global.BoxDialogWindow;
+        var v = tested = Win.view(d, before);
+        var src = v.src;
+        v.pad = pad;
+        function call(name) {
+            if (tested === v && src.has(d, name)) src.invoke(d, name);
+        }
+        v.cancel = function () { call("Cancel"); };
+        // Enter presses the default button: Start while the window is
+        // ready, Apply once there is a measurement, and neither while a
+        // test runs (115-117).
+        v.enter = function () {
+            if (d.StartBtnIsDefault === true) call("Start_Click");
+            else if (d.ApplyBtnIsDefault === true) call("Apply_Click");
+        };
+        Win.frame(v, words(d.Title), { id: "rt-dlg", cls: "rt-dialog" });
+        // The line under the title names the angle the wheel is let go
+        // from (44).
+        function subtitle() { Win.subtitle(v, words(d.Subtitle)); }
+        subtitle();
+        src.watch(d, "Subtitle", subtitle);
+        releaseBody(v);
+        releaseFootButtons(v, call);
+        var fromKeyboard = keyLast;
+        Win.mount(v);
+        Win.run(v);
+        // Opened by a key, Start takes the focus. Opened by the mouse,
+        // nothing does (57-63).
+        if (fromKeyboard && !v.start.hidden) v.start.focus({ preventScroll: true });
+    }
+
+    function closeRelease(restore) {
+        var v = tested;
+        if (!v) return;
+        tested = null;
+        global.BoxDialogWindow.unmount(v, restore);
+    }
+
+    // The window of the first pad whose ReleaseTestDialog holds one, from
+    // each graph on, as pages/pad-shift.js follows the Shift Layer window.
+    // The box opens one window at a time, since it refuses every other
+    // call while one is open.
+    function followRelease() {
+        var M = global.padforge && global.padforge.model;
+        if (!M || !M.onGraph) return;
+        var rootSrc = null, padsSrc = null;
+        M.onGraph(function (root) {
+            if (rootSrc) rootSrc.close();
+            if (padsSrc) padsSrc.close();
+            padsSrc = null;
+            closeRelease(false);
+            if (!global.BoxDialogWindow) return;
+            rootSrc = new Source();
+            function sync() {
+                var pad = list(root.Pads).filter(function (p) { return known(p) && known(p.ReleaseTestDialog); })[0];
+                var d = pad ? pad.ReleaseTestDialog : null;
+                if (tested ? tested.obj === d : !d) return;
+                var before = tested ? tested.before : document.activeElement;
+                closeRelease(!d);
+                if (d) openRelease(pad, d, before);
+            }
+            function pads() {
+                if (padsSrc) padsSrc.close();
+                padsSrc = new Source();
+                list(root.Pads).forEach(function (p) {
+                    if (known(p)) padsSrc.watch(p, "ReleaseTestDialog", sync);
+                });
+                sync();
+            }
+            rootSrc.watch(root, "Pads", pads);
+            pads();
+        });
+    }
+
+    followRelease();
 
     global.padforge = global.padforge || {};
     if (global.padforge.pad && global.padforge.pad.section) global.padforge.pad.section(2, { mount: mount, unmount: unmount });
