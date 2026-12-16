@@ -1,11 +1,18 @@
 // The Extended card's first change after the box starts with an Extended
 // slot in its settings. Run it on a board after extended-present.js has made
 // the slot and the box has restarted, so the slot comes from the settings.
-// Its first action is the Customize row's reset (PadPage.SettingResets.cs
-// 20, PadPage.xaml 4455), which turns Customize off, and it checks that the
-// card's switch follows the config: off, with the rows hidden, as
-// SyncExtendedFields sets it (PadPage.xaml.cs 4713) and the rows' panel
-// binds it (4458-4459). It then sets Customize on the config again, so the
+// Its first action sets Customize off on the slot's config, as a profile
+// switch writes it. PadForge's own listener (PadPage.xaml.cs 4611-4641)
+// syncs the card's switch off first, and the box's listener then tells the
+// page what changed against its record of what the page last heard
+// (ExtendedCard.cs), so the switch's change reaches the page only if that
+// record was taken with the pad's page in place. The Customize
+// row's reset cannot show that: it writes the config under the sync guard
+// (PadPage.SettingResets.cs 15-42), so the box's listener runs while the
+// switch is still on and renews the record before 43 syncs the switch. The
+// script checks that the switch follows the config: off, with the rows
+// hidden, as SyncExtendedFields sets it (PadPage.xaml.cs 4713) and the
+// rows' panel binds it (4458-4459). It then sets Customize on again, so the
 // next run starts the same way. It hands back booleans only and leaves the
 // slot in place, so restore the board's settings after it.
 (async function () {
@@ -39,7 +46,6 @@
             return c && !c.hidden && c.getBoundingClientRect().height > 0 && c;
         }, 15000, "the Extended card");
         var switches = card.querySelectorAll(".switch-check-box input");
-        var resets = card.querySelectorAll('[data-ui="SettingResetButton"]');
         var rows = card.querySelector(".stack-panel");
         function rowsShown() { return !!rows && !rows.hidden && rows.getBoundingClientRect().height > 0; }
 
@@ -47,8 +53,8 @@
             cfg().Customize === true && bar().ExtendedCustomizeChkIsChecked === true && switches[0].checked === true && rowsShown(),
             [cfg().Customize === true, bar().ExtendedCustomizeChkIsChecked === true, switches[0].checked === true, rowsShown()]);
 
-        // The first action since the start: the Customize row's reset.
-        resets[0].click();
+        // The first action since the start: Customize off on the config.
+        M.set(cfg(), "Customize", false);
         await B.waitFor(function () { return cfg().Customize === false; }, 10000, "the config's Customize off");
         var heard = false;
         try {
