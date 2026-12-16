@@ -1,8 +1,12 @@
 // Windows' data protection API (DPAPI), at the box's edge. PadForge keeps the
 // web controller code encrypted for this machine (WebControllerAccess.cs
-// 131-156) and the tunnel key for this user (TunnelClient.cs 105-118)
-// through System.Security.Cryptography.ProtectedData, which throws
-// PlatformNotSupportedException off Windows. Here a key the box makes once,
+// 131-156), the tunnel key for this user (TunnelClient.cs 105-118) and
+// Remote Link's private key for this machine (IdentityProtector.cs 67 and
+// 123 in the Engine) through System.Security.Cryptography.ProtectedData,
+// which throws PlatformNotSupportedException off Windows. build.sh compiles
+// this file into the box's Engine (PadForge.Engine.Linux.csproj) in place of
+// that package, so the Engine and the PadForge.App files the box compiles
+// take one type from the Engine. Here a key the box makes once,
 // readable by its own user alone, does what DPAPI's key does: a blob
 // protected on the box opens there with the same entropy, and a blob from
 // anywhere else, or with other entropy, fails with CryptographicException,
