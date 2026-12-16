@@ -2921,16 +2921,8 @@
         page.appendChild(pageHead(m, x, W.Dashboard_RemoteLinkDescription));
 
         // Serving or not, and why not (1394-1405): ExtraStatusCard with the
-        // flame 14 before the status.
-        var status = S.h("div", "card-border ex-status-card");
-        status.appendChild(statusFlame(m, "EnableRemoteLink", "IsRemoteLinkRunning"));
-        var words = S.h("span", "ex-status-text");
-        words.setAttribute("aria-live", "polite");
-        status.appendChild(words);
-        page.appendChild(status);
-        function statusShown() { words.textContent = str(vm.RemoteLinkStatus); }
-        m.src.watch(vm, "RemoteLinkStatus", statusShown);
-        statusShown();
+        // flame 14 before the status (statusCard).
+        page.appendChild(statusCard(m, "EnableRemoteLink", "IsRemoteLinkRunning", "RemoteLinkStatus"));
 
         page.appendChild(pairedCard(m, rl));
         page.appendChild(pairCard(m, rl));
@@ -3166,21 +3158,9 @@
 
         // Serving or not (1655-1671): ExtraStatusCard with the flame 14
         // before the status and 1 down at their top, and the hint 2 under
-        // the status, with its tooltip.
-        var status = S.h("div", "card-border ex-status-card ex-status-top");
-        status.appendChild(statusFlame(m, "EnableDsuMotionServer", "IsDsuServerRunning"));
-        var stack = S.h("div", "ex-status-stack");
-        var words = S.h("div", "ex-status-text");
-        words.setAttribute("aria-live", "polite");
-        stack.appendChild(words);
-        var hint = S.h("div", "ex-small ex-status-hint", W.Extras_StatusHint_MotionServer);
-        hint.title = W.Dashboard_DsuFooter;
-        stack.appendChild(hint);
-        status.appendChild(stack);
-        page.appendChild(status);
-        function statusShown() { words.textContent = str(vm.DsuServerStatus); }
-        m.src.watch(vm, "DsuServerStatus", statusShown);
-        statusShown();
+        // the status, with its tooltip (statusCard).
+        page.appendChild(statusCard(m, "EnableDsuMotionServer", "IsDsuServerRunning", "DsuServerStatus",
+            { hint: W.Extras_StatusHint_MotionServer, hintTip: W.Dashboard_DsuFooter }));
 
         // More (1673-1688): the port, in ExtraPortBox at its own 96.
         var folds = S.h("div", "fold-list ex-folds");
