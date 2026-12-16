@@ -40,6 +40,7 @@
         Extras_Tile_Overlays: "Show menus, layers, profile switches and device connections while you play.", // 452
         Extras_Tile_TouchpadOverlay: "An on-screen touch surface for PlayStation touchpad games.", // 453
         Extras_Tile_TouchController: "A controller you build, drawn over the game on a touch screen.", // 454
+        Extras_Tile_ScreenOverlay: "A picture, timer or clock above other windows.", // 455
         Extras_More_WebController: "Port, plain HTTP, access code",  // 460
         Extras_More_RemoteLink: "Auto-Reconnect, port, pairing identity, connect by address", // 461
         Extras_More_GameTelemetry: "Ports, Full Speed, Custom Formats", // 463
@@ -101,6 +102,10 @@
             "compare a short code on both screens.",                 // 517
         Extras_TouchpadOverlay_LookAndPlace: "Look and Place",       // 518
         Extras_TouchpadOverlay_DragHint: "Drag it with the right mouse button or three fingers to move it.", // 519
+        Extras_ScreenOverlay_Shows: "Shows",                         // 521
+        Extras_ScreenOverlay_Footer: "While another program is in front, clicks pass through the overlay. While " +
+            "PadForge is in front, drag it with the right mouse button and size it from its corner. A macro can show " +
+            "or hide an overlay by its number.",                     // 522
         Extras_TouchController_Description: "A pad you build, over the game on a touch screen. Its controls map like " +
             "any controller\u2019s.",                                  // 594
         Extras_TouchController_Show: "Show Touch Controller",        // 595
@@ -298,7 +303,12 @@
         Dashboard_TwitchChatDisplayOff: "The picture needs the Web Controller and its plain HTTP address. Turn on " +
             "Also Serve Plain HTTP on the Web Controller page, under More. This PC Only is enough for OBS on this PC.", // 6255
         Dashboard_TwitchChatFooter: "Viewers take turns with !claim and skip a command with !skip. The newest 20 " +
-            "commands wait in line, and a command plays for at most 10 seconds." // 6256
+            "commands wait in line, and a command plays for at most 10 seconds.", // 6256
+        Dashboard_ScreenOverlay: "Screen Overlay",                   // 6428
+        Dashboard_ScreenOverlayDescription: "A picture, a timer, the time or a lightbar\u2019s color above other " +
+            "windows, with no keyboard screen needed.",              // 6429
+        Dashboard_EnableScreenOverlay: "Enable Screen Overlay",      // 6430
+        Dashboard_ScreenOverlayAdd: "Add Overlay"                   // 6449
     };
 
     var mounted = null, shownKey = null;
@@ -385,6 +395,13 @@
             on: "EnableTouchController", page: touchControllerPage,
             statusOf: function (vm) { return vm.TouchControllerPage && vm.TouchControllerPage.StatusLine; },
             statusWatch: { obj: function (vm) { return vm.TouchControllerPage; }, prop: "StatusLine" }
+        },
+        // Tv24 stands in for MDL2's E7F4, TVMonitor. The tile shows no
+        // status (496-501).
+        {
+            key: "ScreenOverlay", group: "Screen", symbol: "Tv24", title: W.Dashboard_ScreenOverlay,
+            line: W.Extras_Tile_ScreenOverlay, switchLabel: W.Dashboard_ScreenOverlay,
+            on: "ScreenOverlaysAnyEnabled", page: screenOverlayPage
         }
     ];
     var GROUPS = [{ key: "Play", words: W.Extras_Group_Play }, { key: "Send", words: W.Extras_Group_Send },
@@ -1773,6 +1790,111 @@
         var combo = m.kit.comboBox(m.src, m.vm, prop, items, { label: label, byIndex: true });
         r.add(m.kit.fillsSlot(combo, 300), reset(m, prop, label));
         return r;
+    }
+
+    // -- The Screen Overlay's page (2424-2530) --
+    // Each overlay has its own switch, so the head has none: Add Overlay
+    // stands in its place. Choose (2498-2500) opens KeyboardScreenDialog
+    // (ConfigureScreenOverlay, MainWindow.KeyboardScreens.cs 72-76), which
+    // the page does not draw yet, so an overlay's Shows row names what it
+    // shows without it.
+
+    function screenOverlayPage(m, x) {
+        var vm = m.vm, kit = m.kit;
+        var page = S.h("section", "ex-extra-page");
+        page.setAttribute("data-key", x.key);
+        page.appendChild(crumb(m, W.Dashboard_ScreenOverlay));
+        // The head (2438-2457): the badge, the title and its line, then Add
+        // Overlay, live while another fits (CanAddScreenOverlay).
+        var head = S.h("div", "ex-page-head");
+        var lead = S.h("div", "ex-page-lead");
+        lead.appendChild(badge(m, x));
+        var titles = S.h("div", "ex-page-titles");
+        titles.appendChild(S.h("h1", "ex-title", x.title));
+        titles.appendChild(S.h("div", "ex-line", W.Dashboard_ScreenOverlayDescription));
+        lead.appendChild(titles);
+        head.appendChild(lead);
+        var add = S.h("button", "ui-button ex-button ex-tc-new");
+        add.type = "button";
+        add.appendChild(Icons.shape(Icons.LINES.plus, 14, { stroke: 2, cls: "line-shape" }));
+        add.appendChild(S.h("span", null, W.Dashboard_ScreenOverlayAdd));
+        kit.commandButton(m.src, add, vm, "AddScreenOverlayCommand");
+        function canAdd() { add.setEnabled(vm.CanAddScreenOverlay === true); }
+        m.src.watch(vm, "CanAddScreenOverlay", canAdd);
+        canAdd();
+        head.appendChild(add);
+        page.appendChild(head);
+
+        // An ExtraCard for each overlay, 4 under the head (2458-2524).
+        var cards = S.h("div", "ex-so-cards");
+        page.appendChild(cards);
+        function overlaysShown() {
+            cards.textContent = "";
+            list(vm.ScreenOverlays).forEach(function (o) { cards.appendChild(screenOverlayCard(m, o)); });
+            if (UI && UI.upgrade) UI.upgrade(cards);
+        }
+        m.src.watch(vm, "ScreenOverlays", overlaysShown);
+        overlaysShown();
+        page.appendChild(S.h("div", "ex-small ex-note", W.Extras_ScreenOverlay_Footer));
+        return page;
+    }
+
+    // An overlay's card (2461-2521): its number and status, Remove while
+    // there are several and Reset All at the head's end, then its switch,
+    // what it shows, its opacity and its place.
+    function screenOverlayCard(m, o) {
+        var kit = m.kit;
+        var card = S.h("div", "card-border ex-extra-card");
+        var head = S.h("div", "ex-card-head ex-so-head");
+        var title = S.h("h2", "ex-card-title");
+        var status = S.h("span", "ex-so-status");
+        status.setAttribute("aria-live", "polite");
+        var words = S.h("div", "ex-so-titles");
+        words.appendChild(title);
+        words.appendChild(status);
+        head.appendChild(words);
+        var actions = S.h("div", "ex-so-actions");
+        var remove = S.h("button", "ui-button quiet-reset reset-all", W.Common_Remove);
+        remove.type = "button";
+        kit.commandButton(m.src, remove, o, "RemoveCommand");
+        actions.appendChild(remove);
+        var all = S.h("button", "ui-button quiet-reset reset-all", W.Pad_ResetAll);
+        all.type = "button";
+        kit.commandButton(m.src, all, o, "ResetAllCommand");
+        actions.appendChild(all);
+        head.appendChild(actions);
+        card.appendChild(head);
+        var on = row(m, W.Dashboard_EnableScreenOverlay);
+        on.add(kit.switchCheck(m.src, o, "Enabled", W.Dashboard_EnableScreenOverlay),
+            kit.settingReset(m.src, o, "ResetEnabledCommand", W.Dashboard_EnableScreenOverlay));
+        card.appendChild(on);
+        var shows = row(m, W.Extras_ScreenOverlay_Shows);
+        var what = S.h("span", "ex-so-shows");
+        shows.add(what);
+        card.appendChild(shows);
+        var opacity = row(m, W.Dashboard_TouchpadOverlayOpacity);
+        var slider = kit.uiSlider(m.src, o, "Opacity", { min: 0, max: 1, small: 0.05, large: 0.1, label: W.Dashboard_TouchpadOverlayOpacity });
+        slider.classList.add("ex-ov-slider");
+        var edit = kit.valueEdit(m.src, o, "OpacityPercent", { int: true, label: W.Dashboard_TouchpadOverlayOpacity, box: "dz-value-edit" });
+        edit.classList.add("ex-ov-edit");
+        opacity.add(slider, edit, kit.unit("%"), kit.settingReset(m.src, o, "ResetOpacityCommand", W.Dashboard_TouchpadOverlayOpacity));
+        card.appendChild(opacity);
+        var place = row(m, W.Extras_PlaceOnScreen);
+        var put = S.h("button", "ui-button ex-button", W.Dashboard_TouchpadOverlayResetPosition);
+        put.type = "button";
+        kit.commandButton(m.src, put, o, "ResetPositionCommand");
+        place.add(put);
+        card.appendChild(place);
+        function update() {
+            title.textContent = str(o.Title);
+            status.textContent = str(o.Status);
+            remove.hidden = o.OneOfSeveral !== true;
+            what.textContent = str(o.ShowsText);
+            all.title = W.Pad_ResetSection_Format.replace("{0}", str(o.Title));
+        }
+        m.src.watch(o, ["Title", "Status", "OneOfSeveral", "ShowsText"], update);
+        update();
+        return card;
     }
 
     // -- Remote Link's page (1357-1622) --

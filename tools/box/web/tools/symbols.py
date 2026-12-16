@@ -86,8 +86,9 @@ DEFAULT = [
     # Extras: E969, a device sending, on Remote Link's tile and badge
     # (ExtrasPage.xaml 450 and 1375), which Router24 stands in for, and
     # E700, GlobalNavButton, on the Overlays' (476 and 1793), which
-    # Navigation24 stands in for.
-    "Router24", "Navigation24",
+    # Navigation24 stands in for, and E7F4, TVMonitor, on the Screen
+    # Overlay's (496 and 2444), which Tv24 stands in for.
+    "Router24", "Navigation24", "Tv24",
 ]
 
 

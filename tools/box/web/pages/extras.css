@@ -893,3 +893,32 @@
 #page-extras .ex-note.ex-note-next {
     margin-top: 4px;
 }
+
+/* The Screen Overlay (2424-2530). Add Overlay in the switch's place
+   (2450-2456). The overlays' cards 4 under the head (2458). A card's
+   head: its number, its status 10 after it at 13 in the tertiary color,
+   and at its end Remove and Reset All, each 12 after what is before it
+   (2469-2487). What an overlay shows in the primary color (2497). */
+#page-extras .ex-so-cards {
+    margin-top: 4px;
+}
+#page-extras .ex-so-titles {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+}
+#page-extras .ex-so-status {
+    margin-left: 10px;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+}
+#page-extras .ex-so-actions {
+    display: flex;
+    align-items: center;
+}
+#page-extras .ex-so-actions > button {
+    margin-left: 12px;
+}
+#page-extras .ex-so-shows {
+    color: var(--TextFillColorPrimaryBrush);
+}
