@@ -1182,12 +1182,23 @@
     // InputService then keeps that page's parts current (6990-6994), and
     // its Dashboard gives the shown controller's summary (6979-6984). Each
     // tag sent is kept for 5 s, or until the box's SelectedNavTag comes back
-    // with it. A tag the box already holds comes back with nothing.
+    // with it. A tag the box already holds comes back with nothing, and is
+    // not sent while no tag sent waits for its answer: NavigateToTag binds
+    // the controller's page anew for any controller's tag, the one showing
+    // too (6985-6987), and BindPadPage builds the slot's picker lists anew
+    // (7012-7014). PadForge's window sends a tag from its sidebar and its
+    // own moves (ActivateNavItem 4611-4630, SelectNavItemByTag 6366-6371,
+    // NavView_ItemInvoked 6440-6458), never on its focus. The page tells the
+    // box on its focus, on its coming back into view and on each graph
+    // (tellCurrent), and after following a move the box made itself
+    // (followTag).
     var sentTags = [];
     function tell(tag) {
-        if (!tag || !invoke(rootOf(), "NavigateToTag", tag)) return;
-        var now = Date.now();
+        if (!tag) return;
+        var now = Date.now(), r = rootOf();
         sentTags = sentTags.filter(function (s) { return now - s.at < 5000; });
+        if (!sentTags.length && r && r.Main && r.Main.SelectedNavTag === tag) return;
+        if (!invoke(r, "NavigateToTag", tag)) return;
         sentTags.push({ tag: tag, at: now });
     }
     function tellCurrent() {
