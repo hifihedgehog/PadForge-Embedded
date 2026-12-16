@@ -915,7 +915,7 @@
     function leaveGonePad() {
         var r = rootOf();
         if (!r || !r.Main || current !== "pad") return;
-        if (!Shell.navItemOf(currentSlot - 1)) go("#/home");
+        if (!Shell.navItemOf(currentSlot - 1)) moveTo("#/home", false, false);
     }
 
     // The type bar (ShowTypeBar 5609-5712, AddRetypeButtons 5719-5824): the
@@ -1093,9 +1093,17 @@
 
     // With focus true, the page takes the focus once it shows (takeFocus).
     var focusNext = false;
+    // A move the page makes for a person, by a controller's entry, a
+    // sidebar item, Search's results or a page's link, sends the box the
+    // tag of the page it opens, the page that shows too, as PadForge's own
+    // moves do (SelectNavItemByTag, MainWindow.xaml.cs 6366-6373, and
+    // ActivateNavItem, 4611-4631). route passes it to tell.
+    var activated = false;
 
-    function go(hash, focus) {
+    function go(hash, focus) { moveTo(hash, focus, true); }
+    function moveTo(hash, focus, act) {
         focusNext = !!focus;
+        activated = !!act;
         if (location.hash === hash) route();
         else location.hash = hash;
     }
@@ -1125,6 +1133,8 @@
     Shell.padIndex = function () { return current === "pad" ? currentSlot - 1 : -1; };
 
     function route() {
+        var act = activated;
+        activated = false;
         var r = parse(location.hash);
         if (!r) {
             history.replaceState(null, "", location.pathname + location.search + DEFAULT);
@@ -1160,7 +1170,7 @@
             focusNext = false;
             takeFocus(page);
         }
-        tell(tagOf(r));
+        tell(tagOf(r), act);
         leaveGonePad();
     }
 
@@ -1182,28 +1192,38 @@
     // InputService then keeps that page's parts current (6990-6994), and
     // its Dashboard gives the shown controller's summary (6979-6984). Each
     // tag sent is kept for 5 s, or until the box's SelectedNavTag comes back
-    // with it. A tag the box already holds comes back with nothing, and is
-    // not sent while no tag sent waits for its answer: NavigateToTag binds
-    // the controller's page anew for any controller's tag, the one showing
-    // too (6985-6987), and BindPadPage builds the slot's picker lists anew
-    // (7012-7014). PadForge's window sends a tag from its sidebar and its
-    // own moves (ActivateNavItem 4611-4630, SelectNavItemByTag 6366-6371,
-    // NavView_ItemInvoked 6440-6458), never on its focus. The page tells the
-    // box on its focus, on its coming back into view and on each graph
-    // (tellCurrent), and after following a move the box made itself
-    // (followTag).
+    // with it. NavigateToTag binds the controller's page anew for any
+    // controller's tag, the one showing too (6985-6987), and BindPadPage
+    // builds the slot's picker lists anew (7012-7014). PadForge's window
+    // sends a tag on each move it makes for a person and on each click in
+    // its sidebar, to the page that shows too (ActivateNavItem 4611-4631,
+    // SelectNavItemByTag 6366-6373, NavView_ItemInvoked 6436-6458 and
+    // 6943-6945), and the page sends those always. PadForge sends none on
+    // its focus. The page also tells the box on its focus, on its coming
+    // back into view and on each graph (tellCurrent), on an address it did
+    // not make itself, and after following a move the box made itself
+    // (followTag). Those send no tag the box already holds while no tag
+    // sent waits for its answer.
     var sentTags = [];
-    function tell(tag) {
+    function tell(tag, always) {
         if (!tag) return;
         var now = Date.now(), r = rootOf();
         sentTags = sentTags.filter(function (s) { return now - s.at < 5000; });
-        if (!sentTags.length && r && r.Main && r.Main.SelectedNavTag === tag) return;
+        if (!always && !sentTags.length && r && r.Main && r.Main.SelectedNavTag === tag) return;
         if (!invoke(r, "NavigateToTag", tag)) return;
         sentTags.push({ tag: tag, at: now });
     }
     function tellCurrent() {
         var r = parse(location.hash);
         if (r) tell(tagOf(r));
+    }
+    // NavView_ItemInvoked sends the selected item's tag again on every
+    // click in the sidebar, Add a Controller's included (6436-6458 and
+    // 6943-6945). A sidebar item's link to the page that shows changes no
+    // address, so its click sends the tag here.
+    function resend() {
+        var r = parse(location.hash);
+        if (r) tell(tagOf(r), true);
     }
 
     // The box moves to another page after two of the page's own calls:
@@ -1233,7 +1253,7 @@
         clearTimeout(moving.timer);
         moving = null;
         var hash = hashOf(tag);
-        if (hash) go(hash, focus);
+        if (hash) moveTo(hash, focus, false);
     }
 
     // The entry of the page that shows is chosen, unless a dialog stands
@@ -1841,6 +1861,16 @@
         $("add-controller").addEventListener("click", function (e) {
             e.preventDefault();
             openAddController($("add-controller"));
+            resend();
+        });
+        // A sidebar item's plain click is a move for a person (go), and one
+        // on the item of the page that shows sends its tag again (resend).
+        Array.prototype.forEach.call(document.querySelectorAll("#pane .nav-item"), function (a) {
+            a.addEventListener("click", function (e) {
+                if (e.button !== 0 || e.ctrlKey || e.shiftKey || e.altKey || e.metaKey) return;
+                if (a.getAttribute("href") === location.hash) resend();
+                else activated = true;
+            });
         });
         window.addEventListener("hashchange", route);
         // The window's move, size change and deactivation close the type

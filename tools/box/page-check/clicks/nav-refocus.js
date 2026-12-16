@@ -14,9 +14,10 @@
 // device filter's entries to hold still, raises the window's focus and
 // visibilitychange events, and checks that no NavigateToTag goes out and the
 // entries keep their ids. It then goes Home and back, which must send both
-// tags. It writes no records. Run it on the board with the settings copied
-// first and put back after, and the test DualSense running. The notes name
-// no device.
+// tags, and clicks the shown controller's pill, Add a Controller and the
+// shown Home item, each of which must send its page's tag once. It writes
+// no records. Run it on the board with the settings copied first and put back
+// after, and the test DualSense running. The notes name no device.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
@@ -150,6 +151,36 @@
         await B.waitFor(function () { return M.root().Main.SelectedNavTag === tag; }, 10000, "the box back on the controller's page");
         if (navs.join(",") !== "Home," + tag) throw new Error("going Home and back sent " + (navs.join(", ") || "nothing"));
         out.notes.push("Home and back sent Home and " + tag);
+
+        // PadForge sends the tag on each of its own moves, to the page that
+        // shows too: a controller's entry opens its page through
+        // NavigateToSlot and SelectNavItemByTag (MainWindow.xaml.cs
+        // 6034-6037 and 6366-6373), a sidebar item through ActivateNavItem
+        // (4611-4631), and NavView_ItemInvoked sends the selected item's tag
+        // again on every click in the sidebar, Add a Controller's too
+        // (6436-6458 and 6943-6945).
+        B.step("the sidebar's clicks on the page that shows");
+        var pill = document.querySelector('#slot-list .slot-entry[data-pad="' + pi + '"] .slot-pill');
+        if (!shown(pill)) throw new Error("no pill for the controller in the sidebar");
+        navs = [];
+        B.click(pill, "the controller's pill");
+        await B.sleep(1000);
+        if (navs.join(",") !== tag) throw new Error("a click on the shown controller's pill sent " + (navs.join(", ") || "nothing"));
+        navs = [];
+        B.click(document.getElementById("add-controller"), "Add a Controller");
+        await B.waitFor(function () { return shown(document.querySelector(".shell-dialog-frame.add")); }, 5000, "Add a Controller");
+        await B.sleep(1000);
+        var sent = navs.join(",");
+        S.closeDialog(false);
+        await B.waitFor(function () { return !document.querySelector(".shell-dialog-frame.add"); }, 5000, "Add a Controller to close");
+        if (sent !== tag) throw new Error("a click on Add a Controller sent " + (sent || "nothing"));
+        location.hash = "#/home";
+        await B.waitFor(function () { return M.root().Main.SelectedNavTag === "Home"; }, 10000, "the box on Home");
+        navs = [];
+        B.click(document.querySelector('#pane .nav-item[data-page="home"]'), "the Home item");
+        await B.sleep(1000);
+        if (navs.join(",") !== "Home") throw new Error("a click on the shown Home item sent " + (navs.join(", ") || "nothing"));
+        out.notes.push("a click on the shown controller's pill, on Add a Controller and on the shown Home item each sent its page's tag once");
         out.ok = true;
     } catch (e) {
         out.ok = false;
