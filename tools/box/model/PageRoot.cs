@@ -48,6 +48,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>The layer bar's calls (PageRoot.Layers.cs).</summary>
     partial void ConfigureLayers(GraphWriter gw);
 
+    /// <summary>The Extended card's calls (PageRoot.ExtendedCard.cs).</summary>
+    partial void ConfigureExtendedCard(GraphWriter gw);
+
     /// <summary>The Profiles page's dialog calls, and PadForge's handlers for
     /// its card commands (PageRoot.Profiles.cs).</summary>
     partial void ConfigureProfiles(GraphWriter gw);
@@ -260,6 +263,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureHome(gw);
         ConfigureMacros(gw);
         ConfigureLayers(gw);
+        ConfigureExtendedCard(gw);
         ConfigureProfiles(gw);
         ConfigurePads(gw);
         ConfigureIcons(gw);

@@ -2776,6 +2776,149 @@
     "suffix": "    }\n}"
   },
   {
+    "name": "PadPage.ExtendedCard.cs",
+    "source": "PadForge.App/Views/PadPage.xaml.cs",
+    "parts": [
+      {
+        "text": "        // The card's named controls that its lines read and set (PadPage.xaml\n        // 4451-4508), as the XAML names them.\n        internal System.Windows.Controls.CheckBox ExtendedCustomizeChk = new();\n        internal System.Windows.Controls.TextBox ExtendedProductStringBox = new();\n        internal System.Windows.Controls.CheckBox ExtendedOemOverrideChk = new();\n        internal System.Windows.Controls.TextBox ExtendedVidBox = new();\n        internal System.Windows.Controls.TextBox ExtendedPidBox = new();\n        internal System.Windows.Controls.TextBox RawStickCountBox = new();\n        internal System.Windows.Controls.TextBox ExtendedTriggerCountBox = new();\n        internal System.Windows.Controls.TextBox RawPovCountBox = new();\n        internal System.Windows.Controls.TextBox RawButtonCountBox = new();"
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 102,
+        "last": 102
+      },
+      {
+        "text": "\n        /// <summary>OnDataContextChanged's lines for the card (737-747): the\n        /// page hears its pad's config. The box's page has its DataContext\n        /// set once (ForDeviceFacts).</summary>\n        void WireExtendedConfigBar()\n        {"
+      },
+      {
+        "first": 737,
+        "last": 747
+      },
+      {
+        "text": "        }\n\n        /// <summary>The card's lines of OnPadVmPropertyChanged (4521-4584): a\n        /// change of the slot's type syncs the card (4523), and a change of\n        /// its preset fills the card's boxes again (4555-4566). The branches'\n        /// other lines sync what the page draws itself. The page hears what\n        /// the controls hold after either.</summary>\n        void OnPadVmPropertyChangedForExtendedCard(object sender, PropertyChangedEventArgs e)\n        {\n            if (e.PropertyName == nameof(PadViewModel.OutputType))\n            {"
+      },
+      {
+        "first": 4523,
+        "last": 4523
+      },
+      {
+        "text": "                ExtendedConfigBarHeard();\n            }\n            else if (e.PropertyName == nameof(PadViewModel.ProfileId))\n            {"
+      },
+      {
+        "first": 4555,
+        "last": 4566
+      },
+      {
+        "text": "                ExtendedConfigBarHeard();\n            }\n        }\n"
+      },
+      {
+        "first": 4587,
+        "last": 4648
+      },
+      {
+        "text": "            // 4649-4663: the header's Preset and its two pickers, which the page\n            // shows by the same test (web/pages/pad.js, els.preset).\n"
+      },
+      {
+        "first": 4664,
+        "last": 4777
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 5593,
+        "last": 5651
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 5771,
+        "last": 5807
+      }
+    ],
+    "check": {
+      "102": "private PadForge.ViewModels.ExtendedSlotConfig _currentExtendedConfig;",
+      "737": "// Track the active slot's ExtendedSlotConfig so we can refresh the",
+      "743": "if (_currentExtendedConfig != null)",
+      "744": "_currentExtendedConfig.PropertyChanged -= OnExtendedConfigBarPropertyChanged;",
+      "745": "_currentExtendedConfig = _currentPadVm?.ExtendedConfig;",
+      "746": "if (_currentExtendedConfig != null)",
+      "747": "_currentExtendedConfig.PropertyChanged += OnExtendedConfigBarPropertyChanged;",
+      "4521": "else if (e.PropertyName == nameof(PadViewModel.OutputType))",
+      "4523": "SyncExtendedConfigBar();",
+      "4553": "else if (e.PropertyName == nameof(PadViewModel.ProfileId))",
+      "4555": "// When the user picks a new Extended profile, re-seed every",
+      "4560": "if (DataContext is PadViewModel vm",
+      "4561": "&& vm.OutputType == Engine.VirtualControllerType.Extended)",
+      "4563": "_syncingExtendedConfig = true;",
+      "4564": "SyncExtendedFields(vm);",
+      "4565": "_syncingExtendedConfig = false;",
+      "4566": "}",
+      "4588": "//  Extended configuration bar",
+      "4591": "private bool _syncingExtendedConfig;",
+      "4611": "private void OnExtendedConfigBarPropertyChanged(object sender, PropertyChangedEventArgs e)",
+      "4634": "SyncExtendedConfigBar();",
+      "4639": "SyncTabVisibility();",
+      "4643": "private void SyncExtendedConfigBar()",
+      "4647": "bool isExtended = vm.OutputType == Engine.VirtualControllerType.Extended;",
+      "4648": "",
+      "4649": "// The header's Preset shows for every slot that has an HIDMaestro",
+      "4658": "HMaestroProfileBar.Visibility = (vm.HasHMaestroProfileBar || isKbm)",
+      "4662": "KbmSurfacesCombo.Visibility = isKbm ? Visibility.Visible : Visibility.Collapsed;",
+      "4663": "",
+      "4664": "// The card shows by the view model (ShowExtendedCard). Its",
+      "4666": "if (isExtended)",
+      "4672": "}",
+      "4674": "private void SyncExtendedFields(PadViewModel vm)",
+      "4742": "}",
+      "4744": "private void ExtendedOverride_Changed(object sender, RoutedEventArgs e)",
+      "4763": "private static int ParseHexId(string text)",
+      "4774": "private void ExtendedOverride_KeyDown(object sender, KeyEventArgs e)",
+      "4776": "if (e.Key == Key.Enter) ExtendedOverride_Changed(sender, e);",
+      "4777": "}",
+      "5593": "private void ExtendedOemOverride_Toggled(object sender, RoutedEventArgs e)",
+      "5600": "private void ExtendedCustomize_Toggled(object sender, RoutedEventArgs e)",
+      "5607": "private void ExtendedResetDefaults_Click(object sender, RoutedEventArgs e)",
+      "5636": "vm.SyncExtendedConfigFromProfile();",
+      "5650": "SyncExtendedFields(vm);",
+      "5651": "}",
+      "5771": "private void ExtendedCustomValue_Changed(object sender, RoutedEventArgs e)",
+      "5776": "private void ExtendedCustomValue_KeyDown(object sender, KeyEventArgs e)",
+      "5782": "private void ApplyExtendedCustomValues()",
+      "5807": "}"
+    },
+    "prefix": "using System;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows;\nusing System.Windows.Input;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "PadPage.ExtendedSettingResets.cs",
+    "source": "PadForge.App/Views/PadPage.SettingResets.cs",
+    "parts": [
+      {
+        "first": 10,
+        "last": 44
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "2": "using System.Linq;",
+      "3": "using System.Windows;",
+      "4": "using PadForge.ViewModels;",
+      "6": "namespace PadForge.Views",
+      "8": "public partial class PadPage",
+      "10": "private void ResetExtendedSetting_Click(object sender, RoutedEventArgs e)",
+      "13": "|| sender is not FrameworkElement { Tag: string field }) return;",
+      "15": "_syncingExtendedConfig = true;",
+      "43": "SyncExtendedFields(vm);",
+      "44": "}"
+    },
+    "prefix": "using System;\nusing System.Linq;\nusing System.Windows;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
+    "suffix": "    }\n}"
+  },
+  {
     "name": "DeviceTransport.cs",
     "source": "PadForge.App/Common/DeviceTransport.cs",
     "parts": [
