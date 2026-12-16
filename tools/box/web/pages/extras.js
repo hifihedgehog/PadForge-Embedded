@@ -1304,7 +1304,7 @@
         // ExtraButton, which opens ChatCommandsDialog
         // (ManageChatCommands_Click, ExtrasPage.xaml.cs 192-196), and the
         // box holds it as the Dashboard's ChatCommandsDialog until it closes
-        // (chatCommands below).
+        // (Chat Commands, below).
         var wordsRow = row(m, W.Extras_TwitchChat_Words, W.Extras_TwitchChat_Words_Tooltip);
         var manage = S.h("button", "ui-button ex-button", W.TwitchChat_ManageButton);
         manage.type = "button";
