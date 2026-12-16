@@ -93,6 +93,9 @@
         Extras_WebController_PhonesHint: "A phone that connects shows here and on the Devices page, where you " +
             "assign it to a controller.",                            // 508
         Extras_TwitchChat_ChannelPlaceholder: "Your channel",        // 509
+        Extras_TwitchChat_Words: "Words Viewers Can Type",           // 510
+        Extras_TwitchChat_Words_Tooltip: "A viewer types a word like !a, and PadForge presses what !a is mapped to on the " +
+            "Twitch Chat row of the Devices page. Assign that row to a controller like any device.", // 511
         Extras_TwitchChat_LiveTitle: "While You Are Live",           // 512
         Extras_TwitchChat_DisplayTitle: "Picture for Your Broadcast", // 513
         Extras_RemoteLink_NoPaired: "No paired PCs.",                // 514
@@ -210,6 +213,7 @@
         RemoteLink_IdentityDescription: "How this PC\u2019s pairing identity is stored. Choose a portable mode " +
             "to carry your pairings on a thumb drive between machines.", // 4443
         RemoteLink_AutoReconnect: "Auto-Reconnect",                  // 4519
+        Common_Close: "Close",                                       // 4674
         Dashboard_HeadTracking: "Head Tracking",                     // 4713
         Dashboard_HeadTrackingDesc: "Reads a head pose from OpenTrack\u2019s UDP output, from the FreeTrack 2.0 " +
             "shared memory, or from a VR headset through an OpenXR runtime, and exposes it as six axes on a Head " +
@@ -304,6 +308,20 @@
             "Also Serve Plain HTTP on the Web Controller page, under More. This PC Only is enough for OBS on this PC.", // 6255
         Dashboard_TwitchChatFooter: "Viewers take turns with !claim and skip a command with !skip. The newest 20 " +
             "commands wait in line, and a command plays for at most 10 seconds.", // 6256
+        TwitchChat_ManageButton: "Manage Chat Commands",             // 6257
+        TwitchChat_DialogTitle: "Chat Commands",                     // 6258
+        TwitchChat_DialogSubtitle: "Each word is a button on the Twitch Chat row. A viewer types it with an " +
+            "exclamation mark.",                                     // 6259
+        TwitchChat_DialogHint: "Viewers type ! and a word in your stream\u2019s chat, like !jump. Each word is a button " +
+            "on the Twitch Chat row, mapped like any input. !a500ms holds A for 500 ms, !a+b presses both, and !a b " +
+            "presses one after the other.",                          // 6260
+        TwitchChat_WordLabel: "Word",                                // 6261
+        TwitchChat_WordPlaceholder: "jump",                          // 6262
+        TwitchChat_AddButton: "Add",                                 // 6263
+        TwitchChat_ListHeader: "Words",                              // 6264
+        TwitchChat_RestoreButton: "Restore Usual Words",             // 6265
+        TwitchChat_RestoreButton_Tooltip: "Adds back any of the preset words you removed: a, b, x, y, lb, rb, lt, rt, " +
+            "select, start, ls, rs, up, down, left and right.",      // 6266
         Dashboard_ScreenOverlay: "Screen Overlay",                   // 6428
         Dashboard_ScreenOverlayDescription: "A picture, a timer, the time or a lightbar\u2019s color above other " +
             "windows, with no keyboard screen needed.",              // 6429
@@ -1249,10 +1267,7 @@
     }
 
     // -- Twitch Chat's page (1178-1355) --
-    // Its board draws the labels 200 wide (1188-1193). Words Viewers Can
-    // Type (1274-1283) waits for the chat commands dialog its button opens
-    // (ManageChatCommands_Click, ExtrasPage.xaml.cs 192-196) to come to the
-    // page.
+    // Its board draws the labels 200 wide (1188-1193).
 
     function twitchChatPage(m, x) {
         var vm = m.vm, kit = m.kit;
@@ -1284,6 +1299,19 @@
         var approvalReset = reset(m, "TwitchChatClaimApprovalIndex", W.Dashboard_TwitchChatClaimApproval);
         approvalRow.add(approval, approvalReset);
         channelCard.appendChild(approvalRow);
+        // Words Viewers Can Type (1274-1283), outside the part the switch
+        // rests (1251), so its button stays live with the switch off:
+        // ExtraButton, which opens ChatCommandsDialog
+        // (ManageChatCommands_Click, ExtrasPage.xaml.cs 192-196), and the
+        // box holds it as the Dashboard's ChatCommandsDialog until it closes
+        // (chatCommands below).
+        var wordsRow = row(m, W.Extras_TwitchChat_Words, W.Extras_TwitchChat_Words_Tooltip);
+        var manage = S.h("button", "ui-button ex-button", W.TwitchChat_ManageButton);
+        manage.type = "button";
+        manage.title = W.Extras_TwitchChat_Words_Tooltip;
+        manage.addEventListener("click", function () { m.src.invoke(vm, "ManageChatCommands_Click"); });
+        wordsRow.add(manage);
+        channelCard.appendChild(wordsRow);
         page.appendChild(channelCard);
         function channelRests() {
             var on = vm.EnableTwitchChat === true;
@@ -1358,6 +1386,277 @@
         m.src.watch(vm, "TwitchChatDisplayUrl", displayShown);
         displayShown();
         return page;
+    }
+
+    // -- Chat Commands --
+    // PadForge's ChatCommandsDialog (Views/ChatCommandsDialog.xaml and
+    // .xaml.cs), which Words Viewers Can Type's button opens. The box runs
+    // the dialog's own lines and holds it as the Dashboard's
+    // ChatCommandsDialog until it closes (model/ChatCommands.cs). The page
+    // draws the dialog from the members the box sends and sends each press
+    // as a call, and the box sends what each call changed.
+    // BoxDialogWindow (pages/profiles.js) draws the
+    // window, 560 wide with no X (DialogWindow.cs 29-32). While it is open
+    // the box refuses every set and call outside it.
+    //
+    // Not ported: the list's text search, which finds a row by what is
+    // typed while the list has the focus (wpf TextSearch.cs), and PageUp
+    // and PageDown in the list, which WPF's ListBox moves by a page (wpf
+    // ListBox.cs 474-480). The list scrolls by pixels where PadForge's
+    // scrolls by whole rows (wpf Aero2.NormalColor.xaml 2531 and
+    // ScrollViewer.cs 1342-1356, CanContentScroll). The Devices page's
+    // Twitch Chat row opens the same dialog (DevicesPage.xaml.cs 1092-1096),
+    // and that row is not on the page yet.
+
+    // The dialog drawn now, or null.
+    var chatShown = null;
+
+    function known(o) { return o && typeof o === "object" && o.$id !== undefined ? o : null; }
+
+    // A call on the dialog, while it is the one drawn.
+    function chatCall(v, name, arg) {
+        if (chatShown === v) v.src.invoke(v.obj, name, arg);
+    }
+
+    // The list's one stop for Tab (TabNavigation Once, wpf ListBox.cs 62):
+    // the row that had the focus last, the first at the start. A row is a
+    // group of its own for Tab (TabNavigation Local, ListBoxItem.cs 46), so
+    // Tab goes from the row to its Remove and then past the list. Another
+    // row's Remove takes no Tab.
+    function chatStop(v) {
+        if (v.rows.indexOf(v.stop) < 0) v.stop = v.rows[0] || null;
+        v.rows.forEach(function (r) {
+            var on = r === v.stop;
+            r.node.tabIndex = on ? 0 : -1;
+            r.remove.tabIndex = on ? 0 : -1;
+        });
+    }
+
+    // A row (WordItem on DialogListItem, 18-20, and the template, 62-75):
+    // read by the word as viewers type it, which stands 12 before Remove,
+    // DialogSmallQuietButton, whose Tag is the row's word (70-72). Remove
+    // gives the Word box the focus, as the row and its button go (97). The
+    // theme's focus visual shows on a row the keyboard brought the focus to
+    // (Aero2.NormalColor.xaml 2240-2248).
+    function chatRow(v, item) {
+        var node = S.h("div", "cc-row");
+        node.setAttribute("role", "listitem");
+        node.setAttribute("aria-label", str(item.Display));
+        node.appendChild(S.h("span", "cc-row-word", str(item.Display)));
+        var remove = S.h("button", "ui-button cc-quiet cc-small", W.Common_Remove);
+        remove.type = "button";
+        remove.addEventListener("click", function () {
+            chatCall(v, "RemoveButton_Click", item);
+            v.word.focus({ preventScroll: true });
+        });
+        node.appendChild(remove);
+        node.addEventListener("focus", function () { node.classList.toggle("kb", v.src.keyboardLast()); });
+        node.addEventListener("blur", function () { node.classList.remove("kb"); });
+        return { node: node, item: item, remove: remove };
+    }
+
+    // WordListBox's rows (RefreshList, 117-123), which the box makes anew
+    // each time it fills the list, so the rows go and come whole. The stop
+    // stays on the same word where it is still listed.
+    function chatRows(v) {
+        var was = v.stop ? str(v.stop.item.Word) : null;
+        v.scroll.textContent = "";
+        v.rows = list(v.obj.WordListItems).filter(known).map(function (item) {
+            var r = chatRow(v, item);
+            v.scroll.appendChild(r.node);
+            return r;
+        });
+        v.stop = v.rows.filter(function (r) { return str(r.item.Word) === was; })[0] || null;
+        chatStop(v);
+    }
+
+    // The presses and keys the list takes: a press on a row away from its
+    // Remove gives the row the focus (ListBoxItem.cs 241-274), the row or
+    // the Remove with the focus makes its row the stop, and the arrow keys,
+    // Home and End move the focus from row to row (wpf ListBox.cs 342-389).
+    function chatListInput(v) {
+        function rowOf(t) { return v.rows.filter(function (r) { return r.node.contains(t); })[0] || null; }
+        v.src.listen(v.scroll, "mousedown", function (e) {
+            if (e.button !== 0 && e.button !== 2) return;
+            var r = rowOf(e.target);
+            if (!r || e.target.closest("button")) return;
+            e.preventDefault();
+            v.stop = r;
+            chatStop(v);
+            r.node.focus({ preventScroll: true });
+        });
+        v.src.listen(v.scroll, "focusin", function (e) {
+            var r = rowOf(e.target);
+            if (!r) return;
+            v.stop = r;
+            chatStop(v);
+            if (e.target === r.node) r.node.scrollIntoView({ block: "nearest", inline: "nearest" });
+        });
+        v.src.listen(v.scroll, "keydown", function (e) {
+            if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+            var r = rowOf(e.target);
+            if (!r) return;
+            var i = v.rows.indexOf(r), to = null;
+            if (e.key === "ArrowDown") to = v.rows[i + 1] || r;
+            else if (e.key === "ArrowUp") to = v.rows[i - 1] || r;
+            else if (e.key === "Home") to = v.rows[0];
+            else if (e.key === "End") to = v.rows[v.rows.length - 1];
+            else return;
+            e.preventDefault();
+            to.node.focus({ preventScroll: true });
+        });
+        v.src.listen(v.scroll, "contextmenu", function (e) { e.preventDefault(); });
+    }
+
+    // The body (34-79): the Word row, a SettingRow 44 tall at the least
+    // with the label, the Word box taking the rest and Add 10 after it;
+    // the line under it, read out politely, which takes no room while it
+    // says nothing; and the heading and the list, gone while there is no
+    // word. The Word box holds 24 letters at the most (39), and Enter in it
+    // runs WordBox_KeyDown, which takes Enter as Add (108-115). When an add
+    // takes a word, the box empties the Word box and gives it the focus
+    // (67-68), and the page hears WordBoxText then.
+    function chatBody(v, Kit) {
+        var d = v.obj;
+        var wordRow = Kit.settingRow({ minHeight: 44 });
+        var word = v.word = Kit.keyboardRing(v.src, S.h("input", "text-box pr-dlg-name cc-word"));
+        word.type = "text";
+        word.spellcheck = false;
+        word.autocomplete = "off";
+        word.maxLength = 24;
+        word.placeholder = W.TwitchChat_WordPlaceholder;
+        word.title = W.TwitchChat_DialogHint;
+        word.setAttribute("aria-label", W.TwitchChat_WordLabel);
+        word.setAttribute("data-fills", "");
+        word.addEventListener("keydown", function (e) {
+            if (e.key !== "Enter" || e.isComposing) return;
+            e.preventDefault();
+            chatCall(v, "WordBox_KeyDown", { text: word.value });
+        });
+        var add = S.h("button", "ui-button ember-primary cc-add", W.TwitchChat_AddButton);
+        add.type = "button";
+        add.addEventListener("click", function () { chatCall(v, "AddButton_Click", { text: word.value }); });
+        wordRow.add(S.h("div", "pr-dlg-label cc-label", W.TwitchChat_WordLabel), word, add);
+        v.body.appendChild(wordRow);
+        v.src.watch(d, "WordBoxText", function () {
+            var t = str(d.WordBoxText);
+            if (word.value !== t) word.value = t;
+            if (t === "") word.focus({ preventScroll: true });
+        });
+
+        var message = S.h("div", "cc-message");
+        message.setAttribute("aria-live", "polite");
+        v.body.appendChild(message);
+        function messageShown() {
+            message.textContent = str(d.MessageTextText);
+            message.hidden = d.MessageTextVisible !== true;
+        }
+        messageShown();
+        v.src.watch(d, ["MessageTextText", "MessageTextVisible"], messageShown);
+
+        var block = S.h("div", "cc-words");
+        var head = S.h("div", "pr-dlg-head3", W.TwitchChat_ListHeader);
+        head.setAttribute("role", "heading");
+        head.setAttribute("aria-level", "2");
+        block.appendChild(head);
+        var frame = S.h("div", "pr-cf-list");
+        var scroll = v.scroll = S.h("div", "cc-scroll");
+        scroll.setAttribute("role", "list");
+        scroll.setAttribute("aria-label", W.TwitchChat_ListHeader);
+        scroll.setAttribute("data-ui", "ScrollViewer");
+        frame.appendChild(scroll);
+        block.appendChild(frame);
+        v.body.appendChild(block);
+        function blockShown() { block.hidden = d.WordsBlockVisible !== true; }
+        blockShown();
+        v.src.watch(d, "WordsBlockVisible", blockShown);
+        chatRows(v);
+        v.src.watch(d, "WordListItems", function () { chatRows(v); });
+        chatListInput(v);
+    }
+
+    // The foot (23-32): Restore Usual Words, DialogQuietButton, leading it,
+    // and Close, DialogButton, against its end (DialogFootPanel, EndsApart,
+    // FlexLinePanel.cs 227-251). Close is IsCancel with no handler, so it
+    // and Escape send Cancel. There is no default button, so Enter outside
+    // the Word box does nothing.
+    function chatFoot(v) {
+        var restore = S.h("button", "ui-button pr-dlg-button cc-quiet cc-restore", W.TwitchChat_RestoreButton);
+        restore.type = "button";
+        restore.title = W.TwitchChat_RestoreButton_Tooltip;
+        restore.addEventListener("click", function () { chatCall(v, "RestoreButton_Click"); });
+        var close = S.h("button", "ui-button pr-dlg-button", W.Common_Close);
+        close.type = "button";
+        close.addEventListener("click", function () { v.cancel(); });
+        v.foot.appendChild(restore);
+        v.foot.appendChild(close);
+    }
+
+    function openChat(d, before) {
+        var Kit = window.BoxPadKit, Win = window.BoxDialogWindow;
+        var v = chatShown = Win.view(d, before);
+        v.rows = [];
+        v.stop = null;
+        v.cancel = function () { chatCall(v, "Cancel"); };
+        v.enter = null;
+        Win.frame(v, W.TwitchChat_DialogTitle, { id: "cc-dlg", cls: "cc-dialog" });
+        Win.subtitle(v, W.TwitchChat_DialogSubtitle);
+        chatBody(v, Kit);
+        chatFoot(v);
+        Win.mount(v);
+        Win.run(v);
+        // Loaded gives the Word box the focus (35).
+        v.word.focus({ preventScroll: true });
+    }
+
+    function closeChat(restore) {
+        var v = chatShown;
+        if (!v) return;
+        chatShown = null;
+        if (v.scroll.boxBar && v.scroll.boxBar.stop) v.scroll.boxBar.stop();
+        window.BoxDialogWindow.unmount(v, restore);
+    }
+
+    // The dialog the Dashboard holds (root.Live.Engine), from each graph
+    // on, as pages/pad-presets.js follows Controller Presets: a new dialog
+    // in place of the one shown, none when it goes back to null. It shows
+    // wherever the page is, as a dialog stays over PadForge's window.
+    function followChat() {
+        var M = model();
+        if (!M || !M.onGraph) return;
+        var rootSrc = null, liveSrc = null, engineSrc = null;
+        M.onGraph(function (root) {
+            [rootSrc, liveSrc, engineSrc].forEach(function (s) { if (s) s.close(); });
+            liveSrc = engineSrc = null;
+            closeChat(false);
+            var Kit = window.BoxPadKit;
+            if (!Kit || !window.BoxDialogWindow) return;
+            rootSrc = new Kit.Source();
+            var engine = null;
+            function sync() {
+                var d = engine ? known(engine.ChatCommandsDialog) : null;
+                if (chatShown ? chatShown.obj === d : !d) return;
+                var before = chatShown ? chatShown.before : document.activeElement;
+                closeChat(!d);
+                if (d) openChat(d, before);
+            }
+            function followEngine(live) {
+                if (engineSrc) engineSrc.close();
+                engineSrc = new Kit.Source();
+                engine = live ? known(live.Engine) : null;
+                if (engine) engineSrc.watch(engine, "ChatCommandsDialog", sync);
+                sync();
+            }
+            function followLive() {
+                if (liveSrc) liveSrc.close();
+                liveSrc = new Kit.Source();
+                var live = known(root.Live);
+                if (live) liveSrc.watch(live, "Engine", function () { followEngine(live); });
+                followEngine(live);
+            }
+            rootSrc.watch(root, "Live", followLive);
+            followLive();
+        });
     }
 
     // A TextBox as the boards draw one (ExtraField, 172-180), whose text
@@ -2200,4 +2499,5 @@
     S.page("extras", {
         build: function (root) { mount(root); }
     });
+    followChat();
 })();

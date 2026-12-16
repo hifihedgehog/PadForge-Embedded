@@ -922,3 +922,91 @@
 #page-extras .ex-so-shows {
     color: var(--TextFillColorPrimaryBrush);
 }
+
+/* Chat Commands: PadForge's ChatCommandsDialog (Views/ChatCommandsDialog.xaml
+   at bb59658c8), drawn by pages/extras.js in BoxDialogWindow's frame
+   (pages/profiles.css). Its styles are Resources/Dialogs.xaml's. */
+
+/* Word (36-37): DialogLabelNarrow (Dialogs.xaml 135-139) on DialogLabel
+   (124-130), as wide as its word and 60 at the least, on one line, 10
+   before the Word box. */
+.cc-dialog .pr-dlg-label.cc-label { width: auto; min-width: 60px; white-space: nowrap; overflow-wrap: normal; }
+/* The Word box's placeholder (40): WPF-UI's placeholder text color. */
+.cc-dialog .text-box.cc-word::placeholder { color: var(--TextControlPlaceholderForeground); opacity: 1; }
+/* Add (44-46): DialogPrimaryButton (Dialogs.xaml 41-49), 36 tall at the
+   least with 16 at its sides, corners 6 and its words at 14, 10 after the
+   Word box. */
+.cc-dialog .ui-button.cc-add { flex: none; margin-left: 10px; min-height: 36px; padding: 0 16px; border-radius: 6px; font-size: 14px; }
+/* MessageText (51-52): 70 in and 2 under the Word row, 13 in the
+   secondary text, wrapping. */
+.cc-dialog .cc-message { margin: 2px 0 0 70px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; overflow-wrap: break-word; }
+/* WordListBox (59-61): DialogListBox (Dialogs.xaml 261-276) at most 322
+   tall in DialogList (pages/profiles.css, .pr-cf-list), its rows in a
+   scroll view of their own that scrolls up and down, never sideways. */
+.cc-dialog .cc-scroll { max-height: 322px; overflow-x: hidden; overflow-y: auto; outline: none; }
+/* A row (DialogListItem, Dialogs.xaml 344-352, and its template, 282-295):
+   40 tall at the least, 12 before its word and 6 after Remove, in the
+   primary text, with a line of 1 in the pane line over it but the first
+   and the row-hover fill under the pointer. Its word, on one line, stands
+   12 before Remove, each in the middle of the row (64-72). */
+.cc-dialog .cc-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 40px;
+    padding: 0 6px 0 12px;
+    border-top: var(--Hairline) solid var(--SteelPaneLineBrush);
+    color: var(--TextFillColorPrimaryBrush);
+    cursor: default;
+    outline: none;
+}
+.cc-dialog .cc-row:first-child { border-top: 0; }
+.cc-dialog .cc-row:hover { background: var(--SteelCardHoverBrush); }
+.cc-dialog .cc-row-word { flex: 1 1 auto; min-width: 0; margin-right: 12px; overflow: hidden; white-space: nowrap; }
+/* The theme's focus visual on a ListBoxItem (Aero2.NormalColor.xaml
+   2240-2248), as pages/profiles.css draws it: a black line, 1 on and 2
+   off, on a rectangle 2 inside the row, its line over it included, while
+   the keyboard brought the focus there. */
+.cc-dialog .cc-row.kb::after {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    pointer-events: none;
+    background:
+        repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 3px) left top / 100% 1px no-repeat,
+        repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 3px) left bottom / 100% 1px no-repeat,
+        repeating-linear-gradient(180deg, #000 0 1px, transparent 1px 3px) left top / 1px 100% no-repeat,
+        repeating-linear-gradient(180deg, #000 0 1px, transparent 1px 3px) right top / 1px 100% no-repeat;
+}
+.cc-dialog .cc-row + .cc-row.kb::after { top: calc(2px - var(--Hairline)); }
+/* Restore Usual Words (25-28) and a row's Remove (70-72): DialogQuietButton
+   (Dialogs.xaml 59-67) on QuietPlainButton (App.xaml 947-958), 36 tall at
+   the least with 16 at its sides, corners 6 and its words at 14 in the
+   secondary text, on no fill or line. Under the pointer it takes the
+   button's hover fill, and pressed the pressed fill and words (wpfui
+   Button.xaml 186-206). Remove is DialogSmallQuietButton (68-71), 30 tall
+   at the least with 10 at its sides. */
+.cc-dialog .ui-button.cc-quiet {
+    min-height: 36px;
+    padding: 0 16px;
+    border-color: transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 14px;
+}
+.cc-dialog .ui-button.cc-quiet:hover:not(:disabled) { border-color: transparent; background: var(--ButtonBackgroundPointerOver); }
+.cc-dialog .ui-button.cc-quiet:active:not(:hover):not(:disabled) { border-color: transparent; background: transparent; }
+.cc-dialog .ui-button.cc-quiet:hover:active:not(:disabled) {
+    border-color: transparent;
+    background: var(--ButtonBackgroundPressed);
+    color: var(--ButtonForegroundPressed);
+}
+.cc-dialog .ui-button.cc-small { flex: none; min-height: 30px; padding: 0 10px; }
+/* The foot (23-32): DialogFootPanel (Dialogs.xaml 27-31), whose parts
+   stand in the middle of their line. Restore Usual Words leads it, and
+   Close stands against its end (FlexLinePanel.AtEnd, EndsApart,
+   Controls/FlexLinePanel.cs 227-251). */
+.cc-dialog .pr-dlg-foot { align-items: center; }
+.cc-dialog .pr-dlg-foot > .cc-restore + .pr-dlg-button { margin-left: auto; }
