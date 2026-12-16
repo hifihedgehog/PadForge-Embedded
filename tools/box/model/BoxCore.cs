@@ -27,7 +27,7 @@ namespace BoxModel
         /// stand-in library answers (winshim.c). Any other Windows library stays
         /// unresolved, so a call into it fails loudly.</summary>
         static readonly string[] s_standIns = { "user32.dll", "kernel32.dll", "winmm.dll",
-            "setupapi.dll", "hid.dll", "cfgmgr32.dll", "winscard.dll" };
+            "setupapi.dll", "hid.dll", "cfgmgr32.dll", "winscard.dll", "shell32.dll" };
         /// <summary>The Windows libraries whose calls from HIDMaestro.Core the
         /// stand-in library answers, as BoxBridge maps them (Native.cs,
         /// WinShim).</summary>
@@ -146,6 +146,13 @@ namespace BoxModel
         /// <summary>MainWindow's Profiles page, x:Name ProfilesPageView, which
         /// carries the page's shortcut lines (ProfilesPage.Shortcuts.cs).</summary>
         public PadForge.Views.ProfilesPage ProfilesPageView => _services.ProfilesPageView;
+
+        /// <summary>MainWindow's Home page, x:Name HomePageView, which carries
+        /// the waiting recording card (Recorder.cs).</summary>
+        internal PadForge.Views.HomePage HomePageView => _services.HomePageView;
+
+        /// <summary>Read Your Recording's close (Recorder.cs).</summary>
+        internal void CloseRecordingReview() => _services.CloseReview();
 
         /// <summary>MainWindow's constructor's part: the services and their
         /// wiring.</summary>

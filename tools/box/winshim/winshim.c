@@ -656,6 +656,20 @@ EXPORT DWORD GetCurrentThreadId(void)
     return (DWORD)syscall(SYS_gettid);
 }
 
+/* OpenThread, for the problem recorder's window watch (PadForge's
+   WindowWatch.cs 63), which keeps the handle to read the window thread's
+   processor time while that thread does not answer (187-191). The box has
+   no Windows thread handles, so the open fails with NULL, the answer
+   processthreadsapi.h gives for a thread that cannot be opened, and the
+   watch then reads no processor time (189). */
+EXPORT HANDLE OpenThread(DWORD access, BOOL inherit, DWORD thread_id)
+{
+    (void)access;
+    (void)inherit;
+    (void)thread_id;
+    return NULL;
+}
+
 /* ---- advapi32 ---- */
 
 /* An SID with the shape of S-1-5-32-544 (BUILTIN\Administrators). */
@@ -3205,6 +3219,24 @@ EXPORT BOOL SystemParametersInfo(DWORD action, DWORD param, void *value, DWORD i
 EXPORT BOOL PostThreadMessage(DWORD thread, uint32_t message, intptr_t wparam, intptr_t lparam)
 {
     return PostThreadMessageW(thread, message, wparam, lparam);
+}
+
+/* ---- shell32 ---- */
+
+/* SHGetKnownFolderPath, for the problem recorder's review, whose save box
+   opens in the user's Downloads folder the first time (PadForge's
+   RecordingFolder.cs 67-75, MainWindow.ProblemRecording.cs 319). The box's
+   user has no Downloads folder: a saved recording goes to the page's
+   computer. The call fails with E_FAIL (winerror.h) and no path, and
+   PadForge then names no folder (RecordingFolder.cs 72). */
+EXPORT int32_t SHGetKnownFolderPath(const void *folder_id, DWORD flags, HANDLE token, WCHAR **path)
+{
+    (void)folder_id;
+    (void)flags;
+    (void)token;
+    if (path != NULL)
+        path[0] = NULL;
+    return (int32_t)0x80004005u;
 }
 
 /* For BoxBridge's start-up check that errno reaches .NET as the last error. */

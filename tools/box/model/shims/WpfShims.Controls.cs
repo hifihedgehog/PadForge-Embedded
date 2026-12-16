@@ -457,6 +457,8 @@ namespace Microsoft.Win32
         public string DefaultExt { get; set; } = string.Empty;
         public bool AddExtension { get; set; } = true;
         public bool CheckFileExists { get; set; }
+        string _initialDirectory;
+        public string InitialDirectory { get => _initialDirectory ?? string.Empty; set => _initialDirectory = value; }
         public bool? ShowDialog() => this is SaveFileDialog ? BoxModel.Transfers.AnswerSave(this) : BoxModel.Transfers.AnswerOpen(this);
         public bool? ShowDialog(System.Windows.Window owner) => ShowDialog();
     }
@@ -469,7 +471,10 @@ namespace Microsoft.Win32
     }
 
     [BoxModel.WpfShim]
-    public sealed class SaveFileDialog : FileDialog { }
+    public sealed class SaveFileDialog : FileDialog
+    {
+        public bool OverwritePrompt { get; set; } = true;
+    }
 }
 
 namespace System.Windows.Controls.Primitives

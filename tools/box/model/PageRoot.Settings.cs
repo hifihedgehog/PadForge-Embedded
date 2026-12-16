@@ -1,6 +1,10 @@
 // The Settings page's calls on the page's root: the steps of
-// SettingsPage.xaml.cs that the page's buttons run.
+// SettingsPage.xaml.cs that the page's buttons run, and those of Read Your
+// Recording and Home's waiting recording card, which the Settings page's
+// recordings open.
+using System.Threading.Tasks;
 using BoxModel.Channel;
+using PadForge.Common.Recording;
 using PadForge.ViewModels;
 using PadForge.Views;
 
@@ -46,5 +50,58 @@ public sealed partial class PageRoot
         Add(gw, typeof(DownloadFromDialog), "Ok_Click", (o, _, _) => ((DownloadFromDialog)o).Ok());
         // Its Cancel, Escape and its close button. No arg.
         Add(gw, typeof(DownloadFromDialog), "Cancel", (o, _, _) => ((DownloadFromDialog)o).Cancel());
+        // The Diagnostics card's Start or Stop Recording, Save a Snapshot and
+        // Save the Last 60 Seconds (SettingsPage.xaml 1946-1955, 1959-1971
+        // and 2074-2091), by the page's own handlers (SettingsPage.xaml.cs
+        // 283-298), which ask MainWindow's recorder lines
+        // (MainWindow.ProblemRecording.cs 138-161). What they make opens in
+        // Read Your Recording, the main view model's RecordingReview. No arg.
+        Add(gw, typeof(SettingsViewModel), "RecordProblem_Click", (_, _, _) => _settingsPage.RecordProblem());
+        Add(gw, typeof(SettingsViewModel), "SaveDiagSnapshot_Click", (_, _, _) => _settingsPage.SaveDiagSnapshot());
+        Add(gw, typeof(SettingsViewModel), "SaveLastMinute_Click", (_, _, _) => _settingsPage.SaveLastMinute());
+        // Home's waiting recording card's Review and Delete
+        // (RecordingWaitingCard.xaml.cs 21-29), which MainWindow takes
+        // (MainWindow.ProblemRecording.cs 104-109). The card reads the
+        // Dashboard view model's WaitingRecording. No arg.
+        Add(gw, typeof(DashboardViewModel), "RecordingReview_Click", (_, _, _) => _core.HomePageView.RecordingWaitingCard.Review());
+        Add(gw, typeof(DashboardViewModel), "RecordingDelete_Click", (_, _, _) => _core.HomePageView.RecordingWaitingCard.Delete());
+        // Read Your Recording's calls, as RecordingReviewView.xaml.cs 49-71
+        // passes the clicks to the review its view shows. A part's Show
+        // (49-53). No arg: the call names the part's row.
+        Add(gw, typeof(RecordingReviewModel.PartRow), "ShowPart_Click", (o, _, _) => _main.RecordingReview?.Select((RecordingReviewModel.PartRow)o));
+        // Save (55-59), with the file handed to the page that asked. The
+        // review's save box is armed for this call alone (Transfers.cs), and
+        // the review asks it before its first wait (RecordingReviewModel.cs
+        // 361-362), so the box's path comes back before the copy runs off
+        // the dispatcher's thread. When the copy was written, the page gets
+        // { "op": "transfer", "name": text, "url": text } and fetches the url
+        // once. Save and Post (61-65) is left out:
+        // nothing about the box goes to a public page before it is
+        // announced. No arg.
+        Add(gw, typeof(RecordingReviewModel), "Save_Click", async (o, _, _) =>
+        {
+            var connection = Connection.Current;
+            Task saving;
+            var save = Transfers.ArmSave();
+            try { saving = ((RecordingReviewModel)o).SaveAsync(); }
+            finally { save.Dispose(); }
+            await saving;
+            string token = save.Offer();
+            if (token == null) return;
+            string name = save.Name;
+            connection?.Tell("transfer", w =>
+            {
+                w.WriteString("name", name);
+                w.WriteString("url", PageServer.TransferPath + token);
+            });
+        });
+        // Copy Summary (67), whose text goes to the page's clipboard through
+        // the box's (ShellLaunch.SetClipboardText, WpfShims.Drawing.cs). No
+        // arg.
+        Add(gw, typeof(RecordingReviewModel), "CopySummary_Click", (o, _, _) => ((RecordingReviewModel)o).CopySummary());
+        // Delete (69). No arg.
+        Add(gw, typeof(RecordingReviewModel), "Delete_Click", (o, _, _) => ((RecordingReviewModel)o).Delete());
+        // The X (71), and Escape. No arg.
+        Add(gw, typeof(RecordingReviewModel), "Close_Click", (_, _, _) => _core.CloseRecordingReview());
     }
 }

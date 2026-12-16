@@ -1137,6 +1137,9 @@
         "text": "            // 338 makes the view model the window's DataContext. The box's\n            // window has no view (BoundaryScreens.cs). WPF makes an\n            // application's first window its MainWindow when the window is\n            // made (the wpf clone's Window.cs 3662-3665), and App names it\n            // again (App.xaml.cs 590-591), so PadForge's reads of the\n            // main window's DataContext find the view model, among them\n            // the pad page's walk of every pad (PadPage.xaml.cs 4265-4275).\n            // The window's SettingsService (57) reads these services' own\n            // field, made at 373.\n            if (System.Windows.Application.Current != null)\n                System.Windows.Application.Current.MainWindow = new MainWindow { DataContext = _viewModel, Services = this };"
       },
       {
+        "text": "            // 346 makes the Dashboard view model Home's DataContext, which\n            // Home's waiting recording card takes (HomePage.xaml 835). The\n            // box's Home has no view, so its card takes it here.\n            HomePageView.RecordingWaitingCard.DataContext = _viewModel.Dashboard;"
+      },
+      {
         "first": 351,
         "last": 351
       },
@@ -1160,7 +1163,7 @@
         "last": 392
       },
       {
-        "first": 399,
+        "first": 398,
         "last": 400
       },
       {
@@ -1315,6 +1318,10 @@
       },
       {
         "text": "        }\n\n        /// <summary>MainWindow.xaml.cs 3719-3766, the service lines of the\n        /// close (OnClosing, 3650): the settings saved, the SDL pump stopped\n        /// before SDL's teardown, the device service unwired, and the slow\n        /// work run off the dispatcher's thread, which MainWindow awaits. The\n        /// lines between them close views and Windows parts.</summary>\n        internal async System.Threading.Tasks.Task CloseAsync()\n        {"
+      },
+      {
+        "first": 3679,
+        "last": 3681
       },
       {
         "first": 3719,
@@ -1670,7 +1677,10 @@
       "7589": "private void SaveProfileShortcuts()",
       "9382": "/// <summary>",
       "9386": "private void RefreshDashboardActiveSlots()",
-      "9408": "        }"
+      "9408": "        }",
+      "346": "HomePageView.DataContext = _viewModel.Dashboard;",
+      "398": "InitializeProblemRecorder();",
+      "3681": "Services.ProblemRecorder.Instance.Shutdown();"
     },
     "prefix": "",
     "suffix": "    }\n}"
@@ -5088,6 +5098,285 @@
       "2781": "        }"
     },
     "prefix": "using System.Windows;\n\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "MainWindow.RecorderAsk.cs",
+    "source": "PadForge.App/MainWindow.ProblemRecording.cs",
+    "parts": [
+      {
+        "first": 12,
+        "last": 15
+      },
+      {
+        "text": "        // The enum the Settings page's recording buttons ask the window\n        // with (SettingsPage.xaml.cs 287-298), MainWindow's own. The rest of\n        // the file runs in MainWindowServices (lines.json\n        // MainWindow.ProblemRecording.cs)."
+      },
+      {
+        "first": 51,
+        "last": 57
+      }
+    ],
+    "check": {
+      "12": "namespace PadForge",
+      "14": "public partial class MainWindow",
+      "52": "internal enum RecorderAsk",
+      "54": "StartOrStop,",
+      "55": "SaveLastMinute,",
+      "56": "Snapshot,"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "SettingsPage.ProblemRecording.cs",
+    "source": "PadForge.App/Views/SettingsPage.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 1
+      },
+      {
+        "first": 5,
+        "last": 6
+      },
+      {
+        "first": 13,
+        "last": 16
+      },
+      {
+        "text": "        // The Diagnostics card's recording buttons (SettingsPage.xaml\n        // 1922-1971 and 2074-2091), which the page's calls run\n        // (PageRoot.Settings.cs, Recorder.cs)."
+      },
+      {
+        "first": 277,
+        "last": 298
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "5": "using System.Windows;",
+      "6": "using System.Windows.Controls;",
+      "13": "namespace PadForge.Views",
+      "15": "public partial class SettingsPage : UserControl",
+      "283": "private void SaveDiagSnapshot_Click(object sender, RoutedEventArgs e)",
+      "285": "PadForge.Common.DiagnosticsLogControl.SnapshotStateLines()",
+      "286": "PadForge.Engine.SdlDiagLog.WriteLine(line);",
+      "287": "ProblemRecordingAsked?.Invoke(MainWindow.RecorderAsk.Snapshot);",
+      "294": "internal static Action<MainWindow.RecorderAsk> ProblemRecordingAsked;",
+      "296": "private void RecordProblem_Click(object sender, RoutedEventArgs e) => ProblemRecordingAsked?.Invoke(MainWindow.RecorderAsk.StartOrStop);",
+      "298": "private void SaveLastMinute_Click(object sender, RoutedEventArgs e) => ProblemRecordingAsked?.Invoke(MainWindow.RecorderAsk.SaveLastMinute);"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "MainWindow.ProblemRecording.cs",
+    "source": "PadForge.App/MainWindow.ProblemRecording.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 10
+      },
+      {
+        "text": "using RecorderAsk = PadForge.MainWindow.RecorderAsk;"
+      },
+      {
+        "first": 11,
+        "last": 13
+      },
+      {
+        "text": "    /// <summary>MainWindow's share of the problem recorder, run by the\n    /// services the box makes in its place (MainWindow.Services.cs). The\n    /// lines that show the window or a view stay out, each with a note,\n    /// and the page shows the Settings row, Read Your Recording and Home's\n    /// waiting card (Recorder.cs).</summary>\n    internal sealed partial class MainWindowServices\n    {"
+      },
+      {
+        "first": 16,
+        "last": 50
+      },
+      {
+        "text": "        // 51-57: the RecorderAsk enum, MainWindow's own\n        // (MainWindow.RecorderAsk.cs), which the Settings page's buttons ask\n        // with (SettingsPage.xaml.cs 294)."
+      },
+      {
+        "first": 58,
+        "last": 64
+      },
+      {
+        "text": "            // 65: Automation's activity, which the box leaves out. With no\n            // source the recording's activity part is empty\n            // (ProblemRecorderHost.Facts.cs 564)."
+      },
+      {
+        "first": 66,
+        "last": 70
+      },
+      {
+        "text": "            // 71-78 follow how the window is shown and its display scale\n            // (RecordWindowShown and RecordDisplayScale, 230-239). The box has\n            // no window, so the recording names neither."
+      },
+      {
+        "first": 79,
+        "last": 101
+      },
+      {
+        "text": "            // 102-103: the review's X and its frame's close, which the page's\n            // Close runs (CloseReview, Recorder.cs)."
+      },
+      {
+        "first": 104,
+        "last": 115
+      },
+      {
+        "text": "                // 116-118 copy the record Windows keeps of a crash in native\n                // code at the last run into crash.log (NativeCrashRecord.cs),\n                // which the box does not have."
+      },
+      {
+        "first": 119,
+        "last": 162
+      },
+      {
+        "text": "        // 163-214 hand Automation's host the recorder, which the box leaves\n        // out.\n"
+      },
+      {
+        "first": 215,
+        "last": 228
+      },
+      {
+        "text": "        // 229-239: how the window is shown and its display scale, the\n        // window's (71-78)."
+      },
+      {
+        "first": 240,
+        "last": 320
+      },
+      {
+        "text": "                // 321-323 show the saved file in Explorer. The box hands it to\n                // the page that asked for the save, as a download\n                // (PageRoot.Settings.cs)."
+      },
+      {
+        "first": 324,
+        "last": 328
+      },
+      {
+        "text": "                // 329-331 open Save and Post's page, PadForge's public report\n                // page. The page leaves Save and Post out: nothing about the\n                // box goes to a public page before it is announced."
+      },
+      {
+        "first": 332,
+        "last": 334
+      },
+      {
+        "text": "                // 335 keeps the folder the file was saved in, for the next save\n                // box. The box saves into its own transfer folder, not the\n                // user's, so it keeps none, and 336's line names the file as the\n                // page saves it, under the recording's own name\n                // (PickRecordingTarget, Transfers.cs).\n                _viewModel.SetStatus(string.Format(CultureInfo.CurrentCulture, Strings.Instance.Settings_RecordProblem_Saved_Format, Path.GetFileName(model.Review.Path)), persist: true);"
+      },
+      {
+        "first": 337,
+        "last": 341
+      },
+      {
+        "text": "                // 342-344 empty the review's view, close its frame and give the\n                // pages back their Tab order. The page shows the review from\n                // the main view model's RecordingReview (Recorder.cs).\n                _viewModel.RecordingReview = null;"
+      },
+      {
+        "first": 345,
+        "last": 347
+      },
+      {
+        "text": "            // 348-353 put the review in its view, open its frame over the page\n            // area and move the focus into it. The page shows it.\n            _viewModel.RecordingReview = model;"
+      },
+      {
+        "first": 354,
+        "last": 379
+      },
+      {
+        "text": "            // 380 shows the save box over the window, ShowDialog(this). The\n            // box's save box answers with a path of its own while the page's\n            // Save armed it (Transfers.cs).\n            return dialog.ShowDialog() == true ? dialog.FileName : null;"
+      },
+      {
+        "first": 381,
+        "last": 381
+      }
+    ],
+    "check": {
+      "10": "using PadForge.Services.Automation;",
+      "12": "namespace PadForge",
+      "14": "public partial class MainWindow",
+      "27": "private bool _problemRecorderRefreshQueued;",
+      "29": "private RecordingReviewModel _review;",
+      "37": "internal sealed class LatestOpen",
+      "52": "internal enum RecorderAsk",
+      "61": "private void InitializeProblemRecorder()",
+      "64": "RecorderHost.Main = _viewModel;",
+      "65": "RecorderHost.ActivitySource = () => _automation?.Activity.ToText() ?? string.Empty;",
+      "70": "WindowWatch.Install(Dispatcher);",
+      "71": "Activated += (_, _) => RecordWindowShown();",
+      "78": "RecordWindowShown();",
+      "79": "int windowThread = Environment.CurrentManagedThreadId;",
+      "101": "Views.SettingsPage.ProblemRecordingAsked = OnProblemRecordingButton;",
+      "102": "RecordingReviewView.CloseRequested += (s, e) => CloseRecordingReview();",
+      "103": "RecordingReviewHost.CloseRequested += (s, e) => CloseRecordingReview();",
+      "104": "HomePageView.RecordingWaitingCard.ReviewRequested += (s, path) => OpenRecordingReview(path);",
+      "114": "Task.Run(() =>",
+      "118": "NativeCrashRecord.CopyNew(",
+      "119": "List<string> finished = recorder.TidyAtStart(DateTime.UtcNow);",
+      "138": "private void OnProblemRecordingButton(RecorderAsk ask)",
+      "146": "bool userHere = IsActive;",
+      "161": "        }",
+      "168": "private void ConnectProblemRecorderToAutomation()",
+      "213": "        };",
+      "220": "internal static string ProblemRecordingRefusal(RecorderResult result) => result.Refusal switch",
+      "227": "        };",
+      "230": "private void RecordWindowShown()",
+      "239": "        }",
+      "241": "private void RefreshProblemRecorder()",
+      "265": "private void OnProblemRecordingFinished(string path)",
+      "282": "private void RefreshWaitingRecording()",
+      "301": "private async void OpenRecordingReview(string path)",
+      "317": "var model = new RecordingReviewModel(review, recorder.CurrentLiveValues, recorder.Host.Environment())",
+      "319": "SaveFolder = _viewModel.Settings.ProblemRecordingSaveFolder ?? RecordingFolder.Downloads(),",
+      "320": "PickTarget = PickRecordingTarget,",
+      "322": "ShowInExplorer = target =>",
+      "324": "CopyText = text =>",
+      "331": "OpenPage = url =>",
+      "332": "            };",
+      "333": "model.Saved = target =>",
+      "335": "_viewModel.Settings.ProblemRecordingSaveFolder = Path.GetDirectoryName(target);",
+      "336": "Strings.Instance.Settings_RecordProblem_Saved_Format, Path.GetFileName(target)",
+      "338": "model.Closed = () => Dispatcher.BeginInvoke(new Action(() =>",
+      "341": "_review = null;",
+      "342": "RecordingReviewView.DataContext = null;",
+      "344": "SetPagesTabStop(true);",
+      "345": "RefreshWaitingRecording();",
+      "347": "_review = model;",
+      "348": "RecordingReviewView.DataContext = model;",
+      "353": "RecordingReviewView.FocusFirstPart",
+      "354": "RefreshWaitingRecording();",
+      "358": "private void CloseRecordingReview()",
+      "368": "private string PickRecordingTarget(string folder, string name)",
+      "380": "return dialog.ShowDialog(this) == true ? dialog.FileName : null;",
+      "381": "        }"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "RecordingWaitingCard.Clicks.cs",
+    "source": "PadForge.App/Views/RecordingWaitingCard.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 3
+      },
+      {
+        "first": 5,
+        "last": 12
+      },
+      {
+        "text": "        // 13-16: the constructor, which loads the card's view. The box's\n        // card has none: the page draws it on Home (Recorder.cs)."
+      },
+      {
+        "first": 17,
+        "last": 29
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "2": "using System.Windows;",
+      "3": "using System.Windows.Controls;",
+      "5": "namespace PadForge.Views",
+      "11": "public partial class RecordingWaitingCard : UserControl",
+      "18": "public event EventHandler<string> ReviewRequested;",
+      "19": "public event EventHandler<string> DeleteRequested;",
+      "21": "private void RecordingReview_Click(object sender, RoutedEventArgs e)",
+      "26": "private void RecordingDelete_Click(object sender, RoutedEventArgs e)",
+      "29": "        }"
+    },
+    "prefix": "",
     "suffix": "    }\n}"
   }
 ]
