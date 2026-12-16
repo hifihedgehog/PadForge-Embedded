@@ -26,6 +26,11 @@ public sealed class PageServer
     /// meets it too. Zero while no page is to be served.</summary>
     public static int HeldPort;
 
+    /// <summary>The art folder beside the page, set before PadForge's
+    /// services start, which WPF's GetResourceStream reads PadForge's 2D
+    /// models from on the box (shims/WpfShims.cs).</summary>
+    public static string AssetsRoot;
+
     /// <summary>Refuses a listener prefix of PadForge's on the page's port.
     /// In this process .NET's listener shares one socket among the listeners
     /// on a port and gives every request to the page's prefix of "*"

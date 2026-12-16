@@ -63,6 +63,10 @@
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/WebAssets/*.*" LogicalName="PadForge.WebAssets.%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/WebAssets/css/*.*" LogicalName="PadForge.WebAssets.css.%(Filename)%(Extension)" WithCulture="false" />
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/WebAssets/js/*.*" LogicalName="PadForge.WebAssets.js.%(Filename)%(Extension)" WithCulture="false" />
+    <!-- The web controller's home mark (WebControllerServer.cs 70), a WPF
+         Resource in PadForge's project, which GetResourceStream reads on the
+         box under this name (shims/WpfShims.cs). -->
+    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Resources/PadForge-icon.png" LogicalName="PadForge.Resource.Resources/PadForge-icon.png" WithCulture="false" />
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Resources/Themes/*.pftheme" LogicalName="PadForge.Themes.%(Filename)%(Extension)" />
     <!-- PadForge's baseline with each K line read as N, which baseline.py
          writes beside the extracts: the fork carries the community's rows
