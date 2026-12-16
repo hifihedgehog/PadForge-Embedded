@@ -209,6 +209,13 @@
 
     // The catalog's extras the page carries, in PadForge's order, with what
     // each tile binds (416-533). Globe24 stands in for MDL2's E774.
+    //
+    // Game Mods (464-470 and 1691-1770) is left out, since
+    // a feature that needs a game or the PC stays off the
+    // page: a DSX
+    // mod in a game on the PC sends to 127.0.0.1 port 6969, and PadForge
+    // names each sender by the process that owns its port on that PC
+    // (GameModServer.cs 1-25), so no mod reaches the box.
     var EXTRAS = [
         {
             key: "WebController", group: "Play", symbol: "Globe24", title: W.Dashboard_WebController,
