@@ -560,6 +560,8 @@ static class CoreCheck
         // listener of theirs on it is refused (PageServer.RefuseHeld).
         int pagePort = int.TryParse(Option(args, "--port"), out int port) ? port : 8080;
         BoxModel.PageServer.HeldPort = pagePort;
+        string assets = Path.GetFullPath(Option(args, "--assets") ?? Path.Combine(AppContext.BaseDirectory, "assets"));
+        BoxModel.PageServer.AssetsRoot = assets;
         var host = new BoxModel.CoreHost(() =>
         {
             if (gadgetScript == null) return new CheckGadget();
@@ -577,7 +579,7 @@ static class CoreCheck
             Port = pagePort,
             Bind = Option(args, "--bind") ?? "*",
             Web = Path.GetFullPath(Option(args, "--web") ?? Path.Combine(AppContext.BaseDirectory, "web")),
-            Assets = Path.GetFullPath(Option(args, "--assets") ?? Path.Combine(AppContext.BaseDirectory, "assets")),
+            Assets = assets,
             StateFile = Path.GetFullPath(Option(args, "--state") ?? Path.Combine(AppContext.BaseDirectory, "box.json")),
             SetupSocket = Option(args, "--setup-socket") ?? "",
         };

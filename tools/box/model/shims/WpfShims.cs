@@ -433,8 +433,41 @@ namespace System.Windows
         public void Shutdown() { }
         public void Shutdown(int exitCode) { }
         public List<Window> Windows { get; } = new();
-        // The box builds no pack resources from PadForge's XAML project.
-        public static Resources.StreamResourceInfo GetResourceStream(Uri uriResource) => null;
+        /// <summary>WPF's GetResourceStream for PadForge's Resource files,
+        /// which only the web controller reads on the box
+        /// (WebControllerServer.cs 2121-2172). The box carries the 2D models
+        /// in the art folder beside its page, under img/ by their paths
+        /// (PageServer.AssetsRoot, tools/box-install/payload.sh), and the
+        /// others it needs in its own assembly as PadForge.Resource.PATH
+        /// (BoxModel.csproj). A part it carries in neither gives null, as
+        /// WPF's gives none for a part the program lacks.</summary>
+        public static Resources.StreamResourceInfo GetResourceStream(Uri uriResource)
+        {
+            string part = ResourcePart(uriResource);
+            if (part == null) return null;
+            var embedded = typeof(Application).Assembly.GetManifestResourceStream("PadForge.Resource." + part);
+            if (embedded != null) return new Resources.StreamResourceInfo(embedded, ContentTypeOf(part));
+            string root = BoxModel.PageServer.AssetsRoot;
+            if (string.IsNullOrEmpty(root)) return null;
+            string img = System.IO.Path.GetFullPath(System.IO.Path.Combine(root, "img"));
+            string file = System.IO.Path.GetFullPath(System.IO.Path.Combine(img, part));
+            if (!file.StartsWith(img + System.IO.Path.DirectorySeparatorChar, StringComparison.Ordinal) || !System.IO.File.Exists(file)) return null;
+            return new Resources.StreamResourceInfo(System.IO.File.OpenRead(file), ContentTypeOf(part));
+        }
+
+        /// <summary>A resource's path in the program: a relative URI's text,
+        /// or a pack URI's path, with no step up out of it.</summary>
+        static string ResourcePart(Uri uri)
+        {
+            if (uri == null) return null;
+            string s = uri.IsAbsoluteUri ? (uri.Scheme == "pack" ? Uri.UnescapeDataString(uri.AbsolutePath) : null) : uri.OriginalString;
+            if (string.IsNullOrEmpty(s)) return null;
+            s = s.Replace('\\', '/').TrimStart('/');
+            return s.Length == 0 || s.Contains("..", StringComparison.Ordinal) ? null : s;
+        }
+
+        static string ContentTypeOf(string part) =>
+            part.EndsWith(".png", StringComparison.OrdinalIgnoreCase) ? "image/png" : "application/octet-stream";
     }
 
     [BoxModel.WpfShim]
