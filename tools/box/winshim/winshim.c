@@ -61,6 +61,7 @@
 #include <sys/inotify.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
+#include <sys/resource.h>
 #include <sys/syscall.h>
 #include <time.h>
 #include <unistd.h>
@@ -997,6 +998,38 @@ EXPORT BOOL QueryThreadCycleTime(HANDLE thread, uint64_t *cycles)
 EXPORT HANDLE GetCurrentThread(void)
 {
     return (HANDLE)(intptr_t)-2;
+}
+
+/* GetThreadTimes for the calling thread's pseudo handle: the processor time
+   the thread has spent in the kernel and in its own code, in 100 ns ticks,
+   from Linux's count for the thread (getrusage, RUSAGE_THREAD). PadForge's
+   privacy scrubber reads their sum to tell a search that a busy machine held
+   back from one that ran past its limit (PrivacyScrubber.cs 807-837). The
+   thread's start and end times are not kept and read 0. Another thread's
+   handle fails with ERROR_INVALID_HANDLE, which the scrubber reads as no
+   answer (837). */
+EXPORT BOOL GetThreadTimes(HANDLE thread, int64_t *creation, int64_t *exit_time, int64_t *kernel, int64_t *user)
+{
+    struct rusage ru;
+    if (thread != (HANDLE)(intptr_t)-2)
+    {
+        errno = ERROR_INVALID_HANDLE;
+        return 0;
+    }
+    if (getrusage(RUSAGE_THREAD, &ru) != 0)
+    {
+        errno = ERROR_INVALID_HANDLE;
+        return 0;
+    }
+    if (creation)
+        creation[0] = 0;
+    if (exit_time)
+        exit_time[0] = 0;
+    if (kernel)
+        kernel[0] = (int64_t)ru.ru_stime.tv_sec * 10000000 + (int64_t)ru.ru_stime.tv_usec * 10;
+    if (user)
+        user[0] = (int64_t)ru.ru_utime.tv_sec * 10000000 + (int64_t)ru.ru_utime.tv_usec * 10;
+    return 1;
 }
 
 /* Displays, for PadForge's DisplayBounds (Common/Crosshairs/DisplayBounds.cs
