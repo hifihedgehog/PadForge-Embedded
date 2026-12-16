@@ -9,7 +9,10 @@
 //
 // Files a page hands the box take the other way: a dropped profile file,
 // which the page uploads and names by its token in the call that imports
-// it (PageRoot.Profiles.cs).
+// it (PageRoot.Profiles.cs). A file for PadForge's open dialogs comes the
+// same way: the call that names it arms the dialog for that call alone,
+// and ShowDialog then answers as Open with the file (Controller Presets'
+// Import from File, ManagePresets.cs).
 using System;
 using System.Collections.Concurrent;
 using System.IO;
@@ -29,6 +32,7 @@ public static class Transfers
     static string s_root;
     static readonly ConcurrentDictionary<string, Offered> s_offers = new(StringComparer.Ordinal);
     [ThreadStatic] static Save t_save;
+    [ThreadStatic] static Open t_open;
 
     sealed record Offered(string Path, string Name, DateTime At);
 
@@ -98,6 +102,51 @@ public static class Transfers
         s.Name = Label(dialog.FileName, dialog.DefaultExt);
         s.Path = System.IO.Path.Combine(dir, "file" + Extension(s.Name));
         dialog.FileName = s.Path;
+        return true;
+    }
+
+    /// <summary>The name a status line shows for a file PadForge's lines
+    /// wrote to the path the armed save dialog gave them: the name the page
+    /// saves the file under, since the page's computer, not the box's
+    /// folder, is where the file goes. Any other path comes back
+    /// unchanged.</summary>
+    public static string ShownName(string path)
+    {
+        var s = t_save;
+        return s != null && s.Path != null && string.Equals(s.Path, path, StringComparison.Ordinal) ? s.Name : path;
+    }
+
+    /// <summary>An open a page asked for with a file it sent, armed for one
+    /// call on the thread that applies it. Dispose disarms it.</summary>
+    public sealed class Open : IDisposable
+    {
+        internal string Path;
+        internal bool Used;
+
+        public void Dispose()
+        {
+            if (ReferenceEquals(t_open, this)) t_open = null;
+        }
+    }
+
+    /// <summary>Arms the open dialog for the call being applied, with the
+    /// file the page sent (TakeUpload).</summary>
+    public static Open ArmOpen(string path)
+    {
+        var o = new Open { Path = path };
+        t_open = o;
+        return o;
+    }
+
+    /// <summary>OpenFileDialog.ShowDialog's answer: Open, with the file the
+    /// page sent, while a call armed it and has not used it, else
+    /// Cancel.</summary>
+    internal static bool AnswerOpen(Microsoft.Win32.FileDialog dialog)
+    {
+        var o = t_open;
+        if (o == null || o.Used || o.Path == null) return false;
+        o.Used = true;
+        dialog.FileName = o.Path;
         return true;
     }
 

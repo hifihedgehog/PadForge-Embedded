@@ -4,9 +4,13 @@
 // PadPage.ExtendedSettingResets.cs). The page sets the Customize switch and
 // the boxes' text through the card's members, and sends what WPF raises
 // after: a box's LostFocus and Enter, and the buttons' Clicks, Clone Device
-// 1:1's among them (lines.json PadPage.ExtendedClone.cs).
+// 1:1's among them (lines.json PadPage.ExtendedClone.cs). Controller
+// Presets... opens PadForge's dialog, whose calls are here too
+// (ManagePresets.cs).
+using System.Text.Json;
 using BoxModel.Channel;
 using PadForge.ViewModels;
+using PadForge.Views;
 
 namespace BoxModel;
 
@@ -41,5 +45,55 @@ public sealed partial class PageRoot
         // confirm as the pad's ConfirmDialog. No arg.
         Add(gw, typeof(ExtendedConfigBar), "ExtendedCloneBtn_Click", (o, _, _) =>
             ((ExtendedConfigBar)o).Clone());
+        // Controller Presets... (4438-4441): ExtendedImportBtn_Click
+        // (PadPage.xaml.cs 5809-5834), which opens the dialog as the
+        // settings' ManageProfilesDialog. No arg.
+        Add(gw, typeof(ExtendedConfigBar), "ExtendedImportBtn_Click", (o, _, _) =>
+            ((ExtendedConfigBar)o).Import());
+        // The dialog, which the page shows from Settings.ManageProfilesDialog.
+        // The page reads what its controls hold, and each preset row's name,
+        // id and problem (ManageProfilesDialog.xaml 59-85).
+        gw.Only[typeof(ManageProfilesDialog)] = ManageProfilesDialog.PageMembers;
+        gw.Only[typeof(ManageProfilesDialog.ImportedProfileRow)] = new[] { "Id", "Name", "Problem" };
+        // Import from File... (104-106) with a file the page posted first,
+        // marked for an open dialog (PageServer.cs, OpenHeader), since the
+        // dialog offers All Files (ManageProfilesDialog.xaml.cs 190-196).
+        // arg: { "token": text }. A token the box does not hold does
+        // nothing.
+        Add(gw, typeof(ManageProfilesDialog), "ImportFromFileButton_Click", (o, a, _) =>
+        {
+            if (Transfers.TakeUpload(StringOf(a, "token"), out string path)) ((ManageProfilesDialog)o).ImportFromFile(path);
+        });
+        // A row's Export (87-89), with the file handed to the page that
+        // asked, as a profile's Export is (PageRoot.Profiles.cs,
+        // ExportProfile). arg: { "$ref": row }.
+        Add(gw, typeof(ManageProfilesDialog), "ExportRow_Click", (o, a, ids) =>
+        {
+            if (RowOf(a, ids) is not { } row) return;
+            using var save = Transfers.ArmSave();
+            ((ManageProfilesDialog)o).ExportRow(row);
+            string token = save.Offer();
+            if (token == null) return;
+            string name = save.Name;
+            Connection.Current?.Tell("transfer", w =>
+            {
+                w.WriteString("name", name);
+                w.WriteString("url", PageServer.TransferPath + token);
+            });
+        });
+        // A row's Delete (92-95), which asks first, as the pad's confirm.
+        // arg: { "$ref": row }.
+        Add(gw, typeof(ManageProfilesDialog), "DeleteRow_Click", (o, a, ids) =>
+        {
+            if (RowOf(a, ids) is { } row) ((ManageProfilesDialog)o).DeleteRow(row);
+        });
+        // Close, and Escape, since Close is IsCancel (40-42). No arg.
+        Add(gw, typeof(ManageProfilesDialog), "CloseButton_Click", (o, _, _) =>
+            ((ManageProfilesDialog)o).PressClose());
     }
+
+    static ManageProfilesDialog.ImportedProfileRow RowOf(JsonElement a, ObjectIds ids) =>
+        a.ValueKind == JsonValueKind.Object && a.TryGetProperty("$ref", out var r) && r.ValueKind == JsonValueKind.Number
+            ? ids.Find(r.GetInt64()) as ManageProfilesDialog.ImportedProfileRow
+            : null;
 }

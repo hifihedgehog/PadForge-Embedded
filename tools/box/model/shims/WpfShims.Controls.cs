@@ -445,8 +445,9 @@ namespace Microsoft.Win32
     /// <summary>A file dialog. The box has no desktop to show one on, so
     /// ShowDialog answers as a dialog the user canceled, except a save
     /// dialog inside a page's call that asks for the file, which answers
-    /// Save with a path of the box's own (Transfers.cs). The defaults are
-    /// WPF's.</summary>
+    /// Save with a path of the box's own, and an open dialog inside a call
+    /// that names a file the page sent, which answers Open with that file
+    /// (Transfers.cs). The defaults are WPF's.</summary>
     [BoxModel.WpfShim]
     public abstract class FileDialog
     {
@@ -456,7 +457,7 @@ namespace Microsoft.Win32
         public string DefaultExt { get; set; } = string.Empty;
         public bool AddExtension { get; set; } = true;
         public bool CheckFileExists { get; set; }
-        public bool? ShowDialog() => this is SaveFileDialog && BoxModel.Transfers.AnswerSave(this);
+        public bool? ShowDialog() => this is SaveFileDialog ? BoxModel.Transfers.AnswerSave(this) : BoxModel.Transfers.AnswerOpen(this);
         public bool? ShowDialog(System.Windows.Window owner) => ShowDialog();
     }
 
@@ -464,6 +465,7 @@ namespace Microsoft.Win32
     public sealed class OpenFileDialog : FileDialog
     {
         public OpenFileDialog() => CheckFileExists = true;
+        public bool Multiselect { get; set; }
     }
 
     [BoxModel.WpfShim]
