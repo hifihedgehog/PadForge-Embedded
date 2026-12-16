@@ -1134,7 +1134,7 @@
         "last": 337
       },
       {
-        "text": "            // 338 makes the view model the window's DataContext. The box's\n            // window has no view (BoundaryScreens.cs). WPF makes an\n            // application's first window its MainWindow when the window is\n            // made (the wpf clone's Window.cs 3662-3665), and App names it\n            // again (App.xaml.cs 590-591), so PadForge's reads of the\n            // main window's DataContext find the view model, among them\n            // the pad page's walk of every pad (PadPage.xaml.cs 4265-4275).\n            if (System.Windows.Application.Current != null)\n                System.Windows.Application.Current.MainWindow = new MainWindow { DataContext = _viewModel };"
+        "text": "            // 338 makes the view model the window's DataContext. The box's\n            // window has no view (BoundaryScreens.cs). WPF makes an\n            // application's first window its MainWindow when the window is\n            // made (the wpf clone's Window.cs 3662-3665), and App names it\n            // again (App.xaml.cs 590-591), so PadForge's reads of the\n            // main window's DataContext find the view model, among them\n            // the pad page's walk of every pad (PadPage.xaml.cs 4265-4275).\n            // The window's SettingsService (57) reads these services' own\n            // field, made at 373.\n            if (System.Windows.Application.Current != null)\n                System.Windows.Application.Current.MainWindow = new MainWindow { DataContext = _viewModel, Services = this };"
       },
       {
         "first": 351,
@@ -2916,6 +2916,125 @@
       "44": "}"
     },
     "prefix": "using System;\nusing System.Linq;\nusing System.Windows;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "PadPage.ExtendedClone.cs",
+    "source": "PadForge.App/Views/PadPage.xaml.cs",
+    "parts": [
+      {
+        "first": 186,
+        "last": 203
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 5836,
+        "last": 5856
+      },
+      {
+        "text": "                // 5857-5858: ConfirmDialog.Notice, which the page shows\n                // (ShowConfirmDialog, Confirm.cs). Its owner, the main window,\n                // is left out: the page centers the notice.\n                ShowConfirmDialog(ConfirmDialog.OpenNotice(Strings.Instance.Pad_ExtendedClone_Title,\n                    Strings.Instance.Pad_ExtendedClone_NoDevice), () => { });"
+      },
+      {
+        "first": 5859,
+        "last": 5870
+      },
+      {
+        "text": "                // 5871-5872, as 5857-5858.\n                ShowConfirmDialog(ConfirmDialog.OpenNotice(Strings.Instance.Pad_ExtendedClone_Title,\n                    Strings.Instance.Pad_ExtendedClone_NoInputs), () => { });"
+      },
+      {
+        "first": 5873,
+        "last": 5887
+      },
+      {
+        "text": "            // 5888-5890: ConfirmDialog.Show, which the page shows\n            // (ShowConfirmDialog, Confirm.cs). The lines after it run when\n            // the confirm's action closes it, and none of them run when\n            // Cancel or Escape closes it. Its owner, the main window, is\n            // left out: the page centers the confirm.\n            ShowConfirmDialog(ConfirmDialog.Open(Strings.Instance.Pad_ExtendedClone_Title, content,\n                    Strings.Instance.Pad_ExtendedClone_Apply, kind: ConfirmKind.Primary), () =>\n            {"
+      },
+      {
+        "first": 5891,
+        "last": 5906
+      },
+      {
+        "text": "            // The page hears what the card's controls hold after the apply,\n            // which writes them (5950-5959).\n            ExtendedConfigBarHeard();\n            });"
+      },
+      {
+        "first": 5907,
+        "last": 5907
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 5909,
+        "last": 6142
+      }
+    ],
+    "check": {
+      "186": "/// <summary>What the Clone Device 1:1 confirm asks: the device, and",
+      "189": "internal static string CloneConfirmText(string deviceName, int axes, int buttons, int povs)",
+      "198": "internal static string CloneOverflowText(int axesMapped, int axesAvailable, int buttonsMapped,",
+      "203": "povsMapped, Strings.Counted(nameof(Strings.Devices_Caps_Povs_Format), povsAvailable));",
+      "204": "",
+      "5836": "/// <summary>",
+      "5844": "private void ExtendedCloneBtn_Click(object sender, RoutedEventArgs e)",
+      "5856": "{",
+      "5857": "ConfirmDialog.Notice(Window.GetWindow(this), Strings.Instance.Pad_ExtendedClone_Title,",
+      "5858": "Strings.Instance.Pad_ExtendedClone_NoDevice);",
+      "5859": "return;",
+      "5870": "{",
+      "5871": "ConfirmDialog.Notice(Window.GetWindow(this), Strings.Instance.Pad_ExtendedClone_Title,",
+      "5872": "Strings.Instance.Pad_ExtendedClone_NoInputs);",
+      "5873": "return;",
+      "5887": "var cfgAtOpen = vm.ExtendedConfig;",
+      "5888": "if (!ConfirmDialog.Show(Window.GetWindow(this), Strings.Instance.Pad_ExtendedClone_Title, content,",
+      "5889": "Strings.Instance.Pad_ExtendedClone_Apply, kind: ConfirmKind.Primary))",
+      "5890": "return;",
+      "5891": "",
+      "5901": "if (!ReferenceEquals(DataContext, vm)) return;",
+      "5904": "if (!ReferenceEquals(vm.SelectedMappedDevice, sel)) return;",
+      "5906": "ApplyPassthroughClone(vm, sel.InstanceGuid, deviceName, clone);",
+      "5907": "}",
+      "5908": "",
+      "5909": "/// <summary>",
+      "5920": "private void ApplyPassthroughClone(PadViewModel vm, Guid deviceGuid, string deviceLabel,",
+      "5953": "ExtendedCustomizeChk.IsChecked = true;",
+      "5957": "RawButtonCountBox.Text = cfg.ButtonCount.ToString();",
+      "6016": "var mw = Application.Current.MainWindow as MainWindow;",
+      "6017": "mw?.SettingsService?.PushUiExtraSourcesIntoSlotMappingSets();",
+      "6018": "PadForge.Services.InputService.RefreshMappingsToViewModel(vm);",
+      "6019": "mw?.SettingsService?.MarkDirty();",
+      "6020": "}",
+      "6026": "internal static void ClearPrimaryForClone(MappingItem mi, bool primaryIsCloneDevice)",
+      "6141": "}",
+      "6142": "}",
+      "6145": "//  MIDI configuration bar"
+    },
+    "prefix": "using System;\nusing System.Collections.Generic;\nusing System.Windows;\nusing PadForge.Common.Input;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "ConfirmDialog.Notice.cs",
+    "source": "PadForge.App/Views/ConfirmDialog.xaml.cs",
+    "parts": [
+      {
+        "text": "        /// <summary>Notice (67-74) up to its ShowDialog (73): the window\n        /// Notice makes, with no action and one button that reads Close\n        /// or the caller's word (33-37), which the caller hands to the\n        /// page (Confirm.cs) as Open's window is handed.</summary>\n        internal static ConfirmDialog OpenNotice(string title, string message, string detail = null,\n            string closeText = null)\n        {"
+      },
+      {
+        "first": 71,
+        "last": 71
+      },
+      {
+        "text": "            // 72: Place, which sets the owner. The page centers the notice.\n            return dlg;\n        }"
+      }
+    ],
+    "check": {
+      "69": "public static void Notice(Window owner, string title, string message, string detail = null, string closeText = null)",
+      "71": "var dlg = new ConfirmDialog(title, message, null, detail, ConfirmKind.Destructive, closeText);",
+      "72": "Place(dlg, owner);",
+      "73": "dlg.ShowDialog();",
+      "74": "}"
+    },
+    "prefix": "namespace PadForge.Views\n{\n    public partial class ConfirmDialog\n    {",
     "suffix": "    }\n}"
   },
   {
