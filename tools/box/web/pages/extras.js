@@ -1508,10 +1508,10 @@
         v.src.listen(v.scroll, "contextmenu", function (e) { e.preventDefault(); });
     }
 
-    // The body (34-79): the Word row, a SettingRow 44 tall at the least
-    // with the label, the Word box taking the rest and Add 10 after it;
-    // the line under it, read out politely, which takes no room while it
-    // says nothing; and the heading and the list, gone while there is no
+    // The body (34-79). The Word row is a SettingRow 44 tall at the least,
+    // with the label, the Word box taking the rest and Add 10 after it.
+    // The line under it is read out politely and takes no room while it
+    // says nothing. The heading and the list are gone while there is no
     // word. The Word box holds 24 letters at the most (39), and Enter in it
     // runs WordBox_KeyDown, which takes Enter as Add (108-115). When an add
     // takes a word, the box empties the Word box and gives it the focus
@@ -1599,6 +1599,9 @@
         v.stop = null;
         v.cancel = function () { chatCall(v, "Cancel"); };
         v.enter = null;
+        // The rows' focus visual reads which input came last, which the
+        // Source follows from its first call on.
+        v.src.keyboardLast();
         Win.frame(v, W.TwitchChat_DialogTitle, { id: "cc-dlg", cls: "cc-dialog" });
         Win.subtitle(v, W.TwitchChat_DialogSubtitle);
         chatBody(v, Kit);
