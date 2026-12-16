@@ -1027,6 +1027,8 @@
    WPF's margins add where a page's vertical margins would collapse into the
    head's 4. */
 .pm-ext-card .pm-ext-whole { display: flex; flex-wrap: wrap; align-items: flex-start; padding: 4px 0; }
+/* Controller Presets... (4438-4441): 8 before Clone Device 1:1. */
+.pm-ext-card .pm-ext-import { margin-right: 8px; }
 
 /* DzLabel (App.xaml 1376-1382): 230 wide, 12 before the control, wrapping,
    in the primary text. */

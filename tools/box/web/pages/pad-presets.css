@@ -1,0 +1,84 @@
+/* Controller Presets: PadForge's ManageProfilesDialog
+   (Views/ManageProfilesDialog.xaml, ac1b8cc8a), drawn by
+   pages/pad-presets.js in BoxDialogWindow's frame (pages/profiles.css). */
+
+/* Imported (50-51): DialogHead3 (Resources/Dialogs.xaml 140-146) with its
+   margin set to 8 under it alone. */
+.mp-dialog .pr-dlg-head3.mp-head { margin-top: 0; }
+/* The list's box (52): DialogList (pages/profiles.css, .pr-cf-list), 8
+   over Import from File. In it ImportedList (53-55), DialogListBox
+   (Dialogs.xaml 261-276) at most 234 tall, its rows in a scroll view of
+   its own that scrolls up and down, never sideways. */
+.mp-dialog .mp-list { margin-bottom: 8px; }
+.mp-scroll { max-height: 234px; overflow-x: hidden; overflow-y: auto; outline: none; }
+/* A row (PresetRow, 19-21, on DialogListItemLinks and DialogListItem,
+   Dialogs.xaml 344-360, with DialogListItemTemplate, 282-295): 42 tall at
+   the least, 12 before, 6 after and 4 over and under, in the primary text,
+   with a line of 1 in the pane line over it but the first and the
+   row-hover fill under the pointer. Its words stand 12 before its buttons,
+   each in the middle of the row (58-96, Dialogs.xaml 36 and 63). */
+.mp-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 42px;
+    padding: 4px 6px 4px 12px;
+    border-top: var(--Hairline) solid var(--SteelPaneLineBrush);
+    color: var(--TextFillColorPrimaryBrush);
+    cursor: default;
+    outline: none;
+}
+.mp-row:first-child { border-top: 0; }
+.mp-row:hover { background: var(--SteelCardHoverBrush); }
+.mp-words { flex: 1 1 auto; min-width: 0; margin-right: 12px; }
+/* The name and the id, each on one line cut short with an ellipsis (65-67),
+   the id DialogFigureNote (Dialogs.xaml 147-157): 13 in the tertiary text,
+   each digit as wide as the next. */
+.mp-name,
+.mp-id { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.mp-id { color: var(--TextFillColorTertiaryBrush); font-size: 13px; font-variant-numeric: tabular-nums; }
+/* Why HIDMaestro left the preset out of the pickers (71-85): 13 in the
+   wait brush, wrapping. */
+.mp-problem { color: var(--WaitBrush); font-size: 13px; overflow-wrap: break-word; }
+/* Export and Delete (87-95): DialogSmallQuietButton (Dialogs.xaml 68-71) on
+   DialogQuietButton (59-67) and QuietPlainButton (App.xaml 947-958), 30
+   tall at the least with 10 at its sides, corners 6 and its words at 14
+   in the secondary text, on no fill or line. Under the pointer it takes
+   the button's hover fill, and pressed the pressed fill and words.
+   Disabled, its words take the disabled color on no fill (wpfui
+   Button.xaml 186-206, the style's own transparent brushes at App.xaml
+   948-953). Delete's words are the danger ink (93), which the template's
+   pressed and disabled words cover, as they are set on its content
+   (wpfui Button.xaml 196-205). */
+.mp-dialog .ui-button.mp-small {
+    flex: none;
+    min-height: 30px;
+    padding: 0 10px;
+    border-color: transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 14px;
+}
+.mp-dialog .ui-button.mp-small.danger { color: var(--DangerInkBrush); }
+.mp-dialog .ui-button.mp-small:hover:not(:disabled) { border-color: transparent; background: var(--ButtonBackgroundPointerOver); }
+.mp-dialog .ui-button.mp-small:active:not(:hover):not(:disabled) { border-color: transparent; background: transparent; }
+.mp-dialog .ui-button.mp-small:hover:active:not(:disabled) {
+    border-color: transparent;
+    background: var(--ButtonBackgroundPressed);
+    color: var(--ButtonForegroundPressed);
+}
+.mp-dialog .ui-button.mp-small:disabled { border-color: transparent; background: transparent; color: var(--ButtonForegroundDisabled); }
+/* Import from File (104-106): DialogButton (Dialogs.xaml 32-39), 36 tall
+   at the least with 16 at its sides, corners 6 and its words at 14. */
+.mp-dialog .ui-button.mp-button { min-height: 36px; padding: 0 16px; border-radius: 6px; font-size: 14px; }
+/* StatusText (122-123): 8 under Import from File's row, 13 in the
+   secondary text and wrapping. An empty TextBlock keeps its line. */
+.mp-status {
+    min-height: 1lh;
+    margin-top: 8px;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+    overflow-wrap: break-word;
+}

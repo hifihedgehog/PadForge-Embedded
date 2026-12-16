@@ -368,6 +368,8 @@
         Pad_KeepAwake_Reset_Deflection: "Reset Deflection", // 2342
         Pad_ExtendedCard_Title: "Extended Controller", // 2244
         Pad_ExtendedResetDefaultsTooltip: "Snap every override field back to the current profile’s catalog values (Product String, VID, PID, stick/trigger/POV/button counts) and clear the OEM override flag.", // 2291
+        Pad_ExtendedImportFromDevice: "Controller Presets\u2026", // 2243
+        Pad_ExtendedImportFromDeviceTooltip: "Manage the controller presets you added: import one from a file or a connected device, export one to JSON, or delete one you no longer need.", // 2245
         Pad_ExtendedCloneDevice: "Clone Device 1:1", // 2246
         Pad_ExtendedCloneDeviceTooltip: "Map every axis, button, and hat on the selected device straight through to the same-numbered virtual output. Sizes the layout to the device and replaces this device’s rows on the slot with a 1:1 passthrough.", // 2247
         Pad_ExtendedCustomize: "Customize",          // 2289
@@ -1382,14 +1384,14 @@
     // enabled while Customize is checked (4427-4435), the Customize row
     // (4448-4456), and the rows Customize shows while it is checked
     // (4458-4520). Between the head and Customize, a WrapPanel 4 over and
-    // under holds Import From Device and Clone Device 1:1 (4436-4446). The
+    // under holds Controller Presets... and Clone Device 1:1 (4436-4446). The
     // box runs PadForge's handlers for them on the pad's page
     // (model/ExtendedCard.cs on the core branch): the switch and the boxes'
     // text are the card's members, and a box's LostFocus and Enter and the
     // buttons are its calls. Clone's notices and confirm show as the pad's
-    // ConfirmDialog (pad-shift.js). Force Feedback binds the slot's config
-    // (4516). Import From Device, which opens the Controller Presets
-    // dialog, is not on this card yet. OEM Name Override (4467-4475) is
+    // ConfirmDialog (pad-shift.js), and Controller Presets... opens the
+    // dialog pad-presets.js draws. Force Feedback binds the slot's config
+    // (4516). OEM Name Override (4467-4475) is
     // left out under the rule that what needs the PC stays off the page: it
     // writes a label in the registry of the PC that runs PadForge
     // (InputManager.Step5.VirtualDevices.cs 452-453 and 628-629), which a
@@ -1468,9 +1470,14 @@
         head.appendChild(resetAll);
         x.card.appendChild(head);
         // What is done to the slot as a whole (4436-4446): a WrapPanel 4
-        // over and under. Clone Device 1:1 (4442-4445) runs
-        // ExtendedCloneBtn_Click on the box.
+        // over and under. Controller Presets... (4438-4441), 8 before the
+        // next button, runs ExtendedImportBtn_Click on the box, and Clone
+        // Device 1:1 (4442-4445) ExtendedCloneBtn_Click.
         var whole = h("div", "pm-ext-whole");
+        var presets = h("button", "ui-button pm-ext-import", MW.Pad_ExtendedImportFromDevice);
+        presets.type = "button";
+        presets.title = MW.Pad_ExtendedImportFromDeviceTooltip;
+        whole.appendChild(Kit.commandButton(src, presets, bar, "ExtendedImportBtn_Click"));
         var clone = h("button", "ui-button pm-ext-clone", MW.Pad_ExtendedCloneDevice);
         clone.type = "button";
         clone.title = MW.Pad_ExtendedCloneDeviceTooltip;

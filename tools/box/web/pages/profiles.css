@@ -617,8 +617,10 @@
 /* The theme's focus visual on a ListBoxItem (Aero2.NormalColor.xaml
    2240-2248): a black line, 1 on and 2 off, on a rectangle 2 inside the
    row, its line over it included, while the keyboard brought the focus
-   there (pages/profiles.js). */
-.pr-cf-row.kb::after {
+   there (pages/profiles.js, and Controller Presets' rows,
+   pages/pad-presets.js). */
+.pr-cf-row.kb::after,
+.mp-row.kb::after {
     content: "";
     position: absolute;
     inset: 2px;
@@ -629,7 +631,8 @@
         repeating-linear-gradient(180deg, #000 0 1px, transparent 1px 3px) left top / 1px 100% no-repeat,
         repeating-linear-gradient(180deg, #000 0 1px, transparent 1px 3px) right top / 1px 100% no-repeat;
 }
-.pr-cf-row + .pr-cf-row.kb::after { top: calc(2px - var(--Hairline)); }
+.pr-cf-row + .pr-cf-row.kb::after,
+.mp-row + .mp-row.kb::after { top: calc(2px - var(--Hairline)); }
 
 /* DialogLabel (124-130): 150 wide and 10 before what it names, in the
    middle of its row, its words wrapping. */
