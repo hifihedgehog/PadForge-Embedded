@@ -124,6 +124,20 @@ static struct feature features[MAX_FEATURES];
 static int nfeatures;
 static int in_addr = -1, in_iface = -1, in_rid = -1; /* in_rid -1: no report IDs */
 static uint8_t idle_report[MAX_REPORT];
+
+/* Answers to vendor reads that HIDMaestro's rules leave to a stall, each a
+   persona file's vendor-in line: bmRequestType, bRequest, wValue, wIndex
+   and the answer in hex. A fixture gives one where a Linux driver reads the
+   device before it binds, as hid-tmff2 reads a T300RS's firmware version
+   (hid-tmt300rs.c 74-80 and 1328-1340 at 8187920) and fails its probe on a
+   stall. */
+#define MAX_VENDOR_IN 8
+static struct vendor_in {
+    uint8_t type, request;
+    uint16_t value, index;
+    struct blob data;
+} vendor_in[MAX_VENDOR_IN];
+static int vendor_in_count;
 static size_t report_len;
 static struct counter counters[MAX_COUNTERS];
 static int ncounters;
@@ -365,6 +379,19 @@ static void load(const char *path)
                 strings[index] = string_desc(u.b, u.n);
                 free(u.b);
             }
+        } else if (!strcmp(key, "vendor-in")) {
+            int n = 0;
+            if (vendor_in_count >= MAX_VENDOR_IN || sscanf(rest, "%63s %63s %63s %63s%n", a1, a2, a3, a4, &n) != 4)
+                die("bad vendor-in line", line);
+            struct vendor_in *v = &vendor_in[vendor_in_count++];
+            v->type = (uint8_t)number(a1, "bmRequestType");
+            v->request = (uint8_t)number(a2, "bRequest");
+            v->value = (uint16_t)number(a3, "wValue");
+            v->index = (uint16_t)number(a4, "wIndex");
+            const char *tail = rest + n;
+            while (*tail == ' ')
+                tail++;
+            v->data = hex_blob(tail, MAX_REPORT, "vendor-in");
         } else if (!strcmp(key, "hid") || !strcmp(key, "report") || !strcmp(key, "report-ids") || !strcmp(key, "xusb")) {
             int n = 0;
             if (sscanf(rest, "%63s%n", a1, &n) != 1)
@@ -1041,6 +1068,17 @@ static void control(const struct usb_ctrlrequest *c)
         }
         stall(c);
         return;
+    }
+
+    /* A vendor read a vendor-in line answers, cut to wLength. */
+    if (type == 2 && in) {
+        for (int i = 0; i < vendor_in_count; i++) {
+            const struct vendor_in *v = &vendor_in[i];
+            if (v->type == c->bRequestType && v->request == c->bRequest && v->value == value && v->index == index) {
+                answer(c, v->data.b, v->data.n, "vendor");
+                return;
+            }
+        }
     }
 
     /* Microsoft OS 1.0 feature descriptors by wIndex, for any vendor code:
