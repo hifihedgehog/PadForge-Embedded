@@ -1811,9 +1811,9 @@
     }
 
     // A double in a TextBox bound with UpdateSourceTrigger=LostFocus
-    // (242-252): its text goes to the box when the box loses the focus with
-    // a new text, as a number, and the box's value shows again once it has
-    // answered. A text that is no number stays and sends nothing.
+    // (242-252): its text goes to the box as a number when the box loses
+    // the focus holding another value, and the box's value shows again once
+    // it has answered. A text that is no number stays and sends nothing.
     function tfDouble(v, obj, prop, label) {
         var input = window.BoxPadKit.keyboardRing(v.ed, S.h("input", "text-box tf-cell"));
         input.type = "text";
@@ -1822,9 +1822,9 @@
         input.setAttribute("aria-label", label);
         function shown() { input.value = typeof obj[prop] === "number" ? String(obj[prop]) : ""; }
         shown();
-        input.addEventListener("change", function () {
+        input.addEventListener("blur", function () {
             var t = input.value.trim(), n = t === "" ? NaN : Number(t);
-            if (!isFinite(n)) return;
+            if (!isFinite(n) || n === obj[prop]) return;
             v.ed.set(obj, prop, n);
             v.ed.settle(obj, prop, shown);
         });
