@@ -162,6 +162,70 @@
     }
     // The part shown and its lines: the raised row, the heading and sizes
     // the box gives, and lines drawn where the list shows them.
+    // A part of LONG lines, whose lines the script answers in the box's
+    // place: the page's line requests for the review stop at the socket's
+    // send, and the answers come in through the socket's own handler. The
+    // list keeps its height under 15 million pixels (shell.js, REVIEW_MOST)
+    // and scrolls by lines: 3 a wheel notch, End to the last line, the
+    // bar's middle to the middle line and Home to the first.
+    var LONG = 3000000, MOST = 15e6;
+    async function longPart(rv) {
+        var ownSend = WebSocket.prototype.send, shown = rv.Shown.$id;
+        function answer(sock, from, count) {
+            var ls = [];
+            for (var i = from; i < Math.min(LONG, from + count); i++) ls.push(["line " + i, ""]);
+            sock.onmessage({ data: JSON.stringify({ op: "lines", id: rv.$id, shown: shown, total: LONG, from: from, lines: ls }) });
+        }
+        WebSocket.prototype.send = function (data) {
+            var m = null;
+            try { m = JSON.parse(data); } catch (e) { }
+            if (m && m.op === "invoke" && m.command === "ShownLines_Read" && m.id === rv.$id) {
+                var sock = this, a = m.arg || {};
+                setTimeout(function () { answer(sock, a.From | 0, a.Count | 0); }, 0);
+                return;
+            }
+            return ownSend.apply(this, arguments);
+        };
+        // Where a row stands, measured on the screen: a style's top past a
+        // million pixels reads back with six figures ("1.49996e+07px").
+        function topLine() {
+            var top = scroller().getBoundingClientRect().top;
+            var row = linesDrawn().filter(function (l) { return Math.abs(l.getBoundingClientRect().top - top) < 0.5; })[0];
+            return row ? q(".rv-line-text", row).textContent : null;
+        }
+        function press(name) {
+            scroller().dispatchEvent(new KeyboardEvent("keydown", { key: name, code: name, bubbles: true, cancelable: true }));
+        }
+        try {
+            M.invoke(rv, "ShownLines_Read", { From: 0, Count: 200 });
+            await B.waitFor(function () { return topLine() === "line 0" && parseFloat(sizer().style.height) > 1e6; }, 5000, "the long part's first lines");
+            var height = parseFloat(sizer().style.height);
+            if (height > MOST || scroller().scrollHeight > MOST + 1) throw new Error("the long part's list is " + height + " pixels high");
+            scroller().dispatchEvent(new WheelEvent("wheel", { deltaY: 100, deltaMode: 0, bubbles: true, cancelable: true }));
+            await B.waitFor(function () { return topLine() === "line 3"; }, 3000, "a wheel notch to move the list 3 lines");
+            press("End");
+            await B.waitFor(function () {
+                var sc = scroller(), last = linesDrawn().filter(function (l) { return q(".rv-line-text", l).textContent === "line " + (LONG - 1); })[0];
+                return last && last.getBoundingClientRect().bottom <= sc.getBoundingClientRect().top + sc.clientHeight + 0.5;
+            }, 5000, "End to show the long part's last line");
+            var sc = scroller(), room = sc.scrollHeight - sc.clientHeight, fit = Math.floor(sc.clientHeight / LINE), mid = Math.round((LONG - fit) / 2);
+            sc.scrollTop = room / 2;
+            await B.waitFor(function () {
+                var top = topLine();
+                return top !== null && Math.abs(parseInt(top.slice(5), 10) - mid) <= 2;
+            }, 5000, "the bar's middle to show the long part's middle line");
+            press("Home");
+            await B.waitFor(function () { return topLine() === "line 0"; }, 3000, "Home to show the long part's first line");
+        } finally {
+            WebSocket.prototype.send = ownSend;
+        }
+        // The part's own lines again, from the box, once any answer the
+        // script still owed has come.
+        await B.sleep(50);
+        M.invoke(rv, "ShownLines_Read", { From: 0, Count: 200 });
+        await B.waitFor(function () { return parseFloat(sizer().style.height) < 1e6; }, 5000, "the part's own lines again");
+    }
+
     async function partShown(what) {
         var r = review(), shown = r.Shown;
         if (!shown) throw new Error("the box shows no part " + what);
@@ -257,17 +321,12 @@
                 await B.waitFor(function () { return review().Shown === withLines; }, 5000, "the box to show the part pressed");
                 var t2 = await partShown("after a part's name was pressed");
                 out.notes.push("another part's name showed that part with " + t2 + " lines");
-                if (t2 > 200) {
-                    var sc = scroller(), mid = Math.floor(t2 / 2);
-                    sc.scrollTop = mid * LINE;
-                    sc.dispatchEvent(new Event("scroll"));
-                    await B.waitFor(function () {
-                        return linesDrawn().some(function (l) { return Math.abs(parseFloat(l.style.top) - mid * LINE) < 1; });
-                    }, 8000, "the lines in the middle of the part");
-                    out.notes.push("the list read the lines at " + mid + " of " + t2 + " when it scrolled there");
-                }
                 proved(RV, 34, "a part's name pressed with the mouse sends ShowPart_Click on its row once, and the box shows that part");
-                proved(RV, 132, "the list draws the part's lines that it shows, read from the box with ShownLines_Read, and reads them again where it scrolls in a long part");
+                proved(RV, 132, "the list draws the part's lines that it shows, read from the box with ShownLines_Read");
+                B.step("a long part");
+                await longPart(review());
+                out.notes.push("a part of " + LONG + " lines, answered by the script in the box's place, kept the list under " + MOST +
+                    " pixels and scrolled by lines: 3 a wheel notch, End to its last line, the bar's middle to its middle line and Home to its first");
             }
 
             // -- A part's switch --
