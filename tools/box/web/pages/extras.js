@@ -329,6 +329,12 @@
     // mod in a game on the PC sends to 127.0.0.1 port 6969, and PadForge
     // names each sender by the process that owns its port on that PC
     // (GameModServer.cs 1-25), so no mod reaches the box.
+    //
+    // The Crosshair (502-507 and 2531-2880) and the Magnifier (508-514 and
+    // 2882-3107) are left out:
+    // the Crosshair sits over the game on the PC's
+    // display, and the Magnifier zooms what the PC's display shows (parity
+    // list, Crosshair and Magnifier).
     var EXTRAS = [
         {
             key: "WebController", group: "Play", symbol: "Globe24", title: W.Dashboard_WebController,
