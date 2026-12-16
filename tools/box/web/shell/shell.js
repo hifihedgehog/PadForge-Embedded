@@ -1921,7 +1921,9 @@
         // The parts and the part shown (95-167).
         var body = h("div", "rv-body");
         var left = h("div", "rv-left");
-        var list = h("div", "rv-parts");
+        // pad-kit marks the list the kit's switch styles draw under
+        // (pad-kit.css 160-235).
+        var list = h("div", "rv-parts pad-kit");
         list.setAttribute("role", "list");
         list.setAttribute("aria-label", W.Review_Title);
         left.appendChild(list);
