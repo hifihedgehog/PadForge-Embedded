@@ -167,7 +167,7 @@
         B.step("Player Pattern's list");
         var pat = pickerOf(pattern);
         await B.openList(pat.boxCombo.box, "Player Pattern");
-        var popup = await B.waitFor(function () { return document.querySelector(".ui-combo-popup"); }, 2000, "Player Pattern's list");
+        var popup = await B.listAtRest("Player Pattern");
         var items = popup.querySelectorAll(".ui-combo-item");
         if (items.length !== PATTERNS.length) throw new Error("Player Pattern's list has " + items.length + " items");
         PATTERNS.forEach(function (p, i) {

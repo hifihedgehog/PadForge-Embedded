@@ -309,6 +309,7 @@
         }
         if (items[1].textContent !== W.unavailable) throw new Error("the open list's second item reads " + items[1].textContent);
         if (B.comboShows(picker) !== W.unavailable) throw new Error("Mirror Source shows " + B.comboShows(picker));
+        await B.listAtRest("Mirror Source's picker");
         B.click(items[0], "System Default in the open list", { noScroll: true });
         await holds(cfgId, ["AudioMirrorSourceId"], [""], "System Default picked");
         await holds(padId, ["SelectedMirrorSourceId"], [""], "the picker's Id after the pick");

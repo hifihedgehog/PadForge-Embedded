@@ -138,6 +138,18 @@
         click(box, what);
     }
 
+    // The open list once its opening has run, its slide down from behind
+    // its top edge or its fade (controls.css ui-drop and
+    // ui-combo-fade-in), so its items stand where a person sees them come
+    // to rest. While the list slides, an item's center can lie over the
+    // edge, where nothing of the list shows and a click lands on what is
+    // under it. A list that fades out is passed over.
+    async function listAtRest(what) {
+        var popup = await waitFor(function () { return document.querySelector(".ui-combo-popup:not(.closing)"); }, 2000, what + "'s list");
+        await waitFor(function () { return popup.getAnimations().length === 0; }, 2000, what + "'s list's opening");
+        return popup;
+    }
+
     // The shared ComboBox (controls/controls.js, kinds.ComboBox): a click
     // on its box opens its list, and a click on an item picks it. match
     // picks the select's option. Returns the item's words.
@@ -150,7 +162,7 @@
         }
         if (at < 0) throw new Error(what + " has no such item");
         await openList(api.box, what);
-        var popup = await waitFor(function () { return document.querySelector(".ui-combo-popup"); }, 2000, what + "'s list");
+        var popup = await listAtRest(what);
         var list = popup.querySelector(".ui-combo-list");
         var item = popup.querySelector('.ui-combo-item[data-index="' + at + '"]');
         if (!list || !item) throw new Error(what + "'s list has no item " + at);
@@ -202,7 +214,7 @@
     // item's words.
     async function editComboPick(input, at, what) {
         await pressChevron(input, what);
-        var popup = await waitFor(function () { return document.querySelector(".ui-combo-popup"); }, 2000, what + "'s list");
+        var popup = await listAtRest(what);
         var list = popup.querySelector(".ui-combo-list");
         var item = popup.querySelector('.ui-combo-item[data-index="' + at + '"]');
         if (!list || !item) throw new Error(what + "'s list has no item " + at);
@@ -542,6 +554,6 @@
         sleep: sleep, deadline: deadline, step: step, waitFor: waitFor, reachable: reachable, click: click,
         leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, press: press, drag: drag, mouse: mouse, mouseDrag: mouseDrag,
         dragHold: dragHold, dragEvent: dragEvent, focusPage: focusPage, comboPick: comboPick,
-        openList: openList, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, toViewBottom: toViewBottom, viewSize: viewSize, fresh: fresh, listen: listen, tap: tap, asks: asks, result: result
+        openList: openList, listAtRest: listAtRest, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, toViewBottom: toViewBottom, viewSize: viewSize, fresh: fresh, listen: listen, tap: tap, asks: asks, result: result
     };
 })(window);

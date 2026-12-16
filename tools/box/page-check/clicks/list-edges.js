@@ -165,7 +165,10 @@
         });
         if (end.transform !== "none") throw new Error(what + " still stood moved after its slide");
         if (end.clipPath !== "inset(0px -30px -30px)") throw new Error(what + " is cut to " + end.clipPath + " after its slide");
-        if (end.boxShadow !== "rgba(32, 32, 32, 0.135) 0px 10px 20px 0px") throw new Error(what + " has the shadow " + end.boxShadow + " after its slide");
+        // The browser keeps a color's alpha in 8 bits, so 0.135 reads back
+        // as 0.133.
+        var sh = /^rgba\(32, 32, 32, ([\d.]+)\) 0px 10px 20px 0px$/.exec(end.boxShadow);
+        if (!sh || !near(parseFloat(sh[1]), 0.135, 1 / 255)) throw new Error(what + " has the shadow " + end.boxShadow + " after its slide");
         return rows.map(function (r) { return r.t + " ms " + r.ty.toFixed(2); }).join(", ");
     }
 
