@@ -110,9 +110,10 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         };
     }
 
-    /// <summary>The MainViewModel members the page reads.</summary>
+    /// <summary>The MainViewModel members the page reads. RecordingReview is
+    /// the review MainWindow opens over the page area (Recorder.cs).</summary>
     public static readonly string[] MainMembers =
-        { "NavControllerItems", "StatusText", "SelectedNavTag", "IsEngineRunning", "EngineStatusText", "HasActiveSlots", "Settings" };
+        { "NavControllerItems", "StatusText", "SelectedNavTag", "IsEngineRunning", "EngineStatusText", "HasActiveSlots", "Settings", "RecordingReview" };
 
     public MainViewModel Main => _main;
     public DevicesViewModel Devices => _main.Devices;
