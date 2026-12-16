@@ -156,11 +156,15 @@
         var item = firstOf(member);
         if (!item) throw new Error("no " + what + " on the graph");
         var first = sel.options[0].textContent, name = sel.options[index].textContent;
-        // A slot whose settings come from a device's stored ones starts at
-        // their default "0" (PadSetting.cs 225-238, loaded at
-        // InputService.cs 8303-8308), which PadForge reads as Linear
-        // (CurveLut.cs 48-51, 89 and 167-168). A slot with none keeps the
-        // view model's own default, LINEAR.
+        // A slot made where a deleted slot with a device stood starts at
+        // that slot's "0": the device's stored settings hold "0"
+        // (PadSetting.cs 225-238, loaded at InputService.cs 8303-8308), and
+        // the delete's reset sets the view model back to LINEAR
+        // (PadViewModel.cs 5562 and 5568-5573) through setters that leave
+        // the config items as they were (5787), which take the view
+        // model's values only when they are built or synced (5962, 6105).
+        // PadForge reads "0" as Linear (CurveLut.cs 48-51, 89 and
+        // 167-168).
         await holdsCurve(item.$id, nameProp, curveProps, first, [LINEAR, "0"], what + " at the slot's start");
         var start = M.byId(item.$id)[curveProps[0]];
         await B.comboPick(sel, function (o) { return o.index === index; }, what);
