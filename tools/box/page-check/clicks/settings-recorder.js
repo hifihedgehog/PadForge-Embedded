@@ -21,7 +21,8 @@
 //   recording waits on Home, where the band shows the box's line while
 //   the box lists a controller.
 // Phase 1 starts with no recording waiting on the box, so phase 1's is
-// the only one when phase 2 starts.
+// the only one when phase 2 starts. With { "wheel": true } a box that lists
+// no controller gets one holding the test wheel, so Home shows the band.
 // Phase 2, with { "phase": 2 } in --set, after phase 1:
 // - Review on Home's band opens the waiting recording. Save hands the
 //   file to the page as a zip once, and the review closes with the file
@@ -50,6 +51,10 @@
         stopLead: "Stop Recording (", // 1338, Settings_RecordProblem_Stop_Format
         saveLast: "Save the Last 60 Seconds", // 1353
         keepLast: "Keep the Last 60 Seconds", // 1351
+        hideTyped: "Write Typed Letters and Numbers as One Key", // 1354
+        whatToRecord: "What to Record", // 1360
+        timing: "Timing", // 1369
+        notRecorded: "not recorded", // 1392
         title: "Read Your Recording", // 1373
         leftOut: "left out", // 1391
         del: "Delete", // 1403
@@ -92,12 +97,38 @@
         return c ? qa("button.st-tabular", c)[0] || null : null;
     }
     function more() { var c = card(); return c && q(".more-row.st-more", c); }
+    async function moreOpen() {
+        if (more().classList.contains("expanded")) return;
+        B.click(q(".fold-head", more()), "the Diagnostics card's More");
+        await B.waitFor(function () { return more().classList.contains("expanded"); }, 3000, "More to open");
+    }
+    function moreSwitch(words) { return q('input[aria-label="' + words + '"]', more()); }
     function frame() { return q(".shell-dialog-frame.review"); }
     function partRows() { return qa(".rv-part", frame()); }
     function linesDrawn() { return qa(".rv-line", frame()); }
     function sizer() { return q(".rv-lines-size", frame()); }
     function scroller() { return q(".rv-lines", frame()); }
     function band() { return q(".home-waiting"); }
+    // Home draws its content anew whenever what it shows changes
+    // (pages/home.js 357-369), so a press across a new drawing falls on a
+    // button that is gone by the release. The band is pressed once it shows
+    // the box's line and has stood 300 ms. Gives how many times Home drew it
+    // again after it first showed.
+    async function bandSteady() {
+        var el = await B.waitFor(function () {
+            var b = band(), words = engine().WaitingRecordingText;
+            return shows(b) && words && q(".home-offer-line", b).textContent === String(words) && b;
+        }, 8000, "Home's waiting band with the box's line");
+        var drawn = 0, still = 0;
+        while (still < 15) {
+            await B.sleep(20);
+            if (band() === el) { still++; continue; }
+            drawn++; still = 0;
+            el = await B.waitFor(function () { var b = band(); return shows(b) && b; }, 3000, "the band drawn again");
+            if (drawn > 20) throw new Error("Home drew the band again more than 20 times");
+        }
+        return drawn;
+    }
     function slots() { var r = M.root(); return list(r && r.Live && r.Live.Slots).filter(Boolean).length; }
 
     async function realClick(el, what) {
@@ -266,8 +297,42 @@
         await settingsShown();
         if (review()) throw new Error("a review is open as the run starts");
         if (vm().IsProblemRecording === true) throw new Error("a recording runs as the run starts");
+        // With { "wheel": true } in --set, a box that lists no controller
+        // gets one holding the test wheel (tools/linux-probe/uinput-wheel.c on
+        // the box), so Home shows the band.
+        if (args.wheel && slots() === 0) {
+            var wheels = list(M.root().Devices && M.root().Devices.Devices).filter(function (r) {
+                return r && r.IsOnline === true && r.IsHiddenFromList !== true && r.ProductName === "PadForge Test Wheel";
+            });
+            if (wheels.length !== 1) throw new Error(wheels.length + " connected rows carry the test wheel's name, not 1");
+            M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: String(wheels[0].InstanceGuid) });
+            await B.waitFor(function () { return slots() > 0; }, 10000, "the controller holding the test wheel");
+            out.notes.push("made a controller holding the test wheel");
+        }
 
         if (phase === 1) {
+            // -- What to Record, and Write Typed Letters and Numbers as One Key --
+            B.step("What to Record");
+            await moreOpen();
+            if (vm().RecordTiming !== true || !moreSwitch(W.timing) || moreSwitch(W.timing).checked !== true) throw new Error("Timing is not on as the run starts");
+            await realClick(moreSwitch(W.timing).closest("label"), "Timing's switch");
+            await B.waitFor(function () { return vm().RecordTiming === false && moreSwitch(W.timing).checked === false; }, 5000, "the box's RecordTiming to turn false");
+            var typed0 = vm().ProblemRecordingHideTypedKeys === true;
+            await realClick(moreSwitch(W.hideTyped).closest("label"), W.hideTyped);
+            await B.waitFor(function () { return vm().ProblemRecordingHideTypedKeys === !typed0 && moreSwitch(W.hideTyped).checked === !typed0; }, 5000,
+                "the box's ProblemRecordingHideTypedKeys to turn");
+            if (typed0) {
+                await realClick(moreSwitch(W.hideTyped).closest("label"), W.hideTyped);
+                await B.waitFor(function () { return vm().ProblemRecordingHideTypedKeys === true; }, 5000, "the box's ProblemRecordingHideTypedKeys back to true");
+            }
+            await realClick(q('button[data-setting-label="' + W.hideTyped + '"]', more()), "the typed keys' reset");
+            await B.waitFor(function () { return vm().ProblemRecordingHideTypedKeys === false && moreSwitch(W.hideTyped).checked === false; }, 5000,
+                "the reset to set ProblemRecordingHideTypedKeys false");
+            var ft = await B.fresh();
+            if (ft.get(vm().$id, "ProblemRecordingHideTypedKeys") !== false || ft.get(vm().$id, "RecordTiming") !== false)
+                throw new Error("a fresh connection reads other values for the typed keys or Timing");
+            out.records.push({ line: 2092, check: "the switch Write Typed Letters and Numbers as One Key, pressed with the mouse, turns the box's ProblemRecordingHideTypedKeys, and its reset sends ResetSettingCommand: false, read on a fresh connection" });
+
             // -- Start and stop --
             B.step("Start Recording");
             var rb = recordButton();
@@ -282,6 +347,8 @@
             await B.waitFor(function () { return vm().ProblemRecordingElapsed !== e1; }, 4000, "the recording's time to move");
             if (recordButton().textContent !== W.stopLead + vm().ProblemRecordingElapsed + ")") throw new Error("the button kept an old time");
             out.notes.push("Start Recording started the box's recorder, and the button read Stop Recording with the box's moving time");
+            await B.waitFor(function () { return vm().CanChooseRecordingParts === false && moreSwitch(W.timing).disabled === true; }, 3000,
+                "the part switches to be disabled while the recording runs");
             await B.sleep(2500);
 
             B.step("Stop Recording");
@@ -297,6 +364,10 @@
                 if (inp.checked !== (parts[i].Keep === true) || inp.disabled !== (parts[i].IsRecorded === false)) throw new Error("part " + i + "'s switch differs from the box's Keep or IsRecorded");
             });
             var recorded = parts.filter(function (p) { return p.IsRecorded === true; }).length;
+            var tp = parts.filter(function (p) { return p.Name === W.timing; })[0], ti = parts.indexOf(tp);
+            if (!tp || tp.IsRecorded !== false || tp.SizeText !== W.notRecorded) throw new Error("the review does not show Timing as not recorded");
+            if (q(".rv-show-size", partRows()[ti]).textContent !== W.notRecorded || q("input", partRows()[ti]).disabled !== true)
+                throw new Error("Timing's row does not read not recorded with its switch disabled");
             var t1 = await partShown("as the review opens");
             out.notes.push("the review opened with " + parts.length + " parts, " + recorded + " recorded, the focus on the first part's switch, and part "
                 + parts.indexOf(rv.Shown) + " shown with " + t1 + " lines");
@@ -376,13 +447,23 @@
                 out.notes.push("Home shows the waiting band with the box's line, Review and Delete");
                 out.records.push({ file: CARD, line: 25, check: "a recording waiting shows Home's band with the box's WaitingRecordingText, Review and Delete" });
             } else out.notes.push("the box lists no controller, so Home shows its first run and no band, as HomeContent holds the band");
+
+            B.step("What to Record's reset");
+            await settingsShown();
+            await moreOpen();
+            await realClick(q('button[data-setting-label="' + W.whatToRecord + '"]', more()), "What to Record's reset");
+            await B.waitFor(function () { return vm().RecordTiming === true && moreSwitch(W.timing).checked === true; }, 5000, "the reset to turn Timing on");
+            var fp = await B.fresh();
+            if (fp.get(vm().$id, "RecordTiming") !== true) throw new Error("a fresh connection reads Timing off after the reset");
+            out.records.push({ line: 2002, check: "Timing's switch, pressed with the mouse, sets the box's RecordTiming false. While the recording runs CanChooseRecordingParts is false and the switches are disabled, the review shows Timing not recorded with its switch disabled, and What to Record's reset sends ResetSettingCommand ProblemRecordingLeaveOut: Timing on, read on a fresh connection" });
         } else {
             // -- Phase 2: Review and Save --
             if (engine().HasWaitingRecording !== true) throw new Error("no recording waits: run phase 1 first");
             B.step("Review");
             if (slots()) {
                 location.hash = "#/home";
-                await B.waitFor(function () { return shows(band()); }, 8000, "Home's waiting band");
+                var drawnR = await bandSteady();
+                if (drawnR) out.notes.push("Home drew the band again " + drawnR + " times after it first showed, before its Review");
                 await oneCall("RecordingReview_Click", engine().$id, "the band's Review", function () { return realClick(buttonIn(band(), W.review), "the band's Review"); });
             } else {
                 M.invoke(engine(), "RecordingReview_Click", null);
@@ -415,7 +496,11 @@
             B.step("Save a Snapshot");
             await oneCall("SaveDiagSnapshot_Click", vm().$id, "Save a Snapshot", function () { return realClick(buttonIn(card(), W.snapshot), "Save a Snapshot"); });
             var r3 = await reviewOpened("Save a Snapshot");
-            var dl = buttonIn(frame(), W.del);
+            var fr3 = frame(), dl = buttonIn(frame(), W.del), top0 = dl.getBoundingClientRect().top;
+            await B.waitFor(function () { return review().CanSave === true || review().CheckFailed === true; }, 15000, "the snapshot's scrub check to answer");
+            dl = buttonIn(frame(), W.del);
+            out.notes.push("the snapshot review's Delete moved " + Math.round(dl.getBoundingClientRect().top - top0) + " px while its scrub check answered, and its frame was "
+                + (frame() === fr3 ? "the same" : "drawn anew"));
             await oneCall("Delete_Click", r3.$id, "Delete", function () { return realClick(dl, "Delete"); });
             await reviewClosed("Delete");
             await B.sleep(500);
@@ -449,7 +534,8 @@
             await B.waitFor(function () { return engine().HasWaitingRecording === true; }, 8000, "the last minute to wait on Home");
             if (slots()) {
                 location.hash = "#/home";
-                await B.waitFor(function () { return shows(band()); }, 8000, "Home's waiting band");
+                var drawnD = await bandSteady();
+                out.notes.push("Home drew the band again " + drawnD + " times after it first showed, before its Delete");
                 await oneCall("RecordingDelete_Click", engine().$id, "the band's Delete", function () { return realClick(buttonIn(band(), W.del), "the band's Delete"); });
             } else {
                 M.invoke(engine(), "RecordingDelete_Click", null);
@@ -481,6 +567,7 @@
         try {
             if (review()) M.invoke(review(), "Close_Click", null);
             var s = vm();
+            if (s && s.RecordTiming === false) M.set(s, "RecordTiming", true);
             if (s && g0 !== null && s.SelectedSettingsGroup !== g0) M.set(s, "SelectedSettingsGroup", g0);
             if (s && q0) M.set(s, "SettingsSearchText", q0);
         } catch (e2) { }
