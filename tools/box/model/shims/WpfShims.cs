@@ -2139,4 +2139,13 @@ namespace System.Windows.Controls.Primitives
     {
         public bool? IsChecked { get; set; }
     }
+
+    /// <summary>A uniform grid (Primitives/UniformGrid.cs 22, dotnet/wpf at
+    /// 3cff265, MIT) as the panel it is, with its Columns (84-88). The box
+    /// lays nothing out.</summary>
+    [BoxModel.WpfShim]
+    public class UniformGrid : System.Windows.Controls.Panel
+    {
+        public int Columns { get; set; }
+    }
 }

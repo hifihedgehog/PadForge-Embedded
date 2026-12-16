@@ -454,8 +454,15 @@ namespace System.Windows.Controls
         public string GroupName { get; set; } = string.Empty;
     }
 
+    /// <summary>A button (Button.cs, dotnet/wpf at 3cff265, MIT) as far as
+    /// its window keys go: IsDefault (67-71) and IsCancel (131-135), each
+    /// false until set.</summary>
     [BoxModel.WpfShim]
-    public class Button : Primitives.ButtonBase { }
+    public class Button : Primitives.ButtonBase
+    {
+        public bool IsDefault { get; set; }
+        public bool IsCancel { get; set; }
+    }
 }
 
 namespace System.Windows
