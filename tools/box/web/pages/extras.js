@@ -17,6 +17,8 @@
 
     // PadForge's words (Strings.resx at bb59658c8, line by key).
     var W = {
+        Common_Copy: "Copy",                                         // 71
+        Common_Rename: "Rename",                                     // 74
         Common_On: "On",                                             // 77
         Common_Off: "Off",                                           // 78
         Common_More: "More",                                         // 79
@@ -24,8 +26,11 @@
         Extras_Title: "Extras",                                      // 438
         Extras_Subtitle: "Optional features. Each one stays out of the way until you turn it on.", // 439
         Extras_Group_Play: "More Ways to Play",                      // 441
+        Extras_Group_Send: "Send It Elsewhere",                      // 442
         Extras_Tile_WebController: "Use a phone or tablet as a controller.", // 445
+        Extras_Tile_RemoteLink: "Drive the virtual controllers on another PC.", // 449
         Extras_More_WebController: "Port, plain HTTP, access code",  // 460
+        Extras_More_RemoteLink: "Auto-Reconnect, port, pairing identity, connect by address", // 461
         Extras_CopyAddress: "Copy Address",                          // 500
         Extras_WebController_ConnectTitle: "Connect a Phone",        // 502
         Extras_WebController_Step1: "Put the phone on the same network as this PC.", // 503
@@ -35,7 +40,13 @@
         Extras_WebController_NoPhones: "No phones connected.",       // 507
         Extras_WebController_PhonesHint: "A phone that connects shows here and on the Devices page, where you " +
             "assign it to a controller.",                            // 508
+        Extras_RemoteLink_NoPaired: "No paired PCs.",                // 514
+        Extras_RemoteLink_PairAnother: "Pair Another PC",            // 515
+        Extras_RemoteLink_NoNearby: "No unpaired PCs nearby.",       // 516
+        Extras_RemoteLink_PairHowTo: "Turn Remote Link on in PadForge on the other PC. It shows here, and you " +
+            "compare a short code on both screens.",                 // 517
         Dashboard_WebControllerPort: "Web Controller Port",          // 803
+        Dashboard_RemoteLinkPort: "Remote Link Port",                // 804
         Dashboard_WebController: "Web Controller",                   // 1038
         Dashboard_WebDescription: "Use a phone or tablet as a controller. Nothing to install on the phone.", // 1039
         Dashboard_EnableWeb: "Enable Web Controller Server",         // 1040
@@ -51,7 +62,33 @@
         Dashboard_WebAccessCode: "Access Code",                      // 1047
         Dashboard_WebAccessCodeHint: "The plain address opens only with this code, and the link below includes " +
             "it. A new code disconnects everyone on the plain address.", // 1048
-        Dashboard_WebNewAccessCode: "New Code"                       // 1049
+        Dashboard_WebNewAccessCode: "New Code",                      // 1049
+        Dashboard_RemoteLink: "Remote Link",                         // 1051
+        Dashboard_RemoteLinkDescription: "Drive the virtual controllers on another PC. After a one-time " +
+            "pairing, a trusted PC reconnects automatically.",       // 1052
+        Dashboard_EnableRemoteLink: "Enable Remote Link Server",     // 1053
+        Dashboard_RemoteLinkFooter: "A paired PC can drive this one\u2019s gamepad output, and unless you " +
+            "limit it, its keyboard, mouse, and macros too.",        // 1054
+        Dashboard_RemoteLinkConnect: "Connect by Address",           // 1055
+        Dashboard_RemoteLinkConnectButton: "Pair / Connect",         // 1056
+        RemoteLink_PairedPeers: "Paired PCs",                        // 1067
+        RemoteLink_PairedPeersDescription: "PCs you have paired with for Remote Link. Revoke one to stop it " +
+            "connecting. It would have to pair again.",              // 1068
+        RemoteLink_Revoke: "Revoke",                                 // 1069
+        RemoteLink_RevokeAll: "Revoke All",                          // 1070
+        Macro_Name: "Name",                                          // 2603
+        RemoteLink_IdentityTitle: "Pairing Identity",                // 4440
+        RemoteLink_IdentityDescription: "How this PC\u2019s pairing identity is stored. Choose a portable mode " +
+            "to carry your pairings on a thumb drive between machines.", // 4443
+        RemoteLink_AutoReconnect: "Auto-Reconnect",                  // 4519
+        Dashboard_RemoteLinkMyCode: "This PC\u2019s Code",                  // 5517
+        Dashboard_RemoteLinkMyCode_Hint: "Swap codes with the other person: paste theirs into Connect by " +
+            "Address, under More, while they paste yours, then you both click Pair / Connect. That opens a direct " +
+            "path across the internet, no VPN needed. The code refreshes while Remote Link runs.", // 5518
+        RemoteLink_AllowAssignments: "Allow Remote Assignment Changes", // 5725
+        RemoteLink_AssignmentPermissionDescription: "Lets this peer assign its shared devices to this PC\u2019s " +
+            "existing virtual controllers. Turning this off preserves existing assignments.", // 5728
+        RemoteLink_AssignDevices: "Assign Shared Devices"            // 5731
     };
 
     var mounted = null, shownKey = null;
@@ -70,9 +107,15 @@
             key: "WebController", group: "Play", symbol: "Globe24", title: W.Dashboard_WebController,
             line: W.Extras_Tile_WebController, switchLabel: W.Dashboard_EnableWeb, action: W.Home_ShowQr,
             on: "EnableWebController", status: "WebControllerStatus", page: webControllerPage
+        },
+        // Router24 stands in for MDL2's E969, a device sending.
+        {
+            key: "RemoteLink", group: "Send", symbol: "Router24", title: W.Dashboard_RemoteLink,
+            line: W.Extras_Tile_RemoteLink, switchLabel: W.Dashboard_EnableRemoteLink,
+            on: "EnableRemoteLink", status: "RemoteLinkStatus", page: remoteLinkPage
         }
     ];
-    var GROUPS = [{ key: "Play", words: W.Extras_Group_Play }];
+    var GROUPS = [{ key: "Play", words: W.Extras_Group_Play }, { key: "Send", words: W.Extras_Group_Send }];
 
     // -- The page --
 
@@ -375,30 +418,23 @@
         return box;
     }
 
-    // -- The Web Controller's page (537-793) --
-
-    function webControllerPage(m, x) {
+    // An extra's head (556-575 and 1369-1388): the badge, the title and its
+    // line, then the switch with its state and its reset.
+    function pageHead(m, x, line) {
         var vm = m.vm, kit = m.kit;
-        var page = S.h("section", "ex-extra-page");
-        page.setAttribute("data-key", x.key);
-        page.appendChild(crumb(m, W.Dashboard_WebController));
-
-        // The head (556-575): the badge, the title and its line, then the
-        // switch with its state and its reset.
         var head = S.h("div", "ex-page-head");
         var lead = S.h("div", "ex-page-lead");
         lead.appendChild(badge(m, x));
         var titles = S.h("div", "ex-page-titles");
-        var h1 = S.h("h1", "ex-title", W.Dashboard_WebController);
-        titles.appendChild(h1);
-        titles.appendChild(S.h("div", "ex-line", W.Dashboard_WebDescription));
+        titles.appendChild(S.h("h1", "ex-title", x.title));
+        titles.appendChild(S.h("div", "ex-line", line));
         lead.appendChild(titles);
         head.appendChild(lead);
         var sw = S.h("div", "ex-page-switch");
-        var on = kit.switchCheck(m.src, vm, x.on, W.Dashboard_EnableWeb);
-        // SwitchLook.ShowState (569, ControllerIcons.xaml 1013-1036): On or
-        // Off 10 before the track, in the secondary color, and in the hot
-        // ember while on.
+        var on = kit.switchCheck(m.src, vm, x.on, x.switchLabel);
+        // SwitchLook.ShowState (569 and 1382, ControllerIcons.xaml
+        // 1013-1036): On or Off 10 before the track, in the secondary
+        // color, and in the hot ember while on.
         var state = S.h("span", "ex-sw-state");
         state.setAttribute("aria-hidden", "true");
         on.insertBefore(state, on.firstChild);
@@ -410,9 +446,21 @@
         m.src.watch(vm, x.on, stateShown);
         stateShown();
         sw.appendChild(on);
-        sw.appendChild(reset(m, x.on, W.Dashboard_EnableWeb));
+        sw.appendChild(reset(m, x.on, x.switchLabel));
         head.appendChild(sw);
-        page.appendChild(head);
+        return head;
+    }
+
+    // -- The Web Controller's page (537-793) --
+
+    function webControllerPage(m, x) {
+        var vm = m.vm, kit = m.kit;
+        var page = S.h("section", "ex-extra-page");
+        page.setAttribute("data-key", x.key);
+        page.appendChild(crumb(m, W.Dashboard_WebController));
+
+        // The head (556-575).
+        page.appendChild(pageHead(m, x, W.Dashboard_WebDescription));
 
         // Connect a Phone and Phones side by side while both fit (577-691).
         var cards = S.h("div", "ex-cards");
@@ -603,6 +651,250 @@
         }
         m.src.watch(vm, ["WebControllerPlainStatus", "WebControllerPlainUrl", "HasWebControllerPlainQr", "WebControllerPlainQrPng"], plainShown);
         plainShown();
+    }
+
+    // -- Remote Link's page (1357-1622) --
+    // Remote Link's model is the Settings view model (DashboardViewModel.cs
+    // 1473), which the page has as the main view model's Settings.
+
+    function remoteLinkPage(m, x) {
+        var vm = m.vm, kit = m.kit, rl = model().root().Main.Settings;
+        var page = S.h("section", "ex-extra-page");
+        page.setAttribute("data-key", x.key);
+        page.appendChild(crumb(m, W.Dashboard_RemoteLink));
+        page.appendChild(pageHead(m, x, W.Dashboard_RemoteLinkDescription));
+
+        // Serving or not, and why not (1394-1405): ExtraStatusCard with the
+        // flame 14 before the status.
+        var status = S.h("div", "card-border ex-status-card");
+        status.appendChild(statusFlame(m, "EnableRemoteLink", "IsRemoteLinkRunning"));
+        var words = S.h("span", "ex-status-text");
+        words.setAttribute("aria-live", "polite");
+        status.appendChild(words);
+        page.appendChild(status);
+        function statusShown() { words.textContent = str(vm.RemoteLinkStatus); }
+        m.src.watch(vm, "RemoteLinkStatus", statusShown);
+        statusShown();
+
+        page.appendChild(pairedCard(m, rl));
+        page.appendChild(pairCard(m, rl));
+
+        // More (1569-1618).
+        var folds = S.h("div", "fold-list ex-folds");
+        var more = kit.moreRow("Extras.RemoteLink.More", W.Common_More, W.Extras_More_RemoteLink);
+        more.classList.add("ex-more");
+        remoteMore(m, rl, more.body);
+        folds.appendChild(more);
+        page.appendChild(folds);
+        // ExtraNote under it (1620).
+        page.appendChild(S.h("div", "ex-small ex-note", W.Dashboard_RemoteLinkFooter));
+        return page;
+    }
+
+    // Paired PCs (1409-1521): the title with Revoke All at its end while a
+    // PC is paired, the line that none is, and a PC to a line under a
+    // hairline but the first.
+    function pairedCard(m, rl) {
+        var kit = m.kit;
+        var card = S.h("div", "card-border ex-card ex-paired");
+        var head = S.h("div", "ex-card-head");
+        var title = S.h("h2", "ex-card-title", W.RemoteLink_PairedPeers);
+        title.title = W.RemoteLink_PairedPeersDescription;
+        head.appendChild(title);
+        var all = S.h("button", "ui-button quiet-reset reset-all", W.RemoteLink_RevokeAll);
+        all.type = "button";
+        kit.commandButton(m.src, all, rl, "RevokeAllPeersCommand");
+        head.appendChild(all);
+        card.appendChild(head);
+        var none = S.h("div", "ex-status-text ex-none", W.Extras_RemoteLink_NoPaired);
+        card.appendChild(none);
+        var rows = S.h("div", "ex-peers");
+        card.appendChild(rows);
+        function update() {
+            rows.textContent = "";
+            var peers = list(rl.TrustedPeers);
+            peers.forEach(function (p, i) { rows.appendChild(pairedRow(m, p, i === 0)); });
+            all.hidden = peers.length === 0;
+            none.hidden = peers.length !== 0;
+            rows.hidden = peers.length === 0;
+            UI.upgrade(rows);
+        }
+        m.src.watch(rl, "TrustedPeers", update);
+        update();
+        return card;
+    }
+
+    // A paired PC (1455-1517): its flame, lit while it is connected, its name
+    // typed over in place with its reset and its state under it, then
+    // Pair / Connect while it can connect, Assign Shared Devices while it is
+    // online, Rename and Revoke, and its switch for assignment changes.
+    function pairedRow(m, p, first) {
+        var kit = m.kit;
+        var row = S.h("div", "ex-peer" + (first ? "" : " ex-rule"));
+        var line = S.h("div", "ex-peer-line");
+        var flame = S.h("span", "ex-flame");
+        flame.setAttribute("aria-hidden", "true");
+        line.appendChild(flame);
+        var who = S.h("div", "ex-peer-who");
+        var nameLine = S.h("div", "ex-peer-name-line");
+        var name = S.h("input", "text-box ex-peer-name");
+        name.type = "text";
+        name.maxLength = 40;
+        name.setAttribute("aria-label", W.Macro_Name);
+        nameLine.appendChild(name);
+        nameLine.appendChild(kit.settingReset(m.src, p, "ResetSettingCommand", W.Macro_Name, "Name"));
+        who.appendChild(nameLine);
+        var state = S.h("div", "ex-peer-state");
+        who.appendChild(state);
+        line.appendChild(who);
+        function button(cls, words, command) {
+            var b = S.h("button", cls, words);
+            b.type = "button";
+            if (command) kit.commandButton(m.src, b, p, command);
+            line.appendChild(b);
+            return b;
+        }
+        var connect = button("ui-button ember-primary ex-peer-button", W.Dashboard_RemoteLinkConnectButton, "ConnectCommand");
+        var assign = button("ui-button ex-peer-button", W.RemoteLink_AssignDevices, "AssignmentsCommand");
+        var rename = button("ui-button quiet ex-peer-button", W.Common_Rename);
+        rename.addEventListener("click", function () { name.focus(); name.select(); });
+        button("ui-button quiet ex-peer-button", W.RemoteLink_Revoke, "RevokeCommand");
+        row.appendChild(line);
+        var allow = m.kit.settingRow({ minHeight: 44 });
+        allow.add(kit.rowLabel("ex-label", W.RemoteLink_AllowAssignments, W.RemoteLink_AssignmentPermissionDescription),
+            kit.switchCheck(m.src, p, "AllowRemoteAssignments", W.RemoteLink_AllowAssignments, W.RemoteLink_AssignmentPermissionDescription),
+            kit.settingReset(m.src, p, "ResetSettingCommand", W.RemoteLink_AllowAssignments, "AllowRemoteAssignments"));
+        row.appendChild(allow);
+        // The name is written when the focus leaves and on Enter, and Escape
+        // brings back the PC's own (PeerName_KeyDown, ExtrasPage.xaml.cs
+        // 623-636).
+        function nameShown() { if (document.activeElement !== name) name.value = str(p.Name); }
+        function commit() { if (name.value !== str(p.Name)) m.src.set(p, "Name", name.value); }
+        name.addEventListener("blur", commit);
+        name.addEventListener("keydown", function (e) {
+            if (e.key === "Enter") { commit(); e.preventDefault(); }
+            else if (e.key === "Escape") { name.value = str(p.Name); e.preventDefault(); e.stopPropagation(); }
+        });
+        function update() {
+            var on = p.IsOnline === true;
+            flame.textContent = "";
+            flame.appendChild(Icons.flame(12, on ? "lit" : "cold", 1.2));
+            state.textContent = str(p.StateText);
+            who.title = str(p.HostName) + (p.FingerprintDisplay ? "  " + str(p.FingerprintDisplay) : "");
+            connect.hidden = p.CanConnect !== true;
+            assign.hidden = !on;
+            nameShown();
+        }
+        m.src.watch(p, ["IsOnline", "StateText", "HostName", "FingerprintDisplay", "CanConnect", "Name"], update);
+        update();
+        return row;
+    }
+
+    // Pair Another PC (1526-1567): the PCs nearby to pair with, each its
+    // name over its address with its button, the line that none is, how
+    // to pair, this PC's code with Copy while it has one, and the network's
+    // warning.
+    function pairCard(m, rl) {
+        var vm = m.vm, kit = m.kit;
+        var card = S.h("div", "card-border ex-card ex-pair");
+        card.appendChild(S.h("h2", "ex-card-title ex-pair-title", W.Extras_RemoteLink_PairAnother));
+        var near = S.h("div", "ex-nearby");
+        card.appendChild(near);
+        var none = S.h("div", "ex-status-text ex-none", W.Extras_RemoteLink_NoNearby);
+        card.appendChild(none);
+        card.appendChild(S.h("div", "ex-small ex-howto", W.Extras_RemoteLink_PairHowTo));
+        var code = m.kit.settingRow({ minHeight: 44 });
+        var codeText = S.h("span", "ex-address ex-code");
+        var copy = S.h("button", "ui-button ex-copy", W.Common_Copy);
+        copy.type = "button";
+        copy.title = W.Dashboard_RemoteLinkMyCode_Hint;
+        kit.commandButton(m.src, copy, vm, "CopyRemoteLinkCodeCommand");
+        var slot = S.h("div", "ex-address-line ex-code-line");
+        slot.setAttribute("data-fills", "");
+        slot.appendChild(codeText);
+        slot.appendChild(copy);
+        code.add(kit.rowLabel("ex-label", W.Dashboard_RemoteLinkMyCode, W.Dashboard_RemoteLinkMyCode_Hint), slot);
+        card.appendChild(code);
+        var nat = warnLine();
+        card.appendChild(nat);
+        function nearShown() {
+            near.textContent = "";
+            list(rl.NearbyUnpaired).forEach(function (n) {
+                var r = S.h("div", "ex-near");
+                var who = S.h("div", "ex-near-who");
+                who.appendChild(S.h("div", "ex-near-name", str(n.DisplayName)));
+                who.appendChild(S.h("div", "ex-near-host", str(n.HostPort)));
+                r.appendChild(who);
+                var b = S.h("button", "ui-button ex-near-button", str(n.ButtonLabel));
+                b.type = "button";
+                kit.commandButton(m.src, b, n, "PairCommand");
+                if (n.CanPair !== true) b.setEnabled(false);
+                r.appendChild(b);
+                near.appendChild(r);
+            });
+            var has = rl.HasNearbyUnpaired === true;
+            near.hidden = !has;
+            none.hidden = has;
+        }
+        m.src.watch(rl, ["NearbyUnpaired", "HasNearbyUnpaired"], nearShown);
+        nearShown();
+        function codeShown() {
+            code.hidden = vm.HasRemoteLinkMyCode !== true;
+            codeText.textContent = str(vm.RemoteLinkMyCode);
+            nat.hidden = str(vm.RemoteLinkNatWarning) === "";
+            nat.text.textContent = str(vm.RemoteLinkNatWarning);
+        }
+        m.src.watch(vm, ["HasRemoteLinkMyCode", "RemoteLinkMyCode", "RemoteLinkNatWarning"], codeShown);
+        codeShown();
+        return card;
+    }
+
+    // Under More (1574-1616): Auto-Reconnect, the port, the pairing
+    // identity with its hint under it, and connect by address. PadForge's
+    // address box shows an example address as its placeholder (1609), which
+    // the page leaves out: no address but the box's own is written into
+    // this repository.
+    function remoteMore(m, rl, into) {
+        var vm = m.vm, kit = m.kit;
+        var auto = row(m, W.RemoteLink_AutoReconnect);
+        auto.add(kit.switchCheck(m.src, vm, "AutoReconnect", W.RemoteLink_AutoReconnect),
+            reset(m, "AutoReconnect", W.RemoteLink_AutoReconnect));
+        into.appendChild(auto);
+        var port = row(m, W.Dashboard_RemoteLinkPort);
+        var box = portBox(m, "RemoteLinkPort", W.Dashboard_RemoteLinkPort);
+        box.classList.add("ex-narrow");
+        port.add(box, commandReset(m, "ResetRemoteLinkPortCommand", W.Dashboard_RemoteLinkPort));
+        into.appendChild(port);
+        var ident = row(m, W.RemoteLink_IdentityTitle, W.RemoteLink_IdentityDescription);
+        var modes = list(rl.IdentityProtectionModes).map(function (o, i) { return { text: str(o.Display), value: i }; });
+        var combo = kit.comboBox(m.src, rl, "IdentityProtectionModeIndex", modes,
+            { minWidth: 260, label: W.RemoteLink_IdentityTitle, byIndex: true });
+        combo.title = W.RemoteLink_IdentityDescription;
+        ident.add(combo, kit.settingReset(m.src, rl, "ResetSettingCommand", W.RemoteLink_IdentityTitle, "IdentityProtectionModeIndex"));
+        into.appendChild(ident);
+        var hint = S.h("div", "ex-small ex-row-note");
+        into.appendChild(hint);
+        function hintShown() { hint.textContent = str(rl.IdentityProtectionHint); }
+        m.src.watch(rl, "IdentityProtectionHint", hintShown);
+        hintShown();
+        var connect = row(m, W.Dashboard_RemoteLinkConnect);
+        var slot = S.h("div", "ex-address-line ex-connect-host");
+        slot.setAttribute("data-fills", "");
+        var host = S.h("input", "text-box ex-field ex-host");
+        host.type = "text";
+        host.spellcheck = false;
+        host.setAttribute("aria-label", W.Dashboard_RemoteLinkConnect);
+        host.addEventListener("input", function () { m.src.set(vm, "RemoteLinkConnectHost", host.value); });
+        slot.appendChild(host);
+        var go = S.h("button", "ui-button ex-go", W.Dashboard_RemoteLinkConnectButton);
+        go.type = "button";
+        kit.commandButton(m.src, go, vm, "ConnectToPeerCommand");
+        slot.appendChild(go);
+        connect.add(slot);
+        into.appendChild(connect);
+        function hostShown() { if (document.activeElement !== host) host.value = str(vm.RemoteLinkConnectHost); }
+        m.src.watch(vm, "RemoteLinkConnectHost", hostShown);
+        hostShown();
     }
 
     S.page("extras", {

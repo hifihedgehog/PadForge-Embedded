@@ -502,3 +502,147 @@
     height: 144px;
     margin: 0 0 8px 242px;
 }
+
+/* Remote Link (1357-1622). ExtraStatusCard (106-109): 20 at its start, 14
+   over and under, 16 at its end, 20 under the head, the flame 14 before
+   the status. */
+#page-extras .ex-status-card {
+    display: flex;
+    align-items: center;
+    margin: 20px 0 0;
+    padding: 14px 16px 14px 20px;
+}
+#page-extras .ex-status-card .ex-flame {
+    margin-right: 14px;
+}
+#page-extras .ex-paired,
+#page-extras .ex-pair {
+    margin-top: 16px;
+}
+/* The card's head: the title, and Revoke All at its end, 4 over the
+   rest (1411-1427). */
+#page-extras .ex-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 4px;
+}
+#page-extras .ex-none {
+    margin: 6px 0 4px;
+}
+/* A paired PC (1455-1517): a hairline over each but the first, its line
+   10 under it and 6 over the switch's row, its parts 12 apart. */
+#page-extras .ex-peer.ex-rule {
+    border-top: var(--Hairline) solid var(--SteelLineSoftBrush);
+}
+#page-extras .ex-peer-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin: 10px 0 6px;
+}
+#page-extras .ex-peer-line .ex-flame {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+}
+#page-extras .ex-peer-who {
+    flex: 1 1 200px;
+    min-width: 0;
+}
+#page-extras .ex-peer-name-line {
+    display: flex;
+    align-items: center;
+}
+/* PeerNameEdit (190-207): the name at 14 SemiBold, read as text, typed
+   over in place, 6 out to the left so it starts where the state does. */
+#page-extras .ex-peer-name {
+    min-width: 0;
+    margin-left: -6px;
+    padding: 0 3px;
+    border-color: transparent;
+    background: transparent;
+    color: var(--TextFillColorPrimaryBrush);
+    font: 600 14px var(--BodyFontFamily);
+}
+#page-extras .ex-peer-name:focus {
+    border-color: var(--CardStrokeColorDefaultBrush);
+    background: var(--SteelFieldBrush);
+}
+#page-extras .ex-peer-name-line .quiet-reset {
+    margin: -6px 0 -6px 4px;
+}
+#page-extras .ex-peer-state {
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+}
+#page-extras .ex-peer-button {
+    padding: 0 14px;
+}
+/* A PC nearby (1531-1543): 44 tall at the least, its name SemiBold over
+   its address at 13 in the tertiary color with tabular figures, and its
+   button 36 tall at the least, 12 after. */
+#page-extras .ex-pair-title {
+    margin-bottom: 4px;
+}
+#page-extras .ex-near {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    min-height: 44px;
+}
+#page-extras .ex-near-who {
+    flex: 1 1 200px;
+    min-width: 0;
+}
+#page-extras .ex-near-name {
+    color: var(--TextFillColorPrimaryBrush);
+    font-weight: 600;
+}
+#page-extras .ex-near-host {
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+#page-extras .ex-near-button,
+#page-extras .ex-go {
+    min-height: 36px;
+    padding: 0 14px;
+}
+#page-extras .ex-howto {
+    margin-bottom: 8px;
+}
+/* This PC's Code (1548-1557): the code at 14 in the cold color, Copy 12
+   after it. */
+#page-extras .ex-code-line {
+    margin-top: 0;
+    gap: 8px 12px;
+}
+#page-extras .ex-code {
+    font-size: 14px;
+}
+#page-extras .ex-pair .ex-warn {
+    margin: 4px 0;
+}
+/* The port's box 80 wide (1584), the identity's hint at the control column
+   with 44 at its end and 8 under it (1602), and the address box 200 wide
+   (1608). */
+#page-extras .ex-number.ex-narrow > .text-box {
+    width: 80px;
+}
+#page-extras .ex-row-note {
+    margin: 0 44px 8px 272px;
+}
+#page-extras .ex-connect-host {
+    margin-top: 0;
+    gap: 8px 12px;
+}
+#page-extras .ex-host {
+    width: 200px;
+}
+/* ExtraNote under the folds (1620). */
+#page-extras .ex-note {
+    margin-top: 16px;
+}
