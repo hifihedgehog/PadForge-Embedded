@@ -191,9 +191,10 @@
             if (shown(t.panel)) throw new Error("a trigger's settings show at Off");
             if (shown(t.beside)) throw new Error("the graph beside a picker shows at Off");
         });
-        rec(7691, "the group shows for the test DualSense with the card's title and its DualSense tooltip, and both triggers' rows at Off, "
+        rec(7739, "the group (7691) shows for the test DualSense with the card's title and its DualSense tooltip, and both triggers' rows at Off, "
             + "PadForge's defaults (DeviceSlotConfig.cs 145-202) read on a fresh connection");
-        rec(7884, "a trigger's settings and the graph beside its picker are hidden while it is Off (7884, AtModeGraph 630-636)");
+        rec(7891, "a trigger's Range, Strength and Frequency rows (7880-7924) and the graph beside its picker (AtModeGraph 630-636) "
+            + "are hidden while it is Off");
 
         // -- The picker's box --
         B.step("the picker's box");
@@ -207,7 +208,7 @@
         if (box.getAttribute("aria-label") !== "Left Trigger") throw new Error("the box is named " + box.getAttribute("aria-label"));
         var chev = box.querySelector(".ui-combo-chevron .at-mode-chevron path");
         if (!chev || chev.getAttribute("d") !== "M 1,3 L 5,7 L 9,3") throw new Error("the box draws no template chevron");
-        rec(7741, "the left picker's box is 34 tall and 140 to 220 wide, shows the pick's words, takes the picker's tooltip and name, "
+        rec(7739, "the left picker's box (7741) is 34 tall and 140 to 220 wide, shows the pick's words, takes the picker's tooltip and name, "
             + "and draws the template's chevron (603-609)");
 
         // -- The open list --
@@ -254,7 +255,7 @@
         if (c[0].querySelectorAll(".at-graph-fill, .at-graph-wave, .at-graph-click").length) throw new Error("the Off card draws an effect");
         if (getComputedStyle(c[0], "::before").content !== "none") throw new Error("the pick carries the stock list's bar");
         out.notes.push("the popup is " + pr.width.toFixed(1) + " by " + pr.height.toFixed(1) + ", each card " + rects[0].width.toFixed(1) + " by " + rects[0].height.toFixed(1));
-        rec(7747, "the open list holds the seven cards in the markup's order, each its mode's name over its graph, 146 wide in three columns "
+        rec(7739, "the open list (7747-7854) holds the seven cards in the markup's order, each its mode's name over its graph, 146 wide in three columns "
             + "of equal cells 152 apart, the pick marked with no bar and highlighted, on a popup 4 under the box that fades in "
             + "(AtModeCard 534-561, UniformGrid 571, Popup 612-617)");
 
@@ -276,7 +277,7 @@
         await B.waitFor(function () { return closes === 1; }, 1000, "one close");
         await B.sleep(300);
         if (C().LeftTriggerMode !== "Off") throw new Error("Escape picked " + C().LeftTriggerMode);
-        rec(7741, "the open list's keys move as WPF's do in its UniformGrid: Right, Down, Up and Left to the nearest card that way "
+        rec(7739, "the open list's keys move as WPF's do in its UniformGrid: Right, Down, Up and Left to the nearest card that way "
             + "and none past the edge, Page Down and Page Up to the bottom and top card nearest the column, End and Home to the last "
             + "and first, and Escape picks nothing, the popup fading out with no pointer and raising its close once it is gone");
 
@@ -298,7 +299,7 @@
         if (closes !== 1) throw new Error("a list opened again while it faded raised a close");
         await B.press(box, "Escape", "the left picker");
         await B.waitFor(function () { return anyPopup() === 0 && closes === 2; }, 1500, "the close of the list left to fade");
-        rec(612, "a list opened again while its popup fades raises no close, and one left to fade raises one once it is gone "
+        rec(7739, "a list opened again while its popup (612-617) fades raises no close, and one left to fade raises one once it is gone "
             + "(Popup.cs 344-357 and 1633-1643, ComboBox.cs 306-309)");
 
         // -- Weapon from its card --
@@ -314,7 +315,7 @@
             throw new Error("the graph beside the picker is not 125 by 36");
         if (bs.track !== 1 || bs.ticks !== 9 || bs.fills.length !== 1 || bs.clicks.length !== 1)
             throw new Error("the graph at Weapon draws " + bs.track + " tracks, " + bs.ticks + " ticks, " + bs.fills.length + " fills, " + bs.clicks.length + " clicks");
-        rec(7858, "the graph beside the picker shows while the trigger has an effect, 125 by 36, and draws Weapon's fill and click on "
+        rec(7739, "the graph beside the picker (7858) shows while the trigger has an effect, 125 by 36, and draws Weapon's fill and click on "
             + "the track and its nine ticks");
 
         // -- The marker --
@@ -329,7 +330,7 @@
             return v === 0 && markerShown(L.beside) && near(markerX(L.beside), 0, 0.5);
         }, 6000, "the marker at rest");
         out.notes.push("the marker followed the pull to " + pulled.toFixed(3) + " and back to 0");
-        rec(7858, "the graph beside the picker marks the trigger's pull, read from the test DualSense's pulsing trigger, at its "
+        rec(7739, "the graph beside the picker marks the trigger's pull, read from the test DualSense's pulsing trigger, at its "
             + "share of the plot, and at the left edge at rest (UpdateLiveMarker)");
 
         // -- Strength --
@@ -352,9 +353,9 @@
         await holds(["LeftStrength"], [76], "Strength's slider at 30");
         writes.push("LeftStrength=76");
         await boxReads(se, "30", "Strength");
-        rec(7911, "Strength typed as a percent lands as the byte BytePercentConverter makes: 50 as 128 and 1e400 as 255, shown again "
+        rec(7906, "Strength typed in its box (7911) as a percent lands as the byte BytePercentConverter makes: 50 as 128 and 1e400 as 255, shown again "
             + "as 50 and 100, and text that is no number writes nothing and is not ringed (BindingExpression.cs 2129-2131)");
-        rec(7908, "Strength's slider at 30 percent writes 76, a half going to the even byte, and the box reads 30");
+        rec(7906, "Strength's slider (7908) at 30 percent writes 76, a half going to the even byte, and the box reads 30");
 
         // -- Range --
         B.step("Range");
@@ -394,9 +395,9 @@
         if (thumbs[0].matches(":focus-visible")) throw new Error("a press rings the lower thumb");
         await B.sleep(600);
         await holds(["LeftStartPosition", "LeftEndPosition"], [0, 252], "a press that moves nothing");
-        rec(7898, "Range's start typed as 25 lands as 64 and -infinity as 0");
-        rec(7901, "Range's end typed as 50 lands as 128 and \" INFINITY \" as 255, shown again as 100");
-        rec(7893, "Range's slider is 280 wide, its thumbs are named Range and \"Range, to\", the upper one's Left key writes 99 percent "
+        rec(7891, "Range's start typed in its box (7898) as 25 lands as 64 and -infinity as 0");
+        rec(7891, "Range's end typed in its box (7901) as 50 lands as 128 and \" INFINITY \" as 255, shown again as 100");
+        rec(7891, "Range's slider (7893) is 280 wide, its thumbs are named Range and \"Range, to\", the upper one's Left key writes 99 percent "
             + "as 252, and a press focuses a thumb with no ring and writes nothing (Thumb.cs 214-220)");
 
         // -- Frequency --
@@ -410,7 +411,7 @@
         writes.push("LeftFrequency=40");
         if (fe.classList.contains("invalid")) throw new Error("Frequency stays ringed after 40");
         if (L.frequency.querySelector(".dz-percent, .unit")) throw new Error("Frequency carries a unit");
-        rec(7921, "Frequency takes the byte as it is: 300 is ringed and writes nothing, and 40 writes 40");
+        rec(7916, "Frequency's box (7921) takes the byte as it is: 300 is ringed and writes nothing, and 40 writes 40");
 
         // -- GameCube and the cards' graphs --
         B.step("GameCube");
@@ -438,9 +439,9 @@
         if (markerShown(c[1].querySelector(".at-card-graph"))) throw new Error("a card not picked marks the pull");
         await B.press(L.box, "Escape", "the left picker");
         await B.waitFor(function () { return anyPopup() === 0; }, 1000, "the list to close");
-        rec(7872, "GameCube fills Range and Strength with 0x90, 0xA0 and 0xFF and leaves Weapon, the boxes reading 56 and 63, and "
+        rec(7739, "GameCube (7872) fills Range and Strength with 0x90, 0xA0 and 0xFF and leaves Weapon, the boxes reading 56 and 63, and "
             + "is named for its trigger");
-        rec(7753, "the cards' graphs draw the trigger's own settings, Feedback's fill from its start and Weapon's click at its end, "
+        rec(7739, "the cards' graphs (7753 and the like) draw the trigger's own settings, Feedback's fill from its start and Weapon's click at its end, "
             + "and only the picked card marks the trigger's pull");
 
         // -- The rows' resets --
@@ -458,8 +459,10 @@
         await holds(members("Left"), DEFAULTS, "the left trigger's reset");
         writes.push("LeftTriggerMode=Off (reset)");
         await B.waitFor(function () { return !shown(L.panel) && !shown(L.beside) && B.comboShows(L.picker) === "Off"; }, 3000, "the settings to hide at Off");
-        rec(7903, "Range's reset sets 0 and 255, Strength's 200 and Frequency's 10");
-        rec(7866, "the trigger's reset sets Off and every default, and its settings hide");
+        rec(7891, "Range's reset (7903) sets 0 and 255");
+        rec(7906, "Strength's reset (7913) sets 200");
+        rec(7916, "Frequency's reset (7922) sets 10");
+        rec(7739, "the trigger's reset (7866) sets Off and every default, and its settings hide");
 
         // -- The right trigger by the keys --
         B.step("the right trigger");
@@ -480,9 +483,9 @@
         await realClick(R.gameCube, "the right GameCube");
         await holds(["RightStartPosition", "RightEndPosition", "RightStrength", "LeftStartPosition"], [144, 160, 255, 0], "the right GameCube");
         writes.push("right GameCube: 144, 160, 255");
-        rec(7933, "the right picker takes Vibration by Down and Enter, its settings show alone, and its graph draws the wave");
-        rec(8113, "the right Frequency writes its own trigger's byte");
-        rec(8064, "the right GameCube fills the right trigger alone");
+        rec(7931, "the right picker (7933) takes Vibration by Down and Enter, its settings show alone, and its graph draws the wave");
+        rec(8108, "the right Frequency's box (8113) writes its own trigger's byte");
+        rec(7931, "the right GameCube (8064) fills the right trigger alone");
 
         // -- Reset All --
         B.step("Reset All");
