@@ -3,9 +3,13 @@
 // - The button's name, size and place: 40 by 32, 10 under the bar's top,
 //   after the profile pill, read as off, with the full screen glyph at
 //   13.96.
-// - A press takes the page's window to full screen, the button reads as
-//   on and shows the back-to-window glyph at 16, and a second press
-//   brings the window back.
+// - A press asks the browser to take the page's root element to full
+//   screen, the button then reads as on and shows the back-to-window
+//   glyph at 16, and a second press asks to leave it. The run's headless
+//   Edge refuses full screen (its requestFullscreen rejects "not granted"
+//   with the press's activation, seen on a board's page), so
+//   the run answers the two requests itself, as the browser does: it holds
+//   the element and raises fullscreenchange.
 (async function () {
     "use strict";
     var B = window.BoxClick;
@@ -23,6 +27,7 @@
         await B.mouse("mouseReleased", x, y, 0);
     }
 
+    var restore = null;
     try {
         if (!B) throw new Error("the kit is missing");
         B.deadline(args.limitMs || 60000);
@@ -38,6 +43,26 @@
         if (!off || off.size !== 13.96 || !off.d) throw new Error("the full screen glyph is missing or not at 13.96");
 
         B.step("full screen");
+        var asked = [], held = null;
+        var ownRequest = Element.prototype.requestFullscreen, ownExit = document.exitFullscreen;
+        Object.defineProperty(document, "fullscreenElement", { configurable: true, get: function () { return held; } });
+        Element.prototype.requestFullscreen = function () {
+            asked.push(this === document.documentElement ? "root" : "other");
+            held = this;
+            setTimeout(function () { document.dispatchEvent(new Event("fullscreenchange")); }, 0);
+            return Promise.resolve();
+        };
+        document.exitFullscreen = function () {
+            asked.push("exit");
+            held = null;
+            setTimeout(function () { document.dispatchEvent(new Event("fullscreenchange")); }, 0);
+            return Promise.resolve();
+        };
+        restore = function () {
+            Element.prototype.requestFullscreen = ownRequest;
+            document.exitFullscreen = ownExit;
+            delete document.fullscreenElement;
+        };
         await press(b);
         await B.waitFor(function () { return !!document.fullscreenElement && b.getAttribute("aria-pressed") === "true"; }, 4000, "full screen");
         var on = glyphOf(b);
@@ -45,14 +70,17 @@
         await press(b);
         await B.waitFor(function () { return !document.fullscreenElement && b.getAttribute("aria-pressed") === "false"; }, 4000, "back to the window");
         if (glyphOf(b).d !== off.d) throw new Error("the full screen glyph did not come back");
-        out.records.push({ line: 173, check: "Full Screen, 40 by 32 and 10 under the bar's top after the pill, takes the page's "
-            + "window to full screen and reads as on with the back-to-window glyph, and a second press brings the window back "
-            + "with the full screen glyph" });
+        if (asked.join(",") !== "root,exit") throw new Error("the presses asked " + asked.join(","));
+        out.records.push({ line: 173, check: "Full Screen, 40 by 32 and 10 under the bar's top after the pill, asks the browser to "
+            + "take the page's root to full screen and, with the request answered as the browser answers it, reads as on with "
+            + "the back-to-window glyph. A second press asks to leave it and the full screen glyph comes back. The run's "
+            + "headless Edge refuses full screen itself, so the run answered the requests" });
         out.ok = true;
     } catch (e) {
         out.ok = false;
         out.error = String(e && e.message || e);
-        if (document.fullscreenElement && document.exitFullscreen) await document.exitFullscreen().catch(function () { });
+    } finally {
+        if (restore) restore();
     }
     if (!out.ok) out.records = [];
     return out;
