@@ -22,7 +22,8 @@ public sealed partial class PageRoot
         // The entry Preview pins, which shows the gauge in place of its
         // Preview (IsPreviewing, PadPage.xaml 804-807), and what the gauge
         // shows: the value the arc is drawn from (Arc is ArcOf(Value),
-        // MouseFamilyPreview.cs 98, 284-303) and the words under it (89-94).
+        // MouseFamilyPreview.cs 96-99 and 287-306) and the words under it
+        // (87-94).
         gw.Only[typeof(MouseFamilyPreview)] = new[] { "Pinned", "Value", "Caption" };
         // A Preview in the Source picker's open list: MousePreview_Click
         // (PadPage.xaml.cs 5674-5690) pins the entry's family with the line
