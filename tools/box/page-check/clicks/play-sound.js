@@ -166,7 +166,9 @@
     }
 
     // -- Pick a Sound --
-    function win() { var w = document.getElementById("ps-dlg"); return w && shown(w) ? w : null; }
+    // The window's frame (pages/profiles.js, dialogWindow), which carries
+    // the window's class.
+    function win() { var w = document.querySelector(".pr-dialog.ps-dialog"); return w && shown(w) ? w : null; }
     function rowsText(w) {
         return all(w, ".ps-row").map(function (r) {
             return [one(r, ".ps-name", "a row's name").textContent, one(r, ".ps-package", "a row's package").textContent,
@@ -179,7 +181,13 @@
         return -1;
     }
     async function opened(what) {
-        var w = await B.waitFor(function () { return P().PickSoundDialog && win(); }, 8000, what);
+        try {
+            await B.waitFor(function () { return P().PickSoundDialog && win(); }, 8000, what);
+        } catch (e) {
+            throw new Error(String(e && e.message || e) + ": the pad holds a window " + !!P().PickSoundDialog
+                + ", the page draws one " + !!document.querySelector(".pr-dialog.ps-dialog"));
+        }
+        var w = win();
         await B.sleep(150);
         return w;
     }
