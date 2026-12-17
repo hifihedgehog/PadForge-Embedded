@@ -405,8 +405,10 @@
 .ui-field input::placeholder { color: var(--TextControlPlaceholderForeground); }
 .ui-field input:focus-visible { outline: none; }
 .ui-field.disabled { border-color: var(--TextControlBorderBrushDisabled); background: var(--TextControlBackgroundDisabled); color: var(--TextFillColorDisabledBrush); }
-/* NumberBox's inline spin buttons, 24 square with 14 chevrons. */
-.ui-spin {
+/* NumberBox's inline spin buttons, 24 square with 14 chevrons, and its
+   clear button, the same size with a 14 Dismiss (NumberBox.xaml 110-126). */
+.ui-spin,
+.ui-clear {
     flex: none;
     display: flex;
     align-items: center;
@@ -421,7 +423,9 @@
     color: var(--TextControlButtonForeground);
     cursor: pointer;
 }
-.ui-spin:hover { background: var(--SubtleFillColorSecondary); }
+.ui-spin:hover,
+.ui-clear:hover { background: var(--SubtleFillColorSecondary); }
+.ui-clear[hidden] { display: none; }
 
 /* ComboBox (ComboBox.xaml 19-25, 90-146 and 263-314, App.xaml 305-318): 34
    tall with 8 by 6 around the words, which sit in the middle, and an 11

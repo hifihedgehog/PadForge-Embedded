@@ -7,9 +7,10 @@
 //
 // Ported so far: the Lighting group, its game mod line and lighting route
 // line, the Lighting card's head, the mode card's settings but for Screen
-// Color's rows, and the Indicator LEDs, Lighting Control and Guide Button
-// LED lines in the card's tray. The rest of the tray and the picture of
-// the lit lightbar follow. The Audio group is pages/pad-audio.js.
+// Color's rows, the Indicator LEDs, Lighting Control and Guide Button LED
+// lines in the card's tray, and the LED Strips card. The rest of the tray
+// and the picture of the lit lightbar follow. The Audio group is
+// pages/pad-audio.js.
 //
 // The section reads PadForge's own objects as the box sends them: the
 // slot's entry in Pads, a PadViewModel, and the entry's DeviceConfig, the
@@ -34,7 +35,7 @@
         bareGroup = K.bareGroup, settingRow = K.settingRow, tileGrid = K.tileGrid, foldTray = K.foldTray,
         foldCard = K.foldCard, colorPicker = K.colorPicker, toByte = K.toByte, textEdit = K.textEdit,
         switchCheck = K.switchCheck, settingReset = K.settingReset, commandButton = K.commandButton,
-        fixedF = K.fixedF, list = K.list, format = K.format, sent = K.sent;
+        fixedF = K.fixedF, list = K.list, format = K.format, sent = K.sent, keyboardRing = K.keyboardRing;
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key).
@@ -190,7 +191,13 @@
             "Applies while the mode is Fixed Brightness.", // 4871
         Pad_ResetGuideLed: "Reset Guide Button LED", // 4872
         Pad_ResetGuideLedMode: "Reset Guide LED Mode", // 4873
-        Pad_ResetGuideLedBrightness: "Reset Guide LED Brightness" // 4874
+        Pad_ResetGuideLedBrightness: "Reset Guide LED Brightness", // 4874
+        Pad_Lighting_LedStrips: "LED Strips", // 2187
+        Pad_Lighting_LedStrips_Description: "How many LEDs each addressable header drives. With a count, each LED " +
+            "takes its own color. At 0, the header lights without one.", // 2188
+        Pad_Lighting_LedStrips_Tooltip: "The number of LEDs on what is plugged into this header. Leave it at 0 " +
+            "if you do not know.", // 2190
+        Pad_Lighting_LedStrips_ResetAll: "Reset the LED count of every header" // 2191
     };
 
     // The Lighting group (PadPage.xaml 10688-12670)
@@ -1212,6 +1219,108 @@
         return card;
     }
 
+    // The LED Strips card (12321-12358), under the Lighting card, shown
+    // while the box's SyncLedStripsCard shows its card (PadPage.xaml.cs
+    // 5470-5484), as the device facts carry it (ledStripsCard): for a lit
+    // device whose map lists strips only their user can size
+    // (PeripheralLightMaps.WithStrips). The head (12331-12342): the strip
+    // card's glyph (PartIconGlyph, E7E8 at 24, drawn by the shared
+    // KindIcon's stand-in), the title with the card's paragraph as its
+    // tooltip, the device chip, and Reset All, 12 after the chip at the
+    // least, docked at the end (QuietResetButton, App.xaml 741), which
+    // clears every strip's count (DeviceSlotConfig.cs 1997-1999). Then a
+    // row per strip of the pad's LedStrips (LedStripsCardViewModel.cs
+    // 23-40) as the box sends its Rows, drawn again when they change. The
+    // box keeps a strip's row while its strips stay the same (32-34), so a
+    // box being typed in keeps its focus.
+    function ledStripsCard(src, pad, cfg) {
+        var card = cardBorder();
+        card.classList.add("led-strips-card");
+        var head = el("div", "card-head", null, card);
+        var mark = el("span", "part-icon-glyph", null, head);
+        if (UI && UI.kindIcon) mark.appendChild(UI.kindIcon(String.fromCharCode(0xE7E8), null, 24));
+        el("span", "hero-card-title", SW.Pad_Lighting_LedStrips, head).title = SW.Pad_Lighting_LedStrips_Description;
+        var chip = chipSteel(SW.Pad_Scope_Device);
+        chip.classList.add("card-head-chip");
+        head.appendChild(chip);
+        el("span", "led-strips-room", null, head);
+        head.appendChild(resetAllButton(src, cfg, "ResetLedStripCountsCommand", SW.Pad_Lighting_LedStrips_ResetAll));
+        var rows = el("div", "led-strips-rows", null, card);
+        var strips = pad.LedStrips && typeof pad.LedStrips === "object" ? pad.LedStrips : null;
+        var rowSrc = null;
+        function draw() {
+            if (rowSrc) rowSrc.close();
+            rowSrc = new Source();
+            rows.textContent = "";
+            list(strips && strips.Rows).forEach(function (row) {
+                if (row && typeof row === "object") rows.appendChild(stripRow(rowSrc, row));
+            });
+            if (UI && UI.upgrade) UI.upgrade(rows);
+        }
+        if (strips) src.watch(strips, "Rows", function () { src.frame(draw); });
+        src.offs.push(function () { if (rowSrc) rowSrc.close(); });
+        draw();
+        return card;
+    }
+
+    // An answer from the box to one of the row's own writes, which moves
+    // nothing: the writes it answered are dropped. Any other value drops
+    // them all, and the box shows it.
+    function ours(sent, now) {
+        var at = sent.indexOf(now);
+        if (at < 0) {
+            sent.length = 0;
+            return false;
+        }
+        sent.splice(0, at + 1);
+        return true;
+    }
+
+    // A strip's row (12346-12353): a SettingRow that grows, 44 tall at the
+    // least, with a value column of 80. Its label is the box's words for
+    // the strip (LedStripRow.Label, Pad_Lighting_LedStrips_Header_Format)
+    // in the 170 column (DzLabel). Then WPF-UI's NumberBox in its own
+    // style, with its clear button and inline spin buttons, which gives
+    // way in the row up to 200 and stands at its left as wide as it is,
+    // 120 at the least (SettingRow.Fills, MinWidth, MaxWidth and
+    // HorizontalAlignment Left), from 0 to the strip's Maximum by 1. Its
+    // Value is bound both ways to the row's Leds and written whenever the
+    // box takes a value (UpdateSourceTrigger PropertyChanged). No value,
+    // which the clear button leaves, writes null, which Leds takes as none
+    // (LedStripsCardViewModel.cs 79-91). Leds rounds to the nearest whole
+    // count within 0 and the Maximum, and the box's value shows again a
+    // moment later (settle). Last, the row's reset (ResetCountCommand),
+    // named for the strip.
+    function stripRow(src, row) {
+        var label = typeof row.Label === "string" ? row.Label : "";
+        var box = h("span", "led-strip-box");
+        box.setAttribute("data-ui", "NumberBox");
+        box.setAttribute("data-min", "0");
+        box.setAttribute("data-max", String(typeof row.Maximum === "number" ? row.Maximum : 0));
+        box.setAttribute("data-step", "1");
+        box.setAttribute("data-clear", "");
+        box.title = SW.Pad_Lighting_LedStrips_Tooltip;
+        var input = keyboardRing(src, el("input", null, null, box), box);
+        input.type = "text";
+        input.spellcheck = false;
+        input.autocomplete = "off";
+        input.setAttribute("aria-label", label);
+        input.value = typeof row.Leds === "number" ? String(row.Leds) : "";
+        var sent = [];
+        function shown(now) {
+            if (box.boxNumber) box.boxNumber.set(typeof now === "number" ? now : null);
+        }
+        input.addEventListener("change", function () {
+            var value = box.boxNumber ? box.boxNumber.value : null;
+            sent.push(value);
+            src.set(row, "Leds", value);
+            src.settle(row, "Leds", shown);
+        });
+        src.watch(row, "Leds", function (now) { if (!ours(sent, now)) shown(now); });
+        return settingRow({ grow: true, valueWidth: 80, minHeight: 44 }).add(
+            rowLabel("dz-label", label), fillsSlot(box, 200), settingReset(src, row, "ResetCountCommand", label));
+    }
+
     // PeripheralLightingPanel (10696-10704), for a lit mouse, keyboard or
     // vendor row (PadPage.xaml.cs 1302-1303): the route line, in ember,
     // wrapping, 12 over what follows, shown while it has words (1328-1329).
@@ -1257,6 +1366,7 @@
             group.boxRoute = route;
         }
         stack.appendChild(lightingCard(src, cfg, pad, fact));
+        if (fact("ledStripsCard")) stack.appendChild(ledStripsCard(src, pad, cfg));
         return group;
     }
 

@@ -501,7 +501,8 @@
     // kept as read, and its text is the value rounded to data-decimals
     // places, the MaxDecimalPlaces, 6 unless set (54-59), and written as
     // "G" writes it (UpdateTextToValue, 448-458). The input says "change"
-    // when the value changes.
+    // when the value changes. With data-clear the box has the clear
+    // button of WPF-UI's own NumberBox style (below).
     kinds.NumberBox = function (el) {
         var input = el.querySelector("input");
         if (!input) return;
@@ -536,6 +537,20 @@
             if (input.value === text) return;
             input.value = text;
             input.setSelectionRange(0, 0);
+            syncClear();
+        }
+        // ClearButtonEnabled, which WPF-UI's own NumberBox style turns on
+        // (NumberBox.xaml 48): with data-clear a clear button stands before
+        // the spin buttons, 24 square with a 14 Dismiss, 4 from the edge
+        // (110-126). It shows while the input has the keyboard and holds
+        // text, as RevealClearButton and HideClearButton set
+        // ShowClearButton on each change of the text and of the focus
+        // (TextBox.cs 177-244, NumberBox.xaml 224-227). It takes no focus
+        // (122). Its click empties the text (OnClearButtonClick, 249-255),
+        // which is read as no value on Enter or when the focus leaves.
+        var clear = null;
+        function syncClear() {
+            if (clear) clear.hidden = !(document.activeElement === input && input.value.length > 0);
         }
         // Equals on two double? values (481), where NaN equals NaN.
         function same(a, b) { return a === b || (a !== a && b !== b); }
@@ -589,6 +604,22 @@
         // A press leaves the focus in the box, as WPF-UI's RepeatButton is
         // not Focusable (Button.xaml 20-33 and 488), so ButtonBase's Focus
         // call does nothing (ButtonBase.cs 420-422).
+        if (el.hasAttribute("data-clear") && !el.querySelector(".ui-clear")) {
+            clear = h("button", "ui-clear");
+            clear.type = "button";
+            clear.tabIndex = -1;
+            clear.setAttribute("aria-hidden", "true");
+            clear.appendChild(symbol("Dismiss24", 14));
+            clear.addEventListener("mousedown", function (e) { e.preventDefault(); });
+            clear.addEventListener("click", function () {
+                if (input.value.length > 0) input.value = "";
+                syncClear();
+            });
+            el.appendChild(clear);
+            syncClear();
+            input.addEventListener("input", syncClear);
+            input.addEventListener("focus", syncClear);
+        }
         if (!el.querySelector(".ui-spin")) {
             [["ChevronUp24", small], ["ChevronDown24", -small]].forEach(function (b) {
                 var btn = h("button", "ui-spin");
@@ -649,6 +680,7 @@
             e.stopPropagation();
         });
         input.addEventListener("blur", validate);
+        input.addEventListener("blur", syncClear);
         // OnClipboardPaste (414-422, hooked at 245): the text is read, as
         // ValidateInput reads it, before the pasted text goes in. Where
         // that rewrote the text, the paste lands at the start.
@@ -2619,8 +2651,10 @@
     // the same waves at its sides. PadForge draws its rumble and lights
     // section lines (PadPage.xaml 2898 and 2914) apart from these glyphs
     // (6785 and 10715). E7AD, an arrow turning clockwise around a dot (8792
-    // and 9552), takes the clockwise arrow without the dot, and E767, the
-    // Audio group's speaker (12682), the speaker with two waves. ink is the box
+    // and 9552), takes the clockwise arrow without the dot, E767, the
+    // Audio group's speaker (12682), the speaker with two waves, and E7E8,
+    // the LED Strips card's power button (12332), the power symbol, as the
+    // Motion section's Engage line draws it (pages/pad-motion.js). ink is the box
     // the glyph inks, in 32nds of the em from its top left, read from
     // segmdl2.ttf. That font's line is one em and every glyph one em wide,
     // so a GlyphText of it, and the icon, is a square of the font size.
@@ -2642,6 +2676,7 @@
         E767: { symbol: "Speaker224", ink: [0, 1.86, 31.98, 30.14] }, // the Audio group's glyph
         E877: { symbol: "PhoneVibrate24", ink: [0, 0, 32, 32] },   // the Force Feedback group's glyph
         E7AD: { symbol: "ArrowRotateClockwise24", ink: [0, 0, 32, 32] }, // the Gyro card's glyph
+        E7E8: { symbol: "Power24", ink: [2, 0, 30, 32] },          // the LED Strips card's glyph
         EC4A: { symbol: "Gauge24", ink: [0, 0, 30, 30] },          // SpeedHigh
         E8F2: { symbol: "ChatMultiple24", ink: [0, 0, 32, 30] },   // ChatBubbles
         E943: { symbol: "Braces24", ink: [2, 0, 30, 30] }          // Code

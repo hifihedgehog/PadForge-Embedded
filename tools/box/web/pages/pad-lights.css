@@ -34,6 +34,52 @@
     overflow-wrap: break-word;
 }
 
+/* The room before the LED Strips card's Reset All (12339-12341), which
+   stands 12 after the chip at the least, docked at the head's end. */
+.lights-section .led-strips-room { flex: 1 0 12px; }
+
+/* A strip's NumberBox (12348-12351): WPF-UI's own NumberBox (NumberBox.xaml
+   26-196 and 255-292) in the look of WPF-UI's TextBox that
+   pages/pad-kit.css gives .text-box: the field fill inside the elevation
+   line with corners 6, lifted under the pointer, and with the focus the
+   focused fill and the accent line 2 tall along its foot. Its text is 14
+   inside TextControlThemePadding (10, 8, 10, 7, wpfui Variables.xaml 32)
+   and the text view's 2 at each side. The clear and spin buttons stand
+   inline, 24 square, 5 from its top (NumberBoxButtonMargin, 21). It is
+   as wide as it is, from 120 to 200 (12348). */
+.lights-section .led-strip-box {
+    display: inline-flex;
+    align-items: flex-start;
+    box-sizing: border-box;
+    min-width: 120px;
+    max-width: 200px;
+    border: var(--Hairline) solid var(--TextControlElevationBorderBrush);
+    border-radius: var(--ControlCornerRadius);
+    background: var(--TextControlBackground);
+}
+.lights-section .led-strip-box:hover:not(:focus-within) { background: var(--TextControlBackgroundPointerOver); }
+.lights-section .led-strip-box:focus-within {
+    border-bottom-color: var(--TextControlFocusedBorderBrush, var(--EmberBrush));
+    background: var(--TextControlBackgroundFocused);
+    box-shadow: inset 0 calc(var(--Hairline) - 2px) 0 var(--TextControlFocusedBorderBrush, var(--EmberBrush));
+}
+.lights-section .led-strip-box.kb:focus-within { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 0.5px; }
+.lights-section .led-strip-box > input {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    padding: 8px 12px 7px;
+    border: 0;
+    background: transparent;
+    color: var(--TextControlForeground, #FFFFFF);
+    caret-color: var(--TextControlForeground, #FFFFFF);
+    font-size: 14px;
+    line-height: normal;
+    outline: none;
+    field-sizing: content;
+}
+.lights-section .led-strip-box > :is(.ui-spin, .ui-clear) { margin-top: 5px; }
+
 /* PeripheralLightingRoute (10702-10703): ember, wrapping, 12 over what
    follows. */
 .lights-section .peripheral-route {
