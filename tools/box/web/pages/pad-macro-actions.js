@@ -405,31 +405,43 @@
     // (KeyboardScreenFormats.IsDark), dark on the LCD's pale field and the
     // rest pale, a color screen's pixels as they are. A Screen Overlay's
     // picture keeps its own shape (OverlayFrames). Drawn 160 by 108 at the
-    // most, its shape kept, nearest neighbor (15055-15056).
+    // most, its shape kept, nearest neighbor (15055-15056). The editor
+    // lists only the entries that hold a picture, and the remove counts
+    // those (MacroItem.cs 5366-5377): an entry that is not base64
+    // (FramePicture, KeyboardScreenService.cs 1284-1294) or that the
+    // browser cannot decode is no picture. Resolves with the canvas, or
+    // null. PadForge decodes a picture of another size to fit the kind's
+    // (BoundedBitmap.FromBytes), which the page does not: the pictures
+    // PadForge writes are at the kind's size (EncodeFrame).
     function screenPicture(part, a) {
-        var c = h("canvas", "macro-actions-picture macro-actions-screen");
-        var size = screenSize(a.ScreenKind), overlay = size[0] === 800;
-        var img = new global.Image();
-        img.onload = function () {
-            var w = overlay ? img.naturalWidth : size[0], ht = overlay ? img.naturalHeight : size[1];
-            c.width = w;
-            c.height = ht;
-            var g = c.getContext("2d");
-            g.drawImage(img, 0, 0);
-            if ((a.ScreenKind === 0 || a.ScreenKind === "Monochrome") && w > 0 && ht > 0) {
-                var data = g.getImageData(0, 0, w, ht);
-                for (var i = 0; i < data.data.length; i += 4) {
-                    var dark = ((data.data[i] * 299 + data.data[i + 1] * 587 + data.data[i + 2] * 114) / 1000 | 0) < 128;
-                    data.data[i] = dark ? 0x1F : 0xBF;
-                    data.data[i + 1] = dark ? 0x2A : 0xD0;
-                    data.data[i + 2] = dark ? 0x1C : 0xB4;
-                    data.data[i + 3] = 255;
+        var text = String(part).trim();
+        try { global.atob(text); } catch (e) { return Promise.resolve(null); }
+        return new Promise(function (resolve) {
+            var img = new global.Image();
+            img.onerror = function () { resolve(null); };
+            img.onload = function () {
+                var c = h("canvas", "macro-actions-picture macro-actions-screen");
+                var size = screenSize(a.ScreenKind), overlay = size[0] === 800;
+                var w = overlay ? img.naturalWidth : size[0], ht = overlay ? img.naturalHeight : size[1];
+                c.width = w;
+                c.height = ht;
+                var g = c.getContext("2d");
+                g.drawImage(img, 0, 0);
+                if ((a.ScreenKind === 0 || a.ScreenKind === "Monochrome") && w > 0 && ht > 0) {
+                    var data = g.getImageData(0, 0, w, ht);
+                    for (var i = 0; i < data.data.length; i += 4) {
+                        var dark = ((data.data[i] * 299 + data.data[i + 1] * 587 + data.data[i + 2] * 114) / 1000 | 0) < 128;
+                        data.data[i] = dark ? 0x1F : 0xBF;
+                        data.data[i + 1] = dark ? 0x2A : 0xD0;
+                        data.data[i + 2] = dark ? 0x1C : 0xB4;
+                        data.data[i + 3] = 255;
+                    }
+                    g.putImageData(data, 0, 0);
                 }
-                g.putImageData(data, 0, 0);
-            }
-        };
-        img.src = "data:image/png;base64," + String(part).trim();
-        return c;
+                resolve(c);
+            };
+            img.src = "data:image/png;base64," + text;
+        });
     }
 
     // A picture step: Pictures, with Add Picture..., a plain Button padded
@@ -480,25 +492,31 @@
         });
         head.appendChild(settingReset(src, a, o.frames, SW.Macro_Dreamcast_Pictures, o.pf.reset));
         var pictures = part.appendChild(h("div", "macro-actions-pictures"));
+        // Each entry's view, or a promise of it, then the pictures in order,
+        // each with its place among the pictures as its index. A draw that a
+        // later change overtakes draws nothing.
+        var drawn = 0;
         function draw() {
-            pictures.textContent = "";
-            String(a[o.frames] || "").split(",").forEach(function (piece) {
-                if (!piece.trim()) return;
-                var at = pictures.children.length;
-                var view = o.draw(piece, a);
-                if (!view) return;
-                var b = h("button", "ui-button macro-actions-picture-button");
-                b.type = "button";
-                b.title = SW.Macro_Dreamcast_RemoveTooltip;
-                b.setAttribute("aria-label", SW.Macro_Dreamcast_RemoveTooltip);
-                tag(b, o.pf.picture);
-                b.appendChild(view);
-                b.addEventListener("click", function () {
-                    if (src.has(pad, o.remove)) src.invoke(pad, o.remove, { $ref: a.$id, index: at });
+            var mine = ++drawn;
+            var views = String(a[o.frames] || "").split(",").filter(function (piece) { return piece.trim(); })
+                .map(function (piece) { return o.draw(piece, a); });
+            Promise.all(views).then(function (done) {
+                if (mine !== drawn || src.closed) return;
+                pictures.textContent = "";
+                done.filter(function (view) { return !!view; }).forEach(function (view, at) {
+                    var b = h("button", "ui-button macro-actions-picture-button");
+                    b.type = "button";
+                    b.title = SW.Macro_Dreamcast_RemoveTooltip;
+                    b.setAttribute("aria-label", SW.Macro_Dreamcast_RemoveTooltip);
+                    tag(b, o.pf.picture);
+                    b.appendChild(view);
+                    b.addEventListener("click", function () {
+                        if (src.has(pad, o.remove)) src.invoke(pad, o.remove, { $ref: a.$id, index: at });
+                    });
+                    pictures.appendChild(b);
                 });
-                pictures.appendChild(b);
+                pictures.hidden = pictures.children.length === 0;
             });
-            pictures.hidden = pictures.children.length === 0;
         }
         draw();
         src.watch(a, o.frames, draw);
