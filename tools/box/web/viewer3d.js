@@ -3122,6 +3122,11 @@
             cornerTools.style.right = "8px";
             cornerTools.style.display = "flex";
             cornerTools.style.alignItems = "center";
+            // Over the legend, which takes the corner's room in a short
+            // picture (LegendColumn.cs 20-24): the buttons come after the
+            // legend's canvas in the view (ControllerModelView.xaml 55-86).
+            // The legend's layer is at 1 and comes first in the host.
+            cornerTools.style.zIndex = "1";
             colorway = document.createElement("div");
             colorway.className = "model-colorway";
             colorway.style.display = "flex";
