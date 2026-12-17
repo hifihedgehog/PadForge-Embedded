@@ -16,6 +16,15 @@
 // - Escape closes the list, which sends SourcePicker_DropDownClosed, and
 //   the box lets the preview go.
 // The run deletes the controller at the end, whatever happened before.
+//
+// It cannot pass yet. PadForge copies each input into the slot's list with
+// its descriptor, name, device and label alone (InputService.cs 9166-9177),
+// so no entry the Source picker lists carries a Description or a
+// PreviewFamily, and the box's MouseFamilyPreview pins none (Pin,
+// MouseFamilyPreview.cs 129-131). On a Raspberry Pi the mouse
+// fixture's slot listed 128 inputs, its nine mouse families among them,
+// and none carried either. The run stops at its first check until the
+// copy keeps them.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
