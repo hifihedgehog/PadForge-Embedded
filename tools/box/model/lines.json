@@ -5832,5 +5832,179 @@
       "115": "}"
     },
     "suffix": "    }\n}"
+  },
+  {
+    "name": "PickSoundDialog.Values.cs",
+    "source": "PadForge.App/Views/PickSoundDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 13
+      },
+      {
+        "text": "    public partial class PickSoundDialog : Window"
+      },
+      {
+        "first": 15,
+        "last": 15
+      },
+      {
+        "text": "        // The controls these lines read and set, by their names in\n        // PickSoundDialog.xaml: Browse Files (32), Use Sound (37) and the\n        // list (44). The page reads them through PickSound.cs.\n        internal readonly System.Windows.Controls.Button BrowseButton = new() { Visibility = Visibility.Collapsed };\n        internal readonly System.Windows.Controls.Button OkButton = new();\n        internal readonly System.Windows.Controls.ListBox SoundList = new();\n"
+      },
+      {
+        "first": 16,
+        "last": 55
+      },
+      {
+        "text": "            // 56: the window's XAML, whose named parts are the fields above."
+      },
+      {
+        "first": 57,
+        "last": 117
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "2": "using System.Collections.Generic;",
+      "3": "using System.Linq;",
+      "4": "using System.Windows;",
+      "5": "using System.Windows.Input;",
+      "6": "using PadForge.Resources.Strings;",
+      "8": "namespace PadForge.Views",
+      "9": "{",
+      "14": "public partial class PickSoundDialog : DialogWindow",
+      "15": "{",
+      "20": "public sealed class Item",
+      "27": "public string PlayName => string.Format(Strings.Instance.PickSound_Play_Format, Name);",
+      "44": "public string SelectedSound => (SoundList.SelectedItem as Item)?.Value;",
+      "47": "public bool BrowseRequested { get; private set; }",
+      "53": "public PickSoundDialog(IReadOnlyList<Item> items, bool allowBrowse, int previewSlot, int previewVolume,",
+      "55": "{",
+      "56": "InitializeComponent();",
+      "57": "_previewSlot = previewSlot;",
+      "59": "SoundList.ItemsSource = items;",
+      "60": "BrowseButton.Visibility = allowBrowse ? Visibility.Visible : Visibility.Collapsed;",
+      "61": "SoundList.SelectedIndex = items != null && items.Count > 0 ? 0 : -1;",
+      "74": "public PickSoundDialog(string package, IReadOnlyList<string> entries, int previewSlot, int previewVolume)",
+      "84": "private void Play_Click(object sender, RoutedEventArgs e)",
+      "86": "if ((sender as FrameworkElement)?.Tag is not Item item || string.IsNullOrEmpty(item.Value)) return;",
+      "87": "PadForge.Common.Input.SoundMacroService.Play(_previewSlot, null, item.Value, _previewVolume, loop: false);",
+      "90": "private void OkButton_Click(object sender, RoutedEventArgs e)",
+      "96": "private void SoundList_MouseDoubleClick(object sender, MouseButtonEventArgs e)",
+      "99": "if (e.OriginalSource is DependencyObject hit && IsInsideAButton(hit)) return;",
+      "111": "private void BrowseButton_Click(object sender, RoutedEventArgs e)",
+      "113": "BrowseRequested = true;",
+      "114": "DialogResult = true;",
+      "116": "}",
+      "117": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "PadPage.SoundFiles.cs",
+    "source": "PadForge.App/Views/PadPage.xaml.cs",
+    "prefix": "using System;\nusing System.Windows;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
+    "parts": [
+      {
+        "first": 2943,
+        "last": 2969
+      },
+      {
+        "text": "                    // 2970: ShowDialog. The page shows the window, and the\n                    // lines after it run once it closes with true (PickSound.cs).\n                    ShowPickSound(picker, () =>\n                    {"
+      },
+      {
+        "first": 2971,
+        "last": 2976
+      },
+      {
+        "text": "                    // 2977: Browse Files goes on to the file dialog (2981).\n                    BrowseSoundFileFromDisk(action);\n                    });\n                    return;"
+      },
+      {
+        "first": 2978,
+        "last": 3011
+      },
+      {
+        "text": "                // 3012-3014: one sound is the pick, and more go to the Pick a\n                // Sound window, whose pick comes once it closes.\n                Action<string> use = picked =>\n                {"
+      },
+      {
+        "first": 3015,
+        "last": 3016
+      },
+      {
+        "text": "                };\n                if (sounds.Count == 1) use(PadForge.Common.SoundPackageManager.MakeRef(pkg, sounds[0]));\n                else PromptPickFromList(pkg, sounds, action, use);"
+      },
+      {
+        "first": 3017,
+        "last": 3022
+      },
+      {
+        "text": "        /// <summary>The sounds inside one package, in the Pick a Sound\n        /// window (3023-3032). The chosen sound's reference into the\n        /// package goes to then once the window closes with it.</summary>\n        private void PromptPickFromList(string package, System.Collections.Generic.IReadOnlyList<string> items,\n            PadForge.ViewModels.MacroAction action, Action<string> then)"
+      },
+      {
+        "first": 3028,
+        "last": 3030
+      },
+      {
+        "text": "            ShowPickSound(dlg, () => then(dlg.SelectedSound));"
+      },
+      {
+        "first": 3032,
+        "last": 3032
+      },
+      {
+        "first": 3218,
+        "last": 3226
+      }
+    ],
+    "check": {
+      "2947": "private void BrowseSoundFile_Click(object sender, RoutedEventArgs e)",
+      "2949": "if ((sender as FrameworkElement)?.DataContext is not PadForge.ViewModels.MacroAction action)",
+      "2952": "var packages = PadForge.Common.SoundPackageManager.Packages;",
+      "2953": "if (packages.Count > 0)",
+      "2964": "if (items.Count > 0)",
+      "2966": "var picker = new PickSoundDialog(items, allowBrowse: true,",
+      "2969": "{ Owner = Window.GetWindow(this) };",
+      "2970": "if (picker.ShowDialog() != true) return;",
+      "2971": "if (!picker.BrowseRequested)",
+      "2972": "{",
+      "2973": "if (!string.IsNullOrEmpty(picker.SelectedSound))",
+      "2974": "action.SoundFilePath = picker.SelectedSound;",
+      "2975": "return;",
+      "2976": "}",
+      "2978": "}",
+      "2979": "}",
+      "2981": "BrowseSoundFileFromDisk(action);",
+      "2982": "}",
+      "2988": "private void BrowseSoundFileFromDisk(PadForge.ViewModels.MacroAction action)",
+      "2990": "var dlg = new Microsoft.Win32.OpenFileDialog",
+      "3003": "if (dlg.ShowDialog() != true) return;",
+      "3008": "string pkg = PadForge.Common.SoundPackageManager.Register(dlg.FileName);",
+      "3010": "var sounds = PadForge.Common.SoundPackageManager.ListSounds(pkg);",
+      "3011": "if (sounds.Count == 0) return;",
+      "3012": "string picked = sounds.Count == 1",
+      "3013": "? PadForge.Common.SoundPackageManager.MakeRef(pkg, sounds[0])",
+      "3014": ": PromptPickFromList(pkg, sounds, action);",
+      "3015": "if (picked != null)",
+      "3016": "action.SoundFilePath = picked;",
+      "3017": "return;",
+      "3018": "}",
+      "3020": "action.SoundFilePath = dlg.FileName;",
+      "3021": "}",
+      "3022": "",
+      "3026": "private string PromptPickFromList(string package, System.Collections.Generic.IReadOnlyList<string> items,",
+      "3027": "PadForge.ViewModels.MacroAction action)",
+      "3028": "{",
+      "3029": "var dlg = new PickSoundDialog(package, items, _currentPadVm?.PadIndex ?? 0, action.SoundVolume)",
+      "3030": "{ Owner = Window.GetWindow(this) };",
+      "3031": "return dlg.ShowDialog() == true ? dlg.SelectedSound : null;",
+      "3032": "}",
+      "3218": "/// <summary>Preview the action's sound through the pad's configured",
+      "3220": "private void PreviewSoundFile_Click(object sender, RoutedEventArgs e)",
+      "3222": "if ((sender as FrameworkElement)?.DataContext is not PadForge.ViewModels.MacroAction action)",
+      "3225": "PadForge.Common.Input.SoundMacroService.Play(slot, null, action.SoundFilePath, action.SoundVolume, loop: false);",
+      "3226": "}"
+    },
+    "suffix": "    }\n}"
   }
 ]
