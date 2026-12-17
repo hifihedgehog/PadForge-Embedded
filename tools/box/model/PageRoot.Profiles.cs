@@ -193,6 +193,15 @@ public sealed partial class PageRoot
         // (RemoteLinkPair.cs).
         if (vm.Dashboard?.RemoteLinkPairDialog is { } pair)
             return ReferenceEquals(target, pair) ? null : "a dialog is open";
+        // A Bluetooth request shows over the page as a dialog, and while it
+        // is up the page reaches only it (BoxBluetooth.cs).
+        if (Bluetooth.Prompt is { } prompt)
+            return ReferenceEquals(target, prompt) ? null : "a dialog is open";
+        // The Pair dialog is modal, as MainWindow shows it with ShowDialog
+        // (MainWindow.xaml.cs 1003): the page reaches only the Bluetooth part
+        // it drives.
+        if (Bluetooth.PairOpen)
+            return target is BluetoothRoot || target is BluetoothDevice ? null : "a dialog is open";
         foreach (var pad in vm.Pads)
             if (pad.IconPicker is { } picker)
                 return ReferenceEquals(target, picker) ? null : "the icon picker is open";

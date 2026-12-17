@@ -72,6 +72,7 @@ public sealed class CoreHost
         {
             PadForge.Views.RemoteLinkPairDialog.Shows = null;
             System.Windows.Threading.Dispatcher.ExitAllFrames();
+            _root?.StopBluetooth();
         });
         _thread?.Join(wait);
     }

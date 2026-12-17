@@ -42,6 +42,10 @@ namespace BoxModel
         static string s_sdlCalls;
         static string s_winshim;
         static Action<string> s_line = _ => { };
+
+        /// <summary>Writes a line to the box's log, as the box's own
+        /// steps do.</summary>
+        internal static void Line(string text) => s_line(text);
         [ThreadStatic] static bool t_noting;
 
         readonly Dispatcher _dispatcher;

@@ -88,6 +88,8 @@
          which Remote Link's keys use (PeerCrypto.cs). The Engine is a DLL
          here, so its packages do not come with it. -->
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
+    <!-- The box's side of BlueZ over D-Bus (BoxBluetooth.cs). MIT. -->
+    <PackageReference Include="Tmds.DBus.Protocol" Version="0.95.2" />
     <!-- PadForge.App's own packages that build for plain .NET (PadForge.App.csproj
          282-312). Each wraps a Windows service: on the box the service is
          absent, so the package's first call into it throws, and PadForge's
