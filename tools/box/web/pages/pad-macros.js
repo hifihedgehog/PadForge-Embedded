@@ -48,6 +48,8 @@
         Common_More: "More", // 79
         Common_Stop: "Stop", // 105
         Common_Record: "Record", // 107
+        Macro_RecordHint: "Press buttons or move an axis/trigger to record. Axes are detected when deflected past " +
+            "50%.", // 3774
         Common_Clear: "Clear", // 109
         Common_Ms: "ms", // 121
         Macro_EmptyHint: "Pick a macro in the list, or press + beside Macros to make one.", // 429
@@ -2856,13 +2858,41 @@
         // The inputs' line (13704-13755): a FlexLinePanel with 8 between
         // its parts and its lines and 6 under it. The inputs come first,
         // with "and" between two (InputChipAnd, 174-178), then the line's
-        // own parts: Not set while there is no input, and Add from List.
+        // own parts: Not set while there is no input, Record and Add from
+        // List.
         var inputs = el("div", "macros-inputs", null, combo);
         var notSet = el("span", "macros-notset", SW.Macro_NotSet, inputs);
         showWhile(es, macro, "HasTriggerInputItems", notSet, true);
+        // Record (13719-13722): RecordButton, 30 high at the least and no
+        // margin, which reads Stop while it records (RecordTriggerIcon,
+        // MacroItem.cs 1816-1820), named for a screen reader by
+        // RecordTriggerButtonText and with the hint as its tooltip. It runs
+        // the macro's RecordTriggerCommand, which turns IsRecordingTrigger
+        // over and asks MainWindow's handler to start or stop the
+        // recorder (2801-2807, MainWindow.xaml.cs 7959-7970), which the box
+        // runs (lines.json, MainWindow.Services.cs). The
+        // recorder takes the inputs the slot's devices make while it runs.
+        var record = recordButton(es, macro, macro, "RecordTriggerIcon", "RecordTriggerButtonText", "RecordTriggerCommand");
+        record.classList.add("macros-record");
+        record.title = SW.Macro_RecordHint;
+        inputs.appendChild(record);
         inputs.appendChild(addFromList(es, pad, macro, after));
+        // While it records (13756-13764): the hint at 12 in the secondary
+        // color, then what the recorder has so far in SemiBold
+        // (RecordingLiveText, 1826), each 4 over what follows.
+        var hint = el("div", "macros-record-hint", SW.Macro_RecordHint, combo);
+        var live = el("div", "macros-record-live", null, combo);
+        function liveWords() { live.textContent = textOf(macro.RecordingLiveText); }
+        liveWords();
+        es.watch(macro, "RecordingLiveText", liveWords);
+        showWhile(es, macro, "IsRecordingTrigger", hint);
+        showWhile(es, macro, "IsRecordingTrigger", live);
         var settings = el("div", "macros-input-settings", null, combo);
         var lead = [], isrc = null;
+        // The hint and the live words stand between the line and the
+        // inputs' settings (13756-13765).
+        combo.insertBefore(hint, settings);
+        combo.insertBefore(live, settings);
         function drawInputs() {
             closeLists(settings);
             if (isrc) isrc.close();

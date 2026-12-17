@@ -352,6 +352,13 @@
     margin-bottom: 6px;
 }
 .macros-section .macros-notset { color: var(--TextFillColorTertiaryBrush); }
+/* Record on the inputs' line (PadPage.xaml 13719-13722): RecordButton
+   (App.xaml 1103-1110) set to 30 high at the least and no margin. While
+   it records, the hint at 12 in the secondary color and the recorder's
+   words in SemiBold, each 4 over what follows (13756-13764). */
+.macros-section .ui-button.macro-actions-record.macros-record { min-height: 30px; margin-left: 0; }
+.macros-section .macros-record-hint { margin-bottom: 4px; font-size: 12px; color: var(--TextFillColorSecondaryBrush); }
+.macros-section .macros-record-live { margin-bottom: 4px; font-weight: 600; }
 .macros-section .macros-and { color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 
 /* InputChip (App.xaml 1056-1069): a pill 30 tall at the least with
