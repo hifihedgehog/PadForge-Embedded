@@ -93,6 +93,7 @@
         Devices_UsedBy: "Used By",                                   // 1765
         Devices_UsedBy_New: "New Controller",                        // 1766
         Devices_SettingsCard: "Settings",                            // 1767
+        TwitchChat_ManageButton: "Manage Chat Commands",             // 6257
         Devices_More_TestInputs: "Every axis, button and sensor",    // 1768
         Devices_Details_FoldHint: "IDs, path, capabilities, Force Raw Joystick Mode", // 1771
         Devices_Details_FoldHintShort: "IDs, path, capabilities",    // 1772
@@ -3337,17 +3338,16 @@
     //   rule for what needs the PC's screen: Light gun aim range and
     //   calibration draws its four targets on the screen the gun aims at,
     //   the PC's.
-    // - The device tools (2751-2826) are not drawn, since on the box no
-    //   tool's flag can turn true or the tool would do nothing there. The
-    //   driver switch and its undo (2754, 2757) and Learn / Manage Hidden
-    //   Buttons (2784) are Windows only. Read as iCade Controller and Read
-    //   as Keyboard (2760, 2764) set a hint only the SDL fork's Windows
-    //   driver reads, and ShowReadAsICade still turns true on the box for
-    //   a Bluetooth keyboard. The fork reads a Namco USIO on Windows only
-    //   (2767, 2771). NFC tags, voice macros and Map Key Lights (2775,
-    //   2778, 2787) wait on readers, microphones, Bluetooth pads and
-    //   lighting the box does not list yet. Manage Chat Commands (2781)
-    //   waits on the Extras page's Read Twitch Chat. A Bliss-Box port's
+    // - Of the device tools (2751-2826) only Manage Chat Commands is drawn
+    //   (2781-2783), since on the box no other tool's flag can turn true or
+    //   the tool would do nothing there. The driver switch and its undo
+    //   (2754, 2757) and Learn / Manage Hidden Buttons (2784) are Windows
+    //   only. Read as iCade Controller and Read as Keyboard (2760, 2764) set
+    //   a hint only the SDL fork's Windows driver reads, and ShowReadAsICade
+    //   still turns true on the box for a Bluetooth keyboard. The fork reads
+    //   a Namco USIO on Windows only (2767, 2771). NFC tags, voice macros and
+    //   Map Key Lights (2775, 2778, 2787) wait on readers, microphones,
+    //   Bluetooth pads and lighting the box does not list yet. A Bliss-Box port's
     //   buttons (2790-2809) wait on its channel, which the AGPL hold keeps
     //   off the box. The keyboard screen (2810) and the Flydigi screen
     //   (2813) wait on the box finding and opening HID collections, and
@@ -3385,7 +3385,8 @@
         var power = !!row && row.ShowPowerSection === true;
         var idle = power && row.ShowIdleDisconnect === true, quick = power && row.ShowQuickCharge === true;
         var arrows = !!row && row.ShowNativeArrows === true;
-        c.el.hidden = !(vm && vm.ShowSettingsCard === true && (dpi || idle || quick || arrows));
+        var chat = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowManageChatCommands === true;
+        c.el.hidden = !(vm && vm.ShowSettingsCard === true && (dpi || idle || quick || arrows || chat));
         if (c.el.hidden || !K) return;
         if (!c.src) settingsBuild(c, K);
         c.resetAll.hidden = vm.HasResettableSettings !== true;
@@ -3393,6 +3394,7 @@
         c.idle.hidden = !idle;
         c.quick.hidden = !quick;
         c.arrows.hidden = !arrows;
+        c.tools.hidden = !chat;
     }
 
     function settingsBuild(c, K) {
@@ -3457,6 +3459,22 @@
         // NativeArrows_Click (1046-1047), the Bliss-Box request.
         c.arrows = settingsSwitch(src, vm, row, "BlissBoxNativeArrows", W.Devices_NativeArrows, W.Devices_NativeArrowsTooltip, "NativeArrows_Click");
         c.el.appendChild(c.arrows);
+        // DeviceTools (2751-2826), shown with the view model's
+        // ShowDeviceTools: its tools in a row that wraps, 8 apart either
+        // way, 8 over it and 4 under (FlexLinePanel). Manage Chat Commands
+        // (2781-2783), shown for the Twitch Chat row, is a DeviceButton
+        // (57-62), whose Click runs ManageChatCommands_Click
+        // (DevicesPage.xaml.cs 1092-1096): the chat commands dialog, which
+        // the box holds as the Dashboard's and the page shows from there
+        // (pages/extras.js).
+        c.tools = S.h("div", "dv-tools");
+        var chatTool = S.h("button", "ui-button dv-device-button", W.TwitchChat_ManageButton);
+        chatTool.type = "button";
+        chatTool.addEventListener("click", function () {
+            if (src.has(vm, "ManageChatCommands_Click")) src.invoke(vm, "ManageChatCommands_Click");
+        });
+        c.tools.appendChild(chatTool);
+        c.el.appendChild(c.tools);
         UI.upgrade(c.el);
     }
 
@@ -4037,7 +4055,7 @@
                 else if (prop === "BatchSlotItems") hearBatchSlots(m);
                 if (PANEL_PROPS[prop]) m.dirty.panel = true;
                 if (BATCH_PROPS[prop]) m.dirty.batch = true;
-                if (prop === "ShowSettingsCard" || prop === "HasResettableSettings") m.dirty.settings = true;
+                if (prop === "ShowSettingsCard" || prop === "HasResettableSettings" || prop === "ShowDeviceTools") m.dirty.settings = true;
                 if (TEST_LISTS.indexOf(prop) >= 0) hearTest(m);
                 if (prop === "SdlMapping") {
                     hearSdl(m);

@@ -1143,6 +1143,13 @@
 }
 .pad-kit .text-box.dv-number { width: 60px; min-height: 34px; margin-right: 10px; padding: 0 10px; border-radius: 8px; text-align: right; }
 .dv-settings-note { margin-bottom: 8px; color: var(--TextFillColorSecondaryBrush); overflow-wrap: break-word; }
+/* DeviceTools (DevicesPage.xaml 2751-2826): a row that wraps, its tools 8
+   apart either way, 8 over it and 4 under (FlexLinePanel Gap and LineGap).
+   A tool is a DeviceButton (57-62): the app's Button at least 36 tall, 14
+   each side, corners 8, centered on its line. */
+.dv-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
+.dv-tools[hidden] { display: none; }
+.ui-button.dv-device-button { min-height: 36px; padding: 0 14px; border-radius: 8px; align-self: center; }
 
 /* DetailsCard (2863-3034): a FoldList with no gap under it (Gap="0") and
    one FoldCard, the shared fold line (ControllerIcons.xaml 526). Open, a
