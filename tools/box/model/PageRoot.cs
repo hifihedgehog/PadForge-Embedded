@@ -19,6 +19,8 @@
 //   15492).
 // - TelemetryChoices: the choices of the custom telemetry formats dialog's
 //   pickers (PageRoot.TelemetryFormats.cs).
+// - Colorways2D: the 2D view's colorway sets (Controller2DColorways.cs),
+//   which the controller page's 2D view picks from (PageRoot.Colorways.cs).
 // The page reaches the code-behind steps of PadForge's window and pages
 // through calls (Configure), each the handler's own statements. The sidebar's
 // and Add a Controller's calls are in PageRoot.Shell.cs, and the root raises
@@ -119,6 +121,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>The keyboard screen dialog a Screen Overlay's Choose opens
     /// (PageRoot.KeyboardScreens.cs).</summary>
     partial void ConfigureKeyboardScreens(GraphWriter gw);
+    /// <summary>The controller views' colorway pickers
+    /// (PageRoot.Colorways.cs).</summary>
+    partial void ConfigureColorways(GraphWriter gw);
 
     /// <summary>What a pad needs once the sidebar lists it: the device facts
     /// its page reads (SelectedDeviceCaps).</summary>
@@ -358,6 +363,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureChatCommands(gw);
         ConfigureTelemetryFormats(gw);
         ConfigureKeyboardScreens(gw);
+        ConfigureColorways(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)
