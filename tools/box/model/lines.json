@@ -6171,5 +6171,65 @@
     },
     "prefix": "using System.Windows;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
     "suffix": "        // 2928-2941: RemoveKeyboardScreenFrame_Click, which model/PictureSteps.cs takes as it takes the other remove (2940).\n    }\n}"
+  },
+  {
+    "name": "RemoteLinkPairDialog.Values.cs",
+    "source": "PadForge.App/Views/RemoteLinkPairDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 10
+      },
+      {
+        "text": "    // The box's dialog: PadForge's lines, with the box's\n    // InitializeComponent for what RemoteLinkPairDialog.xaml gives them. The\n    // controls are the WPF shims of the types the XAML gives them, so the\n    // lines compile unchanged. DialogWindow (11) is PadForge's frame for its\n    // dialogs, which the page draws, so the dialog is the Window the frame\n    // is. Its ShowDialog waits for the page's answer (RemoteLinkPair.cs).\n    public partial class RemoteLinkPairDialog : Window\n    {\n        // The dialog's named controls, as RemoteLinkPairDialog.xaml names\n        // them, in its order.\n        internal System.Windows.Controls.Button RejectButton;\n        internal System.Windows.Controls.Button PairButton;\n        internal System.Windows.Controls.TextBlock SasText;\n        internal System.Windows.Controls.TextBlock IdentityText;\n        internal System.Windows.Controls.CheckBox GamepadOnlyCheck;\n        internal System.Windows.Controls.CheckBox AssignmentsCheck;\n\n        /// <summary>RemoteLinkPairDialog.xaml as WPF loads it, as far as these\n        /// lines read and set it: the dialog's title (8), and each named\n        /// control with the values the XAML gives it, in the XAML's order.\n        /// Reject is the default and the cancel (19). Each box starts\n        /// unchecked, WPF's default for IsChecked (ToggleButton.cs 113-121).\n        /// The page draws the dialog and runs its buttons and boxes through\n        /// its calls (RemoteLinkPair.cs).</summary>\n        public void InitializeComponent()\n        {\n            var words = global::PadForge.Resources.Strings.Strings.Instance;\n            Title = words.RemoteLink_PairTitle;\n            RejectButton = new System.Windows.Controls.Button { Name = \"RejectButton\", IsCancel = true, IsDefault = true, Content = words.RemoteLink_Reject };\n            PairButton = new System.Windows.Controls.Button { Name = \"PairButton\", Content = words.RemoteLink_Pair };\n            SasText = new System.Windows.Controls.TextBlock { Name = \"SasText\" };\n            IdentityText = new System.Windows.Controls.TextBlock { Name = \"IdentityText\" };\n            GamepadOnlyCheck = new System.Windows.Controls.CheckBox { Name = \"GamepadOnlyCheck\", IsChecked = false, Content = words.RemoteLink_GamepadOnly };\n            AssignmentsCheck = new System.Windows.Controls.CheckBox { Name = \"AssignmentsCheck\", IsChecked = false, Content = words.RemoteLink_AllowAssignments };\n        }\n"
+      },
+      {
+        "first": 13,
+        "last": 61
+      }
+    ],
+    "check": {
+      "1": "using System.Text;",
+      "2": "using System.Windows;",
+      "4": "namespace PadForge.Views",
+      "11": "public partial class RemoteLinkPairDialog : DialogWindow",
+      "12": "{",
+      "13": "public RemoteLinkPairDialog(string sas, string fingerprintHex)",
+      "15": "InitializeComponent();",
+      "21": "Loaded += (_, _) => RejectButton.Focus();",
+      "25": "public bool GamepadOnly => GamepadOnlyCheck.IsChecked == true;",
+      "26": "public bool AllowRemoteAssignments => AssignmentsCheck.IsChecked == true;",
+      "49": "private void Pair_Click(object sender, RoutedEventArgs e)",
+      "55": "private void Reject_Click(object sender, RoutedEventArgs e)",
+      "61": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "DialogSettingResets.RemoteLinkPair.cs",
+    "source": "PadForge.App/Views/DialogSettingResets.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 4
+      },
+      {
+        "first": 135,
+        "last": 143
+      }
+    ],
+    "check": {
+      "1": "using System.Windows;",
+      "3": "namespace PadForge.Views",
+      "4": "{",
+      "135": "public partial class RemoteLinkPairDialog",
+      "137": "private void ResetSetting_Click(object sender, RoutedEventArgs e)",
+      "140": "if (field == \"GamepadOnly\") GamepadOnlyCheck.IsChecked = false;",
+      "141": "if (field == \"AllowAssignments\") AssignmentsCheck.IsChecked = false;",
+      "143": "}"
+    },
+    "prefix": "",
+    "suffix": "}"
   }
 ]

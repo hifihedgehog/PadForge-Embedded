@@ -441,17 +441,4 @@ namespace PadForge.Views
 
         public void UpdateFromView(PadForge.Common.Input.OnScreenKeyboard.OskView view, PadForge.Engine.Menus.MenuDefinitionEntry menu, Func<string, string, string> describe) { }
     }
-
-    /// <summary>Views/RemoteLinkPairDialog.xaml.cs, a WPF dialog that asks
-    /// the user to compare a Remote Link pairing code: on the box it opens
-    /// nothing, and ShowDialog answers as a closed dialog.</summary>
-    public partial class RemoteLinkPairDialog : System.Windows.Window
-    {
-        public RemoteLinkPairDialog(string sas, string peerFingerprintHex) { }
-
-        /// <summary>RemoteLinkPairDialog.xaml.cs 25-26: the dialog's boxes,
-        /// unchecked, since it never opens.</summary>
-        public bool GamepadOnly => false;
-        public bool AllowRemoteAssignments => false;
-    }
 }

@@ -107,6 +107,9 @@ namespace BoxModel
         {
             _dispatcher = Dispatcher.ForThisThread();
             _dispatcher.Wake = () => _wake.Set();
+            // A frame Dispatcher.PushFrame runs waits as Pump does, so
+            // work posted to it wakes it.
+            _dispatcher.Idle = span => _wake.WaitOne(span);
             // The thread runs nothing but the dispatcher's work from here on,
             // as WPF's message loop does with the dispatcher's context set
             // (Dispatcher.cs 2055-2058, PushFrameImpl).

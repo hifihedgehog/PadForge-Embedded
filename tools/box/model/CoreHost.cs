@@ -60,11 +60,19 @@ public sealed class CoreHost
 
     /// <summary>Ends the thread: MainWindow's close (BoxCore.Close), which
     /// saves the settings and stops the engine, then the thread's end.
-    /// Waits up to <paramref name="wait"/>.</summary>
+    /// Waits up to <paramref name="wait"/>. A dialog that waits in its
+    /// ShowDialog for the page's answer (RemoteLinkPair.cs) holds the
+    /// thread in a frame of its own, so the stop ends every frame, as
+    /// WPF's frames end when its dispatcher shuts down (DispatcherFrame.cs
+    /// 65), and no dialog waits from then on.</summary>
     public void Stop(TimeSpan wait)
     {
         _stop = true;
-        _core?.Post(() => { });
+        _core?.Post(() =>
+        {
+            PadForge.Views.RemoteLinkPairDialog.Shows = null;
+            System.Windows.Threading.Dispatcher.ExitAllFrames();
+        });
         _thread?.Join(wait);
     }
 
