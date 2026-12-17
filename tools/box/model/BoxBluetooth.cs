@@ -33,8 +33,16 @@ namespace BoxModel;
 /// paired, the paired ones, and the request the agent holds.</summary>
 public sealed class BluetoothRoot : ObservableObject
 {
-    bool _isAvailable, _isPowered, _isSearching;
+    bool _isAvailable, _isPowered, _isSearching, _pairOpen;
     BluetoothPrompt _prompt;
+
+    /// <summary>The Devices page's Pair dialog is open, which PadForge's
+    /// PairCommand opens (DevicesViewModel.cs 1250-1252, MainWindow.xaml.cs
+    /// 999-1003). The page shows it while this holds.</summary>
+    public bool PairOpen { get => _pairOpen; internal set => SetProperty(ref _pairOpen, value); }
+
+    /// <summary>The box's words for its part of the dialog.</summary>
+    public BluetoothWords Words { get; } = new();
 
     /// <summary>BlueZ runs and has a radio, and the box's agent is
     /// registered.</summary>
@@ -56,6 +64,40 @@ public sealed class BluetoothRoot : ObservableObject
 
     /// <summary>The agent's open request, or null while none is open.</summary>
     public BluetoothPrompt Prompt { get => _prompt; internal set => SetProperty(ref _prompt, value); }
+}
+
+/// <summary>The box's words for the pairing that Windows does for PadForge
+/// on a PC. PadForge has none for it, since
+/// Windows draws that part. The page shows these, and PadForge's own where
+/// the two share a part: Controller Family, Found Controllers, Pair, the
+/// paired line and the missing radio's line (WiiPair_*), and Cancel and
+/// Remove (Common_*).</summary>
+public sealed class BluetoothWords
+{
+    /// <summary>The family in the dialog's Controller Family list.</summary>
+    public string Family => "Bluetooth Controller";
+    public string Title => "Pair a Bluetooth Controller";
+    public string Instructions => "Put the controller in pairing mode. Once it shows under Found Controllers, pick it and press Pair.";
+    public string Searching => "Looking for controllers.";
+    public string NothingYet => "No controllers found yet. Make sure the controller is in pairing mode.";
+    public string PairingFormat => "Pairing {0}\u2026";
+    public string ConnectingFormat => "Connecting {0}\u2026";
+    public string FailedFormat => "{0} did not pair. Put it in pairing mode again and press Pair.";
+    public string NotConnectedFormat => "Paired {0}, but it did not connect. Turn it off and on again to connect it.";
+    public string PairedHead => "Paired Controllers";
+    /// <summary>The name a request gives a device that has sent none.</summary>
+    public string Unnamed => "this device";
+    public string ConfirmTitleFormat => "Pair with {0}?";
+    public string ConfirmLine => "Check that the device shows the same code.";
+    public string PinTitleFormat => "Type the PIN for {0}";
+    public string PinLine => "Its manual gives the PIN. Many use 0000.";
+    public string PasskeyTitleFormat => "Type the code {0} shows";
+    public string ShowTitleFormat => "Type this code on {0}";
+    public string ShowLine => "Type it on the device, then press Enter there.";
+    public string AuthorizeTitleFormat => "Let {0} pair with this box?";
+    public string ServiceTitleFormat => "Let {0} connect to this box?";
+    public string Allow => "Allow";
+    public string Reject => "Reject";
 }
 
 /// <summary>A device BlueZ holds (Device1). Its object path stays on the
