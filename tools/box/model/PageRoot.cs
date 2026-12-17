@@ -54,9 +54,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     partial void ConfigureExtendedCard(GraphWriter gw);
     partial void ConfigureMidiCard(GraphWriter gw);
 
-    /// <summary>The Audio card's Parametric EQ import
-    /// (PageRoot.AudioEq.cs).</summary>
-    partial void ConfigureAudioEq(GraphWriter gw);
+    /// <summary>The Audio card's fold list's calls
+    /// (PageRoot.AudioFolds.cs).</summary>
+    partial void ConfigureAudioFolds(GraphWriter gw);
 
     /// <summary>The Centering card's Release Test and its window
     /// (PageRoot.ReleaseTest.cs).</summary>
@@ -292,7 +292,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureLayers(gw);
         ConfigureExtendedCard(gw);
         ConfigureMidiCard(gw);
-        ConfigureAudioEq(gw);
+        ConfigureAudioFolds(gw);
         ConfigureReleaseTest(gw);
         ConfigureProfiles(gw);
         ConfigurePads(gw);
