@@ -89,6 +89,10 @@ DEFAULT = [
     # Navigation24 stands in for, and E7F4, TVMonitor, on the Screen
     # Overlay's (496 and 2444), which Tv24 stands in for.
     "Router24", "Navigation24", "Tv24",
+    # The title bar's Full Screen: E740, FullScreen, and E73F, BackToWindow
+    # (MainWindow.xaml 208, MainWindow.xaml.cs 6852 and 6877), which
+    # FullScreenMaximize24 and FullScreenMinimize24 stand in for.
+    "FullScreenMaximize24", "FullScreenMinimize24",
 ]
 
 

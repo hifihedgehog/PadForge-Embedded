@@ -59,6 +59,7 @@
         AddController_Foot: "To change the type later, click the type chip on the controller. It takes one click.", // 157
         Search_Placeholder: "Search settings, devices and profiles", // 163, MainWindow.xaml 100 and 108, SearchPanel.xaml 107 and 124
         Main_ProfileLabel: "Profile",                  // 162
+        Main_FullScreen: "Full Screen",                // 180
         Profiles_ActiveProfile: "Active profile:",     // 3576
         Search_Title: "Search",                        // 164
         Search_Results: "Results",                     // 165
@@ -1207,6 +1208,47 @@
         stops[(at + step + stops.length) % stops.length].focus();
     }
 
+    // Full Screen (MainWindow.xaml 168-210, FullScreenBtn_Click,
+    // MainWindow.xaml.cs 6840-6882): the title bar's fourth button, 40 by
+    // 32, 10 under the bar's top, after the pill. It is clear at rest and
+    // takes the title bar's buttons' fill under the pointer, #17FFFFFF on
+    // the dark theme (wpfui TitleBar.xaml 85-90 and 213-219), and its glyph
+    // is in the title bar's buttons' color, the secondary text (60). It
+    // takes the page's own window to full screen and back, where PadForge
+    // takes its window, and it reads as on while the page is full screen
+    // (StateToggleButton.cs 15-30). Its glyph is FullScreen, E740, and
+    // BackToWindow, E73F, at 12 (208, 6852 and 6877), which
+    // FullScreenMaximize24 at 13.96 and FullScreenMinimize24 at 16 stand in
+    // for, each where its ink fits the glyph's (controls/symbols.js). The
+    // page does not keep the state in the settings, as PadForge does
+    // (MainWindowFullScreen, 6880): a browser goes to full screen only on a
+    // press, so a page cannot come back to it when it opens.
+    function buildFullScreen() {
+        var b = h("button", "tb-full");
+        b.type = "button";
+        b.id = "tb-full";
+        b.setAttribute("aria-label", W.Main_FullScreen);
+        b.addEventListener("click", function () {
+            if (document.fullscreenElement) {
+                if (document.exitFullscreen) document.exitFullscreen().catch(function () { });
+            } else if (document.documentElement.requestFullscreen) {
+                document.documentElement.requestFullscreen().catch(function () { });
+            }
+        });
+        document.addEventListener("fullscreenchange", drawFullScreen);
+        $("titlebar").querySelector(".tb-trail").appendChild(b);
+        drawFullScreen();
+    }
+
+    function drawFullScreen() {
+        var b = $("tb-full");
+        if (!b) return;
+        var on = !!document.fullscreenElement;
+        b.setAttribute("aria-pressed", on ? "true" : "false");
+        b.textContent = "";
+        b.appendChild(UI.symbol(on ? "FullScreenMinimize24" : "FullScreenMaximize24", on ? 16 : 13.96));
+    }
+
     // The engine's block (MainWindow.xaml 286-403): the ring and the flame
     // by the Dashboard's EngineStateKey, ember while Running and gold while
     // Idle or Stopping (334-381), the MainViewModel's EngineStatusText, the
@@ -2340,6 +2382,7 @@
         // The shortcut in the language's own Ctrl (MainWindow.xaml.cs 6132).
         search.querySelector(".key-chip").textContent = W.Key_Control + " K";
         buildPill();
+        buildFullScreen();
         // Add Controller's plus: PlusLineGeometry at 12 with a 1.6 stroke
         // (MainWindow.xaml.cs 4759-4772).
         $("add-controller").querySelector(".add-plus").appendChild(Icons.shape(Icons.LINES.plus, 12, { stroke: 1.6, cls: "line-shape" }));

@@ -314,6 +314,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 #titlebar .tb-center { position: relative; flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; }
 #titlebar .tb-trail {
     flex: none;
+    align-self: stretch;
     display: flex;
     align-items: center;
     padding-right: 12px;
@@ -353,6 +354,26 @@ button, input, select, textarea { font: inherit; color: inherit; }
     stroke-linecap: round;
     stroke-linejoin: round;
 }
+/* Full Screen (MainWindow.xaml 173-176): 40 by 32, 10 under the bar's top
+   and 2 before what follows, clear at rest, the title bar's buttons' fill
+   under the pointer (wpfui TitleBar.xaml 213-219), its glyph in the
+   secondary text (MainWindow.xaml 60). */
+.tb-full {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    align-self: flex-start;
+    box-sizing: border-box;
+    width: 40px;
+    height: 32px;
+    margin: 10px 2px 0 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    cursor: pointer;
+}
+.tb-full:hover { background: rgba(255, 255, 255, 0.0902); }
 /* The profile switcher (MainWindow.xaml.cs 5834-5997): corners 10, a line
    of 1 in the pill line and 6 inside on the raised fill, its shadow 8 wide
    at 0.3 and 2 out at the system's angle, as the type bar's. Its list is
