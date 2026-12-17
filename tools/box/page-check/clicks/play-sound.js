@@ -10,12 +10,23 @@
 // - The step's words, the file box 260 wide and the Volume slider 180.
 // - Sound File, Volume and Loop Until Stopped write the step and their
 //   resets put each back. Volume's setter keeps it to 0 through 100.
-// - Preview sends PreviewSoundFile_Click once with the step.
+// - Preview sends PreviewSoundFile_Click once with the step and its kept
+//   file, between two calls the box does not have, BoxPlaySoundBefore
+//   and BoxPlaySoundAfter, and Pick a Sound's Play the same way. The
+//   box logs each kind of exception at each site once per start
+//   (BoxCore.cs, Note), so after a restart the log shows the first decode
+//   between the two refusals around it: Preview's, or with playFirst set
+//   in window.__boxClick, Play's, whose Preview then runs at the end.
 // - Browse... with no package holding a sound opens the file picker,
 //   which offers the dialog's first kinds, and its file becomes the
-//   step's, kept beside the box's program. A file of another kind is
-//   kept nowhere and changes nothing, and so does a canceled picker. A
-//   package with one sound registers, and its sound becomes the step's.
+//   step's, kept beside the box's program. The same file again keeps the
+//   one copy. A file of another kind is kept nowhere and changes nothing,
+//   and so do a file named as a package that is none and a canceled
+//   picker. A package with one sound registers, and its sound becomes the
+//   step's.
+// - Browse... and Preview with another pad's step, and Browse... with the
+//   device's settings, open no window and change no step, and a call on
+//   a window already closed changes nothing.
 // - Browse... with a package's sound opens Pick a Sound and no picker:
 //   its words, rows and the picked row, Play, Cancel, Escape, a picked
 //   row's Use Sound, Enter, a double click on a row and one on Play, the
@@ -33,7 +44,7 @@
     var args = window.__boxClick || {};
     var out = B.result("Views/PadPage.xaml");
     var DLG = "Views/PickSoundDialog.xaml";
-    var startHash = location.hash, made = [], focused = false, padId = null, macroId = null, stepId = null;
+    var startHash = location.hash, made = [], focused = false, padId = null, macroId = null, stepId = null, otherPads = [];
     var ownClick = HTMLInputElement.prototype.click, pickerOpened = 0, lastAccept = null;
     var HAND = String.fromCharCode(0x2026), APOS = String.fromCharCode(0x2019);
     // PadForge's words (Strings.resx at bb59658c8, line by key).
@@ -165,6 +176,27 @@
         return new Blob(parts.concat(central, [end]));
     }
 
+    // Preview with the step's kept file: PreviewSoundFile_Click once with
+    // the step, between two calls the box does not have, whose refusals the
+    // box's log shows around the decode's exception when this is the
+    // process's first decode (BoxCore.cs, Note, logs each kind and site
+    // once). The log is read after the run.
+    async function previewCheck() {
+        B.step("Preview");
+        if (!step().SoundFilePath) throw new Error("Preview would run with no file");
+        M.invoke(P(), "BoxPlaySoundBefore");
+        var heard = B.asks(["PreviewSoundFile_Click"]);
+        await realClick(pf(15578), "Preview");
+        await B.waitFor(function () { return heard.got.length === 1; }, 4000, "Preview's call");
+        await B.sleep(2000);
+        heard.stop();
+        M.invoke(P(), "BoxPlaySoundAfter");
+        if (heard.got.length !== 1 || !heard.got[0].arg || heard.got[0].arg.$ref !== stepId) throw new Error("Preview sent " + heard.got.length + " calls");
+        out.notes.push("Preview sent PreviewSoundFile_Click once with the step's file set, between BoxPlaySoundBefore and BoxPlaySoundAfter");
+        rec(15578, "Preview sends PreviewSoundFile_Click once with the step and its kept file, which the box runs on the pad's "
+            + "page (PadPage.xaml.cs 3218-3226). The box plays nothing, since it has no sound sink");
+    }
+
     // -- Pick a Sound --
     // The window's frame (pages/profiles.js, dialogWindow), which carries
     // the window's class.
@@ -290,44 +322,50 @@
         rec(15592, "Loop Until Stopped turns SoundLoop on, with the tooltip on its label and itself. Read on a fresh connection");
         rec(15594, "Loop's reset puts SoundLoop back off, which the switch shows. Read on a fresh connection");
 
-        // -- Preview --
-        B.step("Preview");
-        var heard = B.asks(["PreviewSoundFile_Click"]);
-        await realClick(pf(15578), "Preview");
-        await B.waitFor(function () { return heard.got.length === 1; }, 4000, "Preview's call");
-        await B.sleep(300);
-        heard.stop();
-        if (heard.got.length !== 1 || !heard.got[0].arg || heard.got[0].arg.$ref !== stepId) throw new Error("Preview sent " + heard.got.length + " calls");
-        rec(15578, "Preview sends PreviewSoundFile_Click once with the step, which the box runs on the pad's page "
-            + "(PadPage.xaml.cs 3218-3226)");
-
         // -- Browse... to the file picker --
         B.step("Browse to the file picker");
-        heard = B.asks(["BrowseSoundFile_Click"]);
+        var heard = B.asks(["BrowseSoundFile_Click"]);
         handFiles([new File([wav()], "pagecheck-pick.wav", { type: "audio/wav" })]);
         await realClick(pf(15576), "Browse" + HAND);
         await stepIs("SoundFilePath", endsWith("/pagecheck-pick.wav"), "the picked file kept on the box");
         if (lastAccept !== ACCEPT) throw new Error("the picker offered " + lastAccept);
         if (heard.got.length !== 1 || typeof (heard.got[0].arg && heard.got[0].arg.token) !== "string") throw new Error("Browse sent " + heard.got.length + " calls");
         var kept = step().SoundFilePath;
+        // The same file again: the box keeps the one it has, as the same
+        // bytes, so the step's file stays and no second copy is made.
+        handFiles([new File([wav()], "pagecheck-pick.wav", { type: "audio/wav" })]);
+        await realClick(pf(15576), "Browse" + HAND);
+        await B.waitFor(function () { return heard.got.length === 2; }, 6000, "Browse's call with the same file");
+        await B.sleep(1500);
+        await stepIs("SoundFilePath", is(kept), "the same file kept once");
+        if (!args.playFirst) await previewCheck();
         handFiles([new File(["not a sound"], "pagecheck-notes.txt", { type: "text/plain" })]);
         await realClick(pf(15576), "Browse" + HAND);
-        await B.waitFor(function () { return heard.got.length === 2; }, 6000, "Browse's call with a text file");
+        await B.waitFor(function () { return heard.got.length === 3; }, 6000, "Browse's call with a text file");
         await B.sleep(1500);
         await stepIs("SoundFilePath", is(kept), "a text file changing nothing");
+        // A file named as a package that is none: PadForge registers
+        // nothing (SoundPackageManager.cs 89-92), and the box drops the
+        // copy it made.
+        handFiles([new File(["not a package"], "pagecheck-bad.pfsounds")]);
+        await realClick(pf(15576), "Browse" + HAND);
+        await B.waitFor(function () { return heard.got.length === 4; }, 6000, "Browse's call with a false package");
+        await B.sleep(1500);
+        await stepIs("SoundFilePath", is(kept), "a false package changing nothing");
+        if (list(M.root().SoundPackages).length || M.root().PackageSoundsOffered !== false) throw new Error("a false package was registered");
         handFiles(null);
         var opens = pickerOpened;
         await realClick(pf(15576), "Browse" + HAND);
         await B.waitFor(function () { return pickerOpened === opens + 1; }, 4000, "the picker opened");
         await B.sleep(800);
-        if (heard.got.length !== 2) throw new Error("a canceled picker sent a call");
+        if (heard.got.length !== 4) throw new Error("a canceled picker sent a call");
         handFiles([new File([zip([["beep.wav", wav()]])], ONE + ".pfsounds")]);
         await realClick(pf(15576), "Browse" + HAND);
         await stepIs("SoundFilePath", is("pfsound://" + ONE + "/beep.wav"), "the package's one sound");
         await B.waitFor(function () { return M.root().PackageSoundsOffered === true && list(M.root().SoundPackages).length === 1; }, 6000,
             "the package registered");
         heard.stop();
-        out.notes.push("Browse sent " + heard.got.length + " calls for 3 files, the picker's accept list held the dialog's first kinds");
+        out.notes.push("Browse sent " + heard.got.length + " calls for 5 files, the picker's accept list held the dialog's first kinds");
 
         // -- Pick a Sound --
         B.step("Pick a Sound");
@@ -337,9 +375,13 @@
         var row1 = "beep.wav/" + ONE + "/" + W.play.replace("{0}", "beep.wav");
         if (rowsText(w) !== row1 || pickedIndex(w) !== 0) throw new Error("the rows read " + rowsText(w) + ", picked " + pickedIndex(w));
         if (footButtons(w) !== [W.browseFiles, W.cancel, W.use].join("|")) throw new Error("the foot reads " + footButtons(w));
+        var shownWindow = P().PickSoundDialog;
+        M.invoke(shownWindow, "BoxPlaySoundBefore");
         heard = B.asks(["Play_Click"]);
         await realClick(one(w, ".ps-row .ps-play", "Play"), "Play");
         await B.waitFor(function () { return heard.got.length === 1; }, 4000, "Play's call");
+        await B.sleep(2000);
+        M.invoke(shownWindow, "BoxPlaySoundAfter");
         heard.stop();
         if (!heard.got[0].arg || heard.got[0].arg.index !== 0 || !win()) throw new Error("Play sent another index or closed the window");
         recDlg(58, "a row's Play, named and tipped Play and the sound's name, sends Play_Click with the row's index and leaves the "
@@ -379,6 +421,12 @@
         heard.stop();
         if (heard.got.length !== 1 || !heard.got[0].arg || heard.got[0].arg.index !== 1) throw new Error("Use Sound sent another row");
         await stepIs("SoundFilePath", is("pfsound://" + TWO + "/ding.wav"), "the package's second sound");
+        // The first window, closed by Browse Files: a call on it does
+        // nothing (model/PageRoot.PickSound.cs, Shown).
+        M.invoke(first, "OkButton_Click", { index: 0 });
+        await B.sleep(1200);
+        await stepIs("SoundFilePath", is("pfsound://" + TWO + "/ding.wav"), "a closed window's Use Sound changing nothing");
+        if (P().PickSoundDialog) throw new Error("a closed window's call opened a window");
         recDlg(32, "Browse Files posts the picked package and sends BrowseButton_Click with its token: the box registers it and "
             + "opens the window again for its two sounds, without Browse Files. Read on a fresh connection");
         recDlg(37, "Use Sound sends OkButton_Click with the row a press picked, which closes the window and makes the row's "
@@ -441,9 +489,42 @@
         heard.stop();
         if (heard.got.length !== 1 || heard.got[0].arg) throw new Error("the canceled picker sent " + heard.got.length + " calls or a file");
         await stepIs("SoundFilePath", is(loose), "a canceled picker changing nothing");
+        // A reference to a step of another pad's, and to the device's
+        // settings: neither call opens a window or changes a step, as the
+        // box takes a step of the pad's own macros alone
+        // (model/PageRoot.Macros.cs, StepOf).
+        B.step("references to no step of the pad's");
+        M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: null });
+        await B.waitFor(function () { return S.navItems().length === 2; }, 10000, "a second controller");
+        var otherIndex = S.navItems().map(function (n) { return n.PadIndex; }).filter(function (q) { return made.indexOf(q) < 0; })[0];
+        made.push(otherIndex);
+        var other = await B.waitFor(function () { var q = S.padOf(otherIndex); return q && Array.isArray(q.Macros) && q; }, 10000, "the second pad");
+        M.invoke(other, "AddSoundMacroCommand");
+        var otherStep = await B.waitFor(function () {
+            var q = S.padOf(otherIndex), m = q && list(q.Macros)[0];
+            return m && list(m.Actions)[0];
+        }, 8000, "the second pad's step");
+        otherPads.push(otherIndex);
+        location.hash = "#/pad/" + (pi + 1);
+        var ownBefore = step().SoundFilePath;
+        M.invoke(P(), "BrowseSoundFile_Click", { $ref: otherStep.$id });
+        M.invoke(P(), "PreviewSoundFile_Click", { $ref: otherStep.$id });
+        M.invoke(P(), "BrowseSoundFile_Click", { $ref: P().DeviceConfig.$id });
+        await B.sleep(1500);
+        var fo = await B.fresh();
+        if (fo.get(padId, "PickSoundDialog") || fo.get(other.$id, "PickSoundDialog")) throw new Error("a reference to no step of the pad's opened a window");
+        if (fo.get(otherStep.$id, "SoundFilePath") !== "" || fo.get(stepId, "SoundFilePath") !== ownBefore)
+            throw new Error("a reference to no step of the pad's changed a step");
+        out.notes.push("Browse... and Preview with another pad's step, and Browse... with the device's settings, opened no window and changed no step");
+        if (args.playFirst) {
+            await B.waitFor(function () { return shown(pf(15578)); }, 10000, "the step's fields again");
+            await previewCheck();
+        }
+
         rec(15576, "Browse... opens the computer's picker while no package holds a sound, offering " + ACCEPT + ": a sound file "
-            + "becomes the step's, kept beside the box's program, a text file and a canceled picker change nothing, and a "
-            + "package of one sound registers and makes it the step's. With a package's sound it opens Pick a Sound and no "
+            + "becomes the step's, kept beside the box's program, the same file again keeps the one copy, a text file, a file "
+            + "named as a package that is none and a canceled picker change nothing, and a package of one sound registers and "
+            + "makes it the step's. With a package's sound it opens Pick a Sound and no "
             + "picker. Read on a fresh connection");
         out.notes.push("Browse Files with a sound file closed the window and made the file the step's, and with the picker canceled "
             + "sent its call with no file, which closed the window and changed nothing");
@@ -463,6 +544,14 @@
                 await B.waitFor(function () { return P().SelectedMacro && P().SelectedMacro.$id === macroId; }, 4000, "the macro picked to remove");
                 M.invoke(P(), "RemoveMacroCommand");
                 await B.waitFor(function () { return list(P().Macros).length === 0; }, 4000, "the macro removed");
+            }
+            for (var q = 0; q < otherPads.length; q++) {
+                var op = S.padOf(otherPads[q]), om = op && list(op.Macros)[0];
+                if (!op || !om) continue;
+                M.set(op, "SelectedMacro", om);
+                await B.waitFor(function () { var x = S.padOf(otherPads[q]); return x.SelectedMacro && x.SelectedMacro.$id === om.$id; }, 4000, "the second pad's macro picked");
+                M.invoke(S.padOf(otherPads[q]), "RemoveMacroCommand");
+                await B.waitFor(function () { return list(S.padOf(otherPads[q]).Macros).length === 0; }, 4000, "the second pad's macro removed");
             }
             [ONE, TWO].forEach(function (name) {
                 if (list(M.root().SoundPackages).some(function (p) { return p && p.Name === name; }))
