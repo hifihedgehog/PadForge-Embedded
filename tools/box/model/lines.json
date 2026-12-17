@@ -5628,6 +5628,47 @@
     "suffix": "    }\n}"
   },
   {
+    "name": "DevicesPage.ChatCommands.cs",
+    "source": "PadForge.App/Views/DevicesPage.xaml.cs",
+    "parts": [
+      {
+        "first": 6,
+        "last": 7
+      },
+      {
+        "first": 12,
+        "last": 13
+      },
+      {
+        "text": "    /// <summary>The Devices page's Manage Chat Commands, the Twitch Chat\n    /// row's tool, which opens the chat commands dialog, by the page's\n    /// own lines. The box makes one page for the Devices view model\n    /// (PageRoot.SdlMapping.cs). ShowDialog waits until the dialog\n    /// closes, and the page shows the dialog instead\n    /// (ChatCommands.cs).</summary>\n    public partial class DevicesPage : UserControl\n    {"
+      },
+      {
+        "first": 1092,
+        "last": 1094
+      },
+      {
+        "text": "            // 1095: ShowDialog.\n            ShowChatCommandsDialog(dlg);"
+      },
+      {
+        "first": 1096,
+        "last": 1096
+      }
+    ],
+    "check": {
+      "6": "using System.Windows;",
+      "7": "using System.Windows.Controls;",
+      "12": "namespace PadForge.Views",
+      "13": "{",
+      "24": "public partial class DevicesPage : UserControl",
+      "1092": "private void ManageChatCommands_Click(object sender, RoutedEventArgs e)",
+      "1094": "var dlg = new ChatCommandsDialog { Owner = Window.GetWindow(this) };",
+      "1095": "dlg.ShowDialog();",
+      "1096": "}"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
     "name": "CustomTelemetryFormatsDialog.Values.cs",
     "source": "PadForge.App/Views/CustomTelemetryFormatsDialog.xaml.cs",
     "parts": [
