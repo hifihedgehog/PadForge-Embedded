@@ -47,7 +47,7 @@
    PID Block Load and Pool reports that Linux's PID driver needs in the
    report descriptor it serves (pid_patch_at).
 
-   Usage: usbip-gadget UDC SOCKET... [--trace FILE]
+   Usage: usbip-gadget UDC SOCKET[,BUSID]... [--trace FILE]
           usbip-gadget --probe SOCKET
    UDC is the controller's name under /sys/class/udc. Raw Gadget binds to
    it under the gadget name in its uevent file (read_udc_driver). Run it with
@@ -476,16 +476,18 @@ lost:
     return NULL;
 }
 
-/* OP_REQ_IMPORT for bus ID 1-1, the bus ID HIDMaestro gives the device at
-   index 0 (UsbipEmulatedDevice BusIdFor), and its reply: the op header, then
-   usbip_usb_device, whose speed, IDs and codes follow its path and bus ID
-   (UsbipProtocol.WriteUsbipUsbDevice). */
-static void import_device(struct member *m, const char *path)
+/* OP_REQ_IMPORT for BUS, the bus ID HIDMaestro gives the device at its
+   index, 1-1 at index 0 (UsbipEmulatedDevice BusIdFor), and its reply: the
+   op header, then usbip_usb_device, whose speed, IDs and codes follow its
+   path and bus ID (UsbipProtocol.WriteUsbipUsbDevice). */
+static void import_device(struct member *m, const char *path, const char *bus)
 {
     struct sockaddr_un a;
     uint8_t req[8 + 32], rep[8 + DEVICE_BLOCK];
     if (strlen(path) >= sizeof a.sun_path)
         die("socket path too long", path);
+    if (strlen(bus) >= 32)
+        die("bus ID too long", bus);
     pthread_mutex_init(&m->send_lock, NULL);
     m->sock = socket(AF_UNIX, SOCK_STREAM, 0);
     if (m->sock < 0)
@@ -500,7 +502,7 @@ static void import_device(struct member *m, const char *path)
     req[1] = USBIP_VERSION & 0xff;
     req[2] = OP_REQ_IMPORT >> 8;
     req[3] = OP_REQ_IMPORT & 0xff;
-    strcpy((char *)req + 8, "1-1");
+    strcpy((char *)req + 8, bus);
     if (send_all(m, req, sizeof req) < 0)
         die("import request", strerror(errno));
     if (read_all(m, rep, 8) < 0)
@@ -1692,7 +1694,7 @@ static int probe(const char *path)
     char summary[256];
     nmembers = 1;
     members[0].index = 0;
-    import_device(&members[0], path);
+    import_device(&members[0], path, "1-1");
     reader_start(&members[0]);
     read_descriptors(&members[0]);
     present_member(&members[0]);
@@ -1841,7 +1843,7 @@ int main(int argc, char **argv)
     if (argc >= 5 && !strcmp(argv[argc - 2], "--trace"))
         nsockets -= 2;
     if (argc < 3 || nsockets < 1 || nsockets > MAX_MEMBERS || strlen(argv[1]) >= sizeof udc) {
-        fprintf(stderr, "usage: usbip-gadget UDC SOCKET... [--trace FILE]\n       usbip-gadget --probe SOCKET\n");
+        fprintf(stderr, "usage: usbip-gadget UDC SOCKET[,BUSID]... [--trace FILE]\n       usbip-gadget --probe SOCKET\n");
         return 2;
     }
     if (nsockets < argc - 2) {
@@ -1854,7 +1856,16 @@ int main(int argc, char **argv)
     for (int k = 0; k < nsockets; k++) {
         struct member *m = &members[nmembers];
         m->index = nmembers++;
-        import_device(m, argv[2 + k]);
+        /* PATH or PATH,BUSID: the device's bus ID on its socket, 1-1 when
+           none is given. */
+        static char path[sizeof ((struct sockaddr_un *)0)->sun_path];
+        const char *arg = argv[2 + k], *comma = strrchr(arg, ',');
+        size_t length = comma ? (size_t)(comma - arg) : strlen(arg);
+        if (length >= sizeof path)
+            die("socket path too long", arg);
+        memcpy(path, arg, length);
+        path[length] = 0;
+        import_device(m, path, comma ? comma + 1 : "1-1");
         reader_start(m);
         read_descriptors(m);
     }

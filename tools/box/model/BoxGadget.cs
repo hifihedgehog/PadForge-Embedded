@@ -273,7 +273,10 @@ namespace BoxModel
             }
             psi.ArgumentList.Add(_script);
             psi.ArgumentList.Add("-");
-            foreach (var plug in _plugs.Values) psi.ArgumentList.Add(plug.Socket);
+            // SOCKET,BUSID: the bus ID HIDMaestro gave the device on its
+            // socket (usbip-gadget.c, main).
+            foreach (var plug in _plugs.Values)
+                psi.ArgumentList.Add(string.IsNullOrEmpty(plug.Device.BusId) ? plug.Socket : plug.Socket + "," + plug.Device.BusId);
             if (_trace != null)
             {
                 psi.ArgumentList.Add("--trace");
