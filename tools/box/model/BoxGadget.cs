@@ -142,6 +142,9 @@ namespace BoxModel
                     if (refusal != null)
                         throw new HIDMaestro.HMResourceInUseException(refusal, "the box's USB device port", null);
                 }
+                // The devices on the port leave the computer while the bridge
+                // starts again, as an unplug: their motors stop.
+                Report("disconnect");
                 StopBridge();
                 lock (_lock)
                 {
@@ -153,7 +156,12 @@ namespace BoxModel
                     }
                     catch
                     {
+                        // The devices that were on the port come back without it.
                         _plugs.Remove(port);
+                        if (_plugs.Count > 0)
+                        {
+                            try { StartLocked(); } catch (Exception e) { _line("box-gadget: the bridge could not start: " + e.Message); }
+                        }
                         throw;
                     }
                 }
@@ -166,7 +174,12 @@ namespace BoxModel
         {
             lock (_ops)
             {
-                lock (_lock) _plugs.Remove(port);
+                // A create whose plug was refused ends its import with an
+                // unplug (PortDevice.EndImport). That port holds nothing, and
+                // the devices on the port stay as they are.
+                lock (_lock)
+                    if (!_plugs.Remove(port)) return;
+                Report("disconnect");
                 StopBridge();
                 string failure = null;
                 lock (_lock)
