@@ -892,6 +892,7 @@ static void pid_patch_prepare(void)
         static uint8_t b[MAX_XFER];
         int length = d[7] | d[8] << 8, at = -1;
         pid_why = "the device gave no whole report descriptor";
+        pid_ids = 0;
         if (length > 0 && length + (int)sizeof pid_reports <= MAX_XFER
             && get_descriptor(0x22, 0, iface, USB_RECIP_INTERFACE, b, length) == length)
             at = pid_patch_at(b, length);
@@ -1109,6 +1110,40 @@ static void *in_loop(void *arg)
     return NULL;
 }
 
+/* Reports out_loop has handed to the device as SET_REPORT that the device
+   has not answered yet. control() waits for them before it hands on the
+   host's next request, so the device takes the host's requests in the order
+   the host made them, as on the one control pipe HidD_SetOutputReport uses.
+   The host's OUT transfer ends when out_loop reads it, so without the wait
+   a Create New Effect that followed a Block Free could reach the device
+   first. */
+static pthread_mutex_t reroute_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t reroute_cond = PTHREAD_COND_INITIALIZER;
+static int reroutes;
+
+static void reroute_add(int k)
+{
+    pthread_mutex_lock(&reroute_lock);
+    reroutes += k;
+    if (!reroutes)
+        pthread_cond_broadcast(&reroute_cond);
+    pthread_mutex_unlock(&reroute_lock);
+}
+
+/* Waits for the rerouted reports, at most a control transfer's timeout and a
+   second. The condition variable keeps its default clock, CLOCK_REALTIME. */
+static void reroute_wait(void)
+{
+    struct timespec until;
+    clock_gettime(CLOCK_REALTIME, &until);
+    until.tv_sec += CONTROL_TIMEOUT_MS / 1000 + 1;
+    pthread_mutex_lock(&reroute_lock);
+    while (reroutes > 0)
+        if (pthread_cond_timedwait(&reroute_cond, &reroute_lock, &until) == ETIMEDOUT)
+            break;
+    pthread_mutex_unlock(&reroute_lock);
+}
+
 static void *out_loop(void *arg)
 {
     struct endpoint *e = arg;
@@ -1126,7 +1161,8 @@ static void *out_loop(void *arg)
        OUT pipe when the device has one (usbhid/hid-core.c 534), so without
        this the device never saw its Block Free or Device Control, and every
        effect a Linux host made took a block that was never freed. A
-       numbered report's first byte is its ID (hidraw.c 111). */
+       numbered report's first byte is its ID (hid-core.c 1891-1892, which
+       usbhid's OUT queue fills at usbhid/hid-core.c 545). */
     int as_set_report = pid.iface >= 0 && e->iface == pid.iface && pid.ids;
     snprintf(what, sizeof what, "out 0x%02x", e->addr);
     if (as_set_report)
@@ -1143,19 +1179,25 @@ static void *out_loop(void *arg)
             break;
         }
         hexline(what, r.data, (size_t)n);
-        int status = 0;
+        int status = 0, rerouted = as_set_report && n > 0;
         struct slot *s;
-        if (as_set_report && n > 0) {
+        if (rerouted) {
             const uint8_t setup[8] = { USB_DIR_OUT | USB_TYPE_CLASS | USB_RECIP_INTERFACE, 0x09 /* SET_REPORT */,
                                        r.data[0], 2 /* Output */, (uint8_t)e->iface, 0, (uint8_t)n, (uint8_t)(n >> 8) };
+            reroute_add(1);
             s = submit(0, 0, setup, r.data, n, 0);
         } else
             s = submit(e->addr & 0x0f, 0, NULL, r.data, n, e->interval);
         if (!s) {
+            if (rerouted)
+                reroute_add(-1);
             printf("%.6f %s: the data could not be sent, the endpoint stops\n", now_s(), what);
             break;
         }
-        if (await(s, &io_on, 0, &status, NULL, 0, NULL) < 0)
+        int waited = await(s, &io_on, 0, &status, NULL, 0, NULL);
+        if (rerouted)
+            reroute_add(-1);
+        if (waited < 0)
             break;
         if (status != 0)
             printf("%.6f %s: the device answered %d\n", now_s(), what, status);
@@ -1293,6 +1335,7 @@ static void control(const struct usb_ctrlrequest *c)
     int status, n = 0;
     char text[160];
 
+    reroute_wait();
     if (in && length) {
         status = control_xfer(setup, NULL, 0, ep0.data, sizeof ep0.data, &n, CONTROL_TIMEOUT_MS);
         if (status != 0) {
