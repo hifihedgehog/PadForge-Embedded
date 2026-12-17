@@ -232,9 +232,25 @@ namespace BoxModel
             }
         }
 
+        /// <summary>The library PadForge's SDL calls go to. The layer is taken
+        /// only when SDL's own calls resolve through it, as SDL_Init does, so a
+        /// layer built without SDL in its needed list leaves the box on SDL's
+        /// library and says so, in place of failing every SDL call.</summary>
+        static IntPtr LoadSdl()
+        {
+            if (s_sdlCalls != s_sdl)
+            {
+                IntPtr layer = NativeLibrary.Load(s_sdlCalls);
+                if (NativeLibrary.TryGetExport(layer, "SDL_Init", out _)) return layer;
+                s_line("NATIVE " + s_sdlCalls + " passes no SDL call, so SDL3 is " + s_sdl);
+                s_sdlCalls = s_sdl;
+            }
+            return NativeLibrary.Load(s_sdl);
+        }
+
         static IntPtr Resolve(string library, Assembly asker)
         {
-            if (library == "SDL3") return NativeLibrary.Load(s_sdlCalls);
+            if (library == "SDL3") return LoadSdl();
             // Linux's own C library, which the box's shims call
             // (shims/BoundaryHidWrite.cs). .NET's loader finds it.
             if (library == "libc") return IntPtr.Zero;
