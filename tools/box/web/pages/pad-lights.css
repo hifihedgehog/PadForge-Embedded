@@ -230,3 +230,48 @@
 /* A crossfeed level's cutoff and feed after its name (13094-13139): the
    markup's own two spaces before them, in the tertiary color. */
 .crossfeed-spec { white-space: pre; color: var(--TextFillColorTertiaryBrush); }
+/* The Parametric EQ's curve (EqCurveControl.cs, PadPage.xaml 13208-13211):
+   190 tall and 8 over the grid, its ground #30000000, its grid lines
+   #38C8C8C8 and the 0 dB line #70C8C8C8, each 1 wide, its numbers 12 in
+   the body face and the tertiary color, placed by their tops as DrawText
+   places them, its line 2 wide and its handles ringed 1.5 in white
+   (57-86, 178-235). The keyboard's ring is EmberFocusVisual (App.xaml
+   1537-1553), the theme's ring for a plain element: a line 1.5 wide in
+   the hot ember from 0.5 to 2 outside, its middle rounded at 6. */
+.lights-section .eq-curve-host { position: relative; height: 190px; margin-bottom: 8px; outline: none; }
+.lights-section .eq-curve-host.kb:focus::after {
+    content: ""; position: absolute; inset: -2px; pointer-events: none;
+    border: 1.5px solid var(--EmberHotBrush); border-radius: 6.75px;
+}
+.lights-section .eq-curve { display: block; width: 100%; height: 190px; }
+.lights-section .eq-ground { fill: #00000030; }
+.lights-section .eq-grid { stroke: #C8C8C838; stroke-width: 1; }
+.lights-section .eq-zero { stroke: #C8C8C870; stroke-width: 1; }
+.lights-section .eq-label {
+    fill: var(--TextFillColorTertiaryBrush); font-family: var(--BodyFontFamily); font-size: 12px; font-weight: 400;
+    dominant-baseline: text-before-edge;
+}
+.lights-section .eq-line { fill: none; stroke-width: 2; }
+.lights-section .eq-handle { stroke: #FFFFFF; stroke-width: 1.5; }
+/* The grid under the curve (13216-13305): its head 2 over the rows, its
+   words 12 in the tertiary color, and each row 1 from the next, both of
+   six columns, 78, 150, 108, 100, 102 and the rest. In a column the box
+   fills what its reset leaves, 6 before the next column. Remove Band is a
+   Button padded 6 by 2, at the left of its column. */
+.lights-section .eq-grid-row {
+    display: grid; grid-template-columns: 78px 150px 108px 100px 102px minmax(0, 1fr); align-items: center;
+}
+.lights-section .eq-head { margin-bottom: 2px; }
+.lights-section .eq-col-head { color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
+.lights-section .eq-bands { margin-bottom: 6px; }
+.lights-section .eq-band { margin: 1px 0; }
+.lights-section .eq-dock { display: flex; align-items: center; min-width: 0; margin-right: 6px; }
+.lights-section .eq-dock > .eq-fill { flex: 1 1 auto; min-width: 0; }
+.lights-section .ui-button.eq-remove { justify-self: start; padding: 2px 6px; }
+/* The buttons (13306-13321), 6 apart, then the last import's words in
+   the secondary color and the steps in the tertiary, 12 and wrapping, 6
+   under what is over them, the steps 620 wide at the most. */
+.lights-section .eq-buttons { display: flex; align-items: center; }
+.lights-section .eq-buttons > .ui-button + .ui-button { margin-left: 6px; }
+.lights-section .eq-status { margin-top: 6px; font-size: 12px; color: var(--TextFillColorSecondaryBrush); overflow-wrap: anywhere; }
+.lights-section .eq-how-to { margin-top: 6px; max-width: 620px; font-size: 12px; color: var(--TextFillColorTertiaryBrush); overflow-wrap: anywhere; }

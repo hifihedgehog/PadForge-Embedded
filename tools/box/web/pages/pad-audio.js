@@ -7,8 +7,8 @@
 // a pad that plays haptic tones: the mirror's Engage rows (12768-12866),
 // the tone filter (12868-12917), and the persona haptics and the Steam
 // Controller 2026's low-pass (12918-12968), and of the card's fold list
-// (13057-13439) the Crossfeed and Limiter lines. Those rows and the
-// Equalizer, Sound Macros and Sound Packages lines follow.
+// (13057-13439) the Crossfeed, Parametric EQ and Limiter lines. Those rows
+// and the Sound Macros and Sound Packages lines follow.
 //
 // The group reads PadForge's own objects as the box sends them: the slot's
 // PadViewModel, whose SelectedDeviceHas members say which rows show
@@ -31,7 +31,9 @@
         valueEdit = K.valueEdit, uiSlider = K.uiSlider, comboBox = K.comboBox, fillsSlot = K.fillsSlot,
         cardBorder = K.cardBorder, bareGroup = K.bareGroup, settingRow = K.settingRow,
         switchCheck = K.switchCheck, commandButton = K.commandButton, moreRow = K.moreRow, list = K.list,
-        format = K.format, sentAll = K.sentAll, foldTray = K.foldTray, foldCard = K.foldCard, fixed = K.fixed;
+        format = K.format, sentAll = K.sentAll, foldTray = K.foldTray, foldCard = K.foldCard, fixed = K.fixed,
+        svg = K.svg, roundEven = K.roundEven, settingReset = K.settingReset, keyboardRing = K.keyboardRing,
+        look = K.look, clamp = K.clamp;
 
     var RSQUO = String.fromCharCode(0x2019);
 
@@ -122,7 +124,43 @@
             "scale.", // 5480
         Pad_Audio_Reset_Crossfeed: "Reset Crossfeed", // 5481
         Pad_Audio_Reset_Limiter: "Reset Limiter", // 5484
-        Pad_Audio_Reset_LimiterCeiling: "Reset Ceiling" // 5485
+        Pad_Audio_Reset_LimiterCeiling: "Reset Ceiling", // 5485
+        Common_Enabled: "Enabled", // 75
+        Pad_AT_Frequency: "Frequency (Hz)", // 2006
+        Pad_Audio_Eq: "Parametric EQ", // 5446
+        Pad_Audio_Eq_Tooltip: "Per-band filters over the controller audio. Applied before the audio is encoded, " +
+            "so the limiter below keeps a boosted band from clipping.", // 5447
+        Pad_AudioEq_FoldHint: "Preamp, bands, import", // 5448
+        Pad_Audio_EqPreamp: "Preamp", // 5449
+        Pad_Audio_EqPreamp_Tooltip: "Overall level before the bands. AutoEq profiles ship a negative preamp so " +
+            "their boosts do not clip, and importing one sets this for you.", // 5450
+        Pad_Audio_EqCol_On: "On", // 5451
+        Pad_Audio_EqCol_Type: "Type", // 5452
+        Pad_Audio_EqType_Peaking: "Peak", // 5453
+        Pad_Audio_EqType_LowShelf: "Low Shelf", // 5454
+        Pad_Audio_EqType_HighShelf: "High Shelf", // 5455
+        Pad_Audio_EqType_HighPass: "High Pass", // 5456
+        Pad_Audio_EqType_LowPass: "Low Pass", // 5457
+        Pad_Audio_EqType_Notch: "Notch", // 5458
+        Pad_Audio_EqCol_Freq: "Frequency (Hz)", // 5459
+        Pad_Audio_EqCol_Gain: "Gain (dB)", // 5460
+        Pad_Audio_EqCol_Q: "Q", // 5461
+        Pad_Audio_EqAdd: "Add Band", // 5462
+        Pad_Audio_EqRemove: "Remove Band", // 5463
+        Pad_Audio_EqClear: "Clear", // 5464
+        Pad_Audio_EqImport: "Import from Clipboard", // 5465
+        Pad_Audio_EqImport_Tooltip: "Copy an AutoEq profile for your headphones, then click. Replaces the bands " +
+            "and sets the preamp. Nothing readable in the clipboard leaves the current EQ alone.", // 5466
+        Pad_Audio_EqImportFile: "Import from File" + String.fromCharCode(0x2026), // 5467
+        Pad_Audio_EqImportFile_Tooltip: "Pick the .txt AutoEq downloaded. This is the one to use: autoeq.app " +
+            "hands you a file rather than text you can copy.", // 5469
+        Pad_Audio_EqHowTo: "For a correction matched to your headphones: open autoeq.app, choose your model, " +
+            "pick Custom Parametric Eq and download it, then Import from File. The Graphic Eq download has no " +
+            "filter lines and will not import.", // 5470
+        Pad_Audio_Reset_Eq: "Reset Parametric EQ", // 5482
+        Pad_Audio_Reset_EqPreamp: "Reset Preamp", // 5483
+        Pad_Audio_EqCurve_Tooltip: "Drag a point to move its frequency and gain. Roll the wheel over a point to " +
+            "widen or narrow it." // 5486
     };
 
     // A part shown while a member of the PadViewModel is true
@@ -307,7 +345,7 @@
     function plainButton(src, cls, words, tip, obj, command) {
         var b = h("button", "ui-button audio-test-button" + (cls ? " " + cls : ""), words);
         b.type = "button";
-        b.title = tip;
+        if (tip) b.title = tip;
         return commandButton(src, b, obj, command);
     }
 
@@ -480,6 +518,588 @@
         return gated(src, pad, "SelectedDeviceHasDspChain", line);
     }
 
+    // The Parametric EQ line (13181-13338), for the same pads.
+
+    // EqBandType's values in their order, Peaking to Notch
+    // (Common/Input/MirrorDsp.cs 228-236), which the band's picker lists
+    // (EqBandTypeValues, PadPage.xaml 25-29) by the names
+    // EqBandTypeNameConverter gives them (Converter/
+    // EqBandTypeNameConverter.cs 20-31).
+    var EQ_TYPES = [
+        { text: SW.Pad_Audio_EqType_Peaking, value: "Peaking" },
+        { text: SW.Pad_Audio_EqType_LowShelf, value: "LowShelf" },
+        { text: SW.Pad_Audio_EqType_HighShelf, value: "HighShelf" },
+        { text: SW.Pad_Audio_EqType_HighPass, value: "HighPass" },
+        { text: SW.Pad_Audio_EqType_LowPass, value: "LowPass" },
+        { text: SW.Pad_Audio_EqType_Notch, value: "Notch" }
+    ];
+    // The types whose gain the handle stands at (GainForHandle,
+    // Controls/EqCurveControl.cs 237-246) and a drag writes (286-291).
+    var EQ_GAIN_TYPES = ["Peaking", "LowShelf", "HighShelf"];
+
+    // EqResponse (MirrorDsp.cs 428-508): a band's linear magnitude at one
+    // frequency, from the RBJ cookbook coefficients the filters are built
+    // with, at the chain's rate, 48000 (EqBand.MirrorSampleRate, 258), and
+    // the summed response of the enabled bands in dB. A band's members are
+    // floats on the box, so each is read as the float it is (Math.fround),
+    // and the clamps' bounds are floats as C# writes them. The highest
+    // frequency is 0.45 of the rate as a float (EqBand.MaxFrequencyHz,
+    // 247-261).
+    var EQ_RATE = 48000, EQ_MAX_HZ = Math.fround(EQ_RATE * Math.fround(0.45));
+    function eqMagnitude(b, hz) {
+        var w0 = 2 * Math.PI * clamp(Math.fround(b.FrequencyHz), 10, EQ_MAX_HZ) / EQ_RATE;
+        var q = clamp(Math.fround(b.Q), Math.fround(0.05), 20);
+        var alpha = Math.sin(w0) / (2 * q), cw = Math.cos(w0);
+        var A = Math.pow(10, clamp(Math.fround(b.GainDb), -30, 30) / 40);
+        var b0, b1, b2, a0, a1, a2, s2;
+        switch (b.Type) {
+            case "LowShelf":
+                s2 = 2 * Math.sqrt(A) * alpha;
+                b0 = A * ((A + 1) - (A - 1) * cw + s2);
+                b1 = 2 * A * ((A - 1) - (A + 1) * cw);
+                b2 = A * ((A + 1) - (A - 1) * cw - s2);
+                a0 = (A + 1) + (A - 1) * cw + s2;
+                a1 = -2 * ((A - 1) + (A + 1) * cw);
+                a2 = (A + 1) + (A - 1) * cw - s2;
+                break;
+            case "HighShelf":
+                s2 = 2 * Math.sqrt(A) * alpha;
+                b0 = A * ((A + 1) + (A - 1) * cw + s2);
+                b1 = -2 * A * ((A - 1) + (A + 1) * cw);
+                b2 = A * ((A + 1) + (A - 1) * cw - s2);
+                a0 = (A + 1) - (A - 1) * cw + s2;
+                a1 = 2 * ((A - 1) - (A + 1) * cw);
+                a2 = (A + 1) - (A - 1) * cw - s2;
+                break;
+            case "LowPass":
+                b0 = (1 - cw) / 2; b1 = 1 - cw; b2 = (1 - cw) / 2;
+                a0 = 1 + alpha; a1 = -2 * cw; a2 = 1 - alpha;
+                break;
+            case "HighPass":
+                b0 = (1 + cw) / 2; b1 = -(1 + cw); b2 = (1 + cw) / 2;
+                a0 = 1 + alpha; a1 = -2 * cw; a2 = 1 - alpha;
+                break;
+            case "Notch":
+                b0 = 1; b1 = -2 * cw; b2 = 1;
+                a0 = 1 + alpha; a1 = -2 * cw; a2 = 1 - alpha;
+                break;
+            default:
+                b0 = 1 + alpha * A; b1 = -2 * cw; b2 = 1 - alpha * A;
+                a0 = 1 + alpha / A; a1 = -2 * cw; a2 = 1 - alpha / A;
+        }
+        var w = 2 * Math.PI * clamp(hz, 1, EQ_RATE * 0.5 - 1) / EQ_RATE;
+        var cos1 = Math.cos(w), sin1 = Math.sin(w), cos2 = Math.cos(2 * w), sin2 = Math.sin(2 * w);
+        var numR = b0 + b1 * cos1 + b2 * cos2, numI = -(b1 * sin1 + b2 * sin2);
+        var denR = a0 + a1 * cos1 + a2 * cos2, denI = -(a1 * sin1 + a2 * sin2);
+        var num = Math.sqrt(numR * numR + numI * numI), den = Math.sqrt(denR * denR + denI * denI);
+        return den < 1e-12 ? 1 : num / den;
+    }
+    function eqMagnitudeDb(bands, hz) {
+        if (!bands.length) return 0;
+        var total = 1;
+        bands.forEach(function (b) { if (b.Enabled === true) total *= eqMagnitude(b, hz); });
+        return 20 * Math.log10(Math.max(total, 1e-6));
+    }
+
+    // A float in the custom format "0.##" or "0.###", as a band row's box
+    // shows it: the number to 7 significant digits, a float's precision
+    // for a custom format (Single.cs 2245 and Number.Formatting.cs 596-599
+    // in the dotnet-runtime-process clone), then to the format's last
+    // digit by the kit's fixed, with no trailing zero. .NET takes a half
+    // at the 7th digit to the even digit where toPrecision takes it up,
+    // which only a float whose exact value ends in a 5 right after its
+    // 7th digit can show.
+    function floatText(v, digits) {
+        if (typeof v !== "number" || !isFinite(v)) return "";
+        var f = Math.fround(v);
+        if (f === 0) return 1 / f < 0 ? "-0" : "0";
+        var t = fixed(Number(f.toPrecision(7)), digits);
+        return t.indexOf(".") < 0 ? t : t.replace(/0+$/, "").replace(/\.$/, "");
+    }
+    // The custom format "0.#" of a double, as the Preamp's box shows it.
+    function tenths(v) {
+        var t = fixed(v, 1);
+        return /\.0$/.test(t) ? t.slice(0, -2) : t;
+    }
+
+    // The curve (13208-13211): EqCurveControl (Controls/EqCurveControl.cs),
+    // 190 tall and 8 over the grid under it, with its tooltip. It draws, on
+    // a dark ground, the grid of frequencies and of 12 dB steps with their
+    // numbers, the response of the bands as a line of the look's curve
+    // color, and a handle at each band, hollow while the band is off (178-
+    // 235). A drag of a handle moves the band's frequency, and its gain for
+    // the types that have one (283-294), and the wheel over a handle widens
+    // or narrows it, Q times or over 1.15 (322-330). Frequency runs from 20
+    // to 20000 on a log scale and gain from -24 to 24 dB (32-34, 159-174).
+    // The box writes each change as PadForge's setters take it, so a
+    // dragged handle and a wheeled Q are drawn from what the page sent
+    // until the box's own values have come back (the kit's settle). Low
+    // frequencies stay on the left whatever the reading order (102-105).
+    // It takes the focus as a press on a handle gives it (270-281), and
+    // from the keyboard, which draws the look's ring (App.xaml 1537-1553,
+    // pad-lights.css).
+    var EQ_MIN_HZ = 20, EQ_TOP_HZ = 20000, EQ_MAX_DB = 24, EQ_HANDLE_R = 6, EQ_CURVE_HEIGHT = 190;
+    var EQ_GRID_HZ = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000];
+
+    function eqCurve(src, pad) {
+        var host = h("div", "eq-curve-host");
+        host.tabIndex = 0;
+        host.title = SW.Pad_Audio_EqCurve_Tooltip;
+        keyboardRing(src, host);
+        var root = svg("svg", { "class": "eq-curve", height: EQ_CURVE_HEIGHT, dir: "ltr", "aria-hidden": "true" }, host);
+        var width = 0, drag = null, captured = false, hover = null, sizes = {};
+        // What the page sent and the box has not yet answered: by band id,
+        // { FrequencyHz, GainDb, Q }.
+        var pending = {};
+        function bandsNow() {
+            return list(pad.EqBands).filter(function (b) { return b && typeof b === "object"; });
+        }
+        // The same band, by the id the box gave it.
+        function same(a, b) { return !!a && !!b && a.$id === b.$id; }
+        function listed(b) { return bandsNow().some(function (x) { return same(x, b); }); }
+        function valueOf(b, prop) {
+            var p = pending[b.$id];
+            return p && p[prop] !== undefined ? p[prop] : b[prop];
+        }
+        function asBand(b) {
+            return {
+                Enabled: b.Enabled === true, Type: b.Type, FrequencyHz: valueOf(b, "FrequencyHz"),
+                GainDb: valueOf(b, "GainDb"), Q: valueOf(b, "Q")
+            };
+        }
+        var logMin = Math.log10(EQ_MIN_HZ), logSpan = Math.log10(EQ_TOP_HZ) - Math.log10(EQ_MIN_HZ);
+        function xOf(hz) { return (Math.log10(clamp(hz, EQ_MIN_HZ, EQ_TOP_HZ)) - logMin) / logSpan * width; }
+        function hzOf(x) { return Math.pow(10, logMin + clamp(x / Math.max(1, width), 0, 1) * logSpan); }
+        function yOf(db) { return (0.5 - clamp(db, -EQ_MAX_DB, EQ_MAX_DB) / (2 * EQ_MAX_DB)) * EQ_CURVE_HEIGHT; }
+        function dbOf(y) { return (0.5 - clamp(y / Math.max(1, EQ_CURVE_HEIGHT), 0, 1)) * 2 * EQ_MAX_DB; }
+        function gainForHandle(b) {
+            var one = asBand(b);
+            if (EQ_GAIN_TYPES.indexOf(one.Type) >= 0) return Math.fround(one.GainDb);
+            return eqMagnitudeDb([one], Math.fround(one.FrequencyHz));
+        }
+        // A label 12 high in the body face, placed by its top left as
+        // DrawText places it, its width and height measured once a width.
+        function label(words, place) {
+            var t = svg("text", { "class": "eq-label" }, root);
+            t.textContent = words;
+            var size = sizes[words];
+            if (!size) {
+                var box = t.getBBox();
+                size = sizes[words] = { w: t.getComputedTextLength(), h: box.height };
+            }
+            var at = place(size);
+            t.setAttribute("x", at[0]);
+            t.setAttribute("y", at[1]);
+        }
+        function draw() {
+            root.textContent = "";
+            var w = width, hgt = EQ_CURVE_HEIGHT;
+            if (w <= 1) return;
+            svg("rect", { x: 0, y: 0, width: w, height: hgt, "class": "eq-ground" }, root);
+            EQ_GRID_HZ.forEach(function (hz) {
+                var x = roundEven(xOf(hz)) + 0.5;
+                svg("line", { x1: x, y1: 0, x2: x, y2: hgt, "class": "eq-grid" }, root);
+                var words = hz >= 1000 ? tenths(hz / 1000) + "k" : String(hz);
+                label(words, function (size) { return [Math.min(x + 3, w - size.w - 3), hgt - size.h - 1]; });
+            });
+            for (var db = -EQ_MAX_DB; db <= EQ_MAX_DB; db += 12) {
+                var y = roundEven(yOf(db)) + 0.5;
+                svg("line", { x1: 0, y1: y, x2: w, y2: y, "class": Math.abs(db) < 0.01 ? "eq-zero" : "eq-grid" }, root);
+                if (Math.abs(db) > 0.01) label((db > 0 ? "+" : "") + String(db), function () { return [3, y + 1]; });
+            }
+            var bands = bandsNow();
+            if (!bands.length) return;
+            var shaped = bands.map(asBand);
+            var steps = Math.max(64, Math.floor(w)), d = [];
+            for (var i = 0; i <= steps; i++) {
+                var px = i * w / steps;
+                d.push((i ? "L" : "M") + px.toFixed(2) + "," + yOf(eqMagnitudeDb(shaped, hzOf(px))).toFixed(2));
+            }
+            svg("path", { d: d.join(" "), "class": "eq-line", stroke: look("EmberCurveColor", "#F2652A") }, root);
+            bands.forEach(function (b) {
+                var hot = same(b, hover) || same(b, drag);
+                var fill = b.Enabled !== true ? "none" : hot ? look("EmberCurveHotColor", "#FF9D5D") : look("EmberCurveColor", "#F2652A");
+                svg("circle", {
+                    cx: xOf(Math.fround(valueOf(b, "FrequencyHz"))), cy: yOf(gainForHandle(b)), r: EQ_HANDLE_R,
+                    fill: fill, "class": "eq-handle"
+                }, root);
+            });
+        }
+        function redraw() { src.frame(draw); }
+        // The handle nearest the point, within 15 of it (HitTest, 256-268).
+        function hitTest(x, y) {
+            var best = null, bestD = EQ_HANDLE_R * 2.5;
+            bandsNow().forEach(function (b) {
+                var dx = x - xOf(Math.fround(valueOf(b, "FrequencyHz"))), dy = y - yOf(gainForHandle(b));
+                var dist = Math.sqrt(dx * dx + dy * dy);
+                if (dist < bestD) { bestD = dist; best = b; }
+            });
+            return best;
+        }
+        function at(e) {
+            var r = root.getBoundingClientRect();
+            return [e.clientX - r.left, e.clientY - r.top];
+        }
+        // A write of the page's, drawn at once and sent in the next frame,
+        // the latest of each member alone.
+        var sends = {};
+        function write(b, prop, value) {
+            var p = pending[b.$id] || (pending[b.$id] = {});
+            p[prop] = value;
+            sends[b.$id + " " + prop] = [b, prop, value];
+            src.frame(flush);
+            redraw();
+        }
+        function flush() {
+            var now = sends;
+            sends = {};
+            Object.keys(now).forEach(function (k) {
+                var s = now[k];
+                src.set(s[0], s[1], s[2]);
+                src.settle(s[0], s[1], function () {
+                    var p = pending[s[0].$id];
+                    if (p && p[s[1]] === s[2] && !(same(s[0], drag) && captured)) delete p[s[1]];
+                    redraw();
+                });
+            });
+        }
+        root.addEventListener("pointerdown", function (e) {
+            if (e.button !== 0) return;
+            var p = at(e);
+            drag = hitTest(p[0], p[1]);
+            if (drag) {
+                root.setPointerCapture(e.pointerId);
+                captured = true;
+                host.focus({ preventScroll: true });
+            }
+            redraw();
+        });
+        // A press takes the focus only on a handle, as above, and selects
+        // none of the numbers.
+        root.addEventListener("mousedown", function (e) { e.preventDefault(); });
+        root.addEventListener("pointermove", function (e) {
+            var p = at(e);
+            if (drag && captured) {
+                write(drag, "FrequencyHz", Math.fround(hzOf(p[0])));
+                if (EQ_GAIN_TYPES.indexOf(drag.Type) >= 0) write(drag, "GainDb", Math.fround(dbOf(p[1])));
+                return;
+            }
+            var hit = hitTest(p[0], p[1]);
+            if (!same(hit, hover) && (hit || hover)) {
+                hover = hit;
+                root.style.cursor = hit ? "move" : "";
+                redraw();
+            }
+        });
+        function release() {
+            var was = drag;
+            drag = null;
+            captured = false;
+            if (was) Object.keys(pending[was.$id] || {}).forEach(function (prop) {
+                src.settle(was, prop, function () {
+                    var p = pending[was.$id];
+                    if (p && p[prop] !== undefined && !same(was, drag)) delete p[prop];
+                    redraw();
+                });
+            });
+            redraw();
+        }
+        root.addEventListener("pointerup", function (e) {
+            if (e.button !== 0) return;
+            if (root.hasPointerCapture(e.pointerId)) root.releasePointerCapture(e.pointerId);
+            release();
+        });
+        root.addEventListener("lostpointercapture", function () { captured = false; });
+        root.addEventListener("pointerleave", function () {
+            if (captured) return;
+            hover = null;
+            root.style.cursor = "";
+            redraw();
+        });
+        root.addEventListener("wheel", function (e) {
+            if (!e.deltaY) return;
+            var p = at(e), b = hitTest(p[0], p[1]);
+            if (!b) return;
+            e.preventDefault();
+            var f = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+            write(b, "Q", Math.fround(clamp(Math.fround(valueOf(b, "Q")) * f, 0.05, 20)));
+        }, { passive: false });
+
+        var inner = null;
+        function watchBands() {
+            if (inner) inner.close();
+            inner = new Source();
+            bandsNow().forEach(function (b) {
+                inner.watch(b, ["Enabled", "Type", "FrequencyHz", "GainDb", "Q"], redraw);
+            });
+            if (hover && !listed(hover)) hover = null;
+            if (drag && !listed(drag)) { drag = null; captured = false; }
+            redraw();
+        }
+        watchBands();
+        src.watch(pad, "EqBands", watchBands);
+        src.offs.push(function () { if (inner) inner.close(); });
+        var sizer = new ResizeObserver(function (entries) {
+            width = entries[0].contentRect.width;
+            sizes = {};
+            redraw();
+        });
+        sizer.observe(root);
+        src.offs.push(function () { sizer.disconnect(); });
+        return host;
+    }
+
+    // The grid's six columns, the header's and each row's alike
+    // (13229-13236 and 13253-13260): 78, 150, 108, 100, 102 and the rest.
+    function eqGrid(cls) { return h("div", "eq-grid-row" + (cls ? " " + cls : "")); }
+
+    // A box and its reset in a column (13269-13295): the reset docked at the
+    // right, the box filling the rest and taking Tab first (TabIndex 0,
+    // KeyboardNavigation.TabNavigation Local), 6 before the next column.
+    // The box is the part with the eq-fill class, which the shared
+    // ComboBox's box takes from its select.
+    function eqDock(part, reset) {
+        var dock = h("div", "eq-dock");
+        dock.appendChild(part);
+        dock.appendChild(reset);
+        return dock;
+    }
+
+    // WPF-UI's CheckBox with no words, named Enabled for a screen reader
+    // (13262), the shared one (web/README.md, CheckBox).
+    function bandCheck(src, band) {
+        var lab = h("label", "ui-check");
+        lab.setAttribute("data-ui", "CheckBox");
+        var input = el("input", null, null, lab);
+        input.type = "checkbox";
+        input.setAttribute("aria-label", SW.Common_Enabled);
+        function shown(v) {
+            input.checked = v === true;
+            if (UI && UI.refresh) UI.refresh(input);
+        }
+        shown(band.Enabled);
+        input.addEventListener("change", function () {
+            src.set(band, "Enabled", input.checked);
+            src.settle(band, "Enabled", shown);
+        });
+        src.watch(band, "Enabled", shown);
+        return lab;
+    }
+
+    // A band's row (13246-13302): On with its reset in a SettingRow 44
+    // tall, then Type, Frequency, Gain and Q, each with its reset, which
+    // runs the band's ResetSettingCommand for its member
+    // (SettingResetCommands.cs 1333-1380), and Remove Band, which runs the
+    // pad's RemoveEqBandCommand with the band (PadViewModel.AudioDsp.cs
+    // 78-86). Each box writes as it loses the focus, and the band's setter
+    // holds Frequency to 10 to 21600, Gain to -30 to 30 and Q to 0.05 to 20
+    // (331-357). The boxes show Frequency and Gain as "0.##" and Q as
+    // "0.###".
+    function bandRow(src, pad, band) {
+        var row = eqGrid("eq-band");
+        row.appendChild(settingRow({ minHeight: 44 }).add(
+            bandCheck(src, band),
+            settingReset(src, band, "ResetSettingCommand", SW.Common_Enabled, "Enabled")));
+        var type = comboBox(src, band, "Type", EQ_TYPES, {});
+        type.classList.add("eq-fill");
+        row.appendChild(eqDock(type, settingReset(src, band, "ResetSettingCommand", SW.Pad_Audio_EqCol_Type, "Type")));
+        [["FrequencyHz", SW.Pad_AT_Frequency, 2], ["GainDb", SW.Pad_Audio_EqCol_Gain, 2], ["Q", SW.Pad_Audio_EqCol_Q, 3]].forEach(function (c) {
+            var box = valueEdit(src, band, c[0], { box: "text-box", cls: "eq-fill", format: function (v) { return floatText(v, c[2]); } });
+            row.appendChild(eqDock(box, settingReset(src, band, "ResetSettingCommand", c[1], c[0])));
+        });
+        var remove = h("button", "ui-button eq-remove");
+        remove.type = "button";
+        remove.title = SW.Pad_Audio_EqRemove;
+        remove.setAttribute("aria-label", SW.Pad_Audio_EqRemove);
+        var glyph = el("i", null, null, remove);
+        glyph.setAttribute("data-ui", "DecorativeSymbolIcon");
+        glyph.setAttribute("data-symbol", "Delete24");
+        row.appendChild(commandButton(src, remove, pad, "RemoveEqBandCommand", band));
+        return row;
+    }
+
+    // The rows (13243-13305), one for each band in EqBands, in its order. A
+    // band that stays keeps its row, as an ItemsControl keeps an item's
+    // container, so a box being typed in keeps what it holds while another
+    // band comes or goes. Each row's watches end with the row.
+    function bandRows(src, pad) {
+        var box = h("div", "eq-bands");
+        var rows = {};
+        function sync() {
+            var bands = list(pad.EqBands).filter(function (b) { return b && typeof b === "object"; });
+            var keep = {};
+            bands.forEach(function (b) { keep[b.$id] = true; });
+            Object.keys(rows).forEach(function (id) {
+                if (keep[id]) return;
+                rows[id].src.close();
+                if (rows[id].row.parentNode) rows[id].row.parentNode.removeChild(rows[id].row);
+                delete rows[id];
+            });
+            bands.forEach(function (b, i) {
+                var r = rows[b.$id];
+                var made = !r;
+                if (made) {
+                    var own = new Source();
+                    r = rows[b.$id] = { src: own, row: bandRow(own, pad, b) };
+                }
+                if (box.children[i] !== r.row) box.insertBefore(r.row, box.children[i] || null);
+                // The section's upgrade draws the rows it finds. A row made
+                // after it is drawn here.
+                if (made && box.isConnected && UI && UI.upgrade) UI.upgrade(r.row);
+            });
+        }
+        sync();
+        src.watch(pad, "EqBands", sync);
+        src.offs.push(function () {
+            Object.keys(rows).forEach(function (id) { rows[id].src.close(); });
+            rows = {};
+        });
+        return box;
+    }
+
+    // Import from File (13313-13315): the computer's own file picker, which
+    // offers AutoEq's text files first and every file after them, as the
+    // dialog's filter does (FileDialog_AutoEqFilter, Strings.resx 3639),
+    // then the file to the box at /transfer/ marked for an open dialog, and
+    // its token to ImportAutoEqFile, which runs PadForge's command with the
+    // file as the dialog's pick.
+    // WPF's file dialog holds the
+    // window until it closes, so a second press waits for the first file to
+    // reach the box.
+    function importFromFile(src, pad, state) {
+        if (state.uploading || !src.has(pad, "ImportAutoEqFile")) return;
+        var input = h("input");
+        input.type = "file";
+        input.accept = ".txt";
+        input.addEventListener("change", function () {
+            var file = input.files && input.files[0];
+            if (!file || src.closed) return;
+            state.uploading = true;
+            global.fetch("/transfer/", {
+                method: "POST",
+                credentials: "same-origin",
+                cache: "no-store",
+                headers: { "X-PadForge-File": encodeURIComponent(file.name), "X-PadForge-Open": "1" },
+                body: file
+            }).then(function (r) {
+                return r.status === 200 ? r.json() : null;
+            }).then(function (answer) {
+                if (answer && typeof answer.token === "string") src.invoke(pad, "ImportAutoEqFile", { token: answer.token });
+            }, function () { }).then(function () { state.uploading = false; });
+        });
+        input.click();
+    }
+
+    // Import from Clipboard (13316-13318): PadForge's command reads the
+    // clipboard (PadViewModel.AudioDsp.cs 213-232), which on the box is the
+    // box's own. This computer's clipboard, where the browser lets the page
+    // read it, goes on the box's first (SetClipboardText, for the box's
+    // Clipboard), as the Settings page's Add Rows does (pages/settings.js,
+    // addRows). Where the browser does not, or the read or its upload
+    // fails, the import takes what the box's clipboard holds.
+    function importFromClipboard(src, pad) {
+        var md = src.model(), root = md ? md.root() : null, clip = global.navigator.clipboard;
+        function run() { if (src.has(pad, "ImportAutoEqCommand")) src.invoke(pad, "ImportAutoEqCommand"); }
+        if (!global.isSecureContext || !clip || !clip.readText || !src.has(root, "SetClipboardText")) {
+            run();
+            return;
+        }
+        clip.readText().then(function (text) {
+            return global.fetch("/transfer/", {
+                method: "POST",
+                credentials: "same-origin",
+                cache: "no-store",
+                headers: { "X-PadForge-Paste": "1" },
+                body: text
+            }).then(function (r) {
+                return r.status === 200 ? r.json() : null;
+            }).then(function (answer) {
+                if (answer && typeof answer.token === "string") src.invoke(root, "SetClipboardText", { token: answer.token });
+            });
+        }).then(run, run);
+    }
+
+    var EQ_PAD_MEMBERS = ["EqBands", "EqImportStatus", "HasEqImportStatus"];
+    var EQ_CONFIG_MEMBERS = ["AudioEqEnabled", "AudioEqPreampDb"];
+
+    // The line: F404 at 18, for which DataBarVertical24 stands in at 20.89
+    // (F404 inks 0.875 by 0.875 of its em, DataBarVertical24 0.728 by
+    // 0.754 of its box). Its switch and reset stand on the line, open or
+    // closed (13185-13194). Its icon lights while the EQ is on (IsOn), and
+    // the line opens only then (CanOpen), its settings shown then too
+    // (13196). The reset turns the EQ off, sets the preamp to 0 and clears
+    // the bands (PadViewModel.AudioDsp.cs 259-268). Under the line: Preamp,
+    // a double in dB from -30 to 12 on DzSlider's tenths, its box "0.#"
+    // (DeviceSlotConfig.cs 448-456, reset to 0, 254-257), the curve, the
+    // grid's head and its rows, the buttons, the last import's words in the
+    // secondary color while there are any, and the steps to an AutoEq
+    // profile in the tertiary color, 620 wide at the most. Null where the
+    // box has not sent the members it binds.
+    function eqLine(src, pad, cfg) {
+        if (!sentAll(pad, EQ_PAD_MEMBERS) || !sentAll(cfg, EQ_CONFIG_MEMBERS)) return null;
+        var sw = h("span", "fold-switch");
+        sw.appendChild(switchCheck(src, cfg, "AudioEqEnabled", SW.Pad_Audio_Eq, SW.Pad_Audio_Eq_Tooltip));
+        sw.appendChild(resetButton(src, pad, "ResetEqCommand", SW.Pad_Audio_Reset_Eq));
+        var line = foldCard(src, {
+            key: "Pad.Sound.Eq", header: SW.Pad_Audio_Eq, hint: SW.Pad_AudioEq_FoldHint,
+            description: SW.Pad_Audio_Eq_Tooltip, symbol: "DataBarVertical24", size: 20.89, sw: sw
+        });
+        var body = el("div", null, null, line.body);
+        body.appendChild(realRow(src, {
+            obj: cfg, prop: "AudioEqPreampDb", label: SW.Pad_Audio_EqPreamp, labelTip: SW.Pad_Audio_EqPreamp_Tooltip,
+            min: -30, max: 12, tick: 0.1, format: tenths, unit: "dB", resetObj: pad, command: "ResetEqPreampCommand",
+            tip: SW.Pad_Audio_Reset_EqPreamp
+        }));
+        body.appendChild(eqCurve(src, pad));
+        var head = eqGrid("eq-head");
+        [SW.Pad_Audio_EqCol_On, SW.Pad_Audio_EqCol_Type, SW.Pad_Audio_EqCol_Freq, SW.Pad_Audio_EqCol_Gain, SW.Pad_Audio_EqCol_Q].forEach(function (w) {
+            el("span", "eq-col-head", w, head);
+        });
+        body.appendChild(head);
+        body.appendChild(bandRows(src, pad));
+
+        // The buttons (13306-13321): Add Band, Import from File..., Import
+        // from Clipboard and Clear, padded 10 by 4, 6 apart.
+        var buttons = el("div", "eq-buttons", null, body);
+        buttons.appendChild(plainButton(src, null, SW.Pad_Audio_EqAdd, null, pad, "AddEqBandCommand"));
+        var state = { uploading: false };
+        var fromFile = h("button", "ui-button audio-test-button", SW.Pad_Audio_EqImportFile);
+        fromFile.type = "button";
+        fromFile.title = SW.Pad_Audio_EqImportFile_Tooltip;
+        function fileOn() { fromFile.disabled = !src.has(pad, "ImportAutoEqFile"); }
+        fileOn();
+        fromFile.addEventListener("click", function () { importFromFile(src, pad, state); });
+        buttons.appendChild(fromFile);
+        var fromClip = h("button", "ui-button audio-test-button", SW.Pad_Audio_EqImport);
+        fromClip.type = "button";
+        fromClip.title = SW.Pad_Audio_EqImport_Tooltip;
+        fromClip.disabled = !src.has(pad, "ImportAutoEqCommand");
+        fromClip.addEventListener("click", function () { importFromClipboard(src, pad); });
+        buttons.appendChild(fromClip);
+        buttons.appendChild(plainButton(src, null, SW.Pad_Audio_EqClear, null, pad, "ClearEqBandsCommand"));
+
+        // The last import's words (13327-13329), shown while there are any.
+        var status = el("div", "eq-status", null, body);
+        function statusShown() {
+            status.textContent = typeof pad.EqImportStatus === "string" ? pad.EqImportStatus : "";
+            show(status, pad.HasEqImportStatus === true);
+        }
+        statusShown();
+        src.watch(pad, ["EqImportStatus", "HasEqImportStatus"], statusShown);
+        el("div", "eq-how-to", SW.Pad_Audio_EqHowTo, body);
+
+        function on(v) {
+            var yes = v === true;
+            line.setOn(yes);
+            line.setAttribute("data-can-open", yes ? "true" : "false");
+            show(body, yes);
+            if (UI && UI.refresh) UI.refresh(line);
+        }
+        on(cfg.AudioEqEnabled);
+        src.watch(cfg, "AudioEqEnabled", on);
+        return gated(src, pad, "SelectedDeviceHasDspChain", line);
+    }
+
     // The Limiter line (13339-13366), for the same pads: EC48 at 18, for
     // which TopSpeed24 stands in at 16.51 (EC48 inks 1.0 by 0.687 of its
     // em, TopSpeed24 0.832 by 0.749 of its box). Its switch and reset stand
@@ -523,7 +1143,7 @@
     // The tray with the folds the page draws, in the markup's order.
     function soundTray(src, pad, cfg) {
         var tray = foldTray();
-        [crossfeedLine(src, pad, cfg), limiterLine(src, pad, cfg)].forEach(function (line) {
+        [crossfeedLine(src, pad, cfg), eqLine(src, pad, cfg), limiterLine(src, pad, cfg)].forEach(function (line) {
             if (line) tray.appendChild(line);
         });
         return tray;
