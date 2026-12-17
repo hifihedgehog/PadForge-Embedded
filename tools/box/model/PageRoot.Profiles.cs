@@ -87,6 +87,19 @@ public sealed partial class PageRoot
         // this call alone (Transfers.cs). When they wrote the file, the page
         // gets { "op": "transfer", "name": text, "url": text } and fetches
         // the url once.
+        // A row of the title bar's profile switcher (MainWindow.xaml.cs
+        // 5834-5997), which lists the Profiles page's ProfileItems: the
+        // row's click runs ActivateProfileFromSwitcher (5976-5980 and
+        // 5999-6029), which loads the row's profile as Load does, or goes
+        // back to Default. arg: the row, as {"$ref": id}, one of
+        // ProfileItems.
+        Add(gw, typeof(PadForge.ViewModels.SettingsViewModel), "ActivateProfileFromSwitcher", (o, a, ids) =>
+        {
+            if (a.ValueKind != JsonValueKind.Object || !a.TryGetProperty("$ref", out var r) || r.ValueKind != JsonValueKind.Number
+                || ids.Find(r.GetInt64()) is not PadForge.ViewModels.ProfileListItem row
+                || !((PadForge.ViewModels.SettingsViewModel)o).ProfileItems.Contains(row)) return;
+            _profiles.PickFromSwitcher(row);
+        });
         Add(gw, typeof(PadForge.ViewModels.SettingsViewModel), "ExportProfile", (o, a, ids) =>
         {
             if (a.ValueKind != JsonValueKind.Object || !a.TryGetProperty("$ref", out var r) || r.ValueKind != JsonValueKind.Number
