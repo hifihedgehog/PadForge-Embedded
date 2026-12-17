@@ -173,6 +173,9 @@
         Pad_Mapping_Kind_Tooltip: "Direct - read the source descriptor. Toggle - one press holds the output on and the next press releases it. Rapid Trigger - past the deadzone, a small rise releases and a small push presses again. Incremental - ramp an accumulator via Up/Down buttons. Invert On Hold - flip the row’s output while a modifier button is held. Ramp - a time-based axis envelope (attack and release) driven by Up/Down direction keys.", // 2429
         Pad_HeaderSource: "Source", // 2402
         Pad_Mapping_ExtraSourcePickerTooltip: "Pick the source from any device assigned to this slot.", // 2549
+        Mapping_Preview: "Preview", // 3449
+        Mapping_Preview_Tooltip: "Shows how this family follows your own mouse. Nothing is mapped until you pick it.", // 3450
+        Mapping_Preview_Moving: "Previewing. Move your mouse.", // 3451
         Pad_Row_Up: "Up", // 2410
         Pad_Mapping_Up_IconTooltip: "Button that ramps the accumulator upward while held", // 2430
         ResetLabel_UpInput: "Up Input", // 5800
@@ -4277,6 +4280,99 @@
         refillPickers(ed);
     }
 
+    // SourceInputChoice (PadPage.xaml 761-809): an entry of the Source
+    // picker, at most 460 wide. Its name is cut short with an ellipsis. In
+    // the open list a mouse family's entry shows under its name what the
+    // family does (DescriptionLine, 789-790), at 12 in the secondary text,
+    // 1 under the name, and 12 to the right of its words its Preview
+    // (765-769): 28 tall at the least, padded 12,2, its word at 13. While
+    // Preview pins the family the gauge stands there instead (770-786),
+    // 132 wide, padded 8, corners 6, a line of 1 in the soft steel line on
+    // the steel ground: the line that it previews, at 12 in the secondary
+    // text, a track of half a circle drawn 6 wide in the steel line with
+    // the lit arc over it in ember (776-779), and the words of where the
+    // family holds the stick, read out as they change. The closed box shows
+    // the name alone, as the parts under it bind to a ComboBoxItem only
+    // the open list has (data-box-words).
+    //
+    // Preview keeps its press, as a button in a ComboBoxItem marks it
+    // handled (ButtonBase.cs 413-418), so the entry is not picked and the
+    // list stays open, and it sends MousePreview_Click with the entry and
+    // the picker's line (PadPage.xaml.cs 5674-5690). The box pins the
+    // family, or lets it go when it is pinned already (PinCommand,
+    // MouseFamilyPreview.cs 103-120), and MouseFamilyPreview on the root
+    // then names the pinned entry, its value and its words. The entry's
+    // IsPreviewing, which the markup reads, is true while the preview pins
+    // it (Pin and Stop, 122-163).
+    var previewViews = [];
+
+    function sourceItemView(line) {
+        return function (o) {
+            var m = bm(), c = m && m.byId ? m.byId(+o.value) : null;
+            var dock = h("div", "pm-src-item");
+            var words = dock.appendChild(h("div", "pm-src-words"));
+            words.appendChild(h("div", "pm-src-name", o.textContent));
+            var said = o.getAttribute("data-description");
+            if (said) words.appendChild(h("div", "pm-src-description", said));
+            if (c && c.HasPreview === true) {
+                var side = dock.appendChild(h("div", "pm-src-side"));
+                var button = side.appendChild(h("button", "ui-button pm-src-preview", MW.Mapping_Preview));
+                button.type = "button";
+                button.tabIndex = -1;
+                button.title = MW.Mapping_Preview_Tooltip;
+                button.setAttribute("aria-label", MW.Mapping_Preview);
+                button.setAttribute("data-own-press", "");
+                button.addEventListener("click", function () {
+                    if (sec && sec.pad && line && line.$id !== undefined)
+                        run(sec.pad, "MousePreview_Click", { $ref: c.$id, line: { $ref: line.$id } });
+                });
+                var gauge = side.appendChild(h("div", "pm-src-gauge"));
+                gauge.appendChild(h("div", "pm-src-gauge-words", MW.Mapping_Preview_Moving));
+                var art = svgEl("svg", { width: 114, height: 60, viewBox: "0 0 114 60", "class": "pm-src-gauge-art", "aria-hidden": "true" });
+                art.appendChild(svgEl("path", { d: "M 10,52 A 47,47 0 0 1 104,52", "class": "pm-src-gauge-track" }));
+                var arc = art.appendChild(svgEl("path", { d: "", "class": "pm-src-gauge-arc" }));
+                gauge.appendChild(art);
+                var caption = gauge.appendChild(h("div", "pm-src-gauge-words"));
+                caption.setAttribute("aria-live", "polite");
+                var view = { choice: c, button: button, gauge: gauge, arc: arc, caption: caption };
+                previewViews.push(view);
+                syncPreview(view);
+            }
+            return dock;
+        };
+    }
+
+    // ArcOf (MouseFamilyPreview.cs 287-306), the Path the gauge's lit arc
+    // binds (Arc, 96-99): a half circle of radius 47 centered at (57, 52), lit
+    // from its top toward the side the value leans, a quarter of the circle
+    // at full deflection, and nothing under 0.005.
+    function previewArc(value) {
+        var cx = 57, cy = 52, r = 47;
+        var v = typeof value === "number" && isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0;
+        if (Math.abs(v) < 0.005) return "";
+        var a = v * Math.PI / 2;
+        return "M " + cx + "," + (cy - r) + " A " + r + "," + r + " 0 0 " + (v > 0 ? 1 : 0) + " "
+            + (cx + r * Math.sin(a)) + "," + (cy - r * Math.cos(a));
+    }
+
+    function syncPreview(view) {
+        var m = bm(), root = m && m.root ? m.root() : null, fp = root ? root.MouseFamilyPreview : null;
+        var pinned = !!fp && !!fp.Pinned && fp.Pinned.$id === view.choice.$id;
+        view.button.hidden = pinned;
+        view.gauge.hidden = !pinned;
+        if (!pinned) return;
+        view.arc.setAttribute("d", previewArc(fp.Value));
+        var words = typeof fp.Caption === "string" ? fp.Caption : "";
+        if (view.caption.textContent !== words) view.caption.textContent = words;
+    }
+
+    // The open list's entries follow the preview. An entry the list no
+    // longer shows goes from the list here.
+    function syncPreviews() {
+        previewViews = previewViews.filter(function (view) { return view.gauge.isConnected; });
+        previewViews.forEach(syncPreview);
+    }
+
     // A LineInputPicker over a list of inputs, choosing obj[prop]
     // (SelectedItem). A list of the line's own is drawn again when the line
     // sends it.
@@ -4287,6 +4383,14 @@
         if (o.width) s.style.width = o.width + "px";
         if (o.ek) s.setAttribute("data-ek", o.ek);
         var p = { select: s, list: listOf, chosen: function () { return obj[prop]; }, describe: !!o.describe, unfiltered: !!o.unfiltered };
+        if (o.source) {
+            // The Source picker's entries (SourceInputChoice), the closed
+            // box showing the name alone, and DropDownClosed, which ends a
+            // Preview (PadPage.xaml 1362-1368, PadPage.xaml.cs 5692-5694).
+            s.setAttribute("data-box-words", "");
+            s.boxItemView = sourceItemView(obj);
+            s.addEventListener("dropdownclosed", function () { if (sec) run(sec.pad, "SourcePicker_DropDownClosed"); });
+        }
         bag.pickers.push(p);
         fillChoices(p);
         s.addEventListener("change", function () {
@@ -4443,7 +4547,7 @@
         var cell = h("div", "sl-source");
         var own = h("div", "sl-own");
         own.appendChild(inputPicker(ed, line, "SelectedInput", function () { return r.AvailableInputs; },
-            { label: MW.Pad_HeaderSource, tip: MW.Pad_Mapping_ExtraSourcePickerTooltip, ek: "input", describe: true }));
+            { label: MW.Pad_HeaderSource, tip: MW.Pad_Mapping_ExtraSourcePickerTooltip, ek: "input", describe: true, source: true }));
         own.appendChild(recordButton(ed, line, "sl-ownrecord", "record"));
         own.appendChild(clearButton(bag, line, "clear"));
         cell.appendChild(own);
@@ -5317,6 +5421,8 @@
         el.appendChild(root);
         UI.upgrade(sec.head.el);
         if (sec.pad) hear(sec.pad, "*", onPadChange, sec.padOffs);
+        var mroot = bm() && bm().root ? bm().root() : null;
+        if (mroot && mroot.MouseFamilyPreview) hear(mroot.MouseFamilyPreview, "*", syncPreviews, sec.padOffs);
         // The rename popup follows the box's, from the head's first drawing
         // on (renderHead).
         var rename = renamePopup();

@@ -854,6 +854,11 @@
             var it = t.closest(".ui-combo-item");
             if (it && list.contains(it)) {
                 if (it.getAttribute("aria-disabled")) return;
+                // A button an item view holds, marked data-own-press, keeps
+                // its press: a ButtonBase marks the press handled, so the
+                // ComboBoxItem is not picked and the list stays open
+                // (ButtonBase.cs 413-418, ComboBoxItem.cs 93-117).
+                if (t.closest("[data-own-press]")) return;
                 e.stopPropagation();
                 restOfPress("click", e.pointerType === "mouse", e);
                 choose(+it.dataset.index);
@@ -1192,7 +1197,7 @@
             list.addEventListener("click", function (e) {
                 if (e.isTrusted && e.detail > 0) return;
                 var it = e.target.closest(".ui-combo-item");
-                if (!it || it.getAttribute("aria-disabled")) return;
+                if (!it || it.getAttribute("aria-disabled") || e.target.closest("[data-own-press]")) return;
                 close();
                 pick(+it.dataset.index);
             });

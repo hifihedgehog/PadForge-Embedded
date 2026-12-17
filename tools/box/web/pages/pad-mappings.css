@@ -1098,3 +1098,28 @@
 }
 .pad-kit .text-box.pm-ext-number:not(:hover):not(:focus):not(:disabled) { background: var(--SteelFieldBrush); }
 .pad-kit .text-box.pm-ext-id { width: 78px; }
+
+/* The Source picker's entries (SourceInputChoice, PadPage.xaml 761-809),
+   drawn in the shared list's items (pages/pad-mappings.js,
+   sourceItemView): at most 460 wide, the words filling what the Preview
+   leaves. The name keeps one line, cut short with an ellipsis, and a
+   mouse family's line under it wraps, at 12 in the secondary text, 1
+   under the name (789-790). The Preview, 12 to the right of the words at
+   their top, is 28 tall at the least, padded 12,2, its word at 13
+   (765-769). The gauge in its place is 132 wide, padded 8, corners 6, a
+   line of 1 in the soft steel line on the steel ground, its words at 12 in
+   the secondary text and wrapping, and its art 114 by 60, 4 under the
+   first line and 2 over the last, the track and the lit arc drawn 6 wide
+   with round caps, in the steel line and in ember (770-786). */
+.pm-src-item { display: flex; align-items: flex-start; max-width: 460px; }
+.pm-src-words { flex: 1 1 auto; min-width: 0; }
+.pm-src-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pm-src-description { margin-top: 1px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; line-height: normal; white-space: normal; overflow-wrap: break-word; }
+.pm-src-side { flex: none; margin-left: 12px; }
+.ui-button.pm-src-preview { min-height: 28px; padding: 2px 12px; font-size: 13px; }
+.pm-src-gauge { box-sizing: border-box; width: 132px; padding: 8px; border: 1px solid var(--SteelLineSoftBrush); border-radius: 6px; background: var(--SteelGroundBrush); }
+.pm-src-gauge-words { color: var(--TextFillColorSecondaryBrush); font-size: 12px; line-height: normal; white-space: normal; overflow-wrap: break-word; }
+.pm-src-gauge-art { display: block; margin: 4px 0 2px; }
+.pm-src-gauge-track, .pm-src-gauge-arc { fill: none; stroke-width: 6; stroke-linecap: round; }
+.pm-src-gauge-track { stroke: var(--SteelLineBrush); }
+.pm-src-gauge-arc { stroke: var(--EmberBrush); }
