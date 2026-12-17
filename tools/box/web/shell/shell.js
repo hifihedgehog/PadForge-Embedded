@@ -1208,7 +1208,7 @@
         stops[(at + step + stops.length) % stops.length].focus();
     }
 
-    // Full Screen (MainWindow.xaml 168-210, FullScreenBtn_Click,
+    // Full Screen (FullScreenBtn, MainWindow.xaml 168-210, and its click,
     // MainWindow.xaml.cs 6840-6882): the title bar's fourth button, 40 by
     // 32, 10 under the bar's top, after the pill. It is clear at rest and
     // takes the title bar's buttons' fill under the pointer, #17FFFFFF on
