@@ -50,6 +50,9 @@
         Home_Device_Sending: "Sending input now",                       // 350
         Home_Controllers: "Controllers",                                // 354
         Home_OpenExtras: "Open Extras",                                 // 363
+        Home_ExtrasInUse: "Extras in Use",                              // 355
+        Home_ExtraOn_Format: "On. {0}",                                 // 356
+        Home_MoreExtras: "{0} more in [Extras]. An extra is off until you turn it on.", // 362
         Home_Offer_Use: "Use It",                                       // 366
         Home_RecordingWaiting_Review: "Review",                         // 1420
         Review_Delete: "Delete",                                        // 1403
@@ -171,6 +174,27 @@
         return { lead: f.slice(0, at), number: number, tail: rate > 0 ? f.slice(at + 3) : "" };
     }
 
+    // Extras in Use (HomePage.xaml 1430-1575, DashboardViewModel.Home.cs
+    // 240-300): the extras of the box's Extras page that are on, in its
+    // catalog's order (extras.js EXTRAS), each with its live status, and
+    // how many are off. The page counts the extras its own Extras page
+    // offers, since the box leaves some of PadForge's fifteen out.
+    function extrasOf(engine) {
+        var catalog = S.extrasCatalog || [];
+        var on = catalog.filter(function (x) { return engine[x.on] === true; });
+        return {
+            live: engine.IsEngineOn === true,
+            rest: catalog.length - on.length,
+            on: on.map(function (x) {
+                var status = x.statusOf ? x.statusOf(engine) : engine[x.status];
+                return {
+                    key: x.key, symbol: x.symbol, title: x.title, line: x.line, action: x.action || "",
+                    status: status == null ? "" : String(status)
+                };
+            })
+        };
+    }
+
     // The state, read from the graph.
 
     function fromModel(root) {
@@ -186,6 +210,7 @@
         return {
             can: true,
             engineObj: engine,
+            extras: extrasOf(engine),
             engine: {
                 key: key,
                 status: engine.EngineStatus || "",
@@ -518,16 +543,82 @@
         column.appendChild(grid);
         page.grid = grid;
 
-        // Extras (1446-1575), with no extra on: the heading, the intro line
-        // and Open Extras.
+        // Extras (1430-1575): the extras in use, each as a tile that opens
+        // it, and the line that counts the others, or, with none on, the
+        // heading, the intro line and Open Extras (OpenExtras_Click,
+        // HomePage.xaml.cs 158).
+        var ex = view.extras, inUse = !!(ex && ex.on.length);
         var extras = h("div", "home-extras-head");
-        extras.appendChild(h("h2", "home-section-title", W.Extras_Title));
+        extras.appendChild(h("h2", "home-section-title", inUse ? W.Home_ExtrasInUse : W.Extras_Title));
         column.appendChild(extras);
-        column.appendChild(h("div", "home-extras-intro", W.Extras_Subtitle));
-        var open = button("home-extras-open", W.Home_OpenExtras);
-        open.addEventListener("click", function () { S.go("#/extras"); });
-        column.appendChild(open);
+        if (inUse) {
+            var tiles = h("div", "home-extra-tiles");
+            ex.on.forEach(function (x) { tiles.appendChild(homeTile(x, ex.live)); });
+            column.appendChild(tiles);
+            if (ex.rest > 0) column.appendChild(restLine(ex.rest));
+        } else {
+            column.appendChild(h("div", "home-extras-intro", W.Extras_Subtitle));
+            var open = button("home-extras-open", W.Home_OpenExtras);
+            open.addEventListener("click", function () { S.go("#/extras"); });
+            column.appendChild(open);
+        }
         return column;
+    }
+
+    // HomeExtraTile (ControllerIcons.xaml 1320-1418): a card whose face
+    // opens the extra (ExtraInUse_OpenRequested, HomePage.xaml.cs 152): its
+    // glyph on a 40 square, its name, and its live status, or "On." and its
+    // line while it reports none, with its action at the end. The card turns
+    // steel while the engine is not live (Heat.IsLive).
+    function homeTile(x, live) {
+        var t = h("div", "card-border home-extra-tile" + (live ? " lit" : ""));
+        t.setAttribute("data-key", x.key);
+        var face = h("button", "home-extra-open");
+        face.type = "button";
+        face.setAttribute("aria-label", x.title);
+        if (x.status) face.setAttribute("aria-description", x.status);
+        var square = h("div", "home-extra-square");
+        square.setAttribute("aria-hidden", "true");
+        square.appendChild(window.BoxIcons.shape(window.BoxSymbols.regular[x.symbol], 18));
+        face.appendChild(square);
+        var words = h("div", "home-extra-words");
+        words.appendChild(h("div", "home-extra-title", x.title));
+        if (x.status) words.appendChild(h("div", "home-extra-status", x.status));
+        else words.appendChild(h("div", "home-extra-online", W.Home_ExtraOn_Format.replace("{0}", x.line)));
+        face.appendChild(words);
+        face.addEventListener("click", function () { openExtra(x.key); });
+        t.appendChild(face);
+        if (x.action) {
+            var act = button("home-extra-action", x.action);
+            act.addEventListener("click", function () { openExtra(x.key); });
+            t.appendChild(act);
+        }
+        return t;
+    }
+
+    function openExtra(key) {
+        S.extrasOpenKey = key;
+        S.go("#/extras");
+    }
+
+    // The line under the tiles (1557-1564): Home_MoreExtras with the count
+    // of extras off, its bracketed word a link that opens Extras
+    // (ExtrasRestLead, ExtrasRestLink and ExtrasRestTail).
+    function restLine(n) {
+        var text = W.Home_MoreExtras.replace("{0}", String(n));
+        var a = text.indexOf("["), b = a < 0 ? -1 : text.indexOf("]", a);
+        var line = h("div", "home-extras-line");
+        if (b < 0) {
+            line.textContent = text;
+            return line;
+        }
+        line.appendChild(document.createTextNode(text.slice(0, a)));
+        var link = h("button", "home-extras-link", text.slice(a + 1, b));
+        link.type = "button";
+        link.addEventListener("click", function () { S.go("#/extras"); });
+        line.appendChild(link);
+        line.appendChild(document.createTextNode(text.slice(b + 1)));
+        return line;
     }
 
     // EngineCard (591-805).

@@ -486,6 +486,8 @@
             on: "ScreenOverlaysAnyEnabled", page: screenOverlayPage
         }
     ];
+    // Home's Extras in Use tiles read the catalog (home.js, extrasOf).
+    S.extrasCatalog = EXTRAS;
     var GROUPS = [{ key: "Play", words: W.Extras_Group_Play }, { key: "Send", words: W.Extras_Group_Send },
         { key: "Screen", words: W.Extras_Group_Screen }];
 
@@ -539,6 +541,17 @@
         });
         show(m, shownKey);
         UI.upgrade(m.column);
+        openAsked(m);
+    }
+
+    // The extra a tile of Home's Extras in Use asked for
+    // (ExtraInUse_OpenRequested, HomePage.xaml.cs 152): its page, as
+    // Tile_OpenRequested opens it here.
+    function openAsked(m) {
+        var key = S.extrasOpenKey;
+        if (!key || !m || !m.pages || !m.pages[key]) return;
+        S.extrasOpenKey = null;
+        open(m, key);
     }
 
     // Show (97-115): one extra's page, or the catalog for null, and the
@@ -3181,7 +3194,8 @@
     }
 
     S.page("extras", {
-        build: function (root) { mount(root); }
+        build: function (root) { mount(root); },
+        show: function () { openAsked(mounted); }
     });
     followDialogs();
     followSettingsDialog();
