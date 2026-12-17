@@ -41,6 +41,7 @@
         Pad_View_List: "List",                       // 396
         Pad_SwitchTo2D: "Switch to 2D view",         // 2389
         Pad_SwitchTo3D: "Switch to 3D view",         // 2390
+        Pad_Colorway: "Colorway",                    // 3799
         Mapping_CapSenseLeftStickTouch: "Left Stick Touch",     // 3187
         Mapping_CapSenseRightStickTouch: "Right Stick Touch",   // 3188
         Mapping_CapSenseLeftGripTouch: "Left Grip Touch",       // 3189
@@ -562,6 +563,11 @@
         var pad = sec && sec.pad;
         var viewing = want === "3d" && viewReady(pad);
         var key = want + (viewing ? "+view" : "") + "|" + (info ? info.key : "");
+        // The drawing is made again when the colorway it shows changes, as
+        // EnsureModel's guard holds the colorway beside the folder
+        // (ControllerModel2DView.xaml.cs 220). The 3D view follows the
+        // pad's colorway itself.
+        if (want === "2d") key += "|" + (info.colorway ? info.colorway.Id : "");
         if (key === this.key && !force) return;
         this.key = key;
         this.info = info;
@@ -620,12 +626,109 @@
         var self = this, key = this.key;
         this.pad = h("div");
         this.stage.appendChild(this.pad);
+        this.stage.appendChild(cornerTools2D(info));
         global.PadForgeLayoutView.fetchLayout(info.layout, "", function (layout) {
             if (self.key !== key) return;
+            if (info.colorway) layout = withColorway(layout, info.layout, info.colorway);
             self.drawing = global.PadForgeLayoutView.draw(self.pad, layout);
             self.refit();
         });
     };
+
+    // The 2D view's colorway (EnsureModel, ControllerModel2DView.xaml.cs
+    // 199-226): the set Controller2DColorways gives the art folder, which
+    // the box sends as Colorways2D, and in it the colorway the pad's store
+    // names for the set's family, or the set's first. Null for a folder
+    // with no set.
+    function colorwaySetOf(folder) {
+        var m = bm(), root = m && m.root ? m.root() : null;
+        var folders = root && root.Colorways2D ? arr(root.Colorways2D.Folders) : [];
+        for (var i = 0; i < folders.length; i++) {
+            var f = folders[i];
+            if (f && f.Folder === folder && arr(f.Set).length) return { family: f.FamilyKey, set: arr(f.Set) };
+        }
+        return null;
+    }
+
+    function colorwayOf(pad, folder) {
+        var cs = colorwaySetOf(folder);
+        if (!cs) return null;
+        var chosen = global.BoxModel3D ? global.BoxModel3D.modelAppearanceIn(pad.Model3DAppearances, cs.family) : null;
+        for (var i = 0; i < cs.set.length; i++) {
+            if (cs.set[i] && cs.set[i].Id === chosen) return cs.set[i];
+        }
+        return cs.set[0];
+    }
+
+    // BuildCanvas (352-368): the colorway's base render in place of the
+    // layout's, and each sprite it recolors in place of the layout's own
+    // (Resolve). The layout's art is 2DModels/{folder}/{file}, as
+    // ServeLayoutApi names it (WebControllerServer.cs 2580).
+    function withColorway(layout, folder, colorway) {
+        var swaps = {}, prefix = "2DModels/" + folder + "/";
+        arr(colorway.Overrides).forEach(function (p) {
+            if (Array.isArray(p) && p.length === 2) swaps[p[0]] = p[1];
+        });
+        var out = {};
+        Object.keys(layout).forEach(function (k) { out[k] = layout[k]; });
+        out.basePath = prefix + colorway.BaseFile;
+        out.overlays = arr(layout.overlays).map(function (ov) {
+            var image = ov && typeof ov.image === "string" ? ov.image : "";
+            if (image.indexOf(prefix) !== 0) return ov;
+            var file = image.slice(prefix.length);
+            if (!Object.prototype.hasOwnProperty.call(swaps, file)) return ov;
+            var copy = {};
+            Object.keys(ov).forEach(function (k) { copy[k] = ov[k]; });
+            copy.image = prefix + swaps[file];
+            return copy;
+        });
+        return out;
+    }
+
+    // The 2D view's corner tools (ControllerModel2DView.xaml 29-50): a row
+    // at the view's top right. The colorway picker shows for a set of two
+    // or more (UpdateAppearancePicker, ControllerModel2DView.xaml.cs
+    // 231-257), its reset with it (SettingResetButton, 42). A pick writes
+    // the pad's store through the box (AppearancePicker_SelectionChanged,
+    // 259-268), whose change draws the view again. The reset picks the
+    // first (ResetAppearance_Click, DialogSettingResets.cs 160), which
+    // changes the pick only when another is picked. The annotations'
+    // toggle comes with the annotations.
+    function cornerTools2D(info) {
+        var tools = h("div", "pv-corner-tools");
+        var cs = info.colorway ? colorwaySetOf(info.layout) : null;
+        if (!cs || cs.set.length < 2) return tools;
+        var pad = sec && sec.pad;
+        var picker = h("select", "pv-colorway");
+        picker.setAttribute("data-ui", "ComboBox");
+        picker.setAttribute("aria-label", MW.Pad_Colorway);
+        picker.setAttribute("data-tip", MW.Pad_Colorway);
+        cs.set.forEach(function (c, i) {
+            var opt = h("option", null, c && c.Name != null ? String(c.Name) : "");
+            opt.value = String(i);
+            picker.appendChild(opt);
+        });
+        picker.selectedIndex = Math.max(0, cs.set.indexOf(info.colorway));
+        function pickAt(i) {
+            if (!pad || i < 0 || i >= cs.set.length) return;
+            run(pad, "AppearancePicker_SelectionChanged", { family: cs.family, id: cs.set[i].Id });
+        }
+        picker.addEventListener("change", function () { pickAt(picker.selectedIndex); });
+        var reset = h("button", "ui-button quiet-reset pv-colorway-reset");
+        reset.type = "button";
+        reset.setAttribute("data-ui", "SettingResetButton");
+        reset.setAttribute("data-setting-label", MW.Pad_Colorway);
+        reset.addEventListener("click", function () {
+            if (picker.selectedIndex === 0) return;
+            picker.selectedIndex = 0;
+            UI.refresh(picker);
+            pickAt(0);
+        });
+        tools.appendChild(picker);
+        tools.appendChild(reset);
+        UI.upgrade(tools);
+        return tools;
+    }
 
     View.prototype.refit = function () {
         if (this.drawing) {
@@ -726,7 +829,7 @@
         }
         if (type === "Vr") return { key: type, view: "vr" };
         return { key: type + "|" + folders.name2D + "|" + folders.name3D, view: "model",
-            layout: folders.name2D, model: folders.name3D.toLowerCase() };
+            layout: folders.name2D, model: folders.name3D.toLowerCase(), colorway: colorwayOf(pad, folders.name2D) };
     }
 
     // What the schematic lays out from the slot's ExtendedConfig
@@ -5353,9 +5456,10 @@
             sec.type = typeOf(sec.pad);
             schedule("head", "chips", "list", "picked");
             if (prop === "OutputType") followView();
-        } else if (VIEW_MEMBERS.indexOf(prop) >= 0 || prop === "ExtendedConfig") {
+        } else if (VIEW_MEMBERS.indexOf(prop) >= 0 || prop === "ExtendedConfig" || prop === "Model3DAppearances") {
             // What picks the view and what the 3D view draws from, which it
-            // follows itself.
+            // follows itself, and the colorway store the 2D view follows
+            // (OnVmPropertyChanged, ControllerModel2DView.xaml.cs 176-184).
             followView();
         } else if (POSE_MEMBERS.indexOf(prop) >= 0) {
             queuePose();

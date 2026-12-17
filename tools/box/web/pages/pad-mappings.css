@@ -206,6 +206,15 @@
 .pv-toggle-glyph { display: flex; align-items: center; justify-content: center; width: 16px; height: 16px; }
 .pv-toggle .ui-symbol { display: block; flex: none; }
 
+/* The 2D view's corner tools (ControllerModel2DView.xaml 29-50): a row at
+   the view's top right, 8 in from the top and from the right, over the
+   drawing and the ring. The colorway picker is 130 wide at the least with
+   8 after it (35-41), and its reset 4 before and 8 after (42). Both center
+   on the row (ComboBox.xaml 165, App.xaml 754). */
+.pv-corner-tools { position: absolute; top: 8px; right: 8px; z-index: 3; display: flex; align-items: center; }
+.pv-colorway { min-width: 130px; margin-right: 8px; }
+.pv-colorway-reset { margin: 0 8px 0 4px; }
+
 /* The raw controls of an Extended slot without art: PadForge's
    ControllerSchematicView in its dark brushes (ControllerSchematicView.xaml.cs
    36-39, EmberTheme.cs 118, 248, 283-284): ControlFillColorDefaultBrush

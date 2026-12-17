@@ -1769,6 +1769,21 @@
         }
     }
 
+    // ModelAppearanceIn (PadViewModel.cs 7030-7040): the colorway a pad's
+    // store ("family=id,family=id", Model3DAppearances) names for a
+    // family, or null. GetModelAppearance (7023) reads the pad's own.
+    function modelAppearanceIn(appearances, family) {
+        if (typeof appearances !== "string" || !appearances || family == null) return null;
+        var pairs = appearances.split(",");
+        for (var i = 0; i < pairs.length; i++) {
+            var pair = pairs[i];
+            if (!pair) continue;
+            var eq = pair.indexOf("=");
+            if (eq > 0 && pair.slice(0, eq).trim() === family) return pair.slice(eq + 1).trim();
+        }
+        return null;
+    }
+
     // ---------------------------------------------------------------
     // The controller page's view (Views/ControllerModelView.xaml.cs)
     // ---------------------------------------------------------------
@@ -3530,7 +3545,8 @@
     window.BoxModel3D = {
         supported: supported, drawsIn3D: drawsIn3D, view: view, create: create, still: still,
         pictureRoom: pictureRoom, drawWidth: DRAW_W, drawHeight: DRAW_H,
-        assetFolders: assetFolders, hasExtraControls: hasExtraControls, buttonRoles: ROLES.slice(),
+        assetFolders: assetFolders, hasExtraControls: hasExtraControls, modelAppearanceIn: modelAppearanceIn,
+        buttonRoles: ROLES.slice(),
         framing: { fit: fit, measure: measure, cameraAt: cameraAt, recenterZ: recenterZ, placement: placement }
     };
 })();
