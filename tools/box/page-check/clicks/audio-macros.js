@@ -13,7 +13,10 @@
 // - A macro whose step stops being Play Sound leaves the list, as the
 //   view model follows each step's type (7230-7284).
 // - A macro's row sends SoundMacroRow_Click with its macro, which picks
-//   it and opens Macros & Menus (OpenSoundMacro, 7383-7388).
+//   it and opens Macros & Menus (OpenSoundMacro, 7383-7388). The call
+//   with a reference to no macro of the pad's changes nothing: the run
+//   tries the device's settings and a second slot's own sound macro,
+//   which it makes and takes away.
 // The run removes the macros it made and deletes the controller at the
 // end, whatever happened before. Run it with the settings
 // copied first and put back after, and the test DualSense running.
@@ -22,7 +25,7 @@
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
     var args = window.__boxClick || {};
     var out = B.result("Views/PadPage.xaml");
-    var startHash = location.hash, made = [], focused = false, padId = null, wasOpen = null, line = null;
+    var startHash = location.hash, made = [], focused = false, padId = null, wasOpen = null, line = null, otherMacros = [];
     var NAMES = ["DualSense Wireless Controller", "PadForge Test pad"];
     // PadForge's words (Strings.resx at bb59658c8, line by key).
     var W = {
@@ -184,6 +187,41 @@
         B.step("a row");
         M.set(P(), "SelectedMacro", m2);
         await B.waitFor(function () { return P().SelectedMacro && P().SelectedMacro.$id === m2.$id; }, 6000, "the other macro picked");
+        // A reference to no macro of the pad's changes nothing: the box
+        // takes only the pad's own macro, as a row holds one
+        // (model/PageRoot.AudioFolds.cs).
+        // A second slot's own sound macro is the case that tells the
+        // check apart: a macro, but no macro of this pad's.
+        M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: null });
+        await B.waitFor(function () { return S.navItems().length === 2; }, 10000, "a second controller");
+        var otherIndex = S.navItems().map(function (n) { return n.PadIndex; }).filter(function (p) { return made.indexOf(p) < 0; })[0];
+        made.push(otherIndex);
+        var other = await B.waitFor(function () { var p = S.padOf(otherIndex); return p && Array.isArray(p.Macros) && p; }, 10000, "the second pad");
+        M.invoke(other, "AddSoundMacroCommand");
+        var otherMacro = await B.waitFor(function () {
+            var p = S.padOf(otherIndex);
+            return p && list(p.SoundMacros).length === 1 && list(p.SoundMacros)[0];
+        }, 8000, "the second pad's sound macro");
+        otherMacros.push([otherIndex, otherMacro.$id]);
+        // The second pad's command opened its own section, which can move
+        // the page: the first pad's page and pick are put back.
+        location.hash = "#/pad/" + (pi + 1);
+        M.set(P(), "SelectedMacro", m2);
+        await B.waitFor(function () { return P().SelectedMacro && P().SelectedMacro.$id === m2.$id; }, 6000, "the other macro picked again");
+        var tabBefore = P().SelectedConfigTab;
+        M.invoke(P(), "SoundMacroRow_Click", P().DeviceConfig);
+        M.invoke(P(), "SoundMacroRow_Click", otherMacro);
+        var f0 = await B.fresh();
+        var sel0 = deref(f0, f0.get(padId, "SelectedMacro"));
+        if (!sel0 || sel0.$id !== m2.$id || f0.get(padId, "SelectedConfigTab") !== tabBefore)
+            throw new Error("a reference to no macro of the pad's moved the pick or the tab");
+        out.notes.push("a reference to the device's settings and one to another pad's sound macro each left the pick and the tab as they were");
+        await toSection(4, "Lights & Sound");
+        await B.waitFor(function () { return shown(card()); }, 6000, "the card once more");
+        line = one(one(card(), ":scope > .fold-list.part-tray", "the fold list"), ':scope > .fold-card[data-state-key="Pad.Sound.Macros"]', "the line");
+        await B.waitFor(function () { return rowsShown().length === 1; }, 6000, "the one row again");
+        M.set(P(), "SelectedMacro", m2);
+        await B.waitFor(function () { return P().SelectedMacro && P().SelectedMacro.$id === m2.$id; }, 6000, "the other macro picked before the row");
         var heard = B.asks(["SoundMacroRow_Click"]);
         var rowButton = one(line, ".sound-macro-rows > button", "the first row");
         if (rowButton.disabled) throw new Error("the row is disabled, the pad's calls listing SoundMacroRow_Click: "
@@ -213,6 +251,16 @@
         try {
             // The macros live on the slot's PadViewModel and in the
             // settings: each one the run made goes again.
+            // The second pad's macro goes with its slot's delete below, and
+            // first from its pad, as the run made it.
+            for (var q = 0; q < otherMacros.length; q++) {
+                var op = S.padOf(otherMacros[q][0]), om = M.byId(otherMacros[q][1]);
+                if (!op || !om) continue;
+                M.set(op, "SelectedMacro", om);
+                await B.waitFor(function () { return S.padOf(otherMacros[q][0]).SelectedMacro && S.padOf(otherMacros[q][0]).SelectedMacro.$id === otherMacros[q][1]; }, 4000, "the second pad's macro picked");
+                M.invoke(S.padOf(otherMacros[q][0]), "RemoveMacroCommand");
+                await B.waitFor(function () { return list(S.padOf(otherMacros[q][0]).Macros).length === 0; }, 4000, "the second pad's macro removed");
+            }
             if (padId != null && P()) {
                 for (var k = 0; k < 4; k++) {
                     var mine = list(P().Macros).filter(function (m) { return m && /^Sound Macro \d+$/.test(String(m.Name)); })[0];
@@ -226,11 +274,14 @@
             }
             if (line && wasOpen === false && line.isConnected && line.boxFold && line.boxFold.expanded) line.boxFold.expand(false);
             if (focused) await B.focusPage(false);
+            // The highest slot first: a delete moves the slots after it
+            // down a place, so each delete waits for the count to drop.
             var left = S.navItems().map(function (n) { return n.PadIndex; }).filter(function (p) { return made.indexOf(p) >= 0; });
+            left.sort(function (x, y) { return y - x; });
             for (var j = 0; j < left.length; j++) {
-                var i2 = left[j];
+                var i2 = left[j], count = S.navItems().length;
                 M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: i2 });
-                await B.waitFor(function () { return !S.navItemOf(i2); }, 10000, "slot " + (i2 + 1) + "'s delete");
+                await B.waitFor(function () { return S.navItems().length === count - 1; }, 10000, "slot " + (i2 + 1) + "'s delete");
             }
             location.hash = startHash;
             out.notes.push("clean-up: the box lists " + S.navItems().length + " controllers");
