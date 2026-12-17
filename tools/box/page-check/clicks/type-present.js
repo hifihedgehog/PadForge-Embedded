@@ -6,9 +6,13 @@
 // CreateController), with the device whose row carries the name, "PadForge Test
 // Wheel" by default or --set '{"name":N}'. With one listed it changes that
 // slot's type as the type picker does (ChangeSlotType). {"type":T} names the
-// type: Xbox, PlayStation, Nintendo, Extended, KeyboardMouse, Midi or Vr. It
-// hands back the slot's type and profile id and leaves the controller in
-// place, so restore the board's settings after it.
+// type: Xbox, PlayStation, Nintendo, Extended, KeyboardMouse, Midi or Vr.
+// For a Keyboard + Mouse slot, {"keyboard":K} and {"mouse":M} pick the
+// HIDMaestro profiles its halves type and point through, as the slot's
+// device pickers do (KbmSlotConfig.KeyboardDevice and MouseDevice), and an
+// empty string picks Windows input. It hands back the slot's type and
+// profile ids and leaves the controller in place, so restore the board's
+// settings after it.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
@@ -47,7 +51,21 @@
         await B.waitFor(function () { var p = S.padOf(pi); return p && p.OutputType === type; }, 15000, "the slot's new type");
         await B.sleep(1500);
         var pad = S.padOf(pi);
-        out.notes.push("OutputType " + JSON.stringify(pad.OutputType) + ", ProfileId " + JSON.stringify(pad.ProfileId));
+        if (type === "KeyboardMouse" && (typeof args.keyboard === "string" || typeof args.mouse === "string")) {
+            var cfg = await B.waitFor(function () { var p = S.padOf(pi); return p && p.KbmConfig; }, 10000, "the slot's Keyboard + Mouse config");
+            if (typeof args.keyboard === "string") M.set(cfg, "KeyboardDevice", args.keyboard);
+            if (typeof args.mouse === "string") M.set(cfg, "MouseDevice", args.mouse);
+            await B.waitFor(function () {
+                var c = S.padOf(pi).KbmConfig;
+                return c && (typeof args.keyboard !== "string" || c.KeyboardDevice === args.keyboard)
+                    && (typeof args.mouse !== "string" || c.MouseDevice === args.mouse);
+            }, 10000, "the picked devices");
+            await B.sleep(3000);
+            pad = S.padOf(pi);
+        }
+        out.notes.push("OutputType " + JSON.stringify(pad.OutputType) + ", ProfileId " + JSON.stringify(pad.ProfileId)
+            + (pad.KbmConfig ? ", KeyboardDevice " + JSON.stringify(pad.KbmConfig.KeyboardDevice)
+               + ", MouseDevice " + JSON.stringify(pad.KbmConfig.MouseDevice) : ""));
         out.ok = true;
     } catch (e) {
         out.ok = false;
