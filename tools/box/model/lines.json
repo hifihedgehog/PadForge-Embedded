@@ -396,7 +396,14 @@
         "last": 1327
       },
       {
-        "text": "                lightingRoute = route;\n            }\n            // 1328-1368: the lighting route line shows its route (1328-1329), and the tabs and cards SyncTabVisibility sets from these locals. The Key Colors and LED Strips cards (1331-1332) also attach the pad's KeyColors and LedStrips (5448-5484). Both test the page's cards first, so the box runs neither."
+        "text": "                lightingRoute = route;\n            }\n            // 1328-1331: the lighting route line shows its route (1328-1329). The Key Colors card (1331) draws its lights in KeyLightsView (PadPage.xaml 12517), which is held with KeyboardFamilies(.g).cs, so the box does not attach it."
+      },
+      {
+        "first": 1332,
+        "last": 1332
+      },
+      {
+        "text": "            // 1333-1368: the tabs and cards SyncTabVisibility sets from these locals."
       },
       {
         "first": 1369,
@@ -414,7 +421,7 @@
         "last": 1470
       },
       {
-        "text": "            // 1471-1495: the header's sections and the selected tab follow the groups (1493-1494), which the page sets.\n            return SelectedDeviceCaps.Of(hasAdaptiveTriggers, flydigiModel, hasLightbar, lightbarIsDs4,\n                hasIndicatorLeds, hasGuideLed, hasForceFeedback, hasGyro, hasGyroRate, hasMouse, hasIrPointer,\n                hasImpulseTriggers, hasS2Mag, simulatesGyro, hasRumble, hasTouchpad, hasWheel, hasGenericWheel,\n                hasAudio, hasPeripheralHaptics, hasPeripheralLighting, vendorLightingRow, outputOnlyRow, falconRow,\n                hapticsRoute,\n                offeredHold, lightingRoute);"
+        "text": "            // 1471-1495: the header's sections and the selected tab follow the groups (1493-1494), which the page sets.\n            return SelectedDeviceCaps.Of(hasAdaptiveTriggers, flydigiModel, hasLightbar, lightbarIsDs4,\n                hasIndicatorLeds, hasGuideLed, hasForceFeedback, hasGyro, hasGyroRate, hasMouse, hasIrPointer,\n                hasImpulseTriggers, hasS2Mag, simulatesGyro, hasRumble, hasTouchpad, hasWheel, hasGenericWheel,\n                hasAudio, hasPeripheralHaptics, hasPeripheralLighting, vendorLightingRow, outputOnlyRow, falconRow,\n                hapticsRoute,\n                offeredHold, lightingRoute, LedStripsCard.Visibility == System.Windows.Visibility.Visible);"
       }
     ],
     "check": {
@@ -459,6 +466,7 @@
       "1328": "PeripheralLightingRoute.Text = route ?? string.Empty;",
       "1331": "SyncKeyColorsCard(hasPeripheralLighting ? lightingRow : null);",
       "1332": "SyncLedStripsCard(hasPeripheralLighting ? lightingRow : null);",
+      "1333": "// The group's label holds in its tooltip what the group's",
       "1361": "TabWheel.Visibility = (hasWheel || hasGenericWheel) ? Visibility.Visible : Visibility.Collapsed;",
       "1368": "// that connects after its settings loaded has its modes from here.",
       "1369": "_centeringRow = hasWheel || hasGenericWheel ? selectedRow : null;",
@@ -480,7 +488,7 @@
       "1494": "EnsureSelectedTabAvailable();",
       "1495": "        }"
     },
-    "prefix": "using System;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        /// <summary>The device facts of SyncTabVisibility (969-1495) as a\n        /// SelectedDeviceCaps record. On the way it makes the method's\n        /// writes to the pad: the wheel's row and centering facts and the\n        /// start of its live view (1369-1372), the touchpad count and\n        /// gesture settings (1457-1465) and the mouse gesture settings\n        /// (1469-1470).</summary>\n        internal SelectedDeviceCaps SelectedDeviceCapsOf()\n        {",
+    "prefix": "using System;\nusing PadForge.Common.Input;\nusing PadForge.Engine;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        /// <summary>The device facts of SyncTabVisibility (969-1495) as a\n        /// SelectedDeviceCaps record. On the way it makes the method's\n        /// writes to the pad: the wheel's row and centering facts and the\n        /// start of its live view (1369-1372), the touchpad count and\n        /// gesture settings (1457-1465) and the mouse gesture settings\n        /// (1469-1470), and the LED Strips card's attach (1332).</summary>\n        internal SelectedDeviceCaps SelectedDeviceCapsOf()\n        {",
     "suffix": "        }\n    }\n}"
   },
   {
@@ -621,6 +629,31 @@
       "2769": "/// <summary>Opens the Release Test on the selected wheel. Apply keeps"
     },
     "prefix": "using System;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        // 2709-2712: the section's heading. The Release Test (2769-2781) opens a window, which the box does not.",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "PadPage.LedStripsCard.cs",
+    "source": "PadForge.App/Views/PadPage.xaml.cs",
+    "parts": [
+      {
+        "first": 5464,
+        "last": 5484
+      }
+    ],
+    "check": {
+      "5464": "/// <summary>",
+      "5465": "/// The LED Strips card (#557): shown for a lit device with strips only",
+      "5470": "private void SyncLedStripsCard(PadForge.Engine.Data.UserDevice row)",
+      "5472": "if (LedStripsCard == null || DataContext is not PadViewModel vm) return;",
+      "5474": "PadForge.Common.Input.Peripherals.PeripheralLightMaps.WithStrips(",
+      "5475": "PadForge.Common.Input.Peripherals.PeripheralOutputs.Links.For(row.InstanceGuid)?.Lighting);",
+      "5478": "vm.LedStrips.Detach();",
+      "5479": "LedStripsCard.Visibility = Visibility.Collapsed;",
+      "5482": "vm.LedStrips.Attach(vm.DeviceConfig, map);",
+      "5483": "LedStripsCard.Visibility = Visibility.Visible;",
+      "5484": "        }"
+    },
+    "prefix": "using System.Windows;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        // 5448-5462: SyncKeyColorsCard, which the box does not run (PadPage.SelectedDeviceCaps.cs, at 1331).",
     "suffix": "    }\n}"
   },
   {
