@@ -364,7 +364,8 @@
 
     // A Show Dreamcast Screen picture as the VMU shows it (ToBitmap,
     // DreamcastScreenService.cs 632-646): 48 by 32, a set bit a dark pixel
-    // on the LCD's pale green, the bits in image order, the first pixel the
+    // on the LCD's pale green, 0xFF1F2A1C and 0xFFBFD0B4 as B, G, R, A
+    // words, the bits in image order, the first pixel the
     // high bit of the first byte (BlissBoxScreen.IsDark). A part that is not
     // 192 bytes of base64 is no picture (DecodeFrames). Drawn 96 by 64,
     // nearest neighbor (14920-14921).
@@ -378,9 +379,9 @@
         var g = c.getContext("2d"), img = g.createImageData(48, 32);
         for (var p = 0; p < 48 * 32; p++) {
             var dark = (bytes.charCodeAt(p >> 3) & (0x80 >> (p & 7))) !== 0, i = p * 4;
-            img.data[i] = dark ? 0x1C : 0xB4;
+            img.data[i] = dark ? 0x1F : 0xBF;
             img.data[i + 1] = dark ? 0x2A : 0xD0;
-            img.data[i + 2] = dark ? 0x1F : 0xBF;
+            img.data[i + 2] = dark ? 0x1C : 0xB4;
             img.data[i + 3] = 255;
         }
         g.putImageData(img, 0, 0);
