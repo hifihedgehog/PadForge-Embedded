@@ -12,7 +12,11 @@
 # them out. SDL and the art come from the folder INPUTS (default
 # ../inputs), which holds copies of what the test box ran: SDL is
 # the fork's build from the board's ~/build/sdl
-# and the art is build.sh's from its ~/assets. Each file must match the
+# and the art is build.sh's from its ~/assets. The models in it
+# were packed again on a PC by pack3d.py from
+# PadForge bb59658c8 (every colorway: 40 bundles, the ten from ~/assets byte
+# for byte, and appearances.json), and assets.sha256 rewritten, its own
+# SHA-256 starting 846192da37a05d6b. Each file must match the
 # sha256 list beside it, sdl/libSDL3.so.0.sha256 and assets.sha256. Raw
 # Gadget's source comes from the clone in ../sources/raw-gadget at
 # RAWGADGET (default 8c6de54), read with git show so its line ends are the

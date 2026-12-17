@@ -187,6 +187,12 @@ public sealed partial class PageRoot
         var s = vm?.Settings;
         if (s == null) return null;
         if (target is PageRoot && name == "SetClipboardText") return null;
+        // A pairing dialog shows over every other window and dialog, as
+        // WPF's ShowDialog turns the thread's other windows off (Window.cs
+        // 355), so while one is up the page reaches only it
+        // (RemoteLinkPair.cs).
+        if (vm.Dashboard?.RemoteLinkPairDialog is { } pair)
+            return ReferenceEquals(target, pair) ? null : "a dialog is open";
         foreach (var pad in vm.Pads)
             if (pad.IconPicker is { } picker)
                 return ReferenceEquals(target, picker) ? null : "the icon picker is open";

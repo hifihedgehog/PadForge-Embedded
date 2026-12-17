@@ -118,6 +118,15 @@ namespace System.Windows.Threading
         public static Action<Exception> UnhandledReport;
         /// <summary>Set by the box: wakes the thread that runs the queue.</summary>
         public Action Wake;
+        /// <summary>Set by the box: waits on the thread that runs the queue
+        /// until <see cref="Wake"/> is called or the span passes, as the
+        /// box's loop waits between rounds (BoxCore.Pump).</summary>
+        public Action<TimeSpan> Idle;
+        // The frames pushed and not yet left, and whether ExitAllFrames asked
+        // them to end (WPF's Dispatcher.cs 2811-2812 and 323-335, dotnet/wpf at
+        // 3cff265, MIT).
+        int _frameDepth;
+        internal bool _exitAllFrames;
 
         public Thread Thread { get; }
         public DispatcherHooks Hooks { get; } = new();
@@ -248,6 +257,59 @@ namespace System.Windows.Threading
                 ran++;
             }
             return ran;
+        }
+
+        /// <summary>WPF's PushFrame (Dispatcher.cs 297-317, PushFrameImpl
+        /// 2046-2095): runs the dispatcher's work and timers in a loop of its
+        /// own until <paramref name="frame"/> says to stop, with the
+        /// dispatcher's context set, as WPF's message loop does. The box's
+        /// loop is BoxCore.Pump's round: the work queued so far, the timers
+        /// due, then a wait until work arrives or the next timer is due, 50
+        /// ms at most. A frame pushed inside a frame ends first, as in
+        /// WPF.</summary>
+        public static void PushFrame(DispatcherFrame frame)
+        {
+            ArgumentNullException.ThrowIfNull(frame);
+            var dispatcher = CurrentDispatcher;
+            if (dispatcher.HasShutdownFinished) throw new InvalidOperationException("The dispatcher has shut down.");
+            if (frame.Dispatcher != dispatcher) throw new InvalidOperationException("The frame belongs to another dispatcher.");
+            dispatcher._frameDepth++;
+            var old = SynchronizationContext.Current;
+            try
+            {
+                SynchronizationContext.SetSynchronizationContext(dispatcher._defaultDispatcherSynchronizationContext);
+                while (frame.Continue)
+                {
+                    dispatcher.RunPending();
+                    var next = dispatcher.RunTimers();
+                    if (!frame.Continue) break;
+                    var round = TimeSpan.FromMilliseconds(50);
+                    var wait = next is { } due && due < round ? due : round;
+                    if (wait < TimeSpan.FromMilliseconds(1)) wait = TimeSpan.FromMilliseconds(1);
+                    if (dispatcher.Idle != null) dispatcher.Idle(wait);
+                    else Thread.Sleep(wait);
+                }
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(old);
+                // WPF clears the request once the last frame is left
+                // (2088-2093).
+                if (--dispatcher._frameDepth == 0) dispatcher._exitAllFrames = false;
+            }
+        }
+
+        /// <summary>WPF's ExitAllFrames (323-335): every frame pushed on the
+        /// calling thread's dispatcher ends, and a wake goes to its
+        /// loop.</summary>
+        public static void ExitAllFrames()
+        {
+            var dispatcher = CurrentDispatcher;
+            if (dispatcher._frameDepth > 0)
+            {
+                dispatcher._exitAllFrames = true;
+                dispatcher.BeginInvoke(DispatcherPriority.Send, (Action)delegate { });
+            }
         }
 
         internal void Add(DispatcherTimer timer) { lock (_timers) if (!_timers.Contains(timer)) _timers.Add(timer); Wake?.Invoke(); }
@@ -400,6 +462,43 @@ namespace System.Windows.Threading
         public Dispatcher Dispatcher { get; }
         public bool CheckAccess() => Dispatcher.CheckAccess();
         public void VerifyAccess() => Dispatcher.VerifyAccess();
+    }
+
+    /// <summary>WPF's DispatcherFrame (DispatcherFrame.cs 9-89, dotnet/wpf
+    /// at 3cff265, MIT), a loop that Dispatcher.PushFrame runs until
+    /// Continue reads false. A frame made to exit when asked also ends once
+    /// ExitAllFrames is called or the dispatcher starts to shut down
+    /// (47-73). Setting Continue posts a wake to the loop (75-84).</summary>
+    [BoxModel.WpfShim]
+    public class DispatcherFrame : DispatcherObject
+    {
+        readonly bool _exitWhenRequested;
+        bool _continue;
+
+        public DispatcherFrame() : this(true) { }
+
+        public DispatcherFrame(bool exitWhenRequested)
+        {
+            _exitWhenRequested = exitWhenRequested;
+            _continue = true;
+        }
+
+        public bool Continue
+        {
+            get
+            {
+                bool shouldContinue = _continue;
+                if (shouldContinue && _exitWhenRequested
+                    && (Dispatcher._exitAllFrames || Dispatcher.HasShutdownStarted))
+                    shouldContinue = false;
+                return shouldContinue;
+            }
+            set
+            {
+                _continue = value;
+                Dispatcher.BeginInvoke(DispatcherPriority.Send, (Action)delegate { });
+            }
+        }
     }
 }
 
@@ -559,6 +658,10 @@ namespace System.Windows
             _showingAsDialog = true;
             RaiseLoaded();
         }
+
+        /// <summary>Whether the window is up as a dialog: from ShowAsDialog
+        /// until Close.</summary>
+        internal bool ShowsAsDialog => _showingAsDialog;
 
         /// <summary>WPF's Close: a window the page shows closes once and
         /// raises Closed (OnClosed 2055-2060). The box shows no other
