@@ -1,15 +1,16 @@
 // The pad's SelectedDeviceCaps: what the device picked in the pad's Driven by
 // list can do, by the lines PadForge's pad page shows and hides its groups
-// with (PadPage.SyncTabVisibility, PadPage.xaml.cs 969-1495). Two lines.json
+// with (PadPage.SyncTabVisibility, PadPage.xaml.cs 969-1495). Three lines.json
 // slices carry the page's own code. PadPage.SelectedDeviceCaps.cs copies the
 // device loop (1017-1241), the haptics route line (1247-1249, 1260-1262), the
-// lighting hold offered (1309-1313), the lighting route line (1318-1327) and
-// the method's writes to the pad (1370-1371, 1457-1465, 1469-1470).
-// PadPage.DeviceFactEvents.cs copies the subscriptions and handlers that run
-// the loop again (564-583, 601-621, 2402-2406, 4783-4790, and the lighting
-// cases of OnDeviceConfigChanged, 4825-4904) and OfferedLightingHold
-// (623-639). This file holds the record of the loop's locals, the page's
-// wiring to its pad, and the pad's side.
+// lighting hold offered (1309-1313), the lighting route line (1318-1327), the
+// LED Strips card's attach (1332) and the method's writes to the pad
+// (1370-1371, 1457-1465, 1469-1470). PadPage.DeviceFactEvents.cs copies the
+// subscriptions and handlers that run the loop again (564-583, 601-621,
+// 2402-2406, 4783-4790, and the lighting cases of OnDeviceConfigChanged,
+// 4825-4904) and OfferedLightingHold (623-639). PadPage.LedStripsCard.cs
+// copies SyncLedStripsCard (5464-5484). This file holds the record of the
+// loop's locals, the page's wiring to its pad, and the pad's side.
 using System.ComponentModel;
 using PadForge.Engine.Data;
 using PadForge.Engine.Flydigi;
@@ -23,11 +24,13 @@ namespace PadForge.ViewModels
     /// the device picked in the pad's Driven by list, as its device loop works
     /// them out (1067-1241), under the names PadPage gives them, the text of
     /// the haptics route line (1258-1264), the lighting hold the device
-    /// offers (1313) and the text of the lighting route line (1316-1330).
-    /// With no device picked, or none found for the pick, each keeps its
-    /// starting value: false, FlydigiApexModel.None, a hold of 0 and empty
-    /// routes. falconRow holds whether the loop found a Novint Falcon row
-    /// (1091), the test SyncFalconCard makes (963-967).
+    /// offers (1313), the text of the lighting route line (1316-1330) and
+    /// whether the LED Strips card shows (ledStripsCard), as
+    /// SyncLedStripsCard leaves it (5470-5484). With no device picked, or
+    /// none found for the pick, each keeps its starting value: false,
+    /// FlydigiApexModel.None, a hold of 0 and empty routes. falconRow holds
+    /// whether the loop found a Novint Falcon row (1091), the test
+    /// SyncFalconCard makes (963-967).
     ///
     /// The rows the loop reads are PadForge's own. Step 1 opens each device
     /// and fills its row with UserDevice.LoadFromSdlDevice
@@ -63,16 +66,18 @@ namespace PadForge.ViewModels
         public string peripheralHapticsRoute { get; private set; }
         public int offeredHold { get; private set; }
         public string peripheralLightingRoute { get; private set; }
+        public bool ledStripsCard { get; private set; }
 
         /// <summary>The record of the loop's locals, the route lines'
-        /// routes and the hold offered.</summary>
+        /// routes, the hold offered and the LED Strips card's
+        /// visibility.</summary>
         internal static SelectedDeviceCaps Of(bool hasAdaptiveTriggers, FlydigiApexModel flydigiModel,
             bool hasLightbar, bool lightbarIsDs4, bool hasIndicatorLeds, bool hasGuideLed, bool hasForceFeedback,
             bool hasGyro, bool hasGyroRate, bool hasMouse, bool hasIrPointer, bool hasImpulseTriggers,
             bool hasS2Mag, bool simulatesGyro, bool hasRumble, bool hasTouchpad, bool hasWheel,
             bool hasGenericWheel, bool hasAudio, bool hasPeripheralHaptics, bool hasPeripheralLighting,
             bool vendorLightingRow, bool outputOnlyRow, UserDevice falconRow, string hapticsRoute,
-            int offeredHold, string lightingRoute)
+            int offeredHold, string lightingRoute, bool ledStripsCard)
             => new SelectedDeviceCaps
             {
                 hasAdaptiveTriggers = hasAdaptiveTriggers,
@@ -103,6 +108,7 @@ namespace PadForge.ViewModels
                 peripheralHapticsRoute = hapticsRoute ?? string.Empty,
                 offeredHold = offeredHold,
                 peripheralLightingRoute = lightingRoute ?? string.Empty,
+                ledStripsCard = ledStripsCard,
             };
     }
 
@@ -176,9 +182,13 @@ namespace PadForge.Views
             // config's through the forwarder that follows the config across
             // a change of device (720-727), and its device list.
             vm.PropertyChanged += page.OnPadVmPropertyChangedForDeviceFacts;
-            // And its changes that run the Centering card's live view again
-            // (CenteringLive.cs).
+            // And its changes that run the Centering card's live view and
+            // the Bass Shakers meters again (CenteringLive.cs and
+            // BassShakers.cs), and the meters' status line, which the pad
+            // hands the page.
             vm.PropertyChanged += page.OnPadVmPropertyChangedForCenteringLive;
+            vm.PropertyChanged += page.OnPadVmPropertyChangedForBassShakerMeters;
+            page.WireBassShakerStatus();
             vm.ActiveDeviceConfigPropertyChanged += page.OnDeviceConfigChanged;
             if (vm.MappedDevices != null)
                 vm.MappedDevices.CollectionChanged += page.OnMappedDevicesChanged;
@@ -204,6 +214,12 @@ namespace PadForge.Views
                 || e.PropertyName == nameof(PadViewModel.DeviceConfig))
                 SyncTabVisibility();
         }
+
+        /// <summary>The LED Strips card (PadPage.xaml 12329), collapsed
+        /// as the markup starts it. The page draws the card, and
+        /// SyncLedStripsCard shows or hides this one, as it does PadForge's
+        /// (5476-5483). The facts carry its visibility.</summary>
+        internal System.Windows.Controls.Border LedStripsCard = new() { Visibility = System.Windows.Visibility.Collapsed };
 
         /// <summary>Works the facts out now.</summary>
         internal void SyncDeviceFacts() => SyncTabVisibility();

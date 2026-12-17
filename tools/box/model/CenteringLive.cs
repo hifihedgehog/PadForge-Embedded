@@ -28,17 +28,26 @@ namespace PadForge.Views
         private new bool IsLoaded => _shownOnBox;
 
         /// <summary>The page comes on or goes off the box's window: as
-        /// PadPage_Loaded starts the live view (563) and PadPage_Unloaded
-        /// stops its timer (591). PadForge's one page also runs the view
-        /// again when its DataContext moves to another pad (787). A box
-        /// page keeps its pad, and the window showing another pad turns
-        /// this page off and that pad's page on (PageRoot.ShowPadPages).</summary>
+        /// PadPage_Loaded starts the Bass Shakers meters and the live view
+        /// (562-563) and PadPage_Unloaded stops their timers (590-591).
+        /// PadForge's one page also runs both again when its DataContext
+        /// moves to another pad (786-787). A box page keeps its pad, and the
+        /// window showing another pad turns this page off and that pad's
+        /// page on (PageRoot.ShowPadPages). The meters are BassShakers.cs's.</summary>
         internal void ShowOnBox(bool shown)
         {
             if (shown == _shownOnBox) return;
             _shownOnBox = shown;
-            if (shown) SyncCenteringLiveTimer();
-            else _centeringLiveTimer?.Stop();
+            if (shown)
+            {
+                SyncBassShakerMeterTimer();
+                SyncCenteringLiveTimer();
+            }
+            else
+            {
+                _bassShakerMeterTimer?.Stop();
+                _centeringLiveTimer?.Stop();
+            }
         }
 
         /// <summary>The branches of OnPadVmPropertyChanged that run the live
