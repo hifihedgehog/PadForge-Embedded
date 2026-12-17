@@ -694,6 +694,37 @@ namespace HIDMaestro
             foreach (var p in held) p.Detach();
         }
 
+        /// <summary>Takes a free port for a device the box serves itself, a
+        /// MIDI function (BoxMidiEndpoint), and returns its index. The port's
+        /// entry holds no HIDMaestro device, so the scans for disposed and
+        /// owned devices pass it by. With every port full it throws as
+        /// <see cref="Take"/> does.</summary>
+        internal static int TakeForBox(int ports, string key)
+        {
+            DetachDisposed();
+            lock (s_portLock)
+            {
+                if (s_ports.Length < ports) Array.Resize(ref s_ports, ports);
+                int used = 0;
+                for (int i = 0; i < ports; i++)
+                {
+                    if (s_ports[i] != null) { used++; continue; }
+                    s_ports[i] = new PortDevice(null, -1, i, string.IsNullOrWhiteSpace(key) ? null : key.Trim());
+                    return i;
+                }
+                throw new HMResourceInUseException(
+                    $"Every one of the box's {ports} USB device ports holds a device ({used} attached). Dispose a controller first.",
+                    "a USB device port of the box", null);
+            }
+        }
+
+        /// <summary>Gives back a port <see cref="TakeForBox"/> took.</summary>
+        internal static void ReleaseForBox(int index)
+        {
+            lock (s_portLock)
+                if (index >= 0 && index < s_ports.Length && s_ports[index] is { Device: null }) s_ports[index] = null;
+        }
+
         public static void DetachOwnedBy(HMContext owner)
         {
             PortDevice[] held;
