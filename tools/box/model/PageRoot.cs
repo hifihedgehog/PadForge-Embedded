@@ -324,6 +324,18 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         // 7746-7799), which makes the list again in place and keeps the
         // picked Id. No arg.
         Add(gw, typeof(PadViewModel), "RefreshRumbleAudioEndpoints", (o, _, _) => ((PadViewModel)o).RefreshRumbleAudioEndpoints());
+        // The Mappings list's head cells change width (PadPage.xaml 3852-3856):
+        // ListHeadCells_SizeChanged (PadPage.xaml.cs 2193-2200) tells the
+        // pad how much room a row has for its cells, and SetListCellsWidth
+        // (PadViewModel.List.cs 255-264) folds the columns of the devices
+        // that are not connected when they do not fit, which the columns'
+        // IsShown and the fold's Name carry to the page. arg: { "width" },
+        // the head cells' width in the page's pixels.
+        Add(gw, typeof(PadViewModel), "ListHeadCells_SizeChanged", (o, a, _) =>
+        {
+            if (a.ValueKind == JsonValueKind.Object && a.TryGetProperty("width", out var w) && w.ValueKind == JsonValueKind.Number)
+                ((PadViewModel)o).SetListCellsWidth(w.GetDouble());
+        });
         ConfigureShell(gw);
         ConfigureHome(gw);
         ConfigureMacros(gw);
