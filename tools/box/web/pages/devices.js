@@ -134,6 +134,14 @@
         Devices_MouseDpi: "Mouse DPI",                               // 3460
         Devices_MouseDpi_Tooltip: "The counts this mouse reports for each inch it moves, as its maker\u2019s software sets it.", // 3461
         Devices_MouseDpi_Note: "With the DPI set, Mouse Travel also shows its travel in centimeters. 0 means not set.", // 3462
+        Devices_IdleDisconnect: "Idle Disconnect",                    // 1571
+        Devices_IdleDisconnectNever: "0 means never",                // 1572
+        Devices_IdleDisconnectTooltip: "Disconnects this Bluetooth controller after this many minutes without input, so it sleeps and saves battery. 0 turns it off. Never fires over USB.", // 1714
+        Common_Min: "min",                                           // 122
+        Devices_QuickCharge: "Disconnect Bluetooth When Plugged In over USB", // 1574
+        Devices_QuickChargeTooltip: "Quick Charge. When this controller reports it is charging while connected over Bluetooth, the Bluetooth link is dropped so it charges without powering the radio. Any USB power source counts, including wall chargers. If you turn Bluetooth back on while the cable stays in, it is left alone until the next unplug.", // 1575
+        Devices_NativeArrows: "Read Arrows One by One",              // 1594
+        Devices_NativeArrowsTooltip: "Asks this PlayStation pad for its directions directly, so left and right, or up and down, register together on a dance mat from the first step. They arrive as the Up, Down, Left, and Right Arrow buttons, which firmware 3.34 also sends on its own once opposite directions have been pressed, and PadForge stops asking then. Until then the adapter skips most of its own reads of the pad.", // 1595
         Pad_TestRumble: "Test Rumble",                               // 3697
         Btn_LeftTrigger: "Left Trigger",                             // 3815
         Btn_RightTrigger: "Right Trigger",                           // 3816
@@ -3374,11 +3382,17 @@
             c.commands = commands;
         }
         var dpi = !!row && row.ShowMouseDpi === true;
-        c.el.hidden = !(vm && vm.ShowSettingsCard === true && dpi);
+        var power = !!row && row.ShowPowerSection === true;
+        var idle = power && row.ShowIdleDisconnect === true, quick = power && row.ShowQuickCharge === true;
+        var arrows = !!row && row.ShowNativeArrows === true;
+        c.el.hidden = !(vm && vm.ShowSettingsCard === true && (dpi || idle || quick || arrows));
         if (c.el.hidden || !K) return;
         if (!c.src) settingsBuild(c, K);
         c.resetAll.hidden = vm.HasResettableSettings !== true;
         c.dpi.hidden = !dpi;
+        c.idle.hidden = !idle;
+        c.quick.hidden = !quick;
+        c.arrows.hidden = !arrows;
     }
 
     function settingsBuild(c, K) {
@@ -3410,7 +3424,56 @@
         c.dpi.appendChild(line);
         c.dpi.appendChild(S.h("div", "dv-small dv-settings-note", W.Devices_MouseDpi_Note));
         c.el.appendChild(c.dpi);
+
+        // PowerRows (2657-2697), shown with the row's ShowPowerSection.
+        // IdleRow (2663-2680), shown with ShowIdleDisconnect and tipped
+        // Devices_IdleDisconnectTooltip: the label over "0 means never",
+        // which fills, the box bound to the row's IdleDisconnectMinutes and
+        // written when it loses the focus, "min", and the row's reset. The
+        // box's LostFocus runs IdleDisconnect_LostFocus (DevicesPage.xaml.cs
+        // 794-811), which saves the row: the box's call, after its write.
+        c.idle = K.settingRow({ minHeight: 44 });
+        c.idle.title = W.Devices_IdleDisconnectTooltip;
+        var idleWords = S.h("div", "dv-settings-label");
+        idleWords.setAttribute("data-fills", "");
+        idleWords.appendChild(S.h("div", null, W.Devices_IdleDisconnect));
+        idleWords.appendChild(S.h("div", "dv-small", W.Devices_IdleDisconnectNever));
+        var idleBox = K.valueEdit(src, row, "IdleDisconnectMinutes", { int: true, box: "text-box", cls: "dv-number", label: W.Devices_IdleDisconnect });
+        idleBox.addEventListener("blur", function () {
+            if (src.has(vm, "IdleDisconnect_LostFocus")) src.invoke(vm, "IdleDisconnect_LostFocus");
+        });
+        c.idle.add(idleWords, idleBox, S.h("span", "dv-small dv-settings-unit", W.Common_Min),
+            K.settingReset(src, vm, "ResetSelectedDeviceSettingCommand", W.Devices_IdleDisconnect, "IdleDisconnectMinutes"));
+        c.el.appendChild(c.idle);
+        // The Quick Charge row (2685-2696), shown with ShowQuickCharge: the
+        // label and the switch, tipped Devices_QuickChargeTooltip, the switch
+        // bound to the row's QuickChargeEnabled, and the reset. Its Click
+        // runs QuickCharge_Click (746-756), which saves the row after the
+        // switch has written it.
+        c.quick = settingsSwitch(src, vm, row, "QuickChargeEnabled", W.Devices_QuickCharge, W.Devices_QuickChargeTooltip, "QuickCharge_Click");
+        c.el.appendChild(c.quick);
+        // The native arrows row (2701-2712), shown with ShowNativeArrows: the
+        // same shape over BlissBoxNativeArrows, whose Click runs
+        // NativeArrows_Click (1046-1047), the Bliss-Box request.
+        c.arrows = settingsSwitch(src, vm, row, "BlissBoxNativeArrows", W.Devices_NativeArrows, W.Devices_NativeArrowsTooltip, "NativeArrows_Click");
+        c.el.appendChild(c.arrows);
         UI.upgrade(c.el);
+    }
+
+    // A Settings card row of a label, a switch bound to the row's PROP and
+    // its reset, both tipped TIP, whose Click runs HANDLER on the box after
+    // the switch has written PROP (the switch's own listener runs first).
+    function settingsSwitch(src, vm, row, prop, words, tip, handler) {
+        var K = window.BoxPadKit, line = K.settingRow({ minHeight: 44 });
+        var label = S.h("span", "dv-settings-label", words);
+        label.title = tip;
+        label.setAttribute("data-fills", "");
+        var sw = K.switchCheck(src, row, prop, words, tip);
+        sw.addEventListener("click", function () {
+            if (src.has(vm, handler)) src.invoke(vm, handler);
+        });
+        line.add(label, sw, K.settingReset(src, vm, "ResetSelectedDeviceSettingCommand", words, prop));
+        return line;
     }
 
     // The focus leaves the panel, as it does when a row takes it before
