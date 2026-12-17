@@ -1,0 +1,93 @@
+/* The Devices page's Pair dialog with the box's Bluetooth family, and a
+   Bluetooth request (pages/devices-pair.js). The dialog is
+   Views/PairDeviceDialog.xaml at bb59658c8 in the window's frame
+   (pages/profiles.css, .pr-dialog), 560 wide with no X. */
+
+/* The family's paragraph (86-88), 8 under the family row, wrapping, in
+   the secondary text. */
+.bp-dialog .bp-instructions { margin-top: 8px; color: var(--TextFillColorSecondaryBrush); overflow-wrap: break-word; }
+
+/* The live line (132-153): DialogLiveBox (Dialogs.xaml 452-458), corners
+   8 and 12 by 10 inside a line of 1 in the soft steel line on the steel
+   band, 14 under what is over it. The flame 13 by 16 in its middle, then
+   10 on the lines, the step before a verdict at 13 in the tertiary text 2
+   over the line itself (SetStatus, PairDeviceDialog.xaml.cs 404-432). */
+.bp-dialog .bp-live {
+    display: flex;
+    align-items: center;
+    margin-top: 14px;
+    padding: 10px 12px;
+    border: var(--Hairline) solid var(--SteelLineSoftBrush);
+    border-radius: 8px;
+    background: var(--SteelBandBrush);
+}
+.bp-dialog .bp-flame { flex: none; display: flex; align-items: center; justify-content: center; width: 13px; height: 16px; }
+.bp-dialog .bp-live-lines { flex: 1 1 auto; min-width: 0; margin-left: 10px; }
+.bp-dialog .bp-last-step { margin-bottom: 2px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
+.bp-dialog .bp-status { color: var(--TextFillColorPrimaryBrush); overflow-wrap: break-word; }
+.bp-dialog .bp-status.secondary { color: var(--TextFillColorSecondaryBrush); }
+.bp-dialog .bp-status.success { color: var(--EmberHotBrush); }
+.bp-dialog .bp-status.error { color: var(--DangerInkBrush); }
+
+/* The two lists (155-164 and 166-192), each DialogHead3 over DialogList
+   (.pr-cf-list): the found ones at most 126 tall, the paired ones at most
+   168, in a scroll view of their own that never scrolls sideways
+   (DialogListBox, Dialogs.xaml 261-276). */
+.bp-dialog .bp-scroll { overflow-x: hidden; overflow-y: auto; outline: none; }
+.bp-dialog .bp-found { max-height: 126px; }
+.bp-dialog .bp-paired { max-height: 168px; }
+
+/* A row: a line of 1 in the pane line over every row but the first
+   (DialogListItemTemplate, Dialogs.xaml 282-296), the row hover fill under
+   the pointer. A found one is DialogPickListItem, 46 tall at the least
+   with 12 by 6 inside (353-356 and 361-363), in the ember pick fill once
+   picked (DialogPickListItemTemplate, 297-314). A paired one is
+   DialogListItemLinks, 42 tall at the least with 12, 4, 6 and 4 inside
+   (357-360), its name cut short with an ellipsis 12 before what follows
+   (PairDeviceDialog.xaml 182-183). */
+.bp-dialog .bp-row {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    border-top: var(--Hairline) solid var(--SteelPaneLineBrush);
+    color: var(--TextFillColorPrimaryBrush);
+    outline: none;
+}
+.bp-dialog .bp-row:first-child { border-top: 0; }
+.bp-dialog .bp-row:hover { background: var(--SteelCardHoverBrush); }
+.bp-dialog .bp-pick { min-height: 46px; padding: 6px 12px; cursor: default; }
+.bp-dialog .bp-pick.picked { background: var(--EmberCardPickBrush); }
+.bp-dialog .bp-link { min-height: 42px; padding: 4px 6px 4px 12px; }
+.bp-dialog .bp-name { flex: 1 1 auto; min-width: 0; margin-right: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bp-dialog .bp-tag { flex: none; margin-right: 12px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+
+/* Remove (PairDeviceDialog.xaml 184-186): DialogSmallQuietButton, as pages/pad-presets.css ports
+   it for Export and Delete (.mp-small). */
+.bp-dialog .ui-button.bp-remove {
+    flex: none;
+    min-height: 30px;
+    padding: 0 10px;
+    border-color: transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 14px;
+}
+.bp-dialog .ui-button.bp-remove:hover:not(:disabled) { border-color: transparent; background: var(--ButtonBackgroundPointerOver); }
+.bp-dialog .ui-button.bp-remove:active:not(:hover):not(:disabled) { border-color: transparent; background: transparent; }
+
+/* A request's code in DialogCodeBox (Dialogs.xaml 467-476): corners 8 and
+   14 inside a line of 1 in the soft steel line on the steel band, its
+   digits at 28 in the cold color, each as wide as the next, the code in
+   the middle. A PIN or passkey box takes the body's width. */
+.bq-dialog .bq-code {
+    padding: 14px;
+    border: var(--Hairline) solid var(--SteelLineSoftBrush);
+    border-radius: 8px;
+    background: var(--SteelBandBrush);
+    color: var(--ColdBrush);
+    font-size: 28px;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+.bq-dialog .bq-input { box-sizing: border-box; width: 100%; }
