@@ -286,3 +286,17 @@
    (15576-15579). */
 .pad-kit .text-box.macro-actions-sound-file { width: 260px; }
 .ui-button.macro-actions-sound-button { flex: none; margin-left: 6px; padding: 2px 8px; }
+
+/* The picture steps' pictures (14910-14925 and 15045-15060): a WrapPanel
+   202 in and 6 over the next row, each picture a plain Button padded 2
+   with 6 after it and under it. A Show Dreamcast Screen picture is drawn
+   96 by 64 and a Show Keyboard Screen picture 160 by 108 at the most, its
+   shape kept, both nearest neighbor. */
+.macro-actions-pictures { display: flex; flex-wrap: wrap; margin: 0 0 6px 202px; }
+.macro-actions-pictures[hidden] { display: none; }
+.ui-button.macro-actions-picture-button { flex: none; margin: 0 6px 6px 0; padding: 2px; }
+/* Add Picture... (14905-14907): a plain Button padded 8,2. */
+.ui-button.macro-actions-add-picture { flex: none; padding: 2px 8px; }
+.macro-actions-picture { display: block; image-rendering: pixelated; }
+.macro-actions-picture.macro-actions-vmu { width: 96px; height: 64px; }
+.macro-actions-picture.macro-actions-screen { width: auto; height: auto; max-width: 160px; max-height: 108px; }

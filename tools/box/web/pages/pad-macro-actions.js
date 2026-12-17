@@ -36,6 +36,21 @@
         Common_Record: "Record", // 107
         Common_Clear: "Clear", // 109
         Common_Ms: "ms", // 121
+        Macro_Dreamcast_Pictures: "Pictures", // 4855
+        Macro_Dreamcast_AddPicture: "Add Picture" + String.fromCharCode(0x2026), // 4856
+        Macro_Dreamcast_RemoveTooltip: "Remove Picture", // 4857
+        Macro_Dreamcast_FrameTime: "Frame Time", // 4858
+        Macro_Dreamcast_Repeat: "Repeat Count", // 4859
+        MacroAction_ShowDreamcastScreen_Hint: "Each picture shows for a second at least. PadForge sends the adapter one " +
+            "picture a second at most, since the adapter stores every picture it is sent in its own memory. Pictures " +
+            "are 48 by 32 black and white pixels from a BMP or PNG, a VMU Animator .lcd file or a Dreamcast .vms icon.", // 4854
+        MacroAction_ShowKeyboardScreen_Hint: "Pictures are fitted to the screen: 160 by 43 black and white pixels on a " +
+            "monochrome screen, 320 by 240 on the G19" + String.fromCharCode(0x2019) + "s, and 480 by 320 for Arx Control " +
+            "and the S.T.R.I.K.E. 7. A Screen Overlay keeps each picture" + String.fromCharCode(0x2019) + "s own shape, up " +
+            "to 800 pixels on its longer side. A tenth of a second is the shortest frame time. A repeat count of 0 keeps " +
+            "playing until another Show Keyboard Screen or Keyboard Screen Mode macro.", // 6104
+        DreamcastScreen_PictureFilter: "Pictures (*.png, *.bmp, *.lcd, *.vms)|*.png;*.bmp;*.lcd;*.vms|All Files (*.*)|*.*", // 1621
+        KeyboardScreen_PictureFilter: "Pictures (*.png, *.jpg, *.bmp, *.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All Files (*.*)|*.*", // 6089
         Profiles_ShortcutMode_Next: "Next Profile", // 315
         Profiles_ShortcutMode_Previous: "Previous Profile", // 316
         Profiles_ShortcutMode_Specific: "Specific Profile", // 317
@@ -314,6 +329,190 @@
         s.setAttribute("class", "macro-actions-path");
         svg("path", { d: d, fill: "none", stroke: "currentColor", "stroke-width": stroke, "stroke-linecap": "round", "stroke-linejoin": "round" }, s);
         return s;
+    }
+
+    // The picture steps (14897-14940 and 15033-15076)
+
+    // The kinds of file a picture step's file dialog offers first, each as
+    // its extension, from its Filter's second part (1621 and 6089). The
+    // computer's file picker offers them, as the dialog does before All
+    // Files.
+    function filterKinds(filter) {
+        var groups = String(filter).split("|");
+        return groups.length < 2 ? "" : groups[1].split(";").map(function (p) { return p.trim(); })
+            .filter(function (p) { return p.indexOf("*.") === 0 && p.length > 2; })
+            .map(function (p) { return p.slice(1); }).join(",");
+    }
+
+    // The pictures the page's computer gave, each posted to the box, which
+    // answers with a token for it (Transfers.cs). Resolves
+    // with the tokens, in the files' order, of the files it took.
+    function postPictures(files) {
+        var tokens = [], chain = Promise.resolve();
+        files.forEach(function (file) {
+            chain = chain.then(function () {
+                return global.fetch("/transfer/", {
+                    method: "POST", credentials: "same-origin", cache: "no-store",
+                    headers: { "X-PadForge-File": encodeURIComponent(file.name), "X-PadForge-Open": "1" },
+                    body: file
+                }).then(function (r) { return r.status === 200 ? r.json() : null; })
+                    .then(function (answer) { if (answer && typeof answer.token === "string") tokens.push(answer.token); }, function () { });
+            });
+        });
+        return chain.then(function () { return tokens; });
+    }
+
+    // A Show Dreamcast Screen picture as the VMU shows it (ToBitmap,
+    // DreamcastScreenService.cs 632-646): 48 by 32, a set bit a dark pixel
+    // on the LCD's pale green, the bits in image order, the first pixel the
+    // high bit of the first byte (BlissBoxScreen.IsDark). A part that is not
+    // 192 bytes of base64 is no picture (DecodeFrames). Drawn 96 by 64,
+    // nearest neighbor (14920-14921).
+    function vmuPicture(part) {
+        var bytes;
+        try { bytes = global.atob(String(part).trim()); } catch (e) { return null; }
+        if (bytes.length !== 192) return null;
+        var c = h("canvas", "macro-actions-picture macro-actions-vmu");
+        c.width = 48;
+        c.height = 32;
+        var g = c.getContext("2d"), img = g.createImageData(48, 32);
+        for (var p = 0; p < 48 * 32; p++) {
+            var dark = (bytes.charCodeAt(p >> 3) & (0x80 >> (p & 7))) !== 0, i = p * 4;
+            img.data[i] = dark ? 0x1C : 0xB4;
+            img.data[i + 1] = dark ? 0x2A : 0xD0;
+            img.data[i + 2] = dark ? 0x1F : 0xBF;
+            img.data[i + 3] = 255;
+        }
+        g.putImageData(img, 0, 0);
+        return c;
+    }
+
+    // A keyboard screen's size (KeyboardScreenFormats.SizeOf): the
+    // monochrome screen's 160 by 43, the G19's 320 by 240, Arx Control's
+    // and the S.T.R.I.K.E. 7's 480 by 320, and the Screen Overlay's frames
+    // up to 800 on a side (KeyboardScreenFormats.cs 32-45 and 54-61).
+    var SCREEN_KINDS = ["Monochrome", "Color", "Arx", "Strike7", "Overlay"];
+    function screenSize(kind) {
+        if (typeof kind === "number") kind = SCREEN_KINDS[kind];
+        return kind === "Monochrome" ? [160, 43] : kind === "Color" ? [320, 240] : kind === "Overlay" ? [800, 800] : [480, 320];
+    }
+
+    // A Show Keyboard Screen picture as the screen shows it (FrameImages,
+    // KeyboardScreenService.cs 1271-1282, and ToBitmap,
+    // KeyboardScreenRenderer.cs 226-256): a PNG at the kind's size, a
+    // monochrome screen's dark pixels, those whose luminance is under half
+    // (KeyboardScreenFormats.IsDark), dark on the LCD's pale field and the
+    // rest pale, a color screen's pixels as they are. A Screen Overlay's
+    // picture keeps its own shape (OverlayFrames). Drawn 160 by 108 at the
+    // most, its shape kept, nearest neighbor (15055-15056).
+    function screenPicture(part, a) {
+        var c = h("canvas", "macro-actions-picture macro-actions-screen");
+        var size = screenSize(a.ScreenKind), overlay = size[0] === 800;
+        var img = new global.Image();
+        img.onload = function () {
+            var w = overlay ? img.naturalWidth : size[0], ht = overlay ? img.naturalHeight : size[1];
+            c.width = w;
+            c.height = ht;
+            var g = c.getContext("2d");
+            g.drawImage(img, 0, 0);
+            if ((a.ScreenKind === 0 || a.ScreenKind === "Monochrome") && w > 0 && ht > 0) {
+                var data = g.getImageData(0, 0, w, ht);
+                for (var i = 0; i < data.data.length; i += 4) {
+                    var dark = ((data.data[i] * 299 + data.data[i + 1] * 587 + data.data[i + 2] * 114) / 1000 | 0) < 128;
+                    data.data[i] = dark ? 0x1F : 0xBF;
+                    data.data[i + 1] = dark ? 0x2A : 0xD0;
+                    data.data[i + 2] = dark ? 0x1C : 0xB4;
+                    data.data[i + 3] = 255;
+                }
+                g.putImageData(data, 0, 0);
+            }
+        };
+        img.src = "data:image/png;base64," + String(part).trim();
+        return c;
+    }
+
+    // A picture step: Pictures, with Add Picture..., a plain Button padded
+    // 8,2 and enabled while fewer than eight pictures are set (CanAdd...),
+    // and the reset, which takes every picture away. Add Picture... opens
+    // the computer's file picker for the kinds the step's file dialog
+    // offers first, several at once (Multiselect), posts them and sends
+    // the step's Click with their tokens, and PadForge's handler adds each
+    // picture it reads, in order, while the step has room, and says on the
+    // status line when one held no picture it reads (PadPage.xaml.cs
+    // 2861-2885 and 2901-2926). The pictures, 202 in and 6 over the next
+    // row, wrapping, each a Button padded 2 with 6 after it and under it,
+    // named and tipped Remove Picture, which takes that picture away
+    // (2887-2899 and 2928-2941). Frame Time in ms and Repeat Count, each
+    // written when its box loses the focus, which the setters keep to
+    // their ranges (MacroItem.cs 5150-5174 and 5304-5330), with their
+    // resets. Then the hint. o: { frames, can, ms, repeat, add, remove,
+    // filter, draw, hint, keyboard, pf }.
+    function pictureStep(src, a, pad, o) {
+        var part = K.stack();
+        var head = part.appendChild(line());
+        head.appendChild(label(SW.Macro_Dreamcast_Pictures));
+        var add = h("button", "ui-button macro-actions-add-picture", SW.Macro_Dreamcast_AddPicture);
+        add.type = "button";
+        head.appendChild(tag(add, o.pf.add));
+        var posting = false;
+        function canAdd() { add.disabled = posting || a[o.can] !== true || !src.has(pad, o.add); }
+        canAdd();
+        src.watch(a, o.can, canAdd);
+        add.addEventListener("click", function () {
+            if (add.disabled) return;
+            var input = h("input");
+            input.type = "file";
+            input.multiple = true;
+            input.accept = filterKinds(o.filter);
+            input.addEventListener("change", function () {
+                var files = Array.prototype.slice.call(input.files || []);
+                if (!files.length || src.closed) return;
+                posting = true;
+                canAdd();
+                postPictures(files).then(function (tokens) {
+                    posting = false;
+                    canAdd();
+                    if (tokens.length && src.has(pad, o.add)) src.invoke(pad, o.add, { $ref: a.$id, tokens: tokens });
+                });
+            });
+            input.click();
+        });
+        head.appendChild(settingReset(src, a, o.frames, SW.Macro_Dreamcast_Pictures, o.pf.reset));
+        var pictures = part.appendChild(h("div", "macro-actions-pictures"));
+        function draw() {
+            pictures.textContent = "";
+            String(a[o.frames] || "").split(",").forEach(function (piece) {
+                if (!piece.trim()) return;
+                var at = pictures.children.length;
+                var view = o.draw(piece, a);
+                if (!view) return;
+                var b = h("button", "ui-button macro-actions-picture-button");
+                b.type = "button";
+                b.title = SW.Macro_Dreamcast_RemoveTooltip;
+                b.setAttribute("aria-label", SW.Macro_Dreamcast_RemoveTooltip);
+                tag(b, o.pf.picture);
+                b.appendChild(view);
+                b.addEventListener("click", function () {
+                    if (src.has(pad, o.remove)) src.invoke(pad, o.remove, { $ref: a.$id, index: at });
+                });
+                pictures.appendChild(b);
+            });
+            pictures.hidden = pictures.children.length === 0;
+        }
+        draw();
+        src.watch(a, o.frames, draw);
+        if (o.keyboard) src.watch(a, "ScreenKind", draw);
+        var ms = part.appendChild(line());
+        ms.appendChild(label(SW.Macro_Dreamcast_FrameTime));
+        ms.appendChild(tag(K.valueEdit(src, a, o.ms, { int: true, cls: "macros-field", label: SW.Macro_Dreamcast_FrameTime }), o.pf.ms));
+        ms.appendChild(K.unit(SW.Common_Ms));
+        ms.appendChild(settingReset(src, a, o.ms, SW.Macro_Dreamcast_FrameTime, o.pf.msReset));
+        var repeat = part.appendChild(line());
+        repeat.appendChild(label(SW.Macro_Dreamcast_Repeat));
+        repeat.appendChild(tag(K.valueEdit(src, a, o.repeat, { int: true, cls: "macros-field", label: SW.Macro_Dreamcast_Repeat }), o.pf.repeat));
+        repeat.appendChild(settingReset(src, a, o.repeat, SW.Macro_Dreamcast_Repeat, o.pf.repeatReset));
+        part.appendChild(note(o.hint));
+        return part;
     }
 
     // Rows
@@ -1664,9 +1863,34 @@
             }
         },
 
-        // Show Keyboard Screen's pictures (StepFieldsShowKeyboardScreen,
-        // 15036-15076) wait for Add Picture, as Show Dreamcast Screen's do.
-        //
+        // StepFieldsShowDreamcastScreen (14901-14940), for the
+        // ShowDreamcastScreen type (IsShowDreamcastScreenType, MacroItem.cs
+        // 3497), and StepFieldsShowKeyboardScreen (15036-15076), its shape
+        // (pictureStep).
+        {
+            flag: "IsShowDreamcastScreenType",
+            members: ["DreamcastFrames", "CanAddDreamcastFrame", "DreamcastFrameMs", "DreamcastRepeat"],
+            build: function (src, a, pad) {
+                return pictureStep(src, a, pad, {
+                    frames: "DreamcastFrames", can: "CanAddDreamcastFrame", ms: "DreamcastFrameMs", repeat: "DreamcastRepeat",
+                    add: "AddDreamcastFrame_Click", remove: "RemoveDreamcastFrame_Click", filter: SW.DreamcastScreen_PictureFilter,
+                    draw: vmuPicture, hint: SW.MacroAction_ShowDreamcastScreen_Hint,
+                    pf: { add: 14905, reset: 14908, picture: 14918, ms: 14928, msReset: 14930, repeat: 14934, repeatReset: 14935 }
+                });
+            }
+        },
+        {
+            flag: "IsShowKeyboardScreenType",
+            members: ["ScreenFrames", "CanAddScreenFrame", "ScreenFrameMs", "ScreenRepeat", "ScreenKind"],
+            build: function (src, a, pad) {
+                return pictureStep(src, a, pad, {
+                    frames: "ScreenFrames", can: "CanAddScreenFrame", ms: "ScreenFrameMs", repeat: "ScreenRepeat",
+                    add: "AddKeyboardScreenFrame_Click", remove: "RemoveKeyboardScreenFrame_Click", filter: SW.KeyboardScreen_PictureFilter,
+                    draw: screenPicture, hint: SW.MacroAction_ShowKeyboardScreen_Hint, keyboard: true,
+                    pf: { add: 15040, reset: 15043, picture: 15053, ms: 15063, msReset: 15065, repeat: 15069, repeatReset: 15070 }
+                });
+            }
+        },
         // StepFieldsKeyboardScreenMode (15079-15102): Show, the modes in
         // their own order, 180 wide at the least and sized to its items,
         // SelectedIndex bound to ScreenModeIndex, so the place is the mode
