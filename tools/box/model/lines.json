@@ -4698,11 +4698,23 @@
         "last": 13
       },
       {
-        "text": "    /// <summary>The Devices page's Settings card's Mouse DPI box, by\n    /// the page's own lines. The box makes one page for the Devices view\n    /// model (PageRoot.SdlMapping.cs), and the page calls the handler\n    /// after it sets the row's MouseDpi (PageRoot.DevicesSettings.cs).</summary>\n    public partial class DevicesPage : UserControl\n    {"
+        "text": "    /// <summary>The Devices page's Settings card's Mouse DPI box, idle\n    /// disconnect box and Quick Charge and native arrows switches, by the\n    /// page's own lines. The box makes one page for the Devices view model\n    /// (PageRoot.SdlMapping.cs), and the page calls each handler after it\n    /// writes the row (PageRoot.DevicesSettings.cs).</summary>\n    public partial class DevicesPage : UserControl\n    {"
+      },
+      {
+        "first": 746,
+        "last": 756
       },
       {
         "first": 782,
         "last": 792
+      },
+      {
+        "first": 794,
+        "last": 811
+      },
+      {
+        "first": 1046,
+        "last": 1047
       }
     ],
     "check": {
@@ -4720,7 +4732,15 @@
       "789": "if (sender is System.Windows.Controls.TextBox tb)",
       "790": "tb.GetBindingExpression(System.Windows.Controls.TextBox.TextProperty)?.UpdateSource();",
       "791": "vm.NotifyDeviceHidingChanged(dev.InstanceGuid);",
-      "792": "        }"
+      "792": "        }",
+      "746": "/// <summary>Quick Charge checkbox (#372): the TwoWay binding has",
+      "750": "private void QuickCharge_Click(object sender, RoutedEventArgs e)",
+      "756": "}",
+      "794": "/// <summary>",
+      "803": "private void IdleDisconnect_LostFocus(object sender, RoutedEventArgs e)",
+      "811": "}",
+      "1046": "private void NativeArrows_Click(object sender, RoutedEventArgs e)",
+      "1047": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestBlissBox(ViewModels.BlissBoxAction.NativeArrows);"
     },
     "prefix": "",
     "suffix": "    }\n}"
