@@ -306,6 +306,32 @@ public static class Transfers
         return leaf;
     }
 
+    /// <summary>Hands the page a copy of a file the box keeps, under the
+    /// name the page saves it as, as a save dialog's file goes to the page:
+    /// the token the page fetches it by, once, or null when the copy could
+    /// not be made.</summary>
+    public static string OfferCopy(string file, string name)
+    {
+        if (s_root == null || file == null) return null;
+        Prune();
+        string label = Label(name, null);
+        string dir = System.IO.Path.Combine(s_root, Token());
+        string copy = System.IO.Path.Combine(dir, "file" + Extension(label));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            File.Copy(file, copy);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            Remove(copy);
+            return null;
+        }
+        string token = Token();
+        s_offers[token] = new Offered(copy, label, DateTime.UtcNow);
+        return token;
+    }
+
     /// <summary>Deletes a served or dropped file and its folder.</summary>
     public static void Remove(string path)
     {

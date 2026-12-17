@@ -58,6 +58,14 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// (PageRoot.AudioFolds.cs).</summary>
     partial void ConfigureAudioFolds(GraphWriter gw);
 
+    /// <summary>The Sound Packages and Icon Packages cards' calls
+    /// (PageRoot.Packages.cs).</summary>
+    partial void ConfigurePackages(GraphWriter gw);
+
+    /// <summary>The package registries' lists follow their changes
+    /// (PageRoot.Packages.cs).</summary>
+    partial void WirePackages();
+
     /// <summary>The Centering card's Release Test and its window
     /// (PageRoot.ReleaseTest.cs).</summary>
     partial void ConfigureReleaseTest(GraphWriter gw);
@@ -130,6 +138,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         {
             if (e.PropertyName == nameof(MainViewModel.SelectedNavTag)) ShowPadPages();
         };
+        WirePackages();
     }
 
     /// <summary>The MainViewModel members the page reads. RecordingReview is
@@ -293,6 +302,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureExtendedCard(gw);
         ConfigureMidiCard(gw);
         ConfigureAudioFolds(gw);
+        ConfigurePackages(gw);
         ConfigureReleaseTest(gw);
         ConfigureProfiles(gw);
         ConfigurePads(gw);
