@@ -1538,6 +1538,18 @@ EXPORT BOOL GetMonitorInfoW(void *monitor, void *info)
     return 0;
 }
 
+/* The pointer's place, for the Source picker's Preview of a mouse family
+   (MouseFamilyPreview.cs 323-336), which takes a failed read as no pointer.
+   The box has no display and so no pointer, and the call fails as it does
+   on Windows when the input desktop is not the caller's, with
+   ERROR_ACCESS_DENIED (from memory). */
+EXPORT BOOL GetCursorPos(POINT *point)
+{
+    (void)point;
+    errno = ERROR_ACCESS_DENIED;
+    return 0;
+}
+
 /* ---- user32: message-only windows, their queues, and Raw Input ---- */
 
 /* The Engine reads keyboards and mice through Raw Input (RawInputListener.cs

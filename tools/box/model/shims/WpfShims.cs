@@ -1544,6 +1544,32 @@ namespace System.Windows.Media
         public List<PathFigure> Figures { get; } = new();
     }
 
+    /// <summary>WPF's StreamGeometry, for PadForge's code that builds a path
+    /// in code (MouseFamilyPreview.ArcOf). The box draws no geometry, so the
+    /// context records nothing, and a page that draws the path works it out
+    /// from what the code reads.</summary>
+    [BoxModel.WpfShim]
+    public sealed class StreamGeometry : Geometry
+    {
+        public StreamGeometryContext Open() => new StreamGeometryContext();
+    }
+
+    [BoxModel.WpfShim]
+    public sealed class StreamGeometryContext : IDisposable
+    {
+        public void BeginFigure(Point startPoint, bool isFilled, bool isClosed) { }
+        public void LineTo(Point point, bool isStroked, bool isSmoothJoin) { }
+        public void ArcTo(Point point, Size size, double rotationAngle, bool isLargeArc, SweepDirection sweepDirection,
+            bool isStroked, bool isSmoothJoin) { }
+        public void Close() { }
+        public void Dispose() { }
+    }
+
+    /// <summary>WPF's SweepDirection (PresentationCore, Counterclockwise 0 and
+    /// Clockwise 1).</summary>
+    [BoxModel.WpfShim]
+    public enum SweepDirection { Counterclockwise, Clockwise }
+
     [BoxModel.WpfShim]
     public sealed class GeometryGroup : Geometry
     {

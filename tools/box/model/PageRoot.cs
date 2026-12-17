@@ -69,6 +69,10 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>The Play Sound step's and the Pick a Sound window's calls,
     /// and whether Browse... opens the window (PageRoot.PickSound.cs).</summary>
     partial void ConfigurePickSound(GraphWriter gw);
+
+    /// <summary>The Source picker's Preview of a mouse family
+    /// (PageRoot.MousePreview.cs).</summary>
+    partial void ConfigureMousePreview(GraphWriter gw);
     partial void WirePickSound();
 
     /// <summary>The Centering card's Release Test and its window
@@ -310,6 +314,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureAudioFolds(gw);
         ConfigurePackages(gw);
         ConfigurePickSound(gw);
+        ConfigureMousePreview(gw);
         ConfigureReleaseTest(gw);
         ConfigureProfiles(gw);
         ConfigurePads(gw);
