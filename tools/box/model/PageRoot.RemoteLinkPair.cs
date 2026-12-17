@@ -1,7 +1,6 @@
 // Remote Link's first-contact pairing dialog, which PadForge's handshake
 // opens from InputService (RemoteLinkPair.cs) and the page shows over any
 // page from the Dashboard's RemoteLinkPairDialog.
-using System.Text.Json;
 using BoxModel.Channel;
 using PadForge.Views;
 
@@ -20,9 +19,10 @@ public sealed partial class PageRoot
         // Reject (19-21), and Enter and Escape, since Reject is IsDefault and
         // IsCancel. No arg.
         Add(gw, typeof(RemoteLinkPairDialog), "Reject_Click", (o, _, _) => ((RemoteLinkPairDialog)o).PressReject());
-        // A box's reset (50 and 58). arg: the reset's Tag, "GamepadOnly" or
-        // "AllowAssignments".
+        // A box's reset (50 and 58). arg: {"tag": the reset's Tag},
+        // "GamepadOnly" or "AllowAssignments", as the Shift Layer dialog's
+        // resets send it (PageRoot.Layers.cs).
         Add(gw, typeof(RemoteLinkPairDialog), "ResetSetting_Click", (o, a, _) =>
-            ((RemoteLinkPairDialog)o).PressReset(a.ValueKind == JsonValueKind.String ? a.GetString() : null));
+            ((RemoteLinkPairDialog)o).PressReset(StringOf(a, "tag")));
     }
 }
