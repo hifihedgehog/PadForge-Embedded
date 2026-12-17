@@ -28,8 +28,14 @@
 //   onPickBoundsChanged()        set by the host. Called once for a frame
 //                that draws the model elsewhere at the same size
 //                (TrackWhereTheModelIsDrawn, 1936-1942).
-//   onAnnotationChipNavigate, onAnnotationsToggled, annotationsEnabled:
-//                the annotation overlay's members, set by the host.
+//   setAnnotationsEnabled(on)    the legend on or off, as the host
+//                pushes the pad's AnnotationOverlayEnabled when it binds
+//                (AnnotationsEnabled, ControllerModelView.Annotations.cs
+//                76-109). annotationsEnabled reads it.
+//   onAnnotationChipNavigate(target)  set by the host. Called when a
+//                legend chip is clicked, with its row's target.
+//   onAnnotationsToggled(on)     set by the host. Called when the legend's
+//                toggle is clicked, with the legend's new state.
 // The host must be a positioned element. The view fills it with a canvas.
 //
 // BoxModel3D.create(canvas, key, { ready, failed, asStill }) is the
@@ -98,7 +104,8 @@
     // PadForge's words (Resources/Strings/Strings.resx, line by key).
     var WORDS = {
         Pad_Colorway: "Colorway",                    // 3799
-        Pad_ResetView: "Reset View"                  // 3800
+        Pad_ResetView: "Reset View",                 // 3800
+        Pad_ToggleAnnotations: "Mapping Annotations" // 3801
     };
 
     // High-churn readouts the view never draws (OnVmPropertyChanged, 272-281).
@@ -2383,12 +2390,268 @@
         }
 
         // ---- The annotation overlay (ControllerModelView.Annotations.cs) ----
-        // Not drawn yet: these are the calls the view makes into it.
-        function rebuildAnnotations() { }
-        function reprojectAnnotations() { }
-        function updateAnnotationChipLights() { }
-        function setAnnotationsDragHidden() { }
-        function teardownAnnotations() { }
+        // A steel chip for each row with a source whose control the model
+        // has, at the picture's edge, with a cold leader to the control's
+        // projected middle, lit by the control's output. The chip picks its
+        // row through the host (onAnnotationChipNavigate) and, hovered,
+        // shows the row's wiring in a strip at the picture's foot. It is on
+        // while the host says (setAnnotationsEnabled, pushed on bind,
+        // PadPage.xaml.cs 1676), and the toggle tells the host
+        // (onAnnotationsToggled, 1718-1722). The chips and the readout are
+        // the 2D view's (pages/pad-mappings.js, pad-mappings.css), and the
+        // chip's tooltip waits on a rich tooltip as the 2D chip's does.
+        var annotationsOn = false, annotationDragHidden = false, annotationTimer = 0;
+        var legend = null, legendToggle = null;
+        var ANNOTATION_TICK_MS = 150; // _annotationTimer (86-90)
+
+        function legendLayer() {
+            if (legend) return legend;
+            var layer = document.createElement("div");
+            layer.className = "pv-legend";
+            layer.hidden = true;
+            var lines = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+            lines.setAttribute("class", "pv-legend-lines");
+            layer.appendChild(lines);
+            var strip = document.createElement("div");
+            strip.className = "pv-legend-strip";
+            strip.hidden = true;
+            layer.appendChild(strip);
+            legend = { layer: layer, lines: lines, strip: strip, chips: [], offs: [], queued: false, shown: null };
+            return legend;
+        }
+
+        // AnnotationsEnabled (76-109): on, the layer shows, unless a drag
+        // hides it, the clock runs and the chips are made again. Off, they go.
+        function setAnnotationsEnabled(on) {
+            annotationsOn = !!on;
+            api.annotationsEnabled = annotationsOn;
+            var lg = legendLayer();
+            if (annotationsOn) {
+                lg.layer.hidden = false;
+                lg.layer.style.visibility = annotationDragHidden ? "hidden" : "";
+                startAnnotationClock();
+                rebuildAnnotations();
+            } else {
+                stopAnnotationClock();
+                clearAnnotationVisuals();
+                lg.layer.hidden = true;
+            }
+            updateAnnotationToggleChrome();
+        }
+        api.setAnnotationsEnabled = setAnnotationsEnabled;
+
+        // AnnotationToggle_Click (111-115).
+        function annotationToggleClick(e) {
+            if (e) e.stopPropagation();
+            setAnnotationsEnabled(!annotationsOn);
+            if (api.onAnnotationsToggled) api.onAnnotationsToggled(annotationsOn);
+        }
+
+        // UpdateAnnotationToggleChrome (120-135).
+        function updateAnnotationToggleChrome() {
+            if (legendToggle) legendToggle.classList.toggle("on", annotationsOn);
+        }
+
+        // The clock (46-60, AnnotationTick 859-881): a projection every
+        // 150 ms while the view is on and can be seen, and one when it can
+        // be seen again.
+        function startAnnotationClock() {
+            if (annotationTimer || disposed) return;
+            annotationTimer = setInterval(annotationTick, ANNOTATION_TICK_MS);
+            setTimeout(annotationTick, 0);
+        }
+        function stopAnnotationClock() {
+            if (annotationTimer) clearInterval(annotationTimer);
+            annotationTimer = 0;
+        }
+        function annotationTick() {
+            if (!annotationsOn || !vm || !currentModel || disposed) return;
+            if (document.visibilityState === "hidden" || !canvas.isConnected) return;
+            if (!annotationDragHidden) reprojectAnnotations();
+        }
+
+        // ClearAnnotationVisuals (219-226).
+        function clearAnnotationVisuals() {
+            if (!legend) return;
+            legend.offs.forEach(function (off) { off(); });
+            legend.offs = [];
+            legend.chips.forEach(function (c) {
+                if (c.el.parentNode) c.el.parentNode.removeChild(c.el);
+                if (c.leader.parentNode) c.leader.parentNode.removeChild(c.leader);
+            });
+            legend.chips = [];
+            legend.strip.hidden = true;
+            legend.shown = null;
+        }
+
+        // RebuildAnnotations (161-199): a chip for each row with a source
+        // whose control resolves, every anchored row heard, and the pad's
+        // rows (OnAnnotationRowPropertyChanged 231-257, QueueAnnotationRebuild
+        // 259-269).
+        function rebuildAnnotations() {
+            clearAnnotationVisuals();
+            if (!annotationsOn || !vm || !currentModel || !legend) return;
+            var m = window.padforge && window.padforge.model, lg = legend;
+            function hear(obj, prop, fn) { if (m && obj && obj.$id !== undefined) lg.offs.push(m.on(obj, prop, fn)); }
+            function queue() {
+                if (lg.queued) return;
+                lg.queued = true;
+                setTimeout(function () {
+                    lg.queued = false;
+                    if (legend === lg && !disposed) rebuildAnnotations();
+                }, 0);
+            }
+            hear(vm, "Mappings", queue);
+            (Array.isArray(vm.Mappings) ? vm.Mappings : []).forEach(function (row) {
+                if (!row || !row.TargetSettingName) return;
+                var anchor = resolveAnnotationAnchor(row.TargetSettingName);
+                if (!anchor) return;
+                ["SourceDescriptor", "IsMapped", "HasAnySource"].forEach(function (p) { hear(row, p, queue); });
+                hear(row, "SourceDisplayText", function () { if (lg.shown === row) showAnnotationDetail(row); });
+                if (row.HasAnySource !== true) return;
+                lg.chips.push(createAnnotationChip(row, anchor));
+            });
+            reprojectAnnotations();
+        }
+
+        // CreateAnnotationChip (657-708) and AnnotationChip_MouseLeftButtonUp
+        // (710-717). The chip's words are its output's name (586-589).
+        function createAnnotationChip(row, anchor) {
+            var lg = legend;
+            var el = document.createElement("div");
+            el.className = "pv-legend-chip";
+            el.hidden = true;
+            var words = document.createElement("span");
+            words.className = "pv-legend-words";
+            words.textContent = String(row.TargetLabel || "").trim();
+            el.appendChild(words);
+            var leader = document.createElementNS("http://www.w3.org/2000/svg", "line");
+            leader.setAttribute("class", "pv-legend-leader");
+            leader.style.display = "none";
+            lg.lines.appendChild(leader);
+            lg.layer.appendChild(el);
+            el.addEventListener("click", function (e) {
+                e.stopPropagation();
+                if (api.onAnnotationChipNavigate) api.onAnnotationChipNavigate(row.TargetSettingName);
+            });
+            el.addEventListener("mouseenter", function () { showAnnotationDetail(row); });
+            el.addEventListener("mouseleave", hideAnnotationDetail);
+            var chip = { row: row, anchor: anchor, el: el, words: words, leader: leader, step: -1, at: null };
+            lightChip(chip, chipStep(row.TargetSettingName));
+            return chip;
+        }
+
+        // ShowAnnotationDetail, HideAnnotationDetail and
+        // PositionAnnotationDetailStrip (619-655).
+        function showAnnotationDetail(row) {
+            var lg = legend;
+            if (!lg) return;
+            var w = lg.layer.clientWidth, edge = LEGEND.edgeMargin;
+            var budget = Math.max(104, Math.max(120, w - 2 * edge) - 16);
+            lg.strip.textContent = "";
+            lg.strip.appendChild(annotationDetail(row, vm, budget));
+            lg.strip.style.maxWidth = Math.max(120, w - 2 * edge) + "px";
+            lg.strip.hidden = false;
+            lg.strip.style.left = Math.max(8, (w - lg.strip.offsetWidth) / 2) + "px";
+            lg.strip.style.top = Math.max(8, lg.layer.clientHeight - lg.strip.offsetHeight - 10) + "px";
+            lg.shown = row;
+        }
+        function hideAnnotationDetail() {
+            if (!legend) return;
+            legend.strip.hidden = true;
+            legend.shown = null;
+        }
+
+        // ProjectAnnotationAnchor (728-754): a group's middle taken through
+        // the model's place and the camera to the view, in the host's
+        // pixels, or null for a point at or behind the eye.
+        function projectAnnotationAnchor(group, t) {
+            if (!group || !t) return null;
+            var c = meshCentroid(group);
+            var w = t[3] * c[0] + t[7] * c[1] + t[11] * c[2] + t[15];
+            if (!(w > 0)) return null;
+            var x = (t[0] * c[0] + t[4] * c[1] + t[8] * c[2] + t[12]) / w;
+            var y = (t[1] * c[0] + t[5] * c[1] + t[9] * c[2] + t[13]) / w;
+            if (!isFinite(x) || !isFinite(y)) return null;
+            return { x: x + canvas.offsetLeft, y: y + canvas.offsetTop };
+        }
+
+        // ReprojectAnnotations (756-795): each chip shown only for a control
+        // in the picture, in the column of the half it is drawn in.
+        function reprojectAnnotations() {
+            if (!annotationsOn || annotationDragHidden || !vm || !currentModel || !legend) return;
+            var lg = legend, w = lg.layer.clientWidth, hgt = lg.layer.clientHeight;
+            if (w < 40 || hgt < 40) return;
+            lg.lines.setAttribute("width", w);
+            lg.lines.setAttribute("height", hgt);
+            var t = toScreen(), left = [], right = [];
+            lg.chips.forEach(function (chip) {
+                var p = projectAnnotationAnchor(chip.anchor, t);
+                var shown = !!p && p.x >= 0 && p.x <= w && p.y >= 0 && p.y <= hgt;
+                chip.el.hidden = !shown;
+                chip.leader.style.display = shown ? "" : "none";
+                if (!shown) return;
+                chip.at = p;
+                (p.x < w / 2 ? left : right).push(chip);
+            });
+            // CornerBottom (797-803).
+            var corner = cornerTools && cornerTools.offsetHeight > 0 ? 8 + cornerTools.offsetHeight : 0;
+            legendLayoutColumn(left, true, w, hgt, corner);
+            legendLayoutColumn(right, false, w, hgt, corner);
+        }
+
+        // UpdateAnnotationChipLights and LightChip (883-903).
+        function updateAnnotationChipLights() {
+            if (!annotationsOn || !vm || !legend) return;
+            legend.chips.forEach(function (chip) { lightChip(chip, chipStep(chip.row.TargetSettingName)); });
+        }
+        function lightChip(chip, step) {
+            if (chip.step === step) return;
+            chip.step = step;
+            tagPaint(chip.el, chip.words, step);
+        }
+
+        // ChipStep (905-918), with GetButtonState (797-800) over the roles
+        // the view reads (ButtonReaderByName, 693-694).
+        function chipStep(target) {
+            if (!target || !vm) return 0;
+            if (target.indexOf("Raw") === 0) {
+                var map = window.BoxNintendoMap;
+                target = map ? map.toPreview(target, vm.ProfileId) : null;
+                if (target == null) return 0;
+            }
+            var level = tagAnalogLevel(vm, target);
+            return tagStepOf(level != null ? level : (ROLES.indexOf(target) >= 0 && vm[target] === true ? 1 : 0));
+        }
+
+        // SetAnnotationsDragHidden (920-935): hidden while a drag turns,
+        // pans or zooms the model, and back with one projection when it ends.
+        function setAnnotationsDragHidden(hidden) {
+            annotationDragHidden = !!hidden;
+            if (!annotationsOn || !legend) return;
+            if (annotationDragHidden) {
+                legend.layer.style.visibility = "hidden";
+            } else {
+                legend.layer.style.visibility = "";
+                reprojectAnnotations();
+            }
+        }
+
+        // TeardownAnnotations (205-217): the clock stopped, the chips gone,
+        // and the legend off until the host pushes its state on the next
+        // bind.
+        function teardownAnnotations() {
+            stopAnnotationClock();
+            clearAnnotationVisuals();
+            annotationsOn = false;
+            api.annotationsEnabled = false;
+            annotationDragHidden = false;
+            if (legend) {
+                legend.layer.hidden = true;
+                legend.layer.style.visibility = "";
+            }
+            updateAnnotationToggleChrome();
+        }
 
         // ---- Hover (1303-1483) ----
 
@@ -2846,9 +3109,9 @@
         // shows with it, 4 before and 8 after. Both center on the row
         // (ComboBox.xaml 165, App.xaml 754). The reset picks the first
         // (ResetAppearance_Click, DialogSettingResets.cs 155), which changes
-        // the pick only when another is picked. The annotations' toggle
-        // comes with the annotations. Reset View is a plain Button (82-85),
-        // so it takes the app's button style, with a padding of 8 by 4.
+        // the pick only when another is picked. The legend's toggle follows
+        // (73-81). Reset View is a plain Button (82-85), so it takes the
+        // app's button style, with a padding of 8 by 4.
         var cornerTools = null, colorway = null, appearancePicker = null;
         function buildCornerTools(parent) {
             if (!parent) return;
@@ -2887,6 +3150,18 @@
             colorway.appendChild(appearancePicker);
             colorway.appendChild(colorwayReset);
             cornerTools.appendChild(colorway);
+            // The legend's toggle (73-81): an EmberIconButton with the tag
+            // glyph at 14, 8 after it, before Reset View. Its layer lies
+            // over the model and under the corner's buttons (55-58).
+            legendToggle = document.createElement("button");
+            legendToggle.type = "button";
+            legendToggle.className = "ui-button icon pv-legend-toggle";
+            legendToggle.style.margin = "0 8px 0 0";
+            legendToggle.title = WORDS.Pad_ToggleAnnotations;
+            legendToggle.setAttribute("aria-label", WORDS.Pad_ToggleAnnotations);
+            if (window.BoxUI && window.BoxUI.kindIcon) legendToggle.appendChild(window.BoxUI.kindIcon(String.fromCharCode(0xE8EC), null, 14));
+            legendToggle.addEventListener("click", annotationToggleClick);
+            cornerTools.appendChild(legendToggle);
             var reset = document.createElement("button");
             reset.type = "button";
             reset.className = "ui-button";
@@ -2902,6 +3177,7 @@
             });
             cornerTools.appendChild(reset);
             if (window.BoxUI && window.BoxUI.upgrade) window.BoxUI.upgrade(cornerTools);
+            parent.appendChild(legendLayer().layer);
             parent.appendChild(cornerTools);
         }
 
@@ -2935,6 +3211,8 @@
             if (stage) stage.release();
             if (cornerTools && cornerTools.parentNode) cornerTools.parentNode.removeChild(cornerTools);
             cornerTools = null;
+            if (legend && legend.layer.parentNode) legend.layer.parentNode.removeChild(legend.layer);
+            legend = null;
         }
 
         // ---- Input (997-1297) ----
@@ -3745,6 +4023,32 @@
         return order;
     }
 
+    // LayoutAnnotationColumn (ControllerModel2DView.Annotations.cs 776-831,
+    // ControllerModelView.Annotations.cs 805-857): a column's chips beside
+    // their controls, clear of each other and of the corners' buttons, in an
+    // order where no two leaders cross, each leader from its control to its
+    // chip's near edge. A chip is { at: its control's point, el, leader }.
+    function legendLayoutColumn(chips, leftSide, w, hgt, corner) {
+        if (!chips.length) return;
+        chips.sort(function (a, b) { return a.at.y - b.at.y; });
+        var edge = LEGEND.edgeMargin, half = LEGEND.chipHeight / 2;
+        var heights = chips.map(function (c) { return c.at.y; });
+        var anchors = chips.map(function (c) { return c.at; });
+        var ends = chips.map(function (c) { var cw = c.el.offsetWidth; return leftSide ? edge + cw : w - edge - cw; });
+        var tops = legendTops(heights, hgt, corner);
+        var order = legendOrder(anchors, ends, tops);
+        for (var place = 0; place < chips.length; place++) {
+            var chip = chips[order[place]];
+            chip.el.style.top = tops[place] + "px";
+            chip.el.style.left = leftSide ? edge + "px" : "";
+            chip.el.style.right = leftSide ? "" : edge + "px";
+            chip.leader.setAttribute("x1", chip.at.x);
+            chip.leader.setAttribute("y1", chip.at.y);
+            chip.leader.setAttribute("x2", ends[order[place]]);
+            chip.leader.setAttribute("y2", tops[place] + half);
+        }
+    }
+
     // Cross (121-128).
     function legendCross(p1, p2, q1, q2) {
         function side(a, b, c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }
@@ -4002,7 +4306,7 @@
         pictureRoom: pictureRoom, drawWidth: DRAW_W, drawHeight: DRAW_H,
         assetFolders: assetFolders, hasExtraControls: hasExtraControls, modelAppearanceIn: modelAppearanceIn,
         colorways: appearanceList, colorwayKey: colorwayKey,
-        legend: { chipHeight: LEGEND.chipHeight, edgeMargin: LEGEND.edgeMargin, tops: legendTops, order: legendOrder },
+        legend: { chipHeight: LEGEND.chipHeight, edgeMargin: LEGEND.edgeMargin, tops: legendTops, order: legendOrder, layoutColumn: legendLayoutColumn },
         tag: { steps: TAG.steps, analogLevel: tagAnalogLevel, stepOf: tagStepOf, paint: tagPaint },
         annotationWires: annotationWires, annotationDetail: annotationDetail,
         buttonRoles: ROLES.slice(),

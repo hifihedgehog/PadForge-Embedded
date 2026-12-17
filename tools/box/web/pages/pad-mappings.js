@@ -593,7 +593,20 @@
             var v = this.model = global.BoxModel3D.view(this.stage);
             v.onRecordRequested = function (target) { if (self.key === key && self.onRecord) self.onRecord(target); };
             v.onPickBoundsChanged = function () { if (self.key === key && self.onChange) self.onChange(); };
+            // The legend's chip picks its control, and its toggle writes the
+            // pad's state back. The view takes that state when it binds
+            // (PadPage.xaml.cs 1672-1676, OnAnnotationChipNavigate and
+            // OnAnnotationsToggled, 1718-1737).
+            v.onAnnotationChipNavigate = function (target) {
+                var p = sec && sec.pad;
+                if (self.key === key && p && rowOfTarget(p, target)) pick(target);
+            };
+            v.onAnnotationsToggled = function (on) {
+                var p = sec && sec.pad;
+                if (p) write(p, "AnnotationOverlayEnabled", on);
+            };
             v.bind(pad);
+            if (v.setAnnotationsEnabled) v.setAnnotationsEnabled(pad.AnnotationOverlayEnabled !== false);
             this.viewing = this.records = true;
         } else if (want === "3d") {
             var canvas = h("canvas");
@@ -937,34 +950,9 @@
         var tools = this.stage.querySelector(".pv-corner-tools");
         // CornerBottom (768-774): how far down the corners' buttons reach.
         var corner = tools && tools.offsetHeight > 0 ? 8 + tools.offsetHeight : 0;
-        layoutLegendColumn(kit, left, true, w, hgt, corner);
-        layoutLegendColumn(kit, right, false, w, hgt, corner);
+        kit.legend.layoutColumn(left, true, w, hgt, corner);
+        kit.legend.layoutColumn(right, false, w, hgt, corner);
     };
-
-    // LayoutAnnotationColumn (776-831): a column's chips beside their
-    // controls, clear of each other and of the corners, in an order where
-    // no two leaders cross, each leader from its control to its chip's
-    // near edge.
-    function layoutLegendColumn(kit, chips, leftSide, w, hgt, corner) {
-        if (!chips.length) return;
-        chips.sort(function (a, b) { return a.at.y - b.at.y; });
-        var edge = kit.legend.edgeMargin, half = kit.legend.chipHeight / 2;
-        var heights = chips.map(function (c) { return c.at.y; });
-        var anchors = chips.map(function (c) { return c.at; });
-        var ends = chips.map(function (c) { var cw = c.el.offsetWidth; return leftSide ? edge + cw : w - edge - cw; });
-        var tops = kit.legend.tops(heights, hgt, corner);
-        var order = kit.legend.order(anchors, ends, tops);
-        for (var place = 0; place < chips.length; place++) {
-            var chip = chips[order[place]];
-            chip.el.style.top = tops[place] + "px";
-            chip.el.style.left = leftSide ? edge + "px" : "";
-            chip.el.style.right = leftSide ? "" : edge + "px";
-            chip.leader.setAttribute("x1", chip.at.x);
-            chip.leader.setAttribute("y1", chip.at.y);
-            chip.leader.setAttribute("x2", ends[order[place]]);
-            chip.leader.setAttribute("y2", tops[place] + half);
-        }
-    }
 
     // UpdateAnnotationChipLights and LightChip (833-851): each chip lit by
     // its control's output, its brushes changed only when its step does.
