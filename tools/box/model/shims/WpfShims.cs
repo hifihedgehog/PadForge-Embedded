@@ -501,10 +501,15 @@ namespace System.Windows
         /// <summary>The window an element is in, which WPF reads from a
         /// property each window passes down its tree (Window.cs 522-532).
         /// The box builds no tree, so no element is in a window.</summary>
+        /// <summary>The window an element is in. The box draws no element,
+        /// so it finds none, but for an element that stands for one of
+        /// PadForge's pages in its main window, which is
+        /// Application.Current.MainWindow (FrameworkElement.InMainWindow, set
+        /// for the box's pad pages in SelectedDeviceCaps.cs).</summary>
         public static Window GetWindow(DependencyObject dependencyObject)
         {
             ArgumentNullException.ThrowIfNull(dependencyObject);
-            return null;
+            return dependencyObject is FrameworkElement { InMainWindow: true } ? Application.Current?.MainWindow : null;
         }
 
         public string Title { get; set; }
@@ -1028,6 +1033,9 @@ namespace System.Windows
     [BoxModel.WpfShim]
     public class FrameworkElement : UIElement
     {
+        /// <summary>Whether this element stands for a page of PadForge's main
+        /// window, which Window.GetWindow then finds.</summary>
+        internal bool InMainWindow { get; set; }
         public object DataContext { get; set; }
         public object Tag { get; set; }
         public string Name { get; set; }

@@ -454,6 +454,12 @@ namespace Microsoft.Win32
         public string Title { get; set; } = string.Empty;
         public string Filter { get; set; } = string.Empty;
         public string FileName { get; set; } = string.Empty;
+        /// <summary>Every file picked: the files an armed open names, else
+        /// FileName alone, or none while it is empty (wpf FileDialog.cs,
+        /// FileNames).</summary>
+        public string[] FileNames => _fileNames ?? (string.IsNullOrEmpty(FileName) ? System.Array.Empty<string>() : new[] { FileName });
+        string[] _fileNames;
+        internal void SetFileNames(string[] names) => _fileNames = names;
         public string DefaultExt { get; set; } = string.Empty;
         public bool AddExtension { get; set; } = true;
         public bool CheckFileExists { get; set; }
