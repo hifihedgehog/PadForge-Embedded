@@ -217,6 +217,11 @@ install -d -m 0755 "$L" "$S"
 install -m 0644 "$here/lib/libSDL3.so.0" "$L/libSDL3.so.0.new" && mv -f "$L/libSDL3.so.0.new" "$L/libSDL3.so.0"
 gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$L/libwinshim.so.new" "$here/src/winshim.c" -lpthread
 mv -f "$L/libwinshim.so.new" "$L/libwinshim.so"
+# The box's layer over SDL (sdlbox.c), which needs the SDL beside it. It
+# names no SDL symbol, so --no-as-needed keeps SDL in its needed list, which
+# Debian's gcc would drop (it links --as-needed by default).
+gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$L/libsdlbox.so.new" "$here/src/sdlbox.c" -L"$L" -Wl,--no-as-needed -l:libSDL3.so.0 -Wl,--as-needed -Wl,-rpath,'$ORIGIN' -ldl
+mv -f "$L/libsdlbox.so.new" "$L/libsdlbox.so"
 gcc -O2 -Wall -Wextra -pthread -o "$L/usbip-gadget.new" "$here/src/usbip-gadget.c"
 mv -f "$L/usbip-gadget.new" "$L/usbip-gadget"
 install -m 0755 "$here/gadget-run" "$L/gadget-run"
