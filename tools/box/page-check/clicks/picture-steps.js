@@ -225,6 +225,11 @@
         }, 4000, "the set picture drawn");
         if (pixel(kpic, 0, 0) !== "31,42,28" || pixel(kpic, 1, 0) !== "191,208,180")
             throw new Error("the picture is drawn " + pixel(kpic, 0, 0) + " and " + pixel(kpic, 1, 0));
+        // An entry that is not base64 is no picture, so the one picture
+        // after it is the first (MacroItem.cs 5366-5377).
+        M.set(step(), "ScreenFrames", "%%%," + kept);
+        await holds("ScreenFrames", "%%%," + kept, "an entry that is no picture before the picture");
+        await B.waitFor(function () { var b = pfAll(15053); return b.length === 1 && b[0].querySelector("canvas").width === 160; }, 4000, "one picture drawn");
         var heard = B.asks(["RemoveKeyboardScreenFrame_Click"]);
         B.click(pfAll(15053)[0], "the picture's button");
         await B.sleep(1500);
@@ -233,8 +238,8 @@
             throw new Error("the picture's button sent " + heard.got.length + " calls");
         var f = await B.fresh();
         out.notes.push("Show Keyboard Screen: the picture is drawn 160 by 43 in the LCD's colors, and its button sent "
-            + "RemoveKeyboardScreenFrame_Click with index 0. The box " + (f.get(stepId, "ScreenFrames") === kept ? "kept" : "did not keep")
-            + " the picture, since it decodes no PNG");
+            + "RemoveKeyboardScreenFrame_Click with index 0. The box " + (f.get(stepId, "ScreenFrames") === "%%%," + kept ? "kept" : "did not keep")
+            + " the picture, since it decodes no PNG. An entry that is no picture before it left it the first");
         B.click(pf(15043), "Pictures' reset");
         await holds("ScreenFrames", "", "no pictures");
         rec(15043, "Pictures' reset takes the step's pictures away. Read on a fresh connection");
