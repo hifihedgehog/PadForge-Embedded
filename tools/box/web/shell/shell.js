@@ -1081,7 +1081,7 @@
     // focus.
     var switcher = null, switcherClosedAt = 0;
 
-    function pillOf() { return $("tb-profile"); }
+    function profilePill() { return $("tb-profile"); }
 
     function buildPill() {
         var b = h("button", "tb-pill");
@@ -1120,7 +1120,7 @@
     function settingsOf() { var r = rootOf(); return r && r.Main && r.Main.Settings || null; }
 
     function renderPill() {
-        var b = pillOf(), st = settingsOf();
+        var b = profilePill(), st = settingsOf();
         if (!b) return;
         var name = st && typeof st.ActiveProfileInfo === "string" ? st.ActiveProfileInfo : "";
         b.querySelector(".tb-pill-name").textContent = name;
@@ -1130,7 +1130,7 @@
     }
 
     function openSwitcher() {
-        var st = settingsOf(), b = pillOf();
+        var st = settingsOf(), b = profilePill();
         if (!st || !b || !Array.isArray(st.ProfileItems)) return;
         var el = h("div", "pf-switcher");
         var scroll = el.appendChild(h("div", "pf-switcher-list"));
@@ -1175,7 +1175,7 @@
     // screen.
     function placeSwitcher() {
         if (!switcher) return;
-        var at = pillOf().getBoundingClientRect(), el = switcher.el;
+        var at = profilePill().getBoundingClientRect(), el = switcher.el;
         var left = Math.min(at.left + 10, document.documentElement.clientWidth - 10 - el.offsetWidth);
         el.style.left = Math.round(Math.max(10, left)) + "px";
         el.style.top = Math.round(at.bottom + 10) + "px";
@@ -1188,7 +1188,7 @@
         switcherClosedAt = Date.now();
         var inside = t.el.contains(document.activeElement) || document.activeElement === document.body;
         t.el.remove();
-        if (focus && t.fromKeyboard && inside && pillOf()) pillOf().focus();
+        if (focus && t.fromKeyboard && inside && profilePill()) profilePill().focus();
     }
 
     function switcherKey(e) {
