@@ -1627,8 +1627,10 @@
 
     if (window.padforge && padforge.model && padforge.model.onGraph) padforge.model.onGraph(follow);
     S.on("link", function () { schedule(false); });
-    // The models wait for the colorways' list (pictureChoice).
-    if (window.BoxModel3D && BoxModel3D.colorways) BoxModel3D.colorways().then(function () { schedule(false); });
+    // The models wait for the colorways' list (pictureChoice). Its coming
+    // changes no member the cards' view reads, so the cards are drawn again
+    // as when a model would not draw (redraw).
+    if (window.BoxModel3D && BoxModel3D.colorways) BoxModel3D.colorways().then(function () { redraw(); });
 
     // A card's picture moves while its controller forges by the summary's
     // StagePose (DashboardViewModel.cs 2475-2526), which PadForge sets only

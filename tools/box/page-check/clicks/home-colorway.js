@@ -7,8 +7,12 @@
 // xboxseries.electricvolt bundle, and the 2D art draws Electric Volt's base
 // and its stick swaps (Controller2DColorways.cs 71-72). Nothing it checks
 // is a unit of its own: Home's card picture is counted present already.
-// The store keeps the pick, so copy the box's settings first and put them
-// back after.
+// With --set {"phase":"cold"} it changes nothing and checks a page opened
+// at Home, with Electric Volt already in the store from a run before: the
+// card's still comes from Electric Volt's bundle without the page leaving
+// Home, which needs the cards drawn again once the colorways' list has
+// come. The store keeps the pick, so copy the box's settings first and put
+// them back after.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
@@ -25,6 +29,21 @@
             var s = i.getAttribute("src") || "";
             return s.slice(-(file.length + 1)) === "/" + file && i.complete && i.naturalWidth > 0;
         });
+    }
+
+    async function cold() {
+        var pad = S.padOf(0);
+        if (!pad) throw new Error("the box has no first controller");
+        if (!/(^|,)\s*XboxSeries=ElectricVolt\s*(,|$)/.test(store(pad))) throw new Error("the store does not name Electric Volt: run the first phase first");
+        var r = await fetch("/models/index.json", { cache: "no-store", credentials: "same-origin" });
+        var index = await r.json();
+        await B.waitFor(function () { return fetched(index["xboxseries.electricvolt"]); }, 20000, "the card's Electric Volt bundle on a page opened at Home");
+        await B.waitFor(function () {
+            var st = document.querySelector(".home-picture-art .home-still");
+            return st && st.complete && st.naturalWidth > 0;
+        }, 20000, "the card's still");
+        if (location.hash !== "#/home") throw new Error("the page left Home");
+        out.notes.push("cold: a page opened at Home drew the card's still from " + index["xboxseries.electricvolt"].split("-")[0]);
     }
 
     async function test() {
@@ -67,7 +86,8 @@
         if (!B || !M || !S) throw new Error("the kit, the page's model or the shell is missing");
         B.deadline(args.limitMs || 180000);
         await B.waitFor(function () { var rt = M.root(); return rt && rt.Main && Array.isArray(rt.Main.NavControllerItems) && S.padOf(0); }, 20000, "the graph");
-        await test();
+        if (args.phase === "cold") await cold();
+        else await test();
         out.ok = true;
     } catch (e) {
         out.ok = false;
