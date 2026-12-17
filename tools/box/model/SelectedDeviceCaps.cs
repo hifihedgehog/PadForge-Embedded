@@ -174,7 +174,9 @@ namespace PadForge.Views
         /// DataContext set once.</summary>
         internal static PadPage ForDeviceFacts(PadViewModel vm)
         {
-            var page = new PadPage { DataContext = vm };
+            // PadForge's pad page is in its main window (MainWindow.xaml),
+            // which Window.GetWindow finds for it (shims/WpfShims.cs).
+            var page = new PadPage { DataContext = vm, InMainWindow = true };
             // OnDataContextChanged's take of the pad (716), which the macro
             // steps' source pickers read (PadPage.SourcePickers.cs).
             page.TakeCurrentPadVm();

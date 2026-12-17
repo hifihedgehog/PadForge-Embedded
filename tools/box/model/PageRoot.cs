@@ -70,6 +70,10 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// and whether Browse... opens the window (PageRoot.PickSound.cs).</summary>
     partial void ConfigurePickSound(GraphWriter gw);
 
+    /// <summary>The macro editor's picture steps' calls
+    /// (PageRoot.PictureSteps.cs).</summary>
+    partial void ConfigurePictureSteps(GraphWriter gw);
+
     /// <summary>The Source picker's Preview of a mouse family
     /// (PageRoot.MousePreview.cs).</summary>
     partial void ConfigureMousePreview(GraphWriter gw);
@@ -329,6 +333,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureAudioFolds(gw);
         ConfigurePackages(gw);
         ConfigurePickSound(gw);
+        ConfigurePictureSteps(gw);
         ConfigureMousePreview(gw);
         ConfigureReleaseTest(gw);
         ConfigureProfiles(gw);

@@ -15,7 +15,9 @@
 // Import from File, ManagePresets.cs).
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -121,6 +123,7 @@ public static class Transfers
     public sealed class Open : IDisposable
     {
         internal string Path;
+        internal string[] Paths;
         internal bool Used;
 
         public void Dispose()
@@ -138,6 +141,16 @@ public static class Transfers
         return o;
     }
 
+    /// <summary>Arms the open dialog with several files the page sent, the
+    /// first its FileName and all of them its FileNames in their order, as
+    /// a dialog with Multiselect gives them.</summary>
+    public static Open ArmOpen(IReadOnlyList<string> paths)
+    {
+        var o = new Open { Path = paths.Count > 0 ? paths[0] : null, Paths = paths.ToArray() };
+        t_open = o;
+        return o;
+    }
+
     /// <summary>OpenFileDialog.ShowDialog's answer: Open, with the file the
     /// page sent, while a call armed it and has not used it, else
     /// Cancel.</summary>
@@ -147,6 +160,7 @@ public static class Transfers
         if (o == null || o.Used || o.Path == null) return false;
         o.Used = true;
         dialog.FileName = o.Path;
+        if (o.Paths != null) dialog.SetFileNames(o.Paths);
         return true;
     }
 

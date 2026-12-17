@@ -6087,5 +6087,48 @@
       "3226": "}"
     },
     "suffix": "    }\n}"
+  },
+  {
+    "name": "PadPage.PictureSteps.cs",
+    "source": "PadForge.App/Views/PadPage.xaml.cs",
+    "parts": [
+      {
+        "first": 2861,
+        "last": 2885
+      },
+      {
+        "text": "        // 2887-2899: RemoveDreamcastFrame_Click, which finds the index of the picture clicked in its list. The page knows it, and model/PictureSteps.cs runs the handler's last line (2898)."
+      },
+      {
+        "first": 2901,
+        "last": 2926
+      }
+    ],
+    "check": {
+      "2861": "/// <summary>Show Dreamcast Screen (#469): a picture from a file joins",
+      "2863": "private void AddDreamcastFrame_Click(object sender, RoutedEventArgs e)",
+      "2867": "var dialog = new Microsoft.Win32.OpenFileDialog",
+      "2870": "Multiselect = true,",
+      "2872": "if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;",
+      "2874": "foreach (var file in dialog.FileNames)",
+      "2878": "try { image = PadForge.Services.DreamcastScreenService.ImportPicture(file); }",
+      "2881": "else action.AddDreamcastFrame(image);",
+      "2883": "if (failed && Window.GetWindow(this)?.DataContext is PadForge.ViewModels.MainViewModel main)",
+      "2884": "main.SetStatus(PadForge.Resources.Strings.Strings.Instance.DreamcastScreen_ImportFailed, persist: true);",
+      "2885": "        }",
+      "2888": "private void RemoveDreamcastFrame_Click(object sender, RoutedEventArgs e)",
+      "2898": "action.RemoveDreamcastFrame(index);",
+      "2901": "/// <summary>Adds pictures to a Show Keyboard Screen action (#519),",
+      "2904": "private void AddKeyboardScreenFrame_Click(object sender, RoutedEventArgs e)",
+      "2915": "foreach (var file in dialog.FileNames)",
+      "2919": "try { frame = PadForge.Services.KeyboardScreenService.ImportFrame(file, action.ScreenKind); }",
+      "2922": "else action.AddScreenFrame(frame);",
+      "2925": "main.SetStatus(PadForge.Resources.Strings.Strings.Instance.DreamcastScreen_ImportFailed, persist: true);",
+      "2926": "        }",
+      "2930": "private void RemoveKeyboardScreenFrame_Click(object sender, RoutedEventArgs e)",
+      "2940": "action.RemoveScreenFrame(index);"
+    },
+    "prefix": "using System.Windows;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
+    "suffix": "        // 2928-2941: RemoveKeyboardScreenFrame_Click, which model/PictureSteps.cs takes as it takes the other remove (2940).\n    }\n}"
   }
 ]
