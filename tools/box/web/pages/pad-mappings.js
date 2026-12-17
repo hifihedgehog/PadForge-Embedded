@@ -635,55 +635,10 @@
         });
     };
 
-    // The 2D view's colorway (EnsureModel, ControllerModel2DView.xaml.cs
-    // 199-226): the set Controller2DColorways gives the art folder, which
-    // the box sends as Colorways2D, and in it the colorway the pad's store
-    // names for the set's family, or the set's first. Null for a folder
-    // with no set.
-    function colorwaySetOf(folder) {
-        var m = bm(), root = m && m.root ? m.root() : null;
-        var folders = root && root.Colorways2D ? arr(root.Colorways2D.Folders) : [];
-        for (var i = 0; i < folders.length; i++) {
-            var f = folders[i];
-            if (f && f.Folder === folder && arr(f.Set).length) return { family: f.FamilyKey, set: arr(f.Set) };
-        }
-        return null;
-    }
-
-    function colorwayOf(pad, folder) {
-        var cs = colorwaySetOf(folder);
-        if (!cs) return null;
-        var chosen = global.BoxModel3D ? global.BoxModel3D.modelAppearanceIn(pad.Model3DAppearances, cs.family) : null;
-        for (var i = 0; i < cs.set.length; i++) {
-            if (cs.set[i] && cs.set[i].Id === chosen) return cs.set[i];
-        }
-        return cs.set[0];
-    }
-
-    // BuildCanvas (352-368): the colorway's base render in place of the
-    // layout's, and each sprite it recolors in place of the layout's own
-    // (Resolve). The layout's art is 2DModels/{folder}/{file}, as
-    // ServeLayoutApi names it (WebControllerServer.cs 2580).
-    function withColorway(layout, folder, colorway) {
-        var swaps = {}, prefix = "2DModels/" + folder + "/";
-        arr(colorway.Overrides).forEach(function (p) {
-            if (Array.isArray(p) && p.length === 2) swaps[p[0]] = p[1];
-        });
-        var out = {};
-        Object.keys(layout).forEach(function (k) { out[k] = layout[k]; });
-        out.basePath = prefix + colorway.BaseFile;
-        out.overlays = arr(layout.overlays).map(function (ov) {
-            var image = ov && typeof ov.image === "string" ? ov.image : "";
-            if (image.indexOf(prefix) !== 0) return ov;
-            var file = image.slice(prefix.length);
-            if (!Object.prototype.hasOwnProperty.call(swaps, file)) return ov;
-            var copy = {};
-            Object.keys(ov).forEach(function (k) { copy[k] = ov[k]; });
-            copy.image = prefix + swaps[file];
-            return copy;
-        });
-        return out;
-    }
+    // The 2D view's colorway and its art: the shell's colorwaySetOf,
+    // colorwayOf and withColorway (shell/shell.js), which Home's cards
+    // share.
+    var colorwaySetOf = S.colorwaySetOf, colorwayOf = S.colorwayOf, withColorway = S.withColorway;
 
     // The 2D view's corner tools (ControllerModel2DView.xaml 29-50): a row
     // at the view's top right. The colorway picker shows for a set of two

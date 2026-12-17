@@ -161,6 +161,62 @@
         return ((r && r.Pads) || []).filter(function (p) { return p.PadIndex === padIndex; })[0] || null;
     };
 
+    function listOf(v) { return Array.isArray(v) ? v : []; }
+
+    // The 2D view's colorway (EnsureModel, ControllerModel2DView.xaml.cs
+    // 199-226): the set Controller2DColorways gives the art folder, which
+    // the box sends as Colorways2D, and in it the colorway the pad's store
+    // names for the set's family, or the set's first. Null for a folder
+    // with no set.
+    function colorwaySetOf(folder) {
+        var root = rootOf();
+        var folders = root && root.Colorways2D ? listOf(root.Colorways2D.Folders) : [];
+        for (var i = 0; i < folders.length; i++) {
+            var f = folders[i];
+            if (f && f.Folder === folder && listOf(f.Set).length) return { family: f.FamilyKey, set: listOf(f.Set) };
+        }
+        return null;
+    }
+
+    function colorwayOf(pad, folder) {
+        var cs = colorwaySetOf(folder);
+        if (!cs) return null;
+        var chosen = window.BoxModel3D ? window.BoxModel3D.modelAppearanceIn(pad.Model3DAppearances, cs.family) : null;
+        for (var i = 0; i < cs.set.length; i++) {
+            if (cs.set[i] && cs.set[i].Id === chosen) return cs.set[i];
+        }
+        return cs.set[0];
+    }
+
+    // BuildCanvas (352-368): the colorway's base render in place of the
+    // layout's, and each sprite it recolors in place of the layout's own
+    // (Resolve). The layout's art is 2DModels/{folder}/{file}, as
+    // ServeLayoutApi names it (WebControllerServer.cs 2580).
+    function withColorway(layout, folder, colorway) {
+        var swaps = {}, prefix = "2DModels/" + folder + "/";
+        listOf(colorway.Overrides).forEach(function (p) {
+            if (Array.isArray(p) && p.length === 2) swaps[p[0]] = p[1];
+        });
+        var out = {};
+        Object.keys(layout).forEach(function (k) { out[k] = layout[k]; });
+        out.basePath = prefix + colorway.BaseFile;
+        out.overlays = listOf(layout.overlays).map(function (ov) {
+            var image = ov && typeof ov.image === "string" ? ov.image : "";
+            if (image.indexOf(prefix) !== 0) return ov;
+            var file = image.slice(prefix.length);
+            if (!Object.prototype.hasOwnProperty.call(swaps, file)) return ov;
+            var copy = {};
+            Object.keys(ov).forEach(function (k) { copy[k] = ov[k]; });
+            copy.image = prefix + swaps[file];
+            return copy;
+        });
+        return out;
+    }
+
+    Shell.colorwaySetOf = colorwaySetOf;
+    Shell.colorwayOf = colorwayOf;
+    Shell.withColorway = withColorway;
+
     // The page's name for a type, from a NavControllerItem's IconKey
     // (MainWindow.xaml.cs 4191-4197) or a VirtualControllerType's name. An
     // icon key the sidebar does not know draws Xbox, as there (4392-4398).

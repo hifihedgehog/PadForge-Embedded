@@ -299,17 +299,22 @@
     // type's symbol. The 2D art is the folder PathFor draws from (34-48) and
     // the model the family StillFor draws (141-146), both by
     // ResolveAssetFolders (HMaestroProfileCatalog.cs 900-983, ported as
-    // BoxModel3D.assetFolders). A model goes by its bundle's name, the
-    // family in lower case (viewer3d.js, bundleKey). The box cannot draw
-    // PadForge's own pictures, so the page draws the art itself. While the
-    // slot's pad has not come, the picture waits.
+    // BoxModel3D.assetFolders). Both take the finish the pad's store
+    // names for their family (GetModelAppearance, 4386): the 2D art's
+    // colorway as PathFor and LiveArt take it (StagePictures.cs 35-48,
+    // LiveArt.cs 83-93, shell/shell.js colorwayOf), and the model's as
+    // StillFor does (141-146), whose bundle viewer3d.js names
+    // (colorwayKey). The box cannot draw PadForge's own pictures, so the
+    // page draws the art itself. While the slot's pad has not come, the
+    // picture waits.
     function artOf(s, pad) {
         var type = typeName(pad ? pad.OutputType : s.OutputType);
         if (type !== "Xbox" && type !== "PlayStation" && type !== "Nintendo" && type !== "Extended") return null;
         if (!pad) return { pending: true };
         var folders = BoxModel3D.assetFolders(pad.ProfileId, type);
         if ((type === "Nintendo" || type === "Extended") && !folders.dedicated) return null;
-        return { layout: folders.name2D, model: folders.name3D.toLowerCase(), mode: pictureMode() };
+        return { layout: folders.name2D, model: folders.name3D, appearances: pad.Model3DAppearances,
+            colorway: S.colorwayOf(pad, folders.name2D), mode: pictureMode() };
     }
 
     // PadViewModel.MappedDeviceInfo (PadViewModel.cs 1225-1402).
@@ -868,20 +873,23 @@
     // Never a drawing without a layout key: the box answers a missing or
     // unknown one with the Xbox 360 pad's (pad-mappings.js,
     // View.prototype.show).
+    // A model waits for the colorways' list, which names its bundle.
     function pictureChoice(art) {
         if (!art) return null;
         if (art.pending) return { kind: "wait", key: "" };
         var has2D = !!art.layout && !noLayout[art.layout];
-        var has3D = !!art.model && !noModel[art.model] && can3D();
-        if (has3D && (art.mode !== "2d" || !has2D)) return { kind: "3d", key: art.model };
-        if (has2D) return { kind: "2d", key: art.layout };
+        var key3D = art.model && can3D() ? BoxModel3D.colorwayKey(art.model, art.appearances) : null;
+        if (art.model && can3D() && key3D === null) return { kind: "wait", key: "" };
+        var has3D = !!key3D && !noModel[key3D];
+        if (has3D && (art.mode !== "2d" || !has2D)) return { kind: "3d", key: key3D };
+        if (has2D) return { kind: "2d", key: art.layout, colorway: art.colorway };
         return null;
     }
 
     function pictureFor(slot) {
         var choice = pictureChoice(slot.art);
         if (!choice) return null;
-        var id = choice.kind + "|" + choice.key;
+        var id = choice.kind + "|" + choice.key + (choice.colorway ? "|" + choice.colorway.Id : "");
         var rec = pictures[slot.pad];
         if (rec && rec.id !== id) { dropPicture(rec); rec = null; }
         if (!rec) rec = pictures[slot.pad] = makePicture(slot.pad, choice, id);
@@ -895,7 +903,7 @@
     }
 
     function makePicture(pad, choice, id) {
-        var rec = { id: id, pad: pad, kind: choice.kind, key: choice.key, el: h("div", "home-picture-art"),
+        var rec = { id: id, pad: pad, kind: choice.kind, key: choice.key, colorway: choice.colorway || null, el: h("div", "home-picture-art"),
             still: null, img: null, model: null, clip: null, canvas: null, liveLost: false, forging: false,
             art: null, drawing: null, scale: 1, pose: REST, shown: false, room: null, observer: null, dropped: false, gen: drawGen };
         // Hidden until it is drawn, so it never shows half made.
@@ -926,6 +934,7 @@
             rec.el.appendChild(rec.art);
             withLayout(choice.key, function (layout) {
                 if (rec.dropped) return;
+                if (rec.colorway) layout = S.withColorway(layout, choice.key, rec.colorway);
                 rec.drawing = PadForgeLayoutView.draw(rec.art, layout);
                 fit2D(rec);
                 var waits = Array.prototype.map.call(rec.art.querySelectorAll("img"), function (img) {
@@ -1577,7 +1586,7 @@
     // pad, the page reads only what a card's picture is drawn from (artOf),
     // since the pad's input changes many times a second.
     var HOLDERS = { Live: 1, Pads: 1, Engine: 1, Slots: 1, Devices: 1, MappedDevices: 1, StageLedger: 1, FirstDevice: 1 };
-    var PICTURE_MEMBERS = ["ProfileId", "OutputType"];
+    var PICTURE_MEMBERS = ["ProfileId", "OutputType", "Model3DAppearances"];
     var stops = [];
     function follow(root) {
         stops.forEach(function (stop) { stop(); });
@@ -1618,6 +1627,8 @@
 
     if (window.padforge && padforge.model && padforge.model.onGraph) padforge.model.onGraph(follow);
     S.on("link", function () { schedule(false); });
+    // The models wait for the colorways' list (pictureChoice).
+    if (window.BoxModel3D && BoxModel3D.colorways) BoxModel3D.colorways().then(function () { schedule(false); });
 
     // A card's picture moves while its controller forges by the summary's
     // StagePose (DashboardViewModel.cs 2475-2526), which PadForge sets only

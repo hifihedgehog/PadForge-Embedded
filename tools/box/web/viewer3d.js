@@ -504,6 +504,34 @@
         return looks;
     }
 
+    // ResolveAppearance (ControllerModelView.xaml.cs 303-309) and FinishFor
+    // (ControllerStill.cs 31-36) over a family's list: the colorway a store
+    // names when the list has it, or the list's first, with the list and
+    // the bundle each colorway is packed under. Null for a family with no
+    // list, or before the list has come.
+    function appearanceOf(family, appearances) {
+        var list = lookList && lookList[family];
+        var ids = list && Array.isArray(list.ids) ? list.ids : [];
+        if (!ids.length) return null;
+        var chosen = modelAppearanceIn(appearances, family);
+        var at = chosen != null ? ids.indexOf(chosen) : -1;
+        return {
+            family: family, ids: ids, at: at >= 0 ? at : 0,
+            names: Array.isArray(list.names) ? list.names : [],
+            keys: Array.isArray(list.keys) ? list.keys : []
+        };
+    }
+
+    // The bundle a family's model is drawn from in the colorway a store
+    // names, as a Home card's still takes it (StagePictures.StillFor,
+    // StagePictures.cs 141-146), or null until the list has come
+    // (colorways()). A family with no list draws its one bundle.
+    function colorwayKey(name3D, appearances) {
+        if (lookList === null) return null;
+        var look = appearanceOf(name3D, appearances);
+        return look && look.keys[look.at] ? look.keys[look.at] : bundleKey(name3D);
+    }
+
     function bundle(key) {
         if (!bundles[key]) {
             var p = modelList().then(function (files) {
@@ -2763,16 +2791,7 @@
         // when the list has it, or the list's first. Null for a family with
         // no list.
         function resolveAppearance(family) {
-            var list = lookList && lookList[family];
-            var ids = list && Array.isArray(list.ids) ? list.ids : [];
-            if (!ids.length) return null;
-            var chosen = vm ? modelAppearanceIn(vm.Model3DAppearances, family) : null;
-            var at = chosen != null ? ids.indexOf(chosen) : -1;
-            return {
-                family: family, ids: ids, at: at >= 0 ? at : 0,
-                names: Array.isArray(list.names) ? list.names : [],
-                keys: Array.isArray(list.keys) ? list.keys : []
-            };
+            return appearanceOf(family, vm ? vm.Model3DAppearances : null);
         }
 
         // UpdateAppearancePicker (311-327): hidden for a family of one
@@ -3666,6 +3685,7 @@
         supported: supported, drawsIn3D: drawsIn3D, view: view, create: create, still: still,
         pictureRoom: pictureRoom, drawWidth: DRAW_W, drawHeight: DRAW_H,
         assetFolders: assetFolders, hasExtraControls: hasExtraControls, modelAppearanceIn: modelAppearanceIn,
+        colorways: appearanceList, colorwayKey: colorwayKey,
         buttonRoles: ROLES.slice(),
         framing: { fit: fit, measure: measure, cameraAt: cameraAt, recenterZ: recenterZ, placement: placement }
     };
