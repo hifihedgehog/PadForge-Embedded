@@ -335,3 +335,40 @@
 .lights-section .sound-macro-glyph { flex: none; margin-right: 8px; }
 .lights-section .sound-macro-name { font-weight: 600; }
 .lights-section .sound-macro-files { margin-left: 10px; font-size: 12px; color: var(--TextFillColorTertiaryBrush); }
+
+/* A haptic-tone pad's gates (12773 and 12923): 8 over what follows. */
+.lights-section .audio-gate { margin-bottom: 8px; }
+/* Engage Input (12806-12836): the shared ComboBox 260 wide at the least,
+   padded 4 by 2, with the saved input in words over it while no input is
+   picked (PickerWords, 434-451), 14 in the primary text, 9 in and 34
+   clear of the end for the chevron, cut short with an ellipsis and taking
+   no clicks, in the disabled text while the mirror is off. Record, the
+   ember icon button with its glyph in ember, stands right after it. */
+.lights-section .picker-grid { display: grid; align-items: center; }
+.lights-section .picker-grid > * { grid-area: 1 / 1; }
+.lights-section .ui-combo.audio-input-picker { padding: 2px 0 2px 4px; }
+.lights-section .picker-words {
+    position: relative;
+    min-width: 0;
+    margin: 0 34px 0 9px;
+    overflow: hidden;
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 14px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    pointer-events: none;
+}
+.lights-section .picker-words.disabled { color: var(--TextFillColorDisabledBrush); }
+.lights-section .ui-button.audio-record { flex: none; }
+.lights-section .audio-record-glyph { color: var(--EmberBrush); }
+/* The picked input's device (12841-12844): 12 in the secondary color, 182
+   in and 12 from the end, 4 up into the row over it and 8 over what
+   follows, cut short with an ellipsis. */
+.lights-section .audio-device-line {
+    margin: -4px 12px 8px 182px;
+    overflow: hidden;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 12px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}

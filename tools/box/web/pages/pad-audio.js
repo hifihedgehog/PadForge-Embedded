@@ -3,12 +3,10 @@
 // for a device with a speaker or haptic tones (PadPage.xaml.cs 1354-1355).
 // pages/pad-lights.js draws it as the section's tile after Lighting.
 //
-// Ported so far: the Sound Output card (12679-13056) but for the rows of
-// a pad that plays haptic tones: the mirror's Engage rows (12768-12866),
-// the tone filter (12868-12917), and the persona haptics and the Steam
-// Controller 2026's low-pass (12918-12968), and of the card's fold list
+// Ported: the Sound Output card (12679-13056), with the rows of a pad that
+// plays haptic tones (12768-12968), and of the card's fold list
 // (13057-13439), every line: Crossfeed, Parametric EQ, Limiter, Sound
-// Macros and Sound Packages. Those rows follow.
+// Macros and Sound Packages.
 //
 // The group reads PadForge's own objects as the box sends them: the slot's
 // PadViewModel, whose SelectedDeviceHas members say which rows show
@@ -93,6 +91,44 @@
         Pad_Audio_StopAll: "Stop All Sounds", // 4339
         Pad_Audio_StopAll_Tooltip: "Stop every macro sound on this pad", // 4340
         Common_Hz: "Hz", // 125
+        Common_Ms: "ms", // 121
+        Common_Unassigned: "Unassigned", // 126
+        Pad_Audio_Engage_Label: "Play Mirrored Audio", // 4360
+        Pad_ResetMirrorEngageMode: "Reset Engage Mode", // 4361
+        Pad_ResetMirrorEngageInput: "Reset Engage Input", // 4363
+        Pad_ResetMirrorEngageRelease: "Reset Release Delay", // 4364
+        Pad_Audio_Engage_Tooltip: "When the mirrored audio plays as haptic tones. Gate it on a held input or on game " +
+            "rumble so music does not buzz the controller all the time.", // 4365
+        Pad_Audio_Engage_Always: "Always", // 4366
+        Pad_Audio_Engage_Input: "While an Input Is Held", // 4367
+        Pad_Audio_Engage_Rumble: "While the Game Rumbles", // 4368
+        Pad_Audio_EngageInput_Label: "Engage Input", // 4369
+        Pad_Audio_EngageRelease_Label: "Release Delay", // 4370
+        Pad_Audio_EngageRelease_Tooltip: "How long the mirror keeps playing after the engage source drops, so the tone " +
+            "does not clip off instantly.", // 4371
+        Pad_Audio_ToneFilter_Label: "High Tones", // 4372
+        Pad_Audio_ToneFilter_Tooltip: "What happens to tones above the limit. High-pitched beeps can be cut off, or " +
+            "folded down an octave at a time so they keep their character at a lower pitch. Folding is recommended. " +
+            "Applies to mirrored audio, macro sounds, and the test tone.", // 4373
+        Pad_Audio_ToneFilter_Off: "Off", // 4374
+        Pad_Audio_ToneFilter_Cut: "Cut Them Off", // 4375
+        Pad_Audio_ToneFilter_Fold: "Fold Them Down an Octave", // 4376
+        Pad_Audio_ToneLimit_Label: "Tone Limit", // 4377
+        Pad_Audio_PersonaHaptics_Label: "Play DualSense Haptics on This Controller", // 4378
+        Pad_Audio_PersonaHaptics_Tooltip: "When a game drives this slot as a virtual DualSense with authored haptic " +
+            "audio, play that track on this controller" + RSQUO + "s actuators. A Steam Controller 2026 over USB or its " +
+            "dongle, and a Flydigi Apex 6 Pro, play the track itself. Every other controller, and that Steam Controller " +
+            "over Bluetooth, gets tones derived from the audio, which approximate the designer" + RSQUO + "s feel " +
+            "rather than reproduce it.", // 4379
+        Pad_Audio_PersonaHapticsGain_Label: "Haptics Gain", // 4380
+        Pad_Audio_TritonLowPass_Label: "Actuator Low-Pass Cutoff", // 4381
+        Pad_Audio_TritonLowPass_Tooltip: "Keeps Steam Controller haptic streaming below this frequency so the pads " +
+            "vibrate instead of audibly playing sound. Around 250 Hz the actuators start to become audible. Raise it " +
+            "for sharper detail, lower it for quieter play.", // 4382
+        Pad_Audio_ToneLimit_Tooltip: "Tones above this frequency are cut or folded. The default 800 Hz keeps engine " +
+            "and impact rumble while catching high-pitched beeps.", // 4383
+        Pad_ResetToneFilterMode: "Reset High Tones", // 4384
+        Pad_ResetToneLimit: "Reset Tone Limit", // 4385
         Pad_Audio_Crossfeed: "Crossfeed", // 5429
         Pad_Audio_Crossfeed_Tooltip: "Mixes a little of each channel into the other, the way speakers reach both " +
             "ears. Eases hard-panned game audio over headphones. Skipped on the speaker paths, which carry a mono " +
@@ -359,6 +395,246 @@
             resetButton(src, cfg, "ResetAudioOutputPathCommand", SW.Pad_ResetOutputPath));
     }
 
+    // A haptic-tone pad's rows (12768-12968)
+
+    // A control's IsEnabled bound to the config's AudioPassthroughEnabled,
+    // the mirror's switch (12781, 12811, 12819 and 12861): the controls
+    // rest while the mirror is off.
+    function whileMirrored(src, cfg, parts) {
+        function sync() {
+            var on = cfg.AudioPassthroughEnabled === true;
+            parts.forEach(function (p) { if (p && p.setEnabled) p.setEnabled(on); });
+        }
+        sync();
+        src.watch(cfg, "AudioPassthroughEnabled", sync);
+    }
+
+    // Whether a part shows by a string member: shown unless it holds one of
+    // the values, or only while it holds one (only).
+    function byValue(src, obj, prop, values, only, part) {
+        function sync() {
+            var hit = values.indexOf(obj[prop]) >= 0;
+            show(part, only ? hit : !hit);
+        }
+        sync();
+        src.watch(obj, prop, sync);
+        return part;
+    }
+
+    // A ComboBox of fixed items picked by their Tag (SelectedValuePath Tag),
+    // taking the row's room from 120 up to 260 at its left
+    // (SettingRow.Fills), its tooltip the markup's.
+    function tagPicker(src, obj, prop, items, words, tip) {
+        var select = comboBox(src, obj, prop, items, { minWidth: 120, label: words });
+        if (tip) select.setAttribute("data-tip", tip);
+        select.setEnabled = function (on) {
+            select.disabled = !on;
+            if (UI && UI.refresh) UI.refresh(select);
+        };
+        return fillsSlot(select, 260);
+    }
+
+    // The record button's glyph (12829-12836): Segoe MDL2's Record or Stop
+    // in ember (MirrorEngageRecordButtonIcon, PadViewModel.cs 6875), drawn
+    // by the stand-ins pages/pad-motion.js draws the Aim Engage button's
+    // with (RECORD_GLYPHS), at the same sizes.
+    var RECORD_GLYPHS = {};
+    RECORD_GLYPHS[String.fromCharCode(0xE7C8)] = { symbol: "Record24", size: 10.5 };
+    RECORD_GLYPHS[String.fromCharCode(0xE71A)] = { symbol: "RecordStop24", size: 14.7 };
+
+    function words(v) { return v == null ? "" : String(v); }
+
+    // Engage Input (12804-12844), in Input mode: the slot's inputs by
+    // DisplayName, each device's under its name (SlotAvailableInputsView,
+    // grouped on DeviceLabel), 260 wide at the least and padded 4,2, the
+    // saved input in words over it while the list has no item for it
+    // (PickerWords and InputWordsConverter: the saved descriptor, or
+    // Unassigned), Record, the reset, and the picked input's device under
+    // the row, 182 in. The input picked is MirrorEngageSelectedInput, which
+    // the box sends as a mention of the list's entry, and a pick writes the
+    // entry. As the Aim Engage picker does (pages/pad-motion.js,
+    // engageButtonRows), the picker leaves out the inputs the page leaves
+    // out. Record's words are the box's (MirrorEngageRecordButtonText).
+    function engageInputRows(src, pad, cfg) {
+        var col = el("div", "stack-panel");
+        var select = h("select", "audio-input-picker");
+        select.setAttribute("data-ui", "ComboBox");
+        select.style.minWidth = "260px";
+        select.setAttribute("aria-label", SW.Pad_Audio_EngageInput_Label);
+        function choose() {
+            var c = pad.MirrorEngageSelectedInput;
+            var want = c && typeof c === "object" && c.$id !== undefined ? String(c.$id) : null, at = -1;
+            for (var i = 0; i < select.options.length; i++) if (select.options[i].value === want) { at = i; break; }
+            if (select.selectedIndex !== at) select.selectedIndex = at;
+            if (UI && UI.refresh) UI.refresh(select);
+        }
+        function fill() {
+            select.textContent = "";
+            var groups = Object.create(null);
+            var leftOut = global.padforge && global.padforge.pad && global.padforge.pad.leftOutInput;
+            list(pad.SlotAvailableInputs).forEach(function (c) {
+                if (!c || typeof c !== "object" || c.$id === undefined || (leftOut && leftOut(c))) return;
+                var label = words(c.DeviceLabel), g = groups[label];
+                if (!g) {
+                    g = groups[label] = el("optgroup", null, null, select);
+                    g.label = label;
+                }
+                el("option", null, words(c.DisplayName), g).value = String(c.$id);
+            });
+            choose();
+        }
+        fill();
+        select.addEventListener("change", function () {
+            var c = list(pad.SlotAvailableInputs).filter(function (x) {
+                return !!x && typeof x === "object" && String(x.$id) === select.value;
+            })[0];
+            if (!c) return;
+            src.set(pad, "MirrorEngageSelectedInput", c);
+            src.settle(pad, "MirrorEngageSelectedInput", choose);
+        });
+        src.watch(pad, "SlotAvailableInputs", fill);
+        src.watch(pad, "MirrorEngageSelectedInput", choose);
+        select.setEnabled = function (on) {
+            select.disabled = !on;
+            if (UI && UI.refresh) UI.refresh(select);
+        };
+        var grid = h("div", "picker-grid");
+        grid.appendChild(select);
+        var saved = el("span", "picker-words", null, grid);
+        saved.setEnabled = function (on) { saved.classList.toggle("disabled", !on); };
+        var record = h("button", "ui-button icon icon-hot audio-record");
+        record.type = "button";
+        var drawn = null;
+        function drawRecord() {
+            var g = RECORD_GLYPHS[pad.MirrorEngageRecordButtonIcon] || null;
+            if (g !== drawn) {
+                drawn = g;
+                record.textContent = "";
+                if (g && UI && UI.symbol) {
+                    var sym = UI.symbol(g.symbol, g.size);
+                    sym.classList.add("audio-record-glyph");
+                    record.appendChild(sym);
+                }
+            }
+            var tip = pad.MirrorEngageRecordButtonText;
+            if (typeof tip === "string" && tip) record.title = tip;
+            else record.removeAttribute("title");
+        }
+        drawRecord();
+        src.watch(pad, ["MirrorEngageRecordButtonIcon", "MirrorEngageRecordButtonText"], drawRecord);
+        commandButton(src, record, pad, "MirrorEngageRecordCommand");
+        col.appendChild(settingRow({ grow: true, valueWidth: 80, minHeight: 44 }).add(
+            rowLabel("dz-label dz-sub-label", SW.Pad_Audio_EngageInput_Label), grid, record,
+            resetButton(src, pad, "ResetMirrorEngageInputCommand", SW.Pad_ResetMirrorEngageInput)));
+        var device = el("div", "audio-device-line", null, col);
+        function drawWords() {
+            var c = pad.MirrorEngageSelectedInput, picked = !!c && typeof c === "object";
+            show(saved, !picked);
+            saved.textContent = picked ? "" : (typeof cfg.AudioMirrorEngageButton === "string" && cfg.AudioMirrorEngageButton
+                ? cfg.AudioMirrorEngageButton : SW.Common_Unassigned);
+            show(device, picked);
+            device.textContent = picked ? words(c.DeviceLabel) : "";
+        }
+        drawWords();
+        src.watch(pad, "MirrorEngageSelectedInput", drawWords);
+        src.watch(cfg, "AudioMirrorEngageButton", drawWords);
+        whileMirrored(src, cfg, [select, saved]);
+        return byValue(src, cfg, "AudioMirrorEngageMode", ["Input"], true, col);
+    }
+
+    // The mirror's Engage gate (12768-12866), for a pad that plays haptic
+    // tones, 8 over what follows: Play Mirrored Audio, Always, While an
+    // Input Is Held or While the Game Rumbles (AudioMirrorEngageMode), then
+    // in Input mode the Engage Input rows, and in any gated mode Release
+    // Delay in ms. The controls rest while the mirror is off, and the
+    // resets do not.
+    function engageRows(src, pad, cfg) {
+        var box = el("div", "stack-panel audio-gate");
+        var mode = tagPicker(src, cfg, "AudioMirrorEngageMode", [
+            { text: SW.Pad_Audio_Engage_Always, value: "Always" },
+            { text: SW.Pad_Audio_Engage_Input, value: "Input" },
+            { text: SW.Pad_Audio_Engage_Rumble, value: "Rumble" }
+        ], SW.Pad_Audio_Engage_Label, SW.Pad_Audio_Engage_Tooltip);
+        box.appendChild(settingRow({ grow: true, valueWidth: 80, minHeight: 44 }).add(
+            rowLabel("dz-label dz-sub-label", SW.Pad_Audio_Engage_Label), mode,
+            resetButton(src, pad, "ResetMirrorEngageModeCommand", SW.Pad_ResetMirrorEngageMode)));
+        box.appendChild(engageInputRows(src, pad, cfg));
+        var release = valueEdit(src, cfg, "AudioMirrorEngageReleaseMs", { int: true, label: SW.Pad_Audio_EngageRelease_Label });
+        box.appendChild(byValue(src, cfg, "AudioMirrorEngageMode", ["Always"], false,
+            settingRow({ grow: true, valueWidth: 80, minHeight: 44 }).add(
+                rowLabel("dz-label dz-sub-label", SW.Pad_Audio_EngageRelease_Label, SW.Pad_Audio_EngageRelease_Tooltip),
+                release, unit(SW.Common_Ms),
+                resetButton(src, pad, "ResetMirrorEngageReleaseMsCommand", SW.Pad_ResetMirrorEngageRelease))));
+        whileMirrored(src, cfg, [mode.firstChild, release]);
+        return gated(src, pad, "SelectedDeviceHasHapticTones", box);
+    }
+
+    // The high-tone filter (12868-12917), for a pad that reduces what it
+    // plays to one pitch a tick: High Tones, Off, Cut Them Off or Fold Them
+    // Down an Octave (AudioToneFilterMode), and Tone Limit from 100 to 1300
+    // Hz, hidden while Off. Neither rests with the mirror off: macro sounds
+    // and Test go through the filter too.
+    function toneFilterRows(src, pad, cfg) {
+        var box = el("div", "stack-panel");
+        box.appendChild(settingRow({ grow: true, valueWidth: 80, minHeight: 44 }).add(
+            rowLabel("dz-label", SW.Pad_Audio_ToneFilter_Label),
+            tagPicker(src, cfg, "AudioToneFilterMode", [
+                { text: SW.Pad_Audio_ToneFilter_Off, value: "Off" },
+                { text: SW.Pad_Audio_ToneFilter_Cut, value: "Cut" },
+                { text: SW.Pad_Audio_ToneFilter_Fold, value: "Fold" }
+            ], SW.Pad_Audio_ToneFilter_Label, SW.Pad_Audio_ToneFilter_Tooltip),
+            resetButton(src, pad, "ResetToneFilterModeCommand", SW.Pad_ResetToneFilterMode)));
+        box.appendChild(byValue(src, cfg, "AudioToneFilterMode", ["Off"], false, wholeRow(src, {
+            obj: cfg, prop: "AudioToneLimitHz", label: SW.Pad_Audio_ToneLimit_Label,
+            labelTip: SW.Pad_Audio_ToneLimit_Tooltip, min: 100, max: 1300, tick: 0.1, unit: SW.Common_Hz,
+            resetObj: pad, command: "ResetToneLimitHzCommand", tip: SW.Pad_ResetToneLimit
+        })));
+        return gated(src, pad, "SelectedDeviceHasToneFilter", box);
+    }
+
+    // A whole number's row whose reset is a SettingResetButton named for
+    // the row (12948-12949 and 12965-12966). o: as wholeRow's.
+    function namedRow(src, o) {
+        var row = settingRow({ grow: true, valueWidth: 80, minHeight: 44 }).add(
+            rowLabel("dz-label", o.label, o.labelTip),
+            uiSlider(src, o.obj, o.prop, { min: o.min, max: o.max, tick: o.tick, snap: true, int: true, cls: "dz-slider", label: o.label }),
+            valueEdit(src, o.obj, o.prop, { int: true, label: o.label }));
+        row.add(unit(o.unit));
+        row.add(settingReset(src, o.resetObj, o.command, o.label));
+        return row;
+    }
+
+    // The persona's haptic track and the Steam Controller 2026's low-pass
+    // (12918-12968), for a pad that plays haptic tones, 8 over what
+    // follows: Play DualSense Haptics on This Controller, a switch with its
+    // words in the secondary color, Haptics Gain from 25 to 300 percent
+    // while it is on, and Actuator Low-Pass Cutoff from 60 to 1000 Hz for a
+    // Steam Controller 2026 on a transport that streams its haptics
+    // (SelectedDeviceIsTritonPcm).
+    function personaRows(src, pad, cfg) {
+        var box = el("div", "stack-panel audio-gate");
+        var sw = switchCheck(src, cfg, "AudioPersonaHapticsEnabled", SW.Pad_Audio_PersonaHaptics_Label,
+            SW.Pad_Audio_PersonaHaptics_Tooltip);
+        sw.classList.add("audio-persona-switch");
+        box.appendChild(settingRow({ ends: true, minHeight: 44 }).add(
+            rowLabel("ends-label", SW.Pad_Audio_PersonaHaptics_Label), sw,
+            settingReset(src, pad, "ResetPersonaHapticsCommand", SW.Pad_Audio_PersonaHaptics_Label)));
+        var gain = namedRow(src, {
+            obj: cfg, prop: "AudioPersonaHapticsGain", label: SW.Pad_Audio_PersonaHapticsGain_Label,
+            min: 25, max: 300, tick: 0.1, unit: "%", resetObj: pad, command: "ResetPersonaHapticsGainCommand"
+        });
+        function gainShown() { show(gain, cfg.AudioPersonaHapticsEnabled === true); }
+        gainShown();
+        src.watch(cfg, "AudioPersonaHapticsEnabled", gainShown);
+        box.appendChild(gain);
+        box.appendChild(gated(src, pad, "SelectedDeviceIsTritonPcm", namedRow(src, {
+            obj: cfg, prop: "AudioTritonLowPassHz", label: SW.Pad_Audio_TritonLowPass_Label,
+            labelTip: SW.Pad_Audio_TritonLowPass_Tooltip, min: 60, max: 1000, tick: 0.1, unit: SW.Common_Hz,
+            resetObj: pad, command: "ResetTritonLowPassCommand"
+        })));
+        return gated(src, pad, "SelectedDeviceHasHapticTones", box);
+    }
+
     // A plain Button (App.xaml 320-329) with words that run a command,
     // padded 10 by 4 as the markup sets it (13048-13053).
     function plainButton(src, cls, words, tip, obj, command) {
@@ -382,6 +658,10 @@
                 rowLabel("dz-label dz-sub-label", SW.Pad_Audio_MirrorSource_Label),
                 fillsSlot(picker, 380),
                 resetButton(src, pad, "ResetMirrorSourceCommand", SW.Pad_ResetMirrorSource))));
+        // A haptic-tone pad's rows (12768-12968).
+        body.appendChild(engageRows(src, pad, cfg));
+        body.appendChild(toneFilterRows(src, pad, cfg));
+        body.appendChild(personaRows(src, pad, cfg));
         // Headphone Volume (12970-12988), a whole percent the pad keeps
         // (DeviceSlotConfig.cs 667-677 at 04fa34486), for a DualSense, a
         // DualSense Edge, or a DualShock 4 over Bluetooth.
