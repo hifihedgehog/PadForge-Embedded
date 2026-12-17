@@ -48,6 +48,7 @@
    report descriptor it serves (pid_patch_at).
 
    Usage: usbip-gadget UDC SOCKET[,BUSID]... [--trace FILE]
+   A socket argument midi:PATH,NAME is a MIDI function the bridge serves.
           usbip-gadget --probe SOCKET
    UDC is the controller's name under /sys/class/udc. Raw Gadget binds to
    it under the gadget name in its uevent file (read_udc_driver). Run it with
@@ -80,6 +81,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <poll.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/un.h>
@@ -163,6 +165,8 @@ static void hexline(const char *what, const uint8_t *b, size_t n)
 #define MAX_MEMBERS 7
 struct member {
     int index, sock;
+    int midi;          /* a USB MIDI function the bridge serves itself (midi_member) */
+    char name[64];     /* a MIDI function's product string */
     uint32_t devid;
     int speed;
     pthread_mutex_t send_lock;
@@ -539,9 +543,13 @@ static void reader_start(struct member *m)
 
 /* One control transfer to the device. Returns its status, 0 or a negative
    errno, or NO_ANSWER when none came in time, and the IN data in buf. */
+static int midi_control(struct member *m, const uint8_t setup[8], uint8_t *buf, int cap, int *actual);
+
 static int control_xfer(struct member *m, const uint8_t setup[8], const uint8_t *out, int out_len, uint8_t *buf,
                         int cap, int *actual, int timeout_ms)
 {
+    if (m->midi)
+        return midi_control(m, setup, buf, cap, actual);
     int in = (setup[0] & USB_DIR_IN) != 0, length = setup[6] | setup[7] << 8, status = 0, n = 0;
     struct slot *s = submit(m, 0, in, setup, out, in ? length : out_len, 0);
     if (!s)
@@ -623,6 +631,148 @@ static void present_member(struct member *m)
     }
 }
 
+/* ---- a USB MIDI function ---- */
+
+/* A socket argument midi:PATH,NAME makes a member the bridge serves itself:
+   a USB MIDI 1.0 function, which needs nothing installed on Windows 11 or
+   Linux. Its
+   descriptors are TinyUSB's template for one cable (tinyusb 3af1bec, MIT,
+   src/device/usbd.h 326-372): an Audio Control interface whose header names
+   the MIDI Streaming interface, the streaming interface with an embedded
+   and an external IN jack and OUT jack, and a bulk OUT and a bulk IN
+   endpoint, each followed by its class descriptor naming its embedded jack.
+   The box writes 4-byte USB-MIDI event packets to PATH, where it listens,
+   and the host's bulk IN reads take them. What the host sends is dropped.
+   Alone on the port it is BEEF:F100, beside HIDMaestro's BEEF:F000 for an
+   Extended controller, and NAME is its product string. */
+static const uint8_t midi_config[] = {
+    9, USB_DT_CONFIG, 101, 0, 2, 1, 0, 0x80, 50,
+    /* Audio Control interface and its header, naming interface 1 */
+    9, USB_DT_INTERFACE, 0, 0, 0, USB_CLASS_AUDIO, 1, 0, 0,
+    9, 0x24, 1, 0x00, 0x01, 9, 0, 1, 1,
+    /* MIDI Streaming interface and its header */
+    9, USB_DT_INTERFACE, 1, 0, 2, USB_CLASS_AUDIO, 3, 0, 0,
+    7, 0x24, 1, 0x00, 0x01, 65, 0,
+    /* jacks: IN embedded 1, IN external 2, OUT embedded 3 from 2, OUT external 4 from 1 */
+    6, 0x24, 2, 1, 1, 0,
+    6, 0x24, 2, 2, 2, 0,
+    9, 0x24, 3, 1, 3, 1, 2, 1, 0,
+    9, 0x24, 3, 2, 4, 1, 1, 1, 0,
+    /* bulk OUT, its class descriptor naming jack 1 */
+    9, USB_DT_ENDPOINT, 0x01, USB_ENDPOINT_XFER_BULK, 64, 0, 0, 0, 0,
+    5, 0x25, 1, 1, 1,
+    /* bulk IN, its class descriptor naming jack 3 */
+    9, USB_DT_ENDPOINT, 0x81, USB_ENDPOINT_XFER_BULK, 64, 0, 0, 0, 0,
+    5, 0x25, 1, 1, 3,
+};
+
+/* Connects to the box's MIDI socket and fills the member's descriptors. */
+static void midi_member(struct member *m, const char *path, const char *name)
+{
+    struct sockaddr_un a;
+    static const uint8_t device[USB_DT_DEVICE_SIZE] = { USB_DT_DEVICE_SIZE, USB_DT_DEVICE, 0x00, 0x02, 0, 0, 0, 64,
+                                                        0xEF, 0xBE, 0x00, 0xF1, 0x00, 0x01, 0, 2, 0, 1 };
+    if (strlen(path) >= sizeof a.sun_path)
+        die("socket path too long", path);
+    m->midi = 1;
+    snprintf(m->name, sizeof m->name, "%s", name && name[0] ? name : "MIDI");
+    pthread_mutex_init(&m->send_lock, NULL);
+    m->sock = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (m->sock < 0)
+        die("socket", strerror(errno));
+    memset(&a, 0, sizeof a);
+    a.sun_family = AF_UNIX;
+    strcpy(a.sun_path, path);
+    if (connect(m->sock, (struct sockaddr *)&a, sizeof a) < 0)
+        die("cannot reach the box's MIDI socket", strerror(errno));
+    memcpy(m->device_desc, device, sizeof device);
+    memcpy(m->config_desc, midi_config, sizeof midi_config);
+    m->config_len = (int)sizeof midi_config;
+    m->speed = USB_SPEED_FULL;
+    printf("%.6f MIDI function \"%s\" on %s\n", now_s(), m->name, path);
+}
+
+/* A control request to a MIDI member, answered by the bridge as the device
+   would: its descriptors and strings, and acks for the configuration and
+   alternate setting. Anything else stalls. */
+static int midi_control(struct member *m, const uint8_t setup[8], uint8_t *buf, int cap, int *actual)
+{
+    int in = (setup[0] & USB_DIR_IN) != 0, type = setup[0] & USB_TYPE_MASK, request = setup[1];
+    int kind = setup[3], index = setup[2], length = setup[6] | setup[7] << 8, n = 0;
+    uint8_t s[2 + 2 * 64];
+    const uint8_t *answer_bytes = NULL;
+    static const uint8_t zero = 0;
+    if (type != USB_TYPE_STANDARD)
+        return -EPIPE;
+    if (request == USB_REQ_GET_DESCRIPTOR && in) {
+        if (kind == USB_DT_DEVICE) {
+            answer_bytes = m->device_desc;
+            n = USB_DT_DEVICE_SIZE;
+        } else if (kind == USB_DT_CONFIG && index == 0) {
+            answer_bytes = m->config_desc;
+            n = m->config_len;
+        } else if (kind == USB_DT_STRING && index <= 2) {
+            const char *text = index == 1 ? "PadForge" : m->name;
+            if (index == 0) {
+                s[2] = 0x09;
+                s[3] = 0x04;
+                n = 4;
+            } else {
+                n = 2;
+                for (const char *c = text; *c && n + 2 <= (int)sizeof s; c++) {
+                    s[n++] = (uint8_t)(*c & 0x7f);
+                    s[n++] = 0;
+                }
+            }
+            s[0] = (uint8_t)n;
+            s[1] = USB_DT_STRING;
+            answer_bytes = s;
+        } else {
+            return -EPIPE;
+        }
+    } else if (request == USB_REQ_GET_INTERFACE && in) {
+        answer_bytes = &zero;
+        n = 1;
+    } else if (!in && (request == USB_REQ_SET_CONFIGURATION || request == USB_REQ_SET_INTERFACE
+                       || request == USB_REQ_CLEAR_FEATURE)) {
+        n = 0;
+    } else {
+        return -EPIPE;
+    }
+    if (n > length)
+        n = length;
+    if (n > cap)
+        n = cap;
+    if (answer_bytes && buf && n > 0)
+        memcpy(buf, answer_bytes, (size_t)n);
+    if (actual)
+        actual[0] = n;
+    return 0;
+}
+
+/* The next packets for the host's bulk IN read: whole 4-byte packets the box
+   wrote, as many as wait, up to CAP. -1 when the endpoint stops or the box
+   closed its socket. */
+static int midi_next(struct member *m, uint8_t *buf, int cap)
+{
+    cap -= cap % 4;
+    while (atomic_load(&io_on)) {
+        struct pollfd p = { .fd = m->sock, .events = POLLIN };
+        int r = poll(&p, 1, 100);
+        if (r < 0 && errno != EINTR)
+            return -1;
+        if (r <= 0)
+            continue;
+        ssize_t k = read(m->sock, buf, (size_t)cap);
+        if (k <= 0)
+            return -1;
+        if (k % 4 && read_all(m, buf + k, (size_t)(4 - k % 4)) < 0)
+            return -1;
+        return (int)(k + (k % 4 ? 4 - k % 4 : 0));
+    }
+    return -1;
+}
+
 /* ---- several devices as one ---- */
 
 /* The composite the host gets when the command line names several devices
@@ -653,9 +803,11 @@ static const char *composite_refusal(void)
         int seen[2][16] = { { 0 } };
         for (int i = m->config_desc[0]; i + 2 <= m->config_len && m->config_desc[i] >= 2; i += m->config_desc[i]) {
             const uint8_t *d = m->config_desc + i;
-            if (d[1] == USB_DT_INTERFACE && d[0] >= USB_DT_INTERFACE_SIZE && d[5] != USB_CLASS_HID)
+            if (d[1] == USB_DT_INTERFACE && d[0] >= USB_DT_INTERFACE_SIZE && d[5] != USB_CLASS_HID
+                && !(m->midi && d[5] == USB_CLASS_AUDIO))
                 return "a device has an interface that is not HID";
-            if (d[1] != USB_DT_INTERFACE && d[1] != USB_DT_ENDPOINT && d[1] != 0x21)
+            if (d[1] != USB_DT_INTERFACE && d[1] != USB_DT_ENDPOINT && d[1] != 0x21
+                && !(m->midi && (d[1] == 0x24 || d[1] == 0x25)))
                 return "a device carries a descriptor a composite does not rewrite";
             if (d[1] == USB_DT_ENDPOINT && d[0] >= USB_DT_ENDPOINT_SIZE && !seen[(d[2] & USB_DIR_IN) != 0][d[2] & 0x0f]++) {
                 if (d[2] & USB_DIR_IN)
@@ -679,7 +831,7 @@ static void present_composite(void)
     memset(ep_map, 0, sizeof ep_map);
     for (int k = 0; k < nmembers; k++) {
         struct member *m = &members[k];
-        int base = ifaces, count = 0, numbered[2][16] = { { 0 } };
+        int base = ifaces, count = 0, numbered[2][16] = { { 0 } }, subclass = -1;
         attributes |= m->config_desc[7] & 0x60;
         power += m->config_desc[8];
         for (int i = m->config_desc[0]; i + 2 <= m->config_len && m->config_desc[i] >= 2; i += m->config_desc[i]) {
@@ -688,7 +840,14 @@ static void present_composite(void)
                 die("the composite's configuration descriptor is too long", NULL);
             uint8_t *o = c + n;
             memcpy(o, d, d[0]);
+            if (d[1] == 0x24 && d[0] >= 8 && d[2] == 1 && subclass == 1) {
+                /* An Audio Control header names its streaming interfaces,
+                   bInCollection of them from byte 8 (TinyUSB's AC header). */
+                for (int j = 0; j < d[7] && 8 + j < d[0]; j++)
+                    o[8 + j] = (uint8_t)(base + d[8 + j]);
+            }
             if (d[1] == USB_DT_INTERFACE && d[0] >= USB_DT_INTERFACE_SIZE) {
+                subclass = d[6];
                 o[2] = (uint8_t)(base + d[2]);
                 if (d[2] + 1 > count)
                     count = d[2] + 1;
@@ -1250,13 +1409,18 @@ static void *in_loop(void *arg)
         }
         long long asked = now_ns();
         int status = 0, n = 0;
-        struct slot *s = submit(e->m, e->maddr & 0x0f, 1, NULL, NULL, IN_LENGTH, e->interval);
-        if (!s) {
-            printf("%.6f in 0x%02x: no read could be sent, the endpoint stops\n", now_s(), e->addr);
-            break;
+        if (e->m->midi) {
+            if ((n = midi_next(e->m, w.data, e->maxp)) < 0)
+                break;
+        } else {
+            struct slot *s = submit(e->m, e->maddr & 0x0f, 1, NULL, NULL, IN_LENGTH, e->interval);
+            if (!s) {
+                printf("%.6f in 0x%02x: no read could be sent, the endpoint stops\n", now_s(), e->addr);
+                break;
+            }
+            if (await(s, &io_on, 0, &status, w.data, sizeof w.data, &n) < 0)
+                break;
         }
-        if (await(s, &io_on, 0, &status, w.data, sizeof w.data, &n) < 0)
-            break;
         long long got = now_ns();
         if (status != 0) {
             if (errors++ < 8)
@@ -1403,6 +1567,8 @@ static void *out_loop(void *arg)
         if (rerouted)
             reroute_add(1);
         hexline(what, r.data, (size_t)n);
+        if (e->m->midi)
+            continue; /* what the host sends a MIDI function is dropped */
         struct slot *s;
         if (rerouted) {
             const uint8_t setup[8] = { USB_DIR_OUT | USB_TYPE_CLASS | USB_RECIP_INTERFACE, 0x09 /* SET_REPORT */,
@@ -1549,6 +1715,8 @@ static void device_reset(void)
     static const uint8_t port_reset[8] = { 0x23, USB_REQ_SET_FEATURE, 4, 0, 1, 0, 0, 0 };
     char text[96];
     for (int k = 0; k < nmembers; k++) {
+        if (members[k].midi)
+            continue; /* the bridge's own function has no state to reset */
         int status = control_xfer(&members[k], port_reset, NULL, 0, NULL, 0, NULL, CONTROL_TIMEOUT_MS);
         if (nmembers == 1)
             printf("%.6f device reset: %s\n", now_s(), status == 0 ? "done" : status_text(status, text, sizeof text));
@@ -1857,9 +2025,19 @@ int main(int argc, char **argv)
         struct member *m = &members[nmembers];
         m->index = nmembers++;
         /* PATH or PATH,BUSID: the device's bus ID on its socket, 1-1 when
-           none is given. */
+           none is given. midi:PATH,NAME: a MIDI function the bridge serves. */
         static char path[sizeof ((struct sockaddr_un *)0)->sun_path];
         const char *arg = argv[2 + k], *comma = strrchr(arg, ',');
+        if (!strncmp(arg, "midi:", 5)) {
+            const char *first = strchr(arg + 5, ',');
+            size_t span = first ? (size_t)(first - arg - 5) : strlen(arg + 5);
+            if (span >= sizeof path)
+                die("socket path too long", arg);
+            memcpy(path, arg + 5, span);
+            path[span] = 0;
+            midi_member(m, path, first ? first + 1 : "");
+            continue;
+        }
         size_t length = comma ? (size_t)(comma - arg) : strlen(arg);
         if (length >= sizeof path)
             die("socket path too long", arg);
