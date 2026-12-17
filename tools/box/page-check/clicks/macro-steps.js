@@ -196,6 +196,10 @@
         // catalog's words, so each runs its own steps.
         { type: "TriggerEffect", flag: "IsTriggerEffectType", run: triggerEffect },
         { type: "TriggerEffectStop", flag: "IsTriggerEffectStopType", run: triggerEffectStop },
+        // Stop Sounds (StepFieldsSoundStop, 15599-15605): a note of the
+        // catalog's words (MacroTypeCatalog.cs 160). Play Sound's fields run
+        // in clicks/play-sound.js.
+        { type: "SoundStop", flag: "IsSoundStopType", note: true },
         // Set Axis (StepFieldsAnyAxisValue, 15610-15662): Axis and Value,
         // which the view model keeps to -100 through 100. Release Axis
         // Latches (StepFieldsAxisLatchRelease, 15663-15701): Axis alone.
