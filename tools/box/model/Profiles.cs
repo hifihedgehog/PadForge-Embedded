@@ -243,6 +243,11 @@ namespace PadForge
             _viewModel.Settings.ImportConfigDialog = shown;
         }
 
+        /// <summary>A row of the title bar's profile switcher, picked: the
+        /// flyout closes, and ActivateProfileFromSwitcher applies the row's
+        /// profile (MainWindow.xaml.cs 5976-5980 and 5999-6029).</summary>
+        internal void PickFromSwitcher(ViewModels.ProfileListItem item) => ActivateProfileFromSwitcher(item);
+
         /// <summary>A file the page dropped, which it uploaded
         /// (Transfers.cs). While a dialog is open it waits its turn. The
         /// file goes once PadForge's lines have read it.</summary>

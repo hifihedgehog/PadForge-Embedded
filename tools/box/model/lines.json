@@ -3702,6 +3702,13 @@
         "text": "            // 559: Check for Workshop Updates is owed. Its dialog for stale\n            // profiles needs a ConfirmDialog the box can show (7417-7422).\n        }\n"
       },
       {
+        "first": 5999,
+        "last": 6029
+      },
+      {
+        "text": ""
+      },
+      {
         "first": 7035,
         "last": 7036
       },
@@ -3893,6 +3900,15 @@
       "557": "_viewModel.Settings.GetProfilesRequested += (_, tab) => ShowGetProfiles(tab);",
       "558": "_viewModel.Settings.ClearWorkshopCacheRequested += OnClearWorkshopCache;",
       "559": "_viewModel.Settings.CheckWorkshopUpdatesRequested += OnCheckWorkshopUpdates;",
+      "5999": "/// <summary>",
+      "6000": "Applies a profile chosen in the switcher flyout",
+      "6007": "private void ActivateProfileFromSwitcher(ViewModels.ProfileListItem item)",
+      "6009": "if (item == null || item.IsActive) return;",
+      "6013": "_inputService.NoteManualProfileSwitch();",
+      "6017": "OnRevertToDefault(this, EventArgs.Empty);",
+      "6021": "_inputService.LoadProfile(item.Id);",
+      "6028": "_settingsService.MarkDirty();",
+      "6029": "        }",
       "7035": "private void OnNewProfile(object sender, EventArgs e)",
       "7036": "{",
       "7037": "var dialog = new Views.ProfileDialog { Owner = this };",
