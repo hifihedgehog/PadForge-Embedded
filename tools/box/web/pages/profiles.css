@@ -301,6 +301,47 @@
    rows share the whole width (FillRows), every card of a row as tall as
    the row's tallest (Controls/TileGridPanel.cs 76-111), as Home's cards
    are (pages/home.css, .home-cards). pages/profiles.js sets --cols. */
+/* The starter profiles (ProfilesPage.xaml 530-577): the head 28 under the
+   cards and 12 over the tiles, its parts 12 apart and 6 between lines, the
+   title at 15 in SemiBold, the hint at 13 in the tertiary text from a
+   basis of 260, 2 lower. A tile: corners 12, a line of 1 in the card's
+   stroke, 16,14 inside on the band's fill, the hover fill and the steel
+   line under the pointer, the raised fill pressed. Its name at 14 in
+   SemiBold on lines 20.3 tall and cut short, the output's tag 6 under it,
+   corners 5, padded 7,1, a line of 1 in the pill line, at 12 on lines
+   15.95 tall in the tertiary text, and the description 6 under the tag at
+   13 on lines 18.85 tall in the tertiary text. */
+.pr-starters-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 12px; margin: 28px 0 12px; }
+.pr-section-title { flex: none; color: var(--TextFillColorPrimaryBrush); font-family: var(--BodyFontFamily); font-size: 15px; font-weight: 600; }
+.pr-starters-hint { flex: 1 1 260px; min-width: 0; margin-top: 2px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
+.pr-starters { display: grid; }
+.pr-starter {
+    display: block;
+    box-sizing: border-box;
+    min-width: 0;
+    padding: 14px 16px;
+    border: var(--Hairline) solid var(--CardStrokeColorDefaultBrush);
+    border-radius: 12px;
+    background: var(--SteelBandBrush);
+    color: var(--TextFillColorPrimaryBrush);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.pr-starter:hover { border-color: var(--SteelLineBrush); background: var(--SteelCardHoverBrush); }
+.pr-starter:active { background: var(--SteelRaisedBrush); }
+.pr-starter-name { overflow: hidden; font-size: 14px; font-weight: 600; line-height: 20.3px; white-space: nowrap; text-overflow: ellipsis; }
+.pr-starter-tag {
+    display: inline-block;
+    margin-top: 6px;
+    padding: 1px 7px;
+    border: var(--Hairline) solid var(--SteelPillLineBrush);
+    border-radius: 5px;
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 12px;
+    line-height: 15.95px;
+}
+.pr-starter-description { margin-top: 6px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 18.85px; overflow-wrap: break-word; }
 .pr-ways { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 28px; }
 .pr-ways > * { flex: 1 1 calc((100% - (var(--cols, 1) - 1) * 16px) / var(--cols, 1) - 0.01px); box-sizing: border-box; min-width: 0; }
 /* A card of the row (637): CardBorder, 20 at its left, 16 over and

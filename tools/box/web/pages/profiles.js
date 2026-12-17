@@ -51,6 +51,8 @@
         Profiles_Subtitle: "A profile is a full setup: its controllers, mappings and tuning.", // 3560
         Profiles_NoSlots: "No controllers",                          // 3577
         Profiles_DropToImport: "Drop to Import Profile",             // 3578
+        Profiles_Starters: "Starter Profiles",                       // 3561
+        Profiles_StartersHint: "Ready-made profiles for a whole genre. Pick one, assign any controller, and play.", // 3562
         Profiles_New: "New Profile",                                 // 3581
         Profiles_SaveAs: "Save As\u2026",                             // 3582
         Profiles_SaveHere: "Save Current Setup Here",                // 3583
@@ -1895,11 +1897,91 @@
         }
         fill();
         followWays(root);
+        var pv = root && root.ProfilesPage;
+        if (m && pv && pv.$id !== undefined) page.follows.push(m.on(pv, "StarterTilesItems", function () { fillStarters(root); }));
+        starters.key = null;
+        fillStarters(root);
     }
 
     function stopFollowing() {
         page.follows.forEach(function (off) { off(); });
         page.follows = [];
+    }
+
+    // -- The starter profiles (530-577) --
+
+    // StartersHead (530-548), 28 under the cards and 12 over the tiles,
+    // its parts 12 apart and 6 between lines: the title, PageSectionTitle
+    // (ControllerIcons.xaml 120-127), a heading of level 2 at 15 in
+    // SemiBold, and the hint, which takes the rest of the line from a basis
+    // of 260, 2 lower, at 13 in the tertiary text and wrapping. See All
+    // (538-548) opens Get Profiles on its Starters tab, which is held under
+    // the license hold (GetProfilesDialog hosts CommunityConfigsPanel,
+    // GetProfilesDialog.xaml 132, which uses SteamKit2), so it is not drawn.
+    //
+    // StarterTiles (550-577): the ProfilesPage's tiles (StarterTilesItems,
+    // the catalog's four the page shows, ShowStarters), in a TileGridPanel
+    // of columns 230 wide at the least, 12 apart, its rows sharing the whole
+    // width and as few columns as still need no more rows (FillRows and
+    // Balance, Controls/TileGridPanel.cs). A tile is StarterTile
+    // (ProfilesPage.xaml 162-187): corners 12, a line of 1 in the card's
+    // stroke, 16,14 inside on the band's fill, the row-hover fill and the
+    // steel line under the pointer and the raised fill pressed. In it the
+    // starter's Name at 14 in SemiBold, cut short, on lines 20.3 tall, its
+    // OutputLabel in a SmallTag (48-56), corners 5, padded 7,1, a line of 1
+    // in the pill line, at 12 in the tertiary text, 6 under the name, and
+    // its Description at 13 in the tertiary text, wrapping on lines 18.85
+    // tall, 6 under the tag. The tile is read by its Name with its
+    // Description as its help. A click sends StarterTile_Click on the
+    // starter, whose lines add its profile but for a second click of a
+    // double click (ProfilesPage.xaml.cs 88-103), and MainWindow adds it.
+    var starters = { head: null, grid: null, src: null, key: null };
+
+    function buildStarters(column) {
+        var Kit = global.BoxPadKit;
+        var headRow = starters.head = el("div", "pr-starters-head", null, column);
+        var title = el("div", "pr-section-title", W.Profiles_Starters, headRow);
+        title.setAttribute("role", "heading");
+        title.setAttribute("aria-level", "2");
+        el("div", "pr-starters-hint", W.Profiles_StartersHint, headRow);
+        var grid = starters.grid = el("div", "pr-starters", null, column);
+        grid.setAttribute("role", "list");
+        grid.setAttribute("aria-label", W.Profiles_Starters);
+        if (Kit) {
+            starters.src = new Kit.Source();
+            Kit.tileGrid(starters.src, grid, { min: 230, gap: 12, balance: true });
+        }
+    }
+
+    function starterTile(info) {
+        var b = h("button", "pr-starter");
+        b.type = "button";
+        b.setAttribute("role", "listitem");
+        var name = typeof info.Name === "string" ? info.Name : "";
+        var said = typeof info.Description === "string" ? info.Description : "";
+        b.setAttribute("aria-label", name);
+        if (said) b.setAttribute("aria-description", said);
+        el("div", "pr-starter-name", name, b);
+        el("div", "pr-starter-tag", typeof info.OutputLabel === "string" ? info.OutputLabel : "", b);
+        el("div", "pr-starter-description", said, b);
+        b.addEventListener("click", function () {
+            var m = model();
+            if (m && Array.isArray(info.$commands) && info.$commands.indexOf("StarterTile_Click") >= 0) m.invoke(info, "StarterTile_Click");
+        });
+        return b;
+    }
+
+    // The tiles the box sends, made again when the list changes.
+    function fillStarters(root) {
+        var grid = starters.grid;
+        if (!grid) return;
+        var view = root && root.ProfilesPage, list = view && Array.isArray(view.StarterTilesItems) ? view.StarterTilesItems : [];
+        var key = list.map(function (i) { return i && i.$id; }).join(",");
+        if (key === starters.key) return;
+        starters.key = key;
+        grid.textContent = "";
+        list.forEach(function (info) { if (info && typeof info === "object") grid.appendChild(starterTile(info)); });
+        if (grid.relayout) grid.relayout();
     }
 
     // -- The ways a profile loads by itself (579-855) --
@@ -2417,6 +2499,7 @@
             overlay.appendChild(dashedRim());
             el("span", null, W.Profiles_DropToImport, overlay);
             dropHost(host, overlay);
+            buildStarters(column);
             ways.box = el("div", "pad-kit pr-ways", null, column);
             refuseDrops(column);
             root.appendChild(column);
