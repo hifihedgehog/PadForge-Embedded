@@ -367,6 +367,19 @@
         Pad_KeepAwake_Deflection_Tooltip: "Held level as a percent of full stick travel. 25% keeps most games engaged while sitting under their movement dead zone. Raise it if the game still switches away. Lower it if the character drifts.", // 2338
         Pad_KeepAwake_Reset_Deflection: "Reset Deflection", // 2342
         Pad_ExtendedCard_Title: "Extended Controller", // 2244
+        Pad_MidiChannel: "Channel", // 2299
+        Pad_MidiOutput_Title: "MIDI Output", // 2300
+        Pad_MidiChannelTooltip: "MIDI channel (1-16)", // 2301
+        Pad_MidiCCCount: "CC Count", // 2302
+        Pad_MidiCCCountTooltip: "Number of CC outputs (max depends on Start CC)", // 2303
+        Pad_MidiStartCC: "Start CC", // 2304
+        Pad_MidiStartCCTooltip: "First CC number (0-127). Higher values reduce max CC Count.", // 2305
+        Pad_MidiNoteCount: "Note Count", // 2306
+        Pad_MidiNoteCountTooltip: "Number of note outputs (max depends on Start Note)", // 2307
+        Pad_MidiStartNote: "Start Note", // 2308
+        Pad_MidiStartNoteTooltip: "First MIDI note number (0-127, 60 = Middle C). Higher values reduce max Note Count.", // 2309
+        Pad_MidiVelocity: "Velocity", // 2310
+        Pad_MidiVelocityTooltip: "Note-on velocity (1-127). How hard virtual keys are pressed.", // 2311
         Pad_ExtendedResetDefaultsTooltip: "Snap every override field back to the current profile’s catalog values (Product String, VID, PID, stick/trigger/POV/button counts) and clear the OEM override flag.", // 2291
         Pad_ExtendedImportFromDevice: "Controller Presets\u2026", // 2243
         Pad_ExtendedImportFromDeviceTooltip: "Manage the controller presets you added: import one from a file or a connected device, export one to JSON, or delete one you no longer need.", // 2245
@@ -988,6 +1001,7 @@
         buildOutput(body);
         page.appendChild(body);
         buildExtended(page);
+        buildMidi(page);
         scroll.appendChild(page);
         sec.root.appendChild(scroll);
 
@@ -1023,6 +1037,7 @@
         // lays out and sizes the picture for.
         drawOutput(true);
         drawExtended(true);
+        drawMidi(true);
         renderPicked();
         followView();
     }
@@ -1038,6 +1053,7 @@
             dropEditor();
             dropOutput();
             dropExtended();
+            dropMidi();
             els.sizer.disconnect();
             els.barSizer.disconnect();
             if (els.scroll.parentNode) els.scroll.parentNode.removeChild(els.scroll);
@@ -1261,9 +1277,9 @@
         if (!outShown) last.classList.add("pv-last");
     }
 
-    // A MIDI slot's own card (MidiConfigBar, 4538-4628) is not on this
-    // page yet.
-    // Its Output Port row (4554-4567) is left out under the rule of
+    // A MIDI slot's own card (MidiConfigBar, 4538-4628), drawn after the
+    // Extended card (buildMidi). Its Output Port row (4554-4567) is left
+    // out under the rule of
     // that the page leaves out what cannot apply on a box,
     // (MIDI Output Port (legacy API),
     // and MIDI API selection and service recovery): it picks an existing
@@ -1515,6 +1531,96 @@
         src.watch(bar, "ExtendedCustomizeChkIsChecked", customized);
         // The buttons follow the calls the box offers on the card.
         src.watch(bar, "$commands", askExtended);
+        UI.upgrade(x.card);
+    }
+
+    // A MIDI slot's card (MidiConfigBar, PadPage.xaml 4538-4628), in the row
+    // under the card's body (Grid.Row 6) while ShowMidiCard holds (4540): its
+    // title (CardTitle) with Reset All docked at its end, 12 after the title
+    // (4542-4553), the Channel row (4568-4575), and a More row
+    // (Pad.Buttons.Midi.More, 4583-4626) whose hint names the five settings
+    // it holds: CC Count, Start CC, Note Count, Start Note and Velocity
+    // (4590-4625). Its boxes have no binding: the box runs PadForge's
+    // handlers for them on the pad's page (model/MidiCard.cs on the core
+    // branch), whose boxes' text are the card's members, and a box's
+    // LostFocus and Enter and the resets are its calls (extBox). The card
+    // sizes the picture again when its height changes, as it carries
+    // OutputGroup_SizeChanged (4539).
+    var MIDI_PAD = ["ShowMidiCard", "MidiConfigBar"];
+    // Each box's row: its x:Name, its label, the label's tooltip and its
+    // reset's Tag (4568-4625), every box CardNumberBox (240-249).
+    var MIDI_MORE = [
+        ["MidiCcCountBox", "Pad_MidiCCCount", "Pad_MidiCCCountTooltip", "CcCount"],
+        ["MidiStartCcBox", "Pad_MidiStartCC", "Pad_MidiStartCCTooltip", "StartCc"],
+        ["MidiNoteCountBox", "Pad_MidiNoteCount", "Pad_MidiNoteCountTooltip", "NoteCount"],
+        ["MidiStartNoteBox", "Pad_MidiStartNote", "Pad_MidiStartNoteTooltip", "StartNote"],
+        ["MidiVelocityBox", "Pad_MidiVelocity", "Pad_MidiVelocityTooltip", "Velocity"]
+    ];
+
+    function buildMidi(page) {
+        var card = Kit.cardBorder();
+        card.classList.add("pad-kit", "pm-ext-card", "pm-midi-card");
+        card.hidden = true;
+        page.appendChild(card);
+        var x = els.midi = { card: card, src: null, watch: new Kit.Source(), height: -1, sizer: null };
+        if (sec.pad) x.watch.watch(sec.pad, MIDI_PAD, askMidi);
+        x.sizer = new ResizeObserver(function () {
+            if (!els || els.midi !== x) return;
+            var hgt = card.hidden ? 0 : card.getBoundingClientRect().height;
+            if (hgt === x.height) return;
+            x.height = hgt;
+            sizePicture();
+        });
+        x.sizer.observe(card);
+    }
+
+    function askMidi() { if (els && els.midi) els.midi.watch.frame(function () { drawMidi(false); }); }
+
+    function drawMidi(first) {
+        var x = els && els.midi;
+        if (!x) return;
+        if (x.src) x.src.close();
+        var src = x.src = new Kit.Source();
+        x.card.textContent = "";
+        var pad = sec.pad, bar = pad && pad.MidiConfigBar;
+        var on = !!pad && pad.ShowMidiCard === true && !!bar && typeof bar === "object";
+        if (on) fillMidi(src, x, bar);
+        x.card.hidden = !on;
+        if (first) return;
+        sizePicture();
+    }
+
+    function dropMidi() {
+        var x = els && els.midi;
+        if (!x) return;
+        if (x.src) x.src.close();
+        x.watch.close();
+        x.sizer.disconnect();
+        els.midi = null;
+    }
+
+    function fillMidi(src, x, bar) {
+        var head = h("div", "card-head pm-ext-head");
+        head.appendChild(h("span", "pm-ext-title", MW.Pad_MidiOutput_Title));
+        var resetAll = Kit.resetAllButton(src, bar, "ResetMidiAll_Click",
+            Kit.format(MW.Pad_ResetSection_Format, [MW.Pad_MidiOutput_Title]));
+        resetAll.classList.add("card-head-end");
+        head.appendChild(resetAll);
+        x.card.appendChild(head);
+        function row(name, label, tip, tag) {
+            var words = MW[label];
+            var r = Kit.settingRow({ minHeight: 44 });
+            r.add(Kit.rowLabel("pm-ext-label", words, MW[tip]),
+                extBox(src, bar, name, "pm-ext-number", words),
+                Kit.settingReset(src, bar, "ResetMidiSetting_Click", words, { tag: tag }));
+            return r;
+        }
+        x.card.appendChild(row("MidiChannelBox", "Pad_MidiChannel", "Pad_MidiChannelTooltip", "Channel"));
+        var hint = MIDI_MORE.map(function (b) { return MW[b[1]]; }).join(", ");
+        var more = Kit.moreRow("Pad.Buttons.Midi.More", MW.Common_More, hint, true);
+        MIDI_MORE.forEach(function (b) { more.body.appendChild(row(b[0], b[1], b[2], b[3])); });
+        x.card.appendChild(more);
+        src.watch(bar, "$commands", askMidi);
         UI.upgrade(x.card);
     }
 
