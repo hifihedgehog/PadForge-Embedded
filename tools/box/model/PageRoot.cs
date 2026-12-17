@@ -52,6 +52,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
 
     /// <summary>The Extended card's calls (PageRoot.ExtendedCard.cs).</summary>
     partial void ConfigureExtendedCard(GraphWriter gw);
+    partial void ConfigureMidiCard(GraphWriter gw);
 
     /// <summary>The Centering card's Release Test and its window
     /// (PageRoot.ReleaseTest.cs).</summary>
@@ -286,6 +287,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureMacros(gw);
         ConfigureLayers(gw);
         ConfigureExtendedCard(gw);
+        ConfigureMidiCard(gw);
         ConfigureReleaseTest(gw);
         ConfigureProfiles(gw);
         ConfigurePads(gw);

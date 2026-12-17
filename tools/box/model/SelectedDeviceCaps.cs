@@ -133,6 +133,7 @@ namespace PadForge.ViewModels
                 // members read the controls through it, and the first read
                 // is what the page is taken to have heard.
                 _deviceFactsPage.WireExtendedCard();
+                _deviceFactsPage.WireMidiCard();
             }
             _deviceFactsPage.SyncDeviceFacts();
         }

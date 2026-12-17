@@ -5772,5 +5772,65 @@
     },
     "prefix": "",
     "suffix": "}"
+  },
+  {
+    "name": "PadPage.MidiConfigBar.cs",
+    "source": "PadForge.App/Views/PadPage.xaml.cs",
+    "prefix": "using System;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows;\nusing System.Windows.Input;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
+    "parts": [
+      {
+        "text": "        // The MIDI card's boxes that its lines read and set (PadPage.xaml\n        // 4571-4621), as the XAML names them.\n        internal System.Windows.Controls.TextBox MidiChannelBox = new();\n        internal System.Windows.Controls.TextBox MidiCcCountBox = new();\n        internal System.Windows.Controls.TextBox MidiStartCcBox = new();\n        internal System.Windows.Controls.TextBox MidiNoteCountBox = new();\n        internal System.Windows.Controls.TextBox MidiStartNoteBox = new();\n        internal System.Windows.Controls.TextBox MidiVelocityBox = new();\n"
+      },
+      {
+        "first": 6148,
+        "last": 6185
+      },
+      {
+        "text": "                // SyncMidiOutputPortBox (6186) fills the legacy port's picker,\n                // which shows under the legacy Windows MIDI API alone\n                // (IsLegacyMidi), never on the box (MidiCard.cs)."
+      },
+      {
+        "first": 6187,
+        "last": 6188
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 6310,
+        "last": 6354
+      }
+    ],
+    "check": {
+      "6148": "private bool _syncingMidiConfig;",
+      "6153": "private void OnMidiConfigBarPropertyChanged(object sender,",
+      "6160": "private void SyncMidiConfigBar()",
+      "6185": "_syncingMidiConfig = false;",
+      "6187": "}",
+      "6188": "}",
+      "6310": "private void MidiConfig_Changed(object sender, RoutedEventArgs e) => ApplyMidiConfigValues();",
+      "6318": "private void ApplyMidiConfigValues()",
+      "6354": "}"
+    },
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "PadPage.MidiSettingResets.cs",
+    "source": "PadForge.App/Views/PadPage.SettingResets.cs",
+    "prefix": "using System;\nusing System.ComponentModel;\nusing System.Linq;\nusing System.Windows;\nusing System.Windows.Input;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
+    "parts": [
+      {
+        "first": 46,
+        "last": 115
+      }
+    ],
+    "check": {
+      "46": "private void ResetMidiSetting_Click(object sender, RoutedEventArgs e)",
+      "48": "if (sender is FrameworkElement { Tag: string field }) ResetMidiFields(field);",
+      "54": "private void ResetMidiAll_Click(object sender, RoutedEventArgs e)",
+      "92": "internal static bool ResetMidiFields(MidiSlotConfig config, params string[] fields)",
+      "107": "private void ResetMidiFields(params string[] fields)",
+      "115": "}"
+    },
+    "suffix": "    }\n}"
   }
 ]
