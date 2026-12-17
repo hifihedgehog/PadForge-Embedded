@@ -312,7 +312,86 @@ button, input, select, textarea { font: inherit; color: inherit; }
     font-weight: 600;
 }
 #titlebar .tb-center { position: relative; flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; }
-#titlebar .tb-trail { flex: none; width: 12px; }
+#titlebar .tb-trail {
+    flex: none;
+    display: flex;
+    align-items: center;
+    padding-right: 12px;
+}
+/* The profile pill (ProfilePill.xaml 14-56, MainWindow.xaml 128-131): 34
+   tall, corners 8, a line of 1 in the pill line, padded 12,0,10,0 on the
+   card fill, the raised fill under the pointer, 8 before the bar's trailing
+   end. The word Profile in the tertiary text, 8 before the name, which is
+   at most 180 wide and cut short, both at 14, and the chevron 10 by 6, 8
+   after the name and 1 lower, drawn 1.6 wide with round ends in the
+   tertiary text. */
+.tb-pill {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: 34px;
+    margin-right: 8px;
+    padding: 0 10px 0 12px;
+    border: var(--Hairline) solid var(--SteelPillLineBrush);
+    border-radius: 8px;
+    background: var(--CardBackgroundFillColorDefaultBrush);
+    color: var(--TextFillColorPrimaryBrush);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+.tb-pill:hover { background: var(--SteelRaisedBrush); }
+.tb-pill-label { flex: none; margin-right: 8px; color: var(--TextFillColorTertiaryBrush); }
+.tb-pill-name { max-width: 180px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tb-pill-chevron {
+    flex: none;
+    margin: 1px 0 0 8px;
+    overflow: visible;
+    fill: none;
+    stroke: var(--TextFillColorTertiaryBrush);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+/* The profile switcher (MainWindow.xaml.cs 5834-5997): corners 10, a line
+   of 1 in the pill line and 6 inside on the raised fill, its shadow 8 wide
+   at 0.3 and 2 out at the system's angle, as the type bar's. Its list is
+   at most 320 tall and always shows its bar. A row is a plain button
+   padded 8,6 that fills the list, its words at the left: the flame, 11 by
+   13 with 6 after it, lit or a cold outline, and the name, at most 240
+   wide and cut short, in the hot ember on the active row. */
+.pf-switcher {
+    position: fixed;
+    z-index: 40;
+    padding: 6px;
+    border: var(--Hairline) solid var(--SteelPillLineBrush);
+    border-radius: 10px;
+    background: var(--SteelRaisedBrush);
+    box-shadow: 1.41px 1.41px 8px rgba(0, 0, 0, 0.3);
+}
+.pf-switcher-list { max-height: 320px; overflow-x: hidden; overflow-y: scroll; }
+.pf-switcher-row {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: 6px 8px;
+    border: 0;
+    border-radius: var(--ControlCornerRadius);
+    background: transparent;
+    color: var(--TextFillColorPrimaryBrush);
+    font: inherit;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+}
+.pf-switcher-row:hover { background: var(--ButtonBackgroundPointerOver); }
+.pf-switcher-row:active { background: var(--ButtonBackgroundPressed); }
+.pf-switcher-flame { flex: none; width: 11px; height: 13px; margin-right: 6px; }
+.pf-switcher-flame > .flame { margin-left: -1px; }
+.pf-switcher-name { max-width: 240px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pf-switcher-row.active .pf-switcher-name { color: var(--EmberHotBrush); }
 
 /* TitleSearchBox (Shell.xaml 80-92, MainWindow.xaml 95-112). */
 .tb-search {

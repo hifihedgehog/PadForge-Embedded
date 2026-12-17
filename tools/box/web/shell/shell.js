@@ -58,6 +58,8 @@
         AddController_MoreOutputs: "More Outputs",     // 149
         AddController_Foot: "To change the type later, click the type chip on the controller. It takes one click.", // 157
         Search_Placeholder: "Search settings, devices and profiles", // 163, MainWindow.xaml 100 and 108, SearchPanel.xaml 107 and 124
+        Main_ProfileLabel: "Profile",                  // 162
+        Profiles_ActiveProfile: "Active profile:",     // 3576
         Search_Title: "Search",                        // 164
         Search_Results: "Results",                     // 165
         Search_Key_Up: "Up",                           // 166
@@ -363,6 +365,11 @@
                 schedule();
             }));
             navItems().forEach(function (n) { watching.push(Model.on(n, "*", schedule)); });
+            if (r.Main.Settings) watching.push(Model.on(r.Main.Settings, "*", function (value, prop) {
+                if (prop === "ActiveProfileInfo") renderPill();
+                else if (prop === "ProfileItems" && switcher) drawSwitcher();
+            }));
+            renderPill();
         }
         if (r.Live && r.Live.Engine) watching.push(Model.on(r.Live.Engine, "*", schedule));
     }
@@ -1041,6 +1048,165 @@
         }
     }
 
+    // The profile pill (Views/Controls/ProfilePill.xaml and .xaml.cs), in
+    // the title bar's trailing part, 8 before its end (MainWindow.xaml
+    // 128-131): the word Profile in the tertiary text and 8 after it the
+    // Settings view model's ActiveProfileInfo in the primary text, at most
+    // 180 wide and cut short with an ellipsis, both at 14, then a chevron
+    // 10 by 6 drawn 1.6 wide in the tertiary text, 8 after the name and 1
+    // lower. The box is 34 tall, corners 8, a line of 1 in the pill line,
+    // padded 12,0,10,0, on the card fill, which lifts to the raised fill
+    // under the pointer. It is named and tipped "Active profile:" and the
+    // name. A click opens the profile switcher, and a click while it is
+    // open closes it (MainWindow.xaml.cs 2441-2447 and 5834-5843).
+    //
+    // The switcher (ShowProfileSwitcherPopup, 5834-5997): under the pill and
+    // 10 in, the room its shadow takes, a box with corners 10, a line of 1
+    // in the pill line and 6 inside on the raised fill, its shadow 8 wide at
+    // 0.3, 2 down and to the right. In it a list at most 320 tall, its bar
+    // always shown, of a row for each of the Profiles page's ProfileItems:
+    // the flame, 11 by 13, lit for the active profile and a cold outline 1.1
+    // wide for the others, and 6 after it the name, at most 240 wide, cut
+    // short, tipped with the name, in the hot ember for the active profile.
+    // A row is a plain button padded 8,6, filling the list. Its click closes
+    // the switcher and sends ActivateProfileFromSwitcher with the row, which
+    // loads its profile (5976-5980 and 5999-6029). A press outside the box
+    // closes it, and a press on the pill that closed it opens nothing for
+    // 300 ms (5839-5843 and 5850-5853). Opened from the keyboard it takes
+    // the focus on its first row, Tab and the arrows cycle inside it,
+    // Escape closes it, and the focus goes back to the pill
+    // (KeyboardPopup.cs 35-66), as the type bar does. The switcher's flare
+    // on an automatic switch is left out: the box switches on no program's
+    // focus.
+    var switcher = null, switcherClosedAt = 0;
+
+    function pillOf() { return $("tb-profile"); }
+
+    function buildPill() {
+        var b = h("button", "tb-pill");
+        b.type = "button";
+        b.id = "tb-profile";
+        b.appendChild(h("span", "tb-pill-label", W.Main_ProfileLabel));
+        b.appendChild(h("span", "tb-pill-name"));
+        // Stretch Fill on a stroked path fits the geometry into the box
+        // less the stroke, half the stroke in from each edge (wpf Shape.cs
+        // 574-586): 10 by 5 into 8.4 by 4.4, 0.8 in.
+        var ns = "http://www.w3.org/2000/svg";
+        var chevron = document.createElementNS(ns, "svg");
+        chevron.setAttribute("class", "tb-pill-chevron");
+        chevron.setAttribute("width", "10");
+        chevron.setAttribute("height", "6");
+        chevron.setAttribute("viewBox", "-0.9524 -0.9091 11.9048 6.8182");
+        chevron.setAttribute("preserveAspectRatio", "none");
+        chevron.setAttribute("aria-hidden", "true");
+        var line = document.createElementNS(ns, "path");
+        line.setAttribute("d", "M0,0 L5,5 L10,0");
+        line.setAttribute("vector-effect", "non-scaling-stroke");
+        chevron.appendChild(line);
+        b.appendChild(chevron);
+        b.addEventListener("click", function () {
+            if (switcher) {
+                closeSwitcher(true);
+                return;
+            }
+            if (Date.now() - switcherClosedAt < 300) return;
+            openSwitcher();
+        });
+        $("titlebar").querySelector(".tb-trail").appendChild(b);
+        renderPill();
+    }
+
+    function settingsOf() { var r = rootOf(); return r && r.Main && r.Main.Settings || null; }
+
+    function renderPill() {
+        var b = pillOf(), st = settingsOf();
+        if (!b) return;
+        var name = st && typeof st.ActiveProfileInfo === "string" ? st.ActiveProfileInfo : "";
+        b.querySelector(".tb-pill-name").textContent = name;
+        var said = W.Profiles_ActiveProfile + " " + name;
+        b.title = said;
+        b.setAttribute("aria-label", said);
+    }
+
+    function openSwitcher() {
+        var st = settingsOf(), b = pillOf();
+        if (!st || !b || !Array.isArray(st.ProfileItems)) return;
+        var el = h("div", "pf-switcher");
+        var scroll = el.appendChild(h("div", "pf-switcher-list"));
+        scroll.setAttribute("data-ui", "ScrollViewer");
+        el.addEventListener("keydown", switcherKey);
+        switcher = { el: el, scroll: scroll, fromKeyboard: keyLast };
+        drawSwitcher();
+        document.body.appendChild(el);
+        UI.upgrade(el);
+        placeSwitcher();
+        if (switcher.fromKeyboard) {
+            var first = scroll.querySelector(".pf-switcher-row");
+            if (first) first.focus();
+        }
+    }
+
+    function drawSwitcher() {
+        var st = settingsOf();
+        if (!switcher || !st) return;
+        var scroll = switcher.scroll;
+        scroll.textContent = "";
+        (Array.isArray(st.ProfileItems) ? st.ProfileItems : []).forEach(function (item) {
+            if (!item || typeof item !== "object") return;
+            var row = h("button", "pf-switcher-row" + (item.IsActive ? " active" : ""));
+            row.type = "button";
+            var mark = row.appendChild(h("span", "pf-switcher-flame"));
+            mark.appendChild(Icons.flame(13, item.IsActive ? "lit" : "cold", 1.1));
+            var name = row.appendChild(h("span", "pf-switcher-name", typeof item.Name === "string" ? item.Name : ""));
+            name.title = name.textContent;
+            row.addEventListener("click", function () {
+                closeSwitcher(false);
+                invoke(settingsOf(), "ActivateProfileFromSwitcher", { $ref: item.$id });
+            });
+            scroll.appendChild(row);
+        });
+        if (UI && UI.refresh) UI.refresh(scroll);
+    }
+
+    // Placement Bottom on the pill (5852-5853): the popup's corner at the
+    // pill's lower left, the box 10 inside it. A box that would run past
+    // the window's right edge moves left, as a popup moves back onto the
+    // screen.
+    function placeSwitcher() {
+        if (!switcher) return;
+        var at = pillOf().getBoundingClientRect(), el = switcher.el;
+        var left = Math.min(at.left + 10, document.documentElement.clientWidth - 10 - el.offsetWidth);
+        el.style.left = Math.round(Math.max(10, left)) + "px";
+        el.style.top = Math.round(at.bottom + 10) + "px";
+    }
+
+    function closeSwitcher(focus) {
+        if (!switcher) return;
+        var t = switcher;
+        switcher = null;
+        switcherClosedAt = Date.now();
+        var inside = t.el.contains(document.activeElement) || document.activeElement === document.body;
+        t.el.remove();
+        if (focus && t.fromKeyboard && inside && pillOf()) pillOf().focus();
+    }
+
+    function switcherKey(e) {
+        if (!switcher || e.ctrlKey || e.altKey || e.metaKey) return;
+        if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            closeSwitcher(true);
+            return;
+        }
+        var step = e.key === "Tab" ? (e.shiftKey ? -1 : 1) : e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+        if (!step) return;
+        var stops = Array.prototype.slice.call(switcher.el.querySelectorAll(".pf-switcher-row"));
+        var at = stops.indexOf(document.activeElement);
+        if (!stops.length || at < 0) return;
+        e.preventDefault();
+        stops[(at + step + stops.length) % stops.length].focus();
+    }
+
     // The engine's block (MainWindow.xaml 286-403): the ring and the flame
     // by the Dashboard's EngineStateKey, ember while Running and gold while
     // Idle or Stopping (334-381), the MainViewModel's EngineStatusText, the
@@ -1376,6 +1542,7 @@
 
     document.addEventListener("mousedown", function (e) {
         if (typeBar && !typeBar.el.contains(e.target)) closeTypeBar(true);
+        if (switcher && !switcher.el.contains(e.target)) closeSwitcher(true);
         if (!dialog || dialog.kind !== "search" || $("content").contains(e.target)) return;
         if ($("tb-search").contains(e.target)) return;
         closeDialog(false);
@@ -2172,6 +2339,7 @@
         search.setAttribute("aria-label", W.Search_Placeholder);
         // The shortcut in the language's own Ctrl (MainWindow.xaml.cs 6132).
         search.querySelector(".key-chip").textContent = W.Key_Control + " K";
+        buildPill();
         // Add Controller's plus: PlusLineGeometry at 12 with a 1.6 stroke
         // (MainWindow.xaml.cs 4759-4772).
         $("add-controller").querySelector(".add-plus").appendChild(Icons.shape(Icons.LINES.plus, 12, { stroke: 1.6, cls: "line-shape" }));
@@ -2197,8 +2365,8 @@
         window.addEventListener("hashchange", route);
         // The window's move, size change and deactivation close the type
         // bar (MainWindow.xaml.cs 331-334).
-        window.addEventListener("resize", function () { closeTypeBar(false); });
-        window.addEventListener("blur", function () { closeTypeBar(false); });
+        window.addEventListener("resize", function () { closeTypeBar(false); closeSwitcher(false); });
+        window.addEventListener("blur", function () { closeTypeBar(false); closeSwitcher(false); });
         // PadForge has one window, whose page is the one its sidebar shows.
         // A box can have several pages open, so the page in front tells the
         // box which page shows again when it comes to the front, and the box
