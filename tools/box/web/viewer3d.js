@@ -97,6 +97,7 @@
 
     // PadForge's words (Resources/Strings/Strings.resx, line by key).
     var WORDS = {
+        Pad_Colorway: "Colorway",                    // 3799
         Pad_ResetView: "Reset View"                  // 3800
     };
 
@@ -477,6 +478,30 @@
             p.catch(function () { if (list === p) list = null; });
         }
         return list;
+    }
+
+    // appearances.json (pack3d.py): for each family whose model class lists
+    // its colorways (Appearances, ControllerModelBase.cs 739-746), their ids
+    // and names in the class's order and the bundle each is packed under.
+    // Appearances is a static of the model classes, so the view takes the
+    // list before its first model. A box that serves no list gives none,
+    // and each family draws its one bundle.
+    var looks = null;      // a promise of the list
+    var lookList = null;   // the list, once it came
+
+    function appearanceList() {
+        if (!looks) {
+            looks = fetch("/models/appearances.json", { credentials: "same-origin", cache: "no-cache" }).then(function (r) {
+                return r.ok ? r.json() : {};
+            }).then(function (v) {
+                lookList = v && typeof v === "object" && !Array.isArray(v) ? v : {};
+                return lookList;
+            }, function () {
+                lookList = {};
+                return lookList;
+            });
+        }
+        return looks;
     }
 
     function bundle(key) {
@@ -1807,6 +1832,7 @@
         // State (52-135).
         var vm = null, offVm = null;
         var currentModel = null, currentKey = null, currentExtra = false, loading = null;
+        var currentLook = null;  // the family's colorways and the one drawn (_currentModelAppearance, 298)
         var dirty = false, needsDraw = true;
         var triggerAngleLeft = 0, triggerAngleRight = 0;
         var flashTimer = 0, flashTarget = null, flashOn = false;
@@ -1894,16 +1920,25 @@
         // load the pad no longer wants is dropped.
         function ensureModel() {
             if (!vm && !fixedKey) return;
-            var key, extra;
+            if (!fixedKey && lookList === null) {
+                appearanceList().then(function () { if (!disposed) ensureModel(); });
+                return;
+            }
+            var key, extra, look = null;
             if (fixedKey) {
                 key = fixedKey;
                 extra = true;
             } else {
                 var needed = assetFolders(vm.ProfileId, vm.OutputType).name3D;
-                key = bundleKey(needed);
+                // The appearance (359): a family's colorway has a bundle of
+                // its own, so the key holds the colorway as the guard does.
+                look = resolveAppearance(needed);
+                key = look && look.keys[look.at] ? look.keys[look.at] : bundleKey(needed);
                 extra = hasExtraControls(needed, vm.ProfileId);
             }
             if ((currentModel || loading) && currentKey === key && currentExtra === extra) return;
+            currentLook = look;
+            updateAppearancePicker(look);
             stickTransforms.clear();
             stickParts.clear();
             pickShapes.clear();
@@ -2723,6 +2758,53 @@
             needsDraw = true;
         }
 
+        // ResolveAppearance (303-309) over the family's list
+        // (AppearanceRegistry, 295-296): the colorway the pad's store names
+        // when the list has it, or the list's first. Null for a family with
+        // no list.
+        function resolveAppearance(family) {
+            var list = lookList && lookList[family];
+            var ids = list && Array.isArray(list.ids) ? list.ids : [];
+            if (!ids.length) return null;
+            var chosen = vm ? modelAppearanceIn(vm.Model3DAppearances, family) : null;
+            var at = chosen != null ? ids.indexOf(chosen) : -1;
+            return {
+                family: family, ids: ids, at: at >= 0 ? at : 0,
+                names: Array.isArray(list.names) ? list.names : [],
+                keys: Array.isArray(list.keys) ? list.keys : []
+            };
+        }
+
+        // UpdateAppearancePicker (311-327): hidden for a family of one
+        // colorway or none, and otherwise the family's names with the one
+        // drawn picked. Its reset shows with it (ControllerModelView.xaml 72).
+        function updateAppearancePicker(look) {
+            if (!colorway) return;
+            var show = !!look && look.ids.length >= 2;
+            colorway.hidden = !show;
+            if (!show) return;
+            appearancePicker.textContent = "";
+            look.ids.forEach(function (id, i) {
+                var opt = document.createElement("option");
+                opt.value = String(i);
+                opt.textContent = look.names[i] != null ? String(look.names[i]) : "";
+                appearancePicker.appendChild(opt);
+            });
+            appearancePicker.selectedIndex = look.at;
+            if (window.BoxUI && window.BoxUI.refresh) window.BoxUI.refresh(appearancePicker);
+        }
+
+        // AppearancePicker_SelectionChanged (329-338): the pick goes to the
+        // pad's store through the box, whose change brings the view's
+        // EnsureModel round with the colorway's bundle.
+        function pickAppearance(i) {
+            if (!vm || !currentModel || !currentLook) return;
+            if (i < 0 || i >= currentLook.ids.length) return;
+            var m = window.padforge && window.padforge.model, name = "AppearancePicker_SelectionChanged";
+            if (m && Array.isArray(vm.$commands) && vm.$commands.indexOf(name) >= 0)
+                m.invoke(vm, name, { family: currentLook.family, id: currentLook.ids[i] });
+        }
+
         // ResetView_Click (2135-2148).
         function resetView() {
             cameraIsDefault = true;
@@ -2735,12 +2817,16 @@
         api._resetView = resetView;
 
         // The corner tools (ControllerModelView.xaml 56-86): a row at the
-        // view's top right, 8 in from the top and from the right. Reset View
-        // is the only one of its four members drawn yet. The colorway
-        // picker, its reset button and the annotations' toggle come with
-        // the annotations. Reset View is a plain Button (82-85), so it
-        // takes the app's button style, with a padding of 8 by 4.
-        var cornerTools = null;
+        // view's top right, 8 in from the top and from the right. The
+        // colorway picker (65-71) is 130 wide at the least with 8 after it,
+        // hidden until a family lists two colorways, and its reset (72)
+        // shows with it, 4 before and 8 after. Both center on the row
+        // (ComboBox.xaml 165, App.xaml 754). The reset picks the first
+        // (ResetAppearance_Click, DialogSettingResets.cs 155), which changes
+        // the pick only when another is picked. The annotations' toggle
+        // comes with the annotations. Reset View is a plain Button (82-85),
+        // so it takes the app's button style, with a padding of 8 by 4.
+        var cornerTools = null, colorway = null, appearancePicker = null;
         function buildCornerTools(parent) {
             if (!parent) return;
             cornerTools = document.createElement("div");
@@ -2749,6 +2835,35 @@
             cornerTools.style.top = "8px";
             cornerTools.style.right = "8px";
             cornerTools.style.display = "flex";
+            cornerTools.style.alignItems = "center";
+            colorway = document.createElement("div");
+            colorway.className = "model-colorway";
+            colorway.style.display = "flex";
+            colorway.style.alignItems = "center";
+            colorway.hidden = true;
+            appearancePicker = document.createElement("select");
+            appearancePicker.setAttribute("data-ui", "ComboBox");
+            appearancePicker.setAttribute("aria-label", WORDS.Pad_Colorway);
+            appearancePicker.setAttribute("data-tip", WORDS.Pad_Colorway);
+            appearancePicker.style.minWidth = "130px";
+            appearancePicker.style.marginRight = "8px";
+            appearancePicker.addEventListener("change", function () { pickAppearance(appearancePicker.selectedIndex); });
+            var colorwayReset = document.createElement("button");
+            colorwayReset.type = "button";
+            colorwayReset.className = "ui-button quiet-reset";
+            colorwayReset.setAttribute("data-ui", "SettingResetButton");
+            colorwayReset.setAttribute("data-setting-label", WORDS.Pad_Colorway);
+            colorwayReset.style.margin = "0 8px 0 4px";
+            colorwayReset.addEventListener("click", function (e) {
+                e.stopPropagation();
+                if (appearancePicker.selectedIndex === 0) return;
+                appearancePicker.selectedIndex = 0;
+                if (window.BoxUI && window.BoxUI.refresh) window.BoxUI.refresh(appearancePicker);
+                pickAppearance(0);
+            });
+            colorway.appendChild(appearancePicker);
+            colorway.appendChild(colorwayReset);
+            cornerTools.appendChild(colorway);
             var reset = document.createElement("button");
             reset.type = "button";
             reset.className = "ui-button";
@@ -2763,6 +2878,7 @@
                 resetView();
             });
             cornerTools.appendChild(reset);
+            if (window.BoxUI && window.BoxUI.upgrade) window.BoxUI.upgrade(cornerTools);
             parent.appendChild(cornerTools);
         }
 

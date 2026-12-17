@@ -117,18 +117,19 @@ rm -rf "$art"
 mkdir -p "$art"
 cp -r "$pf/PadForge.App/2DModels/." "$art/"
 
-# PadForge's 3D models, one plain colorway each, packed into the bundles the
+# PadForge's 3D models, every colorway of each, packed into the bundles the
 # page draws (pack3d.py). The DualShock 3 and 4, DualSense, DualSense Edge,
 # Xbox Series and Switch 2 Pro models come under CGTrader's Royalty Free
 # license. The Xbox 360, Steam Deck and both Steam Controller models carry
 # CC BY-NC-SA 4.0. Only these folders leave the PadForge clone, with
 # Models3D, the model classes pack3d.py reads each model's numbers from at
 # pack time, so no such number is kept in this repository. A folder already
-# taken is not taken again. The bundles are made again when the PadForge
-# commit or the packer changes.
-models="$work/pf3d-$pfcommit"
+# taken is not taken again, and the folder they go to is named for taking
+# every colorway, since the one before held only the first. The bundles are
+# made again when the PadForge commit or the packer changes.
+models="$work/pf3d-$pfcommit-colorways"
 missing=()
-for f in DS3 DS4/JetBlack DualSense/White DualSenseEdge/Edge XboxSeries/Carbon Switch2Pro \
+for f in DS3 DS4 DualSense DualSenseEdge XboxSeries Switch2Pro \
     XBOX360 SteamDeck SteamController SteamController2; do
     [ -d "$models/PadForge.App/3DModels/$f" ] || missing+=("PadForge.App/3DModels/$f")
 done
