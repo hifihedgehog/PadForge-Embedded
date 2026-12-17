@@ -109,6 +109,11 @@
         Macro_LeftTrigger: "Left Trigger", // 2672
         Macro_RightTrigger: "Right Trigger", // 2673
         Macro_AxisValue: "Value", // 2674
+        Macro_MouseLeft: "Left", // 2681
+        Macro_MouseRight: "Right", // 2682
+        Macro_MouseMiddle: "Middle", // 2683
+        Macro_MouseX1: "X1 (Back)", // 2684
+        Macro_MouseX2: "X2 (Forward)", // 2685
         Common_None: "None", // 120
         MacroAction_AxisLatchRelease_Tooltip: "Clears latched axis values (latched steps and axis toggles) for the chosen axis, or all axes, across every macro on this slot, returning the axis to physical control.", // 5179
         MacroAction_AllAxes: "All Axes", // 5185
@@ -2143,6 +2148,28 @@
                 invert.appendChild(settingReset(src, a, "InvertAxis", SW.Macro_InvertAxis, 16002));
                 part.appendChild(note(SW.Macro_MouseMoveHint));
                 return part;
+            }
+        },
+        // StepFieldsAnyMouseButton (16011-16027), for the mouse button
+        // press, release and latch (IsAnyMouseButtonType): Buttons, the five
+        // buttons in the markup's order and words, each Tag the name of a
+        // MacroMouseButton. The reset puts back Left (SettingResetCommands.cs
+        // 1856-1859).
+        {
+            flag: "IsAnyMouseButtonType",
+            members: ["MouseButton"],
+            build: function (src, a) {
+                var row = line();
+                row.appendChild(label(SW.Macro_Buttons));
+                row.appendChild(tag(fixedCombo(src, a, "MouseButton", [
+                    { text: SW.Macro_MouseLeft, value: "Left" },
+                    { text: SW.Macro_MouseRight, value: "Right" },
+                    { text: SW.Macro_MouseMiddle, value: "Middle" },
+                    { text: SW.Macro_MouseX1, value: "X1" },
+                    { text: SW.Macro_MouseX2, value: "X2" }
+                ], { minWidth: 120, label: SW.Macro_Buttons }), 16015));
+                row.appendChild(settingReset(src, a, "MouseButton", SW.Macro_Buttons, 16023));
+                return row;
             }
         }
     ];
