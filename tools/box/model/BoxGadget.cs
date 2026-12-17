@@ -203,8 +203,8 @@ namespace BoxModel
         /// <paramref name="plugged"/>, or null when it can. A port of one
         /// device takes any device. Several make the bridge's composite, which
         /// takes HID devices of one speed whose descriptors are interfaces,
-        /// endpoints and HID class descriptors, within the port's endpoints
-        /// (usbip-gadget.c, composite_refusal).</summary>
+        /// endpoints and HID class descriptors, and MIDI functions, within the
+        /// port's endpoints (usbip-gadget.c, composite_refusal).</summary>
         internal static string Refusal(BoxDeviceInfo device, IReadOnlyList<BoxDeviceInfo> plugged)
         {
             if (plugged.Count == 0) return null;
@@ -218,12 +218,16 @@ namespace BoxModel
                 if (c == null || c.Length < 9)
                     return $"The box's USB device port cannot read the descriptors of {d.ProfileId}.";
                 var seen = new HashSet<int>();
+                // A MIDI function the bridge serves (BoxMidiEndpoint) adds Audio
+                // interfaces and their class descriptors, which the bridge
+                // renumbers (usbip-gadget.c, present_composite).
+                bool midi = d.Kind == "Midi";
                 for (int i = c[0]; i + 2 <= c.Length && c[i] >= 2; i += c[i])
                 {
                     byte type = c[i + 1];
-                    if (type == 4 && c[i] >= 9 && c[i + 5] != 3)
+                    if (type == 4 && c[i] >= 9 && c[i + 5] != 3 && !(midi && c[i + 5] == 1))
                         return $"The box's USB device port holds HID devices together only, so {name} cannot join the devices on it.";
-                    if (type != 4 && type != 5 && type != 0x21)
+                    if (type != 4 && type != 5 && type != 0x21 && !(midi && (type == 0x24 || type == 0x25)))
                         return $"The box's USB device port holds HID devices together only, so {name} cannot join the devices on it.";
                     if (type == 5 && c[i] >= 7 && seen.Add(c[i + 2]))
                     {

@@ -126,6 +126,9 @@ namespace BoxModel
             PortLink.Check();
             BoxPorts.Gadget = port();
             BoxPorts.SocketDirectory = socketDirectory;
+            // PadForge's MIDI output goes to a USB MIDI function on the port
+            // (BoxMidiBackend), through PadForge's backend seam.
+            PadForge.Common.Input.MidiVirtualController.UseBackendFactoryForTest(() => new BoxMidiBackend());
             _services = new PadForge.MainWindowServices();
             if (BoxPorts.Gadget is IBoxPortLink link) link.LinkDown += OnLinkDown;
         }
