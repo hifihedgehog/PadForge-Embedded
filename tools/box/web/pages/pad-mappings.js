@@ -96,7 +96,6 @@
         Pad_Band_Motion: "Motion",                   // 399
         Pad_Band_Count_One_Format: "{0} output",     // 397
         Pad_Band_Count_Format: "{0} outputs",        // 398
-        Pad_List_NotConnected_Format: "{0} not connected",                                                  // 2404
         Pad_List_Cell_Tooltip: "Click, then press the input on this device that should drive {0}",          // 2406
         Home_Device_NotConnected: "Not connected",   // 343
         Pad_List_ShowNotConnected_Tooltip: "Show a column for each device that is not connected",           // 2405
@@ -2490,7 +2489,7 @@
         var k = pad && pad.PadIndex != null ? pad.PadIndex : 0;
         return held[k] || (held[k] = {
             tab: 0, scope: "All", closed: { LeftStick: true, RightStick: true },
-            awayOpened: false, columnsKey: "", room: 0, offset: 0, open: null, picked: null, chipCycle: {},
+            room: 0, sentRoom: -1, sentPad: null, offset: 0, open: null, picked: null, chipCycle: {},
             refusalHidden: false
         });
     }
@@ -3436,11 +3435,12 @@
         L.table.addEventListener("click", onTableClick);
         L.table.addEventListener("keydown", onTableKey);
         L.head.addEventListener("click", function (e) {
-            // OpenAwayColumnsCommand (PadViewModel.List.cs 314-321): each
-            // device that is not connected gets its column back.
-            if (!e.target.closest(".pm-foldhead") || !sec) return;
-            sec.st.awayOpened = true;
-            layoutList();
+            // The fold's head runs OpenAwayColumnsCommand (2224,
+            // PadViewModel.List.cs 311-321): each device that is not
+            // connected gets its column back, which the columns' IsShown
+            // brings to the page.
+            if (!e.target.closest(".pm-foldhead") || !sec || !sec.pad) return;
+            run(sec.pad, "OpenAwayColumnsCommand");
         });
         L.sizer = new ResizeObserver(function () { schedule("layout"); });
         L.sizer.observe(L.table);
@@ -3485,13 +3485,6 @@
 
         var rows = arr(pad.Mappings).filter(Boolean);
         var cols = columnsOf(pad, rows);
-        // A new set of columns gives the fold back (FlushList, List.cs
-        // 184-194).
-        var key = cols.map(function (c) { return (c.Kind == null ? "" : c.Kind) + ":" + (c.Guid || "") + ":" + (c.Device ? c.Device.$id : ""); }).join("|");
-        if (key !== st.columnsKey) {
-            st.columnsKey = key;
-            st.awayOpened = false;
-        }
         var search = listSearch(pad);
         var shown = rows.filter(function (r) { return rowMatchesSearch(r, search) && rowMatchesScope(r, st.scope); });
         sec.cols = cols;
@@ -3572,9 +3565,10 @@
         });
         cols.forEach(function (c) {
             hear(c, "*", function (v, prop) {
-                // IsShown and the fold's name are the page's (ApplyListFold).
-                if (prop === "IsShown" || (prop === "Name" && c.IsFold === true)) return;
-                schedule("list");
+                // A column the box folds or opens is laid out again, and
+                // anything else it changes draws the list again.
+                if (prop === "IsShown") schedule("layout");
+                else schedule("list");
             }, sec.listOffs);
         });
 
@@ -3583,15 +3577,10 @@
         restoreFocus(focus);
     }
 
-    function foldName(cols) {
-        var away = 0;
-        cols.forEach(function (c) { if (c.IsFold !== true && c.IsAway === true) away++; });
-        return S.format(MW.Pad_List_NotConnected_Format, away);
-    }
-
     // ListColumnHead (2199-2254): the device's light, its name, and under it
     // its kind or that it is not connected. The fold's head says how many
-    // devices it holds.
+    // devices it holds, its Name, which ApplyListFold words
+    // (PadViewModel.List.cs 345, Pad_List_NotConnected_Format).
     function headCell(c, i, cols) {
         var away = c.IsAway === true;
         var cell = h("div", "pm-hcell" + (away ? " away" : ""));
@@ -3600,7 +3589,7 @@
             var b = h("button", "ui-button pm-foldhead");
             b.type = "button";
             b.title = MW.Pad_List_ShowNotConnected_Tooltip;
-            var words = foldName(cols);
+            var words = typeof c.Name === "string" ? c.Name : "";
             b.setAttribute("aria-label", words);
             b.appendChild(h("span", null, words));
             b.appendChild(pathIcon("M 3,1 L 7,5 L 3,9", 10, 10, 1.4));
@@ -3759,11 +3748,14 @@
         return el;
     }
 
-    // ApplyListFold (PadViewModel.List.cs 330-357) for the room the row's
-    // cells have, then ListCellsPanel's widths: a column with a fixed width
-    // keeps it, and the rest share what is left, 180 each at least. When the
-    // columns need more than the room, the cells scroll sideways under one
-    // bar (4292-4318).
+    // The room the row's cells have goes to the box as the head cells' width
+    // (ListHeadCells_SizeChanged, PadPage.xaml.cs 2193-2200), where
+    // ApplyListFold folds the columns of the devices that are not connected
+    // when they do not fit (PadViewModel.List.cs 323-357), and the columns'
+    // IsShown say which the page draws. Then ListCellsPanel's widths: a
+    // column with a fixed width keeps it, and the rest share what is left,
+    // 180 each at least. When the columns need more than the room, the cells
+    // scroll sideways under one bar (4292-4318).
     function layoutList() {
         var L = sec.list, st = sec.st, cols = sec.cols || [];
         if (!L) return;
@@ -3776,17 +3768,24 @@
             if (w > 0) st.room = w;
         }
         var room = st.room || 0;
+        // A new graph brings the pad anew, from a box that may have started
+        // again with no width, so the width goes again.
+        if (room > 0 && sec.pad && (Math.abs(room - st.sentRoom) >= 0.5 || st.sentPad !== sec.pad)) {
+            st.sentRoom = room;
+            st.sentPad = sec.pad;
+            run(sec.pad, "ListHeadCells_SizeChanged", { width: room });
+        }
 
-        var all = 0, away = 0;
+        var all = 0, away = 0, folded = false;
         cols.forEach(function (c) {
-            if (c.IsFold === true) return;
+            if (c.IsFold === true) {
+                folded = c.IsShown === true;
+                return;
+            }
             all++;
             if (c.IsAway === true) away++;
         });
-        var tight = room > 0 && all * COLUMN_MIN > room + 0.5;
-        if (!tight || away === 0) st.awayOpened = false;
-        var folded = tight && away > 0 && !st.awayOpened;
-        var shown = cols.map(function (c) { return c.IsFold === true ? folded : !(folded && c.IsAway === true); });
+        var shown = cols.map(function (c) { return c.IsShown !== false; });
 
         var fixed = 0, sharing = 0;
         cols.forEach(function (c, i) {
