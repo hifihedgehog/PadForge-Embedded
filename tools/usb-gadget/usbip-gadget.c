@@ -47,7 +47,7 @@
    PID Block Load and Pool reports that Linux's PID driver needs in the
    report descriptor it serves (pid_patch_at).
 
-   Usage: usbip-gadget UDC SOCKET [--trace FILE]
+   Usage: usbip-gadget UDC SOCKET[,BUSID]... [--trace FILE]
           usbip-gadget --probe SOCKET
    UDC is the controller's name under /sys/class/udc. Raw Gadget binds to
    it under the gadget name in its uevent file (read_udc_driver). Run it with
@@ -156,9 +156,23 @@ static void hexline(const char *what, const uint8_t *b, size_t n)
 
 /* ---- the USB/IP client ---- */
 
-static int sock = -1;
-static uint32_t devid;
-static int device_speed;
+/* An imported device, one for each socket on the command line. With more
+   than one the host gets one composite device that carries them all. Each
+   has its own connection, reader and send lock. Sequence numbers come from
+   one counter, so a number names its slot among all of them. */
+#define MAX_MEMBERS 7
+struct member {
+    int index, sock;
+    uint32_t devid;
+    int speed;
+    pthread_mutex_t send_lock;
+    uint8_t device_desc[USB_DT_DEVICE_SIZE];
+    uint8_t config_desc[MAX_XFER];
+    int config_len;
+};
+static struct member members[MAX_MEMBERS];
+static int nmembers;
+static int device_speed; /* the speed the gadget asks the controller for */
 static pthread_t main_thread;
 static volatile sig_atomic_t stop;
 static atomic_int io_on;
@@ -171,6 +185,7 @@ enum slot_kind { FREE, SUBMIT, UNLINK };
 
 struct slot {
     enum slot_kind kind;
+    struct member *m;
     uint32_t seqnum, victim;
     int ep, in, done, dropped;
     int status, actual, stored;
@@ -180,7 +195,6 @@ struct slot {
 
 static struct slot slots[MAX_SLOTS];
 static pthread_mutex_t table_lock = PTHREAD_MUTEX_INITIALIZER;
-static pthread_mutex_t send_lock = PTHREAD_MUTEX_INITIALIZER;
 static uint32_t next_seq = 1;
 static int link_down;
 
@@ -194,10 +208,10 @@ static void slots_init(void)
     pthread_condattr_destroy(&a);
 }
 
-static int send_all(const uint8_t *b, size_t n)
+static int send_all(struct member *m, const uint8_t *b, size_t n)
 {
     while (n) {
-        ssize_t k = send(sock, b, n, MSG_NOSIGNAL);
+        ssize_t k = send(m->sock, b, n, MSG_NOSIGNAL);
         if (k < 0) {
             if (errno == EINTR)
                 continue;
@@ -209,10 +223,10 @@ static int send_all(const uint8_t *b, size_t n)
     return 0;
 }
 
-static int read_all(uint8_t *b, size_t n)
+static int read_all(struct member *m, uint8_t *b, size_t n)
 {
     while (n) {
-        ssize_t k = read(sock, b, n);
+        ssize_t k = read(m->sock, b, n);
         if (k < 0 && errno == EINTR)
             continue;
         if (k <= 0)
@@ -256,7 +270,8 @@ static void link_lost_locked(void)
    loop tells apart from an isochronous one (UsbipServer.Connection
    CommandLoop), and an IN transfer carries URB_DIR_IN in its flags, as
    usbip-win2 sends them. Returns the slot the answer lands in, or NULL. */
-static struct slot *submit(int ep, int in, const uint8_t setup[8], const uint8_t *out, int length, int interval)
+static struct slot *submit(struct member *m, int ep, int in, const uint8_t setup[8], const uint8_t *out, int length,
+                           int interval)
 {
     static const uint8_t no_setup[8];
     uint8_t h[HEADER_SIZE + MAX_XFER];
@@ -271,6 +286,7 @@ static struct slot *submit(int ep, int in, const uint8_t setup[8], const uint8_t
         return NULL;
     }
     s->kind = SUBMIT;
+    s->m = m;
     s->seqnum = next_seq++;
     s->ep = ep;
     s->in = in;
@@ -278,7 +294,7 @@ static struct slot *submit(int ep, int in, const uint8_t setup[8], const uint8_t
     s->status = s->actual = s->stored = 0;
     put32(h, CMD_SUBMIT);
     put32(h + 4, s->seqnum);
-    put32(h + 8, devid);
+    put32(h + 8, m->devid);
     put32(h + 12, in ? 1 : 0);
     put32(h + 16, (uint32_t)ep);
     pthread_mutex_unlock(&table_lock);
@@ -290,9 +306,9 @@ static struct slot *submit(int ep, int in, const uint8_t setup[8], const uint8_t
     memcpy(h + 40, setup ? setup : no_setup, 8);
     if (!in && length > 0)
         memcpy(h + HEADER_SIZE, out, (size_t)length);
-    pthread_mutex_lock(&send_lock);
-    int r = send_all(h, HEADER_SIZE + (size_t)(in ? 0 : length));
-    pthread_mutex_unlock(&send_lock);
+    pthread_mutex_lock(&m->send_lock);
+    int r = send_all(m, h, HEADER_SIZE + (size_t)(in ? 0 : length));
+    pthread_mutex_unlock(&m->send_lock);
     if (r < 0) {
         pthread_mutex_lock(&table_lock);
         link_lost_locked();
@@ -356,19 +372,20 @@ static void cancel(struct slot *s)
         return;
     }
     u->kind = UNLINK;
+    u->m = s->m;
     u->seqnum = next_seq++;
     u->victim = s->seqnum;
     u->done = u->dropped = 0;
     put32(h, CMD_UNLINK);
     put32(h + 4, u->seqnum);
-    put32(h + 8, devid);
+    put32(h + 8, s->m->devid);
     put32(h + 12, (uint32_t)s->in);
     put32(h + 16, (uint32_t)s->ep);
     put32(h + 20, s->seqnum);
     pthread_mutex_unlock(&table_lock);
-    pthread_mutex_lock(&send_lock);
-    int r = send_all(h, sizeof h);
-    pthread_mutex_unlock(&send_lock);
+    pthread_mutex_lock(&s->m->send_lock);
+    int r = send_all(s->m, h, sizeof h);
+    pthread_mutex_unlock(&s->m->send_lock);
     if (r < 0) {
         pthread_mutex_lock(&table_lock);
         link_lost_locked();
@@ -381,11 +398,11 @@ static void cancel(struct slot *s)
    SendRetSubmitNonIso). The end of the connection ends the program. */
 static void *reader(void *arg)
 {
+    struct member *m = arg;
     uint8_t h[HEADER_SIZE], spill[512];
     unsigned unknown = 0;
-    (void)arg;
     for (;;) {
-        if (read_all(h, sizeof h) < 0)
+        if (read_all(m, h, sizeof h) < 0)
             break;
         uint32_t command = get32(h), seqnum = get32(h + 4);
         int status = (int32_t)get32(h + 20), actual = (int32_t)get32(h + 24);
@@ -401,11 +418,11 @@ static void *reader(void *arg)
             int length = in && actual > 0 ? actual : 0, stored = 0;
             if (length > 0) {
                 stored = length < MAX_XFER ? length : MAX_XFER;
-                if (read_all(s->data, (size_t)stored) < 0)
+                if (read_all(m, s->data, (size_t)stored) < 0)
                     break;
                 for (int left = length - stored; left > 0;) {
                     int k = left < (int)sizeof spill ? left : (int)sizeof spill;
-                    if (read_all(spill, (size_t)k) < 0)
+                    if (read_all(m, spill, (size_t)k) < 0)
                         goto lost;
                     left -= k;
                 }
@@ -450,7 +467,7 @@ static void *reader(void *arg)
         }
     }
 lost:
-    printf("%.6f the connection to the device ended\n", now_s());
+    printf("%.6f the connection to device %d ended\n", now_s(), m->index);
     pthread_mutex_lock(&table_lock);
     link_lost_locked();
     pthread_mutex_unlock(&table_lock);
@@ -459,50 +476,53 @@ lost:
     return NULL;
 }
 
-/* OP_REQ_IMPORT for bus ID 1-1, the bus ID HIDMaestro gives the device at
-   index 0 (UsbipEmulatedDevice BusIdFor), and its reply: the op header, then
-   usbip_usb_device, whose speed, IDs and codes follow its path and bus ID
-   (UsbipProtocol.WriteUsbipUsbDevice). */
-static void import_device(const char *path)
+/* OP_REQ_IMPORT for BUS, the bus ID HIDMaestro gives the device at its
+   index, 1-1 at index 0 (UsbipEmulatedDevice BusIdFor), and its reply: the
+   op header, then usbip_usb_device, whose speed, IDs and codes follow its
+   path and bus ID (UsbipProtocol.WriteUsbipUsbDevice). */
+static void import_device(struct member *m, const char *path, const char *bus)
 {
     struct sockaddr_un a;
     uint8_t req[8 + 32], rep[8 + DEVICE_BLOCK];
     if (strlen(path) >= sizeof a.sun_path)
         die("socket path too long", path);
-    sock = socket(AF_UNIX, SOCK_STREAM, 0);
-    if (sock < 0)
+    if (strlen(bus) >= 32)
+        die("bus ID too long", bus);
+    pthread_mutex_init(&m->send_lock, NULL);
+    m->sock = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (m->sock < 0)
         die("socket", strerror(errno));
     memset(&a, 0, sizeof a);
     a.sun_family = AF_UNIX;
     strcpy(a.sun_path, path);
-    if (connect(sock, (struct sockaddr *)&a, sizeof a) < 0)
+    if (connect(m->sock, (struct sockaddr *)&a, sizeof a) < 0)
         die("cannot reach the device", strerror(errno));
     memset(req, 0, sizeof req);
     req[0] = USBIP_VERSION >> 8;
     req[1] = USBIP_VERSION & 0xff;
     req[2] = OP_REQ_IMPORT >> 8;
     req[3] = OP_REQ_IMPORT & 0xff;
-    strcpy((char *)req + 8, "1-1");
-    if (send_all(req, sizeof req) < 0)
+    strcpy((char *)req + 8, bus);
+    if (send_all(m, req, sizeof req) < 0)
         die("import request", strerror(errno));
-    if (read_all(rep, 8) < 0)
+    if (read_all(m, rep, 8) < 0)
         die("import reply", "the connection closed");
     if (get16(rep + 2) != OP_REP_IMPORT || get32(rep + 4) != 0) {
         fprintf(stderr, "usbip-gadget: import refused: code %04x, status %u\n", get16(rep + 2), get32(rep + 4));
         exit(1);
     }
-    if (read_all(rep + 8, DEVICE_BLOCK) < 0)
+    if (read_all(m, rep + 8, DEVICE_BLOCK) < 0)
         die("import reply", "the connection closed");
     const uint8_t *d = rep + 8;
-    devid = get32(d + 288) << 16 | (get32(d + 292) & 0xffff);
-    device_speed = (int)get32(d + 296);
+    m->devid = get32(d + 288) << 16 | (get32(d + 292) & 0xffff);
+    m->speed = (int)get32(d + 296);
     printf("%.6f imported %.32s: %04x:%04x, bcdDevice %04x, speed %d, class %02x/%02x/%02x, "
            "configuration %d of %d, %d interfaces\n",
-           now_s(), (const char *)d + 256, get16(d + 300), get16(d + 302), get16(d + 304), device_speed, d[306], d[307],
+           now_s(), (const char *)d + 256, get16(d + 300), get16(d + 302), get16(d + 304), m->speed, d[306], d[307],
            d[308], d[309], d[310], d[311]);
 }
 
-static void reader_start(void)
+static void reader_start(struct member *m)
 {
     pthread_t t;
     sigset_t block, old;
@@ -511,7 +531,7 @@ static void reader_start(void)
     sigaddset(&block, SIGTERM);
     sigaddset(&block, SIGUSR1);
     pthread_sigmask(SIG_BLOCK, &block, &old);
-    if (pthread_create(&t, NULL, reader, NULL) != 0)
+    if (pthread_create(&t, NULL, reader, m) != 0)
         die("reader thread", NULL);
     pthread_detach(t);
     pthread_sigmask(SIG_SETMASK, &old, NULL);
@@ -519,11 +539,11 @@ static void reader_start(void)
 
 /* One control transfer to the device. Returns its status, 0 or a negative
    errno, or NO_ANSWER when none came in time, and the IN data in buf. */
-static int control_xfer(const uint8_t setup[8], const uint8_t *out, int out_len, uint8_t *buf, int cap, int *actual,
-                        int timeout_ms)
+static int control_xfer(struct member *m, const uint8_t setup[8], const uint8_t *out, int out_len, uint8_t *buf,
+                        int cap, int *actual, int timeout_ms)
 {
     int in = (setup[0] & USB_DIR_IN) != 0, length = setup[6] | setup[7] << 8, status = 0, n = 0;
-    struct slot *s = submit(0, in, setup, out, in ? length : out_len, 0);
+    struct slot *s = submit(m, 0, in, setup, out, in ? length : out_len, 0);
     if (!s)
         return NO_ANSWER;
     if (await(s, NULL, timeout_ms, &status, in ? buf : NULL, cap, &n) < 0) {
@@ -550,28 +570,223 @@ static uint8_t device_desc[USB_DT_DEVICE_SIZE];
 static uint8_t config_desc[MAX_XFER];
 static int config_len;
 
-static int get_descriptor(int type, int index, int windex, int recipient, uint8_t *buf, int length)
+static int get_descriptor(struct member *m, int type, int index, int windex, int recipient, uint8_t *buf, int length)
 {
     uint8_t setup[8] = { (uint8_t)(USB_DIR_IN | recipient), USB_REQ_GET_DESCRIPTOR, (uint8_t)index, (uint8_t)type,
                          (uint8_t)windex, (uint8_t)(windex >> 8), (uint8_t)length, (uint8_t)(length >> 8) };
-    int n = 0, status = control_xfer(setup, NULL, 0, buf, length, &n, CONTROL_TIMEOUT_MS);
+    int n = 0, status = control_xfer(m, setup, NULL, 0, buf, length, &n, CONTROL_TIMEOUT_MS);
     return status == 0 ? n : -1;
 }
 
-/* The device and configuration descriptors, read once: the endpoints a
-   configuration enables come from this copy. */
-static void read_descriptors(void)
+/* A member's device and configuration descriptors, read once. */
+static void read_descriptors(struct member *m)
 {
-    if (get_descriptor(USB_DT_DEVICE, 0, 0, USB_RECIP_DEVICE, device_desc, sizeof device_desc) != USB_DT_DEVICE_SIZE)
+    if (get_descriptor(m, USB_DT_DEVICE, 0, 0, USB_RECIP_DEVICE, m->device_desc, sizeof m->device_desc)
+        != USB_DT_DEVICE_SIZE)
         die("the device gave no device descriptor", NULL);
-    if (get_descriptor(USB_DT_CONFIG, 0, 0, USB_RECIP_DEVICE, config_desc, USB_DT_CONFIG_SIZE) != USB_DT_CONFIG_SIZE)
+    if (get_descriptor(m, USB_DT_CONFIG, 0, 0, USB_RECIP_DEVICE, m->config_desc, USB_DT_CONFIG_SIZE)
+        != USB_DT_CONFIG_SIZE)
         die("the device gave no configuration descriptor", NULL);
-    int total = config_desc[2] | config_desc[3] << 8;
+    int total = m->config_desc[2] | m->config_desc[3] << 8;
     if (total < USB_DT_CONFIG_SIZE || total > MAX_XFER)
         die("the configuration descriptor's total length is out of range", NULL);
-    config_len = get_descriptor(USB_DT_CONFIG, 0, 0, USB_RECIP_DEVICE, config_desc, total);
-    if (config_len != total)
+    m->config_len = get_descriptor(m, USB_DT_CONFIG, 0, 0, USB_RECIP_DEVICE, m->config_desc, total);
+    if (m->config_len != total)
         die("the device gave a short configuration descriptor", NULL);
+}
+
+/* Which member owns each interface and endpoint the host sees, and that
+   interface's or endpoint's own number there. */
+static struct {
+    struct member *m;
+    int number;
+} iface_map[256], ep_map[2][16]; /* ep_map[1] is IN */
+
+/* The descriptors the host gets when there is one member: its own, every
+   interface and endpoint under its own number. The endpoints a
+   configuration enables come from this copy. */
+static void present_member(struct member *m)
+{
+    memcpy(device_desc, m->device_desc, sizeof device_desc);
+    memcpy(config_desc, m->config_desc, (size_t)m->config_len);
+    config_len = m->config_len;
+    device_speed = m->speed;
+    for (int i = config_desc[0]; i + 2 < config_len && config_desc[i] >= 2; i += config_desc[i]) {
+        const uint8_t *d = config_desc + i;
+        if (d[1] == USB_DT_INTERFACE) {
+            iface_map[d[2]].m = m;
+            iface_map[d[2]].number = d[2];
+        } else if (d[1] == USB_DT_ENDPOINT) {
+            ep_map[(d[2] & USB_DIR_IN) != 0][d[2] & 0x0f].m = m;
+            ep_map[(d[2] & USB_DIR_IN) != 0][d[2] & 0x0f].number = d[2];
+        }
+    }
+}
+
+/* ---- several devices as one ---- */
+
+/* The composite the host gets when the command line names several devices
+   at once: a device of class 00 with
+   member 0's IDs, strings and USB version, and one configuration that holds
+   every member's interfaces one after another under new numbers, with their
+   endpoints under new numbers, IN and OUT counted apart. Windows takes a
+   class 00 device with more than one interface and one configuration as
+   composite and gives each interface a child of its own,
+   and Linux binds a
+   driver to each interface. A string index s of member k above 0 is served
+   as 0x40 + 16 * (k - 1) + s. Every member is a HID device of one speed for
+   now, the members BoxGadget puts on one port together: a HID interface's
+   class descriptor names no other interface or endpoint, so the members'
+   descriptors need no other rewriting. */
+#define MAX_PORT_EPS 7 /* dwc2's IN and OUT endpoints beside endpoint 0 on a Pi (usb-endpoint-budgets.md) */
+#define STRING_BASE 0x40
+#define STRING_SPAN 16
+
+/* Why the members cannot make one composite, or NULL. */
+static const char *composite_refusal(void)
+{
+    int ins = 0, outs = 0;
+    for (int k = 0; k < nmembers; k++) {
+        struct member *m = &members[k];
+        if (m->speed != members[0].speed)
+            return "the devices differ in speed";
+        int seen[2][16] = { { 0 } };
+        for (int i = m->config_desc[0]; i + 2 <= m->config_len && m->config_desc[i] >= 2; i += m->config_desc[i]) {
+            const uint8_t *d = m->config_desc + i;
+            if (d[1] == USB_DT_INTERFACE && d[0] >= USB_DT_INTERFACE_SIZE && d[5] != USB_CLASS_HID)
+                return "a device has an interface that is not HID";
+            if (d[1] != USB_DT_INTERFACE && d[1] != USB_DT_ENDPOINT && d[1] != 0x21)
+                return "a device carries a descriptor a composite does not rewrite";
+            if (d[1] == USB_DT_ENDPOINT && d[0] >= USB_DT_ENDPOINT_SIZE && !seen[(d[2] & USB_DIR_IN) != 0][d[2] & 0x0f]++) {
+                if (d[2] & USB_DIR_IN)
+                    ins++;
+                else
+                    outs++;
+            }
+        }
+    }
+    if (ins > MAX_PORT_EPS || outs > MAX_PORT_EPS)
+        return "the devices need more endpoints than the port has";
+    return NULL;
+}
+
+/* Builds the composite's descriptors and maps from the members. */
+static void present_composite(void)
+{
+    uint8_t *c = config_desc;
+    int n = USB_DT_CONFIG_SIZE, ifaces = 0, next[2] = { 1, 1 }, power = 0, attributes = 0x80;
+    memset(iface_map, 0, sizeof iface_map);
+    memset(ep_map, 0, sizeof ep_map);
+    for (int k = 0; k < nmembers; k++) {
+        struct member *m = &members[k];
+        int base = ifaces, count = 0, numbered[2][16] = { { 0 } };
+        attributes |= m->config_desc[7] & 0x60;
+        power += m->config_desc[8];
+        for (int i = m->config_desc[0]; i + 2 <= m->config_len && m->config_desc[i] >= 2; i += m->config_desc[i]) {
+            const uint8_t *d = m->config_desc + i;
+            if (i + d[0] > m->config_len || n + d[0] > MAX_XFER)
+                die("the composite's configuration descriptor is too long", NULL);
+            uint8_t *o = c + n;
+            memcpy(o, d, d[0]);
+            if (d[1] == USB_DT_INTERFACE && d[0] >= USB_DT_INTERFACE_SIZE) {
+                o[2] = (uint8_t)(base + d[2]);
+                if (d[2] + 1 > count)
+                    count = d[2] + 1;
+                iface_map[o[2]].m = m;
+                iface_map[o[2]].number = d[2];
+                if (k > 0)
+                    o[8] = d[8] && d[8] < STRING_SPAN ? (uint8_t)(STRING_BASE + STRING_SPAN * (k - 1) + d[8]) : 0;
+            } else if (d[1] == USB_DT_ENDPOINT && d[0] >= USB_DT_ENDPOINT_SIZE) {
+                int in = (d[2] & USB_DIR_IN) != 0, number = numbered[in][d[2] & 0x0f];
+                if (!number) {
+                    number = numbered[in][d[2] & 0x0f] = next[in]++;
+                    ep_map[in][number].m = m;
+                    ep_map[in][number].number = d[2];
+                }
+                o[2] = (uint8_t)((d[2] & USB_DIR_IN) | number);
+            }
+            n += d[0];
+        }
+        ifaces += count;
+        printf("%.6f composite: device %d is interfaces %d to %d\n", now_s(), k, base, ifaces - 1);
+    }
+    c[0] = USB_DT_CONFIG_SIZE;
+    c[1] = USB_DT_CONFIG;
+    c[2] = (uint8_t)n;
+    c[3] = (uint8_t)(n >> 8);
+    c[4] = (uint8_t)ifaces;
+    c[5] = 1;
+    c[6] = 0;
+    c[7] = (uint8_t)attributes;
+    c[8] = (uint8_t)(power < 250 ? power : 250);
+    config_len = n;
+    memcpy(device_desc, members[0].device_desc, sizeof device_desc);
+    device_desc[4] = device_desc[5] = device_desc[6] = 0;
+    device_desc[7] = 64;
+    device_desc[17] = 1;
+    device_speed = members[0].speed;
+}
+
+/* What composite_route answers itself: the length of the answer it put in
+   DATA, or why the request stalls. */
+static int route_length;
+static const char *route_refusal;
+
+/* The member a request goes to in a composite, with its interface, endpoint
+   or string number put back to the member's own in ROUTED. NULL when the
+   bridge answers the request itself from the composite's descriptors, put in
+   DATA, or when it names nothing the composite has (route_refusal). */
+static struct member *composite_route(const struct usb_ctrlrequest *c, uint8_t routed[8], uint8_t *data)
+{
+    int recipient = c->bRequestType & USB_RECIP_MASK, type = c->bRequestType & USB_TYPE_MASK;
+    int kind = le16toh(c->wValue) >> 8, index = le16toh(c->wValue) & 0xff, w = le16toh(c->wIndex) & 0xff;
+    memcpy(routed, c, 8);
+    route_refusal = NULL;
+    route_length = 0;
+    if (type == USB_TYPE_STANDARD && c->bRequest == USB_REQ_GET_DESCRIPTOR && recipient == USB_RECIP_DEVICE) {
+        if (kind == USB_DT_DEVICE) {
+            memcpy(data, device_desc, sizeof device_desc);
+            route_length = (int)sizeof device_desc;
+            return NULL;
+        }
+        if (kind == USB_DT_CONFIG) {
+            memcpy(data, config_desc, (size_t)config_len);
+            route_length = config_len;
+            return NULL;
+        }
+        if (kind == USB_DT_OTHER_SPEED_CONFIG) {
+            route_refusal = "the composite has no other-speed configuration";
+            return NULL;
+        }
+        if (kind == USB_DT_STRING && index >= STRING_BASE) {
+            int k = 1 + (index - STRING_BASE) / STRING_SPAN, s = (index - STRING_BASE) % STRING_SPAN;
+            if (k >= nmembers || !s) {
+                route_refusal = "no device has that string";
+                return NULL;
+            }
+            routed[2] = (uint8_t)s;
+            return &members[k];
+        }
+        return &members[0];
+    }
+    if (recipient == USB_RECIP_INTERFACE) {
+        if (!iface_map[w].m) {
+            route_refusal = "no device has that interface";
+            return NULL;
+        }
+        routed[4] = (uint8_t)iface_map[w].number;
+        return iface_map[w].m;
+    }
+    if (recipient == USB_RECIP_ENDPOINT && (w & 0x0f)) {
+        int in = (w & USB_DIR_IN) != 0;
+        if (!ep_map[in][w & 0x0f].m) {
+            route_refusal = "no device has that endpoint";
+            return NULL;
+        }
+        routed[4] = (uint8_t)ep_map[in][w & 0x0f].number;
+        return ep_map[in][w & 0x0f].m;
+    }
+    return &members[0];
 }
 
 /* ---- Raw Gadget: the control endpoint ---- */
@@ -676,316 +891,6 @@ static int at_high_speed(void)
     return strncmp(text, "high-speed", 10) == 0;
 }
 
-/* ---- Raw Gadget: the other endpoints ---- */
-
-struct endpoint {
-    int addr, handle, maxp, interval, thread_on;
-    long long period_ns; /* the host's poll period of an interrupt IN endpoint, 0 for others */
-    pthread_t thread;
-    unsigned *gaps, *waits; /* microsecond histograms, HIST_US + 1 bins */
-};
-
-/* How long before the host's next poll an IN endpoint asks the device for
-   its report. The device answers a read at once when it has a report, in
-   about 150 microseconds on a Raspberry Pi, so a millisecond leaves room. */
-#define READ_LEAD_NS 1000000LL
-
-/* The period a host polls an interrupt endpoint at: 2^(bInterval-1)
-   microframes at high speed, and bInterval frames at full speed cut down to
-   a power of two, at most 128, as Linux's xHCI driver schedules it
-   (drivers/usb/host/xhci-mem.c, xhci_parse_frame_interval). */
-static long long poll_period_ns(const uint8_t *d, int high)
-{
-    int interval = d[6];
-    if ((d[3] & USB_ENDPOINT_XFERTYPE_MASK) != USB_ENDPOINT_XFER_INT || interval < 1)
-        return 0;
-    if (high)
-        return 125000LL << ((interval > 16 ? 16 : interval) - 1);
-    int frames = 1;
-    while (frames * 2 <= interval && frames < 128)
-        frames *= 2;
-    return frames * 1000000LL;
-}
-
-static struct endpoint eps[MAX_EPS];
-static int neps;
-static FILE *trace; /* --trace: one line per report the host takes */
-
-static void note(unsigned *hist, long long ns)
-{
-    long long us = ns / 1000;
-    hist[us < 0 ? 0 : us > HIST_US ? HIST_US : us]++;
-}
-
-static int percentile_us(const unsigned *hist, unsigned count, double fraction)
-{
-    unsigned want = (unsigned)(count * fraction), seen = 0;
-    for (int us = 0; us <= HIST_US; us++) {
-        seen += hist[us];
-        if (seen > want)
-            return us;
-    }
-    return HIST_US;
-}
-
-/* One IN endpoint: read the device, write the answer to the host, repeat.
-   On a periodic endpoint the read waits until READ_LEAD_NS before the host's
-   next poll, the write's return being the poll that took the last report, so
-   the host reads the device's newest report, as a real device's firmware
-   loads its newest state for the next poll. A device with nothing new keeps
-   the read until it has, and the poll that follows takes it.
-
-   The period comes from the descriptor. A host that polls faster would lose
-   polls to the wait unseen, so the first second of writes and one second in
-   every 30 run without it, and when reports were ready for back-to-back polls
-   in such a second, the shortest gap between them becomes the period if it
-   is shorter. */
-static void *in_loop(void *arg)
-{
-    struct endpoint *e = arg;
-    struct {
-        struct usb_raw_ep_io io;
-        uint8_t data[MAX_XFER];
-    } w;
-    unsigned written = 0, ngaps = 0, nwaits = 0, errors = 0, windows = 0, ready_gaps = 0;
-    long long window = now_ns(), last = 0, gap_max = 0, ready_min = 0, wait_max = 0;
-    while (atomic_load(&io_on)) {
-        int calibrating = windows % 30 == 0;
-        if (last && e->period_ns > READ_LEAD_NS && !calibrating) {
-            long long due = last + e->period_ns - READ_LEAD_NS;
-            struct timespec until = { (time_t)(due / 1000000000LL), (long)(due % 1000000000LL) };
-            while (clock_nanosleep(CLOCK_BOOTTIME, TIMER_ABSTIME, &until, NULL) == EINTR && atomic_load(&io_on))
-                ;
-            if (!atomic_load(&io_on))
-                break;
-        }
-        long long asked = now_ns();
-        int status = 0, n = 0;
-        struct slot *s = submit(e->addr & 0x0f, 1, NULL, NULL, IN_LENGTH, e->interval);
-        if (!s) {
-            printf("%.6f in 0x%02x: no read could be sent, the endpoint stops\n", now_s(), e->addr);
-            break;
-        }
-        if (await(s, &io_on, 0, &status, w.data, sizeof w.data, &n) < 0)
-            break;
-        long long got = now_ns();
-        if (status != 0) {
-            if (errors++ < 8)
-                printf("%.6f in 0x%02x: the device answered a read with %d\n", now_s(), e->addr, status);
-            usleep(100000);
-            continue;
-        }
-        note(e->waits, got - asked);
-        if (got - asked > wait_max)
-            wait_max = got - asked;
-        nwaits++;
-        w.io.ep = (uint16_t)e->handle;
-        w.io.flags = 0;
-        w.io.length = (uint32_t)n;
-        int r;
-        do
-            r = ioctl(fd, USB_RAW_IOCTL_EP_WRITE, &w);
-        while (r < 0 && errno == EINTR && atomic_load(&io_on));
-        long long t = now_ns();
-        if (r < 0) {
-            if (errno != EINTR)
-                printf("%.6f in 0x%02x: write failed, %s\n", t / 1e9, e->addr, strerror(errno));
-            break;
-        }
-        if (trace) {
-            fprintf(trace, "%lld %02x %d", t, e->addr, n);
-            for (int i = 0; i < n && i < 16; i++)
-                fprintf(trace, " %02x", w.data[i]);
-            fputc('\n', trace);
-        }
-        if (last) {
-            note(e->gaps, t - last);
-            if (t - last > gap_max)
-                gap_max = t - last;
-            /* A report that was ready when the last poll ended: the gap to
-               its own poll is the host's period, or a multiple of it. */
-            if (calibrating && got - asked < 300000) {
-                if (!ready_gaps || t - last < ready_min)
-                    ready_min = t - last;
-                ready_gaps++;
-            }
-            ngaps++;
-        }
-        last = t;
-        written++;
-        if (t - window >= 1000000000LL) {
-            if (calibrating && e->period_ns && ready_gaps >= 8 && ready_min + 100000 < e->period_ns) {
-                printf("%.3f in 0x%02x: the host polls every %.3f ms, not %.3f\n", t / 1e9, e->addr, ready_min / 1e6,
-                       e->period_ns / 1e6);
-                e->period_ns = ready_min;
-            }
-            windows++;
-            ready_gaps = 0;
-            ready_min = 0;
-            printf("%.3f in 0x%02x written=%u", t / 1e9, e->addr, written);
-            if (ngaps)
-                printf(" gap_us p50=%d p99=%d max=%.1f", percentile_us(e->gaps, ngaps, 0.5),
-                       percentile_us(e->gaps, ngaps, 0.99), gap_max / 1e3);
-            if (nwaits)
-                printf(" answer_us p50=%d p99=%d max=%.1f", percentile_us(e->waits, nwaits, 0.5),
-                       percentile_us(e->waits, nwaits, 0.99), wait_max / 1e3);
-            printf("\n");
-            memset(e->gaps, 0, sizeof(unsigned) * (HIST_US + 1));
-            memset(e->waits, 0, sizeof(unsigned) * (HIST_US + 1));
-            written = ngaps = nwaits = 0;
-            gap_max = wait_max = 0;
-            window = t;
-        }
-    }
-    return NULL;
-}
-
-static void *out_loop(void *arg)
-{
-    struct endpoint *e = arg;
-    struct {
-        struct usb_raw_ep_io io;
-        uint8_t data[MAX_XFER];
-    } r;
-    char what[48];
-    snprintf(what, sizeof what, "out 0x%02x", e->addr);
-    while (atomic_load(&io_on)) {
-        r.io.ep = (uint16_t)e->handle;
-        r.io.flags = 0;
-        r.io.length = (uint32_t)e->maxp;
-        int n = ioctl(fd, USB_RAW_IOCTL_EP_READ, &r);
-        if (n < 0) {
-            if (errno == EINTR)
-                continue;
-            printf("%.6f %s: read failed, %s\n", now_s(), what, strerror(errno));
-            break;
-        }
-        hexline(what, r.data, (size_t)n);
-        int status = 0;
-        struct slot *s = submit(e->addr & 0x0f, 0, NULL, r.data, n, e->interval);
-        if (!s) {
-            printf("%.6f %s: the data could not be sent, the endpoint stops\n", now_s(), what);
-            break;
-        }
-        if (await(s, &io_on, 0, &status, NULL, 0, NULL) < 0)
-            break;
-        if (status != 0)
-            printf("%.6f %s: the device answered %d\n", now_s(), what, status);
-    }
-    return NULL;
-}
-
-static void on_signal(int s)
-{
-    if (s != SIGUSR1)
-        stop = 1; /* SIGUSR1 only interrupts a blocked ioctl */
-}
-
-/* Signals the thread until it exits. A signal sent just before the thread
-   blocks would be missed, so it is sent again every 20 ms (persona.c). */
-static void join(pthread_t t)
-{
-    for (;;) {
-        struct timespec until;
-        pthread_kill(t, SIGUSR1);
-        clock_gettime(CLOCK_REALTIME, &until);
-        until.tv_nsec += 20000000;
-        if (until.tv_nsec >= 1000000000) {
-            until.tv_sec++;
-            until.tv_nsec -= 1000000000;
-        }
-        if (pthread_timedjoin_np(t, NULL, &until) == 0)
-            return;
-    }
-}
-
-/* Stops the threads, cancels the transfers they left waiting at the device,
-   and disables the endpoints. */
-static void endpoints_stop(void)
-{
-    if (!neps)
-        return;
-    atomic_store(&io_on, 0);
-    pthread_mutex_lock(&table_lock);
-    for (int i = 0; i < MAX_SLOTS; i++)
-        pthread_cond_broadcast(&slots[i].cond);
-    pthread_mutex_unlock(&table_lock);
-    for (int i = 0; i < neps; i++)
-        if (eps[i].thread_on)
-            join(eps[i].thread);
-    for (int i = 0; i < MAX_SLOTS; i++)
-        cancel(&slots[i]);
-    for (int i = 0; i < neps; i++) {
-        if (ioctl(fd, USB_RAW_IOCTL_EP_DISABLE, eps[i].handle) < 0)
-            printf("%.6f disabling 0x%02x failed: %s\n", now_s(), eps[i].addr, strerror(errno));
-        free(eps[i].gaps);
-        free(eps[i].waits);
-    }
-    neps = 0;
-    printf("%.6f endpoints off\n", now_s());
-}
-
-/* Enables the endpoints of every interface's first alternate setting, then
-   starts the threads (persona.c endpoints_start). Raw Gadget picks the
-   controller endpoint whose number the descriptor names (raw_ioctl_ep_enable),
-   so the host sees the device's own addresses. */
-static void endpoints_start(void)
-{
-    char text[512] = "";
-    size_t k = 0;
-    int alt = 0, high = at_high_speed();
-    sigset_t block, old;
-    for (int i = config_desc[0]; i + 1 < config_len && config_desc[i] >= 2 && i + config_desc[i] <= config_len;
-         i += config_desc[i]) {
-        const uint8_t *d = config_desc + i;
-        if (d[1] == USB_DT_INTERFACE && d[0] >= USB_DT_INTERFACE_SIZE)
-            alt = d[3];
-        if (d[1] != USB_DT_ENDPOINT || d[0] < USB_DT_ENDPOINT_SIZE || alt != 0 || neps == MAX_EPS)
-            continue;
-        if ((d[3] & USB_ENDPOINT_XFERTYPE_MASK) == USB_ENDPOINT_XFER_ISOC) {
-            if (k + 40 < sizeof text)
-                k += (size_t)snprintf(text + k, sizeof text - k, " 0x%02x(isochronous, not served)", d[2]);
-            continue;
-        }
-        struct usb_endpoint_descriptor ed;
-        memset(&ed, 0, sizeof ed);
-        memcpy(&ed, d, USB_DT_ENDPOINT_SIZE);
-        int h = ioctl(fd, USB_RAW_IOCTL_EP_ENABLE, &ed);
-        if (h < 0) {
-            printf("%.6f enabling 0x%02x failed: %s\n", now_s(), d[2], strerror(errno));
-            continue;
-        }
-        struct endpoint *e = &eps[neps++];
-        e->addr = d[2];
-        e->handle = h;
-        e->maxp = (d[4] | d[5] << 8) & 0x7ff;
-        e->interval = d[6];
-        e->period_ns = (d[2] & USB_DIR_IN) ? poll_period_ns(d, high) : 0;
-        e->thread_on = 0;
-        e->gaps = calloc(HIST_US + 1, sizeof(unsigned));
-        e->waits = calloc(HIST_US + 1, sizeof(unsigned));
-        if (!e->gaps || !e->waits)
-            die("out of memory", NULL);
-        if (k + 40 < sizeof text)
-            k += (size_t)snprintf(text + k, sizeof text - k, " 0x%02x/%d", d[2], d[6]);
-    }
-    printf("%.6f endpoints on at %s speed, address/bInterval:%s\n", now_s(), high ? "high" : "full", text);
-    /* The threads start with SIGINT and SIGTERM blocked, so those reach the
-       main thread and interrupt its wait for events. */
-    sigemptyset(&block);
-    sigaddset(&block, SIGINT);
-    sigaddset(&block, SIGTERM);
-    pthread_sigmask(SIG_BLOCK, &block, &old);
-    atomic_store(&io_on, 1);
-    for (int i = 0; i < neps; i++) {
-        void *(*loop)(void *) = (eps[i].addr & USB_DIR_IN) ? in_loop : out_loop;
-        if (pthread_create(&eps[i].thread, NULL, loop, &eps[i]) == 0)
-            eps[i].thread_on = 1;
-    }
-    pthread_sigmask(SIG_SETMASK, &old, NULL);
-}
-
-/* SET_FEATURE(PORT_RESET) to USB_RT_PORT for port 1. */
 /* ---- the PID reports Linux's driver needs ---- */
 
 /* HIDMaestro's PID block declares Create New Effect as its one feature
@@ -1077,13 +982,17 @@ static const uint8_t pid_reports[] = {
 };
 
 static struct {
+    struct member *m;       /* the member it belongs to */
     int iface;              /* the HID interface patched, or -1 */
+    int ids;                /* its descriptor numbers its reports */
     int length;             /* the patched report descriptor's length */
     uint8_t desc[MAX_XFER]; /* the patched report descriptor */
 } pid = { .iface = -1 };
 
-/* Why pid_patch_at found no place for the reports. */
+/* Why pid_patch_at found no place for the reports, and whether the
+   descriptor it walked has a Report ID item. */
 static const char *pid_why;
+static int pid_ids;
 
 /* Where the two reports go in report descriptor D of N bytes: just past the
    End Collection that closes the Create New Effect collection (usage 0xAB on
@@ -1120,6 +1029,7 @@ static int pid_patch_at(const uint8_t *d, int n)
             break;
         case 0x84: /* Report ID */
             id = (uint8_t)v;
+            pid_ids = 1;
             break;
         case 0xA4: /* Push */
             if (pushed == 8) {
@@ -1181,25 +1091,26 @@ static int pid_patch_at(const uint8_t *d, int n)
 /* With PADFORGE_PID_REPORTS=1, reads each HID interface's report descriptor
    once, as the probe does, and keeps the patched copy of the first one that
    takes the patch. */
-static void pid_patch_prepare(void)
+static void pid_patch_prepare(struct member *m)
 {
     const char *flag = getenv("PADFORGE_PID_REPORTS");
     int iface = -1, iface_class = -1;
     if (!flag || strcmp(flag, "1"))
         return;
-    for (int i = config_desc[0]; i + 1 < config_len && config_desc[i] >= 2; i += config_desc[i]) {
-        const uint8_t *d = config_desc + i;
-        if (d[1] == USB_DT_INTERFACE && i + 5 < config_len) {
+    for (int i = m->config_desc[0]; i + 1 < m->config_len && m->config_desc[i] >= 2; i += m->config_desc[i]) {
+        const uint8_t *d = m->config_desc + i;
+        if (d[1] == USB_DT_INTERFACE && i + 5 < m->config_len) {
             iface = d[3] == 0 ? d[2] : -1;
             iface_class = d[5];
         }
-        if (!(d[1] == 0x21 && iface >= 0 && iface_class == 3 && d[0] >= 9 && i + 9 <= config_len && d[6] == 0x22))
+        if (!(d[1] == 0x21 && iface >= 0 && iface_class == 3 && d[0] >= 9 && i + 9 <= m->config_len && d[6] == 0x22))
             continue;
         static uint8_t b[MAX_XFER];
         int length = d[7] | d[8] << 8, at = -1;
         pid_why = "the device gave no whole report descriptor";
+        pid_ids = 0;
         if (length > 0 && length + (int)sizeof pid_reports <= MAX_XFER
-            && get_descriptor(0x22, 0, iface, USB_RECIP_INTERFACE, b, length) == length)
+            && get_descriptor(m, 0x22, 0, iface, USB_RECIP_INTERFACE, b, length) == length)
             at = pid_patch_at(b, length);
         if (at < 0) {
             printf("%.6f PID reports: interface %d is served as the device gives it: %s\n", now_s(), iface, pid_why);
@@ -1210,6 +1121,8 @@ static void pid_patch_prepare(void)
         memcpy(pid.desc + at + sizeof pid_reports, b + at, (size_t)(length - at));
         pid.length = length + (int)sizeof pid_reports;
         pid.iface = iface;
+        pid.m = m;
+        pid.ids = pid_ids;
         printf("%.6f PID reports: Block Load and Pool declared in interface %d's report descriptor at byte %d, "
                "%d bytes to %d\n", now_s(), iface, at, length, pid.length);
         return;
@@ -1250,12 +1163,399 @@ static int pid_patch_answer(const struct usb_ctrlrequest *c, int n)
     return n;
 }
 
+/* ---- Raw Gadget: the other endpoints ---- */
+
+struct endpoint {
+    int addr, handle, maxp, interval, thread_on, iface;
+    struct member *m; /* the member it belongs to */
+    int maddr, miface; /* its address and its interface's number there */
+    long long period_ns; /* the host's poll period of an interrupt IN endpoint, 0 for others */
+    pthread_t thread;
+    unsigned *gaps, *waits; /* microsecond histograms, HIST_US + 1 bins */
+};
+
+/* How long before the host's next poll an IN endpoint asks the device for
+   its report. The device answers a read at once when it has a report, in
+   about 150 microseconds on a Raspberry Pi, so a millisecond leaves room. */
+#define READ_LEAD_NS 1000000LL
+
+/* The period a host polls an interrupt endpoint at: 2^(bInterval-1)
+   microframes at high speed, and bInterval frames at full speed cut down to
+   a power of two, at most 128, as Linux's xHCI driver schedules it
+   (drivers/usb/host/xhci-mem.c, xhci_parse_frame_interval). */
+static long long poll_period_ns(const uint8_t *d, int high)
+{
+    int interval = d[6];
+    if ((d[3] & USB_ENDPOINT_XFERTYPE_MASK) != USB_ENDPOINT_XFER_INT || interval < 1)
+        return 0;
+    if (high)
+        return 125000LL << ((interval > 16 ? 16 : interval) - 1);
+    int frames = 1;
+    while (frames * 2 <= interval && frames < 128)
+        frames *= 2;
+    return frames * 1000000LL;
+}
+
+static struct endpoint eps[MAX_EPS];
+static int neps;
+static FILE *trace; /* --trace: one line per report the host takes */
+
+static void note(unsigned *hist, long long ns)
+{
+    long long us = ns / 1000;
+    hist[us < 0 ? 0 : us > HIST_US ? HIST_US : us]++;
+}
+
+static int percentile_us(const unsigned *hist, unsigned count, double fraction)
+{
+    unsigned want = (unsigned)(count * fraction), seen = 0;
+    for (int us = 0; us <= HIST_US; us++) {
+        seen += hist[us];
+        if (seen > want)
+            return us;
+    }
+    return HIST_US;
+}
+
+/* One IN endpoint: read the device, write the answer to the host, repeat.
+   On a periodic endpoint the read waits until READ_LEAD_NS before the host's
+   next poll, the write's return being the poll that took the last report, so
+   the host reads the device's newest report, as a real device's firmware
+   loads its newest state for the next poll. A device with nothing new keeps
+   the read until it has, and the poll that follows takes it.
+
+   The period comes from the descriptor. A host that polls faster would lose
+   polls to the wait unseen, so the first second of writes and one second in
+   every 30 run without it, and when reports were ready for back-to-back polls
+   in such a second, the shortest gap between them becomes the period if it
+   is shorter. */
+static void *in_loop(void *arg)
+{
+    struct endpoint *e = arg;
+    struct {
+        struct usb_raw_ep_io io;
+        uint8_t data[MAX_XFER];
+    } w;
+    unsigned written = 0, ngaps = 0, nwaits = 0, errors = 0, windows = 0, ready_gaps = 0;
+    long long window = now_ns(), last = 0, gap_max = 0, ready_min = 0, wait_max = 0;
+    while (atomic_load(&io_on)) {
+        int calibrating = windows % 30 == 0;
+        if (last && e->period_ns > READ_LEAD_NS && !calibrating) {
+            long long due = last + e->period_ns - READ_LEAD_NS;
+            struct timespec until = { (time_t)(due / 1000000000LL), (long)(due % 1000000000LL) };
+            while (clock_nanosleep(CLOCK_BOOTTIME, TIMER_ABSTIME, &until, NULL) == EINTR && atomic_load(&io_on))
+                ;
+            if (!atomic_load(&io_on))
+                break;
+        }
+        long long asked = now_ns();
+        int status = 0, n = 0;
+        struct slot *s = submit(e->m, e->maddr & 0x0f, 1, NULL, NULL, IN_LENGTH, e->interval);
+        if (!s) {
+            printf("%.6f in 0x%02x: no read could be sent, the endpoint stops\n", now_s(), e->addr);
+            break;
+        }
+        if (await(s, &io_on, 0, &status, w.data, sizeof w.data, &n) < 0)
+            break;
+        long long got = now_ns();
+        if (status != 0) {
+            if (errors++ < 8)
+                printf("%.6f in 0x%02x: the device answered a read with %d\n", now_s(), e->addr, status);
+            usleep(100000);
+            continue;
+        }
+        note(e->waits, got - asked);
+        if (got - asked > wait_max)
+            wait_max = got - asked;
+        nwaits++;
+        w.io.ep = (uint16_t)e->handle;
+        w.io.flags = 0;
+        w.io.length = (uint32_t)n;
+        int r;
+        do
+            r = ioctl(fd, USB_RAW_IOCTL_EP_WRITE, &w);
+        while (r < 0 && errno == EINTR && atomic_load(&io_on));
+        long long t = now_ns();
+        if (r < 0) {
+            if (errno != EINTR)
+                printf("%.6f in 0x%02x: write failed, %s\n", t / 1e9, e->addr, strerror(errno));
+            break;
+        }
+        if (trace) {
+            fprintf(trace, "%lld %02x %d", t, e->addr, n);
+            for (int i = 0; i < n && i < 16; i++)
+                fprintf(trace, " %02x", w.data[i]);
+            fputc('\n', trace);
+        }
+        if (last) {
+            note(e->gaps, t - last);
+            if (t - last > gap_max)
+                gap_max = t - last;
+            /* A report that was ready when the last poll ended: the gap to
+               its own poll is the host's period, or a multiple of it. */
+            if (calibrating && got - asked < 300000) {
+                if (!ready_gaps || t - last < ready_min)
+                    ready_min = t - last;
+                ready_gaps++;
+            }
+            ngaps++;
+        }
+        last = t;
+        written++;
+        if (t - window >= 1000000000LL) {
+            if (calibrating && e->period_ns && ready_gaps >= 8 && ready_min + 100000 < e->period_ns) {
+                printf("%.3f in 0x%02x: the host polls every %.3f ms, not %.3f\n", t / 1e9, e->addr, ready_min / 1e6,
+                       e->period_ns / 1e6);
+                e->period_ns = ready_min;
+            }
+            windows++;
+            ready_gaps = 0;
+            ready_min = 0;
+            printf("%.3f in 0x%02x written=%u", t / 1e9, e->addr, written);
+            if (ngaps)
+                printf(" gap_us p50=%d p99=%d max=%.1f", percentile_us(e->gaps, ngaps, 0.5),
+                       percentile_us(e->gaps, ngaps, 0.99), gap_max / 1e3);
+            if (nwaits)
+                printf(" answer_us p50=%d p99=%d max=%.1f", percentile_us(e->waits, nwaits, 0.5),
+                       percentile_us(e->waits, nwaits, 0.99), wait_max / 1e3);
+            printf("\n");
+            memset(e->gaps, 0, sizeof(unsigned) * (HIST_US + 1));
+            memset(e->waits, 0, sizeof(unsigned) * (HIST_US + 1));
+            written = ngaps = nwaits = 0;
+            gap_max = wait_max = 0;
+            window = t;
+        }
+    }
+    return NULL;
+}
+
+/* Reports out_loop has handed to the device as SET_REPORT that the device
+   has not answered yet. control() waits for them before it hands on the
+   host's next request, so the device takes the host's requests in the order
+   the host made them, as on the one control pipe HidD_SetOutputReport uses.
+   The host's OUT transfer ends when out_loop reads it, so without the wait
+   a Create New Effect that followed a Block Free could reach the device
+   first. */
+static pthread_mutex_t reroute_lock = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t reroute_cond = PTHREAD_COND_INITIALIZER;
+static int reroutes;
+
+static void reroute_add(int k)
+{
+    pthread_mutex_lock(&reroute_lock);
+    reroutes += k;
+    if (!reroutes)
+        pthread_cond_broadcast(&reroute_cond);
+    pthread_mutex_unlock(&reroute_lock);
+}
+
+/* Waits for the rerouted reports, at most a control transfer's timeout and a
+   second. The condition variable keeps its default clock, CLOCK_REALTIME. */
+static void reroute_wait(void)
+{
+    struct timespec until;
+    clock_gettime(CLOCK_REALTIME, &until);
+    until.tv_sec += CONTROL_TIMEOUT_MS / 1000 + 1;
+    pthread_mutex_lock(&reroute_lock);
+    while (reroutes > 0)
+        if (pthread_cond_timedwait(&reroute_cond, &reroute_lock, &until) == ETIMEDOUT)
+            break;
+    pthread_mutex_unlock(&reroute_lock);
+}
+
+static void *out_loop(void *arg)
+{
+    struct endpoint *e = arg;
+    struct {
+        struct usb_raw_ep_io io;
+        uint8_t data[MAX_XFER];
+    } r;
+    char what[48];
+    /* The PID interface's reports go to the device as SET_REPORT(Output)
+       on the control pipe, the request DirectInput's HidD_SetOutputReport
+       makes (UsbipEmulatedDevice.Pid.cs 6-10). The device's PID block acts
+       on that request and hands the report to the program, and hands an
+       interrupt OUT report to the program alone (UsbipEmulatedDevice.Pid.cs
+       30-32). Linux's PID driver sends its output reports on the interrupt
+       OUT pipe when the device has one (usbhid/hid-core.c 534), so without
+       this the device never saw its Block Free or Device Control, and every
+       effect a Linux host made took a block that was never freed. A
+       numbered report's first byte is its ID (hid-core.c 1891-1892, which
+       usbhid's OUT queue fills at usbhid/hid-core.c 545). */
+    int as_set_report = pid.iface >= 0 && e->m == pid.m && e->miface == pid.iface && pid.ids;
+    snprintf(what, sizeof what, "out 0x%02x", e->addr);
+    if (as_set_report)
+        printf("%.6f %s: interface %d's reports go to the device as SET_REPORT(Output)\n", now_s(), what, e->iface);
+    while (atomic_load(&io_on)) {
+        r.io.ep = (uint16_t)e->handle;
+        r.io.flags = 0;
+        r.io.length = (uint32_t)e->maxp;
+        int n = ioctl(fd, USB_RAW_IOCTL_EP_READ, &r);
+        if (n < 0) {
+            if (errno == EINTR)
+                continue;
+            printf("%.6f %s: read failed, %s\n", now_s(), what, strerror(errno));
+            break;
+        }
+        /* Counted before anything else, so control() cannot pass its wait
+           between the read and the submit. */
+        int status = 0, rerouted = as_set_report && n > 0;
+        if (rerouted)
+            reroute_add(1);
+        hexline(what, r.data, (size_t)n);
+        struct slot *s;
+        if (rerouted) {
+            const uint8_t setup[8] = { USB_DIR_OUT | USB_TYPE_CLASS | USB_RECIP_INTERFACE, 0x09 /* SET_REPORT */,
+                                       r.data[0], 2 /* Output */, (uint8_t)e->miface, 0, (uint8_t)n, (uint8_t)(n >> 8) };
+            s = submit(e->m, 0, 0, setup, r.data, n, 0);
+        } else
+            s = submit(e->m, e->maddr & 0x0f, 0, NULL, r.data, n, e->interval);
+        if (!s) {
+            if (rerouted)
+                reroute_add(-1);
+            printf("%.6f %s: the data could not be sent, the endpoint stops\n", now_s(), what);
+            break;
+        }
+        int waited = await(s, &io_on, 0, &status, NULL, 0, NULL);
+        if (rerouted)
+            reroute_add(-1);
+        if (waited < 0)
+            break;
+        if (status != 0)
+            printf("%.6f %s: the device answered %d\n", now_s(), what, status);
+    }
+    return NULL;
+}
+
+static void on_signal(int s)
+{
+    if (s != SIGUSR1)
+        stop = 1; /* SIGUSR1 only interrupts a blocked ioctl */
+}
+
+/* Signals the thread until it exits. A signal sent just before the thread
+   blocks would be missed, so it is sent again every 20 ms (persona.c). */
+static void join(pthread_t t)
+{
+    for (;;) {
+        struct timespec until;
+        pthread_kill(t, SIGUSR1);
+        clock_gettime(CLOCK_REALTIME, &until);
+        until.tv_nsec += 20000000;
+        if (until.tv_nsec >= 1000000000) {
+            until.tv_sec++;
+            until.tv_nsec -= 1000000000;
+        }
+        if (pthread_timedjoin_np(t, NULL, &until) == 0)
+            return;
+    }
+}
+
+/* Stops the threads, cancels the transfers they left waiting at the device,
+   and disables the endpoints. */
+static void endpoints_stop(void)
+{
+    if (!neps)
+        return;
+    atomic_store(&io_on, 0);
+    pthread_mutex_lock(&table_lock);
+    for (int i = 0; i < MAX_SLOTS; i++)
+        pthread_cond_broadcast(&slots[i].cond);
+    pthread_mutex_unlock(&table_lock);
+    for (int i = 0; i < neps; i++)
+        if (eps[i].thread_on)
+            join(eps[i].thread);
+    for (int i = 0; i < MAX_SLOTS; i++)
+        cancel(&slots[i]);
+    for (int i = 0; i < neps; i++) {
+        if (ioctl(fd, USB_RAW_IOCTL_EP_DISABLE, eps[i].handle) < 0)
+            printf("%.6f disabling 0x%02x failed: %s\n", now_s(), eps[i].addr, strerror(errno));
+        free(eps[i].gaps);
+        free(eps[i].waits);
+    }
+    neps = 0;
+    printf("%.6f endpoints off\n", now_s());
+}
+
+/* Enables the endpoints of every interface's first alternate setting, then
+   starts the threads (persona.c endpoints_start). Raw Gadget picks the
+   controller endpoint whose number the descriptor names (raw_ioctl_ep_enable),
+   so the host sees the device's own addresses. */
+static void endpoints_start(void)
+{
+    char text[512] = "";
+    size_t k = 0;
+    int alt = 0, iface = -1, high = at_high_speed();
+    sigset_t block, old;
+    for (int i = config_desc[0]; i + 1 < config_len && config_desc[i] >= 2 && i + config_desc[i] <= config_len;
+         i += config_desc[i]) {
+        const uint8_t *d = config_desc + i;
+        if (d[1] == USB_DT_INTERFACE && d[0] >= USB_DT_INTERFACE_SIZE) {
+            alt = d[3];
+            iface = d[2];
+        }
+        if (d[1] != USB_DT_ENDPOINT || d[0] < USB_DT_ENDPOINT_SIZE || alt != 0 || neps == MAX_EPS)
+            continue;
+        if ((d[3] & USB_ENDPOINT_XFERTYPE_MASK) == USB_ENDPOINT_XFER_ISOC) {
+            if (k + 40 < sizeof text)
+                k += (size_t)snprintf(text + k, sizeof text - k, " 0x%02x(isochronous, not served)", d[2]);
+            continue;
+        }
+        struct usb_endpoint_descriptor ed;
+        memset(&ed, 0, sizeof ed);
+        memcpy(&ed, d, USB_DT_ENDPOINT_SIZE);
+        int h = ioctl(fd, USB_RAW_IOCTL_EP_ENABLE, &ed);
+        if (h < 0) {
+            printf("%.6f enabling 0x%02x failed: %s\n", now_s(), d[2], strerror(errno));
+            continue;
+        }
+        struct endpoint *e = &eps[neps++];
+        e->addr = d[2];
+        e->handle = h;
+        e->maxp = (d[4] | d[5] << 8) & 0x7ff;
+        e->interval = d[6];
+        e->iface = iface;
+        e->m = ep_map[(d[2] & USB_DIR_IN) != 0][d[2] & 0x0f].m;
+        e->maddr = ep_map[(d[2] & USB_DIR_IN) != 0][d[2] & 0x0f].number;
+        e->miface = iface >= 0 ? iface_map[iface].number : -1;
+        e->period_ns = (d[2] & USB_DIR_IN) ? poll_period_ns(d, high) : 0;
+        e->thread_on = 0;
+        e->gaps = calloc(HIST_US + 1, sizeof(unsigned));
+        e->waits = calloc(HIST_US + 1, sizeof(unsigned));
+        if (!e->gaps || !e->waits)
+            die("out of memory", NULL);
+        if (k + 40 < sizeof text)
+            k += (size_t)snprintf(text + k, sizeof text - k, " 0x%02x/%d", d[2], d[6]);
+    }
+    printf("%.6f endpoints on at %s speed, address/bInterval:%s\n", now_s(), high ? "high" : "full", text);
+    /* The threads start with SIGINT and SIGTERM blocked, so those reach the
+       main thread and interrupt its wait for events. */
+    sigemptyset(&block);
+    sigaddset(&block, SIGINT);
+    sigaddset(&block, SIGTERM);
+    pthread_sigmask(SIG_BLOCK, &block, &old);
+    atomic_store(&io_on, 1);
+    for (int i = 0; i < neps; i++) {
+        void *(*loop)(void *) = (eps[i].addr & USB_DIR_IN) ? in_loop : out_loop;
+        if (pthread_create(&eps[i].thread, NULL, loop, &eps[i]) == 0)
+            eps[i].thread_on = 1;
+    }
+    pthread_sigmask(SIG_SETMASK, &old, NULL);
+}
+
+/* SET_FEATURE(PORT_RESET) to USB_RT_PORT for port 1. */
 static void device_reset(void)
 {
     static const uint8_t port_reset[8] = { 0x23, USB_REQ_SET_FEATURE, 4, 0, 1, 0, 0, 0 };
     char text[96];
-    int status = control_xfer(port_reset, NULL, 0, NULL, 0, NULL, CONTROL_TIMEOUT_MS);
-    printf("%.6f device reset: %s\n", now_s(), status == 0 ? "done" : status_text(status, text, sizeof text));
+    for (int k = 0; k < nmembers; k++) {
+        int status = control_xfer(&members[k], port_reset, NULL, 0, NULL, 0, NULL, CONTROL_TIMEOUT_MS);
+        if (nmembers == 1)
+            printf("%.6f device reset: %s\n", now_s(), status == 0 ? "done" : status_text(status, text, sizeof text));
+        else
+            printf("%.6f device %d reset: %s\n", now_s(), k,
+                   status == 0 ? "done" : status_text(status, text, sizeof text));
+    }
 }
 
 static void control(const struct usb_ctrlrequest *c)
@@ -1266,8 +1566,22 @@ static void control(const struct usb_ctrlrequest *c)
     int status, n = 0;
     char text[160];
 
+    struct member *cm = &members[0]; /* the member the request goes to */
+    uint8_t routed[8];
+    reroute_wait();
+    if (nmembers > 1) {
+        cm = composite_route(c, routed, ep0.data);
+        if (!cm) {
+            if (route_refusal)
+                stall(c, route_refusal);
+            else
+                answer(c, (size_t)route_length);
+            return;
+        }
+        setup = routed;
+    }
     if (in && length) {
-        status = control_xfer(setup, NULL, 0, ep0.data, sizeof ep0.data, &n, CONTROL_TIMEOUT_MS);
+        status = control_xfer(cm, setup, NULL, 0, ep0.data, sizeof ep0.data, &n, CONTROL_TIMEOUT_MS);
         if (status != 0) {
             stall(c, status_text(status, text, sizeof text));
             return;
@@ -1282,7 +1596,17 @@ static void control(const struct usb_ctrlrequest *c)
     }
 
     if (type == USB_TYPE_STANDARD && c->bRequest == USB_REQ_SET_CONFIGURATION && !in) {
-        status = control_xfer(setup, NULL, 0, NULL, 0, NULL, CONTROL_TIMEOUT_MS);
+        if (nmembers > 1) {
+            /* Each member takes its own configuration, or none. */
+            status = 0;
+            for (int k = 0; k < nmembers && status == 0; k++) {
+                uint8_t each[8] = { 0, USB_REQ_SET_CONFIGURATION, (value & 0xff) ? members[k].config_desc[5] : 0, 0, 0, 0,
+                                    0, 0 };
+                status = control_xfer(&members[k], each, NULL, 0, NULL, 0, NULL, CONTROL_TIMEOUT_MS);
+            }
+        } else {
+            status = control_xfer(cm, setup, NULL, 0, NULL, 0, NULL, CONTROL_TIMEOUT_MS);
+        }
         if (status != 0) {
             stall(c, status_text(status, text, sizeof text));
             return;
@@ -1301,7 +1625,7 @@ static void control(const struct usb_ctrlrequest *c)
     }
 
     if (!length) {
-        status = control_xfer(setup, NULL, 0, NULL, 0, NULL, CONTROL_TIMEOUT_MS);
+        status = control_xfer(cm, setup, NULL, 0, NULL, 0, NULL, CONTROL_TIMEOUT_MS);
         if (status != 0) {
             stall(c, status_text(status, text, sizeof text));
             return;
@@ -1323,7 +1647,7 @@ static void control(const struct usb_ctrlrequest *c)
         outcome(c, text);
         return;
     }
-    status = control_xfer(setup, ep0.data, r, NULL, 0, NULL, CONTROL_TIMEOUT_MS);
+    status = control_xfer(cm, setup, ep0.data, r, NULL, 0, NULL, CONTROL_TIMEOUT_MS);
     size_t k = (size_t)snprintf(text, sizeof text, "data %d%s", r, status == 0 ? ":" : ", refused:");
     for (int i = 0; i < r && k + 4 < sizeof text; i++)
         k += (size_t)snprintf(text + k, sizeof text - k, " %02x", ep0.data[i]);
@@ -1336,7 +1660,7 @@ static void print_string(int index)
 {
     uint8_t b[256];
     char text[128];
-    int n = get_descriptor(USB_DT_STRING, index, 0x0409, USB_RECIP_DEVICE, b, 255);
+    int n = get_descriptor(&members[0], USB_DT_STRING, index, 0x0409, USB_RECIP_DEVICE, b, 255);
     if (n < 2) {
         printf("string %d: none\n", index);
         return;
@@ -1368,12 +1692,15 @@ static int probe(const char *path)
     int in_eps[MAX_EPS], in_intervals[MAX_EPS];
     double report_desc_ms = 0;
     char summary[256];
-    import_device(path);
-    reader_start();
-    read_descriptors();
+    nmembers = 1;
+    members[0].index = 0;
+    import_device(&members[0], path, "1-1");
+    reader_start(&members[0]);
+    read_descriptors(&members[0]);
+    present_member(&members[0]);
     hexline("device", device_desc, sizeof device_desc);
     hexline("configuration", config_desc, (size_t)config_len);
-    int n = get_descriptor(USB_DT_STRING, 0, 0, USB_RECIP_DEVICE, b, 255);
+    int n = get_descriptor(&members[0], USB_DT_STRING, 0, 0, USB_RECIP_DEVICE, b, 255);
     if (n > 0)
         hexline("languages", b, (size_t)n);
     for (int i = 14; i <= 16; i++)
@@ -1390,7 +1717,7 @@ static int probe(const char *path)
         if (d[1] == 0x21 && iface >= 0 && iface_class == 3 && d[0] >= 9 && d[6] == 0x22) {
             int length = d[7] | d[8] << 8;
             long long t = now_ns();
-            int got = get_descriptor(0x22, 0, iface, USB_RECIP_INTERFACE, b, length);
+            int got = get_descriptor(&members[0], 0x22, 0, iface, USB_RECIP_INTERFACE, b, length);
             double ms = (now_ns() - t) / 1e6;
             char what[64];
             if (ms > report_desc_ms)
@@ -1409,7 +1736,7 @@ static int probe(const char *path)
         }
     }
     uint8_t set_config[8] = { 0, USB_REQ_SET_CONFIGURATION, config_desc[5], 0, 0, 0, 0, 0 };
-    int status = control_xfer(set_config, NULL, 0, NULL, 0, NULL, CONTROL_TIMEOUT_MS);
+    int status = control_xfer(&members[0], set_config, NULL, 0, NULL, 0, NULL, CONTROL_TIMEOUT_MS);
     printf("set configuration %d: %d\n", config_desc[5], status);
     int k = snprintf(summary, sizeof summary, "probe: %04x:%04x speed %d, configuration %d bytes, %d HID interface%s",
                      device_desc[8] | device_desc[9] << 8, device_desc[10] | device_desc[11] << 8, device_speed,
@@ -1428,7 +1755,7 @@ static int probe(const char *path)
     long long asked = now_ns();
     int first = -1, actual = 0;
     for (int i = 0; i < nin; i++)
-        reads[i] = submit(in_eps[i] & 0x0f, 1, NULL, NULL, IN_LENGTH, in_intervals[i]);
+        reads[i] = submit(&members[0], in_eps[i] & 0x0f, 1, NULL, NULL, IN_LENGTH, in_intervals[i]);
     while (first < 0 && now_ns() - asked < 3000000000LL) {
         for (int i = 0; i < nin && first < 0; i++)
             if (reads[i] && slot_done(reads[i]))
@@ -1461,7 +1788,7 @@ static int probe(const char *path)
     long long start = now_ns();
     while (now_ns() - start < 1000000000LL) {
         int got = 0;
-        struct slot *s = submit(in_eps[first] & 0x0f, 1, NULL, NULL, IN_LENGTH, in_intervals[first]);
+        struct slot *s = submit(&members[0], in_eps[first] & 0x0f, 1, NULL, NULL, IN_LENGTH, in_intervals[first]);
         if (!s)
             break;
         if (await(s, NULL, 1000, &status, b, sizeof b, &got) < 0) {
@@ -1512,21 +1839,47 @@ int main(int argc, char **argv)
 
     if (argc == 3 && !strcmp(argv[1], "--probe"))
         return probe(argv[2]);
-    if ((argc != 3 && !(argc == 5 && !strcmp(argv[3], "--trace"))) || strlen(argv[1]) >= sizeof udc) {
-        fprintf(stderr, "usage: usbip-gadget UDC SOCKET [--trace FILE]\n       usbip-gadget --probe SOCKET\n");
+    int nsockets = argc - 2;
+    if (argc >= 5 && !strcmp(argv[argc - 2], "--trace"))
+        nsockets -= 2;
+    if (argc < 3 || nsockets < 1 || nsockets > MAX_MEMBERS || strlen(argv[1]) >= sizeof udc) {
+        fprintf(stderr, "usage: usbip-gadget UDC SOCKET[,BUSID]... [--trace FILE]\n       usbip-gadget --probe SOCKET\n");
         return 2;
     }
-    if (argc == 5) {
-        if (!(trace = fopen(argv[4], "w")))
-            die("cannot open the trace file", argv[4]);
+    if (nsockets < argc - 2) {
+        if (!(trace = fopen(argv[argc - 1], "w")))
+            die("cannot open the trace file", argv[argc - 1]);
         setvbuf(trace, NULL, _IOLBF, 0); /* readable while the program runs */
     }
     strcpy(udc, argv[1]);
     read_udc_driver();
-    import_device(argv[2]);
-    reader_start();
-    read_descriptors();
-    pid_patch_prepare();
+    for (int k = 0; k < nsockets; k++) {
+        struct member *m = &members[nmembers];
+        m->index = nmembers++;
+        /* PATH or PATH,BUSID: the device's bus ID on its socket, 1-1 when
+           none is given. */
+        static char path[sizeof ((struct sockaddr_un *)0)->sun_path];
+        const char *arg = argv[2 + k], *comma = strrchr(arg, ',');
+        size_t length = comma ? (size_t)(comma - arg) : strlen(arg);
+        if (length >= sizeof path)
+            die("socket path too long", arg);
+        memcpy(path, arg, length);
+        path[length] = 0;
+        import_device(m, path, comma ? comma + 1 : "1-1");
+        reader_start(m);
+        read_descriptors(m);
+    }
+    if (nmembers > 1) {
+        const char *refusal = composite_refusal();
+        if (refusal)
+            die("the devices cannot share the port", refusal);
+        present_composite();
+        printf("%.6f composite: %d devices, %d interfaces, %d bytes of configuration\n", now_s(), nmembers,
+               config_desc[4], config_len);
+    } else {
+        present_member(&members[0]);
+        pid_patch_prepare(&members[0]);
+    }
     if (device_speed != USB_SPEED_FULL && device_speed != USB_SPEED_HIGH)
         die("the device's speed is neither full nor high", NULL);
 
