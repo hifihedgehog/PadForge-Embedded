@@ -528,6 +528,174 @@
         }, fromBox);
     }
 
+    // The package cards' body: Sound Packages (PadPage.xaml 13405-13437) and
+    // Icon Packages (17385-17429). Add Package..., Create Package... and
+    // Remove stand side by side, 6 apart and 8 over what follows. Under them
+    // the line for an empty registry (CardDescription), shown while the
+    // registry is empty (RefreshSoundPackages and RefreshIconPackages,
+    // PadPage.xaml.cs 3088-3093 and 3151-3156), and the registry's ListBox
+    // (SoundPackagesList, 13421, and IconPackagesList, 17416), 170 tall at
+    // the most, its rows EmberSelectListItem (App.xaml
+    // 1154-1177): the glyph 8 before the package's name in SemiBold and its
+    // stored path 10 after in the tertiary color at 12. The list is the
+    // root's o.member, which the box makes again on each change of the
+    // registry (model/PageRoot.Packages.cs).
+    //
+    // A press on a row picks it and gives it the focus, and Up, Down, Home
+    // and End move the pick (ListBox.cs, single selection). The list is one
+    // stop for Tab, at the picked row or the first. A row picked keeps its
+    // pick when the list comes again with it, as a Selector keeps an item
+    // the new items hold. Remove sends the picked package's name, and
+    // nothing while none is picked (PadPage.xaml.cs 3135-3139 and
+    // 3199-3203).
+    //
+    // Add Package... and Create Package... open the computer's own file
+    // picker for several files, which offers the card's kind of file first,
+    // as the dialog's filter does, and post each file to /transfer/ marked
+    // for an open dialog, then send the call with the tokens in the order
+    // the files were picked. The box keeps an added
+    // package beside its program, and hands the page the package Create
+    // made, which the shell saves (shell.js, saveTransfer). WPF's file
+    // dialog holds the window until it closes, so a press waits for the
+    // files of the one before it to reach the box.
+    //
+    // o: { member, add, create, remove (the root's calls), addAccept,
+    // createAccept, words: { add, addTip, create, createTip, remove,
+    // removeTip, empty, label (the list's name for a screen reader, or
+    // none) }, symbol and size (the rows' glyph's stand-in) }.
+    function packageBody(src, o) {
+        var body = h("div", "pkg-body");
+        var root = function () { var m = src.model(); return m ? m.root() : null; };
+        var state = { uploading: false, picked: null, rows: [] };
+        var buttons = el("div", "pkg-buttons", null, body);
+        function post(files, call) {
+            if (state.uploading || !files.length) return;
+            state.uploading = true;
+            var tokens = [];
+            var chain = Promise.resolve();
+            files.forEach(function (file) {
+                chain = chain.then(function () {
+                    return global.fetch("/transfer/", {
+                        method: "POST",
+                        credentials: "same-origin",
+                        cache: "no-store",
+                        headers: { "X-PadForge-File": encodeURIComponent(file.name), "X-PadForge-Open": "1" },
+                        body: file
+                    }).then(function (r) {
+                        return r.status === 200 ? r.json() : null;
+                    }).then(function (answer) {
+                        if (answer && typeof answer.token === "string") tokens.push(answer.token);
+                    }, function () { });
+                });
+            });
+            chain.then(function () {
+                var r = root();
+                if (tokens.length && r && src.has(r, call)) src.invoke(r, call, { tokens: tokens });
+            }).then(function () { state.uploading = false; }, function () { state.uploading = false; });
+        }
+        function picker(accept, call) {
+            if (state.uploading) return;
+            var r = root();
+            if (!r || !src.has(r, call)) return;
+            var input = h("input");
+            input.type = "file";
+            input.multiple = true;
+            input.accept = accept;
+            input.addEventListener("change", function () {
+                if (src.closed) return;
+                post(Array.prototype.slice.call(input.files || []), call);
+            });
+            input.click();
+        }
+        function button(words, tip, run) {
+            var b = el("button", "ui-button", words, buttons);
+            b.type = "button";
+            b.title = tip;
+            b.addEventListener("click", run);
+            return b;
+        }
+        var add = button(o.words.add, o.words.addTip, function () { picker(o.addAccept, o.add); });
+        var create = button(o.words.create, o.words.createTip, function () { picker(o.createAccept, o.create); });
+        var remove = button(o.words.remove, o.words.removeTip, function () {
+            var r = root();
+            if (state.picked !== null && r && src.has(r, o.remove)) src.invoke(r, o.remove, { name: state.picked });
+        });
+        var empty = el("div", "card-description pkg-empty", o.words.empty, body);
+        var listBox = el("div", "pkg-list", null, body);
+        listBox.setAttribute("role", "listbox");
+        if (o.words.label) listBox.setAttribute("aria-label", o.words.label);
+        function words(v) { return v == null ? "" : String(v); }
+        function stop() {
+            var at = -1;
+            state.rows.forEach(function (row, i) { if (row.name === state.picked) at = i; });
+            state.rows.forEach(function (row, i) {
+                var on = row.name === state.picked;
+                row.node.classList.toggle("selected", on);
+                row.node.setAttribute("aria-selected", on ? "true" : "false");
+                row.node.tabIndex = i === (at >= 0 ? at : 0) ? 0 : -1;
+            });
+        }
+        function pick(i, focus) {
+            var row = state.rows[i];
+            if (!row) return;
+            state.picked = row.name;
+            stop();
+            if (focus) {
+                row.node.focus({ preventScroll: true });
+                row.node.scrollIntoView({ block: "nearest", inline: "nearest" });
+            }
+        }
+        function fill() {
+            var r = root();
+            var items = list(r && r[o.member]).filter(function (p) { return p && typeof p === "object"; });
+            listBox.textContent = "";
+            state.rows = items.map(function (p) {
+                var node = el("div", "pkg-row", null, listBox);
+                node.setAttribute("role", "option");
+                var line = el("div", "pkg-line", null, node);
+                var glyph = el("i", "pkg-glyph", null, line);
+                glyph.setAttribute("data-ui", "SymbolIcon");
+                glyph.setAttribute("data-symbol", o.symbol);
+                glyph.setAttribute("data-size", String(o.size));
+                el("span", "pkg-name", words(p.Name), line);
+                el("span", "pkg-path", words(p.Path), line);
+                keyboardRing(src, node);
+                return { node: node, name: words(p.Name) };
+            });
+            if (!state.rows.some(function (row) { return row.name === state.picked; })) state.picked = null;
+            stop();
+            show(empty, items.length === 0);
+            if (listBox.isConnected && UI && UI.upgrade) UI.upgrade(listBox);
+            var on = r && src.has(r, o.add);
+            add.disabled = !on;
+            create.disabled = !(r && src.has(r, o.create));
+            remove.disabled = !(r && src.has(r, o.remove));
+        }
+        listBox.addEventListener("mousedown", function (e) {
+            if (e.button !== 0) return;
+            var at = -1;
+            state.rows.forEach(function (row, i) { if (row.node.contains(e.target)) at = i; });
+            if (at < 0) return;
+            e.preventDefault();
+            pick(at, true);
+        });
+        listBox.addEventListener("keydown", function (e) {
+            var at = -1;
+            state.rows.forEach(function (row, i) { if (row.node === document.activeElement) at = i; });
+            if (at < 0 || !state.rows.length) return;
+            var to = e.key === "ArrowDown" ? Math.min(state.rows.length - 1, at + 1)
+                : e.key === "ArrowUp" ? Math.max(0, at - 1)
+                : e.key === "Home" ? 0 : e.key === "End" ? state.rows.length - 1 : -1;
+            if (to < 0) return;
+            e.preventDefault();
+            pick(to, true);
+        });
+        fill();
+        var r0 = root();
+        if (r0) src.watch(r0, o.member, fill);
+        return body;
+    }
+
     // UiContextMenu
     // Where a menu opens: a More opens its ContextMenu under itself
     // (MoreMenu_Click, PadPage.xaml.cs 2226-2233), with Placement Bottom.
@@ -1733,6 +1901,7 @@
         rowLabel: rowLabel, unit: unit, description: description, stack: stack, chipSteel: chipSteel,
         // Buttons
         commandButton: commandButton, pasteFromComputer: pasteFromComputer, resetButton: resetButton, settingReset: settingReset,
+        packageBody: packageBody,
         // Menus
         contextMenu: contextMenu, MENU_SEPARATOR: SEPARATOR,
         closeContextMenu: function () { if (openMenu) openMenu.close(); }, dropMenuPress: endSwallow,

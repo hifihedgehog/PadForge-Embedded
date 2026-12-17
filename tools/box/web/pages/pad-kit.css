@@ -453,3 +453,24 @@
     border: 1.5px solid var(--EmberHotBrush);
     border-radius: 50%;
 }
+
+/* The package cards' body (pad-kit.js, packageBody): the buttons 6 apart
+   and 8 over the rest, and the list, 170 tall at the most, scrolling. A
+   row is EmberSelectListItem (App.xaml 1154-1177) on WPF-UI's
+   ListBoxItem (ListBoxItem.xaml 19-33): padded 12 inside a clear line of
+   1 with corners of 4, the subtle fill under the pointer, and the ember
+   tint inside the ember line at 0x66 while picked. Its words stand 2 in
+   from its top and its bottom: the glyph 8 before the name in SemiBold,
+   and the path 10 after the name at 12 in the tertiary color. The ring is
+   the theme's for keyboard focus (App.xaml 1537-1553). */
+.pad-kit .pkg-buttons { display: flex; align-items: center; margin-bottom: 8px; }
+.pad-kit .pkg-buttons > .ui-button + .ui-button { margin-left: 6px; }
+.pad-kit .pkg-list { max-height: 170px; overflow-y: auto; }
+.pad-kit .pkg-row { box-sizing: border-box; padding: 12px; border: 1px solid transparent; border-radius: 4px; outline: none; }
+.pad-kit .pkg-row:hover { background: var(--SubtleFillColorSecondaryBrush); }
+.pad-kit .pkg-row.selected { background: var(--EmberTintBrush); border-color: var(--Ember66Brush); }
+.pad-kit .pkg-row.kb:focus { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 0.5px; }
+.pad-kit .pkg-line { display: flex; align-items: center; margin: 2px 0; }
+.pad-kit .pkg-glyph { flex: none; margin-right: 8px; }
+.pad-kit .pkg-name { font-weight: 600; }
+.pad-kit .pkg-path { margin-left: 10px; font-size: 12px; color: var(--TextFillColorTertiaryBrush); }

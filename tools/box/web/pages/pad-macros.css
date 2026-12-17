@@ -218,6 +218,11 @@
    over its basis of 480. Its card (13599) is a CardBorder with nothing
    inside its edge. */
 .macros-section .macros-editor-column { flex: 999 1 480px; min-width: 0; }
+/* The Icon Packages block (PadPage.xaml 17379-17433), 16 under the
+   editor's card. Its fold list ends the column, so it keeps no gap under
+   it. */
+.macros-section .icon-packages-block { margin-top: 16px; }
+.macros-section .icon-packages-block > .fold-list { margin-bottom: 0; }
 .macros-section .macros-editor-card { margin: 0; padding: 0; }
 
 /* The empty state (13614-13634): 48 over and under, 20 at the sides, the

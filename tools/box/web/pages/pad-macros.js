@@ -286,7 +286,19 @@
         Menu_Scale: "Size", // 5228
         Menu_Scale_Tip: "Overlay size, in percent of its normal size.", // 5256
         Menu_Opacity: "Opacity", // 5229
-        Menu_Opacity_Tip: "Overlay opacity. 100% is fully solid." // 5257
+        Menu_Opacity_Tip: "Overlay opacity. 100% is fully solid.", // 5257
+        Pad_Menus_IconPackages_Header: "Icon Packages", // 4423
+        Pad_IconPackages_FoldHint: "Zip files of images for menu cells", // 4424
+        Pad_Menus_IconPackages_Desc: "An icon package is one zip file of images with the .pficons extension. Add " +
+            "one here, then pick its icons on any menu cell. PadForge reads straight from the file and never " +
+            "unpacks it. Keep packages next to PadForge.exe to stay portable.", // 4425
+        Pad_Menus_IconPackages_Add: "Add Package" + String.fromCharCode(0x2026), // 4426
+        Pad_Menus_IconPackages_Add_Tooltip: "Add an existing .pficons file to the list.", // 4427
+        Pad_Menus_IconPackages_Create: "Create Package" + String.fromCharCode(0x2026), // 4428
+        Pad_Menus_IconPackages_Create_Tooltip: "Pick image files and save them as a new .pficons package.", // 4429
+        Pad_Menus_IconPackages_Remove_Tooltip: "Remove the selected package from the list. The file is not " +
+            "deleted.", // 4430
+        Pad_Menus_IconPackages_Empty: "No icon packages added." // 4431
     };
 
     // The markup's Paths: New Macro's plus (13496), the pencil (13689) and
@@ -832,12 +844,66 @@
                 return cells;
             }
         });
+        var icons = iconPackagesBlock(src, pad, column);
         return {
             close: function () {
                 macros.close();
                 menus.close();
+                icons.close();
             }
         };
+    }
+
+    // The Icon Packages block (17379-17433), 16 under the editor's card,
+    // while the menus' part shows a cell menu (MacrosPartIndex 1 and
+    // SelectedMenu.IsCellMenu). It is a plain fold list by name
+    // (CardFoldList, ControllerIcons.xaml 829-833) with one line, which
+    // the page's own implicit style makes a feature line (PadPage.xaml
+    // 419-420): EB9F at 18, for which Image24 stands in at 21.00 (EB9F
+    // inks 0.875 by 0.875 of its em, Image24 0.750 by 0.750 of its box).
+    // Its body is the kit's (pad-kit.js, packageBody) over the root's
+    // IconPackages: Add Package... takes PadForge's icon packages first
+    // (FileDialog_IconPackageFilter_Format, Strings.resx 3638) and Create
+    // Package... pictures (KeyboardScreen_PictureFilter, 6089), and a row's
+    // glyph is EB9F at 13, Image24 at 15.16. The box decodes no picture
+    // file, so a package's icons show on no cell yet.
+    // The list stays, as the box keeps,
+    // lists and makes the packages themselves.
+    function iconPackagesBlock(src, pad, column) {
+        var block = el("div", "icon-packages-block", null, column);
+        var foldList = el("div", "fold-list", null, block);
+        var line = K.foldCard(src, {
+            key: "Pad.Menus.IconPackages", header: SW.Pad_Menus_IconPackages_Header,
+            hint: SW.Pad_IconPackages_FoldHint, description: SW.Pad_Menus_IconPackages_Desc, symbol: "Image24", size: 21
+        });
+        foldList.appendChild(line);
+        line.body.appendChild(K.packageBody(src, {
+            member: "IconPackages", add: "IconPackageAdd_Click", create: "IconPackageCreate_Click",
+            remove: "IconPackageRemove_Click", addAccept: ".pficons", createAccept: ".png,.jpg,.jpeg,.bmp,.gif",
+            words: {
+                add: SW.Pad_Menus_IconPackages_Add, addTip: SW.Pad_Menus_IconPackages_Add_Tooltip,
+                create: SW.Pad_Menus_IconPackages_Create, createTip: SW.Pad_Menus_IconPackages_Create_Tooltip,
+                remove: SW.Common_Remove, removeTip: SW.Pad_Menus_IconPackages_Remove_Tooltip,
+                empty: SW.Pad_Menus_IconPackages_Empty
+            },
+            symbol: "Image24", size: 15.16
+        }));
+        var menuSrc = null;
+        function sync() {
+            var menu = pad.SelectedMenu && typeof pad.SelectedMenu === "object" ? pad.SelectedMenu : null;
+            K.show(block, pad.MacrosPartIndex === 1 && !!menu && menu.IsCellMenu === true);
+        }
+        function follow() {
+            if (menuSrc) menuSrc.close();
+            menuSrc = new Source();
+            var menu = pad.SelectedMenu && typeof pad.SelectedMenu === "object" ? pad.SelectedMenu : null;
+            if (menu) menuSrc.watch(menu, "IsCellMenu", sync);
+            sync();
+        }
+        follow();
+        src.watch(pad, "MacrosPartIndex", sync);
+        src.watch(pad, "SelectedMenu", follow);
+        return { close: function () { if (menuSrc) menuSrc.close(); } };
     }
 
     // A part of the editor's card: the empty state, and the editor of the

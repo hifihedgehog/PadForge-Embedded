@@ -7,8 +7,8 @@
 // a pad that plays haptic tones: the mirror's Engage rows (12768-12866),
 // the tone filter (12868-12917), and the persona haptics and the Steam
 // Controller 2026's low-pass (12918-12968), and of the card's fold list
-// (13057-13439) the Crossfeed, Parametric EQ, Limiter and Sound Macros
-// lines. Those rows and the Sound Packages line follow.
+// (13057-13439), every line: Crossfeed, Parametric EQ, Limiter, Sound
+// Macros and Sound Packages. Those rows follow.
 //
 // The group reads PadForge's own objects as the box sends them: the slot's
 // PadViewModel, whose SelectedDeviceHas members say which rows show
@@ -167,7 +167,19 @@
             "work.", // 4342
         Pad_Audio_NewSoundMacro: "New Sound Macro", // 4343
         Pad_Audio_NoSoundMacros: "No sound macros yet. Create one and pick a sound file and a trigger.", // 4344
-        Pad_Audio_OpenMacro_Tooltip: "Open this macro under Macros & Menus" // 4345
+        Pad_Audio_OpenMacro_Tooltip: "Open this macro under Macros & Menus", // 4345
+        Common_Remove: "Remove", // 66
+        Pad_Audio_Packages_Header: "Sound Packages", // 4397
+        Pad_SoundPackages_FoldHint: "Zip files of sounds for sound macros", // 4398
+        Pad_Audio_Packages_Desc: "A sound package is one zip file of sounds with the .pfsounds extension. Add one " +
+            "here, then pick its sounds in any sound macro. PadForge reads straight from the file and never unpacks " +
+            "it. Keep packages next to PadForge.exe to stay portable.", // 4399
+        Pad_Audio_Packages_Add: "Add Package" + String.fromCharCode(0x2026), // 4400
+        Pad_Audio_Packages_Add_Tooltip: "Add an existing .pfsounds file to the list.", // 4401
+        Pad_Audio_Packages_Create: "Create Package" + String.fromCharCode(0x2026), // 4402
+        Pad_Audio_Packages_Create_Tooltip: "Pick sound files and save them as a new .pfsounds package.", // 4403
+        Pad_Audio_Packages_Remove_Tooltip: "Remove the selected package from the list. The file is not deleted.", // 4404
+        Pad_Audio_Packages_Empty: "No sound packages added." // 4405
     };
 
     // A part shown while a member of the PadViewModel is true
@@ -1221,10 +1233,40 @@
         return line;
     }
 
+    // The Sound Packages line (13401-13438), for every device the group
+    // shows for: E8B7 at 18, for which Folder24 stands in at 21.00 (E8B7
+    // inks 1.0 by 0.875 of its em, Folder24 0.832 by 0.750 of its box).
+    // Its body is the kit's (pad-kit.js, packageBody) over the root's
+    // SoundPackages: Add Package... takes PadForge's sound packages first
+    // (FileDialog_SoundPackageFilter_Format, Strings.resx 3637) and Create
+    // Package... its audio files (FileDialog_AudioFilter, 3636), and a row's
+    // glyph is E8D6 at 13, for which MusicNote224 stands in at 14.89 (E8D6
+    // inks 0.812 by 0.993, MusicNote224 0.710 by 0.833). The list is named
+    // Sound Packages for a screen reader (13422).
+    function soundPackagesLine(src) {
+        var line = foldCard(src, {
+            key: "Pad.Sound.Packages", header: SW.Pad_Audio_Packages_Header, hint: SW.Pad_SoundPackages_FoldHint,
+            description: SW.Pad_Audio_Packages_Desc, symbol: "Folder24", size: 21
+        });
+        line.body.appendChild(K.packageBody(src, {
+            member: "SoundPackages", add: "PackageAdd_Click", create: "PackageCreate_Click", remove: "PackageRemove_Click",
+            addAccept: ".pfsounds", createAccept: ".wav,.mp3,.m4a,.aac,.wma,.flac,.ogg",
+            words: {
+                add: SW.Pad_Audio_Packages_Add, addTip: SW.Pad_Audio_Packages_Add_Tooltip,
+                create: SW.Pad_Audio_Packages_Create, createTip: SW.Pad_Audio_Packages_Create_Tooltip,
+                remove: SW.Common_Remove, removeTip: SW.Pad_Audio_Packages_Remove_Tooltip,
+                empty: SW.Pad_Audio_Packages_Empty, label: SW.Pad_Audio_Packages_Header
+            },
+            symbol: "MusicNote224", size: 14.89
+        }));
+        return line;
+    }
+
     // The tray with the folds the page draws, in the markup's order.
     function soundTray(src, pad, cfg) {
         var tray = foldTray();
-        [crossfeedLine(src, pad, cfg), eqLine(src, pad, cfg), limiterLine(src, pad, cfg), soundMacrosLine(src, pad)].forEach(function (line) {
+        [crossfeedLine(src, pad, cfg), eqLine(src, pad, cfg), limiterLine(src, pad, cfg), soundMacrosLine(src, pad),
+            soundPackagesLine(src)].forEach(function (line) {
             if (line) tray.appendChild(line);
         });
         return tray;
