@@ -632,6 +632,38 @@
     "suffix": "    }\n}"
   },
   {
+    "name": "PadPage.BassShakerMeters.cs",
+    "source": "PadForge.App/Views/PadPage.xaml.cs",
+    "parts": [
+      {
+        "first": 2787,
+        "last": 2859
+      }
+    ],
+    "check": {
+      "2784": "//  Bass Shakers meters (#236)",
+      "2787": "/// <summary>Drives the four voice-activity meters and the endpoint",
+      "2792": "private System.Windows.Threading.DispatcherTimer _bassShakerMeterTimer;",
+      "2794": "private void SyncBassShakerMeterTimer()",
+      "2796": "bool wanted = IsLoaded && _currentPadVm != null",
+      "2798": "&& _currentPadVm.IsTabShown(PadViewModel.BassShakersTabIndex);",
+      "2808": "Interval = TimeSpan.FromMilliseconds(100),",
+      "2813": "if (PadForge.Common.AmbientMotionProbe.Instance.IsWindowMinimized) return;",
+      "2822": "private void UpdateBassShakerMeters()",
+      "2834": "long pack = PadForge.Common.Input.RumbleAudioService.ReadPack(vm.PadIndex);",
+      "2837": "voices[i].MeterLevel = PadForge.Engine.Common.LfeOutputState.Voice(pack, i) / 655.35;",
+      "2839": "if (BassShakerStatusText == null) return;",
+      "2840": "string status = PadForge.Common.Input.RumbleAudioService.GetSlotStatus(vm.PadIndex);",
+      "2843": "BassShakerStatusText.Text = Strings.Instance.Pad_RumbleAudio_Status_Inactive;",
+      "2851": "BassShakerStatusText.SetResourceReference(TextBlock.ForegroundProperty, \"SystemFillColorCautionBrush\");",
+      "2857": "BassShakerStatusText.SetResourceReference(TextBlock.ForegroundProperty, \"TextFillColorSecondaryBrush\");",
+      "2859": "        }",
+      "2861": "/// <summary>Show Dreamcast Screen (#469): a picture from a file joins"
+    },
+    "prefix": "using System;\nusing System.Windows.Controls;\nusing PadForge.Resources.Strings;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        // 2783-2786: the section's heading.",
+    "suffix": "    }\n}"
+  },
+  {
     "name": "PadPage.LedStripsCard.cs",
     "source": "PadForge.App/Views/PadPage.xaml.cs",
     "parts": [

@@ -182,9 +182,13 @@ namespace PadForge.Views
             // config's through the forwarder that follows the config across
             // a change of device (720-727), and its device list.
             vm.PropertyChanged += page.OnPadVmPropertyChangedForDeviceFacts;
-            // And its changes that run the Centering card's live view again
-            // (CenteringLive.cs).
+            // And its changes that run the Centering card's live view and
+            // the Bass Shakers meters again (CenteringLive.cs and
+            // BassShakers.cs), and the meters' status line, which the pad
+            // hands the page.
             vm.PropertyChanged += page.OnPadVmPropertyChangedForCenteringLive;
+            vm.PropertyChanged += page.OnPadVmPropertyChangedForBassShakerMeters;
+            page.WireBassShakerStatus();
             vm.ActiveDeviceConfigPropertyChanged += page.OnDeviceConfigChanged;
             if (vm.MappedDevices != null)
                 vm.MappedDevices.CollectionChanged += page.OnMappedDevicesChanged;

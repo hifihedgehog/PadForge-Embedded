@@ -305,6 +305,21 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         // runs RefreshMirrorSources (PadViewModel.cs 7130-7191), which makes
         // the list again in place and keeps the picked Id. No arg.
         Add(gw, typeof(PadViewModel), "RefreshMirrorSources", (o, _, _) => ((PadViewModel)o).RefreshMirrorSources());
+        // The Bass Shakers group's lists, read again as its section comes on
+        // the page: PadPage's SelectedSection handler runs
+        // RefreshBassShakersGroup when Rumble & Haptics opens on another of
+        // its groups and the slot has this one (PadPage.xaml.cs 4473-4476),
+        // which reads the output devices and the voices' rows again
+        // (PadViewModel.cs 8656-8660). The page asks for it each time the
+        // section comes on the page for a slot with the group
+        // (pages/pad-rumble.js on the page branch). No arg.
+        Add(gw, typeof(PadViewModel), "RefreshBassShakersGroup", (o, _, _) => ((PadViewModel)o).RefreshBassShakersGroup());
+        // The Output Device picker, each time its list opens (PadPage.xaml
+        // 8597): RumbleAudioEndpoint_DropDownOpened (PadPage.xaml.cs
+        // 2686-2689) runs RefreshRumbleAudioEndpoints (PadViewModel.cs
+        // 7746-7799), which makes the list again in place and keeps the
+        // picked Id. No arg.
+        Add(gw, typeof(PadViewModel), "RefreshRumbleAudioEndpoints", (o, _, _) => ((PadViewModel)o).RefreshRumbleAudioEndpoints());
         ConfigureShell(gw);
         ConfigureHome(gw);
         ConfigureMacros(gw);
