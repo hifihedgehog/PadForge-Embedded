@@ -5,8 +5,11 @@
    so SDL builds no gamepad mapping for it (SDL_sysjoystick.c 2319), and the
    box lists it as a joystick, the kind of row the Devices page offers
    Submit Device Mapping for. It carries the pid.codes test IDs (1209:0001),
-   not any real stick's. Usage: uinput-joystick SECONDS   (needs write
-   access to /dev/uinput). */
+   not any real stick's, unless VVVV:PPPP gives others: PadForge reads some
+   facts of a device from its record's IDs alone, such as the haptic tones
+   of a Steam Controller (HapticToneService.FamilyOf), and those IDs show
+   the page the rows such a device has. Usage: uinput-joystick SECONDS
+   [VVVV:PPPP]   (needs write access to /dev/uinput). */
 #include <fcntl.h>
 #include <linux/uinput.h>
 #include <signal.h>
@@ -39,7 +42,13 @@ static void abs_axis(int code, int min, int max)
 int main(int argc, char **argv)
 {
     int seconds = argc > 1 ? atoi(argv[1]) : 30;
+    unsigned vendor = 0x1209, product = 0x0001;
     struct uinput_setup s;
+
+    if (argc > 2 && sscanf(argv[2], "%4x:%4x", &vendor, &product) != 2) {
+        fprintf(stderr, "usage: uinput-joystick SECONDS [VVVV:PPPP]\n");
+        return 2;
+    }
 
     fd = open("/dev/uinput", O_WRONLY | O_NONBLOCK);
     if (fd < 0) {
@@ -59,8 +68,8 @@ int main(int argc, char **argv)
 
     memset(&s, 0, sizeof s);
     s.id.bustype = BUS_USB;
-    s.id.vendor = 0x1209;
-    s.id.product = 0x0001;
+    s.id.vendor = (unsigned short)vendor;
+    s.id.product = (unsigned short)product;
     s.id.version = 1;
     strcpy(s.name, "PadForge Test Joystick");
     if (ioctl(fd, UI_DEV_SETUP, &s) < 0 || ioctl(fd, UI_DEV_CREATE) < 0) {
