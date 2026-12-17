@@ -1,0 +1,77 @@
+// Checks that Home's card for the first controller takes the colorway the
+// pad's store names (pages/home.js artOf and pictureChoice, PictureOf,
+// InputService.cs 4361-4386), on a box whose first controller is drawn
+// with PadForge's Xbox Series art, as the test setup's controller is. It
+// writes Electric Volt through the pad's AppearancePicker_SelectionChanged,
+// which colors both pictures: the 3D still is made from the
+// xboxseries.electricvolt bundle, and the 2D art draws Electric Volt's base
+// and its stick swaps (Controller2DColorways.cs 71-72). Nothing it checks
+// is a unit of its own: Home's card picture is counted present already.
+// The store keeps the pick, so copy the box's settings first and put them
+// back after.
+(async function () {
+    "use strict";
+    var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
+    var args = window.__boxClick || {};
+    var out = B.result("Views/HomePage.xaml");
+
+    function store(pad) { return typeof pad.Model3DAppearances === "string" ? pad.Model3DAppearances : ""; }
+    function fetched(file) {
+        return performance.getEntriesByType("resource").some(function (e) { return e.name.indexOf("/models/" + file) >= 0; });
+    }
+    function cardImgs() { return Array.prototype.slice.call(document.querySelectorAll(".home-picture-art img")); }
+    function drawn(file) {
+        return cardImgs().some(function (i) {
+            var s = i.getAttribute("src") || "";
+            return s.slice(-(file.length + 1)) === "/" + file && i.complete && i.naturalWidth > 0;
+        });
+    }
+
+    async function test() {
+        var pad = S.padOf(0);
+        if (!pad) throw new Error("the box has no first controller");
+        out.notes.push("store before: " + JSON.stringify(store(pad)));
+        var r = await fetch("/models/index.json", { cache: "no-store", credentials: "same-origin" });
+        var index = await r.json();
+        if (!index["xboxseries.electricvolt"]) throw new Error("the index has no Electric Volt bundle");
+        if (!Array.isArray(pad.$commands) || pad.$commands.indexOf("AppearancePicker_SelectionChanged") < 0) throw new Error("the pad offers no colorway call");
+        M.invoke(pad, "AppearancePicker_SelectionChanged", { family: "XboxSeries", id: "ElectricVolt" });
+        await B.waitFor(function () { return /(^|,)\s*XboxSeries=ElectricVolt\s*(,|$)/.test(store(pad)); }, 8000, "the store to name Electric Volt");
+
+        // 3D: the card's still from the colorway's bundle.
+        localStorage.setItem("padforge.mode", "3d");
+        location.hash = "#/devices";
+        await B.sleep(800);
+        location.hash = "#/home";
+        await B.waitFor(function () { return fetched(index["xboxseries.electricvolt"]); }, 20000, "the card's Electric Volt bundle");
+        await B.waitFor(function () {
+            var st = document.querySelector(".home-picture-art .home-still");
+            return st && st.complete && st.naturalWidth > 0;
+        }, 20000, "the card's still");
+        out.notes.push("3D: the card's still is made from " + index["xboxseries.electricvolt"].split("-")[0]);
+
+        // 2D: the colorway's base and stick swaps.
+        localStorage.setItem("padforge.mode", "2d");
+        location.hash = "#/devices";
+        await B.sleep(800);
+        location.hash = "#/home";
+        await B.waitFor(function () {
+            return drawn("XBSeries_base_ElectricVolt.png") && drawn("XBSeries_LeftStick_ElectricVolt.png") && drawn("XBSeries_RightStick_ElectricVolt.png");
+        }, 20000, "the card's Electric Volt art");
+        if (cardImgs().some(function (i) { return /\/XBSeries_base\.png$/.test(i.getAttribute("src") || ""); })) throw new Error("the card draws the stock base beside Electric Volt's");
+        out.notes.push("2D: the card draws XBSeries_base_ElectricVolt.png and both Electric Volt sticks");
+        localStorage.setItem("padforge.mode", "3d");
+    }
+
+    try {
+        if (!B || !M || !S) throw new Error("the kit, the page's model or the shell is missing");
+        B.deadline(args.limitMs || 180000);
+        await B.waitFor(function () { var rt = M.root(); return rt && rt.Main && Array.isArray(rt.Main.NavControllerItems) && S.padOf(0); }, 20000, "the graph");
+        await test();
+        out.ok = true;
+    } catch (e) {
+        out.ok = false;
+        out.error = String(e && e.message || e);
+    }
+    return out;
+})()
