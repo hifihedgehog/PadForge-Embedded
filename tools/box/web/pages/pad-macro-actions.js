@@ -108,6 +108,18 @@
         Macro_RightStickY: "Right Stick Y", // 2671
         Macro_LeftTrigger: "Left Trigger", // 2672
         Macro_RightTrigger: "Right Trigger", // 2673
+        Macro_AxisValue: "Value", // 2674
+        Common_None: "None", // 120
+        MacroAction_AxisLatchRelease_Tooltip: "Clears latched axis values (latched steps and axis toggles) for the chosen axis, or all axes, across every macro on this slot, returning the axis to physical control.", // 5179
+        MacroAction_AllAxes: "All Axes", // 5185
+        Macro_AxisYieldToPhysical: "Yield to Physical Input", // 5189
+        Macro_AxisYieldToPhysical_Tooltip: "When physical movement pushes the target past the threshold, the macro stops writing the axis for the rest of the activation.", // 5190
+        Mouse_ScrollH: "Scroll Horizontal", // 3998
+        DevObj_Pressure_Format: "{0} Pressure", // 3507
+        Btn_DPadUp: "D-Pad Up", // 3811
+        Btn_DPadDown: "D-Pad Down", // 3812
+        Btn_DPadLeft: "D-Pad Left", // 3813
+        Btn_DPadRight: "D-Pad Right", // 3814
         Macro_AxisFrom: "Axis From", // 2675
         Macro_SourceAxis: "Source Axis", // 2676
         Macro_Device: "Device", // 2677
@@ -614,6 +626,35 @@
         { text: SW.Macro_LeftTrigger, value: "LeftTrigger" },
         { text: SW.Macro_RightTrigger, value: "RightTrigger" }
     ];
+
+    // The Axis ComboBox of the axis steps (15614-15645 and 15666-15698):
+    // FIRST, the six axes of OUTPUT_AXES, then the DualShock 3's ten button
+    // pressures (#530), whose items show while the step CarriesPressure,
+    // each named as MacroPressureLabels names it: DevObj_Pressure_Format
+    // around the button's glyph or words (MacroItem.cs 8097-8113). The list
+    // is built again when CarriesPressure changes. TIP is the ComboBox's
+    // own ToolTip.
+    var PRESSURES = [
+        ["PressureButtonA", "\u2715"], ["PressureButtonB", "\u25CB"], ["PressureButtonX", "\u25FB"],
+        ["PressureButtonY", "\u25B3"], ["PressureLeftShoulder", "L1"], ["PressureRightShoulder", "R1"],
+        ["PressureDPadUp", SW.Btn_DPadUp], ["PressureDPadDown", SW.Btn_DPadDown],
+        ["PressureDPadLeft", SW.Btn_DPadLeft], ["PressureDPadRight", SW.Btn_DPadRight]
+    ];
+    function axisCombo(src, a, first, pf, tip) {
+        var holder = h("span", "macro-actions-axis");
+        function build() {
+            var items = first.concat(OUTPUT_AXES);
+            if (a.CarriesPressure === true)
+                items = items.concat(PRESSURES.map(function (p) {
+                    return { text: SW.DevObj_Pressure_Format.replace("{0}", p[1]), value: p[0] };
+                }));
+            holder.textContent = "";
+            holder.appendChild(tag(fixedCombo(src, a, "AxisTarget", items, { minWidth: 120, label: SW.Macro_Axis, tip: tip }), pf));
+        }
+        build();
+        src.watch(a, ["CarriesPressure"], build);
+        return holder;
+    }
 
     // The swatch under a step's color: a Border 80 by 20 with corners 3 in
     // a line of 1 in the disabled text color (14736-14745 and
@@ -1963,6 +2004,86 @@
                 var part = K.stack();
                 part.appendChild(triggerSide(src, a, { combo: 15554, reset: 15561 }));
                 part.appendChild(note(SW.MacroAction_TriggerEffectStop_Tooltip));
+                return part;
+            }
+        },
+        // StepFieldsAnyAxisValue (15610-15662), for the axis set, hold,
+        // add and latch types (IsAnyAxisValueType): Axis (axisCombo), then
+        // Value in percent, written when its box loses the focus and shown
+        // whole (AxisValuePercent, StringFormat F0). The view model keeps
+        // it to -100 through 100.
+        {
+            flag: "IsAnyAxisValueType",
+            members: ["AxisTarget", "AxisValuePercent", "CarriesPressure"],
+            build: function (src, a) {
+                var part = K.stack();
+                var axis = line();
+                axis.appendChild(label(SW.Macro_Axis));
+                axis.appendChild(axisCombo(src, a, [{ text: SW.Common_None, value: "None" }], 15614));
+                axis.appendChild(settingReset(src, a, "AxisTarget", SW.Macro_Axis, 15646));
+                part.appendChild(axis);
+                var value = line();
+                value.appendChild(label(SW.Macro_AxisValue));
+                value.appendChild(tag(K.valueEdit(src, a, "AxisValuePercent", {
+                    int: true, cls: "macros-field", label: SW.Macro_AxisValue
+                }), 15655));
+                value.appendChild(K.unit("%"));
+                value.appendChild(settingReset(src, a, "AxisValuePercent", SW.Macro_AxisValue, 15657));
+                part.appendChild(value);
+                return part;
+            }
+        },
+        // StepFieldsAxisLatchRelease (15663-15701), for Release Axis
+        // Latches (IsAxisLatchReleaseType): Axis alone, its None read as
+        // All Axes, with the action's note as the ComboBox's ToolTip.
+        {
+            flag: "IsAxisLatchReleaseType",
+            members: ["AxisTarget", "CarriesPressure"],
+            build: function (src, a) {
+                var row = line();
+                row.appendChild(label(SW.Macro_Axis));
+                row.appendChild(axisCombo(src, a, [{ text: SW.MacroAction_AllAxes, value: "None" }], 15666,
+                    SW.MacroAction_AxisLatchRelease_Tooltip));
+                row.appendChild(settingReset(src, a, "AxisTarget", SW.Macro_Axis, 15699));
+                return row;
+            }
+        },
+        // StepFieldsAxisYieldCapable (15704-15711), for the axis holds
+        // (IsAxisYieldCapableType): Yield to Physical Input, its tooltip
+        // on the label and on the switch.
+        {
+            flag: "IsAxisYieldCapableType",
+            members: ["AxisYieldToPhysical"],
+            build: function (src, a) {
+                var row = line();
+                row.appendChild(label(SW.Macro_AxisYieldToPhysical, SW.Macro_AxisYieldToPhysical_Tooltip));
+                row.appendChild(tag(K.switchCheck(src, a, "AxisYieldToPhysical", SW.Macro_AxisYieldToPhysical,
+                    SW.Macro_AxisYieldToPhysical_Tooltip), 15707));
+                row.appendChild(settingReset(src, a, "AxisYieldToPhysical", SW.Macro_AxisYieldToPhysical, 15709));
+                return row;
+            }
+        },
+        // StepFieldsAnyWheelTap (15715-15729), for the wheel tap and wheel
+        // latch (IsAnyWheelTapType): Value, the signed tick count in
+        // AxisValue, written when its box loses the focus, then Scroll
+        // Horizontal (WheelHorizontal).
+        {
+            flag: "IsAnyWheelTapType",
+            members: ["AxisValue", "WheelHorizontal"],
+            build: function (src, a) {
+                var part = K.stack();
+                var value = line();
+                value.appendChild(label(SW.Macro_AxisValue));
+                value.appendChild(tag(K.valueEdit(src, a, "AxisValue", {
+                    int: true, cls: "macros-field", label: SW.Macro_AxisValue
+                }), 15719));
+                value.appendChild(settingReset(src, a, "AxisValue", SW.Macro_AxisValue, 15720));
+                part.appendChild(value);
+                var scroll = line();
+                scroll.appendChild(label(SW.Mouse_ScrollH));
+                scroll.appendChild(tag(K.switchCheck(src, a, "WheelHorizontal", SW.Mouse_ScrollH), 15724));
+                scroll.appendChild(settingReset(src, a, "WheelHorizontal", SW.Mouse_ScrollH, 15726));
+                part.appendChild(scroll);
                 return part;
             }
         },
