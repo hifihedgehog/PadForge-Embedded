@@ -226,6 +226,13 @@
                 { prop: "WheelHorizontal", pf: 15724, kind: "switch", value: true, reset: 15726, def: false }
             ]
         },
+        // Mouse Button Press (StepFieldsAnyMouseButton, 16011-16027): the
+        // button, reset to Left (SettingResetCommands.cs 1856-1859).
+        {
+            type: "MouseButtonPress", flag: "IsAnyMouseButtonType", rows: [
+                { prop: "MouseButton", pf: 16015, kind: "combo", value: "X2", reset: 16023, def: "Left" }
+            ]
+        },
         // Mouse Move (StepFieldsMouseMove, 15924-16008). The source axis row
         // shows while the virtual controller is the source and the device
         // rows while the assigned devices are (MacroItem.cs 3581-3585), so
