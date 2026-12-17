@@ -137,6 +137,7 @@
         heard.stop();
         if (heard.got.length !== 1 || !heard.got[0].arg || heard.got[0].arg.$ref !== named(NAME)[0].$id) throw new Error("the row sent " + heard.got.length + " calls");
         if (sw()) throw new Error("the row's click left the switcher open");
+        await B.sleep(400);
         await realClick(pill(), "the pill");
         var back = await B.waitFor(function () { return rowOf(defaultName); }, 4000, "the Default row");
         await realClick(back, "the Default row");
@@ -148,6 +149,7 @@
 
         // -- The keyboard and a press outside --
         B.step("the keyboard");
+        await B.sleep(400);
         pill().focus();
         await B.press(pill(), "Enter", "the pill");
         pill().click();
@@ -157,6 +159,8 @@
         if (document.activeElement !== rows()[1]) throw new Error("Down did not move the focus to the second row");
         await B.press(rows()[1], "Escape", "the second row");
         await B.waitFor(function () { return !sw() && document.activeElement === pill(); }, 3000, "Escape's close and the pill's focus");
+        // Any close holds the pill off for 300 ms (5850-5853).
+        await B.sleep(400);
         await realClick(pill(), "the pill");
         await B.waitFor(function () { return !!sw(); }, 3000, "the switcher again");
         var hb = document.querySelector("#titlebar .tb-head").getBoundingClientRect();
