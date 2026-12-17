@@ -192,6 +192,14 @@
             "limit it, its keyboard, mouse, and macros too.",        // 1054
         Dashboard_RemoteLinkConnect: "Connect by Address",           // 1055
         Dashboard_RemoteLinkConnectButton: "Pair / Connect",         // 1056
+        RemoteLink_PairTitle: "Pair with Another PC?",               // 1060
+        RemoteLink_PairPrompt: "Check that both screens show the same code.", // 1061
+        RemoteLink_Pair: "Pair",                                     // 1062
+        RemoteLink_Reject: "Reject",                                 // 1063
+        RemoteLink_GamepadOnly: "Gamepad Only",                      // 1064
+        RemoteLink_Identity: "Identity",                             // 1065
+        RemoteLink_ConsentWarning: "A paired PC can drive this PC\u2019s gamepad output, and unless you " +
+            "limit it, its keyboard, mouse, and macros too.",        // 1066
         RemoteLink_PairedPeers: "Paired PCs",                        // 1067
         RemoteLink_PairedPeersDescription: "PCs you have paired with for Remote Link. Revoke one to stop it " +
             "connecting. It would have to pair again.",              // 1068
@@ -1719,6 +1727,93 @@
         window.BoxDialogWindow.unmount(v, restore);
     }
 
+    // -- Remote Link pairing --
+    // PadForge's RemoteLinkPairDialog (Views/RemoteLinkPairDialog.xaml and
+    // .xaml.cs), which the box opens as Live.Engine.RemoteLinkPairDialog
+    // when another PC pairs for the first time, and holds until it is
+    // answered (model/RemoteLinkPair.cs). A DialogWindow at its defaults:
+    // 560 wide, no X, the body padded 22,14,22,16 (DialogWindow.cs 31-38).
+    // Its title and the line under it (8-9). The body (28-62): the code in
+    // DialogCodeBox, the identity, the consent warning in DialogWaitBox,
+    // the two boxes, each with its reset, and the note under them. The foot
+    // (17-26) holds Reject, DialogButton, then Pair, DialogPrimaryButton.
+    // Reject is the default and the cancel and takes the focus as the
+    // dialog opens (19, .xaml.cs 19-21), so Enter and Escape answer Reject,
+    // and Pair runs on a click, or on Enter once Tab has brought the focus
+    // to it.
+    var pairShown = null;
+
+    function pairCall(v, name, arg) {
+        var M = model();
+        if (v.live && M) M.invoke(v.obj, name, arg);
+    }
+
+    // A box's row (47-51 and 55-59): a SettingRow at least 36 tall, the
+    // first 10 under the wait box, the box at the row's edge, since the
+    // check box keeps 11 before its mark, which the row takes back, and its
+    // reset, whose Tag names the box (DialogSettingResets.cs 137-142).
+    function pairCheckRow(v, Kit, prop, words, tag) {
+        var row = Kit.settingRow({ minHeight: 36 });
+        row.classList.add("rp-row");
+        var box = checkBox({ vm: v.obj, src: v.src }, prop, words);
+        box.classList.add("rp-check");
+        var reset = Kit.settingReset(v.src, v.obj, "ResetSetting_Click", words, { tag: tag });
+        row.add(box, reset);
+        return row;
+    }
+
+    function openPair(d, before) {
+        var Kit = window.BoxPadKit, Win = window.BoxDialogWindow;
+        var v = pairShown = Win.view(d, before);
+        v.cancel = function () { pairCall(v, "Reject_Click"); };
+        v.enter = function () { pairCall(v, "Reject_Click"); };
+        Win.frame(v, W.RemoteLink_PairTitle, { id: "rp-dlg", cls: "rp-dialog" });
+        Win.subtitle(v, W.RemoteLink_PairPrompt);
+        // The code, compared by eye with the other PC's screen (29-32).
+        var code = S.h("div", "rp-code");
+        var codeText = S.h("span", "rp-code-text");
+        code.appendChild(codeText);
+        v.body.appendChild(code);
+        // The other PC's identity, 8 under the code (34-38).
+        var who = S.h("div", "rp-identity");
+        who.appendChild(S.h("span", "rp-note rp-identity-label", W.RemoteLink_Identity));
+        var idText = S.h("span", "rp-note rp-figure");
+        who.appendChild(idText);
+        v.body.appendChild(who);
+        function texts() {
+            codeText.textContent = str(d.SasTextText);
+            idText.textContent = str(d.IdentityTextText);
+        }
+        texts();
+        v.src.watch(d, ["SasTextText", "IdentityTextText"], texts);
+        // What a paired PC can do, 12 under the identity (40-43).
+        v.body.appendChild(S.h("div", "rp-wait", W.RemoteLink_ConsentWarning));
+        var first = pairCheckRow(v, Kit, "GamepadOnlyChecked", W.RemoteLink_GamepadOnly, "GamepadOnly");
+        first.classList.add("rp-first");
+        v.body.appendChild(first);
+        v.body.appendChild(pairCheckRow(v, Kit, "AssignmentsChecked", W.RemoteLink_AllowAssignments, "AllowAssignments"));
+        // What Allow Remote Assignment Changes lets the other PC do (60-61).
+        v.body.appendChild(S.h("div", "rp-note rp-assign-note", W.RemoteLink_AssignmentPermissionDescription));
+        var reject = S.h("button", "ui-button pr-dlg-button rp-reject", W.RemoteLink_Reject);
+        reject.type = "button";
+        reject.addEventListener("click", function () { pairCall(v, "Reject_Click"); });
+        var pair = S.h("button", "ui-button ember-primary pr-dlg-button rp-pair", W.RemoteLink_Pair);
+        pair.type = "button";
+        pair.addEventListener("click", function () { pairCall(v, "Pair_Click"); });
+        v.foot.appendChild(reject);
+        v.foot.appendChild(pair);
+        Win.mount(v);
+        Win.run(v);
+        reject.focus({ preventScroll: true });
+    }
+
+    function closePair(restore) {
+        var v = pairShown;
+        if (!v) return;
+        pairShown = null;
+        window.BoxDialogWindow.unmount(v, restore);
+    }
+
     // The dialogs the Dashboard holds (root.Live.Engine), from each graph
     // on, as pages/pad-presets.js follows Controller Presets: a new dialog
     // in place of the one shown, none when it goes back to null. Each shows
@@ -1728,7 +1823,10 @@
         if (!M || !M.onGraph) return;
         var followed = [
             { prop: "ChatCommandsDialog", shown: function () { return chatShown; }, open: openChat, close: closeChat },
-            { prop: "CustomTelemetryFormatsDialog", shown: function () { return tfShown; }, open: openTf, close: closeTf }
+            { prop: "CustomTelemetryFormatsDialog", shown: function () { return tfShown; }, open: openTf, close: closeTf },
+            // Last, so a pairing dialog that comes over another goes on
+            // top of it when a graph shows both.
+            { prop: "RemoteLinkPairDialog", shown: function () { return pairShown; }, open: openPair, close: closePair }
         ];
         var rootSrc = null, liveSrc = null, engineSrc = null;
         M.onGraph(function (root) {

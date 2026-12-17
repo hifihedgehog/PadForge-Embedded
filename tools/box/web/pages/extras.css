@@ -1193,3 +1193,45 @@
 /* Remove Profile Picture (89-91): DialogButton, 36 tall at the least with
    16 at its sides, corners 6 and its words at 14, 4 over and under. */
 .ks-dialog .ui-button.ks-button { margin: 4px 0; min-height: 36px; padding: 0 16px; border-radius: 6px; font-size: 14px; }
+
+/* Remote Link's pairing dialog (Views/RemoteLinkPairDialog.xaml). The code
+   (29-32) in DialogCodeBox (Dialogs.xaml 467-476): corners 8 and 14 inside
+   a line of 1 in the soft steel line on the steel band, its digits at 28
+   in the cold color, each as wide as the next, the code in the middle. */
+.rp-dialog .rp-code {
+    padding: 14px;
+    border: var(--Hairline) solid var(--SteelLineSoftBrush);
+    border-radius: 8px;
+    background: var(--SteelBandBrush);
+    color: var(--ColdBrush);
+    font-size: 28px;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+/* The identity (34-38), 8 under the code: Identity in DialogNote
+   (Dialogs.xaml 147-151), 13 in the tertiary text, 6 before the figure in
+   DialogFigureNote (154-157), each digit as wide as the next, both in the
+   row's middle. */
+.rp-dialog .rp-identity { display: flex; align-items: center; margin-top: 8px; }
+.rp-dialog .rp-note { color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
+.rp-dialog .rp-identity-label { margin-right: 6px; }
+.rp-dialog .rp-figure { font-variant-numeric: tabular-nums; }
+/* What a paired PC can do (40-43), 12 under the identity: DialogWaitBox
+   (459-466), corners 8 and 12 by 10 inside a line of 1 in the wait edge on
+   the wait well, its words in the wait text, wrapping. */
+.rp-dialog .rp-wait {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border: var(--Hairline) solid var(--WaitEdgeBrush);
+    border-radius: 8px;
+    background: var(--WaitWellBrush);
+    color: var(--WaitTextBrush);
+    overflow-wrap: break-word;
+}
+/* The two boxes' rows (47-59), the first 10 under the wait box. Each box
+   stands at the row's edge: the check box keeps 11 before its mark, which
+   the row takes back (Margin -11,0,0,0). */
+.rp-dialog .rp-row.rp-first { margin-top: 10px; }
+.rp-dialog .ui-check.rp-check { margin-left: -11px; }
+/* The note under them (60-61): DialogNote, 32 short of the right edge. */
+.rp-dialog .rp-assign-note { margin-right: 32px; }
