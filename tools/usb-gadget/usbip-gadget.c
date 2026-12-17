@@ -621,6 +621,172 @@ static void present_member(struct member *m)
     }
 }
 
+/* ---- several devices as one ---- */
+
+/* The composite the host gets when the command line names several devices
+   at once: a device of class 00 with
+   member 0's IDs, strings and USB version, and one configuration that holds
+   every member's interfaces one after another under new numbers, with their
+   endpoints under new numbers, IN and OUT counted apart. Windows takes a
+   class 00 device with more than one interface and one configuration as
+   composite and gives each interface a child of its own,
+   and Linux binds a
+   driver to each interface. A string index s of member k above 0 is served
+   as 0x40 + 16 * (k - 1) + s. Every member is a HID device of one speed for
+   now, the members BoxGadget puts on one port together: a HID interface's
+   class descriptor names no other interface or endpoint, so the members'
+   descriptors need no other rewriting. */
+#define MAX_PORT_EPS 7 /* dwc2's IN and OUT endpoints beside endpoint 0 on a Pi (usb-endpoint-budgets.md) */
+#define STRING_BASE 0x40
+#define STRING_SPAN 16
+
+/* Why the members cannot make one composite, or NULL. */
+static const char *composite_refusal(void)
+{
+    int ins = 0, outs = 0;
+    for (int k = 0; k < nmembers; k++) {
+        struct member *m = &members[k];
+        if (m->speed != members[0].speed)
+            return "the devices differ in speed";
+        int seen[2][16] = { { 0 } };
+        for (int i = m->config_desc[0]; i + 2 <= m->config_len && m->config_desc[i] >= 2; i += m->config_desc[i]) {
+            const uint8_t *d = m->config_desc + i;
+            if (d[1] == USB_DT_INTERFACE && d[0] >= USB_DT_INTERFACE_SIZE && d[5] != USB_CLASS_HID)
+                return "a device has an interface that is not HID";
+            if (d[1] != USB_DT_INTERFACE && d[1] != USB_DT_ENDPOINT && d[1] != 0x21)
+                return "a device carries a descriptor a composite does not rewrite";
+            if (d[1] == USB_DT_ENDPOINT && d[0] >= USB_DT_ENDPOINT_SIZE && !seen[(d[2] & USB_DIR_IN) != 0][d[2] & 0x0f]++) {
+                if (d[2] & USB_DIR_IN)
+                    ins++;
+                else
+                    outs++;
+            }
+        }
+    }
+    if (ins > MAX_PORT_EPS || outs > MAX_PORT_EPS)
+        return "the devices need more endpoints than the port has";
+    return NULL;
+}
+
+/* Builds the composite's descriptors and maps from the members. */
+static void present_composite(void)
+{
+    uint8_t *c = config_desc;
+    int n = USB_DT_CONFIG_SIZE, ifaces = 0, next[2] = { 1, 1 }, power = 0, attributes = 0x80;
+    memset(iface_map, 0, sizeof iface_map);
+    memset(ep_map, 0, sizeof ep_map);
+    for (int k = 0; k < nmembers; k++) {
+        struct member *m = &members[k];
+        int base = ifaces, count = 0, numbered[2][16] = { { 0 } };
+        attributes |= m->config_desc[7] & 0x60;
+        power += m->config_desc[8];
+        for (int i = m->config_desc[0]; i + 2 <= m->config_len && m->config_desc[i] >= 2; i += m->config_desc[i]) {
+            const uint8_t *d = m->config_desc + i;
+            if (i + d[0] > m->config_len || n + d[0] > MAX_XFER)
+                die("the composite's configuration descriptor is too long", NULL);
+            uint8_t *o = c + n;
+            memcpy(o, d, d[0]);
+            if (d[1] == USB_DT_INTERFACE && d[0] >= USB_DT_INTERFACE_SIZE) {
+                o[2] = (uint8_t)(base + d[2]);
+                if (d[2] + 1 > count)
+                    count = d[2] + 1;
+                iface_map[o[2]].m = m;
+                iface_map[o[2]].number = d[2];
+                if (k > 0)
+                    o[8] = d[8] && d[8] < STRING_SPAN ? (uint8_t)(STRING_BASE + STRING_SPAN * (k - 1) + d[8]) : 0;
+            } else if (d[1] == USB_DT_ENDPOINT && d[0] >= USB_DT_ENDPOINT_SIZE) {
+                int in = (d[2] & USB_DIR_IN) != 0, number = numbered[in][d[2] & 0x0f];
+                if (!number) {
+                    number = numbered[in][d[2] & 0x0f] = next[in]++;
+                    ep_map[in][number].m = m;
+                    ep_map[in][number].number = d[2];
+                }
+                o[2] = (uint8_t)((d[2] & USB_DIR_IN) | number);
+            }
+            n += d[0];
+        }
+        ifaces += count;
+        printf("%.6f composite: device %d is interfaces %d to %d\n", now_s(), k, base, ifaces - 1);
+    }
+    c[0] = USB_DT_CONFIG_SIZE;
+    c[1] = USB_DT_CONFIG;
+    c[2] = (uint8_t)n;
+    c[3] = (uint8_t)(n >> 8);
+    c[4] = (uint8_t)ifaces;
+    c[5] = 1;
+    c[6] = 0;
+    c[7] = (uint8_t)attributes;
+    c[8] = (uint8_t)(power < 250 ? power : 250);
+    config_len = n;
+    memcpy(device_desc, members[0].device_desc, sizeof device_desc);
+    device_desc[4] = device_desc[5] = device_desc[6] = 0;
+    device_desc[7] = 64;
+    device_desc[17] = 1;
+    device_speed = members[0].speed;
+}
+
+/* What composite_route answers itself: the length of the answer it put in
+   DATA, or why the request stalls. */
+static int route_length;
+static const char *route_refusal;
+
+/* The member a request goes to in a composite, with its interface, endpoint
+   or string number put back to the member's own in ROUTED. NULL when the
+   bridge answers the request itself from the composite's descriptors, put in
+   DATA, or when it names nothing the composite has (route_refusal). */
+static struct member *composite_route(const struct usb_ctrlrequest *c, uint8_t routed[8], uint8_t *data)
+{
+    int recipient = c->bRequestType & USB_RECIP_MASK, type = c->bRequestType & USB_TYPE_MASK;
+    int kind = le16toh(c->wValue) >> 8, index = le16toh(c->wValue) & 0xff, w = le16toh(c->wIndex) & 0xff;
+    memcpy(routed, c, 8);
+    route_refusal = NULL;
+    route_length = 0;
+    if (type == USB_TYPE_STANDARD && c->bRequest == USB_REQ_GET_DESCRIPTOR && recipient == USB_RECIP_DEVICE) {
+        if (kind == USB_DT_DEVICE) {
+            memcpy(data, device_desc, sizeof device_desc);
+            route_length = (int)sizeof device_desc;
+            return NULL;
+        }
+        if (kind == USB_DT_CONFIG) {
+            memcpy(data, config_desc, (size_t)config_len);
+            route_length = config_len;
+            return NULL;
+        }
+        if (kind == USB_DT_OTHER_SPEED_CONFIG) {
+            route_refusal = "the composite has no other-speed configuration";
+            return NULL;
+        }
+        if (kind == USB_DT_STRING && index >= STRING_BASE) {
+            int k = 1 + (index - STRING_BASE) / STRING_SPAN, s = (index - STRING_BASE) % STRING_SPAN;
+            if (k >= nmembers || !s) {
+                route_refusal = "no device has that string";
+                return NULL;
+            }
+            routed[2] = (uint8_t)s;
+            return &members[k];
+        }
+        return &members[0];
+    }
+    if (recipient == USB_RECIP_INTERFACE) {
+        if (!iface_map[w].m) {
+            route_refusal = "no device has that interface";
+            return NULL;
+        }
+        routed[4] = (uint8_t)iface_map[w].number;
+        return iface_map[w].m;
+    }
+    if (recipient == USB_RECIP_ENDPOINT && (w & 0x0f)) {
+        int in = (w & USB_DIR_IN) != 0;
+        if (!ep_map[in][w & 0x0f].m) {
+            route_refusal = "no device has that endpoint";
+            return NULL;
+        }
+        routed[4] = (uint8_t)ep_map[in][w & 0x0f].number;
+        return ep_map[in][w & 0x0f].m;
+    }
+    return &members[0];
+}
+
 /* ---- Raw Gadget: the control endpoint ---- */
 
 static int fd = -1;
@@ -1399,7 +1565,19 @@ static void control(const struct usb_ctrlrequest *c)
     char text[160];
 
     struct member *cm = &members[0]; /* the member the request goes to */
+    uint8_t routed[8];
     reroute_wait();
+    if (nmembers > 1) {
+        cm = composite_route(c, routed, ep0.data);
+        if (!cm) {
+            if (route_refusal)
+                stall(c, route_refusal);
+            else
+                answer(c, (size_t)route_length);
+            return;
+        }
+        setup = routed;
+    }
     if (in && length) {
         status = control_xfer(cm, setup, NULL, 0, ep0.data, sizeof ep0.data, &n, CONTROL_TIMEOUT_MS);
         if (status != 0) {
@@ -1416,7 +1594,17 @@ static void control(const struct usb_ctrlrequest *c)
     }
 
     if (type == USB_TYPE_STANDARD && c->bRequest == USB_REQ_SET_CONFIGURATION && !in) {
-        status = control_xfer(cm, setup, NULL, 0, NULL, 0, NULL, CONTROL_TIMEOUT_MS);
+        if (nmembers > 1) {
+            /* Each member takes its own configuration, or none. */
+            status = 0;
+            for (int k = 0; k < nmembers && status == 0; k++) {
+                uint8_t each[8] = { 0, USB_REQ_SET_CONFIGURATION, (value & 0xff) ? members[k].config_desc[5] : 0, 0, 0, 0,
+                                    0, 0 };
+                status = control_xfer(&members[k], each, NULL, 0, NULL, 0, NULL, CONTROL_TIMEOUT_MS);
+            }
+        } else {
+            status = control_xfer(cm, setup, NULL, 0, NULL, 0, NULL, CONTROL_TIMEOUT_MS);
+        }
         if (status != 0) {
             stall(c, status_text(status, text, sizeof text));
             return;
@@ -1670,10 +1858,17 @@ int main(int argc, char **argv)
         reader_start(m);
         read_descriptors(m);
     }
-    if (nmembers > 1)
-        die("several devices on one port are not served yet", NULL);
-    present_member(&members[0]);
-    pid_patch_prepare(&members[0]);
+    if (nmembers > 1) {
+        const char *refusal = composite_refusal();
+        if (refusal)
+            die("the devices cannot share the port", refusal);
+        present_composite();
+        printf("%.6f composite: %d devices, %d interfaces, %d bytes of configuration\n", now_s(), nmembers,
+               config_desc[4], config_len);
+    } else {
+        present_member(&members[0]);
+        pid_patch_prepare(&members[0]);
+    }
     if (device_speed != USB_SPEED_FULL && device_speed != USB_SPEED_HIGH)
         die("the device's speed is neither full nor high", NULL);
 
