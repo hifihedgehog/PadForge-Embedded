@@ -29,6 +29,18 @@
 
     var pairShown = null, promptShown = null;
 
+    // Whether a key was the input the page took last, which InitialFocus
+    // reads as KeyboardPopup.FromKeyboard (Common/KeyboardPopup.cs 27), as
+    // pages/devices-sdl.js follows it. The key that opens a dialog comes
+    // before the dialog, so the page follows its input from the start.
+    var keyLast = false;
+    ["keydown", "keyup"].forEach(function (t) {
+        global.addEventListener(t, function () { keyLast = true; }, true);
+    });
+    ["pointerdown", "pointerup", "wheel"].forEach(function (t) {
+        global.addEventListener(t, function () { keyLast = false; }, { capture: true, passive: true });
+    });
+
     function model() { return global.padforge && global.padforge.model; }
     function known(o) { return o && typeof o === "object" && o.$id !== undefined ? o : null; }
     function list(v) { return Array.isArray(v) ? v.filter(Boolean) : []; }
@@ -274,11 +286,21 @@
         v.src.offs.push(function () { if (rowsSrc) rowsSrc.close(); });
         drawRows();
         showStatus();
+        var fromKeyboard = keyLast;
         Win.mount(v);
         Win.run(v);
         // The search runs while the dialog shows the box's family.
         call(bt, "Search", true);
-        pair.focus({ preventScroll: true });
+        // InitialFocus.First on the body (48, Common/InitialFocus.cs
+        // 34-48): when a key opened the dialog, its first control takes the
+        // focus, the Controller Family picker, and when the mouse did,
+        // nothing does.
+        if (fromKeyboard && !v.frame.contains(document.activeElement)) {
+            var first = Array.prototype.slice.call(v.body.querySelectorAll("select, input, button, [tabindex]")).filter(function (e) {
+                return !e.disabled && e.tabIndex >= 0 && e.getClientRects().length > 0;
+            })[0];
+            if (first) first.focus({ preventScroll: true });
+        }
     }
 
     function closePair(restore) {
