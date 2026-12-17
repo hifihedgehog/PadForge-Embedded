@@ -146,6 +146,33 @@
 .pv-ring-band { border-width: 4px; opacity: 0.28; }
 .pv-ring-line[hidden], .pv-ring-band[hidden] { display: none; }
 
+/* The touch sensors' capsules (TouchSensorStrip, 3607-3613): side by side,
+   centered at the picture's top, 8 under it, over the picture and under
+   the ring. A capsule is 3 from its neighbors, corners 10, a line of 1 and
+   9,2,9,3 inside, its label at 12 in the text color with a hand pointer
+   (TouchSensorStrip.cs 185-197). At rest it fills with #888888 at 0x30 and
+   its line takes it at 0x60, lit it fills with the accent, flashing with
+   the accent's flash color, and under the pointer or while it flashes its
+   line takes the accent's light (48-52 and 229-235, ThemeLook.cs 47-53). */
+.pv-touch-strip { position: absolute; top: 8px; left: 50%; z-index: 1; display: flex; transform: translateX(-50%); }
+.pv-touch-strip[hidden] { display: none; }
+.pv-touch {
+    flex: none;
+    box-sizing: border-box;
+    margin: 0 3px;
+    padding: 2px 9px 3px;
+    border: 1px solid rgba(136, 136, 136, 0.376);
+    border-radius: 10px;
+    background: rgba(136, 136, 136, 0.188);
+    color: var(--TextFillColorPrimaryBrush);
+    font-size: 12px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.pv-touch.lit { background: var(--EmberColor); }
+.pv-touch.flash { background: var(--EmberFlashColor, #FFA500); }
+.pv-touch.edge { border-color: var(--EmberLightColor, #FFA24D); }
+
 /* The 2D/3D button at a model's top left: PadForge's ViewModeToggle
    (3634-3642), margin 8 and padding 6 by 4 around a 16 glyph. It is a plain
    Button, so the app's Button style makes it at least 36 tall, its own

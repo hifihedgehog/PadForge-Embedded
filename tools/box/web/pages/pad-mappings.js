@@ -41,6 +41,10 @@
         Pad_View_List: "List",                       // 396
         Pad_SwitchTo2D: "Switch to 2D view",         // 2389
         Pad_SwitchTo3D: "Switch to 3D view",         // 2390
+        Mapping_CapSenseLeftStickTouch: "Left Stick Touch",     // 3187
+        Mapping_CapSenseRightStickTouch: "Right Stick Touch",   // 3188
+        Mapping_CapSenseLeftGripTouch: "Left Grip Touch",       // 3189
+        Mapping_CapSenseRightGripTouch: "Right Grip Touch",     // 3190
         Mapping_FilterSearch_Placeholder: "Filter outputs and inputs",                                       // 5341
         Mapping_FilterSearch_Tooltip: "Shows only the rows and inputs that match. Press Ctrl+F to type here.", // 5342
         Mapping_FilterDevices_Tooltip: "Choose which devices’ inputs the pickers offer",                     // 5343
@@ -464,6 +468,12 @@
         this.ringBand = this.ring.appendChild(h("div", "pv-ring-band"));
         this.ringLine = this.ring.appendChild(h("div", "pv-ring-line"));
         this.ringBand.hidden = this.ringLine.hidden = true;
+        // The touch sensors' capsules (TouchSensors, PadPage.xaml
+        // 3607-3613), over the picture and under the ring, which the page
+        // fills (drawTouch).
+        this.strip = h("div", "pv-touch-strip");
+        this.strip.hidden = true;
+        this.touch = { key: null, caps: {}, hovered: {}, flash: null, on: false, timer: 0 };
         var self = this;
         this.observer = new ResizeObserver(function () { self.refit(); });
         this.observer.observe(this.stage);
@@ -496,6 +506,8 @@
     // TryGetPickBounds on the view that shows: where it draws the control
     // a mapping target names, in the stage's own pixels, or null.
     View.prototype.pickBounds = function (target) {
+        var capsule = touchBounds(this, target);
+        if (capsule) return capsule;
         return this.viewing && this.model ? this.model.pickBounds(target) : null;
     };
 
@@ -520,6 +532,7 @@
     };
 
     View.prototype.dispose = function () {
+        stopTouchFlash(this.touch);
         this.observer.disconnect();
         this.key = "";
         this.clear();
@@ -594,7 +607,9 @@
             this.toggle.setAttribute("aria-label", this.toggle.title);
             this.stage.appendChild(this.toggle);
         }
-        this.stage.insertBefore(this.ring, this.toggle.parentNode === this.stage ? this.toggle : null);
+        var over = this.toggle.parentNode === this.stage ? this.toggle : null;
+        this.stage.insertBefore(this.strip, over);
+        this.stage.insertBefore(this.ring, over);
         if (this.pose) this.apply(this.pose);
         if (this.onChange) this.onChange();
     };
@@ -811,6 +826,7 @@
             hear(cfg, "*", followView, els.configOffs);
         }
         picture.show(infoOf(pad));
+        drawTouch();
         queuePose();
     }
 
@@ -837,6 +853,119 @@
         if (t == null) return;
         pick(t);
         run(sec.pad, "ControllerElementRecordRequested", t);
+    }
+
+    // TouchSensorStrip (Views/TouchSensorStrip.cs, PadPage.xaml 3607-3613):
+    // a Valve slot's capacitive sensors, the stick tops on the Steam Deck
+    // and the 2026 pad and the grips on the 2026 pad, as capsules side by
+    // side at the picture's top, 8 under it and centered, over whichever
+    // picture shows. An Extended slot shows a capsule for each touch role
+    // its profile's wire table carries, and any other slot none
+    // (RolesFor, 94-101). A capsule, 3 at its sides, corners 10, a line of
+    // 1 and 9,2,9,3 inside, carries its label at 12 and as its tooltip
+    // (185-197). It fills in the accent while its output is on, in the
+    // accent's flash color every other 400 ms while its row records, and
+    // takes the accent's light on its line under the pointer and while it
+    // flashes (Paint, UpdateFlash and StopFlash, 229-263). A press on it records its
+    // row as a press on a control of the picture does (202-206,
+    // onPictureRecord), and its click lets go of nothing. The capsules come
+    // first when the ring looks for the picked control (PicturesWithPick,
+    // PadPage.xaml.cs 436-448), and a capsule's ends are round (216-224).
+    var TOUCH_ROLES = ["LeftStickTouch", "RightStickTouch", "LeftGripTouch", "RightGripTouch"];
+    var TOUCH_WORDS = {
+        LeftStickTouch: MW.Mapping_CapSenseLeftStickTouch, RightStickTouch: MW.Mapping_CapSenseRightStickTouch,
+        LeftGripTouch: MW.Mapping_CapSenseLeftGripTouch, RightGripTouch: MW.Mapping_CapSenseRightGripTouch
+    };
+
+    function touchRoles(pad) {
+        var map = global.BoxNintendoMap, roles = [];
+        if (!pad || !map || typeOf(pad) !== "Extended" || !isText(pad.ProfileId)) return roles;
+        TOUCH_ROLES.forEach(function (role) { if (map.indexOf(pad.ProfileId, role) >= 0) roles.push(role); });
+        return roles;
+    }
+
+    // RoleOf (103-113): the role a target names, through the wire table
+    // for a raw row.
+    function touchRoleOf(target, profileId) {
+        if (!isText(target)) return null;
+        var map = global.BoxNintendoMap;
+        var role = target.indexOf("Raw") === 0 ? (map ? map.toPreview(target, profileId) : null) : target;
+        return TOUCH_ROLES.indexOf(role) >= 0 ? role : null;
+    }
+
+    function touchBounds(view, target) {
+        if (view.strip.hidden || !view.strip.isConnected) return null;
+        var role = touchRoleOf(target, sec && sec.pad ? sec.pad.ProfileId : null);
+        var cap = role ? view.touch.caps[role] : null;
+        if (!cap) return null;
+        var r = cap.getBoundingClientRect(), o = view.ring.getBoundingClientRect();
+        if (!(r.width > 0)) return null;
+        return { x: r.left - o.left, y: r.top - o.top, width: r.width, height: r.height, round: true };
+    }
+
+    function paintTouch(st, role) {
+        var cap = st.caps[role];
+        if (!cap) return;
+        var flashing = st.flash === role && st.on;
+        cap.classList.toggle("flash", flashing);
+        cap.classList.toggle("lit", !flashing && !!sec && !!sec.pad && sec.pad[role] === true);
+        cap.classList.toggle("edge", st.hovered[role] === true || st.flash === role);
+    }
+
+    function stopTouchFlash(st) {
+        if (st.timer) global.clearInterval(st.timer);
+        st.timer = 0;
+        var was = st.flash;
+        st.flash = null;
+        st.on = false;
+        if (was) paintTouch(st, was);
+    }
+
+    function flashTouch(st, target) {
+        var role = sec && sec.pad ? touchRoleOf(target, sec.pad.ProfileId) : null;
+        if (role === st.flash) return;
+        stopTouchFlash(st);
+        if (!role || !st.caps[role]) return;
+        st.flash = role;
+        st.on = true;
+        st.timer = global.setInterval(function () {
+            st.on = !st.on;
+            paintTouch(st, st.flash);
+        }, 400);
+        paintTouch(st, role);
+    }
+
+    // Rebuild (175-213), for the slot's type and profile: the capsules
+    // again when the roles change, then their look.
+    function drawTouch() {
+        if (!picture) return;
+        var st = picture.touch, pad = sec && sec.pad, roles = touchRoles(pad), key = roles.join("|");
+        if (key !== st.key) {
+            stopTouchFlash(st);
+            picture.strip.textContent = "";
+            st.caps = {};
+            st.hovered = {};
+            roles.forEach(function (role) {
+                var cap = picture.strip.appendChild(h("div", "pv-touch", TOUCH_WORDS[role]));
+                cap.title = TOUCH_WORDS[role];
+                cap.setAttribute("aria-label", TOUCH_WORDS[role]);
+                cap.setAttribute("data-role", role);
+                cap.addEventListener("mouseenter", function () { st.hovered[role] = true; paintTouch(st, role); });
+                cap.addEventListener("mouseleave", function () { st.hovered[role] = false; paintTouch(st, role); });
+                cap.addEventListener("mousedown", function (e) {
+                    if (e.button !== 0) return;
+                    e.stopPropagation();
+                    onPictureRecord(role);
+                });
+                cap.addEventListener("click", function (e) { e.stopPropagation(); });
+                st.caps[role] = cap;
+            });
+            st.key = key;
+            picture.strip.hidden = roles.length === 0;
+            queueRing();
+        }
+        flashTouch(st, pad ? pad.CurrentRecordingTarget : null);
+        roles.forEach(function (role) { paintTouch(st, role); });
     }
 
     // PickedTargets (PadViewModel.Sections.cs 298-314): the picked row's
@@ -5127,7 +5256,11 @@
             followView();
         } else if (POSE_MEMBERS.indexOf(prop) >= 0) {
             queuePose();
+            if (picture && TOUCH_ROLES.indexOf(prop) >= 0) paintTouch(picture.touch, prop);
+        } else if (prop === "LeftGripTouch" || prop === "RightGripTouch") {
+            if (picture) paintTouch(picture.touch, prop);
         } else if (prop === "CurrentRecordingTarget") {
+            if (picture) flashTouch(picture.touch, value);
             onRecordingTarget(value);
         } else if (prop === "MapAllPromptText") {
             schedule("line");
