@@ -196,6 +196,36 @@
         // catalog's words, so each runs its own steps.
         { type: "TriggerEffect", flag: "IsTriggerEffectType", run: triggerEffect },
         { type: "TriggerEffectStop", flag: "IsTriggerEffectStopType", run: triggerEffectStop },
+        // Set Axis (StepFieldsAnyAxisValue, 15610-15662): Axis and Value,
+        // which the view model keeps to -100 through 100. Release Axis
+        // Latches (StepFieldsAxisLatchRelease, 15663-15701): Axis alone.
+        // Hold Axis (StepFieldsAxisYieldCapable, 15704-15711): Yield to
+        // Physical Input. Mouse Wheel Tap (StepFieldsAnyWheelTap,
+        // 15715-15729): the tick count and Scroll Horizontal. The resets put
+        // back None, 0 and off (SettingResetCommands.cs 1746-1766 and
+        // 2143-2146).
+        {
+            type: "AxisSet", flag: "IsAnyAxisValueType", rows: [
+                { prop: "AxisTarget", pf: 15614, kind: "combo", value: "LeftStickY", reset: 15646, def: "None" },
+                { prop: "AxisValuePercent", pf: 15655, kind: "text", typed: "150", value: 100, shows: "100", reset: 15657, def: 0, defShows: "0" }
+            ]
+        },
+        {
+            type: "AxisLatchRelease", flag: "IsAxisLatchReleaseType", rows: [
+                { prop: "AxisTarget", pf: 15666, kind: "combo", value: "RightTrigger", reset: 15699, def: "None" }
+            ]
+        },
+        {
+            type: "AxisHold", flag: "IsAxisYieldCapableType", rows: [
+                { prop: "AxisYieldToPhysical", pf: 15707, kind: "switch", value: true, reset: 15709, def: false }
+            ]
+        },
+        {
+            type: "MouseWheelTap", flag: "IsAnyWheelTapType", rows: [
+                { prop: "AxisValue", pf: 15719, kind: "text", typed: "3", value: 3, shows: "3", reset: 15720, def: 0, defShows: "0" },
+                { prop: "WheelHorizontal", pf: 15724, kind: "switch", value: true, reset: 15726, def: false }
+            ]
+        },
         // Mouse Move (StepFieldsMouseMove, 15924-16008). The source axis row
         // shows while the virtual controller is the source and the device
         // rows while the assigned devices are (MacroItem.cs 3581-3585), so
