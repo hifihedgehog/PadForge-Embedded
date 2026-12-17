@@ -1178,13 +1178,16 @@ static void *out_loop(void *arg)
             printf("%.6f %s: read failed, %s\n", now_s(), what, strerror(errno));
             break;
         }
-        hexline(what, r.data, (size_t)n);
+        /* Counted before anything else, so control() cannot pass its wait
+           between the read and the submit. */
         int status = 0, rerouted = as_set_report && n > 0;
+        if (rerouted)
+            reroute_add(1);
+        hexline(what, r.data, (size_t)n);
         struct slot *s;
         if (rerouted) {
             const uint8_t setup[8] = { USB_DIR_OUT | USB_TYPE_CLASS | USB_RECIP_INTERFACE, 0x09 /* SET_REPORT */,
                                        r.data[0], 2 /* Output */, (uint8_t)e->iface, 0, (uint8_t)n, (uint8_t)(n >> 8) };
-            reroute_add(1);
             s = submit(0, 0, setup, r.data, n, 0);
         } else
             s = submit(e->addr & 0x0f, 0, NULL, r.data, n, e->interval);
