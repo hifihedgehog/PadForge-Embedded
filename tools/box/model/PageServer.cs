@@ -3,9 +3,10 @@
 // model host (CoreHost.cs). The admission, the files and the socket's loops
 // are those of tools/box/Box.cs (Admitted, Map,
 // SendFile, Live and CutStalled). The routes of the identity that ran
-// beside PadForge (/api/status, /api/profiles, /api/identity, /api/layout,
-// /api/logs) and the socket's pose and status messages are gone: PadForge's
-// own view models carry that state now.
+// beside PadForge (/api/status, /api/profiles, /api/identity, /api/logs) and
+// the socket's pose and status messages are gone: PadForge's own view models
+// carry that state now. /api/layout stays, answered by PadForge's own
+// handler (WebLayouts.cs).
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -187,6 +188,9 @@ public sealed class PageServer
                     return;
                 case "/":
                     await SendFile(res, Path.Combine(_o.Web, "index.html"));
+                    return;
+                case "/api/layout":
+                    WebLayouts.Serve(ctx);
                     return;
             }
             if (path.StartsWith(TransferPath, StringComparison.Ordinal))
