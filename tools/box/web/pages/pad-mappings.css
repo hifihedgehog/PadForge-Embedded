@@ -214,6 +214,70 @@
 .pv-corner-tools { position: absolute; top: 8px; right: 8px; z-index: 3; display: flex; align-items: center; }
 .pv-colorway { min-width: 130px; margin-right: 8px; }
 .pv-colorway-reset { margin: 0 8px 0 4px; }
+/* The legend's toggle (ControllerModel2DView.xaml 43-49): an EmberIconButton
+   (App.xaml 666-706), 4 before it, its tag glyph at 14. While the legend is
+   on, the glyph and the edge are cold (UpdateAnnotationToggleChrome). */
+.ui-button.icon.pv-legend-toggle { margin-left: 4px; color: var(--TextFillColorPrimaryBrush); }
+.ui-button.icon.pv-legend-toggle.on { color: var(--ColdBrush); border-color: var(--ColdBrush); }
+
+/* The 2D view's legend (ControllerModel2DView.xaml 20-24 and
+   .Annotations.cs): a layer over the drawing, under the ring and the
+   buttons, outside the drawing's scale, where only the chips take the
+   pointer. A chip is 20 tall, corners 6, a line of 1 and 6 by 1 inside,
+   steel raised with the soft steel line, its name at 12 in the tabular
+   figures in the secondary text (659-697, LegendColumn.cs 28). A leader
+   is a cold line of 1 at 0.40 (699-706). The wiring strip at the foot has
+   the chip's steel, corners 6, a line of 1 and 10 by 6 inside (598-619). */
+.pv-legend { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+.pv-legend[hidden] { display: none; }
+.pv-legend-lines { position: absolute; left: 0; top: 0; overflow: visible; }
+.pv-legend-leader { stroke: var(--ColdBrush); stroke-width: 1px; opacity: 0.4; }
+.pv-legend-chip {
+    position: absolute;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    height: 20px;
+    padding: 1px 6px;
+    border: 1px solid var(--SteelLineSoftBrush);
+    border-radius: 6px;
+    background: var(--SteelRaisedBrush);
+    white-space: nowrap;
+    cursor: pointer;
+    pointer-events: auto;
+}
+.pv-legend-chip[hidden] { display: none; }
+.pv-legend-words { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--TextFillColorSecondaryBrush); }
+.pv-legend-strip {
+    position: absolute;
+    z-index: 60;
+    box-sizing: border-box;
+    padding: 6px 10px;
+    border: 1px solid var(--SteelLineSoftBrush);
+    border-radius: 6px;
+    background: var(--SteelRaisedBrush);
+    pointer-events: none;
+}
+.pv-legend-strip[hidden] { display: none; }
+
+/* The wiring readout both views' legends show (BuildAnnotationDetailContent,
+   ControllerModel2DView.Annotations.cs 481-586, viewer3d.js
+   annotationDetail): the sources stacked at the left, each with its
+   device's kind at 10 in the tertiary text, 5 before its words, the source
+   cold and its device tertiary at 12, wrapping as a pair. One arrow at 13,
+   10 each side, points into the output, ember at 12. A row 2 under the
+   one above, and a "+N" tail 15 in. */
+.legend-detail { display: grid; grid-template-columns: auto auto auto; align-items: center; }
+.legend-detail-bare { grid-column: 1 / span 3; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--TextFillColorSecondaryBrush); }
+.legend-detail-line { display: flex; align-items: center; }
+.legend-detail-kind { flex: none; margin-right: 5px; color: var(--TextFillColorTertiaryBrush); }
+.legend-detail-words { font-size: 12px; overflow-wrap: break-word; }
+.legend-detail-source { font-variant-numeric: tabular-nums; color: var(--ColdBrush); }
+.legend-detail-sep { white-space: pre; color: var(--TextFillColorTertiaryBrush); }
+.legend-detail-device { color: var(--TextFillColorTertiaryBrush); }
+.legend-detail-tail { margin: 2px 0 0 15px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--TextFillColorTertiaryBrush); }
+.legend-detail-arrow { margin: 0 10px; font-size: 13px; color: var(--TextFillColorTertiaryBrush); }
+.legend-detail-output { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--EmberBrush); overflow-wrap: break-word; }
 
 /* The raw controls of an Extended slot without art: PadForge's
    ControllerSchematicView in its dark brushes (ControllerSchematicView.xaml.cs

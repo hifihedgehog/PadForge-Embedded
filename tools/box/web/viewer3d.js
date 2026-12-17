@@ -3681,11 +3681,330 @@
         });
     }
 
+    // ---------------------------------------------------------------
+    // The pictures' legend, which the 3D view and the 2D view share
+    // (Views/LegendColumn.cs, Views/TagLight.cs, and the wiring each
+    // view's Annotations.cs builds alike)
+    // ---------------------------------------------------------------
+
+    // LegendColumn (LegendColumn.cs 25-38): a chip's height, the room
+    // between two chips where the picture has it and the least in a short
+    // picture, and the room a column keeps to the picture's top and foot.
+    var LEGEND = { chipHeight: 20, gap: 6, leastGap: 2, edgeMargin: 8 };
+
+    // Tops (44-84): the top of each chip of a column. anchors are the
+    // heights its controls are drawn at, from the top one down, height the
+    // picture's, and cornerBottom how far down the buttons in its corners
+    // reach, 0 for none.
+    function legendTops(anchors, height, cornerBottom) {
+        var count = anchors ? anchors.length : 0;
+        var tops = [];
+        if (count === 0) return tops;
+        var foot = height - LEGEND.edgeMargin;
+        var chips = count * LEGEND.chipHeight;
+        function gapFrom(from) { return count > 1 ? Math.min(LEGEND.gap, (foot - from - chips) / (count - 1)) : LEGEND.gap; }
+        var top = Math.max(LEGEND.edgeMargin, cornerBottom + LEGEND.gap);
+        var gap = gapFrom(top);
+        if (gap < LEGEND.leastGap) {
+            top = LEGEND.edgeMargin;
+            gap = Math.max(LEGEND.leastGap, gapFrom(top));
+        }
+        var previousBottom = top - gap;
+        for (var i = 0; i < count; i++) {
+            tops[i] = Math.max(anchors[i] - LEGEND.chipHeight / 2, previousBottom + gap);
+            previousBottom = tops[i] + LEGEND.chipHeight;
+        }
+        if (tops[count - 1] + LEGEND.chipHeight > foot) {
+            tops[count - 1] = foot - LEGEND.chipHeight;
+            for (var j = count - 2; j >= 0; j--) tops[j] = Math.min(tops[j], tops[j + 1] - LEGEND.chipHeight - gap);
+            tops[0] = Math.max(tops[0], top);
+        }
+        return tops;
+    }
+
+    // Order (96-117): which chip stands at each place, so that no two
+    // leaders cross. anchors are the controls' points ({ x, y }) in the
+    // order legendTops had their heights, ends where each chip's leader
+    // meets its chip, and tops the places.
+    function legendOrder(anchors, ends, tops) {
+        var count = anchors ? anchors.length : 0;
+        var order = [];
+        for (var i = 0; i < count; i++) order[i] = i;
+        function end(place) { return { x: ends[order[place]], y: tops[place] + LEGEND.chipHeight / 2 }; }
+        for (var pass = 0; pass < count; pass++) {
+            var traded = false;
+            for (var k = 0; k + 1 < count; k++) {
+                if (!legendCross(anchors[order[k]], end(k), anchors[order[k + 1]], end(k + 1))) continue;
+                var t = order[k];
+                order[k] = order[k + 1];
+                order[k + 1] = t;
+                traded = true;
+            }
+            if (!traded) break;
+        }
+        return order;
+    }
+
+    // Cross (121-128).
+    function legendCross(p1, p2, q1, q2) {
+        function side(a, b, c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }
+        var d1 = side(q1, q2, p1), d2 = side(q1, q2, p2);
+        var d3 = side(p1, p2, q1), d4 = side(p1, p2, q2);
+        return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+    }
+
+    // TagLight (TagLight.cs 18-30): the steps of ember between dark and
+    // lit, the level under which a control is at rest, and the share of
+    // ember a tag takes as its control leaves rest.
+    var TAG = { steps: 16, rest: 0.02, firstShare: 0.35 };
+
+    // AnalogLevel (35-44): a trigger's pull and a stick axis's deflection
+    // to either side, 0 at rest to 1, or null for a control that is on or
+    // off.
+    function tagAnalogLevel(pad, control) {
+        function n(v) { return +v || 0; }
+        switch (control) {
+            case "LeftTrigger": return n(pad.LeftTrigger);
+            case "RightTrigger": return n(pad.RightTrigger);
+            case "LeftThumbAxisX": return Math.abs(n(pad.ThumbLX) - 0.5) * 2;
+            case "LeftThumbAxisY": return Math.abs(n(pad.ThumbLY) - 0.5) * 2;
+            case "RightThumbAxisX": return Math.abs(n(pad.ThumbRX) - 0.5) * 2;
+            case "RightThumbAxisY": return Math.abs(n(pad.ThumbRY) - 0.5) * 2;
+            default: return null;
+        }
+    }
+
+    // StepOf (48-53). Math.Round rounds half to even.
+    function tagStepOf(level) {
+        if (!(level >= TAG.rest)) return 0;
+        var share = TAG.firstShare + (1 - TAG.firstShare) * Math.min(1, level);
+        return Math.max(1, Math.min(TAG.steps, roundEven(share * TAG.steps)));
+    }
+
+    function roundEven(v) {
+        var f = Math.floor(v), d = v - f;
+        if (d > 0.5) return f + 1;
+        if (d < 0.5) return f;
+        return f % 2 === 0 ? f : f + 1;
+    }
+
+    // A theme brush's color as [r, g, b] from the page's variables, which
+    // hold #RRGGBB (shell/shell.css), or null.
+    function themeBrushColor(name) {
+        var v = "";
+        try { v = getComputedStyle(document.documentElement).getPropertyValue("--" + name).trim(); } catch (e) { v = ""; }
+        var m = /^#([0-9a-f]{6})$/i.exec(v);
+        if (!m) return null;
+        var n = parseInt(m[1], 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+
+    // Mix and Part (56-64), the colors opaque.
+    function tagMix(rest, lit, step) {
+        var share = Math.max(0, Math.min(TAG.steps, step)) / TAG.steps;
+        return "rgb(" + [0, 1, 2].map(function (k) { return roundEven(rest[k] + (lit[k] - rest[k]) * share); }).join(", ") + ")";
+    }
+
+    // Paint (69-89): a tag's edge and name for a step, the theme's own
+    // brushes at rest and fully lit, and between them a mix of each one's
+    // rest color and ember.
+    function tagPaint(edge, name, step) {
+        if (step <= 0) {
+            edge.style.borderColor = "var(--SteelLineSoftBrush)";
+            name.style.color = "var(--TextFillColorSecondaryBrush)";
+            return;
+        }
+        var ember = themeBrushColor("EmberBrush"), line = themeBrushColor("SteelLineSoftBrush"), text = themeBrushColor("TextFillColorSecondaryBrush");
+        if (step >= TAG.steps || !ember || !line || !text) {
+            edge.style.borderColor = "var(--EmberBrush)";
+            name.style.color = "var(--EmberBrush)";
+            return;
+        }
+        edge.style.borderColor = tagMix(line, ember, step);
+        name.style.color = tagMix(text, ember, step);
+    }
+
+    // PadForge's words for the wiring (Resources/Strings/Strings.resx, line
+    // by key).
+    var WIRE_WORDS = {
+        Mapping_AnyDevice: "(Any Device)",          // 5201
+        Pad_Mapping_Kind_Toggle: "Toggle",          // 2423
+        Pad_Mapping_Kind_RapidTrigger: "Rapid Trigger", // 2424
+        Mapping_InvHalf: "Inverted Half",           // 2826
+        Mapping_Inv: "Inverted",                    // 2824
+        Mapping_Half: "Half"                        // 2825
+    };
+
+    function text(v) { return typeof v === "string" ? v : ""; }
+
+    // A device id as Guid.TryParse reads it, in any of its forms: its 32
+    // hex digits in lower case, or "" for text that is no id.
+    function guidKey(v) {
+        var hex = text(v).replace(/[{}()-]/g, "").toLowerCase();
+        return /^[0-9a-f]{32}$/.test(hex) ? hex : "";
+    }
+
+    // ResolveAnnotationDevice (ControllerModel2DView.Annotations.cs
+    // 326-354): a source's device name and kind. The stored label wins,
+    // the slot's mapped devices fill the name and give the kind, and a
+    // source with no device reads "(Any Device)", one the pad does not
+    // list the start of its id.
+    function wireDevice(pad, deviceGuid, storedLabel) {
+        var out = { name: storedLabel || "", glyph: "\uE7FC", kind: "" };
+        var guid = guidKey(deviceGuid);
+        if (guid && pad) {
+            var devices = Array.isArray(pad.MappedDevices) ? pad.MappedDevices : [];
+            for (var i = 0; i < devices.length; i++) {
+                var d = devices[i];
+                if (!d || guidKey(d.InstanceGuid) !== guid) continue;
+                out.glyph = d.TypeGlyph == null ? null : text(d.TypeGlyph);
+                out.kind = text(d.TypeKey);
+                if (!out.name) out.name = text(d.Name);
+                break;
+            }
+        }
+        if (!out.name) {
+            var g = text(deviceGuid);
+            out.name = !g ? WIRE_WORDS.Mapping_AnyDevice : (g.length > 8 ? g.substring(0, 8) + "\u2026" : g);
+        }
+        return out;
+    }
+
+    function wire(rows, pad, deviceGuid, storedLabel, sourceName) {
+        var d = wireDevice(pad, deviceGuid, text(storedLabel).trim());
+        rows.push({ deviceKey: text(deviceGuid).toLowerCase(), deviceName: d.name, deviceGlyph: d.glyph, deviceKind: d.kind, sourceName: sourceName });
+    }
+
+    // AppendAnnotationParamWire (439-446): a key's wire, under the
+    // controller the key reads.
+    function paramWire(rows, pad, descriptor, readDevice, choice) {
+        var name = text(choice && choice.DisplayName != null ? choice.DisplayName : descriptor).trim();
+        if (!name) return;
+        wire(rows, pad, readDevice, choice ? choice.DeviceLabel : null, name);
+    }
+
+    // AppendAnnotationSourceWires (405-437): one wire for each input a
+    // source reads, by its kind.
+    function sourceWires(rows, pad, src) {
+        if (!src) return;
+        if (src.UsesUpDownKeys === true) {
+            paramWire(rows, pad, src.ParamUp, src.ParamUpReadDevice, src.ParamUpInputChoice);
+            paramWire(rows, pad, src.ParamDown, src.ParamDownReadDevice, src.ParamDownInputChoice);
+            return;
+        }
+        if (src.IsInvertOnHoldKind === true) {
+            paramWire(rows, pad, src.ParamModifier, src.ParamModifierReadDevice, src.ParamModifierInputChoice);
+            return;
+        }
+        var input = src.SelectedInput;
+        var name = text(input && input.DisplayName != null ? input.DisplayName : src.Descriptor).trim();
+        if (!name) return;
+        if (src.Invert === true && src.HalfAxis === true) name = WIRE_WORDS.Mapping_InvHalf + " " + name;
+        else if (src.Invert === true) name = WIRE_WORDS.Mapping_Inv + " " + name;
+        else if (src.HalfAxis === true) name = WIRE_WORDS.Mapping_Half + " " + name;
+        if (src.IsToggleKind === true) name = WIRE_WORDS.Pad_Mapping_Kind_Toggle + " " + name;
+        else if (src.IsRapidTriggerKind === true) name = WIRE_WORDS.Pad_Mapping_Kind_RapidTrigger + " " + name;
+        wire(rows, pad, src.DeviceGuid, src.DisplayDeviceLabel, name);
+    }
+
+    // BuildAnnotationWireRows (360-403): every source that feeds a row,
+    // the primary first and the extras in order.
+    function annotationWires(row, pad) {
+        var rows = [];
+        var primary = text(row.SourceDisplayText).trim();
+        var kind = row.PrimaryKindSource;
+        if (row.IsMapped === true && primary) {
+            if (kind && kind.IsToggleKind === true) primary = WIRE_WORDS.Pad_Mapping_Kind_Toggle + " " + primary;
+            else if (kind && kind.IsRapidTriggerKind === true) primary = WIRE_WORDS.Pad_Mapping_Kind_RapidTrigger + " " + primary;
+            wire(rows, pad, row.PrimarySourceDeviceGuid, row.PrimarySourceDeviceLabel, primary);
+        } else if (row.IsPrimaryDescriptor !== true) {
+            sourceWires(rows, pad, kind);
+        }
+        (Array.isArray(row.ExtraSources) ? row.ExtraSources : []).forEach(function (src) { sourceWires(rows, pad, src); });
+        return rows;
+    }
+
+    // BuildAnnotationDetailContent (481-586): the fan-in readout the chip's
+    // hover shows. The sources stack at the left, each with its device's
+    // kind and name, one arrow points from the stack's middle into the
+    // output at the right, at most 12 sources and a "+N" tail. Sources are
+    // cold, devices tertiary and the output ember. Long names wrap.
+    var DETAIL_MAX_ROWS = 12;
+    function annotationDetail(row, pad, maxContentWidth) {
+        maxContentWidth = maxContentWidth || 480;
+        var wires = annotationWires(row, pad);
+        var target = text(row.TargetLabel).trim();
+        var grid = document.createElement("div");
+        grid.className = "legend-detail";
+        grid.style.maxWidth = maxContentWidth + "px";
+        if (!wires.length) {
+            var bare = document.createElement("div");
+            bare.className = "legend-detail-bare";
+            bare.textContent = target;
+            grid.appendChild(bare);
+            return grid;
+        }
+        var outBudget = Math.min(200, Math.max(70, maxContentWidth * 0.35));
+        var srcBudget = Math.max(80, maxContentWidth - outBudget - 60);
+        var stack = document.createElement("div");
+        stack.className = "legend-detail-sources";
+        var shown = 0;
+        wires.forEach(function (w) {
+            if (shown >= DETAIL_MAX_ROWS) return;
+            var line = document.createElement("div");
+            line.className = "legend-detail-line";
+            if (shown > 0) line.style.marginTop = "2px";
+            var icon = window.BoxUI && window.BoxUI.kindIcon ? window.BoxUI.kindIcon(w.deviceGlyph, w.deviceKind, 10) : null;
+            if (icon) {
+                icon.classList.add("legend-detail-kind");
+                line.appendChild(icon);
+            }
+            var words = document.createElement("span");
+            words.className = "legend-detail-words";
+            words.style.maxWidth = srcBudget + "px";
+            var src = document.createElement("span");
+            src.className = "legend-detail-source";
+            src.textContent = w.sourceName;
+            var sep = document.createElement("span");
+            sep.className = "legend-detail-sep";
+            sep.textContent = "  \u00b7  ";
+            var dev = document.createElement("span");
+            dev.className = "legend-detail-device";
+            dev.textContent = w.deviceName;
+            words.appendChild(src);
+            words.appendChild(sep);
+            words.appendChild(dev);
+            line.appendChild(words);
+            stack.appendChild(line);
+            shown++;
+        });
+        if (shown < wires.length) {
+            var tail = document.createElement("div");
+            tail.className = "legend-detail-tail";
+            tail.textContent = "+" + (wires.length - shown);
+            stack.appendChild(tail);
+        }
+        var arrow = document.createElement("div");
+        arrow.className = "legend-detail-arrow";
+        arrow.textContent = "\u2192";
+        var out = document.createElement("div");
+        out.className = "legend-detail-output";
+        out.style.maxWidth = outBudget + "px";
+        out.textContent = target;
+        grid.appendChild(stack);
+        grid.appendChild(arrow);
+        grid.appendChild(out);
+        return grid;
+    }
+
     window.BoxModel3D = {
         supported: supported, drawsIn3D: drawsIn3D, view: view, create: create, still: still,
         pictureRoom: pictureRoom, drawWidth: DRAW_W, drawHeight: DRAW_H,
         assetFolders: assetFolders, hasExtraControls: hasExtraControls, modelAppearanceIn: modelAppearanceIn,
         colorways: appearanceList, colorwayKey: colorwayKey,
+        legend: { chipHeight: LEGEND.chipHeight, edgeMargin: LEGEND.edgeMargin, tops: legendTops, order: legendOrder },
+        tag: { steps: TAG.steps, analogLevel: tagAnalogLevel, stepOf: tagStepOf, paint: tagPaint },
+        annotationWires: annotationWires, annotationDetail: annotationDetail,
         buttonRoles: ROLES.slice(),
         framing: { fit: fit, measure: measure, cameraAt: cameraAt, recenterZ: recenterZ, placement: placement }
     };

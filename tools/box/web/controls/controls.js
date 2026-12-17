@@ -2656,7 +2656,8 @@
     // the LED Strips card's power button (12332), the power symbol, as the
     // Motion section's Engage line draws it (pages/pad-motion.js), and
     // E7F5, the Bass Shakers card's speaker cabinet with two drivers
-    // (8544), the speaker box. ink is the box
+    // (8544), the speaker box, and E8EC, the controller views' Mapping
+    // Annotations button (ControllerModelView.xaml 80), the tag. ink is the box
     // the glyph inks, in 32nds of the em from its top left, read from
     // segmdl2.ttf. That font's line is one em and every glyph one em wide,
     // so a GlyphText of it, and the icon, is a square of the font size.
@@ -2682,7 +2683,8 @@
         E7F5: { symbol: "SpeakerBox24", ink: [6, 2, 26, 32] },     // the Bass Shakers card's glyph
         EC4A: { symbol: "Gauge24", ink: [0, 0, 30, 30] },          // SpeedHigh
         E8F2: { symbol: "ChatMultiple24", ink: [0, 0, 32, 30] },   // ChatBubbles
-        E943: { symbol: "Braces24", ink: [2, 0, 30, 30] }          // Code
+        E943: { symbol: "Braces24", ink: [2, 0, 30, 30] },         // Code
+        E8EC: { symbol: "Tag24", ink: [0, 0, 30, 30] }             // Tag, the Mapping Annotations button
     };
 
     // The box an outline from symbols.js inks: its end points, and the

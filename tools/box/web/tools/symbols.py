@@ -53,6 +53,9 @@ DEFAULT = [
     # card (PadPage.xaml 7170), and E7F5, a speaker cabinet with two drivers,
     # on the Bass Shakers card (8544), which SpeakerBox24 stands in for.
     "ArrowRight24", "SpeakerBox24",
+    # The controller views' Mapping Annotations button: E8EC Tag
+    # (ControllerModelView.xaml 80, ControllerModel2DView.xaml 49).
+    "Tag24",
     # Lights & Sound: EF31 on Indicator LEDs (11927), a traffic light, which
     # Fluent lacks. E790 and E74D on the Key Colors buttons (12645, 12660),
     # F404 Parametric EQ (13181), EC48 Limiter (13339), EC4F Sound Macros

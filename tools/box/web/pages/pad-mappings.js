@@ -42,6 +42,7 @@
         Pad_SwitchTo2D: "Switch to 2D view",         // 2389
         Pad_SwitchTo3D: "Switch to 3D view",         // 2390
         Pad_Colorway: "Colorway",                    // 3799
+        Pad_ToggleAnnotations: "Mapping Annotations", // 3801
         Mapping_CapSenseLeftStickTouch: "Left Stick Touch",     // 3187
         Mapping_CapSenseRightStickTouch: "Right Stick Touch",   // 3188
         Mapping_CapSenseLeftGripTouch: "Left Grip Touch",       // 3189
@@ -459,6 +460,9 @@
         this.scale = 1;
         this.model = null;    // a BoxModel3D view
         this.rig = null;      // a BoxSchematic rig
+        this.legend = null;   // the 2D view's legend layer and chips
+        this.legendOn = true; // AnnotationsEnabled
+        this.legendButton = null;
         this.pose = null;
         this.onRecord = null;
         this.onBare = null;
@@ -496,6 +500,9 @@
     }
 
     View.prototype.clear = function () {
+        this.clearLegend();
+        this.legend = null;
+        this.legendButton = null;
         if (this.model) { this.model.dispose(); this.model = null; }
         this.drawing = null;
         this.rig = null;
@@ -623,15 +630,24 @@
     };
 
     View.prototype.draw2D = function (info) {
-        var self = this, key = this.key;
+        var self = this, key = this.key, pad = sec && sec.pad;
         this.pad = h("div");
         this.stage.appendChild(this.pad);
-        this.stage.appendChild(cornerTools2D(info));
+        // The legend takes the pad's state when the view binds.
+        this.legendOn = !pad || pad.AnnotationOverlayEnabled !== false;
+        var lg = this.legendLayer();
+        lg.layer.hidden = !this.legendOn;
+        this.stage.appendChild(lg.layer);
+        this.stage.appendChild(cornerTools2D(info, this.legendToggle()));
+        this.legendButton.classList.toggle("on", this.legendOn);
         global.PadForgeLayoutView.fetchLayout(info.layout, "", function (layout) {
             if (self.key !== key) return;
             if (info.colorway) layout = withColorway(layout, info.layout, info.colorway);
             self.drawing = global.PadForgeLayoutView.draw(self.pad, layout);
             self.refit();
+            if (self.legend !== lg) return;
+            lg.anchors = legendAnchors(layout);
+            self.rebuildLegend();
         });
     };
 
@@ -647,12 +663,16 @@
     // the pad's store through the box (AppearancePicker_SelectionChanged,
     // 259-268), whose change draws the view again. The reset picks the
     // first (ResetAppearance_Click, DialogSettingResets.cs 160), which
-    // changes the pick only when another is picked. The annotations'
-    // toggle comes with the annotations.
-    function cornerTools2D(info) {
+    // changes the pick only when another is picked. The legend's toggle
+    // ends the row (43-49).
+    function cornerTools2D(info, toggle) {
         var tools = h("div", "pv-corner-tools");
         var cs = info.colorway ? colorwaySetOf(info.layout) : null;
-        if (!cs || cs.set.length < 2) return tools;
+        if (!cs || cs.set.length < 2) {
+            tools.appendChild(toggle);
+            UI.upgrade(tools);
+            return tools;
+        }
         var pad = sec && sec.pad;
         var picker = h("select", "pv-colorway");
         picker.setAttribute("data-ui", "ComboBox");
@@ -681,9 +701,285 @@
         });
         tools.appendChild(picker);
         tools.appendChild(reset);
+        tools.appendChild(toggle);
         UI.upgrade(tools);
         return tools;
     }
+
+    // The 2D view's legend (ControllerModel2DView.Annotations.cs): a steel
+    // chip for each row with a source whose control the drawing places, at
+    // the picture's edge, with a cold leader to the control, lit by the
+    // control's output. The chip picks its row. Hovered, it shows the row's
+    // wiring in a strip at the picture's foot. On while the pad's
+    // AnnotationOverlayEnabled is, which PadForge gives the view when it
+    // binds (PadPage.xaml.cs 1665) and the toggle writes back
+    // (OnAnnotationsToggled, 1718-1722), on at first (PadViewModel.cs
+    // 8665-8675). PadForge also puts the readout in the chip's tooltip,
+    // which waits on a rich tooltip, as the pipeline chips' does (main,
+    // still to come).
+    var LEGEND_GLYPH = String.fromCharCode(0xE8EC); // Tag (ControllerModel2DView.xaml 48-49)
+
+    function legendKit() { return global.BoxModel3D || null; }
+
+    // SetAnnotationAnchors (143-156): each control's middle in the
+    // drawing's own units, but a trigger's rest art's.
+    function legendAnchors(layout) {
+        var out = {};
+        arr(layout && layout.overlays).forEach(function (ov) {
+            if (!ov || ov.type === "triggerBase" || typeof ov.target !== "string") return;
+            out[ov.target] = { x: (+ov.x || 0) + (+ov.w || 0) / 2, y: (+ov.y || 0) + (+ov.h || 0) / 2 };
+        });
+        return out;
+    }
+
+    // ResolveAnnotationAnchor (158-181): a raw row's name read as the
+    // control the art draws, then the control's own anchor, and for a
+    // stick axis its ring's.
+    function legendAnchorOf(anchors, pad, target) {
+        var t = target;
+        if (t.indexOf("Raw") === 0) {
+            var map = global.BoxNintendoMap;
+            t = map ? map.toPreview(t, pad.ProfileId) : null;
+            if (t == null) return null;
+        }
+        if (anchors[t]) return anchors[t];
+        var ring = t === "LeftThumbAxisX" || t === "LeftThumbAxisY" ? "LeftThumbRing"
+            : t === "RightThumbAxisX" || t === "RightThumbAxisY" ? "RightThumbRing" : null;
+        return ring && anchors[ring] ? anchors[ring] : null;
+    }
+
+    // GetAnnotationButtonState (870-911): a button's output.
+    var LEGEND_BUTTONS = ["ButtonA", "ButtonB", "ButtonX", "ButtonY", "LeftShoulder", "RightShoulder", "ButtonBack",
+        "ButtonStart", "ButtonGuide", "ButtonShare", "ButtonC", "ButtonMute", "LeftPaddle", "RightPaddle", "LeftFunction",
+        "RightFunction", "DPadUp", "DPadDown", "DPadLeft", "DPadRight", "LeftThumbButton", "RightThumbButton"];
+    function legendButton(pad, control) {
+        if (control === "TouchpadClick") return pad.TouchpadClickPressed === true;
+        return LEGEND_BUTTONS.indexOf(control) >= 0 && pad[control] === true;
+    }
+
+    // ChipStep (853-868): the step a chip is lit at, a raw row's name read
+    // as the control it is drawn as.
+    function legendStep(pad, target) {
+        var kit = legendKit();
+        if (!kit || !pad || !target) return 0;
+        var control = target;
+        if (control.indexOf("Raw") === 0) {
+            var map = global.BoxNintendoMap;
+            control = map ? map.toPreview(control, pad.ProfileId) : null;
+            if (control == null) return 0;
+        }
+        var level = kit.tag.analogLevel(pad, control);
+        return kit.tag.stepOf(level != null ? level : (legendButton(pad, control) ? 1 : 0));
+    }
+
+    // The toggle (43-49, AnnotationToggle_Click 90-94 and
+    // UpdateAnnotationToggleChrome 99-113): an EmberIconButton with the tag
+    // glyph at 14, cold glyph and edge while the legend is on.
+    View.prototype.legendToggle = function () {
+        var self = this;
+        var b = h("button", "ui-button icon pv-legend-toggle");
+        b.type = "button";
+        b.title = MW.Pad_ToggleAnnotations;
+        b.setAttribute("aria-label", MW.Pad_ToggleAnnotations);
+        if (UI && UI.kindIcon) b.appendChild(UI.kindIcon(LEGEND_GLYPH, null, 14));
+        b.addEventListener("click", function (e) {
+            e.stopPropagation();
+            self.setLegend(!self.legendOn);
+            var pad = sec && sec.pad;
+            if (pad) write(pad, "AnnotationOverlayEnabled", self.legendOn);
+        });
+        this.legendButton = b;
+        return b;
+    };
+
+    // AnnotationsEnabled (70-88): on, the layer shows and the chips are
+    // made again. Off, they go.
+    View.prototype.setLegend = function (on) {
+        this.legendOn = !!on;
+        if (this.legendButton) this.legendButton.classList.toggle("on", this.legendOn);
+        if (this.legend) this.legend.layer.hidden = !this.legendOn;
+        this.rebuildLegend();
+    };
+
+    // The layer (ControllerModel2DView.xaml 20-24): over the drawing and
+    // the ring, outside the drawing's scale, so a chip's words stay 12 and
+    // a leader 1 at any size, and only the chips take the pointer.
+    View.prototype.legendLayer = function () {
+        if (this.legend) return this.legend;
+        var layer = h("div", "pv-legend");
+        var lines = document.createElementNS(NS, "svg");
+        lines.setAttribute("class", "pv-legend-lines");
+        layer.appendChild(lines);
+        var strip = h("div", "pv-legend-strip");
+        strip.hidden = true;
+        layer.appendChild(strip);
+        this.legend = { layer: layer, lines: lines, strip: strip, chips: [], anchors: {}, offs: [], queued: false };
+        return this.legend;
+    };
+
+    // ClearAnnotationVisuals (246-253).
+    View.prototype.clearLegend = function () {
+        var lg = this.legend;
+        if (!lg) return;
+        stop(lg.offs);
+        lg.offs = [];
+        lg.chips.forEach(function (c) {
+            if (c.el.parentNode) c.el.parentNode.removeChild(c.el);
+            if (c.leader.parentNode) c.leader.parentNode.removeChild(c.leader);
+        });
+        lg.chips = [];
+        lg.strip.hidden = true;
+    };
+
+    // RebuildAnnotations (190-233): a chip for each row with a source
+    // whose control has an anchor. Every anchored row is heard, with a
+    // source or not, and the rows of the pad's Mappings, so a row that
+    // takes its first source brings the chips round again
+    // (OnAnnotationRowPropertyChanged, 258-286, and QueueAnnotationRebuild,
+    // 288-298). A row's wording changes only its readout.
+    View.prototype.rebuildLegend = function () {
+        this.clearLegend();
+        var lg = this.legend, pad = sec && sec.pad, self = this;
+        if (!lg || !this.legendOn || !pad || !this.drawing) return;
+        var anchors = lg.anchors;
+        if (!Object.keys(anchors).length) return;
+        function queue() {
+            if (lg.queued) return;
+            lg.queued = true;
+            setTimeout(function () {
+                lg.queued = false;
+                if (self.legend === lg) self.rebuildLegend();
+            }, 0);
+        }
+        hear(pad, "Mappings", queue, lg.offs);
+        arr(pad.Mappings).forEach(function (row) {
+            if (!row || !row.TargetSettingName) return;
+            var anchor = legendAnchorOf(anchors, pad, row.TargetSettingName);
+            if (!anchor) return;
+            ["SourceDescriptor", "IsMapped", "HasAnySource"].forEach(function (m) { hear(row, m, queue, lg.offs); });
+            hear(row, "SourceDisplayText", function () { if (lg.shown === row) self.showLegendDetail(row); }, lg.offs);
+            if (row.HasAnySource !== true) return;
+            lg.chips.push(self.legendChip(row, anchor));
+        });
+        this.layoutLegend();
+    };
+
+    // CreateAnnotationChip (659-710) and AnnotationChip_MouseLeftButtonUp
+    // (712-719): the chip's words are its output's name (CompactChipLabel,
+    // 588-591). A click picks the chip's control, which lets go of nothing
+    // (OnAnnotationChipNavigate, PadPage.xaml.cs 1727-1737).
+    View.prototype.legendChip = function (row, anchor) {
+        var lg = this.legend, self = this;
+        var el = h("div", "pv-legend-chip");
+        var words = el.appendChild(h("span", "pv-legend-words", String(row.TargetLabel || "").trim()));
+        var leader = document.createElementNS(NS, "line");
+        leader.setAttribute("class", "pv-legend-leader");
+        lg.lines.appendChild(leader);
+        lg.layer.appendChild(el);
+        el.addEventListener("click", function (e) {
+            e.stopPropagation();
+            var pad = sec && sec.pad, target = row.TargetSettingName;
+            if (!pad || !rowOfTarget(pad, target)) return;
+            pick(target);
+        });
+        el.addEventListener("mouseenter", function () { self.showLegendDetail(row); });
+        el.addEventListener("mouseleave", function () { self.hideLegendDetail(); });
+        var chip = { row: row, anchor: anchor, el: el, words: words, leader: leader, step: -1, at: null };
+        this.lightChip(chip, legendStep(sec && sec.pad, row.TargetSettingName));
+        return chip;
+    };
+
+    // ShowAnnotationDetail and PositionAnnotationDetailStrip (621-657): the
+    // readout in the steel strip at the picture's foot, centered, as wide
+    // as it needs up to the picture less its margins, its words wrapping
+    // inside.
+    View.prototype.showLegendDetail = function (row) {
+        var lg = this.legend, kit = legendKit();
+        if (!lg || !kit) return;
+        var w = lg.layer.clientWidth, edge = kit.legend.edgeMargin;
+        var budget = Math.max(104, Math.max(120, w - 2 * edge) - 16);
+        lg.strip.textContent = "";
+        lg.strip.appendChild(kit.annotationDetail(row, sec && sec.pad, budget));
+        lg.strip.style.maxWidth = Math.max(120, w - 2 * edge) + "px";
+        lg.strip.hidden = false;
+        lg.strip.style.left = Math.max(8, (w - lg.strip.offsetWidth) / 2) + "px";
+        lg.strip.style.top = Math.max(8, lg.layer.clientHeight - lg.strip.offsetHeight - 10) + "px";
+        lg.shown = row;
+    };
+
+    View.prototype.hideLegendDetail = function () {
+        if (!this.legend) return;
+        this.legend.strip.hidden = true;
+        this.legend.shown = null;
+    };
+
+    // LayoutAnnotations (729-766): each anchor taken through the drawing's
+    // scale and place, a chip shown only for a control inside the picture,
+    // and each in the column of its half.
+    View.prototype.layoutLegend = function () {
+        var lg = this.legend, kit = legendKit();
+        if (!lg || !kit || !this.legendOn || !this.drawing || !this.pad) return;
+        var w = lg.layer.clientWidth, hgt = lg.layer.clientHeight;
+        if (w < 40 || hgt < 40) return;
+        var at = this.pad.getBoundingClientRect(), from = lg.layer.getBoundingClientRect(), scale = this.scale || 1;
+        lg.lines.setAttribute("width", w);
+        lg.lines.setAttribute("height", hgt);
+        var left = [], right = [];
+        lg.chips.forEach(function (chip) {
+            var x = at.left - from.left + chip.anchor.x * scale, y = at.top - from.top + chip.anchor.y * scale;
+            var shown = x >= 0 && x <= w && y >= 0 && y <= hgt;
+            chip.el.hidden = !shown;
+            chip.leader.style.display = shown ? "" : "none";
+            if (!shown) return;
+            chip.at = { x: x, y: y };
+            (x < w / 2 ? left : right).push(chip);
+        });
+        var tools = this.stage.querySelector(".pv-corner-tools");
+        // CornerBottom (768-774): how far down the corners' buttons reach.
+        var corner = tools && tools.offsetHeight > 0 ? 8 + tools.offsetHeight : 0;
+        layoutLegendColumn(kit, left, true, w, hgt, corner);
+        layoutLegendColumn(kit, right, false, w, hgt, corner);
+    };
+
+    // LayoutAnnotationColumn (776-831): a column's chips beside their
+    // controls, clear of each other and of the corners, in an order where
+    // no two leaders cross, each leader from its control to its chip's
+    // near edge.
+    function layoutLegendColumn(kit, chips, leftSide, w, hgt, corner) {
+        if (!chips.length) return;
+        chips.sort(function (a, b) { return a.at.y - b.at.y; });
+        var edge = kit.legend.edgeMargin, half = kit.legend.chipHeight / 2;
+        var heights = chips.map(function (c) { return c.at.y; });
+        var anchors = chips.map(function (c) { return c.at; });
+        var ends = chips.map(function (c) { var cw = c.el.offsetWidth; return leftSide ? edge + cw : w - edge - cw; });
+        var tops = kit.legend.tops(heights, hgt, corner);
+        var order = kit.legend.order(anchors, ends, tops);
+        for (var place = 0; place < chips.length; place++) {
+            var chip = chips[order[place]];
+            chip.el.style.top = tops[place] + "px";
+            chip.el.style.left = leftSide ? edge + "px" : "";
+            chip.el.style.right = leftSide ? "" : edge + "px";
+            chip.leader.setAttribute("x1", chip.at.x);
+            chip.leader.setAttribute("y1", chip.at.y);
+            chip.leader.setAttribute("x2", ends[order[place]]);
+            chip.leader.setAttribute("y2", tops[place] + half);
+        }
+    }
+
+    // UpdateAnnotationChipLights and LightChip (833-851): each chip lit by
+    // its control's output, its brushes changed only when its step does.
+    View.prototype.lightChip = function (chip, step) {
+        var kit = legendKit();
+        if (!kit || chip.step === step) return;
+        chip.step = step;
+        kit.tag.paint(chip.el, chip.words, step);
+    };
+
+    View.prototype.lightLegend = function () {
+        var lg = this.legend, pad = sec && sec.pad, self = this;
+        if (!lg || !this.legendOn || !pad) return;
+        lg.chips.forEach(function (chip) { self.lightChip(chip, legendStep(pad, chip.row.TargetSettingName)); });
+    };
 
     View.prototype.refit = function () {
         if (this.drawing) {
@@ -692,6 +988,7 @@
             var hgt = this.stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
             this.scale = global.PadForgeLayoutView.fit(this.pad, this.drawing.layout, Math.max(w, 10), Math.max(hgt, 10));
             if (this.pose) applyDrawing(this.drawing, this.scale, this.pose);
+            this.layoutLegend();
         }
         // The page's view follows its host's size itself (SizeChanged,
         // ControllerModelView.xaml.cs 202-208). The ring moves with the
@@ -705,8 +1002,10 @@
     // the pad itself.
     View.prototype.apply = function (p) {
         this.pose = p;
-        if (this.drawing) applyDrawing(this.drawing, this.scale, p);
-        else if (this.model && !this.viewing) this.model.pose(p);
+        if (this.drawing) {
+            applyDrawing(this.drawing, this.scale, p);
+            this.lightLegend();
+        } else if (this.model && !this.viewing) this.model.pose(p);
         else if (this.rig) this.rig.apply(p.raw);
     };
 
@@ -825,7 +1124,10 @@
     var STICK_TOUCH_OPACITY = 0.4;
 
     // The pad's members the pose reads that the view is not picked by.
-    var POSE_MEMBERS = PRESS.concat(["LeftStickTouch", "RightStickTouch", "RawHidOutputSnapshot"]);
+    // The legend's lights read the output sticks and the touchpad's click
+    // too (TagLight.AnalogLevel, GetAnnotationButtonState).
+    var POSE_MEMBERS = PRESS.concat(["LeftStickTouch", "RightStickTouch", "RawHidOutputSnapshot",
+        "ThumbLX", "ThumbLY", "ThumbRX", "ThumbRY", "TouchpadClickPressed"]);
 
     // What the pictures read from the pad on each frame. The 2D view: the
     // press art, a stick cap's touch (UpdateButtons and SetStickCapVisible,
