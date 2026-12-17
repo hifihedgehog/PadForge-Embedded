@@ -275,3 +275,17 @@
 .lights-section .eq-buttons > .ui-button + .ui-button { margin-left: 6px; }
 .lights-section .eq-status { margin-top: 6px; font-size: 12px; color: var(--TextFillColorSecondaryBrush); overflow-wrap: anywhere; }
 .lights-section .eq-how-to { margin-top: 6px; max-width: 620px; font-size: 12px; color: var(--TextFillColorTertiaryBrush); overflow-wrap: anywhere; }
+/* The Sound Macros line (13371-13400): New Sound Macro padded 14 by 0, at
+   the left, 4 under the line and 8 over what follows, and a Button for
+   each sound macro, as wide as the line with its words at the left,
+   padded 8 by 5 and 4 over the next: the glyph 8 before the name in
+   SemiBold, and the sound files 10 after it at 12 in the tertiary color,
+   each in the middle of the button's height. */
+.lights-section .ui-button.sound-macro-new { display: block; margin: 4px 0 8px; padding: 0 14px; }
+.lights-section .sound-macro-rows { display: flex; flex-direction: column; }
+.lights-section .ui-button.sound-macro-row {
+    display: flex; align-items: center; justify-content: flex-start; margin-bottom: 4px; padding: 5px 8px; text-align: left;
+}
+.lights-section .sound-macro-glyph { flex: none; margin-right: 8px; }
+.lights-section .sound-macro-name { font-weight: 600; }
+.lights-section .sound-macro-files { margin-left: 10px; font-size: 12px; color: var(--TextFillColorTertiaryBrush); }

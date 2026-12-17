@@ -7,8 +7,8 @@
 // a pad that plays haptic tones: the mirror's Engage rows (12768-12866),
 // the tone filter (12868-12917), and the persona haptics and the Steam
 // Controller 2026's low-pass (12918-12968), and of the card's fold list
-// (13057-13439) the Crossfeed, Parametric EQ and Limiter lines. Those rows
-// and the Sound Macros and Sound Packages lines follow.
+// (13057-13439) the Crossfeed, Parametric EQ, Limiter and Sound Macros
+// lines. Those rows and the Sound Packages line follow.
 //
 // The group reads PadForge's own objects as the box sends them: the slot's
 // PadViewModel, whose SelectedDeviceHas members say which rows show
@@ -160,7 +160,14 @@
         Pad_Audio_Reset_Eq: "Reset Parametric EQ", // 5482
         Pad_Audio_Reset_EqPreamp: "Reset Preamp", // 5483
         Pad_Audio_EqCurve_Tooltip: "Drag a point to move its frequency and gain. Roll the wheel over a point to " +
-            "widen or narrow it." // 5486
+            "widen or narrow it.", // 5486
+        Pad_Audio_Macros_Header: "Sound Macros", // 4341
+        Pad_Audio_Macros_Desc: "Sounds are played by macros: a trigger (button press, release, hold, or formula) " +
+            "plus a Play Sound action. Build them here or under Macros & Menus. Delays, repeats, and toggles all " +
+            "work.", // 4342
+        Pad_Audio_NewSoundMacro: "New Sound Macro", // 4343
+        Pad_Audio_NoSoundMacros: "No sound macros yet. Create one and pick a sound file and a trigger.", // 4344
+        Pad_Audio_OpenMacro_Tooltip: "Open this macro under Macros & Menus" // 4345
     };
 
     // A part shown while a member of the PadViewModel is true
@@ -1140,10 +1147,84 @@
         return gated(src, pad, "SelectedDeviceHasDspChain", line);
     }
 
+    // The Sound Macros line (13367-13400), for every device the group shows
+    // for: EC4F at 18, for which MusicNote124 stands in at 18.55 (EC4F inks
+    // 0.688 by 1.0 of its em, MusicNote124 0.667 by 0.834 of its box).
+    // Closed, it shows how many of the pad's macros play a sound
+    // (SoundMacros.Count). Under it stands New Sound Macro, a Button padded
+    // 14 by 0 at the left, 4 under the line and 8 over what follows, which
+    // runs AddSoundMacroCommand. That makes a macro named Sound Macro and
+    // the next number, holding one Play Sound step, and opens it picked
+    // under Macros & Menus (PadViewModel.cs 7360-7380). While there are no
+    // sound macros, a line says so (HasNoSoundMacros, CardDescription).
+    // Each sound macro has a Button as wide as the line, its words at the
+    // left, padded 8 by 5 and 4 over the next, holding EC4F at 13, the
+    // macro's name in SemiBold and its sound files 10 after in the tertiary
+    // color at 12. A press runs SoundMacroRow_Click with the macro, which
+    // opens it under Macros & Menus (model/PageRoot.AudioFolds.cs on
+    // the box). The list
+    // is PadViewModel's, made again whenever a macro or a step's type
+    // changes (7230-7284). Null where the box has not sent the members it
+    // binds.
+    var MACROS_MEMBERS = ["SoundMacros", "HasNoSoundMacros"];
+
+    function soundMacrosLine(src, pad) {
+        if (!sentAll(pad, MACROS_MEMBERS)) return null;
+        var line = foldCard(src, {
+            key: "Pad.Sound.Macros", header: SW.Pad_Audio_Macros_Header, description: SW.Pad_Audio_Macros_Desc,
+            symbol: "MusicNote124", size: 18.55
+        });
+        var body = line.body;
+        var add = h("button", "ui-button sound-macro-new", SW.Pad_Audio_NewSoundMacro);
+        add.type = "button";
+        body.appendChild(commandButton(src, add, pad, "AddSoundMacroCommand"));
+        var none = el("div", "card-description", SW.Pad_Audio_NoSoundMacros, body);
+        var rows = el("div", "sound-macro-rows", null, body);
+        var inner = null;
+        function macros() { return list(pad.SoundMacros).filter(function (m) { return m && typeof m === "object"; }); }
+        function row(macro) {
+            var b = h("button", "ui-button sound-macro-row");
+            b.type = "button";
+            b.title = SW.Pad_Audio_OpenMacro_Tooltip;
+            var glyph = el("i", "sound-macro-glyph", null, b);
+            glyph.setAttribute("data-ui", "SymbolIcon");
+            glyph.setAttribute("data-symbol", "MusicNote124");
+            glyph.setAttribute("data-size", "13.4");
+            var name = el("span", "sound-macro-name", null, b);
+            var files = el("span", "sound-macro-files", null, b);
+            function words() {
+                name.textContent = macro.Name == null ? "" : String(macro.Name);
+                files.textContent = macro.SoundFilesSummary == null ? "" : String(macro.SoundFilesSummary);
+            }
+            words();
+            inner.watch(macro, ["Name", "SoundFilesSummary"], words);
+            function on() { b.disabled = !src.has(pad, "SoundMacroRow_Click"); }
+            on();
+            b.addEventListener("click", function () {
+                if (src.has(pad, "SoundMacroRow_Click")) src.invoke(pad, "SoundMacroRow_Click", macro);
+            });
+            return b;
+        }
+        function fill() {
+            if (inner) inner.close();
+            inner = new Source();
+            rows.textContent = "";
+            var all = macros();
+            all.forEach(function (m) { rows.appendChild(row(m)); });
+            line.setSummary(String(all.length));
+            show(none, pad.HasNoSoundMacros === true);
+            if (rows.isConnected && UI && UI.upgrade) UI.upgrade(rows);
+        }
+        fill();
+        src.watch(pad, ["SoundMacros", "HasNoSoundMacros"], fill);
+        src.offs.push(function () { if (inner) inner.close(); });
+        return line;
+    }
+
     // The tray with the folds the page draws, in the markup's order.
     function soundTray(src, pad, cfg) {
         var tray = foldTray();
-        [crossfeedLine(src, pad, cfg), eqLine(src, pad, cfg), limiterLine(src, pad, cfg)].forEach(function (line) {
+        [crossfeedLine(src, pad, cfg), eqLine(src, pad, cfg), limiterLine(src, pad, cfg), soundMacrosLine(src, pad)].forEach(function (line) {
             if (line) tray.appendChild(line);
         });
         return tray;
