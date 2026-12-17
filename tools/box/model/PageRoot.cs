@@ -127,6 +127,8 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>Remote Link's first-contact pairing dialog
     /// (PageRoot.RemoteLinkPair.cs).</summary>
     partial void ConfigureRemoteLinkPair(GraphWriter gw);
+    /// <summary>The box's Bluetooth (PageRoot.Bluetooth.cs).</summary>
+    partial void ConfigureBluetooth(GraphWriter gw);
 
     /// <summary>What a pad needs once the sidebar lists it: the device facts
     /// its page reads (SelectedDeviceCaps).</summary>
@@ -164,6 +166,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         // A pairing dialog shows on the Dashboard from here on, which the
         // page shows over any page (RemoteLinkPair.cs).
         PadForge.Views.RemoteLinkPairDialog.Shows = _main.Dashboard;
+        StartBluetooth();
     }
 
     /// <summary>The MainViewModel members the page reads. RecordingReview is
@@ -371,6 +374,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureKeyboardScreens(gw);
         ConfigureColorways(gw);
         ConfigureRemoteLinkPair(gw);
+        ConfigureBluetooth(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)

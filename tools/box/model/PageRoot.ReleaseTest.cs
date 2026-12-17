@@ -42,5 +42,7 @@ public sealed partial class PageRoot
     internal void LastPageClosed()
     {
         foreach (var pad in Pads) pad.ReleaseTestDialog?.Cancel();
+        // A Bluetooth search runs only while a page shows the pairing part.
+        _bluetooth?.Search(false);
     }
 }

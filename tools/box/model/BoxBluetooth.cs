@@ -1,0 +1,895 @@
+// The box's Bluetooth, which the page drives in place of Windows' Bluetooth
+// settings. PadForge sends Pair a Bluetooth
+// controller to its Devices page (MainWindow.xaml.cs 2418), whose Pair
+// dialog pairs the families Windows cannot find by itself
+// (PairDeviceDialog.xaml 12-20) and leaves every other controller to
+// Windows. The box pairs through BlueZ, Linux's Bluetooth daemon, over D-Bus
+// (bluez doc/org.bluez.Adapter.rst, Device.rst, Agent.rst and
+// AgentManager.rst at tag 5.82, the boards' version), with
+// Tmds.DBus.Protocol 0.95.2 (MIT, tag rel/0.95.2). Its steps follow
+// Batocera's agent for a machine with no screen (batocera.linux 67e23a7,
+// package/batocera/core/batocera-scripts/scripts/bluetooth/
+// batocera-bluetooth-agent 70-181 and 548-700): the adapter powered and
+// pairable, an agent registered as the default one, a device paired, then
+// trusted, then connected with up to five tries while discovery waits.
+// Batocera's agent says yes to every request. The box's holds each one
+// until the page answers it, as Windows asks its user.
+//
+// The page never gets an address. A device's object path carries one
+// (dev_XX_XX_XX_XX_XX_XX), so the page gets names and states, and the box's
+// log gets counts and BlueZ's error names.
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using Tmds.DBus.Protocol;
+
+namespace BoxModel;
+
+/// <summary>The box's Bluetooth as the page reads it: whether BlueZ and a
+/// radio are up, whether a search runs, the named devices found and not
+/// paired, the paired ones, and the request the agent holds.</summary>
+public sealed class BluetoothRoot : ObservableObject
+{
+    bool _isAvailable, _isPowered, _isSearching;
+    BluetoothPrompt _prompt;
+
+    /// <summary>BlueZ runs and has a radio, and the box's agent is
+    /// registered.</summary>
+    public bool IsAvailable { get => _isAvailable; internal set => SetProperty(ref _isAvailable, value); }
+
+    /// <summary>The radio is on (Adapter1.Powered).</summary>
+    public bool IsPowered { get => _isPowered; internal set => SetProperty(ref _isPowered, value); }
+
+    /// <summary>The radio searches (Adapter1.Discovering).</summary>
+    public bool IsSearching { get => _isSearching; internal set => SetProperty(ref _isSearching, value); }
+
+    /// <summary>The devices BlueZ holds that have a name and are not
+    /// paired, controllers and other input devices first, then in the order
+    /// found.</summary>
+    public ObservableCollection<BluetoothDevice> Found { get; } = new();
+
+    /// <summary>The paired devices, by name.</summary>
+    public ObservableCollection<BluetoothDevice> Paired { get; } = new();
+
+    /// <summary>The agent's open request, or null while none is open.</summary>
+    public BluetoothPrompt Prompt { get => _prompt; internal set => SetProperty(ref _prompt, value); }
+}
+
+/// <summary>A device BlueZ holds (Device1). Its object path stays on the
+/// box.</summary>
+public sealed class BluetoothDevice : ObservableObject
+{
+    string _name = "", _kind = "", _state = "", _problem = "";
+    bool _isPaired, _isConnected;
+
+    internal BluetoothDevice(string path, int seen)
+    {
+        Path = path;
+        Seen = seen;
+    }
+
+    internal string Path { get; }
+    internal int Seen { get; }
+    internal bool Trusted;
+
+    /// <summary>The name the device gives (Device1.Name), or empty while it
+    /// gives none.</summary>
+    public string Name { get => _name; internal set => SetProperty(ref _name, value ?? ""); }
+
+    /// <summary>What BlueZ takes it for (Device1.Icon), such as input-gaming,
+    /// input-keyboard or computer, or empty.</summary>
+    public string Kind { get => _kind; internal set => SetProperty(ref _kind, value ?? ""); }
+
+    public bool IsPaired { get => _isPaired; internal set => SetProperty(ref _isPaired, value); }
+
+    public bool IsConnected { get => _isConnected; internal set => SetProperty(ref _isConnected, value); }
+
+    /// <summary>What the box is doing with it: pairing, connecting,
+    /// disconnecting, removing, or empty.</summary>
+    public string State { get => _state; internal set => SetProperty(ref _state, value ?? ""); }
+
+    /// <summary>Why the last step failed, BlueZ's error name without its
+    /// prefix (Device.rst 102-127), such as AuthenticationFailed, or
+    /// empty.</summary>
+    public string Problem { get => _problem; internal set => SetProperty(ref _problem, value ?? ""); }
+}
+
+/// <summary>A request of BlueZ's agent interface (Agent.rst): a code to
+/// confirm, a PIN or a passkey to type, a pairing or a service to allow, or
+/// a code to show while the other device takes it.</summary>
+public sealed class BluetoothPrompt : ObservableObject
+{
+    int _entered;
+
+    internal BluetoothPrompt(string kind, string devicePath, string deviceName, string code)
+    {
+        Kind = kind;
+        DevicePath = devicePath;
+        DeviceName = deviceName ?? "";
+        Code = code ?? "";
+    }
+
+    internal string DevicePath { get; }
+
+    /// <summary>The request held for the page's answer, or null for a code
+    /// the box shows, which is answered as it comes.</summary>
+    internal MethodContext Context;
+
+    /// <summary>confirm (RequestConfirmation), pin (RequestPinCode), passkey
+    /// (RequestPasskey), authorize (RequestAuthorization), service
+    /// (AuthorizeService), show-pin (DisplayPinCode) or show-passkey
+    /// (DisplayPasskey).</summary>
+    public string Kind { get; }
+
+    public string DeviceName { get; }
+
+    /// <summary>The six digits to confirm or show, zero-padded as Agent.rst
+    /// asks, the PIN to show, or for service the service's UUID.</summary>
+    public string Code { get; }
+
+    /// <summary>For show-passkey, how many digits the other device has
+    /// typed (DisplayPasskey's entered).</summary>
+    public int Entered { get => _entered; internal set => SetProperty(ref _entered, value); }
+}
+
+/// <summary>The box's side of BlueZ: one connection to the system bus, the
+/// objects BlueZ holds, the box's calls on them, and the agent. Every change
+/// to <see cref="BluetoothRoot"/> runs on the dispatcher: the connection is
+/// opened there, so replies and signals come back there, and the agent's
+/// calls, which come on the connection's own thread, are posted.</summary>
+internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
+{
+    const string Bluez = "org.bluez";
+    const string AdapterIface = "org.bluez.Adapter1";
+    const string DeviceIface = "org.bluez.Device1";
+    const string AgentIface = "org.bluez.Agent1";
+    const string Props = "org.freedesktop.DBus.Properties";
+    const string Objects = "org.freedesktop.DBus.ObjectManager";
+    const string Rejected = "org.bluez.Error.Rejected";
+    const string Canceled = "org.bluez.Error.Canceled";
+    const string AgentPath = "/org/padforge/embedded/agent";
+
+    // The capability Windows has: it shows a code and takes one typed
+    // (AgentManager.rst, RegisterAgent).
+    const string Capability = "KeyboardDisplay";
+
+    static ReadOnlyMemory<byte> AgentXml { get; } =
+        """
+        <interface name="org.bluez.Agent1">
+          <method name="Release"/>
+          <method name="RequestPinCode"><arg direction="in" type="o"/><arg direction="out" type="s"/></method>
+          <method name="DisplayPinCode"><arg direction="in" type="o"/><arg direction="in" type="s"/></method>
+          <method name="RequestPasskey"><arg direction="in" type="o"/><arg direction="out" type="u"/></method>
+          <method name="DisplayPasskey"><arg direction="in" type="o"/><arg direction="in" type="u"/><arg direction="in" type="q"/></method>
+          <method name="RequestConfirmation"><arg direction="in" type="o"/><arg direction="in" type="u"/></method>
+          <method name="RequestAuthorization"><arg direction="in" type="o"/></method>
+          <method name="AuthorizeService"><arg direction="in" type="o"/><arg direction="in" type="s"/></method>
+          <method name="Cancel"/>
+        </interface>
+        """u8.ToArray();
+
+    readonly BluetoothRoot _root;
+    readonly Action<Action> _post;
+    readonly Dictionary<string, BluetoothDevice> _devices = new(StringComparer.Ordinal);
+    DBusConnection _bus;
+    string _adapter;
+    int _seen;
+    bool _wanted, _running, _disposed;
+    int _pauses;
+
+    // The three signals of BlueZ's objects, as read off the bus.
+    readonly record struct Added(string Path, Dictionary<string, Dictionary<string, VariantValue>> Ifaces);
+    readonly record struct Gone(string Path, string[] Ifaces);
+    readonly record struct Change(string Path, string Iface, Dictionary<string, VariantValue> Props);
+
+    /// <param name="post">Runs work on the dispatcher, from any
+    /// thread.</param>
+    internal BoxBluetooth(BluetoothRoot root, Action<Action> post)
+    {
+        _root = root;
+        _post = post;
+    }
+
+    public string Path => AgentPath;
+    public bool HandlesChildPaths => false;
+
+    /// <summary>Opens the connection, follows BlueZ's name and objects, and
+    /// takes them now if BlueZ runs. Call it on the dispatcher.</summary>
+    internal async Task StartAsync()
+    {
+        try
+        {
+            _bus = new DBusConnection(DBusAddress.System!);
+            await _bus.ConnectAsync();
+            _bus.AddMethodHandler(this);
+            // BlueZ's name: a new owner is a bluetoothd that started, which
+            // holds no agent, so its objects are taken and the agent
+            // registered again. No owner is a bluetoothd that stopped.
+            await _bus.AddMatchAsync<string>(
+                new MatchRule { Type = MessageType.Signal, Sender = "org.freedesktop.DBus", Interface = "org.freedesktop.DBus", Member = "NameOwnerChanged", Arg0 = Bluez },
+                (m, _) =>
+                {
+                    var r = m.GetBodyReader();
+                    r.ReadString();
+                    r.ReadString();
+                    return r.ReadString();
+                },
+                n =>
+                {
+                    if (n.HasValue) _ = OwnerChangedAsync(n.Value);
+                });
+            await _bus.AddMatchAsync<Added>(
+                new MatchRule { Type = MessageType.Signal, Sender = Bluez, Interface = Objects, Member = "InterfacesAdded" },
+                (m, _) =>
+                {
+                    var r = m.GetBodyReader();
+                    var path = r.ReadObjectPathAsString();
+                    return new Added(path, ReadInterfaces(ref r));
+                },
+                n =>
+                {
+                    if (n.HasValue) OnAdded(n.Value.Path, n.Value.Ifaces);
+                });
+            await _bus.AddMatchAsync<Gone>(
+                new MatchRule { Type = MessageType.Signal, Sender = Bluez, Interface = Objects, Member = "InterfacesRemoved" },
+                (m, _) =>
+                {
+                    var r = m.GetBodyReader();
+                    var path = r.ReadObjectPathAsString();
+                    return new Gone(path, r.ReadArrayOfString());
+                },
+                n =>
+                {
+                    if (n.HasValue) OnRemoved(n.Value.Path, n.Value.Ifaces);
+                });
+            await _bus.AddMatchAsync<Change>(
+                new MatchRule { Type = MessageType.Signal, Sender = Bluez, Interface = Props, Member = "PropertiesChanged", PathNamespace = "/org/bluez" },
+                (m, _) =>
+                {
+                    var r = m.GetBodyReader();
+                    var iface = r.ReadString();
+                    return new Change(m.PathAsString ?? "", iface, r.ReadDictionaryOfStringToVariantValue());
+                },
+                n =>
+                {
+                    if (n.HasValue) OnChanged(n.Value.Path, n.Value.Iface, n.Value.Props);
+                    else if (n.IsCompletion) Lost("the bus connection closed");
+                });
+            await TakeAsync();
+        }
+        catch (Exception e)
+        {
+            Lost(Why(e));
+        }
+    }
+
+    async Task OwnerChangedAsync(string owner)
+    {
+        if (_disposed) return;
+        if (string.IsNullOrEmpty(owner))
+        {
+            Lost("bluetoothd stopped");
+            return;
+        }
+        await TakeAsync();
+    }
+
+    /// <summary>BlueZ's objects (GetManagedObjects), the first adapter
+    /// powered and pairable, and the agent registered as the default one,
+    /// as Batocera's bind_adapter and register_agent do (617-634 and
+    /// 648-654).</summary>
+    async Task TakeAsync()
+    {
+        try
+        {
+            var objects = await _bus.CallMethodAsync(Call("/", Objects, "GetManagedObjects"), (m, _) =>
+            {
+                var r = m.GetBodyReader();
+                var all = new Dictionary<string, Dictionary<string, Dictionary<string, VariantValue>>>(StringComparer.Ordinal);
+                ArrayEnd end = r.ReadDictionaryStart();
+                while (r.HasNext(end))
+                {
+                    var path = r.ReadObjectPathAsString();
+                    all[path] = ReadInterfaces(ref r);
+                }
+                return all;
+            });
+            _adapter = objects.Where(o => o.Value.ContainsKey(AdapterIface)).Select(o => o.Key).OrderBy(p => p, StringComparer.Ordinal).FirstOrDefault();
+            Clear();
+            if (_adapter == null)
+            {
+                Lost("BlueZ has no adapter");
+                return;
+            }
+            var adapter = objects[_adapter][AdapterIface];
+            AdapterChanged(adapter);
+            foreach (var (path, ifaces) in objects)
+                if (ifaces.TryGetValue(DeviceIface, out var props) && OnAdapter(path))
+                    DeviceChanged(path, props);
+            if (!Bool(adapter, "Powered")) await SetAsync(_adapter, AdapterIface, "Powered", true);
+            if (!Bool(adapter, "Pairable")) await SetAsync(_adapter, AdapterIface, "Pairable", true);
+            try
+            {
+                await _bus.CallMethodAsync(Call("/org/bluez", "org.bluez.AgentManager1", "RegisterAgent", "os", AgentPath, Capability));
+            }
+            catch (DBusErrorReplyException e) when (e.ErrorName == "org.bluez.Error.AlreadyExists")
+            {
+            }
+            await _bus.CallMethodAsync(Call("/org/bluez", "org.bluez.AgentManager1", "RequestDefaultAgent", "o", AgentPath));
+            _running = false;
+            _root.IsAvailable = true;
+            BoxCore.Line("bluetooth: up, the default agent, " + _root.Paired.Count + " paired");
+            await ApplySearchAsync();
+        }
+        catch (Exception e)
+        {
+            Lost(Why(e));
+        }
+    }
+
+    void Lost(string why)
+    {
+        if (_disposed) return;
+        if (_root.IsAvailable || _devices.Count > 0) BoxCore.Line("bluetooth: down, " + why);
+        else BoxCore.Line("bluetooth: not up, " + why);
+        _root.IsAvailable = false;
+        _root.IsSearching = false;
+        _running = false;
+        Clear();
+        Close(Canceled);
+    }
+
+    void Clear()
+    {
+        _devices.Clear();
+        _root.Found.Clear();
+        _root.Paired.Clear();
+    }
+
+    bool OnAdapter(string path) => _adapter != null && path.StartsWith(_adapter + "/", StringComparison.Ordinal);
+
+    void OnAdded(string path, Dictionary<string, Dictionary<string, VariantValue>> ifaces)
+    {
+        if (_disposed) return;
+        if (ifaces.TryGetValue(DeviceIface, out var props) && OnAdapter(path)) DeviceChanged(path, props);
+        else if (ifaces.ContainsKey(AdapterIface) && _adapter == null) _ = TakeAsync();
+    }
+
+    void OnRemoved(string path, string[] ifaces)
+    {
+        if (_disposed) return;
+        if (ifaces.Contains(DeviceIface) && _devices.Remove(path, out var d))
+        {
+            _root.Found.Remove(d);
+            _root.Paired.Remove(d);
+            if (_root.Prompt is { } p && p.DevicePath == path) Close(Canceled);
+        }
+        else if (path == _adapter && ifaces.Contains(AdapterIface))
+        {
+            _adapter = null;
+            Lost("the adapter went");
+        }
+    }
+
+    void OnChanged(string path, string iface, Dictionary<string, VariantValue> changed)
+    {
+        if (_disposed || _adapter == null) return;
+        if (iface == DeviceIface && OnAdapter(path)) DeviceChanged(path, changed);
+        else if (iface == AdapterIface && path == _adapter) AdapterChanged(changed);
+    }
+
+    void AdapterChanged(Dictionary<string, VariantValue> props)
+    {
+        if (props.ContainsKey("Powered")) _root.IsPowered = Bool(props, "Powered");
+        if (props.ContainsKey("Discovering")) _root.IsSearching = Bool(props, "Discovering");
+    }
+
+    /// <summary>A device's properties, all or the ones that changed. RSSI and
+    /// the advertising data change often while the radio searches, and none
+    /// of them reaches the page.</summary>
+    void DeviceChanged(string path, Dictionary<string, VariantValue> props)
+    {
+        if (!_devices.TryGetValue(path, out var d))
+        {
+            d = new BluetoothDevice(path, ++_seen);
+            _devices[path] = d;
+        }
+        bool place = false;
+        if (props.TryGetValue("Name", out var v) && v.Type == VariantValueType.String)
+        {
+            place |= d.Name != v.GetString();
+            d.Name = v.GetString();
+        }
+        if (props.TryGetValue("Icon", out v) && v.Type == VariantValueType.String)
+        {
+            place |= d.Kind != v.GetString();
+            d.Kind = v.GetString();
+        }
+        if (props.TryGetValue("Paired", out v) && v.Type == VariantValueType.Bool)
+        {
+            place |= d.IsPaired != v.GetBool();
+            d.IsPaired = v.GetBool();
+            if (d.IsPaired && _root.Prompt is { Context: null } shown && shown.DevicePath == path) Close(null);
+        }
+        if (props.TryGetValue("Connected", out v) && v.Type == VariantValueType.Bool) d.IsConnected = v.GetBool();
+        if (props.TryGetValue("Trusted", out v) && v.Type == VariantValueType.Bool) d.Trusted = v.GetBool();
+        if (place || (!_root.Found.Contains(d) && !_root.Paired.Contains(d))) Place(d);
+    }
+
+    /// <summary>Puts a device in the list it belongs in: Paired when paired,
+    /// Found when it has a name and is not paired, neither while it has no
+    /// name, as the many devices that only advertise have none.</summary>
+    void Place(BluetoothDevice d)
+    {
+        PlaceIn(_root.Paired, d, d.IsPaired, (a, b) =>
+        {
+            int c = string.Compare(a.Name, b.Name, StringComparison.CurrentCultureIgnoreCase);
+            return c != 0 ? c : a.Seen.CompareTo(b.Seen);
+        });
+        PlaceIn(_root.Found, d, !d.IsPaired && d.Name != "", (a, b) =>
+        {
+            int c = Input(b).CompareTo(Input(a));
+            return c != 0 ? c : a.Seen.CompareTo(b.Seen);
+        });
+    }
+
+    static bool Input(BluetoothDevice d) => d.Kind.StartsWith("input-", StringComparison.Ordinal);
+
+    static void PlaceIn(ObservableCollection<BluetoothDevice> list, BluetoothDevice d, bool belongs, Comparison<BluetoothDevice> order)
+    {
+        int at = list.IndexOf(d);
+        if (!belongs)
+        {
+            if (at >= 0) list.RemoveAt(at);
+            return;
+        }
+        int to = 0;
+        while (to < list.Count && (ReferenceEquals(list[to], d) || order(list[to], d) < 0)) to++;
+        if (at >= 0 && at < to) to--;
+        if (at == to) return;
+        if (at >= 0) list.Move(at, to);
+        else list.Insert(to, d);
+    }
+
+    // -- The page's calls --
+
+    /// <summary>The page's search: it runs while the page shows the pairing
+    /// part and stops when it closes or the last page goes. A connect pauses
+    /// it, as Batocera's doConnect does (147-181).</summary>
+    internal void Search(bool on)
+    {
+        _wanted = on;
+        _ = ApplySearchAsync();
+    }
+
+    async Task ApplySearchAsync()
+    {
+        bool want = _wanted && _pauses == 0 && _adapter != null && !_disposed && _root.IsAvailable;
+        if (want == _running) return;
+        _running = want;
+        try
+        {
+            await _bus.CallMethodAsync(Call(_adapter, AdapterIface, want ? "StartDiscovery" : "StopDiscovery"));
+        }
+        catch (DBusErrorReplyException e)
+        {
+            BoxCore.Line("bluetooth: " + (want ? "StartDiscovery" : "StopDiscovery") + " answered " + e.ErrorName);
+            if (want) _running = false;
+        }
+        catch (Exception e)
+        {
+            BoxCore.Line("bluetooth: discovery, " + Why(e));
+            if (want) _running = false;
+        }
+    }
+
+    /// <summary>Pair, then trust, then connect (Batocera's connect_device and
+    /// doPairing, 70-145). A device paired already goes on to trust and
+    /// connect. Trust lets it reconnect with no question to the agent
+    /// (Device.rst 235-240, AuthorizeService).</summary>
+    internal async Task PairAsync(BluetoothDevice d)
+    {
+        if (!Ready(d)) return;
+        d.Problem = "";
+        d.State = "pairing";
+        try
+        {
+            if (!d.IsPaired)
+            {
+                try
+                {
+                    await _bus.CallMethodAsync(Call(d.Path, DeviceIface, "Pair"));
+                }
+                catch (DBusErrorReplyException e) when (e.ErrorName == "org.bluez.Error.AlreadyExists")
+                {
+                }
+            }
+            if (!d.Trusted) await SetAsync(d.Path, DeviceIface, "Trusted", true);
+            d.State = "connecting";
+            await ConnectTriesAsync(d);
+            BoxCore.Line("bluetooth: paired and connected");
+        }
+        catch (DBusErrorReplyException e)
+        {
+            d.Problem = Word(e.ErrorName);
+            BoxCore.Line("bluetooth: " + (d.IsPaired ? "connect" : "pairing") + " failed, " + e.ErrorName);
+        }
+        catch (Exception e)
+        {
+            d.Problem = "Failed";
+            BoxCore.Line("bluetooth: pairing failed, " + Why(e));
+        }
+        finally
+        {
+            d.State = "";
+        }
+    }
+
+    /// <summary>Connect for a paired device that is not connected.</summary>
+    internal async Task ConnectAsync(BluetoothDevice d)
+    {
+        if (!Ready(d) || !d.IsPaired) return;
+        d.Problem = "";
+        d.State = "connecting";
+        try
+        {
+            await ConnectTriesAsync(d);
+        }
+        catch (DBusErrorReplyException e)
+        {
+            d.Problem = Word(e.ErrorName);
+            BoxCore.Line("bluetooth: connect failed, " + e.ErrorName);
+        }
+        finally
+        {
+            d.State = "";
+        }
+    }
+
+    /// <summary>Batocera's doConnect (147-181): the search waits, up to five
+    /// tries a second apart, and the search goes on after.</summary>
+    async Task ConnectTriesAsync(BluetoothDevice d)
+    {
+        _pauses++;
+        await ApplySearchAsync();
+        try
+        {
+            for (int i = 1; ; i++)
+            {
+                try
+                {
+                    await _bus.CallMethodAsync(Call(d.Path, DeviceIface, "Connect"));
+                    return;
+                }
+                catch (DBusErrorReplyException e) when (e.ErrorName == "org.bluez.Error.AlreadyConnected")
+                {
+                    return;
+                }
+                catch (DBusErrorReplyException) when (i < 5 && !_disposed && _devices.ContainsKey(d.Path))
+                {
+                    await Task.Delay(1000);
+                }
+            }
+        }
+        finally
+        {
+            _pauses--;
+            await ApplySearchAsync();
+        }
+    }
+
+    internal async Task DisconnectAsync(BluetoothDevice d)
+    {
+        if (!Ready(d) || !d.IsConnected) return;
+        d.Problem = "";
+        d.State = "disconnecting";
+        try
+        {
+            await _bus.CallMethodAsync(Call(d.Path, DeviceIface, "Disconnect"));
+        }
+        catch (DBusErrorReplyException e) when (e.ErrorName != "org.bluez.Error.NotConnected")
+        {
+            d.Problem = Word(e.ErrorName);
+        }
+        finally
+        {
+            d.State = "";
+        }
+    }
+
+    /// <summary>Remove: the device, its pairing and its keys go
+    /// (Adapter.rst, RemoveDevice), and InterfacesRemoved takes it off the
+    /// lists.</summary>
+    internal async Task RemoveAsync(BluetoothDevice d)
+    {
+        if (!Ready(d)) return;
+        d.Problem = "";
+        d.State = "removing";
+        try
+        {
+            await _bus.CallMethodAsync(Call(_adapter, AdapterIface, "RemoveDevice", "o", d.Path));
+            BoxCore.Line("bluetooth: removed a device");
+        }
+        catch (DBusErrorReplyException e)
+        {
+            d.Problem = Word(e.ErrorName);
+            BoxCore.Line("bluetooth: remove failed, " + e.ErrorName);
+        }
+        finally
+        {
+            d.State = "";
+        }
+    }
+
+    bool Ready(BluetoothDevice d)
+        => !_disposed && _bus != null && _adapter != null && d != null && d.State == "" && _devices.TryGetValue(d.Path, out var known) && ReferenceEquals(known, d);
+
+    /// <summary>The page's answer to the open request: yes, with the text
+    /// typed for pin and passkey, or no. A request the box shows closes on
+    /// either, as it was answered when it came.</summary>
+    internal void Answer(BluetoothPrompt p, bool yes, string text)
+    {
+        if (p == null || !ReferenceEquals(_root.Prompt, p)) return;
+        var c = p.Context;
+        p.Context = null;
+        _root.Prompt = null;
+        if (c == null) return;
+        using (c)
+        {
+            if (!yes)
+            {
+                c.ReplyError(Rejected, "The page rejected it.");
+                return;
+            }
+            switch (p.Kind)
+            {
+                case "pin":
+                    // A string of 1-16 characters (Agent.rst, RequestPinCode).
+                    if (string.IsNullOrEmpty(text) || text.Length > 16)
+                    {
+                        c.ReplyError(Rejected, "No PIN.");
+                        return;
+                    }
+                    var pin = c.CreateReplyWriter("s");
+                    pin.WriteString(text);
+                    c.Reply(pin.CreateMessage());
+                    pin.Dispose();
+                    return;
+                case "passkey":
+                    // A number 0-999999 (RequestPasskey).
+                    if (!uint.TryParse(text, out var key) || key > 999999)
+                    {
+                        c.ReplyError(Rejected, "No passkey.");
+                        return;
+                    }
+                    var passkey = c.CreateReplyWriter("u");
+                    passkey.WriteUInt32(key);
+                    c.Reply(passkey.CreateMessage());
+                    passkey.Dispose();
+                    return;
+                default:
+                    var empty = c.CreateReplyWriter(null);
+                    c.Reply(empty.CreateMessage());
+                    empty.Dispose();
+                    return;
+            }
+        }
+    }
+
+    /// <summary>Closes the open request: a held one is answered with
+    /// <paramref name="error"/>, a shown one just goes.</summary>
+    void Close(string error)
+    {
+        if (_root.Prompt is not { } p) return;
+        _root.Prompt = null;
+        if (p.Context is not { } c) return;
+        p.Context = null;
+        using (c) c.ReplyError(error ?? Canceled, "Closed.");
+    }
+
+    // -- The agent (Agent.rst) --
+
+    /// <summary>The agent's calls, which come on the connection's thread. A
+    /// request for an answer is held for the page and posted to the
+    /// dispatcher. BlueZ holds one request at a time and cancels it after
+    /// 60 s with Cancel (src/agent.c 40, 307-321 and 344-350). A code to show
+    /// is answered at once and shown until Cancel, or until the device is
+    /// paired.</summary>
+    public ValueTask HandleMethodAsync(MethodContext context)
+    {
+        if (context.IsDBusIntrospectRequest)
+        {
+            context.ReplyIntrospectXml([AgentXml]);
+            return default;
+        }
+        var request = context.Request;
+        if (request.InterfaceAsString != AgentIface)
+        {
+            context.ReplyUnknownMethodError();
+            return default;
+        }
+        var r = request.GetBodyReader();
+        switch ((request.MemberAsString, request.SignatureAsString))
+        {
+            case ("Release", ""):
+                ReplyEmpty(context);
+                _post(() =>
+                {
+                    Close(Canceled);
+                    if (!_disposed) BoxCore.Line("bluetooth: BlueZ released the agent");
+                });
+                break;
+            case ("Cancel", ""):
+                ReplyEmpty(context);
+                _post(() => Close(Canceled));
+                break;
+            case ("RequestPinCode", "o"):
+                Hold(context, "pin", r.ReadObjectPathAsString(), null);
+                break;
+            case ("RequestPasskey", "o"):
+                Hold(context, "passkey", r.ReadObjectPathAsString(), null);
+                break;
+            case ("RequestConfirmation", "ou"):
+            {
+                var path = r.ReadObjectPathAsString();
+                Hold(context, "confirm", path, r.ReadUInt32().ToString("D6"));
+                break;
+            }
+            case ("RequestAuthorization", "o"):
+                Hold(context, "authorize", r.ReadObjectPathAsString(), null);
+                break;
+            case ("AuthorizeService", "os"):
+            {
+                var path = r.ReadObjectPathAsString();
+                Hold(context, "service", path, r.ReadString());
+                break;
+            }
+            case ("DisplayPinCode", "os"):
+            {
+                var path = r.ReadObjectPathAsString();
+                var pin = r.ReadString();
+                ReplyEmpty(context);
+                _post(() => Show("show-pin", path, pin, 0));
+                break;
+            }
+            case ("DisplayPasskey", "ouq"):
+            {
+                var path = r.ReadObjectPathAsString();
+                var key = r.ReadUInt32().ToString("D6");
+                int entered = r.ReadUInt16();
+                ReplyEmpty(context);
+                _post(() => Show("show-passkey", path, key, entered));
+                break;
+            }
+            default:
+                context.ReplyUnknownMethodError();
+                break;
+        }
+        return default;
+    }
+
+    void Hold(MethodContext context, string kind, string devicePath, string code)
+    {
+        context.DisposesAsynchronously = true;
+        _post(() =>
+        {
+            if (_disposed)
+            {
+                using (context) context.ReplyError(Canceled, "The box is stopping.");
+                return;
+            }
+            // BlueZ holds one request at a time, so one still open was
+            // dropped by BlueZ and is closed.
+            Close(Canceled);
+            _root.Prompt = new BluetoothPrompt(kind, devicePath, NameOf(devicePath), code) { Context = context };
+        });
+    }
+
+    void Show(string kind, string devicePath, string code, int entered)
+    {
+        if (_disposed) return;
+        if (_root.Prompt is { Context: null } p && p.Kind == kind && p.DevicePath == devicePath && p.Code == code)
+        {
+            p.Entered = entered;
+            return;
+        }
+        Close(Canceled);
+        _root.Prompt = new BluetoothPrompt(kind, devicePath, NameOf(devicePath), code) { Entered = entered };
+    }
+
+    string NameOf(string path) => _devices.TryGetValue(path, out var d) ? d.Name : "";
+
+    static void ReplyEmpty(MethodContext context)
+    {
+        var w = context.CreateReplyWriter(null);
+        context.Reply(w.CreateMessage());
+        w.Dispose();
+    }
+
+    // -- Messages --
+
+    MessageBuffer Call(string path, string iface, string member)
+    {
+        var w = _bus.GetMessageWriter();
+        w.WriteMethodCallHeader(destination: Bluez, path: path, @interface: iface, member: member);
+        var m = w.CreateMessage();
+        w.Dispose();
+        return m;
+    }
+
+    MessageBuffer Call(string path, string iface, string member, string signature, string objectPath)
+    {
+        var w = _bus.GetMessageWriter();
+        w.WriteMethodCallHeader(destination: Bluez, path: path, @interface: iface, member: member, signature: signature);
+        w.WriteObjectPath(objectPath);
+        var m = w.CreateMessage();
+        w.Dispose();
+        return m;
+    }
+
+    MessageBuffer Call(string path, string iface, string member, string signature, string objectPath, string text)
+    {
+        var w = _bus.GetMessageWriter();
+        w.WriteMethodCallHeader(destination: Bluez, path: path, @interface: iface, member: member, signature: signature);
+        w.WriteObjectPath(objectPath);
+        w.WriteString(text);
+        var m = w.CreateMessage();
+        w.Dispose();
+        return m;
+    }
+
+    Task SetAsync(string path, string iface, string name, bool value)
+    {
+        var w = _bus.GetMessageWriter();
+        w.WriteMethodCallHeader(destination: Bluez, path: path, @interface: Props, member: "Set", signature: "ssv");
+        w.WriteString(iface);
+        w.WriteString(name);
+        w.WriteVariantBool(value);
+        var m = w.CreateMessage();
+        w.Dispose();
+        return _bus.CallMethodAsync(m);
+    }
+
+    static Dictionary<string, Dictionary<string, VariantValue>> ReadInterfaces(ref Reader r)
+    {
+        var ifaces = new Dictionary<string, Dictionary<string, VariantValue>>(StringComparer.Ordinal);
+        ArrayEnd end = r.ReadDictionaryStart();
+        while (r.HasNext(end))
+        {
+            var name = r.ReadString();
+            ifaces[name] = r.ReadDictionaryOfStringToVariantValue();
+        }
+        return ifaces;
+    }
+
+    static bool Bool(Dictionary<string, VariantValue> props, string name)
+        => props.TryGetValue(name, out var v) && v.Type == VariantValueType.Bool && v.GetBool();
+
+    /// <summary>BlueZ's error name without its prefix, such as
+    /// AuthenticationFailed for org.bluez.Error.AuthenticationFailed.</summary>
+    static string Word(string errorName)
+    {
+        if (string.IsNullOrEmpty(errorName)) return "Failed";
+        int dot = errorName.LastIndexOf('.');
+        return dot >= 0 ? errorName[(dot + 1)..] : errorName;
+    }
+
+    /// <summary>What went wrong, by type and D-Bus error name: an exception's
+    /// message can carry an object path, which carries an address.</summary>
+    static string Why(Exception e) => e is DBusErrorReplyException d ? d.ErrorName : e.GetType().Name;
+
+    /// <summary>Closes the open request and the connection. BlueZ drops the
+    /// agent and stops a search the box started when the box's name goes
+    /// from the bus. Call it on the dispatcher.</summary>
+    public void Dispose()
+    {
+        if (_disposed) return;
+        Close(Canceled);
+        _disposed = true;
+        _root.IsAvailable = false;
+        _bus?.Dispose();
+    }
+}
