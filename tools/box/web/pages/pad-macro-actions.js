@@ -201,6 +201,13 @@
         Macro_Pan_Direction: "Direction", // 6120
         Macro_Pan_Step: "Step", // 6121
         Common_Pixels: "px", // 6122
+        MacroAction_SoundStop_Tooltip: "Stops every macro sound on this pad. Pair with a looping Play Sound to end it from another macro.", // 4350
+        Macro_Sound_File_Label: "Sound File", // 4353
+        Macro_Sound_Browse: "Browse" + String.fromCharCode(0x2026), // 4354
+        Macro_Sound_Preview: "Preview", // 4355
+        Macro_Sound_Volume_Label: "Volume", // 4356
+        Macro_Sound_Loop: "Loop Until Stopped", // 4357
+        Macro_Sound_Loop_Tooltip: "Repeat the sound until a Stop Sounds action runs, or for While Held / Until Released macros, until the trigger is released", // 4358
         MacroAction_TriggerEffectStop_Tooltip: "Ends the adaptive trigger effect a macro holds on the chosen trigger. Pair it with an effect that holds until stopped.", // 6354
         MacroAction_TriggerEffect_Side: "Trigger", // 6355
         MacroAction_TriggerEffect_SideRight: "Right (R2)", // 6356
@@ -843,6 +850,14 @@
     // Slider's double reaches as WPF's binding converts it (pad-kit.js,
     // uiSlider), and each reads as the row's words, which its label and its
     // reset's SettingLabel carry alike (Common/AccessibleNames.cs 640-688).
+    // A plain Button of the Play Sound step, padded 8,2 with 6 before it
+    // (15576-15579).
+    function soundButton(words) {
+        var b = h("button", "ui-button macro-actions-sound-button", words);
+        b.type = "button";
+        return b;
+    }
+
     // The trigger effect's Slider and box carry the same words as names of
     // their own (15538 and 15540). o: { prop, words, min, max, unit,
     // slider, box, reset, and flag, the member the row shows while where
@@ -2011,6 +2026,66 @@
                 part.appendChild(note(SW.MacroAction_TriggerEffectStop_Tooltip));
                 return part;
             }
+        },
+        // StepFieldsPlaySound (15569-15596), for the PlaySound type
+        // (IsPlaySoundType, MacroItem.cs 3225). Sound File: the step's
+        // SoundFilePath in a TextBox 260 wide, written when it loses the
+        // focus and tipped with the path, then Browse... and Preview, plain
+        // Buttons padded 8,2 with 6 before each, and the reset. Browse...
+        // opens Pick a Sound, or the computer's file picker where PadForge
+        // opens its file dialog (pages/pad-pick-sound.js). Preview plays the
+        // step's sound once on the pad's speakers (PadPage.xaml.cs
+        // 3218-3226). Volume: a Slider from 0 to 100, 180 wide, and its box
+        // in percent, which the setter keeps to 0 through 100 (MacroItem.cs
+        // 4859-4870). Loop Until Stopped: a switch, its tooltip on the label
+        // and on the switch. A new step plays no file, at 100 and once, and
+        // each reset puts its value back (4825, 4856 and 4871,
+        // SettingResetCommands.cs 2012-2024).
+        {
+            flag: "IsPlaySoundType",
+            members: ["SoundFilePath", "SoundVolume", "SoundLoop"],
+            build: function (src, a, pad) {
+                var part = K.stack();
+                var file = part.appendChild(line());
+                file.appendChild(label(SW.Macro_Sound_File_Label));
+                var path = tag(K.textEdit(src, a, "SoundFilePath", {
+                    cls: "macro-actions-text macro-actions-sound-file", label: SW.Macro_Sound_File_Label
+                }), 15573);
+                function tip(v) { path.title = v == null ? "" : String(v); }
+                tip(a.SoundFilePath);
+                src.watch(a, "SoundFilePath", tip);
+                file.appendChild(path);
+                var browse = file.appendChild(tag(soundButton(SW.Macro_Sound_Browse), 15576));
+                browse.addEventListener("click", function () {
+                    if (global.BoxPickSound) global.BoxPickSound.browse(pad, a);
+                });
+                var preview = file.appendChild(tag(soundButton(SW.Macro_Sound_Preview), 15578));
+                preview.addEventListener("click", function () {
+                    if (src.has(pad, "PreviewSoundFile_Click")) src.invoke(pad, "PreviewSoundFile_Click", { $ref: a.$id });
+                });
+                file.appendChild(settingReset(src, a, "SoundFilePath", SW.Macro_Sound_File_Label, 15580));
+                var volume = part.appendChild(line());
+                volume.appendChild(label(SW.Macro_Sound_Volume_Label));
+                volume.appendChild(tag(K.uiSlider(src, a, "SoundVolume", {
+                    min: 0, max: 100, int: true, cls: "macro-actions-slider", label: SW.Macro_Sound_Volume_Label
+                }), 15584));
+                volume.appendChild(tag(K.valueEdit(src, a, "SoundVolume", { int: true, label: SW.Macro_Sound_Volume_Label }), 15586));
+                volume.appendChild(K.unit("%"));
+                volume.appendChild(settingReset(src, a, "SoundVolume", SW.Macro_Sound_Volume_Label, 15588));
+                var loop = part.appendChild(line());
+                loop.appendChild(label(SW.Macro_Sound_Loop, SW.Macro_Sound_Loop_Tooltip));
+                loop.appendChild(tag(K.switchCheck(src, a, "SoundLoop", SW.Macro_Sound_Loop, SW.Macro_Sound_Loop_Tooltip), 15592));
+                loop.appendChild(settingReset(src, a, "SoundLoop", SW.Macro_Sound_Loop, 15594));
+                return part;
+            }
+        },
+        // StepFieldsSoundStop (15599-15605), for the SoundStop type
+        // (IsSoundStopType, MacroItem.cs 3227): the note of what stopping
+        // does.
+        {
+            flag: "IsSoundStopType",
+            members: [],
+            build: function () { return note(SW.MacroAction_SoundStop_Tooltip); }
         },
         // StepFieldsAnyAxisValue (15610-15662), for the axis set, hold,
         // add and latch types (IsAnyAxisValueType): Axis (axisCombo), then

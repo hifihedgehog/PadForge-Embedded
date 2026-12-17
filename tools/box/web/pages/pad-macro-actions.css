@@ -139,8 +139,9 @@
 .macro-actions-note.macro-actions-row-hint { margin-bottom: 6px; }
 
 /* Mouse Move's Sensitivity Slider (15991-15994), the Guide LED step's
-   (15397-15398) and each trigger effect parameter's (15505-15508): 180
-   wide, the box after it at FieldValueEdit's own 10 (pages/pad-kit.css). */
+   (15397-15398), each trigger effect parameter's (15505-15508) and the
+   Play Sound step's Volume (15584-15585): 180 wide, the box after it at
+   FieldValueEdit's own 10 (pages/pad-kit.css). */
 .macros-section .ui-slider.macro-actions-slider { flex: none; width: 180px; }
 
 /* RecordButton (App.xaml 1083-1110) on the source's Axis row (14642 and
@@ -279,3 +280,9 @@
 
 /* The drag's picture: none (WPF's DoDragDrop draws none). */
 .macro-actions-drag-image { position: fixed; top: 0; left: -10px; width: 1px; height: 1px; }
+
+/* The Play Sound step (15569-15596): the file's TextBox 260 wide (15573-15575),
+   and Browse... and Preview, plain Buttons padded 8,2 with 6 before each
+   (15576-15579). */
+.pad-kit .text-box.macro-actions-sound-file { width: 260px; }
+.ui-button.macro-actions-sound-button { flex: none; margin-left: 6px; padding: 2px 8px; }

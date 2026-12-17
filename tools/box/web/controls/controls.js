@@ -3380,6 +3380,9 @@
     // String.Trim, for a page that reads typed text as PadForge's code
     // does (pages/pad-lights.js, the hex boxes).
     UI.netTrim = netTrim;
+    // TextSearch's match of typed words at a word's start, in any case, for
+    // a list a page draws itself (pages/pad-pick-sound.js).
+    UI.prefixLength = prefixLength;
     UI.restOfPress = restOfPress;
     global.BoxUI = UI;
 })(window);
