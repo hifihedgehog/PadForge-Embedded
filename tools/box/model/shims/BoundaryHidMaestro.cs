@@ -194,7 +194,7 @@ namespace HIDMaestro
             {
                 throw ProfileDefects.ToProfileException(profile.Inner, e);
             }
-            BoxPorts.ThrowIfBoxRefuses(profile, presented);
+            BoxPorts.ThrowIfBoxRefuses(profile, presented, identityKey);
             // SessionSweepOnce (HMContext.cs 894) clears what ended programs
             // left, and the box keeps nothing past its process. The create
             // gate (896-910) keeps the exit's cleanup of the owner record
@@ -762,18 +762,36 @@ namespace BoxModel
 
         /// <summary>The box's rules, checked before anything is taken:
         /// no Valve identity, since Steam runs on the computer the box plugs
-        /// into, and a keyboard or mouse only when picked by hand.</summary>
-        internal static void ThrowIfBoxRefuses(HIDMaestro.HMProfile profile, HIDMaestro.HMProfile presented)
+        /// into, and a keyboard or mouse only when picked by hand. A Keyboard
+        /// + Mouse slot's half is one: PadForge sets both halves to Windows
+        /// input until the user picks a device (KbmSlotConfig), and makes the
+        /// half's device under the slot's key, which survives a restart
+        /// (KeyboardMouseVirtualController.IdentityKeyFor).</summary>
+        internal static void ThrowIfBoxRefuses(HIDMaestro.HMProfile profile, HIDMaestro.HMProfile presented,
+            string identityKey = null)
         {
             const ushort valve = 0x28DE;
             if (profile.VendorId == valve || presented.VendorId == valve)
                 throw new HIDMaestro.HMBackendNotSupportedException(profile.Id, HIDMaestro.HMBackend.Usbip,
                     "the box presents no Valve identity, since Steam runs on the computer the box plugs into.");
-            if (!KeyboardMouseByHand
+            if (!KeyboardMouseByHand && !IsKeyboardMouseHalf(identityKey)
                 && (string.Equals(profile.Type, "keyboard", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(profile.Type, "mouse", StringComparison.OrdinalIgnoreCase)))
                 throw new HIDMaestro.HMBackendNotSupportedException(profile.Id, HIDMaestro.HMBackend.Usbip,
                     "the box presents a keyboard or mouse only when one is picked by hand.");
+        }
+
+        /// <summary>Whether <paramref name="identityKey"/> is a Keyboard +
+        /// Mouse slot's half, "padforge:padN:KeyboardMouse:keyboard" or
+        /// ":mouse" (KeyboardMouseVirtualController.IdentityKeyFor).</summary>
+        internal static bool IsKeyboardMouseHalf(string identityKey)
+        {
+            if (string.IsNullOrEmpty(identityKey) || !identityKey.StartsWith("padforge:pad", StringComparison.Ordinal)) return false;
+            int digits = "padforge:pad".Length, i = digits;
+            while (i < identityKey.Length && char.IsAsciiDigit(identityKey[i])) i++;
+            if (i == digits) return false;
+            string rest = identityKey[i..];
+            return rest == ":KeyboardMouse:keyboard" || rest == ":KeyboardMouse:mouse";
         }
 
         /// <summary>The key the device's identity derives from: PadForge's
