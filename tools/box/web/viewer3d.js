@@ -2796,9 +2796,13 @@
 
         // AppearancePicker_SelectionChanged (329-338): the pick goes to the
         // pad's store through the box, whose change brings the view's
-        // EnsureModel round with the colorway's bundle.
+        // EnsureModel round with the colorway's bundle. PadForge takes the
+        // family from the model it built at once (331-332). The page builds
+        // a model when its bundle has come, which takes seconds, and the
+        // picker lists the family the view loads from the moment it asks
+        // for it, so a pick is taken for that family while it loads.
         function pickAppearance(i) {
-            if (!vm || !currentModel || !currentLook) return;
+            if (!vm || !currentLook) return;
             if (i < 0 || i >= currentLook.ids.length) return;
             var m = window.padforge && window.padforge.model, name = "AppearancePicker_SelectionChanged";
             if (m && Array.isArray(vm.$commands) && vm.$commands.indexOf(name) >= 0)
