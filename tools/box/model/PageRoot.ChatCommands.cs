@@ -1,5 +1,6 @@
-// The Extras page's Words Viewers Can Type (#555): Manage Chat Commands,
-// which opens the chat commands dialog the page shows (ChatCommands.cs).
+// The Extras page's Words Viewers Can Type (#555) and the Devices page's
+// Twitch Chat row: Manage Chat Commands, which opens the chat commands
+// dialog the page shows (ChatCommands.cs).
 using System.Text.Json;
 using BoxModel.Channel;
 using PadForge.ViewModels;
@@ -22,6 +23,14 @@ public sealed partial class PageRoot
         // ManageChatCommands_Click (ExtrasPage.xaml.cs 192-196), which opens
         // the dialog as the Dashboard's ChatCommandsDialog. No arg.
         Add(gw, typeof(DashboardViewModel), "ManageChatCommands_Click", (_, _, _) => _extrasPage.ManageChatCommands());
+        // The Devices page's Manage Chat Commands, the Twitch Chat row's tool
+        // (DevicesPage.xaml 2781-2783): ManageChatCommands_Click
+        // (DevicesPage.xaml.cs 1092-1096, lines.json
+        // DevicesPage.ChatCommands.cs), which opens the same dialog, held as
+        // the Dashboard's. No arg.
+        _devicesPage ??= new DevicesPage { DataContext = _main.Devices };
+        _devicesPage.ChatDashboard = _main.Dashboard;
+        Add(gw, typeof(DevicesViewModel), "ManageChatCommands_Click", (_, _, _) => _devicesPage.ManageChatCommands());
         // The dialog, which the page shows from Engine.ChatCommandsDialog.
         // The page reads what its controls hold, and each row's word and
         // the word as viewers type it (ChatCommandsDialog.xaml.cs 20-26).

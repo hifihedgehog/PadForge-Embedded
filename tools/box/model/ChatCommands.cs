@@ -1,10 +1,11 @@
 // Chat Commands on the box: the Twitch Chat row's words, which the Extras
-// page's Manage Chat Commands opens (lines.json ExtrasPage.ChatCommands.cs)
-// and which runs by its own lines (lines.json ChatCommandsDialog.Values.cs).
-// The page shows the dialog. This file holds the dialog the Extras page has
-// open, which the page reads, what the dialog's controls hold as the page
-// reads them, the page's ways into its handlers, and the step that opens
-// it.
+// page's Manage Chat Commands opens (lines.json ExtrasPage.ChatCommands.cs),
+// as the Devices page's does for the Twitch Chat row (lines.json
+// DevicesPage.ChatCommands.cs), and which runs by its own lines (lines.json
+// ChatCommandsDialog.Values.cs). The page shows the dialog. This file holds
+// the dialog open, which the page reads, what the dialog's controls hold as
+// the page reads them, the page's ways into its handlers, and the step that
+// opens it.
 //
 // Each change the dialog makes goes through ChatCommandRegistry, whose
 // RegistryChanged runs InputService's handler (InputService.cs 1047,
@@ -24,9 +25,10 @@ namespace PadForge.ViewModels
     {
         Views.ChatCommandsDialog _chatCommandsDialog;
 
-        /// <summary>The chat commands dialog the Extras page has open, which
-        /// the page shows, or null while none is open. PadForge's Extras page
-        /// shows it with ShowDialog (ExtrasPage.xaml.cs 195).</summary>
+        /// <summary>The chat commands dialog the Extras page or the Devices
+        /// page has open, which the page shows, or null while none is open.
+        /// PadForge's pages show it with ShowDialog (ExtrasPage.xaml.cs 195,
+        /// DevicesPage.xaml.cs 1095).</summary>
         public Views.ChatCommandsDialog ChatCommandsDialog
         {
             get => _chatCommandsDialog;
@@ -39,18 +41,47 @@ namespace PadForge.Views
 {
     public partial class ExtrasPage
     {
-        /// <summary>ShowDialog for the chat commands dialog (195). The dialog
-        /// loads as ShowDialog shows it, so its Loaded line runs
-        /// (ChatCommandsDialog.xaml.cs 35), and then the page shows it. When
-        /// it closes, its Closed runs, as in WPF, where the close raises
-        /// Closed before ShowDialog returns (Window.cs 4391-4395 and 4560).
-        /// No line of the handler follows ShowDialog. WPF's ShowDialog turns
-        /// off the program's other windows, so a second cannot open while
-        /// one is up.</summary>
+        /// <summary>ShowDialog for the chat commands dialog (195), by the
+        /// shared step (ChatCommandsDialog.ShowOn).</summary>
         void ShowChatCommandsDialog(ChatCommandsDialog dialog)
+            => ChatCommandsDialog.ShowOn((ViewModels.DashboardViewModel)DataContext, dialog);
+
+        /// <summary>Manage Chat Commands (ExtrasPage.xaml 1280-1283), a page
+        /// call.</summary>
+        internal void ManageChatCommands() => ManageChatCommands_Click(this, new RoutedEventArgs());
+    }
+
+    public partial class DevicesPage
+    {
+        /// <summary>The Dashboard the box shows the dialog from, which
+        /// PageRoot.ChatCommands.cs gives the page it makes.</summary>
+        internal ViewModels.DashboardViewModel ChatDashboard;
+
+        /// <summary>ShowDialog for the chat commands dialog (1095), as the
+        /// Extras page's.</summary>
+        void ShowChatCommandsDialog(ChatCommandsDialog dialog) => ChatCommandsDialog.ShowOn(ChatDashboard, dialog);
+
+        /// <summary>Manage Chat Commands (DevicesPage.xaml 2781-2783), a page
+        /// call.</summary>
+        internal void ManageChatCommands() => ManageChatCommands_Click(this, new RoutedEventArgs());
+    }
+
+    public partial class ChatCommandsDialog : INotifyPropertyChanged
+    {
+        public event PropertyChangedEventHandler PropertyChanged;
+
+        /// <summary>ShowDialog for a page's chat commands dialog
+        /// (ExtrasPage.xaml.cs 195, DevicesPage.xaml.cs 1095). The dialog
+        /// loads as ShowDialog shows it, so its Loaded line runs
+        /// (ChatCommandsDialog.xaml.cs 35), and then the page shows it from
+        /// the Dashboard. When it closes, its Closed runs, as in WPF, where
+        /// the close raises Closed before ShowDialog returns (Window.cs
+        /// 4391-4395 and 4560). No line of either handler follows
+        /// ShowDialog. WPF's ShowDialog turns off the program's other
+        /// windows, so a second cannot open while one is up.</summary>
+        internal static void ShowOn(ViewModels.DashboardViewModel vm, ChatCommandsDialog dialog)
         {
-            var vm = (ViewModels.DashboardViewModel)DataContext;
-            if (vm.ChatCommandsDialog != null) return;
+            if (vm == null || vm.ChatCommandsDialog != null) return;
             dialog.Closed += (_, _) =>
             {
                 dialog.Shut = true;
@@ -60,15 +91,6 @@ namespace PadForge.Views
             dialog.Heard();
             vm.ChatCommandsDialog = dialog;
         }
-
-        /// <summary>Manage Chat Commands (ExtrasPage.xaml 1280-1283), a page
-        /// call.</summary>
-        internal void ManageChatCommands() => ManageChatCommands_Click(this, new RoutedEventArgs());
-    }
-
-    public partial class ChatCommandsDialog : INotifyPropertyChanged
-    {
-        public event PropertyChangedEventHandler PropertyChanged;
 
         /// <summary>The members the page reads, which PageRoot.ChatCommands.cs
         /// gives the channel as the dialog's only members.</summary>
