@@ -43,12 +43,15 @@ public sealed partial class PageRoot
         // SoundMacroRow_Click (PadPage.xaml.cs 2675-2679) runs the pad's
         // OpenSoundMacro with the row's macro (PadViewModel.cs 7383-7388),
         // which picks it and opens Macros & Menus. arg: the macro, as
-        // {"$ref": id}. A reference to no macro does nothing.
+        // {"$ref": id}. A row holds one of the pad's own macros, so a
+        // reference to no macro of the pad's does nothing.
         Add(gw, typeof(PadViewModel), "SoundMacroRow_Click", (o, a, ids) =>
         {
+            var pad = (PadViewModel)o;
             if (a.ValueKind == JsonValueKind.Object && a.TryGetProperty("$ref", out var r)
-                && r.ValueKind == JsonValueKind.Number && ids.Find(r.GetInt64()) is MacroItem macro)
-                ((PadViewModel)o).OpenSoundMacro(macro);
+                && r.ValueKind == JsonValueKind.Number && ids.Find(r.GetInt64()) is MacroItem macro
+                && pad.Macros.Contains(macro))
+                pad.OpenSoundMacro(macro);
         });
     }
 }

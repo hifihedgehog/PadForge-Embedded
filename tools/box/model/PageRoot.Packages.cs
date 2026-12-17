@@ -43,18 +43,23 @@ public sealed partial class PageRoot
         // IconPackageAdd_Click, 3158-3171) with the files the page posted
         // first, marked for an open dialog, since the dialog offers All
         // Files beside the packages (Strings.resx 3631, 3637 and 3638). Each
-        // file the box takes is kept beside the program and registered, and
-        // a file that is no package of the card's kind goes again. arg:
-        // { "tokens": [text] }, in the order the files were picked.
-        Add(gw, typeof(PageRoot), "PackageAdd_Click", (_, a, _) => AddPackages(a, f => SoundPackageManager.Register(f)));
-        Add(gw, typeof(PageRoot), "IconPackageAdd_Click", (_, a, _) => AddPackages(a, f => IconPackageManager.Register(f)));
+        // file the box takes is kept beside the program under the card's
+        // package extension and registered, and a file that is no package
+        // of the card's kind goes again. arg: { "tokens": [text] }, in the
+        // order the files were picked.
+        Add(gw, typeof(PageRoot), "PackageAdd_Click", (_, a, _) =>
+            AddPackages(a, SoundPackageManager.FileExtension, f => SoundPackageManager.Register(f)));
+        Add(gw, typeof(PageRoot), "IconPackageAdd_Click", (_, a, _) =>
+            AddPackages(a, IconPackageManager.FileExtension, f => IconPackageManager.Register(f)));
         // Create Package... (PackageCreate_Click, 3110-3133, and
         // IconPackageCreate_Click, 3173-3197) with the sound or picture
         // files the page posted first, in the order they were picked. The
         // package takes the name the save dialog suggests (Strings.resx 677
         // and 678), with " (2)" and up where a file of that name is there
-        // already, since the box writes over no file. arg:
-        // { "tokens": [text] }.
+        // already, since the box writes over no file. The page gets the
+        // package as the save dialog's file, and a package PadForge does
+        // not register, holding no file of the card's kind, is not kept.
+        // arg: { "tokens": [text] }.
         Add(gw, typeof(PageRoot), "PackageCreate_Click", (_, a, _) => CreatePackage(a,
             Strings.Instance.Pad_Audio_Packages_DefaultFileName_Format, SoundPackageManager.FileExtension,
             SoundPackageManager.ExportPackage, f => SoundPackageManager.Register(f)));
@@ -103,14 +108,18 @@ public sealed partial class PageRoot
     }
 
     /// <summary>Keeps an uploaded file beside the program under its own
-    /// name: the file there already when it holds the same bytes, as
-    /// ProfileTransfer keeps a package it finds there (TryLandEntry,
-    /// 459-466), else a copy at a free path. made says whether this call
-    /// wrote the file. Null when the copy fails.</summary>
-    static string Keep(string upload, out bool made)
+    /// stem and the card's package extension, as ProfileTransfer lands only
+    /// a package-named file there (ProfileTransfer.cs 265-276), so no
+    /// upload takes a program file's name or kind: the file there already
+    /// when it holds the same bytes, as TryLandEntry keeps one it finds
+    /// (459-466), else a copy at a free path. A stem with nothing in it is
+    /// "file", as a handed file's name is (Transfers.cs, Label). made says
+    /// whether this call wrote the file. Null when the copy fails.</summary>
+    static string Keep(string upload, string ext, out bool made)
     {
         made = false;
-        string name = Path.GetFileName(upload);
+        string stem = Path.GetFileNameWithoutExtension(Path.GetFileName(upload)).Trim();
+        string name = (stem.Length == 0 ? "file" : stem) + ext;
         string same = Path.Combine(ProgramFolder, name);
         try
         {
@@ -147,14 +156,14 @@ public sealed partial class PageRoot
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
 
-    static void AddPackages(JsonElement a, Func<string, string> register)
+    static void AddPackages(JsonElement a, string ext, Func<string, string> register)
     {
         foreach (string token in Tokens(a))
         {
             if (!Transfers.TakeUpload(token, out string upload)) continue;
             try
             {
-                string kept = Keep(upload, out bool made);
+                string kept = Keep(upload, ext, out bool made);
                 if (kept != null && register(kept) == null && made) TryDelete(kept);
             }
             finally { Transfers.Remove(upload); }
@@ -173,9 +182,10 @@ public sealed partial class PageRoot
             string target = FreePath(string.Format(CultureInfo.CurrentCulture, nameFormat, ext));
             string displayName = Path.GetFileNameWithoutExtension(target);
             if (!export(target, displayName, files)) return;
-            register(target);
+            bool registered = register(target) != null;
             string name = Path.GetFileName(target);
             string token2 = Transfers.OfferCopy(target, name);
+            if (!registered) TryDelete(target);
             if (token2 != null)
                 Connection.Current?.Tell("transfer", w =>
                 {
