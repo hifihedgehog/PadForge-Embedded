@@ -6,9 +6,9 @@
 // Ported so far: the Sound Output card (12679-13056) but for the rows of
 // a pad that plays haptic tones: the mirror's Engage rows (12768-12866),
 // the tone filter (12868-12917), and the persona haptics and the Steam
-// Controller 2026's low-pass (12918-12968). Those rows and the card's fold
-// list (Crossfeed, Equalizer, Limiter, Sound Macros and Sound Packages,
-// 13057-13443) follow.
+// Controller 2026's low-pass (12918-12968), and of the card's fold list
+// (13057-13439) the Crossfeed and Limiter lines. Those rows and the
+// Equalizer, Sound Macros and Sound Packages lines follow.
 //
 // The group reads PadForge's own objects as the box sends them: the slot's
 // PadViewModel, whose SelectedDeviceHas members say which rows show
@@ -31,7 +31,7 @@
         valueEdit = K.valueEdit, uiSlider = K.uiSlider, comboBox = K.comboBox, fillsSlot = K.fillsSlot,
         cardBorder = K.cardBorder, bareGroup = K.bareGroup, settingRow = K.settingRow,
         switchCheck = K.switchCheck, commandButton = K.commandButton, moreRow = K.moreRow, list = K.list,
-        format = K.format, sentAll = K.sentAll;
+        format = K.format, sentAll = K.sentAll, foldTray = K.foldTray, foldCard = K.foldCard, fixed = K.fixed;
 
     var RSQUO = String.fromCharCode(0x2019);
 
@@ -89,7 +89,40 @@
         Pad_Audio_Test: "Test", // 4337
         Pad_Audio_Test_Tooltip: "Play a short beep on the selected output device", // 4338
         Pad_Audio_StopAll: "Stop All Sounds", // 4339
-        Pad_Audio_StopAll_Tooltip: "Stop every macro sound on this pad" // 4340
+        Pad_Audio_StopAll_Tooltip: "Stop every macro sound on this pad", // 4340
+        Common_Hz: "Hz", // 125
+        Pad_Audio_Crossfeed: "Crossfeed", // 5429
+        Pad_Audio_Crossfeed_Tooltip: "Mixes a little of each channel into the other, the way speakers reach both " +
+            "ears. Eases hard-panned game audio over headphones. Skipped on the speaker paths, which carry a mono " +
+            "mix.", // 5430
+        Pad_Audio_Crossfeed_Off: "Off", // 5431
+        Pad_Audio_Crossfeed_Low: "Low", // 5432
+        Pad_Audio_Crossfeed_Middle: "Medium", // 5433
+        Pad_Audio_Crossfeed_High: "High", // 5434
+        Pad_Audio_Crossfeed_LowEasy: "Low (Easy)", // 5435
+        Pad_Audio_Crossfeed_MiddleEasy: "Medium (Easy)", // 5436
+        Pad_Audio_Crossfeed_HighEasy: "High (Easy)", // 5437
+        Pad_Audio_Crossfeed_Custom: "Custom", // 5438
+        Pad_Audio_Crossfeed_Bs2bDefault: "bs2b Default", // 5439
+        Pad_Audio_CrossfeedCut: "Cutoff", // 5440
+        Pad_Audio_CrossfeedCut_Tooltip: "Crossover frequency. Below it the channels blend toward mono, above it " +
+            "they stay separated, so a lower cutoff crossfeeds less.", // 5441
+        Pad_Audio_CrossfeedFeed: "Feed", // 5442
+        Pad_Audio_CrossfeedFeed_Tooltip: "How many dB below the direct sound the opposite channel arrives under " +
+            "the cutoff. A lower feed crossfeeds more, so the image narrows and sounds more like speakers in a " +
+            "room.", // 5443
+        Pad_Audio_Reset_CrossfeedCut: "Reset Cutoff", // 5444
+        Pad_Audio_Reset_CrossfeedFeed: "Reset Feed", // 5445
+        Pad_Audio_Limiter: "Limiter", // 5477
+        Pad_Audio_Limiter_Tooltip: "Holds the signal under the ceiling. Worth leaving on whenever a band is " +
+            "boosted, because the audio is encoded after this and clipping the encoder sounds far worse than the " +
+            "boost sounds better.", // 5478
+        Pad_Audio_LimiterCeiling: "Ceiling", // 5479
+        Pad_Audio_LimiterCeiling_Tooltip: "Highest level the limiter allows through, as a percent of full " +
+            "scale.", // 5480
+        Pad_Audio_Reset_Crossfeed: "Reset Crossfeed", // 5481
+        Pad_Audio_Reset_Limiter: "Reset Limiter", // 5484
+        Pad_Audio_Reset_LimiterCeiling: "Reset Ceiling" // 5485
     };
 
     // A part shown while a member of the PadViewModel is true
@@ -144,11 +177,12 @@
     // unit where it has one, and its reset. The slider is DzSlider
     // (10664-10671), which snaps to a tenth unless the markup sets its
     // ticks, and the member is an int, which takes the slider's value as
-    // WPF's binding converts it. o: { obj, prop, label, labelTip, sliderTip,
-    // min, max, tick, unit, resetObj, command, tip }.
+    // WPF's binding converts it. o: { obj, prop, label, labelTip, sub (the
+    // label is DzSubLabel), sliderTip, min, max, tick, unit, resetObj,
+    // command, tip }.
     function wholeRow(src, o) {
         var row = settingRow({ grow: true, valueWidth: 80, minHeight: 44 }).add(
-            rowLabel("dz-label", o.label, o.labelTip),
+            rowLabel(o.sub ? "dz-label dz-sub-label" : "dz-label", o.label, o.labelTip),
             uiSlider(src, o.obj, o.prop, {
                 min: o.min, max: o.max, tick: o.tick, snap: true, int: true, cls: "dz-slider", label: o.label,
                 tip: o.sliderTip
@@ -325,6 +359,176 @@
         return more;
     }
 
+    // A row of a number with a fraction on a slider (13166-13177): as
+    // wholeRow's, but the member is a double, which the slider writes at its
+    // ticks and the box shows in its StringFormat. o: as wholeRow's, with
+    // format, the box's text of a value.
+    function realRow(src, o) {
+        var row = settingRow({ grow: true, valueWidth: 80, minHeight: 44 }).add(
+            rowLabel(o.sub ? "dz-label dz-sub-label" : "dz-label", o.label, o.labelTip),
+            uiSlider(src, o.obj, o.prop, {
+                min: o.min, max: o.max, tick: o.tick, snap: true, cls: "dz-slider", label: o.label,
+                tip: o.sliderTip
+            }),
+            valueEdit(src, o.obj, o.prop, { label: o.label, format: o.format }));
+        if (o.unit) row.add(unit(o.unit));
+        row.add(resetButton(src, o.resetObj, o.command, o.tip));
+        return row;
+    }
+
+    // The fold list (13057-13439): the card's foot under its More row. The
+    // page's own implicit style makes it a part tray and each fold a feature
+    // line (ControllerIcons.xaml 829-847 and 849-987), which pages/pad-kit.js
+    // draws. Each line's glyph is Segoe Fluent Icons' at 18 (884-894), and
+    // its Fluent stand-in (web/tools/symbols.py) is drawn at the size where
+    // its ink matches the glyph's, 18 grown or shrunk by the lesser of the
+    // two ratios of ink, width to width and height to height, as
+    // web/README.md sets for every stand-in.
+
+    // The Crossfeed line (13058-13180), for a Sony pad whose audio runs the
+    // chain (SelectedDeviceHasDspChain, PadViewModel.cs 6731-6745).
+
+    // The levels in the picker's order (13092-13141), AudioCrossfeedLevel's
+    // 0 to 9 (DeviceSlotConfig.cs 387-400). After a preset's name come the
+    // cutoff and feed libbs2b stores for it, two spaces on, in the tertiary
+    // color. The markup leaves those words untranslated, and Jan Meier is a
+    // name with no string.
+    var MIDDOT = String.fromCharCode(0xB7);
+    function specOf(parts) { return "  " + parts.join(" " + MIDDOT + " "); }
+    var CROSSFEED = [
+        { text: SW.Pad_Audio_Crossfeed_Off, spec: "" },
+        { text: SW.Pad_Audio_Crossfeed_Low, spec: specOf(["360 Hz", "6.0 dB"]) },
+        { text: SW.Pad_Audio_Crossfeed_Middle, spec: specOf(["500 Hz", "4.5 dB"]) },
+        { text: SW.Pad_Audio_Crossfeed_High, spec: specOf(["700 Hz", "3.0 dB"]) },
+        { text: SW.Pad_Audio_Crossfeed_LowEasy, spec: specOf(["360 Hz", "8.4 dB"]) },
+        { text: SW.Pad_Audio_Crossfeed_MiddleEasy, spec: specOf(["500 Hz", "7.2 dB"]) },
+        { text: SW.Pad_Audio_Crossfeed_HighEasy, spec: specOf(["C. Moy", "700 Hz", "6.0 dB"]) },
+        { text: "Jan Meier", spec: specOf(["650 Hz", "9.5 dB"]) },
+        { text: SW.Pad_Audio_Crossfeed_Bs2bDefault, spec: specOf(["700 Hz", "4.5 dB"]) },
+        { text: SW.Pad_Audio_Crossfeed_Custom, spec: "" }
+    ];
+
+    // A level as its ComboBoxItem draws it, in the open list and in the
+    // closed box alike (the select's boxItemView, controls/controls.js),
+    // since the closed box shows a copy of the picked item when the item is
+    // an element (wpf ComboBox.cs 869-927). pad-lights.css colors the spec.
+    function crossfeedItem(at) {
+        var it = CROSSFEED[at] || { text: "", spec: "" };
+        var row = h("span", "crossfeed-item");
+        el("span", null, it.text, row);
+        if (it.spec) el("span", "crossfeed-spec", it.spec, row);
+        return row;
+    }
+
+    var CROSSFEED_MEMBERS = ["AudioCrossfeedLevel", "AudioCrossfeedIsCustom", "AudioCrossfeedCutHz", "AudioCrossfeedFeedDb"];
+
+    // The line: E7F6, Headphone, at 18, for which Headphones24 stands in at
+    // 18.93 (E7F6 inks 0.875 by 0.875 of its em, Headphones24 0.832 by
+    // 0.832 of its box). No IsOn is bound, so its icon stays steel
+    // (FoldPart.cs 183-184). Closed, it shows the level's name, and nothing
+    // for a level the list lacks (IndexTextConverter,
+    // Converter/FoldSummaryConverters.cs 111-130). Null where the box has
+    // not sent the members it binds.
+    function crossfeedLine(src, pad, cfg) {
+        if (!sentAll(cfg, CROSSFEED_MEMBERS)) return null;
+        var line = foldCard(src, {
+            key: "Pad.Sound.Crossfeed", header: SW.Pad_Audio_Crossfeed, description: SW.Pad_Audio_Crossfeed_Tooltip,
+            symbol: "Headphones24", size: 18.93
+        });
+        function summary(v) {
+            var at = typeof v === "number" && v % 1 === 0 ? v : -1;
+            line.setSummary(at >= 0 && at < CROSSFEED.length ? CROSSFEED[at].text : "");
+        }
+        summary(cfg.AudioCrossfeedLevel);
+        src.watch(cfg, "AudioCrossfeedLevel", summary);
+
+        // The level's row (13080-13145): its picker by place (SelectedIndex),
+        // taking the row's room up to 340 and standing at its left as wide as
+        // its words, 120 at the least, and its reset to Off.
+        var picker = comboBox(src, cfg, "AudioCrossfeedLevel", CROSSFEED.map(function (c) {
+            return { text: c.text + c.spec };
+        }), { byIndex: true, minWidth: 120, label: SW.Pad_Audio_Crossfeed });
+        picker.boxItemView = function (opt, i) { return crossfeedItem(i); };
+        picker.setAttribute("data-tip", SW.Pad_Audio_Crossfeed_Tooltip);
+        picker.style.maxWidth = "340px";
+        line.body.appendChild(settingRow({ grow: true, valueWidth: 80, minHeight: 44 }).add(
+            rowLabel("dz-label", SW.Pad_Audio_Crossfeed, SW.Pad_Audio_Crossfeed_Tooltip),
+            fillsSlot(picker, 340),
+            resetButton(src, pad, "ResetCrossfeedCommand", SW.Pad_Audio_Reset_Crossfeed)));
+
+        // The two knobs of the Custom level (13154-13178), shown while it is
+        // picked (AudioCrossfeedIsCustom). Cutoff is a whole number of Hz on
+        // DzSlider's tenths, 300 to 2000, and Feed dB to a tenth, 1 to 15,
+        // the box showing it as "0.0" (DeviceSlotConfig.cs 405-428). Their
+        // resets give libbs2b's defaults, 700 Hz and 4.5 dB
+        // (PadViewModel.AudioDsp.cs 244-252).
+        var custom = el("div", null, null, line.body);
+        custom.appendChild(wholeRow(src, {
+            obj: cfg, prop: "AudioCrossfeedCutHz", label: SW.Pad_Audio_CrossfeedCut,
+            labelTip: SW.Pad_Audio_CrossfeedCut_Tooltip, sub: true, min: 300, max: 2000, tick: 0.1,
+            unit: SW.Common_Hz, resetObj: pad, command: "ResetCrossfeedCutCommand", tip: SW.Pad_Audio_Reset_CrossfeedCut
+        }));
+        custom.appendChild(realRow(src, {
+            obj: cfg, prop: "AudioCrossfeedFeedDb", label: SW.Pad_Audio_CrossfeedFeed,
+            labelTip: SW.Pad_Audio_CrossfeedFeed_Tooltip, sub: true, min: 1, max: 15, tick: 0.1,
+            format: function (v) { return fixed(v, 1); }, unit: "dB", resetObj: pad,
+            command: "ResetCrossfeedFeedCommand", tip: SW.Pad_Audio_Reset_CrossfeedFeed
+        }));
+        function isCustom(v) { show(custom, v === true); }
+        isCustom(cfg.AudioCrossfeedIsCustom);
+        src.watch(cfg, "AudioCrossfeedIsCustom", isCustom);
+        return gated(src, pad, "SelectedDeviceHasDspChain", line);
+    }
+
+    // The Limiter line (13339-13366), for the same pads: EC48 at 18, for
+    // which TopSpeed24 stands in at 16.51 (EC48 inks 1.0 by 0.687 of its
+    // em, TopSpeed24 0.832 by 0.749 of its box). Its switch and reset stand
+    // on the line, open or closed (FoldCard.Switch, 13342-13351), the
+    // switch SwitchCheckBox, which draws no words. Its icon lights while
+    // the limiter is on (IsOn), and the line opens only then (CanOpen),
+    // its Ceiling row shown then too: a whole percent of full scale, 5 to
+    // 100 on DzSlider's tenths (DeviceSlotConfig.cs 468-474). The switch's
+    // reset turns the limiter on and the row's gives 98
+    // (PadViewModel.AudioDsp.cs 270-278). Null where the box has not sent
+    // the members it binds.
+    var LIMITER_MEMBERS = ["AudioLimiterEnabled", "AudioLimiterCeiling"];
+
+    function limiterLine(src, pad, cfg) {
+        if (!sentAll(cfg, LIMITER_MEMBERS)) return null;
+        var sw = h("span", "fold-switch");
+        sw.appendChild(switchCheck(src, cfg, "AudioLimiterEnabled", SW.Pad_Audio_Limiter, SW.Pad_Audio_Limiter_Tooltip));
+        sw.appendChild(resetButton(src, pad, "ResetLimiterCommand", SW.Pad_Audio_Reset_Limiter));
+        var line = foldCard(src, {
+            key: "Pad.Sound.Limiter", header: SW.Pad_Audio_Limiter, description: SW.Pad_Audio_Limiter_Tooltip,
+            symbol: "TopSpeed24", size: 16.51, sw: sw
+        });
+        var ceiling = wholeRow(src, {
+            obj: cfg, prop: "AudioLimiterCeiling", label: SW.Pad_Audio_LimiterCeiling,
+            labelTip: SW.Pad_Audio_LimiterCeiling_Tooltip, min: 5, max: 100, tick: 0.1, unit: "%",
+            resetObj: pad, command: "ResetLimiterCeilingCommand", tip: SW.Pad_Audio_Reset_LimiterCeiling
+        });
+        line.body.appendChild(ceiling);
+        function on(v) {
+            var yes = v === true;
+            line.setOn(yes);
+            line.setAttribute("data-can-open", yes ? "true" : "false");
+            show(ceiling, yes);
+            if (UI && UI.refresh) UI.refresh(line);
+        }
+        on(cfg.AudioLimiterEnabled);
+        src.watch(cfg, "AudioLimiterEnabled", on);
+        return gated(src, pad, "SelectedDeviceHasDspChain", line);
+    }
+
+    // The tray with the folds the page draws, in the markup's order.
+    function soundTray(src, pad, cfg) {
+        var tray = foldTray();
+        [crossfeedLine(src, pad, cfg), limiterLine(src, pad, cfg)].forEach(function (line) {
+            if (line) tray.appendChild(line);
+        });
+        return tray;
+    }
+
     // The members the card binds. A card whose members the box has not
     // sent is not drawn.
     var PAD_MEMBERS = ["SoundMasterVolume", "SelectedMirrorSourceId", "MirrorSourceOptions"];
@@ -348,6 +552,7 @@
             switchCheck(src, cfg, "AudioPassthroughEnabled", SW.Pad_Audio_Mirror, SW.Pad_Audio_Mirror_Tooltip),
             resetButton(src, pad, "ResetAudioMirrorCommand", SW.Pad_ResetAudioMirror))));
         card.appendChild(soundOutputMore(src, pad, cfg));
+        card.appendChild(soundTray(src, pad, cfg));
         return card;
     }
 

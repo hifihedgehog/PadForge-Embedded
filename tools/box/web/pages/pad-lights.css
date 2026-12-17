@@ -227,3 +227,6 @@
 .lights-section .audio-test-row { display: flex; align-items: center; }
 .lights-section .ui-button.audio-test-button { padding: 4px 10px; }
 .lights-section .ui-button.audio-stop-all { margin-left: 6px; }
+/* A crossfeed level's cutoff and feed after its name (13094-13139): the
+   markup's own two spaces before them, in the tertiary color. */
+.crossfeed-spec { white-space: pre; color: var(--TextFillColorTertiaryBrush); }
