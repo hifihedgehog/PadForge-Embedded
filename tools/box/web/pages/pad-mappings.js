@@ -1278,8 +1278,8 @@
     }
 
     // A MIDI slot's own card (MidiConfigBar, 4538-4628), drawn after the
-    // Extended card (buildMidi). Its Output Port row (4554-4567) is left
-    // out under the rule of
+    // Extended card (buildMidi).
+    // Its Output Port row (4554-4567) is left out under the rule of
     // that the page leaves out what cannot apply on a box,
     // (MIDI Output Port (legacy API),
     // and MIDI API selection and service recovery): it picks an existing
