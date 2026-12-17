@@ -63,9 +63,19 @@ namespace BoxModel
         private readonly Queue<long> _restarts = new();
         private Process _process;
         private Timer _restart;
-        private string _socket;
-        private bool _plugged;
         private int _generation;
+
+        // The plugged ports in order, each with its socket and device. One
+        // bridge serves them all, as one composite when there are several
+        // (usbip-gadget.c, present_composite). Plug and Unplug hold _ops
+        // across the bridge's stop and start, so they come one at a time.
+        private readonly SortedDictionary<int, (string Socket, BoxDeviceInfo Device)> _plugs = new();
+        private readonly object _ops = new();
+
+        /// <summary>The devices one port takes, the bridge's MAX_MEMBERS,
+        /// and the IN and OUT endpoints it has beside endpoint 0 on a Pi's
+        /// dwc2.</summary>
+        private const int MaxPorts = 7, MaxEndpoints = 7;
 
         /// <summary><paramref name="script"/> is gadget-run.sh's path,
         /// <paramref name="trace"/> the bridge's trace file or null, and
@@ -82,7 +92,7 @@ namespace BoxModel
             _asRoot = asRoot;
         }
 
-        public int Ports => 1;
+        public int Ports => MaxPorts;
 
         public event Action<int, string> LinkDown;
 
@@ -114,33 +124,113 @@ namespace BoxModel
             if (Running()) Signal(asRoot, "-KILL");
         }
 
+        /// <summary>Plugs a device into the port beside the ones it holds: the
+        /// bridge starts again with every plugged socket, so the computer
+        /// sees the composite plugged in again. A device that does not fit
+        /// beside them fails the create as a full port does
+        /// (<see cref="Refusal"/>).</summary>
         public void Plug(int port, string socketPath, BoxDeviceInfo device)
         {
-            if (port != 0) throw new ArgumentOutOfRangeException(nameof(port), port, "The box has one USB device port.");
-            lock (_lock)
+            if (port < 0 || port >= MaxPorts)
+                throw new ArgumentOutOfRangeException(nameof(port), port, $"The box has {MaxPorts} USB device ports.");
+            lock (_ops)
             {
-                if (_plugged) throw new InvalidOperationException("The box's USB device port is plugged in already.");
-                _plugged = true;
-                _socket = socketPath;
-                _generation++;
-                try
+                lock (_lock)
                 {
-                    StartLocked();
+                    if (_plugs.ContainsKey(port)) throw new InvalidOperationException("The box's USB device port is plugged in already.");
+                    string refusal = Refusal(device, _plugs.Values.Select(v => v.Device).ToList());
+                    if (refusal != null)
+                        throw new HIDMaestro.HMResourceInUseException(refusal, "the box's USB device port", null);
                 }
-                catch
+                StopBridge();
+                lock (_lock)
                 {
-                    _plugged = false;
-                    throw;
+                    _plugs[port] = (socketPath, device);
+                    _generation++;
+                    try
+                    {
+                        StartLocked();
+                    }
+                    catch
+                    {
+                        _plugs.Remove(port);
+                        throw;
+                    }
                 }
             }
         }
 
+        /// <summary>Unplugs a device: the bridge stops, and starts again with
+        /// the devices left.</summary>
         public void Unplug(int port)
+        {
+            lock (_ops)
+            {
+                lock (_lock) _plugs.Remove(port);
+                StopBridge();
+                string failure = null;
+                lock (_lock)
+                {
+                    if (_plugs.Count == 0) return;
+                    _generation++;
+                    try
+                    {
+                        StartLocked();
+                    }
+                    catch (Exception e)
+                    {
+                        failure = "box-gadget: the bridge could not start: " + e.Message;
+                    }
+                }
+                if (failure != null) _line(failure);
+            }
+        }
+
+        /// <summary>Why <paramref name="device"/> cannot share the port with
+        /// <paramref name="plugged"/>, or null when it can. A port of one
+        /// device takes any device. Several make the bridge's composite, which
+        /// takes HID devices of one speed whose descriptors are interfaces,
+        /// endpoints and HID class descriptors, within the port's endpoints
+        /// (usbip-gadget.c, composite_refusal).</summary>
+        internal static string Refusal(BoxDeviceInfo device, IReadOnlyList<BoxDeviceInfo> plugged)
+        {
+            if (plugged.Count == 0) return null;
+            string name = device.ProfileId;
+            if (plugged.Any(d => d.HighSpeed != device.HighSpeed))
+                return $"The box's USB device port holds devices of one speed together, so {name} cannot join the devices on it.";
+            int ins = 0, outs = 0;
+            foreach (var d in plugged.Append(device))
+            {
+                byte[] c = d.Configuration;
+                if (c == null || c.Length < 9)
+                    return $"The box's USB device port cannot read the descriptors of {d.ProfileId}.";
+                var seen = new HashSet<int>();
+                for (int i = c[0]; i + 2 <= c.Length && c[i] >= 2; i += c[i])
+                {
+                    byte type = c[i + 1];
+                    if (type == 4 && c[i] >= 9 && c[i + 5] != 3)
+                        return $"The box's USB device port holds HID devices together only, so {name} cannot join the devices on it.";
+                    if (type != 4 && type != 5 && type != 0x21)
+                        return $"The box's USB device port holds HID devices together only, so {name} cannot join the devices on it.";
+                    if (type == 5 && c[i] >= 7 && seen.Add(c[i + 2]))
+                    {
+                        if ((c[i + 2] & 0x80) != 0) ins++;
+                        else outs++;
+                    }
+                }
+            }
+            if (ins > MaxEndpoints || outs > MaxEndpoints)
+                return $"The box's USB device port has {MaxEndpoints} IN and {MaxEndpoints} OUT endpoints, and {name} needs more than are free.";
+            return null;
+        }
+
+        /// <summary>Stops the bridge, waiting up to 5 s before it kills
+        /// it.</summary>
+        private void StopBridge()
         {
             Process p;
             lock (_lock)
             {
-                _plugged = false;
                 _generation++;
                 _restart?.Dispose();
                 _restart = null;
@@ -181,7 +271,9 @@ namespace BoxModel
                 psi.ArgumentList.Add("-n");
                 psi.ArgumentList.Add("sh");
             }
-            foreach (string a in new[] { _script, "-", _socket }) psi.ArgumentList.Add(a);
+            psi.ArgumentList.Add(_script);
+            psi.ArgumentList.Add("-");
+            foreach (var plug in _plugs.Values) psi.ArgumentList.Add(plug.Socket);
             if (_trace != null)
             {
                 psi.ArgumentList.Add("--trace");
@@ -217,15 +309,19 @@ namespace BoxModel
             string word = LinkDownWord(line);
             if (word == null) return;
             lock (_lock)
-                if (!_plugged || generation != _generation) return;
+                if (_plugs.Count == 0 || generation != _generation) return;
             Report(word);
         }
 
+        /// <summary>Tells every plugged port its link went down: the bridge's
+        /// one link carries them all.</summary>
         private void Report(string word)
         {
+            int[] ports;
+            lock (_lock) ports = _plugs.Keys.ToArray();
             try
             {
-                LinkDown?.Invoke(0, word);
+                foreach (int port in ports) LinkDown?.Invoke(port, word);
             }
             catch (Exception e)
             {
@@ -240,7 +336,7 @@ namespace BoxModel
             string message;
             lock (_lock)
             {
-                if (!_plugged || generation != _generation || !ReferenceEquals(_process, p)) return;
+                if (_plugs.Count == 0 || generation != _generation || !ReferenceEquals(_process, p)) return;
                 long now = _clock.ElapsedMilliseconds;
                 while (_restarts.Count > 0 && now - _restarts.Peek() > RestartWindowMs) _restarts.Dequeue();
                 if (_restarts.Count >= RestartLimit)
@@ -264,7 +360,7 @@ namespace BoxModel
             string failure = null;
             lock (_lock)
             {
-                if (!_plugged || generation != _generation) return;
+                if (_plugs.Count == 0 || generation != _generation) return;
                 _process?.Dispose();
                 _process = null;
                 try
