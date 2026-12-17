@@ -914,3 +914,6 @@ PadForge.App/Common/Recording/RecordingPercent.cs
 # The custom telemetry formats dialog's rows and pickers
 # (CustomTelemetryFormatsDialog.xaml 84, 125, 143, 199, 226 and 234).
 PadForge.App/ViewModels/CustomTelemetryFormatEditor.cs
+# The Source picker's Preview of a mouse family (PadPage.xaml 765-773,
+# PadPage.xaml.cs 5674-5694), which pins a family and follows the mouse.
+PadForge.App/ViewModels/MouseFamilyPreview.cs
