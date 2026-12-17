@@ -211,7 +211,7 @@
         await B.waitFor(function () { return shown(card()); }, 10000, "the Sound Output card");
         var tray = one(card(), ":scope > .fold-list.part-tray", "the card's fold list");
         var keys = all(tray, ":scope > .fold-card:not([hidden])").map(function (l) { return l.getAttribute("data-state-key"); });
-        if (keys.join(",") !== "Pad.Sound.Crossfeed,Pad.Sound.Eq,Pad.Sound.Limiter") throw new Error("the tray shows " + keys.join(","));
+        if (keys.join(",") !== "Pad.Sound.Crossfeed,Pad.Sound.Eq,Pad.Sound.Limiter,Pad.Sound.Macros,Pad.Sound.Packages") throw new Error("the tray shows " + keys.join(","));
         line = one(tray, ':scope > .fold-card[data-state-key="Pad.Sound.Eq"]', "the EQ line");
         wasOpen = line.classList.contains("expanded");
 

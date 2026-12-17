@@ -406,9 +406,9 @@
         await holds(cfgId, ["HeadphoneVolume"], [40], "Headphone Volume 40");
         await B.comboPick(path, function (o) { return o.value === "SpeakerOnly"; }, "Output Path's picker");
         await holds(cfgId, ["AudioOutputPath"], ["SpeakerOnly"], "Speaker Only");
-        // Two members the card does not draw for this device: the
-        // buffer, and the limiter, whose card follows. Reset All puts them
-        // back too.
+        // Two members the card's Reset All puts back that it does not draw
+        // here: the buffer, which shows for a DualSense on Bluetooth alone,
+        // and the limiter, whose line stands in the card's fold list.
         M.set(C(), "Ds5AudioBufferLength", 64);
         M.set(C(), "AudioLimiterEnabled", false);
         // The mirror's Engage gate, whose rows follow: it gates the

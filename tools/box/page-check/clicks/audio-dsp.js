@@ -7,10 +7,10 @@
 // on a fresh connection. The page is the focused window throughout
 // (focusPage), so a click moves the focus and raises blur as a person's
 // does. What it checks:
-// - The tray under the Sound Output card holds the two lines for a device
+// - The tray under the Sound Output card holds its five lines for a device
 //   that runs the sound chain (SelectedDeviceHasDspChain, PadViewModel.cs
-//   6731-6745), in the markup's order, each with its words and its
-//   glyph's stand-in at its measured size.
+//   6731-6745), in the markup's order, and the two this run works have
+//   their words and their glyphs' stand-ins at the measured sizes.
 // - Crossfeed: the line's summary names the level (IndexTextConverter).
 //   The picker lists the ten levels, each preset's cutoff and feed after
 //   its name, writes the level by its place, and its reset gives Off
@@ -170,7 +170,7 @@
         var keys = Array.prototype.map.call(tray().querySelectorAll(":scope > .fold-card:not([hidden])"), function (l) {
             return l.getAttribute("data-state-key");
         });
-        if (keys.join(",") !== "Pad.Sound.Crossfeed,Pad.Sound.Limiter") throw new Error("the tray shows " + keys.join(","));
+        if (keys.join(",") !== "Pad.Sound.Crossfeed,Pad.Sound.Eq,Pad.Sound.Limiter,Pad.Sound.Macros,Pad.Sound.Packages") throw new Error("the tray shows " + keys.join(","));
         if (tray().previousElementSibling !== one(card(), ":scope > .more-row", "the card's More row"))
             throw new Error("the tray does not follow the More row");
         lines.cf = lineBy("Pad.Sound.Crossfeed");

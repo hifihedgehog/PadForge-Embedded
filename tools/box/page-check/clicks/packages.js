@@ -11,8 +11,10 @@
 //   which the script takes in place of the shell's download and reads as
 //   a zip (model/PageRoot.Packages.cs).
 // - Add Package... with that package under another name, which the box
-//   keeps and registers with " (2)" after the manifest's name, and with a
-//   file that is no package, which the list does not take.
+//   keeps and registers with " (2)" after the manifest's name, with it
+//   again as Other.zip, which the box keeps under the card's package
+//   extension and registers with " (3)", and with a file that is no
+//   package, which the list does not take.
 // - The list's rows, a press and the arrow keys that pick one, and Remove,
 //   which unregisters the picked package by name and sends nothing while
 //   none is picked. The line for an empty registry shows while it is
@@ -21,7 +23,8 @@
 // picked: the run makes a menu with New Menu's command and removes it at
 // the end. The files the box kept stay in its folder, as PadForge leaves a
 // removed package's file: delete Sounds.pfsounds, Mine.pfsounds,
-// Icons.pficons and MyIcons.pficons there after the run. Run it on the board
+// Other.pfsounds, Icons.pficons, MyIcons.pficons and Other.pficons there
+// after the run. Run it on the board
 // with the settings copied first and put back after, and the test
 // DualSense running.
 (async function () {
@@ -168,18 +171,21 @@
 
         // -- Add --
         var mine = (kind === "sound" ? "Mine" : "MyIcons") + w.ext;
-        handFiles([new File([bytes], mine), new File(["not a package"], "notes" + w.ext)]);
+        var other = "Other" + w.ext;
+        handFiles([new File([bytes], mine), new File([bytes], "Other.zip"), new File(["not a package"], "notes" + w.ext)]);
         heard = B.asks([calls.add]);
         await realClick(all(b, ".pkg-buttons > button")[0], kind + "'s Add Package");
-        await registryIs(member, [w.base + "=" + made1, w.base + " (2)=" + mine], kind + "'s package added");
+        var three = [w.base + "=" + made1, w.base + " (2)=" + mine, w.base + " (3)=" + other];
+        await registryIs(member, three, kind + "'s packages added");
         heard.stop();
-        if (heard.got.length !== 1 || list(heard.got[0].arg && heard.got[0].arg.tokens).length !== 2)
+        if (heard.got.length !== 1 || list(heard.got[0].arg && heard.got[0].arg.tokens).length !== 3)
             throw new Error(kind + "'s Add sent " + heard.got.length + " calls");
         b = body();
-        await B.waitFor(function () { return rowsText(b) === w.base + "=" + made1 + "|" + w.base + " (2)=" + mine; }, 4000, kind + "'s two rows");
-        rec(lines.add, "Add Package... posts both picked files and sends " + calls.add + " once: the package, posted as " + mine
-            + ", is kept beside the program and registered as " + w.base + " (2), after its manifest's name, and a file "
-            + "that is no package is not listed. Read on a fresh connection");
+        await B.waitFor(function () { return rowsText(b) === three.join("|"); }, 4000, kind + "'s three rows");
+        rec(lines.add, "Add Package... posts the three picked files and sends " + calls.add + " once: the package posted as "
+            + mine + " is kept beside the program and registered as " + w.base + " (2), after its manifest's name, the same "
+            + "package posted as Other.zip is kept as " + other + " and registered as " + w.base + " (3), and a file that is "
+            + "no package is not listed. Read on a fresh connection");
 
         // -- The list and Remove --
         heard = B.asks([calls.remove]);
@@ -196,18 +202,20 @@
         rec(lines.list, "the list shows each package's name and stored path, a press picks and focuses a row, and Up moves the "
             + "pick to the row over it");
         await realClick(all(b, ".pkg-buttons > button")[2], kind + "'s Remove");
-        await registryIs(member, [w.base + " (2)=" + mine], kind + "'s first package removed");
+        await registryIs(member, three.slice(1), kind + "'s first package removed");
         if (heard.got.length !== 1 || !heard.got[0].arg || heard.got[0].arg.name !== w.base) throw new Error(kind + "'s Remove sent the wrong call");
-        b = body();
-        await B.waitFor(function () { return all(b, ".pkg-row").length === 1; }, 4000, kind + "'s one row");
-        await realClick(all(b, ".pkg-row")[0], kind + "'s last row");
-        await realClick(all(b, ".pkg-buttons > button")[2], kind + "'s Remove");
-        await registryIs(member, [], kind + "'s registry empty again");
+        for (var left = 2; left > 0; left--) {
+            b = body();
+            await B.waitFor(function () { return all(b, ".pkg-row").length === left; }, 4000, kind + "'s " + left + " rows");
+            await realClick(all(b, ".pkg-row")[0], kind + "'s first row");
+            await realClick(all(b, ".pkg-buttons > button")[2], kind + "'s Remove");
+            await registryIs(member, three.slice(4 - left), kind + "'s packages down to " + (left - 1));
+        }
         heard.stop();
         await B.waitFor(function () { b = body(); return all(b, ".pkg-row").length === 0 && shown(one(b, ".pkg-empty", "the line")); }, 4000,
             kind + "'s empty line again");
         rec(lines.remove, "Remove sends nothing while no row is picked, then " + calls.remove + " with the picked package's "
-            + "name, which unregisters it, twice, and the line for none comes back. Read on a fresh connection");
+            + "name, which unregisters it, three times, and the line for none comes back. Read on a fresh connection");
     }
 
     try {
