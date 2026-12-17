@@ -594,3 +594,41 @@
     background: var(--ButtonBackgroundPressed);
     color: var(--ButtonForegroundPressed);
 }
+
+/* The Bass Shakers card (PadPage.xaml 8541-8708). The switch's words
+   (8560-8566) stand 6 over and under, 12 before the switch, the line under
+   them 13 in the tertiary text, 2 down. */
+.rumble-section .bass-enable-words { margin: 6px 12px 6px 0; }
+.rumble-section .bass-subtitle { margin-top: 2px; font-size: 13px; color: var(--TextFillColorTertiaryBrush); overflow-wrap: break-word; }
+/* The status line and the Bluetooth hint (8604-8609): 12, wrapping, 182
+   in, 2 and 8 under. The status line is one line tall with no words yet,
+   as an empty TextBlock is, and takes the caution fill while the picked
+   device is gone (PadPage.xaml.cs 2851). */
+.rumble-section .bass-status {
+    min-height: 1lh;
+    margin: 0 0 2px 182px;
+    font-size: 12px;
+    color: var(--TextFillColorSecondaryBrush);
+    overflow-wrap: break-word;
+}
+.rumble-section .bass-status.caution { color: var(--SystemFillColorCaution); }
+.rumble-section .bass-hint {
+    margin: 0 0 8px 182px;
+    font-size: 12px;
+    color: var(--TextFillColorTertiaryBrush);
+    overflow-wrap: break-word;
+}
+/* The voices (8648): 4 under Master Gain. A voice's check box is 170 wide
+   with 12 after it, its words in the secondary text (8653-8657). Test
+   stands 12 after the unit (8667-8670), the meter 80 wide and 12 after
+   its unit (8683-8686). */
+.rumble-section .bass-voices { margin-top: 4px; }
+.rumble-section .ui-check.bass-voice-check { flex: none; box-sizing: border-box; width: 170px; margin-right: 12px; }
+.rumble-section .bass-voice-check .ui-check-text { color: var(--TextFillColorSecondaryBrush); }
+.rumble-section .ui-button.quiet-plain.bass-test { flex: none; margin-left: 12px; }
+.rumble-section .activity-bar.bass-meter { flex: none; width: 80px; margin-left: 12px; }
+/* Check the Shakers (8694-8703): Frequency Sweep, a plain button 14 at its
+   sides, and Stop, quiet, 36 tall at the least, 14 at its sides and 12
+   after it. */
+.rumble-section .ui-button.bass-sweep { flex: none; padding: 0 14px; }
+.rumble-section .ui-button.quiet-plain.bass-stop { flex: none; min-height: 36px; padding: 0 14px; margin-left: 12px; }

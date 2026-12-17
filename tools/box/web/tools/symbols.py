@@ -50,8 +50,9 @@ DEFAULT = [
     # Keep Awake (4906), and E781, KindIcon's lighting glyph (6785, 10715).
     "BrightnessHigh24", "LightbulbFilament24",
     # Rumble & Haptics: E72A Forward, a straight arrow, on the Trigger Routing
-    # card (PadPage.xaml 7170).
-    "ArrowRight24",
+    # card (PadPage.xaml 7170), and E7F5, a speaker cabinet with two drivers,
+    # on the Bass Shakers card (8544), which SpeakerBox24 stands in for.
+    "ArrowRight24", "SpeakerBox24",
     # Lights & Sound: EF31 on Indicator LEDs (11927), a traffic light, which
     # Fluent lacks. E790 and E74D on the Key Colors buttons (12645, 12660),
     # F404 Parametric EQ (13181), EC48 Limiter (13339), EC4F Sound Macros

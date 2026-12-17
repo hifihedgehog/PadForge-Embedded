@@ -498,7 +498,9 @@
     // 10 after it, and Reset All docked at the end (QuietResetButton,
     // App.xaml 741), gap the least room before it (its markup margin).
     // A card whose markup draws its own mark in the glyph's place passes it
-    // as mark. o: { glyph, mark, title, tip, command, resetTip, gap }.
+    // as mark, and one whose chip names the whole controller passes its
+    // words as scope. o: { glyph, mark, title, tip, scope, command,
+    // resetTip, gap }.
     function cardHead(src, pad, o) {
         var head = h("div", "card-head");
         if (o.mark) head.appendChild(o.mark);
@@ -508,7 +510,7 @@
         }
         var title = el("span", "hero-card-title", o.title, head);
         if (o.tip) title.title = o.tip;
-        var chip = chipSteel(RW.Pad_Scope_Device);
+        var chip = chipSteel(o.scope || RW.Pad_Scope_Device);
         chip.classList.add("card-head-chip");
         head.appendChild(chip);
         var room = el("span", "card-head-room", null, head);
@@ -2245,8 +2247,236 @@
         return group;
     }
 
-    // A group not yet written draws nothing.
-    function bassGroup() { return null; }
+    // The Bass Shakers group (8530-8710)
+
+    // What the card binds on the entry (8552-8702).
+    var BASS = ["RumbleAudioEnabled", "RumbleAudioEndpointId", "RumbleAudioEndpointOptions", "RumbleAudioChannelMode",
+        "RumbleAudioMasterGain", "RumbleAudioVoices"];
+
+    // The card's controls bind IsEnabled to the entry's RumbleAudioEnabled
+    // (8598-8702): they rest while rumble goes to no audio output. The
+    // resets and the switch do not.
+    function whileRouted(src, pad, parts) {
+        function sync() {
+            var on = pad.RumbleAudioEnabled === true;
+            parts.forEach(function (p) { if (p && p.setEnabled) p.setEnabled(on); });
+        }
+        sync();
+        src.watch(pad, "RumbleAudioEnabled", sync);
+    }
+
+    // The Output Device picker (8593-8598): the entry's
+    // RumbleAudioEndpointOptions, each its Name, the pick the option whose
+    // Id is RumbleAudioEndpointId (SelectedValuePath Id), 120 to 380 wide.
+    // The box makes the list again in place each time it opens
+    // (RumbleAudioEndpoint_DropDownOpened, PadPage.xaml.cs 2686-2689, which
+    // runs RefreshRumbleAudioEndpoints). An option keeps its object across
+    // a refresh and may take new words (PadViewModel.cs 7784-7791).
+    function endpointPicker(src, pad) {
+        var select = h("select");
+        select.setAttribute("data-ui", "ComboBox");
+        select.style.minWidth = "120px";
+        select.style.maxWidth = "380px";
+        select.setAttribute("aria-label", RW.Pad_RumbleAudio_OutputDevice);
+        select.setAttribute("data-tip", RW.Pad_RumbleAudio_OutputDevice_Tooltip);
+        var ids = [], names = new Source();
+        src.offs.push(function () { names.close(); });
+        function pick(v) {
+            var at = ids.indexOf(v);
+            if (select.selectedIndex !== at) select.selectedIndex = at;
+            if (UI && UI.refresh) UI.refresh(select);
+        }
+        function fill() {
+            names.close();
+            names = new Source();
+            select.textContent = "";
+            ids = [];
+            list(pad.RumbleAudioEndpointOptions).forEach(function (o) {
+                if (!o || typeof o !== "object") return;
+                var opt = el("option", null, o.Name == null ? "" : String(o.Name), select);
+                opt.value = String(ids.length);
+                ids.push(o.Id);
+                names.watch(o, "Name", function () { src.frame(fill); });
+            });
+            pick(pad.RumbleAudioEndpointId);
+        }
+        select.addEventListener("change", function () {
+            var i = select.selectedIndex;
+            if (i < 0 || i >= ids.length) return;
+            src.set(pad, "RumbleAudioEndpointId", ids[i]);
+            src.settle(pad, "RumbleAudioEndpointId", pick);
+        });
+        select.addEventListener("dropdownopened", function () {
+            if (src.has(pad, "RefreshRumbleAudioEndpoints")) src.invoke(pad, "RefreshRumbleAudioEndpoints");
+        });
+        src.watch(pad, "RumbleAudioEndpointId", pick);
+        src.watch(pad, "RumbleAudioEndpointOptions", function () { src.frame(fill); });
+        fill();
+        select.setEnabled = function (on) {
+            select.disabled = !on;
+            if (UI && UI.refresh) UI.refresh(select);
+        };
+        return select;
+    }
+
+    // BassShakerStatusText (8604-8606): 12, wrapping, 182 in, 2 over the
+    // hint, in the color the box's meter timer gave it, the secondary text
+    // or the caution fill while the picked device is gone (PadPage.xaml.cs
+    // 2839-2858, model/BassShakers.cs).
+    function bassStatus(src, pad) {
+        var line = h("div", "bass-status");
+        function sync() {
+            line.textContent = typeof pad.BassShakerStatusText === "string" ? pad.BassShakerStatusText : "";
+            line.classList.toggle("caution", pad.BassShakerStatusForeground === "SystemFillColorCautionBrush");
+        }
+        sync();
+        src.watch(pad, ["BassShakerStatusText", "BassShakerStatusForeground"], sync);
+        return line;
+    }
+
+    // WPF-UI's CheckBox (wpfui CheckBox.xaml 29-224), the shared one
+    // (web/README.md, CheckBox), as a voice's row sets it (8653-8657): 170
+    // wide, 12 before the slider, its words the voice's Label in the
+    // secondary color. It writes Enabled as the binding does.
+    function voiceCheck(src, voice) {
+        var lab = h("label", "ui-check bass-voice-check");
+        lab.setAttribute("data-ui", "CheckBox");
+        lab.title = RW.Pad_RumbleAudio_VoiceEnable_Tooltip;
+        var input = el("input", null, null, lab);
+        input.type = "checkbox";
+        var words = el("span", "ui-check-text", null, lab);
+        if (UI && UI.upgrade) UI.upgrade(lab);
+        function shown(v) {
+            input.checked = v === true;
+            if (UI && UI.refresh) UI.refresh(input);
+        }
+        function label() { words.textContent = typeof voice.Label === "string" ? voice.Label : ""; }
+        shown(voice.Enabled);
+        label();
+        input.addEventListener("change", function () {
+            src.set(voice, "Enabled", input.checked);
+            src.settle(voice, "Enabled", shown);
+        });
+        src.watch(voice, "Enabled", shown);
+        src.watch(voice, "Label", label);
+        lab.setEnabled = function (on) { input.disabled = !on; };
+        return lab;
+    }
+
+    // A voice (8651-8688): its row, the check box, the carrier frequency
+    // from 20 to 120 Hz by 1, typed in place, Test, which plays the voice
+    // for 1.5 s (TestCommand, PadViewModel.cs 8545-8549), and the voice's
+    // reset, which resets it whole (ResetCommand, 8551-8561), its tooltip
+    // the voice's own (ResetTooltip). Then its gain from 0 to 100 by 1 in
+    // a row of its own under it, 16 in, typed in place, with the voice's
+    // meter at its end, 80 wide and 12 after the unit, which the box's
+    // meter timer fills from what the game sends (PadPage.xaml.cs
+    // 2831-2837).
+    function voiceRows(src, pad, voice) {
+        var box = h("div", "stack-panel");
+        var check = voiceCheck(src, voice);
+        var freq = dzSlider(src, voice, "FrequencyHz", RW.Pad_RumbleAudio_Frequency,
+            { min: 20, max: 120, tick: 1, int: true, tip: RW.Pad_RumbleAudio_Frequency_Tooltip });
+        var freqEdit = valueEdit(src, voice, "FrequencyHz", { int: true, label: RW.Pad_RumbleAudio_Frequency,
+            tip: RW.Pad_RumbleAudio_Frequency_Tooltip });
+        var test = h("button", "ui-button quiet-plain bass-test", RW.Pad_RumbleAudio_Test);
+        test.type = "button";
+        test.title = RW.Pad_RumbleAudio_Test_Tooltip;
+        commandButton(src, test, voice, "TestCommand");
+        var reset = resetButton(src, voice, "ResetCommand", typeof voice.ResetTooltip === "string" ? voice.ResetTooltip : "");
+        src.watch(voice, "ResetTooltip", function (v) {
+            if (typeof v === "string") reset.title = v;
+            if (reset.boxReset) reset.boxReset.sync();
+        });
+        box.appendChild(settingRow({ minHeight: 44 }).add(check, freq, freqEdit, unit(RW.Common_Hz), test, reset));
+        var gain = dzSlider(src, voice, "GainPercent", RW.Pad_RumbleAudio_VoiceGain,
+            { min: 0, max: 100, tick: 1, int: true, tip: RW.Pad_RumbleAudio_Gain_Tooltip });
+        var gainEdit = valueEdit(src, voice, "GainPercent", { int: true, label: RW.Pad_RumbleAudio_VoiceGain,
+            tip: RW.Pad_RumbleAudio_Gain_Tooltip });
+        var meter = activityBar(null, RW.Settings_AudioRumble_Level);
+        meter.classList.add("bass-meter");
+        function level(v) { meter.draw(numberOr(v, 0) / 100); }
+        level(voice.MeterLevel);
+        src.watch(voice, "MeterLevel", level);
+        box.appendChild(settingRow({ minHeight: 44 }).add(subLabel(RW.Pad_RumbleAudio_VoiceGain), gain, gainEdit,
+            unit("%"), meter));
+        whileRouted(src, pad, [check, freq, freqEdit, test, gain, gainEdit]);
+        return box;
+    }
+
+    // The card (8541-8708): its head, with the speaker cabinet's glyph,
+    // the title, whose tooltip names the controllers it works with
+    // (BidiText.ToolTip), the whole controller's chip and Reset All, which
+    // puts back every setting but the switch (ResetRumbleAudioAllCommand,
+    // PadViewModel.cs 7883-7896). The switch's row says what routing does
+    // under its words (8559-8572). The rest is under More (8575-8706): the
+    // Output Device row, the status line and the Bluetooth hint, Channel
+    // Mode, Master Gain, the four voices 4 down, and Check the Shakers with
+    // Frequency Sweep, which sweeps the low voice's routing from 20 to
+    // 120 Hz over 8 s, and Stop (RumbleAudioSweepCommand and
+    // RumbleAudioStopTestCommand, 7898-7908).
+    function bassCard(src, pad) {
+        var card = cardBorder();
+        card.classList.add("bass-card");
+        card.appendChild(cardHead(src, pad, {
+            glyph: "E7F5", title: RW.Pad_RumbleAudio_Header, tip: RW.Pad_RumbleAudio_Card_Desc,
+            scope: RW.Pad_Scope_Controller, command: "ResetRumbleAudioAllCommand",
+            resetTip: RW.Pad_RumbleAudio_ResetCard_Tooltip
+        }));
+        var words = h("div", "ends-label bass-enable-words");
+        el("div", null, RW.Pad_RumbleAudio_Enable, words);
+        el("div", "bass-subtitle", RW.Pad_RumbleAudio_Subtitle, words);
+        card.appendChild(settingRow({ ends: true, minHeight: 44 }).add(words,
+            switchCheck(src, pad, "RumbleAudioEnabled", RW.Pad_RumbleAudio_Enable, RW.Pad_RumbleAudio_Enable_Tooltip),
+            resetButton(src, pad, "ResetRumbleAudioEnabledCommand", RW.Pad_RumbleAudio_ResetEnable)));
+
+        var more = moreRow("Pad.Rumble.BassShakers.More", RW.Common_More, RW.Pad_More_BassShakers);
+        var body = more.body;
+        var endpoint = endpointPicker(src, pad);
+        body.appendChild(settingRow({ minHeight: 44 }).add(label(RW.Pad_RumbleAudio_OutputDevice,
+            RW.Pad_RumbleAudio_OutputDevice_Tooltip), endpoint,
+            resetButton(src, pad, "ResetRumbleAudioEndpointCommand", RW.Pad_RumbleAudio_ResetOutputDevice)));
+        body.appendChild(bassStatus(src, pad));
+        body.appendChild(h("div", "bass-hint", RW.Pad_RumbleAudio_BluetoothHint));
+        var mode = combo(src, pad, "RumbleAudioChannelMode",
+            tagItems([["Pad_RumbleAudio_Mode_Mono", ""], ["Pad_RumbleAudio_Mode_Stereo", "Stereo"]]),
+            { minWidth: 120, label: RW.Pad_RumbleAudio_ChannelMode, tip: RW.Pad_RumbleAudio_ChannelMode_Tooltip });
+        body.appendChild(settingRow({ minHeight: 44 }).add(label(RW.Pad_RumbleAudio_ChannelMode,
+            RW.Pad_RumbleAudio_ChannelMode_Tooltip), mode,
+            resetButton(src, pad, "ResetRumbleAudioChannelModeCommand", RW.Pad_RumbleAudio_ResetChannelMode)));
+        var master = dzSlider(src, pad, "RumbleAudioMasterGain", RW.Pad_RumbleAudio_MasterGain,
+            { min: 0, max: 100, tick: 1, int: true });
+        var masterEdit = valueEdit(src, pad, "RumbleAudioMasterGain", { int: true, label: RW.Pad_RumbleAudio_MasterGain });
+        body.appendChild(settingRow({ minHeight: 44 }).add(label(RW.Pad_RumbleAudio_MasterGain,
+            RW.Pad_RumbleAudio_MasterGain_Tooltip), master, masterEdit, unit("%"),
+            resetButton(src, pad, "ResetRumbleAudioMasterGainCommand", RW.Pad_RumbleAudio_ResetMasterGain)));
+        var voices = el("div", "stack-panel bass-voices", null, body);
+        list(pad.RumbleAudioVoices).forEach(function (voice) {
+            if (voice && typeof voice === "object") voices.appendChild(voiceRows(src, pad, voice));
+        });
+        var sweep = h("button", "ui-button bass-sweep", RW.Pad_RumbleAudio_Sweep);
+        sweep.type = "button";
+        sweep.title = RW.Pad_RumbleAudio_Sweep_Tooltip;
+        commandButton(src, sweep, pad, "RumbleAudioSweepCommand");
+        var stop = h("button", "ui-button quiet-plain bass-stop", RW.Pad_RumbleAudio_StopTest);
+        stop.type = "button";
+        stop.title = RW.Pad_RumbleAudio_StopTest_Tooltip;
+        commandButton(src, stop, pad, "RumbleAudioStopTestCommand");
+        body.appendChild(settingRow({ minHeight: 44 }).add(label(RW.Pad_RumbleAudio_CheckShakers), sweep, stop));
+        whileRouted(src, pad, [endpoint, mode, master, masterEdit, sweep, stop]);
+        card.appendChild(more);
+        return card;
+    }
+
+    // The group (8531-8710), shown for a slot whose virtual controller
+    // takes game feedback (RumbleAudioTabVisible, PadViewModel.cs
+    // 7591-7633), once the box has sent what the card binds.
+    function bassGroup(src, pad) {
+        if (pad.RumbleAudioTabVisible !== true || !sentAll(pad, BASS)) return null;
+        var group = bareGroup(RW.Pad_RumbleAudio_Header, "TabBassShakers");
+        el("div", "stack-panel", null, group).appendChild(bassCard(src, pad));
+        return group;
+    }
 
     // The section (PadPage.xaml 6602-8714)
 
@@ -2308,6 +2538,16 @@
         shown.watch.watch(pad, ["SelectedDeviceCaps", "OutputType", "RumbleAudioTabVisible", "RumbleAudioVoices",
             "DeviceConfig"], function () { shown.watch.frame(redraw); });
         redraw();
+        // The box reads the Bass Shakers group's lists again as the section
+        // comes on the page with that group (RefreshBassShakersGroup,
+        // PadViewModel.cs 8653-8660), as PadForge's page asks when the
+        // section opens on another of its groups (PadPage.xaml.cs
+        // 4473-4476) and the slot's tab asks when it is the group's (8627).
+        // A page that loads with the section open has had neither, so the
+        // page asks whatever the tab, as pages/pad-lights.js asks for the
+        // Audio group's.
+        if (pad.RumbleAudioTabVisible === true && shown.watch.has(pad, "RefreshBassShakersGroup"))
+            shown.watch.invoke(pad, "RefreshBassShakersGroup");
     }
 
     // -- The Release Test window --

@@ -2652,9 +2652,11 @@
     // section lines (PadPage.xaml 2898 and 2914) apart from these glyphs
     // (6785 and 10715). E7AD, an arrow turning clockwise around a dot (8792
     // and 9552), takes the clockwise arrow without the dot, E767, the
-    // Audio group's speaker (12682), the speaker with two waves, and E7E8,
+    // Audio group's speaker (12682), the speaker with two waves, E7E8,
     // the LED Strips card's power button (12332), the power symbol, as the
-    // Motion section's Engage line draws it (pages/pad-motion.js). ink is the box
+    // Motion section's Engage line draws it (pages/pad-motion.js), and
+    // E7F5, the Bass Shakers card's speaker cabinet with two drivers
+    // (8544), the speaker box. ink is the box
     // the glyph inks, in 32nds of the em from its top left, read from
     // segmdl2.ttf. That font's line is one em and every glyph one em wide,
     // so a GlyphText of it, and the icon, is a square of the font size.
@@ -2677,6 +2679,7 @@
         E877: { symbol: "PhoneVibrate24", ink: [0, 0, 32, 32] },   // the Force Feedback group's glyph
         E7AD: { symbol: "ArrowRotateClockwise24", ink: [0, 0, 32, 32] }, // the Gyro card's glyph
         E7E8: { symbol: "Power24", ink: [2, 0, 30, 32] },          // the LED Strips card's glyph
+        E7F5: { symbol: "SpeakerBox24", ink: [6, 2, 26, 32] },     // the Bass Shakers card's glyph
         EC4A: { symbol: "Gauge24", ink: [0, 0, 30, 30] },          // SpeedHigh
         E8F2: { symbol: "ChatMultiple24", ink: [0, 0, 32, 30] },   // ChatBubbles
         E943: { symbol: "Braces24", ink: [2, 0, 30, 30] }          // Code
