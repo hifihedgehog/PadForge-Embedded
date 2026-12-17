@@ -239,6 +239,13 @@ public sealed class GraphWriter
     /// this order. The pad page's PadViewModel has hundreds of public
     /// members, most of them the hub's.</summary>
     public readonly Dictionary<Type, string[]> Only = new();
+    /// <summary>Per class and member: a list the getter builds anew on every
+    /// read whose items are objects that keep their life elsewhere in the
+    /// graph, such as a filter over a collection the page also holds. Its
+    /// items go out as the objects they are, with "$id", so the page can
+    /// name one back, in place of the values a list built anew is written
+    /// as.</summary>
+    public readonly HashSet<(Type, string)> KeptItems = new();
     /// <summary>The calls of a class by name, listed under "$commands" after
     /// its commands. A class has the calls of its base classes too.</summary>
     public readonly Dictionary<Type, Dictionary<string, PageCall>> Calls = new();
@@ -450,6 +457,7 @@ public sealed class GraphWriter
         var t = holder.GetType();
         if (t.IsValueType) return false;
         var key = (t, member);
+        if (KeptItems.Contains(key)) return false;
         if (s_fresh.TryGetValue(key, out bool fresh)) return fresh;
         var m = Members.Of(t, policy).Find(member);
         object again = null;
