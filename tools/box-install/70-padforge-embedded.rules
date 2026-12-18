@@ -5,6 +5,10 @@
 # touchpad or light bar. This gives the input group, which already opens
 # every event node, the same access to every hidraw node.
 SUBSYSTEM=="hidraw", GROUP="input", MODE="0660"
+# A Sony pad goes from hid-playstation to hid-generic as soon as the kernel
+# binds it, so the kernel leaves its lights and microphone alone and SDL
+# drives it as on Windows (hid-generic-rebind).
+ACTION=="bind", SUBSYSTEM=="hid", DRIVER=="playstation", RUN+="/usr/lib/padforge-embedded/hid-generic-rebind %k"
 # Raw Gadget's node, which the bridge opens to play the box's device on the
 # USB device controller, goes to the box's group alone.
 KERNEL=="raw-gadget", GROUP="_padforge", MODE="0660"

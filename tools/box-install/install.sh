@@ -24,7 +24,9 @@
 #     the new name before the new ones replace them.
 #  3. Puts SDL, the shim, the bridge and its script in
 #     /usr/lib/padforge-embedded and the page and the controller art in
-#     /usr/share/padforge-embedded, all owned by root.
+#     /usr/share/padforge-embedded, all owned by root, with the script that
+#     hands a Sony pad from hid-playstation to hid-generic
+#     (hid-generic-rebind).
 #  4. Builds Raw Gadget with DKMS for each installed kernel, loads it at boot
 #     and opens its node to the box's group alone, so the bridge runs as the
 #     box's user and nothing runs under sudo.
@@ -225,6 +227,7 @@ mv -f "$L/libsdlbox.so.new" "$L/libsdlbox.so"
 gcc -O2 -Wall -Wextra -pthread -o "$L/usbip-gadget.new" "$here/src/usbip-gadget.c"
 mv -f "$L/usbip-gadget.new" "$L/usbip-gadget"
 install -m 0755 "$here/gadget-run" "$L/gadget-run"
+install -m 0755 "$here/hid-generic-rebind" "$L/hid-generic-rebind"
 for d in web assets; do
     rm -rf "$S/$d.new"
     cp -r "$here/$d" "$S/$d.new"
@@ -327,6 +330,11 @@ if [ "$live" = yes ]; then
     udevadm control --reload
     modprobe raw_gadget 2> /dev/null || say "raw_gadget did not load for the running kernel $(uname -r)"
     udevadm trigger --subsystem-match=hidraw --subsystem-match=misc --action=change
+    # A Sony pad hid-playstation bound before the rule was there goes to
+    # hid-generic now (hid-generic-rebind).
+    for d in /sys/bus/hid/drivers/playstation/*:*; do
+        [ -e "$d" ] && "$L/hid-generic-rebind" "${d##*/}"
+    done
     if [ "$reboot" = yes ]; then
         say "installed. Reboot to start the box"
     elif [ "$start" = yes ]; then
