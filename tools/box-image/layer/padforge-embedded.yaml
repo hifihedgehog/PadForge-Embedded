@@ -22,11 +22,6 @@ mmdebstrap:
   packages:
     # rpi-preseed hashes a password given in plain text with mkpasswd.
     - whois
-    # BlueZ, through which the box pairs and connects Bluetooth
-    # controllers for the page, as Windows' Bluetooth settings do for
-    # PadForge. The radio's firmware comes
-    # with the Raspberry Pi layers.
-    - bluez
   customize-hooks:
     - |-
       set -eu

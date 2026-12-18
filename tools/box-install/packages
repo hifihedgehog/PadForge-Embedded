@@ -36,3 +36,6 @@ avahi-daemon
 dnsmasq-base
 iw
 python3
+# Bluetooth controllers: BlueZ pairs and connects them for the page, as
+# Windows' Bluetooth settings do for PadForge (model/BoxBluetooth.cs).
+bluez
