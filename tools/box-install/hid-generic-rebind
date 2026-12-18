@@ -1,26 +1,37 @@
 #!/bin/sh
-# Hands a Sony pad from the kernel's hid-playstation driver to hid-generic,
-# so SDL alone drives it, as PadForge's SDL drives it on Windows, where no
-# driver of the system's acts on the pad. hid-playstation toggles a
-# DualSense's mute light and mutes its microphone in hardware at each press
-# of the mute button (drivers/hid/hid-playstation.c 1512-1526 at linux-hid
-# 0e35b9b), where PadForge reads the button as an input and leaves the
-# light to its Mute LED Mode. It also sets a pad's lights when it binds
-# (1677-1700). The kernel marks a Sony pad as having a driver of its own, so
-# hid-generic refuses it (drivers/hid/hid-quirks.c 1339-1340, hid-generic.c
-# hid_generic_match) unless the hid core's ignore_special_drivers holds
-# while it binds (drivers/hid/hid-core.c 44-46 and 2756). It is set for that
-# one bind and cleared after. hid-generic gives the pad its hidraw node, as
-# any HID device has (hid_hw_start with HID_CONNECT_DEFAULT), which SDL
-# opens.
+# Gives a DualShock 4 or DualSense to hid-generic, so SDL alone drives it,
+# as PadForge's SDL drives it on Windows, where no driver of the system's
+# writes to the pad. The kernel's hid-playstation sets a pad's lights while
+# it binds (dualsense_create, drivers/hid/hid-playstation.c 1865-1896 at
+# linux-hid 0e35b9b), which on Bluetooth falls inside the pad's connect
+# animation that SDL waits out before it touches the lights, and toggles a
+# DualSense's mute light and mic at each press of its mute button
+# (1512-1526). The box keeps it unloaded (padforge-embedded-modprobe.conf),
+# so such a pad comes up with no driver: the kernel marks it as having a
+# driver of its own, and hid-generic refuses it (drivers/hid/hid-quirks.c
+# 1339-1340, hid-generic.c hid_generic_match) unless the hid core's
+# ignore_special_drivers holds while it binds (drivers/hid/hid-core.c 44-46
+# and 2756). It is set for that one bind and cleared after. hid-generic
+# gives the pad its hidraw node, as any HID device has (hid_hw_start with
+# HID_CONNECT_DEFAULT), which SDL opens. A pad hid-playstation holds, while
+# a running kernel still has it loaded, is taken from it first. A Sony
+# device another driver holds, such as hid-sony's DualShock 3, stays with
+# it.
 #
-# udev runs this for each device hid-playstation binds, with the device's
-# name, such as 0005:054C:0CE6.0005, as its argument
-# (70-padforge-embedded.rules), and install.sh for each it finds bound.
+# udev runs this for each Sony HID device that appears and each device
+# hid-playstation binds, with the device's name, such as
+# 0005:054C:0CE6.0005, as its argument (70-padforge-embedded.rules), and
+# install.sh for each it finds bound to hid-playstation.
 set -u
 id=$1
+dev=/sys/bus/hid/devices/$id
 p=/sys/module/hid/parameters/ignore_special_drivers
-echo "$id" > /sys/bus/hid/drivers/playstation/unbind || exit 0
+[ -e "$dev" ] || exit 0
+if [ -e "$dev/driver" ]; then
+    drv=$(basename "$(readlink -f "$dev/driver")")
+    [ "$drv" = playstation ] || exit 0
+    echo "$id" > /sys/bus/hid/drivers/playstation/unbind || exit 0
+fi
 echo 1 > "$p"
 echo "$id" > /sys/bus/hid/drivers/hid-generic/bind
 rc=$?

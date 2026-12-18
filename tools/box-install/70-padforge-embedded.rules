@@ -5,9 +5,12 @@
 # touchpad or light bar. This gives the input group, which already opens
 # every event node, the same access to every hidraw node.
 SUBSYSTEM=="hidraw", GROUP="input", MODE="0660"
-# A Sony pad goes from hid-playstation to hid-generic as soon as the kernel
-# binds it, so the kernel leaves its lights and microphone alone and SDL
-# drives it as on Windows (hid-generic-rebind).
+# A DualShock 4 or DualSense goes to hid-generic as it appears, with
+# hid-playstation kept unloaded (padforge-embedded-modprobe.conf), so no
+# driver of the system's writes to it and SDL drives it as on Windows
+# (hid-generic-rebind). The second line takes a pad from hid-playstation
+# while a running kernel still has it loaded.
+ACTION=="add", SUBSYSTEM=="hid", ENV{HID_ID}=="*:0000054C:*", RUN+="/usr/lib/padforge-embedded/hid-generic-rebind %k"
 ACTION=="bind", SUBSYSTEM=="hid", DRIVER=="playstation", RUN+="/usr/lib/padforge-embedded/hid-generic-rebind %k"
 # Raw Gadget's node, which the bridge opens to play the box's device on the
 # USB device controller, goes to the box's group alone.
