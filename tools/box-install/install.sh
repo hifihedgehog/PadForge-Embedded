@@ -271,6 +271,7 @@ if [ -n "$need" ]; then
     done
 fi
 echo raw_gadget > /etc/modules-load.d/padforge-embedded.conf
+install -m 0644 "$here/padforge-embedded-modprobe.conf" /etc/modprobe.d/padforge-embedded.conf
 install -m 0644 "$here/70-padforge-embedded.rules" /etc/udev/rules.d/70-padforge-embedded.rules
 
 # 5. Raspberry Pi: the USB-C port as a USB device port. An image builder
@@ -335,6 +336,9 @@ if [ "$live" = yes ]; then
     for d in /sys/bus/hid/drivers/playstation/*:*; do
         [ -e "$d" ] && "$L/hid-generic-rebind" "${d##*/}"
     done
+    # With no pad left on it, hid-playstation leaves the running kernel as
+    # well (padforge-embedded-modprobe.conf).
+    modprobe -r hid_playstation 2> /dev/null || true
     if [ "$reboot" = yes ]; then
         say "installed. Reboot to start the box"
     elif [ "$start" = yes ]; then

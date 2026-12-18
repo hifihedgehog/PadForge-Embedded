@@ -63,7 +63,7 @@ p="$out/$name"
 rm -rf "$p" "$out/$name.tar.gz"
 mkdir -p "$p/app" "$p/lib" "$p/src/raw-gadget" "$p/web/css" "$p/web/js"
 cp -r "$C/work-payload/out/." "$p/app/"
-for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded.service 70-padforge-embedded.rules dkms.conf \
+for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded-modprobe.conf padforge-embedded.service 70-padforge-embedded.rules dkms.conf \
     bootloader-settings padforge-embedded-bootloader.service setup_helper.py setup-redirect \
     padforge-embedded-setup.service padforge-embedded-setup-redirect.socket \
     padforge-embedded-setup-redirect@.service dnsmasq-setup.conf; do
