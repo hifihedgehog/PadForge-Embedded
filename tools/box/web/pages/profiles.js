@@ -894,7 +894,7 @@
     }
     function dialogKeys(v) {
         v.src.listen(document, "keydown", function (e) {
-            if (!v.live || e.isComposing || overWindow(v, e.target)) return;
+            if (!v.live || e.isComposing || v.layer.hasAttribute("inert") || overWindow(v, e.target)) return;
             if (!v.layer.contains(e.target)) {
                 // The focus is on no element in the dialog: the key is the
                 // dialog's own, at its root.
@@ -1154,18 +1154,67 @@
         v.foot = el("div", "pr-dlg-foot", null, frame);
     }
 
-    // Puts the window over the page. The rest of the page takes no focus
-    // and no press while it is open, and a file dropped on it goes nowhere,
-    // as the window under a dialog is turned off (Window.cs 344-355). Only
-    // what is on the page as it mounts is turned off: a layer put on later,
-    // such as the icon picker, stays live, and keeps its keys (dialogKeys).
+    // The windows on the page, bottom to top, what their mounts turned off,
+    // and where the focus was on the page as the first one opened. A window
+    // the box raises carries the rank of its place in the box's Refuses
+    // (PageRoot.Profiles.cs): Remote Link's pairing dialog 4,
+    // its password dialog 3, a Bluetooth request 2 and the Pair dialog 1.
+    // Every other window is 0. While several are up the box answers only
+    // the highest, so that one sits on top in whatever order they open, and
+    // only it takes keys and presses.
+    var openViews = [], turnedOff = [], mounts = 0, pageFocus = null;
+
+    // Turns off every window but the top one, and gives back what a mount
+    // turned off once no window opened since that mount is still up.
+    function restack() {
+        var top = openViews[openViews.length - 1];
+        openViews.forEach(function (o) {
+            if (o === top) o.layer.removeAttribute("inert");
+            else o.layer.setAttribute("inert", "");
+        });
+        turnedOff = turnedOff.filter(function (t) {
+            var held = openViews.some(function (o) { return o.seq >= t.since; });
+            if (!held) t.el.removeAttribute("inert");
+            return held;
+        });
+    }
+
+    // The window that comes back on top takes the focus where it last had
+    // it, as a window that is active again gives the focus back to the
+    // element that had it, or to its root when none did
+    // (HwndKeyboardInputProvider.cs 331-353 and 456-485). A window that
+    // opened under another and never had the focus puts it where it puts
+    // it as it opens (v.wake).
+    function wakeTop() {
+        var t = openViews[openViews.length - 1];
+        if (!t || t.layer.contains(document.activeElement)) return;
+        var f = t.lastFocus;
+        if (f && t.layer.contains(f) && !f.closest("[hidden]")) f.focus({ preventScroll: true });
+        if (!t.layer.contains(document.activeElement) && t.wake) t.wake();
+        if (!t.layer.contains(document.activeElement)) t.frame.focus({ preventScroll: true });
+    }
+
+    // Puts the window over the page, under any window of a higher rank.
+    // The rest of the page takes no focus and no press while it is open,
+    // and a file dropped on it goes nowhere, as the window under a dialog
+    // is turned off (Window.cs 344-355). Only what is on the page as it
+    // mounts is turned off: a layer put on later, such as the icon picker,
+    // stays live, and keeps its keys (dialogKeys).
     function mountWindow(v) {
+        if (!openViews.length) pageFocus = document.activeElement;
+        v.seq = ++mounts;
         Array.prototype.forEach.call(document.body.children, function (c) {
             if (c === v.layer || c.tagName === "SCRIPT" || c.hasAttribute("inert")) return;
+            if (openViews.some(function (o) { return o.layer === c; })) return;
             c.setAttribute("inert", "");
-            v.inerted.push(c);
+            turnedOff.push({ el: c, since: v.seq });
         });
-        document.body.appendChild(v.layer);
+        var at = 0;
+        while (at < openViews.length && openViews[at].rank <= v.rank) at++;
+        document.body.insertBefore(v.layer, at < openViews.length ? openViews[at].layer : null);
+        openViews.splice(at, 0, v);
+        restack();
+        v.src.listen(v.layer, "focusin", function (e) { v.lastFocus = e.target; });
         if (UI && UI.upgrade) UI.upgrade(v.layer);
         refuseDrops(v.layer);
     }
@@ -1184,22 +1233,33 @@
         v.src.listen(global, "resize", function () { placeDialog(v, false); });
     }
 
-    // Takes the window away, and gives the focus back to what had it when
-    // the window opened when restore is set.
+    // Takes the window away. When restore is set and the window was on top,
+    // the focus goes back to what had it when the window opened, or, with
+    // that gone and no window left, to what had it on the page as the
+    // first window opened, as a dialog that closes makes the window active
+    // that was active before it (Window.cs 4460-4471). The window left on
+    // top then takes the focus (wakeTop).
     function unmountWindow(v, restore) {
+        var wasTop = openViews[openViews.length - 1] === v;
         v.live = false;
         if (v.drop) v.drop();
         closeLists(v.layer);
         if (v.body.boxBar && v.body.boxBar.stop) v.body.boxBar.stop();
         v.src.close();
         v.layer.remove();
-        v.inerted.forEach(function (c) { c.removeAttribute("inert"); });
-        var b = v.before;
-        if (restore && b && b.isConnected && typeof b.focus === "function") b.focus({ preventScroll: true });
+        var at = openViews.indexOf(v);
+        if (at >= 0) openViews.splice(at, 1);
+        restack();
+        var b = v.before, page = pageFocus;
+        if (!openViews.length) pageFocus = null;
+        if (!restore || !wasTop) return;
+        if (!(b && b.isConnected) && !openViews.length) b = page;
+        if (b && b.isConnected && typeof b.focus === "function") b.focus({ preventScroll: true });
+        wakeTop();
     }
 
     function windowView(obj, before) {
-        return { obj: obj, src: new global.BoxPadKit.Source(), before: before, inerted: [], drop: null, left: 0, top: 0, live: false, enter: null };
+        return { obj: obj, src: new global.BoxPadKit.Source(), before: before, rank: 0, seq: 0, lastFocus: null, wake: null, drop: null, left: 0, top: 0, live: false, enter: null };
     }
 
     // Sets the line under the title, which a window may change while it is
@@ -1268,7 +1328,10 @@
     // the window, and the page fills v.body and v.foot and sets the line
     // under the title with subtitle(v, text). mount(v) then run(v) show
     // it, and unmount(v, restore) takes it away and closes v.src, the
-    // window's Source. moreRow(parent, o) draws a DialogMoreRow.
+    // window's Source. A window the box raises sets v.rank before mount
+    // (openViews), and one that can open under another sets v.wake, which
+    // puts the focus where the window puts it as it opens (wakeTop).
+    // moreRow(parent, o) draws a DialogMoreRow.
     // confirm(v, w, act) draws PadForge's confirm in place of frame, and
     // ask(w) asks one and resolves to the answer (confirmFrame and
     // askConfirm).

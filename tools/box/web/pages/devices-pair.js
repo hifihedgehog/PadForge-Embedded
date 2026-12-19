@@ -287,6 +287,7 @@
         drawRows();
         showStatus();
         var fromKeyboard = keyLast;
+        v.rank = 1;
         Win.mount(v);
         Win.run(v);
         // The search runs while the dialog shows the box's family.
@@ -389,9 +390,11 @@
             });
             v.foot.appendChild(yes);
         }
+        v.rank = 2;
+        v.wake = function () { (input || no).focus({ preventScroll: true }); };
         Win.mount(v);
         Win.run(v);
-        (input || no).focus({ preventScroll: true });
+        v.wake();
     }
 
     function closePrompt(restore) {
@@ -403,7 +406,8 @@
 
     // The Pair dialog and the request, from each graph on: a new one in
     // place of the one shown, none when the box's member goes back. The
-    // request mounts after the dialog, so it goes over it.
+    // request goes over the dialog by its rank, whichever opens first
+    // (pages/profiles.js, openViews).
     function follow() {
         var M = model();
         if (!M || !M.onGraph) return;
@@ -422,13 +426,7 @@
                 if (pairShown ? pairShown.obj === bt && open : !open) return;
                 var before = pairShown ? pairShown.before : document.activeElement;
                 closePair(!open);
-                if (open) {
-                    // A request already up stays over the dialog.
-                    var p = promptShown;
-                    if (p) closePrompt(false);
-                    openPair(bt, before);
-                    if (p) syncPrompt(bt);
-                }
+                if (open) openPair(bt, before);
             }
             function syncPrompt(bt) {
                 var p = bt ? known(bt.Prompt) : null;

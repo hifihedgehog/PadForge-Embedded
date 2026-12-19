@@ -1805,6 +1805,7 @@
         pair.addEventListener("click", function () { pairCall(v, "Pair_Click"); });
         v.foot.appendChild(reject);
         v.foot.appendChild(pair);
+        v.rank = 4;
         Win.mount(v);
         Win.run(v);
         reject.focus({ preventScroll: true });
@@ -1887,6 +1888,8 @@
         ok.addEventListener("click", function () { v.enter(); });
         v.foot.appendChild(cancel);
         v.foot.appendChild(ok);
+        v.rank = 3;
+        v.wake = focusShown;
         Win.mount(v);
         Win.run(v);
         // The box PadForge's lines focus: Password as the window loads
@@ -1916,10 +1919,10 @@
         var followed = [
             { prop: "ChatCommandsDialog", shown: function () { return chatShown; }, open: openChat, close: closeChat },
             { prop: "CustomTelemetryFormatsDialog", shown: function () { return tfShown; }, open: openTf, close: closeTf },
+            // The pairing and password dialogs go over the others by their
+            // ranks, whatever order they open in (pages/profiles.js,
+            // openViews).
             { prop: "RemoteLinkPasswordDialog", shown: function () { return pwShown; }, open: openPassword, close: closePassword },
-            // Last, so a pairing dialog that comes over another goes on
-            // top of it when a graph shows both, and the box takes only its
-            // calls while both are up (PageRoot.Profiles.cs, Refuses).
             { prop: "RemoteLinkPairDialog", shown: function () { return pairShown; }, open: openPair, close: closePair }
         ];
         var rootSrc = null, liveSrc = null, engineSrc = null;
