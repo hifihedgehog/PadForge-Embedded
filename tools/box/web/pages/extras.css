@@ -1241,6 +1241,9 @@
    PasswordBox, 34 tall at the least with the text 12 in, 10 of padding
    and the text view's 2, corners 6, taking the rest of the row. */
 .pad-kit .text-box.rpw-box { flex: 1 1000000000 0px; min-width: 0; min-height: 34px; padding: 0 12px; border-radius: 6px; }
+/* WPF's PasswordBox has no button that shows the password, so Edge's own
+   is hidden. */
+.pad-kit .text-box.rpw-box::-ms-reveal { display: none; }
 /* Why the password was not taken (38-39): 160 in and 4 under the rows,
    13 and wrapping, in the wait color. */
 .rpw-dialog .rpw-error { margin: 4px 0 0 160px; font-size: 13px; overflow-wrap: break-word; color: var(--WaitBrush); }
