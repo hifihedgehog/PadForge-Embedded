@@ -1,8 +1,9 @@
 """Runs a page-check click script on a test box and records what it proved.
 
 Usage: python -I -B box-click.py BOX SCRIPT [--route HASH] [--set JSON]
-                                 [--limit SECONDS] [--out DIR] [--record]
-                                 [--home NAME] [--context-menu-on-press]
+                                 [--set-file PATH] [--limit SECONDS]
+                                 [--out DIR] [--record] [--home NAME]
+                                 [--context-menu-on-press]
 
 BOX is the SSH host of a board on the box image (tools/box-image), whose
 padforge-embedded.service serves the page on port 8080 from
@@ -28,6 +29,11 @@ a section's script in clicks/. The run:
    in OUT (a folder in the system's temp folder unless --out);
 6. with --record, writes each record of a run that passed to the file of runs,
    in place of an earlier record for the same unit.
+
+--set-file reads the JSON from a file, for a value that must stay out of
+every command line, such as a test password: its members join --set's.
+The settings reach Edge through a script file in OUT that is deleted
+after the run, never through cdp.py's command line.
 
 --context-menu-on-press has Edge raise a right press's context menu with
 the press, as Chromium does on macOS and Linux (cdp.py).
@@ -86,7 +92,10 @@ def main():
         if a == "--route":
             route = args.pop(0)
         elif a == "--set":
-            settings = json.loads(args.pop(0))
+            settings = dict(settings, **json.loads(args.pop(0)))
+        elif a == "--set-file":
+            with open(args.pop(0), encoding="utf-8") as f:
+                settings = dict(settings, **json.load(f))
         elif a == "--limit":
             limit = int(args.pop(0))
         elif a == "--out":
@@ -180,7 +189,11 @@ def main():
     if os.path.exists(result_path):
         os.remove(result_path)
     settings = dict(settings, limitMs=limit * 1000)
-    steps = ["wait:4", "eval:window.__boxClick = " + json.dumps(settings) + "; true",
+    # The settings go in through a file, so no command line carries them.
+    settings_path = os.path.join(out, name + ".settings.js")
+    with open(settings_path, "w", encoding="utf-8") as f:
+        f.write("window.__boxClick = " + json.dumps(settings) + "; true")
+    steps = ["wait:4", "evalfile:" + settings_path,
              "evalfile:" + KIT, "evalfile:" + script, "save:" + result_path, "shot:end"]
     url = base + "/?code=" + code + route
     try:
@@ -190,6 +203,7 @@ def main():
         print(scrub(r.stdout), end="")
         print(scrub(r.stderr), end="")
     finally:
+        os.remove(settings_path)
         # Edge's helpers can hold the profile's files for a moment after it
         # exits.
         profile = os.path.join(out, "edge-profile")

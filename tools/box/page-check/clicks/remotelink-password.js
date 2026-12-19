@@ -30,10 +30,19 @@
 //   with the mouse unlocks the identity and the server listens.
 // - Secure picked again ends the run on the box's protection.
 //
-// args.password comes from a file on the PC, never from the command
-// line, and nothing printed or kept carries it or the wrong one. Copy the
-// board's settings before the set phase and put them back after the
-// unlock phase.
+// args.phase "invoke", after a restart with the password identity:
+// - Unlock Remote Link is up in the first graph. Escape closes it, and the
+//   identity stays locked. The engine turned off and on from the page, an
+//   invoke, opens the dialog again inside that call, since the engine's
+//   start asks (InputService.cs 2547 and 13161-13168). args.password sent
+//   by Enter unlocks the identity, and the engine runs and the server
+//   listens.
+// - Secure picked again ends the run on the box's protection.
+//
+// args.password comes from a file on the PC through box-click.py's
+// --set-file, so no command line carries it, and nothing printed or kept
+// carries it or the wrong one. Copy the board's settings before the set
+// phase and put them back after the last phase.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
@@ -279,6 +288,38 @@
 
             // -- Secure again --
             B.step("secure again");
+            await pick(0, W.identity);
+            await B.waitFor(function () { return rl().IdentityProtectionModeIndex === 0 && str(e().RemoteLinkStatus) === W.updated && !dlg(); }, 10000,
+                "Secure to protect the key on the box");
+            out.notes.push("Secure again with no dialog");
+        } else if (args.phase === "invoke") {
+            // -- Escape at the start --
+            B.step("escape at the start");
+            await dialogUp("Unlock Remote Link at the start", false);
+            await B.press(boxes()[0], "Escape", "Password");
+            await closed("Escape to close the dialog");
+            await B.sleep(1000);
+            out.notes.push("Escape at the start: listening " + (e().IsRemoteLinkRunning === true) + ", engine on " + (e().IsEngineOn === true));
+
+            // -- The engine off and on --
+            B.step("the engine off and on");
+            M.invoke(e(), "EngineToggleRequested");
+            await B.waitFor(function () { return e().IsEngineOn === false; }, 20000, "the engine to stop");
+            M.invoke(e(), "EngineToggleRequested");
+            var v = await dialogUp("Unlock Remote Link inside the engine's start", false);
+            out.notes.push("the dialog came inside the engine's start, engine on " + (e().IsEngineOn === true));
+            typeIn(boxes()[0], args.password);
+            await B.press(boxes()[0], "Enter", "Password");
+            await closed("the dialog to close on the password");
+            await B.waitFor(function () {
+                return e().IsEngineOn === true && e().IsRemoteLinkRunning === true && str(e().RemoteLinkStatus) === fmt(W.listening, PORT);
+            }, 30000, "the engine to run and the server to listen");
+            out.notes.push("the password by Enter: the engine runs and the server listens on " + PORT);
+            record(20, "OK, the default, sent by Enter in Password unlocks the identity inside the engine's start from the page, and the engine runs and Remote Link listens");
+
+            // -- Secure again --
+            B.step("secure again");
+            await openPage();
             await pick(0, W.identity);
             await B.waitFor(function () { return rl().IdentityProtectionModeIndex === 0 && str(e().RemoteLinkStatus) === W.updated && !dlg(); }, 10000,
                 "Secure to protect the key on the box");
