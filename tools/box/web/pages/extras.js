@@ -22,6 +22,7 @@
         Common_Delete: "Delete",                                     // 64
         Common_Add: "Add",                                           // 65
         Common_Remove: "Remove",                                     // 66
+        Common_OK: "OK",                                             // 67
         Common_Copy: "Copy",                                         // 71
         Common_Duplicate: "Duplicate",                               // 73
         Common_Rename: "Rename",                                     // 74
@@ -228,6 +229,8 @@
         RemoteLink_IdentityTitle: "Pairing Identity",                // 4440
         RemoteLink_IdentityDescription: "How this PC\u2019s pairing identity is stored. Choose a portable mode " +
             "to carry your pairings on a thumb drive between machines.", // 4443
+        RemoteLink_PasswordConfirm: "Type It Again",                 // 4449
+        RemoteLink_PasswordLabel: "Password",                        // 4452
         RemoteLink_AutoReconnect: "Auto-Reconnect",                  // 4519
         Common_Close: "Close",                                       // 4674
         Dashboard_HeadTracking: "Head Tracking",                     // 4713
@@ -1814,6 +1817,95 @@
         window.BoxDialogWindow.unmount(v, restore);
     }
 
+    // -- Remote Link password --
+    // PadForge's RemoteLinkPasswordDialog (Views/RemoteLinkPasswordDialog.xaml
+    // and .xaml.cs), which the box opens as
+    // Live.Engine.RemoteLinkPasswordDialog to set the pairing identity's
+    // password or to unlock it, and holds until it is answered
+    // (model/RemoteLinkPassword.cs). A DialogWindow at its defaults: 560
+    // wide, no X (DialogWindow.cs 31-38). The box sets the title and the
+    // line under it for the mode (.xaml.cs 21-22). The body (24-40):
+    // Password, then Type It Again while a password is being set (23), each
+    // a row 44 tall at the least with its label and its box, and the line
+    // that says why the password was not taken. The foot (14-22): Cancel,
+    // DialogButton, then OK, DialogPrimaryButton. OK is the default, so
+    // Enter in either box sends OK, and Cancel is the cancel, so Escape
+    // sends Cancel. OK sends what the boxes hold. The box answers by
+    // closing the dialog, or by the error line and the box it focuses,
+    // which the page follows (FocusBox and FocusAsks).
+    var pwShown = null;
+
+    function pwCall(v, name, arg) {
+        var M = model();
+        if (v.live && M) M.invoke(v.obj, name, arg);
+    }
+
+    // A row (25-36): a SettingRow at least 44 tall, the label in
+    // DialogLabel (Dialogs.xaml 124-130) and the box in DialogPasswordBox
+    // (171-176), which takes the rest of the row (SettingRow.Fills).
+    function pwRow(v, Kit, words) {
+        var row = Kit.settingRow({ minHeight: 44 });
+        var box = Kit.keyboardRing(v.src, S.h("input", "text-box rpw-box"));
+        box.type = "password";
+        box.autocomplete = "off";
+        box.spellcheck = false;
+        box.setAttribute("data-fills", "");
+        box.setAttribute("aria-label", words);
+        row.add(S.h("div", "pr-dlg-label", words), box);
+        v.body.appendChild(row);
+        return { row: row, box: box };
+    }
+
+    function openPassword(d, before) {
+        var Kit = window.BoxPadKit, Win = window.BoxDialogWindow;
+        var v = pwShown = Win.view(d, before);
+        v.cancel = function () { pwCall(v, "Cancel"); };
+        v.enter = function () { pwCall(v, "Ok_Click", { password: pw.box.value, confirm: confirm.box.value }); };
+        Win.frame(v, str(d.TitleText), { id: "rpw-dlg", cls: "rpw-dialog" });
+        Win.subtitle(v, str(d.SubtitleText));
+        var pw = pwRow(v, Kit, W.RemoteLink_PasswordLabel);
+        var confirm = pwRow(v, Kit, W.RemoteLink_PasswordConfirm);
+        function confirmShown() { confirm.row.hidden = d.ConfirmRowVisible !== true; }
+        confirmShown();
+        v.src.watch(d, "ConfirmRowVisible", confirmShown);
+        // Why the password was not taken (37-39), read out as it changes
+        // (LiveText.Polite).
+        var error = S.h("div", "rpw-error");
+        error.setAttribute("aria-live", "polite");
+        v.body.appendChild(error);
+        function errorShown() {
+            error.textContent = str(d.ErrorTextText);
+            error.hidden = d.ErrorTextVisible !== true;
+        }
+        errorShown();
+        v.src.watch(d, ["ErrorTextText", "ErrorTextVisible"], errorShown);
+        var cancel = S.h("button", "ui-button pr-dlg-button", W.Common_Cancel);
+        cancel.type = "button";
+        cancel.addEventListener("click", function () { v.cancel(); });
+        var ok = S.h("button", "ui-button ember-primary pr-dlg-button rpw-ok", W.Common_OK);
+        ok.type = "button";
+        ok.addEventListener("click", function () { v.enter(); });
+        v.foot.appendChild(cancel);
+        v.foot.appendChild(ok);
+        Win.mount(v);
+        Win.run(v);
+        // The box PadForge's lines focus: Password as the window loads
+        // (.xaml.cs 24), and the one at fault after OK (35 and 41).
+        function focusShown() {
+            var box = d.FocusBox === "ConfirmBox" ? confirm.box : d.FocusBox === "PwBox" ? pw.box : null;
+            if (box && !box.closest("[hidden]")) box.focus({ preventScroll: true });
+        }
+        focusShown();
+        v.src.watch(d, "FocusAsks", focusShown);
+    }
+
+    function closePassword(restore) {
+        var v = pwShown;
+        if (!v) return;
+        pwShown = null;
+        window.BoxDialogWindow.unmount(v, restore);
+    }
+
     // The dialogs the Dashboard holds (root.Live.Engine), from each graph
     // on, as pages/pad-presets.js follows Controller Presets: a new dialog
     // in place of the one shown, none when it goes back to null. Each shows
@@ -1824,8 +1916,10 @@
         var followed = [
             { prop: "ChatCommandsDialog", shown: function () { return chatShown; }, open: openChat, close: closeChat },
             { prop: "CustomTelemetryFormatsDialog", shown: function () { return tfShown; }, open: openTf, close: closeTf },
+            { prop: "RemoteLinkPasswordDialog", shown: function () { return pwShown; }, open: openPassword, close: closePassword },
             // Last, so a pairing dialog that comes over another goes on
-            // top of it when a graph shows both.
+            // top of it when a graph shows both, and the box takes only its
+            // calls while both are up (PageRoot.Profiles.cs, Refuses).
             { prop: "RemoteLinkPairDialog", shown: function () { return pairShown; }, open: openPair, close: closePair }
         ];
         var rootSrc = null, liveSrc = null, engineSrc = null;
