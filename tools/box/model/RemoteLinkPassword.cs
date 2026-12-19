@@ -20,6 +20,30 @@ using System.ComponentModel;
 using System.Text.Json;
 using System.Windows;
 
+namespace PadForge.Services
+{
+    public partial class InputService
+    {
+        /// <summary>The unlock PadForge asks for as its engine starts with
+        /// Remote Link on and the identity behind a password
+        /// (StartRemoteLinkIfEnabled, InputService.cs 13161-13168, which
+        /// MainWindow's constructor reaches through Start, MainWindow.xaml.cs
+        /// 2713, and InputService.cs 2547). The box starts the engine before
+        /// it serves pages (CoreHost), so that first ask found no page and
+        /// left the identity locked. Once pages are served, the box runs
+        /// PadForge's start again for that case alone, and the dialog waits
+        /// for the first page as PadForge's waits on the screen. A server
+        /// that runs, an identity already open, or another protection keeps
+        /// PadForge's single start.</summary>
+        internal void AskForRemoteLinkPassword()
+        {
+            if (_linkServer != null || _remoteLinkIdentity != null) return;
+            if (_settingsService?.RemoteLink?.IdentityProtection != PadForge.Engine.RemoteLink.IdentityProtectionMode.PortablePassword) return;
+            StartRemoteLinkIfEnabled();
+        }
+    }
+}
+
 namespace PadForge.ViewModels
 {
     public partial class DashboardViewModel

@@ -107,6 +107,9 @@ public sealed class CoreHost
             _core.Pump(TimeSpan.FromSeconds(1));
             _core.Start();
             _root = new PageRoot(_core);
+            // The unlock Start could not show without a page
+            // (RemoteLinkPassword.cs), once pages are served.
+            _core.Post(() => _core.Input.AskForRemoteLinkPassword());
             var flush = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(PassMs) };
             flush.Tick += (_, _) => FlushAll();
             flush.Start();
