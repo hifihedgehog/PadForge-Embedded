@@ -193,7 +193,7 @@
             typeIn(bx[1], wrongPassword());
             await B.press(bx[1], "Enter", "Type It Again");
             await turnedDown(d, asks + 2, W.mismatch, "ConfirmBox", "two that differ");
-            record(38, "Enter in Type It Again with two passwords that differ sends OK, which says the passwords don\u2019t match in the error line and leaves the focus in Type It Again");
+            record(38, "Enter in Type It Again with two passwords that differ sends OK, which says the passwords don't match in the error line and leaves the focus in Type It Again");
 
             // -- The same twice --
             B.step("the same twice");
