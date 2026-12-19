@@ -193,6 +193,10 @@ public sealed partial class PageRoot
         // (RemoteLinkPair.cs).
         if (vm.Dashboard?.RemoteLinkPairDialog is { } pair)
             return ReferenceEquals(target, pair) ? null : "a dialog is open";
+        // Remote Link's password dialog, as its pairing dialog
+        // (RemoteLinkPassword.cs).
+        if (vm.Dashboard?.RemoteLinkPasswordDialog is { } password)
+            return ReferenceEquals(target, password) ? null : "a dialog is open";
         // A Bluetooth request shows over the page as a dialog, and while it
         // is up the page reaches only it (BoxBluetooth.cs).
         if (Bluetooth.Prompt is { } prompt)

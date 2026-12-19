@@ -6231,5 +6231,40 @@
     },
     "prefix": "",
     "suffix": "}"
+  },
+  {
+    "name": "RemoteLinkPasswordDialog.Values.cs",
+    "source": "PadForge.App/Views/RemoteLinkPasswordDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 11
+      },
+      {
+        "text": "    // The box's dialog: PadForge's lines, with the box's\n    // InitializeComponent for what RemoteLinkPasswordDialog.xaml gives them.\n    // The controls are the WPF shims of the types the XAML gives them, so the\n    // lines compile unchanged. DialogWindow (12) is PadForge's frame for its\n    // dialogs, which the page draws, so the dialog is the Window the frame\n    // is, with the frame's Subtitle. Its ShowDialog waits for the page's\n    // answer (RemoteLinkPassword.cs).\n    public partial class RemoteLinkPasswordDialog : Window\n    {\n        // The dialog's named controls, as RemoteLinkPasswordDialog.xaml names\n        // them, in its order. The confirm row is a SettingRow there, of which\n        // these lines set the visibility alone.\n        internal System.Windows.Controls.Button CancelButton;\n        internal System.Windows.Controls.Button OkButton;\n        internal System.Windows.Controls.PasswordBox PwBox;\n        internal FrameworkElement ConfirmRow;\n        internal System.Windows.Controls.PasswordBox ConfirmBox;\n        internal System.Windows.Controls.TextBlock ErrorText;\n\n        /// <summary>DialogWindow's Subtitle, the line under the title\n        /// (DialogWindow.cs 25-26 and 69), which the constructor sets to\n        /// the caller's prompt (22).</summary>\n        public object Subtitle { get; set; }\n\n        /// <summary>RemoteLinkPasswordDialog.xaml as WPF loads it, as far as\n        /// these lines read and set it: the dialog's title (8), and each named\n        /// control with the values the XAML gives it, in the XAML's order.\n        /// Cancel is the cancel and OK the default (16-20). The error line\n        /// starts collapsed (38-39). The page draws the dialog and runs its\n        /// buttons through its calls (RemoteLinkPassword.cs).</summary>\n        public void InitializeComponent()\n        {\n            var words = Strings.Instance;\n            Title = words.RemoteLink_PasswordSetTitle;\n            CancelButton = new System.Windows.Controls.Button { Name = \"CancelButton\", IsCancel = true, Content = words.Common_Cancel };\n            OkButton = new System.Windows.Controls.Button { Name = \"OkButton\", IsDefault = true, Content = words.Common_OK };\n            PwBox = new System.Windows.Controls.PasswordBox { Name = \"PwBox\" };\n            ConfirmRow = new FrameworkElement { Name = \"ConfirmRow\" };\n            ConfirmBox = new System.Windows.Controls.PasswordBox { Name = \"ConfirmBox\" };\n            ErrorText = new System.Windows.Controls.TextBlock { Name = \"ErrorText\", Visibility = Visibility.Collapsed };\n        }\n"
+      },
+      {
+        "first": 14,
+        "last": 57
+      }
+    ],
+    "check": {
+      "1": "using System.Windows;",
+      "2": "using PadForge.Resources.Strings;",
+      "4": "namespace PadForge.Views",
+      "12": "public partial class RemoteLinkPasswordDialog : DialogWindow",
+      "13": "{",
+      "14": "private readonly bool _setMode;",
+      "18": "InitializeComponent();",
+      "22": "Subtitle = prompt;",
+      "23": "ConfirmRow.Visibility = setMode ? Visibility.Visible : Visibility.Collapsed;",
+      "24": "Loaded += (_, _) => PwBox.Focus();",
+      "28": "public string Password { get; private set; } = \"\";",
+      "31": "private void Ok_Click(object sender, RoutedEventArgs e)",
+      "47": "DialogResult = true;",
+      "57": "}"
+    },
+    "prefix": "",
+    "suffix": ""
   }
 ]

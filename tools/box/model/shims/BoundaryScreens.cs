@@ -36,16 +36,6 @@ namespace PadForge.Views
             Func<System.Collections.Generic.IReadOnlyList<PadForge.Engine.RemoteLink.RemotePeerDeviceInfo>> devices) { }
     }
 
-    /// <summary>RemoteLinkPasswordDialog.xaml.cs 12-28. The box opens no
-    /// window: ShowDialog answers as a canceled dialog, and the password
-    /// stays empty.</summary>
-    public partial class RemoteLinkPasswordDialog : Window
-    {
-        public RemoteLinkPasswordDialog(bool setMode, string prompt) { }
-
-        public string Password { get; private set; } = "";
-    }
-
     /// <summary>SettingsPage.xaml.cs 15, a page. The box makes one, for the
     /// handlers its page's calls run (PageRoot.Settings.cs, lines.json
     /// SettingsPage.ControllerDatabase.cs). These members serve the group

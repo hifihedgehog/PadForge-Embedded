@@ -359,6 +359,32 @@ namespace System.Windows.Controls
     [BoxModel.WpfShim]
     public class CheckBox : Primitives.ToggleButton { }
 
+    /// <summary>WPF's PasswordBox, a Control whose Password is its text
+    /// (PresentationFramework/System/Windows/Controls/PasswordBox.cs 25 and
+    /// 146), as far as the lines that read and set it go. The page sends
+    /// what was typed with the dialog's call that reads it, so the text
+    /// never goes back to the page (RemoteLinkPassword.cs).</summary>
+    [BoxModel.WpfShim]
+    public sealed class PasswordBox : Control
+    {
+        public string Password { get; set; } = "";
+
+        /// <summary>Runs when PadForge's lines focus the box, so the dialog
+        /// can tell the page which box to focus, since the page holds the
+        /// keyboard (RemoteLinkPassword.cs).</summary>
+        internal System.Action Focusing;
+
+        /// <summary>WPF's Focus (PresentationCore/System/Windows/UIElement.cs
+        /// 2585): the box has no keyboard of its own, so the focus goes to
+        /// the page's box and this answers false, as the shim's base
+        /// does.</summary>
+        public new bool Focus()
+        {
+            Focusing?.Invoke();
+            return false;
+        }
+    }
+
     /// <summary>WPF's Slider, a RangeBase (PresentationFramework/System/
     /// Windows/Controls/Slider.cs), with Slider's own default range of 0 to
     /// 10 (Slider.cs 55-57) and tick spacing of 1 (488).</summary>
