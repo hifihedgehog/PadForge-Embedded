@@ -61,7 +61,7 @@ public sealed class CoreHost
     /// <summary>Ends the thread: MainWindow's close (BoxCore.Close), which
     /// saves the settings and stops the engine, then the thread's end.
     /// Waits up to <paramref name="wait"/>. A dialog that waits in its
-    /// ShowDialog for the page's answer (RemoteLinkPair.cs) holds the
+    /// ShowDialog for the page's answer (RemoteLinkPair.cs, RemoteLinkPassword.cs) holds the
     /// thread in a frame of its own, so the stop ends every frame, as
     /// WPF's frames end when its dispatcher shuts down (DispatcherFrame.cs
     /// 65), and no dialog waits from then on.</summary>
@@ -71,6 +71,7 @@ public sealed class CoreHost
         _core?.Post(() =>
         {
             PadForge.Views.RemoteLinkPairDialog.Shows = null;
+            PadForge.Views.RemoteLinkPasswordDialog.Shows = null;
             System.Windows.Threading.Dispatcher.ExitAllFrames();
             _root?.StopBluetooth();
         });
@@ -106,6 +107,9 @@ public sealed class CoreHost
             _core.Pump(TimeSpan.FromSeconds(1));
             _core.Start();
             _root = new PageRoot(_core);
+            // The unlock Start could not show without a page
+            // (RemoteLinkPassword.cs), once pages are served.
+            _core.Post(() => _core.Input.AskForRemoteLinkPassword());
             var flush = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(PassMs) };
             flush.Tick += (_, _) => FlushAll();
             flush.Start();
