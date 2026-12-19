@@ -176,7 +176,12 @@ public sealed partial class PageRoot
     /// Presets'
     /// Delete asks the confirm over it as ShowDialog does
     /// (ManageProfilesDialog.xaml.cs 175-178), so while that confirm is
-    /// up, the page reaches only the confirm. Two calls stay open. The
+    /// up, the page reaches only the confirm. An Assign Shared Devices
+    /// window is no dialog: PadForge shows it with Show (InputService.cs
+    /// 729), so it refuses nothing, and while a dialog is open the page
+    /// reaches it no more than the rest of the page, as ShowDialog turns it
+    /// off with the program's other windows (RemoteAssignments.cs). Two
+    /// calls stay open. The
     /// clipboard is the computer's, not a window's. And a drop's later
     /// files wait behind the Import Profile dialog,
     /// which holds the drop's loop (ProfilesPage.xaml.cs 220-224,

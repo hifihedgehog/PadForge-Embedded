@@ -72,6 +72,10 @@ public sealed class CoreHost
         {
             PadForge.Views.RemoteLinkPairDialog.Shows = null;
             PadForge.Views.RemoteLinkPasswordDialog.Shows = null;
+            // The Assign Shared Devices windows close with the main window
+            // (RemoteAssignments.cs).
+            PadForge.Views.RemoteAssignmentsDialog.CloseAll();
+            PadForge.Views.RemoteAssignmentsDialog.Shows = null;
             System.Windows.Threading.Dispatcher.ExitAllFrames();
             _root?.StopBluetooth();
         });

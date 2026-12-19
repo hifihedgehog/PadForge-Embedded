@@ -617,7 +617,7 @@ namespace System.Windows
         public event EventHandler SourceInitialized { add { } remove { } }
         public bool IsActive { get; set; }
         bool? _dialogResult;
-        bool _showingAsDialog, _isClosing;
+        bool _showingAsDialog, _showingBeside, _isClosing;
 
         /// <summary>WPF's DialogResult (Window.cs 1334-1384). On a window
         /// the page shows as a dialog (ShowAsDialog), a new value closes the
@@ -663,12 +663,23 @@ namespace System.Windows
         /// until Close.</summary>
         internal bool ShowsAsDialog => _showingAsDialog;
 
-        /// <summary>WPF's Close: a window the page shows closes once and
-        /// raises Closed (OnClosed 2055-2060). The box shows no other
-        /// window, so Close does nothing for it.</summary>
+        /// <summary>The page shows this window beside PadForge's main window,
+        /// as WPF's Show does (Window.cs 157-170): the window is up, its
+        /// Loaded runs, and the main window stays live. It stays up until
+        /// Close.</summary>
+        internal void ShowBeside()
+        {
+            _showingBeside = true;
+            RaiseLoaded();
+        }
+
+        /// <summary>WPF's Close: a window the page shows, as a dialog or
+        /// beside the main window, closes once and raises Closed (OnClosed
+        /// 2055-2060). The box shows no other window, so Close does nothing
+        /// for it.</summary>
         public void Close()
         {
-            if (!_showingAsDialog || _isClosing) return;
+            if (!(_showingAsDialog || _showingBeside) || _isClosing) return;
             _isClosing = true;
             try
             {
@@ -677,6 +688,7 @@ namespace System.Windows
             finally
             {
                 _showingAsDialog = false;
+                _showingBeside = false;
                 _isClosing = false;
             }
         }

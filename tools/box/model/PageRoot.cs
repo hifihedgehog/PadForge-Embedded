@@ -132,6 +132,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>Remote Link's password dialog
     /// (PageRoot.RemoteLinkPassword.cs).</summary>
     partial void ConfigureRemoteLinkPassword(GraphWriter gw);
+    /// <summary>Remote Link's Assign Shared Devices windows
+    /// (PageRoot.RemoteAssignments.cs).</summary>
+    partial void ConfigureRemoteAssignments(GraphWriter gw);
 
     /// <summary>What a pad needs once the sidebar lists it: the device facts
     /// its page reads (SelectedDeviceCaps).</summary>
@@ -170,6 +173,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         // page shows over any page (RemoteLinkPair.cs).
         PadForge.Views.RemoteLinkPairDialog.Shows = _main.Dashboard;
         PadForge.Views.RemoteLinkPasswordDialog.Shows = _main.Dashboard;
+        // So does an Assign Shared Devices window, which the page shows
+        // beside the pages (RemoteAssignments.cs).
+        PadForge.Views.RemoteAssignmentsDialog.Shows = _main.Dashboard;
         StartBluetooth();
     }
 
@@ -380,6 +386,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureRemoteLinkPair(gw);
         ConfigureBluetooth(gw);
         ConfigureRemoteLinkPassword(gw);
+        ConfigureRemoteAssignments(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)
