@@ -1165,12 +1165,20 @@
     var openViews = [], turnedOff = [], mounts = 0, pageFocus = null;
 
     // Turns off every window but the top one, and gives back what a mount
-    // turned off once no window opened since that mount is still up.
+    // turned off once no window opened since that mount is still up. A
+    // window that goes under another keeps the element that had the focus
+    // in it, as a window that loses the focus keeps the element that had it
+    // (HwndKeyboardInputProvider.cs 331-353), for when it comes back on top
+    // (wakeTop).
     function restack() {
-        var top = openViews[openViews.length - 1];
+        var top = openViews[openViews.length - 1], had = document.activeElement;
         openViews.forEach(function (o) {
-            if (o === top) o.layer.removeAttribute("inert");
-            else o.layer.setAttribute("inert", "");
+            if (o === top) {
+                o.layer.removeAttribute("inert");
+                return;
+            }
+            if (!o.layer.hasAttribute("inert")) o.lastFocus = o.layer.contains(had) ? had : null;
+            o.layer.setAttribute("inert", "");
         });
         turnedOff = turnedOff.filter(function (t) {
             var held = openViews.some(function (o) { return o.seq >= t.since; });
@@ -1179,12 +1187,12 @@
         });
     }
 
-    // The window that comes back on top takes the focus where it last had
-    // it, as a window that is active again gives the focus back to the
-    // element that had it, or to its root when none did
-    // (HwndKeyboardInputProvider.cs 331-353 and 456-485). A window that
-    // opened under another and never had the focus puts it where it puts
-    // it as it opens (v.wake).
+    // The window that comes back on top takes the focus where it had it as
+    // it went under, as a window that is active again gives the focus back
+    // to the element that had it, or to its root when none did
+    // (HwndKeyboardInputProvider.cs 456-485). A window that opened under
+    // another and never had the focus puts it where it puts it as it opens
+    // (v.wake).
     function wakeTop() {
         var t = openViews[openViews.length - 1];
         if (!t || t.layer.contains(document.activeElement)) return;
@@ -1214,7 +1222,6 @@
         document.body.insertBefore(v.layer, at < openViews.length ? openViews[at].layer : null);
         openViews.splice(at, 0, v);
         restack();
-        v.src.listen(v.layer, "focusin", function (e) { v.lastFocus = e.target; });
         if (UI && UI.upgrade) UI.upgrade(v.layer);
         refuseDrops(v.layer);
     }
