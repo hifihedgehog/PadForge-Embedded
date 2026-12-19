@@ -1805,7 +1805,7 @@
         pair.addEventListener("click", function () { pairCall(v, "Pair_Click"); });
         v.foot.appendChild(reject);
         v.foot.appendChild(pair);
-        v.rank = 4;
+        v.rank = 5;
         Win.mount(v);
         Win.run(v);
         reject.focus({ preventScroll: true });
@@ -1888,7 +1888,7 @@
         ok.addEventListener("click", function () { v.enter(); });
         v.foot.appendChild(cancel);
         v.foot.appendChild(ok);
-        v.rank = 3;
+        v.rank = 4;
         v.wake = focusShown;
         Win.mount(v);
         Win.run(v);

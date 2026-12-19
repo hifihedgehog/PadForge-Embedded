@@ -803,19 +803,21 @@
     // either, and the wheel scrolls nothing outside holder. It also closes
     // as the page's window loses the focus, as both close when the app is
     // deactivated (Popup.cs 1753-1759 and 1790-1801, ContextMenu.cs
-    // 505-508). Returns what lets the mouse go.
+    // 505-508). While a dialog the box raises stands over holder, holder
+    // is turned off (pages/profiles.js, openViews), and the presses and
+    // the wheel are the dialog's. Returns what lets the mouse go.
     function holdMouse(holder, close) {
         var ms = new Source();
         ms.listen(global, "blur", function () { close(); });
         ms.listen(global, "pointerdown", function (e) {
-            if (holder.contains(e.target)) return;
+            if (holder.contains(e.target) || holder.closest("[inert]")) return;
             e.stopPropagation();
             e.preventDefault();
             if (e.button === 0 || e.button === 2) close();
             swallowRest(e);
         }, true);
         ms.listen(global, "wheel", function (e) {
-            if (!holder.contains(e.target)) e.preventDefault();
+            if (!holder.contains(e.target) && !holder.closest("[inert]")) e.preventDefault();
         }, { capture: true, passive: false });
         return function () { ms.close(); };
     }

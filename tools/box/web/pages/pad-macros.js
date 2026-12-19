@@ -2129,7 +2129,11 @@
             }
         }
 
-        document.body.appendChild(layer);
+        // Under any dialog the box raises, as the box answers those first
+        // (pages/profiles.js, openViews).
+        var Win = global.BoxDialogWindow;
+        if (Win) Win.layer(layer, 1);
+        else document.body.appendChild(layer);
         if (UI && UI.upgrade) UI.upgrade(layer);
         place();
         ps.listen(global, "resize", place);

@@ -1157,11 +1157,12 @@
     // The windows on the page, bottom to top, what their mounts turned off,
     // and where the focus was on the page as the first one opened. A window
     // the box raises carries the rank of its place in the box's Refuses
-    // (PageRoot.Profiles.cs): Remote Link's pairing dialog 4,
-    // its password dialog 3, a Bluetooth request 2 and the Pair dialog 1.
-    // Every other window is 0. While several are up the box answers only
-    // the highest, so that one sits on top in whatever order they open, and
-    // only it takes keys and presses.
+    // (PageRoot.Profiles.cs): Remote Link's pairing dialog 5,
+    // its password dialog 4, a Bluetooth request 3 and the Pair dialog 2,
+    // over the icon picker's 1 (mountLayer). Every other window is 0.
+    // While several are up the box answers only the highest, so that one
+    // sits on top in whatever order they open, and only it takes keys and
+    // presses.
     var openViews = [], turnedOff = [], mounts = 0, pageFocus = null;
 
     // Turns off every window but the top one, and gives back what a mount
@@ -1224,6 +1225,23 @@
         restack();
         if (UI && UI.upgrade) UI.upgrade(v.layer);
         refuseDrops(v.layer);
+    }
+
+    // Puts a layer that is no window, such as the icon picker, on the page
+    // at its rank: under the open windows of a higher rank, turned off
+    // until they have all gone, or over everything when none is open. Its
+    // owner takes it away.
+    function mountLayer(layer, rank) {
+        var at = 0;
+        while (at < openViews.length && openViews[at].rank <= rank) at++;
+        if (at === openViews.length) {
+            document.body.appendChild(layer);
+            return;
+        }
+        var since = openViews.slice(at).reduce(function (m, o) { return Math.min(m, o.seq); }, Infinity);
+        document.body.insertBefore(layer, openViews[at].layer);
+        layer.setAttribute("inert", "");
+        turnedOff.push({ el: layer, since: since });
     }
 
     // The keys, the presses and the window's place, with its parts in.
@@ -1338,7 +1356,8 @@
     // window's Source. A window the box raises sets v.rank before mount
     // (openViews), and one that can open under another sets v.wake, which
     // puts the focus where the window puts it as it opens (wakeTop).
-    // moreRow(parent, o) draws a DialogMoreRow.
+    // layer(el, rank) puts a layer that is no window at its rank
+    // (mountLayer). moreRow(parent, o) draws a DialogMoreRow.
     // confirm(v, w, act) draws PadForge's confirm in place of frame, and
     // ask(w) asks one and resolves to the answer (confirmFrame and
     // askConfirm).
@@ -1346,6 +1365,7 @@
         view: windowView,
         frame: dialogWindow,
         mount: mountWindow,
+        layer: mountLayer,
         run: runWindow,
         unmount: unmountWindow,
         subtitle: setSubtitle,

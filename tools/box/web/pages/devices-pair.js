@@ -287,7 +287,7 @@
         drawRows();
         showStatus();
         var fromKeyboard = keyLast;
-        v.rank = 1;
+        v.rank = 2;
         Win.mount(v);
         Win.run(v);
         // The search runs while the dialog shows the box's family.
@@ -390,7 +390,7 @@
             });
             v.foot.appendChild(yes);
         }
-        v.rank = 2;
+        v.rank = 3;
         v.wake = function () { (input || no).focus({ preventScroll: true }); };
         Win.mount(v);
         Win.run(v);
