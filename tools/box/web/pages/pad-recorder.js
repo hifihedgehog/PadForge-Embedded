@@ -12,12 +12,16 @@
 //
 // The surface shows what the dialog's canvas holds (Marks): each finger's
 // stroke and, while the finger is down, the mark at its end (BeginFinger,
-// 304-336). With a touchpad to record from, the engine's ticks draw them on
-// the box (ApplyEngineTick, 157-212). With none, the page sends the mouse
-// on the surface, as WPF raises MouseDown, MouseMove and MouseUp on the
-// canvas (46-48). It sends no pen and no finger: on Windows the canvas's
-// StylusDown handler starts a stroke for them that no handler ends
-// (257-263), which model/TouchpadRecorder.cs traces.
+// 304-336). Record opens the dialog only for a slot whose picked device has
+// a touchpad (PadPage.xaml.cs 1109 and 1353, PadViewModel.Touchpad.cs 818
+// and 1609-1662), so the engine's ticks draw the touchpad's fingers on the
+// box (ApplyEngineTick, 157-212). With no device the dialog draws from the
+// mouse, a pen or a finger on the surface, which only a call of the command
+// on a slot with no touchpad device reaches, as in PadForge. For that path
+// the page sends the mouse, as WPF raises MouseDown, MouseMove and MouseUp
+// on the canvas (46-48). It sends no pen and no finger: on Windows the
+// canvas's StylusDown handler starts a stroke for them that no handler
+// ends (257-263), which model/TouchpadRecorder.cs traces.
 //
 // BoxDialogWindow (pages/profiles.js) draws the window, and the section
 // kit (pages/pad-kit.js) its rows. While the window is open the box
