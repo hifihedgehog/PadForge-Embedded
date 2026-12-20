@@ -271,8 +271,10 @@ public sealed class PageServer
     /// Presets' Import from File (ManageProfilesDialog.xaml.cs 190-196,
     /// Strings.resx FileDialog_AllFilesFilter), so the box takes a file of
     /// any name, which the call then names by its token
-    /// (PageRoot.ExtendedCard.cs). Another site cannot send it
-    /// either.</summary>
+    /// (PageRoot.ExtendedCard.cs). Add Theme sends it too, since a theme
+    /// file is no kind a profile drop takes, and the box keeps the file
+    /// under the theme extension (PageRoot.Settings.cs). Another site
+    /// cannot send it either.</summary>
     public const string OpenHeader = "X-PadForge-Open";
 
     /// <summary>A file the page posts for an import, or a text for a paste:

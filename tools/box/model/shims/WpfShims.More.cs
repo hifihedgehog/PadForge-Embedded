@@ -808,6 +808,11 @@ namespace Wpf.Ui.Appearance
     [BoxModel.WpfShim]
     public enum ApplicationTheme { Unknown, Dark, Light, HighContrast }
 
+    /// <summary>WPF UI's Windows themes, in its order (src/Wpf.Ui/
+    /// Appearance/SystemTheme.cs at 4.3.0).</summary>
+    [BoxModel.WpfShim]
+    public enum SystemTheme { Unknown, Custom, Light, Dark, HCWhite, HCBlack, HC1, HC2, Glow, CapturedMotion, Sunrise, Flow }
+
     /// <summary>WPF-UI's theme switch, which swaps the application's theme
     /// dictionary for the theme's (BoxModel.StockLooks.Swap). Its accent
     /// pass from Windows' color (ApplicationThemeManager.cs 71-78) is left
@@ -824,12 +829,25 @@ namespace Wpf.Ui.Appearance
             BoxModel.StockLooks.Swap(applicationTheme);
         }
         /// <summary>The theme PadForge's System choice follows, which WPF-UI
-        /// reads from Windows. The box has no desktop: its screen is the
-        /// page, which draws PadForge's dark look (web/shell/shell.css on
-        /// the page), so System is Dark here. Left Unknown, EmberTheme took
-        /// its light brushes for a dark page (EmberTheme.cs 66 and 80), and
-        /// the recorder drew its first finger in ColdBrush's light value.</summary>
-        public static void ApplySystemTheme() => Apply(ApplicationTheme.Dark);
+        /// reads from Windows (ApplicationThemeManager.cs 222-225 at 4.3.0).
+        /// The box has no desktop: its screen is the page, which draws
+        /// PadForge's dark look (web/shell/shell.css), so
+        /// System is Dark here. Save a Copy reads it for the copy of System's
+        /// look (ThemeGallery.xaml.cs 443-449).</summary>
+        public static SystemTheme GetSystemTheme() => SystemTheme.Dark;
+        /// <summary>WPF UI's ApplySystemTheme (ApplicationThemeManager.cs
+        /// 182-202): the application theme for the system's, so the look
+        /// put on and the copy Save a Copy writes agree. Left Unknown,
+        /// EmberTheme took its light brushes for a dark page (EmberTheme.cs
+        /// 66 and 80), and the recorder drew its first finger in ColdBrush's
+        /// light value.</summary>
+        public static void ApplySystemTheme()
+        {
+            var system = GetSystemTheme();
+            Apply(system is SystemTheme.Dark or SystemTheme.CapturedMotion or SystemTheme.Glow ? ApplicationTheme.Dark
+                : system is SystemTheme.HC1 or SystemTheme.HC2 or SystemTheme.HCBlack or SystemTheme.HCWhite ? ApplicationTheme.HighContrast
+                : ApplicationTheme.Light);
+        }
         public static ApplicationTheme GetAppTheme() => _theme;
     }
 

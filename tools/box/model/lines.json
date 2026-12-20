@@ -5280,6 +5280,48 @@
     "suffix": "    }\n}"
   },
   {
+    "name": "SettingsPage.Theme.cs",
+    "source": "PadForge.App/Views/SettingsPage.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 1
+      },
+      {
+        "first": 5,
+        "last": 6
+      },
+      {
+        "first": 13,
+        "last": 16
+      },
+      {
+        "first": 264,
+        "last": 265
+      },
+      {
+        "text": "        // 266: New Theme, which opens the builder (ThemeGallery.xaml.cs\n        // 332), which the box does not run yet.\n"
+      },
+      {
+        "first": 268,
+        "last": 270
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "5": "using System.Windows;",
+      "6": "using System.Windows.Controls;",
+      "13": "namespace PadForge.Views",
+      "15": "public partial class SettingsPage : UserControl",
+      "264": "// The Theme row's buttons (#591). The gallery holds the work, since a",
+      "266": "private void NewTheme_Click(object sender, RoutedEventArgs e) => ThemeGalleryView.NewTheme();",
+      "268": "private void AddTheme_Click(object sender, RoutedEventArgs e) => ThemeGalleryView.AddTheme();",
+      "270": "private void SaveThemeCopy_Click(object sender, RoutedEventArgs e) => ThemeGalleryView.SaveCopy();"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
     "name": "MainWindow.ProblemRecording.cs",
     "source": "PadForge.App/MainWindow.ProblemRecording.cs",
     "parts": [
@@ -6485,10 +6527,42 @@
     "parts": [
       {
         "first": 1,
-        "last": 284
+        "last": 295
       },
       {
-        "text": "\n        // 286-458, a theme file's Enter and Delete, its tile's Edit and Remove,\n        // and New Theme, Add Theme and Save a Copy, open the builder and the\n        // PC's file dialogs, which the box does not run yet. The page draws\n        // none of their buttons (ThemeGallery.cs)."
+        "text": "            // 296-300: Enter, which opens the file in the builder (Edit,\n            // 324-329), which the box does not run yet."
+      },
+      {
+        "first": 301,
+        "last": 302
+      },
+      {
+        "text": "        // 303-307: a theme file's Edit button, which opens the builder as\n        // Enter does."
+      },
+      {
+        "first": 308,
+        "last": 323
+      },
+      {
+        "text": "        // 324-338: Edit, New Theme and the builder they open\n        // (ThemeBuilderDialog), which the box does not run yet. The page\n        // draws neither New Theme nor a tile's Edit.\n"
+      },
+      {
+        "first": 340,
+        "last": 348
+      },
+      {
+        "text": "                // 349: ConfirmDialog.Notice, which the page shows (ShowNotice,\n                // ThemeGallery.cs). Its owner, the main window, is left out:\n                // the page centers the notice.\n                ShowNotice(ConfirmDialog.OpenNotice(s.Settings_Theme, AddFailedText(fault)));"
+      },
+      {
+        "first": 350,
+        "last": 392
+      },
+      {
+        "text": "                // 393, as 349.\n                ShowNotice(ConfirmDialog.OpenNotice(s.Settings_Theme, string.Format(s.Settings_ThemeSaveFailed_Format, ex.Message)));"
+      },
+      {
+        "first": 394,
+        "last": 457
       }
     ],
     "check": {
@@ -6518,7 +6592,48 @@
       "267": "var picked = ThemeManager.Find(ThemeManager.SelectedId);",
       "268": "if (ThemeManager.GameLook != null && ReferenceEquals(ThemeManager.Current, ThemeManager.GameLook))",
       "279": "internal static string FaultNoteText(ThemeDefinition picked)",
-      "283": "return string.Format(picked.Fault == ThemeFault.NotATheme ? s.Settings_ThemeNotAThemeNote_Format : s.Settings_ThemeFaultNote_Format, picked.Name);"
+      "283": "return string.Format(picked.Fault == ThemeFault.NotATheme ? s.Settings_ThemeNotAThemeNote_Format : s.Settings_ThemeFaultNote_Format, picked.Name);",
+      "288": "private void Tiles_PreviewKeyDown(object sender, KeyEventArgs e)",
+      "290": "if (e.OriginalSource is not ListBoxItem { Content: ThemeTile tile } || !tile.IsFile) return;",
+      "291": "if (e.Key == Key.Delete)",
+      "293": "Remove(tile.Id);",
+      "296": "else if (e.Key == Key.Enter)",
+      "298": "Edit(tile.Id);",
+      "301": "}",
+      "303": "private void EditTile_Click(object sender, RoutedEventArgs e)",
+      "309": "private void RemoveTile_Click(object sender, RoutedEventArgs e)",
+      "311": "if ((sender as FrameworkElement)?.Tag is string id) Remove(id);",
+      "317": "private void Remove(string id)",
+      "319": "bool wasPicked = Settings != null && string.Equals(Settings.SelectedThemeId, id, StringComparison.OrdinalIgnoreCase);",
+      "320": "if (wasPicked) Settings.SetTheme(Settings.SelectedThemeIndex, null);",
+      "321": "ThemeManager.Unregister(id);",
+      "322": "}",
+      "324": "private void Edit(string id)",
+      "332": "internal void NewTheme() => OpenBuilder(null);",
+      "334": "private void OpenBuilder(ThemeDefinition existing)",
+      "336": "var saved = ThemeBuilderDialog.Show(Window.GetWindow(this), existing, Settings);",
+      "338": "}",
+      "341": "internal void AddTheme()",
+      "344": "var dialog = new OpenFileDialog { Filter = s.Settings_ThemeFileFilter, CheckFileExists = true };",
+      "345": "if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;",
+      "346": "var theme = ThemeManager.Register(dialog.FileName, out ThemeFault fault);",
+      "349": "ConfirmDialog.Notice(Window.GetWindow(this), s.Settings_Theme, AddFailedText(fault));",
+      "352": "if (Settings != null) Settings.SetTheme(Settings.SelectedThemeIndex, theme.Id);",
+      "356": "internal static string AddFailedText(ThemeFault fault)",
+      "370": "internal void SaveCopy()",
+      "373": "var picked = ThemeManager.Find(ThemeManager.SelectedId);",
+      "377": "var dialog = new SaveFileDialog",
+      "386": "if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;",
+      "389": "ThemeFile.WriteBytes(dialog.FileName, CopyBytes(picked, name));",
+      "393": "ConfirmDialog.Notice(Window.GetWindow(this), s.Settings_Theme, string.Format(s.Settings_ThemeSaveFailed_Format, ex.Message));",
+      "395": "}",
+      "400": "internal static byte[] CopyBytes(ThemeDefinition picked, string stockName)",
+      "403": "if (picked.Kind == ThemeKind.Starter && picked.Id != null && picked.Id.StartsWith(ThemeManager.StarterPrefix, StringComparison.Ordinal))",
+      "411": "private string StockName()",
+      "425": "private static ThemeDefinition StockCopy(string name)",
+      "443": "private static bool StockIsDark(int stockIndex) => stockIndex switch",
+      "451": "internal static string SafeFileName(string name)",
+      "457": "}"
     },
     "prefix": "",
     "suffix": "    }\n}"
