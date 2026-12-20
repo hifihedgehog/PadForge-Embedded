@@ -85,7 +85,7 @@ namespace PadForge.Views
             "Title", "Subtitle", "SurfaceWidth", "SurfaceHeight", "DeviceLabelText", "StatusTextText",
             "SamplesTextText", "NameBoxText", "ValidationTextText", "ValidationTextVisible", "SaveBtnIsEnabled",
             "GestureMoreIsExpanded", "GestureMoreHint", "SampleCountBoxItems", "SampleCountBoxSelectedIndex",
-            "SampleCountBoxIsEnabled", "SampleCountBoxVisible",
+            "SampleCountBoxIsEnabled", "SampleCountBoxVisible", "HasLiveDevice",
         };
 
         static readonly System.Reflection.PropertyInfo[] PageProps =
@@ -199,6 +199,13 @@ namespace PadForge.Views
         /// <summary>The line in the surface's corner, which says where the
         /// strokes come from (UpdateDeviceLabel, 122-144).</summary>
         public string DeviceLabelText => DeviceLabel.Text;
+
+        /// <summary>Whether the strokes come from a touchpad (99). Then each
+        /// mouse handler returns at once (265-292) and marks nothing handled,
+        /// so a left press on the surface moves the window, as DialogWindow
+        /// moves on a press nothing takes (DialogWindow.cs 61-65 and
+        /// 111-127). Otherwise the surface takes the left press (272).</summary>
+        public bool HasLiveDevice => _hasLiveDevice;
 
         // The lines under the surface and the name row.
 
