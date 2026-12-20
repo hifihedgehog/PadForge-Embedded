@@ -4870,14 +4870,21 @@
         "last": 689
       },
       {
-        "text": "            // 690-714: the warning flyout shown before input blocking turns\n            // on for a keyboard, mouse or Consumer Control row, which\n            // ShowHidingWarningFlyout builds in WPF (817-909). The page calls\n            // this handler for Force Raw Joystick Mode alone, and that switch\n            // never reaches the flyout. It shows for a gamepad, which is none\n            // of those rows, and for a row already read raw, where a click\n            // can only turn it off (ShowInputModeSection,\n            // DeviceRowViewModel.cs 1186). Hide from Games and Consume Mapped\n            // Inputs, whose switches do reach it, are not on the page.\n"
+        "text": "            // 690-714: the warning flyout shown before input blocking turns\n            // on for a keyboard, mouse or Consumer Control row, which\n            // ShowHidingWarningFlyout builds in WPF (817-909). The page makes\n            // this test and draws the flyout for Consume Mapped Inputs\n            // (pages/devices.js), and the flyout's Proceed runs\n            // HidingWarningProceed below. Force Raw Joystick Mode's switch\n            // never reaches the flyout: it shows for a gamepad, which is none\n            // of those rows, and for a row already read raw, where a click\n            // can only turn it off (ShowInputModeSection,\n            // DeviceRowViewModel.cs 1186). Hide from Games is not on the\n            // page.\n"
       },
       {
         "first": 716,
         "last": 721
       },
       {
-        "text": ""
+        "text": "\n        /// <summary>The warning flyout's Proceed (894-906), which the page\n        /// calls from its flyout over Consume Mapped Inputs. The WPF closure\n        /// holds the page's view model and the selected row, found here as\n        /// HidingToggle_Click finds them (686-688). The page closes the\n        /// flyout when it picks another device, so the row is the one the\n        /// warning named.</summary>\n        internal void HidingWarningProceed(bool isHidHide)\n        {\n            var vm = DataContext as ViewModels.DevicesViewModel;\n            var dev = vm?.SelectedDevice;\n            if (dev == null) return;"
+      },
+      {
+        "first": 900,
+        "last": 904
+      },
+      {
+        "text": "        }\n"
       },
       {
         "first": 911,
@@ -4931,6 +4938,13 @@
       "720": "vm.NotifyDeviceHidingChanged(dev.InstanceGuid);",
       "721": "        }",
       "817": "private void ShowHidingWarningFlyout(CheckBox cb, ViewModels.DevicesViewModel vm,",
+      "894": "proceedBtn.Click += (s, ev) =>",
+      "900": "if (isHidHide)",
+      "901": "dev.HidHideEnabled = true;",
+      "902": "else",
+      "903": "dev.ConsumeInputEnabled = true;",
+      "904": "vm.NotifyDeviceHidingChanged(dev.InstanceGuid);",
+      "905": "RemoveFromPanel();",
       "909": "        }",
       "911": "private void SubmitMapping_Click(object sender, RoutedEventArgs e)",
       "913": "if (DataContext is not ViewModels.DevicesViewModel vm || vm.SelectedDevice is not { } dev)",

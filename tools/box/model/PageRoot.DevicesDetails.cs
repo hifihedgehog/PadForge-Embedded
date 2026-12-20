@@ -1,6 +1,7 @@
 // The Devices page's Details card (DevicesPage.xaml 2859-3035): the calls
 // behind Force Raw Joystick Mode's switch, Copy Details and Submit Device
-// Mapping. Force Raw's reset is the Devices view model's own command
+// Mapping, and the warning flyout's Proceed, which the Settings card's
+// Consume Mapped Inputs switch opens (2568-2590). Force Raw's reset is the Devices view model's own command
 // (DevicesViewModel.SettingResets.cs 10-33), and Remove Device is the
 // page's confirm and the RemoveDevice call (PageRoot.cs).
 using BoxModel.Channel;
@@ -22,6 +23,12 @@ namespace BoxModel
             // IsChecked changes, so the handler saves the row as it stands.
             // The page sets the member first and then calls. No arg.
             Add(gw, typeof(DevicesViewModel), "HidingToggle_Click", (o, _, _) => _devicesPage.HidingToggleClick());
+            // The warning flyout's Proceed (DevicesPage.xaml.cs 894-906),
+            // which the page draws over Consume Mapped Inputs' switch when a
+            // click turns it on for a keyboard or mouse (690-714): the row's
+            // ConsumeInputEnabled goes on and the row is saved. Hide from
+            // Games, the flyout's other switch, is not on the page. No arg.
+            Add(gw, typeof(DevicesViewModel), "HidingWarning_Proceed", (o, _, _) => _devicesPage.HidingWarningProceed(false));
             // Copy Details (3020-3022), CopyDossier_Click (1109-1129): the
             // picked devices' details on the box's clipboard, which tells the
             // page that made the call. No arg.
