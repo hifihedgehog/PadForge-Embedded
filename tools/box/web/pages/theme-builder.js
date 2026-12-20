@@ -21,9 +21,9 @@
 // page under it takes no press and no focus.
 //
 // Not drawn yet: the picture (46-113), from a Steam game or a file, its
-// view, its position and its logo, and Match Picture (120-124). Those parts
-// decode and compose a picture through WPF, which the box does not do, so
-// on the box they find no picture.
+// view, its position and its logo, and Match the Picture (120-124). Those
+// parts decode and compose a picture through WPF, which the box does not
+// do, so on the box they find no picture.
 (function (global) {
     "use strict";
 
