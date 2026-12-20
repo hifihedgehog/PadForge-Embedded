@@ -18,7 +18,7 @@
 // samples it takes, Clear, the name's checks key by key, More and the
 // sample count with its reset, a left press on the surface that moves the
 // window, a write to the pad that the box refuses while the window is open,
-// and Save, which adds the gesture to the slot's list. Remove (10510) then
+// and Save, which adds the gesture to the slot's list. Remove (10508) then
 // takes it away, and Cancel and Escape close the window with nothing kept.
 //
 // mode "direct" is the dialog's other branch: no touchpad device, where the
@@ -298,7 +298,7 @@
         var f1 = dlg().getBoundingClientRect();
         if (g1.some(function (g) { return /^DrawingCanvas_/.test(g.command || ""); })) throw new Error("the press on the surface sent " + said(g1));
         if (!near(f1.left - f0.left, 40, 1.5) || !near(f1.top - f0.top, 25, 1.5)) throw new Error("the window moved by " + Math.round(f1.left - f0.left) + "," + Math.round(f1.top - f0.top) + " under a drag of 40,25");
-        record(WIN, 43, "with a touchpad, a left press on the surface and a drag of 40 by 25 move the window by that much and send the box no mouse call, as the handlers return at once (265-292) and DialogWindow moves on a press nothing handled");
+        record(WIN, 46, "with a touchpad, a left press on the surface and a drag of 40 by 25 move the window by that much and send the box no mouse call, as the handlers return at once (265-292) and DialogWindow moves on a press nothing handled");
 
         // A write to the pad while the window is open: the box refuses it
         // and answers with the value it holds (PageRoot.Refuses).
@@ -451,7 +451,7 @@
         if (gestures().length !== count0 + 1) throw new Error("Cancel or Escape changed the slot's list");
         record(WIN, 24, "Cancel and Escape in the name box each send Cancel: the window closes with no gesture added, read on a fresh connection");
 
-        // Remove on the gesture's row (PadPage.xaml 10510).
+        // Remove on the gesture's row (PadPage.xaml 10508).
         B.step("Remove");
         var row = [].filter.call(fold.querySelectorAll(".custom-gesture"), function (r) { return r.querySelector(".custom-gesture-name").textContent === NAME; })[0];
         var g9 = await heard(function () { return press(row.querySelector(".custom-gesture-remove"), "Remove"); });
@@ -459,7 +459,7 @@
         await B.waitFor(function () { return !named(NAME) && gestures().length === count0; }, 8000, "the gesture gone from the slot's list");
         savedItem = null;
         await boxReads("after Remove", function (f) { if (fNamed(f, NAME)) return "still reads the gesture"; });
-        record(PAGE, 10510, "Remove on the gesture's row sends DeleteTouchpadGestureCommand with the gesture: the slot lists " + count0 + " custom gestures again, read on a fresh connection");
+        record(PAGE, 10508, "Remove on the gesture's row sends DeleteTouchpadGestureCommand with the gesture: the slot lists " + count0 + " custom gestures again, read on a fresh connection");
     }
 
     // -- The direct mode --
@@ -524,7 +524,7 @@
         if (said(g2) !== "DrawingCanvas_MouseUp" || g2[0].arg.button !== 0 || g2[0].arg.left !== false) throw new Error("the release sent " + said(g2) + " " + text(g2[0] && g2[0].arg));
         await B.waitFor(function () { return samplesNow() === 1 && !marks().length && pageMatches(); }, 6000, "the first sample taken");
         if (rec().StatusTextText !== fmt(W.next, 2, 3)) throw new Error("the status reads " + text(rec().StatusTextText) + " after the first sample");
-        record(WIN, 265, "on that branch a left press and moves on the page's surface send DrawingCanvas_MouseDown and MouseMove at the box's surface units: the box's stroke holds a point where each event was " +
+        record(WIN, 47, "on that branch a left press and moves on the page's surface send DrawingCanvas_MouseDown and MouseMove at the box's surface units: the box's stroke holds a point where each event was " +
             "(within 0.6 of " + sw + " by " + sh + "), in ColdBrush " + COLD + " at 5 with round joins and caps and its 16 by 16 mark on the last point, a move past the edge adds a point beyond it, " +
             "and the release sends DrawingCanvas_MouseUp: " + text(samplesWords(1, 3)) + " and " + text(fmt(W.next, 2, 3)));
 
@@ -552,7 +552,7 @@
         savedItem = await B.waitFor(function () { return named(NAME); }, 8000, "the gesture in the slot's list");
         if (gestures().length !== count0 + 1) throw new Error("the slot lists " + gestures().length + " custom gestures after Save");
         await boxReads("after Save", function (f) { if (!fNamed(f, NAME)) return "reads no gesture with the name"; });
-        record(WIN, 462, "on that branch three samples and a name, then Save: SaveBtn_Click closes the window and the slot lists one gesture more with the name typed, read on a fresh connection");
+        record(WIN, 28, "on that branch three samples and a name, then Save: SaveBtn_Click closes the window and the slot lists one gesture more with the name typed, read on a fresh connection");
 
         B.step("DeleteTouchpadGestureCommand");
         M.invoke(P(), "DeleteTouchpadGestureCommand", savedItem);
