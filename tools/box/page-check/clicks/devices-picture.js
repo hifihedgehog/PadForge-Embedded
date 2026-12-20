@@ -92,6 +92,8 @@
         if (order.length > 1) order.push(order[0]);
         for (var i = 0; i < order.length; i++) {
             var row = order[i], what = "row " + rows.indexOf(row);
+            // The row's kind and whether it has ids, never its name.
+            var tag = what + " (" + (typeof row.DeviceTypeKey === "string" ? row.DeviceTypeKey : "no kind") + (row.HasVidPid === true ? ", ids" : ", no ids") + ")";
             B.step("pick " + what);
             await pick(row, what);
             // The box sends the art with the pick's own change or just after.
@@ -115,7 +117,7 @@
                 var kind = p.querySelector("img.dv-still") ? "3d" : p.classList.contains("flat") ? "2d" : "unknown";
                 if (kind === "unknown") throw new Error("the picture of " + what + " is neither a still nor 2D art");
                 withArt++;
-                results.push(what + ": " + art.Folder + "/" + art.Family + ", " + kind + ", kind hidden");
+                results.push(tag + ": " + art.Folder + "/" + art.Family + ", " + kind + ", kind hidden");
             } else {
                 await B.waitFor(function () { return !parts.kind.hidden; }, 4000, "the kind of " + what + " to show");
                 if (arrived(parts.room)) throw new Error("a picture stands on the stage of " + what + ", which has no art");
@@ -123,7 +125,7 @@
                 without++;
                 prevEl = null;
                 prevKey = null;
-                results.push(what + ": no art, kind shown");
+                results.push(tag + ": no art, kind shown");
             }
         }
         out.notes.push(rows.length + " connected rows, " + (order.length) + " picks: " + withArt + " with art, " + without + " with none");
