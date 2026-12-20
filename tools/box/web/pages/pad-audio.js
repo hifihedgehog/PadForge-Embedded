@@ -31,7 +31,7 @@
         switchCheck = K.switchCheck, commandButton = K.commandButton, moreRow = K.moreRow, list = K.list,
         format = K.format, sentAll = K.sentAll, foldTray = K.foldTray, foldCard = K.foldCard, fixed = K.fixed,
         svg = K.svg, roundEven = K.roundEven, settingReset = K.settingReset, keyboardRing = K.keyboardRing,
-        look = K.look, clamp = K.clamp;
+        clamp = K.clamp;
 
     var RSQUO = String.fromCharCode(0x2019);
 
@@ -1014,13 +1014,15 @@
                 var px = i * w / steps;
                 d.push((i ? "L" : "M") + px.toFixed(2) + "," + yOf(eqMagnitudeDb(shaped, hzOf(px))).toFixed(2));
             }
-            svg("path", { d: d.join(" "), "class": "eq-line", stroke: look("EmberCurveColor", "#F2652A") }, root);
+            // The look's curve colors (ThemeLook.cs 60-61), read through the
+            // sheet so a new look reaches them at once.
+            svg("path", { d: d.join(" "), "class": "eq-line", style: "stroke: var(--EmberCurveColor)" }, root);
             bands.forEach(function (b) {
                 var hot = same(b, hover) || same(b, drag);
-                var fill = b.Enabled !== true ? "none" : hot ? look("EmberCurveHotColor", "#FF9D5D") : look("EmberCurveColor", "#F2652A");
+                var fill = b.Enabled !== true ? "none" : hot ? "var(--EmberCurveHotColor)" : "var(--EmberCurveColor)";
                 svg("circle", {
                     cx: xOf(Math.fround(valueOf(b, "FrequencyHz"))), cy: yOf(gainForHandle(b)), r: EQ_HANDLE_R,
-                    fill: fill, "class": "eq-handle"
+                    style: "fill: " + fill, "class": "eq-handle"
                 }, root);
             });
         }

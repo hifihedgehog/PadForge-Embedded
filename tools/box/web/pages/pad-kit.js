@@ -63,9 +63,10 @@
         return !(global.matchMedia && global.matchMedia("(prefers-reduced-motion: reduce)").matches);
     }
 
-    // The colors PadForge's code-drawn parts take from its look
-    // (Common/Themes/ThemeLook, App.xaml 66-112). The shared styles carry
-    // no key for them yet, so each falls back to PadForge's value.
+    // A value of the look as the page's sheet holds it (shell/shell.css),
+    // which shell/look.js sets to the box's, or the fallback where the
+    // sheet holds none. A part drawn once in such a value keeps it, so a
+    // color that must follow a new look is read through var() instead.
     function look(name, fallback) {
         var v = getComputedStyle(document.documentElement).getPropertyValue("--" + name).trim();
         return v || fallback;

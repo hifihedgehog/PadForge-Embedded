@@ -247,7 +247,7 @@
     // opacity, under the shape. The filter covers the whole drawing, so a
     // straight line, whose box has no height, keeps its glow.
     var glowSeq = 0;
-    function glow(root, w, hgt, color, blurRadius, opacity) {
+    function glow(root, w, hgt, key, blurRadius, opacity) {
         var defs = root.querySelector("defs") || root.insertBefore(svg("defs"), root.firstChild);
         var id = "sticks-glow-" + (++glowSeq);
         var f = svg("filter", {
@@ -255,7 +255,7 @@
             "color-interpolation-filters": "sRGB"
         }, defs);
         svg("feGaussianBlur", { "in": "SourceAlpha", stdDeviation: blurRadius / 3, result: "blur" }, f);
-        svg("feFlood", { "flood-color": color, "flood-opacity": opacity }, f);
+        svg("feFlood", { style: "flood-color: var(--" + key + ")", "flood-opacity": opacity }, f);
         svg("feComposite", { in2: "blur", operator: "in", result: "glow" }, f);
         var merge = svg("feMerge", null, f);
         svg("feMergeNode", { "in": "glow" }, merge);
@@ -582,8 +582,8 @@
             glowsMade = true;
             // ThemeLook.Glow(8, 0.45) in the accent, and the live dot's
             // DotGlow at BlurRadius 8 and Opacity 0.9 (InitVisuals 222-228).
-            handleGlow = glow(plot, 4000, chartHeight, look("EmberColor", "#FF6B2C"), 8, 0.45);
-            dotGlow = glow(plot, 4000, chartHeight, look("EmberDotGlowColor", "#FF8228"), 8, 0.9);
+            handleGlow = glow(plot, 4000, chartHeight, "EmberColor", 8, 0.45);
+            dotGlow = glow(plot, 4000, chartHeight, "EmberDotGlowColor", 8, 0.9);
             liveDot.setAttribute("filter", dotGlow);
         }
 
@@ -846,7 +846,7 @@
         var needle = svg("line", { "class": "ta-needle" }, root);
         // A round end cap on the needle's tip alone, as WPF sets one.
         var tip = svg("circle", { r: 0.75, "class": "ta-needle-tip" }, root);
-        sweep.setAttribute("filter", glow(root, g, g, look("EmberColor", "#FF6B2C"), 8, 0.5));
+        sweep.setAttribute("filter", glow(root, g, g, "EmberColor", 8, 0.5));
         base.setAttribute("stroke-dasharray", "0 4.8");
 
         function setLine(l, a, b) {
@@ -914,8 +914,8 @@
         var trailLayer = svg("g", null, s);
         var raw = svg("circle", { r: 4, "class": "radar-raw" }, s);
         var out = svg("circle", { r: 5, "class": "radar-out" }, s);
-        raw.setAttribute("filter", glow(s, 200, 200, look("ColdInputColor", "#58B6E4"), 9, 0.9));
-        out.setAttribute("filter", glow(s, 200, 200, look("EmberDotGlowColor", "#FF8228"), 12, 0.95));
+        raw.setAttribute("filter", glow(s, 200, 200, "ColdInputColor", 9, 0.9));
+        out.setAttribute("filter", glow(s, 200, 200, "EmberDotGlowColor", 12, 0.95));
 
         function n(prop) { var v = item[prop]; return typeof v === "number" ? v : 0; }
         function shown(e, on) { e.style.display = on ? "" : "none"; }

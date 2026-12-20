@@ -54,6 +54,8 @@
     --EmberDeep5ABrush: rgba(196, 61, 12, 0.353);      /* #5AC43D0C, App.xaml 89 */
     --EmberDeep8CBrush: rgba(196, 61, 12, 0.549);      /* #8CC43D0C, App.xaml 90 */
     --EmberTrailColor: #FF8C3C;                        /* App.xaml 109 */
+    --EmberCurveColor: #F2652A;                        /* App.xaml 110 */
+    --EmberCurveHotColor: #FF9D5D;                     /* App.xaml 111 */
     --EmberDotGlowColor: #FF8228;                      /* App.xaml 112 */
     /* The title bar's warmth, the accent at 0x66 on Dark and 0x38 on Light
        to clear (EmberTheme.cs 158 and 635-648): its first stop and its
