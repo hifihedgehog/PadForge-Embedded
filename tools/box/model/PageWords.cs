@@ -1,7 +1,7 @@
 // The words of the language the box's interface is in, for the page's word
 // tables. PadForge's window reads every word from its string table in the
 // interface's culture (Strings.Designer.cs, Get), which the language picker
-// sets through Strings.ChangeCulture (SettingsViewModel.cs 100-114). The page
+// sets through Strings.ChangeCulture (SettingsViewModel.cs 102-119). The page
 // keeps PadForge's English words in tables of its own, keyed by the same
 // names (web/data/words.js), so the box answers /words.js with
 // the culture's text for every name whose text there differs from the
@@ -9,7 +9,7 @@
 // word in place of an entry only when the entry's English carries that mark,
 // so an entry the page words its own way keeps its words. A name a
 // translation leaves out reads English, as it does in PadForge
-// (LanguageCatalog.cs 41-46).
+// (LanguageCatalog.cs 47-51).
 using System.Collections;
 using System.Globalization;
 using System.IO;
@@ -40,7 +40,7 @@ static class PageWords
         // older one from the flow that started the server, so the default
         // comes first. With no language picked the default is unset, and the
         // culture is the one the box started under, as the picker's getter
-        // reads it (SettingsViewModel.cs 101-109).
+        // reads it (SettingsViewModel.cs 104-113).
         CultureInfo ui = CultureInfo.DefaultThreadCurrentUICulture ?? CultureInfo.CurrentUICulture;
         Made last = _last;
         if (last != null && last.Culture == ui.Name) return last.Script;
