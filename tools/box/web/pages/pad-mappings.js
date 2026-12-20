@@ -1053,9 +1053,14 @@
 
     // ViewModeToggle_Click (PadPage.xaml.cs 824-830): the setting flips,
     // and the picture follows it when the box sends it back (buildPicture).
+    // Until then a second click flips the value the page wrote, as two
+    // clicks flip the setting twice (828).
+    var viewWritten = null;
     function toggleMode() {
         var s = settingsVm();
-        if (s) write(s, "Use2DControllerView", mode() !== "2d");
+        if (!s) return;
+        viewWritten = !(viewWritten !== null ? viewWritten : s.Use2DControllerView === true);
+        write(s, "Use2DControllerView", viewWritten);
     }
 
     // The view ApplyViewMode picks for the pad (PadPage.xaml.cs 869-939):
@@ -1530,7 +1535,10 @@
         renderPicked();
         followView();
         // The view mode, which ApplyViewMode applies once it flips (824-830).
-        hear(settingsVm(), "Use2DControllerView", function () { if (picture) picture.show(picture.info, true); }, els.modeOffs);
+        hear(settingsVm(), "Use2DControllerView", function () {
+            viewWritten = null;
+            if (picture) picture.show(picture.info, true);
+        }, els.modeOffs);
     }
 
     function dropPicture() {
@@ -1542,6 +1550,7 @@
             if (els.poseFrame) global.cancelAnimationFrame(els.poseFrame);
             stop(els.configOffs);
             stop(els.modeOffs);
+            viewWritten = null;
             dropEditor();
             dropOutput();
             dropExtended();
