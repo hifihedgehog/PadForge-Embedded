@@ -2,8 +2,8 @@
 // 640-765 at bb59658c8), PadForge's Download From dialog
 // (Views/DownloadFromDialog.xaml) and the SDL mapping dialog in its Add Rows
 // mode (Views/SdlMappingDialog.xaml) through the page on a box:
-// - General shows the Updates card alone, with the Controller Database
-//   row: its label, Update Now with the words and state the box gives, the
+// - General shows the Appearance card, then the Updates card with the
+//   Controller Database row: its label, Update Now with the words and state the box gives, the
 //   box's report and the line under the row. More opens on Download From,
 //   with the box's address, and Your Rows, with the box's line on the
 //   user's rows. Use the Community's File and Clear show only when the box
@@ -46,6 +46,7 @@
         cancel: "Cancel", // 63
         add: "Add", // 65
         ok: "OK", // 67
+        appearance: "Appearance", // 1096
         updates: "Updates", // 1176
         database: "Controller Database", // 1187
         updateNow: "Update Now", // 1189
@@ -180,7 +181,7 @@
         B.step("the row");
         var general = qa(".st-groups > section.st-group")[0];
         var titles = qa(".st-card", general).map(function (c) { return c.getAttribute("data-card"); });
-        if (JSON.stringify(titles) !== JSON.stringify([W.updates])) throw new Error("General holds the cards " + plain(JSON.stringify(titles)));
+        if (JSON.stringify(titles) !== JSON.stringify([W.appearance, W.updates])) throw new Error("General holds the cards " + plain(JSON.stringify(titles)));
         var it = item(), row = it && q(".setting-row", it);
         var label = row && q(".st-label", row);
         if (!label || label.textContent !== W.database) throw new Error("the row's label reads " + plain(label && label.textContent));
@@ -197,7 +198,7 @@
             throw new Error("the line under the row differs from the box's ControllerDatabaseResult");
         if (qa("button", card()).some(function (b) { return /^(Check Now|Install and Restart|Release Notes)$/.test(b.textContent); }))
             throw new Error("the card draws an update row it leaves out");
-        out.notes.push("General holds Updates alone. The row reads " + plain(W.database) + " with " + plain(update.textContent)
+        out.notes.push("General holds Appearance and Updates. The row reads " + plain(W.database) + " with " + plain(update.textContent)
             + (update.disabled ? " disabled" : " enabled") + ", the report " + (s.ControllerDatabaseStatus ? "shown" : "empty")
             + " and the line under it " + (s.ControllerDatabaseResult ? "shown" : "empty") + ", as the box holds them");
 
