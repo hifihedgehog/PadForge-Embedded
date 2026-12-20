@@ -63,7 +63,7 @@
    color, wrapping. */
 .rc-dialog .rc-validation { margin: 2px 0 0 70px; color: var(--WaitBrush); font-size: 13px; overflow-wrap: break-word; }
 
-/* The sample count's picker (89-95): DialogSelect (Dialogs.xaml 180-187)
+/* The sample count's picker (89-95): DialogSelect (Dialogs.xaml 180-186)
    with corners 6, which WPF-UI's ComboBox draws its box and its focus line
    with (ComboBox.xaml 171, 201 and 323, wpfui 153baade). */
 .rc-dialog .rc-picker-slot { display: flex; align-items: center; }

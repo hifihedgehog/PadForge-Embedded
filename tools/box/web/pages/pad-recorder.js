@@ -83,7 +83,7 @@
 
     // -- The surface --
 
-    // The dialog draws every stroke with round caps and joins (315-317),
+    // The dialog draws every stroke with round caps and joins (317-319),
     // which is all the page names. SVG has one cap for both ends of a line.
     var CAPS = { Round: "round" };
     var JOINS = { Round: "round" };
@@ -128,7 +128,7 @@
     // release go for every button, as WPF raises MouseDown and MouseUp for
     // each, and the handlers act on the left one only (268 and 288). A move
     // goes while the left button is down, since the handler does nothing
-    // with it up (277). Each goes with its point in the canvas's units and
+    // with it up (278). Each goes with its point in the canvas's units and
     // whether the left button is down after it (DrawingCanvas_MouseDown,
     // MouseMove and MouseUp, 265-292). The canvas holds the mouse from the
     // left press to the left release (CaptureMouse and ReleaseMouseCapture,

@@ -488,7 +488,7 @@
 
         // A stroke with the real mouse: the box's points stand where the
         // page's surface was pressed, in the box's surface units, and a
-        // drag past the edge keeps adding points (CaptureMouse, 272).
+        // drag past the edge keeps adding points (CaptureMouse, 271).
         B.step("a stroke with the mouse");
         var c = inDlg(".rc-canvas").getBoundingClientRect(), sw = rec().SurfaceWidth, sh = rec().SurfaceHeight;
         function at(fx, fy) { return [Math.round(c.left + fx * c.width), Math.round(c.top + fy * c.height)]; }
