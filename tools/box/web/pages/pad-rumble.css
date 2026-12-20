@@ -119,9 +119,9 @@
 .rumble-section .activity-bar.raw > .activity-fill { background: var(--ColdDeepBrush); }
 
 /* WPF-UI's ProgressBar (wpfui ProgressBar.xaml 10-58) as a level meter
-   sets it (7157-7164): 10 tall, the track 1 in, #8BFFFFFF
-   (ControlStrongStrokeColorDefault, wpfui Dark.xaml 83 and 551) inside a
-   #12FFFFFF line (ControlStrokeColorDefault, 70 and 552), corners 1.5,
+   sets it (7157-7164): 10 tall, the track 1 in, ProgressBarBackground
+   (#8BFFFFFF, wpfui Dark.xaml 83 and 551) inside a ProgressBarBorderBrush
+   line (#12FFFFFF, 70 and 552), corners 1.5,
    the indicator 1 in with corners 2 in EmberHotBrush. The row stands 4
    under the one over it and has no least height. The track's line and
    the margins of 1 are laid out on whole device pixels, a hairline each
@@ -133,9 +133,9 @@
     position: absolute;
     inset: var(--Hairline);
     box-sizing: border-box;
-    border: var(--Hairline) solid rgba(255, 255, 255, 0.071);
+    border: var(--Hairline) solid var(--ProgressBarBorderBrush);
     border-radius: 1.5px;
-    background: rgba(255, 255, 255, 0.545);
+    background: var(--ProgressBarBackground);
 }
 .rumble-section .level-fill {
     position: absolute;

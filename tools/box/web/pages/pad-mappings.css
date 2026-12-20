@@ -364,7 +364,9 @@
 
 /* WPF-UI's ToggleButton (ToggleButton.xaml) as PadForge pins it: a light
    wash in the control line, a little lighter under the pointer, and the
-   accent with the text on the accent while it is on. */
+   accent with the text on the accent while it is on. The washes are
+   ToggleButtonBackground and ToggleButtonBackgroundPointerOver (wpfui
+   Dark.xaml 634-635). */
 .pm-toggle {
     display: inline-flex;
     align-items: center;
@@ -377,11 +379,11 @@
     box-sizing: border-box;
     border: var(--Hairline) solid var(--ControlElevationBorderBrush);
     border-radius: var(--ControlCornerRadius);
-    background: rgba(255, 255, 255, 0.059);
+    background: var(--ToggleButtonBackground);
     color: var(--TextFillColorPrimaryBrush);
     cursor: pointer;
 }
-.pm-toggle:hover { background: rgba(255, 255, 255, 0.082); }
+.pm-toggle:hover { background: var(--ToggleButtonBackgroundPointerOver); }
 .pm-toggle[aria-pressed="true"] { border-color: transparent; background: var(--AccentFillColorDefaultBrush); color: var(--TextOnAccentFillColorPrimary); }
 .pm-tools .ui-combo { min-width: 110px; margin-left: 4px; }
 
@@ -463,9 +465,9 @@
     width: 20px;
     height: 20px;
     box-sizing: border-box;
-    border: var(--Hairline) solid #6B7890;
+    border: var(--Hairline) solid var(--CheckBoxBorderBrush);
     border-radius: 4px;
-    background: #0D131D;
+    background: var(--CheckBoxBackground);
     color: var(--TextOnAccentFillColorPrimary);
 }
 .pm-check-box .ui-symbol { visibility: hidden; }
@@ -497,7 +499,7 @@
     cursor: pointer;
 }
 .pm-chip .flame { margin-right: 5px; }
-.pm-chip .flame.lit { filter: drop-shadow(0 0 4px rgba(255, 107, 44, 0.5)); }
+.pm-chip .flame.lit { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--EmberColor) 50%, transparent)); }
 
 /* The list (3828-4318). In the list the page does not scroll: the card's
    body fills what is left, 36 from the sides and 24 over the page's foot,

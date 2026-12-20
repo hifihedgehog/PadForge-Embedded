@@ -31,7 +31,7 @@
     transition: box-shadow var(--HaloFade);
 }
 .pad-type-tile.warm { background: var(--EmberTileBrush); color: var(--EmberInkBrush); }
-.pad-type-tile.lit { box-shadow: 0 0 30px rgba(255, 107, 44, 0.45); }
+.pad-type-tile.lit { box-shadow: 0 0 30px color-mix(in srgb, var(--EmberColor) 45%, transparent); }
 
 /* The title (2354-2357): the type's name in the display face at 28, and its
    number at 15 in the body face, on one baseline. */
@@ -73,7 +73,7 @@
     border-radius: 19px;
     transition: box-shadow var(--HaloFade);
 }
-.pad-power-halo.lit { box-shadow: 0 0 25px rgba(255, 107, 44, 0.22); }
+.pad-power-halo.lit { box-shadow: 0 0 25px color-mix(in srgb, var(--EmberColor) 22%, transparent); }
 .state-pill.pad-power {
     height: 38px;
     padding: 0 16px 0 12px;
@@ -179,7 +179,7 @@
     transition: background-color 0.1s, box-shadow var(--HaloFade);
 }
 .pad-device.offline .pad-device-light { border: 1px solid var(--SteelMarkBrush); background: transparent; }
-.pad-device-light.sending, .pad-device.offline .pad-device-light.sending { background: var(--EmberBrush); box-shadow: 0 0 11px rgba(255, 107, 44, 0.94); }
+.pad-device-light.sending, .pad-device.offline .pad-device-light.sending { background: var(--EmberBrush); box-shadow: 0 0 11px color-mix(in srgb, var(--EmberColor) 94%, transparent); }
 /* The name (2735-2746): 8 after the light, at 13, SemiBold while the
    device is connected, whole, wrapping only past the line's width. */
 .pad-device-name { margin-left: 8px; font-size: 13px; font-weight: 600; }
@@ -263,7 +263,7 @@
 .section-strip-button:hover .section-underline { opacity: 0.35; }
 .section-strip-button[aria-checked="true"] { color: var(--SelectedTextBrush); font-weight: 600; }
 .section-strip-button[aria-checked="true"] .section-icon { color: var(--EmberBrush); }
-.section-strip-button[aria-checked="true"] .section-underline { opacity: 1; box-shadow: 0 0 9px rgba(255, 107, 44, 0.64); }
+.section-strip-button[aria-checked="true"] .section-underline { opacity: 1; box-shadow: 0 0 9px color-mix(in srgb, var(--EmberColor) 64%, transparent); }
 
 /* The section host: the rest of the page, scrolled on its own (row 1,
    2942-2944). A section sets its own spacing. The bar's gutter stays at all

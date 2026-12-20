@@ -175,8 +175,9 @@
 }
 /* The clear button (175-204): 24 at least, 4 from the end, Dismiss at 14
    in the text control's button color, corners 6, no edge, the subtle
-   fills under the pointer and pressed (SubtleFillColorTertiary #0AFFFFFF,
-   wpfui Resources/Theme/Dark.xaml 54). The arrow pointer. */
+   fills under the pointer and pressed (SubtleFillColorSecondaryBrush and
+   SubtleFillColorTertiaryBrush, wpfui Controls/TextBox/TextBox.xaml
+   197-199). The arrow pointer. */
 .dv-search-clear {
     display: inline-flex;
     align-items: center;
@@ -193,8 +194,8 @@
     color: var(--TextControlButtonForeground);
     cursor: default;
 }
-.dv-search-clear:hover { background: var(--SubtleFillColorSecondary); }
-.dv-search-clear:active { background: rgba(255, 255, 255, 0.039); }
+.dv-search-clear:hover { background: var(--SubtleFillColorSecondaryBrush); }
+.dv-search-clear:active { background: var(--SubtleFillColorTertiaryBrush); }
 /* The accent line (207-213, 236-239): a second edge over the box's foot,
    1 in the control line, 2 in the accent while the box has the focus
    (TextControlFocusedBorderBrush, SystemAccentColorPrimary, Dark.xaml
@@ -339,7 +340,7 @@
     outline: none;
 }
 .dv-row:hover { background-color: var(--SteelCardHoverBrush); }
-.dv-row.selected { background: linear-gradient(to right, rgba(255, 107, 44, 0.129) 0%, var(--Ember00Color) 62%) padding-box; }
+.dv-row.selected { background: linear-gradient(to right, var(--Ember21Color) 0%, var(--Ember00Color) 62%) padding-box; }
 .dv-row.selected::after {
     content: "";
     position: absolute;
@@ -631,7 +632,7 @@
    of its height, clear at 0.72 of the way out (Ember00Color, 71). It shows
    while the device is connected and a controller uses it. */
 .dv-stage-floor {
-    background: radial-gradient(64% 62% at 50% 108%, rgba(255, 107, 44, 0.3804) 0%, var(--Ember00Color) 72%);
+    background: radial-gradient(64% 62% at 50% 108%, var(--Ember61Color) 0%, var(--Ember00Color) 72%);
     opacity: 0;
 }
 .dv-stage-floor.lit { opacity: 1; }

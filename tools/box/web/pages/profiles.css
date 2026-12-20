@@ -71,7 +71,7 @@
 }
 .pr-card.active {
     border-color: var(--EmberRingBrush);
-    box-shadow: 0 0 0 1px rgba(255, 107, 44, 0.18), 0 0 42.5px rgba(255, 107, 44, 0.15);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--EmberColor) 18%, transparent), 0 0 42.5px color-mix(in srgb, var(--EmberColor) 15%, transparent);
 }
 /* ActiveWash (335-343): Ember21Color in the upper start corner, clear at
    0.62 of an ellipse 0.9 of the card wide and 1.2 tall, inside the

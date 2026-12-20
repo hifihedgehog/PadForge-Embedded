@@ -42,6 +42,7 @@
     --Ember8CColor: rgba(255, 107, 44, 0.549);         /* #8CFF6B2C, App.xaml 77 */
     --Ember99Color: rgba(255, 107, 44, 0.6);           /* #99FF6B2C, App.xaml 78 */
     --Ember42Color: rgba(255, 107, 44, 0.259);         /* #42FF6B2C, App.xaml 75 */
+    --Ember61Color: rgba(255, 107, 44, 0.38);          /* #61FF6B2C, App.xaml 76 */
     --Wait00Color: rgba(242, 184, 75, 0);              /* App.xaml 79 */
     --Wait47Color: rgba(242, 184, 75, 0.278);          /* #47F2B84B, App.xaml 80 */
     --Wait4DColor: rgba(242, 184, 75, 0.302);          /* #4DF2B84B, App.xaml 81 */
@@ -248,8 +249,13 @@
     --SubtleFillColorSecondary: rgba(255, 255, 255, 0.059);
     --SubtleFillColorSecondaryBrush: var(--SubtleFillColorSecondary);          /* #0FFFFFFF, 53 and 168 */
     --SubtleFillColorTertiary: rgba(255, 255, 255, 0.039);                    /* #0AFFFFFF, 54 */
+    --SubtleFillColorTertiaryBrush: var(--SubtleFillColorTertiary);           /* 169 */
     --SeparatorBorderBrush: rgba(255, 255, 255, 0.082);                       /* #15FFFFFF, 90 and 577 */
     --ControlFillColorSecondaryBrush: rgba(255, 255, 255, 0.082);             /* #15FFFFFF, 41 and 156 */
+    --ToggleButtonBackground: rgba(255, 255, 255, 0.059);                     /* #0FFFFFFF, 40 and 634 */
+    --ToggleButtonBackgroundPointerOver: rgba(255, 255, 255, 0.082);          /* #15FFFFFF, 41 and 635 */
+    --ProgressBarBackground: rgba(255, 255, 255, 0.545);                      /* #8BFFFFFF, 83 and 551 */
+    --ProgressBarBorderBrush: rgba(255, 255, 255, 0.071);                     /* #12FFFFFF, 70 and 552 */
     --ControlStrokeColorSecondaryBrush: rgba(255, 255, 255, 0.094);           /* #18FFFFFF, 71 and 186 */
     --SurfaceStrokeColorFlyout: rgba(0, 0, 0, 0.2);
     --SmokeFillColorDefault: rgba(0, 0, 0, 0.302);
