@@ -1,7 +1,7 @@
 # PadForge.App files the model compiles whole, relative to the root of a
 # PadForge archive at the commit build.sh is given: what the pad page's
 # leaf items, their settings and PadForge's mapping code need. build.sh
-# turns this list into the props file BoxModel.csproj imports. Four
+# turns this list into the props file BoxModel.csproj imports. Two
 # files of partial classes the list holds stay out of it, for the reasons
 # that keep other files off this list.
 PadForge.App/Common/SettingsManager.cs
@@ -917,3 +917,10 @@ PadForge.App/ViewModels/MouseFamilyPreview.cs
 # MainWindow.FlydigiScreen.cs 50-51): its send and the pictures it sends.
 PadForge.App/Common/Input/Flydigi/FlydigiScreenSender.cs
 PadForge.App/Common/Input/Flydigi/FlydigiScreenPictures.cs
+# The keyboard tables generated from QMK's layout data, which PadForge's
+# LICENSE (1441-1454) puts under GPL-2.0-or-later: the key sets the key
+# picker and the light maps place keys by, and the boards a keyboard
+# flashed with SignalRGB's firmware is matched against.
+PadForge.App/Views/KeyboardFamilies.cs
+PadForge.App/Views/KeyboardFamilies.g.cs
+PadForge.App/Common/Input/Peripherals/HidFamilies/PluginQmkTables.g.cs

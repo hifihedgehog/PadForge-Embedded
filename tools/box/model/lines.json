@@ -1,18 +1,5 @@
 [
   {
-    "name": "KeyboardFamilies.LayoutKey.cs",
-    "source": "PadForge.App/Views/KeyboardFamilies.cs",
-    "first": 1,
-    "last": 24,
-    "check": {
-      "4": "namespace PadForge.Views",
-      "11": "internal readonly struct LayoutKey",
-      "24": "    }"
-    },
-    "prefix": "",
-    "suffix": "}"
-  },
-  {
     "name": "ControllerModel2DView.StickTouchOpacity.cs",
     "source": "PadForge.App/Views/ControllerModel2DView.xaml.cs",
     "first": 863,
@@ -46,32 +33,6 @@
     },
     "prefix": "namespace PadForge.Views\n{\n    public partial class OnScreenKeyboardWindow\n    {",
     "suffix": "    }\n}"
-  },
-  {
-    "name": "PluginQmkTables.g.cs",
-    "source": "PadForge.App/Common/Input/Peripherals/HidFamilies/PluginQmkTables.g.cs",
-    "parts": [
-      {
-        "first": 1,
-        "last": 5
-      },
-      {
-        "text": "    // 6-2594: PluginQmkTables, generated from QMK's LED lists, layouts and keymaps, which PadForge's LICENSE (1441-1454) puts under GPL-2.0-or-later. It stays off the box, and shims/BoundaryLighting.cs gives its boards as none."
-      },
-      {
-        "first": 2595,
-        "last": 3735
-      }
-    ],
-    "check": {
-      "8": "internal static partial class PluginQmkTables",
-      "2594": "    }",
-      "2597": "internal static partial class PluginLibraryTables",
-      "3355": "internal static partial class PluginCorsairTables",
-      "3735": "}"
-    },
-    "prefix": "",
-    "suffix": ""
   },
   {
     "name": "LiveStage.StagePose.cs",
@@ -396,10 +357,10 @@
         "last": 1327
       },
       {
-        "text": "                lightingRoute = route;\n            }\n            // 1328-1331: the lighting route line shows its route (1328-1329). The Key Colors card (1331) draws its lights in KeyLightsView (PadPage.xaml 12517), which reads KeyboardFamilies(.g).cs, and the box's build does not carry those tables yet, so the box does not attach it."
+        "text": "                lightingRoute = route;\n            }\n            // 1328-1329: the lighting route line shows its route, which the page draws from the facts."
       },
       {
-        "first": 1332,
+        "first": 1331,
         "last": 1332
       },
       {
@@ -421,7 +382,7 @@
         "last": 1470
       },
       {
-        "text": "            // 1471-1495: the header's sections and the selected tab follow the groups (1493-1494), which the page sets.\n            return SelectedDeviceCaps.Of(hasAdaptiveTriggers, flydigiModel, hasLightbar, lightbarIsDs4,\n                hasIndicatorLeds, hasGuideLed, hasForceFeedback, hasGyro, hasGyroRate, hasMouse, hasIrPointer,\n                hasImpulseTriggers, hasS2Mag, simulatesGyro, hasRumble, hasTouchpad, hasWheel, hasGenericWheel,\n                hasAudio, hasPeripheralHaptics, hasPeripheralLighting, vendorLightingRow, outputOnlyRow, falconRow,\n                hapticsRoute,\n                offeredHold, lightingRoute, LedStripsCard.Visibility == System.Windows.Visibility.Visible);"
+        "text": "            // 1471-1495: the header's sections and the selected tab follow the groups (1493-1494), which the page sets.\n            return SelectedDeviceCaps.Of(hasAdaptiveTriggers, flydigiModel, hasLightbar, lightbarIsDs4,\n                hasIndicatorLeds, hasGuideLed, hasForceFeedback, hasGyro, hasGyroRate, hasMouse, hasIrPointer,\n                hasImpulseTriggers, hasS2Mag, simulatesGyro, hasRumble, hasTouchpad, hasWheel, hasGenericWheel,\n                hasAudio, hasPeripheralHaptics, hasPeripheralLighting, vendorLightingRow, outputOnlyRow, falconRow,\n                hapticsRoute,\n                offeredHold, lightingRoute, KeyColorsCard.Visibility == System.Windows.Visibility.Visible,\n                LedStripsCard.Visibility == System.Windows.Visibility.Visible);"
       }
     ],
     "check": {
@@ -685,7 +646,32 @@
       "5483": "LedStripsCard.Visibility = Visibility.Visible;",
       "5484": "        }"
     },
-    "prefix": "using System.Windows;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {\n        // 5448-5462: SyncKeyColorsCard, which the box does not run (PadPage.SelectedDeviceCaps.cs, at 1331).",
+    "prefix": "using System.Windows;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "PadPage.KeyColorsCard.cs",
+    "source": "PadForge.App/Views/PadPage.xaml.cs",
+    "parts": [
+      {
+        "first": 5440,
+        "last": 5462
+      }
+    ],
+    "check": {
+      "5440": "/// <summary>",
+      "5441": "/// The Key Colors card (#557): shown for a lit device whose path",
+      "5448": "private void SyncKeyColorsCard(PadForge.Engine.Data.UserDevice row)",
+      "5450": "if (KeyColorsCard == null || DataContext is not PadViewModel vm) return;",
+      "5452": "PadForge.Common.Input.Peripherals.PeripheralLightMaps.ForRow(",
+      "5453": "PadForge.Common.Input.Peripherals.PeripheralOutputs.Links.For(row.InstanceGuid), out _);",
+      "5456": "vm.KeyColors.Detach();",
+      "5457": "KeyColorsCard.Visibility = Visibility.Collapsed;",
+      "5460": "vm.KeyColors.Attach(vm.DeviceConfig, map, vm.LayerTabs);",
+      "5461": "KeyColorsCard.Visibility = Visibility.Visible;",
+      "5462": "        }"
+    },
+    "prefix": "using System.Windows;\nusing PadForge.ViewModels;\nnamespace PadForge.Views\n{\n    public partial class PadPage\n    {",
     "suffix": "    }\n}"
   },
   {
