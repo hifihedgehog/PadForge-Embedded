@@ -6,8 +6,15 @@
 // the dialog's controls and surface hold as the page reads and sets them, the
 // page's ways into the dialog's handlers, and the step that opens it.
 //
-// The page sends the mouse on the surface: a press, each move and the release
-// of each button, as WPF raises MouseDown, MouseMove and MouseUp on the canvas
+// Record opens the dialog only for a slot whose picked device has a touchpad:
+// the card shows only then (PadPage.xaml.cs 1109 and 1353), and the command
+// names that device (PadViewModel.Touchpad.cs 818 and 1609-1662). So the
+// dialog always mirrors the touchpad's fingers, from the engine's ticks
+// (154-212). With no device it draws from the mouse, a pen or a finger on the
+// surface (232-292), which only a call of the command on a slot with no
+// touchpad device reaches, on the box as in PadForge. For that path the page
+// sends the mouse: a press, each move and the release of each button, as WPF
+// raises MouseDown, MouseMove and MouseUp on the canvas
 // (TouchpadGestureRecorderDialog.xaml 46-48). It sends no pen and no finger.
 // On Windows a pen raises StylusDown first, which the dialog's handler marks
 // handled after it starts the stroke of key -2 (DrawingCanvas_StylusDown,
@@ -18,8 +25,7 @@
 // key -1, and the sample never ends while key -2 is down (EndFinger,
 // 358-367). A finger raises StylusDown first as well, and the handled down
 // is not raised again as TouchDown (Wisp/WispLogic.cs, PromoteMainToOther),
-// so the Touch handlers never run. Which of these the page should send is
-// still open, since PadForge's dialog does the same on Windows.
+// so the Touch handlers never run.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
