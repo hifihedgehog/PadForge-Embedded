@@ -674,13 +674,37 @@ namespace System.Windows
         }
 
         /// <summary>WPF's Close: a window the page shows, as a dialog or
-        /// beside the main window, closes once and raises Closed (OnClosed
-        /// 2055-2060). The box shows no other window, so Close does nothing
-        /// for it.</summary>
+        /// beside the main window, raises Closing, and unless a handler
+        /// cancels it, closes once and raises Closed (WmClose 4334-4387,
+        /// OnClosed 2055-2060). A canceled close leaves the window up with
+        /// no DialogResult (4373-4386), and a Closing handler that throws
+        /// closes the window and throws on (4362-4366). The box shows no
+        /// other window, so Close does nothing for it.</summary>
         public void Close()
         {
             if (!(_showingAsDialog || _showingBeside) || _isClosing) return;
             _isClosing = true;
+            var e = new System.ComponentModel.CancelEventArgs(false);
+            try
+            {
+                OnClosing(e);
+            }
+            catch
+            {
+                Closes();
+                throw;
+            }
+            if (e.Cancel)
+            {
+                _isClosing = false;
+                _dialogResult = null;
+                return;
+            }
+            Closes();
+        }
+
+        void Closes()
+        {
             try
             {
                 OnClosed(EventArgs.Empty);
@@ -699,6 +723,12 @@ namespace System.Windows
         public event EventHandler Closed;
 
         protected virtual void OnClosed(EventArgs e) => Closed?.Invoke(this, e);
+
+        /// <summary>Raised as the window starts to close, which a handler
+        /// can cancel (Window.cs 1674-1678 and 2038-2043, OnClosing).</summary>
+        public event System.ComponentModel.CancelEventHandler Closing;
+
+        protected virtual void OnClosing(System.ComponentModel.CancelEventArgs e) => Closing?.Invoke(this, e);
     }
 
     [BoxModel.WpfShim]
@@ -1512,7 +1542,15 @@ namespace System.Windows.Media
     {
         public virtual double Width => 0;
         public virtual double Height => 0;
+
+        // A picture's metadata (ImageSource.cs 55). The box decodes no
+        // image file, so no picture carries any.
+        public virtual ImageMetadata Metadata => null;
     }
+
+    /// <summary>A picture's metadata (ImageMetadata.cs 14).</summary>
+    [BoxModel.WpfShim]
+    public abstract class ImageMetadata : Freezable { }
 
     [BoxModel.WpfShim]
     public sealed class FontFamily
