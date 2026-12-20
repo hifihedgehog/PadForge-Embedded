@@ -47,6 +47,11 @@
     --EmberDeep8CBrush: rgba(196, 61, 12, 0.549);      /* #8CC43D0C, App.xaml 90 */
     --EmberTrailColor: #FF8C3C;                        /* App.xaml 109 */
     --EmberDotGlowColor: #FF8228;                      /* App.xaml 112 */
+    /* The title bar's warmth, the accent at 0x66 on Dark and 0x38 on Light
+       to clear (EmberTheme.cs 158 and 635-648): its first stop and its
+       last, as the box sends the brush. */
+    --TitleWarmthTop: rgba(255, 107, 44, 0.4);
+    --TitleWarmthBrush: rgba(255, 107, 44, 0);
     /* An output bar's fill, deep ember to ember to its light (116-120). */
     --EmberBarBrush: linear-gradient(to right, #C43D0C 0%, #FF6B2C 50%, #FFA24D 100%);
 
@@ -159,6 +164,10 @@
     --AccentFillColorSecondaryBrush: #FF8A57;
     --AccentFillColorTertiaryBrush: #C43D0C;
     --AccentButtonForeground: #160A03;
+    --AccentButtonForegroundPointerOver: #160A03;
+    --AccentButtonBackground: #FF6B2C;
+    --AccentButtonBackgroundPointerOver: #FF8A57;
+    --AccentButtonBackgroundPressed: #C43D0C;
     --ComboBoxBackground: #18202E;
     --ComboBoxBackgroundFocused: #18202E;
     --ComboBoxBackgroundPointerOver: #212C3D;
@@ -271,7 +280,8 @@ html[data-theme="Light"], html[data-theme="Light"] body { background: var(--Wind
 button, input, select, textarea { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 * { scrollbar-width: thin; scrollbar-color: var(--ScrollBarThumbFill) transparent; }
-::selection { background: rgba(255, 107, 44, 0.35); }
+/* A selection's fill: the ember at 0.35 (App.xaml 1616-1623). */
+::selection { background: color-mix(in srgb, var(--EmberBrush) 35%, transparent); }
 
 /* The keyboard's focus ring: EmberFocusVisual (App.xaml 1537-1553), drawn
    for keyboard focus only. Its line, 1.5 wide in the hot ember, lies inside
@@ -304,9 +314,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
     position: absolute;
     inset: 0;
     pointer-events: none;
-    /* TitleWarmthBrush (EmberTheme.SetTitleWarmth, alpha 0x66 on dark):
-       center (0.8, -1.5), radii 0.6 by 3.2, ember to clear at 0.64. */
-    background: radial-gradient(60% 320% at 80% -150%, rgba(255, 107, 44, 0.4) 0%, rgba(255, 107, 44, 0) 64%);
+    /* TitleWarmthBrush (EmberTheme.SetTitleWarmth): center (0.8, -1.5),
+       radii 0.6 by 3.2, the accent at its strength to clear at 0.64. */
+    background: radial-gradient(60% 320% at 80% -150%, var(--TitleWarmthTop) 0%, var(--TitleWarmthBrush) 64%);
     opacity: 0;
     transition: opacity var(--HaloFade);
 }
@@ -363,7 +373,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 /* Full Screen (MainWindow.xaml 173-176): 40 by 32, 10 under the bar's top
    and 2 before what follows, clear at rest, the title bar's buttons' fill
-   under the pointer (wpfui TitleBar.xaml 213-219), its glyph in the
+   under the pointer (wpfui TitleBar.xaml 212-218), its glyph in the
    secondary text (MainWindow.xaml 60). */
 .tb-full {
     display: flex;
@@ -380,7 +390,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
     color: var(--TextFillColorSecondaryBrush);
     cursor: pointer;
 }
+/* The title bar's buttons' fill under the pointer is #17FFFFFF on Dark
+   and #1A000000 otherwise (wpfui TitleBar.xaml 85-89 and 212-218). */
 .tb-full:hover { background: rgba(255, 255, 255, 0.0902); }
+html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 /* The profile switcher (MainWindow.xaml.cs 5834-5997): corners 10, a line
    of 1 in the pill line and 6 inside on the raised fill, its shadow 8 wide
    at 0.3 and 2 out at the system's angle, as the type bar's. Its list is
@@ -569,10 +582,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .slot-pill.cold { opacity: 0.72; }
 .slot-pill.off { opacity: 0.6; }
 .slot-pill.cooling { border-color: var(--WaitRingBrush); }
-.slot-pill.lit { border-color: var(--EmberRingSoftBrush); background: var(--EmberWashBrush); box-shadow: 0 0 12px rgba(255, 107, 44, 0.14); }
+.slot-pill.lit { border-color: var(--EmberRingSoftBrush); background: var(--EmberWashBrush); box-shadow: 0 0 12px color-mix(in srgb, var(--EmberColor) 14%, transparent); }
 .slot-pill.lit:hover { background: var(--SteelPaneHoverBrush); }
 .slot-pill.picked, .slot-pill.picked:hover { border-color: var(--EmberBrush); background: var(--EmberPickBrush); }
-.slot-pill.picked.lit { box-shadow: 0 0 0 1px rgba(255, 107, 44, 0.35), 0 0 12px rgba(255, 107, 44, 0.36); }
+.slot-pill.picked.lit { box-shadow: 0 0 0 1px color-mix(in srgb, var(--EmberColor) 35%, transparent), 0 0 12px color-mix(in srgb, var(--EmberColor) 36%, transparent); }
 /* The power toggle, a StateToggleButton in PadForge's plain Button style
    (StateToggleButton.cs 15-35, App.xaml 326-329, WPF-UI's
    DefaultButtonStyle): 28 square with no padding, no border and a clear
@@ -810,7 +823,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     opacity: 0;
     transition: opacity var(--HaloFade);
 }
-.engine.running { border-color: var(--EmberRingSoftBrush); box-shadow: 0 0 27.5px rgba(255, 107, 44, 0.12); }
+.engine.running { border-color: var(--EmberRingSoftBrush); box-shadow: 0 0 27.5px color-mix(in srgb, var(--EmberColor) 12%, transparent); }
 .engine.running::before { opacity: 1; }
 .engine-ring {
     position: relative;
@@ -832,7 +845,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     inset: -2px;
     border-radius: 19px;
     pointer-events: none;
-    box-shadow: 0 0 17.5px rgba(255, 107, 44, 0.55);
+    box-shadow: 0 0 17.5px color-mix(in srgb, var(--EmberColor) 55%, transparent);
     opacity: 0;
     transition: opacity var(--HaloFade);
 }
@@ -1161,7 +1174,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     background: var(--SteelMarkBrush);
     transition: background-color 0.1s, box-shadow var(--HaloFade);
 }
-.device-pill .device-light.sending { background: var(--EmberBrush); box-shadow: 0 0 11px rgba(255, 107, 44, 0.94); }
+.device-pill .device-light.sending { background: var(--EmberBrush); box-shadow: 0 0 11px color-mix(in srgb, var(--EmberColor) 94%, transparent); }
 .device-pill .device-name { margin-left: 8px; font-size: 13px; font-weight: 600; }
 .device-none { color: var(--QuietGlyphBrush); font-size: 13px; line-height: 34px; }
 
