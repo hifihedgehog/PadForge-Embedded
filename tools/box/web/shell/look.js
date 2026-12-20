@@ -11,12 +11,13 @@
 // the variable of the same name with Top for Brush to its first stop, where
 // the sheet has one (shell.css, CardStrokeColorDefaultTop). The root
 // element's data-theme names the theme: PadForge shows its steel ground on
-// Dark only (MainWindow.xaml 29-35 and MainWindow.xaml.cs 8061-8068).
+// Dark only (MainWindow.xaml 29-35 and MainWindow.xaml.cs 8061-8068). The box
+// sends each look whole, as one change of the root's Look.
 (function () {
     "use strict";
     var M = window.padforge && window.padforge.model;
     if (!M) return;
-    var names = null, set = [], queued = false, look = null;
+    var names = null, set = [], queued = false;
 
     // The variables the sheets' :root rules define, by name less its "--".
     function sheetNames() {
@@ -43,7 +44,7 @@
 
     function apply() {
         queued = false;
-        var root = document.documentElement;
+        var root = document.documentElement, look = M.root() && M.root().Look;
         set.forEach(function (n) { root.style.removeProperty("--" + n); });
         set = [];
         if (!look) { root.removeAttribute("data-theme"); return; }
@@ -64,12 +65,10 @@
         queueMicrotask(apply);
     }
 
-    var off = [];
+    var off = null;
     M.onGraph(function (root) {
-        off.forEach(function (f) { f(); });
-        off = [];
-        look = root && root.Look ? root.Look : null;
-        if (look) off.push(M.on(look, "*", later));
+        if (off) off();
+        off = M.on(root, "Look", later);
         later();
     });
 })();
