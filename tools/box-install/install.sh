@@ -270,7 +270,9 @@ if [ -n "$need" ]; then
         fi
     done
 fi
-echo raw_gadget > /etc/modules-load.d/padforge-embedded.conf
+# Raw Gadget and uinput load at boot, so udev gives their nodes to the box's
+# group (70-padforge-embedded.rules).
+printf 'raw_gadget\nuinput\n' > /etc/modules-load.d/padforge-embedded.conf
 install -m 0644 "$here/padforge-embedded-modprobe.conf" /etc/modprobe.d/padforge-embedded.conf
 install -m 0644 "$here/70-padforge-embedded.rules" /etc/udev/rules.d/70-padforge-embedded.rules
 
@@ -330,6 +332,7 @@ if [ "$live" = yes ]; then
     systemctl daemon-reload
     udevadm control --reload
     modprobe raw_gadget 2> /dev/null || say "raw_gadget did not load for the running kernel $(uname -r)"
+    modprobe uinput 2> /dev/null || say "uinput did not load for the running kernel $(uname -r)"
     udevadm trigger --subsystem-match=hidraw --subsystem-match=misc --action=change
     # A Sony pad hid-playstation bound before the rule was there goes to
     # hid-generic now (hid-generic-rebind).
