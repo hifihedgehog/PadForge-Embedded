@@ -443,7 +443,7 @@ namespace PadForge.Common.Input
         /// <paramref name="handle"/>, its report ID byte included, as
         /// HidP_GetCaps gives FeatureReportByteLength: the report descriptor
         /// read through hidraw's HIDIOCGRDESCSIZE and HIDIOCGRDESC requests
-        /// (drivers/hid/hidraw.c 395-426), counted by
+        /// (drivers/hid/hidraw.c 403-426), counted by
         /// <see cref="LongestFeatureReport"/>. 0 when the descriptor cannot
         /// be read.</summary>
         internal static int FeatureLengthOf(IntPtr handle)
@@ -536,7 +536,7 @@ namespace PadForge.Common.Input
         /// <paramref name="report"/>, the report ID first, as a feature
         /// report, asked once: hidraw's HIDIOCSFEATURE request, which hidraw
         /// sends as a SET_REPORT request of that length (drivers/hid/hidraw.c
-        /// 113-168, drivers/hid/usbhid/hid-core.c 906-947). It is
+        /// 113-168, drivers/hid/usbhid/hid-core.c 906-940). It is
         /// <see cref="SetFeature"/> without its asking again on a stall, for
         /// a device whose own pacing answers a refused write.</summary>
         internal static bool SendFeature(IntPtr handle, byte[] report, uint length)
