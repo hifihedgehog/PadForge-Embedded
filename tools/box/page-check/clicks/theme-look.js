@@ -306,6 +306,9 @@
         var lk = leaks(box);
         out.notes.push("Light, drawn elements showing a dark color the Light look holds nowhere: " + lk.count + " (" + lk.colors + " such colors, the control counted " + lk.control + ", " + document.querySelectorAll(".fold-part:not(.expanded)").length + " folds closed)");
         out.notes.push("Light, floods in the look's glow colors: " + floodsFollow());
+        var mice = Array.prototype.filter.call(document.querySelectorAll(".dv-mouse"), function (m) { return m.getClientRects().length > 0; });
+        if (mice.length) out.notes.push("Light, the mouse picture's stops: " + Array.prototype.map.call(mice[0].querySelectorAll("stop"), function (st) { return getComputedStyle(st).stopColor; }).join(", ")
+            + ", its buttons: " + Array.prototype.map.call(mice[0].querySelectorAll(".dm-button"), function (b) { return getComputedStyle(b).fill; }).slice(0, 1).join(""));
         lk.lines.forEach(function (s) { out.notes.push("  shows: " + s); });
         if (p2.differ.length) throw new Error(p2.differ.length + " variables do not carry the box's Light colors");
 
