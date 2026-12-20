@@ -6266,5 +6266,56 @@
     },
     "prefix": "",
     "suffix": ""
+  },
+  {
+    "name": "RemoteAssignmentsDialog.Values.cs",
+    "source": "PadForge.App/Views/RemoteAssignmentsDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 17
+      },
+      {
+        "text": "    // The box's window: PadForge's lines, with the box's\n    // InitializeComponent for what RemoteAssignmentsDialog.xaml gives them.\n    // The controls are the WPF shims of the types the XAML gives them, so\n    // the lines compile unchanged. DialogWindow (18) is PadForge's frame for\n    // its dialogs, which the page draws, so the window is the Window the\n    // frame is. Its Show hands it to the page, beside PadForge's own window\n    // (RemoteAssignments.cs).\n    public partial class RemoteAssignmentsDialog : Window\n    {\n        // The named controls these lines and the page read, as\n        // RemoteAssignmentsDialog.xaml names them, in its order. The head of\n        // the controllers' list, ControllersHead (45), is a FlexLinePanel\n        // that only lays out the two texts in it, and no line reads it.\n        internal System.Windows.Controls.Button RefreshButton;\n        internal System.Windows.Controls.Button CloseButton;\n        internal System.Windows.Controls.Border DevicesFrame;\n        internal System.Windows.Controls.ListBox DevicesBox;\n        internal System.Windows.Controls.StackPanel ControllersBlock;\n        internal System.Windows.Controls.TextBlock ControllersOnText;\n        internal System.Windows.Controls.TextBlock ProfileText;\n        internal System.Windows.Controls.ItemsControl SlotsList;\n        internal System.Windows.Controls.TextBlock StatusText;\n\n        /// <summary>RemoteAssignmentsDialog.xaml as WPF loads it, as far as\n        /// these lines read and set it: each named control with the values\n        /// the XAML gives it, in the XAML's order. Close is the cancel (27).\n        /// A device's row shows its Name (38), and a pick in the devices'\n        /// list runs DeviceChanged (39). The line under the lists starts\n        /// collapsed (77). The page draws the window and runs its buttons,\n        /// its rows and its boxes through its calls\n        /// (RemoteAssignments.cs).</summary>\n        public void InitializeComponent()\n        {\n            var words = global::PadForge.Resources.Strings.Strings.Instance;\n            RefreshButton = new System.Windows.Controls.Button { Name = \"RefreshButton\", Content = words.Common_Refresh };\n            CloseButton = new System.Windows.Controls.Button { Name = \"CloseButton\", IsCancel = true, Content = words.Common_Close };\n            DevicesFrame = new System.Windows.Controls.Border { Name = \"DevicesFrame\" };\n            DevicesBox = new System.Windows.Controls.ListBox { Name = \"DevicesBox\", DisplayMemberPath = \"Name\" };\n            DevicesBox.SelectionChanged += DeviceChanged;\n            ControllersBlock = new System.Windows.Controls.StackPanel { Name = \"ControllersBlock\" };\n            ControllersOnText = new System.Windows.Controls.TextBlock { Name = \"ControllersOnText\" };\n            ProfileText = new System.Windows.Controls.TextBlock { Name = \"ProfileText\" };\n            SlotsList = new System.Windows.Controls.ItemsControl { Name = \"SlotsList\" };\n            StatusText = new System.Windows.Controls.TextBlock { Name = \"StatusText\", Visibility = Visibility.Collapsed };\n        }\n"
+      },
+      {
+        "first": 20,
+        "last": 52
+      },
+      {
+        "text": "            // The page hears what the controls hold now. SetBusy(false) ends\n            // each refresh and each change after its await (95 and 133), so\n            // the page hears the other PC's answer too.\n            Changed();\n"
+      },
+      {
+        "first": 53,
+        "last": 143
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "8": "using PadForge.Engine.RemoteLink;",
+      "11": "namespace PadForge.Views",
+      "18": "public partial class RemoteAssignmentsDialog : DialogWindow",
+      "19": "{",
+      "29": "private sealed record SlotChoice(byte Index, string Name, bool Assigned, bool Enabled);",
+      "31": "public RemoteAssignmentsDialog(string peerName, LinkAssignmentChannel channel,",
+      "36": "InitializeComponent();",
+      "42": "Loaded += async (_, _) => { _ready = true; await RefreshAsync(true); };",
+      "43": "Closed += (_, _) => { _closed = true; _closing.Cancel(); _closing.Dispose(); };",
+      "46": "private void SetBusy(bool busy)",
+      "52": "if (busy) Say(S.Instance.RemoteLink_AssignmentBusy);",
+      "53": "}",
+      "66": "SlotsList.ItemsSource = slots;",
+      "81": "DevicesBox.SelectedItem = devices.FirstOrDefault(d => d.PeerLocalDeviceId == selected) ?? devices.FirstOrDefault();",
+      "95": "finally { if (!_closed) SetBusy(false); }",
+      "126": "private async void AssignmentClicked(object sender, RoutedEventArgs e)",
+      "128": "if (_busy || _closed || sender is not CheckBox check || check.DataContext is not SlotChoice slot) return;",
+      "133": "finally { if (!_closed) SetBusy(false); }",
+      "136": "private async void DeviceChanged(object sender, SelectionChangedEventArgs e)",
+      "140": "private async void RefreshClicked(object sender, RoutedEventArgs e) => await RefreshAsync(true);",
+      "141": "private void CloseClicked(object sender, RoutedEventArgs e) => Close();",
+      "143": "}"
+    },
+    "prefix": "",
+    "suffix": ""
   }
 ]

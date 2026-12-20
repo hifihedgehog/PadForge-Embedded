@@ -28,14 +28,6 @@ namespace PadForge.Views
         internal void ShowLook(PadForge.Services.CrosshairData look) { }
     }
 
-    /// <summary>RemoteAssignmentsDialog.xaml.cs 18-34, a dialog window. The
-    /// box opens no window, so Show shows nothing.</summary>
-    public partial class RemoteAssignmentsDialog : Window
-    {
-        public RemoteAssignmentsDialog(string peerName, PadForge.Engine.RemoteLink.LinkAssignmentChannel channel,
-            Func<System.Collections.Generic.IReadOnlyList<PadForge.Engine.RemoteLink.RemotePeerDeviceInfo>> devices) { }
-    }
-
     /// <summary>SettingsPage.xaml.cs 15, a page. The box makes one, for the
     /// handlers its page's calls run (PageRoot.Settings.cs, lines.json
     /// SettingsPage.ControllerDatabase.cs). These members serve the group
