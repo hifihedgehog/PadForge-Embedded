@@ -184,21 +184,22 @@
 }
 /* Lit (1188-1208): the ember edge, a light around the card, a warm wash
    from its upper corner, the warm square with its own light, the glyph,
-   the dot and the words in ember, SemiBold. */
+   the dot and the words in ember, SemiBold. Each light is a Halo in
+   EmberColor (Halo.cs 151). */
 #page-extras .ex-tile.lit {
     border-color: var(--EmberRingBrush);
-    box-shadow: 0 0 37.5px rgba(255, 107, 44, 0.065), 0 0 0 1px rgba(255, 107, 44, 0.16);
+    box-shadow: 0 0 37.5px color-mix(in srgb, var(--EmberColor) 6.5%, transparent), 0 0 0 1px color-mix(in srgb, var(--EmberColor) 16%, transparent);
     background-image: radial-gradient(ellipse 90% 130% at 0 0, var(--Ember21Color) 0%, var(--Ember00Color) 60%);
 }
 #page-extras .ex-tile.lit .ex-square {
     border-color: var(--EmberRingSoftBrush);
     background: var(--EmberTintBrush);
     color: var(--EmberHotBrush);
-    box-shadow: 0 0 20px rgba(255, 107, 44, 0.14);
+    box-shadow: 0 0 20px color-mix(in srgb, var(--EmberColor) 14%, transparent);
 }
 #page-extras .ex-tile.lit .ex-dot {
     background: var(--EmberBrush);
-    box-shadow: 0 0 10px rgba(255, 107, 44, 0.45);
+    box-shadow: 0 0 10px color-mix(in srgb, var(--EmberColor) 45%, transparent);
 }
 #page-extras .ex-tile.lit .ex-state,
 #page-extras .ex-tile.lit .ex-status {
