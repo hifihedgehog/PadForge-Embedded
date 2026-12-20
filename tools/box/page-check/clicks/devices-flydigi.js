@@ -17,6 +17,9 @@
 //   row, one frame and its time, and Send on.
 // - Send stops at once with PadForge's words for a pad that is not on its
 //   cable, and Close and Send read as before.
+// - With --set '{"leave":true}' the stand-in's time runs out while the
+//   dialog is open, and Send goes off as the pad's session goes
+//   (FlydigiScreenDialog.xaml.cs 86-88 and 248-249).
 // - Close closes the dialog.
 // With --set '{"wired":true}' the stand-in is on its cable
 // (apex6-wired.persona). Its send writes the screen's upgrade command and
@@ -29,6 +32,9 @@
 // - The dialog opened again sends with no word of a send still running,
 //   and the send left alone ends with PadForge's words for a port that did
 //   not appear.
+// - Two more sends end while the question is up: Close reads Close again
+//   under it, Keep Sending then leaves the dialog with the port's words, and
+//   Stop closes it (OnClosing, 386-401). Give box-click.py --limit 330.
 // Each step reads the box's values on a fresh connection too. The run
 // changes no setting, and it ends with the dialog closed and the page where
 // it started.
@@ -36,7 +42,7 @@
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
     var args = window.__boxClick || {};
-    var wired = args.wired === true;
+    var wired = args.wired === true, leave = args.leave === true;
     var out = B.result("Views/DevicesPage.xaml");
     var DLG = "Views/FlydigiScreenDialog.xaml";
     // PadForge's words (Resources/Strings/Strings.resx at bb59658c8, by
@@ -205,8 +211,21 @@
         check(fr.get(o.$id, "StatusTextText") === NOT_WIRED && fr.get(o.$id, "CloseButtonContent") === CLOSE
             && fr.get(o.$id, "SendButtonIsEnabled") === true && fr.get(o.$id, "SendProgressVisible") === true,
             "the box's dialog differs after the send on a fresh connection");
+        if (leave) {
+            // The stand-in's time runs out with the dialog open. The pad's
+            // session goes, and PadForge's hook posts UpdateButtons, which
+            // turns Send off (86-88 and 248-249).
+            var since = Date.now();
+            await B.waitFor(function () { var x = dlg(); return x === o && x.SendButtonIsEnabled === false && f[1].disabled === true; },
+                120000, "Send to go off as the pad's session goes");
+            out.notes.push("Send went off " + Math.round((Date.now() - since) / 1000) + " s into the wait");
+            fr = await B.fresh();
+            check(fr.get(o.$id, "SendButtonIsEnabled") === false && fr.get(o.$id, "CloseButtonContent") === CLOSE,
+                "the box's dialog differs after the session went on a fresh connection");
+        }
         out.records.push({ line: 20, file: DLG, check: "Send sends SendButton_Click, which for a pad on its receiver ends at once with PadForge's "
-            + "words to connect it by cable, and Send is on again, read on a fresh connection" });
+            + "words to connect it by cable, and Send is on again" + (leave ? ", until the pad's session goes with the dialog open, which "
+            + "turns Send off" : "") + ", read on a fresh connection" });
         out.records.push({ line: 82, file: DLG, check: "the status line reads PadForge's words for the send's end, read on a fresh connection" });
 
         var s = settings();
@@ -271,9 +290,6 @@
         fr = await B.fresh();
         check(!fr.get(s.$id, "FlydigiScreenDialog") && !fr.get(s.$id, "ConfirmDialog"),
             "the box still holds the dialog or the question on a fresh connection");
-        out.records.push({ line: 18, file: DLG, check: "while a send runs Close reads Cancel, and it asks PadForge's question as the settings' "
-            + "confirm over the dialog: Keep Sending closes the question and the send goes on, and Stop closes the question and the dialog, "
-            + "read on a fresh connection" });
         out.records.push({ line: 80, file: DLG, check: "the send's bar shows from Send on" });
 
         d = await open(vm, row, false);
@@ -294,10 +310,52 @@
         fr = await B.fresh();
         check(fr.get(o.$id, "StatusTextText") === NO_PORT && fr.get(o.$id, "CloseButtonContent") === CLOSE
             && fr.get(o.$id, "SendButtonIsEnabled") === true, "the box's dialog differs after the send on a fresh connection");
-        out.records.push({ line: 82, file: DLG, check: "the status line goes through PadForge's steps for a pad on its cable, and the send "
-            + "left alone ends with PadForge's words for a port that did not appear, read on a fresh connection" });
-        await press(f[0], CLOSE);
-        await B.waitFor(function () { return !dlg() && !dialogEl(); }, 8000, "the dialog to close");
+
+        // Two sends whose question is still up when they end. The send's
+        // end runs in the question's frame, and the close then goes on with
+        // no send to stop (393-401). NoPort comes 35 s after Send, the 5 s
+        // settle and the 30 s wait (FlydigiScreenSender.cs 225-228 and
+        // 239-250), so Cancel goes 31 s after Send.
+        async function endUnderQuestion(answer) {
+            var t0 = Date.now();
+            await press(f[1], SEND);
+            await B.waitFor(function () { return words(d, ".fs-status") === STEPS[2]; }, 15000, "the step that waits for the port");
+            var wait = t0 + 31000 - Date.now();
+            if (wait > 0) await B.sleep(wait);
+            check(dlg() === o && o.CloseButtonContent === CANCEL, "the send ended before Cancel");
+            var cf = await ask("Cancel late in a send");
+            await B.waitFor(function () { var x = dlg(); return x === o && x.StatusTextText === NO_PORT && x.CloseButtonContent === CLOSE; },
+                15000, "the send to end under the question");
+            check(!!confirmEl() && !!asked(), "the question went away as the send ended");
+            var s = settings(), fr = await B.fresh();
+            check(fr.get(o.$id, "StatusTextText") === NO_PORT && fr.get(o.$id, "CloseButtonContent") === CLOSE
+                && !!fr.get(s.$id, "ConfirmDialog"), "the box's dialog differs with the question up on a fresh connection");
+            if (answer === KEEP) {
+                await press(cf[0], KEEP);
+                await B.waitFor(function () { return !confirmEl() && !asked(); }, 5000, "the question to close on Keep Sending");
+                await B.sleep(500);
+                check(dlg() === o && dialogEl() === d && f[0].textContent === CLOSE && f[1].disabled === false
+                    && words(d, ".fs-status") === NO_PORT, "Keep Sending did not leave the dialog with Close and the port's words");
+                fr = await B.fresh();
+                check(fr.get(o.$id, "CloseButtonContent") === CLOSE && fr.get(o.$id, "SendButtonIsEnabled") === true
+                    && !fr.get(s.$id, "ConfirmDialog"), "the box's dialog differs after Keep Sending on a fresh connection");
+            } else {
+                await press(cf[1], STOP);
+                await B.waitFor(function () { return !confirmEl() && !asked() && !dlg() && !dialogEl(); }, 8000,
+                    "Stop to close the question and the dialog");
+                fr = await B.fresh();
+                check(!fr.get(s.$id, "FlydigiScreenDialog") && !fr.get(s.$id, "ConfirmDialog"),
+                    "the box still holds the dialog or the question on a fresh connection");
+            }
+        }
+        await endUnderQuestion(KEEP);
+        await endUnderQuestion(STOP);
+        out.records.push({ line: 18, file: DLG, check: "while a send runs Close reads Cancel, and it asks PadForge's question as the settings' "
+            + "confirm over the dialog: Keep Sending closes the question and the send goes on, and Stop closes the question and the dialog. "
+            + "A send that ends while the question is up turns Close back under it, and then Keep Sending leaves the dialog with the port's "
+            + "words and Stop closes it, read on a fresh connection" });
+        out.records.push({ line: 82, file: DLG, check: "the status line goes through PadForge's steps for a pad on its cable, and a send "
+            + "ends with PadForge's words for a port that did not appear, left alone or under the question, read on a fresh connection" });
     }
 
     try {
