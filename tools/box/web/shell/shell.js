@@ -1651,6 +1651,10 @@
         if (switcher && !switcher.el.contains(e.target)) closeSwitcher(true);
         if (!dialog || dialog.kind !== "search" || $("content").contains(e.target)) return;
         if ($("tb-search").contains(e.target)) return;
+        // A press in a window over the page, a dialog or a window beside
+        // it (pages/profiles.js), never reaches the main window's handler
+        // that closes Search (MainWindow.xaml.cs 6146-6157).
+        if (e.target instanceof Element && e.target.closest(".pr-dialog-layer")) return;
         closeDialog(false);
     }, true);
 

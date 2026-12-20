@@ -23,6 +23,7 @@
         Common_Add: "Add",                                           // 65
         Common_Remove: "Remove",                                     // 66
         Common_OK: "OK",                                             // 67
+        Common_Refresh: "Refresh",                                   // 70
         Common_Copy: "Copy",                                         // 71
         Common_Duplicate: "Duplicate",                               // 73
         Common_Rename: "Rename",                                     // 74
@@ -281,6 +282,8 @@
         RemoteLink_AssignmentPermissionDescription: "Lets this peer assign its shared devices to this PC\u2019s " +
             "existing virtual controllers. Turning this off preserves existing assignments.", // 5728
         RemoteLink_AssignDevices: "Assign Shared Devices",            // 5731
+        RemoteLink_AssignmentDescription: "Pick a device, then the controllers on that PC it should drive.", // 5737
+        RemoteLink_SharedFromThisPc: "Shared from This PC",          // 5740
         KeyboardScreen_Subtitle: "Pick what it shows. Nothing changes until you save.", // 6093
         Dashboard_GameTelemetry: "Game Telemetry",                   // 6215
         Dashboard_GameTelemetryDescription: "Puts the telemetry driving games send, and Assetto Corsa\u2019s shared " +
@@ -1909,6 +1912,373 @@
         window.BoxDialogWindow.unmount(v, restore);
     }
 
+    // -- Remote Link: Assign Shared Devices --
+    // PadForge's RemoteAssignmentsDialog (Views/RemoteAssignmentsDialog.xaml
+    // and .xaml.cs), which a paired PC's Assign Shared Devices opens while
+    // that PC is online (ExtrasPage.xaml 1497-1499), a new one for each
+    // press (InputService.cs 721-730). The box runs the window's own lines
+    // and holds each one up in the Dashboard's RemoteAssignmentsDialogs
+    // until it closes (model/RemoteAssignments.cs). PadForge
+    // shows it with Show, so it stands beside the main window, which stays
+    // live (BoxDialogWindow.beside, pages/profiles.js). A DialogWindow at
+    // its defaults: 560 wide, no X, the body padded 22,14,22,16
+    // (DialogWindow.cs 31-38). The title names the other PC (.xaml.cs 37),
+    // and the line under it says what to do (8). The body (33-78): the
+    // devices this PC shares, the other PC's controllers with a box each
+    // that has the picked device drive it, and the line that says what the
+    // other PC answered. The foot (22-31): Refresh, DialogQuietButton, and
+    // Close, DialogButton, which is the cancel, so Escape closes the
+    // window. There is no default button. Opened by a key or the mouse, the
+    // window keeps the focus at its root, since the lists are off or
+    // collapsed while the first refresh waits (34, Common/InitialFocus.cs
+    // 34-48).
+    //
+    // Not ported: the devices' list's text search (wpf TextSearch.cs), and
+    // Page Up and Page Down in it (wpf ListBox.cs 474-480), as Custom
+    // Formats leaves them out. The lists scroll by pixels. A press on a
+    // list or a box while it is off moves the window in PadForge, since the
+    // press goes to the first part over it that is on (wpf UIElement.cs
+    // 2024-2075), here the window (DialogWindow.cs 57-65). Here it does
+    // nothing, as on Controller Presets' list (pages/pad-presets.js).
+    var raShown = [], raCount = 0;
+
+    function raCall(v, name, arg) {
+        if (v.live && raShown.indexOf(v) >= 0) v.src.invoke(v.obj, name, arg);
+    }
+
+    // A change to what the window shows that takes away, or turns off, the
+    // part with the focus leaves the focus at the window's root, as WPF
+    // moves it to the first part over that one that takes it
+    // (KeyboardDevice.cs 572-645), which in this window is the window
+    // itself, its body's scroll view taking none (Dialogs.xaml 631).
+    function raKeep(v, fn) {
+        return function () {
+            var had = v.layer.contains(document.activeElement);
+            fn();
+            var f = document.activeElement;
+            if (!had || !v.live || v.layer.hasAttribute("inert")) return;
+            if (!v.layer.contains(f) || f.disabled || f.closest("[hidden]") || (v.list.contains(f) && v.obj.DevicesBoxIsEnabled !== true))
+                v.frame.focus({ preventScroll: true });
+        };
+    }
+
+    // The devices' rows (DevicesBox, 37-40): DeviceRow on
+    // DialogRadioListItemLinks (17-19, Dialogs.xaml 315-343 and 364-367),
+    // each with its place in the box's list. A row's radio mark shows
+    // whether it is picked, and the device's Name (DisplayMemberPath, 38)
+    // follows it on one line, cut at the row's end. A row is read by the
+    // device's name (18).
+    function raDeviceRows(v) {
+        var items = Array.isArray(v.obj.DevicesItems) ? v.obj.DevicesItems : [];
+        v.list.textContent = "";
+        v.rows = [];
+        items.forEach(function (item, index) {
+            if (!known(item)) return;
+            var node = S.h("div", "pr-cf-row ra-device");
+            node.setAttribute("role", "option");
+            node.tabIndex = -1;
+            node.appendChild(S.h("span", "pr-cf-mark"));
+            var name = str(item.Name);
+            node.appendChild(S.h("span", "ra-device-name", name));
+            node.setAttribute("aria-label", name);
+            node.addEventListener("focus", function () { node.classList.toggle("kb", v.src.keyboardLast()); });
+            node.addEventListener("blur", function () { node.classList.remove("kb"); });
+            v.list.appendChild(node);
+            v.rows.push({ node: node, index: index });
+        });
+        v.stop = null;
+        raPicked(v, v.obj.DevicesSelectedIndex);
+    }
+
+    function raRowOf(v, t) {
+        return v.rows.filter(function (r) { return r.node.contains(t); })[0] || null;
+    }
+
+    // The picked row, one at most (SelectionMode Single), its mark filled,
+    // and the list's one Tab stop (TabNavigation Once, wpf ListBox.cs
+    // 61-63): the row that had the focus last, the picked one at first. A
+    // list that is off takes no focus.
+    function raPicked(v, at) {
+        v.rows.forEach(function (r) { r.node.setAttribute("aria-selected", r.index === at ? "true" : "false"); });
+        if (!v.stop || v.rows.indexOf(v.stop) < 0) v.stop = v.rows.filter(function (r) { return r.index === at; })[0] || v.rows[0] || null;
+        var on = v.obj.DevicesBoxIsEnabled === true;
+        v.rows.forEach(function (r) { r.node.tabIndex = on && r === v.stop ? 0 : -1; });
+    }
+
+    // While the window waits for the other PC, the list is off (49).
+    function raDevicesOn(v) {
+        var on = v.obj.DevicesBoxIsEnabled === true;
+        v.devicesFrame.classList.toggle("disabled", !on);
+        v.list.setAttribute("aria-disabled", on ? "false" : "true");
+        raPicked(v, v.obj.DevicesSelectedIndex);
+    }
+
+    // A pick (DeviceChanged, 136-139): the row is picked at once, as the
+    // list's selection changes before its handler runs, and the box, which
+    // asks the other PC about the device, answers with what it holds. A
+    // pick of -1 lets the picked row go. The page reads the pick back 400
+    // ms later, as a binding reads its source back (pages/pad-kit.js,
+    // settle).
+    function raPick(v, index) {
+        if (v.obj.DevicesBoxIsEnabled !== true || index === v.obj.DevicesSelectedIndex) return;
+        raPicked(v, index);
+        raCall(v, "DeviceChanged", { index: index });
+        v.src.settle(v.obj, "DevicesSelectedIndex", function (now) { raPicked(v, now); });
+    }
+
+    // FocusItem as ListBox runs it (wpf ListBox.cs 898-932 and 965-976):
+    // the focus to the row, which brings it into view, and the row picked
+    // unless Control is down.
+    function raGo(v, row, ctrl) {
+        v.stop = row;
+        raPicked(v, v.obj.DevicesSelectedIndex);
+        row.node.focus({ preventScroll: true });
+        row.node.scrollIntoView({ block: "nearest", inline: "nearest" });
+        if (!ctrl) raPick(v, row.index);
+    }
+
+    // The presses and keys the list takes, as Copy From's do
+    // (pages/profiles.js, cfPointer and cfKeys). A press of the left or the
+    // right button on a row gives it the focus and picks it, or with
+    // Control lets it go when it was picked (wpf ListBoxItem.cs 241-274,
+    // ListBox.cs 691-712). Up and Down go a row and stop at the ends, Home
+    // and End go to the first and the last row, and each picks the row it
+    // goes to unless Control is down. Space picks the row with the focus,
+    // and with Control lets a picked one go (ListBox.cs 300-480). A pick
+    // turns the list off until the other PC answers, which also ends a
+    // press held over the rows (wpf MouseDevice.cs 694-760).
+    function raDeviceInput(v) {
+        v.src.listen(v.list, "mousedown", function (e) {
+            if (e.button !== 0 && e.button !== 2) return;
+            var r = raRowOf(v, e.target);
+            if (!r) return;
+            e.preventDefault();
+            if (v.obj.DevicesBoxIsEnabled !== true) return;
+            v.stop = r;
+            raPicked(v, v.obj.DevicesSelectedIndex);
+            r.node.focus({ preventScroll: true });
+            r.node.scrollIntoView({ block: "nearest", inline: "nearest" });
+            if (v.obj.DevicesSelectedIndex !== r.index) raPick(v, r.index);
+            else if (e.ctrlKey) raPick(v, -1);
+        });
+        v.src.listen(v.list, "keydown", function (e) {
+            var r = raRowOf(v, e.target);
+            if (!r || e.altKey || e.metaKey || e.isComposing || v.obj.DevicesBoxIsEnabled !== true) return;
+            var i = v.rows.indexOf(r), next = null;
+            switch (e.key) {
+                case "ArrowUp":
+                case "ArrowDown":
+                    r.node.scrollIntoView({ block: "nearest", inline: "nearest" });
+                    next = v.rows[e.key === "ArrowUp" ? i - 1 : i + 1] || null;
+                    if (!next) return;
+                    break;
+                case "Home": next = v.rows[0]; break;
+                case "End": next = v.rows[v.rows.length - 1]; break;
+                case " ":
+                    e.preventDefault();
+                    if (v.obj.DevicesSelectedIndex !== r.index) raPick(v, r.index);
+                    else if (e.ctrlKey) raPick(v, -1);
+                    return;
+                default:
+                    return;
+            }
+            e.preventDefault();
+            raGo(v, next, e.ctrlKey);
+        });
+        v.src.listen(v.list, "focusin", function (e) {
+            var r = raRowOf(v, e.target);
+            if (!r || r === v.stop) return;
+            v.stop = r;
+            raPicked(v, v.obj.DevicesSelectedIndex);
+        });
+        v.src.listen(v.list, "contextmenu", function (e) { e.preventDefault(); });
+    }
+
+    // The other PC's controllers (SlotsList, 52-69): a row for each, a
+    // Border at least 42 tall with 12 at its sides and 4 over and under and
+    // a line over it but the first, holding a CheckBox with the
+    // controller's Name, checked while the device drives it (Assigned,
+    // OneWay) and on while Enabled and the list is (59, 50). The box stands
+    // 11 back into the row's side, since the check box keeps 11 before its
+    // mark (-11,0,0,0). A click turns the box over as WPF's does before its
+    // Click (ToggleButton.cs 245-249) and sends AssignmentClicked with the
+    // controller's Index (126-134). The box asks the other PC and answers
+    // with new rows. A click the box did not take, with no new rows and the
+    // list still on 400 ms later, gets its row back as the box holds it.
+    function raSlotRows(v) {
+        var d = v.obj, items = Array.isArray(d.SlotsItems) ? d.SlotsItems : [];
+        v.slots.textContent = "";
+        v.boxes = [];
+        items.forEach(function (slot) {
+            if (!known(slot)) return;
+            var row = S.h("div", "ra-slot");
+            var lab = S.h("label", "ui-check ra-check");
+            lab.setAttribute("data-ui", "CheckBox");
+            var input = document.createElement("input");
+            input.type = "checkbox";
+            input.checked = slot.Assigned === true;
+            lab.appendChild(input);
+            lab.appendChild(S.h("span", "ui-check-text", str(slot.Name)));
+            row.appendChild(lab);
+            v.slots.appendChild(row);
+            input.addEventListener("change", function () {
+                var was = d.SlotsItems;
+                raCall(v, "AssignmentClicked", { index: slot.Index });
+                v.src.later(400, function () {
+                    if (d.SlotsItems === was && d.SlotsListIsEnabled === true) raKeep(v, function () { raSlotRows(v); })();
+                });
+            });
+            v.boxes.push({ input: input, lab: lab, slot: slot });
+        });
+        if (UI && UI.upgrade) UI.upgrade(v.slots);
+        raSlotsOn(v);
+    }
+
+    function raSlotsOn(v) {
+        var on = v.obj.SlotsListIsEnabled === true;
+        v.boxes.forEach(function (b) {
+            var en = on && b.slot.Enabled === true;
+            b.input.disabled = !en;
+            b.lab.classList.toggle("disabled", !en);
+        });
+    }
+
+    // The body (33-78) in its order.
+    function raBody(v) {
+        var d = v.obj;
+        // Shared from This PC (34-35): DialogHead3 with nothing over it.
+        var head = S.h("div", "pr-dlg-head3 ra-head", W.RemoteLink_SharedFromThisPc);
+        head.setAttribute("role", "heading");
+        head.setAttribute("aria-level", "2");
+        v.body.appendChild(head);
+        // DevicesFrame (36-41): DialogList around the devices' list, at most
+        // 210 tall in a scroll view of its own, read by the heading's words
+        // (40). It shows once a refresh found a device (.xaml.cs 41 and 82).
+        var frame = v.devicesFrame = S.h("div", "pr-cf-list ra-devices");
+        var listEl = v.list = S.h("div", "ra-scroll");
+        listEl.setAttribute("role", "listbox");
+        listEl.setAttribute("aria-label", W.RemoteLink_SharedFromThisPc);
+        listEl.setAttribute("data-ui", "ScrollViewer");
+        frame.appendChild(listEl);
+        v.body.appendChild(frame);
+        // ControllersBlock (44-72): the heading that names the other PC
+        // beside the profile it has loaded, 8 apart and wrapping as a
+        // FlexLinePanel does (45-49), 12 under the devices and 8 over the
+        // controllers' list, which is DialogList around a scroll view at
+        // most 210 tall. It shows while the other PC's answer lists a
+        // controller at least (.xaml.cs 64-68).
+        var block = v.block = S.h("div", "ra-controllers");
+        var line = S.h("div", "ra-controllers-head");
+        var on = S.h("div", "pr-dlg-head3 ra-controllers-on");
+        on.setAttribute("role", "heading");
+        on.setAttribute("aria-level", "2");
+        var profile = S.h("div", "ra-profile");
+        line.appendChild(on);
+        line.appendChild(profile);
+        block.appendChild(line);
+        var slotsFrame = S.h("div", "pr-cf-list");
+        var slots = v.slots = S.h("div", "ra-scroll");
+        slots.setAttribute("data-ui", "ScrollViewer");
+        slotsFrame.appendChild(slots);
+        block.appendChild(slotsFrame);
+        v.body.appendChild(block);
+        // StatusText (76-77): 8 under the lists, 13 in the secondary text,
+        // wrapping, read out as it changes, and gone while it says nothing
+        // (.xaml.cs 56-60).
+        var status = S.h("div", "ra-status");
+        status.setAttribute("aria-live", "polite");
+        v.body.appendChild(status);
+
+        function shown() {
+            frame.hidden = d.DevicesFrameVisible !== true;
+            block.hidden = d.ControllersBlockVisible !== true;
+        }
+        function texts() {
+            on.textContent = str(d.ControllersOnTextText);
+            profile.textContent = str(d.ProfileTextText);
+            status.textContent = str(d.StatusTextText);
+            status.hidden = d.StatusTextVisible !== true;
+        }
+        v.rows = [];
+        v.boxes = [];
+        raDeviceRows(v);
+        raDevicesOn(v);
+        raSlotRows(v);
+        shown();
+        texts();
+        raDeviceInput(v);
+        // A press on a box that is off moves no focus.
+        v.src.listen(slots, "mousedown", function (e) {
+            var lab = e.target.closest(".ui-check");
+            var input = lab && lab.querySelector("input");
+            if (input && input.disabled) e.preventDefault();
+        });
+        v.src.watch(d, "DevicesItems", raKeep(v, function () { raDeviceRows(v); }));
+        v.src.watch(d, "DevicesSelectedIndex", function (now) { raPicked(v, now); });
+        v.src.watch(d, "DevicesBoxIsEnabled", raKeep(v, function () { raDevicesOn(v); }));
+        v.src.watch(d, ["DevicesFrameVisible", "ControllersBlockVisible"], raKeep(v, shown));
+        v.src.watch(d, ["ControllersOnTextText", "ProfileTextText", "StatusTextText", "StatusTextVisible"], texts);
+        v.src.watch(d, "SlotsItems", raKeep(v, function () { raSlotRows(v); }));
+        v.src.watch(d, "SlotsListIsEnabled", raKeep(v, function () { raSlotsOn(v); }));
+    }
+
+    // The foot (22-31): Refresh leads it, and Close stands against its end
+    // (DialogFootPanel, EndsApart, Dialogs.xaml 27-31). Refresh asks the
+    // other PC again (140), and is off while the window waits (51). Close
+    // closes the window (141).
+    function raFoot(v) {
+        var d = v.obj;
+        var refresh = S.h("button", "ui-button pr-dlg-button ra-quiet ra-refresh", W.Common_Refresh);
+        refresh.type = "button";
+        refresh.addEventListener("click", function () { raCall(v, "RefreshClicked"); });
+        var close = S.h("button", "ui-button pr-dlg-button", W.Common_Close);
+        close.type = "button";
+        close.addEventListener("click", function () { v.cancel(); });
+        v.foot.appendChild(refresh);
+        v.foot.appendChild(close);
+        function refreshOn() { refresh.disabled = d.RefreshButtonIsEnabled !== true; }
+        refreshOn();
+        v.src.watch(d, "RefreshButtonIsEnabled", raKeep(v, refreshOn));
+    }
+
+    function openRa(d) {
+        var Win = window.BoxDialogWindow;
+        var v = Win.view(d, document.activeElement);
+        raShown.push(v);
+        v.cancel = function () { raCall(v, "CloseClicked"); };
+        v.enter = null;
+        // The rows' focus visual reads which input came last, which the
+        // Source follows from its first call on.
+        v.src.keyboardLast();
+        Win.frame(v, str(d.TitleText), { id: "ra-dlg-" + (++raCount), cls: "ra-dialog" });
+        Win.subtitle(v, W.RemoteLink_AssignmentDescription);
+        var title = v.frame.querySelector(".pr-dlg-title");
+        v.src.watch(d, "TitleText", function (now) { title.textContent = str(now); });
+        raBody(v);
+        raFoot(v);
+        Win.beside(v);
+        Win.run(v);
+        if (!v.layer.hasAttribute("inert")) v.frame.focus({ preventScroll: true });
+    }
+
+    function closeRa(v, restore) {
+        var at = raShown.indexOf(v);
+        if (at < 0) return;
+        raShown.splice(at, 1);
+        [v.list, v.slots].forEach(function (s) { if (s && s.boxBar && s.boxBar.stop) s.boxBar.stop(); });
+        window.BoxDialogWindow.unmount(v, restore);
+    }
+
+    // The windows up, from the Dashboard's list: a window whose object left
+    // it closes, and one new to it opens on top, in the list's order.
+    function syncRa(engine) {
+        var now = engine ? list(engine.RemoteAssignmentsDialogs).filter(known) : [];
+        raShown.slice().forEach(function (v) { if (now.indexOf(v.obj) < 0) closeRa(v, true); });
+        now.forEach(function (d) {
+            if (!raShown.some(function (v) { return v.obj === d; })) openRa(d);
+        });
+    }
+
     // The dialogs the Dashboard holds (root.Live.Engine), from each graph
     // on, as pages/pad-presets.js follows Controller Presets: a new dialog
     // in place of the one shown, none when it goes back to null. Each shows
@@ -1930,6 +2300,7 @@
             [rootSrc, liveSrc, engineSrc].forEach(function (s) { if (s) s.close(); });
             liveSrc = engineSrc = null;
             followed.forEach(function (f) { f.close(false); });
+            raShown.slice().forEach(function (v) { closeRa(v, false); });
             var Kit = window.BoxPadKit;
             if (!Kit || !window.BoxDialogWindow) return;
             rootSrc = new Kit.Source();
@@ -1946,7 +2317,11 @@
                 engineSrc = new Kit.Source();
                 engine = live ? known(live.Engine) : null;
                 if (engine) followed.forEach(function (f) { engineSrc.watch(engine, f.prop, function () { sync(f); }); });
+                // Remote Link's Assign Shared Devices windows, beside the
+                // page (syncRa).
+                if (engine) engineSrc.watch(engine, "RemoteAssignmentsDialogs", function () { syncRa(engine); });
                 followed.forEach(sync);
+                syncRa(engine);
             }
             function followLive() {
                 if (liveSrc) liveSrc.close();

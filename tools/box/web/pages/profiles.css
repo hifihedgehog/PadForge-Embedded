@@ -438,6 +438,11 @@
    ground over the whole page that takes every press, as the main window
    takes none while its modal dialog is open. */
 .pr-dialog-layer { position: fixed; inset: 0; z-index: 90; }
+/* A window PadForge opens with Show stands beside the page, which stays
+   live: its ground takes no press, and only the window does
+   (pages/profiles.js, mountBeside). */
+.pr-dialog-layer.beside { pointer-events: none; }
+.pr-dialog-layer.beside > .pr-dialog { pointer-events: auto; }
 /* The window (Dialogs.xaml 593-694): 560 wide and as tall as its content,
    up to the cap pages/profiles.js sets, its parts on the card fill, which
    covers its Mica in the dark theme. Its body text is 14 in the body

@@ -1247,3 +1247,83 @@
 /* Why the password was not taken (38-39): 160 in and 4 under the rows,
    13 and wrapping, in the wait color. */
 .rpw-dialog .rpw-error { margin: 4px 0 0 160px; font-size: 13px; overflow-wrap: break-word; color: var(--WaitBrush); }
+/* Remote Link's Assign Shared Devices: PadForge's RemoteAssignmentsDialog
+   (Views/RemoteAssignmentsDialog.xaml at bb59658c8), a window beside the
+   page (pages/profiles.js, mountBeside). Shared from This PC (34-35):
+   DialogHead3 with nothing over it and 8 under it. */
+.ra-dialog .pr-dlg-head3.ra-head { margin: 0 0 8px; }
+/* The devices' list (36-41) and the controllers' (52-53): at most 210
+   tall in a scroll view of their own that scrolls up and down, never
+   sideways. */
+.ra-dialog .ra-scroll { max-height: 210px; overflow-x: hidden; overflow-y: auto; outline: none; }
+/* A device's row (DeviceRow on DialogRadioListItemLinks, 17-19,
+   Dialogs.xaml 364-367): 42 tall at the least, 12 at its sides and 4 over
+   and under. The device's Name follows the mark on one line, cut where
+   the row's padding starts, as the text DisplayMemberPath shows neither
+   wraps nor trims. */
+.ra-dialog .pr-cf-row.ra-device { min-height: 42px; padding: 4px 12px; }
+.ra-dialog .ra-device-name { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; }
+/* While the window waits the list is off. Its rows take no hover fill,
+   since the pointer is over the first part above them that is on (wpf
+   UIElement.cs 2024-2075), an unpicked mark is a clear ring in the
+   disabled stroke, and the picked one stands at 0.7 (wpfui
+   RadioButton.xaml 250-270, Dark.xaml 568 and 571). */
+.ra-dialog .ra-devices.disabled .pr-cf-row:hover { background: transparent; }
+.ra-dialog .ra-devices.disabled .pr-cf-mark { border-color: var(--ControlStrongStrokeColorDisabled); background: transparent; }
+.ra-dialog .ra-devices.disabled .pr-cf-row[aria-selected="true"] > .pr-cf-mark {
+    border-color: var(--AccentFillColorDefaultBrush);
+    background: var(--AccentFillColorDefaultBrush);
+    opacity: 0.7;
+}
+/* The other PC's controllers (44-72): 12 under the devices, the heading
+   that names the other PC, DialogHead3 with no margin, and 8 after it the
+   profile at 13 in the tertiary text, in the middle of their line, which
+   wraps (FlexLinePanel with Gap 8 and its LineGap of 8,
+   Controls/FlexLinePanel.cs 54-60 and 334-366), 8 over the list. Each
+   stays on one line, cut at the line's end (172-189). */
+.ra-dialog .ra-controllers-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin: 12px 0 8px; }
+.ra-dialog .ra-controllers-head > * { flex: none; max-width: 100%; overflow: hidden; white-space: nowrap; }
+.ra-dialog .pr-dlg-head3.ra-controllers-on { margin: 0; }
+.ra-dialog .ra-profile { align-self: center; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+/* A controller's row (55-61): a Border at least 42 tall with 12 at its
+   sides and 4 over and under, a line of 1 in the pane line over it but
+   the first, holding its CheckBox in its middle, 11 back into the row's
+   side. A name too long for the row is cut where the row's padding
+   starts. */
+.ra-dialog .ra-slot {
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    min-height: 42px;
+    padding: 4px 12px;
+    border-top: var(--Hairline) solid var(--SteelPaneLineBrush);
+}
+.ra-dialog .ra-slot:first-child { border-top: 0; }
+.ra-dialog .ui-check.ra-check { max-width: calc(100% + 11px); margin-left: -11px; overflow: hidden; }
+/* StatusText (76-77): 8 under the lists, 13 in the secondary text,
+   wrapping. */
+.ra-dialog .ra-status { margin-top: 8px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; overflow-wrap: break-word; }
+/* Refresh (24-26): DialogQuietButton (Dialogs.xaml 59-67) on
+   QuietPlainButton (App.xaml 947-958), drawn as Chat Commands' Restore
+   Usual Words is, and while it is off, its words in the disabled color on
+   no fill (wpfui Button.xaml 203-206). It leads the foot, and Close stands
+   against its end (DialogFootPanel, EndsApart, Dialogs.xaml 27-31). */
+.ra-dialog .ui-button.ra-quiet {
+    min-height: 36px;
+    padding: 0 16px;
+    border-color: transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 14px;
+}
+.ra-dialog .ui-button.ra-quiet:hover:not(:disabled) { border-color: transparent; background: var(--ButtonBackgroundPointerOver); }
+.ra-dialog .ui-button.ra-quiet:active:not(:hover):not(:disabled) { border-color: transparent; background: transparent; }
+.ra-dialog .ui-button.ra-quiet:hover:active:not(:disabled) {
+    border-color: transparent;
+    background: var(--ButtonBackgroundPressed);
+    color: var(--ButtonForegroundPressed);
+}
+.ra-dialog .ui-button.ra-quiet:disabled { border-color: transparent; background: transparent; color: var(--ButtonForegroundDisabled); }
+.ra-dialog .pr-dlg-foot { align-items: center; }
+.ra-dialog .pr-dlg-foot > .ra-refresh + .pr-dlg-button { margin-left: auto; }

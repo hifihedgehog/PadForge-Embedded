@@ -896,6 +896,10 @@
         v.src.listen(document, "keydown", function (e) {
             if (!v.live || e.isComposing || v.layer.hasAttribute("inert") || overWindow(v, e.target)) return;
             if (!v.layer.contains(e.target)) {
+                // A window beside the page has no claim on a key pressed
+                // while the focus is on the page or in another window
+                // (mountBeside).
+                if (v.beside) return;
                 // The focus is on no element in the dialog: the key is the
                 // dialog's own, at its root.
                 e.preventDefault();
@@ -1265,6 +1269,10 @@
     // that was active before it (Window.cs 4460-4471). The window left on
     // top then takes the focus (wakeTop).
     function unmountWindow(v, restore) {
+        if (v.beside) {
+            unmountBeside(v, restore);
+            return;
+        }
         var wasTop = openViews[openViews.length - 1] === v;
         v.live = false;
         if (v.drop) v.drop();
@@ -1282,6 +1290,178 @@
         if (b && b.isConnected && typeof b.focus === "function") b.focus({ preventScroll: true });
         wakeTop();
     }
+
+    // -- Windows beside the page --
+    // A window PadForge opens with Show, not ShowDialog, such as Remote
+    // Link's Assign Shared Devices (RemoteAssignmentsDialog.xaml 10-14,
+    // InputService.cs 721-730). It stands over the page as a window the main
+    // window owns stands over it, and the page stays live beside it: the
+    // window turns nothing off, and takes only the presses that land on it
+    // and the keys pressed while the focus is in it. Each one that opens
+    // goes on top of those already up. A press on one brings it on top with
+    // the focus where it had it, as a press on a window that is not active
+    // activates it (wine dlls/win32u/message.c 2828-2856), an activated
+    // window goes on top (reactos win32ss/user/ntuser/focus.c 473-490), and
+    // it gives the focus back to the element that had it
+    // (HwndKeyboardInputProvider.cs 456-485). A press on the page takes the
+    // focus back to the page. A window ShowDialog opens turns these off as
+    // it turns off the page, and they stay under it (mountWindow,
+    // mountLayer). besideViews holds them bottom to top, and pageLast the
+    // element that had the focus on the page as it last left the page for
+    // one of them.
+    var besideViews = [], pageLast = null;
+
+    // Whether n is on the page, in PadForge's main window, where it can
+    // take the focus now.
+    function onPage(n) {
+        var shell = document.getElementById("shell");
+        return !!n && !!shell && shell.contains(n) && !n.closest("[inert]");
+    }
+
+    function besideOf(n) {
+        for (var i = besideViews.length - 1; i >= 0; i--) if (n && besideViews[i].layer.contains(n)) return besideViews[i];
+        return null;
+    }
+
+    // Puts a window beside the page on top of the others beside it, or,
+    // while a dialog is open, under it and turned off until it goes
+    // (mountLayer). The page then runs it (runWindow) and gives it the
+    // focus.
+    function mountBeside(v) {
+        v.beside = true;
+        v.layer.classList.add("beside");
+        v.frame.removeAttribute("aria-modal");
+        if (onPage(document.activeElement)) pageLast = document.activeElement;
+        besideViews.push(v);
+        mountLayer(v.layer, -1);
+        if (UI && UI.upgrade) UI.upgrade(v.layer);
+        refuseDrops(v.layer);
+    }
+
+    // A window beside the page that takes the focus again takes it where it
+    // had it, or at its root.
+    function wakeBeside(w) {
+        var f = w.lastFocus;
+        if (f && f.isConnected && w.layer.contains(f) && !f.closest("[hidden]")) f.focus({ preventScroll: true });
+        if (!w.layer.contains(document.activeElement)) w.frame.focus({ preventScroll: true });
+    }
+
+    // Takes a window beside the page away. When it had the focus and
+    // restore is set, the focus goes to the window under it, as Windows
+    // activates the next window down when the active one closes (wine
+    // dlls/win32u/window.c 4420-4459, reactos win32ss/user/ntuser/winpos.c
+    // 397-470): the window beside the page under it, or else the page, with
+    // the element that had the focus there. Windows tries a popup window's
+    // owner first, and a WPF window is never a popup window (Window.cs
+    // 2632-2638).
+    function unmountBeside(v, restore) {
+        var had = v.layer.contains(document.activeElement);
+        v.live = false;
+        if (v.drop) v.drop();
+        closeLists(v.layer);
+        if (v.body.boxBar && v.body.boxBar.stop) v.body.boxBar.stop();
+        v.src.close();
+        v.layer.remove();
+        var at = besideViews.indexOf(v);
+        if (at >= 0) besideViews.splice(at, 1);
+        turnedOff = turnedOff.filter(function (t) { return t.el !== v.layer; });
+        if (!restore || !had) return;
+        var under = besideViews[besideViews.length - 1];
+        if (under && !under.layer.hasAttribute("inert")) {
+            wakeBeside(under);
+            return;
+        }
+        var b = onPage(pageLast) ? pageLast : v.before;
+        if (b && b.isConnected && typeof b.focus === "function") b.focus({ preventScroll: true });
+    }
+
+    // Moves a layer before another, its parts scrolled where they were, as
+    // an element that leaves the page loses its scroll offset (chromium
+    // third_party/blink/renderer/core/dom/element.cc 4541-4573).
+    function moveBefore(layer, mark) {
+        var kept = [];
+        Array.prototype.forEach.call(layer.querySelectorAll("*"), function (n) {
+            if (n.scrollTop || n.scrollLeft) kept.push([n, n.scrollTop, n.scrollLeft]);
+        });
+        mark.before(layer);
+        kept.forEach(function (k) {
+            k[0].scrollTop = k[1];
+            k[0].scrollLeft = k[2];
+        });
+    }
+
+    // A press moves the focus between the page and the windows beside it.
+    // Before the press moves it, the window or the page it leaves keeps the
+    // element that had it. A press on a window brings the window on top,
+    // and gives it the focus unless the press gives it to the part
+    // pressed, and the press goes on to that part, as a window activated by
+    // a press takes the press too (wine dlls/win32u/message.c 2848-2850).
+    // The windows over it move under it, not it over them, since the
+    // browser drops the click of a press whose element leaves the page
+    // before the release (chromium third_party/blink/renderer/core/input/
+    // mouse_event_manager.cc 495-509). A press on the page from a window
+    // gives the page the focus back.
+    document.addEventListener("mousedown", function (e) {
+        if (!besideViews.length || !(e.target instanceof Element)) return;
+        var had = document.activeElement, from = besideOf(had), to = besideOf(e.target);
+        if (from) from.lastFocus = had;
+        else if (onPage(had)) pageLast = had;
+        if (to) {
+            if (to.layer.hasAttribute("inert") || !to.frame.contains(e.target)) return;
+            var at = besideViews.indexOf(to);
+            if (at < besideViews.length - 1) {
+                besideViews.slice(at + 1).forEach(function (o) { moveBefore(o.layer, to.layer); });
+                besideViews.splice(at, 1);
+                besideViews.push(to);
+            }
+            if (!to.layer.contains(document.activeElement)) wakeBeside(to);
+            return;
+        }
+        if (!from || !onPage(e.target)) return;
+        if (onPage(pageLast)) pageLast.focus({ preventScroll: true });
+        else if (had && typeof had.blur === "function") had.blur();
+    }, true);
+
+    // The keyboard's stops on the page and in every window over it, in the
+    // page's order. A radio button that is not checked is no stop while
+    // another of its group is, as Tab takes a group's checked one.
+    function pageStops() {
+        return Array.prototype.filter.call(document.body.querySelectorAll("button, input, select, textarea, a[href], [tabindex]"), function (x) {
+            if (x.tabIndex < 0 || x.disabled || x.closest("[inert]") || !x.getClientRects().length) return false;
+            if (x.type !== "radio" || x.checked || !x.name) return true;
+            return !document.querySelector('input[type="radio"][name="' + x.name + '"]:checked');
+        });
+    }
+
+    // Tab on the page goes round the page's own stops, as the main window's
+    // Tab goes round its own (KeyboardNavigation Cycle, Window.cs 62), and
+    // never into a window beside the page, which is a window of its own.
+    // Those windows come after the page in the page's order, so only a Tab
+    // past the page's last stop needs turning back to its first. While a
+    // dialog is open the dialog takes Tab (dialogKeys), and while one of
+    // the shell's dialogs is, the shell does (shell/shell.js, cycle).
+    document.addEventListener("keydown", function (e) {
+        if (e.key !== "Tab" || e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented || e.isComposing) return;
+        if (!besideViews.length || openViews.length) return;
+        var at = document.activeElement, pages = document.getElementById("pages");
+        if (besideOf(at) || (at && at.closest && at.closest(".pr-dialog-layer")) || (pages && pages.hasAttribute("inert"))) return;
+        // The stop the browser's Tab takes next: the first after the focus,
+        // or the first of all with nothing focused, and Shift+Tab's the
+        // last before it, or the last of all.
+        var stops = pageStops(), next = null, none = !at || at === document.body;
+        for (var i = 0; i < stops.length; i++) {
+            if (stops[i] === at) continue;
+            var after = none || (at.compareDocumentPosition(stops[i]) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+            if (e.shiftKey ? none || !after : after) {
+                next = stops[i];
+                if (!e.shiftKey) break;
+            }
+        }
+        if (!next || !besideOf(next)) return;
+        var own = stops.filter(function (x) { return !x.closest(".pr-dialog-layer"); });
+        e.preventDefault();
+        if (own.length) (e.shiftKey ? own[own.length - 1] : own[0]).focus();
+    }, true);
 
     function windowView(obj, before) {
         return { obj: obj, src: new global.BoxPadKit.Source(), before: before, rank: 0, seq: 0, lastFocus: null, wake: null, drop: null, left: 0, top: 0, live: false, enter: null };
@@ -1357,7 +1537,9 @@
     // (openViews), and one that can open under another sets v.wake, which
     // puts the focus where the window puts it as it opens (wakeTop).
     // layer(el, rank) puts a layer that is no window at its rank
-    // (mountLayer). moreRow(parent, o) draws a DialogMoreRow.
+    // (mountLayer). beside(v) in place of mount(v) shows a window PadForge
+    // opens with Show, beside the page (mountBeside), which unmount takes
+    // away as well. moreRow(parent, o) draws a DialogMoreRow.
     // confirm(v, w, act) draws PadForge's confirm in place of frame, and
     // ask(w) asks one and resolves to the answer (confirmFrame and
     // askConfirm).
@@ -1365,6 +1547,7 @@
         view: windowView,
         frame: dialogWindow,
         mount: mountWindow,
+        beside: mountBeside,
         layer: mountLayer,
         run: runWindow,
         unmount: unmountWindow,
