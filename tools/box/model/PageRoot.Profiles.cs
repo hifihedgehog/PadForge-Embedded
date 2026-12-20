@@ -163,8 +163,10 @@ public sealed partial class PageRoot
     /// (ShiftDialog.cs), the confirm a pad's page asks, which its pad holds
     /// too (Confirm.cs), since ConfirmDialog.Show waits in ShowDialog
     /// (ConfirmDialog.xaml.cs 56-65), a pad's Release Test window, which
-    /// its pad holds as well (ReleaseTest.cs), the Devices page's SDL mapping
-    /// dialog, which the Devices view model holds (SdlMapping.cs), the
+    /// its pad holds as well (ReleaseTest.cs), a pad's Record a Gesture
+    /// dialog, which its pad holds too (TouchpadRecorder.cs), the Devices
+    /// page's SDL mapping dialog, which the Devices view model holds
+    /// (SdlMapping.cs), the
     /// Settings page's Add Rows and Download From, which the settings hold
     /// (DownloadFrom.cs), Controller Presets, which the settings hold
     /// (ManagePresets.cs), and the Extras page's Chat Commands and custom
@@ -215,7 +217,7 @@ public sealed partial class PageRoot
             if (pad.IconPicker is { } picker)
                 return ReferenceEquals(target, picker) ? null : "the icon picker is open";
         object profile = s.ProfileDialog, import = s.ImportConfigDialog, copyFrom = s.CopyFromDialog, shift = null, confirm = null, pick = null,
-            release = null, sdl = vm.Devices?.SdlMappingDialog, presets = s.ManageProfilesDialog,
+            release = null, recorder = null, sdl = vm.Devices?.SdlMappingDialog, presets = s.ManageProfilesDialog,
             addRows = s.SdlMappingDialog, downloadFrom = s.DownloadFromDialog, chat = vm.Dashboard?.ChatCommandsDialog;
         var telemetry = vm.Dashboard?.CustomTelemetryFormatsDialog;
         object screen = s.KeyboardScreenDialog;
@@ -224,16 +226,18 @@ public sealed partial class PageRoot
             shift ??= pad.ShiftDialog;
             confirm ??= pad.ConfirmDialog;
             release ??= pad.ReleaseTestDialog;
+            recorder ??= pad.TouchpadRecorder;
             pick ??= pad.PickSoundDialog;
         }
-        if (profile == null && import == null && copyFrom == null && shift == null && confirm == null && release == null
+        if (profile == null && import == null && copyFrom == null && shift == null && confirm == null && release == null && recorder == null
             && sdl == null && presets == null && addRows == null && downloadFrom == null && chat == null && telemetry == null && screen == null
             && pick == null)
             return null;
         if (presets != null && confirm != null && ReferenceEquals(target, presets)) return "a dialog is open";
         if (target != null && (ReferenceEquals(target, profile) || ReferenceEquals(target, import)
             || ReferenceEquals(target, copyFrom) || ReferenceEquals(target, shift) || ReferenceEquals(target, confirm)
-            || ReferenceEquals(target, release) || ReferenceEquals(target, sdl) || ReferenceEquals(target, presets)
+            || ReferenceEquals(target, release) || ReferenceEquals(target, recorder) || ReferenceEquals(target, sdl)
+            || ReferenceEquals(target, presets)
             || ReferenceEquals(target, addRows) || ReferenceEquals(target, downloadFrom) || ReferenceEquals(target, chat)
             || ReferenceEquals(target, telemetry) || ReferenceEquals(target, screen) || ReferenceEquals(target, pick)))
             return null;

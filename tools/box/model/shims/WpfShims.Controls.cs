@@ -448,12 +448,6 @@ namespace System.Windows.Input
         public static IInputElement FocusedElement => null;
     }
 
-    /// <summary>A mouse button's event (PresentationCore/System/Windows/
-    /// Input/MouseButtonEventArgs.cs 9, dotnet/wpf, MIT). The box has no
-    /// mouse, so the event carries nothing of its own.</summary>
-    [BoxModel.WpfShim]
-    public class MouseButtonEventArgs : RoutedEventArgs { }
-
     /// <summary>A key's event (PresentationCore/System/Windows/Input/
     /// KeyEventArgs.cs 10, dotnet/wpf, MIT) as far as its key goes (Key,
     /// 59). The page sends the key it took.</summary>

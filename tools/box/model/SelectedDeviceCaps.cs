@@ -194,6 +194,11 @@ namespace PadForge.Views
             vm.ActiveDeviceConfigPropertyChanged += page.OnDeviceConfigChanged;
             if (vm.MappedDevices != null)
                 vm.MappedDevices.CollectionChanged += page.OnMappedDevicesChanged;
+            // OnDataContextChanged (730-731): the Touchpad card's Record and a
+            // custom gesture's Remove, which open the Record a Gesture dialog
+            // and delete the gesture (lines.json PadPage.TouchpadRecorder.cs).
+            vm.RecordTouchpadGestureRequested += page.OnRecordTouchpadGestureRequested;
+            vm.DeleteTouchpadGestureRequested += page.OnDeleteTouchpadGestureRequested;
             // The constructor (143): a change of language composes the route
             // line again (2402-2406). Strings holds the page weakly
             // (Strings.Designer.cs 46, 71), and the pad holds the page.

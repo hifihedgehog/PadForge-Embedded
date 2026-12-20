@@ -1137,6 +1137,26 @@ namespace System.Windows
         public void Measure(Size availableSize) { }
         public void Arrange(Rect finalRect) { }
         public Point TranslatePoint(Point point, UIElement relativeTo) => point;
+
+        /// <summary>WPF's mouse and touch capture (UIElement.cs 2463-2477 and
+        /// 4549-4574). The page holds the pointer on the surface it draws from
+        /// the press to the release (TouchpadRecorder.cs), so the capture is
+        /// the page's, and the box says it held.</summary>
+        public bool CaptureMouse() => true;
+        public void ReleaseMouseCapture() { }
+
+        public bool CaptureTouch(Input.TouchDevice touchDevice)
+        {
+            ArgumentNullException.ThrowIfNull(touchDevice);
+            return true;
+        }
+
+        public bool ReleaseTouchCapture(Input.TouchDevice touchDevice)
+        {
+            ArgumentNullException.ThrowIfNull(touchDevice);
+            return true;
+        }
+
         protected virtual void OnRender(Media.DrawingContext drawingContext) { }
         protected virtual Size MeasureCore(Size availableSize) => default;
         protected virtual void ArrangeCore(Rect finalRect) { }
