@@ -19,8 +19,16 @@
 // Seconds and Write Typed Letters and Numbers as One Key. That group's
 // Community Configs card (1776-1855) stays off the box with the SteamKit2
 // files its Steam Workshop panel uses, which the box does not
-// decides. Hardware has its button and no
-// cards yet. General's Language row is not drawn yet, nor the Theme row's
+// decides. Of Hardware the page draws the
+// Hardware Support card with its Reset All and its Read Bliss-Box Adapters
+// row (1120-1308). The card's other rows are not drawn. Flydigi Enhanced
+// Protocol (1138-1148), Drive Keyboard Screens (1222-1264) and Drive Novint
+// Falcon (1265-1306) wait on the box's own Linux layer for their devices.
+// Read Logitech G-Keys (1149-1174) and Enable Handheld PC Buttons
+// (1207-1221) cannot apply on a box. Read Analog Keyboards (1175-1190)
+// stays off it with the AnalogKeyboardDevice.cs and AnalogKeyboardHid.cs it
+// reads through, which are held. General's
+// Language row is not drawn yet, nor the Theme row's
 // New Theme, Add Theme and Save a Copy (396-406), which make, list and write
 // theme files.
 //
@@ -77,6 +85,8 @@
         Common_Ms: "ms",                                             // 121
         Common_MinutesZeroNever: "minutes (0 = never)",              // 124
         Common_Hz: "Hz",                                             // 125
+        Settings_BlissBox: "Read Bliss-Box Adapters",                // 1033
+        Settings_BlissBoxTooltip: "Talks to Bliss-Box adapters through their API. Each port\u2019s row names the controller plugged into it and its buttons, reads a DualShock 2\u2019s pressure, rumbles through the adapter\u2019s own motor commands, and offers the Dreamcast screen, Controller Pak, and player number actions. Close the Bliss-Box API Tool and DeviceBuddy while this is on, since they talk to the adapter over the same channel. While this is on, PadForge reads each port in the adapter\u2019s own layout instead of through SDL\u2019s gamepad mapping, so map a port again after turning this on or off.", // 1034
         Settings_Title: "Settings",                                  // 1088
         Settings_Group_General: "General",                           // 1089
         Settings_Group_Input: "Input",                               // 1090
@@ -94,6 +104,7 @@
         Settings_ThemeRemoveTip: "Remove from the list. The file stays where it is.", // 1109
         Settings_InputEngine: "Input Engine",                        // 1153
         Settings_InputEngineDesc: "Configure polling behavior and background processing.", // 1154
+        Settings_HardwareSupport: "Hardware Support",                // 1155
         Settings_AutoStart: "Auto-Start Engine on Launch",           // 1156
         Settings_PollingRate: "Polling Rate (Unless a Profile Overrides It)", // 1158
         Settings_PollingRateTooltip_Format: "The engine reads every device and updates the virtual controllers " +
@@ -378,14 +389,15 @@
     // its end, with the title at 16 SemiBold (CardTitle, ControllerIcons.xaml
     // 221-226), tipped with the Terms, and Reset All docked at its end,
     // tipped Reset and the card's title, which runs ResetCardCommand with
-    // the card's name.
+    // the card's name. A card with no Terms, such as Hardware Support
+    // (1122-1123), gives the search its title alone and its title no tooltip.
     function card(m, title, terms, part) {
         var c = S.h("div", "card-border st-card");
         c.setAttribute("data-card", title);
-        c.setAttribute("data-terms", terms);
+        if (terms) c.setAttribute("data-terms", terms);
         var head = S.h("div", "st-card-head");
         var t = S.h("div", "st-card-title", title);
-        t.title = terms;
+        if (terms) t.title = terms;
         head.appendChild(t);
         head.appendChild(m.kit.resetAllButton(m.src, m.vm, "ResetCardCommand",
             format(W.Pad_ResetSection_Format, [title]), part));
@@ -1403,6 +1415,48 @@
         return c;
     }
 
+    // -- The Hardware group (1114-1309) --
+
+    function hardwareGroup(m) {
+        return [hardwareCard(m)];
+    }
+
+    // Hardware Support (1120-1308): its title and Reset All, which runs
+    // ResetCardCommand with Hardware, and of its rows Read Bliss-Box
+    // Adapters.
+    function hardwareCard(m) {
+        var c = card(m, W.Settings_HardwareSupport, "", "Hardware");
+        c.appendChild(blissBoxItem(m));
+        return c;
+    }
+
+    // Read Bliss-Box Adapters (1191-1206): the label, the switch over
+    // BlissBoxEnabled with the same words and its tooltip, what the switch
+    // reports (BlissBoxStatus) in the wait color, read out politely and
+    // shown while it has words, and the reset. The report is RowStatus
+    // (115-129), which stands before the switch and is the part of the row
+    // that gives way and wraps.
+    function blissBoxItem(m) {
+        var vm = m.vm;
+        var item = settingItem();
+        var r = row(m, W.Settings_BlissBox);
+        var sw = m.kit.switchCheck(m.src, vm, "BlissBoxEnabled", W.Settings_BlissBox, W.Settings_BlissBoxTooltip);
+        var status = S.h("span", "st-row-status st-wait");
+        status.setAttribute("data-fills", "");
+        status.setAttribute("data-aside", "");
+        status.setAttribute("aria-live", "polite");
+        function statusShown() {
+            status.textContent = str(vm.BlissBoxStatus);
+            status.hidden = !str(vm.BlissBoxStatus);
+        }
+        m.src.watch(vm, "BlissBoxStatus", statusShown);
+        statusShown();
+        r.add(sw, status, reset(m, "BlissBoxEnabled", W.Settings_BlissBox));
+        item.appendChild(r);
+        item.stSwitch = sw;
+        return item;
+    }
+
     // -- The Data & Privacy group (1771-2107) --
 
     function dataGroup(m) {
@@ -1965,6 +2019,7 @@
         m.search.sync();
         generalGroup(m).forEach(function (c) { m.groups.General.panel.appendChild(c); });
         inputGroup(m).forEach(function (c) { m.groups.Input.panel.appendChild(c); });
+        hardwareGroup(m).forEach(function (c) { m.groups.Hardware.panel.appendChild(c); });
         dataGroup(m).forEach(function (c) { m.groups.Data.panel.appendChild(c); });
         UI.upgrade(m.root);
 
