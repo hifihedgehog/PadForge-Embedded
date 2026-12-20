@@ -2188,8 +2188,8 @@
     // (ControllerIcons.xaml 120-127), a heading of level 2 at 15 in
     // SemiBold, and the hint, which takes the rest of the line from a basis
     // of 260, 2 lower, at 13 in the tertiary text and wrapping. See All
-    // (538-548) opens Get Profiles on its Starters tab, which is held under
-    // the license hold (GetProfilesDialog hosts CommunityConfigsPanel,
+    // (538-548) opens Get Profiles on its Starters tab, a dialog with no
+    // counterpart on the page yet (it hosts CommunityConfigsPanel,
     // GetProfilesDialog.xaml 132, which uses SteamKit2), so it is not drawn.
     //
     // StarterTiles (550-577): the ProfilesPage's tiles (StarterTilesItems,

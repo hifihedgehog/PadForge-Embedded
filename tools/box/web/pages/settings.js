@@ -17,18 +17,18 @@
 // Settings File card and the Diagnostics card: its three versions, Record a
 // Problem, Save a Snapshot, and under More What to Record, Keep the Last 60
 // Seconds and Write Typed Letters and Numbers as One Key. That group's
-// Community Configs card (1776-1855) stays off the box with the SteamKit2
-// files its Steam Workshop panel uses, which the box does not
-// decides. Of Hardware the page draws the
+// Community Configs card (1776-1855) is not drawn yet, since its Steam
+// Workshop panel uses the SteamKit2 files and the box's build does not
+// carry them yet. Of Hardware the page draws the
 // Hardware Support card with its Reset All, its Flydigi Enhanced Protocol
 // row and its Read Bliss-Box Adapters row (1120-1308). The card's other
 // rows are not drawn. Drive Keyboard Screens (1222-1264) and Drive Novint
 // Falcon (1265-1306) wait on the box's own Linux layer for their devices.
 // Read Logitech G-Keys (1149-1174) and Enable Handheld PC Buttons
-// (1207-1221) cannot apply on a box. Read Analog Keyboards (1175-1190)
-// stays off it with the AnalogKeyboardDevice.cs and AnalogKeyboardHid.cs it
-// reads through, which are held. General's
-// Language row is not drawn yet, nor the Theme row's
+// (1207-1221) cannot apply on a box. Read Analog Keyboards (1175-1190) is
+// not drawn, since the box's build does not carry the
+// AnalogKeyboardDevice.cs and AnalogKeyboardHid.cs it reads through yet.
+// General's Language row is not drawn yet, nor the Theme row's
 // New Theme, Add Theme and Save a Copy (396-406), which make, list and write
 // theme files.
 //
