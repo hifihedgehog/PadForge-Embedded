@@ -2657,8 +2657,10 @@
     // Motion section's Engage line draws it (pages/pad-motion.js), E7F5,
     // the Bass Shakers card's speaker cabinet with two drivers (8544), the
     // speaker box, E8EC, the controller views' Mapping Annotations button
-    // (ControllerModelView.xaml 80), the tag, and E711, the cross on a theme
-    // file's Remove (ThemeGallery.xaml 100), the dismiss cross. ink is the
+    // (ControllerModelView.xaml 80), the tag, E711, the cross on a theme
+    // file's Remove (ThemeGallery.xaml 100), the dismiss cross, and E7BA,
+    // the warning on the Devices page's hiding flyout (DevicesPage.xaml.cs
+    // 822-823), the warning triangle. ink is the
     // box the glyph inks, in 32nds of the em from its top left, read from
     // segmdl2.ttf. That font's line is one em and every glyph one em wide,
     // so a GlyphText of it, and the icon, is a square of the font size.
@@ -2686,7 +2688,8 @@
         E8F2: { symbol: "ChatMultiple24", ink: [0, 0, 32, 30] },   // ChatBubbles
         E943: { symbol: "Braces24", ink: [2, 0, 30, 30] },         // Code
         E8EC: { symbol: "Tag24", ink: [0, 0, 30, 30] },            // Tag, the Mapping Annotations button
-        E711: { symbol: "Dismiss24", ink: [3.8, 3.8, 28.2, 28.2] } // Cancel, a theme file's Remove
+        E711: { symbol: "Dismiss24", ink: [3.8, 3.8, 28.2, 28.2] }, // Cancel, a theme file's Remove
+        E7BA: { symbol: "Warning24", ink: [0, 0, 30, 30] }         // Warning, the hiding flyout's
     };
 
     // The box an outline from symbols.js inks: its end points, and the
