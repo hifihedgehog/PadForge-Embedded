@@ -135,6 +135,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>Remote Link's Assign Shared Devices windows
     /// (PageRoot.RemoteAssignments.cs).</summary>
     partial void ConfigureRemoteAssignments(GraphWriter gw);
+    /// <summary>A pad's Record a Gesture dialog
+    /// (PageRoot.TouchpadRecorder.cs).</summary>
+    partial void ConfigureTouchpadRecorder(GraphWriter gw);
 
     /// <summary>What a pad needs once the sidebar lists it: the device facts
     /// its page reads (SelectedDeviceCaps).</summary>
@@ -387,6 +390,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureBluetooth(gw);
         ConfigureRemoteLinkPassword(gw);
         ConfigureRemoteAssignments(gw);
+        ConfigureTouchpadRecorder(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)
