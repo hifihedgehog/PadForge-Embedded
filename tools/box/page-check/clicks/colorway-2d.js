@@ -21,6 +21,9 @@
     var args = window.__boxClick || {};
     var out = B.result("Views/ControllerModel2DView.xaml");
     var switched = false;
+    // The box's 2D/3D choice, PadForge's Use2DControllerView, which the
+    // 2D/3D button flips (PadPage.xaml.cs 824-830).
+    function view2D() { var r = M.root(), s = r && r.Main && r.Main.Settings; return !!(s && s.Use2DControllerView === true); }
     // Controller2DColorways.cs 67-78.
     var IDS = ["Robot", "Carbon", "ElectricVolt", "ShockBlue", "PulseRed", "DeepPink"];
     var NAMES = ["Robot White", "Carbon Black", "Electric Volt", "Shock Blue", "Pulse Red", "Deep Pink"];
@@ -57,7 +60,7 @@
 
         location.hash = "#/pad/1";
         var toggle = await B.waitFor(function () { return document.querySelector(".pv-toggle"); }, 20000, "the 2D/3D button");
-        if ((localStorage.getItem("padforge.mode") || "3d") !== "2d") { B.click(toggle, "the 2D/3D button"); switched = true; }
+        if (!view2D()) { B.click(toggle, "the 2D/3D button"); switched = true; }
         await B.waitFor(function () { return drawn("XBSeries_base.png") || drawn("XBSeries_base_Carbon.png") || drawn("XBSeries_base_ElectricVolt.png")
             || drawn("XBSeries_base_ShockBlue.png") || drawn("XBSeries_base_PulseRed.png") || drawn("XBSeries_base_DeepPink.png"); }, 20000, "the 2D drawing");
         var picker = await B.waitFor(function () { var p = document.querySelector(".pv-corner-tools select.pv-colorway"); return p && p.boxCombo && p; }, 8000, "the colorway picker");
@@ -125,9 +128,12 @@
     } finally {
         try {
             var t = document.querySelector(".pv-toggle");
-            if (switched && t) { B.click(t, "the 2D/3D button back"); await B.sleep(500); }
+            if (switched && t) {
+                B.click(t, "the 2D/3D button back");
+                await B.waitFor(function () { return !view2D(); }, 8000, "the box's Use2DControllerView to read false again");
+            }
         } catch (e) { }
-        out.notes.push("2D/3D after: " + (localStorage.getItem("padforge.mode") || "unset"));
+        out.notes.push("2D/3D after: the box's Use2DControllerView " + view2D());
     }
     return out;
 })()

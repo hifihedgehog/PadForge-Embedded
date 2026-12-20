@@ -408,10 +408,20 @@
 
     function clamp01(v) { return Math.max(0, Math.min(1, v || 0)); }
 
-    // 2D or 3D for a controller's model, as PadForge keeps one
-    // Use2DControllerView setting (PadPage.xaml.cs 822-829). PadForge
-    // starts in 3D (SettingsViewModel.cs 2373).
-    var mode = global.localStorage && localStorage.getItem("padforge.mode") === "2d" ? "2d" : "3d";
+    // 2D or 3D for a controller's model: PadForge's one Use2DControllerView
+    // setting (SettingsViewModel.cs 2373-2380), Main.Settings in the box's
+    // graph, which ViewModeToggle flips (PadPage.xaml.cs 824-830) and the
+    // box saves with the other settings (SettingsService.cs 2985 and 5619).
+    // PadForge starts in 3D (2373).
+    function settingsVm() {
+        var m = bm(), root = m && m.root ? m.root() : null;
+        var s = root && root.Main && root.Main.Settings;
+        return s && typeof s === "object" && s.$id !== undefined ? s : null;
+    }
+    function mode() {
+        var s = settingsVm();
+        return s && s.Use2DControllerView === true ? "2d" : "3d";
+    }
 
     function can3D() { return !!(global.BoxModel3D && global.BoxModel3D.supported()); }
 
@@ -562,7 +572,7 @@
                 // pad's (Box.cs 1094-1095).
                 has2D = !!info.layout;
                 has3D = !!info.model && can3D();
-                want = has3D && (mode === "3d" || !has2D) ? "3d" : has2D ? "2d" : "none";
+                want = has3D && (mode() === "3d" || !has2D) ? "3d" : has2D ? "2d" : "none";
             }
         }
         // A model's 3D picture is the page's view of the pad once the box
@@ -630,8 +640,9 @@
         if ((want === "2d" || want === "3d") && has2D && has3D) {
             this.toggle.textContent = "";
             var glyph = this.toggle.appendChild(h("span", "pv-toggle-glyph"));
-            glyph.appendChild(mode === "3d" ? UI.symbol("Image24", 15.96) : UI.symbol("Cube24", 15.62));
-            this.toggle.title = mode === "3d" ? MW.Pad_SwitchTo2D : MW.Pad_SwitchTo3D;
+            var is3D = mode() === "3d";
+            glyph.appendChild(is3D ? UI.symbol("Image24", 15.96) : UI.symbol("Cube24", 15.62));
+            this.toggle.title = is3D ? MW.Pad_SwitchTo2D : MW.Pad_SwitchTo3D;
             this.toggle.setAttribute("aria-label", this.toggle.title);
             this.stage.appendChild(this.toggle);
         }
@@ -1040,13 +1051,12 @@
     var els = null;        // the picture's elements while it shows
     var picture = null;    // the slot's View
 
-    function setMode(m) {
-        mode = m;
-        try { localStorage.setItem("padforge.mode", m); } catch (e) { }
-        if (picture) picture.show(picture.info, true);
+    // ViewModeToggle_Click (PadPage.xaml.cs 824-830): the setting flips,
+    // and the picture follows it when the box sends it back (buildPicture).
+    function toggleMode() {
+        var s = settingsVm();
+        if (s) write(s, "Use2DControllerView", mode() !== "2d");
     }
-
-    function toggleMode() { setMode(mode === "3d" ? "2d" : "3d"); }
 
     // The view ApplyViewMode picks for the pad (PadPage.xaml.cs 869-939):
     // the Keyboard + Mouse, MIDI and VR previews, which this page does not
@@ -1474,7 +1484,7 @@
         ground.appendChild(floor);
         body.appendChild(ground);
         els = { scroll: scroll, ground: ground, barKey: "", barRows: [], barHeight: -1, out: null,
-            config: null, configOffs: [], poseFrame: 0 };
+            config: null, configOffs: [], modeOffs: [], poseFrame: 0 };
         buildLine(body);
         buildBar(body);
         buildOutput(body);
@@ -1519,6 +1529,8 @@
         drawMidi(true);
         renderPicked();
         followView();
+        // The view mode, which ApplyViewMode applies once it flips (824-830).
+        hear(settingsVm(), "Use2DControllerView", function () { if (picture) picture.show(picture.info, true); }, els.modeOffs);
     }
 
     function dropPicture() {
@@ -1529,6 +1541,7 @@
         if (els) {
             if (els.poseFrame) global.cancelAnimationFrame(els.poseFrame);
             stop(els.configOffs);
+            stop(els.modeOffs);
             dropEditor();
             dropOutput();
             dropExtended();

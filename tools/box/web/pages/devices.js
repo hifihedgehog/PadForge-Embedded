@@ -2026,9 +2026,12 @@
     var noModel = {}, noLayout = {}, layouts = {};
     var made = new Set();
 
-    // The 2D/3D choice of the pad page (pages/home.js, pictureMode).
+    // The 2D/3D choice of the pad page, PadForge's Use2DControllerView
+    // (pages/home.js, pictureMode).
     function pictureMode() {
-        try { return localStorage.getItem("padforge.mode") === "2d" ? "2d" : "3d"; } catch (e) { return "3d"; }
+        var md = model(), root = md && md.root ? md.root() : null;
+        var s = root && root.Main && root.Main.Settings;
+        return s && typeof s === "object" && s.Use2DControllerView === true ? "2d" : "3d";
     }
 
     function can3D() { return !!(window.BoxModel3D && BoxModel3D.supported()); }
@@ -4075,6 +4078,15 @@
             hearBatchSlots(m);
             hearTest(m);
             hearSdl(m);
+        }
+        // A switch between the 3D view and the 2D one gives the panel the
+        // other picture now (MainWindow.xaml.cs 645-646).
+        var settings = root && root.Main && root.Main.Settings;
+        if (settings && typeof settings === "object" && settings.$id !== undefined) {
+            m.subs.push(model().on(settings, "Use2DControllerView", function () {
+                m.dirty.panel = true;
+                schedule(m);
+            }));
         }
         schedule(m);
     }

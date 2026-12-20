@@ -20,6 +20,18 @@
     var out = B.result("Views/HomePage.xaml");
 
     function store(pad) { return typeof pad.Model3DAppearances === "string" ? pad.Model3DAppearances : ""; }
+    // The 2D/3D choice the cards follow, PadForge's Use2DControllerView
+    // (pages/home.js pictureMode). It is a saved setting too.
+    var viewWas = null;
+    function settingsOf() { var rt = M.root(), s = rt && rt.Main && rt.Main.Settings; return s && typeof s === "object" && s.$id !== undefined ? s : null; }
+    async function setView2D(on) {
+        var s = settingsOf();
+        if (!s) throw new Error("the box sent no Settings");
+        if (viewWas === null) viewWas = s.Use2DControllerView === true;
+        if ((s.Use2DControllerView === true) === on) return;
+        M.set(s, "Use2DControllerView", on);
+        await B.waitFor(function () { return (s.Use2DControllerView === true) === on; }, 8000, "the box's Use2DControllerView to read " + on);
+    }
     function fetched(file) {
         return performance.getEntriesByType("resource").some(function (e) { return e.name.indexOf("/models/" + file) >= 0; });
     }
@@ -58,7 +70,7 @@
         await B.waitFor(function () { return /(^|,)\s*XboxSeries=ElectricVolt\s*(,|$)/.test(store(pad)); }, 8000, "the store to name Electric Volt");
 
         // 3D: the card's still from the colorway's bundle.
-        localStorage.setItem("padforge.mode", "3d");
+        await setView2D(false);
         location.hash = "#/devices";
         await B.sleep(800);
         location.hash = "#/home";
@@ -70,7 +82,7 @@
         out.notes.push("3D: the card's still is made from " + index["xboxseries.electricvolt"].split("-")[0]);
 
         // 2D: the colorway's base and stick swaps.
-        localStorage.setItem("padforge.mode", "2d");
+        await setView2D(true);
         location.hash = "#/devices";
         await B.sleep(800);
         location.hash = "#/home";
@@ -79,7 +91,6 @@
         }, 20000, "the card's Electric Volt art");
         if (cardImgs().some(function (i) { return /\/XBSeries_base\.png$/.test(i.getAttribute("src") || ""); })) throw new Error("the card draws the stock base beside Electric Volt's");
         out.notes.push("2D: the card draws XBSeries_base_ElectricVolt.png and both Electric Volt sticks");
-        localStorage.setItem("padforge.mode", "3d");
     }
 
     try {
@@ -92,6 +103,13 @@
     } catch (e) {
         out.ok = false;
         out.error = String(e && e.message || e);
+    } finally {
+        try {
+            if (viewWas !== null) await setView2D(viewWas);
+        } catch (e) {
+            out.ok = false;
+            out.error = (out.error ? out.error + "; " : "") + "clean-up of the 2D/3D choice: " + String(e && e.message || e);
+        }
     }
     return out;
 })()

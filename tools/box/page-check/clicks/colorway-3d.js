@@ -23,6 +23,10 @@
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
     var args = window.__boxClick || {};
     var out = B.result("Views/ControllerModelView.xaml");
+    var switched = false;
+    // The box's 2D/3D choice, PadForge's Use2DControllerView, which the
+    // 2D/3D button flips (PadPage.xaml.cs 824-830).
+    function view2D() { var r = M.root(), s = r && r.Main && r.Main.Settings; return !!(s && s.Use2DControllerView === true); }
     var RESET = "Reset Colorway"; // Pad_ResetSection_Format and Pad_Colorway, Strings.resx 2087 and 3799
 
     function arr(v) { return Array.isArray(v) ? v : []; }
@@ -60,7 +64,7 @@
 
         location.hash = "#/pad/1";
         var toggle = await B.waitFor(function () { return document.querySelector(".pv-toggle"); }, 20000, "the 2D/3D button");
-        if ((localStorage.getItem("padforge.mode") || "3d") !== "3d") B.click(toggle, "the 2D/3D button");
+        if (view2D()) { B.click(toggle, "the 2D/3D button"); switched = true; }
         var p = await B.waitFor(function () { var q = picker(); return q && shown(q.boxCombo.box) && q; }, 30000, "the 3D view's colorway picker");
         if (names(p).join("|") !== xs.names.join("|")) throw new Error("the picker lists " + names(p).slice(0, 3).join());
         if (p.getAttribute("data-tip") !== "Colorway") throw new Error("the picker's tip is not Colorway");
@@ -131,6 +135,14 @@
     } catch (e) {
         out.ok = false;
         out.error = String(e && e.message || e);
+    } finally {
+        try {
+            var t = document.querySelector(".pv-toggle");
+            if (switched && t) {
+                B.click(t, "the 2D/3D button back");
+                await B.waitFor(function () { return view2D(); }, 8000, "the box's Use2DControllerView to read true again");
+            }
+        } catch (e) { }
     }
     return out;
 })()

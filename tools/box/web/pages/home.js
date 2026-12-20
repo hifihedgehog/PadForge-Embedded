@@ -281,11 +281,14 @@
         };
     }
 
-    // The 2D/3D choice of the pad page, one for every picture, as PadForge
-    // keeps one Use2DControllerView (PicturesAreStills, InputService.cs
-    // 4346-4350; pages/pad-mappings.js, its mode).
+    // The 2D/3D choice of the pad page, one for every picture: PadForge's
+    // one Use2DControllerView (PicturesAreStills, InputService.cs
+    // 4346-4350), Main.Settings in the box's graph (pages/pad-mappings.js,
+    // mode). PadForge starts in 3D (SettingsViewModel.cs 2373).
     function pictureMode() {
-        try { return localStorage.getItem("padforge.mode") === "2d" ? "2d" : "3d"; } catch (e) { return "3d"; }
+        var root = window.padforge && padforge.model && padforge.model.root ? padforge.model.root() : null;
+        var s = root && root.Main && root.Main.Settings;
+        return s && typeof s === "object" && s.Use2DControllerView === true ? "2d" : "3d";
     }
 
     // The art a card's picture is drawn from, by the slot's pad as
@@ -1585,7 +1588,7 @@
     // page reads changes, follow the objects the page reads again. Of a
     // pad, the page reads only what a card's picture is drawn from (artOf),
     // since the pad's input changes many times a second.
-    var HOLDERS = { Live: 1, Pads: 1, Engine: 1, Slots: 1, Devices: 1, MappedDevices: 1, StageLedger: 1, FirstDevice: 1 };
+    var HOLDERS = { Live: 1, Pads: 1, Engine: 1, Slots: 1, Devices: 1, MappedDevices: 1, StageLedger: 1, FirstDevice: 1, Main: 1 };
     var PICTURE_MEMBERS = ["ProfileId", "OutputType", "Model3DAppearances"];
     var stops = [];
     function follow(root) {
@@ -1598,6 +1601,11 @@
             if (!p || p.$id === undefined) return;
             PICTURE_MEMBERS.forEach(function (m) { stops.push(padforge.model.on(p, m, function () { schedule(false); })); });
         });
+        // A switch between the 3D view and the 2D one gives the cards the
+        // other picture now (MainWindow.xaml.cs 645-646).
+        var main = root && root.Main, settings = main && main.Settings;
+        if (main && main.$id !== undefined) stops.push(padforge.model.on(main, "Settings", function () { schedule(true); }));
+        if (settings && settings.$id !== undefined) stops.push(padforge.model.on(settings, "Use2DControllerView", function () { schedule(false); }));
         var live = root && root.Live;
         if (live) {
             var objs = [live, live.Engine].concat(live.Slots || [], live.Devices || []);

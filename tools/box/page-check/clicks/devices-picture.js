@@ -15,12 +15,16 @@
 // shows the member follows the pick. The pick the page had at the start is
 // picked again at the end.
 //
-// With --set {"mode": "2d"} or "3d" the run first sets the page's 2D/3D
-// choice the pictures follow (padforge.mode) and puts it back after. That
-// choice is the page's alone: the box follows its own
-// Settings.Use2DControllerView (PicturesAreStills, InputService.cs 4350),
-// which the run reads and notes and never writes. With "needArt": true a
-// run that picked no row with art fails.
+// With --set {"mode": "2d"} or "3d" the run first sets the 2D/3D choice
+// the pictures follow, PadForge's saved setting Use2DControllerView
+// (SettingsViewModel.cs 2373-2380, pages/devices.js pictureMode), and
+// picks the rows in it. Then it picks the last row with art again, flips
+// the setting and flips it back, and the stage must show the other
+// picture each time, as a switch between the views gives the panel the
+// other picture now (MainWindow.xaml.cs 645-646). The clean-up puts the
+// setting back first. The box saves it with the settings, so copy them
+// first and put them back after. With "needArt": true a run that picked
+// no row with art fails.
 //
 // Each row also reads the box's own ShowSelectedKind (DevicesViewModel.Board.cs
 // 78): false while a still is on its way, true once the stage has no
@@ -41,7 +45,7 @@
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
     var args = window.__boxClick || {};
     var out = B.result("Views/DevicesPage.xaml");
-    var startHash = location.hash, focused = false, vm = null, first = null, modeWas = undefined, modeSet = false;
+    var startHash = location.hash, focused = false, vm = null, first = null, settings = null, viewWas = null;
 
     function list(v) { return Array.isArray(v) ? v : []; }
     function shown(el) { return !!el && !el.hidden && !el.closest("[hidden]") && el.getClientRects().length > 0; }
@@ -88,6 +92,15 @@
         for (var i = 0; i < arts.length; i++) if (arts[i].style.visibility !== "hidden") return arts[i];
         return null;
     }
+    function kindOf(el) { return el.querySelector("img.dv-still") ? "3d" : el.classList.contains("flat") ? "2d" : "unknown"; }
+    function can3D() { return !!(window.BoxModel3D && BoxModel3D.supported()); }
+    // Writes the box's Use2DControllerView and waits for the box to send
+    // it back, which is when the page's copy changes (data/model.js set).
+    async function setView2D(on) {
+        if ((settings.Use2DControllerView === true) === on) return;
+        M.set(settings, "Use2DControllerView", on);
+        await B.waitFor(function () { return (settings.Use2DControllerView === true) === on; }, 8000, "the box's Use2DControllerView to read " + on);
+    }
     function artOk(a) {
         return a === null || a === undefined
             || (typeof a === "object" && typeof a.Folder === "string" && a.Folder.length > 0 && typeof a.Family === "string" && a.Family.length > 0);
@@ -96,30 +109,26 @@
     try {
         if (!B || !M) throw new Error("the kit or the page's model is missing");
         B.deadline(args.limitMs || 240000);
-        if (args.mode !== undefined) {
-            if (args.mode !== "2d" && args.mode !== "3d") throw new Error("no mode " + args.mode);
-            modeWas = localStorage.getItem("padforge.mode");
-            localStorage.setItem("padforge.mode", args.mode);
-            modeSet = true;
-        }
+        if (args.mode !== undefined && args.mode !== "2d" && args.mode !== "3d") throw new Error("no mode " + args.mode);
         await B.focusPage(true);
         focused = true;
-        // The Devices page draws its stage as it opens (pages/devices.js
-        // show), so a run with a mode opens it again in that mode.
-        if (args.mode !== undefined && location.hash === "#/devices") {
-            location.hash = "#/home";
-            await B.waitFor(function () { var pg = document.getElementById("page-devices"); return !pg || pg.hidden; }, 8000, "the Devices page to close");
-        }
         location.hash = "#/devices";
         vm = await B.waitFor(function () { var r = M.root(); return r && r.Devices && Array.isArray(r.Devices.Devices) ? r.Devices : null; }, 20000, "Root.Devices");
         await B.sleep(1500);
         first = vm.SelectedDevice || null;
-        var root = M.root(), settings = root && root.Main && root.Main.Settings;
-        var use2D = settings && typeof settings === "object" ? settings.Use2DControllerView : undefined;
-        out.notes.push("the page's mode " + (args.mode || "as it was") + ", the box's Use2DControllerView " + (use2D === true || use2D === false ? use2D : "not sent"));
+        var root = M.root();
+        settings = root && root.Main && root.Main.Settings && typeof root.Main.Settings === "object" ? root.Main.Settings : null;
+        var use2D = settings ? settings.Use2DControllerView : undefined;
+        if (args.mode !== undefined) {
+            if (use2D !== true && use2D !== false) throw new Error("the box sent no Use2DControllerView");
+            viewWas = use2D;
+            await setView2D(args.mode === "2d");
+        }
+        out.notes.push("the box's Use2DControllerView " + (use2D === true || use2D === false ? use2D : "not sent")
+            + (args.mode !== undefined ? ", set to " + settings.Use2DControllerView + " for the run" : ""));
         var rows = list(vm.Devices).filter(function (r) { return r && r.IsOnline === true && r.IsHiddenFromList !== true && rowElOf(r); });
         if (rows.length === 0) throw new Error("no connected device is drawn in the list");
-        var withArt = 0, without = 0, results = [], prevEl = null, prevKey = null;
+        var withArt = 0, without = 0, results = [], prevEl = null, prevKey = null, lastArt = null;
         // Each row once, then the first one again, so the art changes on
         // every pick where the rows differ.
         var order = rows.slice(0, 8);
@@ -150,9 +159,9 @@
                 prevEl = p;
                 prevKey = key;
                 if (!parts.kind.hidden) throw new Error("the kind shows beside the picture of " + what);
-                var kind = p.querySelector("img.dv-still") ? "3d" : p.classList.contains("flat") ? "2d" : "unknown";
+                var kind = kindOf(p);
                 if (kind === "unknown") throw new Error("the picture of " + what + " is neither a still nor 2D art");
-                if (args.mode !== undefined && kind !== args.mode && !(args.mode === "3d" && !(window.BoxModel3D && BoxModel3D.supported())))
+                if (args.mode !== undefined && kind !== args.mode && !(args.mode === "3d" && !can3D()))
                     throw new Error("the picture of " + what + " is " + kind + " in mode " + args.mode + " (the model did not draw, or the page did not follow the mode)");
                 try {
                     await B.waitFor(function () { return vm.ShowSelectedKind === true; }, 8000, "the box's ShowSelectedKind for " + what);
@@ -163,6 +172,7 @@
                     throw new Error(String(e && e.message || e) + ", the box's SelectedPicture " + (sp === null ? "null" : sp === undefined ? "not sent" : "set"));
                 }
                 withArt++;
+                lastArt = { row: row, what: what, kind: kind };
                 results.push(tag + ": " + art.Folder + "/" + art.Family + ", " + kind + ", kind hidden, the box's ShowSelectedKind "
                     + (seen.indexOf(false) >= 0 ? "false then true" : "true throughout") + " (" + seen.length + " sent)");
             } else {
@@ -183,19 +193,37 @@
         results.forEach(function (r) { out.notes.push(r); });
         if (withArt === 0 || without === 0) out.notes.push("only " + (withArt ? "rows with art" : "rows with none") + " were picked, so the change between the two was not seen");
         if (args.needArt === true && withArt === 0) throw new Error("no row with art was picked");
+        if (args.mode !== undefined && lastArt) {
+            if (!can3D()) out.notes.push("no 3D here, so both views draw the 2D art and the flip was not run");
+            else {
+                B.step("flip the 2D/3D choice");
+                if (vm.SelectedDevice !== lastArt.row) await pick(lastArt.row, lastArt.what);
+                var flips = [];
+                for (var f = 0; f < 2; f++) {
+                    var want = (settings.Use2DControllerView === true) ? "3d" : "2d";
+                    var room = stageParts().room, before = arrived(room), t0 = Date.now();
+                    await setView2D(want === "2d");
+                    var now = await B.waitFor(function () {
+                        var el = arrived(room);
+                        return el && el !== before && !(before && before.isConnected) && kindOf(el) === want ? el : null;
+                    }, 20000, "the stage of " + lastArt.what + " to show the " + want + " picture after the flip");
+                    if (room.querySelectorAll(".dv-picture-art").length !== 1) throw new Error("the stage holds more than one picture after the flip");
+                    if (!stageParts().kind.hidden) throw new Error("the kind shows beside the picture after the flip");
+                    flips.push(want + " in " + (Date.now() - t0) + " ms");
+                }
+                out.notes.push("the flip on " + lastArt.what + ": " + flips.join(", then "));
+            }
+        }
         out.ok = true;
     } catch (e) {
         out.ok = false;
         out.error = String(e && e.message || e);
     } finally {
         try {
-            if (modeSet) {
-                if (modeWas === null) localStorage.removeItem("padforge.mode");
-                else localStorage.setItem("padforge.mode", modeWas);
-            }
+            if (viewWas !== null) await setView2D(viewWas);
         } catch (e) {
             out.ok = false;
-            out.error = (out.error ? out.error + "; " : "") + "clean-up of the mode: " + String(e && e.message || e);
+            out.error = (out.error ? out.error + "; " : "") + "clean-up of Use2DControllerView: " + String(e && e.message || e);
         }
         try {
             if (first && rowElOf(first) && vm.SelectedDevice !== first) await pick(first, "the first pick");
