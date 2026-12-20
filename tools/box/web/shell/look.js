@@ -12,7 +12,10 @@
 // the sheet has one (shell.css, CardStrokeColorDefaultTop). The root
 // element's data-theme names the theme: PadForge shows its steel ground on
 // Dark only (MainWindow.xaml 29-35 and MainWindow.xaml.cs 8061-8068). The box
-// sends each look whole, as one change of the root's Look.
+// sends each look whole, as one change of the root's Look. Once a look's
+// variables are set, the window gets a padforge-look-applied event, as
+// ThemeManager raises Applied once it has put a look on (ThemeManager.cs 66
+// and 346), for the parts the page draws in code in the look's colors.
 (function () {
     "use strict";
     var M = window.padforge && window.padforge.model;
@@ -57,6 +60,7 @@
             if (/Brush$/.test(c.Key)) put(root, c.Key.replace(/Brush$/, "Top"), stops ? stops[0].Color : value);
         });
         root.setAttribute("data-theme", typeof look.Theme === "string" ? look.Theme : "");
+        window.dispatchEvent(new Event("padforge-look-applied"));
     }
 
     function later() {

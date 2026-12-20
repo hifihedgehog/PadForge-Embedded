@@ -263,10 +263,20 @@
     // distance to its reach, in nine stops (Controls/Halo.cs 296-336), drawn
     // as four sides and four corners outside the tile (339-412). The tile
     // is 36 square, the Halo's corner 11, its reach 19.5 and its strength
-    // 0.2. The light is ember (EmberColor). The pieces' shared edges are put
-    // on whole pixels, as Halo.cs's guideline set puts them.
-    var HALO = (function () {
-        var w = 36, corner = 11, reach = 19.5, strength = 0.2, color = "#FF6B2C", steps = 8;
+    // 0.2. The light is the look's EmberColor (Halo.cs 151), so the picture
+    // is made again in it whenever a look is put on (shell/look.js). The
+    // pieces' shared edges are put on whole pixels, as Halo.cs's guideline
+    // set puts them.
+    var halos = {};
+    function emberColor() {
+        return getComputedStyle(document.documentElement).getPropertyValue("--EmberColor").trim() || "#FF6B2C";
+    }
+    function halo(color) {
+        if (!halos[color]) halos[color] = haloPicture(color);
+        return halos[color];
+    }
+    function haloPicture(color) {
+        var w = 36, corner = 11, reach = 19.5, strength = 0.2, steps = 8;
         var radius = corner + reach;
         function stops(start) {
             var out = [];
@@ -309,7 +319,7 @@
             + "<defs>" + defs.join("") + '<clipPath id="c"><path clip-rule="evenodd" d="' + outside + '"/></clipPath></defs>'
             + '<g clip-path="url(#c)">' + parts.join("") + "</g></svg>";
         return 'url("data:image/svg+xml,' + encodeURIComponent(svg) + '")';
-    })();
+    }
 
     // The view's own state, kept while another page shows, as PadForge
     // keeps the page for the window's life (MainWindow.xaml 456): where the
@@ -2182,8 +2192,9 @@
     var NO_BUTTONS = ["IsKeyboardDevice", "IsMouseDevice", "IsMidiDevice", "IsAnalogKeyboardDevice", "IsNfcDevice",
         "IsMicrophoneDevice", "IsConsumerDevice", "IsHeadsetMotionDevice", "ShowNamedButtons", "IsSystemMotionDevice", "IsHeadTrackerDevice"];
     // The touchpad dots' fills (2175-2184, 2201-2210), and the Falcon's
-    // (1467).
-    var TOUCH_FILLS = ["#CCFF6600", "#CC0066FF", "#CC4CAF50", "#CCBA68C8", "#CCFFEB3B"];
+    // (1467). XAML writes the alpha first and CSS last: #CCFF6600 is
+    // #FF6600CC here.
+    var TOUCH_FILLS = ["#FF6600CC", "#0066FFCC", "#4CAF50CC", "#BA68C8CC", "#FFEB3BCC"];
 
     var SVG_NS = "http://www.w3.org/2000/svg";
     function svgEl(tag, attrs, parent) {
@@ -2781,9 +2792,9 @@
     // canvas of the art's width and its height and 6, each control an
     // art layer used as an alpha mask over a flat fill, the movement ring
     // and its dot, the scroll arrows, then the art's own line-work over
-    // all. The dark theme's fills: the shell a gradient from #555555 to
-    // #3A3A3A, the line-work #404040, the buttons #606060, the wheel
-    // #383838 and the dot #888888. A held control and a moving dot are
+    // all. Its grays are a set for each ground, which pages/devices.css
+    // holds and the page's theme picks (MousePreviewControl.xaml.cs 22-39
+    // and 90-116, MouseGlyph.cs 121-124). A held control and a moving dot are
     // the cold input color, and the dot and the arrows carry its glow,
     // blur 8 at 0.45 (ThemeLook.InputGlow), while lit.
     var MOUSE = {
@@ -2808,8 +2819,8 @@
         var s = svgEl("svg", { viewBox: "0 0 " + MOUSE.W + " " + (MOUSE.H + 6), "aria-hidden": "true", focusable: "false" }, p.el);
         var defs = svgEl("defs", null, s);
         var shell = svgEl("linearGradient", { id: "dv-mouse-shell", x1: 0, y1: 0, x2: 0, y2: 1 }, defs);
-        svgEl("stop", { offset: 0, "stop-color": "#555555" }, shell);
-        svgEl("stop", { offset: 1, "stop-color": "#3A3A3A" }, shell);
+        svgEl("stop", { offset: 0, "class": "dm-shell-top" }, shell);
+        svgEl("stop", { offset: 1, "class": "dm-shell-foot" }, shell);
         var glow = svgEl("filter", { id: "dv-mouse-glow", x: "-100%", y: "-100%", width: "300%", height: "300%",
             "color-interpolation-filters": "sRGB" }, defs);
         svgEl("feGaussianBlur", { "in": "SourceAlpha", stdDeviation: 8 / 3, result: "b" }, glow);
@@ -2818,28 +2829,32 @@
         var merge = svgEl("feMerge", null, glow);
         svgEl("feMergeNode", { "in": "g" }, merge);
         svgEl("feMergeNode", { "in": "SourceGraphic" }, merge);
-        function layer(key, file, r, fill) {
+        // A layer is painted by a URL or by one of the sheet's gray classes.
+        function layer(key, file, r, paint) {
             var id = "dv-mouse-mask-" + key;
             var mask = svgEl("mask", { id: id, maskUnits: "userSpaceOnUse", x: r[0], y: r[1], width: r[2], height: r[3] }, defs);
             mask.style.maskType = "alpha";
             svgEl("image", { href: "/img/2DModels/MOUSE/" + file, x: r[0], y: r[1], width: r[2], height: r[3], preserveAspectRatio: "none" }, mask);
-            return svgEl("rect", { x: r[0], y: r[1], width: r[2], height: r[3], fill: fill, mask: "url(#" + id + ")" }, s);
+            var a = { x: r[0], y: r[1], width: r[2], height: r[3], mask: "url(#" + id + ")" };
+            if (/^url\(/.test(paint)) a.fill = paint;
+            else a["class"] = paint;
+            return svgEl("rect", a, s);
         }
         MOUSE.layers.forEach(function (l) {
-            var fill = l[0] === "body" ? "url(#dv-mouse-shell)" : l[0] === "wheel" ? "#383838" : "#606060";
-            p[l[0]] = layer(l[0], l[1], l[2], fill);
+            var paint = l[0] === "body" ? "url(#dv-mouse-shell)" : l[0] === "wheel" ? "dm-wheel" : "dm-button";
+            p[l[0]] = layer(l[0], l[1], l[2], paint);
         });
         var cx = MOUSE.CX, half = MOUSE.MOVE / 2, ringC = MOUSE.MOVE_TOP + half;
-        svgEl("circle", { cx: cx, cy: ringC, r: half - 0.6, fill: "rgba(0, 0, 0, 0.1176)", stroke: "#404040", "stroke-width": 1.2 }, s);
+        svgEl("circle", { cx: cx, cy: ringC, r: half - 0.6, fill: "rgba(0, 0, 0, 0.1176)", "class": "dm-dim-line", "stroke-width": 1.2 }, s);
         [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(function (d) {
             svgEl("line", { x1: cx + d[0] * half * 0.76, y1: ringC + d[1] * half * 0.76, x2: cx + d[0] * half * 0.98,
-                y2: ringC + d[1] * half * 0.98, stroke: "#404040", "stroke-width": 1.1 }, s);
+                y2: ringC + d[1] * half * 0.98, "class": "dm-dim-line", "stroke-width": 1.1 }, s);
         });
-        p.dot = svgEl("circle", { cx: cx, cy: ringC, r: 5, fill: "#888888" }, s);
+        p.dot = svgEl("circle", { cx: cx, cy: ringC, r: 5, "class": "dm-dot" }, s);
         var wt = MOUSE.WHEEL_TOP, wb = MOUSE.WHEEL_BOTTOM;
-        p.up = svgEl("polygon", { points: [cx, wt + 5, cx - 4.5, wt + 12, cx + 4.5, wt + 12].join(" "), fill: "#404040" }, s);
-        p.down = svgEl("polygon", { points: [cx, wb - 5, cx - 4.5, wb - 12, cx + 4.5, wb - 12].join(" "), fill: "#404040" }, s);
-        layer("line", "mouse_line.png", [0, 0, MOUSE.W, MOUSE.H], "#404040");
+        p.up = svgEl("polygon", { points: [cx, wt + 5, cx - 4.5, wt + 12, cx + 4.5, wt + 12].join(" "), "class": "dm-dim" }, s);
+        p.down = svgEl("polygon", { points: [cx, wb - 5, cx - 4.5, wb - 12, cx + 4.5, wb - 12].join(" "), "class": "dm-dim" }, s);
+        layer("line", "mouse_line.png", [0, 0, MOUSE.W, MOUSE.H], "dm-dim");
         p.key = null;
         return p;
     }
@@ -4219,7 +4234,8 @@
 
     S.page("devices", {
         build: function (root) {
-            root.style.setProperty("--dv-halo", HALO);
+            root.style.setProperty("--dv-halo", halo(emberColor()));
+            window.addEventListener("padforge-look-applied", function () { root.style.setProperty("--dv-halo", halo(emberColor())); });
             if (!blank) {
                 blank = new Image();
                 blank.src = BLANK_GIF;
