@@ -169,7 +169,10 @@ public sealed partial class PageRoot
     /// (SdlMapping.cs), the
     /// Settings page's Add Rows and Download From, which the settings hold
     /// (DownloadFrom.cs), the Settings page's confirm and notice, which the
-    /// settings hold too (Confirm.cs), Controller Presets, which the settings
+    /// settings hold too (Confirm.cs), the theme builder, which the settings
+    /// hold as well (ThemeBuilder.cs), and whose notice over it leaves the
+    /// page only the notice, as ShowDialog does (ConfirmDialog.xaml.cs
+    /// 69-74), Controller Presets, which the settings
     /// hold (ManagePresets.cs), and the Extras page's Chat Commands and custom
     /// telemetry formats, which the Dashboard view model holds
     /// (ChatCommands.cs, TelemetryFormats.cs). The page sets the members of
@@ -220,7 +223,7 @@ public sealed partial class PageRoot
         object profile = s.ProfileDialog, import = s.ImportConfigDialog, copyFrom = s.CopyFromDialog, shift = null, confirm = null, pick = null,
             release = null, recorder = null, sdl = vm.Devices?.SdlMappingDialog, presets = s.ManageProfilesDialog,
             addRows = s.SdlMappingDialog, downloadFrom = s.DownloadFromDialog, chat = vm.Dashboard?.ChatCommandsDialog,
-            notice = s.ConfirmDialog;
+            notice = s.ConfirmDialog, builder = s.ThemeBuilderDialog;
         var telemetry = vm.Dashboard?.CustomTelemetryFormatsDialog;
         object screen = s.KeyboardScreenDialog;
         foreach (var pad in vm.Pads)
@@ -233,16 +236,17 @@ public sealed partial class PageRoot
         }
         if (profile == null && import == null && copyFrom == null && shift == null && confirm == null && release == null && recorder == null
             && sdl == null && presets == null && addRows == null && downloadFrom == null && chat == null && telemetry == null && screen == null
-            && pick == null && notice == null)
+            && pick == null && notice == null && builder == null)
             return null;
         if (presets != null && confirm != null && ReferenceEquals(target, presets)) return "a dialog is open";
+        if (builder != null && notice != null && ReferenceEquals(target, builder)) return "a dialog is open";
         if (target != null && (ReferenceEquals(target, profile) || ReferenceEquals(target, import)
             || ReferenceEquals(target, copyFrom) || ReferenceEquals(target, shift) || ReferenceEquals(target, confirm)
             || ReferenceEquals(target, release) || ReferenceEquals(target, recorder) || ReferenceEquals(target, sdl)
             || ReferenceEquals(target, presets)
             || ReferenceEquals(target, addRows) || ReferenceEquals(target, downloadFrom) || ReferenceEquals(target, chat)
             || ReferenceEquals(target, telemetry) || ReferenceEquals(target, screen) || ReferenceEquals(target, pick)
-            || ReferenceEquals(target, notice)))
+            || ReferenceEquals(target, notice) || ReferenceEquals(target, builder)))
             return null;
         if (telemetry != null && telemetry.Edits(target)) return null;
         if (target is ProfilesPage && name == "ImportDroppedFiles" && import != null) return null;

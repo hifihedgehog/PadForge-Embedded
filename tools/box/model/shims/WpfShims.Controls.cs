@@ -253,6 +253,11 @@ namespace System.Windows.Controls
 
         public void SelectAll() { }
 
+        /// <summary>WPF's MaxLength (TextBox.cs 720-738): the most
+        /// characters the user may type, 0 for no limit, which the page's box
+        /// keeps to. A set of Text is not held to it, as in WPF.</summary>
+        public int MaxLength { get; set; }
+
         static object CoerceText(DependencyObject d, object value) => value ?? string.Empty;
 
         static void OnTextPropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)

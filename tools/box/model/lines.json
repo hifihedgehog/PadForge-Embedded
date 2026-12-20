@@ -5039,6 +5039,100 @@
     "suffix": "    }\n}"
   },
   {
+    "name": "ThemeBuilderDialog.Values.cs",
+    "source": "PadForge.App/Views/ThemeBuilderDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 34
+      },
+      {
+        "text": "    // The box's dialog: PadForge's lines, with the box's\n    // InitializeComponent for what ThemeBuilderDialog.xaml gives them. The\n    // controls are the WPF and wpfui shims of the types the XAML gives them,\n    // so the lines compile unchanged. DialogWindow (35) is PadForge's frame\n    // for its dialogs, which the page draws, so the dialog is the Window the\n    // frame is. The picture's parts decode and compose a picture through\n    // WPF, which the box does not do (shims/WpfShims.Drawing.cs,\n    // BitmapDecoder), so they find no picture on the box, and the page\n    // offers none of them yet.\n    public partial class ThemeBuilderDialog : Window\n    {\n        // The dialog's named controls, as ThemeBuilderDialog.xaml names\n        // them, in its order.\n        internal Button SaveButton;\n        internal Wpf.Ui.Controls.TextBox NameBox;\n        internal ComboBox BaseBox;\n        internal Button FromGameButton;\n        internal Button FromFileButton;\n        internal Button NoPictureButton;\n        internal StackPanel GamePanel;\n        internal StackPanel LookupOffPanel;\n        internal StackPanel SearchPanel;\n        internal Wpf.Ui.Controls.TextBox GameSearchBox;\n        internal ListBox GameList;\n        internal TextBlock GameStatus;\n        internal Border PictureFrame;\n        internal System.Windows.Shapes.Rectangle PictureGround;\n        internal Image PictureView;\n        internal SettingRow PositionRow;\n        internal Slider PositionSlider;\n        internal SettingRow LogoRow;\n        internal CheckBox LogoSwitch;\n        internal Button MatchButton;\n        internal StackPanel ColorRows;\n        internal ColorPickerControl Picker;\n\n        /// <summary>DialogWindow's Subtitle, the line under the title\n        /// (DialogWindow.cs 25-26 and 69).</summary>\n        public object Subtitle { get; set; }\n\n        /// <summary>ThemeBuilderDialog.xaml as WPF loads it, as far as these\n        /// lines read and set it: the dialog's title and the line under it\n        /// (9-10), and each named control with the values the XAML gives it,\n        /// in the XAML's order, with the handlers it attaches to the changes\n        /// these lines make: the name box's TextChanged (32), the base's\n        /// SelectionChanged (39) with its two items (41-42), the game search's\n        /// TextChanged (72), the game list's SelectionChanged (78) and the\n        /// logo switch's Checked and Unchecked (111). The XAML sets the\n        /// switch and the slider before it attaches them, and the slider's\n        /// ValueChanged (102) and the two KeyDowns (73 and 78) are left off,\n        /// since no line the box runs moves the slider and the page sends no\n        /// key to either list. The page draws the dialog and runs its\n        /// buttons through its calls (ThemeBuilder.cs).</summary>\n        public void InitializeComponent()\n        {\n            var s = Strings.Instance;\n            Title = s.ThemeBuilder_NewTitle;\n            Subtitle = s.ThemeBuilder_Subtitle;\n            SaveButton = new Button { Name = \"SaveButton\", Content = s.Common_Save };\n            NameBox = new Wpf.Ui.Controls.TextBox { Name = \"NameBox\", MaxLength = 80 };\n            NameBox.TextChanged += NameBox_TextChanged;\n            BaseBox = new ComboBox { Name = \"BaseBox\" };\n            BaseBox.SelectionChanged += BaseBox_SelectionChanged;\n            BaseBox.Items.Add(new ComboBoxItem { Content = s.Settings_ThemeDark });\n            BaseBox.Items.Add(new ComboBoxItem { Content = s.Settings_ThemeLight });\n            FromGameButton = new Button { Name = \"FromGameButton\", Content = s.ThemeBuilder_FromGame };\n            FromFileButton = new Button { Name = \"FromFileButton\", Content = s.ThemeBuilder_FromFile };\n            NoPictureButton = new Button { Name = \"NoPictureButton\", Content = s.ThemeBuilder_NoPicture };\n            GamePanel = new StackPanel { Name = \"GamePanel\", Visibility = Visibility.Collapsed };\n            LookupOffPanel = new StackPanel { Name = \"LookupOffPanel\", Visibility = Visibility.Collapsed };\n            SearchPanel = new StackPanel { Name = \"SearchPanel\" };\n            GameSearchBox = new Wpf.Ui.Controls.TextBox { Name = \"GameSearchBox\" };\n            GameSearchBox.TextChanged += GameSearchBox_TextChanged;\n            GameList = new ListBox { Name = \"GameList\", Visibility = Visibility.Collapsed };\n            GameList.SelectionChanged += GameList_SelectionChanged;\n            GameStatus = new TextBlock { Name = \"GameStatus\", Visibility = Visibility.Collapsed };\n            PictureFrame = new Border { Name = \"PictureFrame\", Visibility = Visibility.Collapsed };\n            PictureGround = new System.Windows.Shapes.Rectangle { Name = \"PictureGround\" };\n            PictureView = new Image { Name = \"PictureView\" };\n            PositionRow = new SettingRow { Name = \"PositionRow\", Visibility = Visibility.Collapsed };\n            PositionSlider = new Slider { Name = \"PositionSlider\", Minimum = 0, Maximum = 100, Value = 50 };\n            LogoRow = new SettingRow { Name = \"LogoRow\", Visibility = Visibility.Collapsed };\n            LogoSwitch = new CheckBox { Name = \"LogoSwitch\", IsChecked = true };\n            LogoSwitch.Checked += LogoSwitch_Changed;\n            LogoSwitch.Unchecked += LogoSwitch_Changed;\n            MatchButton = new Button { Name = \"MatchButton\", IsEnabled = false, Content = s.ThemeBuilder_MatchPicture,\n                ToolTip = s.ThemeBuilder_MatchPictureTip };\n            ColorRows = new StackPanel { Name = \"ColorRows\" };\n            Picker = new ColorPickerControl { Name = \"Picker\", Visibility = Visibility.Collapsed };\n        }\n"
+      },
+      {
+        "first": 37,
+        "last": 77
+      },
+      {
+        "text": "        // 78-85: Show, which waits in the builder's ShowDialog. The box\n        // cannot wait, so the gallery's OpenBuilder hands the builder to the\n        // page (ShowBuilder, ThemeBuilder.cs)."
+      },
+      {
+        "first": 87,
+        "last": 185
+      },
+      {
+        "text": "                // 186: the label, whose look, DialogLabel, is the page's.\n                row.Children.Add(new TextBlock { Text = shade.Label, ToolTip = shade.Tip });"
+      },
+      {
+        "first": 187,
+        "last": 195
+      },
+      {
+        "text": "                // 196: the box, whose look, DialogTextBox, is the page's.\n                shade.Hex = new Wpf.Ui.Controls.TextBox { Width = 116, MaxLength = 7 };"
+      },
+      {
+        "first": 197,
+        "last": 341
+      },
+      {
+        "text": "                // 342: ConfirmDialog.Notice, which the page shows over the\n                // builder (ShowNotice, ThemeBuilder.cs).\n                ShowNotice(ConfirmDialog.OpenNotice(Title, s.ThemeBuilder_PictureFailed));"
+      },
+      {
+        "first": 343,
+        "last": 647
+      },
+      {
+        "text": "                // 648, as 342.\n                ShowNotice(ConfirmDialog.OpenNotice(Title, string.Format(s.Settings_ThemeSaveFailed_Format, ex.Message)));"
+      },
+      {
+        "first": 649,
+        "last": 655
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "8": "using System.Windows;",
+      "9": "using System.Windows.Automation;",
+      "14": "using System.Windows.Media.Imaging;",
+      "16": "using Microsoft.Win32;",
+      "23": "namespace PadForge.Views",
+      "35": "public partial class ThemeBuilderDialog : DialogWindow",
+      "36": "{",
+      "37": "/// <summary>One of the four colors: its row's parts and its value.</summary>",
+      "77": "",
+      "80": "internal static ThemeDefinition Show(Window owner, ThemeDefinition existing, SettingsViewModel settings)",
+      "85": "}",
+      "87": "internal ThemeBuilderDialog(ThemeDefinition existing, SettingsViewModel settings)",
+      "89": "InitializeComponent();",
+      "126": "foreach (var property in new[] { ColorPickerControl.RedProperty, ColorPickerControl.GreenProperty, ColorPickerControl.BlueProperty })",
+      "127": "DependencyPropertyDescriptor.FromProperty(property, typeof(ColorPickerControl)).AddValueChanged(Picker, OnPickerChanged);",
+      "129": "Closed += (_, _) =>",
+      "136": "ThemeManager.SetPreview(null);",
+      "185": "var row = new SettingRow { MinHeight = 44 };",
+      "186": "row.Children.Add(new TextBlock { Style = (Style)FindResource(\"DialogLabel\"), Text = shade.Label, ToolTip = shade.Tip });",
+      "187": "shade.Chip = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(5) };",
+      "195": "AutomationProperties.SetName(shade.Swatch, shade.Label + \", \" + s.ThemeBuilder_PickColor);",
+      "196": "shade.Hex = new Wpf.Ui.Controls.TextBox { Style = (Style)FindResource(\"DialogTextBox\"), Width = 116, MaxLength = 7 };",
+      "197": "AutomationProperties.SetName(shade.Hex, shade.Label);",
+      "341": "{",
+      "342": "ConfirmDialog.Notice(this, Title, s.ThemeBuilder_PictureFailed);",
+      "343": "return;",
+      "612": "private void ShowPreview() => ThemeManager.SetPreview(BuildTheme(forFile: false));",
+      "616": "if (TrySave()) DialogResult = true;",
+      "623": "internal bool TrySave()",
+      "627": "string path = _existing?.Path;",
+      "639": "if (dialog.ShowDialog(this) != true) return false;",
+      "644": "ThemeFile.Write(path, BuildTheme(forFile: true));",
+      "647": "{",
+      "648": "ConfirmDialog.Notice(this, Title, string.Format(s.Settings_ThemeSaveFailed_Format, ex.Message));",
+      "649": "return false;",
+      "651": "Saved = ThemeManager.Register(path);",
+      "655": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
     "name": "DownloadFromDialog.Values.cs",
     "source": "PadForge.App/Views/DownloadFromDialog.xaml.cs",
     "parts": [
@@ -5311,13 +5405,6 @@
       },
       {
         "first": 264,
-        "last": 265
-      },
-      {
-        "text": "        // 266: New Theme, which opens the builder (ThemeGallery.xaml.cs\n        // 332), which the box does not run yet.\n"
-      },
-      {
-        "first": 268,
         "last": 270
       }
     ],
@@ -6541,27 +6628,13 @@
     "parts": [
       {
         "first": 1,
-        "last": 295
+        "last": 335
       },
       {
-        "text": "            // 296-300: Enter, which opens the file in the builder (Edit,\n            // 324-329), which the box does not run yet."
+        "text": "            // 336-337: Show (ThemeBuilderDialog.xaml.cs 80-85) waits in the\n            // builder's ShowDialog, which the box cannot do. The page shows\n            // the builder (ShowBuilder, ThemeBuilder.cs), and 337 runs when it\n            // closes with a theme saved.\n            ShowBuilder(new ThemeBuilderDialog(existing, Settings), saved =>\n            {\n                if (saved != null && Settings != null) Settings.SetTheme(Settings.SelectedThemeIndex, saved.Id);\n            });"
       },
       {
-        "first": 301,
-        "last": 302
-      },
-      {
-        "text": "        // 303-307: a theme file's Edit button, which opens the builder as\n        // Enter does."
-      },
-      {
-        "first": 308,
-        "last": 323
-      },
-      {
-        "text": "        // 324-338: Edit, New Theme and the builder they open\n        // (ThemeBuilderDialog), which the box does not run yet. The page\n        // draws neither New Theme nor a tile's Edit.\n"
-      },
-      {
-        "first": 340,
+        "first": 338,
         "last": 348
       },
       {

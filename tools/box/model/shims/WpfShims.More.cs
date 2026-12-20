@@ -386,7 +386,20 @@ namespace System.Windows.Controls
     public class Border : Decorator
     {
         public Media.Brush Background { get; set; }
-        public Media.Brush BorderBrush { get; set; }
+
+        /// <summary>WPF's BorderBrush (Border.cs 97-101 and 169-170,
+        /// dotnet/wpf at 3cff265, MIT), a dependency property, so a resource
+        /// reference to it keeps its key, which the page draws from
+        /// (SetResourceReference).</summary>
+        public static readonly DependencyProperty BorderBrushProperty =
+            DependencyProperty.Register("BorderBrush", typeof(Media.Brush), typeof(Border));
+
+        public Media.Brush BorderBrush
+        {
+            get => (Media.Brush)GetValue(BorderBrushProperty);
+            set => SetValue(BorderBrushProperty, value);
+        }
+
         public Thickness BorderThickness { get; set; }
         public Thickness Padding { get; set; }
         public CornerRadius CornerRadius { get; set; }
