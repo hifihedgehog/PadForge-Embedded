@@ -87,6 +87,9 @@
 
     /* Steel (EmberTheme.cs 132-179, App.xaml 133-181). */
     --SteelWindowBrush: #070A10;
+    /* The window's own ground, FluentWindow's Background (FluentWindow.xaml
+       17, lepoco/wpfui, MIT), WindowBackground (Dark.xaml 455). */
+    --WindowBackground: #202020;
     --SteelGroundBrush: #0A0E15;
     --SteelPaneBrush: #0A0E16;
     --SteelPaneLineBrush: #161E2B;
@@ -261,6 +264,10 @@ html, body {
     color: var(--TextFillColorPrimaryBrush);
     font: 13px/1.33 var(--BodyFontFamily);
 }
+/* On Light PadForge collapses its steel ground (MainWindow.xaml 29-35 and
+   MainWindow.xaml.cs 8061-8068), and the window's own ground shows under the
+   Mica backdrop, which a page cannot draw. */
+html[data-theme="Light"], html[data-theme="Light"] body { background: var(--WindowBackground); }
 button, input, select, textarea { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 * { scrollbar-width: thin; scrollbar-color: var(--ScrollBarThumbFill) transparent; }
