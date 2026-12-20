@@ -2,9 +2,9 @@
 // of Settings' Appearance card (SettingsPage.xaml 393-412). PadForge's own
 // lines build the tiles, pick the one the settings name, put a picked one on,
 // say why the picked theme is not the one showing, take a theme file off the
-// list, list one the page sent and write the picked theme as a file
-// (lines.json ThemeGallery.Tiles.cs, ThemeGallery.xaml.cs 1-457 but for what
-// opens the builder, and SettingsPage.Theme.cs). This file holds what
+// list, list one the page sent, write the picked theme as a file and open
+// the builder (lines.json ThemeGallery.Tiles.cs, ThemeGallery.xaml.cs 1-457,
+// and SettingsPage.Theme.cs, ThemeBuilder.cs). This file holds what
 // ThemeGallery.xaml gives those lines, the gallery as the page reads it, the
 // page's ways into the list and the tiles, the notice the lines show, and the
 // pictures the tiles show. PageRoot.Settings.cs makes the gallery and gives
@@ -182,8 +182,8 @@ namespace PadForge.Views.Controls
         /// focused ListBoxItem as the key's OriginalSource, as the list's
         /// PreviewKeyDown hands it. Its lines act on a theme file's tile
         /// alone (290). Delete takes the file off the list, and Enter opens
-        /// the builder, which the box does not run yet. A tile the list no
-        /// longer holds takes no key.</summary>
+        /// the builder on it (Edit, 324-329). A tile the list no longer holds
+        /// takes no key.</summary>
         internal void TileKey(int stockIndex, string id, Key key)
         {
             if (Tiles.ItemsSource is not List<ThemeTile> tiles) return;

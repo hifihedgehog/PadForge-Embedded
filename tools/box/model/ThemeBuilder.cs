@@ -1,0 +1,284 @@
+// The theme builder on the box: New Theme and Edit Theme (#591), PadForge's
+// ThemeBuilderDialog by its own lines (lines.json
+// ThemeBuilderDialog.Values.cs), which the Theme row's New Theme and a theme
+// file's Edit and Enter open (lines.json SettingsPage.Theme.cs and
+// ThemeGallery.Tiles.cs). PadForge wears the theme while the builder is open
+// (ShowPreview, 612), and the page wears the look the box has on
+// (PageLook.cs). The page shows the dialog. This file holds the builder the
+// Settings page has open, which the page reads, what its controls hold as the
+// page reads and sets them, the page's ways into its handlers, and the step
+// that opens it.
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Linq;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Media;
+using BoxModel;
+using PadForge.Common.Themes;
+
+namespace PadForge.ViewModels
+{
+    public partial class SettingsViewModel
+    {
+        Views.ThemeBuilderDialog _themeBuilderDialog;
+
+        /// <summary>The theme builder the Settings page has open, which the
+        /// page shows, or null while none is open. PadForge's gallery shows
+        /// it with ShowDialog (ThemeGallery.xaml.cs 334-338,
+        /// ThemeBuilderDialog.xaml.cs 80-85).</summary>
+        public Views.ThemeBuilderDialog ThemeBuilderDialog
+        {
+            get => _themeBuilderDialog;
+            internal set => SetProperty(ref _themeBuilderDialog, value);
+        }
+    }
+}
+
+namespace PadForge.Views
+{
+    public partial class SettingsPage
+    {
+        // The Theme row's New Theme (SettingsPage.xaml 397-399), a page call.
+        internal void NewTheme() => NewTheme_Click(this, new RoutedEventArgs());
+    }
+
+    public partial class ThemeBuilderDialog : INotifyPropertyChanged
+    {
+        public event PropertyChangedEventHandler PropertyChanged;
+
+        /// <summary>The members the page reads, which PageRoot.Settings.cs
+        /// gives the channel as the dialog's only members.</summary>
+        internal static readonly string[] PageMembers =
+        {
+            "Title", "Subtitle", "NameBoxText", "NameBoxMaxLength", "SaveButtonEnabled", "BaseBoxItems",
+            "BaseBoxSelectedIndex", "ColorRowsRows", "PickerVisible", "PickerRed", "PickerGreen", "PickerBlue",
+        };
+
+        static readonly System.Reflection.PropertyInfo[] PageProps =
+            PageMembers.Select(n => typeof(ThemeBuilderDialog).GetProperty(n)).ToArray();
+
+        // What each member read when the page last heard it, a list as a copy
+        // of its items. Null until the dialog is published.
+        object[] _heard;
+
+        static object Copy(object v) => v is IEnumerable e && v is not string ? e.Cast<object>().ToList() : v;
+
+        static bool Same(object was, object now) =>
+            was is List<object> items && now is IEnumerable e && now is not string
+                ? items.SequenceEqual(e.Cast<object>())
+                : Equals(was, now);
+
+        /// <summary>Takes what each member reads as the page is about to read
+        /// the dialog whole.</summary>
+        internal void Heard() => _heard = PageProps.Select(p => Copy(p.GetValue(this))).ToArray();
+
+        /// <summary>Tells the page which of what the dialog's controls hold
+        /// changed. It runs after each of the page's sets and calls on the
+        /// dialog, since a handler can change any control, and raises each
+        /// member whose value differs from what the page last heard, as WPF
+        /// sets a binding's target only when the value differs
+        /// (DependencyObject.cs 1512, 3375-3387), as the Shift Layer window
+        /// does (ShiftDialog.cs). A list counts as changed when its items do.
+        /// Before the dialog is published it raises every member.</summary>
+        internal void Changed()
+        {
+            if (_heard == null)
+            {
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
+                return;
+            }
+            for (int i = 0; i < PageProps.Length; i++)
+            {
+                var now = PageProps[i].GetValue(this);
+                if (Same(_heard[i], now)) continue;
+                _heard[i] = Copy(now);
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(PageMembers[i]));
+            }
+        }
+
+        /// <summary>The name box's text, which the dialog opens with as the
+        /// edited theme's name or the default name (Start, 158-171). The page
+        /// sets it as the box is typed in, which turns Save on or off
+        /// (NameBox_TextChanged, 316-319).</summary>
+        public string NameBoxText
+        {
+            get => NameBox.Text;
+            set { NameBox.Text = value; Changed(); }
+        }
+
+        /// <summary>The most the person may type in the name box
+        /// (ThemeBuilderDialog.xaml 31).</summary>
+        public int NameBoxMaxLength => NameBox.MaxLength;
+
+        public bool SaveButtonEnabled => SaveButton.IsEnabled;
+
+        /// <summary>The base's two items, Dark and Light (41-42).</summary>
+        public IList<object> BaseBoxItems => BaseBox.Items.Cast<object>().Select(i => i is ComboBoxItem c ? c.Content : i).ToList();
+
+        /// <summary>The base: 0 for Dark, 1 for Light (Start, 157). The page
+        /// sets it when the person picks one, which runs
+        /// BaseBox_SelectionChanged (300-314).</summary>
+        public int BaseBoxSelectedIndex
+        {
+            get => BaseBox.SelectedIndex;
+            set
+            {
+                if (value >= 0 && value < BaseBox.Items.Count) BaseBox.SelectedIndex = value;
+                Changed();
+            }
+        }
+
+        /// <summary>The four colors' rows, as BuildColorRows makes them
+        /// (180-210) and ShowShade and SetShade keep them (212-249): each
+        /// row's label and its tip, the swatch's spoken name, its tip and
+        /// whether it is down, the chip's color, and the box's text, spoken
+        /// name and the most it takes.</summary>
+        public IList<ShadeRow> ColorRowsRows => _shades.Select(RowOf).ToList();
+
+        static ShadeRow RowOf(Shade shade) => new(
+            shade.Label, shade.Tip, AutomationProperties.GetName(shade.Swatch), shade.Swatch.ToolTip,
+            shade.Swatch.IsChecked == true,
+            shade.Chip.Background is SolidColorBrush { Color: var c } ? LookColor.Css(c) : null,
+            shade.Hex.Text, AutomationProperties.GetName(shade.Hex), shade.Hex.MaxLength);
+
+        /// <summary>Whether the picker shows: while a swatch is down
+        /// (StartPicking and StopPicking, 251-264).</summary>
+        public bool PickerVisible => Picker.Visibility == Visibility.Visible;
+
+        /// <summary>The picker's color. A change runs the dialog's watcher on
+        /// the picker (126-127, OnPickerChanged 279-284), as a drag on the
+        /// picker does.</summary>
+        public byte PickerRed
+        {
+            get => Picker.Red;
+            set { Picker.Red = value; Changed(); }
+        }
+
+        public byte PickerGreen
+        {
+            get => Picker.Green;
+            set { Picker.Green = value; Changed(); }
+        }
+
+        public byte PickerBlue
+        {
+            get => Picker.Blue;
+            set { Picker.Blue = value; Changed(); }
+        }
+
+        // The page's calls on the dialog's handlers.
+
+        /// <summary>A click on a color's swatch, a ToggleButton (190-194),
+        /// which toggles it (ToggleButton.cs, OnToggle 323-335), so its
+        /// Checked opens the picker on the color and its Unchecked closes it
+        /// (199-200). A row the dialog does not have takes no click.</summary>
+        internal void SwatchClick(int index)
+        {
+            if (index >= 0 && index < _shades.Length) _shades[index].Swatch.Toggle();
+            Changed();
+        }
+
+        /// <summary>A color's box as it is typed in, which takes the color
+        /// once the text reads as one (OnHexChanged, 230-234).</summary>
+        internal void HexText(int index, string text)
+        {
+            if (index >= 0 && index < _shades.Length && text != null) _shades[index].Hex.Text = text;
+            Changed();
+        }
+
+        /// <summary>A color's box losing the focus, which writes the color it
+        /// holds back into it in its own form (202, WriteHex 220-228).</summary>
+        internal void HexLostFocus(int index)
+        {
+            if (index >= 0 && index < _shades.Length) _shades[index].Hex.RaiseLostFocus();
+            Changed();
+        }
+
+        /// <summary>Save, and Enter, since it is IsDefault (21-23):
+        /// SaveButton_Click (614-617) writes the theme and lists it, and
+        /// closes the dialog once it is listed. A theme opened for editing is
+        /// written to its own file (627). A new one goes where the save box
+        /// answers (628-641), armed for this call alone to answer with the
+        /// box's program folder and the name PadForge gives it
+        /// (Transfers.ArmSaveHere).</summary>
+        internal void Save()
+        {
+            using (Transfers.ArmSaveHere())
+                SaveButton_Click(SaveButton, new RoutedEventArgs());
+            Changed();
+        }
+
+        /// <summary>The foot's Cancel, Escape, and the window's close button.
+        /// Cancel is IsCancel (19-20), so WPF's Button runs the window's
+        /// cancel command (Button.cs 255-274), which sets DialogResult false
+        /// (Window.cs 3577-3583) and so closes the dialog, whose Closed puts
+        /// the look back (129-137).</summary>
+        internal void Cancel()
+        {
+            DialogResult = false;
+            Changed();
+        }
+
+        /// <summary>ConfirmDialog.Notice (ConfirmDialog.xaml.cs 69-74) for the
+        /// dialog's notices (342 and 648): the notice OpenNotice makes, which
+        /// the settings hold and the page shows over the builder
+        /// (Confirm.cs).</summary>
+        void ShowNotice(ConfirmDialog dlg) => _settings?.ShowConfirmDialog(dlg, () => { });
+
+        /// <summary>One color's row as the page draws it.</summary>
+        public sealed record ShadeRow(
+            string Label, string Tip, string SwatchName, object SwatchTip, bool Picking, string Chip,
+            string HexText, string HexName, int HexMaxLength);
+    }
+}
+
+namespace PadForge.Views.Controls
+{
+    public partial class ThemeGallery
+    {
+        /// <summary>The builder's ShowDialog (ThemeBuilderDialog.xaml.cs 83)
+        /// for OpenBuilder (334-338). The dialog loads as ShowDialog shows
+        /// it, so its Loaded lines run (138-144), and then the page shows it.
+        /// When it closes, Show's answer, the theme Save listed or null
+        /// (84), goes to the lines after it (saved). The dialog's own Closed
+        /// lines run first, as in WPF, where the close ends the dialog's loop
+        /// (Window.cs 4391-4395 and 4428) and raises Closed (4560) before
+        /// ShowDialog returns, so the look is put back (136) before the saved
+        /// theme is picked (337). The page shows one dialog, so a dialog the
+        /// Settings page still has open is canceled first, as the Controller
+        /// Database's dialogs are (DownloadFrom.cs).</summary>
+        void ShowBuilder(ThemeBuilderDialog dialog, Action<ThemeDefinition> saved)
+        {
+            var vm = Settings;
+            if (vm == null) return;
+            vm.ThemeBuilderDialog?.Cancel();
+            vm.SdlMappingDialog?.Cancel();
+            vm.DownloadFromDialog?.Cancel();
+            dialog.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(vm.ThemeBuilderDialog, dialog)) vm.ThemeBuilderDialog = null;
+                saved(dialog.Saved);
+            };
+            dialog.ShowAsDialog();
+            dialog.Heard();
+            vm.ThemeBuilderDialog = dialog;
+        }
+
+        /// <summary>A theme file's tile's Edit (ThemeGallery.xaml 93-97):
+        /// EditTile_Click (303-307) with the tile's Id as its Tag, which
+        /// opens the builder on the file (Edit, 324-329). The XAML shows the
+        /// button on a theme file's tile alone (136-149), so a call that names
+        /// any other tile, or one the list no longer holds, does
+        /// nothing.</summary>
+        internal void EditTile(string id)
+        {
+            if (Tiles.ItemsSource is List<ThemeTile> tiles
+                && tiles.FirstOrDefault(t => t.IsFile && string.Equals(t.Id, id, StringComparison.Ordinal)) is { } tile)
+                EditTile_Click(new FrameworkElement { Tag = tile.Id }, new RoutedEventArgs());
+        }
+    }
+}

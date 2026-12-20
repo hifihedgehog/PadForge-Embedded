@@ -57,17 +57,62 @@ public sealed partial class PageRoot
             if (StringOf(a, "Id") is string id) ((PadForge.Views.Controls.ThemeGallery)o).RemoveTile(id);
         });
         // A key on a tile while the tile itself has the focus
-        // (ThemeGallery.TileKey). The page sends Delete alone, since Enter
-        // opens the builder, which the box does not run yet. arg:
-        // { "StockIndex": n, "Id": text, "Key": "Delete" }.
+        // (ThemeGallery.TileKey): Delete, which takes a theme file off the
+        // list, or Enter, which opens the builder on it. arg:
+        // { "StockIndex": n, "Id": text, "Key": "Delete" or "Enter" }.
         Add(gw, typeof(PadForge.Views.Controls.ThemeGallery), "Tiles_PreviewKeyDown", (o, a, _) =>
         {
             if (a.ValueKind != JsonValueKind.Object
-                || !a.TryGetProperty("StockIndex", out var s) || s.ValueKind != JsonValueKind.Number || !s.TryGetInt32(out int stock)
-                || StringOf(a, "Key") != nameof(System.Windows.Input.Key.Delete))
+                || !a.TryGetProperty("StockIndex", out var s) || s.ValueKind != JsonValueKind.Number || !s.TryGetInt32(out int stock))
                 return;
-            ((PadForge.Views.Controls.ThemeGallery)o).TileKey(stock, StringOf(a, "Id"), System.Windows.Input.Key.Delete);
+            var key = StringOf(a, "Key") switch
+            {
+                nameof(System.Windows.Input.Key.Delete) => System.Windows.Input.Key.Delete,
+                nameof(System.Windows.Input.Key.Enter) => System.Windows.Input.Key.Enter,
+                _ => System.Windows.Input.Key.None,
+            };
+            if (key != System.Windows.Input.Key.None) ((PadForge.Views.Controls.ThemeGallery)o).TileKey(stock, StringOf(a, "Id"), key);
         });
+        // A theme file's tile's Edit (ThemeGallery.xaml 93-97), which opens
+        // the builder on the file (ThemeGallery.EditTile). arg: { "Id": text },
+        // the tile's own.
+        Add(gw, typeof(PadForge.Views.Controls.ThemeGallery), "EditTile_Click", (o, a, _) =>
+        {
+            if (StringOf(a, "Id") is string id) ((PadForge.Views.Controls.ThemeGallery)o).EditTile(id);
+        });
+        // New Theme (SettingsPage.xaml 397-399): NewTheme_Click
+        // (SettingsPage.xaml.cs 266) opens the builder on the look in force
+        // (ThemeGallery.xaml.cs 332), as Settings.ThemeBuilderDialog
+        // (ThemeBuilder.cs). No arg.
+        Add(gw, typeof(SettingsViewModel), "NewTheme_Click", (_, _, _) => _settingsPage.NewTheme());
+        // The builder, which the page shows from Settings.ThemeBuilderDialog.
+        // The page reads what its controls hold, and sets NameBoxText as the
+        // name box is typed in, BaseBoxSelectedIndex as a base is picked and
+        // PickerRed, PickerGreen and PickerBlue as the picker is dragged.
+        gw.Only[typeof(ThemeBuilderDialog)] = ThemeBuilderDialog.PageMembers;
+        gw.Only[typeof(ThemeBuilderDialog.ShadeRow)] = new[]
+        {
+            "Label", "Tip", "SwatchName", "SwatchTip", "Picking", "Chip", "HexText", "HexName", "HexMaxLength",
+        };
+        // A color's swatch. arg: { "Index": n }, the row's place.
+        Add(gw, typeof(ThemeBuilderDialog), "Swatch_Click", (o, a, _) =>
+        {
+            if (IndexOf(a) is int i) ((ThemeBuilderDialog)o).SwatchClick(i);
+        });
+        // A color's box as it is typed in. arg: { "Index": n, "Text": text }.
+        Add(gw, typeof(ThemeBuilderDialog), "Hex_TextChanged", (o, a, _) =>
+        {
+            if (IndexOf(a) is int i && StringOf(a, "Text") is string text) ((ThemeBuilderDialog)o).HexText(i, text);
+        });
+        // A color's box losing the focus. arg: { "Index": n }.
+        Add(gw, typeof(ThemeBuilderDialog), "Hex_LostFocus", (o, a, _) =>
+        {
+            if (IndexOf(a) is int i) ((ThemeBuilderDialog)o).HexLostFocus(i);
+        });
+        // Save, and Enter. No arg.
+        Add(gw, typeof(ThemeBuilderDialog), "SaveButton_Click", (o, _, _) => ((ThemeBuilderDialog)o).Save());
+        // Cancel, Escape and its close button. No arg.
+        Add(gw, typeof(ThemeBuilderDialog), "Cancel", (o, _, _) => ((ThemeBuilderDialog)o).Cancel());
         // Add Theme... (SettingsPage.xaml 400-402): AddTheme_Click
         // (SettingsPage.xaml.cs 268) runs the gallery's AddTheme
         // (ThemeGallery.xaml.cs 341-353), whose file dialog answers with the
@@ -271,6 +316,11 @@ public sealed partial class PageRoot
             if (upload != null) Transfers.Remove(upload);
         }
     }
+
+    /// <summary>An object arg's Index, a whole number, or null.</summary>
+    static int? IndexOf(JsonElement a) =>
+        a.ValueKind == JsonValueKind.Object && a.TryGetProperty("Index", out var v) && v.ValueKind == JsonValueKind.Number
+            && v.TryGetInt32(out int i) ? i : null;
 
     /// <summary>Whether a theme file PadForge lists is the file there.</summary>
     static bool ThemeListed(string path)

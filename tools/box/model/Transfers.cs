@@ -91,12 +91,66 @@ public static class Transfers
         return s;
     }
 
+    /// <summary>A save that stays on the box, armed for one call on the
+    /// thread that applies it: the theme builder's, whose file PadForge
+    /// lists where it was written (ThemeBuilderDialog.xaml.cs 627-651).
+    /// Dispose disarms it.</summary>
+    public sealed class SaveHere : IDisposable
+    {
+        internal string Path;
+
+        public void Dispose()
+        {
+            if (ReferenceEquals(t_here, this)) t_here = null;
+        }
+    }
+
+    [ThreadStatic] static SaveHere t_here;
+
+    /// <summary>Arms the save dialog for the call being applied to answer
+    /// in its own folder (ArmSaveHere's answer, AnswerSave).</summary>
+    public static SaveHere ArmSaveHere()
+    {
+        var s = new SaveHere();
+        t_here = s;
+        return s;
+    }
+
+    /// <summary>A free path in a folder for a file of that name: the name
+    /// itself, else the name with " (2)" and up before its extension, as
+    /// ProfileTransfer lands a package (ProfileTransfer.cs 468-476).</summary>
+    internal static string FreePath(string folder, string fileName)
+    {
+        string target = System.IO.Path.Combine(folder, fileName);
+        if (!File.Exists(target)) return target;
+        string stem = System.IO.Path.GetFileNameWithoutExtension(fileName), ext = System.IO.Path.GetExtension(fileName);
+        int n = 2;
+        do target = System.IO.Path.Combine(folder, $"{stem} ({n++}){ext}"); while (File.Exists(target));
+        return target;
+    }
+
     /// <summary>SaveFileDialog.ShowDialog's answer: Save, with a path of the
     /// box's own, while a call armed it and has not used it, else Cancel.
     /// The name PadForge's lines suggest is kept as the page's label and
     /// never steers the path.</summary>
     internal static bool AnswerSave(Microsoft.Win32.FileDialog dialog)
     {
+        // A save that stays on the box answers as the person who takes the
+        // folder and the name the dialog opens with, which is the program's
+        // folder and the theme's name for the builder
+        // (ThemeBuilderDialog.xaml.cs 630-638). A file there already is
+        // kept, and the answer takes a free name beside it (FreePath), since
+        // the box has no one to ask whether to replace it (OverwritePrompt,
+        // 636).
+        var here = t_here;
+        if (here != null)
+        {
+            string folder = dialog.InitialDirectory, name = System.IO.Path.GetFileName(dialog.FileName);
+            if (here.Path != null || folder.Length == 0 || string.IsNullOrEmpty(name)) return false;
+            here.Path = FreePath(folder, name);
+            dialog.FileName = here.Path;
+            return true;
+        }
         var s = t_save;
         if (s == null || s.Path != null || s_root == null) return false;
         string dir = System.IO.Path.Combine(s_root, Token());

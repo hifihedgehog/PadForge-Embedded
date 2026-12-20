@@ -97,15 +97,7 @@ public sealed partial class PageRoot
     /// the name itself, else the name with " (2)" and up before its
     /// extension, as ProfileTransfer lands a package (ProfileTransfer.cs
     /// 468-476).</summary>
-    static string FreePath(string fileName)
-    {
-        string target = Path.Combine(ProgramFolder, fileName);
-        if (!File.Exists(target)) return target;
-        string stem = Path.GetFileNameWithoutExtension(fileName), ext = Path.GetExtension(fileName);
-        int n = 2;
-        do target = Path.Combine(ProgramFolder, $"{stem} ({n++}){ext}"); while (File.Exists(target));
-        return target;
-    }
+    static string FreePath(string fileName) => Transfers.FreePath(ProgramFolder, fileName);
 
     /// <summary>Keeps an uploaded file beside the program under its own
     /// stem and the card's package extension, as ProfileTransfer lands only

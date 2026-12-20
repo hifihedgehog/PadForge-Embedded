@@ -1105,6 +1105,23 @@ namespace System.Windows
     [BoxModel.WpfShim]
     public class Collection<T> : System.Collections.ObjectModel.Collection<T> { }
 
+    /// <summary>WPF's RoutedPropertyChangedEventArgs
+    /// (PresentationFramework/System/Windows/
+    /// RoutedPropertyChangedEventArgs.cs 20-64, dotnet/wpf at 3cff265, MIT):
+    /// a property's old and new values.</summary>
+    [BoxModel.WpfShim]
+    public class RoutedPropertyChangedEventArgs<T> : RoutedEventArgs
+    {
+        public RoutedPropertyChangedEventArgs(T oldValue, T newValue)
+        {
+            OldValue = oldValue;
+            NewValue = newValue;
+        }
+
+        public T OldValue { get; }
+        public T NewValue { get; }
+    }
+
     [BoxModel.WpfShim]
     public class RoutedEventArgs : EventArgs
     {
@@ -1146,6 +1163,14 @@ namespace System.Windows
         public Size DesiredSize { get; set; }
         public Media.Transform RenderTransform { get; set; }
         public bool Focus() => false;
+
+        /// <summary>WPF's LostFocus (PresentationCore/System/Windows/
+        /// UIElement.cs 3479-3488, dotnet/wpf at 3cff265, MIT), which the box
+        /// raises when the page says its control gave up the keyboard focus
+        /// (RaiseLostFocus), since the page holds the keyboard.</summary>
+        public event RoutedEventHandler LostFocus;
+        internal void RaiseLostFocus() => LostFocus?.Invoke(this, new RoutedEventArgs());
+
         public void InvalidateVisual() { }
         public void InvalidateMeasure() { }
         public void InvalidateArrange() { }
@@ -2254,6 +2279,9 @@ namespace System.Windows.Controls
     [BoxModel.WpfShim]
     public class Control : FrameworkElement
     {
+        /// <summary>WPF's Padding (Control.cs 365 and 385-389), which the
+        /// page draws.</summary>
+        public Thickness Padding { get; set; }
         public Media.Brush Background { get; set; }
         public Media.Brush Foreground { get; set; }
         public Media.FontFamily FontFamily { get; set; }
@@ -2372,10 +2400,43 @@ namespace System.Windows.Controls.Primitives
         public object CommandParameter { get; set; }
     }
 
+    /// <summary>WPF's ToggleButton (PresentationFramework/System/Windows/
+    /// Controls/Primitives/ToggleButton.cs, dotnet/wpf at 3cff265, MIT) as
+    /// far as its check goes: IsChecked, false until set (IsCheckedProperty
+    /// 113-121), whose change raises Checked for true, Unchecked for false
+    /// and Indeterminate for null before the set returns (OnIsCheckedChanged
+    /// 153-176), and a set to the value it holds raises nothing, as WPF
+    /// raises a property's callback only for a change. Toggle is OnToggle
+    /// (323-335), what a click on it does (OnClick 245-249).</summary>
     [BoxModel.WpfShim]
     public class ToggleButton : ButtonBase
     {
-        public bool? IsChecked { get; set; }
+        bool? _isChecked = false;
+
+        public bool? IsChecked
+        {
+            get => _isChecked;
+            set
+            {
+                if (_isChecked == value) return;
+                _isChecked = value;
+                var e = new RoutedEventArgs();
+                if (value == true) Checked?.Invoke(this, e);
+                else if (value == false) Unchecked?.Invoke(this, e);
+                else Indeterminate?.Invoke(this, e);
+            }
+        }
+
+        public bool IsThreeState { get; set; }
+
+        public event RoutedEventHandler Checked;
+        public event RoutedEventHandler Unchecked;
+        public event RoutedEventHandler Indeterminate;
+
+        /// <summary>OnToggle (323-335): checked goes to null when the button
+        /// has three states and to false when it has two, and false or null
+        /// goes to true or false as IsChecked.HasValue says.</summary>
+        internal void Toggle() => IsChecked = IsChecked == true ? (IsThreeState ? null : false) : IsChecked.HasValue;
     }
 
     /// <summary>A uniform grid (Primitives/UniformGrid.cs 22, dotnet/wpf at

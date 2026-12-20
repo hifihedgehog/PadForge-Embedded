@@ -184,4 +184,8 @@ namespace System.Windows.Shapes
     /// <summary>An ellipse in its Width and Height (Ellipse.cs 20).</summary>
     [BoxModel.WpfShim]
     public sealed class Ellipse : Shape { }
+
+    /// <summary>A rectangle in its Width and Height (Rectangle.cs 21).</summary>
+    [BoxModel.WpfShim]
+    public sealed class Rectangle : Shape { }
 }
