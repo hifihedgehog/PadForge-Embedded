@@ -130,23 +130,6 @@ namespace PadForge.Common.Input
         public ushort ProductId => throw new NotSupportedException();
     }
 
-    /// <summary>AnalogKeyboardHid.cs, left out with AnalogKeyboardCandidate.</summary>
-    internal sealed class AnalogKeyboardHidChannel : IDisposable
-    {
-        /// <summary>Null, as AnalogKeyboardHid.cs 570 gives when the
-        /// collection cannot be opened. BlissBoxPort, PadForge's own, opens
-        /// its adapters through this channel, so on the box it finds none
-        /// open.</summary>
-        internal static AnalogKeyboardHidChannel OpenShared(string path) => null;
-
-        public int FeatureLength => throw new NotSupportedException();
-        public bool SetFeature(byte[] report) => throw new NotSupportedException();
-        public bool SetFeature(byte[] report, int timeoutMs) => throw new NotSupportedException();
-        public int GetFeature(byte[] buffer) => throw new NotSupportedException();
-        internal void Close() { }
-        public void Dispose() { }
-    }
-
     /// <summary>SystemMotionDevice.cs, left out: it reads the PC's own
     /// motion sensors through WinRT (Windows.Devices.Sensors).</summary>
     internal sealed class SystemMotionDevice : BoxModel.HeldDevice
