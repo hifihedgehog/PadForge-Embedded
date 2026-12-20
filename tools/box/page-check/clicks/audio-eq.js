@@ -31,7 +31,8 @@
 //   (SetClipboardText) and the button runs the import on it.
 // - Clear, and the line's reset, which turns the EQ off, sets the preamp
 //   to 0 and clears the bands (259-268).
-// The controller is deleted at the end, whatever happened before. Run it
+// The run's controller is deleted at the end, whatever happened before,
+// and controllers already on the box stay. Run it
 // with the settings copied first and put back after, and the
 // test DualSense running. The restore starts the box again, which empties
 // the box's clipboard. The notes name no device.
@@ -180,7 +181,10 @@
             var r = M.root();
             return r && r.Main && Array.isArray(r.Main.NavControllerItems) && r.Devices && Array.isArray(r.Devices.Devices);
         }, 20000, "the graph's controllers and devices");
-        if (S.navItems().length) throw new Error("the box lists " + S.navItems().length + " controllers at the start: run this where it lists none");
+        // Controllers already on the box stay, and the run's own is the one
+        // that was not there before.
+        var before = S.navItems().map(function (n) { return n.PadIndex; });
+        out.notes.push("controllers listed at the start: " + before.length);
         var devs = list(M.root().Devices.Devices).filter(function (r) {
             return r && r.IsOnline === true && r.IsHiddenFromList !== true && NAMES.indexOf(r.ProductName) >= 0;
         });
@@ -189,8 +193,8 @@
 
         B.step("making the controller");
         M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: String(devs[0].InstanceGuid) });
-        await B.waitFor(function () { return S.navItems().length === 1; }, 10000, "the controller in the sidebar");
-        made = S.navItems().map(function (n) { return n.PadIndex; });
+        await B.waitFor(function () { return S.navItems().length === before.length + 1; }, 10000, "the controller in the sidebar");
+        made = S.navItems().map(function (n) { return n.PadIndex; }).filter(function (p) { return before.indexOf(p) < 0; });
         var pi = made[0];
         var pad = await B.waitFor(function () {
             var p = S.padOf(pi);
@@ -309,8 +313,15 @@
         if (check.getAttribute("aria-label") !== W.enabled) throw new Error("the check box is named " + check.getAttribute("aria-label"));
         await realClick(check.closest("label"), "the row's check box");
         await bandsAre([[false, "LowShelf", 21600, -30, 0.05], dflt], "Low Shelf picked and the band off");
-        await B.waitFor(function () { return handles()[0].getAttribute("fill") === "none" && handles()[1].getAttribute("fill") !== "none"; }, 3000,
+        // A handle's fill is in its style, the look's curve color or none
+        // (pages/pad-audio.js, draw).
+        await B.waitFor(function () { return handles()[0].style.fill === "none" && handles()[1].style.fill !== "none"; }, 3000,
             "the first handle hollow");
+        var curveInk = getComputedStyle(one(curve(), "path.eq-line", "the curve's line")).stroke;
+        var wantInk = getComputedStyle(document.documentElement).getPropertyValue("--EmberCurveColor").trim();
+        out.notes.push("the curve's line is drawn in " + curveInk + ", the look's EmberCurveColor " + wantInk + ", and the lit handle in "
+            + getComputedStyle(handles()[1]).fill);
+        if (curveInk === "none" || !curveInk) throw new Error("the curve's line has no color");
         rec(13271, "the row's picker lists the six types by PadForge's names and writes LowShelf for Low Shelf. Read on a fresh connection");
         rec(13261, "the row's check box writes false, and the curve draws that band's handle hollow, and the On reset beside it "
             + "puts true back. Read on a fresh connection");

@@ -19,12 +19,25 @@
 // show a color of the dark sheet that the look in force holds nowhere in
 // any alpha: a color written into a page's sheet where PadForge takes a
 // key. PadForge's Light keeps EmberColor, so an ember written into a sheet
-// shows only under the starter. Run it with --route set to the page to scan.
+// shows only under the starter. Run it with --route set to the page to scan,
+// and on a controller's page with --set {"section": N} to open the strip's
+// Nth section first (0 the mappings, 1 Sticks & Triggers, 2 Rumble, 3
+// Motion, 4 Lights & Sound, 5 Macros). A filter's flood and a gradient's
+// stops are read too, since they draw no box of their own. Every fold on
+// the page is opened the way Settings' search opens one, which saves no
+// fold's state, and closed again at the end. With "make" set
+// as well, the run makes an Xbox controller holding the test DualSense, as
+// audio-eq.js does, opens its page, and deletes it at the end, since
+// Motion & Touch and Lights & Sound show only for a device that has them.
+// The settings go back from the copy after such a run, with the test
+// DualSense stopped first. The notes name no device.
 (async function () {
     "use strict";
-    var B = window.BoxClick, M = window.padforge && window.padforge.model;
+    var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
     var out = B.result("Views/SettingsPage.xaml");
-    var settings = null, was = null, wasId = null;
+    var args = window.__boxClick || {};
+    var settings = null, was = null, wasId = null, made = [], startHash = location.hash, opened = [];
+    var NAMES = ["DualSense Wireless Controller", "PadForge Test pad"];
     function idOf(v) { return typeof v === "string" ? v : ""; }
     var probe = document.createElement("i");
     probe.style.display = "none";
@@ -149,9 +162,34 @@
             });
             if (hit) { count++; hits.add(el); }
         });
+        document.querySelectorAll("body feFlood, body stop").forEach(function (el) {
+            if (el.closest(".tg-box")) return;
+            var pr = el.localName === "feFlood" ? "floodColor" : "stopColor";
+            colorsIn(getComputedStyle(el)[pr] || "").forEach(function (c) {
+                var t = tag(c);
+                if (!t || !dark.has(t)) return;
+                var line = el.localName + " " + pr + " " + t + " (the sheet's " + dark.get(t) + ")";
+                seen.set(line, (seen.get(line) || 0) + 1);
+                if (!hits.has(el)) { count++; hits.add(el); }
+            });
+        });
         var lines = [];
         seen.forEach(function (n, line) { if (lines.length < 20) lines.push(line + (n > 1 ? " x" + n : "")); });
         return { count: count, colors: dark.size, lines: lines, hits: hits };
+    }
+
+    // The stick glows' floods take EmberColor, EmberDotGlowColor or
+    // ColdInputColor (pages/pad-sticks.js glow). A flood that lost its
+    // color draws black, which no scan for dark colors would show, so the
+    // run counts the floods in one of the three as the page holds them.
+    function floodsFollow() {
+        var cs = getComputedStyle(document.documentElement);
+        var want = new Set(["EmberColor", "EmberDotGlowColor", "ColdInputColor"].map(function (k) {
+            return tag(rgba(cs.getPropertyValue("--" + k).trim()));
+        }).filter(Boolean));
+        var fl = Array.prototype.filter.call(document.querySelectorAll("body feFlood"), function (f) { return !f.closest(".tg-box"); });
+        var ok = fl.filter(function (f) { return want.has(tag(rgba(getComputedStyle(f).floodColor))); }).length;
+        return ok + " of " + fl.length;
     }
 
     // Each variable the box holds a color for, against the wanted value.
@@ -177,8 +215,62 @@
         if (wasId) throw new Error("the run starts with no theme picked");
         out.notes.push("theme index at the start " + was + ", look " + look().Theme + ", " + look().Colors.length + " colors");
         if (look().Theme !== "Dark") throw new Error("the run starts on Dark, and the look is " + look().Theme);
+        if (args.make) {
+            await B.waitFor(function () {
+                var r = M.root();
+                return r && r.Main && Array.isArray(r.Main.NavControllerItems) && r.Devices && Array.isArray(r.Devices.Devices);
+            }, 20000, "the graph's controllers and devices");
+            var before = S.navItems().map(function (n) { return n.PadIndex; });
+            var devs = M.root().Devices.Devices.filter(function (r) {
+                return r && r.IsOnline === true && r.IsHiddenFromList !== true && NAMES.indexOf(r.ProductName) >= 0;
+            });
+            if (devs.length !== 1) throw new Error(devs.length + " connected rows carry the test DualSense's names, not 1");
+            M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: String(devs[0].InstanceGuid) });
+            await B.waitFor(function () { return S.navItems().length === before.length + 1; }, 10000, "the controller in the sidebar");
+            made = S.navItems().map(function (n) { return n.PadIndex; }).filter(function (p) { return before.indexOf(p) < 0; });
+            await B.waitFor(function () {
+                var p = S.padOf(made[0]);
+                return p && p.SelectedDeviceHasDspChain === true && p.DeviceConfig && typeof p.DeviceConfig === "object";
+            }, 15000, "the controller's device with its settings");
+            location.hash = "#/pad/" + (made[0] + 1);
+            out.notes.push("made a controller for the test DualSense in slot " + made[0] + ", with " + before.length + " there before");
+        }
+        if (typeof args.section === "number") {
+            var strip = await B.waitFor(function () {
+                var b = document.querySelectorAll(".section-strip-button");
+                return b.length > args.section && b[args.section].getClientRects().length > 0 && b;
+            }, 10000, "the section strip");
+            B.click(strip[args.section], "section " + args.section);
+            await B.waitFor(function () { return strip[args.section].getAttribute("aria-checked") === "true"; }, 5000, "the section open");
+            // The section is built once the pad's parts arrive, so the wait
+            // is for its count of folds to hold still.
+            var last = -1, still = 0;
+            for (var t = 0; t < 40 && still < 4; t++) {
+                await B.sleep(250);
+                var n = document.querySelectorAll(".fold-part").length;
+                still = n === last ? still + 1 : 0;
+                last = n;
+            }
+            // A fold opened inside another shows once the outer one is
+            // open, so the pass repeats while it finds closed ones.
+            for (var round = 0; round < 4; round++) {
+                var closed = Array.prototype.filter.call(document.querySelectorAll(".fold-part"), function (f) {
+                    return f.boxFold && !f.boxFold.expanded && f.getAttribute("data-can-open") !== "false" && f.getClientRects().length > 0;
+                });
+                if (!closed.length) break;
+                closed.forEach(function (f) { f.boxFold.showForSearch(true); opened.push(f); });
+                await B.sleep(400);
+            }
+            await settle();
+            out.notes.push("opened " + opened.length + " folds, with " + document.querySelectorAll(".fold-part:not(.expanded)").length + " still closed, "
+                + document.querySelectorAll('.fold-part[data-can-open="false"]').length + " of them shut while their feature is off ("
+                + Array.prototype.map.call(document.querySelectorAll('.fold-part[data-can-open="false"]'), function (f) { return f.getAttribute("data-state-key") || "no key"; }).join(", ") + ")");
+            out.notes.push("opened the controller page's section " + args.section + ", with " + document.querySelectorAll("body feFlood").length
+                + " floods and " + document.querySelectorAll("body stop").length + " stops on the page");
+        }
 
         B.step("the dark control");
+        out.notes.push("Dark, floods in the look's glow colors: " + floodsFollow());
         var d1 = compare("sheet");
         out.notes.push("Dark, box against the sheet: " + d1.held + " held, " + d1.differ.length + " differ");
         d1.differ.forEach(function (s) { out.notes.push("  differs: " + s); });
@@ -203,7 +295,8 @@
         out.notes.push("Light page ground: " + getComputedStyle(document.body).backgroundColor);
         await settle();
         var lk = leaks(box);
-        out.notes.push("Light, drawn elements showing a dark color the Light look holds nowhere: " + lk.count + " (" + lk.colors + " such colors, the control counted " + lk.control + ")");
+        out.notes.push("Light, drawn elements showing a dark color the Light look holds nowhere: " + lk.count + " (" + lk.colors + " such colors, the control counted " + lk.control + ", " + document.querySelectorAll(".fold-part:not(.expanded)").length + " folds closed)");
+        out.notes.push("Light, floods in the look's glow colors: " + floodsFollow());
         lk.lines.forEach(function (s) { out.notes.push("  shows: " + s); });
         if (p2.differ.length) throw new Error(p2.differ.length + " variables do not carry the box's Light colors");
 
@@ -227,7 +320,8 @@
         await B.waitFor(function () { return compare("page").differ.length === 0; }, 5000, "the page to carry the starter's colors");
         await settle();
         var ls = leaks(colors());
-        out.notes.push("the first starter, drawn elements showing a dark color its look holds nowhere: " + ls.count + " (" + ls.colors + " such colors, the control counted " + ls.control + ")");
+        out.notes.push("the first starter, drawn elements showing a dark color its look holds nowhere: " + ls.count + " (" + ls.colors + " such colors, the control counted " + ls.control + ", " + document.querySelectorAll(".fold-part:not(.expanded)").length + " folds closed)");
+        out.notes.push("the first starter, floods in the look's glow colors: " + floodsFollow());
         if (!ls.control) throw new Error("the starter's scan did not count its control");
         // The Devices rows' Halo is a picture the page draws in code in the
         // look's EmberColor (pages/devices.js, halo), made again on a new look.
@@ -259,6 +353,17 @@
                 M.set(settings, "SelectedThemeIndex", was);
                 await B.waitFor(function () { return settings.SelectedThemeIndex === was; }, 8000, "the theme's clean-up");
                 out.notes.push("clean-up: the theme was put back");
+            }
+            opened.forEach(function (f) { if (f.isConnected) f.boxFold.endSearch(); });
+            for (var j = 0; j < made.length; j++) {
+                var i2 = made[j];
+                if (!S.navItemOf(i2)) continue;
+                M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: i2 });
+                await B.waitFor(function () { return !S.navItemOf(i2); }, 10000, "slot " + (i2 + 1) + "'s delete");
+            }
+            if (made.length) {
+                location.hash = startHash;
+                out.notes.push("clean-up: the box lists " + S.navItems().length + " controllers");
             }
         } catch (e) {
             out.ok = false;
