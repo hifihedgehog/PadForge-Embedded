@@ -20,9 +20,9 @@
 // Community Configs card (1776-1855) stays off the box with the SteamKit2
 // files its Steam Workshop panel uses, which the box does not
 // decides. Of Hardware the page draws the
-// Hardware Support card with its Reset All and its Read Bliss-Box Adapters
-// row (1120-1308). The card's other rows are not drawn. Flydigi Enhanced
-// Protocol (1138-1148), Drive Keyboard Screens (1222-1264) and Drive Novint
+// Hardware Support card with its Reset All, its Flydigi Enhanced Protocol
+// row and its Read Bliss-Box Adapters row (1120-1308). The card's other
+// rows are not drawn. Drive Keyboard Screens (1222-1264) and Drive Novint
 // Falcon (1265-1306) wait on the box's own Linux layer for their devices.
 // Read Logitech G-Keys (1149-1174) and Enable Handheld PC Buttons
 // (1207-1221) cannot apply on a box. Read Analog Keyboards (1175-1190)
@@ -216,6 +216,8 @@
         Settings_AssignOfferHome: "Offer New Devices on Home",       // 5542
         Settings_AssignOfferHome_Tooltip: "Home asks once about each new device that no virtual controller uses. " +
             "Use It makes a virtual controller for it, and Not Now ends the offer for that device.", // 5543
+        Settings_FlydigiEnhanced: "Flydigi Enhanced Protocol",       // 5722
+        Settings_FlydigiEnhancedTooltip: "Enables extra buttons and motion sensors on supported Flydigi controllers.", // 5723
         Settings_More_ControllerDatabase: "Where it downloads from, your own rows", // 7032
         ControllerDatabase_YourRows: "Your Rows",                    // 7033
         ControllerDatabase_YourRowsTip: "Rows you add here, or paste on a device\u2019s SDL Mapping card, win for " +
@@ -1511,12 +1513,24 @@
     }
 
     // Hardware Support (1120-1308): its title and Reset All, which runs
-    // ResetCardCommand with Hardware, and of its rows Read Bliss-Box
-    // Adapters.
+    // ResetCardCommand with Hardware, and of its rows Flydigi Enhanced
+    // Protocol and Read Bliss-Box Adapters.
     function hardwareCard(m) {
         var c = card(m, W.Settings_HardwareSupport, "", "Hardware");
+        c.appendChild(flydigiItem(m));
         c.appendChild(blissBoxItem(m));
         return c;
+    }
+
+    // Flydigi Enhanced Protocol (1138-1148): the label, the switch over
+    // FlydigiEnhancedProtocol with the same words and its tooltip, and the
+    // reset. The switch turns SDL's Flydigi driver on and off
+    // (MainWindow.xaml.cs 579-580, InputManager.cs 1647-1674). The SDL
+    // fork lists that driver with no platform condition
+    // (SDL_hidapijoystick_c.h 52 and SDL_hidapijoystick.c 132-134 at
+    // a322fcfced). No Flydigi pad has been on a box yet.
+    function flydigiItem(m) {
+        return switchItem(m, "FlydigiEnhancedProtocol", W.Settings_FlydigiEnhanced, W.Settings_FlydigiEnhancedTooltip);
     }
 
     // Read Bliss-Box Adapters (1191-1206): the label, the switch over
