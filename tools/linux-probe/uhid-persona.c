@@ -38,10 +38,18 @@
    time), as offset=value pairs in hex. Feature data is never printed, since
    a feature answer can carry a device address.
 
-   Usage: uhid-persona FILE SECONDS [pulse OFFSET MASK]   (needs write access
-   to /dev/uhid). With pulse, MASK's bits in the input report's byte at
-   OFFSET are set for half a second and cleared for half a second, over and
-   over, from the first report on. SIGINT or SIGTERM ends it early. */
+   Usage: uhid-persona FILE SECONDS [pulse OFFSET MASK | stroke OFFSET]
+   (needs write access to /dev/uhid). With pulse, MASK's bits in the input
+   report's byte at OFFSET are set for half a second and cleared for half a
+   second, over and over, from the first report on. With stroke, the four
+   bytes from OFFSET carry one finger on a DualSense's touchpad, as SDL reads
+   touch 1 of its USB report (SDL_hidapi_ps5.c 124-125 and 1424-1427 at
+   a322fcfced, one place on for the report ID): a byte whose bit 7 is clear
+   while the finger is down and whose low bits count the touches, then X and
+   Y in 12 bits each. Every 1.5 s from the first report on, the finger comes
+   down at 20 percent of the pad's 1920 by 1070 (1418-1419) and moves in a
+   straight line to 80 percent over 0.6 s, then lifts. SIGINT or SIGTERM
+   ends it early. */
 #define _GNU_SOURCE
 #include <errno.h>
 #include <fcntl.h>
@@ -308,6 +316,23 @@ static void put_le(uint8_t *p, int width, unsigned long long v)
         p[i] = (uint8_t)(v >> (8 * i));
 }
 
+/* The stroke's finger at MS milliseconds from the first report, written
+   into the four bytes at P (see the usage above). */
+static void put_stroke(uint8_t *p, long long ms)
+{
+    uint8_t touch = (uint8_t)((ms / 1500) & 0x7f);
+    long long in = ms % 1500;
+    if (in >= 600) {
+        p[0] = (uint8_t)(0x80 | touch);
+        return;
+    }
+    int x = 384 + (int)(1152 * in / 600), y = 214 + (int)(642 * in / 600);
+    p[0] = touch;
+    p[1] = (uint8_t)(x & 0xff);
+    p[2] = (uint8_t)(((x >> 8) & 0x0f) | ((y & 0x0f) << 4));
+    p[3] = (uint8_t)((y >> 4) & 0xff);
+}
+
 /* persona.c's apply_counters. */
 static void apply_counters(uint8_t *r, long long t)
 {
@@ -411,18 +436,22 @@ static void log_output(const struct uhid_output_req *o, unsigned dev_flags)
 int main(int argc, char **argv)
 {
     if (argc < 3)
-        die("usage: uhid-persona FILE SECONDS [pulse OFFSET MASK]", NULL);
+        die("usage: uhid-persona FILE SECONDS [pulse OFFSET MASK | stroke OFFSET]", NULL);
     int seconds = (int)number(argv[2], "seconds");
-    int pulse_off = -1, pulse_mask = 0;
+    int pulse_off = -1, pulse_mask = 0, stroke_off = -1;
     if (argc >= 6 && !strcmp(argv[3], "pulse")) {
         pulse_off = (int)number(argv[4], "pulse offset");
         pulse_mask = (int)number(argv[5], "pulse mask");
+    } else if (argc == 5 && !strcmp(argv[3], "stroke")) {
+        stroke_off = (int)number(argv[4], "stroke offset");
     } else if (argc != 3) {
-        die("usage: uhid-persona FILE SECONDS [pulse OFFSET MASK]", NULL);
+        die("usage: uhid-persona FILE SECONDS [pulse OFFSET MASK | stroke OFFSET]", NULL);
     }
     load(argv[1]);
     if (pulse_off >= 0 && (pulse_off < 1 || (size_t)pulse_off >= report_len || pulse_mask < 1 || pulse_mask > 0xff))
         die("the pulse is outside the input report", NULL);
+    if (stroke_off >= 0 && (stroke_off < 1 || (size_t)stroke_off + 4 > report_len))
+        die("the stroke is outside the input report", NULL);
     long long period = input_period_ns();
 
     struct uhid_event ev;
@@ -478,6 +507,8 @@ int main(int argc, char **argv)
             memcpy(now, report, report_len);
             if (pulse_off >= 0 && ((t - first_report_ns) / 500000000LL) % 2 == 0)
                 now[pulse_off] |= (uint8_t)pulse_mask;
+            if (stroke_off >= 0)
+                put_stroke(now + stroke_off, (t - first_report_ns) / 1000000LL);
             apply_counters(now, t);
             struct uhid_event in;
             memset(&in, 0, sizeof in);
