@@ -181,6 +181,12 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         // So does an Assign Shared Devices window, which the page shows
         // beside the pages (RemoteAssignments.cs).
         PadForge.Views.RemoteAssignmentsDialog.Shows = _main.Dashboard;
+        // Each look that goes on goes to the page whole (PageLook.cs).
+        PadForge.Common.Themes.ThemeManager.Applied += (_, _) =>
+        {
+            _look = PageLook.Now();
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Look)));
+        };
         StartBluetooth();
     }
 
@@ -195,7 +201,8 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     public ObservableCollection<PadViewModel> Pads { get; } = new();
     public CatalogRoot MacroTypeCatalog { get; } = new();
     public TriggerEffectCatalogRoot TriggerEffectCatalog { get; } = new();
-    public PageLook Look { get; } = new();
+    public PageLook Look => _look;
+    PageLook _look = PageLook.Now();
 
     /// <summary>Sets a page connection's writer. MainViewModel goes out cut
     /// to <see cref="MainMembers"/>, since its Pads hold every slot's

@@ -5,11 +5,12 @@
 // (DynamicResource) draws again then. The page's sheets take the same keys as
 // CSS variables (web/shell/shell.css), so the box sends the
 // theme and every color the application's resources answer for, and the page
-// sets its variables from them (web/shell/look.js). The look
-// goes out again each time ThemeManager raises Applied.
+// sets its variables from them (web/shell/look.js). A look is
+// one value, read when ThemeManager raises Applied, which the root sends as
+// one change (PageRoot.Look): PadForge puts the whole look on as one change
+// (ThemeManager.cs 305-338), and the page draws no step between two looks.
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Linq;
 using System.Windows;
 using System.Windows.Media;
@@ -17,42 +18,36 @@ using Wpf.Ui.Appearance;
 
 namespace BoxModel;
 
-public sealed class PageLook : INotifyPropertyChanged
+public sealed class PageLook
 {
-    public event PropertyChangedEventHandler PropertyChanged;
-
-    public PageLook()
-    {
-        PadForge.Common.Themes.ThemeManager.Applied += (_, _) =>
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
-    }
+    /// <summary>The look in force now.</summary>
+    internal static PageLook Now() => new() { Theme = ApplicationThemeManager.GetAppTheme().ToString(), Colors = Read() };
 
     /// <summary>The theme WPF UI has on (Dark, Light or HighContrast), which
     /// decides whether PadForge's window shows its steel ground
     /// (MainWindow.xaml.cs 8061-8068).</summary>
-    public string Theme => ApplicationThemeManager.GetAppTheme().ToString();
+    public string Theme { get; init; }
 
     /// <summary>Every color and brush the application's resources hold, by
     /// key, in key order, each as lookup answers for its key: the
     /// application's own entry first, then its merged dictionaries from the
     /// last to the first (ResourceDictionary.cs 492-524, dotnet/wpf,
     /// MIT).</summary>
-    public IList<LookColor> Colors
+    public IList<LookColor> Colors { get; init; }
+
+    static IList<LookColor> Read()
     {
-        get
+        var res = Application.Current?.Resources;
+        if (res == null) return Array.Empty<LookColor>();
+        var keys = new SortedSet<string>(StringComparer.Ordinal);
+        void Collect(ResourceDictionary dictionary)
         {
-            var res = Application.Current?.Resources;
-            if (res == null) return Array.Empty<LookColor>();
-            var keys = new SortedSet<string>(StringComparer.Ordinal);
-            void Collect(ResourceDictionary dictionary)
-            {
-                foreach (object key in dictionary.Keys)
-                    if (key is string name) keys.Add(name);
-                foreach (var merged in dictionary.MergedDictionaries) Collect(merged);
-            }
-            Collect(res);
-            return keys.Select(key => LookColor.Of(key, res[key])).Where(c => c != null).ToList();
+            foreach (object key in dictionary.Keys)
+                if (key is string name) keys.Add(name);
+            foreach (var merged in dictionary.MergedDictionaries) Collect(merged);
         }
+        Collect(res);
+        return keys.Select(key => LookColor.Of(key, res[key])).Where(c => c != null).ToList();
     }
 }
 
