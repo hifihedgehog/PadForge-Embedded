@@ -26,12 +26,13 @@
 // 78): false while a still is on its way, true once the stage has no
 // picture and none is coming. While Use2DControllerView is false the box
 // asks for a still the first time a family is shown (InputService.cs
-// 4503-4512), the still is made as nothing (StagePictures.cs 241) and
-// StillMade gives the stage the 2D art (4455-4460, 4514-4518), which on
-// the box is none too, so it must turn true for every row. The run notes
-// each value the box sent during a pick: false then true is a still asked
-// for and made on that pick, and true throughout is a still made before
-// it or one made between two of the box's sends.
+// 4502-4510), the box makes it as nothing (StagePictures.MakeStill,
+// 188-218), and StillMade (4456-4461) gives the stage the 2D art
+// (4517-4518), which on the box is none too, so it must turn true for
+// every row. The run notes each value the box sent during a pick: false
+// then true is a still asked for and made on that pick, and true
+// throughout is a still made before it or one made between two of the
+// box's sends.
 //
 // The notes give counts, kinds and the art's folder and family, which are
 // PadForge's names for its art, never a device's name.
