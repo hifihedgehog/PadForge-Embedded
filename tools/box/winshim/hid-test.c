@@ -10,10 +10,10 @@
      gcc -O2 -Wall -o hid-test hid-test.c -lpthread
      ./hid-test
 
-   Its second part makes two uhid devices, 1209:0001 and 1209:0002, which
-   no HID driver of the kernel's claims but the generic one, opens their
-   hidraw nodes through CreateFileW and makes the calls, answering them on
-   the device side. It needs /dev/uhid, which root may open:
+   Its second part makes uhid devices 1209:0001 to 1209:0005, one at a
+   time, which no HID driver of the kernel's claims but the generic one,
+   opens their hidraw nodes through CreateFileW and makes the calls,
+   answering them on the device side. It needs /dev/uhid, which root may open:
 
      sudo ./hid-test --uhid
 
@@ -407,6 +407,7 @@ struct blocking_read
     BOOL result;
     DWORD error, count;
     uint8_t buffer[64];
+    int done;
 };
 
 static void *blocking_read_main(void *arg)
@@ -414,6 +415,7 @@ static void *blocking_read_main(void *arg)
     struct blocking_read *b = arg;
     b->result = ReadFile(b->h, b->buffer, sizeof b->buffer, &b->count, NULL);
     b->error = (DWORD)errno;
+    __atomic_store_n(&b->done, 1, __ATOMIC_RELEASE);
     return NULL;
 }
 
@@ -662,12 +664,326 @@ static void numbered_part(void)
     side_destroy(&s);
 }
 
+/* How many of this process's descriptors name a path. */
+static int fd_links(const char *path)
+{
+    DIR *dir = opendir("/proc/self/fd");
+    if (!dir)
+        return -1;
+    int n = 0;
+    for (struct dirent *e = readdir(dir); e; e = readdir(dir)) {
+        char link[PATH_MAX], target[PATH_MAX];
+        if (e->d_name[0] == '.')
+            continue;
+        snprintf(link, sizeof link, "/proc/self/fd/%s", e->d_name);
+        ssize_t k = readlink(link, target, sizeof target - 1);
+        if (k <= 0)
+            continue;
+        target[k] = 0;
+        n += !strcmp(target, path);
+    }
+    closedir(dir);
+    return n;
+}
+
+static int all_bytes(const void *p, int value, size_t n)
+{
+    const uint8_t *b = p;
+    for (size_t i = 0; i < n; i++)
+        if (b[i] != (uint8_t)value)
+            return 0;
+    return 1;
+}
+
+/* Reads whose number closed under them, under 1209:0003 with the Apex 6
+   receiver's descriptor. .NET closes a SafeFileHandle with close() and
+   never calls CloseHandle (dotnet/runtime release/10.0 at 77a1a81,
+   SafeFileHandle.Unix.cs 126-152 and System.Native pal_io.c 344-349), so
+   HidReportChannel's number can close while a read is pending and come
+   back for another file. Each case here closes the number with close(), as
+   .NET does. A read left that way must not be written to, must let its
+   node go and must not answer for a later read. A read on a handle of its
+   own runs through the cases as the control. */
+static void closed_number_part(void)
+{
+    struct side s;
+    char uniq[32], node[64];
+    snprintf(uniq, sizeof uniq, "hidtest-%d-c", (int)getpid());
+    uint8_t report[32], second[32];
+    for (int i = 0; i < 32; i++) {
+        report[i] = (uint8_t)(0xC0 + i);
+        second[i] = (uint8_t)(0x30 + i);
+    }
+    if (side_create(&s, apex6, 0x0003, uniq) != 0 || node_of(uniq, node, sizeof node) != 0
+        || side_settle(&s, node, report, 32) != 0) {
+        check(0, "closed: the uhid device and its node");
+        return;
+    }
+    int closes = s.closes;
+    DWORD n = 0;
+    HANDLE live = open_node(node, GENERIC_READ_ACCESS);
+    OVERLAPPED live_ov, other;
+    memset(&live_ov, 0, sizeof live_ov);
+    memset(&other, 0, sizeof other);
+    uint8_t live_buffer[64];
+    check(valid(live) && !ReadFile(live, live_buffer, sizeof live_buffer, NULL, &live_ov) && errno == ERROR_IO_PENDING,
+          "closed: the control's read pends on a handle of its own");
+    OVERLAPPED *ov = calloc(1, sizeof *ov);
+    uint8_t *old = malloc(64);
+
+    /* The number stays closed. */
+    HANDLE h = open_node(node, GENERIC_READ_ACCESS);
+    int fd = (int)(intptr_t)h;
+    check(valid(h) && !ReadFile(h, old, 64, NULL, ov) && errno == ERROR_IO_PENDING, "closed: a read pends");
+    close(fd);
+    memset(ov, 0x5C, sizeof *ov);
+    memset(old, 0x5C, 64);
+    check(!CancelIoEx(live, &other) && errno == ERROR_NOT_FOUND, "closed: a cancel naming another OVERLAPPED finds nothing");
+    /* The control and the duplicate its pending read holds. */
+    int links = fd_links(node);
+    check(links == 2, "closed: the read lets its node go (%d descriptors on the node)", links);
+    side_input(&s, report, 32);
+    check(BoxWaitIo(live, &live_ov, 1000) && GetOverlappedResult(live, &live_ov, &n, 0) && n == 33
+              && !memcmp(live_buffer + 1, report, 32),
+          "closed: the control's read gets the report");
+    check(all_bytes(ov, 0x5C, sizeof *ov) && all_bytes(old, 0x5C, 64), "closed: the read's OVERLAPPED and buffer are untouched");
+
+    /* The number comes back for another file. */
+    h = open_node(node, GENERIC_READ_ACCESS);
+    fd = (int)(intptr_t)h;
+    memset(ov, 0, sizeof *ov);
+    check(valid(h) && !ReadFile(h, old, 64, NULL, ov) && errno == ERROR_IO_PENDING, "closed: a second read pends");
+    int null = open("/dev/null", O_RDONLY | O_CLOEXEC);
+    check(null >= 0 && dup2(null, fd) == fd, "closed: its number now names /dev/null");
+    close(null);
+    memset(ov, 0x5C, sizeof *ov);
+    memset(old, 0x5C, 64);
+    BOOL r = CancelIoEx(h, NULL);
+    DWORD e = (DWORD)errno;
+    check(!r && e == ERROR_NOT_FOUND, "closed: a cancel on that number finds no read (result %d, error %u)", r, r ? 0 : e);
+    check(all_bytes(ov, 0x5C, sizeof *ov) && all_bytes(old, 0x5C, 64), "closed: the read it left is untouched");
+    links = fd_links(node);
+    check(links == 1, "closed: and its node is let go (%d descriptors on the node)", links);
+    close(fd);
+
+    /* The number comes back for the same node, and a new read takes the
+       same OVERLAPPED, as a block freed and allocated again can. */
+    h = open_node(node, GENERIC_READ_ACCESS);
+    fd = (int)(intptr_t)h;
+    memset(ov, 0, sizeof *ov);
+    check(valid(h) && !ReadFile(h, old, 64, NULL, ov) && errno == ERROR_IO_PENDING, "closed: a third read pends");
+    close(fd);
+    HANDLE again = open_node(node, GENERIC_READ_ACCESS);
+    if (valid(again) && (int)(intptr_t)again != fd) {
+        dup2((int)(intptr_t)again, fd);
+        close((int)(intptr_t)again);
+        again = (HANDLE)(intptr_t)fd;
+    }
+    check(valid(again) && (int)(intptr_t)again == fd, "closed: a new open of the node has the number");
+    memset(old, 0x5C, 64);
+    uint8_t fresh[64];
+    memset(fresh, 0, sizeof fresh);
+    memset(ov, 0, sizeof *ov);
+    check(!ReadFile(again, fresh, sizeof fresh, NULL, ov) && errno == ERROR_IO_PENDING,
+          "closed: a read on it pends under the same OVERLAPPED");
+    side_input(&s, second, 32);
+    check(BoxWaitIo(again, ov, 1000), "closed: its wait ends");
+    n = 0;
+    r = GetOverlappedResult(again, ov, &n, 0);
+    e = (DWORD)errno;
+    check(r && n == 33 && fresh[0] == 0 && !memcmp(fresh + 1, second, 32),
+          "closed: it gets the report (result %d, error %u, %u bytes)", r, r ? 0 : e, n);
+    check(all_bytes(old, 0x5C, 64), "closed: the read the close left is untouched");
+    check(CloseHandle(again), "closed: the new handle closes");
+
+    /* A read with no OVERLAPPED waits on another thread while its number
+       closes. It ends as canceled, as CloseHandle ends it. */
+    h = open_node(node, GENERIC_READ_ACCESS);
+    fd = (int)(intptr_t)h;
+    struct blocking_read b;
+    memset(&b, 0, sizeof b);
+    b.h = h;
+    pthread_t t;
+    pthread_create(&t, NULL, blocking_read_main, &b);
+    usleep(100000);
+    close(fd);
+    int64_t t0 = mono_ns();
+    while (!__atomic_load_n(&b.done, __ATOMIC_ACQUIRE) && mono_ns() - t0 < 500000000)
+        usleep(5000);
+    int ended = __atomic_load_n(&b.done, __ATOMIC_ACQUIRE);
+    if (!ended)
+        side_input(&s, report, 32);
+    pthread_join(t, NULL);
+    check(ended && !b.result && b.error == ERROR_OPERATION_ABORTED,
+          "closed: a waiting read with no OVERLAPPED ends canceled within 500 ms (ended %d, result %d, error %u)", ended,
+          b.result, b.error);
+
+    free(ov);
+    free(old);
+    check(CloseHandle(live), "closed: the control's handle closes");
+    links = fd_links(node);
+    check(links == 0, "closed: no descriptor on the node is left (%d)", links);
+    check(wait_for(&s, &s.closes, closes + 1, 1000), "closed: the device sees its last close");
+    side_destroy(&s);
+}
+
+/* The Apex 6 receiver's descriptor with a 16-byte feature report and no
+   Report ID, under 1209:0004. usbhid counts byte 0 in a GET_REPORT of a
+   report with no ID and puts the report after it (drivers/hid/usbhid/
+   hid-core.c, usbhid_get_raw_report), so the device side answers 0 and
+   the 16 bytes, as a USB device reaches hidraw. Windows leaves byte 0 out
+   of IOCTL_HID_GET_FEATURE's count for such a report, and hidapi adds it
+   back (the SDL fork's src/hidapi/windows/hid.c 1983-1988 at a322fcfced),
+   as PadForge's HidReportChannel.GetFeatureCounted does. */
+static const char unnumbered_feature_rd[] = "06a0ff0901a1010903150026ff007508952081020905150026ff00750895209102"
+                                            "09099510b102c0";
+
+static void unnumbered_feature_part(void)
+{
+    struct side s;
+    char uniq[32], node[64];
+    snprintf(uniq, sizeof uniq, "hidtest-%d-d", (int)getpid());
+    uint8_t report[32];
+    for (int i = 0; i < 32; i++)
+        report[i] = (uint8_t)(0x90 + i);
+    if (side_create(&s, unnumbered_feature_rd, 0x0004, uniq) != 0 || node_of(uniq, node, sizeof node) != 0
+        || side_settle(&s, node, report, 32) != 0) {
+        check(0, "feature: the uhid device and its node");
+        return;
+    }
+    HANDLE h = open_node(node, GENERIC_READ_ACCESS | GENERIC_WRITE_ACCESS);
+    void *pp = NULL;
+    HIDP_CAPS caps;
+    memset(&caps, 0, sizeof caps);
+    check(valid(h) && HidD_GetPreparsedData(h, &pp) && HidP_GetCaps(pp, &caps) == HIDP_STATUS_SUCCESS
+              && caps.InputReportByteLength == 33 && caps.OutputReportByteLength == 33 && caps.FeatureReportByteLength == 17,
+          "feature: caps 33, 33, 17");
+    HidD_FreePreparsedData(pp);
+    s.answer[0] = 0;
+    for (int i = 1; i < 17; i++)
+        s.answer[i] = (uint8_t)(0x70 + i);
+    s.answer_size = 17;
+    uint8_t feature[32];
+    memset(feature, 0xEE, sizeof feature);
+    feature[0] = 0;
+    DWORD back = 0;
+    check(DeviceIoControl(h, IOCTL_HID_GET_FEATURE, NULL, 0, feature, 17, &back, NULL) && back == 16
+              && !memcmp(feature, s.answer, 17),
+          "feature: IOCTL_HID_GET_FEATURE counts 16, byte 0 left out (%u)", back);
+    check(s.gets == 1 && s.get_number == 0 && s.get_type == UHID_FEATURE_REPORT, "feature: the device was asked for feature 0");
+    OVERLAPPED ov;
+    memset(&ov, 0, sizeof ov);
+    DWORD n = 0;
+    memset(feature, 0xEE, sizeof feature);
+    feature[0] = 0;
+    BOOL r = DeviceIoControl(h, IOCTL_HID_GET_FEATURE, NULL, 0, feature, 17, NULL, &ov);
+    check(r && GetOverlappedResult(h, &ov, &n, 1) && n == 16 && !memcmp(feature, s.answer, 17),
+          "feature: with an OVERLAPPED its result counts 16 (%u)", n);
+    memset(feature, 0xEE, sizeof feature);
+    feature[0] = 0;
+    check(HidD_GetFeature(h, feature, 17) && !memcmp(feature, s.answer, 17), "feature: HidD_GetFeature gives 0 then the 16 bytes");
+    check(!HidD_GetFeature(h, feature, 16) && errno == ERROR_INVALID_PARAMETER, "feature: a 16-byte buffer is refused");
+    /* Byte 0 that names no report on a device that numbers none: the
+       device is asked for report 0 and the caller's byte comes back as it
+       went in, as Wine's hidraw bridge leaves it (bus_udev.c 402-410). */
+    int asked = s.gets;
+    memset(feature, 0xEE, sizeof feature);
+    feature[0] = 0x07;
+    check(HidD_GetFeature(h, feature, 17) && feature[0] == 0x07 && !memcmp(feature + 1, s.answer + 1, 16),
+          "feature: byte 0 of 7 is kept and the 16 bytes follow it");
+    check(s.gets == asked + 1 && s.get_number == 0, "feature: the device was asked for feature 0 again");
+    memset(feature, 0xEE, sizeof feature);
+    feature[0] = 0x07;
+    back = 0;
+    check(DeviceIoControl(h, IOCTL_HID_GET_FEATURE, NULL, 0, feature, 17, &back, NULL) && back == 16
+              && feature[0] == 0x07 && !memcmp(feature + 1, s.answer + 1, 16),
+          "feature: IOCTL_HID_GET_FEATURE keeps byte 0 of 7 and counts 16 (%u)", back);
+    check(CloseHandle(h), "feature: closed");
+    side_destroy(&s);
+}
+
+/* Two top-level collections under 1209:0005: FF00:0001 with input report 1
+   and output report 2 of 8 bytes, and FF01:0002 with input report 3 of 4
+   bytes and feature report 4 of 16. Windows opens each collection on a
+   path of its own with its own lengths (Wine's hidparse.sys builds one
+   preparsed data per collection, and hidclass.sys gives each collection's
+   reads that collection's input length, device.c 217-290). The box opens
+   the one hidraw node, so its caps are the first collection's usage with
+   the longest report of each type in the node, and a read gives every
+   collection's reports at the longest input length. These checks hold the
+   box to that. */
+static const char two_collections_rd[] = "0600ff0901a10185010901150026ff007508950881028502090295089102c0"
+                                         "0601ff0902a10185030903150026ff00750895048102850409049510b102c0";
+
+static void two_collections_part(void)
+{
+    struct side s;
+    char uniq[32], node[64];
+    snprintf(uniq, sizeof uniq, "hidtest-%d-e", (int)getpid());
+    uint8_t first[9] = { 1, 11, 12, 13, 14, 15, 16, 17, 18 }, third[5] = { 3, 31, 32, 33, 34 };
+    if (side_create(&s, two_collections_rd, 0x0005, uniq) != 0 || node_of(uniq, node, sizeof node) != 0
+        || side_settle(&s, node, first, 9) != 0) {
+        check(0, "collections: the uhid device and its node");
+        return;
+    }
+    HANDLE h = open_node(node, GENERIC_READ_ACCESS | GENERIC_WRITE_ACCESS);
+    void *pp = NULL;
+    HIDP_CAPS caps;
+    memset(&caps, 0, sizeof caps);
+    check(valid(h) && HidD_GetPreparsedData(h, &pp) && HidP_GetCaps(pp, &caps) == HIDP_STATUS_SUCCESS,
+          "collections: preparsed data and caps");
+    HidD_FreePreparsedData(pp);
+    check(caps.UsagePage == 0xFF00 && caps.Usage == 1, "collections: the first collection's usage, FF00:0001 (%04X:%04X)",
+          caps.UsagePage, caps.Usage);
+    check(caps.InputReportByteLength == 9 && caps.OutputReportByteLength == 9 && caps.FeatureReportByteLength == 17,
+          "collections: the node's longest reports, 9, 9, 17 (%u, %u, %u)", caps.InputReportByteLength,
+          caps.OutputReportByteLength, caps.FeatureReportByteLength);
+    check(caps.NumberLinkCollectionNodes == 2 && caps.NumberInputValueCaps == 2 && caps.NumberOutputValueCaps == 1
+              && caps.NumberFeatureValueCaps == 1,
+          "collections: two collections, input values 2, output 1, feature 1");
+
+    uint8_t buffer[64];
+    DWORD n = 0;
+    OVERLAPPED ov;
+    memset(&ov, 0, sizeof ov);
+    side_input(&s, third, 5);
+    usleep(20000);
+    memset(buffer, 0xEE, sizeof buffer);
+    BOOL r = ReadFile(h, buffer, sizeof buffer, &n, &ov);
+    check(r && n == 9 && !memcmp(buffer, third, 5) && all_bytes(buffer + 5, 0, 4),
+          "collections: report 3 reads as 9 bytes, the report then zeros (result %d, %u bytes)", r, n);
+    side_input(&s, first, 9);
+    usleep(20000);
+    memset(buffer, 0xEE, sizeof buffer);
+    r = ReadFile(h, buffer, sizeof buffer, &n, &ov);
+    check(r && n == 9 && !memcmp(buffer, first, 9), "collections: report 1 reads as its 9 bytes");
+    check(!ReadFile(h, buffer, 8, NULL, &ov) && errno == ERROR_INVALID_USER_BUFFER, "collections: an 8-byte buffer is refused");
+
+    for (int i = 0; i < 17; i++)
+        s.answer[i] = (uint8_t)(i ? 0x50 + i : 4);
+    s.answer_size = 17;
+    uint8_t feature[32];
+    memset(feature, 0, sizeof feature);
+    feature[0] = 4;
+    check(HidD_GetFeature(h, feature, 17) && !memcmp(feature, s.answer, 17), "collections: feature report 4 on the same handle");
+    uint8_t out[9] = { 2, 21, 22, 23, 24, 25, 26, 27, 28 };
+    DWORD written = 0;
+    check(WriteFile(h, out, 9, &written, NULL) && written == 9 && wait_for(&s, &s.outputs, 1, 1000) && s.output_size == 9
+              && !memcmp(s.output, out, 9),
+          "collections: output report 2 goes out at 9 bytes");
+    check(CloseHandle(h), "collections: closed");
+    side_destroy(&s);
+}
+
 int main(int argc, char **argv)
 {
     parse_part();
     if (argc > 1 && !strcmp(argv[1], "--uhid")) {
         unnumbered_part();
         numbered_part();
+        closed_number_part();
+        unnumbered_feature_part();
+        two_collections_part();
     }
     printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

@@ -562,8 +562,8 @@ namespace PadForge.Common.Input
         }
     }
 
-    /// <summary>The channel a Bliss-Box port's API runs over. AnalogKeyboardHid.cs,
-    /// where PadForge keeps its own, is held.
+    /// <summary>The channel a Bliss-Box port's API runs over, the box's own
+    /// until AnalogKeyboardHid.cs, where PadForge keeps its own, is in the build.
     /// BlissBoxPort, PadForge's own, opens the port's collection through
     /// <see cref="OpenShared"/> beside the reader SDL keeps on it
     /// (BlissBoxPort.cs 100 and 132), runs the feature reports

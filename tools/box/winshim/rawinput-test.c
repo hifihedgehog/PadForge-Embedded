@@ -461,7 +461,8 @@ static void key(int fd, int code, int value)
     syn(fd);
 }
 
-enum { KEYS = 1, REL = 2, HIRES = 4, ABSOLUTE = 8, LEDS = 16, STICK = 32, NOBUTTONS = 64, REMOTEKEYS = 128, GAMEPAD = 256 };
+enum { KEYS = 1, REL = 2, HIRES = 4, ABSOLUTE = 8, LEDS = 16, STICK = 32, NOBUTTONS = 64, REMOTEKEYS = 128, GAMEPAD = 256,
+       BELL = 512 };
 
 static int make_device(const char *name, int caps)
 {
@@ -496,6 +497,10 @@ static int make_device(const char *name, int caps)
         ioctl(fd, UI_SET_LEDBIT, LED_NUML);
         ioctl(fd, UI_SET_LEDBIT, LED_CAPSL);
         ioctl(fd, UI_SET_LEDBIT, LED_SCROLLL);
+    }
+    if (caps & BELL) {
+        ioctl(fd, UI_SET_EVBIT, EV_SND);
+        ioctl(fd, UI_SET_SNDBIT, SND_BELL);
     }
     if ((caps & (REL | ABSOLUTE)) && !(caps & NOBUTTONS)) {
         static const int buttons[] = { BTN_LEFT, BTN_RIGHT, BTN_MIDDLE, BTN_SIDE, BTN_EXTRA };
@@ -1050,6 +1055,20 @@ static int node_saw(int fd, int type, int code, int value, long ms)
     }
 }
 
+/* How many events of a type a node gives in ms. */
+static int count_type(int fd, int type, long ms)
+{
+    int n = 0;
+    for (long waited = 0;; waited += 10) {
+        struct input_event e;
+        while (read(fd, &e, sizeof e) == (ssize_t)sizeof e)
+            n += e.type == type;
+        if (waited >= ms)
+            return n;
+        sleep_ms(10);
+    }
+}
+
 static long since_ms(const struct timespec *t0)
 {
     struct timespec t;
@@ -1124,7 +1143,7 @@ int main(void)
 
     /* The keyboard is made before the first Raw Input call, so the reader's
        first scan finds it. */
-    int kfd = make_device("shimtest keyboard", KEYS | LEDS);
+    int kfd = make_device("shimtest keyboard", KEYS | LEDS | BELL);
     sleep_ms(300);
 
     struct pump p;
@@ -1665,6 +1684,29 @@ int main(void)
             emit(copy, EV_LED, LED_CAPSL, was);
             check(node_saw(kfd, EV_LED, LED_CAPSL, was, 1000), "Caps Lock put back on the copy reaches the keyboard", 0,
                   1);
+        }
+
+        /* A bell sounded on the copy, as the console sounds one
+           (drivers/tty/vt/keyboard.c 247-263), reaches the keyboard once.
+           A sound passes on each time it is sent (input.c 288-295), so
+           its echo from the keyboard must not go back to the copy. The
+           kernel hands what was sent to a node to the node's readers at
+           its next report (input.c 318-343), so three empty reports give
+           an echo three chances to come round. */
+        if (copy >= 0) {
+            for (int value = 1; value >= 0; value--) {
+                node_drain(kfd);
+                emit(copy, EV_SND, SND_BELL, value);
+                check(node_saw(kfd, EV_SND, SND_BELL, value, 1000),
+                      value ? "a bell sounded on the copy reaches the keyboard" : "the bell's end reaches the keyboard", 0,
+                      1);
+                for (int i = 0; i < 3; i++) {
+                    syn(kfd);
+                    sleep_ms(50);
+                }
+                int again = count_type(kfd, EV_SND, 300);
+                check(again == 0, value ? "the bell reaches it once" : "the end reaches it once", again, 0);
+            }
         }
 
         /* A hook that answers late is waited for 2 s, its event goes on,

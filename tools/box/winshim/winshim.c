@@ -54,6 +54,11 @@
 #include <linux/hidraw.h>
 #include <linux/input.h>
 #include <linux/uinput.h>
+#if __has_include(<linux/kcmp.h>)
+#include <linux/kcmp.h>
+#else
+enum { KCMP_FILE = 0 };
+#endif
 #include <poll.h>
 #include <pthread.h>
 #include <stdint.h>
@@ -2972,17 +2977,23 @@ EXPORT int16_t GetAsyncKeyState(int key)
    ones Windows gives.
 
    The handle is the node's file descriptor, as a SafeFileHandle is on
-   Linux, and .NET closes it with close() without calling here. So nothing
-   about a descriptor outlives a call: each call reads the node's report
-   descriptor again and parses it, since the number goes to the next file
-   opened once the first is closed. A read that is still pending holds a
-   duplicate of the descriptor, so it reads the node it started on. Calls
-   on any other handle fail with ERROR_INVALID_HANDLE.
+   Linux, and .NET closes it with close() without calling here
+   (dotnet/runtime release/10.0 at 77a1a81, SafeFileHandle.Unix.cs 126-152
+   and System.Native pal_io.c 344-349). So nothing about a descriptor
+   outlives a call: each call reads the node's report descriptor again and
+   parses it, since the number goes to the next file opened once the first
+   is closed. A read that is still pending holds a duplicate of the
+   descriptor, so it reads the node it started on, and the next call that
+   looks at the pending reads takes it out once its number no longer names
+   that file (pending_sweep, below). Calls on any other handle fail with
+   ERROR_INVALID_HANDLE.
 
    Reports keep the shape Wine's HID class driver gives them
    (dlls/hidclass.sys/device.c at 2df1ee2): byte 0 holds the report ID, 0
    for a device that numbers no reports, and the box adds that 0 to a
-   report read from such a device and takes it off one written to it. */
+   report read from such a device and takes it off one written to it.
+   hidapi below is the copy in the SDL fork PadForge ships (src/hidapi at
+   a322fcfced). */
 
 #define HID_IN 0
 #define HID_OUT 1
@@ -3008,7 +3019,7 @@ EXPORT int16_t GetAsyncKeyState(int key)
 #define FILE_READ_ACCESS 0x0001u /* FILE_READ_DATA */
 /* IOCTL_HID_GET_FEATURE, HID_OUT_CTL_CODE(100): FILE_DEVICE_KEYBOARD,
    function 100, METHOD_OUT_DIRECT, FILE_ANY_ACCESS (hidapi
-   windows/hidapi_hidclass.h 50-51, PadForge's HidReportChannel.cs 342). */
+   windows/hidapi_hidclass.h 34-35, PadForge's HidReportChannel.cs 330). */
 #define IOCTL_HID_GET_FEATURE (0x0Bu << 16 | 100u << 2 | 2u)
 #define BUS_USB_ID 0x03
 
@@ -3075,8 +3086,15 @@ static DWORD error_of(uint32_t status)
 
 /* The Win32 error for an errno from a call on a hidraw node. The kernel
    answers ENODEV once the node's device is gone (drivers/hid/hidraw.c
-   122-125, 201-204 and 519-523), the case in which Windows' HID class
-   answers ERROR_DEVICE_NOT_CONNECTED. */
+   122-125, 201-204 and 519-524), the case in which Windows answers
+   ERROR_DEVICE_NOT_CONNECTED, as PadForge measured on Windows
+   (InputManager.Step1.UpdateDevices.cs 2440, Ds3DirectService.cs
+   752-753) and its readers take as the end of the device
+   (AudioPassthroughService.cs 1019-1021, TouchSenseChannel.cs 308-310).
+   Wine answers a new request on a removed collection with
+   STATUS_DELETE_PENDING (dlls/hidclass.sys/device.c 542-546 and 706-711),
+   which it maps to ERROR_ACCESS_DENIED (dlls/ntdll/error.h 451), and only
+   a request already pending with STATUS_DEVICE_NOT_CONNECTED (119-127). */
 static DWORD hid_error(int e)
 {
     switch (e) {
@@ -3160,18 +3178,18 @@ struct hid_layout
 };
 
 /* Reads a report descriptor as Wine's HID parser reads it
-   (dlls/hidparse.sys/main.c parse_descriptor, 495-640): a report's length
+   (dlls/hidparse.sys/main.c parse_descriptor, 495-644): a report's length
    starts at 8 bits for its ID byte and adds each main item of its type and
-   ID (parse_new_value_caps, 346-350), so a device that numbers no reports
+   ID (parse_new_value_caps, 369-371), so a device that numbers no reports
    has the 0 byte counted too. Global items carry across collections, as
    the HID specification has them (HID 1.11, Global Items in 6.2.2), where Wine parses
    each top-level collection afresh (HidP_GetCollectionDescription). The
    usage is the first collection's usage under the global usage page
-   (parse_new_collection, 291-296). A main item makes one cap per usage or
+   (parse_new_collection, 299-310). A main item makes one cap per usage or
    usage range, and HidP_GetCaps counts a cap that has a usage: as a button
    when its size is one bit or it is an array, as a value otherwise, with
-   one data index for a usage and one per usage for a range (main.c 307-342
-   and 358-382, dlls/hid/hidp.c 169-224). A delimiter, which Wine refuses,
+   one data index for a usage and one per usage for a range (main.c 331-357
+   and 359-416, dlls/hid/hidp.c 169-224). A delimiter, which Wine refuses,
    is passed over. Returns 0, or -1 for a descriptor that does not parse. */
 static int parse_layout(const uint8_t *d, size_t n, struct hid_layout *l)
 {
@@ -3333,7 +3351,7 @@ static int read_layout(int fd, struct hid_layout *l)
 
 /* The length of the report of a type that byte 0 of a buffer names, and
    whether that report has an ID, as Wine's find_report_with_type_and_id
-   answers (dlls/hidclass.sys/device.c 296-311): a report with no ID
+   answers (dlls/hidclass.sys/device.c 297-312): a report with no ID
    matches any byte 0. 0 when the node has no such report. */
 static uint16_t report_length(const struct hid_layout *l, int type, uint8_t first, int *numbered)
 {
@@ -3373,7 +3391,16 @@ static void overlapped_event(OVERLAPPED *ov, int set)
 
 /* Ends a request that finished at once: its count, its status in the
    OVERLAPPED and its event, and the error in errno. Returns the BOOL the
-   call gives. */
+   call gives. Windows fills the OVERLAPPED and sets the event only for a
+   request that succeeds or pends. One that fails at once keeps the
+   STATUS_PENDING that kernelbase put in it before the call, and its event
+   is not set (Wine's dlls/kernelbase/file.c 3648, 4049 and 4395-4396,
+   server/async.c 242, 437-444 and 577-600). Here that request leaves its
+   error's status instead, STATUS_UNSUCCESSFUL for an error io_status has
+   no row for, such as ERROR_NOT_SUPPORTED. No PadForge caller reads the
+   OVERLAPPED after such a failure: the eleven files that make these calls
+   each return first on an error other than ERROR_IO_PENDING, as
+   HidReportChannel.cs 349-351 and 438-439 do. */
 static BOOL io_done(OVERLAPPED *ov, DWORD error, DWORD count)
 {
     if (ov) {
@@ -3387,7 +3414,7 @@ static BOOL io_done(OVERLAPPED *ov, DWORD error, DWORD count)
 }
 
 /* One report from the node, put in out as Windows' HID class driver hands
-   it to ReadFile (device.c 310-360 and 217-290): byte 0 the report ID, 0
+   it to ReadFile (device.c 314-371 and 219-295): byte 0 the report ID, 0
    for a device that numbers no reports, then the report, then zeros to
    the collection's input length. The driver drops a report whose ID the
    collection has no input report for, and one shorter than its ID's
@@ -3422,16 +3449,20 @@ static int take_report(int fd, const struct hid_layout *l, uint8_t *out)
     return l->longest[HID_IN];
 }
 
-/* A read that waits for its report. Its OVERLAPPED is its key, and a read
-   made with no OVERLAPPED waits under one of its own. own is a duplicate
-   of the caller's descriptor, so a read keeps to its node whatever becomes
-   of the caller's number. io_lock guards the list, and a report is taken
-   and written to the caller's buffer only under it, so a read that was
-   canceled is never written to. */
+/* A read that waits for its report. Its caller's number and its
+   OVERLAPPED are its key, and a read made with no OVERLAPPED (sync) waits
+   under one of its own. own is a duplicate of the caller's descriptor, so
+   a read keeps to its node whatever becomes of the caller's number.
+   io_lock guards the list, and a report is taken and written to the
+   caller's buffer only under it, so a read that was canceled is never
+   written to. Two reads pending on one number each take the next report
+   when their caller waits, where Windows ends them in the order they were
+   made (Wine's hid_queue_pop_irp, dlls/hidclass.sys/device.c 96-117).
+   Each PadForge reader keeps one read pending on its handle. */
 struct pending_read
 {
     OVERLAPPED *ov;
-    int fd, own;
+    int fd, own, sync;
     pthread_t thread;
     uint8_t *buffer;
     struct hid_layout layout;
@@ -3441,10 +3472,68 @@ struct pending_read
 static pthread_mutex_t io_lock = PTHREAD_MUTEX_INITIALIZER;
 static struct pending_read *pending_reads;
 
-static struct pending_read **pending_of(OVERLAPPED *ov)
+/* Whether a pending read's caller's number no longer names the open file
+   the read started on, the file its duplicate holds. kcmp answers 0 when
+   two descriptors hold one file, 1 or 2 when they hold two, and EBADF
+   when one is closed (kernel/kcmp.c 44-58 and 170-180 at c9052a6), and a
+   thread may always ask it about its own process (kernel/ptrace.c
+   310-312). A kernel without kcmp, or one that refuses it, leaves every
+   read pending as before. */
+static int read_is_stale(const struct pending_read *r)
 {
+#ifdef SYS_kcmp
+    static int unusable;
+    if (__atomic_load_n(&unusable, __ATOMIC_RELAXED))
+        return 0;
+    long self = syscall(SYS_gettid);
+    long c = syscall(SYS_kcmp, self, self, KCMP_FILE, (unsigned long)r->fd, (unsigned long)r->own);
+    if (c == 0)
+        return 0;
+    if (c > 0 || errno == EBADF)
+        return 1;
+    if (errno == ENOSYS || errno == EPERM)
+        __atomic_store_n(&unusable, 1, __ATOMIC_RELAXED);
+#else
+    (void)r;
+#endif
+    return 0;
+}
+
+/* Under io_lock: takes out every read whose caller's number no longer
+   names the file it started on, as when .NET closed a SafeFileHandle with
+   the read pending. Its caller may have freed the OVERLAPPED and let go
+   of the buffer by then, so neither is written, and the read can no
+   longer answer for a later read under the same number or OVERLAPPED. A
+   read with no OVERLAPPED is the exception: its thread still waits in
+   ReadFile on an OVERLAPPED of its own, and the read ends there as
+   canceled, as CloseHandle ends it (close_hid_fd, below). */
+static void pending_sweep(void)
+{
+    int e = errno;
+    for (struct pending_read **p = &pending_reads; *p;) {
+        struct pending_read *r = *p;
+        if (!read_is_stale(r)) {
+            p = &r->next;
+            continue;
+        }
+        if (r->sync) {
+            r->ov->Internal = status_of(ERROR_OPERATION_ABORTED);
+            r->ov->InternalHigh = 0;
+        }
+        p[0] = r->next;
+        close(r->own);
+        free(r);
+    }
+    errno = e;
+}
+
+/* Under io_lock: the pending read a number and an OVERLAPPED name, once
+   the list is swept, or NULL. */
+static struct pending_read **pending_of(int fd, OVERLAPPED *ov)
+{
+    pending_sweep();
     for (struct pending_read **p = &pending_reads; *p; p = &(*p)->next)
-        if ((*p)->ov == ov)
+        if ((*p)->fd == fd && (*p)->ov == ov)
             return p;
     return NULL;
 }
@@ -3488,12 +3577,12 @@ static void pending_end(struct pending_read **p)
    pending, ended here or by another thread's cancel, and 0 when the time
    ran out. The poll waits 20 ms at most, so a cancel from another thread
    ends the wait within that time. */
-static int pending_wait(OVERLAPPED *ov, DWORD ms)
+static int pending_wait(int fd, OVERLAPPED *ov, DWORD ms)
 {
     int64_t until = ms == INFINITE ? INT64_MAX : mono_ns() + (int64_t)ms * 1000000;
     for (;;) {
         pthread_mutex_lock(&io_lock);
-        struct pending_read **p = pending_of(ov);
+        struct pending_read **p = pending_of(fd, ov);
         if (!p) {
             pthread_mutex_unlock(&io_lock);
             return 1;
@@ -3515,7 +3604,7 @@ static int pending_wait(OVERLAPPED *ov, DWORD ms)
 
 /* ReadFile on a hidraw node, as Windows' HID class answers it: a buffer
    shorter than the collection's input length fails with
-   ERROR_INVALID_USER_BUFFER (device.c 712-717, STATUS_INVALID_BUFFER_SIZE),
+   ERROR_INVALID_USER_BUFFER (device.c 713-718, STATUS_INVALID_BUFFER_SIZE),
    each read gives one report at that length, and a report that waits ends
    the read at once. With an OVERLAPPED and no report waiting, the read is
    pending (ERROR_IO_PENDING) until the caller waits for it with
@@ -3550,6 +3639,7 @@ EXPORT BOOL ReadFile(HANDLE file, void *buffer, DWORD length, DWORD *read_count,
     OVERLAPPED own_ov;
     memset(&own_ov, 0, sizeof own_ov);
     r->ov = ov ? ov : &own_ov;
+    r->sync = !ov;
     r->fd = fd;
     r->thread = pthread_self();
     r->buffer = buffer;
@@ -3561,6 +3651,7 @@ EXPORT BOOL ReadFile(HANDLE file, void *buffer, DWORD length, DWORD *read_count,
     }
     overlapped_event(ov, 0);
     pthread_mutex_lock(&io_lock);
+    pending_sweep();
     if (pending_take(r)) {
         pthread_mutex_unlock(&io_lock);
         DWORD error = error_of((uint32_t)r->ov->Internal);
@@ -3580,7 +3671,7 @@ EXPORT BOOL ReadFile(HANDLE file, void *buffer, DWORD length, DWORD *read_count,
         errno = ERROR_IO_PENDING;
         return 0;
     }
-    pending_wait(&own_ov, INFINITE);
+    pending_wait(fd, &own_ov, INFINITE);
     DWORD error = error_of((uint32_t)own_ov.Internal);
     if (read_count && !error)
         read_count[0] = (DWORD)own_ov.InternalHigh;
@@ -3595,18 +3686,18 @@ EXPORT BOOL ReadFile(HANDLE file, void *buffer, DWORD length, DWORD *read_count,
    report taken on this thread, and false when ms ran out. */
 EXPORT BOOL BoxWaitIo(HANDLE file, OVERLAPPED *ov, DWORD ms)
 {
-    (void)file;
     if (!ov) {
         errno = ERROR_INVALID_PARAMETER;
         return 0;
     }
+    int fd = file_fd(file);
     pthread_mutex_lock(&io_lock);
-    int pending = pending_of(ov) != NULL;
+    int pending = pending_of(fd, ov) != NULL;
     pthread_mutex_unlock(&io_lock);
     errno = 0;
     if (!pending)
         return (uint32_t)ov->Internal != STATUS_PENDING;
-    return pending_wait(ov, ms);
+    return pending_wait(fd, ov, ms);
 }
 
 /* GetOverlappedResult (Wine's dlls/kernelbase/file.c): a request still
@@ -3616,16 +3707,16 @@ EXPORT BOOL BoxWaitIo(HANDLE file, OVERLAPPED *ov, DWORD ms)
    within its own call here. */
 EXPORT BOOL GetOverlappedResult(HANDLE file, OVERLAPPED *ov, DWORD *count, BOOL wait)
 {
-    (void)file;
     if (!ov) {
         errno = ERROR_INVALID_PARAMETER;
         return 0;
     }
+    int fd = file_fd(file);
     pthread_mutex_lock(&io_lock);
-    int pending = pending_of(ov) != NULL;
+    int pending = pending_of(fd, ov) != NULL;
     pthread_mutex_unlock(&io_lock);
     if (pending && wait)
-        pending_wait(ov, INFINITE);
+        pending_wait(fd, ov, INFINITE);
     else if (pending || (uint32_t)ov->Internal == STATUS_PENDING) {
         errno = ERROR_IO_INCOMPLETE;
         return 0;
@@ -3646,6 +3737,7 @@ static int cancel_reads(int fd, OVERLAPPED *only, int this_thread)
 {
     int found = 0;
     pthread_mutex_lock(&io_lock);
+    pending_sweep();
     for (struct pending_read **p = &pending_reads; *p;) {
         struct pending_read *r = *p;
         if (r->fd != fd || (only && r->ov != only) || (this_thread && !pthread_equal(r->thread, pthread_self()))) {
@@ -3696,7 +3788,7 @@ EXPORT BOOL CancelIo(HANDLE file)
 }
 
 /* WriteFile on a hidraw node, as Windows' HID class answers it (device.c
-   438-521): byte 0 names the output report, any byte for a device that
+   438-522): byte 0 names the output report, any byte for a device that
    numbers no reports, a buffer shorter than that report fails with
    ERROR_INVALID_PARAMETER, the report goes out at its own length, and the
    count is that length. A report with no ID goes to hidraw with 0 in byte
@@ -3750,9 +3842,13 @@ EXPORT BOOL WriteFile(HANDLE file, const void *buffer, DWORD length, DWORD *writ
 
 /* A feature or input report asked for by GET_REPORT, at the length of the
    caller's buffer, which must hold the report byte 0 names, as Wine's
-   hid_device_xfer_report checks (device.c 460-486). The kernel's count
-   counts byte 0 and is returned, or -1 with errno set to a Win32 error.
-   numbered tells whether the report has an ID. */
+   hid_device_xfer_report checks (device.c 465-485). A report with no ID
+   is asked for with 0 in byte 0, and the caller's byte 0 is put back
+   once the kernel answers, as Wine's hidraw bridge leaves it: the bridge
+   reads such a report into a buffer of its own and copies only what
+   follows byte 0 (dlls/winebus.sys/bus_udev.c 402-410). The kernel's
+   count counts byte 0 and is returned, or -1 with errno set to a Win32
+   error. numbered tells whether the report has an ID. */
 static int get_report(HANDLE file, int type, uint8_t *buffer, DWORD length, int *numbered)
 {
     int fd = hid_fd(file);
@@ -3781,6 +3877,7 @@ static int get_report(HANDLE file, int type, uint8_t *buffer, DWORD length, int 
         errno = ERROR_INVALID_PARAMETER;
         return -1;
     }
+    uint8_t first = buffer[0];
     if (!*numbered)
         buffer[0] = 0;
     DWORD size = length > HID_REPORT_MAX ? HID_REPORT_MAX : length;
@@ -3788,8 +3885,11 @@ static int get_report(HANDLE file, int type, uint8_t *buffer, DWORD length, int 
     do
         n = ioctl(fd, type == HID_FEATURE ? HIDIOCGFEATURE(size) : HIDIOCGINPUT(size), buffer);
     while (n < 0 && errno == EINTR);
+    int e = errno;
+    if (!*numbered)
+        buffer[0] = first;
     if (n < 0) {
-        errno = hid_error(errno);
+        errno = hid_error(e);
         return -1;
     }
     errno = 0;
@@ -3798,7 +3898,7 @@ static int get_report(HANDLE file, int type, uint8_t *buffer, DWORD length, int 
 
 /* A feature or output report sent by SET_REPORT at its own length, with
    0 in byte 0 for a report with no ID, as Wine's hid_device_xfer_report
-   sends it (device.c 495-505). */
+   sends it (device.c 486-489 and 504-509). */
 static BOOL set_report(HANDLE file, int type, const uint8_t *buffer, DWORD length)
 {
     int fd = hid_fd(file);
@@ -3865,7 +3965,8 @@ EXPORT BOOL HidD_GetInputReport(HANDLE file, void *buffer, DWORD length)
 
 /* HidD_SetOutputReport. Windows sends it by SET_REPORT on the control
    pipe. HIDIOCSOUTPUT sends an output report as a write does, on the
-   interrupt pipe when the device has one (drivers/hid/hidraw.c 155-167),
+   interrupt pipe when the device has one (drivers/hid/hidraw.c 149-162
+   and 473-474),
    so a device that takes output reports only by SET_REPORT gets this one
    on its interrupt pipe on the box. */
 EXPORT BOOL HidD_SetOutputReport(HANDLE file, const void *buffer, DWORD length)
@@ -3876,9 +3977,10 @@ EXPORT BOOL HidD_SetOutputReport(HANDLE file, const void *buffer, DWORD length)
 /* DeviceIoControl, for IOCTL_HID_GET_FEATURE on a hidraw node only, the
    one request PadForge makes on a HID collection's handle
    (HidReportChannel.GetReport). The request uses the output buffer both
-   ways (METHOD_OUT_DIRECT, Wine's device.c 448-452). Its count leaves out
+   ways (METHOD_OUT_DIRECT, Wine's device.c 450-454). Its count leaves out
    byte 0 of a report with no ID, as Windows counts it (hidapi
-   windows/hid.c 1352-1356). Any other request fails with
+   windows/hid.c 1983-1988), where Wine's hidraw bridge counts that byte
+   (bus_udev.c 412-416). Any other request fails with
    ERROR_NOT_SUPPORTED, as Wine's HID class answers it (device.c 674-680).
    The request ends within the call. */
 EXPORT BOOL DeviceIoControl(HANDLE file, DWORD code, void *in, DWORD in_length, void *out, DWORD out_length,
@@ -3906,7 +4008,7 @@ EXPORT BOOL DeviceIoControl(HANDLE file, DWORD code, void *in, DWORD in_length, 
 /* HidD_GetPreparsedData, HidP_GetCaps and HidD_FreePreparsedData. The
    preparsed data is the box's own: the caps read from the node's
    descriptor behind Wine's magic (dlls/hidparse.sys/main.c 448), which
-   HidP_GetCaps checks as Wine's does (dlls/hid/hidp.c 175). No other
+   HidP_GetCaps checks as Wine's does (dlls/hid/hidp.c 176). No other
    HidP_ call is made here, so a caller that asks for the caps themselves
    fails as before. */
 struct preparsed
@@ -4041,7 +4143,7 @@ static int hid_sysfs_of(int fd, struct hid_sysfs *s)
 
 /* The USB device above a HID device in sysfs, as udev's
    udev_device_get_parent_with_subsystem_devtype finds the "usb_device"
-   that hidapi reads (hid.c 790-799): the nearest folder above whose
+   that hidapi reads (linux/hid.c 790-800): the nearest folder above whose
    uevent says DEVTYPE=usb_device. A uhid device has none. Returns 0 with
    the folder in usb, or -1. */
 static int has_line(const char *text, const char *line)
@@ -4071,10 +4173,10 @@ static int usb_device_of(const char *hid_folder, char *usb, size_t size)
 }
 
 /* The node's manufacturer, product or serial number string, by hidapi's
-   Linux rules (hid.c 784-850): the serial number is the uevent's HID_UNIQ,
-   a USB device's manufacturer and product are its USB device's strings,
-   and a uhid, Bluetooth, I2C or SPI device has no manufacturer and its
-   uevent's HID_NAME for a product. */
+   Linux rules (linux/hid.c 781-852): the serial number is the uevent's
+   HID_UNIQ, a USB device's manufacturer and product are its USB device's
+   strings, and a uhid, Bluetooth, I2C or SPI device has no manufacturer
+   and its uevent's HID_NAME for a product. */
 enum { HID_MANUFACTURER, HID_PRODUCT, HID_SERIAL };
 
 static int hidraw_string_utf8(int fd, int which, char *out, size_t size)
@@ -4153,7 +4255,7 @@ EXPORT BOOL HidD_GetSerialNumberString(HANDLE file, void *buffer, uint32_t lengt
 
 /* HidD_GetAttributes for a hidraw node: the IDs HIDIOCGRAWINFO gives, and
    a USB device's bcdDevice for the version, 0 for any other, as hidapi's
-   release number (hid.c 801-802). The call fails once the device is gone
+   release number (linux/hid.c 817-818). The call fails once the device is gone
    (drivers/hid/hidraw.c 519-524), which HidReportChannel.StillConnected
    reads. */
 static BOOL hidraw_attributes(int fd, HIDD_ATTRIBUTES *attributes)
@@ -4900,6 +5002,12 @@ static void node_event(struct node *d, const struct input_event *ev)
             d->moved = 1;
         }
         break;
+    case EV_SND:
+        /* The node's own copy of a sound read_mirror passed to it. A
+           sound passes on each time it is sent (input.c 288-295), so one
+           given back to the copy would go round for good. */
+        pass = 0;
+        break;
     case EV_SYN:
         if (ev->code == SYN_DROPPED) {
             d->dropping = 1;
@@ -5198,8 +5306,12 @@ static int joystick_like(int fd)
    and force feedback are left out. The node's own repeats pass to the copy,
    which the kernel passes on though the copy has no EV_REP (input.c
    236-243), and a copy with force feedback would have to answer its
-   uploads. Sound is left out too, so the console's bell goes to the node.
-   The copy's physical path marks it, so add_node does not list it.
+   uploads. The node's sounds are copied, as libevdev copies them
+   (libevdev-uinput.c 86-95): the console sounds its bell only on a node
+   that no other handle has grabbed (drivers/tty/vt/keyboard.c 247-263,
+   input.c 412-427 at c9052a6), so it reaches the copy, which passes it to
+   the node (read_mirror). The copy's physical path marks it, so add_node
+   does not list it.
    Returns the uinput descriptor, or -1. Called on the reader thread. */
 static int make_mirror(int fd)
 {
@@ -5210,6 +5322,7 @@ static int make_mirror(int fd)
     } kinds[] = {
         { EV_KEY, KEY_MAX, UI_SET_KEYBIT }, { EV_REL, REL_MAX, UI_SET_RELBIT }, { EV_ABS, ABS_MAX, UI_SET_ABSBIT },
         { EV_MSC, MSC_MAX, UI_SET_MSCBIT }, { EV_SW, SW_MAX, UI_SET_SWBIT },    { EV_LED, LED_MAX, UI_SET_LEDBIT },
+        { EV_SND, SND_MAX, UI_SET_SNDBIT },
     };
     int u = open("/dev/uinput", O_RDWR | O_NONBLOCK | O_CLOEXEC);
     if (u < 0)
@@ -5545,7 +5658,10 @@ static void read_node(uint64_t id)
 /* Reader thread. The lights the console sets on a node's copy are set on
    the node, as keyd sets its virtual keyboard's lights on the keyboards it
    grabbed (daemon.c 572-584, device.c 634-642), since the kernel gives a
-   grabbed node no lights but its grabber's (input.c 412-427). */
+   grabbed node no lights but its grabber's (input.c 412-427). Its sounds
+   pass the same way: uinput hands the copy's reader every event the
+   kernel passes to the copy (drivers/input/misc/uinput.c 75-97), and a
+   sound always passes (input.c 288-295 and 321-322). */
 static void read_mirror(uint64_t id)
 {
     struct node *d = node_by_id(id);
@@ -5557,13 +5673,13 @@ static void read_mirror(uint64_t id)
         if (got < (ssize_t)sizeof events[0])
             return;
         for (ssize_t k = 0; k < got / (ssize_t)sizeof events[0]; k++)
-            if (events[k].type == EV_LED) {
-                struct input_event led;
-                memset(&led, 0, sizeof led);
-                led.type = EV_LED;
-                led.code = events[k].code;
-                led.value = events[k].value;
-                ssize_t n = write(d->fd, &led, sizeof led);
+            if (events[k].type == EV_LED || events[k].type == EV_SND) {
+                struct input_event out;
+                memset(&out, 0, sizeof out);
+                out.type = events[k].type;
+                out.code = events[k].code;
+                out.value = events[k].value;
+                ssize_t n = write(d->fd, &out, sizeof out);
                 (void)n;
             }
     }

@@ -1,9 +1,8 @@
 // The box's side of the lighting tables generated from QMK's layout data,
 // which PadForge's LICENSE (bb59658c8, lines 1441-1454) puts under
-// GPL-2.0-or-later. They stay off the box.
-// The PadForge files that read them get the
-// declarations below, each empty, so no QMK layout places a light and no
-// QMK board is matched.
+// GPL-2.0-or-later. Until they are in the box's build, the PadForge files
+// that read them get the declarations below, each empty, so no QMK layout
+// places a light and no QMK board is matched.
 using System;
 
 namespace PadForge.Common.Input.Peripherals.HidFamilies
