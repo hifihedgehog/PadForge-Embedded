@@ -173,6 +173,8 @@ struct member {
     uint8_t device_desc[USB_DT_DEVICE_SIZE];
     uint8_t config_desc[MAX_XFER];
     int config_len;
+    uint8_t os_compat[MAX_XFER]; /* its Microsoft OS 1.0 extended compatible ID, read_os_descriptors */
+    int os_compat_len;           /* 0 when it serves none */
 };
 static struct member members[MAX_MEMBERS];
 static int nmembers;
@@ -603,6 +605,48 @@ static void read_descriptors(struct member *m)
         die("the device gave a short configuration descriptor", NULL);
 }
 
+/* A member's Microsoft OS 1.0 extended compatible ID, read once for a
+   composite. A device that has one serves string 0xEE as MSFT100 and its
+   vendor code, and answers that vendor code at wIndex 4 with a 16-byte
+   header and a 24-byte section for each interface it names (the Pi
+   kernel's drivers/usb/gadget/composite.c 1298-1308, 1620-1654 and
+   2102-2117, at c9052a6). Windows reads the header first, then the whole
+   (controller-identities-first-run.md, section 3). HIDMaestro serves them
+   only for a profile that declares them, the GIP gamepad among them
+   (profiles/models/gip-gamepad.json), and stalls string 0xEE for any
+   other. */
+static void read_os_descriptors(struct member *m)
+{
+    static const uint8_t signature[14] = { 'M', 0, 'S', 0, 'F', 0, 'T', 0, '1', 0, '0', 0, '0', 0 };
+    uint8_t s[18];
+    if (m->midi || get_descriptor(m, USB_DT_STRING, 0xEE, 0, USB_RECIP_DEVICE, s, sizeof s) != (int)sizeof s
+        || s[0] != sizeof s || s[1] != USB_DT_STRING || memcmp(s + 2, signature, sizeof signature))
+        return;
+    uint8_t setup[8] = { USB_DIR_IN | USB_TYPE_VENDOR | USB_RECIP_DEVICE, s[16], 0, 0, 4, 0, 16, 0 };
+    int n = 0;
+    if (control_xfer(m, setup, NULL, 0, m->os_compat, 16, &n, CONTROL_TIMEOUT_MS) != 0 || n != 16)
+        return;
+    uint32_t total = (uint32_t)m->os_compat[0] | (uint32_t)m->os_compat[1] << 8 | (uint32_t)m->os_compat[2] << 16
+                     | (uint32_t)m->os_compat[3] << 24;
+    if (m->os_compat[6] != 4 || m->os_compat[7] != 0 || !m->os_compat[8] || total != 16u + 24u * m->os_compat[8]
+        || total > MAX_XFER)
+        return;
+    setup[6] = (uint8_t)total;
+    setup[7] = (uint8_t)(total >> 8);
+    if (control_xfer(m, setup, NULL, 0, m->os_compat, (int)total, &n, CONTROL_TIMEOUT_MS) != 0 || n != (int)total)
+        return;
+    m->os_compat_len = (int)total;
+}
+
+/* Whether a member's extended compatible ID names its interface I. */
+static int os_names(const struct member *m, int i)
+{
+    for (int j = 16; j + 24 <= m->os_compat_len; j += 24)
+        if (m->os_compat[j] == i)
+            return 1;
+    return 0;
+}
+
 /* Which member owns each interface and endpoint the host sees, and that
    interface's or endpoint's own number there. */
 static struct {
@@ -795,10 +839,38 @@ static int midi_next(struct member *m, uint8_t *buf, int cap)
    endpoint (ch9.h 427), so the composite refuses one that is set, and the
    members' descriptors need no other rewriting. A DualSense's audio
    interfaces come with it, and its isochronous endpoints stay unserved, as
-   when it is alone. */
+   when it is alone.
+
+   Members with Microsoft OS descriptors make a composite of their own: every
+   member has them, and every interface is a vendor interface its member's
+   extended compatible ID names, as a GIP gamepad's one interface is
+   (profiles/models/gip-gamepad.json). Windows binds a driver to such an
+   interface by that compatible ID alone, USB\MS_COMP_XGIP10 for the Xbox One
+   driver (dc1-controller.inf), so the composite answers string 0xEE and the
+   compatible ID itself, every member's sections in one, each naming its
+   interface's new number, as the Linux gadget composite builds its own
+   (composite.c 1620-1654 and 2102-2117, at c9052a6). The extended
+   properties of an interface go to its member. Such a composite takes the
+   box's own test IDs, BEEF:F200, beside HIDMaestro's BEEF:F000 and the MIDI
+   function's BEEF:F100. Under a pad's own IDs Windows would give the whole
+   device the pad's driver: dc1-controller.inf lists nine Microsoft pad IDs
+   as hardware IDs, and a Series pad alone binds under that line's name,
+   "Xbox Controller", not its XGIP10 name, "Xbox Gaming Device"
+   (dc1-controller.inf 39-40 and 123-124). */
 #define MAX_PORT_EPS 7 /* dwc2's IN and OUT endpoints beside endpoint 0 on a Pi (usb-endpoint-budgets.md) */
 #define STRING_BASE 0x40
 #define STRING_SPAN 16
+/* The vendor code the composite's string 0xEE names. Windows stores the code
+   it read for a vendor, product and revision under usbflags (osvc), so the
+   composite names one code always: the GIP gamepad's. */
+#define OS_VENDOR_CODE 0x90
+#define OS_COMPOSITE_VID 0xBEEF
+#define OS_COMPOSITE_PID 0xF200
+#define OS_COMPOSITE_BCD 0x0100
+
+/* The composite's extended compatible ID, or none when os_compat_len is 0. */
+static uint8_t os_compat[MAX_XFER];
+static int os_compat_len;
 
 /* Why the members cannot make one composite, or NULL. */
 static const char *composite_refusal(void)
@@ -808,6 +880,8 @@ static const char *composite_refusal(void)
         struct member *m = &members[k];
         if (m->speed != members[0].speed)
             return "the devices differ in speed";
+        if (!m->os_compat_len != !members[0].os_compat_len)
+            return "a device with Microsoft OS descriptors shares the port only with devices that have them";
         int seen[2][16] = { { 0 } }, cls = -1, subclass = -1;
         for (int i = m->config_desc[0]; i + 2 <= m->config_len && m->config_desc[i] >= 2
              && i + m->config_desc[i] <= m->config_len; i += m->config_desc[i]) {
@@ -815,10 +889,12 @@ static const char *composite_refusal(void)
             if (d[1] == USB_DT_INTERFACE && d[0] >= USB_DT_INTERFACE_SIZE) {
                 cls = d[5];
                 subclass = d[6];
-                if (cls != USB_CLASS_HID && cls != USB_CLASS_AUDIO)
+                if (m->os_compat_len && (cls != USB_CLASS_VENDOR_SPEC || !os_names(m, d[2])))
+                    return "a device has an interface its Microsoft OS descriptors do not name";
+                if (!m->os_compat_len && cls != USB_CLASS_HID && cls != USB_CLASS_AUDIO)
                     return "a device has an interface that is neither HID nor audio";
             }
-            if (d[1] != USB_DT_INTERFACE && d[1] != USB_DT_ENDPOINT && d[1] != 0x21
+            if (d[1] != USB_DT_INTERFACE && d[1] != USB_DT_ENDPOINT && !(cls == USB_CLASS_HID && d[1] == 0x21)
                 && !(cls == USB_CLASS_AUDIO && (d[1] == 0x24 || d[1] == 0x25)))
                 return "a device carries a descriptor a composite does not rewrite";
             /* present_composite rewrites an Audio 1.0 header: bcdADC 1.00,
@@ -845,7 +921,7 @@ static const char *composite_refusal(void)
 static void present_composite(void)
 {
     uint8_t *c = config_desc;
-    int n = USB_DT_CONFIG_SIZE, ifaces = 0, next[2] = { 1, 1 }, power = 0, attributes = 0x80;
+    int n = USB_DT_CONFIG_SIZE, ifaces = 0, next[2] = { 1, 1 }, power = 0, attributes = 0x80, sections = 0;
     memset(iface_map, 0, sizeof iface_map);
     memset(ep_map, 0, sizeof ep_map);
     for (int k = 0; k < nmembers; k++) {
@@ -853,6 +929,12 @@ static void present_composite(void)
         int base = ifaces, count = 0, numbered[2][16] = { { 0 } }, subclass = -1;
         attributes |= m->config_desc[7] & 0x60;
         power += m->config_desc[8];
+        /* Its compatible ID sections, each naming its interface's new number. */
+        for (int j = 16; j + 24 <= m->os_compat_len && 16 + 24 * (sections + 1) <= (int)sizeof os_compat; j += 24) {
+            uint8_t *o = os_compat + 16 + 24 * sections++;
+            memcpy(o, m->os_compat + j, 24);
+            o[0] = (uint8_t)(base + m->os_compat[j]);
+        }
         for (int i = m->config_desc[0]; i + 2 <= m->config_len && m->config_desc[i] >= 2; i += m->config_desc[i]) {
             const uint8_t *d = m->config_desc + i;
             if (i + d[0] > m->config_len || n + d[0] > MAX_XFER)
@@ -903,6 +985,25 @@ static void present_composite(void)
     device_desc[7] = 64;
     device_desc[17] = 1;
     device_speed = members[0].speed;
+    os_compat_len = 0;
+    if (sections) {
+        /* The header: dwLength, bcdVersion 1.00, wIndex 4 and bCount. */
+        os_compat_len = 16 + 24 * sections;
+        memset(os_compat, 0, 16);
+        os_compat[0] = (uint8_t)os_compat_len;
+        os_compat[1] = (uint8_t)(os_compat_len >> 8);
+        os_compat[5] = 0x01;
+        os_compat[6] = 4;
+        os_compat[8] = (uint8_t)sections;
+        device_desc[8] = (uint8_t)OS_COMPOSITE_VID;
+        device_desc[9] = (uint8_t)(OS_COMPOSITE_VID >> 8);
+        device_desc[10] = (uint8_t)OS_COMPOSITE_PID;
+        device_desc[11] = (uint8_t)(OS_COMPOSITE_PID >> 8);
+        device_desc[12] = (uint8_t)OS_COMPOSITE_BCD;
+        device_desc[13] = (uint8_t)(OS_COMPOSITE_BCD >> 8);
+        printf("%.6f composite: %d Microsoft OS compatible ID sections, as %04x:%04x\n", now_s(), sections,
+               OS_COMPOSITE_VID, OS_COMPOSITE_PID);
+    }
 }
 
 /* What composite_route answers itself: the length of the answer it put in
@@ -936,6 +1037,13 @@ static struct member *composite_route(const struct usb_ctrlrequest *c, uint8_t r
             route_refusal = "the composite has no other-speed configuration";
             return NULL;
         }
+        if (kind == USB_DT_STRING && index == 0xEE && os_compat_len && !le16toh(c->wIndex)) {
+            static const uint8_t os_string[18] = { 18, USB_DT_STRING, 'M', 0, 'S', 0, 'F', 0, 'T', 0, '1', 0,
+                                                   '0', 0, '0', 0, OS_VENDOR_CODE, 0 };
+            memcpy(data, os_string, sizeof os_string);
+            route_length = (int)sizeof os_string;
+            return NULL;
+        }
         if (kind == USB_DT_STRING && index >= STRING_BASE) {
             int k = 1 + (index - STRING_BASE) / STRING_SPAN, s = (index - STRING_BASE) % STRING_SPAN;
             if (k >= nmembers || !s) {
@@ -946,6 +1054,23 @@ static struct member *composite_route(const struct usb_ctrlrequest *c, uint8_t r
             return &members[k];
         }
         return &members[0];
+    }
+    /* The vendor code's requests: wIndex 4 to the device, the compatible ID,
+       and wIndex 5 to an interface, named in wValue's low byte, its extended
+       properties (composite.c 2102-2140). */
+    if (os_compat_len && type == USB_TYPE_VENDOR && c->bRequest == OS_VENDOR_CODE && (c->bRequestType & USB_DIR_IN)) {
+        int value = le16toh(c->wValue), feature = le16toh(c->wIndex);
+        if (recipient == USB_RECIP_DEVICE && feature == 4 && !(value >> 8)) {
+            memcpy(data, os_compat, (size_t)os_compat_len);
+            route_length = os_compat_len;
+            return NULL;
+        }
+        if (recipient == USB_RECIP_INTERFACE && feature == 5 && !(value >> 8) && iface_map[value & 0xff].m) {
+            routed[2] = (uint8_t)iface_map[value & 0xff].number;
+            return iface_map[value & 0xff].m;
+        }
+        route_refusal = "the composite has no such Microsoft OS descriptor";
+        return NULL;
     }
     if (recipient == USB_RECIP_INTERFACE) {
         if (!iface_map[w].m) {
@@ -2071,6 +2196,8 @@ int main(int argc, char **argv)
         read_descriptors(m);
     }
     if (nmembers > 1) {
+        for (int k = 0; k < nmembers; k++)
+            read_os_descriptors(&members[k]);
         const char *refusal = composite_refusal();
         if (refusal)
             die("the devices cannot share the port", refusal);

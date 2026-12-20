@@ -286,7 +286,7 @@ namespace HIDMaestro
                         ReferenceEquals(presented, profile) ? null : presented.Inner.Id,
                         device.Presentation.Kind.ToString(), device.Descriptors.VendorId, device.Descriptors.ProductId,
                         device.Descriptors.Speed == UsbipProtocol.SpeedHigh, device.BusId,
-                        device.Descriptors.ConfigurationDescriptor));
+                        device.Descriptors.ConfigurationDescriptor, device.Descriptors.GetMicrosoftOsFeature(4)));
                     port.AwaitImport();
                     handle = new UsbipBackendHandle(server, device);
                 }
@@ -809,10 +809,11 @@ namespace BoxModel
 
     /// <summary>What a port presents: the profile PadForge asked for, the
     /// form presented for it on USB (null when it is the profile itself),
-    /// HIDMaestro's presentation kind, the IDs, the speed, the bus id and
-    /// the configuration descriptor.</summary>
+    /// HIDMaestro's presentation kind, the IDs, the speed, the bus id, the
+    /// configuration descriptor and the Microsoft OS 1.0 extended
+    /// compatible ID, null when the device serves none.</summary>
     public sealed record BoxDeviceInfo(string ProfileId, string FormId, string Kind, ushort VendorId, ushort ProductId,
-        bool HighSpeed, string BusId, byte[] Configuration = null);
+        bool HighSpeed, string BusId, byte[] Configuration = null, byte[] CompatibleIds = null);
 
     /// <summary>The box's port setup and its rules for what it
     /// presents.</summary>
