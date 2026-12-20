@@ -58,7 +58,7 @@ public sealed class PageLook : INotifyPropertyChanged
 
 /// <summary>One color of the look. Value is a Color's, or a solid brush's
 /// with the brush's Opacity in its alpha, as EmberTheme reads what a brush
-/// shows (EmberTheme.cs 322-330). Stops are a gradient brush's, in order, and
+/// shows (EmberTheme.cs 323-331). Stops are a gradient brush's, in order, and
 /// its Value is empty. A color is #RRGGBB, with the alpha after it when it is
 /// not opaque, as CSS reads it.</summary>
 public sealed class LookColor

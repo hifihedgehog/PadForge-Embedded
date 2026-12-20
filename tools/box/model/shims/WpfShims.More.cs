@@ -808,28 +808,187 @@ namespace Wpf.Ui.Appearance
     [BoxModel.WpfShim]
     public enum ApplicationTheme { Unknown, Dark, Light, HighContrast }
 
-    /// <summary>WPF-UI's theme switch, which swaps the window's resource
-    /// dictionaries. The box keeps the theme the call names and swaps
-    /// nothing: the page draws in its own sheets.</summary>
+    /// <summary>WPF-UI's theme switch, which swaps the application's theme
+    /// dictionary for the theme's (BoxModel.StockLooks.Swap). Its accent
+    /// pass from Windows' color (ApplicationThemeManager.cs 71-78) is left
+    /// out: PadForge puts its own accent on after every switch
+    /// (EmberTheme.cs 64-73, ThemeManager.cs 321-323), which writes every
+    /// key that pass writes.</summary>
     [BoxModel.WpfShim]
     public static class ApplicationThemeManager
     {
         static ApplicationTheme _theme = ApplicationTheme.Unknown;
-        public static void Apply(ApplicationTheme applicationTheme) => _theme = applicationTheme;
+        public static void Apply(ApplicationTheme applicationTheme)
+        {
+            _theme = applicationTheme;
+            BoxModel.StockLooks.Swap(applicationTheme);
+        }
         /// <summary>The theme PadForge's System choice follows, which WPF-UI
         /// reads from Windows. The box has no desktop: its screen is the
         /// page, which draws PadForge's dark look (web/shell/shell.css on
         /// the page), so System is Dark here. Left Unknown, EmberTheme took
         /// its light brushes for a dark page (EmberTheme.cs 66 and 80), and
         /// the recorder drew its first finger in ColdBrush's light value.</summary>
-        public static void ApplySystemTheme() => _theme = ApplicationTheme.Dark;
+        public static void ApplySystemTheme() => Apply(ApplicationTheme.Dark);
         public static ApplicationTheme GetAppTheme() => _theme;
     }
 
+    /// <summary>WPF UI's accent manager (src/Wpf.Ui/Appearance/
+    /// ApplicationAccentColorManager.cs 162-203 and 253-383 at 4.3.0,
+    /// lepoco/wpfui, MIT) on the path PadForge's two calls take
+    /// (EmberTheme.cs 73 and 582). Each names its accent and no glass color,
+    /// so the three shades come from WPF UI's color math alone
+    /// (ColorExtensions.cs 54-59, 151-193, 255-302, 331-396 and 448-485), ported
+    /// below with its float steps.</summary>
     [BoxModel.WpfShim]
     public static class ApplicationAccentColorManager
     {
-        public static void Apply(System.Windows.Media.Color systemAccent, ApplicationTheme applicationTheme = ApplicationTheme.Light, bool systemGlassColor = false) { }
+        const double BackgroundBrightnessThresholdValue = 80d;
+        const float ByteMax = byte.MaxValue;
+
+        public static void Apply(System.Windows.Media.Color systemAccent, ApplicationTheme applicationTheme = ApplicationTheme.Light, bool systemGlassColor = false)
+        {
+            System.Windows.Media.Color primaryAccent, secondaryAccent, tertiaryAccent;
+            if (applicationTheme == ApplicationTheme.Dark)
+            {
+                primaryAccent = Update(systemAccent, 17, -30f);
+                secondaryAccent = Update(systemAccent, 17, -45f);
+                tertiaryAccent = Update(systemAccent, 17, -65f);
+            }
+            else
+            {
+                primaryAccent = Update(systemAccent, -10);
+                secondaryAccent = Update(systemAccent, -25);
+                tertiaryAccent = Update(systemAccent, -40);
+            }
+            UpdateColorResources(applicationTheme, systemAccent, primaryAccent, secondaryAccent, tertiaryAccent);
+        }
+
+        static void UpdateColorResources(ApplicationTheme applicationTheme, System.Windows.Media.Color systemAccent,
+            System.Windows.Media.Color primaryAccent, System.Windows.Media.Color secondaryAccent, System.Windows.Media.Color tertiaryAccent)
+        {
+            var app = System.Windows.Application.Current;
+            if (app == null) return;
+            var res = app.Resources;
+            if (ToHsv(secondaryAccent).Value > BackgroundBrightnessThresholdValue)
+            {
+                res["TextOnAccentFillColorPrimary"] = System.Windows.Media.Color.FromArgb(0xFF, 0x00, 0x00, 0x00);
+                res["TextOnAccentFillColorSecondary"] = System.Windows.Media.Color.FromArgb(0x80, 0x00, 0x00, 0x00);
+                res["TextOnAccentFillColorDisabled"] = System.Windows.Media.Color.FromArgb(0x77, 0x00, 0x00, 0x00);
+                res["TextOnAccentFillColorSelectedText"] = System.Windows.Media.Color.FromArgb(0x00, 0x00, 0x00, 0x00);
+                res["AccentTextFillColorDisabled"] = System.Windows.Media.Color.FromArgb(0x5D, 0x00, 0x00, 0x00);
+            }
+            else
+            {
+                res["TextOnAccentFillColorPrimary"] = System.Windows.Media.Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF);
+                res["TextOnAccentFillColorSecondary"] = System.Windows.Media.Color.FromArgb(0x80, 0xFF, 0xFF, 0xFF);
+                res["TextOnAccentFillColorDisabled"] = System.Windows.Media.Color.FromArgb(0x87, 0xFF, 0xFF, 0xFF);
+                res["TextOnAccentFillColorSelectedText"] = System.Windows.Media.Color.FromArgb(0xFF, 0xFF, 0xFF, 0xFF);
+                res["AccentTextFillColorDisabled"] = System.Windows.Media.Color.FromArgb(0x5D, 0xFF, 0xFF, 0xFF);
+            }
+
+            res["SystemAccentColor"] = systemAccent;
+            res["SystemAccentColorPrimary"] = primaryAccent;
+            res["SystemAccentColorSecondary"] = secondaryAccent;
+            res["SystemAccentColorTertiary"] = tertiaryAccent;
+
+            res["SystemAccentBrush"] = new System.Windows.Media.SolidColorBrush(systemAccent);
+            res["SystemFillColorAttentionBrush"] = new System.Windows.Media.SolidColorBrush(secondaryAccent);
+
+            res["AccentTextFillColorPrimaryBrush"] = new System.Windows.Media.SolidColorBrush(secondaryAccent);
+            res["AccentTextFillColorSecondaryBrush"] = new System.Windows.Media.SolidColorBrush(tertiaryAccent);
+            res["AccentTextFillColorTertiaryBrush"] = new System.Windows.Media.SolidColorBrush(primaryAccent);
+
+            res["AccentFillColorSelectedTextBackgroundBrush"] = new System.Windows.Media.SolidColorBrush(systemAccent);
+
+            var themeAccent = applicationTheme == ApplicationTheme.Dark ? secondaryAccent : primaryAccent;
+            res["AccentFillColorDefault"] = themeAccent;
+            res["AccentFillColorDefaultBrush"] = new System.Windows.Media.SolidColorBrush(themeAccent);
+            res["AccentFillColorSecondary"] = System.Windows.Media.Color.FromArgb(229, themeAccent.R, themeAccent.G, themeAccent.B);
+            res["AccentFillColorSecondaryBrush"] = new System.Windows.Media.SolidColorBrush(themeAccent) { Opacity = 0.9 };
+            res["AccentFillColorTertiary"] = System.Windows.Media.Color.FromArgb(204, themeAccent.R, themeAccent.G, themeAccent.B);
+            res["AccentFillColorTertiaryBrush"] = new System.Windows.Media.SolidColorBrush(themeAccent) { Opacity = 0.8 };
+        }
+
+        // ColorExtensions.cs 151-193, with no luminance factor, which the
+        // calls above never pass.
+        static System.Windows.Media.Color Update(System.Windows.Media.Color color, float brightnessFactor, float saturationFactor = 0)
+        {
+            (float hue, float rawSaturation, float rawBrightness) = ToHsv(color);
+            (int red, int green, int blue) = FromHsvToRgb(hue, ToPercentage(rawSaturation + saturationFactor), ToPercentage(rawBrightness + brightnessFactor));
+            return System.Windows.Media.Color.FromArgb(color.A, ToColorByte(red), ToColorByte(green), ToColorByte(blue));
+        }
+
+        // ColorExtensions.cs 255-302.
+        static (float Hue, float Saturation, float Value) ToHsv(System.Windows.Media.Color color)
+        {
+            int red = color.R;
+            int green = color.G;
+            int blue = color.B;
+            var max = Math.Max(red, Math.Max(green, blue));
+            var min = Math.Min(red, Math.Min(green, blue));
+            var fDelta = (max - min) / ByteMax;
+            float hue;
+            if (max <= 0) return (0f, 0f, 0f);
+            float saturation = fDelta / (max / ByteMax);
+            float value = max / ByteMax;
+            if (fDelta <= 0.0) return (0f, saturation * 100f, value * 100f);
+            if (max == red) hue = ((green - blue) / ByteMax) / fDelta;
+            else if (max == green) hue = 2f + (((blue - red) / ByteMax) / fDelta);
+            else hue = 4f + (((red - green) / ByteMax) / fDelta);
+            if (hue < 0) hue += 360;
+            return (hue * 60f, saturation * 100f, value * 100f);
+        }
+
+        // ColorExtensions.cs 331-396.
+        static (int R, int G, int B) FromHsvToRgb(float hue, float saturation, float brightness)
+        {
+            int red = 0, green = 0, blue = 0;
+            if (AlmostEquals(saturation, 0, 0.01f))
+            {
+                red = green = blue = (int)(((brightness / 100f) * ByteMax) + 0.5f);
+                return (red, green, blue);
+            }
+            hue /= 360f;
+            brightness /= 100f;
+            saturation /= 100f;
+            var hueAngle = (hue - (float)Math.Floor(hue)) * 6.0f;
+            var f = hueAngle - (float)Math.Floor(hueAngle);
+            var p = brightness * (1.0f - saturation);
+            var q = brightness * (1.0f - (saturation * f));
+            var t = brightness * (1.0f - (saturation * (1.0f - f)));
+            switch ((int)hueAngle)
+            {
+                case 0: red = (int)((brightness * 255.0f) + 0.5f); green = (int)((t * 255.0f) + 0.5f); blue = (int)((p * 255.0f) + 0.5f); break;
+                case 1: red = (int)((q * 255.0f) + 0.5f); green = (int)((brightness * 255.0f) + 0.5f); blue = (int)((p * 255.0f) + 0.5f); break;
+                case 2: red = (int)((p * 255.0f) + 0.5f); green = (int)((brightness * 255.0f) + 0.5f); blue = (int)((t * 255.0f) + 0.5f); break;
+                case 3: red = (int)((p * 255.0f) + 0.5f); green = (int)((q * 255.0f) + 0.5f); blue = (int)((brightness * 255.0f) + 0.5f); break;
+                case 4: red = (int)((t * 255.0f) + 0.5f); green = (int)((p * 255.0f) + 0.5f); blue = (int)((brightness * 255.0f) + 0.5f); break;
+                case 5: red = (int)((brightness * 255.0f) + 0.5f); green = (int)((p * 255.0f) + 0.5f); blue = (int)((q * 255.0f) + 0.5f); break;
+            }
+            return (red, green, blue);
+        }
+
+        // ColorExtensions.cs 448-485.
+        static bool AlmostEquals(float numberOne, float numberTwo, float precision = 0)
+        {
+            if (precision <= 0) precision = float.Epsilon;
+            return numberOne >= (numberTwo - precision) && numberOne <= (numberTwo + precision);
+        }
+
+        static float ToPercentage(float value) => value switch
+        {
+            > 100f => 100f,
+            < 0f => 0f,
+            _ => value,
+        };
+
+        static byte ToColorByte(int value)
+        {
+            if (value > byte.MaxValue) value = byte.MaxValue;
+            else if (value < byte.MinValue) value = byte.MinValue;
+            return Convert.ToByte(value);
+        }
     }
 }
 

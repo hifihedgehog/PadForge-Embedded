@@ -129,6 +129,10 @@ namespace PadForge
     /// null (85).</summary>
     public partial class App : System.Windows.Application
     {
+        /// <summary>App.xaml's resources, which its InitializeComponent
+        /// loads as the App is made (BoxModel.StockLooks).</summary>
+        public App() => BoxModel.StockLooks.Load(Resources);
+
         public static System.Threading.Tasks.Task OrphanSweepTask { get; private set; }
 
         /// <summary>App.xaml.cs 34 and 522-528: the UI culture the process
