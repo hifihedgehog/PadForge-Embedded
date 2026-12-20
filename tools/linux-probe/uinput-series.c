@@ -4,11 +4,17 @@
    for Share, and the same axis ranges. SDL builds its GUID from these, so it
    finds the same mapping it finds for the real pad. The real pad also lists
    force feedback, which this copy leaves out, so SDL reports no rumble on it.
-   Usage: uinput-series SECONDS [noshare] [pulse] [sweep]   (needs write
-   access to /dev/uinput). With pulse, A (BTN_SOUTH) goes down for half a
-   second and up for half a second, over and over, from the pad's creation
-   on. With sweep, the left stick's X axis moves every millisecond, from end
-   to end and back in 512 ms, so every poll of the pad finds it moved. */
+   Usage: uinput-series SECONDS [noshare] [pulse] [sweep] [VVVV:PPPP]
+   (needs write access to /dev/uinput). With pulse, A (BTN_SOUTH) goes down
+   for half a second and up for half a second, over and over, from the pad's
+   creation on. With sweep, the left stick's X axis moves every millisecond,
+   from end to end and back in 512 ms, so every poll of the pad finds it
+   moved. With VVVV:PPPP the pad takes those vendor and product IDs in place
+   of 045e:0b12. PadForge gives a new device with no serial the first
+   offline entry it holds for the same IDs, with that entry's slot links
+   (InputManager.Step1.UpdateDevices.cs 1487-1535), so on a box
+   whose settings hold an Xbox Series pad the copy feeds that pad's slots
+   unless it carries other IDs. */
 #include <fcntl.h>
 #include <linux/uinput.h>
 #include <signal.h>
@@ -56,13 +62,19 @@ int main(int argc, char **argv)
 {
     int seconds = argc > 1 ? atoi(argv[1]) : 30;
     int share = 1, pulse = 0, sweep = 0;
+    unsigned vendor = 0x045e, product = 0x0b12;
     for (int i = 2; i < argc; i++) {
+        unsigned v, p;
         if (strcmp(argv[i], "noshare") == 0)
             share = 0;
         else if (strcmp(argv[i], "pulse") == 0)
             pulse = 1;
         else if (strcmp(argv[i], "sweep") == 0)
             sweep = 1;
+        else if (sscanf(argv[i], "%4x:%4x", &v, &p) == 2) {
+            vendor = v;
+            product = p;
+        }
     }
     /* KEY bitmap 7cdb000000000000 0 8000000000 0 0: codes 304-305, 307-308,
        310-311 and 314-318, and 167 (KEY_RECORD). */
@@ -93,8 +105,8 @@ int main(int argc, char **argv)
 
     memset(&s, 0, sizeof s);
     s.id.bustype = BUS_USB;
-    s.id.vendor = 0x045e;
-    s.id.product = 0x0b12;
+    s.id.vendor = (unsigned short)vendor;
+    s.id.product = (unsigned short)product;
     s.id.version = 0x0517;
     strcpy(s.name, "Microsoft Xbox Series S|X Controller");
     if (ioctl(fd, UI_DEV_SETUP, &s) < 0 || ioctl(fd, UI_DEV_CREATE) < 0) {
