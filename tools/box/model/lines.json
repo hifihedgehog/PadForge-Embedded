@@ -6317,5 +6317,32 @@
     },
     "prefix": "",
     "suffix": ""
+  },
+  {
+    "name": "StagePictures.cs",
+    "source": "PadForge.App/Common/StagePictures.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 240
+      },
+      {
+        "text": "            // 241: no apartment for the thread. .NET gives a thread a COM apartment on Windows alone, and on Linux SetApartmentState throws PlatformNotSupportedException for every apartment but Unknown (dotnet/runtime Thread.CoreCLR.cs 353-366 at release/10.0), and the worker would not start. The box draws no model (shims/Boundary.cs ControllerStill), so MakeStill makes the still as nothing and the stage keeps its 2D art (154-155)."
+      },
+      {
+        "first": 242,
+        "last": 422
+      }
+    ],
+    "check": {
+      "30": "internal static class StagePictures",
+      "188": "internal static void MakeStill(string family, string finish)",
+      "224": "internal static void MakeStillOnAWorker(string family, string finish, Dispatcher tell, Action made)",
+      "241": "worker.SetApartmentState(ApartmentState.STA);",
+      "242": "worker.Start();",
+      "422": "}"
+    },
+    "prefix": "",
+    "suffix": ""
   }
 ]
