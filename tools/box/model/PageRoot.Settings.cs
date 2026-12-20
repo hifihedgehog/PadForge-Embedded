@@ -27,6 +27,27 @@ public sealed partial class PageRoot
     partial void ConfigureSettings(GraphWriter gw)
     {
         _settingsPage ??= new SettingsPage { DataContext = _main.Settings };
+        // The gallery under the Theme row (SettingsPage.xaml 411), made once
+        // and put on the Settings page (ThemeGallery.cs). The page reads its
+        // Shown alone.
+        if (_main.Settings.ThemeGallery == null)
+        {
+            var gallery = new PadForge.Views.Controls.ThemeGallery();
+            _main.Settings.ThemeGallery = gallery;
+            gallery.Show(_main.Settings);
+        }
+        gw.Only[typeof(PadForge.Views.Controls.ThemeGallery)] = PadForge.Views.Controls.ThemeGallery.PageMembers;
+        // A tile the page picks with a click or an arrow key, which the
+        // gallery's list selects and puts on (ThemeGallery.Pick). arg:
+        // { "StockIndex": n, "Id": text }, the tile's own.
+        Add(gw, typeof(PadForge.Views.Controls.ThemeGallery), "Tiles_SelectionChanged", (o, a, _) =>
+        {
+            if (a.ValueKind != JsonValueKind.Object
+                || !a.TryGetProperty("StockIndex", out var s) || s.ValueKind != JsonValueKind.Number || !s.TryGetInt32(out int stock))
+                return;
+            string id = a.TryGetProperty("Id", out var i) && i.ValueKind == JsonValueKind.String ? i.GetString() : null;
+            ((PadForge.Views.Controls.ThemeGallery)o).Pick(stock, id);
+        });
         // Battery Alerts' Test Notification (SettingsPage.xaml 1050-1063):
         // TestBatteryNotify_Click (SettingsPage.xaml.cs 274-275) runs
         // InputService.TestBatteryNotification (InputService.cs 6238-6269),
