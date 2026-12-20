@@ -13,7 +13,7 @@
 // PadForge wears the theme while the builder is open (ShowPreview,
 // ThemeBuilderDialog.xaml.cs 612), and the page wears the look the box has
 // on (shell/look.js), so each change shows on the page behind the dialog.
-// Closing it puts the look back (128-136).
+// Closing it puts the look back (129-137).
 //
 // BoxDialogWindow (pages/profiles.js) draws the window, and the section
 // kit (pages/pad-kit.js) its rows. While it is open the box refuses every
