@@ -113,26 +113,21 @@ namespace HIDMaestro
             finally { lock (_lock) _pendingSlots.Remove(slot); }
         }
 
-        /// <summary>The profile the box puts on its cable for the one PadForge
-        /// asks for. A Bluetooth model goes on the cable as the same pad's
-        /// USB model, which is what a real one becomes when it is plugged in.
-        /// An Xbox pad's Bluetooth model would go out as the HID device the
-        /// pad is over Bluetooth (PresentsBluetoothHid, ControllerProfile.cs
-        /// 371-372). Over a cable the computer binds only its HID driver to
-        /// that device, so XInput never lists it and a game reads no
-        /// triggers. The USB model is the wired pad, which Windows binds to
-        /// its Xbox driver. The pairs are found by HIDMaestro's ids, as the
-        /// box's catalog has them (Catalog.CableModel,
-        /// tools/box/Catalog.cs 69-87). Only a pair with the same
-        /// main descriptor is swapped: PadForge builds the slot's frames from
-        /// its own profile (HMaestroVirtualController.cs 330-438), and
-        /// HIDMaestro packs them by the controller's (SubmitState), so the two
-        /// have to agree. Among HIDMaestro's profiles that holds for the four
-        /// Xbox pairs alone. Any other profile goes on the cable as it
-        /// is.</summary>
-        private HMProfile CableModel(HMProfile profile)
+        /// <summary>The same pad's USB model for a Bluetooth model, or null.
+        /// A Bluetooth model goes on the cable as its USB model, which is what
+        /// a real one becomes when it is plugged in. A host takes the USB path
+        /// for a pad that is not on Bluetooth: SDL's Switch driver asks a USB
+        /// pad for the 0x80 handshake and refuses to open one that does not
+        /// answer (SDL_hidapi_switch.c, BTrySetupUSB and OpenJoystick), and a
+        /// Bluetooth model has no report 0x80. On Windows HIDMaestro presents
+        /// a Bluetooth profile's own form and marks the device's node as
+        /// Bluetooth, where hidapi reads the bus (HIDMaestro 0272a989). The
+        /// box cannot mark a node on the computer it plugs into. The pairs
+        /// are found by HIDMaestro's ids, as the box's catalog has them
+        /// (Catalog.CableModel, tools/box/Catalog.cs 69-87).</summary>
+        private HMProfile UsbModel(HMProfile profile)
         {
-            if (!profile.Inner.IsBluetooth) return profile;
+            if (!profile.Inner.IsBluetooth) return null;
             string id = profile.Id, stem = id;
             foreach (var suffix in new[] { "-bt-full", "-bt-v2", "-bt", "-ble" })
                 if (id.EndsWith(suffix, StringComparison.Ordinal))
@@ -149,19 +144,62 @@ namespace HIDMaestro
                 if (t == id) continue;
                 foreach (var p in all)
                     if (p.Id == t && string.Equals(p.Connection, "usb", StringComparison.OrdinalIgnoreCase))
-                        return string.Equals(p.DescriptorHex, profile.DescriptorHex, StringComparison.OrdinalIgnoreCase)
-                            ? p : profile;
+                        return p;
             }
-            return profile;
+            return null;
+        }
+
+        /// <summary>The profile the box puts on its cable for the one PadForge
+        /// asks for: the USB model when the two share their main descriptor,
+        /// so the frames PadForge builds from its own profile
+        /// (HMaestroVirtualController.cs 330-425) fit the controller's.
+        /// Among HIDMaestro's profiles that holds for the four Xbox pairs
+        /// alone. An Xbox pad's Bluetooth model would go out as the HID device
+        /// the pad is over Bluetooth (PresentsBluetoothHid,
+        /// ControllerProfile.cs 371-372). Over a cable the computer binds only
+        /// its HID driver to that device, so XInput never lists it and a game
+        /// reads no triggers. The USB model is the wired pad, which Windows
+        /// binds to its Xbox driver.</summary>
+        private static HMProfile CableModel(HMProfile profile, HMProfile usb) =>
+            usb != null && string.Equals(usb.DescriptorHex, profile.DescriptorHex, StringComparison.OrdinalIgnoreCase)
+                ? usb : profile;
+
+        /// <summary>True when the box presents the USB model for a profile
+        /// whose descriptor it does not share. Both build every input report
+        /// from a state block (HMProfile.BuildsItsOwnReports), so PadForge
+        /// submits state alone (HMaestroVirtualController.cs 220-232), and
+        /// the two blocks are the same, so a state fills the same bytes in
+        /// both: the block is encoded from the state's own button bits and
+        /// the six stick and trigger slots (HMController.cs 1193-1199). The
+        /// controller takes those slots from the profile asked for and
+        /// encodes by the form it presents (HMController.cs 745-772, from
+        /// HIDMaestro 0547a949, whose case is this one: switch-pro's right
+        /// stick is on Rx and Ry, switch-pro-usb's on Z and Rz). Among
+        /// HIDMaestro's profiles that holds for six Nintendo pairs, the
+        /// Switch Pro, both Joy-Cons and the three Nintendo Switch Online
+        /// pads. Any other profile goes on the cable as it is.</summary>
+        private static bool PresentsUsbModel(HMProfile profile, HMProfile usb)
+        {
+            if (usb == null || ReferenceEquals(usb, profile)
+                || !profile.BuildsItsOwnReports || !usb.BuildsItsOwnReports) return false;
+            var own = profile.Inner.StateBlock;
+            var form = usb.Inner.StateBlock;
+            if (own == null || form == null || own.Size != form.Size
+                || own.Fields.HasValue != form.Fields.HasValue) return false;
+            return !own.Fields.HasValue
+                || System.Text.Json.JsonElement.DeepEquals(own.Fields.Value, form.Fields.Value);
         }
 
         /// <summary>HMContext.CreateAtSlot (HMContext.cs 841-911): every
         /// refusal before anything is taken. The box first swaps in the
         /// profile it puts on its cable (CableModel), so the checks run on
-        /// the profile it presents.</summary>
+        /// the profile it presents, and a USB model it presents for the
+        /// profile (PresentsUsbModel) takes the same checks.</summary>
         private HMController CreateAtSlot(int slot, HMProfile profile, string identityKey, HMBackend backend)
         {
-            profile = CableModel(profile);
+            var usb = UsbModel(profile);
+            profile = CableModel(profile, usb);
+            var usbForm = PresentsUsbModel(profile, usb) ? usb : null;
             try
             {
                 profile.Inner.ValidateAtLoad();
@@ -170,6 +208,18 @@ namespace HIDMaestro
             catch (Exception e) when (ProfileDefects.IsDefect(e))
             {
                 throw ProfileDefects.ToProfileException(profile.Inner, e);
+            }
+            if (usbForm != null)
+            {
+                try
+                {
+                    usbForm.Inner.ValidateAtLoad();
+                    usbForm.Inner.ResolveForCreate();
+                }
+                catch (Exception e) when (ProfileDefects.IsDefect(e))
+                {
+                    throw ProfileDefects.ToProfileException(usbForm.Inner, e);
+                }
             }
             // ResolveFor (HMContext.cs 220-228), the selection's steps 1 to 4.
             // Its step 5 asks this build for usbip-win2's payload
@@ -184,7 +234,9 @@ namespace HIDMaestro
             var presented = profile;
             try
             {
-                if (profile.Inner.PresentsBluetoothHid)
+                if (usbForm != null)
+                    presented = usbForm;
+                else if (profile.Inner.PresentsBluetoothHid)
                     presented = new HMProfile(profile.Inner.BluetoothHidForm());
                 else if (GipFunction.Applies(profile.Inner))
                     presented = new HMProfile(GipFunction.FormOf(profile.Inner));

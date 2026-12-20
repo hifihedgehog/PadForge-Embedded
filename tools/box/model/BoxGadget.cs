@@ -202,9 +202,11 @@ namespace BoxModel
         /// <summary>Why <paramref name="device"/> cannot share the port with
         /// <paramref name="plugged"/>, or null when it can. A port of one
         /// device takes any device. Several make the bridge's composite, which
-        /// takes HID devices of one speed whose descriptors are interfaces,
-        /// endpoints and HID class descriptors, and MIDI functions, within the
-        /// port's endpoints (usbip-gadget.c, composite_refusal).</summary>
+        /// takes devices of one speed whose interfaces are HID or Audio 1.0,
+        /// with interface, endpoint, HID class and audio class descriptors
+        /// and no audio endpoint that names a sync endpoint, within the port's
+        /// endpoints (usbip-gadget.c, composite_refusal). A DualSense with its
+        /// audio and the box's MIDI function are such devices.</summary>
         internal static string Refusal(BoxDeviceInfo device, IReadOnlyList<BoxDeviceInfo> plugged)
         {
             if (plugged.Count == 0) return null;
@@ -218,17 +220,27 @@ namespace BoxModel
                 if (c == null || c.Length < 9)
                     return $"The box's USB device port cannot read the descriptors of {d.ProfileId}.";
                 var seen = new HashSet<int>();
-                // A MIDI function the bridge serves (BoxMidiEndpoint) adds Audio
-                // interfaces and their class descriptors, which the bridge
-                // renumbers (usbip-gadget.c, present_composite).
-                bool midi = d.Kind == "Midi";
-                for (int i = c[0]; i + 2 <= c.Length && c[i] >= 2; i += c[i])
+                // Audio interfaces carry class descriptors, and the bridge
+                // renumbers the streaming interfaces an Audio 1.0 header names
+                // (usbip-gadget.c, present_composite).
+                int cls = -1, subclass = -1;
+                for (int i = c[0]; i + 2 <= c.Length && c[i] >= 2 && i + c[i] <= c.Length; i += c[i])
                 {
                     byte type = c[i + 1];
-                    if (type == 4 && c[i] >= 9 && c[i + 5] != 3 && !(midi && c[i + 5] == 1))
-                        return $"The box's USB device port holds HID devices together only, so {name} cannot join the devices on it.";
-                    if (type != 4 && type != 5 && type != 0x21 && !(midi && (type == 0x24 || type == 0x25)))
-                        return $"The box's USB device port holds HID devices together only, so {name} cannot join the devices on it.";
+                    if (type == 4 && c[i] >= 9)
+                    {
+                        cls = c[i + 5];
+                        subclass = c[i + 6];
+                        if (cls != 3 && cls != 1)
+                            return $"The box's USB device port holds HID and audio devices together only, so {name} cannot join the devices on it.";
+                    }
+                    if (type != 4 && type != 5 && type != 0x21 && !(cls == 1 && (type == 0x24 || type == 0x25)))
+                        return $"The box's USB device port holds HID and audio devices together only, so {name} cannot join the devices on it.";
+                    if (cls == 1 && subclass == 1 && type == 0x24 && c[i] >= 3 && c[i + 2] == 1
+                        && (c[i] < 8 || c[i + 3] != 0x00 || c[i + 4] != 0x01 || c[i] < 8 + c[i + 7]))
+                        return $"The box's USB device port holds HID and audio devices together only, so {name} cannot join the devices on it.";
+                    if (type == 5 && c[i] >= 9 && c[i + 8] != 0)
+                        return $"The box's USB device port holds HID and audio devices together only, so {name} cannot join the devices on it.";
                     if (type == 5 && c[i] >= 7 && seen.Add(c[i + 2]))
                     {
                         if ((c[i + 2] & 0x80) != 0) ins++;
