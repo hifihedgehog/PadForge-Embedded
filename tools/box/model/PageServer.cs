@@ -192,6 +192,9 @@ public sealed class PageServer
                 case "/api/layout":
                     WebLayouts.Serve(ctx);
                     return;
+                case "/words.js":
+                    await Text(res, 200, "text/javascript", PageWords.Script());
+                    return;
             }
             if (path.StartsWith(TransferPath, StringComparison.Ordinal))
             {
@@ -779,6 +782,7 @@ public sealed class PageServer
         ".bin" => "application/octet-stream",
         ".json" => "application/json; charset=utf-8",
         ".txt" => "text/plain; charset=utf-8",
+        ".ttf" => "font/ttf",
         _ => null,
     };
 

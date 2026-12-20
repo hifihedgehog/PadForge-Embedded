@@ -80,6 +80,12 @@ echo "$rgc" > "$p/src/raw-gadget/VERSION"
 git -C "$pages" archive "$pagecommit" tools/box/web | tar -x -C "$p" --strip-components=2
 cp "$C/pf/PadForge.App/WebAssets/css/padforge.css" "$C/pf/PadForge.App/WebAssets/css/layout_view.css" "$p/web/css/"
 cp "$C/pf/PadForge.App/WebAssets/js/layout_view.js" "$p/web/js/"
+# The Aurebesh font PadForge draws Galactic Basic in (TextFaces.cs,
+# UiLanguage.cs), unmodified as its license asks, with the license and the
+# note on where it came from.
+mkdir -p "$p/web/fonts"
+cp "$C/pf/PadForge.App/Resources/Fonts/Aurebesh.ttf" "$C/pf/PadForge.App/Resources/Fonts/LICENSE.md" \
+    "$C/pf/PadForge.App/Resources/Fonts/ATTRIBUTION.txt" "$p/web/fonts/"
 inputs="${INPUTS:-$repo/../inputs}"
 (cd "$inputs/sdl" && sha256sum -c --quiet libSDL3.so.0.sha256) || { echo "SDL in $inputs/sdl does not match its sha256"; exit 1; }
 (cd "$inputs" && sha256sum -c --quiet assets.sha256) || { echo "the art in $inputs/assets does not match assets.sha256"; exit 1; }
