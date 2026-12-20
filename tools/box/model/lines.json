@@ -6478,5 +6478,49 @@
     },
     "prefix": "",
     "suffix": ""
+  },
+  {
+    "name": "ThemeGallery.Tiles.cs",
+    "source": "PadForge.App/Views/Controls/ThemeGallery.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 284
+      },
+      {
+        "text": "\n        // 286-458, a theme file's Enter and Delete, its tile's Edit and Remove,\n        // and New Theme, Add Theme and Save a Copy, open the builder and the\n        // PC's file dialogs, which the box does not run yet. The page draws\n        // none of their buttons (ThemeGallery.cs)."
+      }
+    ],
+    "check": {
+      "18": "public sealed class ThemeTileFace",
+      "29": "internal static ThemeTileFace Of(ThemeSwatch swatch, ThemeDefinition theme = null)",
+      "38": "var thumbnail = theme?.Thumbnail;",
+      "59": "Card = Solid(picture != null ? Color.FromArgb(0x99, card.R, card.G, card.B) : card),",
+      "71": "public sealed class ThemeTile",
+      "92": "public partial class ThemeGallery : UserControl",
+      "96": "public ThemeGallery()",
+      "98": "InitializeComponent();",
+      "103": "ThemeManager.ListChanged += OnListChanged;",
+      "104": "ThemeManager.Applied += OnLookApplied;",
+      "105": "Strings.CultureChanged += OnCultureChanged;",
+      "106": "if (DataContext is SettingsViewModel vm) vm.PropertyChanged += OnSettingChanged;",
+      "148": "if (e.PropertyName is nameof(SettingsViewModel.SelectedThemeIndex) or nameof(SettingsViewModel.SelectedThemeId))",
+      "156": "internal static List<ThemeTile> BuildTiles()",
+      "167": "foreach (var theme in ThemeManager.Starters.Concat(ThemeManager.Files))",
+      "186": "Face = ThemeTileFace.Of(ThemeManager.SwatchOf(theme), theme.Fault == ThemeFault.None ? theme : null),",
+      "225": "Tiles.ItemsSource = BuildTiles();",
+      "231": "SelectPicked();",
+      "239": "ThemeTile picked = string.IsNullOrEmpty(vm.SelectedThemeId)",
+      "247": "Tiles.SelectedItem = picked;",
+      "257": "if (_building || Settings == null || Tiles.SelectedItem is not ThemeTile tile) return;",
+      "258": "if (tile.StockIndex >= 0) Settings.SetTheme(tile.StockIndex, null);",
+      "259": "else Settings.SetTheme(Settings.SelectedThemeIndex, tile.Id);",
+      "267": "var picked = ThemeManager.Find(ThemeManager.SelectedId);",
+      "268": "if (ThemeManager.GameLook != null && ReferenceEquals(ThemeManager.Current, ThemeManager.GameLook))",
+      "279": "internal static string FaultNoteText(ThemeDefinition picked)",
+      "283": "return string.Format(picked.Fault == ThemeFault.NotATheme ? s.Settings_ThemeNotAThemeNote_Format : s.Settings_ThemeFaultNote_Format, picked.Name);"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
   }
 ]

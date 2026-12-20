@@ -205,6 +205,11 @@ public sealed class PageServer
                 }
                 return;
             }
+            if (path.StartsWith(ThemePicturePath, StringComparison.Ordinal))
+            {
+                await SendThemePicture(req, res, path[ThemePicturePath.Length..]);
+                return;
+            }
             string file = Map(path);
             if (file == null) await Text(res, 404, "text/plain", "Not found.");
             else await SendFile(res, file);
@@ -220,6 +225,35 @@ public sealed class PageServer
     /// its token, and where it posts a file it hands the box
     /// (Transfers.cs).</summary>
     public const string TransferPath = "/transfer/";
+
+    /// <summary>Where a page fetches a theme's picture for the gallery's
+    /// tiles, by the key a tile's face names (ThemeGallery.cs).</summary>
+    public const string ThemePicturePath = "/theme-picture/";
+
+    /// <summary>A theme's picture, as its file holds it. The key is made
+    /// from the bytes, so one address always holds one picture, and the
+    /// page keeps it.</summary>
+    static async Task SendThemePicture(HttpListenerRequest req, HttpListenerResponse res, string key)
+    {
+        if (req.HttpMethod != "GET")
+        {
+            res.Headers["Allow"] = "GET";
+            await Text(res, 405, "text/plain", "Method not allowed.");
+            return;
+        }
+        if (!ThemePictures.TryGet(key, out byte[] bytes, out string type))
+        {
+            await Text(res, 404, "text/plain", "Not found.");
+            return;
+        }
+        res.StatusCode = 200;
+        res.ContentType = type;
+        res.Headers["X-Content-Type-Options"] = "nosniff";
+        res.Headers["Cache-Control"] = "private, max-age=31536000, immutable";
+        res.ContentLength64 = bytes.Length;
+        await res.OutputStream.WriteAsync(bytes);
+        res.Close();
+    }
 
     /// <summary>The header that names a posted file, percent-encoded. A form
     /// on another site cannot send it, and a script there would need a

@@ -171,6 +171,34 @@ namespace System.Windows.Media
         public double RadiusY { get; set; } = 0.5;
     }
 
+    /// <summary>WPF's Stretch (PresentationCore/System/Windows/Media/
+    /// Generated/Stretch.cs 18-27, dotnet/wpf, MIT).</summary>
+    [BoxModel.WpfShim]
+    public enum Stretch { None = 0, Fill = 1, Uniform = 2, UniformToFill = 3 }
+
+    /// <summary>WPF's TileBrush (PresentationCore/System/Windows/Media/
+    /// Generated/TileBrush.cs, dotnet/wpf, MIT), as far as the part of its
+    /// content it shows goes: Viewbox, the whole content unless set, in
+    /// ViewboxUnits relative to the content, and Stretch, Fill unless set
+    /// (371-374). The box draws no brush.</summary>
+    [BoxModel.WpfShim]
+    public abstract class TileBrush : Brush
+    {
+        public Rect Viewbox { get; set; } = new Rect(0, 0, 1, 1);
+        public BrushMappingMode ViewboxUnits { get; set; } = BrushMappingMode.RelativeToBoundingBox;
+        public Stretch Stretch { get; set; } = Stretch.Fill;
+    }
+
+    /// <summary>WPF's ImageBrush, a TileBrush over a picture (ImageBrush.cs
+    /// 23-37 and Generated/ImageBrush.cs 121).</summary>
+    [BoxModel.WpfShim]
+    public sealed class ImageBrush : TileBrush
+    {
+        public ImageBrush() { }
+        public ImageBrush(ImageSource image) => ImageSource = image;
+        public ImageSource ImageSource { get; set; }
+    }
+
     [BoxModel.WpfShim]
     public enum TextRenderingMode { Auto = 0, Aliased = 1, Grayscale = 2, ClearType = 3 }
 
