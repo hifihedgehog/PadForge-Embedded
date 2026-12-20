@@ -396,7 +396,7 @@
         "last": 1327
       },
       {
-        "text": "                lightingRoute = route;\n            }\n            // 1328-1331: the lighting route line shows its route (1328-1329). The Key Colors card (1331) draws its lights in KeyLightsView (PadPage.xaml 12517), which is held with KeyboardFamilies(.g).cs, so the box does not attach it."
+        "text": "                lightingRoute = route;\n            }\n            // 1328-1331: the lighting route line shows its route (1328-1329). The Key Colors card (1331) draws its lights in KeyLightsView (PadPage.xaml 12517), which reads KeyboardFamilies(.g).cs, and the box's build does not carry those tables yet, so the box does not attach it."
       },
       {
         "first": 1332,
@@ -3822,7 +3822,7 @@
         "last": 556
       },
       {
-        "text": "            // 557: Get Profiles, whose Community tab uses SteamKit2, a held\n            // part (GetProfilesDialog.xaml 132), is held."
+        "text": "            // 557: Get Profiles waits for the SteamKit2 files its Community\n            // tab uses (GetProfilesDialog.xaml 132), not in the box's build yet."
       },
       {
         "first": 558,
