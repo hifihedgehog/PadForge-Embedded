@@ -16,6 +16,12 @@
 // again in English. The clean-up puts back the language and the group the
 // box held and removes the frame. The notes give PadForge's words, counts
 // and culture names only.
+//
+// With "tag" in --set the run picks that language in place of German and
+// reads its words from /words.js, and proves nothing on its own: it checks
+// a right-to-left language's mirrored pane (UiLanguage.cs 32-35) and
+// Galactic Basic's Aurebesh face (UiLanguage.cs 144-168), and its notes say
+// what the frame showed.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
@@ -27,7 +33,8 @@
         Language: "Language",                                   // 1425
         LanguageDesc: "Choose your preferred display language.", // 1426
         Settings: "Settings",                                   // 1088
-        General: "General"                                      // 1089
+        General: "General",                                     // 1089
+        Home: "Home"                                            // 332
     };
     // And the German ones (Strings.de.resx at bb59658c8, line by key).
     var DE = {
@@ -39,6 +46,7 @@
     // The group buttons in their order, Drivers left out (pages/settings.js).
     var GROUPS = ["General", "Input", "Hardware", "Data"];
     var TRIED = "padforge-language-load";
+    var TAG = typeof args.tag === "string" && args.tag ? args.tag : "de", GERMAN = TAG === "de";
 
     var s0 = null, g0 = null, ownSet = null, frame = null;
 
@@ -129,10 +137,10 @@
         var own = langs.filter(function (l) { return l.Culture === s0; })[0];
         if (!own || B.comboShows(sel).indexOf(own.NativeName) !== 0) throw new Error("the closed list does not show the box's language");
         if (!resetOf()) throw new Error("the row has no reset");
-        var de = row("de"), english = row("en-US");
-        if (!de || de.Culture !== "de" || !english) throw new Error("the catalog has no German or American English row");
+        var de = row(TAG), english = row("en-US");
+        if (!de || !english) throw new Error("the catalog has no " + TAG + " or American English row");
         out.notes.push("read only: the card's title, tooltip and label, " + langs.length + " languages each under its own name, the box in "
-            + s0 + ", German listed as " + text(de.NativeName) + " beside " + text(de.EnglishNameIfDifferent));
+            + s0 + ", " + TAG + " listed as " + text(de.NativeName) + " beside " + text(de.EnglishNameIfDifferent));
         if (s0 !== english.Culture) throw new Error("the box is in " + s0 + ", and the run starts it in American English");
 
         // -- German --
@@ -142,13 +150,22 @@
         }
         sessionStorage.setItem(TRIED, de.Culture);
         await B.comboPick(sel, function (o) { return o.textContent === de.NativeName; }, "the Language list");
-        var f1 = await boxReads("SelectedLanguage", de.Culture, "after picking German");
-        if (f1.get(vm().$id, "Title") !== DE.Settings) throw new Error("the box's Settings title reads " + text(f1.get(vm().$id, "Title")) + " in German");
+        var f1 = await boxReads("SelectedLanguage", de.Culture, "after picking " + TAG);
         var words = await served();
+        // A word as the language has it: PadForge's German for German, else
+        // what /words.js gives, else the English.
+        var wordOf = function (key, en, deText) {
+            if (GERMAN) return deText;
+            var w = words.words[key];
+            return w ? w[1] : en;
+        };
+        var rtl = de.IsRightToLeft === true, aurebesh = de.IsAurebesh === true;
+        if (f1.get(vm().$id, "Title") !== wordOf("Settings_Title", W.Settings, DE.Settings)) throw new Error("the box's Settings title reads " + text(f1.get(vm().$id, "Title")) + " in " + TAG);
         var sw = words.words.Settings_Title;
-        if (words.tag !== "de" || words.culture !== de.Culture || words.dir !== "ltr" || words.aurebesh !== false)
+        if (words.tag !== TAG || words.culture !== de.Culture || words.dir !== (rtl ? "rtl" : "ltr") || words.aurebesh !== aurebesh)
             throw new Error("/words.js names " + [words.tag, words.culture, words.dir, words.aurebesh].join(" "));
-        if (!sw || sw[1] !== DE.Settings || sw[0] !== window.BoxWords.mark(W.Settings)) throw new Error("/words.js gives Settings_Title as " + text(sw && sw.join(" ")));
+        if (GERMAN && (!sw || sw[1] !== DE.Settings || sw[0] !== window.BoxWords.mark(W.Settings))) throw new Error("/words.js gives Settings_Title as " + text(sw && sw.join(" ")));
+        out.notes.push("/words.js gives " + Object.keys(words.words).length + " words in " + TAG + ", " + words.dir + (aurebesh ? ", in Aurebesh" : ""));
         var proved = "The Language row: the list's pick of German sets SelectedLanguage de, read on a fresh connection, where the "
             + "Settings view model's Title reads Einstellungen, and /words.js gives the page " + Object.keys(words.words).length
             + " German words, Settings_Title's marked with the English Settings. ";
@@ -158,21 +175,37 @@
         frame.style.cssText = "position:fixed;left:0;top:0;width:1280px;height:900px;border:0;z-index:100000;background:#000";
         frame.src = "/" + "#/settings";
         document.body.appendChild(frame);
-        await B.waitFor(function () { var l = frameWords(); return l && l.culture === de.Culture; }, 20000, "the frame's page in German");
-        var fd = frame.contentDocument;
-        await B.waitFor(function () { return card(DE.Language, fd); }, 20000, "the frame's Language card in German");
-        var ft = q(".st-card-title", card(DE.Language, fd));
-        if (!ft || ft.textContent !== DE.Language) throw new Error("the frame's card title reads " + text(ft && ft.textContent));
+        await B.waitFor(function () { var l = frameWords(); return l && l.culture === de.Culture; }, 20000, "the frame's page in " + TAG);
+        var fd = frame.contentDocument, title2 = wordOf("Settings_Language", W.Language, DE.Language);
+        await B.waitFor(function () { return card(title2, fd); }, 20000, "the frame's Language card in " + TAG);
+        var ft = q(".st-card-title", card(title2, fd));
+        if (!ft || ft.textContent !== title2) throw new Error("the frame's card title reads " + text(ft && ft.textContent));
         var gb = q(".st-group-words", button("General", fd));
-        if (!gb || gb.textContent !== DE.General) throw new Error("the frame's General button reads " + text(gb && gb.textContent));
+        if (!gb || gb.textContent !== wordOf("Settings_Group_General", W.General, DE.General)) throw new Error("the frame's General button reads " + text(gb && gb.textContent));
         var navHome = q('.nav-item[data-page="home"] .nav-text', fd);
-        if (!navHome || navHome.textContent !== DE.Home) throw new Error("the frame's Home item reads " + text(navHome && navHome.textContent));
-        if (fd.documentElement.lang !== "de" || fd.documentElement.dir !== "ltr") throw new Error("the frame's page is declared " + fd.documentElement.lang + " " + fd.documentElement.dir);
+        if (!navHome || navHome.textContent !== wordOf("Home_Title", W.Home, DE.Home)) throw new Error("the frame's Home item reads " + text(navHome && navHome.textContent));
+        if (fd.documentElement.lang !== TAG || fd.documentElement.dir !== (rtl ? "rtl" : "ltr")) throw new Error("the frame's page is declared " + fd.documentElement.lang + " " + fd.documentElement.dir);
+        // Right to left, the window mirrors its panels, so the pane stands
+        // at the right.
+        var pr = fd.getElementById("pane").getBoundingClientRect(), wr = fd.getElementById("frame").getBoundingClientRect();
+        var paneRight = pr.left > wr.left + wr.width / 2;
+        if (paneRight !== rtl) throw new Error("the frame's pane stands at the " + (paneRight ? "right" : "left") + " in " + TAG);
+        if (aurebesh) {
+            if (!fd.documentElement.classList.contains("aurebesh")) throw new Error("the frame's page is not marked for Aurebesh");
+            await fd.fonts.ready;
+            var face = null;
+            fd.fonts.forEach(function (f) { if (f.family.replace(/"/g, "") === "Aurebesh") face = f; });
+            if (!face || face.status !== "loaded") throw new Error("the Aurebesh face is " + (face ? face.status : "not in the frame"));
+            var body = frame.contentWindow.getComputedStyle(fd.body).fontFamily;
+            if (body.indexOf("Aurebesh") < 0) throw new Error("the frame's body is drawn in " + body);
+            out.notes.push("the frame's body is drawn in Aurebesh, its face loaded");
+        }
+        out.notes.push("the frame's page is declared " + TAG + " " + fd.documentElement.dir + " with its pane at the " + (paneRight ? "right" : "left"));
         await B.sleep(1500);
         var left = untranslated(fd, words);
         out.notes.push("the frame's Settings page shows " + left.seen + " words, " + left.hits.length + " of them PadForge's English for a name "
-            + "German words otherwise" + (left.hits.length ? ": " + left.hits.slice(0, 12).join(", ") : ""));
-        if (left.hits.length) throw new Error("the frame's Settings page shows English words German has");
+            + TAG + " words otherwise" + (left.hits.length ? ": " + left.hits.slice(0, 12).join(", ") : ""));
+        if (left.hits.length) throw new Error("the frame's Settings page shows English words " + TAG + " has");
         // And the other pages.
         var ROUTES = ["#/home", "#/devices", "#/profiles", "#/extras", "#/about", "#/pad/1"];
         for (var ri = 0; ri < ROUTES.length; ri++) {
@@ -182,10 +215,10 @@
             var lr = untranslated(frame.contentDocument, words);
             out.notes.push("the frame's " + ROUTES[ri] + " shows " + lr.seen + " words, " + lr.hits.length + " English"
                 + (lr.hits.length ? ": " + lr.hits.slice(0, 15).join(", ") : ""));
-            if (lr.hits.length) throw new Error("the frame's " + ROUTES[ri] + " shows English words German has");
+            if (lr.hits.length) throw new Error("the frame's " + ROUTES[ri] + " shows English words " + TAG + " has");
         }
         frame.contentWindow.location.hash = "#/settings";
-        await B.waitFor(function () { return card(DE.Language, frame.contentDocument); }, 20000, "the frame's Settings page again");
+        await B.waitFor(function () { return card(title2, frame.contentDocument); }, 20000, "the frame's Settings page again");
         proved += "The page loaded again in German shows the card's title Sprache, the General group's button Allgemein and the Home "
             + "item Startseite, declared de, left to right, with no English word German has on Settings, Home, Devices, Profiles, Extras, "
             + "About and the controller page. ";
@@ -200,7 +233,7 @@
         if (back.culture !== english.Culture || Object.keys(back.words).length !== 0) throw new Error("/words.js after the reset names " + back.culture + " with " + Object.keys(back.words).length + " words");
         proved += "The reset sends ResetSettingCommand SelectedLanguage: SelectedLanguage en-US and the Title Settings, read on a fresh "
             + "connection, /words.js with no words, and the page loaded again in English";
-        out.records.push({ line: 334, check: proved });
+        if (GERMAN) out.records.push({ line: 334, check: proved });
         out.ok = true;
     } catch (e) {
         out.error = String(e && e.message || e);
