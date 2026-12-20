@@ -8,7 +8,7 @@
 //   model index.
 // - The 3D view shows the picker with the list's names, picking the
 //   colorway the pad's store names or the first, and its reset, named Reset
-//   Colorway, before Reset View.
+//   Colorway, then the legend's toggle and Reset View.
 // - A pick of Robot White sends AppearancePicker_SelectionChanged, the box
 //   writes XboxSeries=Robot into the pad's store, read on a fresh
 //   connection, and the view fetches Robot White's bundle.
@@ -71,7 +71,10 @@
         var reset = document.querySelector(".model-corner-tools .model-colorway button.quiet-reset");
         if (!shown(reset) || reset.title !== RESET || reset.getAttribute("aria-label") !== RESET) throw new Error("the reset reads " + (reset && reset.title));
         var row = Array.prototype.slice.call(document.querySelector(".model-corner-tools").children).filter(shown);
-        if (row.length !== 2 || !row[0].classList.contains("model-colorway") || row[1].textContent !== "Reset View")
+        // The colorway, the legend's toggle and Reset View, in that order
+        // (ControllerModelView.xaml 65-72, 73-81 and 82-85).
+        if (row.length !== 3 || !row[0].classList.contains("model-colorway") || !row[1].classList.contains("pv-legend-toggle")
+            || row[2].textContent !== "Reset View")
             throw new Error("the corner tools hold " + row.length + " shown parts");
         var startAt = xs.ids.indexOf((store(pad).match(/(?:^|,)\s*XboxSeries=([^,]*)/) || [])[1]);
         if (p.selectedIndex !== (startAt >= 0 ? startAt : 0)) throw new Error("the picker starts at " + p.selectedIndex);
