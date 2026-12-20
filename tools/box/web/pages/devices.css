@@ -1050,7 +1050,7 @@
 .dv-mouse > svg { display: block; width: 100%; height: auto; }
 .dv-mouse-glowcolor { flood-color: var(--ColdInputBrush); }
 /* The mouse's grays, a set for each ground (MousePreviewControl.xaml.cs
-   26-29, MouseGlyph.cs 121-124). PadForge draws the light set where the
+   26-29, MouseGlyph.cs 122-125). PadForge draws the light set where the
    look's ground is light (EmberTheme.DarkGround, EmberTheme.cs 33-46),
    and the ring's fill of #1E000000 on both (MouseGlyph.cs 185). */
 .dv-mouse { --dm-shell-top: #555555; --dm-shell-foot: #3A3A3A; --dm-dim: #404040; --dm-button: #606060; --dm-wheel: #383838; --dm-dot: #888888; }

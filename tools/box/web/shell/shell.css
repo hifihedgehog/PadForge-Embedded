@@ -215,7 +215,7 @@
     --TextControlButtonForeground: #A9B4C4;
     --TextControlElevationBorderBrush: #2A3546;
     /* Not pinned: WPF-UI's own (wpfui Dark.xaml 610-612), whose focused
-       edge takes SystemAccentColorPrimary, the accent (EmberTheme.cs 106). */
+       edge takes SystemAccentColorPrimary, the accent (EmberTheme.cs 105). */
     --TextControlForeground: #FFFFFF;
     --TextControlForegroundDisabled: rgba(255, 255, 255, 0.365);
     --TextControlFocusedBorderBrush: #FF6B2C;
@@ -236,7 +236,7 @@
     --SliderThumbBackgroundPointerOver: #FF8A57;       /* EmberTheme.cs 295 */
 
     /* WPF-UI's own dark values where PadForge pins nothing
-       (wpfui src/Wpf.Ui/Resources/Theme/Dark.xaml 36-583). */
+       (wpfui src/Wpf.Ui/Resources/Theme/Dark.xaml 30-635). */
     --TextOnAccentFillColorPrimary: #000000;
     --ControlAltFillColorSecondary: rgba(0, 0, 0, 0.098);
     --ControlAltFillColorTertiary: rgba(255, 255, 255, 0.043);
