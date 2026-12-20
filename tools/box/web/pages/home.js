@@ -397,20 +397,24 @@
     }
 
     // The page draws again when anything it shows changes, except the
-    // polling rate, which changes every second and is set in place.
+    // polling rate, which changes every second and is set in place. The
+    // parts whose own words and state did not change keep their nodes
+    // (draw).
     function refresh() {
         if (!page.root) return;
         var view = current();
         page.view = view;
         var key = JSON.stringify(view, function (k, v) { return k === "engineObj" || k === "rate" ? undefined : v; });
-        if (key === page.shown && !page.dirty) {
+        if (key === page.shown && !page.dirty && !page.whole) {
             if (view && page.rateEl) setRate(page.rateEl, view.engine.rate);
             return;
         }
         if (page.drag) { page.pending = true; return; }
         page.shown = key;
+        var whole = page.whole;
         page.dirty = false;
-        draw(view);
+        page.whole = false;
+        draw(view, whole);
     }
 
     function setRate(el, rate) {
@@ -421,22 +425,65 @@
         el.appendChild(document.createTextNode(runs.tail));
     }
 
-    function draw(view) {
-        var root = page.root;
+    // Home's parts: the engine card, the offer, the waiting recording, the
+    // heading with the Cards choice, each controller's card (fillCards) and
+    // the extras. A part is drawn again only when what it shows changed,
+    // and a part that did not change keeps its nodes, so a press, the
+    // pointer's hover and the focus on one of its controls go on through a
+    // change of another part. PadForge's Home binds each control, so a
+    // change sets the bound value and leaves the control (HomePage.xaml).
+    // Everything is drawn anew when the page shows again, since its
+    // pictures go while it is hidden, when the graph is a new one, whose
+    // objects the handlers act on, and when the page turns from the first
+    // page to the cards or back.
+    function draw(view, whole) {
+        var root = page.root, parts = page.parts;
         drawGen++;
-        root.textContent = "";
-        page.rateEl = null;
-        page.grid = null;
+        var shape = !view ? "none" : view.slots.length ? "home" : "first";
+        var engineObj = view ? view.engineObj : null;
+        if (whole || !parts || parts.shape !== shape || parts.engineObj !== engineObj) {
+            root.textContent = "";
+            parts = page.parts = { shape: shape, engineObj: engineObj, regions: {}, cards: { d: {}, c: {} }, column: null, add: null };
+            page.rateEl = null;
+            page.grid = null;
+        }
+        var made = [];
         if (!view) {
             // No state yet: the page's frame and title (575-581).
-            var column = h("div", "page-column wide");
-            column.appendChild(h("h1", "page-title home-title", W.Home_Title));
-            root.appendChild(column);
+            if (!parts.column) {
+                parts.column = h("div", "page-column wide");
+                parts.column.appendChild(h("h1", "page-title home-title", W.Home_Title));
+            }
+            place(root, [parts.column]);
+        } else if (shape === "first") {
+            place(root, part(parts, made, "first", JSON.stringify([view.first, view.can]), function () { return [drawFirstRun(view)]; }));
         } else {
-            root.appendChild(view.slots.length ? drawHome(view) : drawFirstRun(view));
-            UI.upgrade(root);
-            if (view.slots.length) fitCards(view);
+            // HomeContent (575 on).
+            if (!parts.column) {
+                parts.column = h("div", "page-column wide home-content");
+                parts.title = h("h1", "page-title home-title", W.Home_Title);
+                parts.grid = h("div", "home-cards");
+                parts.grid.setAttribute("role", "list");
+            }
+            page.grid = parts.grid;
+            var nodes = [parts.title];
+            var engineKey = JSON.stringify([view.engine, view.can], function (k, v) { return k === "rate" ? undefined : v; });
+            var engineCard = part(parts, made, "engine", engineKey, function () { return [drawEngine(view)]; });
+            page.rateEl = engineCard[0].querySelector(".home-stat-value.rate");
+            setRate(page.rateEl, view.engine.rate);
+            nodes = nodes.concat(engineCard);
+            if (view.offer) nodes = nodes.concat(part(parts, made, "offer", JSON.stringify(view.offer), function () { return [drawOffer(view)]; }));
+            else delete parts.regions.offer;
+            if (view.waiting) nodes = nodes.concat(part(parts, made, "waiting", JSON.stringify(view.waiting), function () { return [drawWaiting(view)]; }));
+            else delete parts.regions.waiting;
+            nodes = nodes.concat(part(parts, made, "head", JSON.stringify([view.engine.count, view.homeCards, view.can]), function () { return [drawHead(view)]; }));
+            nodes.push(parts.grid);
+            nodes = nodes.concat(part(parts, made, "extras", JSON.stringify(view.extras), function () { return drawExtras(view); }));
+            place(parts.column, nodes);
+            place(root, [parts.column]);
         }
+        made.forEach(function (n) { UI.upgrade(n); });
+        if (view && view.slots.length) fitCards(view);
         sweepPictures(false);
         // A model made while its card was being built had no room to
         // measure. Its card stands on the page now. A picture whose room
@@ -446,7 +493,32 @@
         });
     }
 
-    // FirstRunPanel (475-573).
+    // One of Home's parts: its nodes as they were drawn while key, what it
+    // shows, stays the same, else drawn anew by build and added to made,
+    // the nodes that are new on the page.
+    function part(parts, made, name, key, build) {
+        var p = parts.regions[name];
+        if (!p || p.key !== key) {
+            p = parts.regions[name] = { key: key, nodes: build() };
+            made.push.apply(made, p.nodes);
+        }
+        return p.nodes;
+    }
+
+    // Puts nodes in parent in that order. What is no longer there goes
+    // first, so a node that stays is never taken out and put back, which
+    // would drop a press, the hover and the focus on it.
+    function place(parent, nodes) {
+        Array.prototype.slice.call(parent.childNodes).forEach(function (n) {
+            if (nodes.indexOf(n) < 0) parent.removeChild(n);
+        });
+        nodes.forEach(function (n, i) {
+            if (parent.childNodes[i] !== n) parent.insertBefore(n, parent.childNodes[i] || null);
+        });
+    }
+
+    // FirstRunPanel (475-573). The handlers read the page's view when they
+    // run, since a part outlives the view it was drawn from.
     function drawFirstRun(view) {
         var f = view.first;
         var panel = h("div", "home-first");
@@ -464,7 +536,7 @@
             // Start only ever starts (HomePage.xaml.cs 134-138).
             var start = button("quiet home-first-start", W.Common_Start);
             start.title = W.Dashboard_EngineFlame_Stopped;
-            start.addEventListener("click", function () { if (view.first.stopped) send(view, "EngineToggleRequested", null); });
+            start.addEventListener("click", function () { if (page.view && page.view.first.stopped) send(page.view, "EngineToggleRequested", null); });
             card.appendChild(start);
         }
         panel.appendChild(card);
@@ -486,7 +558,7 @@
             // FirstRunTypeChosen (MainWindow.xaml.cs 2416): the controller
             // is made with the first page's device.
             b.addEventListener("click", function () {
-                call("CreateController", { Type: t[0], Device: firstDevice(view) });
+                call("CreateController", { Type: t[0], Device: firstDevice(page.view) });
             });
             types.appendChild(b);
         });
@@ -499,7 +571,7 @@
         link.type = "button";
         // FirstRunMoreTypesRequested (2417): Add a Controller for the first
         // page's device.
-        link.addEventListener("click", function () { S.openAddController(link, firstDevice(view)); });
+        link.addEventListener("click", function () { S.openAddController(link, firstDevice(page.view)); });
         more.appendChild(link);
         more.appendChild(document.createTextNode(bracketPart(moreFormat, 2)));
         panel.appendChild(more);
@@ -521,15 +593,8 @@
         return panel;
     }
 
-    // HomeContent (575 on).
-    function drawHome(view) {
-        var column = h("div", "page-column wide home-content");
-        column.appendChild(h("h1", "page-title home-title", W.Home_Title));
-        column.appendChild(drawEngine(view));
-        if (view.offer) column.appendChild(drawOffer(view));
-        if (view.waiting) column.appendChild(drawWaiting(view));
-
-        // The heading and the size of the cards (841-879).
+    // The heading and the size of the cards (841-879).
+    function drawHead(view) {
         var head = h("div", "home-heading");
         var title = h("div", "home-heading-title");
         title.appendChild(h("h2", "home-section-title", W.Home_Controllers));
@@ -548,40 +613,38 @@
                 seg.setAttribute("aria-checked", String(view.homeCards === c[0]));
                 if (c[0] === HOME_CARDS.Auto) seg.title = W.Home_Cards_Auto_Tooltip;
                 seg.addEventListener("click", function () {
-                    if (view.engineObj) padforge.model.set(view.engineObj, "HomeCards", c[0]);
+                    var now = page.view;
+                    if (now && now.engineObj) padforge.model.set(now.engineObj, "HomeCards", c[0]);
                 });
                 track.appendChild(seg);
             });
             choice.appendChild(track);
             head.appendChild(choice);
         }
-        column.appendChild(head);
+        return head;
+    }
 
-        var grid = h("div", "home-cards");
-        grid.setAttribute("role", "list");
-        column.appendChild(grid);
-        page.grid = grid;
-
-        // Extras (1430-1575): the extras in use, each as a tile that opens
-        // it, and the line that counts the others, or, with none on, the
-        // heading, the intro line and Open Extras (OpenExtras_Click,
-        // HomePage.xaml.cs 158).
-        var ex = view.extras, inUse = !!(ex && ex.on.length);
+    // Extras (1430-1575): the extras in use, each as a tile that opens
+    // it, and the line that counts the others, or, with none on, the
+    // heading, the intro line and Open Extras (OpenExtras_Click,
+    // HomePage.xaml.cs 158).
+    function drawExtras(view) {
+        var ex = view.extras, inUse = !!(ex && ex.on.length), nodes = [];
         var extras = h("div", "home-extras-head");
         extras.appendChild(h("h2", "home-section-title", inUse ? W.Home_ExtrasInUse : W.Extras_Title));
-        column.appendChild(extras);
+        nodes.push(extras);
         if (inUse) {
             var tiles = h("div", "home-extra-tiles");
             ex.on.forEach(function (x) { tiles.appendChild(homeTile(x, ex.live)); });
-            column.appendChild(tiles);
-            if (ex.rest > 0) column.appendChild(restLine(ex.rest));
+            nodes.push(tiles);
+            if (ex.rest > 0) nodes.push(restLine(ex.rest));
         } else {
-            column.appendChild(h("div", "home-extras-intro", W.Extras_Subtitle));
+            nodes.push(h("div", "home-extras-intro", W.Extras_Subtitle));
             var open = button("home-extras-open", W.Home_OpenExtras);
             open.addEventListener("click", function () { S.go("#/extras"); });
-            column.appendChild(open);
+            nodes.push(open);
         }
-        return column;
+        return nodes;
     }
 
     // HomeExtraTile (ControllerIcons.xaml 1320-1418): a card whose face
@@ -653,7 +716,7 @@
             flame.type = "button";
             flame.title = e.key === "Running" ? W.Dashboard_EngineFlame_Running : e.key === "Idle" ? W.Dashboard_EngineFlame_Idle
                 : e.key === "Stopping" ? W.Common_Stopping : W.Dashboard_EngineFlame_Stopped;
-            flame.addEventListener("click", function () { send(view, "EngineToggleRequested", null); });
+            flame.addEventListener("click", function () { send(page.view, "EngineToggleRequested", null); });
         }
         flame.setAttribute("aria-label", e.status);
         var f = Icons.flame(29, state === "running" ? "lit" : state === "idle" || state === "stopping" ? "cooling" : "cold", 1.6);
@@ -705,12 +768,12 @@
         // 2415): Add a Controller for the device the offer names while it
         // makes one, with the button taking the focus back.
         use.addEventListener("click", function () {
-            var dash = view.engineObj;
+            var dash = page.view && page.view.engineObj;
             if (dash && dash.HasHomeOffer) S.openAddController(use, dash.HomeOfferGuid);
         });
         bar.appendChild(use);
         var dismiss = button("quiet", W.Pad_AssignOffer_Dismiss);
-        dismiss.addEventListener("click", function () { send(view, "DismissHomeOfferCommand", null); });
+        dismiss.addEventListener("click", function () { send(page.view, "DismissHomeOfferCommand", null); });
         bar.appendChild(dismiss);
         return bar;
     }
@@ -730,10 +793,10 @@
         bar.appendChild(text);
         var buttons = h("div", "home-offer-buttons");
         var review = button("ember-primary", W.Home_RecordingWaiting_Review);
-        review.addEventListener("click", function () { send(view, "RecordingReview_Click", null); });
+        review.addEventListener("click", function () { send(page.view, "RecordingReview_Click", null); });
         buttons.appendChild(review);
         var del = button("quiet", W.Review_Delete);
-        del.addEventListener("click", function () { send(view, "RecordingDelete_Click", null); });
+        del.addEventListener("click", function () { send(page.view, "RecordingDelete_Click", null); });
         buttons.appendChild(del);
         bar.appendChild(buttons);
         return bar;
@@ -780,14 +843,74 @@
         grid.style.setProperty("--cols", Math.max(1, Math.floor((grid.clientWidth + CARD_GAP) / (min + CARD_GAP))));
     }
 
+    // The cards in the grid. A card stays while what it is drawn from
+    // stays (cardKey), with its devices' sending lights and its stage
+    // chips' heat set in place (keepLive), and is drawn anew when that
+    // changed. Detailed and compact cards are kept apart, since Auto can
+    // draw both to measure.
     function fillCards(view, compact) {
-        var grid = page.grid;
-        grid.textContent = "";
+        var grid = page.grid, parts = page.parts, size = compact ? "c" : "d";
+        var was = parts.cards[size], now = {}, nodes = [], made = [];
         grid.classList.toggle("compact", compact);
         setColumns(grid, compact);
-        view.slots.forEach(function (slot) { grid.appendChild(compact ? compactCard(slot) : detailedCard(slot)); });
-        if (view.showAdd && view.can) grid.appendChild(addCard(view));
-        UI.upgrade(grid);
+        view.slots.forEach(function (slot) {
+            var key = cardKey(slot), had = was[slot.pad], c;
+            if (had && had.key === key) {
+                c = had.el;
+                keepPicture(c, slot);
+                keepLive(c, slot);
+            } else {
+                c = compact ? compactCard(slot) : detailedCard(slot);
+                made.push(c);
+            }
+            now[slot.pad] = { key: key, el: c };
+            nodes.push(c);
+        });
+        parts.cards[size] = now;
+        if (view.showAdd && view.can) {
+            if (!parts.add) {
+                parts.add = addCard(view);
+                made.push(parts.add);
+            }
+            nodes.push(parts.add);
+        }
+        place(grid, nodes);
+        made.forEach(function (n) { UI.upgrade(n); });
+    }
+
+    // What a card is drawn from, less its devices' sending and its stage
+    // chips' heat, which change while input flows, and the picture it
+    // shows (pictureChoice), which also follows what the page has loaded.
+    function cardKey(slot) {
+        var choice = pictureChoice(slot.art);
+        return JSON.stringify(slot, function (k, v) { return k === "sending" || k === "hot" ? undefined : v; })
+            + "|" + (choice ? choice.kind + "|" + choice.key + (choice.colorway ? "|" + choice.colorway.Id : "") : "");
+    }
+
+    // A kept card claims its picture for this draw, as stage does for a new
+    // card, and takes it back when the other size of card held it last.
+    function keepPicture(c, slot) {
+        var rec = pictureFor(slot), room = c.querySelector(".home-picture");
+        if (rec && room && rec.el.parentNode !== room) {
+            rec.room = room;
+            room.appendChild(rec.el);
+        }
+    }
+
+    // The sending lights and the stage chips' heat on a kept card, as
+    // deviceRow and chips draw them.
+    function keepLive(c, slot) {
+        Array.prototype.forEach.call(c.querySelectorAll(".home-device"), function (r) {
+            var d = r.boxDevice === "first" ? slot.first : slot.devices[r.boxDevice];
+            if (!d || !r.boxLight) return;
+            r.boxLight.classList.toggle("sending", d.sending);
+            if (d.sending) r.boxLight.title = W.Home_Device_Sending;
+            else r.boxLight.removeAttribute("title");
+        });
+        Array.prototype.forEach.call(c.querySelectorAll(".home-chip"), function (chip) {
+            var st = slot.stages[chip.boxStage];
+            if (st) chip.classList.toggle("hot", st.hot);
+        });
     }
 
     function heatClass(slot) {
@@ -856,10 +979,10 @@
     // forging card holds a context. The still shows until the model has
     // drawn, and again if the model is lost.
     //
-    // A picture outlives its card's redraws: the cards are drawn again on
-    // every change, twice under Auto, and a model must load once and leave
-    // no graphics context behind. Each draw claims the pictures it shows and
-    // lets the others go.
+    // A picture outlives its card's redraws: a card is drawn again when what
+    // it is drawn from changes, Auto can draw both sizes of card to measure,
+    // and a model must load once and leave no graphics context behind. Each
+    // draw claims the pictures it shows and lets the others go.
     //
     // Which art a card shows is worked out here from the slot's pad (artOf),
     // since the box makes no picture and its summary's HasPicture does not
@@ -1271,6 +1394,7 @@
         var light = h("span", "home-light" + (d.online ? "" : " offline") + (d.sending ? " sending" : ""));
         if (d.sending) light.title = W.Home_Device_Sending;
         r.appendChild(light);
+        r.boxLight = light;
         // The compact card's KindIcon at 13, in the quiet text color.
         var kind = compact ? kindIcon(d.glyph, d.kind, 13) : null;
         if (kind) {
@@ -1301,7 +1425,7 @@
     // (InputService.cs 4698-4705).
     function chips(slot) {
         var row = h("div", "home-chips");
-        slot.stages.forEach(function (st) {
+        slot.stages.forEach(function (st, i) {
             var icon = st.kind === "Sticks" ? Icons.shape(Icons.STICK, 14)
                 : st.kind === "Triggers" ? Icons.shape(TRIGGER, 14)
                 : st.kind === "Gyro" ? line("sectionMotion", 14, 1.8)
@@ -1310,6 +1434,7 @@
                 : st.kind === "Audio" ? UI.symbol("Speaker224", 14) : null;
             if (!icon) return;
             var chip = h("span", "home-chip" + (st.hot ? " hot" : ""));
+            chip.boxStage = i;
             if (st.summary) chip.title = st.summary;
             chip.appendChild(icon);
             row.appendChild(chip);
@@ -1332,7 +1457,11 @@
         var driven = h("div", "home-driven");
         driven.appendChild(h("div", "home-stat-label", W.Pad_DrivenBy));
         if (slot.devices.length) {
-            slot.devices.forEach(function (d) { driven.appendChild(deviceRow(d, false)); });
+            slot.devices.forEach(function (d, i) {
+                var r = deviceRow(d, false);
+                r.boxDevice = i;
+                driven.appendChild(r);
+            });
         } else {
             driven.appendChild(h("div", "home-none", W.Mapping_NoDeviceMapped));
             if (slot.can) {
@@ -1368,7 +1497,11 @@
         head.appendChild(nameBlock(slot));
         head.appendChild(power(slot, true));
         body.appendChild(head);
-        if (slot.first) body.appendChild(deviceRow(slot.first, true, slot.firstNote));
+        if (slot.first) {
+            var first = deviceRow(slot.first, true, slot.firstNote);
+            first.boxDevice = "first";
+            body.appendChild(first);
+        }
         else body.appendChild(h("div", "home-none", W.Mapping_NoDeviceMapped));
         var foot = h("div", "home-card-foot");
         foot.appendChild(chips(slot));
@@ -1654,7 +1787,7 @@
             refresh();
         },
         show: function () {
-            page.dirty = true;
+            page.whole = true;
             refresh();
         },
         // The pictures let their models go while another page shows.
