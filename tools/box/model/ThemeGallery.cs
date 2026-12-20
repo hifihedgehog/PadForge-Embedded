@@ -169,7 +169,7 @@ namespace PadForge.Views.Controls
         /// holds, does nothing. The page's press on the button picks the
         /// tile first, as WPF's does: ClickBorder leaves the press to the
         /// ListBoxItem it sits in (ClickBorder.cs 82-87), which picks on it
-        /// (ListBoxItem.cs 241-273).</summary>
+        /// (ListBoxItem.cs 241-274).</summary>
         internal void RemoveTile(string id)
         {
             if (Tiles.ItemsSource is List<ThemeTile> tiles
