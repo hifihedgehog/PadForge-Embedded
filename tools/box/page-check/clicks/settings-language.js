@@ -149,9 +149,9 @@
         if (words.tag !== "de" || words.culture !== de.Culture || words.dir !== "ltr" || words.aurebesh !== false)
             throw new Error("/words.js names " + [words.tag, words.culture, words.dir, words.aurebesh].join(" "));
         if (!sw || sw[1] !== DE.Settings || sw[0] !== window.BoxWords.mark(W.Settings)) throw new Error("/words.js gives Settings_Title as " + text(sw && sw.join(" ")));
-        out.records.push({ line: 340, check: "The Language list's pick of German sets SelectedLanguage de, read on a fresh connection, where the "
+        var proved = "The Language row: the list's pick of German sets SelectedLanguage de, read on a fresh connection, where the "
             + "Settings view model's Title reads Einstellungen, and /words.js gives the page " + Object.keys(words.words).length
-            + " German words, Settings_Title's marked with the English Settings" });
+            + " German words, Settings_Title's marked with the English Settings. ";
 
         // -- The page loaded again, in a frame --
         frame = document.createElement("iframe");
@@ -173,7 +173,7 @@
         out.notes.push("the frame's Settings page shows " + left.seen + " words, " + left.hits.length + " of them PadForge's English for a name "
             + "German words otherwise" + (left.hits.length ? ": " + left.hits.slice(0, 12).join(", ") : ""));
         if (left.hits.length) throw new Error("the frame's Settings page shows English words German has");
-        // The other pages, for the notes.
+        // And the other pages.
         var ROUTES = ["#/home", "#/devices", "#/profiles", "#/extras", "#/about", "#/pad/1"];
         for (var ri = 0; ri < ROUTES.length; ri++) {
             B.step("the frame's " + ROUTES[ri]);
@@ -182,11 +182,13 @@
             var lr = untranslated(frame.contentDocument, words);
             out.notes.push("the frame's " + ROUTES[ri] + " shows " + lr.seen + " words, " + lr.hits.length + " English"
                 + (lr.hits.length ? ": " + lr.hits.slice(0, 15).join(", ") : ""));
+            if (lr.hits.length) throw new Error("the frame's " + ROUTES[ri] + " shows English words German has");
         }
         frame.contentWindow.location.hash = "#/settings";
         await B.waitFor(function () { return card(DE.Language, frame.contentDocument); }, 20000, "the frame's Settings page again");
-        out.records.push({ line: 326, check: "The page loaded in German after the pick: the Language card's title Sprache, the General group's button "
-            + "Allgemein and the Home item Startseite, the page declared de, left to right" });
+        proved += "The page loaded again in German shows the card's title Sprache, the General group's button Allgemein and the Home "
+            + "item Startseite, declared de, left to right, with no English word German has on Settings, Home, Devices, Profiles, Extras, "
+            + "About and the controller page. ";
 
         // -- The reset --
         B.click(resetOf(), "the Language row's reset");
@@ -196,8 +198,9 @@
         await B.waitFor(function () { return card(W.Language, frame.contentDocument); }, 20000, "the frame's Language card in English");
         var back = await served();
         if (back.culture !== english.Culture || Object.keys(back.words).length !== 0) throw new Error("/words.js after the reset names " + back.culture + " with " + Object.keys(back.words).length + " words");
-        out.records.push({ line: 371, check: "The Language row's reset sends ResetSettingCommand SelectedLanguage: SelectedLanguage en-US and the Title "
-            + "Settings, read on a fresh connection, /words.js with no words, and the frame's page loaded again in English" });
+        proved += "The reset sends ResetSettingCommand SelectedLanguage: SelectedLanguage en-US and the Title Settings, read on a fresh "
+            + "connection, /words.js with no words, and the page loaded again in English";
+        out.records.push({ line: 334, check: proved });
         out.ok = true;
     } catch (e) {
         out.error = String(e && e.message || e);
