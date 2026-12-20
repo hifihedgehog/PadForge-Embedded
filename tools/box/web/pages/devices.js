@@ -1534,7 +1534,7 @@
     // while the device is connected and a controller uses it, the cool
     // light behind the picture (953-960), the picture's box, 206 by 115 in
     // the middle (969-997), and the device's kind at 60 in the middle while
-    // the box says it has no picture (1000-1014).
+    // the stage has no picture and none is on its way (1000-1014).
     function stage(m) {
         var c = m.ident;
         var st = S.h("div", "dv-stage");
@@ -1906,7 +1906,6 @@
         // StageKind (1000-1014): the row's kind, by its glyph and its
         // shape, secondary, the steel mark while not connected.
         setKind(c, c.kind, r);
-        c.kindWrap.hidden = vm.ShowSelectedKind !== true;
         drawPicture(m);
         setText(c.heading, str(r.DeviceName));
         setText(c.type, str(r.DeviceType));
@@ -2007,9 +2006,10 @@
     // -- The stage's picture (961-997) --
 
     // The picture is the device's own controller where PadForge has art
-    // for it (StagePictures.ForDevice, StagePictures.cs 84-110), whose
-    // folder and family the box sends as SelectedPictureArt. As
-    // UpdateSelectedDevicePicture gives it (InputService.cs 4482-4518), it
+    // for it (StagePictures.ForDevice, StagePictures.cs 91-113), whose
+    // folder and family the box sends as SelectedPictureArt
+    // (model/DevicesPicture.cs). As
+    // UpdateSelectedDevicePicture gives it (InputService.cs 4486-4519), it
     // is the still of the 3D model while the pad page shows the 3D view,
     // and the 2D art while it shows the 2D view or the model cannot be
     // drawn. The page draws it as Home draws a card's (pages/home.js,
@@ -2047,6 +2047,11 @@
     // the stage. They differ while a picture is being made.
     function drawPicture(m) {
         var choice = pictureChoice(m.vm.SelectedPictureArt);
+        // The stage shows the device's kind while it has no picture and
+        // none is on its way (ShowSelectedKind, DevicesViewModel.Board.cs
+        // 76-78). The box's own ShowSelectedKind says so of the picture it
+        // makes, which is none, so the page asks its own picture.
+        m.ident.kindWrap.hidden = !!choice;
         var id = choice ? choice.kind + "|" + choice.key : null;
         if (m.pic && m.pic.id === id) return;
         if (m.pic && m.pic !== m.picShown) dropPicture(m.pic);
@@ -4016,7 +4021,7 @@
 
     var LIST_PROPS = { MainView: 1, NotConnectedView: 1, HiddenView: 1 };
     // What the selected device's card reads from the view model.
-    var PANEL_PROPS = { HasSelectedDevice: 1, SelectedDevice: 1, ShowSelectedKind: 1, SelectedPictureArt: 1,
+    var PANEL_PROPS = { HasSelectedDevice: 1, SelectedDevice: 1, SelectedPictureArt: 1,
         CanHidePicked: 1, CanShowPicked: 1, HeadTrackerStatus: 1, GameTelemetryStatus: 1, TwitchChatStatus: 1,
         ActiveSlotItems: 1, CanAddController: 1, $commands: 1 };
     // What the card for several devices reads from it (batchCard).
