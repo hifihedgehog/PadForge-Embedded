@@ -23,9 +23,10 @@
 // and on a controller's page with --set {"section": N} to open the strip's
 // Nth section first (0 the mappings, 1 Sticks & Triggers, 2 Rumble, 3
 // Motion, 4 Lights & Sound, 5 Macros). A filter's flood and a gradient's
-// stops are read too, since they draw no box of their own. Every fold on
-// the page is opened the way Settings' search opens one, which saves no
-// fold's state, and closed again at the end. With "make" set
+// stops are read too, since they draw no box of their own. With a section,
+// or with "folds" set on any page, every fold on the page is opened the
+// way Settings' search opens one, which saves no fold's state, and closed
+// again at the end. With "make" set
 // as well, the run makes an Xbox controller holding the test DualSense, as
 // audio-eq.js does, opens its page, and deletes it at the end, since
 // Motion & Touch and Lights & Sound show only for a device that has them.
@@ -192,6 +193,33 @@
         return ok + " of " + fl.length;
     }
 
+    // Every fold on the page opened the way Settings' search opens one.
+    // A page is built once its parts arrive, so the wait is first for
+    // its count of folds to hold still.
+    async function openFolds() {
+        var last = -1, still = 0;
+        for (var t = 0; t < 40 && still < 4; t++) {
+            await B.sleep(250);
+            var n = document.querySelectorAll(".fold-part").length;
+            still = n === last ? still + 1 : 0;
+            last = n;
+        }
+        // A fold opened inside another shows once the outer one is
+        // open, so the pass repeats while it finds closed ones.
+        for (var round = 0; round < 4; round++) {
+            var closed = Array.prototype.filter.call(document.querySelectorAll(".fold-part"), function (f) {
+                return f.boxFold && !f.boxFold.expanded && f.getAttribute("data-can-open") !== "false" && f.getClientRects().length > 0;
+            });
+            if (!closed.length) break;
+            closed.forEach(function (f) { f.boxFold.showForSearch(true); opened.push(f); });
+            await B.sleep(400);
+        }
+        await settle();
+        out.notes.push("opened " + opened.length + " folds, with " + document.querySelectorAll(".fold-part:not(.expanded)").length + " still closed, "
+            + document.querySelectorAll('.fold-part[data-can-open="false"]').length + " of them shut while their feature is off ("
+            + Array.prototype.map.call(document.querySelectorAll('.fold-part[data-can-open="false"]'), function (f) { return f.getAttribute("data-state-key") || "no key"; }).join(", ") + ")");
+    }
+
     // Each variable the box holds a color for, against the wanted value.
     function compare(want) {
         var box = colors(), sh = sheet(), held = 0, differ = [], none = [];
@@ -242,35 +270,16 @@
             }, 10000, "the section strip");
             B.click(strip[args.section], "section " + args.section);
             await B.waitFor(function () { return strip[args.section].getAttribute("aria-checked") === "true"; }, 5000, "the section open");
-            // The section is built once the pad's parts arrive, so the wait
-            // is for its count of folds to hold still.
-            var last = -1, still = 0;
-            for (var t = 0; t < 40 && still < 4; t++) {
-                await B.sleep(250);
-                var n = document.querySelectorAll(".fold-part").length;
-                still = n === last ? still + 1 : 0;
-                last = n;
-            }
-            // A fold opened inside another shows once the outer one is
-            // open, so the pass repeats while it finds closed ones.
-            for (var round = 0; round < 4; round++) {
-                var closed = Array.prototype.filter.call(document.querySelectorAll(".fold-part"), function (f) {
-                    return f.boxFold && !f.boxFold.expanded && f.getAttribute("data-can-open") !== "false" && f.getClientRects().length > 0;
-                });
-                if (!closed.length) break;
-                closed.forEach(function (f) { f.boxFold.showForSearch(true); opened.push(f); });
-                await B.sleep(400);
-            }
-            await settle();
-            out.notes.push("opened " + opened.length + " folds, with " + document.querySelectorAll(".fold-part:not(.expanded)").length + " still closed, "
-                + document.querySelectorAll('.fold-part[data-can-open="false"]').length + " of them shut while their feature is off ("
-                + Array.prototype.map.call(document.querySelectorAll('.fold-part[data-can-open="false"]'), function (f) { return f.getAttribute("data-state-key") || "no key"; }).join(", ") + ")");
+            await openFolds();
             out.notes.push("opened the controller page's section " + args.section + ", with " + document.querySelectorAll("body feFlood").length
                 + " floods and " + document.querySelectorAll("body stop").length + " stops on the page");
         }
 
         B.step("the dark control");
-        out.notes.push("Dark, floods in the look's glow colors: " + floodsFollow());
+        if (args.folds && typeof args.section !== "number") await openFolds();
+        out.notes.push("Dark, floods in the look's glow colors: " + floodsFollow() + ", gradient stops in drawn pictures: "
+            + Array.prototype.filter.call(document.querySelectorAll("body stop"), function (st) { var o = st.ownerSVGElement; return o && o.getClientRects().length > 0; }).length
+            + ", the mouse picture drawn: " + !!Array.prototype.some.call(document.querySelectorAll(".dv-mouse"), function (m) { return m.getClientRects().length > 0; }));
         var d1 = compare("sheet");
         out.notes.push("Dark, box against the sheet: " + d1.held + " held, " + d1.differ.length + " differ");
         d1.differ.forEach(function (s) { out.notes.push("  differs: " + s); });
