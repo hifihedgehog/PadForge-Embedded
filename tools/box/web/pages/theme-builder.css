@@ -1,0 +1,68 @@
+/* The theme builder (Views/ThemeBuilderDialog.xaml), drawn by
+   pages/theme-builder.js in BoxDialogWindow's frame (pages/profiles.css).
+   The name box is DialogTextBox taking its row's room (pr-dlg-name), and
+   the base is DialogSelect at least 200 wide. */
+
+/* The colors' head (117-119): DialogHead3 (Dialogs.xaml 140-146), 13
+   SemiBold in the secondary text, 12 over and 8 under it, in a line that
+   stands 4 under the base's row. */
+.tb-dialog .pr-dlg-head3.tb-head { margin: 16px 0 8px; }
+
+/* A color's swatch and box (203-206), side by side and centered in the
+   row. */
+.tb-dialog .tb-color-end {
+    display: flex;
+    align-items: center;
+    flex: none;
+}
+
+/* The swatch (190-195): WPF-UI's ToggleButton with 4 around its chip, 8
+   before the box and no least size, a light wash in the control line, a
+   little lighter under the pointer, and the accent while it is down
+   (ToggleButtonBackground and ToggleButtonBackgroundPointerOver, wpfui
+   Dark.xaml 634-635, as pages/pad-mappings.css draws the pad's toggles).
+   The chip in it is 22 square with corners of 5 and a hairline in
+   SteelLineBrush, filled with the color (187-189). */
+.tb-dialog .ui-button.tb-swatch {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    min-width: 0;
+    min-height: 0;
+    margin: 0 8px 0 0;
+    padding: 4px;
+    box-sizing: border-box;
+    border: var(--Hairline) solid var(--ControlElevationBorderBrush);
+    border-radius: var(--ControlCornerRadius);
+    background: var(--ToggleButtonBackground);
+    cursor: pointer;
+}
+.tb-dialog .ui-button.tb-swatch:hover { background: var(--ToggleButtonBackgroundPointerOver); }
+.tb-dialog .ui-button.tb-swatch[aria-pressed="true"] {
+    border-color: transparent;
+    background: var(--AccentFillColorDefaultBrush);
+}
+.tb-dialog .tb-chip {
+    display: block;
+    box-sizing: border-box;
+    width: 22px;
+    height: 22px;
+    border: var(--Hairline) solid var(--SteelLineBrush);
+    border-radius: 5px;
+}
+
+/* The box (196): DialogTextBox (Dialogs.xaml 164-170) 116 wide, 34 tall at
+   the least, 10 at its sides and the text view's 2, corners 6, in tabular
+   figures as the Shift Layer window's hex box is. */
+.tb-dialog .text-box.tb-hex {
+    width: 116px;
+    min-height: 34px;
+    padding: 0 12px;
+    border-radius: 6px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* The picker (127): 6 over it and 4 under, at the left. */
+.tb-dialog .ui-color-picker.tb-plate { margin: 6px 0 4px; }
+.tb-dialog .ui-color-picker.tb-plate[hidden] { display: none; }

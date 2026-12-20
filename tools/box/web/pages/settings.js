@@ -97,10 +97,13 @@
         Settings_Appearance: "Appearance",                           // 1096
         Settings_AppearanceDesc: "Choose your preferred visual theme.", // 1097
         Settings_Theme: "Theme",                                     // 1098
+        Settings_ThemeNew: "New Theme\u2026",                        // 1102
+        Settings_ThemeNewTip: "Build a theme from your own colors and a picture, from a Steam game or a file.", // 1103
         Settings_ThemeAdd: "Add Theme\u2026",                        // 1104
         Settings_ThemeAddTip: "List a theme file. PadForge reads it where it is and copies nothing.", // 1105
         Settings_ThemeSaveCopy: "Save a Copy\u2026",                 // 1106
         Settings_ThemeSaveCopyTip: "Write the picked theme to a file you can change or share.", // 1107
+        Settings_ThemeEdit: "Edit Theme",                            // 1108
         Settings_ThemeRemoveTip: "Remove from the list. The file stays where it is.", // 1109
         Settings_InputEngine: "Input Engine",                        // 1153
         Settings_InputEngineDesc: "Configure polling behavior and background processing.", // 1154
@@ -566,20 +569,23 @@
 
     // Appearance (380-415): a card whose head is its title alone, and one
     // item, the Theme row with the gallery under it (393-412). The row holds
-    // its label, Add Theme and Save a Copy in a line that fills the row's
-    // room and wraps, 12 apart with 8 between lines and 4 over and under
-    // (FlexLinePanel, 396-406), and the reset, which puts System back and
-    // takes off a picked theme (SettingResetCommands.cs 89-93). New Theme
-    // (397-399) opens the builder (ThemeBuilderDialog), which the box does
-    // not run yet, so it is not drawn. Save a Copy runs the gallery's
-    // SaveCopy (SettingsPage.xaml.cs 270, ThemeGallery.xaml.cs 370-395), and
-    // the shell saves the file the box writes.
+    // its label, New Theme, Add Theme and Save a Copy in a line that fills
+    // the row's room and wraps, 12 apart with 8 between lines and 4 over and
+    // under (FlexLinePanel, 396-406), and the reset, which puts System back
+    // and takes off a picked theme (SettingResetCommands.cs 89-93). New
+    // Theme (397-399) opens the builder on the look in force
+    // (SettingsPage.xaml.cs 266, ThemeGallery.xaml.cs 332), which
+    // pages/theme-builder.js draws. Save a Copy runs the gallery's SaveCopy
+    // (SettingsPage.xaml.cs 270, ThemeGallery.xaml.cs 370-395), and the
+    // shell saves the file the box writes.
     function appearanceCard(m) {
         var c = titleCard(W.Settings_Appearance, W.Settings_AppearanceDesc);
         var item = settingItem();
         var r = row(m, W.Settings_Theme);
         var line = S.h("div", "st-theme-buttons");
         line.setAttribute("data-fills", "");
+        line.appendChild(m.kit.commandButton(m.src, themeButton(W.Settings_ThemeNew, W.Settings_ThemeNewTip),
+            m.vm, "NewTheme_Click"));
         line.appendChild(addThemeButton(m));
         line.appendChild(m.kit.commandButton(m.src, themeButton(W.Settings_ThemeSaveCopy, W.Settings_ThemeSaveCopyTip),
             m.vm, "SaveThemeCopy_Click"));
@@ -660,8 +666,8 @@
     // 801), which is not ported. The ring follows the box's pick. Delete on
     // a theme file's tile with the focus takes it off the list
     // (Tiles_PreviewKeyDown, ThemeGallery.xaml.cs 288-301), and so does the
-    // tile's Remove (fillTile). Enter there opens the builder, which the box
-    // does not run yet.
+    // tile's Remove (fillTile). Enter there opens the builder on the file,
+    // as the tile's Edit does (Edit, 324-329).
     function themeGallery(m) {
         var wrap = S.h("div", "tg-gallery");
         var list = S.h("div", "tg-tiles");
@@ -710,13 +716,14 @@
             pick(el);
             if (e.button === 0) v.dragging = true;
         });
-        // The click of a theme file's Remove, after its press picked the
-        // tile: RemoveTile_Click with the tile's Id (309-313).
+        // The click of a theme file's Edit or Remove, after its press picked
+        // the tile: EditTile_Click or RemoveTile_Click with the tile's Id
+        // (303-313).
         m.src.listen(list, "click", function (e) {
             var g = gallery(), button = e.target && e.target.closest ? e.target.closest(".tg-file-button") : null;
             var el = button ? tileOf(button) : null;
             if (!g || !el || !el.boxTile || el.boxTile.IsFile !== true || typeof el.boxTile.Id !== "string") return;
-            m.src.invoke(g, "RemoveTile_Click", { Id: el.boxTile.Id });
+            m.src.invoke(g, button.classList.contains("tg-edit") ? "EditTile_Click" : "RemoveTile_Click", { Id: el.boxTile.Id });
         });
         m.src.listen(list, "pointerover", function (e) {
             var el = tileOf(e.target);
@@ -750,11 +757,11 @@
                 pick(at);
                 e.preventDefault();
                 return;
-            } else if (key === "Delete") {
+            } else if (key === "Delete" || key === "Enter") {
                 var g = gallery();
                 if (!g || !at || !at.boxTile) return;
-                m.src.invoke(g, "Tiles_PreviewKeyDown", { StockIndex: at.boxTile.StockIndex, Id: at.boxTile.Id, Key: "Delete" });
-                e.preventDefault();
+                m.src.invoke(g, "Tiles_PreviewKeyDown", { StockIndex: at.boxTile.StockIndex, Id: at.boxTile.Id, Key: key });
+                if (at.boxTile.IsFile === true) e.preventDefault();
                 return;
             } else {
                 return;
@@ -850,16 +857,21 @@
         el.appendChild(S.h("div", "tg-edge"));
         // A theme file's buttons at the tile's top right, 5 over its top and
         // 1 past its end, shown under the pointer and while the tile is
-        // picked (91-103 and 136-149). Edit (93-97) opens the builder, which
-        // the box does not run yet, so Remove (98-102) is drawn alone, with
-        // E711 at 9 (TileButton, 41-58). Its press picks the tile, as WPF's
+        // picked (91-103 and 136-149): Edit (93-97), with E70F at 10, which
+        // opens the builder on the file, and Remove (98-102), with E711 at 9
+        // (TileButton, 41-58). A press on either picks the tile, as WPF's
         // does, since ClickBorder leaves the press to the ListBoxItem it
         // sits in (ClickBorder.cs 82-87, ListBoxItem.cs 241-274). The list's
-        // one Tab stop is the tile (TabNavigation Once), so the button takes
-        // no focus of its own.
+        // one Tab stop is the tile (TabNavigation Once), so the buttons take
+        // no focus of their own.
         if (t.IsFile === true) {
             var buttons = S.h("div", "tg-file-buttons");
-            var remove = S.h("div", "tg-file-button");
+            var edit = S.h("div", "tg-file-button tg-edit");
+            edit.setAttribute("role", "button");
+            edit.title = W.Settings_ThemeEdit;
+            edit.appendChild(UI.kindIcon(String.fromCharCode(0xE70F), null, 10));
+            buttons.appendChild(edit);
+            var remove = S.h("div", "tg-file-button tg-remove");
             remove.setAttribute("role", "button");
             remove.title = W.Settings_ThemeRemoveTip;
             remove.appendChild(UI.kindIcon(String.fromCharCode(0xE711), null, 9));
