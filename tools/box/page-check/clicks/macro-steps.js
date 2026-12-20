@@ -824,12 +824,14 @@
 
     // The targets the key color steps start from, set through the page's
     // model as a saved setting would bring them (pages/pad-macro-actions.js,
-    // clearPicks): the key with HID usage 0x1E, which the box's picker has
-    // no light for and keeps aside, and the Edge light, which it picks
+    // clearPicks): F13, the key with HID usage 0x68, which the picker's
+    // generic map has no light for and keeps aside, since both full-size
+    // layouts it draws from stop at F12 (KeyboardFamilies.g.cs,
+    // FullsizeAnsi and FullsizeIso), and the Edge light, which it picks
     // (KeyTargetPickerViewModel.cs 179-199, 226-236 and 255-275).
     // KeyColorTargets keeps them as written, since its setter writes back
     // what it reads (MacroItem.cs 4698-4710, MacroKeyColors.cs 29-65).
-    var KEYS_SET = "k1E,gedge";
+    var KEYS_SET = "k68,gedge";
     // KeyColorTargets and the picker's AllLights on the page and on a fresh
     // connection. Where the part has Every Light (sw), its check follows
     // AllLights, and the warning (caution) shows while the action names no
@@ -885,21 +887,21 @@
         B.click(sw, light);
         await keyTargets(picker, "all", true, " after Every Light was switched on", sw, caution);
         B.click(sw, light);
-        await keyTargets(picker, "k1E", false, " after Every Light was switched off", sw, caution);
+        await keyTargets(picker, "k68", false, " after Every Light was switched off", sw, caution);
         M.set(action, "KeyColorTargets", KEYS_SET);
         await keyTargets(picker, KEYS_SET, false, " with " + text(KEYS_SET) + " set again", sw, caution);
         B.click(pf(fields, 14783), "Clear Selection (14783)");
-        await keyTargets(picker, "k1E", false, " after Clear Selection", sw, caution);
+        await keyTargets(picker, "k68", false, " after Clear Selection", sw, caution);
         B.click(sw, light);
         await keyTargets(picker, "all", true, " after Every Light was switched on again", sw, caution);
         B.click(pf(fields, 14763), "the Keys reset (14763)");
         await keyTargets(picker, "", false, " after the Keys reset", sw, caution);
         out.records.push({
-            line: 14761, check: "KeyColorTargets " + text(KEYS_SET) + " to \"all\" and AllLights false to true as Every Light was switched on, then \"k1E\" and false as it was"
-                + " switched off, the key the box has no light for kept, each read on a fresh connection with the picker's AllLights, and the switch shows it"
+            line: 14761, check: "KeyColorTargets " + text(KEYS_SET) + " to \"all\" and AllLights false to true as Every Light was switched on, then \"k68\" and false as it was"
+                + " switched off, the key the picker has no light for kept, each read on a fresh connection with the picker's AllLights, and the switch shows it"
         });
         out.records.push({
-            line: 14783, check: "KeyColorTargets " + text(KEYS_SET) + " to \"k1E\": Clear Selection dropped the Edge light and kept the key the box has no light for,"
+            line: 14783, check: "KeyColorTargets " + text(KEYS_SET) + " to \"k68\": Clear Selection dropped the Edge light and kept the key the picker has no light for,"
                 + " read on a fresh connection, and Every Light shows none"
         });
         out.records.push({
@@ -1006,14 +1008,14 @@
         M.set(action, "KeyColorTargets", KEYS_SET);
         await keyTargets(picker, KEYS_SET, false, " with " + text(KEYS_SET) + " set through the page's model");
         B.click(clear, "Clear Selection (14885)");
-        await keyTargets(picker, "k1E", false, " after Clear Selection");
+        await keyTargets(picker, "k68", false, " after Clear Selection");
         B.click(pf(fields, 14871), "the Keys reset (14871)");
         await keyTargets(picker, "", false, " after the Keys reset");
         out.records.push({
-            line: 14885, check: "KeyColorTargets " + text(KEYS_SET) + " to \"k1E\": Clear Selection dropped the Edge light and kept the key the box has no light for,"
+            line: 14885, check: "KeyColorTargets " + text(KEYS_SET) + " to \"k68\": Clear Selection dropped the Edge light and kept the key the picker has no light for,"
                 + " read on a fresh connection"
         });
-        out.records.push({ line: 14871, check: "KeyColorTargets \"k1E\" back to \"\", read on a fresh connection" });
+        out.records.push({ line: 14871, check: "KeyColorTargets \"k68\" back to \"\", read on a fresh connection" });
     }
 
     // Profile Shortcut (PadPage.xaml 14961-14978). A new step names a
