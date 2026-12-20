@@ -168,8 +168,9 @@ public sealed partial class PageRoot
     /// page's SDL mapping dialog, which the Devices view model holds
     /// (SdlMapping.cs), the
     /// Settings page's Add Rows and Download From, which the settings hold
-    /// (DownloadFrom.cs), Controller Presets, which the settings hold
-    /// (ManagePresets.cs), and the Extras page's Chat Commands and custom
+    /// (DownloadFrom.cs), the Settings page's confirm and notice, which the
+    /// settings hold too (Confirm.cs), Controller Presets, which the settings
+    /// hold (ManagePresets.cs), and the Extras page's Chat Commands and custom
     /// telemetry formats, which the Dashboard view model holds
     /// (ChatCommands.cs, TelemetryFormats.cs). The page sets the members of
     /// the formats and fields the telemetry formats dialog edits, as its
@@ -218,7 +219,8 @@ public sealed partial class PageRoot
                 return ReferenceEquals(target, picker) ? null : "the icon picker is open";
         object profile = s.ProfileDialog, import = s.ImportConfigDialog, copyFrom = s.CopyFromDialog, shift = null, confirm = null, pick = null,
             release = null, recorder = null, sdl = vm.Devices?.SdlMappingDialog, presets = s.ManageProfilesDialog,
-            addRows = s.SdlMappingDialog, downloadFrom = s.DownloadFromDialog, chat = vm.Dashboard?.ChatCommandsDialog;
+            addRows = s.SdlMappingDialog, downloadFrom = s.DownloadFromDialog, chat = vm.Dashboard?.ChatCommandsDialog,
+            notice = s.ConfirmDialog;
         var telemetry = vm.Dashboard?.CustomTelemetryFormatsDialog;
         object screen = s.KeyboardScreenDialog;
         foreach (var pad in vm.Pads)
@@ -231,7 +233,7 @@ public sealed partial class PageRoot
         }
         if (profile == null && import == null && copyFrom == null && shift == null && confirm == null && release == null && recorder == null
             && sdl == null && presets == null && addRows == null && downloadFrom == null && chat == null && telemetry == null && screen == null
-            && pick == null)
+            && pick == null && notice == null)
             return null;
         if (presets != null && confirm != null && ReferenceEquals(target, presets)) return "a dialog is open";
         if (target != null && (ReferenceEquals(target, profile) || ReferenceEquals(target, import)
@@ -239,7 +241,8 @@ public sealed partial class PageRoot
             || ReferenceEquals(target, release) || ReferenceEquals(target, recorder) || ReferenceEquals(target, sdl)
             || ReferenceEquals(target, presets)
             || ReferenceEquals(target, addRows) || ReferenceEquals(target, downloadFrom) || ReferenceEquals(target, chat)
-            || ReferenceEquals(target, telemetry) || ReferenceEquals(target, screen) || ReferenceEquals(target, pick)))
+            || ReferenceEquals(target, telemetry) || ReferenceEquals(target, screen) || ReferenceEquals(target, pick)
+            || ReferenceEquals(target, notice)))
             return null;
         if (telemetry != null && telemetry.Edits(target)) return null;
         if (target is ProfilesPage && name == "ImportDroppedFiles" && import != null) return null;

@@ -1,11 +1,14 @@
 // PadForge's theme gallery on the box (#591): the tiles under the Theme row
 // of Settings' Appearance card (SettingsPage.xaml 393-412). PadForge's own
-// lines build the tiles, pick the one the settings name, put a picked one on
-// and say why the picked theme is not the one showing (lines.json
-// ThemeGallery.Tiles.cs, ThemeGallery.xaml.cs 1-284). This file holds what
+// lines build the tiles, pick the one the settings name, put a picked one on,
+// say why the picked theme is not the one showing, take a theme file off the
+// list, list one the page sent and write the picked theme as a file
+// (lines.json ThemeGallery.Tiles.cs, ThemeGallery.xaml.cs 1-457 but for what
+// opens the builder, and SettingsPage.Theme.cs). This file holds what
 // ThemeGallery.xaml gives those lines, the gallery as the page reads it, the
-// page's pick, and the pictures the tiles show. PageRoot.Settings.cs makes
-// the gallery and gives the page its call.
+// page's ways into the list and the tiles, the notice the lines show, and the
+// pictures the tiles show. PageRoot.Settings.cs makes the gallery and gives
+// the page its calls.
 //
 // The box decodes no picture (shims/WpfShims.Drawing.cs, BitmapDecoder), so a
 // theme's Thumbnail is null there, and ThemeTileFace.Of (29-67) makes every
@@ -24,6 +27,7 @@ using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using BoxModel;
 using PadForge.Common.Themes;
@@ -44,6 +48,22 @@ namespace PadForge.ViewModels
             get => _themeGallery;
             internal set => SetProperty(ref _themeGallery, value);
         }
+    }
+}
+
+namespace PadForge.Views
+{
+    public partial class SettingsPage
+    {
+        /// <summary>The gallery under the Theme row (SettingsPage.xaml 411),
+        /// which the Theme row's buttons ask (SettingsPage.xaml.cs
+        /// 264-270).</summary>
+        internal Controls.ThemeGallery ThemeGalleryView;
+
+        // The Theme row's Add Theme and Save a Copy (SettingsPage.xaml
+        // 400-405), each a page call.
+        internal void AddTheme() => AddTheme_Click(this, new RoutedEventArgs());
+        internal void SaveThemeCopy() => SaveThemeCopy_Click(this, new RoutedEventArgs());
     }
 }
 
@@ -72,7 +92,7 @@ namespace PadForge.Views.Controls
         /// read and set it: the list of tiles, whose SelectionChanged is the
         /// gallery's (158-161), and the note under it, collapsed and with no
         /// text (179-180). The list's PreviewKeyDown (161) is a theme file's
-        /// Enter and Delete, which the box does not run yet.</summary>
+        /// Delete and Enter, which the page sends (TileKey).</summary>
         public void InitializeComponent()
         {
             Tiles = new ListBox();
@@ -140,6 +160,45 @@ namespace PadForge.Views.Controls
             }
             Changed();
         }
+
+        /// <summary>A theme file's tile's Remove (ThemeGallery.xaml 98-102):
+        /// RemoveTile_Click (309-313) with the tile's Id as its Tag. The XAML
+        /// shows the button on a theme file's tile alone (136-149), and
+        /// Remove takes the pick off before it looks for the file (319-320),
+        /// so a call that names any other tile, or one the list no longer
+        /// holds, does nothing. The page's press on the button picks the
+        /// tile first, as WPF's does: ClickBorder leaves the press to the
+        /// ListBoxItem it sits in (ClickBorder.cs 82-87), which picks on it
+        /// (ListBoxItem.cs 241-273).</summary>
+        internal void RemoveTile(string id)
+        {
+            if (Tiles.ItemsSource is List<ThemeTile> tiles
+                && tiles.FirstOrDefault(t => t.IsFile && string.Equals(t.Id, id, StringComparison.Ordinal)) is { } tile)
+                RemoveTile_Click(new FrameworkElement { Tag = tile.Id }, new RoutedEventArgs());
+        }
+
+        /// <summary>A key on a tile while the tile itself has the focus,
+        /// named as Pick names it: Tiles_PreviewKeyDown (288-301), with the
+        /// focused ListBoxItem as the key's OriginalSource, as the list's
+        /// PreviewKeyDown hands it. Its lines act on a theme file's tile
+        /// alone (290). Delete takes the file off the list, and Enter opens
+        /// the builder, which the box does not run yet. A tile the list no
+        /// longer holds takes no key.</summary>
+        internal void TileKey(int stockIndex, string id, Key key)
+        {
+            if (Tiles.ItemsSource is not List<ThemeTile> tiles) return;
+            var tile = stockIndex >= 0
+                ? tiles.FirstOrDefault(t => t.StockIndex == stockIndex)
+                : tiles.FirstOrDefault(t => t.StockIndex < 0 && string.Equals(t.Id, id, StringComparison.Ordinal));
+            if (tile != null)
+                Tiles_PreviewKeyDown(Tiles, new KeyEventArgs(key) { OriginalSource = new ListBoxItem { Content = tile } });
+        }
+
+        /// <summary>ConfirmDialog.Notice (ConfirmDialog.xaml.cs 69-74) for
+        /// Add Theme's and Save a Copy's lines (349 and 393): the notice
+        /// OpenNotice makes, which the settings hold and the page shows
+        /// (Confirm.cs).</summary>
+        void ShowNotice(ConfirmDialog dlg) => Settings?.ShowConfirmDialog(dlg, () => { });
     }
 
     /// <summary>The gallery as the page draws it: the tiles in the gallery's

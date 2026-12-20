@@ -4,8 +4,9 @@
 // Show run, its window goes to the pad, which the page shows, and the lines
 // after Show run when the confirm's action closes it (lines.json
 // ConfirmDialog.Values.cs and PadPage.Layers.cs). This file holds the confirm
-// the pad has open, what its controls hold as the page reads them, the
-// page's ways into its two buttons, and the step that opens it.
+// the pad has open and the one the Settings page has open, what its controls
+// hold as the page reads them, the page's ways into its two buttons, and the
+// steps that open it.
 using System;
 using System.Windows;
 
@@ -22,6 +23,38 @@ namespace PadForge.ViewModels
         {
             get => _confirmDialog;
             internal set => SetProperty(ref _confirmDialog, value);
+        }
+    }
+
+    public partial class SettingsViewModel
+    {
+        Views.ConfirmDialog _confirmDialog;
+
+        /// <summary>The confirm or notice the Settings page has open, which
+        /// the page shows, or null while none is open. PadForge's theme
+        /// gallery shows a notice when Add Theme cannot list a file or Save
+        /// a Copy cannot write one (ThemeGallery.xaml.cs 349 and 393).</summary>
+        public Views.ConfirmDialog ConfirmDialog
+        {
+            get => _confirmDialog;
+            internal set => SetProperty(ref _confirmDialog, value);
+        }
+
+        /// <summary>ShowDialog for a window Open or OpenNotice made, as the
+        /// pad page's ShowConfirmDialog shows one (below): the window loads
+        /// and the page shows it, the action runs confirmed, and Cancel,
+        /// Close and Escape run nothing. One the settings still have open is
+        /// canceled first.</summary>
+        internal void ShowConfirmDialog(Views.ConfirmDialog dlg, Action confirmed)
+        {
+            ConfirmDialog?.Cancel();
+            dlg.Closed += (_, _) =>
+            {
+                if (ReferenceEquals(ConfirmDialog, dlg)) ConfirmDialog = null;
+                if (dlg.Confirmed) confirmed();
+            };
+            dlg.ShowAsDialog();
+            ConfirmDialog = dlg;
         }
     }
 }

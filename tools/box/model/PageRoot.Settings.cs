@@ -36,6 +36,7 @@ public sealed partial class PageRoot
             _main.Settings.ThemeGallery = gallery;
             gallery.Show(_main.Settings);
         }
+        _settingsPage.ThemeGalleryView = _main.Settings.ThemeGallery;
         gw.Only[typeof(PadForge.Views.Controls.ThemeGallery)] = PadForge.Views.Controls.ThemeGallery.PageMembers;
         // A tile the page picks with a click or an arrow key, which the
         // gallery's list selects and puts on (ThemeGallery.Pick). arg:
@@ -47,6 +48,60 @@ public sealed partial class PageRoot
                 return;
             string id = a.TryGetProperty("Id", out var i) && i.ValueKind == JsonValueKind.String ? i.GetString() : null;
             ((PadForge.Views.Controls.ThemeGallery)o).Pick(stock, id);
+        });
+        // A theme file's tile's Remove (ThemeGallery.xaml 98-102), which
+        // takes the file off the list and leaves it beside the program
+        // (ThemeGallery.RemoveTile). arg: { "Id": text }, the tile's own.
+        Add(gw, typeof(PadForge.Views.Controls.ThemeGallery), "RemoveTile_Click", (o, a, _) =>
+        {
+            if (StringOf(a, "Id") is string id) ((PadForge.Views.Controls.ThemeGallery)o).RemoveTile(id);
+        });
+        // A key on a tile while the tile itself has the focus
+        // (ThemeGallery.TileKey). The page sends Delete alone, since Enter
+        // opens the builder, which the box does not run yet. arg:
+        // { "StockIndex": n, "Id": text, "Key": "Delete" }.
+        Add(gw, typeof(PadForge.Views.Controls.ThemeGallery), "Tiles_PreviewKeyDown", (o, a, _) =>
+        {
+            if (a.ValueKind != JsonValueKind.Object
+                || !a.TryGetProperty("StockIndex", out var s) || s.ValueKind != JsonValueKind.Number || !s.TryGetInt32(out int stock)
+                || StringOf(a, "Key") != nameof(System.Windows.Input.Key.Delete))
+                return;
+            ((PadForge.Views.Controls.ThemeGallery)o).TileKey(stock, StringOf(a, "Id"), System.Windows.Input.Key.Delete);
+        });
+        // Add Theme... (SettingsPage.xaml 400-402): AddTheme_Click
+        // (SettingsPage.xaml.cs 268) runs the gallery's AddTheme
+        // (ThemeGallery.xaml.cs 341-353), whose file dialog answers with the
+        // file the page posted first, marked for an open dialog
+        // (PageServer.OpenHeader), since the box's other uploads take only
+        // the kinds of file a profile imports. On Windows the dialog lists a
+        // file where it is (ThemeManager.cs 167-191). On the box the page's
+        // file is kept beside the program under the dialog's extension
+        // (Keep), where PadForge stores it by a path from the program's
+        // folder (MakeStoredPath, 214-219) and reads it at each start
+        // (LoadRegistry, 138-149), and the copy goes again when PadForge did
+        // not list it. A file that holds no theme gets PadForge's own
+        // notice (349). arg: { "token": text }.
+        Add(gw, typeof(SettingsViewModel), "AddTheme_Click", (_, a, _) => AddTheme(StringOf(a, "token")));
+        // Save a Copy... (SettingsPage.xaml 403-405): SaveThemeCopy_Click
+        // (SettingsPage.xaml.cs 270) runs the gallery's SaveCopy
+        // (ThemeGallery.xaml.cs 370-395), whose save box is armed for this
+        // call alone (Transfers.cs). When the copy was written, the page gets
+        // { "op": "transfer", "name": text, "url": text } and fetches the url
+        // once. No arg.
+        Add(gw, typeof(SettingsViewModel), "SaveThemeCopy_Click", (_, _, _) =>
+        {
+            var connection = Connection.Current;
+            var save = Transfers.ArmSave();
+            try { _settingsPage.SaveThemeCopy(); }
+            finally { save.Dispose(); }
+            string token = save.Offer();
+            if (token == null) return;
+            string name = save.Name;
+            connection?.Tell("transfer", w =>
+            {
+                w.WriteString("name", name);
+                w.WriteString("url", PageServer.TransferPath + token);
+            });
         });
         // Battery Alerts' Test Notification (SettingsPage.xaml 1050-1063):
         // TestBatteryNotify_Click (SettingsPage.xaml.cs 274-275) runs
@@ -182,5 +237,47 @@ public sealed partial class PageRoot
                 w.WriteEndArray();
             });
         });
+    }
+
+    /// <summary>Add Theme with the file the page posted: kept beside the
+    /// program (Keep), it answers the gallery's file dialog. A copy this
+    /// call made goes again when the dialog did not take it or PadForge did
+    /// not list it, as Add Package... drops a file that is no package
+    /// (AddPackages). Without a file the dialog answers as canceled.</summary>
+    void AddTheme(string token)
+    {
+        string upload = null;
+        try
+        {
+            string kept = null;
+            bool made = false;
+            if (token != null && Transfers.TakeUpload(token, out upload))
+                kept = Keep(upload, PadForge.Common.Themes.ThemeFile.Extension, out made);
+            if (kept == null)
+            {
+                _settingsPage.AddTheme();
+                return;
+            }
+            bool used;
+            using (var open = Transfers.ArmOpen(kept))
+            {
+                _settingsPage.AddTheme();
+                used = open.Used;
+            }
+            if (made && (!used || !ThemeListed(kept))) TryDelete(kept);
+        }
+        finally
+        {
+            if (upload != null) Transfers.Remove(upload);
+        }
+    }
+
+    /// <summary>Whether a theme file PadForge lists is the file there.</summary>
+    static bool ThemeListed(string path)
+    {
+        string full = Path.GetFullPath(path);
+        return PadForge.Common.Themes.ThemeManager.SaveRegistry().Any(f =>
+            PadForge.Common.Themes.ThemeManager.ResolvePath(f.Path) is string at
+            && string.Equals(Path.GetFullPath(at), full, StringComparison.Ordinal));
     }
 }
