@@ -123,6 +123,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>The keyboard screen dialog a Screen Overlay's Choose opens
     /// (PageRoot.KeyboardScreens.cs).</summary>
     partial void ConfigureKeyboardScreens(GraphWriter gw);
+    /// <summary>A Flydigi Apex pad's Controller Screen and the dialog it
+    /// opens (PageRoot.FlydigiScreen.cs).</summary>
+    partial void ConfigureFlydigiScreen(GraphWriter gw);
     /// <summary>The controller views' colorway pickers
     /// (PageRoot.Colorways.cs).</summary>
     partial void ConfigureColorways(GraphWriter gw);
@@ -395,6 +398,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureChatCommands(gw);
         ConfigureTelemetryFormats(gw);
         ConfigureKeyboardScreens(gw);
+        ConfigureFlydigiScreen(gw);
         ConfigureColorways(gw);
         ConfigureRemoteLinkPair(gw);
         ConfigureBluetooth(gw);

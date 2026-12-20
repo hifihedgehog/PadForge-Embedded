@@ -913,3 +913,7 @@ PadForge.App/ViewModels/CustomTelemetryFormatEditor.cs
 # The Source picker's Preview of a mouse family (PadPage.xaml 765-773,
 # PadPage.xaml.cs 5674-5694), which pins a family and follows the mouse.
 PadForge.App/ViewModels/MouseFamilyPreview.cs
+# A Flydigi Apex pad's Controller Screen (DevicesPage.xaml 2813-2816,
+# MainWindow.FlydigiScreen.cs 50-51): its send and the pictures it sends.
+PadForge.App/Common/Input/Flydigi/FlydigiScreenSender.cs
+PadForge.App/Common/Input/Flydigi/FlydigiScreenPictures.cs

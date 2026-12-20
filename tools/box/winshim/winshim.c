@@ -54,6 +54,11 @@
 #include <linux/hidraw.h>
 #include <linux/input.h>
 #include <linux/uinput.h>
+#if __has_include(<linux/kcmp.h>)
+#include <linux/kcmp.h>
+#else
+enum { KCMP_FILE = 0 };
+#endif
 #include <poll.h>
 #include <pthread.h>
 #include <stdint.h>
@@ -2972,12 +2977,16 @@ EXPORT int16_t GetAsyncKeyState(int key)
    ones Windows gives.
 
    The handle is the node's file descriptor, as a SafeFileHandle is on
-   Linux, and .NET closes it with close() without calling here. So nothing
-   about a descriptor outlives a call: each call reads the node's report
-   descriptor again and parses it, since the number goes to the next file
-   opened once the first is closed. A read that is still pending holds a
-   duplicate of the descriptor, so it reads the node it started on. Calls
-   on any other handle fail with ERROR_INVALID_HANDLE.
+   Linux, and .NET closes it with close() without calling here
+   (dotnet/runtime release/10.0 at 77a1a81, SafeFileHandle.Unix.cs 126-152
+   and System.Native pal_io.c 344-349). So nothing about a descriptor
+   outlives a call: each call reads the node's report descriptor again and
+   parses it, since the number goes to the next file opened once the first
+   is closed. A read that is still pending holds a duplicate of the
+   descriptor, so it reads the node it started on, and the next call that
+   looks at the pending reads takes it out once its number no longer names
+   that file (pending_sweep, below). Calls on any other handle fail with
+   ERROR_INVALID_HANDLE.
 
    Reports keep the shape Wine's HID class driver gives them
    (dlls/hidclass.sys/device.c at 2df1ee2): byte 0 holds the report ID, 0
@@ -3422,16 +3431,17 @@ static int take_report(int fd, const struct hid_layout *l, uint8_t *out)
     return l->longest[HID_IN];
 }
 
-/* A read that waits for its report. Its OVERLAPPED is its key, and a read
-   made with no OVERLAPPED waits under one of its own. own is a duplicate
-   of the caller's descriptor, so a read keeps to its node whatever becomes
-   of the caller's number. io_lock guards the list, and a report is taken
-   and written to the caller's buffer only under it, so a read that was
-   canceled is never written to. */
+/* A read that waits for its report. Its caller's number and its
+   OVERLAPPED are its key, and a read made with no OVERLAPPED (sync) waits
+   under one of its own. own is a duplicate of the caller's descriptor, so
+   a read keeps to its node whatever becomes of the caller's number.
+   io_lock guards the list, and a report is taken and written to the
+   caller's buffer only under it, so a read that was canceled is never
+   written to. */
 struct pending_read
 {
     OVERLAPPED *ov;
-    int fd, own;
+    int fd, own, sync;
     pthread_t thread;
     uint8_t *buffer;
     struct hid_layout layout;
@@ -3441,10 +3451,68 @@ struct pending_read
 static pthread_mutex_t io_lock = PTHREAD_MUTEX_INITIALIZER;
 static struct pending_read *pending_reads;
 
-static struct pending_read **pending_of(OVERLAPPED *ov)
+/* Whether a pending read's caller's number no longer names the open file
+   the read started on, the file its duplicate holds. kcmp answers 0 when
+   two descriptors hold one file, 1 or 2 when they hold two, and EBADF
+   when one is closed (kernel/kcmp.c 44-58 and 170-180 at c9052a6), and a
+   thread may always ask it about its own process (kernel/ptrace.c
+   310-312). A kernel without kcmp, or one that refuses it, leaves every
+   read pending as before. */
+static int read_is_stale(const struct pending_read *r)
 {
+#ifdef SYS_kcmp
+    static int unusable;
+    if (__atomic_load_n(&unusable, __ATOMIC_RELAXED))
+        return 0;
+    long self = syscall(SYS_gettid);
+    long c = syscall(SYS_kcmp, self, self, KCMP_FILE, (unsigned long)r->fd, (unsigned long)r->own);
+    if (c == 0)
+        return 0;
+    if (c > 0 || errno == EBADF)
+        return 1;
+    if (errno == ENOSYS || errno == EPERM)
+        __atomic_store_n(&unusable, 1, __ATOMIC_RELAXED);
+#else
+    (void)r;
+#endif
+    return 0;
+}
+
+/* Under io_lock: takes out every read whose caller's number no longer
+   names the file it started on, as when .NET closed a SafeFileHandle with
+   the read pending. Its caller may have freed the OVERLAPPED and let go
+   of the buffer by then, so neither is written, and the read can no
+   longer answer for a later read under the same number or OVERLAPPED. A
+   read with no OVERLAPPED is the exception: its thread still waits in
+   ReadFile on an OVERLAPPED of its own, and the read ends there as
+   canceled, as CloseHandle ends it (close_hid_fd, below). */
+static void pending_sweep(void)
+{
+    int e = errno;
+    for (struct pending_read **p = &pending_reads; *p;) {
+        struct pending_read *r = *p;
+        if (!read_is_stale(r)) {
+            p = &r->next;
+            continue;
+        }
+        if (r->sync) {
+            r->ov->Internal = status_of(ERROR_OPERATION_ABORTED);
+            r->ov->InternalHigh = 0;
+        }
+        p[0] = r->next;
+        close(r->own);
+        free(r);
+    }
+    errno = e;
+}
+
+/* Under io_lock: the pending read a number and an OVERLAPPED name, once
+   the list is swept, or NULL. */
+static struct pending_read **pending_of(int fd, OVERLAPPED *ov)
+{
+    pending_sweep();
     for (struct pending_read **p = &pending_reads; *p; p = &(*p)->next)
-        if ((*p)->ov == ov)
+        if ((*p)->fd == fd && (*p)->ov == ov)
             return p;
     return NULL;
 }
@@ -3488,12 +3556,12 @@ static void pending_end(struct pending_read **p)
    pending, ended here or by another thread's cancel, and 0 when the time
    ran out. The poll waits 20 ms at most, so a cancel from another thread
    ends the wait within that time. */
-static int pending_wait(OVERLAPPED *ov, DWORD ms)
+static int pending_wait(int fd, OVERLAPPED *ov, DWORD ms)
 {
     int64_t until = ms == INFINITE ? INT64_MAX : mono_ns() + (int64_t)ms * 1000000;
     for (;;) {
         pthread_mutex_lock(&io_lock);
-        struct pending_read **p = pending_of(ov);
+        struct pending_read **p = pending_of(fd, ov);
         if (!p) {
             pthread_mutex_unlock(&io_lock);
             return 1;
@@ -3550,6 +3618,7 @@ EXPORT BOOL ReadFile(HANDLE file, void *buffer, DWORD length, DWORD *read_count,
     OVERLAPPED own_ov;
     memset(&own_ov, 0, sizeof own_ov);
     r->ov = ov ? ov : &own_ov;
+    r->sync = !ov;
     r->fd = fd;
     r->thread = pthread_self();
     r->buffer = buffer;
@@ -3561,6 +3630,7 @@ EXPORT BOOL ReadFile(HANDLE file, void *buffer, DWORD length, DWORD *read_count,
     }
     overlapped_event(ov, 0);
     pthread_mutex_lock(&io_lock);
+    pending_sweep();
     if (pending_take(r)) {
         pthread_mutex_unlock(&io_lock);
         DWORD error = error_of((uint32_t)r->ov->Internal);
@@ -3580,7 +3650,7 @@ EXPORT BOOL ReadFile(HANDLE file, void *buffer, DWORD length, DWORD *read_count,
         errno = ERROR_IO_PENDING;
         return 0;
     }
-    pending_wait(&own_ov, INFINITE);
+    pending_wait(fd, &own_ov, INFINITE);
     DWORD error = error_of((uint32_t)own_ov.Internal);
     if (read_count && !error)
         read_count[0] = (DWORD)own_ov.InternalHigh;
@@ -3595,18 +3665,18 @@ EXPORT BOOL ReadFile(HANDLE file, void *buffer, DWORD length, DWORD *read_count,
    report taken on this thread, and false when ms ran out. */
 EXPORT BOOL BoxWaitIo(HANDLE file, OVERLAPPED *ov, DWORD ms)
 {
-    (void)file;
     if (!ov) {
         errno = ERROR_INVALID_PARAMETER;
         return 0;
     }
+    int fd = file_fd(file);
     pthread_mutex_lock(&io_lock);
-    int pending = pending_of(ov) != NULL;
+    int pending = pending_of(fd, ov) != NULL;
     pthread_mutex_unlock(&io_lock);
     errno = 0;
     if (!pending)
         return (uint32_t)ov->Internal != STATUS_PENDING;
-    return pending_wait(ov, ms);
+    return pending_wait(fd, ov, ms);
 }
 
 /* GetOverlappedResult (Wine's dlls/kernelbase/file.c): a request still
@@ -3616,16 +3686,16 @@ EXPORT BOOL BoxWaitIo(HANDLE file, OVERLAPPED *ov, DWORD ms)
    within its own call here. */
 EXPORT BOOL GetOverlappedResult(HANDLE file, OVERLAPPED *ov, DWORD *count, BOOL wait)
 {
-    (void)file;
     if (!ov) {
         errno = ERROR_INVALID_PARAMETER;
         return 0;
     }
+    int fd = file_fd(file);
     pthread_mutex_lock(&io_lock);
-    int pending = pending_of(ov) != NULL;
+    int pending = pending_of(fd, ov) != NULL;
     pthread_mutex_unlock(&io_lock);
     if (pending && wait)
-        pending_wait(ov, INFINITE);
+        pending_wait(fd, ov, INFINITE);
     else if (pending || (uint32_t)ov->Internal == STATUS_PENDING) {
         errno = ERROR_IO_INCOMPLETE;
         return 0;
@@ -3646,6 +3716,7 @@ static int cancel_reads(int fd, OVERLAPPED *only, int this_thread)
 {
     int found = 0;
     pthread_mutex_lock(&io_lock);
+    pending_sweep();
     for (struct pending_read **p = &pending_reads; *p;) {
         struct pending_read *r = *p;
         if (r->fd != fd || (only && r->ov != only) || (this_thread && !pthread_equal(r->thread, pthread_self()))) {
@@ -4900,6 +4971,12 @@ static void node_event(struct node *d, const struct input_event *ev)
             d->moved = 1;
         }
         break;
+    case EV_SND:
+        /* The node's own copy of a sound read_mirror passed to it. A
+           sound passes on each time it is sent (input.c 288-295), so one
+           given back to the copy would go round for good. */
+        pass = 0;
+        break;
     case EV_SYN:
         if (ev->code == SYN_DROPPED) {
             d->dropping = 1;
@@ -5198,8 +5275,12 @@ static int joystick_like(int fd)
    and force feedback are left out. The node's own repeats pass to the copy,
    which the kernel passes on though the copy has no EV_REP (input.c
    236-243), and a copy with force feedback would have to answer its
-   uploads. Sound is left out too, so the console's bell goes to the node.
-   The copy's physical path marks it, so add_node does not list it.
+   uploads. The node's sounds are copied, as libevdev copies them
+   (libevdev-uinput.c 86-95): the console sounds its bell only on a node
+   that no other handle has grabbed (drivers/tty/vt/keyboard.c 247-263,
+   input.c 412-427 at c9052a6), so it reaches the copy, which passes it to
+   the node (read_mirror). The copy's physical path marks it, so add_node
+   does not list it.
    Returns the uinput descriptor, or -1. Called on the reader thread. */
 static int make_mirror(int fd)
 {
@@ -5210,6 +5291,7 @@ static int make_mirror(int fd)
     } kinds[] = {
         { EV_KEY, KEY_MAX, UI_SET_KEYBIT }, { EV_REL, REL_MAX, UI_SET_RELBIT }, { EV_ABS, ABS_MAX, UI_SET_ABSBIT },
         { EV_MSC, MSC_MAX, UI_SET_MSCBIT }, { EV_SW, SW_MAX, UI_SET_SWBIT },    { EV_LED, LED_MAX, UI_SET_LEDBIT },
+        { EV_SND, SND_MAX, UI_SET_SNDBIT },
     };
     int u = open("/dev/uinput", O_RDWR | O_NONBLOCK | O_CLOEXEC);
     if (u < 0)
@@ -5545,7 +5627,10 @@ static void read_node(uint64_t id)
 /* Reader thread. The lights the console sets on a node's copy are set on
    the node, as keyd sets its virtual keyboard's lights on the keyboards it
    grabbed (daemon.c 572-584, device.c 634-642), since the kernel gives a
-   grabbed node no lights but its grabber's (input.c 412-427). */
+   grabbed node no lights but its grabber's (input.c 412-427). Its sounds
+   pass the same way: uinput hands the copy's reader every event the
+   kernel passes to the copy (drivers/input/misc/uinput.c 75-97), and a
+   sound always passes (input.c 288-295 and 321-322). */
 static void read_mirror(uint64_t id)
 {
     struct node *d = node_by_id(id);
@@ -5557,13 +5642,13 @@ static void read_mirror(uint64_t id)
         if (got < (ssize_t)sizeof events[0])
             return;
         for (ssize_t k = 0; k < got / (ssize_t)sizeof events[0]; k++)
-            if (events[k].type == EV_LED) {
-                struct input_event led;
-                memset(&led, 0, sizeof led);
-                led.type = EV_LED;
-                led.code = events[k].code;
-                led.value = events[k].value;
-                ssize_t n = write(d->fd, &led, sizeof led);
+            if (events[k].type == EV_LED || events[k].type == EV_SND) {
+                struct input_event out;
+                memset(&out, 0, sizeof out);
+                out.type = events[k].type;
+                out.code = events[k].code;
+                out.value = events[k].value;
+                ssize_t n = write(d->fd, &out, sizeof out);
                 (void)n;
             }
     }

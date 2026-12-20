@@ -410,6 +410,15 @@ namespace System.Windows.Controls
         public System.Windows.Media.ImageSource Source { get; set; }
     }
 
+    /// <summary>WPF's ProgressBar (PresentationFramework/System/Windows/
+    /// Controls/ProgressBar.cs) as far as its range goes: a RangeBase whose
+    /// Maximum is 100 unless set (40).</summary>
+    [BoxModel.WpfShim]
+    public class ProgressBar : Primitives.RangeBase
+    {
+        public ProgressBar() => Maximum = 100.0;
+    }
+
     [BoxModel.WpfShim]
     public class DataGrid : Primitives.MultiSelector { }
 

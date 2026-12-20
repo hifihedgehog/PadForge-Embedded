@@ -178,7 +178,12 @@ public sealed partial class PageRoot
     /// (ChatCommands.cs, TelemetryFormats.cs). The page sets the members of
     /// the formats and fields the telemetry formats dialog edits, as its
     /// XAML binds them. A Screen Overlay's Choose opens the keyboard screen
-    /// dialog, which the settings hold (KeyboardScreens.cs). Controller
+    /// dialog, which the settings hold (KeyboardScreens.cs). A Flydigi
+    /// pad's Controller Screen opens its dialog, which the settings hold too
+    /// (FlydigiScreen.cs). While a send runs, its close asks the settings'
+    /// confirm over it as ShowDialog does (FlydigiScreenDialog.xaml.cs
+    /// 386-410), so while that confirm is up, the page reaches only the
+    /// confirm. Controller
     /// Presets'
     /// Delete asks the confirm over it as ShowDialog does
     /// (ManageProfilesDialog.xaml.cs 175-178), so while that confirm is
@@ -225,7 +230,7 @@ public sealed partial class PageRoot
             addRows = s.SdlMappingDialog, downloadFrom = s.DownloadFromDialog, chat = vm.Dashboard?.ChatCommandsDialog,
             notice = s.ConfirmDialog, builder = s.ThemeBuilderDialog;
         var telemetry = vm.Dashboard?.CustomTelemetryFormatsDialog;
-        object screen = s.KeyboardScreenDialog;
+        object screen = s.KeyboardScreenDialog, flydigi = s.FlydigiScreenDialog;
         foreach (var pad in vm.Pads)
         {
             shift ??= pad.ShiftDialog;
@@ -236,17 +241,18 @@ public sealed partial class PageRoot
         }
         if (profile == null && import == null && copyFrom == null && shift == null && confirm == null && release == null && recorder == null
             && sdl == null && presets == null && addRows == null && downloadFrom == null && chat == null && telemetry == null && screen == null
-            && pick == null && notice == null && builder == null)
+            && pick == null && notice == null && builder == null && flydigi == null)
             return null;
         if (presets != null && confirm != null && ReferenceEquals(target, presets)) return "a dialog is open";
         if (builder != null && notice != null && ReferenceEquals(target, builder)) return "a dialog is open";
+        if (flydigi != null && notice != null && ReferenceEquals(target, flydigi)) return "a dialog is open";
         if (target != null && (ReferenceEquals(target, profile) || ReferenceEquals(target, import)
             || ReferenceEquals(target, copyFrom) || ReferenceEquals(target, shift) || ReferenceEquals(target, confirm)
             || ReferenceEquals(target, release) || ReferenceEquals(target, recorder) || ReferenceEquals(target, sdl)
             || ReferenceEquals(target, presets)
             || ReferenceEquals(target, addRows) || ReferenceEquals(target, downloadFrom) || ReferenceEquals(target, chat)
             || ReferenceEquals(target, telemetry) || ReferenceEquals(target, screen) || ReferenceEquals(target, pick)
-            || ReferenceEquals(target, notice) || ReferenceEquals(target, builder)))
+            || ReferenceEquals(target, notice) || ReferenceEquals(target, builder) || ReferenceEquals(target, flydigi)))
             return null;
         if (telemetry != null && telemetry.Edits(target)) return null;
         if (target is ProfilesPage && name == "ImportDroppedFiles" && import != null) return null;
