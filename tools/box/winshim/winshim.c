@@ -52,12 +52,14 @@
 #include <fcntl.h>
 #include <limits.h>
 #include <linux/input.h>
+#include <linux/uinput.h>
 #include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/epoll.h>
+#include <sys/eventfd.h>
 #include <sys/inotify.h>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
@@ -126,6 +128,8 @@ struct view {
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t changed;
+/* Signaled when a low-level hook's call is answered (call_hook). */
+static pthread_cond_t hook_done;
 static struct object *named;
 static struct handle *handles;
 static struct view *views;
@@ -136,6 +140,7 @@ __attribute__((constructor)) static void start(void)
     pthread_condattr_init(&a);
     pthread_condattr_setclock(&a, CLOCK_MONOTONIC);
     pthread_cond_init(&changed, &a);
+    pthread_cond_init(&hook_done, &a);
     pthread_condattr_destroy(&a);
 }
 
@@ -1588,8 +1593,9 @@ EXPORT BOOL GetCursorPos(POINT *point)
    (MainWindow.xaml.cs 6682), so a keyboard or mouse plugged in or pulled
    out shows on that 15 s look. The box never has the foreground, so a
    record goes only to a usage registered with RIDEV_INPUTSINK, with
-   RIM_INPUTSINK in the message's wParam (queue.c 2139-2143). A key still
-   reaches the Linux console as well, since nothing grabs the device. */
+   RIM_INPUTSINK in the message's wParam (queue.c 2139-2143). A key reaches
+   the Linux console as well, except while a low-level hook is set, when the
+   box grabs its keyboards and mice (SetWindowsHookExW). */
 
 #define WM_QUIT 0x0012u
 #define WM_INPUT 0x00FFu
@@ -1597,13 +1603,29 @@ EXPORT BOOL GetCursorPos(POINT *point)
 #define WM_KEYUP 0x0101u
 #define WM_SYSKEYDOWN 0x0104u
 #define WM_SYSKEYUP 0x0105u
+#define WM_LBUTTONDOWN 0x0201u
+#define WM_LBUTTONUP 0x0202u
+#define WM_RBUTTONDOWN 0x0204u
+#define WM_RBUTTONUP 0x0205u
+#define WM_MBUTTONDOWN 0x0207u
+#define WM_MBUTTONUP 0x0208u
+#define WM_XBUTTONDOWN 0x020Bu
+#define WM_XBUTTONUP 0x020Cu
+#define WH_KEYBOARD_LL 13
+#define WH_MOUSE_LL 14
+#define HC_ACTION 0
+#define LLKHF_EXTENDED 0x01u
+#define LLKHF_UP 0x80u
 #define ERROR_ACCESS_DENIED 5
 #define ERROR_INSUFFICIENT_BUFFER 122
 #define ERROR_NOACCESS 998
 #define ERROR_INVALID_WINDOW_HANDLE 1400
+#define ERROR_INVALID_HOOK_HANDLE 1404
 #define ERROR_CLASS_ALREADY_EXISTS 1410
 #define ERROR_CLASS_DOES_NOT_EXIST 1411
 #define ERROR_CLASS_HAS_WINDOWS 1412
+#define ERROR_INVALID_FILTER_PROC 1427
+#define ERROR_GLOBAL_ONLY_HOOK 1429
 #define ERROR_NOT_ENOUGH_QUOTA 1816
 #define HWND_MESSAGE ((HANDLE)(intptr_t)-3)
 #define RIM_TYPEMOUSE 0u
@@ -1739,6 +1761,21 @@ typedef struct
     uint16_t VendorID, ProductID, VersionNumber;
 } HIDD_ATTRIBUTES;
 
+typedef intptr_t (*HOOKPROC)(int code, intptr_t wparam, intptr_t lparam);
+
+typedef struct
+{
+    uint32_t vkCode, scanCode, flags, time;
+    uintptr_t dwExtraInfo;
+} KBDLLHOOKSTRUCT;
+
+typedef struct
+{
+    POINT pt;
+    uint32_t mouseData, flags, time;
+    uintptr_t dwExtraInfo;
+} MSLLHOOKSTRUCT;
+
 /* The sizes PadForge's declarations give these structures on a 64-bit
    build (RawInputListener.cs 82-205). */
 _Static_assert(sizeof(WNDCLASSEXW) == 80, "WNDCLASSEXW");
@@ -1750,6 +1787,9 @@ _Static_assert(sizeof(RAWINPUTDEVICE) == 16, "RAWINPUTDEVICE");
 _Static_assert(sizeof(RAWINPUTDEVICELIST) == 16, "RAWINPUTDEVICELIST");
 _Static_assert(sizeof(RID_DEVICE_INFO) == 32, "RID_DEVICE_INFO");
 _Static_assert(sizeof(HIDD_ATTRIBUTES) == 12, "HIDD_ATTRIBUTES");
+/* And those of the hook structures (InputHookManager.cs 160-179). */
+_Static_assert(sizeof(KBDLLHOOKSTRUCT) == 24, "KBDLLHOOKSTRUCT");
+_Static_assert(sizeof(MSLLHOOKSTRUCT) == 32, "MSLLHOOKSTRUCT");
 
 struct wclass
 {
@@ -1788,6 +1828,8 @@ struct queue
     unsigned count;
     pthread_cond_t ready;
     struct record *current; /* the record of the last WM_INPUT GetMessageW returned */
+    struct hookcall *calls, *calls_tail; /* the hook calls its thread is to run */
+    int hung; /* a hook call its caller stopped waiting for is still running */
 };
 
 struct window
@@ -1801,6 +1843,37 @@ struct window
 struct notice
 {
     struct notice *next;
+};
+
+/* A low-level hook, which the thread that set it runs. */
+struct hook
+{
+    struct hook *next;
+    uintptr_t handle;
+    int id;
+    HOOKPROC proc;
+    struct queue *queue;
+};
+
+#define CALL_QUEUED 0
+#define CALL_RUNNING 1
+#define CALL_DONE 2
+
+/* One call of a hook, queued for the hook's thread. */
+struct hookcall
+{
+    struct hookcall *next;
+    struct queue *queue;
+    uintptr_t hook;
+    HOOKPROC proc;
+    intptr_t wparam, result;
+    union
+    {
+        KBDLLHOOKSTRUCT keyboard;
+        MSLLHOOKSTRUCT mouse;
+    } data;
+    int state;     /* CALL_QUEUED, CALL_RUNNING or CALL_DONE */
+    int abandoned; /* its caller stopped waiting, so the hook's thread frees it */
 };
 
 /* One evdev node: a keyboard, a mouse or both. */
@@ -1820,6 +1893,11 @@ struct node
     uint16_t button_flags; /* this frame's */
     int32_t dx, dy, wheel, hwheel, ax, ay, ax_min, ax_max, ay_min, ay_max;
     int moved;
+    int grabbable;         /* neither udev nor SDL would take it for a joystick */
+    int mirror;            /* its uinput copy while a hook is set, or -1 */
+    int no_mirror;         /* the copy could not be made, so it is not tried again */
+    int grabbed, draining; /* the grab, and the read of what came before it */
+    uint8_t mirror_keys[KEY_CNT / 8]; /* the keys the copy has down */
 };
 
 static pthread_mutex_t ui = PTHREAD_MUTEX_INITIALIZER;
@@ -1842,6 +1920,12 @@ static pthread_key_t queue_key;
 static pthread_once_t queue_key_once = PTHREAD_ONCE_INIT;
 static pthread_once_t reader_once = PTHREAD_ONCE_INIT;
 static int reader_epoll = -1, reader_inotify = -1;
+/* An eventfd that asks the reader to grab its devices or let them go. */
+static int reader_wake = -1;
+static struct hook *hooks; /* newest first */
+static uintptr_t next_hook = 1;
+/* The hook this thread is running, for CallNextHookEx. */
+static __thread uintptr_t current_hook;
 
 static size_t wide_len(const WCHAR *s)
 {
@@ -1902,6 +1986,7 @@ static struct window *find_window(HANDLE hwnd)
 }
 
 static void queue_gone(void *p);
+static int unhook(struct queue *q, uintptr_t handle);
 
 static void make_queue_key(void)
 {
@@ -2013,6 +2098,7 @@ static void queue_gone(void *p)
         free_message(m);
     }
     free(q->current);
+    unhook(q, 0);
     pthread_mutex_unlock(&ui);
     pthread_cond_destroy(&q->ready);
     free(q);
@@ -2197,11 +2283,15 @@ EXPORT BOOL PostThreadMessageW(DWORD thread, uint32_t message, intptr_t wparam, 
     return ok;
 }
 
+static void run_call(struct queue *q);
+
 /* GetMessageW waits for the thread's next message and returns FALSE for
    WM_QUIT (message.c 3611-3642). A WM_INPUT's record becomes the thread's,
    the one GetRawInputData reads, in place of the one before, and the
    message's lParam is its id (process_rawinput_message, rawinput.c
-   568-597). */
+   568-597). While it waits, it runs the calls of the thread's low-level
+   hooks and goes on waiting, as Wine's peek_message runs a MSG_HOOK_LL
+   message and answers it (message.c 3103-3141). */
 EXPORT BOOL GetMessageW(MSG *msg, HANDLE hwnd, uint32_t first, uint32_t last)
 {
     if (!msg) {
@@ -2219,8 +2309,13 @@ EXPORT BOOL GetMessageW(MSG *msg, HANDLE hwnd, uint32_t first, uint32_t last)
         errno = ERROR_NOT_ENOUGH_MEMORY;
         return -1;
     }
-    while (!q->head)
-        pthread_cond_wait(&q->ready, &ui);
+    for (;;) {
+        while (!q->head && !q->calls)
+            pthread_cond_wait(&q->ready, &ui);
+        if (!q->calls)
+            break;
+        run_call(q);
+    }
     struct qmsg *m = q->head;
     q->head = m->next;
     if (!q->head)
@@ -2315,34 +2410,280 @@ EXPORT BOOL UnregisterDeviceNotification(HANDLE handle)
     return 0;
 }
 
+static void start_reader(void);
+
+/* Caller may hold ui. Asks the reader to grab its devices or let them go
+   (sync_grab). */
+static void wake_reader(void)
+{
+    if (reader_wake >= 0) {
+        uint64_t one = 1;
+        ssize_t n = write(reader_wake, &one, sizeof one);
+        (void)n;
+    }
+}
+
+/* Caller holds ui. Takes a hook call off its queue. */
+static void unlink_call(struct hookcall *c)
+{
+    struct queue *q = c->queue;
+    struct hookcall *last = NULL;
+    for (struct hookcall **p = &q->calls; *p; last = *p, p = &(*p)->next)
+        if (*p == c) {
+            p[0] = c->next;
+            if (q->calls_tail == c)
+                q->calls_tail = last;
+            return;
+        }
+}
+
+/* Caller holds ui, which it drops while the hook runs. Runs the first of
+   the queue's hook calls on this thread, the hook's own, with HC_ACTION
+   and the event's message, and answers it, as Wine's peek_message does
+   (message.c 3103-3141). */
+static void run_call(struct queue *q)
+{
+    struct hookcall *c = q->calls;
+    q->calls = c->next;
+    if (!q->calls)
+        q->calls_tail = NULL;
+    c->state = CALL_RUNNING;
+    pthread_mutex_unlock(&ui);
+    uintptr_t outer = current_hook;
+    current_hook = c->hook;
+    intptr_t result = c->proc(HC_ACTION, c->wparam, (intptr_t)&c->data);
+    current_hook = outer;
+    pthread_mutex_lock(&ui);
+    if (c->abandoned) {
+        q->hung = 0;
+        free(c);
+        return;
+    }
+    c->result = result;
+    c->state = CALL_DONE;
+    pthread_cond_broadcast(&hook_done);
+}
+
+/* Caller holds ui, which the wait drops. Has hook h's thread run it with
+   the message and the hook structure, and returns its answer. A hook that
+   gives none in 2 s is passed over and its event goes on, as Wine's server
+   waits 2,000 ms for a low-level hook (queue.c 1921-1957) and queues the
+   event when the hook does not answer (928-935). Until that call ends, the
+   thread's hooks are passed over at once, as Wine skips a hung queue
+   (queue.c 1931). */
+static intptr_t call_hook(struct hook *h, intptr_t wparam, const void *data, size_t size)
+{
+    if (h->queue->hung)
+        return 0;
+    struct hookcall *c = calloc(1, sizeof *c);
+    if (!c)
+        return 0;
+    c->queue = h->queue;
+    c->hook = h->handle;
+    c->proc = h->proc;
+    c->wparam = wparam;
+    memcpy(&c->data, data, size);
+    if (c->queue->calls_tail)
+        c->queue->calls_tail->next = c;
+    else
+        c->queue->calls = c;
+    c->queue->calls_tail = c;
+    pthread_cond_signal(&c->queue->ready);
+    struct timespec deadline;
+    clock_gettime(CLOCK_MONOTONIC, &deadline);
+    deadline.tv_sec += 2;
+    while (c->state != CALL_DONE)
+        if (pthread_cond_timedwait(&hook_done, &ui, &deadline) == ETIMEDOUT && c->state != CALL_DONE) {
+            if (c->state == CALL_RUNNING) {
+                c->abandoned = 1;
+                c->queue->hung = 1;
+            } else {
+                unlink_call(c);
+                free(c);
+            }
+            return 0;
+        }
+    intptr_t result = c->result;
+    free(c);
+    return result;
+}
+
+/* Caller holds ui. The newest hook of the kind, which Windows calls first,
+   as Wine's server puts a new hook at the head of its chain (hook.c
+   152), or NULL. */
+static struct hook *first_hook(int id)
+{
+    struct hook *h = hooks;
+    while (h && h->id != id)
+        h = h->next;
+    return h;
+}
+
+/* Caller holds ui. Removes the hook with this handle, or every hook of
+   queue q when q is given, as a thread's end removes its hooks (Wine:
+   hook.c 347, queue.c 325). Calls of a removed hook still queued are
+   answered with 0, so their events go on. When no hook is left, the
+   reader lets its devices go. Returns how many were removed. */
+static int unhook(struct queue *q, uintptr_t handle)
+{
+    int removed = 0;
+    for (struct hook **p = &hooks; *p;) {
+        struct hook *h = *p;
+        if (q ? h->queue != q : !handle || h->handle != handle) {
+            p = &h->next;
+            continue;
+        }
+        p[0] = h->next;
+        for (struct hookcall *c = h->queue->calls, *next; c; c = next) {
+            next = c->next;
+            if (c->hook == h->handle) {
+                unlink_call(c);
+                c->result = 0;
+                c->state = CALL_DONE;
+            }
+        }
+        free(h);
+        removed++;
+    }
+    if (removed) {
+        pthread_cond_broadcast(&hook_done);
+        if (!hooks)
+            wake_reader();
+    }
+    return removed;
+}
+
 /* SetWindowsHookExW, for InputHookManager's thread (InputHookManager.cs
    42-48 and 648-685), which PadForge starts when a mapping holds a key or a
    mouse button back from the computer, or a layer or chord needs the hooks
-   (InputService.cs 16946-16968 and 16984-17024). The box cannot yet hold a
-   key back from the Linux console, so the hook is refused with
-   ERROR_NOT_SUPPORTED, and PadForge holds back no key, since it holds one
-   only when its hook swallowed it (InputHookManager.cs 775-776). The refusal
-   is the shim's own. The call still makes the calling thread's queue, as
-   Windows does on a thread's first call into its window system (ReactOS:
-   traphdlr.c 1780-1791, win32.c 88-95, main.c 930-943 and 543), so the
-   thread waits in GetMessageW and Stop's WM_QUIT finds it
-   (InputHookManager.cs 505-517). */
+   (InputService.cs 16946-16968 and 16984-17024). It checks its arguments as
+   Wine's NtUserSetWindowsHookEx does (hook.c 78-116): no procedure is
+   ERROR_INVALID_FILTER_PROC, and a low-level hook for one thread is
+   ERROR_GLOBAL_ONLY_HOOK. A low-level hook needs no module. Any kind but
+   WH_KEYBOARD_LL and WH_MOUSE_LL is refused with ERROR_NOT_SUPPORTED, since
+   nothing on the box sets one.
+
+   The hook runs on the thread that set it, inside its GetMessageW. The
+   reader calls the newest hook of the kind for each key's make, repeat and
+   break and for each press and release of a mouse button, with HC_ACTION,
+   the event's message and its hook structure, as Wine's server sends them
+   (queue.c 2175-2307 and 2329-2492) and its client fills them (message.c
+   3103-3141): the key's own virtual key, with left and right told apart and
+   the numpad's digits under NumLock, its scan code's low byte, and
+   LLKHF_EXTENDED for an E0 key and LLKHF_UP for a break, and for an X
+   button its number in the high word of mouseData. The point is 0,0, since
+   the box has no pointer (GetCursorPos), and no event carries extra
+   information. Motion and the wheels call no hook: PadForge's mouse hook
+   decides buttons only and passes the rest (InputHookManager.cs 780-794 and
+   842-862). Like Wine (queue.c 2475-2484), the box sets no LLKHF_ALTDOWN.
+
+   A nonzero answer holds the event back: no record of it is sent and the
+   key state keeps the key as it was, as on Windows, where a low-level hook
+   runs before Raw Input sees the event, which PadForge's hook relies on
+   (InputHookManager.cs 218-221 and 770-777). Wine sends the record first
+   (queue.c 2453-2465 and 2489).
+
+   While a low-level hook is set, the reader grabs each keyboard and mouse
+   it lists and passes every event the hooks let through to a copy of the
+   device, which the Linux console reads in its place (sync_grab). A device
+   that cannot be grabbed, or one udev or SDL could take for a joystick,
+   still reaches the console with every key. A process that ends without
+   letting them go hands them back as well: the kernel ends a grab with its
+   descriptor (evdev.c 431-442) and removes a copy with its uinput
+   descriptor (uinput.c 775-783).
+
+   The call makes the calling thread's queue, as Windows does on a thread's
+   first call into its window system (ReactOS: traphdlr.c 1780-1791,
+   win32.c 88-95, main.c 930-943 and 543), so the thread waits in
+   GetMessageW and Stop's WM_QUIT finds it (InputHookManager.cs 505-517). */
 EXPORT HANDLE SetWindowsHookExW(int id, void *proc, HANDLE module, DWORD thread)
 {
-    (void)id;
-    (void)proc;
     (void)module;
-    (void)thread;
     pthread_mutex_lock(&ui);
-    own_queue(1);
+    struct queue *q = own_queue(1);
     pthread_mutex_unlock(&ui);
-    errno = ERROR_NOT_SUPPORTED;
-    return NULL;
+    if (!proc) {
+        errno = ERROR_INVALID_FILTER_PROC;
+        return NULL;
+    }
+    if (thread && (id == WH_KEYBOARD_LL || id == WH_MOUSE_LL)) {
+        errno = ERROR_GLOBAL_ONLY_HOOK;
+        return NULL;
+    }
+    if (id != WH_KEYBOARD_LL && id != WH_MOUSE_LL) {
+        errno = ERROR_NOT_SUPPORTED;
+        return NULL;
+    }
+    struct hook *h = q ? calloc(1, sizeof *h) : NULL;
+    if (!h) {
+        errno = ERROR_NOT_ENOUGH_MEMORY;
+        return NULL;
+    }
+    start_reader();
+    pthread_mutex_lock(&ui);
+    h->id = id;
+    h->proc = (HOOKPROC)proc;
+    h->queue = q;
+    h->handle = next_hook++;
+    h->next = hooks;
+    hooks = h;
+    uintptr_t handle = h->handle;
+    wake_reader();
+    pthread_mutex_unlock(&ui);
+    errno = 0;
+    return (HANDLE)handle;
+}
+
+/* UnhookWindowsHookEx, as Wine's (hook.c 147-160): a handle that names no
+   hook is ERROR_INVALID_HOOK_HANDLE. */
+EXPORT BOOL UnhookWindowsHookEx(HANDLE handle)
+{
+    pthread_mutex_lock(&ui);
+    int removed = unhook(NULL, (uintptr_t)handle);
+    pthread_mutex_unlock(&ui);
+    if (!removed) {
+        errno = ERROR_INVALID_HOOK_HANDLE;
+        return 0;
+    }
+    errno = 0;
+    return 1;
+}
+
+/* CallNextHookEx, as Wine's (hook.c 362-393): the hook after the one this
+   thread is running, of its kind, is called with the same arguments, and
+   with none after it the answer is 0. Like Wine, it finds the running hook
+   itself and does not read the handle it is given. A next hook of another
+   thread is run on that thread, as the reader runs one. */
+EXPORT intptr_t CallNextHookEx(HANDLE handle, int code, intptr_t wparam, intptr_t lparam)
+{
+    (void)handle;
+    pthread_mutex_lock(&ui);
+    struct hook *h = hooks;
+    while (h && h->handle != current_hook)
+        h = h->next;
+    struct hook *next = h ? h->next : NULL;
+    while (next && next->id != h->id)
+        next = next->next;
+    if (!next) {
+        pthread_mutex_unlock(&ui);
+        return 0;
+    }
+    if (next->queue != own_queue(0)) {
+        intptr_t result = call_hook(next, wparam, (const void *)lparam,
+                                    next->id == WH_KEYBOARD_LL ? sizeof(KBDLLHOOKSTRUCT) : sizeof(MSLLHOOKSTRUCT));
+        pthread_mutex_unlock(&ui);
+        return result;
+    }
+    HOOKPROC proc = next->proc;
+    uintptr_t outer = current_hook;
+    current_hook = next->handle;
+    pthread_mutex_unlock(&ui);
+    intptr_t result = proc(code, wparam, lparam);
+    current_hook = outer;
+    return result;
 }
 
 /* ---- Raw Input: the keyboards and mice, read from evdev ---- */
-
-static void start_reader(void);
 
 /* RegisterRawInputDevices, as Wine's (rawinput.c 627-700): an element of its
    own size, RIDEV_INPUTSINK only with a window and RIDEV_REMOVE only
@@ -2876,11 +3217,19 @@ static void update_key(uint8_t vk, int down)
    record, make code 0x45, which SDL reads to finish the sequence
    (SDL_windowsevents.c 759-763 and 796-803). The box sends no second
    record, since the Engine reads a key by its virtual key
-   (RawInputListener.cs 1993-2005). Caller holds ui. */
-static void key_event(struct node *d, unsigned code, int down)
+   (RawInputListener.cs 1993-2005).
+
+   The keyboard hook decides first (SetWindowsHookExW), and an event it
+   holds back sends no record and leaves the key state alone. The node still
+   counts the key as held, so its break reaches the hook too. Returns
+   whether the event goes on. Caller holds ui, which the hook's call
+   drops. */
+static int pass_key(uint8_t vk, uint16_t scan, int down, uint32_t message);
+
+static int key_event(struct node *d, unsigned code, int down)
 {
     if (!d->keyboard || code >= 256 || !key_map[code].vk)
-        return;
+        return 1;
     const struct key_entry *e = &key_map[code];
     uint8_t vk = e->vk;
     uint32_t message = down ? WM_KEYDOWN : WM_KEYUP;
@@ -2915,6 +3264,9 @@ static void key_event(struct node *d, unsigned code, int down)
                 break;
             }
     }
+    d->held_vk[code] = down ? vk : 0;
+    if (!pass_key(vk, e->scan, down, message))
+        return 0;
     struct record *r = calloc(1, sizeof *r);
     if (r) {
         RAWKEYBOARD *k = &r->data.keyboard;
@@ -2935,7 +3287,7 @@ static void key_event(struct node *d, unsigned code, int down)
         deliver(r, 6);
     }
     update_key(vk, down);
-    d->held_vk[code] = down ? vk : 0;
+    return 1;
 }
 
 /* The mouse buttons Raw Input carries, in SDL's order of evdev's buttons
@@ -2953,6 +3305,51 @@ static const struct
 };
 
 #define MOUSE_BUTTONS (sizeof mouse_buttons / sizeof mouse_buttons[0])
+
+/* Caller holds ui, which the hook's call drops. Whether the keyboard hook
+   lets a key event go on (SetWindowsHookExW). */
+static int pass_key(uint8_t vk, uint16_t scan, int down, uint32_t message)
+{
+    struct hook *h = first_hook(WH_KEYBOARD_LL);
+    if (!h)
+        return 1;
+    KBDLLHOOKSTRUCT k;
+    memset(&k, 0, sizeof k);
+    k.vkCode = vk;
+    k.scanCode = scan & 0xFF;
+    k.flags = (scan >> 8 == 1 ? LLKHF_EXTENDED : 0) | (down ? 0 : LLKHF_UP);
+    k.time = tick_ms();
+    return !call_hook(h, message, &k, sizeof k);
+}
+
+/* A mouse button's press or release, entry i of mouse_buttons. The mouse
+   hook decides first (SetWindowsHookExW), and one it holds back leaves the
+   frame's record and the key state alone. The node still counts the button
+   as held. Returns whether the event goes on. Caller holds ui, which the
+   hook's call drops. */
+static int mouse_button(struct node *d, size_t i, int down)
+{
+    static const uint32_t messages[][2] = {
+        { WM_LBUTTONUP, WM_LBUTTONDOWN }, { WM_RBUTTONUP, WM_RBUTTONDOWN }, { WM_MBUTTONUP, WM_MBUTTONDOWN },
+        { WM_XBUTTONUP, WM_XBUTTONDOWN }, { WM_XBUTTONUP, WM_XBUTTONDOWN },
+    };
+    if (down)
+        d->held_buttons |= (uint8_t)(1u << i);
+    else
+        d->held_buttons &= (uint8_t)~(1u << i);
+    struct hook *h = first_hook(WH_MOUSE_LL);
+    if (h) {
+        MSLLHOOKSTRUCT m;
+        memset(&m, 0, sizeof m);
+        if (i >= 3)
+            m.mouseData = (uint32_t)(i - 2) << 16;
+        m.time = tick_ms();
+        if (call_hook(h, messages[i][down != 0], &m, sizeof m))
+            return 0;
+    }
+    d->button_flags |= down ? mouse_buttons[i].down : mouse_buttons[i].up;
+    return 1;
+}
 
 static int32_t clamp_wheel(int32_t v)
 {
@@ -3030,44 +3427,80 @@ static void mouse_frame(struct node *d)
 #define LONGS(n) (((n) + BITS_LONG - 1) / BITS_LONG)
 #define TEST_BIT(bit, array) (((array)[(bit) / BITS_LONG] >> ((bit) % BITS_LONG)) & 1)
 
+/* Caller holds ui. Passes one event to node d's copy while the node is
+   grabbed, and keeps the copy's keys for resync. */
+static void forward(struct node *d, uint16_t type, uint16_t code, int32_t value)
+{
+    if (!d->grabbed || d->draining || d->mirror < 0)
+        return;
+    struct input_event ev;
+    memset(&ev, 0, sizeof ev);
+    ev.type = type;
+    ev.code = code;
+    ev.value = value;
+    if (write(d->mirror, &ev, sizeof ev) != (ssize_t)sizeof ev)
+        return;
+    if (type == EV_KEY && code < KEY_CNT && value != 2) {
+        if (value)
+            d->mirror_keys[code / 8] |= (uint8_t)(1u << (code % 8));
+        else
+            d->mirror_keys[code / 8] &= (uint8_t)~(1u << (code % 8));
+    }
+}
+
 /* After SYN_DROPPED the kernel's key state and an absolute pointer's
    position are read, and every key, button and position that changed in
-   the gap is sent (event-codes.rst 113-118). Motion and wheel turns in the
-   gap are lost, since the kernel keeps no total of them. Caller holds ui. */
+   the gap is sent (event-codes.rst 113-118), through the hooks. Motion and
+   wheel turns in the gap are lost, since the kernel keeps no total of them.
+   A grabbed node's copy is given the changes the hooks let through and
+   every change of a key no hook sees, then a SYN_REPORT. Caller holds ui,
+   which a hook's call drops. */
 static void resync(struct node *d)
 {
     unsigned long keys[LONGS(KEY_CNT)];
     memset(keys, 0, sizeof keys);
     if (ioctl(d->fd, EVIOCGKEY(sizeof keys), keys) < 0)
         return;
-    for (unsigned code = 1; code < 256; code++)
-        if ((int)TEST_BIT(code, keys) != (d->held_vk[code] != 0))
-            key_event(d, code, (int)TEST_BIT(code, keys));
-    if (!d->mouse)
-        return;
-    d->dx = d->dy = d->wheel = d->hwheel = d->moved = 0;
-    d->button_flags = 0;
-    for (size_t i = 0; i < MOUSE_BUTTONS; i++) {
-        int now = (int)TEST_BIT(mouse_buttons[i].code, keys), was = (d->held_buttons >> i) & 1;
-        if (now != was) {
-            d->button_flags |= now ? mouse_buttons[i].down : mouse_buttons[i].up;
-            d->held_buttons ^= (uint8_t)(1u << i);
+    for (unsigned code = 1; code < 256; code++) {
+        int now = (int)TEST_BIT(code, keys);
+        if (d->keyboard && key_map[code].vk && now != (d->held_vk[code] != 0) && key_event(d, code, now))
+            forward(d, EV_KEY, (uint16_t)code, now);
+    }
+    if (d->mouse) {
+        d->dx = d->dy = d->wheel = d->hwheel = d->moved = 0;
+        d->button_flags = 0;
+        for (size_t i = 0; i < MOUSE_BUTTONS; i++) {
+            int now = (int)TEST_BIT(mouse_buttons[i].code, keys), was = (d->held_buttons >> i) & 1;
+            if (now != was && mouse_button(d, i, now))
+                forward(d, EV_KEY, mouse_buttons[i].code, now);
         }
+        struct input_absinfo x, y;
+        if (d->absolute && !ioctl(d->fd, EVIOCGABS(ABS_X), &x) && !ioctl(d->fd, EVIOCGABS(ABS_Y), &y) &&
+            (x.value != d->ax || y.value != d->ay)) {
+            d->ax = x.value;
+            d->ay = y.value;
+            d->moved = 1;
+            forward(d, EV_ABS, ABS_X, x.value);
+            forward(d, EV_ABS, ABS_Y, y.value);
+        }
+        mouse_frame(d);
     }
-    struct input_absinfo x, y;
-    if (d->absolute && !ioctl(d->fd, EVIOCGABS(ABS_X), &x) && !ioctl(d->fd, EVIOCGABS(ABS_Y), &y) &&
-        (x.value != d->ax || y.value != d->ay)) {
-        d->ax = x.value;
-        d->ay = y.value;
-        d->moved = 1;
+    for (unsigned code = 0; code < KEY_CNT; code++) {
+        int hooked = d->keyboard && code < 256 && key_map[code].vk;
+        for (size_t i = 0; d->mouse && i < MOUSE_BUTTONS && !hooked; i++)
+            hooked = code == mouse_buttons[i].code;
+        int now = (int)TEST_BIT(code, keys), was = (d->mirror_keys[code / 8] >> (code % 8)) & 1;
+        if (!hooked && now != was)
+            forward(d, EV_KEY, (uint16_t)code, now);
     }
-    mouse_frame(d);
+    forward(d, EV_SYN, SYN_REPORT, 0);
 }
 
 /* One evdev event. A key's value 1 is its make, 2 its repeat, which goes out
    as a make, as Wine's key repeat sends one (queue.c 2312-2318 and
-   2433-2451), and 0 its break (event-codes.rst 120-128). Caller holds
-   ui. */
+   2433-2451), and 0 its break (event-codes.rst 120-128). A grabbed node's
+   copy is given the event unless a hook held it back. Caller holds ui,
+   which a hook's call drops. */
 static void node_event(struct node *d, const struct input_event *ev)
 {
     if (d->dropping) {
@@ -3077,22 +3510,18 @@ static void node_event(struct node *d, const struct input_event *ev)
         }
         return;
     }
+    int pass = 1;
     switch (ev->type) {
     case EV_KEY:
         if (ev->code < 256) {
-            key_event(d, ev->code, ev->value != 0);
+            pass = key_event(d, ev->code, ev->value != 0);
             break;
         }
         if (!d->mouse || ev->value == 2)
             break;
         for (size_t i = 0; i < MOUSE_BUTTONS; i++)
-            if (ev->code == mouse_buttons[i].code) {
-                d->button_flags |= ev->value ? mouse_buttons[i].down : mouse_buttons[i].up;
-                if (ev->value)
-                    d->held_buttons |= (uint8_t)(1u << i);
-                else
-                    d->held_buttons &= (uint8_t)~(1u << i);
-            }
+            if (ev->code == mouse_buttons[i].code)
+                pass = mouse_button(d, i, ev->value != 0);
         break;
     case EV_REL:
         if (!d->mouse)
@@ -3122,12 +3551,16 @@ static void node_event(struct node *d, const struct input_event *ev)
         }
         break;
     case EV_SYN:
-        if (ev->code == SYN_DROPPED)
+        if (ev->code == SYN_DROPPED) {
             d->dropping = 1;
-        else if (ev->code == SYN_REPORT && d->mouse)
+            pass = 0;
+        } else if (ev->code == SYN_REPORT && d->mouse) {
             mouse_frame(d);
+        }
         break;
     }
+    if (pass)
+        forward(d, ev->type, ev->code, ev->value);
 }
 
 /* SDL's test of an event node's name (SDL_sysjoystick.c 655-688). */
@@ -3375,10 +3808,107 @@ static void free_node(struct node *d)
     free(d);
 }
 
+/* The physical path that marks a node as a copy this library made. */
+#define MIRROR_PHYS "winshim-copy"
+
+/* Whether udev or SDL could take the node for a joystick: a button of the
+   joystick and gamepad ranges, a D-pad button or a trigger-happy one, or an
+   axis from ABS_RX up to ABS_PRESSURE (udev-builtin-input_id.c 209-230),
+   or BTN_1 with absolute X and Y (SDL_evdev_capabilities.c 111-122). Such a
+   node is never grabbed, so the SDL fork goes on reading the controller,
+   and none of its keys is held back. udev's tests that undo a joystick
+   (lines 217 and 270-296) are left out, so a keyboard with a stray
+   joystick button is not grabbed either. */
+static int joystick_like(int fd)
+{
+    unsigned long key[LONGS(KEY_CNT)], abs[LONGS(ABS_CNT)];
+    memset(key, 0, sizeof key);
+    memset(abs, 0, sizeof abs);
+    ioctl(fd, EVIOCGBIT(EV_KEY, sizeof key), key);
+    ioctl(fd, EVIOCGBIT(EV_ABS, sizeof abs), abs);
+    for (unsigned b = BTN_JOYSTICK; b < BTN_DIGI; b++)
+        if (TEST_BIT(b, key))
+            return 1;
+    for (unsigned b = BTN_TRIGGER_HAPPY1; b <= BTN_TRIGGER_HAPPY40; b++)
+        if (TEST_BIT(b, key))
+            return 1;
+    for (unsigned b = BTN_DPAD_UP; b <= BTN_DPAD_RIGHT; b++)
+        if (TEST_BIT(b, key))
+            return 1;
+    for (unsigned a = ABS_RX; a < ABS_PRESSURE; a++)
+        if (TEST_BIT(a, abs))
+            return 1;
+    return TEST_BIT(BTN_1, key) && TEST_BIT(ABS_X, abs) && TEST_BIT(ABS_Y, abs);
+}
+
+/* A copy of the node made with uinput, as libevdev makes one
+   (libevdev-uinput.c 60-131, 133-156, 342-367 and 411) for
+   interception-tools (uinput.cpp 491): each event type and code the node
+   has, each axis's range, its properties, its name and its ids. Key repeat
+   and force feedback are left out. The node's own repeats pass to the copy,
+   which the kernel passes on though the copy has no EV_REP (input.c
+   236-243), and a copy with force feedback would have to answer its
+   uploads. Sound is left out too, so the console's bell goes to the node.
+   The copy's physical path marks it, so add_node does not list it.
+   Returns the uinput descriptor, or -1. Called on the reader thread. */
+static int make_mirror(int fd)
+{
+    static const struct
+    {
+        unsigned type, max;
+        unsigned long set;
+    } kinds[] = {
+        { EV_KEY, KEY_MAX, UI_SET_KEYBIT }, { EV_REL, REL_MAX, UI_SET_RELBIT }, { EV_ABS, ABS_MAX, UI_SET_ABSBIT },
+        { EV_MSC, MSC_MAX, UI_SET_MSCBIT }, { EV_SW, SW_MAX, UI_SET_SWBIT },    { EV_LED, LED_MAX, UI_SET_LEDBIT },
+    };
+    int u = open("/dev/uinput", O_RDWR | O_NONBLOCK | O_CLOEXEC);
+    if (u < 0)
+        return -1;
+    unsigned long ev[LONGS(EV_CNT)], bits[LONGS(KEY_CNT)], props[LONGS(INPUT_PROP_CNT)];
+    memset(ev, 0, sizeof ev);
+    memset(props, 0, sizeof props);
+    ioctl(fd, EVIOCGBIT(0, sizeof ev), ev);
+    ioctl(fd, EVIOCGPROP(sizeof props), props);
+    int ok = 1;
+    for (size_t k = 0; ok && k < sizeof kinds / sizeof kinds[0]; k++) {
+        if (!TEST_BIT(kinds[k].type, ev))
+            continue;
+        memset(bits, 0, sizeof bits);
+        ioctl(fd, EVIOCGBIT(kinds[k].type, sizeof bits), bits);
+        ok = ioctl(u, UI_SET_EVBIT, kinds[k].type) >= 0;
+        for (unsigned code = 0; ok && code <= kinds[k].max; code++) {
+            if (!TEST_BIT(code, bits))
+                continue;
+            ok = ioctl(u, kinds[k].set, code) >= 0;
+            if (ok && kinds[k].type == EV_ABS) {
+                struct uinput_abs_setup a;
+                memset(&a, 0, sizeof a);
+                a.code = (uint16_t)code;
+                ok = ioctl(fd, EVIOCGABS(code), &a.absinfo) >= 0 && ioctl(u, UI_ABS_SETUP, &a) >= 0;
+            }
+        }
+    }
+    for (unsigned p = 0; ok && p < INPUT_PROP_CNT; p++)
+        if (TEST_BIT(p, props))
+            ok = ioctl(u, UI_SET_PROPBIT, p) >= 0;
+    struct uinput_setup s;
+    memset(&s, 0, sizeof s);
+    ioctl(fd, EVIOCGID, &s.id);
+    ioctl(fd, EVIOCGNAME(sizeof s.name - 1), s.name);
+    if (!ok || ioctl(u, UI_SET_PHYS, MIRROR_PHYS) < 0 || ioctl(u, UI_DEV_SETUP, &s) < 0 ||
+        ioctl(u, UI_DEV_CREATE) < 0) {
+        close(u);
+        return -1;
+    }
+    return u;
+}
+
 /* Opens and lists an event node that is a keyboard or a mouse. A node that
    cannot be opened yet is tried again at its next IN_ATTRIB, as SDL waits
-   for udev to set its permissions (SDL_sysjoystick.c 718-757). Called on
-   the reader thread, or by the start before that thread runs. */
+   for udev to set its permissions (SDL_sysjoystick.c 718-757). It is opened
+   for writing as well when it can be, so the lights the console sets on its
+   copy reach it (read_mirror). A copy this library made is not listed.
+   Called on the reader thread, or by the start before that thread runs. */
 static void add_node(const char *name)
 {
     if (!is_event_node(name) || strlen(name) >= sizeof((struct node *)0)->name)
@@ -3392,9 +3922,17 @@ static void add_node(const char *name)
         return;
     char path[64];
     snprintf(path, sizeof path, "/dev/input/%s", name);
-    int fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+    int fd = open(path, O_RDWR | O_NONBLOCK | O_CLOEXEC);
+    if (fd < 0)
+        fd = open(path, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
     if (fd < 0)
         return;
+    char marker[sizeof MIRROR_PHYS + 1] = "";
+    ioctl(fd, EVIOCGPHYS(sizeof marker - 1), marker);
+    if (!strcmp(marker, MIRROR_PHYS)) {
+        close(fd);
+        return;
+    }
     struct node *d = calloc(1, sizeof *d);
     if (!d) {
         close(fd);
@@ -3407,6 +3945,8 @@ static void add_node(const char *name)
         return;
     }
     d->fd = fd;
+    d->mirror = -1;
+    d->grabbable = !joystick_like(fd);
     strcpy(d->name, name);
     struct input_id id;
     memset(&id, 0, sizeof id);
@@ -3476,7 +4016,9 @@ static void add_node(const char *name)
 
 /* A node that left. Its held keys and buttons are let go in the key state,
    which no break record will do now, and it leaves the list. This is this
-   library's choice, so no key stays down for GetAsyncKeyState. Caller holds
+   library's choice, so no key stays down for GetAsyncKeyState. The hooks
+   are not told, so a key a hook held back stays held for PadForge, as it
+   would on Windows if no break came. Its copy goes with it. Caller holds
    ui. */
 static void remove_node(struct node *d)
 {
@@ -3491,6 +4033,11 @@ static void remove_node(struct node *d)
             *p = d->next;
             break;
         }
+    if (d->mirror >= 0) {
+        epoll_ctl(reader_epoll, EPOLL_CTL_DEL, d->mirror, NULL);
+        ioctl(d->mirror, UI_DEV_DESTROY);
+        close(d->mirror);
+    }
     close(d->fd);
     free_node(d);
 }
@@ -3534,15 +4081,148 @@ static void read_watch(void)
     }
 }
 
-/* The reader: every listed node and the /dev/input watch in one epoll set.
-   Once it runs, it alone adds and removes nodes, so a node's descriptor
-   stays open while it reads it. A read that fails with anything but EAGAIN
-   or EINTR, or that reads nothing, is a device that left. */
+/* The epoll keys of the reader's wake and of a node's copy. A node's own
+   key is its id, from 1, and the watch's is 0. */
+#define WAKE_KEY (1ull << 62)
+#define MIRROR_KEY (1ull << 63)
+
+/* Reader thread, which alone changes a node's copy and grab. Brings node d
+   in line with the hooks. While one is set, a copy of the node is made and
+   the node grabbed once no key is held on it, as keyd grabs a keyboard
+   (device.c 341-393), since a key held through the grab would reach the
+   console down and never up. The events read next came before the grab and
+   reached the console already, so they are not given to the copy
+   (draining). With no hook, the grab ends and the copy goes. Returns 1 when
+   it has just grabbed the node. */
+static int sync_grab(struct node *d, int want)
+{
+    if (want && d->grabbable) {
+        if (d->mirror < 0) {
+            if (d->no_mirror)
+                return 0;
+            int m = make_mirror(d->fd);
+            struct epoll_event watch = { .events = EPOLLIN };
+            watch.data.u64 = d->id | MIRROR_KEY;
+            if (m >= 0 && epoll_ctl(reader_epoll, EPOLL_CTL_ADD, m, &watch) < 0) {
+                ioctl(m, UI_DEV_DESTROY);
+                close(m);
+                m = -1;
+            }
+            pthread_mutex_lock(&ui);
+            d->mirror = m;
+            d->no_mirror = m < 0;
+            memset(d->mirror_keys, 0, sizeof d->mirror_keys);
+            pthread_mutex_unlock(&ui);
+            if (m < 0)
+                return 0;
+        }
+        if (d->grabbed)
+            return 0;
+        unsigned long keys[LONGS(KEY_CNT)];
+        memset(keys, 0, sizeof keys);
+        if (ioctl(d->fd, EVIOCGKEY(sizeof keys), keys) < 0)
+            return 0;
+        for (size_t i = 0; i < LONGS(KEY_CNT); i++)
+            if (keys[i])
+                return 0;
+        if (ioctl(d->fd, EVIOCGRAB, (void *)1) < 0)
+            return 0;
+        pthread_mutex_lock(&ui);
+        d->grabbed = d->draining = 1;
+        pthread_mutex_unlock(&ui);
+        return 1;
+    }
+    if (!d->grabbed && d->mirror < 0 && !d->no_mirror)
+        return 0;
+    pthread_mutex_lock(&ui);
+    int grabbed = d->grabbed, mirror = d->mirror;
+    d->grabbed = d->draining = d->no_mirror = 0;
+    d->mirror = -1;
+    pthread_mutex_unlock(&ui);
+    if (grabbed)
+        ioctl(d->fd, EVIOCGRAB, (void *)0);
+    if (mirror >= 0) {
+        epoll_ctl(reader_epoll, EPOLL_CTL_DEL, mirror, NULL);
+        ioctl(mirror, UI_DEV_DESTROY);
+        close(mirror);
+    }
+    return 0;
+}
+
+/* Reader thread. Reads a node's events until none is left, then brings its
+   grab in line with the hooks (sync_grab) and, after a grab, reads what
+   came before it. A read that fails with anything but EAGAIN or EINTR, or
+   that reads nothing, is a device that left. */
+static void read_node(uint64_t id)
+{
+    struct input_event events[64];
+    for (;;) {
+        pthread_mutex_lock(&ui);
+        struct node *d = node_by_id(id);
+        int fd = d ? d->fd : -1;
+        pthread_mutex_unlock(&ui);
+        if (fd < 0)
+            return;
+        ssize_t got = read(fd, events, sizeof events);
+        if (got < 0 && errno == EINTR)
+            continue;
+        if (got < 0 && errno == EAGAIN) {
+            pthread_mutex_lock(&ui);
+            int want = hooks != NULL, drained = d->draining;
+            d->draining = 0;
+            pthread_mutex_unlock(&ui);
+            if (!drained && sync_grab(d, want))
+                continue;
+            return;
+        }
+        pthread_mutex_lock(&ui);
+        d = node_by_id(id);
+        if (d && got < (ssize_t)sizeof events[0]) {
+            remove_node(d);
+            d = NULL;
+        }
+        for (ssize_t k = 0; d && k < got / (ssize_t)sizeof events[0]; k++)
+            node_event(d, &events[k]);
+        pthread_mutex_unlock(&ui);
+        if (!d)
+            return;
+    }
+}
+
+/* Reader thread. The lights the console sets on a node's copy are set on
+   the node, as keyd sets its virtual keyboard's lights on the keyboards it
+   grabbed (daemon.c 572-584, device.c 634-642), since the kernel gives a
+   grabbed node no lights but its grabber's (input.c 412-427). */
+static void read_mirror(uint64_t id)
+{
+    struct node *d = node_by_id(id);
+    if (!d || d->mirror < 0)
+        return;
+    struct input_event events[16];
+    for (;;) {
+        ssize_t got = read(d->mirror, events, sizeof events);
+        if (got < (ssize_t)sizeof events[0])
+            return;
+        for (ssize_t k = 0; k < got / (ssize_t)sizeof events[0]; k++)
+            if (events[k].type == EV_LED) {
+                struct input_event led;
+                memset(&led, 0, sizeof led);
+                led.type = EV_LED;
+                led.code = events[k].code;
+                led.value = events[k].value;
+                ssize_t n = write(d->fd, &led, sizeof led);
+                (void)n;
+            }
+    }
+}
+
+/* The reader: every listed node, the nodes' copies, the wake and the
+   /dev/input watch in one epoll set. Once it runs, it alone adds and
+   removes nodes, so a node's descriptor stays open while it reads it. */
 static void *reader(void *arg)
 {
     (void)arg;
     struct epoll_event ready[16];
-    struct input_event events[64];
     for (;;) {
         int n = epoll_wait(reader_epoll, ready, 16, -1);
         if (n < 0) {
@@ -3554,31 +4234,18 @@ static void *reader(void *arg)
             uint64_t id = ready[i].data.u64;
             if (!id) {
                 read_watch();
-                continue;
-            }
-            for (;;) {
-                pthread_mutex_lock(&ui);
-                struct node *d = node_by_id(id);
-                int fd = d ? d->fd : -1;
-                pthread_mutex_unlock(&ui);
-                if (fd < 0)
-                    break;
-                ssize_t got = read(fd, events, sizeof events);
-                if (got < 0 && errno == EINTR)
-                    continue;
-                if (got < 0 && errno == EAGAIN)
-                    break;
-                pthread_mutex_lock(&ui);
-                d = node_by_id(id);
-                if (d && got < (ssize_t)sizeof events[0]) {
-                    remove_node(d);
-                    d = NULL;
+            } else if (id == WAKE_KEY) {
+                uint64_t count;
+                ssize_t got = read(reader_wake, &count, sizeof count);
+                (void)got;
+                for (struct node *d = nodes, *next; d; d = next) {
+                    next = d->next;
+                    read_node(d->id);
                 }
-                for (ssize_t k = 0; d && k < got / (ssize_t)sizeof events[0]; k++)
-                    node_event(d, &events[k]);
-                pthread_mutex_unlock(&ui);
-                if (!d)
-                    break;
+            } else if (id & MIRROR_KEY) {
+                read_mirror(id & ~MIRROR_KEY);
+            } else {
+                read_node(id);
             }
         }
     }
@@ -3603,6 +4270,18 @@ static void reader_start(void)
             reader_inotify = -1;
         }
     }
+    int wake = eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+    if (wake >= 0) {
+        struct epoll_event watch = { .events = EPOLLIN };
+        watch.data.u64 = WAKE_KEY;
+        if (epoll_ctl(reader_epoll, EPOLL_CTL_ADD, wake, &watch) < 0) {
+            close(wake);
+            wake = -1;
+        }
+    }
+    pthread_mutex_lock(&ui);
+    reader_wake = wake;
+    pthread_mutex_unlock(&ui);
     DIR *dir = opendir("/dev/input");
     if (dir) {
         struct dirent *e;

@@ -15,3 +15,7 @@ ACTION=="bind", SUBSYSTEM=="hid", DRIVER=="playstation", RUN+="/usr/lib/padforge
 # Raw Gadget's node, which the bridge opens to play the box's device on the
 # USB device controller, goes to the box's group alone.
 KERNEL=="raw-gadget", GROUP="_padforge", MODE="0660"
+# uinput's node, which the box opens to make a copy of each keyboard and
+# mouse it grabs while PadForge holds a mapped key back (winshim.c,
+# SetWindowsHookExW), goes to the box's group alone as well.
+KERNEL=="uinput", GROUP="_padforge", MODE="0660"

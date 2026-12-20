@@ -7,7 +7,7 @@ Description=PadForge Embedded
 [Service]
 # A system user that install.sh makes. The input group opens the
 # controllers' event and hidraw nodes, and the box's own group opens
-# /dev/raw-gadget (70-padforge-embedded.rules).
+# /dev/raw-gadget and /dev/uinput (70-padforge-embedded.rules).
 User=_padforge
 Group=_padforge
 SupplementaryGroups=input

@@ -11,8 +11,13 @@
    Its keys reach the Linux console in front, so switch first to a console
    with no login prompt (sudo chvt 8) and back after. It prints product
    names, codes and results only: no device path, and no vendor or product
-   id but the test devices' own. It exits 0 when every check passes. */
+   id but the test devices' own. It exits 0 when every check passes.
+
+   Its low-level hooks grab every keyboard and mouse of the board while they
+   are set, the board's own keyboard among them, whose keys reach the
+   console through the copy winshim makes of it. */
 #define _GNU_SOURCE
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <linux/uinput.h>
@@ -120,6 +125,21 @@ _Static_assert(sizeof(RAWINPUTDEVICELIST) == 16, "RAWINPUTDEVICELIST");
 _Static_assert(sizeof(RID_DEVICE_INFO) == 32, "RID_DEVICE_INFO");
 _Static_assert(sizeof(HIDD_ATTRIBUTES) == 12, "HIDD_ATTRIBUTES");
 
+/* PadForge's hook structures, InputHookManager.cs 160-179. */
+typedef struct
+{
+    uint32_t vkCode, scanCode, flags, time;
+    uintptr_t dwExtraInfo;
+} KBDLLHOOKSTRUCT;
+typedef struct
+{
+    int32_t pt_x, pt_y;
+    uint32_t mouseData, flags, time;
+    uintptr_t dwExtraInfo;
+} MSLLHOOKSTRUCT;
+_Static_assert(sizeof(KBDLLHOOKSTRUCT) == 24, "KBDLLHOOKSTRUCT");
+_Static_assert(sizeof(MSLLHOOKSTRUCT) == 32, "MSLLHOOKSTRUCT");
+
 uint16_t RegisterClassExW(const WNDCLASSEXW *);
 int UnregisterClassW(const char16_t *, HANDLE);
 HANDLE CreateWindowExW(uint32_t, const char16_t *, const char16_t *, uint32_t, int, int, int, int, HANDLE, HANDLE,
@@ -135,6 +155,8 @@ int PostMessageW(HANDLE, uint32_t, intptr_t, intptr_t);
 int PostThreadMessage(uint32_t, uint32_t, intptr_t, intptr_t);
 int PostThreadMessageW(uint32_t, uint32_t, intptr_t, intptr_t);
 HANDLE SetWindowsHookExW(int, intptr_t (*)(int, intptr_t, intptr_t), HANDLE, uint32_t);
+int UnhookWindowsHookEx(HANDLE);
+intptr_t CallNextHookEx(HANDLE, int, intptr_t, intptr_t);
 uint32_t GetCurrentThreadId(void);
 HANDLE GetModuleHandleW(const char16_t *);
 int RegisterRawInputDevices(const RAWINPUTDEVICE *, uint32_t, uint32_t);
@@ -154,6 +176,10 @@ int16_t GetAsyncKeyState(int);
 #define WM_SYSKEYDOWN 0x0104u
 #define WM_SYSKEYUP 0x0105u
 #define WM_APP_MOUSE 0x8001u
+#define WM_RBUTTONDOWN 0x0204u
+#define WM_RBUTTONUP 0x0205u
+#define WM_XBUTTONDOWN 0x020Bu
+#define WM_XBUTTONUP 0x020Cu
 #define HWND_MESSAGE ((HANDLE)(intptr_t)-3)
 #define INVALID_HANDLE_VALUE ((HANDLE)(intptr_t)-1)
 #define RIDEV_REMOVE 0x1u
@@ -435,11 +461,11 @@ static void key(int fd, int code, int value)
     syn(fd);
 }
 
-enum { KEYS = 1, REL = 2, HIRES = 4, ABSOLUTE = 8, LEDS = 16, STICK = 32, NOBUTTONS = 64, REMOTEKEYS = 128 };
+enum { KEYS = 1, REL = 2, HIRES = 4, ABSOLUTE = 8, LEDS = 16, STICK = 32, NOBUTTONS = 64, REMOTEKEYS = 128, GAMEPAD = 256 };
 
 static int make_device(const char *name, int caps)
 {
-    int fd = open("/dev/uinput", O_WRONLY | O_NONBLOCK | O_CLOEXEC);
+    int fd = open("/dev/uinput", O_RDWR | O_NONBLOCK | O_CLOEXEC);
     if (fd < 0) {
         perror("open /dev/uinput");
         exit(2);
@@ -463,6 +489,8 @@ static int make_device(const char *name, int caps)
     }
     if (caps & STICK)
         ioctl(fd, UI_SET_PROPBIT, INPUT_PROP_POINTING_STICK);
+    if (caps & GAMEPAD)
+        ioctl(fd, UI_SET_KEYBIT, BTN_SOUTH);
     if (caps & LEDS) {
         ioctl(fd, UI_SET_EVBIT, EV_LED);
         ioctl(fd, UI_SET_LEDBIT, LED_NUML);
@@ -763,18 +791,18 @@ static void post_mouse(HANDLE hwnd, int listen)
     EQ(listen ? "mouse registration error" : "mouse removal error", error, 0);
 }
 
-/* The hook thread, as InputHookManager.HookThreadProc runs it
-   (InputHookManager.cs 648-685): both low-level hooks asked for, the start
-   signaled, then a pump until WM_QUIT. It waits after the signal until the
-   test lets it go, so the WM_QUIT is posted before its first GetMessageW. */
+/* A first hook thread, before any device: three hooks asked for that Wine
+   refuses (hook.c 78-116), the start signaled, then a pump until WM_QUIT.
+   It waits after the signal until the test lets it go, so the WM_QUIT is
+   posted before its first GetMessageW. */
 struct hook_thread {
     pthread_t thread;
     pthread_mutex_t lock;
     pthread_cond_t cond;
     int ready, go;
     uint32_t tid;
-    HANDLE keyboard, mouse;
-    int keyboard_errno, mouse_errno;
+    HANDLE keyboard, mouse, other;
+    int keyboard_errno, mouse_errno, other_errno;
     int messages;
 };
 
@@ -792,11 +820,14 @@ static void *hook_main(void *arg)
     h->tid = GetCurrentThreadId();
     HANDLE module = GetModuleHandleW(NULL);
     errno = 0;
-    h->keyboard = SetWindowsHookExW(13 /* WH_KEYBOARD_LL */, hook_proc, module, 0);
+    h->keyboard = SetWindowsHookExW(13 /* WH_KEYBOARD_LL */, NULL, module, 0);
     h->keyboard_errno = errno;
     errno = 0;
-    h->mouse = SetWindowsHookExW(14 /* WH_MOUSE_LL */, hook_proc, module, 0);
+    h->mouse = SetWindowsHookExW(14 /* WH_MOUSE_LL */, hook_proc, module, h->tid);
     h->mouse_errno = errno;
+    errno = 0;
+    h->other = SetWindowsHookExW(2 /* WH_KEYBOARD */, hook_proc, module, 0);
+    h->other_errno = errno;
     pthread_mutex_lock(&h->lock);
     h->ready = 1;
     pthread_cond_broadcast(&h->cond);
@@ -807,6 +838,223 @@ static void *hook_main(void *arg)
     while (GetMessageW(&msg, NULL, 0, 0))
         h->messages++;
     return NULL;
+}
+
+/* ---- Low-level hooks, as InputHookManager sets them ---- */
+
+/* One call of a test hook: the keyboard's vkCode, scanCode and flags, or
+   the mouse's mouseData, flags and point. */
+struct hook_call
+{
+    int code;
+    intptr_t wparam;
+    uint32_t a, b, c;
+};
+
+static pthread_mutex_t call_lock = PTHREAD_MUTEX_INITIALIZER;
+static struct hook_call calls[512];
+static unsigned call_count, call_read;
+static HANDLE live_keyboard, live_mouse;
+static volatile int late_ms; /* the next keyboard call answers this late */
+
+static void note_call(int code, intptr_t wparam, uint32_t a, uint32_t b, uint32_t c)
+{
+    pthread_mutex_lock(&call_lock);
+    if (call_count < sizeof calls / sizeof calls[0])
+        calls[call_count++] = (struct hook_call){ code, wparam, a, b, c };
+    pthread_mutex_unlock(&call_lock);
+}
+
+/* PadForge's callbacks hold an event back by answering 1 and pass the rest
+   through CallNextHookEx (InputHookManager.cs 691-705 and 780-794). These
+   hold back S and the right button. */
+static intptr_t live_keyboard_proc(int code, intptr_t wparam, intptr_t lparam)
+{
+    const KBDLLHOOKSTRUCT *k = (const KBDLLHOOKSTRUCT *)lparam;
+    note_call(code, wparam, k->vkCode, k->scanCode, k->flags);
+    if (late_ms) {
+        int ms = late_ms;
+        late_ms = 0;
+        sleep_ms(ms);
+    }
+    if (code == 0 && k->vkCode == 0x53)
+        return 1;
+    return CallNextHookEx(live_keyboard, code, wparam, lparam);
+}
+
+static intptr_t live_mouse_proc(int code, intptr_t wparam, intptr_t lparam)
+{
+    const MSLLHOOKSTRUCT *m = (const MSLLHOOKSTRUCT *)lparam;
+    note_call(code, wparam, m->mouseData, m->flags, (uint32_t)(m->pt_x | m->pt_y));
+    if (code == 0 && (wparam == WM_RBUTTONDOWN || wparam == WM_RBUTTONUP))
+        return 1;
+    return CallNextHookEx(live_mouse, code, wparam, lparam);
+}
+
+/* The thread, as HookThreadProc runs it (InputHookManager.cs 648-685): both
+   hooks set, a pump until WM_QUIT, then both removed. */
+struct live_hooks {
+    pthread_t thread;
+    pthread_mutex_t lock;
+    pthread_cond_t cond;
+    int ready;
+    uint32_t tid;
+    HANDLE keyboard, mouse;
+    int keyboard_errno, mouse_errno, unhooked_keyboard, unhooked_mouse, again, again_errno;
+};
+
+static void *live_main(void *arg)
+{
+    struct live_hooks *h = arg;
+    h->tid = GetCurrentThreadId();
+    HANDLE module = GetModuleHandleW(NULL);
+    errno = 0;
+    h->keyboard = live_keyboard = SetWindowsHookExW(13, live_keyboard_proc, module, 0);
+    h->keyboard_errno = errno;
+    errno = 0;
+    h->mouse = live_mouse = SetWindowsHookExW(14, live_mouse_proc, module, 0);
+    h->mouse_errno = errno;
+    pthread_mutex_lock(&h->lock);
+    h->ready = 1;
+    pthread_cond_broadcast(&h->cond);
+    pthread_mutex_unlock(&h->lock);
+    MSG msg;
+    while (GetMessageW(&msg, NULL, 0, 0))
+        ;
+    h->unhooked_keyboard = UnhookWindowsHookEx(h->keyboard);
+    h->unhooked_mouse = UnhookWindowsHookEx(h->mouse);
+    errno = 0;
+    h->again = UnhookWindowsHookEx(h->keyboard);
+    h->again_errno = errno;
+    return NULL;
+}
+
+static int next_call(struct hook_call *out, long ms)
+{
+    for (long waited = 0;; waited += 5) {
+        pthread_mutex_lock(&call_lock);
+        int got = call_read < call_count;
+        if (got)
+            out[0] = calls[call_read++];
+        pthread_mutex_unlock(&call_lock);
+        if (got)
+            return 1;
+        if (waited >= ms)
+            return 0;
+        sleep_ms(5);
+    }
+}
+
+static void expect_key_call(const char *what, intptr_t message, uint32_t vk, uint32_t scan, uint32_t flags)
+{
+    struct hook_call k;
+    char label[160];
+    snprintf(label, sizeof label, "%s: the keyboard hook is called", what);
+    int got = next_call(&k, 1000);
+    check(got, label, got, 1);
+    if (!got)
+        return;
+    snprintf(label, sizeof label, "%s: code", what);
+    EQ(label, k.code, 0);
+    snprintf(label, sizeof label, "%s: message", what);
+    EQ(label, k.wparam, message);
+    snprintf(label, sizeof label, "%s: vkCode", what);
+    EQ(label, k.a, vk);
+    snprintf(label, sizeof label, "%s: scanCode", what);
+    EQ(label, k.b, scan);
+    snprintf(label, sizeof label, "%s: flags", what);
+    EQ(label, k.c, flags);
+}
+
+static void expect_mouse_call(const char *what, intptr_t message, uint32_t data)
+{
+    struct hook_call m;
+    char label[160];
+    snprintf(label, sizeof label, "%s: the mouse hook is called", what);
+    int got = next_call(&m, 1000);
+    check(got, label, got, 1);
+    if (!got)
+        return;
+    snprintf(label, sizeof label, "%s: code", what);
+    EQ(label, m.code, 0);
+    snprintf(label, sizeof label, "%s: message", what);
+    EQ(label, m.wparam, message);
+    snprintf(label, sizeof label, "%s: mouseData", what);
+    EQ(label, m.a, data);
+    snprintf(label, sizeof label, "%s: flags", what);
+    EQ(label, m.b, 0);
+    snprintf(label, sizeof label, "%s: point", what);
+    EQ(label, m.c, 0);
+}
+
+static void expect_no_call(const char *what, long ms)
+{
+    struct hook_call k;
+    char label[160];
+    snprintf(label, sizeof label, "%s: no hook call", what);
+    int got = next_call(&k, ms);
+    check(!got, label, got, 0);
+}
+
+/* The event node of the named device, opened for reading and writing: the
+   copy winshim makes of it when copy is set, which its physical path marks,
+   or else the device itself. -1 when none is there within ms. */
+static int open_node(const char *name, int copy, long ms)
+{
+    for (long waited = 0;; waited += 50) {
+        DIR *dir = opendir("/dev/input");
+        struct dirent *e;
+        while (dir && (e = readdir(dir))) {
+            if (strncmp(e->d_name, "event", 5))
+                continue;
+            char node[300];
+            snprintf(node, sizeof node, "/dev/input/%s", e->d_name);
+            int fd = open(node, O_RDWR | O_NONBLOCK | O_CLOEXEC);
+            if (fd < 0)
+                continue;
+            char n[256] = "", phys[64] = "";
+            ioctl(fd, EVIOCGNAME(sizeof n - 1), n);
+            ioctl(fd, EVIOCGPHYS(sizeof phys - 1), phys);
+            if (!strcmp(n, name) && (strcmp(phys, "winshim-copy") == 0) == (copy != 0)) {
+                closedir(dir);
+                return fd;
+            }
+            close(fd);
+        }
+        if (dir)
+            closedir(dir);
+        if (waited >= ms)
+            return -1;
+        sleep_ms(50);
+    }
+}
+
+static void node_drain(int fd)
+{
+    struct input_event e;
+    while (read(fd, &e, sizeof e) == (ssize_t)sizeof e)
+        ;
+}
+
+/* Whether node fd gives the event within ms. Other events are passed over. */
+static int node_saw(int fd, int type, int code, int value, long ms)
+{
+    for (long waited = 0;; waited += 10) {
+        struct input_event e;
+        while (read(fd, &e, sizeof e) == (ssize_t)sizeof e)
+            if (e.type == type && e.code == code && e.value == value)
+                return 1;
+        if (waited >= ms)
+            return 0;
+        sleep_ms(10);
+    }
+}
+
+static long since_ms(const struct timespec *t0)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (t.tv_sec - t0->tv_sec) * 1000L + (t.tv_nsec - t0->tv_nsec) / 1000000L;
 }
 
 static uint32_t idle_tid;
@@ -838,9 +1086,12 @@ int main(void)
     EQ("thread message to a thread with no queue error", errno, 87);
     pthread_join(idle, NULL);
 
-    /* The hooks are refused, and the refusal makes the thread's queue, so
-       Stop's WM_QUIT (InputHookManager.cs 505-517) reaches the thread even
-       before its first GetMessageW. */
+    /* Three hooks Wine refuses (hook.c 78-116): no procedure, a low-level
+       hook for one thread, and a kind the box does not keep. Each refusal
+       makes the thread's queue, so Stop's WM_QUIT (InputHookManager.cs
+       505-517) reaches the thread even before its first GetMessageW. None
+       starts the reader, so the keyboard below is still found by its first
+       scan. */
     struct hook_thread h = {0};
     pthread_mutex_init(&h.lock, NULL);
     pthread_cond_init(&h.cond, NULL);
@@ -849,10 +1100,12 @@ int main(void)
     while (!h.ready)
         pthread_cond_wait(&h.cond, &h.lock);
     pthread_mutex_unlock(&h.lock);
-    check(h.keyboard == NULL, "the keyboard hook is refused", h.keyboard != NULL, 0);
-    EQ("the keyboard hook error", h.keyboard_errno, 50);
-    check(h.mouse == NULL, "the mouse hook is refused", h.mouse != NULL, 0);
-    EQ("the mouse hook error", h.mouse_errno, 50);
+    check(h.keyboard == NULL, "a hook with no procedure is refused", h.keyboard != NULL, 0);
+    EQ("a hook with no procedure error", h.keyboard_errno, 1427);
+    check(h.mouse == NULL, "a low-level hook for one thread is refused", h.mouse != NULL, 0);
+    EQ("a low-level hook for one thread error", h.mouse_errno, 1429);
+    check(h.other == NULL, "a WH_KEYBOARD hook is refused", h.other != NULL, 0);
+    EQ("a WH_KEYBOARD hook error", h.other_errno, 50);
     errno = 0;
     EQ("quit posted to the hook thread before its pump", PostThreadMessageW(h.tid, WM_QUIT, 0, 0), 1);
     EQ("quit to the hook thread error", errno, 0);
@@ -1264,6 +1517,222 @@ int main(void)
     check(!(GetAsyncKeyState(0x10) & 0x8000), "Shift let go when the combo left", 1, 0);
     destroy_device(pfd);
     destroy_device(afd);
+
+    /* Low-level hooks, set and removed as InputHookManager does. While they
+       are set, each keyboard and mouse is grabbed and given a copy, once no
+       key is held on it, and the hooks' answers decide what reaches the
+       records and the copy. */
+    {
+        int real = open_node("shimtest keyboard", 0, 1000);
+        check(real >= 0, "the test keyboard's node opens", real >= 0, 1);
+        int gfd = make_device("shimtest gamepad keys", KEYS | GAMEPAD);
+        struct listed gk = wait_listed("shimtest gamepad keys", RIM_TYPEKEYBOARD, 1, 3000);
+        expect_listed("keyboard with a gamepad button", gk.handle ? &gk : NULL, RIM_TYPEKEYBOARD);
+        int greal = open_node("shimtest gamepad keys", 0, 1000);
+        int hfd = make_device("shimtest hook mouse", REL);
+        struct listed hm = wait_listed("shimtest hook mouse", RIM_TYPEMOUSE, 1, 3000);
+        expect_listed("hook mouse", hm.handle ? &hm : NULL, RIM_TYPEMOUSE);
+        key(kfd, KEY_W, 1);
+        expect_key("W held before the hooks", K, 0x11, 0, 0x57, WM_KEYDOWN);
+
+        struct live_hooks lh;
+        memset(&lh, 0, sizeof lh);
+        pthread_mutex_init(&lh.lock, NULL);
+        pthread_cond_init(&lh.cond, NULL);
+        pthread_create(&lh.thread, NULL, live_main, &lh);
+        pthread_mutex_lock(&lh.lock);
+        while (!lh.ready)
+            pthread_cond_wait(&lh.cond, &lh.lock);
+        pthread_mutex_unlock(&lh.lock);
+        check(lh.keyboard != NULL, "the keyboard hook is set", lh.keyboard != NULL, 1);
+        EQ("the keyboard hook error", lh.keyboard_errno, 0);
+        check(lh.mouse != NULL, "the mouse hook is set", lh.mouse != NULL, 1);
+        EQ("the mouse hook error", lh.mouse_errno, 0);
+        int copy = open_node("shimtest keyboard", 1, 2000);
+        check(copy >= 0, "the test keyboard gets a copy", copy >= 0, 1);
+        int mcopy = open_node("shimtest hook mouse", 1, 2000);
+        check(mcopy >= 0, "the hook mouse gets a copy", mcopy >= 0, 1);
+        int gcopy = open_node("shimtest gamepad keys", 1, 300);
+        check(gcopy < 0, "a keyboard with a gamepad button gets no copy", gcopy >= 0, 0);
+        if (gcopy >= 0)
+            close(gcopy);
+        {
+            struct listed all[64];
+            unsigned count = list_devices(all, 64), copies = 0;
+            for (unsigned i = 0; i < count; i++)
+                if (!strcmp(all[i].product, "shimtest keyboard"))
+                    copies++;
+            EQ("the copy is not listed", copies, 1);
+        }
+
+        /* W was held when the hooks were set, so its node is not grabbed
+           yet, and W's break reaches another reader of the node. */
+        if (real >= 0)
+            node_drain(real);
+        key(kfd, KEY_W, 0);
+        expect_key_call("W break", WM_KEYUP, 0x57, 0x11, 0x80);
+        expect_key("W break under the hooks", K, 0x11, 1, 0x57, WM_KEYUP);
+        check(real >= 0 && node_saw(real, EV_KEY, KEY_W, 0, 500), "W's break reaches the node's other reader", 0, 1);
+        sleep_ms(200);
+
+        /* A goes on to its record, the copy and the hook. The grabbed node's
+           other reader sees none of it. */
+        if (real >= 0)
+            node_drain(real);
+        if (copy >= 0)
+            node_drain(copy);
+        key(kfd, KEY_A, 1);
+        expect_key_call("A make", WM_KEYDOWN, 0x41, 0x1E, 0);
+        expect_key("A make under the hooks", K, 0x1E, 0, 0x41, WM_KEYDOWN);
+        check(copy >= 0 && node_saw(copy, EV_KEY, KEY_A, 1, 500), "A's make reaches the copy", 0, 1);
+        key(kfd, KEY_A, 2);
+        expect_key_call("A repeat", WM_KEYDOWN, 0x41, 0x1E, 0);
+        expect_key("A repeat under the hooks", K, 0x1E, 0, 0x41, WM_KEYDOWN);
+        check(copy >= 0 && node_saw(copy, EV_KEY, KEY_A, 2, 500), "A's repeat reaches the copy", 0, 1);
+        key(kfd, KEY_A, 0);
+        expect_key_call("A break", WM_KEYUP, 0x41, 0x1E, 0x80);
+        expect_key("A break under the hooks", K, 0x1E, 1, 0x41, WM_KEYUP);
+        check(copy >= 0 && node_saw(copy, EV_KEY, KEY_A, 0, 500), "A's break reaches the copy", 0, 1);
+        check(real >= 0 && !node_saw(real, EV_KEY, KEY_A, 1, 100), "the grabbed node's other reader sees no A", 1, 0);
+
+        /* S is held back: no record, no key state, nothing on the copy. */
+        key(kfd, KEY_S, 1);
+        expect_key_call("S make", WM_KEYDOWN, 0x53, 0x1F, 0);
+        expect_none("S make held back", K, 200);
+        check(!(GetAsyncKeyState(0x53) & 0x8000), "S held back is not down", 1, 0);
+        key(kfd, KEY_S, 0);
+        expect_key_call("S break", WM_KEYUP, 0x53, 0x1F, 0x80);
+        expect_none("S break held back", K, 200);
+        check(copy >= 0 && !node_saw(copy, EV_KEY, KEY_S, 1, 100), "S does not reach the copy", 1, 0);
+
+        /* Right Ctrl: the hook sees the right key itself, with
+           LLKHF_EXTENDED, and the record the plain key. */
+        key(kfd, KEY_RIGHTCTRL, 1);
+        expect_key_call("RCtrl make", WM_KEYDOWN, 0xA3, 0x1D, 0x01);
+        expect_key("RCtrl make under the hooks", K, 0x1D, 2, 0x11, WM_KEYDOWN);
+        key(kfd, KEY_RIGHTCTRL, 0);
+        expect_key_call("RCtrl break", WM_KEYUP, 0xA3, 0x1D, 0x81);
+        expect_key("RCtrl break under the hooks", K, 0x1D, 3, 0x11, WM_KEYUP);
+
+        /* The keyboard with a gamepad button is not grabbed: the hook sees
+           its keys, and so does another reader of its node. */
+        if (greal >= 0 && gk.handle) {
+            node_drain(greal);
+            key(gfd, KEY_Q, 1);
+            expect_key_call("gamepad keyboard Q make", WM_KEYDOWN, 0x51, 0x10, 0);
+            expect_key("gamepad keyboard Q make", gk.handle, 0x10, 0, 0x51, WM_KEYDOWN);
+            check(node_saw(greal, EV_KEY, KEY_Q, 1, 500), "the ungrabbed node's other reader sees Q", 0, 1);
+            key(gfd, KEY_Q, 0);
+            expect_key_call("gamepad keyboard Q break", WM_KEYUP, 0x51, 0x10, 0x80);
+            expect_key("gamepad keyboard Q break", gk.handle, 0x10, 1, 0x51, WM_KEYUP);
+        }
+
+        /* The mouse: the right button is held back, the side button goes on
+           with its X number, and motion calls no hook. */
+        if (mcopy >= 0 && hm.handle) {
+            node_drain(mcopy);
+            key(hfd, BTN_RIGHT, 1);
+            expect_mouse_call("right down", WM_RBUTTONDOWN, 0);
+            expect_none("right down held back", hm.handle, 200);
+            key(hfd, BTN_RIGHT, 0);
+            expect_mouse_call("right up", WM_RBUTTONUP, 0);
+            expect_none("right up held back", hm.handle, 200);
+            check(!node_saw(mcopy, EV_KEY, BTN_RIGHT, 1, 100), "the right button does not reach the copy", 1, 0);
+            key(hfd, BTN_SIDE, 1);
+            expect_mouse_call("side down", WM_XBUTTONDOWN, 1u << 16);
+            expect_mouse("side down under the hooks", hm.handle, 0, 0x0040, 0, 0, 0);
+            check(node_saw(mcopy, EV_KEY, BTN_SIDE, 1, 500), "the side button reaches the copy", 0, 1);
+            key(hfd, BTN_SIDE, 0);
+            expect_mouse_call("side up", WM_XBUTTONUP, 1u << 16);
+            expect_mouse("side up under the hooks", hm.handle, 0, 0x0080, 0, 0, 0);
+            emit(hfd, EV_REL, REL_X, 5);
+            syn(hfd);
+            expect_mouse("motion under the hooks", hm.handle, 0, 0, 0, 5, 0);
+            check(node_saw(mcopy, EV_REL, REL_X, 5, 500), "motion reaches the copy", 0, 1);
+            expect_no_call("motion", 100);
+        }
+
+        /* A light set on the copy reaches the keyboard. */
+        if (copy >= 0 && real >= 0) {
+            unsigned long on_copy = 0, on_real = 0;
+            ioctl(copy, EVIOCGLED(sizeof on_copy), &on_copy);
+            ioctl(real, EVIOCGLED(sizeof on_real), &on_real);
+            EQ("the copy's lights are the keyboard's", on_copy & 7, on_real & 7);
+            int was = (int)((on_copy >> LED_CAPSL) & 1);
+            node_drain(kfd);
+            emit(copy, EV_LED, LED_CAPSL, !was);
+            check(node_saw(kfd, EV_LED, LED_CAPSL, !was, 1000), "Caps Lock set on the copy reaches the keyboard", 0, 1);
+            emit(copy, EV_LED, LED_CAPSL, was);
+            check(node_saw(kfd, EV_LED, LED_CAPSL, was, 1000), "Caps Lock put back on the copy reaches the keyboard", 0,
+                  1);
+        }
+
+        /* A hook that answers late is waited for 2 s, its event goes on,
+           and until it answers the thread's hooks are passed over. */
+        late_ms = 2600;
+        struct timespec t0;
+        clock_gettime(CLOCK_MONOTONIC, &t0);
+        key(kfd, KEY_E, 1);
+        struct rec late;
+        int got = next_record(K, 3500, &late);
+        long took = since_ms(&t0);
+        check(got && late.u.k.VKey == 0x45 && late.u.k.Flags == 0, "E goes on when its hook answers late", got, 1);
+        check(took >= 1900 && took <= 2500, "the late hook is waited for 2 s", took, 2000);
+        expect_key_call("E make, answered late", WM_KEYDOWN, 0x45, 0x12, 0);
+        clock_gettime(CLOCK_MONOTONIC, &t0);
+        key(kfd, KEY_E, 0);
+        expect_key("E break while the hook is late", K, 0x12, 1, 0x45, WM_KEYUP);
+        took = since_ms(&t0);
+        check(took < 300, "a hook still late is passed over at once", took, 0);
+        expect_no_call("E break while the hook is late", 100);
+        sleep_ms(800);
+        key(kfd, KEY_A, 1);
+        expect_key_call("A make after the late hook", WM_KEYDOWN, 0x41, 0x1E, 0);
+        expect_key("A make after the late hook", K, 0x1E, 0, 0x41, WM_KEYDOWN);
+        key(kfd, KEY_A, 0);
+        expect_key_call("A break after the late hook", WM_KEYUP, 0x41, 0x1E, 0x80);
+        expect_key("A break after the late hook", K, 0x1E, 1, 0x41, WM_KEYUP);
+
+        /* Stop: the pump ends, the hooks go, and the copies with them. */
+        EQ("quit posted to the hook thread", PostThreadMessageW(lh.tid, WM_QUIT, 0, 0), 1);
+        struct timespec until;
+        clock_gettime(CLOCK_REALTIME, &until);
+        until.tv_sec += 2;
+        check(pthread_timedjoin_np(lh.thread, NULL, &until) == 0, "the hook thread ends", 0, 1);
+        EQ("the keyboard hook is removed", lh.unhooked_keyboard, 1);
+        EQ("the mouse hook is removed", lh.unhooked_mouse, 1);
+        EQ("a removed hook is not removed again", lh.again, 0);
+        EQ("a removed hook error", lh.again_errno, 1404);
+        int left = 0;
+        for (int i = 0; i < 40 && !left; i++) {
+            int fd = open_node("shimtest keyboard", 1, 0);
+            if (fd >= 0) {
+                close(fd);
+                sleep_ms(50);
+            } else {
+                left = 1;
+            }
+        }
+        check(left, "the copy goes with the hooks", left, 1);
+        if (real >= 0)
+            node_drain(real);
+        key(kfd, KEY_A, 1);
+        check(real >= 0 && node_saw(real, EV_KEY, KEY_A, 1, 500), "the node's other reader sees A again", 0, 1);
+        expect_key("A make after the hooks", K, 0x1E, 0, 0x41, WM_KEYDOWN);
+        key(kfd, KEY_A, 0);
+        expect_key("A break after the hooks", K, 0x1E, 1, 0x41, WM_KEYUP);
+        expect_no_call("A after the hooks", 100);
+        if (copy >= 0)
+            close(copy);
+        if (mcopy >= 0)
+            close(mcopy);
+        if (real >= 0)
+            close(real);
+        if (greal >= 0)
+            close(greal);
+        destroy_device(gfd);
+        destroy_device(hfd);
+    }
 
     /* Stop, as RawInputListener.Stop posts WM_QUIT to the window. */
     EQ("quit posted to the window", PostMessageW(p.hwnd, WM_QUIT, 0, 0), 1);
