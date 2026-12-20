@@ -260,7 +260,6 @@ PadForge.App/Services/RtssOverlay.cs
 PadForge.App/Services/WebControllerServer.cs
 PadForge.App/Services/WebMenusService.cs
 PadForge.App/ViewModels/DashboardViewModel.cs
-PadForge.App/ViewModels/DevicesViewModel.Board.cs
 PadForge.App/ViewModels/DevicesViewModel.List.cs
 PadForge.App/ViewModels/DevicesViewModel.Pick.cs
 PadForge.App/ViewModels/DevicesViewModel.SettingResets.cs
