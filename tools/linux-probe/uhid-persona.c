@@ -31,12 +31,21 @@
    as persona.c applies them: the rolling byte, the sensor clock in its ticks
    since the first report, and the report counter.
 
+   A reply line answers an output report: "reply N" and then hex bytes,
+   the first N of them a prefix and the rest an input report. Each output
+   report that begins with a reply's prefix, byte 0 included, which uhid
+   passes as the writer gave it (uhid_hid_output_raw in drivers/hid/uhid.c),
+   is answered with that reply's input report at once, the first matching
+   line winning. A pad that answers its commands on its input endpoint,
+   such as a Flydigi Apex 6 Pro on its receiver, is made this way.
+
    It prints the kernel's events: START with its flags, OPEN, CLOSE and STOP,
    each feature read with its report ID and the length answered, each write
    with its ID and length, and for each output report the bytes that changed
    since the last report with the same ID (every nonzero byte the first
-   time), as offset=value pairs in hex. Feature data is never printed, since
-   a feature answer can carry a device address.
+   time), as offset=value pairs in hex, and REPLY with the reply line's
+   number for each answer sent. Feature data and replies are never
+   printed, since a feature answer can carry a device address.
 
    Usage: uhid-persona FILE SECONDS [pulse OFFSET MASK | stroke OFFSET]
    (needs write access to /dev/uhid). With pulse, MASK's bits in the input
@@ -66,6 +75,7 @@
 #define MAX_FEATURES 64
 #define MAX_REPORT 1024
 #define MAX_COUNTERS 8
+#define MAX_REPLIES 32
 
 struct blob {
     uint8_t *b;
@@ -75,6 +85,11 @@ struct blob {
 struct feature {
     int id, size;
     uint8_t data[256];
+};
+
+struct reply {
+    size_t match, size;
+    uint8_t prefix[MAX_REPORT], report[MAX_REPORT];
 };
 
 enum counter_kind { ROLLING, CLOCK, COUNT, SPLIT12 };
@@ -96,6 +111,8 @@ static uint8_t report[MAX_REPORT];
 static size_t report_len;
 static struct counter counters[MAX_COUNTERS];
 static int ncounters;
+static struct reply replies[MAX_REPLIES];
+static int nreplies;
 
 /* The device as it runs. */
 static int fd = -1;
@@ -264,6 +281,20 @@ static void load(const char *path)
                 die("counter outside the report", line);
             for (int i = 0; i < c->width && c->kind == ROLLING; i++)
                 c->initial |= (unsigned long long)report[c->off + i] << (8 * i);
+        } else if (!strcmp(key, "reply")) {
+            int n = 0;
+            if (nreplies == MAX_REPLIES || sscanf(rest, "%63s%n", a1, &n) != 1)
+                die("bad reply line", line);
+            long match = number(a1, "reply prefix length");
+            struct blob b = hex_blob(rest + n, 2 * MAX_REPORT, "reply");
+            if (match < 1 || match > MAX_REPORT || (size_t)match >= b.n || b.n - (size_t)match > MAX_REPORT)
+                die("a reply needs its prefix and then a report", line);
+            struct reply *r = &replies[nreplies++];
+            r->match = (size_t)match;
+            r->size = b.n - (size_t)match;
+            memcpy(r->prefix, b.b, r->match);
+            memcpy(r->report, b.b + r->match, r->size);
+            free(b.b);
         }
         /* identity, connect, xusb and the msos lines describe the USB side
            only, which a uhid device does not have. */
@@ -397,6 +428,25 @@ static void answer_get_report(const struct uhid_get_report_req *q, const uint8_t
     send_event(&ev);
 }
 
+/* Sends the input report of the first reply whose prefix the output report
+   begins with. */
+static void answer_output(const struct uhid_output_req *o)
+{
+    for (int i = 0; i < nreplies; i++) {
+        const struct reply *r = &replies[i];
+        if (o->size < r->match || memcmp(o->data, r->prefix, r->match))
+            continue;
+        struct uhid_event in;
+        memset(&in, 0, sizeof in);
+        in.type = UHID_INPUT2;
+        in.u.input2.size = (uint16_t)r->size;
+        memcpy(in.u.input2.data, r->report, r->size);
+        send_event(&in);
+        printf("REPLY %d\n", i + 1);
+        return;
+    }
+}
+
 static void answer_set_report(const struct uhid_set_report_req *q)
 {
     struct uhid_event ev;
@@ -489,9 +539,9 @@ int main(int argc, char **argv)
     signal(SIGINT, on_signal);
     struct timespec wall;
     clock_gettime(CLOCK_REALTIME, &wall);
-    printf("CREATED \"%s\" report %zu bytes, %d features, input every %lld us, for %d s at %ld.%03ld\n",
-           (const char *)ev.u.create2.name, report_desc.n, nfeatures, period / 1000, seconds, (long)wall.tv_sec,
-           wall.tv_nsec / 1000000);
+    printf("CREATED \"%s\" report %zu bytes, %d features, %d replies, input every %lld us, for %d s at %ld.%03ld\n",
+           (const char *)ev.u.create2.name, report_desc.n, nfeatures, nreplies, period / 1000, seconds,
+           (long)wall.tv_sec, wall.tv_nsec / 1000000);
     fflush(stdout);
 
     unsigned dev_flags = 0;
@@ -555,6 +605,7 @@ int main(int argc, char **argv)
             break;
         case UHID_OUTPUT:
             log_output(&k.u.output, dev_flags);
+            answer_output(&k.u.output);
             break;
         case UHID_GET_REPORT:
             answer_get_report(&k.u.get_report, now);

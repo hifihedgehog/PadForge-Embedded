@@ -1,0 +1,24 @@
+# persona: a stand-in for a Flydigi Apex 6 Pro on its USB receiver, 37d7:2502, for uhid-persona.c only
+# source: openflydigi ae1a6f0 tests/fixtures/apex6-hardware.json (descriptor, info and versions replies,
+#   captured from a pad through the receiver) and flydigi/mock/apex6.py (frame layout, the status
+#   reply with permission in byte 9 and the acquire reply with the grant in byte 5)
+# note: no reference records the receiver's USB strings, endpoint intervals or packet sizes. The strings
+#   name the stand-in, and both endpoints are 32-byte interrupt endpoints at bInterval 4
+# note: the idle report is a V2 state report (5a a5 ef) with every field 0, which SDL reads as centered
+#   sticks with nothing pressed (SDL_hidapi_flydigi.c HandleStatePacketV2 at a322fcfced). It is sent
+#   while the device is open, whether or not a reader has acquired the pad
+# note: replies are matched on the report ID byte 0 and the frame's first three bytes, so a short
+#   command from SDL gets the same answer as a full-length one from PadForge
+speed full
+device 12 01 00 02 00 00 00 40 d7 37 02 25 00 01 01 02 00 01
+fs-config 09 02 29 00 01 01 00 80 32 09 04 00 00 02 03 00 00 00 09 21 11 01 00 01 22 22 00 07 05 81 03 20 00 04 07 05 01 03 20 00 04
+string 1 42 00 65 00 6e 00 63 00 68 00
+string 2 41 00 70 00 65 00 78 00 20 00 36 00 20 00 73 00 74 00 61 00 6e 00 64 00 2d 00 69 00 6e 00
+hid 0 09 21 11 01 00 01 22 22 00
+report 0 06 a0 ff 09 01 a1 01 09 03 15 00 26 ff 00 75 08 95 20 81 02 09 05 15 00 26 ff 00 75 08 95 20 91 02 c0
+report-ids 0 no
+input 0x81 0 none 5a a5 ef 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
+reply 4 00 5a a5 07 5a a5 07 01 00 16 00 13 00 0a 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 3b
+reply 4 00 5a a5 01 5a a5 01 01 00 96 01 00 00 00 00 0a 45 01 00 90 68 05 09 01 09 00 00 01 42 00 00 10 63 9f 00 4e
+reply 4 00 5a a5 10 5a a5 10 01 00 00 00 00 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 12
+reply 4 00 5a a5 1c 5a a5 1c 01 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 1e
