@@ -319,13 +319,33 @@ namespace System.Windows.Media.Imaging
     }
 
     /// <summary>The box decodes no image file: a decoder finds no frame, as
-    /// BoundedBitmap.FromBytes (40-52) reads a file with none.</summary>
+    /// BoundedBitmap.FromBytes (40-52) reads a file with none, and no
+    /// metadata (BitmapDecoder.cs 618).</summary>
     [BoxModel.WpfShim]
-    public sealed class BitmapDecoder
+    public class BitmapDecoder
     {
-        private BitmapDecoder() { }
+        private protected BitmapDecoder() { }
         public static BitmapDecoder Create(Stream bitmapStream, BitmapCreateOptions createOptions, BitmapCacheOption cacheOption) => new();
         public IReadOnlyList<BitmapFrame> Frames { get; } = Array.Empty<BitmapFrame>();
+        public virtual BitmapMetadata Metadata => null;
+    }
+
+    /// <summary>The decoder WPF's Create picks for a GIF
+    /// (GifBitmapDecoder.cs 18). The box's Create makes none.</summary>
+    [BoxModel.WpfShim]
+    public sealed class GifBitmapDecoder : BitmapDecoder
+    {
+        private GifBitmapDecoder() { }
+    }
+
+    /// <summary>A picture's metadata, read by query (BitmapMetadata.cs 19
+    /// and 1075). The box decodes no image file, so it makes none, and a
+    /// query finds nothing.</summary>
+    [BoxModel.WpfShim]
+    public class BitmapMetadata : ImageMetadata
+    {
+        private BitmapMetadata() { }
+        public object GetQuery(string query) => null;
     }
 
     /// <summary>The box encodes no image file.</summary>

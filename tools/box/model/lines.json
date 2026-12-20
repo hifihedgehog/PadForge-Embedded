@@ -1271,7 +1271,7 @@
       },
       {
         "first": 944,
-        "last": 945
+        "last": 946
       },
       {
         "first": 952,
@@ -1764,7 +1764,8 @@
       "539": "_viewModel.Settings.ThemeChanged += OnThemeChanged;",
       "543": "PadForge.Common.Themes.ThemeManager.Applied += (_, _) => { if (CheckAccess()) UpdateSteelLayer(); };",
       "545": "PadForge.Common.Themes.ThemeManager.Applied += (_, _) => PadForge.Common.Themes.WebThemeSheet.Refresh();",
-      "8058": "PadForge.Common.Themes.ThemeManager.Apply(themeIndex, _viewModel.Settings.SelectedThemeId);"
+      "8058": "PadForge.Common.Themes.ThemeManager.Apply(themeIndex, _viewModel.Settings.SelectedThemeId);",
+      "946": "WireFlydigiScreen();"
     },
     "prefix": "",
     "suffix": "    }\n}"
@@ -3532,6 +3533,13 @@
       },
       {
         "first": 1941,
+        "last": 6475
+      },
+      {
+        "text": "                && flydigi.Identity.HasScreen\n                // 6476, then the box's own line: an Apex 4's send moves the pad\n                // to WinUSB through steps the box lacks,\n                // so the box shows no Controller Screen on an Apex 4's\n                // row.\n                && flydigi.Identity.Model != PadForge.Engine.Flydigi.FlydigiApexModel.Apex4;"
+      },
+      {
+        "first": 6477,
         "last": 8000
       },
       {
@@ -3563,6 +3571,9 @@
       "1939": "catch { /* engine shutting down mid-fire */ }",
       "1940": "};",
       "1942": "// Guide LED macro applier (#209): the poll thread hands",
+      "6474": "row.ShowFlydigiScreen = ud.IsOnline",
+      "6475": "&& PadForge.Common.Input.Flydigi.FlydigiApexService.SessionOf(ud.InstanceGuid) is { } flydigi",
+      "6476": "&& flydigi.Identity.HasScreen;",
       "8000": "ps.IrSmoothing = (padVm.IrSmoothingPercent / 100.0).ToString(System.Globalization.CultureInfo.InvariantCulture);",
       "8001": "ps.PointerMode = string.IsNullOrEmpty(padVm.PointerMode) ? \"Mouse\" : padVm.PointerMode;",
       "8002": "ps.PointerFpsSpeed = padVm.PointerFpsSpeed.ToString(ic);",
@@ -5877,6 +5888,38 @@
     "suffix": "    }\n}"
   },
   {
+    "name": "DevicesPage.FlydigiScreen.cs",
+    "source": "PadForge.App/Views/DevicesPage.xaml.cs",
+    "parts": [
+      {
+        "first": 6,
+        "last": 7
+      },
+      {
+        "first": 12,
+        "last": 13
+      },
+      {
+        "text": "    /// <summary>The Devices page's Controller Screen, a Flydigi Apex pad's\n    /// tool, which opens its screen's dialog, by the page's own lines. The\n    /// box makes one page for the Devices view model\n    /// (PageRoot.SdlMapping.cs).</summary>\n    public partial class DevicesPage : UserControl\n    {"
+      },
+      {
+        "first": 1054,
+        "last": 1055
+      }
+    ],
+    "check": {
+      "6": "using System.Windows;",
+      "7": "using System.Windows.Controls;",
+      "12": "namespace PadForge.Views",
+      "13": "{",
+      "24": "public partial class DevicesPage : UserControl",
+      "1054": "private void FlydigiScreen_Click(object sender, RoutedEventArgs e)",
+      "1055": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestFlydigiScreen();"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
     "name": "CustomTelemetryFormatsDialog.Values.cs",
     "source": "PadForge.App/Views/CustomTelemetryFormatsDialog.xaml.cs",
     "parts": [
@@ -6024,6 +6067,67 @@
     "suffix": "    }\n}"
   },
   {
+    "name": "MainWindow.FlydigiScreen.cs",
+    "source": "PadForge.App/MainWindow.FlydigiScreen.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 10
+      },
+      {
+        "text": "    /// <summary>MainWindow's Flydigi screen lines (MainWindow.FlydigiScreen.cs),\n    /// which MainWindow's constructor wires (MainWindow.xaml.cs 946): a Flydigi\n    /// Apex pad's Controller Screen on the Devices page. The fields carry\n    /// MainWindow's names, so the lines compile unchanged.</summary>\n    internal sealed partial class MainWindowServices\n    {"
+      },
+      {
+        "first": 13,
+        "last": 49
+      },
+      {
+        "text": "            // 50-51: FlydigiScreenDialog.Show, which shows the dialog and\n            // answers what it leaves once it closes. The page shows the dialog\n            // (FlydigiScreen.cs), and the lines after it run when it closes.\n            // Its owner, the main window, is left out: the page centers the\n            // dialog.\n            ShowFlydigiScreenDialog(() => FlydigiScreenDialog.Open(device, pad.Identity.Model, binding,\n                DreamcastScreenService.ActiveProfileName(), DreamcastScreenService.ActiveProfileNumber(), profilePicture), result =>\n            {"
+      },
+      {
+        "first": 52,
+        "last": 58
+      },
+      {
+        "text": "            });"
+      },
+      {
+        "first": 59,
+        "last": 59
+      },
+      {
+        "text": "\n        // 61-82: GiveBackFlydigiScreenBindings, which gives Windows' Xbox\n        // driver back each Apex 4 node a send moved to WinUSB. The box sends\n        // to no Apex 4 (lines.json InputService.cs, at 6476), so it moves no\n        // node."
+      },
+      {
+        "first": 83,
+        "last": 84
+      }
+    ],
+    "check": {
+      "9": "namespace PadForge",
+      "10": "{",
+      "11": "public partial class MainWindow",
+      "12": "{",
+      "15": "private void WireFlydigiScreen()",
+      "17": "_viewModel.Devices.FlydigiScreenRequested += (_, _) =>",
+      "23": "private void ConfigureFlydigiScreen(Guid device)",
+      "26": "if (pad == null || !pad.Identity.HasScreen) return;",
+      "36": "var binding = new FlydigiScreenSender.Apex4Binding",
+      "48": "};",
+      "50": "var result = FlydigiScreenDialog.Show(this, device, pad.Identity.Model, binding, DreamcastScreenService.ActiveProfileName(),",
+      "51": "DreamcastScreenService.ActiveProfileNumber(), profilePicture);",
+      "52": "if (result.ProfilePictureChanged)",
+      "58": "if (result.Sent) _viewModel.SetStatus(Strings.Instance.Status_FlydigiScreen_Sent);",
+      "59": "}",
+      "65": "private void GiveBackFlydigiScreenBindings()",
+      "82": "}",
+      "83": "}",
+      "84": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
     "name": "KeyboardScreenDialog.Values.cs",
     "source": "PadForge.App/Views/KeyboardScreenDialog.xaml.cs",
     "parts": [
@@ -6076,6 +6180,87 @@
       "227": "private string PickPicture()",
       "254": "private void RemoveProfilePicture_Click(object sender, RoutedEventArgs e)",
       "291": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "FlydigiScreenDialog.Values.cs",
+    "source": "PadForge.App/Views/FlydigiScreenDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 34
+      },
+      {
+        "text": "    // The box's dialog: PadForge's lines, with the box's InitializeComponent\n    // for what FlydigiScreenDialog.xaml gives them. The controls are the WPF\n    // shims of the types the XAML gives them, so the lines compile\n    // unchanged. DialogWindow (35) is PadForge's frame for its dialogs,\n    // which the page draws, so the dialog is the Window the frame is.\n    public partial class FlydigiScreenDialog : Window\n    {\n        // The dialog's named controls, as FlydigiScreenDialog.xaml names\n        // them, in its order.\n        internal System.Windows.Controls.Button CloseButton;\n        internal System.Windows.Controls.Button SendButton;\n        internal System.Windows.Controls.Image PreviewImage;\n        internal System.Windows.Controls.ComboBox SourceBox;\n        internal System.Windows.Controls.TextBlock HintText;\n        internal PadForge.Controls.SettingRow FitRow;\n        internal System.Windows.Controls.ComboBox FitBox;\n        internal System.Windows.Controls.Button ChoosePictureButton;\n        internal System.Windows.Controls.StackPanel ProfilePicturePanel;\n        internal System.Windows.Controls.Button ChooseProfilePictureButton;\n        internal System.Windows.Controls.Button RemoveProfilePictureButton;\n        internal System.Windows.Controls.TextBlock SizeText;\n        internal System.Windows.Controls.TextBlock NoteText;\n        internal System.Windows.Controls.ProgressBar SendProgress;\n        internal System.Windows.Controls.TextBlock StatusText;\n\n        /// <summary>FlydigiScreenDialog.xaml as WPF loads it, as far as these\n        /// lines read and set it: the title (8), each named control with the\n        /// values the XAML gives it, in the XAML's order, and the two lists'\n        /// SelectionChanged (50 and 60). The page draws the dialog and runs\n        /// its buttons through its calls (FlydigiScreen.cs).</summary>\n        public void InitializeComponent()\n        {\n            Title = Strings.Instance.FlydigiScreen_Title;\n            CloseButton = new System.Windows.Controls.Button { Name = \"CloseButton\", Content = Strings.Instance.Common_Close };\n            SendButton = new System.Windows.Controls.Button { Name = \"SendButton\", Content = Strings.Instance.FlydigiScreen_Send };\n            PreviewImage = new System.Windows.Controls.Image { Name = \"PreviewImage\" };\n            SourceBox = new System.Windows.Controls.ComboBox { Name = \"SourceBox\" };\n            SourceBox.SelectionChanged += SourceBox_SelectionChanged;\n            HintText = new System.Windows.Controls.TextBlock { Name = \"HintText\" };\n            FitRow = new PadForge.Controls.SettingRow { Name = \"FitRow\" };\n            FitBox = new System.Windows.Controls.ComboBox { Name = \"FitBox\" };\n            FitBox.SelectionChanged += FitBox_SelectionChanged;\n            ChoosePictureButton = new System.Windows.Controls.Button { Name = \"ChoosePictureButton\", Content = Strings.Instance.DreamcastScreen_ChoosePicture };\n            ProfilePicturePanel = new System.Windows.Controls.StackPanel { Name = \"ProfilePicturePanel\", Visibility = Visibility.Collapsed };\n            ChooseProfilePictureButton = new System.Windows.Controls.Button { Name = \"ChooseProfilePictureButton\" };\n            RemoveProfilePictureButton = new System.Windows.Controls.Button { Name = \"RemoveProfilePictureButton\", Content = Strings.Instance.DreamcastScreen_RemoveProfilePicture };\n            SizeText = new System.Windows.Controls.TextBlock { Name = \"SizeText\" };\n            NoteText = new System.Windows.Controls.TextBlock { Name = \"NoteText\" };\n            SendProgress = new System.Windows.Controls.ProgressBar { Name = \"SendProgress\", Minimum = 0, Maximum = 1, Visibility = Visibility.Collapsed };\n            StatusText = new System.Windows.Controls.TextBlock { Name = \"StatusText\" };\n        }"
+      },
+      {
+        "first": 37,
+        "last": 98
+      },
+      {
+        "text": "        // 99-107: Show, which makes the dialog, shows it and answers what it\n        // leaves once it closes. The page shows the dialog, so the box makes\n        // it here and shows it (FlydigiScreen.cs), and Answer answers as 106\n        // does once it has closed. Its owner, the main window, is left out:\n        // the page centers the dialog.\n        internal static FlydigiScreenDialog Open(Guid device, FlydigiApexModel model, FlydigiScreenSender.Apex4Binding binding,\n            string profileName, int profileNumber, string profilePicture)\n            => new FlydigiScreenDialog(device, model, binding, profileName, profileNumber, profilePicture);\n\n        internal Result Answer => new Result(_profilePicture, _profilePictureChanged, _sent);"
+      },
+      {
+        "first": 108,
+        "last": 250
+      },
+      {
+        "text": "        // 251-278: PickPicture, Choose Picture and Choose Picture for the\n        // profile, which read a picture file, and the box decodes none\n        // (BitmapDecoder, WpfShims.Drawing.cs). The page leaves them out."
+      },
+      {
+        "first": 279,
+        "last": 295
+      },
+      {
+        "text": "            // 296-299: an Apex 4's question before its send, which moves the\n            // pad to WinUSB through steps the box lacks.\n            // The box sends to no Apex 4, as it shows no Controller\n            // Screen on an Apex 4's row (lines.json InputService.cs, at\n            // 6476), so an Apex 4's Send stops here.\n            if (Model == FlydigiApexModel.Apex4)\n                return;"
+      },
+      {
+        "first": 300,
+        "last": 407
+      },
+      {
+        "text": "        // 408-410 ask with ConfirmDialog.Show over the dialog. The box asks\n        // the same question on the page and waits for its answer (AskOnPage,\n        // FlydigiScreen.cs).\n        internal static Func<Window, bool> AskToStop = owner => AskOnPage(owner, Strings.Instance.FlydigiScreen_Title,\n            Strings.Instance.FlydigiScreen_LeaveWhileSending, Strings.Instance.Common_Stop,\n            cancelText: Strings.Instance.FlydigiScreen_KeepSending);"
+      },
+      {
+        "first": 411,
+        "last": 412
+      }
+    ],
+    "check": {
+      "8": "using Microsoft.Win32;",
+      "15": "namespace PadForge.Views",
+      "19": "internal enum FlydigiScreenSource",
+      "35": "public partial class FlydigiScreenDialog : DialogWindow",
+      "36": "{",
+      "57": "private FlydigiScreenDialog(Guid device, FlydigiApexModel model, FlydigiScreenSender.Apex4Binding binding,",
+      "60": "InitializeComponent();",
+      "85": "Closing += OnClosing;",
+      "95": "internal sealed record Result(string ProfilePicture, bool ProfilePictureChanged, bool Sent);",
+      "97": "private bool _sent;",
+      "99": "internal static Result Show(Window owner, Guid device, FlydigiApexModel model, FlydigiScreenSender.Apex4Binding binding,",
+      "106": "return new Result(dialog._profilePicture, dialog._profilePictureChanged, dialog._sent);",
+      "107": "}",
+      "109": "internal static string SourceName(FlydigiScreenSource source)",
+      "248": "internal static bool CanSend(bool idle, FlydigiScreenPicture picture, Guid device)",
+      "251": "private string PickPicture()",
+      "278": "}",
+      "280": "private void RemoveProfilePicture_Click(object sender, RoutedEventArgs e)",
+      "287": "private async void SendButton_Click(object sender, RoutedEventArgs e)",
+      "295": "var s = Strings.Instance;",
+      "296": "if (Model == FlydigiApexModel.Apex4",
+      "297": "&& !ConfirmDialog.Show(this, s.FlydigiScreen_Title, s.FlydigiScreen_Apex4Confirm, s.FlydigiScreen_Send,",
+      "298": "kind: ConfirmKind.Primary))",
+      "299": "return;",
+      "301": "_sending = new CancellationTokenSource();",
+      "386": "private void OnClosing(object sender, System.ComponentModel.CancelEventArgs e)",
+      "393": "if (!AskToStop(this))",
+      "408": "internal static Func<Window, bool> AskToStop = owner => ConfirmDialog.Show(owner, Strings.Instance.FlydigiScreen_Title,",
+      "409": "Strings.Instance.FlydigiScreen_LeaveWhileSending, Strings.Instance.Common_Stop,",
+      "410": "cancelText: Strings.Instance.FlydigiScreen_KeepSending);",
+      "411": "}",
+      "412": "}"
     },
     "prefix": "",
     "suffix": ""
