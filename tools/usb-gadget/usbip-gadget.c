@@ -795,7 +795,18 @@ static int midi_next(struct member *m, uint8_t *buf, int cap)
    endpoint (ch9.h 427), so the composite refuses one that is set, and the
    members' descriptors need no other rewriting. A DualSense's audio
    interfaces come with it, and its isochronous endpoints stay unserved, as
-   when it is alone. */
+   when it is alone.
+
+   A vendor interface never joins a composite. A GIP gamepad's is the case
+   that was tried: Windows 11 build 26100 binds its Xbox One driver
+   (dc1-controller.sys) to a composite's child that claims the compatible ID
+   XGIP10 through Microsoft OS descriptors, and the driver's start on that
+   child stops the system with bugcheck 7E, an access violation in
+   Wdf01000!FxSystemThread::QueueWorkItem under
+   FxPkgPnp::_PowerThreadEnqueue. A composite of two GIP gamepads under the
+   test IDs BEEF:F200 did it on a Windows 11 PC twice, each
+   time as the device arrived.
+   */
 #define MAX_PORT_EPS 7 /* dwc2's IN and OUT endpoints beside endpoint 0 on a Pi (usb-endpoint-budgets.md) */
 #define STRING_BASE 0x40
 #define STRING_SPAN 16

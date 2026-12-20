@@ -206,7 +206,11 @@ namespace BoxModel
         /// with interface, endpoint, HID class and audio class descriptors
         /// and no audio endpoint that names a sync endpoint, within the port's
         /// endpoints (usbip-gadget.c, composite_refusal). A DualSense with its
-        /// audio and the box's MIDI function are such devices.</summary>
+        /// audio and the box's MIDI function are such devices. A device with
+        /// a vendor interface, such as a GIP gamepad, shares the port with no
+        /// other device: a composite of two GIP gamepads stopped Windows with
+        /// bugcheck 7E (usbip-gadget.c, the comment above
+        /// composite_refusal).</summary>
         internal static string Refusal(BoxDeviceInfo device, IReadOnlyList<BoxDeviceInfo> plugged)
         {
             if (plugged.Count == 0) return null;
