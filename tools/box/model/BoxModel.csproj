@@ -22,6 +22,7 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <RespectAlreadyAssignedItemCulture>true</RespectAlreadyAssignedItemCulture>
     <!-- PadForge.App.csproj line 29 drops the same warnings. -->
     <NoWarn>$(NoWarn);CA1416</NoWarn>
     <!-- PadForge.App.csproj line 16: the version is SharedVersion.cs's
@@ -39,6 +40,15 @@
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Resources/Strings/Strings.resx"
                       LogicalName="PadForge.Resources.Strings.Strings.resources"
                       WithCulture="false" Condition="'$(PadForgeRoot)' != ''" />
+    <!-- And its translations, one satellite assembly for each, built as
+         PadForge.App.csproj lines 81-95 builds them: the culture from the
+         file name and the resource under the name a satellite is asked for,
+         with RespectAlreadyAssignedItemCulture keeping that culture for a
+         tag MSBuild does not know. -->
+    <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Resources/Strings/Strings.*.resx" Condition="'$(PadForgeRoot)' != ''">
+      <Culture>$([System.String]::Copy('%(Filename)').Substring(8))</Culture>
+      <LogicalName>PadForge.Resources.Strings.%(Filename).resources</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
   <!-- A WPF project drops System.IO and System.Net.Http from the implicit
        usings (Microsoft.NET.Sdk.WindowsDesktop.WPF.props lines 6-7), and
