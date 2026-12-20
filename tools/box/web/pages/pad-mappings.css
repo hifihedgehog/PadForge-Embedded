@@ -501,6 +501,40 @@
 .pm-chip .flame { margin-right: 5px; }
 .pm-chip .flame.lit { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--EmberColor) 50%, transparent)); }
 
+/* A Keyboard + Mouse slot's foot (KbmDeviceBar, 4327-4411): 20 in at its
+   start, 12 at its end and 10 over and under, with a hairline over it but
+   for right under the picture (4331-4343). Its parts wrap 20 apart with 8
+   between lines (FlexLinePanel). Types Through is 13 in the tertiary text.
+   A half's name stands 8 before its picker, which is 120 to 360 wide, its
+   reset 4 after the picker, and each chip 6 after what stands before it,
+   a ghost chip (ChipGhost, ControllerIcons.xaml 77-86) with 7 and 1 inside,
+   corners of 8 and words of 12. */
+.pv-kbm {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 20px;
+    padding: 10px 12px 10px 20px;
+    border-top: var(--Hairline) solid var(--CardStrokeColorDefaultBrush);
+}
+.pv-kbm.flush { border-top: 0; }
+.pv-kbm-says { font-size: 13px; color: var(--TextFillColorTertiaryBrush); }
+.pv-kbm-half { display: flex; align-items: center; }
+.pv-kbm-name { margin-right: 8px; }
+.pv-kbm .ui-combo { min-width: 120px; max-width: 360px; }
+.pv-kbm-reset { display: flex; margin-left: 4px; }
+.pv-kbm-chips { display: flex; align-items: center; }
+.pv-kbm-chip {
+    margin-left: 6px;
+    padding: 1px 7px;
+    border: var(--Hairline) solid var(--ControlStrokeColorDefaultBrush);
+    border-radius: 8px;
+    background: var(--ControlFillColorDefaultBrush);
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 12px;
+}
+
 /* The list (3828-4318). In the list the page does not scroll: the card's
    body fills what is left, 36 from the sides and 24 over the page's foot,
    and the table scrolls its own rows (SyncButtonsLayout). */

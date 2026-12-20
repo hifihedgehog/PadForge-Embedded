@@ -55,6 +55,11 @@
         Pad_Mapping_Scope_All: "All",                // 5694
         Pad_Mapping_Scope_Mouse: "Mouse",            // 5700
         Pad_Mapping_Scope_Keyboard: "Keyboard",      // 5697
+        Menu_TypesThrough: "Types Through",          // 6778
+        DeviceType_Keyboard: "Keyboard",             // 1538
+        DeviceType_Mouse: "Mouse",                   // 1537
+        Pad_Kbm_Device_Keyboard_Tooltip: "Windows input types each key through Windows, and programs can tell it came from software. A keyboard model types it on a virtual keyboard that programs see as that hardware. The mapping table hides the keys the model cannot send.", // 5667
+        Pad_Kbm_Device_Mouse_Tooltip: "Windows input moves the pointer through Windows, and programs can tell it came from software. A mouse model moves it with a virtual mouse that programs see as that hardware. The mapping table hides the buttons and wheels the model does not have.", // 5670
         Pad_MapAll: "Map All",                       // 2393
         Pad_MapAllOneByOne: "Sequentially record all mappings one by one",                                  // 2395
         Common_More: "More",                         // 79
@@ -1461,7 +1466,7 @@
         if (els.scroll.style.paddingRight !== right) els.scroll.style.paddingRight = right;
         var viewport = els.scroll.clientHeight;
         if (viewport <= 0) return;
-        var around = PAGE_FOOT;
+        var around = PAGE_FOOT + kbmFootHeight();
         var bar = steadyFoldedHeight(!els.bar.hidden, plainBarHeight(), "bar");
         // A type has cards when the output group is its (OutputTabVisible),
         // an Extended slot among them. A MIDI slot's own card (ShowMidiCard)
@@ -1492,6 +1497,7 @@
             config: null, configOffs: [], modeOffs: [], poseFrame: 0 };
         buildLine(body);
         buildBar(body);
+        els.kbm = buildKbm(body);
         buildOutput(body);
         page.appendChild(body);
         buildExtended(page);
@@ -1527,6 +1533,20 @@
             if (!els.bar.hidden) sizePicture();
         });
         els.barSizer.observe(els.bar);
+        // The foot sizes the picture again when it comes, goes or wraps
+        // (ButtonsFoot_SizeChanged and ButtonsFoot_IsVisibleChanged,
+        // 2059-2066).
+        els.kbm.height = -1;
+        els.kbm.sizer = new ResizeObserver(function () {
+            if (!els || !els.kbm) return;
+            var hgt = els.kbm.el.hidden ? 0 : els.kbm.el.getBoundingClientRect().height;
+            if (hgt === els.kbm.height) return;
+            els.kbm.height = hgt;
+            syncFoot();
+            sizePicture();
+        });
+        els.kbm.sizer.observe(els.kbm.el);
+        renderKbm(els.kbm, true);
         // The output cards are drawn on the page, which renderPicked then
         // lays out and sizes the picture for.
         drawOutput(true);
@@ -1555,6 +1575,7 @@
             dropOutput();
             dropExtended();
             dropMidi();
+            dropKbm(els.kbm);
             els.sizer.disconnect();
             els.barSizer.disconnect();
             if (els.scroll.parentNode) els.scroll.parentNode.removeChild(els.scroll);
@@ -1751,9 +1772,133 @@
         if (isText(pad.CurrentRecordingTarget)) run(pad, "ControllerElementRecordRequested", pad.CurrentRecordingTarget);
     }
 
-    // ShowKbmFoot (Sections.cs 431): a Keyboard + Mouse slot's foot, not on
-    // this page yet.
-    function kbmFootShown() { return false; }
+    // A Keyboard + Mouse slot's foot (KbmDeviceBar, 4327-4411), shown while
+    // ShowKbmFoot holds (Sections.cs 431), under the picture's bar and under
+    // the list: Types Through in the tertiary text at 13, then each half the
+    // slot drives (KbmKeyboardDeviceVisible and KbmMouseDeviceVisible,
+    // PadViewModel.cs 1175-1179), its name 8 before its device picker, the
+    // reset 4 after the picker, and what the picked model can send as ghost
+    // chips (KbmKeyboardCapabilities and KbmMouseCapabilities, 1181-1215).
+    // A picker lists the KbmConfig's AvailableKeyboardDevices or
+    // AvailableMouseDevices by Name and writes the picked one's Value into
+    // KbmKeyboardDevice or KbmMouseDevice (KbmSlotConfig.cs 249-259), with
+    // PadForge's tooltip, and keeps the mapping pickers' closed keys
+    // (MappingComboBox_PreviewKeyDown). The foot has a hairline over it but
+    // for right under the picture, which has its own (4331-4343).
+    var KBM_MEMBERS = ["ShowKbmFoot", "KbmConfig", "KbmKeyboardDevice", "KbmMouseDevice", "KbmKeyboardDeviceVisible",
+        "KbmMouseDeviceVisible", "KbmKeyboardCapabilities", "KbmMouseCapabilities"];
+
+    function buildKbm(parent) {
+        var k = { el: h("div", "pv-kbm"), halves: [], pad: null, cfg: null, src: null, cfgOffs: [] };
+        k.el.hidden = true;
+        k.el.appendChild(h("span", "pv-kbm-says", MW.Menu_TypesThrough));
+        [["Keyboard", MW.DeviceType_Keyboard, MW.Pad_Kbm_Device_Keyboard_Tooltip],
+            ["Mouse", MW.DeviceType_Mouse, MW.Pad_Kbm_Device_Mouse_Tooltip]].forEach(function (d) {
+            var half = { key: d[0], words: d[1], part: h("span", "pv-kbm-half"), list: undefined, value: undefined, chipWords: "" };
+            half.part.appendChild(h("span", "pv-kbm-name", d[1]));
+            half.select = h("select", "pv-kbm-combo");
+            half.select.setAttribute("data-ui", "ComboBox");
+            half.select.setAttribute("data-closed-keys", "mappings");
+            half.select.setAttribute("data-tip", d[2]);
+            half.select.setAttribute("aria-label", d[1]);
+            half.select.addEventListener("change", function () {
+                if (k.pad) write(k.pad, "Kbm" + half.key + "Device", half.select.value);
+            });
+            half.part.appendChild(half.select);
+            half.reset = h("span", "pv-kbm-reset");
+            half.part.appendChild(half.reset);
+            half.chips = h("span", "pv-kbm-chips");
+            half.part.appendChild(half.chips);
+            k.el.appendChild(half.part);
+            k.halves.push(half);
+        });
+        parent.appendChild(k.el);
+        UI.upgrade(k.el);
+        return k;
+    }
+
+    function dropKbm(k) {
+        if (!k) return;
+        stop(k.cfgOffs);
+        if (k.src) k.src.close();
+        k.src = null;
+        if (k.sizer) k.sizer.disconnect();
+    }
+
+    // The picker's choices by Name, the one whose Value is value picked, or
+    // none (as pad.js fills the Preset's).
+    function fillKbm(half, list, value) {
+        list = Array.isArray(list) ? list : [];
+        var want = value == null ? null : String(value);
+        if (list === half.list && want === half.value) return;
+        if (list !== half.list) {
+            half.list = list;
+            half.select.textContent = "";
+            list.forEach(function (c) {
+                var o = h("option", null, c && typeof c.Name === "string" ? c.Name : "");
+                o.value = c && c.Value != null ? String(c.Value) : "";
+                half.select.appendChild(o);
+            });
+        }
+        half.value = want;
+        var at = -1;
+        for (var i = 0; i < half.select.options.length; i++) if (half.select.options[i].value === want) { at = i; break; }
+        half.select.selectedIndex = at;
+        UI.refresh(half.select);
+    }
+
+    function renderKbm(k, underPicture) {
+        if (!k) return;
+        var pad = sec.pad, on = !!pad && pad.ShowKbmFoot === true;
+        k.el.hidden = !on;
+        k.el.classList.toggle("flush", !!underPicture && els.bar.hidden);
+        if (!on) return;
+        if (k.pad !== pad) {
+            if (k.src) k.src.close();
+            k.src = new Kit.Source();
+            k.pad = pad;
+            k.halves.forEach(function (half) {
+                half.reset.textContent = "";
+                half.reset.appendChild(Kit.settingReset(k.src, pad, "ResetSettingCommand", half.words, "Kbm" + half.key + "Device"));
+                half.list = half.value = undefined;
+            });
+            UI.upgrade(k.el);
+        }
+        var cfg = pad.KbmConfig && typeof pad.KbmConfig === "object" ? pad.KbmConfig : null;
+        if (cfg !== k.cfg) {
+            stop(k.cfgOffs);
+            k.cfg = cfg;
+            if (cfg) hear(cfg, "*", function () { schedule("kbm"); }, k.cfgOffs);
+        }
+        k.halves.forEach(function (half) {
+            half.part.hidden = pad["Kbm" + half.key + "DeviceVisible"] === false;
+            fillKbm(half, cfg ? cfg["Available" + half.key + "Devices"] : null, pad["Kbm" + half.key + "Device"]);
+            var caps = pad["Kbm" + half.key + "Capabilities"];
+            var words = (Array.isArray(caps) ? caps : []).map(function (c) { return c == null ? "" : String(c); });
+            var key = JSON.stringify(words);
+            if (key === half.chipWords) return;
+            half.chipWords = key;
+            half.chips.textContent = "";
+            words.forEach(function (w) { half.chips.appendChild(h("span", "pv-kbm-chip", w)); });
+        });
+    }
+
+    function renderKbms() {
+        if (els) renderKbm(els.kbm, true);
+        if (sec.list) renderKbm(sec.list.kbm, false);
+    }
+
+    function kbmFootShown() { return !!els && !!els.kbm && !els.kbm.el.hidden; }
+
+    // ButtonsFootHeight (PadPage.xaml.cs 2050-2054): the foot with its
+    // margins, 1 under it, where the card body's own hairline is drawn
+    // here.
+    function kbmFootHeight() {
+        if (!kbmFootShown()) return 0;
+        var body = els.kbm.el.parentNode;
+        var under = body ? parseFloat(getComputedStyle(body).borderBottomWidth) || 0 : 0;
+        return els.kbm.el.getBoundingClientRect().height + under;
+    }
 
     // ShowOutputGroup (Sections.cs 149): the output cards' group under the
     // picture (drawOutput).
@@ -1775,7 +1920,7 @@
             el.classList.remove("pv-last");
             if (!el.hidden) last = el;
         });
-        if (!outShown) last.classList.add("pv-last");
+        if (!outShown && !kbmFootShown()) last.classList.add("pv-last");
     }
 
     // A MIDI slot's own card (MidiConfigBar, 4538-4628), drawn after the
@@ -2906,6 +3051,9 @@
             // callers, PadPage.xaml.cs 454-467).
             if (f.picked || f.line) queueRing();
         }
+        // The foot under the picture drops its hairline with the bar
+        // (renderPicked), so it follows a pick too.
+        if (f.kbm || f.picked) renderKbms();
     }
 
     // The card's head (PadPage.xaml 2977-3236)
@@ -3790,6 +3938,7 @@
         L.wrap.appendChild(L.hscroll);
         L.card.appendChild(L.head);
         L.card.appendChild(L.wrap);
+        L.kbm = buildKbm(L.card);
         L.page.appendChild(L.card);
         sec.root.appendChild(L.page);
 
@@ -3821,6 +3970,7 @@
         if (!sec.list) return;
         dropEditor();
         stop(sec.listOffs);
+        dropKbm(sec.list.kbm);
         sec.list.sizer.disconnect();
         if (sec.list.page.parentNode) sec.list.page.parentNode.removeChild(sec.list.page);
         sec.list = null;
@@ -5712,6 +5862,7 @@
         }
         renderHead();
         renderChips();
+        renderKbms();
     }
 
     function onPadChange(value, prop) {
@@ -5756,6 +5907,9 @@
         } else if (prop === "PickerDeviceFilterEntries") {
             if (sec.head && !sec.head.pop.hidden) fillFilter();
             schedule("head");
+        } else if (KBM_MEMBERS.indexOf(prop) >= 0) {
+            // What the Keyboard + Mouse foot reads (renderKbm).
+            schedule("kbm");
         } else if (OUT_PAD.indexOf(prop) >= 0 || EXT_PAD.indexOf(prop) >= 0) {
             // What only the output cards and the Extended card read, which
             // follow it themselves (drawOutput and drawExtended).
