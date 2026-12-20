@@ -206,19 +206,17 @@ namespace BoxModel
         /// with interface, endpoint, HID class and audio class descriptors
         /// and no audio endpoint that names a sync endpoint, within the port's
         /// endpoints (usbip-gadget.c, composite_refusal). A DualSense with its
-        /// audio and the box's MIDI function are such devices. Devices with
-        /// Microsoft OS descriptors, such as GIP gamepads, go together only
-        /// with one another, and each of their interfaces is a vendor
-        /// interface their extended compatible ID names.</summary>
+        /// audio and the box's MIDI function are such devices. A device with
+        /// a vendor interface, such as a GIP gamepad, shares the port with no
+        /// other device: a composite of two GIP gamepads stopped Windows with
+        /// bugcheck 7E (usbip-gadget.c, the comment above
+        /// composite_refusal).</summary>
         internal static string Refusal(BoxDeviceInfo device, IReadOnlyList<BoxDeviceInfo> plugged)
         {
             if (plugged.Count == 0) return null;
             string name = device.ProfileId;
             if (plugged.Any(d => d.HighSpeed != device.HighSpeed))
                 return $"The box's USB device port holds devices of one speed together, so {name} cannot join the devices on it.";
-            bool os = HasCompatibleIds(device);
-            if (plugged.Any(d => HasCompatibleIds(d) != os))
-                return $"The box's USB device port holds devices with Microsoft OS descriptors together only with one another, so {name} cannot join the devices on it.";
             int ins = 0, outs = 0;
             foreach (var d in plugged.Append(device))
             {
@@ -237,12 +235,10 @@ namespace BoxModel
                     {
                         cls = c[i + 5];
                         subclass = c[i + 6];
-                        if (os && (cls != 0xFF || !Names(d.CompatibleIds, c[i + 2])))
-                            return $"The box's USB device port holds devices with Microsoft OS descriptors together only when their descriptors name each interface, so {name} cannot join the devices on it.";
-                        if (!os && cls != 3 && cls != 1)
+                        if (cls != 3 && cls != 1)
                             return $"The box's USB device port holds HID and audio devices together only, so {name} cannot join the devices on it.";
                     }
-                    if (type != 4 && type != 5 && !(cls == 3 && type == 0x21) && !(cls == 1 && (type == 0x24 || type == 0x25)))
+                    if (type != 4 && type != 5 && type != 0x21 && !(cls == 1 && (type == 0x24 || type == 0x25)))
                         return $"The box's USB device port holds HID and audio devices together only, so {name} cannot join the devices on it.";
                     if (cls == 1 && subclass == 1 && type == 0x24 && c[i] >= 3 && c[i + 2] == 1
                         && (c[i] < 8 || c[i + 3] != 0x00 || c[i + 4] != 0x01 || c[i] < 8 + c[i + 7]))
@@ -259,21 +255,6 @@ namespace BoxModel
             if (ins > MaxEndpoints || outs > MaxEndpoints)
                 return $"The box's USB device port has {MaxEndpoints} IN and {MaxEndpoints} OUT endpoints, and {name} needs more than are free.";
             return null;
-        }
-
-        /// <summary>Whether a device serves an extended compatible ID with
-        /// a section, its 16-byte header and 24 bytes a section, as the
-        /// bridge reads it (usbip-gadget.c, read_os_descriptors).</summary>
-        private static bool HasCompatibleIds(BoxDeviceInfo d) =>
-            d.CompatibleIds is { Length: >= 40 } ids && ids.Length == 16 + 24 * ids[8];
-
-        /// <summary>Whether an extended compatible ID names interface
-        /// <paramref name="number"/>.</summary>
-        private static bool Names(byte[] ids, int number)
-        {
-            for (int j = 16; j + 24 <= ids.Length; j += 24)
-                if (ids[j] == number) return true;
-            return false;
         }
 
         /// <summary>Stops the bridge, waiting up to 5 s before it kills
