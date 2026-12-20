@@ -43,9 +43,9 @@
    are not served, so a host that selects an audio streaming setting gets no
    audio.
 
-   With PADFORGE_PID_REPORTS=1 in the environment the bridge declares the
-   PID Block Load and Pool reports that Linux's PID driver needs in the
-   report descriptor it serves (pid_patch_at).
+   The bridge declares the PID Block Load and Pool reports that Linux's PID
+   driver needs in the report descriptor it serves (pid_patch_at), unless
+   PADFORGE_PID_REPORTS=0 is in its environment.
 
    Usage: usbip-gadget UDC SOCKET[,BUSID]... [--trace FILE]
    A socket argument midi:PATH,NAME is a MIDI function the bridge serves.
@@ -1058,17 +1058,21 @@ static int at_high_speed(void)
    212-284), since declaring them crashed Windows' pid.dll against
    HIDMaestro's own driver. Linux's PID driver takes a device only when its
    descriptor declares both (hid-pidff.c 27-36, 1164-1172 and 1557-1561 at
-   6.18), so a Linux host gets the device with no force feedback. With
-   PADFORGE_PID_REPORTS=1 in its environment the bridge declares them in the
-   report descriptor it serves, just past the Create New Effect collection,
-   and raises the report length in each answer that carries it. The items are
-   vJoy's (hidReportDescFfb.h 600-667) with HIDMaestro's block index range of
-   1 to 40 (HidDescriptorBuilder.cs 954), under the report IDs the device
-   answers, 0x12 and 0x13 (UsbipEmulatedDevice.Pid.cs 57-58 and 229-231), in
-   the layouts of its answers (UsbipEmulatedDevice.Pid.cs 245-265). Push and
-   Pop around them keep the global state that the items after them were
-   written against (HID 1.11's Push and Pop items). Off unless set, until a
-   Windows host has taken the patched device. */
+   6.18), so a Linux host would get the device with no force feedback. The
+   bridge declares them in the report descriptor it serves, just past the
+   Create New Effect collection, and raises the report length in each answer
+   that carries it. The items are vJoy's (hidReportDescFfb.h 600-667) with
+   HIDMaestro's block index range of 1 to 40 (HidDescriptorBuilder.cs 954),
+   under the report IDs the device answers, 0x12 and 0x13
+   (UsbipEmulatedDevice.Pid.cs 57-58 and 229-231), in the layouts of its
+   answers (UsbipEmulatedDevice.Pid.cs 245-265). Push and Pop around them
+   keep the global state that the items after them were written against (HID
+   1.11's Push and Pop items). Windows takes the patched device: on
+   Windows 11 pid.dll read Pool, made each effect with Create
+   New Effect and a Block Load read on the control pipe, and freed it with
+   Block Free, and the constant forces SDL played reached PadForge.
+   PADFORGE_PID_REPORTS=0 in the environment serves the device's own
+   descriptor. */
 static const uint8_t pid_reports[] = {
     0xA4,                         /* Push */
     0x05, 0x0F,                   /* Usage Page (PID) */
@@ -1247,14 +1251,14 @@ static int pid_patch_at(const uint8_t *d, int n)
     return at;
 }
 
-/* With PADFORGE_PID_REPORTS=1, reads each HID interface's report descriptor
-   once, as the probe does, and keeps the patched copy of the first one that
-   takes the patch. */
+/* Unless PADFORGE_PID_REPORTS=0, reads each HID interface's report
+   descriptor once, as the probe does, and keeps the patched copy of the
+   first one that takes the patch. */
 static void pid_patch_prepare(struct member *m)
 {
     const char *flag = getenv("PADFORGE_PID_REPORTS");
     int iface = -1, iface_class = -1;
-    if (!flag || strcmp(flag, "1"))
+    if (flag && !strcmp(flag, "0"))
         return;
     for (int i = m->config_desc[0]; i + 1 < m->config_len && m->config_desc[i] >= 2; i += m->config_desc[i]) {
         const uint8_t *d = m->config_desc + i;
