@@ -625,6 +625,19 @@
 #page-settings .st-part-hint {
     margin-top: 6px;
 }
+/* The Theme row's Add Theme and Save a Copy (396-406): a FlexLinePanel
+   that fills the room the row leaves, 12 between the buttons and 8 between
+   its lines, 4 over and under. */
+#page-settings .st-theme-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin: 4px 0;
+}
+#page-settings .st-theme-buttons > .ui-button {
+    flex: none;
+}
 /* The theme gallery (ThemeGallery.xaml, placed at SettingsPage.xaml
    411): 16 in, 6 over, 8 at its end and 2 under. The tiles wrap (WrapPanel,
    164-168), and every tile fills the height of its line, as WrapPanel's
@@ -687,6 +700,41 @@
     border: var(--Hairline) solid var(--SteelLineBrush);
     border-radius: 7px;
     pointer-events: none;
+}
+/* A theme file's buttons at the tile's top right, 5 over its top and 1
+   past its end, under the pointer and while the tile is picked (91-103 and
+   136-149). A button (TileButton, 41-58) is 22 square and round, 4 after
+   what stands before it, with an edge of 1 in the steel line color on the
+   steel lift, the raised one under the pointer, its glyph in the middle in
+   the secondary text color, the primary one under the pointer, and the
+   hand pointer. */
+#page-settings .tg-file-buttons {
+    position: absolute;
+    top: -5px;
+    right: -1px;
+    display: none;
+}
+#page-settings .tg-item:hover .tg-file-buttons,
+#page-settings .tg-item[aria-selected="true"] .tg-file-buttons {
+    display: flex;
+}
+#page-settings .tg-file-button {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    margin-left: 4px;
+    border: var(--Hairline) solid var(--SteelLineBrush);
+    border-radius: 11px;
+    background: var(--SteelLiftBrush);
+    color: var(--TextFillColorSecondaryBrush);
+    cursor: pointer;
+}
+#page-settings .tg-file-button:hover {
+    background: var(--SteelRaisedBrush);
+    color: var(--TextFillColorPrimaryBrush);
 }
 /* One face (TileFace, 19-39). The picture's window is the top 67.2. The
    card is 11 in from three sides and 43 tall, with corners of 6 and an

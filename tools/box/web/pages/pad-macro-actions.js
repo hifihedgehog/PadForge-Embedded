@@ -2710,7 +2710,7 @@
 
         // A press on an item with the left or the right button gives it
         // the focus and the pick, and a press with Ctrl on the picked item
-        // takes the pick away (ListBoxItem.cs 241-273, ListBox.cs
+        // takes the pick away (ListBoxItem.cs 241-274, ListBox.cs
         // 691-716). With move, a left press on the head may start a drag
         // (PadPage.xaml.cs 6870-6893). Any other left press holds the list
         // until the button comes up, and the pointer goes to each item it

@@ -87,6 +87,11 @@
         Settings_Appearance: "Appearance",                           // 1096
         Settings_AppearanceDesc: "Choose your preferred visual theme.", // 1097
         Settings_Theme: "Theme",                                     // 1098
+        Settings_ThemeAdd: "Add Theme\u2026",                        // 1104
+        Settings_ThemeAddTip: "List a theme file. PadForge reads it where it is and copies nothing.", // 1105
+        Settings_ThemeSaveCopy: "Save a Copy\u2026",                 // 1106
+        Settings_ThemeSaveCopyTip: "Write the picked theme to a file you can change or share.", // 1107
+        Settings_ThemeRemoveTip: "Remove from the list. The file stays where it is.", // 1109
         Settings_InputEngine: "Input Engine",                        // 1153
         Settings_InputEngineDesc: "Configure polling behavior and background processing.", // 1154
         Settings_AutoStart: "Auto-Start Engine on Launch",           // 1156
@@ -472,18 +477,78 @@
 
     // Appearance (380-415): a card whose head is its title alone, and one
     // item, the Theme row with the gallery under it (393-412). The row holds
-    // its label and the reset, which puts System back and takes off a
-    // picked theme (SettingResetCommands.cs 89-93). Its New Theme, Add Theme
-    // and Save a Copy (396-406) are not drawn yet (the header says why).
+    // its label, Add Theme and Save a Copy in a line that fills the row's
+    // room and wraps, 12 apart with 8 between lines and 4 over and under
+    // (FlexLinePanel, 396-406), and the reset, which puts System back and
+    // takes off a picked theme (SettingResetCommands.cs 89-93). New Theme
+    // (397-399) opens the builder (ThemeBuilderDialog), which the box does
+    // not run yet, so it is not drawn. Save a Copy runs the gallery's
+    // SaveCopy (SettingsPage.xaml.cs 270, ThemeGallery.xaml.cs 370-395), and
+    // the shell saves the file the box writes.
     function appearanceCard(m) {
         var c = titleCard(W.Settings_Appearance, W.Settings_AppearanceDesc);
         var item = settingItem();
         var r = row(m, W.Settings_Theme);
-        r.add(reset(m, "SelectedThemeIndex", W.Settings_Theme));
+        var line = S.h("div", "st-theme-buttons");
+        line.setAttribute("data-fills", "");
+        line.appendChild(addThemeButton(m));
+        line.appendChild(m.kit.commandButton(m.src, themeButton(W.Settings_ThemeSaveCopy, W.Settings_ThemeSaveCopyTip),
+            m.vm, "SaveThemeCopy_Click"));
+        r.add(line, reset(m, "SelectedThemeIndex", W.Settings_Theme));
         item.appendChild(r);
         item.appendChild(themeGallery(m));
         c.appendChild(item);
         return c;
+    }
+
+    function themeButton(words, tip) {
+        var b = S.h("button", "ui-button", words);
+        b.type = "button";
+        b.title = tip;
+        return b;
+    }
+
+    // Add Theme (400-402): AddTheme_Click runs the gallery's AddTheme
+    // (SettingsPage.xaml.cs 268, ThemeGallery.xaml.cs 341-353), whose file
+    // dialog offers theme files alone (Settings_ThemeFileFilter, Strings.resx
+    // 1115). The press asks this computer for a file of that kind, posts it
+    // to the box at /transfer/ marked for an open dialog, and hands its
+    // token to AddTheme_Click, which keeps it beside the box's program and
+    // answers the dialog with it. A file that holds
+    // no theme gets PadForge's notice, which pages/pad-shift.js shows. The
+    // tip keeps PadForge's words, though the box keeps a copy of the file,
+    // since the page's computer holds the file PadForge would read in
+    // place. WPF's file dialog holds the window until it closes, so a second
+    // press waits for the first file to reach the box.
+    function addThemeButton(m) {
+        var b = themeButton(W.Settings_ThemeAdd, W.Settings_ThemeAddTip), uploading = false;
+        function sync() { b.disabled = !m.src.has(m.vm, "AddTheme_Click"); }
+        sync();
+        b.addEventListener("click", function () {
+            if (uploading || !m.src.has(m.vm, "AddTheme_Click")) return;
+            var input = S.h("input");
+            input.type = "file";
+            input.accept = ".pftheme";
+            input.addEventListener("change", function () {
+                var file = input.files && input.files[0];
+                if (!file) return;
+                uploading = true;
+                fetch("/transfer/", {
+                    method: "POST",
+                    credentials: "same-origin",
+                    cache: "no-store",
+                    headers: { "X-PadForge-File": encodeURIComponent(file.name), "X-PadForge-Open": "1" },
+                    body: file
+                }).then(function (r) {
+                    return r.status === 200 ? r.json() : null;
+                }).then(function (answer) {
+                    if (answer && typeof answer.token === "string" && m.src.has(m.vm, "AddTheme_Click"))
+                        m.src.invoke(m.vm, "AddTheme_Click", { token: answer.token });
+                }, function () { }).then(function () { uploading = false; });
+            });
+            input.click();
+        });
+        return b;
     }
 
     // The theme gallery (ThemeGallery.xaml, placed at 411): 16 in, 6 over, 8
@@ -492,7 +557,7 @@
     // gallery's Shown (model/ThemeGallery.cs). The list (158-176) is a
     // ListBox with no scroll viewer whose tiles wrap. A press of either
     // mouse button on a tile picks it, and so does a drag across tiles with
-    // the left button down (ListBoxItem.cs 241-273, ListBox.cs
+    // the left button down (ListBoxItem.cs 241-274, ListBox.cs
     // NotifyListItemClicked and NotifyListItemMouseDragged). The arrows move
     // to the nearest tile that way and pick it, with Ctrl they move without
     // picking, Home and End go to the first and the last tile, and Space
@@ -503,7 +568,11 @@
     // Once, ListBox.cs 63, UpdateAnchorAndActionItem). Ctrl with a press or
     // with Space on the picked tile takes the pick off and puts no look on
     // (NotifyListItemClicked's Single case and MakeToggleSelection, 691 and
-    // 801), which is not ported. The ring follows the box's pick.
+    // 801), which is not ported. The ring follows the box's pick. Delete on
+    // a theme file's tile with the focus takes it off the list
+    // (Tiles_PreviewKeyDown, ThemeGallery.xaml.cs 288-301), and so does the
+    // tile's Remove (fillTile). Enter there opens the builder, which the box
+    // does not run yet.
     function themeGallery(m) {
         var wrap = S.h("div", "tg-gallery");
         var list = S.h("div", "tg-tiles");
@@ -552,6 +621,14 @@
             pick(el);
             if (e.button === 0) v.dragging = true;
         });
+        // The click of a theme file's Remove, after its press picked the
+        // tile: RemoveTile_Click with the tile's Id (309-313).
+        m.src.listen(list, "click", function (e) {
+            var g = gallery(), button = e.target && e.target.closest ? e.target.closest(".tg-file-button") : null;
+            var el = button ? tileOf(button) : null;
+            if (!g || !el || !el.boxTile || el.boxTile.IsFile !== true || typeof el.boxTile.Id !== "string") return;
+            m.src.invoke(g, "RemoveTile_Click", { Id: el.boxTile.Id });
+        });
         m.src.listen(list, "pointerover", function (e) {
             var el = tileOf(e.target);
             if (!v.dragging || !el || (e.buttons & 1) === 0 || el === document.activeElement) return;
@@ -582,6 +659,12 @@
             } else if (key === " " || key === "Spacebar") {
                 if (!at) return;
                 pick(at);
+                e.preventDefault();
+                return;
+            } else if (key === "Delete") {
+                var g = gallery();
+                if (!g || !at || !at.boxTile) return;
+                m.src.invoke(g, "Tiles_PreviewKeyDown", { StockIndex: at.boxTile.StockIndex, Id: at.boxTile.Id, Key: "Delete" });
                 e.preventDefault();
                 return;
             } else {
@@ -676,6 +759,24 @@
         ring.appendChild(box);
         el.appendChild(ring);
         el.appendChild(S.h("div", "tg-edge"));
+        // A theme file's buttons at the tile's top right, 5 over its top and
+        // 1 past its end, shown under the pointer and while the tile is
+        // picked (91-103 and 136-149). Edit (93-97) opens the builder, which
+        // the box does not run yet, so Remove (98-102) is drawn alone, with
+        // E711 at 9 (TileButton, 41-58). Its press picks the tile, as WPF's
+        // does, since ClickBorder leaves the press to the ListBoxItem it
+        // sits in (ClickBorder.cs 82-87, ListBoxItem.cs 241-274). The list's
+        // one Tab stop is the tile (TabNavigation Once), so the button takes
+        // no focus of its own.
+        if (t.IsFile === true) {
+            var buttons = S.h("div", "tg-file-buttons");
+            var remove = S.h("div", "tg-file-button");
+            remove.setAttribute("role", "button");
+            remove.title = W.Settings_ThemeRemoveTip;
+            remove.appendChild(UI.kindIcon(String.fromCharCode(0xE711), null, 9));
+            buttons.appendChild(remove);
+            el.appendChild(buttons);
+        }
         el.appendChild(S.h("div", "tg-name", str(t.Name)));
         if (typeof t.Look === "string") el.appendChild(S.h("div", "tg-look", t.Look));
         if (typeof t.FaultText === "string") el.appendChild(S.h("div", "tg-fault", t.FaultText));

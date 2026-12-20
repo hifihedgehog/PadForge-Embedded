@@ -876,7 +876,11 @@
     // and the key of the action's look, DialogDangerButton or, for a step
     // forward, DialogPrimaryButton (.cs 41-42). BoxDialogWindow's confirm
     // draws it as every confirm on the page is drawn (pages/profiles.js
-    // confirmFrame), and its Cancel and action go to the box as calls.
+    // confirmFrame), and its Cancel and action go to the box as calls. The
+    // Settings page's notice, which the theme gallery shows when Add Theme
+    // cannot list a file or Save a Copy cannot write one
+    // (ThemeGallery.xaml.cs 349 and 393), opens as the settings'
+    // ConfirmDialog and is drawn and answered the same way.
 
     // The confirm drawn now, or null.
     var asked = null;
@@ -914,8 +918,9 @@
     // -- Following the box --
 
     // The window of the first pad whose ShiftDialog holds one, and the
-    // confirm of the first pad whose ConfirmDialog holds one, from each
-    // graph on. The box opens one at a time, since it refuses every other
+    // confirm of the first pad whose ConfirmDialog holds one, else the
+    // settings' own, from each graph on. The box opens one at a time, since
+    // it refuses every other
     // call while one is open. Delete Layer closes the window and opens the
     // confirm in one call, so the confirm waits until the window has gone:
     // the window gives back the page it turned off as it goes, which would
@@ -923,16 +928,18 @@
     function follow() {
         var M = model();
         if (!M || !M.onGraph) return;
-        var rootSrc = null, padsSrc = null;
+        var rootSrc = null, padsSrc = null, settingsSrc = null;
         M.onGraph(function (root) {
             if (rootSrc) rootSrc.close();
             if (padsSrc) padsSrc.close();
-            padsSrc = null;
+            if (settingsSrc) settingsSrc.close();
+            padsSrc = settingsSrc = null;
             closeWindow(false);
             closeConfirm(false);
             var Kit = global.BoxPadKit;
             if (!Kit || !global.BoxDialogWindow) return;
             rootSrc = new Kit.Source();
+            var settings = null;
             function sync() {
                 var pad = list(root.Pads).filter(function (p) { return known(p) && known(p.ShiftDialog); })[0];
                 var d = pad ? pad.ShiftDialog : null;
@@ -944,7 +951,7 @@
             }
             function confirmSync() {
                 var pad = list(root.Pads).filter(function (p) { return known(p) && known(p.ConfirmDialog); })[0];
-                var d = pad ? pad.ConfirmDialog : null;
+                var d = pad ? pad.ConfirmDialog : settings ? known(settings.ConfirmDialog) : null;
                 if (asked ? asked.obj === d : !d) return;
                 var before = asked ? asked.before : document.activeElement;
                 closeConfirm(!d);
@@ -962,8 +969,18 @@
                 sync();
                 confirmSync();
             }
+            function follows() {
+                if (settingsSrc) settingsSrc.close();
+                settingsSrc = new Kit.Source();
+                var main = known(root.Main);
+                settings = main ? known(main.Settings) : null;
+                if (settings) settingsSrc.watch(settings, "ConfirmDialog", confirmSync);
+                confirmSync();
+            }
             rootSrc.watch(root, "Pads", pads);
+            rootSrc.watch(root, "Main", follows);
             pads();
+            follows();
         });
     }
 
