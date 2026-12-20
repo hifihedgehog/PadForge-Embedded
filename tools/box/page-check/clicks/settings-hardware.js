@@ -10,7 +10,11 @@
 // Devices page, picks the port's row and reads its Bliss-Box line, which
 // PadForge writes from the port's info report once the port's channel
 // opens, while the Devices page is the one shown (InputService.BlissBox.cs
-// 79-106, InputService.cs 3370-3378). Back on Settings, the row's reset,
+// 79-106, InputService.cs 3370-3378). With "raw": true too, the port holds
+// two buttons and two axes away from rest, and the run reads which raw
+// slots they land on. "late": true waits for a port plugged in after the
+// switch. "gamepad": true with no writes notes the slots a held port lights
+// through SDL's mapping with the switch off. Back on Settings, the row's reset,
 // then the card's Reset All, each put the switch
 // back off. The clean-up puts back the card's settings, the group and the
 // pick the box held at the start, and reads them on a fresh connection.
@@ -94,6 +98,41 @@
         statusMatches();
     }
 
+    // With "raw": true the test port holds HID buttons 1 and 17 down, X at
+    // its top, Dial at its bottom and the other six axes at center.
+    // PadForge names a port's objects by their raw index (BlissBoxRuntime.cs
+    // 665-700) from tables that count buttons from 0, put X on axis 0, the
+    // triggers on Z and Rz, axes 2 and 5, and Dial on axis 7
+    // (BlissBoxControllers.cs 330-340 and 411-415). So on the box button 1
+    // has to read on raw button 0, button 17 on 16, X on the first axis,
+    // Dial on the eighth and the six between at center. The Devices page
+    // shows the port, which is when PadForge fills the raw lists.
+    async function rawOrder(dv) {
+        B.step("the port's raw order");
+        var seen = null;
+        var got = await B.waitFor(function () {
+            var b = list(dv.RawButtons), a = list(dv.RawAxes);
+            seen = {
+                held: b.filter(function (x) { return x && x.IsPressed === true; }).map(function (x) { return x.Index; }),
+                axes: a.map(function (x) { return [x && x.Index, x && x.RawValue]; }),
+                buttons: b.length
+            };
+            return seen.held.length === 2 && a.length ? seen : null;
+        }, 10000, "two held buttons on the port's raw list").catch(function (e) {
+            throw new Error(e.message + ", read " + JSON.stringify(seen));
+        });
+        var vals = got.axes.map(function (p) { return p[1]; });
+        var top = vals.indexOf(Math.max.apply(null, vals)), bottom = vals.indexOf(Math.min.apply(null, vals));
+        var said = "held buttons " + got.held.join(" and ") + " of " + got.buttons + ", " + got.axes.length + " axes at slots "
+            + got.axes.map(function (p) { return p[0]; }).join(" ") + " reading " + vals.join(" ") + ", top at slot " + got.axes[top][0] + " and bottom at slot " + got.axes[bottom][0];
+        out.notes.push("the port's raw lists read " + said);
+        if (got.held[0] !== 0 || got.held[1] !== 16) throw new Error("HID buttons 1 and 17 read as " + said);
+        if (got.axes.length !== 8) throw new Error("the port's axes read as " + said);
+        if (vals[0] !== 65535 || vals[7] !== 0) throw new Error("X and Dial read as " + said);
+        var off = [1, 2, 3, 4, 5, 6].filter(function (i) { return Math.abs(vals[i] - 32768) > 512; });
+        if (off.length) throw new Error("axes " + off.join(" and ") + " read away from center, as " + said);
+    }
+
     try {
         B.deadline(args.port ? 120000 : 80000);
         location.hash = "#/settings";
@@ -118,6 +157,34 @@
         out.notes.push("read only: the card's title and Reset All, the row's label, switch and status match the box, with BlissBoxEnabled "
             + s.BlissBoxEnabled + ", status " + text(words0) + ", the Hardware panel is " + (panel("Hardware").hidden ? "hidden" : "shown"));
 
+        // With "gamepad": true and the switch off, the held-button port is
+        // read through SDL's mapping, and the run notes which slots light.
+        if (args.gamepad && !args.writes) {
+            if (s.BlissBoxEnabled) throw new Error("the switch is on, so the port reads raw");
+            location.hash = "#/devices";
+            var dg = await B.waitFor(function () { return devices(); }, 20000, "Root.Devices");
+            await B.waitFor(function () { return shows(document.getElementById("page-devices")); }, 8000, "the Devices page");
+            var gp0 = dg.SelectedDevice || null;
+            var gr = list(dg.Devices).filter(function (r) { return r && r.IsOnline === true && r.VendorId === VENDOR && r.ProductId === PRODUCT; });
+            if (gr.length !== 1) throw new Error(gr.length + " online rows of a player 1 port");
+            M.invoke(dg, "SetPicked", [gr[0]]);
+            try {
+                var gs = null;
+                await B.waitFor(function () {
+                    var b = list(dg.RawButtons), a = list(dg.RawAxes);
+                    gs = { held: b.filter(function (x) { return x && x.IsPressed === true; }).map(function (x) { return x.Index; }),
+                        axes: a.map(function (x) { return x && x.RawValue; }), buttons: b.length };
+                    return gs.held.length && a.length ? gs : null;
+                }, 10000, "a held button on the port's list");
+                out.notes.push("through SDL's mapping the port's lists read held buttons " + gs.held.join(" and ") + " of " + gs.buttons
+                    + ", axes " + gs.axes.join(" "));
+            } finally {
+                M.invoke(dg, "SetPicked", gp0 ? [gp0] : []);
+                await B.waitFor(function () { return (dg.SelectedDevice || null) === gp0; }, 8000, "the pick put back");
+            }
+            location.hash = "#/settings";
+        }
+
         if (args.writes) {
             start = {};
             KEPT.forEach(function (k) { start[k] = s[k]; });
@@ -137,6 +204,12 @@
             } else {
                 // A port is listed, so the status stays empty. The port's row
                 // shows its line once the channel opens and its info reads.
+                // With "late": true the port is plugged in after the switch
+                // went on, so it opens raw and never through SDL's mapping.
+                if (args.late) {
+                    await B.waitFor(function () { return vm().BlissBoxStatus === W.None; }, 15000, "the none-found words before the late port");
+                    await B.waitFor(function () { return vm().BlissBoxStatus === ""; }, 60000, "the late port");
+                }
                 await B.sleep(3000);
                 await statusReads("", "with the switch on and a port plugged in");
                 location.hash = "#/devices";
@@ -169,6 +242,7 @@
                 }, 8000, "the port's line drawn under its card");
                 var tools = qa("#page-devices .dv-tools").filter(shows);
                 if (tools.length) throw new Error("the page shows a tools row for the port");
+                if (args.raw) await rawOrder(dv);
                 out.notes.push("the port's line reads " + text(line) + " on the model and under the card, ShowBlissBoxPlayer " + (port.ShowBlissBoxPlayer === true)
                     + ", idle " + (port.BlissBoxIdle === true) + ", and no tools row shows");
                 out.records.push({ line: 1193, check: "Read Bliss-Box Adapters' switch sets BlissBoxEnabled false to true with a port plugged in: the status "
