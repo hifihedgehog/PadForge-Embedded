@@ -6,8 +6,10 @@
 // and when they rose and fell, then deletes them. A new slot is the one whose
 // pad index was not there before. --set '{"slots":[{"type":"Nintendo"},
 // {"type":"KeyboardMouse","keyboard":"hp-usb-keyboard","mouse":
-// "apple-pro-mouse"}],"secs":60}'. Prints booleans, types, times, motor
-// values and pad indexes only.
+// "apple-pro-mouse"}],"secs":60}'. With {"name":N} the controllers hold the
+// device whose row carries the name N, such as the wheel stand-in, in place
+// of the test pad. Prints booleans, types, times, motor values and pad
+// indexes only.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
@@ -20,11 +22,13 @@
         var specs = Array.isArray(args.slots) ? args.slots : [{ type: "Extended" }];
         B.deadline(((args.secs || 40) + 60 + 40 * specs.length) * 1000);
         await B.waitFor(function () { var r = M.root(); return r && r.Live && r.Live.Engine; }, 20000, "the graph");
+        var want = typeof args.name === "string" && args.name ? args.name : null;
         var pad = await B.waitFor(function () {
             return (M.root().Live.Devices || []).filter(function (d) {
-                return d && d.IsOnline !== false && /Xbox/.test((d.DeviceName || "") + " " + (d.ProductName || "")) && d.InstanceGuid;
+                if (!d || d.IsOnline === false || !d.InstanceGuid) return false;
+                return want ? d.ProductName === want : /Xbox/.test((d.DeviceName || "") + " " + (d.ProductName || ""));
             })[0];
-        }, 15000, "the test pad among the devices");
+        }, 15000, want ? "the named device among the devices" : "the test pad among the devices");
         for (var i = 0; i < specs.length; i++) {
             var spec = specs[i], had = slots().map(function (s) { return s.PadIndex; });
             M.invoke(M.root(), "CreateController", { Type: spec.type, Device: pad.InstanceGuid });
