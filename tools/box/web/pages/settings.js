@@ -630,7 +630,11 @@
         Object.keys(v.els).forEach(function (key) {
             if (!keep[key] && v.els[key].parentNode) v.els[key].parentNode.removeChild(v.els[key]);
         });
-        order.forEach(function (key) { v.list.appendChild(keep[key]); });
+        // A tile already in its place stays put, since moving the one with
+        // the focus would drop the focus.
+        order.forEach(function (key, i) {
+            if (v.list.children[i] !== keep[key]) v.list.insertBefore(keep[key], v.list.children[i] || null);
+        });
         v.els = keep;
         v.order = order;
         v.picked = picked;
