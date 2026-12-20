@@ -54,7 +54,7 @@
     cursor: default;
 }
 /* Primary takes the accent button's brushes, its words pressed in the
-   ink PadForge sets for them (App.xaml 451-460, EmberTheme.cs 359-370). */
+   ink PadForge holds for them (App.xaml 451-460, ThemeEngine.cs 216-288). */
 .ui-button.primary { background: var(--AccentButtonBackground); border-color: transparent; color: var(--AccentButtonForeground); }
 .ui-button.primary:hover { background: var(--AccentButtonBackgroundPointerOver); }
 .ui-button.primary:active { background: var(--AccentButtonBackgroundPressed); color: var(--AccentButtonForegroundPointerOver); }

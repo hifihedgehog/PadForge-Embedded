@@ -163,8 +163,11 @@
     --AccentFillColorDefaultBrush: #FF6B2C;
     --AccentFillColorSecondaryBrush: #FF8A57;
     --AccentFillColorTertiaryBrush: #C43D0C;
+    /* The Primary button's words as the end of ApplyAccent holds them:
+       the dark ink where it reads on the fills, and white on the pressed
+       fill, where the dark ink does not (ThemeEngine.cs 216-288). */
     --AccentButtonForeground: #160A03;
-    --AccentButtonForegroundPointerOver: #160A03;
+    --AccentButtonForegroundPointerOver: #FFFFFF;
     --AccentButtonBackground: #FF6B2C;
     --AccentButtonBackgroundPointerOver: #FF8A57;
     --AccentButtonBackgroundPressed: #C43D0C;
