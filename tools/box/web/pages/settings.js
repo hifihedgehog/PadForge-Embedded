@@ -608,7 +608,9 @@
     }
 
     // The tiles drawn again from the box's list, each tile kept by its
-    // StockIndex or its Id, so the one with the focus keeps it.
+    // StockIndex or its Id, so the one with the focus keeps it. A tile is
+    // filled again only when its words or faces changed, since the box
+    // sends new objects with new ids each time.
     function drawTiles(v, tiles, picked) {
         var keep = {}, order = [];
         tiles.forEach(function (t, i) {
@@ -617,7 +619,7 @@
             if (keep[key]) return;
             var el = v.els[key] || tileItem();
             el.boxKey = key;
-            var sig = JSON.stringify(t);
+            var sig = JSON.stringify(t, function (k, x) { return k === "$id" || k === "$type" ? undefined : x; });
             if (el.boxSig !== sig) fillTile(el, t);
             el.boxSig = sig;
             el.boxTile = t;
