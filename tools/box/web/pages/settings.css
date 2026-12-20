@@ -625,3 +625,166 @@
 #page-settings .st-part-hint {
     margin-top: 6px;
 }
+/* The theme gallery (ThemeGallery.xaml, placed at SettingsPage.xaml
+   411): 16 in, 6 over, 8 at its end and 2 under. The tiles wrap (WrapPanel,
+   164-168), and every tile fills the height of its line, as WrapPanel's
+   arrangeLine gives each child its line's height. A tile's words are not
+   selectable, as a TextBlock's are not. */
+#page-settings .tg-gallery {
+    margin: 6px 8px 2px 16px;
+}
+#page-settings .tg-tiles {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    user-select: none;
+}
+/* A tile (TileItem, 60-154): 148 wide, 8 after and 12 under, the hand
+   pointer, and no focus line of its own (FocusVisualStyle null). */
+#page-settings .tg-item {
+    position: relative;
+    flex: none;
+    width: 148px;
+    margin: 0 8px 12px 0;
+    cursor: pointer;
+}
+#page-settings .tg-item:focus-visible {
+    outline: none;
+}
+/* The ring, 2 thick and 2 out from the tile, with corners of 10. It is in
+   the ember color on the picked tile, and in the cold color on a tile with
+   the keyboard focus that is not picked (72-87 and 116-126). */
+#page-settings .tg-ring {
+    box-sizing: border-box;
+    width: 148px;
+    height: 96px;
+    padding: 2px;
+    border: 2px solid transparent;
+    border-radius: 10px;
+}
+#page-settings .tg-item[aria-selected="true"] .tg-ring {
+    border-color: var(--EmberBrush);
+}
+#page-settings .tg-item:focus:not([aria-selected="true"]) .tg-ring {
+    border-color: var(--ColdBrush);
+}
+/* The tile itself, 140 by 88 and cut to corners of 7, with its edge, 1 in
+   the steel line color, over it and taking no pointer (75-78 and 88-90). */
+#page-settings .tg-box {
+    position: relative;
+    width: 140px;
+    height: 88px;
+    border-radius: 7px;
+    overflow: hidden;
+}
+#page-settings .tg-edge {
+    position: absolute;
+    left: 4px;
+    top: 4px;
+    box-sizing: border-box;
+    width: 140px;
+    height: 88px;
+    border: var(--Hairline) solid var(--SteelLineBrush);
+    border-radius: 7px;
+    pointer-events: none;
+}
+/* One face (TileFace, 19-39). The picture's window is the top 67.2. The
+   card is 11 in from three sides and 43 tall, with corners of 6 and an
+   edge of 1. In it the pill is 40 by 11 and the text line 64 by 5, each 8
+   in, the pill 8 down and the line 7 under it. The dots are 11 across, 6
+   apart, 12 in from the left and 11 up from the bottom. System's other
+   face covers the lower right half (80-85). */
+#page-settings .tg-face {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 140px;
+    height: 88px;
+}
+#page-settings .tg-face.tg-other {
+    clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+#page-settings .tg-picture {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 140px;
+    height: 67.2px;
+    background-repeat: no-repeat;
+}
+#page-settings .tg-card {
+    position: absolute;
+    left: 11px;
+    right: 11px;
+    top: 11px;
+    box-sizing: border-box;
+    height: 43px;
+    border-width: var(--Hairline);
+    border-style: solid;
+    border-radius: 6px;
+}
+#page-settings .tg-pill {
+    width: 40px;
+    height: 11px;
+    margin: 8px 0 0 8px;
+    border-radius: 5.5px;
+}
+#page-settings .tg-text {
+    width: 64px;
+    height: 5px;
+    margin: 7px 0 0 8px;
+    border-radius: 2.5px;
+}
+#page-settings .tg-dots {
+    position: absolute;
+    left: 12px;
+    bottom: 11px;
+    display: flex;
+}
+#page-settings .tg-dot {
+    width: 11px;
+    height: 11px;
+    margin-right: 6px;
+    border-radius: 50%;
+}
+#page-settings .tg-dot:last-child {
+    margin-right: 0;
+}
+/* The words under a tile, each on one line and cut with an ellipsis: the
+   name 13 in the secondary text color, the primary one when picked, then
+   its look 12 in the tertiary color and its fault 12 in the wait color,
+   each 4 in (105-118). */
+#page-settings .tg-name,
+#page-settings .tg-look,
+#page-settings .tg-fault {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+#page-settings .tg-name {
+    margin: 6px 0 0 4px;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+}
+#page-settings .tg-item[aria-selected="true"] .tg-name {
+    color: var(--TextFillColorPrimaryBrush);
+}
+#page-settings .tg-look,
+#page-settings .tg-fault {
+    margin: 1px 0 0 4px;
+    font-size: 12px;
+}
+#page-settings .tg-look {
+    color: var(--TextFillColorTertiaryBrush);
+}
+#page-settings .tg-fault {
+    color: var(--WaitBrush);
+}
+/* Why the picked theme is not the one showing, 13 in the secondary text
+   color, 4 in, 12 at its end and 8 under, wrapping (177-180). */
+#page-settings .tg-note {
+    margin: 0 12px 8px 4px;
+    color: var(--TextFillColorSecondaryBrush);
+    font-size: 13px;
+    overflow-wrap: break-word;
+}

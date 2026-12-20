@@ -9,7 +9,9 @@
 // PadForge's bindings do: the group a button opens (SelectedSettingsGroup),
 // what the search box holds (SettingsSearchText) and each setting.
 //
-// General draws the Updates card with its Controller Database row (504-767).
+// General draws the Appearance card's Theme row with the theme gallery
+// under it (380-415) and the Updates card with its Controller Database row
+// (504-767).
 // The Input group is drawn: Input Engine, Assignment Prompts and Battery
 // Alerts (771-1113). Of Data & Privacy (1771-2107) the page draws the
 // Settings File card and the Diagnostics card: its three versions, Record a
@@ -18,7 +20,9 @@
 // Community Configs card (1776-1855) stays off the box with the SteamKit2
 // files its Steam Workshop panel uses, which the box does not
 // decides. Hardware has its button and no
-// cards yet. General's Language and Theme rows are not drawn yet.
+// cards yet. General's Language row is not drawn yet, nor the Theme row's
+// New Theme, Add Theme and Save a Copy (396-406), which make, list and write
+// theme files.
 //
 // Left out under the rule that the page
 // leaves out what cannot apply on a box, since the box has no window and
@@ -80,6 +84,9 @@
         Settings_Group_Data: "Data & Privacy",                       // 1093
         Settings_SearchPlaceholder: "Search settings",               // 1094
         Settings_SearchNone_Format: "No settings match \u201C{0}\u201D.", // 1095
+        Settings_Appearance: "Appearance",                           // 1096
+        Settings_AppearanceDesc: "Choose your preferred visual theme.", // 1097
+        Settings_Theme: "Theme",                                     // 1098
         Settings_InputEngine: "Input Engine",                        // 1153
         Settings_InputEngineDesc: "Configure polling behavior and background processing.", // 1154
         Settings_AutoStart: "Auto-Start Engine on Launch",           // 1156
@@ -460,8 +467,323 @@
     // -- The General group (322-768) --
 
     function generalGroup(m) {
-        return [updatesCard(m)];
+        return [appearanceCard(m), updatesCard(m)];
     }
+
+    // Appearance (380-415): a card whose head is its title alone, and one
+    // item, the Theme row with the gallery under it (393-412). The row holds
+    // its label and the reset, which puts System back and takes off a
+    // picked theme (SettingResetCommands.cs 89-93). Its New Theme, Add Theme
+    // and Save a Copy (396-406) are not drawn yet (the header says why).
+    function appearanceCard(m) {
+        var c = titleCard(W.Settings_Appearance, W.Settings_AppearanceDesc);
+        var item = settingItem();
+        var r = row(m, W.Settings_Theme);
+        r.add(reset(m, "SelectedThemeIndex", W.Settings_Theme));
+        item.appendChild(r);
+        item.appendChild(themeGallery(m));
+        c.appendChild(item);
+        return c;
+    }
+
+    // The theme gallery (ThemeGallery.xaml, placed at 411): 16 in, 6 over, 8
+    // at its end and 2 under. The box builds the tiles with PadForge's lines
+    // and sends them whole with the picked one and the note, as the
+    // gallery's Shown (model/ThemeGallery.cs). The list (158-176) is a
+    // ListBox with no scroll viewer whose tiles wrap. A press of either
+    // mouse button on a tile picks it, and so does a drag across tiles with
+    // the left button down (ListBoxItem.cs 241-273, ListBox.cs
+    // NotifyListItemClicked and NotifyListItemMouseDragged). The arrows move
+    // to the nearest tile that way and pick it, with Ctrl they move without
+    // picking, Home and End go to the first and the last tile, and Space
+    // picks the tile with the focus (ListBox.cs OnKeyDown, its cases at
+    // 342-391 and 424-438, FocusItem and MakeKeyboardSelection, 965-980 and
+    // 898-913, and ItemsControl.cs NavigateByLineInternal 1919-2143). The
+    // list is one Tab stop, the tile picked or moved to last (TabNavigation
+    // Once, ListBox.cs 63, UpdateAnchorAndActionItem). Ctrl with a press or
+    // with Space on the picked tile takes the pick off and puts no look on
+    // (NotifyListItemClicked's Single case and MakeToggleSelection, 691 and
+    // 801), which is not ported. The ring follows the box's pick.
+    function themeGallery(m) {
+        var wrap = S.h("div", "tg-gallery");
+        var list = S.h("div", "tg-tiles");
+        list.setAttribute("role", "listbox");
+        list.setAttribute("aria-label", W.Settings_Theme);
+        var note = S.h("div", "tg-note");
+        note.hidden = true;
+        wrap.appendChild(list);
+        wrap.appendChild(note);
+        var v = { m: m, list: list, note: note, els: {}, order: [], picked: -1, active: null, dragging: false };
+
+        function gallery() {
+            var g = m.vm && m.vm.ThemeGallery;
+            return g && typeof g === "object" ? g : null;
+        }
+        function draw() {
+            var g = gallery();
+            var shown = g && g.Shown && typeof g.Shown === "object" ? g.Shown : null;
+            var tiles = shown && Array.isArray(shown.Tiles) ? shown.Tiles : [];
+            drawTiles(v, tiles, shown && typeof shown.Picked === "number" ? shown.Picked : -1);
+            var words = shown && typeof shown.Note === "string" ? shown.Note : null;
+            note.textContent = words || "";
+            note.hidden = words === null;
+        }
+        function pick(el) {
+            var g = gallery();
+            if (!g || !el || !el.boxTile || el.getAttribute("aria-selected") === "true") return;
+            m.src.invoke(g, "Tiles_SelectionChanged", { StockIndex: el.boxTile.StockIndex, Id: el.boxTile.Id });
+        }
+        // FocusItem with MakeKeyboardSelection: the focus moves, and the
+        // tile is picked unless Ctrl is down.
+        function moveTo(el, ctrl) {
+            if (!el) return;
+            v.active = el.boxKey;
+            tabStops(v);
+            el.focus();
+            if (!ctrl) pick(el);
+        }
+
+        m.src.listen(list, "pointerdown", function (e) {
+            var el = tileOf(e.target);
+            if (!el || (e.button !== 0 && e.button !== 2)) return;
+            v.active = el.boxKey;
+            tabStops(v);
+            el.focus();
+            pick(el);
+            if (e.button === 0) v.dragging = true;
+        });
+        m.src.listen(list, "pointerover", function (e) {
+            var el = tileOf(e.target);
+            if (!v.dragging || !el || (e.buttons & 1) === 0 || el === document.activeElement) return;
+            moveTo(el, e.ctrlKey);
+        });
+        ["pointerup", "pointercancel"].forEach(function (type) {
+            m.src.listen(document, type, function () { v.dragging = false; });
+        });
+        m.src.listen(list, "focusin", function (e) {
+            var el = tileOf(e.target);
+            if (!el) return;
+            v.active = el.boxKey;
+            tabStops(v);
+        });
+        m.src.listen(list, "keydown", function (e) {
+            if (e.altKey || e.metaKey) return;
+            var els = v.order.map(function (k) { return v.els[k]; });
+            if (!els.length) return;
+            var at = tileOf(document.activeElement);
+            var key = e.key, next = null;
+            if (key === "ArrowLeft" || key === "ArrowRight" || key === "ArrowUp" || key === "ArrowDown") {
+                next = at ? nearest(els, at, key) : els[0];
+                if (!next) return;
+            } else if (key === "Home") {
+                next = els[0];
+            } else if (key === "End") {
+                next = els[els.length - 1];
+            } else if (key === " " || key === "Spacebar") {
+                if (!at) return;
+                pick(at);
+                e.preventDefault();
+                return;
+            } else {
+                return;
+            }
+            e.preventDefault();
+            moveTo(next, e.ctrlKey);
+        });
+
+        var g = gallery();
+        if (g) m.src.watch(g, "Shown", function () { m.src.frame(draw); });
+        m.src.watch(m.vm, "ThemeGallery", function () { m.src.frame(draw); });
+        draw();
+        return wrap;
+    }
+
+    function tileOf(node) {
+        while (node && node.nodeType === 1) {
+            if (node.boxTile) return node;
+            if (node.classList && node.classList.contains("tg-tiles")) return null;
+            node = node.parentNode;
+        }
+        return null;
+    }
+
+    // The tiles drawn again from the box's list, each tile kept by its
+    // StockIndex or its Id, so the one with the focus keeps it.
+    function drawTiles(v, tiles, picked) {
+        var keep = {}, order = [];
+        tiles.forEach(function (t, i) {
+            if (!t || typeof t !== "object") return;
+            var key = t.StockIndex >= 0 ? "s" + t.StockIndex : "t" + str(t.Id);
+            if (keep[key]) return;
+            var el = v.els[key] || tileItem();
+            el.boxKey = key;
+            var sig = JSON.stringify(t);
+            if (el.boxSig !== sig) fillTile(el, t);
+            el.boxSig = sig;
+            el.boxTile = t;
+            el.setAttribute("aria-selected", i === picked ? "true" : "false");
+            keep[key] = el;
+            order.push(key);
+        });
+        Object.keys(v.els).forEach(function (key) {
+            if (!keep[key] && v.els[key].parentNode) v.els[key].parentNode.removeChild(v.els[key]);
+        });
+        order.forEach(function (key) { v.list.appendChild(keep[key]); });
+        v.els = keep;
+        v.order = order;
+        v.picked = picked;
+        if (v.active && !keep[v.active]) v.active = null;
+        tabStops(v);
+    }
+
+    // TabNavigation Once: the tile moved to last, else the picked one, else
+    // the first, takes the list's one Tab stop.
+    function tabStops(v) {
+        var stop = v.active && v.els[v.active] ? v.active : null;
+        if (!stop && v.picked >= 0 && v.picked < v.order.length) stop = v.order[v.picked];
+        if (!stop && v.order.length) stop = v.order[0];
+        v.order.forEach(function (key) { v.els[key].tabIndex = key === stop ? 0 : -1; });
+    }
+
+    // A ListBoxItem of the gallery (TileItem, 60-154): its name read from
+    // the tile's SpokenName, its tooltip the tile's Tip.
+    function tileItem() {
+        var el = S.h("div", "tg-item");
+        el.setAttribute("role", "option");
+        el.tabIndex = -1;
+        return el;
+    }
+
+    function fillTile(el, t) {
+        while (el.firstChild) el.removeChild(el.firstChild);
+        el.setAttribute("aria-label", str(t.SpokenName));
+        if (str(t.Tip)) el.title = t.Tip;
+        else el.removeAttribute("title");
+        // The ring of the picked tile, 2 out from the tile's own edge, and
+        // the tile 140 by 88 with corners of 7 (72-87).
+        var ring = S.h("div", "tg-ring");
+        var box = S.h("div", "tg-box");
+        if (t.Face && typeof t.Face === "object") box.appendChild(face(t.Face, false));
+        // System: the other ground's face across the lower right half
+        // (80-85).
+        if (t.OtherFace && typeof t.OtherFace === "object") box.appendChild(face(t.OtherFace, true));
+        ring.appendChild(box);
+        el.appendChild(ring);
+        el.appendChild(S.h("div", "tg-edge"));
+        el.appendChild(S.h("div", "tg-name", str(t.Name)));
+        if (typeof t.Look === "string") el.appendChild(S.h("div", "tg-look", t.Look));
+        if (typeof t.FaultText === "string") el.appendChild(S.h("div", "tg-fault", t.FaultText));
+    }
+
+    // One face (TileFace, 19-39): the ground, the window into the picture
+    // across the top 67.2, a card with the accent's pill and a line of
+    // text, and the three colors as dots.
+    function face(f, other) {
+        var el = S.h("div", "tg-face" + (other ? " tg-other" : ""));
+        el.style.background = str(f.Ground);
+        if (f.Picture && typeof f.Picture === "object" && /^\/theme-picture\/[0-9a-f]+$/.test(str(f.Picture.Url))) {
+            var pic = S.h("div", "tg-picture");
+            el.appendChild(pic);
+            windowInto(pic, f.Picture);
+        }
+        var card = S.h("div", "tg-card");
+        card.style.background = str(f.Card);
+        card.style.borderColor = str(f.Line);
+        var pill = S.h("div", "tg-pill");
+        pill.style.background = str(f.Accent);
+        var line = S.h("div", "tg-text");
+        line.style.background = str(f.TextLine);
+        card.appendChild(pill);
+        card.appendChild(line);
+        el.appendChild(card);
+        var dots = S.h("div", "tg-dots");
+        [f.Accent, f.Secondary, f.Attention].forEach(function (c) {
+            var d = S.h("span", "tg-dot");
+            d.style.background = str(c);
+            dots.appendChild(d);
+        });
+        el.appendChild(dots);
+        return el;
+    }
+
+    // The window into a theme's picture (ThemeTileFace.Of 45-50): the share
+    // of the picture's width from At, and all of its height, filling the
+    // 140 by 67.2 and cut, never stretched, at the middle (UniformToFill,
+    // and a TileBrush's AlignmentX and AlignmentY are Center, TileBrush.cs
+    // 376-377). The page's browser decodes the picture, which the box does
+    // not.
+    function windowInto(el, p) {
+        var img = new Image();
+        img.onload = function () {
+            var w = img.naturalWidth, ht = img.naturalHeight;
+            var share = typeof p.Share === "number" ? p.Share : 0, at = typeof p.At === "number" ? p.At : 0;
+            if (!(w > 0 && ht > 0 && share > 0)) return;
+            var boxW = 140, boxH = 67.2;
+            var scale = Math.max(boxW / (share * w), boxH / ht);
+            var left = (boxW - share * w * scale) / 2 - at * w * scale, top = (boxH - ht * scale) / 2;
+            el.style.backgroundImage = "url(\"" + p.Url + "\")";
+            el.style.backgroundSize = (w * scale) + "px " + (ht * scale) + "px";
+            el.style.backgroundPosition = left + "px " + top + "px";
+        };
+        img.src = p.Url;
+    }
+
+    // The tile an arrow moves to, as WPF's directional navigation finds it
+    // from the focused tile (PredictFocusedElement from ItemsControl.cs
+    // 1977, which forgets the last move's baselines, KeyboardNavigation.cs
+    // 1283-1297, and FindNextInDirection, 2817-2872). A tile wholly on that
+    // side, or level with this one and further along, is a candidate
+    // (IsInDirection and IsInRange, 2595-2700). A level tile scores the gap
+    // along the move (GetPerpDistance, 2529-2547), any other the distance
+    // between the corners that lead (GetDistance, 2553-2591). The lowest
+    // score wins, and of two alike the nearer, else the first. None past
+    // the list's edge, which keeps the focus (DirectionalNavigation
+    // Contained, ListBox.cs 62). Values compare as WPF's DoubleUtil does
+    // (Shared/MS/Internal/DoubleUtil.cs 41-147).
+    function nearest(els, from, key) {
+        var s = from.getBoundingClientRect(), best = null, bestScore = 0, bestDist = 0;
+        els.forEach(function (el) {
+            if (el === from) return;
+            var t = el.getBoundingClientRect(), inDir, inRange, perp, dist;
+            if (key === "ArrowRight") {
+                inDir = atMost(s.right, t.left);
+                inRange = above(t.bottom, s.top) && below(t.top, s.bottom) && above(t.left, s.left);
+                perp = t.left - s.left;
+                dist = Math.hypot(t.left - s.left, t.top - s.top);
+            } else if (key === "ArrowLeft") {
+                inDir = atMost(t.right, s.left);
+                inRange = above(t.bottom, s.top) && below(t.top, s.bottom) && below(t.right, s.right);
+                perp = s.right - t.right;
+                dist = Math.hypot(t.right - s.right, t.top - s.top);
+            } else if (key === "ArrowUp") {
+                inDir = atMost(t.bottom, s.top);
+                inRange = above(t.right, s.left) && below(t.left, s.right) && below(t.bottom, s.bottom);
+                perp = s.bottom - t.bottom;
+                dist = Math.hypot(t.left - s.left, t.bottom - s.bottom);
+            } else {
+                inDir = atMost(s.bottom, t.top);
+                inRange = above(t.right, s.left) && below(t.left, s.right) && above(t.top, s.top);
+                perp = t.top - s.top;
+                dist = Math.hypot(t.left - s.left, t.top - s.top);
+            }
+            if (!inDir && !inRange) return;
+            var score = inRange ? perp : dist;
+            if (best === null || below(score, bestScore) || (alike(score, bestScore) && bestDist > dist)) {
+                best = el;
+                bestScore = score;
+                bestDist = dist;
+            }
+        });
+        return best;
+    }
+    function alike(a, b) {
+        if (a === b) return true;
+        var eps = (Math.abs(a) + Math.abs(b) + 10) * 2.2204460492503131e-16, d = a - b;
+        return -eps < d && eps > d;
+    }
+    function below(a, b) { return a < b && !alike(a, b); }
+    function above(a, b) { return a > b && !alike(a, b); }
+    function atMost(a, b) { return a < b || alike(a, b); }
 
     // Updates (504-767): the card's head, whose Reset All puts back the
     // three update switches and the controller database
