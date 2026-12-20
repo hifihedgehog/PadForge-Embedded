@@ -1935,11 +1935,19 @@
     //
     // Not ported: the devices' list's text search (wpf TextSearch.cs), and
     // Page Up and Page Down in it (wpf ListBox.cs 474-480), as Custom
-    // Formats leaves them out. The lists scroll by pixels. A press on a
-    // list or a box while it is off moves the window in PadForge, since the
-    // press goes to the first part over it that is on (wpf UIElement.cs
+    // Formats leaves them out. The devices' list scrolls by pixels, where
+    // PadForge's scrolls by whole rows, since the theme's ListBox sets
+    // CanContentScroll and the list's scroll view takes it (wpf
+    // Aero2.NormalColor.xaml 2531, ScrollViewer.cs 1342-1356). The
+    // controllers' list scrolls by pixels in both. A press on a list or a
+    // box while it is off moves the window in PadForge, since the press
+    // goes to the first part over it that is on (wpf UIElement.cs
     // 2024-2075), here the window (DialogWindow.cs 57-65). Here it does
-    // nothing, as on Controller Presets' list (pages/pad-presets.js).
+    // nothing, as on Controller Presets' list (pages/pad-presets.js). Each
+    // change the box sends comes in a message of its own, so as the other
+    // PC's answer comes in, Refresh can stand on for a moment while the
+    // line under the lists still says the window waits, where PadForge
+    // draws the answer in one pass.
     var raShown = [], raCount = 0;
 
     function raCall(v, name, arg) {
