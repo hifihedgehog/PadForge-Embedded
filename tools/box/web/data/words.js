@@ -43,9 +43,48 @@
         return table;
     }
 
+    // Where a sentence stops: a period, question mark or exclamation mark
+    // before a space or the text's end, or the stop of a script that may
+    // write no space after it: CJK's 3002, FF01 and FF1F, Devanagari's 0964,
+    // Arabic's 061F, Urdu's 06D4, Ethiopic's 1362, Armenian's 0589, Khmer's
+    // 17D4 and Burmese's 104B.
+    var STOPS = "\u3002\uff01\uff1f\u0964\u061f\u06d4\u1362\u0589\u17d4\u104b";
+    function stopAt(text, i) {
+        var c = text.charAt(i);
+        if (STOPS.indexOf(c) >= 0) return true;
+        return (c === "." || c === "!" || c === "?") && (i + 1 === text.length || /\s/.test(text.charAt(i + 1)));
+    }
+
+    // A PadForge text less the sentence that holds needle, for a sentence
+    // that is not true on a box. Every translation that carries the text
+    // ends a sentence before the needle but Thai, which writes no stop, so
+    // a Thai text keeps its words.
+    function withoutSentence(text, needle) {
+        var at = typeof text === "string" ? text.indexOf(needle) : -1;
+        if (at < 0) return text;
+        var start = -1, end = text.length;
+        for (var i = at - 1; i >= 0 && start < 0; i--) {
+            if (stopAt(text, i)) start = i + 1;
+        }
+        if (start < 0) return text;
+        for (var j = at + needle.length; j < text.length; j++) {
+            if (stopAt(text, j)) { end = j + 1; break; }
+        }
+        return text.slice(0, start) + text.slice(end);
+    }
+
+    // A PadForge text less its first aside in parentheses, plain or full
+    // width, with the space before it, for an aside that is not true on a
+    // box.
+    function withoutAside(text) {
+        return typeof text === "string" ? text.replace(/\s*[(\uff08][^()\uff08\uff09]*[)\uff09]/, "") : text;
+    }
+
     window.BoxWords = words;
     words.language = { tag: S.tag, culture: S.culture, dir: S.dir, aurebesh: S.aurebesh === true };
     words.mark = mark;
+    words.withoutSentence = withoutSentence;
+    words.withoutAside = withoutAside;
 
     var root = document.documentElement;
     root.lang = S.tag;

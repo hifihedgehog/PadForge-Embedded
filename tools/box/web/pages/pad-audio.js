@@ -1524,11 +1524,16 @@
     // Package... its audio files (FileDialog_AudioFilter, 3636), and a row's
     // glyph is E8D6 at 13, for which MusicNote224 stands in at 14.89 (E8D6
     // inks 0.812 by 0.993, MusicNote224 0.710 by 0.833). The list is named
-    // Sound Packages for a screen reader (13422).
+    // Sound Packages for a screen reader (13422). The description's last
+    // sentence, which tells the user to keep packages next to PadForge.exe
+    // to stay portable (Strings.resx 4399), is left out under the rule
+    // that the page leaves out what cannot apply on a box,
+    // since the box keeps every package beside its own
+    // program itself (model/PageRoot.Packages.cs).
     function soundPackagesLine(src) {
         var line = foldCard(src, {
             key: "Pad.Sound.Packages", header: SW.Pad_Audio_Packages_Header, hint: SW.Pad_SoundPackages_FoldHint,
-            description: SW.Pad_Audio_Packages_Desc, symbol: "Folder24", size: 21
+            description: BoxWords.withoutSentence(SW.Pad_Audio_Packages_Desc, "PadForge.exe"), symbol: "Folder24", size: 21
         });
         line.body.appendChild(K.packageBody(src, {
             member: "SoundPackages", add: "PackageAdd_Click", create: "PackageCreate_Click", remove: "PackageRemove_Click",

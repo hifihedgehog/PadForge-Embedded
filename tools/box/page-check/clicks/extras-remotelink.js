@@ -51,7 +51,8 @@
         password: "Portable: Password Protected", // 4465
         open: "Portable: No Password", // 4468
         hintOpen: "Your identity travels on this drive with no prompt. Anyone holding the drive can use it, so keep it safe.", // 4474
-        hintSecure: "Locked to this PC (works for every Windows account on it). Can\u2019t be moved to another machine.", // 4477
+        // Secure's hint less its aside on Windows accounts (pages/extras.js), 4477.
+        hintSecure: "Locked to this PC. Can\u2019t be moved to another machine.",
         updated: "Identity protection updated.", // 4501
         failed: "Connect failed: {0}", // 4529
         listening: "Listening on {0}", // 4520

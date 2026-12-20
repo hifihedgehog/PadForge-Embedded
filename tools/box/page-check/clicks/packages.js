@@ -45,7 +45,11 @@
             create: "Create Package" + HAND, createTip: "Pick sound files and save them as a new .pfsounds package.", // 4402, 4403
             removeTip: "Remove the selected package from the list. The file is not deleted.", // 4404
             empty: "No sound packages added.", // 4405
-            base: "Sounds", ext: ".pfsounds" // 677
+            base: "Sounds", ext: ".pfsounds", // 677
+            // The description, less its last sentence on keeping packages
+            // next to PadForge.exe (pages/pad-audio.js), 4399.
+            desc: "A sound package is one zip file of sounds with the .pfsounds extension. Add one here, then pick its " +
+                "sounds in any sound macro. PadForge reads straight from the file and never unpacks it."
         },
         icon: {
             header: "Icon Packages", hint: "Zip files of images for menu cells", // 4423, 4424
@@ -53,7 +57,11 @@
             create: "Create Package" + HAND, createTip: "Pick image files and save them as a new .pficons package.", // 4428, 4429
             removeTip: "Remove the selected package from the list. The file is not deleted.", // 4430
             empty: "No icon packages added.", // 4431
-            base: "Icons", ext: ".pficons" // 678
+            base: "Icons", ext: ".pficons", // 678
+            // The description, less its last sentence on keeping packages
+            // next to PadForge.exe (pages/pad-macros.js), 4425.
+            desc: "An icon package is one zip file of images with the .pficons extension. Add one here, then pick its " +
+                "icons on any menu cell. PadForge reads straight from the file and never unpacks it."
         }
     };
 
@@ -259,6 +267,8 @@
         var words = [one(sl, ":scope > .fold-line > .fold-header", "the header").textContent, one(sl, ":scope > .fold-line > .fold-hint", "the hint").textContent];
         if (words.join("/") !== W.sound.header + "/" + W.sound.hint || sl.getAttribute("data-symbol") !== "Folder24" || sl.getAttribute("data-size") !== "21")
             throw new Error("the Sound Packages line reads " + words.join("/") + " with " + sl.getAttribute("data-symbol"));
+        if (one(sl, ":scope > .fold-line > .fold-head", "the head").title !== W.sound.desc) throw new Error("the Sound Packages line's tooltip is not its description less the advice");
+        out.notes.push("the Sound Packages line's tooltip is PadForge's description less its sentence on PadForge.exe");
         if (!sl.classList.contains("expanded")) B.click(one(sl, ":scope > .fold-line > .fold-head", "the head"), "the line's head");
         await B.waitFor(function () { return sl.classList.contains("expanded"); }, 3000, "the line open");
         if (one(sl, ".pkg-list", "the list").getAttribute("aria-label") !== W.sound.header) throw new Error("the sound list has no name");
@@ -287,6 +297,8 @@
         var iw = [one(il, ":scope > .fold-line > .fold-header", "the header").textContent, one(il, ":scope > .fold-line > .fold-hint", "the hint").textContent];
         if (iw.join("/") !== W.icon.header + "/" + W.icon.hint || il.getAttribute("data-symbol") !== "Image24" || il.getAttribute("data-size") !== "21")
             throw new Error("the Icon Packages line reads " + iw.join("/") + " with " + il.getAttribute("data-symbol"));
+        if (one(il, ":scope > .fold-line > .fold-head", "the head").title !== W.icon.desc) throw new Error("the Icon Packages line's tooltip is not its description less the advice");
+        out.notes.push("the Icon Packages line's tooltip is PadForge's description less its sentence on PadForge.exe");
         if (!il.classList.contains("expanded")) B.click(one(il, ":scope > .fold-line > .fold-head", "the head"), "the line's head");
         await B.waitFor(function () { return il.classList.contains("expanded"); }, 3000, "the line open");
         await card("icon", function () { return one(iconBlock(), ".pkg-body", "the icon body"); }, "IconPackages",

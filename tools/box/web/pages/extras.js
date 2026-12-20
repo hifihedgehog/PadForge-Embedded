@@ -3717,10 +3717,21 @@
         combo.title = W.RemoteLink_IdentityDescription;
         ident.add(combo, kit.settingReset(m.src, rl, "ResetSettingCommand", W.RemoteLink_IdentityTitle, "IdentityProtectionModeIndex"));
         into.appendChild(ident);
+        // The hint under the picker (IdentityProtectionHint,
+        // SettingsViewModel.cs 597-602). Secure's aside, which says the
+        // identity works for every Windows account on the PC
+        // (RemoteLink_IdentityHintSecure, Strings.resx 4477), is left out
+        // since the page leaves out what cannot
+        // apply on a box: the box's key is readable by
+        // the box's own user alone (model/engine-linux/DataProtection.cs on
+        // the box).
         var hint = S.h("div", "ex-small ex-row-note");
         into.appendChild(hint);
-        function hintShown() { hint.textContent = str(rl.IdentityProtectionHint); }
-        m.src.watch(rl, "IdentityProtectionHint", hintShown);
+        function hintShown() {
+            var i = rl.IdentityProtectionModeIndex, t = str(rl.IdentityProtectionHint);
+            hint.textContent = i === 1 || i === 2 ? t : BoxWords.withoutAside(t);
+        }
+        m.src.watch(rl, ["IdentityProtectionHint", "IdentityProtectionModeIndex"], hintShown);
         hintShown();
         var connect = row(m, W.Dashboard_RemoteLinkConnect);
         var slot = S.h("div", "ex-address-line ex-connect-host");

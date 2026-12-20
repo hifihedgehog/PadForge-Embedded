@@ -870,13 +870,17 @@
     // glyph is EB9F at 13, Image24 at 15.16. The box decodes no picture
     // file, so a package's icons show on no cell yet.
     // The list stays, as the box keeps,
-    // lists and makes the packages themselves.
+    // lists and makes the packages themselves. The description's last
+    // sentence, which tells the user to keep packages next to PadForge.exe
+    // to stay portable (Strings.resx 4425), is left out on the box,
+    // since the box keeps every package
+    // beside its own program itself.
     function iconPackagesBlock(src, pad, column) {
         var block = el("div", "icon-packages-block", null, column);
         var foldList = el("div", "fold-list", null, block);
         var line = K.foldCard(src, {
-            key: "Pad.Menus.IconPackages", header: SW.Pad_Menus_IconPackages_Header,
-            hint: SW.Pad_IconPackages_FoldHint, description: SW.Pad_Menus_IconPackages_Desc, symbol: "Image24", size: 21
+            key: "Pad.Menus.IconPackages", header: SW.Pad_Menus_IconPackages_Header, hint: SW.Pad_IconPackages_FoldHint,
+            description: BoxWords.withoutSentence(SW.Pad_Menus_IconPackages_Desc, "PadForge.exe"), symbol: "Image24", size: 21
         });
         foldList.appendChild(line);
         line.body.appendChild(K.packageBody(src, {
