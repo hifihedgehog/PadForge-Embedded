@@ -798,11 +798,11 @@ static int midi_next(struct member *m, uint8_t *buf, int cap)
    when it is alone.
 
    A vendor interface never joins a composite. A GIP gamepad's is the case
-   that was tried: Windows 11 build 26100 binds its Xbox One driver
-   (dc1-controller.sys) to a composite's child that claims the compatible ID
-   XGIP10 through Microsoft OS descriptors, and the driver's start on that
-   child stops the system with bugcheck 7E, an access violation in
-   Wdf01000!FxSystemThread::QueueWorkItem under
+   that was tried: Windows 11 25H2 (OS build 26200.9974) binds its Xbox One
+   driver (dc1-controller.sys) to a composite's child that claims the
+   compatible ID XGIP10 through Microsoft OS descriptors, and the driver's
+   start on that child stops the system with bugcheck 7E, an access
+   violation in Wdf01000!FxSystemThread::QueueWorkItem under
    FxPkgPnp::_PowerThreadEnqueue. A composite of two GIP gamepads under the
    test IDs BEEF:F200 did it on a Windows 11 PC twice, each
    time as the device arrived.
