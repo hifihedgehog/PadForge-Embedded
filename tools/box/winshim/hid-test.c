@@ -883,6 +883,21 @@ static void unnumbered_feature_part(void)
     feature[0] = 0;
     check(HidD_GetFeature(h, feature, 17) && !memcmp(feature, s.answer, 17), "feature: HidD_GetFeature gives 0 then the 16 bytes");
     check(!HidD_GetFeature(h, feature, 16) && errno == ERROR_INVALID_PARAMETER, "feature: a 16-byte buffer is refused");
+    /* Byte 0 that names no report on a device that numbers none: the
+       device is asked for report 0 and the caller's byte comes back as it
+       went in, as Wine's hidraw bridge leaves it (bus_udev.c 402-410). */
+    int asked = s.gets;
+    memset(feature, 0xEE, sizeof feature);
+    feature[0] = 0x07;
+    check(HidD_GetFeature(h, feature, 17) && feature[0] == 0x07 && !memcmp(feature + 1, s.answer + 1, 16),
+          "feature: byte 0 of 7 is kept and the 16 bytes follow it");
+    check(s.gets == asked + 1 && s.get_number == 0, "feature: the device was asked for feature 0 again");
+    memset(feature, 0xEE, sizeof feature);
+    feature[0] = 0x07;
+    back = 0;
+    check(DeviceIoControl(h, IOCTL_HID_GET_FEATURE, NULL, 0, feature, 17, &back, NULL) && back == 16
+              && feature[0] == 0x07 && !memcmp(feature + 1, s.answer + 1, 16),
+          "feature: IOCTL_HID_GET_FEATURE keeps byte 0 of 7 and counts 16 (%u)", back);
     check(CloseHandle(h), "feature: closed");
     side_destroy(&s);
 }

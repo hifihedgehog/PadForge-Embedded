@@ -3839,9 +3839,13 @@ EXPORT BOOL WriteFile(HANDLE file, const void *buffer, DWORD length, DWORD *writ
 
 /* A feature or input report asked for by GET_REPORT, at the length of the
    caller's buffer, which must hold the report byte 0 names, as Wine's
-   hid_device_xfer_report checks (device.c 465-485). The kernel's count
-   counts byte 0 and is returned, or -1 with errno set to a Win32 error.
-   numbered tells whether the report has an ID. */
+   hid_device_xfer_report checks (device.c 465-485). A report with no ID
+   is asked for with 0 in byte 0, and the caller's byte 0 is put back
+   once the kernel answers, as Wine's hidraw bridge leaves it: the bridge
+   reads such a report into a buffer of its own and copies only what
+   follows byte 0 (dlls/winebus.sys/bus_udev.c 402-410). The kernel's
+   count counts byte 0 and is returned, or -1 with errno set to a Win32
+   error. numbered tells whether the report has an ID. */
 static int get_report(HANDLE file, int type, uint8_t *buffer, DWORD length, int *numbered)
 {
     int fd = hid_fd(file);
@@ -3870,6 +3874,7 @@ static int get_report(HANDLE file, int type, uint8_t *buffer, DWORD length, int 
         errno = ERROR_INVALID_PARAMETER;
         return -1;
     }
+    uint8_t first = buffer[0];
     if (!*numbered)
         buffer[0] = 0;
     DWORD size = length > HID_REPORT_MAX ? HID_REPORT_MAX : length;
@@ -3877,8 +3882,11 @@ static int get_report(HANDLE file, int type, uint8_t *buffer, DWORD length, int 
     do
         n = ioctl(fd, type == HID_FEATURE ? HIDIOCGFEATURE(size) : HIDIOCGINPUT(size), buffer);
     while (n < 0 && errno == EINTR);
+    int e = errno;
+    if (!*numbered)
+        buffer[0] = first;
     if (n < 0) {
-        errno = hid_error(errno);
+        errno = hid_error(e);
         return -1;
     }
     errno = 0;
@@ -3968,7 +3976,8 @@ EXPORT BOOL HidD_SetOutputReport(HANDLE file, const void *buffer, DWORD length)
    (HidReportChannel.GetReport). The request uses the output buffer both
    ways (METHOD_OUT_DIRECT, Wine's device.c 450-454). Its count leaves out
    byte 0 of a report with no ID, as Windows counts it (hidapi
-   windows/hid.c 1983-1988). Any other request fails with
+   windows/hid.c 1983-1988), where Wine's hidraw bridge counts that byte
+   (bus_udev.c 412-416). Any other request fails with
    ERROR_NOT_SUPPORTED, as Wine's HID class answers it (device.c 674-680).
    The request ends within the call. */
 EXPORT BOOL DeviceIoControl(HANDLE file, DWORD code, void *in, DWORD in_length, void *out, DWORD out_length,
