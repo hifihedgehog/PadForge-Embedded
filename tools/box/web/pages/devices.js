@@ -3373,8 +3373,9 @@
     //   (2767, 2771). NFC tags, voice macros and Map Key Lights (2775, 2778,
     //   2787) wait on readers, microphones, Bluetooth pads and lighting the
     //   box does not list yet. A Bliss-Box port's buttons (2790-2809) wait on
-    //   its channel, which the AGPL hold keeps off the box. The keyboard
-    //   screen (2810) waits on the box finding and opening HID collections,
+    //   MainWindow's Bliss-Box handler (MainWindow.BlissBox.cs 24-168) and
+    //   its dialogs, which the box does not carry yet. The keyboard screen
+    //   (2810) waits on the box finding and opening HID collections,
     //   and Calibrate Reach (2817) on a Force Dimension library the box can
     //   load. This list gives each reason with its lines.
     // So the card shows while ShowSettingsCard holds and a part it draws
