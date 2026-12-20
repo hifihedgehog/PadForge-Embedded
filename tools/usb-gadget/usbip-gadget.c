@@ -784,10 +784,18 @@ static int midi_next(struct member *m, uint8_t *buf, int cap)
    composite and gives each interface a child of its own,
    and Linux binds a
    driver to each interface. A string index s of member k above 0 is served
-   as 0x40 + 16 * (k - 1) + s. Every member is a HID device of one speed for
-   now, the members BoxGadget puts on one port together: a HID interface's
-   class descriptor names no other interface or endpoint, so the members'
-   descriptors need no other rewriting. */
+   as 0x40 + 16 * (k - 1) + s. The members are of one speed, and each
+   interface is HID or audio, as BoxGadget puts them on one port together. A
+   HID interface's class descriptor names no other interface or endpoint. An
+   Audio 1.0 function's header names its streaming interfaces, which the
+   composite renumbers, and its other class descriptors name only the
+   function's own terminals, units and jacks (the Pi kernel's
+   include/uapi/linux/usb/audio.h 155-164, 180-219, 257-362 and 490-497, and
+   midi.h 48-99, at c9052a6). An audio endpoint's bSynchAddress names another
+   endpoint (ch9.h 427), so the composite refuses one that is set, and the
+   members' descriptors need no other rewriting. A DualSense's audio
+   interfaces come with it, and its isochronous endpoints stay unserved, as
+   when it is alone. */
 #define MAX_PORT_EPS 7 /* dwc2's IN and OUT endpoints beside endpoint 0 on a Pi (usb-endpoint-budgets.md) */
 #define STRING_BASE 0x40
 #define STRING_SPAN 16
@@ -800,15 +808,26 @@ static const char *composite_refusal(void)
         struct member *m = &members[k];
         if (m->speed != members[0].speed)
             return "the devices differ in speed";
-        int seen[2][16] = { { 0 } };
-        for (int i = m->config_desc[0]; i + 2 <= m->config_len && m->config_desc[i] >= 2; i += m->config_desc[i]) {
+        int seen[2][16] = { { 0 } }, cls = -1, subclass = -1;
+        for (int i = m->config_desc[0]; i + 2 <= m->config_len && m->config_desc[i] >= 2
+             && i + m->config_desc[i] <= m->config_len; i += m->config_desc[i]) {
             const uint8_t *d = m->config_desc + i;
-            if (d[1] == USB_DT_INTERFACE && d[0] >= USB_DT_INTERFACE_SIZE && d[5] != USB_CLASS_HID
-                && !(m->midi && d[5] == USB_CLASS_AUDIO))
-                return "a device has an interface that is not HID";
+            if (d[1] == USB_DT_INTERFACE && d[0] >= USB_DT_INTERFACE_SIZE) {
+                cls = d[5];
+                subclass = d[6];
+                if (cls != USB_CLASS_HID && cls != USB_CLASS_AUDIO)
+                    return "a device has an interface that is neither HID nor audio";
+            }
             if (d[1] != USB_DT_INTERFACE && d[1] != USB_DT_ENDPOINT && d[1] != 0x21
-                && !(m->midi && (d[1] == 0x24 || d[1] == 0x25)))
+                && !(cls == USB_CLASS_AUDIO && (d[1] == 0x24 || d[1] == 0x25)))
                 return "a device carries a descriptor a composite does not rewrite";
+            /* present_composite rewrites an Audio 1.0 header: bcdADC 1.00,
+               bInCollection at byte 7 and the interface numbers after it. */
+            if (cls == USB_CLASS_AUDIO && subclass == 1 && d[1] == 0x24 && d[0] >= 3 && d[2] == 1
+                && (d[0] < 8 || d[3] != 0x00 || d[4] != 0x01 || d[0] < 8 + d[7]))
+                return "a device has an audio header that is not Audio 1.0's";
+            if (d[1] == USB_DT_ENDPOINT && d[0] >= 9 && d[8])
+                return "a device has an endpoint that names a sync endpoint";
             if (d[1] == USB_DT_ENDPOINT && d[0] >= USB_DT_ENDPOINT_SIZE && !seen[(d[2] & USB_DIR_IN) != 0][d[2] & 0x0f]++) {
                 if (d[2] & USB_DIR_IN)
                     ins++;
