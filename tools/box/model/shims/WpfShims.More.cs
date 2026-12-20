@@ -816,9 +816,13 @@ namespace Wpf.Ui.Appearance
     {
         static ApplicationTheme _theme = ApplicationTheme.Unknown;
         public static void Apply(ApplicationTheme applicationTheme) => _theme = applicationTheme;
-        /// <summary>The box has no system theme to follow, so the theme stays
-        /// as it was.</summary>
-        public static void ApplySystemTheme() { }
+        /// <summary>The theme PadForge's System choice follows, which WPF-UI
+        /// reads from Windows. The box has no desktop: its screen is the
+        /// page, which draws PadForge's dark look (web/shell/shell.css on
+        /// the page), so System is Dark here. Left Unknown, EmberTheme took
+        /// its light brushes for a dark page (EmberTheme.cs 66 and 80), and
+        /// the recorder drew its first finger in ColdBrush's light value.</summary>
+        public static void ApplySystemTheme() => _theme = ApplicationTheme.Dark;
         public static ApplicationTheme GetAppTheme() => _theme;
     }
 
