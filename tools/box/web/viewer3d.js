@@ -468,6 +468,37 @@
     // ResolveAccentColor (504-513).
     function resolveAccentColor() { return themeColor("AccentFillColorDefaultBrush") || NO_ACCENT_RESOURCE.slice(); }
 
+    // The materials CreateAccentHighlight made (ControllerModelBase.cs
+    // 630-635 and 681), which pack3d.py writes with the accent brush.
+    var accentHighlights = new WeakSet();
+
+    // CreateAccentHighlight (664-683): a material of its own, a solid brush
+    // in the pinned accent.
+    function createAccentHighlight() {
+        var m = diffuse(solidBrush(highlightAccent()));
+        accentHighlights.add(m);
+        return m;
+    }
+
+    // RetintAccentHighlights (637-659): every highlight entry made from the
+    // accent gets one new material in the accent in force, and a part lit
+    // at that moment takes it too, so the view still knows it as its own.
+    // An entry holding a material the model made itself stays.
+    function retintAccentHighlights(m) {
+        if (!m) return;
+        var fresh = null;
+        Array.from(m.highlights.keys()).forEach(function (group) {
+            var old = m.highlights.get(group);
+            if (!old || !accentHighlights.has(old)) return;
+            fresh = fresh || createAccentHighlight();
+            m.highlights.set(group, fresh);
+            group.children.forEach(function (geo) {
+                if (geo.material === old) geo.material = fresh;
+                if (geo.back === old) geo.back = fresh;
+            });
+        });
+    }
+
     // ---------------------------------------------------------------
     // Bundles
     // ---------------------------------------------------------------
@@ -679,6 +710,7 @@
             var m;
             if (e.type === "diffuse") {
                 m = diffuse(brushOf(e.brush));
+                if (e.brush && e.brush.accent) accentHighlights.add(m);
                 if (e.color) m.color = e.color.slice();
                 if (e.ambient) m.ambient = e.ambient.slice();
             } else if (e.type === "specular") {
@@ -2065,6 +2097,20 @@
             return diffuse(solidBrush([0xFF, a[1], a[2], a[3]]));
         }
 
+        // RetintTouchpadHighlight (470-483): the touchpad click's highlight
+        // made again in the accent in force, and put on the touchpad while
+        // the click is held.
+        function retintTouchpadHighlight() {
+            if (!touchpadHighlightMaterial) return;
+            touchpadHighlightMaterial = makeTouchpadHighlight();
+            var pad = currentModel && currentModel.parts.Touchpad;
+            var geo = pad && pad.children.length ? pad.children[0] : null;
+            if (touchpadCurrentlyHighlighted && geo) {
+                geo.material = touchpadHighlightMaterial;
+                geo.back = touchpadHighlightMaterial;
+            }
+        }
+
         // UpdateTouchpadPreview3D (515-554).
         function updateTouchpadPreview3D() {
             var m = currentModel;
@@ -3212,6 +3258,7 @@
             if (disposed) return;
             unbind();
             disposed = true;
+            window.removeEventListener("padforge-look-applied", onLook);
             if (sizeWatch) sizeWatch.disconnect();
             if (stage) stage.release();
             if (cornerTools && cornerTools.parentNode) cornerTools.parentNode.removeChild(cornerTools);
@@ -3474,6 +3521,19 @@
             needsDraw = true;
         }) : null;
         if (sizeWatch) sizeWatch.observe(canvas);
+
+        // A look put on while the view lives makes the glows from the
+        // accent again, the touchpad click's with the rest (152-159, which
+        // ThemeTokens.Follow runs on each look, ThemeTokens.cs 48-77). A
+        // model built later reads the accent in force then.
+        function onLook() {
+            if (disposed) return;
+            retintAccentHighlights(currentModel);
+            retintTouchpadHighlight();
+            needsDraw = true;
+            startFrames();
+        }
+        window.addEventListener("padforge-look-applied", onLook);
 
         // The corner tools go in the host, or for create() beside the
         // canvas the page gave.
