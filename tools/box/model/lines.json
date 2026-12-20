@@ -1233,7 +1233,14 @@
         "last": 537
       },
       {
-        "first": 546,
+        "first": 539,
+        "last": 539
+      },
+      {
+        "text": "            // 540-543 show the steel ground under the window on Dark and take\n            // it away on Light (UpdateSteelLayer, 8061-8068). The box has no\n            // window: the page draws its ground from the look the box sends\n            // (PageLook.cs)."
+      },
+      {
+        "first": 544,
         "last": 546
       },
       {
@@ -1502,7 +1509,7 @@
       },
       {
         "first": 7959,
-        "last": 8050
+        "last": 8059
       },
       {
         "text": ""
@@ -1744,7 +1751,11 @@
       "398": "InitializeProblemRecorder();",
       "3681": "Services.ProblemRecorder.Instance.Shutdown();",
       "945": "WireKeyboardScreens();",
-      "390": "Views.PadPage.InputService = _inputService;"
+      "390": "Views.PadPage.InputService = _inputService;",
+      "539": "_viewModel.Settings.ThemeChanged += OnThemeChanged;",
+      "543": "PadForge.Common.Themes.ThemeManager.Applied += (_, _) => { if (CheckAccess()) UpdateSteelLayer(); };",
+      "545": "PadForge.Common.Themes.ThemeManager.Applied += (_, _) => PadForge.Common.Themes.WebThemeSheet.Refresh();",
+      "8058": "PadForge.Common.Themes.ThemeManager.Apply(themeIndex, _viewModel.Settings.SelectedThemeId);"
     },
     "prefix": "",
     "suffix": "    }\n}"

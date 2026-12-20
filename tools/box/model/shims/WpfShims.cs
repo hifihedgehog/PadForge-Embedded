@@ -1065,12 +1065,28 @@ namespace System.Windows
     public class ResourceDictionary : IEnumerable
     {
         readonly Dictionary<object, object> _items = new();
+        /// <summary>A key's value: the dictionary's own, else its merged
+        /// dictionaries', the last first (ResourceDictionary.cs 492-524).
+        /// Contains answers for the merged ones too (770-797), and Remove
+        /// takes only an own entry away.</summary>
         public object this[object key]
         {
-            get => _items.TryGetValue(key, out var v) ? v : null;
+            get
+            {
+                if (_items.TryGetValue(key, out var v) && v != null) return v;
+                for (int i = MergedDictionaries.Count - 1; i > -1; i--)
+                    if (MergedDictionaries[i]?[key] is { } merged) return merged;
+                return null;
+            }
             set => _items[key] = value;
         }
-        public bool Contains(object key) => _items.ContainsKey(key);
+        public bool Contains(object key)
+        {
+            if (_items.ContainsKey(key)) return true;
+            for (int i = MergedDictionaries.Count - 1; i > -1; i--)
+                if (MergedDictionaries[i]?.Contains(key) == true) return true;
+            return false;
+        }
         public void Add(object key, object value) => _items[key] = value;
         public void Remove(object key) => _items.Remove(key);
         public int Count => _items.Count;
@@ -1388,9 +1404,21 @@ namespace System.Windows.Media
     [BoxModel.WpfShim]
     public sealed class SolidColorBrush : Brush
     {
+        Color _color;
+        string _colorKey;
         public SolidColorBrush() { }
-        public SolidColorBrush(Color color) { Color = color; }
-        public Color Color { get; set; }
+        public SolidColorBrush(Color color) { _color = color; }
+        /// <summary>A brush whose Color is a DynamicResource: it takes the
+        /// key's color in force each time it is read, as WPF's resource
+        /// reference keeps the property on the key's value
+        /// (ResourceReferenceExpression.cs, dotnet/wpf, MIT), until a color
+        /// is set over it (BoxModel.StockLooks).</summary>
+        internal SolidColorBrush(string colorKey) { _colorKey = colorKey; }
+        public Color Color
+        {
+            get => _colorKey != null && System.Windows.Application.Current?.TryFindResource(_colorKey) is Color c ? c : _color;
+            set { _color = value; _colorKey = null; }
+        }
         public new SolidColorBrush Clone() => (SolidColorBrush)base.Clone();
     }
 

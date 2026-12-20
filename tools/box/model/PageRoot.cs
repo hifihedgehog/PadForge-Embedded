@@ -21,6 +21,8 @@
 //   pickers (PageRoot.TelemetryFormats.cs).
 // - Colorways2D: the 2D view's colorway sets (Controller2DColorways.cs),
 //   which the controller page's 2D view picks from (PageRoot.Colorways.cs).
+// - Look: the theme and the colors in force, which the page draws in
+//   (PageLook.cs).
 // The page reaches the code-behind steps of PadForge's window and pages
 // through calls (Configure), each the handler's own statements. The sidebar's
 // and Add a Controller's calls are in PageRoot.Shell.cs, and the root raises
@@ -193,6 +195,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     public ObservableCollection<PadViewModel> Pads { get; } = new();
     public CatalogRoot MacroTypeCatalog { get; } = new();
     public TriggerEffectCatalogRoot TriggerEffectCatalog { get; } = new();
+    public PageLook Look { get; } = new();
 
     /// <summary>Sets a page connection's writer. MainViewModel goes out cut
     /// to <see cref="MainMembers"/>, since its Pads hold every slot's
