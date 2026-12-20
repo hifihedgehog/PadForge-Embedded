@@ -3455,7 +3455,10 @@ static int take_report(int fd, const struct hid_layout *l, uint8_t *out)
    a read keeps to its node whatever becomes of the caller's number.
    io_lock guards the list, and a report is taken and written to the
    caller's buffer only under it, so a read that was canceled is never
-   written to. */
+   written to. Two reads pending on one number each take the next report
+   when their caller waits, where Windows ends them in the order they were
+   made (Wine's hid_queue_pop_irp, dlls/hidclass.sys/device.c 96-117).
+   Each PadForge reader keeps one read pending on its handle. */
 struct pending_read
 {
     OVERLAPPED *ov;
