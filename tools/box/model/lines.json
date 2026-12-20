@@ -6724,5 +6724,63 @@
     },
     "prefix": "",
     "suffix": "    }\n}"
+  },
+  {
+    "name": "HidReportChannel.cs",
+    "source": "PadForge.App/Common/Input/HidReportChannel.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 439
+      },
+      {
+        "text": "                // 440: the wait on _ioEvent, which no call on the box can set. The\n                // box waits on the read itself (shims/BoxHidWait.cs).\n                if (!BoxHidWait.Wait(_handle, _overlapped, Math.Max(0, timeoutMs)))"
+      },
+      {
+        "first": 441,
+        "last": 577
+      }
+    ],
+    "check": {
+      "6": "namespace PadForge.Common.Input",
+      "134": "internal sealed class HidReportChannel",
+      "143": "private readonly SafeFileHandle _handle;",
+      "148": "private IntPtr _overlapped;",
+      "421": "private int Transfer(byte[] buffer, int length, int timeoutMs, bool write)",
+      "437": ": SonyHeadsetHid.ReadFile(_handle, pin.AddrOfPinnedObject(), (uint)length, out moved, _overlapped);",
+      "439": "if (Marshal.GetLastWin32Error() != SonyHeadsetHid.ERROR_IO_PENDING) return -1;",
+      "440": "if (!_ioEvent.WaitOne(Math.Max(0, timeoutMs)))",
+      "445": "SonyHeadsetHid.CancelIoEx(_handle, _overlapped);",
+      "449": "return SonyHeadsetHid.GetOverlappedResult(_handle, _overlapped, out moved, false) ? (int)moved : -1;",
+      "577": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "VendorHidRuntime.cs",
+    "source": "PadForge.App/Common/Input/VendorHidRuntime.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 295
+      },
+      {
+        "text": "                            // 296: the wait on _readEvent, which no call on the box can\n                            // set. The box waits on the read itself (shims/BoxHidWait.cs).\n                            if (BoxHidWait.Wait(_handle, overlappedPtr, 100)) break;"
+      },
+      {
+        "first": 297,
+        "last": 369
+      }
+    ],
+    "check": {
+      "7": "namespace PadForge.Common.Input",
+      "287": "if (!SonyHeadsetHid.ReadFile(_handle, reportPin.AddrOfPinnedObject(),",
+      "296": "if (_readEvent.WaitOne(100)) break;",
+      "303": "if (!SonyHeadsetHid.GetOverlappedResult(_handle, overlappedPtr, out bytes, false))",
+      "369": "}"
+    },
+    "prefix": "",
+    "suffix": ""
   }
 ]
