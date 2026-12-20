@@ -59,16 +59,16 @@
     border: var(--Hairline) solid var(--CardStrokeColorDefaultBrush);
     transition: box-shadow var(--HaloFade), border-color var(--HaloFade);
 }
-/* HomeEngineCardBrush is #121925 (App.xaml 125). Running: the soft ring
-   and a Halo of 50 at 0.07. */
-.home-engine { background: #121925; }
-.home-engine.running { border-color: var(--EmberRingSoftBrush); box-shadow: 0 0 50px rgba(255, 107, 44, 0.14); }
+/* HomeEngineCardBrush (HomePage.xaml 592). Running: the soft ring and a
+   Halo of 50 at 0.07, in EmberColor (Halo.cs 151). */
+.home-engine { background: var(--HomeEngineCardBrush); }
+.home-engine.running { border-color: var(--EmberRingSoftBrush); box-shadow: 0 0 50px color-mix(in srgb, var(--EmberColor) 14%, transparent); }
 /* EngineWash: Ember42Color at the flame's side, gone at 0.7. */
 .home-engine-wash {
     position: absolute; inset: 0;
     pointer-events: none;
     opacity: 0;
-    background: radial-gradient(46% 190% at 4% 50%, rgba(255, 107, 44, 0.259) 0%, rgba(255, 107, 44, 0) 70%);
+    background: radial-gradient(46% 190% at 4% 50%, var(--Ember42Color) 0%, var(--Ember00Color) 70%);
     transition: opacity var(--HaloFade);
 }
 .home-engine.running .home-engine-wash { opacity: 1; }
@@ -105,7 +105,7 @@
     content: "";
     position: absolute; inset: -3px;
     border-radius: 50%;
-    box-shadow: 0 0 27.5px rgba(255, 107, 44, 0.6);
+    box-shadow: 0 0 27.5px color-mix(in srgb, var(--EmberColor) 60%, transparent);
     opacity: 0;
     pointer-events: none;
     transition: opacity var(--HaloFade);
@@ -175,7 +175,7 @@
     cursor: pointer;
     transition: box-shadow var(--HaloFade), border-color var(--HaloFade);
 }
-.home-card.forging { border-color: var(--EmberRingBrush); box-shadow: 0 0 42.5px rgba(255, 107, 44, 0.17); }
+.home-card.forging { border-color: var(--EmberRingBrush); box-shadow: 0 0 42.5px color-mix(in srgb, var(--EmberColor) 17%, transparent); }
 .home-card.waiting { border-color: var(--WaitRingBrush); }
 .home-card.dragging { visibility: hidden; }
 /* The drag's swap target takes the accent edge (HomePage.xaml.cs 749-767),
@@ -270,7 +270,7 @@ button.home-power { margin: 0; }
     transition: background-color 0.1s, box-shadow var(--HaloFade);
 }
 .home-light.offline { background: transparent; box-shadow: inset 0 0 0 1px var(--SteelMarkBrush); }
-.home-light.sending { background: var(--EmberBrush); box-shadow: 0 0 10px rgba(255, 107, 44, 0.9); }
+.home-light.sending { background: var(--EmberBrush); box-shadow: 0 0 10px color-mix(in srgb, var(--EmberColor) 90%, transparent); }
 .home-device-name { flex: 1 1 auto; min-width: 0; margin-left: 6px; overflow: hidden; color: var(--TextFillColorPrimaryBrush); font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
 .home-device-name.offline { color: var(--QuietGlyphBrush); }
 .home-device-kind { flex: none; margin-left: 6px; color: var(--TextFillColorTertiaryBrush); }
@@ -301,9 +301,11 @@ button.home-power { margin: 0; }
    when a line is narrower, and the devices' column takes what is left. */
 .home-card.detailed .home-stage { flex: 0 1 204px; height: 140px; border-radius: 10px; }
 .home-card.detailed .home-picture { inset: 8px 10px; }
-.home-card.detailed .home-stage-floor { background: radial-gradient(80% 62% at 50% 112%, rgba(255, 107, 44, 0.6) 0%, rgba(255, 107, 44, 0) 72%); }
-.home-card.waiting.detailed .home-stage-floor { background: radial-gradient(80% 62% at 50% 112%, rgba(242, 184, 75, 0.302) 0%, rgba(242, 184, 75, 0) 72%); }
-.home-card.detailed .home-stage-cool { background: radial-gradient(58% 62% at 50% 40%, rgba(150, 170, 205, 0.161) 0%, rgba(150, 170, 205, 0) 100%); }
+/* The stage's lights (HomePage.xaml 1064-1102): the floor in the look's
+   ember or gold, and the cool light, whose color PadForge fixes. */
+.home-card.detailed .home-stage-floor { background: radial-gradient(80% 62% at 50% 112%, var(--Ember99Color) 0%, var(--Ember00Color) 72%); }
+.home-card.waiting.detailed .home-stage-floor { background: radial-gradient(80% 62% at 50% 112%, var(--Wait4DColor) 0%, var(--Wait00Color) 72%); }
+.home-card.detailed .home-stage-cool { background: radial-gradient(58% 62% at 50% 40%, rgba(150, 170, 205, 0.161) 0%, rgba(150, 170, 205, 0) 72%); }
 .home-driven { display: flex; flex-direction: column; flex: 1 1 220px; min-width: 0; }
 .home-driven .home-stat-label { margin: 0 0 6px; }
 .home-driven .home-device { margin-bottom: 6px; }
@@ -315,9 +317,10 @@ button.home-power { margin: 0; }
 /* The compact card (SlotCardCompact). */
 .home-card.compact .home-stage { height: 104px; border-width: 0 0 var(--Hairline); border-radius: 11px 11px 0 0; }
 .home-card.compact .home-picture { inset: 4px 0 0; }
-.home-card.compact .home-stage-floor { background: radial-gradient(70% 62% at 50% 118%, rgba(255, 107, 44, 0.549) 0%, rgba(255, 107, 44, 0) 72%); }
-.home-card.waiting.compact .home-stage-floor { background: radial-gradient(70% 62% at 50% 118%, rgba(242, 184, 75, 0.278) 0%, rgba(242, 184, 75, 0) 72%); }
-.home-card.compact .home-stage-cool { background: radial-gradient(34% 62% at 50% 40%, rgba(150, 170, 205, 0.161) 0%, rgba(150, 170, 205, 0) 100%); }
+/* The strip's lights (HomePage.xaml 1240-1277). */
+.home-card.compact .home-stage-floor { background: radial-gradient(70% 70% at 50% 118%, var(--Ember8CColor) 0%, var(--Ember00Color) 72%); }
+.home-card.waiting.compact .home-stage-floor { background: radial-gradient(70% 70% at 50% 118%, var(--Wait47Color) 0%, var(--Wait00Color) 72%); }
+.home-card.compact .home-stage-cool { background: radial-gradient(34% 62% at 50% 45%, rgba(150, 170, 205, 0.161) 0%, rgba(150, 170, 205, 0) 72%); }
 .home-card.compact .home-card-body { display: flex; flex-direction: column; flex: 1 1 auto; margin: 12px 8px 8px 14px; }
 .home-card.compact .home-card-head { display: flex; align-items: center; }
 .home-card.compact .home-type-tile { width: 30px; height: 30px; border-radius: 8px; }

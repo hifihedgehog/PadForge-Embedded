@@ -35,9 +35,16 @@
     /* The strengths a glow or a band is drawn at: the two hex digits in a
        name are its alpha (App.xaml 59-90, 109-120). */
     --EmberColor: #FF6B2C;                             /* App.xaml 66 */
+    --EmberDeepColor: #C43D0C;                         /* App.xaml 67 */
+    --EmberLightColor: #FFA24D;                        /* App.xaml 68 */
+    --EmberFlashColor: #FFA500;                        /* App.xaml 70 */
     --Ember21Color: rgba(255, 107, 44, 0.129);         /* #21FF6B2C, App.xaml 73 */
     --Ember8CColor: rgba(255, 107, 44, 0.549);         /* #8CFF6B2C, App.xaml 77 */
     --Ember99Color: rgba(255, 107, 44, 0.6);           /* #99FF6B2C, App.xaml 78 */
+    --Ember42Color: rgba(255, 107, 44, 0.259);         /* #42FF6B2C, App.xaml 75 */
+    --Wait00Color: rgba(242, 184, 75, 0);              /* App.xaml 79 */
+    --Wait47Color: rgba(242, 184, 75, 0.278);          /* #47F2B84B, App.xaml 80 */
+    --Wait4DColor: rgba(242, 184, 75, 0.302);          /* #4DF2B84B, App.xaml 81 */
     --Ember14Brush: rgba(255, 107, 44, 0.078);         /* #14FF6B2C, App.xaml 82 */
     --Ember30Brush: rgba(255, 107, 44, 0.188);         /* #30FF6B2C, App.xaml 84 */
     --Ember48Brush: rgba(255, 107, 44, 0.282);         /* #48FF6B2C, App.xaml 86 */
@@ -118,6 +125,11 @@
     --ShellDialogGroundBrush: #06090E;
     --QuietGlyphBrush: #6B7890;
     --SubRowTextBrush: #CFD7E3;
+    --InputChipEdgeBrush: #33506A;                     /* EmberTheme.cs 208 */
+    --InputChipTextBrush: #CFE6F5;                     /* EmberTheme.cs 209 */
+    --ChannelRedBrush: #EF5350;                        /* EmberTheme.cs 235 */
+    --ChannelGreenBrush: #66BB6A;                      /* EmberTheme.cs 236 */
+    --ChannelBlueBrush: #42A5F5;                       /* EmberTheme.cs 237 */
     --SelectedTextBrush: #FFFFFF;
 
     /* The text ramp (EmberTheme.cs 247-250). */
@@ -135,6 +147,8 @@
     --NavigationViewItemBackgroundPointerOver: #121925;
     --NavigationViewItemBackgroundPressed: #141B27;
     --CardBackgroundFillColorDefaultBrush: #121925;
+    /* Home's engine card: the card fill in force (EmberTheme.cs 307-308). */
+    --HomeEngineCardBrush: #121925;
     --CardBackgroundFillColorSecondaryBrush: #18202E;
     /* A card's edge (EmberTheme.cs 611-630): CardStrokeColorDefaultBrush is
        one gradient mapped in pixels, CardEdgeTop at the card's top to
@@ -188,6 +202,7 @@
     --ComboBoxForeground: #EEF2F7;
     --ComboBoxForegroundDisabled: #566278;
     --FlyoutBackground: #141B28;
+    --ContextMenuBackground: #141B28;                  /* EmberTheme.cs 396 */
     --TextControlBackground: #0D131D;
     --TextControlBackgroundPointerOver: #101724;
     --TextControlBackgroundFocused: #0D131D;
@@ -196,6 +211,11 @@
     --TextControlPlaceholderForeground: #8693A6;
     --TextControlButtonForeground: #A9B4C4;
     --TextControlElevationBorderBrush: #2A3546;
+    /* Not pinned: WPF-UI's own (wpfui Dark.xaml 610-612), whose focused
+       edge takes SystemAccentColorPrimary, the accent (EmberTheme.cs 106). */
+    --TextControlForeground: #FFFFFF;
+    --TextControlForegroundDisabled: rgba(255, 255, 255, 0.365);
+    --TextControlFocusedBorderBrush: #FF6B2C;
     --CheckBoxBackground: #0D131D;                     /* EmberTheme.cs 411 */
     --CheckBoxBorderBrush: #6B7890;                    /* EmberTheme.cs 412 */
     /* Not pinned: WPF-UI's own, TextFillColorPrimary (#FFFFFF, wpfui
@@ -227,6 +247,8 @@
     --SliderOuterThumbBackground: var(--ControlSolidFillColorDefault);       /* #454545, 50 and 583 */
     --SubtleFillColorSecondary: rgba(255, 255, 255, 0.059);
     --SubtleFillColorSecondaryBrush: var(--SubtleFillColorSecondary);          /* #0FFFFFFF, 53 and 168 */
+    --SubtleFillColorTertiary: rgba(255, 255, 255, 0.039);                    /* #0AFFFFFF, 54 */
+    --SeparatorBorderBrush: rgba(255, 255, 255, 0.082);                       /* #15FFFFFF, 90 and 577 */
     --ControlFillColorSecondaryBrush: rgba(255, 255, 255, 0.082);             /* #15FFFFFF, 41 and 156 */
     --ControlStrokeColorSecondaryBrush: rgba(255, 255, 255, 0.094);           /* #18FFFFFF, 71 and 186 */
     --SurfaceStrokeColorFlyout: rgba(0, 0, 0, 0.2);
@@ -234,6 +256,8 @@
     --SystemFillColorSuccess: #6CCB5F;
     --SystemFillColorCaution: #FCE100;
     --SystemFillColorCritical: #FF99A4;
+    --SystemFillColorCautionBrush: #FCE100;                                   /* EmberTheme.cs 232 */
+    --SystemFillColorCriticalBrush: #FF99A4;                                  /* 127 and 233 */
     --SystemFillColorAttentionBackground: rgba(255, 255, 255, 0.031);
     --SystemFillColorSuccessBackground: #393D1B;
     --SystemFillColorCautionBackground: #433519;
