@@ -12,12 +12,20 @@
 // theme back and checks the Dark look again. The theme is every page's on
 // the board, so the run puts it back however it ends. Run it there with
 // the settings copied first and put back after: the pick is saved. It makes
-// no records, since the Theme row is not drawn yet.
+// no records, since the Theme row's unit is still absent.
+//
+// Under Light, and then under the gallery's first starter, it also lists
+// the drawn elements of the page it runs on whose computed colors still
+// show a color of the dark sheet that the look in force holds nowhere in
+// any alpha: a color written into a page's sheet where PadForge takes a
+// key. PadForge's Light keeps EmberColor, so an ember written into a sheet
+// shows only under the starter. Run it with --route set to the page to scan.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
     var out = B.result("Views/SettingsPage.xaml");
-    var settings = null, was = null;
+    var settings = null, was = null, wasId = null;
+    function idOf(v) { return typeof v === "string" ? v : ""; }
     var probe = document.createElement("i");
     probe.style.display = "none";
     document.body.appendChild(probe);
@@ -73,6 +81,79 @@
     }
     function live(n) { return getComputedStyle(document.documentElement).getPropertyValue("--" + n).trim(); }
 
+    // A color as one string of its red, green and blue, or null for none
+    // or for one with no alpha.
+    function tag(c) { return c && c.a > 0 ? [Math.round(c.r), Math.round(c.g), Math.round(c.b)].join(",") : null; }
+    // A color that changes with the look can fade to it (HaloFade), so a
+    // scan waits for the page's transitions to end first.
+    async function settle() {
+        await Promise.race([
+            Promise.all(document.getAnimations().filter(function (a) { return a instanceof CSSTransition; })
+                .map(function (a) { return a.finished.catch(function () {}); })),
+            new Promise(function (r) { setTimeout(r, 5000); }),
+        ]);
+        await new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); });
+    }
+    // The colors written in a computed value: rgb() and rgba(), and the
+    // color(srgb) Chrome gives a color-mix() as.
+    function colorsIn(v) {
+        var found = [];
+        (v.match(/rgba?\([^)]+\)/g) || []).forEach(function (x) { found.push(rgba(x)); });
+        (v.match(/color\(srgb [^)]+\)/g) || []).forEach(function (x) {
+            var p = x.slice(11, -1).replace("/", " ").split(/\s+/).filter(Boolean).map(parseFloat);
+            found.push({ r: p[0] * 255, g: p[1] * 255, b: p[2] * 255, a: p.length > 3 ? p[3] : 1 });
+        });
+        return found;
+    }
+    var PROPS = ["color", "backgroundColor", "borderTopColor", "borderRightColor", "borderBottomColor", "borderLeftColor",
+                 "outlineColor", "boxShadow", "backgroundImage", "fill", "stroke"];
+    // A scan with its control: an element painted in the dark sheet's
+    // EmberColor stands on the page while it runs, and the scan must count
+    // it, else a dark color in a page's sheet could not have shown.
+    function leaks(lookColors) {
+        var ctl = document.createElement("b");
+        ctl.style.cssText = "position:fixed;left:0;top:0;width:1px;height:1px;pointer-events:none;background-color:" + sheet().EmberColor;
+        document.body.appendChild(ctl);
+        try {
+            var r = scan(lookColors);
+            r.control = r.hits.has(ctl);
+            if (r.control) { r.count--; r.lines = r.lines.filter(function (l) { return l.indexOf("b backgroundColor ") !== 0; }); }
+            return r;
+        } finally {
+            ctl.remove();
+        }
+    }
+    function scan(lookColors) {
+        var lightTags = new Set(), dark = new Map(), sh = sheet();
+        Object.keys(lookColors).forEach(function (n) { var t = tag(rgba(lookColors[n])); if (t) lightTags.add(t); });
+        Object.keys(sh).forEach(function (n) { var t = tag(rgba(sh[n])); if (t && !lightTags.has(t) && !dark.has(t)) dark.set(t, n); });
+        var count = 0, seen = new Map(), hits = new Set();
+        document.querySelectorAll("body *").forEach(function (el) {
+            if (!el.getClientRects().length) return;
+            // A gallery tile's face draws its own theme in that theme's
+            // colors, which the box sends for it (ThemeGallery.xaml).
+            if (el.closest(".tg-box")) return;
+            var cs = getComputedStyle(el), hit = false;
+            if (cs.visibility !== "visible") return;
+            PROPS.forEach(function (pr) {
+                // Only an SVG shape draws its fill and stroke.
+                if ((pr === "fill" || pr === "stroke") && !(el instanceof SVGGeometryElement || el instanceof SVGTextContentElement)) return;
+                colorsIn(cs[pr] || "").forEach(function (c) {
+                    var t = tag(c);
+                    if (!t || !dark.has(t)) return;
+                    hit = true;
+                    var cls = typeof el.className === "string" ? el.className.trim().split(/\s+/).filter(Boolean).slice(0, 3).join(".") : "";
+                    var line = el.tagName.toLowerCase() + (cls ? "." + cls : "") + " " + pr + " " + t + " (the sheet's " + dark.get(t) + ")";
+                    seen.set(line, (seen.get(line) || 0) + 1);
+                });
+            });
+            if (hit) { count++; hits.add(el); }
+        });
+        var lines = [];
+        seen.forEach(function (n, line) { if (lines.length < 20) lines.push(line + (n > 1 ? " x" + n : "")); });
+        return { count: count, colors: dark.size, lines: lines, hits: hits };
+    }
+
     // Each variable the box holds a color for, against the wanted value.
     function compare(want) {
         var box = colors(), sh = sheet(), held = 0, differ = [], none = [];
@@ -92,6 +173,8 @@
         await B.waitFor(function () { var l = look(); return l && Array.isArray(l.Colors) && l.Colors.length; }, 15000, "the box's look");
         settings = M.root().Main.Settings;
         was = settings.SelectedThemeIndex;
+        wasId = idOf(settings.SelectedThemeId);
+        if (wasId) throw new Error("the run starts with no theme picked");
         out.notes.push("theme index at the start " + was + ", look " + look().Theme + ", " + look().Colors.length + " colors");
         if (look().Theme !== "Dark") throw new Error("the run starts on Dark, and the look is " + look().Theme);
 
@@ -118,6 +201,10 @@
             out.notes.push("Light " + n + ": box " + (box[n] || "none") + ", page " + (live(n) || "no variable"));
         });
         out.notes.push("Light page ground: " + getComputedStyle(document.body).backgroundColor);
+        await settle();
+        var lk = leaks(box);
+        out.notes.push("Light, drawn elements showing a dark color the Light look holds nowhere: " + lk.count + " (" + lk.colors + " such colors, the control counted " + lk.control + ")");
+        lk.lines.forEach(function (s) { out.notes.push("  shows: " + s); });
         if (p2.differ.length) throw new Error(p2.differ.length + " variables do not carry the box's Light colors");
 
         B.step("back");
@@ -128,11 +215,46 @@
         out.notes.push("Dark again: " + d3.differ.length + " differ from the sheet, " + p3.differ.length + " from the box");
         out.notes.push("Dark page ground: " + getComputedStyle(document.body).backgroundColor);
         if (p3.differ.length) throw new Error(p3.differ.length + " variables do not carry the box's Dark colors");
+
+        B.step("a starter");
+        var g = settings.ThemeGallery, gs = g && g.Shown;
+        var starter = gs && Array.isArray(gs.Tiles) ? gs.Tiles.filter(function (t) { return t && idOf(t.Id); })[0] : null;
+        if (!starter) throw new Error("the box's gallery shows no starter");
+        var darkBox = colors();
+        M.invoke(g, "Tiles_SelectionChanged", { StockIndex: starter.StockIndex, Id: starter.Id });
+        await B.waitFor(function () { return idOf(settings.SelectedThemeId) === starter.Id; }, 10000, "the starter's pick");
+        await B.waitFor(function () { var c = colors(); return Object.keys(c).some(function (k) { return c[k] !== darkBox[k]; }); }, 10000, "the starter's look");
+        await B.waitFor(function () { return compare("page").differ.length === 0; }, 5000, "the page to carry the starter's colors");
+        await settle();
+        var ls = leaks(colors());
+        out.notes.push("the first starter, drawn elements showing a dark color its look holds nowhere: " + ls.count + " (" + ls.colors + " such colors, the control counted " + ls.control + ")");
+        if (!ls.control) throw new Error("the starter's scan did not count its control");
+        // The Devices rows' Halo is a picture the page draws in code in the
+        // look's EmberColor (pages/devices.js, halo), made again on a new look.
+        var dv = document.getElementById("page-devices"), dvh = dv ? dv.style.getPropertyValue("--dv-halo") : "";
+        if (dvh) {
+            var ember = getComputedStyle(document.documentElement).getPropertyValue("--EmberColor").trim();
+            var carries = dvh.indexOf(encodeURIComponent(ember)) >= 0;
+            out.notes.push("the Devices rows' Halo carries the starter's EmberColor: " + carries);
+            if (!carries) throw new Error("the Devices rows' Halo is not in the starter's EmberColor");
+        }
+        ls.lines.forEach(function (s) { out.notes.push("  shows: " + s); });
+        M.set(settings, "SelectedThemeId", wasId);
+        // A starter's look can be Dark too, so the wait is for the stock
+        // look's own colors.
+        await B.waitFor(function () { return idOf(settings.SelectedThemeId) === wasId && look().Theme === "Dark" && compare("sheet").differ.length === 0; }, 10000, "no theme again");
+        await B.waitFor(function () { return compare("page").differ.length === 0; }, 5000, "the page to carry the Dark colors again");
+        out.notes.push("no theme again: " + compare("sheet").differ.length + " differ from the sheet");
         out.ok = true;
     } catch (e) {
         out.error = String(e && e.message || e);
     } finally {
         try {
+            if (settings && wasId !== null && idOf(settings.SelectedThemeId) !== wasId) {
+                M.set(settings, "SelectedThemeId", wasId);
+                await B.waitFor(function () { return idOf(settings.SelectedThemeId) === wasId; }, 8000, "the theme's clean-up");
+                out.notes.push("clean-up: no theme is picked again");
+            }
             if (settings && was !== null && settings.SelectedThemeIndex !== was) {
                 M.set(settings, "SelectedThemeIndex", was);
                 await B.waitFor(function () { return settings.SelectedThemeIndex === was; }, 8000, "the theme's clean-up");
