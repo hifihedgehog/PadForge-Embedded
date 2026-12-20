@@ -2469,8 +2469,11 @@ static void run_call(struct queue *q)
    gives none in 2 s is passed over and its event goes on, as Wine's server
    waits 2,000 ms for a low-level hook (queue.c 1921-1957) and queues the
    event when the hook does not answer (928-935). Until that call ends, the
-   thread's hooks are passed over at once, as Wine skips a hung queue
-   (queue.c 1931). */
+   thread's hooks are passed over at once. Wine passes over a hook thread
+   only once its queue holds a message the thread has not looked at for
+   5 s (is_queue_hung, queue.c 1243-1248, used at 1931). PadForge's hook
+   thread does nothing but wait in GetMessageW (InputHookManager.cs
+   669-672), so only a hook that has stopped answering meets either test. */
 static intptr_t call_hook(struct hook *h, intptr_t wparam, const void *data, size_t size)
 {
     if (h->queue->hung)
@@ -4042,7 +4045,10 @@ static void remove_node(struct node *d)
     free_node(d);
 }
 
-/* Caller holds ui. */
+/* Reader thread, with or without ui. Once that thread runs it alone
+   changes the list (reader), so its own reads need no lock: read_node
+   holds ui for the node's state and read_mirror does not. Other threads
+   read the list under ui. */
 static struct node *node_by_id(uint64_t id)
 {
     struct node *d = nodes;
