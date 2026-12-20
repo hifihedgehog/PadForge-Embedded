@@ -95,6 +95,8 @@
         Devices_UsedBy_New: "New Controller",                        // 1766
         Devices_SettingsCard: "Settings",                            // 1767
         TwitchChat_ManageButton: "Manage Chat Commands",             // 6257
+        Devices_FlydigiScreen: "Controller Screen\u2026",            // 1588
+        Devices_FlydigiScreenTooltip: "Sends a picture to the controller\u2019s screen: a picture or GIF you choose, or the active profile\u2019s picture, name or number. The controller keeps it until the next one.", // 1589
         Devices_More_TestInputs: "Every axis, button and sensor",    // 1768
         Devices_Details_FoldHint: "IDs, path, capabilities, Force Raw Joystick Mode", // 1771
         Devices_Details_FoldHintShort: "IDs, path, capabilities",    // 1772
@@ -3360,20 +3362,21 @@
     //   rule for what needs the PC's screen: Light gun aim range and
     //   calibration draws its four targets on the screen the gun aims at,
     //   the PC's.
-    // - Of the device tools (2751-2826) only Manage Chat Commands is drawn
-    //   (2781-2783), since on the box no other tool's flag can turn true or
-    //   the tool would do nothing there. The driver switch and its undo
-    //   (2754, 2757) and Learn / Manage Hidden Buttons (2784) are Windows
-    //   only. Read as iCade Controller and Read as Keyboard (2760, 2764) set
-    //   a hint only the SDL fork's Windows driver reads, and ShowReadAsICade
-    //   still turns true on the box for a Bluetooth keyboard. The fork reads
-    //   a Namco USIO on Windows only (2767, 2771). NFC tags, voice macros and
-    //   Map Key Lights (2775, 2778, 2787) wait on readers, microphones,
-    //   Bluetooth pads and lighting the box does not list yet. A Bliss-Box port's
-    //   buttons (2790-2809) wait on its channel, which the AGPL hold keeps
-    //   off the box. The keyboard screen (2810) and the Flydigi screen
-    //   (2813) wait on the box finding and opening HID collections, and
-    //   Calibrate Reach (2817) on a Force Dimension library the box can
+    // - Of the device tools (2751-2826) two are drawn: Manage Chat Commands
+    //   (2781-2783) and Controller Screen (2813-2816). On the box no other
+    //   tool's flag can turn true, or the tool would do nothing there. The
+    //   driver switch and its undo (2754, 2757) and Learn / Manage Hidden
+    //   Buttons (2784) are Windows only. Read as iCade Controller and Read as
+    //   Keyboard (2760, 2764) set a hint only the SDL fork's Windows driver
+    //   reads, and ShowReadAsICade still turns true on the box for a
+    //   Bluetooth keyboard. The fork reads a Namco USIO on Windows only
+    //   (2767, 2771). NFC tags, voice macros and Map Key Lights (2775, 2778,
+    //   2787) wait on readers, microphones, Bluetooth pads and lighting the
+    //   box does not list yet. A Bliss-Box port's buttons (2790-2809) wait on
+    //   MainWindow's Bliss-Box handler (MainWindow.BlissBox.cs 24-168) and
+    //   its dialogs, which the box does not carry yet. The keyboard screen
+    //   (2810) waits on the box finding and opening HID collections,
+    //   and Calibrate Reach (2817) on a Force Dimension library the box can
     //   load. This list gives each reason with its lines.
     // So the card shows while ShowSettingsCard holds and a part it draws
     // shows.
@@ -3410,7 +3413,8 @@
         var idle = power && row.ShowIdleDisconnect === true, quick = power && row.ShowQuickCharge === true;
         var arrows = !!row && row.ShowNativeArrows === true;
         var chat = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowManageChatCommands === true;
-        c.el.hidden = !(vm && vm.ShowSettingsCard === true && (consume || dpi || idle || quick || arrows || chat));
+        var flydigi = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowFlydigiScreen === true;
+        c.el.hidden = !(vm && vm.ShowSettingsCard === true && (consume || dpi || idle || quick || arrows || chat || flydigi));
         if (c.el.hidden || !K) return;
         if (!c.src) settingsBuild(c, K);
         c.resetAll.hidden = vm.HasResettableSettings !== true;
@@ -3419,7 +3423,9 @@
         c.idle.hidden = !idle;
         c.quick.hidden = !quick;
         c.arrows.hidden = !arrows;
-        c.tools.hidden = !chat;
+        c.tools.hidden = !(chat || flydigi);
+        c.chatTool.hidden = !chat;
+        c.flydigiTool.hidden = !flydigi;
     }
 
     function settingsBuild(c, K) {
@@ -3519,12 +3525,26 @@
         // the box holds as the Dashboard's and the page shows from there
         // (pages/extras.js).
         c.tools = S.h("div", "dv-tools");
-        var chatTool = S.h("button", "ui-button dv-device-button", W.TwitchChat_ManageButton);
+        var chatTool = c.chatTool = S.h("button", "ui-button dv-device-button", W.TwitchChat_ManageButton);
         chatTool.type = "button";
         chatTool.addEventListener("click", function () {
             if (src.has(vm, "ManageChatCommands_Click")) src.invoke(vm, "ManageChatCommands_Click");
         });
         c.tools.appendChild(chatTool);
+        // Controller Screen (2813-2816), shown with the row's
+        // ShowFlydigiScreen, is a DeviceButton tipped
+        // Devices_FlydigiScreenTooltip, whose Click runs FlydigiScreen_Click
+        // (DevicesPage.xaml.cs 1054-1055): the request the main window
+        // answers with the pad's Controller Screen dialog
+        // (MainWindow.FlydigiScreen.cs 15-59), which the page draws in
+        // pages/devices-flydigi.js.
+        var flydigiTool = c.flydigiTool = S.h("button", "ui-button dv-device-button", W.Devices_FlydigiScreen);
+        flydigiTool.type = "button";
+        flydigiTool.title = W.Devices_FlydigiScreenTooltip;
+        flydigiTool.addEventListener("click", function () {
+            if (src.has(vm, "FlydigiScreen_Click")) src.invoke(vm, "FlydigiScreen_Click");
+        });
+        c.tools.appendChild(flydigiTool);
         c.el.appendChild(c.tools);
         UI.upgrade(c.el);
     }
