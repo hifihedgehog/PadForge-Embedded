@@ -260,7 +260,6 @@ PadForge.App/Services/RtssOverlay.cs
 PadForge.App/Services/WebControllerServer.cs
 PadForge.App/Services/WebMenusService.cs
 PadForge.App/ViewModels/DashboardViewModel.cs
-PadForge.App/ViewModels/DevicesViewModel.Board.cs
 PadForge.App/ViewModels/DevicesViewModel.List.cs
 PadForge.App/ViewModels/DevicesViewModel.Pick.cs
 PadForge.App/ViewModels/DevicesViewModel.SettingResets.cs
@@ -455,7 +454,6 @@ PadForge.App/Common/Recording/RecordingCapture.cs
 PadForge.App/Common/Recording/RecordingTaps.cs
 PadForge.App/Common/ShellLaunch.cs
 PadForge.App/Common/SoundPackageManager.cs
-PadForge.App/Common/StagePictures.cs
 PadForge.App/Common/Telemetry/AssettoCorsaTelemetrySource.cs
 PadForge.App/Common/Telemetry/CodemastersUdpTelemetrySource.cs
 PadForge.App/Common/Telemetry/ForzaUdpTelemetrySource.cs
