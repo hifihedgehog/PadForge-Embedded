@@ -130,7 +130,6 @@ PadForge.App/Services/HeadsetTrackerRepair.cs
 PadForge.App/Common/Input/DeviceWalkPacer.cs
 PadForge.App/Common/Input/HandheldLearnSession.cs
 PadForge.App/Common/Input/HeadTrackerHid.cs
-PadForge.App/Common/Input/VendorHidRuntime.cs
 PadForge.App/Common/Telemetry/ITelemetrySource.cs
 PadForge.App/Services/NfcReaderService.cs
 PadForge.App/ThirdParty/OpenVR/openvr_api.cs
@@ -310,7 +309,6 @@ PadForge.App/Common/Input/Flydigi/FlydigiApexSession.cs
 PadForge.App/Common/Input/GameModEffects.cs
 PadForge.App/Common/Input/GameModProtocol.cs
 PadForge.App/Common/Input/GameModSender.cs
-PadForge.App/Common/Input/HidReportChannel.cs
 PadForge.App/Common/Input/AudioBassDetector.cs
 PadForge.App/Common/Input/AudioPassthroughService.PersonaOwnership.cs
 PadForge.App/Common/Input/HapticToneService.cs

@@ -1433,10 +1433,17 @@
         "last": 6037
       },
       {
-        "text": "\n        /// <summary>MainWindow.xaml.cs 6264-6281, the create behind Add a\n        /// Controller and Home's first page: its service lines and the new\n        /// controller's page opened (6275-6280). Closing the popup and the\n        /// keyboard's focus are the page's (6266-6267 and 6279).</summary>\n        internal void CreateController(VirtualControllerType type, Guid device)\n        {"
+        "text": "\n        /// <summary>MainWindow.xaml.cs 6264-6281, the create behind Add a\n        /// Controller and Home's first page: its service lines and the new\n        /// controller's page opened (6275-6280). Closing the popup and the\n        /// keyboard's focus are the page's (6266-6267 and 6279). One line of\n        /// the box's own stands between 6269 and 6270, and its comment says\n        /// why.</summary>\n        internal void CreateController(VirtualControllerType type, Guid device)\n        {"
       },
       {
         "first": 6268,
+        "last": 6269
+      },
+      {
+        "text": "            // The box's own line. The engine kicks a slot's create once the\n            // slot has an online device, which the assignment below gives it,\n            // and reads the slot's type from its own copy, which the UI pass\n            // writes (InputManager.Step5.VirtualDevices.cs 1974-1980 and\n            // InputService.cs 7654). On a Raspberry Pi the UI timer's pass\n            // ran 2.2 s after a create began, and the engine kicked the second\n            // of two Nintendo slots as an Xbox pad 422 ms into the create. The\n            // box's port refused it, and the slot took its own type 1.8 s later.\n            // So the pass's copy for the new slot runs here, before the\n            // assignment.\n            _inputService.SyncSlotToEngine(newSlot);"
+      },
+      {
+        "first": 6270,
         "last": 6278
       },
       {
@@ -1642,6 +1649,8 @@
       "3765": "Common.Input.MidiVirtualController.ShutdownForExit();",
       "3766": "});",
       "6268": "int newSlot = _deviceService.CreateSlot(type);",
+      "6269": "if (newSlot < 0) return;",
+      "6270": "if (device != Guid.Empty)",
       "6274": "}",
       "6031": "/// <summary>",
       "6034": "private void NavigateToSlot(int slotIndex)",
@@ -1759,6 +1768,57 @@
     },
     "prefix": "",
     "suffix": "    }\n}"
+  },
+  {
+    "name": "InputService.SlotSync.cs",
+    "source": "PadForge.App/Services/InputService.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 1
+      },
+      {
+        "first": 6,
+        "last": 6
+      },
+      {
+        "first": 14,
+        "last": 15
+      },
+      {
+        "first": 32,
+        "last": 33
+      },
+      {
+        "text": "        /// <summary>The UI pass's copy of one slot's settings into the\n        /// engine (SyncViewModelToPadSettings, InputService.cs 7646-7672,\n        /// which the UI timer runs at 3711), for the slot CreateController\n        /// has just made (MainWindow.Services.cs). It runs on the\n        /// dispatcher's thread, as the pass does. Each write is made only\n        /// when the value differs (7651-7652 and 7841-7846), so the next\n        /// pass finds the engine already holding these values.</summary>\n        internal void SyncSlotToEngine(int i)\n        {"
+      },
+      {
+        "first": 7646,
+        "last": 7672
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "6": "using PadForge.Common.Input;",
+      "14": "namespace PadForge.Services",
+      "15": "{",
+      "32": "public partial class InputService : IDisposable",
+      "33": "    {",
+      "3711": "SyncViewModelToPadSettings();",
+      "7641": "private void SyncViewModelToPadSettings()",
+      "7644": "for (int i = 0; i < _mainVm.Pads.Count; i++)",
+      "7646": "var padVm = _mainVm.Pads[i];",
+      "7649": "if (_inputManager != null && i < InputManager.MaxPads)",
+      "7651": "// Each slot array is written only when its value",
+      "7654": "_inputManager.SlotControllerTypes[i] = padVm.OutputType;",
+      "7656": "_inputManager.SlotProfileIds[i] = padVm.ProfileId;",
+      "7657": "SyncExtendedConfigToSlot(i, padVm);",
+      "7671": "_inputManager._perDeviceSlotConfigs[i] = padVm.PerDeviceSlotConfigs;",
+      "7672": "                }",
+      "7843": "internal static void SetIfChanged<T>(T[] slots, int index, T value)"
+    },
+    "prefix": "",
+    "suffix": "        }\n    }\n}"
   },
   {
     "name": "MainWindow.Toggle.cs",
@@ -6724,5 +6784,63 @@
     },
     "prefix": "",
     "suffix": "    }\n}"
+  },
+  {
+    "name": "HidReportChannel.cs",
+    "source": "PadForge.App/Common/Input/HidReportChannel.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 439
+      },
+      {
+        "text": "                // 440: the wait on _ioEvent, which no call on the box can set. The\n                // box waits on the read itself (shims/BoxHidWait.cs).\n                if (!BoxHidWait.Wait(_handle, _overlapped, Math.Max(0, timeoutMs)))"
+      },
+      {
+        "first": 441,
+        "last": 577
+      }
+    ],
+    "check": {
+      "6": "namespace PadForge.Common.Input",
+      "134": "internal sealed class HidReportChannel",
+      "143": "private readonly SafeFileHandle _handle;",
+      "148": "private IntPtr _overlapped;",
+      "421": "private int Transfer(byte[] buffer, int length, int timeoutMs, bool write)",
+      "437": ": SonyHeadsetHid.ReadFile(_handle, pin.AddrOfPinnedObject(), (uint)length, out moved, _overlapped);",
+      "439": "if (Marshal.GetLastWin32Error() != SonyHeadsetHid.ERROR_IO_PENDING) return -1;",
+      "440": "if (!_ioEvent.WaitOne(Math.Max(0, timeoutMs)))",
+      "445": "SonyHeadsetHid.CancelIoEx(_handle, _overlapped);",
+      "449": "return SonyHeadsetHid.GetOverlappedResult(_handle, _overlapped, out moved, false) ? (int)moved : -1;",
+      "577": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "VendorHidRuntime.cs",
+    "source": "PadForge.App/Common/Input/VendorHidRuntime.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 295
+      },
+      {
+        "text": "                            // 296: the wait on _readEvent, which no call on the box can\n                            // set. The box waits on the read itself (shims/BoxHidWait.cs).\n                            if (BoxHidWait.Wait(_handle, overlappedPtr, 100)) break;"
+      },
+      {
+        "first": 297,
+        "last": 369
+      }
+    ],
+    "check": {
+      "7": "namespace PadForge.Common.Input",
+      "287": "if (!SonyHeadsetHid.ReadFile(_handle, reportPin.AddrOfPinnedObject(),",
+      "296": "if (_readEvent.WaitOne(100)) break;",
+      "303": "if (!SonyHeadsetHid.GetOverlappedResult(_handle, overlappedPtr, out bytes, false))",
+      "369": "}"
+    },
+    "prefix": "",
+    "suffix": ""
   }
 ]
