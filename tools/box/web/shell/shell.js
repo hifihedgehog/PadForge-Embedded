@@ -34,7 +34,7 @@
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key). Where a word names the app, PadForge stands in for PadForge.
-    var W = Shell.words = {
+    var W = Shell.words = BoxWords({
         Common_Enabled: "Enabled",                     // 75
         Common_Disabled: "Disabled",                   // 76
         Common_Idle: "Idle",                           // 99
@@ -92,7 +92,7 @@
         Key_Enter: "Enter",                            // 3904
         Key_Escape: "Esc",                             // 3910
         Key_Control: "Ctrl"                            // MainWindow.xaml.cs 6132
-    };
+    });
 
     function format(f) {
         var args = arguments;
@@ -425,10 +425,33 @@
             if (r.Main.Settings) watching.push(Model.on(r.Main.Settings, "*", function (value, prop) {
                 if (prop === "ActiveProfileInfo") renderPill();
                 else if (prop === "ProfileItems" && switcher) drawSwitcher();
+                else if (prop === "SelectedLanguage") languageChanged(value);
             }));
+            if (r.Main.Settings) languageChanged(r.Main.Settings.SelectedLanguage);
             renderPill();
         }
         if (r.Live && r.Live.Engine) watching.push(Model.on(r.Live.Engine, "*", schedule));
+    }
+
+    // The language the box's interface is in (SelectedLanguage). PadForge
+    // rewords its window in place when the language changes
+    // (Strings.ChangeCulture), and the page's words are the language's from
+    // the moment it loads (data/words.js), so a page whose words are in
+    // another language loads again. A load that brings the same words back
+    // does not load a second time for that language, and a page that cannot
+    // keep that note does not load again at all.
+    var LANGUAGE_LOAD = "padforge-language-load";
+    function languageChanged(value) {
+        var now = window.BoxWords && window.BoxWords.language, tried = null;
+        if (!now || typeof value !== "string" || value === "") return;
+        try { tried = sessionStorage.getItem(LANGUAGE_LOAD); } catch (e) { tried = null; }
+        if (value === now.culture) {
+            if (tried !== null) try { sessionStorage.removeItem(LANGUAGE_LOAD); } catch (e) { }
+            return;
+        }
+        if (tried === value) return;
+        try { sessionStorage.setItem(LANGUAGE_LOAD, value); } catch (e) { return; }
+        location.reload();
     }
 
     var frame = 0;

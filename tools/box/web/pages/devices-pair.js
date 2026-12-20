@@ -16,7 +16,7 @@
     "use strict";
     var S = global.BoxShell, Icons = global.BoxIcons, UI = global.BoxUI;
     // PadForge's words (Strings.resx at bb59658c8, line by key).
-    var W = {
+    var W = BoxWords({
         Common_Cancel: "Cancel",                                     // 63
         Common_Remove: "Remove",                                     // 66
         Home_FirstRun_Connected: "Connected",                        // 375
@@ -25,7 +25,7 @@
         WiiPair_Found: "Found Controllers",                          // 4626
         WiiPair_SuccessFormat: "Paired {0}. It will show up in your device list.", // 4628
         WiiPair_NoBluetooth: "No Bluetooth radio found. Connect a Bluetooth adapter and try again." // 4629
-    };
+    });
 
     var pairShown = null, promptShown = null;
 

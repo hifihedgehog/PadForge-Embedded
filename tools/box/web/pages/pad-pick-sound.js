@@ -29,7 +29,7 @@
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key) that the window's markup names, and the step file dialog's
     // filter, whose first kinds the computer's picker offers.
-    var SW = {
+    var SW = BoxWords({
         PickSound_Title: "Pick a Sound", // 4539
         PickSound_Subtitle: "The sound plays through the controller" + String.fromCharCode(0x2019) + "s speaker, or the PC"
             + String.fromCharCode(0x2019) + "s when it has none.", // 4540
@@ -38,7 +38,7 @@
         PickSound_Use: "Use Sound", // 4541
         FileDialog_SoundFileFilter: "Audio files and sound packages|*.wav;*.mp3;*.m4a;*.aac;*.wma;*.flac;*.pfsounds|"
             + "Sound packages (*.pfsounds)|*.pfsounds|All Files (*.*)|*.*" // 3635
-    };
+    });
 
     // Play (PickSoundDialog.xaml 61): a triangle 14 square, filled in the
     // button's color.

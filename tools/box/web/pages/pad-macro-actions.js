@@ -29,7 +29,7 @@
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key).
-    var SW = {
+    var SW = BoxWords({
         Common_Remove: "Remove", // 66
         Common_Duplicate: "Duplicate", // 73
         Common_Stop: "Stop", // 105
@@ -261,7 +261,7 @@
         MacroAction_Type_ProblemRecording: "Problem Recording", // 6584
         MacroAction_ProblemRecording_Toggle: "Start or Stop Recording", // 6586
         MacroAction_ProblemRecording_Mark: "Mark the Recording" // 6587
-    };
+    });
 
     // Left out on the box: this
     // whole sentence of PadForge's leaves the tooltip of a menu's Style as

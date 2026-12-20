@@ -836,3 +836,25 @@
     font-size: 13px;
     overflow-wrap: break-word;
 }
+
+/* The Language row's list (SettingsPage.xaml 340-370), 210 wide at the least
+   and filling the room the row gives it. Each item's own name stands in the
+   standard body face, Galactic Basic's in Aurebesh, with the English name
+   10 after it in the standard body face and the tertiary color
+   (TextFaces.cs 84-85). The open list stands outside the page, so the
+   items' looks are not the page's alone. */
+#page-settings .st-language-fill {
+    display: flex;
+}
+#page-settings .st-language-fill > .ui-combo {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+.st-language { display: inline-flex; align-items: baseline; white-space: nowrap; }
+.st-language-own { font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+.st-language-own.st-aurebesh { font-family: "Aurebesh", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+.st-language-english {
+    margin-inline-start: 10px;
+    font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    color: var(--TextFillColorTertiaryBrush);
+}

@@ -36,7 +36,7 @@
     var NS = "http://www.w3.org/2000/svg";
 
     // PadForge's words (Resources/Strings/Strings.resx, line by key).
-    var MW = {
+    var MW = BoxWords({
         Pad_View_Picture: "Picture",                 // 395
         Pad_View_List: "List",                       // 396
         Pad_SwitchTo2D: "Switch to 2D view",         // 2389
@@ -409,7 +409,7 @@
         Pad_ExtendedPOVs: "POVs",                    // 2241
         Pad_ExtendedButtons: "Buttons",              // 2242
         Pad_ExtendedForceFeedback: "Force Feedback"  // 2298
-    };
+    });
 
     function clamp01(v) { return Math.max(0, Math.min(1, v || 0)); }
 

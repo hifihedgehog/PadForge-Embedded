@@ -46,7 +46,7 @@
     var padforge = global.padforge = global.padforge || {};
 
     // PadForge's words (Resources/Strings/Strings.resx, line by key).
-    var PW = {
+    var PW = BoxWords({
         Common_Cancel: "Cancel",                                // 63
         Common_Copy: "Copy",                                    // 71
         Common_Paste: "Paste",                                  // 72
@@ -80,7 +80,7 @@
         Pad_UnassignConfirmTitle: "Unassign Device",            // 7266
         Pad_UnassignConfirm_Format: "{0} will stop driving {1}, and its inputs will be taken out of this controller’s mappings.", // 7267
         Common_Unassign: "Unassign"                             // 7269
-    };
+    });
 
     // The strip's sections in PadForge's order, each with its icon: a line
     // icon at 16 with a 1.8 stroke (SectionIcon, PadPage.xaml 376-387), or

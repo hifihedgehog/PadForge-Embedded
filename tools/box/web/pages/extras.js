@@ -16,7 +16,7 @@
     var S = window.BoxShell, Icons = window.BoxIcons, UI = window.BoxUI;
 
     // PadForge's words (Strings.resx at bb59658c8, line by key).
-    var W = {
+    var W = BoxWords({
         Common_Save: "Save",                                         // 62
         Common_Cancel: "Cancel",                                     // 63
         Common_Delete: "Delete",                                     // 64
@@ -388,7 +388,7 @@
         Dashboard_EnableScreenOverlay: "Enable Screen Overlay",      // 6430
         Dashboard_ScreenOverlayChoose: "Choose What It Shows\u2026",   // 6431
         Dashboard_ScreenOverlayAdd: "Add Overlay"                   // 6449
-    };
+    });
 
     var mounted = null, shownKey = null;
     function model() { return window.padforge && window.padforge.model; }

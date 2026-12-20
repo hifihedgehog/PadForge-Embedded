@@ -34,7 +34,7 @@
     // key): every key the window's markup names, in the order it first
     // names it, and the three hints Save shows (ShiftActivatorDialog.xaml.cs
     // 924, 931 and 946).
-    var SW = {
+    var SW = BoxWords({
         Pad_Shift_Delete: "Delete Layer", // 4077
         Common_Cancel: "Cancel", // 63
         Common_Save: "Save", // 62
@@ -81,7 +81,7 @@
         Pad_Shift_HintNameRequired: "Layer name is required.", // 4065
         Pad_Shift_HintNameDuplicate: "A layer with that name already exists on this slot.", // 4066
         Pad_Shift_HintInputRequired: "Pick an activator input." // 4067
-    };
+    });
 
     var NS = "http://www.w3.org/2000/svg";
 

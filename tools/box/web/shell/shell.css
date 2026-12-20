@@ -295,6 +295,19 @@
        does, so a line that ports one of those keeps 1px. */
     --Hairline: 1px;
 }
+
+/* Galactic Basic's faces (UiLanguage.cs 144-168): the body and display faces
+   become Aurebesh, with the standard faces after it (TextFaces.cs 45-49).
+   The font is PadForge's own, which the box serves from /fonts
+   (data/words.js marks the page). */
+@font-face {
+    font-family: "Aurebesh";
+    src: url("/fonts/Aurebesh.ttf") format("truetype");
+}
+html.aurebesh {
+    --BodyFontFamily: "Aurebesh", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    --DisplayFontFamily: "Aurebesh", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+}
 @media (resolution: 1.5dppx) { :root { --Hairline: 1.3334px; } }
 @media (resolution: 1.75dppx), (resolution: 3.5dppx) { :root { --Hairline: 1.1429px; } }
 

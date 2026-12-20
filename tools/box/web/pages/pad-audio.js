@@ -37,7 +37,7 @@
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key).
-    var SW = {
+    var SW = BoxWords({
         Pad_Audio_Header: "Audio", // 4327
         Pad_Audio_Subtitle: "Macro sounds and mirrored system audio play through the built-in speaker of the " +
             "device picked under Driven by, over USB or Bluetooth. Every setting here follows that device.", // 4328
@@ -216,7 +216,7 @@
         Pad_Audio_Packages_Create_Tooltip: "Pick sound files and save them as a new .pfsounds package.", // 4403
         Pad_Audio_Packages_Remove_Tooltip: "Remove the selected package from the list. The file is not deleted.", // 4404
         Pad_Audio_Packages_Empty: "No sound packages added." // 4405
-    };
+    });
 
     // A part shown while a member of the PadViewModel is true
     // (BoolToVisibilityConverter, Converter/BoolToVisibilityConverter.cs

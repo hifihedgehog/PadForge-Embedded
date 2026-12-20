@@ -30,7 +30,7 @@
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key): every key the section's markup names, in the order it first
     // names it, and Common_Reset.
-    var SW = {
+    var SW = BoxWords({
         Pad_Section_Motion: "Motion & Touch", // 5293
         Pad_Gyro_Header: "Gyro", // 3214
         Pad_Gyro_Subtitle: "Tune how this pad\u2019s motion sensor drives mouse and stick output. Calibrate on a flat surface to zero at-rest drift, then dial in sensitivity, smoothing, and engage rules to taste.", // 3215
@@ -408,7 +408,7 @@
         Pad_Pointer_Smoothing: "Smoothing", // 4306
         Pad_ResetIrSmoothing: "Reset Smoothing", // 4881
         Common_Reset: "Reset" // 4446
-    };
+    });
 
     // Characters the markup writes as they stand: the multiplication sign
     // (PadPage.xaml 8876), the degree sign (9478) and a rate in degrees a

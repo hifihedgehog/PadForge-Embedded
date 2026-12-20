@@ -26,7 +26,7 @@
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key). Where a line names PadForge, the box's word takes its place.
-    var W = {
+    var W = BoxWords({
         Common_Start: "Start",                                          // 106
         Common_Stopping: "Stopping\u2026",                                   // 87
         Common_MoreCount_Format: "+{0}",                                // 349
@@ -91,7 +91,7 @@
             Xbox: "Xbox", PlayStation: "PlayStation", Nintendo: "Nintendo", Extended: "Extended",
             KeyboardMouse: "Keyboard + Mouse", Midi: "MIDI", Vr: "VR"
         }
-    };
+    });
 
     // VirtualControllerType by name, and the shell's names for the icons.
     var TYPE_KEYS = { Xbox: "xbox", PlayStation: "playstation", Nintendo: "nintendo", Extended: "extended",

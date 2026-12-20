@@ -30,7 +30,7 @@
     // PadForge's words (Resources/Strings/Strings.resx, ac1b8cc8a, line by
     // key) that the dialog's markup names. The status line and each row's
     // words come from the box.
-    var W = {
+    var W = BoxWords({
         ManageProfiles_Title: "Controller Presets", // 2254
         ManageProfiles_Description: "Add a preset for a controller PadForge does not ship, from a file or from the controller itself.", // 2255
         ManageProfiles_Imported: "Imported", // 2256
@@ -38,7 +38,7 @@
         ManageProfiles_Delete: "Delete", // 2259
         ManageProfiles_ImportFromFile: "Import from File\u2026", // 2266
         Common_Close: "Close" // 4674
-    };
+    });
 
     function model() { return global.padforge && global.padforge.model; }
     function str(v) { return typeof v === "string" ? v : ""; }

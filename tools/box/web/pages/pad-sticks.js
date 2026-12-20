@@ -42,7 +42,7 @@
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key).
-    var SW = {
+    var SW = BoxWords({
         Pad_Sticks_Header: "Sticks", // 1975
         Pad_Sticks_Subtitle: "Per-stick deadzones, anti-deadzones, sensitivity curves, and center-offset calibration. Each section below targets one analog stick on the active output. Extended profiles can have up to four sticks. Standard gamepads have two.", // 1976
         Pad_Scope_Device: "This device", // 1981
@@ -240,7 +240,7 @@
         Common_Reset: "Reset", // 4446
         Pad_RawAxisValue: "Raw axis value", // 1920
         Pad_Section_Sticks: "Sticks & Triggers" // 5291
-    };
+    });
 
     // A DropShadowEffect with no offset, drawn as schematic.js draws one: the
     // shape's alpha blurred by a third of the radius, in the color at the

@@ -33,7 +33,7 @@
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key), and the page's where PadForge names itself.
-    var W = {
+    var W = BoxWords({
         About_Title: "About",                                    // 1429
         About_Subtitle: "Controller Mapping Utility",            // 1430
         About_BuiltWith: "Built With",                           // 1439
@@ -50,7 +50,7 @@
         // Where PadForge names itself (Common_PadForge, 127), the name
         // index.html gives the page (5, 33).
         Name: "PadForge"
-    };
+    });
 
     // AboutPage.xaml.cs 24: the rows the credits show while the list is
     // folded.

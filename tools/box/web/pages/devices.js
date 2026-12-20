@@ -66,7 +66,7 @@
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key).
-    var W = {
+    var W = BoxWords({
         Common_Cancel: "Cancel",                                     // 63
         Common_Remove: "Remove",                                     // 66
         Common_Refresh: "Refresh",                                   // 70
@@ -192,7 +192,7 @@
         Devices_Group_Hidden: "Hidden",                              // 7275
         Devices_RemoveDevices: "Remove Devices",                     // 7276
         Devices_RemoveDevicesConfirm_Format: "{0} devices will be removed from the device list and their saved settings forgotten." // 7277
-    };
+    });
 
     // The link marks (Resources/Shell.xaml 24 and 36-38), on the 24 grid.
     var LINK_MARKS = {

@@ -78,7 +78,7 @@
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key).
-    var W = {
+    var W = BoxWords({
         Common_Save: "Save",                                         // 62
         Common_More: "More",                                         // 79
         Common_Clear: "Clear",                                       // 109
@@ -181,6 +181,8 @@
         Settings_AppVersion: "App Version",                          // 1422
         Settings_DotNetRuntime: ".NET Runtime",                      // 1423
         Settings_SdlVersion: "SDL Version",                          // 1424
+        Settings_Language: "Language",                               // 1425
+        Settings_LanguageDesc: "Choose your preferred display language.", // 1426
         Pad_ResetSection_Format: "Reset {0}",                        // 2087
         Settings_HmInactivityTimeout: "Inactivity Timeout",          // 4034
         Settings_HmInactivityTimeoutTooltip: "Seconds before a virtual controller is destroyed when all of its " +
@@ -225,7 +227,7 @@
         Settings_PollingPicking: "Timing this PC to pick its polling rate\u2026", // 7254
         Settings_PollingPickRate: "Rate",                            // 7261
         Settings_PollingPickProcessor: "Processor"                   // 7262
-    };
+    });
 
     // string.Format with the arguments in order, as FormatTextConverter
     // gives them (Converter/FoldSummaryConverters.cs 141-158): an int reads
@@ -484,7 +486,82 @@
     // -- The General group (322-768) --
 
     function generalGroup(m) {
-        return [appearanceCard(m), updatesCard(m)];
+        return [languageCard(m), appearanceCard(m), updatesCard(m)];
+    }
+
+    // Language (326-377): a card whose head is its title alone, tipped with
+    // the language's description, and one item, the Language row. Its
+    // ComboBox lists LanguageCatalog's languages (AvailableLanguages), each
+    // under its own name, and typing jumps by own name (TextSearch.TextPath).
+    // It is 210 wide at the least and gives way when the row is narrow, and
+    // with no MaxWidth it takes the row's room (SettingRow.Fills,
+    // SettingRow.cs 212-233). The pick is the language's culture
+    // (SelectedValuePath Culture), written to SelectedLanguage, which the
+    // box takes by its name and puts on at once (SettingsViewModel.cs
+    // 102-119). The page then loads again in the new language
+    // (shell/shell.js, languageChanged). The reset goes back to the language
+    // the box started in (SettingResetCommands.cs 95-99,
+    // SettingsViewModel.cs 181-189).
+    function languageCard(m) {
+        var c = titleCard(W.Settings_Language, W.Settings_LanguageDesc);
+        var item = settingItem();
+        var r = row(m, W.Settings_Language);
+        var fill = S.h("span", "st-language-fill");
+        fill.setAttribute("data-fills", "");
+        fill.style.minWidth = "210px";
+        var select = S.h("select", "st-language-list");
+        select.setAttribute("data-ui", "ComboBox");
+        select.setAttribute("aria-label", W.Settings_Language);
+        fill.appendChild(select);
+        var langs = [];
+        select.boxItemView = function (o, i) { return languageView(langs[i]); };
+        function pick() {
+            var now = m.vm.SelectedLanguage, at = -1;
+            langs.forEach(function (l, i) { if (at < 0 && l && l.Culture === now) at = i; });
+            select.selectedIndex = at;
+            if (UI && UI.refresh && select.hidden) UI.refresh(select);
+        }
+        function list() {
+            langs = Array.isArray(m.vm.AvailableLanguages) ? m.vm.AvailableLanguages : [];
+            while (select.firstChild) select.removeChild(select.firstChild);
+            langs.forEach(function (l, i) {
+                var o = S.h("option", null, str(l && l.NativeName));
+                o.value = String(i);
+                select.appendChild(o);
+            });
+            pick();
+        }
+        select.addEventListener("change", function () {
+            var l = langs[select.selectedIndex];
+            if (l && typeof l.Culture === "string" && l.Culture !== "") m.src.set(m.vm, "SelectedLanguage", l.Culture);
+            m.src.settle(m.vm, "SelectedLanguage", pick);
+        });
+        m.src.watch(m.vm, "AvailableLanguages", list);
+        m.src.watch(m.vm, "SelectedLanguage", pick);
+        list();
+        r.add(fill, reset(m, "SelectedLanguage", W.Settings_Language));
+        item.appendChild(r);
+        c.appendChild(item);
+        return c;
+    }
+
+    // The list's ItemTemplate (359-369): the language's own name, Galactic
+    // Basic's in Aurebesh and every other in the standard body face
+    // (LanguageFaceConverter, TextFaces.cs 84-85), and its English name 10
+    // after it in the standard body face and the tertiary color, nothing
+    // where the two are the same (EnglishNameIfDifferent). Each item
+    // declares its own language (CultureLanguageConverter, 350-354), so the
+    // browser draws each script in its own font, as WPF does for Chinese,
+    // Japanese and Korean (UiLanguage.cs 16-30).
+    function languageView(l) {
+        var view = S.h("span", "st-language");
+        if (!l) return view;
+        var own = S.h("span", "st-language-own" + (l.IsAurebesh === true ? " st-aurebesh" : ""), str(l.NativeName));
+        if (str(l.Tag)) own.lang = l.Tag;
+        view.appendChild(own);
+        var english = str(l.EnglishNameIfDifferent);
+        if (english) view.appendChild(S.h("span", "st-language-english", english));
+        return view;
     }
 
     // Appearance (380-415): a card whose head is its title alone, and one

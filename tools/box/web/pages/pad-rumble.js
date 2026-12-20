@@ -25,7 +25,7 @@
     // key). Where a string names the app, PadForge stands in for PadForge
     // and nothing else changes: Pad_Centering_WheelTorque_Tooltip, Pad_Falcon_Description,
     // Pad_ForceFeedback_Subtitle, Pad_Wheel_SetRotationRangeTooltip.
-    var RW = {
+    var RW = BoxWords({
         Common_Apply: "Apply", // 4290
         Common_Cancel: "Cancel", // 63
         Common_Hz: "Hz", // 125
@@ -318,7 +318,7 @@
         Pad_RumbleAudio_Status_Inactive: "Audio output is not running.", // 5307
         Pad_RumbleAudio_Status_Missing: "The selected output device is unavailable. Audio stays off until it returns.", // 5309
         Pad_RumbleAudio_Status_Active_Format: "Playing to {0}." // 5308
-    };
+    });
     // The section kit (pages/pad-kit.js), each part under its own name.
     // pad-kit.css draws them under the section's root, which has the class
     // pad-kit.

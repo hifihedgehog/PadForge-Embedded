@@ -36,7 +36,7 @@
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key) that the markup names. The title, the line under it, the hint
     // beside More and every line the dialog writes come from the box.
-    var SW = {
+    var SW = BoxWords({
         Common_Clear: "Clear", // 109
         Common_Cancel: "Cancel", // 63
         Common_Save: "Save", // 62
@@ -45,7 +45,7 @@
         Common_More: "More", // 79
         Recorder_SampleCount_Label: "Samples to Capture", // 3142
         Recorder_SampleCount_Hint: "3 is the standard. More samples give a surer match, and fewer are quicker to record." // 3144
-    };
+    });
 
     var NS = "http://www.w3.org/2000/svg";
 

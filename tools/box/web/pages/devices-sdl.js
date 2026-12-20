@@ -40,7 +40,7 @@
     // key) that the dialog's markup names and the box does not send. The
     // title, the primary button's words, the verdict and the lines under it
     // come from the box.
-    var W = {
+    var W = BoxWords({
         Common_Cancel: "Cancel", // 63
         Common_OK: "OK", // 67
         SdlMappingDialog_OpenFile: "Open a File\u2026", // 6984
@@ -53,7 +53,7 @@
         ControllerDatabase_DownloadFromBox: "Address", // 7046
         ControllerDatabase_DownloadFromRule: "PadForge takes an address of up to 2,048 characters that starts with " +
             "https:// and names a host, on the default port, with no user name, password or part after #." // 7047
-    };
+    });
 
     function model() { return global.padforge && global.padforge.model; }
     function str(v) { return typeof v === "string" ? v : ""; }

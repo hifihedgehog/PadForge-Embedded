@@ -102,11 +102,11 @@
         "Paddle3", "Paddle4", "LeftGrip", "RightGrip", "LeftTouchpadClick", "RightTouchpadClick"];
 
     // PadForge's words (Resources/Strings/Strings.resx, line by key).
-    var WORDS = {
+    var WORDS = BoxWords({
         Pad_Colorway: "Colorway",                    // 3799
         Pad_ResetView: "Reset View",                 // 3800
         Pad_ToggleAnnotations: "Mapping Annotations" // 3801
-    };
+    });
 
     // High-churn readouts the view never draws (OnVmPropertyChanged, 272-281).
     var IGNORED = { GyroLiveRatePitch: 1, GyroLiveRateYaw: 1, GyroLiveRateRoll: 1, AccelLiveX: 1, AccelLiveY: 1, AccelLiveZ: 1 };
@@ -4195,14 +4195,14 @@
 
     // PadForge's words for the wiring (Resources/Strings/Strings.resx, line
     // by key).
-    var WIRE_WORDS = {
+    var WIRE_WORDS = BoxWords({
         Mapping_AnyDevice: "(Any Device)",          // 5201
         Pad_Mapping_Kind_Toggle: "Toggle",          // 2423
         Pad_Mapping_Kind_RapidTrigger: "Rapid Trigger", // 2424
         Mapping_InvHalf: "Inverted Half",           // 2826
         Mapping_Inv: "Inverted",                    // 2824
         Mapping_Half: "Half"                        // 2825
-    };
+    });
 
     function text(v) { return typeof v === "string" ? v : ""; }
 

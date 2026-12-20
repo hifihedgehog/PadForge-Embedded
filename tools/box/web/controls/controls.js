@@ -2468,11 +2468,11 @@
 
     // PadForge's words by their Strings.resx key, from the shell when it is
     // there, else the English ones.
-    var ENGLISH = {
+    var ENGLISH = BoxWords({
         Common_Reset: "Reset",                      // Strings.resx 4446
         Pad_ResetSection_Format: "Reset {0}",       // 2087
         Pad_ResetAll: "Reset All"                   // 2400
-    };
+    });
     function word(key) {
         var w = global.BoxShell && global.BoxShell.words;
         return (w && w[key]) || ENGLISH[key];

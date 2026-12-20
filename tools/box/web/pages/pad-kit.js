@@ -20,9 +20,9 @@
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key).
-    var SW = {
+    var SW = BoxWords({
         Pad_ResetAll: "Reset All" // 2400
-    };
+    });
 
     // Plumbing
 

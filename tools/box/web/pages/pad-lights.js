@@ -39,7 +39,7 @@
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key).
-    var SW = {
+    var SW = BoxWords({
         Pad_Section_Lights: "Lights & Sound", // 5294
         Pad_Lighting_Header: "Lighting", // 2017
         Pad_Lighting_Subtitle: "Set the lightbar base color and audio behavior on the assigned physical controller. " +
@@ -198,7 +198,7 @@
         Pad_Lighting_LedStrips_Tooltip: "The number of LEDs on what is plugged into this header. Leave it at 0 " +
             "if you do not know.", // 2190
         Pad_Lighting_LedStrips_ResetAll: "Reset the LED count of every header" // 2191
-    };
+    });
 
     // The Lighting group (PadPage.xaml 10688-12670)
 

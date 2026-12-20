@@ -27,7 +27,7 @@
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key).
-    var W = {
+    var W = BoxWords({
         Common_Save: "Save",                                         // 62
         Common_Cancel: "Cancel",                                     // 63
         Common_Delete: "Delete",                                     // 64
@@ -83,7 +83,7 @@
         Import_NeedsALook: "Needs a Look",                           // 6497
         Import_ImportedCleanly: "Imported Cleanly",                  // 6498
         Settings_PollingRateCustomBox: "Custom polling rate in hertz" // 7245
-    };
+    });
 
     var NS = "http://www.w3.org/2000/svg";
 

@@ -37,7 +37,7 @@
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key).
-    var SW = {
+    var SW = BoxWords({
         Common_Delete: "Delete", // 64
         Common_Remove: "Remove", // 66
         Common_Copy: "Copy", // 71
@@ -301,7 +301,7 @@
         Pad_Menus_IconPackages_Remove_Tooltip: "Remove the selected package from the list. The file is not " +
             "deleted.", // 4430
         Pad_Menus_IconPackages_Empty: "No icon packages added." // 4431
-    };
+    });
 
     // The markup's Paths: New Macro's plus (13496), the pencil (13689) and
     // More's three dots (13650-13652).
