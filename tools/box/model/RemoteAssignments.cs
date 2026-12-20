@@ -188,13 +188,15 @@ namespace PadForge.Views
         // _closed).
 
         /// <summary>A pick in the devices' list (37-40), by the row's place,
-        /// which runs DeviceChanged (39 and 136-139). A pick of the row
-        /// picked already changes nothing and asks nothing, as the selection
-        /// stays (Selector.cs 1764-1771). A list that is collapsed or turned
-        /// off takes no pick.</summary>
+        /// which runs DeviceChanged (39 and 136-139). -1 lets the picked row
+        /// go, as a press with Control on the picked row does (ListBox.cs
+        /// 703-712), and DeviceChanged then finds no device (84-90). A pick
+        /// of the row picked already changes nothing and asks nothing, as
+        /// the selection stays (Selector.cs 1764-1771). A list that is
+        /// collapsed or turned off takes no pick.</summary>
         internal void PickDevice(int index)
         {
-            if (_closed || !DevicesFrameVisible || !DevicesBox.IsEnabled || index < 0) return;
+            if (_closed || !DevicesFrameVisible || !DevicesBox.IsEnabled || index < -1) return;
             if (DevicesBox.ItemsSource is not IEnumerable rows || index >= rows.Cast<object>().Count()) return;
             DevicesBox.SelectedIndex = index;
             Changed();
