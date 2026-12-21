@@ -1157,17 +1157,8 @@ html[data-theme="Light"] .dv-mouse { --dm-shell-top: #CDCDCD; --dm-shell-foot: #
 }
 .pad-kit .text-box.dv-number { width: 60px; min-height: 34px; margin-right: 10px; padding: 0 10px; border-radius: 8px; text-align: right; }
 .dv-settings-note { margin-bottom: 8px; color: var(--TextFillColorSecondaryBrush); overflow-wrap: break-word; }
-/* A switch row's switch, 10 before the reset (2572 and 2690). */
+/* A switch row's switch, 10 before the reset (2690). */
 .pad-kit .switch-check-box.dv-settings-switch { margin-right: 10px; }
-/* The hiding warning (DevicesPage.xaml.cs 817-909): the caution glyph at
-   20, 8 over the words, which wrap at 320 at the most and keep their
-   blank line, 12 over the buttons at the right, Proceed 8 before Cancel,
-   both 80 wide at the least. */
-.dv-warn-glyph { display: block; margin-bottom: 8px; color: var(--SystemFillColorCaution); }
-.dv-warn-text { max-width: 320px; margin-bottom: 12px; white-space: pre-wrap; overflow-wrap: break-word; }
-.dv-warn-buttons { display: flex; justify-content: flex-end; }
-.ui-button.dv-warn-button { min-width: 80px; }
-.ui-button.dv-warn-button.ember-primary { margin-right: 8px; }
 /* DeviceTools (DevicesPage.xaml 2751-2826): a row that wraps, its tools 8
    apart either way, 8 over it and 4 under (FlexLinePanel Gap and LineGap).
    A tool is a DeviceButton (57-62): the app's Button at least 36 tall, 14

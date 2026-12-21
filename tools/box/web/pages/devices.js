@@ -70,7 +70,6 @@
         Common_Cancel: "Cancel",                                     // 63
         Common_Remove: "Remove",                                     // 66
         Common_Refresh: "Refresh",                                   // 70
-        Common_Proceed: "Proceed",                                   // 104
         Common_More: "More",                                         // 79
         Common_None: "None",                                         // 120
         Home_Offer_Use: "Use It",                                    // 366
@@ -120,8 +119,6 @@
         Devices_ToggleAssignment: "Assigns this device to this controller, or takes it off.", // 1854
         Devices_ForceRaw: "Force Raw Joystick Mode (Bypass Gamepad Remapping)", // 1855
         Devices_ForceRawTooltip: "Read raw HID indices instead of SDL\u2019s gamepad mapping. Use when SDL misidentifies button/axis layout.", // 1856
-        Devices_ConsumeMapped: "Consume Mapped Inputs (Hooks)",      // 1860
-        Devices_ConsumeTooltip: "Suppresses only the specific keys/buttons that are mapped, letting unmapped inputs pass through", // 1861
         Devices_RawInputState: "Test Inputs",                        // 1862
         Devices_EmptyHint: "Select a device to see its settings and test its inputs.", // 1863
         Devices_Axes: "Axes",                                        // 1864
@@ -134,13 +131,6 @@
         Devices_POV: "POV ",                                         // 1871
         Devices_Gyroscope: "Gyroscope",                              // 1872
         Devices_Accelerometer: "Accelerometer",                      // 1873
-        Devices_ConsumeAction: "block mapped inputs from this device", // 1887
-        Devices_WarnScope_Format: " (applies to every connected {0})", // 1888
-        Devices_WarnConsumeMouse: "If you map inputs that are critical for system interaction (for example, left/right click, X/Y movement), you may lose the ability to control your system. Only proceed if you have another input device available.", // 1890
-        Devices_WarnConsumeKeyboard: "If you map inputs that are critical for system interaction (for example, common keys), you may lose the ability to control your system. Only proceed if you have another input device available.", // 1891
-        Devices_WarnAction_Format: "This will {0}{1}.\n\n{2}",             // 1892-1894
-        Devices_DeviceKind_Mouse: "mouse",                           // 1895
-        Devices_DeviceKind_Keyboard: "keyboard",                     // 1896
         Pad_ResetSection_Format: "Reset {0}",                        // 2087
         Devices_AccelAux: "Aux Accelerometer",                       // 3170
         Devices_GyroAux: "Aux Gyroscope",                            // 3171
@@ -3349,10 +3339,15 @@
     // HasResettableSettings holds, its tooltip Reset and the title
     // (2521-2524).
     //
-    // Of the card's parts the page draws Consume Mapped Inputs
-    // (2568-2590), Mouse DPI (2633-2647), the power rows (2657-2697),
-    // Native Arrows (2701-2712) and Manage Chat Commands (2781-2783). The
-    // others are off the page, each for its reason:
+    // Of the card's parts the page draws Mouse DPI (2633-2647), the power
+    // rows (2657-2697), Native Arrows (2701-2712) and Manage Chat Commands
+    // (2781-2783). The others are off the page, each for its reason:
+    // - Consume Mapped Inputs (Hooks) and its line (2568-2590), with the
+    //   warning its switch opens (DevicesPage.xaml.cs 684-744 and 817-909),
+    //   are left out: the
+    //   box has no screen and runs no game, so nothing on it takes a
+    //   keyboard's or a mouse's input. The box's image keeps Linux from
+    //   acting on their keys (tools/box-install/install.sh).
     // - Hide from Games and the tablet's line (2535-2567) work through
     //   HidHide, and the driver switches and the touchpad's line
     //   (2600-2626) take a device from Windows.
@@ -3392,7 +3387,6 @@
     // that loses the focus as it goes writes nothing to the device it
     // showed.
     function settingsDrop(c) {
-        if (c.warn) UI.Flyout.hide(c.warn);
         if (c.src) c.src.close();
         c.src = null;
         while (c.el.firstChild) c.el.removeChild(c.el.firstChild);
@@ -3407,18 +3401,16 @@
             c.row = row;
             c.commands = commands;
         }
-        var consume = !!row && row.ShowConsumeToggle === true;
         var dpi = !!row && row.ShowMouseDpi === true;
         var power = !!row && row.ShowPowerSection === true;
         var idle = power && row.ShowIdleDisconnect === true, quick = power && row.ShowQuickCharge === true;
         var arrows = !!row && row.ShowNativeArrows === true;
         var chat = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowManageChatCommands === true;
         var flydigi = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowFlydigiScreen === true;
-        c.el.hidden = !(vm && vm.ShowSettingsCard === true && (consume || dpi || idle || quick || arrows || chat || flydigi));
+        c.el.hidden = !(vm && vm.ShowSettingsCard === true && (dpi || idle || quick || arrows || chat || flydigi));
         if (c.el.hidden || !K) return;
         if (!c.src) settingsBuild(c, K);
         c.resetAll.hidden = vm.HasResettableSettings !== true;
-        c.consume.hidden = !consume;
         c.dpi.hidden = !dpi;
         c.idle.hidden = !idle;
         c.quick.hidden = !quick;
@@ -3435,32 +3427,6 @@
         c.resetAll = K.resetAllButton(src, vm, "ResetSettingsCardCommand", K.format(W.Pad_ResetSection_Format, [W.Devices_SettingsCard]));
         head.appendChild(c.resetAll);
         c.el.appendChild(head);
-
-        // HidingRows (2533-2627) shows with the row's ShowInputHidingSection,
-        // and of its rows the page draws Consume Mapped Inputs (2568-2590),
-        // which shows with ShowConsumeToggle, a real keyboard or mouse
-        // (DeviceRowViewModel.cs 958-959): the label, tipped
-        // Devices_ConsumeTooltip, the switch bound to the row's
-        // ConsumeInputEnabled with the same tooltip, and the reset. Its Click
-        // runs HidingToggle_Click (DevicesPage.xaml.cs 684-721). The
-        // handler's test and flyout (690-714) are the page's: a click that
-        // turns the switch on for such a row puts it back off, which writes
-        // the row again as the switch's binding does, and opens the warning.
-        // Any other click runs the box's handler, which saves the row.
-        c.consume = settingsSwitch(src, vm, row, "ConsumeInputEnabled", W.Devices_ConsumeMapped, W.Devices_ConsumeTooltip, null);
-        var consumeBox = c.consume.querySelector(".switch-check-box"), consumeInput = consumeBox.querySelector("input");
-        consumeInput.addEventListener("change", function () {
-            var cloaks = row.ShowConsumeToggle === true || row.DeviceTypeKey === "ConsumerControl";
-            if (consumeInput.checked && cloaks) {
-                consumeInput.checked = false;
-                src.set(row, "ConsumeInputEnabled", false);
-                showHidingWarning(c, src, vm, consumeBox,
-                    hidingWarning(K, row.DeviceTypeKey === "Mouse", str(row.DevicePath).indexOf("aggregate://") === 0));
-                return;
-            }
-            if (src.has(vm, "HidingToggle_Click")) src.invoke(vm, "HidingToggle_Click");
-        });
-        c.el.appendChild(c.consume);
 
         // MouseDpiRows (2633-2647): a SettingRow 44 tall at the least,
         // tipped Devices_MouseDpi_Tooltip, of the label, which fills
@@ -3566,52 +3532,6 @@
         });
         line.add(label, sw, K.settingReset(src, vm, "ResetSelectedDeviceSettingCommand", words, prop));
         return line;
-    }
-
-    // HidingWarning (DevicesPage.xaml.cs 734-744) for Consume Mapped Inputs,
-    // the one switch on the page that opens it, so isHidHide is false: the
-    // action, the scope for a merged row, whose path starts aggregate://
-    // (706), and the consequence for a mouse or a keyboard.
-    function hidingWarning(K, isMouse, isMerged) {
-        var kind = isMouse ? W.Devices_DeviceKind_Mouse : W.Devices_DeviceKind_Keyboard;
-        var scope = isMerged ? K.format(W.Devices_WarnScope_Format, [kind]) : "";
-        var consequence = isMouse ? W.Devices_WarnConsumeMouse : W.Devices_WarnConsumeKeyboard;
-        return K.format(W.Devices_WarnAction_Format, [W.Devices_ConsumeAction, scope, consequence]);
-    }
-
-    // ShowHidingWarningFlyout (817-909): a Flyout over the switch (Placement
-    // Top), MinWidth and MinHeight 0, holding the caution glyph E7BA in
-    // Segoe MDL2 Assets at 20, 8 over the words, the words wrapped at 320
-    // at the most, 12 over the buttons, and the buttons at the right:
-    // Proceed, EmberAccentButton, 8 before Cancel, both 80 wide at the
-    // least. Proceed runs the box's HidingWarning_Proceed, which sets the
-    // row's ConsumeInputEnabled and saves the row (894-906). Cancel closes
-    // it. Closed, the flyout leaves the page, as it leaves its panel
-    // (885-892). It closes too when the card goes with its device.
-    function showHidingWarning(c, src, vm, target, message) {
-        if (c.warn) UI.Flyout.hide(c.warn);
-        var el = c.warn = S.h("div", "dv-warn");
-        var glyph = UI.kindIcon(String.fromCharCode(0xE7BA), null, 20);
-        glyph.classList.add("dv-warn-glyph");
-        el.appendChild(glyph);
-        el.appendChild(S.h("div", "dv-warn-text", message));
-        var buttons = S.h("div", "dv-warn-buttons");
-        var proceed = S.h("button", "ui-button ember-primary dv-warn-button", W.Common_Proceed);
-        var cancel = S.h("button", "ui-button dv-warn-button", W.Common_Cancel);
-        proceed.type = cancel.type = "button";
-        buttons.appendChild(proceed);
-        buttons.appendChild(cancel);
-        el.appendChild(buttons);
-        el.addEventListener("close", function () {
-            if (el.parentNode) el.parentNode.removeChild(el);
-            if (c.warn === el) c.warn = null;
-        });
-        proceed.addEventListener("click", function () {
-            UI.Flyout.hide(el);
-            if (src.has(vm, "HidingWarning_Proceed")) src.invoke(vm, "HidingWarning_Proceed");
-        });
-        cancel.addEventListener("click", function () { UI.Flyout.hide(el); });
-        UI.Flyout.show(el, target, "top");
     }
 
     // The focus leaves the panel, as it does when a row takes it before
