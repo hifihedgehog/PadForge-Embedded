@@ -126,6 +126,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>A Flydigi Apex pad's Controller Screen and the dialog it
     /// opens (PageRoot.FlydigiScreen.cs).</summary>
     partial void ConfigureFlydigiScreen(GraphWriter gw);
+    /// <summary>The Devices page's iCade and Namco USIO buttons
+    /// (PageRoot.ReadAs.cs).</summary>
+    partial void ConfigureReadAs(GraphWriter gw);
     /// <summary>A Bliss-Box port's tools on the Devices page and the two
     /// dialogs they open (PageRoot.BlissBox.cs).</summary>
     partial void ConfigureBlissBox(GraphWriter gw);
@@ -423,6 +426,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureTelemetryFormats(gw);
         ConfigureKeyboardScreens(gw);
         ConfigureFlydigiScreen(gw);
+        ConfigureReadAs(gw);
         ConfigureBlissBox(gw);
         ConfigureGetProfiles(gw);
         ConfigureColorways(gw);
