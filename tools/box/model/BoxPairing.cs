@@ -21,7 +21,9 @@
 // (MoveSixpair 1582-1658), and BlueZ keeps no record of it.
 //
 // No address reaches the page or the box's log from here. PadForge's own
-// pairing lines go to its diagnostics ring, as on Windows.
+// pairing lines go to its diagnostics ring, as on Windows, and the box
+// leaves the Wii's, which name every Bluetooth device near it with its
+// address, out of its journal (BoxCore.Prepare).
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -272,7 +274,11 @@ internal static class BoxWii
     // discovery, net/bluetooth/hci_event.c, hci_inquiry_complete_evt and
     // the name requests after it), so a search stopped after each pass's
     // 2.56 s would end before most names come. It runs on from the first
-    // pass and stops 5 s after the last one, which is the scan's end.
+    // pass and stops 5 s after the last one, which is the scan's end. Each
+    // pass asks for it again. BlueZ answers InProgress while this
+    // connection's search runs (src/adapter.c 2503-2510 at 5.82), and a
+    // search that ended with the connection, or with BlueZ started again,
+    // comes back on.
     static Timer s_lease;
     static bool s_searching;
     static string s_adapter;
@@ -344,8 +350,10 @@ internal static class BoxWii
     /// for 1.28 s for each unit of the timeout multiplier, as Windows'
     /// inquiry does (bluetoothapis.h, BLUETOOTH_DEVICE_SEARCH_PARAMS), then
     /// the devices BlueZ holds are listed: the ones the search found and the
-    /// paired ones, with each state the search asks for. No handle, and
-    /// ERROR_NO_MORE_ITEMS, when there are none.</summary>
+    /// paired ones, with each state the search asks for. The ones not yet
+    /// paired come first: a paired remote that is away holds the pass while
+    /// BlueZ pages it (EnableService), and a remote in SYNC waits about 20 s.
+    /// No handle, and ERROR_NO_MORE_ITEMS, when there are none.</summary>
     internal static IntPtr FindFirstDevice(bool inquiry, int multiplier, bool authenticated, bool remembered, bool unknown,
         bool connected, out PairBus.Device first)
     {
@@ -364,7 +372,7 @@ internal static class BoxWii
             }
             var list = new Queue<PairBus.Device>(a.Devices.Where(d =>
                 (d.Connected && connected) || (d.Paired && authenticated) || (Remembered(d) && remembered)
-                || (!Remembered(d) && unknown)));
+                || (!Remembered(d) && unknown)).OrderBy(d => d.Paired));
             if (list.Count == 0)
             {
                 Marshal.SetLastPInvokeError((int)ERROR_NO_MORE_ITEMS);
@@ -416,13 +424,17 @@ internal static class BoxWii
     {
         lock (s_gate)
         {
-            if (!s_searching && s_adapter != null)
+            if (s_adapter != null)
             {
                 try
                 {
                     PairBus.Invoke(s_adapter, PairBus.AdapterIface, "StartDiscovery");
                     s_searching = true;
                     BoxCore.Line("pair: search on");
+                }
+                catch (Exception e) when (PairBus.Why(e) == "InProgress")
+                {
+                    s_searching = true;
                 }
                 catch (Exception e)
                 {
@@ -717,7 +729,13 @@ internal sealed class BoxDs3Pairing
     /// the plugin's held request allowed, after which it writes this radio's
     /// address into report 0xF5 when the pad holds another (sixaxis.c
     /// 286-294), and the report read back, as PadForge reads it back to
-    /// confirm the pad stored it (609-657). Then the record: the plugin
+    /// confirm the pad stored it (609-657). The plugin asks about every pad
+    /// BlueZ keeps no trusted record of, one that holds this radio's address
+    /// already included (334-345). A request left held is answered no as the
+    /// dialog closes, and BlueZ then removes the pad's record (281-284, 296),
+    /// so a request is allowed whatever the pad holds. It asks nothing about
+    /// a pad BlueZ keeps, so the box writes report 0xF5 itself when such a
+    /// pad has been to another host since. Then the record: the plugin
     /// keeps it and gives it the pad's HID service (296-301), which the
     /// device's UUIDs then show (Device.rst 211). The address goes on the
     /// pad's device row once read for a DualShock 3 (606), and once the
@@ -753,35 +771,43 @@ internal sealed class BoxDs3Pairing
             if (ct.IsCancellationRequested) { r.Error = "canceled"; return r; }
 
             _step(Strings.Instance.Ds3Pair_Step_Write);
-            if (!HoldsRadio(fd, radio))
+            bool allowed = false;
+            if (Record(mac) is not { Trusted: true })
             {
-                bool allowed = false;
                 for (int i = 0; i < 12 && !allowed && !ct.IsCancellationRequested; i++)
                 {
                     allowed = AllowCable?.Invoke(mac) == true;
                     if (!allowed) Thread.Sleep(250);
                 }
                 if (ct.IsCancellationRequested) { r.Error = "canceled"; return r; }
-                if (!allowed)
+                if (!allowed && Record(mac) == null)
                 {
                     // The plugin asks once, as the pad is plugged in, and BlueZ
                     // drops the question after 60 s (src/agent.c 40 at 5.82).
+                    // The pad then has to be plugged in again, which is what
+                    // PadForge's line for no pad on USB asks for.
                     BoxCore.Line("pair: BlueZ held no request for the pad");
-                    r.Error = "sixpair-failed";
+                    r.Error = noUsb;
                     return r;
                 }
-                bool stored = false;
-                for (int i = 0; i < 20 && !stored; i++)
-                {
-                    Thread.Sleep(250);
-                    stored = HoldsRadio(fd, radio);
-                }
-                if (!stored)
-                {
-                    BoxCore.Line("pair: the pad did not store this radio's address");
-                    r.Error = "sixpair-not-committed";
-                    return r;
-                }
+            }
+            bool stored = HoldsRadio(fd, radio);
+            if (!stored && !allowed && !WriteRadio(fd, radio))
+            {
+                BoxCore.Line("pair: this radio's address did not write, errno " + Marshal.GetLastPInvokeError());
+                r.Error = "sixpair-failed";
+                return r;
+            }
+            for (int i = 0; i < 20 && !stored; i++)
+            {
+                Thread.Sleep(250);
+                stored = HoldsRadio(fd, radio);
+            }
+            if (!stored)
+            {
+                BoxCore.Line("pair: the pad did not store this radio's address");
+                r.Error = "sixpair-not-committed";
+                return r;
             }
             BoxCore.Line("pair: the pad holds this radio's address");
         }
@@ -797,10 +823,9 @@ internal sealed class BoxDs3Pairing
         byte[] pad = Convert.FromHexString(r.Ds3Mac);
         for (int i = 0; i < 20; i++)
         {
-            try
+            if (Record(pad) is { } d)
             {
-                if (PairBus.Snapshot() is { } a && a.Devices.FirstOrDefault(d => d.Path == PairBus.PathOf(a.Path, pad)) is { Path: not null } d
-                    && d.Uuids.Contains(PairBus.HidUuid, StringComparer.OrdinalIgnoreCase))
+                try
                 {
                     if (!d.Trusted) PairBus.SetBool(d.Path, PairBus.DeviceIface, "Trusted", true);
                     BoxCore.Line("pair: BlueZ keeps the pad's record");
@@ -808,16 +833,35 @@ internal sealed class BoxDs3Pairing
                     r.Error = "ok";
                     return r;
                 }
-            }
-            catch (Exception e)
-            {
-                BoxCore.Line("pair: record, " + PairBus.Why(e));
+                catch (Exception e)
+                {
+                    BoxCore.Line("pair: record, " + PairBus.Why(e));
+                }
             }
             Thread.Sleep(250);
         }
         BoxCore.Line("pair: BlueZ has no record for the pad");
         r.Error = "identity-inject-failed";
         return r;
+    }
+
+    /// <summary>BlueZ's record of the pad, once the plugin has given it the
+    /// HID service (sixaxis.c 299-301). Null when BlueZ keeps none, or only
+    /// the temporary device it makes to ask about the pad.</summary>
+    static PairBus.Device? Record(byte[] pad)
+    {
+        try
+        {
+            if (PairBus.Snapshot() is not { } a) return null;
+            string path = PairBus.PathOf(a.Path, pad);
+            foreach (var d in a.Devices)
+                if (d.Path == path && d.Uuids.Contains(PairBus.HidUuid, StringComparer.OrdinalIgnoreCase)) return d;
+        }
+        catch (Exception e)
+        {
+            BoxCore.Line("pair: record, " + PairBus.Why(e));
+        }
+        return null;
     }
 
     /// <summary>Whether feature report 0xF5 holds this radio's address,
@@ -828,6 +872,18 @@ internal sealed class BoxDs3Pairing
         var f5 = new byte[8];
         f5[0] = 0xF5;
         return Hid.GetFeature(fd, f5) && f5.AsSpan(2, 6).SequenceEqual(radio);
+    }
+
+    /// <summary>Writes this radio's address into feature report 0xF5, as
+    /// the plugin writes it (sixaxis.c 194-210) and as PadForge writes it to
+    /// every pad it pairs (RunPairingCore 620-623).</summary>
+    static bool WriteRadio(int fd, byte[] radio)
+    {
+        var f5 = new byte[8];
+        f5[0] = 0xF5;
+        f5[1] = 0x01;
+        radio.CopyTo(f5, 2);
+        return Hid.SetFeature(fd, f5);
     }
 
     /// <summary>PadForge's MoveSixpair (1582-1658) through hidraw: the

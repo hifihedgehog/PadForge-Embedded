@@ -21,7 +21,10 @@
 # sha256 list beside it, sdl/libSDL3.so.0.sha256 and assets.sha256. Raw
 # Gadget's source comes from the clone in ../sources/raw-gadget at
 # RAWGADGET (default 8c6de54), read with git show so its line ends are the
-# repository's.
+# repository's. The two protocol sources that the box's readers of the iCade
+# and the Namco USIO are built around (tools/box/sdlbox) come the
+# same way from the SDL fork's clone in ../sources/SDL-hifihedgehog at
+# SDLSOURCE (default a322fcfced, the commit the box's SDL is built from).
 #
 # The notices are PadForge's LICENSE from the PadForge source the program is
 # built from, the file PadForge carries inside PadForge.exe (the
@@ -35,8 +38,8 @@
 # build's deps.json. Selawik's LICENSE.txt comes from the clone in
 # ../sources/Selawik, for the font the program's folder carries.
 #
-# Usage: CORE=... [PAGES=...] [PAGECOMMIT=...] [RAWGADGET=...] [INPUTS=...]
-#        payload.sh OUT_DIR
+# Usage: CORE=... [PAGES=...] [PAGECOMMIT=...] [RAWGADGET=...]
+#        [SDLSOURCE=...] [INPUTS=...] payload.sh OUT_DIR
 set -euo pipefail
 C="${CORE:?CORE must name the core folder, which holds pf and dll}"
 out="${1:?the output folder}"
@@ -62,6 +65,8 @@ for view in setup.html first-visit.html; do
 done
 rg="${SOURCES:-$repo/../sources}/raw-gadget"
 rgc="$(git -C "$rg" rev-parse --short=7 "${RAWGADGET:-8c6de54}")"
+sdl="${SOURCES:-$repo/../sources}/SDL-hifihedgehog"
+sdlc="$(git -C "$sdl" rev-parse --short=10 "${SDLSOURCE:-a322fcfced}")"
 pfc="$(git -C "$C/pf" rev-parse --short=9 HEAD)"
 # The build's identity, which About shows and the update compares
 # (StampBoxBuildIdentity in BoxModel.csproj): the count of the commits the
@@ -81,7 +86,7 @@ fi
 name="padforge-embedded-$commit-arm64"
 p="$out/$name"
 rm -rf "$p" "$out/$name.tar.gz"
-mkdir -p "$p/app" "$p/lib" "$p/src/raw-gadget" "$p/web/css" "$p/web/js"
+mkdir -p "$p/app" "$p/lib" "$p/src/raw-gadget" "$p/src/sdlbox" "$p/web/css" "$p/web/js"
 cp -r "$C/work-payload/out/." "$p/app/"
 for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded-modprobe.conf padforge-embedded.service 70-padforge-embedded.rules dkms.conf \
     padforge-embedded-power-switch.rules padforge-embedded-sysctl.conf padforge-embedded-system.conf padforge-embedded-logind.conf \
@@ -93,7 +98,12 @@ for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded-mod
 done
 echo arm64 > "$p/arch"
 git -C "$repo" show "HEAD:tools/box/winshim/winshim.c" > "$p/src/winshim.c"
-git -C "$repo" show "HEAD:tools/box/sdlbox/sdlbox.c" > "$p/src/sdlbox.c"
+for f in sdlbox.c sdlbox.h icade.c usio.c; do
+    git -C "$repo" show "HEAD:tools/box/sdlbox/$f" > "$p/src/sdlbox/$f"
+done
+for f in windows/SDL_icade_proto.c windows/SDL_icade_proto.h hidapi/SDL_hidapi_usio_proto.c hidapi/SDL_hidapi_usio_proto.h; do
+    git -C "$sdl" show "$sdlc:src/joystick/$f" > "$p/src/sdlbox/${f##*/}"
+done
 git -C "$repo" show "HEAD:tools/usb-gadget/usbip-gadget.c" > "$p/src/usbip-gadget.c"
 for f in raw_gadget.c raw_gadget.h Makefile; do
     git -C "$rg" show "$rgc:raw_gadget/$f" > "$p/src/raw-gadget/$f"
@@ -154,6 +164,7 @@ cp "$selawik/LICENSE.txt" "$p/notices/Selawik/LICENSE.txt"
     echo "PadForge $pfc"
     echo "raw-gadget $rgc"
     echo "SDL $(sha256sum "$p/lib/libSDL3.so.0" | cut -c1-16), the fork's build from the board's ~/build/sdl"
+    echo "SDL's iCade and USIO protocol sources $sdlc"
     echo "art $(sha256sum < "$inputs/assets.sha256" | cut -c1-16), $listed files"
     echo "HIDMaestro.Core $(sha256sum "$C/dll/HIDMaestro.Core.dll" | cut -c1-16)"
     echo "PadForge.Engine $(sha256sum "$C/dll/PadForge.Engine.dll" | cut -c1-16)"

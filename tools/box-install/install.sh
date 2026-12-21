@@ -225,10 +225,9 @@ install -m 0644 "$here/lib/libSDL3.so.0" "$L/libSDL3.so.0.new" && mv -f "$L/libS
 install -m 0644 "$here/gamecontrollerdb-box.txt" "$L/gamecontrollerdb-box.txt"
 gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$L/libwinshim.so.new" "$here/src/winshim.c" -lpthread
 mv -f "$L/libwinshim.so.new" "$L/libwinshim.so"
-# The box's layer over SDL (sdlbox.c), which needs the SDL beside it. It
-# names no SDL symbol, so --no-as-needed keeps SDL in its needed list, which
-# Debian's gcc would drop (it links --as-needed by default).
-gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$L/libsdlbox.so.new" "$here/src/sdlbox.c" -L"$L" -Wl,--no-as-needed -l:libSDL3.so.0 -Wl,--as-needed -Wl,-rpath,'$ORIGIN' -ldl
+# The box's layer over SDL and its readers (sdlbox.c), which need the SDL
+# beside them.
+gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$L/libsdlbox.so.new" "$here"/src/sdlbox/*.c -L"$L" -l:libSDL3.so.0 -Wl,-rpath,'$ORIGIN' -ldl -lpthread
 mv -f "$L/libsdlbox.so.new" "$L/libsdlbox.so"
 gcc -O2 -Wall -Wextra -pthread -o "$L/usbip-gadget.new" "$here/src/usbip-gadget.c"
 mv -f "$L/usbip-gadget.new" "$L/usbip-gadget"
@@ -366,6 +365,7 @@ if [ "$live" = yes ]; then
     modprobe raw_gadget 2> /dev/null || say "raw_gadget did not load for the running kernel $(uname -r)"
     modprobe uinput 2> /dev/null || say "uinput did not load for the running kernel $(uname -r)"
     udevadm trigger --subsystem-match=hidraw --subsystem-match=misc --action=change
+    udevadm trigger --subsystem-match=usb --property-match=DEVTYPE=usb_device --action=change
     # The keys' settings for the running system: SysRq, the power switch marks
     # on the input nodes already there, logind's consoles and tty1's prompt.
     systemctl restart systemd-sysctl.service

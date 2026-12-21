@@ -573,17 +573,15 @@ namespace HIDMaestro
         /// thread (BoxGadget.Relayout).</summary>
         public static string Relayout(string identityKey, bool gamepadAlone, Action refused = null)
         {
-            PortDevice port = null;
+            // The port lock is held until the gadget has the pick, so the
+            // port cannot pass to another device between the search and the
+            // pick (Take).
             lock (s_portLock)
                 foreach (var p in s_ports)
                     if (p != null && p.Device != null && string.Equals(p._key, identityKey, StringComparison.Ordinal))
-                    {
-                        port = p;
-                        break;
-                    }
-            if (port == null || port._gadget is not BoxGadget gadget || !Xbox360Layouts.IsWired(port.Device.Presentation))
-                return null;
-            return gadget.Relayout(port.Index, gamepadAlone, refused);
+                        return p._gadget is BoxGadget gadget && Xbox360Layouts.IsWired(p.Device.Presentation)
+                            ? gadget.Relayout(p.Index, gamepadAlone, refused) : null;
+            return null;
         }
 
         public void AwaitImport()

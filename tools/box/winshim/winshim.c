@@ -3059,6 +3059,53 @@ EXPORT DWORD BoxRawInputNode(const WCHAR *path, char *node, DWORD size)
     return (DWORD)n;
 }
 
+/* Counts each node added to the list or taken off it, so a caller that reads
+   the list again only after a change asks one number. */
+static uint32_t node_changes;
+
+/* A keyboard as BoxKeyboards gives it. sdlbox/icade.c declares the same. */
+struct box_keyboard
+{
+    HANDLE handle; /* its Raw Input handle */
+    uint16_t vendor, product, version, reserved;
+    char path[240]; /* its device path, which is ASCII (device_path) */
+};
+
+/* The box's layer over SDL reads the keyboards here for its iCade reader
+   (sdlbox/icade.c), as the SDL fork's driver reads them on Windows with
+   GetRawInputDeviceList, GetRawInputDeviceInfoW and HidD_GetAttributes
+   (SDL_icadejoystick.c ICADE_Rescan, at a322fcfced). BoxKeyboardChanges
+   stands in for the device notification that driver lists again on. Windows
+   has no such calls. BoxKeyboards writes at most COUNT entries and returns
+   how many it wrote. */
+EXPORT uint32_t BoxKeyboardChanges(void)
+{
+    return __atomic_load_n(&node_changes, __ATOMIC_ACQUIRE);
+}
+
+EXPORT uint32_t BoxKeyboards(struct box_keyboard *list, uint32_t count)
+{
+    if (!list)
+        return 0;
+    start_reader();
+    uint32_t n = 0;
+    pthread_mutex_lock(&ui);
+    for (struct node *d = nodes; d && n < count; d = d->next) {
+        if (!d->keyboard)
+            continue;
+        struct box_keyboard *k = &list[n++];
+        memset(k, 0, sizeof *k);
+        k->handle = d->keyboard_handle;
+        k->vendor = d->vid;
+        k->product = d->pid;
+        k->version = d->version;
+        for (size_t i = 0; i < sizeof k->path - 1 && d->keyboard_path[i]; i++)
+            k->path[i] = (char)d->keyboard_path[i];
+    }
+    pthread_mutex_unlock(&ui);
+    return n;
+}
+
 /* ---- hid.dll and kernel32: a HID device by its hidraw node ---- */
 
 /* PadForge opens a controller's HID collection by the path SDL gives the
@@ -5902,7 +5949,16 @@ static uint32_t fnv(uint32_t h, const void *p, size_t n)
    rawinput.c 234-243) and upper case up to the instance, as Wine writes it
    (rawinput.c 97-102). The instance is a hash of the bus, the ids, the
    device's serial number or else its place on the bus, and its name, so a
-   device keeps its path across a restart. */
+   device keeps its path across a restart.
+
+   A Bluetooth device's path starts with the HID service's class in place of
+   the ids, \\?\HID#{00001124-...}_VID&0002v_PID&p#, the form Windows gives a
+   Bluetooth HID device and the one PadForge knows a Bluetooth link by
+   (DeviceTransport.cs 60-64, which quotes a measured path).
+   PadForge offers Read as iCade Controller on a Bluetooth keyboard alone
+   (ICadePads.CanMark). A Low Energy keyboard gets this form too: BlueZ
+   gives both kinds the same bus, and PadForge reads both forms as
+   Bluetooth. */
 static WCHAR *device_path(const struct input_id *id, const char *uniq, const char *phys, const char *name,
                           int mouse)
 {
@@ -5916,10 +5972,15 @@ static WCHAR *device_path(const struct input_id *id, const char *uniq, const cha
     h = fnv(h, place, strlen(place));
     h = fnv(h, name, strlen(name));
     h = fnv(h, &mouse, sizeof mouse);
-    char text[128];
+    char text[160];
     for (;; h++) {
-        snprintf(text, sizeof text, "\\\\?\\HID#VID_%04X&PID_%04X#%08x&0&0000#{%s}", id->vendor, id->product, h,
-                 guids[mouse]);
+        if (id->bustype == BUS_BLUETOOTH)
+            snprintf(text, sizeof text,
+                     "\\\\?\\HID#{00001124-0000-1000-8000-00805f9b34fb}_VID&0002%04x_PID&%04x#%08x&0&0000#{%s}",
+                     id->vendor, id->product, h, guids[mouse]);
+        else
+            snprintf(text, sizeof text, "\\\\?\\HID#VID_%04X&PID_%04X#%08x&0&0000#{%s}", id->vendor, id->product,
+                     h, guids[mouse]);
         WCHAR *path = widen(text);
         if (!path)
             return NULL;
@@ -6149,6 +6210,7 @@ static void add_node(const char *name)
     while (*tail)
         tail = &(*tail)->next;
     *tail = d;
+    __atomic_add_fetch(&node_changes, 1, __ATOMIC_RELEASE);
     pthread_mutex_unlock(&ui);
 }
 
@@ -6171,6 +6233,7 @@ static void remove_node(struct node *d)
             *p = d->next;
             break;
         }
+    __atomic_add_fetch(&node_changes, 1, __ATOMIC_RELEASE);
     if (d->mirror >= 0) {
         epoll_ctl(reader_epoll, EPOLL_CTL_DEL, d->mirror, NULL);
         ioctl(d->mirror, UI_DEV_DESTROY);
