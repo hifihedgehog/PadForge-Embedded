@@ -3,12 +3,32 @@
 # X-Env-Layer-Category: connectivity
 # X-Env-Layer-Desc: What NetworkManager needs on the box beyond the
 #  builder's network-manager layer, which installs NetworkManager alone
-#  (mmdebstrap installs no recommended packages).
+#  (mmdebstrap installs no recommended packages), and Debian's build of
+#  NetworkManager in place of Raspberry Pi's, which brings netplan.io.
 # X-Env-Layer-Version: 1.0.0
 # X-Env-Layer-Requires: network-manager
 # METAEND
 ---
 mmdebstrap:
+  setup-hooks:
+    # NetworkManager from Debian. Raspberry Pi's build of the same version
+    # differs from Debian's by netplan patches alone (+rpt3 to +rpt5 in its
+    # changelog, after +rpt2 took back the two changes of +rpt1) and depends
+    # on netplan.io. The box keeps its networks as NetworkManager keyfiles,
+    # which rpi-preseed writes (src/apply/wlan.sh), and has no netplan
+    # configuration. mmdebstrap points apt
+    # at the chroot's /etc/apt before the setup hooks run (run_setup in
+    # mmdebstrap 1.5.7), so the pin holds for the install. It stays in the
+    # image, so an upgrade on the box keeps Debian's build.
+    - |-
+      set -eu
+      cat > "$1/etc/apt/preferences.d/padforge-embedded-network-manager.pref" <<'EOF'
+      Explanation: NetworkManager from Debian, without Raspberry Pi's netplan
+      Explanation: patches and netplan.io (the padforge-embedded-network layer)
+      Package: src:network-manager
+      Pin: release o=Debian
+      Pin-Priority: 990
+      EOF
   packages:
     # NetworkManager's Wi-Fi supplicant, which it recommends.
     - wpasupplicant
