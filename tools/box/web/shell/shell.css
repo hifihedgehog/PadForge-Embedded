@@ -926,6 +926,26 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 
 #content { position: relative; flex: 1 1 auto; min-width: 0; background: var(--NavigationViewContentBackground); }
 #pages, .page { position: absolute; inset: 0; }
+/* ThemeBackdrop (shell/look.js): a theme's picture under every page, at the
+   page area's upper right, as wide as the area up to 1176 and 240 tall at
+   that width, as tall as its box and at the box's right. Away from Home its
+   header strip shows, whole down to 66 and gone at 86. */
+.theme-backdrop {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: min(100%, 1176px);
+    aspect-ratio: 1176 / 240;
+    background-repeat: no-repeat;
+    background-position: right top;
+    background-size: auto 100%;
+    pointer-events: none;
+}
+.theme-backdrop.strip {
+    -webkit-mask-image: linear-gradient(#000 66px, transparent 86px);
+    mask-image: linear-gradient(#000 66px, transparent 86px);
+}
+.theme-backdrop.faint { opacity: 0.6; }
 .page { overflow: auto; }
 
 /* A page's column and title, as every page sets them (HomePage.xaml 575-581,

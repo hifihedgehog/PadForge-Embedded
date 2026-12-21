@@ -16,11 +16,25 @@
 // variables are set, the window gets a padforge-look-applied event, as
 // ThemeManager raises Applied once it has put a look on (ThemeManager.cs 66
 // and 346), for the parts the page draws in code in the look's colors.
+//
+// The look's Picture is the address of ThemeManager.Picture (PageLook.cs),
+// which ThemeBackdrop draws under every page (Controls/ThemeBackdrop.cs,
+// MainWindow.xaml 443-445). This file draws it into a box at the page
+// area's upper right, as wide as the area up to 1176 and 240 tall at that
+// width (35 and 135-148). The picture keeps its shape: it is as tall as the
+// box and stands at its right, and one wider than the box is cut at the
+// box's left (149-155). Home shows all of it, and every other page its
+// header strip, whole down to 66 and gone at 86 (39 and 118-131), as the
+// move to a page sets IsWhole (MainWindow.xaml.cs 6962). Under a
+// right-to-left language it is drawn at 0.6 (42 and 151-152). It takes no
+// press (70). Home's engine card lets it show through by the look's
+// HomeEngineCardBrush (ThemeManager.cs 363-389), as the box sets it.
 (function () {
     "use strict";
     var M = window.padforge && window.padforge.model;
     if (!M) return;
     var names = null, set = [], queued = false;
+    var backdrop = null, backdropUrl = null;
 
     // The variables the sheets' :root rules define, by name less its "--".
     function sheetNames() {
@@ -50,7 +64,7 @@
         var root = document.documentElement, look = M.root() && M.root().Look;
         set.forEach(function (n) { root.style.removeProperty("--" + n); });
         set = [];
-        if (!look) { root.removeAttribute("data-theme"); return; }
+        if (!look) { root.removeAttribute("data-theme"); drawBackdrop(); return; }
         if (!names || !names.size) names = sheetNames();
         (Array.isArray(look.Colors) ? look.Colors : []).forEach(function (c) {
             if (!c || typeof c.Key !== "string") return;
@@ -60,8 +74,35 @@
             if (/Brush$/.test(c.Key)) put(root, c.Key.replace(/Brush$/, "Top"), stops ? stops[0].Color : value);
         });
         root.setAttribute("data-theme", typeof look.Theme === "string" ? look.Theme : "");
+        drawBackdrop();
         window.dispatchEvent(new Event("padforge-look-applied"));
     }
+
+    // The backdrop, made the first time a look has a picture, under the
+    // pages and the message line, which come after it in the page area.
+    function drawBackdrop() {
+        var look = M.root() && M.root().Look;
+        var url = look && typeof look.Picture === "string" && look.Picture ? look.Picture : null;
+        if (!backdrop) {
+            var content = document.getElementById("content");
+            if (!url || !content) return;
+            backdrop = document.createElement("div");
+            backdrop.className = "theme-backdrop";
+            content.insertBefore(backdrop, content.firstChild);
+        }
+        if (url !== backdropUrl) {
+            backdrop.style.backgroundImage = url ? "url(\"" + url + "\")" : "";
+            backdropUrl = url;
+        }
+        backdrop.hidden = !url;
+        var home = document.getElementById("page-home");
+        backdrop.classList.toggle("strip", !home || home.hidden);
+        backdrop.classList.toggle("faint", document.documentElement.dir === "rtl");
+    }
+
+    // A move to another page shows it once the shell's own handler of the
+    // move has swapped the pages, which runs after this file's.
+    window.addEventListener("hashchange", function () { setTimeout(drawBackdrop, 0); });
 
     function later() {
         if (queued) return;
