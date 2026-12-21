@@ -3,6 +3,7 @@ errors, runs optional scripts, and saves screenshots. No window opens, so
 nothing shows on the screen.
 
 Usage: python cdp.py [--gpu] [--eval-timeout SECONDS] [--context-menu-on-press]
+                     [--ignore-certificate-errors] [--browser PATH]
                      URL OUTPREFIX STEPS...
 A step is one of:
   wait:SECONDS
@@ -29,7 +30,15 @@ An eval that returns a promise is waited for, 30 s at most unless
 right press's contextmenu with the press, as Chromium does on macOS and
 Linux, where on Windows it comes with the release (context_menu_on_mouse_up,
 web_preferences.h 64, read in WebFrameWidgetImpl::HandleMouseDown and
-HandleMouseUp, Chromium 971a7443). WebGL draws with SwiftShader, in software,
+HandleMouseUp, Chromium 971a7443). --ignore-certificate-errors has Edge
+take a certificate it cannot verify, as a phone's user takes the Web
+Controller's self-signed one past the browser's warning (WebControllerTls.cs
+17-19 at bb59658c8). --browser runs another Chromium in place of Edge,
+such as Chromium's headless shell, which answers a server's request for a
+client certificate with none (HeadlessContentBrowserClient::
+SelectClientCertificate), as a phone that holds no certificate does. Edge
+here holds certificates a server may take, so it waits on a picker that
+a headless run never answers. WebGL draws with SwiftShader, in software,
 unless --gpu asks for the machine's GPU through Direct3D 11. The Edge
 profile lives beside OUTPREFIX. Each run lets Edge pick a free DevTools
 port and reads it from the profile's DevToolsActivePort file, so runs
@@ -60,7 +69,7 @@ MODIFIERS = {"Alt": 1, "Ctrl": 2, "Meta": 4, "Shift": 8}
 
 def main():
     args = sys.argv[1:]
-    gpu, eval_timeout, blink = False, 30.0, []
+    gpu, eval_timeout, blink, certs, browser = False, 30.0, [], [], EDGE
     while args and args[0].startswith("--"):
         flag = args.pop(0)
         if flag == "--gpu":
@@ -69,8 +78,12 @@ def main():
             # Blink applies --blink-settings after the platform's own
             # preferences (WebViewImpl::UpdateWebPreferences).
             blink = ["--blink-settings=showContextMenuOnMouseUp=false"]
+        elif flag == "--ignore-certificate-errors":
+            certs = [flag]
         elif flag == "--eval-timeout":
             eval_timeout = float(args.pop(0))
+        elif flag == "--browser":
+            browser = args.pop(0)
         else:
             print("unknown flag", flag)
             return 2
@@ -86,9 +99,9 @@ def main():
         pass
     angle = ["--use-angle=d3d11", "--ignore-gpu-blocklist"] if gpu else ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"]
     edge = subprocess.Popen([
-        EDGE, "--headless=new", "--remote-debugging-port=0", "--remote-allow-origins=*",
+        browser, "--headless=new", "--remote-debugging-port=0", "--remote-allow-origins=*",
         f"--user-data-dir={profile}", "--window-size=1600,1000", "--no-first-run",
-        "--disable-extensions", *angle, *blink, "about:blank",
+        "--disable-extensions", *angle, *blink, *certs, "about:blank",
     ])
     try:
         port = None

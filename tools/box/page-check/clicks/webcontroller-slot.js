@@ -9,6 +9,21 @@
 // the device's row and any Web Controller value the run set are put back
 // at the end. Run it on the board with the settings copied first and compared
 // after. The notes give booleans, counts and times, never an address.
+//
+// The box serves the main address over HTTPS
+// (model/shims/BoundaryHttpSys.cs), and the socket opens over wss, as the
+// phone page's does on an HTTPS page (controller_client.js 55). Run it with
+// box-click's --ignore-certificate-errors, which takes the box's
+// self-signed certificate as a phone's user takes it past the warning.
+// Over HTTPS the run loads the phone page from the Web Controller before
+// the socket opens, as a phone does. .NET's listener on Linux asks every
+// client for a certificate (HttpConnection.cs 106), and Chromium cancels a
+// socket that meets that request before a load from the same port has
+// settled the browser's answer to it.
+// Run it with box-click's --browser and Chromium's
+// headless shell, which answers the request with no certificate, as a
+// phone that holds none does. Edge on the PC holds certificates
+// it could send, so it waits on a picker no one answers.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
@@ -33,13 +48,19 @@
         if (set0.enabled !== true) M.set(e(), "EnableWebController", true);
         await B.waitFor(function () { return e().IsWebControllerRunning === true && e().WebControllerPort === PORT; }, 20000, "the Web Controller to serve on " + PORT);
         var url = String(e().WebControllerUrl || "");
-        if (!/^http:\/\//.test(url)) throw new Error("the Web Controller's address is not plain HTTP");
-        out.notes.push("the Web Controller serves, set by the run: port " + (set0.port !== PORT) + ", switch " + (set0.enabled !== true));
+        var https = /^https:\/\//.test(url);
+        if (!https && !/^http:\/\//.test(url)) throw new Error("the Web Controller's address is neither HTTP nor HTTPS");
+        out.notes.push("the Web Controller serves " + (https ? "HTTPS" : "plain HTTP") + ", set by the run: port " + (set0.port !== PORT) + ", switch " + (set0.enabled !== true));
+        if (https) {
+            var page = await fetch(url + "/controller.html?layout=xbox360", { mode: "no-cors" }).then(function () { return true; }, function () { return false; });
+            if (!page) throw new Error("the phone page did not load from the Web Controller");
+            out.notes.push("the phone page loaded from the Web Controller at " + at() + " s");
+        }
 
         B.step("the phone joins");
         before = devices().map(function (r) { return String(r.InstanceGuid); });
         var slots0 = S.navItems().length;
-        ws = new WebSocket(url.replace(/^http:/, "ws:") + "/ws?id=boxclickwebslot&layout=xbox360");
+        ws = new WebSocket(url.replace(/^http/, "ws") + "/ws?id=boxclickwebslot&layout=xbox360");
         var opened = new Promise(function (ok, no) { ws.onopen = ok; ws.onerror = function () { no(new Error("the socket failed")); }; });
         var greeting = new Promise(function (ok) { ws.onmessage = function (m) { try { var d = JSON.parse(m.data); if (d.type === "connected") ok(true); } catch (x) { } }; });
         await opened;
@@ -49,7 +70,7 @@
             return devices().filter(function (r) { return r && r.IsOnline === true && before.indexOf(String(r.InstanceGuid)) < 0; })[0];
         }, 15000, "the phone's device in the list");
         var phones = list(e().WebControllerPhones).length;
-        out.notes.push("the socket opened at " + at() + " s, the box greeted it " + greeted + ", its device is listed online, phones " + phones);
+        out.notes.push("the socket opened over " + (https ? "wss" : "ws") + " at " + at() + " s, the box greeted it " + greeted + ", its device is listed online, phones " + phones);
 
         B.step("a controller for the phone");
         M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: String(row.InstanceGuid) });
