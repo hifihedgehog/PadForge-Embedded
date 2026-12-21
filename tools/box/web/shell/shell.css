@@ -402,7 +402,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     flex: none;
     display: flex;
     align-items: center;
-    padding: 0 12px 0 16px;
+    padding-block: 0 0; padding-inline: 16px 12px;
     font-size: 14px;
     font-weight: 600;
 }
@@ -423,7 +423,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     align-self: stretch;
     display: flex;
     align-items: center;
-    padding-right: 12px;
+    padding-inline-end: 12px;
 }
 /* The profile pill (ProfilePill.xaml 14-56, MainWindow.xaml 128-131): 34
    tall, corners 8, a line of 1 in the pill line, padded 12,0,10,0 on the
@@ -437,8 +437,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
     align-items: center;
     box-sizing: border-box;
     height: 34px;
-    margin-right: 8px;
-    padding: 0 10px 0 12px;
+    margin-inline-end: 8px;
+    padding-block: 0 0; padding-inline: 12px 10px;
     border: var(--Hairline) solid var(--SteelPillLineBrush);
     border-radius: 8px;
     background: var(--CardBackgroundFillColorDefaultBrush);
@@ -448,11 +448,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
     cursor: pointer;
 }
 .tb-pill:hover { background: var(--SteelRaisedBrush); }
-.tb-pill-label { flex: none; margin-right: 8px; color: var(--TextFillColorTertiaryBrush); }
+.tb-pill-label { flex: none; margin-inline-end: 8px; color: var(--TextFillColorTertiaryBrush); }
 .tb-pill-name { max-width: 180px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .tb-pill-chevron {
     flex: none;
-    margin: 1px 0 0 8px;
+    margin-block: 1px 0; margin-inline: 8px 0;
     overflow: visible;
     fill: none;
     stroke: var(--TextFillColorTertiaryBrush);
@@ -472,7 +472,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
     box-sizing: border-box;
     width: 40px;
     height: 32px;
-    margin: 10px 2px 0 0;
+    margin-block: 10px 0; margin-inline: 0 2px;
     padding: 0;
     border: 0;
     background: transparent;
@@ -513,13 +513,13 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
     color: var(--TextFillColorPrimaryBrush);
     font: inherit;
     font-size: 14px;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
 }
 .pf-switcher-row:hover { background: var(--ButtonBackgroundPointerOver); }
 .pf-switcher-row:active { background: var(--ButtonBackgroundPressed); }
-.pf-switcher-flame { flex: none; width: 11px; height: 13px; margin-right: 6px; }
-.pf-switcher-flame > .flame { margin-left: -1px; }
+.pf-switcher-flame { flex: none; width: 11px; height: 13px; margin-inline-end: 6px; }
+.pf-switcher-flame > .flame { margin-inline-start: -1px; }
 .pf-switcher-name { max-width: 240px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pf-switcher-row.active .pf-switcher-name { color: var(--EmberHotBrush); }
 
@@ -531,17 +531,17 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
     max-width: 560px;
     height: 34px;
     margin: 0 16px;
-    padding: 0 10px 0 12px;
+    padding-block: 0 0; padding-inline: 12px 10px;
     box-sizing: border-box;
     border: var(--Hairline) solid var(--SteelPillLineBrush);
     border-radius: 8px;
     background: var(--CardBackgroundFillColorDefaultBrush);
     color: var(--TextFillColorTertiaryBrush);
-    text-align: left;
+    text-align: start;
     cursor: pointer;
 }
 .tb-search:hover { background: var(--SteelRaisedBrush); }
-.tb-search .stroke-icon { flex: none; margin-right: 10px; }
+.tb-search .stroke-icon { flex: none; margin-inline-end: 10px; }
 .tb-search .tb-search-text {
     flex: 1 1 auto;
     min-width: 0;
@@ -550,7 +550,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
     white-space: nowrap;
     text-overflow: ellipsis;
 }
-.tb-search .key-chip { margin-left: 10px; }
+.tb-search .key-chip { margin-inline-start: 10px; }
 
 /* A key as Search draws it (Shell.xaml 63-74). The style sets no fill, and
    neither does ClickBorder, which Search's Esc chip is (SearchPanel.xaml
@@ -589,7 +589,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
     box-sizing: border-box;
     padding: 14px 12px;
     background: var(--SteelPaneBrush);
-    border-right: var(--Hairline) solid var(--SteelPaneLineBrush);
+    border-inline-end: var(--Hairline) solid var(--SteelPaneLineBrush);
 }
 /* The list runs the pane's whole width and keeps the 12 of inset inside
    it, so a pill's light fades out where the pane ends (Shell.xaml 177-185). */
@@ -615,11 +615,11 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 }
 .nav-item:hover { background: var(--NavigationViewItemBackgroundPointerOver); }
 .nav-item:active { background: var(--NavigationViewItemBackgroundPressed); }
-.nav-item .stroke-icon { flex: none; margin-left: 14px; color: var(--TextFillColorTertiaryBrush); }
+.nav-item .stroke-icon { flex: none; margin-inline-start: 14px; color: var(--TextFillColorTertiaryBrush); }
 .nav-item .nav-text { flex: 1 1 auto; min-width: 0; margin: 0 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .nav-item .pick-bar {
     position: absolute;
-    left: 0;
+    inset-inline-start: 0;
     top: 50%;
     width: 3px;
     height: 18px;
@@ -657,7 +657,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
     align-items: center;
     min-height: 38px;
     margin: 0 0 6px;
-    padding: 0 12px 0 4px;
+    padding-block: 0 0; padding-inline: 4px 12px;
     box-sizing: border-box;
     border: var(--Hairline) solid var(--SteelPillLineBrush);
     border-radius: 19px;
@@ -702,7 +702,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 .slot-num {
     flex: none;
     width: 16px;
-    margin-left: 2px;
+    margin-inline-start: 2px;
     color: var(--TextFillColorTertiaryBrush);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
@@ -718,7 +718,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
     justify-content: center;
     width: 20px;
     height: 20px;
-    margin-left: 5px;
+    margin-inline-start: 5px;
     padding: 0;
     border: 0;
     border-radius: 5px;
@@ -740,11 +740,11 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 .slot-delete-host {
     position: absolute;
     top: 0;
-    right: 12px;
+    inset-inline-end: 12px;
     bottom: 0;
     display: flex;
     align-items: center;
-    padding-left: 6px;
+    padding-inline-start: 6px;
     background: var(--SteelPaneBrush);
     opacity: 0;
     pointer-events: none;
@@ -830,12 +830,12 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 .slot-inst {
     flex: none;
     width: 22px;
-    margin-left: 6px;
+    margin-inline-start: 6px;
     color: var(--TextFillColorSecondaryBrush);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
 }
-.slot-name { flex: 1 1 auto; min-width: 0; margin-left: 6px; overflow: hidden; font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
+.slot-name { flex: 1 1 auto; min-width: 0; margin-inline-start: 6px; overflow: hidden; font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
 
 /* The flame (FlameOuterGeometry, App.xaml 270): ember while lit, gold while
    cooling, a tertiary outline while cold. Igniting, it flashes from full to
@@ -879,7 +879,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
     stroke-width: 1;
     stroke-dasharray: 4 3;
 }
-.add-entry .add-plus { display: flex; margin-right: 8px; }
+.add-entry .add-plus { display: flex; margin-inline-end: 8px; }
 /* A line drawn as a Path with Stretch="Uniform" draws it: fitted to its
    own bounds, a round stroke in pixels. */
 .shape-icon.line-shape { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
@@ -895,7 +895,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
     align-items: center;
     min-height: 60px;
     margin-top: 12px;
-    padding: 10px 14px 10px 10px;
+    padding-block: 10px 10px; padding-inline: 10px 14px;
     box-sizing: border-box;
     border: var(--Hairline) solid var(--SteelLineSoftBrush);
     border-radius: 12px;
@@ -941,7 +941,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 .engine.running .engine-ring::after { opacity: 1; animation: engine-breath 2.4s ease-in-out 0.2s infinite alternate; }
 /* A breath falls to 0.62 over 2.4 seconds and rises again (Halo.cs 42-43). */
 @keyframes engine-breath { from { opacity: 1; } to { opacity: 0.62; } }
-.engine-text { position: relative; flex: 1 1 auto; min-width: 0; margin: 0 8px 0 12px; }
+.engine-text { position: relative; flex: 1 1 auto; min-width: 0; margin-block: 0 0; margin-inline: 12px 8px; }
 .engine-state, .engine-live { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .engine-state { font-size: 14px; font-weight: 600; }
 .engine-live { margin-top: 1px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
@@ -961,7 +961,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 .theme-backdrop {
     position: absolute;
     top: 0;
-    right: 0;
+    inset-inline-end: 0;
     width: min(100%, 1176px);
     aspect-ratio: 1176 / 240;
     background-repeat: no-repeat;
@@ -1015,7 +1015,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
    seconds. One that reports a failure stays until the next. */
 .message-line {
     position: absolute;
-    left: 16px;
+    inset-inline-start: 16px;
     bottom: 12px;
     z-index: 30;
     max-width: 720px;
@@ -1070,12 +1070,12 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
     padding: 14px 16px;
     border-bottom: var(--Hairline) solid var(--SteelLineSoftBrush);
 }
-.search-query .stroke-icon { flex: none; margin-right: 12px; color: var(--TextFillColorSecondaryBrush); }
+.search-query .stroke-icon { flex: none; margin-inline-end: 12px; color: var(--TextFillColorSecondaryBrush); }
 .search-query input {
     flex: 1 1 auto;
     min-width: 0;
     height: 32px;
-    padding: 0 0 0 2px;
+    padding-block: 0 0; padding-inline: 2px 0;
     border: 0;
     background: transparent;
     color: var(--TextFillColorPrimaryBrush);
@@ -1084,7 +1084,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 }
 .search-query input::placeholder { color: var(--TextFillColorTertiaryBrush); }
 .search-query input:focus-visible { outline: none; }
-.search-query .key-chip { margin-left: 12px; cursor: pointer; }
+.search-query .key-chip { margin-inline-start: 12px; cursor: pointer; }
 /* The results list draws no padding: wpfui's ListBox template passes its
    Padding to nothing (ListBox.xaml 33-52), so the 8,4,8,10 that
    SearchPanel.xaml 171 sets is not drawn, as search.jpg shows. Its height
@@ -1098,7 +1098,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 .search-row {
     display: flex;
     align-items: center;
-    margin-left: 5px;
+    margin-inline-start: 5px;
     min-height: 48px;
     padding: 6px 12px;
     box-sizing: border-box;
@@ -1109,13 +1109,13 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 .search-row:hover { background: var(--SteelRaisedBrush); }
 /* While the list's bar shows, a row ends 16 before the list's right edge,
    clear of the bar laid over it (SearchPanel.xaml 37-46). */
-.search-results[data-ui-bar] .search-row { margin-right: 16px; }
+.search-results[data-ui-bar] .search-row { margin-inline-end: 16px; }
 .search-row.selected { background: var(--EmberCardPickBrush); border-color: var(--EmberEdgeBrush); }
 .search-row .sr-text { flex: 1 1 auto; min-width: 0; }
 .search-row .sr-title, .search-row .sr-where { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .search-row .sr-title { font-size: 14px; line-height: 20.3px; }
 .search-row .sr-where { color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 18.85px; }
-.search-row .sr-value { flex: none; margin-left: 12px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; font-variant-numeric: tabular-nums; }
+.search-row .sr-value { flex: none; margin-inline-start: 12px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; font-variant-numeric: tabular-nums; }
 /* The line a screen reader hears the picked result from: 1 square, unseen,
    under the list (SearchPanel.xaml 190-193). */
 .search-said { width: 1px; height: 1px; overflow: hidden; opacity: 0; white-space: nowrap; }
@@ -1129,7 +1129,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
     font-size: 13px;
 }
 .search-foot.bare { border-top: 0; }
-.search-foot .key-chip { margin-right: 4px; }
+.search-foot .key-chip { margin-inline-end: 4px; }
 
 /* Read Your Recording (Views/RecordingReviewView.xaml 66-199). The head:
    the title at 20 with the span at 14 beside it, 3 up from its foot, the
@@ -1139,10 +1139,10 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 .rv-head { display: flex; align-items: flex-start; margin: 22px 24px 0; }
 .rv-titles { flex: 1 1 auto; min-width: 0; }
 .rv-titleline { display: flex; flex-wrap: wrap; align-items: flex-end; }
-.rv-title { margin: 0 14px 0 0; color: var(--TextFillColorPrimaryBrush); font-size: 20px; font-weight: 600; line-height: 29px; }
+.rv-title { margin-block: 0 0; margin-inline: 0 14px; color: var(--TextFillColorPrimaryBrush); font-size: 20px; font-weight: 600; line-height: 29px; }
 .rv-span { margin-bottom: 3px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; line-height: 20px; }
 .rv-lead { margin-top: 6px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; line-height: 20.3px; }
-.rv-head .quiet-close { flex: none; margin-left: 16px; border-radius: 6px; }
+.rv-head .quiet-close { flex: none; margin-inline-start: 16px; border-radius: 6px; }
 .rv-body { display: flex; align-items: flex-start; margin: 18px 24px 0; }
 .rv-left { flex: none; width: 330px; }
 /* A part's row (24-62): 46 high at least, 10 in at each side, 1 above and
@@ -1154,17 +1154,17 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 .rv-part.selected { background: var(--SteelRaisedBrush); }
 .rv-show {
     display: flex; flex: 1 1 auto; align-items: center; min-width: 0; min-height: 40px;
-    margin-left: 14px; padding: 0; border: 0; background: transparent; cursor: pointer; text-align: left;
+    margin-inline-start: 14px; padding: 0; border: 0; background: transparent; cursor: pointer; text-align: start;
 }
 .rv-show-name { flex: 1 1 auto; min-width: 0; color: var(--TextFillColorPrimaryBrush); font-size: 15px; }
-.rv-show-size { flex: none; margin-left: 12px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; font-variant-numeric: tabular-nums; }
-.rv-sizes { margin: 16px 0 0 10px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
-.rv-scrub { margin: 10px 0 0 10px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; overflow-wrap: break-word; }
+.rv-show-size { flex: none; margin-inline-start: 12px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; font-variant-numeric: tabular-nums; }
+.rv-sizes { margin-block: 16px 0; margin-inline: 10px 0; color: var(--TextFillColorSecondaryBrush); font-size: 14px; font-variant-numeric: tabular-nums; overflow-wrap: break-word; }
+.rv-scrub { margin-block: 10px 0; margin-inline: 10px 0; color: var(--TextFillColorSecondaryBrush); font-size: 14px; overflow-wrap: break-word; }
 .rv-scrub.failed { color: var(--DangerInkBrush); }
 /* The part shown (120-166): a card 10 round with a steel line, 16 from the
    parts, its heading, its sizes and its lines in a list 420 high. */
 .rv-panel {
-    flex: 1 1 auto; min-width: 0; box-sizing: border-box; margin-left: 16px; padding: 14px 10px 12px 18px;
+    flex: 1 1 auto; min-width: 0; box-sizing: border-box; margin-inline-start: 16px; padding-block: 14px 12px; padding-inline: 18px 10px;
     border: var(--Hairline) solid var(--SteelLineBrush); border-radius: 10px;
     background: var(--CardBackgroundFillColorDefaultBrush);
 }
@@ -1177,18 +1177,18 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
    is the sizer's height alone. */
 .rv-lines-size { position: relative; min-width: 100%; overflow: hidden; }
 .rv-line {
-    position: absolute; left: 0; box-sizing: border-box; height: 19.29px; padding: 1px 0;
+    position: absolute; inset-inline-start: 0; box-sizing: border-box; height: 19.29px; padding: 1px 0;
     font-size: 13px; line-height: 17.29px; white-space: pre;
 }
 .rv-line-text { color: var(--TextFillColorPrimaryBrush); }
-.rv-line-percent { margin-left: 14px; color: var(--TextFillColorTertiaryBrush); }
+.rv-line-percent { margin-inline-start: 14px; color: var(--TextFillColorTertiaryBrush); }
 /* Delete at the start, Copy Summary, Save... and Save and Post at the end
    (170-191), each 40 high with 18 at each side, then the line on Save and
    Post (192-193) and the status line (194). */
 .rv-buttons { display: flex; align-items: center; justify-content: space-between; margin: 18px 24px 0; }
 .rv-end { display: flex; align-items: center; }
 .ui-button.rv-button { min-height: 40px; padding: 0 18px; }
-.ui-button.rv-save, .ui-button.rv-post { margin-left: 12px; }
+.ui-button.rv-save, .ui-button.rv-post { margin-inline-start: 12px; }
 .rv-post-line { margin: 12px 24px 0; color: var(--TextFillColorSecondaryBrush); font-size: 13px; overflow-wrap: break-word; }
 .rv-status { margin: 10px 24px 0; color: var(--TextFillColorPrimaryBrush); font-size: 14px; overflow-wrap: break-word; }
 .shell-dialog-frame.review { padding-bottom: 22px; }
@@ -1198,7 +1198,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 .addc-head .addc-titles { flex: 1 1 auto; min-width: 0; }
 .addc-title { margin: 0; font-size: 20px; font-weight: 600; line-height: 29px; }
 .addc-sub { margin-top: 4px; color: var(--TextFillColorSecondaryBrush); font-size: 14px; line-height: 20.3px; }
-.addc-head .quiet-close { margin-left: 16px; }
+.addc-head .quiet-close { margin-inline-start: 16px; }
 /* The line when every slot is taken (AddControllerView.xaml 114-117). */
 .addc-full { margin-top: 8px; color: var(--TextFillColorPrimaryBrush); font-size: 14px; line-height: 20.3px; }
 .addc-section { margin: 20px 24px 0; }
@@ -1211,7 +1211,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
    tertiary color how it is linked and its battery, the level with tabular
    figures and its picture centered on the line. */
 .addc-choice { min-height: 36px; }
-.addc-choice-text { margin-left: 2px; color: var(--TextFillColorPrimaryBrush); font-size: 14px; }
+.addc-choice-text { margin-inline-start: 2px; color: var(--TextFillColorPrimaryBrush); font-size: 14px; }
 .addc-choice-line { color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 .addc-choice-level { font-variant-numeric: tabular-nums; }
 .addc-choice-glyph > .ui-symbol { vertical-align: -0.125em; }
@@ -1232,7 +1232,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
     border-radius: 10px;
     background: var(--SteelRaisedBrush);
     color: var(--TextFillColorPrimaryBrush);
-    text-align: left;
+    text-align: start;
     cursor: pointer;
 }
 /* TypeTileFocusVisual (ControllerIcons.xaml 1470-1480): EmberFocusVisual's
@@ -1286,7 +1286,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
     transition: background-color 0.1s, box-shadow var(--HaloFade);
 }
 .device-pill .device-light.sending { background: var(--EmberBrush); box-shadow: 0 0 11px color-mix(in srgb, var(--EmberColor) 94%, transparent); }
-.device-pill .device-name { margin-left: 8px; font-size: 13px; font-weight: 600; }
+.device-pill .device-name { margin-inline-start: 8px; font-size: 13px; font-weight: 600; }
 .device-none { color: var(--QuietGlyphBrush); font-size: 13px; line-height: 34px; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1296,5 +1296,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 /* PadForge draws its pictures and charts left to right in any language
    (the FlowDirection pins on its Canvas and Path drawings, EqCurveControl.cs
    251, SteeringCharts.cs 67, LabeledShapeIcon.xaml.cs 114), so a drawing's
-   words keep their order and the side their anchor names. */
-svg { direction: ltr; }
+   words keep their order and the side their anchor names. A drawing's own
+   box follows its row, as WPF lays out a pinned drawing's margin in its
+   parent's room. */
+svg * { direction: ltr; }

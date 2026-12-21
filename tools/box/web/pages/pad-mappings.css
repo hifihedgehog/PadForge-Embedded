@@ -80,11 +80,11 @@
     border-top: var(--Hairline) solid var(--EmberEdgeBrush);
     background: var(--EmberCardPickBrush);
 }
-.pv-linedot { flex: none; width: 10px; height: 10px; margin-right: 10px; border-radius: 50%; background: var(--EmberBrush); }
-.pv-lineglyph { flex: none; display: flex; width: 14px; height: 14px; margin-right: 10px; color: var(--EmberBrush); }
-.pv-lineglyph > .ui-symbol { flex: none; margin: -1.344px 0 0 -1.344px; }
+.pv-linedot { flex: none; width: 10px; height: 10px; margin-inline-end: 10px; border-radius: 50%; background: var(--EmberBrush); }
+.pv-lineglyph { flex: none; display: flex; width: 14px; height: 14px; margin-inline-end: 10px; color: var(--EmberBrush); }
+.pv-lineglyph > .ui-symbol { flex: none; margin-block: -1.344px 0; margin-inline: -1.344px 0; }
 .pv-linetext { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--TextFillColorPrimaryBrush); white-space: nowrap; text-overflow: ellipsis; }
-.ui-button.pv-linestop { flex: none; min-height: 30px; margin-left: 10px; padding: 0 14px; }
+.ui-button.pv-linestop { flex: none; min-height: 30px; margin-inline-start: 10px; padding: 0 14px; }
 
 /* The bar under the picture (PictureBar, 3737-3820). Its head is 48 tall
    at the least, 20 in at its start, 12 at its end and 6 over and under, on
@@ -97,14 +97,14 @@
     display: flex;
     align-items: center;
     min-height: 48px;
-    padding: 6px 12px 6px 20px;
+    padding-block: 6px 6px; padding-inline: 20px 12px;
     box-sizing: border-box;
     background: var(--SteelBandBrush);
 }
 .pv-pickedname { flex: none; color: var(--TextFillColorPrimaryBrush); font: 600 15px var(--BodyFontFamily); }
-.pv-pickedkind { flex: none; margin-left: 10px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+.pv-pickedkind { flex: none; margin-inline-start: 10px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 .pv-pickedfill { flex: 1 1 auto; display: flex; align-items: center; min-width: 0; }
-.pv-pickedtrack { flex-wrap: wrap; min-width: 0; margin-left: 16px; }
+.pv-pickedtrack { flex-wrap: wrap; min-width: 0; margin-inline-start: 16px; }
 .pv-pickedlines { padding: 12px 18px 16px; }
 .pv-pickedlines > .pm-details { padding: 0; }
 
@@ -139,8 +139,9 @@
 /* The ring on the picked control (PickRingLayer, 3617-3632): over the
    picture and under the 2D/3D button, taking no clicks and drawing
    nothing past the picture. Its line is 2 wide in ember, and the band
-   outside it 4 wide at 0.28 (3628-3631, PicturePick.cs 34-41). */
-.pv-ring-layer { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+   outside it 4 wide at 0.28 (3628-3631, PicturePick.cs 34-41). The layer
+   stands left to right in any language (3627). */
+.pv-ring-layer { position: absolute; inset: 0; z-index: 2; overflow: hidden; direction: ltr; pointer-events: none; }
 .pv-ring-line, .pv-ring-band { position: absolute; box-sizing: border-box; border: 0 solid var(--EmberBrush); }
 .pv-ring-line { border-width: 2px; }
 .pv-ring-band { border-width: 4px; opacity: 0.28; }
@@ -182,7 +183,7 @@
    pins them (EmberTheme.cs 346-357). */
 .pv-toggle {
     position: absolute;
-    left: 8px;
+    inset-inline-start: 8px;
     top: 8px;
     z-index: 3;
     display: flex;
@@ -211,13 +212,13 @@
    drawing and the ring. The colorway picker is 130 wide at the least with
    8 after it (35-41), and its reset 4 before and 8 after (42). Both center
    on the row (ComboBox.xaml 165, App.xaml 754). */
-.pv-corner-tools { position: absolute; top: 8px; right: 8px; z-index: 3; display: flex; align-items: center; }
-.pv-colorway { min-width: 130px; margin-right: 8px; }
-.pv-colorway-reset { margin: 0 8px 0 4px; }
+.pv-corner-tools { position: absolute; top: 8px; inset-inline-end: 8px; z-index: 3; display: flex; align-items: center; }
+.pv-colorway { min-width: 130px; margin-inline-end: 8px; }
+.pv-colorway-reset { margin-block: 0 0; margin-inline: 4px 8px; }
 /* The legend's toggle (ControllerModel2DView.xaml 43-49): an EmberIconButton
    (App.xaml 666-706), 4 before it, its tag glyph at 14. While the legend is
    on, the glyph and the edge are cold (UpdateAnnotationToggleChrome). */
-.ui-button.icon.pv-legend-toggle { margin-left: 4px; color: var(--TextFillColorPrimaryBrush); }
+.ui-button.icon.pv-legend-toggle { margin-inline-start: 4px; color: var(--TextFillColorPrimaryBrush); }
 .ui-button.icon.pv-legend-toggle.on { color: var(--ColdBrush); border-color: var(--ColdBrush); }
 
 /* The 2D view's legend (ControllerModel2DView.xaml 20-24 and
@@ -227,10 +228,12 @@
    steel raised with the soft steel line, its name at 12 in the tabular
    figures in the secondary text (659-697, LegendColumn.cs 28). A leader
    is a cold line of 1 at 0.40 (699-706). The wiring strip at the foot has
-   the chip's steel, corners 6, a line of 1 and 10 by 6 inside (598-619). */
-.pv-legend { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
+   the chip's steel, corners 6, a line of 1 and 10 by 6 inside (598-619).
+   The layer stands left to right in any language (ControllerModel2DView.xaml
+   24, ControllerModelView.xaml 54). */
+.pv-legend { position: absolute; inset: 0; z-index: 1; overflow: hidden; direction: ltr; pointer-events: none; }
 .pv-legend[hidden] { display: none; }
-.pv-legend-lines { position: absolute; left: 0; top: 0; overflow: visible; }
+.pv-legend-lines { position: absolute; inset-inline-start: 0; top: 0; overflow: visible; }
 .pv-legend-leader { stroke: var(--ColdBrush); stroke-width: 1px; opacity: 0.4; }
 .pv-legend-chip {
     position: absolute;
@@ -270,12 +273,12 @@
 .legend-detail { display: grid; grid-template-columns: auto auto auto; align-items: center; }
 .legend-detail-bare { grid-column: 1 / span 3; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--TextFillColorSecondaryBrush); }
 .legend-detail-line { display: flex; align-items: center; }
-.legend-detail-kind { flex: none; margin-right: 5px; color: var(--TextFillColorTertiaryBrush); }
+.legend-detail-kind { flex: none; margin-inline-end: 5px; color: var(--TextFillColorTertiaryBrush); }
 .legend-detail-words { font-size: 12px; overflow-wrap: break-word; }
 .legend-detail-source { font-variant-numeric: tabular-nums; color: var(--ColdBrush); }
 .legend-detail-sep { white-space: pre; color: var(--TextFillColorTertiaryBrush); }
 .legend-detail-device { color: var(--TextFillColorTertiaryBrush); }
-.legend-detail-tail { margin: 2px 0 0 15px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--TextFillColorTertiaryBrush); }
+.legend-detail-tail { margin-block: 2px 0; margin-inline: 15px 0; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--TextFillColorTertiaryBrush); }
 .legend-detail-arrow { margin: 0 10px; font-size: 13px; color: var(--TextFillColorTertiaryBrush); }
 .legend-detail-output { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--EmberBrush); overflow-wrap: break-word; }
 
@@ -286,7 +289,7 @@
    text, and what is lit in the accent, which glows. */
 .pv-stage svg.rig {
     position: absolute;
-    left: 14px;
+    inset-inline-start: 14px;
     top: 14px;
     width: calc(100% - 28px);
     height: calc(100% - 28px);
@@ -312,31 +315,31 @@
 .pm-headrow { display: flex; flex-wrap: wrap; gap: 8px; }
 .pm-lead { flex: 1 1 220px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; align-self: center; }
 .pm-trail { flex: 0 0 auto; max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; align-self: flex-start; }
-.pm-lead > .segment-track { margin-right: 12px; }
+.pm-lead > .segment-track { margin-inline-end: 12px; }
 
 /* A layer's dot (3036-3049): 8 round, 6 before its name. */
-.pm-layer-dot { flex: none; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; }
+.pm-layer-dot { flex: none; width: 8px; height: 8px; margin-inline-end: 6px; border-radius: 50%; }
 
 /* Add Layer (3103-3113): QuietButton (App.xaml 926-946), which the
    shared quiet look ports, at 34 tall with 10 at its sides, the words in
    the primary text, 12 before what follows. While the box does not offer
    its command it takes the shared disabled color. */
-.ui-button.pm-addlayer { min-height: 34px; margin-right: 12px; padding: 0 10px; color: var(--TextFillColorPrimaryBrush); }
+.ui-button.pm-addlayer { min-height: 34px; margin-inline-end: 12px; padding: 0 10px; color: var(--TextFillColorPrimaryBrush); }
 .ui-button.pm-addlayer:disabled { color: var(--ButtonForegroundDisabled); }
 
 /* The hint over the picture (3115-3118): 13 in the tertiary text, 4 in
    and 4 over and under, wrapping on a line of its own where it does not
    fit beside the tabs. */
-.pm-hint { flex: 0 1 auto; min-width: 0; margin: 4px 0 4px 4px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+.pm-hint { flex: 0 1 auto; min-width: 0; margin-block: 4px 4px; margin-inline: 4px 0; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 
 /* The list's tools (3124-3194): the filter box, 234 wide and 36 tall, its
    search mark 16 at 10 in and the words 8 after it (WPF-UI TextBox.xaml),
    the device filter's square button 4 after it, and the keyboard and mouse
    scope 4 after that. */
 .pm-tools { display: flex; align-items: center; }
-.ui-field.pm-search { width: 234px; min-height: 36px; padding-left: 10px; }
+.ui-field.pm-search { width: 234px; min-height: 36px; padding-inline-start: 10px; }
 .pm-search .ui-symbol { color: var(--TextFillColorSecondaryBrush); }
-.ui-field.pm-search input { align-self: stretch; padding: 0 10px 0 8px; font-variant-numeric: normal; }
+.ui-field.pm-search input { align-self: stretch; padding-block: 0 0; padding-inline: 8px 10px; font-variant-numeric: normal; }
 
 /* The TextBox's clear button (WPF-UI TextBox.xaml 178-203): 24 at least,
    4 from the box's end, a 14 cross in the secondary text, shown while the
@@ -350,7 +353,7 @@
     flex: none;
     min-width: 24px;
     min-height: 24px;
-    margin-right: 4px;
+    margin-inline-end: 4px;
     padding: 0;
     box-sizing: border-box;
     border: 0;
@@ -374,7 +377,7 @@
     flex: none;
     width: 36px;
     height: 36px;
-    margin-left: 4px;
+    margin-inline-start: 4px;
     padding: 0;
     box-sizing: border-box;
     border: var(--Hairline) solid var(--ControlElevationBorderBrush);
@@ -385,11 +388,11 @@
 }
 .pm-toggle:hover { background: var(--ToggleButtonBackgroundPointerOver); }
 .pm-toggle[aria-pressed="true"] { border-color: transparent; background: var(--AccentFillColorDefaultBrush); color: var(--TextOnAccentFillColorPrimary); }
-.pm-tools .ui-combo { min-width: 110px; margin-left: 4px; }
+.pm-tools .ui-combo { min-width: 110px; margin-inline-start: 4px; }
 
 /* Map All (3199-3202) and More (3209-3232), 16 apart. */
-.ui-button.pm-mapall { margin-left: 16px; padding: 0 14px; }
-.ui-button.pm-more { margin-left: 16px; padding: 0 10px; }
+.ui-button.pm-mapall { margin-inline-start: 16px; padding: 0 14px; }
+.ui-button.pm-more { margin-inline-start: 16px; padding: 0 10px; }
 .pm-dots { display: block; width: 16.2px; height: 3.2px; fill: var(--TextFillColorPrimaryBrush); }
 
 /* The device filter (3153-3171): FlyoutSurface (App.xaml 1575-1580) with 10
@@ -440,7 +443,7 @@
 .pm-rename-hint[hidden] { display: none; }
 .pm-rename-buttons { display: flex; justify-content: flex-end; }
 .pm-rename-buttons .ui-button { min-width: 72px; }
-.pm-rename-buttons .pm-rename-save { margin-right: 6px; }
+.pm-rename-buttons .pm-rename-save { margin-inline-end: 6px; }
 .pm-filter-head { margin-bottom: 6px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
 .pm-check {
     position: relative;
@@ -476,7 +479,7 @@
 .pm-check input:checked + .pm-check-box .ui-symbol { visibility: visible; }
 .pm-check:hover input:checked + .pm-check-box { background: var(--AccentFillColorSecondaryBrush); }
 .pm-check input:focus-visible + .pm-check-box { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 2px; }
-.pm-check-words { margin-left: 8px; }
+.pm-check-words { margin-inline-start: 8px; }
 
 /* The list's chips (3240-3497): the card's sides behind a wrap of chips 16
    from them and 10 under the head. A chip is ChipEmber (ControllerIcons.xaml
@@ -488,7 +491,7 @@
 .pm-chip {
     display: inline-flex;
     align-items: center;
-    margin: 0 6px 4px 0;
+    margin-block: 0 4px; margin-inline: 0 6px;
     padding: 2px 8px;
     border: var(--Hairline) solid var(--Ember66Brush);
     border-radius: 8px;
@@ -498,7 +501,7 @@
     font-weight: 600;
     cursor: pointer;
 }
-.pm-chip .flame { margin-right: 5px; }
+.pm-chip .flame { margin-inline-end: 5px; }
 .pm-chip .flame.lit { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--EmberColor) 50%, transparent)); }
 
 /* A chip's tooltip (3326-3474) in WPF-UI's ToolTip (wpfui ToolTip.xaml
@@ -517,7 +520,7 @@
    here unless the browser asks for less motion. */
 .pm-tip-popup {
     position: fixed;
-    left: 0;
+    inset-inline-start: 0;
     top: 0;
     z-index: 1000;
     width: max-content;
@@ -547,7 +550,7 @@
     font-size: 12px;
     font-weight: 400;
     line-height: 16px;
-    text-align: left;
+    text-align: start;
 }
 .pm-tip-in { margin: 4px; overflow: hidden; }
 
@@ -561,7 +564,7 @@
    width (SharedSizeGroup PipelineTipOutput). Shift Layers' summary wraps
    (3399-3401). */
 .pm-tip-title { display: flex; align-items: center; margin-bottom: 3px; font-weight: 600; white-space: nowrap; }
-.pm-tip-title .flame { flex: none; margin-right: 5px; }
+.pm-tip-title .flame { flex: none; margin-inline-end: 5px; }
 /* A header spans the three columns, so the sources' column is the one
    that can stretch: a header sizes only that column, as in WPF each row
    is its own Grid and only the outputs share a width. */
@@ -594,18 +597,18 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 20px;
-    padding: 10px 12px 10px 20px;
+    padding-block: 10px 10px; padding-inline: 20px 12px;
     border-top: var(--Hairline) solid var(--CardStrokeColorDefaultBrush);
 }
 .pv-kbm.flush { border-top: 0; }
 .pv-kbm-says { font-size: 13px; color: var(--TextFillColorTertiaryBrush); }
 .pv-kbm-half { display: flex; align-items: center; }
-.pv-kbm-name { margin-right: 8px; }
+.pv-kbm-name { margin-inline-end: 8px; }
 .pv-kbm .ui-combo { min-width: 120px; max-width: 360px; }
-.pv-kbm-reset { display: flex; margin-left: 4px; }
+.pv-kbm-reset { display: flex; margin-inline-start: 4px; }
 .pv-kbm-chips { display: flex; align-items: center; }
 .pv-kbm-chip {
-    margin-left: 6px;
+    margin-inline-start: 6px;
     padding: 1px 7px;
     border: var(--Hairline) solid var(--ControlStrokeColorDefaultBrush);
     border-radius: 8px;
@@ -636,7 +639,7 @@
 .pm-line {
     display: grid;
     grid-template-columns: var(--pm-name, 212px) minmax(0, 1fr) var(--pm-end, 88px);
-    margin: 0 8px 0 16px;
+    margin-block: 0 0; margin-inline: 16px 8px;
 }
 .pm-cells { min-width: 0; overflow: hidden; }
 .pm-cells-in {
@@ -646,30 +649,32 @@
     min-height: 100%;
     transform: translateX(calc(var(--pm-off, 0px) * -1));
 }
+/* The cells move the other way when the list mirrors. */
+html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
 
 /* The head (3828-3859, ListColumnHead 2199-2254): "Games see", then a head
    for each column, 56 tall behind the column's hairline, 14 and 10 inside.
    A device's light is 7 round, 5 down and 10 before its name. */
 .pm-listhead { flex: none; border-top: var(--Hairline) solid var(--SteelPaneLineBrush); }
-.pm-gamessee { align-self: center; margin-right: 12px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.pm-gamessee { align-self: center; margin-inline-end: 12px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .pm-hcell {
     display: flex;
     align-items: center;
     min-width: 0;
     min-height: 56px;
     box-sizing: border-box;
-    padding: 0 10px 0 14px;
-    border-left: var(--Hairline) solid var(--SteelLineSoftBrush);
+    padding-block: 0 0; padding-inline: 14px 10px;
+    border-inline-start: var(--Hairline) solid var(--SteelLineSoftBrush);
 }
 .pm-hdev { flex: 1 1 auto; display: flex; align-items: flex-start; min-width: 0; }
-.pm-light { flex: none; width: 7px; height: 7px; margin: 5px 10px 0 0; box-sizing: border-box; border-radius: 50%; background: var(--SteelLineBrush); }
+.pm-light { flex: none; width: 7px; height: 7px; margin-block: 5px 0; margin-inline: 0 10px; box-sizing: border-box; border-radius: 50%; background: var(--SteelLineBrush); }
 .pm-light.sending { background: var(--ColdBrush); }
 .pm-hcell.away .pm-light { border: 1px solid var(--SteelLineBrush); background: transparent; }
 .pm-hstack { flex: 1 1 auto; min-width: 0; }
 .pm-hname { overflow: hidden; color: var(--TextFillColorPrimaryBrush); font-size: 14px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
 .pm-hcell.away .pm-hname { color: var(--TextFillColorSecondaryBrush); font-weight: 400; }
 .pm-htype { display: flex; align-items: center; color: var(--TextFillColorTertiaryBrush); font-size: 12px; white-space: nowrap; }
-.pm-htype .ui-symbol, .pm-htype .shape-icon { margin-right: 6px; }
+.pm-htype .ui-symbol, .pm-htype .shape-icon { margin-inline-end: 6px; }
 .pm-haway { color: var(--TextFillColorTertiaryBrush); font-size: 12px; white-space: nowrap; }
 
 /* The fold's head: QuietPlainButton (App.xaml 947-958) at 30 tall with 6
@@ -677,7 +682,7 @@
    after them. */
 .ui-button.pm-foldhead {
     min-height: 30px;
-    padding: 0 6px 0 0;
+    padding-block: 0 0; padding-inline: 0 6px;
     border-color: transparent;
     background: transparent;
     color: var(--TextFillColorSecondaryBrush);
@@ -685,7 +690,7 @@
 }
 .ui-button.pm-foldhead:hover { background: var(--ButtonBackgroundPointerOver); }
 .ui-button.pm-foldhead:active { border-color: transparent; background: var(--ButtonBackgroundPressed); }
-.ui-button.pm-foldhead svg { margin: 0 0 0 8px; }
+.ui-button.pm-foldhead svg { margin-block: 0 0; margin-inline: 8px 0; }
 
 /* The table (3868-4285): it fills the card, scrolls its rows with its bar
    always shown, and lays its first hairline on the line under the head
@@ -711,13 +716,13 @@
     background: var(--SteelBandBrush);
     color: var(--TextFillColorSecondaryBrush);
     font: inherit;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
 }
 .pm-band svg { flex: none; width: 14px; height: 14px; fill: none; stroke: var(--TextFillColorSecondaryBrush); stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
 .pm-band[aria-expanded="false"] svg { transform: rotate(-90deg); }
-.pm-band-title { margin-left: 10px; font-size: 13px; font-weight: 600; }
-.pm-band-count { margin-left: 10px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; font-variant-numeric: tabular-nums; }
+.pm-band-title { margin-inline-start: 10px; font-size: 13px; font-weight: 600; }
+.pm-band-count { margin-inline-start: 10px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; font-variant-numeric: tabular-nums; }
 
 /* A row (4033-4285): the hairline over it, its line at least 38 tall, the
    lifted card fill while it is open, ember while it records, and the
@@ -731,11 +736,11 @@
 @keyframes pm-arm { from { opacity: 1; } to { opacity: 0.55; } }
 .pm-lineband { position: relative; }
 .pm-row .pm-line { min-height: 38px; }
-.pm-name { align-self: center; min-width: 0; margin-right: 12px; font-size: 14px; white-space: nowrap; }
+.pm-name { align-self: center; min-width: 0; margin-inline-end: 12px; font-size: 14px; white-space: nowrap; }
 .pm-fire {
     position: absolute;
-    left: 8px;
-    right: 8px;
+    inset-inline-start: 8px;
+    inset-inline-end: 8px;
     bottom: 0;
     height: 1.5px;
     opacity: 0;
@@ -758,8 +763,8 @@
     min-width: 0;
     min-height: 38px;
     box-sizing: border-box;
-    padding: 0 6px 0 14px;
-    border-left: var(--Hairline) solid var(--SteelLineSoftBrush);
+    padding-block: 0 0; padding-inline: 14px 6px;
+    border-inline-start: var(--Hairline) solid var(--SteelLineSoftBrush);
 }
 .pm-cell.records { cursor: pointer; }
 .pm-tags { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; max-width: 100%; }
@@ -785,7 +790,7 @@
    it, then the live level's bar and number 8 apart, then the mode's word.
    Short of room the bar gives way first, then the mode, and the name
    trims last (ListTagPanel). */
-.pm-tag { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; margin: 3px 8px 3px 0; }
+.pm-tag { display: inline-flex; align-items: center; min-width: 0; max-width: 100%; margin-block: 3px 3px; margin-inline: 0 8px; }
 .pm-tag-name {
     display: inline-flex;
     align-items: center;
@@ -798,26 +803,26 @@
     border-radius: 6px;
     background: var(--SteelRaisedBrush);
 }
-.pm-tag-word { flex: none; margin-right: 6px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; white-space: nowrap; }
+.pm-tag-word { flex: none; margin-inline-end: 6px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; white-space: nowrap; }
 .pm-tag-text { min-width: 0; max-width: 190px; overflow: hidden; color: var(--TextFillColorPrimaryBrush); font-size: 14px; white-space: nowrap; text-overflow: ellipsis; }
-.pm-tag-dir { flex: none; margin-left: 6px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; font-weight: 600; white-space: nowrap; direction: ltr; }
-.pm-tag-level { flex: none; min-width: 38px; margin-left: 8px; color: var(--ColdBrush); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pm-tag-mode { flex: 0 10 auto; min-width: 0; margin-left: 8px; overflow: hidden; color: var(--TextFillColorSecondaryBrush); font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
+.pm-tag-dir { flex: none; margin-inline-start: 6px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; font-weight: 600; white-space: nowrap; direction: ltr; }
+.pm-tag-level { flex: none; min-width: 38px; margin-inline-start: 8px; color: var(--ColdBrush); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pm-tag-mode { flex: 0 10 auto; min-width: 0; margin-inline-start: 8px; overflow: hidden; color: var(--TextFillColorSecondaryBrush); font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
 
 /* LevelBar (Controls/LevelBar.cs): 84 wide and 10 tall, a 4 tall track
    with round ends in the middle, the fill over it from the start or, on a
    centered bar, from the middle, and a 1 wide tick over the middle. */
-.pm-bar { position: relative; flex: 0 1000 84px; min-width: 24px; height: 10px; margin-left: 8px; }
-.pm-bar::before { content: ""; position: absolute; left: 0; right: 0; top: 3px; height: 4px; border-radius: 2px; background: var(--SteelLineBrush); }
+.pm-bar { position: relative; flex: 0 1000 84px; min-width: 24px; height: 10px; margin-inline-start: 8px; }
+.pm-bar::before { content: ""; position: absolute; inset-inline-start: 0; inset-inline-end: 0; top: 3px; height: 4px; border-radius: 2px; background: var(--SteelLineBrush); }
 .pm-bar b { position: absolute; top: 3px; height: 4px; border-radius: 2px; background: var(--ColdBrush); }
-.pm-bar i { position: absolute; left: calc(50% - 0.5px); top: 0; width: 1px; height: 10px; background: var(--TextFillColorTertiaryBrush); }
+.pm-bar i { position: absolute; inset-inline-start: calc(50% - 0.5px); top: 0; width: 1px; height: 10px; background: var(--TextFillColorTertiaryBrush); }
 
 /* The row's end (4109-4135): how the sources combine on a closed row, in a
    hairline pill with corners 5, 8 by 2 inside, then Clear and the chevron,
    12 apart. Both are RowIconButton (PadPage.xaml 76-84): QuietResetButton
    (App.xaml 731-755) at 32 square in the primary text. */
 .pm-end { display: flex; align-items: center; justify-content: flex-end; }
-.pm-combine { flex: none; margin-left: 8px; padding: 2px 8px; border: var(--Hairline) solid var(--SteelPillLineBrush); border-radius: 5px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; white-space: nowrap; }
+.pm-combine { flex: none; margin-inline-start: 8px; padding: 2px 8px; border: var(--Hairline) solid var(--SteelPillLineBrush); border-radius: 5px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; white-space: nowrap; }
 .pm-rowbtn {
     display: inline-flex;
     align-items: center;
@@ -825,7 +830,7 @@
     flex: none;
     width: 32px;
     height: 32px;
-    margin-left: 12px;
+    margin-inline-start: 12px;
     padding: 0;
     box-sizing: border-box;
     border: var(--Hairline) solid transparent;
@@ -848,13 +853,13 @@
 
 /* An open row's body (4272-4284): under its line, 16 in from the row's
    start, 12 clear of the end and the foot, 2 under the line. */
-.pm-details { padding: 2px 12px 12px 16px; }
+.pm-details { padding-block: 2px 12px; padding-inline: 16px 12px; }
 
 /* MappingRowPanel (1537-1542): the sources' box, corners 8 inside a soft
    hairline on the ground steel. The mark across its top carries its inner
    width to the page. */
 .pm-srcbox { position: relative; border: var(--Hairline) solid var(--SteelLineSoftBrush); border-radius: 8px; background: var(--SteelGroundBrush); }
-.pm-srcbox-mark { position: absolute; left: 0; right: 0; top: 0; height: 0; pointer-events: none; }
+.pm-srcbox-mark { position: absolute; inset-inline-start: 0; inset-inline-end: 0; top: 0; height: 0; pointer-events: none; }
 
 /* SourceLinePanel (Controls/SourceLinePanel.cs): Device 262, Mode 208,
    Invert 92, Half 92, Bidirectional 112 and Remove 84, and Source between
@@ -892,7 +897,7 @@
     white-space: nowrap;
     text-overflow: ellipsis;
 }
-.hd-device { grid-column: device; margin-left: 12px; }
+.hd-device { grid-column: device; margin-inline-start: 12px; }
 .hd-mode { grid-column: mode; }
 .hd-source { grid-column: source; }
 .hd-invert { grid-column: invert; }
@@ -902,7 +907,7 @@
 .pm-srcbox.srcoff .hd-source { grid-column: mode / end; grid-row: 2; min-height: 30px; display: flex; align-items: center; }
 
 /* The letter (1280-1282): 13 SemiBold in the cold color, 12 in. */
-.sl-letter { grid-column: letter; grid-row: 1; align-self: center; margin-left: 12px; color: var(--ColdBrush); font-size: 13px; font-weight: 600; }
+.sl-letter { grid-column: letter; grid-row: 1; align-self: center; margin-inline-start: 12px; color: var(--ColdBrush); font-size: 13px; font-weight: 600; }
 .pm-srcbox:not(.letters) .sl-letter { display: none; }
 
 /* The device (1286-1326): 12 in and 10 before Mode, 6 over and under, its
@@ -911,11 +916,11 @@
    most, cut short with an ellipsis, and the marks stand right after it.
    On a device that is not connected the light is a ring, the name is in
    the plain face and the secondary text, and a note says so (1508-1528). */
-.sl-device { grid-column: device; grid-row: 1; align-self: center; display: flex; align-items: center; min-width: 0; margin: 6px 10px 6px 12px; }
-.sl-light { flex: none; width: 7px; height: 7px; margin-right: 10px; box-sizing: border-box; border-radius: 50%; background: var(--SteelLineBrush); }
+.sl-device { grid-column: device; grid-row: 1; align-self: center; display: flex; align-items: center; min-width: 0; margin-block: 6px 6px; margin-inline: 12px 10px; }
+.sl-light { flex: none; width: 7px; height: 7px; margin-inline-end: 10px; box-sizing: border-box; border-radius: 50%; background: var(--SteelLineBrush); }
 .sl-light.sending { background: var(--ColdBrush); }
 .sl-device.away .sl-light { border: 1px solid var(--SteelLineBrush); background: transparent; }
-.sl-kind { flex: none; display: flex; margin-right: 8px; color: var(--TextFillColorSecondaryBrush); }
+.sl-kind { flex: none; display: flex; margin-inline-end: 8px; color: var(--TextFillColorSecondaryBrush); }
 .sl-names { flex: 0 1 auto; display: flex; align-items: center; min-width: 0; }
 .sl-namestack { flex: 0 1 auto; min-width: 0; }
 .sl-devname {
@@ -937,7 +942,7 @@
 /* LineBadge (821-827): 5 by 1 inside, corners 3, on the secondary control
    fill and 8 after what comes before it, its words 12 SemiBold. */
 .sl-badge {
-    margin-left: 8px;
+    margin-inline-start: 8px;
     padding: 1px 5px;
     border-radius: 3px;
     background: var(--ControlFillColorSecondaryBrush);
@@ -950,14 +955,14 @@
 .sl-dir { direction: ltr; unicode-bidi: isolate; }
 
 /* LineLabel (684-689): 13 in the secondary text, 10 before its control. */
-.pm-linelabel { flex: none; margin-right: 10px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; white-space: nowrap; }
+.pm-linelabel { flex: none; margin-inline-end: 10px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; white-space: nowrap; }
 
 /* Mode (1330-1343), 12 before Source: the picker takes the column, and its
    reset stands 6 after it. LinePicker is 34 tall at the least, and a
    picker of inputs 36. */
-.sl-mode { grid-column: mode; grid-row: 1; align-self: center; display: flex; align-items: center; min-width: 0; margin-right: 12px; }
+.sl-mode { grid-column: mode; grid-row: 1; align-self: center; display: flex; align-items: center; min-width: 0; margin-inline-end: 12px; }
 .sl-mode > .ui-combo { flex: 1 1 auto; min-width: 0; }
-.sl-mode > .quiet-reset, .sl-keygroup > .quiet-reset, .sl-switch > .quiet-reset, .pm-linegroup > .quiet-reset { flex: none; margin-left: 6px; }
+.sl-mode > .quiet-reset, .sl-keygroup > .quiet-reset, .sl-switch > .quiet-reset, .pm-linegroup > .quiet-reset { flex: none; margin-inline-start: 6px; }
 .ui-combo.pm-inputpicker { min-height: 36px; }
 .ui-combo.fixed { flex: none; }
 
@@ -966,22 +971,22 @@
    apart. A mode that reads keys has its keys there instead, each with its
    short name, its picker and its reset and 12 after it, then Record and
    Clear, on lines 36 tall at the least and 4 apart. */
-.sl-source { grid-column: source; grid-row: 1; align-self: center; display: flex; align-items: center; min-width: 0; margin-right: 12px; }
+.sl-source { grid-column: source; grid-row: 1; align-self: center; display: flex; align-items: center; min-width: 0; margin-inline-end: 12px; }
 .pm-srcbox.srcoff .sl-source { grid-column: mode / end; grid-row: 2; align-self: stretch; min-height: 46px; }
 .sl-own { flex: 1 1 auto; display: flex; align-items: center; min-width: 0; }
 .sl-own > .ui-combo { flex: 1 1 auto; min-width: 140px; }
 .sl-keys { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: stretch; row-gap: 4px; min-width: 0; }
 .sl-keys > * { flex: 0 1 auto; display: flex; align-items: center; min-width: 0; max-width: 100%; min-height: 36px; }
-.sl-keygroup { margin-right: 12px; }
-.pm-rowbtn.pm-lineclear { margin-left: 8px; }
+.sl-keygroup { margin-inline-end: 12px; }
+.pm-rowbtn.pm-lineclear { margin-inline-start: 8px; }
 
 /* RecordButton (App.xaml 1083-1110): the plain button, 36 tall with 12 at
    its sides and 10 after the control it records for, 8 beside the input.
    Its face is RecordFace: the ember dot, 7 across and 8 before the word,
    a square while it records. */
-.ui-button.pm-record { flex: none; margin-left: 10px; padding: 0 12px; }
-.ui-button.pm-record.sl-ownrecord { margin-left: 8px; }
-.pm-record-mark { flex: none; width: 7px; height: 7px; margin-right: 8px; border-radius: 3.5px; background: var(--EmberBrush); }
+.ui-button.pm-record { flex: none; margin-inline-start: 10px; padding: 0 12px; }
+.ui-button.pm-record.sl-ownrecord { margin-inline-start: 8px; }
+.pm-record-mark { flex: none; width: 7px; height: 7px; margin-inline-end: 8px; border-radius: 3.5px; background: var(--EmberBrush); }
 .pm-record.stop .pm-record-mark { border-radius: 1px; }
 
 /* The switches (1441-1471), each in its column with its reset 6 after it.
@@ -1028,7 +1033,7 @@
 .pm-details .switch-check-box.disabled { opacity: 0.45; cursor: default; }
 
 /* Remove (1475-1479): QuietTextButton at the line's end, 4 before it. */
-.sl-remove { grid-column: remove; grid-row: 1; align-self: center; justify-self: end; margin-right: 4px; }
+.sl-remove { grid-column: remove; grid-row: 1; align-self: center; justify-self: end; margin-inline-end: 4px; }
 
 /* QuietTextButton (App.xaml 1074-1082): the quiet button in the primary
    text with 14 at its sides, its mark and words dim while it cannot be
@@ -1042,7 +1047,7 @@
    Each part is as wide as it needs and moves to a new line whole when the
    line has too little left. One wider than a whole line takes the line,
    and its settings wrap there. Each part is as tall as its line. */
-.sl-under { grid-column: mode / end; grid-row: 4; display: flex; flex-wrap: wrap; align-content: flex-start; min-width: 0; margin-right: 12px; }
+.sl-under { grid-column: mode / end; grid-row: 4; display: flex; flex-wrap: wrap; align-content: flex-start; min-width: 0; margin-inline-end: 12px; }
 .sl-ublock { flex: 0 1 auto; display: flex; flex-wrap: wrap; align-content: flex-start; min-width: 0; }
 
 /* LineGroup (675-683) under a source and on the output's Stick Trim and
@@ -1067,8 +1072,8 @@
     flex: none;
     box-sizing: border-box;
     min-width: 20px;
-    margin: 0 0 0 8px;
-    padding: 2px 2px 2px 5px;
+    margin-block: 0 0; margin-inline: 8px 0;
+    padding-block: 2px 2px; padding-inline: 5px 2px;
     border: var(--Hairline) solid transparent;
     border-radius: 4px;
     outline: none;
@@ -1079,7 +1084,7 @@
     font-size: 13px;
     line-height: 1.33;
     font-variant-numeric: tabular-nums;
-    text-align: right;
+    text-align: end;
     field-sizing: content;
 }
 .dz-value-edit:hover { background: var(--SteelRaisedBrush); }
@@ -1096,7 +1101,7 @@
    the input waited on: 14 in the primary text, 9 in and 34 clear of the
    end for the chevron, 260 at the most and cut short with an ellipsis
    (PickerWords, 434-451). The words take no clicks. */
-.ui-combo.pm-plainpicker { padding-left: 4px; }
+.ui-combo.pm-plainpicker { padding-inline-start: 4px; }
 
 /* A picker whose choices are named over their lines, Combine and Motion
    Mode (1601-1629, 1715-1735): its closed box shows the name inside the
@@ -1112,7 +1117,7 @@
     position: relative;
     min-width: 0;
     max-width: 260px;
-    margin: 0 34px 0 9px;
+    margin-block: 0 0; margin-inline: 9px 34px;
     overflow: hidden;
     color: var(--TextFillColorPrimaryBrush);
     font-size: 14px;
@@ -1126,10 +1131,10 @@
    hairline, 2 in. The offer of the other direction is QuietPlainButton in
    the primary text, 30 tall at the least, 10 at its sides, 8 after Add
    Source, its words 13. */
-.pm-addrow { display: flex; align-items: center; min-height: 42px; padding-left: 2px; border-top: var(--Hairline) solid var(--SteelLineSoftBrush); }
+.pm-addrow { display: flex; align-items: center; min-height: 42px; padding-inline-start: 2px; border-top: var(--Hairline) solid var(--SteelLineSoftBrush); }
 .ui-button.pm-opposite {
     min-height: 30px;
-    margin-left: 8px;
+    margin-inline-start: 8px;
     padding: 0 10px;
     border-color: transparent;
     background: transparent;
@@ -1148,11 +1153,11 @@
 .pm-outzone { padding: 2px 12px 6px; border-top: var(--Hairline) solid var(--SteelLineSoftBrush); }
 .pm-outline { display: flex; flex-wrap: wrap; }
 .pm-outline > * { min-height: 44px; }
-.pm-linegroup { display: flex; align-items: center; min-width: 0; margin-right: 24px; }
-.pm-valuepart { display: flex; align-items: center; margin-left: auto; }
-.pm-bar.pm-valuebar { flex: none; width: 180px; margin-left: 0; }
+.pm-linegroup { display: flex; align-items: center; min-width: 0; margin-inline-end: 24px; }
+.pm-valuepart { display: flex; align-items: center; margin-inline-start: auto; }
+.pm-bar.pm-valuebar { flex: none; width: 180px; margin-inline-start: 0; }
 .pm-bar.pm-valuebar b { background: var(--EmberBrush); }
-.pm-valuetext { min-width: 40px; margin-left: 12px; color: var(--ColdBrush); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pm-valuetext { min-width: 40px; margin-inline-start: 12px; color: var(--ColdBrush); font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Stick Trim's line and the Motion rows' line (1671-1700, 1708-1774):
    FlexLinePanel with no gaps and no least height, so a line is as tall as
@@ -1185,7 +1190,7 @@
 .pm-outrow > * { flex: none; }
 .pm-outlabel { width: 140px; overflow: hidden; white-space: nowrap; }
 .pm-outlabel.pm-wraps { white-space: normal; overflow-wrap: break-word; }
-.pm-outrow > .ui-button.pm-outreset { margin-left: 8px; }
+.pm-outrow > .ui-button.pm-outreset { margin-inline-start: 8px; }
 
 /* The pairs (4697-4783, 4839-4891): 8 under the mode, their label at the
    middle of a band 140 wide and as tall as a picker (34) at the row's top,
@@ -1200,7 +1205,7 @@
 .pm-pairsband > span { min-width: 0; overflow: hidden; white-space: nowrap; }
 .pm-pairs { flex: none; display: flex; flex-direction: column; align-items: flex-start; }
 .pm-pairwrap { display: flex; flex-wrap: nowrap; }
-.pm-pair { flex: none; display: flex; align-items: center; margin: 0 8px 6px 0; }
+.pm-pair { flex: none; display: flex; align-items: center; margin-block: 0 6px; margin-inline: 0 8px; }
 .pm-pairhalves { flex: none; display: flex; align-items: center; align-self: stretch; }
 .pm-pairhalves.pm-raw { align-items: stretch; }
 .pm-pairhalves > * { flex: none; }
@@ -1214,20 +1219,20 @@
    (App.xaml 666-706, 798-800), the icon button with an ember line under
    the pointer, its glyph in the tertiary text. */
 .pm-outgroup .ui-button.icon.icon-hot:hover:not(:disabled) { border-color: var(--EmberBrush); }
-.pm-pair > .ui-button.pm-pairremove { flex: none; margin-left: 2px; }
+.pm-pair > .ui-button.pm-pairremove { flex: none; margin-inline-start: 2px; }
 .pm-pairremove-glyph { color: var(--TextFillColorTertiaryBrush); }
 
 /* Add Pair (4775-4781, 4883-4889): the plain button at the left, padded
    10 by 4, its glyph's ink 6 before the words. Add24 at 16 has E710's ink
    at 12 with 2 to spare at each side. */
 .ui-button.pm-addpair { padding: 4px 10px; }
-.ui-button.pm-addpair > .ui-symbol { margin: 0 4px 0 -2px; }
+.ui-button.pm-addpair > .ui-symbol { margin-block: 0 0; margin-inline: -2px 4px; }
 
 /* The held deflection (4961-4972): DzSlider 160 wide, DzValueEdit and its
    percent, which DzPercent sets right after the number (App.xaml
    1438-1442). */
 .ui-slider.pm-awakeslider { width: 160px; }
-.pm-outgroup .dz-percent { margin-left: 0; }
+.pm-outgroup .dz-percent { margin-inline-start: 0; }
 
 /* Keep Awake's own switch and its reset at the line's end (4911-4921). */
 .pm-lineswitch { display: flex; align-items: center; }
@@ -1241,7 +1246,7 @@
 .pm-ext-card .card-head.pm-ext-head { margin: 0 0 4px; }
 .pm-ext-card .pm-ext-title {
     flex: none;
-    margin-right: 12px;
+    margin-inline-end: 12px;
     color: var(--TextFillColorPrimaryBrush);
     font-family: var(--BodyFontFamily);
     font-size: 16px;
@@ -1254,14 +1259,14 @@
    head's 4. */
 .pm-ext-card .pm-ext-whole { display: flex; flex-wrap: wrap; align-items: flex-start; padding: 4px 0; }
 /* Controller Presets... (4438-4441): 8 before Clone Device 1:1. */
-.pm-ext-card .pm-ext-import { margin-right: 8px; }
+.pm-ext-card .pm-ext-import { margin-inline-end: 8px; }
 
 /* DzLabel (App.xaml 1376-1382): 230 wide, 12 before the control, wrapping,
    in the primary text. */
 .pm-ext-card .pm-ext-label {
     flex: none;
     width: 230px;
-    margin-right: 12px;
+    margin-inline-end: 12px;
     overflow-wrap: break-word;
     color: var(--TextFillColorPrimaryBrush);
 }
@@ -1281,7 +1286,7 @@
     width: 64px;
     min-height: 34px;
     padding: 0 10px;
-    text-align: right;
+    text-align: end;
     font-variant-numeric: tabular-nums;
 }
 .pad-kit .text-box.pm-ext-number:not(:hover):not(:focus):not(:disabled) { background: var(--SteelFieldBrush); }
@@ -1303,7 +1308,7 @@
 .pm-src-words { flex: 1 1 auto; min-width: 0; }
 .pm-src-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pm-src-description { margin-top: 1px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; line-height: normal; white-space: normal; overflow-wrap: break-word; }
-.pm-src-side { flex: none; margin-left: 12px; }
+.pm-src-side { flex: none; margin-inline-start: 12px; }
 .ui-button.pm-src-preview { min-height: 28px; padding: 2px 12px; font-size: 13px; }
 .pm-src-gauge { box-sizing: border-box; width: 132px; padding: 8px; border: 1px solid var(--SteelLineSoftBrush); border-radius: 6px; background: var(--SteelGroundBrush); }
 .pm-src-gauge-words { color: var(--TextFillColorSecondaryBrush); font-size: 12px; line-height: normal; white-space: normal; overflow-wrap: break-word; }

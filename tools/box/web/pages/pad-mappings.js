@@ -1459,11 +1459,11 @@
 
     function sizePicture() {
         if (!els) return;
-        // The bar's gutter comes off the right padding (pad-mappings.css,
+        // The bar's gutter comes off the end padding (pad-mappings.css,
         // .pv-scroll), so the page ends where the head ends.
         var gutter = els.scroll.offsetWidth - els.scroll.clientWidth;
         var right = Math.max(0, PAGE_SIDE - gutter) + "px";
-        if (els.scroll.style.paddingRight !== right) els.scroll.style.paddingRight = right;
+        if (els.scroll.style.paddingInlineEnd !== right) els.scroll.style.paddingInlineEnd = right;
         var viewport = els.scroll.clientHeight;
         if (viewport <= 0) return;
         var around = PAGE_FOOT + kbmFootHeight();
@@ -4224,7 +4224,7 @@
 
         L.hscroll.addEventListener("scroll", function () {
             if (!sec || sec.list !== L) return;
-            var v = L.hscroll.scrollLeft;
+            var v = Math.abs(L.hscroll.scrollLeft);
             if (Math.abs(v - sec.st.offset) < 0.5) return;
             sec.st.offset = v;
             L.card.style.setProperty("--pm-off", v + "px");
@@ -4563,7 +4563,7 @@
         // The head ends where the rows end (SyncListHeadInset, PadPage.xaml.cs
         // 2212-2221).
         var inset = Math.max(0, L.table.offsetWidth - L.table.clientWidth);
-        if (L.head.style.paddingRight !== inset + "px") L.head.style.paddingRight = inset + "px";
+        if (L.head.style.paddingInlineEnd !== inset + "px") L.head.style.paddingInlineEnd = inset + "px";
         if (!L.head.hidden) {
             var w = L.headCells.clientWidth;
             if (w > 0) st.room = w;
@@ -4620,10 +4620,12 @@
         L.card.classList.toggle("hscroll", scrolls);
         L.hscroll.hidden = !scrolls;
         if (scrolls) {
-            L.hscroll.style.left = (16 + L.nameWidth) + "px";
-            L.hscroll.style.right = (8 + inset + L.endWidth) + "px";
+            L.hscroll.style.insetInlineStart = (16 + L.nameWidth) + "px";
+            L.hscroll.style.insetInlineEnd = (8 + inset + L.endWidth) + "px";
             L.hinner.style.width = (room + max) + "px";
-            if (Math.abs(L.hscroll.scrollLeft - st.offset) > 0.5) L.hscroll.scrollLeft = st.offset;
+            // A right-to-left bar counts its offset down from 0.
+            var sign = getComputedStyle(L.hscroll).direction === "rtl" ? -1 : 1;
+            if (Math.abs(L.hscroll.scrollLeft - sign * st.offset) > 0.5) L.hscroll.scrollLeft = sign * st.offset;
         }
         L.card.style.setProperty("--pm-off", st.offset + "px");
     }

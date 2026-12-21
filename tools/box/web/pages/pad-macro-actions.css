@@ -8,7 +8,7 @@
 /* EditorBlock (135-139): a hairline over it, 20 at its start, 14 over and
    under its rows and 12 at its end. */
 .macro-actions-block {
-    padding: 14px 12px 14px 20px;
+    padding-block: 14px 14px; padding-inline: 20px 12px;
     border-top: var(--Hairline) solid var(--CardStrokeColorDefaultBrush);
 }
 
@@ -52,7 +52,7 @@
     align-items: center;
     box-sizing: border-box;
     min-height: 40px;
-    padding: 0 4px 0 12px;
+    padding-block: 0 0; padding-inline: 12px 4px;
     border-radius: 5px;
     cursor: pointer;
 }
@@ -65,7 +65,7 @@
    tabular figures in the tertiary color. */
 .macro-actions-step-number {
     width: 18px;
-    margin-right: 10px;
+    margin-inline-end: 10px;
     color: var(--TextFillColorTertiaryBrush);
     font-size: 13px;
     font-variant-numeric: tabular-nums;
@@ -81,7 +81,7 @@
 
 /* The open step's fields (207): 12 at their start, 6 over them, 4 at
    their end and 8 under them. */
-.macro-actions-fields { margin: 6px 4px 8px 12px; }
+.macro-actions-fields { margin-block: 6px 8px; margin-inline: 12px 4px; }
 
 /* A part's StackPanel with Margin 0,0,0,6 (14274, 14340, 14426, 14456,
    14496, 14521, 14541, 14668, 14691 and 15925): 6 under its rows. */
@@ -94,7 +94,7 @@
 .macro-actions-buttons { display: flex; flex-wrap: wrap; align-items: center; }
 .macro-actions-buttons .ui-check {
     min-width: 70px;
-    margin: 0 8px 4px 0;
+    margin-block: 0 4px; margin-inline: 0 8px;
     color: var(--TextFillColorSecondaryBrush);
 }
 
@@ -118,15 +118,15 @@
    side, each centered on the line, 202 in, where the control column
    starts. Clear is a plain Button (App.xaml 326-329) padded 8,4, 4 after
    the picker. */
-.macro-actions-key-pick { display: flex; align-items: center; margin-left: 202px; }
-.ui-button.macro-actions-clear { margin-left: 4px; padding: 4px 8px; }
+.macro-actions-key-pick { display: flex; align-items: center; margin-inline-start: 202px; }
+.ui-button.macro-actions-clear { margin-inline-start: 4px; padding: 4px 8px; }
 
 /* The hint (14712-14714): 4 under the picker, 202 in. */
-.macro-actions-note.macro-actions-key-hint { margin: 4px 0 0 202px; }
+.macro-actions-note.macro-actions-key-hint { margin-block: 4px 0; margin-inline: 202px 0; }
 
 /* Move Mouse to Position's caveat (14512-14514): 202 in, where the control
    column starts. */
-.macro-actions-note.macro-actions-column-note { margin-left: 202px; }
+.macro-actions-note.macro-actions-column-note { margin-inline-start: 202px; }
 
 /* The pressure turbo hint (14659-14661), the hints of the lightbar and
    pointer cycles (15297-15299 and 15324-15326), and the hints over the
@@ -149,15 +149,15 @@
    centered on its line, its face the ember dot, 7 across with 8 after
    it, and the word, the dot a square with corners of 1 while it
    records. */
-.ui-button.macro-actions-record { flex: none; align-self: center; min-height: 36px; margin-left: 10px; padding: 0 12px; }
-.macro-actions-record-mark { flex: none; width: 7px; height: 7px; margin-right: 8px; border-radius: 3.5px; background: var(--EmberBrush); }
+.ui-button.macro-actions-record { flex: none; align-self: center; min-height: 36px; margin-inline-start: 10px; padding: 0 12px; }
+.macro-actions-record-mark { flex: none; width: 7px; height: 7px; margin-inline-end: 8px; border-radius: 3.5px; background: var(--EmberBrush); }
 .macro-actions-record.stop .macro-actions-record-mark { border-radius: 1px; }
 
 /* Clear after Record (14648-14656 and 15977-15985): EmberIconButtonHot
    (App.xaml 666-706 and 798-800), 4 before it, centered on its line, its
    glyph in the tertiary text. The ember edge under the pointer is the
    Macros section's (pages/pad-macros.css). */
-.macros-section .ui-button.icon.macro-actions-icon { flex: none; align-self: center; margin-left: 4px; }
+.macros-section .ui-button.icon.macro-actions-icon { flex: none; align-self: center; margin-inline-start: 4px; }
 .macros-section .macro-actions-glyph { color: var(--TextFillColorTertiaryBrush); }
 
 /* Set Chroma Color (14730-14750): the picker at the left, 4 over the
@@ -185,11 +185,11 @@
    padded 8,2, has 6 after it and under it (14770 and 14783, 14878 and
    14885). */
 .macro-actions-pick-buttons { display: flex; flex-wrap: wrap; align-items: flex-start; margin-bottom: 6px; }
-.ui-button.macro-actions-pick-button { flex: none; margin: 0 6px 6px 0; padding: 2px 8px; }
+.ui-button.macro-actions-pick-button { flex: none; margin-block: 0 6px; margin-inline: 0 6px; padding: 2px 8px; }
 /* Select by Pressing Keys (14785 and 14887): the shared ToggleButton
    (controls/controls.css), last in the WrapPanel, padded 8,2 with 6 after
    it and under it. */
-.ui-toggle-button.macro-actions-pick-toggle { flex: none; margin: 0 6px 6px 0; padding: 2px 8px; }
+.ui-toggle-button.macro-actions-pick-toggle { flex: none; margin-block: 0 6px; margin-inline: 0 6px; padding: 2px 8px; }
 /* The line on picking by pressing keys under the key picture (14767-14769
    and 14875-14877): ember, wrapping, 4 over the buttons, in the window's
    13. */
@@ -237,7 +237,7 @@
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    margin: 0 6px 6px 0;
+    margin-block: 0 6px; margin-inline: 0 6px;
     padding: 6px;
     border: var(--Hairline) solid var(--TextFillColorDisabledBrush);
     border-radius: 4px;
@@ -250,13 +250,13 @@
 /* The other lights' color (14852-14859): a horizontal StackPanel 202 in,
    where the control column starts, and 6 over the hint, its reset beside
    the picker at the top. */
-.macro-actions-rest-color { display: flex; align-items: flex-start; margin: 0 0 6px 202px; }
+.macro-actions-rest-color { display: flex; align-items: flex-start; margin-block: 0 6px; margin-inline: 202px 0; }
 .macro-actions-rest-color > .ui-color-picker { flex: none; }
 
 /* Profile Shortcut's name box (14972): 8 after the picker before it
    (Margin 8,0,0,0), in the room FlexLinePanel gives it, so the 8 stays at
    the start of a line it wraps to. */
-.macro-actions-profile-name { margin-left: 8px; }
+.macro-actions-profile-name { margin-inline-start: 8px; }
 
 /* A part's note (14296-14298, 14384-14386 and the others): 12, wrapped,
    in the secondary text. */
@@ -283,25 +283,25 @@
 
 /* Add Action (16192-16201): drawn out 14 and 2 under the steps, at the
    left, its plus 14 square with 8 after it. */
-.macro-actions-add { margin: 2px 0 0 -14px; }
+.macro-actions-add { margin-block: 2px 0; margin-inline: -14px 0; }
 
 /* The drag's picture: none (WPF's DoDragDrop draws none). */
-.macro-actions-drag-image { position: fixed; top: 0; left: -10px; width: 1px; height: 1px; }
+.macro-actions-drag-image { position: fixed; top: 0; inset-inline-start: -10px; width: 1px; height: 1px; }
 
 /* The Play Sound step (15569-15596): the file's TextBox 260 wide (15573-15575),
    and Browse... and Preview, plain Buttons padded 8,2 with 6 before each
    (15576-15579). */
 .pad-kit .text-box.macro-actions-sound-file { width: 260px; }
-.ui-button.macro-actions-sound-button { flex: none; margin-left: 6px; padding: 2px 8px; }
+.ui-button.macro-actions-sound-button { flex: none; margin-inline-start: 6px; padding: 2px 8px; }
 
 /* The picture steps' pictures (14910-14925 and 15045-15060): a WrapPanel
    202 in and 6 over the next row, each picture a plain Button padded 2
    with 6 after it and under it. A Show Dreamcast Screen picture is drawn
    96 by 64 and a Show Keyboard Screen picture 160 by 108 at the most, its
    shape kept, both nearest neighbor. */
-.macro-actions-pictures { display: flex; flex-wrap: wrap; margin: 0 0 6px 202px; }
+.macro-actions-pictures { display: flex; flex-wrap: wrap; margin-block: 0 6px; margin-inline: 202px 0; }
 .macro-actions-pictures[hidden] { display: none; }
-.ui-button.macro-actions-picture-button { flex: none; margin: 0 6px 6px 0; padding: 2px; }
+.ui-button.macro-actions-picture-button { flex: none; margin-block: 0 6px; margin-inline: 0 6px; padding: 2px; }
 /* Add Picture... (14905-14907): a plain Button padded 8,2. */
 .ui-button.macro-actions-add-picture { flex: none; padding: 2px 8px; }
 .macro-actions-picture { display: block; image-rendering: pixelated; }

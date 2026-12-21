@@ -9,7 +9,7 @@
    text, on one line, its two numbers in tabular figures (48-49). */
 .mk-dialog .mk-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .mk-dialog .mk-device { display: flex; align-items: center; min-width: 0; max-width: 100%; }
-.mk-dialog .mk-device-label { flex: none; margin-right: 4px; }
+.mk-dialog .mk-device-label { flex: none; margin-inline-end: 4px; }
 .mk-dialog .mk-device-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .mk-dialog .mk-progress { color: var(--TextFillColorTertiaryBrush); font-size: 13px; white-space: nowrap; }
 .mk-dialog .mk-figure { font-variant-numeric: tabular-nums; }
@@ -48,7 +48,7 @@
    False, 66), and Close stands against its end (FlexLinePanel.AtEnd,
    EndsApart, Controls/FlexLinePanel.cs 227-251). */
 .mk-dialog .pr-dlg-foot { align-items: center; }
-.mk-dialog .pr-dlg-foot > .mk-close { margin-left: auto; }
+.mk-dialog .pr-dlg-foot > .mk-close { margin-inline-start: auto; }
 /* The quiet buttons, DialogQuietButton on QuietPlainButton (Dialogs.xaml
    59-67, App.xaml 947-958): 36 tall at the least with 16 at their sides,
    corners 6 and words at 14 in the secondary text on no fill or line, the

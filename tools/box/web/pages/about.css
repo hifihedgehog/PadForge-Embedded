@@ -91,7 +91,7 @@
 }
 #page-about .about-search:hover { border-color: var(--TextFillColorTertiaryBrush); }
 #page-about .about-search:focus-within { border-color: var(--ColdBrush); }
-#page-about .about-search > .stroke-icon { flex: none; margin-right: 8px; color: var(--TextFillColorSecondaryBrush); }
+#page-about .about-search > .stroke-icon { flex: none; margin-inline-end: 8px; color: var(--TextFillColorSecondaryBrush); }
 #page-about .about-search-slot { display: grid; flex: 1 1 auto; min-width: 0; align-items: center; }
 #page-about .about-search-hint,
 #page-about .about-search-input { grid-area: 1 / 1; min-width: 0; font-size: 14px; }
@@ -131,7 +131,7 @@
     order: 1;
     flex: none;
     width: 200px;
-    margin-right: 12px;
+    margin-inline-end: 12px;
     color: var(--TextFillColorPrimaryBrush);
     font-size: 14px;
     font-weight: 600;
@@ -157,7 +157,7 @@
     display: flex;
     align-items: center;
     min-height: 22px;
-    margin: -2px 0 0 12px;
+    margin-block: -2px 0; margin-inline: 12px 0;
     padding: 0 9px;
     border: var(--Hairline) solid var(--SteelPillLineBrush);
     border-radius: 11px;
@@ -176,4 +176,4 @@
    button centered in it with its own 14 of padding taken back, so its
    words line up with the names. */
 #page-about .about-more-row { align-items: center; min-height: 52px; }
-#page-about .about-more { margin-left: -14px; }
+#page-about .about-more { margin-inline-start: -14px; }

@@ -22,7 +22,7 @@
 .rc-dialog .rc-device {
     position: absolute;
     top: 0;
-    left: 0;
+    inset-inline-start: 0;
     max-width: calc(100% - 20px);
     margin: 10px;
     color: var(--TextFillColorTertiaryBrush);
@@ -46,7 +46,7 @@
 }
 .rc-dialog .rc-samples {
     flex: none;
-    margin-left: 12px;
+    margin-inline-start: 12px;
     color: var(--TextFillColorTertiaryBrush);
     font-size: 13px;
     font-variant-numeric: tabular-nums;
@@ -61,7 +61,7 @@
 .rc-dialog .text-box.rc-name::placeholder { color: var(--TextControlPlaceholderForeground); opacity: 1; }
 /* ValidationText (79-80): 70 in and 2 under the name row, 13 in the wait
    color, wrapping. */
-.rc-dialog .rc-validation { margin: 2px 0 0 70px; color: var(--WaitBrush); font-size: 13px; overflow-wrap: break-word; }
+.rc-dialog .rc-validation { margin-block: 2px 0; margin-inline: 70px 0; color: var(--WaitBrush); font-size: 13px; overflow-wrap: break-word; }
 
 /* The sample count's picker (89-95): DialogSelect (Dialogs.xaml 180-186)
    with corners 6, which WPF-UI's ComboBox draws its box and its focus line
@@ -80,7 +80,7 @@
    on no fill (wpfui Button.xaml 186-206). It leads the foot (AtEnd False,
    Dialogs.xaml 66), and Cancel and Save stand at its end. */
 .rc-dialog .pr-dlg-foot > .ui-button.rc-clear {
-    margin-right: auto;
+    margin-inline-end: auto;
     min-height: 36px;
     padding: 0 16px;
     border-color: transparent;

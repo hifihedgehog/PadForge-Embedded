@@ -17,7 +17,7 @@
 .pf-formula .pf-label {
     grid-column: 1;
     align-self: center;
-    margin-right: 10px;
+    margin-inline-end: 10px;
     color: var(--TextFillColorSecondaryBrush);
     font-size: 13px;
     line-height: normal;
@@ -36,7 +36,7 @@
     align-items: center;
     min-width: 0;
 }
-.pf-formula .pf-boxline > .quiet-reset { flex: none; margin-left: 6px; }
+.pf-formula .pf-boxline > .quiet-reset { flex: none; margin-inline-start: 6px; }
 
 /* The box (1798-1804): WPF-UI's TextBox (TextBox.xaml 25-120 at 4.3.0),
    34 tall at the least with 8 by 4 inside, its text 14 in tabular figures,
@@ -120,7 +120,7 @@
    figures, 3 after it and 3 under it. */
 .pf-formula .pf-chip {
     min-width: 28px;
-    margin: 0 3px 3px 0;
+    margin-block: 0 3px; margin-inline: 0 3px;
     padding: 2px 6px;
     font-size: 12px;
     font-variant-numeric: tabular-nums;
@@ -142,7 +142,7 @@
 /* FormulaPresetStyle (2002-2006) on the plain Button: 8 by 3 inside, its
    words 12, 4 after it and 3 under it. */
 .pf-formula .pf-recipe {
-    margin: 0 4px 3px 0;
+    margin-block: 0 3px; margin-inline: 0 4px;
     padding: 3px 8px;
     font-size: 12px;
 }

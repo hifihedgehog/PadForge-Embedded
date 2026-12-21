@@ -72,13 +72,13 @@
     width: 100%;
     min-height: 38px;
     margin: 0 0 2px;
-    padding: 0 12px 0 14px;
+    padding-block: 0 0; padding-inline: 14px 12px;
     border: 0;
     border-radius: 8px;
     background: transparent;
     color: var(--TextFillColorSecondaryBrush);
     font: 400 14px var(--BodyFontFamily);
-    text-align: left;
+    text-align: start;
     cursor: pointer;
 }
 #page-settings .st-group-button:hover {
@@ -98,7 +98,7 @@
    ember while the group shows. */
 #page-settings .st-group-icon {
     flex: none;
-    margin-right: 10px;
+    margin-inline-end: 10px;
     color: var(--TextFillColorTertiaryBrush);
 }
 #page-settings .st-group-button.checked .st-group-icon {
@@ -114,7 +114,7 @@
 #page-settings .st-pick-bar {
     position: absolute;
     top: 50%;
-    left: 0;
+    inset-inline-start: 0;
     display: none;
     width: 3px;
     height: 18px;
@@ -163,7 +163,7 @@
     display: flex;
     align-items: center;
     min-height: 52px;
-    margin: 0 10px 0 20px;
+    margin-block: 0 0; margin-inline: 20px 10px;
 }
 #page-settings .st-card-title {
     flex: 0 1 auto;
@@ -175,7 +175,7 @@
 }
 #page-settings .st-card-head > .reset-all {
     flex: none;
-    margin-left: auto;
+    margin-inline-start: auto;
 }
 
 /* SettingItem (23-28, Controls/SettingItem.cs 52-61): the hairline over
@@ -202,19 +202,19 @@
     width: auto;
     min-width: 0;
     max-width: none;
-    margin: 2px 10px 2px 20px;
+    margin-block: 2px 2px; margin-inline: 20px 10px;
 }
 /* DzLabel (74-78, App.xaml 1376-1382): 12 before the parts after it, and
    it wraps. */
 #page-settings .st-label {
-    margin-right: 12px;
+    margin-inline-end: 12px;
     overflow-wrap: break-word;
 }
 /* DzPercent (104-108, App.xaml 1438-1442): 13 in the text color, 12 after
    its number, on one line. */
 #page-settings .st-unit {
     flex: none;
-    margin-left: 12px;
+    margin-inline-start: 12px;
     color: var(--TextFillColorPrimaryBrush);
     font-size: 13px;
     white-space: nowrap;
@@ -222,10 +222,10 @@
 /* RowStatus (109-128): 13, 12 before the row's control, right-aligned,
    and it wraps. The polling rate's note is in the wait color (858-860). */
 #page-settings .st-row-status {
-    margin-right: 12px;
+    margin-inline-end: 12px;
     color: var(--TextFillColorTertiaryBrush);
     font-size: 13px;
-    text-align: right;
+    text-align: end;
     overflow-wrap: break-word;
 }
 #page-settings .st-row-status.st-wait {
@@ -251,7 +251,7 @@
     min-height: 34px;
     padding: 0 10px;
     border-radius: 6px;
-    text-align: right;
+    text-align: end;
 }
 /* The custom rate's box (844-847): MinWidth 86 over the style's Width 64,
    so 86. */
@@ -265,12 +265,12 @@
     display: inline-flex;
     flex: none;
     align-items: center;
-    margin-left: 10px;
+    margin-inline-start: 10px;
     white-space: nowrap;
 }
 #page-settings .st-rate-hz,
 #page-settings .st-rate-ms {
-    margin-left: 8px;
+    margin-inline-start: 8px;
     color: var(--TextFillColorPrimaryBrush);
     font-size: 13px;
 }
@@ -347,7 +347,7 @@
     outline-offset: 0.5px;
 }
 #page-settings .st-link.st-pick-how-link {
-    margin-right: 14px;
+    margin-inline-end: 14px;
 }
 /* The how (879-926): 8 under the links, 12 by 10 inside, corners 8, on
    the control's second fill. Its words are 13 in the secondary color and
@@ -379,8 +379,8 @@
 }
 #page-settings .st-pick-head,
 #page-settings .st-pick-num {
-    margin-left: 14px;
-    text-align: right;
+    margin-inline-start: 14px;
+    text-align: end;
 }
 #page-settings .st-pick-cell.st-picked {
     color: var(--EmberHotBrush);
@@ -390,7 +390,7 @@
    its sides (30-37), which keeps the reset's slot, 44 at its end. */
 #page-settings .st-button {
     flex: none;
-    margin-right: 44px;
+    margin-inline-end: 44px;
 }
 
 /* More (1064-1109): the card has no padding, so the row stands at the
@@ -407,13 +407,13 @@
 /* A card whose head is its title alone (1863-1864 and 1894-1895):
    CardTitle, 20 in, 10 at its end and 16 over and under, on one line. */
 #page-settings .st-card-title.st-bare-title {
-    margin: 16px 10px 16px 20px;
+    margin-block: 16px 16px; margin-inline: 20px 10px;
 }
 
 /* The settings file's path (1866-1867): 13 in the cold color, 20 in, 10
    at its end, 14 over and 6 under, and it wraps. */
 #page-settings .st-file-path {
-    margin: 14px 10px 6px 20px;
+    margin-block: 14px 6px; margin-inline: 20px 10px;
     color: var(--ColdBrush);
     font-size: 13px;
     overflow-wrap: break-word;
@@ -429,14 +429,14 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 12px;
-    margin: 0 54px 4px 20px;
+    margin-block: 0 4px; margin-inline: 20px 54px;
 }
 #page-settings .st-file-line > .ui-button {
     flex: none;
     margin: 4px 0;
 }
 #page-settings .st-file-line > .st-reset-defaults {
-    margin-left: auto;
+    margin-inline-start: auto;
 }
 /* Reset to Defaults (1875-1877): the page's plain button with its words
    in the danger ink and its edge in the dark ember. The template takes the
@@ -461,7 +461,7 @@
 /* Unsaved Changes (1879-1881): 13 in the wait color, 20 in, 10 at its end
    and 10 under, on one line. */
 #page-settings .st-unsaved {
-    margin: 0 10px 10px 20px;
+    margin-block: 0 10px; margin-inline: 20px 10px;
     overflow: hidden;
     color: var(--WaitBrush);
     font-size: 13px;
@@ -476,7 +476,7 @@
 }
 #page-settings .st-version {
     flex: none;
-    margin-right: 44px;
+    margin-inline-end: 44px;
     color: var(--TextFillColorPrimaryBrush);
     font-size: 13px;
     font-variant-numeric: tabular-nums;
@@ -493,7 +493,7 @@
    20 in, 54 at its end and 10 under, in the tertiary color, or the wait
    color when the update warns. */
 #page-settings .st-db-result {
-    margin: 0 54px 10px 20px;
+    margin-block: 0 10px; margin-inline: 20px 54px;
     color: var(--TextFillColorTertiaryBrush);
     font-size: 13px;
     overflow-wrap: break-word;
@@ -509,7 +509,7 @@
 #page-settings .st-db-grid {
     display: grid;
     grid-template-columns: 270px minmax(0, 1fr);
-    margin: 12px 10px 12px 20px;
+    margin-block: 12px 12px; margin-inline: 20px 10px;
 }
 #page-settings .st-db-label {
     align-self: center;
@@ -518,7 +518,7 @@
     display: flex;
     flex-direction: column;
     min-width: 0;
-    margin-left: 20px;
+    margin-inline-start: 20px;
 }
 /* The address in the hot ember, wrapping (713-714), and the note at 13 in
    the tertiary color 2 under it (715-717). */
@@ -554,14 +554,14 @@
 #page-settings .st-diag-label {
     flex: none;
     width: 290px;
-    margin-right: 20px;
+    margin-inline-end: 20px;
 }
 /* The line beside the label (1925-1931, 1962-1964, 2077-2079): 10 over
    and under and 12 before what follows, at 13 in the secondary color,
    wrapping. The recorder's status stands 6 under the hint in the text
    color. */
 #page-settings .st-diag-side {
-    margin: 10px 12px 10px 0;
+    margin-block: 10px 10px; margin-inline: 0 12px;
 }
 #page-settings .st-diag-hint {
     color: var(--TextFillColorSecondaryBrush);
@@ -580,7 +580,7 @@
 /* Save the Last 60 Seconds (2080-2082): 12 before the switch. */
 #page-settings .st-diag-save {
     flex: none;
-    margin-right: 12px;
+    margin-inline-end: 12px;
 }
 /* What to Record (2002-2072): the label at the top, 12 down, the parts 8
    over and 10 under, 12 before the reset, and the reset at the top, 10
@@ -592,7 +592,7 @@
     margin-top: 12px;
 }
 #page-settings .st-diag-parts {
-    margin: 8px 12px 10px 0;
+    margin-block: 8px 10px; margin-inline: 0 12px;
 }
 #page-settings .st-diag-top > .quiet-reset {
     margin-top: 10px;
@@ -608,13 +608,13 @@
 #page-settings .st-part {
     display: flex;
     align-items: center;
-    margin: 3px 16px 3px 0;
+    margin-block: 3px 3px; margin-inline: 0 16px;
 }
 #page-settings .st-part > .switch-check-box {
     flex: none;
 }
 #page-settings .st-part-word {
-    margin-left: 12px;
+    margin-inline-start: 12px;
     color: var(--TextFillColorPrimaryBrush);
     font-size: 14px;
     cursor: pointer;
@@ -644,7 +644,7 @@
    arrangeLine gives each child its line's height. A tile's words are not
    selectable, as a TextBlock's are not. */
 #page-settings .tg-gallery {
-    margin: 6px 8px 2px 16px;
+    margin-block: 6px 2px; margin-inline: 16px 8px;
 }
 #page-settings .tg-tiles {
     display: flex;
@@ -658,7 +658,7 @@
     position: relative;
     flex: none;
     width: 148px;
-    margin: 0 8px 12px 0;
+    margin-block: 0 12px; margin-inline: 0 8px;
     cursor: pointer;
 }
 #page-settings .tg-item:focus-visible {
@@ -692,7 +692,7 @@
 }
 #page-settings .tg-edge {
     position: absolute;
-    left: 4px;
+    inset-inline-start: 4px;
     top: 4px;
     box-sizing: border-box;
     width: 140px;
@@ -711,7 +711,7 @@
 #page-settings .tg-file-buttons {
     position: absolute;
     top: -5px;
-    right: -1px;
+    inset-inline-end: -1px;
     display: none;
 }
 #page-settings .tg-item:hover .tg-file-buttons,
@@ -725,7 +725,7 @@
     justify-content: center;
     width: 22px;
     height: 22px;
-    margin-left: 4px;
+    margin-inline-start: 4px;
     border: var(--Hairline) solid var(--SteelLineBrush);
     border-radius: 11px;
     background: var(--SteelLiftBrush);
@@ -744,7 +744,7 @@
    face covers the lower right half (80-85). */
 #page-settings .tg-face {
     position: absolute;
-    left: 0;
+    inset-inline-start: 0;
     top: 0;
     width: 140px;
     height: 88px;
@@ -754,7 +754,7 @@
 }
 #page-settings .tg-picture {
     position: absolute;
-    left: 0;
+    inset-inline-start: 0;
     top: 0;
     width: 140px;
     height: 67.2px;
@@ -762,8 +762,8 @@
 }
 #page-settings .tg-card {
     position: absolute;
-    left: 11px;
-    right: 11px;
+    inset-inline-start: 11px;
+    inset-inline-end: 11px;
     top: 11px;
     box-sizing: border-box;
     height: 43px;
@@ -774,29 +774,29 @@
 #page-settings .tg-pill {
     width: 40px;
     height: 11px;
-    margin: 8px 0 0 8px;
+    margin-block: 8px 0; margin-inline: 8px 0;
     border-radius: 5.5px;
 }
 #page-settings .tg-text {
     width: 64px;
     height: 5px;
-    margin: 7px 0 0 8px;
+    margin-block: 7px 0; margin-inline: 8px 0;
     border-radius: 2.5px;
 }
 #page-settings .tg-dots {
     position: absolute;
-    left: 12px;
+    inset-inline-start: 12px;
     bottom: 11px;
     display: flex;
 }
 #page-settings .tg-dot {
     width: 11px;
     height: 11px;
-    margin-right: 6px;
+    margin-inline-end: 6px;
     border-radius: 50%;
 }
 #page-settings .tg-dot:last-child {
-    margin-right: 0;
+    margin-inline-end: 0;
 }
 /* The words under a tile, each on one line and cut with an ellipsis: the
    name 13 in the secondary text color, the primary one when picked, then
@@ -810,7 +810,7 @@
     text-overflow: ellipsis;
 }
 #page-settings .tg-name {
-    margin: 6px 0 0 4px;
+    margin-block: 6px 0; margin-inline: 4px 0;
     color: var(--TextFillColorSecondaryBrush);
     font-size: 13px;
 }
@@ -819,7 +819,7 @@
 }
 #page-settings .tg-look,
 #page-settings .tg-fault {
-    margin: 1px 0 0 4px;
+    margin-block: 1px 0; margin-inline: 4px 0;
     font-size: 12px;
 }
 #page-settings .tg-look {
@@ -831,7 +831,7 @@
 /* Why the picked theme is not the one showing, 13 in the secondary text
    color, 4 in, 12 at its end and 8 under, wrapping (177-180). */
 #page-settings .tg-note {
-    margin: 0 12px 8px 4px;
+    margin-block: 0 8px; margin-inline: 4px 12px;
     color: var(--TextFillColorSecondaryBrush);
     font-size: 13px;
     overflow-wrap: break-word;
@@ -863,7 +863,7 @@
    Legacy Workshop Configs' label is DzSubLabel (107-110): 16 in, in the sub
    row's color. */
 #page-settings .st-label.st-sub-label {
-    margin-left: 16px;
+    margin-inline-start: 16px;
     color: var(--SubRowTextBrush);
 }
 /* CardDescription (ControllerIcons.xaml 255-261): 13 in the tertiary text,
@@ -874,10 +874,10 @@
     overflow-wrap: break-word;
 }
 #page-settings .st-community-line {
-    margin: 12px 10px 2px 20px;
+    margin-block: 12px 2px; margin-inline: 20px 10px;
 }
 #page-settings .st-what-is-sent {
-    margin: 2px 10px 6px 20px;
+    margin-block: 2px 6px; margin-inline: 20px 10px;
 }
 /* What Is Sent (1819-1839): QuietToggle (App.xaml 1113-1131), 36 tall at
    the least, 10 at its sides, 10 in, corners 6, clear until the pointer
@@ -904,7 +904,7 @@
     flex: none;
     width: 10px;
     height: 10px;
-    margin-right: 8px;
+    margin-inline-end: 8px;
     fill: none;
     stroke: var(--TextFillColorSecondaryBrush);
     stroke-width: 1.4;
@@ -922,7 +922,7 @@
     align-items: center;
     gap: 12px;
     min-height: 44px;
-    margin: 2px 10px 4px 20px;
+    margin-block: 2px 4px; margin-inline: 20px 10px;
 }
 
 /* The Updates card's status (529-635): an item on the band's fill, its row
@@ -940,12 +940,12 @@
     display: flex;
     align-items: center;
     min-width: 0;
-    margin-right: 12px;
+    margin-inline-end: 12px;
 }
 #page-settings .st-update-mark {
     display: inline-flex;
     flex: none;
-    margin-right: 10px;
+    margin-inline-end: 10px;
     color: var(--TextFillColorTertiaryBrush);
 }
 #page-settings .st-update-mark.st-update-cold {
@@ -985,7 +985,7 @@
     justify-content: flex-end;
     align-items: center;
     gap: 8px 12px;
-    margin-left: 12px;
+    margin-inline-start: 12px;
 }
 #page-settings .st-update-buttons > .ui-button {
     margin: 4px 0;
@@ -1019,7 +1019,7 @@
 }
 #page-settings .st-update-progress-fill {
     position: absolute;
-    left: var(--Hairline);
+    inset-inline-start: var(--Hairline);
     top: var(--Hairline);
     bottom: var(--Hairline);
     width: calc((100% - 2 * var(--Hairline)) * var(--share, 0));

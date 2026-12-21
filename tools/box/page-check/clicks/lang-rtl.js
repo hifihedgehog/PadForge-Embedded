@@ -108,7 +108,9 @@
     // native list's options, which the page's own list draws as its own
     // items, and parts that show no text.
     var SKIP = { SCRIPT: 1, STYLE: 1, TEMPLATE: 1, OPTION: 1, TEXTAREA: 1, TITLE: 1 };
-    var PINS = [".sl-dir", ".pm-tag-dir", ".both-marks", ".tg-face", ".dv-stick", ".dv-stage-picture", ".home-picture", ".pr-symbol", "svg"];
+    // A drawing's contents are pinned and its own box follows its row
+    // (shell/shell.css).
+    var PINS = [".sl-dir", ".pm-tag-dir", ".both-marks", ".tg-face", ".dv-stick", ".dv-stage-picture", ".home-picture", ".pr-symbol", "svg *"];
 
     function reads(fd, fw) {
         var r = { pins: {}, units: 0, flipped: 0, missed: [] };
@@ -150,8 +152,166 @@
         return r;
     }
 
+    // -- The mirror --
+    // PadForge's window under a right-to-left language mirrors its whole
+    // layout: a Margin, a HorizontalAlignment, a Grid's columns and a
+    // StackPanel's order take the other side, and a Path or a picture is
+    // drawn mirrored, except inside a part set LeftToRight (WPF's
+    // FlowDirection). The browser mirrors the flow of rows and of text
+    // alone, and a side a style names as left or right stays put. So each
+    // page is read with the same words twice: as it stands, right to left,
+    // and with the frame's root set left to right for one synchronous read,
+    // after which the root goes back and the page is read right to left
+    // again. A page that moved between the two right-to-left reads is read
+    // again. Each part's place in the box it is placed in (its parent, its
+    // offset parent when absolute, the window when fixed) must mirror, or
+    // stay as it is where its parent is kept left to right, as PadForge's
+    // pinned parts are. A leaf's text counts as a part of that leaf.
+    var XHTML = "http://www.w3.org/1999/xhtml";
+    function keyOf(el) {
+        if (!el || el.nodeType !== 1) return "window";
+        var c = typeof el.className === "string" ? el.className.trim().split(/\s+/)[0] : (el.className && el.className.baseVal || "").split(/\s+/)[0];
+        return el.tagName.toLowerCase() + (c ? "." + c : "") + (el.getAttribute("data-ui") ? "[" + el.getAttribute("data-ui") + "]" : "");
+    }
+    function mirror(fd, fw) {
+        var root = fd.documentElement, W = fw.innerWidth, H = fw.innerHeight;
+        // A unit the helper turned on the page before is no pinned part.
+        function turned(x) { return !!(fw.BoxPageText && fw.BoxPageText.flipped(x)); }
+        var parts = [], all = fd.body.getElementsByTagName("*");
+        for (var i = 0; i < all.length; i++) {
+            var el = all[i];
+            var html = el.namespaceURI === XHTML;
+            if (!html && el.tagName.toLowerCase() !== "svg") continue;
+            var drawing = !html || el.tagName === "CANVAS" || el.tagName === "IMG";
+            if (SKIP[el.tagName] || (html && el.closest("svg"))) continue;
+            var b = el.getBoundingClientRect();
+            if (b.width < 1 || b.height < 1 || b.bottom < 0 || b.top > H || b.right < 0 || b.left > W) continue;
+            var cs = fw.getComputedStyle(el);
+            if (cs.visibility === "hidden") continue;
+            // A run inside a line stands where the bidi rules put it, as a
+            // Run in a TextBlock does, and the mirror moves only boxes.
+            if (html && !drawing && cs.display === "inline") continue;
+            var ref = null;
+            if (cs.position === "fixed") ref = null;
+            else if (cs.position === "absolute") ref = html ? el.offsetParent : el.parentElement;
+            else {
+                ref = el.parentElement;
+                while (ref && ref !== fd.body && ref.getBoundingClientRect().width < 1) ref = ref.parentElement;
+            }
+            var text = null;
+            if (html && el.childNodes.length && /\S/.test(el.textContent)) {
+                var leaf = true;
+                for (var k = 0; k < el.childNodes.length; k++) if (el.childNodes[k].nodeType !== 3) { leaf = false; break; }
+                if (leaf) { text = fd.createRange(); text.selectNodeContents(el); }
+            }
+            parts.push({
+                el: el, ref: ref, text: text,
+                refLtr: ref ? fw.getComputedStyle(ref).direction === "ltr" && !turned(ref) : false,
+                ownLtr: cs.direction === "ltr" && !turned(el),
+                placed: !!(el.style && (el.style.left || el.style.right || el.style.transform)),
+                svg: drawing, flips: /matrix\(-/.test(cs.transform)
+            });
+        }
+        function box(r) { return { l: r.left, r: r.right, w: r.width }; }
+        function snap() {
+            return parts.map(function (pt) {
+                var t = pt.text ? pt.text.getBoundingClientRect() : null;
+                return {
+                    me: box(pt.el.getBoundingClientRect()),
+                    ref: pt.ref ? box(pt.ref.getBoundingClientRect()) : { l: 0, r: W, w: W },
+                    text: t && t.width > 0 ? box(t) : null
+                };
+            });
+        }
+        function same(x, y) {
+            for (var i = 0; i < x.length; i++) if (Math.abs(x[i].me.l - y[i].me.l) > 0.5 || Math.abs(x[i].me.w - y[i].me.w) > 0.5) return false;
+            return true;
+        }
+        // The page's text helper turns its units as the page's direction
+        // stands (shell/text-direction.js). It watches only a page loaded
+        // right to left, so the check runs it at each change.
+        function retext() {
+            var T = fw.BoxPageText;
+            if (!T) return;
+            var all = fd.body.getElementsByTagName("*");
+            for (var i = 0; i < all.length; i++) T.apply(all[i]);
+        }
+        var dir0 = root.getAttribute("dir"), rtl, ltr, rtl2, tries = 0;
+        do {
+            retext();
+            void root.offsetWidth;
+            rtl = snap();
+            root.setAttribute("dir", "ltr");
+            retext();
+            void root.offsetWidth;
+            ltr = snap();
+            root.setAttribute("dir", dir0);
+            retext();
+            void root.offsetWidth;
+            rtl2 = snap();
+        } while (!same(rtl, rtl2) && ++tries < 3);
+        var res = { parts: parts.length, steady: same(rtl, rtl2), groups: {}, placed: {}, icons: {} };
+        function off(pt, a, b, pa, pb) {
+            // How far the part stands from where the mirror puts it.
+            if (Math.abs(a.w - b.w) > 1.5) return null;
+            return pt.refLtr ? (a.l - pa.l) - (b.l - pb.l) : (pa.r - a.r) - (b.l - pb.l);
+        }
+        function note(bag, key, d) {
+            var g = bag[key] || (bag[key] = { n: 0, d: [] });
+            g.n++;
+            if (g.d.length < 3) g.d.push(Math.round(d));
+        }
+        parts.forEach(function (pt, i) {
+            var a = rtl[i], b = ltr[i];
+            var d = off(pt, a.me, b.me, a.ref, b.ref);
+            var key = keyOf(pt.el) + " in " + keyOf(pt.ref);
+            if (d != null && Math.abs(d) > 1.5) note(pt.placed ? res.placed : res.groups, key, d);
+            if (a.text && b.text) {
+                // A text the helper turned left to right keeps its side while
+                // it fits, and a cut one starts at the left, its ellipsis at
+                // its end (TextDirection.cs 216-224).
+                var cut = fw.BoxPageText && fw.BoxPageText.flipped(pt.el) && a.text.w > a.me.w + 0.5;
+                var dt = (pt.ownLtr || cut ? (a.text.l - a.me.l) - (b.text.l - b.me.l) : (a.me.r - a.text.r) - (b.text.l - b.me.l));
+                if (Math.abs(a.text.w - b.text.w) <= 1.5 && Math.abs(dt) > 1.5) note(res.groups, "text of " + keyOf(pt.el), dt);
+            }
+            // A drawing in a mirrored part: PadForge draws a Path there
+            // mirrored, and the page's drawing stays as drawn unless a
+            // transform flips it.
+            if (pt.svg && !pt.refLtr) note(res.icons, keyOf(pt.el) + (pt.flips ? " flipped" : "") + " in " + keyOf(pt.ref), 0);
+        });
+        function top(bag, n) {
+            return Object.keys(bag).sort(function (x, y) { return bag[y].n - bag[x].n; }).slice(0, n).map(function (k) { return k + " x" + bag[k].n + " " + bag[k].d.join("/"); });
+        }
+        res.count = Object.keys(res.groups).reduce(function (t, k) { return t + res.groups[k].n; }, 0);
+        res.list = top(res.groups, 60);
+        res.placedList = top(res.placed, 20);
+        res.iconList = top(res.icons, 40);
+        delete res.groups; delete res.placed; delete res.icons;
+        return res;
+    }
+
+    // -- The left-to-right snapshot --
+    // With --set's "mode" "ltrsnap" each page is read as it stands, left to
+    // right, as each part's place by its path from the body, so two runs on
+    // two builds can be compared part by part.
+    function snapshot(fd, fw) {
+        var map = {}, H = fw.innerHeight, W = fw.innerWidth;
+        (function walk(el, path) {
+            var kids = el.children;
+            for (var i = 0; i < kids.length; i++) {
+                var c = kids[i], pth = path + "/" + i;
+                if (SKIP[c.tagName]) continue;
+                var b = c.getBoundingClientRect();
+                if (b.width >= 1 && b.height >= 1 && b.bottom >= 0 && b.top <= H && b.right >= 0 && b.left <= W)
+                    map[pth + ":" + keyOf(c)] = [b.left, b.top, b.width, b.height].map(function (v) { return Math.round(v * 4) / 4; }).join(",");
+                if (c.namespaceURI === XHTML) walk(c, pth);
+            }
+        })(fd.body, "");
+        return map;
+    }
+
     try {
-        B.deadline(240000);
+        B.deadline(600000);
         location.hash = "#/settings";
         var s = await B.waitFor(function () { return vm(); }, 20000, "Main.Settings");
         s0 = s.SelectedLanguage;
@@ -169,19 +329,35 @@
         var pad = pad0();
         if (pad) { padId = pad.$id; tab0 = pad.SelectedConfigTab; }
 
-        sessionStorage.setItem(TRIED, lang.Culture);
-        M.set(vm(), "SelectedLanguage", lang.Culture);
-        await B.waitFor(function () { return vm().SelectedLanguage === lang.Culture; }, 10000, "SelectedLanguage " + lang.Culture);
+        // With --set's "mode" "dir" the box keeps its language, so no other
+        // page on the box changes: the frame loads in that language and its
+        // root is set right to left, and only the mirror is read.
+        var DIRONLY = args.mode === "dir" || args.mode === "ltrsnap", SNAP = args.mode === "ltrsnap";
+        if (SNAP) out.snap = {};
+        if (!DIRONLY) {
+            sessionStorage.setItem(TRIED, lang.Culture);
+            M.set(vm(), "SelectedLanguage", lang.Culture);
+            await B.waitFor(function () { return vm().SelectedLanguage === lang.Culture; }, 10000, "SelectedLanguage " + lang.Culture);
+        }
 
         frame = document.createElement("iframe");
         frame.style.cssText = "position:fixed;left:0;top:0;width:100vw;height:100vh;border:0;z-index:100000;background:#000";
         frame.src = "/#/home";
         document.body.appendChild(frame);
         var fw = function () { return frame.contentWindow; };
-        await B.waitFor(function () { var w = fw(); return w && w.BoxWords && w.BoxWords.language && w.BoxWords.language.culture === lang.Culture; }, 20000, "the frame's page in " + TAG);
-        if (frame.contentDocument.documentElement.dir !== "rtl") throw new Error("the frame's page is not right to left");
+        if (DIRONLY) {
+            await B.waitFor(function () { var w = fw(); return w && w.BoxWords && w.padforge && w.padforge.model && w.padforge.model.root(); }, 20000, "the frame's page");
+            if (!SNAP) frame.contentDocument.documentElement.dir = "rtl";
+        } else {
+            await B.waitFor(function () { var w = fw(); return w && w.BoxWords && w.BoxWords.language && w.BoxWords.language.culture === lang.Culture; }, 20000, "the frame's page in " + TAG);
+        }
+        if (!SNAP && frame.contentDocument.documentElement.dir !== "rtl") throw new Error("the frame's page is not right to left");
 
-        var ROUTES = [["home", "#/home"], ["devices", "#/devices"], ["profiles", "#/profiles"], ["settings", "#/settings"], ["pad", "#/pad/1"], ["pad-sticks", "#/pad/1", 3]];
+        var ROUTES = args.routes && Array.isArray(args.routes) ? args.routes : [["home", "#/home"], ["devices", "#/devices"], ["profiles", "#/profiles"], ["settings", "#/settings"],
+            ["about", "#/about"], ["extras", "#/extras"], ["pad", "#/pad/1"], ["pad-picture", "#/pad/1", 0], ["pad-mappings", "#/pad/1", 2],
+            ["pad-output", "#/pad/1", 17], ["pad-sticks", "#/pad/1", 3], ["pad-rumble", "#/pad/1", 5], ["pad-lights", "#/pad/1", 7],
+            ["pad-motion", "#/pad/1", 8], ["pad-macros", "#/pad/1", 1]];
+        var mirrorFails = 0;
         var fails = [];
         for (var ri = 0; ri < ROUTES.length; ri++) {
             var name = ROUTES[ri][0];
@@ -193,8 +369,13 @@
                 if (fp) fm.set(fp, "SelectedConfigTab", ROUTES[ri][2]);
             }
             await B.sleep(3000);
-            var r = reads(frame.contentDocument, fw());
-            out.notes.push(name + ": " + JSON.stringify(r));
+            var r = DIRONLY ? { pins: {}, units: 0, flipped: 0 } : reads(frame.contentDocument, fw());
+            if (!DIRONLY) out.notes.push(name + ": " + JSON.stringify(r));
+            if (SNAP) { out.snap[name] = snapshot(frame.contentDocument, fw()); continue; }
+            var mr = mirror(frame.contentDocument, fw());
+            out.notes.push(name + " mirror: " + JSON.stringify(mr));
+            mirrorFails += mr.count;
+            if (!mr.steady) fails.push(name + " moved between its right-to-left reads");
             shot("rtl-" + name);
             await B.sleep(800);
             Object.keys(r.pins).forEach(function (sel) {
@@ -205,6 +386,7 @@
             if (r.pillLeft === false || r.dotsInOrder === false) fails.push(name + " the tile face is mirrored");
             if (r.units !== r.flipped) fails.push(name + " " + (r.units - r.flipped) + " of " + r.units + " units not flipped");
         }
+        if (mirrorFails) fails.push(mirrorFails + " parts stand where PadForge's mirror would not put them");
         if (fails.length) throw new Error(fails.join("; "));
         out.ok = true;
     } catch (e) {

@@ -76,10 +76,10 @@
     font-size: 12px;
     white-space: nowrap;
 }
-.pad-kit .card-head-chip { margin-left: 10px; }
+.pad-kit .card-head-chip { margin-inline-start: 10px; }
 
 /* A head's Reset All docks at its end (QuietResetButton, App.xaml 741). */
-.pad-kit .card-head-end { margin-left: auto; }
+.pad-kit .card-head-end { margin-inline-start: auto; }
 
 /* A slot that fills a SettingRow (pad-kit.js, fillsSlot): what it holds
    stands at its left, centered in the row's height. */
@@ -97,7 +97,7 @@
     box-sizing: border-box;
     min-width: 46px;
     height: 30px;
-    margin: 0 0 0 10px;
+    margin-block: 0 0; margin-inline: 10px 0;
     padding: 0 8px;
     border: var(--Hairline) solid var(--SteelLineBrush);
     border-radius: 6px;
@@ -106,7 +106,7 @@
     caret-color: var(--TextFillColorPrimaryBrush);
     font-size: 13px;
     font-variant-numeric: tabular-nums;
-    text-align: right;
+    text-align: end;
     field-sizing: content;
     outline: none;
 }
@@ -116,7 +116,7 @@
 .pad-kit .field-value-edit.invalid { border-color: #FF0000; }
 
 /* FieldUnit (PadPage.xaml 510-515): a value's unit, 6 after it. */
-.pad-kit .dz-percent { flex: none; margin-left: 6px; color: var(--TextFillColorPrimaryBrush); font-size: 13px; }
+.pad-kit .dz-percent { flex: none; margin-inline-start: 6px; color: var(--TextFillColorPrimaryBrush); font-size: 13px; }
 
 /* PartBodyPanel (Controls/PartBodyPanel.cs 99-169): the settings over the
    live view, 10 apart, or beside it, 22 apart, at the settings' width. */
@@ -150,7 +150,7 @@
 
 /* EndsLabel (PadPage.xaml 455-460): the label of a row whose switch stands
    at its end, 12 before the switch, wrapped in the room it has. */
-.pad-kit .ends-label { margin-right: 12px; color: var(--TextFillColorPrimaryBrush); overflow-wrap: break-word; }
+.pad-kit .ends-label { margin-inline-end: 12px; color: var(--TextFillColorPrimaryBrush); overflow-wrap: break-word; }
 
 /* SwitchCheckBox (ControllerIcons.xaml 1004-1044): a track 40 by 22,
    corners 11, in the control line's steel with a pale knob 16 across, 3
@@ -304,7 +304,7 @@
     align-items: center;
     justify-content: center;
     width: 28px;
-    margin-right: 12px;
+    margin-inline-end: 12px;
     color: var(--EmberBrush);
 }
 
@@ -392,9 +392,9 @@
    ember tint, 6 at its sides with corners 4, 8 after the name. */
 .pr-rate-view { display: grid; grid-template-columns: 1fr auto auto; align-items: center; }
 .pr-rate-words { display: flex; align-items: center; min-width: 0; }
-.pr-rate-tag { margin-left: 8px; padding: 0 6px; border-radius: 4px; background: var(--EmberTintBrush); color: var(--EmberHotBrush); font-size: 12px; }
-.pr-rate-hz { min-width: 72px; margin-left: 16px; color: var(--TextFillColorSecondaryBrush); text-align: right; }
-.pr-rate-ms { min-width: 66px; margin-left: 8px; color: var(--TextFillColorSecondaryBrush); text-align: right; }
+.pr-rate-tag { margin-inline-start: 8px; padding: 0 6px; border-radius: 4px; background: var(--EmberTintBrush); color: var(--EmberHotBrush); font-size: 12px; }
+.pr-rate-hz { min-width: 72px; margin-inline-start: 16px; color: var(--TextFillColorSecondaryBrush); text-align: end; }
+.pr-rate-ms { min-width: 66px; margin-inline-start: 8px; color: var(--TextFillColorSecondaryBrush); text-align: end; }
 /* A line between groups (PollingRateChoiceItem, 14-25): an item 2 over
    and under and 4 at its sides at no least height, a line of 1 across it
    in the soft steel line. */
@@ -409,11 +409,13 @@
    dragged. The thumb the keyboard is on has an ember ring 1.5 wide, 3
    outside it. A press there starts no text selection, as WPF has none to
    start. */
-.pad-kit .range-slider { position: relative; box-sizing: border-box; height: 22px; touch-action: none; user-select: none; }
+/* The thumbs and the fill stand left to right in any language, on the
+   template's canvas (Themes/Generic.xaml 80). */
+.pad-kit .range-slider { position: relative; box-sizing: border-box; height: 22px; direction: ltr; touch-action: none; user-select: none; }
 .pad-kit .range-slider-track {
     position: absolute;
-    left: 10px;
-    right: 10px;
+    inset-inline-start: 10px;
+    inset-inline-end: 10px;
     top: 9px;
     height: 4px;
     border-radius: 2px;
@@ -464,13 +466,13 @@
    and the path 10 after the name at 12 in the tertiary color. The ring is
    the theme's for keyboard focus (App.xaml 1537-1553). */
 .pad-kit .pkg-buttons { display: flex; align-items: center; margin-bottom: 8px; }
-.pad-kit .pkg-buttons > .ui-button + .ui-button { margin-left: 6px; }
+.pad-kit .pkg-buttons > .ui-button + .ui-button { margin-inline-start: 6px; }
 .pad-kit .pkg-list { max-height: 170px; overflow-y: auto; }
 .pad-kit .pkg-row { box-sizing: border-box; padding: 12px; border: 1px solid transparent; border-radius: 4px; outline: none; }
 .pad-kit .pkg-row:hover { background: var(--SubtleFillColorSecondaryBrush); }
 .pad-kit .pkg-row.selected { background: var(--EmberTintBrush); border-color: var(--Ember66Brush); }
 .pad-kit .pkg-row.kb:focus { outline: 1.5px solid var(--EmberHotBrush); outline-offset: 0.5px; }
 .pad-kit .pkg-line { display: flex; align-items: center; margin: 2px 0; }
-.pad-kit .pkg-glyph { flex: none; margin-right: 8px; }
+.pad-kit .pkg-glyph { flex: none; margin-inline-end: 8px; }
 .pad-kit .pkg-name { font-weight: 600; }
-.pad-kit .pkg-path { margin-left: 10px; font-size: 12px; color: var(--TextFillColorTertiaryBrush); }
+.pad-kit .pkg-path { margin-inline-start: 10px; font-size: 12px; color: var(--TextFillColorTertiaryBrush); }

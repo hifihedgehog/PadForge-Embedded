@@ -9,7 +9,7 @@
 /* The section's ScrollViewer (6607): 36 at its sides, the bar's gutter
    taken off the right (pages/pad.css), and the TileGridPanel's 20 over and
    24 under (6627). */
-.rumble-section { padding: 20px calc(36px - var(--pad-gutter)) 24px 36px; }
+.rumble-section { padding-block: 20px 24px; padding-inline: 36px calc(36px - var(--pad-gutter)); }
 
 /* The section's own text at 12 sits on the face's own line, as the kit
    sets its own 12 and 18 (pages/pad-kit.css 23-31). */
@@ -21,18 +21,18 @@
 .rumble-section .dz-label {
     box-sizing: border-box;
     width: 170px;
-    margin-right: 12px;
+    margin-inline-end: 12px;
     color: var(--TextFillColorPrimaryBrush);
     overflow-wrap: break-word;
 }
-.rumble-section .dz-label.dz-sub-label { width: 154px; margin-left: 16px; color: var(--SubRowTextBrush); }
+.rumble-section .dz-label.dz-sub-label { width: 154px; margin-inline-start: 16px; color: var(--SubRowTextBrush); }
 
 /* DzSlider (51-58): the shared Slider, 280 at the most, giving way in a
    narrow row, with no least of its own. */
 .rumble-section .setting-row > .dz-slider { min-width: 0; --MaxWidth: 280px; }
 
 /* A value box whose markup sets Margin 0 (7901, 8093, 8483). */
-.rumble-section .field-value-edit.edit-lead { margin-left: 0; }
+.rumble-section .field-value-edit.edit-lead { margin-inline-start: 0; }
 
 /* CardSubsectionTitle (ControllerIcons.xaml 245-248): SemiBold at the
    text's own size and color, 6 over what follows. The right trigger's
@@ -75,7 +75,7 @@
     font-weight: 600;
 }
 .rumble-section .motor-title { grid-column: 1 / span 3; grid-row: 1; margin: 0 0 6px; }
-.rumble-section .motor-name { grid-column: 1; margin-right: 12px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+.rumble-section .motor-name { grid-column: 1; margin-inline-end: 12px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 .rumble-section .motor-bars { grid-column: 2; display: grid; min-width: 0; }
 .rumble-section .motor-bars > * { grid-area: 1 / 1; }
 
@@ -84,13 +84,13 @@
 .rumble-section .live-number {
     grid-column: 3;
     min-width: 44px;
-    margin-left: 12px;
+    margin-inline-start: 12px;
     color: var(--ColdBrush);
     font-size: 13px;
     font-variant-numeric: tabular-nums;
-    text-align: right;
+    text-align: end;
 }
-.rumble-section .ui-button.motor-test { margin-left: 16px; padding: 0 14px; }
+.rumble-section .ui-button.motor-test { margin-inline-start: 16px; padding: 0 14px; }
 
 /* ActivityBar (App.xaml 1254-1275): 6 tall, the field fill inside a soft
    hairline, corners 3, the indicator 1 in with corners 2 in the bar's
@@ -103,7 +103,7 @@
 .rumble-section .activity-bar:not(.over) { border: var(--Hairline) solid var(--SteelLineSoftBrush); background: var(--SteelFieldBrush); }
 .rumble-section .activity-fill {
     position: absolute;
-    left: 0;
+    inset-inline-start: 0;
     top: 0;
     bottom: 0;
     width: calc(100% * var(--share, 0));
@@ -111,7 +111,7 @@
     background: var(--EmberBrush);
 }
 .rumble-section .activity-bar.over > .activity-fill {
-    left: var(--Hairline);
+    inset-inline-start: var(--Hairline);
     top: var(--Hairline);
     bottom: var(--Hairline);
     width: calc((100% - 2 * var(--Hairline)) * var(--share, 0));
@@ -139,7 +139,7 @@
 }
 .rumble-section .level-fill {
     position: absolute;
-    left: var(--Hairline);
+    inset-inline-start: var(--Hairline);
     top: var(--Hairline);
     bottom: var(--Hairline);
     width: calc((100% - 2 * var(--Hairline)) * var(--share, 0));
@@ -176,7 +176,7 @@
    control line, corners 8, 212 square with 4 inside, the drawing 200
    square in its middle. What it does stands 16 after it and 2 down, 240
    wide at the most (CardDescription, ControllerIcons.xaml 255-261). */
-.rumble-section .constant-force-line { display: flex; align-items: flex-start; margin: 4px 0 8px 16px; }
+.rumble-section .constant-force-line { display: flex; align-items: flex-start; margin-block: 4px 8px; margin-inline: 16px 0; }
 .rumble-section .constant-force-pad {
     flex: none;
     display: flex;
@@ -194,7 +194,7 @@
     touch-action: none;
 }
 .rumble-section .constant-force-plot { flex: none; display: block; overflow: visible; }
-.rumble-section .card-description.constant-force-words { max-width: 240px; margin: 2px 0 0 16px; }
+.rumble-section .card-description.constant-force-words { max-width: 240px; margin-block: 2px 0; margin-inline: 16px 0; }
 .rumble-section .cf-disc { fill: var(--ControlFillColorDefaultBrush); }
 .rumble-section .cf-quarter { stroke: var(--ControlStrokeColorDefaultBrush); stroke-width: 0.5; stroke-dasharray: 1 2; }
 .rumble-section .cf-center { stroke: var(--TextFillColorTertiaryBrush); stroke-width: 0.75; }
@@ -207,7 +207,7 @@
 
 /* A trigger's activator picker (7236-7243, 7327-7334): the shared
    ComboBox, 260 at the least and 4 in (Padding 4,2). */
-.rumble-section .ui-combo.route-picker { min-width: 260px; padding: 2px 0 2px 4px; }
+.rumble-section .ui-combo.route-picker { min-width: 260px; padding-block: 2px 2px; padding-inline: 4px 0; }
 
 /* Over the picker in its Grid (7235-7255), while the box holds no item for
    the saved input, the input in words (PickerWords, 434-451): 14 in the
@@ -221,7 +221,7 @@
 .rumble-section .picker-words {
     position: relative;
     min-width: 0;
-    margin: 0 34px 0 9px;
+    margin-block: 0 0; margin-inline: 9px 34px;
     overflow: hidden;
     color: var(--TextFillColorPrimaryBrush);
     font-size: 14px;
@@ -240,7 +240,7 @@
    in and 12 from the end, 4 up into the row over it and 8 over what
    follows, cut short with an ellipsis. */
 .rumble-section .route-device-line {
-    margin: -4px 12px 8px 182px;
+    margin-block: -4px 8px; margin-inline: 182px 12px;
     overflow: hidden;
     color: var(--TextFillColorSecondaryBrush);
     font-size: 12px;
@@ -250,7 +250,7 @@
 
 /* The trigger cards' mark (7420-7428): 26 square, 1 in from the card's
    edge and 13 before the title, filled ember. */
-.rumble-section .trigger-mark { flex: none; display: block; margin: 0 13px 0 1px; fill: var(--EmberBrush); }
+.rumble-section .trigger-mark { flex: none; display: block; margin-block: 0 0; margin-inline: 1px 13px; fill: var(--EmberBrush); }
 
 /* A game mod's line over a trigger card (7399-7408): ember words, wrapped,
    12 over the card. */
@@ -279,8 +279,8 @@
 }
 .rumble-section .ui-combo.at-mode-picker:hover:not(:disabled) { background: var(--SteelLiftBrush); }
 .rumble-section .ui-combo.at-mode-picker:disabled { opacity: 0.45; }
-.rumble-section .ui-combo.at-mode-picker .ui-combo-text { margin: 0 8px 0 10px; }
-.rumble-section .ui-combo.at-mode-picker .ui-combo-chevron { margin: 0 10px 0 0; }
+.rumble-section .ui-combo.at-mode-picker .ui-combo-text { margin-block: 0 0; margin-inline: 10px 8px; }
+.rumble-section .ui-combo.at-mode-picker .ui-combo-chevron { margin-block: 0 0; margin-inline: 0 10px; }
 .rumble-section .at-mode-chevron path {
     fill: none;
     stroke: var(--TextFillColorSecondaryBrush);
@@ -320,7 +320,7 @@
 
 /* The graph beside a trigger's picker (PadPage.xaml 7858-7865): 125 by 36,
    10 after the picker. */
-.rumble-section .at-beside-graph { flex: none; width: 125px; height: 36px; margin-left: 10px; }
+.rumble-section .at-beside-graph { flex: none; width: 125px; height: 36px; margin-inline-start: 10px; }
 
 /* TriggerEffectGraph (Views/Controls/TriggerEffectGraph.xaml and
    .xaml.cs), compact: a hairline in ControlStrokeColorDefaultBrush on the
@@ -356,35 +356,35 @@
    its ends' boxes, 13 in the secondary text, 6 after the first and 3 before
    the second. */
 .rumble-section .range-slider.at-range { flex: none; width: 280px; }
-.rumble-section .at-range-to { margin: 0 3px 0 6px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; }
+.rumble-section .at-range-to { margin-block: 0 0; margin-inline: 6px 3px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; }
 
 /* The Wheel group's marks (8136-8142, 8200-8206): a path on a 24 square
    drawn 26 across (Viewbox), 1 in from the card's edge and 13 before the
    title, stroked ember 1.8 with round caps and no fill. The Centering
    card's joins are round too. */
-.rumble-section .stroke-mark { flex: none; display: block; margin: 0 13px 0 1px; }
+.rumble-section .stroke-mark { flex: none; display: block; margin-block: 0 0; margin-inline: 1px 13px; }
 .rumble-section .stroke-mark path { fill: none; stroke: var(--EmberBrush); stroke-width: 1.8; stroke-linecap: round; }
 .rumble-section .stroke-mark.round-joins path { stroke-linejoin: round; }
 
 /* The speed in use (8265-8279): 14 after the Speed picker, 13 in tabular
    figures in the primary text, cold while a game sends it, its unit 4
    after it. */
-.rumble-section .centering-speed { display: inline-flex; align-items: center; margin-left: 14px; font-size: 13px; }
+.rumble-section .centering-speed { display: inline-flex; align-items: center; margin-inline-start: 14px; font-size: 13px; }
 .rumble-section .centering-speed-text { color: var(--TextFillColorPrimaryBrush); font-variant-numeric: tabular-nums; }
 .rumble-section .centering-speed-text.live { color: var(--ColdBrush); }
-.rumble-section .centering-speed-unit { margin-left: 4px; color: var(--TextFillColorPrimaryBrush); }
+.rumble-section .centering-speed-unit { margin-inline-start: 4px; color: var(--TextFillColorPrimaryBrush); }
 
 /* The status line (8310-8313): 13 in WaitBrush, wrapped, 2 over and 6
    under it, 8 clear of the card's end. */
 .rumble-section .centering-status {
-    margin: 2px 8px 6px 0;
+    margin-block: 2px 6px; margin-inline: 0 8px;
     color: var(--WaitBrush);
     font-size: 13px;
     overflow-wrap: break-word;
 }
 
 /* The well (8317): 6 over and 10 under it, 8 clear of the card's end. */
-.rumble-section .centering-well { margin: 6px 8px 10px 0; }
+.rumble-section .centering-well { margin-block: 6px 10px; margin-inline: 0 8px; }
 
 /* The well's line (8318-8346): a FlexLinePanel with Gap 8, LineGap 6 and
    lines 20 tall at the least, each part centered down its line, and with
@@ -393,12 +393,12 @@
 .rumble-section .centering-line { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 6px; }
 .rumble-section .centering-line > * { display: flex; align-items: center; min-height: 20px; }
 .rumble-section .centering-chart-title {
-    margin-right: 6px;
+    margin-inline-end: 6px;
     color: var(--TextFillColorTertiaryBrush);
     font-size: 12px;
     font-weight: 600;
 }
-.rumble-section .centering-live { margin-left: auto; }
+.rumble-section .centering-live { margin-inline-start: auto; }
 
 /* LegendPill and LegendPillEmber (ControllerIcons.xaml 771-786): 20 tall
    at the least, corners 10, 8 at its sides, a hairline in
@@ -423,8 +423,8 @@
     font-variant-numeric: tabular-nums;
 }
 :is(.rumble-section, .rt-dialog) .legend-pill.ember { border-color: var(--EmberEdgeBrush); background: var(--EmberWellBrush); color: var(--EmberHotBrush); }
-:is(.rumble-section, .rt-dialog) .legend-dot { flex: none; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--EmberBrush); }
-:is(.rumble-section, .rt-dialog) .legend-dash { flex: none; width: 10px; height: 2px; margin-right: 6px; border-radius: 1px; background: var(--TextFillColorTertiaryBrush); }
+:is(.rumble-section, .rt-dialog) .legend-dot { flex: none; width: 6px; height: 6px; margin-inline-end: 6px; border-radius: 50%; background: var(--EmberBrush); }
+:is(.rumble-section, .rt-dialog) .legend-dash { flex: none; width: 10px; height: 2px; margin-inline-end: 6px; border-radius: 1px; background: var(--TextFillColorTertiaryBrush); }
 .rt-dialog .legend-pill.cold { border-color: var(--ColdDeepBrush); background: var(--ColdTintBrush); color: var(--ColdBrush); }
 .rt-dialog .legend-dash.cold { background: var(--ColdBrush); }
 
@@ -432,7 +432,7 @@
    tertiary color, the angle's figure cold and the torque's EmberHotBrush,
    10 apart. */
 .rumble-section .centering-reading { color: var(--TextFillColorTertiaryBrush); font-size: 13px; font-variant-numeric: tabular-nums; white-space: pre; }
-.rumble-section .centering-reading + .centering-reading { margin-left: 10px; }
+.rumble-section .centering-reading + .centering-reading { margin-inline-start: 10px; }
 .rumble-section .centering-reading > .cold-figure { color: var(--ColdBrush); }
 .rumble-section .centering-reading > .hot-figure { color: var(--EmberHotBrush); }
 
@@ -472,8 +472,8 @@
    Release Test window's figures are drawn the same way
    (ReleaseTestDialog.xaml 70-90). */
 .rumble-section .centering-measures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 8px; }
-:is(.rumble-section, .rt-dialog) .centering-measure { min-width: 0; margin-right: 12px; }
-:is(.rumble-section, .rt-dialog) .centering-measure:last-child { margin-right: 0; }
+:is(.rumble-section, .rt-dialog) .centering-measure { min-width: 0; margin-inline-end: 12px; }
+:is(.rumble-section, .rt-dialog) .centering-measure:last-child { margin-inline-end: 0; }
 :is(.rumble-section, .rt-dialog) :is(.centering-measure-name, .centering-measure-value) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 :is(.rumble-section, .rt-dialog) .centering-measure-name { color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
 :is(.rumble-section, .rt-dialog) .centering-measure-value { color: var(--TextFillColorPrimaryBrush); font-variant-numeric: tabular-nums; }
@@ -499,7 +499,7 @@
     align-items: center;
     box-sizing: border-box;
     min-height: 48px;
-    margin: 12px -12px -12px -20px;
+    margin-block: 12px -12px; margin-inline: -20px -12px;
     padding: 0 20px;
     border: 0;
     border-top: var(--Hairline) solid var(--SteelLineSoftBrush);
@@ -507,13 +507,13 @@
     background: transparent;
     color: var(--TextFillColorPrimaryBrush);
     line-height: normal;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
 }
 .rumble-section .card-foot-link:hover { background: var(--SteelCardHoverBrush); }
 .rumble-section .card-foot-link > svg { flex: none; fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .rumble-section .card-foot-link > .foot-icon { stroke: var(--TextFillColorTertiaryBrush); stroke-width: 1.3; }
-.rumble-section .card-foot-link > .foot-name { flex: none; margin-left: 12px; font-weight: 600; }
+.rumble-section .card-foot-link > .foot-name { flex: none; margin-inline-start: 12px; font-weight: 600; }
 .rumble-section .card-foot-link > .foot-desc {
     flex: 1 1 0;
     min-width: 0;
@@ -524,7 +524,7 @@
     color: var(--TextFillColorTertiaryBrush);
     font-size: 13px;
 }
-.rumble-section .card-foot-link > .foot-state { flex: none; margin-right: 14px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+.rumble-section .card-foot-link > .foot-state { flex: none; margin-inline-end: 14px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 .rumble-section .card-foot-link > .foot-chevron { stroke: var(--TextFillColorSecondaryBrush); stroke-width: 1.4; }
 
 /* The Release Test window (pad-rumble.js, The Release Test window):
@@ -539,7 +539,7 @@
    measurement a line 2 wide in ColdBrush, both with round joins and flat
    ends (SteeringCharts.cs 416-421). */
 .rt-dialog .release-well {
-    padding: 12px 6px 6px 0;
+    padding-block: 12px 6px; padding-inline: 0 6px;
     border: var(--Hairline) solid var(--SteelLineSoftBrush);
     border-radius: 8px;
     background: var(--SteelFieldBrush);
@@ -557,7 +557,7 @@
 .rt-dialog .release-line { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; row-gap: 6px; margin-top: 8px; }
 .rt-dialog .release-line > * { display: flex; align-items: center; min-height: 20px; }
 .rt-dialog .release-status { flex: 1 1 200px; min-width: 0; color: var(--TextFillColorSecondaryBrush); font-size: 13px; overflow-wrap: break-word; }
-.rt-dialog .release-status + .legend-pill { margin-left: auto; }
+.rt-dialog .release-status + .legend-pill { margin-inline-start: auto; }
 
 /* The figures (69-91): three equal columns 14 under the line, each but
    the last 12 clear of the next. */
@@ -574,7 +574,7 @@
    pressed the pressed fill and words. It leads the foot (AtEnd False,
    Dialogs.xaml 66), where the others stand at its end. */
 .rt-dialog .pr-dlg-foot > .ui-button.release-again {
-    margin-right: auto;
+    margin-inline-end: auto;
     min-height: 36px;
     padding: 0 16px;
     border-color: transparent;
@@ -598,7 +598,7 @@
 /* The Bass Shakers card (PadPage.xaml 8541-8708). The switch's words
    (8560-8566) stand 6 over and under, 12 before the switch, the line under
    them 13 in the tertiary text, 2 down. */
-.rumble-section .bass-enable-words { margin: 6px 12px 6px 0; }
+.rumble-section .bass-enable-words { margin-block: 6px 6px; margin-inline: 0 12px; }
 .rumble-section .bass-subtitle { margin-top: 2px; font-size: 13px; color: var(--TextFillColorTertiaryBrush); overflow-wrap: break-word; }
 /* The status line and the Bluetooth hint (8604-8609): 12, wrapping, 182
    in, 2 and 8 under. The status line is one line tall with no words yet,
@@ -606,14 +606,14 @@
    device is gone (PadPage.xaml.cs 2851). */
 .rumble-section .bass-status {
     min-height: 1lh;
-    margin: 0 0 2px 182px;
+    margin-block: 0 2px; margin-inline: 182px 0;
     font-size: 12px;
     color: var(--TextFillColorSecondaryBrush);
     overflow-wrap: break-word;
 }
 .rumble-section .bass-status.caution { color: var(--SystemFillColorCaution); }
 .rumble-section .bass-hint {
-    margin: 0 0 8px 182px;
+    margin-block: 0 8px; margin-inline: 182px 0;
     font-size: 12px;
     color: var(--TextFillColorTertiaryBrush);
     overflow-wrap: break-word;
@@ -623,12 +623,12 @@
    stands 12 after the unit (8667-8670), the meter 80 wide and 12 after
    its unit (8683-8686). */
 .rumble-section .bass-voices { margin-top: 4px; }
-.rumble-section .ui-check.bass-voice-check { flex: none; box-sizing: border-box; width: 170px; margin-right: 12px; }
+.rumble-section .ui-check.bass-voice-check { flex: none; box-sizing: border-box; width: 170px; margin-inline-end: 12px; }
 .rumble-section .bass-voice-check .ui-check-text { color: var(--TextFillColorSecondaryBrush); }
-.rumble-section .ui-button.quiet-plain.bass-test { flex: none; margin-left: 12px; }
-.rumble-section .activity-bar.bass-meter { flex: none; width: 80px; margin-left: 12px; }
+.rumble-section .ui-button.quiet-plain.bass-test { flex: none; margin-inline-start: 12px; }
+.rumble-section .activity-bar.bass-meter { flex: none; width: 80px; margin-inline-start: 12px; }
 /* Check the Shakers (8694-8703): Frequency Sweep, a plain button 14 at its
    sides, and Stop, quiet, 36 tall at the least, 14 at its sides and 12
    after it. */
 .rumble-section .ui-button.bass-sweep { flex: none; padding: 0 14px; }
-.rumble-section .ui-button.quiet-plain.bass-stop { flex: none; min-height: 36px; padding: 0 14px; margin-left: 12px; }
+.rumble-section .ui-button.quiet-plain.bass-stop { flex: none; min-height: 36px; padding: 0 14px; margin-inline-start: 12px; }
