@@ -310,6 +310,17 @@
             return points;
         }
 
+        // IsLinear (87-96): no curve, the old number form under a half, or
+        // the two points of the straight line.
+        function isLinear(s) {
+            if (s == null || s === "" || s === "0") return true;
+            var v = parseNumber(s);
+            if (v !== undefined && Math.abs(v) < 0.5) return true;
+            var pts = parse(s);
+            return pts.length === 2 && Math.abs(pts[0][0]) < 0.001 && Math.abs(pts[0][1]) < 0.001
+                && Math.abs(pts[1][0] - 1) < 0.001 && Math.abs(pts[1][1] - 1) < 0.001;
+        }
+
         function serialize(points) {
             if (!points || points.length < 2) return "0,0;1,1";
             return points.map(function (p) { return p[0].toFixed(3) + "," + p[1].toFixed(3); }).join(";");
@@ -404,7 +415,7 @@
         }
 
         return {
-            parse: parse, serialize: serialize, normalize: normalize, getOrBuild: getOrBuild, lookup: lookup,
+            parse: parse, isLinear: isLinear, serialize: serialize, normalize: normalize, getOrBuild: getOrBuild, lookup: lookup,
             findSerializedByDisplayName: findSerializedByDisplayName, presets: presets
         };
     })();

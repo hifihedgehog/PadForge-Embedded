@@ -3810,9 +3810,41 @@
         { kind: "DeadZone", word: MW.Pad_Sticks_Section_DeadZone }
     ];
 
-    // The rows that own a pipeline (PadViewModel.cs 2380-2404). A Curve row
-    // reads the pad's sensitivity curves, which the box does not send.
+    // CurveStringForTarget (PadViewModel.cs 2417-2458): the six named
+    // targets read the pad's own curves, and a RawAxis target, which an
+    // Extended or Nintendo slot's rows carry, reads the curve of the stick
+    // or trigger config that holds its axis index.
+    var NAMED_CURVES = {
+        LeftThumbAxisX: "LeftSensitivityCurveX", LeftThumbAxisY: "LeftSensitivityCurveY",
+        RightThumbAxisX: "RightSensitivityCurveX", RightThumbAxisY: "RightSensitivityCurveY",
+        LeftTrigger: "LeftTriggerSensitivityCurve", RightTrigger: "RightTriggerSensitivityCurve"
+    };
+    function curveForTarget(pad, target) {
+        if (typeof target !== "string") return null;
+        if (Object.prototype.hasOwnProperty.call(NAMED_CURVES, target)) return pad[NAMED_CURVES[target]];
+        var raw = /^RawAxis\s*([+-]?\d+)\s*$/.exec(target);
+        if (!raw) return null;
+        var axis = Number(raw[1]), sticks = arr(pad.StickConfigs), triggers = arr(pad.TriggerConfigs), i;
+        for (i = 0; i < sticks.length; i++) {
+            var st = sticks[i];
+            if (!st) continue;
+            if (st.AxisXIndex === axis) return st.SensitivityCurveX;
+            if (st.AxisYIndex === axis) return st.SensitivityCurveY;
+        }
+        for (i = 0; i < triggers.length; i++) {
+            if (triggers[i] && triggers[i].AxisIndex === axis) return triggers[i].SensitivityCurve;
+        }
+        return null;
+    }
+
+    // The rows that own a pipeline (PadViewModel.cs 2380-2415).
     var OWNERS = {
+        // IsCurvePipelineRow (2410-2415): the target's curve is not linear
+        // (CurveLut.IsLinear, CurveLut.cs 87-96).
+        Curve: function (m, pad) {
+            var curve = curveForTarget(pad, m.TargetSettingName);
+            return curve != null && !global.BoxSticks.CurveLut.isLinear(curve);
+        },
         Gyro: function (m) {
             if (m.IsGyroSource === true) return true;
             return arr(m.ExtraSources).some(function (s) {
@@ -3913,7 +3945,7 @@
         }
         var owns = OWNERS[kind];
         if (!owns) return;
-        var rows = arr(pad.Mappings).filter(function (m) { return !!m && owns(m); });
+        var rows = arr(pad.Mappings).filter(function (m) { return !!m && owns(m, pad); });
         if (!rows.length) return;
         var names = rows.map(function (r) { return r.TargetSettingName; }).join("|");
         var prev = sec.st.chipCycle[kind];

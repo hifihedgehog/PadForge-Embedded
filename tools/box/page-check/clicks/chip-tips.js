@@ -321,6 +321,32 @@
         if (folded() !== false) throw new Error("the right stick's group did not open");
         if (popups().filter(function (n) { return !n.classList.contains("closing"); }).length) throw new Error("a tooltip is open after the presses");
 
+        // 9. The Curve chip's press: the rows whose target's curve is not
+        // linear (IsCurvePipelineRow, PadViewModel.cs 2410-2415) are the
+        // left stick's two, which now carry Smooth, and each press opens
+        // the next in the list's order. The left stick's group starts
+        // folded, and the first press opens it.
+        B.step("the Curve chip's press");
+        var curveRows = list(now().Mappings).filter(function (m) {
+            return m && (m.TargetSettingName === "LeftThumbAxisX" || m.TargetSettingName === "LeftThumbAxisY");
+        }).map(function (m) { return m.TargetLabel; });
+        if (curveRows.length !== 2) throw new Error(curveRows.length + " rows carry the left stick's axes, not 2");
+        function leftFolded() { var b = q('.pm-band[data-cat="LeftStick"]'); return b ? b.getAttribute("aria-expanded") === "false" : null; }
+        if (leftFolded() !== true) throw new Error("the left stick's group is not folded before the Curve presses");
+        for (var c = 0; c < 3; c++) {
+            cur = rect(chip("Curve"));
+            await B.mouse("mousePressed", cur.left + 6, cur.top + cur.height / 2, 1, 0, "left");
+            await B.mouse("mouseReleased", cur.left + 6, cur.top + cur.height / 2, 0, 0, "left");
+            var wantC = curveRows[c % 2];
+            await B.waitFor(function () {
+                var o = q(".pm-row.open");
+                return o && o.textContent.indexOf(wantC) >= 0;
+            }, 5000, "the row Curve press " + (c + 1) + " opens");
+        }
+        if (leftFolded() !== false) throw new Error("the left stick's group did not open");
+        out.records.push({ file: PAGE, line: 3324, check: "The Curve chip shows while a row's target carries a curve that is not linear, here the left stick's Smooth. Each press opens " +
+            "the next row that owns Curve in the list's order, back to the first after the last, and the first opens the left stick's folded group" });
+
         out.records.push({ file: PAGE, line: 3425, check: "The Invert chip shows while a mapped row's Invert is on, with no browser tooltip. Its tooltip opens 1000 after the pointer comes onto it, " +
             "under the pointer's box, 22 under the pointer: WPF-UI's ToolTip with corners of 4, 8 inside, the shadow, 15 around it and ToolTipBackground, ToolTipBorderBrush and " +
             "ToolTipForeground, the cold flame and the chip's word over one line for each of the box's rows, the output SemiBold in EmberHot, the arrow 8 from each side and the " +
