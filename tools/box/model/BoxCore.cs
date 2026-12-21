@@ -84,6 +84,22 @@ namespace BoxModel
             // SdlDiagLog.cs 89. A null line marks the history's end (84-87).
             foreach (var (_, l) in SdlDiagLog.Attach((_, l) => Diagnostic(l))) Diagnostic(l);
             VoiceModelFolder(Environment.GetEnvironmentVariable("CACHE_DIRECTORY"));
+            NoVoiceSelfTest();
+        }
+
+        /// <summary>Counts voice macros' self-test as done. PadForge runs it
+        /// once in a launch whose diagnostic lines somebody takes
+        /// (VoiceMacroService.cs 717-728, SdlDiagLog.cs 75), which on a PC is
+        /// a diagnostics build, and here is every launch, since the box prints
+        /// those lines. The test has Windows speak a phrase, which the box
+        /// cannot, and meanwhile the first microphone is mute for 6 s and its
+        /// phrases press nothing for 10.</summary>
+        static void NoVoiceSelfTest()
+        {
+            var done = typeof(PadForge.Services.VoiceMacroService).GetField("_selfTestDone",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            if (done?.FieldType == typeof(int)) done.SetValue(null, 1);
+            else s_line("voice macros: PadForge's self-test has moved, so it runs at the first microphone");
         }
 
         /// <summary>Has PadForge unpack its speech model under the folder
@@ -106,10 +122,15 @@ namespace BoxModel
         /// address, and the PIN, which is this radio's own address. PadForge
         /// keeps them in memory and writes no pairing log
         /// (WiiPairingService.cs 375-379), and the box's log is on disk, so
-        /// they stay out of it. BoxWii prints that pairing's steps.</summary>
+        /// they stay out of it. BoxWii prints that pairing's steps. Voice
+        /// macros tell how much each microphone gave every 5 s
+        /// (VoiceMacroService.cs 928-935), which would write to the card for
+        /// as long as the box listens, so that line stays out too.</summary>
         private static void Diagnostic(string line)
         {
-            if (line != null && !line.StartsWith("WIIPAIR ", StringComparison.Ordinal)) s_line("DIAG " + line.TrimEnd());
+            if (line != null && !line.StartsWith("WIIPAIR ", StringComparison.Ordinal)
+                && !line.StartsWith("VOICE capture stats:", StringComparison.Ordinal))
+                s_line("DIAG " + line.TrimEnd());
         }
 
         /// <summary>The native libraries asked for that the box could not
