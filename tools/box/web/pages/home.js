@@ -57,9 +57,10 @@
         Home_RecordingWaiting_Review: "Review",                         // 1420
         Review_Delete: "Delete",                                        // 1403
         Home_FirstRun_Title: "What should games see?",                  // 367
-        // 368 and 369 open with PadForge's name. The box stands in for it.
-        Home_FirstRun_Body: "The box turns this controller into the one your games expect. Pick one to begin. You can change it later with one click.",
-        Home_FirstRun_BodyNoDevice: "The box turns your controller into the one your games expect. Pick one to begin. You can change it later with one click.",
+        Home_FirstRun_Body: "PadForge turns this controller into the one your games expect. Pick one to begin. " +
+            "You can change it later with one click.",              // 368
+        Home_FirstRun_BodyNoDevice: "PadForge turns your controller into the one your games expect. Pick one to " +
+            "begin. You can change it later with one click.",       // 369
         Home_FirstRun_Kbm_Line: "Play keyboard and mouse games with a pad.", // 370
         Home_FirstRun_MoreTypes_Format: "More types: [{0}, {1}, {2} and {3}]", // 371
         Home_FirstRun_Mapped: "Buttons, sticks and triggers are mapped 1:1 as the controller is made.", // 372
