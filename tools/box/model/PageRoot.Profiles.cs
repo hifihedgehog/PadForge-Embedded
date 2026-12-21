@@ -166,7 +166,8 @@ public sealed partial class PageRoot
     /// its pad holds as well (ReleaseTest.cs), a pad's Record a Gesture
     /// dialog, which its pad holds too (TouchpadRecorder.cs), the Devices
     /// page's SDL mapping dialog, which the Devices view model holds
-    /// (SdlMapping.cs), the
+    /// (SdlMapping.cs), the Devices page's Map Key Lights, which the Devices
+    /// view model holds too, with the picture in it (MapKeyLights.cs), the
     /// Settings page's Add Rows and Download From, which the settings hold
     /// (DownloadFrom.cs), the Settings page's confirm and notice, which the
     /// settings hold too (Confirm.cs), the theme builder, which the settings
@@ -231,6 +232,10 @@ public sealed partial class PageRoot
             notice = s.ConfirmDialog, builder = s.ThemeBuilderDialog;
         var telemetry = vm.Dashboard?.CustomTelemetryFormatsDialog;
         object screen = s.KeyboardScreenDialog, flydigi = s.FlydigiScreenDialog;
+        // The Devices page's Map Key Lights dialog and the picture in it,
+        // which the page reaches as one window (MapKeyLights.cs).
+        var mapKeyLights = vm.Devices?.MapKeyLightsDialog;
+        object mapKeyLightsPicture = mapKeyLights?.Picture;
         // Get Profiles and its Community panel, which the page reaches as one
         // window, except while the Import Profile report a file opens shows
         // over it (MainWindow.xaml.cs 7299, owner the dialog) or a confirm does.
@@ -245,7 +250,8 @@ public sealed partial class PageRoot
         }
         if (profile == null && import == null && copyFrom == null && shift == null && confirm == null && release == null && recorder == null
             && sdl == null && presets == null && addRows == null && downloadFrom == null && chat == null && telemetry == null && screen == null
-            && pick == null && notice == null && builder == null && flydigi == null && getProfiles == null)
+            && pick == null && notice == null && builder == null && flydigi == null && getProfiles == null
+            && mapKeyLights == null)
             return null;
         if (getProfiles != null && (import != null || notice != null)
             && (ReferenceEquals(target, getProfiles) || ReferenceEquals(target, getProfilesPanel)))
@@ -260,7 +266,8 @@ public sealed partial class PageRoot
             || ReferenceEquals(target, addRows) || ReferenceEquals(target, downloadFrom) || ReferenceEquals(target, chat)
             || ReferenceEquals(target, telemetry) || ReferenceEquals(target, screen) || ReferenceEquals(target, pick)
             || ReferenceEquals(target, notice) || ReferenceEquals(target, builder) || ReferenceEquals(target, flydigi)
-            || ReferenceEquals(target, getProfiles) || ReferenceEquals(target, getProfilesPanel)))
+            || ReferenceEquals(target, getProfiles) || ReferenceEquals(target, getProfilesPanel)
+            || ReferenceEquals(target, mapKeyLights) || ReferenceEquals(target, mapKeyLightsPicture)))
             return null;
         if (telemetry != null && telemetry.Edits(target)) return null;
         if (target is ProfilesPage && name == "ImportDroppedFiles" && import != null) return null;

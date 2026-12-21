@@ -1,0 +1,119 @@
+// CoreCheck --pictures [FILE...] [--out FOLDER]: the box's picture
+// decoder (model/shims/BoxPictures.cs) under PadForge's own theme code.
+// Each starter theme's picture is decoded by its ThemeDefinition at the
+// theme's bound and the tile's (ThemeFile.cs 75-108) and printed as the
+// Windows reference prints it: size, format, dots an inch and the SHA-256
+// of its Bgra32 bytes, with ThemeManager.EngineCardAlpha (ThemeManager.cs
+// 412-470) for two fixed sets of colors, and the time each decode took.
+// Each FILE is then printed frame by frame (PictureFrames.cs), and --out
+// writes each picture's pixels into FOLDER. Then the device screens' texts
+// are fitted and drawn in TextFaces' two screen faces (PictureFrames.Texts),
+// and PadForge's own KeyboardScreenRenderer.RenderText and
+// DreamcastScreenService.RenderText are held against that drawing.
+using System.Diagnostics;
+using System.Windows.Media;
+using PadForge.Common.Themes;
+
+static class PictureCheck
+{
+    static Color C(uint rgb) => Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+
+    internal static int Run(string[] args)
+    {
+        if (!BoxModel.BoxPictures.Ready)
+        {
+            Console.WriteLine("RESULT the box's picture decoder did not load");
+            return 1;
+        }
+        Console.WriteLine("native " + SkiaSharp.SkiaSharpVersion.Native);
+        string outDir = null;
+        var files = new List<string>();
+        for (int i = 1; i < args.Length; i++)
+        {
+            if (args[i] == "--out" && i + 1 < args.Length) outDir = args[++i];
+            else files.Add(args[i]);
+        }
+        if (outDir != null) Directory.CreateDirectory(outDir);
+        var sets = new (Color Card, Color Page, List<(Color, double)> Texts)[]
+        {
+            (C(0x121925), C(0x000000), new() { (C(0xFFFFFF), 7.0), (C(0xD0D0D0), 5.5), (C(0x9E9E9E), 4.5), (C(0xFF8A65), 4.5), (C(0x7A7A7A), 3.0) }),
+            (C(0xFFFFFF), C(0xF3F3F3), new() { (C(0x1A1A1A), 7.0), (C(0x5C5C5C), 5.5), (C(0x8A8A8A), 4.5), (C(0xC62828), 4.5), (C(0x9E9E9E), 3.0) }),
+        };
+        var times = new List<string>();
+        var clock = Stopwatch.StartNew();
+        foreach (var theme in ThemeManager.Starters)
+        {
+            string slug = theme.Id.Substring(ThemeManager.StarterPrefix.Length);
+            long start = clock.ElapsedMilliseconds;
+            var picture = theme.Picture;
+            long decoded = clock.ElapsedMilliseconds;
+            var thumb = theme.Thumbnail;
+            long scaled = clock.ElapsedMilliseconds;
+            var alphas = sets.Select(s => ThemeManager.EngineCardAlpha(picture, s.Card, s.Page, s.Texts));
+            Console.WriteLine(Line(slug, "picture", picture) + " alpha " + string.Join(",", alphas));
+            Console.WriteLine(Line(slug, "thumb", thumb));
+            times.Add(slug + " picture " + (decoded - start) + " ms thumb " + (scaled - decoded) + " ms");
+        }
+        foreach (string time in times) Console.WriteLine("time " + time);
+        foreach (string file in files) PictureFrames.Run(file, outDir);
+        FontFamily aurebesh;
+        try { aurebesh = PadForge.Common.TextFaces.AurebeshScreen; }
+        catch (UriFormatException ex)
+        {
+            Console.WriteLine("RESULT TextFaces.AurebeshScreen threw " + ex.Message);
+            return 1;
+        }
+        PictureFrames.Texts(PadForge.Common.TextFaces.StandardScreen, "segoe", outDir);
+        PictureFrames.Texts(aurebesh, "aurebesh", outDir);
+        Own(PadForge.Common.TextFaces.StandardScreen);
+        return 0;
+    }
+
+    /// <summary>PadForge's own text drawing for each keyboard screen and the
+    /// VMU against PictureFrames' copy of it, pixel for pixel.</summary>
+    static void Own(FontFamily face)
+    {
+        var kinds = new[]
+        {
+            PadForge.Common.Input.KeyboardScreens.KeyboardScreenKind.Monochrome,
+            PadForge.Common.Input.KeyboardScreens.KeyboardScreenKind.Color,
+            PadForge.Common.Input.KeyboardScreens.KeyboardScreenKind.Arx,
+        };
+        foreach (var kind in kinds)
+        {
+            var (width, height) = PadForge.Common.Input.KeyboardScreens.KeyboardScreenFormats.SizeOf(kind);
+            bool mono = PadForge.Common.Input.KeyboardScreens.KeyboardScreenFormats.IsMonochrome(kind);
+            int same = 0;
+            foreach (string text in PictureFrames.TextSamples)
+            {
+                byte[] own = PadForge.Common.Input.KeyboardScreens.KeyboardScreenRenderer.RenderText(text, kind);
+                byte[] copy = PictureFrames.ScreenText(text, face, width, height, mono, out _, out _);
+                if (own.AsSpan().SequenceEqual(copy)) same++;
+            }
+            Console.WriteLine("own " + kind + " " + same + " of " + PictureFrames.TextSamples.Length + " equal");
+        }
+        int vmu = 0;
+        foreach (string text in PictureFrames.TextSamples)
+        {
+            var shown = PadForge.Services.DreamcastScreenService.ToBitmap(PadForge.Services.DreamcastScreenService.RenderText(text));
+            var px = new byte[48 * 32 * 4];
+            new System.Windows.Media.Imaging.FormatConvertedBitmap(shown, PixelFormats.Bgra32, null, 0).CopyPixels(px, 48 * 4, 0);
+            byte[] copy = PictureFrames.ScreenText(text, face, 48, 32, true, out _, out _);
+            bool equal = true;
+            for (int p = 0; p < 48 * 32 && equal; p++) equal = (px[p * 4] == 0x1C) == (copy[p * 4] == 0);
+            if (equal) vmu++;
+        }
+        Console.WriteLine("own VMU " + vmu + " of " + PictureFrames.TextSamples.Length + " equal");
+    }
+
+    static string Line(string slug, string what, System.Windows.Media.Imaging.BitmapSource b)
+    {
+        if (b == null) return slug + " " + what + " null";
+        var bgra = new System.Windows.Media.Imaging.FormatConvertedBitmap(b, PixelFormats.Bgra32, null, 0);
+        var px = new byte[bgra.PixelWidth * bgra.PixelHeight * 4];
+        bgra.CopyPixels(px, bgra.PixelWidth * 4, 0);
+        string hash = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(px)).Substring(0, 16).ToLowerInvariant();
+        return slug + " " + what + " " + b.PixelWidth + "x" + b.PixelHeight + " bpp " + b.Format.BitsPerPixel + " " + b.Format + " dpi "
+            + b.DpiX.ToString("0.##") + "x" + b.DpiY.ToString("0.##") + " " + hash;
+    }
+}

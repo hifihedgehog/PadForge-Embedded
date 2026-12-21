@@ -31,6 +31,31 @@ Raw Gadget
   Licensed under the GNU General Public License version 2, whose text is in
   LICENSE. raw_gadget.h carries the Linux syscall note as well.
 
+SkiaSharp and Skia
+  https://github.com/mono/SkiaSharp
+  The picture decoder and drawing under PadForge's pictures on the box,
+  unmodified, as SkiaSharp.dll and libSkiaSharp.so in the program's folder.
+  libSkiaSharp.so is Google's Skia with SkiaSharp's C layer, built for
+  Linux by the SkiaSharp project.
+  Copyright (c) 2015-2016 Xamarin, Inc.
+  Copyright (c) 2017-2018 Microsoft Corporation.
+  Licensed under the MIT License, whose text is SkiaSharp/LICENSE.txt beside
+  this file. The licenses of Skia and of the libraries built into
+  libSkiaSharp.so, libpng, libjpeg-turbo, libwebp, zlib and FreeType among
+  them, are SkiaSharp/THIRD-PARTY-NOTICES.txt beside this file. Both come
+  from the package the program was built with.
+
+Selawik
+  https://github.com/microsoft/Selawik
+  The font the box draws device screen text in where PadForge names Segoe
+  UI, unmodified, as fonts/selawkb.ttf in the program's folder, from the
+  project's release 1.01.
+  Copyright 2015, Microsoft Corporation (www.microsoft.com), with Reserved
+  Font Name Selawik. Selawik is a trademark of Microsoft Corporation in the
+  United States and/or other countries.
+  Licensed under the SIL Open Font License, Version 1.1, whose text is
+  Selawik/LICENSE.txt beside this file.
+
 The .NET runtime for Linux
   https://github.com/dotnet/runtime
   The runtime and class libraries for linux-arm64, as files in the

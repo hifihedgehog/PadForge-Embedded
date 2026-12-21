@@ -539,8 +539,16 @@ namespace System.Windows.Media.Imaging
     [Flags]
     public enum BitmapCreateOptions { None = 0, PreservePixelFormat = 1, DelayCreation = 2, IgnoreColorProfile = 4, IgnoreImageCache = 8 }
 
-    /// <summary>Holds what it is given and decodes nothing: the box shows no
-    /// picture.</summary>
+    /// <summary>A picture file decoded at EndInit as WPF's BitmapImage
+    /// decodes one (BitmapImage.cs 330-470): its first frame, at
+    /// DecodePixelWidth by DecodePixelHeight, the one not set following
+    /// the picture's shape (399-412), as Bgra32 at 96 dots an inch
+    /// (BoxModel.BoxPictures). WPF keeps the file's own format and dots
+    /// an inch. A stream is read from its start, a URI must name a file,
+    /// and bytes the box does not decode throw NotSupportedException, as
+    /// WPF throws for bytes no decoder takes. The constructor with a URI
+    /// decodes nothing, where WPF's decodes at once: no PadForge code on the
+    /// box makes one.</summary>
     [BoxModel.WpfShim]
     public sealed class BitmapImage : BitmapSource
     {
@@ -553,7 +561,35 @@ namespace System.Windows.Media.Imaging
         public int DecodePixelWidth { get; set; }
         public int DecodePixelHeight { get; set; }
         public void BeginInit() { }
-        public void EndInit() { }
+        public void EndInit()
+        {
+            byte[] bytes;
+            if (StreamSource != null) bytes = BitmapDecoder.ReadAll(StreamSource);
+            else if (UriSource == null) throw new InvalidOperationException("Property 'UriSource' or property 'StreamSource' must be set.");
+            else if (UriSource.IsAbsoluteUri && UriSource.IsFile) bytes = System.IO.File.ReadAllBytes(UriSource.LocalPath);
+            else throw new NotSupportedException("The URI prefix is not recognized.");
+            var picture = BoxModel.BoxPictures.Read(bytes)
+                ?? throw new NotSupportedException("No imaging component suitable to complete this operation was found.");
+            int width = picture.Frames[0].Width, height = picture.Frames[0].Height;
+            int finalWidth = DecodePixelWidth, finalHeight = DecodePixelHeight;
+            if (finalWidth == 0 && finalHeight == 0)
+            {
+                finalWidth = width;
+                finalHeight = height;
+            }
+            else if (finalWidth == 0) finalWidth = (width * finalHeight) / height;
+            else if (finalHeight == 0) finalHeight = (height * finalWidth) / width;
+            // A TransformedBitmap is never smaller than 1 (TransformedBitmap.cs 173-174).
+            finalWidth = Math.Max(1, finalWidth);
+            finalHeight = Math.Max(1, finalHeight);
+            Pixels = BoxModel.BoxPictures.DecodeAt(picture, finalWidth, finalHeight);
+            PixelWidth = finalWidth;
+            PixelHeight = finalHeight;
+            DpiX = 96;
+            DpiY = 96;
+            Format = PixelFormats.Bgra32;
+            Stride = finalWidth * 4;
+        }
     }
 }
 

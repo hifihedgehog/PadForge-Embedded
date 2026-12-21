@@ -51,10 +51,11 @@ public sealed class PageLook
     /// page, ThemeManager.Picture (ThemeManager.cs 80, ThemeBackdrop.cs 86
     /// and 114), or null for none. That is the picture of the theme in
     /// force, which ThemeFile decodes from the bytes its file holds
-    /// (ThemeFile.cs 51 and 75-86). The box decodes no picture
-    /// (shims/WpfShims.Drawing.cs, BitmapDecoder), so the page fetches the
-    /// bytes from the page server and its browser decodes them, as it does
-    /// for the gallery's tiles (ThemeGallery.cs, ThemePictures). A picture
+    /// (ThemeFile.cs 51 and 75-86). The box decodes it too
+    /// (shims/BoxPictures.cs), for Home's engine card, and sends the page no
+    /// pixels: the page fetches the bytes from the page server and its
+    /// browser decodes them, as it does for the gallery's tiles
+    /// (ThemeGallery.cs, ThemePictures). A picture
     /// only a decoder of Windows' takes, such as a TIFF, has no address. A
     /// picture the builder has just composed and not written to a file has
     /// none either (ThemeBuilderDialog.xaml.cs 591-601, ThemeFile.cs 88-96),

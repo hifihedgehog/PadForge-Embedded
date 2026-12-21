@@ -10,17 +10,16 @@
 // pictures the tiles show. PageRoot.Settings.cs makes the gallery and gives
 // the page its calls.
 //
-// The box decodes no picture (shims/WpfShims.Drawing.cs, BitmapDecoder), so a
-// theme's Thumbnail is null there, and ThemeTileFace.Of (29-67) makes every
-// face as for a theme without one. The page decodes the picture the theme
-// holds instead: the face of a theme with one goes to the page with the
-// picture's address and the window into it (38-53), and its card lets the
-// picture show through at line 59's 0x99. The look in force reads the
-// picture too, for Home's engine card (SetEngineCard, ThemeManager.cs
-// 363-389) and for the backdrop behind the page (ThemeBackdrop.cs). The
-// backdrop's picture goes to the page by its address, which the look names
-// (PageLook.cs). Home's engine card stays opaque on the box, since
-// SetEngineCard reads the picture's pixels.
+// The box decodes a theme's picture (shims/BoxPictures.cs), so
+// ThemeTileFace.Of (29-67) gives the face of a theme with one its window
+// into the thumbnail and a card that lets the picture show through at line
+// 59's 0x99, as on Windows. The box sends the page no pixels: the face goes
+// to the page with the picture's address and the window into it (38-53),
+// and the page's browser decodes the file's bytes. The look in force reads
+// the picture too, for Home's engine card, whose alpha SetEngineCard takes
+// from the picture's pixels (ThemeManager.cs 363-389), and for the backdrop
+// behind the page (ThemeBackdrop.cs). The backdrop's picture goes to the
+// page by its address, which the look names (PageLook.cs).
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -282,14 +281,15 @@ namespace PadForge.Views.Controls
             if (face == null) return null;
             string card = Css(face.Card);
             GalleryPicture picture = null;
-            // The face of a theme with a picture, which the box could not
-            // decode (the file's header says why): over a picture the card
-            // lets it show through (59).
-            if (face.Picture == null && theme != null && ThemePictures.KeyOf(theme.PictureBytes) is string key)
+            // The face of a theme with a picture the page's browser decodes.
+            // Over a picture the card lets it show through (59): the face
+            // has that card when the box decoded the picture, and is given
+            // it here for a kind only the browser decodes, such as an icon.
+            if (theme != null && ThemePictures.KeyOf(theme.PictureBytes) is string key)
             {
                 offered[key] = theme.PictureBytes;
                 picture = new GalleryPicture { Url = PageServer.ThemePicturePath + key, At = theme.TileAt, Share = ThemeDefinition.TileShare };
-                if (face.Card is SolidColorBrush { Color: var c }) card = LookColor.Css(Color.FromArgb(0x99, c.R, c.G, c.B));
+                if (face.Picture == null && face.Card is SolidColorBrush { Color: var c }) card = LookColor.Css(Color.FromArgb(0x99, c.R, c.G, c.B));
             }
             return new GalleryFace
             {
@@ -332,9 +332,9 @@ namespace BoxModel
     /// (ThemeFile.cs 214-233), and WPF decodes it by its first bytes with
     /// any decoder Windows has (PresentationCore/System/Windows/Media/
     /// Imaging, BitmapDecoder.cs and the decoders beside it). The page's
-    /// browser decodes a PNG, a JPEG, a GIF, a BMP and an icon, told here by
-    /// their first bytes, so those go to it. A TIFF or an HD Photo shows no
-    /// picture on the page, and bytes no decoder takes show none
+    /// browser decodes a PNG, a JPEG, a GIF, a BMP, an icon and a WebP, told
+    /// here by their first bytes, so those go to it. A TIFF or an HD Photo
+    /// shows no picture on the page, and bytes no decoder takes show none
     /// anywhere.</summary>
     static class ThemePictures
     {
@@ -386,6 +386,9 @@ namespace BoxModel
                 return "image/gif";
             if (b.Length >= 2 && b[0] == 0x42 && b[1] == 0x4D) return "image/bmp";
             if (b.Length >= 4 && b[0] == 0 && b[1] == 0 && b[2] == 1 && b[3] == 0) return "image/x-icon";
+            if (b.Length >= 12 && b[0] == 0x52 && b[1] == 0x49 && b[2] == 0x46 && b[3] == 0x46
+                && b[8] == 0x57 && b[9] == 0x45 && b[10] == 0x42 && b[11] == 0x50)
+                return "image/webp";
             return null;
         }
     }

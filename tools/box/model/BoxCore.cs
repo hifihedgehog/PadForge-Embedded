@@ -182,8 +182,17 @@ namespace BoxModel
         internal void CloseRecordingReview() => _services.CloseReview();
 
         /// <summary>MainWindow's constructor's part: the services and their
-        /// wiring.</summary>
-        public void Create() => _services.Create();
+        /// wiring. Then the device-change hook the constructor adds after them
+        /// (MainWindow.xaml.cs 2644, SetupHidArrivalHook 6590-6635), which the
+        /// box's udev watch feeds on the dispatcher, as Windows posts the
+        /// window its WM_DEVICECHANGE (DeviceWatch.cs).</summary>
+        public void Create()
+        {
+            _services.Create();
+            _deviceWatch = DeviceWatch.Start(kind => Post(() => _services.DeviceChange(kind)), s_line);
+        }
+
+        DeviceWatch _deviceWatch;
 
         /// <summary>The settings file read, as MainWindow's Loaded handler
         /// does first.</summary>
@@ -217,6 +226,9 @@ namespace BoxModel
         /// what the close threw, or null.</summary>
         public Exception Close(TimeSpan wait)
         {
+            // The hook goes with the window, before the services close.
+            _deviceWatch?.Stop();
+            _deviceWatch = null;
             System.Threading.Tasks.Task close;
             try
             {
@@ -274,6 +286,12 @@ namespace BoxModel
             // Linux's own C library, which the box's shims call
             // (shims/BoundaryHidWrite.cs). .NET's loader finds it.
             if (library == "libc") return IntPtr.Zero;
+            // udev's library, which the box's device watch calls
+            // (DeviceWatch.cs). .NET's loader finds it too.
+            if (library == "libudev.so.1") return IntPtr.Zero;
+            // ALSA's library and libsndfile, which the box's sound calls
+            // (shims/BoundaryAudio.cs). .NET's loader finds them too.
+            if (library == "libasound.so.2" || library == "libsndfile.so.1") return IntPtr.Zero;
             if (s_winshim != null && (asker == typeof(MainViewModel).Assembly || asker == typeof(SdlDiagLog).Assembly)
                 && Array.Exists(s_standIns, n => n.Equals(library, StringComparison.OrdinalIgnoreCase)))
                 return NativeLibrary.Load(s_winshim);
