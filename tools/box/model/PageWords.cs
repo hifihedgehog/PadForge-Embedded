@@ -9,7 +9,8 @@
 // word in place of an entry only when the entry's English carries that mark,
 // so an entry the page words its own way keeps its words. A name a
 // translation leaves out reads English, as it does in PadForge
-// (LanguageCatalog.cs 47-51).
+// (LanguageCatalog.cs 47-51). A name the box words its own way
+// (PlatformWords.BoxWord) takes the box's words, in English too.
 using System.Collections;
 using System.Globalization;
 using System.IO;
@@ -60,7 +61,9 @@ static class PageWords
             foreach (DictionaryEntry e in english)
             {
                 if (e.Key is not string key || e.Value is not string text) continue;
-                string own = rm.GetString(key, ui);
+                // The box's words for a key stand in for the language's
+                // own where the box has them (PlatformWords.BoxWord).
+                string own = PlatformWords.BoxWord(key, ui) ?? rm.GetString(key, ui);
                 if (own != null && own != text) words[key] = new[] { Mark(text), own };
             }
         }

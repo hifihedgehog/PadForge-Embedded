@@ -7693,5 +7693,58 @@
     },
     "prefix": "",
     "suffix": ""
+  },
+  {
+    "name": "InputService.RatePick.cs",
+    "source": "PadForge.App/Services/InputService.RatePick.cs",
+    "check": {
+      "135": "int cpus = Environment.ProcessorCount;",
+      "136": "var pick = new PollingRatePick(PollingRateLevels.Pick(us, cpus), us, cpus, DateTime.Today, owed,",
+      "137": "PollingRateLevels.ThisProcessor);",
+      "147": "}"
+    },
+    "prefix": "",
+    "suffix": "",
+    "parts": [
+      {
+        "first": 1,
+        "last": 135
+      },
+      {
+        "text": "                // The box's budget, half of one core (BoxModel.BoxRatePick).\n                var pick = new PollingRatePick(PollingRateLevels.Pick(us, cpus, BoxModel.BoxRatePick.BudgetPercent(cpus)),\n                    us, cpus, DateTime.Today, owed, PollingRateLevels.ThisProcessor);"
+      },
+      {
+        "first": 138,
+        "last": 147
+      }
+    ]
+  },
+  {
+    "name": "PollingRateLevels.cs",
+    "source": "PadForge.App/Common/Input/PollingRateLevels.cs",
+    "check": {
+      "68": "internal const double PickBudgetPercent = 0.5;",
+      "213": "internal static string HowText(PollingRatePick pick, CultureInfo culture)",
+      "219": "Name(PickCapHz),",
+      "220": "(PickBudgetPercent / 100).ToString(\"P1\", culture));",
+      "221": "return pick.Hz == Rates[0] && !Fits(Rates[0], pick.PassMicroseconds, pick.Processors)",
+      "222": "? how + \" \" + Strings.Instance.Settings_PollingPickNoneFits",
+      "316": "}"
+    },
+    "prefix": "",
+    "suffix": "",
+    "parts": [
+      {
+        "first": 1,
+        "last": 219
+      },
+      {
+        "text": "                // The box's budget, half of one core (BoxModel.BoxRatePick).\n                (BoxModel.BoxRatePick.BudgetPercent(pick.Processors) / 100).ToString(\"P1\", culture));\n            return pick.Hz == Rates[0]\n                && !Fits(Rates[0], pick.PassMicroseconds, pick.Processors, BoxModel.BoxRatePick.BudgetPercent(pick.Processors))"
+      },
+      {
+        "first": 222,
+        "last": 316
+      }
+    ]
   }
 ]

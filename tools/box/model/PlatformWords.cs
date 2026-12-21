@@ -6,6 +6,12 @@
 // so the box reads those words with Linux in Windows' place, in whatever
 // language is picked, through PadForge's own seam for a key's value
 // (Strings.Designer.cs 118-122).
+//
+// The Polling Rate group's words also call the machine this PC, and the box
+// is no PC. Its words for that group leave the PC out
+// (BoxWord), in English, and the page's word script carries them too
+// (PageWords). A language with a translation of its own keeps PadForge's,
+// since the box has no translation of its words yet.
 using System.Globalization;
 using PadForge.Resources.Strings;
 
@@ -31,14 +37,61 @@ internal static class PlatformWords
         "Server_HttpsBindFailed", "Server_HttpsListenerRejected_Format",
     };
 
+    /// <summary>The Polling Rate group's words with this PC left out: the
+    /// list's tag (Strings.resx 7246), the note under the list (7248-7252,
+    /// 7254, 7258, 7263), How It Was Picked (7259-7260, 7264) and the list's
+    /// tooltip (1159). The tooltip also drops its sentence on how often
+    /// Windows wakes the engine: the box's timer wakes the engine for each
+    /// pass, measured on a Raspberry Pi at 1,000, 2,000, 3,999 and 7,997 wakes a
+    /// second for passes due every 1 ms, 500, 250 and 125 microseconds, where
+    /// the sentence gives the 1,000 that TimerGrid falls back to
+    /// (InputManager.cs 2708-2717). How It Was Picked names the box's
+    /// budget as well (BoxRatePick).</summary>
+    static readonly Dictionary<string, string> s_boxWords = new(StringComparer.Ordinal)
+    {
+        ["Settings_PollingRateTooltip_Format"] = "The engine reads every device and updates the virtual controllers " +
+            "this many times a second, from 60 to 10000. A higher rate uses more processor time. While a profile " +
+            "with its own polling rate is active, that rate applies instead. This value returns when the profile deactivates.",
+        ["Settings_PollingPickedTag"] = "Picked",
+        ["Settings_PollingPickedAuto"] = "Picked automatically.",
+        ["Settings_PollingPickedAutoOther_Format"] = "Picked automatically: {0}.",
+        ["Settings_PollingPickedAgain"] = "Picked again.",
+        ["Settings_PollingPickedAgainOther_Format"] = "Picked again: {0}.",
+        ["Settings_PollingNoPick"] = "No level has been picked.",
+        ["Settings_PollingPicking"] = "Timing PadForge\u2019s passes to pick its polling rate\u2026",
+        ["Settings_PollingPickNow"] = "Pick now",
+        ["Settings_PollingPickHow_Format"] = "PadForge timed {1} of its own passes: {2} microseconds each, the wake " +
+            "included, on {0} logical processors. It picks the fastest level up to {3} at which these passes take at " +
+            "most {4} of the whole processor, half of one core.",
+        ["Settings_PollingPickHow_One_Format"] = "PadForge timed {1} of its own passes: {2} microseconds each, the " +
+            "wake included, on {0} logical processor. It picks the fastest level up to {3} at which these passes take " +
+            "at most {4} of the whole processor, half of one core.",
+        ["Settings_PollingPickAtStart"] = "PadForge times its passes when the engine starts.",
+        ["Settings_PollingPickNoneFits"] = "Even the slowest level takes more, so it picks the slowest.",
+    };
+
     /// <summary>Sets the seam, as the box readies PadForge's services
     /// (BoxCore). Strings.Get asks it first and reads the resource itself for
     /// any key it answers null for.</summary>
     internal static void Apply() => Strings.ValueSeam = Of;
 
-    /// <summary>A key's words in the picked language with Linux in Windows'
-    /// place, or null for any other key.</summary>
-    internal static string Of(string key) => s_keys.Contains(key)
-        ? Strings.ResourceManager.GetString(key, CultureInfo.CurrentUICulture)?.Replace("Windows", "Linux", StringComparison.Ordinal)
-        : null;
+    /// <summary>A key's words in the picked language: the box's own for the
+    /// Polling Rate group (BoxWord), Linux in Windows' place for the keys
+    /// that name it, or null for any other key.</summary>
+    internal static string Of(string key) => BoxWord(key, CultureInfo.CurrentUICulture)
+        ?? (s_keys.Contains(key)
+            ? Strings.ResourceManager.GetString(key, CultureInfo.CurrentUICulture)?.Replace("Windows", "Linux", StringComparison.Ordinal)
+            : null);
+
+    /// <summary>The box's words for a Polling Rate key in
+    /// <paramref name="culture"/>: in English, and in any language that
+    /// reads the key in English because it has no translation of it
+    /// (LanguageCatalog.cs 47-51). Null for any other key or language.</summary>
+    internal static string BoxWord(string key, CultureInfo culture)
+    {
+        if (!s_boxWords.TryGetValue(key, out string words)) return null;
+        if (culture.TwoLetterISOLanguageName == "en") return words;
+        string own = Strings.ResourceManager.GetString(key, culture);
+        return own == Strings.ResourceManager.GetString(key, CultureInfo.InvariantCulture) ? words : null;
+    }
 }

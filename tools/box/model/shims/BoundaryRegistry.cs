@@ -4,13 +4,16 @@
 // its own way (PollLoad.ReadCyclesPerSecond with a null reference that killed
 // the process through the rate pick). The box has no registry, so it answers as
 // an empty one: every key PadForge looks for is absent, as on a PC where the
-// program or driver it looks for was never installed. The writes in the box's
-// code all belong to Windows driver installation (Ds3DriverInstaller,
-// DriverInstaller), and PadForge keeps none of its settings in the registry, so
-// a write lasts as long as the process. Names compare without case, values
-// take the kinds .NET gives them, a key opened read-only refuses writes, and a
-// closed key refuses everything, as .NET's RegistryKey does. Only the members
-// the box's code calls are declared. The enums stay .NET's own.
+// program or driver it looks for was never installed. The one exception is the
+// processor's rated speed, which Windows writes under HARDWARE\DESCRIPTION
+// from the machine itself at each start, and which the box reads from Linux
+// (SeedHardware). The writes in the box's code all belong to Windows driver
+// installation (Ds3DriverInstaller, DriverInstaller), and PadForge keeps none
+// of its settings in the registry, so a write lasts as long as the process.
+// Names compare without case, values take the kinds .NET gives them, a key
+// opened read-only refuses writes, and a closed key refuses everything, as
+// .NET's RegistryKey does. Only the members the box's code calls are declared.
+// The enums stay .NET's own.
 using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Win32.SafeHandles;
@@ -90,9 +93,44 @@ namespace Microsoft.Win32
             };
             lock (s_lock)
             {
-                if (!s_hives.TryGetValue(hKey, out var root)) s_hives[hKey] = root = new Node();
+                if (!s_hives.TryGetValue(hKey, out var root))
+                {
+                    s_hives[hKey] = root = new Node();
+                    if (hKey == RegistryHive.LocalMachine) SeedHardware(root);
+                }
                 return new RegistryKey(root, name, writable: true, view);
             }
+        }
+
+        /// <summary>The value the box fills in, as Windows fills in
+        /// HARDWARE\DESCRIPTION from the machine at each start: the
+        /// processor's rated speed, ~MHz under CentralProcessor\0, a DWORD
+        /// that PadForge's heartbeat and polling rate pick read as an int
+        /// (InputManager.PollLoad.cs 204-210). It is cpufreq's highest
+        /// frequency for processor 0 (cpuinfo_max_freq, in kHz) divided by
+        /// 1000, the number the box's QueryThreadCycleTime counts its cycles
+        /// at (winshim.c, rated_mhz), so a thread's cycles over this speed
+        /// are its processor time. It is in place before PadForge's first
+        /// read, which keeps its answer for the process
+        /// (InputManager.PollLoad.cs 200-202). A board that gives no speed
+        /// leaves it out, and the pick stands down as on a PC whose
+        /// registry lacks it (InputManager.RatePick.cs 92).</summary>
+        private static void SeedHardware(Node root)
+        {
+            long khz = 0;
+            try
+            {
+                string text = System.IO.File.ReadAllText("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq").Trim();
+                if (!long.TryParse(text, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out khz))
+                    khz = 0;
+            }
+            catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { }
+            long mhz = khz / 1000;
+            if (mhz <= 0 || mhz > int.MaxValue) return;
+            var node = root;
+            foreach (string part in new[] { "HARDWARE", "DESCRIPTION", "System", "CentralProcessor", "0" })
+                node = node.Keys[part] = new Node { Parent = node };
+            node.Values["~MHz"] = ((int)mhz, RegistryValueKind.DWord);
         }
 
         /// <summary>Handles come from Windows' registry calls, which the box
