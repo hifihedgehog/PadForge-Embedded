@@ -54,11 +54,7 @@
             return p && p.SelectedDeviceCaps && p.SelectedDeviceCaps.hasWheel === true && p;
         }, 15000, "the controller's wheel");
         location.hash = "#/pad/" + (pi + 1);
-        var strip = await B.waitFor(function () {
-            var b = document.querySelectorAll(".section-strip-button");
-            return b.length > 4 && b;
-        }, 10000, "the section strip");
-        B.click(strip[2], "Rumble & Haptics");
+        await B.section(pi, "Rumble & Haptics");
         await B.waitFor(function () { return shown(card()); }, 10000, "the Centering card");
         var mode = card().querySelector('select[data-ui="ComboBox"]');
         if (M.byId(pad.$id).CenteringMode !== 0) {

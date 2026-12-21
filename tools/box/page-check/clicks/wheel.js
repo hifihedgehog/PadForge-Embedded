@@ -275,11 +275,7 @@
         focused = true;
         padHash = "#/pad/" + (pi + 1);
         location.hash = padHash;
-        var strip = await B.waitFor(function () {
-            var b = document.querySelectorAll(".section-strip-button");
-            return b.length > 4 && b;
-        }, 10000, "the section strip");
-        B.click(strip[2], "Rumble & Haptics");
+        await B.section(pi, "Rumble & Haptics");
         await B.waitFor(function () { return shown(wheelCard()) && shown(card()); }, 10000, "the Wheel group's two cards");
         var start = {};
         ["WheelRotationRangeEnabled", "WheelRotationRange", "WheelRangeMinimum", "WheelRangeMaximum", "WheelRpmLeds", "WheelAutoCenter",
@@ -407,11 +403,11 @@
             return one(live, ".cold-figure", "the angle").textContent === P().CenteringAngleText
                 && one(live, ".hot-figure", "the torque").textContent === P().CenteringTorqueText;
         }, 3000, "the readings to read CenteringAngleText and CenteringTorqueText");
-        B.click(document.querySelectorAll(".section-strip-button")[0], "the Buttons section");
+        await B.section(pi, P().FirstSectionName);
         await B.waitFor(function () { return P().CenteringLiveShown === false; }, 8000, "CenteringLiveShown false with another section shown");
         var away = await angleChanges(1500);
         if (away !== 0) throw new Error("the live angle changed " + away + " times in 1.5 s with another section shown");
-        B.click(document.querySelectorAll(".section-strip-button")[2], "Rumble & Haptics");
+        await B.section(pi, "Rumble & Haptics");
         await B.waitFor(function () { return P().CenteringLiveShown === true; }, 8000, "CenteringLiveShown back on the section");
         var back = await angleChanges(1500);
         if (back < 3) throw new Error("the live angle changed " + back + " times in 1.5 s back on the section");

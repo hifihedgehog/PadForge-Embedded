@@ -162,11 +162,7 @@
         // closes (model/PageRoot.ReleaseTest.cs).
         if (win()) throw new Error("a Release Test window is open as the run starts");
         location.hash = "#/pad/" + (pi + 1);
-        var strip = await B.waitFor(function () {
-            var b = document.querySelectorAll(".section-strip-button");
-            return b.length > 4 && b;
-        }, 10000, "the section strip");
-        B.click(strip[2], "Rumble & Haptics");
+        await B.section(pi, "Rumble & Haptics");
         await B.waitFor(function () { return shown(card()); }, 10000, "the Centering card");
 
         // The foot: hidden in Spring mode, shown in Vehicle mode (8491-8523).

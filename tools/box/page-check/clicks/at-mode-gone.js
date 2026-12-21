@@ -60,11 +60,7 @@
         await B.focusPage(true);
         focused = true;
         location.hash = "#/pad/" + (pi + 1);
-        var strip = await B.waitFor(function () {
-            var b = document.querySelectorAll(".section-strip-button");
-            return b.length > 4 && b;
-        }, 10000, "the section strip");
-        B.click(strip[2], "Rumble & Haptics");
+        await B.section(pi, "Rumble & Haptics");
         var sel = await B.waitFor(function () { var q = leftPicker(); return q && shown(q.boxCombo.box) && q; }, 10000, "the left trigger's mode picker");
         // The section draws again on the caps' first changes: wait for a
         // picker that stays.

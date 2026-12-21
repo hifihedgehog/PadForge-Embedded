@@ -207,11 +207,7 @@
         await B.focusPage(true);
         focused = true;
         location.hash = "#/pad/" + (pi + 1);
-        var strip = await B.waitFor(function () {
-            var b = document.querySelectorAll(".section-strip-button");
-            return b.length > 4 && b;
-        }, 10000, "the section strip");
-        B.click(strip[4], "Lights & Sound");
+        await B.section(pi, "Lights & Sound");
         await B.waitFor(function () { return shown(card()); }, 10000, "the Sound Output card");
         var tray = one(card(), ":scope > .fold-list.part-tray", "the card's fold list");
         var keys = all(tray, ":scope > .fold-card:not([hidden])").map(function (l) { return l.getAttribute("data-state-key"); });

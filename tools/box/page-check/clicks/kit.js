@@ -555,10 +555,40 @@
         return { file: file, ok: false, records: [], skipped: [], notes: [], error: null };
     }
 
+    // Presses a section's button on the pad page of the controller at pi,
+    // found by its name, once a person could press it. The shell shows a
+    // page on the address's change event (shell.js, route), so the buttons
+    // of a page kept hidden since an earlier visit exist and take no room
+    // until then. The press waits for the button to take room, then for the
+    // controller's tab to rest for a second with no write of the page's
+    // unanswered (pages/pad.js, followsBox and padforge.pad.sentTab), since the
+    // box's answer to a write takes back a press made before it, and then
+    // for the button to read checked.
+    async function section(pi, name) {
+        var shell = global.BoxShell;
+        var b = await waitFor(function () {
+            var all = Array.prototype.filter.call(document.querySelectorAll("#page-pad .section-strip-button"), function (x) {
+                var n = x.querySelector(".section-name"), r = x.getBoundingClientRect();
+                return !!n && n.textContent === name && r.width >= 1 && r.height >= 1;
+            });
+            return all.length === 1 && all[0];
+        }, 10000, "the " + name + " button");
+        var pad = shell.padOf(pi), restFrom = Date.now(), lastTab = pad ? pad.SelectedConfigTab : undefined;
+        await waitFor(function () {
+            pad = shell.padOf(pi);
+            if (!pad) return false;
+            if (pad.SelectedConfigTab !== lastTab) { lastTab = pad.SelectedConfigTab; restFrom = Date.now(); }
+            return global.padforge.pad.sentTab(pad) === -1 && Date.now() - restFrom >= 1000;
+        }, 10000, "the controller's tab at rest");
+        click(b, name);
+        await waitFor(function () { return b.getAttribute("aria-checked") === "true"; }, 5000, "the " + name + " button pressed");
+        return b;
+    }
+
     global.BoxClick = {
         sleep: sleep, deadline: deadline, step: step, waitFor: waitFor, reachable: reachable, click: click,
         leave: leave, typeThenLeave: typeThenLeave, typeLive: typeLive, slide: slide, press: press, drag: drag, mouse: mouse, mouseDrag: mouseDrag,
         dragHold: dragHold, dragEvent: dragEvent, focusPage: focusPage, comboPick: comboPick,
-        openList: openList, listAtRest: listAtRest, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, toViewBottom: toViewBottom, viewSize: viewSize, fresh: fresh, listen: listen, tap: tap, asks: asks, result: result
+        openList: openList, listAtRest: listAtRest, pressChevron: pressChevron, editComboType: editComboType, editComboPick: editComboPick, comboShows: comboShows, toViewBottom: toViewBottom, viewSize: viewSize, fresh: fresh, listen: listen, tap: tap, asks: asks, result: result, section: section
     };
 })(window);

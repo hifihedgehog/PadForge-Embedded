@@ -79,11 +79,7 @@
         await B.focusPage(true);
         focused = true;
         location.hash = "#/pad/" + (pi + 1);
-        var strip = await B.waitFor(function () {
-            var b = document.querySelectorAll(".section-strip-button");
-            return b.length > 5 && b;
-        }, 10000, "the section strip");
-        B.click(strip[5], "Macros & Menus");
+        await B.section(pi, "Macros & Menus");
         var part = await B.waitFor(function () { var p = document.querySelector(".macros-list-switch"); return shown(p) && p; }, 8000, "the macros' part switch");
         if (part.getAttribute("aria-checked") !== "true") B.click(part, "the macros' part switch");
         var before = list(P().Macros).length;

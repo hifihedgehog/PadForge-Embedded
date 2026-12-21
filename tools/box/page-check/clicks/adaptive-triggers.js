@@ -173,11 +173,7 @@
         await B.focusPage(true);
         focused = true;
         location.hash = "#/pad/" + (pi + 1);
-        var strip = await B.waitFor(function () {
-            var b = document.querySelectorAll(".section-strip-button");
-            return b.length > 4 && b;
-        }, 10000, "the section strip");
-        B.click(strip[2], "Rumble & Haptics");
+        await B.section(pi, "Rumble & Haptics");
 
         // -- The group at rest --
         B.step("the group");

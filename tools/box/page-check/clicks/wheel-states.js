@@ -88,11 +88,7 @@
             note("no wheel facts in 8 s: hasWheel " + (c0.hasWheel === true) + ", hasGenericWheel " + (c0.hasGenericWheel === true)
                 + ", hasForceFeedback " + (c0.hasForceFeedback === true) + ", hasRumble " + (c0.hasRumble === true));
             location.hash = "#/pad/" + (pi + 1);
-            var strip0 = await B.waitFor(function () {
-                var b = document.querySelectorAll(".section-strip-button");
-                return b.length > 4 && b;
-            }, 10000, "the section strip");
-            B.click(strip0[2], "Rumble & Haptics");
+            await B.section(pi, "Rumble & Haptics");
             await B.sleep(1500);
             note("Wheel group shown " + shown(group()));
             out.ok = true;
@@ -100,11 +96,7 @@
             return out;
         }
         location.hash = "#/pad/" + (pi + 1);
-        var strip = await B.waitFor(function () {
-            var b = document.querySelectorAll(".section-strip-button");
-            return b.length > 4 && b;
-        }, 10000, "the section strip");
-        B.click(strip[2], "Rumble & Haptics");
+        await B.section(pi, "Rumble & Haptics");
         await B.waitFor(function () { return shown(card()); }, 10000, "the Centering card");
         var caps = P().SelectedDeviceCaps;
         note("hasWheel " + (caps.hasWheel === true) + ", hasGenericWheel " + (caps.hasGenericWheel === true)
