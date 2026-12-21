@@ -33,6 +33,16 @@
 #page-about .about-app-name { color: var(--TextFillColorPrimaryBrush); font-size: 22px; font-weight: 600; overflow-wrap: break-word; }
 #page-about .about-app-version { color: var(--ColdBrush); font-size: 14px; font-weight: 400; font-variant-numeric: tabular-nums; }
 #page-about .about-app-sub { color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
+#page-about .about-app-sub.about-ember { color: var(--EmberTextBrush); }
+
+/* The app card's line (78): the words 240 wide at the least, taking the
+   line's room (82), and the buttons 20 after them, or on a line of their
+   own 16 under on a narrow card. The buttons wrap 8 apart across and down
+   (104), each 14 in at each side and 36 tall at the least (105-116). */
+#page-about .about-app { display: flex; flex-wrap: wrap; align-items: center; column-gap: 20px; row-gap: 16px; }
+#page-about .about-app-text { flex: 1 1 240px; min-width: 0; }
+#page-about .about-app-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#page-about .ui-button.about-app-button { min-height: 36px; padding: 0 14px; }
 
 /* An Invitation (125-141): the verse 10 under the heading, 14 italic in the
    sub-row color, its reference 6 under it, 12 in the tertiary color on one

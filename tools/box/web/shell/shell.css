@@ -1185,7 +1185,8 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 .rv-buttons { display: flex; align-items: center; justify-content: space-between; margin: 18px 24px 0; }
 .rv-end { display: flex; align-items: center; }
 .ui-button.rv-button { min-height: 40px; padding: 0 18px; }
-.ui-button.rv-save { margin-left: 12px; }
+.ui-button.rv-save, .ui-button.rv-post { margin-left: 12px; }
+.rv-post-line { margin: 12px 24px 0; color: var(--TextFillColorSecondaryBrush); font-size: 13px; overflow-wrap: break-word; }
 .rv-status { margin: 10px 24px 0; color: var(--TextFillColorPrimaryBrush); font-size: 14px; overflow-wrap: break-word; }
 .shell-dialog-frame.review { padding-bottom: 22px; }
 

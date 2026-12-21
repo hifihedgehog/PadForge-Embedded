@@ -1047,7 +1047,7 @@
         item.hidden = item.stFiltered || !on;
     }
 
-    // The status (529-635), the first item under the card's head, on the
+    // The status (529-601), the first item under the card's head, on the
     // band's fill, its row 56 tall at the least, 20 in at each side and 2
     // over and under. The line: a mark 18 wide with a stroke of 2, 10
     // before the words and 12 before the buttons. The mark is the About
@@ -1060,13 +1060,16 @@
     // the row's end, 12 apart and 4 over and under each: Check Now, and
     // while an update waits Install and Restart, the ember accent, 14 in at
     // each side (EmberAccentButton). Each takes a press while its command
-    // can run (SettingsViewModel.cs 1247-1257). Under them the progress
-    // bar, 4 tall, 20 in at each side and 12 over the item's foot, shows
-    // while an update downloads.
-    // Release Notes (614-616) is left out: it opens a page of PadForge's
-    // own repository, or nothing for any other address
-    // (UpdateController.ReleaseNotesUrl, 668-675), and no box update is
-    // one of PadForge's releases.
+    // can run, which IsUpdateBusy stops while a check or a download runs
+    // (SettingsViewModel.cs 1219-1230 and 1247-1257). Under them the
+    // progress bar, 4 tall, 20 in at each side and 12 over the item's foot,
+    // shows while an update downloads.
+    // Release Notes (588-590) is left out. It shows while an update waits
+    // (590) and opens that update's page, and only one in PadForge's
+    // repository (UpdateController.cs 677-691). An update from the box's
+    // feed is none of PadForge's releases, and the test feed names no page
+    // (tools/box-install/padforge-feed.py), so the button would
+    // open nothing. About's Release Notes is drawn (pages/about.js).
     function updateStatusItem(m) {
         var vm = m.vm, Kit = m.kit;
         var item = settingItem();
@@ -1124,13 +1127,16 @@
             status.hidden = text === "";
             status.classList.toggle("st-update-ember", available);
             install.hidden = !available;
+            var busy = vm.IsUpdateBusy === true;
+            check.setEnabled(!busy);
+            install.setEnabled(!busy);
             var p = typeof vm.UpdateProgress === "number" ? Math.min(100, Math.max(0, vm.UpdateProgress)) : 0;
             fill.style.setProperty("--share", String(p / 100));
             bar.setAttribute("aria-valuenow", String(p));
             bar.hidden = vm.IsUpdateDownloading !== true;
         }
         m.src.watch(vm, ["UpdateStatusText", "IsUpdateAvailable", "IsUpToDate", "VersionNumber",
-            "IsUpdateDownloading", "UpdateProgress"], shown);
+            "IsUpdateDownloading", "UpdateProgress", "IsUpdateBusy"], shown);
         shown();
         return item;
     }

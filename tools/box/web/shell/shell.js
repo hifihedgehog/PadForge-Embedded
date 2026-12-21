@@ -46,6 +46,9 @@
         Review_Delete: "Delete",                       // 1403
         Review_CopySummary: "Copy Summary",            // 1404
         Review_Save: "Save\u2026",                     // 1406
+        Review_SaveAndPost: "Save and Post",           // 1407
+        Review_SaveAndPost_Line: "Save and Post saves the zip, copies the summary, shows the file in Explorer and opens PadForge"
+            + String.fromCharCode(0x2019) + "s page where reports go. Paste the summary there and drop the file on it.", // 1408
         ControllerType: {                              // 130-136
             xbox: "Xbox", playstation: "PlayStation", nintendo: "Nintendo", extended: "Extended",
             keyboardmouse: "Keyboard + Mouse", midi: "MIDI", vr: "VR"
@@ -2163,8 +2166,12 @@
     // box's review closes. Escape and the X ask the box to close it
     // (ShellDialog.cs 107-112, MainWindow.ProblemRecording.cs 102-103 and
     // 358-363), which waits while a save runs (RecordingReviewModel.cs
-    // 428-435). Save and Post and the line under it (187-193) are left out:
-    // nothing about the box goes to a public page before it is announced.
+    // 428-435). Save and Post (187-189) saves as Save... does, and the box
+    // then copies the summary and hands this page PadForge's page where
+    // reports go, a new discussion whose address carries no report text,
+    // which opens in a new tab.
+    // The line under the buttons (192-193) is PadForge's, and the
+    // file it says Explorer shows arrives as this browser's download.
     // The footnote (197-198) is left out: it tells of Windows' save box,
     // Downloads and Explorer, and the box hands the file to the browser.
 
@@ -2261,8 +2268,9 @@
         body.appendChild(panel);
         frame.appendChild(body);
 
-        // Delete at the start, Copy Summary and Save... at the end (169-191),
-        // then the status line (194-196).
+        // Delete at the start, Copy Summary, Save... and Save and Post at the
+        // end (169-191), then the line on Save and Post (192-193) and the
+        // status line (194-196).
         var buttons = h("div", "rv-buttons");
         var del = h("button", "ui-button rv-button", W.Review_Delete);
         del.type = "button";
@@ -2278,8 +2286,13 @@
         save.type = "button";
         save.addEventListener("click", function () { invoke(vm, "Save_Click", null); });
         end.appendChild(save);
+        var post = h("button", "ui-button rv-button rv-post", W.Review_SaveAndPost);
+        post.type = "button";
+        post.addEventListener("click", function () { invoke(vm, "SaveAndPost_Click", null); });
+        end.appendChild(post);
         buttons.appendChild(end);
         frame.appendChild(buttons);
+        frame.appendChild(h("div", "rv-post-line", W.Review_SaveAndPost_Line));
         var status = h("div", "rv-status");
         status.setAttribute("aria-live", "polite");
         frame.appendChild(status);
@@ -2446,6 +2459,7 @@
             del.disabled = vm.CanDelete === false;
             copy.textContent = vm.CopyWords || W.Review_CopySummary;
             save.disabled = vm.CanSave !== true;
+            post.disabled = vm.CanSave !== true;
             status.textContent = vm.Status || "";
             status.hidden = !vm.Status;
             shownChanged();
