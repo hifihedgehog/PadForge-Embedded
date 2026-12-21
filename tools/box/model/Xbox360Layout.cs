@@ -180,7 +180,12 @@ namespace BoxModel
             _layout = Xbox360Layouts.Get(pad.PadIndex);
             pad.PropertyChanged += (_, e) =>
             {
-                if (e.PropertyName is not (nameof(PadViewModel.ProfileId) or nameof(PadViewModel.OutputType))) return;
+                // PadForge raises AvailableProfiles when its catalog loads
+                // again (PadViewModel.cs 123-127) and with the type's change
+                // (286-288), and an empty name for every property.
+                if (!string.IsNullOrEmpty(e.PropertyName)
+                    && e.PropertyName is not (nameof(PadViewModel.ProfileId) or nameof(PadViewModel.OutputType)
+                        or nameof(PadViewModel.AvailableProfiles) or nameof(PadViewModel.HasHMaestroProfileBar))) return;
                 bool shown = ComputeShown();
                 if (shown == _shown) return;
                 _shown = shown;
