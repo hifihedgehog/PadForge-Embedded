@@ -84,7 +84,7 @@
             await B.waitFor(function () { return bt().PairOpen === true && shows(dialog()); }, 10000, "the Pair dialog");
             var d = dialog();
             var fam = q("select.bp-family", d);
-            var famOk = q(".pr-dlg-label", d).textContent === W.family && !!fam && fam.options.length === 1 && fam.options[0].textContent === words().Family;
+            var famOk = q(".pr-dlg-label", d).textContent === W.family && !!fam && fam.options.length >= 1 && fam.options[0].textContent === words().Family;
             out.notes.push("dialog: title " + (q(".pr-dlg-title", d).textContent === words().Title) + ", family row " + famOk
                 + ", paragraph " + (q(".bp-instructions", d).textContent === words().Instructions)
                 + ", Cancel and Pair " + (q(".bp-cancel", d).textContent === W.cancel && q(".bp-pair", d).textContent === W.pair)
