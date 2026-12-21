@@ -133,10 +133,10 @@ namespace PadForge.Views
             "Title", "StartersTabIsChecked", "CommunityTabIsChecked", "FileTabIsChecked", "StartersBodyVisible",
             "CommunityPanelVisible", "FileBodyVisible", "StarterListItems", "StarterListSelectedIndex", "SearchFieldVisible",
             "FileProblemTextVisible", "FileProblemTextText", "SaveButtonVisible", "SaveButtonIsEnabled",
-            "SaveApplyButtonVisible", "SaveApplyButtonIsEnabled", "ImportButtonVisible", "CommunityPanel",
+            "SaveApplyButtonVisible", "SaveApplyButtonIsEnabled", "ImportButtonVisible", "CommunityPanelControl",
         };
 
-        static readonly string[] Watched = PageMembers.Where(n => n != "CommunityPanel").ToArray();
+        static readonly string[] Watched = PageMembers.Where(n => n != "CommunityPanelControl").ToArray();
         readonly PageHeard _page = new(typeof(GetProfilesDialog), Watched);
 
         /// <summary>Takes what each member reads as the page is about to read
@@ -157,6 +157,12 @@ namespace PadForge.Views
         }
 
         static bool Shows(UIElement e) => PageHeard.Shows(e);
+
+        /// <summary>The Community tab's panel (132 of the XAML), whose own
+        /// members the page reads. Its x:Name field is internal, as WPF
+        /// makes it (GetProfilesDialog.Values.cs), and the channel writes
+        /// public members only (Graph.cs).</summary>
+        public CommunityConfigsPanel CommunityPanelControl => CommunityPanel;
 
         /// <summary>The tabs, one checked (68-76): the one ShowGetProfiles
         /// names, then the one the page picks (PressTab).</summary>
