@@ -19,10 +19,12 @@
 //   Media Foundation gives PCM (MediaFoundationReader.cs 151), which PadForge
 //   turns into floats with ToSampleProvider (SoundMacroService.cs 507).
 // - WasapiOut plays to ALSA's default device, where NAudio's plays to
-//   Windows' default endpoint (WasapiOut.cs 52-53 and 94-95). ALSA's plug
-//   layer converts the format and the rate, as shared mode's AutoConvertPcm
-//   does (WasapiOut.cs 374), since snd_pcm_set_params is let resample
-//   (alsa-lib src/pcm/pcm.c 8797-8813 at v1.2.14).
+//   Windows' default endpoint (WasapiOut.cs 52-53 and 94-95), and to an
+//   endpoint's own device for an endpoint of the box's list
+//   (BoundaryAudioEndpoints.cs). ALSA's plug layer converts the format and
+//   the rate, as shared mode's AutoConvertPcm does (WasapiOut.cs 374), since
+//   snd_pcm_set_params is let resample (alsa-lib src/pcm/pcm.c 8797-8813 at
+//   v1.2.14).
 // - The play thread follows NAudio's (WasapiOut.cs 98-188). It fills a
 //   whole buffer, then the buffer's free room each time a period of it is
 //   free, ends when the input gives nothing, lets the last buffer play and
@@ -48,6 +50,7 @@ namespace NAudio.Wave
     public class WasapiOut : IWavePlayer
     {
         private readonly string _device;
+        private readonly bool _playback = true;
         private int _latencyMs;
         private readonly SynchronizationContext _syncContext;
         private IntPtr _pcm;
@@ -68,9 +71,10 @@ namespace NAudio.Wave
 
         public WasapiOut(MMDevice device, AudioClientShareMode shareMode, bool useEventSync, int latency)
         {
-            // NAudio's endpoint list throws on the box before a caller holds
-            // one of its devices.
-            throw new PlatformNotSupportedException("The box has no Windows audio endpoint.");
+            _device = device.Pcm;
+            _playback = device.DataFlow == DataFlow.Render;
+            _latencyMs = latency;
+            _syncContext = SynchronizationContext.Current;
         }
 
         public WaveFormat OutputWaveFormat { get; private set; }
@@ -87,6 +91,7 @@ namespace NAudio.Wave
         /// Init sets up its audio client (WasapiOut.cs 368-479).</summary>
         public void Init(IWaveProvider waveProvider)
         {
+            if (!_playback) throw new IOException(_device + " is not a playback endpoint.");
             WaveFormat format = waveProvider.WaveFormat;
             int alsaFormat = Alsa.FormatOf(format);
             int err = Alsa.snd_pcm_open(out IntPtr pcm, _device, Alsa.StreamPlayback, Alsa.NonBlock);
@@ -228,17 +233,7 @@ namespace NAudio.Wave
             return false;
         }
 
-        /// <summary>SDL's RecoverALSADevice (SDL_alsa_audio.c 374-385): an
-        /// underrun's recovery leaves the device prepared, and it starts
-        /// again at once.</summary>
-        private int Recover(int err)
-        {
-            int before = Alsa.snd_pcm_state(_pcm);
-            int status = Alsa.snd_pcm_recover(_pcm, err, 1);
-            if (status == 0 && before == Alsa.StateXrun && Alsa.snd_pcm_state(_pcm) == Alsa.StatePrepared)
-                Alsa.snd_pcm_start(_pcm);
-            return status;
-        }
+        private int Recover(int err) => Alsa.Recover(_pcm, err);
 
         private void Check(int err)
         {
@@ -379,11 +374,13 @@ namespace NAudio.Wave
         }
     }
 
-    /// <summary>ALSA's PCM calls (alsa-lib include/pcm.h at v1.2.14).</summary>
+    /// <summary>ALSA's PCM and card calls (alsa-lib include/pcm.h and
+    /// include/control.h at v1.2.14).</summary>
     internal static class Alsa
     {
         private const string Lib = "libasound.so.2";
         internal const int StreamPlayback = 0;     // pcm.h 107
+        internal const int StreamCapture = 1;      // pcm.h 109
         internal const int NonBlock = 1;           // SND_PCM_NONBLOCK, pcm.h 405
         internal const int AccessRwInterleaved = 3; // pcm.h 114-122
         internal const int StatePrepared = 2, StateXrun = 4; // pcm.h 309 and 313
@@ -409,6 +406,30 @@ namespace NAudio.Wave
 
         internal static string Error(int err) => Marshal.PtrToStringUTF8(snd_strerror(err)) ?? ("error " + err);
 
+        internal static string Text(IntPtr s) => Marshal.PtrToStringUTF8(s) ?? "";
+
+        /// <summary>A field of a device name hint, which the caller frees
+        /// (control/namehint.c 700-711).</summary>
+        internal static string Hint(IntPtr hint, string id)
+        {
+            IntPtr s = snd_device_name_get_hint(hint, id);
+            if (s == IntPtr.Zero) return null;
+            try { return Marshal.PtrToStringUTF8(s); }
+            finally { free(s); }
+        }
+
+        /// <summary>SDL's RecoverALSADevice (SDL_alsa_audio.c 374-385): an
+        /// underrun's or overrun's recovery leaves the device prepared, and it
+        /// starts again at once.</summary>
+        internal static int Recover(IntPtr pcm, int err)
+        {
+            int before = snd_pcm_state(pcm);
+            int status = snd_pcm_recover(pcm, err, 1);
+            if (status == 0 && before == StateXrun && snd_pcm_state(pcm) == StatePrepared)
+                snd_pcm_start(pcm);
+            return status;
+        }
+
         [DllImport(Lib)] internal static extern int snd_pcm_open(out IntPtr pcm, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, int stream, int mode);
         [DllImport(Lib)] internal static extern int snd_pcm_set_params(IntPtr pcm, int format, int access, uint channels, uint rate, int softResample, uint latencyUs);
         [DllImport(Lib)] internal static extern int snd_pcm_get_params(IntPtr pcm, out nuint bufferSize, out nuint periodSize);
@@ -420,7 +441,34 @@ namespace NAudio.Wave
         [DllImport(Lib)] internal static extern nint snd_pcm_avail(IntPtr pcm);
         [DllImport(Lib)] internal static extern nint snd_pcm_writei(IntPtr pcm, ref byte buffer, nuint frames);
         [DllImport(Lib)] internal static extern int snd_pcm_recover(IntPtr pcm, int err, int silent);
+        [DllImport(Lib)] internal static extern nint snd_pcm_readi(IntPtr pcm, ref byte buffer, nuint frames);
         [DllImport(Lib)] internal static extern IntPtr snd_strerror(int err);
+        // pcm.h 549 and 707-724.
+        [DllImport(Lib)] internal static extern int snd_pcm_info(IntPtr pcm, IntPtr info);
+        [DllImport(Lib)] internal static extern int snd_pcm_info_malloc(out IntPtr info);
+        [DllImport(Lib)] internal static extern void snd_pcm_info_free(IntPtr info);
+        [DllImport(Lib)] internal static extern uint snd_pcm_info_get_device(IntPtr info);
+        [DllImport(Lib)] internal static extern int snd_pcm_info_get_card(IntPtr info);
+        [DllImport(Lib)] internal static extern IntPtr snd_pcm_info_get_name(IntPtr info);
+        [DllImport(Lib)] internal static extern void snd_pcm_info_set_device(IntPtr info, uint device);
+        [DllImport(Lib)] internal static extern void snd_pcm_info_set_subdevice(IntPtr info, uint subdevice);
+        [DllImport(Lib)] internal static extern void snd_pcm_info_set_stream(IntPtr info, int stream);
+        // control.h 378-415, 499-506 and 812-814.
+        [DllImport(Lib)] internal static extern int snd_card_next(ref int card);
+        [DllImport(Lib)] internal static extern int snd_ctl_open(out IntPtr ctl, [MarshalAs(UnmanagedType.LPUTF8Str)] string name, int mode);
+        [DllImport(Lib)] internal static extern int snd_ctl_close(IntPtr ctl);
+        [DllImport(Lib)] internal static extern int snd_ctl_card_info(IntPtr ctl, IntPtr info);
+        [DllImport(Lib)] internal static extern int snd_ctl_card_info_malloc(out IntPtr info);
+        [DllImport(Lib)] internal static extern void snd_ctl_card_info_free(IntPtr info);
+        [DllImport(Lib)] internal static extern IntPtr snd_ctl_card_info_get_id(IntPtr info);
+        [DllImport(Lib)] internal static extern IntPtr snd_ctl_card_info_get_driver(IntPtr info);
+        [DllImport(Lib)] internal static extern IntPtr snd_ctl_card_info_get_name(IntPtr info);
+        [DllImport(Lib)] internal static extern int snd_ctl_pcm_next_device(IntPtr ctl, ref int device);
+        [DllImport(Lib)] internal static extern int snd_ctl_pcm_info(IntPtr ctl, IntPtr info);
+        [DllImport(Lib)] internal static extern int snd_device_name_hint(int card, [MarshalAs(UnmanagedType.LPUTF8Str)] string iface, out IntPtr hints);
+        [DllImport(Lib)] internal static extern int snd_device_name_free_hint(IntPtr hints);
+        [DllImport(Lib)] internal static extern IntPtr snd_device_name_get_hint(IntPtr hint, [MarshalAs(UnmanagedType.LPUTF8Str)] string id);
+        [DllImport("libc")] private static extern void free(IntPtr p);
     }
 
     /// <summary>libsndfile's reading calls (include/sndfile.h at 1.2.2).</summary>
@@ -464,13 +512,47 @@ namespace NAudio.Wave
 
 namespace BoxModel
 {
-    /// <summary>The box's two readers, for CoreCheck --sound, which sees
-    /// NAudio's classes of the same names as well and could not tell them
-    /// apart (CS0433).</summary>
+    /// <summary>The box's readers, endpoints and loopback capture, for
+    /// CoreCheck --sound, which sees NAudio's classes of the same names as
+    /// well and could not tell them apart (CS0433).</summary>
     internal static class BoxSound
     {
         internal static NAudio.Wave.WaveStream OpenFile(string path) => new NAudio.Wave.MediaFoundationReader(path);
 
         internal static NAudio.Wave.WaveStream OpenStream(Stream stream) => new NAudio.Wave.StreamMediaFoundationReader(stream);
+
+        /// <summary>Every endpoint, the two defaults first: its ID, its name,
+        /// whether it captures, and whether a loopback capture can hear it.</summary>
+        internal static System.Collections.Generic.List<(string Id, string Name, bool Capture, bool Loopback)> Endpoints()
+        {
+            var all = new System.Collections.Generic.List<(string, string, bool, bool)>();
+            using var en = new MMDeviceEnumerator();
+            var devices = new System.Collections.Generic.List<MMDevice>
+            {
+                en.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia),
+                en.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Console),
+            };
+            devices.AddRange(en.EnumerateAudioEndPoints(DataFlow.All, DeviceState.Active));
+            foreach (var d in devices)
+                all.Add((d.ID, d.FriendlyName, d.DataFlow == DataFlow.Capture, d.DataFlow == DataFlow.Render && d.LoopbackPcm != null));
+            return all;
+        }
+
+        /// <summary>Starts a loopback capture of the default playback endpoint,
+        /// as the Audio group's mirror starts one (HapticToneService.cs
+        /// 1565-1583), keeping channel 0's samples.</summary>
+        internal static IDisposable StartLoopback(System.Collections.Generic.List<float> into)
+        {
+            using var en = new MMDeviceEnumerator();
+            var cap = new NAudio.Wave.WasapiLoopbackCapture(en.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia));
+            int frame = cap.WaveFormat.BlockAlign;
+            cap.DataAvailable += (_, e) =>
+            {
+                lock (into)
+                    for (int i = 0; i + frame <= e.BytesRecorded; i += frame) into.Add(BitConverter.ToSingle(e.Buffer, i));
+            };
+            cap.StartRecording();
+            return cap;
+        }
     }
 }
