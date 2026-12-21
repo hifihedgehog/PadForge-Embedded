@@ -47,6 +47,10 @@
 // closes. Options: --port, --bind, --web, --assets, --state (the file that
 // holds the page's access code) and --trace (the gadget bridge's trace).
 //
+// With --pictures as the first argument, the program checks the box's
+// picture decoder under PadForge's own theme code and stops there
+// (PictureCheck.cs).
+//
 // PadForge starts SDL's video part (InputManager.cs 1281), and the box has no
 // display, so the check runs with SDL_VIDEO_DRIVER=dummy in its environment.
 // .NET's Environment.SetEnvironmentVariable does not reach native code on
@@ -78,6 +82,7 @@ static class CoreCheck
 
     static int Main(string[] args)
     {
+        if (args.Length > 0 && args[0] == "--pictures") return PictureCheck.Run(args);
         if (args.Length < 1)
         {
             Console.WriteLine("usage: CoreCheck SDL_LIBRARY [SECONDS] [--keep] [--gadget GADGET_RUN_SH] [--pad-path DEVICE_PATH]");

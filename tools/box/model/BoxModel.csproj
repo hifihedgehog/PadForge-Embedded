@@ -120,6 +120,12 @@
          SteamWorkshopClient.cs and the community list's pager (closure.txt).
          It enters as PadForge carries it. -->
     <PackageReference Include="SteamKit2" Version="3.5.0" />
+    <!-- The box's picture decoder and drawing behind the WPF stand-ins
+         (shims/BoxPictures.cs), MIT, over Google's Skia (BSD-3-Clause):
+         the native library built for Linux with no system library
+         beside it, so no fontconfig. -->
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
   </ItemGroup>
   <ItemGroup>
     <!-- Under its own alias as well, so the box's HMContext

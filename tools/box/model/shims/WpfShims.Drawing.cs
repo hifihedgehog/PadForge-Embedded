@@ -1,6 +1,7 @@
 // WPF types the PadForge code on the box names, for drawing, imaging, input
-// and Windows display facts. The box draws nothing, so pictures keep their
-// size and hold no pixels, and Windows-only facts read as absent.
+// and Windows display facts. Pictures decode, convert, scale and draw
+// through BoxModel.BoxPictures (BoxPictures.cs), and Windows-only facts
+// read as absent.
 using System.Collections.Generic;
 using System.IO;
 
@@ -253,8 +254,10 @@ namespace System.Windows.Media.Imaging
         public static BitmapSizeOptions FromEmptyOptions() => new();
     }
 
-    /// <summary>A picture in another pixel format. The box converts no
-    /// pixels: the picture keeps its size and holds none.</summary>
+    /// <summary>A picture in another pixel format, converted when its
+    /// pixels are first read: Bgra32 or Pbgra32 from the formats
+    /// BoxModel.BoxPictures reads, rounded as WIC rounds. Any other
+    /// conversion keeps the size and holds no pixels.</summary>
     [BoxModel.WpfShim]
     public sealed class FormatConvertedBitmap : BitmapSource
     {
@@ -262,11 +265,22 @@ namespace System.Windows.Media.Imaging
         {
             PixelWidth = source.PixelWidth; PixelHeight = source.PixelHeight; DpiX = source.DpiX; DpiY = source.DpiY;
             Format = destinationFormat;
+            Pending = self =>
+            {
+                byte[] pixels = source.PixelsNow;
+                byte[] converted = BoxModel.BoxPictures.Convert(pixels, source.Stride, self.PixelWidth, self.PixelHeight, source.Format, destinationFormat);
+                if (converted == null) return;
+                self.Stride = self.PixelWidth * 4;
+                self.Pixels = converted;
+            };
         }
     }
 
-    /// <summary>A picture scaled by its transform. Its size follows a
-    /// ScaleTransform. The box scales no pixels.</summary>
+    /// <summary>A picture scaled by its transform, a ScaleTransform's
+    /// factors taken without their sign, at WPF's size (TransformedBitmap.cs
+    /// 173-174). Its pixels are scaled when first read, with Skia's filter
+    /// in place of WIC's Fant (189), and a picture in a format other than
+    /// Bgra32 or Pbgra32 comes out as Bgra32.</summary>
     [BoxModel.WpfShim]
     public sealed class TransformedBitmap : BitmapSource
     {
@@ -274,13 +288,28 @@ namespace System.Windows.Media.Imaging
         {
             double sx = 1, sy = 1;
             if (newTransform is ScaleTransform scale) { sx = Math.Abs(scale.ScaleX); sy = Math.Abs(scale.ScaleY); }
-            PixelWidth = (int)Math.Round(source.PixelWidth * sx); PixelHeight = (int)Math.Round(source.PixelHeight * sy);
-            DpiX = source.DpiX; DpiY = source.DpiY; Format = source.Format;
+            bool same = Math.Abs(sx - 1) < 1e-15 && Math.Abs(sy - 1) < 1e-15;
+            PixelWidth = same ? source.PixelWidth : (int)Math.Max(1, (uint)(sx * source.PixelWidth + 0.5));
+            PixelHeight = same ? source.PixelHeight : (int)Math.Max(1, (uint)(sy * source.PixelHeight + 0.5));
+            DpiX = source.DpiX; DpiY = source.DpiY;
+            bool pre = source.Format.Equals(PixelFormats.Pbgra32);
+            Format = pre ? PixelFormats.Pbgra32 : BoxModel.BoxPictures.Readable(source.Format) ? PixelFormats.Bgra32 : source.Format;
+            Pending = self =>
+            {
+                byte[] pixels = source.PixelsNow;
+                int width = source.PixelWidth, height = source.PixelHeight;
+                byte[] bgra = BoxModel.BoxPictures.Convert(pixels, source.Stride, width, height, source.Format, pre ? PixelFormats.Pbgra32 : PixelFormats.Bgra32);
+                if (bgra == null) return;
+                byte[] scaled = same ? bgra
+                    : BoxModel.BoxPictures.Scale(bgra, width, height, self.PixelWidth, self.PixelHeight, pre, BitmapScalingMode.HighQuality);
+                self.Stride = self.PixelWidth * 4;
+                self.Pixels = scaled;
+            };
         }
     }
 
-    /// <summary>A rectangle of a picture, its pixels copied when the source
-    /// holds any.</summary>
+    /// <summary>A rectangle of a picture, its pixels copied when first read
+    /// if the source holds any.</summary>
     [BoxModel.WpfShim]
     public sealed class CroppedBitmap : BitmapSource
     {
@@ -290,62 +319,161 @@ namespace System.Windows.Media.Imaging
             Format = source.Format;
             int bytes = Math.Max(1, source.Format.BitsPerPixel / 8);
             Stride = sourceRect.Width * bytes;
-            if (source.Pixels == null || source.Stride <= 0) return;
-            Pixels = new byte[Stride * sourceRect.Height];
-            for (int y = 0; y < sourceRect.Height; y++)
+            Pending = self =>
             {
-                int from = (sourceRect.Y + y) * source.Stride + sourceRect.X * bytes;
-                if (from < 0 || from + Stride > source.Pixels.Length) break;
-                Array.Copy(source.Pixels, from, Pixels, y * Stride, Stride);
-            }
+                byte[] pixels = source.PixelsNow;
+                if (pixels == null || source.Stride <= 0) return;
+                var own = new byte[self.Stride * sourceRect.Height];
+                for (int y = 0; y < sourceRect.Height; y++)
+                {
+                    int from = (sourceRect.Y + y) * source.Stride + sourceRect.X * bytes;
+                    if (from < 0 || from + self.Stride > pixels.Length) break;
+                    Array.Copy(pixels, from, own, y * self.Stride, self.Stride);
+                }
+                self.Pixels = own;
+            };
         }
     }
 
+    /// <summary>A frame: of a file a decoder read (BitmapDecoder), its
+    /// pixels decoded when first read, or of a picture in memory.</summary>
     [BoxModel.WpfShim]
     public sealed class BitmapFrame : BitmapSource
     {
         private BitmapFrame() { }
-        public static BitmapFrame Create(BitmapSource source) => new()
-        {
-            PixelWidth = source.PixelWidth, PixelHeight = source.PixelHeight, DpiX = source.DpiX, DpiY = source.DpiY,
-            Format = source.Format, Pixels = source.Pixels, Stride = source.Stride,
-        };
+        BitmapMetadata _metadata;
 
-        /// <summary>WPF picks a decoder by the stream's first bytes and throws
-        /// NotSupportedException when no decoder takes them. The box has no
-        /// image decoder, so it throws for every stream.</summary>
-        public static BitmapFrame Create(System.IO.Stream bitmapStream, BitmapCreateOptions createOptions, BitmapCacheOption cacheOption) =>
-            throw new NotSupportedException("The box has no image decoder.");
+        /// <summary>A GIF frame's metadata, by the queries WPF's GIF decoder
+        /// answers (FlydigiScreenPictures.cs 89-92): its place and size on
+        /// the canvas, its delay in hundredths of a second and its disposal.
+        /// Skia reads a disposal of 0 and of 1 alike, and both read as 0
+        /// here. Any other frame carries no metadata.</summary>
+        public override ImageMetadata Metadata => _metadata;
+
+        public static BitmapFrame Create(BitmapSource source)
+        {
+            var frame = new BitmapFrame
+            {
+                PixelWidth = source.PixelWidth, PixelHeight = source.PixelHeight, DpiX = source.DpiX, DpiY = source.DpiY,
+                Format = source.Format,
+            };
+            frame.Pending = self =>
+            {
+                byte[] pixels = source.PixelsNow;
+                self.Stride = source.Stride;
+                self.Pixels = pixels;
+            };
+            return frame;
+        }
+
+        internal static BitmapFrame Of(BoxModel.BoxPictures.Picture picture, int index)
+        {
+            var at = picture.Frames[index];
+            var frame = new BitmapFrame { PixelWidth = at.Width, PixelHeight = at.Height, Format = PixelFormats.Bgra32 };
+            frame.Pending = self =>
+            {
+                byte[] pixels = BoxModel.BoxPictures.DecodeFrame(picture, index);
+                self.Stride = at.Width * 4;
+                self.Pixels = pixels;
+            };
+            if (picture.Kind == BoxModel.BoxPictures.Kind.Gif)
+                frame._metadata = new BitmapMetadata(new Dictionary<string, object>
+                {
+                    ["/imgdesc/Left"] = (ushort)at.Left,
+                    ["/imgdesc/Top"] = (ushort)at.Top,
+                    ["/imgdesc/Width"] = (ushort)at.Width,
+                    ["/imgdesc/Height"] = (ushort)at.Height,
+                    ["/grctlext/Delay"] = (ushort)Math.Min(ushort.MaxValue, at.Delay),
+                    ["/grctlext/Disposal"] = (byte)at.Disposal,
+                });
+            return frame;
+        }
+
+        /// <summary>WPF picks a decoder by the stream's first bytes and takes
+        /// its first frame, and throws NotSupportedException when no decoder
+        /// takes them.</summary>
+        public static BitmapFrame Create(System.IO.Stream bitmapStream, BitmapCreateOptions createOptions, BitmapCacheOption cacheOption)
+        {
+            var decoder = BitmapDecoder.Create(bitmapStream, createOptions, cacheOption);
+            if (decoder.Frames.Count == 0) throw new NotSupportedException("No imaging component suitable to complete this operation was found.");
+            return decoder.Frames[0];
+        }
     }
 
-    /// <summary>The box decodes no image file: a decoder finds no frame, as
-    /// BoundedBitmap.FromBytes (40-52) reads a file with none, and no
-    /// metadata (BitmapDecoder.cs 618).</summary>
+    /// <summary>A decoder for a PNG, JPEG, BMP, GIF or WebP file
+    /// (BoxModel.BoxPictures), read from the stream's start as WPF reads
+    /// it. Its frames take their sizes from the file's header and decode
+    /// when their pixels are first read. Bytes no decoder on the box takes
+    /// give no frame, as BoundedBitmap.FromBytes (40-52) reads a file with
+    /// none, where WPF throws NotSupportedException, which every PadForge
+    /// caller on the box catches. Only a GIF's decoder has metadata
+    /// (BitmapDecoder.cs 618).</summary>
     [BoxModel.WpfShim]
     public class BitmapDecoder
     {
-        private protected BitmapDecoder() { }
-        public static BitmapDecoder Create(Stream bitmapStream, BitmapCreateOptions createOptions, BitmapCacheOption cacheOption) => new();
-        public IReadOnlyList<BitmapFrame> Frames { get; } = Array.Empty<BitmapFrame>();
+        private protected BitmapDecoder() => Frames = Array.Empty<BitmapFrame>();
+
+        private protected BitmapDecoder(BoxModel.BoxPictures.Picture picture)
+        {
+            var frames = new BitmapFrame[picture.Frames.Length];
+            for (int i = 0; i < frames.Length; i++) frames[i] = BitmapFrame.Of(picture, i);
+            Frames = frames;
+        }
+
+        public static BitmapDecoder Create(Stream bitmapStream, BitmapCreateOptions createOptions, BitmapCacheOption cacheOption)
+        {
+            ArgumentNullException.ThrowIfNull(bitmapStream);
+            var picture = BoxModel.BoxPictures.Read(ReadAll(bitmapStream));
+            if (picture == null) return new BitmapDecoder();
+            return picture.Kind == BoxModel.BoxPictures.Kind.Gif ? new GifBitmapDecoder(picture) : new BitmapDecoder(picture);
+        }
+
+        public IReadOnlyList<BitmapFrame> Frames { get; }
         public virtual BitmapMetadata Metadata => null;
+
+        /// <summary>A stream's bytes from its start.</summary>
+        internal static byte[] ReadAll(Stream stream)
+        {
+            if (stream.CanSeek && stream.Position != 0) stream.Seek(0, SeekOrigin.Begin);
+            using var copy = new MemoryStream();
+            stream.CopyTo(copy);
+            return copy.ToArray();
+        }
     }
 
     /// <summary>The decoder WPF's Create picks for a GIF
-    /// (GifBitmapDecoder.cs 18). The box's Create makes none.</summary>
+    /// (GifBitmapDecoder.cs 18), with the size of the file's canvas
+    /// (FlydigiScreenPictures.cs 79-80).</summary>
     [BoxModel.WpfShim]
     public sealed class GifBitmapDecoder : BitmapDecoder
     {
-        private GifBitmapDecoder() { }
+        readonly BitmapMetadata _metadata;
+
+        internal GifBitmapDecoder(BoxModel.BoxPictures.Picture picture) : base(picture)
+        {
+            _metadata = new BitmapMetadata(new Dictionary<string, object>
+            {
+                ["/logscrdesc/Width"] = (ushort)picture.Width,
+                ["/logscrdesc/Height"] = (ushort)picture.Height,
+            });
+        }
+
+        public override BitmapMetadata Metadata => _metadata;
     }
 
     /// <summary>A picture's metadata, read by query (BitmapMetadata.cs 19
-    /// and 1075). The box decodes no image file, so it makes none, and a
-    /// query finds nothing.</summary>
+    /// and 1075): the values a frame of a GIF carries, and nothing for a
+    /// query it does not hold.</summary>
     [BoxModel.WpfShim]
     public class BitmapMetadata : ImageMetadata
     {
-        private BitmapMetadata() { }
-        public object GetQuery(string query) => null;
+        readonly IReadOnlyDictionary<string, object> _values;
+        internal BitmapMetadata(IReadOnlyDictionary<string, object> values) => _values = values;
+        public object GetQuery(string query)
+        {
+            ArgumentNullException.ThrowIfNull(query);
+            return _values != null && _values.TryGetValue(query, out var value) ? value : null;
+        }
     }
 
     /// <summary>The box encodes no image file.</summary>

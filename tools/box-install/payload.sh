@@ -29,8 +29,10 @@
 # PadForge.App.csproj), NOTICES, .NET's LICENSE.TXT and
 # THIRD-PARTY-NOTICES.TXT from the runtime pack the build used, and
 # Tmds.DBus.Protocol's COPYING from the clone in ../sources/Tmds.DBus
-# at the release tag of the version the build used. Both versions are read
-# from the build's deps.json.
+# at the release tag of the version the build used, and SkiaSharp's
+# LICENSE.txt and THIRD-PARTY-NOTICES.txt from the package of its native
+# library for Linux the build used. The three versions are read from the
+# build's deps.json.
 #
 # Usage: CORE=... [PAGES=...] [PAGECOMMIT=...] [RAWGADGET=...] [INPUTS=...]
 #        payload.sh OUT_DIR
@@ -120,19 +122,25 @@ cp -r "$inputs/assets" "$p/assets"
 deps="$C/work-payload/out/CoreCheck.deps.json"
 rt="$(sed -n 's|.*"runtimepack\.Microsoft\.NETCore\.App\.Runtime\.linux-arm64/\([0-9.]*\)".*|\1|p' "$deps" | head -1)"
 td="$(sed -n 's|.*"Tmds\.DBus\.Protocol/\([0-9.]*\)".*|\1|p' "$deps" | head -1)"
-if [ -z "$rt" ] || [ -z "$td" ]; then
-    echo "$deps names no .NET runtime pack or no Tmds.DBus.Protocol, no payload made"; exit 1
+sk="$(sed -n 's|.*"SkiaSharp\.NativeAssets\.Linux\.NoDependencies/\([0-9.]*\)".*|\1|p' "$deps" | head -1)"
+if [ -z "$rt" ] || [ -z "$td" ] || [ -z "$sk" ]; then
+    echo "$deps names no .NET runtime pack, no Tmds.DBus.Protocol or no SkiaSharp, no payload made"; exit 1
+fi
+skia="${NUGET_PACKAGES:-$HOME/.nuget/packages}/skiasharp.nativeassets.linux.nodependencies/$sk"
+if [ ! -f "$skia/LICENSE.txt" ] || [ ! -f "$skia/THIRD-PARTY-NOTICES.txt" ]; then
+    echo "$skia holds no LICENSE.txt or THIRD-PARTY-NOTICES.txt, no payload made"; exit 1
 fi
 pack="${NUGET_PACKAGES:-$HOME/.nuget/packages}/microsoft.netcore.app.runtime.linux-arm64/$rt"
 tmds="${SOURCES:-$repo/../sources}/Tmds.DBus"
 if ! git -C "$tmds" cat-file -e "rel/$td:COPYING" 2> /dev/null; then
     echo "$tmds has no COPYING at rel/$td, no payload made"; exit 1
 fi
-mkdir -p "$p/notices/dotnet" "$p/notices/Tmds.DBus"
+mkdir -p "$p/notices/dotnet" "$p/notices/Tmds.DBus" "$p/notices/SkiaSharp"
 cp "$C/pf/LICENSE" "$p/notices/LICENSE"
 cp "$here/NOTICES" "$p/notices/NOTICES"
 cp "$pack/LICENSE.TXT" "$pack/THIRD-PARTY-NOTICES.TXT" "$p/notices/dotnet/"
 git -C "$tmds" show "rel/$td:COPYING" > "$p/notices/Tmds.DBus/COPYING"
+cp "$skia/LICENSE.txt" "$skia/THIRD-PARTY-NOTICES.txt" "$p/notices/SkiaSharp/"
 {
     echo "box $commit"
     echo "page $pagecommit"
@@ -145,6 +153,7 @@ git -C "$tmds" show "rel/$td:COPYING" > "$p/notices/Tmds.DBus/COPYING"
     echo "PadForge.Engine $(sha256sum "$C/dll/PadForge.Engine.dll" | cut -c1-16)"
     echo ".NET runtime $rt"
     echo "Tmds.DBus.Protocol $td"
+    echo "SkiaSharp $sk"
 } > "$p/VERSIONS"
 tar -C "$out" --owner=0 --group=0 --numeric-owner -czf "$out/$name.tar.gz" "$name"
 echo "made $out/$name.tar.gz, $(du -sh "$out/$name.tar.gz" | cut -f1)"

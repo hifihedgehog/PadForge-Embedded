@@ -31,6 +31,20 @@ Raw Gadget
   Licensed under the GNU General Public License version 2, whose text is in
   LICENSE. raw_gadget.h carries the Linux syscall note as well.
 
+SkiaSharp and Skia
+  https://github.com/mono/SkiaSharp
+  The picture decoder and drawing under PadForge's pictures on the box,
+  unmodified, as SkiaSharp.dll and libSkiaSharp.so in the program's folder.
+  libSkiaSharp.so is Google's Skia with SkiaSharp's C layer, built for
+  Linux by the SkiaSharp project.
+  Copyright (c) 2015-2016 Xamarin, Inc.
+  Copyright (c) 2017-2018 Microsoft Corporation.
+  Licensed under the MIT License, whose text is SkiaSharp/LICENSE.txt beside
+  this file. The licenses of Skia and of the libraries built into
+  libSkiaSharp.so, libpng, libjpeg-turbo, libwebp, zlib and FreeType among
+  them, are SkiaSharp/THIRD-PARTY-NOTICES.txt beside this file. Both come
+  from the package the program was built with.
+
 The .NET runtime for Linux
   https://github.com/dotnet/runtime
   The runtime and class libraries for linux-arm64, as files in the
