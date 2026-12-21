@@ -166,6 +166,17 @@ internal static class PlatformWords
             "and registers it. When it finishes, unplug the controller and press the PS button to connect over Bluetooth.",
         ["Ds3Pair_Step_Radio"] = "Reading this device\u2019s Bluetooth radio\u2026",
         ["Ds3Pair_Step_Write"] = "Writing this device\u2019s Bluetooth address into the controller\u2026",
+        // Drive Keyboard Screens' label and switch (Strings.resx 6014 and
+        // 6016) and the G19's line while its screen does not open (6040).
+        // The box draws the screens itself, over HID and through libusb, so
+        // these leave out what only runs on Windows: Logitech Gaming
+        // Software, WinUSB, Arx Control and the S.T.R.I.K.E. 7's library.
+        ["Settings_KeyboardScreens_Desc"] = "Draws on the screens built into Logitech\u2019s GamePanel keyboards: the profile, a clock, " +
+            "play time, a stopwatch, a picture, or a DualShock 4 or DualSense lightbar\u2019s color. Each screen gets its own row " +
+            "on the Devices page, where you set what it shows. The keys beside a screen are its row\u2019s buttons.",
+        ["Settings_KeyboardScreensTooltip"] = "Draws on the Logitech G15, G15 v2, G510, G13, Z-10, GamePanel, and G19 screens. PadForge " +
+            "writes the monochrome screens over HID and the G19\u2019s over USB. Turning this off lets go of the G19\u2019s screen.",
+        ["KeyboardScreens_Status_G19Preparing"] = "opening the G19\u2019s screen",
     };
 
     /// <summary>Sets the seam, as the box readies PadForge's services
