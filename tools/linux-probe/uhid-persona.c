@@ -466,7 +466,7 @@ static void log_output(const struct uhid_output_req *o, unsigned dev_flags)
     int rid = (dev_flags & UHID_DEV_NUMBERED_OUTPUT_REPORTS) && n ? o->data[0] : 0;
     uint8_t *last = last_out[rid];
     int first = outputs[rid]++ == 0, any = 0, resized = n != last_out_len[rid];
-    char line[4096];
+    char line[8192]; /* room for every byte of a 992-byte screen frame */
     int k = snprintf(line, sizeof line, "OUTPUT 0x%02x %zu bytes%s", rid, n, first ? " first:" : ":");
     for (size_t i = 0; i < n && k < (int)sizeof line - 16; i++) {
         uint8_t was = i < last_out_len[rid] ? last[i] : 0;

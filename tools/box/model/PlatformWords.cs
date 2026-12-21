@@ -167,16 +167,27 @@ internal static class PlatformWords
         ["Ds3Pair_Step_Radio"] = "Reading this device\u2019s Bluetooth radio\u2026",
         ["Ds3Pair_Step_Write"] = "Writing this device\u2019s Bluetooth address into the controller\u2026",
         // Drive Keyboard Screens' label and switch (Strings.resx 6014 and
-        // 6016) and the G19's line while its screen does not open (6040).
-        // The box draws the screens itself, over HID and through libusb, so
-        // these leave out what only runs on Windows: Logitech Gaming
-        // Software, WinUSB, Arx Control and the S.T.R.I.K.E. 7's library.
+        // 6016), the G19's line while its screen does not open (6040), the
+        // dialog's hints for Off and Chosen Picture (6079 and 6085) and Show
+        // Keyboard Screen's hint (6104). The box draws the screens itself,
+        // over HID and through libusb, so these leave out what only runs on
+        // Windows: Logitech Gaming Software, WinUSB, Arx Control and the
+        // S.T.R.I.K.E. 7's library. Off's
+        // hint is the Screen Overlay's (6438), said of the screen. Show
+        // Keyboard Screen's hint also leaves out the Screen Overlay, which
+        // the page left out of it before (pages/pad-macro-actions.js).
         ["Settings_KeyboardScreens_Desc"] = "Draws on the screens built into Logitech\u2019s GamePanel keyboards: the profile, a clock, " +
             "play time, a stopwatch, a picture, or a DualShock 4 or DualSense lightbar\u2019s color. Each screen gets its own row " +
             "on the Devices page, where you set what it shows. The keys beside a screen are its row\u2019s buttons.",
         ["Settings_KeyboardScreensTooltip"] = "Draws on the Logitech G15, G15 v2, G510, G13, Z-10, GamePanel, and G19 screens. PadForge " +
             "writes the monochrome screens over HID and the G19\u2019s over USB. Turning this off lets go of the G19\u2019s screen.",
         ["KeyboardScreens_Status_G19Preparing"] = "opening the G19\u2019s screen",
+        ["KeyboardScreen_Hint_Off"] = "The screen shows nothing.",
+        ["KeyboardScreen_Hint_Picture"] = "The screen shows a picture you choose, at its own size. A picture larger than the screen " +
+            "shows a window of the screen\u2019s size, which the Pan Keyboard Screen Picture macro moves.",
+        ["MacroAction_ShowKeyboardScreen_Hint"] = "Pictures are fitted to the screen: 160 by 43 black and white pixels on a monochrome " +
+            "screen, and 320 by 240 on the G19\u2019s. A tenth of a second is the shortest frame time. A repeat count of 0 keeps " +
+            "playing until another Show Keyboard Screen or Keyboard Screen Mode macro.",
     };
 
     /// <summary>Sets the seam, as the box readies PadForge's services
