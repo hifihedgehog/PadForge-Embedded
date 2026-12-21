@@ -8,7 +8,9 @@
 // a number label such as "#1" differently too (230-241).
 //
 // The unit is an element whose children are all text, the page's
-// counterpart of a TextBlock. A unit the page pinned itself is left alone,
+// counterpart of a TextBlock, or text and runs: a child that lays out
+// inline and holds only text is a Run, whose text is the block's
+// (TextBlock.Text, 173). A unit the page pinned itself is left alone,
 // as is one drawn turned (264-270). The browser's line breaking has the
 // bracket-pair rule WPF lacks (TextDirection.cs 15-21), so Latin bracketed
 // stretches inside right-to-left text need no runs of their own
@@ -24,6 +26,7 @@
     var LETTER = /\p{L}/u, DIGIT = /\p{Nd}/u, BRACKETS = /[()[\]{}]/;
     var SKIP = { SCRIPT: 1, STYLE: 1, TEMPLATE: 1, OPTION: 1, TEXTAREA: 1, TITLE: 1 };
     var SVG = "http://www.w3.org/2000/svg";
+    var flipped = new WeakMap();
 
     function isLetter(c) { return LETTER.test(c); }
     function isLetterOrDigit(c) { return LETTER.test(c) || DIGIT.test(c); }
@@ -74,18 +77,29 @@
         return null;
     }
 
-    // The unit's text, or null where a child is not text.
+    // The unit's text, or null where a child is neither text nor a Run.
     function ownText(el) {
         var kids = el.childNodes, text = "";
         if (!kids.length) return null;
         for (var i = 0; i < kids.length; i++) {
-            if (kids[i].nodeType !== 3) return null;
-            text += kids[i].nodeValue;
+            var k = kids[i];
+            if (k.nodeType === 3) { text += k.nodeValue; continue; }
+            if (!isRun(k)) return null;
+            text += k.textContent;
         }
         return text;
     }
 
-    var flipped = new WeakMap();
+    // A Run: an inline element of text only. One the page pinned is not.
+    function isRun(el) {
+        if (el.nodeType !== 1 || el.namespaceURI === SVG || SKIP[el.tagName]) return false;
+        if (el.hasAttribute("dir") && !flipped.has(el)) return false;
+        var kids = el.childNodes;
+        for (var i = 0; i < kids.length; i++) {
+            if (kids[i].nodeType !== 3) return false;
+        }
+        return getComputedStyle(el).display === "inline";
+    }
 
     // Flip (264-283): left to right, its alignment and its sides kept where
     // they stood. A start or end alignment is mirrored, and padding and
@@ -182,9 +196,11 @@
         if (document.documentElement.dir !== "rtl") return;
         new MutationObserver(function (records) {
             records.forEach(function (r) {
-                if (r.type === "characterData") { schedule(r.target.parentElement); return; }
-                if (r.type === "attributes") { schedule(r.target); return; }
-                schedule(r.target.nodeType === 1 ? r.target : r.target.parentElement);
+                var at = r.target.nodeType === 1 ? r.target : r.target.parentElement;
+                if (r.type === "attributes") { schedule(at); return; }
+                schedule(at);
+                if (at) schedule(at.parentElement);
+                if (r.type === "characterData") return;
                 r.addedNodes.forEach(scheduleTree);
             });
         }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["dir"] });

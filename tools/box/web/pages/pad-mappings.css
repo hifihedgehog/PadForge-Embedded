@@ -649,6 +649,8 @@
     min-height: 100%;
     transform: translateX(calc(var(--pm-off, 0px) * -1));
 }
+/* The cells move the other way when the list mirrors. */
+html[dir="rtl"] .pm-cells-in { transform: translateX(var(--pm-off, 0px)); }
 
 /* The head (3828-3859, ListColumnHead 2199-2254): "Games see", then a head
    for each column, 56 tall behind the column's hairline, 14 and 10 inside.

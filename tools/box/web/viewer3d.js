@@ -3165,7 +3165,7 @@
             cornerTools.className = "model-corner-tools";
             cornerTools.style.position = "absolute";
             cornerTools.style.top = "8px";
-            cornerTools.style.right = "8px";
+            cornerTools.style.insetInlineEnd = "8px";
             cornerTools.style.display = "flex";
             cornerTools.style.alignItems = "center";
             // Over the legend, which takes the corner's room in a short
@@ -3183,14 +3183,15 @@
             appearancePicker.setAttribute("aria-label", WORDS.Pad_Colorway);
             appearancePicker.setAttribute("data-tip", WORDS.Pad_Colorway);
             appearancePicker.style.minWidth = "130px";
-            appearancePicker.style.marginRight = "8px";
+            appearancePicker.style.marginInlineEnd = "8px";
             appearancePicker.addEventListener("change", function () { pickAppearance(appearancePicker.selectedIndex); });
             var colorwayReset = document.createElement("button");
             colorwayReset.type = "button";
             colorwayReset.className = "ui-button quiet-reset";
             colorwayReset.setAttribute("data-ui", "SettingResetButton");
             colorwayReset.setAttribute("data-setting-label", WORDS.Pad_Colorway);
-            colorwayReset.style.margin = "0 8px 0 4px";
+            colorwayReset.style.marginBlock = "0";
+            colorwayReset.style.marginInline = "4px 8px";
             colorwayReset.addEventListener("click", function (e) {
                 e.stopPropagation();
                 if (appearancePicker.selectedIndex === 0) return;
@@ -3207,7 +3208,8 @@
             legendToggle = document.createElement("button");
             legendToggle.type = "button";
             legendToggle.className = "ui-button icon pv-legend-toggle";
-            legendToggle.style.margin = "0 8px 0 0";
+            legendToggle.style.marginBlock = "0";
+            legendToggle.style.marginInline = "0 8px";
             legendToggle.title = WORDS.Pad_ToggleAnnotations;
             legendToggle.setAttribute("aria-label", WORDS.Pad_ToggleAnnotations);
             if (window.BoxUI && window.BoxUI.kindIcon) legendToggle.appendChild(window.BoxUI.kindIcon(String.fromCharCode(0xE8EC), null, 14));

@@ -804,6 +804,9 @@
     height: anchor-size(height);
     pointer-events: none;
 }
+/* The viewer's grid mirrors under a right-to-left language, which puts the
+   bar over the box's left 14 (ScrollViewer.xaml 38-54). */
+html[dir="rtl"] .ui-scrollbar { left: anchor(left); }
 .ui-scrollbar-fill {
     position: absolute;
     top: 0;
@@ -1038,7 +1041,8 @@
     align-items: center;
     box-sizing: border-box;
     min-height: var(--fold-min);
-    padding: var(--fold-pad);
+    padding-block: 0;
+    padding-inline: var(--fold-pad);
 }
 .fold-head {
     position: absolute;
@@ -1098,11 +1102,11 @@
    where the summary stood, and the settings stand under the line, 20 in. */
 .fold-card {
     --fold-min: var(--HeaderMinHeight, 48px);
-    --fold-pad: var(--Padding, 0 16px 0 14px);
-    --fold-chevron: var(--ChevronMargin, 0 12px 0 0);
+    --fold-pad: var(--Padding, 14px 16px);
+    --fold-chevron: var(--ChevronMargin, 0 12px);
     --fold-summary: var(--SummaryForeground, var(--TextFillColorSecondaryBrush));
 }
-.fold-card > .fold-line > .fold-chevron { margin: var(--fold-chevron); }
+.fold-card > .fold-line > .fold-chevron { margin-block: 0; margin-inline: var(--fold-chevron); }
 .fold-card > .fold-line > .fold-hint { margin-block: 0 0; margin-inline: 10px 12px; }
 .fold-card > .fold-line > .fold-end { margin-block: 0 0; margin-inline: 4px -4px; }
 .fold-card > .fold-body { padding-block: 0 12px; padding-inline: 20px 12px; }
@@ -1120,7 +1124,7 @@
    Open, the settings stand 52 in, under the name. */
 .fold-card.part-line {
     --fold-min: var(--HeaderMinHeight, 50px);
-    --fold-pad: var(--Padding, 0 10px 0 20px);
+    --fold-pad: var(--Padding, 20px 10px);
 }
 .part-line > .fold-line > .fold-icon {
     flex: none;
@@ -1181,7 +1185,7 @@
    another hairline. */
 .more-row {
     --fold-min: 44px;
-    --fold-pad: 0 20px;
+    --fold-pad: 20px;
     margin-block: 12px -12px; margin-inline: -20px -12px;
 }
 .more-row > .fold-line { border-top: var(--Hairline) solid var(--SteelLineSoftBrush); border-radius: 0 0 11px 11px; }

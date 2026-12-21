@@ -503,7 +503,7 @@
    The rows take back the fold's padding (the list's margin, 860), and a
    hairline lies over the top of the line. */
 .dv-fold-wrap { position: relative; }
-.dv-fold { --HeaderMinHeight: 52px; --Padding: 0 16px 0 33px; --ChevronMargin: 0 29px 0 0; }
+.dv-fold { --HeaderMinHeight: 52px; --Padding: 33px 16px; --ChevronMargin: 0 29px; }
 .dv-fold > .fold-line { grid-column: 1 / -1; }
 .dv-fold > .fold-body { padding: 0; }
 .dv-fold-hairline {

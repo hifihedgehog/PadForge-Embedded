@@ -409,7 +409,9 @@
    dragged. The thumb the keyboard is on has an ember ring 1.5 wide, 3
    outside it. A press there starts no text selection, as WPF has none to
    start. */
-.pad-kit .range-slider { position: relative; box-sizing: border-box; height: 22px; touch-action: none; user-select: none; }
+/* The thumbs and the fill stand left to right in any language, on the
+   template's canvas (Themes/Generic.xaml 80). */
+.pad-kit .range-slider { position: relative; box-sizing: border-box; height: 22px; direction: ltr; touch-action: none; user-select: none; }
 .pad-kit .range-slider-track {
     position: absolute;
     inset-inline-start: 10px;
