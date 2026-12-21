@@ -17,10 +17,10 @@
 // kept pick, picks the interface alone on the fourth, which the box
 // presents, and holds again. With "race": true it writes each of the first
 // three picks as the page's picker writes it right after the slot's profile
-// changes, while the box makes the pad again, so the create reads the pick
-// before the box keeps it (Xbox360Layouts.AfterPlug). The slots it made
-// are deleted at the end, whatever happened before. The notes name no
-// device.
+// changes, while the box makes the pad again, so the pick can reach the box
+// before or after the create reads it (Xbox360Layouts.Pick and AfterPlug).
+// The slots it made are deleted at the end, whatever happened before. The
+// notes name no device.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
@@ -152,7 +152,7 @@
         await B.sleep(hold);
 
         if (args.race === true)
-            out.records.push({ line: 263, check: "the Xbox 360 layout pick written as each of 3 Xbox slots was made again on the wired "
+            out.records.push({ line: 238, check: "the Xbox 360 layout pick written as each of 3 Xbox slots was made again on the wired "
                 + "profile on the loopback host, kept on each, beside a fourth slot's four interfaces, then a pick of four interfaces "
                 + "the port refused with the kept pick shown, and the last slot moved to the interface alone" });
         else
