@@ -10,8 +10,11 @@
 // The Polling Rate group's words also call the machine this PC, and the box
 // is no PC. Its words for that group leave the PC out
 // (BoxWord), in English, and the page's word script carries them too
-// (PageWords). A language with a translation of its own keeps PadForge's,
-// since the box has no translation of its words yet.
+// (PageWords). The other words that call the box this PC name it this
+// device, and
+// the words that make it another PC name the PC alone. A language with a
+// translation of its own keeps PadForge's, since the box has no
+// translation of its words yet.
 using System.Globalization;
 using PadForge.Resources.Strings;
 
@@ -52,7 +55,8 @@ internal static class PlatformWords
     /// second for passes due every 1 ms, 500, 250 and 125 microseconds, where
     /// the sentence gives the 1,000 that TimerGrid falls back to
     /// (InputManager.cs 2708-2717). How It Was Picked names the box's
-    /// budget as well (BoxRatePick).</summary>
+    /// budget as well (BoxRatePick). Then the other words that call the box
+    /// a PC.</summary>
     static readonly Dictionary<string, string> s_boxWords = new(StringComparer.Ordinal)
     {
         ["Settings_PollingRateTooltip_Format"] = "The engine reads every device and updates the virtual controllers " +
@@ -74,6 +78,72 @@ internal static class PlatformWords
             "at most {4} of the whole processor, half of one core.",
         ["Settings_PollingPickAtStart"] = "PadForge times its passes when the engine starts.",
         ["Settings_PollingPickNoneFits"] = "Even the slowest level takes more, so it picks the slowest.",
+        // The other words that call the box this PC: Game
+        // Telemetry's hint, footer and forward port (Strings.resx 469, 6227,
+        // 6222), the Motion Server's hint (470), the Web Controller's first
+        // step (503), This PC Only and its hint (1045-1046), Remote Link's
+        // footer, consent warning, identity, code, shares and assignment
+        // (1054, 1066, 4443, 4462, 4477, 4498, 5517, 5520, 5728, 5740, 5745),
+        // the recording review's lead and scrub lines and the refused
+        // recording (1344, 1388, 1395, 1400-1401) and Pick Sound's subtitle
+        // (4540). The box is this device. The
+        // forward goes to a port on the device itself (GameTelemetryDevice.cs
+        // 429), and the box cannot read the memory Assetto Corsa and ACC
+        // share on their own PC.
+        // The Motion Server's hint keeps 127.0.0.1, which the page swaps for
+        // the address it was opened at (pages/extras.js).
+        ["Extras_StatusHint_GameTelemetry"] = "Turn on telemetry output in the game and point it at this device and port.",
+        ["Dashboard_GameTelemetryFooter"] = "Turn on telemetry output in each game and point it at this device and port. F1, the Codemasters games " +
+            "and EA SPORTS WRC use 20777 unless changed, Project CARS 2 and Automobilista 2 always use 5606, and " +
+            "MrHokss\u2019s plugin for the truck simulators uses 49001. Assetto Corsa and ACC give their data " +
+            "through memory on the PC they run on, which this device cannot read.",
+        ["Dashboard_GameTelemetryForwardPort_Tooltip"] = "Copies every packet to this port on this device, so another program there keeps receiving it. 0 " +
+            "forwards nothing.",
+        ["Extras_StatusHint_MotionServer"] = "In an emulator, add a motion source at 127.0.0.1 and this port.",
+        ["Extras_WebController_Step1"] = "Put the phone on the same network as this device.",
+        ["Dashboard_WebPlainLocalOnly"] = "This Device Only",
+        ["Dashboard_WebPlainLocalOnlyHint"] = "For a tunnel or reverse proxy on this device. Other devices cannot open the plain address.",
+        ["Dashboard_RemoteLinkFooter"] = "A paired PC can drive this device\u2019s gamepad output, and unless you limit it, its keyboard, mouse, " +
+            "and macros too.",
+        ["RemoteLink_ConsentWarning"] = "A paired PC can drive this device\u2019s gamepad output, and unless you limit it, its keyboard, mouse, " +
+            "and macros too.",
+        ["RemoteLink_IdentityDescription"] = "How this device\u2019s pairing identity is stored. Choose a portable mode to carry your pairings on a " +
+            "thumb drive between machines.",
+        ["RemoteLink_IdentityModeSecure"] = "Secure: This Device Only",
+        ["RemoteLink_IdentityHintSecure"] = "Locked to this device. Can\u2019t be moved to another machine.",
+        ["RemoteLink_PasswordSetPrompt"] = "The password protects this device\u2019s pairing identity.",
+        ["Dashboard_RemoteLinkMyCode"] = "This Device\u2019s Code",
+        ["RemoteLink_SharedFromThisPc"] = "Shared from This Device",
+        ["RemoteLink_AssignmentPermissionDescription"] = "Lets this peer assign its shared devices to the existing virtual controllers here. Turning this off " +
+            "preserves existing assignments.",
+        ["RemoteLink_AssignmentDenied"] = "On the PC, allow remote assignment changes for this device under Remote Link > Paired PCs.",
+        ["RemoteLink_NatNoPublic"] = "Couldn\u2019t find this device\u2019s public address (the network may block the needed traffic). Direct " +
+            "connections won\u2019t work here. Use a VPN, or Connect by Address on the same network.",
+        ["Review_Lead"] = "Read what you will share. Turn off a part to leave it out, then save. Nothing leaves this device unless " +
+            "you post it.",
+        ["Review_Scrub_Format"] = "Scrub check: PadForge replaced {0} of {1}. None of this device\u2019s names, serials or addresses is in " +
+            "the parts you keep.",
+        ["Review_Scrub_Found_Format"] = "Scrub check: {0} of this device\u2019s own values are still in the parts you keep. Turn those parts off " +
+            "or delete the recording. Save stays off until then.",
+        ["Review_Scrub_FoundOne"] = "Scrub check: one of this device\u2019s own values is still in the parts you keep. Turn those parts off " +
+            "or delete the recording. Save stays off until then.",
+        ["Settings_RecordProblem_Refused"] = "Recording did not start. A check found a private value of this device that would not be kept out of the " +
+            "file.",
+        ["PickSound_Subtitle"] = "The sound plays through the controller\u2019s speaker, or the device\u2019s when it has none.",
+        // Remote Link's description, tile, pairing button, steps and title
+        // (Strings.resx 1052, 449, 515, 517, 1060) and its refusal of an
+        // assignment make the box another PC, and name the PC alone. Twitch
+        // Chat's note (6255) names This PC Only, and OBS on a PC cannot open
+        // the plain address while it is on (WebControllerAccess.cs 95).
+        ["Dashboard_TwitchChatDisplayOff"] = "The picture needs the Web Controller and its plain HTTP address. Turn on Also Serve Plain HTTP on the " +
+            "Web Controller page, under More. For OBS on a PC, leave This Device Only off.",
+        ["Dashboard_RemoteLinkDescription"] = "Drive the virtual controllers on a PC. After a one-time pairing, a trusted PC reconnects " +
+            "automatically.",
+        ["Extras_Tile_RemoteLink"] = "Drive the virtual controllers on a PC.",
+        ["Extras_RemoteLink_PairAnother"] = "Pair a PC",
+        ["Extras_RemoteLink_PairHowTo"] = "Turn Remote Link on in PadForge on the PC. It shows here, and you compare a short code " +
+            "on both screens.",
+        ["RemoteLink_PairTitle"] = "Pair with a PC?",
         // The Pair dialog's words that call the machine this PC: the Wii's
         // second step, the Move's and the DualShock 3's paragraph, and the
         // steps that read and write the radio (Strings.resx 4616, 4661,
@@ -92,15 +162,15 @@ internal static class PlatformWords
     /// any key it answers null for.</summary>
     internal static void Apply() => Strings.ValueSeam = Of;
 
-    /// <summary>A key's words in the picked language: the box's own for the
-    /// Polling Rate group (BoxWord), Linux in Windows' place for the keys
-    /// that name it, or null for any other key.</summary>
+    /// <summary>A key's words in the picked language: the box's own where it
+    /// has them (BoxWord), Linux in Windows' place for the keys that name
+    /// it, or null for any other key.</summary>
     internal static string Of(string key) => BoxWord(key, CultureInfo.CurrentUICulture)
         ?? (s_keys.Contains(key)
             ? Strings.ResourceManager.GetString(key, CultureInfo.CurrentUICulture)?.Replace("Windows", "Linux", StringComparison.Ordinal)
             : null);
 
-    /// <summary>The box's words for a Polling Rate key in
+    /// <summary>The box's words for a key in
     /// <paramref name="culture"/>: in English, and in any language that
     /// reads the key in English because it has no translation of it
     /// (LanguageCatalog.cs 47-51). Null for any other key or language.</summary>
