@@ -6087,6 +6087,38 @@
     "suffix": "    }\n}"
   },
   {
+    "name": "DevicesPage.KeyboardScreens.cs",
+    "source": "PadForge.App/Views/DevicesPage.xaml.cs",
+    "parts": [
+      {
+        "first": 6,
+        "last": 7
+      },
+      {
+        "first": 12,
+        "last": 13
+      },
+      {
+        "text": "    /// <summary>The Devices page's Screen button, a keyboard screen's tool,\n    /// which opens the dialog of what the screen shows, by the page's own\n    /// lines. The box makes one page for the Devices view model\n    /// (PageRoot.SdlMapping.cs).</summary>\n    public partial class DevicesPage : UserControl\n    {"
+      },
+      {
+        "first": 1051,
+        "last": 1052
+      }
+    ],
+    "check": {
+      "6": "using System.Windows;",
+      "7": "using System.Windows.Controls;",
+      "12": "namespace PadForge.Views",
+      "13": "{",
+      "24": "public partial class DevicesPage : UserControl",
+      "1051": "private void KeyboardScreen_Click(object sender, RoutedEventArgs e)",
+      "1052": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestKeyboardScreen();"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
     "name": "CustomTelemetryFormatsDialog.Values.cs",
     "source": "PadForge.App/Views/CustomTelemetryFormatsDialog.xaml.cs",
     "parts": [
@@ -6317,17 +6349,17 @@
         "last": 220
       },
       {
-        "text": "            // 221-222 draw the preview, the overlay's view or the screen's\n            // picture, which the box cannot draw: it decodes no picture and\n            // lays out no view. The page leaves the preview out."
+        "text": "            // 221-222: the preview. A keyboard screen's is its picture, which\n            // the page shows. An overlay's is a view, which the box does not\n            // lay out, and the page leaves the Screen Overlay out.\n            if (!_overlay) PreviewImage.Source = KeyboardScreenRenderer.ToBitmap(_service.Preview(_screen, data, _profilePicture, _profileName), _kind);"
       },
       {
         "first": 223,
-        "last": 224
+        "last": 232
       },
       {
-        "text": "        // 225-253: PickPicture, Choose Picture and Choose Picture for the\n        // profile, which read a picture file, and the box decodes none\n        // (KeyboardScreenRenderer.LoadPicture). The page leaves them out."
+        "text": "            // 233: ConfirmDialog.Notice, which shows the notice over the\n            // dialog and waits until it closes (ConfirmDialog.xaml.cs\n            // 67-74). The box shows it on the page and waits the same way\n            // (ConfirmOnPage.Notice, Confirm.cs).\n            ConfirmOnPage.Notice(AsksOn, Title, Strings.Instance.DreamcastScreen_ImportFailed);"
       },
       {
-        "first": 254,
+        "first": 234,
         "last": 291
       }
     ],
@@ -6343,8 +6375,13 @@
       "133": "return dialog._saved ? new Result(",
       "136": "private static string ModeHint(KeyboardScreenMode mode)",
       "221": "if (_overlay) OverlayPreview.Show(",
+      "222": "else PreviewImage.Source = KeyboardScreenRenderer.ToBitmap(",
       "223": "}",
       "227": "private string PickPicture()",
+      "229": "var dialog = new OpenFileDialog { Filter = Strings.Instance.KeyboardScreen_PictureFilter };",
+      "232": "if (KeyboardScreenRenderer.LoadPicture(stored) != null) return stored;",
+      "233": "ConfirmDialog.Notice(this, Title, Strings.Instance.DreamcastScreen_ImportFailed);",
+      "234": "return null;",
       "254": "private void RemoveProfilePicture_Click(object sender, RoutedEventArgs e)",
       "291": "}"
     },
@@ -7307,6 +7344,111 @@
       "646": "if (_readEvent.WaitOne(slice)) break;",
       "667": "if (_readPending && _readEvent.WaitOne(0))",
       "822": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "G15HidScreens.cs",
+    "source": "PadForge.App/Common/Input/KeyboardScreens/G15HidScreens.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 368
+      },
+      {
+        "text": "            // 369-389: the SetupAPI walk of the present HID interfaces, which\n            // lists none on the box. The box walks its hidraw nodes, none\n            // when they cannot be listed, as the walk answers none when\n            // SetupAPI fails (372). A node's USB IDs and container come from\n            // sysfs (shims/BoundaryHidWrite.cs and shims/BoxHidDevices.cs).\n            foreach (string path in BoxHidDevices.PresentPaths() ?? new List<string>())\n            {\n                if (BoundaryHidWrite.HidIdOf(path) is not (_, ushort vid, ushort pid) || !KeyboardScreenDevices.IsMonochrome(vid, pid)) continue;\n                list.Add((path, pid, BoxHidDevices.ContainerOf(path) is Guid box && box != Guid.Empty ? box.ToString(\"D\") : string.Empty));\n            }"
+      },
+      {
+        "first": 390,
+        "last": 412
+      }
+    ],
+    "check": {
+      "366": "private static List<(string Path, ushort Pid, string Container)> MonochromePaths()",
+      "368": "var list = new List<(string, ushort, string)>();",
+      "369": "SonyHeadsetHid.HidD_GetHidGuid(out Guid hidGuid);",
+      "388": "SonyHeadsetHid.SetupDiDestroyDeviceInfoList(set);",
+      "389": "}",
+      "390": "return list;",
+      "412": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "G19UsbScreen.cs",
+    "source": "PadForge.App/Common/Input/KeyboardScreens/G19UsbScreen.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 50
+      },
+      {
+        "text": "            // 51-53: PadForge's WinUSB interface on the node, opened through\n            // WinUsbG19Link. The box opens the interface through libusb\n            // (shims/BoxG19.cs).\n            FindPath = BoxG19.PathOf,\n            Open = LibUsbG19Link.TryOpen,"
+      },
+      {
+        "first": 54,
+        "last": 382
+      },
+      {
+        "text": "    // 383-502: WinUsbG19Link, the interface opened over WinUSB, in whose\n    // place the box has LibUsbG19Link (shims/BoxG19.cs)."
+      },
+      {
+        "first": 503,
+        "last": 543
+      },
+      {
+        "text": "                // 544: the walk of Windows' USB tree. The box lists the G19s\n                // from sysfs, on the service whose interface the look opens\n                // and binds none for (shims/BoxG19.cs).\n                _nodes = BoxG19.PresentNodes() ?? new List<VendorUsbDriverInstaller.UsbNode>();"
+      },
+      {
+        "first": 545,
+        "last": 582
+      }
+    ],
+    "check": {
+      "48": "public static readonly G19Io Real = new()",
+      "50": "ProviderOf = DriverProviderOf,",
+      "51": "FindPath = instanceId => VendorUsbDriverInstaller.ActiveInterfacePaths(",
+      "53": "Open = WinUsbG19Link.TryOpen,",
+      "54": "Bind = (plan, instanceId, nodes, log, ct) =>",
+      "381": "}",
+      "388": "internal sealed class WinUsbG19Link : IG19Link",
+      "441": "uint writeTimeout = 1000, readTimeout = 100;",
+      "502": "}",
+      "510": "internal sealed class G19UsbScreens : IDisposable",
+      "544": "_nodes = VendorUsbDriverInstaller.ListPresentUsbNodes() ??",
+      "545": "var present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);",
+      "582": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "KeyboardScreenService.cs",
+    "source": "PadForge.App/Services/KeyboardScreenService.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 1117
+      },
+      {
+        "text": "            // 1118-1123: what Arx Control and the S.T.R.I.K.E. 7 still need\n            // while each is absent. Both are reached through their maker's\n            // Windows software, which the box leaves out.\n            // "
+      },
+      {
+        "first": 1124,
+        "last": 1415
+      }
+    ],
+    "check": {
+      "1110": "/// while the service is not running.</summary>",
+      "1111": "internal string SubsystemLines()",
+      "1117": "var lines = new List<string>();",
+      "1118": "if (!Array.Exists(screens, x => x.Kind == KeyboardScreenKind.Arx))",
+      "1121": "if (!Array.Exists(screens, x => x.Kind == KeyboardScreenKind.Strike7))",
+      "1123": "KindName(KeyboardScreenKind.Strike7), RouteText(_host.Strike7Status)));",
+      "1124": "if (screens.Length == 0)",
+      "1415": "}"
     },
     "prefix": "",
     "suffix": ""

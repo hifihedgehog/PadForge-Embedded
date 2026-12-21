@@ -140,10 +140,8 @@ PadForge.App/Common/Input/InputManager.ReadGate.cs
 PadForge.App/Common/Input/InputManager.SlotQuiet.cs
 PadForge.App/Common/Input/InputManager.Step4b.EvaluateMacros.cs
 PadForge.App/Common/Input/InputManager.MenuRuntime.cs
-PadForge.App/Common/Input/KeyboardScreens/G15HidScreens.cs
 PadForge.App/Common/Input/KeyboardScreens/KeyboardScreenFormats.cs
 PadForge.App/Common/Input/KeyboardScreens/KeyboardScreenKeys.cs
-PadForge.App/Services/KeyboardScreenService.cs
 PadForge.App/ViewModels/MacroItem.cs
 # MacroAction's three list resets, added by hand: only XAML names their commands (PadPage.xaml 14671, 15295 and 15322).
 PadForge.App/ViewModels/MacroAction.ResetCollections.cs
@@ -160,7 +158,6 @@ PadForge.App/ViewModels/TelemetryChannelOptions.cs
 PadForge.App/Common/Crosshairs/DisplayBounds.cs
 PadForge.App/Common/Input/InputActivity.cs
 PadForge.App/Common/Input/KeyboardScreens/ArxScreen.cs
-PadForge.App/Common/Input/KeyboardScreens/G19UsbScreen.cs
 PadForge.App/Common/Input/KeyboardScreens/LgsLcdScreens.cs
 PadForge.App/Common/Input/KeyboardScreens/Strike7Screen.cs
 PadForge.App/Common/Input/Telemetry/CustomTelemetryFormat.cs

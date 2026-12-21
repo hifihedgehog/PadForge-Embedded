@@ -1,21 +1,29 @@
-// A Screen Overlay's Choose on the box: what the overlay shows, which its
-// card's Choose opens through MainWindow's keyboard screen lines (lines.json
-// MainWindow.KeyboardScreens.cs) and which runs by its own lines (lines.json
-// KeyboardScreenDialog.Values.cs). The page shows the dialog. This file
-// holds the dialog MainWindow has open, on Settings as MainWindow's dialogs
-// are, what its controls hold as the page reads and sets them, the page's
-// ways into its handlers, and the step that opens it.
+// What a keyboard screen shows, on the box: the dialog the screen's row on
+// the Devices page opens through MainWindow's keyboard screen lines
+// (lines.json MainWindow.KeyboardScreens.cs), which runs by its own lines
+// (lines.json KeyboardScreenDialog.Values.cs). The page shows the dialog.
+// This file holds the Devices page's button, the dialog MainWindow has open,
+// on Settings as MainWindow's dialogs are, what its controls hold as the
+// page reads and sets them, the page's ways into its handlers, and the step
+// that opens it.
 //
-// The dialog's picture parts wait for the box to decode pictures: the
-// preview, Choose Picture, the profile's Choose Picture, the zoom and the
-// pan, which shows only with a picture (KeyboardScreenDialog.xaml.cs
-// 181-223).
+// A Screen Overlay's Choose opens the same dialog, whose zoom and slot are
+// for an overlay alone (KeyboardScreenDialog.xaml.cs 189 and 192). The page
+// leaves the Screen Overlay out, so on the box a screen's row opens it.
+//
+// Choose Picture and the profile's Choose Picture take the file the page
+// posted. The settings and the profile keep a picture by its path, so the
+// box keeps the file beside its program (WithKeptPicture,
+// PageRoot.PictureSteps.cs), and the copies the dialog's answer does not
+// name go as it closes.
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace PadForge.ViewModels
 {
@@ -49,11 +57,13 @@ namespace PadForge
         {
             var settings = _viewModel.Settings;
             if (settings.KeyboardScreenDialog != null) return;
+            dialog.AsksOn = settings;
             dialog.Closed += (_, _) =>
             {
                 dialog.Shut = true;
                 if (ReferenceEquals(settings.KeyboardScreenDialog, dialog)) settings.KeyboardScreenDialog = null;
                 if (dialog.Chosen is { } choice) chosen(choice);
+                dialog.DropCopies();
             };
             dialog.ShowAsDialog();
             dialog.Heard();
@@ -64,6 +74,14 @@ namespace PadForge
 
 namespace PadForge.Views
 {
+    public partial class DevicesPage
+    {
+        /// <summary>The Screen button's Click (DevicesPage.xaml 2810-2812),
+        /// which runs KeyboardScreen_Click (DevicesPage.xaml.cs 1051-1052,
+        /// lines.json DevicesPage.KeyboardScreens.cs).</summary>
+        internal void KeyboardScreen() => KeyboardScreen_Click(this, new RoutedEventArgs());
+    }
+
     public partial class KeyboardScreenDialog : INotifyPropertyChanged
     {
         public event PropertyChangedEventHandler PropertyChanged;
@@ -75,7 +93,8 @@ namespace PadForge.Views
         {
             "Title", "ModeBoxItems", "ModeBoxSelectedIndex", "HintTextText", "ProfilePicturePanelVisible",
             "RemoveProfilePictureButtonVisible", "LightbarSlotRowVisible", "LightbarSlotBoxItems",
-            "LightbarSlotBoxSelectedIndex",
+            "LightbarSlotBoxSelectedIndex", "PreviewPng", "PreviewImageWidth", "PreviewImageHeight", "PreviewImageSharp",
+            "PictureRowVisible", "ChooseProfilePictureText", "PanRowVisible", "PanXBoxText", "PanYBoxText",
         };
 
         static readonly System.Reflection.PropertyInfo[] PageProps =
@@ -147,6 +166,52 @@ namespace PadForge.Views
         public bool ProfilePicturePanelVisible => Shows(ProfilePicturePanel);
         public bool RemoveProfilePictureButtonVisible => Shows(RemoveProfilePictureButton);
 
+        /// <summary>The profile's Choose Picture's words, the profile's name
+        /// in them, which the button cuts short and its tooltip reads whole
+        /// (79-81).</summary>
+        public string ChooseProfilePictureText => ChooseProfilePictureButton.Content is TextBlock t ? t.Text : null;
+
+        ImageSource _pngSource;
+        string _png;
+
+        /// <summary>The screen as it will look (222), as a PNG
+        /// (BlissBoxDialogs.Png), the size the preview draws it at (108-110),
+        /// and whether its pixels stay square-edged, as a monochrome screen's
+        /// do (111-112).</summary>
+        public string PreviewPng
+        {
+            get
+            {
+                var source = PreviewImage.Source;
+                if (!ReferenceEquals(source, _pngSource))
+                {
+                    _pngSource = source;
+                    _png = BlissBoxDialogs.Png(source);
+                }
+                return _png;
+            }
+        }
+
+        public double PreviewImageWidth => Drawn(PreviewImage.Width);
+        public double PreviewImageHeight => Drawn(PreviewImage.Height);
+        public bool PreviewImageSharp =>
+            PreviewImage.GetValue(RenderOptions.BitmapScalingModeProperty) is BitmapScalingMode.NearestNeighbor;
+
+        /// <summary>A size the constructor set, or 0 for the one an overlay's
+        /// dialog leaves unset, which WPF reads as no number.</summary>
+        static double Drawn(double size) => double.IsNaN(size) ? 0 : size;
+
+        /// <summary>Whether Choose Picture's row shows: for Chosen Picture
+        /// (185).</summary>
+        public bool PictureRowVisible => Shows(PictureRow);
+
+        /// <summary>Whether the pan's row shows: for Chosen Picture with a
+        /// picture (188 and 190), and what its two boxes hold
+        /// (208-209).</summary>
+        public bool PanRowVisible => Shows(PanRow);
+        public string PanXBoxText => PanXBox.Text;
+        public string PanYBoxText => PanYBox.Text;
+
         /// <summary>Whether the overlay's slot row shows: for an overlay in
         /// the Lightbar mode (196).</summary>
         public bool LightbarSlotRowVisible => Shows(LightbarSlotRow);
@@ -172,6 +237,94 @@ namespace PadForge.Views
         /// <summary>Whether the dialog has closed. A call that reaches it
         /// after does nothing, as a closed window takes no click.</summary>
         internal bool Shut;
+
+        /// <summary>The settings whose confirm shows the dialog's notice
+        /// (233), which ShowKeyboardScreenDialog sets.</summary>
+        internal ViewModels.SettingsViewModel AsksOn;
+
+        /// <summary>Choose Picture (KeyboardScreenDialog.xaml 79-81) and the
+        /// profile's (87-88), whose file dialog answers with the file the
+        /// page sent (PageRoot.KeyboardScreens.cs). A part out of sight takes
+        /// no click.</summary>
+        internal void PressChoosePicture()
+        {
+            if (Shut || !Shows(PictureRow)) return;
+            ChoosePicture_Click(ChoosePictureButton, new RoutedEventArgs());
+            if (!Shut) Changed();
+        }
+
+        internal void PressChooseProfilePicture()
+        {
+            if (Shut || !Shows(ProfilePicturePanel)) return;
+            ChooseProfilePicture_Click(ChooseProfilePictureButton, new RoutedEventArgs());
+            if (!Shut) Changed();
+        }
+
+        /// <summary>The chosen picture's reset (82), which shows with Choose
+        /// Picture, and the pan's (131).</summary>
+        internal void PressResetPicture()
+        {
+            if (Shut || !Shows(PictureRow)) return;
+            ResetPicture_Click(null, new RoutedEventArgs());
+            Changed();
+        }
+
+        internal void PressResetPan()
+        {
+            if (Shut || !Shows(PanRow)) return;
+            ResetPan_Click(null, new RoutedEventArgs());
+            Changed();
+        }
+
+        /// <summary>What the person typed in the pan's boxes, which Save
+        /// reads too (286). Null for a box that keeps its text.</summary>
+        internal void TypePan(string x, string y)
+        {
+            if (Shut || !Shows(PanRow)) return;
+            if (x != null) PanXBox.Text = x;
+            if (y != null) PanYBox.Text = y;
+        }
+
+        /// <summary>A box of the pan loses the focus (125 and 129), which
+        /// reads both boxes and draws again (PanBox_LostFocus, 260-273).
+        /// </summary>
+        internal void PressPan(string x, string y)
+        {
+            if (Shut || !Shows(PanRow)) return;
+            TypePan(x, y);
+            PanBox_LostFocus(PanXBox, new RoutedEventArgs());
+            Changed();
+        }
+
+        /// <summary>Whether the dialog holds a file as the chosen picture or
+        /// as the profile's.</summary>
+        internal bool HoldsPicture(string file) => Is(_picture, file);
+        internal bool HoldsProfilePicture(string file) => Is(_profilePicture, file);
+
+        static bool Is(string stored, string file)
+            => !string.IsNullOrEmpty(stored) && string.Equals(Common.IconPackageManager.ResolvePath(stored), file, StringComparison.Ordinal);
+
+        // The copies the box made of the files chosen while the dialog is up.
+        readonly List<string> _copies = new();
+
+        internal void KeepCopy(string copy)
+        {
+            if (copy != null && !_copies.Contains(copy)) _copies.Add(copy);
+        }
+
+        /// <summary>Deletes the copies the closed dialog's answer does not
+        /// name: all of them on a cancel, and on Save each picture that
+        /// another took the place of.</summary>
+        internal void DropCopies()
+        {
+            foreach (string copy in _copies)
+            {
+                if (_saved && (HoldsPicture(copy) || HoldsProfilePicture(copy))) continue;
+                try { System.IO.File.Delete(copy); }
+                catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { }
+            }
+            _copies.Clear();
+        }
 
         /// <summary>The mode's reset (KeyboardScreenDialog.xaml 74).</summary>
         internal void PressResetMode()

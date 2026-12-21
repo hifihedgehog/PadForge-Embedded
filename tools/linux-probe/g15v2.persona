@@ -1,0 +1,18 @@
+# persona: a stand-in for a Logitech G15 v2's screen device, 046d:c227, for uhid-persona.c only
+# source: PadForge's KeyboardScreenFormats.cs (the frame in output report 3, 992 bytes with its ID, and the keys
+#   in input report 2) and the kernel's hid-lg-g15.c (linux-hid 0e35b9b), which reads the lights in feature
+#   report 2, 4 bytes, and turns the G-keys' F-keys off with output report 2, 7 bytes
+# note: no reference on disk records this keyboard's report descriptor, so this one declares those reports at
+#   those lengths and nothing else. Its strings name the stand-in
+# note: a key press is a bit in byte 2 of input report 2: 02, 04, 08 and 10 for the four keys under the screen and
+#   80 for the round one, as "pulse 2 0x02" presses the first
+speed full
+device 12 01 00 02 00 00 00 40 6d 04 27 c2 00 01 01 02 00 01
+fs-config 09 02 29 00 01 01 00 a0 32 09 04 00 00 02 03 00 00 00 09 21 11 01 00 01 22 2c 00 07 05 81 03 08 00 0a 07 05 02 03 20 00 01
+string 1 42 00 65 00 6e 00 63 00 68 00
+string 2 47 00 31 00 35 00 20 00 76 00 32 00 20 00 73 00 74 00 61 00 6e 00 64 00 2d 00 69 00 6e 00
+hid 0 09 21 11 01 00 01 22 2c 00
+report 0 06 00 ff 09 00 a1 01 15 00 26 ff 00 75 08 85 02 95 04 09 01 81 02 95 06 09 02 91 02 95 03 09 03 b1 02 85 03 96 df 03 09 04 91 02 c0
+report-ids 0 yes
+feature 0x02 4 4 - 02 01 01 0f
+input 0x81 0 2 02 00 00 00 00
