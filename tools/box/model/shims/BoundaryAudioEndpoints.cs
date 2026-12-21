@@ -41,8 +41,10 @@
 //   RecordingStopped through the SynchronizationContext it was made on. It
 //   reads and recovers as SDL's driver does (SDL_alsa_audio.c 374-385 and
 //   501-531).
-// - An endpoint's mute throws. PadForge mutes the PC's microphone with it
-//   (AudioMuteService.cs 253 and 383), and the box is not that PC.
+// - An endpoint's mute throws. PadForge only reads it, inside its catches,
+//   to light a DualSense's mute LED after a device's mute
+//   (AudioMuteService.cs 249-261 and 380-387), and the box reads no card's
+//   switch yet.
 // - An endpoint's property store holds no properties, so no pad's speaker is
 //   found by its container (AudioPassthroughService.cs 4080-4100).
 using System;
@@ -175,14 +177,14 @@ namespace NAudio.CoreAudioApi
         public void Dispose() { }
     }
 
-    /// <summary>The endpoint's mute, which PadForge reads and sets for the
-    /// PC's microphone (AudioMuteService.cs 253 and 383).</summary>
+    /// <summary>The endpoint's mute, which PadForge reads for the mute LED's
+    /// Follow Audio Device (AudioMuteService.cs 253 and 383).</summary>
     public class AudioEndpointVolume
     {
         public bool Mute
         {
-            get => throw new PlatformNotSupportedException("The box does not mute the PC's microphone.");
-            set => throw new PlatformNotSupportedException("The box does not mute the PC's microphone.");
+            get => throw new PlatformNotSupportedException("The box reads no endpoint's mute.");
+            set => throw new PlatformNotSupportedException("The box reads no endpoint's mute.");
         }
     }
 
