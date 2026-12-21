@@ -879,6 +879,173 @@
         return { part: part, picker: picker };
     }
 
+    // The key picture of a key color step (14765 and 14873), drawn from
+    // the step's KeyLights.Picture (pages/key-lights.js), the line under it
+    // (14767 and 14875) and Select by Pressing Keys (14785 and 14887). The
+    // box answers no input layout, so the picture is FullsizeIso's, whose A,
+    // S and D are 0x04, 0x16 and 0x07. With the real mouse, a click on A
+    // picks it, numbered 1 in the step's color, and a second click drops it
+    // (ClickBorder.cs 89-94, KeyLightsView.cs 455-459 and 472-523). With
+    // full, a drag from A to D then adds the three keys the band meets, in
+    // the picture's order (679-692), the right arrow moves the focus from A
+    // to S, and Enter on S picks it and drops it (ClickBorder.cs 96-106).
+    // The switch, pressed with the real mouse, turns PickByPressing on,
+    // shows the line, and the focus goes into the picture, framed in ember
+    // (KeyLightsView.cs 219-227 and 236-242). There S picks S and S again
+    // drops it. With full, a repeat picks nothing, Print Screen picks on its
+    // release alone (747-758), a Left Ctrl at the time of a Right Alt is
+    // AltGr's and picks nothing (738-745), and a Left Ctrl held picks the
+    // Left Ctrl, which Tab with it takes back as the focus moves to the
+    // control after the picture (714-723). Pressed again, the switch turns
+    // picking off and the line hides. The keys are raised by the script,
+    // with the codes a key message's scan key comes from (data/scan-keys.js).
+    // The page has the focus for the run's focus events (B.focusPage). Each
+    // value is read on a fresh connection.
+    async function keyPicture(k, at, sw, caution) {
+        var picker = k.picker, name = "the key picture (" + at.picture + ")", focused = false;
+        try {
+            await B.focusPage(true);
+            focused = true;
+            var pic = await B.waitFor(function () { var n = pf(fields, at.picture); return shown(n) && n; }, 4000, name);
+            var holder = M.byId(action.$id).KeyLights;
+            var view = holder && typeof holder === "object" && holder.Picture && typeof holder.Picture === "object" ? holder.Picture : null;
+            if (!view) throw new Error("the box sent no KeyLights.Picture for the step");
+            var lights = list(view.Lights);
+            var els = await B.waitFor(function () {
+                var n = pic.querySelectorAll(".key-light");
+                return lights.length > 0 && n.length === lights.length && n;
+            }, 4000, name + " to draw as many lights as the box sent");
+            var chips = lights.filter(function (l) { return l && l.Chip === true; }).length;
+            out.notes.push(name + ": " + lights.length + " lights, " + (lights.length - chips) + " placed and " + chips + " chips");
+            function key(legend) {
+                for (var i = 0; i < lights.length; i++) {
+                    if (lights[i] && lights[i].Chip !== true && lights[i].Legend === legend) return { index: lights[i].Index, el: els[i] };
+                }
+                throw new Error(name + " has no placed key with the legend " + text(legend));
+            }
+            var A = key("A"), S = key("S"), D = key("D");
+            function center(el) {
+                var r = el.getBoundingClientRect();
+                return [r.left + r.width / 2, r.top + r.height / 2];
+            }
+            async function mouseClick(el, what) {
+                B.reachable(el, what);
+                var c = center(el);
+                await B.mouse("mouseMoved", c[0], c[1], 0);
+                await B.mouse("mousePressed", c[0], c[1], 1);
+                await B.mouse("mouseReleased", c[0], c[1], 0);
+            }
+            function picked(el) { return el.classList.contains("selected") && el.getAttribute("aria-pressed") === "true"; }
+            async function targets(want, after) { await keyTargets(picker, want, false, after, sw, caution); }
+
+            B.step(name);
+            await mouseClick(A.el, "the A key of " + name);
+            await targets("k04", " after a click on A");
+            await B.waitFor(function () {
+                var order = A.el.querySelector(".key-light-order");
+                return picked(A.el) && A.el.classList.contains("own") && order && !order.hidden && order.textContent === "1";
+            }, 4000, "A to show picked, numbered 1, in the step's color");
+            await mouseClick(A.el, "the A key of " + name);
+            await targets("", " after a second click on A");
+            await B.waitFor(function () { return !picked(A.el); }, 4000, "A to show no pick");
+            var did = "a click on A with the mouse picked \"k04\", numbered 1 in the step's color, and a second dropped it";
+            if (at.full) {
+                B.reachable(D.el, "the D key of " + name);
+                var a = center(A.el), d = center(D.el);
+                await B.mouseDrag([a, [a[0] + 12, a[1]], [(a[0] + d[0]) / 2, a[1]], d]);
+                await targets("k04,k16,k07", " after a drag from A to D");
+                B.click(pf(fields, at.reset), "the Keys reset (" + at.reset + ")");
+                await targets("", " after the Keys reset");
+                if (!(await B.press(A.el, "ArrowRight", "the A key"))) throw new Error("the right arrow on A went to the browser");
+                if (document.activeElement !== S.el) throw new Error("the right arrow on A moved the focus to " + (S.el.contains(document.activeElement) ? "inside S" : "another place, not S"));
+                await B.press(S.el, "Enter", "the S key");
+                await targets("k16", " after Enter on S");
+                await B.press(S.el, "Enter", "the S key");
+                await targets("", " after Enter on S again");
+                did += ", a drag from A to D picked \"k04,k16,k07\", the right arrow moved the focus from A to S, and Enter on S picked \"k16\" and dropped it";
+            }
+            out.records.push({ line: at.picture, check: did + ", each read on a fresh connection, with " + lights.length + " lights drawn" });
+
+            B.step("Select by Pressing Keys (" + at.toggle + ")");
+            var toggle = pf(fields, at.toggle), hint = pf(fields, at.hint);
+            var frame = pic.querySelector(".key-lights-frame");
+            if (!toggle || toggle.getAttribute("aria-pressed") !== "false") throw new Error("Select by Pressing Keys is missing or on as the step starts");
+            if (shown(hint)) throw new Error("the line on picking by pressing keys shows while picking is off");
+            await mouseClick(toggle, "Select by Pressing Keys (" + at.toggle + ")");
+            await waitValue(picker, "PickByPressing", true, "the picker's PickByPressing");
+            await B.waitFor(function () {
+                return toggle.getAttribute("aria-pressed") === "true" && shown(hint) && pic.contains(document.activeElement)
+                    && frame.classList.contains("picking");
+            }, 4000, "the switch to show on, the line to show and the focus to go into the picture, framed");
+            await readsBack(picker.$id, "PickByPressing", true, " after the switch was pressed");
+            function raise(type, code, keyCode, o) {
+                var e = new KeyboardEvent(type, Object.assign({ code: code, key: code, keyCode: keyCode, bubbles: true, cancelable: true, composed: true }, o || {}));
+                if (e.keyCode !== keyCode) throw new Error("the browser's KeyboardEvent carries no key code");
+                document.activeElement.dispatchEvent(e);
+                return e.defaultPrevented;
+            }
+            function tap(code, keyCode) {
+                var took = raise("keydown", code, keyCode);
+                raise("keyup", code, keyCode);
+                if (!took) throw new Error("the picture let " + code + " go to the browser");
+            }
+            tap("KeyS", 83);
+            await targets("k16", " after S was pressed");
+            tap("KeyS", 83);
+            await targets("", " after S was pressed again");
+            var keys = "S picked \"k16\" and S again dropped it";
+            if (at.full) {
+                raise("keydown", "KeyD", 68);
+                raise("keydown", "KeyD", 68, { repeat: true });
+                raise("keyup", "KeyD", 68);
+                await targets("k07", " after D was pressed with a repeat");
+                tap("KeyD", 68);
+                await targets("", " after D was pressed again");
+                raise("keydown", "PrintScreen", 44);
+                await B.sleep(400);
+                if (M.byId(action.$id).KeyColorTargets !== "") throw new Error("Print Screen's press picked " + text(M.byId(action.$id).KeyColorTargets));
+                raise("keyup", "PrintScreen", 44);
+                await targets("k46", " after Print Screen's release");
+                raise("keyup", "PrintScreen", 44);
+                await targets("", " after Print Screen's release again");
+                for (var g = 0; g < 2; g++) {
+                    var ctrl = new KeyboardEvent("keydown", { code: "ControlLeft", key: "Control", keyCode: 17, ctrlKey: true, bubbles: true, cancelable: true, composed: true });
+                    var alt = new KeyboardEvent("keydown", { code: "AltRight", key: "AltGraph", keyCode: 18, ctrlKey: true, altKey: true, bubbles: true, cancelable: true, composed: true });
+                    if (Math.abs(alt.timeStamp - ctrl.timeStamp) >= 1) throw new Error("the run's AltGr came 1 ms or more apart");
+                    document.activeElement.dispatchEvent(ctrl);
+                    document.activeElement.dispatchEvent(alt);
+                    raise("keyup", "AltRight", 18);
+                    raise("keyup", "ControlLeft", 17);
+                    await targets(g === 0 ? "kE6" : "", g === 0 ? " after AltGr" : " after AltGr again");
+                }
+                raise("keydown", "ControlLeft", 17, { key: "Control", ctrlKey: true });
+                await targets("kE0", " with the Left Ctrl held");
+                raise("keydown", "Tab", 9, { key: "Tab", ctrlKey: true });
+                var next = pf(fields, at.next);
+                await B.waitFor(function () { return document.activeElement === next; }, 4000, "Ctrl+Tab to move the focus to the control after the picture (" + at.next + ")");
+                raise("keyup", "Tab", 9, { key: "Tab", ctrlKey: true });
+                raise("keyup", "ControlLeft", 17, { key: "Control" });
+                await targets("", " after Tab with the Left Ctrl held");
+                await B.waitFor(function () { return !frame.classList.contains("picking"); }, 4000, "the frame to clear with the focus outside the picture");
+                keys += ", a repeat picked nothing, Print Screen picked \"k46\" on its release alone, AltGr picked \"kE6\" and no Left Ctrl,"
+                    + " and the Left Ctrl held picked \"kE0\", which Tab with it took back as the focus moved to the control after the picture";
+            }
+            await mouseClick(toggle, "Select by Pressing Keys (" + at.toggle + ")");
+            await waitValue(picker, "PickByPressing", false, "the picker's PickByPressing");
+            await B.waitFor(function () {
+                return toggle.getAttribute("aria-pressed") === "false" && !shown(hint) && !frame.classList.contains("picking");
+            }, 4000, "the switch to show off, the line to hide and the frame to clear");
+            await readsBack(picker.$id, "PickByPressing", false, " after the switch was pressed again");
+            out.records.push({
+                line: at.toggle, check: "PickByPressing false to true by a press with the mouse, read on a fresh connection, the switch shows it, the focus went into the"
+                    + " picture, framed in ember, " + keys + ", each read on a fresh connection, then back to false by a second press"
+            });
+            out.records.push({ line: at.hint, check: "the line shows while PickByPressing is true and hides while it is false" });
+        } finally {
+            if (focused) await B.focusPage(false);
+        }
+    }
+
     // Set Key Colors (PadPage.xaml 14757-14864). Every Light on writes
     // "all" alone and drops the picks, and off again writes the key kept
     // aside (KeyTargetPickerViewModel.cs 107-117 and 201-211). Clear
@@ -1030,6 +1197,7 @@
         out.records.push({ line: 14850, check: "KeyColorRest \"Color\" back to \"Keep\", read on a fresh connection, the control shows it, and the other lights' color hid" });
         out.notes.push("SetKeyColors: the warning showed while the action named no light, the Holds and Time rows hid and showed with Style and Holds,"
             + " and the kit refused the hidden resets (14828, 14839 and 14858)");
+        await keyPicture(k, { picture: 14765, hint: 14767, toggle: 14785, reset: 14763, next: 14771, full: true }, sw, caution);
     }
 
     // Clear Key Colors (PadPage.xaml 14867-14896): KEYS_SET set through
@@ -1060,6 +1228,7 @@
                 + " read on a fresh connection"
         });
         out.records.push({ line: 14871, check: "KeyColorTargets \"k68\" back to \"\", read on a fresh connection" });
+        await keyPicture({ picker: picker }, { picture: 14873, hint: 14875, toggle: 14887, reset: 14871, next: 14879, full: false });
     }
 
     // Profile Shortcut (PadPage.xaml 14961-14978). A new step names a
