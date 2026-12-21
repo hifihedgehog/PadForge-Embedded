@@ -6532,6 +6532,19 @@ EXPORT DWORD MapVirtualKeyExW(DWORD code, DWORD type, HANDLE layout)
     }
 }
 
+/* MapVirtualKeyW: the calling thread's layout, as Wine's passes it
+   (dlls/user32/input.c 262-265 at Wine 11.15). On the box that is no layout,
+   which MapVirtualKeyExW answers as the US layout (above). An analog
+   keyboard row asks it for each key's virtual key as it opens
+   (AnalogKeyboardDevice.cs 293-297 and 525-530, declared at 592-593), with
+   the key's PS/2 set 1 scan code and 0xE0 above an extended key
+   (AnalogKeyCodes.cs 185-221), and its held-key check asks GetAsyncKeyState
+   about that key (514-523). */
+EXPORT DWORD MapVirtualKeyW(DWORD code, DWORD type)
+{
+    return MapVirtualKeyExW(code, type, GetKeyboardLayout(0));
+}
+
 /* SystemParametersInfo: the box has no Windows settings, so it returns FALSE,
    and the On-Screen Keyboard keeps PadForge's repeat defaults of 500 ms and
    33 ms (OskWindows.cs 117-127). */
