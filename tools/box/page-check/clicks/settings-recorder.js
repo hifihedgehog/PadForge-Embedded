@@ -131,12 +131,33 @@
     }
     function slots() { var r = M.root(); return list(r && r.Live && r.Live.Slots).filter(Boolean).length; }
 
+    // The last press: what lay under the pointer, where the page's click
+    // landed and whether the page's socket was up, for a press that sends
+    // nothing.
+    var lastPress = null;
+    function nameOf(n) {
+        if (!n) return "none";
+        var c = n.className && typeof n.className === "string" ? n.className.trim().split(/\s+/)[0] : "";
+        return n.tagName.toLowerCase() + (c ? "." + c : "");
+    }
     async function realClick(el, what) {
         B.reachable(el, what);
         var r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
-        await B.mouse("mouseMoved", x, y, 0);
-        await B.mouse("mousePressed", x, y, 1);
-        await B.mouse("mouseReleased", x, y, 0);
+        var p = lastPress = { what: what, clickOn: null };
+        var onClick = function (e) { p.clickOn = nameOf(e.target) + (e.target === el || el.contains(e.target) ? " (the button)" : ""); };
+        document.addEventListener("click", onClick, true);
+        try {
+            await B.mouse("mouseMoved", x, y, 0);
+            var at = document.elementFromPoint(x, y);
+            p.under = nameOf(at) + (at && (at === el || el.contains(at)) ? " (the button)" : "");
+            p.disabled = el.disabled === true;
+            p.link = !!(window.BoxShell && window.BoxShell.link);
+            await B.mouse("mousePressed", x, y, 1);
+            await B.mouse("mouseReleased", x, y, 0);
+            await B.sleep(50);
+        } finally {
+            document.removeEventListener("click", onClick, true);
+        }
     }
     async function key(target, name) {
         var o = { key: name, code: name, bubbles: true, cancelable: true, composed: true };
@@ -150,7 +171,11 @@
     async function oneCall(command, id, what, act) {
         var a = B.asks([command]);
         try { await act(); } finally { a.stop(); }
-        await B.waitFor(function () { return a.got.length > 0; }, 3000, what + " to send " + command);
+        try {
+            await B.waitFor(function () { return a.got.length > 0; }, 3000, what + " to send " + command);
+        } catch (e) {
+            throw new Error(String(e && e.message || e) + ", the last press " + JSON.stringify(lastPress));
+        }
         if (a.got.length !== 1 || a.got[0].id !== id) throw new Error(what + " sent " + a.got.length + " " + command + " calls, or to another object");
     }
 
