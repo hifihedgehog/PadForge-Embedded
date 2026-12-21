@@ -147,14 +147,16 @@ internal static class PlatformWords
         // The Pair dialog's words that call the machine this PC: the Wii's
         // second step, the Move's and the DualShock 3's paragraph, and the
         // steps that read and write the radio (Strings.resx 4616, 4661,
-        // 4663, 6044 and 6046). PadForge stands in the PC's place.
-        ["WiiPair_Step2"] = "Keep the remote near PadForge while its lights blink.",
-        ["MovePair_Instructions"] = "Connect the PlayStation Move or Navigation controller with a USB cable, then click Pair. PadForge writes its own Bluetooth address into the controller, saves " +
-            "the Move\u2019s motion calibration, and registers it. When it finishes, unplug the controller and press its PS button to connect over Bluetooth.",
-        ["Ds3Pair_Instructions"] = "Connect the DualShock 3 with a USB cable, then click Pair. PadForge writes its own Bluetooth address into the controller " +
+        // 4663, 6044 and 6046). They name the box this device, as the
+        // entries above do.
+        ["WiiPair_Step2"] = "Keep the remote near this device while its lights blink.",
+        ["MovePair_Instructions"] = "Connect the PlayStation Move or Navigation controller with a USB cable, then click Pair. PadForge writes this " +
+            "device into the controller, saves the Move\u2019s motion calibration, and registers it. When it finishes, unplug the controller " +
+            "and press its PS button to connect over Bluetooth.",
+        ["Ds3Pair_Instructions"] = "Connect the DualShock 3 with a USB cable, then click Pair. PadForge writes this device into the controller " +
             "and registers it. When it finishes, unplug the controller and press the PS button to connect over Bluetooth.",
-        ["Ds3Pair_Step_Radio"] = "Reading PadForge\u2019s Bluetooth radio\u2026",
-        ["Ds3Pair_Step_Write"] = "Writing PadForge\u2019s Bluetooth address into the controller\u2026",
+        ["Ds3Pair_Step_Radio"] = "Reading this device\u2019s Bluetooth radio\u2026",
+        ["Ds3Pair_Step_Write"] = "Writing this device\u2019s Bluetooth address into the controller\u2026",
     };
 
     /// <summary>Sets the seam, as the box readies PadForge's services
