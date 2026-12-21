@@ -47,6 +47,12 @@
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
     var args = window.__boxClick || {};
+    // The words the box serves for a key of PadForge's (data/words.js): the
+    // box's own where PlatformWords.cs gives them, PadForge's otherwise.
+    function served(key, english) {
+        var w = window.BoxStrings && window.BoxStrings.words && window.BoxStrings.words[key];
+        return w ? w[1] : english;
+    }
     var FILE = "Views/RemoteLinkPasswordDialog.xaml";
     var out = B.result(FILE);
     // PadForge's words (Strings.resx at bb59658c8, line by key).
@@ -63,11 +69,11 @@
         label: "Password", // 4452
         empty: "Enter a password.", // 4456
         mismatch: "The passwords don\u2019t match.", // 4459
-        secure: "Secure: This PC Only", // 4462
+        secure: served("RemoteLink_IdentityModeSecure", "Secure: This PC Only"), // 4462
         password: "Portable: Password Protected", // 4465
         hintPassword: "Your identity travels on this drive and unlocks with your password on any PC. A lost drive is useless without it.", // 4471
-        hintSecure: "Locked to this PC (works for every Windows account on it). Can\u2019t be moved to another machine.", // 4477
-        setPrompt: "The password protects this PC\u2019s pairing identity.", // 4498
+        hintSecure: served("RemoteLink_IdentityHintSecure", "Locked to this PC (works for every Windows account on it). Can\u2019t be moved to another machine."), // 4477
+        setPrompt: served("RemoteLink_PasswordSetPrompt", "The password protects this PC\u2019s pairing identity."), // 4498
         updated: "Identity protection updated.", // 4501
         unlockPrompt: "Enter your Remote Link password to unlock this identity.", // 4504
         wrong: "Remote Link password is incorrect.", // 4511

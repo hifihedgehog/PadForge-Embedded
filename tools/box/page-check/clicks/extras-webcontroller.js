@@ -34,6 +34,12 @@
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
     var args = window.__boxClick || {};
+    // The words the box serves for a key of PadForge's (data/words.js): the
+    // box's own where PlatformWords.cs gives them, PadForge's otherwise.
+    function served(key, english) {
+        var w = window.BoxStrings && window.BoxStrings.words && window.BoxStrings.words[key];
+        return w ? w[1] : english;
+    }
     var out = B.result("Views/ExtrasPage.xaml");
     // PadForge's words (Strings.resx at bb59658c8, line by key).
     var W = {
@@ -51,7 +57,7 @@
         enable: "Enable Web Controller Server", // 1040
         plain: "Also Serve Plain HTTP", // 1043
         plainPort: "Plain HTTP Port", // 1044
-        local: "This PC Only", // 1045
+        local: served("Dashboard_WebPlainLocalOnly", "This PC Only"), // 1045
         code: "Access Code", // 1047
         renew: "New Code" // 1049
     };

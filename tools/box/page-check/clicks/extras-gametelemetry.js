@@ -25,6 +25,12 @@
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
     var args = window.__boxClick || {};
+    // The words the box serves for a key of PadForge's (data/words.js): the
+    // box's own where PlatformWords.cs gives them, PadForge's otherwise.
+    function served(key, english) {
+        var w = window.BoxStrings && window.BoxStrings.words && window.BoxStrings.words[key];
+        return w ? w[1] : english;
+    }
     var out = B.result("Views/ExtrasPage.xaml");
     // PadForge's words (Strings.resx at bb59658c8, line by key).
     var W = {
@@ -33,7 +39,7 @@
         play: "More Ways to Play", // 441
         line: "Map speed, pedals and gears from driving games.", // 447
         pageLine: "Map the speed, pedals and gears a driving game sends, like any input.", // 466
-        hint: "Turn on telemetry output in the game and point it at this PC and port.", // 469
+        hint: served("Extras_StatusHint_GameTelemetry", "Turn on telemetry output in the game and point it at this PC and port."), // 469
         name: "Game Telemetry", // 6215
         enable: "Listen for Game Telemetry", // 6217
         game: "Game", // 6218
