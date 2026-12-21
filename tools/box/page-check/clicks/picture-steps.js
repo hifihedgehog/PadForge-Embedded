@@ -160,8 +160,9 @@
         var got = await framePixels(frame);
         if (got.width !== 160 || got.height !== 43) throw new Error(what + "'s picture is " + got.width + " by " + got.height);
         if (got.other) throw new Error(what + "'s picture has " + got.other + " pixels that are neither black nor white");
-        if (got.dark.length !== dark.length || got.dark.some(function (p, i) { return p !== dark[i]; }))
-            throw new Error(what + "'s picture has " + got.dark.length + " dark pixels, not the file's " + dark.length);
+        var want = dark.slice().sort(function (a, b) { return a - b; });
+        if (got.dark.length !== want.length || got.dark.some(function (p, i) { return p !== want[i]; }))
+            throw new Error(what + "'s dark pixels are not the file's: " + got.dark.length + " for " + want.length);
     }
     function pixel(canvas, x, y) {
         var d = canvas.getContext("2d").getImageData(x, y, 1, 1).data;
