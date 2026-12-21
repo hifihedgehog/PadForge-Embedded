@@ -463,7 +463,7 @@
         var startersBody = el("div", "gp-pane gp-starters-body", null, v.body);
         starters(v, startersBody);
         var community = el("div", "gp-pane gp-community", null, v.body);
-        var panel = known(d.CommunityPanel);
+        var panel = known(d.CommunityPanelControl);
         if (panel) coldPanel(v, panel, community);
         var file = el("div", "gp-pane gp-file", null, v.body);
         fileBody(v, file);
