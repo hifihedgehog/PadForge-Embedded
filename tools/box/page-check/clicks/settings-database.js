@@ -2,8 +2,10 @@
 // 640-765 at bb59658c8), PadForge's Download From dialog
 // (Views/DownloadFromDialog.xaml) and the SDL mapping dialog in its Add Rows
 // mode (Views/SdlMappingDialog.xaml) through the page on a box:
-// - General shows the Appearance card, then the Updates card with the
-//   Controller Database row: its label, Update Now with the words and state the box gives, the
+// - General shows the Language and Appearance cards (SettingsPage.xaml
+//   328), then the Updates card, with the update rows while the box has an
+//   update address, and the Controller Database row: its label, Update Now
+//   with the words and state the box gives, the
 //   box's report and the line under the row. More opens on Download From,
 //   with the box's address, and Your Rows, with the box's line on the
 //   user's rows. Use the Community's File and Clear show only when the box
@@ -47,6 +49,7 @@
         add: "Add", // 65
         ok: "OK", // 67
         appearance: "Appearance", // 1096
+        language: "Language", // 1425
         updates: "Updates", // 1176
         database: "Controller Database", // 1187
         updateNow: "Update Now", // 1189
@@ -181,7 +184,7 @@
         B.step("the row");
         var general = qa(".st-groups > section.st-group")[0];
         var titles = qa(".st-card", general).map(function (c) { return c.getAttribute("data-card"); });
-        if (JSON.stringify(titles) !== JSON.stringify([W.appearance, W.updates])) throw new Error("General holds the cards " + plain(JSON.stringify(titles)));
+        if (JSON.stringify(titles) !== JSON.stringify([W.language, W.appearance, W.updates])) throw new Error("General holds the cards " + plain(JSON.stringify(titles)));
         var it = item(), row = it && q(".setting-row", it);
         var label = row && q(".st-label", row);
         if (!label || label.textContent !== W.database) throw new Error("the row's label reads " + plain(label && label.textContent));
@@ -196,9 +199,18 @@
         var result = q(".st-db-result", it);
         if (!result || result.textContent !== String(s.ControllerDatabaseResult || "") || shows(result) !== !!s.ControllerDatabaseResult)
             throw new Error("the line under the row differs from the box's ControllerDatabaseResult");
-        if (qa("button", card()).some(function (b) { return /^(Check Now|Install and Restart|Release Notes)$/.test(b.textContent); }))
-            throw new Error("the card draws an update row it leaves out");
-        out.notes.push("General holds Appearance and Updates. The row reads " + plain(W.database) + " with " + plain(update.textContent)
+        // The update rows (529-639) show while the box has an update
+        // address, the root's HasUpdateAddress (settings.js updatesCard):
+        // the status item and the three switches, then the row.
+        var address = M.root().HasUpdateAddress === true;
+        var items = Array.prototype.filter.call(card().children, function (c) { return c.classList.contains("st-item"); });
+        var drawn = items.filter(function (i) { return i.classList.contains("st-update"); }).length;
+        if (address ? drawn !== 1 || items.length !== 5 || items[0].classList.contains("st-update") !== true || items[4] !== it
+                : drawn !== 0 || items.length !== 1 || qa("button", card()).some(function (b) { return /^(Check Now|Install and Restart|Release Notes)$/.test(b.textContent); }))
+            throw new Error("the card holds " + items.length + " items, " + drawn + " of them the update status, with the box's update address "
+                + (address ? "set" : "unset"));
+        out.notes.push("General holds Language, Appearance and Updates, " + (address ? "with the update rows the box's update address calls for"
+            : "with no update row, the box having no update address") + ". The row reads " + plain(W.database) + " with " + plain(update.textContent)
             + (update.disabled ? " disabled" : " enabled") + ", the report " + (s.ControllerDatabaseStatus ? "shown" : "empty")
             + " and the line under it " + (s.ControllerDatabaseResult ? "shown" : "empty") + ", as the box holds them");
 
