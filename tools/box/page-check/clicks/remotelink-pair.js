@@ -28,19 +28,25 @@
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
     var args = window.__boxClick || {};
+    // The words the box serves for a key of PadForge's (data/words.js): the
+    // box's own where PlatformWords.cs gives them, PadForge's otherwise.
+    function served(key, english) {
+        var w = window.BoxStrings && window.BoxStrings.words && window.BoxStrings.words[key];
+        return w ? w[1] : english;
+    }
     var FILE = "Views/RemoteLinkPairDialog.xaml";
     var out = B.result(FILE);
     // PadForge's words (Strings.resx at bb59658c8, line by key).
     var W = {
-        title: "Pair with Another PC?", // 1060
+        title: served("RemoteLink_PairTitle", "Pair with Another PC?"), // 1060
         prompt: "Check that both screens show the same code.", // 1061
         pair: "Pair", // 1062
         reject: "Reject", // 1063
         gamepadOnly: "Gamepad Only", // 1064
         identity: "Identity", // 1065
-        consent: "A paired PC can drive this PC\u2019s gamepad output, and unless you limit it, its keyboard, mouse, and macros too.", // 1066
+        consent: served("RemoteLink_ConsentWarning", "A paired PC can drive this PC\u2019s gamepad output, and unless you limit it, its keyboard, mouse, and macros too."), // 1066
         assignments: "Allow Remote Assignment Changes", // 5725
-        assignNote: "Lets this peer assign its shared devices to this PC\u2019s existing virtual controllers. Turning this off preserves existing assignments." // 5728
+        assignNote: served("RemoteLink_AssignmentPermissionDescription", "Lets this peer assign its shared devices to this PC\u2019s existing virtual controllers. Turning this off preserves existing assignments.") // 5728
     };
     var BOXES = {
         gamepadOnly: { prop: "GamepadOnlyChecked", words: W.gamepadOnly, line: 48, resetLine: 50 },

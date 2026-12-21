@@ -32,6 +32,12 @@
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
     var args = window.__boxClick || {};
+    // The words the box serves for a key of PadForge's (data/words.js): the
+    // box's own where PlatformWords.cs gives them, PadForge's otherwise.
+    function served(key, english) {
+        var w = window.BoxStrings && window.BoxStrings.words && window.BoxStrings.words[key];
+        return w ? w[1] : english;
+    }
     var FILE = "Views/RemoteAssignmentsDialog.xaml";
     var out = B.result(FILE);
     // PadForge's words (Strings.resx at bb59658c8, line by key).
@@ -39,7 +45,7 @@
         assign: "Assign Shared Devices", // 5731
         titleStart: "Devices Shared with ", // 5734, before the other PC's name
         description: "Pick a device, then the controllers on that PC it should drive.", // 5737
-        shared: "Shared from This PC", // 5740
+        shared: served("RemoteLink_SharedFromThisPc", "Shared from This PC"), // 5740
         controllersStart: "Controllers on ", // 5741, before the other PC's name
         profileStart: "Active profile: ", // 5742, before the profile's name
         refresh: "Refresh", // 70
@@ -47,7 +53,7 @@
         allow: "Allow Remote Assignment Changes" // 5725
     };
     var STATUS = {
-        denied: "On the other PC, allow remote assignment changes for this PC under Remote Link > Paired PCs.", // 5745
+        denied: served("RemoteLink_AssignmentDenied", "On the other PC, allow remote assignment changes for this PC under Remote Link > Paired PCs."), // 5745
         unavailable: "The device or connection is unavailable. Reconnect and reopen this window.", // 5748
         stale: "Settings changed on the other PC. Review the assignments and try again.", // 5751
         timeout: "The other PC did not answer. Refresh to check whether the change was applied. Both PCs need a version that supports remote assignments.", // 5754

@@ -23,6 +23,12 @@
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
     var args = window.__boxClick || {};
+    // The words the box serves for a key of PadForge's (data/words.js): the
+    // box's own where PlatformWords.cs gives them, PadForge's otherwise.
+    function served(key, english) {
+        var w = window.BoxStrings && window.BoxStrings.words && window.BoxStrings.words[key];
+        return w ? w[1] : english;
+    }
     var out = B.result("Views/ExtrasPage.xaml");
     // PadForge's words (Strings.resx at bb59658c8, line by key).
     var W = {
@@ -32,7 +38,7 @@
         send: "Send It Elsewhere", // 442
         line: "Send controller motion to emulators.", // 450
         pageLine: "Send controller motion to emulators that read a DSU motion source.", // 467
-        hint: "In an emulator on this PC, add a motion source at 127.0.0.1 and this port.", // 470
+        hint: served("Extras_StatusHint_MotionServer", "In an emulator on this PC, add a motion source at 127.0.0.1 and this port."), // 470
         name: "Motion Server", // 799
         description: "DSU/CemuHook Motion Provider protocol server for gyro and accelerometer data.", // 800
         enable: "Enable DSU Motion Server (CemuHook Motion Provider Protocol)", // 801

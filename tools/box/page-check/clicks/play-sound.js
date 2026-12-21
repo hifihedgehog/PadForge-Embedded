@@ -42,6 +42,12 @@
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
     var args = window.__boxClick || {};
+    // The words the box serves for a key of PadForge's (data/words.js): the
+    // box's own where PlatformWords.cs gives them, PadForge's otherwise.
+    function served(key, english) {
+        var w = window.BoxStrings && window.BoxStrings.words && window.BoxStrings.words[key];
+        return w ? w[1] : english;
+    }
     var out = B.result("Views/PadPage.xaml");
     var DLG = "Views/PickSoundDialog.xaml";
     var startHash = location.hash, made = [], focused = false, padId = null, macroId = null, stepId = null, otherPads = [];
@@ -56,7 +62,7 @@
         loop: "Loop Until Stopped", // 4357
         loopTip: "Repeat the sound until a Stop Sounds action runs, or for While Held / Until Released macros, until the trigger is released", // 4358
         title: "Pick a Sound", // 4539
-        subtitle: "The sound plays through the controller" + APOS + "s speaker, or the PC" + APOS + "s when it has none.", // 4540
+        subtitle: served("PickSound_Subtitle", "The sound plays through the controller" + APOS + "s speaker, or the PC" + APOS + "s when it has none."), // 4540
         use: "Use Sound", // 4541
         browseFiles: "Browse Files" + HAND, // 4538
         cancel: "Cancel", // 63

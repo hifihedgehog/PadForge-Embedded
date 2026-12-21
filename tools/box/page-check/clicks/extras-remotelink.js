@@ -30,6 +30,12 @@
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
     var args = window.__boxClick || {};
+    // The words the box serves for a key of PadForge's (data/words.js): the
+    // box's own where PlatformWords.cs gives them, PadForge's otherwise.
+    function served(key, english) {
+        var w = window.BoxStrings && window.BoxStrings.words && window.BoxStrings.words[key];
+        return w ? w[1] : english;
+    }
     var out = B.result("Views/ExtrasPage.xaml");
     // PadForge's words (Strings.resx at bb59658c8, line by key).
     var W = {
@@ -38,7 +44,7 @@
         off: "Off", // 78
         stopped: "Stopped", // 85
         send: "Send It Elsewhere", // 442
-        line: "Drive the virtual controllers on another PC.", // 449
+        line: served("Extras_Tile_RemoteLink", "Drive the virtual controllers on another PC."), // 449
         noPaired: "No paired PCs.", // 514
         noNearby: "No unpaired PCs nearby.", // 516
         port: "Remote Link Port", // 804
@@ -47,17 +53,17 @@
         connect: "Connect by Address", // 1055
         go: "Pair / Connect", // 1056
         identity: "Pairing Identity", // 4440
-        secure: "Secure: This PC Only", // 4462
+        secure: served("RemoteLink_IdentityModeSecure", "Secure: This PC Only"), // 4462
         password: "Portable: Password Protected", // 4465
         open: "Portable: No Password", // 4468
         hintOpen: "Your identity travels on this drive with no prompt. Anyone holding the drive can use it, so keep it safe.", // 4474
         // Secure's hint less its aside on Windows accounts (pages/extras.js), 4477.
-        hintSecure: "Locked to this PC. Can\u2019t be moved to another machine.",
+        hintSecure: served("RemoteLink_IdentityHintSecure", "Locked to this PC. Can\u2019t be moved to another machine."),
         updated: "Identity protection updated.", // 4501
         failed: "Connect failed: {0}", // 4529
         listening: "Listening on {0}", // 4520
         auto: "Auto-Reconnect", // 4519
-        myCode: "This PC\u2019s Code" // 5517
+        myCode: served("Dashboard_RemoteLinkMyCode", "This PC\u2019s Code") // 5517
     };
     // The port the run moves the server to skips 27501, PadForge's LAN
     // discovery port (LinkDiscovery.cs 33), whose socket binds it with

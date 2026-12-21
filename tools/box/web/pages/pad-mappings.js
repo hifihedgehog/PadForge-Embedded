@@ -3947,10 +3947,14 @@
         if (!owns) return;
         var rows = arr(pad.Mappings).filter(function (m) { return !!m && owns(m, pad); });
         if (!rows.length) return;
-        var names = rows.map(function (r) { return r.TargetSettingName; }).join("|");
+        // SameChipRowSet (2259-2265): the cycle goes on only while the same
+        // row objects own the pipeline, in the same order. The page's model
+        // keeps one object for each of the box's (data/model.js), so a row
+        // the box makes again, or another pad's, starts the cycle over.
         var prev = sec.st.chipCycle[kind];
-        var next = prev && prev.names === names ? (prev.cursor + 1) % rows.length : 0;
-        sec.st.chipCycle[kind] = { names: names, cursor: next };
+        var same = !!prev && prev.rows.length === rows.length && prev.rows.every(function (r, i) { return r === rows[i]; });
+        var next = same ? (prev.cursor + 1) % rows.length : 0;
+        sec.st.chipCycle[kind] = { rows: rows, cursor: next };
         setOpen(rows[next].TargetSettingName);
     }
 
