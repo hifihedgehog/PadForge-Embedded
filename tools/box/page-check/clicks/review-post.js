@@ -244,8 +244,7 @@
             + Math.round(open.at - t0) + " ms with the press still the user's, handed the page a zip of " + bytes.length + " bytes at "
             + Math.round(link.at - t0) + " ms, served once, closed the review and left nothing waiting. While the save ran both buttons were off together in "
             + busyOff + " of " + busyReads + " reads, as CanSave was");
-        out.records.push({ file: RV, line: 187, check: "Save and Post reads PadForge's words 12 px after Save..., 40 high with 18 at each side, and is off exactly while Save... is. Pressed with the mouse it sends SaveAndPost_Click once: the page puts the summary on its clipboard, the same length Copy Summary gives, then opens PadForge's page where reports go in a new tab with no opener and no referrer while the press counts as the user's, then gets the recording as a zip through one hidden link to /transfer/, served once. The review closes and nothing waits on Home" });
-        out.records.push({ file: RV, line: 192, check: "the line under the buttons reads PadForge's Review_SaveAndPost_Line at 13 px in the secondary text color, 12 under the buttons and 24 in from each side" });
+        out.records.push({ file: RV, line: 187, check: "Save and Post reads PadForge's words 12 px after Save..., 40 high with 18 at each side, and is off exactly while Save... is. Pressed with the mouse it sends SaveAndPost_Click once: the page puts the summary on its clipboard, the same length Copy Summary gives, then opens PadForge's page where reports go in a new tab with no opener and no referrer while the press counts as the user's, then gets the recording as a zip through one hidden link to /transfer/, served once. The review closes and nothing waits on Home. The line under the buttons (192), PadForge's Review_SaveAndPost_Line, reads at 13 px in the secondary text color, 12 under the buttons and 24 in from each side" });
         out.ok = true;
     } catch (e) {
         out.ok = false;
