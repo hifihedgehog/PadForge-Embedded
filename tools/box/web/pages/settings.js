@@ -492,7 +492,7 @@
                 sent.push(whole);
                 m.src.set(m.vm, prop, whole);
             }
-            m.src.settle(m.vm, prop, shown);
+            m.src.settle(m.vm, prop, shown, sent);
             if (o.after) o.after();
         });
         m.src.watch(m.vm, prop, function (now) { if (!ours(sent, now)) shown(now); });

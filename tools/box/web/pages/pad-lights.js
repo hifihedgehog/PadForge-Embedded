@@ -1314,7 +1314,7 @@
             var value = box.boxNumber ? box.boxNumber.value : null;
             sent.push(value);
             src.set(row, "Leds", value);
-            src.settle(row, "Leds", shown);
+            src.settle(row, "Leds", shown, sent);
         });
         src.watch(row, "Leds", function (now) { if (!ours(sent, now)) shown(now); });
         return settingRow({ grow: true, valueWidth: 80, minHeight: 44 }).add(

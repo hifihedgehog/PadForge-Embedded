@@ -813,7 +813,7 @@
                     m.src.set(m.vm, prop, whole);
                 }
             }
-            m.src.settle(m.vm, prop, shown);
+            m.src.settle(m.vm, prop, shown, sent);
         }
         input.addEventListener("change", function () {
             window.clearTimeout(timer);
@@ -1637,7 +1637,7 @@
                 if (round !== typed) return;
                 sent.length = 0;
                 textShown(now);
-            });
+            }, sent);
         }
         function press(name) {
             chatCall(v, name);

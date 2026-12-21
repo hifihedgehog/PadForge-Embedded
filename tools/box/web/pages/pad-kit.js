@@ -404,10 +404,31 @@
     // member holds after it, taken, clamped or refused.
     // A set it cannot apply is logged and dropped with no answer
     // (Errors), and without this the control would keep a value the box
-    // never took.
-    var SETTLE_MS = 400;
-    Source.prototype.settle = function (obj, prop, fn) {
-        this.later(SETTLE_MS, function () { fn(obj[prop]); });
+    // never took. The page's model changes only when an answer comes
+    // (data/model.js, set), so until then it holds the value the write
+    // replaced. A control that keeps its writes the box has not answered
+    // passes them as sent, and settle waits while any is out, since the
+    // control shows nothing for its own answer when it comes (ours). On
+    // occasion a box busy with a new controller answered a strip's
+    // count later than SETTLE_MS, and the strip's number box showed the
+    // old count while the box held the new one. After SETTLE_TRIES checks
+    // the writes still out count as dropped and the held value shows.
+    // Only the latest settle on a list acts, so the wait runs from the
+    // last write.
+    var SETTLE_MS = 400, SETTLE_TRIES = 10;
+    Source.prototype.settle = function (obj, prop, fn, sent) {
+        var self = this, tries = 0, round = 0;
+        if (sent) round = sent.settling = (sent.settling || 0) + 1;
+        function check() {
+            if (sent && sent.settling !== round) return;
+            if (sent && sent.length && ++tries < SETTLE_TRIES) {
+                self.later(SETTLE_MS, check);
+                return;
+            }
+            if (sent) sent.length = 0;
+            fn(obj[prop]);
+        }
+        this.later(SETTLE_MS, check);
     };
 
     // Whether the box offers a command on an object: the commands it can
