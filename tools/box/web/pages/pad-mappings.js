@@ -3860,6 +3860,8 @@
         box.appendChild(title);
         var rows = h("div", "pm-tip-rows");
         chipTipRows(pad, chip.kind).forEach(function (r) {
+            // TipHeader (3283): a device's header, or the tail that counts
+            // the rows past the cap, across the three columns.
             if (r.IsHeader === true || r.IsTail === true) {
                 rows.appendChild(h("div", r.IsTail === true ? "pm-tip-head tail" : "pm-tip-head", r.Text || ""));
                 return;
