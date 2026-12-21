@@ -24,7 +24,8 @@ namespace BoxModel
     ///
     /// <para>The bridge starts as Supervisor starts it
     /// (Supervisor.cs 264-296) and stops as it stops it (321-342): SIGTERM
-    /// through pkill, then SIGKILL after 5 s. SIGTERM ends the bridge's event
+    /// through pkill, sent again until the bridge ends (StopBridge), then
+    /// SIGKILL after 5 s. SIGTERM ends the bridge's event
     /// loop and closes Raw Gadget, which takes the device off the computer
     /// (usbip-gadget.c 1247-1281). The bridge also ends on its own when its
     /// connection to the device ends (445-453).</para>
@@ -54,7 +55,7 @@ namespace BoxModel
     {
         private const string Bridge = "usbip-gadget";
         private const int RestartDelayMs = 1000, RestartLimit = 5, RestartWindowMs = 60000;
-        private const int StopWaitMs = 5000, KillWaitMs = 2000;
+        private const int StopWaitMs = 5000, StopAgainMs = 200, KillWaitMs = 2000;
 
         private readonly string _script, _trace;
         private readonly bool _asRoot;
@@ -125,9 +126,13 @@ namespace BoxModel
         public static void ClearLeftovers(bool asRoot = true)
         {
             if (!Running()) return;
-            Signal(asRoot, "-TERM");
             var waited = Stopwatch.StartNew();
-            while (Running() && waited.ElapsedMilliseconds < StopWaitMs) Thread.Sleep(50);
+            do
+            {
+                Signal(asRoot, "-TERM");
+                Thread.Sleep(50);
+            }
+            while (Running() && waited.ElapsedMilliseconds < StopWaitMs);
             if (Running()) Signal(asRoot, "-KILL");
         }
 
@@ -444,8 +449,14 @@ namespace BoxModel
             }
         }
 
-        /// <summary>Stops the bridge, waiting up to 5 s before it kills
-        /// it.</summary>
+        /// <summary>Stops the bridge, waiting up to 5 s before it kills it.
+        /// pkill finds the bridge by its name, so a stop sent before the
+        /// script has started the bridge reaches nothing. One that lands
+        /// between the bridge's look at its stop flag and its wait for the
+        /// next event does not end that wait (usbip-gadget.c, main). So the
+        /// stop is sent again every 200 ms until the script has ended, as the
+        /// bridge signals its own threads until they end (usbip-gadget.c,
+        /// join).</summary>
         private void StopBridge()
         {
             Process p;
@@ -462,8 +473,10 @@ namespace BoxModel
             {
                 if (!p.HasExited)
                 {
-                    Signal(_asRoot, "-TERM");
-                    if (!p.WaitForExit(StopWaitMs))
+                    long asked = _clock.ElapsedMilliseconds;
+                    do Signal(_asRoot, "-TERM");
+                    while (!p.WaitForExit(StopAgainMs) && _clock.ElapsedMilliseconds - asked < StopWaitMs);
+                    if (!p.HasExited)
                     {
                         _line("box-gadget: the bridge did not stop in 5 s and is killed");
                         Signal(_asRoot, "-KILL");
