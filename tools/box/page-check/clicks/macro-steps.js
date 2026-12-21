@@ -827,8 +827,8 @@
     // with the keys the map lacks left out, F13 to F24 and the number
     // pad's 0x67, 0x85 and 0x86, and All Keys every key of the map in its
     // order (KeyTargetPickerViewModel.cs 78-84 and 263-274). The box
-    // answers no input layout (winshim.c, GetKeyboardLayout), so the map
-    // is FullsizeIso's (257-258), whose 105 keys are below in its order,
+    // answers the US layout (winshim.c, GetKeyboardLayout), so the map is
+    // FullsizeAnsi's (257-258), whose 104 keys are below in its order,
     // each one first by its place (KeyboardFamilies.g.cs).
     var ROW_KEYS = "k1E,k1F,k20,k21,k22,k23,k24,k25,k26,k27";
     var F_KEYS = "k3A,k3B,k3C,k3D,k3E,k3F,k40,k41,k42,k43,k44,k45";
@@ -839,10 +839,10 @@
         "k29,k3A,k3B,k3C,k3D,k3E,k3F,k40,k41,k42,k43,k44,k45,k46,k47," +
         "k48,k35,k1E,k1F,k20,k21,k22,k23,k24,k25,k26,k27,k2D,k2E,k2A," +
         "k49,k4A,k4B,k53,k54,k55,k56,k2B,k14,k1A,k08,k15,k17,k1C,k18," +
-        "k0C,k12,k13,k2F,k30,k4C,k4D,k4E,k5F,k60,k61,k57,k39,k04,k16," +
-        "k07,k09,k0A,k0B,k0D,k0E,k0F,k33,k34,k32,k28,k5C,k5D,k5E,kE1," +
-        "k64,k1D,k1B,k06,k19,k05,k11,k10,k36,k37,k38,kE5,k52,k59,k5A," +
-        "k5B,k58,kE0,kE3,kE2,k2C,kE6,kE7,k65,kE4,k50,k51,k4F,k62,k63";
+        "k0C,k12,k13,k2F,k30,k31,k4C,k4D,k4E,k5F,k60,k61,k57,k39,k04," +
+        "k16,k07,k09,k0A,k0B,k0D,k0E,k0F,k33,k34,k28,k5C,k5D,k5E,kE1," +
+        "k1D,k1B,k06,k19,k05,k11,k10,k36,k37,k38,kE5,k52,k59,k5A,k5B," +
+        "k58,kE0,kE3,kE2,k2C,kE6,kE7,k65,kE4,k50,k51,k4F,k62,k63";
     // Each button of a list pressed in turn, its targets read back.
     async function groups(picker, list, sw, caution) {
         for (var i = 0; i < list.length; i++) {
@@ -882,8 +882,10 @@
     // The key picture of a key color step (14765 and 14873), drawn from
     // the step's KeyLights.Picture (pages/key-lights.js), the line under it
     // (14767 and 14875) and Select by Pressing Keys (14785 and 14887). The
-    // box answers no input layout, so the picture is FullsizeIso's, whose A,
-    // S and D are 0x04, 0x16 and 0x07. With the real mouse, a click on A
+    // box answers the US layout, so the picture is FullsizeAnsi's, whose A,
+    // S and D are 0x04, 0x16 and 0x07. Its 104 keys hold one backslash key,
+    // 0x31, where the ISO board's 105 hold two, 0x32 and 0x64
+    // (KeyboardFamilies.g.cs). With the real mouse, a click on A
     // picks it, numbered 1 in the step's color, and a second click drops it
     // (ClickBorder.cs 89-94, KeyLightsView.cs 455-459 and 472-523). With
     // full, a drag from A to D then adds the three keys the band meets, in
@@ -917,6 +919,9 @@
             }, 4000, name + " to draw as many lights as the box sent");
             var chips = lights.filter(function (l) { return l && l.Chip === true; }).length;
             out.notes.push(name + ": " + lights.length + " lights, " + (lights.length - chips) + " placed and " + chips + " chips");
+            if (lights.length - chips !== 104) throw new Error(name + " places " + (lights.length - chips) + " keys, not FullsizeAnsi's 104");
+            var slashes = lights.filter(function (l) { return l && l.Chip !== true && l.Legend === "\\"; }).length;
+            if (slashes !== 1) throw new Error(name + " holds " + slashes + " keys with the legend \\, not 1");
             function key(legend) {
                 for (var i = 0; i < lights.length; i++) {
                     if (lights[i] && lights[i].Chip !== true && lights[i].Legend === legend) return { index: lights[i].Index, el: els[i] };
@@ -1089,7 +1094,7 @@
         B.click(pf(fields, 14763), "the Keys reset (14763)");
         await keyTargets(picker, "", false, " after the Keys reset", sw, caution);
         await groups(picker, [
-            { line: 14771, name: "All Keys", want: ALL_KEYS, said: "the 105 keys of FullsizeIso in its order" },
+            { line: 14771, name: "All Keys", want: ALL_KEYS, said: "the 104 keys of FullsizeAnsi in its order" },
             { line: 14773, name: "Number Row", want: ROW_KEYS, said: text(ROW_KEYS) },
             { line: 14775, name: "F Keys", want: F_KEYS, said: text(F_KEYS) },
             { line: 14777, name: "Number Pad", want: PAD_KEYS, said: text(PAD_KEYS) },
