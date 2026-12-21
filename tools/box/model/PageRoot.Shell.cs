@@ -124,7 +124,13 @@ public sealed partial class PageRoot
         // dispatcher's next pass. arg: { "PadIndex": n }.
         Add(gw, typeof(PageRoot), "DeleteSlotDeferred", (_, a, _) =>
         {
-            if (TryPad(a, out int pad)) _shell.DeleteSlotDeferred(pad);
+            if (!TryPad(a, out int pad)) return;
+            // The box's Xbox 360 layout picks move with the slots PadForge
+            // moves down after the delete: the slots are read on the pass
+            // before DeleteSlotNow's and the picks moved on the pass after.
+            _core.Dispatcher.BeginInvoke(new Action(() => Xbox360Layouts.BeforeDelete(pad)));
+            _shell.DeleteSlotDeferred(pad);
+            _core.Dispatcher.BeginInvoke(new Action(Xbox360Layouts.AfterDelete));
         });
         // A type chip's bar: ShowTypeBar (5609-5712) makes the bar and
         // AddRetypeButtons fills it (5706-5707). arg: { "PadIndex": n }.

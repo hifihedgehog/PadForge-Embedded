@@ -32,6 +32,10 @@ namespace BoxModel
 
         static readonly object s_lock = new();
         static Dictionary<string, string> s_picks;
+        static readonly List<Xbox360LayoutBar> s_bars = new();
+        // A delete the picks wait on: the slot deleted and the slots made
+        // before it ran (BeforeDelete).
+        static (int Deleted, bool[] Before)? s_pending;
         static readonly Dictionary<string, bool> s_wired = new(StringComparer.OrdinalIgnoreCase);
 
         static string FilePath =>
@@ -57,7 +61,10 @@ namespace BoxModel
         public static string Get(int padIndex)
         {
             lock (s_lock)
+            {
+                ApplyPending();
                 return Picks().TryGetValue(padIndex.ToString(CultureInfo.InvariantCulture), out var v) ? v : Four;
+            }
         }
 
         /// <summary>Keeps the pad's pick, and writes the file through a
@@ -67,22 +74,104 @@ namespace BoxModel
         {
             lock (s_lock)
             {
+                ApplyPending();
                 var picks = Picks();
                 string key = padIndex.ToString(CultureInfo.InvariantCulture);
                 if (layout == Four) picks.Remove(key);
                 else picks[key] = layout;
-                try
-                {
-                    string path = FilePath, tmp = path + ".tmp";
-                    using (var f = new FileStream(tmp, FileMode.Create, FileAccess.Write))
-                    {
-                        JsonSerializer.Serialize(f, picks);
-                        f.Flush(flushToDisk: true);
-                    }
-                    File.Move(tmp, path, overwrite: true);
-                }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                Save(picks);
             }
+        }
+
+        /// <summary>Writes the picks to their file. Called under s_lock.</summary>
+        static void Save(Dictionary<string, string> picks)
+        {
+            try
+            {
+                string path = FilePath, tmp = path + ".tmp";
+                using (var f = new FileStream(tmp, FileMode.Create, FileAccess.Write))
+                {
+                    JsonSerializer.Serialize(f, picks);
+                    f.Flush(flushToDisk: true);
+                }
+                File.Move(tmp, path, overwrite: true);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        }
+
+        /// <summary>Notes that slot <paramref name="padIndex"/> is deleted
+        /// next. It runs on the model thread's dispatcher pass right before
+        /// DeleteSlotNow's, so the slots it reads are the ones that delete
+        /// starts from, and <see cref="AfterDelete"/> runs on the pass
+        /// after. PadForge compacts the slots after a delete, so each slot
+        /// above it moves down into the index it frees (InputService.cs
+        /// OnSlotDeleted and CompactSlotsForGaps), and moves by hand what it
+        /// keeps outside the profile, as it does each slot's sound volume.
+        /// The picks are kept by index, so they move the same way: the slots
+        /// left, in index order, onto 0, 1, 2 and on.</summary>
+        internal static void BeforeDelete(int padIndex)
+        {
+            lock (s_lock)
+                s_pending = (padIndex, (bool[])SettingsManager.SlotCreated.Clone());
+        }
+
+        /// <summary>Moves the picks if the delete ran, forgets the delete
+        /// if it did not, and shows each made bar its pad's pick.</summary>
+        internal static void AfterDelete()
+        {
+            Xbox360LayoutBar[] bars;
+            lock (s_lock)
+            {
+                ApplyPending();
+                s_pending = null;
+                bars = s_bars.ToArray();
+            }
+            foreach (var bar in bars) bar.Reload();
+        }
+
+        /// <summary>Moves the picks for the pending delete once PadForge has
+        /// compacted the slots: one slot fewer than before and no gap below
+        /// a made slot, the layout CompactSlotsForGaps leaves. A pad made
+        /// while the delete runs reads its pick through Get, which moves
+        /// them first. Called under s_lock.</summary>
+        static void ApplyPending()
+        {
+            if (s_pending is not (int deleted, bool[] before)) return;
+            if (deleted < 0 || deleted >= before.Length)
+            {
+                s_pending = null;
+                return;
+            }
+            var now = SettingsManager.SlotCreated;
+            int was = 0, left = 0;
+            foreach (bool c in before)
+                if (c) was++;
+            bool gap = false;
+            foreach (bool c in now)
+            {
+                if (!c) { gap = true; continue; }
+                if (gap) return;
+                left++;
+            }
+            if (!before[deleted] || left != was - 1) return;
+            s_pending = null;
+            var picks = Picks();
+            var moved = new Dictionary<string, string>(StringComparer.Ordinal);
+            for (int p = 0, rank = 0; p < before.Length; p++)
+            {
+                if (!before[p] || p == deleted) continue;
+                if (picks.TryGetValue(p.ToString(CultureInfo.InvariantCulture), out var v))
+                    moved[rank.ToString(CultureInfo.InvariantCulture)] = v;
+                rank++;
+            }
+            picks.Clear();
+            foreach (var kv in moved) picks[kv.Key] = kv.Value;
+            Save(picks);
+        }
+
+        internal static void Register(Xbox360LayoutBar bar)
+        {
+            lock (s_lock) s_bars.Add(bar);
         }
 
         /// <summary>Whether the profile presents HIDMaestro's wired XUSB
@@ -178,6 +267,7 @@ namespace BoxModel
             _pad = pad;
             _shown = ComputeShown();
             _layout = Xbox360Layouts.Get(pad.PadIndex);
+            Xbox360Layouts.Register(this);
             pad.PropertyChanged += (_, e) =>
             {
                 // PadForge raises AvailableProfiles when its catalog loads
@@ -228,6 +318,16 @@ namespace BoxModel
                 if (string.Equals(profiles[i].Id, id, StringComparison.OrdinalIgnoreCase))
                     return Xbox360Layouts.PresentsWired(profiles[i]);
             return false;
+        }
+
+        /// <summary>Takes its pad's pick again, as after a delete moved the
+        /// picks (Xbox360Layouts.BeforeDelete).</summary>
+        internal void Reload()
+        {
+            string layout = Xbox360Layouts.Get(_pad.PadIndex);
+            if (layout == _layout) return;
+            _layout = layout;
+            Raise(nameof(Layout));
         }
 
         void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
