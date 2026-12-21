@@ -9,10 +9,10 @@
 //   color at 13 px, 12 below the buttons and 24 in from each side (192-193).
 // - Copy Summary, pressed first, gives the summary's length on the page's
 //   clipboard. Save and Post pressed with the mouse sends SaveAndPost_Click
-//   once. The page then puts a text of that length on its clipboard, opens
-//   PadForge's page where reports go (UpdateService.cs 296 and 304) in a new
-//   tab with no opener and no referrer while the press still counts as the
-//   user's, and gets the zip through one hidden link to /transfer/, served
+//   once. While the press still counts as the user's, the page then puts a
+//   text of that length on its clipboard and opens PadForge's page where
+//   reports go (UpdateService.cs 296 and 304) in a new tab with no opener
+//   and no referrer, and it gets the zip through one hidden link to /transfer/, served
 //   once, in PadForge's order (RecordingReviewModel.cs 383-385). The review
 //   closes and nothing waits on Home (399-401).
 //
@@ -201,7 +201,7 @@
         // -- Save and Post --
         B.step("Save and Post");
         // While the save runs CanSave is false (RecordingReviewModel.cs
-        // 363-364), and both buttons go off together, read after each change
+        // 364-365), and both buttons go off together, read after each change
         // of either one's disabled until the review goes.
         var busyReads = 0, busyWrong = 0, busyOff = 0;
         var watch = new MutationObserver(function () {
@@ -221,6 +221,7 @@
             throw new Error("Save and Post gave " + kinds(n1).join(",") + ", not a copy, an open and a link in that order");
         var copy = got[0], open = got[1], link = got[2];
         if (copy.length !== summary) throw new Error("Save and Post copied " + copy.length + " characters, Copy Summary " + summary);
+        if (copy.active !== true) throw new Error("the copy came " + Math.round(copy.at - t0) + " ms after the press, when it no longer counted as the user's");
         if (open.url !== REPORTS) throw new Error("Save and Post opened another address than PadForge's page where reports go");
         if (open.target !== "_blank" || open.features !== "noopener,noreferrer") throw new Error("the tab opened with an opener or a referrer, or in this one");
         if (open.active !== true) throw new Error("the open came " + Math.round(open.at - t0) + " ms after the press, when it no longer counted as the user's");
@@ -244,7 +245,7 @@
             + Math.round(open.at - t0) + " ms with the press still the user's, handed the page a zip of " + bytes.length + " bytes at "
             + Math.round(link.at - t0) + " ms, served once, closed the review and left nothing waiting. While the save ran both buttons were off together in "
             + busyOff + " of " + busyReads + " reads, as CanSave was");
-        out.records.push({ file: RV, line: 187, check: "Save and Post reads PadForge's words 12 px after Save..., 40 high with 18 at each side, and is off exactly while Save... is. Pressed with the mouse it sends SaveAndPost_Click once: the page puts the summary on its clipboard, the same length Copy Summary gives, then opens PadForge's page where reports go in a new tab with no opener and no referrer while the press counts as the user's, then gets the recording as a zip through one hidden link to /transfer/, served once. The review closes and nothing waits on Home. The line under the buttons (192), PadForge's Review_SaveAndPost_Line, reads at 13 px in the secondary text color, 12 under the buttons and 24 in from each side" });
+        out.records.push({ file: RV, line: 187, check: "Save and Post reads PadForge's words 12 px after Save..., 40 high with 18 at each side, and is off exactly while Save... is. Pressed with the mouse it sends SaveAndPost_Click once. While the press counts as the user's, the page puts the summary on its clipboard, the same length Copy Summary gives, then opens PadForge's page where reports go in a new tab with no opener and no referrer, then gets the recording as a zip through one hidden link to /transfer/, served once. The review closes and nothing waits on Home. The line under the buttons (192), PadForge's Review_SaveAndPost_Line, reads at 13 px in the secondary text color, 12 under the buttons and 24 in from each side" });
         out.ok = true;
     } catch (e) {
         out.ok = false;
