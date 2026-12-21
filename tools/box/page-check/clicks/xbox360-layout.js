@@ -19,6 +19,12 @@
 // three picks as the page's picker writes it right after the slot's profile
 // changes, while the box makes the pad again, so the pick can reach the box
 // before or after the create reads it (Xbox360Layouts.Pick and AfterPlug).
+// With "burst": true it then sends two picks on the second slot at once,
+// four interfaces and the interface alone, and then four, each as the
+// page's picker writes it and before the box has answered the one before,
+// so a relayout thread that still waits or still starts the bridge meets
+// the later picks (BoxGadget.Relayout). It checks that the slot ends on
+// each burst's last pick and holds after each while the host is read.
 // The slots it made are deleted at the end, whatever happened before. The
 // notes name no device.
 (async function () {
@@ -151,6 +157,26 @@
         out.notes.push("hold 2: 4 slots, each on the interface alone");
         await B.sleep(hold);
 
+        if (args.burst === true) {
+            var bi = made[1];
+            var bursts = [[FOUR, ALONE], [FOUR, ALONE, FOUR, ALONE]];
+            for (var s = 0; s < bursts.length; s++) {
+                B.step("burst " + (s + 1));
+                await open(bi);
+                var bb = bar(bi), picks = bursts[s], last = picks[picks.length - 1];
+                if (bb.Layout !== ALONE) throw new Error("slot " + (bi + 1) + " holds " + bb.Layout + " before burst " + (s + 1));
+                picks.forEach(function (id) { M.set(bb, "Layout", id); });
+                await B.sleep(10000);
+                var bp = await open(bi);
+                if (bar(bi).Layout !== last || B.comboShows(bp) !== nameOf(bar(bi), last))
+                    throw new Error("slot " + (bi + 1) + " does not end burst " + (s + 1) + " on its last pick");
+                out.notes.push("burst " + (s + 1) + ": " + picks.length + " picks sent at once on slot " + (bi + 1)
+                    + ", and the box keeps " + nameOf(bar(bi), last));
+                out.notes.push("hold " + (s + 3) + ": 4 slots, each on the interface alone");
+                await B.sleep(hold);
+            }
+        }
+
         if (args.race === true)
             out.records.push({ line: 303, check: "the Xbox 360 layout pick written as each of 3 Xbox slots was made again on the wired "
                 + "profile on the loopback host, kept on each, beside a fourth slot's four interfaces, then a pick of four interfaces "
@@ -159,6 +185,9 @@
             out.records.push({ line: 303, check: "the Xbox 360 layout pick beside the HIDMaestro profile on 4 Xbox slots on the loopback host: "
                 + "the box's words, 3 picks of the interface alone, a pick of four interfaces the port refused with the kept pick shown, "
                 + "and the last slot moved to the interface alone" });
+        if (args.burst === true)
+            out.records.push({ line: 303, check: "the Xbox 360 layout pick sent 2 and then 4 times at once on one of 4 Xbox slots on the loopback "
+                + "host, each pick before the box answered the one before, and the slot ending on the last pick of each (BoxGadget.Relayout)" });
         out.ok = true;
     } catch (e) {
         out.ok = false;
