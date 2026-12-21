@@ -229,7 +229,9 @@
     --ScrollBarThumbFill: #3A4760;
     --ScrollBarTrackFillPointerOver: #121925;          /* EmberTheme.cs 416 */
     --ScrollBarButtonArrowForeground: #A9B4C4;         /* EmberTheme.cs 417 */
-    --ToolTipBackground: #18202E;
+    --ToolTipBackground: #18202E;                      /* EmberTheme.cs 425 */
+    --ToolTipBorderBrush: #2A3546;                     /* EmberTheme.cs 426 */
+    --ToolTipForeground: #EEF2F7;                      /* EmberTheme.cs 427 */
     --SliderTrackFill: #2A3546;                        /* EmberTheme.cs 292 */
     --SliderTrackFillPointerOver: #2A3546;             /* EmberTheme.cs 293 */
     --SliderThumbBackground: #FF6B2C;                  /* EmberTheme.cs 294 */

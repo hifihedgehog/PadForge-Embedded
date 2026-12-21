@@ -3831,17 +3831,45 @@
         return C;
     }
 
-    // A chip's tooltip: its word, then the rows PadForge lists under it
-    // (PipelineTipRowTemplate, 3281-3319), or Shift Layers' summary.
-    function chipTip(pad, chip) {
-        if (chip.kind === "Shift") return typeof pad.PipelineShiftSummary === "string" ? pad.PipelineShiftSummary : "";
-        var lines = [chip.word];
-        arr(pad["Pipeline" + chip.kind + "TipRows"]).forEach(function (r) {
-            if (!r) return;
-            if (r.IsHeader === true || r.IsTail === true) lines.push(r.Text || "");
-            else lines.push((r.Output || "") + " ← " + (r.Detail || ""));
+    // A chip's tooltip (3326-3336, 3362-3372, 3399-3401, 3427-3437 and
+    // 3464-3474): the cold flame and the chip's word over the rows PadForge
+    // lists under it (PipelineTipRowTemplate, 3281-3319), or Shift Layers'
+    // summary. pad-mappings.css draws them.
+    var TIP_ARROW = String.fromCharCode(0x2190);
+
+    function chipTipRows(pad, kind) {
+        return arr(pad["Pipeline" + kind + "TipRows"]).filter(Boolean);
+    }
+
+    // What a chip's tooltip shows, as one string, to tell when it changes.
+    // PadForge swaps a listing only when it differs, so an open tooltip is
+    // drawn again only then (PadViewModel.cs 2567-2580).
+    function chipTipKey(pad, kind) {
+        if (kind === "Shift") return typeof pad.PipelineShiftSummary === "string" ? pad.PipelineShiftSummary : "";
+        return JSON.stringify(chipTipRows(pad, kind).map(function (r) {
+            return [r.IsHeader === true, r.IsTail === true, r.Text || "", r.Output || "", r.Detail || ""];
+        }));
+    }
+
+    function chipTipContent(pad, chip) {
+        if (chip.kind === "Shift") return h("div", "pm-tip-shift", chipTipKey(pad, "Shift"));
+        var box = h("div");
+        var title = h("div", "pm-tip-title");
+        title.appendChild(chipFlame(false));
+        title.appendChild(h("span", null, chip.word));
+        box.appendChild(title);
+        var rows = h("div", "pm-tip-rows");
+        chipTipRows(pad, chip.kind).forEach(function (r) {
+            if (r.IsHeader === true || r.IsTail === true) {
+                rows.appendChild(h("div", r.IsTail === true ? "pm-tip-head tail" : "pm-tip-head", r.Text || ""));
+                return;
+            }
+            rows.appendChild(h("span", "pm-tip-out", r.Output || ""));
+            rows.appendChild(h("span", "pm-tip-arrow", TIP_ARROW));
+            rows.appendChild(h("span", "pm-tip-detail", r.Detail || ""));
         });
-        return lines.join("\n");
+        box.appendChild(rows);
+        return box;
     }
 
     function renderChips() {
@@ -3849,18 +3877,18 @@
         C.el.hidden = !isList();
         C.inner.textContent = "";
         C.inner.hidden = !(pad && pad.HasAnyPipelineChips === true);
-        if (C.el.hidden || C.inner.hidden) return;
-        CHIPS.forEach(function (chip) {
-            if (pad["Pipeline" + chip.kind + "Active"] !== true) return;
-            var el = h("span", "pm-chip");
-            el.setAttribute("role", "button");
-            el.setAttribute("data-kind", chip.kind);
-            el.appendChild(chipFlame(pad["Pipeline" + chip.kind + "Live"] === true));
-            el.appendChild(h("span", null, chip.word));
-            var tip = chipTip(pad, chip);
-            if (tip) el.title = tip;
-            C.inner.appendChild(el);
-        });
+        if (!C.el.hidden && !C.inner.hidden) {
+            CHIPS.forEach(function (chip) {
+                if (pad["Pipeline" + chip.kind + "Active"] !== true) return;
+                var el = h("span", "pm-chip");
+                el.setAttribute("role", "button");
+                el.setAttribute("data-kind", chip.kind);
+                el.appendChild(chipFlame(pad["Pipeline" + chip.kind + "Live"] === true));
+                el.appendChild(h("span", null, chip.word));
+                C.inner.appendChild(el);
+            });
+        }
+        tipFollow();
     }
 
     // PipelineChip_Click (PadPage.xaml.cs 2273-2318): Shift Layers moves to
@@ -3890,6 +3918,238 @@
         var next = prev && prev.names === names ? (prev.cursor + 1) % rows.length : 0;
         sec.st.chipCycle[kind] = { names: names, cursor: next };
         setOpen(rows[next].TargetSettingName);
+    }
+
+    // The chips' tooltips, run as WPF's tooltip service runs a tooltip
+    // (PopupControlService.cs in the wpf clone at 3cff265, the same file as
+    // on .NET 10's release branch, which PadForge builds on). A chip is a
+    // tooltip's owner, known by its kind, since the page draws its chips
+    // again at each change where PadForge's stay put. A move onto another
+    // element asks for that element's owner (OnMouseMove, 131-159). An ask
+    // for the owner the pointer has not left since its last ask goes no
+    // further, nor does one for an owner whose tooltip is up or waiting
+    // (BeginShowToolTip, 298-319). A tooltip then opens 1000 after the ask
+    // (InitialShowDelay, ToolTipService.cs 393-397), at once in the 100
+    // after another closed (BetweenShowDelay, 426-430, and CloseToolTip,
+    // 602-614), or, while another is up, 73 after the pointer last moved
+    // (ShortDelay, 1732, and 323-393). An open one stays while the pointer
+    // stays inside the convex hull of its chip and its popup, margin and
+    // all (SetSafeArea, 834-908, and ToolTip.GetScreenRect, ToolTip.cs
+    // 563-573), and time never closes it (ShowDuration Int32.MaxValue,
+    // ToolTipService.cs 360-364). A press or a release anywhere closes it,
+    // as does a move with a button held (44-50, 117-120 and 190-192), and so
+    // does the pointer's leaving the window, which also forgets the last
+    // owner (87-100). A chip holds no focus, so no key opens one.
+    var TIP_DELAY = 1000, TIP_BETWEEN = 100, TIP_SHORT = 73, TIP_FADE = 150, TIP_MARGIN = 15;
+    // The tooltip goes under the pointer's box (Popup.cs 2697-2715), which
+    // runs from 1 pixel over the pointer to 1 pixel past the cursor's foot,
+    // the cursor's height under its hot spot, as GetMouseCursorSize reads it
+    // from the cursor itself (2724-2840). A page cannot read the cursor. On Windows' hand, which
+    // the chips show (3263), those steps read 32 rows of 48 at 150 percent
+    // with the hot spot on the top row, 33 device pixels under the pointer,
+    // which is 22 on the page. The box is under the pointer's box, or over
+    // it where the screen has no room below (Bottom's pairs for Mouse,
+    // 2503-2515), placed by Kit.placePopup.
+    var TIP_UNDER = 22;
+    var tip = { over: null, owner: null, pending: null, current: null, closing: null, quick: false, quickTimer: 0, seen: false, x: 0, y: 0 };
+
+    function tipOwnerAt(node) {
+        var chip = node && node.closest ? node.closest(".pm-chip") : null;
+        return chip && sec && sec.chips && sec.chips.inner.contains(chip) ? chip.getAttribute("data-kind") : null;
+    }
+
+    function chipEl(kind) {
+        return sec && sec.chips ? sec.chips.inner.querySelector('.pm-chip[data-kind="' + kind + '"]') : null;
+    }
+
+    function onTipMove(e) {
+        if (!sec) return;
+        if (e.buttons & 3) { tipDismissAll(); return; }
+        tip.seen = true;
+        tip.x = e.clientX;
+        tip.y = e.clientY;
+        if (tip.current && !inHull(tip.current.hull, tip.x, tip.y)) tipDismissCurrent();
+        if (e.target !== tip.over) {
+            tip.over = e.target;
+            tipBegin(tipOwnerAt(e.target));
+        } else if (tip.pending && tip.pending.short) {
+            global.clearTimeout(tip.pending.timer);
+            if (!tip.current) tipPromote();
+            else tip.pending.timer = global.setTimeout(tipPromote, TIP_SHORT);
+        }
+    }
+
+    function onTipOut(e) {
+        if (e.relatedTarget) return;
+        tipDismissAll();
+        tip.over = null;
+        tip.owner = null;
+        tip.seen = false;
+    }
+
+    function tipBegin(o) {
+        if (o === tip.owner) return;
+        tip.owner = o;
+        if (tip.pending && tip.pending.owner !== o) tipDismissPending();
+        if (o === null || (tip.pending && tip.pending.owner === o) || (tip.current && tip.current.owner === o)) return;
+        var short = !tip.quick && !!tip.current;
+        tip.pending = { owner: o, short: short, timer: 0 };
+        if (tip.quick) tipPromote();
+        else tip.pending.timer = global.setTimeout(tipPromote, short ? TIP_SHORT : TIP_DELAY);
+    }
+
+    // PromotePendingToolTipToCurrent and ShowToolTip (396-485): what is up
+    // or waiting closes, a tooltip still fading out goes at once, and the
+    // chip's tooltip opens at the pointer.
+    function tipPromote() {
+        var o = tip.pending ? tip.pending.owner : null;
+        tipDismissAll();
+        if (o !== null) tipShow(o);
+    }
+
+    function tipShow(o) {
+        tipResetQuick();
+        tipForceClose();
+        var chip = null, el = chipEl(o);
+        CHIPS.forEach(function (c) { if (c.kind === o) chip = c; });
+        if (!chip || !el || !sec.pad) return;
+        var popup = h("div", "pm-tip-popup"), box = h("div", "pm-tip"), inner = h("div", "pm-tip-in");
+        popup.appendChild(box);
+        box.appendChild(inner);
+        inner.appendChild(chipTipContent(sec.pad, chip));
+        document.body.appendChild(popup);
+        var at = { left: tip.x, top: tip.y - 1 / (global.devicePixelRatio || 1), right: tip.x, bottom: tip.y + TIP_UNDER };
+        var target = { getBoundingClientRect: function () { return at; } };
+        Kit.placePopup(popup, target, "bottom", null, TIP_MARGIN);
+        if (Kit.animationsOn()) popup.classList.add("opening");
+        tip.current = {
+            owner: o, chip: chip, popup: popup, inner: inner, target: target, key: chipTipKey(sec.pad, o),
+            size: sizeOf(popup), hull: hullOf([el.getBoundingClientRect(), popup.getBoundingClientRect()])
+        };
+    }
+
+    function sizeOf(node) {
+        var r = node.getBoundingClientRect();
+        return r.width + "x" + r.height;
+    }
+
+    function tipDismissPending() {
+        if (!tip.pending) return;
+        global.clearTimeout(tip.pending.timer);
+        tip.pending = null;
+    }
+
+    // CloseToolTip (562-617): the tooltip fades out and goes, and for the
+    // 100 after another opens at once.
+    function tipDismissCurrent() {
+        var c = tip.current;
+        if (!c) return;
+        tip.current = null;
+        tipForceClose();
+        if (Kit.animationsOn()) {
+            c.popup.classList.remove("opening");
+            c.popup.classList.add("closing");
+            tip.closing = { popup: c.popup, timer: global.setTimeout(tipForceClose, TIP_FADE) };
+        } else if (c.popup.parentNode) {
+            c.popup.parentNode.removeChild(c.popup);
+        }
+        tipResetQuick();
+        tip.quick = true;
+        tip.quickTimer = global.setTimeout(tipResetQuick, TIP_BETWEEN);
+    }
+
+    function tipDismissAll() {
+        tipDismissPending();
+        tipDismissCurrent();
+    }
+
+    function tipForceClose() {
+        var c = tip.closing;
+        if (!c) return;
+        tip.closing = null;
+        global.clearTimeout(c.timer);
+        if (c.popup.parentNode) c.popup.parentNode.removeChild(c.popup);
+    }
+
+    function tipResetQuick() {
+        global.clearTimeout(tip.quickTimer);
+        tip.quickTimer = 0;
+        tip.quick = false;
+    }
+
+    // At unmount the chips leave the page, and their tooltip goes with
+    // them, where WPF closes it at the next move once its owner has left
+    // the window (MouseHasLeftSafeArea, 910-924).
+    function tipReset() {
+        tipDismissPending();
+        var c = tip.current;
+        tip.current = null;
+        if (c && c.popup.parentNode) c.popup.parentNode.removeChild(c.popup);
+        tipForceClose();
+        tipResetQuick();
+        tip.over = null;
+        tip.owner = null;
+        tip.seen = false;
+    }
+
+    // After the chips are drawn again, an open tooltip shows the box's rows
+    // anew where they changed. It is placed again only when that changes
+    // its size, on the pointer's box it opened on (OnWindowResize, Popup.cs
+    // 1855-1875, with the box kept from the opening, 2304-2315). Then the
+    // element under a still pointer is asked again, as WPF moves the mouse
+    // in place when what lies under it may have changed (MouseDevice.cs
+    // 862-866, through Synchronize, 872-910).
+    function tipFollow() {
+        var c = tip.current;
+        if (c && sec.pad) {
+            var key = chipTipKey(sec.pad, c.owner);
+            if (key !== c.key) {
+                c.key = key;
+                c.inner.textContent = "";
+                c.inner.appendChild(chipTipContent(sec.pad, c.chip));
+                var size = sizeOf(c.popup);
+                if (size !== c.size) {
+                    c.size = size;
+                    Kit.placePopup(c.popup, c.target, "bottom", null, TIP_MARGIN);
+                }
+            }
+        }
+        if (!tip.seen) return;
+        var node = document.elementFromPoint(tip.x, tip.y);
+        if (node !== tip.over) {
+            tip.over = node;
+            tipBegin(tipOwnerAt(node));
+        }
+    }
+
+    // The convex hull of the rectangles' corners, by Andrew's monotone
+    // chain, the region WPF's ConvexHull holds (1352-1660), and whether a
+    // point lies in it or on its edge.
+    function hullOf(rects) {
+        var pts = [];
+        rects.forEach(function (r) {
+            pts.push([r.left, r.top], [r.right, r.top], [r.right, r.bottom], [r.left, r.bottom]);
+        });
+        pts.sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; });
+        function turn(o, a, b) { return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); }
+        function chain(list) {
+            var out = [];
+            list.forEach(function (p) {
+                while (out.length >= 2 && turn(out[out.length - 2], out[out.length - 1], p) <= 0) out.pop();
+                out.push(p);
+            });
+            out.pop();
+            return out;
+        }
+        return chain(pts).concat(chain(pts.slice().reverse()));
+    }
+
+    function inHull(hull, x, y) {
+        for (var i = 0; i < hull.length; i++) {
+            var a = hull[i], b = hull[(i + 1) % hull.length];
+            if ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) < 0) return false;
+        }
+        return true;
     }
 
     // The list (3828-4318)
@@ -5928,6 +6188,10 @@
         root.appendChild(sec.chips.el);
         root.addEventListener("keydown", onRootKey, true);
         document.addEventListener("keydown", onPageKey);
+        document.addEventListener("pointermove", onTipMove, true);
+        document.addEventListener("pointerdown", tipDismissAll, true);
+        document.addEventListener("pointerup", tipDismissAll, true);
+        document.addEventListener("pointerout", onTipOut, true);
         el.appendChild(root);
         UI.upgrade(sec.head.el);
         if (sec.pad) hear(sec.pad, "*", onPadChange, sec.padOffs);
@@ -5950,6 +6214,11 @@
     function unmount() {
         if (!sec) return;
         document.removeEventListener("keydown", onPageKey);
+        document.removeEventListener("pointermove", onTipMove, true);
+        document.removeEventListener("pointerdown", tipDismissAll, true);
+        document.removeEventListener("pointerup", tipDismissAll, true);
+        document.removeEventListener("pointerout", onTipOut, true);
+        tipReset();
         stop(sec.offs);
         stop(sec.padOffs);
         stop(sec.headOffs);

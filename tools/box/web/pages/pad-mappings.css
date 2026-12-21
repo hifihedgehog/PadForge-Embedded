@@ -501,6 +501,85 @@
 .pm-chip .flame { margin-right: 5px; }
 .pm-chip .flame.lit { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--EmberColor) 50%, transparent)); }
 
+/* A chip's tooltip (3326-3474) in WPF-UI's ToolTip (wpfui ToolTip.xaml
+   13-65) with PadForge's changes (App.xaml 1589-1604): a box at most 420
+   wide, edge included, 8 inside an edge of 1 with corners of 4 and 4 more
+   around its content, on a shadow 10 soft and 5 under it, #202020 at
+   0.135, the body face at 12 on lines of 16, left aligned. Its words wrap
+   only where a part sets wrapping, and the rest is cut at the content's
+   edge (App.xaml 1591-1595). The popup keeps 15 around the box for the
+   shadow (EffectThicknessDecorator Thickness 15, ToolTip.xaml 30, which
+   becomes the ToolTip's Margin, EffectThicknessDecorator.cs 163-166 and
+   197-203). The pointer goes through it to what is under it, as a tooltip's
+   window takes no mouse (ToolTip.cs 500-508). It fades in and out over 0.15
+   (Popup.cs 1698-1716 and 2901-2902, PopupRoot.cs 290-294), as Windows fades
+   tooltips unless its settings say not to (SystemParameters.cs 1427-1439),
+   here unless the browser asks for less motion. */
+.pm-tip-popup {
+    position: fixed;
+    left: 0;
+    top: 0;
+    z-index: 1000;
+    width: max-content;
+    padding: 15px;
+    pointer-events: none;
+}
+.pm-tip-popup.opening { animation: pm-tip-in 0.15s linear; }
+.pm-tip-popup.closing { animation: pm-tip-out 0.15s linear forwards; }
+@keyframes pm-tip-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+@keyframes pm-tip-out {
+    from { opacity: 1; }
+    to { opacity: 0; }
+}
+.pm-tip {
+    box-sizing: border-box;
+    max-width: 420px;
+    padding: 8px;
+    border: var(--Hairline) solid var(--ToolTipBorderBrush);
+    border-radius: 4px;
+    background: var(--ToolTipBackground);
+    box-shadow: 0 5px 10px rgba(32, 32, 32, 0.135);
+    color: var(--ToolTipForeground);
+    font-family: var(--BodyFontFamily);
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 16px;
+    text-align: left;
+}
+.pm-tip-in { margin: 4px; overflow: hidden; }
+
+/* Its head: the cold flame 5 before the chip's word, SemiBold, 3 over the
+   rows. A row follows PipelineTipRowTemplate (3281-3319): a device's
+   header, SemiBold in the secondary text color with 6 over it and 2 under,
+   or the "+N" tail the same at the normal weight in the tertiary, or a
+   line 1 over and 1 under, its output SemiBold in EmberHot, the arrow 8
+   from each side in the tertiary and its sources in the secondary with
+   tabular figures, cut with an ellipsis past 300. The outputs share one
+   width (SharedSizeGroup PipelineTipOutput). Shift Layers' summary wraps
+   (3399-3401). */
+.pm-tip-title { display: flex; align-items: center; margin-bottom: 3px; font-weight: 600; white-space: nowrap; }
+.pm-tip-title .flame { flex: none; margin-right: 5px; }
+/* A header spans the three columns, so the sources' column is the one
+   that can stretch: a header sizes only that column, as in WPF each row
+   is its own Grid and only the outputs share a width. */
+.pm-tip-rows { display: grid; grid-template-columns: max-content max-content 1fr; white-space: nowrap; }
+.pm-tip-head { grid-column: 1 / -1; margin: 6px 0 2px; color: var(--TextFillColorSecondaryBrush); font-weight: 600; }
+.pm-tip-head.tail { color: var(--TextFillColorTertiaryBrush); font-weight: 400; }
+.pm-tip-out { margin: 1px 0; color: var(--EmberHotBrush); font-weight: 600; }
+.pm-tip-arrow { margin: 1px 8px; color: var(--TextFillColorTertiaryBrush); }
+.pm-tip-detail {
+    max-width: 300px;
+    margin: 1px 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--TextFillColorSecondaryBrush);
+    font-variant-numeric: tabular-nums;
+}
+.pm-tip-shift { overflow-wrap: break-word; }
+
 /* A Keyboard + Mouse slot's foot (KbmDeviceBar, 4327-4411): 20 in at its
    start, 12 at its end and 10 over and under, with a hairline over it but
    for right under the picture (4331-4343). Its parts wrap 20 apart with 8
