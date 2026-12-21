@@ -180,6 +180,49 @@
 .lights-section .lightbar-hex-label { margin-left: 8px; color: var(--TextFillColorSecondaryBrush); }
 .lights-section .text-box.lightbar-hex { justify-self: start; width: 100px; padding: 4px 8px; font-variant-numeric: tabular-nums; }
 
+/* The Key Colors card (12379-12666). Its Reset All stands 12 after the
+   chip (12410-12412). */
+.lights-section .ui-button.key-colors-reset { margin-left: 12px; }
+
+/* The layers (12417-12451): a WrapPanel 8 over Other Lights. A chip is
+   WPF-UI's RadioButton (RadioButton.xaml 25-104), 120 wide and 32 tall at
+   the least inside its padding of 10 by 4, 4 to its right and under it.
+   The layer's dot is 8 across, centered, 6 before its name. */
+.lights-section .key-colors-layers { display: flex; flex-wrap: wrap; align-items: flex-start; margin-bottom: 8px; }
+.lights-section .ui-radio.key-colors-layer { box-sizing: border-box; min-width: 120px; min-height: 40px; margin: 0 4px 4px 0; padding: 4px 10px; }
+.lights-section .key-colors-layer .ui-radio-text { display: inline-flex; align-items: center; }
+.lights-section .key-colors-layer-dot { flex: none; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; }
+
+/* Other Lights (12455-12464): a horizontal StackPanel 8 over what follows,
+   the ComboBox centered on the words. */
+.lights-section .key-colors-others { display: flex; align-items: center; margin-bottom: 8px; }
+.lights-section .key-colors-others-slot { display: flex; align-items: center; }
+
+/* The card's color boxes (12465-12468, 12563-12565): at the left as wide
+   as what they hold, the color Other Lights shows 12 over the picture and
+   the color the selection takes 8 over the coloring buttons, each picker
+   12 over what follows (12470, 12567). */
+.lights-section .key-colors-box { align-self: flex-start; width: fit-content; max-width: 100%; }
+.lights-section .key-colors-background { margin-bottom: 12px; }
+.lights-section .key-colors-paint { margin-bottom: 8px; }
+.lights-section .key-colors-box > .ui-color-picker { margin-bottom: 12px; }
+
+/* The picture's lines (12519-12523): the hint in ember, wrapping, 4 over
+   the selection's summary, which stands in the secondary color 8 over the
+   buttons. */
+.lights-section .key-colors-hint { margin-bottom: 4px; color: var(--EmberTextBrush); overflow-wrap: break-word; }
+.lights-section .key-colors-summary { margin-bottom: 8px; color: var(--TextFillColorSecondaryBrush); }
+
+/* The selecting and coloring buttons (KeyColorButton, 12398-12401, and the
+   ToggleButton, 12555): WrapPanels of WPF-UI's Button padded 10 by 4, 6 to
+   the right of and under each, the selecting row 6 over the color box. A
+   glyph's ink stands 6 before its words, as on Add Color. */
+.lights-section .key-colors-buttons { display: flex; flex-wrap: wrap; align-items: flex-start; }
+.lights-section .key-colors-selecting { margin-bottom: 6px; }
+.lights-section .ui-button.key-colors-button,
+.lights-section .ui-toggle-button.key-colors-toggle { flex: none; margin: 0 6px 6px 0; padding: 4px 10px; }
+.lights-section .ui-button.key-colors-button > .ui-symbol { margin: 0 4px 0 -2px; }
+
 /* A block's swatch line (11340-11355, 11502-11525) and a palette color's
    hex line (10999-11017), 8 over what follows: the color 36 by 28 inside
    the control stroke, corners 4, and in a band's line and a palette

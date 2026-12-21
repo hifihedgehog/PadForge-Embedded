@@ -2921,22 +2921,8 @@
             && row.IsMouseMotionSource !== true && row.ShouldShowEmptyDirectionHint !== true;
     }
 
-    // HexToBrushConverter: #RGB, #ARGB, #RRGGBB or #AARRGGBB, alpha first,
-    // or a color's name. Anything else, a blank included, is #555555.
-    function hexToCss(v) {
-        var s = typeof v === "string" ? v.trim() : "";
-        var m = /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.exec(s);
-        if (m) {
-            var x = m[1];
-            if (x.length <= 4) x = x.split("").map(function (c) { return c + c; }).join("");
-            var a = x.length === 8 ? parseInt(x.slice(0, 2), 16) / 255 : 1;
-            var rgb = x.slice(-6);
-            return "rgba(" + parseInt(rgb.slice(0, 2), 16) + ", " + parseInt(rgb.slice(2, 4), 16) + ", "
-                + parseInt(rgb.slice(4, 6), 16) + ", " + Math.round(a * 1000) / 1000 + ")";
-        }
-        if (/^[a-z]+$/i.test(s) && global.CSS && CSS.supports && CSS.supports("color", s)) return s;
-        return "#555555";
-    }
+    // HexToBrushConverter, the section kit's (pad-kit.js).
+    var hexToCss = Kit.hexToCss;
 
     var measurer = null;
     function textWidth(text, font) {

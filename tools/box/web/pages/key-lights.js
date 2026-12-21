@@ -11,10 +11,12 @@
 // picture, and the keys pressed while Select by Pressing Keys is on.
 //
 // BoxKeyLights.picture(src, holder, picker, name) draws the picture a
-// holder sends as its Picture (MacroAction.KeyLights on the box) for picker,
-// whose PickByPressing turns picking by pressing on, and returns its element.
-// name is what a screen reader calls the picture. Every listener it adds is
-// src's.
+// holder sends as its Picture (MacroAction.KeyLights and
+// PadViewModel.KeyColorsLights on the box) for picker, whose PickByPressing
+// turns picking by pressing on, and returns its element. name is what a
+// screen reader calls the picture. pickToggle and pickHint make Select by
+// Pressing Keys and the line under the picture for the same picker. Every
+// listener they add is src's.
 (function (global) {
     "use strict";
 
@@ -502,5 +504,47 @@
         return wrap;
     }
 
-    global.BoxKeyLights = { picture: picture };
+    // Select by Pressing Keys (PadPage.xaml 12555-12559 on the Key Colors
+    // card, 14785-14788 and 14887-14890 on the key colors steps): a
+    // ToggleButton in WPF-UI's style (controls/controls.css), its IsChecked
+    // bound TwoWay to the picker's PickByPressing, with its tooltip. A click
+    // turns it over and writes the picker's PickByPressing
+    // (ToggleButton.OnClick and OnToggle, ToggleButton.cs 245-249 and
+    // 323-335), which shows the line under the picture and sends the keys
+    // to the picture (KeyLightsView.cs 219-227). It is disabled where the
+    // box sent no picker. words and tip are its words and its tooltip, and
+    // cls places it in its panel.
+    function pickToggle(src, picker, words, tip, cls) {
+        var b = h("button", "ui-toggle-button " + cls, words);
+        b.type = "button";
+        b.title = tip;
+        function shown(v) { b.setAttribute("aria-pressed", v === true ? "true" : "false"); }
+        if (!picker) {
+            shown(false);
+            b.disabled = true;
+            return b;
+        }
+        shown(picker.PickByPressing);
+        b.addEventListener("click", function () {
+            var on = b.getAttribute("aria-pressed") !== "true";
+            shown(on);
+            src.set(picker, "PickByPressing", on);
+            src.settle(picker, "PickByPressing", shown);
+        });
+        src.watch(picker, "PickByPressing", shown);
+        return b;
+    }
+
+    // The line under the picture (12519-12521 on the card, 14767 and 14875
+    // on the steps): its words in the ember text color, wrapping, 4 over
+    // what follows, shown while the picker's PickByPressing is true.
+    function pickHint(src, picker, words, cls) {
+        var hint = h("div", cls, words);
+        function shown() { K.show(hint, !!picker && picker.PickByPressing === true); }
+        shown();
+        if (picker) src.watch(picker, "PickByPressing", shown);
+        return hint;
+    }
+
+    global.BoxKeyLights = { picture: picture, pickToggle: pickToggle, pickHint: pickHint };
 })(window);

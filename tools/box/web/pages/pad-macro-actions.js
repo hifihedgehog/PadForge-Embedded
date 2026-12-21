@@ -1218,10 +1218,7 @@
     function keyPicture(src, part, a, picker, lines) {
         var holder = a.KeyLights && typeof a.KeyLights === "object" ? a.KeyLights : null;
         if (holder) part.appendChild(tag(KL.picture(src, holder, picker, SW.MacroAction_KeyColors_Keys), lines[0]));
-        var hint = tag(el("div", "macro-actions-pick-hint", SW.Pad_Lighting_KeyColors_PickHint, part), lines[1]);
-        function shown() { K.show(hint, !!picker && picker.PickByPressing === true); }
-        shown();
-        if (picker) src.watch(picker, "PickByPressing", shown);
+        part.appendChild(tag(KL.pickHint(src, picker, SW.Pad_Lighting_KeyColors_PickHint, "macro-actions-pick-hint"), lines[1]));
     }
 
     // The picker's buttons (14770-14789 and 14878-14891): Buttons padded
@@ -1234,7 +1231,8 @@
     // has no light for is kept (194 and 201-211), such as F13, which neither
     // full-size layout of the generic map has (255-275). Each entry is the
     // command, its words and its line. Last, Select by Pressing Keys
-    // (pickToggle) at toggleLine.
+    // (pages/key-lights.js, pickToggle) at toggleLine, padded 8,2 with 6
+    // after it and under it (14785-14788 and 14887-14890).
     function pickButtons(src, picker, buttons, toggleLine) {
         var wrap = h("div", "macro-actions-pick-buttons");
         for (var i = 0; i < buttons.length; i++) {
@@ -1242,38 +1240,9 @@
             b.type = "button";
             wrap.appendChild(tag(K.commandButton(src, b, picker, buttons[i][0]), buttons[i][2]));
         }
-        wrap.appendChild(tag(pickToggle(src, picker), toggleLine));
+        wrap.appendChild(tag(KL.pickToggle(src, picker, SW.Pad_Lighting_KeyColors_PickByPressing,
+            SW.Pad_Lighting_KeyColors_PickByPressing_Tooltip, "macro-actions-pick-toggle"), toggleLine));
         return wrap;
-    }
-
-    // Select by Pressing Keys (14785-14788 and 14887-14890): a ToggleButton
-    // in WPF-UI's style (controls/controls.css), padded 8,2 with 6 after it
-    // and under it, its IsChecked bound TwoWay to the picker's
-    // PickByPressing, with its tooltip. A click turns it over and writes
-    // the picker's PickByPressing (ToggleButton.OnClick and OnToggle,
-    // ToggleButton.cs 245-249 and 323-335), which shows the line under the
-    // picture and sends the keys to the picture (KeyLightsView.cs 219-227).
-    // It is disabled where the box sent no picker, as the picker's buttons
-    // are.
-    function pickToggle(src, picker) {
-        var b = h("button", "ui-toggle-button macro-actions-pick-toggle", SW.Pad_Lighting_KeyColors_PickByPressing);
-        b.type = "button";
-        b.title = SW.Pad_Lighting_KeyColors_PickByPressing_Tooltip;
-        function shown(v) { b.setAttribute("aria-pressed", v === true ? "true" : "false"); }
-        if (!picker) {
-            shown(false);
-            b.disabled = true;
-            return b;
-        }
-        shown(picker.PickByPressing);
-        b.addEventListener("click", function () {
-            var on = b.getAttribute("aria-pressed") !== "true";
-            shown(on);
-            src.set(picker, "PickByPressing", on);
-            src.settle(picker, "PickByPressing", shown);
-        });
-        src.watch(picker, "PickByPressing", shown);
-        return b;
     }
 
     // WPF-UI's CheckBox (wpfui 4.3.0 CheckBox.xaml 29-224, PadForge's

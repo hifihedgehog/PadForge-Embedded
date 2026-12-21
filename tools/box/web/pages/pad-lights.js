@@ -8,8 +8,8 @@
 // Ported so far: the Lighting group, its game mod line and lighting route
 // line, the Lighting card's head, the mode card's settings but for Screen
 // Color's rows, the Indicator LEDs, Lighting Control and Guide Button LED
-// lines in the card's tray, and the LED Strips card. The rest of the tray
-// and the picture of the lit lightbar follow. The Audio group is
+// lines in the card's tray, the LED Strips card and the Key Colors card.
+// The rest of the tray and the picture of the lit lightbar follow. The Audio group is
 // pages/pad-audio.js.
 //
 // The section reads PadForge's own objects as the box sends them: the
@@ -197,7 +197,33 @@
             "takes its own color. At 0, the header lights without one.", // 2188
         Pad_Lighting_LedStrips_Tooltip: "The number of LEDs on what is plugged into this header. Leave it at 0 " +
             "if you do not know.", // 2190
-        Pad_Lighting_LedStrips_ResetAll: "Reset the LED count of every header" // 2191
+        Pad_Lighting_LedStrips_ResetAll: "Reset the LED count of every header", // 2191
+        Pad_Lighting_KeyColors_ResetAll_Tooltip: "Remove the colors from every layer.", // 2195
+        Pad_Lighting_KeyColors_Others: "Other Lights", // 2196
+        Pad_Lighting_KeyColors_Others_Tooltip: "What lights without their own color show on this layer.", // 2197
+        Pad_Lighting_KeyColors_PickHint: "Press keys to select their lights, and press a selected key again to clear it. " +
+            "Ctrl+Tab moves on.", // 2202
+        Pad_Lighting_KeyColors_SelectAllKeys: "All Keys", // 2205
+        Pad_Lighting_KeyColors_SelectNumberRow: "Number Row", // 2206
+        Pad_Lighting_KeyColors_SelectFunctionKeys: "F Keys", // 2207
+        Pad_Lighting_KeyColors_SelectNumberPad: "Number Pad", // 2208
+        Pad_Lighting_KeyColors_SelectArrows: "Arrow Keys", // 2209
+        Pad_Lighting_KeyColors_SelectWasd: "WASD", // 2210
+        Pad_Lighting_KeyColors_Edge: "Edge", // 2211
+        Pad_Lighting_KeyColors_Logo: "Logo", // 2213
+        Pad_Lighting_KeyColors_SelectAllLights: "All Lights", // 2219
+        Pad_Lighting_KeyColors_ClearSelection: "Clear Selection", // 2220
+        Pad_Lighting_KeyColors_PickByPressing: "Select by Pressing Keys", // 2221
+        Pad_Lighting_KeyColors_PickByPressing_Tooltip: "While on, a key pressed with the picture in focus selects its " +
+            "lights, and pressing it again clears them. Ctrl+Tab leaves the picture.", // 2222
+        Pad_Lighting_KeyColors_ApplyColor: "Apply Color", // 2223
+        Pad_Lighting_KeyColors_ApplyColor_Tooltip: "Give the selected lights the color above.", // 2224
+        Pad_Lighting_KeyColors_RemoveColor: "Remove Color", // 2225
+        Pad_Lighting_KeyColors_RemoveColor_Tooltip: "Take the selected lights" + String.fromCharCode(0x2019) + " colors away on this " +
+            "layer, so they show what Other Lights says.", // 2226
+        Pad_Lighting_KeyColors_ClearLayer: "Remove All Colors", // 2227
+        Pad_Lighting_KeyColors_ClearLayer_Tooltip: "Remove every color from this layer and set Other Lights back to how " +
+            "the layer starts." // 2228
     });
 
     // The Lighting group (PadPage.xaml 10688-12670)
@@ -581,12 +607,12 @@
     // corners 3, and its tooltip the color's hex. A press of the left
     // button (ClickMode Press, ClickBorder.cs 82-87), which leaves the
     // focus where it was, or Enter or Space while it has the focus with no
-    // modifier held (96-105), runs LightbarSwatch_Click (PadPage.xaml.cs
-    // 5568-5586): the color goes to the three members and the hex box
-    // shows it.
+    // modifier held (96-105), runs pick with the swatch's color as RRGGBB:
+    // LightbarSwatch_Click (PadPage.xaml.cs 5568-5586) on the Lightbar card,
+    // and KeyColorSwatch_Click (5498-5502) on the Key Colors card.
     var SWATCHES = ["0000FF", "FF0000", "00FF00", "FF00FF", "FFBF00", "00FFFF", "FFFFFF", "FF6B2C"];
 
-    function swatchRow(src, cfg, props, hex) {
+    function swatchRow(pick) {
         var row = h("div", "lightbar-swatches");
         SWATCHES.forEach(function (tag) {
             var b = el("div", "lightbar-swatch", null, row);
@@ -596,11 +622,7 @@
             b.setAttribute("aria-label", "#" + tag);
             var fill = el("span", "lightbar-swatch-fill", null, b);
             fill.style.backgroundColor = "#" + tag;
-            function click() {
-                var c = hexColor(tag);
-                props.forEach(function (p, i) { src.set(cfg, p, c[i]); });
-                hex.put(tag);
-            }
+            function click() { pick(tag); }
             b.addEventListener("mousedown", function (e) {
                 if (e.button !== 0) return;
                 e.preventDefault();
@@ -633,7 +655,13 @@
         var box = h("div", "lighting-color-box lighting-single");
         box.appendChild(colorPicker(src, cfg, SINGLE));
         var hex = hexBox(src, cfg, SINGLE, "lightbar-hex");
-        box.appendChild(swatchRow(src, cfg, SINGLE, hex));
+        // LightbarSwatch_Click: the color goes to the three members and the
+        // hex box shows it.
+        box.appendChild(swatchRow(function (tag) {
+            var c = hexColor(tag);
+            SINGLE.forEach(function (p, i) { src.set(cfg, p, c[i]); });
+            hex.put(tag);
+        }));
         var line = el("div", "lightbar-hex-line", null, box);
         line.appendChild(swatchOf(src, cfg, SINGLE, "lightbar-hex-swatch"));
         el("span", "lightbar-hex-label", SW.Pad_Lighting_Hex, line);
@@ -1321,6 +1349,283 @@
             rowLabel("dz-label", label), fillsSlot(box, 200), settingReset(src, row, "ResetCountCommand", label));
     }
 
+    // -- The Key Colors card (12379-12666) --
+
+    function str(v) { return typeof v === "string" ? v : ""; }
+
+    // The colors of the card's two boxes (12465-12514 and 12563-12637).
+    var KEY_BACKGROUND = ["BackgroundRed", "BackgroundGreen", "BackgroundBlue"];
+    var KEY_PAINT = ["PaintRed", "PaintGreen", "PaintBlue"];
+
+    // A part shown while a member of the card is true
+    // (BoolToVisibilityConverter).
+    function shownWhile(src, obj, prop, part) {
+        function shown(v) { show(part, v === true); }
+        shown(obj[prop]);
+        src.watch(obj, prop, shown);
+    }
+
+    // The layers (12417-12451), shown while the slot has shift layers
+    // (HasLayers): a chip for each layer in a WrapPanel, 8 over what
+    // follows. A chip is WPF-UI's RadioButton (ShiftLayerTabChip, 518-519,
+    // adds nothing to it), 4 to its right and under it, padded 10 by 4, with
+    // the layer's color in a dot 8 across 6 before its name, but on Base.
+    // Its IsChecked is bound two ways to the layer's IsSelected, and a click
+    // runs KeyColorLayer_Click (PadPage.xaml.cs 5489-5493), which sets the
+    // card's SelectedLayerMask to the chip's layer. That setter sets every
+    // layer's IsSelected from the mask (KeyColorsCardViewModel.cs 136-147),
+    // over what the binding wrote, so the page writes the mask alone. A
+    // check unchecks the group's other chips at once (GroupName,
+    // RadioButton.cs 131-161 and 233-238), and each chip is a tab stop of
+    // its own. The chips are drawn again whole when Layers changes, each
+    // with its own Source.
+    function layerChips(src, kc) {
+        var wrap = h("div", "key-colors-layers");
+        var inner = null;
+        function synced() {
+            Array.prototype.forEach.call(wrap.querySelectorAll("input"), function (radio) {
+                radio.checked = !!radio.boxLayer && radio.boxLayer.IsSelected === true;
+            });
+        }
+        function chip(item) {
+            var label = h("label", "ui-radio key-colors-layer");
+            var radio = el("input", null, null, label);
+            radio.type = "radio";
+            radio.boxLayer = item;
+            el("span", "ui-radio-ring", null, label);
+            var text = el("span", "ui-radio-text", null, label);
+            // HexToBrushConverter fills the dot (12434-12435). The Base
+            // layer's is collapsed (12439-12441).
+            if (item.IsBase !== true) el("span", "key-colors-layer-dot", null, text).style.background = K.hexToCss(item.Color);
+            el("span", null, str(item.LayerName), text);
+            radio.checked = item.IsSelected === true;
+            inner.watch(item, "IsSelected", function (v) { radio.checked = v === true; });
+            radio.addEventListener("change", function () {
+                if (!radio.checked) return;
+                Array.prototype.forEach.call(wrap.querySelectorAll("input"), function (other) {
+                    if (other !== radio) other.checked = false;
+                });
+                src.set(kc, "SelectedLayerMask", item.LayerMask);
+                src.settle(kc, "SelectedLayerMask", synced);
+            });
+            return label;
+        }
+        function draw() {
+            if (inner) inner.close();
+            inner = new Source();
+            wrap.textContent = "";
+            list(kc.Layers).forEach(function (item) {
+                if (item && typeof item === "object") wrap.appendChild(chip(item));
+            });
+        }
+        draw();
+        src.watch(kc, "Layers", function () { src.frame(draw); });
+        src.offs.push(function () { if (inner) inner.close(); });
+        shownWhile(src, kc, "HasLayers", wrap);
+        return wrap;
+    }
+
+    // Other Lights (12455-12464): its words in DzLabel and a ComboBox 340
+    // wide over the layer's BackgroundChoices, each shown by its Label, its
+    // pick written to the card's BackgroundRule (SelectedValuePath Rule,
+    // TwoWay), with its tooltip, 8 over what follows. The card keeps one
+    // list while its rules and labels hold (KeyColorsCardViewModel.cs
+    // 161-194), and the page draws the box again, with its own Source, only
+    // when they change.
+    function othersRow(src, kc) {
+        var row = h("div", "key-colors-others");
+        el("span", "dz-label", SW.Pad_Lighting_KeyColors_Others, row);
+        var slot = el("span", "key-colors-others-slot", null, row);
+        var inner = null, drawn = null;
+        function choices() {
+            return list(kc.BackgroundChoices).filter(function (c) { return !!c && typeof c === "object"; }).map(function (c) {
+                return { text: str(c.Label), value: str(c.Rule) };
+            });
+        }
+        function draw() {
+            var items = choices(), key = JSON.stringify(items);
+            if (key === drawn) return;
+            drawn = key;
+            if (inner) inner.close();
+            inner = new Source();
+            slot.textContent = "";
+            var picker = comboBox(inner, kc, "BackgroundRule", items, { width: 340, label: SW.Pad_Lighting_KeyColors_Others });
+            picker.setAttribute("data-tip", SW.Pad_Lighting_KeyColors_Others_Tooltip);
+            slot.appendChild(picker);
+            // The first drawing is upgraded with the section.
+            if (UI && UI.upgrade && slot.isConnected) UI.upgrade(slot);
+        }
+        draw();
+        src.watch(kc, "BackgroundChoices", function () { src.frame(draw); });
+        src.offs.push(function () { if (inner) inner.close(); });
+        return row;
+    }
+
+    // One of the card's color boxes (12465-12514 and 12563-12637): the
+    // control fill inside the control stroke, corners 8, 12 inside, at the
+    // left as wide as what it holds. Its ColorPickerControl stands 12 over
+    // what follows, then the swatches where it has them, then the hex line
+    // as the single color's (lightbar-hex-line) 10 over the RGB lines, each
+    // a horizontal StackPanel 4 over the next. The hex box is a TextBox
+    // bound two ways to hex with UpdateSourceTrigger LostFocus, and Enter
+    // writes it too (KeyColorsHexBox_KeyDown, PadPage.xaml.cs 5507-5511).
+    function keyColorBox(src, kc, props, hex, swatches) {
+        var box = h("div", "lighting-color-box key-colors-box");
+        box.appendChild(colorPicker(src, kc, props));
+        if (swatches) box.appendChild(swatches);
+        var line = el("div", "lightbar-hex-line", null, box);
+        line.appendChild(swatchOf(src, kc, props, "lightbar-hex-swatch"));
+        el("span", "lightbar-hex-label", SW.Pad_Lighting_Hex, line);
+        var input = textEdit(src, kc, hex, { cls: "lightbar-hex", label: SW.Pad_Lighting_Hex, tip: SW.Pad_Lighting_HexTooltip });
+        input.addEventListener("keydown", function (e) { if (e.key === "Enter") input.commit(); });
+        line.appendChild(input);
+        CHANNELS.forEach(function (c, i) {
+            var row = el("div", "lighting-rgb-line", null, box);
+            rgbParts(src, kc, props[i], c[0], c[1]).forEach(function (part) { row.appendChild(part); });
+        });
+        return box;
+    }
+
+    // A Key Colors button (KeyColorButton, 12398-12401): WPF-UI's Button
+    // padded 10 by 4, 6 to its right and under it.
+    function keyButton(words) {
+        var b = h("button", "ui-button key-colors-button", words);
+        b.type = "button";
+        return b;
+    }
+
+    // Selecting (12526-12560), a WrapPanel 6 over the color the selection
+    // takes, each button running its command of the card's: All Keys,
+    // Number Row, F Keys, Number Pad, Arrow Keys and WASD while the device
+    // has keys, Edge while it has edge lights, Logo while it has a logo, and
+    // All Lights and Clear Selection always. Select by Pressing Keys, a
+    // ToggleButton spaced as the buttons, stands last while the device has
+    // keys.
+    var KEY_SELECTING = [
+        ["Pad_Lighting_KeyColors_SelectAllKeys", "SelectAllKeysCommand", "HasKeys"],
+        ["Pad_Lighting_KeyColors_SelectNumberRow", "SelectNumberRowCommand", "HasKeys"],
+        ["Pad_Lighting_KeyColors_SelectFunctionKeys", "SelectFunctionKeysCommand", "HasKeys"],
+        ["Pad_Lighting_KeyColors_SelectNumberPad", "SelectNumberPadCommand", "HasKeys"],
+        ["Pad_Lighting_KeyColors_SelectArrows", "SelectArrowsCommand", "HasKeys"],
+        ["Pad_Lighting_KeyColors_SelectWasd", "SelectWasdCommand", "HasKeys"],
+        ["Pad_Lighting_KeyColors_Edge", "SelectEdgeCommand", "HasEdge"],
+        ["Pad_Lighting_KeyColors_Logo", "SelectLogoCommand", "HasLogo"],
+        ["Pad_Lighting_KeyColors_SelectAllLights", "SelectAllLightsCommand", null],
+        ["Pad_Lighting_KeyColors_ClearSelection", "ClearSelectionCommand", null]
+    ];
+
+    function selectingButtons(src, kc, KL) {
+        var wrap = h("div", "key-colors-buttons key-colors-selecting");
+        KEY_SELECTING.forEach(function (s) {
+            var b = commandButton(src, keyButton(SW[s[0]]), kc, s[1]);
+            wrap.appendChild(b);
+            if (s[2]) shownWhile(src, kc, s[2], b);
+        });
+        if (KL) {
+            var toggle = KL.pickToggle(src, kc, SW.Pad_Lighting_KeyColors_PickByPressing,
+                SW.Pad_Lighting_KeyColors_PickByPressing_Tooltip, "key-colors-toggle");
+            wrap.appendChild(toggle);
+            shownWhile(src, kc, "HasKeys", toggle);
+        }
+        return wrap;
+    }
+
+    // Coloring (12640-12664): a WrapPanel of three of the card's buttons,
+    // each a glyph 6 before its words, with its tooltip. Apply Color, E790,
+    // and Remove Color, E738, are enabled while lights are selected
+    // (HasSelection), and Remove All Colors, E74D, always. The glyphs are
+    // Segoe MDL2 Assets at 12, for which Color24, Subtract24 and Delete24
+    // stand in at Add Color's 16 (glyphButton, web/tools/symbols.py).
+    function coloringButtons(src, kc) {
+        var wrap = h("div", "key-colors-buttons key-colors-coloring");
+        var apply = glyphButton(SW.Pad_Lighting_KeyColors_ApplyColor, "Color24", "key-colors-button");
+        apply.title = SW.Pad_Lighting_KeyColors_ApplyColor_Tooltip;
+        var remove = glyphButton(SW.Pad_Lighting_KeyColors_RemoveColor, "Subtract24", "key-colors-button");
+        remove.title = SW.Pad_Lighting_KeyColors_RemoveColor_Tooltip;
+        var clear = glyphButton(SW.Pad_Lighting_KeyColors_ClearLayer, "Delete24", "key-colors-button");
+        clear.title = SW.Pad_Lighting_KeyColors_ClearLayer_Tooltip;
+        wrap.appendChild(commandButton(src, apply, kc, "ApplyColorCommand"));
+        wrap.appendChild(commandButton(src, remove, kc, "ClearSelectedColorsCommand"));
+        wrap.appendChild(commandButton(src, clear, kc, "ClearLayerCommand"));
+        function selected(v) {
+            apply.setEnabled(v === true);
+            remove.setEnabled(v === true);
+        }
+        selected(kc.HasSelection);
+        src.watch(kc, "HasSelection", selected);
+        return wrap;
+    }
+
+    // The Key Colors card (#557), Zone Colors for a device whose lights are
+    // zones, shown while SyncKeyColorsCard finds the device's lights one by
+    // one (PadPage.xaml.cs 5448-5462), the keyColorsCard fact the box sends
+    // (model/SelectedDeviceCaps.cs). It reads the entry's KeyColors, the
+    // KeyColorsCardViewModel the box attaches to the device's config, and
+    // draws the picture the entry's KeyColorsLights holds (model/KeyLights.cs
+    // on the box). Its parts stand in a StackPanel: the head and the
+    // description, the layers, Other Lights and the color it shows, the
+    // picture and the two lines under it, the selecting buttons, the color
+    // the selection takes, and the coloring buttons.
+    function keyColorsCard(src, pad, cfg) {
+        var card = cardBorder();
+        card.classList.add("key-colors-card");
+        var kc = pad.KeyColors && typeof pad.KeyColors === "object" ? pad.KeyColors : null;
+        // The head (12404-12413): E765 in PartIconGlyph, the card's title in
+        // HeroCardTitle, the device's chip 10 after it and Reset All 12 after
+        // the chip, all docked at the left (LastChildFill False), and the
+        // description under it (12414).
+        var head = el("div", "card-head", null, card);
+        var mark = el("span", "part-icon-glyph", null, head);
+        if (UI && UI.kindIcon) mark.appendChild(UI.kindIcon(String.fromCharCode(0xE765), null, 24));
+        var title = el("span", "hero-card-title", null, head);
+        var chip = chipSteel(SW.Pad_Scope_Device);
+        chip.classList.add("card-head-chip");
+        head.appendChild(chip);
+        var reset = resetAllButton(src, cfg, "ResetKeyLightingCommand", SW.Pad_Lighting_KeyColors_ResetAll_Tooltip);
+        reset.classList.add("key-colors-reset");
+        head.appendChild(reset);
+        var description = el("div", "card-description", null, card);
+        if (!kc) return card;
+        var KL = global.BoxKeyLights;
+        var picture = null;
+        function words() {
+            title.textContent = str(kc.Title);
+            description.textContent = str(kc.Description);
+            if (picture) picture.setAttribute("aria-label", str(kc.Title));
+        }
+        card.appendChild(layerChips(src, kc));
+        card.appendChild(othersRow(src, kc));
+        // The color Other Lights shows, while it is Color (12465-12468), 12
+        // over the picture.
+        var background = keyColorBox(src, kc, KEY_BACKGROUND, "BackgroundHex", null);
+        background.classList.add("key-colors-background");
+        shownWhile(src, kc, "BackgroundIsColor", background);
+        card.appendChild(background);
+        // The picture (12517-12518), named by the card's title, then the
+        // hint while Select by Pressing Keys is on (12519-12521), and the
+        // selection's summary in the secondary color, 8 over the buttons
+        // (12522-12523).
+        var holder = pad.KeyColorsLights && typeof pad.KeyColorsLights === "object" ? pad.KeyColorsLights : null;
+        if (KL && holder) card.appendChild(picture = KL.picture(src, holder, kc, str(kc.Title)));
+        if (KL) card.appendChild(KL.pickHint(src, kc, SW.Pad_Lighting_KeyColors_PickHint, "key-colors-hint"));
+        var summary = el("div", "key-colors-summary", null, card);
+        function summed() { summary.textContent = str(kc.SelectionSummary); }
+        summed();
+        src.watch(kc, "SelectionSummary", summed);
+        words();
+        src.watch(kc, ["Title", "Description"], words);
+        card.appendChild(selectingButtons(src, kc, KL));
+        // The color the selection takes (12563-12637), 8 over the coloring
+        // buttons, with the Lightbar card's swatches (KeyColorSwatch,
+        // 12382-12397, and 12571-12596). A swatch's color goes to the card's
+        // PaintHex (KeyColorSwatch_Click, PadPage.xaml.cs 5498-5502).
+        var paint = keyColorBox(src, kc, KEY_PAINT, "PaintHex", swatchRow(function (tag) { src.set(kc, "PaintHex", tag); }));
+        paint.classList.add("key-colors-paint");
+        card.appendChild(paint);
+        card.appendChild(coloringButtons(src, kc));
+        return card;
+    }
+
     // PeripheralLightingPanel (10696-10704), for a lit mouse, keyboard or
     // vendor row (PadPage.xaml.cs 1302-1303): the route line, in ember,
     // wrapping, 12 over what follows, shown while it has words (1328-1329).
@@ -1367,6 +1672,7 @@
         }
         stack.appendChild(lightingCard(src, cfg, pad, fact));
         if (fact("ledStripsCard")) stack.appendChild(ledStripsCard(src, pad, cfg));
+        if (fact("keyColorsCard")) stack.appendChild(keyColorsCard(src, pad, cfg));
         return group;
     }
 
