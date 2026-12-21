@@ -788,15 +788,28 @@
     // puts the content under the target, then over it (Bottom). "point"
     // puts its top left at at.x, at.y, then its top right, bottom left and
     // bottom right (MousePoint). "center" puts its center on the target's
-    // center (Center).
+    // center (Center). Under a right-to-left line WPF takes a target's
+    // corners through the target's mirrored transform and swaps the
+    // content's where the two lines run differently (2345-2358 and
+    // 2389-2396), so under a target that is an element the target's line
+    // decides, and the content's top right goes on the target's bottom
+    // right. At a point, or under the pointer's box, which is no element,
+    // the corners are the screen's (2300-2327) and the content's own line
+    // decides: its top right goes on the point or the box's bottom left.
     function placePopup(popup, target, mode, at, margin) {
         var vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight;
         var box = popup.getBoundingClientRect(), W = box.width, H = box.height;
         var w = Math.max(0, W - 2 * margin), h = Math.max(0, H - 2 * margin);
         var r = target.getBoundingClientRect(), tries;
-        if (mode === "point") tries = [[at.x, at.y], [at.x - w, at.y], [at.x, at.y - h], [at.x - w, at.y - h]];
+        var element = !!target && target.nodeType === 1;
+        var rtl = getComputedStyle(mode !== "point" && element ? target : popup).direction === "rtl";
+        if (mode === "point") tries = rtl ? [[at.x - w, at.y], [at.x, at.y], [at.x - w, at.y - h], [at.x, at.y - h]]
+            : [[at.x, at.y], [at.x - w, at.y], [at.x, at.y - h], [at.x - w, at.y - h]];
         else if (mode === "center") tries = [[r.left + (r.width - w) / 2, r.top + (r.height - h) / 2]];
-        else tries = [[r.left, r.bottom], [r.left, r.top - h]];
+        else {
+            var x0 = !rtl ? r.left : element ? r.right - w : r.left - w;
+            tries = [[x0, r.bottom], [x0, r.top - h]];
+        }
         // 0.01 is Popup's tolerance on its arithmetic (Popup.cs 2899).
         var best = tries[0], shownBest = -1;
         for (var i = 0; i < tries.length; i++) {

@@ -1115,12 +1115,18 @@
         // the room its shadow takes (5660). PlacementMode.Bottom on a Home
         // card: the box starts under the card, moved by half of what the
         // card is wider than the box (5641-5653), so the bar is centered
-        // under the card, 10 below it.
+        // under the card, 10 below it. Under a right-to-left line WPF takes
+        // the entry's corners through its mirrored transform (Popup.cs
+        // 2345-2358), so the bar's box ends at the entry's left edge, and
+        // the centered bar stands where it does.
         var box = t.entry.getBoundingClientRect();
         t.el.hidden = false;
         if (t.below) {
             t.el.style.left = Math.round(box.left + (box.width - t.el.offsetWidth) / 2) + "px";
             t.el.style.top = Math.round(box.bottom + 10) + "px";
+        } else if (getComputedStyle(t.entry).direction === "rtl") {
+            t.el.style.left = Math.round(box.left - 10 - t.el.offsetWidth) + "px";
+            t.el.style.top = Math.round(box.top + 10) + "px";
         } else {
             t.el.style.left = Math.round(box.right + 10) + "px";
             t.el.style.top = Math.round(box.top + 10) + "px";
@@ -1254,12 +1260,16 @@
     // Placement Bottom on the pill (5852-5853): the popup's corner at the
     // pill's lower left, the box 10 inside it. A box that would run past
     // the window's right edge moves left, as a popup moves back onto the
-    // screen.
+    // screen. Under a right-to-left line the corner is the pill's lower
+    // right (Popup.cs 2345-2358), and a box that would run past the left
+    // edge moves right.
     function placeSwitcher() {
         if (!switcher) return;
-        var at = profilePill().getBoundingClientRect(), el = switcher.el;
-        var left = Math.min(at.left + 10, document.documentElement.clientWidth - 10 - el.offsetWidth);
-        el.style.left = Math.round(Math.max(10, left)) + "px";
+        var pill = profilePill(), at = pill.getBoundingClientRect(), el = switcher.el;
+        var cw = document.documentElement.clientWidth, left;
+        if (getComputedStyle(pill).direction === "rtl") left = Math.min(cw - 10 - el.offsetWidth, Math.max(at.right - 10 - el.offsetWidth, 10));
+        else left = Math.max(10, Math.min(at.left + 10, cw - 10 - el.offsetWidth));
+        el.style.left = Math.round(left) + "px";
         el.style.top = Math.round(at.bottom + 10) + "px";
     }
 

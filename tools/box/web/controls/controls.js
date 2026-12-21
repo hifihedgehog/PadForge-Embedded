@@ -914,6 +914,20 @@
     // since ReapplyGroup tests IsLoaded and not visibility, takes the
     // group's widest measure, no wider than its own MaxWidth. A member not
     // measured yet counts once it is.
+    // A combo box's list beside its box. Placement Bottom puts the list's
+    // top left on the box's bottom left (wpf Popup.cs 2513-2514), and under
+    // a right-to-left line its top right on the box's bottom right, since
+    // WPF takes the box's corners through its mirrored transform
+    // (2345-2358). A list that would run past the window's edge moves in to
+    // 4 from it, at the right edge and, under right to left, at the left.
+    function placeSide(popup, box, r) {
+        var w = popup.offsetWidth;
+        if (getComputedStyle(box).direction === "rtl") {
+            var left = r.right - w;
+            popup.style.left = (left < 4 ? Math.min(4, window.innerWidth - 4 - w) : left) + "px";
+        } else if (r.left + w > window.innerWidth - 4) popup.style.left = Math.max(4, window.innerWidth - 4 - w) + "px";
+    }
+
     function widthGroup(name) {
         var boxes = [], most = 0;
         var selects = document.querySelectorAll("select[data-width-group][data-size-to-items]");
@@ -1159,8 +1173,7 @@
             var above = tall > below && r.top > below;
             popup.classList.toggle("above", above);
             popup.style.top = (above ? Math.max(4, r.top + gap - tall) : r.bottom + gap) + "px";
-            var right = r.left + popup.offsetWidth;
-            if (right > window.innerWidth - 4) popup.style.left = Math.max(4, window.innerWidth - 4 - popup.offsetWidth) + "px";
+            placeSide(popup, box, r);
         }
 
         // While its list is open the ComboBox holds the mouse (wpf
@@ -1889,8 +1902,7 @@
             var above = tall > below && r.top > below;
             popup.classList.toggle("above", above);
             popup.style.top = (above ? Math.max(4, r.top + 1 - tall) : r.bottom + 1) + "px";
-            var right = r.left + popup.offsetWidth;
-            if (right > window.innerWidth - 4) popup.style.left = Math.max(4, window.innerWidth - 4 - popup.offsetWidth) + "px";
+            placeSide(popup, box, r);
         }
 
         // The list closes as the box leaves the page, stops showing or
