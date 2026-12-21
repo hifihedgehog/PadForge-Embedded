@@ -245,11 +245,10 @@
 .macro-actions-rest-color { display: flex; align-items: flex-start; margin: 0 0 6px 202px; }
 .macro-actions-rest-color > .ui-color-picker { flex: none; }
 
-/* Profile Shortcut's name box (14972) and Show Touch Controller Pad's
-   (15026): 8 after the picker before it (Margin 8,0,0,0), in the room
-   FlexLinePanel gives it, so the 8 stays at the start of a line it wraps
-   to. */
-.macro-actions-profile-name, .macro-actions-pad-name { margin-left: 8px; }
+/* Profile Shortcut's name box (14972): 8 after the picker before it
+   (Margin 8,0,0,0), in the room FlexLinePanel gives it, so the 8 stays at
+   the start of a line it wraps to. */
+.macro-actions-profile-name { margin-left: 8px; }
 
 /* A part's note (14296-14298, 14384-14386 and the others): 12, wrapped,
    in the secondary text. */

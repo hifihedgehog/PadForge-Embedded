@@ -117,22 +117,17 @@
         { type: "SetKeyColors", flag: "IsSetKeyColorsType", run: keyColors },
         { type: "ClearKeyColors", flag: "IsClearKeyColorsType", run: clearKeyColors },
         // Show Keyboard Screen's kind row (StepFieldsKeyboardScreenKind,
-        // 14945-14958). The Screen Overlay kind brings the overlay row
-        // (StepFieldsScreenOverlayTarget, 14996-15003, MacroItem.cs
-        // 3523-3525), so the kind is written first. The overlay row lists
-        // Every Overlay, 0, and the overlays by number (KeyboardScreenService.cs
-        // 1198-1203). The resets put back Every Overlay and Monochrome Screen
-        // (SettingResetCommands.cs 2078-2092). Profile Shortcut
+        // 14945-14958), written to Color Screen, the last kind the page
+        // draws. The reset puts back Monochrome Screen (SettingResetCommands.cs
+        // 2088-2092). The Screen Overlay kind and the overlay row are left
+        // out on the page (pages/pad-macro-actions.js).
+        // Profile Shortcut
         // (StepFieldsProfileShortcut, 14961-14978) runs its own steps
         // (profileShortcut), since its reset puts back two members. Problem
         // Recording's reset puts back Start or Stop Recording (2071-2073).
         {
             type: "ShowKeyboardScreen", flag: "IsKeyboardScreenKindType", rows: [
-                {
-                    prop: "ScreenKindIndex", pf: 14948, kind: "combo", value: 4, reset: 14956, def: 0,
-                    opens: { pf: [14999], refuse: 15001, what: "the Overlay row" }
-                },
-                { prop: "ScreenOverlayNumber", pf: 14999, kind: "pick", list: "ScreenOverlayChoices", value: 3, reset: 15001, def: 0 }
+                { prop: "ScreenKindIndex", pf: 14948, kind: "combo", value: 1, reset: 14956, def: 0 }
             ]
         },
         { type: "ProfileShortcut", flag: "IsProfileShortcutType", run: profileShortcut },
@@ -141,17 +136,12 @@
                 { prop: "ProblemRecordingModeIndex", pf: 14984, kind: "combo", value: 2, reset: 14990, def: 0 }
             ]
         },
-        // Show Touch Controller Pad (StepFieldsTouchControllerPad,
-        // 15017-15032) runs its own steps (touchControllerPad), since its
-        // reset puts back two members.
-        { type: "ShowTouchControllerPad", flag: "IsTouchControllerPadType", run: touchControllerPad },
         // Keyboard Screen Mode shares the kind row, which runs with Show
         // Keyboard Screen, and adds Show (StepFieldsKeyboardScreenMode,
         // 15079-15102). A new step shows Lightbar Color, 8, and the reset
         // puts it back (MacroItem.cs 5379, SettingResetCommands.cs
         // 2108-2112). Stopwatch's reset puts back Start or Pause (2113-2117).
-        // Pan Keyboard Screen Picture names an overlay, a row that runs with
-        // Show Keyboard Screen, and its Step box takes 5000, which the setter
+        // Pan Keyboard Screen Picture's Step box takes 5000, which the setter
         // holds to 2048 (MacroItem.cs 5457, KeyboardScreenRenderer.cs 23).
         // The resets put back Right and 16 (SettingResetCommands.cs
         // 2118-2127).
@@ -1146,139 +1136,6 @@
                 + " the controls show them, and the name box showed again"
         });
         out.notes.push("ProfileShortcut: with the name box hidden, the kit refuses to type in it");
-    }
-
-    // Show Touch Controller Pad (StepFieldsTouchControllerPad, PadPage.xaml
-    // 15017-15032): which pad (15020) writes TouchControllerPadStepIndex in
-    // TouchControllerPadStep's order, by name, next and previous
-    // (MacroItem.cs 4970-4974). A new step shows the next pad (4947-4948),
-    // so the name box (15026) starts hidden, and Pad by Name shows it
-    // (ShowsTouchControllerPadName, 3442-3443). Opening the name box's list
-    // asks the box to send the pads' names again, as PadForge reads them
-    // again (PadPage.xaml.cs 2694-2697), and the page must then hold what a
-    // fresh connection reads. A name is typed, then the first of the names
-    // the box offers is picked where it offers any, each written as the
-    // focus leaves the box. Previous Pad hides the name box and keeps the
-    // name. The reset (15030) puts back Next Pad with no name
-    // (SettingResetCommands.cs 2074-2077). The pads' names stay out of the
-    // run's records, notes and errors, and the typed name starts with a
-    // sign no pad's name starts with, so typing completes it to none.
-    var PAD_TYPED = "#page-check pad";
-    async function touchControllerPad() {
-        var modeWhat = "which pad (15020)", nameWhat = "the pad's name box (15026)";
-        var mode = await B.waitFor(function () { var n = pf(fields, 15020); return n && n.boxCombo && shown(n.boxCombo.box) && n; }, 4000, modeWhat);
-        var box = await B.waitFor(function () { return pf(fields, 15026); }, 4000, nameWhat);
-        var input = box.querySelector("input");
-        async function holds(index, name, after) {
-            await B.waitFor(function () {
-                var a = M.byId(action.$id);
-                return a.TouchControllerPadStepIndex === index && a.TouchControllerPadName === name;
-            }, 8000, "TouchControllerPadStepIndex " + index + " and the name to read on the page" + after);
-            await B.waitFor(function () { return B.comboShows(mode) === wordsOf(mode, index) && input.value === name; }, 4000,
-                modeWhat + " and " + nameWhat + " to show them" + after);
-            var f = await B.fresh();
-            if (f.get(action.$id, "TouchControllerPadStepIndex") !== index)
-                throw new Error("a fresh connection reads TouchControllerPadStepIndex " + text(f.get(action.$id, "TouchControllerPadStepIndex")) + after + ", not " + index);
-            if (f.get(action.$id, "TouchControllerPadName") !== name) throw new Error("a fresh connection reads another TouchControllerPadName" + after);
-            return f;
-        }
-        await holds(1, "", " as the step starts");
-        if (shown(box)) throw new Error(nameWhat + " shows with " + wordsOf(mode, 1) + " picked");
-        await B.comboPick(mode, function (o) { return o.value === "0"; }, modeWhat);
-        await B.waitFor(function () { return shown(box); }, 4000, nameWhat + " to show with " + wordsOf(mode, 0) + " picked");
-        await holds(0, "", " with " + wordsOf(mode, 0) + " picked");
-
-        // The list opened and closed: one reread of the names, after which
-        // the page holds what a fresh connection reads.
-        var own = M.reread, asked = 0;
-        M.reread = function (obj, prop) {
-            if (obj && obj.$id === action.$id && prop === "TouchControllerPadChoices") asked++;
-            return own.apply(this, arguments);
-        };
-        try {
-            await B.pressChevron(input, nameWhat);
-            await B.waitFor(function () { return document.querySelector(".ui-combo-popup"); }, 2000, nameWhat + "'s list");
-            await B.press(input, "Escape", nameWhat);
-            await B.waitFor(function () { return !document.querySelector(".ui-combo-popup"); }, 2000, nameWhat + "'s list to close");
-        } finally {
-            M.reread = own;
-        }
-        if (asked !== 1) throw new Error("opening " + nameWhat + "'s list asked the box for the names " + asked + " times, not once");
-        var sent = (await holds(0, "", " after the list opened and closed")).get(action.$id, "TouchControllerPadChoices");
-        if (!Array.isArray(sent)) throw new Error("a fresh connection reads no TouchControllerPadChoices");
-        var choices = list(M.byId(action.$id).TouchControllerPadChoices).map(String);
-        if (text(choices) !== text(sent.map(String))) throw new Error("the page holds other pad names than a fresh connection reads");
-        if (choices.some(function (c) { return c.charAt(0) === PAD_TYPED.charAt(0); }))
-            throw new Error("a pad's name starts with " + text(PAD_TYPED.charAt(0)) + ", so typing would complete the typed name to it");
-        if (text(list(input.comboItems)) !== text(choices)) throw new Error(nameWhat + " does not offer the " + choices.length + " names the box sends");
-
-        await B.editComboType(input, PAD_TYPED, nameWhat);
-        await holds(0, PAD_TYPED, " after a name was typed");
-        var kept = PAD_TYPED;
-        if (choices.length) {
-            kept = await B.editComboPick(input, 0, nameWhat);
-            if (kept !== choices[0]) throw new Error(nameWhat + "'s first item is not the first name the box sends");
-            await holds(0, kept, " after the first name was picked from the list");
-        } else {
-            out.notes.push("ShowTouchControllerPad: the box offers no pad's name, so none was picked from the list");
-        }
-        // The name box's list over its box, where the view has no room
-        // under it: its bottom 1 under the box's top (wpfui 4.3.0
-        // ComboBox.xaml 272, wpf Popup.cs 2298, 2343 and 2513-2514).
-        var ebox = input.boxCombo.box, back = B.toViewBottom(ebox, nameWhat);
-        try {
-            await B.sleep(150);
-            await B.pressChevron(input, nameWhat);
-            var ep = await B.waitFor(function () { return document.querySelector(".ui-combo-popup"); }, 2000, nameWhat + "'s list over its box");
-            await B.waitFor(function () { return ep.getAnimations().length === 0; }, 2000, nameWhat + "'s list's opening");
-            var epr = ep.getBoundingClientRect(), ebr = ebox.getBoundingClientRect();
-            if (!ep.classList.contains("above"))
-                throw new Error(nameWhat + "'s list opened under its box with " + (innerHeight - ebr.bottom).toFixed(1) + " under it");
-            if (Math.abs(epr.bottom - ebr.top - 1) >= 1)
-                throw new Error(nameWhat + "'s list over its box has its bottom " + (epr.bottom - ebr.top).toFixed(2) + " from the box's top, not 1");
-            await B.press(input, "Escape", nameWhat);
-            await B.waitFor(function () { return !document.querySelector(".ui-combo-popup"); }, 2000, nameWhat + "'s list over its box to close");
-        } finally {
-            back();
-        }
-        // The list closes when its box stops showing: Previous Pad, written
-        // while the list is open, hides the name box (MacroItem.cs
-        // 3442-3443), and the mouse lets go of an element that stops showing
-        // (MouseDevice.cs 748-760 and 833-861, ComboBox.cs 1651-1686).
-        await B.pressChevron(input, nameWhat);
-        await B.waitFor(function () { return document.querySelector(".ui-combo-popup"); }, 2000, nameWhat + "'s list");
-        M.set(M.byId(action.$id), "TouchControllerPadStepIndex", 2);
-        await B.waitFor(function () { return !shown(box); }, 4000, nameWhat + " to hide with its list open");
-        await B.waitFor(function () { return !document.querySelector(".ui-combo-popup"); }, 2000, nameWhat + "'s list to close as its box hid");
-        M.set(M.byId(action.$id), "TouchControllerPadStepIndex", 0);
-        await B.waitFor(function () { return shown(box); }, 4000, nameWhat + " to show again");
-        await holds(0, kept, " after the list closed with its box");
-        out.notes.push("ShowTouchControllerPad: the name box's list opened over its box with its bottom 1 under the box's top, and closed as Previous Pad hid the box");
-
-        await B.comboPick(mode, function (o) { return o.value === "2"; }, modeWhat);
-        await B.waitFor(function () { return !shown(box); }, 4000, nameWhat + " to hide with " + wordsOf(mode, 2) + " picked");
-        await holds(2, kept, " with " + wordsOf(mode, 2) + " picked");
-        var barred = false;
-        try { B.reachable(input, nameWhat, { noScroll: true }); } catch (e) { barred = true; }
-        if (!barred) throw new Error("the kit would type in the hidden name box");
-        B.click(pf(fields, 15030), "the reset (15030)");
-        await holds(1, "", " after the reset");
-        if (shown(box)) throw new Error(nameWhat + " shows after the reset");
-        out.records.push({
-            line: 15020, check: "TouchControllerPadStepIndex 1 to 0, which showed the name box, then to 2, which hid it with the name kept,"
-                + " each read on a fresh connection, and the control shows it"
-        });
-        out.records.push({
-            line: 15026, check: "TouchControllerPadName \"\" to " + text(PAD_TYPED) + ", typed a letter at a time"
-                + (choices.length ? ", then to the first of the " + choices.length + " pad names the box offers, picked from the list," : "")
-                + " each written as the focus left and read on a fresh connection, and the box shows it."
-                + " Opening its list asked the box for the names once, and the page then held what a fresh connection reads"
-        });
-        out.records.push({
-            line: 15030, check: "TouchControllerPadStepIndex 2 back to 1 and TouchControllerPadName back to \"\", read on a fresh connection,"
-                + " the controls show them, and the name box hid"
-        });
-        out.notes.push("ShowTouchControllerPad: with the name box hidden, the kit refuses to type in it");
     }
 
     // Lightbar Color (PadPage.xaml 15146-15251). A new step holds Reactive,
