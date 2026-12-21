@@ -32,6 +32,7 @@
         Common_More: "More",                                         // 79
         Home_ShowQr: "Show QR",                                      // 364
         Dashboard_Slot: "Slot",                                      // 386
+        Pad_Tab_Preview: "Preview",                                  // 437
         Extras_Title: "Extras",                                      // 438
         Extras_Subtitle: "Optional features. Each one stays out of the way until you turn it on.", // 439
         Extras_OnCount_Format: "{0} of {1} on",                    // 440
@@ -130,6 +131,8 @@
         RemoteLink_Revoke: "Revoke",                                 // 1069
         RemoteLink_RevokeAll: "Revoke All",                          // 1070
         DreamcastScreen_Mode_Label: "Show",                          // 1603
+        DreamcastScreen_Mode_Picture: "Chosen Picture",              // 1610
+        DreamcastScreen_ChoosePicture: "Choose Picture\u2026",       // 1618
         DreamcastScreen_RemoveProfilePicture: "Remove Profile Picture", // 1620
         Pad_ResetSection_Format: "Reset {0}",                        // 2087
         Pad_ResetAll: "Reset All",                                   // 2400
@@ -179,6 +182,11 @@
         RemoteLink_AssignDevices: "Assign Shared Devices",            // 5731
         RemoteLink_AssignmentDescription: "Pick a device, then the controllers on that PC it should drive.", // 5737
         RemoteLink_SharedFromThisPc: "Shared from This PC",          // 5740
+        KeyboardScreen_PictureFilter: "Pictures (*.png, *.jpg, *.bmp, *.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All " +
+            "Files (*.*)|*.*",                                       // 6089
+        KeyboardScreen_Pan_Label: "Pan",                             // 6090
+        KeyboardScreen_PanX: "Pan X",                                // 6091
+        KeyboardScreen_PanY: "Pan Y",                                // 6092
         KeyboardScreen_Subtitle: "Pick what it shows. Nothing changes until you save.", // 6093
         Dashboard_GameTelemetry: "Game Telemetry",                   // 6215
         Dashboard_GameTelemetryDescription: "Puts the telemetry driving games send, and Assetto Corsa\u2019s shared " +
@@ -2681,18 +2689,16 @@
     // press as a call. BoxDialogWindow
     // (pages/profiles.js) draws the window, 700 wide with no X (10).
     //
-    // Not drawn: the picture in the preview's frame, Choose Picture and its
-    // reset, the profile's Choose Picture, the zoom and the pan, which wait
-    // for the box to decode pictures. A keyboard
-    // screen's own dialog, from its row on the Devices page, waits for
-    // step 3.
+    // Not drawn: the overlay's own view in the preview's frame (60-61) and
+    // the zoom (108-116), which show for a Screen Overlay alone
+    // (KeyboardScreenDialog.xaml.cs 82-93 and 189).
 
     // The dialog drawn now, or null.
     var ksShown = null;
 
     // A call on the dialog, while it is the one drawn.
-    function ksCall(v, name) {
-        if (ksShown === v) v.src.invoke(v.obj, name);
+    function ksCall(v, name, arg) {
+        if (ksShown === v) v.src.invoke(v.obj, name, arg);
     }
 
     // A picker over the box's items by their Name, bound by SelectedIndex
@@ -2725,22 +2731,43 @@
     }
 
     // The window (44-135): the preview's frame, 300 by 190 with corners 8,
-    // black inside an edge in the pill line, 20 before the column of rows.
-    // Show, the mode's picker with its reset, then the hint 4 under it and
-    // 8 over what follows, Remove Profile Picture for Profile Picture while
-    // the profile has one, and the slot's row for Lightbar. The foot holds
-    // Cancel and Save, the default, so Enter saves.
+    // black inside an edge in the pill line, 20 before the column of rows,
+    // with the screen as it will look in its middle. Show, the mode's
+    // picker with its reset, then the hint 4 under it and 8 over what
+    // follows. For Chosen Picture, Choose Picture with its reset, and with a
+    // picture the pan. For Profile Picture, the profile's Choose Picture,
+    // and Remove Profile Picture while the profile has one. The slot's row
+    // for an overlay's Lightbar. The foot holds Cancel and Save, the
+    // default, so Enter saves.
     function openKs(d, before) {
         var Kit = window.BoxPadKit, Win = window.BoxDialogWindow;
         var v = ksShown = Win.view(d, before);
         v.cancel = function () { ksCall(v, "Cancel"); };
-        v.enter = function () { ksCall(v, "SaveButton_Click"); };
+        // Enter leaves the box being typed in focused, and Save reads both
+        // of the pan's boxes itself (SaveButton_Click, 286), so it sends
+        // them while their row shows.
+        v.enter = function () { ksCall(v, "SaveButton_Click", d.PanRowVisible === true ? panTexts() : undefined); };
         Win.frame(v, str(d.Title), { id: "ks-dlg", cls: "ks-dialog" });
         Win.subtitle(v, W.KeyboardScreen_Subtitle);
         var body = S.h("div", "ks-body");
-        var preview = S.h("div", "ks-preview");
-        preview.setAttribute("aria-hidden", "true");
-        body.appendChild(preview);
+        // PreviewImage (58-59), at the size the box gives it
+        // (KeyboardScreenDialog.xaml.cs 108-112): the whole screen, a
+        // monochrome one's pixels square-edged.
+        var frame = S.h("div", "ks-preview");
+        var img = S.h("img", "ks-preview-image");
+        img.alt = W.Pad_Tab_Preview;
+        frame.appendChild(img);
+        body.appendChild(frame);
+        function previewed() {
+            var png = str(d.PreviewPng);
+            img.hidden = !png;
+            img.style.width = (Number(d.PreviewImageWidth) || 0) + "px";
+            img.style.height = (Number(d.PreviewImageHeight) || 0) + "px";
+            img.classList.toggle("ks-sharp", d.PreviewImageSharp === true);
+            if (png && img.getAttribute("src") !== png) img.src = png;
+        }
+        previewed();
+        v.src.watch(d, ["PreviewPng", "PreviewImageWidth", "PreviewImageHeight", "PreviewImageSharp"], previewed);
         var col = S.h("div", "ks-column");
         var modeRow = Kit.settingRow({ minHeight: 44 });
         var mode = ksSelect(v, "ModeBoxItems", "ModeBoxSelectedIndex", W.DreamcastScreen_Mode_Label);
@@ -2753,13 +2780,59 @@
         function hinted() { hint.textContent = str(d.HintTextText); }
         hinted();
         v.src.watch(d, "HintTextText", hinted);
+
+        // Choose Picture and the profile's: the computer's file picker for
+        // the kinds the dialog's file dialog offers first (PickPicture,
+        // 227), the file posted, and the Click sent with its token, as the
+        // Dreamcast Screen dialog's are (pages/devices-bliss.js). A file
+        // that holds no picture brings PadForge's notice up over the dialog
+        // (233).
+        var posting = false;
+        function choose(b, name) {
+            b.type = "button";
+            b.addEventListener("click", function () {
+                var files = window.BoxBlissBox;
+                if (posting || !files) return;
+                files.pickFile(W.KeyboardScreen_PictureFilter, false, function (picked) {
+                    if (!picked.length || ksShown !== v) return;
+                    posting = true;
+                    files.postFiles(picked).then(function (tokens) {
+                        posting = false;
+                        if (tokens.length) ksCall(v, name, { tokens: tokens });
+                    });
+                });
+            });
+        }
+        var pictureRow = Kit.settingRow({ minHeight: 44 });
+        var choosePicture = S.h("button", "ui-button ks-button", W.DreamcastScreen_ChoosePicture);
+        choose(choosePicture, "ChoosePicture_Click");
+        pictureRow.add(choosePicture, Kit.settingReset(v.src, d, "ResetPicture_Click", W.DreamcastScreen_Mode_Picture));
+        col.appendChild(pictureRow);
+        function pictureShown() { pictureRow.hidden = d.PictureRowVisible !== true; }
+        pictureShown();
+        v.src.watch(d, "PictureRowVisible", pictureShown);
+
+        // The profile's own picture (85-92): its button names the profile,
+        // 330 wide at the most, cut short with its tooltip whole.
+        var profile = S.h("div", "ks-profile");
+        var chooseProfile = S.h("button", "ui-button ks-button ks-choose-profile");
+        var chooseWords = S.h("span", "ks-choose-words");
+        chooseProfile.appendChild(chooseWords);
+        choose(chooseProfile, "ChooseProfilePicture_Click");
+        profile.appendChild(chooseProfile);
         var remove = S.h("button", "ui-button ks-button", W.DreamcastScreen_RemoveProfilePicture);
         remove.type = "button";
         remove.addEventListener("click", function () { ksCall(v, "RemoveProfilePicture_Click"); });
-        col.appendChild(remove);
-        function removeShown() { remove.hidden = !(d.ProfilePicturePanelVisible === true && d.RemoveProfilePictureButtonVisible === true); }
-        removeShown();
-        v.src.watch(d, ["ProfilePicturePanelVisible", "RemoveProfilePictureButtonVisible"], removeShown);
+        profile.appendChild(remove);
+        col.appendChild(profile);
+        function profiled() {
+            profile.hidden = d.ProfilePicturePanelVisible !== true;
+            chooseWords.textContent = str(d.ChooseProfilePictureText);
+            chooseProfile.title = str(d.ChooseProfilePictureText);
+            remove.hidden = d.RemoveProfilePictureButtonVisible !== true;
+        }
+        profiled();
+        v.src.watch(d, ["ProfilePicturePanelVisible", "ChooseProfilePictureText", "RemoveProfilePictureButtonVisible"], profiled);
         var slotRow = Kit.settingRow({ minHeight: 44 });
         slotRow.add(S.h("div", "ks-label", W.Dashboard_Slot), ksSelect(v, "LightbarSlotBoxItems", "LightbarSlotBoxSelectedIndex", W.Dashboard_Slot),
             Kit.settingReset(v.src, d, "ResetLightbarSlot_Click", W.Dashboard_Slot));
@@ -2767,6 +2840,37 @@
         function slotShown() { slotRow.hidden = d.LightbarSlotRowVisible !== true; }
         slotShown();
         v.src.watch(d, "LightbarSlotRowVisible", slotShown);
+
+        // Where the screen's window sits on a picture larger than the
+        // screen, in the picture's pixels (117-132): Pan, then X at the end
+        // of the label's column and Y, each before a box 72 wide with its
+        // digits at the right, and the reset. Leaving a box sends both
+        // (PanBox_LostFocus, 260), and each shows what the box holds then.
+        var panRow = Kit.settingRow({ minHeight: 44 });
+        function panBox(prop, label) {
+            var input = Kit.keyboardRing(v.src, S.h("input", "text-box ks-number"));
+            input.type = "text";
+            input.spellcheck = false;
+            input.autocomplete = "off";
+            input.setAttribute("aria-label", label);
+            function shown() { if (document.activeElement !== input) input.value = str(d[prop]); }
+            input.addEventListener("blur", function () {
+                ksCall(v, "PanBox_LostFocus", panTexts());
+                v.src.settle(d, prop, shown);
+            });
+            shown();
+            v.src.watch(d, prop, shown);
+            return input;
+        }
+        var panX = panBox("PanXBoxText", W.KeyboardScreen_PanX), panY = panBox("PanYBoxText", W.KeyboardScreen_PanY);
+        function panTexts() { return { x: panX.value, y: panY.value }; }
+        panRow.add(S.h("div", "ks-label ks-pan-label", W.KeyboardScreen_Pan_Label), S.h("span", "ks-pan-axis ks-pan-x", "X"), panX,
+            S.h("span", "ks-pan-axis ks-pan-y", "Y"), panY,
+            Kit.settingReset(v.src, d, "ResetPan_Click", W.KeyboardScreen_Pan_Label));
+        col.appendChild(panRow);
+        function panShown() { panRow.hidden = d.PanRowVisible !== true; }
+        panShown();
+        v.src.watch(d, "PanRowVisible", panShown);
         body.appendChild(col);
         v.body.appendChild(body);
         var cancel = S.h("button", "ui-button pr-dlg-button", W.Common_Cancel);

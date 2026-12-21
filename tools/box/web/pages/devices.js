@@ -3383,15 +3383,14 @@
     //   (2760-2774), Register / Manage NFC Tags (2775-2777), Manage Voice
     //   Macros (2778-2780), Manage Chat Commands (2781-2783), Map Key Lights
     //   (2787-2789), a Bliss-Box port's Player Number, Dreamcast Screen,
-    //   Back Up Controller Pak and Restore Controller Pak (2790-2809), and
-    //   Controller Screen (2813-2816). On the box no other tool's flag can
-    //   turn true, or the tool would do nothing there. The driver switch and
-    //   its undo (2754, 2757) and Learn / Manage Hidden Buttons (2784) are
-    //   Windows only.
-    //   The keyboard screen (2810) waits on the box finding and opening HID
-    //   collections, and Calibrate Reach (2817) on a Force Dimension
-    //   library the box can load. This list gives each
-    //   reason with its lines.
+    //   Back Up Controller Pak and Restore Controller Pak (2790-2809), a
+    //   keyboard screen's dialog (2810-2812), and Controller Screen
+    //   (2813-2816). On the box no other tool's flag can turn true, or the
+    //   tool would do nothing there. The driver switch and its undo (2754,
+    //   2757) and Learn / Manage Hidden Buttons (2784) are Windows only.
+    //   Calibrate Reach (2817) waits on a Force Dimension library the box
+    //   can load. This list gives each reason with its
+    //   lines.
     // So the card shows while ShowSettingsCard holds and a part it draws
     // shows.
     function settingsCard(m) {
@@ -3433,12 +3432,13 @@
         var voice = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowManageVoicePhrases === true;
         var chat = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowManageChatCommands === true;
         var keyLights = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowMapKeyLights === true;
+        var screen = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowKeyboardScreen === true;
         var flydigi = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowFlydigiScreen === true;
         var player = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowBlissBoxPlayer === true;
         var dreamcast = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowDreamcastScreen === true;
         var pak = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowControllerPak === true;
         var bliss = player || dreamcast || pak;
-        c.el.hidden = !(vm && vm.ShowSettingsCard === true && (dpi || idle || quick || arrows || readAs || nfc || voice || chat || keyLights || bliss || flydigi));
+        c.el.hidden = !(vm && vm.ShowSettingsCard === true && (dpi || idle || quick || arrows || readAs || nfc || voice || chat || keyLights || bliss || screen || flydigi));
         if (c.el.hidden || !K) return;
         if (!c.src) settingsBuild(c, K);
         c.resetAll.hidden = vm.HasResettableSettings !== true;
@@ -3446,7 +3446,7 @@
         c.idle.hidden = !idle;
         c.quick.hidden = !quick;
         c.arrows.hidden = !arrows;
-        c.tools.hidden = !(readAs || nfc || voice || chat || keyLights || bliss || flydigi);
+        c.tools.hidden = !(readAs || nfc || voice || chat || keyLights || bliss || screen || flydigi);
         c.iCadeTool.hidden = !iCade;
         c.keyboardTool.hidden = !keyboard;
         c.tekkenTool.hidden = !tekken;
@@ -3463,6 +3463,9 @@
         var idlePort = bliss && row.BlissBoxIdle === true;
         c.playerTool.disabled = c.dreamcastTool.disabled = c.pakBackupTool.disabled = !idlePort;
         c.pakRestoreTool.disabled = !idlePort || c.pakPosting === true;
+        c.screenTool.hidden = !screen;
+        var screenWords = screen ? str(row.KeyboardScreenButtonText) : "";
+        if (c.screenTool.textContent !== screenWords) c.screenTool.textContent = screenWords;
         c.flydigiTool.hidden = !flydigi;
     }
 
@@ -3617,6 +3620,15 @@
                 });
             });
         });
+        // A keyboard screen's button (2810-2812), shown with the row's
+        // ShowKeyboardScreen, is a DeviceButton that reads the row's
+        // KeyboardScreenButtonText, which names the kind of screen
+        // (DeviceRowViewModel.cs 1391-1396), with no tooltip. Its Click runs
+        // KeyboardScreen_Click (DevicesPage.xaml.cs 1051-1052): the request
+        // the main window answers with the dialog that sets what the screen
+        // shows (MainWindow.KeyboardScreens.cs 63-76), which the page draws
+        // in pages/extras.js.
+        c.screenTool = tool("", null, "KeyboardScreen_Click");
         // Controller Screen (2813-2816), shown with the row's
         // ShowFlydigiScreen, is a DeviceButton tipped
         // Devices_FlydigiScreenTooltip, whose Click runs FlydigiScreen_Click
