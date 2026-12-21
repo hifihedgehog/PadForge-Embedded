@@ -6401,15 +6401,37 @@ EXPORT DWORD GetDoubleClickTime(void)
     return 500;
 }
 
-/* GetKeyboardLayout: the box has no input language, because the host reads the
-   keys it sends through the host's own layout. It returns no layout, which the
-   On-Screen Keyboard takes as none (InputService.OnScreenKeyboard.cs 105-114).
-   KbmHidKeyMap passes it to MapVirtualKeyExW, which answers it with the US
-   layout (below). */
+/* GetKeyboardLayout: the US layout for every thread, 0x04090409, its
+   language in both halves as Wine forms a handle from a locale
+   (get_locale_kbd_layout, MAKELONG(lcid, lcid), dlls/win32u/input.c 1055-1073
+   at 2df1ee2). The box holds the US layout's tables only, so MapVirtualKeyExW
+   and ToUnicodeEx answer as that layout (below), and the handle says so. Wine
+   reads the box's environment, LANG=C.UTF-8 and LANGUAGE=C under
+   padforge-embedded.service, as the same language: "C" names no Windows
+   locale, so the user locale falls back to English (United States)
+   (unix_to_win_locale and init_locale, dlls/ntdll/unix/env.c 636-680 and
+   795-816). The keys reach the computer as HID usages, which it reads through
+   its own layout. Its callers:
+   - The generic key picture and Map Key Lights test the language for 0x0409
+     (KeyTargetPickerViewModel.cs 255-261, MapKeyLightsViewModel.cs 205-206).
+     The picture draws the ANSI board's 104 keys, and a key press that names
+     two usages picks the first, as PadForge does on US English Windows. With
+     no layout they drew the ISO board's 105 and picked the last.
+   - KbmHidKeyMap's legends and lookups (KbmHidKeyMap.cs 174-195, 408-451 and
+     477-497), the key picture's and the preview's (KeyLightsView.cs 283 and
+     779, KBMPreviewView.xaml.cs 369, MapKeyLightsDialog.xaml.cs 100,
+     MapKeyLightsViewModel.cs 124) and DirectInputKeys' import
+     (DirectInputKeys.cs 148-155) hand it to MapVirtualKeyExW, which answers
+     every layout as the US layout, so they answer as before.
+   - The On-Screen Keyboard builds its layout from the foreground window's
+     once it reads one (InputService.OnScreenKeyboard.cs 102-114,
+     InputManager.OnScreenKeyboard.cs 838-840). The box has no foreground
+     window (GetForegroundWindow, above), so that is this thread's, and the
+     keyboard's texts come from ToUnicodeEx (OskWindows.cs 43-86). */
 EXPORT HANDLE GetKeyboardLayout(DWORD thread)
 {
     (void)thread;
-    return NULL;
+    return (HANDLE)(uintptr_t)0x04090409u;
 }
 
 /* MapVirtualKeyExW: with no input language on the box, every layout answers
@@ -6552,8 +6574,8 @@ EXPORT DWORD MapVirtualKeyExW(DWORD code, DWORD type, HANDLE layout)
 }
 
 /* MapVirtualKeyW: the calling thread's layout, as Wine's passes it
-   (dlls/user32/input.c 262-265 at Wine 11.15). On the box that is no layout,
-   which MapVirtualKeyExW answers as the US layout (above). An analog
+   (dlls/user32/input.c 262-265 at Wine 11.15). On the box that is the US
+   layout (GetKeyboardLayout, above). An analog
    keyboard row asks it for each key's virtual key as it opens
    (AnalogKeyboardDevice.cs 293-297 and 525-530, declared at 592-593), with
    the key's PS/2 set 1 scan code and 0xE0 above an extended key
@@ -6562,6 +6584,152 @@ EXPORT DWORD MapVirtualKeyExW(DWORD code, DWORD type, HANDLE layout)
 EXPORT DWORD MapVirtualKeyW(DWORD code, DWORD type)
 {
     return MapVirtualKeyExW(code, type, GetKeyboardLayout(0));
+}
+
+/* ToUnicodeEx: the character a key types on the US layout, the box's one
+   layout (GetKeyboardLayout, above), under the Shift, Ctrl, Alt and Caps Lock
+   the state holds, as Wine answers from its US tables (NtUserToUnicodeEx,
+   kbd_tables_get_mod_num and kbd_tables_vkey_to_wchar, dlls/win32u/input.c
+   479-491, 519-556 and 1384-1405 at 2df1ee2). The table holds the characters
+   of Microsoft's US layout for each of its shift states, from kbdus.c's
+   aVkToWch3, aVkToWch4, aVkToWch2 and aVkToWch1 in the order its
+   aVkToWcharTable searches them, and its modifier bits are aVkToBits' Shift 1,
+   Ctrl 2 and Alt 4 with modification numbers 0 to 3 (Windows-driver-samples
+   197ba21, input/layout/kbdus/kbdus.c 140-166 and 193-293). The answers:
+   - No state or no room: 0, with nothing written.
+   - A release, 0x8000 in the scan code: an empty string and a count of 1, as
+     Wine's.
+   - Ctrl with Alt: none, since the US layout has no AltGr.
+   - Escape without Ctrl: Escape's character.
+   - Ctrl without Alt on a letter: its control character, 1 to 26.
+   - Otherwise the column of the state's Shift and Ctrl, with Caps Lock adding
+     Shift on the letters (CAPLOK). Alt alone is past the layout's three
+     modifier bits and gives none, as does a column the key lacks.
+   A character comes back with a terminator after it where there is room, and
+   the count 1. The On-Screen Keyboard reads each character key's four levels
+   through it (OskWindows.cs 59-86). The flags and the layout change nothing. */
+#define US_WCH_NONE 0xF000
+struct us_key_chars
+{
+    uint8_t vk, caplok, states;
+    WCHAR wch[4];
+};
+
+static const struct us_key_chars us_key_chars[] = {
+    /* aVkToWch3: none, Shift, Ctrl */
+    { 0xDB, 0, 3, { '[', '{', 0x1B } },
+    { 0xDD, 0, 3, { ']', '}', 0x1D } },
+    { 0xDC, 0, 3, { '\\', '|', 0x1C } },
+    { 0xE2, 0, 3, { '\\', '|', 0x1C } },
+    { 0x08, 0, 3, { 0x08, 0x08, 0x7F } },
+    { 0x1B, 0, 3, { 0x1B, 0x1B, 0x1B } },
+    { 0x0D, 0, 3, { 0x0D, 0x0D, 0x0A } },
+    { 0x20, 0, 3, { ' ', ' ', ' ' } },
+    { 0x03, 0, 3, { 0x03, 0x03, 0x03 } },
+    /* aVkToWch4: none, Shift, Ctrl, Shift with Ctrl */
+    { '2', 0, 4, { '2', '@', US_WCH_NONE, 0x00 } },
+    { '6', 0, 4, { '6', '^', US_WCH_NONE, 0x1E } },
+    { 0xBD, 0, 4, { '-', '_', US_WCH_NONE, 0x1F } },
+    /* aVkToWch2: none, Shift */
+    { 0xC0, 0, 2, { '`', '~' } },
+    { '1', 0, 2, { '1', '!' } },
+    { '3', 0, 2, { '3', '#' } },
+    { '4', 0, 2, { '4', '$' } },
+    { '5', 0, 2, { '5', '%' } },
+    { '7', 0, 2, { '7', '&' } },
+    { '8', 0, 2, { '8', '*' } },
+    { '9', 0, 2, { '9', '(' } },
+    { '0', 0, 2, { '0', ')' } },
+    { 0xBB, 0, 2, { '=', '+' } },
+    { 'Q', 1, 2, { 'q', 'Q' } },
+    { 'W', 1, 2, { 'w', 'W' } },
+    { 'E', 1, 2, { 'e', 'E' } },
+    { 'R', 1, 2, { 'r', 'R' } },
+    { 'T', 1, 2, { 't', 'T' } },
+    { 'Y', 1, 2, { 'y', 'Y' } },
+    { 'U', 1, 2, { 'u', 'U' } },
+    { 'I', 1, 2, { 'i', 'I' } },
+    { 'O', 1, 2, { 'o', 'O' } },
+    { 'P', 1, 2, { 'p', 'P' } },
+    { 'A', 1, 2, { 'a', 'A' } },
+    { 'S', 1, 2, { 's', 'S' } },
+    { 'D', 1, 2, { 'd', 'D' } },
+    { 'F', 1, 2, { 'f', 'F' } },
+    { 'G', 1, 2, { 'g', 'G' } },
+    { 'H', 1, 2, { 'h', 'H' } },
+    { 'J', 1, 2, { 'j', 'J' } },
+    { 'K', 1, 2, { 'k', 'K' } },
+    { 'L', 1, 2, { 'l', 'L' } },
+    { 0xBA, 0, 2, { ';', ':' } },
+    { 0xDE, 0, 2, { '\'', '"' } },
+    { 'Z', 1, 2, { 'z', 'Z' } },
+    { 'X', 1, 2, { 'x', 'X' } },
+    { 'C', 1, 2, { 'c', 'C' } },
+    { 'V', 1, 2, { 'v', 'V' } },
+    { 'B', 1, 2, { 'b', 'B' } },
+    { 'N', 1, 2, { 'n', 'N' } },
+    { 'M', 1, 2, { 'm', 'M' } },
+    { 0xBC, 0, 2, { ',', '<' } },
+    { 0xBE, 0, 2, { '.', '>' } },
+    { 0xBF, 0, 2, { '/', '?' } },
+    { 0x6E, 0, 2, { '.', '.' } },
+    { 0x09, 0, 2, { 0x09, 0x09 } },
+    { 0x6B, 0, 2, { '+', '+' } },
+    { 0x6F, 0, 2, { '/', '/' } },
+    { 0x6A, 0, 2, { '*', '*' } },
+    { 0x6D, 0, 2, { '-', '-' } },
+    /* aVkToWch1: none */
+    { 0x60, 0, 1, { '0' } },
+    { 0x61, 0, 1, { '1' } },
+    { 0x62, 0, 1, { '2' } },
+    { 0x63, 0, 1, { '3' } },
+    { 0x64, 0, 1, { '4' } },
+    { 0x65, 0, 1, { '5' } },
+    { 0x66, 0, 1, { '6' } },
+    { 0x67, 0, 1, { '7' } },
+    { 0x68, 0, 1, { '8' } },
+    { 0x69, 0, 1, { '9' } }
+};
+
+static WCHAR us_char_of(DWORD vk, const uint8_t *state)
+{
+    int alt = state[0x12] & 0x80, ctrl = state[0x11] & 0x80, caps = state[0x14] & 1;
+    unsigned bits = 0, mod, caps_mod;
+    size_t i;
+
+    if (ctrl && alt) return US_WCH_NONE;
+    if (!ctrl && vk == 0x1B) return 0x1B;
+    if (ctrl && vk >= 'A' && vk <= 'Z') return (WCHAR)(vk - 'A' + 1);
+    if (state[0x10] & 0x80) bits |= 1;
+    if (ctrl) bits |= 2;
+    if (alt) bits |= 4;
+    if (bits > 3) return US_WCH_NONE;
+    mod = bits;
+    caps_mod = caps ? (bits | 1) : mod;
+    for (i = 0; i < sizeof(us_key_chars) / sizeof(us_key_chars[0]); i++)
+    {
+        const struct us_key_chars *row = &us_key_chars[i];
+        if (row->vk != vk) continue;
+        if (row->states <= mod) return US_WCH_NONE;
+        if (row->caplok && row->states > caps_mod) return row->wch[caps_mod];
+        return row->wch[mod];
+    }
+    return US_WCH_NONE;
+}
+
+EXPORT int ToUnicodeEx(DWORD vk, DWORD scan, const uint8_t *state, WCHAR *buf, int size, DWORD flags, HANDLE layout)
+{
+    WCHAR ch;
+
+    (void)flags;
+    (void)layout;
+    if (state == NULL || buf == NULL || size <= 0) return 0;
+    ch = (scan & 0x8000) ? 0 : us_char_of(vk, state);
+    buf[0] = ch;
+    if (size > 1) buf[1] = 0;
+    if (ch != US_WCH_NONE) return 1;
+    buf[0] = 0;
+    return 0;
 }
 
 /* SystemParametersInfo: the box has no Windows settings, so it returns FALSE,
