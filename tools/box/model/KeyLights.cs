@@ -304,6 +304,30 @@ namespace PadForge.ViewModels
         }
     }
 
+    /// <summary>The holder of the Key Colors card's picture (PadPage.xaml
+    /// 12517-12518), kept beside the pad (PadViewModel.KeyColorsLights). The
+    /// picture's source is the card, which lives as long as the pad
+    /// (PadViewModel.cs 2815), so the holder makes the picture once. The
+    /// card shows only while SyncKeyColorsCard finds a map for the device
+    /// (PadPage.xaml.cs 5448-5462), and its picture draws no light
+    /// otherwise, since the card's map is then empty (Detach, 338).</summary>
+    public sealed class PadKeyLights
+    {
+        internal PadKeyLights(KeyColorsCardViewModel card) => Picture = new PadForge.Views.KeyLightsView(card);
+
+        /// <summary>The card's picture.</summary>
+        public PadForge.Views.KeyLightsView Picture { get; }
+    }
+
+    public partial class PadViewModel
+    {
+        PadKeyLights _keyColorsLights;
+
+        /// <summary>The holder of the Key Colors card's picture, made on
+        /// first use.</summary>
+        public PadKeyLights KeyColorsLights => _keyColorsLights ??= new PadKeyLights(KeyColors);
+    }
+
     public partial class MacroAction
     {
         static readonly ConditionalWeakTable<MacroAction, MacroKeyLights> s_keyLights = new();
