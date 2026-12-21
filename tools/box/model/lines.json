@@ -3812,7 +3812,7 @@
         "last": 556
       },
       {
-        "text": "            // 557: Get Profiles waits for the SteamKit2 files its Community\n            // tab uses (GetProfilesDialog.xaml 132), not in the box's build yet."
+        "text": "            // 557: Get Profiles opens GetProfilesDialog, which the page does\n            // not draw yet."
       },
       {
         "first": 558,

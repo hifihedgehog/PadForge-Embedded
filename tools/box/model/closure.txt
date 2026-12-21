@@ -924,3 +924,10 @@ PadForge.App/Common/Input/Flydigi/FlydigiScreenPictures.cs
 PadForge.App/Views/KeyboardFamilies.cs
 PadForge.App/Views/KeyboardFamilies.g.cs
 PadForge.App/Common/Input/Peripherals/HidFamilies/PluginQmkTables.g.cs
+# The Steam Workshop client, which runs on SteamKit2 (BoxModel.csproj),
+# the store that looks for Steam's own copy of a config (it finds no Steam
+# install on the box, through the registry shim), and the community list's
+# pager (CommunityConfigsPanel.xaml.cs).
+PadForge.SteamWorkshop/Api/SteamWorkshopClient.cs
+PadForge.SteamWorkshop/Local/LocalWorkshopConfigStore.cs
+PadForge.App/Views/WorkshopConfigListPager.cs
