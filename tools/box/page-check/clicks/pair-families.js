@@ -15,11 +15,15 @@
 //           register step, which BlueZ cannot do for a Move.
 //   wii     the Wii family with no remote near: Pair searches, the list
 //           takes no pick while it does, and Cancel ends the search.
+//   words   the DualShock 3's and the Move's paragraphs and the Wii's
+//           second step, which say this device where PadForge says this PC.
 //   wiiremote  the Wii family with a stand-in remote on another board
 //           (~/fixture/helper/wii-standin.py there): the search finds
-//           it by name and lists it under Found, its PIN pairing runs,
-//           and the line keeps looking, since the stand-in has no HID
-//           service.
+//           it by name and lists it under Found, and its PIN pairing
+//           runs. The stand-in has no HID service, so the HID step fails,
+//           and the line then shows the branch PadForge takes on the next
+//           pass: looking, or paired when the link from the pairing still
+//           reads connected.
 // The stand-in comes args.standinMs after the run starts. The notes give
 // booleans, counts and PadForge's words, never an address or a name.
 (async function () {
@@ -43,6 +47,7 @@
         searching: "Looking for a remote.", // 4625
         // The Wii stand-in's name, a Wii Remote's own (WiiPairingService.cs 47-51).
         remote: "Nintendo RVL-CNT-01",
+        paired: "Paired {0}. It will show up in your device list.", // 4628
         nothingYet: "No controllers found yet. Make sure the blue lights are blinking.", // 4627
         done: "Done", // 4632
         ds3: "Sony DualShock 3", // 4633
@@ -131,11 +136,11 @@
             await pick(sel, 1, W.ds3, W.ds3Title);
             var p = pd();
             var shown = [text(".pr-dlg-title") === W.ds3Title, text(".bp-instructions") === p.InstructionsTextText,
-                text(".bp-instructions").indexOf("this PC") < 0, q(".bp-steps", dialog()).hidden === true,
+                text(".bp-instructions").indexOf("this PC") < 0 && text(".bp-instructions").indexOf("this device") >= 0, q(".bp-steps", dialog()).hidden === true,
                 text(".bp-pair") === W.pair && !q(".bp-pair", dialog()).disabled];
-            out.notes.push("DualShock 3 shown: title " + shown[0] + ", paragraph PadForge's " + shown[1] + ", no this PC " + shown[2]
+            out.notes.push("DualShock 3 shown: title " + shown[0] + ", paragraph PadForge's " + shown[1] + ", this device in this PC's place " + shown[2]
                 + ", Wii steps hidden " + shown[3] + ", Pair " + shown[4]);
-            record(CS, 69, "picking Sony DualShock 3 titles the dialog Pair a DualShock 3 and shows its paragraph, with PadForge in this PC's place",
+            record(CS, 69, "picking Sony DualShock 3 titles the dialog Pair a DualShock 3 and shows its paragraph, with this device in this PC's place",
                 shown.every(function (b) { return b === true; }));
             var heldOk = await waitQuestion();
             if (run === "ds3") {
@@ -209,25 +214,65 @@
             await realClick(q(".bp-cancel", dialog()), W.cancel);
             await B.waitFor(function () { return bt().PairOpen === false && !dialog(); }, 10000, "Cancel to close the dialog");
             out.notes.push("closed with Cancel during the search");
+        } else if (run === "words") {
+            // The words that call the box this PC on Windows: the DualShock
+            // 3's and the Move's paragraphs (79-80) and the Wii's second
+            // step (PairDeviceDialog.xaml 82), read with no pad near.
+            await pick(sel, 1, W.ds3, W.ds3Title);
+            var p3 = pd();
+            var d3 = [text(".pr-dlg-title") === W.ds3Title, text(".bp-instructions") === p3.InstructionsTextText,
+                text(".bp-instructions").indexOf("this PC") < 0 && text(".bp-instructions").indexOf("this device") >= 0];
+            out.notes.push("DualShock 3: title " + d3[0] + ", paragraph the model's " + d3[1] + ", this device in this PC's place " + d3[2]);
+            record(CS, 69, "picking Sony DualShock 3 titles the dialog Pair a DualShock 3 and shows its paragraph, with this device in this PC's place",
+                d3.every(function (b) { return b === true; }));
+            await pick(sel, 2, W.move, W.moveTitle);
+            var pm = pd();
+            var dm = [text(".pr-dlg-title") === W.moveTitle, text(".bp-instructions") === pm.InstructionsTextText,
+                text(".bp-instructions").indexOf("this PC") < 0 && text(".bp-instructions").indexOf("this device") >= 0];
+            out.notes.push("Move: title " + dm[0] + ", paragraph the model's " + dm[1] + ", this device in this PC's place " + dm[2]);
+            record(CS, 79, "picking PlayStation Move / Navigation titles the dialog Pair a Move or Navigation Controller and shows its paragraph, with this device in this PC's place",
+                dm.every(function (b) { return b === true; }));
+            await pick(sel, 0, W.wii, W.wiiTitle);
+            var st = qa(".bp-step-text", dialog());
+            var dw = [!q(".bp-steps", dialog()).hidden, st.length === 2 && st[0].textContent === W.step1,
+                st.length === 2 && st[1].textContent.indexOf("this PC") < 0 && st[1].textContent.indexOf("this device") >= 0];
+            out.notes.push("Wii: steps shown " + dw[0] + ", first step PadForge's " + dw[1] + ", second step with this device in this PC's place " + dw[2]);
+            record(FILE, 82, "the Wii's second step reads this device in this PC's place",
+                dw.every(function (b) { return b === true; }));
+            await realClick(q(".bp-cancel", dialog()), W.cancel);
+            await B.waitFor(function () { return bt().PairOpen === false && !dialog(); }, 10000, "Cancel to close the dialog");
+            out.notes.push("closed with Cancel");
         } else if (run === "wiiremote") {
             await pick(sel, 0, W.wii, W.wiiTitle);
             B.step("search with the stand-in remote on");
             await realClick(q(".bp-pair", dialog()), W.pair);
+            // The page draws two Found lists, the box family's and
+            // PadForge's, so the test reads the row that holds the name.
             var listed = await settle(function () {
-                var names = qa(".bp-found .bp-name", dialog()).map(function (e) { return e.textContent; });
-                return names.indexOf(W.remote) >= 0 && shows(q(".bp-found", dialog()));
+                return qa(".bp-found .bp-name", dialog()).some(function (e) { return e.textContent === W.remote && shows(e); });
             }, args.foundMs || 90000);
             out.notes.push("remote listed " + listed + " at " + at());
+            record(CS, 235, "Pair on the Wii family lists a remote its search finds by name under Found", listed);
             await B.sleep(args.afterFoundMs || 20000);
             var sr = q(".bp-status", dialog());
-            var rv = [listed, sr.textContent === W.searching, q(".bp-pair", dialog()).hidden === true, sel.disabled === true];
-            out.notes.push("after the remote at " + at() + ": line looking " + rv[1] + ", success line " + sr.classList.contains("success")
-                + ", error line " + sr.classList.contains("error") + ", Pair hidden " + rv[2] + ", list takes no pick " + rv[3]);
-            record(CS, 231, "Pair on the Wii family lists a remote its search finds by name under Found, and keeps looking while the remote's HID service is not on",
-                rv.every(function (b) { return b === true; }));
-            await realClick(q(".bp-cancel", dialog()), W.cancel);
-            await B.waitFor(function () { return bt().PairOpen === false && !dialog(); }, 10000, "Cancel to close the dialog");
-            out.notes.push("closed with Cancel during the search");
+            var paired = sr.textContent === W.paired.replace("{0}", W.remote);
+            var looking = sr.textContent === W.searching;
+            out.notes.push("after the remote at " + at() + ": line looking " + looking + ", paired line " + paired + ", success ink " + sr.classList.contains("success")
+                + ", error line " + sr.classList.contains("error") + ", Pair hidden " + (q(".bp-pair", dialog()).hidden === true)
+                + ", Cancel reads Done " + (text(".bp-cancel") === W.done) + ", list takes no pick " + (sel.disabled === true));
+            if (paired) {
+                record(CS, 243, "A remote that reads connected on a later pass counts as paired: PadForge's line names it in success ink, Pair stands down and Cancel reads Done (274-275)",
+                    sr.classList.contains("success") && q(".bp-pair", dialog()).hidden === true && text(".bp-cancel") === W.done);
+                await realClick(q(".bp-cancel", dialog()), W.done);
+                await B.waitFor(function () { return bt().PairOpen === false && !dialog(); }, 10000, "Done to close the dialog");
+                out.notes.push("closed with Done");
+            } else {
+                record(CS, 247, "Pair on the Wii family keeps looking while a listed remote's HID service is not on",
+                    looking && q(".bp-pair", dialog()).hidden === true && sel.disabled === true);
+                await realClick(q(".bp-cancel", dialog()), W.cancel);
+                await B.waitFor(function () { return bt().PairOpen === false && !dialog(); }, 10000, "Cancel to close the dialog");
+                out.notes.push("closed with Cancel during the search");
+            }
         } else {
             throw new Error("no such run: " + run);
         }
