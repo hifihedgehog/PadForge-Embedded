@@ -30,24 +30,18 @@
         Common_On: "On",                                             // 77
         Common_Off: "Off",                                           // 78
         Common_More: "More",                                         // 79
-        Common_Seconds: "seconds",                                   // 123
         Home_ShowQr: "Show QR",                                      // 364
         Dashboard_Slot: "Slot",                                      // 386
         Extras_Title: "Extras",                                      // 438
         Extras_Subtitle: "Optional features. Each one stays out of the way until you turn it on.", // 439
         Extras_Group_Play: "More Ways to Play",                      // 441
         Extras_Group_Send: "Send It Elsewhere",                      // 442
-        Extras_Group_Screen: "On Screen",                            // 443
         Extras_Tile_WebController: "Use a phone or tablet as a controller.", // 445
         Extras_Tile_HeadTracking: "Look around with a head tracker or VR headset.", // 446
         Extras_Tile_GameTelemetry: "Map speed, pedals and gears from driving games.", // 447
         Extras_Tile_TwitchChat: "Let viewers press buttons by typing in chat.", // 448
         Extras_Tile_RemoteLink: "Drive the virtual controllers on another PC.", // 449
         Extras_Tile_MotionServer: "Send controller motion to emulators.", // 450
-        Extras_Tile_Overlays: "Show menus, layers, profile switches and device connections while you play.", // 452
-        Extras_Tile_TouchpadOverlay: "An on-screen touch surface for PlayStation touchpad games.", // 453
-        Extras_Tile_TouchController: "A controller you build, drawn over the game on a touch screen.", // 454
-        Extras_Tile_ScreenOverlay: "A picture, timer or clock above other windows.", // 455
         Extras_More_WebController: "Port, plain HTTP, access code",  // 460
         Extras_More_RemoteLink: "Auto-Reconnect, port, pairing identity, connect by address", // 461
         Extras_More_GameTelemetry: "Ports, Full Speed, Custom Formats", // 463
@@ -61,37 +55,12 @@
             "in a controller\u2019s Mappings section.",                // 472
         Extras_Note_GameTelemetry: "The values are the Game Telemetry row on [Devices]. Map them in a " +
             "controller\u2019s Mappings section or use them to trigger macros.", // 473
-        Extras_Note_Overlays: "A menu\u2019s own place, size and opacity are set on the menu, in a controller\u2019s " +
-            "[Macros & Menus] section.",                             // 474
         Extras_HeadTracking_Sources: "Sources",                      // 475
         Extras_HeadTracking_UdpHint: "OpenTrack and anything that sends its UDP format.", // 476
         Extras_HeadTracking_Range: "Range",                          // 477
         Extras_HeadTracking_AxisNote: "Per-Axis Range. Zero follows the range above.", // 478
         Extras_GameTelemetry_UnknownGames: "Games PadForge Does Not Know", // 479
-        Extras_Overlays_WhatShows: "What Shows",                     // 481
-        Extras_Overlays_MenuHint: "The ring, grid or bar of a menu while it is open.", // 482
-        Extras_Overlays_ShiftLayerHint: "The layer\u2019s name when a shift layer turns on, for the time that layer " +
-            "sets.",                                                 // 483
-        Extras_Overlays_ProfileHint: "The profile\u2019s name when the profile changes.", // 484
-        Extras_Overlays_ControllersOverlayHint: "Whether the virtual controllers just turned on or off, from the " +
-            "shortcut or a macro.",                                  // 485
-        Extras_Overlays_DeviceDisconnectedHint: "A mapped device\u2019s name when it disconnects.", // 486
-        Extras_Overlays_DeviceConnectedHint: "A mapped device\u2019s name and the virtual controllers it drives, when " +
-            "it connects.",                                          // 487
-        Extras_Overlays_UnmappedDeviceHint: "A device\u2019s name when it connects and no virtual controller uses it.", // 488
-        Extras_Overlays_UnmappedKinds: "Device Kinds",               // 489
-        Extras_Overlays_DurationOutput: "Duration and Output",       // 490
-        Extras_Overlays_Duration: "Duration",                        // 491
-        Extras_Overlays_DurationNote: "How long the profile, controller and device overlays stay. A disconnect stays " +
-            "twice as long, and the Shift Layer Flyout stays as long as its layer sets.", // 492
-        Extras_Overlays_Output: "Output",                            // 493
-        Extras_Overlays_Output_Window: "PadForge\u2019s Window",      // 494
-        Extras_Overlays_Output_RivaTuner: "RivaTuner",               // 495
-        Extras_Overlays_Output_Both: "Both",                         // 496
-        Extras_Overlays_SavedInProfile: "Every setting on this page is saved in the profile, so each game\u2019s profile " +
-            "keeps its own.",                                        // 499
         Extras_CopyAddress: "Copy Address",                          // 500
-        Extras_PlaceOnScreen: "Place on Screen",                     // 501
         Extras_WebController_ConnectTitle: "Connect a Phone",        // 502
         Extras_WebController_Step1: "Put the phone on the same network as this PC.", // 503
         Extras_WebController_Step2: "Scan the code with its camera.", // 504
@@ -111,54 +80,6 @@
         Extras_RemoteLink_NoNearby: "No unpaired PCs nearby.",       // 516
         Extras_RemoteLink_PairHowTo: "Turn Remote Link on in PadForge on the other PC. It shows here, and you " +
             "compare a short code on both screens.",                 // 517
-        Extras_TouchpadOverlay_LookAndPlace: "Look and Place",       // 518
-        Extras_TouchpadOverlay_DragHint: "Drag it with the right mouse button or three fingers to move it.", // 519
-        Extras_ScreenOverlay_Shows: "Shows",                         // 521
-        Extras_ScreenOverlay_Footer: "While another program is in front, clicks pass through the overlay. While " +
-            "PadForge is in front, drag it with the right mouse button and size it from its corner. A macro can show " +
-            "or hide an overlay by its number.",                     // 522
-        Extras_TouchController_Description: "A pad you build, over the game on a touch screen. Its controls map like " +
-            "any controller\u2019s.",                                  // 594
-        Extras_TouchController_Show: "Show Touch Controller",        // 595
-        Extras_TouchController_Card_Pads: "Pads",                    // 605
-        Extras_TouchController_NoPads: "No pads yet. New Pad makes one from a starter and opens Arrange on the " +
-            "screen.",                                               // 606
-        Extras_TouchController_NewPad: "New Pad",                    // 607
-        Extras_TouchController_PadShown: "Pad Shown",                // 608
-        Extras_TouchController_PadShownNote: "Each profile keeps its own. A pad made with New Pad becomes the pad " +
-            "shown.",                                                // 609
-        Extras_TouchController_PadName: "Pad Name",                  // 613
-        Extras_TouchController_Arrange: "Arrange",                   // 614
-        Extras_TouchController_Card_Look: "Look",                    // 618
-        Extras_TouchController_Opacity: "Opacity",                   // 619
-        Extras_TouchController_OpacityNote: "How solid the controls are at rest. A pressed control lights at full " +
-            "strength.",                                             // 620
-        Extras_TouchController_FadeIdle: "Fade When Idle",           // 621
-        Extras_TouchController_FadeIdleNote: "The pad fades this long after the last touch. The first touch brings " +
-            "it back.",                                              // 622
-        Extras_TouchController_FadeWhileOther: "Fade While Another Device Plays", // 623
-        Extras_TouchController_FadeWhileOtherNote: "The pad fades while another device on the same virtual " +
-            "controller sends input, such as a handheld\u2019s built-in pad.", // 624
-        Extras_TouchController_Size: "Size",                         // 625
-        Extras_TouchController_Labels: "Labels",                     // 626
-        Extras_TouchController_LabelsNote: "Follow Mapping shows what each control does on the controller it is " +
-            "mapped to, in that controller\u2019s own glyphs.",        // 630
-        Extras_TouchController_Card_Feel: "Feel",                    // 631
-        Extras_TouchController_NewSticks: "New Sticks",              // 632
-        Extras_TouchController_DPad: "D-Pad",                        // 635
-        Extras_TouchController_NewNote: "New Pad and Arrange give new sticks and D-pads these. A placed control keeps " +
-            "its own, which Arrange changes.",                       // 638
-        Extras_TouchController_Slide: "Slide Between Buttons",       // 639
-        Extras_TouchController_SlideNote: "A thumb that slides off a button onto another lets go of the first and " +
-            "presses the second.",                                   // 640
-        Extras_TouchController_PressSound: "Press Sound",            // 641
-        Extras_TouchController_PressRumble: "Press Rumble",          // 642
-        Extras_TouchController_PressRumbleNote: "A short pulse on the rumble devices assigned to the same virtual " +
-            "controller, such as a handheld\u2019s built-in pad.",     // 643
-        Extras_TouchController_Card_Display: "Display",              // 644
-        Extras_Note_TouchController: "The pad is the Touch Controller row on [Devices], mapped like any controller.", // 650
-        Extras_Note_TouchController_Macros: "Toggle Touch Controller, Show Touch Controller Pad and Touch Controller " +
-            "(While Held) are steps in a controller\u2019s [Macros & Menus].", // 651
         Dashboard_MotionServer: "Motion Server",                     // 799
         Dashboard_DsuDescription: "DSU/CemuHook Motion Provider protocol server for gyro and accelerometer data.", // 800
         Dashboard_EnableDsu: "Enable DSU Motion Server (CemuHook Motion Provider Protocol)", // 801
@@ -207,26 +128,11 @@
             "connecting. It would have to pair again.",              // 1068
         RemoteLink_Revoke: "Revoke",                                 // 1069
         RemoteLink_RevokeAll: "Revoke All",                          // 1070
-        Dashboard_TouchpadOverlay: "Touchpad Overlay",               // 1071
-        Dashboard_TouchpadOverlayDescription: "An on-screen touch surface for PlayStation touchpad games, for a " +
-            "touch screen.",                                         // 1072
-        Dashboard_EnableTouchpadOverlay: "Enable Touchpad Overlay",  // 1073
-        Dashboard_TouchpadOverlayOpacity: "Opacity",                 // 1074
-        Dashboard_TouchpadOverlayResetPosition: "Reset Position",    // 1075
-        Dashboard_TouchController: "Touch Controller",               // 1077
-        DeviceType_Gamepad: "Gamepad",                               // 1531
-        DeviceType_Joystick: "Joystick",                             // 1532
-        DeviceType_Wheel: "Wheel",                                   // 1533
-        DeviceType_Mouse: "Mouse",                                   // 1537
-        DeviceType_Keyboard: "Keyboard",                             // 1538
         DreamcastScreen_Mode_Label: "Show",                          // 1603
         DreamcastScreen_RemoveProfilePicture: "Remove Profile Picture", // 1620
-        Devices_Filter_Other: "Other",                               // 1758
         Pad_ResetSection_Format: "Reset {0}",                        // 2087
-        Pad_Lighting_ScreenDisplay: "Display",                       // 2144
         Pad_ResetAll: "Reset All",                                   // 2400
         Macro_Name: "Name",                                          // 2603
-        Settings_SecondsZeroNever: "seconds (0 = never)",            // 4036
         RemoteLink_IdentityTitle: "Pairing Identity",                // 4440
         RemoteLink_IdentityDescription: "How this PC\u2019s pairing identity is stored. Choose a portable mode " +
             "to carry your pairings on a thumb drive between machines.", // 4443
@@ -262,18 +168,6 @@
         Dashboard_HeadTrackingAxisX: "Lean Left and Right",          // 4744
         Dashboard_HeadTrackingAxisY: "Rise and Crouch",              // 4745
         Dashboard_HeadTrackingAxisZ: "Lean Forward and Back",        // 4746
-        Dashboard_MenuOverlay: "Menu Overlay",                       // 5272
-        Dashboard_Overlays: "Overlays",                              // 5273
-        Dashboard_OverlaysDescription: "On-screen indicators PadForge shows while you play. Turning one off never " +
-            "changes behavior, only whether it is shown.",           // 5274
-        Dashboard_ShiftLayerFlyout: "Shift Layer Flyout",            // 5275
-        Dashboard_ProfileOverlay: "Profile Switch Overlay",          // 5276
-        Dashboard_ControllersOverlay: "Controllers On or Off",       // 5277
-        Dashboard_DeviceDisconnectedOverlay: "Device Disconnected Overlay", // 5278
-        Dashboard_DeviceConnectedOverlay: "Device Connected Overlay", // 5279
-        Dashboard_UnmappedDeviceOverlay: "Unmapped Device Overlay",  // 5280
-        Dashboard_MenuOverlayDescription: "Show the on-screen ring or grid while a radial or touch menu is engaged. " +
-            "Menus still fire with the overlay off.",                // 5281
         Dashboard_RemoteLinkMyCode: "This PC\u2019s Code",                  // 5517
         Dashboard_RemoteLinkMyCode_Hint: "Swap codes with the other person: paste theirs into Connect by " +
             "Address, under More, while they paste yours, then you both click Pair / Connect. That opens a direct " +
@@ -382,12 +276,6 @@
         Telemetry_Formats_ColMax: "Max",                             // 6320
         Telemetry_Formats_AddField: "Add Field",                     // 6321
         Telemetry_Formats_RemoveField: "Remove Field",               // 6322
-        Dashboard_ScreenOverlay: "Screen Overlay",                   // 6428
-        Dashboard_ScreenOverlayDescription: "A picture, a timer, the time or a lightbar\u2019s color above other " +
-            "windows, with no keyboard screen needed.",              // 6429
-        Dashboard_EnableScreenOverlay: "Enable Screen Overlay",      // 6430
-        Dashboard_ScreenOverlayChoose: "Choose What It Shows\u2026",   // 6431
-        Dashboard_ScreenOverlayAdd: "Add Overlay"                   // 6449
     });
 
     var mounted = null, shownKey = null;
@@ -425,6 +313,19 @@
     // stay out with it: Assistants on the web, Assistants on this network
     // and Answer from another device (AssistantsWebCard.xaml 19-214,
     // AssistantsWebSwitch.xaml 21-190 and AssistantsAnswerRow.xaml 14-64).
+    //
+    // The On Screen group (473-515) is left out whole. The Overlays
+    // (476-481 and 1771-2007), the Touchpad Overlay (482-488 and
+    // 2009-2088), the Touch Controller (489-495 and 2092-2423) and the
+    // Screen Overlay (496-501 and 2424-2530) draw over the game on the
+    // PC's screen, and the box is headless. Of the Touchpad Overlay and
+    // the Touch Controller the question is: "why are these
+    // applicable in this headless device that isn't actually running the
+    // game itself?". That undoes items 3, 4 and 10 of
+    // once kept them for a display attached to
+    // the box, and the Overlays and the Screen Overlay go for the same
+    // reason. The Crosshair and the Magnifier, the group's other two, were
+    // already out.
     var EXTRAS = [
         {
             key: "WebController", group: "Play", symbol: "Globe24", title: W.Dashboard_WebController,
@@ -466,44 +367,11 @@
             key: "MotionServer", group: "Send", symbol: "ArrowRotateClockwise24", title: W.Dashboard_MotionServer,
             line: W.Extras_Tile_MotionServer, switchLabel: W.Dashboard_EnableDsu,
             on: "EnableDsuMotionServer", status: "DsuServerStatus", page: motionServerPage
-        },
-        // Navigation24 stands in for MDL2's E700, GlobalNavButton. The tile
-        // shows no status (476-481), and the switch's reset is
-        // ResetOverlaysCommand (1804).
-        {
-            key: "Overlays", group: "Screen", symbol: "Navigation24", title: W.Dashboard_Overlays,
-            line: W.Extras_Tile_Overlays, switchLabel: W.Dashboard_Overlays,
-            on: "OverlaysAnyEnabled", page: overlaysPage, resetCommand: "ResetOverlaysCommand"
-        },
-        // TapSingle24 stands in for MDL2's EDA4, as on the Touchpad card
-        // (pages/pad-motion.js, EDA4).
-        {
-            key: "TouchpadOverlay", group: "Screen", symbol: "TapSingle24", title: W.Dashboard_TouchpadOverlay,
-            line: W.Extras_Tile_TouchpadOverlay, switchLabel: W.Dashboard_EnableTouchpadOverlay,
-            on: "EnableTouchpadOverlay", status: "TouchpadOverlayStatus", page: touchpadOverlayPage
-        },
-        // Games24 stands in for MDL2's E7FC, Game, as for the gamepad device
-        // kind (controls/controls.js, E7FC). The tile's status is the
-        // TouchControllerPage's line (489-495).
-        {
-            key: "TouchController", group: "Screen", symbol: "Games24", title: W.Dashboard_TouchController,
-            line: W.Extras_Tile_TouchController, switchLabel: W.Extras_TouchController_Show,
-            on: "EnableTouchController", page: touchControllerPage,
-            statusOf: function (vm) { return vm.TouchControllerPage && vm.TouchControllerPage.StatusLine; },
-            statusWatch: { obj: function (vm) { return vm.TouchControllerPage; }, prop: "StatusLine" }
-        },
-        // Tv24 stands in for MDL2's E7F4, TVMonitor. The tile shows no
-        // status (496-501).
-        {
-            key: "ScreenOverlay", group: "Screen", symbol: "Tv24", title: W.Dashboard_ScreenOverlay,
-            line: W.Extras_Tile_ScreenOverlay, switchLabel: W.Dashboard_ScreenOverlay,
-            on: "ScreenOverlaysAnyEnabled", page: screenOverlayPage
         }
     ];
     // Home's Extras in Use tiles read the catalog (home.js, extrasOf).
     S.extrasCatalog = EXTRAS;
-    var GROUPS = [{ key: "Play", words: W.Extras_Group_Play }, { key: "Send", words: W.Extras_Group_Send },
-        { key: "Screen", words: W.Extras_Group_Screen }];
+    var GROUPS = [{ key: "Play", words: W.Extras_Group_Play }, { key: "Send", words: W.Extras_Group_Send }];
 
     // -- The page --
 
@@ -2791,8 +2659,12 @@
 
     // -- Choose What It Shows --
     // PadForge's KeyboardScreenDialog (Views/KeyboardScreenDialog.xaml and
-    // .xaml.cs), which a Screen Overlay's Choose opens through MainWindow's
-    // ConfigureScreenOverlay (MainWindow.KeyboardScreens.cs 72-76). The box
+    // .xaml.cs), which a keyboard screen's row opens through MainWindow's
+    // ConfigureKeyboardScreen and a Screen Overlay's Choose through
+    // ConfigureScreenOverlay, both by ConfigureScreen
+    // (MainWindow.KeyboardScreens.cs 63-76 and 100-110). The Screen
+    // Overlay is left out with the On Screen group (EXTRAS above), so on
+    // the box only a keyboard screen's row opens it. The box
     // runs the dialog's own lines and holds it as the settings'
     // KeyboardScreenDialog until it closes (model/KeyboardScreens.cs). The
     // page draws the dialog from the members the box sends and sends each
@@ -2980,112 +2852,6 @@
         return input;
     }
 
-    // -- The Overlays' page (1771-2007) --
-    // Each overlay has a switch, and the page's switch is on while any is
-    // (OverlaysAnyEnabled). Each row shows a drawing of what it turns on.
-    // Output's RivaTuner and Both, which draw inside a game on the PC, its
-    // note and the note that RivaTuner is not running (1986-1999) stay out
-    // since the box runs no game.
-
-    function overlaysPage(m, x) {
-        var vm = m.vm, kit = m.kit;
-        var page = S.h("section", "ex-extra-page");
-        page.setAttribute("data-key", x.key);
-        page.appendChild(crumb(m, W.Dashboard_Overlays));
-        page.appendChild(pageHead(m, x, W.Dashboard_OverlaysDescription));
-
-        // What Shows (1807-1954), 20 under the head: a row 64 tall at the
-        // least for each overlay.
-        var card = headCard(m, W.Extras_Overlays_WhatShows, "", "ResetOverlaysCommand");
-        card.classList.add("ex-ov-first");
-        [["EnableMenuOverlay", W.Dashboard_MenuOverlay, W.Extras_Overlays_MenuHint, "menu", W.Dashboard_MenuOverlayDescription],
-            ["EnableShiftLayerFlyout", W.Dashboard_ShiftLayerFlyout, W.Extras_Overlays_ShiftLayerHint, "shift"],
-            ["EnableProfileOverlay", W.Dashboard_ProfileOverlay, W.Extras_Overlays_ProfileHint, "profile"],
-            ["EnableControllersOverlay", W.Dashboard_ControllersOverlay, W.Extras_Overlays_ControllersOverlayHint, "controllers"],
-            ["EnableDeviceDisconnectedOverlay", W.Dashboard_DeviceDisconnectedOverlay, W.Extras_Overlays_DeviceDisconnectedHint, "disconnected"],
-            ["EnableDeviceConnectedOverlay", W.Dashboard_DeviceConnectedOverlay, W.Extras_Overlays_DeviceConnectedHint, "connected"],
-            ["EnableUnmappedDeviceOverlay", W.Dashboard_UnmappedDeviceOverlay, W.Extras_Overlays_UnmappedDeviceHint, "unmapped"]
-        ].forEach(function (o) {
-            var r = m.kit.settingRow({ minHeight: 64 });
-            var words = S.h("div", "ex-ov-words");
-            words.setAttribute("data-fills", "");
-            var name = S.h("div", "ex-ov-name", o[1]);
-            if (o[4]) name.title = o[4];
-            words.appendChild(name);
-            words.appendChild(S.h("div", "ex-small", o[2]));
-            r.add(overlayPreview(o[3]), words, kit.switchCheck(m.src, vm, o[0], o[1], o[4] || ""), reset(m, o[0], o[1]));
-            card.appendChild(r);
-        });
-        // Device Kinds (1925-1952): under the row's name, in the Devices
-        // page's own words, the boxes live while the unmapped overlay is on.
-        var kinds = m.kit.settingRow({});
-        var spacer = S.h("div", "ex-ov-spacer");
-        var kindWords = S.h("div", "ex-ov-kinds");
-        kindWords.setAttribute("data-fills", "");
-        kindWords.appendChild(S.h("div", "ex-small ex-ov-kinds-title", W.Extras_Overlays_UnmappedKinds));
-        var boxes = S.h("div", "ex-ov-boxes");
-        var kindBoxes = [["UnmappedOverlayGamepads", W.DeviceType_Gamepad], ["UnmappedOverlayJoysticks", W.DeviceType_Joystick],
-            ["UnmappedOverlayWheels", W.DeviceType_Wheel], ["UnmappedOverlayKeyboards", W.DeviceType_Keyboard],
-            ["UnmappedOverlayMice", W.DeviceType_Mouse], ["UnmappedOverlayOthers", W.Devices_Filter_Other]].map(function (k) {
-            var b = checkBox(m, k[0], k[1]);
-            boxes.appendChild(b);
-            return b;
-        });
-        kindWords.appendChild(boxes);
-        kinds.add(spacer, kindWords, reset(m, "UnmappedDeviceOverlayKinds", W.Extras_Overlays_UnmappedKinds));
-        card.appendChild(kinds);
-        function kindsOn() {
-            var on = vm.EnableUnmappedDeviceOverlay === true;
-            kindBoxes.forEach(function (b) { b.setEnabled(on); });
-        }
-        m.src.watch(vm, "EnableUnmappedDeviceOverlay", kindsOn);
-        kindsOn();
-        page.appendChild(card);
-
-        // Duration and Output (1955-2001): the duration's slider, its box
-        // and seconds, its note, and Output with PadForge's Window alone.
-        var timing = headCard(m, W.Extras_Overlays_DurationOutput, "", "ResetOverlayTimingCommand");
-        var duration = row(m, W.Extras_Overlays_Duration);
-        var slider = kit.uiSlider(m.src, vm, "OverlayDurationSeconds",
-            { min: 1, max: 10, tick: 1, snap: true, small: 1, large: 1, int: true, label: W.Extras_Overlays_Duration });
-        slider.classList.add("ex-ov-slider");
-        var edit = kit.valueEdit(m.src, vm, "OverlayDurationSeconds", { int: true, label: W.Extras_Overlays_Duration, box: "dz-value-edit" });
-        edit.classList.add("ex-ov-edit");
-        duration.add(slider, edit, kit.unit(W.Common_Seconds), reset(m, "OverlayDurationSeconds", W.Extras_Overlays_Duration));
-        timing.appendChild(duration);
-        timing.appendChild(S.h("div", "ex-small ex-rownote", W.Extras_Overlays_DurationNote));
-        var output = row(m, W.Extras_Overlays_Output);
-        var outputs = kit.comboBox(m.src, vm, "OverlayOutputIndex",
-            [{ text: W.Extras_Overlays_Output_Window, value: 0 }, { text: W.Extras_Overlays_Output_RivaTuner, value: 1, leftOut: true },
-             { text: W.Extras_Overlays_Output_Both, value: 2, leftOut: true }],
-            { label: W.Extras_Overlays_Output, byIndex: true });
-        output.add(kit.fillsSlot(outputs, 300), reset(m, "OverlayOutputIndex", W.Extras_Overlays_Output));
-        timing.appendChild(output);
-        page.appendChild(timing);
-
-        // The notes (2003-2006): every setting is the profile's, and a
-        // menu's own place is set on it, Macros & Menus a link that opens
-        // the first controller's Menus (MenusLink_Click, ExtrasPage.xaml.cs
-        // 177-178, OpenFirstControllerMenus, MainWindow.xaml.cs 6042-6056).
-        page.appendChild(S.h("div", "ex-small ex-note", W.Extras_Overlays_SavedInProfile));
-        page.appendChild(linkNote(W.Extras_Note_Overlays, function () { openFirstControllerMenus(m); }));
-        return page;
-    }
-
-    // OpenFirstControllerMenus: the first controller in the sidebar opens
-    // on its Menus tab (PadViewModel.MenusTabIndex, 15), or Home opens
-    // while there is none.
-    function openFirstControllerMenus(m) {
-        var first = S.navItems()[0];
-        if (!first) {
-            S.go("#/home");
-            return;
-        }
-        var pad = first.PadIndex >= 0 ? S.padOf(first.PadIndex) : null;
-        if (pad) m.src.set(pad, "SelectedConfigTab", 15);
-        S.go("#/pad/" + (first.PadIndex + 1));
-    }
-
     // The shared CheckBox (controls/controls.js, kinds.CheckBox) over a
     // member of the Dashboard, with its words.
     function checkBox(m, prop, words) {
@@ -3110,398 +2876,6 @@
             lab.classList.toggle("disabled", !on);
         };
         return lab;
-    }
-
-    // The Overlays board's drawings (238-363), on its 84 by 48 grid in a
-    // well of SteelFieldBrush with a hairline and corners of 6
-    // (OverlaysPreviewWell, 364-372). Grounds, lines and pale marks are the
-    // overlays' own fixed colors, and the menu's arc and the profile's
-    // flame the accent's.
-    var PILL = '<rect x="10" y="14" width="64" height="20" rx="6" fill="#2D2E2E" stroke="#3A475A" stroke-width="1"/>';
-    var BAR = '<rect x="32" y="21.5" width="34" height="5" rx="2.5" fill="#A9B4C4"/>';
-    var PREVIEWS = {
-        menu: '<path d="M27,24 A15,15 0 1 1 57,24 A15,15 0 1 1 27,24 Z" fill="none" stroke="#3A475A" stroke-width="9"/>' +
-            '<path d="M42,9 A15,15 0 0 1 57,24" fill="none" style="stroke: var(--EmberBrush)" stroke-width="9"/>',
-        shift: '<rect x="14" y="14" width="56" height="20" rx="6" fill="#2D2E2E" stroke="#3A475A" stroke-width="1"/>' +
-            '<path d="M24,28 V22 L21,25 M24,22 L27,25" fill="none" stroke="#EEF2F7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>' +
-            '<rect x="34" y="21.5" width="28" height="5" rx="2.5" fill="#A9B4C4"/>',
-        profile: PILL + '<path d="M22,19 C22.5,20.8 24.8,21.8 24.8,24.3 A2.8,2.8 0 0 1 19.2,24.3 C19.2,21.8 21.5,20.8 22,19 Z" ' +
-            'style="fill: var(--EmberBrush)"/>' + BAR,
-        disconnected: PILL + '<path d="M22,19.6 L26.2,27 H17.8 Z" fill="none" stroke="#FFB900" stroke-width="1.3" stroke-linejoin="round"/>' +
-            '<path d="M22,22.4 V24.3 M22,25.6 V25.7" fill="none" stroke="#FFB900" stroke-width="1.1" stroke-linecap="round"/>' + BAR,
-        connected: PILL + '<path d="M18.4,24.2 L21.1,26.9 L26,20.9" fill="none" stroke="#37C852" stroke-width="1.7" ' +
-            'stroke-linecap="round" stroke-linejoin="round"/>' + BAR,
-        controllers: PILL + '<path d="M24.25,21.62 A3.5,3.5 0 1 1 19.75,21.62 M22,19.6 V24" fill="none" stroke="#E81B1C" ' +
-            'stroke-width="1.3" stroke-linecap="round"/>' + BAR,
-        unmapped: PILL + '<path d="M18.6,21.4 H25.4 A1.8,1.8 0 0 1 27.1,22.8 L27.6,25.6 A1.1,1.1 0 0 1 25.8,26.5 L24.6,25.3 ' +
-            'H19.4 L18.2,26.5 A1.1,1.1 0 0 1 16.4,25.6 L16.9,22.8 A1.8,1.8 0 0 1 18.6,21.4 Z" fill="none" stroke="#FFB900" ' +
-            'stroke-width="1.2" stroke-linejoin="round"/>' + BAR
-    };
-    function overlayPreview(kind) {
-        var well = S.h("div", "ex-ov-well");
-        well.setAttribute("aria-hidden", "true");
-        well.innerHTML = '<svg viewBox="0 0 84 48" preserveAspectRatio="xMidYMid meet">' + PREVIEWS[kind] + "</svg>";
-        return well;
-    }
-
-    // -- The Touchpad Overlay's page (2009-2088) --
-
-    function touchpadOverlayPage(m, x) {
-        var vm = m.vm, kit = m.kit;
-        var page = S.h("section", "ex-extra-page");
-        page.setAttribute("data-key", x.key);
-        page.appendChild(crumb(m, W.Dashboard_TouchpadOverlay));
-        page.appendChild(pageHead(m, x, W.Dashboard_TouchpadOverlayDescription));
-
-        // Showing or not (2038-2051): the flame burns while the overlay's
-        // window shows.
-        page.appendChild(statusCard(m, "EnableTouchpadOverlay", "IsTouchpadOverlayRunning", "TouchpadOverlayStatus"));
-
-        // Look and Place (2052-2087): the opacity on its slider, typed in
-        // place as a percent, and the overlay put back in its place.
-        var card = headCard(m, W.Extras_TouchpadOverlay_LookAndPlace, "", "ResetTouchpadOverlayCardCommand");
-        var opacity = row(m, W.Dashboard_TouchpadOverlayOpacity);
-        var slider = kit.uiSlider(m.src, vm, "TouchpadOverlayOpacity",
-            { min: 0, max: 1, small: 0.05, large: 0.1, label: W.Dashboard_TouchpadOverlayOpacity });
-        slider.classList.add("ex-ov-slider");
-        var edit = kit.valueEdit(m.src, vm, "TouchpadOverlayOpacityPercent",
-            { int: true, label: W.Dashboard_TouchpadOverlayOpacity, box: "dz-value-edit" });
-        edit.classList.add("ex-ov-edit");
-        opacity.add(slider, edit, kit.unit("%"), commandReset(m, "ResetOpacityCommand", W.Dashboard_TouchpadOverlayOpacity));
-        card.appendChild(opacity);
-        var place = row(m, W.Extras_PlaceOnScreen);
-        var put = S.h("button", "ui-button ex-button", W.Dashboard_TouchpadOverlayResetPosition);
-        put.type = "button";
-        kit.commandButton(m.src, put, vm, "ResetTouchpadOverlayPositionCommand");
-        place.add(put);
-        card.appendChild(place);
-        card.appendChild(S.h("div", "ex-small ex-rownote", W.Extras_TouchpadOverlay_DragHint));
-        page.appendChild(card);
-        return page;
-    }
-
-    // -- The Touch Controller's page (2092-2423) --
-    // Its own view model is the Dashboard's TouchControllerPage. A pad's
-    // picture is PadForge's pad renderer drawing into a RenderTargetBitmap,
-    // which draws nothing on the box (shims/WpfShims.cs, RenderTargetBitmap),
-    // so each pad's well stands empty. Hide From Recordings and Windows
-    // Gestures (2394-2414), which act on Windows' screen capture and
-    // Windows' touch settings, are Windows-only,
-    // and the footer on exclusive full screen (2422), a game's on the
-    // PC, stays out.
-
-    function touchControllerPage(m, x) {
-        var vm = m.vm, kit = m.kit, tcp = vm.TouchControllerPage;
-        var page = S.h("section", "ex-extra-page");
-        page.setAttribute("data-key", x.key);
-        page.appendChild(crumb(m, W.Dashboard_TouchController));
-        page.appendChild(pageHead(m, x, W.Extras_TouchController_Description));
-        if (!tcp) return page;
-
-        // Showing or not (2131-2146): the flame burns while the pad is on
-        // the screen and takes touches (TouchControllerPage.IsShowing), and
-        // the line names the pad and the display, or why nothing shows.
-        var status = S.h("div", "card-border ex-status-card");
-        var flame = S.h("span", "ex-flame");
-        flame.setAttribute("aria-hidden", "true");
-        status.appendChild(flame);
-        var line = S.h("span", "ex-status-text");
-        line.setAttribute("aria-live", "polite");
-        status.appendChild(line);
-        page.appendChild(status);
-        function statusShown() {
-            var on = vm.EnableTouchController === true, live = on && tcp.IsShowing === true;
-            flame.textContent = "";
-            flame.appendChild(Icons.flame(12, live ? "lit" : on ? "cooling" : "cold", 1.2));
-            flame.classList.toggle("wait", on && !live);
-            line.textContent = str(tcp.StatusLine);
-        }
-        m.src.watch(vm, "EnableTouchController", statusShown);
-        m.src.watch(tcp, ["IsShowing", "StatusLine"], statusShown);
-        statusShown();
-
-        // Pads (2147-2243): New Pad at the head opens the starters, Pad
-        // Shown is the profile's choice with its note, and each pad is a
-        // line under a hairline but the first.
-        var pads = S.h("div", "card-border ex-extra-card");
-        var head = S.h("div", "ex-card-head");
-        head.appendChild(S.h("h2", "ex-card-title", W.Extras_TouchController_Card_Pads));
-        var newPad = S.h("button", "ui-button ex-button ex-tc-new");
-        newPad.type = "button";
-        newPad.setAttribute("aria-haspopup", "menu");
-        newPad.appendChild(Icons.shape(Icons.LINES.plus, 14, { stroke: 2, cls: "line-shape" }));
-        newPad.appendChild(S.h("span", null, W.Extras_TouchController_NewPad));
-        // TouchControllerNewPad_Click opens the button's ContextMenu under
-        // it (2156-2174): the four starters, each NewPadCommand with its
-        // name.
-        newPad.addEventListener("click", function () {
-            var starters = [["FullGamepad", "StarterFullGamepad"], ["Racing", "StarterRacing"],
-                ["Handheld", "StarterHandheld"], ["TouchArea", "StarterTouchArea"]];
-            kit.contextMenu(newPad, starters.map(function (s) {
-                return { words: str(tcp[s[1]]), enabled: m.src.has(tcp, "NewPadCommand"),
-                    run: function () { m.src.invoke(tcp, "NewPadCommand", s[0]); } };
-            }));
-        });
-        head.appendChild(newPad);
-        pads.appendChild(head);
-        var shownRow = row(m, W.Extras_TouchController_PadShown);
-        var shown = window.BoxMacroActions.picker(m.src, tcp, "PadShown", {
-            items: function () { return tcp.PadChoices; }, display: "Label", value: "Id",
-            label: W.Extras_TouchController_PadShown, watch: [tcp, "PadChoices"]
-        });
-        shownRow.add(kit.fillsSlot(shown, 300), reset(m, "TouchControllerPadId", W.Extras_TouchController_PadShown));
-        pads.appendChild(shownRow);
-        pads.appendChild(S.h("div", "ex-small ex-rownote", W.Extras_TouchController_PadShownNote));
-        var none = S.h("div", "ex-small ex-tc-none", W.Extras_TouchController_NoPads);
-        pads.appendChild(none);
-        var list = S.h("div", "ex-tc-pads");
-        pads.appendChild(list);
-        function padsShown() {
-            list.textContent = "";
-            var rows = Array.isArray(tcp.Pads) ? tcp.Pads : [];
-            rows.forEach(function (p, i) { list.appendChild(padRow(m, p, i === 0)); });
-            none.hidden = tcp.HasNoPads !== true;
-            if (UI && UI.upgrade) UI.upgrade(list);
-        }
-        m.src.watch(tcp, ["Pads", "HasNoPads"], padsShown);
-        padsShown();
-        page.appendChild(pads);
-
-        // Look (2244-2315).
-        var look = headCard(m, W.Extras_TouchController_Card_Look, "", "ResetLookCommand", tcp);
-        look.appendChild(percentRow(m, "TouchControllerOpacityPercent", W.Extras_TouchController_Opacity, 10, 100));
-        look.appendChild(S.h("div", "ex-small ex-rownote", W.Extras_TouchController_OpacityNote));
-        var fade = row(m, W.Extras_TouchController_FadeIdle);
-        var fadeEdit = kit.valueEdit(m.src, vm, "TouchControllerFadeIdleSeconds",
-            { int: true, label: W.Extras_TouchController_FadeIdle, box: "dz-value-edit" });
-        fadeEdit.classList.add("ex-ov-edit", "ex-tc-first");
-        fade.add(fadeEdit, kit.unit(W.Settings_SecondsZeroNever), reset(m, "TouchControllerFadeIdleSeconds", W.Extras_TouchController_FadeIdle));
-        look.appendChild(fade);
-        look.appendChild(S.h("div", "ex-small ex-rownote", W.Extras_TouchController_FadeIdleNote));
-        look.appendChild(switchRow(m, "TouchControllerFadeWhileOtherPlays", W.Extras_TouchController_FadeWhileOther));
-        look.appendChild(S.h("div", "ex-small ex-rownote", W.Extras_TouchController_FadeWhileOtherNote));
-        look.appendChild(percentRow(m, "TouchControllerSizePercent", W.Extras_TouchController_Size, 50, 200));
-        look.appendChild(listRow(m, tcp, "LabelNames", "TouchControllerLabelsIndex", W.Extras_TouchController_Labels));
-        look.appendChild(S.h("div", "ex-small ex-rownote", W.Extras_TouchController_LabelsNote));
-        page.appendChild(look);
-
-        // Feel (2316-2370).
-        var feel = headCard(m, W.Extras_TouchController_Card_Feel, "", "ResetFeelCommand", tcp);
-        feel.appendChild(listRow(m, tcp, "StickNames", "TouchControllerNewSticksIndex", W.Extras_TouchController_NewSticks));
-        feel.appendChild(listRow(m, tcp, "DpadNames", "TouchControllerNewDpadsIndex", W.Extras_TouchController_DPad));
-        feel.appendChild(S.h("div", "ex-small ex-rownote", W.Extras_TouchController_NewNote));
-        feel.appendChild(switchRow(m, "TouchControllerSlideBetweenButtons", W.Extras_TouchController_Slide));
-        feel.appendChild(S.h("div", "ex-small ex-rownote", W.Extras_TouchController_SlideNote));
-        feel.appendChild(switchRow(m, "TouchControllerPressSound", W.Extras_TouchController_PressSound));
-        feel.appendChild(switchRow(m, "TouchControllerPressRumble", W.Extras_TouchController_PressRumble));
-        feel.appendChild(S.h("div", "ex-small ex-rownote", W.Extras_TouchController_PressRumbleNote));
-        page.appendChild(feel);
-
-        // Display (2371-2393): the display the pad shows on, by its Id.
-        var display = headCard(m, W.Extras_TouchController_Card_Display, "", "ResetDisplayCommand", tcp);
-        var displayRow = row(m, W.Pad_Lighting_ScreenDisplay);
-        var displays = window.BoxMacroActions.picker(m.src, tcp, "Display", {
-            items: function () { return tcp.DisplayChoices; }, display: "Label", value: "Id",
-            label: W.Pad_Lighting_ScreenDisplay, watch: [tcp, "DisplayChoices"]
-        });
-        displayRow.add(kit.fillsSlot(displays, 300), reset(m, "TouchControllerDisplay", W.Pad_Lighting_ScreenDisplay));
-        display.appendChild(displayRow);
-        page.appendChild(display);
-
-        // The notes (2417-2420): the pad's row on Devices, and the macro
-        // steps in a controller's Macros & Menus (DevicesLink_Click and
-        // MenusLink_Click, ExtrasPage.xaml.cs 174-178).
-        page.appendChild(linkNote(W.Extras_Note_TouchController, "#/devices"));
-        var macros = linkNote(W.Extras_Note_TouchController_Macros, function () { openFirstControllerMenus(m); });
-        macros.classList.add("ex-note-next");
-        page.appendChild(macros);
-        return page;
-    }
-
-    // A pad's line (2190-2238): its well 196 by 124 with corners 6, its name
-    // typed over in place (PeerNameEdit, LostFocus) with Pad Shown in the
-    // hot ember while the profile shows it, then Arrange, Duplicate and
-    // Remove.
-    function padRow(m, p, first) {
-        var kit = m.kit;
-        var r = S.h("div", "ex-tc-pad" + (first ? "" : " ex-rule"));
-        var well = S.h("div", "ex-tc-well");
-        well.setAttribute("role", "img");
-        r.appendChild(well);
-        var who = S.h("div", "ex-tc-who");
-        var name = S.h("input", "text-box ex-peer-name ex-tc-name");
-        name.type = "text";
-        name.maxLength = 40;
-        name.setAttribute("aria-label", W.Extras_TouchController_PadName);
-        who.appendChild(name);
-        var chosen = S.h("div", "ex-tc-chosen", W.Extras_TouchController_PadShown);
-        who.appendChild(chosen);
-        r.appendChild(who);
-        var buttons = S.h("div", "ex-tc-buttons");
-        [[W.Extras_TouchController_Arrange, "ArrangeCommand"], [W.Common_Duplicate, "DuplicateCommand"],
-            [W.Common_Remove, "RemoveCommand"]].forEach(function (b) {
-            var button = S.h("button", "ui-button ex-button", b[0]);
-            button.type = "button";
-            kit.commandButton(m.src, button, p, b[1]);
-            buttons.appendChild(button);
-        });
-        r.appendChild(buttons);
-        // The name is written when the focus leaves and on Enter, and Escape
-        // brings back the pad's own (PeerName_KeyDown, ExtrasPage.xaml.cs
-        // 623-636).
-        function commit() { if (name.value !== str(p.Name)) m.src.set(p, "Name", name.value); }
-        name.addEventListener("blur", commit);
-        name.addEventListener("keydown", function (e) {
-            if (e.key === "Enter") { commit(); e.preventDefault(); }
-            else if (e.key === "Escape") { name.value = str(p.Name); e.preventDefault(); e.stopPropagation(); }
-        });
-        function update() {
-            if (document.activeElement !== name) name.value = str(p.Name);
-            well.setAttribute("aria-label", str(p.Name));
-            chosen.hidden = p.IsChosen !== true;
-        }
-        m.src.watch(p, ["Name", "IsChosen"], update);
-        update();
-        return r;
-    }
-
-    // A percent on an EmberSlider 240 wide at the most, snapping to whole
-    // percents, its box at 12 and %, and its reset (2259-2271 and
-    // 2293-2305).
-    function percentRow(m, prop, label, min, max) {
-        var kit = m.kit, r = row(m, label);
-        var slider = kit.uiSlider(m.src, m.vm, prop, { min: min, max: max, tick: 1, snap: true, small: 5, large: 10, int: true, label: label });
-        slider.classList.add("ex-ov-slider");
-        var edit = kit.valueEdit(m.src, m.vm, prop, { int: true, label: label, box: "dz-value-edit" });
-        edit.classList.add("ex-ov-edit");
-        r.add(slider, edit, kit.unit("%"), reset(m, prop, label));
-        return r;
-    }
-
-    // A switch's row with its reset.
-    function switchRow(m, prop, label) {
-        var r = row(m, label);
-        r.add(m.kit.switchCheck(m.src, m.vm, prop, label), reset(m, prop, label));
-        return r;
-    }
-
-    // A ComboBox 300 wide at the most over a list of names the view model
-    // gives, its index the Dashboard's member, and its reset.
-    function listRow(m, holder, names, prop, label) {
-        var r = row(m, label);
-        var items = list(holder[names]).map(function (s, i) { return { text: str(s), value: i }; });
-        var combo = m.kit.comboBox(m.src, m.vm, prop, items, { label: label, byIndex: true });
-        r.add(m.kit.fillsSlot(combo, 300), reset(m, prop, label));
-        return r;
-    }
-
-    // -- The Screen Overlay's page (2424-2530) --
-    // Each overlay has its own switch, so the head has none: Add Overlay
-    // stands in its place.
-
-    function screenOverlayPage(m, x) {
-        var vm = m.vm, kit = m.kit;
-        var page = S.h("section", "ex-extra-page");
-        page.setAttribute("data-key", x.key);
-        page.appendChild(crumb(m, W.Dashboard_ScreenOverlay));
-        // The head (2438-2457): the badge, the title and its line, then Add
-        // Overlay, live while another fits (CanAddScreenOverlay).
-        var head = S.h("div", "ex-page-head");
-        var lead = S.h("div", "ex-page-lead");
-        lead.appendChild(badge(m, x));
-        var titles = S.h("div", "ex-page-titles");
-        titles.appendChild(S.h("h1", "ex-title", x.title));
-        titles.appendChild(S.h("div", "ex-line", W.Dashboard_ScreenOverlayDescription));
-        lead.appendChild(titles);
-        head.appendChild(lead);
-        var add = S.h("button", "ui-button ex-button ex-tc-new");
-        add.type = "button";
-        add.appendChild(Icons.shape(Icons.LINES.plus, 14, { stroke: 2, cls: "line-shape" }));
-        add.appendChild(S.h("span", null, W.Dashboard_ScreenOverlayAdd));
-        kit.commandButton(m.src, add, vm, "AddScreenOverlayCommand");
-        function canAdd() { add.setEnabled(vm.CanAddScreenOverlay === true); }
-        m.src.watch(vm, "CanAddScreenOverlay", canAdd);
-        canAdd();
-        head.appendChild(add);
-        page.appendChild(head);
-
-        // An ExtraCard for each overlay, 4 under the head (2458-2524).
-        var cards = S.h("div", "ex-so-cards");
-        page.appendChild(cards);
-        function overlaysShown() {
-            cards.textContent = "";
-            list(vm.ScreenOverlays).forEach(function (o) { cards.appendChild(screenOverlayCard(m, o)); });
-            if (UI && UI.upgrade) UI.upgrade(cards);
-        }
-        m.src.watch(vm, "ScreenOverlays", overlaysShown);
-        overlaysShown();
-        page.appendChild(S.h("div", "ex-small ex-note", W.Extras_ScreenOverlay_Footer));
-        return page;
-    }
-
-    // An overlay's card (2461-2521): its number and status, Remove while
-    // there are several and Reset All at the head's end, then its switch,
-    // what it shows, its opacity and its place.
-    function screenOverlayCard(m, o) {
-        var kit = m.kit;
-        var card = S.h("div", "card-border ex-extra-card");
-        var head = S.h("div", "ex-card-head ex-so-head");
-        var title = S.h("h2", "ex-card-title");
-        var status = S.h("span", "ex-so-status");
-        status.setAttribute("aria-live", "polite");
-        var words = S.h("div", "ex-so-titles");
-        words.appendChild(title);
-        words.appendChild(status);
-        head.appendChild(words);
-        var actions = S.h("div", "ex-so-actions");
-        var remove = S.h("button", "ui-button quiet-reset reset-all", W.Common_Remove);
-        remove.type = "button";
-        kit.commandButton(m.src, remove, o, "RemoveCommand");
-        actions.appendChild(remove);
-        var all = S.h("button", "ui-button quiet-reset reset-all", W.Pad_ResetAll);
-        all.type = "button";
-        kit.commandButton(m.src, all, o, "ResetAllCommand");
-        actions.appendChild(all);
-        head.appendChild(actions);
-        card.appendChild(head);
-        var on = row(m, W.Dashboard_EnableScreenOverlay);
-        on.add(kit.switchCheck(m.src, o, "Enabled", W.Dashboard_EnableScreenOverlay),
-            kit.settingReset(m.src, o, "ResetEnabledCommand", W.Dashboard_EnableScreenOverlay));
-        card.appendChild(on);
-        // Shows (2496-2501): what the overlay shows, and Choose What It
-        // Shows, ExtraButton 12 after it, which runs the overlay's
-        // ChooseCommand and opens KeyboardScreenDialog (Choose What It Shows,
-        // below).
-        var shows = row(m, W.Extras_ScreenOverlay_Shows);
-        var what = S.h("span", "ex-so-shows");
-        var choose = S.h("button", "ui-button ex-button ex-so-choose", W.Dashboard_ScreenOverlayChoose);
-        choose.type = "button";
-        kit.commandButton(m.src, choose, o, "ChooseCommand");
-        shows.add(what, choose);
-        card.appendChild(shows);
-        var opacity = row(m, W.Dashboard_TouchpadOverlayOpacity);
-        var slider = kit.uiSlider(m.src, o, "Opacity", { min: 0, max: 1, small: 0.05, large: 0.1, label: W.Dashboard_TouchpadOverlayOpacity });
-        slider.classList.add("ex-ov-slider");
-        var edit = kit.valueEdit(m.src, o, "OpacityPercent", { int: true, label: W.Dashboard_TouchpadOverlayOpacity, box: "dz-value-edit" });
-        edit.classList.add("ex-ov-edit");
-        opacity.add(slider, edit, kit.unit("%"), kit.settingReset(m.src, o, "ResetOpacityCommand", W.Dashboard_TouchpadOverlayOpacity));
-        card.appendChild(opacity);
-        var place = row(m, W.Extras_PlaceOnScreen);
-        var put = S.h("button", "ui-button ex-button", W.Dashboard_TouchpadOverlayResetPosition);
-        put.type = "button";
-        kit.commandButton(m.src, put, o, "ResetPositionCommand");
-        place.add(put);
-        card.appendChild(place);
-        function update() {
-            title.textContent = str(o.Title);
-            status.textContent = str(o.Status);
-            remove.hidden = o.OneOfSeveral !== true;
-            what.textContent = str(o.ShowsText);
-            all.title = W.Pad_ResetSection_Format.replace("{0}", str(o.Title));
-        }
-        m.src.watch(o, ["Title", "Status", "OneOfSeveral", "ShowsText"], update);
-        update();
-        return card;
     }
 
     // -- Remote Link's page (1357-1622) --

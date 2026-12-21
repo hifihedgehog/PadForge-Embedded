@@ -180,7 +180,7 @@
     // how many are off. The page counts the extras its own Extras page
     // offers, since the box leaves some of PadForge's fifteen out.
     //
-    // The tiles of the five extras the box's Extras page leaves out are left
+    // The tiles of the nine extras the box's Extras page leaves out are left
     // out here too, for the same reasons. Game Mods (1498-1503) under the
     // rule that a feature that needs a game or the PC stays
     // off the page.
@@ -189,7 +189,11 @@
     // Magnifier). Automation (1537-1542) and Plugins (1543-1548) under the
     // rule that the page leaves out what cannot apply on a
     // box.
-    // extras.js draws none of the five.
+    // The Overlays (1504-1508), the Touchpad
+    // Overlay (1509-1514), the Touch Controller (1515-1520) and the Screen
+    // Overlay (1521-1525) under the rule that what draws
+    // over the game on the PC's screen stays off the headless box.
+    // extras.js draws none of the nine.
     function extrasOf(engine) {
         var catalog = S.extrasCatalog || [];
         var on = catalog.filter(function (x) { return engine[x.on] === true; });
