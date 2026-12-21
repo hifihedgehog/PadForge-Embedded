@@ -545,11 +545,15 @@ namespace BoxModel
         {
             using var en = new MMDeviceEnumerator();
             var cap = new NAudio.Wave.WasapiLoopbackCapture(en.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia));
-            int frame = cap.WaveFormat.BlockAlign;
+            var f = cap.WaveFormat;
+            int frame = f.BlockAlign;
             cap.DataAvailable += (_, e) =>
             {
                 lock (into)
-                    for (int i = 0; i + frame <= e.BytesRecorded; i += frame) into.Add(BitConverter.ToSingle(e.Buffer, i));
+                    for (int i = 0; i + frame <= e.BytesRecorded; i += frame)
+                        into.Add(f.Encoding == NAudio.Wave.WaveFormatEncoding.IeeeFloat ? BitConverter.ToSingle(e.Buffer, i)
+                            : f.BitsPerSample == 32 ? BitConverter.ToInt32(e.Buffer, i) / 2147483648f
+                            : BitConverter.ToInt16(e.Buffer, i) / 32768f);
             };
             cap.StartRecording();
             return cap;

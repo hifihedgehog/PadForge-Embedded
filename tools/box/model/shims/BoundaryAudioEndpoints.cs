@@ -30,6 +30,12 @@
 //   989-995 and 1089 at raspberrypi-linux c9052a6). The capture hears that
 //   card's first substream. ALSA cannot capture what plays on any other card,
 //   so the capture throws there, and PadForge's catches leave the mirror off.
+// - A loopback capture reads 32-bit integers, not the mix format's floats.
+//   The loopback card gives both ends of a pair one format, fixed by the end
+//   that starts first (aloop.c 478-496 and 1361-1363), and ALSA's default
+//   device plays through its mixing plugin (pcm/default.conf), which takes
+//   integers only, 32-bit first (src/pcm/pcm_direct.c 1230-1250). A capture
+//   that started with floats kept the default device from opening.
 // - The capture thread follows NAudio's (WasapiCapture.cs 206-309): it reads
 //   every half buffer, raises DataAvailable with what it read and raises
 //   RecordingStopped through the SynchronizationContext it was made on. It
@@ -219,6 +225,7 @@ namespace NAudio.CoreAudioApi
         private readonly MMDevice _device;
         private readonly int _bufferMs;
         private volatile CaptureState _state;
+        private readonly WaveFormat _mix;
         private WaveFormat _format;
         private IntPtr _pcm;
         private string _pcmName;
@@ -238,18 +245,23 @@ namespace NAudio.CoreAudioApi
             _device = captureDevice;
             ShareMode = AudioClientShareMode.Shared;
             _bufferMs = audioBufferMillisecondsLength;
-            _format = captureDevice.AudioClient.MixFormat;
+            _mix = captureDevice.AudioClient.MixFormat;
         }
 
         public AudioClientShareMode ShareMode { get; set; }
 
         public CaptureState CaptureState => _state;
 
+        /// <summary>The mix format, as NAudio's (WasapiCapture.cs 99-109), or
+        /// for a loopback capture the same rate and channels in 32-bit
+        /// integers.</summary>
         public virtual WaveFormat WaveFormat
         {
-            get => _format;
+            get => _format ??= Loopback ? new WaveFormat(_mix.SampleRate, 32, _mix.Channels) : _mix;
             set => _format = value;
         }
+
+        private bool Loopback => (GetAudioClientStreamFlags() & AudioClientStreamFlags.Loopback) != 0;
 
         /// <summary>The flags NAudio's capture asks for. A loopback capture
         /// adds Loopback (WasapiCapture.cs 173-177, WasapiLoopbackCapture.cs
@@ -290,7 +302,8 @@ namespace NAudio.CoreAudioApi
         private void Open()
         {
             if (_pcm != IntPtr.Zero) return;
-            bool loopback = (GetAudioClientStreamFlags() & AudioClientStreamFlags.Loopback) != 0;
+            bool loopback = Loopback;
+            WaveFormat format = WaveFormat;
             string name = loopback ? (_device.DataFlow == DataFlow.Render ? _device.LoopbackPcm : null)
                 : _device.DataFlow == DataFlow.Capture ? _device.Pcm : null;
             if (name == null)
@@ -299,8 +312,8 @@ namespace NAudio.CoreAudioApi
                     : _device.FriendlyName + " is not a capture endpoint.");
             int err = Alsa.snd_pcm_open(out IntPtr pcm, name, Alsa.StreamCapture, Alsa.NonBlock);
             if (err < 0) throw new IOException("ALSA could not open " + name + ": " + Alsa.Error(err));
-            err = Alsa.snd_pcm_set_params(pcm, Alsa.FormatOf(_format), Alsa.AccessRwInterleaved, (uint)_format.Channels,
-                (uint)_format.SampleRate, 1, (uint)Math.Max(1, _bufferMs) * 1000);
+            err = Alsa.snd_pcm_set_params(pcm, Alsa.FormatOf(format), Alsa.AccessRwInterleaved, (uint)format.Channels,
+                (uint)format.SampleRate, 1, (uint)Math.Max(1, _bufferMs) * 1000);
             nuint bufferFrames = 0, periodFrames = 0;
             if (err >= 0) err = Alsa.snd_pcm_get_params(pcm, out bufferFrames, out periodFrames);
             if (err >= 0 && bufferFrames == 0) err = -Alsa.EInval;
@@ -312,7 +325,7 @@ namespace NAudio.CoreAudioApi
             _pcm = pcm;
             _pcmName = name;
             _bufferFrames = (int)bufferFrames;
-            _record = new byte[_bufferFrames * _format.BlockAlign];
+            _record = new byte[_bufferFrames * format.BlockAlign];
         }
 
         private void CaptureThread()
