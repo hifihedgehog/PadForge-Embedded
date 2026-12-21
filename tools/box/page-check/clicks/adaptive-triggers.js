@@ -120,6 +120,12 @@
     function edits(row) { return row.querySelectorAll(".field-value-edit"); }
     function resetOf(row) { return one(row, 'button[data-ui="ResetButton"]', "the row's reset"); }
     function popup() { return document.querySelector(".ui-combo-popup:not(.closing)"); }
+    // Notes a move of the left picker's box since its list opened.
+    function moved(then) {
+        var now = side(0).box.getBoundingClientRect();
+        if (!near(now.top, then.top, 0.5) || !near(now.left, then.left, 0.5))
+            out.notes.push("the box moved " + (now.top - then.top).toFixed(1) + " down and " + (now.left - then.left).toFixed(1) + " across while its list stood open");
+    }
     function anyPopup() { return document.querySelectorAll(".ui-combo-popup").length; }
     function cards(p) { return p ? p.querySelectorAll(".ui-combo-item") : []; }
     function lit(p) {
@@ -220,6 +226,15 @@
         box.scrollIntoView({ block: "center", inline: "nearest" });
         await B.sleep(150);
         await B.openList(box, "the left picker");
+        // The box where the list opened. A WPF Popup is placed as it opens,
+        // and again only when its child, placement, offsets or size change
+        // (wpf Popup.cs 125-140, 465-478, 585-597 and 1871-1876), never as
+        // its target moves, so the list is checked against the box as it
+        // stood then. Where the board's pads come back to its own USB host,
+        // the made controller's pad arrives while the page is open, and the
+        // assignment offer's band (PadPage.xaml 2826-2866) can then grow the
+        // header over the box while the list stands open.
+        var brOpen = box.getBoundingClientRect();
         var pop = await B.waitFor(popup, 2000, "the left picker's list");
         if (!pop.classList.contains("at-mode-popup") || !pop.classList.contains("ui-combo-fade"))
             throw new Error("the popup is not the template's: " + pop.className);
@@ -249,7 +264,8 @@
         // screen (controls/controls.js, place). The step "the list over its
         // box" opens it where it has no room under the box.
         var pr = pop.getBoundingClientRect();
-        br = box.getBoundingClientRect();
+        moved(brOpen);
+        br = brOpen;
         var wantLeft = br.left + pr.width > innerWidth - 4 ? Math.max(4, innerWidth - 4 - pr.width) : br.left;
         if (pop.classList.contains("above")) throw new Error("with " + (innerHeight - br.bottom).toFixed(1) + " under the box, the list opened over it");
         if (!near(pr.top - br.bottom, 4, 1) || !near(pr.left, wantLeft, 1))
@@ -320,9 +336,11 @@
         try {
             await B.sleep(150);
             await B.openList(box, "the left picker");
+            brOpen = box.getBoundingClientRect();
             pop = await B.waitFor(popup, 2000, "the left picker's list over its box");
             pr = pop.getBoundingClientRect();
-            br = box.getBoundingClientRect();
+            moved(brOpen);
+            br = brOpen;
             var room = innerHeight - br.bottom;
             if (!pop.classList.contains("above")) throw new Error("with " + room.toFixed(1) + " under the box, the list opened under it");
             wantLeft = br.left + pr.width > innerWidth - 4 ? Math.max(4, innerWidth - 4 - pr.width) : br.left;
