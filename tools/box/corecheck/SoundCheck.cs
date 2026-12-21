@@ -10,7 +10,11 @@
 // first file that decoded plays through SoundMacroService.Play on slot 0,
 // which with no pad on the slot takes the default output
 // (SoundMacroService.cs 381-405 and 448-473), and the check waits out the
-// sound and a second more before StopAll.
+// sound and a second more before StopAll. It first prints the box's
+// endpoints (model/shims/BoundaryAudioEndpoints.cs), and a loopback capture
+// of the default playback endpoint, as the Audio group's mirror makes one,
+// listens while the sound plays: the check prints what it heard, measured as
+// the files are.
 using NAudio.Wave;
 using PadForge.Common.Input;
 
@@ -60,12 +64,51 @@ static class SoundCheck
             Console.WriteLine("RESULT nothing decoded");
             return 1;
         }
+        foreach (var (id, name, capture, loopback) in BoxModel.BoxSound.Endpoints())
+            Console.WriteLine("ENDPOINT " + (capture ? "capture " : "playback ") + id + " \"" + name + "\""
+                + (capture ? "" : " loopback " + (loopback ? "yes" : "no")));
+        var heard = new List<float>();
+        IDisposable listen = null;
+        try { listen = BoxModel.BoxSound.StartLoopback(heard); }
+        catch (Exception e) { Console.WriteLine("LOOPBACK refused " + e.GetType().Name + ": " + e.Message); }
         Console.WriteLine("PLAY " + Path.GetExtension(played) + " " + seconds.ToString("F2") + " s");
         SoundMacroService.Play(0, null, played, 100, false);
         Thread.Sleep((int)(seconds * 1000) + 1000);
         SoundMacroService.StopAll();
+        if (listen != null)
+        {
+            listen.Dispose();
+            float[] got;
+            lock (heard) got = heard.ToArray();
+            var (frames, peak, rms, hz) = Measure(new Mono(got, 48000));
+            Console.WriteLine("LOOPBACK frames " + frames + " peak " + peak.ToString("F3") + " rms " + rms.ToString("F3")
+                + " hz " + hz.ToString("F1"));
+        }
         Console.WriteLine("RESULT played");
         return 0;
+    }
+
+    /// <summary>Kept samples as one channel at a rate.</summary>
+    sealed class Mono : ISampleProvider
+    {
+        readonly float[] _samples;
+        int _at;
+
+        internal Mono(float[] samples, int rate)
+        {
+            _samples = samples;
+            WaveFormat = WaveFormat.CreateIeeeFloatWaveFormat(rate, 1);
+        }
+
+        public WaveFormat WaveFormat { get; }
+
+        public int Read(float[] buffer, int offset, int count)
+        {
+            int n = Math.Min(count, _samples.Length - _at);
+            Array.Copy(_samples, _at, buffer, offset, n);
+            _at += n;
+            return n;
+        }
     }
 
     static (long Frames, double Peak, double Rms, double Hz) Measure(ISampleProvider samples)
