@@ -1200,12 +1200,11 @@
     // with 6 after it and under it, in a WrapPanel 6 over what follows,
     // running the picker's ClearSelectionCommand. The picker drops its
     // picks and Every Light and keeps each saved target it has no light for
-    // (KeyTargetPickerViewModel.cs 84, 151-160 and 201-211). On the box
-    // that is every key: its picker has none, because the box's build gives
-    // the layout tables of KeyboardFamilies.g.cs it reads as empty (255-275).
-    // For the same reason the key picture (14765 and 14873), the line on
-    // picking by pressing keys under it, the buttons that pick a group of
-    // keys and Select by Pressing Keys stay off the page.
+    // (KeyTargetPickerViewModel.cs 84, 151-160 and 201-211), such as F13,
+    // which neither full-size layout of its generic map has (255-275). The
+    // key picture (14765 and 14873), the line on picking by pressing keys
+    // under it, the buttons that pick a group of keys and Select by
+    // Pressing Keys are not on the page yet.
     function clearPicks(src, picker, pf) {
         var wrap = h("div", "macro-actions-pick-buttons");
         var b = h("button", "ui-button macro-actions-pick-button", SW.Pad_Lighting_KeyColors_ClearSelection);
