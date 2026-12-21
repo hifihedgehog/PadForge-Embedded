@@ -83,6 +83,22 @@ namespace BoxModel
             AssemblyLoadContext.Default.ResolvingUnmanagedDll += (asker, library) => Resolve(library, asker);
             // SdlDiagLog.cs 89. A null line marks the history's end (84-87).
             foreach (var (_, l) in SdlDiagLog.Attach((_, l) => Diagnostic(l))) Diagnostic(l);
+            VoiceModelFolder(Environment.GetEnvironmentVariable("CACHE_DIRECTORY"));
+        }
+
+        /// <summary>Has PadForge unpack its speech model under the folder
+        /// systemd keeps for the box, which it names in CACHE_DIRECTORY when
+        /// the service asks for one (padforge-embedded.service). PadForge's
+        /// own place is the temp folder (VoskVoiceEngine.cs 38), which on
+        /// Debian 13 is memory, and the model is 68 MB. The store's root is
+        /// set through its one way in, which its tests use (210-224). With no
+        /// such folder, as in a check run by hand, PadForge's place
+        /// stands.</summary>
+        static void VoiceModelFolder(string cache)
+        {
+            string folder = cache?.Split(':')[0];
+            if (!string.IsNullOrEmpty(folder))
+                PadForge.Services.VoskModelStore.ResetForTests(System.IO.Path.Combine(folder, "voice-models"));
         }
 
         /// <summary>Prints one of PadForge's diagnostic lines. The Wii

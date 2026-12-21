@@ -25,6 +25,11 @@ Environment=SDL_GAMECONTROLLERCONFIG_FILE=/usr/lib/padforge-embedded/gamecontrol
 # (App.xaml.cs 531, SettingsService.cs 251), so the box's program lives in
 # its user's home, which the user owns.
 WorkingDirectory=/var/lib/padforge-embedded
+# A folder the box can fill again at any time, /var/cache/padforge-embedded,
+# which systemd makes for the box's user. PadForge unpacks the speech model of
+# voice macros into the temp folder, 68 MB of it, and the temp folder here is
+# memory (model/BoxCore.cs, VoiceModelFolder).
+CacheDirectory=padforge-embedded
 # Started this early, the box could reach SDL while udev still has the
 # boot's device events queued, before 70-padforge-embedded.rules has opened
 # a pad's hidraw node to the input group. SDL could then read the pad

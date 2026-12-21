@@ -73,6 +73,15 @@ SDL for Linux
   (https://github.com/mdqinc/SDL_GameControllerDB), as the SDL fork carries
   them, under the zlib License.
 
+Vosk for Linux
+  https://github.com/alphacep/vosk-api
+  libvosk.so in the program's folder is the speech recognizer behind voice
+  macros, built for the Pi from Vosk 0.3.38, Kaldi, OpenFst, OpenBLAS and
+  CLAPACK at the commits PadForge builds its own from. All of them are linked
+  into it. LICENSE's entries for Vosk and for Kaldi, OpenFst, OpenBLAS and
+  CLAPACK give their licenses. The English speech model of LICENSE's Vosk
+  entry is packed inside BoxModel.dll.
+
 The page's drawings, models, icons and fonts
   The page's notices (notices.html, with the page) list them with their
   licenses.

@@ -132,6 +132,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>The Devices page's Register / Manage NFC Tags and the dialog
     /// it opens (PageRoot.NfcTags.cs).</summary>
     partial void ConfigureNfcTags(GraphWriter gw);
+    /// <summary>The Devices page's Manage Voice Macros and the dialog it
+    /// opens (PageRoot.VoiceMacros.cs).</summary>
+    partial void ConfigureVoiceMacros(GraphWriter gw);
     /// <summary>A Bliss-Box port's tools on the Devices page and the two
     /// dialogs they open (PageRoot.BlissBox.cs).</summary>
     partial void ConfigureBlissBox(GraphWriter gw);
@@ -431,6 +434,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureFlydigiScreen(gw);
         ConfigureReadAs(gw);
         ConfigureNfcTags(gw);
+        ConfigureVoiceMacros(gw);
         ConfigureBlissBox(gw);
         ConfigureGetProfiles(gw);
         ConfigureColorways(gw);
