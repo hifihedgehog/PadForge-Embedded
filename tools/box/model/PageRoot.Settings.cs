@@ -223,7 +223,7 @@ public sealed partial class PageRoot
         // Save and Post (61-65): the same save, then the summary on the
         // clipboard and PadForge's page where reports go, opened in the
         // browser (RecordingReviewModel.cs 352-357 and 383-385). The review
-        // copies and opens after the save's awaits (371-373), where no
+        // copies and opens after the save's awaits (372-373), where no
         // page's message is being applied, so while its save runs it copies
         // and opens for the page that pressed the button, as the SDL
         // Mapping card's copy does (PageRoot.SdlMapping.cs). That page gets

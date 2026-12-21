@@ -50,10 +50,8 @@ namespace PadForge.Views
         internal void SubmitMappingClick() => SubmitMapping_Click(this, new System.Windows.RoutedEventArgs());
 
         /// <summary>Hands an address PadForge would open in the PC's browser
-        /// to the page whose call opened it, as
-        /// <c>{ "op": "open", "url" }</c>. Outside a
-        /// page's call nothing goes out.</summary>
-        static void OpenOnPage(string url) =>
-            BoxModel.Channel.Connection.Current?.Tell("open", w => w.WriteString("url", url));
+        /// to the page whose call opened it (BoxModel.PageOpen,
+        /// PageRoot.About.cs).</summary>
+        static void OpenOnPage(string url) => BoxModel.PageOpen.Open(url);
     }
 }
