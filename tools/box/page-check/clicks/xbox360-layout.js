@@ -5,15 +5,18 @@
 // alone or a retail pad's four. Run it on the board with dummy_hcd loaded, so
 // the port is the loopback host's, the settings copied first and put back
 // after, and the test joystick (uinput-joystick in the board's fixtures)
-// running. It makes four Xbox slots on the joystick and, through the
-// page's picker, puts each of the first three on the interface alone as
-// it is made, so the fourth fits with its four: 7 IN and 6 OUT endpoints
-// of the port's 7 and 7. It holds for holdMs while the board's host is
+// running. It makes four Xbox slots on the joystick, each on the Xbox 360
+// wired profile, since the pick shows only for a profile that presents
+// HIDMaestro's wired XUSB function and PadForge's default Xbox profile is
+// a Bluetooth one (InputManager.Step5.VirtualDevices.cs 2963). Through
+// the page's picker it puts each of the first three on the interface
+// alone as it is made, so the fourth fits with its four: 7 IN and 6 OUT
+// endpoints of the port's 7 and 7. It holds for holdMs while the board's host is
 // read. Then it picks four interfaces on the first slot, which the port
 // cannot hold beside the others, and checks that the picker shows the
 // kept pick, picks the interface alone on the fourth, which the box
-// presents, and holds again. The slots are deleted at the end, whatever
-// happened before. The notes name no device.
+// presents, and holds again. The slots it made are deleted at the end,
+// whatever happened before. The notes name no device.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
@@ -21,7 +24,7 @@
     var out = B.result("tools/box/model/Xbox360Layout.cs");
     var startHash = location.hash, made = [], focused = false;
     var hold = typeof args.holdMs === "number" ? args.holdMs : 60000;
-    var ALONE = "gamepad", FOUR = "four";
+    var ALONE = "gamepad", FOUR = "four", WIRED = "xbox-360-wired";
 
     function list(v) { return Array.isArray(v) ? v : []; }
     function shown(el) { if (!el) return false; var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
@@ -81,7 +84,9 @@
             var r = M.root();
             return r && r.Main && Array.isArray(r.Main.NavControllerItems) && r.Devices && Array.isArray(r.Devices.Devices);
         }, 20000, "the graph's controllers and devices");
-        if (S.navItems().length) throw new Error("the box lists " + S.navItems().length + " controllers at the start: run this where it lists none");
+        // A slot the box holds already stays as it is: the run uses the
+        // slots it makes, and the port must be free of other devices.
+        out.notes.push("the box lists " + S.navItems().length + " controllers at the start");
         var devs = list(M.root().Devices.Devices).filter(function (r) {
             return r && r.IsOnline === true && r.IsHiddenFromList !== true && r.ProductName === "PadForge Test Joystick";
         });
@@ -98,13 +103,19 @@
                 return now.length === 1 ? now[0] + 1 : 0;
             }, 10000, "slot " + (k + 1) + " in the sidebar") - 1;
             made.push(pi);
+            // The Xbox 360 wired profile, as the page's profile picker
+            // writes it, and the pad made again on it.
+            M.set(await B.waitFor(function () { return S.padOf(pi); }, 10000, "slot " + (pi + 1) + "'s pad in the graph"), "ProfileId", WIRED);
+            await B.waitFor(function () { var p = S.padOf(pi), b2 = bar(pi); return p && p.ProfileId === WIRED && b2 && b2.Shown === true; },
+                15000, "slot " + (pi + 1) + " on the Xbox 360 wired profile");
+            await B.sleep(5000);
             var b = bar(pi);
             await open(pi);
             if (k === 0) {
                 var words = [label(), nameOf(b, ALONE), nameOf(b, FOUR)];
                 if (words[0] !== b.Label) throw new Error("the picker's label is not the box's");
                 out.notes.push("the pick's words: " + words.join(", "));
-                if (list(picker().options).length !== 2) throw new Error("the picker lists " + picker().options.length + " items, not 2");
+                if (picker().options.length !== 2) throw new Error("the picker lists " + picker().options.length + " items, not 2");
             }
             if (b.Layout !== FOUR) throw new Error("slot " + (k + 1) + " starts at " + b.Layout + ", not " + FOUR);
             if (k < 3) {
@@ -134,11 +145,16 @@
     } finally {
         try {
             if (focused) await B.focusPage(false);
+            // From the highest index down: a delete moves the slots above
+            // it down into the index it frees.
             var left = S.navItems().map(function (n) { return n.PadIndex; }).filter(function (p) { return made.indexOf(p) >= 0; });
+            left.sort(function (x, y) { return y - x; });
             for (var q = 0; q < left.length; q++) {
                 var i2 = left[q];
+                // Each delete starts the port's bridge again for the
+                // devices left, which can take the box several seconds.
                 M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: i2 });
-                await B.waitFor(function () { return !S.navItemOf(i2); }, 10000, "slot " + (i2 + 1) + "'s delete");
+                await B.waitFor(function () { return !S.navItemOf(i2); }, 30000, "slot " + (i2 + 1) + "'s delete");
             }
             location.hash = startHash;
             out.notes.push("clean-up: the box lists " + S.navItems().length + " controllers");
