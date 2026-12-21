@@ -73,6 +73,12 @@ namespace BoxModel
         private readonly SortedDictionary<int, (string Socket, BoxDeviceInfo Device)> _plugs = new();
         private readonly object _ops = new();
 
+        // The layout each port's next relayout gives its device, with the
+        // call for a refusal, while no relayout thread has taken it. A later
+        // pick takes the place of one still waiting, and an unplug drops the
+        // port's (Relayout).
+        private readonly Dictionary<int, (bool GamepadAlone, Action Refused)> _wanted = new();
+
         /// <summary>The devices one port takes, the bridge's MAX_MEMBERS,
         /// and the IN and OUT endpoints it has beside endpoint 0 on a Pi's
         /// dwc2.</summary>
@@ -179,7 +185,11 @@ namespace BoxModel
                 // unplug (PortDevice.EndImport). That port holds nothing, and
                 // the devices on the port stay as they are.
                 lock (_lock)
+                {
                     if (!_plugs.Remove(port)) return;
+                    // A relayout still waiting was asked for this device.
+                    _wanted.Remove(port);
+                }
                 Report("disconnect");
                 StopBridge();
                 string failure = null;
@@ -346,19 +356,31 @@ namespace BoxModel
         /// devices (<see cref="Refusal"/>), and then changes nothing.
         /// Otherwise the bridge starts again with every plugged socket on a
         /// thread of its own, as for a plug, since the page's write that
-        /// asks for it runs on the box's UI thread. A plug that reaches the
-        /// port before that thread does can leave no room for the layout,
-        /// which that thread then refuses, and it calls
-        /// <paramref name="refused"/> outside the port's locks.</summary>
+        /// asks for it runs on the box's UI thread. That thread gives the
+        /// device the last layout asked for while it waited, so two picks a
+        /// moment apart end in the later one, and a pick that matches the
+        /// device's layout leaves it as it is. An unplug drops the layout, so
+        /// a device plugged into the port after it takes none. A plug that
+        /// reaches the port before that thread does can leave no room for
+        /// the layout, which that thread then refuses, and it calls the last
+        /// pick's <paramref name="refused"/> outside the port's locks.</summary>
         internal string Relayout(int port, bool gamepadAlone, Action refused = null)
         {
-            string refusal = RelayoutRefusal(port, gamepadAlone, out bool change);
-            if (refusal != null || !change) return refusal;
+            lock (_lock)
+            {
+                string refusal = RelayoutRefusal(port, gamepadAlone, out bool change);
+                if (refusal != null) return refusal;
+                bool waiting = _wanted.ContainsKey(port);
+                if (!change && !waiting) return null;
+                _wanted[port] = (gamepadAlone, refused);
+                if (waiting) return null;
+            }
             Task.Run(() =>
             {
-                if (RelayoutNow(port, gamepadAlone) is not string late) return;
+                var (late, refusedNow) = RelayoutNow(port);
+                if (late == null) return;
                 _line("box-gadget: " + late);
-                refused?.Invoke();
+                refusedNow?.Invoke();
             });
             return null;
         }
@@ -367,22 +389,26 @@ namespace BoxModel
         internal void Note(string line) => _line("box-gadget: " + line);
 
         /// <summary>The relayout on its own thread: why the device on
-        /// <paramref name="port"/> cannot take the layout now, or null once
-        /// the bridge starts again with it, or when there is nothing to
-        /// change.</summary>
-        string RelayoutNow(int port, bool gamepadAlone)
+        /// <paramref name="port"/> cannot take the last layout asked for,
+        /// with that pick's call for a refusal, or nulls once the bridge
+        /// starts again with it, or when there is nothing to change.</summary>
+        (string Late, Action Refused) RelayoutNow(int port)
         {
             lock (_ops)
             {
-                BoxDeviceInfo device;
-                string socket;
                 lock (_lock)
                 {
-                    // A plug or an unplug may have come first.
-                    string late = RelayoutRefusal(port, gamepadAlone, out bool change);
-                    if (late != null || !change) return late;
-                    device = _plugs[port].Device with { GamepadAlone = gamepadAlone };
-                    socket = _plugs[port].Socket;
+                    // A thread started for an earlier pick took this one, or
+                    // an unplug dropped it.
+                    if (!_wanted.Remove(port, out var want)) return (null, null);
+                    // A plug or an unplug of another port may have come first.
+                    string late = RelayoutRefusal(port, want.GamepadAlone, out bool change);
+                    if (late != null) return (late, want.Refused);
+                    if (!change) return (null, null);
+                    // The device takes the layout now, so a pick made while
+                    // the bridge starts again is weighed against it.
+                    var plug = _plugs[port];
+                    _plugs[port] = (plug.Socket, plug.Device with { GamepadAlone = want.GamepadAlone });
                 }
                 // The devices on the port leave the computer while the
                 // bridge starts again, as for a plug: their motors stop.
@@ -390,7 +416,6 @@ namespace BoxModel
                 StopBridge();
                 lock (_lock)
                 {
-                    _plugs[port] = (socket, device);
                     _generation++;
                     try
                     {
@@ -401,7 +426,7 @@ namespace BoxModel
                         _line("box-gadget: the bridge could not start: " + e.Message);
                     }
                 }
-                return null;
+                return (null, null);
             }
         }
 
