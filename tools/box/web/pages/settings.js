@@ -52,15 +52,12 @@
 // page reads a file of the box's. A recording's Diagnostics Lines part
 // carries the same lines.
 //
-// Also left out under the same rule: the Updates card's rows that
-// update PadForge itself (529-639), the status with Check Now, Release Notes and
-// Install and Restart, and the switches Check for Updates Automatically,
-// Install Updates Automatically and Include Pre-Releases. PadForge's
-// updater (UpdateController) replaces PadForge.exe on the PC with a
-// release from PadForge's GitHub, and the box does not run it. Its own
-// update and rollback come with the box's image.
-// That covers the Updates rows. The card's Reset
-// All stays, as PadForge's ResetCard runs it on the box.
+// The Updates card's rows that update PadForge itself (529-639) run
+// PadForge's own UpdateController on the box, with the box's update address,
+// download and installer in place of PadForge's GitHub releases and the
+// PadForge.exe swap (model BoxUpdate.cs). They show
+// while the box has an update address. Release Notes is left out, and the
+// card's code says why.
 //
 // Windows-only: the General group's Window card (417-499): Minimize to
 // Tray, Close to Tray, Always Show Tray Icon, Start Minimized, Start at
@@ -85,6 +82,7 @@
         Common_Ms: "ms",                                             // 121
         Common_MinutesZeroNever: "minutes (0 = never)",              // 124
         Common_Hz: "Hz",                                             // 125
+        Common_PadForge: "PadForge",                                 // 127
         Settings_BlissBox: "Read Bliss-Box Adapters",                // 1033
         Settings_BlissBoxTooltip: "Talks to Bliss-Box adapters through their API. Each port\u2019s row names the controller plugged into it and its buttons, reads a DualShock 2\u2019s pressure, rumbles through the adapter\u2019s own motor commands, and offers the Dreamcast screen, Controller Pak, and player number actions. Close the Bliss-Box API Tool and DeviceBuddy while this is on, since they talk to the adapter over the same channel. While this is on, PadForge reads each port in the adapter\u2019s own layout instead of through SDL\u2019s gamepad mapping, so map a port again after turning this on or off.", // 1034
         Settings_Title: "Settings",                                  // 1088
@@ -121,6 +119,16 @@
             "servers, and raw.githubusercontent.com for the controller database), and the address you set under " +
             "the Controller Database row\u2019s Download From. The only data it sends is its own version number " +
             "and, for the controller database, the tag the server gave the last download.", // 1177
+        Settings_CheckForUpdates: "Check for Updates Automatically", // 1178
+        Settings_CheckForUpdatesTip: "Checks when PadForge starts and every 12 hours after that.", // 1179
+        Settings_InstallUpdatesAutomatically: "Install Updates Automatically", // 1180
+        Settings_InstallUpdatesAutomaticallyTip: "Downloads new versions in the background and installs them " +
+            "the next time PadForge starts.",                        // 1181
+        Settings_IncludePreReleases: "Include Pre-Releases",         // 1182
+        Settings_IncludePreReleasesTip: "Offers the dev build of the latest commit, or a newer release when " +
+            "there is one. The dev build gets fixes and features first and has had less testing.", // 1183
+        Settings_CheckNow: "Check Now",                              // 1184
+        Settings_InstallAndRestart: "Install and Restart",           // 1185
         Settings_ControllerDatabase: "Controller Database",          // 1187
         Settings_ControllerDatabaseDesc: "Update Now downloads the community controller database " +
             "(SDL_GameControllerDB) from GitHub, or from the address set under More, and keeps, in the settings " +
@@ -997,12 +1005,125 @@
 
     // Updates (504-767): the card's head, whose Reset All puts back the
     // three update switches and the controller database
-    // (SettingResetCommands.cs 29), and the Controller Database row. The
-    // card's update rows are left out (the header says why).
+    // (SettingResetCommands.cs 29), the update rows (529-639) and the
+    // Controller Database row. The update rows show while the box has an
+    // update address, the root's HasUpdateAddress: PadForge's update
+    // controller runs only then (model BoxUpdate.cs, HasFeed), and none of
+    // its lines says that no address is set. Install Updates Automatically
+    // shows while Check for Updates Automatically is on (603-604).
     function updatesCard(m) {
         var c = card(m, W.Settings_Updates, W.Settings_UpdatesDesc, "Updates");
+        var root = window.padforge && window.padforge.model && window.padforge.model.root();
+        if (root && root.HasUpdateAddress === true) {
+            c.appendChild(updateStatusItem(m));
+            c.appendChild(switchItem(m, "CheckForUpdatesAutomatically", W.Settings_CheckForUpdates,
+                W.Settings_CheckForUpdatesTip));
+            var auto = switchItem(m, "InstallUpdatesAutomatically", W.Settings_InstallUpdatesAutomatically,
+                W.Settings_InstallUpdatesAutomaticallyTip);
+            var autoShown = function () { ownRule(auto, m.vm.CheckForUpdatesAutomatically === true); };
+            m.src.watch(m.vm, ["CheckForUpdatesAutomatically"], autoShown);
+            autoShown();
+            c.appendChild(auto);
+            c.appendChild(switchItem(m, "IncludePreReleaseUpdates", W.Settings_IncludePreReleases,
+                W.Settings_IncludePreReleasesTip));
+        }
         c.appendChild(databaseItem(m));
         return c;
+    }
+
+    // An item's own rule (SettingItem's Visibility), which the search keeps
+    // while it leaves the item out (filterOut).
+    function ownRule(item, on) {
+        item.stOwn = on;
+        item.hidden = item.stFiltered || !on;
+    }
+
+    // The status (529-635), the first item under the card's head, on the
+    // band's fill, its row 56 tall at the least, 20 in at each side and 2
+    // over and under. The line: a mark 18 wide with a stroke of 2, 10
+    // before the words and 12 before the buttons. The mark is the About
+    // mark in the tertiary color, the cold check once this build is the
+    // newest (IsUpToDate), and the ember arrow while an update waits
+    // (IsUpdateAvailable), whose trigger comes last and so wins. Before any
+    // check the words are PadForge, SemiBold, and the version in tabular
+    // figures and the cold color. After one they are the status line, in
+    // the ember's words color while an update waits. The buttons stand at
+    // the row's end, 12 apart and 4 over and under each: Check Now, and
+    // while an update waits Install and Restart, the ember accent, 14 in at
+    // each side (EmberAccentButton). Each takes a press while its command
+    // can run (SettingsViewModel.cs 1247-1257). Under them the progress
+    // bar, 4 tall, 20 in at each side and 12 over the item's foot, shows
+    // while an update downloads.
+    // Release Notes (614-616) is left out: it opens a page of PadForge's
+    // own repository, or nothing for any other address
+    // (UpdateController.ReleaseNotesUrl, 668-675), and no box update is
+    // one of PadForge's releases.
+    function updateStatusItem(m) {
+        var vm = m.vm, Kit = m.kit;
+        var item = settingItem();
+        item.classList.add("st-update");
+        var r = Kit.settingRow({ minHeight: 56 });
+        var line = S.h("div", "st-update-line");
+        var mark = S.h("span", "st-update-mark");
+        var words = S.h("div", "st-update-words");
+        var version = S.h("div", "st-update-version");
+        version.appendChild(S.h("span", "st-update-name", W.Common_PadForge));
+        version.appendChild(document.createTextNode(" "));
+        var number = S.h("span", "st-update-number st-tabular");
+        version.appendChild(number);
+        var status = S.h("div", "st-update-status");
+        status.setAttribute("aria-live", "polite");
+        words.appendChild(version);
+        words.appendChild(status);
+        line.appendChild(mark);
+        line.appendChild(words);
+        var buttons = S.h("div", "st-update-buttons");
+        buttons.setAttribute("data-fills", "");
+        var check = S.h("button", "ui-button", W.Settings_CheckNow);
+        check.type = "button";
+        Kit.commandButton(m.src, check, vm, "CheckForUpdatesNowCommand");
+        var install = S.h("button", "ui-button ember-primary st-update-install", W.Settings_InstallAndRestart);
+        install.type = "button";
+        Kit.commandButton(m.src, install, vm, "InstallUpdateCommand");
+        buttons.appendChild(check);
+        buttons.appendChild(install);
+        r.add(line, buttons);
+        item.appendChild(r);
+        var bar = S.h("div", "st-update-progress");
+        bar.setAttribute("role", "progressbar");
+        bar.setAttribute("aria-label", W.Settings_Updates);
+        bar.setAttribute("aria-valuemin", "0");
+        bar.setAttribute("aria-valuemax", "100");
+        var fill = S.h("div", "st-update-progress-fill");
+        bar.appendChild(fill);
+        item.appendChild(bar);
+        var drawn = null;
+        function shown() {
+            var text = str(vm.UpdateStatusText);
+            var available = vm.IsUpdateAvailable === true;
+            var newest = vm.IsUpToDate === true;
+            var kind = available ? "download" : newest ? "checkCircle" : "about";
+            if (kind !== drawn) {
+                mark.replaceChildren(UI.strokeIcon(Icons.LINES[kind], 18, 2));
+                drawn = kind;
+            }
+            mark.classList.toggle("st-update-cold", newest && !available);
+            mark.classList.toggle("st-update-ember", available);
+            number.textContent = str(vm.VersionNumber);
+            version.hidden = text !== "";
+            status.textContent = text;
+            status.hidden = text === "";
+            status.classList.toggle("st-update-ember", available);
+            install.hidden = !available;
+            var p = typeof vm.UpdateProgress === "number" ? Math.min(100, Math.max(0, vm.UpdateProgress)) : 0;
+            fill.style.setProperty("--share", String(p / 100));
+            bar.setAttribute("aria-valuenow", String(p));
+            bar.hidden = vm.IsUpdateDownloading !== true;
+        }
+        m.src.watch(vm, ["UpdateStatusText", "IsUpdateAvailable", "IsUpToDate", "VersionNumber",
+            "IsUpdateDownloading", "UpdateProgress"], shown);
+        shown();
+        return item;
     }
 
     // The Controller Database row (648-765, #600), an item whose Terms are
