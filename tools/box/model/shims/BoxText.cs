@@ -26,8 +26,10 @@
 // fiftieth of an em further, 20 of Aurebesh's 1024 units on Windows
 // (measured against WPF with corecheck's text samples. Wine's DirectWrite,
 // dlls/dwrite/freetype.c 227-232, adds it to outlined glyphs alone and
-// rounds it up to 21). The box takes those advances and widens the outlines
-// with Skia's emboldening, which differs from DirectWrite's in weight.
+// rounds it up to 21). The box takes those advances and widens each outline
+// as DirectWrite does. Measured in WPF at 1024 pixels an em, the left and
+// bottom edges of a glyph stay and it grows by that fiftieth to the right
+// and upward.
 //
 // Lines, as FormattedText lays them out (FormattedText.cs 960-1060 and
 // 1342-1358): WrapWithOverflow at MaxTextWidth, or no wrapping when it is
@@ -52,9 +54,13 @@
 // values, as in WPF's Ideal formatting, without kerning. Extent is the
 // lines' height, not their ink.
 //
-// Drawing. Glyphs are filled in the text's solid brush, unhinted and
-// antialiased. TextOptions on a DrawingVisual changes nothing, as in WPF
-// (BoxPictures.Draw).
+// Drawing. Glyphs are filled as outlines in the text's solid brush,
+// unhinted and antialiased, since Skia adjusts the contrast of text it
+// draws as glyphs, by a rule that differs from one system to the next. A
+// line's baseline is put on a whole pixel, which came closest to WPF of the
+// ways tried. In Aurebesh, the one font both sides draw, the ink on the
+// color screens is within 5 percent of WPF's. TextOptions on a DrawingVisual
+// changes nothing, as in WPF (BoxPictures.Draw).
 // A line starts at its alignment within MaxTextWidth, and at the origin
 // when MaxTextWidth is 0, a case PadForge's screens do not draw. Lines run
 // left to right whatever the flow direction.
@@ -490,25 +496,48 @@ namespace BoxModel
         {
             if (layout == null || layout.Lines.Count == 0 || layout.Foreground is not SolidColorBrush solid) return;
             using var paint = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Fill, Color = BoxPictures.ColorOf(solid) };
+            double grown = layout.EmSize / 50;
+            using var edge = new SKPaint { Style = SKPaintStyle.Stroke, StrokeWidth = (float)grown, StrokeJoin = SKStrokeJoin.Miter };
             double y = at.Y;
             foreach (var line in layout.Lines)
             {
-                double x = at.X + line.Start;
+                double x = at.X + line.Start, baseline = OnPixel(canvas, y + line.Baseline);
                 foreach (var run in line.Runs)
                 {
-                    using var font = new SKFont(run.Face.Typeface, (float)layout.EmSize)
+                    using var font = new SKFont(run.Face.Typeface, (float)layout.EmSize) { Hinting = SKFontHinting.None, LinearMetrics = true };
+                    if (!run.Face.Embolden)
                     {
-                        Edging = SKFontEdging.Antialias,
-                        Hinting = SKFontHinting.None,
-                        Subpixel = true,
-                        LinearMetrics = true,
-                        Embolden = run.Face.Embolden,
-                    };
-                    canvas.DrawText(run.Text, (float)x, (float)(y + line.Baseline), SKTextAlign.Left, font, paint);
+                        using var text = font.GetTextPath(run.Text, new SKPoint((float)x, (float)baseline));
+                        if (text != null) canvas.DrawPath(text, paint);
+                    }
+                    else
+                    {
+                        // The stroke adds half of the growth on every side,
+                        // and the glyph moves by that half right and up.
+                        double left = x + grown / 2;
+                        foreach (var rune in run.Text.EnumerateRunes())
+                        {
+                            using var glyph = font.GetTextPath(rune.ToString(), new SKPoint((float)left, (float)(baseline - grown / 2)));
+                            left += run.Face.Advance(rune.Value) * layout.EmSize;
+                            if (glyph == null || glyph.IsEmpty) continue;
+                            using var outline = edge.GetFillPath(glyph);
+                            using var bold = outline?.Op(glyph, SKPathOp.Union);
+                            canvas.DrawPath(bold ?? glyph, paint);
+                        }
+                    }
                     x += run.Width;
                 }
                 y += line.Height;
             }
+        }
+
+        // The height of a baseline moved to the nearest whole pixel of the
+        // picture drawn to, unless the canvas is turned.
+        static double OnPixel(SKCanvas canvas, double y)
+        {
+            var m = canvas.TotalMatrix;
+            if (m.SkewX != 0 || m.SkewY != 0 || m.ScaleY == 0) return y;
+            return (Math.Round(y * m.ScaleY + m.TransY, MidpointRounding.AwayFromZero) - m.TransY) / m.ScaleY;
         }
     }
 }
