@@ -19,7 +19,8 @@
 //   and the box answers with a new MicLedAvailableDevices, where the second
 //   before the list opened brought none. The row's reset empties the
 //   picked endpoint (SettingResetCommands.cs 827-840), here one the run
-//   sets itself, since the box lists no endpoint.
+//   sets itself that the box does not list. The box lists its ALSA cards'
+//   devices as the endpoints (model/shims/BoundaryAudioEndpoints.cs).
 // - The line's Reset All (ResetIndicatorLedsAllCommand, 1781-1788).
 // What reaches the device is read from the test DualSense's own log after
 // the run: output report 0x02 carries the mute LED at byte 9, the
@@ -126,11 +127,25 @@
         await B.focusPage(true);
         focused = true;
         location.hash = "#/pad/" + (pi + 1);
+        // The section's button by its name once the page draws it, clicked
+        // once the controller's tab rests, as key-colors.js clicks it: a
+        // click while the box still settles a new controller's tab is taken
+        // back by the box's answer (pages/pad.js, followsBox). Its words are
+        // Pad_Section_Lights (Strings.resx 5294).
         var strip = await B.waitFor(function () {
-            var b = document.querySelectorAll(".section-strip-button");
-            return b.length > 4 && b;
-        }, 10000, "the section strip");
-        B.click(strip[4], "Lights & Sound");
+            var b = Array.prototype.filter.call(document.querySelectorAll(".section-strip-button"), function (x) {
+                var n = x.querySelector(".section-name");
+                return n && n.textContent === "Lights & Sound" && shown(x);
+            });
+            return b.length === 1 && b[0];
+        }, 10000, "the Lights & Sound button");
+        var restFrom = Date.now(), lastTab = pad.SelectedConfigTab;
+        await B.waitFor(function () {
+            if (pad.SelectedConfigTab !== lastTab) { lastTab = pad.SelectedConfigTab; restFrom = Date.now(); }
+            return window.padforge.pad.sentTab(pad) === -1 && Date.now() - restFrom >= 1000;
+        }, 10000, "the controller's tab at rest");
+        B.click(strip, "Lights & Sound");
+        await B.waitFor(function () { return strip.getAttribute("aria-checked") === "true"; }, 5000, "the Lights & Sound button pressed");
 
         // -- The line --
         B.step("the line");
