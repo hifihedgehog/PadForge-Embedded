@@ -1,0 +1,449 @@
+#!/usr/bin/python3 -I
+"""The box's update helper.
+
+The box's program runs as _padforge, which cannot install, so this helper
+installs an update the program downloaded, as root. It stands where
+PadForge's own update helper stands (UpdateService.cs, StartHelper): the
+program hands it a verified download, the helper reports ready, and the
+program's commit starts the install. It runs no program the box names
+itself: it installs only a payload whose digest the update address
+publishes, which it reads from the address on its own.
+
+Requests are one line of JSON each, and so are the answers:
+  {"op": "prepare", "file": NAME, "sha256": HEX, "asset": NAME, "pre": BOOL,
+   "major": N, "commit": TEXT, "build": N, "display": TEXT, "version": TEXT}
+      copies NAME out of the box's download folder, hashes the copy, checks
+      the hash against the request's and against the digest the address
+      publishes for the asset, unpacks it and checks the payload's folder,
+      processor and installer. Answers {"ok": true, "id": ID}, or
+      {"mismatch": true} when a hash differs, {"wrong_build": true} when the
+      release or the payload is another build than the request names, or
+      {"error": TEXT}. A new prepare drops the one before it.
+  {"op": "install", "id": ID}
+      records the attempt in attempt.json, which the box reads when it
+      starts again, and runs the payload's install.sh in a unit of its own,
+      which stops the box, installs and starts it again. When install.sh
+      fails, the unit starts the box again.
+  {"op": "discard", "id": ID}
+      drops a prepared payload.
+
+Run with --install ID, it is that unit's program.
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import secrets
+import shutil
+import socket
+import stat
+import struct
+import subprocess
+import sys
+import tarfile
+import time
+import urllib.parse
+import urllib.request
+
+SOCKET_PATH = "/run/padforge-embedded-update/helper.sock"
+STATE_DIR = "/var/lib/padforge-embedded-update"
+ADDRESS_FILE = "/etc/padforge-embedded/update.json"
+DOWNLOADS = "/var/lib/padforge-embedded/updates"
+PAGE_USER = "_padforge"
+BOX_UNIT = "padforge-embedded.service"
+INSTALL_UNIT = "padforge-embedded-install-"
+SELF = "/usr/lib/padforge-embedded/update-helper"
+MAX_REQUEST = 8192
+MAX_PAYLOAD = 1 << 30
+MAX_FEED = 4 << 20
+FEED_TIMEOUT_S = 15
+
+# The names the box's program takes (BoxUpdate.cs, PayloadName and Prepare):
+# the payload payload.sh makes, and its file in the download folder, which
+# begins with the offer's StageKey (UpdateService.cs 132-135).
+PAYLOAD = re.compile(r"^padforge-embedded-([0-9a-f]{7,40})-([a-z0-9]+)\.tar\.gz$")
+STAGED = re.compile(r"^[rv][0-9A-Za-z.]+-[0-9a-f]{1,12}_(padforge-embedded-[0-9a-f]{7,40}-[a-z0-9]+\.tar\.gz)$")
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
+ID = re.compile(r"^[0-9a-f]{16}$")
+# The dev feed's title, which the box's program reads the same way
+# (BoxUpdate.cs, DevTitle).
+DEV_TITLE = re.compile(r"^PadForge r(\d+)@([0-9a-f]{7,40})$", re.IGNORECASE)
+
+
+def log(msg):
+    print(msg, flush=True)
+
+
+def write_atomic(path, text, mode):
+    tmp = path + ".tmp"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW | os.O_CLOEXEC, mode)
+    try:
+        os.fchmod(fd, mode)
+        os.write(fd, text.encode("utf-8"))
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    os.replace(tmp, path)
+
+
+def read_feed(path=ADDRESS_FILE):
+    """The update address, by the box program's rule (BoxUpdate.cs,
+    ReadFeed), or "" when none is set."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            doc = json.load(f)
+        s = doc.get("feed") if isinstance(doc, dict) else None
+        if not isinstance(s, str):
+            return ""
+        s = s.strip().rstrip("/")
+        u = urllib.parse.urlsplit(s)
+        if u.scheme not in ("http", "https") or not u.netloc or u.query or u.fragment or "@" in u.netloc:
+            return ""
+        return s
+    except (OSError, ValueError):
+        return ""
+
+
+def fetch_release(feed, pre, major):
+    """The release the box's program read: the dev feed of its major version,
+    or the latest release (BoxUpdate.cs, StableEndpoint and DevEndpoint)."""
+    url = feed + ("/releases/tags/latest-v%d-dev" % major if pre else "/releases/latest")
+    req = urllib.request.Request(url, headers={
+        "Accept": "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "PadForge",
+    })
+    with urllib.request.urlopen(req, timeout=FEED_TIMEOUT_S) as r:
+        body = r.read(MAX_FEED + 1)
+    if len(body) > MAX_FEED:
+        raise ValueError("the release record is too long")
+    rel = json.loads(body.decode("utf-8"))
+    if not isinstance(rel, dict):
+        raise ValueError("the release record is not an object")
+    return rel
+
+
+def published_digest(rel, asset):
+    for a in rel.get("assets") or []:
+        if isinstance(a, dict) and a.get("name") == asset:
+            d = a.get("digest")
+            if isinstance(d, str) and d.lower().startswith("sha256:") and SHA256.match(d[7:].lower()):
+                return d[7:].lower()
+            return None
+    return None
+
+
+def same_build(rel, pre, build, commit, version):
+    """Whether the release is the build the request names."""
+    if pre:
+        m = DEV_TITLE.match(rel.get("name") or "")
+        if not m or int(m.group(1)) != build:
+            return False
+        c = m.group(2).lower()
+        return not commit or c.startswith(commit.lower()) or commit.lower().startswith(c)
+    tag = (rel.get("tag_name") or "").strip()
+    if tag[:1] in ("v", "V"):
+        tag = tag[1:]
+    return not version or tag == version or tag.startswith(version + ".")
+
+
+def dpkg_arch():
+    return subprocess.run(["dpkg", "--print-architecture"], capture_output=True, text=True,
+                          timeout=30, check=True).stdout.strip()
+
+
+class Helper:
+    def __init__(self, state_dir=STATE_DIR, downloads=DOWNLOADS, address_file=ADDRESS_FILE,
+                 arch=dpkg_arch, starter=None):
+        self.state_dir = state_dir
+        self.downloads = downloads
+        self.address_file = address_file
+        self.arch = arch
+        self.starter = starter or self._start_install
+        self.prepared = {}
+
+    # Requests
+
+    def answer(self, req):
+        if not isinstance(req, dict):
+            return {"error": "bad request"}
+        op = req.get("op")
+        if op == "prepare":
+            return self.prepare(req)
+        if op == "install":
+            return self.install(req.get("id"))
+        if op == "discard":
+            self.discard(req.get("id"))
+            return {"ok": True}
+        return {"error": "unknown request"}
+
+    def prepare(self, req):
+        for k in list(self.prepared):
+            self.discard(k)
+        name, asset, want = req.get("file"), req.get("asset"), req.get("sha256")
+        pre, major = req.get("pre") is True, req.get("major")
+        build, commit = req.get("build"), req.get("commit") or ""
+        display, version = req.get("display") or "", req.get("version") or ""
+        if not (isinstance(name, str) and isinstance(asset, str) and isinstance(want, str)
+                and isinstance(major, int) and isinstance(build, int)
+                and isinstance(commit, str) and isinstance(display, str) and isinstance(version, str)):
+            return {"error": "bad request"}
+        staged = STAGED.match(name)
+        payload = PAYLOAD.match(asset)
+        if not staged or staged.group(1) != asset or not payload or not SHA256.match(want):
+            return {"error": "bad request"}
+        if commit and not re.match(r"^[0-9a-f]{7,40}$", commit):
+            return {"error": "bad request"}
+        feed = read_feed(self.address_file)
+        if not feed:
+            return {"error": "this box has no update address"}
+        uid = secrets.token_hex(8)
+        work = os.path.join(self.state_dir, uid)
+        os.mkdir(work, 0o700)
+        ok = False
+        try:
+            got = self._copy(name, os.path.join(work, "payload.tar.gz"))
+            if got != want:
+                return {"mismatch": True}
+            try:
+                rel = fetch_release(feed, pre, major)
+            except (OSError, ValueError) as e:
+                return {"error": "the update address did not answer: %s" % type(e).__name__}
+            digest = published_digest(rel, asset)
+            if digest is None:
+                return {"error": "the update address does not list this download"}
+            if digest != got:
+                return {"mismatch": True}
+            if not same_build(rel, pre, build, commit, version):
+                return {"wrong_build": True}
+            folder = "padforge-embedded-%s-%s" % (payload.group(1), payload.group(2))
+            failure = self._unpack(os.path.join(work, "payload.tar.gz"), os.path.join(work, "payload"), folder)
+            if failure:
+                return failure
+            if commit and not (payload.group(1).startswith(commit) or commit.startswith(payload.group(1))):
+                return {"wrong_build": True}
+            os.unlink(os.path.join(work, "payload.tar.gz"))
+            record = {"id": uid, "folder": folder, "pre": pre, "build": build, "commit": commit,
+                      "display": display, "version": version}
+            write_atomic(os.path.join(work, "prepared.json"), json.dumps(record), 0o600)
+            self.prepared[uid] = record
+            ok = True
+            log("prepared %s, %s" % (uid, folder))
+            return {"ok": True, "id": uid}
+        except OSError as e:
+            return {"error": "the update could not be prepared: %s" % (e.strerror or type(e).__name__)}
+        finally:
+            if not ok:
+                shutil.rmtree(work, ignore_errors=True)
+
+    def _copy(self, name, target):
+        """Copies the download through the folder's own handle, refusing a
+        link at either step, and returns the copy's SHA-256."""
+        dfd = os.open(self.downloads, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+        try:
+            fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC, dir_fd=dfd)
+        finally:
+            os.close(dfd)
+        h = hashlib.sha256()
+        try:
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode) or st.st_size > MAX_PAYLOAD:
+                raise OSError(0, "the download is not a payload")
+            out = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+            try:
+                total = 0
+                while True:
+                    chunk = os.read(fd, 1 << 20)
+                    if not chunk:
+                        break
+                    total += len(chunk)
+                    if total > MAX_PAYLOAD:
+                        raise OSError(0, "the download is not a payload")
+                    h.update(chunk)
+                    os.write(out, chunk)
+            finally:
+                os.close(out)
+        finally:
+            os.close(fd)
+        return h.hexdigest()
+
+    def _unpack(self, archive, dest, folder):
+        os.mkdir(dest, 0o700)
+        try:
+            with tarfile.open(archive, "r:gz") as t:
+                for m in t.getmembers():
+                    top = m.name.split("/", 1)[0]
+                    if top != folder:
+                        return {"wrong_build": True}
+                t.extractall(dest, filter="data")
+        except (tarfile.TarError, EOFError, OSError):
+            return {"error": "the download is not a payload"}
+        root = os.path.join(dest, folder)
+        installer = os.path.join(root, "install.sh")
+        try:
+            if not stat.S_ISREG(os.lstat(installer).st_mode):
+                return {"error": "the payload has no installer"}
+            with open(os.path.join(root, "arch"), encoding="utf-8") as f:
+                arch = f.read().strip()
+        except OSError:
+            return {"error": "the payload has no installer"}
+        if arch != self.arch():
+            return {"error": "the payload is for %s, this box is %s" % (arch, self.arch())}
+        return None
+
+    def install(self, uid):
+        rec = self.prepared.get(uid) if isinstance(uid, str) else None
+        if rec is None:
+            return {"error": "no such update"}
+        attempt = dict(rec)
+        del attempt["folder"]
+        attempt["started"] = time.strftime("%Y-%m-%dT%H:%M:%S%z")
+        path = os.path.join(self.state_dir, "attempt.json")
+        write_atomic(path, json.dumps(attempt), 0o644)
+        try:
+            self.starter(uid)
+        except (OSError, subprocess.SubprocessError) as e:
+            # No attempt ran, so the box's next start has none to report.
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+            return {"error": "the install did not start: %s" % type(e).__name__}
+        del self.prepared[uid]
+        log("installing %s" % uid)
+        return {"ok": True}
+
+    def _start_install(self, uid):
+        subprocess.run(["systemd-run", "--unit", INSTALL_UNIT + uid, "--collect", "--no-block",
+                        "--description", "PadForge Embedded update install",
+                        "/usr/bin/python3", "-I", SELF, "--install", uid],
+                       check=True, timeout=30, capture_output=True)
+
+    def discard(self, uid):
+        if isinstance(uid, str) and uid in self.prepared:
+            del self.prepared[uid]
+            shutil.rmtree(os.path.join(self.state_dir, uid), ignore_errors=True)
+
+    def clean(self):
+        """At the helper's start: every prepared payload whose install is not
+        running goes, since nothing can commit it any more."""
+        for name in os.listdir(self.state_dir):
+            path = os.path.join(self.state_dir, name)
+            if not ID.match(name) or not os.path.isdir(path) or os.path.islink(path):
+                continue
+            r = subprocess.run(["systemctl", "is-active", "--quiet", INSTALL_UNIT + name + ".service"])
+            if r.returncode != 0:
+                shutil.rmtree(path, ignore_errors=True)
+
+
+def run_install(uid, state_dir=STATE_DIR):
+    """The install unit's program: install.sh from the prepared payload, its
+    output in last-install.log, its result in attempt.json, and the box
+    started again when install.sh failed, since install.sh may have stopped
+    it (step 3)."""
+    if not ID.match(uid or ""):
+        return 2
+    work = os.path.join(state_dir, uid)
+    try:
+        with open(os.path.join(work, "prepared.json"), encoding="utf-8") as f:
+            rec = json.load(f)
+        root = os.path.join(work, "payload", rec["folder"])
+    except (OSError, ValueError, KeyError, TypeError):
+        log("no prepared update %s" % uid)
+        return 1
+    log_path = os.path.join(state_dir, "last-install.log")
+    fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600)
+    with os.fdopen(fd, "w") as out:
+        rc = subprocess.run(["sh", os.path.join(root, "install.sh")], stdout=out, stderr=subprocess.STDOUT,
+                            cwd=root, stdin=subprocess.DEVNULL).returncode
+    try:
+        with open(os.path.join(state_dir, "attempt.json"), encoding="utf-8") as f:
+            attempt = json.load(f)
+        if attempt.get("id") == uid:
+            attempt["result"] = "installed" if rc == 0 else "failed"
+            attempt["exit"] = rc
+            write_atomic(os.path.join(state_dir, "attempt.json"), json.dumps(attempt), 0o644)
+    except (OSError, ValueError):
+        pass
+    if rc != 0:
+        log("install.sh exited %d, starting the box again" % rc)
+        subprocess.run(["systemctl", "restart", BOX_UNIT])
+    else:
+        log("installed %s" % uid)
+    shutil.rmtree(work, ignore_errors=True)
+    return 0 if rc == 0 else 1
+
+
+# The socket, as the setup helper serves its own (setup_helper.py)
+
+def peer_allowed(conn, page_uid):
+    creds = conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, struct.calcsize("3i"))
+    pid, uid, gid = struct.unpack("3i", creds)
+    return uid == 0 or uid == page_uid
+
+
+def serve(helper, path, page_uid, page_gid):
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
+    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    srv.bind(path)
+    os.chown(path, 0, page_gid)
+    os.chmod(path, 0o660)
+    srv.listen(4)
+    while True:
+        conn, _ = srv.accept()
+        try:
+            conn.settimeout(10)
+            if not peer_allowed(conn, page_uid):
+                continue
+            buf = b""
+            while b"\n" not in buf and len(buf) <= MAX_REQUEST:
+                chunk = conn.recv(4096)
+                if not chunk:
+                    break
+                buf += chunk
+            if len(buf) > MAX_REQUEST:
+                reply = {"error": "too long"}
+            else:
+                try:
+                    reply = helper.answer(json.loads(buf.split(b"\n", 1)[0].decode("utf-8")))
+                except (ValueError, UnicodeDecodeError):
+                    reply = {"error": "bad request"}
+            conn.sendall((json.dumps(reply) + "\n").encode("utf-8"))
+        except OSError:
+            pass
+        finally:
+            conn.close()
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(description="The box's update helper.")
+    ap.add_argument("--socket", default=SOCKET_PATH)
+    ap.add_argument("--install", metavar="ID")
+    a = ap.parse_args(argv)
+    if os.geteuid() != 0:
+        log("the update helper runs as root")
+        return 1
+    if a.install is not None:
+        return run_install(a.install)
+    import pwd
+    try:
+        pw = pwd.getpwnam(PAGE_USER)
+    except KeyError:
+        log("no user " + PAGE_USER)
+        return 1
+    os.makedirs(STATE_DIR, mode=0o755, exist_ok=True)
+    helper = Helper()
+    helper.clean()
+    os.makedirs(os.path.dirname(a.socket), mode=0o755, exist_ok=True)
+    log("update helper started")
+    serve(helper, a.socket, pw.pw_uid, pw.pw_gid)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

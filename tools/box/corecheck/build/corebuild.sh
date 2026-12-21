@@ -3,10 +3,17 @@
 # PadForge checkout and DLL copies. With RID set, it publishes them for that
 # runtime with .NET's runtime included (dotnet publish --self-contained), as
 # tools/box-install/payload.sh does for an installed box.
-# Usage: CORE=... [RID=linux-arm64] corebuild.sh MODEL_DIR WORK_DIR LOG
+# BOXBUILD, BOXCOMMIT and BOXSHA, when set, are the build's identity, which
+# BoxModel.csproj stamps (StampBoxBuildIdentity) and payload.sh passes.
+# Usage: CORE=... [RID=linux-arm64] [BOXBUILD=N BOXCOMMIT=SHORT BOXSHA=FULL]
+#        corebuild.sh MODEL_DIR WORK_DIR LOG
 set -uo pipefail
 model="$1"; work="$2"; log="$3"
 verb=(build); [ -z "${RID:-}" ] || verb=(publish -r "$RID" --self-contained true)
+stamp=()
+if [ -n "${BOXBUILD:-}" ]; then
+    stamp=(-p:BoxBuildNumber="$BOXBUILD" -p:BoxCommit="${BOXCOMMIT:?}" -p:BoxCommitSha="${BOXSHA:?}")
+fi
 C="${CORE:?CORE must name the core folder, which holds pf and dll}"
 pf="$C/pf"
 # CORE/pf carries PadForge's palette lock fix 04fa34486, cherry-picked onto
@@ -33,7 +40,7 @@ python -I -B "$model/baseline.py" "$pf" "$work/model-extracts" > "$work/baseline
 dotnet "${verb[@]}" "$model/../corecheck/CoreCheck.csproj" -c Release -nologo -v q --configfile "$model/nuget.config" \
     -p:HMCoreDll="$C/dll/HIDMaestro.Core.dll" -p:PfEngineDll="$C/dll/PadForge.Engine.dll" \
     -p:ModelClosureProps="$work/model-closure.props" -p:ModelExtractDir="$work/model-extracts" \
-    -p:PadForgeRoot="$pf" -o "$work/out" > "$log" 2>&1
+    -p:PadForgeRoot="$pf" "${stamp[@]}" -o "$work/out" > "$log" 2>&1
 rc=$?
 echo "exit $rc, errors $(grep -c ' error ' "$log"), unique $(grep ' error ' "$log" | sort -u | wc -l)"
 exit $rc

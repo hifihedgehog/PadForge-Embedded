@@ -42,9 +42,10 @@
 #     point's visitors to that view and others to the page at port 8080, and
 #     the file that has NetworkManager's dnsmasq answer every name with the
 #     access point's address.
-#  7. Installs padforge-embedded.service and enables it. On a running system
-#     it also starts it and the setup helper, unless --no-start or step 5
-#     needs a reboot first.
+#  7. Installs the update helper (update_helper.py), which installs an
+#     update the box downloaded, and padforge-embedded.service, and enables
+#     both. On a running system it also starts them and the setup helper,
+#     unless --no-start or step 5 needs a reboot first.
 #
 # Kernels are taken from /lib/modules, not from the running kernel, so the
 # same script builds an image's root, where the running kernel is the build
@@ -325,7 +326,12 @@ else
     say "network-manager is not installed, so the box opens no setup access point"
 fi
 
-# 7. The service.
+# 7. The update helper and the service. The box checks for updates only
+# while /etc/padforge-embedded/update.json names an address, which this
+# script never writes.
+install -m 0755 "$here/update_helper.py" "$L/update-helper"
+install -m 0644 "$here/padforge-embedded-update.service" /etc/systemd/system/padforge-embedded-update.service
+systemctl enable padforge-embedded-update.service
 install -m 0644 "$here/padforge-embedded.service" /etc/systemd/system/padforge-embedded.service
 systemctl enable padforge-embedded.service
 if [ "$live" = yes ]; then
@@ -354,6 +360,9 @@ if [ "$live" = yes ]; then
             systemctl restart padforge-embedded-setup-redirect.socket ||
                 say "the redirect on port 80 did not start, so the page answers at port 8080 alone"
         fi
+        # An install the update helper started runs in a unit of its own,
+        # so the helper's restart leaves it running.
+        systemctl restart padforge-embedded-update.service
         systemctl start padforge-embedded.service
         say "installed and started"
     else
