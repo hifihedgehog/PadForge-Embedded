@@ -856,7 +856,7 @@ namespace BoxModel
             const ushort valve = 0x28DE;
             if (profile.VendorId == valve || presented.VendorId == valve)
                 throw new HIDMaestro.HMBackendNotSupportedException(profile.Id, HIDMaestro.HMBackend.Usbip,
-                    "the box presents no Valve identity, since Steam runs on the computer the box plugs into.");
+                    "the box presents no Valve identity, since Steam runs on the computer it plugs into.");
             if (!KeyboardMouseByHand && !IsKeyboardMouseHalf(identityKey)
                 && (string.Equals(profile.Type, "keyboard", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(profile.Type, "mouse", StringComparison.OrdinalIgnoreCase)))
