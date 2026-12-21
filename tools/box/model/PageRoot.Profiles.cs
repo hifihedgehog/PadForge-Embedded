@@ -179,8 +179,10 @@ public sealed partial class PageRoot
     /// telemetry formats, which the Dashboard view model holds
     /// (ChatCommands.cs, TelemetryFormats.cs). The page sets the members of
     /// the formats and fields the telemetry formats dialog edits, as its
-    /// XAML binds them. A Screen Overlay's Choose opens the keyboard screen
-    /// dialog, which the settings hold (KeyboardScreens.cs). A Flydigi
+    /// XAML binds them. A keyboard screen's row opens its dialog, which the
+    /// settings hold (KeyboardScreens.cs), and a picture it cannot read shows
+    /// the settings' notice over it (KeyboardScreenDialog.xaml.cs 233), so
+    /// while that notice is up, the page reaches only the notice. A Flydigi
     /// pad's Controller Screen opens its dialog, which the settings hold too
     /// (FlydigiScreen.cs). An Apex 4's Send, and a close while a send runs,
     /// ask the settings' confirm over it as ShowDialog does
@@ -274,6 +276,7 @@ public sealed partial class PageRoot
         if (builder != null && notice != null && ReferenceEquals(target, builder)) return "a dialog is open";
         if (flydigi != null && notice != null && ReferenceEquals(target, flydigi)) return "a dialog is open";
         if (dreamcast != null && notice != null && ReferenceEquals(target, dreamcast)) return "a dialog is open";
+        if (screen != null && notice != null && ReferenceEquals(target, screen)) return "a dialog is open";
         if (target != null && (ReferenceEquals(target, profile) || ReferenceEquals(target, import)
             || ReferenceEquals(target, copyFrom) || ReferenceEquals(target, shift) || ReferenceEquals(target, confirm)
             || ReferenceEquals(target, release) || ReferenceEquals(target, recorder) || ReferenceEquals(target, sdl)

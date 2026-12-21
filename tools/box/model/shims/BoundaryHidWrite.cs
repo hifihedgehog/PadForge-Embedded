@@ -252,7 +252,11 @@ namespace PadForge.Common.Input
         /// subsystem, and the node's sysfs folder names that parent device
         /// (drivers/hid/hidraw.c 628). Null for a path that is no hidraw
         /// node, or when the line cannot be read.</summary>
-        internal static int? BusOf(string path)
+        internal static int? BusOf(string path) => HidIdOf(path)?.Bus;
+
+        /// <summary>The three numbers of the same line: the bus, the vendor
+        /// and the product (hid_uevent writes "%04X:%08X:%08X").</summary>
+        internal static (int Bus, ushort Vendor, ushort Product)? HidIdOf(string path)
         {
             string number = NumberOf(path);
             if (number == null) return null;
@@ -263,13 +267,15 @@ namespace PadForge.Common.Input
             foreach (string line in uevent.Split('\n'))
             {
                 if (!line.StartsWith("HID_ID=", StringComparison.Ordinal)) continue;
-                int colon = line.IndexOf(':', 7);
-                if (colon < 0) return null;
-                return int.TryParse(line.AsSpan(7, colon - 7), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out int bus)
-                    ? bus : null;
+                string[] id = line.Substring(7).Split(':');
+                return id.Length == 3 && Hex(id[0]) is uint bus && Hex(id[1]) is uint vendor && Hex(id[2]) is uint product
+                    ? ((int)bus, (ushort)vendor, (ushort)product) : null;
             }
             return null;
         }
+
+        static uint? Hex(string text)
+            => uint.TryParse(text, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint value) ? value : null;
 
         /// <summary>Opens the node at <paramref name="path"/> read and write
         /// and checks that it answers hidraw's request for its report

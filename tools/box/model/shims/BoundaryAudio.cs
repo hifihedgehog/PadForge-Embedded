@@ -18,62 +18,71 @@
 // - The reader gives 32-bit floats at the file's own rate and channel count.
 //   Media Foundation gives PCM (MediaFoundationReader.cs 151), which PadForge
 //   turns into floats with ToSampleProvider (SoundMacroService.cs 507).
-// - WasapiOut plays to ALSA's default device, where NAudio's plays to
-//   Windows' default endpoint (WasapiOut.cs 52-53 and 94-95), and to an
-//   endpoint's own device for an endpoint of the box's list
-//   (BoundaryAudioEndpoints.cs). ALSA's plug layer converts the format and
-//   the rate, as shared mode's AutoConvertPcm does (WasapiOut.cs 374), since
-//   snd_pcm_set_params is let resample (alsa-lib src/pcm/pcm.c 8797-8813 at
-//   v1.2.14).
-// - The play thread follows NAudio's (WasapiOut.cs 98-188). It fills a
-//   whole buffer, then the buffer's free room each time a period of it is
-//   free, ends when the input gives nothing, lets the last buffer play and
-//   raises PlaybackStopped through the SynchronizationContext the player was
-//   made on. It waits for room, writes and recovers from an underrun as
-//   SDL's ALSA driver does (SDL_alsa_audio.c 374-456 at a37bf24d5), and it
-//   opens the device without blocking, as SDL does (1223-1226), so a busy
-//   device fails Init where NAudio's endpoint would.
+// - WasapiOut plays to the default endpoint or to a given one, as NAudio's
+//   does (WasapiOut.cs 52-53 and 88-97). BoundaryAudioEndpoints.cs lists the
+//   box's endpoints and picks the default.
+// - Windows' shared mode mixes every player of an endpoint. ALSA mixes players
+//   only in a plugin that takes a hardware device alone (src/pcm/pcm_dmix.c
+//   1004-1006 at v1.2.14), and the Pi's HDMI card is set up without it
+//   (src/conf/cards/vc4-hdmi.conf 53-81). Each slot's sound macros have a
+//   player of their own (SoundMacroService.cs 448-473), so on such a card the
+//   second slot's sounds were refused as busy. The box's players of one
+//   endpoint share one ALSA stream (AlsaOutput below), which mixes them.
+// - The stream follows NAudio's play thread (WasapiOut.cs 98-188) for each
+//   player: it reads the player's input for the free room each time a period
+//   is free, and an input that gives nothing has its last samples played
+//   before PlaybackStopped. The event is raised through the
+//   SynchronizationContext the player was made on, or on a pool thread,
+//   where NAudio raises it on the play thread, so a handler that waits holds
+//   up no other player's sound.
+// - It waits for room, writes and recovers from an underrun as SDL's ALSA
+//   driver does (SDL_alsa_audio.c 374-456 at a37bf24d5), and opens the device
+//   without blocking, as SDL does (1223-1226), so a device another program
+//   holds fails Init.
+// - A player whose device fails stops. NAudio leaves its state Playing
+//   (WasapiOut.cs 176-179), and the Bass Shakers build a new player only once
+//   the state says otherwise (RumbleAudioService.cs 509-513).
 // - Volume is the Windows endpoint's master level in NAudio (WasapiOut.cs
 //   492-504). No PadForge line reads or sets it, and it throws here.
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using NAudio.CoreAudioApi;
+using NAudio.Wave.SampleProviders;
 
 namespace NAudio.Wave
 {
     /// <summary>NAudio's WASAPI player, over ALSA. The constructors are the
     /// two PadForge calls: Windows' default endpoint
     /// (SoundMacroService.cs 461) and an endpoint of NAudio's list
-    /// (RumbleAudioService.cs 529, AudioPassthroughService.cs 3946).</summary>
+    /// (RumbleAudioService.cs 529, AudioPassthroughService.cs 3940). The
+    /// latency they give is not used: a shared stream has one buffer
+    /// (AlsaOutput.LatencyMs).</summary>
     public class WasapiOut : IWavePlayer
     {
-        private readonly string _device;
-        private readonly bool _playback = true;
-        private int _latencyMs;
+        private readonly bool _default;
         private readonly SynchronizationContext _syncContext;
-        private IntPtr _pcm;
-        private IWaveProvider _source;
+        private readonly object _reading = new();
+        private MMDevice _device;
+        private AlsaOutput _output;
+        private ISampleProvider _input;
         private volatile PlaybackState _state;
-        private Thread _thread;
-        private int _bytesPerFrame, _bufferFrames, _periodFrames;
-        private byte[] _buffer;
+        private float[] _samples = Array.Empty<float>();
+        private long _ends;
 
         public event EventHandler<StoppedEventArgs> PlaybackStopped;
 
         public WasapiOut(AudioClientShareMode shareMode, int latency)
+            : this(DefaultEndpoint(), shareMode, true, latency)
         {
-            _device = "default";
-            _latencyMs = latency;
-            _syncContext = SynchronizationContext.Current;
+            _default = true;
         }
 
         public WasapiOut(MMDevice device, AudioClientShareMode shareMode, bool useEventSync, int latency)
         {
-            _device = device.Pcm;
-            _playback = device.DataFlow == DataFlow.Render;
-            _latencyMs = latency;
+            _device = device;
             _syncContext = SynchronizationContext.Current;
         }
 
@@ -87,95 +96,303 @@ namespace NAudio.Wave
             set => throw new NotSupportedException("The box has no endpoint volume.");
         }
 
-        /// <summary>Opens the device for the provider's format, as NAudio's
-        /// Init sets up its audio client (WasapiOut.cs 368-479).</summary>
+        /// <summary>NAudio's own (WasapiOut.cs 88-97), which throws when there
+        /// is no endpoint.</summary>
+        private static MMDevice DefaultEndpoint()
+        {
+            using var en = new MMDeviceEnumerator();
+            return en.GetDefaultAudioEndpoint(DataFlow.Render, Role.Console);
+        }
+
+        /// <summary>Joins the endpoint's stream, where NAudio's Init sets up an
+        /// audio client (WasapiOut.cs 368-479). The input is read as floats at
+        /// the stream's rate. A default endpoint that no longer opens, as when
+        /// its display was unplugged, gives way to the default as it is
+        /// now.</summary>
         public void Init(IWaveProvider waveProvider)
         {
-            if (!_playback) throw new IOException(_device + " is not a playback endpoint.");
-            WaveFormat format = waveProvider.WaveFormat;
-            int alsaFormat = Alsa.FormatOf(format);
-            int err = Alsa.snd_pcm_open(out IntPtr pcm, _device, Alsa.StreamPlayback, Alsa.NonBlock);
-            if (err < 0) throw new IOException("ALSA could not open " + _device + ": " + Alsa.Error(err));
-            err = Alsa.snd_pcm_set_params(pcm, alsaFormat, Alsa.AccessRwInterleaved, (uint)format.Channels,
-                (uint)format.SampleRate, 1, (uint)Math.Max(1, _latencyMs) * 1000);
+            if (_output != null) throw new InvalidOperationException("The player has its input already.");
+            if (_device.DataFlow != DataFlow.Render) throw new IOException(_device.FriendlyName + " is not a playback endpoint.");
+            ISampleProvider input = waveProvider.ToSampleProvider();
+            if (input.WaveFormat.SampleRate != AlsaOutput.Rate)
+                input = new WdlResamplingSampleProvider(input, AlsaOutput.Rate);
+            AlsaOutput output;
+            try
+            {
+                output = AlsaOutput.Join(_device);
+            }
+            catch (IOException) when (_default)
+            {
+                MMDevice now = DefaultEndpoint();
+                if (now.ID == _device.ID) throw;
+                _device = now;
+                output = AlsaOutput.Join(now);
+            }
+            _input = input;
+            OutputWaveFormat = waveProvider.WaveFormat;
+            _output = output;
+        }
+
+        public void Play()
+        {
+            if (_state == PlaybackState.Playing) return;
+            bool start = _state == PlaybackState.Stopped;
+            lock (_reading)
+            {
+                if (start) _ends = 0;
+                _state = PlaybackState.Playing;
+            }
+            if (start) _output.Add(this);
+        }
+
+        /// <summary>Once this returns the input is read no more, as when
+        /// NAudio's Stop has joined its thread.</summary>
+        public void Stop()
+        {
+            if (_state == PlaybackState.Stopped) return;
+            lock (_reading) _state = PlaybackState.Stopped;
+            if (_output.Remove(this)) Stopped(null);
+        }
+
+        public void Pause()
+        {
+            lock (_reading)
+                if (_state == PlaybackState.Playing) _state = PlaybackState.Paused;
+        }
+
+        public void Dispose()
+        {
+            if (_output == null) return;
+            Stop();
+            // A handler of PlaybackStopped on another thread may dispose as
+            // well, and the stream is given back once.
+            Interlocked.Exchange(ref _output, null)?.Leave();
+            _input = null;
+        }
+
+        /// <summary>Adds the input's next frames to the stream's mix. A mono
+        /// input goes to both of the first two channels, and any other to the
+        /// channels of the same number, so a stereo sound stays off a
+        /// DualSense's two haptic channels.</summary>
+        internal void MixInto(float[] mix, int frames, int channels)
+        {
+            lock (_reading)
+            {
+                if (_state != PlaybackState.Playing || _ends != 0) return;
+                int own = _input.WaveFormat.Channels, wanted = frames * own, got = 0;
+                if (_samples.Length < wanted) _samples = new float[wanted];
+                while (got < wanted)
+                {
+                    int read = _input.Read(_samples, got, wanted - got);
+                    if (read <= 0) break;
+                    got += read;
+                }
+                if (got == 0)
+                {
+                    // The last samples are in the buffer, so they play before
+                    // the stop (WasapiOut.cs 163-170).
+                    _ends = Environment.TickCount64 + _output.BufferMs;
+                    return;
+                }
+                int into = own == 1 ? Math.Min(2, channels) : Math.Min(own, channels);
+                for (int frame = 0; frame < got / own; frame++)
+                    for (int c = 0; c < into; c++)
+                        mix[frame * channels + c] += _samples[frame * own + (own == 1 ? 0 : c)];
+            }
+        }
+
+        /// <summary>True once the input has ended and its last samples have
+        /// played.</summary>
+        internal bool Played(long now)
+        {
+            lock (_reading) return _state == PlaybackState.Playing && _ends != 0 && now >= _ends;
+        }
+
+        /// <summary>Raises PlaybackStopped. The caller took the player off the
+        /// stream, which one caller alone can, so it is raised once.</summary>
+        internal void Stopped(Exception e)
+        {
+            lock (_reading) _state = PlaybackState.Stopped;
+            var handler = PlaybackStopped;
+            if (handler == null) return;
+            if (_syncContext == null) ThreadPool.QueueUserWorkItem(_ => handler(this, new StoppedEventArgs(e)));
+            else _syncContext.Post(_ => handler(this, new StoppedEventArgs(e)), null);
+        }
+    }
+
+    /// <summary>One playback endpoint's ALSA stream and the players on it. The
+    /// first player's Init opens it and the last one's Dispose closes it. A
+    /// thread runs while any player is on it.</summary>
+    internal sealed class AlsaOutput
+    {
+        /// <summary>The rate PadForge mixes at (SoundMacroService.cs 36) and
+        /// the mix format's.</summary>
+        internal const int Rate = 48000;
+
+        /// <summary>The buffer PadForge's endpoint players ask for
+        /// (RumbleAudioService.cs 529, AudioPassthroughService.cs 3940), the
+        /// shortest any player asks for.</summary>
+        internal const int LatencyMs = 30;
+
+        private static readonly object s_gate = new();
+        private static readonly Dictionary<string, AlsaOutput> s_open = new(StringComparer.Ordinal);
+
+        private readonly object _gate = new();
+        private readonly string _id, _name;
+        private readonly int _channels, _bufferFrames, _periodFrames;
+        private readonly float[] _mix;
+        private readonly int[] _out;
+        private volatile WasapiOut[] _playing = Array.Empty<WasapiOut>();
+        private IntPtr _pcm;
+        private Thread _thread;
+        private int _users;
+
+        /// <summary>The endpoint's stream, opened when no player has it or when
+        /// the one they had has failed. Leave gives it back.</summary>
+        internal static AlsaOutput Join(MMDevice device)
+        {
+            string name = AlsaEndpoints.OpenName(device);
+            try
+            {
+                lock (s_gate)
+                {
+                    if (!s_open.TryGetValue(device.ID, out var output) || output.Closed)
+                        s_open[device.ID] = output = new AlsaOutput(device.ID, name, AlsaEndpoints.ChannelsOf(device));
+                    output._users++;
+                    return output;
+                }
+            }
+            catch (IOException)
+            {
+                AlsaEndpoints.Failed(device.ID);
+                throw;
+            }
+        }
+
+        /// <summary>How long a full buffer plays. The device may have given
+        /// one longer than asked for.</summary>
+        internal int BufferMs => (_bufferFrames * 1000 + Rate - 1) / Rate;
+
+        /// <summary>The channels of an endpoint's open stream, or null when it
+        /// has none.</summary>
+        internal static int? OpenChannels(string id)
+        {
+            lock (s_gate)
+                return s_open.TryGetValue(id, out var output) && !output.Closed ? output._channels : null;
+        }
+
+        /// <summary>The stream is opened for 32-bit integers, which ALSA's plug
+        /// layer converts to the card's format, since a loopback capture reads
+        /// the loopback card as integers (BoundaryAudioEndpoints.cs).</summary>
+        private AlsaOutput(string id, string name, int channels)
+        {
+            _id = id;
+            _name = name;
+            _channels = channels;
+            int err = Alsa.snd_pcm_open(out IntPtr pcm, name, Alsa.StreamPlayback, Alsa.NonBlock);
+            if (err < 0) throw new IOException("ALSA could not open " + name + ": " + Alsa.Error(err));
+            err = Alsa.snd_pcm_set_params(pcm, Alsa.FormatS32, Alsa.AccessRwInterleaved, (uint)channels, Rate, 1, LatencyMs * 1000);
             nuint bufferFrames = 0, periodFrames = 0;
             if (err >= 0) err = Alsa.snd_pcm_get_params(pcm, out bufferFrames, out periodFrames);
             if (err >= 0 && bufferFrames == 0) err = -Alsa.EInval;
             if (err < 0)
             {
                 Alsa.snd_pcm_close(pcm);
-                throw new IOException("ALSA could not set up " + _device + ": " + Alsa.Error(err));
+                throw new IOException("ALSA could not set up " + name + ": " + Alsa.Error(err));
             }
             _pcm = pcm;
-            _source = waveProvider;
-            OutputWaveFormat = format;
-            _bytesPerFrame = format.BlockAlign;
             _bufferFrames = (int)bufferFrames;
             _periodFrames = Math.Max(1, (int)periodFrames);
-            _buffer = new byte[_bufferFrames * _bytesPerFrame];
-            // The buffer's length in milliseconds, as NAudio reads back the
-            // stream's latency (WasapiOut.cs 432-437).
-            _latencyMs = Math.Max(1, (int)((long)_bufferFrames * 1000 / format.SampleRate));
+            _mix = new float[_bufferFrames * channels];
+            _out = new int[_bufferFrames * channels];
         }
 
-        public void Play()
+        /// <summary>True once the device has failed and its thread has closed
+        /// it.</summary>
+        private bool Closed
         {
-            if (_state == PlaybackState.Playing) return;
-            if (_state == PlaybackState.Stopped)
+            get { lock (_gate) return _pcm == IntPtr.Zero; }
+        }
+
+        /// <summary>Gives the stream back. The last player's leaving ends the
+        /// thread and closes the device before another Join can ask for
+        /// it.</summary>
+        internal void Leave()
+        {
+            lock (s_gate)
             {
-                _thread = new Thread(PlayThread) { IsBackground = true, Name = "box sound" };
-                _state = PlaybackState.Playing;
-                _thread.Start();
+                if (--_users > 0) return;
+                if (s_open.TryGetValue(_id, out var output) && output == this) s_open.Remove(_id);
+                Thread thread;
+                lock (_gate) thread = _thread;
+                thread?.Join();
+                if (_pcm == IntPtr.Zero) return;
+                Alsa.snd_pcm_close(_pcm);
+                _pcm = IntPtr.Zero;
             }
-            else
+        }
+
+        internal void Add(WasapiOut player)
+        {
+            lock (_gate)
             {
-                _state = PlaybackState.Playing;
+                if (_pcm != IntPtr.Zero)
+                {
+                    var playing = new WasapiOut[_playing.Length + 1];
+                    _playing.CopyTo(playing, 0);
+                    playing[^1] = player;
+                    _playing = playing;
+                    if (_thread != null) return;
+                    _thread = new Thread(Run) { IsBackground = true, Name = "box sound" };
+                    _thread.Start();
+                    return;
+                }
+            }
+            player.Stopped(new IOException("ALSA closed " + _name + "."));
+        }
+
+        /// <summary>Takes a player off the stream. False when it was off
+        /// already.</summary>
+        internal bool Remove(WasapiOut player)
+        {
+            lock (_gate)
+            {
+                int at = Array.IndexOf(_playing, player);
+                if (at < 0) return false;
+                var playing = new WasapiOut[_playing.Length - 1];
+                Array.Copy(_playing, playing, at);
+                Array.Copy(_playing, at + 1, playing, at, playing.Length - at);
+                _playing = playing;
+                return true;
             }
         }
 
-        public void Stop()
+        private void Run()
         {
-            if (_state == PlaybackState.Stopped) return;
-            _state = PlaybackState.Stopped;
-            _thread?.Join();
-            _thread = null;
-        }
-
-        public void Pause()
-        {
-            if (_state == PlaybackState.Playing) _state = PlaybackState.Paused;
-        }
-
-        public void Dispose()
-        {
-            if (_pcm == IntPtr.Zero) return;
-            Stop();
-            Alsa.snd_pcm_close(_pcm);
-            _pcm = IntPtr.Zero;
-            _source = null;
-        }
-
-        private void PlayThread()
-        {
-            Exception exception = null;
             try
             {
                 Check(Alsa.snd_pcm_prepare(_pcm));
-                // A whole buffer first. A stream that gives nothing ends at
-                // once (WasapiOut.cs 111-118).
-                if (Fill(_bufferFrames)) return;
-                int pause = Math.Clamp(_periodFrames * 1000 / Math.Max(1, OutputWaveFormat.SampleRate), 1, 5);
-                while (_state != PlaybackState.Stopped)
+                int pause = Math.Clamp(_periodFrames * 1000 / Rate, 1, 5);
+                while (true)
                 {
-                    if (_state != PlaybackState.Playing)
+                    WasapiOut[] playing;
+                    lock (_gate)
                     {
-                        Thread.Sleep(Math.Max(1, _latencyMs / 2));
-                        continue;
+                        playing = _playing;
+                        if (playing.Length == 0)
+                        {
+                            Alsa.snd_pcm_drop(_pcm);
+                            _thread = null;
+                            return;
+                        }
                     }
+                    long now = Environment.TickCount64;
+                    foreach (var player in playing)
+                        if (player.Played(now) && Remove(player)) player.Stopped(null);
                     long room = (long)Alsa.snd_pcm_avail(_pcm);
                     if (room < 0)
                     {
-                        Check(Recover((int)room));
+                        Check(Alsa.Recover(_pcm, (int)room));
                         continue;
                     }
                     if (room < _periodFrames)
@@ -183,40 +400,45 @@ namespace NAudio.Wave
                         Thread.Sleep(pause);
                         continue;
                     }
-                    if (Fill((int)Math.Min(room, _bufferFrames))) break;
+                    Fill(playing, (int)Math.Min(room, _bufferFrames));
                 }
-                if (_state == PlaybackState.Playing)
-                {
-                    // The input ended, so the last buffer plays before the
-                    // stop (WasapiOut.cs 163-170). A stream shorter than the
-                    // buffer has not started yet, since snd_pcm_set_params
-                    // starts it once the buffer is full (pcm.c 8962-8963).
-                    if (Alsa.snd_pcm_state(_pcm) == Alsa.StatePrepared) Alsa.snd_pcm_start(_pcm);
-                    Thread.Sleep(_latencyMs);
-                }
-                Alsa.snd_pcm_drop(_pcm);
-                _state = PlaybackState.Stopped;
             }
             catch (Exception e)
             {
-                exception = e;
-            }
-            finally
-            {
-                RaisePlaybackStopped(exception);
+                WasapiOut[] lost;
+                lock (_gate)
+                {
+                    lost = _playing;
+                    _playing = Array.Empty<WasapiOut>();
+                    Alsa.snd_pcm_close(_pcm);
+                    _pcm = IntPtr.Zero;
+                    _thread = null;
+                }
+                AlsaEndpoints.Failed(_id);
+                foreach (var player in lost) player.Stopped(e);
             }
         }
 
-        /// <summary>Reads up to the given frames from the input and writes
-        /// them. True when the input gave nothing (WasapiOut.cs 209-216).</summary>
-        private bool Fill(int frames)
+        /// <summary>Mixes the players' next frames and writes them, silence
+        /// where none has any. The first fill is a whole buffer, which starts
+        /// the device (alsa-lib src/pcm/pcm.c 8962-8963). An input that throws
+        /// stops its own player, as it ends NAudio's play thread
+        /// (WasapiOut.cs 176-179).</summary>
+        private void Fill(WasapiOut[] playing, int frames)
         {
-            int read = _source.Read(_buffer, 0, frames * _bytesPerFrame);
-            if (read <= 0) return true;
-            int left = read / _bytesPerFrame, at = 0;
-            while (left > 0 && _state != PlaybackState.Stopped)
+            int samples = frames * _channels;
+            Array.Clear(_mix, 0, samples);
+            foreach (var player in playing)
             {
-                long rc = (long)Alsa.snd_pcm_writei(_pcm, ref _buffer[at], (nuint)left);
+                try { player.MixInto(_mix, frames, _channels); }
+                catch (Exception e) { if (Remove(player)) player.Stopped(e); }
+            }
+            for (int i = 0; i < samples; i++)
+                _out[i] = (int)(Math.Clamp(_mix[i], -1f, 1f) * (double)int.MaxValue);
+            int at = 0;
+            while (at < frames && _playing.Length > 0)
+            {
+                long rc = (long)Alsa.snd_pcm_writei(_pcm, ref _out[at * _channels], (nuint)(frames - at));
                 if (rc == -Alsa.EAgain)
                 {
                     Thread.Sleep(1);
@@ -224,28 +446,16 @@ namespace NAudio.Wave
                 }
                 if (rc < 0)
                 {
-                    Check(Recover((int)rc));
+                    Check(Alsa.Recover(_pcm, (int)rc));
                     continue;
                 }
-                at += (int)rc * _bytesPerFrame;
-                left -= (int)rc;
+                at += (int)rc;
             }
-            return false;
         }
-
-        private int Recover(int err) => Alsa.Recover(_pcm, err);
 
         private void Check(int err)
         {
-            if (err < 0) throw new IOException("ALSA failed on " + _device + ": " + Alsa.Error(err));
-        }
-
-        private void RaisePlaybackStopped(Exception e)
-        {
-            var handler = PlaybackStopped;
-            if (handler == null) return;
-            if (_syncContext == null) handler(this, new StoppedEventArgs(e));
-            else _syncContext.Post(_ => handler(this, new StoppedEventArgs(e)), null);
+            if (err < 0) throw new IOException("ALSA failed on " + _name + ": " + Alsa.Error(err));
         }
     }
 
@@ -384,7 +594,25 @@ namespace NAudio.Wave
         internal const int NonBlock = 1;           // SND_PCM_NONBLOCK, pcm.h 405
         internal const int AccessRwInterleaved = 3; // pcm.h 114-122
         internal const int StatePrepared = 2, StateXrun = 4; // pcm.h 309 and 313
-        internal const int EAgain = 11, EInval = 22; // asm-generic/errno-base.h 15 and 26
+        internal const int EAgain = 11, EBusy = 16, EInval = 22; // asm-generic/errno-base.h 15, 20 and 26
+        internal const int FormatS32 = 10;         // SND_PCM_FORMAT_S32_LE, pcm.h 153
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        private delegate void ErrorHandler(IntPtr file, int line, IntPtr function, int err, IntPtr format);
+
+        private static readonly ErrorHandler s_quiet = (file, line, function, err, format) => { };
+
+        /// <summary>ALSA's library prints each failed open on the standard
+        /// error stream, the box's journal, and a box with no display looks for
+        /// its default device again and again. PortAudio hands it an empty
+        /// handler for the same reason (pa_linux_alsa.c 254-345 at 628552c).
+        /// The box's own errors carry the library's words.</summary>
+        static Alsa()
+        {
+            try { snd_lib_error_set_handler(Marshal.GetFunctionPointerForDelegate(s_quiet)); }
+            catch (DllNotFoundException) { }
+            catch (EntryPointNotFoundException) { }
+        }
 
         /// <summary>The ALSA format of a wave format (pcm.h 135-165 and 193).</summary>
         internal static int FormatOf(WaveFormat f)
@@ -439,10 +667,16 @@ namespace NAudio.Wave
         [DllImport(Lib)] internal static extern int snd_pcm_close(IntPtr pcm);
         [DllImport(Lib)] internal static extern int snd_pcm_state(IntPtr pcm);
         [DllImport(Lib)] internal static extern nint snd_pcm_avail(IntPtr pcm);
-        [DllImport(Lib)] internal static extern nint snd_pcm_writei(IntPtr pcm, ref byte buffer, nuint frames);
+        [DllImport(Lib)] internal static extern nint snd_pcm_writei(IntPtr pcm, ref int buffer, nuint frames);
         [DllImport(Lib)] internal static extern int snd_pcm_recover(IntPtr pcm, int err, int silent);
         [DllImport(Lib)] internal static extern nint snd_pcm_readi(IntPtr pcm, ref byte buffer, nuint frames);
         [DllImport(Lib)] internal static extern IntPtr snd_strerror(int err);
+        [DllImport(Lib)] private static extern int snd_lib_error_set_handler(IntPtr handler); // error.h 66
+        // pcm.h 735, 791-792 and 822.
+        [DllImport(Lib)] internal static extern int snd_pcm_hw_params_malloc(out IntPtr parameters);
+        [DllImport(Lib)] internal static extern void snd_pcm_hw_params_free(IntPtr parameters);
+        [DllImport(Lib)] internal static extern int snd_pcm_hw_params_any(IntPtr pcm, IntPtr parameters);
+        [DllImport(Lib)] internal static extern int snd_pcm_hw_params_get_channels_min(IntPtr parameters, out uint channels);
         // pcm.h 549 and 707-724.
         [DllImport(Lib)] internal static extern int snd_pcm_info(IntPtr pcm, IntPtr info);
         [DllImport(Lib)] internal static extern int snd_pcm_info_malloc(out IntPtr info);
@@ -460,6 +694,7 @@ namespace NAudio.Wave
         [DllImport(Lib)] internal static extern int snd_ctl_card_info(IntPtr ctl, IntPtr info);
         [DllImport(Lib)] internal static extern int snd_ctl_card_info_malloc(out IntPtr info);
         [DllImport(Lib)] internal static extern void snd_ctl_card_info_free(IntPtr info);
+        [DllImport(Lib)] internal static extern int snd_ctl_card_info_get_card(IntPtr info);
         [DllImport(Lib)] internal static extern IntPtr snd_ctl_card_info_get_id(IntPtr info);
         [DllImport(Lib)] internal static extern IntPtr snd_ctl_card_info_get_driver(IntPtr info);
         [DllImport(Lib)] internal static extern IntPtr snd_ctl_card_info_get_name(IntPtr info);
@@ -521,20 +756,26 @@ namespace BoxModel
 
         internal static NAudio.Wave.WaveStream OpenStream(Stream stream) => new NAudio.Wave.StreamMediaFoundationReader(stream);
 
-        /// <summary>Every endpoint, the two defaults first: its ID, its name,
-        /// whether it captures, and whether a loopback capture can hear it.</summary>
-        internal static System.Collections.Generic.List<(string Id, string Name, bool Capture, bool Loopback)> Endpoints()
+        /// <summary>The ID of the default endpoint in a direction, or null
+        /// with none.</summary>
+        internal static string DefaultId(bool capture)
         {
-            var all = new System.Collections.Generic.List<(string, string, bool, bool)>();
             using var en = new MMDeviceEnumerator();
-            var devices = new System.Collections.Generic.List<MMDevice>
-            {
-                en.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia),
-                en.GetDefaultAudioEndpoint(DataFlow.Capture, Role.Console),
-            };
-            devices.AddRange(en.EnumerateAudioEndPoints(DataFlow.All, DeviceState.Active));
-            foreach (var d in devices)
-                all.Add((d.ID, d.FriendlyName, d.DataFlow == DataFlow.Capture, d.DataFlow == DataFlow.Render && d.LoopbackPcm != null));
+            try { return en.GetDefaultAudioEndpoint(capture ? DataFlow.Capture : DataFlow.Render, Role.Multimedia).ID; }
+            catch (COMException) { return null; }
+        }
+
+        /// <summary>Every endpoint of the list: its ID, its name, whether it
+        /// captures, whether a loopback capture can hear it, the channels of
+        /// its mix format and the container PadForge reads for it
+        /// (AudioPassthroughService.cs 4067).</summary>
+        internal static System.Collections.Generic.List<(string Id, string Name, bool Capture, bool Loopback, int Channels, Guid Container)> Endpoints()
+        {
+            var all = new System.Collections.Generic.List<(string, string, bool, bool, int, Guid)>();
+            using var en = new MMDeviceEnumerator();
+            foreach (var d in en.EnumerateAudioEndPoints(DataFlow.All, DeviceState.Active))
+                all.Add((d.ID, d.FriendlyName, d.DataFlow == DataFlow.Capture, d.LoopbackPcm != null,
+                    d.AudioClient.MixFormat.Channels, PadForge.Common.Input.AudioPassthroughService.EndpointContainerId(d)));
             return all;
         }
 
