@@ -105,10 +105,20 @@ namespace System.IO
 
 namespace System.IO.Packaging
 {
+    /// <summary>The pack scheme's name. Reading it registers the scheme with
+    /// Uri, as WPF's PackUriHelper does in its static constructor (WindowsBase
+    /// MS/Internal/IO/Packaging/PackUriHelper.cs 110-118), so a pack URI such
+    /// as TextFaces' fonts folder (TextFaces.cs 39-43) parses.</summary>
     [BoxModel.WpfShim]
     public static class PackUriHelper
     {
         public static readonly string UriSchemePack = "pack";
+
+        static PackUriHelper()
+        {
+            if (!UriParser.IsKnownScheme(UriSchemePack))
+                UriParser.Register(new GenericUriParser(GenericUriParserOptions.GenericAuthority), UriSchemePack, -1);
+        }
     }
 }
 

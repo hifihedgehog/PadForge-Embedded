@@ -24,9 +24,10 @@
 // - Drawing covers what PadForge's screen pictures draw (KeyboardScreen-
 //   Renderer.cs 145-160, FlydigiScreenPictures.cs 97-112, DreamcastScreen-
 //   Service.cs 568-582): rectangles, ellipses and lines in solid colors,
-//   pictures, transforms, opacity and rectangle or ellipse clips. Text,
-//   other geometry, gradients, opacity masks other than a solid color, and
-//   effects are not drawn.
+//   pictures, transforms, opacity, rectangle or ellipse clips, and text in
+//   a solid color (BoxText.cs says how text compares). Other geometry,
+//   gradients, opacity masks other than a solid color, and effects are not
+//   drawn.
 // - Premultiplying and unpremultiplying round as WIC does, measured on
 //   Windows over every value at every alpha.
 using System;
@@ -428,6 +429,15 @@ namespace BoxModel
 
         internal sealed class PopStep : Step { }
 
+        /// <summary>A FormattedText as DrawText met it: WPF turns the text
+        /// into glyph runs then, so a later change to it draws nothing new
+        /// (FormattedText.cs 1735-1770).</summary>
+        internal sealed class TextStep : Step
+        {
+            internal BoxText.Layout Layout;
+            internal Point At;
+        }
+
         /// <summary>Draws <paramref name="visual"/> over what
         /// <paramref name="target"/> holds, as WPF's RenderTargetBitmap.Render
         /// does: the visual's own drawing, then its children, each under the
@@ -470,7 +480,8 @@ namespace BoxModel
                     }
                     var mode = drawing.GetValue(RenderOptions.BitmapScalingModeProperty) is BitmapScalingMode b ? b : BitmapScalingMode.Unspecified;
                     bool aliased = drawing.GetValue(RenderOptions.EdgeModeProperty) is EdgeMode.Aliased;
-                    Play(canvas, drawing.Steps, mode, aliased, images);
+                    bool aliasedText = drawing.GetValue(TextOptions.TextRenderingModeProperty) is TextRenderingMode.Aliased;
+                    Play(canvas, drawing.Steps, mode, aliased, aliasedText, images);
                 }
                 if (visual is ContainerVisual container)
                     foreach (var child in container.Children) Draw(canvas, child, images, depth + 1);
@@ -478,7 +489,7 @@ namespace BoxModel
             finally { canvas.RestoreToCount(saved); }
         }
 
-        static void Play(SKCanvas canvas, List<Step> steps, BitmapScalingMode mode, bool aliased, Dictionary<ImageSource, SKImage> images)
+        static void Play(SKCanvas canvas, List<Step> steps, BitmapScalingMode mode, bool aliased, bool aliasedText, Dictionary<ImageSource, SKImage> images)
         {
             if (steps == null) return;
             var pushed = new Stack<int>();
@@ -503,6 +514,9 @@ namespace BoxModel
                         canvas.DrawImage(picture, SKRect.Create((float)r.X, (float)r.Y, (float)r.Width, (float)r.Height), Sampling(mode, shrinks), imagePaint);
                         break;
                     }
+                    case TextStep text:
+                        BoxText.Draw(canvas, text.Layout, text.At, aliasedText);
+                        break;
                     case PushStep push:
                         pushed.Push(Push(canvas, push, aliased));
                         break;
@@ -615,7 +629,7 @@ namespace BoxModel
             return paint;
         }
 
-        static SKColor ColorOf(SolidColorBrush brush)
+        internal static SKColor ColorOf(SolidColorBrush brush)
         {
             var c = brush.Color;
             return new SKColor(c.R, c.G, c.B, Alpha(c.A / 255.0, brush.Opacity));

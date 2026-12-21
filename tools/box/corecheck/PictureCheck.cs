@@ -6,7 +6,10 @@
 // of its Bgra32 bytes, with ThemeManager.EngineCardAlpha (ThemeManager.cs
 // 412-470) for two fixed sets of colors, and the time each decode took.
 // Each FILE is then printed frame by frame (PictureFrames.cs), and --out
-// writes each picture's pixels into FOLDER.
+// writes each picture's pixels into FOLDER. Then the device screens' texts
+// are fitted and drawn in TextFaces' two screen faces (PictureFrames.Texts),
+// and PadForge's own KeyboardScreenRenderer.RenderText and
+// DreamcastScreenService.RenderText are held against that drawing.
 using System.Diagnostics;
 using System.Windows.Media;
 using PadForge.Common.Themes;
@@ -53,7 +56,54 @@ static class PictureCheck
         }
         foreach (string time in times) Console.WriteLine("time " + time);
         foreach (string file in files) PictureFrames.Run(file, outDir);
+        FontFamily aurebesh;
+        try { aurebesh = PadForge.Common.TextFaces.AurebeshScreen; }
+        catch (UriFormatException ex)
+        {
+            Console.WriteLine("RESULT TextFaces.AurebeshScreen threw " + ex.Message);
+            return 1;
+        }
+        PictureFrames.Texts(PadForge.Common.TextFaces.StandardScreen, "segoe", outDir);
+        PictureFrames.Texts(aurebesh, "aurebesh", outDir);
+        Own(PadForge.Common.TextFaces.StandardScreen);
         return 0;
+    }
+
+    /// <summary>PadForge's own text drawing for each keyboard screen and the
+    /// VMU against PictureFrames' copy of it, pixel for pixel.</summary>
+    static void Own(FontFamily face)
+    {
+        var kinds = new[]
+        {
+            PadForge.Common.Input.KeyboardScreens.KeyboardScreenKind.Monochrome,
+            PadForge.Common.Input.KeyboardScreens.KeyboardScreenKind.Color,
+            PadForge.Common.Input.KeyboardScreens.KeyboardScreenKind.Arx,
+        };
+        foreach (var kind in kinds)
+        {
+            var (width, height) = PadForge.Common.Input.KeyboardScreens.KeyboardScreenFormats.SizeOf(kind);
+            bool mono = PadForge.Common.Input.KeyboardScreens.KeyboardScreenFormats.IsMonochrome(kind);
+            int same = 0;
+            foreach (string text in PictureFrames.TextSamples)
+            {
+                byte[] own = PadForge.Common.Input.KeyboardScreens.KeyboardScreenRenderer.RenderText(text, kind);
+                byte[] copy = PictureFrames.ScreenText(text, face, width, height, mono, out _, out _);
+                if (own.AsSpan().SequenceEqual(copy)) same++;
+            }
+            Console.WriteLine("own " + kind + " " + same + " of " + PictureFrames.TextSamples.Length + " equal");
+        }
+        int vmu = 0;
+        foreach (string text in PictureFrames.TextSamples)
+        {
+            var shown = PadForge.Services.DreamcastScreenService.ToBitmap(PadForge.Services.DreamcastScreenService.RenderText(text));
+            var px = new byte[48 * 32 * 4];
+            new System.Windows.Media.Imaging.FormatConvertedBitmap(shown, PixelFormats.Bgra32, null, 0).CopyPixels(px, 48 * 4, 0);
+            byte[] copy = PictureFrames.ScreenText(text, face, 48, 32, true, out _, out _);
+            bool equal = true;
+            for (int p = 0; p < 48 * 32 && equal; p++) equal = (px[p * 4] == 0x1C) == (copy[p * 4] == 0);
+            if (equal) vmu++;
+        }
+        Console.WriteLine("own VMU " + vmu + " of " + PictureFrames.TextSamples.Length + " equal");
     }
 
     static string Line(string slug, string what, System.Windows.Media.Imaging.BitmapSource b)

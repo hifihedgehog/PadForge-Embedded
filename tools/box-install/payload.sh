@@ -32,7 +32,8 @@
 # at the release tag of the version the build used, and SkiaSharp's
 # LICENSE.txt and THIRD-PARTY-NOTICES.txt from the package of its native
 # library for Linux the build used. The three versions are read from the
-# build's deps.json.
+# build's deps.json. Selawik's LICENSE.txt comes from the clone in
+# ../sources/Selawik, for the font the program's folder carries.
 #
 # Usage: CORE=... [PAGES=...] [PAGECOMMIT=...] [RAWGADGET=...] [INPUTS=...]
 #        payload.sh OUT_DIR
@@ -132,15 +133,20 @@ if [ ! -f "$skia/LICENSE.txt" ] || [ ! -f "$skia/THIRD-PARTY-NOTICES.txt" ]; the
 fi
 pack="${NUGET_PACKAGES:-$HOME/.nuget/packages}/microsoft.netcore.app.runtime.linux-arm64/$rt"
 tmds="${SOURCES:-$repo/../sources}/Tmds.DBus"
+selawik="${SOURCES:-$repo/../sources}/Selawik"
+if [ ! -f "$selawik/LICENSE.txt" ] || [ ! -f "$p/app/fonts/selawkb.ttf" ]; then
+    echo "$selawik has no LICENSE.txt or the build has no fonts/selawkb.ttf, no payload made"; exit 1
+fi
 if ! git -C "$tmds" cat-file -e "rel/$td:COPYING" 2> /dev/null; then
     echo "$tmds has no COPYING at rel/$td, no payload made"; exit 1
 fi
-mkdir -p "$p/notices/dotnet" "$p/notices/Tmds.DBus" "$p/notices/SkiaSharp"
+mkdir -p "$p/notices/dotnet" "$p/notices/Tmds.DBus" "$p/notices/SkiaSharp" "$p/notices/Selawik"
 cp "$C/pf/LICENSE" "$p/notices/LICENSE"
 cp "$here/NOTICES" "$p/notices/NOTICES"
 cp "$pack/LICENSE.TXT" "$pack/THIRD-PARTY-NOTICES.TXT" "$p/notices/dotnet/"
 git -C "$tmds" show "rel/$td:COPYING" > "$p/notices/Tmds.DBus/COPYING"
 cp "$skia/LICENSE.txt" "$skia/THIRD-PARTY-NOTICES.txt" "$p/notices/SkiaSharp/"
+cp "$selawik/LICENSE.txt" "$p/notices/Selawik/LICENSE.txt"
 {
     echo "box $commit"
     echo "page $pagecommit"
@@ -154,6 +160,7 @@ cp "$skia/LICENSE.txt" "$skia/THIRD-PARTY-NOTICES.txt" "$p/notices/SkiaSharp/"
     echo ".NET runtime $rt"
     echo "Tmds.DBus.Protocol $td"
     echo "SkiaSharp $sk"
+    echo "Selawik $(sha256sum "$p/app/fonts/selawkb.ttf" | cut -c1-16)"
 } > "$p/VERSIONS"
 tar -C "$out" --owner=0 --group=0 --numeric-owner -czf "$out/$name.tar.gz" "$name"
 echo "made $out/$name.tar.gz, $(du -sh "$out/$name.tar.gz" | cut -f1)"

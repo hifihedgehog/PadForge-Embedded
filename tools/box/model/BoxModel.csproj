@@ -127,6 +127,14 @@
     <PackageReference Include="SkiaSharp" Version="4.159.0" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
   </ItemGroup>
+  <!-- The fonts the box draws device screen text in (shims/BoxText.cs):
+       Selawik Bold from Microsoft's Selawik release 1.01, kept here as
+       released, and PadForge's own Aurebesh. -->
+  <ItemGroup>
+    <None Include="fonts/selawkb.ttf" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(PadForgeRoot)/PadForge.App/Resources/Fonts/Aurebesh.ttf" Link="fonts/Aurebesh.ttf"
+          CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Condition="'$(PadForgeRoot)' != ''" />
+  </ItemGroup>
   <ItemGroup>
     <!-- Under its own alias as well, so the box's HMContext
          (shims/BoundaryHidMaestro.cs) can name the real one it keeps. -->
