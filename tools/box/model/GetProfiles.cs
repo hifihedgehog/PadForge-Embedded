@@ -278,12 +278,12 @@ namespace PadForge.Views
             if (!Shut) Changed();
         }
 
-        /// <summary>A file dropped on the drop tile, which the page sends
-        /// first: DropFiles (326-337), as the shell's drop runs it.</summary>
-        internal void PressDrop(string path)
+        /// <summary>The files of a drop on the drop tile, which the page
+        /// sends first: DropFiles (326-337), as WPF's drop runs it (320).</summary>
+        internal void PressDrop(string[] paths)
         {
             if (Shut || !Shows(FileBody)) return;
-            DropFiles(new[] { path });
+            DropFiles(paths);
             if (!Shut) Changed();
         }
 

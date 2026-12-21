@@ -2,6 +2,7 @@
 // and See All, and the dialog they open, which the page shows
 // (GetProfiles.cs).
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
 using BoxModel.Channel;
 using PadForge.Views;
@@ -37,14 +38,20 @@ public sealed partial class PageRoot
         Add(gw, typeof(GetProfilesDialog), "Save_Click", (o, _, _) => ((GetProfilesDialog)o).PressSave());
         Add(gw, typeof(GetProfilesDialog), "SaveApply_Click", (o, _, _) => ((GetProfilesDialog)o).PressSaveApply());
         // Import... and the drop tile's click (52-54 and 141), each with
-        // the file the page picked and sent first (PageServer.cs), and a
-        // file dropped on the tile (142). arg: { "token" }. The box deletes
-        // the file once its lines have read it, as the Profiles page's drop
-        // does (Profiles.cs, Drop). A token the box does not hold does
-        // nothing.
+        // the file the page picked and sent first, marked for an open
+        // dialog, since ChooseFile's dialog offers All Files
+        // (GetProfilesDialog.xaml.cs 280-284, PageServer.cs). arg:
+        // { "token" }. The box deletes the file once its lines have read
+        // it, as the Profiles page's drop does (Profiles.cs, Drop). A token
+        // the box does not hold does nothing.
         Add(gw, typeof(GetProfilesDialog), "Import_Click", (o, a, _) => Picked(a, path => ((GetProfilesDialog)o).PressImport(path, false)));
         Add(gw, typeof(GetProfilesDialog), "FileDropZone_Click", (o, a, _) => Picked(a, path => ((GetProfilesDialog)o).PressImport(path, true)));
-        Add(gw, typeof(GetProfilesDialog), "FileDropZone_Drop", (o, a, _) => Picked(a, path => ((GetProfilesDialog)o).PressDrop(path)));
+        // A drop on the tile (142), with the files the page sent first, in
+        // the order they were dropped. DropFiles reads the files of one
+        // drop together, stops at the first one refused and closes the
+        // dialog when any landed (326-337), so a drop is one call. arg:
+        // { "tokens": [text] }.
+        Add(gw, typeof(GetProfilesDialog), "FileDropZone_Drop", (o, a, _) => PickedAll(a, paths => ((GetProfilesDialog)o).PressDrop(paths)));
         // Cancel, and Escape, since Cancel is IsCancel (40-42). No arg.
         Add(gw, typeof(GetProfilesDialog), "Cancel", (o, _, _) => ((GetProfilesDialog)o).PressCancel());
         // The Community panel's Enable Community Configs
@@ -59,5 +66,17 @@ public sealed partial class PageRoot
         if (!Transfers.TakeUpload(StringOf(a, "token"), out string path)) return;
         try { press(path); }
         finally { Transfers.Remove(path); }
+    }
+
+    /// <summary>Runs a press with the files the page sent, in their order,
+    /// then deletes them. Tokens the box does not hold are left out.</summary>
+    static void PickedAll(JsonElement a, Action<string[]> press)
+    {
+        var paths = new List<string>();
+        foreach (string token in Tokens(a))
+            if (Transfers.TakeUpload(token, out string path)) paths.Add(path);
+        if (paths.Count == 0) return;
+        try { press(paths.ToArray()); }
+        finally { foreach (string path in paths) Transfers.Remove(path); }
     }
 }
