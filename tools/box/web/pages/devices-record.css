@@ -97,7 +97,7 @@
     color: var(--ButtonForegroundPressed);
 }
 
-/* Voice Macros' live line (RegisterVoicePhraseDialog.xaml 43-60): the same
+/* Voice Macros' live line (RegisterVoicePhraseDialog.xaml 43-58): the same
    box with the microphone, 16 in the cold color, the phrase heard in
    SemiBold, and how sure the recognizer was, 12 in the cold color, each
    digit as wide as the next, in the tertiary text for a phrase that did not
@@ -112,7 +112,7 @@
 .rd-voice .rd-phrase-row .text-box { min-width: 0; }
 .rd-voice .rd-phrase-row .text-box + .text-box { margin-inline-start: 10px; }
 /* A row whose phrase was just heard and fired takes the picked fill, over the
-   pointer's (21-28). */
+   pointer's (23-30). */
 .rd-voice .rd-row.lit, .rd-voice .rd-row.lit:hover { background: var(--EmberCardPickBrush); }
 /* The confidence a phrase needs (152-153), 13, 10 after the slider. */
 .rd-voice .rd-floor { margin-inline-start: 10px; font-size: 13px; font-variant-numeric: tabular-nums; }

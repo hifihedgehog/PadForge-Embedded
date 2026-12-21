@@ -320,7 +320,7 @@
         Win.frame(v, str(d.Title), { id: "voice-dlg", cls: "rd-dialog rd-voice" });
         Win.subtitle(v, W.Voice_Subtitle);
 
-        // The live line (43-60): DialogLiveBox, the microphone at 16 in the
+        // The live line (43-58): DialogLiveBox, the microphone at 16 in the
         // cold color, 10 on either side of what was last heard, read out
         // politely, and how sure the recognizer was at the line's end. The
         // line is a plain sentence, or a sentence with the phrase set apart
@@ -390,7 +390,7 @@
 
         // The registered phrases (84-110), at most 240 tall, each with its
         // button's name, lit in the picked fill for a moment when its phrase
-        // is heard and fires (21-28). Remove takes the phrase off at once and
+        // is heard and fires (23-30). Remove takes the phrase off at once and
         // gives the phrase box the focus (208-218).
         var phrases = rowList(v, {
             label: W.Voice_RegisteredHeader,
@@ -412,7 +412,7 @@
         phrasesShown();
         v.src.watch(d, ["PhrasesBlockVisible", "PhraseListItems"], phrasesShown);
 
-        // More (112-159): DialogMoreRow, open where the box has it open. The
+        // More (112-157): DialogMoreRow, open where the box has it open. The
         // dialog opens it by itself while a setting under it is off its usual
         // value (RegisterVoicePhraseDialog.xaml.cs 75-77), and the page tells
         // the box when it opens or closes.
@@ -443,7 +443,7 @@
             { byIndex: true, minWidth: 170, label: W.Voice_ModeLabel });
         mode.setAttribute("data-tip", W.Voice_ModeTooltip);
         row(W.Voice_ModeLabel, W.Voice_ModeTooltip, "Mode", [mode]);
-        // The confidence (143-156): EmberSlider at most 280 wide, and the
+        // The confidence (143-155): EmberSlider at most 280 wide, and the
         // value the box writes for it, 10 after it at 13.
         var slider = Kit.uiSlider(v.src, d, "ConfidenceSliderValue", {
             min: 0.5, max: 0.99, small: 0.01, large: 0.05, label: W.Voice_ConfidenceLabel, tip: W.Voice_ConfidenceTooltip
