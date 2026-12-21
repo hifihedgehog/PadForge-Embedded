@@ -92,6 +92,15 @@
         Settings_Group_Input: "Input",                               // 1090
         Settings_Group_Hardware: "Hardware",                         // 1091
         Settings_Group_Data: "Data & Privacy",                       // 1093
+        Settings_CommunityConfigs: "Community Configs",              // 4937
+        Settings_CommunityConfigsDesc: "Browse community-made Steam Input controller configurations and translate them into PadForge profiles. PadForge sends your search text, the IDs of the games, configs and creators involved, and its version. The anonymous Steam logon also sends your Windows version and a machine ID made from hashes of your Windows installation ID, network adapter addresses, and boot disk serial. No third-party service is involved.", // 4938
+        Settings_CommunityConfigs_Line: "PadForge connects to Steam\u2019s servers only when you search, open a config, check imported configs for updates or get a game\u2019s picture. No telemetry, no Steam account.", // 4939
+        Settings_WhatIsSent: "What Is Sent",                         // 4940
+        Settings_EnableCommunityConfigs: "Enable Community Configs", // 4941
+        Settings_ShowLegacyConfigs: "Show Legacy Workshop Configs",  // 4942
+        Settings_ShowLegacyConfigsTooltip: "Some older configs have no downloadable file on Steam\u2019s CDN. PadForge lists them with a Legacy badge and reads the copy Steam keeps once you subscribe. Until then, it offers to open the config on Steam Workshop.", // 4943
+        Settings_ClearWorkshopCache: "Clear Cached Configs",         // 4944
+        Settings_CheckWorkshopUpdates: "Check Imported Profiles for Updates", // 4945
         Settings_SearchPlaceholder: "Search settings",               // 1094
         Settings_SearchNone_Format: "No settings match \u201C{0}\u201D.", // 1095
         Settings_Appearance: "Appearance",                           // 1096
@@ -1563,7 +1572,74 @@
     // -- The Data & Privacy group (1771-2107) --
 
     function dataGroup(m) {
-        return [fileCard(m), diagnosticsCard(m)];
+        return [communityCard(m), fileCard(m), diagnosticsCard(m)];
+    }
+
+    // Community Configs (1775-1855): its head its title alone (1785),
+    // tipped with the Terms, with no Reset All. Enable Community Configs
+    // (1786-1795), then Show Legacy Workshop Configs (1796-1806), a row
+    // while the lookup is on, its label DzSubLabel (107-110), 16 in and in
+    // the sub row's color, and its switch tipped (1800). Then one item
+    // (1816-1854): the line on when PadForge reaches Steam (1817-1818,
+    // CardDescription, ControllerIcons.xaml 255-261, 20,12,10,2), What Is
+    // Sent (1819-1839), a QuietToggle (App.xaml 1113-1131), 36 tall at the
+    // least, corners 6, 10 at its sides and 10 in, whose chevron, 10 by 10
+    // and 8 before its words, points at them while closed and down while
+    // open, and which opens the whole account under it (1840-1842,
+    // 20,2,10,6). The toggle's state is the page's own, as the toggle's is
+    // in PadForge (ElementName, 1842). Last, the line of Clear Cached
+    // Configs and Check Imported Profiles for Updates (1843-1848), 12
+    // apart, 44 tall at the least, 20 in, which run their commands on the
+    // box (MainWindow.xaml.cs 7329-7448). Both stay with the lookup off,
+    // and the check then answers in the status line (1775-1779).
+    function communityCard(m) {
+        var vm = m.vm, Kit = m.kit;
+        var c = titleCard(W.Settings_CommunityConfigs, W.Settings_CommunityConfigsDesc);
+        c.appendChild(switchItem(m, "EnableCommunityConfigLookup", W.Settings_EnableCommunityConfigs));
+        var legacy = switchItem(m, "ShowLegacyWorkshopConfigs", W.Settings_ShowLegacyConfigs, W.Settings_ShowLegacyConfigsTooltip);
+        legacy.querySelector(".st-label").classList.add("st-sub-label");
+        function own() {
+            legacy.stOwn = vm.EnableCommunityConfigLookup === true;
+            filterOut(legacy, legacy.stFiltered);
+        }
+        m.src.watch(vm, "EnableCommunityConfigLookup", own);
+        own();
+        c.appendChild(legacy);
+        var item = settingItem();
+        item.appendChild(S.h("div", "st-card-description st-community-line", W.Settings_CommunityConfigs_Line));
+        var toggle = S.h("button", "st-quiet-toggle");
+        toggle.type = "button";
+        toggle.setAttribute("aria-expanded", "false");
+        toggle.setAttribute("aria-label", W.Settings_WhatIsSent);
+        var NS = "http://www.w3.org/2000/svg", chevron = document.createElementNS(NS, "svg");
+        chevron.setAttribute("class", "st-chevron");
+        chevron.setAttribute("viewBox", "0 0 10 10");
+        chevron.setAttribute("aria-hidden", "true");
+        chevron.setAttribute("focusable", "false");
+        var path = document.createElementNS(NS, "path");
+        path.setAttribute("d", "M 3,1 L 7,5 L 3,9");
+        chevron.appendChild(path);
+        toggle.appendChild(chevron);
+        toggle.appendChild(S.h("span", null, W.Settings_WhatIsSent));
+        var account = S.h("div", "st-card-description st-what-is-sent", W.Settings_CommunityConfigsDesc);
+        account.hidden = true;
+        toggle.addEventListener("click", function () {
+            var open = toggle.getAttribute("aria-expanded") !== "true";
+            toggle.setAttribute("aria-expanded", open ? "true" : "false");
+            account.hidden = !open;
+        });
+        item.appendChild(toggle);
+        item.appendChild(account);
+        var line = S.h("div", "st-community-buttons");
+        [[W.Settings_ClearWorkshopCache, "ClearWorkshopCacheCommand"],
+         [W.Settings_CheckWorkshopUpdates, "CheckWorkshopUpdatesCommand"]].forEach(function (p) {
+            var b = S.h("button", "ui-button", p[0]);
+            b.type = "button";
+            line.appendChild(Kit.commandButton(m.src, b, vm, p[1]));
+        });
+        item.appendChild(line);
+        c.appendChild(item);
+        return c;
     }
 
     // A card whose head is its title alone (1863-1864 and 1894-1895):

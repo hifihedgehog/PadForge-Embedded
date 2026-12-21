@@ -10,7 +10,7 @@
    the rest of the line, a part alone on a narrower line takes the line's
    width, and the buttons stand at the line's top. The subtitle is 13 on
    18.85 in the tertiary text, 2 under the title. New Profile stands 12
-   after Get Profiles (225), which is left out. */
+   after Get Profiles (225). */
 .pr-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
 .pr-head > * { flex: 0 1 auto; min-width: 0; }
 .pr-head > .pr-titles { flex: 1 1 240px; }
@@ -25,6 +25,40 @@
    as the row's tallest. */
 .pr-drop-host { position: relative; margin-top: 20px; }
 .pr-cards { display: grid; grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr)); gap: 16px; }
+/* The drop tile (255-286), after the cards: as tall as the cards of its
+   line and 190 at the least, corners 12, clear at rest and the card fill
+   under the pointer, a dashed line of 1 in DashLineBrush, 4 on and 3 off,
+   and in its middle, 16 in, the download line in the secondary text, the
+   words at 14 in SemiBold 6 under it and the kinds at 13 in the tertiary
+   text 6 under them, centered and wrapping. */
+.pr-tile-cell { display: flex; min-height: 190px; }
+.pr-drop-tile {
+    position: relative;
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 12px;
+    background: transparent;
+    cursor: pointer;
+}
+.pr-drop-tile:hover { background: var(--CardBackgroundFillColorDefaultBrush); }
+.pr-drop-tile > svg.pr-tile-dash {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    fill: none;
+    stroke: var(--DashLineBrush);
+    stroke-width: 1;
+    stroke-dasharray: 4 3;
+    pointer-events: none;
+}
+.pr-tile-middle { position: relative; display: flex; flex-direction: column; align-items: center; margin: 16px; text-align: center; }
+.pr-tile-middle > svg { color: var(--TextFillColorSecondaryBrush); }
+.pr-tile-words { margin-top: 6px; color: var(--TextFillColorPrimaryBrush); font-size: 14px; font-weight: 600; overflow-wrap: break-word; }
+.pr-tile-kinds { margin-top: 6px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
 /* ProfileDropOverlay (512-519), while a file is dragged over the cards:
    over them all and taking no pointer, a rectangle with corners 12, the
    cold wash inside a cold dashed line 1.5 thick (pages/profiles.js draws
@@ -314,6 +348,21 @@
 .pr-starters-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 12px; margin: 28px 0 12px; }
 .pr-section-title { flex: none; color: var(--TextFillColorPrimaryBrush); font-family: var(--BodyFontFamily); font-size: 15px; font-weight: 600; }
 .pr-starters-hint { flex: 1 1 260px; min-width: 0; margin-top: 2px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
+/* See All (538-548): a LinkButton (App.xaml 968-989) 1 lower, its words
+   at 13 in the hot ember, underlined, on a line of 18.85, in the link's
+   hover color under the pointer. */
+.pr-see-all {
+    flex: none;
+    margin: 1px 0 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--EmberHotBrush);
+    font: 400 13px/18.85px var(--BodyFontFamily);
+    text-decoration: underline;
+    cursor: pointer;
+}
+.pr-see-all:hover { color: var(--LinkHoverBrush); }
 .pr-starters { display: grid; }
 .pr-starter {
     display: block;

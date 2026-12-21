@@ -4,10 +4,11 @@
 // it: ProfileItems, a ProfileListItem for each profile, and the commands a
 // card runs on its item (SettingsViewModel.cs 2537-2611).
 //
-// Left out: Get Profiles and the drop tile,
-// which opens it. A profile file dropped on the cards imports. The
-// controllers' pictures are left out too, and their place shows the type's
-// symbol, as PadForge's does for a type with no picture.
+// Get Profiles, See All and the drop tile after the cards open the Get
+// Profiles dialog, which pages/profiles-get.js draws. A profile file
+// dropped on the cards imports. Left out: the
+// controllers' pictures, whose place shows the type's symbol, as
+// PadForge's does for a type with no picture.
 //
 // Left out under the rule that the page leaves out what
 // cannot apply on a box: switching profiles by the
@@ -33,6 +34,7 @@
         Common_Delete: "Delete",                                     // 64
         Common_Copy: "Copy",                                         // 71
         Common_More: "More",                                         // 79
+        Common_SeeAll: "See All",                                    // 80
         Common_Stop: "Stop",                                         // 105
         Common_Record: "Record",                                     // 107
         Common_Clear: "Clear",                                       // 109
@@ -53,6 +55,8 @@
         Profiles_DropToImport: "Drop to Import Profile",             // 3578
         Profiles_Starters: "Starter Profiles",                       // 3561
         Profiles_StartersHint: "Ready-made profiles for a whole genre. Pick one, assign any controller, and play.", // 3562
+        Profiles_DropTile: "Drop a profile file here",               // 3579
+        Profiles_DropTileFormats: "PadForge, reWASD, DS4Windows or DSX", // 3580
         Profiles_New: "New Profile",                                 // 3581
         Profiles_SaveAs: "Save As\u2026",                             // 3582
         Profiles_SaveHere: "Save Current Setup Here",                // 3583
@@ -74,6 +78,8 @@
         CopyFrom_Title: "Copy From",                                 // 3622
         Profiles_Export: "Export\u2026",                              // 4392
         Common_Close: "Close",                                       // 4674
+        GetProfiles_Title: "Get Profiles",                           // 4948
+        GetProfiles_File: "Import a File",                           // 4952
         Workshop_StatClean: "Clean",                                 // 5061
         Workshop_StatPartial: "Partial",                             // 5062
         Workshop_StatSkipped: "Skipped",                             // 5063
@@ -86,6 +92,10 @@
     });
 
     var NS = "http://www.w3.org/2000/svg";
+
+    // The download line (DownloadLineGeometry, Shell.xaml 52), which Get
+    // Profiles and the drop tile wear.
+    var DOWNLOAD = "M12 4 v11 M7.5 11 L12 15.5 L16.5 11 M5 19.5 h14";
 
     function h(tag, cls, text) { return S.h(tag, cls, text); }
     function el(tag, cls, text, parent) {
@@ -218,6 +228,16 @@
         el("h1", "page-title", S.words.Profiles_Title, titles);
         el("div", "pr-subtitle", W.Profiles_Subtitle, titles);
         var buttons = el("div", "pr-head-buttons", null, row);
+        // GetProfilesButton (217-224): the plain Button, 36 tall at the
+        // least with 14 at its sides, its download line at 15 drawn 1.8
+        // wide. GetProfilesCommand with "Starters" opens Get Profiles on
+        // its Starters tab (SettingsViewModel.cs 2143-2146, MainWindow.xaml.cs
+        // 7237-7270), which pages/profiles-get.js draws.
+        var get = button("pr-get");
+        get.appendChild(Icons.line(DOWNLOAD, 15, 1.8));
+        get.appendChild(document.createTextNode(W.GetProfiles_Title));
+        get.addEventListener("click", function () { run("GetProfilesCommand", "Starters"); });
+        buttons.appendChild(get);
         // NewProfileButton (225-232): EmberPrimaryButton, 12 after Get
         // Profiles, with 14 at its sides and the plus at 14 drawn 2.2 wide.
         // NewProfileCommand asks for the profile dialog (SettingsViewModel.cs
@@ -2188,9 +2208,11 @@
     // (ControllerIcons.xaml 120-127), a heading of level 2 at 15 in
     // SemiBold, and the hint, which takes the rest of the line from a basis
     // of 260, 2 lower, at 13 in the tertiary text and wrapping. See All
-    // (538-548) opens Get Profiles on its Starters tab, a dialog with no
-    // counterpart on the page yet (it hosts CommunityConfigsPanel,
-    // GetProfilesDialog.xaml 132, which uses SteamKit2), so it is not drawn.
+    // (538-548), a LinkButton 1 lower (App.xaml 968-989): its words at 13
+    // in the hot ember, underlined, on a line of 18.85, in the link's
+    // hover color under the pointer. It is read with its section's name,
+    // and GetProfilesCommand with "Starters" opens Get Profiles on its
+    // Starters tab (pages/profiles-get.js).
     //
     // StarterTiles (550-577): the ProfilesPage's tiles (StarterTilesItems,
     // the catalog's four the page shows, ShowStarters), in a TileGridPanel
@@ -2217,6 +2239,11 @@
         title.setAttribute("role", "heading");
         title.setAttribute("aria-level", "2");
         el("div", "pr-starters-hint", W.Profiles_StartersHint, headRow);
+        var all = button("pr-see-all", W.Common_SeeAll);
+        all.classList.remove("ui-button");
+        all.setAttribute("aria-label", W.Profiles_Starters + ": " + W.Common_SeeAll);
+        all.addEventListener("click", function () { run("GetProfilesCommand", "Starters"); });
+        headRow.appendChild(all);
         var grid = starters.grid = el("div", "pr-starters", null, column);
         grid.setAttribute("role", "list");
         grid.setAttribute("aria-label", W.Profiles_Starters);
@@ -2655,6 +2682,54 @@
         return s;
     }
 
+    // The drop tile (255-286): a cell of the cards' grid after the last
+    // card (the CompositeCollection, 249-253), 190 tall at the least and
+    // read by its words. In it a ClickBorder with corners 12 and the hand,
+    // clear at rest and the card fill under the pointer, tipped Import a
+    // File, a dashed line of 1 in DashLineBrush, 4 on and 3 off, and in its
+    // middle, 16 in, the download line at 22 drawn 1.7 wide in the
+    // secondary text, the words at 14 in SemiBold 6 under it and the kinds
+    // at 13 in the tertiary text 6 under them, each centered and wrapping.
+    // A click, Enter or Space (ClickBorder.cs 89-104) sends DropTile_Click
+    // on root.ProfilesPage, which opens Get Profiles on Import a File
+    // (ProfilesPage.xaml.cs 160-162).
+    function dropTile() {
+        var cell = h("div", "pr-tile-cell");
+        cell.setAttribute("role", "listitem");
+        cell.setAttribute("aria-label", W.Profiles_DropTile);
+        var b = el("div", "pr-drop-tile", null, cell);
+        b.setAttribute("role", "button");
+        b.tabIndex = 0;
+        b.title = W.GetProfiles_File;
+        var s = document.createElementNS(NS, "svg");
+        s.setAttribute("class", "pr-tile-dash");
+        s.setAttribute("aria-hidden", "true");
+        s.setAttribute("focusable", "false");
+        var r = document.createElementNS(NS, "rect");
+        r.setAttribute("x", "0.5");
+        r.setAttribute("y", "0.5");
+        r.setAttribute("width", "calc(100% - 1px)");
+        r.setAttribute("height", "calc(100% - 1px)");
+        r.setAttribute("rx", "12");
+        s.appendChild(r);
+        b.appendChild(s);
+        var middle = el("div", "pr-tile-middle", null, b);
+        middle.appendChild(Icons.line(DOWNLOAD, 22, 1.7));
+        el("div", "pr-tile-words", W.Profiles_DropTile, middle);
+        el("div", "pr-tile-kinds", W.Profiles_DropTileFormats, middle);
+        function press() {
+            var m = model(), root = m && m.root ? m.root() : null, pv = root && root.ProfilesPage;
+            if (m && offers(pv, "DropTile_Click")) m.invoke(pv, "DropTile_Click");
+        }
+        b.addEventListener("click", press);
+        b.addEventListener("keydown", function (e) {
+            if (e.key !== "Enter" && e.key !== " ") return;
+            e.preventDefault();
+            press();
+        });
+        return cell;
+    }
+
     // IsImportableFile (175-178): a .pfprofile (ProfileTransfer.cs 24), or
     // a name another tool's config can have (ForeignConfigReader.cs 36-42),
     // whose content then decides.
@@ -2767,6 +2842,7 @@
             page.grid = el("div", "pr-cards", null, host);
             page.grid.setAttribute("role", "list");
             page.grid.setAttribute("aria-label", S.words.Profiles_Title);
+            page.grid.appendChild(dropTile());
             var overlay = el("div", "pr-drop-overlay", null, host);
             overlay.hidden = true;
             overlay.appendChild(dashedRim());

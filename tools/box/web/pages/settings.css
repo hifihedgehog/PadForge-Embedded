@@ -858,3 +858,69 @@
     font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
     color: var(--TextFillColorTertiaryBrush);
 }
+
+/* Community Configs (SettingsPage.xaml 1775-1855, pages/settings.js). Show
+   Legacy Workshop Configs' label is DzSubLabel (107-110): 16 in, in the sub
+   row's color. */
+#page-settings .st-label.st-sub-label {
+    margin-left: 16px;
+    color: var(--SubRowTextBrush);
+}
+/* CardDescription (ControllerIcons.xaml 255-261): 13 in the tertiary text,
+   wrapping, with the line's and the account's margins (1818 and 1841). */
+#page-settings .st-card-description {
+    font-size: 13px;
+    color: var(--TextFillColorTertiaryBrush);
+    overflow-wrap: break-word;
+}
+#page-settings .st-community-line {
+    margin: 12px 10px 2px 20px;
+}
+#page-settings .st-what-is-sent {
+    margin: 2px 10px 6px 20px;
+}
+/* What Is Sent (1819-1839): QuietToggle (App.xaml 1113-1131), 36 tall at
+   the least, 10 at its sides, 10 in, corners 6, clear until the pointer
+   is over it, then the raised steel. The chevron is 10 by 10, 8 before
+   the words, drawn 1.4 wide in the secondary text with round ends, and
+   turned 90 while open (1827-1835). */
+#page-settings .st-quiet-toggle {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    margin: 0 10px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--TextFillColorPrimaryBrush);
+    font: inherit;
+    cursor: pointer;
+}
+#page-settings .st-quiet-toggle:hover {
+    background: var(--SteelRaisedBrush);
+}
+#page-settings .st-quiet-toggle .st-chevron {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    margin-right: 8px;
+    fill: none;
+    stroke: var(--TextFillColorSecondaryBrush);
+    stroke-width: 1.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+#page-settings .st-quiet-toggle[aria-expanded="true"] .st-chevron {
+    transform: rotate(90deg);
+}
+/* The line of the two buttons (1843-1848): FlexLinePanel, 12 apart, its
+   lines 12 apart and 44 tall at the least, 20,2,10,4. */
+#page-settings .st-community-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    margin: 2px 10px 4px 20px;
+}
