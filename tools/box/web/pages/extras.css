@@ -151,7 +151,7 @@
     flex: none;
     width: 7px;
     height: 7px;
-    margin-right: 8px;
+    margin-inline-end: 8px;
     border-radius: 50%;
     background: var(--TextFillColorTertiaryBrush);
 }
@@ -178,7 +178,7 @@
 #page-extras .ex-action {
     flex: none;
     min-height: 30px;
-    margin-left: 10px;
+    margin-inline-start: 10px;
     padding: 0 11px;
     font-size: 13px;
 }
@@ -248,18 +248,18 @@
     align-items: center;
     flex: 1 1 328px;
     min-width: 0;
-    margin-right: 14px;
+    margin-inline-end: 14px;
 }
 #page-extras .ex-page-titles {
     min-width: 0;
-    margin-left: 14px;
+    margin-inline-start: 14px;
 }
 #page-extras .ex-page-switch {
     display: flex;
     align-items: center;
 }
 #page-extras .ex-sw-state {
-    margin-right: 10px;
+    margin-inline-end: 10px;
     color: var(--TextFillColorSecondaryBrush);
 }
 #page-extras .ex-sw-state.on {
@@ -355,10 +355,10 @@
     margin-bottom: 0;
 }
 #page-extras .ex-step-number {
-    padding-right: 5px;
+    padding-inline-end: 5px;
     color: var(--TextFillColorPrimaryBrush);
     font: 400 14px/20.3px var(--BodyFontFamily);
-    text-align: right;
+    text-align: end;
 }
 #page-extras .ex-status-text {
     color: var(--TextFillColorPrimaryBrush);
@@ -404,12 +404,12 @@
     justify-content: center;
     width: 18px;
     height: 18px;
-    margin-right: 12px;
+    margin-inline-end: 12px;
 }
 #page-extras .ex-warn .ex-flame {
     width: 16px;
     height: 16px;
-    margin: 1px 10px 0 0;
+    margin-block: 1px 0; margin-inline: 0 10px;
 }
 #page-extras .ex-warn-text {
     color: var(--WaitBrush);
@@ -429,7 +429,7 @@
 #page-extras .ex-phone .ex-flame {
     width: 16px;
     height: 16px;
-    margin-right: 10px;
+    margin-inline-end: 10px;
 }
 #page-extras .ex-phone-name {
     overflow: hidden;
@@ -467,7 +467,7 @@
 #page-extras .ex-label {
     flex: none;
     width: 260px;
-    margin-right: 12px;
+    margin-inline-end: 12px;
     color: var(--TextFillColorPrimaryBrush);
     font-size: 14px;
     overflow-wrap: break-word;
@@ -489,7 +489,7 @@
     min-height: 34px;
     padding: 0 8px;
     border-radius: 6px;
-    text-align: left;
+    text-align: start;
     font-variant-numeric: tabular-nums;
 }
 #page-extras .ex-number.ex-port > .text-box {
@@ -498,7 +498,7 @@
 /* ExtraNumberBox 72 wide, its text at the right (156-164, 931-1035). */
 #page-extras .ex-number.ex-w72 > .text-box {
     width: 72px;
-    text-align: right;
+    text-align: end;
     font-variant-numeric: normal;
 }
 /* ExtraField (174-181): 120 wide, 34 tall at the least, 10 inside at its
@@ -514,7 +514,7 @@
 }
 #page-extras .ex-renew {
     min-height: 34px;
-    margin-left: 12px;
+    margin-inline-start: 12px;
     padding: 0 14px;
 }
 #page-extras .ex-plain-slot {
@@ -530,7 +530,7 @@
 #page-extras .ex-plain-qr {
     width: 144px;
     height: 144px;
-    margin: 0 0 8px 242px;
+    margin-block: 0 8px; margin-inline: 242px 0;
 }
 
 /* Remote Link (1357-1622). ExtraStatusCard (106-109): 20 at its start, 14
@@ -543,10 +543,10 @@
     flex-direction: row;
     align-items: center;
     margin: 20px 0 0;
-    padding: 14px 16px 14px 20px;
+    padding-block: 14px 14px; padding-inline: 20px 16px;
 }
 #page-extras .ex-status-card .ex-flame {
-    margin-right: 14px;
+    margin-inline-end: 14px;
 }
 /* Motion Server's (1655-1671): the flame 1 down and the words at the top,
    the hint 2 under the status. */
@@ -607,7 +607,7 @@
    over in place, 6 out to the left so it starts where the state does. */
 #page-extras .ex-peer-name {
     min-width: 0;
-    margin-left: -6px;
+    margin-inline-start: -6px;
     padding: 0 3px;
     border-color: transparent;
     background: transparent;
@@ -619,7 +619,7 @@
     background: var(--SteelFieldBrush);
 }
 #page-extras .ex-peer-name-line .quiet-reset {
-    margin: -6px 0 -6px 4px;
+    margin-block: -6px -6px; margin-inline: 4px 0;
 }
 #page-extras .ex-peer-state {
     color: var(--TextFillColorTertiaryBrush);
@@ -679,11 +679,11 @@
    its end and 8 under it (1602), and the address box 200 wide (1608). */
 #page-extras .ex-number.ex-narrow > .text-box {
     width: 80px;
-    text-align: right;
+    text-align: end;
     font-variant-numeric: normal;
 }
 #page-extras .ex-row-note {
-    margin: 0 44px 8px 272px;
+    margin-block: 0 8px; margin-inline: 272px 44px;
 }
 #page-extras .ex-connect-host {
     margin-top: 0;
@@ -714,7 +714,7 @@
     margin-bottom: 4px;
 }
 #page-extras .ex-ht-note {
-    margin: -4px 12px 10px 312px;
+    margin-block: -4px 10px; margin-inline: 312px 12px;
 }
 #page-extras .ex-ht-axis-note {
     margin: 10px 0 2px;
@@ -778,10 +778,10 @@
 /* Add (44-46): DialogPrimaryButton (Dialogs.xaml 41-49), 36 tall at the
    least with 16 at its sides, corners 6 and its words at 14, 10 after the
    Word box. */
-.cc-dialog .ui-button.cc-add { flex: none; margin-left: 10px; min-height: 36px; padding: 0 16px; border-radius: 6px; font-size: 14px; }
+.cc-dialog .ui-button.cc-add { flex: none; margin-inline-start: 10px; min-height: 36px; padding: 0 16px; border-radius: 6px; font-size: 14px; }
 /* MessageText (51-52): 70 in and 2 under the Word row, 13 in the
    secondary text, wrapping. */
-.cc-dialog .cc-message { margin: 2px 0 0 70px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; overflow-wrap: break-word; }
+.cc-dialog .cc-message { margin-block: 2px 0; margin-inline: 70px 0; color: var(--TextFillColorSecondaryBrush); font-size: 13px; overflow-wrap: break-word; }
 /* WordListBox (59-61): DialogListBox (Dialogs.xaml 261-276) at most 322
    tall in DialogList (pages/profiles.css, .pr-cf-list), its rows in a
    scroll view of their own that scrolls up and down, never sideways. */
@@ -797,7 +797,7 @@
     align-items: center;
     box-sizing: border-box;
     min-height: 40px;
-    padding: 0 6px 0 12px;
+    padding-block: 0 0; padding-inline: 12px 6px;
     border-top: var(--Hairline) solid var(--SteelPaneLineBrush);
     color: var(--TextFillColorPrimaryBrush);
     cursor: default;
@@ -805,7 +805,7 @@
 }
 .cc-dialog .cc-row:first-child { border-top: 0; }
 .cc-dialog .cc-row:hover { background: var(--SteelCardHoverBrush); }
-.cc-dialog .cc-row-word { flex: 1 1 auto; min-width: 0; margin-right: 12px; overflow: hidden; white-space: nowrap; }
+.cc-dialog .cc-row-word { flex: 1 1 auto; min-width: 0; margin-inline-end: 12px; overflow: hidden; white-space: nowrap; }
 /* The theme's focus visual on a ListBoxItem (Aero2.NormalColor.xaml
    2240-2248), as pages/profiles.css draws it: a black line, 1 on and 2
    off, on a rectangle 2 inside the row, its line over it included, while
@@ -851,7 +851,7 @@
    Close stands against its end (FlexLinePanel.AtEnd, EndsApart,
    Controls/FlexLinePanel.cs 227-251). */
 .cc-dialog .pr-dlg-foot { align-items: center; }
-.cc-dialog .pr-dlg-foot > .cc-restore + .pr-dlg-button { margin-left: auto; }
+.cc-dialog .pr-dlg-foot > .cc-restore + .pr-dlg-button { margin-inline-start: auto; }
 
 /* Custom Formats: PadForge's CustomTelemetryFormatsDialog
    (Views/CustomTelemetryFormatsDialog.xaml at bb59658c8), drawn by
@@ -942,8 +942,8 @@
 /* FormatLabel (25-27): DialogLabel 110 wide, 10 before its control, in the
    middle of its line, its words wrapping. FormatInlineLabel (29-33): 10
    before its control. Both in the primary text. */
-.tf-dialog .tf-label { flex: none; width: 110px; margin-right: 10px; color: var(--TextFillColorPrimaryBrush); overflow-wrap: break-word; }
-.tf-dialog .tf-inline { flex: none; margin-right: 10px; color: var(--TextFillColorPrimaryBrush); }
+.tf-dialog .tf-label { flex: none; width: 110px; margin-inline-end: 10px; color: var(--TextFillColorPrimaryBrush); overflow-wrap: break-word; }
+.tf-dialog .tf-inline { flex: none; margin-inline-end: 10px; color: var(--TextFillColorPrimaryBrush); }
 /* Name and Required Key (112 and 295): DialogTextBox taking the rest of the
    row (pages/profiles.css, .pr-dlg-name). */
 .pad-kit .text-box.tf-fill { flex: 1 1000000000 0px; min-height: 34px; padding: 0 12px; border-radius: 6px; }
@@ -994,7 +994,7 @@
 .tf-dialog .ui-button.quiet-reset.tf-remove:not(:hover):not(:focus-visible) { color: var(--TextFillColorSecondaryBrush); }
 /* Add Field (269-280): the quiet button 8 under the rows, pulled 16 left
    so its plus stands on the column's edge, the plus 8 before its words. */
-.tf-dialog .ui-button.tf-add-field { display: inline-flex; align-items: center; gap: 8px; margin: 8px 0 0 -16px; }
+.tf-dialog .ui-button.tf-add-field { display: inline-flex; align-items: center; gap: 8px; margin-block: 8px 0; margin-inline: -16px 0; }
 /* More (285-288): DialogMoreRow 14 under Add Field. */
 .tf-dialog .pr-dlg-more.tf-more { margin-top: 14px; }
 /* ProblemText (54-55): DialogFootNote (Dialogs.xaml 159-163), 13 and
@@ -1022,7 +1022,7 @@
 }
 /* ScreenLabel (22-24): DialogLabel 90 wide, 10 before its control, its
    words wrapping. */
-.ks-dialog .ks-label { flex: none; width: 90px; margin-right: 10px; color: var(--TextFillColorPrimaryBrush); overflow-wrap: break-word; }
+.ks-dialog .ks-label { flex: none; width: 90px; margin-inline-end: 10px; color: var(--TextFillColorPrimaryBrush); overflow-wrap: break-word; }
 /* The pickers (71 and 100): DialogSelect no wider than 200. */
 .ks-dialog .ks-select { max-width: 200px; }
 /* HintText (76): DialogNote (Dialogs.xaml 147-151), 13 in the tertiary
@@ -1052,7 +1052,7 @@
    row's middle. */
 .rp-dialog .rp-identity { display: flex; align-items: center; margin-top: 8px; }
 .rp-dialog .rp-note { color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
-.rp-dialog .rp-identity-label { margin-right: 6px; }
+.rp-dialog .rp-identity-label { margin-inline-end: 6px; }
 .rp-dialog .rp-figure { font-variant-numeric: tabular-nums; }
 /* What a paired PC can do (40-43), 12 under the identity: DialogWaitBox
    (459-466), corners 8 and 12 by 10 inside a line of 1 in the wait edge on
@@ -1070,9 +1070,9 @@
    stands at the row's edge: the check box keeps 11 before its mark, which
    the row takes back (Margin -11,0,0,0). */
 .rp-dialog .rp-row.rp-first { margin-top: 10px; }
-.rp-dialog .ui-check.rp-check { margin-left: -11px; }
+.rp-dialog .ui-check.rp-check { margin-inline-start: -11px; }
 /* The note under them (60-61): DialogNote, 32 short of the right edge. */
-.rp-dialog .rp-assign-note { margin-right: 32px; }
+.rp-dialog .rp-assign-note { margin-inline-end: 32px; }
 
 /* Remote Link's password dialog (RemoteLinkPasswordDialog.xaml 24-40).
    The boxes: DialogPasswordBox (Dialogs.xaml 171-176) on WPF-UI's
@@ -1084,7 +1084,7 @@
 .pad-kit .text-box.rpw-box::-ms-reveal { display: none; }
 /* Why the password was not taken (38-39): 160 in and 4 under the rows,
    13 and wrapping, in the wait color. */
-.rpw-dialog .rpw-error { margin: 4px 0 0 160px; font-size: 13px; overflow-wrap: break-word; color: var(--WaitBrush); }
+.rpw-dialog .rpw-error { margin-block: 4px 0; margin-inline: 160px 0; font-size: 13px; overflow-wrap: break-word; color: var(--WaitBrush); }
 /* Remote Link's Assign Shared Devices: PadForge's RemoteAssignmentsDialog
    (Views/RemoteAssignmentsDialog.xaml at bb59658c8), a window beside the
    page (pages/profiles.js, mountBeside). Shared from This PC (34-35):
@@ -1137,7 +1137,7 @@
     border-top: var(--Hairline) solid var(--SteelPaneLineBrush);
 }
 .ra-dialog .ra-slot:first-child { border-top: 0; }
-.ra-dialog .ui-check.ra-check { max-width: calc(100% + 11px); margin-left: -11px; overflow: hidden; }
+.ra-dialog .ui-check.ra-check { max-width: calc(100% + 11px); margin-inline-start: -11px; overflow: hidden; }
 /* StatusText (76-77): 8 under the lists, 13 in the secondary text,
    wrapping. */
 .ra-dialog .ra-status { margin-top: 8px; color: var(--TextFillColorSecondaryBrush); font-size: 13px; overflow-wrap: break-word; }
@@ -1164,4 +1164,4 @@
 }
 .ra-dialog .ui-button.ra-quiet:disabled { border-color: transparent; background: transparent; color: var(--ButtonForegroundDisabled); }
 .ra-dialog .pr-dlg-foot { align-items: center; }
-.ra-dialog .pr-dlg-foot > .ra-refresh + .pr-dlg-button { margin-left: auto; }
+.ra-dialog .pr-dlg-foot > .ra-refresh + .pr-dlg-button { margin-inline-start: auto; }

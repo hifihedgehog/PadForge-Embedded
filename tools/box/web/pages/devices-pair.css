@@ -22,7 +22,7 @@
     background: var(--SteelBandBrush);
 }
 .bp-dialog .bp-flame { flex: none; display: flex; align-items: center; justify-content: center; width: 13px; height: 16px; }
-.bp-dialog .bp-live-lines { flex: 1 1 auto; min-width: 0; margin-left: 10px; }
+.bp-dialog .bp-live-lines { flex: 1 1 auto; min-width: 0; margin-inline-start: 10px; }
 .bp-dialog .bp-last-step { margin-bottom: 2px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
 .bp-dialog .bp-status { color: var(--TextFillColorPrimaryBrush); overflow-wrap: break-word; }
 .bp-dialog .bp-status.secondary { color: var(--TextFillColorSecondaryBrush); }
@@ -57,9 +57,9 @@
 .bp-dialog .bp-row:hover { background: var(--SteelCardHoverBrush); }
 .bp-dialog .bp-pick { min-height: 46px; padding: 6px 12px; cursor: default; }
 .bp-dialog .bp-pick.picked { background: var(--EmberCardPickBrush); }
-.bp-dialog .bp-link { min-height: 42px; padding: 4px 6px 4px 12px; }
-.bp-dialog .bp-name { flex: 1 1 auto; min-width: 0; margin-right: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.bp-dialog .bp-tag { flex: none; margin-right: 12px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+.bp-dialog .bp-link { min-height: 42px; padding-block: 4px 4px; padding-inline: 12px 6px; }
+.bp-dialog .bp-name { flex: 1 1 auto; min-width: 0; margin-inline-end: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.bp-dialog .bp-tag { flex: none; margin-inline-end: 12px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 
 /* Remove (PairDeviceDialog.xaml 184-186): DialogSmallQuietButton, as pages/pad-presets.css ports
    it for Export and Delete (.mp-small). */

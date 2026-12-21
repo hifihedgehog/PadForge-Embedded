@@ -7,7 +7,7 @@
 /* The section's ScrollViewer (10643): 36 at its sides, the bar's gutter
    taken off the right (pages/pad.css). */
 .lights-section {
-    padding: 0 calc(36px - var(--pad-gutter)) 0 36px;
+    padding-block: 0 0; padding-inline: 36px calc(36px - var(--pad-gutter));
 }
 
 /* The tiles (TileGridPanel, 10679): 24 over and under. */
@@ -17,7 +17,7 @@
 .lights-section .dz-label {
     box-sizing: border-box;
     width: 170px;
-    margin-right: 12px;
+    margin-inline-end: 12px;
     color: var(--TextFillColorPrimaryBrush);
     overflow-wrap: break-word;
 }
@@ -105,8 +105,8 @@
 .lights-section .dz-label-tight.green { color: var(--ChannelGreenBrush, #66BB6A); }
 .lights-section .dz-label-tight.blue { color: var(--ChannelBlueBrush, #42A5F5); }
 .lights-section .ui-slider.dz-rgb-slider,
-.lights-section .setting-row > .ui-slider.dz-rgb-slider { flex: none; width: 148px; margin-left: 6px; }
-.lights-section .text-box.dz-value-edit-tight { width: 48px; margin-left: 6px; padding: 1px 4px; text-align: right; }
+.lights-section .setting-row > .ui-slider.dz-rgb-slider { flex: none; width: 148px; margin-inline-start: 6px; }
+.lights-section .text-box.dz-value-edit-tight { width: 48px; margin-inline-start: 6px; padding: 1px 4px; text-align: end; }
 
 /* A color's box (11115-11117, 11330-11331, 11823-11825): the control
    fill inside the control stroke, corners 8, 12 inside. The single color
@@ -124,7 +124,7 @@
 }
 .lights-section .lighting-single,
 .lights-section .lighting-flash { width: fit-content; max-width: 100%; margin-bottom: 8px; }
-.lights-section .lighting-block { margin: 0 8px 8px 0; }
+.lights-section .lighting-block { margin-block: 0 8px; margin-inline: 0 8px; }
 
 /* Battery's and the bands' WrapPanel (11325, 11487): 4 under the row
    above, each block given the line's height. */
@@ -154,7 +154,7 @@
     box-sizing: border-box;
     width: 24px;
     height: 24px;
-    margin-right: 6px;
+    margin-inline-end: 6px;
     border: var(--Hairline) solid var(--SteelLineSoftBrush);
     border-radius: 6px;
     background: var(--SteelRaisedBrush);
@@ -177,21 +177,21 @@
     border: var(--Hairline) solid var(--ControlStrokeColorDefaultBrush);
     border-radius: 4px;
 }
-.lights-section .lightbar-hex-label { margin-left: 8px; color: var(--TextFillColorSecondaryBrush); }
+.lights-section .lightbar-hex-label { margin-inline-start: 8px; color: var(--TextFillColorSecondaryBrush); }
 .lights-section .text-box.lightbar-hex { justify-self: start; width: 100px; padding: 4px 8px; font-variant-numeric: tabular-nums; }
 
 /* The Key Colors card (12379-12666). Its Reset All stands 12 after the
    chip (12410-12412). */
-.lights-section .ui-button.key-colors-reset { margin-left: 12px; }
+.lights-section .ui-button.key-colors-reset { margin-inline-start: 12px; }
 
 /* The layers (12417-12451): a WrapPanel 8 over Other Lights. A chip is
    WPF-UI's RadioButton (RadioButton.xaml 25-104), 120 wide and 32 tall at
    the least inside its padding of 10 by 4, 4 to its right and under it.
    The layer's dot is 8 across, centered, 6 before its name. */
 .lights-section .key-colors-layers { display: flex; flex-wrap: wrap; align-items: flex-start; margin-bottom: 8px; }
-.lights-section .ui-radio.key-colors-layer { box-sizing: border-box; min-width: 120px; min-height: 40px; margin: 0 4px 4px 0; padding: 4px 10px; }
+.lights-section .ui-radio.key-colors-layer { box-sizing: border-box; min-width: 120px; min-height: 40px; margin-block: 0 4px; margin-inline: 0 4px; padding: 4px 10px; }
 .lights-section .key-colors-layer .ui-radio-text { display: inline-flex; align-items: center; }
-.lights-section .key-colors-layer-dot { flex: none; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; }
+.lights-section .key-colors-layer-dot { flex: none; width: 8px; height: 8px; margin-inline-end: 6px; border-radius: 50%; }
 
 /* Other Lights (12455-12464): a horizontal StackPanel 8 over what follows,
    the ComboBox centered on the words. */
@@ -225,10 +225,10 @@
 .lights-section .key-colors-buttons { display: flex; flex-wrap: wrap; align-items: flex-start; }
 .lights-section .key-colors-selecting { margin-bottom: 6px; }
 .lights-section .ui-button.key-colors-button,
-.lights-section .ui-toggle-button.key-colors-toggle { flex: none; margin: 0 6px 6px 0; padding: 4px 10px; }
-.lights-section .ui-button.key-colors-apply > .ui-symbol { margin: 0 4.81px 0 -1.27px; }
-.lights-section .ui-button.key-colors-remove > .ui-symbol { margin: 0 4px 0 -2px; }
-.lights-section .ui-button.key-colors-clear > .ui-symbol { margin: 0 6.5px 0 -0.25px; }
+.lights-section .ui-toggle-button.key-colors-toggle { flex: none; margin-block: 0 6px; margin-inline: 0 6px; padding: 4px 10px; }
+.lights-section .ui-button.key-colors-apply > .ui-symbol { margin-block: 0 0; margin-inline: -1.27px 4.81px; }
+.lights-section .ui-button.key-colors-remove > .ui-symbol { margin-block: 0 0; margin-inline: -2px 4px; }
+.lights-section .ui-button.key-colors-clear > .ui-symbol { margin-block: 0 0; margin-inline: -0.25px 6.5px; }
 
 /* A block's swatch line (11340-11355, 11502-11525) and a palette color's
    hex line (10999-11017), 8 over what follows: the color 36 by 28 inside
@@ -248,10 +248,10 @@
     border: var(--Hairline) solid var(--ControlStrokeColorDefaultBrush);
     border-radius: 4px;
 }
-.lights-section .band-hex-dock { flex: 1 1 0; display: flex; align-items: center; min-width: 0; margin-left: 6px; }
+.lights-section .band-hex-dock { flex: 1 1 0; display: flex; align-items: center; min-width: 0; margin-inline-start: 6px; }
 .lights-section .text-box.band-hex,
 .lights-section .text-box.lighting-entry-hex { flex: 1 1 0; width: 0; min-width: 0; padding: 2px 8px; font-variant-numeric: tabular-nums; }
-.lights-section .text-box.lighting-entry-hex { margin-left: 6px; }
+.lights-section .text-box.lighting-entry-hex { margin-inline-start: 6px; }
 
 /* A palette (10973-11056, 11730-11815): its title semibold 6 over the
    colors, the colors wrapping 8 over the buttons, each 10 inside the
@@ -263,7 +263,7 @@
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
-    margin: 0 8px 8px 0;
+    margin-block: 0 8px; margin-inline: 0 8px;
     padding: 10px;
     border: var(--Hairline) solid var(--ControlStrokeColorDefaultBrush);
     border-radius: 8px;
@@ -289,13 +289,13 @@
 .lights-section .lighting-palette-buttons { display: flex; align-items: center; margin-bottom: 8px; }
 .lights-section .ui-button.lighting-palette-add,
 .lights-section .ui-button.lighting-palette-reset { flex: none; padding: 4px 10px; }
-.lights-section .ui-button.lighting-palette-reset { margin-left: 8px; }
-.lights-section .lighting-palette-buttons .ui-button > .ui-symbol { margin: 0 4px 0 -2px; }
+.lights-section .ui-button.lighting-palette-reset { margin-inline-start: 8px; }
+.lights-section .lighting-palette-buttons .ui-button > .ui-symbol { margin-block: 0 0; margin-inline: -2px 4px; }
 
 /* LightbarGamesLine (11888-11890): 13 in the tertiary color, wrapping, 4
    over and under and 8 short of the right. */
 .lights-section .lightbar-games-line {
-    margin: 4px 8px 4px 0;
+    margin-block: 4px 4px; margin-inline: 0 8px;
     color: var(--TextFillColorTertiaryBrush);
     font-size: 13px;
     overflow-wrap: break-word;
@@ -309,20 +309,20 @@
    Ellipse draws its stroke inside its bounds (wpf Ellipse.cs 109-116), as
    a border does here. */
 .led-pattern { display: inline-flex; align-items: center; }
-.led-pips { display: inline-flex; align-items: center; flex: none; margin-right: 6px; }
-.led-pip { box-sizing: border-box; flex: none; width: 6px; height: 6px; margin-right: 3px; border-radius: 50%; }
+.led-pips { display: inline-flex; align-items: center; flex: none; margin-inline-end: 6px; }
+.led-pip { box-sizing: border-box; flex: none; width: 6px; height: 6px; margin-inline-end: 3px; border-radius: 50%; }
 .led-pip.on { background: var(--EmberBrush); }
 .led-pip.off { border: 1px solid var(--SteelLineBrush); }
 .led-pip.auto { border: 1px solid var(--EmberBrush); }
 
 /* The Audio group (pages/pad-audio.js). DzSubLabel (10659-10663): 154
    wide, 16 in, in the sub-row color. */
-.lights-section .dz-label.dz-sub-label { width: 154px; margin-left: 16px; color: var(--SubRowTextBrush); }
+.lights-section .dz-label.dz-sub-label { width: 154px; margin-inline-start: 16px; color: var(--SubRowTextBrush); }
 /* Test and Stop All Sounds (13047-13054): plain Buttons padded 10 by 4,
    6 apart. */
 .lights-section .audio-test-row { display: flex; align-items: center; }
 .lights-section .ui-button.audio-test-button { padding: 4px 10px; }
-.lights-section .ui-button.audio-stop-all { margin-left: 6px; }
+.lights-section .ui-button.audio-stop-all { margin-inline-start: 6px; }
 /* A crossfeed level's cutoff and feed after its name (13094-13139): the
    markup's own two spaces before them, in the tertiary color. */
 .crossfeed-spec { white-space: pre; color: var(--TextFillColorTertiaryBrush); }
@@ -361,14 +361,14 @@
 .lights-section .eq-col-head { color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
 .lights-section .eq-bands { margin-bottom: 6px; }
 .lights-section .eq-band { margin: 1px 0; }
-.lights-section .eq-dock { display: flex; align-items: center; min-width: 0; margin-right: 6px; }
+.lights-section .eq-dock { display: flex; align-items: center; min-width: 0; margin-inline-end: 6px; }
 .lights-section .eq-dock > .eq-fill { flex: 1 1 auto; min-width: 0; }
 .lights-section .ui-button.eq-remove { justify-self: start; padding: 2px 6px; }
 /* The buttons (13306-13321), 6 apart, then the last import's words in
    the secondary color and the steps in the tertiary, 12 and wrapping, 6
    under what is over them, the steps 620 wide at the most. */
 .lights-section .eq-buttons { display: flex; align-items: center; }
-.lights-section .eq-buttons > .ui-button + .ui-button { margin-left: 6px; }
+.lights-section .eq-buttons > .ui-button + .ui-button { margin-inline-start: 6px; }
 .lights-section .eq-status { margin-top: 6px; font-size: 12px; color: var(--TextFillColorSecondaryBrush); overflow-wrap: anywhere; }
 .lights-section .eq-how-to { margin-top: 6px; max-width: 620px; font-size: 12px; color: var(--TextFillColorTertiaryBrush); overflow-wrap: anywhere; }
 /* The Sound Macros line (13371-13400): New Sound Macro padded 14 by 0, at
@@ -380,11 +380,11 @@
 .lights-section .ui-button.sound-macro-new { display: block; margin: 4px 0 8px; padding: 0 14px; }
 .lights-section .sound-macro-rows { display: flex; flex-direction: column; }
 .lights-section .ui-button.sound-macro-row {
-    display: flex; align-items: center; justify-content: flex-start; margin-bottom: 4px; padding: 5px 8px; text-align: left;
+    display: flex; align-items: center; justify-content: flex-start; margin-bottom: 4px; padding: 5px 8px; text-align: start;
 }
-.lights-section .sound-macro-glyph { flex: none; margin-right: 8px; }
+.lights-section .sound-macro-glyph { flex: none; margin-inline-end: 8px; }
 .lights-section .sound-macro-name { font-weight: 600; }
-.lights-section .sound-macro-files { margin-left: 10px; font-size: 12px; color: var(--TextFillColorTertiaryBrush); }
+.lights-section .sound-macro-files { margin-inline-start: 10px; font-size: 12px; color: var(--TextFillColorTertiaryBrush); }
 
 /* A haptic-tone pad's gates (12773 and 12923): 8 over what follows. */
 .lights-section .audio-gate { margin-bottom: 8px; }
@@ -396,11 +396,11 @@
    ember icon button with its glyph in ember, stands right after it. */
 .lights-section .picker-grid { display: grid; align-items: center; }
 .lights-section .picker-grid > * { grid-area: 1 / 1; }
-.lights-section .ui-combo.audio-input-picker { padding: 2px 0 2px 4px; }
+.lights-section .ui-combo.audio-input-picker { padding-block: 2px 2px; padding-inline: 4px 0; }
 .lights-section .picker-words {
     position: relative;
     min-width: 0;
-    margin: 0 34px 0 9px;
+    margin-block: 0 0; margin-inline: 9px 34px;
     overflow: hidden;
     color: var(--TextFillColorPrimaryBrush);
     font-size: 14px;
@@ -415,7 +415,7 @@
    in and 12 from the end, 4 up into the row over it and 8 over what
    follows, cut short with an ellipsis. */
 .lights-section .audio-device-line {
-    margin: -4px 12px 8px 182px;
+    margin-block: -4px 8px; margin-inline: 182px 12px;
     overflow: hidden;
     color: var(--TextFillColorSecondaryBrush);
     font-size: 12px;

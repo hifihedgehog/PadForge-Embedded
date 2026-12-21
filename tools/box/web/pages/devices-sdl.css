@@ -74,7 +74,7 @@
    pressed the pressed fill and words. It leads the foot (AtEnd False,
    Dialogs.xaml 66), where the others stand at its end. */
 .sdl-dialog .pr-dlg-foot > .ui-button.sdl-open-file {
-    margin-right: auto;
+    margin-inline-end: auto;
     min-height: 36px;
     padding: 0 16px;
     border-color: transparent;

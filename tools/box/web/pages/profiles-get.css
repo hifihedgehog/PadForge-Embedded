@@ -13,7 +13,7 @@
 .gp-dialog .gp-tabs { align-self: center; }
 /* DialogSegmentRadio (Dialogs.xaml 448-451): 30 tall at the least with 14
    at its sides. */
-.gp-dialog .gp-tabs > .segment { min-height: 30px; padding-left: 14px; padding-right: 14px; }
+.gp-dialog .gp-tabs > .segment { min-height: 30px; padding-inline-start: 14px; padding-inline-end: 14px; }
 .gp-dialog .gp-pane { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 
 /* Starters (99-127): the list 12 in, its rows DialogOptionItem
@@ -29,7 +29,7 @@
     color: var(--TextFillColorPrimaryBrush);
     cursor: pointer;
 }
-.gp-dialog .gp-starters[data-ui-bar] > .gp-starter { margin-right: 16px; }
+.gp-dialog .gp-starters[data-ui-bar] > .gp-starter { margin-inline-end: 16px; }
 .gp-dialog .gp-starter:hover { background: var(--SteelCardHoverBrush); }
 .gp-dialog .gp-starter.picked { background: var(--EmberCardPickBrush); border-color: var(--EmberEdgeBrush); }
 .gp-dialog .gp-starter-line { display: flex; align-items: center; min-width: 0; }
@@ -44,7 +44,7 @@
     display: flex;
     align-items: center;
     min-height: 22px;
-    margin-left: 10px;
+    margin-inline-start: 10px;
     padding: 0 9px;
     border: var(--Hairline) solid var(--SteelPillLineBrush);
     border-radius: 11px;
@@ -65,7 +65,7 @@
 .gp-dialog .gp-flame { position: absolute; left: 11.5px; top: 11.5px; stroke: rgba(255, 255, 255, 0.545); }
 .gp-dialog .gp-cold-title { margin-top: 12px; font-size: 14px; font-weight: 600; text-align: center; }
 .gp-dialog .gp-cold-body { max-width: 320px; margin-top: 8px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; text-align: center; overflow-wrap: break-word; }
-.gp-dialog .gp-cold-hosts { margin-top: 10px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; line-height: 18px; text-align: left; }
+.gp-dialog .gp-cold-hosts { margin-top: 10px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; line-height: 18px; text-align: start; }
 .gp-dialog .ui-button.gp-enable { min-width: 90px; margin-top: 14px; }
 
 /* Import a File (135-178): the drop tile fills the body, 24 at its sides

@@ -6,7 +6,7 @@
 
 /* The section's ScrollViewer (13457): 36 at its sides. pad.css gives the
    scroll bar's gutter as --pad-gutter. */
-.macros-section { padding: 0 calc(36px - var(--pad-gutter)) 0 36px; }
+.macros-section { padding-block: 0 0; padding-inline: 36px calc(36px - var(--pad-gutter)); }
 
 /* A row of a setting in this section (13459-13480), which the editor's
    blocks and its Do part build: a FlexLinePanel (Controls/FlexLinePanel.cs)
@@ -30,7 +30,7 @@
     flex: none;
     box-sizing: border-box;
     width: 190px;
-    margin-right: 12px;
+    margin-inline-end: 12px;
     color: var(--TextFillColorPrimaryBrush);
     overflow-wrap: break-word;
 }
@@ -38,8 +38,8 @@
 /* FlexLinePanel.AtEnd with EndsApart (FlexLinePanel.cs 227-253): the end
    parts that close a line stand against its end, the line's leftover
    before the first of them. */
-.macros-section .row-option-end { margin-left: auto; }
-.macros-section .row-option-end ~ .row-option-end { margin-left: 0; }
+.macros-section .row-option-end { margin-inline-start: auto; }
+.macros-section .row-option-end ~ .row-option-end { margin-inline-start: 0; }
 
 /* RowOptionResetMargin (13476): the reset stands 10 after the control. A
    part's margin lies inside the room FlexLinePanel gives it (265-268), so
@@ -49,7 +49,7 @@
     flex: none;
     display: flex;
     align-items: center;
-    padding-left: 10px;
+    padding-inline-start: 10px;
 }
 
 /* A picker in this section is 34 tall at the least (13477-13480). */
@@ -86,7 +86,7 @@
     display: flex;
     align-items: center;
     min-height: 32px;
-    margin: 4px 0 0 12px;
+    margin-block: 4px 0; margin-inline: 12px 0;
 }
 
 /* ListHeadSwitch (99-118): the head's words, 12 SemiBold in the tertiary
@@ -122,9 +122,9 @@
     width: 28px;
     height: 28px;
 }
-.macros-section .macros-list-more { margin-left: auto; }
+.macros-section .macros-list-more { margin-inline-start: auto; }
 /* The menus' head (13549-13567) has no More, so New Menu takes the room. */
-.macros-section .macros-list-rule .macros-list-add { margin-left: auto; }
+.macros-section .macros-list-rule .macros-list-add { margin-inline-start: auto; }
 .macros-section .macros-list-add,
 .macros-section .macros-list-add:hover:not(:disabled),
 .macros-section .macros-list-add:focus-visible,
@@ -174,7 +174,7 @@
     flex: none;
     width: 8px;
     height: 8px;
-    margin-right: 10px;
+    margin-inline-end: 10px;
     border-radius: 50%;
     background: var(--EmberBrush);
 }
@@ -190,7 +190,7 @@
    Layer and a menu's style, 13 in the tertiary color, 8 after the name. */
 .macros-section .macros-list-end {
     flex: none;
-    margin-left: 8px;
+    margin-inline-start: 8px;
     color: var(--TextFillColorTertiaryBrush);
     font-size: 13px;
     font-weight: 400;
@@ -250,7 +250,7 @@
 .macros-section .macros-head {
     display: flex;
     align-items: center;
-    margin: 14px 12px 14px 20px;
+    margin-block: 14px 14px; margin-inline: 20px 12px;
 }
 
 /* The name's FlexLinePanel (13679-13681): the name and its pencil 2 apart
@@ -279,7 +279,7 @@
     box-sizing: border-box;
     min-width: 40px;
     max-width: 100%;
-    margin: 0 0 0 -5px;
+    margin-block: 0 0; margin-inline: -5px 0;
     padding: 1px 6px;
     border: var(--Hairline) solid transparent;
     border-radius: 4px;
@@ -291,7 +291,7 @@
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     line-height: normal;
-    text-align: left;
+    text-align: start;
     field-sizing: content;
     outline: none;
 }
@@ -304,7 +304,7 @@
    10 after. */
 .macros-section .macros-head-enabled {
     flex: none;
-    margin: 0 10px 0 12px;
+    margin-block: 0 0; margin-inline: 12px 10px;
     color: var(--TextFillColorSecondaryBrush);
 }
 .macros-section .macros-head .switch-check-box { flex: none; }
@@ -314,7 +314,7 @@
    secondary text color, which its triggers turn primary under the pointer
    and with the keyboard's focus. */
 .macros-section .macros-head-reset,
-.macros-section .macros-head-more { flex: none; margin-left: 8px; }
+.macros-section .macros-head-more { flex: none; margin-inline-start: 8px; }
 .macros-section .macros-head-more { color: var(--TextFillColorSecondaryBrush); }
 
 /* An EditorBlock (132-139): a hairline over it in the card's stroke, 20 at
@@ -323,7 +323,7 @@
    block's rows. Repeat's head stands 10 under what is over it and 2 over
    its rows (16323). */
 .macros-section .macros-block {
-    padding: 14px 12px 14px 20px;
+    padding-block: 14px 14px; padding-inline: 20px 12px;
     border-top: var(--Hairline) solid var(--CardStrokeColorDefaultBrush);
 }
 .macros-section .macros-block-head {
@@ -356,7 +356,7 @@
    (App.xaml 1103-1110) set to 30 high at the least and no margin. While
    it records, the hint at 12 in the secondary color and the recorder's
    words in SemiBold, each 4 over what follows (13756-13764). */
-.macros-section .ui-button.macro-actions-record.macros-record { min-height: 30px; margin-left: 0; }
+.macros-section .ui-button.macro-actions-record.macros-record { min-height: 30px; margin-inline-start: 0; }
 .macros-section .macros-record-hint { margin-bottom: 4px; font-size: 12px; color: var(--TextFillColorSecondaryBrush); }
 .macros-section .macros-record-live { margin-bottom: 4px; font-weight: 600; }
 .macros-section .macros-and { color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
@@ -374,7 +374,7 @@
     box-sizing: border-box;
     max-width: 100%;
     min-height: 30px;
-    padding: 0 6px 0 12px;
+    padding-block: 0 0; padding-inline: 12px 6px;
     border: var(--Hairline) solid var(--InputChipEdgeBrush, #33506A);
     border-radius: 15px;
     background: var(--SteelRaisedBrush);
@@ -390,7 +390,7 @@
     flex: none;
     width: 22px;
     height: 22px;
-    margin-left: 6px;
+    margin-inline-start: 6px;
     border-radius: 11px;
     color: var(--TextFillColorSecondaryBrush);
 }
@@ -413,11 +413,11 @@
 .macros-section .macros-addlist-face {
     display: flex;
     align-items: center;
-    margin: 0 12px 0 10px;
+    margin-block: 0 0; margin-inline: 10px 12px;
     color: var(--TextFillColorPrimaryBrush);
     pointer-events: none;
 }
-.macros-section .macros-addlist-face > svg { margin-left: 11px; }
+.macros-section .macros-addlist-face > svg { margin-inline-start: 11px; }
 
 /* An input's name over its settings (13775-13776): 13 SemiBold in the
    secondary text, 6 under what is over it, cut short with an ellipsis. */
@@ -434,17 +434,17 @@
 /* RowOptionDeadzoneSlider (665-667): 180 wide. "%" follows its number
    with no gap (DzPercent, App.xaml 1438-1442). */
 .macros-section .ui-slider.macros-dz-slider { flex: none; width: 180px; }
-.macros-section .dz-percent.macros-dzpercent { margin-left: 0; }
+.macros-section .dz-percent.macros-dzpercent { margin-inline-start: 0; }
 
 /* Hold Time's TextBox (13862-13864): WPF-UI's, 80 wide, its padding
    TextControlThemePadding (wpfui Variables.xaml 32: 10, 8, 10, 7) and the
    text view's 2 at each side (pad-formula.css 41-55). Its ms is in the
    secondary text, 4 after it. */
 .pad-kit .text-box.macros-hold { width: 80px; padding: 8px 12px 7px; }
-.macros-section .macros-hold-unit { flex: none; margin-left: 4px; color: var(--TextFillColorSecondaryBrush); }
+.macros-section .macros-hold-unit { flex: none; margin-inline-start: 4px; color: var(--TextFillColorSecondaryBrush); }
 
 /* A FieldValueEdit with Margin 0 (13876, 13891, 16340, 16346). */
-.macros-section .field-value-edit.macros-field { margin-left: 0; }
+.macros-section .field-value-edit.macros-field { margin-inline-start: 0; }
 
 /* The custom expression's editor (13902-14234), 8 under it. */
 .macros-section .macros-formula { margin-bottom: 8px; }
@@ -477,7 +477,7 @@
 .macros-section .macros-chips { display: flex; flex-wrap: wrap; margin-bottom: 4px; }
 .macros-section .macros-chips > .ui-button {
     min-width: 28px;
-    margin: 0 3px 3px 0;
+    margin-block: 0 3px; margin-inline: 0 3px;
     padding: 2px 6px;
     font-size: 12px;
     font-variant-numeric: tabular-nums;
@@ -487,12 +487,12 @@
 /* The recipes' WrapPanel (14040), 6 under it, and MacroFormulaPresetStyle
    (14042-14046): 8 by 3 inside, 12, 4 after and 3 under it. */
 .macros-section .macros-recipes { display: flex; flex-wrap: wrap; margin-bottom: 6px; }
-.macros-section .macros-recipes > .ui-button { margin: 0 4px 3px 0; padding: 3px 8px; font-size: 12px; }
+.macros-section .macros-recipes > .ui-button { margin-block: 0 3px; margin-inline: 0 4px; padding: 3px 8px; font-size: 12px; }
 
 /* The variables' head (14099-14107): Variables in SemiBold, 8 before Add
    Variable, a plain Button 8 by 2 inside, 4 over the rows. */
 .macros-section .macros-vars-head { display: flex; align-items: center; margin-bottom: 4px; }
-.macros-section .macros-vars-title { margin-right: 8px; font-weight: 600; }
+.macros-section .macros-vars-title { margin-inline-end: 8px; font-weight: 600; }
 .macros-section .ui-button.macros-add-var { padding: 2px 8px; }
 
 /* A variable's row (14117-14125): an edge of 1 in the tertiary text with
@@ -510,9 +510,9 @@
     border-radius: 3px;
 }
 .macros-section .macros-var > * { flex: none; }
-.macros-section .macros-var-letter { margin-right: 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.macros-section .macros-var .macros-var-pick { margin-right: 8px; }
-.macros-section .macros-var .macros-var-reset { margin: 0 8px 0 4px; }
+.macros-section .macros-var-letter { margin-inline-end: 8px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.macros-section .macros-var .macros-var-pick { margin-inline-end: 8px; }
+.macros-section .macros-var .macros-var-reset { margin-block: 0 0; margin-inline: 4px 8px; }
 .macros-section .macros-var-summary {
     flex: 0 1 auto;
     min-width: 120px;
@@ -521,7 +521,7 @@
     white-space: nowrap;
     text-overflow: ellipsis;
 }
-.macros-section .ui-button.icon.macros-var-icon { margin-left: 4px; }
+.macros-section .ui-button.icon.macros-var-icon { margin-inline-start: 4px; }
 .macros-section .ui-button.icon.icon-hot:hover:not(:disabled) { border-color: var(--EmberBrush); }
 .macros-section .macros-var-glyph { color: var(--TextFillColorTertiaryBrush); }
 
@@ -538,7 +538,7 @@
     display: flex;
     flex: none;
     align-items: center;
-    margin-left: 6px;
+    margin-inline-start: 6px;
     font-size: 13px;
     font-variant-numeric: tabular-nums;
 }
@@ -564,7 +564,7 @@
    while the opener's row records. An empty TextBlock keeps its line. */
 .macros-section .menus-input-under {
     min-height: 1lh;
-    margin: 1px 0 0 4px;
+    margin-block: 1px 0; margin-inline: 4px 0;
     overflow: hidden;
     color: var(--TextFillColorSecondaryBrush);
     font-size: 12px;
@@ -576,14 +576,14 @@
 /* KeyboardThresholdTemplate (16369-16387): 4 in and 4 under, its words
    12 in the secondary text 8 before the slider, 120 wide. "%" follows
    the box with no gap (DzPercent, App.xaml 1438-1442). */
-.macros-section .menus-threshold { display: flex; align-items: center; margin: 4px 0 0 4px; }
-.macros-section .menus-threshold-label { flex: none; margin-right: 8px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; }
+.macros-section .menus-threshold { display: flex; align-items: center; margin-block: 4px 0; margin-inline: 4px 0; }
+.macros-section .menus-threshold-label { flex: none; margin-inline-end: 8px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; }
 .macros-section .ui-slider.menus-threshold-slider { flex: none; width: 120px; }
 
 /* Opens On's hold time (16624-16633): 12 after the picker, its words in
    the secondary text 8 before the box. */
-.macros-section .menus-ms { display: flex; align-items: center; margin-left: 12px; }
-.macros-section .menus-ms-label { flex: none; margin-right: 8px; color: var(--TextFillColorSecondaryBrush); }
+.macros-section .menus-ms { display: flex; align-items: center; margin-inline-start: 12px; }
+.macros-section .menus-ms-label { flex: none; margin-inline-end: 8px; color: var(--TextFillColorSecondaryBrush); }
 
 /* CardNumberBox (240-249): WPF-UI's TextBox 64 wide and 34 tall at the
    least, its digits at the right in tabular figures, Padding 8,0 and the
@@ -594,7 +594,7 @@
     width: 64px;
     min-height: 34px;
     padding: 0 10px;
-    text-align: right;
+    text-align: end;
     font-variant-numeric: tabular-nums;
 }
 .pad-kit .text-box.menus-number:not(:hover):not(:focus):not(:disabled) { background: var(--SteelFieldBrush); }
@@ -611,7 +611,7 @@
 .macros-section .menus-cell-summary {
     grid-column: 3;
     max-width: 320px;
-    margin: 0 6px 0 10px;
+    margin-block: 0 0; margin-inline: 10px 6px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -627,7 +627,7 @@
 
 /* The key's, the button's and the macro's pickers (16927, 16934 and
    16943): 8 after the kind's. */
-.macros-section .menus-cell-pick { display: inline-flex; flex: none; margin-left: 8px; }
+.macros-section .menus-cell-pick { display: inline-flex; flex: none; margin-inline-start: 8px; }
 
 /* What stands for the cell's icon (16965-16978), each 10 before what
    follows: the emoji 16 wide and centered, at 13 in the emoji faces
@@ -637,20 +637,20 @@
 .macros-section .menus-cell-emoji {
     flex: none;
     width: 16px;
-    margin-right: 10px;
+    margin-inline-end: 10px;
     text-align: center;
     font-family: "Segoe UI Emoji", "Segoe UI Symbol", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
     font-size: 13px;
 }
-.macros-section .menus-cell-glyph { flex: none; display: inline-flex; margin-right: 10px; color: var(--TextFillColorSecondaryBrush); }
-.macros-section .menus-cell-none { flex: none; margin-right: 10px; color: var(--TextFillColorTertiaryBrush); }
+.macros-section .menus-cell-glyph { flex: none; display: inline-flex; margin-inline-end: 10px; color: var(--TextFillColorSecondaryBrush); }
+.macros-section .menus-cell-none { flex: none; margin-inline-end: 10px; color: var(--TextFillColorTertiaryBrush); }
 /* Choose Icon (16979-16982): a button of WPF-UI's, centered down the line. */
 .macros-section .menus-cell-choose { flex: none; align-self: center; }
 
 /* Add Cell at the start of its line and the reset of the count at its
    end, 2 down and centered (17067-17084). */
 .macros-section .menus-cells-foot { display: flex; align-items: center; }
-.macros-section .menus-cells-foot > .macro-actions-add { margin-right: auto; }
+.macros-section .menus-cells-foot > .macro-actions-add { margin-inline-end: auto; }
 .macros-section .menus-cells-count { flex: none; margin-top: 2px; }
 
 /* The caption of the fire mode picked (17297-17299): 12 in the tertiary
@@ -658,7 +658,7 @@
    follows. */
 .macros-section .menus-fire-caption {
     max-width: 520px;
-    margin: 0 0 10px 202px;
+    margin-block: 0 10px; margin-inline: 202px 0;
     color: var(--TextFillColorTertiaryBrush);
     font-size: 12px;
     overflow-wrap: break-word;
@@ -701,7 +701,7 @@
     width: 32px;
     height: 32px;
     min-height: 32px;
-    margin-right: 4px;
+    margin-inline-end: 4px;
     padding: 0;
     font-family: "Segoe UI Emoji", "Segoe UI Symbol", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
     font-size: 16px;
@@ -710,9 +710,9 @@
    scrolling up and down only, 16 into the body's right inset, with what
    they hold 16 in from their right, so the bar stands clear of the last
    column. */
-.icon-picker-scroll { height: 180px; margin-right: -16px; overflow-x: hidden; overflow-y: auto; }
+.icon-picker-scroll { height: 180px; margin-inline-end: -16px; overflow-x: hidden; overflow-y: auto; }
 .icon-picker-scroll.tall { height: 232px; }
-.icon-picker-scroll > * { margin-right: 16px; }
+.icon-picker-scroll > * { margin-inline-end: 16px; }
 /* The tiles' panels (116, 153): TileGridPanel with MinItemWidth 40, Gap 6
    and MaxColumns 8, which gives the picker's 374 eight columns. */
 .icon-picker-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; }

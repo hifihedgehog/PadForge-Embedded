@@ -23,7 +23,7 @@
 .fs-dialog .fs-column > .setting-row { align-self: stretch; }
 /* The rows' labels (46-48 and 56-58): 50 wide at the least, 10 before the
    list, in the primary text. */
-.fs-dialog .fs-label { flex: none; min-width: 50px; margin-right: 10px; color: var(--TextFillColorPrimaryBrush); }
+.fs-dialog .fs-label { flex: none; min-width: 50px; margin-inline-end: 10px; color: var(--TextFillColorPrimaryBrush); }
 /* DialogSelect (Dialogs.xaml 180-186), which fills the row's rest
    (SettingRow.Fills). */
 .fs-dialog .fs-select { flex: 1 1 auto; min-width: 0; }
@@ -54,7 +54,7 @@
 }
 .fs-dialog .fs-progress-fill {
     position: absolute;
-    left: var(--Hairline);
+    inset-inline-start: var(--Hairline);
     top: var(--Hairline);
     bottom: var(--Hairline);
     width: calc((100% - 2 * var(--Hairline)) * var(--share, 0));

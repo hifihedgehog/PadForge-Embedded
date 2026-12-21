@@ -128,7 +128,7 @@
 .home-offer {
     display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
     margin-top: 12px;
-    padding: 12px 14px 12px 18px;
+    padding-block: 12px 12px; padding-inline: 18px 14px;
     border: var(--Hairline) solid var(--WaitEdgeBrush);
     border-radius: 12px;
     background: var(--WaitWellBrush);
@@ -137,7 +137,7 @@
 .home-offer-line { flex: 1 1 320px; min-width: 0; color: var(--TextFillColorPrimaryBrush); font-size: 14px; line-height: 1.33; }
 .home-offer-line b { font-weight: 600; }
 .home-offer .ui-button { padding: 0 14px; }
-.home-offer .ui-button.quiet { margin-left: 4px; }
+.home-offer .ui-button.quiet { margin-inline-start: 4px; }
 /* The waiting recording (RecordingWaitingCard.xaml 17-43): the recorder's
    dot, 14 across with a 2 pixel rim inside it, and the two buttons side by
    side as in their StackPanel. */
@@ -151,9 +151,9 @@
 /* The controllers' heading and the size of their cards (841-879). */
 .home-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 10px; margin: 28px 0 12px; }
 .home-heading-title { display: flex; align-items: flex-end; }
-.home-heading-count { margin: 0 0 1px 10px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
+.home-heading-count { margin-block: 0 1px; margin-inline: 10px 0; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
 .home-cards-choice { display: flex; align-items: center; }
-.home-cards-label { margin-right: 10px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
+.home-cards-label { margin-inline-end: 10px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
 
 /* The cards: a TileGridPanel of 16 between, from 470 or from 300, with
    FillRows (930-944; Controls/TileGridPanel.cs). The page sets --cols, the
@@ -257,7 +257,7 @@
 button.home-power { margin: 0; }
 .home-power .shape-icon { flex: none; }
 .home-power.round { justify-content: center; width: 32px; padding: 0; }
-.home-power .home-power-word { margin-left: 7px; }
+.home-power .home-power-word { margin-inline-start: 7px; }
 .home-power.can { cursor: pointer; }
 .home-power:not(.can) { cursor: default; }
 .home-power:not(.can):hover { opacity: 1; }
@@ -273,13 +273,13 @@ button.home-power { margin: 0; }
 }
 .home-light.offline { background: transparent; box-shadow: inset 0 0 0 1px var(--SteelMarkBrush); }
 .home-light.sending { background: var(--EmberBrush); box-shadow: 0 0 10px color-mix(in srgb, var(--EmberColor) 90%, transparent); }
-.home-device-name { flex: 1 1 auto; min-width: 0; margin-left: 6px; overflow: hidden; color: var(--TextFillColorPrimaryBrush); font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
+.home-device-name { flex: 1 1 auto; min-width: 0; margin-inline-start: 6px; overflow: hidden; color: var(--TextFillColorPrimaryBrush); font-size: 13px; white-space: nowrap; text-overflow: ellipsis; }
 .home-device-name.offline { color: var(--QuietGlyphBrush); }
-.home-device-kind { flex: none; margin-left: 6px; color: var(--TextFillColorTertiaryBrush); }
-.home-device-note { flex: none; margin-left: 8px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
-.home-device-off { flex: none; margin-left: 8px; color: var(--QuietGlyphBrush); font-size: 12px; }
-.home-device-bt { flex: none; margin-left: 6px; color: var(--TextFillColorTertiaryBrush); }
-.home-device-battery { flex: none; min-width: 34px; margin-left: 6px; color: var(--ColdBrush); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+.home-device-kind { flex: none; margin-inline-start: 6px; color: var(--TextFillColorTertiaryBrush); }
+.home-device-note { flex: none; margin-inline-start: 8px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
+.home-device-off { flex: none; margin-inline-start: 8px; color: var(--QuietGlyphBrush); font-size: 12px; }
+.home-device-bt { flex: none; margin-inline-start: 6px; color: var(--TextFillColorTertiaryBrush); }
+.home-device-battery { flex: none; min-width: 34px; margin-inline-start: 6px; color: var(--ColdBrush); font-size: 12px; text-align: end; font-variant-numeric: tabular-nums; }
 .home-device-battery.low { color: var(--WaitBrush); }
 .home-none { color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 1.33; }
 
@@ -287,17 +287,17 @@ button.home-power { margin: 0; }
    StageGlyphShape 295-312): 14 square, the quiet text at 0.65, ember at
    full while the stage carries a setting. */
 .home-chips { display: flex; align-items: center; min-width: 0; }
-.home-chip { flex: none; margin-right: 10px; color: var(--TextFillColorTertiaryBrush); opacity: 0.65; }
+.home-chip { flex: none; margin-inline-end: 10px; color: var(--TextFillColorTertiaryBrush); opacity: 0.65; }
 .home-chip.hot { color: var(--EmberBrush); opacity: 1; }
 .home-card:not(.forging) .home-chip.hot { color: var(--SubRowTextBrush); }
 
 /* The detailed card (SlotCardDetailed). */
-.home-card.detailed .home-card-head { display: flex; align-items: center; margin: 16px 12px 0 18px; }
+.home-card.detailed .home-card-head { display: flex; align-items: center; margin-block: 16px 0; margin-inline: 18px 12px; }
 .home-card.detailed .home-type-tile { width: 34px; height: 34px; }
 .home-card.detailed .home-name-block { margin: 0 12px; }
 .home-card.detailed .home-type-name { font-size: 18px; line-height: 24px; }
-.home-card.detailed .home-type-num { margin: 0 0 3px 6px; font-size: 13px; }
-.home-card.detailed .home-close { margin-left: 4px; }
+.home-card.detailed .home-type-num { margin-block: 0 3px; margin-inline: 6px 0; font-size: 13px; }
+.home-card.detailed .home-close { margin-inline-start: 4px; }
 .home-card.detailed .home-card-body { display: flex; flex: 1 1 auto; flex-wrap: wrap; align-content: stretch; gap: 14px 18px; margin: 14px 18px 16px; }
 /* FlexLinePanel parts: the stage keeps its basis of 204 and narrows only
    when a line is narrower, and the devices' column takes what is left. */
@@ -314,7 +314,7 @@ button.home-power { margin: 0; }
 .home-add-device { align-self: flex-start; min-height: 32px; margin-top: 8px; padding: 0 12px; font-size: 13px; }
 .home-wait-hint { margin: 4px 0 8px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 1.33; }
 .home-card.detailed .home-card-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; padding-top: 8px; }
-.home-counts { margin-left: auto; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
+.home-counts { margin-inline-start: auto; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
 
 /* The compact card (SlotCardCompact). */
 .home-card.compact .home-stage { height: 104px; border-width: 0 0 var(--Hairline); border-radius: 11px 11px 0 0; }
@@ -323,17 +323,17 @@ button.home-power { margin: 0; }
 .home-card.compact .home-stage-floor { background: radial-gradient(70% 70% at 50% 118%, var(--Ember8CColor) 0%, var(--Ember00Color) 72%); }
 .home-card.waiting.compact .home-stage-floor { background: radial-gradient(70% 70% at 50% 118%, var(--Wait47Color) 0%, var(--Wait00Color) 72%); }
 .home-card.compact .home-stage-cool { background: radial-gradient(34% 62% at 50% 45%, rgba(150, 170, 205, 0.161) 0%, rgba(150, 170, 205, 0) 72%); }
-.home-card.compact .home-card-body { display: flex; flex-direction: column; flex: 1 1 auto; margin: 12px 8px 8px 14px; }
+.home-card.compact .home-card-body { display: flex; flex-direction: column; flex: 1 1 auto; margin-block: 12px 8px; margin-inline: 14px 8px; }
 .home-card.compact .home-card-head { display: flex; align-items: center; }
 .home-card.compact .home-type-tile { width: 30px; height: 30px; border-radius: 8px; }
 .home-card.compact .home-name-block { margin: 0 10px; }
 .home-card.compact .home-type-name { font-size: 16px; line-height: 22px; }
-.home-card.compact .home-type-num { margin: 0 0 3px 5px; font-size: 12px; }
-.home-card.compact .home-power.round { margin-right: 6px; }
-.home-card.compact .home-first-device { margin: 8px 6px 0 0; }
-.home-card.compact .home-none { margin: 8px 6px 0 0; line-height: 24px; }
+.home-card.compact .home-type-num { margin-block: 0 3px; margin-inline: 5px 0; font-size: 12px; }
+.home-card.compact .home-power.round { margin-inline-end: 6px; }
+.home-card.compact .home-first-device { margin-block: 8px 0; margin-inline: 0 6px; }
+.home-card.compact .home-none { margin-block: 8px 0; margin-inline: 0 6px; line-height: 24px; }
 .home-card.compact .home-card-foot { display: flex; align-items: center; margin-top: auto; padding-top: 8px; }
-.home-card.compact .home-close { width: 28px; height: 28px; margin-left: auto; }
+.home-card.compact .home-close { width: 28px; height: 28px; margin-inline-start: auto; }
 
 /* Add Controller (AddControllerCard): a dashed outline, 4 on and 3 off. */
 .home-add {
@@ -363,7 +363,7 @@ button.home-power { margin: 0; }
 .home-extra-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
 .home-extra-tile { display: flex; align-items: center; padding: 0; border-color: var(--CardStrokeColorDefaultBrush); }
 .home-extra-tile.lit { border-color: var(--EmberRingFaintBrush); }
-.home-extra-open { display: flex; flex: 1; align-items: center; gap: 14px; min-width: 0; margin: 0; padding: 14px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.home-extra-open { display: flex; flex: 1; align-items: center; gap: 14px; min-width: 0; margin: 0; padding: 14px 16px; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .home-extra-square { display: flex; flex: none; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; background: var(--SteelRaisedBrush); color: var(--TextFillColorTertiaryBrush); }
 .home-extra-tile.lit .home-extra-square { background: var(--EmberTintBrush); color: var(--EmberHotBrush); }
 .home-extra-words { min-width: 0; }
@@ -371,7 +371,7 @@ button.home-power { margin: 0; }
 .home-extra-status { color: var(--TextFillColorSecondaryBrush); font-size: 13px; overflow-wrap: anywhere; }
 .home-extra-tile.lit .home-extra-status { color: var(--EmberHotBrush); font-weight: 600; }
 .home-extra-online { color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
-.home-extra-action { flex: none; min-height: 36px; margin-right: 16px; padding: 0 14px; }
+.home-extra-action { flex: none; min-height: 36px; margin-inline-end: 16px; padding: 0 14px; }
 .home-extras-line { margin-top: 14px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 .home-extras-link { margin: 0; padding: 0; border: 0; background: none; color: var(--EmberHotBrush); font: inherit; text-decoration: underline; cursor: pointer; }
 

@@ -16,7 +16,7 @@
 .pr-head > .pr-titles { flex: 1 1 240px; }
 .pr-subtitle { margin-top: 2px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 18.85px; }
 .pr-head-buttons { display: flex; align-items: flex-start; }
-.pr-new { margin-left: 12px; }
+.pr-new { margin-inline-start: 12px; }
 
 /* ProfileGridHost (245-299), 20 under the head: a TileGridPanel of equal
    columns 470 wide at the least with 16 between, a card keeping its
@@ -122,7 +122,7 @@
 
 /* CardRows (354): 20 at the start, 18 over, 12 at the end and 14 under,
    over the wash. */
-.pr-card-rows { position: relative; flex: 1 1 auto; display: flex; min-width: 0; margin: 18px 12px 14px 20px; }
+.pr-card-rows { position: relative; flex: 1 1 auto; display: flex; min-width: 0; margin-block: 18px 14px; margin-inline: 20px 12px; }
 
 /* The name's block (424-501): the name's line, the game line 6 under it,
    No controllers 8 under that, and the foot at the block's foot. */
@@ -144,7 +144,7 @@
    text, 10 after the name. */
 .pr-tag {
     flex: none;
-    margin-left: 10px;
+    margin-inline-start: 10px;
     padding: 1px 7px;
     border: var(--Hairline) solid var(--SteelPillLineBrush);
     border-radius: 5px;
@@ -177,13 +177,13 @@
    ember. Load is a button 32 tall at the least with 14 at its sides. */
 .pr-foot { display: flex; align-items: center; min-height: 32px; margin-top: 14px; }
 .pr-active { display: flex; align-items: center; }
-.pr-active > span { margin-left: 8px; color: var(--EmberHotBrush); font-size: 14px; font-weight: 600; }
+.pr-active > span { margin-inline-start: 8px; color: var(--EmberHotBrush); font-size: 14px; font-weight: 600; }
 .pr-foot > .pr-load { min-height: 32px; }
 
 /* The row of pictures (414-422): 18 after the name's block, at the
    card's top, 10 between the pictures (Controls/StillRowPanel.cs 32-34).
    pages/profiles.js sizes each picture. */
-.pr-stills { flex: none; display: flex; align-self: flex-start; gap: 10px; margin-left: 18px; }
+.pr-stills { flex: none; display: flex; align-self: flex-start; gap: 10px; margin-inline-start: 18px; }
 .pr-still { flex: none; display: flex; flex-direction: column; min-width: 0; }
 .pr-stage-box { position: relative; }
 /* The stage (69-113): corners 10, the steel ground inside its pane's
@@ -241,22 +241,22 @@
 .pr-type-name {
     flex: 0 1 auto;
     min-width: 0;
-    margin-left: 7px;
+    margin-inline-start: 7px;
     overflow: hidden;
     color: var(--TextFillColorPrimaryBrush);
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.pr-number { flex: none; margin-left: 5px; color: var(--TextFillColorSecondaryBrush); font-variant-numeric: tabular-nums; }
+.pr-number { flex: none; margin-inline-start: 5px; color: var(--TextFillColorSecondaryBrush); font-variant-numeric: tabular-nums; }
 
 /* The count of the pictures left out (392-410): 12 in the tertiary text,
    8 after the row, centered on the pictures with 26 under it. */
-.pr-more-count { flex: none; align-self: center; margin: 0 0 26px 8px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
+.pr-more-count { flex: none; align-self: center; margin-block: 0 26px; margin-inline: 8px 0; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
 
 /* More (355-356): CardIconButton (App.xaml 992-995), the quiet reset's
    32 with the glyph in the secondary text, 6 after the count, at the
    end's foot. */
-.pr-card-rows > .pr-more { flex: none; align-self: flex-end; margin-left: 6px; color: var(--TextFillColorSecondaryBrush); }
+.pr-card-rows > .pr-more { flex: none; align-self: flex-end; margin-inline-start: 6px; color: var(--TextFillColorSecondaryBrush); }
 
 /* UiContextMenu (Wpf.Ui Controls/ContextMenu/ContextMenu.xaml, App.xaml
    1565-1567), a card's More menu, as pages/pad-macros.css draws the
@@ -374,7 +374,7 @@
     background: var(--SteelBandBrush);
     color: var(--TextFillColorPrimaryBrush);
     font: inherit;
-    text-align: left;
+    text-align: start;
     cursor: pointer;
 }
 .pr-starter:hover { border-color: var(--SteelLineBrush); background: var(--SteelCardHoverBrush); }
@@ -395,14 +395,14 @@
 .pr-ways > * { flex: 1 1 calc((100% - (var(--cols, 1) - 1) * 16px) / var(--cols, 1) - 0.01px); box-sizing: border-box; min-width: 0; }
 /* A card of the row (637): CardBorder, 20 at its left, 16 over and
    under, 12 at its right, and no margin. */
-.pad-kit .card-border.pr-way { margin: 0; padding: 16px 12px 16px 20px; }
+.pad-kit .card-border.pr-way { margin: 0; padding-block: 16px 16px; padding-inline: 20px 12px; }
 /* CardTitle (ControllerIcons.xaml 221-226): 16 SemiBold in the body face. */
 .pr-way-title { color: var(--TextFillColorPrimaryBrush); font-family: var(--BodyFontFamily); font-size: 16px; font-weight: 600; white-space: nowrap; }
 
 /* The Shortcuts card's head (639-657): the title, and Reset All at the
    head's end, hanging 4 over and under the title's line. */
 .pr-way-head { display: flex; align-items: center; }
-.ui-button.pr-way-end { flex: none; margin: -4px 0 -4px auto; }
+.ui-button.pr-way-end { flex: none; margin-block: -4px -4px; margin-inline: auto 0; }
 
 /* The shortcuts (663-801): 4 under the head, and 5 into the room over Add
    Shortcut. */
@@ -420,20 +420,20 @@
    849-865). */
 .pr-sc-row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; margin: 2px 0; }
 .pr-sc-part { flex: 0 1 auto; display: flex; align-items: center; min-width: 0; min-height: 40px; overflow: clip; overflow-clip-margin: 2px; }
-.pr-sc-part.pr-sc-end { margin-left: auto; }
+.pr-sc-part.pr-sc-end { margin-inline-start: auto; }
 /* A picker's reset (703, 715 and 791), 4 after it. */
-.ui-button.pr-sc-reset { flex: none; margin-left: 4px; }
+.ui-button.pr-sc-reset { flex: none; margin-inline-start: 4px; }
 /* ShortcutWord (13-18): 13 in the tertiary text, 8 before what follows. */
-.pr-sc-word { flex: none; margin-right: 8px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+.pr-sc-word { flex: none; margin-inline-end: 8px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 
 /* The keys (727-754): a WrapPanel 420 wide at the most, which clips a key
    wider than that at 420 (wpf FrameworkElement.cs 4676-4715 and
    4889-4900). Each key stands 2 over and under, and each after the first
    stands 6 after the one before it, with a + and 6 before its chip. */
 .pr-sc-keys { flex: none; display: flex; flex-wrap: wrap; align-items: center; max-width: 420px; overflow: clip; }
-.pr-sc-key { display: flex; align-items: center; margin: 2px 0 2px 6px; }
-.pr-sc-key:first-child { margin-left: 0; }
-.pr-sc-plus { margin-right: 6px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+.pr-sc-key { display: flex; align-items: center; margin-block: 2px 2px; margin-inline: 6px 0; }
+.pr-sc-key:first-child { margin-inline-start: 0; }
+.pr-sc-plus { margin-inline-end: 6px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 /* ShortcutKey (19-31): 26 tall with corners of 7 and 9 at its sides, a
    hairline in the steel line on the band's fill, the input's name at 12
    in the primary text and the device after it in the tertiary, each run
@@ -457,19 +457,19 @@
    records, and 8 after the keys while there are any. */
 .pr-sc-note { flex: none; color: var(--TextFillColorTertiaryBrush); font-size: 13px; white-space: nowrap; }
 .pr-sc-note.recording { color: var(--EmberHotBrush); }
-.pr-sc-note.after-keys { margin-left: 8px; }
+.pr-sc-note.after-keys { margin-inline-start: 8px; }
 
 /* Record (772-774): RecordButton (App.xaml 1083-1110), the plain button
    32 tall at the least with 12 at its sides, 10 after what stands before
    it. Its face is RecordFace: the ember dot, 7 across and 8 before the
    word, a square with corners of 1 while it records. */
-.ui-button.pr-sc-record { flex: none; min-height: 32px; margin-left: 10px; padding: 0 12px; }
-.pr-sc-mark { flex: none; width: 7px; height: 7px; margin-right: 8px; border-radius: 3.5px; background: var(--EmberBrush); }
+.ui-button.pr-sc-record { flex: none; min-height: 32px; margin-inline-start: 10px; padding: 0 12px; }
+.pr-sc-mark { flex: none; width: 7px; height: 7px; margin-inline-end: 8px; border-radius: 3.5px; background: var(--EmberBrush); }
 .pr-sc-record.stop .pr-sc-mark { border-radius: 1px; }
 
 /* Clear (775-781): CardIconButton (App.xaml 992-995), the quiet reset's
    32 with its glyph in the primary text the markup sets, 6 after Record. */
-.ui-button.quiet-reset.pr-sc-clear { flex: none; margin-left: 6px; color: var(--TextFillColorPrimaryBrush); }
+.ui-button.quiet-reset.pr-sc-clear { flex: none; margin-inline-start: 6px; color: var(--TextFillColorPrimaryBrush); }
 
 /* QuietTextButton (App.xaml 1074-1082): the quiet button in the primary
    text with 14 at its sides, in the disabled text while disabled. */
@@ -480,7 +480,7 @@
 /* Add Shortcut (805-814): 8 under the shortcuts with 8 at its sides, at
    the card's left, the plus 8 before its words. */
 .ui-button.pr-sc-add { align-self: flex-start; margin-top: 8px; padding: 0 8px; }
-.pr-sc-plus-icon { flex: none; margin-right: 8px; }
+.pr-sc-plus-icon { flex: none; margin-inline-end: 8px; }
 
 /* The profile's dialog (Views/ProfileDialog.xaml), a DialogWindow
    (Views/DialogWindow.cs, Resources/Dialogs.xaml). Under it lies a clear
@@ -530,7 +530,7 @@
    secondary text, its X 16 square drawn 1.2 wide. */
 .pr-dlg-head { flex: none; display: flex; align-items: flex-start; padding: 20px 22px 0; }
 .pr-dlg-titles { flex: 1 1 auto; min-width: 0; }
-.ui-button.quiet-reset.pr-dlg-close { flex: none; margin-left: 16px; }
+.ui-button.quiet-reset.pr-dlg-close { flex: none; margin-inline-start: 16px; }
 .ui-button.quiet-reset.pr-dlg-close:not(:hover):not(:focus-visible) { color: var(--TextFillColorSecondaryBrush); }
 .pr-dlg-title { font-size: 18px; font-weight: 600; overflow-wrap: break-word; }
 .pr-dlg-subtitle { margin-top: 6px; color: var(--SubRowTextBrush); font-size: 14px; overflow-wrap: break-word; }
@@ -631,10 +631,10 @@
    cold color and 150 wide at the most, and what it became is 13 in the
    primary text 10 after it, taking the rest. */
 .pr-imp-clean { margin: 16px 24px 4px; }
-.pr-imp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; margin: 6px -24px 0 0; }
-.pr-imp-cell { display: flex; align-items: flex-start; min-width: 0; margin: 5px 24px 5px 0; }
+.pr-imp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; margin-block: 6px 0; margin-inline: 0 -24px; }
+.pr-imp-cell { display: flex; align-items: flex-start; min-width: 0; margin-block: 5px 5px; margin-inline: 0 24px; }
 .pr-imp-from { flex: none; max-width: 150px; color: var(--ColdBrush); font-size: 13px; overflow-wrap: break-word; }
-.pr-imp-to { flex: 1 1 auto; min-width: 0; margin-left: 10px; color: var(--TextFillColorPrimaryBrush); font-size: 13px; overflow-wrap: break-word; }
+.pr-imp-to { flex: 1 1 auto; min-width: 0; margin-inline-start: 10px; color: var(--TextFillColorPrimaryBrush); font-size: 13px; overflow-wrap: break-word; }
 /* The note (120): DialogNote, 10 under the lists, 24 in from the sides and
    16 over the foot. */
 .pr-imp-note { margin: 10px 24px 16px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
@@ -684,7 +684,7 @@
     box-sizing: border-box;
     width: 20px;
     height: 20px;
-    margin-right: 12px;
+    margin-inline-end: 12px;
     border: 1px solid var(--ControlStrongStrokeColorDefault);
     border-radius: 50%;
     background: var(--ControlAltFillColorSecondary);
@@ -692,11 +692,11 @@
 .pr-cf-mark::after {
     content: "";
     position: absolute;
-    left: 50%;
+    inset-inline-start: 50%;
     top: 50%;
     width: 11px;
     height: 11px;
-    margin: -5.5px 0 0 -5.5px;
+    margin-block: -5.5px 0; margin-inline: -5.5px 0;
     border-radius: 50%;
     background: var(--TextOnAccentFillColorPrimary);
     opacity: 0;
@@ -731,7 +731,7 @@
 
 /* DialogLabel (124-130): 150 wide and 10 before what it names, in the
    middle of its row, its words wrapping. */
-.pr-dialog .pr-dlg-label { flex: none; width: 150px; margin-right: 10px; overflow-wrap: break-word; }
+.pr-dialog .pr-dlg-label { flex: none; width: 150px; margin-inline-end: 10px; overflow-wrap: break-word; }
 /* NameBox (ProfileDialog.xaml 37-38): DialogTextBox (164-170), WPF-UI's
    TextBox 34 tall at the least with 10 at its sides and the text view's 2,
    corners 6, taking the rest of the row (SettingRow.Fills), as the shared
@@ -762,17 +762,17 @@
     border-radius: 8px;
     background: transparent;
     color: var(--TextFillColorPrimaryBrush);
-    text-align: left;
+    text-align: start;
     cursor: pointer;
 }
 .pr-dlg-more-toggle:hover { background: var(--SteelCardHoverBrush); }
-.pr-dlg-more-toggle > svg { flex: none; margin-right: 10px; color: var(--TextFillColorSecondaryBrush); }
+.pr-dlg-more-toggle > svg { flex: none; margin-inline-end: 10px; color: var(--TextFillColorSecondaryBrush); }
 .pr-dlg-more.expanded .pr-dlg-more-toggle > svg { transform: rotate(180deg); }
 .pr-dlg-more-header { flex: none; font-size: 14px; }
 .pr-dlg-more-hint {
     flex: 1 1 auto;
     min-width: 0;
-    margin-left: 10px;
+    margin-inline-start: 10px;
     overflow: hidden;
     color: var(--TextFillColorTertiaryBrush);
     font-size: 13px;
@@ -789,12 +789,12 @@
    PadForge's dialog 560 wide. */
 .setting-row.pr-rate-row { position: relative; width: 100%; }
 .setting-row.pr-rate-row > * { flex: none; }
-.setting-row.pr-rate-row > .quiet-reset { position: absolute; top: 0; right: 0; bottom: 0; margin: auto 0; }
+.setting-row.pr-rate-row > .quiet-reset { position: absolute; top: 0; inset-inline-end: 0; bottom: 0; margin: auto 0; }
 /* PollingCustomPanel (97-110): 10 after the list, the box, Hz 8 after it
    and, 8 after that, the time between two passes in the secondary text. */
-.pr-rate-custom { display: inline-flex; align-items: center; margin-left: 10px; white-space: nowrap; }
+.pr-rate-custom { display: inline-flex; align-items: center; margin-inline-start: 10px; white-space: nowrap; }
 .pr-rate-custom > .pr-rate-unit,
-.pr-rate-custom > .pr-rate-interval { margin-left: 8px; }
+.pr-rate-custom > .pr-rate-interval { margin-inline-start: 8px; }
 .pr-rate-interval { color: var(--TextFillColorSecondaryBrush); }
 /* PollingCustomBox (98-100): WPF-UI's NumberBox (NumberBox.xaml 26-196
    and 255-292), 86 wide at the least, in the look of WPF-UI's TextBox

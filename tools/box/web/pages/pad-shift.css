@@ -18,7 +18,7 @@
 .sh-dialog .ui-combo.sh-input-chip {
     width: 100%;
     min-height: 30px;
-    padding: 0 0 0 12px;
+    padding-block: 0 0; padding-inline: 12px 0;
     border-color: var(--InputChipEdgeBrush, #33506A);
     border-radius: 15px;
     background: var(--SteelRaisedBrush);
@@ -32,7 +32,7 @@
 }
 /* Clear (139-145, 170-176): DialogClearButton (Dialogs.xaml 94-98), the
    quiet reset look 10 after the picker, in the row's flow. */
-.sh-dialog .sh-clear-slot { flex: none; display: flex; align-items: center; margin-left: 10px; }
+.sh-dialog .sh-clear-slot { flex: none; display: flex; align-items: center; margin-inline-start: 10px; }
 
 /* DialogValueEdit (Dialogs.xaml 202-244), which sets what DzValueEdit sets
    (App.xaml 1393-1433, pages/pad-mappings.css, .dz-value-edit): 13 in the
@@ -47,8 +47,8 @@
     flex: none;
     box-sizing: border-box;
     min-width: 20px;
-    margin: 0 0 0 8px;
-    padding: 2px 2px 2px 5px;
+    margin-block: 0 0; margin-inline: 8px 0;
+    padding-block: 2px 2px; padding-inline: 5px 2px;
     border: var(--Hairline) solid transparent;
     border-radius: 4px;
     outline: none;
@@ -59,7 +59,7 @@
     font-size: 13px;
     line-height: 1.33;
     font-variant-numeric: tabular-nums;
-    text-align: right;
+    text-align: end;
     field-sizing: content;
 }
 .sh-dialog .sh-value-edit:hover { background: var(--SteelRaisedBrush); }
@@ -68,11 +68,11 @@
 .sh-dialog .sh-value-edit:disabled { opacity: 0.45; }
 /* DialogUnit (Dialogs.xaml 245-250): 3 after its value, in the primary
    text. */
-.sh-dialog .sh-unit { flex: none; margin-left: 3px; color: var(--TextFillColorPrimaryBrush); }
+.sh-dialog .sh-unit { flex: none; margin-inline-start: 3px; color: var(--TextFillColorPrimaryBrush); }
 
 /* A check box of the More rows (267-287, 307-317) stands 150 in, where a
    row's control stands. */
-.sh-dialog .ui-check.sh-check { margin-left: 150px; }
+.sh-dialog .ui-check.sh-check { margin-inline-start: 150px; }
 
 /* A head with a button at its end (290-294, 390-399): a DockPanel whose
    head, DialogHead3 (Dialogs.xaml 140-146), takes the room the button
@@ -97,7 +97,7 @@
     align-items: center;
     box-sizing: border-box;
     min-height: 40px;
-    padding: 0 6px 0 12px;
+    padding-block: 0 0; padding-inline: 12px 6px;
     border-top: var(--Hairline) solid var(--SteelPaneLineBrush);
     color: var(--TextFillColorPrimaryBrush);
     cursor: default;
@@ -141,7 +141,7 @@
     background: var(--SteelFieldBrush);
 }
 .sh-dialog .sh-swatch-fill { position: absolute; inset: 0; border-radius: 5px; }
-.sh-dialog .sh-hex-label { flex: none; margin: 0 10px 0 12px; }
+.sh-dialog .sh-hex-label { flex: none; margin-block: 0 0; margin-inline: 12px 10px; }
 /* The hex box (417-422): DialogTextBox (Dialogs.xaml 164-170) 110 wide,
    34 tall at the least, 10 at its sides and the text view's 2, corners 6,
    in tabular figures. None, while it is empty, is in the placeholder's
@@ -161,7 +161,7 @@
 .sh-dialog .sh-channel.red { color: var(--ChannelRedBrush, #EF5350); }
 .sh-dialog .sh-channel.green { color: var(--ChannelGreenBrush, #66BB6A); }
 .sh-dialog .sh-channel.blue { color: var(--ChannelBlueBrush, #42A5F5); }
-.sh-dialog .setting-row > .ui-slider.sh-rgb-slider { margin-left: 6px; }
+.sh-dialog .setting-row > .ui-slider.sh-rgb-slider { margin-inline-start: 6px; }
 
 /* The foot (70-87): DialogFootPanel (Dialogs.xaml 27-31), whose parts
    stand in the middle of their line. Delete Layer leads it, and Cancel
@@ -170,7 +170,7 @@
    leave from a basis of 160, 13 in the wait color, its words wrapping
    (DialogFootNote and DialogNote, 147-163). */
 .sh-dialog .pr-dlg-foot.sh-foot { align-items: center; }
-.sh-dialog .sh-foot > .sh-hint + .pr-dlg-button { margin-left: auto; }
+.sh-dialog .sh-foot > .sh-hint + .pr-dlg-button { margin-inline-start: auto; }
 .sh-dialog .sh-hint {
     flex: 1 0 160px;
     min-width: 0;

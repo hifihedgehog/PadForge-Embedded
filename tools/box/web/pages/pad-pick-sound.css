@@ -21,8 +21,8 @@
 /* The Name (64-65), 12 after Play, in the room the Package leaves, cut
    short with an ellipsis, and the Package (66-68), 12 after it, at 13 in
    the tertiary text and never bold. */
-.ps-row > .ps-name { flex: 1 1 auto; min-width: 0; margin-left: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.ps-row > .ps-package { flex: none; margin-left: 12px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; font-weight: 400; }
+.ps-row > .ps-name { flex: 1 1 auto; min-width: 0; margin-inline-start: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ps-row > .ps-package { flex: none; margin-inline-start: 12px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; font-weight: 400; }
 
 /* Browse Files (32-34): DialogQuietButton (Dialogs.xaml 59-67) on
    QuietPlainButton (App.xaml 947-958), as the SDL mapping dialog's Open
@@ -32,7 +32,7 @@
    and pressed the pressed fill and words. It leads the foot (AtEnd
    False, Dialogs.xaml 66), where Cancel and Use Sound stand at its end. */
 .ps-dialog .pr-dlg-foot > .ui-button.ps-browse {
-    margin-right: auto;
+    margin-inline-end: auto;
     min-height: 36px;
     padding: 0 16px;
     border-color: transparent;
