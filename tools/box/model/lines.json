@@ -7410,5 +7410,116 @@
     },
     "prefix": "namespace PadForge.Views\n{\n    internal static partial class KBMPreviewView\n    {",
     "suffix": "    }\n}"
+  },
+  {
+    "name": "MapKeyLightsDialog.Values.cs",
+    "source": "PadForge.App/Views/MapKeyLightsDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 23
+      },
+      {
+        "text": "    // The box's dialog: PadForge's lines, with the box's\n    // InitializeComponent for what MapKeyLightsDialog.xaml gives them, and\n    // with the box's key handlers in place of the window's (44-45 and\n    // 65-94), which read the key's window message: the page sends the\n    // key it took instead (MapKeyLights.cs). DialogWindow (24) is\n    // PadForge's frame for its dialogs, which the page draws, so the\n    // dialog is the Window the frame is.\n    public partial class MapKeyLightsDialog : Window\n    {\n        // The one control the lines set, as MapKeyLightsDialog.xaml names it\n        // (97-99). The lines read no other named part.\n        internal System.Windows.Controls.TextBlock NoteText;\n\n        /// <summary>MapKeyLightsDialog.xaml as WPF loads it, as far as these\n        /// lines read and set it: the dialog's title (9), and NoteText, which\n        /// starts collapsed (97). The page draws the rest from the view model\n        /// the dialog's DataContext is (43), and runs the buttons and the keys\n        /// through its calls (MapKeyLights.cs).</summary>\n        public void InitializeComponent()\n        {\n            Title = Strings.Instance.MapKeyLights_Title;\n            NoteText = new System.Windows.Controls.TextBlock { Name = \"NoteText\", Visibility = Visibility.Collapsed };\n        }\n"
+      },
+      {
+        "first": 26,
+        "last": 43
+      },
+      {
+        "text": "            // 44-45: the window's key handlers, which the page's keys reach in\n            // their place (MapKeyLights.cs)."
+      },
+      {
+        "first": 46,
+        "last": 64
+      },
+      {
+        "text": "        // 65-94: the window's key handlers, which read the key's window\n        // message. The box's take the key the page sends (MapKeyLights.cs)."
+      },
+      {
+        "first": 95,
+        "last": 172
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "8": "using System.Windows.Interop;",
+      "14": "namespace PadForge.Views",
+      "15": "{",
+      "23": "/// </summary>",
+      "24": "public partial class MapKeyLightsDialog : DialogWindow",
+      "25": "{",
+      "26": "private sealed class ExportFile",
+      "37": "private readonly MapKeyLightsViewModel _vm;",
+      "39": "internal MapKeyLightsDialog(OutputPath path, string deviceName)",
+      "41": "InitializeComponent();",
+      "43": "DataContext = _vm;",
+      "44": "PreviewKeyDown += OnPreviewKeyDown;",
+      "45": "PreviewKeyUp += OnPreviewKeyUp;",
+      "46": "Closed += (_, _) => _vm.Dispose();",
+      "49": "private void StartButton_Click(object sender, RoutedEventArgs e)",
+      "54": "Keyboard.Focus(this);",
+      "63": "private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();",
+      "65": "// ",
+      "67": "private void OnPreviewKeyDown(object sender, KeyEventArgs e)",
+      "85": "private void OnPreviewKeyUp(object sender, KeyEventArgs e)",
+      "94": "}",
+      "96": "private void NameFrom(int scanKey, int vk)",
+      "106": "private void ExportButton_Click(object sender, RoutedEventArgs e)",
+      "116": "if (dlg.ShowDialog(this) != true) return;",
+      "130": "private void ImportButton_Click(object sender, RoutedEventArgs e)",
+      "137": "if (dlg.ShowDialog(this) != true) return;",
+      "158": "private void ShowNote(string text)",
+      "164": "private static string SafeFileName(string s)",
+      "171": "}",
+      "172": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "DevicesPage.MapKeyLights.cs",
+    "source": "PadForge.App/Views/DevicesPage.xaml.cs",
+    "parts": [
+      {
+        "first": 6,
+        "last": 7
+      },
+      {
+        "first": 12,
+        "last": 13
+      },
+      {
+        "text": "    /// <summary>The Devices page's Map Key Lights, which opens the Map Key\n    /// Lights dialog for the selected device, by the page's own lines. The\n    /// box makes one page for the Devices view model\n    /// (PageRoot.SdlMapping.cs). ShowDialog waits until the dialog\n    /// closes, and the page shows the dialog instead\n    /// (MapKeyLights.cs).</summary>\n    public partial class DevicesPage : UserControl\n    {"
+      },
+      {
+        "first": 1073,
+        "last": 1080
+      },
+      {
+        "text": "            // 1081: ShowDialog.\n            ShowMapKeyLightsDialog(dlg);"
+      },
+      {
+        "first": 1082,
+        "last": 1082
+      }
+    ],
+    "check": {
+      "6": "using System.Windows;",
+      "7": "using System.Windows.Controls;",
+      "12": "namespace PadForge.Views",
+      "13": "{",
+      "24": "public partial class DevicesPage : UserControl",
+      "1073": "private void MapKeyLights_Click(object sender, RoutedEventArgs e)",
+      "1075": "var row = (DataContext as PadForge.ViewModels.DevicesViewModel)?.SelectedDevice;",
+      "1077": "PadForge.Common.Input.Peripherals.PeripheralLightMaps.ForRow(",
+      "1078": "PadForge.Common.Input.Peripherals.PeripheralOutputs.Links.For(row.InstanceGuid), out var path);",
+      "1079": "if (map == null) return;",
+      "1080": "var dlg = new MapKeyLightsDialog(path, row.DeviceName) { Owner = Window.GetWindow(this) };",
+      "1081": "dlg.ShowDialog();",
+      "1082": "}"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
   }
 ]
