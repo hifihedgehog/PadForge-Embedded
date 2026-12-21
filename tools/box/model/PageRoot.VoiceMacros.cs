@@ -31,9 +31,9 @@ public sealed partial class PageRoot
         // the three settings under More.
         gw.Only[typeof(RegisterVoicePhraseDialog)] = RegisterVoicePhraseDialog.PageMembers;
         gw.Only[typeof(RegisterVoicePhraseDialog.PhraseRow)] = new[] { "Phrase", "Name", "IsActive" };
-        // Register (RegisterVoicePhraseDialog.xaml 75-77). No arg.
+        // Register (RegisterVoicePhraseDialog.xaml 77-79). No arg.
         Add(gw, typeof(RegisterVoicePhraseDialog), "RegisterButton_Click", (o, _, _) => ((RegisterVoicePhraseDialog)o).PressRegister());
-        // Enter in the phrase or the name box (70 and 74). No arg.
+        // Enter in the phrase or the name box (72 and 76). No arg.
         Add(gw, typeof(RegisterVoicePhraseDialog), "PhraseBox_KeyDown", (o, _, _) => ((RegisterVoicePhraseDialog)o).PressEnter());
         // A row's Remove (102-104). arg: { "$ref": row }.
         Add(gw, typeof(RegisterVoicePhraseDialog), "RemoveButton_Click", (o, a, ids) =>

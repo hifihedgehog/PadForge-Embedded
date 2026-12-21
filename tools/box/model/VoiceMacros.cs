@@ -138,7 +138,7 @@ namespace PadForge.Views
         public string HeardConfidenceBrush => HeardConfidence.ResourceKeyOf(TextBlock.ForegroundProperty) as string ?? "";
 
         /// <summary>The phrase to say and its button's name
-        /// (RegisterVoicePhraseDialog.xaml 67-74). The page sets each as it is
+        /// (RegisterVoicePhraseDialog.xaml 69-76). The page sets each as it is
         /// typed in, so Register and Enter read what was typed
         /// (197-199).</summary>
         public string PhraseBoxText
@@ -235,7 +235,7 @@ namespace PadForge.Views
         /// after does nothing, as a closed window takes no click.</summary>
         internal bool Shut;
 
-        /// <summary>Register (75-77).</summary>
+        /// <summary>Register (RegisterVoicePhraseDialog.xaml 77-79).</summary>
         internal void PressRegister()
         {
             if (Shut) return;
@@ -243,7 +243,7 @@ namespace PadForge.Views
             Changed();
         }
 
-        /// <summary>Enter in either box (70 and 74), which PhraseBox_KeyDown
+        /// <summary>Enter in either box (72 and 76), which PhraseBox_KeyDown
         /// takes as Register (220-227). The page sends no other key, since the
         /// handler acts on none.</summary>
         internal void PressEnter()
