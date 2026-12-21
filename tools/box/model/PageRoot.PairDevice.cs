@@ -45,11 +45,25 @@ public sealed partial class PageRoot
         }
     }
 
-    void FollowPairQuestion() =>
+    /// <summary>Names the question again as the request, the dialog or its
+    /// family changes. A question the dialog held that BlueZ still holds
+    /// once the dialog has closed or shows another family is answered no:
+    /// PadForge writes nothing to a pad unless Pair is pressed, and BlueZ's
+    /// plugin drops the pad it made for the question on a no
+    /// (sixaxis.c 266-320).</summary>
+    void FollowPairQuestion()
+    {
+        var was = _pairQuestion;
         PairQuestion = Bluetooth.Prompt is { Kind: "service" } p
             && string.Equals(p.Code, PairBus.HidUuid, StringComparison.OrdinalIgnoreCase)
             && _pairDevice is { Shut: false, BoxFamily: false, Family: 1 or 2 }
             ? p : null;
+        if (was != null && _pairQuestion == null && ReferenceEquals(Bluetooth.Prompt, was))
+        {
+            BoxCore.Line("pair: the cable question went unanswered by Pair, answered no");
+            _bluetooth?.Answer(was, false, null);
+        }
+    }
 
     /// <summary>Follows the box's Pair dialog from the constructor: as it
     /// opens, PadForge's dialog is made as MainWindow makes it
