@@ -17,8 +17,10 @@
 // picture's address and the window into it (38-53), and its card lets the
 // picture show through at line 59's 0x99. The look in force reads the
 // picture too, for Home's engine card (SetEngineCard, ThemeManager.cs
-// 363-389) and for the backdrop behind the page (ThemeBackdrop.cs), and the
-// box draws neither with it yet.
+// 363-389) and for the backdrop behind the page (ThemeBackdrop.cs). The
+// backdrop's picture goes to the page by its address, which the look names
+// (PageLook.cs). Home's engine card stays opaque on the box, since
+// SetEngineCard reads the picture's pixels.
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -322,8 +324,10 @@ namespace BoxModel
 {
     /// <summary>The pictures the gallery's tiles show, by a key made from
     /// their bytes, which the page server gives an admitted page
-    /// (PageServer.ThemePicturePath). The model thread offers them each time
-    /// the gallery is sent, and the server's threads read them. A theme's
+    /// (PageServer.ThemePicturePath), and the picture of the look in force,
+    /// which the backdrop shows (PageLook.cs). The model thread offers the
+    /// tiles' pictures each time the gallery is sent and the look's each
+    /// time a look goes on, and the server's threads read them. A theme's
     /// picture is the entry its settings name, else its first PNG or JPEG
     /// (ThemeFile.cs 214-233), and WPF decodes it by its first bytes with
     /// any decoder Windows has (PresentationCore/System/Windows/Media/
@@ -336,6 +340,17 @@ namespace BoxModel
     {
         static readonly ConditionalWeakTable<byte[], string> s_keys = new();
         static volatile IReadOnlyDictionary<string, byte[]> s_offered = new Dictionary<string, byte[]>();
+        static volatile Offered s_look;
+
+        /// <summary>The look's picture with its key, kept apart from the
+        /// tiles', so a gallery sent later does not take it away and the
+        /// page can show it before the gallery is ever sent.</summary>
+        sealed class Offered
+        {
+            internal Offered(string key, byte[] bytes) { Key = key; Bytes = bytes; }
+            internal readonly string Key;
+            internal readonly byte[] Bytes;
+        }
 
         internal static string KeyOf(byte[] bytes)
         {
@@ -345,10 +360,18 @@ namespace BoxModel
 
         internal static void Offer(Dictionary<string, byte[]> pictures) => s_offered = pictures;
 
+        /// <summary>Offers the look's picture, or none when the key is null.</summary>
+        internal static void OfferLook(string key, byte[] bytes) => s_look = key == null ? null : new Offered(key, bytes);
+
         internal static bool TryGet(string key, out byte[] bytes, out string type)
         {
             type = null;
-            if (!s_offered.TryGetValue(key, out bytes)) return false;
+            if (!s_offered.TryGetValue(key, out bytes))
+            {
+                var look = s_look;
+                if (look == null || !string.Equals(look.Key, key, StringComparison.Ordinal)) return false;
+                bytes = look.Bytes;
+            }
             type = TypeOf(bytes);
             return type != null;
         }
