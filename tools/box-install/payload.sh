@@ -50,8 +50,15 @@ done
 rg="${SOURCES:-$repo/../sources}/raw-gadget"
 rgc="$(git -C "$rg" rev-parse --short=7 "${RAWGADGET:-8c6de54}")"
 pfc="$(git -C "$C/pf" rev-parse --short=9 HEAD)"
+# The build's identity, which About shows and the update compares
+# (StampBoxBuildIdentity in BoxModel.csproj): the count of the commits the
+# box and its page are built from together, so a new commit on either branch
+# counts up, and the box commit's hashes.
+boxbuild="$(git -C "$repo" rev-list --count HEAD "$pagecommit")"
+boxsha="$(git -C "$repo" rev-parse HEAD)"
 
 mkdir -p "$C/logs"
+BOXBUILD="$boxbuild" BOXCOMMIT="$commit" BOXSHA="$boxsha" \
 RID=linux-arm64 bash "$repo/tools/box/corecheck/build/corebuild.sh" "$repo/tools/box/model" \
     "$C/work-payload" "$C/logs/payload-$commit.log" > "$C/logs/payload-$commit.out" 2>&1 || true
 if ! tail -1 "$C/logs/payload-$commit.out" | grep -q "errors 0"; then
@@ -101,6 +108,7 @@ cp -r "$inputs/assets" "$p/assets"
 {
     echo "box $commit"
     echo "page $pagecommit"
+    echo "build r$boxbuild"
     echo "PadForge $pfc"
     echo "raw-gadget $rgc"
     echo "SDL $(sha256sum "$p/lib/libSDL3.so.0" | cut -c1-16), the fork's build from the board's ~/build/sdl"
