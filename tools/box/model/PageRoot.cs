@@ -146,6 +146,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>A pad's Record a Gesture dialog
     /// (PageRoot.TouchpadRecorder.cs).</summary>
     partial void ConfigureTouchpadRecorder(GraphWriter gw);
+    /// <summary>The key pictures of the key colors steps
+    /// (PageRoot.KeyLights.cs).</summary>
+    partial void ConfigureKeyLights(GraphWriter gw);
 
     /// <summary>What a pad needs once the sidebar lists it: the device facts
     /// its page reads (SelectedDeviceCaps).</summary>
@@ -414,6 +417,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureRemoteLinkPassword(gw);
         ConfigureRemoteAssignments(gw);
         ConfigureTouchpadRecorder(gw);
+        ConfigureKeyLights(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)
@@ -497,8 +501,9 @@ public sealed class CatalogRoot
     // must see that display. The Recenter, Fix
     // Position, Limit Region and Move to Screen Position steps place the
     // pointer on the PC's screen, and Pointer Mode Set and
-    // Cycle switch to modes that do. The overlay and touch controller steps
-    // stay, since they draw on a display attached to the box. The others
+    // Cycle switch to modes that do. The Touchpad Overlay, the Screen
+    // Overlay and the Touch Controller draw over the game on the PC's
+    // screen, and the box is headless. The others
     // go out in PadForge's order.
     static readonly HashSet<MacroActionType> PcOnly = new()
     {
@@ -506,6 +511,8 @@ public sealed class CatalogRoot
         MacroActionType.ToggleCrosshair, MacroActionType.ToggleMagnifier, MacroActionType.MagnifierWhileHeld,
         MacroActionType.MouseRecenter, MacroActionType.MouseFixPosition, MacroActionType.MouseLimitRegion,
         MacroActionType.MoveMouseToScreenPosition, MacroActionType.PointerModeSet, MacroActionType.PointerModeCycle,
+        MacroActionType.ToggleTouchpadOverlay, MacroActionType.ToggleScreenOverlay, MacroActionType.ToggleTouchController,
+        MacroActionType.ShowTouchControllerPad, MacroActionType.TouchControllerWhileHeld,
     };
 
     public IReadOnlyList<MacroTypeChoice> Choices =>
