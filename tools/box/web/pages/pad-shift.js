@@ -17,8 +17,7 @@
 //
 // Not drawn: Record beside each input (InputRecordButton and
 // ChordSecondRecordButton, 136-138 and 167-169), whose calls the box does
-// not take, and the picture a layer's icon can be (IconPickerImage,
-// 104-106), which the page has no way to load.
+// not take.
 //
 // Delete Layer closes the window, and the box then asks PadForge's confirm
 // (PadPage.xaml.cs 3460-3464), as a layer tab's Delete does. The box holds
@@ -39,7 +38,6 @@
         Common_Cancel: "Cancel", // 63
         Common_Save: "Save", // 62
         Pad_Shift_NameLabel: "Name", // 4046
-        Pad_Shift_Icon_Tooltip: "Pick an emoji or an image to show on the flyout when this layer is engaged.", // 4072
         Pad_Shift_LayerName: "Layer Name", // 4045
         Pad_Shift_ChooseInput: "Choose an Input", // 4052
         Common_Clear: "Clear", // 109
@@ -138,36 +136,23 @@
         return t;
     }
 
-    // The name row (93-112): its label, the icon button and the name. The
-    // icon button is DialogButton 36 square with no padding (96-108): it
-    // shows the layer's emoji, or the shift arrow, in the emoji faces at 16
-    // (IconPickerGlyph, ShowSelectedIcon 1097-1104), and opens the shared
-    // icon picker (IconPickerButton_Click, 1106-1114), which pages/pad-macros.js
-    // draws over the window. The name is DialogTextBox, 10 after the
-    // button, taking the rest of the row (109-111), which writes the
-    // window's text as the focus leaves it (pad-kit.js, textEdit).
+    // The name row (93-112): its label and the name, DialogTextBox taking
+    // the rest of the row (109-111), which writes the window's text as the
+    // focus leaves it (pad-kit.js, textEdit). The icon button between them
+    // (96-108) is left out under the rule that what draws
+    // over the game on the PC's screen stays off the headless box.
+    // Its tooltip says what the icon is for, and
+    // PadForge shows a layer's icon only on the Shift Layer flyout
+    // (InputService.cs 14995-15001, ShiftLayerFlyout.xaml.cs 204) and on
+    // this button (ShowSelectedIcon, ShiftActivatorDialog.xaml.cs
+    // 1097-1104). Save writes the icon the window opened with (914 and
+    // 1026), so a layer keeps the icon it has.
     function nameRow(v, Kit) {
         var d = v.obj, src = v.src;
         var row = Kit.settingRow({ minHeight: 44 });
-        var icon = v.icon = button("sh-icon-button");
-        icon.title = SW.Pad_Shift_Icon_Tooltip;
-        icon.setAttribute("aria-label", SW.Pad_Shift_Icon_Tooltip);
-        var glyph = el("span", "sh-icon-glyph", null, icon);
-        glyph.setAttribute("aria-hidden", "true");
-        function iconShown() {
-            glyph.textContent = str(d.IconPickerGlyphText);
-            glyph.hidden = d.IconPickerGlyphVisible !== true;
-        }
-        iconShown();
-        src.watch(d, ["IconPickerGlyphText", "IconPickerGlyphVisible"], iconShown);
-        var picker = global.BoxIconPicker;
-        icon.disabled = !picker || !src.has(d, "IconPickerButton_Click");
-        icon.addEventListener("click", function () {
-            if (picker && src.has(d, "IconPickerButton_Click")) picker.open(src, d, "IconPickerButton_Click", icon);
-        });
         var name = v.name = Kit.textEdit(src, d, "LayerNameBoxText", { cls: "pr-dlg-name sh-name", label: SW.Pad_Shift_LayerName });
         name.setAttribute("data-fills", "");
-        row.add(label(SW.Pad_Shift_NameLabel), icon, name);
+        row.add(label(SW.Pad_Shift_NameLabel), name);
         return row;
     }
 
@@ -706,7 +691,7 @@
         // draws over the game on the PC's screen stays off the headless box.
         // The flyout is a window on the PC's screen
         // (Views/ShiftLayerFlyout.xaml.cs 28, fed by InputService.cs
-        // 14924) or a line in RivaTuner (ProfileSwitchOverlay.xaml.cs 518),
+        // 14924) or a line in RivaTuner (ShiftLayerFlyout.xaml.cs 339),
         // and nothing sends it to the Web Controller. That undoes item 10
         // of the earlier choices. place()
         // finds no FlyoutRow, so a list of the box's that names it places

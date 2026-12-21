@@ -4,28 +4,6 @@
    colors are the shared keys (shell/shell.css). A key they do not carry
    falls back to PadForge's value, with its source beside it. */
 
-/* The icon button (96-108): DialogButton (Dialogs.xaml 32-40) 36 square
-   with no padding and corners 6. Its glyph is 16 in the emoji faces
-   (Common/TextFaces.cs 28) and the page's own fallback after them
-   (shell/shell.css, --BodyFontFamily). */
-.sh-dialog .ui-button.sh-icon-button {
-    flex: none;
-    width: 36px;
-    height: 36px;
-    min-width: 0;
-    min-height: 0;
-    padding: 0;
-    border-radius: 6px;
-}
-.sh-dialog .sh-icon-glyph {
-    font-family: "Segoe UI Emoji", "Segoe UI Symbol", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-    font-size: 16px;
-    line-height: normal;
-}
-/* The name (109-111): DialogTextBox 10 after the icon button, taking the
-   rest of the row (pages/profiles.css, .pr-dlg-name). */
-.sh-dialog .text-box.sh-name { margin-left: 10px; }
-
 /* An input's picker (122-130, 153-161): a Grid 200 wide holding
    DialogInputChipCombo (Dialogs.xaml 188-199), which stretches across it.
    The chip is 30 tall at the least with corners 15, its words 12 in from
