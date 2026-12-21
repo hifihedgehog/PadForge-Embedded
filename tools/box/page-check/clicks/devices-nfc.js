@@ -196,10 +196,9 @@
         await B.waitFor(function () { return tag(vm, ANY).IsActive !== true && drawn(vm); }, 5000, "Any NFC Tag to go dark after the tag");
         out.records.push({ line: 2775, check: "Register / Manage NFC Tags shows on an NFC reader's row while the row's ShowRegisterNfcTag and the view "
             + "model's ShowDeviceTools hold" + (other ? ", and not on another row" : "") + ". Its click sends RegisterNfcTag_Click, the box holds the "
-            + "dialog as the Devices view model's RegisterNfcTagDialog, and the page shows it. The reader is Debian's virtual one with a stand-in tag" });
-        out.records.push({ line: 1708, check: "an NFC reader's Test card shows Any NFC Tag, which lights when a tag is read and goes dark again, and a "
-            + "row for each registered tag with its name and number, which lights with it when that tag is read. The reader is Debian's virtual "
-            + "one with a stand-in tag" });
+            + "dialog as the Devices view model's RegisterNfcTagDialog, and the page shows it. The reader's Test card shows Any NFC Tag, which "
+            + "lights when a tag is read and goes dark again, and a row for each registered tag with its name and number, which lights with it "
+            + "when that tag is read. The reader is Debian's virtual one with a stand-in tag" });
 
         // -- The dialog as it opens --
         B.step("open");
