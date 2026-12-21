@@ -449,13 +449,13 @@
     // glyph 6 before the words (11040-11054): E710 at 12, Add24 at 16
     // standing in, and E72C at 12, ArrowClockwise24 at 16 standing in
     // (web/tools/symbols.py).
-    function glyphButton(words, symbol, cls) {
+    function glyphButton(words, symbol, cls, size) {
         var b = h("button", "ui-button " + cls);
         b.type = "button";
         var glyph = el("i", null, null, b);
         glyph.setAttribute("data-ui", "SymbolIcon");
         glyph.setAttribute("data-symbol", symbol);
-        glyph.setAttribute("data-size", "16");
+        glyph.setAttribute("data-size", size || "16");
         el("span", null, words, b);
         return b;
     }
@@ -1534,15 +1534,18 @@
     // each a glyph 6 before its words, with its tooltip. Apply Color, E790,
     // and Remove Color, E738, are enabled while lights are selected
     // (HasSelection), and Remove All Colors, E74D, always. The glyphs are
-    // Segoe MDL2 Assets at 12, for which Color24, Subtract24 and Delete24
-    // stand in at Add Color's 16 (glyphButton, web/tools/symbols.py).
+    // Segoe MDL2 Assets at 12 (12645, 12653 and 12660), which cannot ship.
+    // Each stand-in is drawn at the size where its ink fits its glyph's by
+    // the lesser ratio, as web/README.md lists them: Color24 at 14.46 and
+    // Delete24 at 11.75, and Subtract24 at 16 as for E738 at 12 elsewhere
+    // on the page (pad-sticks.js, the steering lock's palette).
     function coloringButtons(src, kc) {
         var wrap = h("div", "key-colors-buttons key-colors-coloring");
-        var apply = glyphButton(SW.Pad_Lighting_KeyColors_ApplyColor, "Color24", "key-colors-button");
+        var apply = glyphButton(SW.Pad_Lighting_KeyColors_ApplyColor, "Color24", "key-colors-button key-colors-apply", "14.46");
         apply.title = SW.Pad_Lighting_KeyColors_ApplyColor_Tooltip;
-        var remove = glyphButton(SW.Pad_Lighting_KeyColors_RemoveColor, "Subtract24", "key-colors-button");
+        var remove = glyphButton(SW.Pad_Lighting_KeyColors_RemoveColor, "Subtract24", "key-colors-button key-colors-remove");
         remove.title = SW.Pad_Lighting_KeyColors_RemoveColor_Tooltip;
-        var clear = glyphButton(SW.Pad_Lighting_KeyColors_ClearLayer, "Delete24", "key-colors-button");
+        var clear = glyphButton(SW.Pad_Lighting_KeyColors_ClearLayer, "Delete24", "key-colors-button key-colors-clear", "11.75");
         clear.title = SW.Pad_Lighting_KeyColors_ClearLayer_Tooltip;
         wrap.appendChild(commandButton(src, apply, kc, "ApplyColorCommand"));
         wrap.appendChild(commandButton(src, remove, kc, "ClearSelectedColorsCommand"));

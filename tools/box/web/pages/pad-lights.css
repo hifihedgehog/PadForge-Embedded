@@ -216,12 +216,19 @@
 /* The selecting and coloring buttons (KeyColorButton, 12398-12401, and the
    ToggleButton, 12555): WrapPanels of WPF-UI's Button padded 10 by 4, 6 to
    the right of and under each, the selecting row 6 over the color box. A
-   glyph's ink stands 6 before its words, as on Add Color. */
+   coloring button's glyph is MDL2's at 12, 12 wide with its words 6 after
+   it, and its stand-in's ink stands where the glyph's does, measured at
+   400: Color24 at 14.46 inks from 0.0875 of its box and E790 from 0,
+   Subtract24 at 16 from 0.125 and E738 from 0, and Delete24 at 11.75 from
+   0.085 and E74D from 0.0625 of its em. Each box's margins put its ink
+   there and its words 18 after the glyph's start. */
 .lights-section .key-colors-buttons { display: flex; flex-wrap: wrap; align-items: flex-start; }
 .lights-section .key-colors-selecting { margin-bottom: 6px; }
 .lights-section .ui-button.key-colors-button,
 .lights-section .ui-toggle-button.key-colors-toggle { flex: none; margin: 0 6px 6px 0; padding: 4px 10px; }
-.lights-section .ui-button.key-colors-button > .ui-symbol { margin: 0 4px 0 -2px; }
+.lights-section .ui-button.key-colors-apply > .ui-symbol { margin: 0 4.81px 0 -1.27px; }
+.lights-section .ui-button.key-colors-remove > .ui-symbol { margin: 0 4px 0 -2px; }
+.lights-section .ui-button.key-colors-clear > .ui-symbol { margin: 0 6.5px 0 -0.25px; }
 
 /* A block's swatch line (11340-11355, 11502-11525) and a palette color's
    hex line (10999-11017), 8 over what follows: the color 36 by 28 inside
