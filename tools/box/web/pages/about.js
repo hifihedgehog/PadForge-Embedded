@@ -47,9 +47,7 @@
         About_TestimonyRef: "2 Nephi 25:26",                     // 1514
         About_TestimonyDoxology: "Glory, honor, and praise to the Lord Jesus Christ, the source of all truth and salvation, forever and ever.", // 1515
         About_TestimonyInvite: "You are warmly invited to visit ComeUntoChrist.org and learn more about Him and The Church of Jesus Christ of Latter-day Saints.", // 1516
-        // Where PadForge names itself (Common_PadForge, 127), the name
-        // index.html gives the page (5, 33).
-        Name: "PadForge"
+        Common_PadForge: "PadForge"                              // 127
     });
 
     // AboutPage.xaml.cs 24: the rows the credits show while the list is
@@ -153,7 +151,7 @@
     function appCard(m) {
         var card = S.h("div", "card-border about-app");
         var text = S.h("div", "about-app-text");
-        m.name = S.h("div", "about-app-name", W.Name + " ");
+        m.name = S.h("div", "about-app-name", W.Common_PadForge + " ");
         m.version = S.h("span", "about-app-version");
         m.name.appendChild(m.version);
         var sub = S.h("div", "about-app-sub", W.About_Subtitle);
