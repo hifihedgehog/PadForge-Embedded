@@ -78,6 +78,10 @@
          box under this name (shims/WpfShims.cs). -->
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Resources/PadForge-icon.png" LogicalName="PadForge.Resource.Resources/PadForge-icon.png" WithCulture="false" />
     <EmbeddedResource Include="$(PadForgeRoot)/PadForge.App/Resources/Themes/*.pftheme" LogicalName="PadForge.Themes.%(Filename)%(Extension)" />
+    <!-- PadForge's license and third-party notices, which PadForge carries
+         inside its program under this name (PadForge.App.csproj 237). The
+         payload carries the same file in notices/ (box-install/NOTICES). -->
+    <EmbeddedResource Include="$(PadForgeRoot)/LICENSE" LogicalName="PadForge.ThirdPartyNotices.txt" WithCulture="false" />
     <!-- PadForge's baseline with each K line read as N, which baseline.py
          writes beside the extracts: the fork carries the community's rows
          in its Windows build alone. -->
