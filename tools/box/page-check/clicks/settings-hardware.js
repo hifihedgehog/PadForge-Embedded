@@ -235,16 +235,19 @@
                 if (name === W.NoController) throw new Error("the port's line names no controller");
                 // The line as the page draws it under the device's card
                 // (pages/devices.js NOTICES, DevicesPage.xaml 1080-1081), and
-                // the tools row, which the page draws only for the Twitch
-                // chat row, hidden while ShowBlissBoxPlayer is true.
+                // the tools row, which holds Player Number alone while
+                // ShowBlissBoxPlayer is true and the port's controller takes
+                // no screen and no pak (DevicesPage.xaml 2790-2809).
                 var drawn = await B.waitFor(function () {
                     return qa("#page-devices .dv-notice").filter(function (el) { return shows(el) && el.textContent === line; })[0] || null;
                 }, 8000, "the port's line drawn under its card");
-                var tools = qa("#page-devices .dv-tools").filter(shows);
-                if (tools.length) throw new Error("the page shows a tools row for the port");
+                var tools = qa("#page-devices .dv-tools .dv-device-button").filter(shows).map(function (b) { return b.textContent; });
+                var player = "Player Number" + String.fromCharCode(0x2026);
+                if (port.ShowBlissBoxPlayer !== true || port.ShowDreamcastScreen === true || port.ShowControllerPak === true
+                    || tools.join("|") !== player) throw new Error("the port's tools row shows " + text(tools));
                 if (args.raw) await rawOrder(dv);
                 out.notes.push("the port's line reads " + text(line) + " on the model and under the card, ShowBlissBoxPlayer " + (port.ShowBlissBoxPlayer === true)
-                    + ", idle " + (port.BlissBoxIdle === true) + ", and no tools row shows");
+                    + ", idle " + (port.BlissBoxIdle === true) + ", and its tools row holds Player Number alone");
                 out.records.push({ line: 1193, check: "Read Bliss-Box Adapters' switch sets BlissBoxEnabled false to true with a port plugged in: the status "
                     + "line stays hidden, and the port's row reads Devices_BlissBoxLine_Format with port 1, " + name + " and firmware 4.86, from the "
                     + "port's info report, read over the box's hidraw channel, and the Devices page draws that line under the port's card" });

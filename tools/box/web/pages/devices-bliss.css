@@ -1,0 +1,68 @@
+/* A Bliss-Box port's two dialogs (Views/BlissBoxPlayerDialog.xaml and
+   DreamcastScreenDialog.xaml, pages/devices-bliss.js) in the shared window,
+   560 wide (Dialogs.xaml 682). */
+
+/* The port's line (BlissBoxPlayerDialog.xaml 31): a DialogFigureNote
+   (Dialogs.xaml 147-157), 13 in the tertiary text, wrapping, each digit as
+   wide as the next, 8 over the row under it. */
+.bb-dialog .bb-figure-note {
+    color: var(--TextFillColorTertiaryBrush);
+    font-size: 13px;
+    overflow-wrap: break-word;
+    font-variant-numeric: tabular-nums;
+    margin-bottom: 8px;
+}
+.bb-dialog .bb-figure-note[hidden] { display: none; }
+/* The rows' labels in the primary text: Player, a DialogLabel (Dialogs.xaml
+   124-130) 120 wide and 12 before the list (BlissBoxPlayerDialog.xaml 33),
+   and Show, 50 wide at the least and 10 before the list
+   (DreamcastScreenDialog.xaml 51-52). */
+.bb-dialog .bb-label { flex: none; color: var(--TextFillColorPrimaryBrush); overflow-wrap: break-word; }
+.bb-dialog .bb-player-label { width: 120px; margin-inline-end: 12px; }
+.bb-dialog .bb-mode-label { min-width: 50px; margin-inline-end: 10px; }
+/* The number's list, 64 wide at the least (BlissBoxPlayerDialog.xaml 35),
+   and the mode's, which fills the row's rest (DreamcastScreenDialog.xaml
+   53, SettingRow.Fills). */
+.bb-dialog .bb-player-select { min-width: 64px; }
+.bb-dreamcast .bb-select { flex: 1 1 auto; min-width: 0; }
+
+/* The Dreamcast dialog's grid (DreamcastScreenDialog.xaml 22-28): the
+   VMU's 194, 20, and the column, which takes the rest. */
+.bb-dreamcast .bb-body {
+    display: grid;
+    grid-template-columns: 194px 20px minmax(0, 1fr);
+    align-items: start;
+}
+/* The VMU's frame (35-36): 194 by 130 at the top left, corners 6, the
+   LCD's pale green inside an edge of 1 in the pill line. Its picture
+   (37-43): 192 by 128, scaled nearest neighbor, clipped to corners of 5. */
+.bb-dreamcast .bb-preview {
+    box-sizing: border-box;
+    width: 194px;
+    height: 130px;
+    border-radius: 6px;
+    background: #BFD0B4;
+    border: var(--Hairline) solid var(--SteelPillLineBrush);
+    overflow: hidden;
+}
+.bb-dreamcast .bb-preview-image { display: block; width: 192px; height: 128px; border-radius: 5px; image-rendering: pixelated; }
+.bb-dreamcast .bb-preview-image[hidden] { display: none; }
+.bb-dreamcast .bb-column { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
+.bb-dreamcast .bb-column > .setting-row { align-self: stretch; }
+.bb-dreamcast .bb-column > .setting-row[hidden] { display: none; }
+/* The mode's hint (58): a DialogNote (Dialogs.xaml 147-151), 13 in the
+   tertiary text, wrapping, 4 over and 8 under. */
+.bb-dreamcast .bb-note { align-self: stretch; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
+.bb-dreamcast .bb-note:empty { display: none; }
+.bb-dreamcast .bb-hint { margin: 4px 0 8px; }
+/* Choose Picture (61-63) and the profile's two buttons (68-73), each a
+   DialogButton (Dialogs.xaml 32-40). The profile's stand at the left, 4
+   over and under, and its Choose Picture is 300 wide at the most, its
+   words cut short with an ellipsis (DreamcastScreenDialog.xaml.cs 45). */
+.bb-dreamcast .ui-button.bb-button { min-height: 36px; padding: 0 16px; border-radius: 6px; font-size: 14px; }
+.bb-dreamcast .ui-button.bb-button[hidden] { display: none; }
+.bb-dreamcast .bb-profile { display: flex; flex-direction: column; align-items: flex-start; max-width: 100%; }
+.bb-dreamcast .bb-profile[hidden] { display: none; }
+.bb-dreamcast .bb-profile > .ui-button.bb-button { margin: 4px 0; }
+.bb-dreamcast .ui-button.bb-choose-profile { max-width: 300px; }
+.bb-dreamcast .bb-choose-profile-text { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
