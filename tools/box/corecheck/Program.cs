@@ -51,6 +51,7 @@
 // picture decoder under PadForge's own theme code and stops there
 // (PictureCheck.cs). With --sound, it decodes and plays sounds through
 // PadForge's sound code on the box's sound and stops there (SoundCheck.cs).
+// --peer-sound plays a Remote Link peer's sound on a Sony pad (SoundCheck.cs).
 //
 // PadForge starts SDL's video part (InputManager.cs 1281), and the box has no
 // display, so the check runs with SDL_VIDEO_DRIVER=dummy in its environment.
@@ -85,6 +86,7 @@ static class CoreCheck
     {
         if (args.Length > 0 && args[0] == "--pictures") return PictureCheck.Run(args);
         if (args.Length > 0 && args[0] == "--sound") return SoundCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--peer-sound") return SoundCheck.Peer(args);
         if (args.Length < 1)
         {
             Console.WriteLine("usage: CoreCheck SDL_LIBRARY [SECONDS] [--keep] [--gadget GADGET_RUN_SH] [--pad-path DEVICE_PATH]");

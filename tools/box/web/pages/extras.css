@@ -1010,9 +1010,12 @@
 .pad-kit.pr-dialog.ks-dialog { width: 700px; }
 /* The columns (44-49): the preview's frame 300 wide, 20 before the rows. */
 .ks-dialog .ks-body { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 20px; align-items: start; }
-/* PreviewFrame (54-55): 300 by 190, corners 8, black inside an edge of 1
-   in the pill line. */
+/* PreviewFrame (54-65): 300 by 190, corners 8, black inside an edge of 1
+   in the pill line, the screen in its middle, whole at its own shape. */
 .ks-dialog .ks-preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     box-sizing: border-box;
     width: 300px;
     height: 190px;
@@ -1020,6 +1023,9 @@
     border-radius: 8px;
     background: #000000;
 }
+.ks-dialog .ks-preview-image { display: block; flex: none; object-fit: contain; }
+.ks-dialog .ks-preview-image.ks-sharp { image-rendering: pixelated; }
+.ks-dialog .ks-preview-image[hidden] { display: none; }
 /* ScreenLabel (22-24): DialogLabel 90 wide, 10 before its control, its
    words wrapping. */
 .ks-dialog .ks-label { flex: none; width: 90px; margin-inline-end: 10px; color: var(--TextFillColorPrimaryBrush); overflow-wrap: break-word; }
@@ -1028,9 +1034,28 @@
 /* HintText (76): DialogNote (Dialogs.xaml 147-151), 13 in the tertiary
    text and wrapping, 4 under the mode's row and 8 over what follows. */
 .ks-dialog .ks-hint { margin: 4px 0 8px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
-/* Remove Profile Picture (89-91): DialogButton, 36 tall at the least with
-   16 at its sides, corners 6 and its words at 14, 4 over and under. */
-.ks-dialog .ui-button.ks-button { margin: 4px 0; min-height: 36px; padding: 0 16px; border-radius: 6px; font-size: 14px; }
+/* Choose Picture (79-81) and the profile's two buttons (87-91):
+   DialogButton, 36 tall at the least with 16 at its sides, corners 6 and
+   its words at 14. The profile's stand 4 over and under, one under the
+   other at the column's start. Its Choose Picture is 330 wide at the most,
+   its words cut short. */
+.ks-dialog .ui-button.ks-button { min-height: 36px; padding: 0 16px; border-radius: 6px; font-size: 14px; }
+.ks-dialog .ui-button.ks-button[hidden] { display: none; }
+.ks-dialog .ks-profile { display: flex; flex-direction: column; align-items: flex-start; max-width: 100%; }
+.ks-dialog .ks-profile[hidden] { display: none; }
+.ks-dialog .ks-profile > .ui-button.ks-button { margin: 4px 0; }
+.ks-dialog .ui-button.ks-choose-profile { max-width: min(330px, 100%); }
+.ks-dialog .ks-choose-words { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* The pan (117-132): Pan 75 wide, X 9 wide with its letter at the end and
+   6 after it, so the first box starts where the rows above start theirs,
+   and Y 12 on and 6 before its box, both letters in the tertiary text.
+   ScreenNumber (27-33): DialogTextBox 72 wide with 8 at its sides and the
+   text view's 2, 34 tall at the least, corners 6, its digits at the right. */
+.ks-dialog .ks-pan-label { width: 75px; }
+.ks-dialog .ks-pan-axis { flex: none; color: var(--TextFillColorTertiaryBrush); }
+.ks-dialog .ks-pan-x { width: 9px; margin-inline-end: 6px; text-align: end; }
+.ks-dialog .ks-pan-y { margin-inline: 12px 6px; }
+.ks-dialog .text-box.ks-number { flex: none; box-sizing: border-box; width: 72px; min-height: 34px; padding: 0 10px; border-radius: 6px; text-align: end; }
 
 /* Remote Link's pairing dialog (Views/RemoteLinkPairDialog.xaml). The code
    (29-32) in DialogCodeBox (Dialogs.xaml 467-476): corners 8 and 14 inside

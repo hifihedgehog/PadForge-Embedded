@@ -27,7 +27,8 @@
     var B = window.BoxClick;
     var args = window.__boxClick || {};
     var out = B.result("model/PlatformWords.cs");
-    // The keys of s_boxWords (PlatformWords.cs 54-145).
+    // The keys of s_boxWords (PlatformWords.cs 65-191) but the Pair dialog's
+    // and the keyboard screens', which their own runs read.
     var KEYS = [
         "Settings_PollingRateTooltip_Format", "Settings_PollingPickedTag", "Settings_PollingPickedAuto",
         "Settings_PollingPickedAutoOther_Format", "Settings_PollingPickedAgain",

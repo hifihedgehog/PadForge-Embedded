@@ -9,26 +9,21 @@
 // PadForge's bindings do: the group a button opens (SelectedSettingsGroup),
 // what the search box holds (SettingsSearchText) and each setting.
 //
-// General draws the Appearance card's Theme row with the theme gallery
-// under it (380-415) and the Updates card with its Controller Database row
-// (504-767).
+// General draws the Language card (326-377), the Appearance card with its
+// Theme row and the theme gallery under it (380-415), and the Updates card
+// with its Controller Database row (504-767).
 // The Input group is drawn: Input Engine, Assignment Prompts and Battery
 // Alerts (771-1113). Of Data & Privacy (1771-2107) the page draws the
-// Settings File card and the Diagnostics card: its three versions, Record a
-// Problem, Save a Snapshot, and under More What to Record, Keep the Last 60
-// Seconds and Write Typed Letters and Numbers as One Key. That group's
-// Community Configs card (1776-1855) is not drawn yet, since its Steam
-// Workshop panel uses the SteamKit2 files and the box's build does not
-// carry them yet. Of Hardware the page draws the
+// Community Configs card, the Settings File card and the Diagnostics card:
+// its three versions, Record a Problem, Save a Snapshot, and under More
+// What to Record, Keep the Last 60 Seconds and Write Typed Letters and
+// Numbers as One Key. Of Hardware the page draws the
 // Hardware Support card with its Reset All, its Flydigi Enhanced Protocol
-// row, its Read Analog Keyboards row and its Read Bliss-Box Adapters row
-// (1120-1308). The card's other rows are not drawn. Drive Keyboard Screens
-// (1222-1264) and Drive Novint Falcon (1265-1306) wait on the box's own
-// Linux layer for their devices. Read Logitech G-Keys (1149-1174) and
-// Enable Handheld PC Buttons (1207-1221) cannot apply on a box.
-// General's Language row is not drawn yet, nor the Theme row's
-// New Theme, Add Theme and Save a Copy (396-406), which make, list and write
-// theme files.
+// row, its Read Analog Keyboards row, its Read Bliss-Box Adapters row and
+// its Drive Keyboard Screens row (1120-1308). The card's other rows are not
+// drawn. Drive Novint Falcon (1265-1306) waits on the box's own Linux layer
+// for its device. Read Logitech G-Keys (1149-1174) and Enable Handheld PC
+// Buttons (1207-1221) cannot apply on a box.
 //
 // Left out under the rule that the page
 // leaves out what cannot apply on a box, since the box has no window and
@@ -235,6 +230,18 @@
             "Use It makes a virtual controller for it, and Not Now ends the offer for that device.", // 5543
         Settings_FlydigiEnhanced: "Flydigi Enhanced Protocol",       // 5722
         Settings_FlydigiEnhancedTooltip: "Enables extra buttons and motion sensors on supported Flydigi controllers.", // 5723
+        Settings_KeyboardScreens_Title: "Keyboard Screens",          // 6013
+        Settings_KeyboardScreens_Desc: "Draws on the screens built into Logitech\u2019s GamePanel keyboards and " +
+            "the Mad Catz S.T.R.I.K.E. 7, and on a phone through Logitech Arx Control: the profile, a clock, " +
+            "play time, a stopwatch, a picture, or a DualShock 4 or DualSense lightbar\u2019s color. Each " +
+            "screen gets its own row on the Devices page, where you set what it shows. The keys beside a screen " +
+            "are its row\u2019s buttons.",                           // 6014
+        Settings_KeyboardScreens: "Drive Keyboard Screens",          // 6015
+        Settings_KeyboardScreensTooltip: "Draws on the Logitech G15, G15 v2, G510, G13, Z-10, GamePanel, and " +
+            "G19 screens, on Arx Control, and on the Mad Catz S.T.R.I.K.E. 7. While Logitech Gaming Software " +
+            "runs, PadForge draws through it. Without it, PadForge writes the monochrome screens over HID and " +
+            "binds WinUSB to the G19\u2019s screen interface. Turning this off gives the G19\u2019s screen back " +
+            "to Windows.",                                           // 6016
         Settings_More_ControllerDatabase: "Where it downloads from, your own rows", // 7032
         ControllerDatabase_YourRows: "Your Rows",                    // 7033
         ControllerDatabase_YourRowsTip: "Rows you add here, or paste on a device\u2019s SDL Mapping card, win for " +
@@ -1653,12 +1660,14 @@
 
     // Hardware Support (1120-1308): its title and Reset All, which runs
     // ResetCardCommand with Hardware, and of its rows Flydigi Enhanced
-    // Protocol, Read Analog Keyboards and Read Bliss-Box Adapters.
+    // Protocol, Read Analog Keyboards, Read Bliss-Box Adapters and Drive
+    // Keyboard Screens.
     function hardwareCard(m) {
         var c = card(m, W.Settings_HardwareSupport, "", "Hardware");
         c.appendChild(flydigiItem(m));
         c.appendChild(analogKeyboardsItem(m));
         c.appendChild(blissBoxItem(m));
+        c.appendChild(keyboardScreensItem(m));
         return c;
     }
 
@@ -1724,6 +1733,45 @@
         m.src.watch(vm, "AnalogKeyboardsStatus", statusShown);
         statusShown();
         r.add(sw, status, reset(m, "AnalogKeyboardsEnabled", W.Settings_AnalogKeyboards));
+        item.appendChild(r);
+        item.stSwitch = sw;
+        return item;
+    }
+
+    // Drive Keyboard Screens (1229-1251), which the search finds under
+    // Keyboard Screens as well, drawn as Read Bliss-Box Adapters is, its
+    // label tipped too: the label, the switch over
+    // KeyboardScreensEnabled with the same words and its tooltip, what the
+    // switch reports (KeyboardScreensStatus), read out politely and shown
+    // while it has words, in the wait color while it warns
+    // (KeyboardScreensStatusIsWarning, 1240-1246), and the reset. The report
+    // says that no screen was found while the switch is on and none is
+    // there (KeyboardScreenService.cs 1124-1127). Each screen's own line is
+    // on its Devices row. The three buttons under the switch (1252-1264)
+    // fetch, pick and serve the S.T.R.I.K.E. 7's Windows library, which the
+    // box leaves out.
+    function keyboardScreensItem(m) {
+        var vm = m.vm;
+        var item = settingItem();
+        item.setAttribute("data-terms", W.Settings_KeyboardScreens_Title);
+        var r = m.kit.settingRow({ minHeight: 44 });
+        var label = m.kit.rowLabel("st-label", W.Settings_KeyboardScreens);
+        label.title = W.Settings_KeyboardScreens_Desc;
+        r.add(label);
+        var sw = m.kit.switchCheck(m.src, vm, "KeyboardScreensEnabled", W.Settings_KeyboardScreens,
+            W.Settings_KeyboardScreensTooltip);
+        var status = S.h("span", "st-row-status");
+        status.setAttribute("data-fills", "");
+        status.setAttribute("data-aside", "");
+        status.setAttribute("aria-live", "polite");
+        function statusShown() {
+            status.textContent = str(vm.KeyboardScreensStatus);
+            status.hidden = !str(vm.KeyboardScreensStatus);
+            status.classList.toggle("st-wait", vm.KeyboardScreensStatusIsWarning === true);
+        }
+        m.src.watch(vm, ["KeyboardScreensStatus", "KeyboardScreensStatusIsWarning"], statusShown);
+        statusShown();
+        r.add(sw, status, reset(m, "KeyboardScreensEnabled", W.Settings_KeyboardScreens));
         item.appendChild(r);
         item.stSwitch = sw;
         return item;

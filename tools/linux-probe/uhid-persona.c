@@ -47,10 +47,11 @@
    number for each answer sent. Feature data and replies are never
    printed, since a feature answer can carry a device address.
 
-   Usage: uhid-persona FILE SECONDS [pulse OFFSET MASK | stroke OFFSET]
+   Usage: uhid-persona FILE SECONDS [pulse OFFSET MASK [HALVES] | stroke OFFSET]
    (needs write access to /dev/uhid). With pulse, MASK's bits in the input
    report's byte at OFFSET are set for half a second and cleared for half a
-   second, over and over, from the first report on. With stroke, the four
+   second, over and over, from the first report on. HALVES makes the round
+   that many half seconds long, the first of them set. With stroke, the four
    bytes from OFFSET carry one finger on a DualSense's touchpad, as SDL reads
    touch 1 of its USB report (SDL_hidapi_ps5.c 124-125 and 1424-1427 at
    a322fcfced, one place on for the report ID): a byte whose bit 7 is clear
@@ -466,7 +467,7 @@ static void log_output(const struct uhid_output_req *o, unsigned dev_flags)
     int rid = (dev_flags & UHID_DEV_NUMBERED_OUTPUT_REPORTS) && n ? o->data[0] : 0;
     uint8_t *last = last_out[rid];
     int first = outputs[rid]++ == 0, any = 0, resized = n != last_out_len[rid];
-    char line[4096];
+    char line[8192]; /* room for every byte of a 992-byte screen frame */
     int k = snprintf(line, sizeof line, "OUTPUT 0x%02x %zu bytes%s", rid, n, first ? " first:" : ":");
     for (size_t i = 0; i < n && k < (int)sizeof line - 16; i++) {
         uint8_t was = i < last_out_len[rid] ? last[i] : 0;
@@ -486,16 +487,18 @@ static void log_output(const struct uhid_output_req *o, unsigned dev_flags)
 int main(int argc, char **argv)
 {
     if (argc < 3)
-        die("usage: uhid-persona FILE SECONDS [pulse OFFSET MASK | stroke OFFSET]", NULL);
+        die("usage: uhid-persona FILE SECONDS [pulse OFFSET MASK [HALVES] | stroke OFFSET]", NULL);
     int seconds = (int)number(argv[2], "seconds");
-    int pulse_off = -1, pulse_mask = 0, stroke_off = -1;
-    if (argc >= 6 && !strcmp(argv[3], "pulse")) {
+    int pulse_off = -1, pulse_mask = 0, pulse_every = 2, stroke_off = -1;
+    if ((argc == 6 || argc == 7) && !strcmp(argv[3], "pulse")) {
         pulse_off = (int)number(argv[4], "pulse offset");
         pulse_mask = (int)number(argv[5], "pulse mask");
+        if (argc == 7 && (pulse_every = (int)number(argv[6], "pulse halves")) < 2)
+            die("a pulse takes 2 half seconds at least", NULL);
     } else if (argc == 5 && !strcmp(argv[3], "stroke")) {
         stroke_off = (int)number(argv[4], "stroke offset");
     } else if (argc != 3) {
-        die("usage: uhid-persona FILE SECONDS [pulse OFFSET MASK | stroke OFFSET]", NULL);
+        die("usage: uhid-persona FILE SECONDS [pulse OFFSET MASK [HALVES] | stroke OFFSET]", NULL);
     }
     load(argv[1]);
     if (pulse_off >= 0 && (pulse_off < 1 || (size_t)pulse_off >= report_len || pulse_mask < 1 || pulse_mask > 0xff))
@@ -555,7 +558,7 @@ int main(int argc, char **argv)
             if (!first_report_ns)
                 first_report_ns = t;
             memcpy(now, report, report_len);
-            if (pulse_off >= 0 && ((t - first_report_ns) / 500000000LL) % 2 == 0)
+            if (pulse_off >= 0 && ((t - first_report_ns) / 500000000LL) % pulse_every == 0)
                 now[pulse_off] |= (uint8_t)pulse_mask;
             if (stroke_off >= 0)
                 put_stroke(now + stroke_off, (t - first_report_ns) / 1000000LL);
