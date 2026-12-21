@@ -284,31 +284,14 @@ namespace PadForge.Views
         /// dialog's two questions: an Apex 4's before its send (297), whose
         /// answer the send reads before it starts, and the one while a send
         /// runs (AskToStop, 408-410), whose answer the close reads before it
-        /// goes on (393-401). The page shows
-        /// the confirm over the dialog, from the settings' ConfirmDialog
-        /// (Confirm.cs), and the dispatcher runs in a frame of its own until
-        /// the confirm closes, as WPF's ShowDialog pushes a frame (Window.cs
-        /// 5568-5581) that the close ends (4428-4429) and as
-        /// RemoteLinkPassword.cs waits for its own dialog. The send's steps
-        /// and the page's calls run in the frame, so a send that ends while
-        /// the question is up has cleared its send when the close goes on, as
-        /// 398-400 say. A frame that ends with the confirm up ended for the
-        /// box's stop, and the confirm then closes with no answer. With no
-        /// settings to show it on, the question answers false at once, as
-        /// a confirm closed with no answer does (64).</summary>
+        /// goes on (393-401). The page shows the confirm over the dialog, and
+        /// the box waits for the answer (ConfirmOnPage.Ask, Confirm.cs). The
+        /// send's steps and the page's calls run while it waits, so a send
+        /// that ends while the question is up has cleared its send when the
+        /// close goes on, as 398-400 say.</summary>
         static bool AskOnPage(Window owner, string title, string message, string actionText, string detail = null,
             ConfirmKind kind = ConfirmKind.Destructive, string cancelText = null)
-        {
-            var settings = (owner as FlydigiScreenDialog)?.AsksOn;
-            if (settings == null) return false;
-            var dlg = ConfirmDialog.Open(title, message, actionText, detail, kind, cancelText);
-            var frame = new DispatcherFrame();
-            dlg.Closed += (_, _) => frame.Continue = false;
-            settings.ShowConfirmDialog(dlg, () => { });
-            Dispatcher.PushFrame(frame);
-            if (dlg.ShowsAsDialog) dlg.Cancel();
-            return dlg.Confirmed;
-        }
+            => ConfirmOnPage.Ask((owner as FlydigiScreenDialog)?.AsksOn, title, message, actionText, detail, kind, cancelText);
 
         /// <summary>The context the send's click runs in: each callback it
         /// posts runs on the dispatcher's own context, and the page then

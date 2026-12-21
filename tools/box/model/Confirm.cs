@@ -9,6 +9,7 @@
 // steps that open it.
 using System;
 using System.Windows;
+using System.Windows.Threading;
 
 namespace PadForge.ViewModels
 {
@@ -123,5 +124,33 @@ namespace PadForge.Views
         /// command (Button.cs 255-274), which sets DialogResult false
         /// (Window.cs 3577-3583) and so closes the window.</summary>
         internal void Cancel() => DialogResult = false;
+    }
+
+    /// <summary>ConfirmDialog.Show (ConfirmDialog.xaml.cs 56-65) for a
+    /// handler that reads the answer before it goes on: the Controller
+    /// Screen's two questions (FlydigiScreen.cs) and the update check's
+    /// (MainWindow.xaml.cs 7418). The page shows the confirm from the
+    /// settings' ConfirmDialog, and the dispatcher runs in a frame of its
+    /// own until the confirm closes, as WPF's ShowDialog pushes a frame
+    /// (Window.cs 5568-5581) that the close ends (4428-4429) and as
+    /// RemoteLinkPassword.cs waits for its own dialog. The page's calls and
+    /// the work posted meanwhile run in the frame. A frame that ends with
+    /// the confirm up ended for the box's stop, and the confirm then closes
+    /// with no answer. With no settings to show it on, the question answers
+    /// false at once, as a confirm closed with no answer does (64).</summary>
+    internal static class ConfirmOnPage
+    {
+        internal static bool Ask(ViewModels.SettingsViewModel settings, string title, string message, string actionText,
+            string detail = null, ConfirmKind kind = ConfirmKind.Destructive, string cancelText = null)
+        {
+            if (settings == null) return false;
+            var dlg = ConfirmDialog.Open(title, message, actionText, detail, kind, cancelText);
+            var frame = new DispatcherFrame();
+            dlg.Closed += (_, _) => frame.Continue = false;
+            settings.ShowConfirmDialog(dlg, () => { });
+            Dispatcher.PushFrame(frame);
+            if (dlg.ShowsAsDialog) dlg.Cancel();
+            return dlg.Confirmed;
+        }
     }
 }

@@ -126,6 +126,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>A Flydigi Apex pad's Controller Screen and the dialog it
     /// opens (PageRoot.FlydigiScreen.cs).</summary>
     partial void ConfigureFlydigiScreen(GraphWriter gw);
+    /// <summary>The Profiles page's Get Profiles and the dialog it opens
+    /// (PageRoot.GetProfiles.cs).</summary>
+    partial void ConfigureGetProfiles(GraphWriter gw);
     /// <summary>The controller views' colorway pickers
     /// (PageRoot.Colorways.cs).</summary>
     partial void ConfigureColorways(GraphWriter gw);
@@ -399,6 +402,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureTelemetryFormats(gw);
         ConfigureKeyboardScreens(gw);
         ConfigureFlydigiScreen(gw);
+        ConfigureGetProfiles(gw);
         ConfigureColorways(gw);
         ConfigureRemoteLinkPair(gw);
         ConfigureBluetooth(gw);

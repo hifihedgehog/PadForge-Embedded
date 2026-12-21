@@ -405,6 +405,18 @@ namespace System.Windows.Controls
         public CornerRadius CornerRadius { get; set; }
     }
 
+    /// <summary>WPF's DockPanel (PresentationFramework/System/Windows/
+    /// Controls/DockPanel.cs 55, dotnet/wpf at 3cff265, MIT) as the panel it
+    /// is. The box lays nothing out, so its docking is not here.</summary>
+    [BoxModel.WpfShim]
+    public class DockPanel : Panel { }
+
+    /// <summary>WPF's Viewbox (PresentationFramework/System/Windows/
+    /// Controls/Viewbox.cs 49, dotnet/wpf at 3cff265, MIT) as the decorator
+    /// it is. The box lays nothing out, so its stretch is not here.</summary>
+    [BoxModel.WpfShim]
+    public class Viewbox : Decorator { }
+
     [BoxModel.WpfShim]
     public class StackPanel : Panel
     {
