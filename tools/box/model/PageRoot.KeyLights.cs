@@ -18,7 +18,7 @@ public sealed partial class PageRoot
         {
             if (TryInt(a, "index", out int index)) ((KeyLightsView)o).Click(index);
         });
-        // A drag's end (OnCanvasUp, 680-692). arg: { "indexes": [n, ...] },
+        // A drag's end (OnCanvasUp, 679-692). arg: { "indexes": [n, ...] },
         // the lights whose boxes the band meets.
         Add(gw, typeof(KeyLightsView), "DragEnd", (o, a, _) =>
         {
@@ -40,9 +40,9 @@ public sealed partial class PageRoot
             bool repeat = a.TryGetProperty("repeat", out var r) && r.ValueKind == JsonValueKind.True;
             ((KeyLightsView)o).KeyDown(scanKey, vk, repeat);
         });
-        // Ctrl+Tab or Ctrl+Shift+Tab while picking (713-723). No arg.
+        // Ctrl+Tab or Ctrl+Shift+Tab while picking (714-723). No arg.
         Add(gw, typeof(KeyLightsView), "LeaveByTab", (o, _, _) => ((KeyLightsView)o).LeaveByTab());
-        // A key released (OnPreviewKeyUp, 751-761). arg: { "scanKey": n,
+        // A key released (OnPreviewKeyUp, 747-758). arg: { "scanKey": n,
         // "vk": n }.
         Add(gw, typeof(KeyLightsView), "KeyUp", (o, a, _) =>
         {
@@ -50,7 +50,7 @@ public sealed partial class PageRoot
             if (scanKey < 0 || scanKey > 0x1FF || vk < 0 || vk > 0xFF) return;
             ((KeyLightsView)o).KeyUp(scanKey, vk);
         });
-        // The focus left the picture (145-149). No arg.
+        // The focus left the picture (141-145). No arg.
         Add(gw, typeof(KeyLightsView), "FocusLost", (o, _, _) => ((KeyLightsView)o).FocusLost());
     }
 }
