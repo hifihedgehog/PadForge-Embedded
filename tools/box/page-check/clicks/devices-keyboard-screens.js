@@ -17,7 +17,8 @@
 // "key 08" and "key 00" half a second apart, its OK key). For each the run
 // checks:
 // - The row's line says what draws the screen, its button names the kind of
-//   screen, and its one key goes down and up on the row.
+//   screen, its keys carry PadForge's names, and the key the stand-in presses
+//   lights alone and goes dark.
 // - The button opens PadForge's dialog with its modes in PadForge's order,
 //   Lightbar Color picked, the preview at PadForge's size and no other row.
 // - Chosen Picture takes a PNG larger than the screen, and the preview shows
@@ -69,12 +70,16 @@
     var HINT_OFF = "The screen shows nothing.";
     var FAILED = "That file holds no picture PadForge can read.", KINDS = ".png,.jpg,.jpeg,.bmp,.gif";
     var GROUPS = ["General", "Input", "Hardware", "Data"];
-    // The two stand-ins: their IDs, names, lines, buttons, sizes and the
-    // place of the key each holds down half the time
-    // (KeyboardScreenFormats.cs 181-190 and 215-263).
+    // The two stand-ins: the product ID PadForge gives a row for its kind of
+    // screen (KeyboardScreenDevice.cs 22-47), the names, sizes and the place
+    // of the key each holds down half the time (KeyboardScreenFormats.cs
+    // 181-190 and 215-263).
+    var VENDOR = 0x4B53;
     var SCREENS = [
-        { pid: 0xC227, name: "Logitech G15 v2 Screen", kind: "Monochrome Screen", model: "G15 v2", w: 160, h: 43, mono: true, key: 0 },
-        { pid: 0xC229, name: "Logitech G19 Screen", kind: "Color Screen", model: "G19", w: 320, h: 240, mono: false, key: 2 }
+        { pid: 0x4B4D, name: "Logitech G15 v2 Screen", kind: "Monochrome Screen", model: "G15 v2", w: 160, h: 43, mono: true, key: 0,
+            keys: ["Screen Key 1", "Screen Key 2", "Screen Key 3", "Screen Key 4", "Applet Key"] },
+        { pid: 0x4B43, name: "Logitech G19 Screen", kind: "Color Screen", model: "G19", w: 320, h: 240, mono: false, key: 2,
+            keys: ["Screen Left", "Screen Right", "Screen OK", "Screen Cancel", "Screen Up", "Screen Down", "Screen Menu", "Screen Settings"] }
     ];
     var startHash = location.hash, start = null, group0 = null, picked0 = null, opened = false;
 
@@ -334,11 +339,18 @@
     }
     function rowOf(s) {
         return list(devices().Devices).filter(function (r) {
-            return r && r.IsOnline === true && r.VendorId === 0x046D && r.ProductId === s.pid && r.DeviceName === s.name;
+            return r && r.IsOnline === true && r.VendorId === VENDOR && r.ProductId === s.pid && r.DeviceName === s.name;
         })[0] || null;
     }
     function tools() { return qa("#page-devices .dv-settings .dv-tools .dv-device-button").filter(shown); }
-    function held(v) { return list(v.RawButtons).filter(function (x) { return x && x.IsPressed === true; }).map(function (x) { return x.Index; }).join(" "); }
+    // The keys the row lists by name (HandheldButtons, DevicesPage.xaml
+    // 2293-2316): their names, and those lit.
+    function keyRows() { return qa("#page-devices .dv-handheldrows .dv-namedrow").filter(shown); }
+    function litKeys(v) { return list(v.HandheldButtons).filter(function (x) { return x && x.IsActive === true; }).map(function (x) { return x.Name; }).join(", "); }
+    function litRows() { return keyRows().filter(function (e) { return e.classList.contains("lit"); }).map(function (e) { return e.textContent; }).join(", "); }
+    async function lit(v, want, what) {
+        await B.waitFor(function () { return litKeys(v) === want && litRows() === want; }, 5000, what);
+    }
     // PadForge's line for the screen (KeyboardScreenService.StatusLine).
     function lineOf(s, more) { return s.kind + ": directly on the " + s.model + (more || ""); }
     async function readsLine(s, r, more) {
@@ -398,12 +410,16 @@
         var r = await B.waitFor(function () { var x = rowOf(s); return x && rowElOf(x) ? x : null; }, 30000, s.name + "'s row");
         await press(q(".dv-namecell", rowElOf(r)) || rowElOf(r), s.name + "'s row");
         await B.waitFor(function () { return v.SelectedDevice === r && v.PickedCount === 1; }, 8000, "the row's pick");
-        check(r.ShowKeyboardScreen === true && r.KeyboardScreenButtonText === s.kind + DOTS, "the row's button is not " + s.kind);
+        await B.waitFor(function () { return r.ShowKeyboardScreen === true && r.KeyboardScreenButtonText === s.kind + DOTS; }, 5000,
+            "the row's words for " + s.kind + "'s button");
         await readsLine(s, r, ", no lightbar color");
         // The key the stand-in holds half the time, down alone and up.
-        await B.waitFor(function () { return list(v.RawButtons).length === (s.mono ? 5 : 8) && held(v) === ""; }, 5000, "the keys let go" + S);
-        await B.waitFor(function () { return held(v) === String(s.key); }, 5000, "key " + s.key + " down alone" + S);
-        await B.waitFor(function () { return held(v) === ""; }, 5000, "key " + s.key + " up again" + S);
+        await B.waitFor(function () { return text(keyRows().map(function (e) { return e.textContent; })) === text(s.keys); }, 5000,
+            "PadForge's names for the keys" + S);
+        check(list(v.HandheldButtons).every(function (x, i) { return x.Button === i && x.Name === s.keys[i]; }), "the keys are not in PadForge's order" + S);
+        await lit(v, "", "the keys let go" + S);
+        await lit(v, s.keys[s.key], s.keys[s.key] + " lit alone" + S);
+        await lit(v, "", s.keys[s.key] + " let go" + S);
 
         var d = await open(s, r), o = dlg(), img = q("img.ks-preview-image", d);
         check(words(d, ".pr-dlg-title") === s.name && words(d, ".pr-dlg-subtitle") === SUBTITLE, "the title or the line under it is not PadForge's" + S);
@@ -495,15 +511,16 @@
         d = await open(s, r);
         o = dlg();
         check(select(d).selectedIndex === PICTURE, "Cancel did not leave the mode as it was" + S);
+        var other = str(o.PreviewPng);
         await pickMode(d, PROFILE);
         await B.waitFor(function () { return showing(d) === "profile"; }, 4000, "the profile's part alone" + S);
         var own = qa(".ks-button", rows(d).profile), its = own[0].textContent;
         check(its.indexOf(CHOOSE_FOR) === 0 && its.slice(-1) === DOTS && own[0].title === its && own[0].getBoundingClientRect().width <= 330.5,
             "the profile's Choose Picture is not worded, tipped or sized as PadForge's" + S);
         check(!shown(own[1]), "the active profile has a picture already" + S);
-        var blank = previewOf(s, screenOf(s, null, 0, 0)), name = 0;
-        await B.sleep(400);
-        name = unlike(await pixelsOf(str(o.PreviewPng), s), blank);
+        await B.waitFor(function () { return str(o.PreviewPng) && str(o.PreviewPng) !== other; }, 5000, "the profile's name in the preview" + S);
+        var named = str(o.PreviewPng), blank = previewOf(s, screenOf(s, null, 0, 0));
+        var name = unlike(await pixelsOf(named, s), blank);
         check(name > 30, "the profile's name shows in " + name + " pixels" + S);
         var mine = many(s.w - 60, s.mono ? 21 : s.h - 40, 5);
         var small = screenOf(s, mine, 30, (s.h - mine.h) / 2);
@@ -513,7 +530,7 @@
         await B.waitFor(function () { return shown(own[1]) && own[1].textContent === REMOVE; }, 4000, REMOVE + S);
         await press(own[1], REMOVE);
         await B.waitFor(function () { return !shown(own[1]); }, 4000, REMOVE + " to go" + S);
-        check(unlike(await pixelsOf(str(o.PreviewPng), s), blank) === name, "the profile's name does not show again" + S);
+        await B.waitFor(function () { return str(o.PreviewPng) === named; }, 5000, "the profile's name to show again" + S);
         answerPicker(pngFile("box-click-four.png", mine));
         await press(own[0], "the profile's Choose Picture");
         await previews(s, d, small, "the profile's picture again" + S);
@@ -569,8 +586,8 @@
             + "row's reset takes both rows offline. Its label and switch are tipped with the box's words" });
         out.records.push({ line: 2810, file: DEV, check: "each stand-in's row shows one button, named for its kind of screen and with no tooltip, and "
             + "its click sends KeyboardScreen_Click, which opens PadForge's dialog titled with the screen's name. The row's line says that PadForge "
-            + "draws directly on the screen, and that there is no lightbar color while none is on record, and the screen's key goes down and up on "
-            + "the row. Run with " + both });
+            + "draws directly on the screen, and that there is no lightbar color while none is on record. The row lists the screen's keys by "
+            + "PadForge's names, and the key the stand-in presses lights alone and goes dark. Run with " + both });
         out.records.push({ line: 57, file: DLG, check: "the preview is named Preview, sits in the middle of its frame at PadForge's size, 286 by 76.9 for "
             + "the monochrome screen with square-edged pixels and 234.7 by 176 for the color one, and shows each picture as PadForge's lines draw it, "
             + "pixel for pixel, read on a fresh connection. The frames the stand-ins took carry the same pixels" });
