@@ -110,7 +110,15 @@
         await B.waitFor(function () { return e() && e().$id !== undefined && tile(); }, 20000, "the box's Dashboard and the tile");
         e0 = { enabled: e().EnableWebController, port: e().WebControllerPort, plain: e().EnableWebControllerPlainHttp,
                plainPort: e().WebControllerPlainHttpPort, local: e().WebControllerPlainHttpLocalOnly };
-        if (e0.enabled !== true || e0.port !== PORT) throw new Error("the run starts with the Web Controller on at port " + PORT);
+        // With "turnOn": true in --set the run turns the Web Controller on at
+        // PORT first, and the clean-up puts back what it found.
+        if ((e0.enabled !== true || e0.port !== PORT) && args.turnOn === true) {
+            if (e().WebControllerPort !== PORT) M.set(e(), "WebControllerPort", PORT);
+            if (e().EnableWebController !== true) M.set(e(), "EnableWebController", true);
+            await B.waitFor(function () { return e().EnableWebController === true && e().WebControllerPort === PORT; }, 8000,
+                "the Web Controller on at port " + PORT);
+            out.notes.push("the run turned the Web Controller on at port " + PORT + " first");
+        } else if (e0.enabled !== true || e0.port !== PORT) throw new Error("the run starts with the Web Controller on at port " + PORT);
         await running(true);
 
         // -- The catalog --
