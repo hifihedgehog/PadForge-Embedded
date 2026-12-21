@@ -97,6 +97,12 @@
         Pad_Lighting_KeyColors_Others: "Other Lights", // 2196
         Pad_Lighting_KeyColors_Others_Off: "Off", // 2200
         Pad_Lighting_KeyColors_Others_Color: "One Color", // 2201
+        Pad_Lighting_KeyColors_SelectAllKeys: "All Keys", // 2205
+        Pad_Lighting_KeyColors_SelectNumberRow: "Number Row", // 2206
+        Pad_Lighting_KeyColors_SelectFunctionKeys: "F Keys", // 2207
+        Pad_Lighting_KeyColors_SelectNumberPad: "Number Pad", // 2208
+        Pad_Lighting_KeyColors_SelectArrows: "Arrow Keys", // 2209
+        Pad_Lighting_KeyColors_SelectWasd: "WASD", // 2210
         Pad_Lighting_KeyColors_ClearSelection: "Clear Selection", // 2220
         Macro_Reset_Interval: "Reset Interval", // 2359
         Macro_Reset_SlowInterval: "Reset Slow Interval", // 2360
@@ -1196,20 +1202,25 @@
         return p && typeof p === "object" ? p : null;
     }
 
-    // Clear Selection (14783-14784 and 14885-14886): a Button padded 8,2
-    // with 6 after it and under it, in a WrapPanel 6 over what follows,
-    // running the picker's ClearSelectionCommand. The picker drops its
-    // picks and Every Light and keeps each saved target it has no light for
-    // (KeyTargetPickerViewModel.cs 84, 151-160 and 201-211), such as F13,
-    // which neither full-size layout of its generic map has (255-275). The
-    // key picture (14765 and 14873), the line on picking by pressing keys
-    // under it, the buttons that pick a group of keys and Select by
-    // Pressing Keys are not on the page yet.
-    function clearPicks(src, picker, pf) {
+    // The picker's buttons (14770-14789 and 14878-14892): Buttons padded
+    // 8,2 with 6 after each and under it, in a WrapPanel 6 over what
+    // follows, each running one of the picker's commands. The groups pick
+    // their keys in place of what was picked, in their lists' order
+    // (KeyTargetPickerViewModel.cs 78-84 and 151-160,
+    // KeyColorsCardViewModel.cs 66-72), All Keys every key of the picker's
+    // map in its order, and Clear Selection none. A saved target the map
+    // has no light for is kept (194 and 201-211), such as F13, which neither
+    // full-size layout of the generic map has (255-275). Each entry is the
+    // command, its words and its line. The key picture (14765 and 14873),
+    // the line on picking by pressing keys under it and Select by Pressing
+    // Keys are not on the page yet.
+    function pickButtons(src, picker, buttons) {
         var wrap = h("div", "macro-actions-pick-buttons");
-        var b = h("button", "ui-button macro-actions-pick-button", SW.Pad_Lighting_KeyColors_ClearSelection);
-        b.type = "button";
-        wrap.appendChild(tag(K.commandButton(src, b, picker, "ClearSelectionCommand"), pf));
+        for (var i = 0; i < buttons.length; i++) {
+            var b = h("button", "ui-button macro-actions-pick-button", buttons[i][1]);
+            b.type = "button";
+            wrap.appendChild(tag(K.commandButton(src, b, picker, buttons[i][0]), buttons[i][2]));
+        }
         return wrap;
     }
 
@@ -1629,7 +1640,7 @@
         // StepFieldsSetKeyColors (14757-14864). Keys: its label, the Every
         // Light switch, which writes the picker's AllLights
         // (KeyTargetPickerViewModel.cs 107-117), and the reset of
-        // KeyColorTargets. Then Clear Selection (clearPicks). The warning
+        // KeyColorTargets. Then the picker's buttons (pickButtons). The warning
         // that the action names no light (14790-14793) is 12 in the caution
         // color, 6 over the color, and the color is 4 over its swatch, which
         // is 8 over the rows. Then Style, Holds while the action is steady
@@ -1656,7 +1667,15 @@
                 keys.appendChild(label(SW.MacroAction_KeyColors_Keys));
                 if (picker) keys.appendChild(tag(K.switchCheck(src, picker, "AllLights", SW.MacroAction_KeyColors_AllLights), 14761));
                 keys.appendChild(settingReset(src, a, "KeyColorTargets", SW.MacroAction_KeyColors_Keys, 14763));
-                part.appendChild(clearPicks(src, picker, 14783));
+                part.appendChild(pickButtons(src, picker, [
+                    ["SelectAllKeysCommand", SW.Pad_Lighting_KeyColors_SelectAllKeys, 14771],
+                    ["SelectNumberRowCommand", SW.Pad_Lighting_KeyColors_SelectNumberRow, 14773],
+                    ["SelectFunctionKeysCommand", SW.Pad_Lighting_KeyColors_SelectFunctionKeys, 14775],
+                    ["SelectNumberPadCommand", SW.Pad_Lighting_KeyColors_SelectNumberPad, 14777],
+                    ["SelectArrowsCommand", SW.Pad_Lighting_KeyColors_SelectArrows, 14779],
+                    ["SelectWasdCommand", SW.Pad_Lighting_KeyColors_SelectWasd, 14781],
+                    ["ClearSelectionCommand", SW.Pad_Lighting_KeyColors_ClearSelection, 14783]
+                ]));
                 var none = el("div", "macro-actions-caution", SW.MacroAction_KeyColors_NoKeys, part);
                 showWhile(src, a, "HasNoKeyColorTargets", none);
                 part.appendChild(tag(K.colorPicker(src, a, ["LightbarR", "LightbarG", "LightbarB"]), 14794));
@@ -1700,7 +1719,7 @@
             }
         },
         // StepFieldsClearKeyColors (14867-14896): Keys with the reset of
-        // KeyColorTargets, Clear Selection (clearPicks) and the hint. A step
+        // KeyColorTargets, the picker's buttons (pickButtons) and the hint. A step
         // that names no light ends every Set Key Colors running on the
         // virtual controller (MacroItem.cs 4693-4697).
         {
@@ -1711,7 +1730,12 @@
                 var keys = el("div", "row-option-line", null, part);
                 keys.appendChild(label(SW.MacroAction_KeyColors_Keys));
                 keys.appendChild(settingReset(src, a, "KeyColorTargets", SW.MacroAction_KeyColors_Keys, 14871));
-                part.appendChild(clearPicks(src, keyPicker(a), 14885));
+                part.appendChild(pickButtons(src, keyPicker(a), [
+                    ["SelectNumberRowCommand", SW.Pad_Lighting_KeyColors_SelectNumberRow, 14879],
+                    ["SelectFunctionKeysCommand", SW.Pad_Lighting_KeyColors_SelectFunctionKeys, 14881],
+                    ["SelectNumberPadCommand", SW.Pad_Lighting_KeyColors_SelectNumberPad, 14883],
+                    ["ClearSelectionCommand", SW.Pad_Lighting_KeyColors_ClearSelection, 14885]
+                ]));
                 part.appendChild(note(SW.MacroAction_ClearKeyColors_Tooltip));
                 return part;
             }

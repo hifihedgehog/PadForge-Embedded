@@ -372,9 +372,22 @@ button, input, select, textarea { font: inherit; color: inherit; }
 #titlebar .tb-head {
     position: relative;
     flex: none;
+    display: flex;
+    align-items: center;
     padding: 0 12px 0 16px;
     font-size: 14px;
     font-weight: 600;
+}
+/* MainWindow.xaml 79-82: the icon fits a box of 24 by 24, as a WPF Image
+   does with its Stretch left Uniform, and the name stands 10 after it. */
+#titlebar .tb-icon {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+}
+#titlebar .tb-name {
+    margin-inline-start: 10px;
 }
 #titlebar .tb-center { position: relative; flex: 1 1 auto; min-width: 0; display: flex; justify-content: center; }
 #titlebar .tb-trail {

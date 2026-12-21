@@ -924,3 +924,105 @@
     min-height: 44px;
     margin: 2px 10px 4px 20px;
 }
+
+/* The Updates card's status (529-635): an item on the band's fill, its row
+   20 in at each side and 2 over and under. */
+#page-settings .st-update {
+    background: var(--SteelBandBrush);
+}
+#page-settings .st-update > .setting-row {
+    margin: 2px 20px;
+}
+/* The mark and the words, 12 before the buttons. The mark is 18 wide,
+   10 before the words, in the tertiary color, the cold color on the check
+   and the ember on the arrow. */
+#page-settings .st-update-line {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    margin-right: 12px;
+}
+#page-settings .st-update-mark {
+    display: inline-flex;
+    flex: none;
+    margin-right: 10px;
+    color: var(--TextFillColorTertiaryBrush);
+}
+#page-settings .st-update-mark.st-update-cold {
+    color: var(--ColdBrush);
+}
+#page-settings .st-update-mark.st-update-ember {
+    color: var(--EmberBrush);
+}
+#page-settings .st-update-words {
+    min-width: 0;
+}
+#page-settings .st-update-version,
+#page-settings .st-update-status {
+    color: var(--TextFillColorPrimaryBrush);
+    overflow-wrap: break-word;
+}
+#page-settings .st-update-version[hidden],
+#page-settings .st-update-status[hidden] {
+    display: none;
+}
+#page-settings .st-update-name {
+    font-weight: 600;
+}
+#page-settings .st-update-number {
+    color: var(--ColdBrush);
+}
+#page-settings .st-update-status.st-update-ember {
+    color: var(--EmberTextBrush);
+}
+/* The buttons (FlexLinePanel, Gap 12, LineGap 8, EndsApart, 12 in), each
+   4 over and under, at the row's end. Install and Restart is
+   EmberAccentButton, 14 in at each side. */
+#page-settings .st-update-buttons {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 8px 12px;
+    margin-left: 12px;
+}
+#page-settings .st-update-buttons > .ui-button {
+    margin: 4px 0;
+}
+#page-settings .st-update-buttons > .ui-button[hidden] {
+    display: none;
+}
+#page-settings .ui-button.st-update-install {
+    padding: 0 14px;
+}
+/* The download's bar (630-634, wpfui ProgressBar.xaml 10-58): 4 tall, 20
+   in at each side and 12 over the item's foot, the track and the
+   indicator each 1 in. */
+#page-settings .st-update-progress {
+    position: relative;
+    box-sizing: border-box;
+    height: 4px;
+    margin: 0 20px 12px;
+}
+#page-settings .st-update-progress[hidden] {
+    display: none;
+}
+#page-settings .st-update-progress::before {
+    content: "";
+    position: absolute;
+    inset: var(--Hairline);
+    box-sizing: border-box;
+    border: var(--Hairline) solid var(--ProgressBarBorderBrush);
+    border-radius: 1.5px;
+    background: var(--ProgressBarBackground);
+}
+#page-settings .st-update-progress-fill {
+    position: absolute;
+    left: var(--Hairline);
+    top: var(--Hairline);
+    bottom: var(--Hairline);
+    width: calc((100% - 2 * var(--Hairline)) * var(--share, 0));
+    border-radius: 2px;
+    background: var(--EmberBrush);
+}
