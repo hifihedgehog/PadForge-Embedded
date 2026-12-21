@@ -104,6 +104,10 @@
     }
 
     // -- The frame's reads --
+    // What the rule leaves alone, as shell/text-direction.js does: the
+    // native list's options, which the page's own list draws as its own
+    // items, and parts that show no text.
+    var SKIP = { SCRIPT: 1, STYLE: 1, TEMPLATE: 1, OPTION: 1, TEXTAREA: 1, TITLE: 1 };
     var PINS = [".sl-dir", ".pm-tag-dir", ".both-marks", ".tg-face", ".dv-stick", ".dv-stage-picture", ".home-picture", ".pr-symbol", "svg"];
 
     function reads(fd, fw) {
@@ -118,7 +122,9 @@
         var face = q(".tg-face", fd);
         if (face) {
             var pill = q(".tg-pill", face), dots = qa(".tg-dot", face);
-            r.pillLeft = pill ? pill.getBoundingClientRect().left - face.getBoundingClientRect().left < 20 : null;
+            // The pill stands 20 in from the face's left as drawn, and 80 in
+            // when the face is mirrored (TileFace, ThemeGallery.xaml 22-30).
+            r.pillLeft = pill ? pill.getBoundingClientRect().left - face.getBoundingClientRect().left < 40 : null;
             r.dotsInOrder = dots.length === 3 && dots[0].getBoundingClientRect().left < dots[2].getBoundingClientRect().left;
         }
         var T = fw.BoxPageText;
@@ -126,7 +132,7 @@
             var all = fd.body.getElementsByTagName("*");
             for (var i = 0; i < all.length; i++) {
                 var el = all[i];
-                if (el.namespaceURI !== "http://www.w3.org/1999/xhtml" || !el.childNodes.length) continue;
+                if (el.namespaceURI !== "http://www.w3.org/1999/xhtml" || !el.childNodes.length || SKIP[el.tagName]) continue;
                 var text = "", leaf = true;
                 for (var k = 0; k < el.childNodes.length; k++) {
                     if (el.childNodes[k].nodeType !== 3) { leaf = false; break; }
@@ -211,9 +217,15 @@
                 var pp = M.byId(padId);
                 if (pp && pp.SelectedConfigTab !== tab0) { M.set(pp, "SelectedConfigTab", tab0); put.push("SelectedConfigTab"); }
             }
+            // American English goes back through the row's reset
+            // (SettingResetCommands.cs 95-99), which leaves the saved
+            // language empty as the box held it, and another start
+            // language is set again.
             if (s0 && vm() && vm().SelectedLanguage !== s0) {
                 sessionStorage.setItem(TRIED, s0);
-                M.set(vm(), "SelectedLanguage", s0);
+                var english = list(vm().AvailableLanguages).filter(function (l) { return l && l.Tag === "en-US"; })[0];
+                if (english && english.Culture === s0) M.invoke(vm(), "ResetSettingCommand", "SelectedLanguage");
+                else M.set(vm(), "SelectedLanguage", s0);
                 put.push("SelectedLanguage");
             }
             await B.sleep(2000);
