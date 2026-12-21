@@ -146,6 +146,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>A pad's Record a Gesture dialog
     /// (PageRoot.TouchpadRecorder.cs).</summary>
     partial void ConfigureTouchpadRecorder(GraphWriter gw);
+    /// <summary>The key pictures of the key colors steps
+    /// (PageRoot.KeyLights.cs).</summary>
+    partial void ConfigureKeyLights(GraphWriter gw);
 
     /// <summary>What a pad needs once the sidebar lists it: the device facts
     /// its page reads (SelectedDeviceCaps).</summary>
@@ -414,6 +417,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureRemoteLinkPassword(gw);
         ConfigureRemoteAssignments(gw);
         ConfigureTouchpadRecorder(gw);
+        ConfigureKeyLights(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)

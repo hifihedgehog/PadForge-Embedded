@@ -7202,5 +7202,92 @@
     },
     "prefix": "",
     "suffix": ""
+  },
+  {
+    "name": "KeyLightsView.Picture.cs",
+    "source": "PadForge.App/Views/KeyLightsView.cs",
+    "check": {
+      "21": "namespace PadForge.Views",
+      "51": "internal sealed class KeyLightsView : UserControl",
+      "55": "private const double TargetWidth = 720;",
+      "68": "private const int VK_TAB = 0x09, VK_SNAPSHOT = 0x2C;",
+      "326": "internal static List<(int Index, Rect Box)> PlaceByPosition(LightMap map)",
+      "364": "internal static double KeyPitch(IReadOnlyList<LightInfo> lights)",
+      "391": "internal static List<(int Index, Rect Box)> PlaceByLayout(LightMap map)",
+      "407": "        }",
+      "532": "private static double Luma(int rgb)",
+      "535": "private static string Hex(int rgb)",
+      "542": "internal static string Legend(LightInfo light, IntPtr layout, int edgeNumber = 0)",
+      "567": "internal static string LabelText(LightInfo light)",
+      "605": "internal static string KeyLegend(ushort usage, IntPtr layout)",
+      "619": "internal static string LightName(LightInfo light, string legend, IntPtr layout)",
+      "631": "        }",
+      "775": "private ushort? Pick(int scanKey, int vk)",
+      "783": "        }"
+    },
+    "prefix": "",
+    "suffix": "",
+    "parts": [
+      {
+        "first": 1,
+        "last": 2
+      },
+      {
+        "first": 4,
+        "last": 6
+      },
+      {
+        "first": 14,
+        "last": 16
+      },
+      {
+        "first": 18,
+        "last": 19
+      },
+      {
+        "first": 21,
+        "last": 22
+      },
+      {
+        "text": "    // 23-52: the picture's summary, then its class line, which derives from\n    // UserControl. The class is public on the box, for the step's holder to name it\n    // (KeyLights.cs). Its part there draws nothing: it works out what this\n    // file's Rebuild and Refresh draw, for the page.\n    public sealed partial class KeyLightsView\n    {"
+      },
+      {
+        "first": 53,
+        "last": 68
+      },
+      {
+        "text": "        // 69-319: the picture's WPF parts, its source, Rebuild and drawing."
+      },
+      {
+        "first": 320,
+        "last": 407
+      },
+      {
+        "text": "        // 408-531: AddLight, Refresh and Solid, which draw in WPF."
+      },
+      {
+        "first": 532,
+        "last": 631
+      },
+      {
+        "text": "        // 632-769: selecting by dragging, and the key messages, which the page\n        // hands to the box's part (KeyLights.cs)."
+      },
+      {
+        "first": 770,
+        "last": 785
+      }
+    ]
+  },
+  {
+    "name": "KBMPreviewView.ShortLegend.cs",
+    "source": "PadForge.App/Views/KBMPreviewView.xaml.cs",
+    "first": 574,
+    "last": 592,
+    "check": {
+      "576": "internal static string ShortLegend(int vk)",
+      "592": "        }"
+    },
+    "prefix": "namespace PadForge.Views\n{\n    internal static partial class KBMPreviewView\n    {",
+    "suffix": "    }\n}"
   }
 ]
