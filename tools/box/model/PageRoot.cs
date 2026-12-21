@@ -155,6 +155,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>About's Documentation and GitHub
     /// (PageRoot.About.cs).</summary>
     partial void ConfigureAbout(GraphWriter gw);
+    /// <summary>PadForge's Pair dialog, whose families the box's Pair dialog
+    /// shows after its own (PageRoot.PairDevice.cs).</summary>
+    partial void ConfigurePairDevice(GraphWriter gw);
 
     /// <summary>What a pad needs once the sidebar lists it: the device facts
     /// its page reads (SelectedDeviceCaps).</summary>
@@ -203,6 +206,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Look)));
         };
         StartBluetooth();
+        StartPairDevice();
     }
 
     /// <summary>The MainViewModel members the page reads. RecordingReview is
@@ -426,6 +430,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureKeyLights(gw);
         ConfigureMapKeyLights(gw);
         ConfigureAbout(gw);
+        ConfigurePairDevice(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)

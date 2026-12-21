@@ -7746,5 +7746,128 @@
         "last": 316
       }
     ]
+  },
+  {
+    "name": "PairDeviceDialog.Values.cs",
+    "source": "PadForge.App/Views/PairDeviceDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 18
+      },
+      {
+        "text": "    // The box's dialog: PadForge's lines, with the box's\n    // InitializeComponent for what PairDeviceDialog.xaml gives them. The\n    // controls are the WPF shims of the types the XAML gives them, so the\n    // lines compile unchanged. DialogWindow (19) is PadForge's frame for its\n    // dialogs, which the page draws, so the dialog is the Window the frame\n    // is. The page shows it as the box's Pair dialog's PadForge families\n    // (PairDevice.cs).\n    public partial class PairDeviceDialog : Window\n    {\n        // The dialog's named controls, as PairDeviceDialog.xaml names them,\n        // in its order.\n        internal System.Windows.Controls.Button DismissButton;\n        internal System.Windows.Controls.Button PairButton;\n        internal System.Windows.Controls.ComboBox FamilyCombo;\n        internal System.Windows.Controls.StackPanel WiiSteps;\n        internal System.Windows.Controls.TextBlock InstructionsText;\n        internal System.Windows.Controls.CheckBox TemporaryCheck;\n        internal System.Windows.Controls.StackPanel SerialPickers;\n        internal System.Windows.Controls.ComboBox PortCombo;\n        internal System.Windows.Controls.ComboBox ControllerCombo;\n        internal System.Windows.Controls.StackPanel DjiPickers;\n        internal System.Windows.Controls.TextBox DjiAddressBox;\n        internal System.Windows.Controls.Border StatusPanel;\n        internal System.Windows.Shapes.Path LiveFlame;\n        internal System.Windows.Controls.TextBlock LastStepText;\n        internal System.Windows.Controls.TextBlock StatusText;\n        internal System.Windows.Controls.StackPanel FoundPanel;\n        internal System.Windows.Controls.ListBox FoundList;\n        internal System.Windows.Controls.StackPanel SerialAddedPanel;\n        internal System.Windows.Controls.ListBox SerialAddedList;\n        internal System.Windows.Controls.StackPanel DjiAddedPanel;\n        internal System.Windows.Controls.ListBox DjiAddedList;\n\n        /// <summary>PairDeviceDialog.xaml as WPF loads it, as far as these\n        /// lines read and set it: the dialog's title (10), and each named\n        /// control with the values the XAML gives it, in the XAML's order.\n        /// Cancel is the cancel (39-41). The family list holds the five\n        /// families and picks the first (52-60), and its SelectionChanged\n        /// comes while InstructionsText is not made yet, so it does nothing\n        /// (PairDeviceDialog.xaml.cs 61). The paragraph, the serial and DJI rows, the live line, the\n        /// step over it and the lists start collapsed (87, 100, 122, 138,\n        /// 148, 156, 168 and 196), and the flame takes the wait color\n        /// (144-146). The page draws the dialog and runs its buttons and its\n        /// list through its calls (PairDevice.cs).</summary>\n        public void InitializeComponent()\n        {\n            var words = Strings.Instance;\n            Title = words.WiiPair_Title;\n            DismissButton = new System.Windows.Controls.Button { Name = \"DismissButton\", IsCancel = true, Content = words.Common_Cancel };\n            PairButton = new System.Windows.Controls.Button { Name = \"PairButton\", Content = words.WiiPair_Pair };\n            FamilyCombo = new System.Windows.Controls.ComboBox { Name = \"FamilyCombo\" };\n            foreach (string family in new[] { words.WiiPair_FamilyWii, words.WiiPair_FamilyDs3, words.MovePair_Family, words.SerialPair_Family, words.DjiPair_Family })\n                FamilyCombo.Items.Add(new System.Windows.Controls.ComboBoxItem { Content = family });\n            FamilyCombo.SelectionChanged += Family_SelectionChanged;\n            FamilyCombo.SelectedIndex = 0;\n            WiiSteps = new System.Windows.Controls.StackPanel { Name = \"WiiSteps\" };\n            InstructionsText = new System.Windows.Controls.TextBlock { Name = \"InstructionsText\", Visibility = Visibility.Collapsed };\n            TemporaryCheck = new System.Windows.Controls.CheckBox { Name = \"TemporaryCheck\", Content = words.WiiPair_Temporary };\n            SerialPickers = new System.Windows.Controls.StackPanel { Name = \"SerialPickers\", Visibility = Visibility.Collapsed };\n            PortCombo = new System.Windows.Controls.ComboBox { Name = \"PortCombo\" };\n            ControllerCombo = new System.Windows.Controls.ComboBox { Name = \"ControllerCombo\" };\n            DjiPickers = new System.Windows.Controls.StackPanel { Name = \"DjiPickers\", Visibility = Visibility.Collapsed };\n            DjiAddressBox = new System.Windows.Controls.TextBox { Name = \"DjiAddressBox\" };\n            StatusPanel = new System.Windows.Controls.Border { Name = \"StatusPanel\", Visibility = Visibility.Collapsed };\n            LiveFlame = new System.Windows.Shapes.Path { Name = \"LiveFlame\" };\n            LiveFlame.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, \"WaitBrush\");\n            LastStepText = new System.Windows.Controls.TextBlock { Name = \"LastStepText\", Visibility = Visibility.Collapsed };\n            StatusText = new System.Windows.Controls.TextBlock { Name = \"StatusText\" };\n            FoundPanel = new System.Windows.Controls.StackPanel { Name = \"FoundPanel\", Visibility = Visibility.Collapsed };\n            FoundList = new System.Windows.Controls.ListBox { Name = \"FoundList\" };\n            SerialAddedPanel = new System.Windows.Controls.StackPanel { Name = \"SerialAddedPanel\", Visibility = Visibility.Collapsed };\n            SerialAddedList = new System.Windows.Controls.ListBox { Name = \"SerialAddedList\" };\n            DjiAddedPanel = new System.Windows.Controls.StackPanel { Name = \"DjiAddedPanel\", Visibility = Visibility.Collapsed };\n            DjiAddedList = new System.Windows.Controls.ListBox { Name = \"DjiAddedList\" };\n        }\n"
+      },
+      {
+        "first": 21,
+        "last": 133
+      },
+      {
+        "text": "            // The box's pairing for the two families, with PadForge's steps\n            // and codes and Linux's parts (BoxDs3Pairing, BoxPairing.cs), in\n            // place of Ds3PairingService, which drives Windows' Bluetooth and\n            // PadForge's USB driver (134-135).\n            var svc = new global::BoxModel.BoxDs3Pairing(step: line =>\n                Dispatcher.BeginInvoke(new Action(() => SetStatus(line, secondary: true))));\n"
+      },
+      {
+        "first": 136,
+        "last": 434
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "7": "using PadForge.Resources.Strings;",
+      "8": "using PadForge.Services;",
+      "10": "namespace PadForge.Views",
+      "19": "public partial class PairDeviceDialog : DialogWindow",
+      "20": "{",
+      "21": "private readonly WiiPairingService _service = new();",
+      "38": "public PairDeviceDialog(ViewModels.SettingsViewModel settings)",
+      "41": "InitializeComponent();",
+      "47": "Closing += OnClosing;",
+      "60": "{",
+      "98": "private void Pair_Click(object sender, RoutedEventArgs e)",
+      "133": "// to the diagnostics log alone.",
+      "134": "var svc = new Ds3PairingService(step: line =>",
+      "135": "Dispatcher.BeginInvoke(new Action(() => SetStatus(line, secondary: true))));",
+      "136": "",
+      "144": "result = await Task.Run(() => moveFamily ? svc.RunMovePairing(token) : svc.RunPairing(token));",
+      "245": "}",
+      "392": "private void Dismiss_Click(object sender, RoutedEventArgs e)",
+      "399": "private void OnClosing(object sender, System.ComponentModel.CancelEventArgs e)",
+      "404": "private void SetStatus(string text, bool secondary = false, bool success = false, bool error = false)",
+      "431": "LiveFlame.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, success ? \"EmberBrush\" : \"WaitBrush\");",
+      "434": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "DialogSettingResets.PairDevice.cs",
+    "source": "PadForge.App/Views/DialogSettingResets.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 4
+      },
+      {
+        "first": 122,
+        "last": 133
+      }
+    ],
+    "check": {
+      "1": "using System.Windows;",
+      "3": "namespace PadForge.Views",
+      "4": "{",
+      "122": "public partial class PairDeviceDialog",
+      "124": "private void ResetSetting_Click(object sender, RoutedEventArgs e)",
+      "127": "if (field == \"Family\" && FamilyCombo.IsEnabled) FamilyCombo.SelectedIndex = 0;",
+      "133": "}"
+    },
+    "prefix": "",
+    "suffix": "}"
+  },
+  {
+    "name": "WiiPairingService.cs",
+    "source": "PadForge.App/Services/WiiPairingService.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 134
+      },
+      {
+        "text": "            // The test host's check (135-141) reads BluetoothLinkHelper,\n            // which the box does not compile, and holds false outside\n            // PadForge's tests.\n"
+      },
+      {
+        "first": 142,
+        "last": 458
+      },
+      {
+        "text": "        // The box's answers to the Win32 Bluetooth calls (459-502), through\n        // BlueZ (BoxWii, BoxPairing.cs). Each keeps its name and its\n        // parameters, so the lines above run unchanged.\n        private static IntPtr BluetoothFindFirstRadio(ref BLUETOOTH_FIND_RADIO_PARAMS pbtfrp, out IntPtr phRadio)\n            => global::BoxModel.BoxWii.FindFirstRadio(out phRadio);\n\n        private static bool BluetoothFindRadioClose(IntPtr hFind) => true;\n\n        private static uint BluetoothGetRadioInfo(IntPtr hRadio, ref BLUETOOTH_RADIO_INFO pRadioInfo)\n        {\n            uint rc = global::BoxModel.BoxWii.RadioInfo(out ulong address, out string name);\n            if (rc == 0)\n            {\n                pRadioInfo.address.ullLong = address;\n                pRadioInfo.szName = name;\n            }\n            return rc;\n        }\n\n        private static IntPtr BluetoothFindFirstDevice(ref BLUETOOTH_DEVICE_SEARCH_PARAMS pbtsp, ref BLUETOOTH_DEVICE_INFO pbtdi)\n        {\n            IntPtr h = global::BoxModel.BoxWii.FindFirstDevice(pbtsp.fIssueInquiry != 0, pbtsp.cTimeoutMultiplier,\n                pbtsp.fReturnAuthenticated != 0, pbtsp.fReturnRemembered != 0, pbtsp.fReturnUnknown != 0,\n                pbtsp.fReturnConnected != 0, out var first);\n            if (h != IntPtr.Zero) Fill(ref pbtdi, first);\n            return h;\n        }\n\n        private static bool BluetoothFindNextDevice(IntPtr hFind, ref BLUETOOTH_DEVICE_INFO pbtdi)\n        {\n            if (!global::BoxModel.BoxWii.FindNextDevice(hFind, out var next)) return false;\n            Fill(ref pbtdi, next);\n            return true;\n        }\n\n        private static bool BluetoothFindDeviceClose(IntPtr hFind) => global::BoxModel.BoxWii.FindDeviceClose(hFind);\n\n        private static uint BluetoothRemoveDevice(ref BLUETOOTH_ADDRESS pAddress)\n            => global::BoxModel.BoxWii.RemoveDevice(pAddress.ullLong);\n\n        private static uint BluetoothAuthenticateDevice(\n            IntPtr hwndParent, IntPtr hRadio, ref BLUETOOTH_DEVICE_INFO pbtdi,\n            char[] pszPasskey, uint ulPasskeyLength)\n            => global::BoxModel.BoxWii.Authenticate(pbtdi.Address.ullLong, pszPasskey, ulPasskeyLength);\n\n        private static uint BluetoothEnumerateInstalledServices(\n            IntPtr hRadio, ref BLUETOOTH_DEVICE_INFO pbtdi,\n            ref uint pcServiceInout, IntPtr pGuidServices)\n            => global::BoxModel.BoxWii.InstalledServices(pbtdi.Address.ullLong, out pcServiceInout);\n\n        private static uint BluetoothSetServiceState(\n            IntPtr hRadio, ref BLUETOOTH_DEVICE_INFO pbtdi, ref Guid pGuidService,\n            uint dwServiceFlags)\n            => dwServiceFlags == BLUETOOTH_SERVICE_ENABLE\n                ? global::BoxModel.BoxWii.EnableService(pbtdi.Address.ullLong, pGuidService)\n                : global::BoxModel.BoxWii.ERROR_NOT_SUPPORTED;\n\n        private static bool CloseHandle(IntPtr hObject) => true;\n\n        // A device BlueZ holds, as BLUETOOTH_DEVICE_INFO holds one\n        // (424-436).\n        private static void Fill(ref BLUETOOTH_DEVICE_INFO info, global::BoxModel.PairBus.Device d)\n        {\n            info.Address.ullLong = global::BoxModel.PairBus.Bytes(d.Address) is { } b ? global::BoxModel.BoxWii.Value(b) : 0;\n            info.ulClassofDevice = d.Class;\n            info.fConnected = d.Connected ? 1 : 0;\n            info.fRemembered = global::BoxModel.BoxWii.Remembered(d) ? 1 : 0;\n            info.fAuthenticated = d.Paired ? 1 : 0;\n            info.szName = d.Name ?? string.Empty;\n        }\n"
+      },
+      {
+        "first": 503,
+        "last": 504
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "5": "using System.Runtime.InteropServices;",
+      "9": "namespace PadForge.Services",
+      "44": "public sealed class WiiPairingService",
+      "96": "internal PairPassResult RunPairingScan(bool temporary, CancellationToken ct, IProgress<PairPassResult> progress)",
+      "130": "internal PairPassResult RunPairingPass(bool temporary, CancellationToken ct,",
+      "134": "if (ct.IsCancellationRequested) return result;",
+      "135": "// The test host starts no inquiry and pairs, unpairs and",
+      "137": "if (PadForge.Common.Input.BluetoothLinkHelper.OffLimitsForTest)",
+      "141": "}",
+      "142": "",
+      "143": "IntPtr hRadio = IntPtr.Zero;",
+      "234": "result.Found.Add(label);",
+      "287": "if (hRadio != IntPtr.Zero) CloseHandle(hRadio);",
+      "458": "",
+      "459": "[DllImport(\"bthprops.cpl\", SetLastError = true)]",
+      "502": "private static extern bool CloseHandle(IntPtr hObject);",
+      "503": "}",
+      "504": "}"
+    },
+    "prefix": "",
+    "suffix": ""
   }
 ]

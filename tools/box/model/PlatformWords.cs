@@ -35,6 +35,12 @@ internal static class PlatformWords
         // WebControllerServer.cs 326-334): on the box it is Linux that has
         // neither netsh nor a machine store a program may write.
         "Server_HttpsBindFailed", "Server_HttpsListenerRejected_Format",
+        // The Pair dialog's DualShock 3 and Move step that registers the pad
+        // with the system's Bluetooth, and the fault line for a refused
+        // access (Strings.resx 6047 and 6049, Ds3PairingService.cs 71 and
+        // 674): on the box it is Linux's Bluetooth, BlueZ, that keeps the
+        // record, and Linux that refuses (BoxPairing.cs).
+        "Ds3Pair_Step_Register", "Ds3Pair_FaultAccess",
     };
 
     /// <summary>The Polling Rate group's words with this PC left out: the
@@ -68,6 +74,17 @@ internal static class PlatformWords
             "at most {4} of the whole processor, half of one core.",
         ["Settings_PollingPickAtStart"] = "PadForge times its passes when the engine starts.",
         ["Settings_PollingPickNoneFits"] = "Even the slowest level takes more, so it picks the slowest.",
+        // The Pair dialog's words that call the machine this PC: the Wii's
+        // second step, the Move's and the DualShock 3's paragraph, and the
+        // steps that read and write the radio (Strings.resx 4616, 4661,
+        // 4663, 6044 and 6046). PadForge stands in the PC's place.
+        ["WiiPair_Step2"] = "Keep the remote near PadForge while its lights blink.",
+        ["MovePair_Instructions"] = "Connect the PlayStation Move or Navigation controller with a USB cable, then click Pair. PadForge writes its own Bluetooth address into the controller, saves " +
+            "the Move\u2019s motion calibration, and registers it. When it finishes, unplug the controller and press its PS button to connect over Bluetooth.",
+        ["Ds3Pair_Instructions"] = "Connect the DualShock 3 with a USB cable, then click Pair. PadForge writes its own Bluetooth address into the controller " +
+            "and registers it. When it finishes, unplug the controller and press the PS button to connect over Bluetooth.",
+        ["Ds3Pair_Step_Radio"] = "Reading PadForge\u2019s Bluetooth radio\u2026",
+        ["Ds3Pair_Step_Write"] = "Writing PadForge\u2019s Bluetooth address into the controller\u2026",
     };
 
     /// <summary>Sets the seam, as the box readies PadForge's services
