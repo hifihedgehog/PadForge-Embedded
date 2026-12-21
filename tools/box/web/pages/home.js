@@ -432,11 +432,12 @@
 
     // Home's parts: the engine card, the offer, the waiting recording, the
     // heading with the Cards choice, each controller's card (fillCards) and
-    // the extras. A part is drawn again only when what it shows changed,
-    // and a part that did not change keeps its nodes, so a press, the
-    // pointer's hover and the focus on one of its controls go on through a
-    // change of another part. PadForge's Home binds each control, so a
-    // change sets the bound value and leaves the control (HomePage.xaml).
+    // the extras. A part that did not change keeps its nodes. A part whose
+    // words or state changed is drawn again, and its nodes take the new
+    // words and state in place (morph), so a press, the pointer's hover and
+    // the focus on one of its controls go on through a change of that part
+    // as of any other. PadForge's Home binds each control, so a change sets
+    // the bound value and leaves the control (HomePage.xaml).
     // Everything is drawn anew when the page shows again, since its
     // pictures go while it is hidden, when the graph is a new one, whose
     // objects the handlers act on, and when the page turns from the first
@@ -499,14 +500,21 @@
     }
 
     // One of Home's parts: its nodes as they were drawn while key, what it
-    // shows, stays the same, else drawn anew by build and added to made,
-    // the nodes that are new on the page.
+    // shows, stays the same. Else build draws it anew, and the nodes on the
+    // page take what the new ones show where each is the same element
+    // (morph), or else the new ones take their place. Either way they go in
+    // made, the nodes to upgrade.
     function part(parts, made, name, key, build) {
         var p = parts.regions[name];
-        if (!p || p.key !== key) {
-            p = parts.regions[name] = { key: key, nodes: build() };
-            made.push.apply(made, p.nodes);
+        if (p && p.key === key) return p.nodes;
+        var drawn = build();
+        if (p && p.nodes.length === drawn.length && p.nodes.every(function (n, i) { return sameElement(n, drawn[i]); })) {
+            p.nodes.forEach(function (n, i) { morph(n, drawn[i]); });
+            p.key = key;
+        } else {
+            p = parts.regions[name] = { key: key, nodes: drawn };
         }
+        made.push.apply(made, p.nodes);
         return p.nodes;
     }
 
@@ -520,6 +528,86 @@
         nodes.forEach(function (n, i) {
             if (parent.childNodes[i] !== n) parent.insertBefore(n, parent.childNodes[i] || null);
         });
+    }
+
+    // What tells two of Home's elements apart past their tag: a card's
+    // controller and a tile's extra, which their handlers act on, and the
+    // element's part, its first class past the shared looks of the shell's
+    // controls. Two elements that agree on these are one element drawn
+    // again.
+    var IDENTITY = ["data-pad", "data-key"];
+    var SHARED_LOOKS = { "ui-button": true, "state-pill": true, "card-border": true };
+    // The classes the page sets on a drawn element, which a new drawing
+    // does not carry: the preset's slide (slide).
+    var OWN_CLASSES = ["sliding"];
+
+    function partOf(el) {
+        var list = el.classList;
+        for (var i = 0; list && i < list.length; i++) if (!SHARED_LOOKS[list[i]]) return list[i];
+        return "";
+    }
+
+    function sameElement(a, b) {
+        if (a.nodeType !== b.nodeType) return false;
+        if (a.nodeType !== 1) return true;
+        if (a.namespaceURI !== b.namespaceURI || a.tagName !== b.tagName) return false;
+        for (var i = 0; i < IDENTITY.length; i++) if (a.getAttribute(IDENTITY[i]) !== b.getAttribute(IDENTITY[i])) return false;
+        return partOf(a) === partOf(b);
+    }
+
+    // Makes old, on the page, show what neu, the same element drawn anew,
+    // shows: old's attributes and text become neu's, each child of neu that
+    // is the same element as one of old's, in order, sets that one in
+    // place, and the others take the places of old's. PadForge's bindings
+    // set a changed value on the control that shows it and leave the
+    // control where it is (HomePage.xaml). A picture's box takes neu's
+    // children as they are, since a picture is one element that goes to
+    // its card's box when the card is drawn (stage) and draws itself.
+    function morph(old, neu) {
+        if (old.nodeType !== 1) {
+            if (old.nodeValue !== neu.nodeValue) old.nodeValue = neu.nodeValue;
+            return;
+        }
+        var own = OWN_CLASSES.filter(function (c) { return old.classList.contains(c); });
+        copyAttributes(old, neu);
+        own.forEach(function (c) { old.classList.add(c); });
+        ["boxDevice", "boxStage"].forEach(function (k) {
+            if (k in neu) old[k] = neu[k];
+            else delete old[k];
+        });
+        var kids = Array.prototype.slice.call(neu.childNodes);
+        if (old.classList.contains("home-picture")) {
+            place(old, kids);
+            return;
+        }
+        var olds = Array.prototype.slice.call(old.childNodes), at = 0, keep = [];
+        kids.forEach(function (k) {
+            for (var j = at; j < olds.length; j++) {
+                if (sameElement(olds[j], k)) {
+                    morph(olds[j], k);
+                    keep.push(olds[j]);
+                    at = j + 1;
+                    return;
+                }
+            }
+            keep.push(k);
+        });
+        place(old, keep);
+    }
+
+    // A control's upgrade marks it done (data-ui-done, controls.js), which
+    // a new drawing does not carry, so that mark stays.
+    function copyAttributes(old, neu) {
+        var i, a;
+        for (i = old.attributes.length - 1; i >= 0; i--) {
+            a = old.attributes[i];
+            if (a.name === "data-ui-done") continue;
+            if (!neu.hasAttributeNS(a.namespaceURI, a.localName)) old.removeAttributeNS(a.namespaceURI, a.localName);
+        }
+        for (i = 0; i < neu.attributes.length; i++) {
+            a = neu.attributes[i];
+            if (old.getAttributeNS(a.namespaceURI, a.localName) !== a.value) old.setAttributeNS(a.namespaceURI, a.name, a.value);
+        }
     }
 
     // FirstRunPanel (475-573). The handlers read the page's view when they
@@ -815,6 +903,14 @@
         return JSON.stringify([view.slots.map(function (s) { return [s.pad, s.mapped, s.hint]; }), view.homeCards, view.showAdd]);
     }
 
+    // Under Auto the cards are detailed until detailed cards run past the
+    // window, then compact while detailed ones would (ReadCardsFit,
+    // HomePage.Cards.cs 148-174). Detailed cards are measured where they
+    // stand. While the cards are compact, detailed ones are measured off
+    // the page (detailedHeight), so the cards on the page stay. Once
+    // detailed cards ran past at a size of the page and a version of the
+    // cards, they still do until one of them changes, so a measurement a
+    // pixel off cannot switch the cards back and forth (46-51).
     function fitCards(view) {
         var grid = page.grid, root = page.root;
         if (!grid) return;
@@ -823,36 +919,79 @@
             fillCards(view, choice === HOME_CARDS.Compact);
             return;
         }
-        // Once detailed cards ran past at a size of the page and a version
-        // of the cards, they still do until one of them changes, so a
-        // measurement a pixel off cannot switch the cards back and forth
-        // (Cards.cs 46-51, 157-166).
         var now = root.offsetWidth + "x" + root.offsetHeight + "|" + cardsVersion(view);
-        var runPast = page.ranPastAt === now;
-        if (!runPast) {
+        if (!page.runPast) {
             fillCards(view, false);
-            // RunPast (HomeCardSizes): the grid's top on the page plus its
-            // detailed height, against the height the window shows.
-            var top = grid.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop;
-            runPast = top + grid.offsetHeight > root.clientHeight + 0.5;
-            if (runPast) page.ranPastAt = now;
+            if (!runsPast(grid.offsetHeight)) return;
+            page.ranPastAt = now;
+            page.runPast = true;
+            fillCards(view, true);
+            return;
         }
-        page.runPast = runPast;
-        if (runPast) fillCards(view, true);
+        fillCards(view, true);
+        if (now === page.ranPastAt || runsPast(grid.offsetHeight) || runsPast(detailedHeight(view))) return;
+        page.runPast = false;
+        fillCards(view, false);
+    }
+
+    // RunPast (HomeCardSizes, DashboardViewModel.Cards.cs 25-26): the
+    // grid's top on the page plus a height of the grid, against the height
+    // the window shows.
+    function runsPast(height) {
+        var grid = page.grid, root = page.root;
+        var top = grid.getBoundingClientRect().top - root.getBoundingClientRect().top + root.scrollTop;
+        return top + height > root.clientHeight + 0.5;
+    }
+
+    // DetailedCardsHeight (191-217): the height the grid has with detailed
+    // cards at its width. The cards are made in a grid of that width that
+    // shows nothing and takes no room, measured and let go. They take no
+    // picture (stage), and the Add Controller tile is measured at its least
+    // height (AddTileMinHeight, 35).
+    var ADD_TILE_MIN = 132, measuring = false;
+
+    function detailedHeight(view) {
+        var grid = page.grid, width = grid.clientWidth;
+        var hold = h("div");
+        hold.setAttribute("aria-hidden", "true");
+        hold.style.cssText = "position: absolute; left: 0; top: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; width: " + width + "px";
+        var probe = h("div", "home-cards");
+        probe.style.setProperty("--cols", columnsAt(width, false));
+        measuring = true;
+        try {
+            view.slots.forEach(function (slot) { probe.appendChild(detailedCard(slot)); });
+        } finally {
+            measuring = false;
+        }
+        if (view.showAdd && view.can) {
+            var add = h("div");
+            add.style.minHeight = ADD_TILE_MIN + "px";
+            probe.appendChild(add);
+        }
+        hold.appendChild(probe);
+        grid.parentNode.appendChild(hold);
+        var height = probe.offsetHeight;
+        grid.parentNode.removeChild(hold);
+        return height;
     }
 
     // TileGridPanel.Columns (Controls/TileGridPanel.cs 77-86): as many
     // columns as fit at the cards' least width with 16 between.
     function setColumns(grid, compact) {
+        grid.style.setProperty("--cols", columnsAt(grid.clientWidth, compact));
+    }
+
+    function columnsAt(width, compact) {
         var min = compact ? COMPACT_MIN : DETAILED_MIN;
-        grid.style.setProperty("--cols", Math.max(1, Math.floor((grid.clientWidth + CARD_GAP) / (min + CARD_GAP))));
+        return Math.max(1, Math.floor((width + CARD_GAP) / (min + CARD_GAP)));
     }
 
     // The cards in the grid. A card stays while what it is drawn from
     // stays (cardKey), with its devices' sending lights and its stage
-    // chips' heat set in place (keepLive), and is drawn anew when that
-    // changed. Detailed and compact cards are kept apart, since Auto can
-    // draw both to measure.
+    // chips' heat set in place (keepLive). When that changed it is drawn
+    // anew and the card on the page takes the new one's words and state in
+    // place (redrawCard). Detailed and compact cards are kept apart, since
+    // Auto turns from one to the other.
     function fillCards(view, compact) {
         var grid = page.grid, parts = page.parts, size = compact ? "c" : "d";
         var was = parts.cards[size], now = {}, nodes = [], made = [];
@@ -865,7 +1004,13 @@
                 keepPicture(c, slot);
                 keepLive(c, slot);
             } else {
-                c = compact ? compactCard(slot) : detailedCard(slot);
+                var drawn = compact ? compactCard(slot) : detailedCard(slot);
+                if (had && sameElement(had.el, drawn)) {
+                    c = had.el;
+                    redrawCard(c, drawn, slot);
+                } else {
+                    c = drawn;
+                }
                 made.push(c);
             }
             now[slot.pad] = { key: key, el: c };
@@ -902,6 +1047,32 @@
         }
     }
 
+    // A card drawn again, with the card on the page taking its words and
+    // state (morph). The picture, which the new drawing took (stage), goes
+    // back with it, and the picture's box is the kept card's. Each device
+    // line keeps its own light. A preset that slides while the pointer is
+    // on the card slides again over its new words.
+    function redrawCard(c, drawn, slot) {
+        var label = c.querySelector(".home-preset"), words = label ? label.textContent : null;
+        morph(c, drawn);
+        var rec = pictures[slot.pad], room = c.querySelector(".home-picture");
+        if (rec && room && rec.el.parentNode === room) rec.room = room;
+        Array.prototype.forEach.call(c.querySelectorAll(".home-device"), function (r) { r.boxLight = r.querySelector(".home-light"); });
+        label = c.querySelector(".home-preset");
+        if (page.hover === c && label && label.textContent !== words) {
+            still(c);
+            slide(c);
+        }
+    }
+
+    // The slot a card stands for, as the page's view has it now, since a
+    // card outlives the view it was drawn from (redrawCard).
+    function slotNow(pad) {
+        var slots = page.view ? page.view.slots : [];
+        for (var i = 0; i < slots.length; i++) if (slots[i].pad === pad) return slots[i];
+        return null;
+    }
+
     // The sending lights and the stage chips' heat on a kept card, as
     // deviceRow and chips draw them.
     function keepLive(c, slot) {
@@ -927,7 +1098,7 @@
         c.setAttribute("role", "listitem");
         c.setAttribute("data-pad", slot.pad);
         c.setAttribute("data-type", slot.type);
-        c.addEventListener("pointerdown", function (e) { pressCard(e, c, slot); });
+        c.addEventListener("pointerdown", function (e) { pressCard(e, c, slotNow(slot.pad) || slot); });
         // The preset slides while the pointer is on the card.
         c.addEventListener("pointerenter", function () { page.hover = c; slide(c); });
         c.addEventListener("pointerleave", function () { if (page.hover === c) page.hover = null; still(c); });
@@ -1312,7 +1483,7 @@
         // The picture's box holds the picture, or the symbol where there is
         // none to come (HasPicture). While a picture is coming it is empty.
         var room = h("div", "home-picture");
-        var rec = pictureFor(slot);
+        var rec = measuring ? null : pictureFor(slot);
         if (rec) {
             grayFilters();
             rec.room = room;
@@ -1336,7 +1507,7 @@
         b.appendChild(Icons.type(TYPE_KEYS[slot.type], iconSize));
         b.addEventListener("click", function (e) {
             e.stopPropagation();
-            S.openTypeBar(card, slot.pad, b, "bottom");
+            S.openTypeBar(b.closest(".home-card") || card, slot.pad, b, "bottom");
         });
         return b;
     }
