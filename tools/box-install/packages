@@ -44,3 +44,11 @@ bluez
 # and MP3 readers.
 libasound2t64
 libsndfile1
+# NFC tag readers: pcscd, its library and its driver for USB readers do what
+# Windows' Smart Card service and its reader driver do for PadForge
+# (Services/NfcReaderService.cs). The shim loads the library by name
+# (winshim.c). pcscd brings polkit, which asks who may use a reader
+# (padforge-embedded-polkit.rules).
+pcscd
+libccid
+libpcsclite1

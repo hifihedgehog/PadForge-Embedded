@@ -1,0 +1,13 @@
+// Lets the box's user reach the smart card service. PadForge reads NFC tags
+// through Windows' Smart Card service, which any program on the PC may use.
+// Debian's pcscd asks polkit at each connection and at each card, and its own
+// answer for a program outside a signed-in session is no
+// (org.debian.pcsc-lite.policy), which is every program on a box with no
+// screen. The box's user gets a yes to those two questions and to nothing
+// else. install.sh installs this as
+// /etc/polkit-1/rules.d/70-padforge-embedded.rules.
+polkit.addRule(function (action, subject) {
+    if (subject.user === "_padforge"
+        && (action.id === "org.debian.pcsc-lite.access_pcsc" || action.id === "org.debian.pcsc-lite.access_card"))
+        return polkit.Result.YES;
+});

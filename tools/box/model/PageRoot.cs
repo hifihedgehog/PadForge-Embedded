@@ -129,6 +129,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>The Devices page's iCade and Namco USIO buttons
     /// (PageRoot.ReadAs.cs).</summary>
     partial void ConfigureReadAs(GraphWriter gw);
+    /// <summary>The Devices page's Register / Manage NFC Tags and the dialog
+    /// it opens (PageRoot.NfcTags.cs).</summary>
+    partial void ConfigureNfcTags(GraphWriter gw);
     /// <summary>A Bliss-Box port's tools on the Devices page and the two
     /// dialogs they open (PageRoot.BlissBox.cs).</summary>
     partial void ConfigureBlissBox(GraphWriter gw);
@@ -427,6 +430,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureKeyboardScreens(gw);
         ConfigureFlydigiScreen(gw);
         ConfigureReadAs(gw);
+        ConfigureNfcTags(gw);
         ConfigureBlissBox(gw);
         ConfigureGetProfiles(gw);
         ConfigureColorways(gw);

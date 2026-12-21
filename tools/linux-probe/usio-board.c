@@ -14,7 +14,9 @@
      mute 1                takes commands and answers none, until mute 0
      count                 prints the commands taken since the last count
 
-   Usage: usio-board [PRODUCT]     0910 unless given
+   Usage: usio-board [PRODUCT [CONTROLLER]]     0910 and dummy_udc.0 unless
+   given. A box whose bridge holds the first controller needs dummy_hcd loaded
+   with num=2 and dummy_udc.1 here.
 
    Run as root with raw_gadget and dummy_hcd loaded. The program ends when
    its input does, and the board disconnects. */
@@ -173,7 +175,7 @@ int main(int argc, char **argv)
     /* As the fork's own test writes it (test/testusio.c 164-183). */
     memcpy(registers + 0x1800, "NBGI.;USIO01;Ver1.00;JPN,Multipurpose with PPG.", 47);
     strcpy((char *)init.driver_name, "dummy_udc");
-    strcpy((char *)init.device_name, "dummy_udc.0");
+    snprintf((char *)init.device_name, sizeof init.device_name, "%s", argc > 2 ? argv[2] : "dummy_udc.0");
     gadget = open("/dev/raw-gadget", O_RDWR);
     if (gadget < 0)
         die("/dev/raw-gadget");
