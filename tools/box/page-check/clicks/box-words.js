@@ -27,7 +27,7 @@
     var B = window.BoxClick;
     var args = window.__boxClick || {};
     var out = B.result("model/PlatformWords.cs");
-    // The keys of s_boxWords (PlatformWords.cs 54-141).
+    // The keys of s_boxWords (PlatformWords.cs 54-145).
     var KEYS = [
         "Settings_PollingRateTooltip_Format", "Settings_PollingPickedTag", "Settings_PollingPickedAuto",
         "Settings_PollingPickedAutoOther_Format", "Settings_PollingPickedAgain",
@@ -43,7 +43,8 @@
         "Review_Lead", "Review_Scrub_Format", "Review_Scrub_Found_Format", "Review_Scrub_FoundOne",
         "Settings_RecordProblem_Refused", "PickSound_Subtitle", "Dashboard_TwitchChatDisplayOff",
         "Dashboard_RemoteLinkDescription", "Extras_Tile_RemoteLink", "Extras_RemoteLink_PairAnother",
-        "Extras_RemoteLink_PairHowTo", "RemoteLink_PairTitle"
+        "Extras_RemoteLink_PairHowTo", "RemoteLink_PairTitle",
+        "Import_Tr_RemoteTarget"
     ];
     var R = String.fromCharCode(0x2019);
     var NAMED = /\b(this|another|other)\s+PC\b/i;
