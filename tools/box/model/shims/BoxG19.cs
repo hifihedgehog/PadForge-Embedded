@@ -43,7 +43,10 @@ namespace PadForge.Common.Input.KeyboardScreens
                     string name = Path.GetFileName(entry);
                     int colon = name.IndexOf(':');
                     if (colon < 0) continue;
+                    // A root hub's interface, such as 3-0:1.0, has no folder
+                    // of its device's name: the hub's own is usb3.
                     string device = UsbDevices + "/" + name.Substring(0, colon);
+                    if (!Directory.Exists(device)) continue;
                     if (Hex(device + "/idVendor") != G19UsbScreen.Vid || Hex(device + "/idProduct") != G19UsbScreen.Pid
                         || Hex(entry + "/bInterfaceNumber") is not int number) continue;
                     nodes.Add(new VendorUsbDriverInstaller.UsbNode(name, G19UsbScreen.Vid, G19UsbScreen.Pid, number, "WINUSB",

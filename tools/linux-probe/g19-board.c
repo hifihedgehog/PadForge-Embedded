@@ -43,7 +43,9 @@
 #define HID_REPORT 0x22
 
 static int gadget, hid;
-static int frames_ep, keys_ep;
+/* The endpoints' handles, counted from 0, or -1 before the box configures
+   the G19 (raw_gadget.c, raw_ioctl_ep_enable). */
+static int frames_ep = -1, keys_ep = -1;
 static uint8_t frame[FRAME], whole[FRAME];
 static int have;
 static pthread_mutex_t whole_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -181,7 +183,7 @@ static void *take_lines(void *unused)
     (void)unused;
     while (fgets(line, sizeof line, stdin)) {
         line[strcspn(line, "\r\n")] = 0;
-        if (!strncmp(line, "key ", 4) && keys_ep) {
+        if (!strncmp(line, "key ", 4) && keys_ep >= 0) {
             struct io out = { .head = { .ep = (uint16_t)keys_ep, .length = 2 } };
             out.data[0] = (uint8_t)strtoul(line + 4, NULL, 16);
             out.data[1] = 0x80;
@@ -218,7 +220,7 @@ static void control(const struct usb_ctrlrequest *request)
     } else if (standard && request->bRequest == USB_REQ_GET_DESCRIPTOR && kind == HID_REPORT && hid) {
         answer_with = report;
         length = sizeof report;
-    } else if (standard && request->bRequest == USB_REQ_SET_CONFIGURATION && !frames_ep) {
+    } else if (standard && request->bRequest == USB_REQ_SET_CONFIGURATION && frames_ep < 0) {
         pthread_t thread;
         frames_ep = enable(frames_in);
         keys_ep = enable(keys_out);
