@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Media;
+using PadForge.Common.Themes;
 using Wpf.Ui.Appearance;
 
 namespace BoxModel;
@@ -21,7 +22,18 @@ namespace BoxModel;
 public sealed class PageLook
 {
     /// <summary>The look in force now.</summary>
-    internal static PageLook Now() => new() { Theme = ApplicationThemeManager.GetAppTheme().ToString(), Colors = Read() };
+    internal static PageLook Now()
+    {
+        byte[] bytes = ThemeManager.Current?.PictureBytes;
+        string key = ThemePictures.KeyOf(bytes);
+        ThemePictures.OfferLook(key, bytes);
+        return new()
+        {
+            Theme = ApplicationThemeManager.GetAppTheme().ToString(),
+            Colors = Read(),
+            Picture = key == null ? null : PageServer.ThemePicturePath + key,
+        };
+    }
 
     /// <summary>The theme WPF UI has on (Dark, Light or HighContrast), which
     /// decides whether PadForge's window shows its steel ground
@@ -34,6 +46,21 @@ public sealed class PageLook
     /// last to the first (ResourceDictionary.cs 492-524, dotnet/wpf,
     /// MIT).</summary>
     public IList<LookColor> Colors { get; init; }
+
+    /// <summary>The address of the picture ThemeBackdrop shows under every
+    /// page, ThemeManager.Picture (ThemeManager.cs 80, ThemeBackdrop.cs 86
+    /// and 114), or null for none. That is the picture of the theme in
+    /// force, which ThemeFile decodes from the bytes its file holds
+    /// (ThemeFile.cs 51 and 75-86). The box decodes no picture
+    /// (shims/WpfShims.Drawing.cs, BitmapDecoder), so the page fetches the
+    /// bytes from the page server and its browser decodes them, as it does
+    /// for the gallery's tiles (ThemeGallery.cs, ThemePictures). A picture
+    /// only a decoder of Windows' takes, such as a TIFF, has no address. A
+    /// picture the builder has just composed and not written to a file has
+    /// none either (ThemeBuilderDialog.xaml.cs 591-601, ThemeFile.cs 88-96),
+    /// since the box composes none. A kept game look's picture is read from
+    /// its stored bytes (GameLooks.cs 123-136) and has one.</summary>
+    public string Picture { get; init; }
 
     static IList<LookColor> Read()
     {
