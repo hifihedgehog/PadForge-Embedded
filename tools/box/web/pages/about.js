@@ -6,7 +6,7 @@
 // Built With (157-1782) and License (1784-1794). The app card gives
 // PadForge's name beside the version (83-86), over AboutSubLine, the update
 // line (87-101, SettingsViewModel.cs 1188-1202), and its four buttons
-// (103-117). Documentation and GitHub run the box's Documentation_Click and
+// (104-117). Documentation and GitHub run the box's Documentation_Click and
 // GitHub_Click, and Release Notes and Check for Updates the Settings view
 // model's commands. The box hands each address it opens to this page, which
 // opens it in a new tab with no opener and no referrer (openOnPage in
