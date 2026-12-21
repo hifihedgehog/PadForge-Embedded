@@ -1354,7 +1354,7 @@
         "last": 2743
       },
       {
-        "text": "            }\n            // 2744-2747 start the controller database's controller (#600),\n            // which runs the Settings page's Controller Database row and the\n            // Devices page's SDL Mapping card."
+        "text": "            }\n            // Without one the controller does not run, and About's Release\n            // Notes opens what the controller opens while it holds no offer,\n            // PadForge's releases page (UpdateController.cs 677-691).\n            else\n            {\n                _viewModel.Settings.OpenReleaseNotesRequested += (_, _) =>\n                    BoxModel.PageOpen.Open(Services.UpdateController.ReleaseNotesUrl(null));\n            }\n            // 2744-2747 start the controller database's controller (#600),\n            // which runs the Settings page's Controller Database row and the\n            // Devices page's SDL Mapping card."
       },
       {
         "first": 2745,
@@ -5691,7 +5691,7 @@
         "last": 328
       },
       {
-        "text": "                // 329-331 open Save and Post's page, PadForge's public report\n                // page. The page leaves Save and Post out: nothing about the\n                // box goes to a public page before it is announced."
+        "text": "                // 329-331 open Save and Post's page, PadForge's page where\n                // reports go, in the PC's browser. The box has no browser, so\n                // the page's Save and Post gives the review an OpenPage of its\n                // own while its save runs, which hands the address to that page\n                // (PageRoot.Settings.cs)."
       },
       {
         "first": 332,
@@ -7521,5 +7521,91 @@
     },
     "prefix": "",
     "suffix": "    }\n}"
+  },
+  {
+    "name": "AboutPage.Links.cs",
+    "source": "PadForge.App/Views/AboutPage.xaml.cs",
+    "parts": [
+      {
+        "first": 4,
+        "last": 5
+      },
+      {
+        "first": 8,
+        "last": 8
+      },
+      {
+        "first": 11,
+        "last": 12
+      },
+      {
+        "text": "    /// <summary>About's Documentation and GitHub handlers, by the page's\n    /// own lines. The box makes one About page for the Settings view model\n    /// (PageRoot.About.cs), and the page calls each handler as its button's\n    /// click would.</summary>"
+      },
+      {
+        "first": 21,
+        "last": 22
+      },
+      {
+        "first": 26,
+        "last": 26
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 82,
+        "last": 84
+      },
+      {
+        "text": "\n        // 86-88 open a web page in the PC's browser through Windows' shell.\n        // The box has no browser, so the address goes to the page whose\n        // call opened it.\n        private static void Open(string url) => BoxModel.PageOpen.Open(url);"
+      },
+      {
+        "first": 144,
+        "last": 145
+      }
+    ],
+    "check": {
+      "4": "using System.Windows;",
+      "5": "using System.Windows.Controls;",
+      "8": "using PadForge.Services;",
+      "11": "namespace PadForge.Views",
+      "21": "public partial class AboutPage : UserControl",
+      "26": "internal const string DocumentationUrl = \"https://padforge.org/docs/\";",
+      "82": "private void Documentation_Click(object sender, RoutedEventArgs e) => Open(DocumentationUrl);",
+      "84": "private void GitHub_Click(object sender, RoutedEventArgs e) => Open(\"https://github.com/\" + UpdateService.Repo);",
+      "88": "private static void Open(string url) => ShellLaunch.TryStart(new ProcessStartInfo(url) { UseShellExecute = true }, out _);",
+      "144": "    }",
+      "145": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "UpdateController.cs",
+    "source": "PadForge.App/Services/UpdateController.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 688
+      },
+      {
+        "text": "            // 689-691 hand the address to Windows' shell, which opens it in\n            // the PC's browser. The box has no browser, so the address goes\n            // to the page whose call opened it.\n            BoxModel.PageOpen.Open(url);"
+      },
+      {
+        "first": 692,
+        "last": 714
+      }
+    ],
+    "check": {
+      "12": "namespace PadForge.Services",
+      "685": "private void OpenReleaseNotes()",
+      "687": "string url = ReleaseNotesUrl(_offer);",
+      "688": "if (url == null) return;",
+      "691": "PadForge.Common.ShellLaunch.TryStart(new ProcessStartInfo(url) { UseShellExecute = true }, out _);",
+      "694": "private void SetBusy(bool busy) => Settings.IsUpdateBusy = busy;",
+      "714": "}"
+    },
+    "prefix": "",
+    "suffix": ""
   }
 ]

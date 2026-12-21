@@ -152,6 +152,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>The Devices page's Map Key Lights and the dialog it opens
     /// (PageRoot.MapKeyLights.cs).</summary>
     partial void ConfigureMapKeyLights(GraphWriter gw);
+    /// <summary>About's Documentation and GitHub
+    /// (PageRoot.About.cs).</summary>
+    partial void ConfigureAbout(GraphWriter gw);
 
     /// <summary>What a pad needs once the sidebar lists it: the device facts
     /// its page reads (SelectedDeviceCaps).</summary>
@@ -422,6 +425,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureTouchpadRecorder(gw);
         ConfigureKeyLights(gw);
         ConfigureMapKeyLights(gw);
+        ConfigureAbout(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)

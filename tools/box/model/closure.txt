@@ -936,10 +936,6 @@ PadForge.App/Views/WorkshopConfigListPager.cs
 PadForge.App/Common/TreeWalk.cs
 PadForge.App/Common/ReleasingStream.cs
 PadForge.App/Services/WorkshopProfileMaterializer.cs
-# The Settings page's Updates card, its checks, download and install
-# (MainWindow.xaml.cs 2740-2743 and 3729-3730), with the box's check,
-# download and installer (BoxUpdate.cs).
-PadForge.App/Services/UpdateController.cs
 # Map Key Lights (DevicesPage.xaml 2787-2789), whose dialog runs by its own
 # lines (lines.json MapKeyLightsDialog.Values.cs, MapKeyLights.cs).
 PadForge.App/ViewModels/MapKeyLightsViewModel.cs

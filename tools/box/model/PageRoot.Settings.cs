@@ -202,9 +202,7 @@ public sealed partial class PageRoot
         // 361-362), so the box's path comes back before the copy runs off
         // the dispatcher's thread. When the copy was written, the page gets
         // { "op": "transfer", "name": text, "url": text } and fetches the url
-        // once. Save and Post (61-65) is left out:
-        // nothing about the box goes to a public page before it is
-        // announced. No arg.
+        // once. No arg.
         Add(gw, typeof(RecordingReviewModel), "Save_Click", async (o, _, _) =>
         {
             var connection = Connection.Current;
@@ -213,6 +211,48 @@ public sealed partial class PageRoot
             try { saving = ((RecordingReviewModel)o).SaveAsync(); }
             finally { save.Dispose(); }
             await saving;
+            string token = save.Offer();
+            if (token == null) return;
+            string name = save.Name;
+            connection?.Tell("transfer", w =>
+            {
+                w.WriteString("name", name);
+                w.WriteString("url", PageServer.TransferPath + token);
+            });
+        });
+        // Save and Post (61-65): the same save, then the summary on the
+        // clipboard and PadForge's page where reports go, opened in the
+        // browser (RecordingReviewModel.cs 352-357 and 383-385). The review
+        // copies and opens after the save's awaits (371-373), where no
+        // page's message is being applied, so while its save runs it copies
+        // and opens for the page that pressed the button, as the SDL
+        // Mapping card's copy does (PageRoot.SdlMapping.cs). That page gets
+        // { "op": "clipboard" } and { "op": "open" } as the save ends, then
+        // the file's { "op": "transfer" }. A save that does not happen
+        // copies and opens nothing (355-356). No arg.
+        Add(gw, typeof(RecordingReviewModel), "SaveAndPost_Click", async (o, _, _) =>
+        {
+            var review = (RecordingReviewModel)o;
+            if (!review.CanSave) return;
+            var connection = Connection.Current;
+            var copyText = review.CopyText;
+            var openPage = review.OpenPage;
+            review.CopyText = text =>
+            {
+                copyText?.Invoke(text);
+                if (Connection.Current == null) connection?.Tell("clipboard", w => w.WriteString("text", text));
+            };
+            review.OpenPage = url => connection?.Tell("open", w => w.WriteString("url", url));
+            Task saving;
+            var save = Transfers.ArmSave();
+            try { saving = review.SaveAndPostAsync(); }
+            finally { save.Dispose(); }
+            try { await saving; }
+            finally
+            {
+                review.CopyText = copyText;
+                review.OpenPage = openPage;
+            }
             string token = save.Offer();
             if (token == null) return;
             string name = save.Name;
