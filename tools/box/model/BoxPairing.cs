@@ -113,12 +113,20 @@ internal static class PairBus
         return t.Result;
     }
 
+    /// <summary>Writes a call's body. MessageWriter is a ref struct and
+    /// keeps its own count of the bytes written, which CreateMessage
+    /// commits (Tmds.DBus.Protocol MessageWriter.cs 159-168), so the
+    /// writer goes by reference. Written through a copy, the body is
+    /// left out of the message, and the bus closes the connection on a
+    /// message whose body is shorter than its signature.</summary>
+    internal delegate void BodyWriter(ref MessageWriter w);
+
     static MessageBuffer Call(DBusConnection bus, string path, string iface, string member, string signature = null,
-        Action<MessageWriter> args = null)
+        BodyWriter args = null)
     {
         var w = bus.GetMessageWriter();
         w.WriteMethodCallHeader(destination: Bluez, path: path, @interface: iface, member: member, signature: signature);
-        args?.Invoke(w);
+        args?.Invoke(ref w);
         var m = w.CreateMessage();
         w.Dispose();
         return m;
@@ -127,7 +135,7 @@ internal static class PairBus
     /// <summary>A call with no reply body, waited for up to
     /// <paramref name="ms"/>.</summary>
     internal static void Invoke(string path, string iface, string member, int ms = 10000, string signature = null,
-        Action<MessageWriter> args = null)
+        BodyWriter args = null)
     {
         var bus = Bus();
         try
@@ -142,7 +150,7 @@ internal static class PairBus
     }
 
     internal static void SetBool(string path, string iface, string name, bool value)
-        => Invoke(path, Props, "Set", 5000, "ssv", w =>
+        => Invoke(path, Props, "Set", 5000, "ssv", (ref MessageWriter w) =>
         {
             w.WriteString(iface);
             w.WriteString(name);
@@ -459,7 +467,8 @@ internal static class BoxWii
         try
         {
             if (Find(address) is not { } d) return ERROR_NOT_FOUND;
-            PairBus.Invoke(s_adapter, PairBus.AdapterIface, "RemoveDevice", 10000, "o", w => w.WriteObjectPath(d.Path));
+            PairBus.Invoke(s_adapter, PairBus.AdapterIface, "RemoveDevice", 10000, "o",
+                (ref MessageWriter w) => w.WriteObjectPath(d.Path));
             BoxCore.Line("pair: removed a remembered remote");
             return ERROR_SUCCESS;
         }
@@ -558,7 +567,7 @@ internal static class BoxWii
             try
             {
                 PairBus.Invoke(d.Path, PairBus.DeviceIface, "ConnectProfile", 20000, "s",
-                    w => w.WriteString(service.ToString("D", CultureInfo.InvariantCulture)));
+                    (ref MessageWriter w) => w.WriteString(service.ToString("D", CultureInfo.InvariantCulture)));
             }
             catch (Exception e) when (PairBus.Why(e) == "AlreadyConnected")
             {
