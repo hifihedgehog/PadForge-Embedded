@@ -97,6 +97,10 @@
     // Profiles and the drop tile wear.
     var DOWNLOAD = "M12 4 v11 M7.5 11 L12 15.5 L16.5 11 M5 19.5 h14";
 
+    // The tab Get Profiles and See All open Get Profiles on, their
+    // CommandParameter (ProfilesPage.xaml 218 and 539).
+    var STARTERS_TAB = "Starters";
+
     function h(tag, cls, text) { return S.h(tag, cls, text); }
     function el(tag, cls, text, parent) {
         var e = h(tag, cls, text);
@@ -236,7 +240,7 @@
         var get = button("pr-get");
         get.appendChild(Icons.line(DOWNLOAD, 15, 1.8));
         get.appendChild(document.createTextNode(W.GetProfiles_Title));
-        get.addEventListener("click", function () { run("GetProfilesCommand", "Starters"); });
+        get.addEventListener("click", function () { run("GetProfilesCommand", STARTERS_TAB); });
         buttons.appendChild(get);
         // NewProfileButton (225-232): EmberPrimaryButton, 12 after Get
         // Profiles, with 14 at its sides and the plus at 14 drawn 2.2 wide.
@@ -2242,7 +2246,7 @@
         var all = button("pr-see-all", W.Common_SeeAll);
         all.classList.remove("ui-button");
         all.setAttribute("aria-label", W.Profiles_Starters + ": " + W.Common_SeeAll);
-        all.addEventListener("click", function () { run("GetProfilesCommand", "Starters"); });
+        all.addEventListener("click", function () { run("GetProfilesCommand", STARTERS_TAB); });
         headRow.appendChild(all);
         var grid = starters.grid = el("div", "pr-starters", null, column);
         grid.setAttribute("role", "list");
