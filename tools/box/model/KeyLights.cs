@@ -7,7 +7,7 @@
 // Refresh (472-523) draw, and pages/key-lights.js on the page draws it: the
 // lights in the order Rebuild adds them, the placed ones then the chips,
 // and how each is painted. The page lays the chips out, since their width is
-// their legend's in the face the page draws it in (Rebuild 296-311). The
+// their legend's in the face the page draws it in (Rebuild 292-314). The
 // page hands back what the picture's own handlers take: a click on a light,
 // a drag across the picture, and the keys pressed while Select by Pressing
 // Keys is on.
@@ -89,7 +89,7 @@ namespace PadForge.Views
 
         /// <summary>The lights in the order Rebuild adds them: the placed
         /// lights in their placement's order, then a chip for each light
-        /// with no place, by index (KeyLightsView.cs 283-311).</summary>
+        /// with no place, by index (KeyLightsView.cs 283-314).</summary>
         public IReadOnlyList<KeyLight> Lights => _lights;
 
         /// <summary>How each light of <see cref="Lights"/> is painted, in
@@ -99,7 +99,7 @@ namespace PadForge.Views
         public KeyLightsSizes Sizes => new(TargetWidth, ChipHeight, ChipGap, ChipMinWidth, LegendSize, LegendInset);
 
         /// <summary>Lets go of the source, when the step stops being a key
-        /// colors step (KeyLightsView.cs 189-197 and 199-203, where the
+        /// colors step (KeyLightsView.cs 163-168 and 198-206, where the
         /// picture lets go when it leaves the tree).</summary>
         internal void Detach()
         {
@@ -114,14 +114,14 @@ namespace PadForge.Views
         void Raise([CallerMemberName] string member = null)
             => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(member));
 
-        // KeyLightsView.cs 205-214.
+        // KeyLightsView.cs 208-217.
         void OnLightsChanged()
         {
             if (_card == null || !ReferenceEquals(_card.Map, _builtMap)) Rebuild();
             else Refresh();
         }
 
-        // KeyLightsView.cs 216-224. Turning picking on puts the focus in the
+        // KeyLightsView.cs 219-227. Turning picking on puts the focus in the
         // picture, which the page does.
         void OnCardPropertyChanged(object sender, PropertyChangedEventArgs e)
         {
@@ -129,7 +129,7 @@ namespace PadForge.Views
             _held.Clear();
         }
 
-        // KeyLightsView.cs 230.
+        // KeyLightsView.cs 234.
         void OnCultureChanged() => Rebuild();
 
         /// <summary>Rebuild (KeyLightsView.cs 276-319) without its canvas:
@@ -216,10 +216,10 @@ namespace PadForge.Views
             _card.Toggle(index);
         }
 
-        /// <summary>A drag's end (KeyLightsView.cs 680-692): the lights the
-        /// band covers join the picks, in the order the picture holds them,
-        /// as PadForge goes through its visuals. The page tests the band
-        /// against the boxes it drew.</summary>
+        /// <summary>A drag's end (OnCanvasUp, KeyLightsView.cs 679-692):
+        /// the lights the band covers join the picks, in the order the
+        /// picture holds them, as PadForge goes through its visuals. The
+        /// page tests the band against the boxes it drew.</summary>
         internal void DragEnd(IEnumerable<int> covered)
         {
             if (_card == null) return;
@@ -230,7 +230,7 @@ namespace PadForge.Views
         /// <summary>A key pressed while the picture has the focus
         /// (OnPreviewKeyDown, KeyLightsView.cs 707-728), past its Ctrl+Tab
         /// branch (LeaveByTab) and past the Left Ctrl that AltGr sends, which
-        /// the page drops as IsAltGrLeftControl does (738-749):
+        /// the page drops as IsAltGrLeftControl does (738-745):
         /// <paramref name="scanKey"/> as ScanKey reads a key message (763-768)
         /// and <paramref name="vk"/> its key code.</summary>
         internal void KeyDown(int scanKey, int vk, bool repeat)
@@ -241,7 +241,7 @@ namespace PadForge.Views
         }
 
         /// <summary>Ctrl+Tab or Ctrl+Shift+Tab while picking (KeyLightsView.cs
-        /// 713-723): the way out, where the Ctrl and Shift held for it are not
+        /// 714-723): the way out, where the Ctrl and Shift held for it are not
         /// picks. The page moves the focus.</summary>
         internal void LeaveByTab()
         {
@@ -252,7 +252,7 @@ namespace PadForge.Views
         }
 
         /// <summary>A key released (OnPreviewKeyUp, KeyLightsView.cs
-        /// 751-761). Windows sends Print Screen's release alone, so it picks
+        /// 747-758). Windows sends Print Screen's release alone, so it picks
         /// on its release.</summary>
         internal void KeyUp(int scanKey, int vk)
         {
@@ -261,7 +261,7 @@ namespace PadForge.Views
             if (vk == VK_SNAPSHOT) Pick(scanKey, vk);
         }
 
-        /// <summary>The focus left the picture (KeyLightsView.cs 145-149).</summary>
+        /// <summary>The focus left the picture (KeyLightsView.cs 141-145).</summary>
         internal void FocusLost() => _held.Clear();
     }
 }
@@ -302,6 +302,30 @@ namespace PadForge.ViewModels
             _picture = draws ? new PadForge.Views.KeyLightsView(_step.KeyTargetPicker) : null;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Picture)));
         }
+    }
+
+    /// <summary>The holder of the Key Colors card's picture (PadPage.xaml
+    /// 12517-12518), kept beside the pad (PadViewModel.KeyColorsLights). The
+    /// picture's source is the card, which lives as long as the pad
+    /// (PadViewModel.cs 2815), so the holder makes the picture once. The
+    /// card shows only while SyncKeyColorsCard finds a map for the device
+    /// (PadPage.xaml.cs 5448-5462), and its picture draws no light
+    /// otherwise, since the card's map is then empty (Detach, 338).</summary>
+    public sealed class PadKeyLights
+    {
+        internal PadKeyLights(KeyColorsCardViewModel card) => Picture = new PadForge.Views.KeyLightsView(card);
+
+        /// <summary>The card's picture.</summary>
+        public PadForge.Views.KeyLightsView Picture { get; }
+    }
+
+    public partial class PadViewModel
+    {
+        PadKeyLights _keyColorsLights;
+
+        /// <summary>The holder of the Key Colors card's picture, made on
+        /// first use.</summary>
+        public PadKeyLights KeyColorsLights => _keyColorsLights ??= new PadKeyLights(KeyColors);
     }
 
     public partial class MacroAction
