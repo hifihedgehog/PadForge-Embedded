@@ -4637,11 +4637,14 @@
     // Opening a row selects it and makes it the picked one
     // (MappingDataGrid_SelectionChanged, PadPage.xaml.cs 6768-6805), and
     // brings it into view. Closing it leaves the pick as it is (6786). One
-    // row is open at a time.
+    // row is open at a time. A new pick in the list opens the folded group
+    // that holds the row (SyncPickedRowSelection, 1899-1915, run on
+    // PickedTarget's change, 4483-4486), which a chip's press needs, since
+    // its next row can sit in a folded group.
     function setOpen(target) {
         var st = sec.st;
         st.open = target || null;
-        if (st.open) pick(st.open);
+        if (st.open && pick(st.open) && isList()) syncPicked();
         renderList();
         if (!st.open) return;
         var ri = indexOfTarget(st.open);
