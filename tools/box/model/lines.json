@@ -3408,6 +3408,13 @@
       },
       {
         "first": 90,
+        "last": 5832
+      },
+      {
+        "text": "                    // The box answers for its own device paths (shims/BoxHidDevices.cs).\n                    if (BoxHidDevices.ContainerOf(interfacePath) is Guid box) return box;"
+      },
+      {
+        "first": 5833,
         "last": 5865
       }
     ],
@@ -3418,7 +3425,49 @@
       "86": "internal static bool Ds4LinkIsBluetooth(Engine.Data.UserDevice ud)",
       "88": "? peer.OwnerOnBluetooth == true",
       "89": ": (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;",
+      "5829": "public static Guid GetContainerIdForDevicePath(string interfacePath)",
+      "5830": "{",
+      "5831": "try",
+      "5832": "{",
+      "5833": "// DEVPKEY_Device_InstanceId = {78C34FC8-104A-4ACA-9EA4-524D52996E57}, 256",
       "5865": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "HidCollectionRuntime.cs",
+    "source": "PadForge.App/Common/Input/HidCollectionRuntime.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 157
+      },
+      {
+        "text": "            // The box lists its hidraw nodes, where SetupAPI lists none (shims/BoxHidDevices.cs).\n            return BoxHidDevices.PresentPaths();"
+      },
+      {
+        "first": 181,
+        "last": 314
+      },
+      {
+        "text": "                    // The box reads a hidraw node's interface from sysfs (shims/BoxHidDevices.cs).\n                    InterfaceNumber = BoundaryHidWrite.IsHidrawPath(path) ? BoxHidDevices.InterfaceNumberOf(path) : InterfaceNumberOf(path),"
+      },
+      {
+        "first": 316,
+        "last": 332
+      }
+    ],
+    "check": {
+      "156": "private static List<string> PresentPaths()",
+      "157": "{",
+      "158": "var paths = new List<string>();",
+      "180": "return paths;",
+      "181": "}",
+      "314": "ReleaseNumber = attributes.VersionNumber != 0 ? attributes.VersionNumber : UsbReleaseOf(path),",
+      "315": "InterfaceNumber = InterfaceNumberOf(path),",
+      "316": "InputReportLength = caps.InputReportByteLength,",
+      "332": "}"
     },
     "prefix": "",
     "suffix": ""

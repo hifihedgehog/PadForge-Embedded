@@ -265,7 +265,6 @@ PadForge.App/ViewModels/DevicesViewModel.SettingResets.cs
 PadForge.App/ViewModels/DevicesViewModel.Test.cs
 PadForge.App/ViewModels/DevicesViewModel.cs
 PadForge.App/ViewModels/MenuEditorItem.Keyboard.cs
-PadForge.App/Common/Input/HidCollectionRuntime.cs
 PadForge.App/Common/Input/OnScreenKeyboard/OskModel.cs
 PadForge.App/Common/Input/Peripherals/ChromaBackend.cs
 PadForge.App/Common/Input/Peripherals/GameSenseBackend.cs
