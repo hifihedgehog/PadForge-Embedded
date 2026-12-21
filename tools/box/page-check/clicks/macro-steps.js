@@ -1037,10 +1037,10 @@
             }, 4000, "the switch to show off, the line to hide and the frame to clear");
             await readsBack(picker.$id, "PickByPressing", false, " after the switch was pressed again");
             out.records.push({
-                line: at.toggle, check: "PickByPressing false to true by a press with the mouse, read on a fresh connection, the switch shows it, the focus went into the"
-                    + " picture, framed in ember, " + keys + ", each read on a fresh connection, then back to false by a second press"
+                line: at.toggle, check: "PickByPressing false to true by a press with the mouse, read on a fresh connection, the switch shows it, the line under the"
+                    + " picture (" + at.hint + ") showed, the focus went into the picture, framed in ember, " + keys + ", each read on a fresh connection,"
+                    + " then back to false by a second press, which hid the line"
             });
-            out.records.push({ line: at.hint, check: "the line shows while PickByPressing is true and hides while it is false" });
         } finally {
             if (focused) await B.focusPage(false);
         }
