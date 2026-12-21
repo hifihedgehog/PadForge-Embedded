@@ -93,6 +93,12 @@
         Devices_UsedBy: "Used By",                                   // 1765
         Devices_UsedBy_New: "New Controller",                        // 1766
         Devices_SettingsCard: "Settings",                            // 1767
+        Devices_ReadAsICade: "Read as iCade Controller",             // 1576
+        Devices_ReadAsICadeTooltip: "For a pad in iCade mode, which pairs as a Bluetooth keyboard and types a letter for each press and each release. PadForge reads it as a controller, and its letters still reach the program in the foreground.", // 1577
+        Devices_ReadAsKeyboard: "Read as Keyboard",                  // 1578
+        Devices_UsioTekken: "Read as Tekken Sticks",                 // 1579
+        Devices_UsioTaiko: "Read as Taiko Drums",                    // 1580
+        Devices_UsioLayoutTooltip: "Taiko no Tatsujin and Tekken cabinets use this board under one ID, each with its own layout. The board opens again in the layout you pick.", // 1581
         TwitchChat_ManageButton: "Manage Chat Commands",             // 6257
         MapKeyLights_ManageButton: "Map Key Lights",                 // 4777
         Devices_BlissBoxPlayer: "Player Number\u2026",              // 1584
@@ -3353,8 +3359,8 @@
     // (2521-2524).
     //
     // Of the card's parts the page draws Mouse DPI (2633-2647), the power
-    // rows (2657-2697), Native Arrows (2701-2712) and Manage Chat Commands
-    // (2781-2783). The others are off the page, each for its reason:
+    // rows (2657-2697), Native Arrows (2701-2712) and the device tools
+    // named below. The others are off the page, each for its reason:
     // - Consume Mapped Inputs (Hooks) and its line (2568-2590), with the
     //   warning its switch opens (DevicesPage.xaml.cs 684-744 and 817-909),
     //   are left out: the
@@ -3370,22 +3376,20 @@
     //   rule for what needs the PC's screen: Light gun aim range and
     //   calibration draws its four targets on the screen the gun aims at,
     //   the PC's.
-    // - Of the device tools (2751-2826) seven are drawn: Manage Chat Commands
-    //   (2781-2783), Map Key Lights (2787-2789), a Bliss-Box port's Player
-    //   Number, Dreamcast Screen, Back Up Controller Pak and Restore
-    //   Controller Pak (2790-2809), and Controller Screen (2813-2816). On
-    //   the box no other tool's flag can turn true, or the tool would do
-    //   nothing there. The driver switch and its undo (2754,
-    //   2757) and Learn / Manage Hidden Buttons (2784) are Windows only. Read
-    //   as iCade Controller and Read as Keyboard (2760, 2764) set a hint only
-    //   the SDL fork's Windows driver reads, and ShowReadAsICade still turns
-    //   true on the box for a Bluetooth keyboard. The fork reads a Namco USIO
-    //   on Windows only (2767, 2771). NFC tags and voice macros (2775, 2778)
-    //   wait on readers, microphones and Bluetooth pads the box does not list
-    //   yet. The keyboard screen (2810) waits on
-    //   the box finding and opening HID collections, and Calibrate Reach
-    //   (2817) on a Force Dimension library the box can load.
-    //   This list gives each reason with its lines.
+    // - Of the device tools (2751-2826) eleven are drawn: Read as iCade
+    //   Controller, Read as Keyboard and the Namco USIO's two layouts
+    //   (2760-2774), Manage Chat Commands (2781-2783), Map Key Lights
+    //   (2787-2789), a Bliss-Box port's Player Number, Dreamcast Screen,
+    //   Back Up Controller Pak and Restore Controller Pak (2790-2809), and
+    //   Controller Screen (2813-2816). On the box no other tool's flag can
+    //   turn true, or the tool would do nothing there. The driver switch and
+    //   its undo (2754, 2757) and Learn / Manage Hidden Buttons (2784) are
+    //   Windows only. NFC tags and voice macros (2775, 2778) wait on
+    //   readers, microphones and Bluetooth pads the box does not list yet.
+    //   The keyboard screen (2810) waits on the box finding and opening HID
+    //   collections, and Calibrate Reach (2817) on a Force Dimension
+    //   library the box can load. This list gives each
+    //   reason with its lines.
     // So the card shows while ShowSettingsCard holds and a part it draws
     // shows.
     function settingsCard(m) {
@@ -3418,6 +3422,11 @@
         var power = !!row && row.ShowPowerSection === true;
         var idle = power && row.ShowIdleDisconnect === true, quick = power && row.ShowQuickCharge === true;
         var arrows = !!row && row.ShowNativeArrows === true;
+        var iCade = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowReadAsICade === true;
+        var keyboard = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowReadAsKeyboard === true;
+        var tekken = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowUsioTekken === true;
+        var taiko = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowUsioTaiko === true;
+        var readAs = iCade || keyboard || tekken || taiko;
         var chat = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowManageChatCommands === true;
         var keyLights = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowMapKeyLights === true;
         var flydigi = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowFlydigiScreen === true;
@@ -3425,7 +3434,7 @@
         var dreamcast = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowDreamcastScreen === true;
         var pak = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowControllerPak === true;
         var bliss = player || dreamcast || pak;
-        c.el.hidden = !(vm && vm.ShowSettingsCard === true && (dpi || idle || quick || arrows || chat || keyLights || bliss || flydigi));
+        c.el.hidden = !(vm && vm.ShowSettingsCard === true && (dpi || idle || quick || arrows || readAs || chat || keyLights || bliss || flydigi));
         if (c.el.hidden || !K) return;
         if (!c.src) settingsBuild(c, K);
         c.resetAll.hidden = vm.HasResettableSettings !== true;
@@ -3433,7 +3442,11 @@
         c.idle.hidden = !idle;
         c.quick.hidden = !quick;
         c.arrows.hidden = !arrows;
-        c.tools.hidden = !(chat || keyLights || bliss || flydigi);
+        c.tools.hidden = !(readAs || chat || keyLights || bliss || flydigi);
+        c.iCadeTool.hidden = !iCade;
+        c.keyboardTool.hidden = !keyboard;
+        c.tekkenTool.hidden = !tekken;
+        c.taikoTool.hidden = !taiko;
         c.chatTool.hidden = !chat;
         c.keyLightsTool.hidden = !keyLights;
         c.playerTool.hidden = !player;
@@ -3511,30 +3524,41 @@
         c.el.appendChild(c.arrows);
         // DeviceTools (2751-2826), shown with the view model's
         // ShowDeviceTools: its tools in a row that wraps, 8 apart either
-        // way, 8 over it and 4 under (FlexLinePanel). Manage Chat Commands
-        // (2781-2783), shown for the Twitch Chat row, is a DeviceButton
-        // (57-62), whose Click runs ManageChatCommands_Click
+        // way, 8 over it and 4 under (FlexLinePanel).
+        c.tools = S.h("div", "dv-tools");
+        function tool(words, tip, name) {
+            var b = S.h("button", "ui-button dv-device-button", words);
+            b.type = "button";
+            if (tip) b.title = tip;
+            if (name) b.addEventListener("click", function () {
+                if (!b.disabled && src.has(vm, name)) src.invoke(vm, name);
+            });
+            c.tools.appendChild(b);
+            return b;
+        }
+        // Read as iCade Controller, for a Bluetooth keyboard that may be a
+        // pad in iCade mode, and Read as Keyboard, for a pad read as one
+        // (2760-2766), then the Namco USIO's two layouts, each for a board
+        // read in the other (2767-2774). They are DeviceButtons shown with
+        // the row's flags (InputService.cs 17965-17983), and their Clicks
+        // (DevicesPage.xaml.cs 1020-1030) ask the main window for the
+        // change (MainWindow.xaml.cs 2952-2997).
+        c.iCadeTool = tool(W.Devices_ReadAsICade, W.Devices_ReadAsICadeTooltip, "ReadAsICade_Click");
+        c.keyboardTool = tool(W.Devices_ReadAsKeyboard, null, "ReadAsKeyboard_Click");
+        c.tekkenTool = tool(W.Devices_UsioTekken, W.Devices_UsioLayoutTooltip, "UsioTekken_Click");
+        c.taikoTool = tool(W.Devices_UsioTaiko, W.Devices_UsioLayoutTooltip, "UsioTaiko_Click");
+        // Manage Chat Commands (2781-2783), shown for the Twitch Chat row, is
+        // a DeviceButton (57-62), whose Click runs ManageChatCommands_Click
         // (DevicesPage.xaml.cs 1092-1096): the chat commands dialog, which
         // the box holds as the Dashboard's and the page shows from there
         // (pages/extras.js).
-        c.tools = S.h("div", "dv-tools");
-        var chatTool = c.chatTool = S.h("button", "ui-button dv-device-button", W.TwitchChat_ManageButton);
-        chatTool.type = "button";
-        chatTool.addEventListener("click", function () {
-            if (src.has(vm, "ManageChatCommands_Click")) src.invoke(vm, "ManageChatCommands_Click");
-        });
-        c.tools.appendChild(chatTool);
+        c.chatTool = tool(W.TwitchChat_ManageButton, null, "ManageChatCommands_Click");
         // Map Key Lights (2787-2789), shown with the row's ShowMapKeyLights,
         // is a DeviceButton whose Click runs MapKeyLights_Click
         // (DevicesPage.xaml.cs 1073-1082): the Map Key Lights dialog for the
         // selected device, which the box holds as the Devices view model's
         // and the page draws in pages/devices-keylights.js.
-        var keyLightsTool = c.keyLightsTool = S.h("button", "ui-button dv-device-button", W.MapKeyLights_ManageButton);
-        keyLightsTool.type = "button";
-        keyLightsTool.addEventListener("click", function () {
-            if (src.has(vm, "MapKeyLights_Click")) src.invoke(vm, "MapKeyLights_Click");
-        });
-        c.tools.appendChild(keyLightsTool);
+        c.keyLightsTool = tool(W.MapKeyLights_ManageButton, null, "MapKeyLights_Click");
         // A Bliss-Box port's four tools (2790-2809), DeviceButtons each
         // tipped with its own words, shown with the row's
         // ShowBlissBoxPlayer, ShowDreamcastScreen and ShowControllerPak
@@ -3550,20 +3574,10 @@
         // offers first (BlissBoxPak_FileFilter, MainWindow.BlissBox.cs
         // 128), posts the file and sends the Click with its token, and
         // PadForge's lines confirm before they write it (142-145).
-        function blissTool(words, tip, name) {
-            var b = S.h("button", "ui-button dv-device-button", words);
-            b.type = "button";
-            b.title = tip;
-            if (name) b.addEventListener("click", function () {
-                if (!b.disabled && src.has(vm, name)) src.invoke(vm, name);
-            });
-            c.tools.appendChild(b);
-            return b;
-        }
-        c.playerTool = blissTool(W.Devices_BlissBoxPlayer, W.Devices_BlissBoxPlayerTooltip, "BlissBoxPlayer_Click");
-        c.dreamcastTool = blissTool(W.Devices_DreamcastScreen, W.Devices_DreamcastScreenTooltip, "DreamcastScreen_Click");
-        c.pakBackupTool = blissTool(W.Devices_PakBackup, W.Devices_PakBackupTooltip, "PakBackup_Click");
-        var restore = c.pakRestoreTool = blissTool(W.Devices_PakRestore, W.Devices_PakRestoreTooltip, null);
+        c.playerTool = tool(W.Devices_BlissBoxPlayer, W.Devices_BlissBoxPlayerTooltip, "BlissBoxPlayer_Click");
+        c.dreamcastTool = tool(W.Devices_DreamcastScreen, W.Devices_DreamcastScreenTooltip, "DreamcastScreen_Click");
+        c.pakBackupTool = tool(W.Devices_PakBackup, W.Devices_PakBackupTooltip, "PakBackup_Click");
+        var restore = c.pakRestoreTool = tool(W.Devices_PakRestore, W.Devices_PakRestoreTooltip, null);
         restore.addEventListener("click", function () {
             var B = window.BoxBlissBox;
             if (restore.disabled || !B || !src.has(vm, "PakRestore_Click")) return;
@@ -3585,13 +3599,7 @@
         // answers with the pad's Controller Screen dialog
         // (MainWindow.FlydigiScreen.cs 15-59), which the page draws in
         // pages/devices-flydigi.js.
-        var flydigiTool = c.flydigiTool = S.h("button", "ui-button dv-device-button", W.Devices_FlydigiScreen);
-        flydigiTool.type = "button";
-        flydigiTool.title = W.Devices_FlydigiScreenTooltip;
-        flydigiTool.addEventListener("click", function () {
-            if (src.has(vm, "FlydigiScreen_Click")) src.invoke(vm, "FlydigiScreen_Click");
-        });
-        c.tools.appendChild(flydigiTool);
+        c.flydigiTool = tool(W.Devices_FlydigiScreen, W.Devices_FlydigiScreenTooltip, "FlydigiScreen_Click");
         c.el.appendChild(c.tools);
         UI.upgrade(c.el);
     }
