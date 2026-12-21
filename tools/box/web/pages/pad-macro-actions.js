@@ -24,7 +24,7 @@
 (function (global) {
     "use strict";
 
-    var S = global.BoxShell, UI = global.BoxUI, K = global.BoxPadKit;
+    var S = global.BoxShell, UI = global.BoxUI, K = global.BoxPadKit, KL = global.BoxKeyLights;
     var h = S.h, el = K.el, svg = K.svg;
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
@@ -104,6 +104,9 @@
         Pad_Lighting_KeyColors_SelectArrows: "Arrow Keys", // 2209
         Pad_Lighting_KeyColors_SelectWasd: "WASD", // 2210
         Pad_Lighting_KeyColors_ClearSelection: "Clear Selection", // 2220
+        Pad_Lighting_KeyColors_PickHint: "Press keys to select their lights, and press a selected key again to clear it. Ctrl+Tab moves on.", // 2202
+        Pad_Lighting_KeyColors_PickByPressing: "Select by Pressing Keys", // 2221
+        Pad_Lighting_KeyColors_PickByPressing_Tooltip: "While on, a key pressed with the picture in focus selects its lights, and pressing it again clears them. Ctrl+Tab leaves the picture.", // 2222
         Macro_Reset_Interval: "Reset Interval", // 2359
         Macro_Reset_SlowInterval: "Reset Slow Interval", // 2360
         Macro_Reset_RampStart: "Reset Ramp Start", // 2363
@@ -1205,7 +1208,23 @@
         return p && typeof p === "object" ? p : null;
     }
 
-    // The picker's buttons (14770-14789 and 14878-14892): Buttons padded
+    // The key picture (14765-14766 and 14873-14874): PadForge's
+    // KeyLightsView of the picker, left-aligned and 4 over what follows it,
+    // which a screen reader calls by the Keys label (pages/key-lights.js).
+    // The box sends the picture as the step's KeyLights.Picture
+    // (model/KeyLights.cs). Under it, while the picker picks by
+    // pressing keys, the line that says how (14767-14769 and 14875-14877):
+    // ember, wrapping, 4 over the buttons, in the window's 13.
+    function keyPicture(src, part, a, picker, lines) {
+        var holder = a.KeyLights && typeof a.KeyLights === "object" ? a.KeyLights : null;
+        if (holder) part.appendChild(tag(KL.picture(src, holder, picker, SW.MacroAction_KeyColors_Keys), lines[0]));
+        var hint = tag(el("div", "macro-actions-pick-hint", SW.Pad_Lighting_KeyColors_PickHint, part), lines[1]);
+        function shown() { K.show(hint, !!picker && picker.PickByPressing === true); }
+        shown();
+        if (picker) src.watch(picker, "PickByPressing", shown);
+    }
+
+    // The picker's buttons (14770-14789 and 14878-14891): Buttons padded
     // 8,2 with 6 after each and under it, in a WrapPanel 6 over what
     // follows, each running one of the picker's commands. The groups pick
     // their keys in place of what was picked, in their lists' order
@@ -1214,17 +1233,47 @@
     // map in its order, and Clear Selection none. A saved target the map
     // has no light for is kept (194 and 201-211), such as F13, which neither
     // full-size layout of the generic map has (255-275). Each entry is the
-    // command, its words and its line. The key picture (14765 and 14873),
-    // the line on picking by pressing keys under it and Select by Pressing
-    // Keys are not on the page yet.
-    function pickButtons(src, picker, buttons) {
+    // command, its words and its line. Last, Select by Pressing Keys
+    // (pickToggle) at toggleLine.
+    function pickButtons(src, picker, buttons, toggleLine) {
         var wrap = h("div", "macro-actions-pick-buttons");
         for (var i = 0; i < buttons.length; i++) {
             var b = h("button", "ui-button macro-actions-pick-button", buttons[i][1]);
             b.type = "button";
             wrap.appendChild(tag(K.commandButton(src, b, picker, buttons[i][0]), buttons[i][2]));
         }
+        wrap.appendChild(tag(pickToggle(src, picker), toggleLine));
         return wrap;
+    }
+
+    // Select by Pressing Keys (14785-14788 and 14887-14890): a ToggleButton
+    // in WPF-UI's style (controls/controls.css), padded 8,2 with 6 after it
+    // and under it, its IsChecked bound TwoWay to the picker's
+    // PickByPressing, with its tooltip. A click turns it over and writes
+    // the picker's PickByPressing (ToggleButton.OnClick and OnToggle,
+    // ToggleButton.cs 245-249 and 323-335), which shows the line under the
+    // picture and sends the keys to the picture (KeyLightsView.cs 219-227).
+    // It is disabled where the box sent no picker, as the picker's buttons
+    // are.
+    function pickToggle(src, picker) {
+        var b = h("button", "ui-toggle-button macro-actions-pick-toggle", SW.Pad_Lighting_KeyColors_PickByPressing);
+        b.type = "button";
+        b.title = SW.Pad_Lighting_KeyColors_PickByPressing_Tooltip;
+        function shown(v) { b.setAttribute("aria-pressed", v === true ? "true" : "false"); }
+        if (!picker) {
+            shown(false);
+            b.disabled = true;
+            return b;
+        }
+        shown(picker.PickByPressing);
+        b.addEventListener("click", function () {
+            var on = b.getAttribute("aria-pressed") !== "true";
+            shown(on);
+            src.set(picker, "PickByPressing", on);
+            src.settle(picker, "PickByPressing", shown);
+        });
+        src.watch(picker, "PickByPressing", shown);
+        return b;
     }
 
     // WPF-UI's CheckBox (wpfui 4.3.0 CheckBox.xaml 29-224, PadForge's
@@ -1643,7 +1692,9 @@
         // StepFieldsSetKeyColors (14757-14864). Keys: its label, the Every
         // Light switch, which writes the picker's AllLights
         // (KeyTargetPickerViewModel.cs 107-117), and the reset of
-        // KeyColorTargets. Then the picker's buttons (pickButtons). The warning
+        // KeyColorTargets. Then the key picture and the line under it
+        // (keyPicture), and the picker's buttons with Select by Pressing
+        // Keys last (pickButtons). The warning
         // that the action names no light (14790-14793) is 12 in the caution
         // color, 6 over the color, and the color is 4 over its swatch, which
         // is 8 over the rows. Then Style, Holds while the action is steady
@@ -1660,7 +1711,7 @@
         // Keep Their Colors and black (SettingResetCommands.cs 1950-1981).
         {
             flag: "IsSetKeyColorsType",
-            members: ["KeyTargetPicker", "HasNoKeyColorTargets", "LightbarR", "LightbarG", "LightbarB", "KeyColorStyle",
+            members: ["KeyTargetPicker", "KeyLights", "HasNoKeyColorTargets", "LightbarR", "LightbarG", "LightbarB", "KeyColorStyle",
                 "IsKeyColorHoldShown", "KeyColorHold", "IsKeyColorTimed", "KeyColorMs", "KeyColorRest", "IsKeyRestColorShown",
                 "KeyRestR", "KeyRestG", "KeyRestB"],
             build: function (src, a) {
@@ -1670,6 +1721,7 @@
                 keys.appendChild(label(SW.MacroAction_KeyColors_Keys));
                 if (picker) keys.appendChild(tag(K.switchCheck(src, picker, "AllLights", SW.MacroAction_KeyColors_AllLights), 14761));
                 keys.appendChild(settingReset(src, a, "KeyColorTargets", SW.MacroAction_KeyColors_Keys, 14763));
+                keyPicture(src, part, a, picker, [14765, 14767]);
                 part.appendChild(pickButtons(src, picker, [
                     ["SelectAllKeysCommand", SW.Pad_Lighting_KeyColors_SelectAllKeys, 14771],
                     ["SelectNumberRowCommand", SW.Pad_Lighting_KeyColors_SelectNumberRow, 14773],
@@ -1678,7 +1730,7 @@
                     ["SelectArrowsCommand", SW.Pad_Lighting_KeyColors_SelectArrows, 14779],
                     ["SelectWasdCommand", SW.Pad_Lighting_KeyColors_SelectWasd, 14781],
                     ["ClearSelectionCommand", SW.Pad_Lighting_KeyColors_ClearSelection, 14783]
-                ]));
+                ], 14785));
                 var none = el("div", "macro-actions-caution", SW.MacroAction_KeyColors_NoKeys, part);
                 showWhile(src, a, "HasNoKeyColorTargets", none);
                 part.appendChild(tag(K.colorPicker(src, a, ["LightbarR", "LightbarG", "LightbarB"]), 14794));
@@ -1722,23 +1774,27 @@
             }
         },
         // StepFieldsClearKeyColors (14867-14896): Keys with the reset of
-        // KeyColorTargets, the picker's buttons (pickButtons) and the hint. A step
+        // KeyColorTargets, the key picture and the line under it
+        // (keyPicture), the picker's buttons with Select by Pressing Keys
+        // last (pickButtons) and the hint. A step
         // that names no light ends every Set Key Colors running on the
         // virtual controller (MacroItem.cs 4693-4697).
         {
             flag: "IsClearKeyColorsType",
-            members: ["KeyTargetPicker"],
+            members: ["KeyTargetPicker", "KeyLights"],
             build: function (src, a) {
                 var part = K.stack("macro-actions-key-colors");
+                var picker = keyPicker(a);
                 var keys = el("div", "row-option-line", null, part);
                 keys.appendChild(label(SW.MacroAction_KeyColors_Keys));
                 keys.appendChild(settingReset(src, a, "KeyColorTargets", SW.MacroAction_KeyColors_Keys, 14871));
-                part.appendChild(pickButtons(src, keyPicker(a), [
+                keyPicture(src, part, a, picker, [14873, 14875]);
+                part.appendChild(pickButtons(src, picker, [
                     ["SelectNumberRowCommand", SW.Pad_Lighting_KeyColors_SelectNumberRow, 14879],
                     ["SelectFunctionKeysCommand", SW.Pad_Lighting_KeyColors_SelectFunctionKeys, 14881],
                     ["SelectNumberPadCommand", SW.Pad_Lighting_KeyColors_SelectNumberPad, 14883],
                     ["ClearSelectionCommand", SW.Pad_Lighting_KeyColors_ClearSelection, 14885]
-                ]));
+                ], 14887));
                 part.appendChild(note(SW.MacroAction_ClearKeyColors_Tooltip));
                 return part;
             }

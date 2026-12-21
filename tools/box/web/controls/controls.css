@@ -173,6 +173,63 @@
 .ui-button.quiet-reset:focus-visible { border-color: var(--ColdBrush); color: var(--TextFillColorPrimaryBrush); }
 .ui-button.quiet-reset:disabled { border-color: transparent; background: transparent; color: var(--ButtonForegroundDisabled); opacity: 0.45; }
 
+/* ToggleButton (wpfui 4.3.0 ToggleButton.xaml 17-127), which PadForge
+   draws in WPF-UI's own style: an edge of 1 in ControlElevationBorderBrush,
+   corners of ControlCornerRadius, padding 11,5, the body face at 14 and as
+   tall as its words, centered in its line. It is a little lighter under the
+   pointer and darker pressed. On, it fills with the accent, its words in the
+   text on the accent, and its edge is AccentControlElevationBorderBrush,
+   dark along the bottom (shell.css). Each look is a trigger, and a later
+   trigger outranks an earlier one: pressed outranks the pointer, and
+   disabled ends both, since a disabled element takes no pointer.
+   aria-pressed says it is on. */
+.ui-toggle-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    align-self: center;
+    padding: 5px 11px;
+    box-sizing: border-box;
+    border: var(--Hairline) solid var(--ControlElevationBorderBrush);
+    border-radius: var(--ControlCornerRadius);
+    background: var(--ToggleButtonBackground);
+    color: var(--ToggleButtonForeground);
+    font-size: 14px;
+    line-height: 1.33;
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+}
+.ui-toggle-button:hover { background: var(--ToggleButtonBackgroundPointerOver); }
+.ui-toggle-button:active {
+    border-color: var(--ToggleButtonBorderBrushPressed);
+    background: var(--ToggleButtonBackgroundPressed);
+    color: var(--ToggleButtonForegroundPressed);
+}
+.ui-toggle-button[aria-pressed="true"] {
+    border-color: var(--AccentControlElevationBorderBrush);
+    border-bottom-color: var(--AccentControlElevationBorderTop);
+    background: var(--ToggleButtonBackgroundChecked);
+    color: var(--ToggleButtonForegroundChecked);
+}
+.ui-toggle-button[aria-pressed="true"]:hover { background: var(--ToggleButtonForegroundCheckedPointerOver); }
+.ui-toggle-button[aria-pressed="true"]:active {
+    border-color: var(--ToggleButtonBorderBrushCheckedPressed);
+    background: var(--ToggleButtonBackgroundCheckedPressed);
+    color: var(--ToggleButtonForegroundCheckedPressed);
+}
+.ui-toggle-button:disabled {
+    border-color: var(--ToggleButtonBorderBrushDisabled);
+    background: var(--ToggleButtonBackgroundDisabled);
+    color: var(--ToggleButtonForegroundDisabled);
+    cursor: default;
+}
+.ui-toggle-button[aria-pressed="true"]:disabled {
+    border-color: var(--ToggleButtonBorderBrushCheckedDisabled);
+    background: var(--ToggleButtonBackgroundCheckedDisabled);
+    color: var(--ToggleButtonForegroundCheckedDisabled);
+}
+
 /* CardControl (CardControl.xaml): icon, header and content in one row,
    14 by 16 inside a hairline on the card fill. The card edge is lit along
    its top (EmberTheme.SetCardEdge). */

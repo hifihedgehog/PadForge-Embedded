@@ -186,6 +186,14 @@
    14885). */
 .macro-actions-pick-buttons { display: flex; flex-wrap: wrap; align-items: flex-start; margin-bottom: 6px; }
 .ui-button.macro-actions-pick-button { flex: none; margin: 0 6px 6px 0; padding: 2px 8px; }
+/* Select by Pressing Keys (14785 and 14887): the shared ToggleButton
+   (controls/controls.css), last in the WrapPanel, padded 8,2 with 6 after
+   it and under it. */
+.ui-toggle-button.macro-actions-pick-toggle { flex: none; margin: 0 6px 6px 0; padding: 2px 8px; }
+/* The line on picking by pressing keys under the key picture (14767-14769
+   and 14875-14877): ember, wrapping, 4 over the buttons, in the window's
+   13. */
+.macro-actions-pick-hint { margin-bottom: 4px; color: var(--EmberTextBrush); overflow-wrap: break-word; }
 
 /* The warning that the action names no light (14790-14793): 12, wrapped,
    in the caution color, 6 over the color. */

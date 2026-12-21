@@ -1,0 +1,84 @@
+/* PadForge's key picture (Views/KeyLightsView.cs, bb59658c8), drawn by
+   pages/key-lights.js. The view sits left, 4 over what follows it
+   (PadPage.xaml 14765 and 14873). */
+.key-lights { display: flex; margin-bottom: 4px; }
+
+/* The frame (KeyLightsView.cs 114-127): 1 wide, corners of 6, 6 in, clear
+   unless picking by pressing with the focus inside, then ember (SyncFrame,
+   236-242). It is as wide as what it holds. */
+.key-lights-frame {
+    flex: none;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 6px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+}
+.key-lights-frame.picking { border-color: var(--EmberBrush); }
+
+/* The Viewbox's room and the canvas in it, at the picture's own size and
+   scaled down from its corner to fit (pages/key-lights.js, fitCanvas). The
+   canvas keeps left to right in any language and draws in the body face
+   (83 and 106). */
+.key-lights-fit { position: relative; overflow: hidden; }
+.key-lights-canvas {
+    position: absolute;
+    left: 0;
+    top: 0;
+    direction: ltr;
+    transform-origin: 0 0;
+    font-family: var(--BodyFontFamily);
+}
+
+/* A light (AddLight, 409-468): a ClickBorder at its box with the corners
+   pages/key-lights.js gives it, the hand under the pointer, in the key fill
+   with the secondary text when it has no color of its own
+   (KBMPreviewView.KeyNormalBrush, #28888888 on the dark theme,
+   KBMPreviewView.xaml.cs 82 and 91, and Refresh, 497-502). */
+.key-light {
+    position: absolute;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(136, 136, 136, 0.157);
+    color: var(--TextFillColorSecondaryBrush);
+    cursor: pointer;
+    user-select: none;
+}
+/* Its own color with black text over a light color, else white (483-488),
+   or the Base layer's faded with the primary text (489-496). */
+.key-light.own { color: #FFFFFF; }
+.key-light.own.dark-text { color: #000000; }
+.key-light.base { color: var(--TextFillColorPrimaryBrush); }
+/* A picked light: an ember edge 2 wide inside its box (509-513). */
+.key-light.selected { border: 2px solid var(--EmberBrush); }
+
+/* The legend, 10 high in the middle, made smaller to fit its room
+   (418-433). */
+.key-light-legend {
+    flex: none;
+    white-space: nowrap;
+    line-height: normal;
+    transform-origin: center;
+    pointer-events: none;
+}
+/* The order picked: 8 high, 3 in from the left and 1 down (434-442). */
+.key-light-order {
+    position: absolute;
+    left: 3px;
+    top: 1px;
+    font-size: 8px;
+    line-height: normal;
+    pointer-events: none;
+}
+/* The drag's band (85-89 and 657-677): 1 wide in ember, dashed, over the
+   lights, taking no clicks. */
+.key-lights-band {
+    position: absolute;
+    z-index: 1;
+    box-sizing: border-box;
+    border: 1px dashed var(--EmberBrush);
+    pointer-events: none;
+}
+.key-lights-band[hidden] { display: none; }

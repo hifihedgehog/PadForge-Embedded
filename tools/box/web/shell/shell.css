@@ -256,6 +256,32 @@
     --ControlFillColorSecondaryBrush: rgba(255, 255, 255, 0.082);             /* #15FFFFFF, 41 and 156 */
     --ToggleButtonBackground: rgba(255, 255, 255, 0.059);                     /* #0FFFFFFF, 40 and 634 */
     --ToggleButtonBackgroundPointerOver: rgba(255, 255, 255, 0.082);          /* #15FFFFFF, 41 and 635 */
+    --ToggleButtonBackgroundPressed: rgba(255, 255, 255, 0.031);              /* #08FFFFFF, 42 and 636 */
+    --ToggleButtonBackgroundDisabled: rgba(255, 255, 255, 0.043);             /* #0BFFFFFF, 43 and 637 */
+    --ToggleButtonBackgroundCheckedDisabled: rgba(255, 255, 255, 0.157);      /* #28FFFFFF, 68 and 641 */
+    --ToggleButtonBorderBrushDisabled: rgba(255, 255, 255, 0.071);            /* #12FFFFFF, 70 and 643 */
+    --ToggleButtonBorderBrushPressed: rgba(255, 255, 255, 0.071);             /* #12FFFFFF, 70 and 644 */
+    --ToggleButtonBorderBrushCheckedPressed: transparent;                     /* #00FFFFFF, 44 and 645 */
+    --ToggleButtonBorderBrushCheckedDisabled: transparent;                    /* #00FFFFFF, 44 and 646 */
+    --ToggleButtonForeground: #FFFFFF;                                        /* 27 and 647 */
+    --ToggleButtonForegroundPressed: rgba(255, 255, 255, 0.773);              /* #C5FFFFFF, 28 and 648 */
+    --ToggleButtonForegroundChecked: #000000;                                 /* 36 and 649 */
+    --ToggleButtonForegroundDisabled: rgba(255, 255, 255, 0.365);             /* #5DFFFFFF, 30 and 650 */
+    --ToggleButtonForegroundCheckedPressed: rgba(0, 0, 0, 0.502);             /* #80000000, 37 and 651 */
+    --ToggleButtonForegroundCheckedDisabled: rgba(0, 0, 0, 0.467);            /* #77000000, 38 and 652 */
+    /* A toggle button's fill while on, under the pointer and pressed:
+       SystemAccentColorPrimary, Secondary and Tertiary (638-640), which
+       PadForge pins on Dark to ember, ember and its hot shade (EmberTheme.cs
+       14, 52 and 94-105). */
+    --ToggleButtonBackgroundChecked: #FF6B2C;
+    --ToggleButtonForegroundCheckedPointerOver: #FF6B2C;
+    --ToggleButtonBackgroundCheckedPressed: #FF8A57;
+    /* The edge of a control on the accent (263-271): a gradient 3 high
+       turned over, so its first stop, #23000000 (74), is at the bottom
+       and its last, #14FFFFFF (73), above it. The Top variable holds the
+       first stop, as shell/look.js names it. */
+    --AccentControlElevationBorderBrush: rgba(255, 255, 255, 0.078);
+    --AccentControlElevationBorderTop: rgba(0, 0, 0, 0.137);
     --ProgressBarBackground: rgba(255, 255, 255, 0.545);                      /* #8BFFFFFF, 83 and 551 */
     --ProgressBarBorderBrush: rgba(255, 255, 255, 0.071);                     /* #12FFFFFF, 70 and 552 */
     --ControlStrokeColorSecondaryBrush: rgba(255, 255, 255, 0.094);           /* #18FFFFFF, 71 and 186 */
