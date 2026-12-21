@@ -2,7 +2,9 @@
 // Picture... posts the files the page's computer gave, each as a token, and
 // PadForge's handler reads them through its file dialog (Transfers.cs,
 // ArmOpen), as Browse... does for a sound (PageRoot.PickSound.cs). The
-// handlers read each file at once, so the box keeps none of them.
+// handlers read each file at once, so the box keeps none of them. A dialog
+// that keeps its picture by the file's path takes it through
+// WithKeptPicture, which leaves the box a copy.
 using System.Collections.Generic;
 using System.Text.Json;
 using BoxModel.Channel;
@@ -44,6 +46,53 @@ public sealed partial class PageRoot
             if (StepOf((PadViewModel)o, a, ids) is MacroAction step && TryInt(a, "index", out int index))
                 PadPage.RemoveKeyboardScreenFrame(step, index);
         });
+    }
+
+    /// <summary>Runs a press whose file dialog takes a picture PadForge
+    /// keeps by its path (FlydigiScreenDialog.xaml.cs 251-277 and
+    /// KeyboardScreenDialog.xaml.cs 225-253), with the first file the page
+    /// posted. The box keeps the file beside its program under its own name
+    /// (Keep), where PadForge stores it by a path from the program's folder,
+    /// and without one the dialog answers as canceled. A file of another kind
+    /// than the dialogs' filter offers first is kept as .png when it holds a
+    /// picture, and otherwise stays where it was posted, for PadForge's lines
+    /// to refuse. The copy goes again when the dialog did not take it.
+    /// Answers the copy the dialog holds when this call made it, else
+    /// null.</summary>
+    static string WithKeptPicture(JsonElement a, System.Action run, System.Func<string, bool> holds)
+    {
+        string upload = null;
+        try
+        {
+            string path = null;
+            bool made = false;
+            if (Tokens(a) is { Count: > 0 } tokens && Transfers.TakeUpload(tokens[0], out upload))
+                path = PictureKind(upload) is string kind ? Keep(upload, kind, out made) : upload;
+            if (path == null)
+            {
+                run();
+                return null;
+            }
+            using (Transfers.ArmOpen(path)) run();
+            if (!made) return null;
+            if (holds(path)) return path;
+            TryDelete(path);
+            return null;
+        }
+        finally
+        {
+            if (upload != null) Transfers.Remove(upload);
+        }
+    }
+
+    /// <summary>The kind a picture's copy is kept under, or null for a file
+    /// that holds none (BoxModel.BoxPictures).</summary>
+    static string PictureKind(string upload)
+    {
+        string ext = System.IO.Path.GetExtension(upload).ToLowerInvariant();
+        if (ext is ".png" or ".jpg" or ".jpeg" or ".bmp" or ".gif") return ext;
+        try { return BoxPictures.Read(PadForge.Common.MenuIconResolver.ReadCapped(upload)) is { Frames.Length: > 0 } ? ".png" : null; }
+        catch (System.Exception e) when (e is System.IO.IOException or System.UnauthorizedAccessException or System.NotSupportedException) { return null; }
     }
 
     /// <summary>Runs an Add Picture... press with the files the page posted

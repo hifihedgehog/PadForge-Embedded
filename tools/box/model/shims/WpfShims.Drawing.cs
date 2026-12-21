@@ -222,8 +222,10 @@ namespace System.Windows.Media
     [BoxModel.WpfShim]
     public enum BitmapScalingMode { Unspecified = 0, LowQuality = 1, HighQuality = 2, Linear = 1, Fant = 2, NearestNeighbor = 3 }
 
-    /// <summary>Hints to WPF's renderer. The box renders nothing, so each is
-    /// kept and read by no one.</summary>
+    /// <summary>Hints to WPF's renderer, which acts on them for a UIElement
+    /// or a DrawingGroup alone. PadForge's screens set them on a
+    /// DrawingVisual, so each is kept and read by no one
+    /// (BoxPictures.Draw).</summary>
     [BoxModel.WpfShim]
     public static class TextOptions
     {
@@ -288,9 +290,9 @@ namespace System.Windows.Media.Imaging
 
     /// <summary>A picture scaled by its transform, a ScaleTransform's
     /// factors taken without their sign, at WPF's size (TransformedBitmap.cs
-    /// 173-174). Its pixels are scaled when first read, with Skia's filter
-    /// in place of WIC's Fant (189), and a picture in a format other than
-    /// Bgra32 or Pbgra32 comes out as Bgra32.</summary>
+    /// 173-174). Its pixels are scaled when first read, by Fant's method as
+    /// WIC scales them (189), and a picture in a format other than Bgra32 or
+    /// Pbgra32 comes out as Bgra32.</summary>
     [BoxModel.WpfShim]
     public sealed class TransformedBitmap : BitmapSource
     {
@@ -311,7 +313,7 @@ namespace System.Windows.Media.Imaging
                 byte[] bgra = BoxModel.BoxPictures.Convert(pixels, source.Stride, width, height, source.Format, pre ? PixelFormats.Pbgra32 : PixelFormats.Bgra32);
                 if (bgra == null) return;
                 byte[] scaled = same ? bgra
-                    : BoxModel.BoxPictures.Scale(bgra, width, height, self.PixelWidth, self.PixelHeight, pre, BitmapScalingMode.HighQuality);
+                    : BoxModel.BoxPictures.Scale(bgra, width, height, self.PixelWidth, self.PixelHeight, straight: !pre);
                 self.Stride = self.PixelWidth * 4;
                 self.Pixels = scaled;
             };
@@ -486,16 +488,26 @@ namespace System.Windows.Media.Imaging
         }
     }
 
-    /// <summary>The box encodes no image file.</summary>
+    /// <summary>Saves a picture as a file. PadForge saves PNG files alone
+    /// (ThemePicture.cs 118 and KeyboardScreenService.cs 1326). With no frame
+    /// a save throws, as WPF's does (BitmapEncoder.cs 335-339, dotnet/wpf at
+    /// 3cff265).</summary>
     [BoxModel.WpfShim]
     public abstract class BitmapEncoder
     {
         public IList<BitmapFrame> Frames { get; } = new List<BitmapFrame>();
-        public void Save(Stream stream) => throw new NotSupportedException("The box encodes no image file.");
+        public abstract void Save(Stream stream);
     }
 
     [BoxModel.WpfShim]
-    public sealed class PngBitmapEncoder : BitmapEncoder { }
+    public sealed class PngBitmapEncoder : BitmapEncoder
+    {
+        public override void Save(Stream stream)
+        {
+            if (Frames.Count == 0) throw new NotSupportedException("Cannot save an image with no frames.");
+            stream.Write(BoxModel.BoxPictures.EncodePng(Frames[0]));
+        }
+    }
 }
 
 namespace System.Windows.Data

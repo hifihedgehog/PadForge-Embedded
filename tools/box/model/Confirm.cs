@@ -152,5 +152,20 @@ namespace PadForge.Views
             if (dlg.ShowsAsDialog) dlg.Cancel();
             return dlg.Confirmed;
         }
+
+        /// <summary>ConfirmDialog.Notice (ConfirmDialog.xaml.cs 67-74) for a
+        /// dialog on the page: the settings' confirm shows the notice over
+        /// the dialog, and the box waits until it closes, as Ask
+        /// waits.</summary>
+        internal static void Notice(ViewModels.SettingsViewModel settings, string title, string message)
+        {
+            if (settings == null) return;
+            var dlg = ConfirmDialog.OpenNotice(title, message);
+            var frame = new DispatcherFrame();
+            dlg.Closed += (_, _) => frame.Continue = false;
+            settings.ShowConfirmDialog(dlg, () => { });
+            Dispatcher.PushFrame(frame);
+            if (dlg.ShowsAsDialog) dlg.Cancel();
+        }
     }
 }

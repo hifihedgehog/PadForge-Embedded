@@ -1992,9 +1992,13 @@ namespace System.Windows.Media.Imaging
         public double DpiY { get; protected set; } = 96;
         public PixelFormat Format { get; protected set; }
         public virtual BitmapPalette Palette => null;
-        internal byte[] Pixels;
+        /// <summary>Volatile, so a thread that finds the pixels another
+        /// one filled finds their Stride too.</summary>
+        internal volatile byte[] Pixels;
         internal int Stride;
-        /// <summary>Fills Pixels and Stride the first time they are read.</summary>
+        /// <summary>Fills Stride and Pixels the first time they are read. One
+        /// that throws stays, so the next read throws again, as a WPF
+        /// picture that does not decode does.</summary>
         internal Action<BitmapSource> Pending;
         internal byte[] PixelsNow
         {
@@ -2006,8 +2010,8 @@ namespace System.Windows.Media.Imaging
                     {
                         if (Pixels == null && Pending is { } fill)
                         {
-                            Pending = null;
                             fill(this);
+                            Pending = null;
                         }
                     }
                 }
