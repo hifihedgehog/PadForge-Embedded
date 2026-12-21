@@ -2,7 +2,7 @@
 // 1771-2107, pages/settings.js) on a box.
 //
 // The first part only reads: the box's Settings view model and its file
-// commands, the group's two cards, the settings file's path and Unsaved
+// commands, the group's three cards, the settings file's path and Unsaved
 // Changes against the box's own values, the three versions against the
 // box's, and that Open Folder is not on the page. With "writes": true in
 // --set the run opens the group, checks where its parts stand, and
@@ -27,6 +27,7 @@
     var W = {
         Save: "Save",                                                  // 62
         SettingsFile: "Settings File",                                 // 1323
+        CommunityConfigs: "Community Configs",                         // 4937
         Reload: "Reload",                                              // 1325
         ResetToDefaults: "Reset to Defaults",                          // 1326
         OpenFolder: "Open Folder",                                     // 1327
@@ -110,7 +111,7 @@
             if (commands.indexOf(c) < 0) throw new Error("the box's Settings offers no " + c);
         });
         var titles = qa(".st-card", panel("Data")).map(function (c) { return c.getAttribute("data-card"); });
-        if (JSON.stringify(titles) !== JSON.stringify([W.SettingsFile, W.Diagnostics]))
+        if (JSON.stringify(titles) !== JSON.stringify([W.CommunityConfigs, W.SettingsFile, W.Diagnostics]))
             throw new Error("the Data group's cards are " + JSON.stringify(titles));
         if (qa("#page-settings button").some(function (b) { return b.textContent.trim() === W.OpenFolder; }))
             throw new Error("the page draws Open Folder, which it leaves out");
@@ -125,7 +126,7 @@
         if (s.SettingsFilePath.slice(-12) !== "PadForge.xml") throw new Error("the box's settings file is not named PadForge.xml");
         if (unsavedLine().hidden !== (s.HasUnsavedChanges !== true))
             throw new Error("Unsaved Changes is " + (unsavedLine().hidden ? "hidden" : "set to show") + " with HasUnsavedChanges " + s.HasUnsavedChanges);
-        out.notes.push("the Data group holds Settings File and Diagnostics, the path matches the box's and ends in PadForge.xml, "
+        out.notes.push("the Data group holds Community Configs, Settings File and Diagnostics, the path matches the box's and ends in PadForge.xml, "
             + "Unsaved Changes follows HasUnsavedChanges " + s.HasUnsavedChanges + ", and Open Folder is not drawn");
 
         // The versions: each row shows the box's own, the .NET and SDL ones
