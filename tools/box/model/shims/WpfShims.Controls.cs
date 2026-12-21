@@ -468,6 +468,12 @@ namespace System.Windows.Input
         /// (UIElement.Focus gives false), so none holds it (PresentationCore/
         /// System/Windows/Input/Keyboard.cs 269-275).</summary>
         public static IInputElement FocusedElement => null;
+
+        /// <summary>WPF's Focus (Keyboard.cs 291-294), which answers the
+        /// element that holds the focus after the move (KeyboardDevice.cs
+        /// 110-136, 135). No element on the box takes it, so the answer is
+        /// FocusedElement's null.</summary>
+        public static IInputElement Focus(IInputElement element) => FocusedElement;
     }
 
     /// <summary>A key's event (PresentationCore/System/Windows/Input/
