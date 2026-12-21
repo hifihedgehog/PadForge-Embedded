@@ -6,7 +6,8 @@ Usage: python -I -B box-click.py BOX SCRIPT [--route HASH] [--set JSON]
                                  [--context-menu-on-press]
 
 BOX is the SSH host of a board on the box image (tools/box-image), whose
-padforge-embedded.service serves the page on port 8080 from
+padforge-embedded.service serves the page on port 8088, or 8080 before
+it moved off PadForge's Web Controller port, from
 /usr/share/padforge-embedded/web and keeps its access code in
 /var/lib/padforge-embedded/box.json, both as install.sh lays them out.
 With --home NAME the box is one started from the board's home folder,
@@ -134,20 +135,23 @@ def main():
         web, state, sudo = "~/%s/web" % home, "~/%s/box.json" % home, ""
         ssh(box, "mkdir -p %s && tar -C %s -xf -" % (web, web), data=archive)
 
-    # 3. The code and the address, in one call.
-    # box.json ends with no newline, so echo ends the code's line.
-    lines = ssh(box, "%ssed -n 's/.*\"[Cc]ode\" *: *\"\\([0-9]*\\)\".*/\\1/p' %s; echo; hostname -I"
+    # 3. The code, the page's port and the address, in one call.
+    # box.json ends with no newline, so echo ends the code's line. A box
+    # built before the page moved to 8088 serves it on 8080.
+    lines = ssh(box, "%ssed -n 's/.*\"[Cc]ode\" *: *\"\\([0-9]*\\)\".*/\\1/p' %s; echo; "
+                "if ss -ltnH 'sport = :8088' | grep -q .; then echo 8088; else echo 8080; fi; hostname -I"
                 % (sudo, state)).decode().split()
     code = lines[0] if lines else ""
     if len(code) != 6 or not code.isdigit():
         sys.exit("no access code read from %s" % box)
-    host = lines[1] if len(lines) > 1 else ""
-    if not host:
+    port = lines[1] if len(lines) > 1 else ""
+    host = lines[2] if len(lines) > 2 else ""
+    if port not in ("8088", "8080") or not host:
         sys.exit("no address read from %s" % box)
-    base = "http://%s:8080" % host
+    base = "http://%s:%s" % (host, port)
     # Each address the box gave, the longest first, so that no address is
     # cut inside a longer one that holds it.
-    addresses = sorted(set(lines[1:]), key=len, reverse=True)
+    addresses = sorted(set(lines[2:]), key=len, reverse=True)
 
     def scrub(s):
         s = s.replace(code, "XXXXXX")

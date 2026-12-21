@@ -48,8 +48,9 @@
         endClaim: "End Claim", // 6246
         displayOff: "The picture needs the Web Controller and its plain HTTP address." // 6255, its start
     };
-    // The main address moves off 8080, which the box's page holds, and off
-    // 8081, the plain address's own default port.
+    // The main address moves off the port the box's page holds, 8080 on a
+    // box from before the page moved to 8088, and off 8081, the
+    // plain address's own default port.
     var CHANNEL = "qv93tzx81bx", WEB_PORT = 8082;
     var copies = [];
     var ownExec = document.execCommand, clip = navigator.clipboard, ownWrite = clip && clip.writeText, ownRead = clip && clip.readText;
@@ -220,7 +221,7 @@
         B.step("the picture");
         var off = q(".ex-tw-display-off", page()), shown = q(".ex-tw-display", page());
         if (!shows(off) || off.textContent.indexOf(W.displayOff) !== 0 || shows(shown)) throw new Error("why there is no picture does not show");
-        if (e().WebControllerPort === 8080) M.set(e(), "WebControllerPort", WEB_PORT);
+        if (e().WebControllerPort === (Number(location.port) || 80)) M.set(e(), "WebControllerPort", WEB_PORT);
         M.set(e(), "EnableWebController", true);
         M.set(e(), "EnableWebControllerPlainHttp", true);
         await B.waitFor(function () { return str(e().TwitchChatDisplayUrl) !== "" && shows(shown) && !shows(off); }, 20000, "the picture's address");
