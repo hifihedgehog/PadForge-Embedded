@@ -16,15 +16,18 @@ public sealed partial class PageRoot
         // handler asks the view model (DevicesPage.xaml.cs 1020-1030), and
         // MainWindow's own lines make the change (MainWindow.xaml.cs 994-995
         // and 2952-2997, lines.json). No arg.
-        void Tool(string name, Func<DeviceRowViewModel, bool> shown, Action<DevicesViewModel> press) =>
-            Add(gw, typeof(DevicesViewModel), name, (o, _, _) =>
-            {
-                var devices = (DevicesViewModel)o;
-                if (devices.SelectedDevice is { } row && shown(row)) press(devices);
-            });
-        Tool("ReadAsICade_Click", r => r.ShowReadAsICade, d => d.RequestICadeMode(true));
-        Tool("ReadAsKeyboard_Click", r => r.ShowReadAsKeyboard, d => d.RequestICadeMode(false));
-        Tool("UsioTekken_Click", r => r.ShowUsioTekken, d => d.RequestUsioLayout(InputManager.UsioTekken));
-        Tool("UsioTaiko_Click", r => r.ShowUsioTaiko, d => d.RequestUsioLayout(InputManager.UsioTaiko));
+        static void Press(object o, Func<DeviceRowViewModel, bool> shown, Action<DevicesViewModel> ask)
+        {
+            var devices = (DevicesViewModel)o;
+            if (devices.SelectedDevice is { } row && shown(row)) ask(devices);
+        }
+        Add(gw, typeof(DevicesViewModel), "ReadAsICade_Click", (o, _, _) =>
+            Press(o, r => r.ShowReadAsICade, d => d.RequestICadeMode(true)));
+        Add(gw, typeof(DevicesViewModel), "ReadAsKeyboard_Click", (o, _, _) =>
+            Press(o, r => r.ShowReadAsKeyboard, d => d.RequestICadeMode(false)));
+        Add(gw, typeof(DevicesViewModel), "UsioTekken_Click", (o, _, _) =>
+            Press(o, r => r.ShowUsioTekken, d => d.RequestUsioLayout(InputManager.UsioTekken)));
+        Add(gw, typeof(DevicesViewModel), "UsioTaiko_Click", (o, _, _) =>
+            Press(o, r => r.ShowUsioTaiko, d => d.RequestUsioLayout(InputManager.UsioTaiko)));
     }
 }
