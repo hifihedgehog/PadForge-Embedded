@@ -539,7 +539,7 @@
     var SHARED_LOOKS = { "ui-button": true, "state-pill": true, "card-border": true };
     // The classes the page sets on a drawn element, which a new drawing
     // does not carry: the preset's slide (slide).
-    var OWN_CLASSES = ["sliding"];
+    var OWN_CLASSES = ["sliding", "slide-ltr", "slide-rtl"];
 
     function partOf(el) {
         var list = el.classList;
@@ -1117,13 +1117,20 @@
         var overflow = label.scrollWidth - label.clientWidth;
         if (overflow < 1) return;
         var run = label.firstChild;
+        // The moving copy stands where its text starts, a Latin name at the
+        // left edge and an Arabic or Hebrew one at the right, in a page of
+        // either direction, and slides toward its end (MarqueeLabel.cs
+        // 122-129).
+        var own = window.BoxPageText.firstStrong(run.textContent);
+        var rtl = own ? own === "rtl" : getComputedStyle(label).direction === "rtl";
+        var to = rtl ? overflow : -overflow;
         var travel = overflow / 40 * 1000, atEnd = 600 + travel, leaveEnd = atEnd + 1500, total = leaveEnd + travel;
-        label.classList.add("sliding");
+        label.classList.add("sliding", rtl ? "slide-rtl" : "slide-ltr");
         label.slide = run.animate([
             { transform: "translateX(0)", offset: 0 },
             { transform: "translateX(0)", offset: 600 / total },
-            { transform: "translateX(" + -overflow + "px)", offset: atEnd / total },
-            { transform: "translateX(" + -overflow + "px)", offset: leaveEnd / total },
+            { transform: "translateX(" + to + "px)", offset: atEnd / total },
+            { transform: "translateX(" + to + "px)", offset: leaveEnd / total },
             { transform: "translateX(0)", offset: 1 }
         ], { duration: total, iterations: Infinity, easing: "linear" });
     }
@@ -1132,7 +1139,7 @@
         var label = card && card.querySelector(".home-preset");
         if (!label) return;
         if (label.slide) { label.slide.cancel(); label.slide = null; }
-        label.classList.remove("sliding");
+        label.classList.remove("sliding", "slide-ltr", "slide-rtl");
     }
 
     window.addEventListener("blur", function () { still(page.hover); });
@@ -1483,6 +1490,8 @@
         // The picture's box holds the picture, or the symbol where there is
         // none to come (HasPicture). While a picture is coming it is empty.
         var room = h("div", "home-picture");
+        // Left to right in any language (1105 and 1280).
+        room.dir = "ltr";
         var rec = measuring ? null : pictureFor(slot);
         if (rec) {
             grayFilters();
@@ -1520,6 +1529,14 @@
         block.appendChild(l);
         var preset = h("div", "home-preset");
         if (slot.preset) preset.title = slot.preset;
+        // The name trims, so under a right-to-left language a name with no
+        // Hebrew or Arabic letter reads left to right in its place, as
+        // TextDirection flips MarqueeLabel's resting copy (TextDirection.cs
+        // 222-228 and 264-283).
+        if (document.documentElement.dir === "rtl" && window.BoxPageText.wouldFlip(slot.preset, true)) {
+            preset.dir = "ltr";
+            preset.style.textAlign = "right";
+        }
         preset.appendChild(h("span", "home-preset-run", slot.preset));
         block.appendChild(preset);
         return block;

@@ -1555,6 +1555,7 @@
         st.appendChild(c.floor);
         st.appendChild(S.h("div", "dv-stage-cool"));
         c.room = S.h("div", "dv-stage-picture");
+        c.room.dir = "ltr";
         st.appendChild(c.room);
         c.kindWrap = S.h("div", "dv-stage-kind");
         c.kind = UI.kindIcon(null, null, 60);
@@ -2350,6 +2351,8 @@
     function stickRing(name) {
         var r = { x: null, y: null, help: null };
         r.el = S.h("div", "dv-stick");
+        // Left to right in any language (1318 and 1342).
+        r.el.dir = "ltr";
         r.el.setAttribute("role", "img");
         r.el.setAttribute("aria-label", name);
         var s = svgEl("svg", { width: 84, height: 84, viewBox: "0 0 84 84", "aria-hidden": "true", focusable: "false" }, r.el);

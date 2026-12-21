@@ -333,6 +333,9 @@
 .sticks-section .both-marks { flex: none; display: flex; align-items: center; margin-right: 12px; }
 .sticks-section .both-mark { flex: none; display: flex; width: 24px; height: 24px; }
 .sticks-section .both-mark + .both-mark { margin-left: -2px; }
+/* The pair's margin of 12 lies on its title's side, as its row mirrors
+   under a right-to-left language while the pair does not (5863). */
+html[dir="rtl"] .sticks-section .both-marks { margin-right: 0; margin-left: 12px; }
 
 /* The base color (5966-6028): its caption in the secondary color 4 over
    the box, and the box as wide as what it holds, 10 inside a line in the

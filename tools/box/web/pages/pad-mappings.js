@@ -4495,7 +4495,8 @@
         var name = h("span", "pm-tag-name");
         if (t.Word) name.appendChild(h("span", "pm-tag-word", t.Word));
         name.appendChild(h("span", "pm-tag-text", t.Text || ""));
-        if (t.Direction) name.appendChild(h("span", "pm-tag-dir", t.Direction));
+        // The direction reads left to right in any language (2122).
+        if (t.Direction) name.appendChild(h("span", "pm-tag-dir", t.Direction)).dir = "ltr";
         el.appendChild(name);
         var barEl = null, level = null;
         if (t.ShowsLevel === true) {
@@ -5234,6 +5235,8 @@
         var name = h("div", "sl-devname"), away = h("div", "sl-away", MW.Home_Device_NotConnected);
         var marks = h("div", "sl-marks");
         var dir = h("span", "sl-badge sl-dir"), trim = h("span", "sl-badge", MW.Pad_Row_TrimStick);
+        // The direction reads left to right in any language (1316).
+        dir.dir = "ltr";
         stack.appendChild(name);
         stack.appendChild(away);
         marks.appendChild(dir);

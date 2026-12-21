@@ -1292,3 +1292,9 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 @media (prefers-reduced-motion: reduce) {
     .flame.flash, .engine.running .engine-ring::after { animation: none; }
 }
+
+/* PadForge draws its pictures and charts left to right in any language
+   (the FlowDirection pins on its Canvas and Path drawings, EqCurveControl.cs
+   251, SteeringCharts.cs 67, LabeledShapeIcon.xaml.cs 114), so a drawing's
+   words keep their order and the side their anchor names. */
+svg { direction: ltr; }

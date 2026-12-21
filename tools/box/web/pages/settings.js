@@ -907,6 +907,9 @@
     // text, and the three colors as dots.
     function face(f, other) {
         var el = S.h("div", "tg-face" + (other ? " tg-other" : ""));
+        // A tile is a picture of the app, kept as drawn under a
+        // right-to-left language (ThemeGallery.xaml 20-22).
+        el.dir = "ltr";
         el.style.background = str(f.Ground);
         if (f.Picture && typeof f.Picture === "object" && /^\/theme-picture\/[0-9a-f]+$/.test(str(f.Picture.Url))) {
             var pic = S.h("div", "tg-picture");

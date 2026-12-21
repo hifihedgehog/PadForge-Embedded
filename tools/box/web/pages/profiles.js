@@ -523,6 +523,8 @@
         el("div", "pr-floor", null, stage);
         el("div", "pr-cool", null, stage);
         s.symbol = el("div", "pr-symbol", null, stage);
+        // Left to right in any language (ProfilesPage.xaml 94).
+        s.symbol.dir = "ltr";
         // Open (116-121): a ClickBorder over the stage, corners 10, Tab's
         // stop after the card's foot, named by the type and number, and
         // tipped Configure this controller. A click or Enter or Space

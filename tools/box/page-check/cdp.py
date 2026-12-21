@@ -22,8 +22,9 @@ A script can also move and press the mouse as a mouse does, through the
 page's cdpMouse binding (mouse below), carry a drag the page starts to a
 drop, through the cdpDrag binding (dragcall below), and have the page
 act as the focused window, through the cdpFocus binding (focuscall
-below), and take another window size, through the cdpView binding
-(viewcall below).
+below), take another window size, through the cdpView binding
+(viewcall below), and have the window's picture saved while it runs,
+through the cdpShot binding (shotcall below).
 
 An eval that returns a promise is waited for, 30 s at most unless
 --eval-timeout gives longer. --context-menu-on-press has Edge raise a
@@ -49,6 +50,7 @@ WebSocket so a step can hold back the live messages and deliver its own.
 import base64
 import json
 import os
+import re
 import subprocess
 import sys
 import time
@@ -138,6 +140,7 @@ def main():
         ids = [0]
 
         sent_methods = {}
+        shots = {}
 
         def send(method, params=None):
             ids[0] += 1
@@ -160,7 +163,15 @@ def main():
                         return result
                     raise
                 m = msg.get("method")
-                if m == "Runtime.consoleAPICalled":
+                if msg.get("id") in shots:
+                    path = shots.pop(msg["id"])
+                    if "result" in msg:
+                        with open(path, "wb") as f:
+                            f.write(base64.b64decode(msg["result"]["data"]))
+                        print("saved", path)
+                    else:
+                        print("cdpShot: no picture for", path)
+                elif m == "Runtime.consoleAPICalled":
                     p = msg["params"]
                     text = " ".join(str(a.get("value", a.get("description", ""))) for a in p.get("args", []))
                     print(f"console.{p.get('type')}: {text}")
@@ -179,6 +190,8 @@ def main():
                     focuscall(msg["params"].get("payload", ""))
                 elif m == "Runtime.bindingCalled" and msg["params"].get("name") == "cdpView":
                     viewcall(msg["params"].get("payload", ""))
+                elif m == "Runtime.bindingCalled" and msg["params"].get("name") == "cdpShot":
+                    shotcall(msg["params"].get("payload", ""))
                 elif m == "Input.dragIntercepted":
                     held["data"] = msg["params"].get("data")
                 elif "error" in msg and msg.get("id") != until_id:
@@ -273,12 +286,29 @@ def main():
                 "width": int(ev.get("width", 1600)), "height": int(ev.get("height", 1000)),
                 "deviceScaleFactor": 1, "mobile": False})
 
+        # The page calls cdpShot with {"name": N}, a name of up to 40
+        # lower-case letters, digits and dashes, to have the window's
+        # picture saved beside the end one as PREFIX-N.png. The reply is
+        # not waited for, as for the mouse: the page waits a moment itself.
+        def shotcall(payload):
+            try:
+                ev = json.loads(payload)
+            except ValueError:
+                print("cdpShot: not JSON")
+                return
+            name = str(ev.get("name", ""))
+            if not re.fullmatch(r"[a-z0-9-]{1,40}", name):
+                print("cdpShot: not a name")
+                return
+            shots[send("Page.captureScreenshot", {"format": "png"})] = f"{prefix}-{name}.png"
+
         for method in ("Runtime.enable", "Log.enable", "Page.enable"):
             pump(send(method))
         pump(send("Runtime.addBinding", {"name": "cdpMouse"}))
         pump(send("Runtime.addBinding", {"name": "cdpDrag"}))
         pump(send("Runtime.addBinding", {"name": "cdpFocus"}))
         pump(send("Runtime.addBinding", {"name": "cdpView"}))
+        pump(send("Runtime.addBinding", {"name": "cdpShot"}))
         pump(send("Emulation.setDeviceMetricsOverride",
                   {"width": 1600, "height": 1000, "deviceScaleFactor": 1, "mobile": False}))
         for step in steps:

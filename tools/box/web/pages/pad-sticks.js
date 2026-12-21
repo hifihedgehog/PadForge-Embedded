@@ -1910,7 +1910,9 @@
     // over the first, the title, the device chip, and Reset All at the end.
     function bothHead(src, pad) {
         var head = h("div", "card-head");
+        // The pair stands left to right in any language (5863).
         var marks = el("span", "both-marks", null, head);
+        marks.dir = "ltr";
         ["L", "R"].forEach(function (label) {
             el("span", "both-mark", null, marks).appendChild(shapeIcon("stick", label, 24));
         });
