@@ -89,6 +89,7 @@ PadForge.App/Common/VirtualKey.cs
 PadForge.App/Common/Input/NfcTagRegistry.cs
 PadForge.App/Common/Input/VoicePhraseRegistry.cs
 PadForge.App/Common/Input/AnalogKeyboardRuntime.cs
+PadForge.App/Common/Input/AnalogKeyboardDevice.cs
 PadForge.App/Common/DeviceTypeGlyph.cs
 PadForge.App/Common/Input/SteamHomeLedSetter.cs
 PadForge.App/Services/Plugins/BuiltInDeviceNames.cs

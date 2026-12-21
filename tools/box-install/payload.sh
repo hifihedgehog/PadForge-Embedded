@@ -2,8 +2,9 @@
 # Makes the payload that install.sh installs, as a folder and a .tar.gz of it
 # in OUT_DIR: the box's program published for linux-arm64 with .NET's runtime
 # included, SDL, the page, the controller art, the sources the board builds
-# (the Windows call shim, the gadget bridge and Raw Gadget), and the
-# installer's own files. It refuses while anything under
+# (the Windows call shim, the gadget bridge and Raw Gadget), the
+# installer's own files, and the notices of what it ships (notices/, which
+# NOTICES describes). It refuses while anything under
 # tools/ differs from HEAD.
 #
 # The page comes from the git checkout PAGES (default ../pages) at
@@ -21,6 +22,15 @@
 # Gadget's source comes from the clone in ../sources/raw-gadget at
 # RAWGADGET (default 8c6de54), read with git show so its line ends are the
 # repository's.
+#
+# The notices are PadForge's LICENSE from the PadForge source the program is
+# built from, the file PadForge carries inside PadForge.exe (the
+# EmbeddedResource named PadForge.ThirdPartyNotices.txt in
+# PadForge.App.csproj), NOTICES, .NET's LICENSE.TXT and
+# THIRD-PARTY-NOTICES.TXT from the runtime pack the build used, and
+# Tmds.DBus.Protocol's COPYING from the clone in ../sources/Tmds.DBus
+# at the release tag of the version the build used. Both versions are read
+# from the build's deps.json.
 #
 # Usage: CORE=... [PAGES=...] [PAGECOMMIT=...] [RAWGADGET=...] [INPUTS=...]
 #        payload.sh OUT_DIR
@@ -106,6 +116,22 @@ found="$(find "$inputs/assets" -type f | wc -l)"
 [ "$listed" -eq "$found" ] || { echo "$inputs/assets holds $found files, assets.sha256 lists $listed"; exit 1; }
 cp "$inputs/sdl/libSDL3.so.0" "$p/lib/libSDL3.so.0"
 cp -r "$inputs/assets" "$p/assets"
+deps="$C/work-payload/out/CoreCheck.deps.json"
+rt="$(sed -n 's|.*"runtimepack\.Microsoft\.NETCore\.App\.Runtime\.linux-arm64/\([0-9.]*\)".*|\1|p' "$deps" | head -1)"
+td="$(sed -n 's|.*"Tmds\.DBus\.Protocol/\([0-9.]*\)".*|\1|p' "$deps" | head -1)"
+if [ -z "$rt" ] || [ -z "$td" ]; then
+    echo "$deps names no .NET runtime pack or no Tmds.DBus.Protocol, no payload made"; exit 1
+fi
+pack="${NUGET_PACKAGES:-$HOME/.nuget/packages}/microsoft.netcore.app.runtime.linux-arm64/$rt"
+tmds="${SOURCES:-$repo/../sources}/Tmds.DBus"
+if ! git -C "$tmds" cat-file -e "rel/$td:COPYING" 2> /dev/null; then
+    echo "$tmds has no COPYING at rel/$td, no payload made"; exit 1
+fi
+mkdir -p "$p/notices/dotnet" "$p/notices/Tmds.DBus"
+cp "$C/pf/LICENSE" "$p/notices/LICENSE"
+cp "$here/NOTICES" "$p/notices/NOTICES"
+cp "$pack/LICENSE.TXT" "$pack/THIRD-PARTY-NOTICES.TXT" "$p/notices/dotnet/"
+git -C "$tmds" show "rel/$td:COPYING" > "$p/notices/Tmds.DBus/COPYING"
 {
     echo "box $commit"
     echo "page $pagecommit"
@@ -116,6 +142,8 @@ cp -r "$inputs/assets" "$p/assets"
     echo "art $(sha256sum < "$inputs/assets.sha256" | cut -c1-16), $listed files"
     echo "HIDMaestro.Core $(sha256sum "$C/dll/HIDMaestro.Core.dll" | cut -c1-16)"
     echo "PadForge.Engine $(sha256sum "$C/dll/PadForge.Engine.dll" | cut -c1-16)"
+    echo ".NET runtime $rt"
+    echo "Tmds.DBus.Protocol $td"
 } > "$p/VERSIONS"
 tar -C "$out" --owner=0 --group=0 --numeric-owner -czf "$out/$name.tar.gz" "$name"
 echo "made $out/$name.tar.gz, $(du -sh "$out/$name.tar.gz" | cut -f1)"

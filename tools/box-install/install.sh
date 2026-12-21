@@ -23,9 +23,10 @@
 #     renamed from padforge, and its unit, udev rule and setup helper take
 #     the new name before the new ones replace them.
 #  3. Puts SDL, the shim, the bridge and its script in
-#     /usr/lib/padforge-embedded and the page and the controller art in
-#     /usr/share/padforge-embedded, all owned by root, with the script that
-#     hands a Sony pad from hid-playstation to hid-generic
+#     /usr/lib/padforge-embedded, the page and the controller art in
+#     /usr/share/padforge-embedded and the notices of what it ships in
+#     /usr/share/doc/padforge-embedded, all owned by root, with the script
+#     that hands a Sony pad from hid-playstation to hid-generic
 #     (hid-generic-rebind).
 #  4. Builds Raw Gadget with DKMS for each installed kernel, loads it at boot
 #     and opens its node to the box's group alone, so the bridge runs as the
@@ -237,6 +238,14 @@ for d in web assets; do
     rm -rf "$S/$d"
     mv "$S/$d.new" "$S/$d"
 done
+# The notices (NOTICES), where Debian keeps a package's copyright files.
+N=/usr/share/doc/padforge-embedded
+rm -rf "$N.new"
+cp -r "$here/notices" "$N.new"
+chown -R root:root "$N.new"
+chmod -R u=rwX,go=rX "$N.new"
+rm -rf "$N"
+mv "$N.new" "$N"
 
 # 4. Raw Gadget, built for each kernel whose headers are installed (its
 # build link exists) and that does not carry the module.

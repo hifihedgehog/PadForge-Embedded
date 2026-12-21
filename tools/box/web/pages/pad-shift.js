@@ -52,7 +52,6 @@
         Pad_Shift_Mode: "Mode", // 4058
         Pad_Shift_Kind: "Activator Kind", // 4093
         Pad_Shift_HostLayer: "Only While in Layer", // 4086
-        Pad_Shift_Flyout: "Flyout", // 4111
         Pad_Shift_HostLayer_Tooltip: "The input only counts while the chosen layer is active. The check happens when the input goes down and holds for the whole press. Any Layer means the input always counts. Author each layer\u2019s exits on that layer, with another activator or a Switch Layer macro.", // 4088
         Pad_Shift_FireOnRelease: "Fire on Release", // 4106
         Pad_Shift_FireOnRelease_Tooltip: "Waits until the button is let go before this activator fires. If a hold delay is set, the press must last that long for the release to count.", // 4107
@@ -702,19 +701,16 @@
             format: function (x) { return Kit.fixedF(x, 0); }, boxMinWidth: 42, unit: SW.Common_Ms,
             reset: Kit.resetButton(src, d, "ResetAutoCancel_Click", SW.Pad_ResetShiftAutoCancel)
         });
-        // The flyout row (366-380): how long the Shift Layer Flyout shows
-        // the layer, filled by InitFlyoutRow (ShiftActivatorDialog.xaml.cs
-        // 196-213) with three choices for a shift layer and two for Base,
-        // and the label's and the picker's tooltip the one for the window's
-        // kind. It shows while the flyout is on under Extras, Overlays
-        // (PadPage.xaml.cs 3298-3301), which the box reads as PadForge
-        // does. As the overlays under Extras can, the
-        // flyout can run on a display attached to the box.
-        rows.FlyoutRow = choiceRow(v, Kit, SW.Pad_Shift_Flyout, str(d.FlyoutLabelToolTip),
-            choicePicker(v, Kit, "FlyoutComboSelectedValue", {
-                items: "FlyoutComboItems", display: "Name", value: "Value",
-                label: SW.Pad_Shift_Flyout, tip: str(d.FlyoutComboToolTip)
-            }), "Flyout");
+        // The flyout row (366-380), how long the Shift Layer Flyout shows
+        // the layer, is left out under the rule that what
+        // draws over the game on the PC's screen stays off the headless box.
+        // The flyout is a window on the PC's screen
+        // (Views/ShiftLayerFlyout.xaml.cs 28, fed by InputService.cs
+        // 14924) or a line in RivaTuner (ProfileSwitchOverlay.xaml.cs 518),
+        // and nothing sends it to the Web Controller. That undoes item 10
+        // of the earlier choices. place()
+        // finds no FlyoutRow, so a list of the box's that names it places
+        // nothing there.
         rows.ColorBlock = colorBlock(v, Kit);
 
         // Each row shows while the box shows its part: a check box's row
@@ -722,8 +718,7 @@
         [["InputRow", "InputRowVisible"], ["ChordSecondRow", "ChordSecondRowVisible"],
             ["AxisThresholdRow", "AxisThresholdRowVisible"], ["UnmappedRow", "UnmappedRowVisible"],
             ["ShiftMore", "ShiftMoreVisible"], ["KindRow", "KindRowVisible"], ["HostLayerRow", "HostLayerRowVisible"],
-            ["CycleBlock", "CycleBlockVisible"], ["DelayRow", "DelayRowVisible"], ["AutoCancelRow", "AutoCancelRowVisible"],
-            ["FlyoutRow", "FlyoutRowVisible"]
+            ["CycleBlock", "CycleBlockVisible"], ["DelayRow", "DelayRowVisible"], ["AutoCancelRow", "AutoCancelRowVisible"]
         ].forEach(function (p) { shownBy(src, d, rows[p[0]], p[1]); });
         shownBy(src, d, fire, "FireOnReleaseBoxVisible");
         shownBy(src, d, postpone, "PostponeMappingBoxVisible");
