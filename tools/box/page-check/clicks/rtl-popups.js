@@ -84,13 +84,17 @@
 
         B.step("a combo box's list");
         location.hash = "#/settings";
+        // The box that stands farthest right, so its list has room to its
+        // left. A list with no room moves in to 4 from the window's left
+        // edge, as a popup moves back onto the screen (controls.js,
+        // placeSide).
         var sel = await B.waitFor(function () {
-            var all = document.querySelectorAll("#page-settings select");
+            var all = document.querySelectorAll("#page-settings select"), best = null, bestRight = -1;
             for (var i = 0; i < all.length; i++) {
-                var api = all[i].boxCombo;
-                if (api && api.box && !all[i].disabled && api.box.getBoundingClientRect().width > 0) return all[i];
+                var api = all[i].boxCombo, r0 = api && api.box && api.box.getBoundingClientRect();
+                if (r0 && !all[i].disabled && r0.width > 0 && r0.right > bestRight) { best = all[i]; bestRight = r0.right; }
             }
-            return null;
+            return best;
         }, 10000, "a combo box on Settings");
         var cb = sel.boxCombo.box;
         narrowed = { el: cb, width: cb.style.width };
@@ -99,7 +103,9 @@
         await B.openList(cb, "the combo box");
         var lp = await B.listAtRest("the combo box");
         var lr = lp.getBoundingClientRect(), br = cb.getBoundingClientRect();
-        side("a combo box's list", near(lr.right, br.right) && lr.width > br.width + 2, lr.right, br.right);
+        var edge = br.right - lr.width < 4, wantRight = edge ? Math.min(4, innerWidth - 4 - lr.width) + lr.width : br.right;
+        out.notes.push("the list is " + Math.round(lr.width) + " wide under a box " + Math.round(br.width) + " wide, moved in at the edge " + edge);
+        side("a combo box's list", near(lr.right, wantRight) && lr.width > br.width + 2, lr.right, wantRight);
         await escape(document.activeElement || cb);
         if (document.querySelector(".ui-combo-popup:not(.closing)")) B.click(cb, "the combo box");
         await B.waitFor(function () { return !document.querySelector(".ui-combo-popup:not(.closing)"); }, 3000, "the list to close");
