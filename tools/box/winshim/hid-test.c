@@ -170,6 +170,168 @@ static void parse_part(void)
     check(parse_layout(pop, sizeof pop, &l) != 0, "a Pop with nothing pushed fails");
 }
 
+/* ---- Part 1b: the caps HidP_GetValueCaps and HidP_InitializeReportForID read ---- */
+
+/* The preparsed data HidD_GetPreparsedData makes, built from a descriptor
+   without a device: the report lengths and counts, and the caps. */
+static struct preparsed *preparsed_from(const uint8_t *d, size_t n)
+{
+    struct hid_layout l;
+    struct preparsed *p = calloc(1, sizeof *p);
+    if (!p || parse_layout(d, n, &l) != 0) {
+        free(p);
+        return NULL;
+    }
+    p->all = calloc(1, sizeof *p->all);
+    if (!p->all || parse_caps(d, n, p->all) != 0) {
+        free_caps(p->all);
+        free(p);
+        return NULL;
+    }
+    memcpy(p->magic, "HidP KDR", 8);
+    p->caps.InputReportByteLength = l.longest[HID_IN];
+    p->caps.OutputReportByteLength = l.longest[HID_OUT];
+    p->caps.FeatureReportByteLength = l.longest[HID_FEATURE];
+    return p;
+}
+
+/* The caps agree with the counts HidP_GetCaps gives from parse_layout:
+   value caps, button caps and data indices for each report type. */
+static void check_counts(const char *name, const uint8_t *d, size_t n)
+{
+    struct hid_layout l;
+    struct hid_caps *c = calloc(1, sizeof *c);
+    if (!c || parse_layout(d, n, &l) != 0 || parse_caps(d, n, c) != 0) {
+        check(0, "%s: caps parse", name);
+        free_caps(c);
+        return;
+    }
+    for (int t = 0; t < 3; t++) {
+        unsigned values = 0, buttons = 0, indices = 0;
+        for (size_t k = 0; k < c->count[t]; k++) {
+            const struct hid_cap *cap = &c->cap[t][k];
+            if (cap->button)
+                buttons++;
+            else
+                values++;
+            indices += (uint16_t)(cap->index_max - cap->index_min + 1);
+        }
+        check(values == l.values[t] && buttons == l.buttons[t] && indices == l.indices[t],
+              "%s: %s caps %u values, %u buttons, %u indices as HidP_GetCaps counts (%u, %u, %u)", name, type_name[t],
+              values, buttons, indices, l.values[t], l.buttons[t], l.indices[t]);
+    }
+    free_caps(c);
+}
+
+/* A RongYuan keyboard's stream collection as HallJoy's stream route asks
+   for it (rongyuan_stream_backend.cpp 150-153, PadForge's
+   RongYuanRoutes.cs 159-170): usage FFFF:0001, input report 5 of 31
+   bytes after its ID, and no other report. */
+static const char stream[] = "06ffff0901a10185050901150026ff007508951f8102c0";
+
+static void caps_part(void)
+{
+    uint8_t d[512], junk[sizeof(struct preparsed) + 8];
+    char report[64];
+    HIDP_VALUE_CAPS v[16];
+    uint16_t count;
+    size_t n;
+    memset(junk, 0x41, sizeof junk);
+
+    n = unhex(stream, d, sizeof d);
+    struct preparsed *p = preparsed_from(d, n);
+    check(p && p->caps.InputReportByteLength == 32, "stream: parses, input length 32");
+    if (p) {
+        count = 16;
+        check(HidP_GetValueCaps(HID_IN, v, &count, p) == HIDP_STATUS_SUCCESS && count == 1, "stream: one input value cap");
+        check(v[0].ReportID == 5 && v[0].UsagePage == 0xFFFF && v[0].BitSize == 8 && v[0].ReportCount == 31
+                  && !v[0].IsRange && v[0].UsageMin == 1 && v[0].DataIndexMin == 0 && v[0].UsageMax == 0,
+              "stream: report 5, FFFF:0001, 8 bits, 31 fields, data index 0");
+        check(v[0].LogicalMin == 0 && v[0].LogicalMax == 255 && v[0].IsAbsolute && !v[0].HasNull && v[0].BitField == 2,
+              "stream: logical 0 to 255, absolute, no null, bit field 2");
+        check(v[0].LinkCollection == 0 && v[0].LinkUsagePage == 0xFFFF && v[0].LinkUsage == 1,
+              "stream: link collection 0, FFFF:0001");
+        count = 0;
+        check(HidP_GetValueCaps(HID_IN, NULL, &count, p) == HIDP_STATUS_BUFFER_TOO_SMALL && count == 1,
+              "stream: no room gives BUFFER_TOO_SMALL and the count");
+        count = 16;
+        check(HidP_GetValueCaps(HID_OUT, v, &count, p) == HIDP_STATUS_USAGE_NOT_FOUND && count == 0,
+              "stream: no output value cap gives USAGE_NOT_FOUND");
+        count = 16;
+        check(HidP_GetValueCaps(3, v, &count, p) == HIDP_STATUS_INVALID_REPORT_TYPE, "stream: report type 3 is refused");
+        memset(report, 0x55, sizeof report);
+        check(HidP_InitializeReportForID(HID_IN, 5, p, report, 32) == HIDP_STATUS_SUCCESS && report[0] == 5
+                  && report[1] == 0 && report[31] == 0 && report[32] == 0x55,
+              "stream: input report 5 is declared, and is zeroed to its length");
+        check(HidP_InitializeReportForID(HID_IN, 4, p, report, 32) == HIDP_STATUS_REPORT_DOES_NOT_EXIST,
+              "stream: input report 4 is not");
+        check(HidP_InitializeReportForID(HID_IN, 5, p, report, 31) == HIDP_STATUS_INVALID_REPORT_LENGTH
+                  && HidP_InitializeReportForID(HID_IN, 5, p, report, 0) == HIDP_STATUS_INVALID_REPORT_LENGTH,
+              "stream: another length or none is refused");
+        check(HidP_InitializeReportForID(HID_FEATURE, 5, p, report, 32) == HIDP_STATUS_INVALID_REPORT_LENGTH,
+              "stream: a feature report of 32 bytes is refused, the collection having none");
+        check(HidP_InitializeReportForID(3, 5, p, report, 32) == HIDP_STATUS_INVALID_REPORT_TYPE,
+              "stream: report type 3 is refused");
+        count = 16;
+        check(HidP_GetValueCaps(HID_IN, v, &count, junk) == HIDP_STATUS_INVALID_PREPARSED_DATA
+                  && HidP_InitializeReportForID(HID_IN, 5, junk, report, 32) == HIDP_STATUS_INVALID_PREPARSED_DATA,
+              "stream: other memory is refused");
+        check(HidD_FreePreparsedData(p), "stream: freed");
+    }
+
+    n = unhex(apex4, d, sizeof d);
+    p = preparsed_from(d, n);
+    check(p != NULL, "apex4: caps parse");
+    if (p) {
+        count = 16;
+        check(HidP_GetValueCaps(HID_IN, v, &count, p) == HIDP_STATUS_SUCCESS && count == 1 && v[0].ReportID == 4
+                  && v[0].UsagePage == 0xFFA0 && v[0].UsageMin == 3 && v[0].BitSize == 8 && v[0].ReportCount == 31,
+              "apex4: input value cap, report 4, FFA0:0003, 31 bytes");
+        check(v[0].LogicalMin == -128 && v[0].LogicalMax == 127 && v[0].PhysicalMin == 0 && v[0].PhysicalMax == -1,
+              "apex4: limits read signed, logical -128 to 127, physical 0 to -1");
+        count = 16;
+        check(HidP_GetValueCaps(HID_OUT, v, &count, p) == HIDP_STATUS_SUCCESS && count == 1 && v[0].ReportID == 5
+                  && v[0].UsageMin == 5 && v[0].DataIndexMin == 0,
+              "apex4: output value cap, report 5, usage 5, data index 0");
+        check(HidP_InitializeReportForID(HID_IN, 4, p, report, 32) == HIDP_STATUS_SUCCESS
+                  && HidP_InitializeReportForID(HID_IN, 5, p, report, 32) == HIDP_STATUS_REPORT_DOES_NOT_EXIST
+                  && HidP_InitializeReportForID(HID_OUT, 5, p, report, 32) == HIDP_STATUS_SUCCESS,
+              "apex4: input report 4 and output report 5, and no input report 5");
+        HidD_FreePreparsedData(p);
+    }
+    check_counts("apex4", d, n);
+
+    n = unhex(dualsense, d, sizeof d);
+    p = preparsed_from(d, n);
+    check(p != NULL, "dualsense: caps parse");
+    if (p) {
+        count = 16;
+        uint32_t status = HidP_GetValueCaps(HID_IN, v, &count, p);
+        check(status == HIDP_STATUS_SUCCESS && count == 9, "dualsense: nine input value caps (got %u)", count);
+        /* One Input item names X, Y, Z, Rz, Rx and Ry: its caps come
+           last usage first, each one field, with data indices 0 to 5. */
+        static const uint16_t axes[] = { 0x34, 0x33, 0x35, 0x32, 0x31, 0x30 };
+        int in_order = status == HIDP_STATUS_SUCCESS;
+        for (int k = 0; in_order && k < 6; k++)
+            in_order = v[k].ReportID == 1 && v[k].UsagePage == 1 && v[k].UsageMin == axes[k] && v[k].ReportCount == 1
+                       && v[k].DataIndexMin == k;
+        check(in_order, "dualsense: the six axes' caps, Ry first, data indices 0 to 5");
+        check(status == HIDP_STATUS_SUCCESS && v[7].UsageMin == 0x39 && v[7].BitSize == 4 && v[7].HasNull
+                  && v[7].LogicalMax == 7 && v[7].PhysicalMax == 315 && v[7].Units == 0x14 && v[7].DataIndexMin == 7,
+              "dualsense: the hat's cap, 4 bits with a null state, 0 to 315 in unit 0x14, data index 7");
+        check(status == HIDP_STATUS_SUCCESS && v[8].UsagePage == 0xFF00 && v[8].UsageMin == 0x22
+                  && v[8].ReportCount == 52 && v[8].DataIndexMin == 24,
+              "dualsense: FF00:0022's cap, 52 fields, data index 24 after the 15 buttons and FF00:0021");
+        check(HidP_InitializeReportForID(HID_FEATURE, 0x05, p, report, 64) == HIDP_STATUS_SUCCESS
+                  && HidP_InitializeReportForID(HID_FEATURE, 0x06, p, report, 64) == HIDP_STATUS_REPORT_DOES_NOT_EXIST,
+              "dualsense: feature report 5 is declared and 6 is not");
+        HidD_FreePreparsedData(p);
+    }
+    check_counts("dualsense", d, n);
+    n = unhex(apex6, d, sizeof d);
+    check_counts("apex6", d, n);
+}
+
 /* ---- Part 2: the calls on uhid devices ---- */
 
 /* A uhid device and the thread that answers for it. The thread records
@@ -599,6 +761,16 @@ static void numbered_part(void)
     check(HidD_GetPreparsedData(h, &pp) && HidP_GetCaps(pp, &caps) == HIDP_STATUS_SUCCESS && caps.UsagePage == 0xFF00
               && caps.InputReportByteLength == 9 && caps.OutputReportByteLength == 9 && caps.FeatureReportByteLength == 17,
           "numbered: caps FF00, 9, 9, 17");
+    HIDP_VALUE_CAPS v[4];
+    uint16_t count = 4;
+    char declared[17];
+    check(HidP_GetValueCaps(HID_IN, v, &count, pp) == HIDP_STATUS_SUCCESS && count == 1 && v[0].ReportID == 1
+              && v[0].UsagePage == 0xFF00 && v[0].BitSize == 8 && v[0].ReportCount == 8,
+          "numbered: one input value cap, report 1, 8 bytes");
+    check(HidP_InitializeReportForID(HID_IN, 1, pp, declared, 9) == HIDP_STATUS_SUCCESS && declared[0] == 1
+              && HidP_InitializeReportForID(HID_IN, 2, pp, declared, 9) == HIDP_STATUS_REPORT_DOES_NOT_EXIST
+              && HidP_InitializeReportForID(HID_FEATURE, 3, pp, declared, 17) == HIDP_STATUS_SUCCESS,
+          "numbered: input report 1 and feature report 3 are declared, input report 2 is not");
     HidD_FreePreparsedData(pp);
 
     OVERLAPPED ov;
@@ -978,6 +1150,7 @@ static void two_collections_part(void)
 int main(int argc, char **argv)
 {
     parse_part();
+    caps_part();
     if (argc > 1 && !strcmp(argv[1], "--uhid")) {
         unnumbered_part();
         numbered_part();
