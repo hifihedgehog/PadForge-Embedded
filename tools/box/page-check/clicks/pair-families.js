@@ -7,6 +7,12 @@
 //   ds3     the DualShock 3 family: BlueZ's request to allow the stand-in
 //           on its cable is held for the dialog and not drawn, Pair answers
 //           it, and the verdict, the step above it, the flame and Done.
+//           args.pad says how the stand-in starts: "held" with this
+//           radio's address in it and no record in BlueZ, "back" with
+//           another host's address and a record BlueZ kept from an
+//           earlier run, which it asks nothing about, or "late" with its
+//           request answered no by a pick of the Wii family and back, so
+//           Pair finds none held and says to connect the pad.
 //   close   the DualShock 3 family, the request held, then Cancel: the
 //           box answers the request no, and none is drawn after.
 //   switch  the DualShock 3 family, the request held, then the Wii
@@ -52,6 +58,7 @@
         ds3: "Sony DualShock 3", // 4633
         move: "PlayStation Move / Navigation", // 4645
         ds3Success: "Ready. Unplug the controller and press the PS button. It will appear in your device list.", // 4665
+        ds3NoUsb: "No DualShock 3 found on USB. Connect it with a USB cable and try again.", // 4666
         ds3Failed: "Pairing did not complete. The step that failed is shown above." // 4671
     };
 
@@ -141,8 +148,32 @@
                 + ", Wii steps hidden " + shown[3] + ", Pair " + shown[4]);
             record(FILE, 56, "picking Sony DualShock 3 titles the dialog Pair a DualShock 3 and shows its paragraph, with this device in this PC's place (PairDeviceDialog.xaml.cs 69)",
                 shown.every(function (b) { return b === true; }));
-            var heldOk = await waitQuestion();
-            if (run === "ds3") {
+            var heldOk;
+            if (args.pad === "back") {
+                // BlueZ asks nothing, so the run waits for the stand-in alone.
+                await B.sleep(args.standinWaitMs || 15000);
+                heldOk = !question() && !ask();
+                out.notes.push("no request held or drawn at " + at() + ": " + heldOk);
+            } else heldOk = await waitQuestion();
+            if (run === "ds3" && args.pad === "late") {
+                B.step("switch to the Wii and back, then pair");
+                await pick(sel, 0, W.wii, W.wiiTitle);
+                await B.waitFor(function () { return !question() && !prompt(); }, 10000, "the box to answer the request no");
+                await pick(sel, 1, W.ds3, W.ds3Title);
+                await B.sleep(1000);
+                heldOk = heldOk && !question() && !ask();
+                out.notes.push("back on the DualShock 3 with no request held or drawn at " + at() + ": " + heldOk);
+                await realClick(q(".bp-pair", dialog()), W.pair);
+                await B.waitFor(function () { var l = q(".bp-status", dialog()); return l && l.classList.contains("error"); }, 60000, "the verdict");
+                var sl = q(".bp-status", dialog());
+                var lv = [sl.textContent === W.ds3NoUsb, !q(".bp-pair", dialog()).hidden, !sel.disabled, text(".bp-cancel") === W.cancel];
+                out.notes.push("verdict at " + at() + ": " + (lv[0] ? "PadForge's line to connect the pad" : sl.textContent === W.ds3Failed ? "PadForge's failed line" : "other")
+                    + ", Pair back " + lv[1] + ", list takes a pick again " + lv[2] + ", Cancel " + lv[3]);
+                record(FILE, 44, "Pair on a DualShock 3 whose cable request is gone from BlueZ says to connect it with a USB cable, and Pair comes back (PairDeviceDialog.xaml.cs 179)",
+                    heldOk && lv.every(function (b) { return b === true; }));
+                await realClick(q(".bp-cancel", dialog()), W.cancel);
+                await B.waitFor(function () { return bt().PairOpen === false && !dialog(); }, 10000, "Cancel to close the dialog");
+            } else if (run === "ds3") {
                 B.step("pair");
                 await realClick(q(".bp-pair", dialog()), W.pair);
                 await B.waitFor(function () { var s = q(".bp-status", dialog()); return s && (s.classList.contains("success") || s.classList.contains("error")); }, 60000, "the verdict");
@@ -153,7 +184,9 @@
                 out.notes.push("verdict at " + at() + ": " + (v[0] ? "PadForge's Ready line" : s.textContent === W.ds3Failed ? "PadForge's failed line" : "other")
                     + ", in ember " + v[1] + ", step above shown " + v[2] + ", step above is the register step " + v[3]
                     + ", flame lit " + v[4] + ", request gone " + v[5] + ", Pair hidden " + v[6] + ", Cancel reads Done " + v[7]);
-                record(FILE, 44, "Pair on a DualShock 3 runs the pairing: the pad holds this radio's address, BlueZ keeps its record, and the live line says Ready in ember with the register step above it (PairDeviceDialog.xaml.cs 159)",
+                record(FILE, 44, args.pad === "held" ? "Pair on a DualShock 3 that holds this radio's address while BlueZ has no record of it answers BlueZ's request, BlueZ keeps the pad, and the live line says Ready (PairDeviceDialog.xaml.cs 159)"
+                    : args.pad === "back" ? "Pair on a DualShock 3 BlueZ keeps a record of, back from another host, writes this radio's address into it again, and the live line says Ready (PairDeviceDialog.xaml.cs 159)"
+                    : "Pair on a DualShock 3 runs the pairing: the pad holds this radio's address, BlueZ keeps its record, and the live line says Ready in ember with the register step above it (PairDeviceDialog.xaml.cs 159)",
                     heldOk && v.every(function (b) { return b === true; }));
                 await realClick(q(".bp-cancel", dialog()), W.done);
                 await B.waitFor(function () { return bt().PairOpen === false && !dialog() && !pd(); }, 10000, "Done to close the dialog");
