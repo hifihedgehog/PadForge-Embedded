@@ -7148,6 +7148,75 @@
     "suffix": ""
   },
   {
+    "name": "AnalogKeyboardHid.cs",
+    "source": "PadForge.App/Common/Input/AnalogKeyboardHid.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 92
+      },
+      {
+        "text": "            // 93-117: the SetupAPI walk of the present HID interfaces, which\n            // lists none on the box. The box walks its hidraw nodes, null when\n            // they cannot be listed (shims/BoxHidDevices.cs), as the walk\n            // answers null when SetupAPI fails. A node has no devnode, so its\n            // devnode strings are empty (DevNodeString, 361-372).\n            var paths = BoxHidDevices.PresentPaths();\n            if (paths == null) return null;\n            foreach (string path in paths)\n            {\n                present.Add(path);\n                var info = Lookup(path, () => Probe(path, 0));\n                if (info != null) infos.Add(info);\n            }"
+      },
+      {
+        "first": 118,
+        "last": 283
+      },
+      {
+        "text": "                    // The box reads a hidraw node's interface from sysfs (shims/BoxHidDevices.cs).\n                    InterfaceNumber = BoundaryHidWrite.IsHidrawPath(path) ? BoxHidDevices.InterfaceNumberOf(path) : InterfaceFromPath(path),"
+      },
+      {
+        "first": 285,
+        "last": 294
+      },
+      {
+        "text": "                    // The box names a node's container from sysfs (shims/BoxHidDevices.cs),\n                    // empty when the device cannot be found, as ContainerId answers (385).\n                    ContainerId = BoxHidDevices.ContainerOf(path) is Guid box\n                        ? (box == Guid.Empty ? string.Empty : box.ToString(\"D\")) : ContainerId(devInst),"
+      },
+      {
+        "first": 296,
+        "last": 585
+      },
+      {
+        "text": "            // The box: SDL reads a Bliss-Box port through evdev and gives its\n            // row the event node's path, which CreateFile takes to the hidraw\n            // node of the same HID device (winshim.c, open_hid_path). The\n            // kernel gives an event node's number to the next device once a\n            // port leaves, and the port's worker opens its path again each\n            // second while its channel is down and once more as it stops\n            // (BlissBoxPort.cs 90-138), so the channel opens only on a node\n            // whose device is a Bliss-Box port, asked of the open node. On\n            // Windows a HID interface's path names that one device. The\n            // channel's time limits are not applied on the box, since each\n            // request ends within its call there (winshim.c, io_done), and the\n            // kernel gives a device that does not answer 5 s (linux-hid\n            // 0e35b9b, drivers/hid/uhid.c 196-198, include/linux/usb.h\n            // 1935-1936).\n            var ids = new SonyHeadsetHid.HIDD_ATTRIBUTES { Size = Marshal.SizeOf<SonyHeadsetHid.HIDD_ATTRIBUTES>() };\n            if (!SonyHeadsetHid.HidD_GetAttributes(handle, ref ids)\n                || !PadForge.Engine.Common.BlissBox.BlissBoxProtocol.IsPort(ids.VendorID, ids.ProductID))\n            {\n                handle.Dispose();\n                return null;\n            }"
+      },
+      {
+        "first": 586,
+        "last": 645
+      },
+      {
+        "text": "                // 646: the wait on _readEvent, which no call on the box can\n                // set. The box waits on the read itself (shims/BoxHidWait.cs).\n                if (BoxHidWait.Wait(_readHandle, _readOverlapped, slice)) break;"
+      },
+      {
+        "first": 647,
+        "last": 666
+      },
+      {
+        "text": "            // 667: the same wait, with no time, on the read itself.\n            if (_readPending && BoxHidWait.Wait(_readHandle, _readOverlapped, 0))"
+      },
+      {
+        "first": 668,
+        "last": 822
+      }
+    ],
+    "check": {
+      "9": "namespace PadForge.Common.Input",
+      "92": "var present = new HashSet<string>(StringComparer.OrdinalIgnoreCase);",
+      "93": "SonyHeadsetHid.HidD_GetHidGuid(out Guid hidGuid);",
+      "116": "SonyHeadsetHid.SetupDiDestroyDeviceInfoList(set);",
+      "119": "lock (_probed)",
+      "284": "InterfaceNumber = InterfaceFromPath(path),",
+      "295": "ContainerId = ContainerId(devInst),",
+      "575": "var handle = CreateOverlapped(path, SonyHeadsetHid.GENERIC_READ | SonyHeadsetHid.GENERIC_WRITE, shared);",
+      "584": "return null;",
+      "586": "IntPtr preparsed = IntPtr.Zero;",
+      "646": "if (_readEvent.WaitOne(slice)) break;",
+      "667": "if (_readPending && _readEvent.WaitOne(0))",
+      "822": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
     "name": "CommunityConfigsPanel.Values.cs",
     "source": "PadForge.App/Views/CommunityConfigsPanel.xaml.cs",
     "parts": [
