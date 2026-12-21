@@ -346,49 +346,63 @@ namespace BoxModel
         /// devices (<see cref="Refusal"/>), and then changes nothing.
         /// Otherwise the bridge starts again with every plugged socket on a
         /// thread of its own, as for a plug, since the page's write that
-        /// asks for it runs on the box's UI thread.</summary>
-        internal string Relayout(int port, bool gamepadAlone)
+        /// asks for it runs on the box's UI thread. A plug that reaches the
+        /// port before that thread does can leave no room for the layout,
+        /// which that thread then refuses, and it calls
+        /// <paramref name="refused"/> outside the port's locks.</summary>
+        internal string Relayout(int port, bool gamepadAlone, Action refused = null)
         {
             string refusal = RelayoutRefusal(port, gamepadAlone, out bool change);
             if (refusal != null || !change) return refusal;
             Task.Run(() =>
             {
-                lock (_ops)
-                {
-                    BoxDeviceInfo device;
-                    string socket;
-                    lock (_lock)
-                    {
-                        // A plug or an unplug may have come first.
-                        if (RelayoutRefusal(port, gamepadAlone, out change) is string late)
-                        {
-                            _line("box-gadget: " + late);
-                            return;
-                        }
-                        if (!change) return;
-                        device = _plugs[port].Device with { GamepadAlone = gamepadAlone };
-                        socket = _plugs[port].Socket;
-                    }
-                    // The devices on the port leave the computer while the
-                    // bridge starts again, as for a plug: their motors stop.
-                    Report("disconnect");
-                    StopBridge();
-                    lock (_lock)
-                    {
-                        _plugs[port] = (socket, device);
-                        _generation++;
-                        try
-                        {
-                            StartLocked();
-                        }
-                        catch (Exception e)
-                        {
-                            _line("box-gadget: the bridge could not start: " + e.Message);
-                        }
-                    }
-                }
+                if (RelayoutNow(port, gamepadAlone) is not string late) return;
+                _line("box-gadget: " + late);
+                refused?.Invoke();
             });
             return null;
+        }
+
+        /// <summary>Prints a line of this port's own.</summary>
+        internal void Note(string line) => _line("box-gadget: " + line);
+
+        /// <summary>The relayout on its own thread: why the device on
+        /// <paramref name="port"/> cannot take the layout now, or null once
+        /// the bridge starts again with it, or when there is nothing to
+        /// change.</summary>
+        string RelayoutNow(int port, bool gamepadAlone)
+        {
+            lock (_ops)
+            {
+                BoxDeviceInfo device;
+                string socket;
+                lock (_lock)
+                {
+                    // A plug or an unplug may have come first.
+                    string late = RelayoutRefusal(port, gamepadAlone, out bool change);
+                    if (late != null || !change) return late;
+                    device = _plugs[port].Device with { GamepadAlone = gamepadAlone };
+                    socket = _plugs[port].Socket;
+                }
+                // The devices on the port leave the computer while the
+                // bridge starts again, as for a plug: their motors stop.
+                Report("disconnect");
+                StopBridge();
+                lock (_lock)
+                {
+                    _plugs[port] = (socket, device);
+                    _generation++;
+                    try
+                    {
+                        StartLocked();
+                    }
+                    catch (Exception e)
+                    {
+                        _line("box-gadget: the bridge could not start: " + e.Message);
+                    }
+                }
+                return null;
+            }
         }
 
         /// <summary>Why the device on <paramref name="port"/> cannot take the

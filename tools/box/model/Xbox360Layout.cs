@@ -119,13 +119,20 @@ namespace BoxModel
         /// if it did not, and shows each made bar its pad's pick.</summary>
         internal static void AfterDelete()
         {
-            Xbox360LayoutBar[] bars;
             lock (s_lock)
             {
                 ApplyPending();
                 s_pending = null;
-                bars = s_bars.ToArray();
             }
+            ReloadBars();
+        }
+
+        /// <summary>Shows each made bar its pad's pick. Runs on the model
+        /// thread, where the page reads and sets the bars.</summary>
+        static void ReloadBars()
+        {
+            Xbox360LayoutBar[] bars;
+            lock (s_lock) bars = s_bars.ToArray();
             foreach (var bar in bars) bar.Reload();
         }
 
@@ -231,11 +238,56 @@ namespace BoxModel
         internal static string Pick(PadViewModel pad, string layout)
         {
             var type = pad.OutputType;
-            string key = HMaestroVirtualController.IdentityKeyForPad(pad.PadIndex, type,
+            int index = pad.PadIndex;
+            string key = HMaestroVirtualController.IdentityKeyForPad(index, type,
                 SettingsManager.SlotOrders.GetOrderSnapshotFor(type));
-            string refusal = HIDMaestro.PortDevice.Relayout(key, layout == Alone);
-            if (refusal == null) Put(pad.PadIndex, layout);
-            return refusal;
+            // Held from the port's answer to the kept pick, so a create that
+            // plugs the pad meanwhile reads the pick after it is kept
+            // (AfterPlug).
+            lock (s_lock)
+            {
+                string refusal = HIDMaestro.PortDevice.Relayout(key, layout == Alone, () => Refused(index, layout));
+                if (refusal == null) Put(index, layout);
+                return refusal;
+            }
+        }
+
+        /// <summary>Called once a create's device is on the port, in the
+        /// layout <paramref name="plugged"/> the create read from the pick
+        /// before it plugged. A pick made while the create ran found no
+        /// device on the port to present again, so the device takes it now
+        /// through <paramref name="relayout"/>, the port's Relayout. A layout
+        /// the port refuses puts the pick back to the one presented, as Pick
+        /// leaves a pick the port refuses, and the bars show it on the model
+        /// thread.</summary>
+        internal static void AfterPlug(string identityKey, UsbPresentation presentation, bool plugged,
+            Func<bool, Action, string> relayout)
+        {
+            if (!IsWired(presentation)) return;
+            int pad = PadOf(identityKey);
+            if (pad < 0) return;
+            lock (s_lock)
+            {
+                string layout = Get(pad);
+                if ((layout == Alone) == plugged || relayout(layout == Alone, () => Refused(pad, layout)) == null) return;
+                Put(pad, plugged ? Alone : Four);
+            }
+            System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(ReloadBars));
+        }
+
+        /// <summary>The port refused <paramref name="layout"/> on the
+        /// relayout's own thread after the pick was kept: a plug that came
+        /// first left no room for it (BoxGadget.Relayout). The pick goes back
+        /// to the layout the device still presents, unless the pad was picked
+        /// again since, and the bars show it on the model thread.</summary>
+        static void Refused(int padIndex, string layout)
+        {
+            lock (s_lock)
+            {
+                if (Get(padIndex) != layout) return;
+                Put(padIndex, layout == Alone ? Four : Alone);
+            }
+            System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(ReloadBars));
         }
     }
 

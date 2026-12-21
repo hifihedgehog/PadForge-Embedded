@@ -553,6 +553,14 @@ namespace HIDMaestro
         {
             _gadget = gadget;
             gadget.Plug(Index, SocketPath, info);
+            // A pick made while this create ran, after the info read the
+            // pick, found the device not yet on the port.
+            if (gadget is BoxGadget box && Device != null)
+                Xbox360Layouts.AfterPlug(_key, Device.Presentation, info.GamepadAlone, (alone, refused) =>
+                {
+                    box.Note("port " + Index + " takes the layout picked while its device was made");
+                    return box.Relayout(Index, alone, refused);
+                });
         }
 
         /// <summary>Presents the wired Xbox 360 pad made for the identity key
@@ -560,8 +568,10 @@ namespace HIDMaestro
         /// interfaces (Xbox360Layouts.Pick). Returns why the port refuses
         /// the layout, or null: null too when no such pad is on a port, or
         /// when the port is a check's stand-in, and the pick then holds from
-        /// the pad's next create.</summary>
-        public static string Relayout(string identityKey, bool gamepadAlone)
+        /// the pad's next create. <paramref name="refused"/> is called when
+        /// the port refuses the layout later, on the relayout's own
+        /// thread (BoxGadget.Relayout).</summary>
+        public static string Relayout(string identityKey, bool gamepadAlone, Action refused = null)
         {
             PortDevice port = null;
             lock (s_portLock)
@@ -573,7 +583,7 @@ namespace HIDMaestro
                     }
             if (port == null || port._gadget is not BoxGadget gadget || !Xbox360Layouts.IsWired(port.Device.Presentation))
                 return null;
-            return gadget.Relayout(port.Index, gamepadAlone);
+            return gadget.Relayout(port.Index, gamepadAlone, refused);
         }
 
         public void AwaitImport()
