@@ -15,8 +15,12 @@
 // read. Then it picks four interfaces on the first slot, which the port
 // cannot hold beside the others, and checks that the picker shows the
 // kept pick, picks the interface alone on the fourth, which the box
-// presents, and holds again. The slots it made are deleted at the end,
-// whatever happened before. The notes name no device.
+// presents, and holds again. With "race": true it writes each of the first
+// three picks as the page's picker writes it right after the slot's profile
+// changes, while the box makes the pad again, so the create reads the pick
+// before the box keeps it (Xbox360Layouts.AfterPlug). The slots it made
+// are deleted at the end, whatever happened before. The notes name no
+// device.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
@@ -106,6 +110,19 @@
             // The Xbox 360 wired profile, as the page's profile picker
             // writes it, and the pad made again on it.
             M.set(await B.waitFor(function () { return S.padOf(pi); }, 10000, "slot " + (pi + 1) + "'s pad in the graph"), "ProfileId", WIRED);
+            if (args.race === true && k < 3) {
+                var rb = await B.waitFor(function () { var b2 = bar(pi); return b2 && b2.Shown === true && b2; }, 15000,
+                    "slot " + (pi + 1) + "'s layout pick");
+                M.set(rb, "Layout", ALONE);
+                await B.waitFor(function () { return bar(pi) && bar(pi).Layout === ALONE; }, 10000,
+                    "the box's answer " + ALONE + " on slot " + (pi + 1));
+                await B.sleep(8000);
+                var rp = await open(pi);
+                if (bar(pi).Layout !== ALONE || B.comboShows(rp) !== nameOf(bar(pi), ALONE))
+                    throw new Error("slot " + (pi + 1) + " does not keep the interface alone written as it was made");
+                out.notes.push("slot " + (pi + 1) + ": the interface alone written as the pad was made, and the box keeps it");
+                continue;
+            }
             await B.waitFor(function () { var p = S.padOf(pi), b2 = bar(pi); return p && p.ProfileId === WIRED && b2 && b2.Shown === true; },
                 15000, "slot " + (pi + 1) + " on the Xbox 360 wired profile");
             await B.sleep(5000);
@@ -134,9 +151,14 @@
         out.notes.push("hold 2: 4 slots, each on the interface alone");
         await B.sleep(hold);
 
-        out.records.push({ line: 162, check: "the Xbox 360 layout pick beside the HIDMaestro profile on 4 Xbox slots on the loopback host: "
-            + "the box's words, 3 picks of the interface alone, a pick of four interfaces the port refused with the kept pick shown, "
-            + "and the last slot moved to the interface alone" });
+        if (args.race === true)
+            out.records.push({ line: 263, check: "the Xbox 360 layout pick written as each of 3 Xbox slots was made again on the wired "
+                + "profile on the loopback host, kept on each, beside a fourth slot's four interfaces, then a pick of four interfaces "
+                + "the port refused with the kept pick shown, and the last slot moved to the interface alone" });
+        else
+            out.records.push({ line: 303, check: "the Xbox 360 layout pick beside the HIDMaestro profile on 4 Xbox slots on the loopback host: "
+                + "the box's words, 3 picks of the interface alone, a pick of four interfaces the port refused with the kept pick shown, "
+                + "and the last slot moved to the interface alone" });
         out.ok = true;
     } catch (e) {
         out.ok = false;
