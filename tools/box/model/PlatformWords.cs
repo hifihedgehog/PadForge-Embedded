@@ -44,6 +44,11 @@ internal static class PlatformWords
         // 674): on the box it is Linux's Bluetooth, BlueZ, that keeps the
         // record, and Linux that refuses (BoxPairing.cs).
         "Ds3Pair_Step_Register", "Ds3Pair_FaultAccess",
+        // The Player Number dialog's line under its title, which names
+        // Windows as what sees the port return as a new device (Strings.resx
+        // 1598, BlissBoxPlayerDialog.xaml 10): on the box it is Linux that
+        // lists the port anew (BlissBox.cs).
+        "BlissBoxPlayer_Message",
     };
 
     /// <summary>The Polling Rate group's words with this PC left out: the

@@ -189,6 +189,10 @@ namespace BoxModel
         public void Create()
         {
             _services.Create();
+            // MainWindow.xaml.cs 996, the Devices page's Bliss-Box actions,
+            // which the lines.json MainWindow.Services.cs entry leaves out of
+            // the constructor lines above (BlissBox.cs, WireBlissBox).
+            _services.WireBlissBox();
             _deviceWatch = DeviceWatch.Start(kind => Post(() => _services.DeviceChange(kind)), s_line);
         }
 

@@ -7869,5 +7869,245 @@
     },
     "prefix": "",
     "suffix": ""
+  },
+  {
+    "name": "DevicesPage.BlissBox.cs",
+    "source": "PadForge.App/Views/DevicesPage.xaml.cs",
+    "parts": [
+      {
+        "first": 6,
+        "last": 7
+      },
+      {
+        "first": 12,
+        "last": 13
+      },
+      {
+        "text": "    /// <summary>The Devices page's Bliss-Box tools, a Bliss-Box port's\n    /// Player Number, Dreamcast Screen and Controller Pak backup and\n    /// restore, which ask the main window for its dialogs and\n    /// transfers, by the page's own lines. The box makes one page for the\n    /// Devices view model (PageRoot.SdlMapping.cs).</summary>\n    public partial class DevicesPage : UserControl\n    {"
+      },
+      {
+        "first": 1032,
+        "last": 1044
+      }
+    ],
+    "check": {
+      "6": "using System.Windows;",
+      "7": "using System.Windows.Controls;",
+      "12": "namespace PadForge.Views",
+      "13": "{",
+      "24": "public partial class DevicesPage : UserControl",
+      "1032": "// Bliss-Box port actions (issue #469). MainWindow owns the dialogs",
+      "1034": "private void BlissBoxPlayer_Click(object sender, RoutedEventArgs e)",
+      "1035": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestBlissBox(ViewModels.BlissBoxAction.Player);",
+      "1037": "private void DreamcastScreen_Click(object sender, RoutedEventArgs e)",
+      "1038": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestBlissBox(ViewModels.BlissBoxAction.DreamcastScreen);",
+      "1040": "private void PakBackup_Click(object sender, RoutedEventArgs e)",
+      "1041": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestBlissBox(ViewModels.BlissBoxAction.PakBackup);",
+      "1043": "private void PakRestore_Click(object sender, RoutedEventArgs e)",
+      "1044": "=> (DataContext as ViewModels.DevicesViewModel)?.RequestBlissBox(ViewModels.BlissBoxAction.PakRestore);"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "MainWindow.BlissBox.cs",
+    "source": "PadForge.App/MainWindow.BlissBox.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 15
+      },
+      {
+        "text": "    /// <summary>MainWindow's Bliss-Box lines (MainWindow.BlissBox.cs): a\n    /// Bliss-Box port's Devices tools, which MainWindow's constructor wires\n    /// (MainWindow.xaml.cs 996, WireBlissBox in BlissBox.cs). The fields\n    /// carry MainWindow's names, and MainWindow passes itself as a dialog's\n    /// owner, which the box's MainWindow stands for (BlissBox.cs), so the\n    /// lines compile unchanged.</summary>\n    internal sealed partial class MainWindowServices\n    {"
+      },
+      {
+        "first": 18,
+        "last": 99
+      },
+      {
+        "text": "                    // The name the page saves the file under, which the\n                    // status line shows in place of the box's path (116),\n                    // read while this call's save is armed (Transfers.cs,\n                    // ShownName).\n                    string shownName = BoxModel.Transfers.ShownName(dialog.FileName);"
+      },
+      {
+        "first": 100,
+        "last": 115
+      },
+      {
+        "text": "                        // 116, with the name the page saves the file under\n                        // (above).\n                        _viewModel.SetStatus(string.Format(culture, s.Status_PakSaved_Format, shownName));"
+      },
+      {
+        "first": 117,
+        "last": 141
+      },
+      {
+        "text": "                    // 142-144: ConfirmDialog.Show, which shows the confirm\n                    // and waits for its answer (ConfirmDialog.xaml.cs 56-65).\n                    // The box shows it on the page and waits the same way\n                    // (ConfirmOnPage.Ask, Confirm.cs).\n                    if (!ConfirmOnPage.Ask(_viewModel.Settings, s.BlissBoxPak_RestoreTitle,\n                            string.Format(culture, s.BlissBoxPak_RestoreMessage_Format, port.Session.Player),\n                            s.BlissBoxPak_RestoreAction, Path.GetFileName(dialog.FileName)))"
+      },
+      {
+        "first": 145,
+        "last": 201
+      }
+    ],
+    "check": {
+      "14": "namespace PadForge",
+      "15": "{",
+      "16": "public partial class MainWindow",
+      "17": "{",
+      "24": "private async Task OnBlissBoxActionAsync(BlissBoxAction action)",
+      "38": "int player = BlissBoxPlayerDialog.Show(this, port.Session.Player, row.BlissBoxLine);",
+      "71": "var choice = DreamcastScreenDialog.Show(this, service, port, service.Get(port.InstanceGuid),",
+      "99": "if (dialog.ShowDialog(this) != true) return;",
+      "115": "await File.WriteAllBytesAsync(dialog.FileName, result.Data);",
+      "116": "_viewModel.SetStatus(string.Format(culture, s.Status_PakSaved_Format, Path.GetFileName(dialog.FileName)));",
+      "142": "if (!ConfirmDialog.Show(this, s.BlissBoxPak_RestoreTitle,",
+      "143": "string.Format(culture, s.BlissBoxPak_RestoreMessage_Format, port.Session.Player),",
+      "144": "s.BlissBoxPak_RestoreAction, Path.GetFileName(dialog.FileName)))",
+      "145": "return;",
+      "154": "if (result.Ok) _viewModel.SetStatus(string.Format(culture, s.Status_PakRestored_Format, Path.GetFileName(dialog.FileName)));",
+      "168": "}",
+      "170": "private static UserDevice FindUserDeviceForBlissBox(Guid instanceGuid)",
+      "183": "internal static string JobErrorText(BlissBoxJobResult result)",
+      "199": "}",
+      "200": "}",
+      "201": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "BlissBoxPlayerDialog.Values.cs",
+    "source": "PadForge.App/Views/BlissBoxPlayerDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 9
+      },
+      {
+        "text": "    // The box's dialog: PadForge's lines, with the box's InitializeComponent\n    // for what BlissBoxPlayerDialog.xaml gives them. The controls are the\n    // WPF shims of the types the XAML gives them, so the lines compile\n    // unchanged. DialogWindow (10) is PadForge's frame for its dialogs,\n    // which the page draws, so the dialog is the Window the frame is.\n    public partial class BlissBoxPlayerDialog : Window\n    {\n        // The dialog's named controls, as BlissBoxPlayerDialog.xaml names\n        // them, in its order.\n        internal System.Windows.Controls.Button CancelButton;\n        internal System.Windows.Controls.Button ActionButton;\n        internal System.Windows.Controls.TextBlock DetailText;\n        internal System.Windows.Controls.ComboBox PlayerBox;\n\n        /// <summary>BlissBoxPlayerDialog.xaml as WPF loads it, as far as\n        /// these lines read and set it: the title (9), and each named\n        /// control with the values the XAML gives it, in the XAML's order,\n        /// the numbers' list with its four items (35-41). The page draws the\n        /// dialog and runs its buttons through its calls\n        /// (BlissBox.cs).</summary>\n        public void InitializeComponent()\n        {\n            var s = PadForge.Resources.Strings.Strings.Instance;\n            Title = s.BlissBoxPlayer_Title;\n            CancelButton = new System.Windows.Controls.Button { Name = \"CancelButton\", Content = s.Common_Cancel };\n            ActionButton = new System.Windows.Controls.Button { Name = \"ActionButton\", Content = s.BlissBoxPlayer_Action };\n            DetailText = new System.Windows.Controls.TextBlock { Name = \"DetailText\" };\n            PlayerBox = new System.Windows.Controls.ComboBox { Name = \"PlayerBox\" };\n            foreach (string n in new[] { \"1\", \"2\", \"3\", \"4\" })\n                PlayerBox.Items.Add(new System.Windows.Controls.ComboBoxItem { Content = n, Tag = n });\n        }\n"
+      },
+      {
+        "first": 12,
+        "last": 29
+      },
+      {
+        "text": "            // 30: a window with no owner starts at the screen's center. The\n            // page centers the dialog."
+      },
+      {
+        "first": 31,
+        "last": 42
+      }
+    ],
+    "check": {
+      "1": "using System.Windows;",
+      "2": "using System.Windows.Controls;",
+      "4": "namespace PadForge.Views",
+      "5": "{",
+      "10": "public partial class BlissBoxPlayerDialog : DialogWindow",
+      "11": "{",
+      "12": "private int _player;",
+      "13": "private readonly int _current;",
+      "15": "private BlissBoxPlayerDialog(int current, string detail)",
+      "26": "public static int Show(Window owner, int current, string detail)",
+      "29": "if (owner != null) dialog.Owner = owner;",
+      "30": "else dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;",
+      "31": "dialog.ShowDialog();",
+      "32": "return dialog._player;",
+      "35": "private void ActionButton_Click(object sender, RoutedEventArgs e)",
+      "41": "}",
+      "42": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "DreamcastScreenDialog.Values.cs",
+    "source": "PadForge.App/Views/DreamcastScreenDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 16
+      },
+      {
+        "text": "    // The box's dialog: PadForge's lines, with the box's InitializeComponent\n    // for what DreamcastScreenDialog.xaml gives them. The controls are the\n    // WPF shims of the types the XAML gives them, so the lines compile\n    // unchanged. DialogWindow (17) is PadForge's frame for its dialogs,\n    // which the page draws, so the dialog is the Window the frame is.\n    public partial class DreamcastScreenDialog : Window\n    {\n        // The dialog's named controls, as DreamcastScreenDialog.xaml names\n        // them, in its order.\n        internal System.Windows.Controls.Button SaveButton;\n        internal System.Windows.Controls.Image PreviewImage;\n        internal System.Windows.Controls.ComboBox ModeBox;\n        internal System.Windows.Controls.TextBlock HintText;\n        internal PadForge.Controls.SettingRow PictureRow;\n        internal System.Windows.Controls.Button ChoosePictureButton;\n        internal System.Windows.Controls.StackPanel ProfilePicturePanel;\n        internal System.Windows.Controls.Button ChooseProfilePictureButton;\n        internal System.Windows.Controls.Button RemoveProfilePictureButton;\n\n        /// <summary>DreamcastScreenDialog.xaml as WPF loads it, as far as\n        /// these lines read and set it: the title (9), each named control\n        /// with the values the XAML gives it, in the XAML's order, and the\n        /// list's SelectionChanged (54). The preview's frame (35-36) holds\n        /// nothing the lines read. The page draws the dialog and runs its\n        /// buttons through its calls (BlissBox.cs).</summary>\n        public void InitializeComponent()\n        {\n            var s = Strings.Instance;\n            Title = s.DreamcastScreen_Title;\n            SaveButton = new System.Windows.Controls.Button { Name = \"SaveButton\", Content = s.Common_Save };\n            PreviewImage = new System.Windows.Controls.Image { Name = \"PreviewImage\" };\n            ModeBox = new System.Windows.Controls.ComboBox { Name = \"ModeBox\" };\n            ModeBox.SelectionChanged += ModeBox_SelectionChanged;\n            HintText = new System.Windows.Controls.TextBlock { Name = \"HintText\" };\n            PictureRow = new PadForge.Controls.SettingRow { Name = \"PictureRow\", Visibility = Visibility.Collapsed };\n            ChoosePictureButton = new System.Windows.Controls.Button { Name = \"ChoosePictureButton\", Content = s.DreamcastScreen_ChoosePicture };\n            ProfilePicturePanel = new System.Windows.Controls.StackPanel { Name = \"ProfilePicturePanel\", Visibility = Visibility.Collapsed };\n            ChooseProfilePictureButton = new System.Windows.Controls.Button { Name = \"ChooseProfilePictureButton\" };\n            RemoveProfilePictureButton = new System.Windows.Controls.Button { Name = \"RemoveProfilePictureButton\", Content = s.DreamcastScreen_RemoveProfilePicture };\n        }\n"
+      },
+      {
+        "first": 19,
+        "last": 61
+      },
+      {
+        "text": "            // 62: a window with no owner starts at the screen's center. The\n            // page centers the dialog."
+      },
+      {
+        "first": 63,
+        "last": 138
+      },
+      {
+        "text": "                // 139: ConfirmDialog.Notice, which shows the notice over\n                // the dialog and waits until it closes (ConfirmDialog.xaml.cs\n                // 67-74). The box shows it on the page and waits the same\n                // way (NoticeOnPage, BlissBox.cs).\n                NoticeOnPage(Strings.Instance.DreamcastScreen_Title, Strings.Instance.DreamcastScreen_ImportFailed);"
+      },
+      {
+        "first": 140,
+        "last": 171
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "4": "using Microsoft.Win32;",
+      "6": "using PadForge.Resources.Strings;",
+      "9": "namespace PadForge.Views",
+      "10": "{",
+      "17": "public partial class DreamcastScreenDialog : DialogWindow",
+      "18": "{",
+      "19": "private readonly DreamcastScreenService _service;",
+      "28": "private DreamcastScreenDialog(DreamcastScreenService service, BlissBoxPort port, BlissBoxPortData current,",
+      "31": "InitializeComponent();",
+      "57": "internal static Result Show(Window owner, DreamcastScreenService service, BlissBoxPort port,",
+      "61": "if (owner != null) dialog.Owner = owner;",
+      "62": "else dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;",
+      "63": "dialog.ShowDialog();",
+      "126": "PreviewImage.Source = DreamcastScreenService.ToBitmap(image);",
+      "133": "var dialog = new OpenFileDialog { Filter = Strings.Instance.DreamcastScreen_PictureFilter };",
+      "134": "if (dialog.ShowDialog(this) != true) return null;",
+      "138": "if (image == null)",
+      "139": "ConfirmDialog.Notice(this, Strings.Instance.DreamcastScreen_Title, Strings.Instance.DreamcastScreen_ImportFailed);",
+      "140": "return image;",
+      "170": "}",
+      "171": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "DialogSettingResets.BlissBox.cs",
+    "source": "PadForge.App/Views/DialogSettingResets.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 4
+      },
+      {
+        "first": 64,
+        "last": 78
+      },
+      {
+        "first": 115,
+        "last": 120
+      }
+    ],
+    "check": {
+      "1": "using System.Windows;",
+      "3": "namespace PadForge.Views",
+      "4": "{",
+      "64": "public partial class DreamcastScreenDialog",
+      "65": "{",
+      "67": "private void ResetMode_Click(object sender, RoutedEventArgs e)",
+      "68": "=> ModeBox.SelectedIndex = (int)PadForge.Services.DreamcastScreenMode.Adapter;",
+      "73": "private void ResetPicture_Click(object sender, RoutedEventArgs e)",
+      "78": "}",
+      "115": "public partial class BlissBoxPlayerDialog",
+      "116": "{",
+      "118": "private void ResetPlayer_Click(object sender, RoutedEventArgs e)",
+      "119": "=> PlayerBox.SelectedIndex = _current - 1;",
+      "120": "}"
+    },
+    "prefix": "",
+    "suffix": "}"
   }
 ]
