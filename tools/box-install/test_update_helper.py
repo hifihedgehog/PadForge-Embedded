@@ -1,0 +1,160 @@
+"""Checks the update helper's prepare, install and discard
+(update_helper.py) in a scratch folder, with a feed served on 127.0.0.1 and a
+stub in place of systemd-run, so nothing is installed and no root is needed.
+It needs Linux, for the helper's O_NOFOLLOW and dir_fd opens.
+
+Usage: python3 -I test_update_helper.py HELPER_DIR WORK_DIR
+
+HELPER_DIR holds update_helper.py. WORK_DIR is made, used and removed.
+"""
+import hashlib
+import http.server
+import importlib.util
+import io
+import json
+import os
+import shutil
+import sys
+import tarfile
+import threading
+
+helper_dir, work = sys.argv[1:3]
+spec = importlib.util.spec_from_file_location("update_helper", os.path.join(helper_dir, "update_helper.py"))
+uh = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(uh)
+
+shutil.rmtree(work, ignore_errors=True)
+downloads = os.path.join(work, "downloads")
+state = os.path.join(work, "state")
+feed_dir = os.path.join(work, "feed")
+for d in (downloads, state, os.path.join(feed_dir, "f", "releases", "tags")):
+    os.makedirs(d)
+
+COMMIT = "abcdef1"
+ASSET = "padforge-embedded-%s-arm64.tar.gz" % COMMIT
+FOLDER = "padforge-embedded-%s-arm64" % COMMIT
+
+
+def payload(folder=FOLDER, extra_top=None, arch="arm64"):
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as t:
+        def add(name, data, mode=0o644):
+            ti = tarfile.TarInfo(name)
+            ti.size = len(data)
+            ti.mode = mode
+            t.addfile(ti, io.BytesIO(data))
+        d = tarfile.TarInfo(folder)
+        d.type = tarfile.DIRTYPE
+        d.mode = 0o755
+        t.addfile(d)
+        add(folder + "/install.sh", b"#!/bin/sh\necho installed\n", 0o755)
+        add(folder + "/arch", (arch + "\n").encode())
+        if extra_top:
+            add(extra_top + "/x", b"x")
+    return buf.getvalue()
+
+
+def stage(data, name):
+    path = os.path.join(downloads, name)
+    with open(path, "wb") as f:
+        f.write(data)
+    return hashlib.sha256(data).hexdigest()
+
+
+def release(digest, title="PadForge r1700@" + COMMIT):
+    rel = {"name": title, "tag_name": "latest-v6-dev", "draft": False,
+           "assets": [{"name": ASSET, "digest": "sha256:" + digest, "size": 1,
+                       "browser_download_url": "http://127.0.0.1/f/download/" + ASSET}]}
+    with open(os.path.join(feed_dir, "f", "releases", "tags", "latest-v6-dev"), "w") as f:
+        json.dump(rel, f)
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *a, **k):
+        super().__init__(*a, directory=feed_dir, **k)
+
+    def log_message(self, *a):
+        pass
+
+
+srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Quiet)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+address = os.path.join(work, "update.json")
+with open(address, "w") as f:
+    json.dump({"feed": "http://127.0.0.1:%d/f" % srv.server_address[1]}, f)
+
+started = []
+h = uh.Helper(state_dir=state, downloads=downloads, address_file=address, arch=lambda: "arm64",
+              starter=lambda uid: started.append(uid))
+results = []
+
+
+def check(name, got, want):
+    ok = all(got.get(k) == v for k, v in want.items()) and (set(want) <= set(got))
+    results.append(ok)
+    print("%s %s: %s" % ("PASS" if ok else "FAIL", name, json.dumps(got)))
+
+
+def req(file, sha, **kw):
+    r = {"op": "prepare", "file": file, "sha256": sha, "asset": ASSET, "pre": True, "major": 6,
+         "commit": COMMIT, "build": 1700, "display": "r1700 (abcdef1)", "version": ""}
+    r.update(kw)
+    return h.answer(r)
+
+
+good = payload()
+name = "r1700-0123456789ab_" + ASSET
+sha = stage(good, name)
+release(sha)
+
+a = req(name, sha)
+check("good prepare", a, {"ok": True})
+uid = a.get("id")
+check("one folder kept", {"n": len([d for d in os.listdir(state) if uh.ID.match(d)])}, {"n": 1})
+check("install", h.answer({"op": "install", "id": uid}), {"ok": True})
+check("starter called once", {"n": len(started)}, {"n": 1})
+with open(os.path.join(state, "attempt.json")) as f:
+    att = json.load(f)
+check("attempt names the build", att, {"id": uid, "build": 1700, "commit": COMMIT, "pre": True})
+check("attempt is world-readable", {"mode": oct(os.stat(os.path.join(state, "attempt.json")).st_mode & 0o777)}, {"mode": "0o644"})
+check("install again refused", h.answer({"op": "install", "id": uid}), {"error": "no such update"})
+shutil.rmtree(os.path.join(state, uid))
+
+check("request hash differs", req(name, "0" * 64), {"mismatch": True})
+release("1" * 64)
+check("feed digest differs", req(name, sha), {"mismatch": True})
+release(sha, title="PadForge r1699@" + COMMIT)
+check("feed names another build", req(name, sha), {"wrong_build": True})
+release(sha)
+check("request names another commit", req(name, sha, commit="1234567"), {"wrong_build": True})
+bad = payload(extra_top="evil")
+bad_sha = stage(bad, name)
+release(bad_sha)
+check("second top folder", req(name, bad_sha), {"wrong_build": True})
+arm = payload(arch="amd64")
+arm_sha = stage(arm, name)
+release(arm_sha)
+check("other processor", req(name, arm_sha), {"error": "the payload is for amd64, this box is arm64"})
+release(sha)
+stage(good, name)
+check("file name without stage key", req(ASSET, sha), {"error": "bad request"})
+check("path in file name", req("../" + name, sha), {"error": "bad request"})
+os.unlink(os.path.join(downloads, name))
+os.symlink("/etc/hostname", os.path.join(downloads, name))
+r = req(name, sha)
+check("link refused", {"refused": "error" in r and "ok" not in r}, {"refused": True})
+os.unlink(os.path.join(downloads, name))
+stage(good, name)
+a = req(name, sha)
+check("prepare again", a, {"ok": True})
+b = req(name, sha)
+check("a second prepare drops the first", {"first_gone": not os.path.exists(os.path.join(state, a["id"])), "ok": b.get("ok")}, {"first_gone": True, "ok": True})
+check("discard", h.answer({"op": "discard", "id": b["id"]}), {"ok": True})
+check("discarded folder gone", {"gone": not os.path.exists(os.path.join(state, b["id"]))}, {"gone": True})
+check("no leftovers", {"n": len([d for d in os.listdir(state) if uh.ID.match(d)])}, {"n": 0})
+os.unlink(address)
+check("no address", req(name, sha), {"error": "this box has no update address"})
+srv.shutdown()
+print("RESULT %d of %d passed" % (sum(results), len(results)))
+shutil.rmtree(work, ignore_errors=True)
+sys.exit(0 if all(results) else 1)

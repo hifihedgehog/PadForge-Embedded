@@ -205,6 +205,11 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     public CatalogRoot MacroTypeCatalog { get; } = new();
     public TriggerEffectCatalogRoot TriggerEffectCatalog { get; } = new();
     public PageLook Look => _look;
+
+    /// <summary>Whether the box has an update address, so PadForge's update
+    /// controller runs and the page draws the Updates card's update rows
+    /// (BoxUpdate.cs, HasFeed). A new address takes a restart.</summary>
+    public bool HasUpdateAddress => BoxUpdates.HasFeed;
     PageLook _look = PageLook.Now();
 
     /// <summary>Sets a page connection's writer. MainViewModel goes out cut

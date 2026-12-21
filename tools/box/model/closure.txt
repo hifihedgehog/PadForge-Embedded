@@ -924,3 +924,7 @@ PadForge.App/Common/Input/Flydigi/FlydigiScreenPictures.cs
 PadForge.App/Views/KeyboardFamilies.cs
 PadForge.App/Views/KeyboardFamilies.g.cs
 PadForge.App/Common/Input/Peripherals/HidFamilies/PluginQmkTables.g.cs
+# The Settings page's Updates card, its checks, download and install
+# (MainWindow.xaml.cs 2740-2743 and 3729-3730), with the box's check,
+# download and installer (BoxUpdate.cs).
+PadForge.App/Services/UpdateController.cs

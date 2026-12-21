@@ -1,0 +1,641 @@
+// The box's updates: PadForge's own Updates card and UpdateController
+// (UpdateController.cs), started as MainWindow starts it (MainWindow.xaml.cs
+// 2742-2743, MainWindow.Services.cs), with the box's feed, download and
+// installer in the fields the controller keeps replaceable for its tests
+// (UpdateController.cs 71-86). PadForge's check reads PadForge's own
+// releases, picks a Windows zip and swaps PadForge.exe (UpdateService.cs
+// 331-343, 732-769 and 1224), so those three parts are the box's here. The
+// rest is PadForge's: the two channels (CheckAsync, 422-436), the rate
+// limit (535-546), the release records (186-204), the version and build
+// rules (690-729), the digest (748-763) and the hash as the bytes arrive
+// (830-865).
+//
+// The feed is the address in /etc/padforge-embedded/update.json, which
+// ships empty. It is the base of a repository's releases in GitHub's API,
+// so a release reads it as PadForge reads its own: {feed}/releases/latest
+// for releases and {feed}/releases/tags/latest-v{major}-dev for the dev
+// builds, which name each build by the box's own count and commit
+// (StampBoxBuildIdentity, BoxModel.csproj). The box's program runs as
+// _padforge, which cannot install, so the box's update helper does, as
+// root (update_helper.py): it copies the download, hashes it again, checks
+// it against the digest it reads from the feed itself and runs the
+// payload's install.sh in a unit of its own.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using PadForge.Services;
+
+namespace BoxModel
+{
+    internal static class BoxUpdates
+    {
+        /// <summary>The update address's file, root's, which the image build
+        /// writes when it is given an address.</summary>
+        internal const string AddressFile = "/etc/padforge-embedded/update.json";
+
+        /// <summary>The update helper's socket (update_helper.py).</summary>
+        internal const string HelperSocket = "/run/padforge-embedded-update/helper.sock";
+
+        /// <summary>The helper's record of the last install it started, which
+        /// any user can read (update_helper.py, install).</summary>
+        internal const string AttemptFile = "/var/lib/padforge-embedded-update/attempt.json";
+
+        /// <summary>The box's home, which holds its program and PadForge's
+        /// settings beside it (install.sh, steps 2 and 3). The update helper
+        /// reads the downloads from it by the same name.</summary>
+        static string Home => Path.GetFullPath(AppContext.BaseDirectory).TrimEnd('/');
+
+        /// <summary>Where the box's downloads wait for the helper. install.sh
+        /// lists the program's files and removes only those (step 3), so the
+        /// folder and the two files below outlast an update.</summary>
+        static string Downloads => Path.Combine(Home, "updates");
+
+        /// <summary>The download Install Updates Automatically staged for the
+        /// next start, PadForge's pending record (UpdateService.cs 227-256,
+        /// 369).</summary>
+        static string PendingFile => Path.Combine(Home, "update-pending.json");
+
+        /// <summary>The last attempt this box has reported, so a later start
+        /// says nothing of it again.</summary>
+        static string Acknowledged => Path.Combine(Home, "update-acknowledged");
+
+        /// <summary>The address, with no trailing slash, or empty when none is
+        /// set. Read once: a new address takes a restart.</summary>
+        internal static string Feed { get; } = ReadFeed();
+
+        /// <summary>The controller runs, and the page draws the Updates card,
+        /// only for a box with an address: none of the card's outcomes says
+        /// that no address is set.</summary>
+        internal static bool HasFeed => Feed.Length > 0;
+
+        static string ReadFeed()
+        {
+            try
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(AddressFile));
+                if (doc.RootElement.ValueKind == JsonValueKind.Object
+                    && doc.RootElement.TryGetProperty("feed", out var f) && f.ValueKind == JsonValueKind.String)
+                {
+                    string s = (f.GetString() ?? "").Trim().TrimEnd('/');
+                    if (Uri.TryCreate(s, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttps || u.Scheme == Uri.UriSchemeHttp)
+                        && u.Query.Length == 0 && u.Fragment.Length == 0 && u.UserInfo.Length == 0)
+                        return s;
+                }
+            }
+            catch (Exception) { }
+            return "";
+        }
+
+        /// <summary>The controller's replaceable fields, set between its
+        /// making and its Start, which reads LaunchArgs (UpdateController.cs
+        /// 110-131).</summary>
+        internal static void Wire(UpdateController c)
+        {
+            c.Check = (pre, ct) => UpdateService.CheckAsync(pre, ct, CheckChannelAsync);
+            c.Download = DownloadAsync;
+            c.ReadPending = ReadPending;
+            c.WritePending = WritePending;
+            c.DeletePending = DeletePending;
+            c.StartHelper = StartHelper;
+            c.Cleanup = CleanupAsync;
+            c.LaunchArgs = LaunchArgs;
+        }
+
+        // ---------------------------------------------
+        //  Check
+        // ---------------------------------------------
+
+        // UpdateService.cs 382-401: one client for the feed's answers and one
+        // for downloads, each with PadForge's User-Agent.
+        static readonly Lazy<HttpClient> Api = new(() => Client(TimeSpan.FromSeconds(15)));
+        static readonly Lazy<HttpClient> Downloader = new(() => Client(TimeSpan.FromSeconds(30)));
+
+        static HttpClient Client(TimeSpan timeout)
+        {
+            var http = new HttpClient { Timeout = timeout };
+            http.DefaultRequestHeaders.UserAgent.Add(
+                new ProductInfoHeaderValue("PadForge", BuildIdentity.VersionText(BuildIdentity.Version)));
+            return http;
+        }
+
+        internal static string StableEndpoint => Feed + "/releases/latest";
+
+        internal static string DevEndpoint(Version current) => Feed + "/releases/tags/latest-v" + current.Major + "-dev";
+
+        /// <summary>CheckChannelAsync (UpdateService.cs 438-488) for the box's
+        /// feed. PadForge's lookup of a release shipped again under its own
+        /// version reads the git history of PadForge's repository (548-618),
+        /// so the box leaves it out, and a release of this build's version is
+        /// up to date.</summary>
+        static async Task<(UpdateCheckOutcome Outcome, UpdateOffer Offer, string Error)> CheckChannelAsync(
+            bool preReleaseChannel, CancellationToken ct)
+        {
+            try
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get,
+                    preReleaseChannel ? DevEndpoint(BuildIdentity.Version) : StableEndpoint);
+                request.Headers.Accept.ParseAdd("application/vnd.github+json");
+                request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
+                using var response = await Api.Value.SendAsync(request, ct).ConfigureAwait(false);
+                string body = await response.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+                if (UpdateService.IsRateLimited(response, body))
+                    return (UpdateCheckOutcome.RateLimited, null, null);
+                if (!response.IsSuccessStatusCode)
+                    return (UpdateCheckOutcome.Failed, null, "HTTP " + ((int)response.StatusCode).ToString(System.Globalization.CultureInfo.InvariantCulture));
+                var release = JsonSerializer.Deserialize<GitHubRelease>(body);
+                var outcome = Evaluate(release, preReleaseChannel, BuildIdentity.Version, BuildIdentity.BuildNumber,
+                    BuildIdentity.Commit, out var offer);
+                return (outcome, offer, outcome == UpdateCheckOutcome.Failed ? "unexpected release data" : null);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                return (UpdateCheckOutcome.Failed, null, ex.Message);
+            }
+        }
+
+        static readonly Regex DevTitle = new(@"^PadForge r(\d+)@([0-9a-f]{7,40})$",
+            RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+        /// <summary>Evaluate (UpdateService.cs 634-679) with the box's payload
+        /// and the box's feed in place of PadForge's zip and PadForge's
+        /// repository, and with no release shipped again under its version.</summary>
+        internal static UpdateCheckOutcome Evaluate(GitHubRelease release, bool preReleaseChannel,
+            Version currentVersion, int currentBuild, string currentCommit, out UpdateOffer offer)
+        {
+            offer = null;
+            if (release == null || release.Draft) return UpdateCheckOutcome.Failed;
+
+            string display;
+            int build = 0;
+            string commit = null;
+            Version version = null;
+            bool newer;
+            if (preReleaseChannel)
+            {
+                var m = DevTitle.Match(release.Name ?? string.Empty);
+                if (!m.Success) return UpdateCheckOutcome.Failed;
+                build = BuildIdentity.ParseNumber(m.Groups[1].Value);
+                if (build <= 0) return UpdateCheckOutcome.Failed;
+                commit = m.Groups[2].Value.ToLowerInvariant();
+                display = $"r{build} ({(commit.Length > 7 ? commit[..7] : commit)})";
+                newer = UpdateService.IsNewerDevBuild(build, commit, currentBuild, currentCommit);
+            }
+            else
+            {
+                version = UpdateService.ParseTag(release.TagName);
+                if (version == null) return UpdateCheckOutcome.Failed;
+                display = BuildIdentity.VersionText(version);
+                newer = UpdateService.CompareVersions(version, currentVersion) > 0;
+            }
+            if (!newer) return UpdateCheckOutcome.UpToDate;
+
+            var asset = SelectAsset(release.Assets, MachineArch());
+            if (asset == null) return UpdateCheckOutcome.NoBuildForThisPc;
+            string sha = UpdateService.ParseSha256Digest(asset.Digest);
+            if (sha == null || !IsTrustedDownloadUrl(asset.DownloadUrl, Feed)) return UpdateCheckOutcome.Failed;
+
+            offer = new UpdateOffer(display, preReleaseChannel, build, commit, version,
+                release.HtmlUrl, asset.Name, asset.DownloadUrl, asset.Size, sha);
+            return UpdateCheckOutcome.Available;
+        }
+
+        /// <summary>Debian's name for this machine's processor, the name
+        /// payload.sh writes in the payload's arch file and install.sh checks
+        /// (install.sh 70-71).</summary>
+        internal static string MachineArch() => RuntimeInformation.OSArchitecture switch
+        {
+            Architecture.Arm64 => "arm64",
+            Architecture.X64 => "amd64",
+            Architecture.Arm => "armhf",
+            _ => "",
+        };
+
+        /// <summary>The payload payload.sh makes: padforge-embedded-{commit}-{arch}.tar.gz.
+        /// The update helper reads a name by the same rule (update_helper.py).</summary>
+        static readonly Regex PayloadName = new(@"^padforge-embedded-[0-9a-f]{7,40}-([a-z0-9]+)\.tar\.gz$",
+            RegexOptions.CultureInvariant);
+
+        /// <summary>SelectAsset (UpdateService.cs 732-746) for the box: the
+        /// payload for this machine's processor. The name becomes part of a
+        /// file name in the download folder, so only a name by the rule
+        /// above is taken.</summary>
+        internal static GitHubAsset SelectAsset(IEnumerable<GitHubAsset> assets, string arch)
+        {
+            if (arch.Length == 0) return null;
+            foreach (var a in assets ?? Enumerable.Empty<GitHubAsset>())
+            {
+                if (a?.Name == null) continue;
+                var m = PayloadName.Match(a.Name);
+                if (m.Success && m.Groups[1].Value == arch) return a;
+            }
+            return null;
+        }
+
+        /// <summary>IsTrustedDownloadUrl (UpdateService.cs 765-769) for the
+        /// box's feed: a download under the feed's own address, by its own
+        /// scheme. A feed on GitHub's API names its files on github.com, as
+        /// PadForge's releases do, so for one those are its downloads.</summary>
+        internal static bool IsTrustedDownloadUrl(string url, string feed)
+        {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || !Uri.TryCreate(feed, UriKind.Absolute, out var f))
+                return false;
+            if (u.UserInfo.Length != 0) return false;
+            var repo = Regex.Match(f.AbsolutePath, "^/repos/([^/]+)/([^/]+)$", RegexOptions.CultureInvariant);
+            if (f.Scheme == Uri.UriSchemeHttps && f.Host.Equals("api.github.com", StringComparison.OrdinalIgnoreCase) && repo.Success)
+                return u.Scheme == Uri.UriSchemeHttps && u.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase)
+                    && u.AbsolutePath.StartsWith($"/{repo.Groups[1].Value}/{repo.Groups[2].Value}/releases/download/", StringComparison.OrdinalIgnoreCase);
+            return u.Scheme == f.Scheme && u.Host.Equals(f.Host, StringComparison.OrdinalIgnoreCase) && u.Port == f.Port
+                && u.AbsolutePath.StartsWith(f.AbsolutePath.TrimEnd('/') + "/", StringComparison.Ordinal);
+        }
+
+        // ---------------------------------------------
+        //  Download
+        // ---------------------------------------------
+
+        /// <summary>The offer each download of this run was made for, so the
+        /// install can name the asset and its channel to the helper.</summary>
+        static readonly Dictionary<string, UpdateOffer> OfferOf = new(StringComparer.Ordinal);
+        static readonly object OfferLock = new();
+
+        /// <summary>DownloadAsync (UpdateService.cs 780-822) for the box: the
+        /// payload kept whole in the box's download folder, named by its
+        /// offer's StageKey and its asset, hashed as it arrives and refused on
+        /// a mismatch. A payload has no PadForge.exe to take out of it: the
+        /// helper installs it whole.</summary>
+        static async Task<StagedUpdate> DownloadAsync(UpdateOffer offer, IProgress<int> progress, CancellationToken ct)
+        {
+            if (offer == null) throw new ArgumentNullException(nameof(offer));
+            if (!IsTrustedDownloadUrl(offer.DownloadUrl, Feed) || !PayloadName.IsMatch(offer.AssetName ?? ""))
+                throw new InvalidOperationException("the download is not on this box's update address");
+            Directory.CreateDirectory(Downloads);
+            string file = Path.Combine(Downloads, offer.StageKey + "_" + offer.AssetName);
+            string part = file + ".part";
+            try
+            {
+                string got;
+                using (var response = await Downloader.Value.GetAsync(offer.DownloadUrl,
+                           HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
+                {
+                    response.EnsureSuccessStatusCode();
+                    long total = response.Content.Headers.ContentLength ?? offer.Size;
+                    await using var source = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+                    await using var target = new FileStream(part, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true);
+                    got = await UpdateService.CopyAndHashAsync(source, target, total, progress,
+                        UpdateService.DownloadStallTimeout, ct).ConfigureAwait(false);
+                }
+                if (got != offer.Sha256)
+                    throw new UpdateVerificationException();
+                File.Move(part, file, overwrite: true);
+                lock (OfferLock) OfferOf[file] = offer;
+                return new StagedUpdate(file, got);
+            }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+            {
+                // HttpClient's own timeout, while it waited for the feed's answer.
+                TryDelete(part);
+                throw new UpdateDownloadStalledException();
+            }
+            catch
+            {
+                TryDelete(part);
+                throw;
+            }
+        }
+
+        static void TryDelete(string path)
+        {
+            try { File.Delete(path); } catch (Exception) { }
+        }
+
+        // ---------------------------------------------
+        //  Install at next start
+        // ---------------------------------------------
+
+        /// <summary>ReadPending (UpdateService.cs 927) for the box's record.</summary>
+        static PendingUpdate ReadPending() => UpdateService.ReadPendingFile(PendingFile);
+
+        /// <summary>WritePending (UpdateService.cs 896-917) for the box: the
+        /// same record, whose target is the box's home and whose file is the
+        /// payload, written beside its place and moved over it, so a cut
+        /// never leaves half a record (919-925).</summary>
+        static void WritePending(UpdateOffer offer, StagedUpdate staged, bool requestedPreReleases) =>
+            WritePendingFile(new PendingUpdate
+            {
+                DisplayVersion = offer.DisplayVersion,
+                IsPreRelease = offer.IsPreRelease,
+                BuildNumber = offer.BuildNumber,
+                Commit = offer.Commit,
+                Version = offer.Version != null ? BuildIdentity.VersionText(offer.Version) : null,
+                RequestedPreReleases = requestedPreReleases,
+                SameVersionReplacement = false,
+                BaseCommit = null,
+                AssetSha256 = offer.Sha256,
+                TargetPath = Home,
+                ExePath = staged.ExePath,
+                ExeSha256 = staged.ExeSha256,
+            });
+
+        static void WritePendingFile(PendingUpdate pending)
+        {
+            string temp = PendingFile + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(pending));
+            File.Move(temp, PendingFile, overwrite: true);
+        }
+
+        /// <summary>DeletePending (UpdateService.cs 969-973): throws when it
+        /// cannot, because a record left behind installs at the next start.</summary>
+        static void DeletePending()
+        {
+            if (File.Exists(PendingFile)) File.Delete(PendingFile);
+        }
+
+        /// <summary>TryStartPendingInstall (UpdateService.cs 1076-1119) for the
+        /// box, which the box's program calls before PadForge's services
+        /// start, as App.OnStartup calls PadForge's before anything else
+        /// starts (App.xaml.cs 365). PadForge's own rule decides what the
+        /// record does (DecidePending, 1050-1070), with the preferences read
+        /// from the settings file. Returns true when the helper has the
+        /// install, and the program then ends: install.sh starts the box
+        /// again when it is done (step 7).</summary>
+        internal static bool TryStartPendingInstall()
+        {
+            if (!HasFeed) return false;
+            PendingUpdate pending;
+            UpdateService.PendingAction action;
+            try
+            {
+                pending = ReadPending();
+                action = UpdateService.DecidePending(pending,
+                    () => UpdateService.ReadUpdatePreferences(SettingsService.FindSettingsFile()),
+                    Home, BuildIdentity.Version, BuildIdentity.BuildNumber, BuildIdentity.Commit,
+                    BuildIdentity.CommitSha, File.Exists);
+            }
+            catch (Exception)
+            {
+                TryDelete(PendingFile);
+                return false;
+            }
+            if (action == UpdateService.PendingAction.DiscardAndReport) UpdateService.LastPendingFailure = pending.DisplayVersion;
+            if (action is UpdateService.PendingAction.Discard or UpdateService.PendingAction.DiscardAndReport) TryDelete(PendingFile);
+            if (action != UpdateService.PendingAction.Install) return false;
+            try
+            {
+                pending.Attempted = true;
+                WritePendingFile(pending);
+                using var helper = Prepare(new StagedUpdate(pending.ExePath, pending.ExeSha256), pending.IsPreRelease,
+                    pending.BuildNumber, pending.Commit, pending.DisplayVersion, pending.Version, CancellationToken.None);
+                helper.Commit();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                UpdateService.LastPendingFailure = pending.DisplayVersion;
+                UpdateService.LastPendingError = ex;
+                TryDelete(PendingFile);
+                return false;
+            }
+        }
+
+        /// <summary>CleanupStagingAsync (UpdateService.cs 1951-2027) for the
+        /// box: the download folder keeps what the pending record names and
+        /// loses everything else. A record that cannot be read keeps it all
+        /// until it can. The controller asks for it only while nothing
+        /// downloads (CleanUpWhenIdle, 165-171).</summary>
+        static Task CleanupAsync() => Task.Run(() =>
+        {
+            try
+            {
+                TryDelete(PendingFile + ".tmp");
+                switch (UpdateService.ReadPendingRecord(PendingFile, out var pending))
+                {
+                    case UpdateService.RecordRead.Unreadable:
+                        return;
+                    case UpdateService.RecordRead.Corrupt:
+                        TryDelete(PendingFile);
+                        break;
+                }
+                if (!Directory.Exists(Downloads)) return;
+                string keep = pending?.ExePath;
+                foreach (var f in Directory.EnumerateFiles(Downloads))
+                    if (keep == null || !string.Equals(Path.GetFullPath(f), Path.GetFullPath(keep), StringComparison.Ordinal))
+                        TryDelete(f);
+            }
+            catch (Exception) { }
+        });
+
+        // ---------------------------------------------
+        //  Install
+        // ---------------------------------------------
+
+        /// <summary>How long the helper has to copy, check and unpack a
+        /// payload. PadForge's helper reports ready within 60 seconds
+        /// (UpdateService.cs 321), and a board hashes and unpacks slower.</summary>
+        static readonly TimeSpan PrepareTimeout = TimeSpan.FromMinutes(3);
+
+        static readonly TimeSpan AskTimeout = TimeSpan.FromSeconds(10);
+
+        /// <summary>StartHelper (UpdateService.cs 1224-1293) for the box, for
+        /// a download of this run.</summary>
+        static UpdateService.IHelperHandle StartHelper(StagedUpdate staged, string expectedCommit,
+            IReadOnlyList<string> relaunchArgs, CancellationToken ct)
+        {
+            UpdateOffer offer;
+            lock (OfferLock) OfferOf.TryGetValue(staged.ExePath, out offer);
+            if (offer == null) throw new UpdateVerificationException();
+            return Prepare(staged, offer.IsPreRelease, offer.BuildNumber, expectedCommit, offer.DisplayVersion,
+                offer.Version != null ? BuildIdentity.VersionText(offer.Version) : null, ct);
+        }
+
+        /// <summary>The helper takes the download and reports ready,
+        /// uncommitted, once it has copied it, hashed it again, checked it
+        /// against the digest it reads from the feed itself and unpacked it.
+        /// Commit starts the install, and Abort, or disposing it uncommitted,
+        /// has the helper drop it. The helper's refusals are PadForge's
+        /// (UpdateService.cs 146-184): a file that does not match its digest,
+        /// a payload of another build, or a helper that does not answer.</summary>
+        static UpdateService.IHelperHandle Prepare(StagedUpdate staged, bool pre, int build, string expectedCommit,
+            string display, string version, CancellationToken ct)
+        {
+            string file = Path.GetFileName(staged.ExePath ?? "");
+            int cut = file.IndexOf('_');
+            if (cut <= 0 || !PayloadName.IsMatch(file[(cut + 1)..])) throw new UpdateVerificationException();
+            using var answer = Ask(new
+            {
+                op = "prepare",
+                file,
+                sha256 = staged.ExeSha256,
+                asset = file[(cut + 1)..],
+                pre,
+                major = BuildIdentity.Version.Major,
+                commit = expectedCommit ?? "",
+                build,
+                display = display ?? "",
+                version = version ?? "",
+            }, PrepareTimeout, ct);
+            var root = answer.RootElement;
+            if (Flag(root, "mismatch")) throw new UpdateVerificationException();
+            if (Flag(root, "wrong_build")) throw new UpdateHelperException(HelperFailure.WrongBuild);
+            if (!Flag(root, "ok") || !root.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.String)
+                throw Refused(root);
+            return new HelperHandle(id.GetString());
+        }
+
+        sealed class HelperHandle : UpdateService.IHelperHandle
+        {
+            readonly string _id;
+            bool _committed, _stopTried, _disposed;
+
+            internal HelperHandle(string id) => _id = id;
+
+            public void Commit()
+            {
+                using var answer = Ask(new { op = "install", id = _id }, AskTimeout, CancellationToken.None);
+                if (!Flag(answer.RootElement, "ok")) throw Refused(answer.RootElement);
+                _committed = true;
+            }
+
+            public void Abort()
+            {
+                _stopTried = true;
+                Drop();
+            }
+
+            public void Dispose()
+            {
+                if (_disposed) return;
+                _disposed = true;
+                if (!_committed && !_stopTried) Drop();
+            }
+
+            void Drop()
+            {
+                try { using var _ = Ask(new { op = "discard", id = _id }, AskTimeout, CancellationToken.None); }
+                catch (Exception) { }
+            }
+        }
+
+        static bool Flag(JsonElement root, string name) =>
+            root.ValueKind == JsonValueKind.Object && root.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
+
+        /// <summary>The helper's own reason, shown as PadForge shows a reason
+        /// from Windows (FailureText, UpdateController.cs 282-296), or its
+        /// silence.</summary>
+        static Exception Refused(JsonElement root) =>
+            root.ValueKind == JsonValueKind.Object && root.TryGetProperty("error", out var e) && e.ValueKind == JsonValueKind.String
+                ? new InvalidOperationException(e.GetString())
+                : new UpdateHelperException(HelperFailure.NoAnswer);
+
+        /// <summary>One request to the update helper and its answer, each one
+        /// line of JSON, as the page server asks the setup helper
+        /// (PageServer.cs, AskHelper). A helper that is not there, does not
+        /// answer in time or answers with no JSON is PadForge's helper that
+        /// never reported ready (HelperFailure.NoAnswer).</summary>
+        static JsonDocument Ask(object request, TimeSpan timeout, CancellationToken ct)
+        {
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            cts.CancelAfter(timeout);
+            try
+            {
+                using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+                socket.ConnectAsync(new UnixDomainSocketEndPoint(HelperSocket), cts.Token).AsTask().GetAwaiter().GetResult();
+                using var stream = new NetworkStream(socket, ownsSocket: false);
+                byte[] line = [.. JsonSerializer.SerializeToUtf8Bytes(request), (byte)'\n'];
+                stream.WriteAsync(line, cts.Token).AsTask().GetAwaiter().GetResult();
+                using var answer = new MemoryStream();
+                var buffer = new byte[4096];
+                while (answer.Length <= 65536)
+                {
+                    int n = stream.ReadAsync(buffer, cts.Token).AsTask().GetAwaiter().GetResult();
+                    if (n == 0) break;
+                    answer.Write(buffer, 0, n);
+                    if (buffer[n - 1] == (byte)'\n') break;
+                }
+                return JsonDocument.Parse(answer.ToArray());
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex) when (ex is OperationCanceledException or SocketException or IOException or JsonException)
+            {
+                throw new UpdateHelperException(HelperFailure.NoAnswer);
+            }
+        }
+
+        // ---------------------------------------------
+        //  After an install
+        // ---------------------------------------------
+
+        static IReadOnlyList<string> s_launchArgs;
+
+        /// <summary>App.StartupArgs for the controller (UpdateController.cs
+        /// 85), read once. PadForge's helper starts the new copy with
+        /// --updated (UpdateService.cs 312 and 1655), and a launch whose
+        /// pending install did not finish sets LastPendingFailure (1036,
+        /// 1104-1118). On the box the helper starts no program: install.sh
+        /// starts the box again, or the helper does when install.sh fails, so
+        /// the box reads the helper's last attempt once and says which of the
+        /// two it was: updated when this build is the one the attempt named,
+        /// by PadForge's rule for a build that names a commit
+        /// (IsExpectedBuild, 1360-1368), else not finished.</summary>
+        static IReadOnlyList<string> LaunchArgs()
+        {
+            if (s_launchArgs != null) return s_launchArgs;
+            s_launchArgs = Array.Empty<string>();
+            try
+            {
+                if (!File.Exists(AttemptFile)) return s_launchArgs;
+                using var doc = JsonDocument.Parse(File.ReadAllText(AttemptFile));
+                var a = doc.RootElement;
+                string id = Str(a, "id"), commit = Str(a, "commit"), display = Str(a, "display"), version = Str(a, "version");
+                bool pre = Flag(a, "pre");
+                int build = a.TryGetProperty("build", out var b) && b.ValueKind == JsonValueKind.Number && b.TryGetInt32(out int n) ? n : 0;
+                if (id.Length == 0) return s_launchArgs;
+                string seen = File.Exists(Acknowledged) ? File.ReadAllText(Acknowledged).Trim() : "";
+                if (seen == id) return s_launchArgs;
+                File.WriteAllText(Acknowledged, id + "\n");
+                bool updated = pre
+                    ? build > 0 && build == BuildIdentity.BuildNumber
+                        && (commit.Length == 0 || UpdateService.IsExpectedBuild(commit, BuildIdentity.CommitSha, BuildIdentity.Commit))
+                    : version.Length > 0 && version == BuildIdentity.VersionText(BuildIdentity.Version);
+                if (updated) s_launchArgs = new[] { UpdateService.UpdatedSwitch };
+                else UpdateService.LastPendingFailure = display.Length > 0 ? display : id;
+            }
+            catch (Exception) { }
+            return s_launchArgs;
+        }
+
+        static string Str(JsonElement o, string name) =>
+            o.ValueKind == JsonValueKind.Object && o.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+    }
+}
+
+namespace PadForge
+{
+    internal sealed partial class MainWindowServices
+    {
+        /// <summary>The controller's way out once the helper has the
+        /// install (UpdateController.cs 657-670). MainWindow closes
+        /// PadForge, since its helper waits for that (MainWindow.xaml.cs
+        /// 2756-2760). The box's helper runs install.sh, which stops the
+        /// box and starts it again (install.sh 204-205 and 357-358), so the
+        /// box runs on until then.</summary>
+        private void ExitForUpdate()
+        {
+        }
+    }
+}
