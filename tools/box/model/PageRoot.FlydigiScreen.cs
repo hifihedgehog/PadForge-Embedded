@@ -24,7 +24,25 @@ public sealed partial class PageRoot
         // The dialog, which the page shows from Settings.FlydigiScreenDialog.
         // The page reads what its controls hold.
         gw.Only[typeof(FlydigiScreenDialog)] = FlydigiScreenDialog.PageMembers;
-        // Remove Profile Picture (FlydigiScreenDialog.xaml 73-75) and Send,
+        // Choose Picture (FlydigiScreenDialog.xaml 64-66) and the profile's
+        // Choose Picture (71-72), whose file dialog answers with the file the
+        // page posted, and Cancel without one. Both keep the file's path
+        // (FlydigiScreenDialog.xaml.cs 263-277), so the box keeps the file
+        // (WithKeptPicture, PageRoot.PictureSteps.cs). The chosen picture is
+        // for the one upload and saved nowhere (32-33), so its copy goes
+        // when another picture or the dialog's close lets go of it. arg:
+        // { "tokens" }, the file the page posted.
+        Add(gw, typeof(FlydigiScreenDialog), "ChoosePicture_Click", (o, a, _) =>
+        {
+            var d = (FlydigiScreenDialog)o;
+            if (WithKeptPicture(a, d.PressChoosePicture, d.HoldsPicture) is string copy) d.KeepCopy(copy);
+        });
+        Add(gw, typeof(FlydigiScreenDialog), "ChooseProfilePicture_Click", (o, a, _) =>
+        {
+            var d = (FlydigiScreenDialog)o;
+            WithKeptPicture(a, d.PressChooseProfilePicture, d.HoldsProfilePicture);
+        });
+        // Remove Profile Picture (73-75) and Send,
         // which Enter sends too (20-21). No arg.
         Add(gw, typeof(FlydigiScreenDialog), "RemoveProfilePicture_Click", (o, _, _) =>
             ((FlydigiScreenDialog)o).PressRemoveProfilePicture());

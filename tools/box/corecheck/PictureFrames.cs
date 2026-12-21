@@ -238,7 +238,10 @@ static class PictureFrames
         var bgra = new FormatConvertedBitmap(b, PixelFormats.Bgra32, null, 0);
         int w = bgra.PixelWidth, h = bgra.PixelHeight;
         var px = new byte[w * h * 4];
-        bgra.CopyPixels(px, w * 4, 0);
+        // The box decodes a frame when its pixels are first read, where WPF
+        // decodes it as it loads.
+        try { bgra.CopyPixels(px, w * 4, 0); }
+        catch (Exception ex) { return w + "x" + h + " threw " + ex.GetType().Name; }
         int clear = 0;
         for (int i = 0; i < px.Length; i += 4)
         {

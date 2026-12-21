@@ -8,19 +8,26 @@
 // How it compares with WPF:
 // - A PNG, JPEG, BMP, GIF or WebP file decodes at its own size to straight
 //   Bgra32. The ten starter themes' PNG pictures give the same bytes WPF
-//   gives once converted to Bgra32 (CoreCheck --pictures). The other kinds
-//   use Skia's own decoders and are not measured against WIC's.
+//   gives once converted to Bgra32 (CoreCheck --pictures). So do a JPEG
+//   and a BMP but for the kinds named here. A CMYK JPEG differs by a mean
+//   of 23, a 16-bit BMP by at most 1 and a lossy WebP by at most 3.
+// - A PNG, GIF or JPEG cut short or changed gives what decodes, and a cut
+//   BMP or a cut or changed WebP gives no picture, as in WPF. Where a JPEG
+//   or GIF breaks off, the pixels around the break differ.
 // - WPF keeps a file's own pixel format, Bgr24 for a JPEG for one, and the
 //   box gives Bgra32 for every file. PadForge converts each picture to
 //   Bgra32 or Pbgra32 before it reads a pixel, so its results do not change.
 // - An ICO, a TIFF or an HD Photo, which WIC decodes, gives no frame here.
-// - A color profile is not applied, where BitmapImage applies one
-//   (BitmapImage.cs 496-590). Untested.
+// - A color profile in the file is converted to sRGB, as WPF converts it.
+//   Skia's converter differs from Windows' by a mean under 1 on a Display P3
+//   picture. A PNG's gAMA and cHRM are not applied, as in WPF.
 // - A GIF's frames are each frame's own rectangle, as WIC gives them, with
-//   the metadata FlydigiScreenPictures.FromGif reads (75-120).
-// - Scaling uses Skia's filters in place of WIC's Fant (TransformedBitmap.cs
-//   189) and WPF's renderer's, so a scaled picture is close to Windows' but
-//   not the same bytes.
+//   the metadata FlydigiScreenPictures.FromGif reads (75-120). A frame that
+//   reaches past the canvas is cut to it, where WIC gives it whole.
+// - Scaling is Fant's method, as WIC's Fant mode is (TransformedBitmap.cs
+//   189), and gives WPF's bytes, or values within 1 of them, for pictures
+//   without alpha. The starter themes' thumbnails have WPF's bytes. With
+//   alpha a few values differ by up to 15.
 // - Drawing covers what PadForge's screen pictures draw (KeyboardScreen-
 //   Renderer.cs 145-160, FlydigiScreenPictures.cs 97-112, DreamcastScreen-
 //   Service.cs 568-582): rectangles, ellipses and lines in solid colors,
@@ -191,7 +198,7 @@ namespace BoxModel
             SKCodecResult result;
             try { result = codec.GetPixels(info, handle.AddrOfPinnedObject(), info.RowBytes, options); }
             finally { handle.Free(); }
-            if (result != SKCodecResult.Success) throw new FileFormatException("The picture does not decode: " + result + ".");
+            Settle(result, picture.Kind, canvas);
             // The frame's own rectangle, within the canvas.
             var own = new byte[frame.Width * frame.Height * 4];
             int left = Math.Clamp(frame.Left, 0, picture.Width), top = Math.Clamp(frame.Top, 0, picture.Height);
@@ -214,18 +221,31 @@ namespace BoxModel
             if (picture.Kind == Kind.Gif) own = DecodeFrame(picture, 0);
             else own = DecodeWhole(picture, out gotWidth, out gotHeight, width, height);
             if (gotWidth == width && gotHeight == height) return own;
-            return Scale(own, gotWidth, gotHeight, width, height, premultiplied: false, BitmapScalingMode.HighQuality);
+            return Scale(own, gotWidth, gotHeight, width, height, straight: true);
         }
 
-        /// <summary>A still file whole, as straight Bgra32 at its own size,
-        /// or past the budget at the largest smaller size its decoder makes,
-        /// no smaller than <paramref name="atLeastWidth"/> by
-        /// <paramref name="atLeastHeight"/> where it can.</summary>
+        /// <summary>A still file whole, as straight Bgra32. Its size is its
+        /// own, or a smaller one its decoder makes that is no smaller than
+        /// <paramref name="atLeastWidth"/> by
+        /// <paramref name="atLeastHeight"/>: a JPEG at a half, a quarter or
+        /// an eighth, which is where WIC's scaler starts a JPEG from too, and
+        /// a JPEG or WebP past the budget at the largest size within it.
+        /// The file's own color profile is converted to sRGB, as WPF
+        /// converts it in a decoder's frame and in a BitmapImage, except a
+        /// gray picture's (BitmapImage.cs 513-523).</summary>
         static byte[] DecodeWhole(Picture picture, out int width, out int height, int atLeastWidth, int atLeastHeight)
         {
             using var data = SKData.CreateCopy(picture.Bytes);
             using var codec = SKCodec.Create(data) ?? throw new FileFormatException("The picture no longer decodes.");
             var size = new SKSizeI(picture.Width, picture.Height);
+            if (picture.Kind == Kind.Jpeg && atLeastWidth > 0 && atLeastHeight > 0)
+                foreach (float part in new[] { 0.125f, 0.25f, 0.5f })
+                {
+                    var reduced = codec.GetScaledDimensions(part);
+                    if (reduced.Width < atLeastWidth || reduced.Height < atLeastHeight) continue;
+                    size = reduced;
+                    break;
+                }
             if ((long)size.Width * size.Height > PixelBudget)
             {
                 if (picture.Kind is not (Kind.Jpeg or Kind.Webp)) throw new OverflowException("The picture is larger than the box decodes.");
@@ -238,14 +258,76 @@ namespace BoxModel
             }
             width = size.Width;
             height = size.Height;
-            var info = new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Unpremul);
+            var space = codec.Info.ColorType != SKColorType.Gray8 && HasProfile(picture) ? SKColorSpace.CreateSrgb() : null;
+            var info = new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Unpremul, space);
             var pixels = new byte[checked(width * height * 4)];
             var handle = GCHandle.Alloc(pixels, GCHandleType.Pinned);
             SKCodecResult result;
             try { result = codec.GetPixels(info, handle.AddrOfPinnedObject(), info.RowBytes, new SKCodecOptions(SKZeroInitialized.Yes)); }
             finally { handle.Free(); }
-            if (result != SKCodecResult.Success) throw new FileFormatException("The picture does not decode: " + result + ".");
+            Settle(result, picture.Kind, pixels);
             return pixels;
+        }
+
+        /// <summary>Whether the file carries an ICC profile: a PNG's iCCP
+        /// chunk, a JPEG's APP2 segment or a WebP's ICCP chunk. A PNG's gAMA
+        /// and cHRM are no profile to WPF, and Skia would apply them.</summary>
+        static bool HasProfile(Picture picture)
+        {
+            var b = picture.Bytes;
+            bool Is4(int at, string name) => at + 4 <= b.Length && b[at] == name[0] && b[at + 1] == name[1] && b[at + 2] == name[2] && b[at + 3] == name[3];
+            switch (picture.Kind)
+            {
+                case Kind.Png:
+                    for (long at = 8; at + 8 <= b.Length;)
+                    {
+                        int p = (int)at;
+                        if (Is4(p + 4, "iCCP")) return true;
+                        if (Is4(p + 4, "IDAT")) return false;
+                        at += 12 + (uint)(b[p] << 24 | b[p + 1] << 16 | b[p + 2] << 8 | b[p + 3]);
+                    }
+                    return false;
+                case Kind.Webp:
+                    for (long at = 12; at + 8 <= b.Length;)
+                    {
+                        int p = (int)at;
+                        if (Is4(p, "ICCP")) return true;
+                        if (Is4(p, "VP8 ") || Is4(p, "VP8L")) return false;
+                        long length = (uint)(b[p + 7] << 24 | b[p + 6] << 16 | b[p + 5] << 8 | b[p + 4]);
+                        at += 8 + length + (length & 1);
+                    }
+                    return false;
+                case Kind.Jpeg:
+                    for (int at = 2; at + 4 <= b.Length && b[at] == 0xFF;)
+                    {
+                        if (b[at + 1] == 0xFF) { at++; continue; }
+                        if (b[at + 1] == 0xDA) return false;
+                        if (b[at + 1] == 0xE2 && Is4(at + 4, "ICC_") && Is4(at + 8, "PROF")) return true;
+                        at += 2 + (b[at + 2] << 8 | b[at + 3]);
+                    }
+                    return false;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>What WIC makes of a damaged file, measured on Windows
+        /// with files cut short and files with a byte changed: a PNG, a GIF
+        /// or a JPEG keeps what decoded, with the rest clear in the first
+        /// two and mid-gray in a JPEG. A BMP or a WebP that breaks off gives
+        /// no picture, and the caller gets FileFormatException.</summary>
+        static void Settle(SKCodecResult result, Kind kind, byte[] pixels)
+        {
+            if (result == SKCodecResult.Success) return;
+            if (result is not (SKCodecResult.IncompleteInput or SKCodecResult.ErrorInInput) || kind is Kind.Bmp or Kind.Webp)
+                throw new FileFormatException("The picture does not decode: " + result + ".");
+            if (kind != Kind.Jpeg) return;
+            for (int i = 0; i < pixels.Length; i += 4)
+                if (pixels[i + 3] == 0)
+                {
+                    pixels[i] = pixels[i + 1] = pixels[i + 2] = 128;
+                    pixels[i + 3] = 255;
+                }
         }
 
         // ---- Pixels ----
@@ -301,42 +383,141 @@ namespace BoxModel
             return o;
         }
 
+        /// <summary>A picture as a PNG file, as WPF's PngBitmapEncoder saves
+        /// one: straight values, with alpha where the picture's format has
+        /// it. The file differs in its bytes, since WIC packs it otherwise and
+        /// also writes the dots an inch and the color space, which PadForge
+        /// reads back from no picture of its own.</summary>
+        internal static byte[] EncodePng(BitmapSource source)
+        {
+            if (!Ready) throw new NotSupportedException("The box has no picture library to write a PNG file with.");
+            int width = source.PixelWidth, height = source.PixelHeight;
+            byte[] pixels = Convert(source.PixelsNow, source.Stride, width, height, source.Format, PixelFormats.Bgra32)
+                ?? throw new NotSupportedException("The box writes no PNG file from this picture's pixels.");
+            bool alpha = Is(source.Format, PixelFormats.Bgra32) || Is(source.Format, PixelFormats.Pbgra32);
+            var info = new SKImageInfo(width, height, SKColorType.Bgra8888, alpha ? SKAlphaType.Unpremul : SKAlphaType.Opaque);
+            using var image = SKImage.FromPixelCopy(info, pixels, width * 4);
+            using var png = image?.Encode(SKEncodedImageFormat.Png, 100);
+            return png?.ToArray() ?? throw new IOException("The PNG file was not written.");
+        }
+
         internal static byte Premultiply(byte c, byte a) => (byte)((c * a + 127) / 255);
 
         internal static byte Unpremultiply(byte p, byte a) => a == 0 ? (byte)0 : (byte)Math.Min(255, (p * ((255 << 16) / a)) >> 16);
 
         /// <summary>Bgra32 or Pbgra32 pixels, four bytes a pixel and no
         /// padding, scaled to <paramref name="toWidth"/> by
-        /// <paramref name="toHeight"/>.</summary>
-        internal static byte[] Scale(byte[] pixels, int width, int height, int toWidth, int toHeight, bool premultiplied, BitmapScalingMode mode)
+        /// <paramref name="toHeight"/> as WIC's Fant mode does. The two axes
+        /// are weighed without rounding and each value is rounded once, which
+        /// gave WIC's own bytes for PNG files made smaller and larger. WIC
+        /// scales a <paramref name="straight"/> picture premultiplied, and so
+        /// does this.</summary>
+        internal static byte[] Scale(byte[] pixels, int width, int height, int toWidth, int toHeight, bool straight)
         {
-            var type = premultiplied ? SKAlphaType.Premul : SKAlphaType.Unpremul;
-            var from = new SKImageInfo(width, height, SKColorType.Bgra8888, type);
-            var to = new SKImageInfo(toWidth, toHeight, SKColorType.Bgra8888, type);
             var o = new byte[checked(toWidth * toHeight * 4)];
-            var hs = GCHandle.Alloc(pixels, GCHandleType.Pinned);
-            var hd = GCHandle.Alloc(o, GCHandleType.Pinned);
-            try
+            var across = Fant(width, toWidth);
+            var down = Fant(height, toHeight);
+            int values = toWidth * 4;
+            var sum = new double[values];
+            var source = new byte[width * 4];
+            // The source rows scaled across so far. A target row starts on
+            // the last two the one above it used, so four are enough.
+            var rows = new double[4][];
+            var held = new[] { -1, -1, -1, -1 };
+            for (int y = 0; y < toHeight; y++)
             {
-                using var source = new SKPixmap(from, hs.AddrOfPinnedObject(), width * 4);
-                using var target = new SKPixmap(to, hd.AddrOfPinnedObject(), toWidth * 4);
-                if (!source.ScalePixels(target, Sampling(mode, toWidth < width || toHeight < height)))
-                    throw new InvalidOperationException("The picture does not scale.");
+                Array.Clear(sum);
+                for (int i = 0; i < down[y].Weights.Length; i++)
+                {
+                    double weight = down[y].Weights[i];
+                    if (weight == 0) continue;
+                    int row = down[y].First + i, slot = row & 3;
+                    var line = rows[slot] ??= new double[values];
+                    if (held[slot] != row)
+                    {
+                        Buffer.BlockCopy(pixels, row * width * 4, source, 0, source.Length);
+                        for (int s = 0; straight && s < source.Length; s += 4)
+                            if (source[s + 3] is byte a && a != 255)
+                            {
+                                source[s] = Premultiply(source[s], a);
+                                source[s + 1] = Premultiply(source[s + 1], a);
+                                source[s + 2] = Premultiply(source[s + 2], a);
+                            }
+                        Across(source, across, line);
+                        held[slot] = row;
+                    }
+                    for (int v = 0; v < values; v++) sum[v] += line[v] * weight;
+                }
+                int d = y * values;
+                for (int v = 0; v < values; v++) o[d + v] = (byte)Math.Clamp((int)(sum[v] + 0.5), 0, 255);
             }
-            finally { hs.Free(); hd.Free(); }
-            return o;
+            return straight ? Convert(o, values, toWidth, toHeight, PixelFormats.Pbgra32, PixelFormats.Bgra32) : o;
         }
 
-        /// <summary>Skia's sampling for WPF's scaling mode. HighQuality is
-        /// WIC's Fant, which averages every source pixel under a target
-        /// pixel, and mipmaps stand in for it where the picture shrinks.
-        /// WPF's Unspecified is Linear.</summary>
-        static SKSamplingOptions Sampling(BitmapScalingMode mode, bool shrinks) => mode switch
+        static void Across(byte[] row, Share[] shares, double[] line)
         {
-            BitmapScalingMode.NearestNeighbor => new SKSamplingOptions(SKFilterMode.Nearest, SKMipmapMode.None),
-            BitmapScalingMode.HighQuality => new SKSamplingOptions(SKFilterMode.Linear, shrinks ? SKMipmapMode.Linear : SKMipmapMode.None),
-            _ => new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None),
-        };
+            for (int x = 0; x < shares.Length; x++)
+            {
+                double b = 0, g = 0, r = 0, a = 0;
+                int s = shares[x].First * 4;
+                foreach (double weight in shares[x].Weights)
+                {
+                    b += row[s] * weight; g += row[s + 1] * weight; r += row[s + 2] * weight; a += row[s + 3] * weight;
+                    s += 4;
+                }
+                line[x * 4] = b; line[x * 4 + 1] = g; line[x * 4 + 2] = r; line[x * 4 + 3] = a;
+            }
+        }
+
+        /// <summary>What one target pixel takes along an axis: the source
+        /// pixels from First on, each by its weight.</summary>
+        readonly struct Share
+        {
+            internal Share(int first, double[] weights) { First = first; Weights = weights; }
+            internal readonly int First;
+            internal readonly double[] Weights;
+        }
+
+        /// <summary>The weights of Karl Fant's method ("A Nonaliasing,
+        /// Real-Time Spatial Transform Technique", IEEE Computer Graphics and
+        /// Applications, January 1986) from <paramref name="from"/> pixels to
+        /// <paramref name="to"/>. It walks both rows at once. Each step takes
+        /// what is left of the source pixel or of the target pixel, whichever
+        /// is less, at a value on the line from the source pixel to the next
+        /// one, placed by how much of the source pixel is left.</summary>
+        static Share[] Fant(int from, int to)
+        {
+            var shares = new Share[to];
+            double each = (double)from / to, scale = (double)to / from;
+            double source = 1, target = each;
+            int at = 0, last = from - 1;
+            var weights = new double[(int)Math.Ceiling(each) + 3];
+            for (int x = 0; x < to; x++)
+            {
+                int first = at;
+                Array.Clear(weights);
+                bool filled;
+                do
+                {
+                    filled = source >= target - 1e-12;
+                    double step = filled ? target : source;
+                    weights[at - first] += source * step;
+                    weights[Math.Min(last, at + 1) - first] += (1 - source) * step;
+                    if (filled) source -= step;
+                    else
+                    {
+                        target -= step;
+                        source = 1;
+                        at = Math.Min(last, at + 1);
+                    }
+                } while (!filled);
+                target = each;
+                var own = new double[Math.Min(last, at + 1) - first + 1];
+                for (int i = 0; i < own.Length; i++) own[i] = weights[i] * scale;
+                shares[x] = new Share(first, own);
+            }
+            return shares;
+        }
 
         /// <summary>WPF's CopyPixels (BitmapSource.cs 634-718): the
         /// rectangle, all of the picture when its width or height is zero,
@@ -465,6 +646,13 @@ namespace BoxModel
             }
         }
 
+        /// <summary>One visual and its children. RenderOptions' scaling and
+        /// edge modes and TextOptions' rendering mode change nothing here:
+        /// WPF acts on them for a UIElement, a FrameworkElement or a
+        /// DrawingGroup alone (UIElement.cs 73-88, FrameworkElement.cs 2398,
+        /// DrawingGroup.cs 862-875), so on Windows PadForge's settings on a
+        /// DrawingVisual leave pictures scaled linearly and edges and text
+        /// smooth.</summary>
         static void Draw(SKCanvas canvas, Visual visual, Dictionary<ImageSource, SKImage> images, int depth)
         {
             if (visual == null || depth > 64) return;
@@ -478,10 +666,7 @@ namespace BoxModel
                         var m = MatrixOf(drawing.Transform);
                         canvas.Concat(in m);
                     }
-                    var mode = drawing.GetValue(RenderOptions.BitmapScalingModeProperty) is BitmapScalingMode b ? b : BitmapScalingMode.Unspecified;
-                    bool aliased = drawing.GetValue(RenderOptions.EdgeModeProperty) is EdgeMode.Aliased;
-                    bool aliasedText = drawing.GetValue(TextOptions.TextRenderingModeProperty) is TextRenderingMode.Aliased;
-                    Play(canvas, drawing.Steps, mode, aliased, aliasedText, images);
+                    Play(canvas, drawing.Steps, images);
                 }
                 if (visual is ContainerVisual container)
                     foreach (var child in container.Children) Draw(canvas, child, images, depth + 1);
@@ -489,7 +674,7 @@ namespace BoxModel
             finally { canvas.RestoreToCount(saved); }
         }
 
-        static void Play(SKCanvas canvas, List<Step> steps, BitmapScalingMode mode, bool aliased, bool aliasedText, Dictionary<ImageSource, SKImage> images)
+        static void Play(SKCanvas canvas, List<Step> steps, Dictionary<ImageSource, SKImage> images)
         {
             if (steps == null) return;
             var pushed = new Stack<int>();
@@ -498,10 +683,10 @@ namespace BoxModel
                 switch (step)
                 {
                     case ShapeStep shape:
-                        DrawShape(canvas, shape, aliased);
+                        DrawShape(canvas, shape);
                         break;
                     case LineStep line:
-                        using (var linePaint = Stroke(line.Pen, aliased))
+                        using (var linePaint = Stroke(line.Pen))
                             if (linePaint != null)
                                 canvas.DrawLine((float)line.From.X, (float)line.From.Y, (float)line.To.X, (float)line.To.Y, linePaint);
                         break;
@@ -509,16 +694,16 @@ namespace BoxModel
                     {
                         var r = image.Rect;
                         if (r.Width <= 0 || r.Height <= 0 || ImageOf(image.Image, images) is not SKImage picture) break;
-                        bool shrinks = r.Width < picture.Width || r.Height < picture.Height;
-                        using var imagePaint = new SKPaint { IsAntialias = !aliased };
-                        canvas.DrawImage(picture, SKRect.Create((float)r.X, (float)r.Y, (float)r.Width, (float)r.Height), Sampling(mode, shrinks), imagePaint);
+                        using var imagePaint = new SKPaint { IsAntialias = true };
+                        canvas.DrawImage(picture, SKRect.Create((float)r.X, (float)r.Y, (float)r.Width, (float)r.Height),
+                            new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None), imagePaint);
                         break;
                     }
                     case TextStep text:
-                        BoxText.Draw(canvas, text.Layout, text.At, aliasedText);
+                        BoxText.Draw(canvas, text.Layout, text.At);
                         break;
                     case PushStep push:
-                        pushed.Push(Push(canvas, push, aliased));
+                        pushed.Push(Push(canvas, push));
                         break;
                     case PopStep:
                         if (pushed.Count > 0) canvas.RestoreToCount(pushed.Pop());
@@ -528,7 +713,7 @@ namespace BoxModel
             while (pushed.Count > 0) canvas.RestoreToCount(pushed.Pop());
         }
 
-        static int Push(SKCanvas canvas, PushStep push, bool aliased)
+        static int Push(SKCanvas canvas, PushStep push)
         {
             if (push.Opacity is double opacity)
             {
@@ -555,7 +740,7 @@ namespace BoxModel
             {
                 using var path = ClipPath(push.Clip);
                 if (path == null) canvas.ClipRect(SKRect.Empty, SKClipOperation.Intersect, false);
-                else canvas.ClipPath(path, SKClipOperation.Intersect, !aliased);
+                else canvas.ClipPath(path, SKClipOperation.Intersect, antialias: true);
             }
             return saved;
         }
@@ -587,7 +772,7 @@ namespace BoxModel
             return path;
         }
 
-        static void DrawShape(SKCanvas canvas, ShapeStep shape, bool aliased)
+        static void DrawShape(SKCanvas canvas, ShapeStep shape)
         {
             var r = SKRect.Create((float)shape.Rect.X, (float)shape.Rect.Y, (float)shape.Rect.Width, (float)shape.Rect.Height);
             void Fill(SKPaint with)
@@ -598,21 +783,21 @@ namespace BoxModel
             }
             if (shape.Fill is SolidColorBrush solid)
             {
-                using var fill = new SKPaint { IsAntialias = !aliased, Style = SKPaintStyle.Fill, Color = ColorOf(solid) };
+                using var fill = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Fill, Color = ColorOf(solid) };
                 Fill(fill);
             }
-            using var stroke = Stroke(shape.Pen, aliased);
+            using var stroke = Stroke(shape.Pen);
             if (stroke != null) Fill(stroke);
         }
 
         /// <summary>A pen in a solid color as Skia's stroke, or null for a
         /// pen the box does not draw.</summary>
-        static SKPaint Stroke(Pen pen, bool aliased)
+        static SKPaint Stroke(Pen pen)
         {
             if (pen == null || pen.Thickness <= 0 || pen.Brush is not SolidColorBrush brush) return null;
             var paint = new SKPaint
             {
-                IsAntialias = !aliased,
+                IsAntialias = true,
                 Style = SKPaintStyle.Stroke,
                 Color = ColorOf(brush),
                 StrokeWidth = (float)pen.Thickness,

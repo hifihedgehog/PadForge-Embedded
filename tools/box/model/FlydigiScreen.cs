@@ -13,10 +13,9 @@
 // 313). The box runs the click in a context that tells the page what
 // changed after each of them, as WPF's bindings show each new value.
 //
-// The dialog's picture parts wait for the box to decode and draw pictures:
-// the preview, Choose Picture and the profile's Choose Picture. Until then
-// a picture the box makes for the screen, the profile's name or number, is
-// one black frame, since the box draws no text.
+// Choose Picture and the profile's Choose Picture take the file the page
+// posted, which the box keeps beside its program while the dialog or the
+// profile holds its path (WithKeptPicture, PageRoot.PictureSteps.cs).
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -71,6 +70,7 @@ namespace PadForge
             dialog.Closed += (_, _) =>
             {
                 dialog.Shut = true;
+                dialog.KeepCopy(null);
                 Common.Input.Flydigi.FlydigiApexService.Changed -= heard;
                 if (ReferenceEquals(settings.FlydigiScreenDialog, dialog)) settings.FlydigiScreenDialog = null;
                 answered(dialog.Answer);
@@ -105,6 +105,8 @@ namespace PadForge.Views
             "FitBoxItems", "FitBoxSelectedIndex", "FitBoxIsEnabled", "ProfilePicturePanelVisible",
             "RemoveProfilePictureButtonVisible", "RemoveProfilePictureButtonIsEnabled", "SizeTextText", "NoteTextText",
             "SendProgressVisible", "SendProgressValue", "StatusTextText", "SendButtonIsEnabled", "CloseButtonContent",
+            "PreviewPngs", "PreviewIntervalMs", "ChoosePictureButtonVisible", "ChoosePictureButtonIsEnabled",
+            "ChooseProfilePictureText", "ChooseProfilePictureButtonIsEnabled",
         };
 
         static readonly System.Reflection.PropertyInfo[] PageProps =
@@ -208,6 +210,44 @@ namespace PadForge.Views
         public bool RemoveProfilePictureButtonVisible => Shows(RemoveProfilePictureButton);
         public bool RemoveProfilePictureButtonIsEnabled => RemoveProfilePictureButton.IsEnabled;
 
+        /// <summary>Choose Picture, which shows for Chosen Picture (172) and
+        /// is off while a send runs (241).</summary>
+        public bool ChoosePictureButtonVisible => Shows(ChoosePictureButton);
+        public bool ChoosePictureButtonIsEnabled => ChoosePictureButton.IsEnabled;
+
+        /// <summary>The profile's Choose Picture's words, the profile's name
+        /// in them, which the button cuts short and its tooltip reads whole
+        /// (68-70), and whether it is on (242).</summary>
+        public string ChooseProfilePictureText => ChooseProfilePictureButton.Content is TextBlock t ? t.Text : null;
+        public bool ChooseProfilePictureButtonIsEnabled => ChooseProfilePictureButton.IsEnabled;
+
+        System.Windows.Media.Imaging.BitmapSource _pngsFirst;
+        List<object> _pngs = new();
+
+        /// <summary>The frames the preview shows, decoded back from what goes
+        /// to the pad (196), each as a PNG (BlissBoxDialogs.Png), none when
+        /// there is no picture (205). The page gets them once and turns them
+        /// itself, where PadForge's timer sets the picture's source frame by
+        /// frame (74 and 229-234).</summary>
+        public IEnumerable PreviewPngs
+        {
+            get
+            {
+                var first = _previewFrames.Count > 0 ? _previewFrames[0] : null;
+                if (!ReferenceEquals(first, _pngsFirst))
+                {
+                    _pngsFirst = first;
+                    _pngs = _previewFrames.Select(f => (object)BlissBoxDialogs.Png(f)).ToList();
+                }
+                return _pngs;
+            }
+        }
+
+        /// <summary>How long each frame shows, ms: the preview timer's
+        /// interval (200), or 0 for one frame, for which PadForge starts no
+        /// timer (198).</summary>
+        public int PreviewIntervalMs => _previewFrames.Count > 1 ? (int)_previewTimer.Interval.TotalMilliseconds : 0;
+
         /// <summary>The frames and the send's time (210-223), and the note
         /// for the pad's model (224).</summary>
         public string SizeTextText => SizeText.Text;
@@ -237,6 +277,48 @@ namespace PadForge.Views
         /// <summary>The settings whose confirm the dialog's questions show
         /// on (AskOnPage), which ShowFlydigiScreenDialog sets.</summary>
         internal ViewModels.SettingsViewModel AsksOn;
+
+        /// <summary>Choose Picture (FlydigiScreenDialog.xaml 64-66) and the
+        /// profile's (71-72), whose file dialog answers with the file the
+        /// page sent (PageRoot.FlydigiScreen.cs).</summary>
+        internal void PressChoosePicture()
+        {
+            if (Shut || !Shows(ChoosePictureButton) || !ChoosePictureButton.IsEnabled) return;
+            ChoosePicture_Click(ChoosePictureButton, new RoutedEventArgs());
+            if (!Shut) Changed();
+        }
+
+        internal void PressChooseProfilePicture()
+        {
+            if (Shut || !Shows(ProfilePicturePanel) || !ChooseProfilePictureButton.IsEnabled) return;
+            ChooseProfilePicture_Click(ChooseProfilePictureButton, new RoutedEventArgs());
+            if (!Shut) Changed();
+        }
+
+        /// <summary>Whether the dialog took a file it was given: as the
+        /// profile's picture, which the profile keeps, or as the chosen
+        /// picture, which it reads again for each fit (187-188).</summary>
+        internal bool HoldsProfilePicture(string file) => Is(_profilePicture, file);
+        internal bool HoldsPicture(string file) => Is(_picturePath, file);
+
+        // The copy the box made of the chosen picture's file.
+        string _copy;
+
+        /// <summary>Takes the copy the box made for Choose Picture, or null
+        /// as the dialog closes. The one before it goes, unless the profile
+        /// took the same file.</summary>
+        internal void KeepCopy(string copy)
+        {
+            if (_copy != null && _copy != copy && !HoldsProfilePicture(_copy))
+            {
+                try { System.IO.File.Delete(_copy); }
+                catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { }
+            }
+            _copy = copy;
+        }
+
+        static bool Is(string stored, string file)
+            => !string.IsNullOrEmpty(stored) && string.Equals(Common.IconPackageManager.ResolvePath(stored), file, StringComparison.Ordinal);
 
         /// <summary>Remove Profile Picture (FlydigiScreenDialog.xaml
         /// 73-75).</summary>
