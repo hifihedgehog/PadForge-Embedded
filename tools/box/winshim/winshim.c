@@ -2953,6 +2953,46 @@ EXPORT int16_t GetAsyncKeyState(int key)
     return (int16_t)((state & 0x80 ? 0x8000 : 0) | (state & 0x40 ? 1 : 0));
 }
 
+/* The evdev node a Raw Input device path names, for the box's own container
+   lookup (model/shims/BoxHidDevices.cs). PadForge reads a device's container
+   from its device path through cfgmgr32 (AudioPassthroughService.cs
+   5829-5862), and a Raw Input path here is a name of the
+   shim's own (device_path, below), which only the node list maps back to a
+   node. Writes /dev/input/ and the node's name for the keyboard or mouse
+   whose path, as GetRawInputDeviceInfoW gives it, equals PATH, found as
+   open_device_path finds it. Returns the length written without its null,
+   or 0 when no node has the path (ERROR_FILE_NOT_FOUND) or the name does
+   not fit (ERROR_INSUFFICIENT_BUFFER, with nothing written). Windows has no
+   such call. */
+EXPORT DWORD BoxRawInputNode(const WCHAR *path, char *node, DWORD size)
+{
+    if (!path || !node || size == 0) {
+        errno = ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    start_reader();
+    char found[32] = "";
+    pthread_mutex_lock(&ui);
+    for (struct node *d = nodes; d && !found[0]; d = d->next)
+        if ((d->keyboard && wide_equal(d->keyboard_path, path)) || (d->mouse && wide_equal(d->mouse_path, path)))
+            snprintf(found, sizeof found, "/dev/input/%s", d->name);
+    pthread_mutex_unlock(&ui);
+    if (!found[0]) {
+        node[0] = 0;
+        errno = ERROR_FILE_NOT_FOUND;
+        return 0;
+    }
+    size_t n = strlen(found);
+    if (n >= size) {
+        node[0] = 0;
+        errno = ERROR_INSUFFICIENT_BUFFER;
+        return 0;
+    }
+    memcpy(node, found, n + 1);
+    errno = 0;
+    return (DWORD)n;
+}
+
 /* ---- hid.dll and kernel32: a HID device by its hidraw node ---- */
 
 /* PadForge opens a controller's HID collection by the path SDL gives the
