@@ -539,7 +539,7 @@
         repeat.appendChild(label(SW.Macro_Dreamcast_Repeat));
         repeat.appendChild(tag(K.valueEdit(src, a, o.repeat, { int: true, cls: "macros-field", label: SW.Macro_Dreamcast_Repeat }), o.pf.repeat));
         repeat.appendChild(settingReset(src, a, o.repeat, SW.Macro_Dreamcast_Repeat, o.pf.repeatReset));
-        part.appendChild(note(o.hint));
+        part.appendChild(note(lessRuled(o.hint)));
         return part;
     }
 

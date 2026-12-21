@@ -1861,12 +1861,30 @@
         out.notes.push("TriggerEffectStop: its note shows the catalog's tooltip");
     }
 
+    // Each type's hints and the Type list's tooltips hold none of the
+    // sentences the page cuts (pages/
+    // pad-macro-actions.js, RULED_OUT and lessRuled): each text drawn
+    // must come back from lessRuled unchanged.
+    var ruledChecked = 0;
+    function ruledClean() {
+        var cut = window.BoxMacroActions && window.BoxMacroActions.lessRuled;
+        if (typeof cut !== "function") throw new Error("the page's lessRuled is missing");
+        var texts = Array.prototype.filter.call(fields.querySelectorAll(".macro-actions-note"), shown)
+            .map(function (n) { return n.textContent; });
+        Array.prototype.forEach.call(pf(fields, 16036).querySelectorAll("option"), function (o) {
+            if (o.title) texts.push(o.title);
+        });
+        return texts.every(function (w) { return cut(w) === w; });
+    }
+
     async function pickType(t, catalog) {
         var choice = list(catalog.Choices).filter(function (c) { return c && c.Type === t.type; })[0];
         if (!choice) throw new Error("the catalog has no " + t.type);
         await B.comboPick(pf(fields, 16036), function (o) { return o.textContent === choice.Label; }, "the Type picker (16036)");
         await waitValue(action, "Type", t.type, "Type");
         await B.waitFor(function () { return M.byId(action.$id)[t.flag] === true; }, 4000, t.flag);
+        await B.waitFor(ruledClean, 2000, t.type + "'s hints and the Type list's tooltips to hold no sentence the page cuts");
+        ruledChecked++;
         return choice;
     }
 
@@ -2069,6 +2087,7 @@
         }
         if (typed.length) {
             out.records.push({ line: 16036, check: "Type " + text(startType) + " to " + typed.map(text).join(", ") + ", each read on a fresh connection" });
+            out.notes.push("no hint drawn and no tooltip in the Type list held a sentence the page cuts, over " + ruledChecked + " types");
         }
 
         // The Type row's reset (16063) puts ButtonPress back.
