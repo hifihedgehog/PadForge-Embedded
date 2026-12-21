@@ -18,9 +18,10 @@
 // 3cff265), and the page cuts them there too.
 //
 // While a send runs, Close, Cancel and Escape ask first (OnClosing,
-// 386-402). The question is the settings' confirm, which
-// pages/pad-shift.js draws. It goes over this window, which ranks under
-// it, since the box refuses the window while the confirm is up.
+// 386-402), and an Apex 4's Send asks before its send (296-299). Each
+// question is the settings' confirm, which pages/pad-shift.js draws. It
+// goes over this window, which ranks under it, since the box refuses the
+// window while the confirm is up.
 //
 // Not drawn: the picture in the preview's frame, Choose Picture and the
 // profile's Choose Picture (35-41, 64-66 and 71-72), which wait for the
