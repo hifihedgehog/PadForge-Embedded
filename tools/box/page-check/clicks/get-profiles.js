@@ -25,8 +25,7 @@
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
     var args = window.__boxClick || {};
-    var DLG = "Views/GetProfilesDialog.xaml", PAGE = "Views/ProfilesPage.xaml", SET = "Views/SettingsPage.xaml",
-        PANEL = "Views/CommunityConfigsPanel.xaml";
+    var DLG = "Views/GetProfilesDialog.xaml", PAGE = "Views/ProfilesPage.xaml", SET = "Views/SettingsPage.xaml";
     var out = B.result(DLG);
     var LQ = String.fromCharCode(0x201C), RQ = String.fromCharCode(0x201D), DOTS = String.fromCharCode(0x2026);
 
@@ -562,9 +561,12 @@
         out.records.push({ line: 68, file: DLG, check: "the three tabs send Tab_Checked with their Tag, and the box checks the tab, shows its body and the foot it takes, each "
             + "read on a fresh connection, with the window " + size + " on Starters and Import a File and " + big + " on Community, in the middle again after "
             + "the change. A click on the checked tab sends nothing" });
-        out.records.push({ line: 239, file: PANEL, check: "Community with Community Configs off shows the cold panel alone, the box's ColdPanelVisible read on a fresh "
-            + "connection, with PadForge's title, the five hosts and Enable Community Configs, which has the focus, and Save Profile and Save and Apply "
-            + "shown and off" });
+        // The panel (132) holds the cold panel and its button
+        // (CommunityConfigsPanel.xaml 239-269). Its record is pushed
+        // with Enable Community Configs' below.
+        var coldCheck = "Community with Community Configs off shows the panel's cold panel alone (CommunityConfigsPanel.xaml 239), the box's "
+            + "ColdPanelVisible read on a fresh connection, with PadForge's title, the five hosts and Enable Community Configs, which has the focus, "
+            + "and Save Profile and Save and Apply shown and off";
 
         // -- A file that is no profile, by the drop zone's click --
         B.step("a refused file");
@@ -710,9 +712,9 @@
         if (got.d.SearchFieldVisible !== true) throw new Error("a fresh connection does not read the search field shown after Enable");
         if (got.d.SaveButtonVisible !== true || got.d.SaveButtonIsEnabled === true || got.d.SaveApplyButtonVisible !== true || got.d.SaveApplyButtonIsEnabled === true)
             throw new Error("the box's foot after Enable is not Save Profile and Save and Apply, both off");
-        out.records.push({ line: 266, file: PANEL, check: "Enable Community Configs sends EnableCommunityConfigs_Click on the panel, and the box turns "
-            + "EnableCommunityConfigLookup on and puts the panel on its games with the search field shown and Save Profile and Save and Apply off, read on "
-            + "a fresh connection. The page hides the cold panel" });
+        out.records.push({ line: 132, file: DLG, check: coldCheck + ". Enable Community Configs (266) sends EnableCommunityConfigs_Click on the panel, "
+            + "and the box turns EnableCommunityConfigLookup on and puts the panel on its games with the search field shown and Save Profile and Save "
+            + "and Apply off, read on a fresh connection. The page hides the cold panel" });
         B.click(footOf(gpFrame(), W.Cancel), "Cancel");
         got = await closes("Cancel on Community");
 
