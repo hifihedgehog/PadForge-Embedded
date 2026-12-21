@@ -86,6 +86,10 @@ cp "$C/pf/PadForge.App/WebAssets/js/layout_view.js" "$p/web/js/"
 mkdir -p "$p/web/fonts"
 cp "$C/pf/PadForge.App/Resources/Fonts/Aurebesh.ttf" "$C/pf/PadForge.App/Resources/Fonts/LICENSE.md" \
     "$C/pf/PadForge.App/Resources/Fonts/ATTRIBUTION.txt" "$p/web/fonts/"
+# PadForge's icon, which its title bar draws before its name
+# (MainWindow.xaml 79-80).
+mkdir -p "$p/web/resources"
+cp "$C/pf/PadForge.App/Resources/PadForge-icon.png" "$p/web/resources/"
 inputs="${INPUTS:-$repo/../inputs}"
 (cd "$inputs/sdl" && sha256sum -c --quiet libSDL3.so.0.sha256) || { echo "SDL in $inputs/sdl does not match its sha256"; exit 1; }
 (cd "$inputs" && sha256sum -c --quiet assets.sha256) || { echo "the art in $inputs/assets does not match assets.sha256"; exit 1; }
