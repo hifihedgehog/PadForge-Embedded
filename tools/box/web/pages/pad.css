@@ -62,6 +62,11 @@
 .pad-preset-picker[hidden] { display: none; }
 .pad-preset-reset { display: flex; flex: none; margin-left: 14px; }
 
+/* The box's Xbox 360 layout pick (pad.js, renderPreset): its label 20
+   after the profile's picker, as the Preset sits 20 after the title. */
+.pad-layout-label { margin-left: 20px; }
+.pad-layout-label[hidden] { display: none; }
+
 /* The power button (2441-2544): StatePill (ControllerIcons.xaml 164-202)
    at 38 tall, 12 before the flame and 16 after the word, the word at 14
    and 204 at most, 12 after line 1's first column. The Halo around it
