@@ -47,7 +47,7 @@ alive() { s=$(awk '/^State:/ { print $2 }' "/proc/$box/status" 2> /dev/null); [ 
 while [ $(( $(date +%s) - start )) -lt "$T" ]; do
     sleep 5
     alive || { echo "t=$(( $(date +%s) - start )) the box exited"; break; }
-    page=$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 http://localhost:8080/ || true)
+    page=$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 http://localhost:8088/ || true)
     bridge=$(pgrep -x usbip-gadget > /dev/null && echo runs || echo none)
     echo "t=$(( $(date +%s) - start )) page $page, hidraw $(held hidraw), event $(held /dev/input/event), bridge $bridge"
 done

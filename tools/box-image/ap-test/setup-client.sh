@@ -48,12 +48,12 @@ def get(host, port, path, host_header):
     return r.status, loc
 try:
     st, loc = get(addrs[0] if addrs else "10.42.0.1", 80, "/generate_204", name)
-    say("port 80 answers %d, location is the setup view: %s" % (st, "yes" if loc == "http://10.42.0.1:8080/setup" else "no"))
+    say("port 80 answers %d, location is the setup view: %s" % (st, "yes" if loc == "http://10.42.0.1:8088/setup" else "no"))
 except Exception as e:
     say("port 80 failed: " + type(e).__name__)
 def page(path):
-    c = http.client.HTTPConnection("10.42.0.1", 8080, timeout=6)
-    c.request("GET", path, headers={"Host": "10.42.0.1:8080"})
+    c = http.client.HTTPConnection("10.42.0.1", 8088, timeout=6)
+    c.request("GET", path, headers={"Host": "10.42.0.1:8088"})
     r = c.getresponse()
     body = r.read()
     c.close()

@@ -39,7 +39,7 @@
 #     (setup_helper.py), which opens a Wi-Fi access point while the box has
 #     no network and joins the network a user picks on the page's setup
 #     view, the redirect on port 80 (setup-redirect), which sends the access
-#     point's visitors to that view and others to the page at port 8080, and
+#     point's visitors to that view and others to the page at port 8088, and
 #     the file that has NetworkManager's dnsmasq answer every name with the
 #     access point's address.
 #  7. Installs the update helper (update_helper.py), which installs an
@@ -354,11 +354,11 @@ if [ "$live" = yes ]; then
         # A restart takes a new helper. The helper it stops closes its access
         # point and leaves the saved networks alone. Another program that
         # holds port 80 keeps the redirect from listening, and the page
-        # still answers at port 8080.
+        # still answers at port 8088.
         if [ "$setup" = yes ]; then
             systemctl restart padforge-embedded-setup.service
             systemctl restart padforge-embedded-setup-redirect.socket ||
-                say "the redirect on port 80 did not start, so the page answers at port 8080 alone"
+                say "the redirect on port 80 did not start, so the page answers at port 8088 alone"
         fi
         # An install the update helper started runs in a unit of its own,
         # so the helper's restart leaves it running.
