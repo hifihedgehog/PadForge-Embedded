@@ -79,6 +79,8 @@
         if (menu && typeof menu.close === "function") menu.close();
         else await escape(document.activeElement || document.body);
         await B.waitFor(function () { return !document.querySelector(".kit-menu-popup"); }, 3000, "the menu to close");
+        made.forEach(function (d) { d.remove(); });
+        made = [];
 
         B.step("a combo box's list");
         location.hash = "#/settings";
