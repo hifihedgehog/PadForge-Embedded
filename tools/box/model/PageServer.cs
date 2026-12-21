@@ -58,7 +58,7 @@ public sealed class PageServer
 
     public sealed class Options
     {
-        public int Port = 8080;
+        public int Port = 8088;
         /// <summary>The address the server takes requests on: every address
         /// by default, or one, such as 127.0.0.1.</summary>
         public string Bind = "*";

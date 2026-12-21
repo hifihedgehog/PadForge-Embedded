@@ -56,7 +56,7 @@ set -u
 T=TDIR
 P=PAYLOAD
 mode=$1
-port=8080
+port=8088
 state=$T/state/box.json
 ip link set lo up || exit 2
 : > $T/serve.log
@@ -229,7 +229,7 @@ def one(got, key):
 
 def page_code(board):
     p = subprocess.run(["curl", "-s", "-o", os.devnull, "-w", "%{http_code}", "--max-time", "4",
-                        "http://%s.local:8080/" % board], capture_output=True, text=True)
+                        "http://%s.local:8088/" % board], capture_output=True, text=True)
     return p.stdout.strip()
 
 

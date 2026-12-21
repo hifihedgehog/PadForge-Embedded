@@ -5,7 +5,7 @@
 # padforge-embedded-redirect-test, listen on a spare PORT from
 # /run/systemd/system, and run the payload's setup-redirect from
 # /run/padforge-embedded-redirect-test. The redirect's target stays port
-# 8080, where the installed box answers. Run as root.
+# 8088, where the installed box answers. Run as root.
 #
 #   redirect-unit-test.sh up PAYLOAD_DIR PORT  install and start the copies
 #   redirect-unit-test.sh check PORT           ask on each of the board's
@@ -55,8 +55,8 @@ for i, a in enumerate(addrs, 1):
     r = c.getresponse()
     r.read()
     loc = r.getheader("Location")
-    print("address %d of %d: %d, to that address at port 8080 with the query %s" % (
-        i, len(addrs), r.status, "yes" if loc == "http://%s:8080/?a=1" % a else "no"))
+    print("address %d of %d: %d, to that address at port 8088 with the query %s" % (
+        i, len(addrs), r.status, "yes" if loc == "http://%s:8088/?a=1" % a else "no"))
 def one(results):
     try:
         s = socket.create_connection(("127.0.0.1", port), timeout=20)
