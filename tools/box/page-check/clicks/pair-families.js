@@ -31,7 +31,6 @@
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
     var args = window.__boxClick || {};
     var FILE = "Views/PairDeviceDialog.xaml";
-    var CS = "Views/PairDeviceDialog.xaml.cs";
     var out = B.result(FILE);
     // PadForge's words (Strings.resx at bb59658c8, line by key).
     var W = {
@@ -140,7 +139,7 @@
                 text(".bp-pair") === W.pair && !q(".bp-pair", dialog()).disabled];
             out.notes.push("DualShock 3 shown: title " + shown[0] + ", paragraph PadForge's " + shown[1] + ", this device in this PC's place " + shown[2]
                 + ", Wii steps hidden " + shown[3] + ", Pair " + shown[4]);
-            record(CS, 69, "picking Sony DualShock 3 titles the dialog Pair a DualShock 3 and shows its paragraph, with this device in this PC's place",
+            record(FILE, 56, "picking Sony DualShock 3 titles the dialog Pair a DualShock 3 and shows its paragraph, with this device in this PC's place (PairDeviceDialog.xaml.cs 69)",
                 shown.every(function (b) { return b === true; }));
             var heldOk = await waitQuestion();
             if (run === "ds3") {
@@ -154,7 +153,7 @@
                 out.notes.push("verdict at " + at() + ": " + (v[0] ? "PadForge's Ready line" : s.textContent === W.ds3Failed ? "PadForge's failed line" : "other")
                     + ", in ember " + v[1] + ", step above shown " + v[2] + ", step above is the register step " + v[3]
                     + ", flame lit " + v[4] + ", request gone " + v[5] + ", Pair hidden " + v[6] + ", Cancel reads Done " + v[7]);
-                record(CS, 159, "Pair on a DualShock 3 runs the pairing: the pad holds this radio's address, BlueZ keeps its record, and the live line says Ready in ember with the register step above it",
+                record(FILE, 44, "Pair on a DualShock 3 runs the pairing: the pad holds this radio's address, BlueZ keeps its record, and the live line says Ready in ember with the register step above it (PairDeviceDialog.xaml.cs 159)",
                     heldOk && v.every(function (b) { return b === true; }));
                 await realClick(q(".bp-cancel", dialog()), W.done);
                 await B.waitFor(function () { return bt().PairOpen === false && !dialog() && !pd(); }, 10000, "Done to close the dialog");
@@ -165,7 +164,7 @@
                 await B.waitFor(function () { return bt().PairOpen === false && !dialog(); }, 10000, "Cancel to close the dialog");
                 await B.sleep(2000);
                 out.notes.push("after Cancel: request answered and gone " + !prompt() + ", none drawn " + !ask() + ", no question named " + !question());
-                record(CS, 392, "Cancel with BlueZ's cable request held closes the dialog, and the box answers the request no, since Pair was never pressed",
+                record(FILE, 41, "Cancel with BlueZ's cable request held closes the dialog, and the box answers the request no, since Pair was never pressed (PairDeviceDialog.xaml.cs 392)",
                     heldOk && !prompt() && !ask() && !question());
             } else {
                 B.step("switch to the Wii with the request held");
@@ -174,7 +173,7 @@
                 var sw2 = [!prompt(), !ask(), text(".pr-dlg-title") === W.wiiTitle,
                     !q(".bp-steps", dialog()).hidden && q(".bp-step-text", dialog()).textContent === W.step1];
                 out.notes.push("after the switch: request answered and gone " + sw2[0] + ", none drawn " + sw2[1] + ", title " + sw2[2] + ", Wii steps shown " + sw2[3]);
-                record(CS, 59, "picking another family with BlueZ's cable request held has the box answer it no, and the Wii's steps show",
+                record(FILE, 53, "picking another family with BlueZ's cable request held has the box answer it no, and the Wii's steps show (PairDeviceDialog.xaml.cs 59)",
                     heldOk && sw2.every(function (b) { return b === true; }));
                 await realClick(q(".bp-cancel", dialog()), W.cancel);
                 await B.waitFor(function () { return bt().PairOpen === false && !dialog(); }, 10000, "Cancel to close the dialog");
@@ -193,7 +192,7 @@
             out.notes.push("verdict at " + at() + ": " + (mv[0] ? "PadForge's failed line" : sm.textContent === W.ds3Success ? "PadForge's Ready line" : "other")
                 + ", in danger ink " + mv[1] + ", step above is the register step " + mv[2] + ", flame unlit " + mv[3]
                 + ", Pair back " + mv[4] + ", list takes a pick again " + mv[5]);
-            record(CS, 177, "Pair on a Move writes this radio into it and reads it back, then stops at the register step with PadForge's failed line, since BlueZ keeps no Move record",
+            record(FILE, 44, "Pair on a Move writes this radio into it and reads it back, then stops at the register step with PadForge's failed line, since BlueZ keeps no Move record (PairDeviceDialog.xaml.cs 177)",
                 mshown && mv.every(function (b) { return b === true; }));
             await realClick(q(".bp-cancel", dialog()), W.cancel);
             await B.waitFor(function () { return bt().PairOpen === false && !dialog(); }, 10000, "Cancel to close the dialog");
@@ -209,7 +208,7 @@
             var looking = sw.textContent === W.nothingYet || sw.textContent === W.searching;
             out.notes.push("searching at " + at() + ": line " + (sw.textContent === W.nothingYet ? "nothing yet" : sw.textContent === W.searching ? "looking" : sw.classList.contains("error") ? "error" : "other")
                 + ", Pair hidden " + q(".bp-pair", dialog()).hidden + ", list takes no pick " + sel.disabled + ", found rows " + qa(".bp-row", dialog()).length);
-            record(CS, 195, "Pair on the Wii family searches: the list and Pair stand down and the live line says it is looking",
+            record(FILE, 44, "Pair on the Wii family searches: the list and Pair stand down and the live line says it is looking (PairDeviceDialog.xaml.cs 195)",
                 looking && q(".bp-pair", dialog()).hidden === true && sel.disabled === true);
             await realClick(q(".bp-cancel", dialog()), W.cancel);
             await B.waitFor(function () { return bt().PairOpen === false && !dialog(); }, 10000, "Cancel to close the dialog");
@@ -223,14 +222,14 @@
             var d3 = [text(".pr-dlg-title") === W.ds3Title, text(".bp-instructions") === p3.InstructionsTextText,
                 text(".bp-instructions").indexOf("this PC") < 0 && text(".bp-instructions").indexOf("this device") >= 0];
             out.notes.push("DualShock 3: title " + d3[0] + ", paragraph the model's " + d3[1] + ", this device in this PC's place " + d3[2]);
-            record(CS, 69, "picking Sony DualShock 3 titles the dialog Pair a DualShock 3 and shows its paragraph, with this device in this PC's place",
+            record(FILE, 56, "picking Sony DualShock 3 titles the dialog Pair a DualShock 3 and shows its paragraph, with this device in this PC's place (PairDeviceDialog.xaml.cs 69)",
                 d3.every(function (b) { return b === true; }));
             await pick(sel, 2, W.move, W.moveTitle);
             var pm = pd();
             var dm = [text(".pr-dlg-title") === W.moveTitle, text(".bp-instructions") === pm.InstructionsTextText,
                 text(".bp-instructions").indexOf("this PC") < 0 && text(".bp-instructions").indexOf("this device") >= 0];
             out.notes.push("Move: title " + dm[0] + ", paragraph the model's " + dm[1] + ", this device in this PC's place " + dm[2]);
-            record(CS, 79, "picking PlayStation Move / Navigation titles the dialog Pair a Move or Navigation Controller and shows its paragraph, with this device in this PC's place",
+            record(FILE, 57, "picking PlayStation Move / Navigation titles the dialog Pair a Move or Navigation Controller and shows its paragraph, with this device in this PC's place (PairDeviceDialog.xaml.cs 79)",
                 dm.every(function (b) { return b === true; }));
             await pick(sel, 0, W.wii, W.wiiTitle);
             var st = qa(".bp-step-text", dialog());
@@ -252,7 +251,7 @@
                 return qa(".bp-found .bp-name", dialog()).some(function (e) { return e.textContent === W.remote && shows(e); });
             }, args.foundMs || 90000);
             out.notes.push("remote listed " + listed + " at " + at());
-            record(CS, 235, "Pair on the Wii family lists a remote its search finds by name under Found", listed);
+            record(FILE, 160, "Pair on the Wii family lists a remote its search finds by name under Found (PairDeviceDialog.xaml.cs 235)", listed);
             await B.sleep(args.afterFoundMs || 20000);
             var sr = q(".bp-status", dialog());
             var paired = sr.textContent === W.paired.replace("{0}", W.remote);
@@ -261,13 +260,13 @@
                 + ", error line " + sr.classList.contains("error") + ", Pair hidden " + (q(".bp-pair", dialog()).hidden === true)
                 + ", Cancel reads Done " + (text(".bp-cancel") === W.done) + ", list takes no pick " + (sel.disabled === true));
             if (paired) {
-                record(CS, 243, "A remote that reads connected on a later pass counts as paired: PadForge's line names it in success ink, Pair stands down and Cancel reads Done (274-275)",
+                record(FILE, 150, "A remote that reads connected on a later pass counts as paired: PadForge's line names it in success ink, Pair stands down and Cancel reads Done (PairDeviceDialog.xaml.cs 243 and 274-275)",
                     sr.classList.contains("success") && q(".bp-pair", dialog()).hidden === true && text(".bp-cancel") === W.done);
                 await realClick(q(".bp-cancel", dialog()), W.done);
                 await B.waitFor(function () { return bt().PairOpen === false && !dialog(); }, 10000, "Done to close the dialog");
                 out.notes.push("closed with Done");
             } else {
-                record(CS, 247, "Pair on the Wii family keeps looking while a listed remote's HID service is not on",
+                record(FILE, 150, "Pair on the Wii family keeps looking while a listed remote's HID service is not on (PairDeviceDialog.xaml.cs 247)",
                     looking && q(".bp-pair", dialog()).hidden === true && sel.disabled === true);
                 await realClick(q(".bp-cancel", dialog()), W.cancel);
                 await B.waitFor(function () { return bt().PairOpen === false && !dialog(); }, 10000, "Cancel to close the dialog");

@@ -625,7 +625,7 @@
         check((await B.fresh()).get(row.$id, "BlissBoxNativeArrows") === true, "a fresh connection reads the switch off");
         await flip(row, false, ARROWS + " off");
         await upIs(vm, false, "at rest with the switch off");
-        out.records.push({ line: 2706, check: ARROWS + " shows on a 3.x PlayStation digital port's row, labeled and tipped with PadForge's words, "
+        out.records.push({ line: 2701, check: ARROWS + " shows on a 3.x PlayStation digital port's row, labeled and tipped with PadForge's words, "
             + "and its switch sets the row's value and then sends NativeArrows_Click: on, the box polls the pad through the port's native channel "
             + "framed for firmware 3 and the pad's Up reads on the port's raw button 10, read on a fresh connection, and off, the button rests" });
         await flip(row, true, ARROWS + " on for the reset");
@@ -639,7 +639,7 @@
         }
         await upIs(vm, false, "at rest after the reset");
         out.notes.push("the reset sent " + text(heard.got.map(function (g) { return g.command; })));
-        out.records.push({ line: 2711, check: ARROWS + "'s reset turns the switch off, and the box stops the poll, so the port's raw button 10 rests" });
+        out.records.push({ line: 2701, check: ARROWS + "'s reset turns the switch off, and the box stops the poll, so the port's raw button 10 rests" });
     }
 
     try {

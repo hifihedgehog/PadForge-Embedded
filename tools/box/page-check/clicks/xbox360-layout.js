@@ -152,9 +152,9 @@
         await B.sleep(hold);
 
         if (args.race === true)
-            out.records.push({ line: 238, check: "the Xbox 360 layout pick written as each of 3 Xbox slots was made again on the wired "
+            out.records.push({ line: 303, check: "the Xbox 360 layout pick written as each of 3 Xbox slots was made again on the wired "
                 + "profile on the loopback host, kept on each, beside a fourth slot's four interfaces, then a pick of four interfaces "
-                + "the port refused with the kept pick shown, and the last slot moved to the interface alone" });
+                + "the port refused with the kept pick shown, and the last slot moved to the interface alone (Xbox360Layouts.Pick, 238)" });
         else
             out.records.push({ line: 303, check: "the Xbox 360 layout pick beside the HIDMaestro profile on 4 Xbox slots on the loopback host: "
                 + "the box's words, 3 picks of the interface alone, a pick of four interfaces the port refused with the kept pick shown, "
