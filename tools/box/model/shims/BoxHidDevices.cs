@@ -91,6 +91,7 @@ namespace PadForge.Common.Input
                         if (mine.TryGetValue(path, out string walked) && walked != link)
                         {
                             mine.Remove(path);
+                            PadForge.Engine.SdlDiagLog.WriteLine($"HIDLIST {path} names another device, left out of this walk");
                             continue;
                         }
                         mine[path] = link;
@@ -98,6 +99,12 @@ namespace PadForge.Common.Input
                     paths.Add(path);
                 }
                 Forget(s_listed, here);
+                string said = string.Join(" ", paths);
+                if (said != s_said)
+                {
+                    s_said = said;
+                    PadForge.Engine.SdlDiagLog.WriteLine($"HIDLIST {paths.Count} node(s): {said}");
+                }
             }
             Forget(mine, here);
             if (moved) HidCollectionRuntime.InvalidateCache();
@@ -110,6 +117,10 @@ namespace PadForge.Common.Input
 
         /// <summary>The same for the last list made on this thread.</summary>
         [ThreadStatic] static Dictionary<string, string> t_listed;
+
+        /// <summary>The last list written to the log, which gets a line each
+        /// time the list changes.</summary>
+        static string s_said;
 
         static void Forget(Dictionary<string, string> kept, HashSet<string> here)
         {
@@ -195,14 +206,25 @@ namespace PadForge.Common.Input
                 link = InputClass + "/" + rawName;
             }
             else return null;
+            Guid answer;
             try
             {
                 string node = FolderOf(link);
-                return node == null ? Guid.Empty : ContainerOfFolder(node);
+                answer = node == null ? Guid.Empty : ContainerOfFolder(node);
             }
-            catch (IOException) { return Guid.Empty; }
-            catch (UnauthorizedAccessException) { return Guid.Empty; }
+            catch (IOException) { answer = Guid.Empty; }
+            catch (UnauthorizedAccessException) { answer = Guid.Empty; }
+            if (!s_answered.TryGetValue(path, out Guid said) || said != answer)
+            {
+                s_answered[path] = answer;
+                PadForge.Engine.SdlDiagLog.WriteLine($"HIDLIST container of {path} through {link}: {answer}");
+            }
+            return answer;
         }
+
+        /// <summary>The last container written to the log for each path,
+        /// which gets a line when it changes.</summary>
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Guid> s_answered = new(StringComparer.OrdinalIgnoreCase);
 
         static Guid ContainerOfFolder(string node)
         {
