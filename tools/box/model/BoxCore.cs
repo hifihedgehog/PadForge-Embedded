@@ -62,8 +62,9 @@ namespace BoxModel
         /// Windows libraries it stands in for. Any other library .NET cannot
         /// find is printed once and left to throw DllNotFoundException.
         /// PadForge's own diagnostic lines, which carry the engine's failures,
-        /// are printed with DIAG before them. <paramref name="line"/> takes
-        /// every line, on whatever thread prints it.</summary>
+        /// are printed with DIAG before them, except its Wii pairing's.
+        /// <paramref name="line"/> takes every line, on whatever thread
+        /// prints it.</summary>
         public static void Prepare(string sdlLibrary, string winshimLibrary, Action<string> line, Action<Exception> seen = null)
         {
             s_sdl = sdlLibrary ?? throw new ArgumentNullException(nameof(sdlLibrary));
@@ -81,8 +82,18 @@ namespace BoxModel
             // (OpenVrConsumerService.cs 356-361).
             AssemblyLoadContext.Default.ResolvingUnmanagedDll += (asker, library) => Resolve(library, asker);
             // SdlDiagLog.cs 89. A null line marks the history's end (84-87).
-            foreach (var (_, l) in SdlDiagLog.Attach((_, l) => { if (l != null) s_line("DIAG " + l.TrimEnd()); }))
-                s_line("DIAG " + l.TrimEnd());
+            foreach (var (_, l) in SdlDiagLog.Attach((_, l) => Diagnostic(l))) Diagnostic(l);
+        }
+
+        /// <summary>Prints one of PadForge's diagnostic lines. The Wii
+        /// pairing's name every Bluetooth device near the box with its
+        /// address, and the PIN, which is this radio's own address. PadForge
+        /// keeps them in memory and writes no pairing log
+        /// (WiiPairingService.cs 375-379), and the box's log is on disk, so
+        /// they stay out of it. BoxWii prints that pairing's steps.</summary>
+        private static void Diagnostic(string line)
+        {
+            if (line != null && !line.StartsWith("WIIPAIR ", StringComparison.Ordinal)) s_line("DIAG " + line.TrimEnd());
         }
 
         /// <summary>The native libraries asked for that the box could not

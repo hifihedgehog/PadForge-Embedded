@@ -1,0 +1,118 @@
+/* What the box's layer over SDL (sdlbox.c) shares with its readers.
+
+   A reader reads a device that SDL's Linux build does not, through the SDL
+   fork's own protocol source, compiled here unchanged (payload.sh takes it
+   from the fork at the commit the box's SDL is built from). It hands SDL one
+   virtual joystick for each pad of the device, so PadForge reads the pad
+   through SDL as on Windows. PadForge and SDL do not change.
+
+   The box holds no SDL headers, so the declarations below are copied from
+   include/SDL3 at the fork's a322fcfced. */
+#ifndef SDLBOX_H
+#define SDLBOX_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#define EXPORT __attribute__((visibility("default")))
+
+/* SDL_joystick.h 109-137 and 480-512 */
+typedef struct SDL_Joystick SDL_Joystick;
+typedef uint32_t SDL_JoystickID;
+#define SDL_JOYSTICK_TYPE_GAMEPAD 1
+#define SDL_JOYSTICK_TYPE_ARCADE_STICK 3
+
+typedef struct SDL_VirtualJoystickDesc
+{
+    uint32_t version;
+    uint16_t type, padding, vendor_id, product_id, naxes, nbuttons, nballs, nhats, ntouchpads, nsensors;
+    uint16_t padding2[2];
+    uint32_t button_mask, axis_mask;
+    const char *name;
+    const void *touchpads, *sensors;
+    void *userdata;
+    void (*Update)(void *userdata);
+    void (*SetPlayerIndex)(void *userdata, int player_index);
+    bool (*Rumble)(void *userdata, uint16_t low, uint16_t high);
+    bool (*RumbleTriggers)(void *userdata, uint16_t left, uint16_t right);
+    bool (*SetLED)(void *userdata, uint8_t red, uint8_t green, uint8_t blue);
+    bool (*SendEffect)(void *userdata, const void *data, int size);
+    bool (*SetSensorsEnabled)(void *userdata, bool enabled);
+    void (*Cleanup)(void *userdata);
+} SDL_VirtualJoystickDesc;
+
+SDL_JoystickID SDL_AttachVirtualJoystick(const SDL_VirtualJoystickDesc *desc);
+bool SDL_DetachVirtualJoystick(SDL_JoystickID id);
+bool SDL_SetJoystickVirtualAxis(SDL_Joystick *joystick, int axis, int16_t value);
+bool SDL_SetJoystickVirtualButton(SDL_Joystick *joystick, int button, bool down);
+bool SDL_SetJoystickVirtualHat(SDL_Joystick *joystick, int hat, uint8_t value);
+SDL_Joystick *SDL_GetJoystickFromID(SDL_JoystickID id);
+SDL_JoystickID SDL_GetJoystickID(SDL_Joystick *joystick);
+void SDL_LockJoysticks(void);
+void SDL_UnlockJoysticks(void);
+
+/* SDL_guid.h, SDL_gamepad.h 365 and 486, SDL_stdinc.h 1515 and 2568 */
+typedef struct SDL_GUID
+{
+    uint8_t data[16];
+} SDL_GUID;
+int SDL_AddGamepadMapping(const char *mapping);
+char *SDL_GetGamepadMappingForGUID(SDL_GUID guid);
+void SDL_free(void *memory);
+uint16_t SDL_crc16(uint16_t crc, const void *data, size_t length);
+
+/* SDL_hints.h 6639, 6656, 6678 and 6699, and the hints the readers take */
+#define SDL_HINT_JOYSTICK_ICADE "SDL_JOYSTICK_ICADE"
+#define SDL_HINT_JOYSTICK_ICADE_DEVICES "SDL_JOYSTICK_ICADE_DEVICES"
+#define SDL_HINT_JOYSTICK_HIDAPI "SDL_JOYSTICK_HIDAPI"
+#define SDL_HINT_JOYSTICK_HIDAPI_USIO "SDL_JOYSTICK_HIDAPI_USIO"
+#define SDL_HINT_JOYSTICK_HIDAPI_USIO_LAYOUT "SDL_JOYSTICK_HIDAPI_USIO_LAYOUT"
+typedef void (*SDL_HintCallback)(void *userdata, const char *name, const char *old_value, const char *new_value);
+const char *SDL_GetHint(const char *name);
+bool SDL_GetHintBoolean(const char *name, bool default_value);
+bool SDL_AddHintCallback(const char *name, SDL_HintCallback callback, void *userdata);
+
+/* SDL_log.h 90-109, 319 and 367 */
+#define SDL_LOG_CATEGORY_INPUT 7
+void SDL_LogDebug(int category, const char *format, ...) __attribute__((format(printf, 2, 3)));
+void SDL_LogWarn(int category, const char *format, ...) __attribute__((format(printf, 2, 3)));
+
+/* One pad a reader gives SDL. The reader fills it in and owns its memory.
+   SDL's joystick lock guards it from pad_attach to pad_detach. */
+struct pad
+{
+    char name[64];
+    char mapping[256];       /* a gamepad mapping's fields after the name, or empty */
+    const char *path;        /* from keep_text, since PadForge copies a path after the call that gave it */
+    uint16_t vendor, product, type, axes, buttons, hats;
+    /* Gives SDL the pad's state. SDL calls it at each update of an open
+       joystick, with its joystick lock held. */
+    void (*update)(struct pad *pad, SDL_Joystick *joystick);
+    SDL_JoystickID id;       /* SDL's, 0 while SDL has no joystick for the pad */
+    struct pad *next;
+};
+
+/* The caller holds SDL's joystick lock for both. */
+bool pad_attach(struct pad *pad);
+void pad_detach(struct pad *pad);
+
+/* A copy of TEXT that lasts as long as the program. The same text gives the
+   same copy, so a device that comes and goes costs one. The caller holds
+   SDL's joystick lock. */
+const char *keep_text(const char *text);
+
+/* The library NAME that lies beside this one, opened. */
+void *open_beside(const char *name);
+
+/* The readers: the iCade's (icade.c) and the Namco USIO's (usio.c). start
+   follows SDL_Init, look runs before each update of SDL's joysticks, and
+   stop comes before SDL_Quit. */
+void icade_start(void);
+void icade_look(void);
+void icade_stop(void);
+void usio_start(void);
+void usio_look(void);
+void usio_stop(void);
+
+#endif
