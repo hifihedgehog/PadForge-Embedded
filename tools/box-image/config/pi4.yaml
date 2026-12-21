@@ -13,6 +13,12 @@ device:
   # usermod, in the rpi-preseed the image carries (rpi-preseed-deb.sh).
   # The development build names it with IGconf_device_user1 (build.sh).
   user1sudo: nopasswd
+  # Every card of the image starts under this name, and at its first boot
+  # takes the last four characters of the board's serial number after it,
+  # unless Raspberry Pi Imager named the board (padforge-embedded-hostname
+  # in the padforge-embedded-firstboot layer). rpi-image-gen's default is
+  # the device class and six random letters (layer/base/device-base.yaml).
+  hostname: padforge-embedded
 
 image:
   layer: image-rpios

@@ -1,0 +1,42 @@
+#!/bin/sh
+# Gives the card a hostname of its own at the first boot: the image's name
+# followed by the last four characters of the board's serial number. Every
+# card written from one image carries the image's name (rpi-image-gen passes
+# IGconf_device_hostname to bdebstrap's --hostname, rpi-image-gen 326, and
+# layer/rpi/misc-skel.yaml puts it in /etc/hosts), so
+# two boxes on one network would answer to one name.
+#
+# The name changes only while /etc/hostname still holds the image's name. A
+# name the user gave in Raspberry Pi Imager reaches /etc/hostname through
+# rpi-preseed before this runs, and stays.
+#
+# The serial is read as rpi-image-gen's microboot reads it for its own
+# names (layer/rpi/microboot/base.d/init/busybox/overlay/etc/init.d/rcS
+# 7-11). A board with no serial keeps the image's name, as microboot does.
+# The files are written as rpi-preseed writes a new name when the image has
+# no imager_custom, and this image has none (apply_system in
+# src/apply/system.sh at 01a35de, atomic_write in src/lib/common.sh).
+
+set -eu
+
+image=$(cat /usr/lib/padforge-embedded-firstboot/image-hostname)
+now=$(cat /etc/hostname 2>/dev/null || true)
+if [ -z "$image" ] || [ "$now" != "$image" ]; then
+  exit 0
+fi
+
+serial=$(cat /proc/device-tree/serial-number 2>/dev/null | tr -d '\0' | tr -dc '0-9A-Za-z' | tr 'A-Z' 'a-z')
+if [ ${#serial} -lt 4 ]; then
+  exit 0
+fi
+name="$image-${serial#"${serial%????}"}"
+
+tmp=$(mktemp /etc/.hostname.XXXXXX)
+printf '%s\n' "$name" > "$tmp"
+chmod 644 "$tmp"
+mv "$tmp" /etc/hostname
+if [ -f /etc/hosts ]; then
+  sed -i "s/^\(127\.0\.1\.1\).*/\1\t$name/" /etc/hosts
+fi
+hostname -F /etc/hostname
+echo "padforge-embedded-hostname: the card's name is now $name"

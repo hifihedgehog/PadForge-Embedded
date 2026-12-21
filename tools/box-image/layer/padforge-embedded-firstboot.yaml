@@ -9,9 +9,12 @@
 #  until Raspberry Pi Imager's SSH setting turns it on, as on Raspberry Pi
 #  OS. The root partition and file system grow to fill the card at the
 #  first boot, as on Raspberry Pi OS (padforge-embedded-resize in the
-#  initramfs and the unit of that name).
+#  initramfs and the unit of that name). Each card takes a hostname of its
+#  own at the first boot (padforge-embedded-hostname).
 # X-Env-Layer-Version: 1.0.0
 # X-Env-Layer-Requires: rpi-preseed,network-manager,device-user-admin,openssh-server,rpi-linux-base
+# X-Env-VarRequires: IGconf_device_hostname
+# X-Env-VarRequires-Valid: string
 #
 # X-Env-VarPrefix: box
 #
@@ -50,6 +53,18 @@ mmdebstrap:
     - chmod 0755 $1/usr/lib/padforge-embedded-firstboot/sshswitch
     - chmod 0644 $1/usr/lib/systemd/system/padforge-embedded-resize.service
     - $BDEBSTRAP_HOOKS/enable-units "$1" padforge-embedded-resize
+    - chmod 0644 $1/usr/lib/systemd/system/padforge-embedded-hostname.service
+    - chmod 0755 $1/usr/lib/padforge-embedded-firstboot/hostname
+    # The hostname unit renames a card only while it still carries the
+    # image's own name, which it reads from this file. bdebstrap writes
+    # /etc/hostname in a hook of its own after every layer's hooks
+    # (MMDebstrap.construct_parameters in bdebstrap 0.7.0, line 329), so the
+    # name comes from the setting, as layer/rpi/misc-skel.yaml takes it.
+    - |-
+      set -eu
+      printf '%s\n' "$IGconf_device_hostname" > "$1/usr/lib/padforge-embedded-firstboot/image-hostname"
+      chmod 0644 "$1/usr/lib/padforge-embedded-firstboot/image-hostname"
+    - $BDEBSTRAP_HOOKS/enable-units "$1" padforge-embedded-hostname
     # rpi-image-gen's openssh-server layer enables sshd, and Debian's default
     # sshd_config takes passwords, so a card Imager writes with a password and
     # SSH off would still take that password over SSH. Raspberry Pi OS ships

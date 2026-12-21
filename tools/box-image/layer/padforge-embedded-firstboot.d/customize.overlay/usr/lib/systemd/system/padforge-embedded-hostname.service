@@ -1,0 +1,28 @@
+# Gives the card a hostname of its own at the first boot
+# (/usr/lib/padforge-embedded-firstboot/hostname). It runs after rpi-preseed,
+# which writes the name the user gave in Raspberry Pi Imager, and before
+# everything that reads or announces the name: NetworkManager sends it to
+# the DHCP server, avahi announces it and does not follow a later change
+# (rpi-preseed's own unit, Before=avahi-daemon.service), BlueZ names the
+# adapter after it, and the box's page server matches the Host header
+# against it (PageServer.cs, NamesThisBox).
+#
+# This image ships an empty /etc/machine-id, which systemd does not count as
+# a first boot, so as padforge-embedded-resize.service does, the unit runs
+# at each boot until it has run once, then disables itself. A boot cut short
+# before the disable runs it again, and it changes nothing the second time,
+# since the name no longer matches the image's.
+[Unit]
+Description=Give the card a hostname of its own on first boot
+After=rpi-preseed.service
+Before=network-pre.target NetworkManager.service avahi-daemon.service
+Before=bluetooth.service padforge-embedded.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/padforge-embedded-firstboot/hostname
+ExecStartPost=/usr/bin/systemctl disable %n
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
