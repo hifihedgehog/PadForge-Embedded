@@ -832,6 +832,39 @@ static void numbered_part(void)
     check(wait_for(&s, &s.outputs, outputs + 1, 1000) && s.output_size == 9 && !memcmp(s.output, out, 9),
           "numbered: the device got it on its output path");
 
+    /* The input queue: a count must be 2 to 512, a flush drops the
+       reports that wait, and a read pending when a report came keeps it. */
+    check(!HidD_SetNumInputBuffers(h, 1) && errno == ERROR_INVALID_PARAMETER && !HidD_SetNumInputBuffers(h, 513)
+              && errno == ERROR_INVALID_PARAMETER,
+          "numbered: 1 or 513 input buffers are refused");
+    report[1] = 31;
+    side_input(&s, report, 9);
+    report[1] = 32;
+    side_input(&s, report, 9);
+    usleep(20000);
+    memset(&ov, 0, sizeof ov);
+    r = ReadFile(h, buffer, sizeof buffer, &n, &ov);
+    check(r && n == 9 && buffer[1] == 31, "numbered: of two reports sent, a read gets the first (result %d, byte 1 %u)", r,
+          buffer[1]);
+    check(HidD_FlushQueue(h), "numbered: the queue flushes");
+    memset(&ov, 0, sizeof ov);
+    r = ReadFile(h, buffer, sizeof buffer, &n, &ov);
+    e = (DWORD)errno;
+    check(!r && e == ERROR_IO_PENDING, "numbered: after the flush a read waits (result %d, error %u)", r, e);
+    report[1] = 33;
+    side_input(&s, report, 9);
+    usleep(20000);
+    check(HidD_SetNumInputBuffers(h, 64), "numbered: 64 input buffers");
+    r = GetOverlappedResult(h, &ov, &n, 0);
+    check(r && n == 9 && buffer[1] == 33,
+          "numbered: the read pending when a report came keeps it, and the flushed second report is gone (result %d, %u bytes, byte 1 %u)",
+          r, n, buffer[1]);
+    memset(&ov, 0, sizeof ov);
+    r = ReadFile(h, buffer, sizeof buffer, &n, &ov);
+    e = (DWORD)errno;
+    check(!r && e == ERROR_IO_PENDING, "numbered: no other report waits (result %d, error %u)", r, e);
+    check(CancelIoEx(h, &ov), "numbered: the last read cancels");
+
     check(CloseHandle(h), "numbered: closed");
     side_destroy(&s);
 }

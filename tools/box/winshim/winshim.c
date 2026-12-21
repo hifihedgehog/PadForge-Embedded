@@ -3827,6 +3827,96 @@ EXPORT BOOL CancelIo(HANDLE file)
     return 1;
 }
 
+/* HidD_SetNumInputBuffers and HidD_FlushQueue, the calls on a handle's
+   input queue (Wine's dlls/hid/hidd.c 117-121 and 174-178). On Windows
+   each handle holds a ring of input reports, 32 unless a count of 2 to
+   512 is set. A new report joins it and drops the oldest when the ring
+   is full, and a read that is pending then ends with the oldest report
+   (Wine's dlls/hidclass.sys/device.c 89, 138-157, 182-216 and 268-283).
+   A hidraw node holds 63 reports for each open file and drops a new one
+   while they are all held (drivers/hid/hidraw.c 570-595, with
+   HIDRAW_BUFFER_SIZE 64 in include/uapi/linux/hidraw.h), and the box can
+   change neither. Here a read pending on the handle takes its report when
+   its caller waits (pending_wait, above), so a report that came while it
+   was pending still waits in the node.
+
+   Under io_lock: ends each read pending on the descriptor's number with a
+   report that waits, as each would have ended when its report came, then
+   takes every other report that waits. Returns 0, or -1 with errno set to
+   a Win32 error once the node fails. */
+static int drop_queue(int fd)
+{
+    static uint8_t raw[HID_REPORT_MAX + 1];
+    pending_sweep();
+    for (struct pending_read **p = &pending_reads; *p;) {
+        if ((*p)->fd == fd && pending_take(*p))
+            pending_end(p);
+        else
+            p = &(*p)->next;
+    }
+    for (;;) {
+        ssize_t n = read(fd, raw, sizeof raw);
+        if (n >= 0)
+            continue;
+        if (errno == EINTR)
+            continue;
+        if (errno == EAGAIN)
+            return 0;
+        errno = hid_error(errno == EIO ? ENODEV : errno);
+        return -1;
+    }
+}
+
+/* HidD_SetNumInputBuffers refuses a count under 2 or over 512 with
+   ERROR_INVALID_PARAMETER, as Wine's hid_queue_resize does (device.c
+   144) and Microsoft's page for the call says (windows-driver-docs-ddi,
+   wdk-ddi-src/content/hidsdi/nf-hidsdi-hidd_setnuminputbuffers.md). A
+   count Windows takes drops the handle's queued reports (device.c
+   147-153). The box keeps no count, since the node's queue stays as it
+   is, so the reports drop even for the count the handle has, which
+   Windows leaves alone (145). PadForge sets a count once, after the open
+   and before the first read (AnalogKeyboardHid.cs 557-559 and 595). */
+EXPORT BOOL HidD_SetNumInputBuffers(HANDLE file, uint32_t count)
+{
+    int fd = hid_fd(file);
+    if (fd < 0) {
+        errno = ERROR_INVALID_HANDLE;
+        return 0;
+    }
+    if (count < 2 || count > 512) {
+        errno = ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    pthread_mutex_lock(&io_lock);
+    int bad = drop_queue(fd);
+    pthread_mutex_unlock(&io_lock);
+    if (!bad)
+        errno = 0;
+    return !bad;
+}
+
+/* HidD_FlushQueue drops every input report the handle's queue holds, and
+   returns TRUE once it has (Microsoft's page for the call,
+   wdk-ddi-src/content/hidsdi/nf-hidsdi-hidd_flushqueue.md). Wine sends
+   IOCTL_HID_FLUSH_QUEUE, which its class driver answers with
+   STATUS_NOT_SUPPORTED (device.c 674-681), so the reference here is
+   Microsoft's. PadForge's analog keyboard channel flushes after its open
+   and before each request (AnalogKeyboardHid.cs 559 and 662-673). */
+EXPORT BOOL HidD_FlushQueue(HANDLE file)
+{
+    int fd = hid_fd(file);
+    if (fd < 0) {
+        errno = ERROR_INVALID_HANDLE;
+        return 0;
+    }
+    pthread_mutex_lock(&io_lock);
+    int bad = drop_queue(fd);
+    pthread_mutex_unlock(&io_lock);
+    if (!bad)
+        errno = 0;
+    return !bad;
+}
+
 /* WriteFile on a hidraw node, as Windows' HID class answers it (device.c
    438-522): byte 0 names the output report, any byte for a device that
    numbers no reports, a buffer shorter than that report fails with
