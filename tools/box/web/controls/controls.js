@@ -928,6 +928,23 @@
         } else if (r.left + w > window.innerWidth - 4) popup.style.left = Math.max(4, window.innerWidth - 4 - w) + "px";
     }
 
+    // WPF places an open popup again each time its content's size changes
+    // (Popup.cs 1871-1876), as when a script's font comes in after a list
+    // that names each language in its own opens. Gives back what ends the
+    // watch.
+    function placeAgainOnResize(popup, place) {
+        if (typeof ResizeObserver !== "function") return function () { };
+        var w = popup.offsetWidth, h = popup.offsetHeight;
+        var ro = new ResizeObserver(function () {
+            if (popup.offsetWidth === w && popup.offsetHeight === h) return;
+            w = popup.offsetWidth;
+            h = popup.offsetHeight;
+            place();
+        });
+        ro.observe(popup);
+        return function () { ro.disconnect(); };
+    }
+
     function widthGroup(name) {
         var boxes = [], most = 0;
         var selects = document.querySelectorAll("select[data-width-group][data-size-to-items]");
@@ -992,7 +1009,7 @@
         select.tabIndex = -1;
         select.parentNode.insertBefore(box, select.nextSibling);
 
-        var popup = null, list = null, items = [], hi = -1, made = null, marked = -1, wheel = null;
+        var popup = null, list = null, items = [], hi = -1, made = null, marked = -1, wheel = null, resized = null;
         var guardsMappings = select.getAttribute("data-closed-keys") === "mappings";
         var ignoreClosedKeys = guardsMappings || select.getAttribute("data-closed-keys") === "ignore";
         // IsTextSearchEnabled, true on a ComboBox (wpf ComboBox.cs 45).
@@ -1251,6 +1268,7 @@
             document.body.appendChild(popup);
             UI.upgrade(list);
             place();
+            resized = placeAgainOnResize(popup, place);
             highlightPicked();
             box.classList.add("open");
             box.setAttribute("aria-expanded", "true");
@@ -1436,6 +1454,7 @@
 
         function close() {
             if (!popup) return;
+            if (resized) { resized(); resized = null; }
             // A popup that fades goes on showing for the fade's 150, and
             // takes no pointer (wpf Popup.cs 1668-1695, 1698-1720 and 2901).
             // The select says "dropdownclosed" once the popup is gone, as the
@@ -1756,7 +1775,7 @@
         // started before an edit (_textBoxSelectionStart, 634-640). away:
         // the window lost the focus while the words had it.
         var words = [], picked = -1, hi = -1, text = input.value, before = 0, composing = false, away = false;
-        var popup = null, list = null, items = [], wheel = null;
+        var popup = null, list = null, items = [], wheel = null, resized = null;
         // String.Equals with CurrentCulture (ComboBox.cs 733-742).
         var sameWords = new Intl.Collator(undefined, { sensitivity: "variant" });
 
@@ -1957,6 +1976,7 @@
             document.body.appendChild(popup);
             UI.upgrade(list);
             place();
+            resized = placeAgainOnResize(popup, place);
             input.select();
             before = 0;
             hi = -1;
@@ -1978,6 +1998,7 @@
 
         function close() {
             if (!popup) return;
+            if (resized) { resized(); resized = null; }
             popup.remove();
             popup = list = null;
             items = [];
