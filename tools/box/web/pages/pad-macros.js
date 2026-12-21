@@ -2210,9 +2210,11 @@
     // ShowLabels (ViewModels/MenuEditorItem.cs 1433-1441), are left out
     // on the box, since what draws over the game on the
     // PC's screen stays off the headless box. PadForge
-    // reads the four only to place, size and fade the menu's window on the
-    // PC's screen (Views/MenuOverlayWindow.xaml.cs 80, 144, 225, 360 and
-    // 583). The head's
+    // reads the four only to place, size and fade windows on the PC's
+    // screen, the menu's (Views/MenuOverlayWindow.xaml.cs 80, 144, 225,
+    // 360 and 583) and a keyboard menu's on-screen keyboard
+    // (OnScreenKeyboardWindow.xaml.cs 165, 168 and 751). That undoes item
+    // 10 of the earlier choices. The head's
     // tooltip is enabled only on a keyboard menu (17326-17327), a style
     // the page leaves out. Show Labels stays, since it reaches the web
     // controller's Web Menus (Services/WebMenusService.cs 182), and it

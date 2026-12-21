@@ -9,7 +9,7 @@
 //
 // In the window the run empties the name and presses Save, types a name
 // and presses Enter, which asks for an input in Hold, picks the first
-// input the picker lists, picks an emoji through the icon picker, opens
+// input the picker lists, opens
 // More, picks Toggle, types a delay and a hex color, and presses Save
 // (ShiftActivatorDialog.xaml.cs 895-1032). Each write goes to the box as
 // the page sends it, and the run reads it back on a fresh connection.
@@ -23,11 +23,11 @@
 // focus first, as the browser does for a press. A page that is not the
 // active window, as box-click.py's headless one is, raises no blur as the
 // keyboard leaves a box, so the run raises it, as the kit's leave does.
-// Save moves the keyboard to the part its hint names (925-956), the icon
-// picker gives it back to the icon button (IconPicker.xaml.cs 289-303),
-// and a closed window gives it back to the control that held it before.
+// Save moves the keyboard to the part its hint names (925-956), and a
+// closed window gives it back to the control that held it before. The
+// icon button is not on the page (pages/pad-shift.js, nameRow).
 //
-// At the end the run closes whatever it left open: the icon picker by
+// At the end the run closes whatever it left open: an icon picker by
 // Dismiss on the pad's IconPicker, the window by Cancel, a confirm by
 // Cancel. It shows Base, deletes each layer it added through PadForge's
 // confirm, and removes the slot if it made it, whatever happened before.
@@ -268,33 +268,13 @@
         if (B.comboShows(chip) !== words) throw new Error("the picker's box shows " + text(B.comboShows(chip)));
         record(WIN, 123, "the input picker's first item sends the item: InputComboSelectedItem that input and InputPlaceholderVisible false, read on a fresh connection, and the picker's box shows its name");
 
-        // The icon (96): the icon picker opens from the icon button, an
-        // emoji closes it, and the window shows the emoji.
-        B.step("the icon");
-        var icon = inDlg(".sh-icon-button");
-        var glyphWas = win().IconPickerGlyphText;
-        var g3 = await heard(function () { return press(icon, "the icon button"); });
-        if (said(g3) !== "IconPickerButton_Click" || g3[0].id !== w0.$id) throw new Error("the icon button sent " + said(g3) + ", not IconPickerButton_Click on the window");
-        await B.waitFor(function () { return !!pk(); }, 8000, "the pad's IconPicker on the page's model");
-        var tiles = await B.waitFor(function () {
-            var t = [].slice.call(document.querySelectorAll(".icon-picker-layer > .icon-picker .icon-picker-emoji .icon-picker-grid > .icon-picker-tile"));
-            return t.length && t;
-        }, 5000, "the picker's emoji");
-        var tile = tiles.filter(function (t) { var a = t.getAttribute("aria-label"); return a && a !== glyphWas; })[0];
-        if (!tile) throw new Error("the picker holds no emoji the run can pick");
-        var glyph = tile.getAttribute("aria-label");
-        B.click(tile, "emoji " + (tiles.indexOf(tile) + 1));
-        await B.waitFor(function () { return !pk(); }, 8000, "the pad's IconPicker null after the emoji");
-        await B.waitFor(function () { var w = win(); return w && w.IconPickerGlyphText === glyph; }, 8000, "the emoji on the window");
-        await B.waitFor(function () { var gl = inDlg(".sh-icon-glyph"); return shown(gl) && gl.textContent === glyph; }, 3000, "the icon button to show the emoji");
-        await B.waitFor(function () { return document.activeElement === inDlg(".sh-icon-button"); }, 3000, "the keyboard back on the icon button, not on " + where());
-        await boxReads("after the emoji", function (f) {
-            var w = fWin(f);
-            if (!w || w.IconPickerGlyphText !== glyph || w.IconPickerGlyphVisible !== true) return "reads the window without the emoji";
-            if (f.get(pad.$id, "IconPicker")) return "reads the picker open";
-        });
-        record(WIN, 96, "the icon button sends IconPickerButton_Click on the window, which opens the pad's IconPicker. Emoji " + (tiles.indexOf(tile) + 1) + " of " + tiles.length +
-            " closes it: IconPickerGlyphText that emoji, read on a fresh connection, the button shows it and takes the keyboard back");
+        // The icon button (96-108) is left out of the page
+        // (pages/pad-shift.js, nameRow): the name row holds its
+        // label and the name, and Save keeps the icon the window opened with.
+        B.step("the name row");
+        if (inDlg(".sh-icon-button")) throw new Error("the name row shows an icon button");
+        var glyph = win().IconPickerGlyphText;
+        out.notes.push("the name row shows no icon button");
 
         // More (208), then Toggle (216): the rows Toggle shows.
         B.step("More");

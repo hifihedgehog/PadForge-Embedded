@@ -34,6 +34,7 @@
         Dashboard_Slot: "Slot",                                      // 386
         Extras_Title: "Extras",                                      // 438
         Extras_Subtitle: "Optional features. Each one stays out of the way until you turn it on.", // 439
+        Extras_OnCount_Format: "{0} of {1} on",                    // 440
         Extras_Group_Play: "More Ways to Play",                      // 441
         Extras_Group_Send: "Send It Elsewhere",                      // 442
         Extras_Tile_WebController: "Use a phone or tablet as a controller.", // 445
@@ -478,14 +479,25 @@
         count.setAttribute("role", "status");
         head.appendChild(count);
         view.appendChild(head);
+        // The count is PadForge's ExtrasOnLead, ExtrasOnNumber, ExtrasOnTail
+        // and ExtrasOnSpoken (DashboardViewModel.Home.cs 301-317):
+        // Extras_OnCount_Format split around the number as SplitAroundPlace
+        // splits it (SettingsViewModel.cs 2363-2371). The number and the
+        // total are the catalog's, in place of PadForge's fifteen, as Home
+        // counts (home.js, extrasOf), since the box leaves some out. A left
+        // out extra whose switch is on, as the Overlays' is by default,
+        // counts on neither page.
         function counted() {
+            var on = String(EXTRAS.filter(function (x) { return m.vm[x.on] === true; }).length);
+            var total = String(EXTRAS.length), f = W.Extras_OnCount_Format, at = f.indexOf("{0}");
+            function place(t) { return t.split("{1}").join(total); }
             count.textContent = "";
-            count.appendChild(document.createTextNode(str(m.vm.ExtrasOnLead)));
-            count.appendChild(S.h("span", "ex-count-number", str(m.vm.ExtrasOnNumber)));
-            count.appendChild(document.createTextNode(str(m.vm.ExtrasOnTail)));
-            count.setAttribute("aria-label", str(m.vm.ExtrasOnSpoken));
+            count.appendChild(document.createTextNode(place(at < 0 ? f : f.substring(0, at))));
+            count.appendChild(S.h("span", "ex-count-number", on));
+            count.appendChild(document.createTextNode(place(at < 0 ? "" : f.substring(at + 3))));
+            count.setAttribute("aria-label", place(f.split("{0}").join(on)));
         }
-        m.src.watch(m.vm, ["ExtrasOnLead", "ExtrasOnNumber", "ExtrasOnTail", "ExtrasOnSpoken"], counted);
+        m.src.watch(m.vm, EXTRAS.map(function (x) { return x.on; }), counted);
         counted();
         GROUPS.forEach(function (g) {
             var extras = EXTRAS.filter(function (x) { return x.group === g.key; });
