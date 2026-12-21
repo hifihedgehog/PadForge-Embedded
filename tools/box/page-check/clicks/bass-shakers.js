@@ -6,18 +6,22 @@
 // deletes it at the end, whatever happened before. What it checks:
 // - The head's words, the whole controller's chip and Reset All, and the
 //   status line the box's meter timer writes once the section is on the
-//   page (PadPage.xaml.cs 2787-2859): Audio output is not running.
+//   page (PadPage.xaml.cs 2787-2859): Audio output is not running. With the
+//   switch on, the box's reconcile opens its renderer on the default device
+//   (RumbleAudioService.cs 334-380 and 515-545), and the line reads Playing
+//   to and that device's name.
 // - The switch writes RumbleAudioEnabled, the card's controls rest while it
 //   is off, and its reset turns it off.
 // - Opening Output Device sends RefreshRumbleAudioEndpoints, and the list
-//   holds System Default: the box finds no Windows render endpoint, and
-//   PadForge's own catch leaves that one choice (PadViewModel.cs
-//   7751-7799).
+//   holds System Default and then the box's playback devices, which ALSA's
+//   cards give it (model/shims/BoundaryAudioEndpoints.cs). The run picks
+//   System Default.
 // - Channel Mode, Master Gain, the Low Motor voice's switch, frequency and
 //   gain, each written and put back by its reset, and Reset All.
-// - Test, Frequency Sweep and Stop send their commands. The box has no
-//   audio sink, so none plays: the notes give each command's time for
-//   reading the box's log after the run.
+// - Test, Frequency Sweep and Stop send their commands. Test runs once the
+//   voice is back at 40 Hz, and the sweep runs for 2.5 s. The notes give
+//   each command's time, for reading a recording of the box's output made
+//   during the run.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
@@ -30,6 +34,7 @@
         scope: "Whole controller", // 1982
         resetAll: "Reset All", // 2400
         inactive: "Audio output is not running.", // 5307
+        active: "Playing to {0}.", // 5308
         systemDefault: "System Default", // 4333
         stereo: "Controller Stereo", // 5314
         mono: "Mono (All Channels)", // 5313
@@ -138,6 +143,14 @@
         await realClick(sw.closest("label.switch-check-box"), "the switch");
         await holds(P(), "RumbleAudioEnabled", true, "RumbleAudioEnabled");
         await B.waitFor(function () { return !master.disabled; }, 3000, "Master Gain to take input");
+        var head0 = W.active.slice(0, W.active.indexOf("{0}")), tail0 = W.active.slice(W.active.indexOf("{0}") + 3);
+        await B.waitFor(function () {
+            var t = words(c.querySelector(".bass-status")) || "";
+            return t.length > head0.length + tail0.length && t.indexOf(head0) === 0 && t.slice(-tail0.length) === tail0;
+        }, 12000, "the status line to read Playing to a device");
+        if (c.querySelector(".bass-status").classList.contains("caution")) throw new Error("the playing status takes the caution color");
+        stamp("Playing");
+        rec(8604, "with the switch on, the status line reads Playing to and the box's default device's name, in the secondary color, once the box's reconcile has opened its renderer");
 
         // -- Output Device --
         B.step("Output Device");
@@ -148,11 +161,13 @@
         heard.stop();
         if (heard.got.length !== 1 || heard.got[0].id !== padId) throw new Error("opening the list sent " + heard.got.length + " refreshes");
         var options = list(P().RumbleAudioEndpointOptions);
-        if (options.length !== 1 || options[0].Id !== "" || options[0].Name !== W.systemDefault || endpoint.options.length !== 1)
+        if (options.length < 2 || options[0].Id !== "" || options[0].Name !== W.systemDefault || endpoint.options.length !== options.length)
             throw new Error("the list holds " + options.length + " options, the page " + endpoint.options.length);
+        var devices = options.slice(1).filter(function (o) { return typeof o.Id === "string" && o.Id.indexOf("playback:") === 0 && o.Name; });
+        if (devices.length !== options.length - 1) throw new Error((options.length - 1 - devices.length) + " options are not the box's playback devices");
         await holds(P(), "RumbleAudioEndpointId", "", "RumbleAudioEndpointId");
-        out.notes.push("Output Device lists " + picked + " alone");
-        rec(8584, "opening Output Device sends RefreshRumbleAudioEndpoints, and the list holds System Default alone, with no Windows render endpoint on the box, picked as RumbleAudioEndpointId empty. Read on a fresh connection");
+        out.notes.push("Output Device lists " + picked + " and " + devices.length + " playback devices");
+        rec(8584, "opening Output Device sends RefreshRumbleAudioEndpoints, and the list holds System Default and then the box's playback devices, picked as RumbleAudioEndpointId empty. Read on a fresh connection");
 
         // -- Channel Mode --
         B.step("Channel Mode");
@@ -191,20 +206,21 @@
         rec(8674, "a voice's gain writes a typed 70, with its meter at 0 with no game feedback. Read on a fresh connection");
         var test = one(lines[0], ".bass-test", "the voice's Test");
         var asked = B.asks(["TestCommand", "RumbleAudioSweepCommand", "RumbleAudioStopTestCommand"]);
-        stamp("Test");
-        B.click(test, "the voice's Test");
         B.click(one(lines[0], ".quiet-reset", "the voice's reset"), "the voice's reset");
         await holds(voice, "Enabled", true, "the voice's Enabled");
         await holds(voice, "FrequencyHz", 40, "the voice's FrequencyHz");
         await holds(voice, "GainPercent", 100, "the voice's GainPercent");
-        rec(8652, "a voice's switch writes Enabled off, its frequency a typed 55, Test sends TestCommand, and its reset puts it back whole, on, 40 Hz and 100. Read on a fresh connection");
+        stamp("Test");
+        B.click(test, "the voice's Test");
+        await B.sleep(2000);
+        rec(8652, "a voice's switch writes Enabled off and its frequency a typed 55, its reset puts it back whole, on, 40 Hz and 100, and Test then sends TestCommand. Read on a fresh connection");
 
         // -- Check the Shakers --
         B.step("Check the Shakers");
         var check2 = rowBy("Check the Shakers");
         stamp("Frequency Sweep");
         B.click(one(check2, ".bass-sweep", "Frequency Sweep"), "Frequency Sweep");
-        await B.sleep(500);
+        await B.sleep(2500);
         stamp("Stop");
         B.click(one(check2, ".bass-stop", "Stop"), "Stop");
         await B.sleep(800);
@@ -212,7 +228,7 @@
         var names = asked.got.map(function (g) { return g.command; }).join(",");
         if (names !== "TestCommand,RumbleAudioSweepCommand,RumbleAudioStopTestCommand") throw new Error("the buttons sent " + names);
         if (asked.got[0].id !== voice.$id || asked.got[1].id !== padId || asked.got[2].id !== padId) throw new Error("a command went to another object");
-        rec(8694, "Frequency Sweep and Stop send RumbleAudioSweepCommand and RumbleAudioStopTestCommand to the controller. No tone plays: the box has no audio sink");
+        rec(8694, "Frequency Sweep and Stop send RumbleAudioSweepCommand and RumbleAudioStopTestCommand to the controller, whose renderer plays on the box's default device");
 
         // -- Reset All --
         B.step("Reset All");
