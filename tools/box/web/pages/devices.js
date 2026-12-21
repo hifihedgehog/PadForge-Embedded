@@ -3585,22 +3585,26 @@
         // opens the computer's file picker for the kinds its open dialog
         // offers first (BlissBoxPak_FileFilter, MainWindow.BlissBox.cs
         // 128), posts the file and sends the Click with its token, and
-        // PadForge's lines confirm before they write it (142-145).
+        // PadForge's lines confirm before they write it (142-145). The
+        // press is for the port selected as it came (26), so it is dropped
+        // when another row is selected by the time the file is posted.
         c.playerTool = tool(W.Devices_BlissBoxPlayer, W.Devices_BlissBoxPlayerTooltip, "BlissBoxPlayer_Click");
         c.dreamcastTool = tool(W.Devices_DreamcastScreen, W.Devices_DreamcastScreenTooltip, "DreamcastScreen_Click");
         c.pakBackupTool = tool(W.Devices_PakBackup, W.Devices_PakBackupTooltip, "PakBackup_Click");
         var restore = c.pakRestoreTool = tool(W.Devices_PakRestore, W.Devices_PakRestoreTooltip, null);
         restore.addEventListener("click", function () {
             var B = window.BoxBlissBox;
+            var row = c.row;
             if (restore.disabled || !B || !src.has(vm, "PakRestore_Click")) return;
             B.pickFile(W.BlissBoxPak_FileFilter, false, function (files) {
-                if (!files.length || src.closed) return;
+                if (!files.length || src.closed || c.row !== row) return;
                 c.pakPosting = true;
                 restore.disabled = true;
                 B.postFiles(files).then(function (tokens) {
                     c.pakPosting = false;
                     restore.disabled = !(c.row && c.row.BlissBoxIdle === true);
-                    if (tokens.length && !src.closed && src.has(vm, "PakRestore_Click")) src.invoke(vm, "PakRestore_Click", { token: tokens[0] });
+                    if (tokens.length && !src.closed && c.row === row && src.has(vm, "PakRestore_Click"))
+                        src.invoke(vm, "PakRestore_Click", { token: tokens[0] });
                 });
             });
         });

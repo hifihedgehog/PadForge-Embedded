@@ -12,22 +12,23 @@
 // - Add Picture... with a VMU Animator .lcd file adds its picture, drawn
 //   in the VMU's two colors, two at once add both, and with nine more the
 //   step takes eight in all, after which Add Picture... rests
-//   (CanAddDreamcastFrame). A PNG, which the box has no decoder for, adds
+//   (CanAddDreamcastFrame). A PNG and a BMP of 48 by 32 black and white
+//   pixels, picked together, add the frames their pixels make
+//   (DreamcastScreenService.cs 555-603). A .png that holds no picture adds
 //   none, and PadForge's handler writes its import-failed line to the
 //   status line.
 // - A picture's button takes that picture away, and Pictures' reset takes
 //   them all.
-// - Show Keyboard Screen: a PNG the box cannot read adds none and writes the
-//   same line. A picture PadForge would keep, a 160 by 43 PNG, set on the
-//   step, is drawn as the monochrome screen draws it, and its button sends
-//   RemoveKeyboardScreenFrame_Click. The box keeps the picture: the remove
-//   counts only the pictures FramePicture decodes (MacroItem.cs
-//   5366-5377), and the box has no image decoder.
-// The run notes that and records no run of the button.
-//   Pictures' reset takes a set picture away.
+// - Show Keyboard Screen: a PNG, a BMP and a JPEG of 160 by 43 black and
+//   white pixels each add a PNG of the screen's size with the same pixels
+//   (KeyboardScreenService.cs 1301-1331), drawn as the monochrome screen
+//   draws it. A file that holds no picture adds none and writes the same
+//   line. A picture's button sends RemoveKeyboardScreenFrame_Click, and the
+//   box takes that picture away, with an entry that is no picture, which
+//   the remove does not count and does not keep (MacroItem.cs 5366-5377).
+//   Pictures' reset takes the rest away.
 // The run removes its macro and its controller at the end, whatever
-// happened before. Run it on the board with the settings copied first and put
-// back after, where the box lists no controller.
+// happened before. Copy the box's settings first and put them back after.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
@@ -88,8 +89,10 @@
         for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
         return btoa(s);
     }
-    // A PNG the browser draws, black at its top left corner on white.
-    function png(w, h) {
+    // A white picture of w by h with the places in dark black, as the
+    // browser writes it in type, or as a BMP of 24 bits a pixel, its rows
+    // from the bottom up.
+    function drawn(w, h, dark) {
         var c = document.createElement("canvas");
         c.width = w;
         c.height = h;
@@ -97,13 +100,69 @@
         g.fillStyle = "#FFFFFF";
         g.fillRect(0, 0, w, h);
         g.fillStyle = "#000000";
-        g.fillRect(0, 0, 1, 1);
-        return c.toDataURL("image/png").split(",")[1];
+        dark.forEach(function (p) { g.fillRect(p % w, Math.floor(p / w), 1, 1); });
+        return c;
     }
-    function pngFile(name) {
-        var bin = atob(png(8, 8)), b = new Uint8Array(bin.length);
+    function fileOf(name, w, h, dark, type) {
+        var bin = atob(drawn(w, h, dark).toDataURL(type, 1).split(",")[1]), b = new Uint8Array(bin.length);
         for (var i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
-        return new File([b], name, { type: "image/png" });
+        return new File([b], name, { type: type });
+    }
+    function bmpFile(name, w, h, dark) {
+        var row = (w * 3 + 3) & ~3, b = new Uint8Array(54 + row * h), d = new DataView(b.buffer);
+        b[0] = 0x42;
+        b[1] = 0x4D;
+        d.setUint32(2, b.length, true);
+        d.setUint32(10, 54, true);
+        d.setUint32(14, 40, true);
+        d.setInt32(18, w, true);
+        d.setInt32(22, h, true);
+        d.setUint16(26, 1, true);
+        d.setUint16(28, 24, true);
+        d.setUint32(34, row * h, true);
+        b.fill(255, 54);
+        dark.forEach(function (p) {
+            var at = 54 + (h - 1 - Math.floor(p / w)) * row + (p % w) * 3;
+            b[at] = b[at + 1] = b[at + 2] = 0;
+        });
+        return new File([b], name, { type: "image/bmp" });
+    }
+    function brokenFile(name) { return new File([new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8])], name, { type: "image/png" }); }
+    // The places of blocks of eight by eight pixels set by each other, which
+    // a JPEG keeps whole.
+    function blocks(w, h) {
+        var dark = [];
+        for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++)
+                if (((x >> 3) + (y >> 3)) % 3 === 0) dark.push(y * w + x);
+        return dark;
+    }
+    // The dark places of a frame the box keeps, with its size, and how many
+    // of its pixels are neither black nor white.
+    async function framePixels(frame) {
+        var img = new Image();
+        img.src = "data:image/png;base64," + frame;
+        await img.decode();
+        var c = document.createElement("canvas");
+        c.width = img.naturalWidth;
+        c.height = img.naturalHeight;
+        var g = c.getContext("2d");
+        g.drawImage(img, 0, 0);
+        var d = g.getImageData(0, 0, c.width, c.height).data, dark = [], other = 0;
+        for (var i = 0; i < d.length; i += 4) {
+            var v = d[i];
+            if (d[i + 3] !== 255 || d[i + 1] !== v || d[i + 2] !== v || (v !== 0 && v !== 255)) other++;
+            else if (v === 0) dark.push(i / 4);
+        }
+        return { width: c.width, height: c.height, dark: dark, other: other };
+    }
+    async function sameFrame(frame, dark, what) {
+        var got = await framePixels(frame);
+        if (got.width !== 160 || got.height !== 43) throw new Error(what + "'s picture is " + got.width + " by " + got.height);
+        if (got.other) throw new Error(what + "'s picture has " + got.other + " pixels that are neither black nor white");
+        var want = dark.slice().sort(function (a, b) { return a - b; });
+        if (got.dark.length !== want.length || got.dark.some(function (p, i) { return p !== want[i]; }))
+            throw new Error(what + "'s dark pixels are not the file's: " + got.dark.length + " for " + want.length);
     }
     function pixel(canvas, x, y) {
         var d = canvas.getContext("2d").getImageData(x, y, 1, 1).data;
@@ -136,12 +195,13 @@
             var r = M.root();
             return r && r.Main && Array.isArray(r.Main.NavControllerItems);
         }, 20000, "the graph's controllers");
-        if (S.navItems().length) throw new Error("the box lists " + S.navItems().length + " controllers at the start: run this where it lists none");
+        var before = S.navItems().map(function (n) { return n.PadIndex; });
+        function mine() { return S.navItems().map(function (n) { return n.PadIndex; }).filter(function (p) { return before.indexOf(p) < 0; }); }
 
         B.step("making the controller and the macro");
         M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: null });
-        await B.waitFor(function () { return S.navItems().length === 1; }, 10000, "the controller in the sidebar");
-        made = S.navItems().map(function (n) { return n.PadIndex; });
+        await B.waitFor(function () { return mine().length === 1; }, 10000, "the controller in the sidebar");
+        made = mine();
         var pi = made[0];
         var pad = await B.waitFor(function () { var p = S.padOf(pi); return p && Array.isArray(p.Macros) && p; }, 15000, "the controller's pad");
         padId = pad.$id;
@@ -178,16 +238,19 @@
         if (Math.round(canvas.getBoundingClientRect().width) !== 96) throw new Error("the picture is " + canvas.getBoundingClientRect().width + " wide");
         await addFiles(14905, [lcd("two.lcd", [1]), lcd("three.lcd", [2])], "Add Picture");
         await holds("DreamcastFrames", [frameOf([0]), frameOf([1]), frameOf([2])].join(","), "three pictures");
-        var before = status();
-        await addFiles(14905, [pngFile("four.png")], "Add Picture");
+        var checks = blocks(48, 32), marks = [0, 47, 100, 48 * 31, 48 * 32 - 1];
+        await addFiles(14905, [fileOf("four.png", 48, 32, checks, "image/png"), bmpFile("five.bmp", 48, 32, marks)], "Add Picture");
+        await holds("DreamcastFrames", [frameOf([0]), frameOf([1]), frameOf([2]), frameOf(checks), frameOf(marks)].join(","), "a PNG's and a BMP's pictures");
+        M.set(M.root().Main, "StatusText", "");
+        await addFiles(14905, [brokenFile("six.png")], "Add Picture");
         await B.waitFor(function () { return status() === W.failed; }, 8000, "the import-failed line");
-        if (frames("DreamcastFrames").length !== 3) throw new Error("the PNG added a picture");
-        out.notes.push("the status line read " + (before === W.failed ? "the same line" : "other words") + " before the PNG");
+        if (frames("DreamcastFrames").length !== 5) throw new Error("a file that holds no picture added one");
         rec(14905, "Add Picture... offers .png, .bmp, .lcd and .vms, adds a VMU Animator .lcd file's picture, two at once in their "
-            + "order, and with a PNG, which the box cannot decode, adds none and writes PadForge's import-failed line. Read on a fresh connection");
+            + "order, a PNG's and a BMP's pixel for pixel, and with a .png that holds no picture adds none and writes PadForge's "
+            + "import-failed line. Read on a fresh connection");
         B.click(pfAll(14918)[0], "the first picture's button");
-        await holds("DreamcastFrames", [frameOf([1]), frameOf([2])].join(","), "the first picture gone");
-        await B.waitFor(function () { return pfAll(14918).length === 2; }, 4000, "two pictures drawn");
+        await holds("DreamcastFrames", [frameOf([1]), frameOf([2]), frameOf(checks), frameOf(marks)].join(","), "the first picture gone");
+        await B.waitFor(function () { return pfAll(14918).length === 4; }, 4000, "four pictures drawn");
         rec(14918, "a picture is drawn 96 by 64 in the VMU's two colors, named Remove Picture, and its button takes it away. Read on a fresh connection");
         B.click(pf(14908), "Pictures' reset");
         await holds("DreamcastFrames", "", "no pictures");
@@ -209,37 +272,46 @@
         await B.waitFor(function () { return shown(pf(15040)); }, 10000, "the Show Keyboard Screen step's fields");
         await rows({ ms: 15063, msReset: 15065, msProp: "ScreenFrameMs", msValue: 250,
             repeat: 15069, repeatReset: 15070, repeatProp: "ScreenRepeat", repeatValue: 0 });
-        M.set(M.root().Main, "StatusText", "");
-        await addFiles(15040, [pngFile("five.png")], "Add Picture");
-        await B.waitFor(function () { return status() === W.failed; }, 8000, "the import-failed line");
-        if (step().ScreenFrames !== "") throw new Error("the PNG added a picture");
+        var screen = blocks(160, 43), dots = [0, 159, 160 * 42, 160 * 43 - 1, 1000];
+        await addFiles(15040, [fileOf("one.png", 160, 43, screen, "image/png"), bmpFile("two.bmp", 160, 43, dots),
+            fileOf("three.jpg", 160, 43, screen, "image/jpeg")], "Add Picture");
+        await B.waitFor(function () { return frames("ScreenFrames").length === 3; }, 8000, "three pictures on the step");
         if (lastAccept !== ".png,.jpg,.jpeg,.bmp,.gif") throw new Error("the picker offers " + lastAccept);
-        rec(15040, "Add Picture... offers .png, .jpg, .jpeg, .bmp and .gif, and with a PNG, which the box cannot decode, adds none "
-            + "and writes PadForge's import-failed line. Read on a fresh connection");
-        var kept = png(160, 43);
-        M.set(step(), "ScreenFrames", kept);
-        await holds("ScreenFrames", kept, "a set picture");
+        var three = frames("ScreenFrames");
+        await holds("ScreenFrames", three.join(","), "three pictures");
+        await sameFrame(three[0], screen, "the PNG");
+        await sameFrame(three[1], dots, "the BMP");
+        await sameFrame(three[2], screen, "the JPEG");
+        M.set(M.root().Main, "StatusText", "");
+        await addFiles(15040, [brokenFile("four.png")], "Add Picture");
+        await B.waitFor(function () { return status() === W.failed; }, 8000, "the import-failed line");
+        if (frames("ScreenFrames").length !== 3) throw new Error("a file that holds no picture added one");
+        rec(15040, "Add Picture... offers .png, .jpg, .jpeg, .bmp and .gif, and a PNG, a BMP and a JPEG of the screen's size each add a PNG "
+            + "with the file's pixels, in their order. A file that holds no picture adds none and writes PadForge's import-failed line. "
+            + "Read on a fresh connection");
         var kpic = await B.waitFor(function () {
-            var b = pfAll(15053)[0], c = b && b.querySelector("canvas");
+            var b = pfAll(15053), c = b.length === 3 && b[1].querySelector("canvas");
             return c && c.width === 160 && c;
-        }, 4000, "the set picture drawn");
+        }, 4000, "the three pictures drawn");
         if (pixel(kpic, 0, 0) !== "31,42,28" || pixel(kpic, 1, 0) !== "191,208,180")
             throw new Error("the picture is drawn " + pixel(kpic, 0, 0) + " and " + pixel(kpic, 1, 0));
-        // An entry that is not base64 is no picture, so the one picture
-        // after it is the first (MacroItem.cs 5366-5377).
-        M.set(step(), "ScreenFrames", "%%%," + kept);
-        await holds("ScreenFrames", "%%%," + kept, "an entry that is no picture before the picture");
-        await B.waitFor(function () { var b = pfAll(15053); return b.length === 1 && b[0].querySelector("canvas").width === 160; }, 4000, "one picture drawn");
+        // An entry that is not base64 is no picture, so the first button is
+        // the picture's after it, and the remove drops the entry with it
+        // (MacroItem.cs 5366-5377).
+        M.set(step(), "ScreenFrames", "%%%," + three.join(","));
+        await holds("ScreenFrames", "%%%," + three.join(","), "an entry that is no picture before the pictures");
+        await B.waitFor(function () { return pfAll(15053).length === 3; }, 4000, "three pictures drawn");
         var heard = B.asks(["RemoveKeyboardScreenFrame_Click"]);
-        B.click(pfAll(15053)[0], "the picture's button");
-        await B.sleep(1500);
-        heard.stop();
+        try {
+            B.click(pfAll(15053)[0], "the first picture's button");
+            await holds("ScreenFrames", [three[1], three[2]].join(","), "the first picture and the entry that is none gone");
+        } finally {
+            heard.stop();
+        }
         if (heard.got.length !== 1 || heard.got[0].id !== padId || !heard.got[0].arg || heard.got[0].arg.index !== 0)
             throw new Error("the picture's button sent " + heard.got.length + " calls");
-        var f = await B.fresh();
-        out.notes.push("Show Keyboard Screen: the picture is drawn 160 by 43 in the LCD's colors, and its button sent "
-            + "RemoveKeyboardScreenFrame_Click with index 0. The box " + (f.get(stepId, "ScreenFrames") === "%%%," + kept ? "kept" : "did not keep")
-            + " the picture, since it decodes no PNG. An entry that is no picture before it left it the first");
+        await B.waitFor(function () { return pfAll(15053).length === 2; }, 4000, "two pictures drawn");
+        rec(15053, "a picture is drawn 160 by 43 in the LCD's colors, and its button takes it away with an entry that is no picture. Read on a fresh connection");
         B.click(pf(15043), "Pictures' reset");
         await holds("ScreenFrames", "", "no pictures");
         rec(15043, "Pictures' reset takes the step's pictures away. Read on a fresh connection");

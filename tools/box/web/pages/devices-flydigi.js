@@ -23,9 +23,10 @@
 // goes over this window, which ranks under it, since the box refuses the
 // window while the confirm is up.
 //
-// Not drawn: the picture in the preview's frame, Choose Picture and the
-// profile's Choose Picture (35-41, 64-66 and 71-72), which wait for the
-// box to decode and draw pictures.
+// The preview (33-42) shows the frames that go to the pad, which the box
+// sends once, as PNGs. An animated picture's frames turn on the page at the
+// time the box's preview timer has (FlydigiScreenDialog.xaml.cs 189-201 and
+// 229-234).
 (function (global) {
     "use strict";
 
@@ -38,10 +39,13 @@
     // words come from the box.
     var W = BoxWords({
         DreamcastScreen_Mode_Label: "Show", // 1603
+        DreamcastScreen_ChoosePicture: "Choose Picture\u2026", // 1618
         DreamcastScreen_RemoveProfilePicture: "Remove Profile Picture", // 1620
         FlydigiScreen_Subtitle: "Nothing reaches the controller until you send.", // 1624
         FlydigiScreen_Fit_Label: "Fit", // 1629
-        FlydigiScreen_Send: "Send" // 1634
+        FlydigiScreen_PictureFilter: "Pictures (*.png, *.jpg, *.bmp, *.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All Files (*.*)|*.*", // 1633
+        FlydigiScreen_Send: "Send", // 1634
+        Pad_Tab_Preview: "Preview" // 437
     });
 
     function model() { return global.padforge && global.padforge.model; }
@@ -63,8 +67,8 @@
     var shown = null;
 
     // A call on the dialog, while it is the one drawn.
-    function call(v, name) {
-        if (shown === v && v.src.has(v.obj, name)) v.src.invoke(v.obj, name);
+    function call(v, name, arg) {
+        if (shown === v && v.src.has(v.obj, name)) v.src.invoke(v.obj, name, arg);
     }
 
     // A picker over the box's names (79-82), bound by SelectedIndex, which
@@ -140,13 +144,70 @@
         return bar;
     }
 
+    // The preview's picture in its frame (33-42): 320 by 160, two pixels
+    // each, clipped to corners of 5, named Preview. Each frame the box sends
+    // shows for the box's interval, and one alone stays.
+    function preview(v, parent) {
+        var d = v.obj, frame = el("div", "fs-preview", null, parent);
+        var img = el("img", "fs-preview-image", null, frame), at = 0, turning = null;
+        img.alt = W.Pad_Tab_Preview;
+        img.width = 320;
+        img.height = 160;
+        function frames() { return list(d.PreviewPngs).filter(function (p) { return typeof p === "string" && p; }); }
+        function stop() {
+            clearInterval(turning);
+            turning = null;
+        }
+        function show() {
+            stop();
+            var f = frames(), ms = typeof d.PreviewIntervalMs === "number" ? d.PreviewIntervalMs : 0;
+            at = 0;
+            img.hidden = !f.length;
+            if (!f.length) {
+                img.removeAttribute("src");
+                return;
+            }
+            img.src = f[0];
+            if (f.length > 1 && ms > 0) turning = setInterval(function () {
+                if (shown !== v) {
+                    stop();
+                    return;
+                }
+                at = (at + 1) % f.length;
+                img.src = f[at];
+            }, ms);
+        }
+        show();
+        v.src.watch(d, ["PreviewPngs", "PreviewIntervalMs"], show);
+        return frame;
+    }
+
+    // Choose Picture and the profile's: the computer's file picker for the
+    // kinds the dialog's file dialog offers first, the file posted, and the
+    // Click sent with its token (pages/devices-bliss.js). One file at a time.
+    function choose(v, b, name) {
+        b.addEventListener("click", function () {
+            var files = global.BoxBlissBox;
+            if (v.posting || b.disabled || !files) return;
+            files.pickFile(W.FlydigiScreen_PictureFilter, false, function (picked) {
+                if (!picked.length || shown !== v) return;
+                v.posting = true;
+                files.postFiles(picked).then(function (tokens) {
+                    v.posting = false;
+                    if (tokens.length) call(v, name, { tokens: tokens });
+                });
+            });
+        });
+    }
+
     // The window (25-85): the preview's frame at the left, 322 by 162 with
     // corners 6, black inside an edge in the pill line, 20 before the
     // column of rows. Show and the source's hint, the fit's row while it
-    // shows, Remove Profile Picture for Profile Picture while the profile
-    // has one, then the frames and the send's time, the note, the send's
-    // bar and the send's line. The foot holds Close, Cancel while a send
-    // runs, and Send, the default, so Enter sends.
+    // shows, Choose Picture for Chosen Picture, the profile's Choose Picture
+    // and Remove Profile Picture for Profile Picture, the latter while the
+    // profile has one, then the frames and the send's time, the note, the
+    // send's bar and the send's line. The foot holds Close, Cancel while a
+    // send runs, and Send, the default, so Enter sends.
     function openDialog(d, before) {
         var Kit = global.BoxPadKit, Win = global.BoxDialogWindow;
         var v = shown = Win.view(d, before);
@@ -156,8 +217,7 @@
         Win.frame(v, str(d.Title), { id: "fs-dlg", cls: "fs-dialog" });
         Win.subtitle(v, W.FlydigiScreen_Subtitle);
         var body = el("div", "fs-body", null, v.body);
-        var preview = el("div", "fs-preview", null, body);
-        preview.setAttribute("aria-hidden", "true");
+        preview(v, body);
         el("div", "fs-gap", null, body);
         var col = el("div", "fs-column", null, body);
         var sourceRow = pickRow(Kit, W.DreamcastScreen_Mode_Label,
@@ -171,6 +231,27 @@
         function fitShown() { fitRow.hidden = d.FitRowVisible !== true; }
         fitShown();
         v.src.watch(d, "FitRowVisible", fitShown);
+        var picture = button("fs-button", W.DreamcastScreen_ChoosePicture);
+        choose(v, picture, "ChoosePicture_Click");
+        col.appendChild(picture);
+        function pictureShown() {
+            picture.hidden = d.ChoosePictureButtonVisible !== true;
+            picture.disabled = d.ChoosePictureButtonIsEnabled !== true;
+        }
+        pictureShown();
+        v.src.watch(d, ["ChoosePictureButtonVisible", "ChoosePictureButtonIsEnabled"], pictureShown);
+        var chooseProfile = button("fs-button fs-choose-profile", null);
+        var chooseText = el("span", "fs-choose-profile-text", null, chooseProfile);
+        choose(v, chooseProfile, "ChooseProfilePicture_Click");
+        col.appendChild(chooseProfile);
+        function chooseShown() {
+            chooseProfile.hidden = d.ProfilePicturePanelVisible !== true;
+            chooseProfile.disabled = d.ChooseProfilePictureButtonIsEnabled !== true;
+            chooseText.textContent = str(d.ChooseProfilePictureText);
+            chooseProfile.title = str(d.ChooseProfilePictureText);
+        }
+        chooseShown();
+        v.src.watch(d, ["ProfilePicturePanelVisible", "ChooseProfilePictureButtonIsEnabled", "ChooseProfilePictureText"], chooseShown);
         var remove = button("fs-button", W.DreamcastScreen_RemoveProfilePicture);
         remove.addEventListener("click", function () { call(v, "RemoveProfilePicture_Click"); });
         col.appendChild(remove);

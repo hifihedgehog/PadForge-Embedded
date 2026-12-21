@@ -17,7 +17,10 @@
 //   token: a file of the wrong size reads PadForge's words for it, and one
 //   of 32,768 bytes asks PadForge's question as the settings' confirm,
 //   whose Cancel writes nothing and whose Restore writes the file and reads
-//   PadForge's words with its name.
+//   PadForge's words with its name. A press belongs to the port selected as
+//   it came (MainWindow.BlissBox.cs 26): with another row picked before the
+//   file is chosen the page posts nothing, and with one picked while the
+//   file is posted it sends no press.
 // - Player Number sends BlissBoxPlayer_Click, the box holds the dialog as
 //   the settings' BlissBoxPlayerDialog and the page shows it with
 //   PadForge's title, the line under it in Linux's words, the port's line,
@@ -88,7 +91,7 @@
     function restoreByte(i) { return ((i * 53) ^ 0xA5 ^ (i >> 7)) & 0xFF; }
     var startHash = location.hash;
     var plainFetch = window.fetch, ownAnchorClick = HTMLAnchorElement.prototype.click, ownInputClick = HTMLInputElement.prototype.click;
-    var offers = [], posts = [];
+    var offers = [], posts = [], held = null;
     var switchedOn = false, picked0 = null;
 
     function list(v) { return Array.isArray(v) ? v : []; }
@@ -166,6 +169,7 @@
                 var rec = { open: head["X-PadForge-Open"] === "1", name: decodeURIComponent(head["X-PadForge-File"] || ""), status: 0 };
                 posts.push(rec);
                 p.then(function (r) { rec.status = r.status; }, function () { rec.status = -1; });
+                if (held) return held.then(function () { return p; });
             }
             return p;
         };
@@ -175,16 +179,24 @@
         HTMLInputElement.prototype.click = ownInputClick;
         window.fetch = plainFetch;
     }
-    // The computer's file picker answered with one file.
-    function answerPicker(file) {
+    // The computer's file picker answered with one file, at once or, with
+    // later, when the run calls the answer it returns.
+    function answerPicker(file, later) {
+        var opened = null;
         HTMLInputElement.prototype.click = function () {
             if (this.type !== "file") return ownInputClick.apply(this, arguments);
             HTMLInputElement.prototype.click = ownInputClick;
-            var dt = new DataTransfer(), input = this;
-            dt.items.add(file);
-            input.files = dt.files;
-            setTimeout(function () { input.dispatchEvent(new Event("change")); }, 0);
+            opened = this;
+            if (!later) setTimeout(answer, 0);
         };
+        function answer() {
+            check(!!opened, "the page opened no file picker");
+            var dt = new DataTransfer();
+            dt.items.add(file);
+            opened.files = dt.files;
+            opened.dispatchEvent(new Event("change"));
+        }
+        return answer;
     }
     function bytesOf(f) {
         var b = new Uint8Array(32768);
@@ -369,6 +381,39 @@
         await statusIs(fill(ST_SIZE, 100), "after a short file");
         check(!asked() && !confirmEl(), "a short file asked the question");
         await idleAgain(row, "after a short file");
+        // Another row picked while the press waits for its file: before the
+        // file is chosen, then while it is posted.
+        var other = list(vm.Devices).filter(function (r) { return r && r !== row && shown(rowElOf(r)); })[0] || null;
+        for (var stage = 0; other && stage < 2; stage++) {
+            var p2 = posts.length, letGo = null, sent = B.asks(["PakRestore_Click"]);
+            var answerNow = answerPicker(new File([bytesOf(restoreByte)], "restore.mpk"), true);
+            if (stage === 1) held = new Promise(function (go) { letGo = go; });
+            try {
+                await press(tool(T.restore[0]), T.restore[0]);
+                await B.sleep(200);
+                if (stage === 1) {
+                    answerNow();
+                    await B.waitFor(function () { return posts.length === p2 + 1 && posts[p2].status === 200; }, 8000, "the file's post");
+                }
+                await press(rowElOf(other).querySelector(".dv-namecell") || rowElOf(other), "another row");
+                await B.waitFor(function () { return vm.SelectedDevice === other; }, 8000, "the other row's pick");
+                await B.sleep(300);
+                if (stage === 0) answerNow();
+                else letGo();
+                await B.sleep(1500);
+            } finally {
+                held = null;
+                if (letGo) letGo();
+                sent.stop();
+            }
+            check(posts.length === p2 + stage, "a restore left before its file " + (stage ? "posted it again" : "was chosen posted the file"));
+            check(sent.got.length === 0, "a restore whose row was left sent PakRestore_Click");
+            check(!asked() && !confirmEl(), "a restore whose row was left asked the question");
+            await pick(vm, row, "the port's row again");
+            await idleAgain(row, "after a restore whose row was left");
+        }
+        out.notes.push(other ? "a restore whose row was left before the file was chosen posted nothing, and one left while the file was posted sent no press"
+            : "the box lists no other device, so no restore was left for another row");
         // The question, canceled, then answered.
         async function ask(answer) {
             var p1 = posts.length, file = new File([bytesOf(restoreByte)], "restore.mpk");
