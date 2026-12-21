@@ -6340,13 +6340,13 @@
       },
       {
         "first": 108,
-        "last": 250
+        "last": 256
       },
       {
-        "text": "        // 251-278: PickPicture, Choose Picture and Choose Picture for the\n        // profile, which read a picture file, and the box decodes none\n        // (BitmapDecoder, WpfShims.Drawing.cs). The page leaves them out."
+        "text": "                // 257: ConfirmDialog.Notice, which shows the notice over\n                // the dialog and waits until it closes (ConfirmDialog.xaml.cs\n                // 67-74). The box shows it on the page and waits the same\n                // way (ConfirmOnPage.Notice, Confirm.cs).\n                ConfirmOnPage.Notice(AsksOn, Strings.Instance.FlydigiScreen_Title, Strings.Instance.DreamcastScreen_ImportFailed);"
       },
       {
-        "first": 279,
+        "first": 258,
         "last": 296
       },
       {
@@ -6381,8 +6381,13 @@
       "109": "internal static string SourceName(FlydigiScreenSource source)",
       "248": "internal static bool CanSend(bool idle, FlydigiScreenPicture picture, Guid device)",
       "251": "private string PickPicture()",
-      "278": "}",
-      "280": "private void RemoveProfilePicture_Click(object sender, RoutedEventArgs e)",
+      "253": "var dialog = new OpenFileDialog { Filter = Strings.Instance.FlydigiScreen_PictureFilter };",
+      "255": "if (FlydigiScreenPictures.FromFile(dialog.FileName, _fit, 1, out _) == null)",
+      "257": "ConfirmDialog.Notice(this, Strings.Instance.FlydigiScreen_Title, Strings.Instance.DreamcastScreen_ImportFailed);",
+      "258": "return null;",
+      "260": "return IconPackageManager.MakeStoredPath(dialog.FileName);",
+      "263": "private void ChoosePicture_Click(object sender, RoutedEventArgs e)",
+      "271": "private void ChooseProfilePicture_Click(object sender, RoutedEventArgs e)",
       "287": "private async void SendButton_Click(object sender, RoutedEventArgs e)",
       "295": "var s = Strings.Instance;",
       "296": "if (Model == FlydigiApexModel.Apex4",

@@ -488,16 +488,26 @@ namespace System.Windows.Media.Imaging
         }
     }
 
-    /// <summary>The box encodes no image file.</summary>
+    /// <summary>Saves a picture as a file. PadForge saves PNG files alone
+    /// (ThemePicture.cs 118 and KeyboardScreenService.cs 1326). With no frame
+    /// a save throws, as WPF's does (BitmapEncoder.cs 335-339, dotnet/wpf at
+    /// 3cff265).</summary>
     [BoxModel.WpfShim]
     public abstract class BitmapEncoder
     {
         public IList<BitmapFrame> Frames { get; } = new List<BitmapFrame>();
-        public void Save(Stream stream) => throw new NotSupportedException("The box encodes no image file.");
+        public abstract void Save(Stream stream);
     }
 
     [BoxModel.WpfShim]
-    public sealed class PngBitmapEncoder : BitmapEncoder { }
+    public sealed class PngBitmapEncoder : BitmapEncoder
+    {
+        public override void Save(Stream stream)
+        {
+            if (Frames.Count == 0) throw new NotSupportedException("Cannot save an image with no frames.");
+            stream.Write(BoxModel.BoxPictures.EncodePng(Frames[0]));
+        }
+    }
 }
 
 namespace System.Windows.Data

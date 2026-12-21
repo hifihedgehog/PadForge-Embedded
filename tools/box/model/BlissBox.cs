@@ -28,7 +28,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using SkiaSharp;
 
 namespace PadForge.ViewModels
 {
@@ -134,19 +133,12 @@ namespace PadForge.Views
         /// <summary>A picture's pixels as the page shows a picture: a PNG
         /// in a data URL, as the Web Controller's QR codes go to the page
         /// (WebControllerQr.cs). Null while there is none, or for a picture
-        /// that is not straight Bgra32, the form ToBitmap gives
-        /// (DreamcastScreenService.cs 634-647).</summary>
+        /// the box writes no PNG from (BoxPictures.EncodePng).</summary>
         internal static string Png(ImageSource source)
         {
             if (source is not BitmapSource bitmap || !BoxModel.BoxPictures.Ready) return null;
-            byte[] pixels = bitmap.PixelsNow;
-            int width = bitmap.PixelWidth, height = bitmap.PixelHeight, stride = bitmap.Stride;
-            if (pixels == null || width <= 0 || height <= 0 || !bitmap.Format.Equals(PixelFormats.Bgra32)
-                || stride < width * 4 || (long)stride * (height - 1) + width * 4 > pixels.Length)
-                return null;
-            using var image = SKImage.FromPixelCopy(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Unpremul), pixels, stride);
-            using var png = image?.Encode(SKEncodedImageFormat.Png, 100);
-            return png == null ? null : "data:image/png;base64," + Convert.ToBase64String(png.ToArray());
+            try { return "data:image/png;base64," + Convert.ToBase64String(BoxModel.BoxPictures.EncodePng(bitmap)); }
+            catch (NotSupportedException) { return null; }
         }
 
         internal static bool Visible(UIElement e) => e.Visibility == Visibility.Visible;
@@ -420,16 +412,6 @@ namespace PadForge.Views
         /// a picture the dialog cannot read (139). The page shows the notice
         /// as the settings' confirm, and the box waits as ConfirmOnPage.Ask
         /// waits (Confirm.cs).</summary>
-        static void NoticeOnPage(string title, string message)
-        {
-            var settings = ShowsOn;
-            if (settings == null) return;
-            var dlg = ConfirmDialog.OpenNotice(title, message);
-            var frame = new System.Windows.Threading.DispatcherFrame();
-            dlg.Closed += (_, _) => frame.Continue = false;
-            settings.ShowConfirmDialog(dlg, () => { });
-            System.Windows.Threading.Dispatcher.PushFrame(frame);
-            if (dlg.ShowsAsDialog) dlg.Cancel();
-        }
+        static void NoticeOnPage(string title, string message) => ConfirmOnPage.Notice(ShowsOn, title, message);
     }
 }
