@@ -3,10 +3,12 @@
 // pairing Windows' Bluetooth settings do for PadForge on a PC.
 // PadForge's PairCommand opens the dialog (DevicesPage.xaml 633-641,
 // MainWindow.xaml.cs 999-1003), and the box holds it open as
-// root.Bluetooth.PairOpen. The families PadForge pairs by itself (Wii,
-// DualShock 3, Move, serial and DJI) join the family list as each is
-// ported. The box's family's words are the box's (root.Bluetooth.Words),
-// and PadForge's where the two share a part.
+// root.Bluetooth.PairOpen. PadForge's Wii, DualShock 3 and Move families
+// follow the box's in the family list, drawn from PadForge's own dialog,
+// which the box runs while the page's is open (root.PairDevice,
+// model/PairDevice.cs). Its serial and DJI families wait
+// until the box reads those controllers. The box's family's words are the
+// box's (root.Bluetooth.Words), and PadForge's where the two share a part.
 //
 // A Bluetooth request (root.Bluetooth.Prompt) shows over any page, since
 // it comes when the other device asks: a code to compare, a PIN or a
@@ -20,12 +22,22 @@
         Common_Cancel: "Cancel",                                     // 63
         Common_Remove: "Remove",                                     // 66
         Home_FirstRun_Connected: "Connected",                        // 375
+        WiiPair_Step1: "Open the battery cover and press the red SYNC button.", // 4615
+        WiiPair_Step2: "Keep the remote near this PC while its lights blink.", // 4616
         WiiPair_Family: "Controller Family",                         // 4621
+        WiiPair_FamilyWii: "Nintendo Wii",                           // 4622
         WiiPair_Pair: "Pair",                                        // 4624
         WiiPair_Found: "Found Controllers",                          // 4626
         WiiPair_SuccessFormat: "Paired {0}. It will show up in your device list.", // 4628
-        WiiPair_NoBluetooth: "No Bluetooth radio found. Connect a Bluetooth adapter and try again." // 4629
+        WiiPair_NoBluetooth: "No Bluetooth radio found. Connect a Bluetooth adapter and try again.", // 4629
+        WiiPair_FamilyDs3: "Sony DualShock 3",                       // 4633
+        MovePair_Family: "PlayStation Move / Navigation"             // 4645
     });
+
+    // What the page reads of PadForge's dialog (model/PairDevice.cs).
+    var OWN = ["BoxFamily", "Family", "FamilyEnabled", "TitleText", "WiiStepsShown", "InstructionsShown",
+        "InstructionsTextText", "StatusShown", "StatusTextText", "StatusBrush", "LastStepShown", "LastStepTextText",
+        "FlameBrush", "FoundShown", "FoundNames", "PairShown", "PairEnabled", "PairContent", "DismissContent"];
 
     var pairShown = null, promptShown = null;
 
@@ -63,8 +75,12 @@
     // The Controller Family row (49-62): its label, the family picker,
     // DialogSelect taking the row's room up to 300 (SettingRow.Fills), and
     // its reset, which puts the first family back (ResetSetting_Click, Tag
-    // Family). The box's family is the only one ported so far.
-    function familyRow(v, Kit, words) {
+    // Family) and takes no click while the list takes no pick (61). The
+    // box's family comes first. PadForge's Wii, DualShock 3 and Move
+    // families follow it (55-57) while the box has PadForge's dialog
+    // (own). pick(n) gets -1 for the box's family, or the family's index
+    // in PadForge's list.
+    function familyRow(Kit, words, pick, reset) {
         var row = Kit.settingRow({ minHeight: 44 });
         var label = S.h("div", "pr-dlg-label", W.WiiPair_Family);
         var select = S.h("select", "bp-family");
@@ -72,33 +88,81 @@
         select.setAttribute("aria-label", W.WiiPair_Family);
         select.style.minWidth = "200px";
         select.style.maxWidth = "300px";
-        var opt = S.h("option", null, str(words.Family));
-        opt.value = "0";
-        select.appendChild(opt);
-        select.selectedIndex = 0;
-        var reset = S.h("button", "ui-button quiet-reset");
-        reset.type = "button";
-        reset.setAttribute("data-ui", "SettingResetButton");
-        reset.setAttribute("data-setting-label", W.WiiPair_Family);
-        reset.addEventListener("click", function () {
+        var button = S.h("button", "ui-button quiet-reset");
+        button.type = "button";
+        button.setAttribute("data-ui", "SettingResetButton");
+        button.setAttribute("data-setting-label", W.WiiPair_Family);
+        button.addEventListener("click", function () { if (!button.disabled) reset(); });
+        select.addEventListener("change", function () { pick(Number(select.value)); });
+        row.add(label, Kit.fillsSlot(select, 300), button);
+        var f = { row: row, select: select, reset: button, own: null };
+        f.families = function (own) {
+            if (f.own === own) return;
+            f.own = own;
+            select.textContent = "";
+            var list = [[-1, str(words.Family)]];
+            if (own) list.push([0, W.WiiPair_FamilyWii], [1, W.WiiPair_FamilyDs3], [2, W.MovePair_Family]);
+            list.forEach(function (o) {
+                var opt = S.h("option", null, o[1]);
+                opt.value = String(o[0]);
+                select.appendChild(opt);
+            });
             select.selectedIndex = 0;
-            refresh(select);
-        });
-        row.add(label, Kit.fillsSlot(select, 300), reset);
-        return row;
+        };
+        f.families(false);
+        return f;
     }
 
-    function openPair(bt, before) {
+    function openPair(bt, before, root) {
         var Kit = global.BoxPadKit, Win = global.BoxDialogWindow;
         var v = pairShown = Win.view(bt, before);
         var words = known(bt.Words) || {};
-        var picked = null, asked = null, rowsSrc = null, lastText = "";
-        v.cancel = function () { call(bt, "ClosePair"); };
-        v.enter = function () { pairPicked(); };
+        var picked = null, asked = null, rowsSrc = null, ownSrc = null, lastText = "", pd = null;
+        // Whether one of PadForge's families shows: while the box's copy of
+        // PadForge's dialog has the box's family off.
+        function own() { return !!pd && pd.BoxFamily === false; }
+        // Cancel, Done and Escape run PadForge's Dismiss_Click (392-397),
+        // whose close also closes the box's dialog (PageRoot.PairDevice.cs).
+        // Enter pairs the box's pick. PadForge's Pair is no default button
+        // (42-44, Dialogs.xaml 41-48), so Enter does not press it.
+        v.cancel = function () {
+            if (pd) call(pd, "Dismiss_Click");
+            else call(bt, "ClosePair");
+        };
+        v.enter = function () { if (!own()) pairPicked(); };
         Win.frame(v, str(words.Title), { id: "bp-dlg", cls: "bp-dialog" });
-        v.body.appendChild(familyRow(v, Kit, words));
-        // The family's paragraph (86-88), 8 under the row.
-        v.body.appendChild(S.h("div", "bp-instructions", str(words.Instructions)));
+        var title = v.frame.querySelector(".pr-dlg-title");
+        var family = familyRow(Kit, words, function (n) {
+            if (pd) call(pd, "PickFamily", { index: n });
+            // The box's search runs while its family shows.
+            call(bt, "Search", n < 0);
+        }, function () {
+            if (pd) call(pd, "ResetSetting_Click", { tag: "Family" });
+            else {
+                family.select.selectedIndex = 0;
+                refresh(family.select);
+            }
+            call(bt, "Search", true);
+        });
+        v.body.appendChild(family.row);
+
+        // The Wii's two steps (64-84), 8 under the row: each number in a
+        // column 20 wide (68 and 77) beside its words, which wrap, the
+        // second 8 under the first.
+        var steps = S.h("div", "bp-steps");
+        [["1.", W.WiiPair_Step1], ["2.", W.WiiPair_Step2]].forEach(function (step) {
+            var r = S.h("div", "bp-step");
+            r.appendChild(S.h("span", "bp-step-number", step[0]));
+            r.appendChild(S.h("span", "bp-step-text", step[1]));
+            steps.appendChild(r);
+        });
+        steps.hidden = true;
+        v.body.appendChild(steps);
+
+        // The family's paragraph (86-88), 8 under the row: the box's words
+        // for its family, and PadForge's InstructionsText for PadForge's.
+        var instructions = S.h("div", "bp-instructions", str(words.Instructions));
+        v.body.appendChild(instructions);
 
         // The live line (132-153): DialogLiveBox 14 under what is over it,
         // the flame 13 by 16 in the wait color, ember once a controller is
@@ -139,6 +203,23 @@
         foundPanel.appendChild(foundFrame);
         v.body.appendChild(foundPanel);
 
+        // PadForge's Found Controllers (155-164): the Wii Remotes its search
+        // has found, a name to a row, each DialogListItemLinks (161).
+        var ownFoundPanel = S.h("div", "bp-panel");
+        var ownFoundHead = S.h("div", "pr-dlg-head3", W.WiiPair_Found);
+        ownFoundHead.setAttribute("role", "heading");
+        ownFoundHead.setAttribute("aria-level", "2");
+        ownFoundPanel.appendChild(ownFoundHead);
+        var ownFoundFrame = S.h("div", "pr-cf-list");
+        var ownFoundList = S.h("div", "bp-scroll bp-found");
+        ownFoundList.setAttribute("role", "list");
+        ownFoundList.setAttribute("aria-label", W.WiiPair_Found);
+        ownFoundList.setAttribute("data-ui", "ScrollViewer");
+        ownFoundFrame.appendChild(ownFoundList);
+        ownFoundPanel.appendChild(ownFoundFrame);
+        ownFoundPanel.hidden = true;
+        v.body.appendChild(ownFoundPanel);
+
         // The paired devices, as the serial family lists the controllers it
         // added (166-192): DialogHead3 over DialogList, at most 168 tall,
         // each row DialogListItemLinks, 42 tall at the least, its name, the
@@ -159,13 +240,19 @@
 
         // The foot (38-46): Cancel, DialogButton, the cancel, then Pair,
         // DialogPrimaryButton, which shows until a pairing runs and comes
-        // back when it ends (ShowWorking, 105-118).
+        // back when it ends (ShowWorking, 105-118). In PadForge's families
+        // both read PadForge's dialog: Cancel reads Done once something
+        // paired (165 and 275), and Pair takes no click while it is
+        // disabled or hidden.
         var cancel = S.h("button", "ui-button pr-dlg-button bp-cancel", W.Common_Cancel);
         cancel.type = "button";
         cancel.addEventListener("click", function () { v.cancel(); });
         var pair = S.h("button", "ui-button ember-primary pr-dlg-button bp-pair", W.WiiPair_Pair);
         pair.type = "button";
-        pair.addEventListener("click", function () { pairPicked(); });
+        pair.addEventListener("click", function () {
+            if (!own()) pairPicked();
+            else if (!pair.hidden && !pair.disabled) call(pd, "Pair_Click");
+        });
         v.foot.appendChild(cancel);
         v.foot.appendChild(pair);
 
@@ -195,7 +282,31 @@
             flame.appendChild(Icons.flame(16, kind === "success" ? "lit" : "cooling"));
         }
 
+        // PadForge's live line as its SetStatus left it (404-432): the words
+        // in the brush it set, the step before a verdict over them, and
+        // the flame lit in ember once something paired. Then its foot.
+        function showOwn() {
+            var brush = str(pd.StatusBrush);
+            var kind = brush === "EmberHotBrush" ? "success" : brush === "DangerInkBrush" ? "error"
+                : brush === "TextFillColorSecondaryBrush" ? "secondary" : "";
+            live.hidden = pd.StatusShown !== true;
+            status.textContent = str(pd.StatusTextText);
+            status.className = "bp-status" + (kind ? " " + kind : "");
+            lastStep.hidden = pd.LastStepShown !== true;
+            lastStep.textContent = str(pd.LastStepTextText);
+            flame.textContent = "";
+            flame.appendChild(Icons.flame(16, str(pd.FlameBrush) === "EmberBrush" ? "lit" : "cooling"));
+            lastText = "";
+            pair.hidden = pd.PairShown !== true;
+            pair.disabled = pd.PairEnabled !== true;
+            pair.textContent = str(pd.PairContent) || W.WiiPair_Pair;
+            refresh(pair);
+        }
+
         function showStatus() {
+            cancel.textContent = pd ? str(pd.DismissContent) || W.Common_Cancel : W.Common_Cancel;
+            if (own()) return showOwn();
+            pair.textContent = W.WiiPair_Pair;
             var b = busy();
             if (asked && !known(asked.d)) asked = null;
             if (asked && asked.d.State !== "") asked.seenBusy = true;
@@ -270,8 +381,8 @@
             found.forEach(function (d, i) { foundList.appendChild(foundRow(d, i)); });
             pairedList.textContent = "";
             paired.forEach(function (d) { pairedList.appendChild(pairedRow(d)); });
-            pairedPanel.hidden = paired.length === 0;
-            foundPanel.hidden = found.length === 0;
+            pairedPanel.hidden = paired.length === 0 || own();
+            foundPanel.hidden = found.length === 0 || own();
             found.concat(paired).forEach(function (d) {
                 rowsSrc.watch(d, ["Name", "State", "IsPaired", "IsConnected", "Problem"], function () { drawRows(); showStatus(); });
             });
@@ -281,11 +392,56 @@
             }
         }
 
+        // The parts that belong to the family shown: the title Family_
+        // SelectionChanged sets (69-73), the Wii's steps or the paragraph,
+        // the box's lists or PadForge's Found Controllers, then the live
+        // line and the foot.
+        function drawOwn() {
+            var on = own();
+            title.textContent = on ? str(pd.TitleText) : str(words.Title);
+            family.families(!!pd);
+            family.select.value = String(on ? pd.Family : -1);
+            family.select.disabled = !!pd && pd.FamilyEnabled !== true;
+            family.reset.disabled = family.select.disabled;
+            refresh(family.select);
+            refresh(family.reset);
+            steps.hidden = !on || pd.WiiStepsShown !== true;
+            instructions.textContent = on ? str(pd.InstructionsTextText) : str(words.Instructions);
+            instructions.hidden = on && pd.InstructionsShown !== true;
+            ownFoundPanel.hidden = !on || pd.FoundShown !== true;
+            ownFoundList.textContent = "";
+            if (on) str(pd.FoundNames).split("\n").filter(Boolean).forEach(function (n) {
+                var r = S.h("div", "bp-row bp-link");
+                r.setAttribute("role", "listitem");
+                r.appendChild(S.h("span", "bp-name", n));
+                ownFoundList.appendChild(r);
+            });
+            drawRows();
+            showStatus();
+        }
+
+        // PadForge's dialog, from when the box has made it to when it goes.
+        function followOwn() {
+            var p = known(root.PairDevice);
+            if (p === pd) return;
+            if (ownSrc) ownSrc.close();
+            ownSrc = null;
+            pd = p;
+            if (pd) {
+                ownSrc = new Kit.Source();
+                ownSrc.watch(pd, OWN, drawOwn);
+            }
+            drawOwn();
+        }
+
         v.src.watch(bt, ["Found", "Paired"], function () { drawRows(); showStatus(); });
         v.src.watch(bt, ["IsSearching", "IsAvailable"], showStatus);
-        v.src.offs.push(function () { if (rowsSrc) rowsSrc.close(); });
-        drawRows();
-        showStatus();
+        v.src.watch(root, "PairDevice", followOwn);
+        v.src.offs.push(function () {
+            if (rowsSrc) rowsSrc.close();
+            if (ownSrc) ownSrc.close();
+        });
+        followOwn();
         var fromKeyboard = keyLast;
         v.rank = 2;
         Win.mount(v);
@@ -426,10 +582,14 @@
                 if (pairShown ? pairShown.obj === bt && open : !open) return;
                 var before = pairShown ? pairShown.before : document.activeElement;
                 closePair(!open);
-                if (open) openPair(bt, before);
+                if (open) openPair(bt, before, root);
             }
+            // The question the Pair dialog's Pair answers is not drawn, and
+            // the dialog stays on top (root.PairQuestion,
+            // model/PageRoot.PairDevice.cs).
             function syncPrompt(bt) {
                 var p = bt ? known(bt.Prompt) : null;
+                if (p && known(root.PairQuestion) === p) p = null;
                 if (promptShown ? promptShown.obj === p : !p) return;
                 var before = promptShown ? promptShown.before : document.activeElement;
                 closePrompt(!p);
@@ -447,6 +607,7 @@
                 syncPrompt(bt);
             }
             rootSrc.watch(root, "Bluetooth", follows);
+            rootSrc.watch(root, "PairQuestion", function () { syncPrompt(known(root.Bluetooth)); });
             follows();
         });
     }

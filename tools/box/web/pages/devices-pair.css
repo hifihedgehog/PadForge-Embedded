@@ -7,6 +7,15 @@
    the secondary text. */
 .bp-dialog .bp-instructions { margin-top: 8px; color: var(--TextFillColorSecondaryBrush); overflow-wrap: break-word; }
 
+/* The Wii's two steps (PairDeviceDialog.xaml 64-84), 8 under the family
+   row: each number in a column 20 wide beside its words, which wrap, the
+   second step 8 under the first. */
+.bp-dialog .bp-steps { margin-top: 8px; color: var(--TextFillColorPrimaryBrush); }
+.bp-dialog .bp-step { display: flex; }
+.bp-dialog .bp-step + .bp-step { margin-top: 8px; }
+.bp-dialog .bp-step-number { flex: none; width: 20px; }
+.bp-dialog .bp-step-text { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
+
 /* The live line (132-153): DialogLiveBox (Dialogs.xaml 452-458), corners
    8 and 12 by 10 inside a line of 1 in the soft steel line on the steel
    band, 14 under what is over it. The flame 13 by 16 in its middle, then
