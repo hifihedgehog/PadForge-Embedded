@@ -18,7 +18,12 @@
     border-radius: 6px;
     background: #000000;
     border: var(--Hairline) solid var(--SteelPillLineBrush);
+    overflow: hidden;
 }
+/* Its picture (35-41): 320 by 160, scaled nearest neighbor, clipped to
+   corners of 5. */
+.fs-dialog .fs-preview-image { display: block; width: 320px; height: 160px; border-radius: 5px; image-rendering: pixelated; }
+.fs-dialog .fs-preview-image[hidden] { display: none; }
 .fs-dialog .fs-column { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; }
 .fs-dialog .fs-column > .setting-row { align-self: stretch; }
 /* The rows' labels (46-48 and 56-58): 50 wide at the least, 10 before the
@@ -35,8 +40,12 @@
 .fs-dialog .fs-size { margin-top: 8px; }
 .fs-dialog .fs-model { margin-top: 4px; }
 .fs-dialog .fs-status { margin-top: 6px; }
-/* Remove Profile Picture (73-75): a DialogButton (Dialogs.xaml 32-40) at
-   the left, 4 over and under. */
+/* Choose Picture (64-66), the profile's Choose Picture (71-72), 300 wide at
+   the most with its words cut short (FlydigiScreenDialog.xaml.cs 69), and
+   Remove Profile Picture (73-75): each a DialogButton (Dialogs.xaml 32-40)
+   at the left, 4 over and under. */
+.fs-dialog .ui-button.fs-choose-profile { max-width: 300px; }
+.fs-dialog .fs-choose-profile-text { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .fs-dialog .ui-button.fs-button { margin: 4px 0; min-height: 36px; padding: 0 16px; border-radius: 6px; font-size: 14px; }
 .fs-dialog .ui-button.fs-button[hidden] { display: none; }
 /* The send's bar (80-81, wpfui ProgressBar.xaml 10-58): 4 tall, 12 under
