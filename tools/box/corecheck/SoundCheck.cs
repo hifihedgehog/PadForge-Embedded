@@ -6,15 +6,16 @@
 // opens for a loose file and a package's sound (SoundMacroService.cs
 // 495-506), and printed: the rate, the channels, the frames, the peak and
 // RMS of the samples, and channel 0's frequency from its rising zero
-// crossings. A file the decoder refuses prints the exception. Then the
-// first file that decoded plays through SoundMacroService.Play on slot 0,
-// which with no pad on the slot takes the default output
-// (SoundMacroService.cs 381-405 and 448-473), and the check waits out the
-// sound and a second more before StopAll. It first prints the box's
-// endpoints (model/shims/BoundaryAudioEndpoints.cs), and a loopback capture
-// of the default playback endpoint, as the Audio group's mirror makes one,
-// listens while the sound plays: the check prints what it heard, measured as
-// the files are.
+// crossings. A file the decoder refuses prints the exception. Then it prints
+// the box's default endpoints and its list
+// (model/shims/BoundaryAudioEndpoints.cs), and the first file that decoded
+// plays through SoundMacroService.Play on slot 0, which with no pad on the
+// slot takes the default output (SoundMacroService.cs 381-405 and 448-473).
+// With a second file that decoded, the two play at once after that, on slots
+// 0 and 1, each through its slot's own player. The check waits out each sound
+// and a second more before StopAll. A loopback capture of the default
+// playback endpoint, as the Audio group's mirror makes one, listens to each:
+// the check prints what it heard, measured as the files are.
 using NAudio.Wave;
 using PadForge.Common.Input;
 
@@ -30,8 +31,7 @@ static class SoundCheck
         string sdl = Path.GetFullPath(args[1]);
         string winshim = Path.Combine(Path.GetDirectoryName(sdl), "libwinshim.so");
         BoxModel.BoxCore.Prepare(sdl, File.Exists(winshim) ? winshim : null, Console.WriteLine);
-        string played = null;
-        double seconds = 0;
+        var sounds = new List<(string File, double Seconds)>();
         for (int i = 2; i < args.Length; i++)
         {
             string file = args[i];
@@ -47,11 +47,7 @@ static class SoundCheck
                     Console.WriteLine("DECODE " + Path.GetExtension(file) + " " + how + " rate " + reader.WaveFormat.SampleRate
                         + " channels " + reader.WaveFormat.Channels + " frames " + frames + " peak " + peak.ToString("F3")
                         + " rms " + rms.ToString("F3") + " hz " + hz.ToString("F1"));
-                    if (played == null && frames > 0)
-                    {
-                        played = file;
-                        seconds = (double)frames / reader.WaveFormat.SampleRate;
-                    }
+                    if (!stream && frames > 0) sounds.Add((file, (double)frames / reader.WaveFormat.SampleRate));
                 }
                 catch (Exception e)
                 {
@@ -59,33 +55,43 @@ static class SoundCheck
                 }
             }
         }
-        if (played == null)
+        if (sounds.Count == 0)
         {
             Console.WriteLine("RESULT nothing decoded");
             return 1;
         }
-        foreach (var (id, name, capture, loopback) in BoxModel.BoxSound.Endpoints())
-            Console.WriteLine("ENDPOINT " + (capture ? "capture " : "playback ") + id + " \"" + name + "\""
-                + (capture ? "" : " loopback " + (loopback ? "yes" : "no")));
+        Console.WriteLine("DEFAULT playback " + (BoxModel.BoxSound.DefaultId(false) ?? "none"));
+        Console.WriteLine("DEFAULT capture " + (BoxModel.BoxSound.DefaultId(true) ?? "none"));
+        foreach (var (id, name, capture, loopback, channels, container) in BoxModel.BoxSound.Endpoints())
+            Console.WriteLine("ENDPOINT " + (capture ? "capture " : "playback ") + id + " \"" + name + "\" channels " + channels
+                + (capture ? "" : " loopback " + (loopback ? "yes" : "no"))
+                + " container " + (container == Guid.Empty ? "none" : container.ToString("N")[..8]));
+        Hear("ONE", sounds.GetRange(0, 1));
+        if (sounds.Count > 1) Hear("TWO", sounds.GetRange(0, 2));
+        Console.WriteLine("RESULT played");
+        return 0;
+    }
+
+    /// <summary>Plays each sound on a slot of its own, all at once, and prints
+    /// what a loopback capture of the default endpoint heard.</summary>
+    static void Hear(string what, List<(string File, double Seconds)> sounds)
+    {
         var heard = new List<float>();
         IDisposable listen = null;
         try { listen = BoxModel.BoxSound.StartLoopback(heard); }
-        catch (Exception e) { Console.WriteLine("LOOPBACK refused " + e.GetType().Name + ": " + e.Message); }
-        Console.WriteLine("PLAY " + Path.GetExtension(played) + " " + seconds.ToString("F2") + " s");
-        SoundMacroService.Play(0, null, played, 100, false);
+        catch (Exception e) { Console.WriteLine(what + " loopback refused " + e.GetType().Name + ": " + e.Message); }
+        double seconds = sounds.Max(s => s.Seconds);
+        Console.WriteLine(what + " plays " + string.Join(" and ", sounds.Select(s => Path.GetFileName(s.File))) + " for " + seconds.ToString("F2") + " s");
+        for (int slot = 0; slot < sounds.Count; slot++) SoundMacroService.Play(slot, null, sounds[slot].File, 100, false);
         Thread.Sleep((int)(seconds * 1000) + 1000);
         SoundMacroService.StopAll();
-        if (listen != null)
-        {
-            listen.Dispose();
-            float[] got;
-            lock (heard) got = heard.ToArray();
-            var (frames, peak, rms, hz) = Measure(new Mono(got, 48000));
-            Console.WriteLine("LOOPBACK frames " + frames + " peak " + peak.ToString("F3") + " rms " + rms.ToString("F3")
-                + " hz " + hz.ToString("F1"));
-        }
-        Console.WriteLine("RESULT played");
-        return 0;
+        if (listen == null) return;
+        listen.Dispose();
+        float[] got;
+        lock (heard) got = heard.ToArray();
+        var (frames, peak, rms, hz) = Measure(new Mono(got, 48000));
+        Console.WriteLine(what + " heard frames " + frames + " peak " + peak.ToString("F3") + " rms " + rms.ToString("F3")
+            + " hz " + hz.ToString("F1"));
     }
 
     /// <summary>Kept samples as one channel at a rate.</summary>
