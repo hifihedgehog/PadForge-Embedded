@@ -168,6 +168,7 @@ public sealed partial class PageRoot
     /// page's SDL mapping dialog, which the Devices view model holds
     /// (SdlMapping.cs), the Devices page's Map Key Lights, which the Devices
     /// view model holds too, with the picture in it (MapKeyLights.cs), the
+    /// Devices page's NFC Tags, which it holds as well (NfcTags.cs), the
     /// Settings page's Add Rows and Download From, which the settings hold
     /// (DownloadFrom.cs), the Settings page's confirm and notice, which the
     /// settings hold too (Confirm.cs), the theme builder, which the settings
@@ -245,6 +246,8 @@ public sealed partial class PageRoot
         // which the page reaches as one window (MapKeyLights.cs).
         var mapKeyLights = vm.Devices?.MapKeyLightsDialog;
         object mapKeyLightsPicture = mapKeyLights?.Picture;
+        // The Devices page's NFC Tags dialog (NfcTags.cs).
+        object nfcTags = vm.Devices?.RegisterNfcTagDialog;
         // Get Profiles and its Community panel, which the page reaches as one
         // window, except while the Import Profile report a file opens shows
         // over it (MainWindow.xaml.cs 7299, owner the dialog) or a confirm does.
@@ -260,7 +263,7 @@ public sealed partial class PageRoot
         if (profile == null && import == null && copyFrom == null && shift == null && confirm == null && release == null && recorder == null
             && sdl == null && presets == null && addRows == null && downloadFrom == null && chat == null && telemetry == null && screen == null
             && pick == null && notice == null && builder == null && flydigi == null && getProfiles == null
-            && mapKeyLights == null && blissPlayer == null && dreamcast == null)
+            && mapKeyLights == null && nfcTags == null && blissPlayer == null && dreamcast == null)
             return null;
         if (getProfiles != null && (import != null || notice != null)
             && (ReferenceEquals(target, getProfiles) || ReferenceEquals(target, getProfilesPanel)))
@@ -277,7 +280,7 @@ public sealed partial class PageRoot
             || ReferenceEquals(target, telemetry) || ReferenceEquals(target, screen) || ReferenceEquals(target, pick)
             || ReferenceEquals(target, notice) || ReferenceEquals(target, builder) || ReferenceEquals(target, flydigi)
             || ReferenceEquals(target, getProfiles) || ReferenceEquals(target, getProfilesPanel)
-            || ReferenceEquals(target, mapKeyLights) || ReferenceEquals(target, mapKeyLightsPicture)
+            || ReferenceEquals(target, mapKeyLights) || ReferenceEquals(target, mapKeyLightsPicture) || ReferenceEquals(target, nfcTags)
             || ReferenceEquals(target, blissPlayer) || ReferenceEquals(target, dreamcast)))
             return null;
         if (telemetry != null && telemetry.Edits(target)) return null;

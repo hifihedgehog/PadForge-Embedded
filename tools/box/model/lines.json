@@ -8109,5 +8109,98 @@
     },
     "prefix": "",
     "suffix": "}"
+  },
+  {
+    "name": "DevicesPage.NfcTags.cs",
+    "source": "PadForge.App/Views/DevicesPage.xaml.cs",
+    "parts": [
+      {
+        "first": 6,
+        "last": 7
+      },
+      {
+        "first": 12,
+        "last": 13
+      },
+      {
+        "text": "    /// <summary>The Devices page's Register / Manage NFC Tags, the tool\n    /// of an NFC reader and of a Switch controller that reads tags,\n    /// which opens the NFC Tags dialog, by the page's own lines. The\n    /// box makes one page for the Devices view model\n    /// (PageRoot.SdlMapping.cs). ShowDialog waits until the dialog\n    /// closes, and the page shows the dialog instead\n    /// (NfcTags.cs).</summary>\n    public partial class DevicesPage : UserControl\n    {"
+      },
+      {
+        "first": 993,
+        "last": 995
+      },
+      {
+        "text": "            // 996: ShowDialog.\n            ShowRegisterNfcTagDialog(dlg);"
+      },
+      {
+        "first": 997,
+        "last": 997
+      }
+    ],
+    "check": {
+      "6": "using System.Windows;",
+      "7": "using System.Windows.Controls;",
+      "12": "namespace PadForge.Views",
+      "13": "{",
+      "24": "public partial class DevicesPage : UserControl",
+      "993": "private void RegisterNfcTag_Click(object sender, RoutedEventArgs e)",
+      "995": "var dlg = new RegisterNfcTagDialog { Owner = Window.GetWindow(this) };",
+      "996": "dlg.ShowDialog();",
+      "997": "}"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "RegisterNfcTagDialog.Values.cs",
+    "source": "PadForge.App/Views/RegisterNfcTagDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 18
+      },
+      {
+        "text": "    // The box's dialog: PadForge's lines, with the box's\n    // InitializeComponent for what RegisterNfcTagDialog.xaml gives them.\n    // The controls are the WPF and wpfui shims of the types the XAML\n    // gives them, so the lines compile unchanged. DialogWindow (19) is\n    // PadForge's frame for its dialogs, which the page draws, so the\n    // dialog is the Window the frame is.\n    public partial class RegisterNfcTagDialog : Window\n    {\n        // The dialog's named controls, as RegisterNfcTagDialog.xaml names\n        // them, in its order.\n        internal System.Windows.Shapes.Path LiveFlame;\n        internal System.Windows.Controls.TextBlock StatusText;\n        internal System.Windows.Controls.TextBlock UidText;\n        internal Wpf.Ui.Controls.TextBox NameBox;\n        internal System.Windows.Controls.Button RegisterBtn;\n        internal System.Windows.Controls.StackPanel TagsBlock;\n        internal System.Windows.Controls.ListBox TagListBox;\n\n        /// <summary>RegisterNfcTagDialog.xaml as WPF loads it, as far as\n        /// these lines read and set it: the dialog's title (9), and each\n        /// named control with the values the XAML gives it, in the XAML's\n        /// order. The flame starts in the wait color (43-45) and Register\n        /// starts off (59). The page draws the dialog and runs its buttons\n        /// and the Name box's Enter through its calls\n        /// (NfcTags.cs).</summary>\n        public void InitializeComponent()\n        {\n            Title = Strings.Instance.Nfc_Title;\n            LiveFlame = new System.Windows.Shapes.Path { Name = \"LiveFlame\" };\n            LiveFlame.SetResourceReference(Shape.FillProperty, \"WaitBrush\");\n            StatusText = new System.Windows.Controls.TextBlock { Name = \"StatusText\" };\n            UidText = new System.Windows.Controls.TextBlock { Name = \"UidText\" };\n            NameBox = new Wpf.Ui.Controls.TextBox { Name = \"NameBox\" };\n            RegisterBtn = new System.Windows.Controls.Button { Name = \"RegisterBtn\", IsEnabled = false, Content = Strings.Instance.Nfc_RegisterButton };\n            TagsBlock = new System.Windows.Controls.StackPanel { Name = \"TagsBlock\" };\n            TagListBox = new System.Windows.Controls.ListBox { Name = \"TagListBox\" };\n        }\n"
+      },
+      {
+        "first": 21,
+        "last": 89
+      },
+      {
+        "text": "                // A tag's read comes from the reader, not from a call of the\n                // page's, so the page hears what it set here (NfcTags.cs).\n                Changed();"
+      },
+      {
+        "first": 90,
+        "last": 135
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "7": "using PadForge.Services;",
+      "9": "namespace PadForge.Views",
+      "18": "/// </summary>",
+      "19": "public partial class RegisterNfcTagDialog : DialogWindow",
+      "20": "{",
+      "21": "private readonly NfcReaderService _svc;",
+      "28": "InitializeComponent();",
+      "45": "if (_svc != null)",
+      "54": "StatusText.Text = _svc != null ? Strings.Instance.Nfc_TapPrompt : Strings.Instance.Nfc_WaitingController;",
+      "56": "Loaded += (_, _) => NameBox.Focus();",
+      "57": "Closed += (s, e) => Unsubscribe();",
+      "77": "private void OnTagDetected(string reader, string uid)",
+      "81": "Dispatcher.BeginInvoke(new Action(() =>",
+      "89": "if (string.IsNullOrWhiteSpace(NameBox.Text)) NameBox.Focus();",
+      "90": "}));",
+      "93": "private void RegisterButton_Click(object sender, RoutedEventArgs e)",
+      "107": "private void RemoveButton_Click(object sender, RoutedEventArgs e)",
+      "115": "NameBox.Focus();",
+      "119": "private void NameBox_KeyDown(object sender, KeyEventArgs e)",
+      "128": "private void RefreshList()",
+      "132": "TagsBlock.Visibility = tags.Count > 0 ? Visibility.Visible : Visibility.Collapsed;",
+      "134": "}",
+      "135": "}"
+    },
+    "prefix": "",
+    "suffix": ""
   }
 ]

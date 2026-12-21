@@ -6874,18 +6874,239 @@ EXPORT BOOL SystemParametersInfoW(DWORD action, DWORD param, void *value, DWORD 
     return 0;
 }
 
-/* winscard: the box runs no Smart Card service. SCardEstablishContext answers
-   SCARD_E_NO_SERVICE, as Windows does when the service is stopped (WinScard.cs
-   87). NfcReaderService.Start then starts nothing (NfcReaderService.cs 43-50),
-   and Step 1 tries again five seconds later
-   (InputManager.Step1.UpdateDevices.cs 3245-3257). */
-EXPORT int32_t SCardEstablishContext(DWORD scope, const void *reserved1, const void *reserved2, uintptr_t *context)
+/* winscard: the calls PadForge reads NFC tags with (WinScard.cs 127-160), on
+   pcsc-lite, Debian's smart card service, whose library has the same calls.
+   The library is looked for once, by name. A box without it, or without its
+   service, answers SCARD_E_NO_SERVICE, as Windows does with the Smart Card
+   service stopped (WinScard.cs 87): NfcReaderService.Start then starts nothing
+   (NfcReaderService.cs 43-50), and Step 1 tries again five seconds later
+   (InputManager.Step1.UpdateDevices.cs 3245-3257).
+
+   What differs is the form of the values, at pcsc-lite 2.3.3, Debian 13's. Its
+   DWORD is an unsigned long, and its LONG and its two handles are longs
+   (wintypes.h 90-92, pcsclite.h 52-55). Its names are UTF-8. A reader state
+   holds 33 bytes of a card's ATR where Windows' holds 36, and a transmit's
+   header is two longs (pcsclite.h 59-84). Its error values are Windows' in
+   their low 32 bits, and its states, protocols and share modes are Windows'
+   numbers (107-277). It knows the name \\?PnP?\Notification, which wakes the
+   wait when a reader comes or goes (winscard_clnt.c 1780 and 1865), and keeps
+   its count of those in that entry's high 16 bits (1802-1821), which PadForge
+   hands back with the state (NfcReaderService.cs 186). */
+#define SCARD_E_INVALID_PARAMETER ((int32_t)0x80100004u)
+#define SCARD_E_NO_MEMORY ((int32_t)0x80100006u)
+#define SCARD_E_INSUFFICIENT_BUFFER ((int32_t)0x80100008u)
+#define SCARD_E_UNKNOWN_READER ((int32_t)0x80100009u)
+#define SCARD_E_NO_SERVICE ((int32_t)0x8010001Du)
+
+typedef long pcsc_long;
+typedef unsigned long pcsc_dword;
+
+struct pcsc_state {
+    const char *reader;
+    void *user;
+    pcsc_dword current, event, atr_size;
+    uint8_t atr[33];
+};
+
+struct pcsc_header {
+    pcsc_dword protocol, size;
+};
+
+struct card_state {
+    const WCHAR *reader;
+    void *user;
+    DWORD current, event, atr_size;
+    uint8_t atr[36];
+};
+
+struct card_header {
+    DWORD protocol, size;
+};
+
+static struct {
+    pcsc_long (*establish)(pcsc_dword, const void *, const void *, pcsc_long *);
+    pcsc_long (*release)(pcsc_long);
+    pcsc_long (*valid)(pcsc_long);
+    pcsc_long (*cancel)(pcsc_long);
+    pcsc_long (*list)(pcsc_long, const char *, char *, pcsc_dword *);
+    pcsc_long (*connect)(pcsc_long, const char *, pcsc_dword, pcsc_dword, pcsc_long *, pcsc_dword *);
+    pcsc_long (*disconnect)(pcsc_long, pcsc_dword);
+    pcsc_long (*transmit)(pcsc_long, const struct pcsc_header *, const uint8_t *, pcsc_dword, struct pcsc_header *,
+                          uint8_t *, pcsc_dword *);
+    pcsc_long (*wait)(pcsc_long, pcsc_dword, struct pcsc_state *, pcsc_dword);
+} pcsc;
+
+static pthread_once_t pcsc_once = PTHREAD_ONCE_INIT;
+static int pcsc_loaded;
+
+static void pcsc_load(void)
 {
-    (void)scope;
-    (void)reserved1;
-    (void)reserved2;
-    if (context != NULL) *context = 0;
-    return (int32_t)0x8010001Du;
+    const struct {
+        const char *name;
+        void **call;
+    } calls[] = {
+        {"SCardEstablishContext", (void **)&pcsc.establish},
+        {"SCardReleaseContext", (void **)&pcsc.release},
+        {"SCardIsValidContext", (void **)&pcsc.valid},
+        {"SCardCancel", (void **)&pcsc.cancel},
+        {"SCardListReaders", (void **)&pcsc.list},
+        {"SCardConnect", (void **)&pcsc.connect},
+        {"SCardDisconnect", (void **)&pcsc.disconnect},
+        {"SCardTransmit", (void **)&pcsc.transmit},
+        {"SCardGetStatusChange", (void **)&pcsc.wait},
+    };
+    void *library = dlopen("libpcsclite.so.1", RTLD_NOW | RTLD_LOCAL);
+    if (library == NULL)
+        return;
+    for (size_t i = 0; i < sizeof calls / sizeof calls[0]; i++) {
+        void *call = dlsym(library, calls[i].name);
+        if (call == NULL)
+            return;
+        memcpy(calls[i].call, &call, sizeof call);
+    }
+    pcsc_loaded = 1;
+}
+
+static int pcsc_ready(void)
+{
+    pthread_once(&pcsc_once, pcsc_load);
+    return pcsc_loaded;
+}
+
+EXPORT int32_t SCardEstablishContext(DWORD scope, const void *reserved1, const void *reserved2, intptr_t *context)
+{
+    pcsc_long made = 0;
+
+    if (context == NULL) return SCARD_E_INVALID_PARAMETER;
+    (*context) = 0;
+    if (!pcsc_ready()) return SCARD_E_NO_SERVICE;
+    pcsc_long answer = pcsc.establish(scope, reserved1, reserved2, &made);
+    (*context) = made;
+    return (int32_t)answer;
+}
+
+EXPORT int32_t SCardReleaseContext(intptr_t context)
+{
+    return pcsc_ready() ? (int32_t)pcsc.release(context) : SCARD_E_NO_SERVICE;
+}
+
+EXPORT int32_t SCardIsValidContext(intptr_t context)
+{
+    return pcsc_ready() ? (int32_t)pcsc.valid(context) : SCARD_E_NO_SERVICE;
+}
+
+EXPORT int32_t SCardCancel(intptr_t context)
+{
+    return pcsc_ready() ? (int32_t)pcsc.cancel(context) : SCARD_E_NO_SERVICE;
+}
+
+/* The readers' names, each with its null, and a null after the last. With no
+   buffer it gives the count of characters they need (WinScard.cs 172-176). It
+   makes no buffer of its own (SCARD_AUTOALLOCATE) and reads no groups, which
+   PadForge asks for neither. The service holds 16 readers of 128 bytes at the
+   most (pcsclite.h 285-287). */
+EXPORT int32_t SCardListReadersW(intptr_t context, const WCHAR *groups, WCHAR *readers, DWORD *count)
+{
+    char names[8192];
+    pcsc_dword size = sizeof names;
+    size_t need = 1, room;
+
+    (void)groups;
+    if (count == NULL) return SCARD_E_INVALID_PARAMETER;
+    room = *count;
+    (*count) = 0;
+    if (!pcsc_ready()) return SCARD_E_NO_SERVICE;
+    pcsc_long answer = pcsc.list(context, NULL, names, &size);
+    if (answer != 0) return (int32_t)answer;
+    for (const char *s = names; *s; s += strlen(s) + 1) {
+        WCHAR *w = widen(s);
+        if (w == NULL) return SCARD_E_NO_MEMORY;
+        size_t n = wide_len(w) + 1;
+        if (readers != NULL && need + n <= room) memcpy(readers + need - 1, w, n * sizeof *w);
+        need += n;
+        free(w);
+    }
+    (*count) = (DWORD)need;
+    if (readers == NULL) return 0;
+    if (need > room) return SCARD_E_INSUFFICIENT_BUFFER;
+    readers[need - 1] = 0;
+    return 0;
+}
+
+EXPORT int32_t SCardConnectW(intptr_t context, const WCHAR *reader, DWORD share, DWORD protocols, intptr_t *card,
+                             DWORD *protocol)
+{
+    pcsc_long made = 0;
+    pcsc_dword used = 0;
+
+    if (reader == NULL || card == NULL || protocol == NULL) return SCARD_E_INVALID_PARAMETER;
+    (*card) = 0;
+    (*protocol) = 0;
+    if (!pcsc_ready()) return SCARD_E_NO_SERVICE;
+    char *name = utf8_path(reader);
+    if (name == NULL) return SCARD_E_UNKNOWN_READER;
+    pcsc_long answer = pcsc.connect(context, name, share, protocols, &made, &used);
+    free(name);
+    (*card) = made;
+    (*protocol) = (DWORD)used;
+    return (int32_t)answer;
+}
+
+EXPORT int32_t SCardDisconnect(intptr_t card, DWORD disposition)
+{
+    return pcsc_ready() ? (int32_t)pcsc.disconnect(card, disposition) : SCARD_E_NO_SERVICE;
+}
+
+EXPORT int32_t SCardTransmit(intptr_t card, const struct card_header *send_header, const uint8_t *send,
+                             DWORD send_size, struct card_header *answer_header, uint8_t *answer, DWORD *answer_size)
+{
+    struct pcsc_header out, in = {0, sizeof in};
+
+    if (send_header == NULL || answer_size == NULL) return SCARD_E_INVALID_PARAMETER;
+    if (!pcsc_ready()) return SCARD_E_NO_SERVICE;
+    out.protocol = send_header->protocol;
+    out.size = sizeof out;
+    pcsc_dword size = *answer_size;
+    pcsc_long result = pcsc.transmit(card, &out, send, send_size, answer_header ? &in : NULL, answer, &size);
+    (*answer_size) = (DWORD)size;
+    if (answer_header != NULL) {
+        answer_header->protocol = (DWORD)in.protocol;
+        answer_header->size = sizeof *answer_header;
+    }
+    return (int32_t)result;
+}
+
+/* The wait for a reader or a card. A timeout of INFINITE is the same 32 bits
+   in pcsc-lite (pcsclite.h 280), which waits for it with no end, and
+   SCardCancel from another thread ends it (winscard_clnt.c 2127-2160). The
+   states come back when the wait ends with success, as NfcReaderService reads
+   them (NfcReaderService.cs 186-198). */
+EXPORT int32_t SCardGetStatusChangeW(intptr_t context, DWORD timeout, struct card_state *states, DWORD count)
+{
+    int32_t result = 0;
+    DWORD i;
+
+    if (states == NULL && count > 0) return SCARD_E_INVALID_PARAMETER;
+    if (!pcsc_ready()) return SCARD_E_NO_SERVICE;
+    struct pcsc_state *s = calloc(count ? count : 1, sizeof *s);
+    if (s == NULL) return SCARD_E_NO_MEMORY;
+    for (i = 0; i < count; i++) {
+        s[i].reader = utf8_path(states[i].reader);
+        s[i].current = states[i].current;
+        if (s[i].reader == NULL) result = SCARD_E_UNKNOWN_READER;
+    }
+    if (result == 0) result = (int32_t)pcsc.wait(context, timeout, s, count);
+    for (i = 0; i < count; i++) {
+        if (result == 0) {
+            pcsc_dword n = s[i].atr_size < sizeof s[i].atr ? s[i].atr_size : sizeof s[i].atr;
+            states[i].event = (DWORD)s[i].event;
+            states[i].atr_size = (DWORD)n;
+            memcpy(states[i].atr, s[i].atr, n);
+        }
+        free((char *)s[i].reader);
+    }
+    free(s);
+    return result;
 }
 
 /* .NET binds a call declared with no EntryPoint by its exact name on Linux. On

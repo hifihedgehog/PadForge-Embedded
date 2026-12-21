@@ -300,6 +300,9 @@ install -d -m 0755 /etc/systemd/system.conf.d /etc/systemd/logind.conf.d
 install -m 0644 "$here/padforge-embedded-system.conf" /etc/systemd/system.conf.d/padforge-embedded.conf
 install -m 0644 "$here/padforge-embedded-logind.conf" /etc/systemd/logind.conf.d/padforge-embedded.conf
 install -m 0644 "$here/padforge-embedded-power-switch.rules" /etc/udev/rules.d/70-power-switch.rules
+# The box's user may use an NFC reader (padforge-embedded-polkit.rules).
+# polkit watches the folder and reads the file as it arrives.
+install -D -m 0644 "$here/padforge-embedded-polkit.rules" /etc/polkit-1/rules.d/70-padforge-embedded.rules
 systemctl mask ctrl-alt-del.target getty@tty1.service
 
 # 5. Raspberry Pi: the USB-C port as a USB device port. An image builder
@@ -378,8 +381,10 @@ if [ "$live" = yes ]; then
         [ -e "$d" ] && "$L/hid-generic-rebind" "${d##*/}"
     done
     # With no pad left on it, hid-playstation leaves the running kernel as
-    # well (padforge-embedded-modprobe.conf).
+    # well, and pn533_usb gives up an NFC reader it holds
+    # (padforge-embedded-modprobe.conf).
     modprobe -r hid_playstation 2> /dev/null || true
+    modprobe -r pn533_usb 2> /dev/null || true
     if [ "$reboot" = yes ]; then
         say "installed. Reboot to start the box"
     elif [ "$start" = yes ]; then
