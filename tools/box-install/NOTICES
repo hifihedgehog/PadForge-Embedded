@@ -1,0 +1,47 @@
+PadForge Embedded: notices
+
+LICENSE, beside this file, is PadForge's license with its third-party
+notices, the same file PadForge carries inside PadForge.exe, unchanged from
+the PadForge source this program is built from. The box runs PadForge's
+code, and LICENSE's entries cover the libraries the box ships with it,
+SteamKit2, Vosk, SDL3, HIDMaestro, Bouncy Castle, CommunityToolkit.Mvvm,
+Concentus, NAudio, Nefarius.Utilities.DeviceManagement, protobuf-net,
+ZstdSharp, the MCP C# SDK, the Microsoft.Extensions abstractions, the
+MinGW-w64 runtime and the .NET runtime among them. The full license texts
+follow its list.
+
+The box also ships the parts below, which LICENSE does not name.
+
+Tmds.DBus.Protocol
+  https://github.com/tmds/Tmds.DBus
+  The D-Bus client through which the box talks to BlueZ, unmodified, as
+  Tmds.DBus.Protocol.dll in the program's folder.
+  Copyright 2006 Alp Toker, 2010 Other Contributors, 2016 Tom Deseyn
+  Licensed under the MIT License. Its license with its copyright lines is
+  Tmds.DBus/COPYING beside this file, from the project's release of the
+  version the program ships.
+
+Raw Gadget
+  https://github.com/xairy/raw-gadget
+  The kernel module through which the box presents its USB devices. The
+  board builds it from its source, which ships unmodified in the payload's
+  src/raw-gadget and in /usr/src on the box.
+  Copyright (c) 2020 Google, Inc.
+  Author: Andrey Konovalov
+  Licensed under the GNU General Public License version 2, whose text is in
+  LICENSE. raw_gadget.h carries the Linux syscall note as well.
+
+The .NET runtime for Linux
+  https://github.com/dotnet/runtime
+  The runtime and class libraries for linux-arm64, as files in the
+  program's folder. Their license and their own third-party notices, from
+  the runtime pack the program was built with, are dotnet/LICENSE.TXT and
+  dotnet/THIRD-PARTY-NOTICES.TXT beside this file.
+
+SDL for Linux
+  libSDL3.so.0 is the SDL that PadForge uses, built for Linux, under the
+  zlib License, as LICENSE's SDL3 entry gives.
+
+The page's drawings, models, icons and fonts
+  The page's notices (notices.html, with the page) list them with their
+  licenses.
