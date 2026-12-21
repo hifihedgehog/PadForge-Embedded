@@ -1321,7 +1321,7 @@
         "last": 2684
       },
       {
-        "text": "        }\n\n        /// <summary>MainWindow.xaml.cs 2698-2714, the engine's start when the\n        /// command line or the Start Engine Automatically setting asks for it.\n        /// The command line's own steps stay out (2703, 2712 and\n        /// 2715-2719): the box's PadForge starts with no switches. Then the\n        /// controller database's controller (2745-2747), made and started at\n        /// the constructor's end as MainWindow makes and starts it.</summary>\n        internal void Start()\n        {"
+        "text": "        }\n\n        /// <summary>MainWindow.xaml.cs 2698-2714, the engine's start when the\n        /// command line or the Start Engine Automatically setting asks for it.\n        /// The command line's own steps stay out (2703, 2712 and\n        /// 2715-2719): the box's PadForge starts with no switches. Then the\n        /// app's own updates (2740-2743), while the box has an update\n        /// address, and the controller database's controller (2745-2747),\n        /// made and started at the constructor's end as MainWindow makes and\n        /// starts them.</summary>\n        internal void Start()\n        {"
       },
       {
         "first": 2698,
@@ -1340,7 +1340,21 @@
         "last": 2714
       },
       {
-        "text": "            // 2740-2743 start the app's own updates, which install Windows\n            // builds. 2744-2747 start the controller database's controller\n            // (#600), which runs the Settings page's Controller Database row\n            // and the Devices page's SDL Mapping card."
+        "text": "            // 2740-2743 start the app's own updates (#457). The box has them\n            // only while it has an update address, and takes the check, the\n            // download and the install there (BoxUpdate.cs).\n            if (BoxModel.BoxUpdates.HasFeed)\n            {"
+      },
+      {
+        "first": 2742,
+        "last": 2742
+      },
+      {
+        "text": "                BoxModel.BoxUpdates.Wire(_updateController);"
+      },
+      {
+        "first": 2743,
+        "last": 2743
+      },
+      {
+        "text": "            }\n            // 2744-2747 start the controller database's controller (#600),\n            // which runs the Settings page's Controller Database row and the\n            // Devices page's SDL Mapping card."
       },
       {
         "first": 2745,
@@ -1350,7 +1364,7 @@
         "text": "        }\n"
       },
       {
-        "first": 2751,
+        "first": 2750,
         "last": 2751
       },
       {
@@ -1383,10 +1397,10 @@
         "last": 3721
       },
       {
-        "text": "\n                // 3731-3732: a controller database download (#600) ends."
+        "text": "\n                // 3729-3732: an app update check or download (#457) and a\n                // controller database download (#600) end."
       },
       {
-        "first": 3732,
+        "first": 3729,
         "last": 3732
       },
       {
@@ -1751,7 +1765,12 @@
       "543": "PadForge.Common.Themes.ThemeManager.Applied += (_, _) => { if (CheckAccess()) UpdateSteelLayer(); };",
       "545": "PadForge.Common.Themes.ThemeManager.Applied += (_, _) => PadForge.Common.Themes.WebThemeSheet.Refresh();",
       "8058": "PadForge.Common.Themes.ThemeManager.Apply(themeIndex, _viewModel.Settings.SelectedThemeId);",
-      "946": "WireFlydigiScreen();"
+      "946": "WireFlydigiScreen();",
+      "2742": "_updateController = new Services.UpdateController(_viewModel, ExitForUpdate);",
+      "2743": "_updateController.Start();",
+      "2750": "private Services.UpdateController _updateController;",
+      "3729": "// And any app update check or download (#457).",
+      "3730": "_updateController?.Dispose();"
     },
     "prefix": "",
     "suffix": "    }\n}"

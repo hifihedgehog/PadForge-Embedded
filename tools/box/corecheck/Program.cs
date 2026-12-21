@@ -554,6 +554,15 @@ static class CoreCheck
     {
         static void Line(string text) => Console.WriteLine($"{DateTime.Now:HH:mm:ss.fff} {text}");
         BoxModel.BoxCore.Prepare(sdl, winshim, Line);
+        // An update Install Updates Automatically downloaded last time
+        // installs now, before PadForge's services start, as App.OnStartup
+        // installs one and shuts down (App.xaml.cs 360-368). install.sh
+        // starts the box again when it is done.
+        if (BoxModel.BoxUpdates.TryStartPendingInstall())
+        {
+            Line("update: the update helper installs the staged update, and the box starts again when it is done");
+            return 0;
+        }
         string gadgetScript = Option(args, "--gadget");
         bool asRoot = !args.Contains("--no-sudo");
         // The page's port, held before PadForge's services start, so a

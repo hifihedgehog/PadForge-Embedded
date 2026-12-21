@@ -148,6 +148,13 @@ namespace PadForge
         /// none.</summary>
         internal static PadForge.Common.CommandLineSwitches.Request StartupRequest { get; private set; } =
             PadForge.Common.CommandLineSwitches.Parse(Array.Empty<string>());
+
+        /// <summary>App.xaml.cs 202: the arguments the process started
+        /// with, which App keeps at its start (358) and the update
+        /// controller reads (UpdateController.cs 85). The box's PadForge
+        /// starts with none, and the box's update reads its own marker
+        /// (BoxUpdates.LaunchArgs).</summary>
+        internal static string[] StartupArgs { get; private set; } = Array.Empty<string>();
     }
 
     /// <summary>MainWindow.xaml.cs, PadForge's window, a view. The box makes

@@ -1,0 +1,18 @@
+[Unit]
+Description=PadForge Embedded update helper
+# Installs an update the box downloaded, as root, once the box's program
+# asks for it on the helper's socket (update_helper.py). It checks the
+# download against the digest the update address publishes and runs the
+# payload's install.sh in a unit of its own.
+
+[Service]
+ExecStart=/usr/bin/python3 -I /usr/lib/padforge-embedded/update-helper
+RuntimeDirectory=padforge-embedded-update
+RuntimeDirectoryMode=0755
+StateDirectory=padforge-embedded-update
+StateDirectoryMode=0755
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
