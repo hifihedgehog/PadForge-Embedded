@@ -590,6 +590,11 @@ namespace System.Windows.Markup
 namespace System.Windows
 {
 
+    /// <summary>WPF's WindowState (Window.cs 7955-7963, dotnet/wpf at
+    /// 3cff265, MIT).</summary>
+    [BoxModel.WpfShim]
+    public enum WindowState { Normal = 0, Minimized = 1, Maximized = 2 }
+
     [BoxModel.WpfShim]
     public class Window : FrameworkElement
     {
@@ -614,6 +619,12 @@ namespace System.Windows
         public string Title { get; set; }
         public double Left { get; set; } = double.NaN;
         public double Top { get; set; } = double.NaN;
+
+        /// <summary>WPF's WindowState (PresentationFramework/System/Windows/
+        /// Window.cs 1462, dotnet/wpf at 3cff265, MIT), Normal unless set.
+        /// The box's windows are drawn by the page, which maximizes
+        /// none.</summary>
+        public WindowState WindowState { get; set; }
         public event EventHandler SourceInitialized { add { } remove { } }
         public bool IsActive { get; set; }
         bool? _dialogResult;
@@ -714,6 +725,7 @@ namespace System.Windows
                 _showingAsDialog = false;
                 _showingBeside = false;
                 _isClosing = false;
+                Unloads();
             }
         }
 
@@ -1192,6 +1204,12 @@ namespace System.Windows
         public Size RenderSize { get; set; }
         public Size DesiredSize { get; set; }
         public Media.Transform RenderTransform { get; set; }
+
+        /// <summary>WPF's OpacityMask and Effect (UIElement.cs 2713 and
+        /// 2777, dotnet/wpf at 3cff265, MIT), which the box holds as set and
+        /// draws nothing with.</summary>
+        public Media.Brush OpacityMask { get; set; }
+        public Media.Effects.Effect Effect { get; set; }
         public bool Focus() => false;
 
         /// <summary>WPF's LostFocus (PresentationCore/System/Windows/
@@ -1257,7 +1275,15 @@ namespace System.Windows
         public HorizontalAlignment HorizontalAlignment { get; set; }
         public VerticalAlignment VerticalAlignment { get; set; }
         public FlowDirection FlowDirection { get; set; }
-        public bool IsLoaded => false;
+        /// <summary>WPF's IsLoaded (FrameworkElement.cs 5658-5692, dotnet/wpf
+        /// at 3cff265, MIT): true for a root connected to its presentation
+        /// source (BroadcastEventHelper.cs 715-745), from before Loaded is
+        /// raised. The box raises Loaded for a window the page shows and
+        /// for the theme gallery (RaiseLoaded), and a window that closes is
+        /// no longer loaded (Window's Closes).</summary>
+        public bool IsLoaded => _isLoaded;
+        bool _isLoaded;
+        internal void Unloads() => _isLoaded = false;
         public DependencyObject Parent { get; set; }
         public ResourceDictionary Resources { get; set; } = new();
         public object ToolTip { get; set; }
@@ -1299,7 +1325,11 @@ namespace System.Windows
         public Style Style { get; set; }
         /// <summary>Loaded, which the box raises for a window the page shows
         /// (Window.ShowAsDialog).</summary>
-        internal void RaiseLoaded() => Loaded?.Invoke(this, new RoutedEventArgs());
+        internal void RaiseLoaded()
+        {
+            _isLoaded = true;
+            Loaded?.Invoke(this, new RoutedEventArgs());
+        }
 
         /// <summary>The binding on a property of this element
         /// (PresentationFramework/System/Windows/FrameworkElement.cs
@@ -1342,7 +1372,16 @@ namespace System.Windows
 namespace System.Windows.Media
 {
     [BoxModel.WpfShim]
-    public abstract class Visual : DependencyObject { }
+    public abstract class Visual : DependencyObject
+    {
+        /// <summary>WPF's TransformToVisual (PresentationCore/System/Windows/
+        /// Media/Visual.cs 4357-4364, dotnet/wpf at 3cff265, MIT), which
+        /// throws when the two visuals share no ancestor, with WPF's words
+        /// (Strings.resx 2410-2411). The box builds no visual tree, so no
+        /// two visuals share one.</summary>
+        public GeneralTransform TransformToVisual(Visual visual) =>
+            throw new InvalidOperationException("The specified Visual and this Visual do not share a common ancestor, so there is no valid transformation between the two Visuals.");
+    }
 
     [BoxModel.WpfShim]
     public static class VisualTreeHelper
@@ -1485,6 +1524,29 @@ namespace System.Windows.Media
         public static SolidColorBrush White => new(Colors.White);
         public static SolidColorBrush Red => new(Colors.Red);
         public static SolidColorBrush Gray => new(Colors.Gray);
+    }
+
+    /// <summary>WPF's GeneralTransform (PresentationCore/System/Windows/
+    /// Media/GeneralTransform.cs 19, dotnet/wpf at 3cff265, MIT) as far as
+    /// the lines use it: a point's place (Transform, 40-50, which throws
+    /// with WPF's words, Strings.resx 787-788, when TryTransform cannot
+    /// place it), the bounds a rectangle takes (58) and
+    /// the inverse (64). Visual.TransformToVisual is the only maker of one
+    /// the lines call, and on the box it makes none.</summary>
+    [BoxModel.WpfShim]
+    public abstract class GeneralTransform : Freezable
+    {
+        public abstract bool TryTransform(Point inPoint, out Point result);
+
+        public Point Transform(Point point)
+        {
+            if (!TryTransform(point, out var transformedPoint))
+                throw new InvalidOperationException("The transform is not defined for the point.");
+            return transformedPoint;
+        }
+
+        public abstract Rect TransformBounds(Rect rect);
+        public abstract GeneralTransform Inverse { get; }
     }
 
     [BoxModel.WpfShim]
@@ -2340,6 +2402,31 @@ namespace System.Windows.Controls
     {
     }
 
+    /// <summary>WPF's ScrollChangedEventArgs (PresentationFramework/System/
+    /// Windows/Controls/ScrollChangedEventArgs.cs 17, dotnet/wpf at 3cff265,
+    /// MIT) as far as the lines read it: the offset, the extent and the
+    /// view (VerticalOffset 62, ViewportHeight 95, ExtentHeight 128), taken
+    /// by WPF's internal constructor (30-38). The box lays nothing out, so
+    /// the page gives the values of the list it scrolls.</summary>
+    [BoxModel.WpfShim]
+    public class ScrollChangedEventArgs : RoutedEventArgs
+    {
+        readonly Vector _offset;
+        readonly Size _extent;
+        readonly Size _viewport;
+
+        internal ScrollChangedEventArgs(Vector offset, Vector offsetChange, Size extent, Vector extentChange, Size viewport, Vector viewportChange)
+        {
+            _offset = offset;
+            _extent = extent;
+            _viewport = viewport;
+        }
+
+        public double VerticalOffset => _offset.Y;
+        public double ViewportHeight => _viewport.Height;
+        public double ExtentHeight => _extent.Height;
+    }
+
     [BoxModel.WpfShim]
     public class ItemsControl : Control
     {
@@ -2381,6 +2468,24 @@ namespace System.Windows.Controls
     public class Panel : FrameworkElement
     {
         public List<UIElement> Children { get; } = new();
+
+        /// <summary>WPF's ZIndex (Panel.cs 900-929, dotnet/wpf at 3cff265,
+        /// MIT), the order a panel's children draw in, 0 unless set. The
+        /// page draws in the order it reads.</summary>
+        public static readonly DependencyProperty ZIndexProperty =
+            DependencyProperty.RegisterAttached("ZIndex", typeof(int), typeof(Panel), new FrameworkPropertyMetadata(0));
+
+        public static void SetZIndex(UIElement element, int value)
+        {
+            ArgumentNullException.ThrowIfNull(element);
+            element.SetValue(ZIndexProperty, value);
+        }
+
+        public static int GetZIndex(UIElement element)
+        {
+            ArgumentNullException.ThrowIfNull(element);
+            return (int)element.GetValue(ZIndexProperty);
+        }
     }
 
     /// <summary>A grid (Grid.cs 30, dotnet/wpf, MIT) as the panel it is.
