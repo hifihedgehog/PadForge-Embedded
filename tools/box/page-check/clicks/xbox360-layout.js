@@ -1,0 +1,152 @@
+// Picks the Xbox 360 layout the box adds beside the HIDMaestro profile
+// (pages/pad.js renderPreset, model/Xbox360Layout.cs), which PadForge does
+// not have, since the choice is the user's: an Xbox
+// 360 pad on the box's shared port presents its game controller interface
+// alone or a retail pad's four. Run it on the board with dummy_hcd loaded, so
+// the port is the loopback host's, the settings copied first and put back
+// after, and the test joystick (uinput-joystick in the board's fixtures)
+// running. It makes four Xbox slots on the joystick and, through the
+// page's picker, puts each of the first three on the interface alone as
+// it is made, so the fourth fits with its four: 7 IN and 6 OUT endpoints
+// of the port's 7 and 7. It holds for holdMs while the board's host is
+// read. Then it picks four interfaces on the first slot, which the port
+// cannot hold beside the others, and checks that the picker shows the
+// kept pick, picks the interface alone on the fourth, which the box
+// presents, and holds again. The slots are deleted at the end, whatever
+// happened before. The notes name no device.
+(async function () {
+    "use strict";
+    var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
+    var args = window.__boxClick || {};
+    var out = B.result("tools/box/model/Xbox360Layout.cs");
+    var startHash = location.hash, made = [], focused = false;
+    var hold = typeof args.holdMs === "number" ? args.holdMs : 60000;
+    var ALONE = "gamepad", FOUR = "four";
+
+    function list(v) { return Array.isArray(v) ? v : []; }
+    function shown(el) { if (!el) return false; var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
+    function bar(pi) { var p = S.padOf(pi); return p && p.Xbox360LayoutBar; }
+    function nameOf(b, id) {
+        var c = list(b && b.Choices).filter(function (x) { return x && x.Id === id; });
+        return c.length === 1 ? c[0].Name : null;
+    }
+    function picker() {
+        var sel = document.querySelector(".pad-layout-label + .pad-preset-picker select");
+        return sel && sel.boxCombo && shown(sel.boxCombo.box) ? sel : null;
+    }
+    function label() {
+        var l = document.querySelector(".pad-layout-label");
+        return l && shown(l) ? l.textContent : null;
+    }
+
+    // Shows slot pi's page and waits for the box's layout pick on it.
+    async function open(pi) {
+        location.hash = "#/pad/" + (pi + 1);
+        await B.waitFor(function () { var b = bar(pi); return b && b.Shown === true && picker() && b; }, 15000,
+            "slot " + (pi + 1) + "'s layout pick");
+        // The header draws again on the slot's first changes: wait for a
+        // picker that stays.
+        await B.sleep(800);
+        return await B.waitFor(picker, 10000, "slot " + (pi + 1) + "'s layout picker after the first draws");
+    }
+
+    // Picks id on slot pi's picker and waits until the box answers with
+    // want, the pick the box keeps. A pick the box keeps changes the
+    // slot's Layout. A refused pick leaves it, and the box's answer draws
+    // the kept item on the picker again over the one clicked.
+    async function pickOn(pi, id, want) {
+        var sel = await open(pi);
+        var b = bar(pi);
+        await B.comboPick(sel, function (o) { return o.value === id; }, "slot " + (pi + 1) + "'s layout picker");
+        var clicked = B.comboShows(sel);
+        if (id === want)
+            await B.waitFor(function () { return bar(pi) && bar(pi).Layout === want; }, 10000,
+                "the box's answer " + want + " on slot " + (pi + 1));
+        else
+            await B.waitFor(function () { var p = picker(); return p && B.comboShows(p) === nameOf(b, want); }, 10000,
+                "the kept item drawn again on slot " + (pi + 1) + "'s picker");
+        await B.sleep(1500);
+        if (bar(pi).Layout !== want) throw new Error("slot " + (pi + 1) + " holds " + bar(pi).Layout + " after the pick, not " + want);
+        var now = picker();
+        if (!now || B.comboShows(now) !== nameOf(b, want))
+            throw new Error("slot " + (pi + 1) + "'s picker shows the wrong item after the pick");
+        out.notes.push("slot " + (pi + 1) + ": picked " + nameOf(b, id) + ", the picker showed "
+            + (clicked === nameOf(b, id) ? "it" : "the other item") + " on the click, and the box keeps " + nameOf(b, want));
+    }
+
+    try {
+        if (!B || !M || !S) throw new Error("the kit, the page's model or the shell is missing");
+        B.deadline(args.limitMs || 400000);
+        await B.waitFor(function () {
+            var r = M.root();
+            return r && r.Main && Array.isArray(r.Main.NavControllerItems) && r.Devices && Array.isArray(r.Devices.Devices);
+        }, 20000, "the graph's controllers and devices");
+        if (S.navItems().length) throw new Error("the box lists " + S.navItems().length + " controllers at the start: run this where it lists none");
+        var devs = list(M.root().Devices.Devices).filter(function (r) {
+            return r && r.IsOnline === true && r.IsHiddenFromList !== true && r.ProductName === "PadForge Test Joystick";
+        });
+        if (devs.length !== 1) throw new Error(devs.length + " connected rows carry the test joystick's name, not 1");
+        await B.focusPage(true);
+        focused = true;
+
+        for (var k = 0; k < 4; k++) {
+            B.step("slot " + (k + 1) + " made");
+            var before = S.navItems().map(function (n) { return n.PadIndex; });
+            M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: String(devs[0].InstanceGuid) });
+            var pi = await B.waitFor(function () {
+                var now = S.navItems().map(function (n) { return n.PadIndex; }).filter(function (p) { return before.indexOf(p) < 0; });
+                return now.length === 1 ? now[0] + 1 : 0;
+            }, 10000, "slot " + (k + 1) + " in the sidebar") - 1;
+            made.push(pi);
+            var b = bar(pi);
+            await open(pi);
+            if (k === 0) {
+                var words = [label(), nameOf(b, ALONE), nameOf(b, FOUR)];
+                if (words[0] !== b.Label) throw new Error("the picker's label is not the box's");
+                out.notes.push("the pick's words: " + words.join(", "));
+                if (list(picker().options).length !== 2) throw new Error("the picker lists " + picker().options.length + " items, not 2");
+            }
+            if (b.Layout !== FOUR) throw new Error("slot " + (k + 1) + " starts at " + b.Layout + ", not " + FOUR);
+            if (k < 3) {
+                await pickOn(pi, ALONE, ALONE);
+                // The bridge starts again on a thread of its own: let it
+                // take the port before the next slot asks for it.
+                await B.sleep(6000);
+            }
+        }
+        out.notes.push("hold 1: 4 slots, the first 3 on the interface alone");
+        await B.sleep(hold);
+
+        B.step("the refused pick and the kept one");
+        await pickOn(made[0], FOUR, ALONE);
+        await pickOn(made[3], ALONE, ALONE);
+        out.notes.push("hold 2: 4 slots, each on the interface alone");
+        await B.sleep(hold);
+
+        out.records.push({ line: 162, check: "the Xbox 360 layout pick beside the HIDMaestro profile on 4 Xbox slots on the loopback host: "
+            + "the box's words, 3 picks of the interface alone, a pick of four interfaces the port refused with the kept pick shown, "
+            + "and the last slot moved to the interface alone" });
+        out.ok = true;
+    } catch (e) {
+        out.ok = false;
+        out.error = String(e && e.message || e);
+        out.records = [];
+    } finally {
+        try {
+            if (focused) await B.focusPage(false);
+            var left = S.navItems().map(function (n) { return n.PadIndex; }).filter(function (p) { return made.indexOf(p) >= 0; });
+            for (var q = 0; q < left.length; q++) {
+                var i2 = left[q];
+                M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: i2 });
+                await B.waitFor(function () { return !S.navItemOf(i2); }, 10000, "slot " + (i2 + 1) + "'s delete");
+            }
+            location.hash = startHash;
+            out.notes.push("clean-up: the box lists " + S.navItems().length + " controllers");
+        } catch (e) {
+            out.ok = false;
+            out.records = [];
+            out.error = (out.error ? out.error + "; " : "") + "clean-up: " + String(e && e.message || e);
+        }
+    }
+    return out;
+})()

@@ -396,13 +396,14 @@
             caps: pad && pad.SelectedDeviceCaps,
             ext: pad && pad.ExtendedConfig,
             kbm: pad && pad.KbmConfig,
+            layout: pad && pad.Xbox360LayoutBar,
             live: r && r.Live,
             engine: r && r.Live && r.Live.Engine,
             summary: summaryOf(pad),
             devices: devicesOf(pad).slice()
         };
         if (watched && watched.pad === now.pad && watched.caps === now.caps && watched.ext === now.ext
-            && watched.kbm === now.kbm && watched.live === now.live && watched.engine === now.engine
+            && watched.kbm === now.kbm && watched.layout === now.layout && watched.live === now.live && watched.engine === now.engine
             && watched.summary === now.summary && sameList(watched.devices, now.devices)) return;
         if (watched) watched.offs.forEach(function (off) { off(); });
         // The box's answers to the writes on a slot no longer shown are
@@ -440,6 +441,7 @@
         listen(now.caps, "*", syncSections);
         listen(now.ext, "TriggerCount", syncSections);
         listen(now.kbm, "*", changed);
+        listen(now.layout, "*", changed);
         listen(now.live, "*", changed);
         listen(now.engine, "SlotSummaries", changed);
         listen(now.summary, "*", changed);
@@ -543,6 +545,24 @@
         els.kbm = picker(PW.ResetLabel_InputSurfaces, function (v) { write(drawn.pad, "KbmSurfaces", v); }, true);
         els.preset.appendChild(els.hm.part);
         els.preset.appendChild(els.kbm.part);
+        // The box's Xbox 360 layout pick (model/Xbox360Layout.cs), which
+        // PadForge does not have: each pad's game controller interface alone
+        // or a retail pad's four, beside the HIDMaestro profile while the
+        // slot's profile presents HIDMaestro's wired XUSB function
+        // to the host. Its label and choices are the box's
+        // words, sent in the pad's Xbox360LayoutBar. The pick is held as
+        // the picker's value, so a pick the box refuses comes back as the
+        // kept one and is shown again.
+        els.layoutLabel = h("span", "pad-preset-label pad-layout-label");
+        els.layout = picker("", function (v) {
+            var bar = drawn.pad && drawn.pad.Xbox360LayoutBar;
+            els.layout.value = v;
+            if (bar) write(bar, "Layout", v);
+        }, false);
+        // It has no reset of its own, so the reset's place goes.
+        els.layout.part.removeChild(els.layout.reset);
+        els.preset.appendChild(els.layoutLabel);
+        els.preset.appendChild(els.layout.part);
         id.appendChild(els.preset);
         line.appendChild(id);
 
@@ -894,6 +914,15 @@
         if (!bar) return;
         if (isKbm) fill(els.kbm, pad.KbmConfig && pad.KbmConfig.AvailableKbmSurfaces, "Value", pad.KbmSurfaces);
         else fill(els.hm, pad.PresetChoices, "Id", pad.ProfileId);
+        var layout = !isKbm ? pad.Xbox360LayoutBar : null;
+        var shown = !!layout && layout.Shown === true;
+        els.layoutLabel.hidden = !shown;
+        els.layout.part.hidden = !shown;
+        if (!shown) return;
+        var label = typeof layout.Label === "string" ? layout.Label : "";
+        els.layoutLabel.textContent = label;
+        els.layout.select.setAttribute("aria-label", label);
+        fill(els.layout, layout.Choices, "Id", layout.Layout);
     }
 
     // Lists a picker's choices by their Name and picks the one whose key is
