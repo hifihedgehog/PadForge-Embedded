@@ -832,6 +832,40 @@
     // KeyColorTargets keeps them as written, since its setter writes back
     // what it reads (MacroItem.cs 4698-4710, MacroKeyColors.cs 29-65).
     var KEYS_SET = "k68,gedge";
+    // What the group buttons pick (pages/pad-macro-actions.js,
+    // pickButtons): their lists in order (KeyColorsCardViewModel.cs 66-72)
+    // with the keys the map lacks left out, F13 to F24 and the number
+    // pad's 0x67, 0x85 and 0x86, and All Keys every key of the map in its
+    // order (KeyTargetPickerViewModel.cs 78-84 and 263-274). The box
+    // answers no input layout (winshim.c, GetKeyboardLayout), so the map
+    // is FullsizeIso's (257-258), whose 105 keys are below in its order,
+    // each one first by its place (KeyboardFamilies.g.cs).
+    var ROW_KEYS = "k1E,k1F,k20,k21,k22,k23,k24,k25,k26,k27";
+    var F_KEYS = "k3A,k3B,k3C,k3D,k3E,k3F,k40,k41,k42,k43,k44,k45";
+    var PAD_KEYS = "k53,k54,k55,k56,k57,k58,k59,k5A,k5B,k5C,k5D,k5E,k5F,k60,k61,k62,k63";
+    var ARROW_KEYS = "k4F,k50,k51,k52";
+    var WASD_KEYS = "k1A,k04,k16,k07";
+    var ALL_KEYS =
+        "k29,k3A,k3B,k3C,k3D,k3E,k3F,k40,k41,k42,k43,k44,k45,k46,k47," +
+        "k48,k35,k1E,k1F,k20,k21,k22,k23,k24,k25,k26,k27,k2D,k2E,k2A," +
+        "k49,k4A,k4B,k53,k54,k55,k56,k2B,k14,k1A,k08,k15,k17,k1C,k18," +
+        "k0C,k12,k13,k2F,k30,k4C,k4D,k4E,k5F,k60,k61,k57,k39,k04,k16," +
+        "k07,k09,k0A,k0B,k0D,k0E,k0F,k33,k34,k32,k28,k5C,k5D,k5E,kE1," +
+        "k64,k1D,k1B,k06,k19,k05,k11,k10,k36,k37,k38,kE5,k52,k59,k5A," +
+        "k5B,k58,kE0,kE3,kE2,k2C,kE6,kE7,k65,kE4,k50,k51,k4F,k62,k63";
+    // Each button of a list pressed in turn, its targets read back.
+    async function groups(picker, list, sw, caution) {
+        for (var i = 0; i < list.length; i++) {
+            var g = list[i], what = g.name + " (" + g.line + ")";
+            if (g.from !== undefined) {
+                M.set(action, "KeyColorTargets", g.from);
+                await keyTargets(picker, g.from, false, " with " + text(g.from) + " set before " + what, sw, caution);
+            }
+            B.click(pf(fields, g.line), what);
+            await keyTargets(picker, g.want, false, " after " + what, sw, caution);
+            out.records.push({ line: g.line, check: "KeyColorTargets to " + g.said + " after " + g.name + ", read on a fresh connection with AllLights false" });
+        }
+    }
     // KeyColorTargets and the picker's AllLights on the page and on a fresh
     // connection. Where the part has Every Light (sw), its check follows
     // AllLights, and the warning (caution) shows while the action names no
@@ -861,7 +895,8 @@
     // Selection drops the picks and keeps that key (84 and 151-160). The
     // Keys reset empties the targets, and the picker reads them again with
     // Every Light off (SettingResetCommands.cs 1950-1954, MacroItem.cs
-    // 4698-4710). Then the color, with the swatch (14798) in it, opening
+    // 4698-4710). Then the six group buttons, WASD over KEYS_SET, and the
+    // reset again. Then the color, with the swatch (14798) in it, opening
     // on white and going back to white through the page's model, as Set
     // Chroma Color's does (chromaColor). Style and Holds write their
     // members and put them back, and the rows after them show while
@@ -896,6 +931,16 @@
         await keyTargets(picker, "all", true, " after Every Light was switched on again", sw, caution);
         B.click(pf(fields, 14763), "the Keys reset (14763)");
         await keyTargets(picker, "", false, " after the Keys reset", sw, caution);
+        await groups(picker, [
+            { line: 14771, name: "All Keys", want: ALL_KEYS, said: "the 105 keys of FullsizeIso in its order" },
+            { line: 14773, name: "Number Row", want: ROW_KEYS, said: text(ROW_KEYS) },
+            { line: 14775, name: "F Keys", want: F_KEYS, said: text(F_KEYS) },
+            { line: 14777, name: "Number Pad", want: PAD_KEYS, said: text(PAD_KEYS) },
+            { line: 14779, name: "Arrow Keys", want: ARROW_KEYS, said: text(ARROW_KEYS) },
+            { line: 14781, name: "WASD", from: KEYS_SET, want: WASD_KEYS + ",k68", said: text(WASD_KEYS + ",k68") + " from " + text(KEYS_SET) + ", the key the picker has no light for kept after the picks" }
+        ], sw, caution);
+        B.click(pf(fields, 14763), "the Keys reset (14763)");
+        await keyTargets(picker, "", false, " after the Keys reset that ends the groups", sw, caution);
         out.records.push({
             line: 14761, check: "KeyColorTargets " + text(KEYS_SET) + " to \"all\" and AllLights false to true as Every Light was switched on, then \"k68\" and false as it was"
                 + " switched off, the key the picker has no light for kept, each read on a fresh connection with the picker's AllLights, and the switch shows it"
@@ -1000,7 +1045,9 @@
     // Clear Key Colors (PadPage.xaml 14867-14896): KEYS_SET set through
     // the page's model, then Clear Selection (14885), which drops the Edge
     // light and keeps the key, and the Keys reset (14871), which empties
-    // the targets, each read on a fresh connection.
+    // the targets. Then Number Row, F Keys and Number Pad, the last over
+    // KEYS_SET, and the reset again. Each value is read on a fresh
+    // connection.
     async function clearKeyColors() {
         var clear = await B.waitFor(function () { var n = pf(fields, 14885); return shown(n) && n; }, 4000, "Clear Selection (14885)");
         var picker = keyPart(14885, "Ends the Set Key Colors actions", "Clear Key Colors").picker;
@@ -1011,6 +1058,13 @@
         await keyTargets(picker, "k68", false, " after Clear Selection");
         B.click(pf(fields, 14871), "the Keys reset (14871)");
         await keyTargets(picker, "", false, " after the Keys reset");
+        await groups(picker, [
+            { line: 14879, name: "Number Row", want: ROW_KEYS, said: text(ROW_KEYS) },
+            { line: 14881, name: "F Keys", want: F_KEYS, said: text(F_KEYS) },
+            { line: 14883, name: "Number Pad", from: KEYS_SET, want: PAD_KEYS + ",k68", said: text(PAD_KEYS + ",k68") + " from " + text(KEYS_SET) + ", the key the picker has no light for kept after the picks" }
+        ]);
+        B.click(pf(fields, 14871), "the Keys reset (14871)");
+        await keyTargets(picker, "", false, " after the Keys reset that ends the groups");
         out.records.push({
             line: 14885, check: "KeyColorTargets " + text(KEYS_SET) + " to \"k68\": Clear Selection dropped the Edge light and kept the key the picker has no light for,"
                 + " read on a fresh connection"
