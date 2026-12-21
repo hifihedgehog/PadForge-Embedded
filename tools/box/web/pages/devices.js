@@ -94,6 +94,7 @@
         Devices_UsedBy_New: "New Controller",                        // 1766
         Devices_SettingsCard: "Settings",                            // 1767
         TwitchChat_ManageButton: "Manage Chat Commands",             // 6257
+        MapKeyLights_ManageButton: "Map Key Lights",                 // 4777
         Devices_FlydigiScreen: "Controller Screen\u2026",            // 1588
         Devices_FlydigiScreenTooltip: "Sends a picture to the controller\u2019s screen: a picture or GIF you choose, or the active profile\u2019s picture, name or number. The controller keeps it until the next one.", // 1589
         Devices_More_TestInputs: "Every axis, button and sensor",    // 1768
@@ -3406,8 +3407,9 @@
         var idle = power && row.ShowIdleDisconnect === true, quick = power && row.ShowQuickCharge === true;
         var arrows = !!row && row.ShowNativeArrows === true;
         var chat = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowManageChatCommands === true;
+        var keyLights = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowMapKeyLights === true;
         var flydigi = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowFlydigiScreen === true;
-        c.el.hidden = !(vm && vm.ShowSettingsCard === true && (dpi || idle || quick || arrows || chat || flydigi));
+        c.el.hidden = !(vm && vm.ShowSettingsCard === true && (dpi || idle || quick || arrows || chat || keyLights || flydigi));
         if (c.el.hidden || !K) return;
         if (!c.src) settingsBuild(c, K);
         c.resetAll.hidden = vm.HasResettableSettings !== true;
@@ -3415,8 +3417,9 @@
         c.idle.hidden = !idle;
         c.quick.hidden = !quick;
         c.arrows.hidden = !arrows;
-        c.tools.hidden = !(chat || flydigi);
+        c.tools.hidden = !(chat || keyLights || flydigi);
         c.chatTool.hidden = !chat;
+        c.keyLightsTool.hidden = !keyLights;
         c.flydigiTool.hidden = !flydigi;
     }
 
@@ -3497,6 +3500,17 @@
             if (src.has(vm, "ManageChatCommands_Click")) src.invoke(vm, "ManageChatCommands_Click");
         });
         c.tools.appendChild(chatTool);
+        // Map Key Lights (2787-2789), shown with the row's ShowMapKeyLights,
+        // is a DeviceButton whose Click runs MapKeyLights_Click
+        // (DevicesPage.xaml.cs 1073-1082): the Map Key Lights dialog for the
+        // selected device, which the box holds as the Devices view model's
+        // and the page draws in pages/devices-keylights.js.
+        var keyLightsTool = c.keyLightsTool = S.h("button", "ui-button dv-device-button", W.MapKeyLights_ManageButton);
+        keyLightsTool.type = "button";
+        keyLightsTool.addEventListener("click", function () {
+            if (src.has(vm, "MapKeyLights_Click")) src.invoke(vm, "MapKeyLights_Click");
+        });
+        c.tools.appendChild(keyLightsTool);
         // Controller Screen (2813-2816), shown with the row's
         // ShowFlydigiScreen, is a DeviceButton tipped
         // Devices_FlydigiScreenTooltip, whose Click runs FlydigiScreen_Click
