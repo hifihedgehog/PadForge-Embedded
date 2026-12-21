@@ -164,8 +164,9 @@ namespace NAudio.Wave
         {
             if (_output == null) return;
             Stop();
-            _output.Leave();
-            _output = null;
+            // A handler of PlaybackStopped on another thread may dispose as
+            // well, and the stream is given back once.
+            Interlocked.Exchange(ref _output, null)?.Leave();
             _input = null;
         }
 
@@ -190,7 +191,7 @@ namespace NAudio.Wave
                 {
                     // The last samples are in the buffer, so they play before
                     // the stop (WasapiOut.cs 163-170).
-                    _ends = Environment.TickCount64 + AlsaOutput.LatencyMs;
+                    _ends = Environment.TickCount64 + _output.BufferMs;
                     return;
                 }
                 int into = own == 1 ? Math.Min(2, channels) : Math.Min(own, channels);
@@ -267,6 +268,10 @@ namespace NAudio.Wave
                 throw;
             }
         }
+
+        /// <summary>How long a full buffer plays. The device may have given
+        /// one longer than asked for.</summary>
+        internal int BufferMs => (_bufferFrames * 1000 + Rate - 1) / Rate;
 
         /// <summary>The channels of an endpoint's open stream, or null when it
         /// has none.</summary>
