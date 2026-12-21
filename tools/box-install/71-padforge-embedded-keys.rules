@@ -1,0 +1,13 @@
+# Installed as /etc/udev/rules.d/71-padforge-embedded-keys.rules by
+# install.sh, after systemd's 70-power-switch.rules, which marks every
+# input node with keys as a power switch for logind. A key of a USB,
+# Bluetooth or virtual keyboard plugged into the box neither powers it off
+# nor suspends it: logind watches only nodes that still carry the mark
+# (src/login/logind-core.c, manager_process_button_device). A board's own
+# power button keeps it.
+ACTION=="remove", GOTO="padforge_embedded_keys_end"
+SUBSYSTEM!="input", GOTO="padforge_embedded_keys_end"
+KERNEL!="event*", GOTO="padforge_embedded_keys_end"
+SUBSYSTEMS=="usb|bluetooth", TAG-="power-switch"
+DEVPATH=="/devices/virtual/*", TAG-="power-switch"
+LABEL="padforge_embedded_keys_end"

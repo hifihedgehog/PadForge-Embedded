@@ -285,6 +285,19 @@ fi
 printf 'raw_gadget\nuinput\n' > /etc/modules-load.d/padforge-embedded.conf
 install -m 0644 "$here/padforge-embedded-modprobe.conf" /etc/modprobe.d/padforge-embedded.conf
 install -m 0644 "$here/70-padforge-embedded.rules" /etc/udev/rules.d/70-padforge-embedded.rules
+# A keyboard plugged into the box acts on nothing on the box, which has no
+# screen and gives its keys to PadForge alone. SysRq goes off. Ctrl+Alt+Delete
+# starts no reboot: ctrl-alt-del.target is masked, and so is the forced reboot
+# that 7 presses in 2 s would start. No console shows a login prompt:
+# getty@tty1 is masked, and logind starts none when the console changes. logind
+# powers off or suspends the box only for a board's own buttons, never for a
+# key of a USB, Bluetooth or virtual keyboard.
+install -m 0644 "$here/padforge-embedded-sysctl.conf" /etc/sysctl.d/70-padforge-embedded.conf
+install -d -m 0755 /etc/systemd/system.conf.d /etc/systemd/logind.conf.d
+install -m 0644 "$here/padforge-embedded-system.conf" /etc/systemd/system.conf.d/padforge-embedded.conf
+install -m 0644 "$here/padforge-embedded-logind.conf" /etc/systemd/logind.conf.d/padforge-embedded.conf
+install -m 0644 "$here/71-padforge-embedded-keys.rules" /etc/udev/rules.d/71-padforge-embedded-keys.rules
+systemctl mask ctrl-alt-del.target getty@tty1.service
 
 # 5. Raspberry Pi: the USB-C port as a USB device port. An image builder
 # that writes config.txt after this script has run, as rpi-image-gen does
@@ -349,6 +362,12 @@ if [ "$live" = yes ]; then
     modprobe raw_gadget 2> /dev/null || say "raw_gadget did not load for the running kernel $(uname -r)"
     modprobe uinput 2> /dev/null || say "uinput did not load for the running kernel $(uname -r)"
     udevadm trigger --subsystem-match=hidraw --subsystem-match=misc --action=change
+    # The keys' settings for the running system: SysRq, the power switch marks
+    # on the input nodes already there, logind's consoles and tty1's prompt.
+    systemctl restart systemd-sysctl.service
+    udevadm trigger --subsystem-match=input --action=change
+    systemctl reload systemd-logind.service || say "logind did not reload, so its console settings take effect after a reboot"
+    systemctl stop getty@tty1.service
     # A Sony pad hid-playstation bound before the rule was there goes to
     # hid-generic now (hid-generic-rebind).
     for d in /sys/bus/hid/drivers/playstation/*:*; do
