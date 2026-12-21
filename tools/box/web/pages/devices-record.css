@@ -1,6 +1,9 @@
-/* NFC Tags: PadForge's RegisterNfcTagDialog (Views/RegisterNfcTagDialog.xaml
-   at bb59658c8), drawn by pages/devices-record.js in BoxDialogWindow's frame
-   (pages/profiles.css). Its styles are Resources/Dialogs.xaml's. */
+/* NFC Tags and Voice Macros: PadForge's RegisterNfcTagDialog and
+   RegisterVoicePhraseDialog (Views/RegisterNfcTagDialog.xaml and
+   Views/RegisterVoicePhraseDialog.xaml at bb59658c8), drawn by
+   pages/devices-record.js in BoxDialogWindow's frame (pages/profiles.css).
+   Their styles are Resources/Dialogs.xaml's. The lines below are the NFC
+   dialog's where they name none. */
 
 /* The live line (36-50): DialogLiveBox (Dialogs.xaml 452-458), corners 8 and
    12 by 10 inside a line of 1 in the soft steel line on the band. In it the
@@ -93,3 +96,23 @@
     background: var(--ButtonBackgroundPressed);
     color: var(--ButtonForegroundPressed);
 }
+
+/* Voice Macros' live line (RegisterVoicePhraseDialog.xaml 43-60): the same
+   box with the microphone, 16 in the cold color, the phrase heard in
+   SemiBold, and how sure the recognizer was, 12 in the cold color, each
+   digit as wide as the next, in the tertiary text for a phrase that did not
+   fire. */
+.rd-voice .rd-mic { flex: none; display: flex; color: var(--ColdBrush); }
+.rd-voice .rd-said { font-weight: 600; }
+.rd-voice .rd-sure { flex: none; color: var(--ColdBrush); font-size: 12px; font-variant-numeric: tabular-nums; }
+.rd-voice .rd-sure.quiet { color: var(--TextFillColorTertiaryBrush); }
+/* The phrase and its button's name (62-80), 8 under the line and 44 tall at
+   the least, in equal shares, 10 apart. */
+.rd-voice .rd-phrase-row { display: flex; align-items: center; min-height: 44px; margin-top: 8px; }
+.rd-voice .rd-phrase-row .text-box { min-width: 0; }
+.rd-voice .rd-phrase-row .text-box + .text-box { margin-inline-start: 10px; }
+/* A row whose phrase was just heard and fired takes the picked fill, over the
+   pointer's (21-28). */
+.rd-voice .rd-row.lit, .rd-voice .rd-row.lit:hover { background: var(--EmberCardPickBrush); }
+/* The confidence a phrase needs (152-153), 13, 10 after the slider. */
+.rd-voice .rd-floor { margin-inline-start: 10px; font-size: 13px; font-variant-numeric: tabular-nums; }

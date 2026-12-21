@@ -100,6 +100,7 @@
         Devices_UsioTaiko: "Read as Taiko Drums",                    // 1580
         Devices_UsioLayoutTooltip: "Taiko no Tatsujin and Tekken cabinets use this board under one ID, each with its own layout. The board opens again in the layout you pick.", // 1581
         Nfc_ManageButton: "Register / Manage NFC Tags",              // 4684
+        Voice_ManageButton: "Manage Voice Macros",                   // 5550
         TwitchChat_ManageButton: "Manage Chat Commands",             // 6257
         MapKeyLights_ManageButton: "Map Key Lights",                 // 4777
         Devices_BlissBoxPlayer: "Player Number\u2026",              // 1584
@@ -3377,17 +3378,16 @@
     //   rule for what needs the PC's screen: Light gun aim range and
     //   calibration draws its four targets on the screen the gun aims at,
     //   the PC's.
-    // - Of the device tools (2751-2826) twelve are drawn: Read as iCade
+    // - Of the device tools (2751-2826) thirteen are drawn: Read as iCade
     //   Controller, Read as Keyboard and the Namco USIO's two layouts
-    //   (2760-2774), Register / Manage NFC Tags (2775-2777), Manage Chat
-    //   Commands (2781-2783), Map Key Lights
+    //   (2760-2774), Register / Manage NFC Tags (2775-2777), Manage Voice
+    //   Macros (2778-2780), Manage Chat Commands (2781-2783), Map Key Lights
     //   (2787-2789), a Bliss-Box port's Player Number, Dreamcast Screen,
     //   Back Up Controller Pak and Restore Controller Pak (2790-2809), and
     //   Controller Screen (2813-2816). On the box no other tool's flag can
     //   turn true, or the tool would do nothing there. The driver switch and
     //   its undo (2754, 2757) and Learn / Manage Hidden Buttons (2784) are
-    //   Windows only. Voice macros (2778) wait on microphones the box does
-    //   not list yet.
+    //   Windows only.
     //   The keyboard screen (2810) waits on the box finding and opening HID
     //   collections, and Calibrate Reach (2817) on a Force Dimension
     //   library the box can load. This list gives each
@@ -3430,6 +3430,7 @@
         var taiko = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowUsioTaiko === true;
         var readAs = iCade || keyboard || tekken || taiko;
         var nfc = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowRegisterNfcTag === true;
+        var voice = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowManageVoicePhrases === true;
         var chat = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowManageChatCommands === true;
         var keyLights = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowMapKeyLights === true;
         var flydigi = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowFlydigiScreen === true;
@@ -3437,7 +3438,7 @@
         var dreamcast = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowDreamcastScreen === true;
         var pak = !!vm && vm.ShowDeviceTools === true && !!row && row.ShowControllerPak === true;
         var bliss = player || dreamcast || pak;
-        c.el.hidden = !(vm && vm.ShowSettingsCard === true && (dpi || idle || quick || arrows || readAs || nfc || chat || keyLights || bliss || flydigi));
+        c.el.hidden = !(vm && vm.ShowSettingsCard === true && (dpi || idle || quick || arrows || readAs || nfc || voice || chat || keyLights || bliss || flydigi));
         if (c.el.hidden || !K) return;
         if (!c.src) settingsBuild(c, K);
         c.resetAll.hidden = vm.HasResettableSettings !== true;
@@ -3445,12 +3446,13 @@
         c.idle.hidden = !idle;
         c.quick.hidden = !quick;
         c.arrows.hidden = !arrows;
-        c.tools.hidden = !(readAs || nfc || chat || keyLights || bliss || flydigi);
+        c.tools.hidden = !(readAs || nfc || voice || chat || keyLights || bliss || flydigi);
         c.iCadeTool.hidden = !iCade;
         c.keyboardTool.hidden = !keyboard;
         c.tekkenTool.hidden = !tekken;
         c.taikoTool.hidden = !taiko;
         c.nfcTool.hidden = !nfc;
+        c.voiceTool.hidden = !voice;
         c.chatTool.hidden = !chat;
         c.keyLightsTool.hidden = !keyLights;
         c.playerTool.hidden = !player;
@@ -3559,6 +3561,13 @@
         // holds as the Devices view model's and the page draws in
         // pages/devices-record.js.
         c.nfcTool = tool(W.Nfc_ManageButton, null, "RegisterNfcTag_Click");
+        // Manage Voice Macros (2778-2780), shown with the row's
+        // ShowManageVoicePhrases for a microphone and for a Bluetooth pad
+        // with one, is a DeviceButton whose Click runs
+        // ManageVoicePhrases_Click (DevicesPage.xaml.cs 1086-1090): the Voice
+        // Macros dialog, which the box holds as the Devices view model's and
+        // the page draws in pages/devices-record.js.
+        c.voiceTool = tool(W.Voice_ManageButton, null, "ManageVoicePhrases_Click");
         // Manage Chat Commands (2781-2783), shown for the Twitch Chat row, is
         // a DeviceButton (57-62), whose Click runs ManageChatCommands_Click
         // (DevicesPage.xaml.cs 1092-1096): the chat commands dialog, which
