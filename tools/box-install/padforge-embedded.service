@@ -7,10 +7,12 @@ Description=PadForge Embedded
 [Service]
 # A system user that install.sh makes. The input group opens the
 # controllers' event and hidraw nodes, and the box's own group opens
-# /dev/raw-gadget and /dev/uinput (70-padforge-embedded.rules).
+# /dev/raw-gadget and /dev/uinput (70-padforge-embedded.rules). The audio
+# group opens the sound cards' nodes under /dev/snd, which udev gives that
+# group, for the sounds PadForge plays (model/shims/BoundaryAudio.cs).
 User=_padforge
 Group=_padforge
-SupplementaryGroups=input
+SupplementaryGroups=input audio
 Environment=SDL_VIDEO_DRIVER=dummy
 # PadForge keeps its settings and other files beside its program
 # (App.xaml.cs 531, SettingsService.cs 251), so the box's program lives in

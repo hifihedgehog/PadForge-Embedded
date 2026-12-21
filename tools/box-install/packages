@@ -39,3 +39,8 @@ python3
 # Bluetooth controllers: BlueZ pairs and connects them for the page, as
 # Windows' Bluetooth settings do for PadForge (model/BoxBluetooth.cs).
 bluez
+# Sound: ALSA's library plays and libsndfile decodes the sounds PadForge
+# plays (model/shims/BoundaryAudio.cs). libsndfile brings its FLAC, Ogg
+# and MP3 readers.
+libasound2t64
+libsndfile1
