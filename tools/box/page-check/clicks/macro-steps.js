@@ -1949,6 +1949,18 @@
         out.records.push({ line: 13490, check: "the slot's macros " + baseline + " to " + (baseline + 1) + ", read on a fresh connection" });
         out.records.push({ line: 16192, check: "the new macro's steps 0 to 1, read on a fresh connection" });
 
+        // The check of the cut sentences must catch one: a note planted in
+        // the step's fields with a sentence the page cuts (Strings.resx 6102)
+        // fails it, and leaves with nothing else changed.
+        var plant = document.createElement("div");
+        plant.className = "macro-actions-note";
+        plant.textContent = "Page check. The Screen Overlay takes them from any slot.";
+        fields.appendChild(plant);
+        var caught = !ruledClean();
+        plant.remove();
+        if (!caught) throw new Error("the check of the cut sentences passed a planted note that holds one");
+        out.notes.push("control: a planted note with a cut sentence failed the check of the cut sentences");
+
         var typed = [];
         for (var ti = 0; ti < TYPES.length; ti++) {
             var t = TYPES[ti];
