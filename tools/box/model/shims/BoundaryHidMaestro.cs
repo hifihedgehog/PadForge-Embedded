@@ -286,7 +286,8 @@ namespace HIDMaestro
                         ReferenceEquals(presented, profile) ? null : presented.Inner.Id,
                         device.Presentation.Kind.ToString(), device.Descriptors.VendorId, device.Descriptors.ProductId,
                         device.Descriptors.Speed == UsbipProtocol.SpeedHigh, device.BusId,
-                        device.Descriptors.ConfigurationDescriptor));
+                        device.Descriptors.ConfigurationDescriptor,
+                        Xbox360Layouts.GamepadAlone(identityKey, device.Presentation)));
                     port.AwaitImport();
                     handle = new UsbipBackendHandle(server, device);
                 }
@@ -554,6 +555,27 @@ namespace HIDMaestro
             gadget.Plug(Index, SocketPath, info);
         }
 
+        /// <summary>Presents the wired Xbox 360 pad made for the identity key
+        /// again, with its game controller interface alone or with its four
+        /// interfaces (Xbox360Layouts.Pick). Returns why the port refuses
+        /// the layout, or null: null too when no such pad is on a port, or
+        /// when the port is a check's stand-in, and the pick then holds from
+        /// the pad's next create.</summary>
+        public static string Relayout(string identityKey, bool gamepadAlone)
+        {
+            PortDevice port = null;
+            lock (s_portLock)
+                foreach (var p in s_ports)
+                    if (p != null && p.Device != null && string.Equals(p._key, identityKey, StringComparison.Ordinal))
+                    {
+                        port = p;
+                        break;
+                    }
+            if (port == null || port._gadget is not BoxGadget gadget || !Xbox360Layouts.IsWired(port.Device.Presentation))
+                return null;
+            return gadget.Relayout(port.Index, gamepadAlone);
+        }
+
         public void AwaitImport()
         {
             int ms = TimeoutScale.Apply(ImportWaitMs);
@@ -809,10 +831,11 @@ namespace BoxModel
 
     /// <summary>What a port presents: the profile PadForge asked for, the
     /// form presented for it on USB (null when it is the profile itself),
-    /// HIDMaestro's presentation kind, the IDs, the speed, the bus id and
-    /// the configuration descriptor.</summary>
+    /// HIDMaestro's presentation kind, the IDs, the speed, the bus id, the
+    /// configuration descriptor, and whether an Xbox 360 pad presents its
+    /// game controller interface alone (Xbox360Layouts).</summary>
     public sealed record BoxDeviceInfo(string ProfileId, string FormId, string Kind, ushort VendorId, ushort ProductId,
-        bool HighSpeed, string BusId, byte[] Configuration = null);
+        bool HighSpeed, string BusId, byte[] Configuration = null, bool GamepadAlone = false);
 
     /// <summary>The box's port setup and its rules for what it
     /// presents.</summary>

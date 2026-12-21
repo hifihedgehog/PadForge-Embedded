@@ -48,7 +48,9 @@
    PADFORGE_PID_REPORTS=0 is in its environment.
 
    Usage: usbip-gadget UDC SOCKET[,BUSID]... [--trace FILE]
-   A socket argument midi:PATH,NAME is a MIDI function the bridge serves.
+   A socket argument midi:PATH,NAME is a MIDI function the bridge serves,
+   and gamepad:PATH[,BUSID] an Xbox 360 pad that presents its game
+   controller interface alone (strip_to_gamepad).
           usbip-gadget --probe SOCKET
    UDC is the controller's name under /sys/class/udc. Raw Gadget binds to
    it under the gadget name in its uevent file (read_udc_driver). Run it with
@@ -166,6 +168,7 @@ static void hexline(const char *what, const uint8_t *b, size_t n)
 struct member {
     int index, sock;
     int midi;          /* a USB MIDI function the bridge serves itself (midi_member) */
+    int gamepad_alone; /* an Xbox 360 pad's game controller interface alone (strip_to_gamepad) */
     char name[64];     /* a MIDI function's product string */
     uint32_t devid;
     int speed;
@@ -603,6 +606,43 @@ static void read_descriptors(struct member *m)
         die("the device gave a short configuration descriptor", NULL);
 }
 
+/* gamepad:PATH: an Xbox 360 pad that presents its game controller interface
+   alone, the layout the user picks for it beside a retail pad's four
+   interfaces.
+   The member's configuration keeps interface 0, with the
+   class descriptor and the two endpoints after it, and drops the headset,
+   plug-in module and security interfaces: the one-interface layout
+   OGX-Mini presents (Firmware/RP2040/src/Descriptors/XInput.h, which
+   x360-pad.c serves). The device still holds all four, and the host never
+   names the other three. Every copy of the configuration the bridge makes
+   is made from this one, so the port's endpoint count is the layout's. */
+static void strip_to_gamepad(struct member *m)
+{
+    uint8_t out[MAX_XFER];
+    int n = USB_DT_CONFIG_SIZE, keep = 0, gamepad = 0;
+    memcpy(out, m->config_desc, USB_DT_CONFIG_SIZE);
+    for (int i = m->config_desc[0]; i + 2 <= m->config_len && m->config_desc[i] >= 2
+         && i + m->config_desc[i] <= m->config_len; i += m->config_desc[i]) {
+        const uint8_t *d = m->config_desc + i;
+        if (d[1] == USB_DT_INTERFACE && d[0] >= USB_DT_INTERFACE_SIZE) {
+            keep = d[2] == 0;
+            if (keep && d[3] == 0)
+                gamepad = d[4] == 2 && d[5] == USB_CLASS_VENDOR_SPEC && d[6] == 0x5d && d[7] == 0x01;
+        }
+        if (keep) {
+            memcpy(out + n, d, d[0]);
+            n += d[0];
+        }
+    }
+    if (!gamepad)
+        die("gamepad: the device's first interface is not an Xbox 360 game controller interface", NULL);
+    out[2] = (uint8_t)n;
+    out[3] = (uint8_t)(n >> 8);
+    out[4] = 1;
+    memcpy(m->config_desc, out, (size_t)n);
+    m->config_len = n;
+}
+
 /* Which member owns each interface and endpoint the host sees, and that
    interface's or endpoint's own number there. */
 static struct {
@@ -797,19 +837,88 @@ static int midi_next(struct member *m, uint8_t *buf, int cap)
    interfaces come with it, and its isochronous endpoints stay unserved, as
    when it is alone.
 
-   A vendor interface never joins a composite. A GIP gamepad's is the case
-   that was tried: Windows 11 25H2 (OS build 26200.9974) binds its Xbox One
-   driver (dc1-controller.sys) to a composite's child that claims the
-   compatible ID XGIP10 through Microsoft OS descriptors, and the driver's
-   start on that child stops the system with bugcheck 7E, an access
-   violation in Wdf01000!FxSystemThread::QueueWorkItem under
+   A vendor interface joins a composite only when it is one of a retail
+   Xbox 360 pad's four, and only while the bridge plays the composite on
+   the board's own loopback host (on_loopback). A Windows host has not run
+   such a composite yet.
+   A GIP gamepad's vendor interface joins none: Windows 11 25H2
+   (OS build 26200.9974) binds its Xbox One driver (dc1-controller.sys) to
+   a composite's child that claims the compatible ID XGIP10 through
+   Microsoft OS descriptors, and the driver's start on that child stops the
+   system with bugcheck 7E, an access violation in
+   Wdf01000!FxSystemThread::QueueWorkItem under
    FxPkgPnp::_PowerThreadEnqueue. A composite of two GIP gamepads under the
    test IDs BEEF:F200 did it on a Windows 11 PC twice, each
    time as the device arrived.
-   */
+
+   An Xbox 360 interface's class descriptor names the interface's own
+   endpoints (xusb_interfaces), and the composite writes their new numbers
+   there. Linux's xpad binds each game controller interface by the device's
+   vendor ID and the interface's codes, and reads no class descriptor
+   (xpad.c, XPAD_XBOX360_VENDOR and xpad_probe, at c9052a6), so a pad
+   reaches xpad only when member 0's vendor is one xpad lists. Windows'
+   xusb22.inf binds the hardware ID USB\Vid_045E&Pid_028E and the
+   compatible ID USB\MS_COMP_XUSB10 (DriverVer 10.0.26100.9818), so the
+   composite serves the Microsoft OS string and a compatible ID section
+   naming XUSB10 for each game controller interface (xusb_compat). A
+   composite under 045E:028E itself carries the inbox hardware ID, which
+   Windows matches on the whole device before it reads the sections. */
 #define MAX_PORT_EPS 7 /* dwc2's IN and OUT endpoints beside endpoint 0 on a Pi (usb-endpoint-budgets.md) */
 #define STRING_BASE 0x40
 #define STRING_SPAN 16
+
+/* A retail wired Xbox 360 pad's four interfaces under class FF, by subclass
+   and protocol: the game controller (5D/01), the headset (5D/03), the
+   plug-in module (5D/02) and the security interface (FD/13), each with the
+   one class descriptor it carries, its type and length (HIDMaestro's
+   profiles/models/xusb-companion.json, function "wired", a retail pad's
+   descriptors, and Santroller's include/emulation/usb/usb_descriptors.h
+   168-214). The type 0x21 descriptors name the interface's endpoints at
+   fixed bytes: the game controller's IN at 6 and OUT at 13 (GP2040-CE's
+   headers/drivers/xinput/XInputDescriptors.h, DEVICE_EPADDR_IN and
+   DEVICE_EPADDR_OUT, and Santroller's TUD_XINPUT_GAMEPAD_DESCRIPTOR), the
+   headset's two INs and two OUTs at 6, 9, 12 and 20
+   (TUD_XINPUT_AUDIO_DESCRIPTOR) and the plug-in module's IN at 6
+   (TUD_XINPUT_PLUGIN_MODULE_DESCRIPTOR). The security interface's type
+   0x41 descriptor names none (TUD_XINPUT_SECURITY_DESCRIPTOR). */
+static const struct {
+    uint8_t subclass, protocol, type, length, count, at[4];
+} xusb_interfaces[] = {
+    { 0x5d, 0x01, 0x21, 17, 2, { 6, 13 } },
+    { 0x5d, 0x03, 0x21, 27, 4, { 6, 9, 12, 20 } },
+    { 0x5d, 0x02, 0x21, 9, 1, { 6 } },
+    { 0xfd, 0x13, 0x41, 6, 0, { 0 } },
+};
+#define XUSB_ROWS ((int)(sizeof xusb_interfaces / sizeof xusb_interfaces[0]))
+
+/* The row of xusb_interfaces for a class FF interface, or -1. Row 0 is the
+   game controller. */
+static int xusb_row(int subclass, int protocol)
+{
+    for (int r = 0; r < XUSB_ROWS; r++)
+        if (xusb_interfaces[r].subclass == subclass && xusb_interfaces[r].protocol == protocol)
+            return r;
+    return -1;
+}
+
+static int on_loopback(void);
+
+/* The Microsoft OS 1.0 string and the extended compatible ID descriptor the
+   composite serves when it carries a game controller interface. The string
+   is MSFT100 with vendor code 0x20, which Windows puts in its feature
+   request, and the descriptor holds one 24-byte section naming XUSB10 for
+   each game controller interface, at its number in the composite: the
+   bytes of HIDMaestro's wired function (xusb-companion.json, microsoftOs),
+   with a section for each pad, as Santroller builds its descriptor from
+   each device's section (src/emulation/usb/usb_descriptors.cpp,
+   tud_vendor_control_xfer_cb, and xinput_device.cpp,
+   compatible_section_descriptor). xusb_compat_len is 0 for a composite
+   with no such interface, which stalls string 0xEE as before. */
+#define XUSB_VENDOR_CODE 0x20
+static const uint8_t xusb_os_string[18] = { 18, USB_DT_STRING, 'M', 0, 'S', 0, 'F', 0, 'T', 0, '1', 0, '0', 0, '0', 0,
+                                            XUSB_VENDOR_CODE, 0 };
+static uint8_t xusb_compat[16 + 24 * MAX_MEMBERS];
+static int xusb_compat_len;
 
 /* Why the members cannot make one composite, or NULL. */
 static const char *composite_refusal(void)
@@ -819,17 +928,26 @@ static const char *composite_refusal(void)
         struct member *m = &members[k];
         if (m->speed != members[0].speed)
             return "the devices differ in speed";
-        int seen[2][16] = { { 0 } }, cls = -1, subclass = -1;
+        int seen[2][16] = { { 0 } }, named[2][16] = { { 0 } }, cls = -1, subclass = -1, row = -1;
         for (int i = m->config_desc[0]; i + 2 <= m->config_len && m->config_desc[i] >= 2
              && i + m->config_desc[i] <= m->config_len; i += m->config_desc[i]) {
             const uint8_t *d = m->config_desc + i;
             if (d[1] == USB_DT_INTERFACE && d[0] >= USB_DT_INTERFACE_SIZE) {
                 cls = d[5];
                 subclass = d[6];
-                if (cls != USB_CLASS_HID && cls != USB_CLASS_AUDIO)
+                row = cls == USB_CLASS_VENDOR_SPEC && on_loopback() ? xusb_row(d[6], d[7]) : -1;
+                if (cls != USB_CLASS_HID && cls != USB_CLASS_AUDIO && row < 0)
                     return "a device has an interface that is neither HID nor audio";
             }
-            if (d[1] != USB_DT_INTERFACE && d[1] != USB_DT_ENDPOINT && d[1] != 0x21
+            if (row >= 0 && d[1] != USB_DT_INTERFACE && d[1] != USB_DT_ENDPOINT) {
+                if (d[1] != xusb_interfaces[row].type || d[0] != xusb_interfaces[row].length)
+                    return "a device has an Xbox 360 class descriptor the composite does not rewrite";
+                for (int j = 0; j < xusb_interfaces[row].count; j++) {
+                    uint8_t a = d[xusb_interfaces[row].at[j]];
+                    named[(a & USB_DIR_IN) != 0][a & 0x0f] = 1;
+                }
+            }
+            if (row < 0 && d[1] != USB_DT_INTERFACE && d[1] != USB_DT_ENDPOINT && d[1] != 0x21
                 && !(cls == USB_CLASS_AUDIO && (d[1] == 0x24 || d[1] == 0x25)))
                 return "a device carries a descriptor a composite does not rewrite";
             /* present_composite rewrites an Audio 1.0 header: bcdADC 1.00,
@@ -846,6 +964,10 @@ static const char *composite_refusal(void)
                     outs++;
             }
         }
+        for (int in = 0; in < 2; in++)
+            for (int e = 0; e < 16; e++)
+                if (named[in][e] && !seen[in][e])
+                    return "a device's Xbox 360 class descriptor names an endpoint it does not have";
     }
     if (ins > MAX_PORT_EPS || outs > MAX_PORT_EPS)
         return "the devices need more endpoints than the port has";
@@ -856,12 +978,12 @@ static const char *composite_refusal(void)
 static void present_composite(void)
 {
     uint8_t *c = config_desc;
-    int n = USB_DT_CONFIG_SIZE, ifaces = 0, next[2] = { 1, 1 }, power = 0, attributes = 0x80;
+    int n = USB_DT_CONFIG_SIZE, ifaces = 0, next[2] = { 1, 1 }, power = 0, attributes = 0x80, sections = 0;
     memset(iface_map, 0, sizeof iface_map);
     memset(ep_map, 0, sizeof ep_map);
     for (int k = 0; k < nmembers; k++) {
         struct member *m = &members[k];
-        int base = ifaces, count = 0, numbered[2][16] = { { 0 } }, subclass = -1;
+        int base = ifaces, count = 0, numbered[2][16] = { { 0 } }, subclass = -1, row = -1, fix[16], nfix = 0;
         attributes |= m->config_desc[7] & 0x60;
         power += m->config_desc[8];
         for (int i = m->config_desc[0]; i + 2 <= m->config_len && m->config_desc[i] >= 2; i += m->config_desc[i]) {
@@ -876,9 +998,23 @@ static void present_composite(void)
                 for (int j = 0; j < d[7] && 8 + j < d[0]; j++)
                     o[8 + j] = (uint8_t)(base + d[8 + j]);
             }
+            if (row >= 0 && d[1] == xusb_interfaces[row].type) {
+                /* The endpoint bytes, written once the member's endpoints
+                   have their numbers. */
+                for (int j = 0; j < xusb_interfaces[row].count && nfix < 16; j++)
+                    fix[nfix++] = n + xusb_interfaces[row].at[j];
+            }
             if (d[1] == USB_DT_INTERFACE && d[0] >= USB_DT_INTERFACE_SIZE) {
                 subclass = d[6];
+                row = d[5] == USB_CLASS_VENDOR_SPEC ? xusb_row(d[6], d[7]) : -1;
                 o[2] = (uint8_t)(base + d[2]);
+                if (row == 0 && d[3] == 0 && sections < MAX_MEMBERS) {
+                    uint8_t *s = xusb_compat + 16 + 24 * sections++;
+                    memset(s, 0, 24);
+                    s[0] = o[2];
+                    s[1] = 0x01;
+                    memcpy(s + 2, "XUSB10", 6);
+                }
                 if (d[2] + 1 > count)
                     count = d[2] + 1;
                 iface_map[o[2]].m = m;
@@ -896,6 +1032,10 @@ static void present_composite(void)
             }
             n += d[0];
         }
+        for (int j = 0; j < nfix; j++) {
+            uint8_t a = c[fix[j]];
+            c[fix[j]] = (uint8_t)((a & USB_DIR_IN) | numbered[(a & USB_DIR_IN) != 0][a & 0x0f]);
+        }
         ifaces += count;
         printf("%.6f composite: device %d is interfaces %d to %d\n", now_s(), k, base, ifaces - 1);
     }
@@ -909,6 +1049,15 @@ static void present_composite(void)
     c[7] = (uint8_t)attributes;
     c[8] = (uint8_t)(power < 250 ? power : 250);
     config_len = n;
+    xusb_compat_len = sections ? 16 + 24 * sections : 0;
+    if (sections) {
+        memset(xusb_compat, 0, 16);
+        xusb_compat[0] = (uint8_t)xusb_compat_len; /* dwLength, little-endian */
+        xusb_compat[1] = (uint8_t)(xusb_compat_len >> 8);
+        xusb_compat[5] = 0x01; /* bcdVersion 1.00 */
+        xusb_compat[6] = 0x04; /* wIndex 4, the extended compatible ID */
+        xusb_compat[8] = (uint8_t)sections;
+    }
     memcpy(device_desc, members[0].device_desc, sizeof device_desc);
     device_desc[4] = device_desc[5] = device_desc[6] = 0;
     device_desc[7] = 64;
@@ -947,6 +1096,11 @@ static struct member *composite_route(const struct usb_ctrlrequest *c, uint8_t r
             route_refusal = "the composite has no other-speed configuration";
             return NULL;
         }
+        if (kind == USB_DT_STRING && index == 0xee && xusb_compat_len) {
+            memcpy(data, xusb_os_string, sizeof xusb_os_string);
+            route_length = (int)sizeof xusb_os_string;
+            return NULL;
+        }
         if (kind == USB_DT_STRING && index >= STRING_BASE) {
             int k = 1 + (index - STRING_BASE) / STRING_SPAN, s = (index - STRING_BASE) % STRING_SPAN;
             if (k >= nmembers || !s) {
@@ -957,6 +1111,12 @@ static struct member *composite_route(const struct usb_ctrlrequest *c, uint8_t r
             return &members[k];
         }
         return &members[0];
+    }
+    if (type == USB_TYPE_VENDOR && recipient == USB_RECIP_DEVICE && (c->bRequestType & USB_DIR_IN)
+        && c->bRequest == XUSB_VENDOR_CODE && le16toh(c->wIndex) == 4 && xusb_compat_len) {
+        memcpy(data, xusb_compat, (size_t)xusb_compat_len);
+        route_length = xusb_compat_len;
+        return NULL;
     }
     if (recipient == USB_RECIP_INTERFACE) {
         if (!iface_map[w].m) {
@@ -1009,6 +1169,14 @@ static void read_udc_driver(void)
         break;
     }
     fclose(f);
+}
+
+/* Whether the bridge plays its device on the board's loopback host:
+   dummy_hcd's controller, whose gadget is named dummy_udc (dummy_hcd.c 59),
+   whose host side is the board's own. */
+static int on_loopback(void)
+{
+    return !strcmp(udc_driver, "dummy_udc");
 }
 
 static struct {
@@ -1781,6 +1949,12 @@ static void control(const struct usb_ctrlrequest *c)
             return;
         }
         setup = routed;
+    } else if (cm->gamepad_alone && type == USB_TYPE_STANDARD && c->bRequest == USB_REQ_GET_DESCRIPTOR
+               && (c->bRequestType & USB_RECIP_MASK) == USB_RECIP_DEVICE && (value >> 8) == USB_DT_CONFIG) {
+        /* The device holds four interfaces, and the host gets the one. */
+        memcpy(ep0.data, config_desc, (size_t)config_len);
+        answer(c, (size_t)config_len);
+        return;
     }
     if (in && length) {
         status = control_xfer(cm, setup, NULL, 0, ep0.data, sizeof ep0.data, &n, CONTROL_TIMEOUT_MS);
@@ -2045,7 +2219,7 @@ int main(int argc, char **argv)
     if (argc >= 5 && !strcmp(argv[argc - 2], "--trace"))
         nsockets -= 2;
     if (argc < 3 || nsockets < 1 || nsockets > MAX_MEMBERS || strlen(argv[1]) >= sizeof udc) {
-        fprintf(stderr, "usage: usbip-gadget UDC SOCKET[,BUSID]... [--trace FILE]\n       usbip-gadget --probe SOCKET\n");
+        fprintf(stderr, "usage: usbip-gadget UDC [gamepad:]SOCKET[,BUSID]... [--trace FILE]\n       usbip-gadget --probe SOCKET\n");
         return 2;
     }
     if (nsockets < argc - 2) {
@@ -2072,6 +2246,12 @@ int main(int argc, char **argv)
             midi_member(m, path, first ? first + 1 : "");
             continue;
         }
+        /* gamepad:PATH[,BUSID]: an Xbox 360 pad that presents its game
+           controller interface alone (strip_to_gamepad). */
+        if (!strncmp(arg, "gamepad:", 8)) {
+            m->gamepad_alone = 1;
+            arg += 8;
+        }
         size_t length = comma ? (size_t)(comma - arg) : strlen(arg);
         if (length >= sizeof path)
             die("socket path too long", arg);
@@ -2080,6 +2260,8 @@ int main(int argc, char **argv)
         import_device(m, path, comma ? comma + 1 : "1-1");
         reader_start(m);
         read_descriptors(m);
+        if (m->gamepad_alone)
+            strip_to_gamepad(m);
     }
     if (nmembers > 1) {
         const char *refusal = composite_refusal();

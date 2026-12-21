@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 
 namespace BoxModel
 {
@@ -206,28 +207,38 @@ namespace BoxModel
         /// with interface, endpoint, HID class and audio class descriptors
         /// and no audio endpoint that names a sync endpoint, within the port's
         /// endpoints (usbip-gadget.c, composite_refusal). A DualSense with its
-        /// audio and the box's MIDI function are such devices. A device with
-        /// a vendor interface, such as a GIP gamepad, shares the port with no
-        /// other device: a composite of two GIP gamepads stopped Windows with
-        /// bugcheck 7E (usbip-gadget.c, the comment above
-        /// composite_refusal).</summary>
+        /// audio and the box's MIDI function are such devices. Each device's
+        /// endpoints are counted in the layout it presents: an Xbox 360 pad
+        /// with its game controller interface alone takes 1 IN and 1 OUT
+        /// (GamepadInterfaceAlone). A device with a vendor interface shares
+        /// the port only while the port is the board's loopback host and the
+        /// interface is one of a retail Xbox 360 pad's four
+        /// (usbip-gadget.c, xusb_interfaces and on_loopback). A GIP gamepad
+        /// shares it with no other device: a composite of two GIP gamepads
+        /// stopped Windows with bugcheck 7E (usbip-gadget.c,
+        /// the comment above composite_refusal).</summary>
         internal static string Refusal(BoxDeviceInfo device, IReadOnlyList<BoxDeviceInfo> plugged)
         {
             if (plugged.Count == 0) return null;
             string name = device.ProfileId;
             if (plugged.Any(d => d.HighSpeed != device.HighSpeed))
                 return $"The box's USB device port holds devices of one speed together, so {name} cannot join the devices on it.";
+            string mixed = $"The box's USB device port holds HID and audio devices together only, so {name} cannot join the devices on it.";
+            bool loopback = OnLoopback();
             int ins = 0, outs = 0;
             foreach (var d in plugged.Append(device))
             {
-                byte[] c = d.Configuration;
+                byte[] c = d.GamepadAlone ? GamepadInterfaceAlone(d.Configuration) : d.Configuration;
                 if (c == null || c.Length < 9)
                     return $"The box's USB device port cannot read the descriptors of {d.ProfileId}.";
                 var seen = new HashSet<int>();
+                var named = new HashSet<int>();
                 // Audio interfaces carry class descriptors, and the bridge
                 // renumbers the streaming interfaces an Audio 1.0 header names
-                // (usbip-gadget.c, present_composite).
-                int cls = -1, subclass = -1;
+                // (usbip-gadget.c, present_composite). An Xbox 360
+                // interface's class descriptor names its own endpoints, which
+                // the bridge renumbers.
+                int cls = -1, subclass = -1, row = -1;
                 for (int i = c[0]; i + 2 <= c.Length && c[i] >= 2 && i + c[i] <= c.Length; i += c[i])
                 {
                     byte type = c[i + 1];
@@ -235,26 +246,163 @@ namespace BoxModel
                     {
                         cls = c[i + 5];
                         subclass = c[i + 6];
-                        if (cls != 3 && cls != 1)
-                            return $"The box's USB device port holds HID and audio devices together only, so {name} cannot join the devices on it.";
+                        row = cls == 0xFF && loopback ? XusbRow(c[i + 6], c[i + 7]) : -1;
+                        if (cls != 3 && cls != 1 && row < 0)
+                            return mixed;
                     }
-                    if (type != 4 && type != 5 && type != 0x21 && !(cls == 1 && (type == 0x24 || type == 0x25)))
-                        return $"The box's USB device port holds HID and audio devices together only, so {name} cannot join the devices on it.";
+                    if (row >= 0 && type != 4 && type != 5)
+                    {
+                        var x = XusbInterfaces[row];
+                        if (type != x.Type || c[i] != x.Length)
+                            return mixed;
+                        foreach (int at in x.At) named.Add(c[i + at]);
+                    }
+                    if (row < 0 && type != 4 && type != 5 && type != 0x21 && !(cls == 1 && (type == 0x24 || type == 0x25)))
+                        return mixed;
                     if (cls == 1 && subclass == 1 && type == 0x24 && c[i] >= 3 && c[i + 2] == 1
                         && (c[i] < 8 || c[i + 3] != 0x00 || c[i + 4] != 0x01 || c[i] < 8 + c[i + 7]))
-                        return $"The box's USB device port holds HID and audio devices together only, so {name} cannot join the devices on it.";
+                        return mixed;
                     if (type == 5 && c[i] >= 9 && c[i + 8] != 0)
-                        return $"The box's USB device port holds HID and audio devices together only, so {name} cannot join the devices on it.";
+                        return mixed;
                     if (type == 5 && c[i] >= 7 && seen.Add(c[i + 2]))
                     {
                         if ((c[i + 2] & 0x80) != 0) ins++;
                         else outs++;
                     }
                 }
+                if (named.Any(a => !seen.Contains(a)))
+                    return mixed;
             }
             if (ins > MaxEndpoints || outs > MaxEndpoints)
                 return $"The box's USB device port has {MaxEndpoints} IN and {MaxEndpoints} OUT endpoints, and {name} needs more than are free.";
             return null;
+        }
+
+        /// <summary>A retail wired Xbox 360 pad's four interfaces under class
+        /// FF, by subclass and protocol, each with its class descriptor's
+        /// type and length and the bytes where it names the interface's
+        /// endpoints: the bridge's xusb_interfaces (usbip-gadget.c), from
+        /// HIDMaestro's wired XUSB function, GP2040-CE's XInput
+        /// descriptors and Santroller's.</summary>
+        static readonly (byte Subclass, byte Protocol, byte Type, byte Length, int[] At)[] XusbInterfaces =
+        {
+            (0x5D, 0x01, 0x21, 17, new[] { 6, 13 }),
+            (0x5D, 0x03, 0x21, 27, new[] { 6, 9, 12, 20 }),
+            (0x5D, 0x02, 0x21, 9, new[] { 6 }),
+            (0xFD, 0x13, 0x41, 6, Array.Empty<int>()),
+        };
+
+        static int XusbRow(byte subclass, byte protocol)
+        {
+            for (int r = 0; r < XusbInterfaces.Length; r++)
+                if (XusbInterfaces[r].Subclass == subclass && XusbInterfaces[r].Protocol == protocol) return r;
+            return -1;
+        }
+
+        /// <summary>The configuration an Xbox 360 pad presents with its game
+        /// controller interface alone: the configuration descriptor, then
+        /// interface 0 with the descriptors after it, one interface counted
+        /// (usbip-gadget.c, strip_to_gamepad).</summary>
+        internal static byte[] GamepadInterfaceAlone(byte[] c)
+        {
+            if (c == null || c.Length < 9) return c;
+            var o = new List<byte>(c.Take(9));
+            bool keep = false;
+            for (int i = c[0]; i + 2 <= c.Length && c[i] >= 2 && i + c[i] <= c.Length; i += c[i])
+            {
+                if (c[i + 1] == 4 && c[i] >= 9) keep = c[i + 2] == 0;
+                if (keep) o.AddRange(c.Skip(i).Take(c[i]));
+            }
+            var b = o.ToArray();
+            b[2] = (byte)b.Length;
+            b[3] = (byte)(b.Length >> 8);
+            b[4] = 1;
+            return b;
+        }
+
+        /// <summary>Whether the port's controller is the board's loopback
+        /// host: the first controller under /sys/class/udc, which
+        /// box-install's gadget-run hands the bridge, named dummy_udc in its
+        /// uevent as dummy_hcd names its gadget (usbip-gadget.c,
+        /// read_udc_driver and on_loopback).</summary>
+        internal static bool OnLoopback()
+        {
+            try
+            {
+                string first = Directory.GetFileSystemEntries("/sys/class/udc").Select(Path.GetFileName)
+                    .OrderBy(n => n, StringComparer.Ordinal).FirstOrDefault();
+                if (first == null) return false;
+                foreach (string line in File.ReadLines(Path.Combine("/sys/class/udc", first, "uevent")))
+                    if (line.StartsWith("USB_UDC_NAME=", StringComparison.Ordinal))
+                        return line["USB_UDC_NAME=".Length..] == "dummy_udc";
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            return false;
+        }
+
+        /// <summary>Presents the device on <paramref name="port"/> again, with
+        /// its game controller interface alone or with all its interfaces.
+        /// Returns at once why the new layout does not fit beside the other
+        /// devices (<see cref="Refusal"/>), and then changes nothing.
+        /// Otherwise the bridge starts again with every plugged socket on a
+        /// thread of its own, as for a plug, since the page's write that
+        /// asks for it runs on the box's UI thread.</summary>
+        internal string Relayout(int port, bool gamepadAlone)
+        {
+            string refusal = RelayoutRefusal(port, gamepadAlone, out bool change);
+            if (refusal != null || !change) return refusal;
+            Task.Run(() =>
+            {
+                lock (_ops)
+                {
+                    BoxDeviceInfo device;
+                    string socket;
+                    lock (_lock)
+                    {
+                        // A plug or an unplug may have come first.
+                        if (RelayoutRefusal(port, gamepadAlone, out change) is string late)
+                        {
+                            _line("box-gadget: " + late);
+                            return;
+                        }
+                        if (!change) return;
+                        device = _plugs[port].Device with { GamepadAlone = gamepadAlone };
+                        socket = _plugs[port].Socket;
+                    }
+                    // The devices on the port leave the computer while the
+                    // bridge starts again, as for a plug: their motors stop.
+                    Report("disconnect");
+                    StopBridge();
+                    lock (_lock)
+                    {
+                        _plugs[port] = (socket, device);
+                        _generation++;
+                        try
+                        {
+                            StartLocked();
+                        }
+                        catch (Exception e)
+                        {
+                            _line("box-gadget: the bridge could not start: " + e.Message);
+                        }
+                    }
+                }
+            });
+            return null;
+        }
+
+        /// <summary>Why the device on <paramref name="port"/> cannot take the
+        /// layout beside the other devices, or null, with whether the layout
+        /// is a change for a plugged port.</summary>
+        string RelayoutRefusal(int port, bool gamepadAlone, out bool change)
+        {
+            lock (_lock)
+            {
+                change = _plugs.TryGetValue(port, out var plug) && plug.Device.GamepadAlone != gamepadAlone;
+                if (!change) return null;
+                return Refusal(plug.Device with { GamepadAlone = gamepadAlone },
+                    _plugs.Where(p => p.Key != port).Select(p => p.Value.Device).ToList());
+            }
         }
 
         /// <summary>Stops the bridge, waiting up to 5 s before it kills
@@ -308,8 +456,11 @@ namespace BoxModel
             psi.ArgumentList.Add("-");
             // SOCKET,BUSID: the bus ID HIDMaestro gave the device on its
             // socket (usbip-gadget.c, main).
+            // gamepad:SOCKET: an Xbox 360 pad with its game controller
+            // interface alone (usbip-gadget.c, strip_to_gamepad).
             foreach (var plug in _plugs.Values)
-                psi.ArgumentList.Add(string.IsNullOrEmpty(plug.Device.BusId) ? plug.Socket : plug.Socket + "," + plug.Device.BusId);
+                psi.ArgumentList.Add((plug.Device.GamepadAlone ? "gamepad:" : "")
+                    + (string.IsNullOrEmpty(plug.Device.BusId) ? plug.Socket : plug.Socket + "," + plug.Device.BusId));
             if (_trace != null)
             {
                 psi.ArgumentList.Add("--trace");
