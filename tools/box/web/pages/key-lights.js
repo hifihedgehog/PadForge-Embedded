@@ -55,7 +55,7 @@
 
     function picture(src, holder, picker, name) {
         // The KeyLightsView, left-aligned and 4 over what follows it
-        // (PadPage.xaml 14765 and 14873). Its frame says the picture is
+        // (PadPage.xaml 12517, 14765 and 14873). Its frame says the picture is
         // listening for keys (KeyLightsView.cs 114-127): 1 wide, corners of
         // 6, 6 in, clear unless picking with the focus inside. In it a
         // Viewbox that only shrinks holds the canvas, left to right in any
