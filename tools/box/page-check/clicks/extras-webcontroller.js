@@ -21,6 +21,12 @@
 // - Under More: plain HTTP on, its address and Copy Address, its port,
 //   This PC Only, the access code and New Code, and plain HTTP off.
 //
+// The box serves the main address over HTTPS
+// with PadForge's certificate, and the HTTPS warning is empty. The phone
+// frame loads that address, where .NET's listener asks for a client
+// certificate (webcontroller-slot.js), so run the script with box-click's
+// --browser and Chromium's headless shell, and --ignore-certificate-errors.
+//
 // The notes give booleans, numbers, ports and PadForge's words, never an
 // address. The script puts back each value it changed. Restore the board's
 // settings after the run all the same.
@@ -200,9 +206,10 @@
         await realClick(q(".ex-copy", inPage(".ex-connect")), W.copy);
         await B.waitFor(function () { return copies.length > 0; }, 5000, "Copy Address to put the address on the clipboard");
         if (copies.length !== 1 || copies[0] !== str(e().WebControllerUrl)) throw new Error("Copy Address put other text on the clipboard");
-        out.notes.push("the QR code drew " + img.naturalWidth + " pixels square, the address and Copy Address read the box, and the warning names " +
-            (/Linux/.test(str(e().WebControllerHttpsWarning)) ? "Linux" : "something else"));
-        out.records.push({ line: 624, check: "Copy Address sends CopyWebControllerUrlCommand: the page's clipboard gets the box's WebControllerUrl, shown beside the box's QR code and over its HTTPS warning" });
+        var warning = str(e().WebControllerHttpsWarning);
+        out.notes.push("the QR code drew " + img.naturalWidth + " pixels square, the address and Copy Address read the box, and the HTTPS warning " +
+            (warning === "" ? "is empty and hidden" : /Linux/.test(warning) ? "names Linux" : "names something else"));
+        out.records.push({ line: 624, check: "Copy Address sends CopyWebControllerUrlCommand: the page's clipboard gets the box's WebControllerUrl, shown beside the box's QR code, with the box's HTTPS warning over it when the box has one" });
 
         // -- The port, and why there is no address --
         B.step("the port");

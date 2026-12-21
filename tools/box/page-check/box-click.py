@@ -4,6 +4,8 @@ Usage: python -I -B box-click.py BOX SCRIPT [--route HASH] [--set JSON]
                                  [--set-file PATH] [--limit SECONDS]
                                  [--out DIR] [--record] [--home NAME]
                                  [--context-menu-on-press]
+                                 [--ignore-certificate-errors]
+                                 [--browser PATH]
 
 BOX is the SSH host of a board on the box image (tools/box-image), whose
 padforge-embedded.service serves the page on port 8088, or 8080 before
@@ -38,6 +40,12 @@ after the run, never through cdp.py's command line.
 
 --context-menu-on-press has Edge raise a right press's context menu with
 the press, as Chromium does on macOS and Linux (cdp.py).
+--ignore-certificate-errors has Edge take the Web Controller's
+self-signed certificate, as a phone's user takes it past the browser's
+warning (cdp.py).
+--browser runs another Chromium in place of Edge, such as Chromium's
+headless shell, which answers the Web Controller's request for a client
+certificate with none, as a phone that holds no certificate does (cdp.py).
 
 --limit (240 unless given) is the time the script may start steps in. The
 run itself may take 120 s more, for the script's own clean-up. Nothing
@@ -105,8 +113,10 @@ def main():
             record = True
         elif a == "--home":
             home = args.pop(0)
-        elif a == "--context-menu-on-press":
+        elif a in ("--context-menu-on-press", "--ignore-certificate-errors"):
             edge_flags.append(a)
+        elif a == "--browser":
+            edge_flags += [a, args.pop(0)]
         else:
             sys.exit("unknown argument: " + a)
     # The name goes into the box's shell commands, so it is a plain folder
