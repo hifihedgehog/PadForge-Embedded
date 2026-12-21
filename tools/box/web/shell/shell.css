@@ -1180,8 +1180,9 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 }
 .rv-line-text { color: var(--TextFillColorPrimaryBrush); }
 .rv-line-percent { margin-left: 14px; color: var(--TextFillColorTertiaryBrush); }
-/* Delete at the start, Copy Summary and Save... at the end (170-191), each
-   40 high with 18 at each side, and the status line under them (194). */
+/* Delete at the start, Copy Summary, Save... and Save and Post at the end
+   (170-191), each 40 high with 18 at each side, then the line on Save and
+   Post (192-193) and the status line (194). */
 .rv-buttons { display: flex; align-items: center; justify-content: space-between; margin: 18px 24px 0; }
 .rv-end { display: flex; align-items: center; }
 .ui-button.rv-button { min-height: 40px; padding: 0 18px; }
