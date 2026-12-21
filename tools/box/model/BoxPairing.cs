@@ -21,7 +21,9 @@
 // (MoveSixpair 1582-1658), and BlueZ keeps no record of it.
 //
 // No address reaches the page or the box's log from here. PadForge's own
-// pairing lines go to its diagnostics ring, as on Windows.
+// pairing lines go to its diagnostics ring, as on Windows, and the box
+// leaves the Wii's, which name every Bluetooth device near it with its
+// address, out of its journal (BoxCore.Prepare).
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -272,7 +274,11 @@ internal static class BoxWii
     // discovery, net/bluetooth/hci_event.c, hci_inquiry_complete_evt and
     // the name requests after it), so a search stopped after each pass's
     // 2.56 s would end before most names come. It runs on from the first
-    // pass and stops 5 s after the last one, which is the scan's end.
+    // pass and stops 5 s after the last one, which is the scan's end. Each
+    // pass asks for it again. BlueZ answers InProgress while this
+    // connection's search runs (src/adapter.c 2503-2510 at 5.82), and a
+    // search that ended with the connection, or with BlueZ started again,
+    // comes back on.
     static Timer s_lease;
     static bool s_searching;
     static string s_adapter;
@@ -344,8 +350,10 @@ internal static class BoxWii
     /// for 1.28 s for each unit of the timeout multiplier, as Windows'
     /// inquiry does (bluetoothapis.h, BLUETOOTH_DEVICE_SEARCH_PARAMS), then
     /// the devices BlueZ holds are listed: the ones the search found and the
-    /// paired ones, with each state the search asks for. No handle, and
-    /// ERROR_NO_MORE_ITEMS, when there are none.</summary>
+    /// paired ones, with each state the search asks for. The ones not yet
+    /// paired come first: a paired remote that is away holds the pass while
+    /// BlueZ pages it (EnableService), and a remote in SYNC waits about 20 s.
+    /// No handle, and ERROR_NO_MORE_ITEMS, when there are none.</summary>
     internal static IntPtr FindFirstDevice(bool inquiry, int multiplier, bool authenticated, bool remembered, bool unknown,
         bool connected, out PairBus.Device first)
     {
@@ -364,7 +372,7 @@ internal static class BoxWii
             }
             var list = new Queue<PairBus.Device>(a.Devices.Where(d =>
                 (d.Connected && connected) || (d.Paired && authenticated) || (Remembered(d) && remembered)
-                || (!Remembered(d) && unknown)));
+                || (!Remembered(d) && unknown)).OrderBy(d => d.Paired));
             if (list.Count == 0)
             {
                 Marshal.SetLastPInvokeError((int)ERROR_NO_MORE_ITEMS);
@@ -416,13 +424,17 @@ internal static class BoxWii
     {
         lock (s_gate)
         {
-            if (!s_searching && s_adapter != null)
+            if (s_adapter != null)
             {
                 try
                 {
                     PairBus.Invoke(s_adapter, PairBus.AdapterIface, "StartDiscovery");
                     s_searching = true;
                     BoxCore.Line("pair: search on");
+                }
+                catch (Exception e) when (PairBus.Why(e) == "InProgress")
+                {
+                    s_searching = true;
                 }
                 catch (Exception e)
                 {
