@@ -15,6 +15,11 @@
 //           register step, which BlueZ cannot do for a Move.
 //   wii     the Wii family with no remote near: Pair searches, the list
 //           takes no pick while it does, and Cancel ends the search.
+//   wiiremote  the Wii family with a stand-in remote on another board
+//           (~/fixture/helper/wii-standin.py there): the search finds
+//           it by name and lists it under Found, its PIN pairing runs,
+//           and the line keeps looking, since the stand-in has no HID
+//           service.
 // The stand-in comes args.standinMs after the run starts. The notes give
 // booleans, counts and PadForge's words, never an address or a name.
 (async function () {
@@ -36,6 +41,8 @@
         wii: "Nintendo Wii", // 4622
         pair: "Pair", // 4624
         searching: "Looking for a remote.", // 4625
+        // The Wii stand-in's name, a Wii Remote's own (WiiPairingService.cs 47-51).
+        remote: "Nintendo RVL-CNT-01",
         nothingYet: "No controllers found yet. Make sure the blue lights are blinking.", // 4627
         done: "Done", // 4632
         ds3: "Sony DualShock 3", // 4633
@@ -199,6 +206,25 @@
                 + ", Pair hidden " + q(".bp-pair", dialog()).hidden + ", list takes no pick " + sel.disabled + ", found rows " + qa(".bp-row", dialog()).length);
             record(CS, 195, "Pair on the Wii family searches: the list and Pair stand down and the live line says it is looking",
                 looking && q(".bp-pair", dialog()).hidden === true && sel.disabled === true);
+            await realClick(q(".bp-cancel", dialog()), W.cancel);
+            await B.waitFor(function () { return bt().PairOpen === false && !dialog(); }, 10000, "Cancel to close the dialog");
+            out.notes.push("closed with Cancel during the search");
+        } else if (run === "wiiremote") {
+            await pick(sel, 0, W.wii, W.wiiTitle);
+            B.step("search with the stand-in remote on");
+            await realClick(q(".bp-pair", dialog()), W.pair);
+            var listed = await settle(function () {
+                var names = qa(".bp-found .bp-name", dialog()).map(function (e) { return e.textContent; });
+                return names.indexOf(W.remote) >= 0 && shows(q(".bp-found", dialog()));
+            }, args.foundMs || 90000);
+            out.notes.push("remote listed " + listed + " at " + at());
+            await B.sleep(args.afterFoundMs || 20000);
+            var sr = q(".bp-status", dialog());
+            var rv = [listed, sr.textContent === W.searching, q(".bp-pair", dialog()).hidden === true, sel.disabled === true];
+            out.notes.push("after the remote at " + at() + ": line looking " + rv[1] + ", success line " + sr.classList.contains("success")
+                + ", error line " + sr.classList.contains("error") + ", Pair hidden " + rv[2] + ", list takes no pick " + rv[3]);
+            record(CS, 231, "Pair on the Wii family lists a remote its search finds by name under Found, and keeps looking while the remote's HID service is not on",
+                rv.every(function (b) { return b === true; }));
             await realClick(q(".bp-cancel", dialog()), W.cancel);
             await B.waitFor(function () { return bt().PairOpen === false && !dialog(); }, 10000, "Cancel to close the dialog");
             out.notes.push("closed with Cancel during the search");
