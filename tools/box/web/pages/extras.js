@@ -3148,9 +3148,17 @@
 
         // Serving or not (1655-1671): ExtraStatusCard with the flame 14
         // before the status and 1 down at their top, and the hint 2 under
-        // the status, with its tooltip (statusCard).
+        // the status, with its tooltip (statusCard). PadForge's hint names
+        // 127.0.0.1, the one address its server answers on
+        // (DsuMotionServer.cs 154). The box's server answers on every
+        // address (its copy of that line, model/lines.json), and the
+        // emulator runs on the PC the page is read on, so the hint names the
+        // address the page was opened at in 127.0.0.1's place, as the box
+        // puts Linux in Windows' place in PadForge's words
+        // (model/PlatformWords.cs). Every translation carries 127.0.0.1 as
+        // written.
         page.appendChild(statusCard(m, "EnableDsuMotionServer", "IsDsuServerRunning", "DsuServerStatus",
-            { hint: W.Extras_StatusHint_MotionServer, hintTip: W.Dashboard_DsuFooter }));
+            { hint: W.Extras_StatusHint_MotionServer.replace("127.0.0.1", location.hostname), hintTip: W.Dashboard_DsuFooter }));
 
         // More (1673-1688): the port, in ExtraPortBox at its own 96.
         var folds = S.h("div", "fold-list ex-folds");

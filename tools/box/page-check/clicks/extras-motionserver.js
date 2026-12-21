@@ -13,10 +13,12 @@
 //   runs and cold while it is off, and the hint with its tooltip.
 // - Under More: the port typed, which moves the server, and its reset.
 //
-// PadForge's server answers on 127.0.0.1 alone (DsuMotionServer.cs 154),
-// so no program off the box reads it, and this script reads no motion. The
-// script puts back each value it changed. Restore the board's settings after
-// the run all the same.
+// PadForge's server answers on 127.0.0.1 alone (DsuMotionServer.cs 154).
+// The box's answers on every address, and the
+// hint names the address the page was opened at in 127.0.0.1's place
+// (pages/extras.js). This script reads no motion: dsu-client.py reads it
+// from another board. The script puts back each value it changed. Restore
+// the board's settings after the run all the same.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
@@ -145,7 +147,8 @@
         var said = q(".ex-line", page());
         if (said.textContent !== W.pageLine || said.title !== W.description) throw new Error("the head's line or its tooltip differs from PadForge's");
         var hint = q(".ex-status-card .ex-status-hint", page());
-        if (!shows(hint) || hint.textContent !== W.hint || hint.title !== W.footer) throw new Error("the status card's hint or its tooltip differs from PadForge's");
+        if (!shows(hint) || hint.textContent !== W.hint.replace("127.0.0.1", location.hostname) || hint.title !== W.footer)
+            throw new Error("the status card's hint or its tooltip differs from PadForge's with the page's address");
         var sw = switchIn(q(".ex-page-switch", page()), W.enable), state = q(".ex-sw-state", page());
         if (sw.checked || state.textContent !== W.off) throw new Error("the page's switch does not show Off");
         var offWords = statusText().textContent;
@@ -154,7 +157,7 @@
         await pageSwitch(false);
         out.notes.push("off, the status card said " + JSON.stringify(offWords) + " beside a cold flame. On, it said Listening on port " + PORT + " beside a lit flame");
         out.records.push({ line: 1648, check: "the page's switch shows On or Off and, pressed with the mouse, sets EnableDsuMotionServer true and false, and the server runs and stops" });
-        out.records.push({ line: 1663, check: "the status card shows the box's DsuServerStatus, Listening on port 26760 while the server runs, with the flame lit while it runs (IsDsuServerRunning) and cold while it is off, over PadForge's hint with its tooltip" });
+        out.records.push({ line: 1663, check: "the status card shows the box's DsuServerStatus, Listening on port 26760 while the server runs, with the flame lit while it runs (IsDsuServerRunning) and cold while it is off, over PadForge's hint with the page's address in 127.0.0.1's place, and its tooltip" });
         await pageSwitch(true);
         await realClick(resetOf(W.enable), "the switch's reset");
         await B.waitFor(function () { return e().EnableDsuMotionServer === false; }, 8000, "the reset to turn the server off");
