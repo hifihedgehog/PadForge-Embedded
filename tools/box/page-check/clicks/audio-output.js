@@ -33,9 +33,8 @@
 //   box, which answers after them (7287-7305). PadForge finds a wired
 //   DualSense's speaker by the container its HID node shares with its
 //   sound card (AudioPassthroughService.cs 3865-3912 and 4074-4093). The
-//   box gives the node a container (model/shims/BoxHidDevices.cs) and its
-//   sound endpoints none, so the speaker's sink is not found and Test
-//   plays nothing there.
+//   test DualSense has no sound card, so the speaker's sink is not found
+//   and Test plays nothing there. sony-speaker.js runs pads that have one.
 // - The card's Reset All from changed values (7326-7358).
 // The controller is deleted at the end, whatever happened before. Run it
 // with the settings copied first and put back after, and the
