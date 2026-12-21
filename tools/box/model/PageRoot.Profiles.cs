@@ -180,10 +180,10 @@ public sealed partial class PageRoot
     /// XAML binds them. A Screen Overlay's Choose opens the keyboard screen
     /// dialog, which the settings hold (KeyboardScreens.cs). A Flydigi
     /// pad's Controller Screen opens its dialog, which the settings hold too
-    /// (FlydigiScreen.cs). While a send runs, its close asks the settings'
-    /// confirm over it as ShowDialog does (FlydigiScreenDialog.xaml.cs
-    /// 386-410), so while that confirm is up, the page reaches only the
-    /// confirm. Controller
+    /// (FlydigiScreen.cs). An Apex 4's Send, and a close while a send runs,
+    /// ask the settings' confirm over it as ShowDialog does
+    /// (FlydigiScreenDialog.xaml.cs 296-299 and 386-410), so while that
+    /// confirm is up, the page reaches only the confirm. Controller
     /// Presets'
     /// Delete asks the confirm over it as ShowDialog does
     /// (ManageProfilesDialog.xaml.cs 175-178), so while that confirm is

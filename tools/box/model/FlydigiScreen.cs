@@ -234,7 +234,7 @@ namespace PadForge.Views
         /// after does nothing, as a closed window takes no click.</summary>
         internal bool Shut;
 
-        /// <summary>The settings whose confirm the dialog's question shows
+        /// <summary>The settings whose confirm the dialog's questions show
         /// on (AskOnPage), which ShowFlydigiScreenDialog sets.</summary>
         internal ViewModels.SettingsViewModel AsksOn;
 
@@ -281,8 +281,10 @@ namespace PadForge.Views
         }
 
         /// <summary>ConfirmDialog.Show (ConfirmDialog.xaml.cs 56-65) for the
-        /// dialog's question while a send runs (AskToStop, 408-410), whose
-        /// answer the close reads before it goes on (393-401). The page shows
+        /// dialog's two questions: an Apex 4's before its send (297), whose
+        /// answer the send reads before it starts, and the one while a send
+        /// runs (AskToStop, 408-410), whose answer the close reads before it
+        /// goes on (393-401). The page shows
         /// the confirm over the dialog, from the settings' ConfirmDialog
         /// (Confirm.cs), and the dispatcher runs in a frame of its own until
         /// the confirm closes, as WPF's ShowDialog pushes a frame (Window.cs
