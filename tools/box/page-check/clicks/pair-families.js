@@ -89,9 +89,20 @@
         return sel;
     }
 
-    async function pick(sel, value, words) {
+    // Waits up to ms for cond without failing, so a check that reads the
+    // page after it reads what the page settled on.
+    async function settle(cond, ms) {
+        var end = Date.now() + ms;
+        while (Date.now() < end) { if (cond()) return true; await B.sleep(50); }
+        return cond();
+    }
+
+    // The model takes the family first and the dialog redraws after it, so
+    // the pick waits for the title as well.
+    async function pick(sel, value, words, title) {
         await B.comboPick(sel, function (o) { return o.value === String(value); }, W.family);
         await B.waitFor(function () { var p = pd(); return !!p && p.BoxFamily === false && p.Family === value; }, 5000, "the dialog to show " + words);
+        await settle(function () { return text(".pr-dlg-title") === title; }, 3000);
     }
 
     async function waitQuestion() {
@@ -110,7 +121,7 @@
         var sel = await open();
         var run = args.run;
         if (run === "ds3" || run === "close" || run === "switch") {
-            await pick(sel, 1, W.ds3);
+            await pick(sel, 1, W.ds3, W.ds3Title);
             var p = pd();
             var shown = [text(".pr-dlg-title") === W.ds3Title, text(".bp-instructions") === p.InstructionsTextText,
                 text(".bp-instructions").indexOf("this PC") < 0, q(".bp-steps", dialog()).hidden === true,
@@ -146,7 +157,7 @@
                     heldOk && !prompt() && !ask() && !question());
             } else {
                 B.step("switch to the Wii with the request held");
-                await pick(sel, 0, W.wii);
+                await pick(sel, 0, W.wii, W.wiiTitle);
                 await B.sleep(2000);
                 var sw2 = [!prompt(), !ask(), text(".pr-dlg-title") === W.wiiTitle,
                     !q(".bp-steps", dialog()).hidden && q(".bp-step-text", dialog()).textContent === W.step1];
@@ -157,7 +168,7 @@
                 await B.waitFor(function () { return bt().PairOpen === false && !dialog(); }, 10000, "Cancel to close the dialog");
             }
         } else if (run === "move") {
-            await pick(sel, 2, W.move);
+            await pick(sel, 2, W.move, W.moveTitle);
             var mshown = text(".pr-dlg-title") === W.moveTitle && text(".bp-instructions").indexOf("this PC") < 0;
             out.notes.push("Move shown: title " + (text(".pr-dlg-title") === W.moveTitle) + ", no this PC " + (text(".bp-instructions").indexOf("this PC") < 0));
             await B.sleep(args.standinWaitMs || 30000);
@@ -175,7 +186,7 @@
             await realClick(q(".bp-cancel", dialog()), W.cancel);
             await B.waitFor(function () { return bt().PairOpen === false && !dialog(); }, 10000, "Cancel to close the dialog");
         } else if (run === "wii") {
-            await pick(sel, 0, W.wii);
+            await pick(sel, 0, W.wii, W.wiiTitle);
             out.notes.push("Wii shown: title " + (text(".pr-dlg-title") === W.wiiTitle) + ", steps " + !q(".bp-steps", dialog()).hidden
                 + ", second step without this PC " + (qa(".bp-step-text", dialog())[1].textContent.indexOf("this PC") < 0) + ", search stopped " + (bt().IsSearching === false));
             B.step("search");
