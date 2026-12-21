@@ -1,7 +1,8 @@
 // Checks the Extras page's catalog head and the Web Controller's tile and
 // page (Views/ExtrasPage.xaml 382-423 and 537-793 at bb59658c8) through the
-// page on a box whose Web Controller serves on a port of its own (the box's
-// page holds 8080, so PadForge's says that port is in use there).
+// page on a box whose Web Controller serves on a port of its own. The box's
+// page holds its own port, 8088 since it moved off 8080, so
+// PadForge's says that port is in use there.
 //
 // - The catalog's head and count, the group, and the tile: its words, its
 //   switch, its foot and its light read the box's Dashboard. Its switch
@@ -12,8 +13,9 @@
 //   its reset turns it off.
 // - Connect a Phone: the box's QR code drawn from its PNG, the address and
 //   Copy Address, which the script catches, and the HTTPS warning. With the
-//   port typed as 8080 the server stops, the address goes and the status
-//   with its gold flame says why. The port's reset gives 8080 too.
+//   port typed as the page's own the server stops, the address goes and the
+//   status with its gold flame says why. The port's reset gives 8080, which
+//   serves unless the page holds it.
 // - Phones: none, then the phone a frame on the Web Controller's address
 //   makes, with its lit flame and its name, then none again.
 // - Under More: plain HTTP on, its address and Copy Address, its port,
@@ -196,13 +198,15 @@
         }
         var pb = portBox(W.port);
         if (pb.value !== String(PORT)) throw new Error("the port box reads " + pb.value);
-        await typePort(pb, 8080);
-        await B.waitFor(function () { return e().WebControllerPort === 8080; }, 8000, "the port typed to reach the box");
+        // The port the box's own page holds (corecheck/Program.cs, pagePort).
+        var HELD = Number(location.port) || 80;
+        await typePort(pb, HELD);
+        await B.waitFor(function () { return e().WebControllerPort === HELD; }, 8000, "the port typed to reach the box");
         await running(false);
         var why = inPage(".ex-connect .ex-why");
         await B.waitFor(function () {
             return shows(why) && !shows(inPage(".ex-connect .ex-address-line")) && !shows(inPage(".ex-connect .ex-qr"))
-                && /8080/.test(str(e().WebControllerStatus)) && q(".ex-status-text", why).textContent === str(e().WebControllerStatus);
+                && str(e().WebControllerStatus).indexOf(String(HELD)) >= 0 && q(".ex-status-text", why).textContent === str(e().WebControllerStatus);
         }, 10000, "the address to give way to why, with the box's status on the port");
         if (!q(".ex-flame", why).classList.contains("wait")) throw new Error("the flame is not gold while the server waits");
         out.records.push({ line: 632, check: "with the server on and not serving, the status flame is gold beside the box's WebControllerStatus, in the address's place" });
@@ -211,12 +215,13 @@
         await running(true);
         await realClick(resetOf(W.port), "the port's reset");
         await B.waitFor(function () { return e().WebControllerPort === 8080; }, 8000, "the port's reset");
-        await running(false);
+        await running(HELD !== 8080);
         if (await fresh("WebControllerPort") !== 8080) throw new Error("a fresh connection reads another port after the reset");
         await typePort(pb, PORT);
         await B.waitFor(function () { return e().WebControllerPort === PORT; }, 8000, "the port back");
         await running(true);
-        out.notes.push("port 8080 stopped the server and the status said so, " + (PORT + 1) + " and " + PORT + " served, and the reset gave 8080");
+        out.notes.push("port " + HELD + ", the page's own, stopped the server and the status said so, " + (PORT + 1) + " and " + PORT
+            + " served, and the reset gave 8080, which " + (HELD !== 8080 ? "served" : "stopped the server"));
         out.records.push({ line: 699, check: "Web Controller Port typed and entered sets WebControllerPort, and the server moves to that port or stops where the box's page holds it. The reset sends ResetWebPortCommand: 8080, read on a fresh connection" });
 
         // -- Phones --

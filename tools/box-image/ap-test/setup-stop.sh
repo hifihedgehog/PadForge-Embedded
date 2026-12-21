@@ -47,7 +47,7 @@ sh = importlib.util.module_from_spec(spec)
 loader.exec_module(sh)
 U, START = os.environ["U"], int(os.environ["START"])
 def fetch(path, method="GET", body=None, headers=None):
-    c = http.client.HTTPConnection("10.42.0.1", 8080, timeout=8)
+    c = http.client.HTTPConnection("10.42.0.1", 8088, timeout=8)
     try:
         c.request(method, path, body=body, headers=headers or {})
         r = c.getresponse()

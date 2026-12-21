@@ -60,8 +60,8 @@ def ask(req):
     finally:
         s.close()
 def fetch(path, method="GET", body=None, headers=None):
-    c = http.client.HTTPConnection("10.42.0.1", 8080, timeout=8)
-    h = {"Host": "10.42.0.1:8080"}
+    c = http.client.HTTPConnection("10.42.0.1", 8088, timeout=8)
+    h = {"Host": "10.42.0.1:8088"}
     h.update(headers or {})
     c.request(method, path, body=body, headers=h)
     r = c.getresponse()
@@ -102,7 +102,7 @@ say("/setup/networks answers %s, %d networks, the saved network among them: %s" 
 if not mine:
     raise SystemExit(1)
 code = box().get("Code")
-page = "http://%s.local:8080/" % socket.gethostname().split(".")[0]
+page = "http://%s.local:8088/" % socket.gethostname().split(".")[0]
 def join(label):
     body = json.dumps({"id": mine[0]["id"], "password": secrets.token_hex(10)}).encode("utf-8")
     st_, data, _ = fetch_ok("/setup/join", "POST", body, {"Content-Type": "application/json", "X-PadForge-Setup": "1"})

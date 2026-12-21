@@ -13,7 +13,7 @@ U=$(nmcli -g UUID,TYPE,DEVICE connection show --active | grep ':802-11-wireless:
 echo "$U" > $D/home-uuid; sync
 page() { python3 -I -c 'import sys, urllib.request, urllib.error
 try:
-    urllib.request.urlopen("http://10.42.0.1:8080/", timeout=4); print(200)
+    urllib.request.urlopen("http://10.42.0.1:8088/", timeout=4); print(200)
 except urllib.error.HTTPError as e: print(e.code)
 except Exception as e: print(type(e).__name__)' 2>&1 | tail -1; }
 add_profile() {

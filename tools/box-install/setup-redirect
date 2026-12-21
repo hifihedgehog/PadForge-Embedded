@@ -1,6 +1,6 @@
 #!/usr/bin/python3 -I
 """Answers one HTTP request on port 80 with a redirect to the page on port
-8080, so that the page opens at the box's name or address alone.
+8088, so that the page opens at the box's name or address alone.
 
 On the setup access point's address the redirect goes to the page's setup
 view whatever the request asked for, so that a phone's sign-in check, which
@@ -29,9 +29,9 @@ import re
 import socket
 import sys
 
-PAGE_PORT = 8080
+PAGE_PORT = 8088
 SETUP_ADDRESS = "10.42.0.1"
-TARGET = "http://10.42.0.1:8080/setup"
+TARGET = "http://10.42.0.1:8088/setup"
 MAX_HEAD = 8192
 MAX_TARGET = 2048
 # RFC 3986's pchar, "/" and "?": a path and an optional query.

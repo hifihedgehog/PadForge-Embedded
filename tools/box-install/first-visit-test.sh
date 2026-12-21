@@ -15,7 +15,7 @@
 # (setup-redirect) runs there under systemd-socket-activate, one copy for
 # each connection with the connection on standard input, as its socket unit
 # starts it, and the test follows its answers to the page. The page
-# answers at port 8080, the redirect's target, which the namespace leaves
+# answers at port 8088, the redirect's target, which the namespace leaves
 # free. The installed box, its state file and its ports are left alone.
 # The test prints statuses and yes or no, never the code, and removes its
 # folder at the end. Requests go through Python's http.client, since the
@@ -34,7 +34,7 @@ ip link set lo up || exit 2
 ip addr add 10.42.0.1/24 dev lo || exit 2
 ip addr add 10.42.0.2/24 dev lo || exit 2
 p=$(realpath -e "$1")
-port=8080
+port=8088
 sdl=/usr/lib/padforge-embedded/libSDL3.so.0
 [ -e "$sdl" ] || { echo "no installed SDL at $sdl"; exit 2; }
 command -v systemd-socket-activate > /dev/null || { echo "no systemd-socket-activate"; exit 2; }
@@ -297,17 +297,17 @@ echo "port 80 on the second address, /?a=1&b=%2F: $s, to the same path and query
 s=$(follow)
 echo "  followed: $s, the first-visit view $(has '<title>Access Code</title>' "$t/body")"
 addr=10.42.0.1
-printf '%s' '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Setup</title></head><body><a href="http://10.42.0.1:8080/setup">http://10.42.0.1:8080/setup</a></body></html>' > "$t/setup-body"
+printf '%s' '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Setup</title></head><body><a href="http://10.42.0.1:8088/setup">http://10.42.0.1:8088/setup</a></body></html>' > "$t/setup-body"
 n=0
 for path in / /generate_204 /hotspot-detect.html "/?code=$c" /setup; do
     s=$(get80 connectivitycheck.gstatic.com "$path")
-    if [ "$s" = 302 ] && [ "$(to http://10.42.0.1:8080/setup)" = yes ] && cmp -s "$t/body" "$t/setup-body"; then
+    if [ "$s" = 302 ] && [ "$(to http://10.42.0.1:8088/setup)" = yes ] && cmp -s "$t/body" "$t/setup-body"; then
         n=$((n + 1))
     fi
 done
 echo "port 80 on the access point's address: $n of 5 paths answer 302 with the setup view's Location and the body the redirect gave before"
 s=$(get80 connectivitycheck.gstatic.com /generate_204 HEAD)
-echo "  HEAD: $s, to the setup view $(to http://10.42.0.1:8080/setup)"
+echo "  HEAD: $s, to the setup view $(to http://10.42.0.1:8088/setup)"
 s=$(follow)
 echo "  followed: $s, the setup view $(has '<title>Set Up Wi-Fi</title>' "$t/body")"
 addr=127.0.0.1

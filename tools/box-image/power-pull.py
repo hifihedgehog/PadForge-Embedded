@@ -212,7 +212,7 @@ def one(got, key):
 
 def page_code(board):
     p = subprocess.run(["curl", "-s", "-o", os.devnull, "-w", "%{http_code}", "--max-time", "4",
-                        "http://%s.local:8080/" % board], capture_output=True, text=True)
+                        "http://%s.local:8088/" % board], capture_output=True, text=True)
     return p.stdout.strip()
 
 
