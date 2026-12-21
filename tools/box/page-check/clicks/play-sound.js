@@ -126,16 +126,20 @@
             setTimeout(function () { input.dispatchEvent(new Event("change")); }, 0);
         };
     }
-    // A WAV of 8 silent samples.
+    // A WAV of 8 silent samples, or with tone set in window.__boxClick a
+    // quarter second of a 440 Hz tone at half scale, for a run that listens
+    // on the box's sound output for what Preview and Play play.
     function wav() {
-        var b = new Uint8Array(44 + 16), d = new DataView(b.buffer);
+        var n = args.tone ? 2000 : 8;
+        var b = new Uint8Array(44 + 2 * n), d = new DataView(b.buffer);
         [82, 73, 70, 70].forEach(function (c, i) { b[i] = c; });
-        d.setUint32(4, 36 + 16, true);
+        d.setUint32(4, 36 + 2 * n, true);
         [87, 65, 86, 69, 102, 109, 116, 32].forEach(function (c, i) { b[8 + i] = c; });
         d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
         d.setUint32(24, 8000, true); d.setUint32(28, 16000, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true);
         [100, 97, 116, 97].forEach(function (c, i) { b[36 + i] = c; });
-        d.setUint32(40, 16, true);
+        d.setUint32(40, 2 * n, true);
+        for (var i = 0; args.tone && i < n; i++) d.setInt16(44 + 2 * i, Math.round(16384 * Math.sin(2 * Math.PI * 440 * i / 8000)), true);
         return b;
     }
     // A zip of stored entries, as a package: [[name, bytes], ...].
@@ -194,7 +198,7 @@
         if (heard.got.length !== 1 || !heard.got[0].arg || heard.got[0].arg.$ref !== stepId) throw new Error("Preview sent " + heard.got.length + " calls");
         out.notes.push("Preview sent PreviewSoundFile_Click once with the step's file set, between BoxPlaySoundBefore and BoxPlaySoundAfter");
         rec(15578, "Preview sends PreviewSoundFile_Click once with the step and its kept file, which the box runs on the pad's "
-            + "page (PadPage.xaml.cs 3218-3226). The box plays nothing, since it has no sound sink");
+            + "page (PadPage.xaml.cs 3218-3226)");
     }
 
     // -- Pick a Sound --
