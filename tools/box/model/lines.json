@@ -3828,17 +3828,10 @@
       },
       {
         "first": 549,
-        "last": 556
+        "last": 559
       },
       {
-        "text": "            // 557: Get Profiles waits for the SteamKit2 files its Community\n            // tab uses (GetProfilesDialog.xaml 132), not in the box's build yet."
-      },
-      {
-        "first": 558,
-        "last": 558
-      },
-      {
-        "text": "            // 559: Check for Workshop Updates is owed. Its dialog for stale\n            // profiles needs a ConfirmDialog the box can show (7417-7422).\n        }\n"
+        "text": "        }\n"
       },
       {
         "first": 5999,
@@ -3932,7 +3925,21 @@
         "text": ""
       },
       {
-        "first": 7265,
+        "first": 7237,
+        "last": 7259
+      },
+      {
+        "text": "            // 7260: ShowDialog. The page shows the dialog, and the lines after\n            // it run once it closes (OpenGetProfiles, GetProfiles.cs).\n            OpenGetProfiles(dlg, () =>\n            {"
+      },
+      {
+        "first": 7261,
+        "last": 7262
+      },
+      {
+        "text": "            });"
+      },
+      {
+        "first": 7263,
         "last": 7270
       },
       {
@@ -3950,7 +3957,7 @@
         "last": 7298
       },
       {
-        "text": "                // 7299: ShowDialog. The page shows the dialog, and the\n                // lines after it run on the page's Import or Cancel, with\n                // the drop's lines after the import. Until then the drop\n                // has nothing to report, as after a canceled dialog (7301).\n                OpenImport(dlg, () => ShowResult(AfterShowDialog()));\n                return new Views.ProfileFileResult(null, null);\n\n                Views.ProfileFileResult AfterShowDialog()\n                {"
+        "text": "                // 7299: ShowDialog. The page shows the dialog, and the\n                // lines after it run on the page's Import or Cancel. Get\n                // Profiles reads what came of its file before it goes on\n                // (GetProfilesDialog.xaml.cs 296-311), so for its file the\n                // dispatcher runs in a frame of its own until the dialog\n                // closes, as ConfirmOnPage waits for a confirm (Confirm.cs),\n                // and the lines after ShowDialog give it the result. A\n                // frame that ends with the dialog up ended for the box's\n                // stop, and the dialog then closes with no import. The\n                // drop's file has nothing to report until the dialog\n                // closes, as after a canceled one (7301), and the drop's\n                // lines run after the import.\n                if (owner is Views.GetProfilesDialog)\n                {\n                    var frame = new System.Windows.Threading.DispatcherFrame();\n                    var got = new Views.ProfileFileResult(null, null);\n                    OpenImport(dlg, () =>\n                    {\n                        got = AfterShowDialog();\n                        frame.Continue = false;\n                    });\n                    System.Windows.Threading.Dispatcher.PushFrame(frame);\n                    if (ReferenceEquals(_viewModel.Settings.ImportConfigDialog, dlg)) CancelImport(dlg);\n                    return got;\n                }\n                OpenImport(dlg, () => ShowResult(AfterShowDialog()));\n                return new Views.ProfileFileResult(null, null);\n\n                Views.ProfileFileResult AfterShowDialog()\n                {"
       },
       {
         "first": 7300,
@@ -3969,6 +3976,20 @@
       {
         "first": 7329,
         "last": 7340
+      },
+      {
+        "text": ""
+      },
+      {
+        "first": 7342,
+        "last": 7417
+      },
+      {
+        "text": "                // 7418 asks with ConfirmDialog.Show. The box asks the same\n                // question on the page and waits for its answer\n                // (ConfirmOnPage.Ask, Confirm.cs).\n                if (Views.ConfirmOnPage.Ask(_viewModel.Settings, Strings.Instance.Workshop_UpdatesTitle,"
+      },
+      {
+        "first": 7419,
+        "last": 7449
       },
       {
         "text": ""
@@ -4135,7 +4156,15 @@
       "7542": "private void OnLoadProfile(object sender, EventArgs e)",
       "7547": "if (selected.IsDefault) { OnRevertToDefault(sender, e); return; }",
       "7564": "private void OnRevertToDefault(object sender, EventArgs e)",
-      "7573": "}"
+      "7573": "}",
+      "7246": "internal void ShowGetProfiles(ViewModels.GetProfilesTab tab)",
+      "7248": "var dlg = new Views.GetProfilesDialog(_viewModel.Settings, tab) { Owner = this };",
+      "7260": "dlg.ShowDialog();",
+      "7263": "}",
+      "7354": "private async void OnCheckWorkshopUpdates(object sender, EventArgs e)",
+      "7418": "if (Views.ConfirmDialog.Show(this, Strings.Instance.Workshop_UpdatesTitle,",
+      "7422": "ShowGetProfiles(ViewModels.GetProfilesTab.Community);",
+      "7448": "}"
     },
     "prefix": "",
     "suffix": "    }\n}"
@@ -4178,6 +4207,10 @@
         "text": ""
       },
       {
+        "first": 159,
+        "last": 162
+      },
+      {
         "first": 168,
         "last": 178
       },
@@ -4218,6 +4251,8 @@
       "86": "=> StarterTiles.ItemsSource = StarterProfileCatalog.All.Take(StarterTileCount).ToArray();",
       "95": "private void StarterTile_Click(object sender, RoutedEventArgs e)",
       "103": "}",
+      "161": "private void DropTile_Click(object sender, RoutedEventArgs e)",
+      "162": "=> (DataContext as SettingsViewModel)?.GetProfilesCommand.Execute(\"File\");",
       "170": "internal Action<string> ImportProfileFile { get; set; }",
       "175": "internal static bool IsImportableFile(string file)",
       "178": "ForeignConfigImporter.HandlesFile(file));",
@@ -4242,21 +4277,58 @@
     "suffix": ""
   },
   {
-    "name": "GetProfilesDialog.Result.cs",
+    "name": "GetProfilesDialog.Values.cs",
     "source": "PadForge.App/Views/GetProfilesDialog.xaml.cs",
     "parts": [
       {
-        "first": 10,
-        "last": 15
+        "first": 1,
+        "last": 22
       },
       {
-        "text": "}"
+        "text": "    // The box's dialog: PadForge's lines, with the box's InitializeComponent\n    // for what GetProfilesDialog.xaml gives them. The controls are the WPF\n    // shims of the types the XAML gives them, so the lines compile\n    // unchanged. DialogWindow (1) is PadForge's frame for its dialogs,\n    // which the page draws, so the dialog is the Window the frame is.\n    public partial class GetProfilesDialog : Window\n    {\n        // The dialog's named controls the lines read or set, as\n        // GetProfilesDialog.xaml names them, in its order. Cancel (40-42)\n        // is not named in the lines, and the page sends its click.\n        internal System.Windows.Controls.Button SaveApplyButton;\n        internal System.Windows.Controls.Button SaveButton;\n        internal System.Windows.Controls.Button ImportButton;\n        internal System.Windows.Controls.RadioButton StartersTab;\n        internal System.Windows.Controls.RadioButton CommunityTab;\n        internal System.Windows.Controls.RadioButton FileTab;\n        internal System.Windows.Controls.Border SearchField;\n        internal System.Windows.Controls.TextBox SearchBox;\n        internal System.Windows.Controls.TextBlock SearchPlaceholder;\n        internal System.Windows.Controls.Grid StartersBody;\n        internal System.Windows.Controls.ListBox StarterList;\n        internal CommunityConfigsPanel CommunityPanel;\n        internal System.Windows.Controls.Grid FileBody;\n        // FileDropZone is the XAML's ClickBorder (Controls/ClickBorder.cs),\n        // declared as the Border it derives from. The lines only focus it\n        // (114), and the page's click on it runs FileDropZone_Click (271).\n        internal System.Windows.Controls.Border FileDropZone;\n        internal System.Windows.Controls.TextBlock FileProblemText;\n\n        /// <summary>GetProfilesDialog.xaml as WPF loads it, as far as these\n        /// lines read and set it: the title (11), each named control with\n        /// the values the XAML gives it, in its order, and the handlers the\n        /// XAML attaches to the changes these lines make: the tabs' Checked,\n        /// the search text and the starters' selection. The page draws the\n        /// dialog and runs its click and key handlers through its calls\n        /// (GetProfiles.cs). The drop tile's drag handlers (142) take a\n        /// file dragged from the PC's file manager, and the page sends a\n        /// file through its upload instead.</summary>\n        public void InitializeComponent()\n        {\n            Title = Strings.Instance.GetProfiles_Title;\n            SaveApplyButton = new System.Windows.Controls.Button { Name = \"SaveApplyButton\", Visibility = Visibility.Collapsed, Content = Strings.Instance.Workshop_SaveAndApply };\n            SaveButton = new System.Windows.Controls.Button { Name = \"SaveButton\", Content = Strings.Instance.Workshop_SaveProfile };\n            ImportButton = new System.Windows.Controls.Button { Name = \"ImportButton\", Visibility = Visibility.Collapsed, Content = Strings.Instance.Profiles_Import };\n            StartersTab = new System.Windows.Controls.RadioButton { Name = \"StartersTab\", GroupName = \"GetProfilesTab\", Tag = \"Starters\", Content = Strings.Instance.GetProfiles_Starters };\n            StartersTab.Checked += Tab_Checked;\n            CommunityTab = new System.Windows.Controls.RadioButton { Name = \"CommunityTab\", GroupName = \"GetProfilesTab\", Tag = \"Community\", Content = Strings.Instance.GetProfiles_Community };\n            CommunityTab.Checked += Tab_Checked;\n            FileTab = new System.Windows.Controls.RadioButton { Name = \"FileTab\", GroupName = \"GetProfilesTab\", Tag = \"File\", Content = Strings.Instance.GetProfiles_File };\n            FileTab.Checked += Tab_Checked;\n            SearchField = new System.Windows.Controls.Border { Name = \"SearchField\", Visibility = Visibility.Collapsed };\n            SearchBox = new System.Windows.Controls.TextBox { Name = \"SearchBox\" };\n            SearchBox.TextChanged += SearchBox_TextChanged;\n            SearchPlaceholder = new System.Windows.Controls.TextBlock { Name = \"SearchPlaceholder\", Text = Strings.Instance.Workshop_SearchPlaceholder };\n            StartersBody = new System.Windows.Controls.Grid { Name = \"StartersBody\" };\n            StarterList = new System.Windows.Controls.ListBox { Name = \"StarterList\" };\n            StarterList.SelectionChanged += StarterList_SelectionChanged;\n            CommunityPanel = new CommunityConfigsPanel { Name = \"CommunityPanel\", Visibility = Visibility.Collapsed };\n            FileBody = new System.Windows.Controls.Grid { Name = \"FileBody\", Visibility = Visibility.Collapsed };\n            FileDropZone = new System.Windows.Controls.Border { Name = \"FileDropZone\" };\n            FileProblemText = new System.Windows.Controls.TextBlock { Name = \"FileProblemText\", Visibility = Visibility.Collapsed };\n        }\n"
+      },
+      {
+        "first": 25,
+        "last": 35
+      },
+      {
+        "text": "            // 36: ShellDrop, which takes a file dropped from the PC's file\n            // manager while PadForge runs with rights the shell lacks. The\n            // page sends a file through its upload (GetProfiles.cs)."
+      },
+      {
+        "first": 37,
+        "last": 198
+      },
+      {
+        "text": "        // 199-204: the list's double-click, which saves the row it lands\n        // on and not the space below the last row. The page sends a\n        // row's double-click as a call that saves that row (GetProfiles.cs).\n\n"
+      },
+      {
+        "first": 206,
+        "last": 311
+      },
+      {
+        "text": "        // 312-324: WPF's drag over the drop tile and its drop, which take a\n        // file dragged from the PC's file manager. The page's upload hands\n        // its file to DropFiles instead (GetProfiles.cs).\n\n"
+      },
+      {
+        "first": 326,
+        "last": 339
       }
     ],
     "check": {
-      "10": "namespace PadForge.Views",
-      "11": "{",
-      "15": "internal readonly record struct ProfileFileResult(string StatusText, string Problem);"
+      "15": "internal readonly record struct ProfileFileResult(string StatusText, string Problem);",
+      "23": "public partial class GetProfilesDialog",
+      "24": "{",
+      "29": "public GetProfilesDialog(SettingsViewModel settings, GetProfilesTab tab)",
+      "36": "_ = new ShellDrop(FileDropZone, DropFiles);",
+      "114": "FileDropZone.Focus();",
+      "199": "private void StarterList_MouseDoubleClick(object sender, MouseButtonEventArgs e)",
+      "202": "if (ItemsControl.ContainerFromElement(StarterList, e.OriginalSource as DependencyObject) is ListBoxItem)",
+      "206": "private void StarterList_KeyDown(object sender, KeyEventArgs e)",
+      "248": "finally",
+      "271": "private void FileDropZone_Click(object sender, RoutedEventArgs e) => ChooseFile();",
+      "312": "private void FileDropZone_DragOver(object sender, DragEventArgs e)",
+      "320": "private void FileDropZone_Drop(object sender, DragEventArgs e)",
+      "326": "/// <summary>The files of a drop on the drop zone, from WPF's drop or",
+      "339": "}"
     },
     "prefix": "",
     "suffix": ""
@@ -7022,6 +7094,62 @@
       "296": "if (_readEvent.WaitOne(100)) break;",
       "303": "if (!SonyHeadsetHid.GetOverlappedResult(_handle, overlappedPtr, out bytes, false))",
       "369": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "CommunityConfigsPanel.Values.cs",
+    "source": "PadForge.App/Views/CommunityConfigsPanel.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 46
+      },
+      {
+        "text": "        // The box's panel: PadForge's lines, with the box's InitializeComponent\n        // for what CommunityConfigsPanel.xaml gives them. The controls are the\n        // WPF shims of the types the XAML gives them, so the lines compile\n        // unchanged. Only the controls these lines read or set are made: the\n        // lines never name the two sort chips (436 and 443) or the preview's\n        // frame (643), which the page draws, sending the chips' clicks as\n        // calls (GetProfiles.cs).\n        internal System.Windows.Controls.StackPanel ColdPanel;\n        internal Wpf.Ui.Controls.Button EnableCommunityConfigsButton;\n        internal System.Windows.Controls.Grid GamesColumn;\n        internal System.Windows.Documents.Run GamesCountText;\n        internal System.Windows.Controls.ListBox ShelfList;\n        internal System.Windows.Controls.StackPanel SearchLoadingPanel;\n        internal System.Windows.Controls.TextBlock SearchHintText;\n        internal System.Windows.Controls.StackPanel SearchErrorPanel;\n        internal System.Windows.Controls.Grid ConfigsColumn;\n        internal System.Windows.Controls.TextBlock GameNameText;\n        internal System.Windows.Controls.TextBlock GameCountText;\n        internal System.Windows.Controls.TextBox ConfigSearchBox;\n        internal System.Windows.Controls.TextBlock ConfigSearchPlaceholder;\n        internal System.Windows.Controls.TextBlock SortChipText;\n        internal System.Windows.Controls.TextBlock SortDirText;\n        internal System.Windows.Controls.ItemsControl TagChipList;\n        internal System.Windows.Controls.ListBox ConfigList;\n        internal System.Windows.Controls.StackPanel ConfigsLoadingPanel;\n        internal System.Windows.Controls.StackPanel ConfigsEmptyPanel;\n        internal System.Windows.Controls.TextBlock ConfigsEmptyBody;\n        internal System.Windows.Controls.StackPanel ConfigsErrorPanel;\n        internal System.Windows.Controls.TextBlock ConfigsErrorBody;\n        internal System.Windows.Controls.TextBlock ConfigsFoundText;\n        internal System.Windows.Controls.ContentControl ConfigsMorePanel;\n        internal System.Windows.Controls.Border ManifestPane;\n        internal System.Windows.Controls.StackPanel BecomesGroup;\n        internal System.Windows.Controls.RadioButton Becomes_Xbox;\n        internal System.Windows.Controls.RadioButton Becomes_PlayStation;\n        internal System.Windows.Controls.RadioButton Becomes_KeyboardMouse;\n        internal System.Windows.Controls.StackPanel GameLookGroup;\n        internal System.Windows.Controls.CheckBox GameLookSwitch;\n        internal System.Windows.Controls.TextBlock GameLookStatus;\n        internal System.Windows.Controls.DockPanel LayersRow;\n        internal System.Windows.Controls.ItemsControl PresetChipList;\n        internal System.Windows.Controls.ScrollViewer ManifestResultPanel;\n        internal WorkshopControllerPreview ControllerPreview;\n        internal System.Windows.Controls.TextBlock StatCleanNum;\n        internal System.Windows.Controls.TextBlock StatPartialNum;\n        internal System.Windows.Controls.TextBlock StatSkippedNum;\n        internal System.Windows.Controls.ItemsControl ManifestRowsList;\n        internal System.Windows.Controls.TextBlock ManifestIdlePanel;\n        internal System.Windows.Controls.StackPanel ManifestLoadingPanel;\n        internal System.Windows.Controls.StackPanel ManifestLegacyPanel;\n        internal System.Windows.Controls.StackPanel ManifestErrorPanel;\n        internal System.Windows.Controls.TextBlock ManifestErrorBody;\n\n        /// <summary>CommunityConfigsPanel.xaml as WPF loads it, as far as\n        /// these lines read and set it: each named control with the values\n        /// the XAML gives it, in its order, and the named controls'\n        /// handlers. The config list's ScrollChanged (462) and the handlers\n        /// of the panel's templates come from the page as calls\n        /// (GetProfiles.cs).</summary>\n        public void InitializeComponent()\n        {\n            ColdPanel = new System.Windows.Controls.StackPanel { Name = \"ColdPanel\", Visibility = Visibility.Collapsed };\n            EnableCommunityConfigsButton = new Wpf.Ui.Controls.Button { Name = \"EnableCommunityConfigsButton\", Content = Strings.Instance.Workshop_EnableButton };\n            GamesColumn = new System.Windows.Controls.Grid { Name = \"GamesColumn\", Visibility = Visibility.Collapsed };\n            GamesCountText = new System.Windows.Documents.Run();\n            ShelfList = new System.Windows.Controls.ListBox { Name = \"ShelfList\" };\n            SearchLoadingPanel = new System.Windows.Controls.StackPanel { Name = \"SearchLoadingPanel\", Visibility = Visibility.Collapsed };\n            SearchHintText = new System.Windows.Controls.TextBlock { Name = \"SearchHintText\", Visibility = Visibility.Collapsed };\n            SearchErrorPanel = new System.Windows.Controls.StackPanel { Name = \"SearchErrorPanel\", Visibility = Visibility.Collapsed };\n            ConfigsColumn = new System.Windows.Controls.Grid { Name = \"ConfigsColumn\", Visibility = Visibility.Collapsed };\n            GameNameText = new System.Windows.Controls.TextBlock { Name = \"GameNameText\" };\n            GameCountText = new System.Windows.Controls.TextBlock { Name = \"GameCountText\" };\n            ConfigSearchBox = new System.Windows.Controls.TextBox { Name = \"ConfigSearchBox\" };\n            ConfigSearchBox.TextChanged += ConfigSearch_TextChanged;\n            ConfigSearchPlaceholder = new System.Windows.Controls.TextBlock { Name = \"ConfigSearchPlaceholder\", Text = Strings.Instance.Workshop_SearchConfigs };\n            SortChipText = new System.Windows.Controls.TextBlock { Name = \"SortChipText\" };\n            SortDirText = new System.Windows.Controls.TextBlock { Name = \"SortDirText\" };\n            TagChipList = new System.Windows.Controls.ItemsControl { Name = \"TagChipList\" };\n            ConfigList = new System.Windows.Controls.ListBox { Name = \"ConfigList\" };\n            ConfigList.SelectionChanged += ConfigList_SelectionChanged;\n            ConfigsLoadingPanel = new System.Windows.Controls.StackPanel { Name = \"ConfigsLoadingPanel\", Visibility = Visibility.Collapsed };\n            ConfigsEmptyPanel = new System.Windows.Controls.StackPanel { Name = \"ConfigsEmptyPanel\", Visibility = Visibility.Collapsed };\n            ConfigsEmptyBody = new System.Windows.Controls.TextBlock { Name = \"ConfigsEmptyBody\" };\n            ConfigsErrorPanel = new System.Windows.Controls.StackPanel { Name = \"ConfigsErrorPanel\", Visibility = Visibility.Collapsed };\n            ConfigsErrorBody = new System.Windows.Controls.TextBlock { Name = \"ConfigsErrorBody\" };\n            ConfigsFoundText = new System.Windows.Controls.TextBlock { Name = \"ConfigsFoundText\" };\n            ConfigsMorePanel = new System.Windows.Controls.ContentControl { Name = \"ConfigsMorePanel\", Visibility = Visibility.Collapsed };\n            ManifestPane = new System.Windows.Controls.Border { Name = \"ManifestPane\", Visibility = Visibility.Collapsed };\n            BecomesGroup = new System.Windows.Controls.StackPanel { Name = \"BecomesGroup\", Visibility = Visibility.Collapsed };\n            Becomes_Xbox = new System.Windows.Controls.RadioButton { Name = \"Becomes_Xbox\", GroupName = \"Becomes\", Tag = \"Xbox\", Content = Strings.Instance.ControllerType_Xbox };\n            Becomes_Xbox.Checked += Becomes_Checked;\n            Becomes_Xbox.IsChecked = true;\n            Becomes_PlayStation = new System.Windows.Controls.RadioButton { Name = \"Becomes_PlayStation\", GroupName = \"Becomes\", Tag = \"PlayStation\", Content = Strings.Instance.ControllerType_PlayStation };\n            Becomes_PlayStation.Checked += Becomes_Checked;\n            Becomes_KeyboardMouse = new System.Windows.Controls.RadioButton { Name = \"Becomes_KeyboardMouse\", GroupName = \"Becomes\", Tag = \"KeyboardMouse\", Content = Strings.Instance.ControllerType_KeyboardMouse };\n            Becomes_KeyboardMouse.Checked += Becomes_Checked;\n            GameLookGroup = new System.Windows.Controls.StackPanel { Name = \"GameLookGroup\", Visibility = Visibility.Collapsed };\n            GameLookSwitch = new System.Windows.Controls.CheckBox { Name = \"GameLookSwitch\" };\n            GameLookSwitch.Checked += GameLookSwitch_Changed;\n            GameLookSwitch.Unchecked += GameLookSwitch_Changed;\n            GameLookStatus = new System.Windows.Controls.TextBlock { Name = \"GameLookStatus\", Visibility = Visibility.Collapsed };\n            LayersRow = new System.Windows.Controls.DockPanel { Name = \"LayersRow\", Visibility = Visibility.Collapsed };\n            PresetChipList = new System.Windows.Controls.ItemsControl { Name = \"PresetChipList\" };\n            ManifestResultPanel = new System.Windows.Controls.ScrollViewer { Name = \"ManifestResultPanel\", Visibility = Visibility.Collapsed };\n            ControllerPreview = new WorkshopControllerPreview { Name = \"ControllerPreview\", Visibility = Visibility.Collapsed };\n            StatCleanNum = new System.Windows.Controls.TextBlock { Name = \"StatCleanNum\", Text = \"0\" };\n            StatPartialNum = new System.Windows.Controls.TextBlock { Name = \"StatPartialNum\", Text = \"0\" };\n            StatSkippedNum = new System.Windows.Controls.TextBlock { Name = \"StatSkippedNum\", Text = \"0\" };\n            ManifestRowsList = new System.Windows.Controls.ItemsControl { Name = \"ManifestRowsList\" };\n            ManifestIdlePanel = new System.Windows.Controls.TextBlock { Name = \"ManifestIdlePanel\", Text = Strings.Instance.Workshop_ManifestIdle };\n            ManifestLoadingPanel = new System.Windows.Controls.StackPanel { Name = \"ManifestLoadingPanel\", Visibility = Visibility.Collapsed };\n            ManifestLegacyPanel = new System.Windows.Controls.StackPanel { Name = \"ManifestLegacyPanel\", Visibility = Visibility.Collapsed };\n            ManifestErrorPanel = new System.Windows.Controls.StackPanel { Name = \"ManifestErrorPanel\", Visibility = Visibility.Collapsed };\n            ManifestErrorBody = new System.Windows.Controls.TextBlock { Name = \"ManifestErrorBody\" };\n        }\n"
+      },
+      {
+        "first": 47,
+        "last": 2444
+      }
+    ],
+    "check": {
+      "27": "using EPublishedFileQueryType = SteamKit2.EPublishedFileQueryType;",
+      "45": "public partial class CommunityConfigsPanel : UserControl",
+      "46": "{",
+      "140": "public CommunityConfigsPanel()",
+      "142": "InitializeComponent();",
+      "165": "internal void Attach(SettingsViewModel settings)",
+      "2266": "public sealed class WorkshopGameItem : ObservableObject",
+      "2432": "internal sealed class WorkshopTranslationOutcome",
+      "2444": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "WorkshopControllerPreview.Values.cs",
+    "source": "PadForge.App/Views/WorkshopControllerPreview.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 30
+      },
+      {
+        "text": "        // The box's preview: PadForge's lines, with the box's\n        // InitializeComponent for what WorkshopControllerPreview.xaml gives\n        // them. The box decodes no picture, so\n        // the art the preview loads holds no pixels.\n        internal System.Windows.Controls.Viewbox ArtBox;\n        internal System.Windows.Controls.Canvas ModelCanvas;\n        internal System.Windows.Controls.Canvas CalloutCanvas;\n\n        /// <summary>WorkshopControllerPreview.xaml as WPF loads it: its\n        /// three named parts.</summary>\n        public void InitializeComponent()\n        {\n            ArtBox = new System.Windows.Controls.Viewbox { Name = \"ArtBox\" };\n            ModelCanvas = new System.Windows.Controls.Canvas { Name = \"ModelCanvas\" };\n            CalloutCanvas = new System.Windows.Controls.Canvas { Name = \"CalloutCanvas\" };\n        }\n"
+      },
+      {
+        "first": 31,
+        "last": 367
+      }
+    ],
+    "check": {
+      "29": "public partial class WorkshopControllerPreview : UserControl",
+      "30": "{",
+      "60": "public WorkshopControllerPreview()",
+      "74": "public void Render(string controllerTag, IEnumerable<Callout> callouts)",
+      "367": "}"
     },
     "prefix": "",
     "suffix": ""

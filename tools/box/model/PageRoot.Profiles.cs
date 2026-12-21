@@ -231,6 +231,10 @@ public sealed partial class PageRoot
             notice = s.ConfirmDialog, builder = s.ThemeBuilderDialog;
         var telemetry = vm.Dashboard?.CustomTelemetryFormatsDialog;
         object screen = s.KeyboardScreenDialog, flydigi = s.FlydigiScreenDialog;
+        // Get Profiles and its Community panel, which the page reaches as one
+        // window, except while the Import Profile report a file opens shows
+        // over it (MainWindow.xaml.cs 7299, owner the dialog) or a confirm does.
+        object getProfiles = s.GetProfilesDialog, getProfilesPanel = s.GetProfilesDialog?.CommunityPanel;
         foreach (var pad in vm.Pads)
         {
             shift ??= pad.ShiftDialog;
@@ -241,8 +245,11 @@ public sealed partial class PageRoot
         }
         if (profile == null && import == null && copyFrom == null && shift == null && confirm == null && release == null && recorder == null
             && sdl == null && presets == null && addRows == null && downloadFrom == null && chat == null && telemetry == null && screen == null
-            && pick == null && notice == null && builder == null && flydigi == null)
+            && pick == null && notice == null && builder == null && flydigi == null && getProfiles == null)
             return null;
+        if (getProfiles != null && (import != null || notice != null)
+            && (ReferenceEquals(target, getProfiles) || ReferenceEquals(target, getProfilesPanel)))
+            return "a dialog is open";
         if (presets != null && confirm != null && ReferenceEquals(target, presets)) return "a dialog is open";
         if (builder != null && notice != null && ReferenceEquals(target, builder)) return "a dialog is open";
         if (flydigi != null && notice != null && ReferenceEquals(target, flydigi)) return "a dialog is open";
@@ -252,7 +259,8 @@ public sealed partial class PageRoot
             || ReferenceEquals(target, presets)
             || ReferenceEquals(target, addRows) || ReferenceEquals(target, downloadFrom) || ReferenceEquals(target, chat)
             || ReferenceEquals(target, telemetry) || ReferenceEquals(target, screen) || ReferenceEquals(target, pick)
-            || ReferenceEquals(target, notice) || ReferenceEquals(target, builder) || ReferenceEquals(target, flydigi)))
+            || ReferenceEquals(target, notice) || ReferenceEquals(target, builder) || ReferenceEquals(target, flydigi)
+            || ReferenceEquals(target, getProfiles) || ReferenceEquals(target, getProfilesPanel)))
             return null;
         if (telemetry != null && telemetry.Edits(target)) return null;
         if (target is ProfilesPage && name == "ImportDroppedFiles" && import != null) return null;

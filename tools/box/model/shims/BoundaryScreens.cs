@@ -179,14 +179,3 @@ namespace PadForge
         public global::PadForge.Services.SettingsService SettingsService => Services?._settingsService;
     }
 }
-
-namespace PadForge.SteamWorkshop.Local
-{
-    /// <summary>LocalWorkshopConfigStore.cs reads Steam's own files through
-    /// SteamKit2 (LGPL-2.1), which the box's build does not carry yet. The
-    /// box runs no Steam, so it finds no install (154).</summary>
-    public static class LocalWorkshopConfigStore
-    {
-        public static string GetSteamInstallPath() => null;
-    }
-}

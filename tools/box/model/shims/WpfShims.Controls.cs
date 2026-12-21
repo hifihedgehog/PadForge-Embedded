@@ -253,6 +253,10 @@ namespace System.Windows.Controls
 
         public void SelectAll() { }
 
+        /// <summary>WPF's Clear (TextBox.cs 184), which empties the text
+        /// and so raises TextChanged.</summary>
+        public void Clear() => Text = string.Empty;
+
         /// <summary>WPF's MaxLength (TextBox.cs 720-738): the most
         /// characters the user may type, 0 for no limit, which the page's box
         /// keeps to. A set of Text is not held to it, as in WPF.</summary>
@@ -408,6 +412,10 @@ namespace System.Windows.Controls
     public class Image : FrameworkElement
     {
         public System.Windows.Media.ImageSource Source { get; set; }
+
+        /// <summary>WPF's Stretch (Image.cs 80-84 and 127-128), Viewbox's
+        /// property, whose default is Uniform (Viewbox.cs 97).</summary>
+        public System.Windows.Media.Stretch Stretch { get; set; } = System.Windows.Media.Stretch.Uniform;
     }
 
     /// <summary>WPF's ProgressBar (PresentationFramework/System/Windows/
@@ -501,6 +509,21 @@ namespace Microsoft.Win32
         public string InitialDirectory { get => _initialDirectory ?? string.Empty; set => _initialDirectory = value; }
         public bool? ShowDialog() => this is SaveFileDialog ? BoxModel.Transfers.AnswerSave(this) : BoxModel.Transfers.AnswerOpen(this);
         public bool? ShowDialog(System.Windows.Window owner) => ShowDialog();
+
+        /// <summary>WPF's CustomPlaces (CommonItemDialog.cs 250 and 550),
+        /// the folders the PC's file picker lists as places. The page's
+        /// picker lists none of them.</summary>
+        public System.Collections.Generic.IList<FileDialogCustomPlace> CustomPlaces { get; set; } = new System.Collections.Generic.List<FileDialogCustomPlace>();
+    }
+
+    /// <summary>WPF's FileDialogCustomPlace (PresentationFramework/Microsoft/
+    /// Win32/FileDialogCustomPlace.cs 9, 26-32, dotnet/wpf at 3cff265, MIT)
+    /// for a folder given by its path.</summary>
+    [BoxModel.WpfShim]
+    public sealed class FileDialogCustomPlace
+    {
+        public FileDialogCustomPlace(string path) => Path = path ?? "";
+        public string Path { get; private set; }
     }
 
     [BoxModel.WpfShim]
