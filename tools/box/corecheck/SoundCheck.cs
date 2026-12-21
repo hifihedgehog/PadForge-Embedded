@@ -16,8 +16,20 @@
 // and a second more before StopAll. A loopback capture of the default
 // playback endpoint, as the Audio group's mirror makes one, listens to each:
 // the check prints what it heard, measured as the files are.
+//
+// CoreCheck --peer-sound SDL_LIBRARY DEVICE_PATH PRODUCT SECONDS: a Remote
+// Link peer's sound for one of the box's own Sony pads. PadForge hands each
+// block a peer sends to AudioPassthroughService.FeedRemoteAudio
+// (InputService.cs 14518), which plays it on the pad as RemoteFedSlot
+// (AudioPassthroughService.cs 3420-3430). The check puts the pad at
+// DEVICE_PATH on the device list as online, with PRODUCT, its product ID in
+// hex, and feeds it a 440 Hz tone at 0.4 in blocks of 256 frames, a peer's
+// block (1590), at the rate it plays. It prints each SINK line the service
+// writes. What the pad gets is read at the pad.
 using NAudio.Wave;
 using PadForge.Common.Input;
+using PadForge.Engine;
+using PadForge.Engine.Data;
 
 static class SoundCheck
 {
@@ -69,6 +81,43 @@ static class SoundCheck
         Hear("ONE", sounds.GetRange(0, 1));
         if (sounds.Count > 1) Hear("TWO", sounds.GetRange(0, 2));
         Console.WriteLine("RESULT played");
+        return 0;
+    }
+
+    internal static int Peer(string[] args)
+    {
+        if (args.Length != 5 || !ushort.TryParse(args[3], System.Globalization.NumberStyles.HexNumber, null, out ushort product)
+            || !int.TryParse(args[4], out int seconds))
+        {
+            Console.WriteLine("usage: CoreCheck --peer-sound SDL_LIBRARY DEVICE_PATH PRODUCT SECONDS");
+            return 2;
+        }
+        string sdl = Path.GetFullPath(args[1]);
+        string winshim = Path.Combine(Path.GetDirectoryName(sdl), "libwinshim.so");
+        BoxModel.BoxCore.Prepare(sdl, File.Exists(winshim) ? winshim : null,
+            line => { if (line.Contains("SINK ")) Console.WriteLine(line); });
+        SettingsManager.UserDevices ??= new DeviceCollection();
+        var pad = new UserDevice { InstanceGuid = Guid.NewGuid(), VendorId = 0x054C, ProdId = product, DevicePath = args[2], IsOnline = true };
+        lock (SettingsManager.UserDevices.SyncRoot) SettingsManager.UserDevices.Items.Add(pad);
+        const int Rate = 48000, Block = 256;
+        var pcm = new byte[Block * 4];
+        long sent = 0;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (sent < (long)seconds * Rate)
+        {
+            for (int i = 0; i < Block; i++)
+            {
+                short v = (short)(Math.Sin(2 * Math.PI * 440 * (sent + i) / Rate) * 0.4 * 32767);
+                BitConverter.TryWriteBytes(pcm.AsSpan(i * 4), v);
+                BitConverter.TryWriteBytes(pcm.AsSpan(i * 4 + 2), v);
+            }
+            AudioPassthroughService.FeedRemoteAudio(pad.InstanceGuid, pcm);
+            sent += Block;
+            int ahead = (int)(sent * 1000 / Rate - clock.ElapsedMilliseconds);
+            if (ahead > 0) Thread.Sleep(ahead);
+        }
+        Console.WriteLine("PEER fed " + sent + " frames in " + clock.Elapsed.TotalSeconds.ToString("F2") + " s");
+        AudioPassthroughService.Shutdown();
         return 0;
     }
 
