@@ -184,7 +184,12 @@ public sealed partial class PageRoot
     /// (FlydigiScreen.cs). An Apex 4's Send, and a close while a send runs,
     /// ask the settings' confirm over it as ShowDialog does
     /// (FlydigiScreenDialog.xaml.cs 296-299 and 386-410), so while that
-    /// confirm is up, the page reaches only the confirm. Controller
+    /// confirm is up, the page reaches only the confirm. A Bliss-Box port's
+    /// Player Number and Dreamcast Screen open their dialogs, which the
+    /// settings hold (BlissBox.cs), and a picture the Dreamcast dialog cannot
+    /// read shows the settings' notice over it (DreamcastScreenDialog.xaml.cs
+    /// 139), so while that notice is up, the page reaches only the notice.
+    /// Controller
     /// Presets'
     /// Delete asks the confirm over it as ShowDialog does
     /// (ManageProfilesDialog.xaml.cs 175-178), so while that confirm is
@@ -215,14 +220,17 @@ public sealed partial class PageRoot
         if (vm.Dashboard?.RemoteLinkPasswordDialog is { } password)
             return ReferenceEquals(target, password) ? null : "a dialog is open";
         // A Bluetooth request shows over the page as a dialog, and while it
-        // is up the page reaches only it (BoxBluetooth.cs).
-        if (Bluetooth.Prompt is { } prompt)
+        // is up the page reaches only it (BoxBluetooth.cs). The question the
+        // Pair dialog's Pair answers is not drawn, and the dialog stays on
+        // top (PairQuestion).
+        if (Bluetooth.Prompt is { } prompt && !ReferenceEquals(prompt, PairQuestion))
             return ReferenceEquals(target, prompt) ? null : "a dialog is open";
         // The Pair dialog is modal, as MainWindow shows it with ShowDialog
         // (MainWindow.xaml.cs 1003): the page reaches only the Bluetooth part
-        // it drives.
+        // it drives and PadForge's dialog, whose families it shows.
         if (Bluetooth.PairOpen)
-            return target is BluetoothRoot || target is BluetoothDevice ? null : "a dialog is open";
+            return target is BluetoothRoot || target is BluetoothDevice || (target != null && ReferenceEquals(target, PairDevice))
+                ? null : "a dialog is open";
         foreach (var pad in vm.Pads)
             if (pad.IconPicker is { } picker)
                 return ReferenceEquals(target, picker) ? null : "the icon picker is open";
@@ -232,6 +240,7 @@ public sealed partial class PageRoot
             notice = s.ConfirmDialog, builder = s.ThemeBuilderDialog;
         var telemetry = vm.Dashboard?.CustomTelemetryFormatsDialog;
         object screen = s.KeyboardScreenDialog, flydigi = s.FlydigiScreenDialog;
+        object blissPlayer = s.BlissBoxPlayerDialog, dreamcast = s.DreamcastScreenDialog;
         // The Devices page's Map Key Lights dialog and the picture in it,
         // which the page reaches as one window (MapKeyLights.cs).
         var mapKeyLights = vm.Devices?.MapKeyLightsDialog;
@@ -251,7 +260,7 @@ public sealed partial class PageRoot
         if (profile == null && import == null && copyFrom == null && shift == null && confirm == null && release == null && recorder == null
             && sdl == null && presets == null && addRows == null && downloadFrom == null && chat == null && telemetry == null && screen == null
             && pick == null && notice == null && builder == null && flydigi == null && getProfiles == null
-            && mapKeyLights == null)
+            && mapKeyLights == null && blissPlayer == null && dreamcast == null)
             return null;
         if (getProfiles != null && (import != null || notice != null)
             && (ReferenceEquals(target, getProfiles) || ReferenceEquals(target, getProfilesPanel)))
@@ -259,6 +268,7 @@ public sealed partial class PageRoot
         if (presets != null && confirm != null && ReferenceEquals(target, presets)) return "a dialog is open";
         if (builder != null && notice != null && ReferenceEquals(target, builder)) return "a dialog is open";
         if (flydigi != null && notice != null && ReferenceEquals(target, flydigi)) return "a dialog is open";
+        if (dreamcast != null && notice != null && ReferenceEquals(target, dreamcast)) return "a dialog is open";
         if (target != null && (ReferenceEquals(target, profile) || ReferenceEquals(target, import)
             || ReferenceEquals(target, copyFrom) || ReferenceEquals(target, shift) || ReferenceEquals(target, confirm)
             || ReferenceEquals(target, release) || ReferenceEquals(target, recorder) || ReferenceEquals(target, sdl)
@@ -267,7 +277,8 @@ public sealed partial class PageRoot
             || ReferenceEquals(target, telemetry) || ReferenceEquals(target, screen) || ReferenceEquals(target, pick)
             || ReferenceEquals(target, notice) || ReferenceEquals(target, builder) || ReferenceEquals(target, flydigi)
             || ReferenceEquals(target, getProfiles) || ReferenceEquals(target, getProfilesPanel)
-            || ReferenceEquals(target, mapKeyLights) || ReferenceEquals(target, mapKeyLightsPicture)))
+            || ReferenceEquals(target, mapKeyLights) || ReferenceEquals(target, mapKeyLightsPicture)
+            || ReferenceEquals(target, blissPlayer) || ReferenceEquals(target, dreamcast)))
             return null;
         if (telemetry != null && telemetry.Edits(target)) return null;
         if (target is ProfilesPage && name == "ImportDroppedFiles" && import != null) return null;

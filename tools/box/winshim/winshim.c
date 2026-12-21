@@ -693,6 +693,24 @@ EXPORT HANDLE OpenThread(DWORD access, BOOL inherit, DWORD thread_id)
     return NULL;
 }
 
+/* CreateBoundaryDescriptorW, the first step of the private namespace
+   HIDMaestro keeps its machine-wide mutexes in (AdminNamespace.cs 82-84 at
+   HIDMaestro 9866baf60). A controller's teardown takes one of them, the
+   registry ledger's (HMContext.cs 1285, RegistryLedger.cs 1260, LedgerLock.cs
+   95), to release records in the Windows registry that the box never writes.
+   The box has no namespaces, so the call fails with NULL, as Wine's does
+   (dlls/kernelbase/security.c 918-922), here with ERROR_NOT_SUPPORTED.
+   HIDMaestro then ends the step with its own error (AdminNamespace.cs 83-84),
+   which the teardown catches (HMContext.cs 1285). */
+#define ERROR_NOT_SUPPORTED 50
+EXPORT HANDLE CreateBoundaryDescriptorW(const WCHAR *name, DWORD flags)
+{
+    (void)name;
+    (void)flags;
+    errno = ERROR_NOT_SUPPORTED;
+    return NULL;
+}
+
 /* ---- advapi32 ---- */
 
 /* An SID with the shape of S-1-5-32-544 (BUILTIN\Administrators). */
@@ -1272,18 +1290,66 @@ EXPORT BOOL UnhookWinEvent(HANDLE hook)
     return 0;
 }
 
-/* QueryThreadCycleTime: the box counts no processor cycles per thread, so the
-   call fails and leaves the count 0. PadForge reads cycles only with the
-   processor's rated speed from the registry, which the box's empty registry
-   does not hold, and stands down without it (RatePick.cs 92, PollLoad.cs
-   184). */
+/* The processor's rated speed in MHz: cpufreq's highest frequency for
+   processor 0 (cpuinfo_max_freq, in kHz), or 0 where the board gives none.
+   Windows records the rated speed as ~MHz under
+   HARDWARE\DESCRIPTION\System\CentralProcessor\0, and the box's registry
+   answers that value from the same file and the same division
+   (shims/BoundaryRegistry.cs). Read once: two threads that both read it
+   first get the same number. */
+static uint32_t rated_mhz(void)
+{
+    static int read;
+    static uint32_t mhz;
+    if (!__atomic_load_n(&read, __ATOMIC_ACQUIRE)) {
+        unsigned long khz = 0;
+        FILE *f = fopen("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq", "r");
+        if (f) {
+            if (fscanf(f, "%lu", &khz) != 1)
+                khz = 0;
+            fclose(f);
+        }
+        __atomic_store_n(&mhz, (uint32_t)(khz / 1000), __ATOMIC_RELAXED);
+        __atomic_store_n(&read, 1, __ATOMIC_RELEASE);
+    }
+    return __atomic_load_n(&mhz, __ATOMIC_RELAXED);
+}
+
+/* QueryThreadCycleTime for the calling thread's pseudo handle
+   (GetCurrentThread): the thread's processor time, counted as cycles of the
+   rated speed. PadForge reads the count only to turn it back into time at
+   the rated speed the registry gives (PollLoad.cs 160-161 and 184,
+   RatePick.cs 130-132 and 180-181, PollLoad.cs 204-210), so the box keeps
+   the time and the speed in one unit. The time is Linux's count for the
+   thread (CLOCK_THREAD_CPUTIME_ID, posix-timers.c 1533), the scheduler's
+   run time with the running slice included, to the nanosecond
+   (posix-cpu-timers.c 194-199 and 1672, sched/core.c 5496-5532 at
+   rpi-linux-6.18 0ee8ea6). Wine stubs the call with
+   ERROR_CALL_NOT_IMPLEMENTED (kernelbase/thread.c 443-448). The box has no
+   other thread handles (OpenThread answers NULL), so any other handle
+   fails, and so does a board that gives no rated speed, which leaves
+   PadForge's pick and the heartbeat's thread share standing down as before
+   (RatePick.cs 92, PollLoad.cs 184). */
 EXPORT BOOL QueryThreadCycleTime(HANDLE thread, uint64_t *cycles)
 {
-    (void)thread;
+    uint32_t mhz = rated_mhz();
+    struct timespec t;
     if (cycles)
-        *cycles = 0;
-    errno = ERROR_NOT_SUPPORTED;
-    return 0;
+        cycles[0] = 0;
+    if (thread != (HANDLE)(intptr_t)-2) {
+        errno = ERROR_INVALID_HANDLE;
+        return 0;
+    }
+    if (!mhz || !cycles || clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t) != 0) {
+        errno = ERROR_NOT_SUPPORTED;
+        return 0;
+    }
+    uint64_t ns = (uint64_t)t.tv_sec * 1000000000ull + (uint64_t)t.tv_nsec;
+    /* ns * mhz / 1000 without the product: whole microseconds, then the
+       rest. */
+    cycles[0] = ns / 1000 * mhz + ns % 1000 * mhz / 1000;
+    errno = 0;
+    return 1;
 }
 
 /* GetCurrentThread returns the pseudo handle for the calling thread, -2, as

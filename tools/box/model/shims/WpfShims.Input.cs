@@ -166,6 +166,11 @@ namespace System.Windows.Shapes
     [BoxModel.WpfShim]
     public abstract class Shape : FrameworkElement
     {
+        /// <summary>Fill's property (Shape.cs 115-123), for a resource
+        /// reference, whose key the page draws from
+        /// (FrameworkElement.ResourceKeyOf).</summary>
+        public static readonly DependencyProperty FillProperty =
+            DependencyProperty.Register("Fill", typeof(Media.Brush), typeof(Shape));
         public Media.Brush Fill { get; set; }
         public Media.Brush Stroke { get; set; }
         public double StrokeThickness { get; set; } = 1.0;
@@ -188,4 +193,12 @@ namespace System.Windows.Shapes
     /// <summary>A rectangle in its Width and Height (Rectangle.cs 21).</summary>
     [BoxModel.WpfShim]
     public sealed class Rectangle : Shape { }
+
+    /// <summary>A shape drawn from its geometry, Data (Path.cs 20 and
+    /// 51-61). The page draws it.</summary>
+    [BoxModel.WpfShim]
+    public sealed class Path : Shape
+    {
+        public Media.Geometry Data { get; set; }
+    }
 }

@@ -126,6 +126,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>A Flydigi Apex pad's Controller Screen and the dialog it
     /// opens (PageRoot.FlydigiScreen.cs).</summary>
     partial void ConfigureFlydigiScreen(GraphWriter gw);
+    /// <summary>A Bliss-Box port's tools on the Devices page and the two
+    /// dialogs they open (PageRoot.BlissBox.cs).</summary>
+    partial void ConfigureBlissBox(GraphWriter gw);
     /// <summary>The Profiles page's Get Profiles and the dialog it opens
     /// (PageRoot.GetProfiles.cs).</summary>
     partial void ConfigureGetProfiles(GraphWriter gw);
@@ -155,6 +158,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>About's Documentation and GitHub
     /// (PageRoot.About.cs).</summary>
     partial void ConfigureAbout(GraphWriter gw);
+    /// <summary>PadForge's Pair dialog, whose families the box's Pair dialog
+    /// shows after its own (PageRoot.PairDevice.cs).</summary>
+    partial void ConfigurePairDevice(GraphWriter gw);
 
     /// <summary>What a pad needs once the sidebar lists it: the device facts
     /// its page reads (SelectedDeviceCaps).</summary>
@@ -203,6 +209,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Look)));
         };
         StartBluetooth();
+        StartPairDevice();
     }
 
     /// <summary>The MainViewModel members the page reads. RecordingReview is
@@ -416,6 +423,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureTelemetryFormats(gw);
         ConfigureKeyboardScreens(gw);
         ConfigureFlydigiScreen(gw);
+        ConfigureBlissBox(gw);
         ConfigureGetProfiles(gw);
         ConfigureColorways(gw);
         ConfigureRemoteLinkPair(gw);
@@ -426,6 +434,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureKeyLights(gw);
         ConfigureMapKeyLights(gw);
         ConfigureAbout(gw);
+        ConfigurePairDevice(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)

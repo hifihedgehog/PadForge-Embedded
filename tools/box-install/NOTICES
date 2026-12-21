@@ -66,6 +66,9 @@ The .NET runtime for Linux
 SDL for Linux
   libSDL3.so.0 is the SDL that PadForge uses, built for Linux, under the
   zlib License, as LICENSE's SDL3 entry gives.
+  gamecontrollerdb-box.txt beside it holds five rows of SDL_GameControllerDB
+  (https://github.com/mdqinc/SDL_GameControllerDB), as the SDL fork carries
+  them, under the zlib License.
 
 The page's drawings, models, icons and fonts
   The page's notices (notices.html, with the page) list them with their
