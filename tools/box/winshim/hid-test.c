@@ -832,6 +832,60 @@ static void numbered_part(void)
     check(wait_for(&s, &s.outputs, outputs + 1, 1000) && s.output_size == 9 && !memcmp(s.output, out, 9),
           "numbered: the device got it on its output path");
 
+    /* IOCTL_HID_SET_FEATURE and IOCTL_HID_SET_OUTPUT_REPORT as PadForge's
+       analog keyboard channel sends them, the report padded past its length
+       (AnalogKeyboardHid.cs 738-751): the device gets the report at its own
+       length, and the count is 0. */
+    uint8_t padded[32];
+    memset(padded, 0xEE, sizeof padded);
+    for (int i = 0; i < 17; i++)
+        padded[i] = (uint8_t)(i ? 0x80 + i : 3);
+    int sets = s.sets;
+    back = 7;
+    check(DeviceIoControl(h, IOCTL_HID_SET_FEATURE, padded, sizeof padded, NULL, 0, &back, NULL) && back == 0,
+          "numbered: IOCTL_HID_SET_FEATURE succeeds and counts 0 (%u)", back);
+    check(s.sets == sets + 1 && s.set_number == 3 && s.set_type == UHID_FEATURE_REPORT && s.set_size == 17
+              && !memcmp(s.set, padded, 17),
+          "numbered: the device got feature report 3 at 17 bytes (%d bytes)", s.set_size);
+    memset(&ov, 0, sizeof ov);
+    n = 7;
+    r = DeviceIoControl(h, IOCTL_HID_SET_FEATURE, padded, sizeof padded, NULL, 0, NULL, &ov);
+    check(r && GetOverlappedResult(h, &ov, &n, 0) && n == 0 && s.sets == sets + 2,
+          "numbered: with an OVERLAPPED the set's result counts 0 (%u)", n);
+    sets = s.sets;
+    check(!DeviceIoControl(h, IOCTL_HID_SET_FEATURE, padded, 16, NULL, 0, &back, NULL) && errno == ERROR_INVALID_PARAMETER,
+          "numbered: a 16-byte feature report to set is refused");
+    padded[0] = 1;
+    check(!DeviceIoControl(h, IOCTL_HID_SET_FEATURE, padded, sizeof padded, NULL, 0, &back, NULL)
+              && errno == ERROR_INVALID_PARAMETER,
+          "numbered: there is no feature report 1 to set");
+    check(!DeviceIoControl(h, IOCTL_HID_SET_FEATURE, NULL, 0, NULL, 0, &back, NULL) && errno == ERROR_INVALID_USER_BUFFER,
+          "numbered: a set with no buffer is refused");
+    check(s.sets == sets, "numbered: no refused set reached the device");
+    memset(padded, 0xEE, sizeof padded);
+    for (int i = 0; i < 9; i++)
+        padded[i] = (uint8_t)(i ? 0x90 + i : 2);
+    outputs = s.outputs;
+    back = 7;
+    check(DeviceIoControl(h, IOCTL_HID_SET_OUTPUT_REPORT, padded, sizeof padded, NULL, 0, &back, NULL) && back == 0,
+          "numbered: IOCTL_HID_SET_OUTPUT_REPORT succeeds and counts 0 (%u)", back);
+    check(wait_for(&s, &s.outputs, outputs + 1, 1000) && s.output_type == UHID_OUTPUT_REPORT && s.output_size == 9
+              && !memcmp(s.output, padded, 9),
+          "numbered: the device got output report 2 at 9 bytes (%d bytes)", s.output_size);
+    /* Same window: a get still answers as before the sets, and any other
+       request is still refused. */
+    for (int i = 0; i < 17; i++)
+        s.answer[i] = (uint8_t)(i ? 0x30 + i : 3);
+    s.answer_size = 17;
+    memset(feature, 0, sizeof feature);
+    feature[0] = 3;
+    back = 0;
+    check(DeviceIoControl(h, IOCTL_HID_GET_FEATURE, NULL, 0, feature, 17, &back, NULL) && back == 17
+              && !memcmp(feature, s.answer, 17),
+          "numbered: after the sets IOCTL_HID_GET_FEATURE still gives 17 bytes (%u)", back);
+    check(!DeviceIoControl(h, 0x000B0003u, NULL, 0, feature, sizeof feature, &back, NULL) && errno == ERROR_NOT_SUPPORTED,
+          "numbered: any other request is still refused");
+
     /* The input queue: a count must be 2 to 512, a flush drops the
        reports that wait, and a read pending when a report came keeps it. */
     check(!HidD_SetNumInputBuffers(h, 1) && errno == ERROR_INVALID_PARAMETER && !HidD_SetNumInputBuffers(h, 513)

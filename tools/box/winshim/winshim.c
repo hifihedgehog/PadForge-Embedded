@@ -3061,6 +3061,11 @@ EXPORT DWORD BoxRawInputNode(const WCHAR *path, char *node, DWORD size)
    function 100, METHOD_OUT_DIRECT, FILE_ANY_ACCESS (hidapi
    windows/hidapi_hidclass.h 34-35, PadForge's HidReportChannel.cs 330). */
 #define IOCTL_HID_GET_FEATURE (0x0Bu << 16 | 100u << 2 | 2u)
+/* IOCTL_HID_SET_FEATURE and IOCTL_HID_SET_OUTPUT_REPORT, HID_IN_CTL_CODE(100)
+   and HID_IN_CTL_CODE(101), METHOD_IN_DIRECT (Wine's include/ddk/hidclass.h
+   34-35, 52 and 54, PadForge's AnalogKeyboardHid.cs 452-454). */
+#define IOCTL_HID_SET_FEATURE (0x0Bu << 16 | 100u << 2 | 1u)
+#define IOCTL_HID_SET_OUTPUT_REPORT (0x0Bu << 16 | 101u << 2 | 1u)
 #define BUS_USB_ID 0x03
 
 /* OVERLAPPED (minwinbase.h), 32 bytes: Internal holds the request's
@@ -4104,25 +4109,39 @@ EXPORT BOOL HidD_SetOutputReport(HANDLE file, const void *buffer, DWORD length)
     return set_report(file, HID_OUT, buffer, length);
 }
 
-/* DeviceIoControl, for IOCTL_HID_GET_FEATURE on a hidraw node only, the
-   one request PadForge makes on a HID collection's handle
-   (HidReportChannel.GetReport). The request uses the output buffer both
-   ways (METHOD_OUT_DIRECT, Wine's device.c 450-454). Its count leaves out
-   byte 0 of a report with no ID, as Windows counts it (hidapi
-   windows/hid.c 1983-1988), where Wine's hidraw bridge counts that byte
-   (bus_udev.c 412-416). Any other request fails with
+/* DeviceIoControl, for the three requests PadForge makes on a HID
+   collection's handle, on a hidraw node: IOCTL_HID_GET_FEATURE
+   (HidReportChannel.GetReport, and the analog keyboard channel's
+   GetFeature, AnalogKeyboardHid.cs 721-730), and IOCTL_HID_SET_FEATURE and
+   IOCTL_HID_SET_OUTPUT_REPORT (that channel's SetFeature and
+   SendOutputReport, 708-719). A get uses the output buffer both ways
+   (METHOD_OUT_DIRECT, Wine's device.c 450-454). Its count leaves out byte 0
+   of a report with no ID, as Windows counts it (hidapi windows/hid.c
+   1983-1988), where Wine's hidraw bridge counts that byte (bus_udev.c
+   412-416). A set takes its report from the input buffer (device.c
+   455-458) and sends it as HidD_SetFeature and HidD_SetOutputReport do,
+   which make the same two requests (Wine's dlls/hid/hidd.c 111-115 and
+   162-166). Its count is 0, as Microsoft's pages for the two requests
+   state the HID class driver sets it (ni-hidclass-ioctl_hid_set_feature.md
+   and ni-hidclass-ioctl_hid_set_output_report.md, 89-91), where Wine passes
+   the minidriver's count on. Any other request fails with
    ERROR_NOT_SUPPORTED, as Wine's HID class answers it (device.c 674-680).
    The request ends within the call. */
 EXPORT BOOL DeviceIoControl(HANDLE file, DWORD code, void *in, DWORD in_length, void *out, DWORD out_length,
                             DWORD *returned, OVERLAPPED *ov)
 {
-    (void)in;
-    (void)in_length;
     if (hid_fd(file) < 0) {
         errno = ERROR_INVALID_HANDLE;
         return 0;
     }
     overlapped_event(ov, 0);
+    if (code == IOCTL_HID_SET_FEATURE || code == IOCTL_HID_SET_OUTPUT_REPORT) {
+        if (!set_report(file, code == IOCTL_HID_SET_FEATURE ? HID_FEATURE : HID_OUT, in, in_length))
+            return io_done(ov, (DWORD)errno, 0);
+        if (returned)
+            returned[0] = 0;
+        return io_done(ov, 0, 0);
+    }
     if (code != IOCTL_HID_GET_FEATURE)
         return io_done(ov, ERROR_NOT_SUPPORTED, 0);
     int numbered;
