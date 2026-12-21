@@ -115,7 +115,9 @@
         var cs = getComputedStyle(box);
         if (cs.borderTopLeftRadius !== "4px" || cs.maxWidth !== "420px" || cs.paddingTop !== "8px" || cs.paddingLeft !== "8px")
             throw new Error("the tooltip's corners, width or padding differ " + what + ": " + cs.borderTopLeftRadius + " " + cs.maxWidth + " " + cs.paddingTop);
-        if (cs.fontSize !== "12px" || cs.lineHeight !== "16px" || cs.textAlign !== "left") throw new Error("the tooltip's face differs " + what);
+        // The box aligns the words to the line's start, and
+        // the browser reports that as start.
+        if (cs.fontSize !== "12px" || cs.lineHeight !== "16px" || cs.textAlign !== "start") throw new Error("the tooltip's face differs " + what + ": " + cs.fontSize + " " + cs.lineHeight + " " + cs.textAlign);
         if (cs.backgroundColor !== resolved("backgroundColor", "ToolTipBackground")) throw new Error("the tooltip's ground is not ToolTipBackground " + what);
         if (cs.borderTopColor !== resolved("borderTopColor", "ToolTipBorderBrush")) throw new Error("the tooltip's edge is not ToolTipBorderBrush " + what);
         if (cs.color !== resolved("color", "ToolTipForeground")) throw new Error("the tooltip's words are not ToolTipForeground " + what);
