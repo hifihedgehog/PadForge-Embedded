@@ -3408,6 +3408,27 @@
       },
       {
         "first": 90,
+        "last": 1396
+      },
+      {
+        "text": "                // The box reads a hidraw node's own bus (shims/BoundaryHidWrite.cs).\n                bool isBt = BoundaryHidWrite.BusOf(ud.DevicePath) is int bus ? bus == BoundaryHidWrite.BUS_BLUETOOTH\n                    : (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;"
+      },
+      {
+        "first": 1398,
+        "last": 3386
+      },
+      {
+        "text": "                    // The box reads a hidraw node's own bus (shims/BoundaryHidWrite.cs).\n                    bool isBt = BoundaryHidWrite.BusOf(ud.DevicePath) is int bus ? bus == BoundaryHidWrite.BUS_BLUETOOTH\n                        : (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;"
+      },
+      {
+        "first": 3388,
+        "last": 3425
+      },
+      {
+        "text": "                // The box reads a hidraw node's own bus (shims/BoundaryHidWrite.cs).\n                bool isBt = BoundaryHidWrite.BusOf(ud.DevicePath) is int bus ? bus == BoundaryHidWrite.BUS_BLUETOOTH\n                    : ud.DevicePath.IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;"
+      },
+      {
+        "first": 3427,
         "last": 5832
       },
       {
@@ -3425,6 +3446,16 @@
       "86": "internal static bool Ds4LinkIsBluetooth(Engine.Data.UserDevice ud)",
       "88": "? peer.OwnerOnBluetooth == true",
       "89": ": (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;",
+      "1390": "// wired-DS4 filter below, unless its owner says it has no audio.",
+      "1396": "}",
+      "1397": "bool isBt = (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;",
+      "1398": "bool isDs4 = Ds4Pids.Contains((ushort)ud.ProdId);",
+      "3386": "}",
+      "3387": "bool isBt = (ud.DevicePath ?? \"\").IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;",
+      "3388": "// #387: a Bluetooth-pathed record re-arms the dual-link",
+      "3425": "if ((ud.DevicePath ?? \"\").StartsWith(\"peer://\", StringComparison.Ordinal)) continue;",
+      "3426": "bool isBt = ud.DevicePath.IndexOf(\"{00001124\", StringComparison.OrdinalIgnoreCase) >= 0;",
+      "3427": "bool isDs4 = Ds4Pids.Contains((ushort)ud.ProdId);",
       "5829": "public static Guid GetContainerIdForDevicePath(string interfacePath)",
       "5830": "{",
       "5831": "try",

@@ -15,15 +15,29 @@
 //   named as SDL names it, the card's name and the device's (1366). It opens
 //   through ALSA's plug layer, which converts the format, the rate and the
 //   channels, as shared mode converts them.
-// - ALSA has no default that changes (SDL_alsa_audio.c 1606-1607), so the
-//   default endpoint in each direction is ALSA's default device, as SDL's
-//   is (1611 and 350-372), named by ALSA's own hint for it (control/namehint.c
-//   583-720 at v1.2.14). It is not in the list, where Windows lists its
-//   default among the rest.
+// - The default endpoint in a direction is the listed one that ALSA's default
+//   device plays on, as Windows' default is one of its list. PadForge compares
+//   the two by ID (RumbleAudioService.cs 326-385). Where that device does not
+//   open, the default is the first listed endpoint that does, as PortAudio
+//   takes the first device with channels unless ALSA's own has some
+//   (src/hostapi/alsa/pa_linux_alsa.c 1311-1359 at 628552c). On a Pi with no
+//   display ALSA's default is the first HDMI port, which the kernel refuses
+//   (drivers/gpu/drm/vc4/vc4_hdmi.c 1886-1927 at raspberrypi-linux c9052a6),
+//   so the box played none of its own sounds there. With no endpoint that
+//   opens the enumerator fails, as Windows' does with E_NOTFOUND.
+// - The default is kept until the cards change or it fails to open. While it
+//   is not ALSA's own it is looked for again after 10 s, so a display attached
+//   later is found. A busy device counts as one that opens, since the box may
+//   be what holds it.
+// - A default device on no card, such as a sound server's, is an endpoint
+//   outside the list, named by ALSA's own hint for it (control/namehint.c
+//   583-720 at v1.2.14).
 // - A card that comes or goes raises no notification. PadForge's watchers
 //   register and are never called.
-// - The mix format is 32-bit floats at 48000 Hz in two channels, the format
-//   PadForge's own mixer runs at (SoundMacroService.cs 36-37).
+// - The mix format is 32-bit floats at 48000 Hz, the format PadForge's own
+//   mixer runs at (SoundMacroService.cs 36-37), in the fewest channels the
+//   device takes, two at least. A DualSense's takes four and no fewer, which
+//   PadForge feeds as four (AudioPassthroughService.cs 3917-3932).
 // - A loopback capture hears a playback endpoint only on the kernel's
 //   loopback card, snd-aloop, whose playback on one device is captured on the
 //   other device's substream of the same number (sound/drivers/aloop.c
@@ -35,7 +49,8 @@
 //   that starts first (aloop.c 478-496 and 1361-1363), and ALSA's default
 //   device plays through its mixing plugin (pcm/default.conf), which takes
 //   integers only, 32-bit first (src/pcm/pcm_direct.c 1230-1250). A capture
-//   that started with floats kept the default device from opening.
+//   that started with floats kept the default device from opening. The box
+//   plays 32-bit integers as well (AlsaOutput in BoundaryAudio.cs).
 // - The capture thread follows NAudio's (WasapiCapture.cs 206-309): it reads
 //   every half buffer, raises DataAvailable with what it read and raises
 //   RecordingStopped through the SynchronizationContext it was made on. It
@@ -45,8 +60,10 @@
 //   to light a DualSense's mute LED after a device's mute
 //   (AudioMuteService.cs 249-261 and 380-387), and the box reads no card's
 //   switch yet.
-// - An endpoint's property store holds no properties, so no pad's speaker is
-//   found by its container (AudioPassthroughService.cs 4080-4100).
+// - An endpoint's property store holds one property, its container
+//   (PKEY_Device_ContainerId), which PadForge matches with a pad's HID node's
+//   to find the pad's own speaker (AudioPassthroughService.cs 3865-3914 and
+//   4050-4096). BoxHidDevices gives both from the USB device above them.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -75,10 +92,14 @@ namespace NAudio.CoreAudioApi
             return new MMDeviceCollection(list);
         }
 
+        /// <summary>With no endpoint that opens this fails as Windows' does,
+        /// with E_NOTFOUND.</summary>
         public MMDevice GetDefaultAudioEndpoint(DataFlow dataFlow, Role role)
         {
             if (dataFlow == DataFlow.All) throw new ArgumentException("A default endpoint has one direction.", nameof(dataFlow));
-            return AlsaEndpoints.Default(dataFlow == DataFlow.Capture);
+            var d = AlsaEndpoints.Default(dataFlow == DataFlow.Capture);
+            if (d == null) Marshal.ThrowExceptionForHR(ENotFound);
+            return d;
         }
 
         /// <summary>An ID the box does not list fails as Windows' does, with
@@ -116,17 +137,15 @@ namespace NAudio.CoreAudioApi
     /// <summary>One ALSA device in one direction, as an endpoint.</summary>
     public class MMDevice : IDisposable
     {
-        private readonly Func<string> _loopback;
-        private string _loopbackPcm;
-        private bool _loopbackRead;
-
-        internal MMDevice(string id, string name, DataFlow flow, string pcm, Func<string> loopback)
+        internal MMDevice(string id, string name, DataFlow flow, string pcm, int card, int device, string loopbackPcm)
         {
             ID = id;
             FriendlyName = name;
             DataFlow = flow;
             Pcm = pcm;
-            _loopback = loopback;
+            Card = card;
+            Device = device;
+            LoopbackPcm = loopbackPcm;
         }
 
         public string ID { get; }
@@ -139,29 +158,26 @@ namespace NAudio.CoreAudioApi
 
         /// <summary>A new client on each read, as NAudio makes one
         /// (MMDevice.cs 106).</summary>
-        public AudioClient AudioClient => new AudioClient();
+        public AudioClient AudioClient => new AudioClient(this);
 
         public AudioEndpointVolume AudioEndpointVolume => new AudioEndpointVolume();
 
-        public PropertyStore Properties => new PropertyStore();
+        public PropertyStore Properties => new PropertyStore(Card < 0 ? Guid.Empty
+            : PadForge.Common.Input.BoxHidDevices.ContainerOfClass("/sys/class/sound/card" + Card));
 
-        /// <summary>The ALSA device the endpoint opens.</summary>
+        /// <summary>The ALSA device the endpoint opens, unless it is ALSA's
+        /// default (AlsaEndpoints.OpenName).</summary>
         internal string Pcm { get; }
+
+        /// <summary>The number of the endpoint's card, -1 for a device on no
+        /// card, and of its device on the card.</summary>
+        internal int Card { get; }
+
+        internal int Device { get; }
 
         /// <summary>The ALSA capture device that hears what plays here, or
         /// null when ALSA has none.</summary>
-        internal string LoopbackPcm
-        {
-            get
-            {
-                if (!_loopbackRead)
-                {
-                    _loopbackPcm = _loopback?.Invoke();
-                    _loopbackRead = true;
-                }
-                return _loopbackPcm;
-            }
-        }
+        internal string LoopbackPcm { get; }
 
         public override string ToString() => FriendlyName;
 
@@ -169,10 +185,14 @@ namespace NAudio.CoreAudioApi
     }
 
     /// <summary>The part of NAudio's audio client PadForge reads
-    /// (AudioPassthroughService.cs 3930).</summary>
+    /// (AudioPassthroughService.cs 3924).</summary>
     public class AudioClient : IDisposable
     {
-        public WaveFormat MixFormat => WaveFormat.CreateIeeeFloatWaveFormat(48000, 2);
+        private readonly MMDevice _device;
+
+        internal AudioClient(MMDevice device) => _device = device;
+
+        public WaveFormat MixFormat => WaveFormat.CreateIeeeFloatWaveFormat(AlsaOutput.Rate, AlsaEndpoints.ChannelsOf(_device));
 
         public void Dispose() { }
     }
@@ -188,18 +208,30 @@ namespace NAudio.CoreAudioApi
         }
     }
 
-    /// <summary>An endpoint's properties, which hold none on the box.</summary>
+    /// <summary>An endpoint's properties: its container, when the box knows
+    /// one.</summary>
     public class PropertyStore
     {
-        public int Count => 0;
+        // PKEY_Device_ContainerId, as PadForge names it
+        // (AudioPassthroughService.cs 4076-4080).
+        private static readonly PropertyKey s_containerId = new(new Guid("8C7ED206-3F8A-4827-B3AB-AE9E1FAEFC6C"), 2);
 
-        public PropertyStoreProperty this[int index] => throw new ArgumentOutOfRangeException(nameof(index));
+        private readonly PropertyStoreProperty _container;
+
+        internal PropertyStore(Guid container)
+            => _container = container == Guid.Empty ? null : new PropertyStoreProperty(s_containerId, container);
+
+        public int Count => _container == null ? 0 : 1;
+
+        public PropertyStoreProperty this[int index]
+            => index == 0 && _container != null ? _container : throw new ArgumentOutOfRangeException(nameof(index));
 
         /// <summary>A key the store does not hold reads as null, as NAudio's
         /// does (PropertyStore.cs 86-106).</summary>
-        public PropertyStoreProperty this[PropertyKey key] => null;
+        public PropertyStoreProperty this[PropertyKey key] => Contains(key) ? _container : null;
 
-        public bool Contains(PropertyKey key) => false;
+        public bool Contains(PropertyKey key)
+            => _container != null && key.formatId == s_containerId.formatId && key.propertyId == s_containerId.propertyId;
     }
 
     /// <summary>One property of an endpoint.</summary>
@@ -307,13 +339,17 @@ namespace NAudio.CoreAudioApi
             bool loopback = Loopback;
             WaveFormat format = WaveFormat;
             string name = loopback ? (_device.DataFlow == DataFlow.Render ? _device.LoopbackPcm : null)
-                : _device.DataFlow == DataFlow.Capture ? _device.Pcm : null;
+                : _device.DataFlow == DataFlow.Capture ? AlsaEndpoints.OpenName(_device) : null;
             if (name == null)
                 throw new PlatformNotSupportedException(loopback
                     ? "The box cannot capture what plays on " + _device.FriendlyName + "."
                     : _device.FriendlyName + " is not a capture endpoint.");
             int err = Alsa.snd_pcm_open(out IntPtr pcm, name, Alsa.StreamCapture, Alsa.NonBlock);
-            if (err < 0) throw new IOException("ALSA could not open " + name + ": " + Alsa.Error(err));
+            if (err < 0)
+            {
+                if (!loopback) AlsaEndpoints.Failed(_device.ID);
+                throw new IOException("ALSA could not open " + name + ": " + Alsa.Error(err));
+            }
             err = Alsa.snd_pcm_set_params(pcm, Alsa.FormatOf(format), Alsa.AccessRwInterleaved, (uint)format.Channels,
                 (uint)format.SampleRate, 1, (uint)Math.Max(1, _bufferMs) * 1000);
             nuint bufferFrames = 0, periodFrames = 0;
@@ -415,7 +451,17 @@ namespace NAudio.CoreAudioApi
     /// <summary>ALSA's cards as endpoints.</summary>
     internal static class AlsaEndpoints
     {
+        /// <summary>How long a default that is not ALSA's own is kept.</summary>
+        private const int LookAgainMs = 10000;
+
+        private static readonly object s_gate = new();
+        private static readonly Choice[] s_default = new Choice[2];
         private static string s_defaultName;
+
+        /// <summary>A direction's default endpoint: the one picked, null for
+        /// none, whether ALSA's default device opened for it, the cards there
+        /// were, and the time to look again.</summary>
+        private sealed record Choice(MMDevice Device, bool Alsa, string Cards, long Until);
 
         /// <summary>The cards' devices in both directions, as SDL walks them
         /// (SDL_alsa_audio.c 1430-1477 and 1310-1330).</summary>
@@ -453,9 +499,9 @@ namespace NAudio.CoreAudioApi
                                 if (Alsa.snd_ctl_pcm_info(ctl, pcmInfo) < 0) continue;
                                 bool capture = stream == Alsa.StreamCapture;
                                 string pcm = "plughw:CARD=" + id + ",DEV=" + device;
-                                string twin = !capture && loopbackCard ? LoopbackTwin(id, device) : null;
                                 list.Add(new MMDevice(Id(capture, pcm), name + ":" + Alsa.Text(Alsa.snd_pcm_info_get_name(pcmInfo)),
-                                    capture ? DataFlow.Capture : DataFlow.Render, pcm, () => twin));
+                                    capture ? DataFlow.Capture : DataFlow.Render, pcm, card, device,
+                                    !capture && loopbackCard ? LoopbackTwin(id, device) : null));
                             }
                         }
                     }
@@ -473,17 +519,150 @@ namespace NAudio.CoreAudioApi
             return list;
         }
 
+        /// <summary>The default endpoint in a direction, or null when none
+        /// opens.</summary>
         internal static MMDevice Default(bool capture)
-            => new MMDevice(Id(capture, "default"), DefaultName(), capture ? DataFlow.Capture : DataFlow.Render,
-                "default", capture ? null : DefaultLoopback);
+        {
+            lock (s_gate)
+            {
+                int at = capture ? 1 : 0;
+                string cards = Cards();
+                Choice choice = s_default[at];
+                if (choice == null || choice.Cards != cards || Environment.TickCount64 >= choice.Until)
+                    s_default[at] = choice = Choose(capture, cards);
+                return choice.Device;
+            }
+        }
+
+        /// <summary>Forgets the default that is this endpoint, which did not
+        /// open or failed as it played, so the next read looks again.</summary>
+        internal static void Failed(string id)
+        {
+            lock (s_gate)
+                for (int i = 0; i < s_default.Length; i++)
+                    if (s_default[i]?.Device?.ID == id) s_default[i] = null;
+        }
+
+        /// <summary>The ALSA device to open for an endpoint: ALSA's default
+        /// device where that plays on it, so a default set up in
+        /// /etc/asound.conf is the one that plays, and the endpoint's own for
+        /// any other.</summary>
+        internal static string OpenName(MMDevice device)
+        {
+            lock (s_gate)
+            {
+                Choice choice = s_default[device.DataFlow == DataFlow.Capture ? 1 : 0];
+                return choice != null && choice.Alsa && choice.Device.ID == device.ID ? "default" : device.Pcm;
+            }
+        }
 
         internal static MMDevice Find(string id)
         {
-            if (id == Id(false, "default")) return Default(false);
-            if (id == Id(true, "default")) return Default(true);
             foreach (var d in List())
                 if (d.ID == id) return d;
+            foreach (bool capture in new[] { false, true })
+                if (id == Id(capture, "default") && Default(capture) is { } own && own.ID == id) return own;
             return null;
+        }
+
+        private static Choice Choose(bool capture, string cards)
+        {
+            var list = List().FindAll(d => capture == (d.DataFlow == DataFlow.Capture));
+            int err = Probe("default", capture, out int card, out int device);
+            if (err == -Alsa.EBusy) (card, device) = (DefaultCard(), 0);
+            if (err >= 0 || err == -Alsa.EBusy)
+            {
+                var own = list.Find(d => d.Card == card && d.Device == device)
+                    ?? new MMDevice(Id(capture, "default"), DefaultName(), capture ? DataFlow.Capture : DataFlow.Render,
+                        "default", -1, 0, null);
+                return new Choice(own, true, cards, long.MaxValue);
+            }
+            var first = list.Find(d =>
+            {
+                int answer = Probe(d.Pcm, capture, out _, out _);
+                return answer >= 0 || answer == -Alsa.EBusy;
+            });
+            return new Choice(first, false, cards, Environment.TickCount64 + LookAgainMs);
+        }
+
+        /// <summary>Opens a device and closes it. Gives the card and the device
+        /// it is on, as the device itself says (pcm.c 882), -1 for no
+        /// card.</summary>
+        private static int Probe(string pcm, bool capture, out int card, out int device)
+        {
+            card = -1;
+            device = 0;
+            int err = Alsa.snd_pcm_open(out IntPtr handle, pcm, capture ? Alsa.StreamCapture : Alsa.StreamPlayback, Alsa.NonBlock);
+            if (err < 0) return err;
+            IntPtr info = IntPtr.Zero;
+            try
+            {
+                if (Alsa.snd_pcm_info_malloc(out info) >= 0 && Alsa.snd_pcm_info(handle, info) >= 0)
+                {
+                    card = Alsa.snd_pcm_info_get_card(info);
+                    device = (int)Alsa.snd_pcm_info_get_device(info);
+                }
+                return 0;
+            }
+            finally
+            {
+                if (info != IntPtr.Zero) Alsa.snd_pcm_info_free(info);
+                Alsa.snd_pcm_close(handle);
+            }
+        }
+
+        /// <summary>The card of ALSA's default control, which is the default
+        /// device's unless a configuration file parts them
+        /// (src/conf/ctl/default.conf and pcm/default.conf). A busy device
+        /// gives no card of its own.</summary>
+        private static int DefaultCard()
+        {
+            if (Alsa.snd_ctl_open(out IntPtr ctl, "default", 0) < 0) return -1;
+            IntPtr info = IntPtr.Zero;
+            try
+            {
+                return Alsa.snd_ctl_card_info_malloc(out info) >= 0 && Alsa.snd_ctl_card_info(ctl, info) >= 0
+                    ? Alsa.snd_ctl_card_info_get_card(info) : -1;
+            }
+            finally
+            {
+                if (info != IntPtr.Zero) Alsa.snd_ctl_card_info_free(info);
+                Alsa.snd_ctl_close(ctl);
+            }
+        }
+
+        /// <summary>The cards there are, as the kernel lists them.</summary>
+        private static string Cards()
+        {
+            try { return File.ReadAllText("/proc/asound/cards"); }
+            catch (IOException) { return ""; }
+            catch (UnauthorizedAccessException) { return ""; }
+        }
+
+        /// <summary>The channels of an endpoint's mix format: those of its open
+        /// stream, or the fewest the device takes, two at least. Two for a
+        /// device that is busy or on no card.</summary>
+        internal static int ChannelsOf(MMDevice d)
+        {
+            const int Stereo = 2;
+            if (d.Card < 0) return Stereo;
+            bool capture = d.DataFlow == DataFlow.Capture;
+            if (!capture && AlsaOutput.OpenChannels(d.ID) is int open) return open;
+            if (Alsa.snd_pcm_open(out IntPtr pcm, "hw:" + d.Card + "," + d.Device,
+                capture ? Alsa.StreamCapture : Alsa.StreamPlayback, Alsa.NonBlock) < 0) return Stereo;
+            IntPtr parameters = IntPtr.Zero;
+            try
+            {
+                return Alsa.snd_pcm_hw_params_malloc(out parameters) >= 0
+                    && Alsa.snd_pcm_hw_params_any(pcm, parameters) >= 0
+                    && Alsa.snd_pcm_hw_params_get_channels_min(parameters, out uint fewest) >= 0
+                    ? Math.Max(Stereo, (int)fewest) : Stereo;
+            }
+            finally
+            {
+                if (parameters != IntPtr.Zero) Alsa.snd_pcm_hw_params_free(parameters);
+                Alsa.snd_pcm_close(pcm);
+            }
         }
 
         private static string Id(bool capture, string pcm) => (capture ? "capture:" : "playback:") + pcm;
@@ -492,39 +671,6 @@ namespace NAudio.CoreAudioApi
         /// given device's first substream (aloop.c 989-995 and 1089).</summary>
         private static string LoopbackTwin(string cardId, int device)
             => "plughw:CARD=" + cardId + ",DEV=" + (device == 0 ? 1 : 0) + ",SUBDEV=0";
-
-        /// <summary>The twin of the card ALSA's default device plays on, read
-        /// from the device's own information (pcm.c 882), or null when that is
-        /// not the loopback card.</summary>
-        private static string DefaultLoopback()
-        {
-            if (Alsa.snd_pcm_open(out IntPtr pcm, "default", Alsa.StreamPlayback, Alsa.NonBlock) < 0) return null;
-            IntPtr info = IntPtr.Zero;
-            try
-            {
-                if (Alsa.snd_pcm_info_malloc(out info) < 0 || Alsa.snd_pcm_info(pcm, info) < 0) return null;
-                int card = Alsa.snd_pcm_info_get_card(info);
-                int device = (int)Alsa.snd_pcm_info_get_device(info);
-                if (card < 0 || Alsa.snd_ctl_open(out IntPtr ctl, "hw:" + card, 0) < 0) return null;
-                IntPtr cardInfo = IntPtr.Zero;
-                try
-                {
-                    if (Alsa.snd_ctl_card_info_malloc(out cardInfo) < 0 || Alsa.snd_ctl_card_info(ctl, cardInfo) < 0) return null;
-                    if (Alsa.Text(Alsa.snd_ctl_card_info_get_driver(cardInfo)) != "Loopback") return null;
-                    return LoopbackTwin(Alsa.Text(Alsa.snd_ctl_card_info_get_id(cardInfo)), device);
-                }
-                finally
-                {
-                    if (cardInfo != IntPtr.Zero) Alsa.snd_ctl_card_info_free(cardInfo);
-                    Alsa.snd_ctl_close(ctl);
-                }
-            }
-            finally
-            {
-                if (info != IntPtr.Zero) Alsa.snd_pcm_info_free(info);
-                Alsa.snd_pcm_close(pcm);
-            }
-        }
 
         /// <summary>The first line of ALSA's description of its default
         /// device, as aplay -L prints it, or "default".</summary>

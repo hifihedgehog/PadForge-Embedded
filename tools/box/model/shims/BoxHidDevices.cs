@@ -243,6 +243,17 @@ namespace PadForge.Common.Input
             return top == null ? Guid.Empty : NameBased(top);
         }
 
+        /// <summary>The container of the device a class link names, such as
+        /// /sys/class/sound/card0 for a sound card, made as a HID node's is, so
+        /// a sound card and a HID node on one USB device have one container.
+        /// Empty when there is no such link.</summary>
+        internal static Guid ContainerOfClass(string link)
+        {
+            try { return FolderOf(link) is string node ? ContainerOfFolder(node) : Guid.Empty; }
+            catch (IOException) { return Guid.Empty; }
+            catch (UnauthorizedAccessException) { return Guid.Empty; }
+        }
+
         /// <summary>The event node's name, event and its number, of an input
         /// event node's path, /dev/input/ and that name. Null for any other
         /// path.</summary>
