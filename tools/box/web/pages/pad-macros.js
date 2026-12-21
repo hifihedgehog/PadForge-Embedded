@@ -281,14 +281,6 @@
         Dashboard_MenuOverlay: "Menu Overlay", // 5272
         Menu_ShowLabels: "Show Labels", // 5227
         Menu_ShowLabels_Tip: "Draw each cell\u2019s label on the on-screen overlay.", // 5252
-        Menu_Reset_Geometry: "Reset Menu Geometry", // 2353
-        ResetLabel_PositionX: "Screen Position X", // 5807
-        ResetLabel_PositionY: "Screen Position Y", // 5808
-        Menu_Position_Tip: "Where the overlay\u2019s center sits on screen, in percent. 50 and 50 is the middle.", // 5255
-        Menu_Scale: "Size", // 5228
-        Menu_Scale_Tip: "Overlay size, in percent of its normal size.", // 5256
-        Menu_Opacity: "Opacity", // 5229
-        Menu_Opacity_Tip: "Overlay opacity. 100% is fully solid.", // 5257
         Pad_Menus_IconPackages_Header: "Icon Packages", // 4423
         Pad_IconPackages_FoldHint: "Zip files of images for menu cells", // 4424
         Pad_Menus_IconPackages_Desc: "An icon package is one zip file of images with the .pficons extension. Add " +
@@ -2213,16 +2205,19 @@
     // whose rule holds, once, joined by ", ", and Menu Overlay last,
     // always (17166-17184).
     //
-    // On PadForge Embedded the menu
-    // overlay can run on a display attached to the box, so Menu Overlay's
-    // head carries Reset Menu Geometry (17328), which sets the geometry
-    // and ShowLabels (ViewModels/MenuEditorItem.cs 1433-1441), and Screen
-    // Position X and Y, Size and Opacity follow Show Labels with their
-    // resets (17336-17371). The head's tooltip is enabled only on a
-    // keyboard menu (17326-17327), a style the page leaves out. Show
-    // Labels shows on every menu the page draws, since IsCellMenu is
-    // !IsKeyboard (MenuEditorItem.Keyboard.cs 57), and it also reaches the
-    // web controller's Web Menus (Services/WebMenusService.cs 182).
+    // Screen Position X and Y, Size and Opacity (17336-17371) and Reset
+    // Menu Geometry on Menu Overlay's head (17328), which sets them and
+    // ShowLabels (ViewModels/MenuEditorItem.cs 1433-1441), are left out
+    // on the box, since what draws over the game on the
+    // PC's screen stays off the headless box. PadForge
+    // reads the four only to place, size and fade the menu's window on the
+    // PC's screen (Views/MenuOverlayWindow.xaml.cs 80, 144, 225, 360 and
+    // 583). The head's
+    // tooltip is enabled only on a keyboard menu (17326-17327), a style
+    // the page leaves out. Show Labels stays, since it reaches the web
+    // controller's Web Menus (Services/WebMenusService.cs 182), and it
+    // shows on every menu the page draws, since IsCellMenu is !IsKeyboard
+    // (MenuEditorItem.Keyboard.cs 57).
     function menuMore(es, pad, menu) {
         var more = K.moreRow("Pad.Menus.More", SW.Common_More, "", true);
         more.classList.add("macros-more");
@@ -2324,34 +2319,15 @@
         dz.appendChild(pct);
         dz.appendChild(commandResetPart(es, menu, "ResetDeadzoneCommand", SW.Menu_Reset_Deadzone));
 
-        // Menu Overlay (17324-17329): EditorSubHead's words in a line 44
-        // tall at the least, 8 under what is over it, and at its end the
-        // reset of them all, ResetGeometryCommand, tipped Reset Menu
-        // Geometry.
+        // Menu Overlay (17324-17327): EditorSubHead's words in a line 44
+        // tall at the least, 8 under what is over it. Its reset is left out
+        // with the rows it sets (menuMore's note above).
         var overlay = el("div", "row-option-line menus-overlay-head", null, body);
         el("span", "macros-subhead", SW.Dashboard_MenuOverlay, overlay);
-        overlay.appendChild(commandResetPart(es, menu, "ResetGeometryCommand", SW.Menu_Reset_Geometry));
 
         // Show Labels (17330-17335), shown while IsCellMenu holds.
         showWhile(es, menu, "IsCellMenu", switchRow(es, menu, "ShowLabels", SW.Menu_ShowLabels, SW.Menu_ShowLabels_Tip, body).parentNode);
 
-        // Screen Position X and Y (17336-17353), Size (17354-17362) and
-        // Opacity (17363-17371), each a RowOptionLine: its label and a
-        // CardNumberBox (240-249), both tipped, the box named by the label
-        // and written as it loses the focus, % 6 after it (DzPercent), and
-        // its reset, ResetSettingCommand with the member's name. The box
-        // clamps each value (MenuEditorItem.cs 1370-1392).
-        [["PosXPercent", SW.ResetLabel_PositionX, SW.Menu_Position_Tip],
-            ["PosYPercent", SW.ResetLabel_PositionY, SW.Menu_Position_Tip],
-            ["ScalePercent", SW.Menu_Scale, SW.Menu_Scale_Tip],
-            ["OpacityPercent", SW.Menu_Opacity, SW.Menu_Opacity_Tip]
-        ].forEach(function (g) {
-            var line = rowLine(body);
-            line.appendChild(rowLabel(g[1], g[2]));
-            line.appendChild(K.valueEdit(es, menu, g[0], { int: true, box: "text-box", cls: "menus-number", tip: g[2], label: g[1] }));
-            line.appendChild(K.unit("%"));
-            line.appendChild(settingResetPart(es, menu, g[0], g[1]));
-        });
         return more;
     }
 
