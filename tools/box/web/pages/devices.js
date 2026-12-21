@@ -3608,7 +3608,12 @@
         label.setAttribute("data-fills", "");
         var sw = K.switchCheck(src, row, prop, words, tip);
         sw.classList.add("dv-settings-switch");
-        if (handler) sw.addEventListener("click", function () {
+        // The CheckBox's Click runs once its binding has set the value:
+        // WPF's ToggleButton.OnClick toggles IsChecked and then raises Click
+        // (ToggleButton.cs 245-249, dotnet/wpf at 3cff265). So the handler
+        // goes from the box's change, after the switch's own set, and not
+        // from the label's click, which runs before it.
+        if (handler) sw.querySelector("input").addEventListener("change", function () {
             if (src.has(vm, handler)) src.invoke(vm, handler);
         });
         line.add(label, sw, K.settingReset(src, vm, "ResetSelectedDeviceSettingCommand", words, prop));

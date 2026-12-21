@@ -50,7 +50,7 @@
     var out = B.result("Views/DevicesPage.xaml");
     var PLAYER_DLG = "Views/BlissBoxPlayerDialog.xaml", DC_DLG = "Views/DreamcastScreenDialog.xaml";
     var DOTS = String.fromCharCode(0x2026), RSQ = String.fromCharCode(0x2019), MID = String.fromCharCode(0x00B7);
-    var phase = args.phase === "dreamcast" ? "dreamcast" : "n64";
+    var phase = args.phase === "dreamcast" || args.phase === "arrows" ? args.phase : "n64";
 
     // PadForge's words (Resources/Strings/Strings.resx at bb59658c8, by
     // line). BlissBoxPlayer_Message names Windows, which the box reads with
@@ -63,7 +63,10 @@
         restore: ["Restore Controller Pak" + DOTS, "Writes a 32 KB .mpk file to the Controller Pak in this N64 controller, replacing every save on it."] // 1592-1593
     };
     var LINE = "Bliss-Box port {0} " + MID + " {1} " + MID + " firmware {2}";                                 // 1582
-    var NAMES = { n64: "Nintendo 64 controller", dreamcast: "Dreamcast controller" };                       // BlissBoxControllers.cs 200, 203
+    var NAMES = { n64: "Nintendo 64 controller", dreamcast: "Dreamcast controller", arrows: "PlayStation digital pad" }; // BlissBoxControllers.cs 200, 203, 249
+    var FIRMWARES = { n64: "4.86", dreamcast: "4.86", arrows: "3.34" };
+    var ARROWS = "Read Arrows One by One";                                                                     // 1594
+    var ARROWS_TIP = "Asks this PlayStation pad for its directions directly, so left and right, or up and down, register together on a dance mat from the first step. They arrive as the Up, Down, Left, and Right Arrow buttons, which firmware 3.34 also sends on its own once opposite directions have been pressed, and PadForge stops asking then. Until then the adapter skips most of its own reads of the pad."; // 1595
     var PLAYER_TITLE = "Player Number", PLAYER_LINE = "The adapter stores the number and reconnects, which Linux sees as a new device."; // 1597-1598
     var PLAYER_LABEL = "Player", SET_PLAYER = "Set Player", CANCEL = "Cancel", SAVE = "Save", CLOSE = "Close"; // 1599, 1600, 63, 62, 4674
     var DC_TITLE = "Dreamcast Screen", DC_LINE = "Nothing reaches the port until you save.", SHOW = "Show";  // 1601-1603
@@ -75,6 +78,7 @@
     var ST_SCREEN = "Dreamcast screen set to {0}.", ST_READING = "Reading the Controller Pak: ";               // 1686-1687
     var ST_WRITING = "Writing the Controller Pak: ", ST_SAVED = "Saved the Controller Pak to {0}.";            // 1688-1689
     var ST_RESTORED = "Restored the Controller Pak from {0}.", ST_SIZE = "A Controller Pak file is 32,768 bytes. This one is {0}."; // 1690, 1692
+    var ST_SETTINGS = "Settings saved to {0}.";                                                                  // 285
     var ASK_TITLE = "Restore Controller Pak", ASK = "Every save on the Controller Pak in port {0} is replaced by the file" + RSQ + "s contents.", ASK_ACTION = "Restore"; // 1673-1675
     var PAK_NAME = "Controller Pak port {0}.mpk";                                                             // 1672
     var VID = 0x16D0, PLAYER1 = 0x0D04;
@@ -134,8 +138,12 @@
         return heard.got[0];
     }
     async function statusIs(want, what, ms) {
-        var seen = null;
-        await B.waitFor(function () { return (seen = statusText()) === want; }, ms || 15000, "the status line " + what).catch(function (e) {
+        var seen = [], last = null;
+        await B.waitFor(function () {
+            var s = statusText();
+            if (s !== last) seen.push(last = s);
+            return s === want;
+        }, ms || 15000, "the status line " + what).catch(function (e) {
             throw new Error(e.message + ", it read " + text(seen));
         });
     }
@@ -493,22 +501,45 @@
         check(heard.got.length === 1 && heard.got[0].arg && list(heard.got[0].arg.tokens).length === 1, "ChoosePicture_Click carries no token");
         await B.waitFor(function () { return d.PreviewPng && d.PreviewPng !== first; }, 8000, "the preview of the .lcd file");
         await previewLoaded(p, "of the .lcd file");
-        await pressCall(f[1], d, "SaveButton_Click", SAVE);
-        await B.waitFor(function () { return !dcDlg() && !dcEl(); }, 8000, "Save to close the dialog");
-        await statusIs(fill(ST_SCREEN, MODES[6]), "after Save");
+        // The port's first picture: PadForge's lines write the mode's words
+        // and then, on the service's next pass, copy the adapter's own
+        // picture into the settings and save them at once
+        // (DreamcastScreenService.cs 213 and 316-324), which writes the
+        // save's words over the status (SettingsService.cs 5125-5130 and
+        // 5258-5259). Both can land within one of the kit's polls, so the
+        // status is watched from the press, and the save's words stand for
+        // the mode's here. The dialog opened again shows that the Save's
+        // lines ran.
+        var screenWords = fill(ST_SCREEN, MODES[6]), savedWords = fill(ST_SETTINGS, "PadForge.xml"), seen = [], last = statusText();
+        var watchStatus = setInterval(function () {
+            var s = statusText();
+            if (s !== last) seen.push(last = s);
+        }, 5);
+        try {
+            await pressCall(f[1], d, "SaveButton_Click", SAVE);
+            await B.waitFor(function () { return !dcDlg() && !dcEl(); }, 8000, "Save to close the dialog");
+            await B.waitFor(function () { return seen.indexOf(screenWords) >= 0 || seen.indexOf(savedWords) >= 0; }, 15000,
+                "the status line after Save").catch(function (e) { throw new Error(e.message + ", it read " + text(seen)); });
+        } finally {
+            clearInterval(watchStatus);
+        }
+        out.notes.push("the first picture's Save read " + text(seen) + " on the status line");
         // Time for the port to take the picture (BlissBoxSession.cs 74-79,
         // a write a second at the most).
         await B.sleep(4000);
         p = await openDreamcast(vm, "again");
         check(p.d.ModeBoxSelectedIndex === 6 && p.d.PictureRowVisible === true, "the dialog opened again does not show Chosen Picture");
-        await previewLoaded(p, "opened again");
+        var again = await previewLoaded(p, "opened again");
+        check(again !== first, "the dialog opened again shows the adapter's picture");
         await modePick(p, 0, "to put back the adapter's picture");
         await pressCall(foot(p.el)[1], p.d, "SaveButton_Click", SAVE + " for the adapter's picture");
         await B.waitFor(function () { return !dcDlg() && !dcEl(); }, 8000, "Save to close the dialog again");
         await statusIs(fill(ST_SCREEN, MODES[0]), "after the adapter's picture");
         await B.sleep(4000);
         out.records.push({ line: 20, file: DC_DLG, check: "Save closes the dialog and the status line reads PadForge's words with the mode's name: "
-            + "Chosen Picture writes the .lcd file's picture to the port, and The Adapter's Picture writes back the port's own" });
+            + "Chosen Picture writes the .lcd file's picture to the port and keeps it for the port, shown when the dialog opens again, and The "
+            + "Adapter's Picture writes back the port's own. On the port's first picture PadForge's save of the adapter's own picture writes its "
+            + "words over the mode's" });
         p = await openDreamcast(vm, "for Cancel");
         await pressCall(foot(p.el)[0], p.d, "Cancel", CANCEL);
         await B.waitFor(function () { return !dcDlg() && !dcEl(); }, 8000, "Cancel to close the dialog");
@@ -516,6 +547,99 @@
         out.records.push({ line: 18, file: DC_DLG, check: "Cancel closes the dialog, and the settings hold none, read on a fresh connection" });
         out.records.push({ line: 2795, check: "Dreamcast Screen shows on a Dreamcast port's row as a DeviceButton tipped with PadForge's words, on "
             + "while the port runs no job, and opens the Dreamcast Screen dialog" });
+    }
+
+    // -- Read Arrows One by One (DevicesPage.xaml 2700-2712) --
+
+    function arrowsSwitch() {
+        return qa("#page-devices .dv-settings .dv-settings-switch").filter(function (s) {
+            var i = q("input", s);
+            return shown(s) && i && i.getAttribute("aria-label") === ARROWS;
+        })[0] || null;
+    }
+    function arrowsLabel() {
+        return qa("#page-devices .dv-settings .dv-settings-label").filter(function (l) { return shown(l) && l.textContent === ARROWS; })[0] || null;
+    }
+    function arrowsReset() {
+        return qa('#page-devices .dv-settings button[data-setting-label="' + ARROWS + '"]').filter(shown)[0] || null;
+    }
+    // The port's raw button 10, the first arrow button of a 3.x
+    // PlayStation pad (BlissBoxControllers.cs 117), where the poll's Up
+    // lands (BlissBoxRuntime.cs 277-291).
+    function rawUp(vm) {
+        var b = list(vm.RawButtons).filter(function (x) { return x && x.Index === 10; })[0];
+        return b ? b.IsPressed === true : null;
+    }
+    // The page's set of the row's value and its call of the handler, in the
+    // order they leave for the box.
+    function order(row) {
+        var model = window.padforge.model, ownSet = model.set, ownInvoke = model.invoke, got = [];
+        model.set = function (obj, prop, value) {
+            if (obj === row && prop === "BlissBoxNativeArrows") got.push("set " + value);
+            return ownSet.apply(this, arguments);
+        };
+        model.invoke = function (obj, command) {
+            if (command === "NativeArrows_Click") got.push("invoke");
+            return ownInvoke.apply(this, arguments);
+        };
+        return { got: got, stop: function () { model.set = ownSet; model.invoke = ownInvoke; return got; } };
+    }
+    // The switch pressed: PadForge's CheckBox sets the row's value through
+    // its TwoWay binding before its Click runs NativeArrows_Click
+    // (DevicesPage.xaml 2706-2710), whose action stores the row's value for
+    // the port (MainWindow.BlissBox.cs 159-165).
+    async function flip(row, want, what) {
+        var o = order(row);
+        try {
+            await press(arrowsSwitch(), what);
+            await B.waitFor(function () { return o.got.indexOf("invoke") >= 0 && o.got.join(" ").indexOf("set ") >= 0; }, 4000, what + "'s set and call");
+            await B.sleep(300);
+        } finally {
+            o.stop();
+        }
+        check(o.got.length === 2 && o.got[0] === "set " + want && o.got[1] === "invoke",
+            what + " sent " + text(o.got) + " to the box, where PadForge sets the row's value before its Click runs");
+    }
+    async function upIs(vm, want, what) {
+        var seen = null;
+        await B.waitFor(function () { return (seen = rawUp(vm)) === want; }, 8000, "the port's raw button 10 " + what).catch(function (e) {
+            throw new Error(e.message + ", it read " + text(seen));
+        });
+    }
+
+    var arrowsRow = null;
+    async function arrowsChecks(vm, row) {
+        B.step("arrows");
+        arrowsRow = row;
+        check(row.ShowNativeArrows === true, "the row does not show " + ARROWS + " for a 3.x PlayStation digital pad");
+        var lab = arrowsLabel(), sw = arrowsSwitch(), reset = arrowsReset();
+        check(!!lab && lab.title === ARROWS_TIP, "the row's label is not PadForge's words with its tooltip");
+        check(!!sw && sw.title === ARROWS_TIP && !!reset, "the row's switch or its reset is missing");
+        var input = q("input", sw);
+        check(row.BlissBoxNativeArrows !== true && input.checked === false, "the switch starts on");
+        await B.sleep(1500);
+        check(rawUp(vm) === false, "the port's raw button 10 reads " + text(rawUp(vm)) + " with the switch off, while the pad holds Up");
+        await flip(row, true, ARROWS + " on");
+        check(row.BlissBoxNativeArrows === true && input.checked === true, "the switch did not turn on");
+        await upIs(vm, true, "pressed by the poll's Up");
+        check((await B.fresh()).get(row.$id, "BlissBoxNativeArrows") === true, "a fresh connection reads the switch off");
+        await flip(row, false, ARROWS + " off");
+        await upIs(vm, false, "at rest with the switch off");
+        out.records.push({ line: 2706, check: ARROWS + " shows on a 3.x PlayStation digital port's row, labeled and tipped with PadForge's words, "
+            + "and its switch sets the row's value and then sends NativeArrows_Click: on, the box polls the pad through the port's native channel "
+            + "framed for firmware 3 and the pad's Up reads on the port's raw button 10, read on a fresh connection, and off, the button rests" });
+        await flip(row, true, ARROWS + " on for the reset");
+        await upIs(vm, true, "pressed again");
+        var heard = B.asks(["ResetSelectedDeviceSettingCommand", "NativeArrows_Click"]);
+        try {
+            await press(reset, ARROWS + "'s reset");
+            await B.waitFor(function () { return row.BlissBoxNativeArrows === false && input.checked === false; }, 8000, "the reset to turn the switch off");
+        } finally {
+            heard.stop();
+        }
+        await upIs(vm, false, "at rest after the reset");
+        out.notes.push("the reset sent " + text(heard.got.map(function (g) { return g.command; })));
+        out.records.push({ line: 2711, check: ARROWS + "'s reset turns the switch off, and the box stops the poll, so the port's raw button 10 rests" });
     }
 
     try {
@@ -534,13 +658,17 @@
         var row = await rowOf(vm, 1, "the port's row drawn");
         watch();
         await pick(vm, row, "the port's row");
-        var line = fill(LINE, 1, NAMES[phase], "4.86");
+        var line = fill(LINE, 1, NAMES[phase], FIRMWARES[phase]);
         check(row.BlissBoxLine === line, "the port's line reads " + text(row.BlissBoxLine));
         if (phase === "n64") {
             check(row.ShowControllerPak === true && row.ShowDreamcastScreen !== true, "the N64 port's row flags are not the pak's");
             toolsRead(["player", "backup", "restore"], "the N64 port's row");
             await pakChecks(vm, row);
             row = await playerChecks(vm, row);
+        } else if (phase === "arrows") {
+            check(row.ShowDreamcastScreen !== true && row.ShowControllerPak !== true, "the PlayStation port's row flags are not its own");
+            toolsRead(["player"], "the PlayStation port's row");
+            await arrowsChecks(vm, row);
         } else {
             check(row.ShowDreamcastScreen === true && row.ShowControllerPak !== true, "the Dreamcast port's row flags are not the screen's");
             toolsRead(["player", "dreamcast"], "the Dreamcast port's row");
@@ -554,6 +682,10 @@
     } finally {
         try {
             unwatch();
+            if (arrowsRow && arrowsRow.BlissBoxNativeArrows === true && devices()) {
+                M.set(arrowsRow, "BlissBoxNativeArrows", false);
+                M.invoke(devices(), "NativeArrows_Click");
+            }
             if (asked()) M.invoke(asked(), "Cancel");
             await B.sleep(300);
             if (playerDlg()) M.invoke(playerDlg(), "Cancel");
