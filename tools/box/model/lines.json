@@ -3519,13 +3519,6 @@
       },
       {
         "first": 1941,
-        "last": 6475
-      },
-      {
-        "text": "                && flydigi.Identity.HasScreen\n                // 6476, then the box's own line: an Apex 4's send moves the pad\n                // to WinUSB through steps the box lacks,\n                // so the box shows no Controller Screen on an Apex 4's\n                // row.\n                && flydigi.Identity.Model != PadForge.Engine.Flydigi.FlydigiApexModel.Apex4;"
-      },
-      {
-        "first": 6477,
         "last": 8000
       },
       {
@@ -6082,7 +6075,7 @@
         "last": 59
       },
       {
-        "text": "\n        // 61-82: GiveBackFlydigiScreenBindings, which gives Windows' Xbox\n        // driver back each Apex 4 node a send moved to WinUSB. The box sends\n        // to no Apex 4 (lines.json InputService.cs, at 6476), so it moves no\n        // node."
+        "text": "\n        // 61-82: GiveBackFlydigiScreenBindings, which gives Windows' Xbox\n        // driver back each Apex 4 node a send moved to WinUSB. PadForge\n        // calls it in CheckOptedInDrivers (MainWindow.xaml.cs 3287), a line\n        // the box leaves out. An Apex 4's send on the box moves no node: the\n        // USB enumerator's listing is empty, so the send stops with\n        // NoXboxPad (FlydigiScreenSender.cs 416) before its bind (431)."
       },
       {
         "first": 83,
@@ -6197,13 +6190,13 @@
       },
       {
         "first": 279,
-        "last": 295
+        "last": 296
       },
       {
-        "text": "            // 296-299: an Apex 4's question before its send, which moves the\n            // pad to WinUSB through steps the box lacks.\n            // The box sends to no Apex 4, as it shows no Controller\n            // Screen on an Apex 4's row (lines.json InputService.cs, at\n            // 6476), so an Apex 4's Send stops here.\n            if (Model == FlydigiApexModel.Apex4)\n                return;"
+        "text": "                // 297 asks with ConfirmDialog.Show over the dialog. The box asks\n                // the same question on the page and waits for its answer\n                // (AskOnPage, FlydigiScreen.cs).\n                && !AskOnPage(this, s.FlydigiScreen_Title, s.FlydigiScreen_Apex4Confirm, s.FlydigiScreen_Send,"
       },
       {
-        "first": 300,
+        "first": 298,
         "last": 407
       },
       {
