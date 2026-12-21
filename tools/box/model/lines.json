@@ -5861,6 +5861,13 @@
       },
       {
         "first": 28,
+        "last": 29
+      },
+      {
+        "text": "            // On Linux the listener loads no certificate for an https prefix and\n            // closes every connection to one (.NET 10, HttpListener.Certificates.cs\n            // 20-24 and HttpEndPointListener.cs 115-119). The box hands it the\n            // certificate bound to the port, as http.sys takes the one netsh bound\n            // (model/shims/BoundaryHttpSys.cs).\n            BoxModel.BoundaryHttpSys.Serve(prefix);"
+      },
+      {
+        "first": 30,
         "last": 36
       },
       {
@@ -5868,14 +5875,24 @@
       },
       {
         "first": 37,
+        "last": 37
+      },
+      {
+        "text": "            // As in Start, for a prefix added while the listener runs.\n            BoxModel.BoundaryHttpSys.Serve(prefix);"
+      },
+      {
+        "first": 38,
         "last": 43
       }
     ],
     "check": {
       "25": "public void Start(string prefix)",
       "27": "PadForge.Engine.Common.NetworkListenerGate.EnterPrefix(prefix);",
+      "28": "_listener.Prefixes.Add(prefix);",
+      "29": "_listener.Start();",
       "34": "public void AddPrefix(string prefix)",
       "36": "PadForge.Engine.Common.NetworkListenerGate.EnterPrefix(prefix);",
+      "37": "_listener.Prefixes.Add(prefix);",
       "43": "}"
     },
     "prefix": "",
@@ -7604,6 +7621,75 @@
       "691": "PadForge.Common.ShellLaunch.TryStart(new ProcessStartInfo(url) { UseShellExecute = true }, out _);",
       "694": "private void SetBusy(bool busy) => Settings.IsUpdateBusy = busy;",
       "714": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "WebControllerTls.cs",
+    "source": "PadForge.App/Services/WebControllerTls.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 151
+      },
+      {
+        "text": "            // The box's store. On Linux a machine store is read-only for every\n            // user (.NET 10, StorePal.OpenSsl.cs 143-160), and the service user's\n            // own store keeps each certificate with its key in a file of mode 0600\n            // under the service's home (OpenSslDirectoryBasedStoreProvider.cs 134-221).\n            using var store = new X509Store(StoreName.My, StoreLocation.CurrentUser);"
+      },
+      {
+        "first": 153,
+        "last": 197
+      },
+      {
+        "text": "            // Line 198, which sets the certificate's FriendlyName, is left out. On\n            // Linux setting it throws (.NET 10, OpenSslX509CertificateReader.cs\n            // 414-421), and neither the store nor the listener reads it."
+      },
+      {
+        "first": 199,
+        "last": 215
+      },
+      {
+        "text": "            // Linux has neither netsh nor http.sys. The box keeps the port's\n            // certificate binding itself and answers the three sslcert commands\n            // this class runs (model/shims/BoundaryHttpSys.cs).\n            return BoxModel.BoundaryHttpSys.Netsh(arguments);"
+      },
+      {
+        "first": 230,
+        "last": 235
+      }
+    ],
+    "check": {
+      "149": "private static string FindOrCreateCertThumbprint()",
+      "152": "using var store = new X509Store(StoreName.My, StoreLocation.LocalMachine);",
+      "197": "using var cert = req.CreateSelfSigned(",
+      "198": "cert.FriendlyName = FriendlyName;",
+      "212": "private static string RunNetsh(string arguments)",
+      "214": "if (OffLimitsForTest)",
+      "216": "var psi = new ProcessStartInfo",
+      "229": "catch { return string.Empty; }",
+      "235": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "DsuMotionServer.cs",
+    "source": "PadForge.App/Services/DsuMotionServer.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 153
+      },
+      {
+        "text": "                // The box is another machine than the emulator that reads it,\n                // so its Motion Server answers on every\n                // address, where PadForge's answers on 127.0.0.1 alone.\n                _socket.Bind(new IPEndPoint(IPAddress.Any, port));"
+      },
+      {
+        "first": 155,
+        "last": 776
+      }
+    ],
+    "check": {
+      "136": "public bool Start(int port = DefaultPort)",
+      "154": "_socket.Bind(new IPEndPoint(IPAddress.Loopback, port));",
+      "155": "_running = true;",
+      "776": "}"
     },
     "prefix": "",
     "suffix": ""

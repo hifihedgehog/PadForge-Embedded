@@ -22,7 +22,6 @@ PadForge.App/Models2D/NintendoPreviewMap.cs
 PadForge.App/ViewModels/ExtendedSlotConfig.cs
 PadForge.App/Common/Input/KeyboardMouseVirtualController.cs
 PadForge.App/Common/Input/MidiVirtualController.cs
-PadForge.App/Services/DsuMotionServer.cs
 PadForge.App/Common/Input/MidiBackend.cs
 PadForge.App/Common/Input/OutputCause.cs
 PadForge.App/Common/Input/ControllerDatabaseSection.cs
@@ -280,7 +279,6 @@ PadForge.App/Models2D/ControllerOverlayLayout.cs
 PadForge.App/Services/DisplayPose.cs
 PadForge.App/Services/RecorderService.cs
 PadForge.App/Services/WebControllerAccess.cs
-PadForge.App/Services/WebControllerTls.cs
 PadForge.App/ViewModels/GameTelemetryOption.cs
 PadForge.App/ViewModels/MenuEditorItem.cs
 PadForge.App/ViewModels/ScreenOverlayItem.cs
