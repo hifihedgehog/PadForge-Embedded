@@ -22,11 +22,14 @@
 //   A missing name or a set that does not hold throws, so the Web Controller
 //   serves plain HTTP with its line for a refused HTTPS
 //   (WebControllerServer.cs 427-437).
+// - Serve also gives the port's listening socket a receive timeout, which
+//   bounds how long one connection's handshake holds the port (Hand).
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Net;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Security.Cryptography.X509Certificates;
 
@@ -39,6 +42,11 @@ internal static class BoundaryHttpSys
     static readonly object s_lock = new();
     static readonly Dictionary<int, Binding> s_bound = new();
     static readonly Dictionary<string, X509Certificate2> s_certs = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>How long one read of a TLS handshake on the HTTPS port may
+    /// wait for the client. A whole request over the LAN took 0.07 s on
+    /// a test run.</summary>
+    const int HandshakeReadMs = 10_000;
 
     /// <summary>netsh's answer to one of WebControllerTls's sslcert
     /// commands. Any other command throws, as a netsh that did not start
@@ -110,9 +118,9 @@ internal static class BoundaryHttpSys
         PadForge.Engine.SdlDiagLog.WriteLine($"WEBTLS port {port} serves its bound certificate");
     }
 
-    /// <summary>Sets the certificate on the port's endpoint under the
-    /// manager's own lock (HttpEndPointManager.cs 51 and 72). Null when it
-    /// holds, or what was missing.</summary>
+    /// <summary>Sets the certificate and the handshake's read timeout on the
+    /// port's endpoint under the manager's own lock (HttpEndPointManager.cs 51
+    /// and 72). Null when both hold, or what was missing.</summary>
     static string Hand(int port, X509Certificate2 cert)
     {
         Type manager = typeof(HttpListener).Assembly.GetType("System.Net.HttpEndPointManager", false);
@@ -129,7 +137,23 @@ internal static class BoundaryHttpSys
             if (secure == null || held == null) return "no certificate field on the endpoint";
             if (secure.GetValue(endpoint) is not true) return "the endpoint is not a secure one";
             held.SetValue(endpoint, cert);
-            return ReferenceEquals(held.GetValue(endpoint), cert) ? null : "the certificate did not hold";
+            if (!ReferenceEquals(held.GetValue(endpoint), cert)) return "the certificate did not hold";
+            // The endpoint runs each handshake in its accept callback, before
+            // the next accept (HttpEndPointListener.cs 139-144, HttpConnection.cs
+            // 106), so a connection that sends nothing holds every later one. On
+            // a test run a silent socket held for 8 s kept a request waiting
+            // 8.03 s. Linux copies the listening socket's receive timeout to each
+            // accepted one (net/core/sock.c 2195-2215), which reads its handshake
+            // in blocking mode (pal_networking.c 1720, SocketAsyncContext.Unix.cs
+            // 1351-1354), where a read that times out fails (1440-1442). The
+            // endpoint then closes that connection and accepts the next
+            // (HttpEndPointListener.cs 121-130). The first async read after the
+            // handshake turns the socket non-blocking, where the timeout does not
+            // reach.
+            if (endpoint.GetType().GetField("_socket", Own)?.GetValue(endpoint) is not Socket listening)
+                return "no listening socket on the endpoint";
+            listening.ReceiveTimeout = HandshakeReadMs;
+            return null;
         }
     }
 
