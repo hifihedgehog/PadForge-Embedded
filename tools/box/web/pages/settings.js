@@ -21,13 +21,11 @@
 // Workshop panel uses the SteamKit2 files and the box's build does not
 // carry them yet. Of Hardware the page draws the
 // Hardware Support card with its Reset All, its Flydigi Enhanced Protocol
-// row and its Read Bliss-Box Adapters row (1120-1308). The card's other
-// rows are not drawn. Drive Keyboard Screens (1222-1264) and Drive Novint
-// Falcon (1265-1306) wait on the box's own Linux layer for their devices.
-// Read Logitech G-Keys (1149-1174) and Enable Handheld PC Buttons
-// (1207-1221) cannot apply on a box. Read Analog Keyboards (1175-1190) is
-// not drawn, since the box's build does not carry the
-// AnalogKeyboardDevice.cs and AnalogKeyboardHid.cs it reads through yet.
+// row, its Read Analog Keyboards row and its Read Bliss-Box Adapters row
+// (1120-1308). The card's other rows are not drawn. Drive Keyboard Screens
+// (1222-1264) and Drive Novint Falcon (1265-1306) wait on the box's own
+// Linux layer for their devices. Read Logitech G-Keys (1149-1174) and
+// Enable Handheld PC Buttons (1207-1221) cannot apply on a box.
 // General's Language row is not drawn yet, nor the Theme row's
 // New Theme, Add Theme and Save a Copy (396-406), which make, list and write
 // theme files.
@@ -83,6 +81,8 @@
         Common_MinutesZeroNever: "minutes (0 = never)",              // 124
         Common_Hz: "Hz",                                             // 125
         Common_PadForge: "PadForge",                                 // 127
+        Settings_AnalogKeyboards: "Read Analog Keyboards",           // 1029
+        Settings_AnalogKeyboardsTooltip: "Reads how far every key is pressed on analog keyboards from Wooting, Razer, SteelSeries, Keychron, NuPhy, DrunkDeer, AULA, and other makers, each as its own device row. The documentation lists every supported model. Razer keyboards need Razer Synapse running. Most of the others are read over the channel their own configurator uses, so close the configurator while this is on.", // 1030
         Settings_BlissBox: "Read Bliss-Box Adapters",                // 1033
         Settings_BlissBoxTooltip: "Talks to Bliss-Box adapters through their API. Each port\u2019s row names the controller plugged into it and its buttons, reads a DualShock 2\u2019s pressure, rumbles through the adapter\u2019s own motor commands, and offers the Dreamcast screen, Controller Pak, and player number actions. Close the Bliss-Box API Tool and DeviceBuddy while this is on, since they talk to the adapter over the same channel. While this is on, PadForge reads each port in the adapter\u2019s own layout instead of through SDL\u2019s gamepad mapping, so map a port again after turning this on or off.", // 1034
         Settings_Title: "Settings",                                  // 1088
@@ -1644,10 +1644,11 @@
 
     // Hardware Support (1120-1308): its title and Reset All, which runs
     // ResetCardCommand with Hardware, and of its rows Flydigi Enhanced
-    // Protocol and Read Bliss-Box Adapters.
+    // Protocol, Read Analog Keyboards and Read Bliss-Box Adapters.
     function hardwareCard(m) {
         var c = card(m, W.Settings_HardwareSupport, "", "Hardware");
         c.appendChild(flydigiItem(m));
+        c.appendChild(analogKeyboardsItem(m));
         c.appendChild(blissBoxItem(m));
         return c;
     }
@@ -1685,6 +1686,35 @@
         m.src.watch(vm, "BlissBoxStatus", statusShown);
         statusShown();
         r.add(sw, status, reset(m, "BlissBoxEnabled", W.Settings_BlissBox));
+        item.appendChild(r);
+        item.stSwitch = sw;
+        return item;
+    }
+
+    // Read Analog Keyboards (1175-1190), drawn as Read Bliss-Box Adapters
+    // is: the label, the switch over AnalogKeyboardsEnabled with the same
+    // words and its tooltip, what the switch reports (AnalogKeyboardsStatus)
+    // in the wait color, read out politely and shown while it has words, and
+    // the reset. The report says that no supported keyboard was found while
+    // the switch is on and no analog keyboard row is open
+    // (InputService.cs 6451-6463).
+    function analogKeyboardsItem(m) {
+        var vm = m.vm;
+        var item = settingItem();
+        var r = row(m, W.Settings_AnalogKeyboards);
+        var sw = m.kit.switchCheck(m.src, vm, "AnalogKeyboardsEnabled", W.Settings_AnalogKeyboards,
+            W.Settings_AnalogKeyboardsTooltip);
+        var status = S.h("span", "st-row-status st-wait");
+        status.setAttribute("data-fills", "");
+        status.setAttribute("data-aside", "");
+        status.setAttribute("aria-live", "polite");
+        function statusShown() {
+            status.textContent = str(vm.AnalogKeyboardsStatus);
+            status.hidden = !str(vm.AnalogKeyboardsStatus);
+        }
+        m.src.watch(vm, "AnalogKeyboardsStatus", statusShown);
+        statusShown();
+        r.add(sw, status, reset(m, "AnalogKeyboardsEnabled", W.Settings_AnalogKeyboards));
         item.appendChild(r);
         item.stSwitch = sw;
         return item;
