@@ -52,8 +52,9 @@
 // values, as in WPF's Ideal formatting, without kerning. Extent is the
 // lines' height, not their ink.
 //
-// Drawing. Glyphs are filled in the text's solid brush, unhinted, aliased
-// where the visual's TextRenderingMode is Aliased and antialiased otherwise.
+// Drawing. Glyphs are filled in the text's solid brush, unhinted and
+// antialiased. TextOptions on a DrawingVisual changes nothing, as in WPF
+// (BoxPictures.Draw).
 // A line starts at its alignment within MaxTextWidth, and at the origin
 // when MaxTextWidth is 0, a case PadForge's screens do not draw. Lines run
 // left to right whatever the flow direction.
@@ -485,10 +486,10 @@ namespace BoxModel
         /// <summary>Draws a layout with its first line's top at
         /// <paramref name="at"/>, as FormattedText.Draw draws its lines
         /// (FormattedText.cs 1735-1770).</summary>
-        internal static void Draw(SKCanvas canvas, Layout layout, Point at, bool aliased)
+        internal static void Draw(SKCanvas canvas, Layout layout, Point at)
         {
             if (layout == null || layout.Lines.Count == 0 || layout.Foreground is not SolidColorBrush solid) return;
-            using var paint = new SKPaint { IsAntialias = !aliased, Style = SKPaintStyle.Fill, Color = BoxPictures.ColorOf(solid) };
+            using var paint = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Fill, Color = BoxPictures.ColorOf(solid) };
             double y = at.Y;
             foreach (var line in layout.Lines)
             {
@@ -497,7 +498,7 @@ namespace BoxModel
                 {
                     using var font = new SKFont(run.Face.Typeface, (float)layout.EmSize)
                     {
-                        Edging = aliased ? SKFontEdging.Alias : SKFontEdging.Antialias,
+                        Edging = SKFontEdging.Antialias,
                         Hinting = SKFontHinting.None,
                         Subpixel = true,
                         LinearMetrics = true,
