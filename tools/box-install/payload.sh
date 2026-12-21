@@ -17,8 +17,10 @@
 # were packed again on a PC by pack3d.py from
 # PadForge bb59658c8 (every colorway: 40 bundles, the ten from ~/assets byte
 # for byte, and appearances.json), and assets.sha256 rewritten, its own
-# SHA-256 starting 846192da37a05d6b. Each file must match the
-# sha256 list beside it, sdl/libSDL3.so.0.sha256 and assets.sha256. Raw
+# SHA-256 starting 846192da37a05d6b. The speech recognizer for voice macros
+# and its packed English model are in INPUTS/vosk, made by tools/libvosk's two
+# scripts. Each file must match the sha256 list beside it,
+# sdl/libSDL3.so.0.sha256, assets.sha256 and the two in vosk/. Raw
 # Gadget's source comes from the clone in ../sources/raw-gadget at
 # RAWGADGET (default 8c6de54), read with git show so its line ends are the
 # repository's. The two protocol sources that the box's readers of the iCade
@@ -75,8 +77,13 @@ pfc="$(git -C "$C/pf" rev-parse --short=9 HEAD)"
 boxbuild="$(git -C "$repo" rev-list --count HEAD "$pagecommit")"
 boxsha="$(git -C "$repo" rev-parse HEAD)"
 
+inputs="${INPUTS:-$repo/../inputs}"
+voicepack=PadForge.VoiceModels.vosk-model-small-en-us-0.15.zipbr
+(cd "$inputs/vosk" && sha256sum -c --quiet libvosk.so.sha256 "$voicepack.sha256") ||
+    { echo "the speech recognizer or its model in $inputs/vosk does not match its sha256"; exit 1; }
+
 mkdir -p "$C/logs"
-BOXBUILD="$boxbuild" BOXCOMMIT="$commit" BOXSHA="$boxsha" \
+BOXBUILD="$boxbuild" BOXCOMMIT="$commit" BOXSHA="$boxsha" VOICEMODEL="$inputs/vosk/$voicepack" \
 RID=linux-arm64 bash "$repo/tools/box/corecheck/build/corebuild.sh" "$repo/tools/box/model" \
     "$C/work-payload" "$C/logs/payload-$commit.log" > "$C/logs/payload-$commit.out" 2>&1 || true
 if ! tail -1 "$C/logs/payload-$commit.out" | grep -q "errors 0"; then
@@ -88,6 +95,9 @@ p="$out/$name"
 rm -rf "$p" "$out/$name.tar.gz"
 mkdir -p "$p/app" "$p/lib" "$p/src/raw-gadget" "$p/src/sdlbox" "$p/web/css" "$p/web/js"
 cp -r "$C/work-payload/out/." "$p/app/"
+# The speech recognizer beside the program, where .NET looks for the libvosk
+# that Vosk.dll calls.
+cp "$inputs/vosk/libvosk.so" "$p/app/libvosk.so"
 for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded-modprobe.conf padforge-embedded.service 70-padforge-embedded.rules dkms.conf \
     padforge-embedded-power-switch.rules padforge-embedded-polkit.rules padforge-embedded-sysctl.conf padforge-embedded-system.conf padforge-embedded-logind.conf \
     bootloader-settings padforge-embedded-bootloader.service setup_helper.py setup-redirect \
@@ -122,7 +132,6 @@ cp "$C/pf/PadForge.App/Resources/Fonts/Aurebesh.ttf" "$C/pf/PadForge.App/Resourc
 # (MainWindow.xaml 79-80).
 mkdir -p "$p/web/resources"
 cp "$C/pf/PadForge.App/Resources/PadForge-icon.png" "$p/web/resources/"
-inputs="${INPUTS:-$repo/../inputs}"
 (cd "$inputs/sdl" && sha256sum -c --quiet libSDL3.so.0.sha256) || { echo "SDL in $inputs/sdl does not match its sha256"; exit 1; }
 (cd "$inputs" && sha256sum -c --quiet assets.sha256) || { echo "the art in $inputs/assets does not match assets.sha256"; exit 1; }
 listed="$(wc -l < "$inputs/assets.sha256")"
@@ -171,6 +180,8 @@ cp "$selawik/LICENSE.txt" "$p/notices/Selawik/LICENSE.txt"
     echo ".NET runtime $rt"
     echo "Tmds.DBus.Protocol $td"
     echo "SkiaSharp $sk"
+    echo "libvosk $(sha256sum "$p/app/libvosk.so" | cut -c1-16)"
+    echo "speech model $(sha256sum "$inputs/vosk/$voicepack" | cut -c1-16)"
     echo "Selawik $(sha256sum "$p/app/fonts/selawkb.ttf" | cut -c1-16)"
 } > "$p/VERSIONS"
 tar -C "$out" --owner=0 --group=0 --numeric-owner -czf "$out/$name.tar.gz" "$name"

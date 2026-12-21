@@ -86,6 +86,12 @@
          writes beside the extracts: the fork carries the community's rows
          in its Windows build alone. -->
     <EmbeddedResource Include="$(ModelExtractDir)/gamecontrollerdb_baseline.txt" LogicalName="PadForge.gamecontrollerdb_baseline.txt" WithCulture="false" />
+    <!-- The speech model behind voice macros, packed as PadForge packs it
+         (../../libvosk/pack-model.py), under the name PadForge gives it
+         (VoskVoiceEngine.cs 28). payload.sh passes it. A build without it
+         has no voice macros and says so in its log (VoskVoiceEngine.cs 353
+         and 399). -->
+    <EmbeddedResource Include="$(VoiceModelPack)" LogicalName="PadForge.VoiceModels.vosk-model-small-en-us-0.15.zipbr" WithCulture="false" Condition="'$(VoiceModelPack)' != ''" />
   </ItemGroup>
   <!-- Search builds its index from the pages' markup and its catalog from
        the dialogs' markup, read at run time (SearchSources.cs), under the
@@ -147,6 +153,16 @@
     </Reference>
   </ItemGroup>
   <Import Project="$(ModelClosureProps)" Condition="'$(ModelClosureProps)' != ''" />
+  <!-- The Vosk package copies its library for the system the build runs on,
+       four Windows files here (Vosk.targets), and carries none for the Pi.
+       PadForge's ARM build drops them the same way (PadForge.App.csproj 967,
+       DropX64OnlyNativesOnArm64). payload.sh puts the box's own libvosk.so
+       beside the program. -->
+  <Target Name="DropVoskBuildHostLibraries" BeforeTargets="AssignTargetPaths">
+    <ItemGroup>
+      <None Remove="@(NativeLibs)" />
+    </ItemGroup>
+  </Target>
   <!-- PadForge.App.csproj 1064-1131, StampBuildIdentity: the three values
        BuildIdentity reads (UpdateService.cs 37-50), here the box's own,
        which payload.sh passes from the box's repository: the count of the

@@ -8207,5 +8207,134 @@
     },
     "prefix": "",
     "suffix": ""
+  },
+  {
+    "name": "DevicesPage.VoiceMacros.cs",
+    "source": "PadForge.App/Views/DevicesPage.xaml.cs",
+    "parts": [
+      {
+        "first": 6,
+        "last": 7
+      },
+      {
+        "first": 12,
+        "last": 13
+      },
+      {
+        "text": "    /// <summary>The Devices page's Manage Voice Macros, the tool of a\n    /// microphone and of a Bluetooth pad with one, which opens the Voice\n    /// Macros dialog, by the page's own lines. The box makes one page for the\n    /// Devices view model (PageRoot.SdlMapping.cs). ShowDialog waits until\n    /// the dialog closes, and the page shows the dialog instead\n    /// (VoiceMacros.cs).</summary>\n    public partial class DevicesPage : UserControl\n    {"
+      },
+      {
+        "first": 1086,
+        "last": 1088
+      },
+      {
+        "text": "            // 1089: ShowDialog.\n            ShowRegisterVoicePhraseDialog(dlg);"
+      },
+      {
+        "first": 1090,
+        "last": 1090
+      }
+    ],
+    "check": {
+      "6": "using System.Windows;",
+      "7": "using System.Windows.Controls;",
+      "12": "namespace PadForge.Views",
+      "13": "{",
+      "24": "public partial class DevicesPage : UserControl",
+      "1086": "private void ManageVoicePhrases_Click(object sender, RoutedEventArgs e)",
+      "1088": "var dlg = new RegisterVoicePhraseDialog { Owner = Window.GetWindow(this) };",
+      "1089": "dlg.ShowDialog();",
+      "1090": "}"
+    },
+    "prefix": "",
+    "suffix": "    }\n}"
+  },
+  {
+    "name": "RegisterVoicePhraseDialog.Values.cs",
+    "source": "PadForge.App/Views/RegisterVoicePhraseDialog.xaml.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 21
+      },
+      {
+        "text": "    // The box's dialog: PadForge's lines, with the box's\n    // InitializeComponent for what RegisterVoicePhraseDialog.xaml gives them.\n    // The controls are the WPF and wpfui shims of the types the XAML gives\n    // them, so the lines compile unchanged. DialogWindow (22) is PadForge's\n    // frame for its dialogs, which the page draws, so the dialog is the\n    // Window the frame is.\n    public partial class RegisterVoicePhraseDialog : Window\n    {\n        // The dialog's named controls, as RegisterVoicePhraseDialog.xaml names\n        // them, in its order.\n        internal System.Windows.Controls.TextBlock HeardText;\n        internal System.Windows.Controls.TextBlock HeardConfidence;\n        internal Wpf.Ui.Controls.TextBox PhraseBox;\n        internal Wpf.Ui.Controls.TextBox NameBox;\n        internal System.Windows.Controls.Button RegisterBtn;\n        internal System.Windows.Controls.StackPanel PhrasesBlock;\n        internal System.Windows.Controls.ListBox PhraseListBox;\n        internal PadForge.Controls.MoreRow VoiceMore;\n        internal System.Windows.Controls.CheckBox EnabledBox;\n        internal System.Windows.Controls.ComboBox ModeBox;\n        internal System.Windows.Controls.Slider ConfidenceSlider;\n        internal System.Windows.Controls.TextBlock ConfidenceText;\n\n        /// <summary>RegisterVoicePhraseDialog.xaml as WPF loads it, as far as\n        /// these lines read and set it: the dialog's title (10), and each named\n        /// control with the values and the handlers the XAML gives it, in the\n        /// XAML's order. The confidence starts in the cold color (54-56). The\n        /// three settings run Setting_Changed as they change (125, 134 and\n        /// 149). The page draws the dialog and runs its buttons and the boxes'\n        /// Enter through its calls (VoiceMacros.cs).</summary>\n        public void InitializeComponent()\n        {\n            Title = Strings.Instance.Voice_Title;\n            HeardText = new System.Windows.Controls.TextBlock { Name = \"HeardText\" };\n            HeardConfidence = new System.Windows.Controls.TextBlock { Name = \"HeardConfidence\" };\n            HeardConfidence.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, \"ColdBrush\");\n            PhraseBox = new Wpf.Ui.Controls.TextBox { Name = \"PhraseBox\" };\n            NameBox = new Wpf.Ui.Controls.TextBox { Name = \"NameBox\" };\n            RegisterBtn = new System.Windows.Controls.Button { Name = \"RegisterBtn\", Content = Strings.Instance.Voice_RegisterButton };\n            PhrasesBlock = new System.Windows.Controls.StackPanel { Name = \"PhrasesBlock\" };\n            PhraseListBox = new System.Windows.Controls.ListBox { Name = \"PhraseListBox\" };\n            VoiceMore = new PadForge.Controls.MoreRow { Name = \"VoiceMore\", Hint = Strings.Instance.Voice_MoreHint };\n            EnabledBox = new System.Windows.Controls.CheckBox { Name = \"EnabledBox\" };\n            EnabledBox.Checked += Setting_Changed;\n            EnabledBox.Unchecked += Setting_Changed;\n            ModeBox = new System.Windows.Controls.ComboBox { Name = \"ModeBox\" };\n            ModeBox.Items.Add(new System.Windows.Controls.ComboBoxItem { Content = Strings.Instance.Voice_ModeAlways });\n            ModeBox.Items.Add(new System.Windows.Controls.ComboBoxItem { Content = Strings.Instance.Voice_ModePushToTalk });\n            ModeBox.SelectionChanged += Setting_Changed;\n            ConfidenceSlider = new System.Windows.Controls.Slider { Name = \"ConfidenceSlider\", Minimum = 0.5, Maximum = 0.99, SmallChange = 0.01, LargeChange = 0.05 };\n            ConfidenceSlider.ValueChanged += Setting_Changed;\n            ConfidenceText = new System.Windows.Controls.TextBlock { Name = \"ConfidenceText\" };\n        }\n"
+      },
+      {
+        "first": 24,
+        "last": 119
+      },
+      {
+        "text": "            // 120: the recognition on the live line, and then the page hears\n            // what it set, since a phrase comes from a microphone and not from\n            // a call of the page's (VoiceMacros.cs).\n            => Dispatcher.BeginInvoke(new Action(() => { ShowHeard(sourceName, text, confidence, fired); Changed(); }));"
+      },
+      {
+        "first": 121,
+        "last": 240
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "12": "namespace PadForge.Views",
+      "21": "/// </summary>",
+      "22": "public partial class RegisterVoicePhraseDialog : DialogWindow",
+      "23": "{",
+      "24": "/// <summary>The confidence floor a setup starts with, and the value",
+      "61": "public RegisterVoicePhraseDialog()",
+      "63": "InitializeComponent();",
+      "65": "_listening = VoiceMacroService.Enabled;",
+      "70": "_loading = false;",
+      "81": "// Static event: no instance to race, no dead subscription when",
+      "86": "Loaded += (_, _) => PhraseBox.Focus();",
+      "87": "Closed += (s, e) => Unsubscribe();",
+      "103": "private void ShowWaiting()",
+      "110": "private void ShowLine(string text)",
+      "119": "private void OnPhraseHeard(string sourceName, string text, float confidence, bool fired)",
+      "120": "=> Dispatcher.BeginInvoke(new Action(() => ShowHeard(sourceName, text, confidence, fired)));",
+      "121": "",
+      "126": "internal void ShowHeard(string sourceName, string text, float confidence, bool fired)",
+      "137": "LiveText.Announce(HeardText);",
+      "175": "private void Setting_Changed(object sender, RoutedEventArgs e)",
+      "177": "if (_loading) return;",
+      "192": "try { (Application.Current.MainWindow as MainWindow)?.SettingsService?.MarkDirty(); } catch { }",
+      "195": "private void RegisterButton_Click(object sender, RoutedEventArgs e)",
+      "208": "private void RemoveButton_Click(object sender, RoutedEventArgs e)",
+      "220": "private void PhraseBox_KeyDown(object sender, KeyEventArgs e)",
+      "229": "private void RefreshList()",
+      "237": "PhrasesBlock.Visibility = _rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;",
+      "238": "}",
+      "239": "}",
+      "240": "}"
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
+    "name": "DialogSettingResets.VoiceMacros.cs",
+    "source": "PadForge.App/Views/DialogSettingResets.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 4
+      },
+      {
+        "first": 33,
+        "last": 45
+      }
+    ],
+    "check": {
+      "1": "using System.Windows;",
+      "3": "namespace PadForge.Views",
+      "4": "{",
+      "33": "public partial class RegisterVoicePhraseDialog",
+      "35": "private void ResetSetting_Click(object sender, RoutedEventArgs e)",
+      "37": "if (sender is not FrameworkElement { Tag: string field }) return;",
+      "40": "case \"Enabled\": EnabledBox.IsChecked = false; break;",
+      "41": "case \"Mode\": ModeBox.SelectedIndex = 0; break;",
+      "42": "case \"Confidence\": ConfidenceSlider.Value = 0.80; break;",
+      "44": "}",
+      "45": "}"
+    },
+    "prefix": "",
+    "suffix": "}"
   }
 ]

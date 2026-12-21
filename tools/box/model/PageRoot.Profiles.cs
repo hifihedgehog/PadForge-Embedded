@@ -248,6 +248,8 @@ public sealed partial class PageRoot
         object mapKeyLightsPicture = mapKeyLights?.Picture;
         // The Devices page's NFC Tags dialog (NfcTags.cs).
         object nfcTags = vm.Devices?.RegisterNfcTagDialog;
+        // Its Voice Macros dialog (VoiceMacros.cs).
+        object voice = vm.Devices?.RegisterVoicePhraseDialog;
         // Get Profiles and its Community panel, which the page reaches as one
         // window, except while the Import Profile report a file opens shows
         // over it (MainWindow.xaml.cs 7299, owner the dialog) or a confirm does.
@@ -263,7 +265,7 @@ public sealed partial class PageRoot
         if (profile == null && import == null && copyFrom == null && shift == null && confirm == null && release == null && recorder == null
             && sdl == null && presets == null && addRows == null && downloadFrom == null && chat == null && telemetry == null && screen == null
             && pick == null && notice == null && builder == null && flydigi == null && getProfiles == null
-            && mapKeyLights == null && nfcTags == null && blissPlayer == null && dreamcast == null)
+            && mapKeyLights == null && nfcTags == null && voice == null && blissPlayer == null && dreamcast == null)
             return null;
         if (getProfiles != null && (import != null || notice != null)
             && (ReferenceEquals(target, getProfiles) || ReferenceEquals(target, getProfilesPanel)))
@@ -281,7 +283,7 @@ public sealed partial class PageRoot
             || ReferenceEquals(target, notice) || ReferenceEquals(target, builder) || ReferenceEquals(target, flydigi)
             || ReferenceEquals(target, getProfiles) || ReferenceEquals(target, getProfilesPanel)
             || ReferenceEquals(target, mapKeyLights) || ReferenceEquals(target, mapKeyLightsPicture) || ReferenceEquals(target, nfcTags)
-            || ReferenceEquals(target, blissPlayer) || ReferenceEquals(target, dreamcast)))
+            || ReferenceEquals(target, voice) || ReferenceEquals(target, blissPlayer) || ReferenceEquals(target, dreamcast)))
             return null;
         if (telemetry != null && telemetry.Edits(target)) return null;
         if (target is ProfilesPage && name == "ImportDroppedFiles" && import != null) return null;

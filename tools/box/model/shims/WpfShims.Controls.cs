@@ -546,6 +546,15 @@ namespace Microsoft.Win32
     }
 }
 
+namespace System.Windows
+{
+    /// <summary>WPF's RoutedPropertyChangedEventHandler (PresentationCore/
+    /// System/Windows/RoutedPropertyChangedEventArgs.cs, dotnet/wpf, MIT), the
+    /// handler of the args WpfShims.cs holds.</summary>
+    [BoxModel.WpfShim]
+    public delegate void RoutedPropertyChangedEventHandler<T>(object sender, RoutedPropertyChangedEventArgs<T> e);
+}
+
 namespace System.Windows.Controls.Primitives
 {
     /// <summary>WPF's RangeBase (PresentationFramework/System/Windows/
@@ -553,8 +562,10 @@ namespace System.Windows.Controls.Primitives
     /// the value set and reads it through RangeBase's coercions, as WPF
     /// coerces the set value again when the range moves: Maximum is never
     /// under Minimum (CoerceMaximum 125-134), and Value stays inside the
-    /// range (ConstrainToRange 187-205). Defaults: 0 to 1 (71 and 120),
-    /// SmallChange 0.1 (300) and LargeChange 1 (273).</summary>
+    /// range (ConstrainToRange 187-205). A set that changes the value read
+    /// raises ValueChanged (219-240), and a move of the range raises nothing
+    /// here. Defaults: 0 to 1 (71 and 120), SmallChange 0.1 (300) and
+    /// LargeChange 1 (273).</summary>
     [BoxModel.WpfShim]
     public abstract class RangeBase : Control
     {
@@ -571,8 +582,16 @@ namespace System.Windows.Controls.Primitives
         public double Value
         {
             get => _value < Minimum ? Minimum : _value > Maximum ? Maximum : _value;
-            set => _value = value;
+            set
+            {
+                var old = Value;
+                _value = value;
+                if (Value != old) ValueChanged?.Invoke(this, new RoutedPropertyChangedEventArgs<double>(old, Value));
+            }
         }
+
+        /// <summary>WPF's ValueChanged (50-56).</summary>
+        public event RoutedPropertyChangedEventHandler<double> ValueChanged;
 
         public double SmallChange { get; set; } = 0.1;
         public double LargeChange { get; set; } = 1.0;
