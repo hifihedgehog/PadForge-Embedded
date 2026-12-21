@@ -351,8 +351,8 @@ internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
             foreach (var (path, ifaces) in objects)
                 if (ifaces.TryGetValue(DeviceIface, out var props) && OnAdapter(path))
                     DeviceChanged(path, props);
-            if (!Bool(adapter, "Powered")) await SetAsync(_adapter, AdapterIface, "Powered", true);
-            if (!Bool(adapter, "Pairable")) await SetAsync(_adapter, AdapterIface, "Pairable", true);
+            if (!Bool(adapter, "Powered")) await TurnOnAsync(_adapter, "Powered");
+            if (!Bool(adapter, "Pairable")) await TurnOnAsync(_adapter, "Pairable");
             try
             {
                 await _bus.CallMethodAsync(Call("/org/bluez", "org.bluez.AgentManager1", "RegisterAgent", "os", AgentPath, Capability));
@@ -369,6 +369,28 @@ internal sealed class BoxBluetooth : IPathMethodHandler, IDisposable
         catch (Exception e)
         {
             Lost(Why(e));
+        }
+    }
+
+    /// <summary>Turns one of the adapter's settings on. BlueZ powers an
+    /// adapter itself as it starts (plugins/policy.c 898-899 at 5.82), and
+    /// it answers Busy to a setting while it is changing it (src/adapter.c
+    /// 3111-3115). A box that starts with BlueZ, or sees BlueZ start again,
+    /// asks in that time, so it asks again until the change is done. BlueZ
+    /// then answers a setting that is on with success (3122-3125).</summary>
+    async Task TurnOnAsync(string adapter, string name)
+    {
+        for (int i = 0; ; i++)
+        {
+            try
+            {
+                await SetAsync(adapter, AdapterIface, name, true);
+                return;
+            }
+            catch (DBusErrorReplyException e) when (e.ErrorName == "org.bluez.Error.Busy" && i < 40)
+            {
+                await Task.Delay(250);
+            }
         }
     }
 
