@@ -3358,22 +3358,22 @@
     //   rule for what needs the PC's screen: Light gun aim range and
     //   calibration draws its four targets on the screen the gun aims at,
     //   the PC's.
-    // - Of the device tools (2751-2826) two are drawn: Manage Chat Commands
-    //   (2781-2783) and Controller Screen (2813-2816). On the box no other
-    //   tool's flag can turn true, or the tool would do nothing there. The
-    //   driver switch and its undo (2754, 2757) and Learn / Manage Hidden
-    //   Buttons (2784) are Windows only. Read as iCade Controller and Read as
-    //   Keyboard (2760, 2764) set a hint only the SDL fork's Windows driver
-    //   reads, and ShowReadAsICade still turns true on the box for a
-    //   Bluetooth keyboard. The fork reads a Namco USIO on Windows only
-    //   (2767, 2771). NFC tags, voice macros and Map Key Lights (2775, 2778,
-    //   2787) wait on readers, microphones, Bluetooth pads and lighting the
-    //   box does not list yet. A Bliss-Box port's buttons (2790-2809) wait on
-    //   MainWindow's Bliss-Box handler (MainWindow.BlissBox.cs 24-168) and
-    //   its dialogs, which the box does not carry yet. The keyboard screen
-    //   (2810) waits on the box finding and opening HID collections,
-    //   and Calibrate Reach (2817) on a Force Dimension library the box can
-    //   load. This list gives each reason with its lines.
+    // - Of the device tools (2751-2826) three are drawn: Manage Chat Commands
+    //   (2781-2783), Map Key Lights (2787-2789) and Controller Screen
+    //   (2813-2816). On the box no other tool's flag can turn true, or the
+    //   tool would do nothing there. The driver switch and its undo (2754,
+    //   2757) and Learn / Manage Hidden Buttons (2784) are Windows only. Read
+    //   as iCade Controller and Read as Keyboard (2760, 2764) set a hint only
+    //   the SDL fork's Windows driver reads, and ShowReadAsICade still turns
+    //   true on the box for a Bluetooth keyboard. The fork reads a Namco USIO
+    //   on Windows only (2767, 2771). NFC tags and voice macros (2775, 2778)
+    //   wait on readers, microphones and Bluetooth pads the box does not list
+    //   yet. A Bliss-Box port's buttons (2790-2809) wait on MainWindow's
+    //   Bliss-Box handler (MainWindow.BlissBox.cs 24-168) and its dialogs,
+    //   which the box does not carry yet. The keyboard screen (2810) waits on
+    //   the box finding and opening HID collections, and Calibrate Reach
+    //   (2817) on a Force Dimension library the box can load.
+    //   This list gives each reason with its lines.
     // So the card shows while ShowSettingsCard holds and a part it draws
     // shows.
     function settingsCard(m) {
