@@ -957,11 +957,13 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
 /* ThemeBackdrop (shell/look.js): a theme's picture under every page, at the
    page area's upper right, as wide as the area up to 1176 and 240 tall at
    that width, as tall as its box and at the box's right. Away from Home its
-   header strip shows, whole down to 66 and gone at 86. */
+   header strip shows, whole down to 66 and gone at 86.
+   It keeps to the right under a right-to-left language, since ThemeBackdrop
+   pins itself left to right (ThemeBackdrop.cs 72-77). */
 .theme-backdrop {
     position: absolute;
     top: 0;
-    inset-inline-end: 0;
+    right: 0;
     width: min(100%, 1176px);
     aspect-ratio: 1176 / 240;
     background-repeat: no-repeat;
