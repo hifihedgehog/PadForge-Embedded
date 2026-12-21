@@ -261,8 +261,8 @@
     --ToggleButtonBackgroundCheckedDisabled: rgba(255, 255, 255, 0.157);      /* #28FFFFFF, 68 and 641 */
     --ToggleButtonBorderBrushDisabled: rgba(255, 255, 255, 0.071);            /* #12FFFFFF, 70 and 643 */
     --ToggleButtonBorderBrushPressed: rgba(255, 255, 255, 0.071);             /* #12FFFFFF, 70 and 644 */
-    --ToggleButtonBorderBrushCheckedPressed: transparent;                     /* #00FFFFFF, 44 and 645 */
-    --ToggleButtonBorderBrushCheckedDisabled: transparent;                    /* #00FFFFFF, 44 and 646 */
+    --ToggleButtonBorderBrushCheckedPressed: rgba(255, 255, 255, 0);          /* #00FFFFFF, 44 and 645 */
+    --ToggleButtonBorderBrushCheckedDisabled: rgba(255, 255, 255, 0);         /* #00FFFFFF, 44 and 646 */
     --ToggleButtonForeground: #FFFFFF;                                        /* 27 and 647 */
     --ToggleButtonForegroundPressed: rgba(255, 255, 255, 0.773);              /* #C5FFFFFF, 28 and 648 */
     --ToggleButtonForegroundChecked: #000000;                                 /* 36 and 649 */
