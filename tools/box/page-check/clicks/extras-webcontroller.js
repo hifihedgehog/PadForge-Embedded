@@ -35,6 +35,7 @@
         off: "Off", // 78
         title: "Extras", // 438
         subtitle: "Optional features. Each one stays out of the way until you turn it on.", // 439
+        count: "{0} of {1} on", // 440
         play: "More Ways to Play", // 441
         line: "Use a phone or tablet as a controller.", // 445
         copy: "Copy Address", // 500
@@ -125,8 +126,13 @@
         B.step("the catalog");
         if (q("#page-extras .ex-catalog .ex-title").textContent !== W.title || q("#page-extras .ex-subtitle").textContent !== W.subtitle)
             throw new Error("the catalog's head differs from PadForge's words");
-        if (q("#page-extras .ex-count").textContent !== str(e().ExtrasOnLead) + str(e().ExtrasOnNumber) + str(e().ExtrasOnTail))
-            throw new Error("the count differs from the box's");
+        // The count is the catalog's (pages/extras.js, counted): how many of
+        // its extras are on, of how many it shows, in Extras_OnCount_Format.
+        var cat = window.BoxShell.extrasCatalog || [];
+        var catOn = cat.filter(function (x) { return e()[x.on] === true; }).length;
+        if (q("#page-extras .ex-count").textContent !== W.count.replace("{0}", String(catOn)).replace("{1}", String(cat.length)))
+            throw new Error("the count differs from the catalog's");
+        out.notes.push("the count reads " + JSON.stringify(q("#page-extras .ex-count").textContent) + ", the box's own " + str(e().ExtrasOnNumber) + " of 15");
         if (q("#page-extras .ex-section-title").textContent !== W.play) throw new Error("the group's title differs from PadForge's");
         var t = tile();
         if (q(".ex-tile-title", t).textContent !== W.name || q(".ex-tile-line", t).textContent !== W.line) throw new Error("the tile's words differ");
