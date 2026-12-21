@@ -67,13 +67,15 @@
     }
 
     // Opens the computer's file picker for a Filter's kinds and hands the
-    // files picked to done.
-    function pickFile(filter, multiple, done) {
+    // files picked to done. canceled, where given, runs when the person
+    // closes it with none.
+    function pickFile(filter, multiple, done, canceled) {
         var input = h("input");
         input.type = "file";
         input.multiple = multiple === true;
         input.accept = filterKinds(filter);
         input.addEventListener("change", function () { done(Array.prototype.slice.call(input.files || [])); });
+        if (canceled) input.addEventListener("cancel", canceled);
         input.click();
     }
 

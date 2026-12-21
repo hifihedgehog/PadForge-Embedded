@@ -642,6 +642,7 @@
     font-family: "Segoe UI Emoji", "Segoe UI Symbol", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
     font-size: 13px;
 }
+.macros-section .menus-cell-picture { flex: none; align-self: center; width: 16px; height: 16px; margin-inline-end: 10px; object-fit: contain; }
 .macros-section .menus-cell-glyph { flex: none; display: inline-flex; margin-inline-end: 10px; color: var(--TextFillColorSecondaryBrush); }
 .macros-section .menus-cell-none { flex: none; margin-inline-end: 10px; color: var(--TextFillColorTertiaryBrush); }
 /* Choose Icon (16979-16982): a button of WPF-UI's, centered down the line. */
@@ -743,6 +744,7 @@
     font-size: 18px;
 }
 .icon-picker-tile.image { padding: 3px; }
+.icon-picker-tile.image > img { display: block; width: 100%; height: 100%; object-fit: contain; }
 /* The line for no packages (140-142): 13 in the tertiary text, wrapping,
    12 under the switch. */
 .icon-picker-none { margin-top: 12px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
@@ -768,4 +770,6 @@
     padding: 14px 22px;
     border-top: var(--Hairline) solid var(--SteelLineSoftBrush);
 }
-.icon-picker-foot > .icon-picker-clear { min-height: 36px; padding: 0 16px; border-radius: 6px; font-size: 14px; }
+.icon-picker-foot > .icon-picker-clear, .icon-picker-foot > .icon-picker-browse { min-height: 36px; padding: 0 16px; border-radius: 6px; font-size: 14px; }
+/* Browse Files stands at the foot's end (DialogButton, 32-40). */
+.icon-picker-foot > .icon-picker-browse { margin-inline-start: auto; }

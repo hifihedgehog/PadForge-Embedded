@@ -207,6 +207,17 @@
 /* The cool light (86-93): #2996AACD behind the picture, clear at 0.72 of
    an ellipse 0.58 of the stage wide and 0.62 tall. */
 .pr-cool { background: radial-gradient(58% 62% at 50% 40%, rgba(150, 170, 205, 0.161) 0%, rgba(150, 170, 205, 0) 72%); }
+/* The controller's picture (94-96): whole in a room 8 from the stage's
+   sides and 6 from its top and foot, in the middle. */
+.pr-picture {
+    position: absolute;
+    top: 6px;
+    left: 8px;
+    width: calc(100% - 16px);
+    height: calc(100% - 12px);
+    object-fit: contain;
+    pointer-events: none;
+}
 /* The type's symbol (99-110), centered, in the secondary text. */
 .pr-symbol {
     position: absolute;

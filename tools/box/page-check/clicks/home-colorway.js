@@ -4,8 +4,9 @@
 // with PadForge's Xbox Series art, as the test setup's controller is. It
 // writes Electric Volt through the pad's AppearancePicker_SelectionChanged,
 // which colors both pictures: the 3D still is made from the
-// xboxseries.electricvolt bundle, and the 2D art draws Electric Volt's base
-// and its stick swaps (Controller2DColorways.cs 71-72). Nothing it checks
+// xboxseries.electricvolt bundle, and the box makes the 2D art from Electric
+// Volt's base and its stick swaps (Controller2DColorways.cs 71-72, LiveArt),
+// told by the layers' colors against the files'. Nothing it checks
 // is a unit of its own: Home's card picture is counted present already.
 // With --set {"phase":"cold"} it changes nothing and checks a page opened
 // at Home, with Electric Volt already in the store from a run before: the
@@ -36,12 +37,28 @@
         return performance.getEntriesByType("resource").some(function (e) { return e.name.indexOf("/models/" + file) >= 0; });
     }
     function cardImgs() { return Array.prototype.slice.call(document.querySelectorAll(".home-picture-art img")); }
-    function drawn(file) {
-        return cardImgs().some(function (i) {
-            var s = i.getAttribute("src") || "";
-            return s.slice(-(file.length + 1)) === "/" + file && i.complete && i.naturalWidth > 0;
-        });
+    // A picture's mean color over the pixels it covers, as r, g and b.
+    function meanOf(img) {
+        var c = document.createElement("canvas");
+        c.width = Math.min(200, img.naturalWidth);
+        c.height = Math.max(1, Math.round(c.width * img.naturalHeight / img.naturalWidth));
+        var g = c.getContext("2d", { willReadFrequently: true });
+        g.drawImage(img, 0, 0, c.width, c.height);
+        var d = g.getImageData(0, 0, c.width, c.height).data, sum = [0, 0, 0], n = 0;
+        for (var i = 0; i < d.length; i += 4) {
+            if (d[i + 3] < 250) continue;
+            n++;
+            for (var k = 0; k < 3; k++) sum[k] += d[i + k];
+        }
+        return sum.map(function (v) { return v / Math.max(1, n); });
     }
+    async function fileMean(file) {
+        var img = new Image();
+        img.src = "/img/2DModels/XBOXSERIES/" + file;
+        await img.decode();
+        return meanOf(img);
+    }
+    function apart(a, b) { return Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1]), Math.abs(a[2] - b[2])); }
 
     async function cold() {
         var pad = S.padOf(0);
@@ -86,11 +103,29 @@
         location.hash = "#/devices";
         await B.sleep(800);
         location.hash = "#/home";
-        await B.waitFor(function () {
-            return drawn("XBSeries_base_ElectricVolt.png") && drawn("XBSeries_LeftStick_ElectricVolt.png") && drawn("XBSeries_RightStick_ElectricVolt.png");
-        }, 20000, "the card's Electric Volt art");
-        if (cardImgs().some(function (i) { return /\/XBSeries_base\.png$/.test(i.getAttribute("src") || ""); })) throw new Error("the card draws the stock base beside Electric Volt's");
-        out.notes.push("2D: the card draws XBSeries_base_ElectricVolt.png and both Electric Volt sticks");
+        var volt = [await fileMean("XBSeries_base_ElectricVolt.png"), await fileMean("XBSeries_LeftStick_ElectricVolt.png"), await fileMean("XBSeries_RightStick_ElectricVolt.png")];
+        var stock = [await fileMean("XBSeries_base.png"), await fileMean("XBSeries_LeftStick.png"), await fileMean("XBSeries_RightStick.png")];
+        // The body is the biggest layer, and the sticks are the two that tilt.
+        function parts() {
+            var s = ((M.root().Live || {}).Slots || []).filter(function (x) { return x && x.PadIndex === 0; })[0], layers = s && s.LiveArt && s.LiveArt.Layers;
+            var imgs = cardImgs();
+            if (!layers || imgs.length !== layers.length || imgs.some(function (i) { return !i.complete || !i.naturalWidth; })) return null;
+            var at = [-1, -1, -1];
+            layers.forEach(function (l, i) {
+                if (l.Kind === "Still" && (at[0] < 0 || l.Width * l.Height > layers[at[0]].Width * layers[at[0]].Height)) at[0] = i;
+                if (l.Kind === "Stick") at[l.Left ? 1 : 2] = i;
+            });
+            return at.indexOf(-1) < 0 ? at.map(function (i) { return meanOf(imgs[i]); }) : null;
+        }
+        var got = null;
+        await B.waitFor(function () { got = parts(); return got && apart(got[0], volt[0]) < 6; }, 20000, "the card's Electric Volt art");
+        got.forEach(function (c, i) {
+            var name = ["body", "left stick", "right stick"][i];
+            if (apart(volt[i], stock[i]) < 12) throw new Error("the " + name + "'s two finishes are too close to tell apart");
+            if (apart(c, volt[i]) > 6) throw new Error("the card's " + name + " is not in Electric Volt");
+        });
+        out.notes.push("2D: the card's body and both sticks have the colors of Electric Volt's files, " + got.map(function (c, i) { return Math.round(apart(c, volt[i]) * 10) / 10; }).join(", ")
+            + " of 255 apart, where the stock files are " + got.map(function (c, i) { return Math.round(apart(c, stock[i])); }).join(", ") + " away");
     }
 
     try {

@@ -2043,9 +2043,9 @@
     // UpdateSelectedDevicePicture gives it (InputService.cs 4486-4519), it
     // is the still of the 3D model while the pad page shows the 3D view,
     // and the 2D art while it shows the 2D view or the model cannot be
-    // drawn. The page draws it as Home draws a card's (pages/home.js,
-    // pictureChoice and makePicture), and finds the box's files by the
-    // folder's and the family's names in lowercase.
+    // drawn. The page draws the still, whose model it finds by the
+    // family's name in lowercase. The box makes the 2D art in either view
+    // and sends its address as SelectedPicture.
     //
     // It fades in when the stage goes from no picture to one (Appear.When,
     // 971; Controls/Appear.cs), and a picture made once since the page
@@ -2054,7 +2054,7 @@
     // whose picture is made takes the stage from the one before with no
     // fade, and one whose picture is still to be made leaves the stage
     // empty until it is.
-    var noModel = {}, noLayout = {}, layouts = {};
+    var noModel = {}, noArt = {};
     var made = new Set();
 
     // The 2D/3D choice of the pad page, PadForge's Use2DControllerView
@@ -2067,24 +2067,22 @@
 
     function can3D() { return !!(window.BoxModel3D && BoxModel3D.supported()); }
 
-    function pictureChoice(art) {
+    function pictureChoice(vm) {
+        var art = vm.SelectedPictureArt;
         if (!art || typeof art !== "object") return null;
-        var layout = str(art.Folder).toLowerCase(), family = str(art.Family).toLowerCase();
-        var has2D = !!layout && !noLayout[layout];
-        var has3D = !!family && !noModel[family] && can3D();
-        if (has3D && (pictureMode() !== "2d" || !has2D)) return { kind: "3d", key: family };
-        if (has2D) return { kind: "2d", key: layout };
-        return null;
+        var family = str(art.Family).toLowerCase(), flat = str(vm.SelectedPicture);
+        if (pictureMode() !== "2d" && family && !noModel[family] && can3D()) return { kind: "3d", key: family };
+        return flat && !noArt[flat] ? { kind: "2d", key: flat } : null;
     }
 
     // m.pic is the picture the box's art asks for, m.picShown the one on
     // the stage. They differ while a picture is being made.
     function drawPicture(m) {
-        var choice = pictureChoice(m.vm.SelectedPictureArt);
+        var choice = pictureChoice(m.vm);
         // The stage shows the device's kind while it has no picture and
         // none is on its way (ShowSelectedKind, DevicesViewModel.Board.cs
-        // 76-78). The box's own ShowSelectedKind says so of the picture it
-        // makes, which is none, so the page asks its own picture.
+        // 76-78). The box's own ShowSelectedKind says so of the 2D art, so
+        // the page asks the picture it draws.
         m.ident.kindWrap.hidden = !!choice;
         var id = choice ? choice.kind + "|" + choice.key : null;
         if (m.pic && m.pic.id === id) return;
@@ -2105,60 +2103,26 @@
     }
 
     function makePicture(m, choice, id) {
-        var p = { id: id, el: S.h("div", "dv-picture-art"), img: null, art: null, drawing: null,
-            observer: null, dropped: false, shown: false };
+        var p = { id: id, el: S.h("div", "dv-picture-art"), img: S.h("img", "dv-still"), dropped: false, shown: false };
         // Hidden until it is drawn, so it never shows half made.
         p.el.style.visibility = "hidden";
+        p.img.alt = "";
+        p.img.draggable = false;
+        p.el.appendChild(p.img);
         m.ident.room.appendChild(p.el);
-        if (choice.kind === "3d") {
-            p.img = S.h("img", "dv-still");
-            p.img.alt = "";
-            p.img.draggable = false;
-            p.el.appendChild(p.img);
-            BoxModel3D.still(choice.key, function (s) {
-                if (p.dropped) return;
-                p.img.src = s.url;
-                var decoded = p.img.decode ? p.img.decode().catch(function () { }) : Promise.resolve();
-                decoded.then(function () { if (!p.dropped) arrive(m, p); });
-            }, function () {
-                if (p.dropped) return;
-                noModel[choice.key] = true;
-                pictureFailed(m, p);
-            });
-        } else {
-            p.el.classList.add("flat");
-            p.art = S.h("div");
-            p.el.appendChild(p.art);
-            withLayout(choice.key, function (layout) {
-                if (p.dropped) return;
-                p.drawing = PadForgeLayoutView.draw(p.art, layout);
-                fit2D(p);
-                var waits = Array.prototype.map.call(p.art.querySelectorAll("img"), function (img) {
-                    return img.decode ? img.decode().catch(function () { }) : null;
-                });
-                Promise.all(waits).then(function () { if (!p.dropped) arrive(m, p); });
-            }, function () {
-                if (p.dropped) return;
-                noLayout[choice.key] = true;
-                pictureFailed(m, p);
-            });
-            // The drawing takes the box's size, which it has only while the
-            // card shows.
-            p.observer = new ResizeObserver(function () { if (!p.dropped) fit2D(p); });
-            p.observer.observe(p.el);
+        function show(url) {
+            if (p.dropped) return;
+            p.img.src = url;
+            p.img.decode().then(function () { if (!p.dropped) arrive(m, p); }, failed);
         }
+        function failed() {
+            if (p.dropped) return;
+            (choice.kind === "3d" ? noModel : noArt)[choice.key] = true;
+            pictureFailed(m, p);
+        }
+        if (choice.kind === "3d") BoxModel3D.still(choice.key, function (s) { show(s.url); }, failed);
+        else show(choice.key);
         return p;
-    }
-
-    function withLayout(key, done, failed) {
-        if (layouts[key]) { done(layouts[key]); return; }
-        PadForgeLayoutView.fetchLayout(key, "", function (layout) { layouts[key] = layout; done(layout); }, failed);
-    }
-
-    function fit2D(p) {
-        var w = p.el.clientWidth, hgt = p.el.clientHeight;
-        if (!p.drawing || w <= 0 || hgt <= 0) return;
-        PadForgeLayoutView.fit(p.art, p.drawing.layout, w, hgt);
     }
 
     // A model that cannot be drawn leaves the 2D art, and art that cannot
@@ -2189,7 +2153,6 @@
 
     function dropPicture(p) {
         p.dropped = true;
-        if (p.observer) p.observer.disconnect();
         if (p.el.parentNode) p.el.parentNode.removeChild(p.el);
     }
 
@@ -4175,7 +4138,7 @@
 
     var LIST_PROPS = { MainView: 1, NotConnectedView: 1, HiddenView: 1 };
     // What the selected device's card reads from the view model.
-    var PANEL_PROPS = { HasSelectedDevice: 1, SelectedDevice: 1, SelectedPictureArt: 1,
+    var PANEL_PROPS = { HasSelectedDevice: 1, SelectedDevice: 1, SelectedPictureArt: 1, SelectedPicture: 1,
         CanHidePicked: 1, CanShowPicked: 1, HeadTrackerStatus: 1, GameTelemetryStatus: 1, TwitchChatStatus: 1,
         ActiveSlotItems: 1, CanAddController: 1, $commands: 1 };
     // What the card for several devices reads from it (batchCard).

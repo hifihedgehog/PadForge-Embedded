@@ -195,6 +195,8 @@
         IconPicker_Emoji: "Emoji", // 4412
         IconPicker_Images: "Images", // 4413
         IconPicker_NoPackages: "No icon packages added yet. Use Browse Files for an image or an icon package.", // 4414
+        Macro_Sound_BrowseFiles: "Browse Files" + String.fromCharCode(0x2026), // 4538
+        FileDialog_IconPickerFilter: "Images and icon packages|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.pficons|Icon packages (*.pficons)|*.pficons", // 3640
         Macro_HoldForMs: "On Long Press", // 5124
         Macro_ShortPress: "On Short Press", // 5125
         Macro_ShortPress_Tooltip: "Fires once when the trigger is released before the hold time elapses. Holding past the threshold fires nothing, so pairing it with On Long Press on the same button gives tap-vs-hold.", // 5126
@@ -1797,22 +1799,27 @@
 
         // Icon (16957-16984): its label tipped Menu_ChooseIcon_Tip, then
         // what stands for the icon the cell carries, each 10 before what
-        // follows: the emoji itself, 16 wide and centered, at 13 in the
+        // follows: the picture it resolves to, 16 square, tipped IconName,
+        // while there is one (16959-16963), whose address the box sends as
+        // IconImage, or the emoji itself, 16 wide and centered, at 13 in the
         // emoji faces (Common/TextFaces.cs 28), while IsGlyphIcon holds
-        // (16965-16969); the picture's placeholder, E8B9 at 14 in the
+        // (16965-16969), or the picture's placeholder, E8B9 at 14 in the
         // secondary text, tipped IconName, while ShowIconGlyph holds
-        // (16970-16975); and No Icon in the tertiary text while HasIcon is
+        // (16970-16975), or No Icon in the tertiary text while HasIcon is
         // false (16976-16978). Then Choose Icon (16979-16982), a button of
         // WPF-UI's showing EB9F at 14, named and tipped
         // Menu_ChooseIcon_Tip, whose Click opens the icon picker for the
         // cell under itself (MenuCellChooseIcon_Click, PadPage.xaml.cs
         // 3205-3216, and the icon picker below). It shows while the box
-        // offers that call. Then the reset of IconName. The picture the
-        // icon resolves to (16959-16963) waits until the box serves it: the
-        // box decodes no images (model/IconPicker.cs 150-152 and
-        // model/shims/WpfShims.Drawing.cs 286-301).
+        // offers that call. Then the reset of IconName.
         var icon = rowLine(node);
         icon.appendChild(rowLabel(SW.Menu_Cell_Icon, SW.Menu_ChooseIcon_Tip));
+        var picture = el("img", "menus-cell-picture", null, icon);
+        picture.alt = "";
+        picture.draggable = false;
+        function iconPicture() { showPicture(picture, cell.IconImage); }
+        iconPicture();
+        fsrc.watch(cell, "IconImage", iconPicture);
         var emoji = el("span", "menus-cell-emoji", null, icon);
         var glyph = el("span", "menus-cell-glyph", null, icon);
         // Image24 stands in for E8B9 (controls/symbols.js). E8B9 inks 1.0
@@ -1839,8 +1846,10 @@
         function iconName() {
             var t = textOf(cell.IconName);
             emoji.textContent = t;
-            if (t) glyph.title = t;
-            else glyph.removeAttribute("title");
+            [picture, glyph].forEach(function (n) {
+                if (t) n.title = t;
+                else n.removeAttribute("title");
+            });
         }
         iconName();
         fsrc.watch(cell, "IconName", iconName);
@@ -1852,6 +1861,16 @@
         // (Views/MenuOverlayWindow.xaml.cs 382, 394 and 482, PadForge's
         // Menu Overlay), and nothing else reads it.
         return { node: node, src: fsrc };
+    }
+
+    // A picture of the box's on an img, by the address the box sends for it
+    // (model/PagePictures.cs), hidden while there is none
+    // (NullToCollapsedConverter).
+    function showPicture(img, address) {
+        var u = typeof address === "string" ? address : "";
+        if (!u) img.removeAttribute("src");
+        else if (img.getAttribute("src") !== u) img.setAttribute("src", u);
+        K.show(img, !!u);
     }
 
     // The icon picker
@@ -1997,11 +2016,11 @@
         // is registered (NoPackagesTextVisible), then each package: its name
         // at 13 in the tertiary text, 12 over and 8 under it, cut with an
         // ellipsis and tipped with itself, over its entries eight to a row,
-        // each a tile with 3 inside it, tipped and named by its Name, whose
-        // Click picks its Reference (IconPicker.xaml.cs 249-253). An entry's
-        // picture is a WPF image the box does not send, and on a box the tab
-        // lists no entries, since the box decodes none (model/IconPicker.cs
-        // 150-152 and model/shims/WpfShims.Drawing.cs 286-301).
+        // each a tile with its picture 3 inside it, fit whole (158-165),
+        // tipped and named by its Name, whose Click picks its Reference
+        // (IconPicker.xaml.cs 249-253). The browser asks the box for the
+        // pictures of the tiles near the ones in view alone, since a package
+        // may hold 2,048 (IconPackageManager.cs 195).
         var imagesPanel = el("div", "icon-picker-images", null, body);
         var imagesScroll = el("div", "icon-picker-scroll tall", null, imagesPanel);
         imagesScroll.setAttribute("data-ui", "ScrollViewer");
@@ -2019,6 +2038,11 @@
                     if (!it || typeof it !== "object") return;
                     var b = tile(icons, it.IsCurrent === true);
                     b.classList.add("image");
+                    var art = el("img", null, null, b);
+                    art.alt = "";
+                    art.draggable = false;
+                    art.loading = "lazy";
+                    if (typeof it.Image === "string") art.src = it.Image;
                     b.title = textOf(it.Name);
                     b.setAttribute("aria-label", textOf(it.Name));
                     var reference = textOf(it.Reference);
@@ -2028,6 +2052,20 @@
                 });
             });
             if (UI && UI.refresh) UI.refresh(imagesScroll);
+        }
+        // The package the box brings into view, by its place in the list
+        // (ScrollToPackage, IconPicker.xaml.cs 204-212), scrolled no further
+        // than it takes, as WPF scrolls
+        // (ScrollContentPresenter.ComputeScrollOffsetWithMinimalScroll).
+        function packageInView() {
+            var name = pk.PackageInView >= 0 ? groups.querySelectorAll(".icon-picker-package")[pk.PackageInView] : null;
+            if (!name || imagesPanel.hidden) return;
+            var port = imagesScroll.getBoundingClientRect(), icons = name.nextElementSibling;
+            var top = name.getBoundingClientRect().top - 12, bottom = (icons || name).getBoundingClientRect().bottom;
+            var above = top < port.top && bottom < port.bottom, below = bottom > port.bottom && top > port.top;
+            var larger = bottom - top > port.height;
+            if ((above && !larger) || (below && larger)) imagesScroll.scrollTop += top - port.top;
+            else if (above || below) imagesScroll.scrollTop += bottom - port.bottom;
         }
         function panels() {
             K.show(emojiPanel, pk.EmojiPanelVisible === true);
@@ -2045,14 +2083,29 @@
         // words at 14 (DialogQuietButton, Dialogs.xaml 59-67), leading the
         // foot (DialogFootPanel, 27-31), in the words the box gives it
         // (ClearButtonContent, No Icon on a menu cell). Its Click clears the
-        // icon (IconPicker.xaml.cs 255). Browse Files, the dialog button at
-        // the foot's end (IconPicker.xaml 185-186), waits until the box takes uploads: the box has no call
-        // for it.
+        // icon (IconPicker.xaml.cs 255). Then Browse Files, the dialog button
+        // at the foot's end (IconPicker.xaml 185-186): PadForge closes the
+        // picker and opens a file dialog for one image or package
+        // (IconPicker.xaml.cs 304-313 and 323-335). The computer's own file
+        // picker takes that dialog's place, and the box's call follows it
+        // with the file, or with none when the person picked none, and closes
+        // the picker then.
         var foot = el("div", "icon-picker-foot", null, box);
         var clear = el("button", "ui-button quiet icon-picker-clear", null, foot);
         clear.type = "button";
         clear.addEventListener("click", function () { send("Clear_Click"); });
         function clearWords() { clear.textContent = textOf(pk.ClearButtonContent); }
+        var files = global.BoxBlissBox;
+        var browse = el("button", "ui-button icon-picker-browse", SW.Macro_Sound_BrowseFiles, foot);
+        browse.type = "button";
+        browse.addEventListener("click", function () {
+            files.pickFile(SW.FileDialog_IconPickerFilter, false, function (picked) {
+                files.postFiles(picked).then(function (tokens) {
+                    if (tokens.length) send("Browse_Click", { tokens: tokens });
+                    else send("Browse_Click");
+                });
+            }, function () { send("Browse_Click"); });
+        });
 
         categories();
         emojis();
@@ -2063,6 +2116,7 @@
         ps.watch(pk, "ShownCategoryName", shownCategory);
         ps.watch(pk, "EmojiGridItems", emojis);
         ps.watch(pk, "PackageGroupsItems", packages);
+        ps.watch(pk, "PackageInView", packageInView);
         ps.watch(pk, ["EmojiPanelVisible", "ImagesPanelVisible", "NoPackagesTextVisible"], panels);
         ps.watch(pk, "ClearButtonContent", clearWords);
 
@@ -2132,6 +2186,7 @@
         else document.body.appendChild(layer);
         if (UI && UI.upgrade) UI.upgrade(layer);
         place();
+        packageInView();
         ps.listen(global, "resize", place);
         var release = K.holdMouse(box, function () { send("Dismiss"); });
         // PopupAnimation Fade (285): the popup's opacity from 0 to 1 over
@@ -2152,7 +2207,9 @@
         s.release();
         s.ps.close();
         var back = PICKER_TO_ANCHOR.indexOf(picker.last) >= 0 ? picker.anchor : null;
-        picker.anchor = null;
+        // A package Browse Files adds with several entries opens the picker
+        // again under the same button (IconPicker.xaml.cs 311-313).
+        if (picker.last !== "Browse_Click") picker.anchor = null;
         picker.last = null;
         if (fade && K.animationsOn()) {
             s.layer.style.pointerEvents = "none";
