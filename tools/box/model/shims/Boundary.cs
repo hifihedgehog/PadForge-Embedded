@@ -72,8 +72,8 @@ namespace PadForge.Common.Input
 
 namespace PadForge.Models3D
 {
-    /// <summary>Models3D/LiveModel.cs, left out: Models3D overlaps Handheld
-    /// Companion (CC BY-NC-SA 4.0).</summary>
+    /// <summary>Models3D/LiveModel.cs, a WPF 3D model: on the box the page
+    /// draws the models (web/viewer3d.js), so the box draws none.</summary>
     public sealed class LiveModel
     {
         internal System.Windows.Int32Rect Cut { get; set; }
@@ -291,24 +291,6 @@ namespace PadForge.Views
         internal bool IsTabAvailable(int tab) => false;
         internal string SectionName(int section) => null;
         internal bool IsSectionShown(int section) => false;
-    }
-
-    /// <summary>Views/ControllerModelView.xaml.cs, left out: PadForge's
-    /// relicensing inventory of 2026-10-26 lists it with Models3D as
-    /// Handheld Companion's code (CC BY-NC-SA 4.0). Its button table
-    /// (644-723) goes with it, so a Home card's picture reads no
-    /// button.</summary>
-    public partial class ControllerModelView : System.Windows.Controls.UserControl
-    {
-        internal static bool TryReadButton(PadForge.ViewModels.PadViewModel vm, string role, out bool held)
-        {
-            held = false;
-            return false;
-        }
-
-        internal static IReadOnlyList<string> ButtonRoles => Array.Empty<string>();
-
-        internal static ulong HeldButtons(PadForge.ViewModels.PadViewModel vm) => 0;
     }
 
     /// <summary>Views/ControllerModel2DView.xaml.cs, a WPF view: on the box

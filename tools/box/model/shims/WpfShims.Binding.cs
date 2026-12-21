@@ -43,12 +43,16 @@ namespace System.Windows
 
 namespace System.Windows.Controls
 {
-    /// <summary>The box renders no list, so no item has a container.</summary>
+    /// <summary>The box renders no list, so no item has a container, unless
+    /// the list's owner gives its items some (Containers), to hear what
+    /// PadForge's lines ask of one: the icon picker, for the package it
+    /// scrolls to (IconPicker.cs).</summary>
     [BoxModel.WpfShim]
     public sealed class ItemContainerGenerator
     {
+        internal Func<int, DependencyObject> Containers;
         public DependencyObject ContainerFromItem(object item) => null;
-        public DependencyObject ContainerFromIndex(int index) => null;
+        public DependencyObject ContainerFromIndex(int index) => Containers?.Invoke(index);
     }
 }
 

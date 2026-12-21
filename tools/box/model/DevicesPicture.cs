@@ -3,12 +3,13 @@
 // InputService.UpdateSelectedDevicePicture calls, InputService.cs
 // 4486-4519): the still of the 3D model of the family, or the 2D art of the
 // folder, that StagePictures.ForDevice finds for the device's vendor and
-// product ids (StagePictures.cs 91-113). The box draws neither picture
-// (shims/Boundary.cs ControllerStill, shims/BoundaryScreens.cs
-// EmbeddedBitmaps), so the page draws it from that folder and family, which
-// this file gives as SelectedPictureArt each time SetPicture records the ids
-// a picture was made for (lines.json DevicesViewModel.Board.cs, after line
-// 103).
+// product ids (StagePictures.cs 91-113). The box makes the 2D art, whose
+// address goes out as SelectedPicture (Members.Pictures, Graph.cs), and draws
+// no model (shims/Boundary.cs ControllerStill), so SetPicture gets the 2D art
+// in either view. The page draws the model's still from its family, which
+// this file gives with the folder as SelectedPictureArt each time SetPicture
+// records the ids a picture was made for (lines.json
+// DevicesViewModel.Board.cs, after line 103).
 namespace PadForge.ViewModels
 {
     /// <summary>The art of a device's picture: the folder of its 2D art and

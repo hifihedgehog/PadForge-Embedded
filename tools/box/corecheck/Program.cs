@@ -49,7 +49,9 @@
 //
 // With --pictures as the first argument, the program checks the box's
 // picture decoder under PadForge's own theme code and stops there
-// (PictureCheck.cs). With --sound, it decodes and plays sounds through
+// (PictureCheck.cs). With --art it makes every controller's 2D art as a Home
+// card shows it and stops there (ArtCheck.cs). With --sound, it decodes and
+// plays sounds through
 // PadForge's sound code on the box's sound and stops there (SoundCheck.cs).
 // --peer-sound plays a Remote Link peer's sound on a Sony pad (SoundCheck.cs).
 //
@@ -85,6 +87,7 @@ static class CoreCheck
     static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "--pictures") return PictureCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--art") return ArtCheck.Run(args);
         if (args.Length > 0 && args[0] == "--sound") return SoundCheck.Run(args);
         if (args.Length > 0 && args[0] == "--peer-sound") return SoundCheck.Peer(args);
         if (args.Length < 1)
