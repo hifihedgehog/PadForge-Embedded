@@ -11,7 +11,9 @@
 //   (12681-12714).
 // - The section's opening asks the box to read the group's lists again
 //   (RefreshAudioGroup, PadViewModel.cs 8631-8651), which makes the Mirror
-//   Source list: System Default alone on the box (7130-7191).
+//   Source list: System Default and then the render endpoints (7130-7191),
+//   which the box lists from ALSA's cards as its playback devices
+//   (model/shims/BoundaryAudioEndpoints.cs).
 // - Master Volume's box, its slider, whose value reaches the whole member
 //   as WPF's binding converts it, and its reset (7209-7228, 7307-7308).
 // - The mirror's switch, which enables Mirror Source's picker, and its
@@ -28,8 +30,12 @@
 // - Output Path's six items, Headphones + Speaker among them for this
 //   device, its tooltip for the DualSense family, two picks and its reset.
 // - Test, enabled while a device is picked, and Stop All Sounds go to the
-//   box, which answers after them (7287-7305). The box has no sound sink
-//   for the device, so Test plays nothing there.
+//   box, which answers after them (7287-7305). PadForge finds a wired
+//   DualSense's speaker by the container its HID node shares with its
+//   sound card (AudioPassthroughService.cs 3865-3912 and 4074-4093). The
+//   box gives the node a container (model/shims/BoxHidDevices.cs) and its
+//   sound endpoints none, so the speaker's sink is not found and Test
+//   plays nothing there.
 // - The card's Reset All from changed values (7326-7358).
 // The controller is deleted at the end, whatever happened before. Run it
 // with the settings copied first and put back after, and the
@@ -47,6 +53,7 @@
     // PadForge's words (Strings.resx at bb59658c8, line by key).
     var W = {
         header: "Audio", // 4327
+        section: "Lights & Sound", // 5294
         chip: "This device", // 1981
         resetAll: "Reset Audio", // 2087 with 4327
         master: "Master Volume", // 4335
@@ -76,6 +83,11 @@
     };
     var PATHS = ["Automatic", "StereoHeadset", "MonoHeadset", "HeadsetAndSpeaker", "SpeakerOnly", "FollowHeadphoneJack"];
     var GONE = "padforge-gone", OPEN_GONE = "padforge-gone-open";
+    // The box's playback devices in the Mirror Source list, each as "|",
+    // its Id, "=" and its name, as the list holds them after System Default
+    // (PadViewModel.cs 7146-7152). Read when the section opens and expected
+    // in each later list.
+    var ENDPOINTS = null, nEndpoints = 0;
 
     function list(v) { return Array.isArray(v) ? v : []; }
     function rec(line, check) { out.records.push({ line: line, check: check }); }
@@ -113,6 +125,14 @@
             e = f ? deref(f, e) : e;
             return e && typeof e === "object" ? e.Id + "=" + e.Name : "?";
         }).join("|");
+    }
+    // The list's items between System Default and its last item: the
+    // box's playback devices, each a playback endpoint's Id with a name.
+    function endpointsOf(opts) {
+        var mid = opts.slice(1, -1);
+        return mid.length > 0 && mid.every(function (e) {
+            return e && typeof e === "object" && String(e.Id).indexOf("playback:") === 0 && typeof e.Name === "string" && e.Name.length > 0;
+        }) && mid.map(function (e) { return "|" + e.Id + "=" + e.Name; }).join("");
     }
     async function sourcesAre(want, what) {
         await B.waitFor(function () { return sourcesText() === want; }, 6000, what);
@@ -188,11 +208,24 @@
         await B.focusPage(true);
         focused = true;
         location.hash = "#/pad/" + (pi + 1);
+        // The section's button by its name once the page draws it, clicked
+        // once the controller's tab rests, as key-colors.js clicks it: a
+        // click while the box still settles a new controller's tab is taken
+        // back by the box's answer (pages/pad.js, followsBox).
         var strip = await B.waitFor(function () {
-            var b = document.querySelectorAll(".section-strip-button");
-            return b.length > 4 && b;
-        }, 10000, "the section strip");
-        B.click(strip[4], "Lights & Sound");
+            var b = Array.prototype.filter.call(document.querySelectorAll(".section-strip-button"), function (x) {
+                var n = x.querySelector(".section-name");
+                return n && n.textContent === W.section && shown(x);
+            });
+            return b.length === 1 && b[0];
+        }, 10000, "the Lights & Sound button");
+        var restFrom = Date.now(), lastTab = pad.SelectedConfigTab;
+        await B.waitFor(function () {
+            if (pad.SelectedConfigTab !== lastTab) { lastTab = pad.SelectedConfigTab; restFrom = Date.now(); }
+            return window.padforge.pad.sentTab(pad) === -1 && Date.now() - restFrom >= 1000;
+        }, 10000, "the controller's tab at rest");
+        B.click(strip, W.section);
+        await B.waitFor(function () { return strip.getAttribute("aria-checked") === "true"; }, 5000, "the Lights & Sound button pressed");
         B.step("the group");
         await B.waitFor(function () { return shown(card()); }, 10000, "the Sound Output card");
         var tiles = Array.prototype.slice.call(lights().querySelectorAll(".bare-group-box[data-name]"));
@@ -218,9 +251,14 @@
         var noRoute = c.querySelector(":scope > .card-description");
         if (!noRoute || shown(noRoute)) throw new Error("the no-route line " + (noRoute ? "shows" : "is missing") + " for a device with a speaker");
         await B.waitFor(function () { return asked("RefreshAudioGroup") >= 1; }, 5000, "the section's RefreshAudioGroup");
-        await sourcesAre("=" + W.systemDefault + "|" + OPEN_GONE + "=" + W.unavailable, "the list after the section opens");
+        ENDPOINTS = await B.waitFor(function () {
+            var t = sourcesText().split("|");
+            return t[0] === "=" + W.systemDefault && t[t.length - 1] === OPEN_GONE + "=" + W.unavailable && endpointsOf(list(P().MirrorSourceOptions));
+        }, 6000, "the list after the section opens");
+        nEndpoints = ENDPOINTS.split("|").length - 1;
+        await sourcesAre("=" + W.systemDefault + ENDPOINTS + "|" + OPEN_GONE + "=" + W.unavailable, "the list after the section opens");
         out.notes.push("the section's opening asked RefreshAudioGroup " + asked("RefreshAudioGroup") + " times, and the list came to "
-            + "hold System Default and the saved source as (Unavailable Device)");
+            + "hold System Default, " + nEndpoints + " playback devices and the saved source as (Unavailable Device)");
         // Back to System Default for the card's own checks. The stale item
         // stays until the list is made again.
         M.set(P(), "SelectedMirrorSourceId", "");
@@ -291,34 +329,47 @@
         var asksBefore = asked("RefreshMirrorSources");
         await B.openList(picker.boxCombo.box, "Mirror Source's picker");
         await B.waitFor(function () { return asked("RefreshMirrorSources") === asksBefore + 1; }, 3000, "the picker's RefreshMirrorSources");
-        await sourcesAre("=" + W.systemDefault + "|" + GONE + "=" + W.unavailable, "the list with the gone source");
-        // The list held two items before the box made it again, the second
-        // the other gone source, which reads the same words. The page
-        // draws the new list with its second item picked once it has the
-        // box's change, since the picked Id is that item's.
-        var items;
+        await sourcesAre("=" + W.systemDefault + ENDPOINTS + "|" + GONE + "=" + W.unavailable, "the list with the gone source");
+        // Before the box made the list again its last item was the other
+        // gone source, which reads the same words. The page draws the new
+        // list with its last item picked once it has the box's change,
+        // since the picked Id is that item's.
+        var items, count = nEndpoints + 2;
         try {
             items = await B.waitFor(function () {
                 var it = popupItems();
-                return it.length === 2 && it[1].classList.contains("selected") && it;
-            }, 4000, "the open list's second item picked");
+                return it.length === count && it[count - 1].classList.contains("selected") && it;
+            }, 4000, "the open list's last item picked");
         } catch (e) {
             var now = popupItems();
             throw new Error(String(e && e.message || e) + ": the open list holds " + now.length + " items, picked at "
                 + now.map(function (it) { return it.classList.contains("selected"); }).indexOf(true));
         }
-        if (items[1].textContent !== W.unavailable) throw new Error("the open list's second item reads " + items[1].textContent);
+        if (items[count - 1].textContent !== W.unavailable) throw new Error("the open list's last item reads " + items[count - 1].textContent);
+        for (var q = 1; q <= nEndpoints; q++) {
+            if (items[q].textContent !== list(P().MirrorSourceOptions)[q].Name)
+                throw new Error("the open list's item " + (q + 1) + " does not read its playback device's name");
+        }
         if (B.comboShows(picker) !== W.unavailable) throw new Error("Mirror Source shows " + B.comboShows(picker));
         await B.listAtRest("Mirror Source's picker");
+        // The list opens with the picked item in its middle (controls.js,
+        // highlightPicked), and its view is 200 tall (App.xaml 307), so
+        // System Default is scrolled to first where the list is taller, as
+        // the kit's comboPick scrolls to an item.
+        var view = items[0].closest(".ui-combo-list");
+        if (view && items[0].offsetTop < view.scrollTop) {
+            view.scrollTop = 0;
+            await B.sleep(30);
+        }
         B.click(items[0], "System Default in the open list", { noScroll: true });
         await holds(cfgId, ["AudioMirrorSourceId"], [""], "System Default picked");
         await holds(padId, ["SelectedMirrorSourceId"], [""], "the picker's Id after the pick");
         // The stale item stays until the list is made again.
-        if (sourcesText() !== "=" + W.systemDefault + "|" + GONE + "=" + W.unavailable) throw new Error("the list reads " + sourcesText() + " before it opens again");
+        if (sourcesText() !== "=" + W.systemDefault + ENDPOINTS + "|" + GONE + "=" + W.unavailable) throw new Error("the list reads " + sourcesText() + " before it opens again");
         await B.openList(picker.boxCombo.box, "Mirror Source's picker");
         await B.waitFor(function () { return asked("RefreshMirrorSources") === asksBefore + 2; }, 3000, "the picker's second RefreshMirrorSources");
-        await sourcesAre("=" + W.systemDefault, "the list without the gone source");
-        await B.waitFor(function () { return popupItems().length === 1; }, 4000, "the open list's one item");
+        await sourcesAre("=" + W.systemDefault + ENDPOINTS, "the list without the gone source");
+        await B.waitFor(function () { return popupItems().length === nEndpoints + 1; }, 4000, "the open list without the gone source");
         picker.boxCombo.close();
         if (B.comboShows(picker) !== W.systemDefault) throw new Error("Mirror Source shows " + B.comboShows(picker));
         M.set(P(), "SelectedMirrorSourceId", GONE);
@@ -329,8 +380,9 @@
         B.click(resetIn(swRow, W.mirrorReset, "the mirror"), "the mirror's reset");
         await holds(cfgId, ["AudioPassthroughEnabled"], [false], "the mirror off");
         rec(12748, "Mirror Source's picker asks the box for its list each time it opens: with a saved Id the box does not have, "
-            + "the list grows to System Default and (Unavailable Device) and the picker shows the latter, picking System Default "
-            + "writes \"\", the next opening takes the stale item off, and the reset writes \"\". Read on a fresh connection");
+            + "the list grows to System Default, the box's playback devices by name and (Unavailable Device), and the picker shows "
+            + "the last, picking System Default writes \"\", the next opening takes the stale item off and keeps the box's devices, "
+            + "and the reset writes \"\". Read on a fresh connection");
 
         // -- Headphone Volume and the buffer --
         B.step("Headphone Volume");
@@ -390,7 +442,8 @@
         out.notes.push("asked the box for BoxAudioControlCall, which it does not have, as the log's control");
         rec(13048, "Test is enabled while a device is picked and sends SoundTestCommand once. The box's log for the run holds "
             + "no refusal of it beside the control call's, and the box answers after it on a fresh connection. By PadForge's "
-            + "source nothing plays, since the box has no sound sink for the device");
+            + "source nothing plays: the speaker's sink finds no endpoint with the pad's container, since none of the box's "
+            + "endpoints carries one");
         rec(13051, "Stop All Sounds sends SoundStopAllCommand once. The box's log for the run holds no refusal of it beside "
             + "the control call's, and the box answers after it on a fresh connection");
 
