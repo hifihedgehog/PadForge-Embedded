@@ -128,7 +128,9 @@ internal static class PlatformWords
         // (Strings.resx 1052, 449, 515, 517, 1060) and its refusal of an
         // assignment make the box another PC, and name the PC alone. Twitch
         // Chat's note (6255) names This PC Only, and OBS on a PC cannot open
-        // the plain address while it is on (WebControllerAccess.cs 95).
+        // the plain address while it is on (WebControllerAccess.cs 95). The
+        // note a reWASD import gives a pad sent through an adapter (6516)
+        // passes the seam too (ImportConfigDialog.xaml.cs 175).
         ["Dashboard_TwitchChatDisplayOff"] = "The picture needs the Web Controller and its plain HTTP address. Turn on Also Serve Plain HTTP on the " +
             "Web Controller page, under More. For OBS on a PC, leave This Device Only off.",
         ["Dashboard_RemoteLinkDescription"] = "Drive the virtual controllers on a PC. After a one-time pairing, a trusted PC reconnects " +
@@ -138,6 +140,8 @@ internal static class PlatformWords
         ["Extras_RemoteLink_PairHowTo"] = "Turn Remote Link on in PadForge on the PC. It shows here, and you compare a short code " +
             "on both screens.",
         ["RemoteLink_PairTitle"] = "Pair with a PC?",
+        ["Import_Tr_RemoteTarget"] = "reWASD sent this controller to another device through an adapter. PadForge plays it on " +
+            "this device, and Remote Link sends it to a PC running PadForge.",
     };
 
     /// <summary>Sets the seam, as the box readies PadForge's services
