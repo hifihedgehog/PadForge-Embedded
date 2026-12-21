@@ -5,7 +5,7 @@
     <title>PadForge</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="dark">
-    <link rel="icon" href="data:,">
+    <link rel="icon" type="image/png" href="/resources/PadForge-icon.png">
     <link rel="stylesheet" href="/css/layout_view.css">
     <link rel="stylesheet" href="/shell/shell.css">
     <link rel="stylesheet" href="/controls/controls.css">
@@ -41,9 +41,11 @@
 <div id="shell">
     <header id="titlebar">
         <div class="tb-warmth"></div>
-        <!-- MainWindow.xaml 81: PadForge's name, which is the window's title too
-             (MainViewModel.cs 140). The icon before it (79-80) is not drawn yet. -->
-        <div class="tb-head">PadForge</div>
+        <!-- MainWindow.xaml 79-82: PadForge's icon in a box of 24 by 24 and its
+             name, which is the window's title too (MainViewModel.cs 140). The
+             payload puts the icon beside the page (tools/box-install/payload.sh
+             of the box's installer). -->
+        <div class="tb-head"><img class="tb-icon" src="/resources/PadForge-icon.png" width="24" height="24" alt=""><span class="tb-name">PadForge</span></div>
         <div class="tb-center">
             <button type="button" id="tb-search" class="tb-search" aria-keyshortcuts="Control+K">
                 <i data-ui="DecorativeStrokeIcon" data-icon="search" data-size="16" data-width="1.8"></i>
