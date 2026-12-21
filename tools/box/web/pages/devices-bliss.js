@@ -311,8 +311,9 @@
                 if (shown ? shown.obj === d : !d) return;
                 var before = shown ? shown.before : document.activeElement;
                 closeDialog(!d);
+                if (!d) return;
                 if (d === player) openPlayer(d, before);
-                else if (d) openDreamcast(d, before);
+                else openDreamcast(d, before);
             }
             function followSettings(main) {
                 if (setSrc) setSrc.close();

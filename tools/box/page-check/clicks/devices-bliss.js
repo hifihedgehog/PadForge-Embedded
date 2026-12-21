@@ -228,6 +228,19 @@
         });
     }
 
+    // The port's tools on again after a job. PadForge sets the row's
+    // BlissBoxIdle on the Devices page's tick (InputService.BlissBox.cs
+    // 107-111), so a job's end reaches the buttons a tick after its status.
+    function blissTools() {
+        return tools().filter(function (b) { return [T.player[0], T.dreamcast[0], T.backup[0], T.restore[0]].indexOf(b.textContent) >= 0; });
+    }
+    async function idleAgain(row, what) {
+        await B.waitFor(function () {
+            var shownTools = blissTools();
+            return row.BlissBoxIdle === true && shownTools.length > 0 && shownTools.every(function (b) { return b.disabled === false; });
+        }, 15000, "the port's tools on again " + what);
+    }
+
     // -- Player Number --
 
     async function openPlayer(vm, row, what) {
@@ -309,11 +322,12 @@
 
     async function pakChecks(vm, row) {
         B.step("backup");
-        var before = offers.length, saw = { reading: false, writing: false };
+        var before = offers.length, saw = { reading: false, writing: false, off: false };
         var poll = setInterval(function () {
             var t = statusText();
             if (t.indexOf(ST_READING) === 0) saw.reading = true;
             if (t.indexOf(ST_WRITING) === 0) saw.writing = true;
+            if (row.BlissBoxIdle === false && blissTools().every(function (b) { return b.disabled === true; })) saw.off = true;
         }, 20);
         try {
             await pressCall(tool(T.backup[0]), vm, "PakBackup_Click", T.backup[0]);
@@ -331,9 +345,12 @@
         check(got.length === 32768 && bad < 0, "the backup's file is " + got.length + " bytes and differs from the port's pak at " + bad);
         await statusIs(fill(ST_SAVED, name), "after the backup");
         out.notes.push("the backup's progress line " + (saw.reading ? "showed" : "did not show") + " while it read");
+        check(saw.off, "the port's tools stayed on while the backup ran");
+        await idleAgain(row, "after the backup");
         out.records.push({ line: 2800, check: "Back Up Controller Pak shows on an N64 port's row as a DeviceButton tipped with PadForge's words and "
             + "sends PakBackup_Click: the box reads the pak through the port's native channel and offers PadForge's file, named for the port, "
-            + "32,768 bytes and the port's pak byte for byte, and the status line reads PadForge's words with that name" });
+            + "32,768 bytes and the port's pak byte for byte, the port's tools are off while it reads, and the status line reads PadForge's "
+            + "words with that name" });
 
         B.step("restore");
         // A file of the wrong size.
@@ -343,6 +360,7 @@
         check(posts.length === p0 + 1 && posts[p0].open === true && posts[p0].name === "short.mpk", "the short file was not posted for the box to open");
         await statusIs(fill(ST_SIZE, 100), "after a short file");
         check(!asked() && !confirmEl(), "a short file asked the question");
+        await idleAgain(row, "after a short file");
         // The question, canceled, then answered.
         async function ask(answer) {
             var p1 = posts.length, file = new File([bytesOf(restoreByte)], "restore.mpk");
@@ -375,6 +393,7 @@
                     clearInterval(poll);
                 }
                 out.notes.push("the restore's progress line " + (saw ? "showed" : "did not show") + " while it wrote");
+                await idleAgain(row, "after the restore");
             } else {
                 var st = statusText();
                 await press(cf[0], CANCEL);
