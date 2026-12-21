@@ -61,7 +61,7 @@ def ask(req):
     finally:
         s.close()
 def fetch(path, method="GET", body=None, headers=None):
-    c = http.client.HTTPConnection("10.42.0.1", 8080, timeout=8)
+    c = http.client.HTTPConnection("10.42.0.1", 8088, timeout=8)
     try:
         c.request(method, path, body=body, headers=headers or {})
         r = c.getresponse()
@@ -71,7 +71,7 @@ def fetch(path, method="GET", body=None, headers=None):
     finally:
         c.close()
 def head(length, close=False):
-    return ("POST /setup/join HTTP/1.1\r\nHost: 10.42.0.1:8080\r\nContent-Type: application/json\r\n"
+    return ("POST /setup/join HTTP/1.1\r\nHost: 10.42.0.1:8088\r\nContent-Type: application/json\r\n"
             "X-PadForge-Setup: 1\r\n%sContent-Length: %d\r\n\r\n" % ("Connection: close\r\n" if close else "", length)).encode("ascii")
 def until_closed(s, t0, limit):
     got, end = b"", "still open"
@@ -101,7 +101,7 @@ if st.get("state") != "hotspot":
 st_, body = fetch("/setup")
 say("/setup answers %s before the joins, the setup view: %s" % (st_, "yes" if body and b"<h1>Set Up Wi-Fi</h1>" in body else "no"))
 # A join that sends 7 of the 100 bytes its length promises, then nothing.
-s = socket.create_connection(("10.42.0.1", 8080), timeout=5)
+s = socket.create_connection(("10.42.0.1", 8088), timeout=5)
 s.sendall(head(100) + b'{"id": ')
 t0 = time.monotonic()
 time.sleep(2)
@@ -114,7 +114,7 @@ line = got.split(b"\r\n", 1)[0].decode("ascii", "replace") if got else "nothing"
 say("the short join: %s %.1f s after its headers, its answer %s, %d bytes" % (end, took, line, len(got)))
 # A join for a network the helper does not know, its body in two parts.
 body = json.dumps({"id": "00", "password": ""}).encode("utf-8")
-s = socket.create_connection(("10.42.0.1", 8080), timeout=5)
+s = socket.create_connection(("10.42.0.1", 8088), timeout=5)
 s.sendall(head(len(body), close=True) + body[:8])
 time.sleep(3)
 s.sendall(body[8:])

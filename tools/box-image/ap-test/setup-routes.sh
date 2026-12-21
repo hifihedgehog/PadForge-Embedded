@@ -63,8 +63,8 @@ def ask(req):
         return None
     finally:
         s.close()
-def fetch(host, path, method="GET", body=None, headers=None, host_header="10.42.0.1:8080"):
-    c = http.client.HTTPConnection(host, 8080, timeout=8)
+def fetch(host, path, method="GET", body=None, headers=None, host_header="10.42.0.1:8088"):
+    c = http.client.HTTPConnection(host, 8088, timeout=8)
     h = {"Host": host_header}
     h.update(headers or {})
     c.request(method, path, body=body, headers=h)
@@ -89,9 +89,9 @@ if st.get("state") != "hotspot":
 st_, body = http_ok("10.42.0.1", "/setup")
 say("10.42.0.1 /setup answers %s, the setup view: %s" % (st_, "yes" if body and b"<h1>Set Up Wi-Fi</h1>" in body else "no"))
 st_, body = http_ok("127.0.0.1", "/setup")
-say("127.0.0.1 /setup with Host 10.42.0.1:8080 answers %s" % st_)
+say("127.0.0.1 /setup with Host 10.42.0.1:8088 answers %s" % st_)
 st_, body = http_ok("127.0.0.1", "/setup/state")
-say("127.0.0.1 /setup/state with Host 10.42.0.1:8080 answers %s" % st_)
+say("127.0.0.1 /setup/state with Host 10.42.0.1:8088 answers %s" % st_)
 for path in ("/", "/index.html", "/ws", "/transfer/"):
     st_, body = http_ok("10.42.0.1", path)
     say("10.42.0.1 %s answers %s" % (path, st_))
@@ -126,7 +126,7 @@ wrong = secrets.token_hex(10)
 body = json.dumps({"id": mine[0]["id"], "password": wrong}).encode("utf-8")
 st_, data = http_ok("10.42.0.1", "/setup/join", "POST", body, {"Content-Type": "application/json", "X-PadForge-Setup": "1"})
 r = json.loads(data) if st_ == 200 else {}
-page = "http://%s.local:8080/" % socket.gethostname().split(".")[0]
+page = "http://%s.local:8088/" % socket.gethostname().split(".")[0]
 addr = r.get("address")
 say("wrong password: the join answers %s, accepted %s, carries a code %s%s, address %s" % (
     st_, r.get("accepted"), "yes" if "code" in r else "no",

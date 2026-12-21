@@ -566,8 +566,11 @@ static class CoreCheck
         string gadgetScript = Option(args, "--gadget");
         bool asRoot = !args.Contains("--no-sudo");
         // The page's port, held before PadForge's services start, so a
-        // listener of theirs on it is refused (PageServer.RefuseHeld).
-        int pagePort = int.TryParse(Option(args, "--port"), out int port) ? port : 8080;
+        // listener of theirs on it is refused (PageServer.RefuseHeld). It is
+        // 8088, since PadForge's Web Controller takes 8080 and 8081 by
+        // default (WebControllerServer.cs 30 and 235), and the redirect on
+        // port 80 sends a visitor here (setup-redirect).
+        int pagePort = int.TryParse(Option(args, "--port"), out int port) ? port : 8088;
         BoxModel.PageServer.HeldPort = pagePort;
         string assets = Path.GetFullPath(Option(args, "--assets") ?? Path.Combine(AppContext.BaseDirectory, "assets"));
         BoxModel.PageServer.AssetsRoot = assets;
