@@ -130,6 +130,16 @@ namespace BoxModel
             // The dialog's words that name the rows' platform say Linux
             // (PlatformWords.cs).
             PlatformWords.Apply();
+            // The box has no display (winshim.c, Displays), and PadForge
+            // reads no display as a rectangle of no size (DisplayBounds.cs
+            // 68-72 and 97). FlyoutPlacement's monitor seam gives that for
+            // the work area a window asks for (FlyoutPlacement.cs 40-43 and
+            // 162-167), as Get Profiles does to size itself
+            // (GetProfilesDialog.xaml.cs 146-181), in place of user32's
+            // monitor calls, two of which winshim.c does not answer. The
+            // page sizes and places its windows in the browser's own view
+            // (pages/profiles-get.js, sizeFor).
+            PadForge.Views.FlyoutPlacement.MonitorSeam = _ => new PadForge.Views.FlyoutPlacement.WorkArea(0, 0, 0, 0, 1.0);
             PortLink.Check();
             BoxPorts.Gadget = port();
             BoxPorts.SocketDirectory = socketDirectory;
