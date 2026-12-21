@@ -1,5 +1,7 @@
-// CoreCheck --sound [FILE...]: the box's sound (model/shims/BoundaryAudio.cs)
-// under PadForge's own sound code. Each FILE is decoded through the file
+// CoreCheck --sound SDL_LIBRARY [FILE...]: the box's sound
+// (model/shims/BoundaryAudio.cs) under PadForge's own sound code, in a
+// process readied as the box readies its own (BoxCore.Prepare), with the
+// stand-in library beside SDL_LIBRARY. Each FILE is decoded through the file
 // reader and the stream reader, the two SoundMacroService.DecodeAndCache
 // opens for a loose file and a package's sound (SoundMacroService.cs
 // 495-506), and printed: the rate, the channels, the frames, the peak and
@@ -16,9 +18,17 @@ static class SoundCheck
 {
     internal static int Run(string[] args)
     {
+        if (args.Length < 2)
+        {
+            Console.WriteLine("usage: CoreCheck --sound SDL_LIBRARY [FILE...]");
+            return 2;
+        }
+        string sdl = Path.GetFullPath(args[1]);
+        string winshim = Path.Combine(Path.GetDirectoryName(sdl), "libwinshim.so");
+        BoxModel.BoxCore.Prepare(sdl, File.Exists(winshim) ? winshim : null, Console.WriteLine);
         string played = null;
         double seconds = 0;
-        for (int i = 1; i < args.Length; i++)
+        for (int i = 2; i < args.Length; i++)
         {
             string file = args[i];
             foreach (bool stream in new[] { false, true })

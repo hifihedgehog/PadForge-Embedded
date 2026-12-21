@@ -50,7 +50,7 @@
 // With --pictures as the first argument, the program checks the box's
 // picture decoder under PadForge's own theme code and stops there
 // (PictureCheck.cs). With --sound, it decodes and plays sounds through
-// PadForge's sound code on the box's sound (SoundCheck.cs).
+// PadForge's sound code on the box's sound and stops there (SoundCheck.cs).
 //
 // PadForge starts SDL's video part (InputManager.cs 1281), and the box has no
 // display, so the check runs with SDL_VIDEO_DRIVER=dummy in its environment.
