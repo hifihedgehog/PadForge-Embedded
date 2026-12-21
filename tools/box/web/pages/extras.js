@@ -318,15 +318,13 @@
     // The On Screen group (473-515) is left out whole. The Overlays
     // (476-481 and 1771-2007), the Touchpad Overlay (482-488 and
     // 2009-2088), the Touch Controller (489-495 and 2092-2423) and the
-    // Screen Overlay (496-501 and 2424-2530) draw over the game on the
-    // PC's screen, and the box is headless. Of the Touchpad Overlay and
-    // the Touch Controller the question is: "why are these
-    // applicable in this headless device that isn't actually running the
-    // game itself?". That undoes items 3, 4 and 10 of
-    // once kept them for a display attached to
-    // the box, and the Overlays and the Screen Overlay go for the same
-    // reason. The Crosshair and the Magnifier, the group's other two, were
-    // already out.
+    // Screen Overlay (496-501 and 2424-2530) are left out, since
+    // they draw over the game on the
+    // PC's screen, and the box is headless and runs no game (parity
+    // list, Overlays page, Touchpad Overlay, Touch Controller and Screen
+    // Overlay). An earlier version of the page
+    // kept them for a display attached to the box. The
+    // Crosshair and the Magnifier, the group's other two, were already out.
     var EXTRAS = [
         {
             key: "WebController", group: "Play", symbol: "Globe24", title: W.Dashboard_WebController,

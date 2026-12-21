@@ -193,7 +193,8 @@
     // Overlay (1509-1514), the Touch Controller (1515-1520) and the Screen
     // Overlay (1521-1525) under the rule that what draws
     // over the game on the PC's screen stays off the headless box.
-    // extras.js draws none of the nine.
+    // extras.js draws none of the
+    // nine.
     function extrasOf(engine) {
         var catalog = S.extrasCatalog || [];
         var on = catalog.filter(function (x) { return engine[x.on] === true; });
