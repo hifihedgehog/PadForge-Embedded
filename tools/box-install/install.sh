@@ -296,7 +296,7 @@ install -m 0644 "$here/padforge-embedded-sysctl.conf" /etc/sysctl.d/70-padforge-
 install -d -m 0755 /etc/systemd/system.conf.d /etc/systemd/logind.conf.d
 install -m 0644 "$here/padforge-embedded-system.conf" /etc/systemd/system.conf.d/padforge-embedded.conf
 install -m 0644 "$here/padforge-embedded-logind.conf" /etc/systemd/logind.conf.d/padforge-embedded.conf
-install -m 0644 "$here/71-padforge-embedded-keys.rules" /etc/udev/rules.d/71-padforge-embedded-keys.rules
+install -m 0644 "$here/padforge-embedded-power-switch.rules" /etc/udev/rules.d/70-power-switch.rules
 systemctl mask ctrl-alt-del.target getty@tty1.service
 
 # 5. Raspberry Pi: the USB-C port as a USB device port. An image builder
