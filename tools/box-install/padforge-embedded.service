@@ -14,6 +14,13 @@ User=_padforge
 Group=_padforge
 SupplementaryGroups=input audio
 Environment=SDL_VIDEO_DRIVER=dummy
+# The rows SDL reads before it lists the controllers, a Bliss-Box port's
+# among them (gamecontrollerdb-box.txt, which install.sh puts there).
+# SDL_Quit clears the hints SDL_SetHint sets (SDL.c 764 at the SDL fork's
+# a322fcfced), and PadForge quits SDL at each stop of its engine
+# (InputManager.cs 1408 at PadForge bb59658c8), while SDL_GetHint reads the
+# environment first (SDL_hints.c 258-280).
+Environment=SDL_GAMECONTROLLERCONFIG_FILE=/usr/lib/padforge-embedded/gamecontrollerdb-box.txt
 # PadForge keeps its settings and other files beside its program
 # (App.xaml.cs 531, SettingsService.cs 251), so the box's program lives in
 # its user's home, which the user owns.

@@ -219,6 +219,10 @@ as_box mv -f "$H/.program-files.new" "$H/.program-files"
 chmod 0750 "$H"
 install -d -m 0755 "$L" "$S"
 install -m 0644 "$here/lib/libSDL3.so.0" "$L/libSDL3.so.0.new" && mv -f "$L/libSDL3.so.0.new" "$L/libSDL3.so.0"
+# The rows the box gives SDL before SDL lists the controllers, which the
+# unit names in SDL_GAMECONTROLLERCONFIG_FILE (gamecontrollerdb-box.txt
+# says why).
+install -m 0644 "$here/gamecontrollerdb-box.txt" "$L/gamecontrollerdb-box.txt"
 gcc -O2 -Wall -fvisibility=hidden -shared -fPIC -o "$L/libwinshim.so.new" "$here/src/winshim.c" -lpthread
 mv -f "$L/libwinshim.so.new" "$L/libwinshim.so"
 # The box's layer over SDL (sdlbox.c), which needs the SDL beside it. It

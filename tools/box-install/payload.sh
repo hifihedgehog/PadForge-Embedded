@@ -88,7 +88,7 @@ for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded-mod
     bootloader-settings padforge-embedded-bootloader.service setup_helper.py setup-redirect \
     padforge-embedded-setup.service padforge-embedded-setup-redirect.socket \
     padforge-embedded-setup-redirect@.service dnsmasq-setup.conf \
-    update_helper.py padforge-embedded-update.service; do
+    update_helper.py padforge-embedded-update.service gamecontrollerdb-box.txt; do
     cp "$here/$f" "$p/"
 done
 echo arm64 > "$p/arch"

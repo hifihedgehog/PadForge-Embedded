@@ -1,0 +1,30 @@
+# The rows the box gives SDL before SDL lists the controllers.
+# padforge-embedded.service names this file in SDL_GAMECONTROLLERCONFIG_FILE,
+# and SDL reads it in SDL_InitGamepadMappings (src/joystick/SDL_gamepad.c
+# 3394-3420 at the SDL fork's a322fcfced), which SDL_InitJoysticks runs
+# before the drivers list the controllers (SDL_joystick.c 1847 and 1861).
+# SDL adds a row of this file through SDL_AddGamepadMapping (SDL_gamepad.c
+# 2745-2795 and 3071-3082), as PadForge adds its own rows after SDL_Init
+# (InputManager.cs 1281-1292 and 1516-1560 at PadForge bb59658c8). So a row
+# PadForge adds later for the same controller replaces the one here, as it
+# replaces SDL's built-in row on Windows. SDL reads a line of a file only
+# when the line names the platform it runs on (2771-2782), so a line
+# without that field, such as this one, is passed over.
+#
+# A Bliss-Box port's five rows, one for each player's product and one for
+# the older 0A60, as the fork's copy of SDL_GameControllerDB gives them
+# (src/joystick/SDL_gamepad_db_community.h 306-310, zlib License, from the
+# database's commit e0e7f132d3). SDL compiles that copy for DirectInput
+# alone (SDL_gamepad_db.h 38-359). Each row here is the fork's with the
+# Linux platform field added. Without them SDL's Linux driver makes a
+# mapping of its own that puts the triggers on Z and Rz
+# (src/joystick/linux/SDL_sysjoystick.c 2256 and 2477-2541), and SDL sets
+# those axes to their minimum when it applies that mapping (SDL_gamepad.c
+# 2351-2363). A port plugged in before Read Bliss-Box Adapters goes on then
+# reads Z and Rz at 0 until they move, and through the mapping its first
+# button reads as A, where the Windows row reads it as X.
+03000000d0160000040d000000000000,4Play Adapter,a:b1,b:b3,back:b4,dpdown:b11,dpleft:b12,dpright:b13,dpup:b10,leftshoulder:b6,leftstick:b14,lefttrigger:b8,leftx:a0,lefty:a1,rightshoulder:b7,rightstick:b15,righttrigger:b9,rightx:a3,righty:a4,start:b5,x:b0,y:b2,platform:Linux,
+03000000d0160000050d000000000000,4Play Adapter,a:b1,b:b3,back:b4,dpdown:b11,dpleft:b12,dpright:b13,dpup:b10,leftshoulder:b6,leftstick:b14,lefttrigger:b8,leftx:a0,lefty:a1,rightshoulder:b7,rightstick:b15,righttrigger:b9,rightx:a3,righty:a4,start:b5,x:b0,y:b2,platform:Linux,
+03000000d0160000060d000000000000,4Play Adapter,a:b1,b:b3,back:b4,dpdown:b11,dpleft:b12,dpright:b13,dpup:b10,leftshoulder:b6,leftstick:b14,lefttrigger:b8,leftx:a0,lefty:a1,rightshoulder:b7,rightstick:b15,righttrigger:b9,rightx:a3,righty:a4,start:b5,x:b0,y:b2,platform:Linux,
+03000000d0160000070d000000000000,4Play Adapter,a:b1,b:b3,back:b4,dpdown:b11,dpleft:b12,dpright:b13,dpup:b10,leftshoulder:b6,leftstick:b14,lefttrigger:b8,leftx:a0,lefty:a1,rightshoulder:b7,rightstick:b15,righttrigger:b9,rightx:a3,righty:a4,start:b5,x:b0,y:b2,platform:Linux,
+03000000d0160000600a000000000000,4Play Adapter,a:b1,b:b3,back:b4,dpdown:b11,dpleft:b12,dpright:b13,dpup:b10,leftshoulder:b6,leftstick:b14,lefttrigger:b8,leftx:a0,lefty:a1,rightshoulder:b7,rightstick:b15,righttrigger:b9,rightx:a3,righty:a4,start:b5,x:b0,y:b2,platform:Linux,
