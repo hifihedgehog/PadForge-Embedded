@@ -22,6 +22,9 @@
                 and its music keys on 1. It sends no music key before output
                 report 6. Its descriptor is made up, and like the keyboard's
                 own it declares 16 bits of report 4, where 24 are sent.
+     p5glove0   the P5 Glove, its own reports on interface 0 or 1 and a mouse
+     p5glove1   on the other, since no source records which is which.
+                Both descriptors are made up, and the mouse never moves.
 
    Lines on standard input, with every number in hex:
 
@@ -37,7 +40,8 @@
    Usage: vendor-board DEVICE [CONTROLLER [SIZE]]     dummy_udc.1 unless
    given. SIZE is the packet of a Tacx's or a TrackIR's bulk endpoints, 40
    (64 bytes) unless given, and 0 makes them interrupt endpoints of 64 bytes,
-   since no source records their type.
+   since no source records their type. It is also the packet of the glove's
+   reports, which no source records either.
 
    Run as root with raw_gadget loaded and dummy_hcd loaded with num=2. The
    program ends when its input does, and the device disconnects. */
@@ -106,6 +110,17 @@ static const uint8_t music_keys[] = {
     0x06, 0x00, 0xff, 0x09, 0x01, 0xa1, 0x01, 0x85, 0x03, 0x26, 0xff, 0x00, 0x75, 0x08, 0x95, 0x06, 0x09, 0x02, 0x81, 0x02,
     0x85, 0x04, 0x25, 0x01, 0x75, 0x01, 0x95, 0x10, 0x09, 0x03, 0x81, 0x02,
     0x85, 0x06, 0x26, 0xff, 0x00, 0x75, 0x08, 0x95, 0x02, 0x09, 0x04, 0x91, 0x02, 0xc0
+};
+
+/* The glove's report 1, on the page and usage of Windows' own dump
+   (doc/usb-dump.txt of libp5glove 039ee24), and a mouse. */
+static const uint8_t glove[] = {
+    0x06, 0x8c, 0x00, 0x09, 0x01, 0xa1, 0x01, 0x85, 0x01, 0x15, 0x00, 0x26, 0xff, 0x00, 0x75, 0x08, 0x95, 0x17, 0x09, 0x02, 0x81, 0x02, 0xc0
+};
+static const uint8_t mouse[] = {
+    0x05, 0x01, 0x09, 0x02, 0xa1, 0x01, 0x09, 0x01, 0xa1, 0x00, 0x05, 0x09, 0x19, 0x01, 0x29, 0x03, 0x15, 0x00, 0x25, 0x01, 0x95, 0x03,
+    0x75, 0x01, 0x81, 0x02, 0x95, 0x01, 0x75, 0x05, 0x81, 0x01, 0x05, 0x01, 0x09, 0x30, 0x09, 0x31, 0x15, 0x81, 0x25, 0x7f, 0x75, 0x08,
+    0x95, 0x02, 0x81, 0x06, 0xc0, 0xc0
 };
 
 static void die(const char *what)
@@ -376,7 +391,8 @@ static bool make(const char *name, uint8_t bulk)
 {
     static const struct { const char *name; uint16_t vendor, product; } all[] = {
         { "ergodex", 0x1603, 0x0002 }, { "chmfp", 0x068E, 0x00F0 }, { "tacx1904", 0x3561, 0x1904 }, { "tacx1932", 0x3561, 0x1932 },
-        { "trackir2", 0x131D, 0x0150 }, { "trackir3", 0x131D, 0x0155 }, { "prodikeys", 0x041E, 0x2801 }
+        { "trackir2", 0x131D, 0x0150 }, { "trackir3", 0x131D, 0x0155 }, { "prodikeys", 0x041E, 0x2801 },
+        { "p5glove0", 0x0D7F, 0x0100 }, { "p5glove1", 0x0D7F, 0x0100 }
     };
     size_t i = 0;
     while (strcmp(all[i].name, name))
@@ -405,6 +421,15 @@ static bool make(const char *name, uint8_t bulk)
         add_interface(2, USB_CLASS_HID, 0, music_keys, sizeof music_keys);
         add_endpoint(0x82, USB_ENDPOINT_XFER_INT, 8);
         add_endpoint(0x03, USB_ENDPOINT_XFER_INT, 8);
+    } else if (i > 6) {
+        in_address = 0x81;
+        out_address = 0;
+        ready = true;
+        for (size_t number = 0; number < 2; number++) {
+            bool own = number == i - 7;
+            add_interface(1, USB_CLASS_HID, own ? 0 : 2, own ? glove : mouse, own ? sizeof glove : sizeof mouse);
+            add_endpoint(own ? 0x81 : 0x82, USB_ENDPOINT_XFER_INT, own ? bulk : 8);
+        }
     } else {
         uint8_t type = bulk ? USB_ENDPOINT_XFER_BULK : USB_ENDPOINT_XFER_INT, size = bulk ? bulk : 64;
         add_interface(2, USB_CLASS_VENDOR_SPEC, 0, NULL, 0);
@@ -420,7 +445,7 @@ int main(int argc, char **argv)
     struct usb_raw_init init = { .speed = USB_SPEED_FULL };
     setvbuf(stdout, NULL, _IOLBF, 0);
     if (argc < 2 || !make(argv[1], argc > 3 ? (uint8_t)strtoul(argv[3], NULL, 16) : 64)) {
-        fprintf(stderr, "ergodex, chmfp, tacx1904, tacx1932, trackir2, trackir3 or prodikeys\n");
+        fprintf(stderr, "ergodex, chmfp, tacx1904, tacx1932, trackir2, trackir3, prodikeys, p5glove0 or p5glove1\n");
         return 2;
     }
     memcpy(reply, data_reply, sizeof reply);

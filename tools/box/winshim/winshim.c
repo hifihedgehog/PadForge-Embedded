@@ -8949,6 +8949,15 @@ EXPORT BOOL SystemParametersInfoW(DWORD action, DWORD param, void *value, DWORD 
     return 0;
 }
 
+/* GetShellWindow: no shell runs on the box, so it returns NULL, as Windows
+   does without a shell process. PadForge finds the signed-in user through the
+   process that owns the shell's window (WindowsLightingState.cs 188-222),
+   and takes NULL for no user. */
+EXPORT HANDLE GetShellWindow(void)
+{
+    return NULL;
+}
+
 /* winscard: the calls PadForge reads NFC tags with (WinScard.cs 127-160), on
    pcsc-lite, Debian's smart card service, whose library has the same calls.
    The library is looked for once, by name. A box without it, or without its

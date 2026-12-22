@@ -49,6 +49,9 @@ SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="1603", ATTR{idPro
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="068e", ATTR{idProduct}=="00f0", GROUP="_padforge", MODE="0660"
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="3561", ATTR{idProduct}=="1904|1932", GROUP="_padforge", MODE="0660"
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="131d", ATTR{idProduct}=="0150|0155", GROUP="_padforge", MODE="0660"
+# The P5 glove, a HID device that the kernel leaves without a hidraw node.
+# The same reader reads it (sdlbox/p5glove.c).
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0d7f", ATTR{idProduct}=="0100", GROUP="_padforge", MODE="0660"
 # A 3Dconnexion puck is read by PadForge's own reader over its hidraw node
 # (SpaceMouseService.cs). One whose axes report a place gets the joystick mark
 # as it appears, and the kernel's Logitech driver turns a SpaceNavigator into
