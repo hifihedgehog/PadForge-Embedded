@@ -98,7 +98,7 @@ cp -r "$C/work-payload/out/." "$p/app/"
 # The speech recognizer beside the program, where .NET looks for the libvosk
 # that Vosk.dll calls.
 cp "$inputs/vosk/libvosk.so" "$p/app/libvosk.so"
-for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded-modprobe.conf padforge-embedded.service 70-padforge-embedded.rules dkms.conf \
+for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded-modprobe.conf padforge-embedded.service 70-padforge-embedded.rules padforge-embedded-pads.rules dkms.conf \
     padforge-embedded-power-switch.rules padforge-embedded-polkit.rules padforge-embedded-sysctl.conf padforge-embedded-system.conf padforge-embedded-logind.conf \
     bootloader-settings padforge-embedded-bootloader.service setup_helper.py setup-redirect \
     padforge-embedded-setup.service padforge-embedded-setup-redirect.socket \
@@ -108,7 +108,7 @@ for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded-mod
 done
 echo arm64 > "$p/arch"
 git -C "$repo" show "HEAD:tools/box/winshim/winshim.c" > "$p/src/winshim.c"
-for f in sdlbox.c sdlbox.h icade.c usio.c; do
+for f in sdlbox.c sdlbox.h icade.c usio.c gip.c; do
     git -C "$repo" show "HEAD:tools/box/sdlbox/$f" > "$p/src/sdlbox/$f"
 done
 for f in windows/SDL_icade_proto.c windows/SDL_icade_proto.h hidapi/SDL_hidapi_usio_proto.c hidapi/SDL_hidapi_usio_proto.h; do

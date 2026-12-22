@@ -30,6 +30,11 @@ SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0ae4", ATTR{idPro
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="1c06", ATTR{idProduct}=="77a7", GROUP="_padforge", MODE="0660"
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="046d", ATTR{idProduct}=="c229", GROUP="_padforge", MODE="0660"
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0403", ATTR{idProduct}=="cb48", GROUP="_padforge", MODE="0660"
+# Microsoft's wired Xbox One, Elite and Series pads, which SDL's own driver
+# reads through libusb (sdlbox/gip.c). Any other maker's stays with the
+# kernel's xpad, and so does the pad the box presents to itself on a test
+# board's loopback, dummy_hcd.0.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="045e", ATTR{idProduct}=="02d1|02dd|02e3|02ea|0b00|0b12", DEVPATH!="/devices/platform/dummy_hcd.0/*", GROUP="_padforge", MODE="0660"
 # Raw Gadget's node, which the bridge opens to play the box's device on the
 # USB device controller, goes to the box's group alone.
 KERNEL=="raw-gadget", GROUP="_padforge", MODE="0660"

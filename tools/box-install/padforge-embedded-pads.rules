@@ -1,0 +1,15 @@
+# Installed as /etc/udev/rules.d/49-padforge-embedded.rules by install.sh, so
+# it runs before 50-udev-default.rules and 60-input-id.rules.
+#
+# SDL's own driver reads Microsoft's wired Xbox One, Elite and Series pads
+# (sdlbox/gip.c), and takes each from the kernel's xpad about 0.1 s after it
+# is plugged in. Two things would come first. PadForge would list the pad
+# through xpad's event node and then lose that device again. And udev's own
+# input_id opens the node, at which xpad starts the pad, so the pad never
+# tells SDL its firmware version. So the event node and the joystick node of
+# such a pad wait here, open to root alone, until SDL has the pad and they
+# are gone. After one second they open as they always did, and a pad that SDL
+# did not take is read through xpad. The pad the box itself presents has one
+# USB interface in place of a real pad's three, and it does not wait.
+ACTION=="add", SUBSYSTEM=="input", KERNEL=="event*|js*", DRIVERS=="xpad", ATTRS{bInterfaceSubClass}=="47", ENV{PADFORGE_WAIT}="1"
+ENV{PADFORGE_WAIT}=="1", ATTRS{idVendor}=="045e", ATTRS{idProduct}=="02d1|02dd|02e3|02ea|0b00|0b12", ATTRS{bNumInterfaces}=="*3", PROGRAM="/bin/sh -c 'for i in 0 1 2 3 4 5 6 7 8 9; do [ -e /sys$devpath ] || exit 0; sleep 0.1; done'"

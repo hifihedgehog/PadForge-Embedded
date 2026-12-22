@@ -49,6 +49,9 @@ bool SDL_SetJoystickVirtualButton(SDL_Joystick *joystick, int button, bool down)
 bool SDL_SetJoystickVirtualHat(SDL_Joystick *joystick, int hat, uint8_t value);
 SDL_Joystick *SDL_GetJoystickFromID(SDL_JoystickID id);
 SDL_JoystickID SDL_GetJoystickID(SDL_Joystick *joystick);
+uint16_t SDL_GetJoystickVendor(SDL_Joystick *joystick);
+uint16_t SDL_GetJoystickProduct(SDL_Joystick *joystick);
+uint16_t SDL_GetJoystickProductVersion(SDL_Joystick *joystick);
 void SDL_LockJoysticks(void);
 void SDL_UnlockJoysticks(void);
 
@@ -68,8 +71,11 @@ uint16_t SDL_crc16(uint16_t crc, const void *data, size_t length);
 #define SDL_HINT_JOYSTICK_HIDAPI "SDL_JOYSTICK_HIDAPI"
 #define SDL_HINT_JOYSTICK_HIDAPI_USIO "SDL_JOYSTICK_HIDAPI_USIO"
 #define SDL_HINT_JOYSTICK_HIDAPI_USIO_LAYOUT "SDL_JOYSTICK_HIDAPI_USIO_LAYOUT"
+#define SDL_HINT_HIDAPI_LIBUSB_WHITELIST "SDL_HIDAPI_LIBUSB_WHITELIST" /* 1278 */
+#define SDL_HINT_JOYSTICK_HIDAPI_GIP "SDL_JOYSTICK_HIDAPI_GIP"         /* 3824 */
 typedef void (*SDL_HintCallback)(void *userdata, const char *name, const char *old_value, const char *new_value);
 const char *SDL_GetHint(const char *name);
+bool SDL_SetHint(const char *name, const char *value); /* 6589 */
 bool SDL_GetHintBoolean(const char *name, bool default_value);
 bool SDL_AddHintCallback(const char *name, SDL_HintCallback callback, void *userdata);
 
@@ -105,6 +111,10 @@ const char *keep_text(const char *text);
 /* The library NAME that lies beside this one, opened. */
 void *open_beside(const char *name);
 
+/* A number the kernel gives for a USB device in FILE of its folder in
+   /sys/bus/usb/devices, or -1. */
+int read_number(const char *folder, const char *file, int base);
+
 /* The readers: the iCade's (icade.c) and the Namco USIO's (usio.c). start
    follows SDL_Init, look runs before each update of SDL's joysticks, and
    stop comes before SDL_Quit. */
@@ -114,5 +124,12 @@ void icade_stop(void);
 void usio_start(void);
 void usio_look(void);
 void usio_stop(void);
+
+/* Microsoft's wired Xbox pads (gip.c). gip_start runs before SDL_Init, and
+   gip_settle after it and after SDL_Quit. gip_version is the firmware version
+   of a pad that SDL has none for, or 0. */
+void gip_start(void);
+void gip_settle(void);
+uint16_t gip_version(SDL_Joystick *joystick);
 
 #endif
