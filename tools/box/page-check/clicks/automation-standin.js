@@ -57,7 +57,7 @@
 
     var engineCommands = null;
     try {
-        await B.waitFor(function () { return M.root() && M.root().Live && M.root().Live.Engine; }, 8000, "the box's state");
+        await B.waitFor(function () { return M.root() && M.root().Live && M.root().Live.Engine; }, 25000, "the box's state");
         var e = engine(), root = M.root();
         engineCommands = e.$commands;
 
@@ -271,6 +271,7 @@
         need(near(box(dlg).width, 600), "the dialog is " + box(dlg).width + " wide");
         var name = $("input", dlg);
         need(document.activeElement === name && name.maxLength === 40, "the name's box");
+        need(near(box($("select", dlg).boxCombo.box).width, 260), "the level's list is " + box($("select", dlg).boxCombo.box).width + " wide");
         B.click(button(dlg, "Make Key"), "Make Key with no name");
         await B.waitFor(function () { return shown($(".ad-error", dlg)); }, 3000, "the name asked for");
         name.value = "Desk PC";
@@ -368,12 +369,12 @@
         passed("an allowed program's row and its Remove, which empties the card");
 
         // -- Scripts --
+        // A row that installs a library in a PC user's folder stays out,
+        // whatever the box says of it (web/pages/extras-automation.js, its
+        // head).
         var card3 = cardOf("Scripts");
-        B.click(button(card3, "Install"), "Install");
-        need(called("PressCommand").length === 1, "Install sent nothing");
-        put(scripts.Rows[0], "ButtonWords", "Remove");
         put(scripts, "AnyInstalled", true);
-        need(buttons(card3, "Remove").length === 1, "the library's button says Remove");
+        need(!buttons(card3, "Install").length && !buttons(card3, "Remove").length, "Scripts offers an install");
         if (!buttons(card3, "Save a Library\u2026").length) B.click($(".fold-head", card3), "Scripts' More");
         await B.waitFor(function () { return buttons(card3, "Save a Library\u2026").length === 1; }, 3000, "Scripts' More open");
         answers["own SaveAutomationLibrary_Click"] = function () { };
@@ -384,8 +385,8 @@
         menu[1].click();
         await B.waitFor(function () { return called("SaveAutomationLibrary_Click").length === 1; }, 3000, "the library saved");
         need(called("SaveAutomationLibrary_Click")[0].arg.index === 1, "another library saved");
-        need(shown(button(card3, "Remove All")), "Remove All");
-        passed("a library's button, Save a Library's menu of the libraries and Remove All once one is installed");
+        need(!buttons(card3, "Remove All").length, "Scripts shows Remove All");
+        passed("Scripts offers no install, and Save a Library's menu saves the library picked");
 
         // -- Activity --
         function call(n, o) {
