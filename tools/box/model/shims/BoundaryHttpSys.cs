@@ -80,16 +80,19 @@ internal static class BoundaryHttpSys
     }
 
     /// <summary>The certificate bound to the port, or null when none is. The
-    /// listener asks under its manager's lock, which is never taken while
-    /// s_lock is held.</summary>
+    /// listener asks each time it opens the port, under its manager's lock,
+    /// which is never taken while s_lock is held. It opens the port once more
+    /// for an instant when it is closed after a stop, as PadForge does
+    /// (HttpListener.Managed.cs 68-93 and 125-156, HttpEndPointManager.cs
+    /// 149-164 and 203-214).</summary>
     static X509Certificate2 BoundTo(int port)
     {
         X509Certificate2 cert;
         lock (s_lock)
             cert = s_bound.TryGetValue(port, out Binding b) ? CertificateOf(b.Hash) : null;
         PadForge.Engine.SdlDiagLog.WriteLine(cert != null
-            ? $"WEBTLS port {port} serves its bound certificate"
-            : $"WEBTLS port {port} has no bound certificate");
+            ? $"WEBTLS the listener opens port {port} with its certificate"
+            : $"WEBTLS the listener opens port {port} with no certificate");
         return cert;
     }
 
