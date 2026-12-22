@@ -14,8 +14,9 @@
 // (PictureFrames.Scripts), with the glyphs each one misses, and then every
 // string of every PadForge language, laid out as a screen's text, with the
 // characters that have no glyph. It fails when a font file the box names
-// does not load or a character has no glyph. --fonts reads Debian's fonts
-// from a folder other than /usr/share/fonts/truetype.
+// does not load, a language has no strings of its own or a character has no
+// glyph. --fonts reads Debian's fonts from a folder other than
+// /usr/share/fonts/truetype.
 using System.Diagnostics;
 using System.Windows.Media;
 using PadForge.Common.Themes;
@@ -86,7 +87,7 @@ static class PictureCheck
             Console.WriteLine("script " + name + " glyphs missing " + none.Count + ", drawn by " + BoxModel.BoxText.FontsOf(Screen(text, System.Globalization.CultureInfo.CurrentUICulture).Layout));
         }
         missing += Languages();
-        Console.WriteLine("RESULT " + (missing == 0 ? "every script and language has its glyphs" : missing + " fonts or characters are missing"));
+        Console.WriteLine("RESULT " + (missing == 0 ? "every script and language has its glyphs" : missing + " fonts, languages or characters are missing"));
         return missing == 0 ? 0 : 1;
     }
 
@@ -104,8 +105,11 @@ static class PictureCheck
         foreach (var language in PadForge.Common.LanguageCatalog.All)
         {
             var culture = language.Culture;
-            var set = PadForge.Resources.Strings.Strings.ResourceManager.GetResourceSet(culture, true, true);
-            if (set == null) { Console.WriteLine("language " + language.Tag + " has no strings"); missing++; continue; }
+            // English is the program's own, and every other language has a
+            // satellite assembly.
+            var own = language.Tag == "en-US" ? System.Globalization.CultureInfo.InvariantCulture : culture;
+            var set = PadForge.Resources.Strings.Strings.ResourceManager.GetResourceSet(own, true, false);
+            if (set == null) { Console.WriteLine("language " + language.Tag + " has no strings of its own, so it shows English"); missing++; continue; }
             var none = new SortedSet<int>();
             foreach (System.Collections.DictionaryEntry entry in set)
             {

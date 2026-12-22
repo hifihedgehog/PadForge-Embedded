@@ -16,4 +16,21 @@
     <Reference Include="HIDMaestro.Core"><HintPath>$(HMCoreDll)</HintPath></Reference>
     <Reference Include="PadForge.Engine"><HintPath>$(PfEngineDll)</HintPath></Reference>
   </ItemGroup>
+  <!-- PadForge's languages, one satellite assembly each beside BoxModel.
+       A published program takes a referenced project's satellites from the
+       folders whose names .NET knows as cultures, which leaves out fj, tlh
+       and 18 more, and the box showed English for them. This adds the ones
+       that search passed over. -->
+  <Target Name="PublishEveryLanguage" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <_ModelDll Include="@(_ResolvedProjectReferencePaths)" Condition="'%(Filename)' == 'BoxModel'" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_ModelFolder>@(_ModelDll->'%(RootDir)%(Directory)')</_ModelFolder>
+    </PropertyGroup>
+    <ItemGroup>
+      <_ModelLanguage Include="$(_ModelFolder)**/BoxModel.resources.dll" Exclude="@(ResolvedFileToPublish->'%(FullPath)')" />
+      <ResolvedFileToPublish Include="@(_ModelLanguage)" RelativePath="%(RecursiveDir)%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
 </Project>
