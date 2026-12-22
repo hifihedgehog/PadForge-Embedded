@@ -30,6 +30,13 @@ SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0ae4", ATTR{idPro
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="1c06", ATTR{idProduct}=="77a7", GROUP="_padforge", MODE="0660"
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="046d", ATTR{idProduct}=="c229", GROUP="_padforge", MODE="0660"
 SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="0403", ATTR{idProduct}=="cb48", GROUP="_padforge", MODE="0660"
+# Vendor USB devices that SDL reads on Windows alone and the box's own
+# reader reads here (sdlbox/vendorusb.c): the Ergodex DX1, the CH Products
+# Multi-Function Panel, the Tacx T1904 and T1932, and the TrackIR 2 and 3.
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="1603", ATTR{idProduct}=="0002", GROUP="_padforge", MODE="0660"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="068e", ATTR{idProduct}=="00f0", GROUP="_padforge", MODE="0660"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="3561", ATTR{idProduct}=="1904|1932", GROUP="_padforge", MODE="0660"
+SUBSYSTEM=="usb", ENV{DEVTYPE}=="usb_device", ATTR{idVendor}=="131d", ATTR{idProduct}=="0150|0155", GROUP="_padforge", MODE="0660"
 # Raw Gadget's node, which the bridge opens to play the box's device on the
 # USB device controller, goes to the box's group alone.
 KERNEL=="raw-gadget", GROUP="_padforge", MODE="0660"
