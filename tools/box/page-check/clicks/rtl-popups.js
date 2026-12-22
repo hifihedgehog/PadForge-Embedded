@@ -4,9 +4,9 @@
 // where the two lines run differently (wpf Popup.cs 2345-2358 and
 // 2389-2396 at 3cff265), so there a popup lines up on its target's right
 // edge. Run it on a box whose language reads right to left, with a slot
-// listed. It writes nothing to the box: each popup it opens is closed by
-// Escape, the stand-ins it makes are removed and the combo box's width is
-// put back.
+// listed. The box keeps its settings: each popup the run opens is closed
+// by Escape, the stand-ins it makes are removed, and the combo box's width
+// and the group Settings showed are put back.
 // - placePopup (pages/pad-kit.js) under an element, at a point and under
 //   the pointer's box, as the chips' tooltips use it: the content's right
 //   on the element's right, on the point and on the box's left. With both
@@ -20,7 +20,10 @@
 (async function () {
     "use strict";
     var B = window.BoxClick, K = window.BoxPadKit;
-    var out = B.result("MainWindow.xaml"), made = [], fails = [], narrowed = null, start = location.hash;
+    var M = window.padforge && window.padforge.model;
+    var out = B.result("MainWindow.xaml"), made = [], fails = [], narrowed = null, group = null, start = location.hash;
+
+    function settings() { var r = M && M.root(); return r && r.Main && r.Main.Settings; }
 
     function near(a, b) { return Math.abs(a - b) <= 1.5; }
     function stand(css) {
@@ -84,6 +87,13 @@
 
         B.step("a combo box's list");
         location.hash = "#/settings";
+        // Data and Privacy has no combo box, so General is shown for this.
+        var held = await B.waitFor(settings, 10000, "Main.Settings");
+        group = held.SelectedSettingsGroup;
+        if (group && group !== "General") {
+            M.set(held, "SelectedSettingsGroup", "General");
+            await B.waitFor(function () { return settings().SelectedSettingsGroup === "General"; }, 5000, "the General group");
+        }
         // The box that stands farthest right, so its list has room to its
         // left. The list moves back onto the view with the margin of 30
         // WPF-UI gives it, from the right edge or else the left
@@ -148,6 +158,7 @@
     } finally {
         made.forEach(function (d) { d.remove(); });
         if (narrowed) narrowed.el.style.width = narrowed.width;
+        if (group && settings() && settings().SelectedSettingsGroup !== group) M.set(settings(), "SelectedSettingsGroup", group);
         location.hash = start;
     }
     return out;

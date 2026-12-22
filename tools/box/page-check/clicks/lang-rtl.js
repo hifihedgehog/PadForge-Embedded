@@ -21,7 +21,7 @@
     var out = B.result("Common/TextDirection.cs");
     var TAG = typeof args.tag === "string" && args.tag ? args.tag : "ar";
     var TRIED = "padforge-language-load";
-    var s0 = null, tab0 = null, frame = null, padId = null;
+    var s0 = null, g0 = null, tab0 = null, frame = null, padId = null;
 
     function list(v) { return Array.isArray(v) ? v : []; }
     function q(sel, root) { return (root || document).querySelector(sel); }
@@ -316,6 +316,12 @@
         var s = await B.waitFor(function () { return vm(); }, 20000, "Main.Settings");
         s0 = s.SelectedLanguage;
         if (typeof s0 !== "string" || !s0) throw new Error("SelectedLanguage is not a culture name on the box");
+        // The tile face and the combo boxes this reads stand in General.
+        g0 = s.SelectedSettingsGroup;
+        if (g0 && g0 !== "General") {
+            M.set(s, "SelectedSettingsGroup", "General");
+            await B.waitFor(function () { return vm().SelectedSettingsGroup === "General"; }, 5000, "the General group");
+        }
         var lang = list(s.AvailableLanguages).filter(function (l) { return l && l.Tag === TAG; })[0];
         if (!lang || lang.IsRightToLeft !== true) throw new Error("the catalog has no right-to-left " + TAG + " row");
 
@@ -410,9 +416,11 @@
                 else M.set(vm(), "SelectedLanguage", s0);
                 put.push("SelectedLanguage");
             }
+            if (g0 && vm() && vm().SelectedSettingsGroup !== g0) { M.set(vm(), "SelectedSettingsGroup", g0); put.push("SelectedSettingsGroup"); }
             await B.sleep(2000);
             var f3 = await B.fresh(), still = [];
             if (s0 && f3.get(vm().$id, "SelectedLanguage") !== s0) still.push("SelectedLanguage");
+            if (g0 && f3.get(vm().$id, "SelectedSettingsGroup") !== g0) still.push("SelectedSettingsGroup");
             if (padId != null && tab0 != null && f3.get(padId, "SelectedConfigTab") !== tab0) still.push("SelectedConfigTab");
             try { sessionStorage.removeItem(TRIED); } catch (e) { }
             out.notes.push("clean-up: put back " + (put.length ? put.join(", ") : "nothing") + ". A fresh connection reads "

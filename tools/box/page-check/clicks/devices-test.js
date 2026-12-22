@@ -62,7 +62,16 @@
         }
         var title = card.querySelector(".dv-test-title");
         if (!title || title.textContent !== "Test Inputs") throw new Error("the card's title reads " + (title && title.textContent));
-        var gamepad = vm.ShowGamepadTest === true, pad = card.querySelector(".dv-gamepad");
+        // The box empties the card's members at a pick and fills them after,
+        // and the page draws them at its next frame. The card is read once
+        // its kind has held still for half a second.
+        var pad = card.querySelector(".dv-gamepad"), kind = null, since = 0;
+        await B.waitFor(function () {
+            var now = [shown(pad), vm.ShowGamepadTest === true, list(vm.RawAxes).length, list(vm.RawButtons).length].join("/");
+            if (now !== kind) { kind = now; since = Date.now(); }
+            return Date.now() - since > 500;
+        }, 8000, "the card to hold still after the pick");
+        var gamepad = vm.ShowGamepadTest === true;
         if (shown(pad) !== gamepad) throw new Error("the gamepad test is " + (shown(pad) ? "shown" : "hidden") + " while ShowGamepadTest is " + gamepad);
         out.notes.push("kind: " + (gamepad ? "gamepad" : "other") + ", axes " + list(vm.RawAxes).length + ", buttons " + list(vm.RawButtons).length
             + ", hats " + list(vm.RawPovs).length + ", gyro " + (vm.HasGyroData === true) + ", accel " + (vm.HasAccelData === true)

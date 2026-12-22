@@ -139,7 +139,7 @@
             throw new Error("the catalog's head differs from PadForge's words");
         // The count is the catalog's (pages/extras.js, counted): how many of
         // its extras are on, of how many it shows, in Extras_OnCount_Format.
-        var cat = window.BoxShell.extrasCatalog || [];
+        var cat = window.BoxShell.extrasOffered();
         var catOn = cat.filter(function (x) { return e()[x.on] === true; }).length;
         if (q("#page-extras .ex-count").textContent !== W.count.replace("{0}", String(catOn)).replace("{1}", String(cat.length)))
             throw new Error("the count differs from the catalog's");

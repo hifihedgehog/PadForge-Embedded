@@ -26,13 +26,13 @@
     }
     try {
         B.deadline(110000);
-        await B.waitFor(function () { return dash() && S.extrasCatalog && S.navItems; }, 30000, "the graph");
+        await B.waitFor(function () { return dash() && S.extrasOffered && S.navItems; }, 30000, "the graph");
         if (S.navItems().length === 0) {
             M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: null });
             await B.waitFor(function () { return S.navItems().length === 1; }, 20000, "the controller");
             made = S.navItems()[0].PadIndex;
         }
-        var all = S.extrasCatalog, some = all.filter(function (x) { return x.key !== "RemoteLink"; });
+        var all = S.extrasOffered(), some = all.filter(function (x) { return x.key !== "RemoteLink"; });
         for (var i = 0; i < some.length; i++) {
             was.push([some[i].on, dash()[some[i].on]]);
             await put(some[i].on, false);
