@@ -251,12 +251,14 @@
         input.autocomplete = "off";
         input.placeholder = W.Workshop_SearchPlaceholder;
         input.setAttribute("aria-label", W.Workshop_SearchPlaceholder);
+        input.setAttribute("data-accepts-return", "");
         search.appendChild(input);
         src.watch(d, "GameSearchBoxText", liveText(src, input, function (t) {
             if (shown === v) src.set(d, "GameSearchBoxText", t);
         }, function () { return str(d.GameSearchBoxText); }));
         // GameSearchBox_KeyDown (464-470): Enter searches now, and Save
-        // never hears it.
+        // never hears it, since the dialog leaves Enter to a part marked
+        // data-accepts-return (pages/profiles.js, dialogKeys).
         input.addEventListener("keydown", function (e) {
             if (e.key !== "Enter" || e.isComposing) return;
             e.preventDefault();
@@ -300,6 +302,7 @@
         box.setAttribute("role", "listbox");
         box.setAttribute("aria-label", W.Workshop_Games);
         box.setAttribute("data-ui", "ScrollViewer");
+        box.setAttribute("data-accepts-return", "");
         function picked() { return typeof d.GameListSelectedIndex === "number" ? d.GameListSelectedIndex : -1; }
         function pick(i) {
             if (i !== picked()) call(v, "GameList_SelectionChanged", { Index: i, Name: rows[i].textContent });
