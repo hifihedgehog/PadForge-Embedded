@@ -25,7 +25,8 @@
 // CoreCheck --link SDL_LIBRARY --real, with a peer's address on its input,
 // asks the board's own BlueZ instead: a computer that holds a link to this
 // one stands in for the controller's radio, and each
-// caller ends that link in turn. The peer makes it again after each.
+// caller ends that link in turn. The peer makes it again after each. Then
+// the hold of a Low Energy pad runs on the same link.
 //
 // It prints names, never an address, and fails a case whose log line held
 // one.
@@ -412,25 +413,65 @@ static class LinkCheck
         pad.Pad.DevicePath = wired.Node;
         Ends("the sound's drop behind a wired pad", true, peer, () => Sound(pad));
         pad.Pad.DevicePath = radio;
+        Hold(peer);
+    }
+
+    static bool Up(long peer) => Peer(peer).Any(d => d.Connected);
+
+    static IEnumerable<PairBus.Device> Peer(long peer)
+        => PairBus.AllDevices().Where(d => PairBus.Bytes(d.Address) is { } b && unchecked((long)BoxWii.Value(b)) == peer);
+
+    /// <summary>Whether the link comes up within the time.</summary>
+    static bool Comes(long peer, double seconds)
+    {
+        var wait = Stopwatch.StartNew();
+        while (!Up(peer) && wait.Elapsed.TotalSeconds < seconds) Thread.Sleep(100);
+        return Up(peer);
+    }
+
+    /// <summary>The hold of a Low Energy pad, on the peer's classic link:
+    /// the link ends at once, the peer cannot make it again while the hold is
+    /// on, and it can once the hold is off. BlueZ keeps the record of a
+    /// device that was blocked, so the check removes it.</summary>
+    static void Hold(long peer)
+    {
+        if (!Comes(peer, 40))
+        {
+            Check("the hold | the peer made no link", false);
+            return;
+        }
+        string path = Peer(peer).First().Path;
+        try
+        {
+            bool taken = BoxLink.LocateNode(out uint node, @"BTHLEDEVICE\" + path) == 0 && BoxLink.DisableNode(node) == 0;
+            Thread.Sleep(500);
+            bool gone = !Up(peer), back = Comes(peer, 15);
+            bool freed = BoxLink.EnableNode(node) == 0, up = Comes(peer, 30);
+            Check("the hold | the link is " + (gone ? "gone" : "still up") + ", " + (back ? "came back" : "stayed away for 15 s")
+                + " under it, and " + (up ? "came back" : "stayed away") + " after it", taken && gone && !back && freed && up);
+        }
+        finally
+        {
+            PairBus.Invoke(path.Substring(0, path.LastIndexOf('/')), PairBus.AdapterIface, "RemoveDevice", 10000, "o",
+                (ref MessageWriter w) => w.WriteObjectPath(path));
+        }
+        Check("the peer's record is removed", !Peer(peer).Any());
     }
 
     /// <summary>One caller against a link that is up: whether the link was
     /// gone within 5 s of it.</summary>
     static void Ends(string name, bool wanted, long peer, Action caller)
     {
-        bool Up() => PairBus.AllDevices().Any(d => d.Connected && PairBus.Bytes(d.Address) is { } b && unchecked((long)BoxWii.Value(b)) == peer);
-        var wait = Stopwatch.StartNew();
-        while (!Up() && wait.Elapsed.TotalSeconds < 40) Thread.Sleep(100);
-        if (!Up())
+        if (!Comes(peer, 40))
         {
             Check(name + " | the peer made no link", false);
             return;
         }
         Fresh();
         caller();
-        wait.Restart();
-        while (Up() && wait.Elapsed.TotalSeconds < (wanted ? 5 : 1)) Thread.Sleep(20);
-        bool up = Up();
+        var wait = Stopwatch.StartNew();
+        while (Up(peer) && wait.Elapsed.TotalSeconds < (wanted ? 5 : 1)) Thread.Sleep(20);
+        bool up = Up(peer);
         Check(name + " | the link is " + (up ? "still up" : "gone") + " | longest pass " + s_longest.ToString("F1") + " ms", up != wanted);
         Threads();
     }
