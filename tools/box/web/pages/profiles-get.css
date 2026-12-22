@@ -68,6 +68,133 @@
 .gp-dialog .gp-cold-hosts { margin-top: 10px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; line-height: 18px; text-align: start; }
 .gp-dialog .ui-button.gp-enable { min-width: 90px; margin-top: 14px; }
 
+/* Past the cold state (CommunityConfigsPanel.xaml 231-729): the games or a
+   game's configs in a column 380 wide, 20 beside it What Comes Across in
+   the rest, each as tall as the panel. */
+.gp-dialog .gp-workshop { flex: 1 1 auto; align-self: stretch; min-height: 0; display: flex; gap: 20px; }
+.gp-dialog .gp-column { flex: 0 0 380px; min-width: 0; display: flex; flex-direction: column; }
+.gp-dialog .gp-room { position: relative; flex: 1 1 auto; min-height: 0; margin-top: 8px; }
+.gp-dialog .gp-list { box-sizing: border-box; height: 100%; overflow-x: hidden; overflow-y: auto; }
+
+/* The search fields (GetProfilesDialog.xaml 78-99 and the panel's
+   456-480): 36 tall beside the tabs, taking the line's room from a basis
+   of 260, and 32 over the configs, corners 6, the field's fill inside the
+   steel line, 10 at the sides, the ember caret. */
+.gp-dialog .gp-search { box-sizing: border-box; display: flex; align-items: center; padding: 0 10px; border: var(--Hairline) solid var(--SteelLineBrush); border-radius: 6px; background: var(--SteelFieldBrush); cursor: text; }
+.gp-dialog .gp-search-games { flex: 1 0 260px; height: 36px; font-size: 14px; }
+.gp-dialog .gp-search-configs { flex: none; height: 32px; margin-top: 8px; font-size: 13px; }
+.gp-dialog .gp-search > .stroke-icon { flex: none; margin-inline-end: 8px; color: var(--TextFillColorSecondaryBrush); }
+.gp-dialog .gp-search > input { flex: 1 1 auto; min-width: 0; width: 0; padding: 0; border: 0; background: transparent; color: var(--TextFillColorPrimaryBrush); caret-color: var(--EmberBrush); font: inherit; }
+.gp-dialog .gp-search > input::placeholder { color: var(--TextFillColorTertiaryBrush); opacity: 1; }
+.gp-dialog .gp-search > input:focus-visible { outline: none; }
+
+/* The heads: Games and its count on one baseline (285-287), and the
+   game's name, cut short, its count 4 after it and Search Games at the
+   line's end (443-464), QuietTextButton 28 tall with 8 at its sides. */
+.gp-dialog .gp-games-head { flex: none; color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
+.gp-dialog .gp-head-name { color: var(--TextFillColorPrimaryBrush); font-size: 15px; font-weight: 600; }
+.gp-dialog .gp-game-head { flex: none; display: flex; align-items: center; }
+.gp-dialog .gp-game-name { min-width: 48px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--TextFillColorPrimaryBrush); font-size: 15px; font-weight: 600; line-height: 20px; }
+.gp-dialog .gp-game-count { flex: none; margin-inline-start: 4px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; line-height: 20px; }
+.gp-dialog .ui-button.gp-back { flex: none; min-height: 28px; margin-inline-start: auto; padding: 0 8px; border-color: transparent; background: transparent; color: var(--TextFillColorPrimaryBrush); font-size: 13px; }
+.gp-dialog .ui-button.gp-back:hover { background: var(--SteelRaisedBrush); }
+.gp-dialog .gp-back > .stroke-icon { margin-inline-end: 6px; }
+
+/* PickRow (142-193): 12 over and under and 14 at the sides, corners 8,
+   the band fill inside a soft edge, 8 under it. The pointer brings the
+   edge forward, and the picked row takes the picked fill inside an ember
+   edge. While the bar shows, a row ends 16 before the list's edge. */
+.gp-dialog .gp-pick { box-sizing: border-box; margin-bottom: 8px; padding: 12px 14px; border: var(--Hairline) solid var(--SteelLineSoftBrush); border-radius: 8px; background: var(--SteelBandBrush); color: var(--TextFillColorPrimaryBrush); cursor: pointer; }
+.gp-dialog .gp-list[data-ui-bar] > .gp-pick { margin-inline-end: 16px; }
+.gp-dialog .gp-pick:hover { border-color: var(--SteelLineBrush); }
+.gp-dialog .gp-pick.picked { border-color: var(--EmberBrush); background: var(--EmberCardPickBrush); }
+.gp-dialog .gp-pick:focus-visible { outline-offset: -2px; }
+.gp-dialog .gp-pick-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
+.gp-dialog .gp-pick-line { min-height: 1.33em; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+/* A game's cover (303-333), 30 by 45, corners 4. */
+.gp-dialog .gp-game { display: flex; align-items: center; }
+.gp-dialog .gp-cover { position: relative; flex: none; box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 30px; height: 45px; overflow: hidden; border: var(--Hairline) solid var(--SteelLineSoftBrush); border-radius: 4px; background: linear-gradient(149deg, #1C2430, #12161E); color: rgba(255, 255, 255, 0.545); font-size: 12px; }
+.gp-dialog .gp-cover > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.gp-dialog .gp-cover > img.whole { object-fit: contain; }
+.gp-dialog .gp-pick-words { flex: 1 1 auto; min-width: 0; margin-inline-start: 10px; }
+
+/* The chips (77-132 and 481-505): 26 tall at the least, corners 13, 10 at
+   the sides, 6 after and under each, the raised fill inside the pill line,
+   and the picked fill inside an ember edge with ember words while on. */
+.gp-dialog .gp-chips { flex: none; display: flex; flex-wrap: wrap; align-items: center; min-width: 0; }
+.gp-dialog .gp-sort { margin-top: 8px; }
+.gp-dialog .gp-tags { margin-top: 2px; }
+.gp-dialog .gp-sort-words { margin: 0 8px 6px 0; margin-inline: 0 8px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
+.gp-dialog .gp-chip { display: inline-flex; align-items: center; box-sizing: border-box; min-height: 26px; margin: 0; margin-bottom: 6px; margin-inline-end: 6px; padding: 0 10px; border: var(--Hairline) solid var(--SteelPillLineBrush); border-radius: 13px; background: var(--SteelRaisedBrush); color: var(--TextFillColorSecondaryBrush); font: inherit; font-size: 12px; cursor: pointer; }
+.gp-dialog .gp-chip[aria-pressed="true"] { border-color: var(--EmberBrush); background: var(--EmberCardPickBrush); color: var(--EmberHotBrush); }
+.gp-dialog .gp-sort-mark { margin-inline-start: 5px; font-size: 9px; opacity: 0.7; }
+
+/* A config's tags (520-551), PillChip (App.xaml 1140) on ChipSteel
+   (ControllerIcons.xaml 91-101), 6 before each: the Steam Deck's cold,
+   and Legacy in the wait gold. */
+.gp-dialog .gp-config-line { display: flex; align-items: center; min-width: 0; }
+.gp-dialog .gp-config-line > .gp-pick-name { flex: 1 1 auto; }
+.gp-dialog .gp-tag { flex: none; box-sizing: border-box; display: inline-flex; align-items: center; min-height: 22px; margin-inline-start: 6px; padding: 0 9px; border: var(--Hairline) solid var(--SteelPillLineBrush); border-radius: 11px; background: var(--SteelRaisedBrush); color: var(--TextFillColorSecondaryBrush); font-size: 12px; white-space: nowrap; }
+.gp-dialog .gp-tag.cold { border-color: var(--InputChipEdgeBrush); color: var(--ColdBrush); }
+.gp-dialog .gp-tag.legacy { border-color: var(--WaitEdgeBrush); background: var(--WaitWellBrush); color: var(--WaitBrush); }
+.gp-dialog .gp-found { flex: none; min-height: 1.33em; margin-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
+.gp-dialog .gp-more { flex: none; margin-top: 6px; pointer-events: none; }
+
+/* What stands in the middle of a list's room (386-425, 519-545 and
+   692-727). */
+.gp-dialog .gp-fill { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; margin: 0; pointer-events: none; }
+.gp-dialog .gp-fill > * { pointer-events: auto; }
+.gp-dialog .gp-fill-title { font-size: 14px; font-weight: 600; text-align: center; }
+.gp-dialog .gp-fill-body { max-width: 280px; margin-top: 8px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; text-align: center; overflow-wrap: break-word; }
+.gp-dialog .gp-fill.wide .gp-fill-body { max-width: 340px; }
+.gp-dialog .gp-fill.pane .gp-fill-body { max-width: 380px; }
+.gp-dialog .gp-fill .gp-tag { margin: 0; }
+.gp-dialog .gp-fill .gp-tag + .gp-fill-body { max-width: 360px; margin-top: 10px; }
+.gp-dialog .gp-fill-caption { margin-top: 10px; color: var(--TextFillColorSecondaryBrush); font-size: 12px; text-align: center; }
+.gp-dialog .gp-hint { color: var(--TextFillColorTertiaryBrush); font-size: 13px; text-align: center; overflow-wrap: break-word; }
+.gp-dialog .ui-button.gp-retry { min-width: 90px; margin-top: 12px; }
+
+/* The forge bar (13-71): a track of 170 by 5 with corners of 3 in the
+   raised fill, and in it the ember segment, 68 wide, which crosses it from
+   the left in 1.4 s, slow at both ends, over and over. With animations off
+   it holds still at the left. */
+.gp-dialog .gp-forge { position: relative; box-sizing: border-box; width: 170px; height: 5px; overflow: hidden; border-radius: 3px; background: var(--SteelRaisedBrush); direction: ltr; }
+.gp-dialog .gp-forge > div { position: absolute; left: 0; top: 0; width: 68px; height: 5px; border-radius: 3px; background: linear-gradient(90deg, var(--Ember00Color), var(--EmberColor) 50%, var(--Ember00Color)); animation: gp-forge-sweep 1.4s cubic-bezier(0.37, 0, 0.63, 1) infinite; }
+@keyframes gp-forge-sweep { from { left: -68px; } to { left: 170px; } }
+@media (prefers-reduced-motion: reduce) { .gp-dialog .gp-forge > div { animation: none; } }
+
+/* What Comes Across (556-729): corners 10, 16 in, the band fill inside a
+   soft edge. Its head's parts wrap, 16 between them and 10 between lines,
+   the title taking the room from a basis of 160. */
+.gp-dialog .gp-across { flex: 1 1 0; box-sizing: border-box; min-width: 0; display: flex; flex-direction: column; padding: 16px; border: var(--Hairline) solid var(--SteelLineSoftBrush); border-radius: 10px; background: var(--SteelBandBrush); }
+.gp-dialog .gp-across-head { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.gp-dialog .gp-across-title { flex: 1 0 160px; color: var(--TextFillColorPrimaryBrush); font-size: 15px; font-weight: 600; }
+.gp-dialog .gp-group { flex: none; display: flex; align-items: center; }
+.gp-dialog .gp-group-words { flex: none; margin-inline-end: 10px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+.gp-dialog .gp-across-status { color: var(--TextFillColorTertiaryBrush); font-size: 13px; overflow-wrap: break-word; }
+.gp-dialog .gp-layers { flex: none; display: flex; align-items: flex-start; margin-top: 12px; }
+.gp-dialog .gp-layers > .gp-group-words { margin-top: 4px; }
+.gp-dialog .gp-across > .gp-room { margin-top: 12px; }
+.gp-dialog .gp-result[data-ui-bar] { padding-inline-end: 16px; }
+.gp-dialog .gp-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.gp-dialog .gp-stat { box-sizing: border-box; min-width: 0; padding: 8px 12px; border: var(--Hairline) solid var(--SteelLineSoftBrush); border-radius: 8px; background: var(--SteelBandBrush); }
+.gp-dialog .gp-stat-num { color: var(--TextFillColorPrimaryBrush); font-family: var(--DisplayFontFamily); font-size: 18px; font-variant-numeric: tabular-nums; }
+.gp-dialog .gp-stat-words { color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
+.gp-dialog .gp-stats + div { margin-top: 12px; }
+/* The pane's three rows (194-235). */
+.gp-dialog .gp-band { display: flex; align-items: center; margin: 12px 0 4px; padding: 5px 9px; border: var(--Hairline) solid var(--EmberEdgeBrush); border-radius: 6px; background: var(--EmberCardPickBrush); }
+.gp-dialog .gp-band-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--EmberHotBrush); font-size: 13px; font-weight: 600; }
+.gp-dialog .gp-band-count { flex: none; margin-inline-start: 8px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
+.gp-dialog .gp-control { display: flex; align-items: center; margin: 10px 0 4px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; font-weight: 600; }
+.gp-dialog .gp-control > span { flex: none; margin-inline-end: 8px; }
+.gp-dialog .gp-control::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--SteelLineSoftBrush); }
+.gp-dialog .gp-binding { display: flex; align-items: center; margin: 5px 0; font-size: 13px; }
+.gp-dialog .gp-dot { flex: none; width: 7px; height: 7px; margin-inline-end: 10px; border-radius: 50%; }
+.gp-dialog .gp-binding > span:not(.gp-dot) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gp-dialog .gp-binding-source { flex: none; max-width: 240px; margin-inline-end: 10px; color: var(--ColdBrush); }
+.gp-dialog .gp-binding-target { flex: 1 1 0; min-width: 0; color: var(--TextFillColorPrimaryBrush); }
+.gp-dialog .gp-binding-reason { flex: none; max-width: 220px; margin-inline-start: 10px; color: var(--TextFillColorTertiaryBrush); font-size: 12px; }
+
 /* Import a File (135-178): the drop tile fills the body, 24 at its sides
    and 16 over and under, and the reason a file was refused goes 10 under
    it, 13 in the wait gold, wrapping. */
