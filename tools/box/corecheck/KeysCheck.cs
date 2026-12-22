@@ -216,6 +216,8 @@ static class KeysCheck
 
         // Text.
         string all = new(Enumerable.Range(0x20, 95).Select(i => (char)i).ToArray());
+        // The pair is there long before a first press.
+        Thread.Sleep(1500);
         long asked = Stopwatch.GetTimestamp();
         Text(all);
         Settle(k);

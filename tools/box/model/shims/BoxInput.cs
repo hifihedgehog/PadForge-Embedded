@@ -347,6 +347,7 @@ namespace BoxModel
 
         private void Loop()
         {
+            Warm();
             while (!_stop)
             {
                 if (Interlocked.Exchange(ref _letGo, 0) != 0) LetGoOfAll();
@@ -367,6 +368,17 @@ namespace BoxModel
                     TellOnce("box-input: " + e.GetType().Name + ": " + e.Message);
                 }
             }
+        }
+
+        /// <summary>Builds the tables and compiles most of the code a first
+        /// key press needs, so that it does not wait for them. An empty
+        /// state sends nothing.</summary>
+        private void Warm()
+        {
+            UsKeys.TryGet(' ', out _);
+            default(KeySet).With('A', true).Usages();
+            _keyboard.Submit(0, 0, 0, 0, KbmCause.AllOwn);
+            _mouse.AddMotion(0, 0, OutputCause.Own);
         }
 
         private void LetGoOfAll()
