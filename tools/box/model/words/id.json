@@ -147,7 +147,7 @@
   "Box_KeysHeld_NoRoom": "Kontroler virtual tidak menyisakan ruang untuk tombol, teks, dan input mouse. Pilih preset lain atau matikan satu kontroler virtual untuk mengirimnya.",
   "Box_Layout": "Tata letak",
   "Box_Layout_Alone": "Antarmuka gamepad saja",
-  "Box_Layout_Four": "Empat antarmuka, seperti kontroler yang dijual di toko",
+  "Box_Layout_Four": "Empat antarmuka, seperti kontroler di toko",
   "Devices_GunCalibrateTooltip": "Mengubah layar ini menjadi putih dan menampilkan empat target secara bergantian. Arahkan light gun ke setiap target di CRT-nya, lalu tarik pelatuk. Light gun harus tersambung ke perangkat ini.",
   "Devices_WiiAimCalibrated": "Dikalibrasi untuk sebuah layar.",
   "Devices_WiiCalibrateTooltip": "Menampilkan empat target di layar ini secara bergantian. Dari tempat Anda bermain, arahkan Wii Remote ke setiap target lalu tekan B. Remote harus tersambung ke perangkat ini.",
