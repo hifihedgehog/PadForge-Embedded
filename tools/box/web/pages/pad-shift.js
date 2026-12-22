@@ -15,9 +15,11 @@
 // and the page under it takes no
 // press and no focus.
 //
-// Not drawn: Record beside each input (InputRecordButton and
-// ChordSecondRecordButton, 136-138 and 167-169), whose calls the box does
-// not take.
+// Record beside each input (InputRecordButton and ChordSecondRecordButton,
+// 136-138 and 167-169) runs PadForge's recorder on the box, which hears the
+// slot's own online devices. The input it hears comes back as the picked
+// one, and the box tells the page when a recording ends by itself
+// (ShiftDialog.cs, HearRecording).
 //
 // Delete Layer closes the window, and the box then asks PadForge's confirm
 // (PadPage.xaml.cs 3460-3464), as a layer tab's Delete does. The box holds
@@ -31,8 +33,9 @@
 
     // PadForge's words (Resources/Strings/Strings.resx, bb59658c8, line by
     // key): every key the window's markup names, in the order it first
-    // names it, and the three hints Save shows (ShiftActivatorDialog.xaml.cs
-    // 924, 931 and 946).
+    // names it, the three hints Save shows (ShiftActivatorDialog.xaml.cs
+    // 924, 931 and 946), and Stop, which a Record button says while it
+    // records (781).
     var SW = BoxWords({
         Pad_Shift_Delete: "Delete Layer", // 4077
         Common_Cancel: "Cancel", // 63
@@ -40,6 +43,7 @@
         Pad_Shift_NameLabel: "Name", // 4046
         Pad_Shift_LayerName: "Layer Name", // 4045
         Pad_Shift_ChooseInput: "Choose an Input", // 4052
+        Common_Record: "Record", // 107
         Common_Clear: "Clear", // 109
         Pad_Shift_AxisThreshold: "Axis Threshold", // 4084
         Pad_Shift_UnmappedControls: "Unmapped Controls", // 4053
@@ -77,7 +81,8 @@
         Pad_ResetLightbarBlue: "Reset Blue", // 3762
         Pad_Shift_HintNameRequired: "Layer name is required.", // 4065
         Pad_Shift_HintNameDuplicate: "A layer with that name already exists on this slot.", // 4066
-        Pad_Shift_HintInputRequired: "Pick an activator input." // 4067
+        Pad_Shift_HintInputRequired: "Pick an activator input.", // 4067
+        Common_Stop: "Stop" // 105
     });
 
     var NS = "http://www.w3.org/2000/svg";
@@ -225,10 +230,34 @@
         return select;
     }
 
+    // Record beside an input's picker (136-138, 167-169): DialogRecordButton
+    // (Dialogs.xaml 100-102), which is the pages' RecordButton (App.xaml
+    // 1103-1110) with the dialogs' corners. Its face is RecordFace
+    // (1089-1102): the ember dot and Record, and a square and Stop while the
+    // window's button holds the stop glyph, E71A. The same word names it
+    // for a screen reader (ShowRecording, ShiftActivatorDialog.xaml.cs
+    // 778-782). A press starts a recording, and the next one ends it.
+    var GLYPH_STOP = String.fromCharCode(0xE71A);
+    function recordButton(v, Kit, glyph, command) {
+        var d = v.obj, src = v.src;
+        var b = button("sh-record", null);
+        el("span", "sh-record-mark", null, b);
+        var word = el("span", null, null, b);
+        function draw() {
+            var stopping = d[glyph] === GLYPH_STOP;
+            b.classList.toggle("stop", stopping);
+            word.textContent = stopping ? SW.Common_Stop : SW.Common_Record;
+            b.setAttribute("aria-label", word.textContent);
+        }
+        draw();
+        src.watch(d, glyph, draw);
+        return Kit.commandButton(src, b, d, command);
+    }
+
     // An input's row (119-146, 150-176): its label, which follows the mode
     // (InputLabel and ChordLabel, ApplyModeVisibility 817-879), the
-    // picker, and Clear, DialogClearButton (Dialogs.xaml 94-98), the quiet
-    // reset look 10 after the picker in the row's flow, its X drawn 1.2
+    // picker, Record, and Clear, DialogClearButton (Dialogs.xaml 94-98), the
+    // quiet reset look 10 after Record in the row's flow, its X drawn 1.2
     // wide in the button's own color. The label's words name the picker
     // for a screen reader (127).
     function inputRow(v, Kit, o) {
@@ -260,7 +289,7 @@
         clear.title = SW.Common_Clear;
         clear.setAttribute("aria-label", SW.Common_Clear);
         clear.appendChild(strokeGlyph("M 4,4 L 12,12 M 12,4 L 4,12", 16, 1.2));
-        row.add(words, holder, slot);
+        row.add(words, holder, recordButton(v, Kit, o.glyph, o.record), slot);
         row.picker = select;
         return row;
     }
@@ -619,12 +648,14 @@
 
         rows.InputRow = inputRow(v, Kit, {
             label: "InputLabelText", groups: "InputComboGroups", picked: "InputComboSelectedItem",
-            placeholder: "InputPlaceholderVisible", tip: "InputComboToolTip", clear: "InputClear_Click"
+            placeholder: "InputPlaceholderVisible", tip: "InputComboToolTip", clear: "InputClear_Click",
+            glyph: "InputRecordButtonContent", record: "InputRecord_Click"
         });
         v.input = rows.InputRow.picker;
         rows.ChordSecondRow = inputRow(v, Kit, {
             label: "ChordLabelText", groups: "ChordSecondComboGroups", picked: "ChordSecondComboSelectedItem",
-            placeholder: "ChordSecondPlaceholderVisible", tip: "ChordSecondComboToolTip", clear: "ChordSecondClear_Click"
+            placeholder: "ChordSecondPlaceholderVisible", tip: "ChordSecondComboToolTip", clear: "ChordSecondClear_Click",
+            glyph: "ChordSecondRecordButtonContent", record: "ChordSecondRecord_Click"
         });
         v.chord = rows.ChordSecondRow.picker;
         rows.AxisThresholdRow = sliderRow(v, Kit, {
