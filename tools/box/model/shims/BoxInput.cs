@@ -27,10 +27,12 @@ namespace BoxModel
     /// with it. The layout is the shim's own, asked key by key (winshim.c,
     /// ToUnicodeEx), so the box has one copy of it. The box cannot see which
     /// layout the computer it plugs into has, and US is the layout a plain
-    /// keyboard is made for.</summary>
+    /// keyboard is made for. Its user can pick another
+    /// (<see cref="LayoutKeys"/>).</summary>
     internal static class UsKeys
     {
         private const int VkShift = 0x10;
+        private static readonly IntPtr Us = (IntPtr)KeyboardLayouts.Us;
         private static readonly Dictionary<char, (byte Vk, bool Shift)> s_keys = Build();
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
@@ -51,11 +53,107 @@ namespace BoxModel
                     // The number pad types digits too, but only while the
                     // computer's Num Lock is on.
                     if (vk is >= 0x60 and <= 0x6F) continue;
-                    if (ToUnicodeEx(vk, 0, state, text, text.Length, 0, IntPtr.Zero) == 1 && text[0] >= ' ' && text[0] != 0x7F)
+                    if (ToUnicodeEx(vk, 0, state, text, text.Length, 0, Us) == 1 && text[0] >= ' ' && text[0] != 0x7F)
                         keys.TryAdd(text[0], ((byte)vk, shift));
                 }
             }
             return keys;
+        }
+    }
+
+    /// <summary>Each character's keys on a layout the box's user picked
+    /// (KeyboardLayouts.cs): one press, or an accent's and then a letter's.
+    /// The shim is asked key by key, as PadForge's On-Screen Keyboard asks
+    /// Windows (OskWindows.cs 59-86), once with Caps Lock off and once with it
+    /// on, since layouts differ in what it does.</summary>
+    internal sealed class LayoutKeys
+    {
+        /// <summary>One press: the key, and whether Shift and AltGr go with
+        /// it.</summary>
+        internal readonly record struct Press(byte Vk, bool Shift, bool AltGr);
+
+        // MAPVK_VSC_TO_VK_EX and MAPVK_VK_TO_VSC_EX, and ToUnicodeEx's flag
+        // that leaves a waiting accent alone.
+        private const uint ScanToKey = 3, KeyToScan = 4, LeaveAccent = 4;
+        private const int VkShift = 0x10, VkControl = 0x11, VkMenu = 0x12, VkCapital = 0x14, VkSpace = 0x20;
+
+        private static LayoutKeys s_last;
+
+        private readonly uint _layout;
+        private readonly Dictionary<char, Press[]> _plain, _caps;
+
+        private LayoutKeys(uint layout)
+        {
+            _layout = layout;
+            _plain = Build((IntPtr)(int)layout, false);
+            _caps = Build((IntPtr)(int)layout, true);
+        }
+
+        /// <summary>The keys of <paramref name="layout"/>, made the first
+        /// time it types.</summary>
+        internal static LayoutKeys Of(uint layout)
+        {
+            var keys = Volatile.Read(ref s_last);
+            if (keys?._layout != layout) Volatile.Write(ref s_last, keys = new LayoutKeys(layout));
+            return keys;
+        }
+
+        /// <summary>The usage a key index sends on the picked layout. On the
+        /// US one it is the key's US position (KbmHidKeyMap.Nominal), as the
+        /// box sent every key before it had a pick.</summary>
+        internal static KbmHidKeyMap.HidKey UsageOf(int index) =>
+            KeyboardLayouts.Current == KeyboardLayouts.Us ? KbmHidKeyMap.Nominal(index) : KbmHidKeyMap.Resolve(index);
+
+        internal bool TryGet(char c, bool caps, out Press[] presses) => (caps ? _caps : _plain).TryGetValue(c, out presses);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int ToUnicodeEx(uint vk, uint scan, byte[] state, [Out] char[] text, int size, uint flags, IntPtr layout);
+
+        [DllImport("user32.dll")]
+        private static extern uint MapVirtualKeyExW(uint code, uint type, IntPtr layout);
+
+        /// <summary>A character that takes the fewest presses first, and of
+        /// those the one with the fewest modifiers.</summary>
+        private static Dictionary<char, Press[]> Build(IntPtr layout, bool caps)
+        {
+            var found = new Dictionary<char, Press[]>();
+            var accents = new List<(char Accent, Press Press)>();
+            var presses = new List<Press>();
+            var text = new char[4];
+            for (int level = 0; level < 4; level++)
+                for (uint scan = 1; scan < 0x80; scan++)
+                {
+                    uint vk = MapVirtualKeyExW(scan, ScanToKey, layout);
+                    // The key PadForge sends for this code has to be this one.
+                    // The number pad's have codes of their own (0x47 to 0x53)
+                    // and type digits only while Num Lock is on.
+                    if (vk is 0 or > 0xFE || scan is >= 0x47 and <= 0x53 || MapVirtualKeyExW(vk, KeyToScan, layout) != scan
+                        || KbmHidKeyMap.ScanKeyOf(KbmHidKeyMap.Resolve((int)vk, layout)) != scan) continue;
+                    presses.Add(new Press((byte)vk, (level & 1) != 0, (level & 2) != 0));
+                }
+            int Types(Press p, uint flags)
+            {
+                var state = new byte[256];
+                if (p.Shift) state[VkShift] = 0x80;
+                if (p.AltGr) state[VkControl] = state[VkMenu] = 0x80;
+                if (caps) state[VkCapital] = 1;
+                return ToUnicodeEx(p.Vk, 0, state, text, text.Length, flags, layout);
+            }
+            bool Shows() => text[0] >= ' ' && text[0] != 0x7F;
+            foreach (var p in presses)
+            {
+                int n = Types(p, LeaveAccent);
+                if (n == 1 && Shows()) found.TryAdd(text[0], new[] { p });
+                else if (n < 0 && !accents.Exists(a => a.Accent == text[0])) accents.Add((text[0], p));
+            }
+            foreach (var (_, accent) in accents)
+            {
+                Types(accent, 0);
+                foreach (var p in presses)
+                    if (Types(p, LeaveAccent) == 1 && Shows()) found.TryAdd(text[0], new[] { accent, p });
+                Types(new Press(VkSpace, false, false), 0);
+            }
+            return found;
         }
     }
 
@@ -91,15 +189,16 @@ namespace BoxModel
             return s;
         }
 
-        /// <summary>The usages the keys send, each once: two keys can share
-        /// one, as Shift and Left Shift do (KbmHidKeyMap.cs, BuildFixed).</summary>
+        /// <summary>The usages the keys send on the picked layout, each once:
+        /// two keys can share one, as Shift and Left Shift do
+        /// (KbmHidKeyMap.cs, BuildFixed).</summary>
         public HashSet<int> Usages()
         {
             var usages = new HashSet<int>();
             for (int i = 0; i < 256; i++)
                 if (Has(i))
                 {
-                    var u = KbmHidKeyMap.Nominal(i);
+                    var u = LayoutKeys.UsageOf(i);
                     if (!u.IsNone) usages.Add(u.Page << 16 | u.Usage);
                 }
             return usages;
@@ -191,7 +290,9 @@ namespace BoxModel
     /// <para>Text comes as characters (KEYEVENTF_UNICODE), which a USB
     /// keyboard cannot send. Each goes out as its key on the US layout
     /// (<see cref="UsKeys"/>), with Shift where it needs it, and is let go
-    /// before the next. Held modifiers are let go while text is typed and
+    /// before the next. On another layout the box's user picked it goes out
+    /// as its keys there (<see cref="LayoutKeys"/>), with AltGr or after its
+    /// accent where it needs them. Held modifiers are let go while text is typed and
     /// pressed again after it, since Windows types a character whatever is
     /// held. A character with no key on that layout is left out.</para>
     /// </summary>
@@ -206,7 +307,7 @@ namespace BoxModel
         private const int WheelDelta = 120;
         // Enter with the extended flag is the number pad's, which PadForge
         // keeps at index 0x88 (RawInputListener.cs 2010 and 2028).
-        private const int VkReturn = 0x0D, NumpadEnter = 0x88, VkLShift = 0xA0;
+        private const int VkReturn = 0x0D, NumpadEnter = 0x88, VkLShift = 0xA0, VkRMenu = 0xA5;
 
         // A device that has sent nothing for this long has nothing more to
         // send.
@@ -274,8 +375,8 @@ namespace BoxModel
             _latched = latched;
             _line = line;
             // The box has no window whose layout a key follows, so each key
-            // is its US position's (KbmHidKeyMap.Nominal).
-            _keyboard = new KbmHidKeyboard(_keys, keyCaps, keyboardId, InputManager.MaxPads, KbmHidKeyMap.Nominal);
+            // is the picked layout's.
+            _keyboard = new KbmHidKeyboard(_keys, keyCaps, keyboardId, InputManager.MaxPads, LayoutKeys.UsageOf);
             _mouse = new KbmHidMouse(_moves, mouseCaps, mouseId, InputManager.MaxPads);
             _thread = new Thread(Loop) { IsBackground = true, Name = "BoxTyping" };
             _thread.Start();
@@ -482,24 +583,39 @@ namespace BoxModel
             bool down = (flags & KeyUp) == 0;
             EndText();
             if (index > 255) return;
-            if (down)
+            if (down && !Sends(index))
             {
-                var usage = KbmHidKeyMap.Nominal(index);
-                bool sends = usage.IsKeyboard ? usage.Usage <= 0xFF && _keyCaps.CanSendKey((byte)usage.Usage)
-                    : usage.IsConsumer && _keyCaps.CanSendConsumer(usage.Usage);
-                if (!sends)
-                {
-                    TellOnce($"box-input: the box's keyboard has no key for {(VirtualKey)index}, so it is not pressed");
-                    return;
-                }
+                TellOnce($"box-input: the box's keyboard has no key for {(VirtualKey)index}, so it is not pressed");
+                return;
             }
             if (_held.Has(index) == down) return;
             _held = _held.With(index, down);
             Put(_held);
         }
 
-        /// <summary>One character: its key down, then up. A pair of
-        /// surrogates is one character, and has no key.</summary>
+        private bool Sends(int index)
+        {
+            var usage = LayoutKeys.UsageOf(index);
+            return usage.IsKeyboard ? usage.Usage <= 0xFF && _keyCaps.CanSendKey((byte)usage.Usage)
+                : usage.IsConsumer && _keyCaps.CanSendConsumer(usage.Usage);
+        }
+
+        /// <summary>The presses that type a character on the picked layout, or
+        /// null when it has no key there. Caps Lock on the computer turns a
+        /// letter's case around, and the keyboard's light tells it.</summary>
+        private LayoutKeys.Press[] PressesOf(char c)
+        {
+            bool caps = ((_keyboard.Leds ?? HMKeyboardLeds.None) & HMKeyboardLeds.CapsLock) != 0;
+            uint layout = KeyboardLayouts.Current;
+            if (layout == KeyboardLayouts.Us)
+                return UsKeys.TryGet(c, out var key)
+                    ? new[] { new LayoutKeys.Press(key.Vk, key.Shift ^ (caps && char.IsAsciiLetter(c)), false) } : null;
+            return LayoutKeys.Of(layout).TryGet(c, caps, out var presses) && Array.TrueForAll(presses, p => Sends(p.Vk)) ? presses : null;
+        }
+
+        /// <summary>One character: its key down, then up, after its accent's
+        /// where it has one. A pair of surrogates is one character, and has no
+        /// key.</summary>
         private void Type(char c)
         {
             if (char.IsHighSurrogate(c))
@@ -509,24 +625,26 @@ namespace BoxModel
             }
             int point = char.IsLowSurrogate(c) && _high != default ? char.ConvertToUtf32(_high, c) : c;
             _high = default;
-            if (point > 0xFFFF || !UsKeys.TryGet(c, out var key))
+            if (point > 0xFFFF || PressesOf(c) is not { } presses)
             {
-                TellOnce("box-input: a Text Block's character U+" + point.ToString("X4") + " has no key on the US layout, so it is left out");
+                TellOnce("box-input: a Text Block's character U+" + point.ToString("X4") + " has no key on the "
+                    + KeyboardLayouts.NameOf(KeyboardLayouts.Current) + " layout, so it is left out");
                 return;
             }
-            // Caps Lock on the computer turns a letter's case around, and the
-            // keyboard's light tells it.
-            bool caps = ((_keyboard.Leds ?? HMKeyboardLeds.None) & HMKeyboardLeds.CapsLock) != 0;
-            bool shift = key.Shift ^ (caps && char.IsAsciiLetter(c));
             _typing = true;
-            // A held key the text needs is let go and stays so: pressed again
-            // it would type once more.
-            _held = _held.With(key.Vk, false);
-            var rest = _held.WithoutModifiers();
-            Put(rest);
-            var press = rest.With(key.Vk, true);
-            Put(shift ? press.With(VkLShift, true) : press);
-            Put(rest);
+            foreach (var press in presses)
+            {
+                // A held key the text needs is let go and stays so: pressed
+                // again it would type once more.
+                _held = _held.With(press.Vk, false);
+                var rest = _held.WithoutModifiers();
+                Put(rest);
+                var down = rest.With(press.Vk, true);
+                if (press.Shift) down = down.With(VkLShift, true);
+                if (press.AltGr) down = down.With(VkRMenu, true);
+                Put(down);
+                Put(rest);
+            }
         }
 
         /// <summary>The held modifiers go down again after the text.</summary>

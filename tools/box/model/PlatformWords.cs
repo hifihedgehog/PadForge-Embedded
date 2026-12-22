@@ -374,6 +374,9 @@ internal static class PlatformWords
         ["Box_Bluetooth_ShowLine"] = "Type it on the device, then press Enter there.",
         ["Box_Bluetooth_PairAsk_Format"] = "Let {0} pair with this device?",
         ["Box_Bluetooth_ConnectAsk_Format"] = "Let {0} connect to this device?",
+        ["Box_KeyboardLayout"] = "Keyboard Layout",
+        ["Box_KeyboardLayout_Desc"] = "Choose the layout the connected computer uses, so that mapped keys " +
+            "and macro text come out right.",
         ["Box_Layout"] = "Layout",
         ["Box_Layout_Alone"] = "Gamepad interface alone",
         ["Box_Layout_Four"] = "Four interfaces, as a retail pad",
