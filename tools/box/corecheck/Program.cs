@@ -56,6 +56,8 @@
 // first visit's view, and stops there (LanguageCheck.cs). With --sound, it decodes and
 // plays sounds through
 // PadForge's sound code on the box's sound and stops there (SoundCheck.cs).
+// --host-sound counts what a computer plays to the presented DualSense
+// (HostSoundCheck.cs).
 // --peer-sound plays a Remote Link peer's sound on a Sony pad (SoundCheck.cs).
 // --apex4 sends a picture to an Apex 4's Controller Screen (Apex4Check.cs).
 // --capture runs several captures of one microphone at once (CaptureCheck.cs).
@@ -69,6 +71,11 @@
 // callers against a stand-in for BlueZ and stops there (LinkCheck.cs).
 // --kbm checks what a Keyboard + Mouse slot with nothing picked presents, on a
 // stand-in port (KbmCheck.cs).
+// --midi reads MIDI bytes as the box reads a MIDI device (MidiCheck.cs).
+// --keys checks what the box's own keyboard and mouse send for a macro's keys,
+// text and clicks (KeysCheck.cs).
+// With --web it is PadForge's web helper, which serves the network door and
+// which the box starts itself (model/shims/BoxDoor.cs).
 //
 // PadForge starts SDL's video part (InputManager.cs 1281), and the box has no
 // display, so the check runs with SDL_VIDEO_DRIVER=dummy in its environment.
@@ -102,6 +109,7 @@ static class CoreCheck
     static int Main(string[] args)
     {
         if (args.Length > 0 && args[0] == "--pictures") return PictureCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--host-sound") return HostSoundCheck.Run(args);
         if (args.Length > 0 && args[0] == "--art") return ArtCheck.Run(args);
         if (args.Length > 0 && args[0] == "--languages") return LanguageCheck.Run(args);
         if (args.Length > 0 && args[0] == "--sound") return SoundCheck.Run(args);
@@ -115,6 +123,19 @@ static class CoreCheck
         if (args.Length > 0 && args[0] == "--hid") return HidCheck.Run(args);
         if (args.Length > 0 && args[0] == "--presets") return PresetCheck.Run(args);
         if (args.Length > 0 && args[0] == "--link") return LinkCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--midi") return MidiCheck.Run(args);
+        if (args.Length > 0 && args[0] == "--keys") return KeysCheck.Run(args);
+        // PadForge's web helper, which its web door starts as this program with
+        // --web (WebDoor.cs 275, Program.cs of PadForge.App). It says what it
+        // cannot do on its error stream.
+        if (args.Length > 0 && args[0] == "--web") return PadForge.Services.Automation.Web.WebHelper.Run();
+        // No other switch comes first: PadForge's own (--install, --mcp,
+        // --send) belong to Windows, and the check below deletes the settings.
+        if (args.Length > 0 && args[0].StartsWith('-'))
+        {
+            Console.Error.WriteLine("The box has no " + args[0] + ".");
+            return 2;
+        }
         if (args.Length < 1)
         {
             Console.WriteLine("usage: CoreCheck SDL_LIBRARY [SECONDS] [--keep] [--gadget GADGET_RUN_SH] [--pad-path DEVICE_PATH]");
@@ -291,9 +312,10 @@ static class CoreCheck
     /// sample lines first. Then the slot gets motor values as PadForge's
     /// test rumble writes them, into VibrationStates
     /// (InputManager.Step5.VirtualDevices.cs 322-324), and the port reports
-    /// its link down as the bridge's reset line does. The slot's two motor
-    /// values and its final ones must read zero for 4.5 s, with nothing
-    /// plugged out and the slot's virtual controller kept. A second Xbox
+    /// its link down as the bridge's reset line does. The slot's four motor
+    /// values, the triggers' among them, and its final ones must read zero
+    /// for 4.5 s, with nothing plugged out and the slot's virtual controller
+    /// kept. A second Xbox
     /// slot is then added and the two swapped, which moves the port's
     /// controller to the second slot's pad (RerouteVirtualControllersForReorder,
     /// RetargetToPad): the stop must set that pad's values to zero and leave
@@ -426,26 +448,29 @@ static class CoreCheck
     /// <summary>One stop: <paramref name="pad"/>'s motors set (unless
     /// <paramref name="set"/> is false) and <paramref name="other"/>'s set
     /// to other values, the port's link reported down, then 18 reads 250 ms
-    /// apart. Holds when every read finds the pad's two motor values and its
-    /// final ones at zero, the other pad's values kept, no plug or unplug,
-    /// and the pad's virtual controller the same object.</summary>
+    /// apart. Holds when every read finds the pad's four motor values and
+    /// its final ones at zero, the other pad's values kept, no plug or
+    /// unplug, and the pad's virtual controller the same object.</summary>
     static bool StopHolds(BoxModel.BoxCore core, InputManager engine, CheckGadget gadget, int pad, int other,
         string name, bool set = true)
     {
         static string Motors(PadForge.Engine.Vibration v) =>
-            v == null ? "null" : v.LeftMotorSpeed.ToString("X4") + "/" + v.RightMotorSpeed.ToString("X4");
+            v == null ? "null" : v.LeftMotorSpeed.ToString("X4") + "/" + v.RightMotorSpeed.ToString("X4")
+                + " triggers " + v.LeftTriggerMotorSpeed.ToString("X4") + "/" + v.RightTriggerMotorSpeed.ToString("X4");
+        static void Set(PadForge.Engine.Vibration v, ushort left, ushort right, ushort leftTrigger, ushort rightTrigger)
+        {
+            v.LeftMotorSpeed = left;
+            v.RightMotorSpeed = right;
+            v.LeftTriggerMotorSpeed = leftTrigger;
+            v.RightTriggerMotorSpeed = rightTrigger;
+        }
+        static bool Are(PadForge.Engine.Vibration v, ushort left, ushort right, ushort leftTrigger, ushort rightTrigger) =>
+            v.LeftMotorSpeed == left && v.RightMotorSpeed == right
+                && v.LeftTriggerMotorSpeed == leftTrigger && v.RightTriggerMotorSpeed == rightTrigger;
         var raw = engine.VibrationStates;
         var final = engine.FinalVibrationStates;
-        if (set)
-        {
-            raw[pad].LeftMotorSpeed = 0x4040;
-            raw[pad].RightMotorSpeed = 0xC0C0;
-        }
-        if (other >= 0)
-        {
-            raw[other].LeftMotorSpeed = 0x2020;
-            raw[other].RightMotorSpeed = 0x6060;
-        }
+        if (set) Set(raw[pad], 0x4040, 0xC0C0, 0x3030, 0x9090);
+        if (other >= 0) Set(raw[other], 0x2020, 0x6060, 0x1010, 0x5050);
         core.Pump(TimeSpan.FromMilliseconds(600));
         Console.WriteLine("MOTORSTOP " + name + ", before: pad " + pad + " raw " + Motors(raw[pad]) + " final " + Motors(final[pad])
             + (other >= 0 ? " | pad " + other + " raw " + Motors(raw[other]) + " final " + Motors(final[other]) : "") + " at " + Now());
@@ -456,9 +481,8 @@ static class CoreCheck
         for (int i = 0; i < 18; i++)
         {
             core.Pump(TimeSpan.FromMilliseconds(250));
-            bool zero = raw[pad].LeftMotorSpeed == 0 && raw[pad].RightMotorSpeed == 0
-                && final[pad].LeftMotorSpeed == 0 && final[pad].RightMotorSpeed == 0;
-            bool kept = other < 0 || (raw[other].LeftMotorSpeed == 0x2020 && raw[other].RightMotorSpeed == 0x6060);
+            bool zero = Are(raw[pad], 0, 0, 0, 0) && Are(final[pad], 0, 0, 0, 0);
+            bool kept = other < 0 || Are(raw[other], 0x2020, 0x6060, 0x1010, 0x5050);
             if (zero && kept) continue;
             held = false;
             Console.WriteLine("MOTORSTOP " + name + ", read " + (i + 1) + ": pad " + pad + " raw " + Motors(raw[pad]) + " final "
@@ -469,11 +493,7 @@ static class CoreCheck
         Console.WriteLine("MOTORSTOP " + name + ", after 4.5 s: pad " + pad + " raw " + Motors(raw[pad]) + " final " + Motors(final[pad])
             + (other >= 0 ? " | pad " + other + " raw " + Motors(raw[other]) : "") + " | plugs " + gadget.Plugs + " unplugs "
             + gadget.Unplugs + (held && quiet ? "" : " WRONG") + " at " + Now());
-        if (other >= 0)
-        {
-            raw[other].LeftMotorSpeed = 0;
-            raw[other].RightMotorSpeed = 0;
-        }
+        if (other >= 0) Set(raw[other], 0, 0, 0, 0);
         return held && quiet;
     }
 
@@ -623,7 +643,7 @@ static class CoreCheck
         if (!host.Start(TimeSpan.FromMinutes(2)))
         {
             Line("RESULT PadForge's services did not start");
-            host.Stop(TimeSpan.FromSeconds(45));
+            host.Stop(BoxModel.PageServer.StopWait);
             return 1;
         }
         var o = new BoxModel.PageServer.Options

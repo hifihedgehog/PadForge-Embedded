@@ -793,6 +793,40 @@ EXPORT BOOL ConvertSidToStringSidW(const void *sid, WCHAR **text)
     return 1;
 }
 
+/* The wait chain of a thread, for the problem recorder's window watch
+   (PadForge's WindowWatch.cs 234-250), which asks what the window's thread
+   waits on once that thread has not answered for a second. The box knows no
+   such chain, so no session opens: NULL with ERROR_NOT_SUPPORTED, which the
+   watch reads as nothing said (line 238) and leaves out. The recorder's
+   thread makes the call, and any exception there ends the recording with its
+   file unfinished (ProblemRecorder.cs 1019-1029). */
+EXPORT HANDLE OpenThreadWaitChainSession(DWORD flags, void *callback)
+{
+    (void)flags;
+    (void)callback;
+    errno = ERROR_NOT_SUPPORTED;
+    return NULL;
+}
+
+EXPORT void CloseThreadWaitChainSession(HANDLE session)
+{
+    (void)session;
+}
+
+EXPORT BOOL GetThreadWaitChain(HANDLE session, uintptr_t context, DWORD flags, DWORD thread_id, DWORD *count,
+                               void *nodes, BOOL *cycle)
+{
+    (void)session;
+    (void)context;
+    (void)flags;
+    (void)thread_id;
+    (void)count;
+    (void)nodes;
+    (void)cycle;
+    errno = ERROR_NOT_SUPPORTED;
+    return 0;
+}
+
 /* ---- cfgmgr32: no device node exists ---- */
 
 EXPORT DWORD CM_Locate_DevNodeW(DWORD *node, const WCHAR *id, DWORD flags)
@@ -1890,6 +1924,19 @@ EXPORT BOOL GetMonitorInfoW(void *monitor, void *info)
     return 0;
 }
 
+/* The primary screen's width and height, which the Workshop and reWASD
+   imports ask for to turn a cursor position or region into pixels
+   (WorkshopProfileMaterializer.cs 260-261 and 773-774, RewasdTranslator.cs
+   2164). With no monitor both are 0, as in Wine (win32u/sysparams.c
+   3407-3423 and 7158-7163), and PadForge places nothing on a screen of no
+   size (WorkshopProfileMaterializer.cs 904 and 996). No other metric is
+   asked for. */
+EXPORT int GetSystemMetrics(int index)
+{
+    (void)index;
+    return 0;
+}
+
 /* The pointer's place, for the Source picker's Preview of a mouse family
    (MouseFamilyPreview.cs 323-336), which takes a failed read as no pointer.
    The box has no display and so no pointer, and the call fails as it does
@@ -1898,6 +1945,35 @@ EXPORT BOOL GetMonitorInfoW(void *monitor, void *info)
 EXPORT BOOL GetCursorPos(POINT *point)
 {
     (void)point;
+    errno = ERROR_ACCESS_DENIED;
+    return 0;
+}
+
+/* The pointer moved to a place on the screen, for the macro step Move Mouse
+   to Screen Position (CursorControlService.cs 49-59 and 278-282). The box
+   has no pointer, and the place is on the screen of the computer it plugs
+   into, whose size the box cannot learn, so the call fails as GetCursorPos
+   does. */
+EXPORT BOOL SetCursorPos(int x, int y)
+{
+    (void)x;
+    (void)y;
+    errno = ERROR_ACCESS_DENIED;
+    return 0;
+}
+
+/* Keys and mouse input for this computer's own desktop
+   (InputManager.Step4b.EvaluateMacros.cs 8139-8160 and InputHookManager.cs
+   70-77). The box has no desktop, so none is taken and the count is 0, as
+   when the input is blocked. What a macro or a menu cell sends goes to the
+   computer the box plugs into, through the box's own keyboard and mouse
+   (model/shims/BoxInput.cs), which reads each batch just before this
+   call. */
+EXPORT DWORD SendInput(DWORD count, const void *inputs, int size)
+{
+    (void)count;
+    (void)inputs;
+    (void)size;
     errno = ERROR_ACCESS_DENIED;
     return 0;
 }
@@ -7063,13 +7139,8 @@ static void free_node(struct node *d)
    and none of its keys is held back. udev's tests that undo a joystick
    (lines 217 and 270-296) are left out, so a keyboard with a stray
    joystick button is not grabbed either. */
-static int joystick_like(int fd)
+static int joystick_bits(const unsigned long *key, const unsigned long *abs)
 {
-    unsigned long key[LONGS(KEY_CNT)], abs[LONGS(ABS_CNT)];
-    memset(key, 0, sizeof key);
-    memset(abs, 0, sizeof abs);
-    ioctl(fd, EVIOCGBIT(EV_KEY, sizeof key), key);
-    ioctl(fd, EVIOCGBIT(EV_ABS, sizeof abs), abs);
     for (unsigned b = BTN_JOYSTICK; b < BTN_DIGI; b++)
         if (TEST_BIT(b, key))
             return 1;
@@ -7083,6 +7154,16 @@ static int joystick_like(int fd)
         if (TEST_BIT(a, abs))
             return 1;
     return TEST_BIT(BTN_1, key) && TEST_BIT(ABS_X, abs) && TEST_BIT(ABS_Y, abs);
+}
+
+static int joystick_like(int fd)
+{
+    unsigned long key[LONGS(KEY_CNT)], abs[LONGS(ABS_CNT)];
+    memset(key, 0, sizeof key);
+    memset(abs, 0, sizeof abs);
+    ioctl(fd, EVIOCGBIT(EV_KEY, sizeof key), key);
+    ioctl(fd, EVIOCGBIT(EV_ABS, sizeof abs), abs);
+    return joystick_bits(key, abs);
 }
 
 /* A copy of the node made with uinput, as libevdev makes one
@@ -7602,11 +7683,19 @@ static void start_reader(void)
    for each (windows-driver-docs, hid/top-level-collections.md 14-18). The
    mouse and keyboard collections are left to the keyboards and mice, as on
    Windows, whose mouse and keyboard drivers own them, and the kernel's
-   hid-input gives them event nodes. A game controller's collection (page 1
-   usages 4, 5 and 8) is not listed either. The Engine files the relative
-   values it reads there under the Raw Input name and asks for them by the
-   path SDL opened (RelativeHidAxes.cs 71-74 and 243-262), which on the box
-   is an event or hidraw node's path, so the two never meet.
+   hid-input gives them event nodes.
+
+   A game controller's collection (page 1 usages 4, 5 and 8, which
+   RawInputListener.cs 1688-1708 registers) is listed when it has a relative
+   value, such as a trackball's X or a spinner's Dial. The kernel gives such
+   a value as a relative event (hid-input.c, the HID_MAIN_ITEM_RELATIVE cases
+   of hidinput_configure_usage), which SDL's joystick driver counts as a ball
+   and lists as no axis (SDL_sysjoystick.c 1331-1333), so the Engine adds the
+   axis itself from the HID reports (SdlDeviceWrapper.cs 3023-3060). It files
+   the values under the Raw Input name and asks for them by the path SDL
+   opened (RelativeHidAxes.cs 71-74 and 243-262), so the collection's name
+   here is its event node's path. A controller with no relative value is left
+   out, since the Engine would read nothing from its reports.
 
    A node is listed from sysfs, with nothing opened. It is open for reading
    only while a usage of its collections is registered with RIDEV_INPUTSINK,
@@ -7820,10 +7909,83 @@ static void free_hid_node(struct hidnode *h)
 }
 
 /* Whether a collection is one Raw Input lists as a HID device here (the
-   section's comment). */
+   section's comment). A game controller's needs a relative value too. */
 static int listed_usage(uint16_t page, uint16_t usage)
 {
-    return page != 1 || (usage != 1 && usage != 2 && (usage < 4 || usage > 8));
+    return page != 1 || (usage != 1 && usage != 2 && usage != 6 && usage != 7);
+}
+
+static int controller_usage(uint16_t page, uint16_t usage)
+{
+    return page == 1 && (usage == 4 || usage == 5 || usage == 8);
+}
+
+/* Whether a collection's input reports have a value that is a movement: bit
+   2 of its main item (HID 1.11, Input, Output, and Feature Items). */
+static int has_relative(const struct preparsed *p)
+{
+    const struct hid_cap *c = caps_of(p, HID_IN);
+    for (uint32_t i = 0; i < p->count[HID_IN]; i++)
+        if (!c[i].button && (c[i].bit_field & 0x04))
+            return 1;
+    return 0;
+}
+
+/* One bitmap of an input device's capabilities folder in sysfs. The kernel
+   writes it as hexadecimal words with the highest first, and leaves out the
+   empty ones above the highest (drivers/input/input.c,
+   input_print_bitmap). */
+static void sysfs_bits(const char *folder, const char *file, unsigned long *bits, size_t count)
+{
+    char text[1024], *word[64];
+    size_t n = 0;
+    memset(bits, 0, count * sizeof *bits);
+    if (read_sysfs_line(folder, file, text, sizeof text) < 0)
+        return;
+    char *save = NULL;
+    for (char *w = strtok_r(text, " \n", &save); w && n < 64; w = strtok_r(NULL, " \n", &save))
+        word[n++] = w;
+    for (size_t i = 0; i < n && i < count; i++)
+        bits[i] = strtoul(word[n - 1 - i], NULL, 16);
+}
+
+/* The number of the event node SDL reads a game controller with relative
+   axes from, or -1. Of the nodes of the HID device at FOLDER in sysfs, it is
+   the lowest above AFTER that is like a joystick and has a relative axis.
+   The kernel makes a HID device's event nodes before its hidraw node
+   (drivers/hid/hid-core.c, hid_connect), so they are there when the hidraw
+   node is, and hid-generic gives collections of different usages a node
+   each, in the descriptor's order (HID_QUIRK_INPUT_PER_APP). */
+static int joystick_beside(const char *folder, int after)
+{
+    char inputs[PATH_MAX + 16];
+    snprintf(inputs, sizeof inputs, "%s/input", folder);
+    DIR *dir = opendir(inputs);
+    int best = -1;
+    for (struct dirent *e = dir ? readdir(dir) : NULL; e; e = readdir(dir)) {
+        if (strncmp(e->d_name, "input", 5))
+            continue;
+        char input[PATH_MAX + 16 + NAME_MAX + 1];
+        snprintf(input, sizeof input, "%s/%s", inputs, e->d_name);
+        unsigned long key[LONGS(KEY_CNT)], abs[LONGS(ABS_CNT)], rel[LONGS(REL_CNT)];
+        sysfs_bits(input, "capabilities/key", key, LONGS(KEY_CNT));
+        sysfs_bits(input, "capabilities/abs", abs, LONGS(ABS_CNT));
+        sysfs_bits(input, "capabilities/rel", rel, LONGS(REL_CNT));
+        if (!rel[0] || !joystick_bits(key, abs))
+            continue;
+        DIR *nodes_of = opendir(input);
+        for (struct dirent *n = nodes_of ? readdir(nodes_of) : NULL; n; n = readdir(nodes_of))
+            if (is_event_node(n->d_name) && strlen(n->d_name) < 16) {
+                int number = atoi(n->d_name + 5);
+                if (number > after && (best < 0 || number < best))
+                    best = number;
+            }
+        if (nodes_of)
+            closedir(nodes_of);
+    }
+    if (dir)
+        closedir(dir);
+    return best;
 }
 
 /* A HID device's report descriptor from sysfs, at most SIZE bytes. Returns
@@ -7877,6 +8039,7 @@ static void add_hid_node(const char *name)
         left = cut_collection(part, n, several + 1);
     }
     h = calloc(1, sizeof *h + (size_t)several * sizeof h->collection[0]);
+    int event = -1;
     for (int number = 1; h && number <= several; number++) {
         memcpy(part, whole, n);
         size_t size = cut_collection(part, n, number);
@@ -7886,6 +8049,17 @@ static void add_hid_node(const char *name)
         c->preparsed = make_preparsed(part, size);
         if (!c->preparsed)
             continue;
+        if (controller_usage(l->usage_page, l->usage)) {
+            int next = has_relative(c->preparsed) ? joystick_beside(s.folder, event) : -1;
+            if (next < 0) {
+                free(c->preparsed);
+                c->preparsed = NULL;
+                continue;
+            }
+            event = next;
+            snprintf(path, sizeof path, "/dev/input/event%d", event);
+            c->path = widen(path);
+        }
         c->page = l->usage_page;
         c->usage = l->usage;
         c->number = number;
@@ -7911,7 +8085,8 @@ static void add_hid_node(const char *name)
     int failed = 0;
     for (unsigned i = 0; i < h->count; i++) {
         struct rawhid *c = &h->collection[i];
-        c->path = collection_path(&s, c->number, several > 1);
+        if (!c->path)
+            c->path = collection_path(&s, c->number, several > 1);
         c->handle = (HANDLE)next_device;
         next_device += 4;
         failed |= !c->path;
@@ -9981,13 +10156,13 @@ static BOOL port_write(int fd, const void *buffer, DWORD length, DWORD *count, O
    GetMonitorInfo in two, CreateWindowEx and RegisterClassEx in
    OverlayNative.cs, SystemParametersInfo in OskWindows.cs, PostThreadMessage
    and GetRawInputDeviceInfo in PrecisionTouchpadReader.cs, MapVirtualKeyEx in
-   DirectInputKeys.cs), so
-   each plain name answers as its W form. GetMonitorInfo, SystemParametersInfo,
-   PostThreadMessage, GetRawInputDeviceInfo and MapVirtualKeyEx are declared
-   with the default character set and bind their A forms on Windows. None of
-   those answers
-   carries text but MapVirtualKeyEx's characters, which are ASCII on the US
-   layout and so the same in both forms, and a Raw Input name, which that
+   DirectInputKeys.cs, MapVirtualKey in InputManager.Step4b.EvaluateMacros.cs),
+   so each plain name answers as its W form. GetMonitorInfo,
+   SystemParametersInfo, PostThreadMessage, GetRawInputDeviceInfo,
+   MapVirtualKeyEx and MapVirtualKey are declared with the default character
+   set and bind their A forms on Windows. None of those answers carries text but
+   the characters of MapVirtualKeyEx and MapVirtualKey, which are ASCII on the
+   US layout and so the same in both forms, and a Raw Input name, which that
    reader asks GetRawInputDeviceInfoW for (PrecisionTouchpadReader.cs
    1710-1722). */
 EXPORT HANDLE CreateFile(const WCHAR *name, DWORD access, DWORD share, void *security, DWORD disposition,
@@ -10053,6 +10228,266 @@ EXPORT BOOL SystemParametersInfo(DWORD action, DWORD param, void *value, DWORD i
 EXPORT BOOL PostThreadMessage(DWORD thread, uint32_t message, intptr_t wparam, intptr_t lparam)
 {
     return PostThreadMessageW(thread, message, wparam, lparam);
+}
+
+/* A macro's key step, a menu cell's key and a Text Block's Enter and Tab ask
+   it for the key's scan code (InputManager.Step4b.EvaluateMacros.cs
+   8033-8038 and 8122-8127). */
+EXPORT DWORD MapVirtualKey(DWORD code, DWORD type)
+{
+    return MapVirtualKeyW(code, type);
+}
+
+/* ---- winusb: a DualShock 3 and a Navigation controller ---- */
+
+/* PadForge reads these two pads itself. On a PC their driver is WinUSB, and
+   Ds3DirectService reads the input pipe and sends the HID requests SET_REPORT
+   and GET_REPORT on the control pipe (Ds3DirectService.cs 659-723, 997-1008,
+   1075-1136 and 1299-1311). On the box the pad's hidraw node takes the same
+   calls: a read of the pipe is a read of the node, and the two requests are
+   its ioctls. The node hands a report over as the pad sent it, the pressures
+   among them, where the event node hid-sony makes has two of the twelve
+   (hid-sony.c 695-740 at rpi-6.18.y c9052a6). Ds3Node.cs finds the node, and
+   CreateFileW above opens it.
+
+   hid-sony changes two things. It has read reports 0xF2 and 0xF5, which sets
+   the pad going, before the node is there (sixaxis_set_operational_usb,
+   1131-1178, called from sony_input_configured), and over Bluetooth it has
+   sent report 0xF4 (1180-1196). So the 0xF4 PadForge starts a pad with
+   (Ds3DirectService.cs 911-945) counts as sent. hidraw would also put the
+   report's ID before its four bytes, which WinUSB does not (usbhid/hid-core.c
+   906-943). And hid-sony turns each of a DualShock 3's four motion words
+   around in the report itself (925-942), before hidraw has it (hid-core.c
+   2171 and 2099). They are turned back here, since PadForge reads them high
+   byte first, as the pad sends them. */
+#define ERROR_SEM_TIMEOUT 121
+#define PIPE_TRANSFER_TIMEOUT 3u
+#define HID_REPORT_TYPE_OUTPUT 2
+#define HID_REPORT_TYPE_FEATURE 3
+#define DS3_REPORT_SIZE 49
+#define DS3_ENABLE 0xF4
+
+/* WINUSB_SETUP_PACKET, passed by value (winusb.h, as PadForge declares it). */
+typedef struct
+{
+    uint8_t RequestType, Request;
+    uint16_t Value, Index, Length;
+} WINUSB_SETUP_PACKET;
+
+_Static_assert(sizeof(WINUSB_SETUP_PACKET) == 8, "WINUSB_SETUP_PACKET");
+
+typedef struct
+{
+    uint8_t bLength, bDescriptorType, bInterfaceNumber, bAlternateSetting, bNumEndpoints;
+    uint8_t bInterfaceClass, bInterfaceSubClass, bInterfaceProtocol, iInterface;
+} USB_INTERFACE_DESCRIPTOR;
+
+typedef struct
+{
+    int32_t PipeType;
+    uint8_t PipeId;
+    uint16_t MaximumPacketSize;
+    uint8_t Interval;
+} WINUSB_PIPE_INFORMATION;
+
+_Static_assert(sizeof(USB_INTERFACE_DESCRIPTOR) == 9, "USB_INTERFACE_DESCRIPTOR");
+_Static_assert(sizeof(WINUSB_PIPE_INFORMATION) == 12, "WINUSB_PIPE_INFORMATION");
+
+/* The interface handle. The node's descriptor stays the caller's, who closes
+   it after WinUsb_Free as on Windows (Ds3DirectService.cs 1344-1345). */
+struct winusb_pad
+{
+    int fd;
+    int sony;      /* hid-sony has the pad */
+    int turned;    /* and turned its motion words around */
+    DWORD timeout; /* the pipe's, in milliseconds, 0 for none */
+};
+
+/* Whether hid-sony drives the HID device behind a node: the name its driver
+   link ends in. */
+static int driven_by_sony(int fd)
+{
+    struct stat st;
+    char link[96], target[PATH_MAX];
+    if (fstat(fd, &st) != 0)
+        return 0;
+    snprintf(link, sizeof link, "/sys/dev/char/%u:%u/device/driver", major(st.st_rdev), minor(st.st_rdev));
+    ssize_t n = readlink(link, target, sizeof target - 1);
+    if (n <= 0)
+        return 0;
+    target[n] = 0;
+    const char *name = strrchr(target, '/');
+    return name && !strcmp(name + 1, "sony");
+}
+
+EXPORT BOOL WinUsb_Initialize(HANDLE device, HANDLE *interface)
+{
+    int fd = hid_fd(device);
+    struct hidraw_devinfo id;
+    if (fd < 0 || !interface) {
+        errno = fd < 0 ? ERROR_INVALID_HANDLE : ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    if (ioctl(fd, HIDIOCGRAWINFO, &id) < 0) {
+        errno = hid_error(errno);
+        return 0;
+    }
+    struct winusb_pad *pad = calloc(1, sizeof *pad);
+    if (!pad) {
+        errno = ERROR_NOT_ENOUGH_MEMORY;
+        return 0;
+    }
+    pad->fd = fd;
+    pad->sony = driven_by_sony(fd);
+    pad->turned = pad->sony && (uint16_t)id.vendor == 0x054C && (uint16_t)id.product == 0x0268;
+    interface[0] = pad;
+    errno = 0;
+    return 1;
+}
+
+EXPORT BOOL WinUsb_Free(HANDLE interface)
+{
+    free(interface);
+    errno = 0;
+    return 1;
+}
+
+/* The interface as far as PadForge asks: it looks for the one interrupt pipe
+   that brings input, and hands its address back to WinUsb_ReadPipe. */
+EXPORT BOOL WinUsb_QueryInterfaceSettings(HANDLE interface, uint8_t alternate, USB_INTERFACE_DESCRIPTOR *settings)
+{
+    if (!interface || !settings) {
+        errno = ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    if (alternate) {
+        errno = ERROR_NO_MORE_ITEMS;
+        return 0;
+    }
+    settings[0] = (USB_INTERFACE_DESCRIPTOR){ .bLength = 9, .bDescriptorType = 4, .bNumEndpoints = 1, .bInterfaceClass = 3 };
+    errno = 0;
+    return 1;
+}
+
+EXPORT BOOL WinUsb_QueryPipe(HANDLE interface, uint8_t alternate, uint8_t index, WINUSB_PIPE_INFORMATION *pipe)
+{
+    if (!interface || !pipe) {
+        errno = ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    if (alternate || index) {
+        errno = ERROR_NO_MORE_ITEMS;
+        return 0;
+    }
+    pipe[0] = (WINUSB_PIPE_INFORMATION){ .PipeType = 3, .PipeId = 0x81, .MaximumPacketSize = 64, .Interval = 1 };
+    errno = 0;
+    return 1;
+}
+
+EXPORT BOOL WinUsb_SetPipePolicy(HANDLE interface, uint8_t pipe, DWORD policy, DWORD length, const void *value)
+{
+    struct winusb_pad *pad = interface;
+    (void)pipe;
+    if (!pad || !value || policy != PIPE_TRANSFER_TIMEOUT || length < sizeof pad->timeout) {
+        errno = ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    memcpy(&pad->timeout, value, sizeof pad->timeout);
+    errno = 0;
+    return 1;
+}
+
+/* One input report, its ID first. With none within the pipe's timeout the
+   read fails with ERROR_SEM_TIMEOUT, on which PadForge looks whether it
+   should stop and reads again (Ds3DirectService.cs 1118-1119). .NET's own
+   signals end a wait early (EINTR), which reads as the same. A pad that is
+   gone fails with ERROR_GEN_FAILURE, since hidraw answers EIO for it
+   (hidraw.c, hidraw_read), and PadForge then lets it go. */
+EXPORT BOOL WinUsb_ReadPipe(HANDLE interface, uint8_t pipe, uint8_t *buffer, DWORD length, DWORD *transferred,
+                            OVERLAPPED *ov)
+{
+    const struct winusb_pad *pad = interface;
+    (void)pipe;
+    (void)ov;
+    if (transferred)
+        transferred[0] = 0;
+    if (!pad || !buffer) {
+        errno = ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    struct pollfd p = { .fd = pad->fd, .events = POLLIN };
+    int ready = poll(&p, 1, pad->timeout ? (int)pad->timeout : -1);
+    ssize_t n = ready > 0 ? read(pad->fd, buffer, length) : 0;
+    if (ready < 0 || n < 0) {
+        errno = errno == EINTR || errno == EAGAIN ? ERROR_SEM_TIMEOUT : (int)hid_error(errno);
+        return 0;
+    }
+    if (n == 0) {
+        errno = ready ? ERROR_GEN_FAILURE : ERROR_SEM_TIMEOUT;
+        return 0;
+    }
+    if (pad->turned && n == DS3_REPORT_SIZE && buffer[0] == 1)
+        for (int i = 41; i < DS3_REPORT_SIZE; i += 2) {
+            uint8_t low = buffer[i];
+            buffer[i] = buffer[i + 1];
+            buffer[i + 1] = low;
+        }
+    if (transferred)
+        transferred[0] = (DWORD)n;
+    errno = 0;
+    return 1;
+}
+
+/* SET_REPORT (0x21, 0x09) of an output or a feature report, and GET_REPORT
+   (0xA1, 0x01) of a feature report, on the control pipe (HID 1.11, 7.2). The
+   report's type and ID are the setup's value. hidraw takes the ID as the
+   first byte, and hid-sony's quirks have the kernel send an output report to
+   these pads on the control pipe without it (hid-sony.c 1929-1930 and
+   1945-1962), so the pad gets the bytes PadForge gives. */
+EXPORT BOOL WinUsb_ControlTransfer(HANDLE interface, WINUSB_SETUP_PACKET setup, uint8_t *buffer, DWORD length,
+                                   DWORD *transferred, OVERLAPPED *ov)
+{
+    const struct winusb_pad *pad = interface;
+    int set = setup.RequestType == 0x21 && setup.Request == 0x09;
+    int get = setup.RequestType == 0xA1 && setup.Request == 0x01;
+    int type = setup.Value >> 8, id = setup.Value & 0xFF;
+    uint8_t report[256];
+    int n;
+    (void)ov;
+    if (transferred)
+        transferred[0] = 0;
+    if (!pad || !buffer || !length || length >= sizeof report) {
+        errno = ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    if (!(set && (type == HID_REPORT_TYPE_OUTPUT || type == HID_REPORT_TYPE_FEATURE))
+        && !(get && type == HID_REPORT_TYPE_FEATURE)) {
+        errno = ERROR_NOT_SUPPORTED;
+        return 0;
+    }
+    report[0] = (uint8_t)id;
+    if (set)
+        memcpy(report + 1, buffer, length);
+    if (set && type == HID_REPORT_TYPE_FEATURE && id == DS3_ENABLE && pad->sony)
+        n = (int)length;
+    else
+        do
+            n = ioctl(pad->fd,
+                      get                              ? HIDIOCGFEATURE(length)
+                      : type == HID_REPORT_TYPE_OUTPUT ? HIDIOCSOUTPUT(length + 1)
+                                                       : HIDIOCSFEATURE(length + 1),
+                      report);
+        while (n < 0 && errno == EINTR);
+    if (n < 0) {
+        errno = hid_error(errno);
+        return 0;
+    }
+    if (get)
+        memcpy(buffer, report, (size_t)n);
+    if (transferred)
+        transferred[0] = get ? (DWORD)n : length;
+    errno = 0;
+    return 1;
 }
 
 /* ---- shell32 ---- */

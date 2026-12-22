@@ -20,6 +20,7 @@ extern alias hmcore;
 using System.IO;
 using System.Net.Sockets;
 using System.Runtime.CompilerServices;
+using System.Text.Json.Nodes;
 using BoxModel;
 using HIDMaestro.Internal;
 using HIDMaestro.Internal.Usbip;
@@ -74,11 +75,88 @@ namespace HIDMaestro
 
         public HMProfile GetProfile(string id) => _inner.GetProfile(id);
 
-        public IReadOnlyList<HMProfileLoadIssue> ProfileLoadIssues => _inner.ProfileLoadIssues;
+        /// <summary>HMContext.ProfileLoadIssues, without the refusal of a
+        /// catalog profile that <see cref="LoadDefaultProfiles"/> then
+        /// loaded.</summary>
+        public IReadOnlyList<HMProfileLoadIssue> ProfileLoadIssues =>
+            _inner.ProfileLoadIssues.Where(i => !IsValueSourceRefusal(i) || _inner.GetProfile(i.ProfileId) == null).ToArray();
 
         public int LoadProfilesFromDirectory(string profilesDir) => _inner.LoadProfilesFromDirectory(profilesDir);
 
-        public int LoadDefaultProfiles() => _inner.LoadDefaultProfiles();
+        /// <summary>HMContext.LoadDefaultProfiles (HMContext.cs 644-648),
+        /// then each catalog profile HIDMaestro refuses on Linux alone, with
+        /// its registry roots taken out. A profile's value source names the
+        /// places its file can lie under (ValueSources.cs 275-305). .NET's
+        /// registry hives are null on Linux, so the load check finds no hive
+        /// behind a registry root (RegistryRoot, 307-319) and refuses the
+        /// whole profile (67-68). One catalog profile has such roots, the
+        /// 2026 Steam Controller's, which look for Steam's updater file. The
+        /// box holds no Steam, and HIDMaestro then answers with the captured
+        /// firmware stamp, as on a PC without Steam (182-184 and 225). The
+        /// copy loads through the public load that PadForge's own user
+        /// profiles take. A copy that cannot be staged leaves the refusal
+        /// listed and the rest of the catalog loaded.</summary>
+        public int LoadDefaultProfiles()
+        {
+            int added = _inner.LoadDefaultProfiles();
+            foreach (var issue in _inner.ProfileLoadIssues)
+                if (IsValueSourceRefusal(issue) && _inner.GetProfile(issue.ProfileId) == null
+                    && WithoutRegistryRoots(issue.File) is string text)
+                    added += LoadStaged(issue.ProfileId, text);
+            return added;
+        }
+
+        private static bool IsValueSourceRefusal(HMProfileLoadIssue issue) =>
+            issue.Kind == HMProfileLoadIssueKind.Refused && issue.ProfileId != null
+            && issue.File.StartsWith(ProfileDatabase.CatalogLabel, StringComparison.Ordinal)
+            && issue.JsonPath.StartsWith("$.valueSources", StringComparison.Ordinal);
+
+        /// <summary>The embedded catalog file behind a label
+        /// (ControllerProfile.cs 2790-2826) without the registry roots of its
+        /// value sources, or null when it has none.</summary>
+        private static string WithoutRegistryRoots(string label)
+        {
+            const string prefix = "HIDMaestro.Profiles.";
+            var catalog = typeof(ProfileDatabase).Assembly;
+            string path = label[ProfileDatabase.CatalogLabel.Length..];
+            foreach (string name in catalog.GetManifestResourceNames())
+            {
+                if (!name.StartsWith(prefix, StringComparison.Ordinal)
+                    || name[prefix.Length..].Replace('\\', '/') != path) continue;
+                using var stream = catalog.GetManifestResourceStream(name);
+                if (stream == null) return null;
+                using var reader = new StreamReader(stream);
+                // The options HIDMaestro reads a profile with.
+                var profile = JsonNode.Parse(reader.ReadToEnd(), documentOptions: ProfilePrograms.DocumentOptions);
+                bool found = false;
+                if (profile?["valueSources"] is JsonObject sources)
+                    foreach (var (_, source) in sources)
+                        if (source?["roots"] is JsonArray roots)
+                            found |= roots.RemoveAll(root => root?["registry"] != null) > 0;
+                return found ? profile.ToJsonString() : null;
+            }
+            return null;
+        }
+
+        private int LoadStaged(string id, string text)
+        {
+            string dir = Path.Combine(Path.GetTempPath(), $"padforge-catalog-{Guid.NewGuid():N}");
+            try
+            {
+                Directory.CreateDirectory(dir);
+                File.WriteAllText(Path.Combine(dir, id + ".json"), text);
+                return _inner.LoadProfilesFromDirectory(dir);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return 0;
+            }
+            finally
+            {
+                try { Directory.Delete(dir, recursive: true); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            }
+        }
 
         /// <summary>HMContext.InstallDriver on the USB/IP backend installs
         /// the host controller and throws when this build carries none
@@ -287,7 +365,7 @@ namespace HIDMaestro
                         device.Presentation.Kind.ToString(), device.Descriptors.VendorId, device.Descriptors.ProductId,
                         device.Descriptors.Speed == UsbipProtocol.SpeedHigh, device.BusId,
                         device.Descriptors.ConfigurationDescriptor,
-                        Xbox360Layouts.GamepadAlone(identityKey, device.Presentation)));
+                        Xbox360Layouts.GamepadAlone(identityKey, device.Presentation), BoxInput.Owns(identityKey)));
                     port.AwaitImport();
                     handle = new UsbipBackendHandle(server, device);
                 }
@@ -314,6 +392,7 @@ namespace HIDMaestro
                     throw;
                 }
                 port.Controller = controller;
+                BoxModel.HostSound.Add(controller);
                 lock (_lock) _controllers[slot] = controller;
                 port.Watch();
                 return controller;
@@ -441,6 +520,9 @@ namespace HIDMaestro
         // How often a presented device is checked for its controller's
         // teardown. HIDMaestro's own polls run at 25 ms (HMContext.cs 1237).
         private const int WatchMs = 25;
+        // How long an import waits for the device's last connection to end.
+        // It stays under the handshake's deadline (UsbipServer.cs 235).
+        private const int ClaimWaitMs = 2000;
 
         private static readonly object s_portLock = new();
         private static PortDevice[] s_ports = Array.Empty<PortDevice>();
@@ -455,7 +537,10 @@ namespace HIDMaestro
         private Socket _listener;
         private Timer _watch;
         private int _watchFired;
-        private bool _importEnded, _released;
+        // Written under _detachLock. Claim reads it without that lock, which
+        // EndImport holds until the bridge has gone.
+        private volatile bool _importEnded;
+        private bool _released;
 
         private PortDevice(HMContext owner, int slot, int port, string key)
         {
@@ -493,16 +578,22 @@ namespace HIDMaestro
         /// handle's Dispose has plugged its device out (UsbipBackend.cs
         /// 815-834). An identity key held by a live controller of this
         /// process is refused as ControllerLease.ClaimIdentity refuses it
-        /// (ControllerLease.cs 324-352).</summary>
+        /// (ControllerLease.cs 324-352). The box's own keyboard and mouse
+        /// (BoxInput) take the two ports past the controllers', so they never
+        /// hold one a controller needs, and a composite of several devices has
+        /// a controller's names and IDs, not theirs: the bridge takes those of
+        /// the first port (usbip-gadget.c, present_composite).</summary>
         public static PortDevice Take(HMContext owner, int slot, string identityKey, int ports)
         {
             DetachDisposed();
             string key = string.IsNullOrWhiteSpace(identityKey) ? null : identityKey.Trim();
+            int first = 0;
+            if (BoxInput.Owns(key)) (first, ports) = (ports, ports + BoxGadget.PairPorts);
             lock (s_portLock)
             {
                 if (s_ports.Length < ports) Array.Resize(ref s_ports, ports);
                 int free = -1, used = 0;
-                for (int i = 0; i < ports; i++)
+                for (int i = first; i < ports; i++)
                 {
                     if (s_ports[i] == null) { if (free < 0) free = i; }
                     else used++;
@@ -655,7 +746,7 @@ namespace HIDMaestro
                     // none.
                     return;
                 }
-                if (!device.TryClaimConnection(conn))
+                if (!Claim(device, conn))
                 {
                     // ST_DEV_BUSY.
                     UsbipProtocol.WriteOpCommon(reply, UsbipProtocol.OpRepImport, 2);
@@ -684,6 +775,25 @@ namespace HIDMaestro
                 conn.End();
                 lock (_detachLock) _connections.Remove(conn);
             }
+        }
+
+        /// <summary>Claims the device for a new import. When a second device
+        /// joins the cable or leaves it, the bridge ends and starts again for
+        /// what is left (BoxGadget.Plug), and the new bridge asks for a
+        /// device a few milliseconds later, before the reader of the last
+        /// connection has let the device go (UsbipServer.Connection.End,
+        /// UsbipEmulatedDevice.DetachConnection). A device held by a live
+        /// connection is refused after <see cref="ClaimWaitMs"/>, as
+        /// HIDMaestro refuses it (UsbipServer.cs 397-405).</summary>
+        private bool Claim(UsbipEmulatedDevice device, UsbipServer.Connection conn)
+        {
+            long until = Environment.TickCount64 + ClaimWaitMs;
+            while (!device.TryClaimConnection(conn))
+            {
+                if (_importEnded || device.IsDisposed || Environment.TickCount64 >= until) return false;
+                Thread.Sleep(2);
+            }
+            return true;
         }
 
         /// <summary>Starts the check for the controller's teardown. The
@@ -742,11 +852,17 @@ namespace HIDMaestro
         }
 
         /// <summary>The import's end, then the port and the context's record
-        /// of the controller go back.</summary>
+        /// of the controller go back. The watch and the next create
+        /// (DetachDisposed) can both call it at once. Each clears the port
+        /// before it returns, so the create finds the port and the identity
+        /// key free even when the watch came first and is not done
+        /// yet.</summary>
         public void Detach()
         {
             StopWatch();
             EndImport();
+            lock (s_portLock)
+                if (Index < s_ports.Length && ReferenceEquals(s_ports[Index], this)) s_ports[Index] = null;
             lock (_detachLock)
             {
                 if (_released) return;
@@ -756,9 +872,9 @@ namespace HIDMaestro
             // EndImport. EndImport closes Watch to new timers, so this stop
             // is the last one needed.
             StopWatch();
-            lock (s_portLock)
-                if (Index < s_ports.Length && ReferenceEquals(s_ports[Index], this)) s_ports[Index] = null;
-            if (Controller != null) _owner.Forget(_slot, Controller);
+            if (Controller == null) return;
+            BoxModel.HostSound.Remove(Controller);
+            _owner.Forget(_slot, Controller);
         }
 
         /// <summary>The ports whose devices were disposed, detached now, so
@@ -840,10 +956,12 @@ namespace BoxModel
     /// <summary>What a port presents: the profile PadForge asked for, the
     /// form presented for it on USB (null when it is the profile itself),
     /// HIDMaestro's presentation kind, the IDs, the speed, the bus id, the
-    /// configuration descriptor, and whether an Xbox 360 pad presents its
-    /// game controller interface alone (Xbox360Layouts).</summary>
+    /// configuration descriptor, whether an Xbox 360 pad presents its
+    /// game controller interface alone (Xbox360Layouts), and whether the
+    /// device leaves the port for a controller that cannot share it, as the
+    /// box's own keyboard and mouse do (BoxInput).</summary>
     public sealed record BoxDeviceInfo(string ProfileId, string FormId, string Kind, ushort VendorId, ushort ProductId,
-        bool HighSpeed, string BusId, byte[] Configuration = null, bool GamepadAlone = false);
+        bool HighSpeed, string BusId, byte[] Configuration = null, bool GamepadAlone = false, bool Yields = false);
 
     /// <summary>The box's port setup and its rules for what it
     /// presents.</summary>
@@ -865,10 +983,9 @@ namespace BoxModel
         /// <summary>Where the import sockets go.</summary>
         public static string SocketDirectory { get; set; } = "/tmp";
 
-        /// <summary>The box's rules, checked before anything is taken: no
-        /// Valve identity, since Steam runs on the computer the box plugs
-        /// into, and a keyboard or a mouse only as a Keyboard + Mouse slot's
-        /// half. A half presents the model picked for it, or the box's
+        /// <summary>The box's rule, checked before anything is taken: a
+        /// keyboard or a mouse only as a Keyboard + Mouse slot's half. A
+        /// half presents the model picked for it, or the box's
         /// default model while none is picked (KbmDefaults.cs), and PadForge
         /// makes it under the slot's key
         /// (KeyboardMouseVirtualController.IdentityKeyFor). A keyboard menu's
@@ -878,10 +995,6 @@ namespace BoxModel
         internal static void ThrowIfBoxRefuses(HIDMaestro.HMProfile profile, HIDMaestro.HMProfile presented,
             string identityKey = null)
         {
-            const ushort valve = 0x28DE;
-            if (profile.VendorId == valve || presented.VendorId == valve)
-                throw new HIDMaestro.HMBackendNotSupportedException(profile.Id, HIDMaestro.HMBackend.Usbip,
-                    "the box presents no Valve identity, since Steam runs on the computer it plugs into.");
             if (!IsKeyboardMouseHalf(identityKey)
                 && (string.Equals(profile.Type, "keyboard", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(profile.Type, "mouse", StringComparison.OrdinalIgnoreCase)))

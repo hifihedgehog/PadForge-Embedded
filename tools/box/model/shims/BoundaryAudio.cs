@@ -397,6 +397,15 @@ namespace NAudio.Wave
                     }
                     if (room < _periodFrames)
                     {
+                        // An underrun found inside a write empties the buffer,
+                        // and what is left of that write may fill all but a
+                        // part of a period. That starts no device (alsa-lib
+                        // src/pcm/pcm.c 8962-8963), so it is started here.
+                        if (Alsa.snd_pcm_state(_pcm) == Alsa.StatePrepared)
+                        {
+                            int err = Alsa.snd_pcm_start(_pcm);
+                            if (err < 0) Check(Alsa.Recover(_pcm, err));
+                        }
                         Thread.Sleep(pause);
                         continue;
                     }
@@ -800,12 +809,12 @@ namespace BoxModel
 
         internal static NAudio.Wave.WaveStream OpenStream(Stream stream) => new NAudio.Wave.StreamMediaFoundationReader(stream);
 
-        /// <summary>The ID of the default endpoint in a direction, or null
-        /// with none.</summary>
+        /// <summary>The ID of the box's own default endpoint in a direction, or
+        /// null with none.</summary>
         internal static string DefaultId(bool capture)
         {
             using var en = new MMDeviceEnumerator();
-            try { return en.GetDefaultAudioEndpoint(capture ? DataFlow.Capture : DataFlow.Render, Role.Multimedia).ID; }
+            try { return en.GetDefaultAudioEndpoint(capture ? DataFlow.Capture : DataFlow.Render, Role.Console).ID; }
             catch (COMException) { return null; }
         }
 
@@ -829,7 +838,7 @@ namespace BoxModel
         internal static IDisposable StartLoopback(System.Collections.Generic.List<float> into)
         {
             using var en = new MMDeviceEnumerator();
-            var cap = new PadForge.WasapiLoopbackCapture(en.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia));
+            var cap = new PadForge.WasapiLoopbackCapture(en.GetDefaultAudioEndpoint(DataFlow.Render, Role.Console));
             var f = cap.WaveFormat;
             int frame = f.BlockAlign;
             cap.DataAvailable += (_, e) =>

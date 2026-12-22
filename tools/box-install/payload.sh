@@ -11,9 +11,9 @@
 # PAGECOMMIT (default its HEAD), since the page is ported on its own branch,
 # with PadForge's layout script and styles laid out as the box's web folder lays
 # them out. SDL and the art come from the folder INPUTS (default
-# ../inputs), which holds copies of what the test box ran: SDL is
-# the fork's build from the board's ~/build/sdl
-# and the art is build.sh's from its ~/assets. The models in it
+# ../inputs). SDL is sdl-build.sh's box build of the fork, made from
+# the fork's sources in WSL, and the art is build.sh's from the test box's
+# ~/assets. The models in it
 # were packed again on a PC by pack3d.py from
 # PadForge bb59658c8 (every colorway: 40 bundles, the ten from ~/assets byte
 # for byte, and appearances.json), and assets.sha256 rewritten, its own
@@ -27,7 +27,9 @@
 # so its line ends are the repository's. The protocol sources that the box's
 # readers in tools/box/sdlbox are built around come the same way from
 # the SDL fork's clone in ../sources/SDL-hifihedgehog at SDLSOURCE
-# (default a322fcfced, the commit the box's SDL is built from).
+# (default a322fcfced, the commit the box's SDL is built from), and so do the
+# drivers of its Bluetooth LE reader (tools/box/sdlble), with git
+# archive told to keep the same line ends.
 # The program's HTTP listener is built from .NET's source in the clone
 # ../sources/dotnet-dotnet-TAG, whose TAG its project names
 # (DotnetTag in tools/box/httplistener/BoxHttpListener.csproj). It
@@ -114,7 +116,7 @@ cp "$inputs/vosk/libvosk.so" "$p/app/libvosk.so"
 # The decoder of AAC, M4A and WMA sound files, there for the same reason
 # (model/shims/BoundaryAudioFiles.cs).
 cp "$inputs/ffmpeg/libboxsound.so" "$p/app/libboxsound.so"
-for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded-modprobe.conf padforge-embedded.service 70-padforge-embedded.rules dkms.conf \
+for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded-modprobe.conf padforge-embedded.service 70-padforge-embedded.rules padforge-embedded-pads.rules dkms.conf \
     padforge-embedded-power-switch.rules padforge-embedded-polkit.rules padforge-embedded-sysctl.conf padforge-embedded-system.conf padforge-embedded-logind.conf \
     bootloader-settings padforge-embedded-bootloader.service setup_helper.py setup-redirect \
     padforge-embedded-setup.service padforge-embedded-setup-redirect.socket \
@@ -122,15 +124,18 @@ for f in install.sh packages gadget-run hid-generic-rebind padforge-embedded-mod
     update_helper.py padforge-embedded-update.service gamecontrollerdb-box.txt; do
     cp "$here/$f" "$p/"
 done
+cp "$here/padforge-embedded-bluez.conf" "$here/padforge-embedded-bluetooth.conf" "$p/"
 echo arm64 > "$p/arch"
 git -C "$repo" show "HEAD:tools/box/winshim/winshim.c" > "$p/src/winshim.c"
 # The box's layer over SDL with its readers, and the fork's protocol sources
 # they are built around. Three of the headers are included from the folder
 # above their reader's or beside it, as in the fork.
-for f in sdlbox.c sdlbox.h icade.c usio.c konami.c vendorusb.c vendorusb.h ergodex.c chmfp.c tacx.c trackir.c djinet.c djirc.c serial.c; do
+for f in sdlbox.c sdlbox.h icade.c usio.c gip.c guncon.c konami.c vendorusb.c vendorusb.h ergodex.c chmfp.c tacx.c trackir.c djinet.c djirc.c serial.c ble.c \
+    riftdk1.c; do
     git -C "$repo" show "HEAD:tools/box/sdlbox/$f" > "$p/src/sdlbox/$f"
 done
-for f in windows/SDL_icade_proto.{c,h} hidapi/SDL_hidapi_{usio,konami_p3io,konami_p4io,ergodex,chmfp,tacx,trackir}_proto.{c,h} \
+for f in windows/SDL_icade_proto.{c,h} hidapi/SDL_hidapi_{usio,guncon,konami_p3io,konami_p4io,ergodex,chmfp,tacx,trackir}_proto.{c,h} \
+    hidapi/SDL_hidapi_riftdk1_{proto,fusion}.{c,h} \
     dji/SDL_dji_{duml,remote_proto,tcp_proto}.{c,h} SDL_{iforce,train}_proto.{c,h} usb_ids.h \
     $(git -C "$sdl" ls-tree --name-only "$sdlc:src/joystick/serial" | sed 's|^|serial/|'); do
     git -C "$sdl" show "$sdlc:src/joystick/$f" > "$p/src/sdlbox/${f##*/}"
@@ -138,6 +143,17 @@ done
 mkdir -p "$p/src/serial"
 cp "$p/src/sdlbox/SDL_serial_proto.h" "$p/src/serial/"
 cp "$p/src/sdlbox/SDL_iforce_proto.h" "$p/src/sdlbox/SDL_train_proto.h" "$p/src/"
+# The Bluetooth LE reader: its own files, and the fork's two drivers, their
+# protocol files and the headers they stand on, unchanged, laid out as the
+# drivers include them.
+mkdir -p "$p/src/sdlble/include" "$p/src/sdlble/joystick"
+aslf=(-c core.autocrlf=false -c core.eol=lf)
+git -C "$repo" "${aslf[@]}" archive "HEAD:tools/box/sdlble" | tar -xf - -C "$p/src/sdlble"
+git -C "$sdl" "${aslf[@]}" archive "$sdlc:include" SDL3 | tar -xf - -C "$p/src/sdlble/include"
+rm -f "$p"/src/sdlble/include/SDL3/SDL_{opengl,egl,test}*.h
+git -C "$sdl" "${aslf[@]}" archive "$sdlc:src/joystick" SDL_sysjoystick.h SDL_joystick_c.h usb_ids.h ble \
+    windows/SDL_blegattjoystick.c windows/SDL_ble_switch2joystick.c windows/SDL_ble_gatt.h windows/SDL_forkdetect.c \
+    windows/SDL_forkdetect.h | tar -xf - -C "$p/src/sdlble/joystick"
 git -C "$repo" show "HEAD:tools/usb-gadget/usbip-gadget.c" > "$p/src/usbip-gadget.c"
 for f in raw_gadget.c raw_gadget.h Makefile; do
     git -C "$rg" show "$rgc:raw_gadget/$f" > "$p/src/raw-gadget/$f"
@@ -162,6 +178,7 @@ listed="$(wc -l < "$inputs/assets.sha256")"
 found="$(find "$inputs/assets" -type f | wc -l)"
 [ "$listed" -eq "$found" ] || { echo "$inputs/assets holds $found files, assets.sha256 lists $listed"; exit 1; }
 cp "$inputs/sdl/libSDL3.so.0" "$p/lib/libSDL3.so.0"
+python -I -B "$here/sdl-words.py" "$p/lib/libSDL3.so.0"
 cp -r "$inputs/assets" "$p/assets"
 deps="$C/work-payload/out/CoreCheck.deps.json"
 rt="$(sed -n 's|.*"runtimepack\.Microsoft\.NETCore\.App\.Runtime\.linux-arm64/\([0-9.]*\)".*|\1|p' "$deps" | head -1)"
@@ -209,8 +226,8 @@ git -C "$ffmpeg" show "$ffc:COPYING.LGPLv2.1" > "$p/notices/FFmpeg/COPYING.LGPLv
     echo "build r$boxbuild"
     echo "PadForge $pfc"
     echo "raw-gadget $rgc"
-    echo "SDL $(sha256sum "$p/lib/libSDL3.so.0" | cut -c1-16), the fork's build from the board's ~/build/sdl"
-    echo "SDL's protocol sources for the box's readers $sdlc"
+    echo "SDL $(sha256sum "$inputs/sdl/libSDL3.so.0" | cut -c1-16), sdl-build.sh's box build of the fork, altered, $(sha256sum "$p/lib/libSDL3.so.0" | cut -c1-16) after sdl-words.py"
+    echo "SDL's protocol sources and Bluetooth LE drivers for the box's readers $sdlc"
     echo "art $(sha256sum < "$inputs/assets.sha256" | cut -c1-16), $listed files"
     echo "HIDMaestro.Core $(sha256sum "$C/dll/HIDMaestro.Core.dll" | cut -c1-16)"
     echo "PadForge.Engine $(sha256sum "$C/dll/PadForge.Engine.dll" | cut -c1-16)"

@@ -1,46 +1,50 @@
 #!/bin/sh
-# Gives a DualShock 4 or DualSense to hid-generic, so SDL alone drives it,
-# as PadForge's SDL drives it on Windows, where no driver of the system's
-# writes to the pad. The kernel's hid-playstation sets a pad's lights while
-# it binds (dualsense_create, drivers/hid/hid-playstation.c 1865-1896 at
-# linux-hid 0e35b9b), which on Bluetooth falls inside the pad's connect
-# animation that SDL waits out before it touches the lights, and toggles a
-# DualSense's mute light and mic at each press of its mute button
-# (1512-1526). The box keeps it unloaded (padforge-embedded-modprobe.conf),
-# so such a pad comes up with no driver: the kernel marks it as having a
-# driver of its own, and hid-generic refuses it (drivers/hid/hid-quirks.c
+# Gives a DualShock 4, a DualSense or a Wii Remote to hid-generic, so SDL
+# alone drives it, as PadForge's SDL drives it on Windows, where no driver
+# of the system's writes to it. The kernel's hid-playstation sets a pad's
+# lights while it binds (dualsense_create, drivers/hid/hid-playstation.c
+# 1865-1896 at linux-hid 0e35b9b), which on Bluetooth falls inside the pad's
+# connect animation that SDL waits out before it touches the lights, and
+# toggles a DualSense's mute light and mic at each press of its mute button
+# (1512-1526). hid-wiimote answers each status report of a Wii Remote with a
+# data mode of its own, which ends the steady reports SDL asked for
+# (drivers/hid/hid-wiimote-core.c 1415-1422 at raspberrypi-linux c9052a6),
+# switches the camera off when its event node closes (hid-wiimote-modules.c
+# 726-731), and stops a motor SDL started with each report it sends
+# (hid-wiimote-core.c 124-128).
+# The box keeps both unloaded (padforge-embedded-modprobe.conf), so such a
+# device comes up with no driver: the kernel marks it as having a driver of
+# its own, and hid-generic refuses it (drivers/hid/hid-quirks.c 583-585 and
 # 1339-1340, hid-generic.c hid_generic_match) unless the hid core's
 # ignore_special_drivers holds while it binds (drivers/hid/hid-core.c 44-46
-# and 2756). It is set for that one bind and cleared after. hid-generic
-# gives the pad its hidraw node, as any HID device has (hid_hw_start with
-# HID_CONNECT_DEFAULT), which SDL opens. A pad hid-playstation holds, while
-# a running kernel still has it loaded, is taken from it first. A Sony
-# device another driver holds, such as hid-sony's DualShock 3, stays with
-# it.
+# and 2756). It is set for that one bind and cleared after. hid-generic gives
+# the device its hidraw node, as any HID device has (hid_hw_start with
+# HID_CONNECT_DEFAULT), which SDL opens. A device one of the two holds, while
+# a running kernel still has it loaded, is taken from it first. A Sony device
+# another driver holds, such as hid-sony's DualShock 3, stays with it.
 #
-# A Wii Remote and a Wii U Pro Controller take the same road. hid-wiimote is
-# kept unloaded for the data mode it sets over SDL's
-# (padforge-embedded-modprobe.conf), and hid-generic refuses the remote for
-# the same mark (hid-quirks.c 583-586 at raspberrypi-linux c9052a6).
+# hid-generic loses such a device when a HID driver loads for some other
+# controller. The kernel then asks again whether hid-generic may keep each
+# device it holds, with ignore_special_drivers clear (hid-core.c,
+# __hid_bus_reprobe_drivers), and the device is left with no driver and no
+# hidraw node. Its unbind event runs this again. Every such device loses its
+# driver at that moment, so the copies of this script that then run take turns
+# (flock), since each one clears what the other set.
 #
 # udev runs this for each Sony HID device and each Wii Remote that appears
-# and each device hid-playstation or hid-wiimote binds, with the device's
-# name, such as 0005:054C:0CE6.0005, as its argument
-# (70-padforge-embedded.rules), and install.sh for each it finds bound to
-# one of the two.
+# or loses its driver, and for each device hid-playstation or hid-wiimote
+# binds, with the device's name, such as 0005:054C:0CE6.0005, as its
+# argument (70-padforge-embedded.rules), and install.sh for each it finds
+# bound to one of them.
 set -u
 id=$1
 dev=/sys/bus/hid/devices/$id
 p=/sys/module/hid/parameters/ignore_special_drivers
+exec 9< "$0" && flock -w 10 9
 [ -e "$dev" ] || exit 0
-# One at a time, since the mark's switch is the kernel's one switch for every
-# device: two pads that arrive together would each turn it off under the
-# other, and the later one would be left with no driver.
-exec 9< "$0"
-flock -w 10 9
 if [ -e "$dev/driver" ]; then
     drv=$(basename "$(readlink -f "$dev/driver")")
-    case "$drv" in playstation|wiimote) ;; *) exit 0 ;; esac
+    case "$drv" in playstation|wiimote) ;; *) exit 0;; esac
     echo "$id" > "/sys/bus/hid/drivers/$drv/unbind" || exit 0
 fi
 echo 1 > "$p"

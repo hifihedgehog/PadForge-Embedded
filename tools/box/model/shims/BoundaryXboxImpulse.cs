@@ -10,26 +10,29 @@ namespace PadForge.Common.Input
     /// the XUSB interface that serves the pad's XInput slot, and never calls
     /// SDL's rumble for these pads (InputManager.Step2.UpdateInputStates.cs
     /// 993-1001 and 1571-1590). It finds the slot from SDL's "XInput#N" path
-    /// (XboxImpulseHidWriter.cs 155-187 and 296-299). On the box SDL reads
-    /// the pad through Linux's joystick driver, the pad's path is an evdev
-    /// node such as /dev/input/event6, and the pad's kernel driver, xpad,
-    /// holds its USB interface. PadForge's writer finds no slot there and
-    /// sends nothing.
+    /// (XboxImpulseHidWriter.cs 155-187 and 296-299), and the box has no
+    /// such path, so PadForge's writer would find no slot and send nothing.
     ///
-    /// <para>Here the two main motors go to the pad through its device's own
-    /// rumble call, the one SDL's branch of ApplyForceFeedback makes
-    /// (ForceFeedbackState.cs 588-595): StopRumble at zero, else SetRumble
-    /// with the 16-bit levels. That is SDL_RumbleJoystick, which takes SDL's
+    /// <para>Here the levels go to the pad through its device's own rumble
+    /// calls, the two SDL's branch of ApplyForceFeedback makes
+    /// (ForceFeedbackState.cs 588-595 and 630-634): StopRumble at zero, else
+    /// SetRumble with the 16-bit levels, and SetTriggerRumble. Those are
+    /// SDL_RumbleJoystick and SDL_RumbleGamepadTriggers, which take SDL's
     /// joystick lock (SDL_joystick.c 3183-3227), so a call from the window's
-    /// thread is safe beside the poll thread's. On Linux it plays an evdev
-    /// FF_RUMBLE effect (SDL_sysjoystick.c 1628-1668), which xpad sends as
-    /// the pad's GIP rumble command with both trigger motors at zero
-    /// (xpad.c xpad_play_effect, XTYPE_XBOXONE). The trigger motors go to
-    /// SDL's trigger rumble only when SDL says the pad has them, and Linux's
-    /// joystick driver has no trigger rumble (SDL_sysjoystick.c 2793-2805).
-    /// SdlDeviceWrapper holds a level past SDL's 65.5 s cap
-    /// (RenewHeldRumble), which ApplyForceFeedback calls for this pad on
-    /// every pass (InputManager.Step2.UpdateInputStates.cs 1050).</para>
+    /// thread is safe beside the poll thread's. SdlDeviceWrapper holds both
+    /// past SDL's 65.5 s cap (RenewHeldRumble), which ApplyForceFeedback
+    /// calls for this pad on every pass
+    /// (InputManager.Step2.UpdateInputStates.cs 1050).</para>
+    ///
+    /// <para>A wired pad that SDL's Xbox One driver holds (sdlbox/gip.c)
+    /// takes all four levels in one GIP rumble command
+    /// (SDL_hidapi_xboxone.c 601-687). A pad the kernel's xpad driver holds
+    /// plays an evdev FF_RUMBLE effect (SDL_sysjoystick.c 1628-1668), which
+    /// xpad sends as that command with both trigger motors at zero (xpad.c
+    /// xpad_play_effect, XTYPE_XBOXONE). SDL's Linux joystick driver has no
+    /// trigger rumble (SDL_sysjoystick.c 2793-2805) and refuses a trigger
+    /// level there, and the caller hands a refused write over again on its
+    /// next pass.</para>
     /// </summary>
     internal static class XboxImpulseHidWriter
     {

@@ -21,6 +21,12 @@ Environment=SDL_VIDEO_DRIVER=dummy
 # (InputManager.cs 1408 at PadForge bb59658c8), while SDL_GetHint reads the
 # environment first (SDL_hints.c 258-280).
 Environment=SDL_GAMECONTROLLERCONFIG_FILE=/usr/lib/padforge-embedded/gamecontrollerdb-box.txt
+# SDL's own drivers for the wired Xbox 360 pad, its wireless receiver and the
+# original Xbox devices reach them through libusb. On Linux SDL lists such a
+# device there only with this off (SDL_hidapi_vendorusb.c 261-316). The nodes
+# that 70-padforge-embedded.rules opens decide which of them it can take, and
+# the kernel's xpad keeps the rest.
+Environment=SDL_HIDAPI_LIBUSB_WHITELIST=0
 # PadForge keeps its settings and other files beside its program
 # (App.xaml.cs 531, SettingsService.cs 251), so the box's program lives in
 # its user's home, which the user owns.
@@ -46,6 +52,10 @@ Restart=on-failure
 RestartSec=3
 KillMode=mixed
 TimeoutStopSec=40
+# The bridge's threads that move a presented sound card's packets run ahead of
+# the ordinary ones, since each packet has a millisecond and one that finds no
+# request is lost (tools/usb-gadget/usbip-gadget.c, run_ahead).
+LimitRTPRIO=20
 
 [Install]
 WantedBy=multi-user.target

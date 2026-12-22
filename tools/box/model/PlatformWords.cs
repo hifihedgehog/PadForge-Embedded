@@ -52,6 +52,10 @@ internal static class PlatformWords
         // 1598, BlissBoxPlayerDialog.xaml 10): on the box it is Linux that
         // lists the port anew (BlissBox.cs).
         "BlissBoxPlayer_Message",
+        // Automation: a pipe the system refused, a program it did not name and
+        // a helper it did not start (Strings.resx, Automation_ and Web_).
+        "Automation_Status_Failed_Format", "Automation_Request_FromUnknown", "Automation_Result_UnnamedProgram",
+        "Web_Helper_Why_NotStarted",
         // A snapshot's words on the Settings page, which name the system a
         // snapshot takes (Strings.resx 1334 and 1358): on the box it is
         // Linux. The rumble tones' playback device, whose System Default is
@@ -119,9 +123,9 @@ internal static class PlatformWords
         // the recording review's lead and scrub lines and the refused
         // recording (1344, 1388, 1395, 1400-1401) and Pick Sound's subtitle
         // (4540). The box is this device. The
-        // forward goes to a port on the device itself (GameTelemetryDevice.cs
-        // 429), and the box cannot read the memory Assetto Corsa and ACC
-        // share on their own PC.
+        // forward goes back to the PC the packets come from (lines.json
+        // GameTelemetryDevice.cs), and the box cannot read the memory Assetto
+        // Corsa and ACC share on their own PC.
         // The Motion Server's hint keeps 127.0.0.1, which the page swaps for
         // the address it was opened at (pages/extras.js).
         ["Extras_StatusHint_GameTelemetry"] = "Turn on telemetry output in the game and point it at this device and port.",
@@ -129,8 +133,8 @@ internal static class PlatformWords
             "and EA SPORTS WRC use 20777 unless changed, Project CARS 2 and Automobilista 2 always use 5606, and " +
             "MrHokss\u2019s plugin for the truck simulators uses 49001. Assetto Corsa and ACC give their data " +
             "through memory on the PC they run on, which this device cannot read.",
-        ["Dashboard_GameTelemetryForwardPort_Tooltip"] = "Copies every packet to this port on this device, so another program there keeps receiving it. 0 " +
-            "forwards nothing.",
+        ["Dashboard_GameTelemetryForwardPort_Tooltip"] = "Copies every packet to this port on the PC that sends it, so another program such as SimHub keeps " +
+            "receiving it. 0 forwards nothing.",
         ["Extras_StatusHint_MotionServer"] = "In an emulator, add a motion source at 127.0.0.1 and this port.",
         ["Extras_WebController_Step1"] = "Put the phone on the same network as this device.",
         ["Dashboard_WebPlainLocalOnly"] = "This Device Only",
@@ -161,7 +165,13 @@ internal static class PlatformWords
             "or delete the recording. Save stays off until then.",
         ["Settings_RecordProblem_Refused"] = "Recording did not start. A check found a private value of this device that would not be kept out of the " +
             "file.",
+        // Replay's note on the Plugins page (Strings.resx 687), whose devices
+        // are on the box itself.
+        ["Plugins_Replay_Note"] = "Plays a problem recording back as the devices that made it, with the timing they had. They are " +
+            "new devices, mapped as you or a profile map them.",
         ["PickSound_Subtitle"] = "The sound plays through the controller\u2019s speaker, or the device\u2019s when it has none.",
+        // A game look with no picture (Strings.resx 3617).
+        ["Profile_GameLook_NoPicture"] = "The game\u2019s picture is not on this device.",
         // Remote Link's description, tile, pairing button, steps and title
         // (Strings.resx 1052, 449, 515, 517, 1060) and its refusal of an
         // assignment make the box another PC, and name the PC alone. Twitch
@@ -180,6 +190,11 @@ internal static class PlatformWords
         ["RemoteLink_PairTitle"] = "Pair with a PC?",
         ["Import_Tr_RemoteTarget"] = "reWASD sent this controller to another device through an adapter. PadForge plays it on " +
             "this device, and Remote Link sends it to a PC running PadForge.",
+        // The note a reWASD import gives a key the file maps without an
+        // unmap (Strings.resx, Import_Tr_MappedKeyHeldBack). It names Consume
+        // Mapped Inputs, which the box has no use for (ImportNotes.cs).
+        ["Import_Tr_MappedKeyHeldBack"] = "In reWASD, {0} still reaches Windows because the file maps it without an unmap. This device " +
+            "sends only what it is mapped to.",
         // The Pair dialog's words that call the machine this PC: the Wii's
         // second step, the Move's and the DualShock 3's paragraph, and the
         // steps that read and write the radio (Strings.resx 4616, 4661,
@@ -249,6 +264,46 @@ internal static class PlatformWords
         ["Falcon_PickLibrary"] = "Choose the SDK\u2026",
         ["Falcon_PickLibrary_Tooltip"] = "Takes Force Dimension\u2019s SDK for Linux on aarch64 as you downloaded it, or the libdhd.so in it. " +
             "PadForge loads this copy in place of any other. A Falcon open on another copy closes and opens again on this one.",
+        // Automation's words that call the box this PC, and the ones that make
+        // it another PC (Strings.resx, Net_, Answer_, Automation_Ask_ and
+        // Extras_Automation_). An assistant on a PC reaches the box over the
+        // network. In the place of a Windows Firewall rule the door takes calls
+        // from private networks alone (shims/BoxDoor.cs), and what a
+        // controller sends as keys goes to the computer it is plugged into.
+        // The Scripts card has no Install on the box (PageRoot.Automation.cs).
+        ["Net_Reach_Hint"] = "An assistant on a PC on this network reaches PadForge with a key you make here, with no tunnel " +
+            "program or outside account. Turning this on asks you first.",
+        ["Net_Reach_Ask_Body"] = "PadForge\u2019s helper runs with the same rights as PadForge and listens on this device\u2019s network " +
+            "addresses. PadForge answers private networks only. An assistant on a PC gets in only with a key you make here. " +
+            "Calls and their key cross the network unencrypted.",
+        ["Net_Note_Rule"] = "Calls and their key cross this network unencrypted. PadForge answers private networks only on this port.",
+        ["Net_Port_NoReservation_Format"] = "Linux refused port {0} to PadForge\u2019s helper. Change the port, or turn this off and on.",
+        ["Net_NoAddress"] = "This device has no address on a private network now.",
+        ["Net_Add_Subtitle"] = "Name the PC or its assistant, and pick what it may do. PadForge makes its key next.",
+        ["Net_Key_RunHint"] = "Run it in a terminal on the PC.",
+        ["Answer_Hint"] = "Answer PadForge\u2019s questions from a phone or a PC while you are away.",
+        ["Answer_NoPrivateAddress"] = "This device has no address on a private network.",
+        ["Automation_Ask_SendsInput"] = "Makes PadForge send keys or mouse input to the computer.",
+        ["Automation_Ask_KeyboardMouse"] = "Send keyboard and mouse input to the computer",
+        ["Automation_Ask_Network"] = "Listens on the network, so other devices can reach this device.",
+        // The box sees no window of the computer it is plugged into, so
+        // ProgramInputGate holds every press a program feeds.
+        ["Automation_Asked_Held"] = "Key and mouse output it feeds is held back, since PadForge cannot see the computer\u2019s windows",
+        ["Extras_Automation_Scripts_Hint"] = "A script that loads PadForge\u2019s library reads devices and drives mappings at the level above.",
+        // What a program may do at the first two levels, less what the box has
+        // no part of (Strings.resx, Extras_Automation_LevelLine_): a window to
+        // show or hide, an end of PadForge, a place shown on a screen and
+        // windows that run as administrator. A library goes where the
+        // browser puts it.
+        ["Extras_Automation_LevelLine_Commands"] = "Programs can switch profiles and release them, start and stop the engine, turn " +
+            "virtual controllers on and off, ask what is running, save a diagnostics snapshot, and start, stop and mark a " +
+            "problem recording.",
+        ["Extras_Automation_LevelLine_Read"] = "Everything at Commands, and programs can see devices, virtual controllers, mappings, " +
+            "profiles and settings, and follow the inputs of every device as they happen. A program at Read sees every key " +
+            "pressed on every device.",
+        ["Extras_Automation_LibraryHint"] = "One file for AutoHotkey v2, Python or PowerShell. Your browser saves it.",
+        ["Extras_Automation_NoAssistants"] = "This device runs no assistant program. An assistant on a PC reaches PadForge with a key, under " +
+            "Reach PadForge From This Network.",
         ["Falcon_OpenDownload_Tooltip"] = "Opens Force Dimension\u2019s SDK download page in your browser. This device needs the SDK for Linux " +
             "on aarch64. PadForge loads the copy you choose and ships none of it.",
         // The Controller Screen's words for an Apex 4 that name WinUSB: its
@@ -297,11 +352,46 @@ internal static class PlatformWords
         ["Box_NeedsCode"] = "This page opens only with its access code. Use the full address, code included.",
         ["Box_WrongAddress"] = "Open this page at PadForge\u2019s address on your network, or at its name ending " +
             "in .local.",
+        ["Box_TooManyTries"] = "Too many tries. Wait a minute.",
+        ["Box_Bluetooth_Family"] = "Bluetooth Controller",
+        ["Box_Bluetooth_Title"] = "Pair a Bluetooth Controller",
+        ["Box_Bluetooth_Instructions"] = "Put the controller in pairing mode. Once it shows under Found Controllers, " +
+            "pick it and press Pair.",
+        ["Box_Bluetooth_Searching"] = "Looking for controllers.",
+        ["Box_Bluetooth_NothingYet"] = "No controllers found yet. Make sure the controller is in pairing mode.",
+        ["Box_Bluetooth_Pairing_Format"] = "Pairing {0}\u2026",
+        ["Box_Bluetooth_Connecting_Format"] = "Connecting {0}\u2026",
+        ["Box_Bluetooth_Failed_Format"] = "{0} did not pair. Put it in pairing mode again and press Pair.",
+        ["Box_Bluetooth_NotConnected_Format"] = "Paired {0}, but it did not connect. Turn it off and on again to " +
+            "connect it.",
+        ["Box_Bluetooth_PairedHead"] = "Paired Controllers",
+        ["Box_Bluetooth_Confirm_Format"] = "Pair with {0}?",
+        ["Box_Bluetooth_ConfirmLine"] = "Check that the device shows the same code.",
+        ["Box_Bluetooth_Pin_Format"] = "Type the PIN for {0}",
+        ["Box_Bluetooth_PinLine"] = "Its manual gives the PIN. Many use 0000.",
+        ["Box_Bluetooth_Passkey_Format"] = "Type the code {0} shows",
+        ["Box_Bluetooth_Show_Format"] = "Type this code on {0}",
+        ["Box_Bluetooth_ShowLine"] = "Type it on the device, then press Enter there.",
         ["Box_Bluetooth_PairAsk_Format"] = "Let {0} pair with this device?",
         ["Box_Bluetooth_ConnectAsk_Format"] = "Let {0} connect to this device?",
         ["Box_Layout"] = "Layout",
         ["Box_Layout_Alone"] = "Gamepad interface alone",
         ["Box_Layout_Four"] = "Four interfaces, as a retail pad",
+        // Gun Calibration (Strings.resx 1701, 1703 and 1704). PadForge puts
+        // its targets on every screen of the PC. The page puts them on the
+        // screen it is shown on (GunCalibration.cs), and the page may be read
+        // later on another screen than the one the gun was calibrated on.
+        ["Devices_GunCalibrateTooltip"] = "Turns this screen white and shows four targets in turn. Aim the gun at each target on its " +
+            "CRT and pull the trigger. The gun has to be connected to this device.",
+        ["Devices_WiiAimCalibrated"] = "Calibrated to a screen.",
+        ["Devices_WiiCalibrateTooltip"] = "Shows four targets on this screen in turn. From where you play, point the Wii Remote at each " +
+            "target and press B. The remote has to be connected to this device.",
+        // Get Profiles' fault line and the line for a config Steam lists no
+        // file for (Strings.resx 4994 and 4996). The box has no Steam folder
+        // that a subscription could fill.
+        ["Workshop_ErrorBody"] = "Couldn\u2019t reach Steam. Check your connection. Profiles you\u2019ve already imported keep " +
+            "working: they live on this device.",
+        ["Workshop_LegacyBody"] = "Steam lists no file to download for this config.",
         // The tooltips of a Keyboard + Mouse slot's two device pickers
         // (Strings.resx 5667-5672). PadForge's compare a model with Windows
         // input. On the box nothing picked is a model too, the plain one of

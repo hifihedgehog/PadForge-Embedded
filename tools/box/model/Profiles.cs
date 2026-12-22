@@ -47,8 +47,68 @@ namespace PadForge.ViewModels
 
 namespace PadForge.Views
 {
-    public partial class ProfileDialog
+    public partial class ProfileDialog : System.ComponentModel.INotifyPropertyChanged
     {
+        public event System.ComponentModel.PropertyChangedEventHandler PropertyChanged;
+
+        /// <summary>The members the page reads, which PageRoot.Profiles.cs
+        /// gives the channel as the dialog's only members.</summary>
+        internal static readonly string[] PageMembers =
+        {
+            "Title", "Subtitle", "NameBoxText", "ExecutablePaths", "PollingRateBoxItems", "PollingRateBoxSelectedIndex",
+            "PollingCustomBoxText", "CustomPollingHz", "ProfileMoreIsExpanded", "GameLookPanelVisible", "GameLookSwitchIsChecked",
+            "GameLookLineVisible", "GameLookStatusText", "GameLookGetButtonVisible", "SaveButtonIsEnabled",
+        };
+
+        readonly PageHeard _page = new(typeof(ProfileDialog), PageMembers);
+
+        /// <summary>Takes what each member reads as the page is about to read
+        /// the dialog whole.</summary>
+        internal void Heard() => _page.Heard(this);
+
+        /// <summary>Tells the page which of what the dialog's controls hold
+        /// changed since it last heard them (PageHeard). The game look's own
+        /// lines call it, since its picture comes long after the switch
+        /// (ProfileDialog.xaml.cs 364-371 and 418-425).</summary>
+        internal void Changed() => _page.Changed(this, PropertyChanged);
+
+        /// <summary>Whether the game look's part shows: for a profile that
+        /// knows its Steam game (OfferGameLook, 340-352).</summary>
+        public bool GameLookPanelVisible => PageHeard.Shows(GameLookPanel);
+
+        /// <summary>The game look's switch. The page sets it, which runs the
+        /// switch's own handler (373-385), and its reset sets it off
+        /// (DialogSettingResets.cs 52). A picture that cannot be had turns it
+        /// back off (412).</summary>
+        public bool GameLookSwitchIsChecked
+        {
+            get => GameLookSwitch.IsChecked == true;
+            set
+            {
+                if (!ShowsAsDialog || !GameLookOffered) return;
+                GameLookSwitch.IsChecked = value;
+                Changed();
+            }
+        }
+
+        /// <summary>The line under the switch, its words, and whether its
+        /// button shows (ShowLookState, 364-371).</summary>
+        public bool GameLookLineVisible => PageHeard.Shows(GameLookLine);
+        public string GameLookStatusText => GameLookStatus.Text;
+        public bool GameLookGetButtonVisible => PageHeard.Shows(GameLookGetButton);
+
+        /// <summary>SaveButton.IsEnabled: Save waits while a look is made
+        /// (398 and 423).</summary>
+        public bool SaveButtonIsEnabled => SaveButton.IsEnabled;
+
+        /// <summary>The line's button, which gets the picture
+        /// (GameLookGet_Click, 387).</summary>
+        internal void PressGetPicture()
+        {
+            if (!ShowsAsDialog || !GameLookGetButtonVisible) return;
+            GameLookGet_Click(GameLookGetButton, new RoutedEventArgs());
+        }
+
         /// <summary>NameBox.Text.</summary>
         public string NameBoxText => NameBox.Text;
 
@@ -72,9 +132,11 @@ namespace PadForge.Views
         /// set before the box's text, since WPF-UI's NumberBox rewrites its
         /// text on each value change and reads nothing from a text change
         /// (NumberBox.cs 318-328 and 380-408), so the typed text is what the
-        /// box holds at Save. True when Save closed the dialog.</summary>
+        /// box holds at Save. True when Save closed the dialog. A Save that
+        /// waits for a look to be made takes no press.</summary>
         internal bool Save(string name, IEnumerable<string> games, int index, string customText, double? customHz)
         {
+            if (!SaveButton.IsEnabled) return false;
             NameBox.Text = name;
             ExecutablePaths.Clear();
             foreach (var game in games)
@@ -190,13 +252,18 @@ namespace PadForge
 
         /// <summary>ShowDialog's open: the page shows the dialog, and the
         /// lines after ShowDialog read it from the field. A dialog opened
-        /// while another is open takes its place, and the other's Save does
-        /// nothing, since the box has one MainWindow.</summary>
+        /// while another is open takes its place, since the box has one
+        /// MainWindow. The other closes with no answer, which ends a game
+        /// look it was making (ProfileDialog.xaml.cs 351).</summary>
         void Open(Views.ProfileDialog shown, Action after)
         {
+            var before = _viewModel.Settings.ProfileDialog;
             dialog = shown;
             _afterDialog = after;
+            shown.ShowAsDialog();
+            shown.Heard();
             _viewModel.Settings.ProfileDialog = shown;
+            before?.Close();
         }
 
         /// <summary>The page's Save on the dialog it shows. When Save's gate

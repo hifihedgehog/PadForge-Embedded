@@ -27,7 +27,7 @@ namespace BoxModel
         /// stand-in library answers (winshim.c). Any other Windows library stays
         /// unresolved, so a call into it fails loudly.</summary>
         static readonly string[] s_standIns = { "user32.dll", "kernel32.dll", "winmm.dll",
-            "setupapi.dll", "hid.dll", "cfgmgr32.dll", "winscard.dll", "shell32.dll", "advapi32.dll" };
+            "setupapi.dll", "hid.dll", "winusb.dll", "cfgmgr32.dll", "winscard.dll", "shell32.dll", "advapi32.dll" };
         /// <summary>The Windows libraries whose calls from HIDMaestro.Core the
         /// stand-in library answers, as BoxBridge maps them (Native.cs,
         /// WinShim).</summary>
@@ -51,6 +51,7 @@ namespace BoxModel
         readonly Dispatcher _dispatcher;
         readonly AutoResetEvent _wake = new(false);
         readonly PadForge.MainWindowServices _services;
+        readonly BoxInput _input;
 
         /// <summary>Readies the process for PadForge's code. Call it once,
         /// before anything else. Every exception thrown, caught or not, is
@@ -85,7 +86,14 @@ namespace BoxModel
             foreach (var (_, l) in SdlDiagLog.Attach((_, l) => Diagnostic(l))) Diagnostic(l);
             VoiceModelFolder(Environment.GetEnvironmentVariable("CACHE_DIRECTORY"));
             NoVoiceSelfTest();
+            NoWindowsSigners();
         }
+
+        /// <summary>Gives every program file as unsigned. PadForge asks Windows
+        /// who signed a program that connects to its pipes, for the user's eyes
+        /// alone (AuthenticodeSigner.cs), and Linux programs carry no such
+        /// signature.</summary>
+        static void NoWindowsSigners() => PadForge.Engine.Common.AuthenticodeSigner.Seam = static _ => null;
 
         /// <summary>Counts voice macros' self-test as done. PadForge runs it
         /// once in a launch whose diagnostic lines somebody takes
@@ -271,8 +279,9 @@ namespace BoxModel
             // An Apex 4's Controller Screen (shims/BoxApex4.cs), through the
             // seams PadForge's send has for its USB steps.
             BoxApex4.Wire();
-            _services = new PadForge.MainWindowServices();
+            _services = new PadForge.MainWindowServices { Core = this };
             if (BoxPorts.Gadget is IBoxPortLink link) link.LinkDown += OnLinkDown;
+            _input = new BoxInput(() => _services._inputService?.Engine, Line);
         }
 
         /// <summary>The display language the box starts under, set before
@@ -296,6 +305,7 @@ namespace BoxModel
         /// thread that reads the port's bridge.</summary>
         void OnLinkDown(int port, string word)
         {
+            if (_input?.OnLinkDown(port) == true) return;
             int pad = PortLink.StopMotors(_services._inputService?.Engine, port);
             s_line("box-gadget: link down on port " + port + " (" + word + "), "
                 + (pad >= 0 ? "pad " + pad + "'s motors set to zero" : "no controller on it"));
@@ -319,6 +329,17 @@ namespace BoxModel
         /// the waiting recording card (Recorder.cs).</summary>
         internal PadForge.Views.HomePage HomePageView => _services.HomePageView;
 
+        /// <summary>MainWindow's steps for Home and the engine's switch, which
+        /// the page's calls and an outside program's command both run
+        /// (PageRoot.Home.cs, Automation.cs).</summary>
+        internal PadForge.MainWindowHome Home => _home ??= new PadForge.MainWindowHome(this);
+        PadForge.MainWindowHome _home;
+
+        /// <summary>The title bar's mark of the programs connected, and the
+        /// extra whose page shows, which hides it (Automation.cs).</summary>
+        internal ConnectedMarkView ConnectedMark => _services.ConnectedMark;
+        internal void ShowExtra(string key) => _services.ShowExtra(key);
+
         /// <summary>Read Your Recording's close (Recorder.cs).</summary>
         internal void CloseRecordingReview() => _services.CloseReview();
 
@@ -340,16 +361,24 @@ namespace BoxModel
         DeviceWatch _deviceWatch;
 
         /// <summary>The settings file read, as MainWindow's Loaded handler
-        /// does first.</summary>
-        public void Initialize() => _services.Initialize();
+        /// does first, and Automation's host made. Then the plugins' part,
+        /// which the handler starts after them and before the engine
+        /// (2689-2696, PluginsHost.cs).</summary>
+        public void Initialize()
+        {
+            _services.Initialize();
+            _services.StartPluginsHost();
+        }
 
         /// <summary>The engine started, and then the give-back of an Apex 4,
         /// which MainWindow runs after it (MainWindow.xaml.cs 2704-2721 and
-        /// 3287).</summary>
+        /// 3287), and the watch for what types or clicks on the computer the
+        /// box plugs into (BoxInput).</summary>
         public void Start()
         {
             _services.Start();
             _services.GiveBackApex4();
+            _input.Start();
         }
 
         /// <summary>Add a Controller's create for <paramref name="device"/>
@@ -383,6 +412,8 @@ namespace BoxModel
             System.Threading.Tasks.Task close;
             try
             {
+                // MainWindow.xaml.cs 3672-3675.
+                _services.StopPluginsHost();
                 close = _services.CloseAsync();
             }
             catch (Exception e)
@@ -390,6 +421,7 @@ namespace BoxModel
                 return e;
             }
             Pump(wait, () => close.IsCompleted);
+            _input.Close();
             if (!close.IsCompleted) return new TimeoutException("The close's work ran past " + wait.TotalSeconds + " s.");
             return close.Exception?.InnerException;
         }

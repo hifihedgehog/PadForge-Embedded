@@ -42,15 +42,27 @@ typedef struct SDL_VirtualJoystickDesc
     void (*Cleanup)(void *userdata);
 } SDL_VirtualJoystickDesc;
 
+/* SDL_sensor.h 136 and 137, and SDL_joystick.h 461-465 */
+#define SDL_SENSOR_ACCEL 1
+#define SDL_SENSOR_GYRO 2
+typedef struct SDL_VirtualJoystickSensorDesc
+{
+    int type;
+    float rate;
+} SDL_VirtualJoystickSensorDesc;
+
 SDL_JoystickID SDL_AttachVirtualJoystick(const SDL_VirtualJoystickDesc *desc);
 bool SDL_DetachVirtualJoystick(SDL_JoystickID id);
 bool SDL_SetJoystickVirtualAxis(SDL_Joystick *joystick, int axis, int16_t value);
 bool SDL_SetJoystickVirtualButton(SDL_Joystick *joystick, int button, bool down);
 bool SDL_SetJoystickVirtualHat(SDL_Joystick *joystick, int hat, uint8_t value);
+bool SDL_SendJoystickVirtualSensorData(SDL_Joystick *joystick, int type, uint64_t sensor_timestamp, const float *data,
+                                       int num_values);
 SDL_Joystick *SDL_GetJoystickFromID(SDL_JoystickID id);
 SDL_JoystickID SDL_GetJoystickID(SDL_Joystick *joystick);
 uint16_t SDL_GetJoystickVendor(SDL_Joystick *joystick);
 uint16_t SDL_GetJoystickProduct(SDL_Joystick *joystick);
+uint16_t SDL_GetJoystickProductVersion(SDL_Joystick *joystick);
 void SDL_LockJoysticks(void);
 void SDL_UnlockJoysticks(void);
 
@@ -69,14 +81,21 @@ char *SDL_GetGamepadMappingForGUID(SDL_GUID guid);
 void SDL_free(void *memory);
 uint16_t SDL_crc16(uint16_t crc, const void *data, size_t length);
 
-/* SDL_hints.h 6639, 6656, 6678 and 6699, and the hints the readers take */
+/* SDL_hints.h 6539-6567, 6639, 6656, 6678 and 6699, and the hints the readers
+   take */
+#define SDL_HINT_OVERRIDE 2
+bool SDL_SetHintWithPriority(const char *name, const char *value, int priority);
 #define SDL_HINT_JOYSTICK_ICADE "SDL_JOYSTICK_ICADE"
 #define SDL_HINT_JOYSTICK_ICADE_DEVICES "SDL_JOYSTICK_ICADE_DEVICES"
 #define SDL_HINT_JOYSTICK_HIDAPI "SDL_JOYSTICK_HIDAPI"
+#define SDL_HINT_JOYSTICK_HIDAPI_GUNCON "SDL_JOYSTICK_HIDAPI_GUNCON"
 #define SDL_HINT_JOYSTICK_HIDAPI_USIO "SDL_JOYSTICK_HIDAPI_USIO"
 #define SDL_HINT_JOYSTICK_HIDAPI_USIO_LAYOUT "SDL_JOYSTICK_HIDAPI_USIO_LAYOUT"
+#define SDL_HINT_HIDAPI_LIBUSB_WHITELIST "SDL_HIDAPI_LIBUSB_WHITELIST" /* 1278 */
+#define SDL_HINT_JOYSTICK_HIDAPI_GIP "SDL_JOYSTICK_HIDAPI_GIP"         /* 3824 */
 typedef void (*SDL_HintCallback)(void *userdata, const char *name, const char *old_value, const char *new_value);
 const char *SDL_GetHint(const char *name);
+bool SDL_SetHint(const char *name, const char *value); /* 6589 */
 bool SDL_GetHintBoolean(const char *name, bool default_value);
 bool SDL_AddHintCallback(const char *name, SDL_HintCallback callback, void *userdata);
 
@@ -92,7 +111,8 @@ struct pad
     char name[64];
     char mapping[256];       /* a gamepad mapping's fields after the name, or empty */
     const char *path;        /* from keep_text, since PadForge copies a path after the call that gave it */
-    uint16_t vendor, product, type, axes, buttons, hats;
+    uint16_t vendor, product, type, axes, buttons, hats, sensors;
+    const SDL_VirtualJoystickSensorDesc *sensor_list;
     /* Gives SDL the pad's state. SDL calls it at each update of an open
        joystick, with its joystick lock held. */
     void (*update)(struct pad *pad, SDL_Joystick *joystick);
@@ -109,8 +129,21 @@ void pad_detach(struct pad *pad);
    SDL's joystick lock. */
 const char *keep_text(const char *text);
 
+/* The reader of the Rift DK1's head tracker (riftdk1.c). Its three calls run
+   as the ones below do. */
+void riftdk1_start(void);
+void riftdk1_look(void);
+void riftdk1_stop(void);
+
 /* The library NAME that lies beside this one, opened. */
 void *open_beside(const char *name);
+
+/* What usio.c shares with the other USB readers: a count that grows when a
+   USB device's node comes or its permissions change, the clock in
+   nanoseconds, and a number the kernel gives for a USB device, or -1. */
+extern uint32_t usb_changes;
+uint64_t clock_now(void);
+int read_number(const char *folder, const char *file, int base);
 
 /* The readers: the iCade's (icade.c), the Namco USIO's (usio.c), the one of
    the vendor USB devices (vendorusb.c), and those declared after them. start
@@ -132,6 +165,8 @@ void vendorusb_stop(void);
 void djinet_start(void);
 void djinet_look(void);
 void djinet_stop(void);
+/* The battery of a remote's pad, as ble_power below. */
+bool djinet_power(SDL_JoystickID id, int *state, int *percent);
 void djirc_start(void);
 void djirc_look(void);
 void djirc_stop(void);
@@ -145,5 +180,28 @@ const char *serial_path(SDL_JoystickID id);
 void konami_start(void);
 void konami_look(void);
 void konami_stop(void);
+/* The GunCon 2's (guncon.c). */
+void guncon_start(void);
+void guncon_look(void);
+void guncon_stop(void);
+
+/* Microsoft's wired Xbox pads (gip.c). gip_start runs before SDL_Init, and
+   gip_settle after it and after SDL_Quit. gip_version is the firmware version
+   of a pad that SDL has none for, or 0. */
+void gip_start(void);
+void gip_settle(void);
+uint16_t gip_version(SDL_Joystick *joystick);
+void ble_start(void);
+void ble_look(void);
+void ble_stop(void);
+
+/* The Bluetooth LE reader's pads need more of SDL than struct pad has, so it
+   gives SDL its joysticks itself (sdlble/pads.c). These three answer for
+   them, under SDL's joystick lock: the path and serial of the joystick with
+   ID, or NULL, and its battery, false for a joystick that is not the
+   reader's. */
+const char *ble_path(SDL_JoystickID id);
+const char *ble_serial(SDL_JoystickID id);
+bool ble_power(SDL_JoystickID id, int *state, int *percent);
 
 #endif

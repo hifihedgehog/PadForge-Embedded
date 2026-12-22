@@ -5,10 +5,12 @@ namespace BoxModel;
 /// send loop (PageServer.Live) sends them in order, since a .NET WebSocket takes one
 /// send at a time.
 ///
-/// The queue holds at most <see cref="MaxChars"/> characters beside the
-/// page's graph, its first message, which is taken whatever its size: each
-/// controller adds about a million characters to it, so with a handful of
-/// them the graph alone passes that bound. A page that
+/// The queue holds at most <see cref="MaxChars"/> characters beside room for
+/// the largest message so far, which is taken whatever its size when nothing
+/// else fills the queue. The page's graph, its first message, grows by about
+/// a million characters with each controller, and a Keyboard + Mouse
+/// controller driven by a keyboard comes to the page as one message of
+/// 5.4 million, so either alone passes that bound. A page that
 /// takes messages slower than they come fills the rest, and is cut off: the
 /// message that would pass the bound is refused, the queue is emptied, the
 /// model closes the page's connection, and the send loop closes the socket.
@@ -33,7 +35,7 @@ public sealed class Outbox
     readonly Queue<string> _queue = new();
     readonly SemaphoreSlim _signal = new(0, 1);
     readonly TaskCompletionSource _refused = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    long _chars, _graph;
+    long _chars, _largest;
     bool _full, _failed;
 
     /// <summary>True once a message was refused. Nothing is queued after.</summary>
@@ -67,8 +69,8 @@ public sealed class Outbox
                 if (_signal.CurrentCount == 0) _signal.Release();
                 return true;
             }
-            if (_graph == 0) _graph = text.Length;
-            if (_chars + text.Length > _graph + MaxChars)
+            _largest = Math.Max(_largest, text.Length);
+            if (_chars + text.Length > _largest + MaxChars)
             {
                 _full = true;
                 _queue.Clear();

@@ -153,7 +153,11 @@ static class LanguageCheck
             GC.Collect();
             Strings.ChangeCulture(language.Culture);
             Expect($"the two questions in {tag}", words.AuthorizeTitleFormat == PageLanguage.Word("Box_Bluetooth_PairAsk_Format", language)
-                && words.ServiceTitleFormat == PageLanguage.Word("Box_Bluetooth_ConnectAsk_Format", language) && raised == 2, true);
+                && words.ServiceTitleFormat == PageLanguage.Word("Box_Bluetooth_ConnectAsk_Format", language) && raised == 1, true);
+            // Every text of the dialog has words, and none reads its key.
+            var texts = typeof(BluetoothWords).GetProperties().Select(p => (p.Name, Text: p.GetValue(words) as string)).ToArray();
+            Expect($"the pairing texts in {tag}", texts.Count(t => string.IsNullOrEmpty(t.Text) || t.Text.StartsWith("Box_", StringComparison.Ordinal)), 0);
+            Expect($"a device with no name in {tag}", words.Unnamed == Strings.ResourceManager.GetString("Answer_Device_Unnamed", language.Culture), true);
             Expect($"the layout pick in {tag}", bar.Label == PageLanguage.Word("Box_Layout", language) && bar.Choices.Count == 2
                 && bar.Choices[0].Name == PageLanguage.Word("Box_Layout_Alone", language)
                 && bar.Choices[1].Name == PageLanguage.Word("Box_Layout_Four", language)
