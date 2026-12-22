@@ -2106,6 +2106,7 @@ static void *iso_out_loop(void *arg)
                 break;
         } else if (n > 0) {
             int lost = tally_packet(e, &y, asked, got, n);
+            n -= n % s->frame; /* a part of a frame would move every channel after it */
             pthread_mutex_lock(&s->lock);
             for (int i = 0; i < lost; i++, s->packets++)
                 stream_put(s, silence, n);
