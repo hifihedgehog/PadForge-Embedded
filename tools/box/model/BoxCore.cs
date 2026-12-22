@@ -239,6 +239,9 @@ namespace BoxModel
             // PadForge's MIDI output goes to a USB MIDI function on the port
             // (BoxMidiBackend), through PadForge's backend seam.
             PadForge.Common.Input.MidiVirtualController.UseBackendFactoryForTest(() => new BoxMidiBackend());
+            // An Apex 4's Controller Screen (shims/BoxApex4.cs), through the
+            // seams PadForge's send has for its USB steps.
+            BoxApex4.Wire();
             _services = new PadForge.MainWindowServices();
             if (BoxPorts.Gadget is IBoxPortLink link) link.LinkDown += OnLinkDown;
         }
@@ -295,8 +298,14 @@ namespace BoxModel
         /// does first.</summary>
         public void Initialize() => _services.Initialize();
 
-        /// <summary>The engine started.</summary>
-        public void Start() => _services.Start();
+        /// <summary>The engine started, and then the give-back of an Apex 4,
+        /// which MainWindow runs after it (MainWindow.xaml.cs 2704-2721 and
+        /// 3287).</summary>
+        public void Start()
+        {
+            _services.Start();
+            _services.GiveBackApex4();
+        }
 
         /// <summary>Add a Controller's create for <paramref name="device"/>
         /// (MainWindow.xaml.cs 6264-6281).</summary>
@@ -389,6 +398,9 @@ namespace BoxModel
             // ALSA's library and libsndfile, which the box's sound calls
             // (shims/BoundaryAudio.cs). .NET's loader finds them too.
             if (library == "libasound.so.2" || library == "libsndfile.so.1") return IntPtr.Zero;
+            // libusb, which a G19's screen and an Apex 4's send call
+            // (shims/BoxG19.cs and shims/BoxApex4.cs).
+            if (library == "libusb-1.0.so.0") return IntPtr.Zero;
             if (s_winshim != null && (asker == typeof(MainViewModel).Assembly || asker == typeof(SdlDiagLog).Assembly)
                 && Array.Exists(s_standIns, n => n.Equals(library, StringComparison.OrdinalIgnoreCase)))
                 return NativeLibrary.Load(s_winshim);
