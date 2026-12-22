@@ -10,7 +10,8 @@ its slots and none of its other interfaces: SDL takes interfaces 2 to 5 of an
 adapter and calls a slot connected when a pad's report arrives on it
 (SDL_hidapi_steam_triton.c 457-461 and 532-538). Its report descriptor is the
 cable's as well. OpenPuck's copy of the adapter's own (puck_hid.cpp 51-87)
-holds one report more, the input report 47, and the same output reports.
+holds one report more, the input report 47, and the same output reports. An
+adapter is polled every 2 ms (steam-controller-stuff, readme.md 16).
 
 The three Valve profiles hold whole USB configurations, so their files go to
 persona.c (tools/usb-gadget) and give a device with the pad's own interface
@@ -112,6 +113,8 @@ def adapter(out, name, pad, product, slot):
         elif words[0] in number:
             assert words[number[words[0]]] in ("0", "00"), line[:40]
             words[number[words[0]]] = "%02x" % slot if words[0] == "fs-config" else str(slot)
+        if words[0] == "fs-config":
+            words[34] = words[41] = "02"
         if words[0] != "feature":
             kept.append(" ".join(words))
     write(out / name, "a stand-in for %s on its wireless adapter, for persona.c only" % title, kept)
