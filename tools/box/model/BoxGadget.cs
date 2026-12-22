@@ -347,6 +347,29 @@ namespace BoxModel
             return null;
         }
 
+        /// <summary>The profile of a device on the port that shares it with
+        /// no other, one with an interface that is neither HID nor audio
+        /// (<see cref="Refusal"/>), or null when none on it is such a
+        /// device.</summary>
+        internal string HeldAloneBy
+        {
+            get
+            {
+                BoxDeviceInfo[] on;
+                lock (_lock) on = _plugs.Values.Select(p => p.Device).ToArray();
+                bool loopback = OnLoopback();
+                foreach (var d in on)
+                {
+                    byte[] c = d.Configuration;
+                    for (int i = c is { Length: > 0 } ? c[0] : 0; c != null && i + 9 <= c.Length && c[i] >= 2; i += c[i])
+                        if (c[i + 1] == 4 && c[i] >= 9 && c[i + 5] != 3 && c[i + 5] != 1
+                            && !(c[i + 5] == 0xFF && loopback && XusbRow(c[i + 6], c[i + 7]) >= 0))
+                            return d.ProfileId;
+                }
+                return null;
+            }
+        }
+
         /// <summary>A retail wired Xbox 360 pad's four interfaces under class
         /// FF, by subclass and protocol, each with its class descriptor's
         /// type and length and the bytes where it names the interface's

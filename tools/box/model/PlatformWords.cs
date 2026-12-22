@@ -374,6 +374,14 @@ internal static class PlatformWords
         ["Box_Bluetooth_ShowLine"] = "Type it on the device, then press Enter there.",
         ["Box_Bluetooth_PairAsk_Format"] = "Let {0} pair with this device?",
         ["Box_Bluetooth_ConnectAsk_Format"] = "Let {0} connect to this device?",
+        // The line over the editor of a slot's macros and menus while the box's
+        // USB port has no room for its own keyboard and mouse (shims/BoxInput.cs).
+        // The first is PadForge's own sentence on motion (Strings.resx 6606)
+        // said of keys, text and mouse input.
+        ["Box_KeysHeld_Xbox"] = "An Xbox virtual controller keeps keys, text and mouse input from the computer. Pick a PlayStation or " +
+            "Nintendo controller type to send them.",
+        ["Box_KeysHeld_NoRoom"] = "The virtual controllers leave no room for keys, text and mouse input. Pick another preset or turn a " +
+            "virtual controller off to send them.",
         ["Box_Layout"] = "Layout",
         ["Box_Layout_Alone"] = "Gamepad interface alone",
         ["Box_Layout_Four"] = "Four interfaces, as a retail pad",
