@@ -147,7 +147,7 @@
   "Box_KeysHeld_NoRoom": "Walang iniiwang puwang ang mga virtual controller para sa mga key, text, at input ng mouse. Pumili ng ibang preset o i-off ang isang virtual controller para maipadala ang mga ito.",
   "Box_Layout": "Layout",
   "Box_Layout_Alone": "Gamepad interface lang",
-  "Box_Layout_Four": "Apat na interface, gaya ng controller na nabibili sa tindahan",
+  "Box_Layout_Four": "Apat na interface, gaya ng gamepad sa tindahan",
   "Devices_GunCalibrateTooltip": "Ginagawang puti ang screen na ito at nagpapakita ng apat na target nang isa-isa. Itutok ang gun sa bawat target sa CRT nito at hilahin ang trigger. Dapat nakakonekta ang gun sa device na ito.",
   "Devices_WiiAimCalibrated": "Naka-calibrate sa isang screen.",
   "Devices_WiiCalibrateTooltip": "Nagpapakita ng apat na target nang isa-isa sa screen na ito. Mula sa puwestong pinaglalaruan mo, itutok ang Wii Remote sa bawat target at pindutin ang B. Dapat nakakonekta ang remote sa device na ito.",

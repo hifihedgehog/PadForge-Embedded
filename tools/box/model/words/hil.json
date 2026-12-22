@@ -147,7 +147,7 @@
   "Box_KeysHeld_NoRoom": "Wala sing ginabilin nga lugar ang mga virtual controller para sa mga key, teksto, kag input sang mouse. Pilia ang iban nga preset ukon i-off ang isa ka virtual controller agod mapadala ini.",
   "Box_Layout": "Layout",
   "Box_Layout_Alone": "Gamepad interface lang",
-  "Box_Layout_Four": "Apat ka interface, pareho sang controller nga mabakal sa tiendahan",
+  "Box_Layout_Four": "Apat ka interface, pareho sang gamepad sa tienda",
   "Devices_GunCalibrateTooltip": "Ginapaputi ini nga screen kag ginapakita ang apat ka target sunod-sunod. Ipuntirya ang pusil sa tagsa ka target sa iya CRT kag pislita ang trigger. Dapat naka-connect ang pusil sa sini nga device.",
   "Devices_WiiAimCalibrated": "Na-calibrate sa isa ka screen.",
   "Devices_WiiCalibrateTooltip": "Ginapakita ang apat ka target sunod-sunod sa sini nga screen. Halin sa lugar diin ka nagahampang, itudlo ang Wii Remote sa tagsa ka target kag pinduta ang B. Dapat naka-connect ang remote sa sini nga device.",

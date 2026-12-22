@@ -143,8 +143,8 @@
   "Box_Bluetooth_ShowLine": "Shkruaje n\u00eb pajisje, pastaj shtyp Enter atje.",
   "Box_Bluetooth_PairAsk_Format": "T'i lejosh {0} t\u00eb \u00e7iftohet me k\u00ebt\u00eb pajisje?",
   "Box_Bluetooth_ConnectAsk_Format": "T'i lejosh {0} t\u00eb lidhet me k\u00ebt\u00eb pajisje?",
-  "Box_KeysHeld_Xbox": "Nj\u00eb kontrollues virtual Xbox nuk i l\u00eb tastet, tekstin dhe hyrjen e mausit t\u00eb shkojn\u00eb te kompjuteri. Zgjidhni nj\u00eb lloj kontrolluesi PlayStation ose Nintendo p\u00ebr t'i d\u00ebrguar.",
-  "Box_KeysHeld_NoRoom": "Kontrolluesit virtual\u00eb nuk l\u00ebn\u00eb vend p\u00ebr tastet, tekstin dhe hyrjen e mausit. Zgjidhni nj\u00eb paravendosje tjet\u00ebr ose fikni nj\u00eb kontrollues virtual p\u00ebr t'i d\u00ebrguar.",
+  "Box_KeysHeld_Xbox": "Nj\u00eb kontrollues virtual Xbox nuk i l\u00eb tastet, tekstin dhe hyrjen e mausit t\u00eb shkojn\u00eb te kompjuteri. Zgjidh nj\u00eb lloj kontrolluesi PlayStation ose Nintendo p\u00ebr t'i d\u00ebrguar.",
+  "Box_KeysHeld_NoRoom": "Kontrolluesit virtual\u00eb nuk l\u00ebn\u00eb vend p\u00ebr tastet, tekstin dhe hyrjen e mausit. Zgjidh nj\u00eb paravendosje tjet\u00ebr ose fik nj\u00eb kontrollues virtual p\u00ebr t'i d\u00ebrguar.",
   "Box_Layout": "Paraqitja",
   "Box_Layout_Alone": "Vet\u00ebm nd\u00ebrfaqja e gamepad-it",
   "Box_Layout_Four": "Kat\u00ebr nd\u00ebrfaqe, si nj\u00eb kontrollues i bler\u00eb n\u00eb dyqan",
@@ -157,5 +157,5 @@
   "Pad_Kbm_Device_Mouse_Tooltip": "PadForge e l\u00ebviz kursorin me nj\u00eb maus virtual, t\u00eb cilin kompjuteri e sheh si modelin q\u00eb zgjedh k\u00ebtu. Parazgjedhje \u00ebsht\u00eb nj\u00eb maus i zakonsh\u00ebm. Tabela e hart\u00ebzimeve fsheh butonat dhe rrotat q\u00eb modeli nuk i ka.",
   "Box_SetUp_NoCode": "Kodi i qasjes nuk do t\u00eb shfaqet k\u00ebtu derisa ta fik\u00ebsh dhe ta ndez\u00ebsh pajisjen ku ekzekutohet PadForge dhe ta hap\u00ebsh p\u00ebrs\u00ebri k\u00ebt\u00eb faqe.",
   "Box_KeyboardLayout": "Paraqitja e tastier\u00ebs",
-  "Box_KeyboardLayout_Desc": "Zgjidhni paraqitjen q\u00eb p\u00ebrdor kompjuteri i lidhur, q\u00eb tastet e hart\u00ebzuara dhe teksti i makrove t\u00eb dalin sakt\u00eb."
+  "Box_KeyboardLayout_Desc": "Zgjidh paraqitjen q\u00eb p\u00ebrdor kompjuteri i lidhur, q\u00eb tastet e hart\u00ebzuara dhe teksti i makrove t\u00eb dalin sakt\u00eb."
 }

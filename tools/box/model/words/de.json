@@ -143,11 +143,11 @@
   "Box_Bluetooth_ShowLine": "Geben Sie ihn auf dem Ger\u00e4t ein und dr\u00fccken Sie dann dort die Eingabetaste.",
   "Box_Bluetooth_PairAsk_Format": "Darf sich {0} mit diesem Ger\u00e4t koppeln?",
   "Box_Bluetooth_ConnectAsk_Format": "Darf sich {0} mit diesem Ger\u00e4t verbinden?",
-  "Box_KeysHeld_Xbox": "Ein virtueller Xbox-Controller l\u00e4sst Tasten, Text und Mauseingaben nicht zum Computer durch. W\u00e4hle einen PlayStation- oder Nintendo-Controllertyp, um sie zu senden.",
-  "Box_KeysHeld_NoRoom": "Die virtuellen Controller lassen keinen Platz f\u00fcr Tasten, Text und Mauseingaben. W\u00e4hle eine andere Voreinstellung oder schalte einen virtuellen Controller aus, um sie zu senden.",
+  "Box_KeysHeld_Xbox": "Ein virtueller Xbox-Controller l\u00e4sst Tasten, Text und Mauseingaben nicht zum Computer durch. W\u00e4hlen Sie einen PlayStation- oder Nintendo-Controllertyp, um sie zu senden.",
+  "Box_KeysHeld_NoRoom": "Die virtuellen Controller lassen keinen Platz f\u00fcr Tasten, Text und Mauseingaben. W\u00e4hlen Sie eine andere Voreinstellung oder schalten Sie einen virtuellen Controller aus, um sie zu senden.",
   "Box_Layout": "Layout",
   "Box_Layout_Alone": "Nur Gamepad-Schnittstelle",
-  "Box_Layout_Four": "Vier Schnittstellen, wie bei einem Controller aus dem Handel",
+  "Box_Layout_Four": "Vier Schnittstellen, wie ein handels\u00fcbliches Gamepad",
   "Devices_GunCalibrateTooltip": "F\u00e4rbt diesen Bildschirm wei\u00df und zeigt nacheinander vier Ziele. Richten Sie die Lightgun auf jedes Ziel auf ihrem R\u00f6hrenbildschirm und dr\u00fccken Sie den Abzug. Die Lightgun muss an dieses Ger\u00e4t angeschlossen sein.",
   "Devices_WiiAimCalibrated": "Auf einen Bildschirm kalibriert.",
   "Devices_WiiCalibrateTooltip": "Zeigt auf diesem Bildschirm nacheinander vier Ziele. Richten Sie die Wii-Fernbedienung von Ihrer Spielposition aus auf jedes Ziel und dr\u00fccken Sie B. Die Fernbedienung muss an dieses Ger\u00e4t angeschlossen sein.",
@@ -157,5 +157,5 @@
   "Pad_Kbm_Device_Mouse_Tooltip": "PadForge bewegt den Mauszeiger mit einer virtuellen Maus, die der Computer als das Modell sieht, das Sie hier ausw\u00e4hlen. Standard ist eine einfache Maus. Die Zuordnungstabelle blendet die Tasten und R\u00e4der aus, die das Modell nicht hat.",
   "Box_SetUp_NoCode": "Der Zugangscode wird hier erst angezeigt, wenn Sie das Ger\u00e4t, auf dem PadForge l\u00e4uft, aus- und wieder eingeschaltet und diese Seite danach erneut ge\u00f6ffnet haben.",
   "Box_KeyboardLayout": "Tastaturlayout",
-  "Box_KeyboardLayout_Desc": "W\u00e4hle das Layout, das der verbundene Computer verwendet, damit zugeordnete Tasten und Makrotext richtig ankommen."
+  "Box_KeyboardLayout_Desc": "W\u00e4hlen Sie das Layout, das der verbundene Computer verwendet, damit zugeordnete Tasten und Makrotext richtig ankommen."
 }
