@@ -12,10 +12,13 @@
 // (BoxWord), in English, and the page's word script carries them too
 // (PageWords). The other words that call the box this PC name it this
 // device, and
-// the words that make it another PC name the PC alone. A language with a
-// translation of its own keeps PadForge's, since the box has no
-// translation of its words yet.
+// the words that make it another PC name the PC alone. The box's words in
+// PadForge's other languages are in words/, one file a language, and
+// words/check.py holds each file to the table below.
+using System.Collections.Concurrent;
 using System.Globalization;
+using System.IO;
+using System.Text.Json;
 using PadForge.Resources.Strings;
 
 namespace BoxModel;
@@ -233,14 +236,29 @@ internal static class PlatformWords
             : null);
 
     /// <summary>The box's words for a key in
-    /// <paramref name="culture"/>: in English, and in any language that
-    /// reads the key in English because it has no translation of it
-    /// (LanguageCatalog.cs 47-51). Null for any other key or language.</summary>
+    /// <paramref name="culture"/>: in English, in each language words/ has a
+    /// file for, looked up as a ResourceManager looks a string up (the
+    /// culture, then its parents), and in any language that reads the key in
+    /// English because it has no translation of it (LanguageCatalog.cs
+    /// 47-51). Null for any other key, and for a key a language's file does
+    /// not have, which then reads PadForge's translation.</summary>
     internal static string BoxWord(string key, CultureInfo culture)
     {
         if (!s_boxWords.TryGetValue(key, out string words)) return null;
+        for (CultureInfo c = culture; c.Name.Length > 0; c = c.Parent)
+            if (Translated(c.Name)?.TryGetValue(key, out string own) == true) return own;
         if (culture.TwoLetterISOLanguageName == "en") return words;
-        string own = Strings.ResourceManager.GetString(key, culture);
-        return own == Strings.ResourceManager.GetString(key, CultureInfo.InvariantCulture) ? words : null;
+        string padForge = Strings.ResourceManager.GetString(key, culture);
+        return padForge == Strings.ResourceManager.GetString(key, CultureInfo.InvariantCulture) ? words : null;
     }
+
+    /// <summary>The files of words/ read so far, by culture name, null for a
+    /// culture without one.</summary>
+    static readonly ConcurrentDictionary<string, Dictionary<string, string>> s_translated = new(StringComparer.Ordinal);
+
+    static Dictionary<string, string> Translated(string culture) => s_translated.GetOrAdd(culture, static name =>
+    {
+        using Stream file = typeof(PlatformWords).Assembly.GetManifestResourceStream("BoxModel.Words." + name + ".json");
+        return file == null ? null : JsonSerializer.Deserialize<Dictionary<string, string>>(file);
+    });
 }

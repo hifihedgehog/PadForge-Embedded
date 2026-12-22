@@ -133,6 +133,11 @@
     <PackageReference Include="SkiaSharp" Version="4.159.0" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
   </ItemGroup>
+  <!-- The box's own words in PadForge's other languages, one file for each
+       (PlatformWords.cs). -->
+  <ItemGroup>
+    <EmbeddedResource Include="words/*.json" LogicalName="BoxModel.Words.%(Filename).json" WithCulture="false" />
+  </ItemGroup>
   <!-- The fonts the box draws device screen text in (shims/BoxText.cs):
        Selawik Bold from Microsoft's Selawik release 1.01, kept here as
        released, and PadForge's own Aurebesh. -->
