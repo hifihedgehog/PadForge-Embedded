@@ -304,10 +304,10 @@
     }
 
     // A file the box wrote inside this page's call, such as an exported
-    // profile, offered as { op: "transfer", name, url }.
-    // A link to the url with the name to save under fetches it
-    // once, from this page's own origin, so the access code's cookie goes
-    // with it. Nothing goes to the model.
+    // profile, offered as { op: "transfer", name, url }. A link to the
+    // url with the name to save under fetches it once, from this page's
+    // own origin, so the access code's cookie goes with it. Nothing goes
+    // to the model.
     function saveTransfer(m) {
         if (typeof m.url !== "string" || m.url.indexOf("/transfer/") !== 0) return;
         var a = document.createElement("a");
@@ -320,14 +320,13 @@
     }
 
     // Text PadForge copied inside this page's call, sent to this page alone
-    // as { op: "clipboard", text } ahead of the call's changes,
-    // goes on this computer's clipboard, as Clipboard.SetText
-    // puts it on Windows' (model/shims/WpfShims.Drawing.cs). The steps are
-    // copy-to-clipboard's (index.ts 136-164): navigator.clipboard.writeText
-    // on a secure page (https or localhost), and execCommand("copy") over
-    // plain http or when the browser refuses the write. A copy the browser
-    // refuses leaves this computer's clipboard as it was. Nothing goes to
-    // the model.
+    // as { op: "clipboard", text } ahead of the call's changes, goes on this
+    // computer's clipboard, as Clipboard.SetText puts it on Windows'
+    // (model/shims/WpfShims.Drawing.cs). The steps are copy-to-clipboard's
+    // (index.ts 136-164): navigator.clipboard.writeText on a secure page
+    // (https or localhost), and execCommand("copy") over plain http or when
+    // the browser refuses the write. A copy the browser refuses leaves this
+    // computer's clipboard as it was. Nothing goes to the model.
     function putOnClipboard(m) {
         if (typeof m.text !== "string") return;
         var text = m.text;
@@ -338,8 +337,8 @@
 
     // An address PadForge opened in the PC's browser inside this page's
     // call, sent to this page alone as { op: "open", url } ahead of the
-    // call's changes, opens in a new tab of this
-    // browser, as ShellLaunch.Start opens it in Windows' default one. Only
+    // call's changes, opens in a new tab of this browser, as
+    // ShellLaunch.Start opens it in Windows' default one. Only
     // an https address opens. The tab gets no opener and no referrer, so
     // the site learns nothing of the box. A browser that refuses the open,
     // since it came after the click's moment, leaves the page as it was.
@@ -399,9 +398,9 @@
             else if (m.op === "open") openOnPage(m);
             else if (m.op === "lines" && dialog && dialog.kind === "review" && dialog.review) dialog.review.lines(m);
         };
-        // When a connection's graph fails, the box closes it with 1011,
-        // and the page then waits 30 s before it
-        // asks again. After any other close it waits 2 s.
+        // When a connection's graph fails, the box closes it with 1011, and
+        // the page then waits 30 s before it asks again. After any other
+        // close it waits 2 s.
         ws.onclose = function (ev) {
             if (toModel) Model.connect(null);
             setLink(false);
@@ -1359,14 +1358,14 @@
     // and Full Screen and is shell/automation.js's.
 
     // Whether the box offers outside programs, scripts and assistants
-    // (OffersOutsidePrograms, model/OutsidePrograms.cs). It does so
-    // for its tests alone: the box otherwise
-    // leaves them out, since scripts do not apply to a device of its own. The
-    // page draws their parts only when it does: Automation among the extras
-    // (extras.js and home.js), Profiles' External Control (profiles.js),
-    // Details' Script ID and the controls' names for scripts (devices.js),
-    // and a macro variable's Script Value (pad-macros.js). The connected mark
-    // and the question card show for a program alone.
+    // (OffersOutsidePrograms, model/OutsidePrograms.cs). It does so for its
+    // tests alone. A box leaves them out, since scripts do not apply to a
+    // device of its own. The page draws their parts only when it does:
+    // Automation among the extras (extras.js and home.js), Profiles' External
+    // Control (profiles.js), Details' Script ID and the controls' names for
+    // scripts (devices.js), and a macro variable's Script Value
+    // (pad-macros.js). The connected mark and the question card show for a
+    // program alone.
     Shell.outsidePrograms = function () {
         var r = rootOf();
         return !!r && r.OffersOutsidePrograms === true;
@@ -2253,11 +2252,11 @@
     // 428-435). Save and Post (187-189) saves as Save... does, and the box
     // then copies the summary and hands this page PadForge's page where
     // reports go, a new discussion whose address carries no report text,
-    // which opens in a new tab.
-    // The line under the buttons (192-193) is PadForge's, and the
-    // file it says Explorer shows arrives as this browser's download.
-    // The footnote (197-198) is left out: it tells of Windows' save box,
-    // Downloads and Explorer, and the box hands the file to the browser.
+    // which opens in a new tab. The line under the buttons (192-193) is
+    // PadForge's, and the file it says Explorer shows arrives as this
+    // browser's download. The footnote (197-198) is left out: it tells of
+    // Windows' save box, Downloads and Explorer, and the box hands the
+    // file to the browser.
 
     // A line's height in the part shown: 13 pixel words at Segoe UI's line
     // spacing of 1.33, and 1 above and below (RecordingReviewView.xaml

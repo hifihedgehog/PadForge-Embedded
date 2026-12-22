@@ -1268,8 +1268,7 @@ html[data-theme="Light"] .tb-full:hover { background: rgba(0, 0, 0, 0.102); }
    (PadPage.xaml 2643-2804): 34 tall, full round, in the pill's hairline,
    filled as the selected device. The light is ember while the device sends
    input and steel while it does not. PadForge keeps 6 after the name for
-   the pill's X, which the page has no use for, so the pill keeps 11 at
-   both ends. */
+   the pill's X. This pill has no X, so it keeps 11 at both ends. */
 .device-pill {
     display: inline-flex;
     align-items: center;

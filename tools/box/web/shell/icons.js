@@ -14,7 +14,7 @@
 //   after Zacksly (CC BY 3.0).
 //   Xbox and PlayStation: XboxSvgPath and DS4SvgPath, Common/ControllerIcons.cs
 //   9 and 11, the makers' logos by way of SVG Repo. They name the controller
-//   types under fair use, as LaunchBox shows such logos.
+//   types under fair use.
 //   Keyboard + Mouse, MIDI and VR: PadForge draws them from Segoe MDL2
 //   Assets, which cannot ship. Fluent UI System Icons (MIT,
 //   controls/symbols.js) stand in for those three.
