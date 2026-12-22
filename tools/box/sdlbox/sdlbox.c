@@ -21,7 +21,7 @@
    (src/haptic/linux/SDL_syshaptic.c 114 at the SDL fork's a322fcfced), and
    PadForge closes the haptic device of a controller that has SDL's rumble
    and left-right, as a gamepad's (PadForge.Engine/Common/SdlDeviceWrapper.cs
-   1080-1089). Only force feedback drivers list constant force,
+   1080-1089 at bb59658c8). Only force feedback drivers list constant force,
    so a wheel or a joystick keeps its haptic device and PadForge picks its
    effects from sine or constant force, as on Windows, where SDL lists
    left-right for no device.
@@ -331,7 +331,7 @@ SDL_PropertiesID SDL_GetJoystickProperties(SDL_Joystick *joystick);
    (src/haptic/windows/SDL_dinputhaptic.c 217-247). On one axis PadForge puts
    the side a force pushes to into the sign of its level. On two it sends the
    game's level with a direction (PadForge.Engine/Common/
-   ForceFeedbackState.cs 778-812), which the kernel's PID driver
+   ForceFeedbackState.cs 778-812 at bb59658c8), which the kernel's PID driver
    hands to the wheel as it is (drivers/hid/usbhid/hid-pidff.c 403-418 at
    c9052a6), so the side rests on firmware that turns one axis. */
 EXPORT SDL_Haptic *SDL_OpenHapticFromJoystick(SDL_Joystick *joystick)
@@ -471,7 +471,7 @@ EXPORT uint32_t SDL_GetHapticFeatures(SDL_Haptic *haptic)
 /* The wheels PadForge drives with reports it writes to their HID node, by
    vendor and product: ThrustmasterRawHidWriter.IsThrustmasterWheel
    (PadForge.App/Common/Input/ThrustmasterRawHidWriter.cs 41-57 at
-   the time of writing) and FanatecRawHidWriter.IsFanatecWheel
+   bb59658c8) and FanatecRawHidWriter.IsFanatecWheel
    (FanatecRawHidWriter.cs 56-74). */
 static bool own_wheel(uint16_t vendor, uint16_t product)
 {

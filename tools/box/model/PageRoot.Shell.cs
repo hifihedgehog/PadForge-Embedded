@@ -1,7 +1,6 @@
 // The sidebar's and Add a Controller's calls on the page's root. Each runs
 // MainWindow's own lines for its control, which MainWindowShell carries
-// (lines.json, MainWindow.Shell.cs, written by
-// a script). The root holds what Add a Controller and
+// (lines.json, MainWindow.Shell.cs). The root holds what Add a Controller and
 // the type bar show, and raises each member when a call sets it.
 using System.Text.Json;
 using BoxModel.Channel;
@@ -49,15 +48,13 @@ public sealed partial class PageRoot
     /// call named, in PadForge's order, or null before the first.</summary>
     public IReadOnlyList<TypeBarChoice> TypeBar { get; private set; }
 
-    // The box
-    // leaves out what cannot apply on a box. PadForge gives a MIDI or VR
-    // choice that cannot be made its Windows advice as the reason: Windows
-    // MIDI Services in Settings, under Drivers, or SteamVR, which Settings
-    // installs (ControllerTypeChoice.For, AddControllerViewModel.cs 103-110,
-    // and AddRetypeButtons, MainWindow.xaml.cs 5815-5823). The parity
-    // rows are MIDI API selection and service recovery, Windows
-    // MIDI Services runtime install, and SteamVR install. The box sends such
-    // a choice with its name as its tooltip, as For gives a type with no
+    // The box leaves out advice that applies to Windows alone. PadForge gives
+    // a MIDI or VR choice that cannot be made its Windows advice as the
+    // reason: Windows MIDI Services in Settings, under Drivers, or SteamVR,
+    // which Settings installs (ControllerTypeChoice.For,
+    // AddControllerViewModel.cs 103-110, and AddRetypeButtons,
+    // MainWindow.xaml.cs 5815-5823). The box can install neither, so it sends
+    // such a choice with its name as its tooltip, as For gives a type with no
     // reason, and no line. Its other members stay as PadForge built them,
     // and a choice without that advice goes out unchanged.
     static bool HasPcAdvice(VirtualControllerType type, string tip)

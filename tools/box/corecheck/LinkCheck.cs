@@ -24,8 +24,8 @@
 //
 // CoreCheck --link SDL_LIBRARY --real, with a peer's address on its input,
 // asks the board's own BlueZ instead: a computer that holds a link to this
-// one stands in for the controller's radio, and each
-// caller ends that link in turn. The peer makes it again after each. Then
+// one stands in for the controller's radio, and each caller ends that link in
+// turn. The peer makes it again after each. Then
 // the hold of a Low Energy pad runs on the same link.
 //
 // It prints names, never an address, and fails a case whose log line held

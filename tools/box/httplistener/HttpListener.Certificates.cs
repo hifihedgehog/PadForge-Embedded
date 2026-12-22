@@ -41,8 +41,7 @@ namespace System.Net
             : SslStream(innerStream, leaveInnerStreamOpen, callback)
         {
             /// <summary>How long one read of the handshake may wait for the
-            /// client. A whole request over the LAN took 0.07 s on
-            /// a Raspberry Pi.</summary>
+            /// client. A whole request over the LAN took 0.07 s.</summary>
             private const int HandshakeReadMs = 10_000;
 
             /// <summary>Asks the client for no certificate. PadForge's netsh

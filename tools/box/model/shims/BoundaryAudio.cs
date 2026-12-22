@@ -2,7 +2,7 @@
 // Media Foundation and plays them through WASAPI, with NAudio's classes for
 // both (NAudio.Wasapi at v2.2.1: MediaFoundationReader.cs,
 // StreamMediaFoundationReader.cs and WasapiOut.cs), and neither runs off
-// Windows: on the box the reader failed to load mfplat.dll.
+// Windows: on the box the reader fails to load mfplat.dll.
 // These classes take NAudio's names,
 // so PadForge's own lines compile against them in place of NAudio's (the
 // compiler names each in a CS0436 warning), and the box's libraries do the

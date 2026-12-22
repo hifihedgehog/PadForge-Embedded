@@ -1,12 +1,9 @@
 // The box's page server: the page's files, its access code, and one socket
-// per page that carries the model's messages to and from the
-// model host (CoreHost.cs). The admission, the files and the socket's loops
-// are those of tools/box/Box.cs (Admitted, Map,
-// SendFile, Live and CutStalled). The routes of the identity that ran
-// beside PadForge (/api/status, /api/profiles, /api/identity, /api/logs) and
-// the socket's pose and status messages are gone: PadForge's own view models
-// carry that state now. /api/layout stays, answered by PadForge's own
-// handler (WebLayouts.cs).
+// per page that carries the model's messages (Channel.cs) to and from the
+// model host (CoreHost.cs). Admitted checks the access code, Map and SendFile
+// serve the files, and Live and CutStalled run the socket. PadForge's own view
+// models carry the page's state over it. /api/layout is answered by PadForge's
+// own handler (WebLayouts.cs).
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -75,8 +72,8 @@ public sealed class PageServer
         public string SetupSocket = "";
     }
 
-    /// <summary>The box's state file (Box.cs's Saved). Profile is the
-    /// identity the box last presented, kept as it was.</summary>
+    /// <summary>The box's state file, box.json. Profile is no longer used, and
+    /// a file that holds one keeps it.</summary>
     sealed class Saved
     {
         public string Profile { get; set; }
@@ -175,8 +172,7 @@ public sealed class PageServer
         {
             string path = req.Url?.AbsolutePath ?? "/";
             // The setup view's routes answer without the access code, and only
-            // on the setup helper's access point while it is up.
-            // Any other
+            // on the setup helper's access point while it is up. Any other
             // request, and these routes anywhere else, go on to the code.
             if (IsSetupRoute(path) && await OnSetupNetwork(req))
             {
@@ -660,9 +656,8 @@ public sealed class PageServer
 
     // The first visit
 
-    /// <summary>The first visit,
-    /// for a box set up through Raspberry Pi Imager or by a
-    /// cable, which never opens the setup network. Until the code has
+    /// <summary>The first visit, for a box set up through Raspberry Pi Imager
+    /// or by a cable, which never opens the setup network. Until the code has
     /// opened the page once (CodeUsed), a GET of / without the code answers
     /// with the first-visit view, and a GET of /first-visit with the code
     /// and the address that carries it, as the setup view's join answers.
@@ -896,7 +891,7 @@ public sealed class PageServer
         res.Close();
     }
 
-    /// <summary>One page's socket: the model's messages.
+    /// <summary>One page's socket: the model's messages (Channel.cs).
     ///
     /// The receive loop puts each message back together from its frames, up
     /// to <see cref="MaxPageMessage"/>, and hands it whole to the model,
@@ -1007,9 +1002,9 @@ public sealed class PageServer
     /// each small message written while the socket's last one was still
     /// unacknowledged, and the computer acknowledged 45 to 55 ms later, so
     /// the second and later changes of one flush reached the page that late.
-    /// The socket is the one under the connection's
-    /// stream (HttpConnection.cs 76-82 and 142), which the page's WebSocket
-    /// runs on (HttpWebSocket.Managed.cs 60, NetworkStream.cs 85, Socket.cs
+    /// The socket is the one under the connection's stream (HttpConnection.cs
+    /// 76-82 and 142), which the page's WebSocket runs on
+    /// (HttpWebSocket.Managed.cs 60, NetworkStream.cs 85, Socket.cs
     /// 599-609).</summary>
     void NoDelay(HttpListenerContext ctx)
     {

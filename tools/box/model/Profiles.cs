@@ -1,6 +1,5 @@
 // The Profiles page's card commands on the box. PadForge's own handlers
-// (lines.json MainWindow.Profiles.cs, written by
-// a script) take SettingsViewModel's events, and the
+// (lines.json MainWindow.Profiles.cs) take SettingsViewModel's events, and the
 // profile dialog runs by its own lines (lines.json ProfileDialog.Values.cs).
 // The page shows the dialog and the confirms. This file holds the dialog
 // MainWindow has open, which the page reads, the values of its controls as

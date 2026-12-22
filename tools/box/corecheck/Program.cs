@@ -19,7 +19,7 @@
 // configures each device, each profile change ends the old bridge, a bridge
 // killed by hand is started again, and the second slot is refused. Whether
 // XInput on the computer follows the fixture's A is read on the computer
-// while the check runs (tools/usb-gadget/xinput-watch.py).
+// while the check runs.
 //
 // Every exception thrown, caught or not, is printed once for each type and
 // first PadForge frame. Every native library PadForge's assemblies ask for
@@ -30,10 +30,10 @@
 // [--panic throw|exit] [--pointer] [--wheel]. --pad takes the pad with those IDs in place
 // of the Series pad. --pointer checks the box's IR pointer mode (Pointer) in
 // place of the Step 5 sequence. --wheel gives the slot's wheel, picked with
-// --pad, its settings and a changing force (WheelCheck.cs). --owner runs
-// the page's rows (OwnerRows) in place of the Step 5 sequence and ends with
-// MainWindow's close. --motorstop runs the box's motor stop at state level
-// (MotorStop) in place of the Step 5 sequence. --panic throw or --panic exit
+// --pad, its settings and a changing force (WheelCheck.cs). --owner sets
+// what a user sets on the page (OwnerRows) in place of the Step 5 sequence and
+// ends with MainWindow's close. --motorstop runs the box's motor stop at state
+// level (MotorStop) in place of the Step 5 sequence. --panic throw or exit
 // gives the slot a low rumble and then ends the process without MainWindow's
 // close (Panic). --readback, with --keep, prints what the saved settings gave each
 // slot once the pad is online, and stops there. The settings file is the one PadForge keeps
@@ -737,14 +737,14 @@ static class CoreCheck
         return CheckSecondSlot(core, guid, () => bridge.Plugs, bridge.Summary);
     }
 
-    /// <summary>Measurements on the board's real port, each in its own run
-    /// of the program. "hold": the slot's first preset held 25 s while the
+    /// <summary>Measurements on the board's real port, each in its own run.
+    /// "hold": the slot's first preset held 25 s while the
     /// computer lists the device's driver, the Xbox 360 form held 6 s while
     /// the fixture sweeps its stick (the bridge's rate lines give the
     /// computer's read rate), and the Series form held 5 s with no second
     /// slot, counting the times the computer sets the configuration.
-    /// "rumble": the Xbox 360 form while the computer sets the motors
-    /// (xinput-rumble.py), the slot's motor values in PadForge's engine
+    /// "rumble": the Xbox 360 form while the computer sets the motors,
+    /// the slot's motor values in PadForge's engine
     /// (InputManager.VibrationStates and FinalVibrationStates, InputManager.cs
     /// 553 and 642) printed every 250 ms for 16 s, and the bridge killed by
     /// hand at 11 s. Returns 0 when each device was configured, else
@@ -801,7 +801,7 @@ static class CoreCheck
         return 0;
     }
 
-    /// <summary>The page's rows run on PadForge's
+    /// <summary>What a user sets on the page, set on PadForge's
     /// own view models, with the stand-in port reading the Xbox 360 form's
     /// left stick while the fixture sweeps it (FIX="pulse sweep"). A dead
     /// zone set on the slot's left stick item, as the pad page's first dead
@@ -1251,7 +1251,7 @@ static class CoreCheck
 /// (tools/usb-gadget/usbip-gadget.c), on one port. On a plug it connects to
 /// the device's socket, imports bus id 1-1 and reads the device descriptor,
 /// as the bridge does before it takes the board's USB controller
-/// (import_device and read_descriptors, usbip-gadget.c 456-497 and 555-569).
+/// (import_device and read_descriptors in usbip-gadget.c).
 /// It reads an XUSB function's reports as the computer would once it has
 /// configured the device (ReadInput), then holds the connection until the
 /// box ends it.</summary>
@@ -1269,10 +1269,9 @@ sealed class CheckGadget : BoxModel.IBoxGadget, BoxModel.IBoxPortLink
     public string LastProfile;
     /// <summary>The last input read's verdict: A seen down and up.</summary>
     public volatile bool InputOk;
-    /// <summary>Set by the page's rows: after its first read, each import
-    /// of the Xbox 360 form keeps reading its reports and keeps each one's
-    /// left stick X with its time (Stick), until the box ends the
-    /// connection.</summary>
+    /// <summary>Set by OwnerRows: after its first read, each import of the
+    /// Xbox 360 form keeps reading its reports and keeps each one's left stick
+    /// X with its time (Stick), until the box ends the connection.</summary>
     public volatile bool ReadOn;
     readonly List<(long At, short X)> _stick = new();
 
@@ -1352,7 +1351,7 @@ sealed class CheckGadget : BoxModel.IBoxGadget, BoxModel.IBoxPortLink
         {
             using var s = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
             s.Connect(new UnixDomainSocketEndPoint(path));
-            // OP_REQ_IMPORT for bus id 1-1 (usbip-gadget.c 474-481).
+            // OP_REQ_IMPORT for bus id 1-1 (import_device in usbip-gadget.c).
             var req = new byte[8 + 32];
             BinaryPrimitives.WriteUInt16BigEndian(req, 0x0111);
             BinaryPrimitives.WriteUInt16BigEndian(req.AsSpan(2), 0x8003);
@@ -1536,7 +1535,7 @@ sealed class CheckGadget : BoxModel.IBoxGadget, BoxModel.IBoxPortLink
     internal readonly record struct Ret(uint Command, int Status, byte[] Data);
 
     /// <summary>One CMD_SUBMIT laid out as submit lays it out
-    /// (usbip-gadget.c 248-296), with no OUT data, and its RET_SUBMIT: the
+    /// (usbip-gadget.c), with no OUT data, and its RET_SUBMIT: the
     /// status at offset 20, the actual length at 24, then the IN
     /// data.</summary>
     internal static Ret Transfer(Socket s, uint devid, ref uint seq, int ep, bool deviceToHost, byte[] setup, int length, int interval)
@@ -1584,8 +1583,8 @@ sealed class CheckGadget : BoxModel.IBoxGadget, BoxModel.IBoxPortLink
 /// from its plugs and unplugs and from the bridge's own lines
 /// (usbip-gadget.c): each import, each start on the board's controller, each
 /// time the computer sets the configuration ("endpoints on"), each exit the
-/// script reports (gadget-run.sh), and each start again the port reports.
-/// Every line is printed.</summary>
+/// script reports (gadget-run), and each start again the port reports. Every
+/// line is printed.</summary>
 sealed class BridgeGadget : BoxModel.IBoxGadget, BoxModel.IBoxPortLink
 {
     readonly BoxModel.BoxGadget _inner;
@@ -1635,8 +1634,7 @@ sealed class BridgeGadget : BoxModel.IBoxGadget, BoxModel.IBoxPortLink
         + " configured " + Configured + " exits " + Exits + " restarts " + Restarts + " events " + Events;
 
     /// <summary>The bridge's lines start with the time in seconds, the
-    /// script's with "gadget-run:" and the port's with "box-gadget:", as the
-    /// Supervisor reads them (Supervisor.cs 381-392).</summary>
+    /// script's with "gadget-run:" and the port's with "box-gadget:".</summary>
     void OnLine(string line)
     {
         string text = line;

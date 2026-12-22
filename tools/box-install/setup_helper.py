@@ -156,7 +156,7 @@ def keyfile_text(conn_id, conn_uuid, ssid_raw, key_mgmt, psk, hotspot=False):
         lines += ["autoconnect=false", "interface-name=" + IFNAME]
     lines += ["", "[wifi]"]
     if hotspot:
-        # Channel 6 is the channel the first runs used.
+        # One fixed channel of the 2.4 GHz band.
         lines += ["band=bg", "channel=6", "mode=ap"]
     else:
         lines += ["mode=infrastructure"]
@@ -166,7 +166,7 @@ def keyfile_text(conn_id, conn_uuid, ssid_raw, key_mgmt, psk, hotspot=False):
         if psk is not None:
             lines.append("psk=" + gkeyfile_escape(psk))
         if hotspot:
-            # A Pi 400 could not join the access point in WPA2 and WPA3
+            # A Pi 400 cannot join the access point in WPA2 and WPA3
             # transition mode, which NetworkManager offers unless pmf is
             # disable, 1.
             lines += ["pmf=1", "proto=rsn;", "pairwise=ccmp;", "group=ccmp;"]

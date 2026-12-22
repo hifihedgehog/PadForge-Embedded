@@ -9,9 +9,10 @@ namespace BoxModel
     /// endpoints through an IMidiBackend (MidiBackend.cs 50), and on Windows
     /// that is Windows MIDI Services, which the box lacks. This backend's
     /// virtual endpoint is a USB MIDI 1.0 function on the box's port, which
-    /// the gadget bridge serves itself (usbip-gadget.c, midi_member): a host
-    /// needs nothing installed for it.
-    /// Its input endpoints are the MIDI devices plugged into the
+    /// the gadget bridge serves itself (usbip-gadget.c, midi_member). Windows 11
+    /// and Linux need nothing installed for it: their own class drivers take
+    /// it (usbmidi2.inf, and sound/usb/card.c 287-289 at c9052a6). Its input
+    /// endpoints are the MIDI devices plugged into the
     /// box or paired with it, through the ALSA sequencer
     /// (<see cref="BoxMidiInput"/>). BoxCore installs it through PadForge's
     /// backend seam (MidiVirtualController.UseBackendFactoryForTest).

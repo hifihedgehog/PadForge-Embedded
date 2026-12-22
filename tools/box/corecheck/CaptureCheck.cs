@@ -1,8 +1,8 @@
 // CoreCheck --capture STEP MICROPHONE_ID: several captures of one microphone at
 // once (model/shims/BoundaryAudioCapture.cs), on the kernel's loopback card
 // with one substream to a device (modprobe snd-aloop pcm_substreams=1), whose
-// first device plays what the microphone hears. capture-check.sh loads the card
-// and feeds it. MICROPHONE_ID is an endpoint of CoreCheck --sound's list.
+// first device plays what the microphone hears. Whoever runs the check loads the
+// card and feeds it. MICROPHONE_ID is an endpoint of CoreCheck --sound's list.
 //
 // The left channel of the sound counts its frames, in the 23 bits under the
 // sign, so a frame that is lost, doubled or silent shows at once in 24 or more

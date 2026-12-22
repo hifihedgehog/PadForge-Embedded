@@ -3,7 +3,7 @@
 // Core Audio classes (NAudio.Wasapi at v2.2.1: MMDeviceEnumerator.cs,
 // MMDeviceCollection.cs, MMDevice.cs, PropertyStore.cs, WasapiCapture.cs and
 // WasapiLoopbackCapture.cs), which make COM calls and throw on the box, so
-// the Bass Shakers' renderer found no endpoint and played nothing.
+// the Bass Shakers' renderer would find no endpoint and play nothing.
 // These classes take NAudio's names, as
 // BoundaryAudio.cs's do, and list ALSA's cards. Only the members PadForge
 // calls are declared.

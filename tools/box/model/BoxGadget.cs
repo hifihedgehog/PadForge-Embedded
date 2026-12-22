@@ -5,30 +5,29 @@ using System.IO;
 namespace BoxModel
 {
     /// <summary>The board's USB device port. The gadget bridge
-    /// (tools/usb-gadget/usbip-gadget.c), run by gadget-run.sh, imports the
+    /// (tools/usb-gadget/usbip-gadget.c), run by gadget-run, imports the
     /// device served on the port's socket and plays it on the
     /// board's USB controller to the computer the box plugs into. It takes
     /// the place of Windows' host controller, usbip-win2's vhci driver, which
-    /// imports HIDMaestro's devices there. The bridge imports bus id 1-1 only
-    /// (usbip-gadget.c 456-479), and gadget-run.sh drives the one controller
+    /// imports HIDMaestro's devices there. The bridge imports bus id 1-1 unless
+    /// it is given another, and gadget-run drives the one controller
     /// under /sys/class/udc, so the box has one port.
     ///
-    /// <para>On a development board the script and the bridge run as root
-    /// under sudo -n, and the script loads Raw Gadget when it is missing. An
+    /// <para>With asRoot the script and the bridge run as root under sudo -n,
+    /// for a board that the installer has not set up. An
     /// installed box (tools/box-install) runs them as its own user instead:
     /// Raw Gadget is loaded at boot and its node is open to the box's group,
     /// and the bridge needs nothing else: raw_gadget.c makes no capability
-    /// check, the bridge's one device is /dev/raw-gadget (usbip-gadget.c
-    /// 1232), and it reads the controller's speed from /sys, which any user
-    /// may (636).</para>
+    /// check, the bridge's one device is /dev/raw-gadget, and it reads the
+    /// controller's speed from /sys, which any user may (at_high_speed in
+    /// usbip-gadget.c).</para>
     ///
-    /// <para>The bridge starts as Supervisor starts it
-    /// (Supervisor.cs 264-296) and stops as it stops it (321-342): SIGTERM
-    /// through pkill, sent again until the bridge ends (StopBridge), then
-    /// SIGKILL after 5 s. SIGTERM ends the bridge's event
+    /// <para>The bridge starts as a process of its own (StartLocked) and stops
+    /// on a signal: SIGTERM through pkill, sent again until the bridge ends
+    /// (StopBridge), then SIGKILL after 5 s. SIGTERM ends the bridge's event
     /// loop and closes Raw Gadget, which takes the device off the computer
-    /// (usbip-gadget.c 1247-1281). The bridge also ends on its own when its
-    /// connection to the device ends (445-453).</para>
+    /// (main in usbip-gadget.c). The bridge also ends on its own when its
+    /// connection to the device ends (reader).</para>
     ///
     /// <para>A bridge that ends while its port is plugged in is started
     /// again. On Windows, a connection that drops without a plug-out makes
@@ -39,15 +38,13 @@ namespace BoxModel
     /// 30 s before its first try, a wait its source ties to Windows' device
     /// deletion (persistent.cpp 517-539), then tries again at growing
     /// intervals for about two hours (usbip2_ude.inf 78-80, vhci.cpp
-    /// 264-270). The box has no such deletion, so it keeps
-    /// the Supervisor's rule for its bridge: start again after 1 s, five
-    /// times a minute at most (Supervisor.cs 189-226).</para>
+    /// 264-270). The box has no such deletion, so it starts the bridge again
+    /// after 1 s, five times a minute at most.</para>
     ///
     /// <para>The port reports the computer's link to the device going down
-    /// (<see cref="LinkDown"/>) where the Supervisor stopped the motors: on
-    /// the bridge's reset, disconnect and suspend lines (Supervisor.cs
-    /// 413-424, usbip-gadget.c 1264-1273), and when the
-    /// bridge ends while the port is plugged in (Supervisor.cs 196-206). An
+    /// (<see cref="LinkDown"/>), where a real pad stops its motors: on the
+    /// bridge's reset, disconnect and suspend lines (LinkDownWord), and when
+    /// the bridge ends while the port is plugged in. An
     /// unplug is PadForge's own teardown, which sets the slot's motors to
     /// zero itself (InputManager.Step5.VirtualDevices.cs 1611-1612), so it
     /// reports nothing.</para></summary>
@@ -102,7 +99,7 @@ namespace BoxModel
             get { lock (_lock) return _plugs.Count > 0 && _plugs.Values.First().Device.HighSpeed; }
         }
 
-        /// <summary><paramref name="script"/> is gadget-run.sh's path,
+        /// <summary><paramref name="script"/> is gadget-run's path,
         /// <paramref name="trace"/> the bridge's trace file or null, and
         /// <paramref name="line"/> takes each line the bridge and the script
         /// print, and each line this port prints, which start with
@@ -122,10 +119,10 @@ namespace BoxModel
         public event Action<int, string> LinkDown;
 
         /// <summary>The bridge's word for the computer's link going down,
-        /// read as the Supervisor reads the bridge's lines (Supervisor.cs
-        /// 381-392 and 413-424): a line that starts with the time in seconds
-        /// is read without it, and "reset", "disconnect" or "suspend" is the
-        /// word. Null for any other line.</summary>
+        /// read from the lines it prints (usbip-gadget.c): a line that starts
+        /// with the time in seconds is read without it, and "reset",
+        /// "disconnect" or "suspend" is the word. Null for any other
+        /// line.</summary>
         public static string LinkDownWord(string line)
         {
             string text = line;
@@ -135,8 +132,7 @@ namespace BoxModel
             return text is "reset" or "disconnect" or "suspend" ? text : null;
         }
 
-        /// <summary>Stops a bridge an earlier run left, as the Supervisor
-        /// does at its start (Supervisor.cs 98-114). The bridge is the
+        /// <summary>Stops a bridge an earlier run left. The bridge is the
         /// script's child, not this process's, so it can outlive the program
         /// that started it. <paramref name="asRoot"/> is the
         /// constructor's.</summary>
@@ -281,8 +277,8 @@ namespace BoxModel
         /// interface is one of a retail Xbox 360 pad's four
         /// (usbip-gadget.c, xusb_interfaces and on_loopback). A GIP gamepad
         /// shares it with no other device: a composite of two GIP gamepads
-        /// stopped Windows with bugcheck 7E (usbip-gadget.c,
-        /// the comment above composite_refusal).</summary>
+        /// stops Windows 11 with bugcheck 7E (usbip-gadget.c, the comment
+        /// above composite_refusal).</summary>
         internal static string Refusal(BoxDeviceInfo device, IReadOnlyList<BoxDeviceInfo> plugged)
         {
             if (plugged.Count == 0) return null;
@@ -565,9 +561,8 @@ namespace BoxModel
             p.Dispose();
         }
 
-        /// <summary>sudo -n sh gadget-run.sh - SOCKET, each argument its own,
-        /// as the Supervisor starts it, or sh gadget-run.sh - SOCKET as this
-        /// process's user.</summary>
+        /// <summary>sudo -n sh gadget-run - SOCKET, each argument its own, or
+        /// sh gadget-run - SOCKET as this process's user.</summary>
         private void StartLocked()
         {
             var psi = new ProcessStartInfo(_asRoot ? "sudo" : "sh")
@@ -648,7 +643,7 @@ namespace BoxModel
 
         private void OnExited(Process p, int generation)
         {
-            // The bridge's own status is on gadget-run.sh's last line. The
+            // The bridge's own status is on gadget-run's last line. The
             // script's status here is its echo's.
             string message;
             lock (_lock)

@@ -78,8 +78,8 @@ internal static class BoxApex4
     static string Folder(string id) => UsbDevices + id.Substring(id.LastIndexOf('\\') + 1);
 
     /// <summary>The folder of the pad's interface 0, the one that takes the
-    /// picture (Space Station for Mac 649b9f3, docs/protocol.md section
-    /// 2).</summary>
+    /// picture (Space Station for Mac 649b9f3, its protocol notes,
+    /// section 2).</summary>
     static string Face(string folder) => folder + "/" + Path.GetFileName(folder) + ":1.0";
 
     static bool IsPad(string folder) => BoxG19.Hex(folder + "/idVendor") == Vid && BoxG19.Hex(folder + "/idProduct") == Pid;
