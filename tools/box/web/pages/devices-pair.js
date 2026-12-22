@@ -6,10 +6,10 @@
 // root.Bluetooth.PairOpen. PadForge's Wii, DualShock 3 and Move families
 // follow the box's in the family list, drawn from PadForge's own dialog,
 // which the box runs while the page's is open (root.PairDevice,
-// model/PairDevice.cs). Its DJI family follows them: its
-// remotes are added by address, and the box reads them over the network
-// (sdlbox/djinet.c). Its serial family waits until the box
-// reads those controllers. The box's family's words are the box's
+// model/PairDevice.cs). Its serial family follows them, whose
+// controllers the box reads on its COM ports (sdlbox/serial.c),
+// and its DJI family, whose remotes are added by address and read over the
+// network (sdlbox/djinet.c). The box's family's words are the box's
 // (root.Bluetooth.Words), and PadForge's where the two share a part.
 //
 // A Bluetooth request (root.Bluetooth.Prompt) shows over any page, since
@@ -29,6 +29,10 @@
         WiiPair_Family: "Controller Family",                         // 4621
         WiiPair_FamilyWii: "Nintendo Wii",                           // 4622
         WiiPair_Pair: "Pair",                                        // 4624
+        SerialPair_Family: "Serial Controller (COM Port)",           // 4646
+        SerialPair_Port: "Port",                                     // 4648
+        SerialPair_Controller: "Controller",                         // 4649
+        SerialPair_Added: "Added Controllers",                       // 4650
         WiiPair_Found: "Found Controllers",                          // 4626
         WiiPair_SuccessFormat: "Paired {0}. It will show up in your device list.", // 4628
         WiiPair_NoBluetooth: "No Bluetooth radio found. Connect a Bluetooth adapter and try again.", // 4629
@@ -41,6 +45,8 @@
 
     // What the page reads of PadForge's dialog (model/PairDevice.cs).
     var OWN = ["BoxFamily", "Family", "FamilyEnabled", "TitleText", "WiiStepsShown", "InstructionsShown",
+        "SerialPickersShown", "SerialPorts", "SerialPort", "SerialNames", "SerialController", "SerialAddedShown",
+        "SerialAddedNames",
         "InstructionsTextText", "StatusShown", "StatusTextText", "StatusBrush", "LastStepShown", "LastStepTextText",
         "FlameBrush", "FoundShown", "FoundNames", "PairShown", "PairEnabled", "PairContent", "DismissContent",
         "DjiPickersShown", "DjiAddedShown", "DjiAddedNames"];
@@ -107,8 +113,8 @@
             f.own = own;
             select.textContent = "";
             var list = [[-1, str(words.Family)]];
-            if (own) list.push([0, W.WiiPair_FamilyWii], [1, W.WiiPair_FamilyDs3], [2, W.MovePair_Family]);
-            if (own) list.push([4, W.DjiPair_Family]);
+            if (own) list.push([0, W.WiiPair_FamilyWii], [1, W.WiiPair_FamilyDs3], [2, W.MovePair_Family], [3, W.SerialPair_Family],
+                [4, W.DjiPair_Family]);
             list.forEach(function (o) {
                 var opt = S.h("option", null, o[1]);
                 opt.value = String(o[0]);
@@ -246,6 +252,85 @@
         ownFoundPanel.appendChild(ownFoundFrame);
         ownFoundPanel.hidden = true;
         v.body.appendChild(ownFoundPanel);
+
+        // The serial family (model/PairDevice.Serial.cs): the port and the
+        // controller on it (100-117), under the paragraph, each a label,
+        // DialogSelect taking the row's room and its reset. The port list
+        // is read again as it opens (105).
+        var serialSite = S.h("div", "bp-serial");
+        serialSite.hidden = true;
+        instructions.insertAdjacentElement("afterend", serialSite);
+        function serialRow(label, tag, pick) {
+            var row = Kit.settingRow({ minHeight: 44 });
+            var select = S.h("select", "bp-family");
+            select.setAttribute("data-ui", "ComboBox");
+            select.setAttribute("aria-label", label);
+            select.addEventListener("change", function () { pick(select); });
+            var reset = S.h("button", "ui-button quiet-reset");
+            reset.type = "button";
+            reset.setAttribute("data-ui", "SettingResetButton");
+            reset.setAttribute("data-setting-label", label);
+            reset.addEventListener("click", function () { call(pd, "ResetSetting_Click", { tag: tag }); });
+            row.add(S.h("div", "pr-dlg-label", label), Kit.fillsSlot(select), reset);
+            serialSite.appendChild(row);
+            return select;
+        }
+        var serialPort = serialRow(W.SerialPair_Port, "SerialPort", function (select) {
+            var opt = select.options[select.selectedIndex];
+            if (opt) call(pd, "PickPort", { name: opt.textContent });
+        });
+        serialPort.addEventListener("dropdownopened", function () { call(pd, "PortCombo_DropDownOpened"); });
+        var serialPad = serialRow(W.SerialPair_Controller, "SerialController", function (select) {
+            call(pd, "PickController", { index: select.selectedIndex });
+        });
+        function fillSerial(select, text, index) {
+            if (select.getAttribute("data-lines") !== text) {
+                select.setAttribute("data-lines", text);
+                select.textContent = "";
+                text.split("\n").filter(Boolean).forEach(function (line) { select.appendChild(S.h("option", null, line)); });
+            }
+            select.selectedIndex = typeof index === "number" ? index : -1;
+            refresh(select);
+        }
+
+        // The controllers added so far (168-192), each with its Remove.
+        var serialPanel = S.h("div", "bp-panel bp-serial-added");
+        var serialHead = S.h("div", "pr-dlg-head3", W.SerialPair_Added);
+        serialHead.setAttribute("role", "heading");
+        serialHead.setAttribute("aria-level", "2");
+        serialPanel.appendChild(serialHead);
+        var serialFrame = S.h("div", "pr-cf-list");
+        var serialList = S.h("div", "bp-scroll bp-paired");
+        serialList.setAttribute("role", "list");
+        serialList.setAttribute("aria-label", W.SerialPair_Added);
+        serialList.setAttribute("data-ui", "ScrollViewer");
+        serialFrame.appendChild(serialList);
+        serialPanel.appendChild(serialFrame);
+        serialPanel.hidden = true;
+        v.body.appendChild(serialPanel);
+        var serialNames = "";
+        function drawSerial(on) {
+            serialSite.hidden = !on || pd.SerialPickersShown !== true;
+            serialPanel.hidden = !on || pd.SerialAddedShown !== true;
+            if (!serialSite.hidden) {
+                fillSerial(serialPort, str(pd.SerialPorts), pd.SerialPort);
+                fillSerial(serialPad, str(pd.SerialNames), pd.SerialController);
+            }
+            var names = on ? str(pd.SerialAddedNames) : "";
+            if (names === serialNames) return;
+            serialNames = names;
+            serialList.textContent = "";
+            names.split("\n").filter(Boolean).forEach(function (line) {
+                var r = S.h("div", "bp-row bp-link");
+                r.setAttribute("role", "listitem");
+                r.appendChild(S.h("span", "bp-name", line));
+                var remove = S.h("button", "ui-button pr-dlg-button bp-remove", W.Common_Remove);
+                remove.type = "button";
+                remove.addEventListener("click", function () { call(pd, "SerialRemove_Click", { tag: line }); });
+                r.appendChild(remove);
+                serialList.appendChild(r);
+            });
+        }
 
         // The paired devices, as the serial family lists the controllers it
         // added (166-192): DialogHead3 over DialogList, at most 168 tall,
@@ -475,6 +560,7 @@
             steps.hidden = !on || pd.WiiStepsShown !== true;
             instructions.textContent = on ? str(pd.InstructionsTextText) : str(words.Instructions);
             instructions.hidden = on && pd.InstructionsShown !== true;
+            drawSerial(on);
             ownFoundPanel.hidden = !on || pd.FoundShown !== true;
             ownFoundList.textContent = "";
             if (on) str(pd.FoundNames).split("\n").filter(Boolean).forEach(function (n) {

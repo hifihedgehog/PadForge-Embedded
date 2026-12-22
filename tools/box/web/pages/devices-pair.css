@@ -72,6 +72,9 @@
    the DJI family's address row 4 under what is over it (122). */
 .bp-dialog .bp-address { font-size: 13px; }
 .bp-dialog .bp-dji { margin-top: 4px; }
+/* The serial family's rows 4 under what is over them (PairDeviceDialog.xaml
+   100). */
+.bp-dialog .bp-serial { margin-top: 4px; }
 .bp-dialog .bp-tag { flex: none; margin-inline-end: 12px; color: var(--TextFillColorTertiaryBrush); font-size: 13px; }
 
 /* Remove (PairDeviceDialog.xaml 184-186): DialogSmallQuietButton, as pages/pad-presets.css ports

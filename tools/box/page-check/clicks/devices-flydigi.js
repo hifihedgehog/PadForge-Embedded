@@ -50,6 +50,15 @@
 // - Profile Picture takes a picture for the active profile, which the
 //   dialog shows again when it is opened again, and Remove Profile Picture
 //   takes it away.
+// With --set '{"port":true}' the stand-in is a pad on its cable whose screen's
+// port comes (tools/linux-probe/flydigi-screen.py), and the run sends a PNG
+// and then a GIF of four frames to it. It checks:
+// - Send goes through PadForge's steps, each percent no lower than the one
+//   before, and ends with PadForge's words for a picture that went.
+// - Close reads Close again and Send is on for the next one.
+// It notes the size and CRC-32 of the frames PadForge makes of each picture,
+// worked out here from FlydigiScreenFormat.cs, which the stand-in prints of
+// the bytes that came in at its end.
 // The active profile must have no picture of its own when it starts.
 // Each step reads the box's values on a fresh connection too. The run
 // changes no setting, and it ends with the dialog closed and the page where
@@ -58,7 +67,7 @@
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
     var args = window.__boxClick || {};
-    var wired = args.wired === true, leave = args.leave === true, pictures = args.pictures === true;
+    var wired = args.wired === true, leave = args.leave === true, pictures = args.pictures === true, port = args.port === true;
     var out = B.result("Views/DevicesPage.xaml");
     var DLG = "Views/FlydigiScreenDialog.xaml";
     // PadForge's words (Resources/Strings/Strings.resx at bb59658c8, by
@@ -646,6 +655,69 @@
         await B.waitFor(function () { return !dlg() && !dialogEl(); }, 8000, "the dialog to close");
     }
 
+    // The bytes PadForge sends for a preview, a frame at a time: its head,
+    // then each pixel's 5, 6 and 5 bits, the high byte first
+    // (FlydigiScreenFormat.cs EncodeFrame). A preview's channel holds the
+    // bits at its top.
+    function crcOf(shots) {
+        var crc = 0xFFFFFFFF, count = 0;
+        function add(b) {
+            crc ^= b;
+            for (var k = 0; k < 8; k++) crc = crc & 1 ? (crc >>> 1) ^ 0xEDB88320 : crc >>> 1;
+            count++;
+        }
+        shots.forEach(function (o) {
+            [0x04, 0x80, 0x02, 0x0A].forEach(add);
+            for (var i = 0; i < o.length; i += 3) {
+                var v = (o[i] >> 3) << 11 | (o[i + 1] >> 2) << 5 | o[i + 2] >> 3;
+                add(v >> 8);
+                add(v & 255);
+            }
+        });
+        return count + " bytes, crc32 " + ("0000000" + ((crc ^ 0xFFFFFFFF) >>> 0).toString(16)).slice(-8);
+    }
+    async function toPort(vm, row) {
+        // Strings.resx 1645 to 1647 and 1649.
+        var ERASING = "Clearing room for the picture\u2026 ", WRITING = "Sending the picture\u2026 ", FINISHING = "Finishing\u2026", SENT = "Sent. The controller shows the picture once it has restarted.";
+        var d = await open(vm, row, false), o = dlg(), sel = lists(d), choose = d.querySelectorAll(".fs-column > .fs-button"), f = foot(d);
+        async function send(file, shots, fit, what) {
+            answerPicker(file);
+            await press(choose[0], CHOOSE);
+            await B.waitFor(function () { return pngs(o).length === shots.length && f[1].disabled === false; }, 8000, what);
+            var bad = 0;
+            for (var i = 0; i < shots.length; i++) bad += await unlike(pictureOf(pngs(o)[i]), shots[i]);
+            check(bad === 0, what + " differs from PadForge's in " + bad + " pixels");
+            var heard = B.tap(o.$id, ["StatusTextText"]), seen = [], t0 = Date.now();
+            try {
+                await press(f[1], SEND);
+                await B.waitFor(function () { var t = words(d, ".fs-status"); return t === SENT || (t && t !== "" && f[0].textContent === CLOSE && Date.now() - t0 > 3000); },
+                    120000, "the end of the send");
+            } finally {
+                seen = heard.stop().map(function (c) { return c.value; });
+            }
+            check(words(d, ".fs-status") === SENT, "the send ended with " + status(d));
+            var steps = seen.map(function (t) {
+                return t === SENT ? 6 : t === FINISHING ? 5 : t.indexOf(WRITING) === 0 ? 4 : t.indexOf(ERASING) === 0 ? 3 : STEPS.indexOf(t);
+            });
+            check(steps.every(function (n, i) { return n >= 0 && (i === 0 || n >= steps[i - 1]); }), "the steps came out of PadForge's order");
+            check([0, 1, 2, 4, 6].every(function (n) { return steps.indexOf(n) >= 0; }), "the steps heard are " + steps.filter(function (n, i) { return i === 0 || n !== steps[i - 1]; }).join(","));
+            var percents = seen.filter(function (t) { return /\d+%$/.test(t); }).map(function (t) { return parseInt(/(\d+)%$/.exec(t)[1], 10); });
+            check(percents.every(function (n, i) { return i === 0 || n >= percents[i - 1]; }), "the percent went down");
+            await B.waitFor(function () { return f[0].textContent === CLOSE && f[1].disabled === false && !sel[0].disabled; }, 4000, "Close and Send after the send");
+            out.notes.push(what + " went in " + Math.round((Date.now() - t0) / 1000) + " s, meant as " + crcOf(shots));
+        }
+        var p = many(200, 160);
+        await send(pngFile("box-click-one.png", p), [preview(p, 0)], 0, "the PNG");
+        // The stand-in's port goes a second after the picture, as the pad's.
+        await B.sleep(4000);
+        await B.comboPick(sel[1], function (x) { return x.textContent === FITS[2]; }, FIT);
+        await send(gifFile("box-click-two.gif"), gifFrames().map(function (g) { return preview(g, 2); }), 2, "the GIF");
+        await press(f[0], CLOSE);
+        await B.waitFor(function () { return !dlg() && !dialogEl(); }, 8000, "the dialog to close");
+        out.records.push({ line: 82, file: DLG, check: "for a pad on its cable whose screen's port comes, the status line goes through every "
+            + "step to PadForge's words for a picture that went, with a PNG and with a GIF of four frames" });
+    }
+
     try {
         if (!B || !M || !S) throw new Error("the kit, the page's model or the shell is missing");
         B.deadline(args.limitMs || 180000);
@@ -658,7 +730,8 @@
                 return r && r.IsOnline === true && r.VendorId === VID && r.ProductId === PID && rowElOf(r);
             })[0];
         }, 20000, "the stand-in's row drawn");
-        if (pictures) await withPictures(vm, row);
+        if (port) await toPort(vm, row);
+        else if (pictures) await withPictures(vm, row);
         else if (wired) await onCable(vm, row);
         else await onReceiver(vm, row);
         out.ok = true;

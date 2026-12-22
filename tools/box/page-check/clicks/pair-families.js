@@ -57,6 +57,7 @@
         done: "Done", // 4632
         ds3: "Sony DualShock 3", // 4633
         move: "PlayStation Move / Navigation", // 4645
+        serial: "Serial Controller (COM Port)", // 4646
         dji: "DJI RC or RC 2 (Network)", // 4654
         ds3Success: "Ready. Unplug the controller and press the PS button. It will appear in your device list.", // 4665
         ds3NoUsb: "No DualShock 3 found on USB. Connect it with a USB cable and try again.", // 4666
@@ -99,12 +100,12 @@
         await realClick(b, W.pairAController);
         await B.waitFor(function () { return bt().PairOpen === true && shows(dialog()) && !!pd(); }, 10000, "the Pair dialog and PadForge's in it");
         var sel = q("select.bp-family", dialog());
-        await B.waitFor(function () { return sel.options.length === 5; }, 5000, "the five families");
+        await B.waitFor(function () { return sel.options.length === 6; }, 5000, "the six families");
         var names = qa("option", sel).map(function (o) { return o.textContent; });
-        var ok = names[0] === (bt().Words || {}).Family && names[1] === W.wii && names[2] === W.ds3 && names[3] === W.move && names[4] === W.dji;
-        out.notes.push("families: the box's then PadForge's four in its order " + ok + ", serial absent " + (names.length === 5));
-        record(FILE, 55, "the family list holds the box's Bluetooth Controller, then PadForge's Nintendo Wii, Sony DualShock 3, PlayStation Move / Navigation and DJI RC or RC 2 (Network)",
-            ok && names.length === 5);
+        var ok = names[0] === (bt().Words || {}).Family && names[1] === W.wii && names[2] === W.ds3 && names[3] === W.move && names[4] === W.serial && names[5] === W.dji;
+        out.notes.push("families: the box's then PadForge's five in its order " + ok);
+        record(FILE, 55, "the family list holds the box's Bluetooth Controller, then PadForge's Nintendo Wii, Sony DualShock 3, PlayStation Move / Navigation, Serial Controller (COM Port) and DJI RC or RC 2 (Network)",
+            ok && names.length === 6);
         return sel;
     }
 
