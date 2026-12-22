@@ -161,6 +161,10 @@ internal static class PlatformWords
             "or delete the recording. Save stays off until then.",
         ["Settings_RecordProblem_Refused"] = "Recording did not start. A check found a private value of this device that would not be kept out of the " +
             "file.",
+        // Replay's note on the Plugins page (Strings.resx 687), whose devices
+        // are on the box itself.
+        ["Plugins_Replay_Note"] = "Plays a problem recording back as the devices that made it, with the timing they had. They are " +
+            "new devices, mapped as you or a profile map them.",
         ["PickSound_Subtitle"] = "The sound plays through the controller\u2019s speaker, or the device\u2019s when it has none.",
         // Remote Link's description, tile, pairing button, steps and title
         // (Strings.resx 1052, 449, 515, 517, 1060) and its refusal of an

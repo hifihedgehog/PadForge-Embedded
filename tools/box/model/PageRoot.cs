@@ -173,6 +173,9 @@ public sealed partial class PageRoot : INotifyPropertyChanged
     /// <summary>PadForge's Pair dialog, whose families the box's Pair dialog
     /// shows after its own (PageRoot.PairDevice.cs).</summary>
     partial void ConfigurePairDevice(GraphWriter gw);
+    /// <summary>The Extras page's Plugins: Replay's Open a Recording and By
+    /// Hand's pads (PageRoot.Plugins.cs).</summary>
+    partial void ConfigurePlugins(GraphWriter gw);
 
     /// <summary>What a pad needs once the sidebar lists it: the device facts
     /// its page reads (SelectedDeviceCaps).</summary>
@@ -451,6 +454,7 @@ public sealed partial class PageRoot : INotifyPropertyChanged
         ConfigureMapKeyLights(gw);
         ConfigureAbout(gw);
         ConfigurePairDevice(gw);
+        ConfigurePlugins(gw);
     }
 
     static void Add(GraphWriter gw, Type type, string name, PageCall call)
