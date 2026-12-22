@@ -261,6 +261,8 @@ static void *take(void *unused)
     FILE *file = xbox ? fopen(file_name, "a") : NULL;
     if (xbox && !file)
         die(file_name);
+    if (file)
+        setvbuf(file, NULL, _IOLBF, 0);
     for (;;) {
         struct io in = { .head = { .ep = (uint16_t)from_host, .length = 64 } };
         int n = ioctl(gadget, USB_RAW_IOCTL_EP_READ, &in);
