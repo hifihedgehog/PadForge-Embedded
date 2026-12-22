@@ -42,7 +42,7 @@
 #define NOTES 8         /* lines for the log that wait for the joystick thread */
 #define NOTE_LENGTH 64
 
-/* SDL_power.h 51 */
+/* SDL_power.h 60 */
 #define SDL_POWERSTATE_ON_BATTERY 1
 
 struct host

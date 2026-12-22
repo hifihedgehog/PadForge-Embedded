@@ -334,7 +334,7 @@ EXPORT const char *SDL_GetJoystickSerial(SDL_Joystick *joystick)
 }
 
 /* SDL has no battery for a virtual joystick, so a reader's is answered here.
-   SDL_PowerState is an int, -1 for an error (SDL_power.h 47-55). */
+   SDL_PowerState is an int, -1 for an error (SDL_power.h 56-64). */
 EXPORT int SDL_GetGamepadPowerInfo(SDL_Gamepad *gamepad, int *percent)
 {
     static int (*real)(SDL_Gamepad *, int *);
