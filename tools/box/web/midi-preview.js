@@ -68,7 +68,7 @@
     // number under it. WPF draws a shape's stroke inside its bounds, so the
     // bar is drawn half a stroke in, and a key as well.
     function slider(c, index, number, x, y) {
-        var back = node("rect", { "class": "midi-bar", x: x + 0.5, y: y + 0.5, width: CC_W - 1, height: CC_H - 1, rx: 3, ry: 3 }, c.under);
+        var back = node("rect", { "class": "midi-bar", "data-cc": number, x: x + 0.5, y: y + 0.5, width: CC_W - 1, height: CC_H - 1, rx: 3, ry: 3 }, c.under);
         var fill = node("rect", { "class": "midi-fill", x: x + 2, y: y + CC_H - 2, width: CC_W - 4, height: 0, rx: 2, ry: 2 }, c.under);
         node("text", { "class": "midi-number", x: x + CC_W / 2, y: y + CC_H + 2 }, c.under).textContent = String(number);
         c.sliders.push({ target: "MidiCC" + index, number: number, shape: back, fill: fill, y: y, high: 0, pulse: "" });
@@ -78,7 +78,7 @@
     // is no note of the run: faint and with no name.
     function key(c, index, note, x, y, black) {
         var w = black ? BLACK_W : WHITE_W, h = black ? BLACK_H : WHITE_H, r = black ? 2 : 3;
-        var shape = node("rect", { "class": black ? "midi-black" : "midi-white", x: x + 0.5, y: y + 0.5, width: w - 1, height: h - 1,
+        var shape = node("rect", { "class": black ? "midi-black" : "midi-white", "data-note": note, x: x + 0.5, y: y + 0.5, width: w - 1, height: h - 1,
             rx: r, ry: r }, black ? c.over : c.under);
         if (index < 0) { shape.classList.add("midi-edge"); return; }
         if (!black) node("text", { "class": "midi-name", x: x + w / 2, y: y + h + 2 }, c.under).textContent = pitchName(note);
