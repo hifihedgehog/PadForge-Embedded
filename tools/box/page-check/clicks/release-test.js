@@ -59,6 +59,11 @@
 // with the window open and the test running, so the page closes on it. The
 // box then cancels the test (PageRoot.LastPageClosed), and the wheel's own
 // trace tells when its force ended.
+// With gone true in moves the wheel goes away while the first test runs,
+// since the time the test wheel was started for is up. The line reads that
+// the wheel stopped answering, with Start back (Poll, 209-215), Start then
+// reads that the wheel is not in use (Start_Click, 172-176), and Cancel
+// closes the window.
 // Nothing is read on a fresh connection while a test runs, since each such
 // read has the box build its whole model.
 //
@@ -80,6 +85,8 @@
         ready: "Ready", // 84
         stopped: "Stopped", // 4278
         noMotion: "The wheel did not move.", // 4280, its first sentence
+        stalled: "The wheel stopped answering.", // 4283, its first sentence
+        notInUse: "This wheel is not in use.", // 4284, its first sentence
         subtitle: "Take your hands off the wheel. PadForge turns it to ", // 4272, up to the angle
         before: "Before", // 4274
         after: "After", // 4275
@@ -253,6 +260,21 @@
             if (l.line !== null) throw new Error("the test ended with " + plain(l.line) + " after " + l.most + "%");
             leaving = true;
             out.notes.push("left with the test running at " + l.most + "%, at " + Date.now() + " by this computer's clock");
+            return;
+        }
+        if (moves.gone) {
+            var q = await follow(W.ready, undefined, "the end of a test whose wheel goes away");
+            if (q.most < 1 || q.line.indexOf(W.stalled) !== 0) throw new Error("the test ended with " + plain(q.line) + " after " + q.most + "%");
+            await B.waitFor(function () { return buttons() === W.start; }, 3000, "Start back");
+            if (getComputedStyle(inDlg(".release-figures")).visibility !== "hidden") throw new Error("the figures show with no measurement");
+            out.notes.push("the wheel went away at " + q.most + "%, and the line reads " + plain(q.line));
+            g = await heard(function () { return realClick(button(W.start), "Start"); });
+            one(g, "Start_Click", w.$id, "Start with no wheel");
+            await B.waitFor(function () { return (line() || "").indexOf(W.notInUse) === 0; }, 5000, "the line that the wheel is not in use");
+            out.notes.push("Start then reads " + plain(line()));
+            g = await heard(function () { return realClick(button(W.cancel), "Cancel"); });
+            one(g, "Cancel", w.$id, "Cancel");
+            await closed("Cancel with no wheel");
             return;
         }
         var a = await follow(W.ready, undefined, "the test's end");
