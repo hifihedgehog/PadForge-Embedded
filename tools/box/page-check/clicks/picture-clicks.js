@@ -118,7 +118,12 @@
             fail("a click on " + what + " asked for " + heard.got.map(function (g) { return g.arg; }).join(", ") + ", not " + want);
         var row = rowOf(want) || rowOf(want.replace(/Neg$/, ""));
         if (!row) fail("the controller has no row for " + want);
-        await B.waitFor(function () { var n = one(".pv-pickedname"); return shown(n) && n.textContent === String(row.TargetLabel || ""); }, 4000, "the bar naming " + what);
+        // A control with several rows, as a stick's, has its own name in the
+        // bar and a segment for each row, the picked one's checked.
+        await B.waitFor(function () {
+            var name = one(".pv-pickedname"), part = one('.pv-pickedtrack:not([hidden]) [aria-checked="true"]');
+            return shown(name) && name.textContent && (part || name).textContent === String(row.BarLabel || "");
+        }, 4000, "the bar naming " + what);
         await B.waitFor(function () {
             var line = one(".pv-ring-line");
             if (!line || line.hidden || !shown(line)) return false;
