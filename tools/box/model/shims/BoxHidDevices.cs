@@ -4,11 +4,12 @@
 // the collections through SetupAPI and AudioPassthroughService reads a
 // container ID through cfgmgr32 (HidCollectionRuntime.cs 156-181 and
 // AudioPassthroughService.cs 5829-5862). winshim lists no
-// device interface and exports no cfgmgr32 property call, so on the box the
-// first found no collection and the second no container. model/lines.json
-// puts PresentPaths in place of the SetupAPI walk, InterfaceNumberOf in place
-// of the "&mi_" read for a hidraw node, and ContainerOf ahead of the cfgmgr32
-// lookup. Everything else in both files is PadForge's.
+// device interface and its CM_Get_Device_Interface_PropertyW knows none, so on
+// the box the first found no collection and the second no container.
+// model/lines.json puts PresentPaths in place of the SetupAPI walk,
+// InterfaceNumberOf in place of the "&mi_" read for a hidraw node, and
+// ContainerOf ahead of the cfgmgr32 lookup. Everything else in both files is
+// PadForge's.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -165,7 +166,8 @@ namespace PadForge.Common.Input
         /// <summary>The container ID of the device behind one of the box's
         /// own device paths: a hidraw node, an input event node, or a Raw
         /// Input device's name, which the shim makes up (winshim.c,
-        /// device_path) and maps back to its event node (BoxRawInputNode).
+        /// device_path and collection_path) and maps back to its node
+        /// (BoxRawInputNode).
         /// Null for any other path, for PadForge's own lookup. Guid.Empty when
         /// the device cannot be found, as PadForge's lookup answers.
         ///
@@ -202,8 +204,10 @@ namespace PadForge.Common.Input
             else if (EventName(path) is string eventName) link = InputClass + "/" + eventName;
             else if (path.StartsWith(@"\\?\HID#", StringComparison.OrdinalIgnoreCase))
             {
-                if (EventName(RawInputNodeOf(path)) is not string rawName) return Guid.Empty;
-                link = InputClass + "/" + rawName;
+                string raw = RawInputNodeOf(path);
+                if (BoundaryHidWrite.IsHidrawPath(raw)) link = HidrawClass + "/" + raw.Substring(5);
+                else if (EventName(raw) is string rawName) link = InputClass + "/" + rawName;
+                else return Guid.Empty;
             }
             else return null;
             Guid answer;
@@ -269,9 +273,10 @@ namespace PadForge.Common.Input
         [DllImport("user32.dll", EntryPoint = "BoxRawInputNode", CharSet = CharSet.Unicode)]
         static extern uint BoxRawInputNode(string path, byte[] node, uint size);
 
-        /// <summary>The event node of a Raw Input device's name, as the
-        /// shim's node list gives it, or null when no node has the
-        /// name.</summary>
+        /// <summary>The node of a Raw Input device's name, as the shim's
+        /// lists give it: a mouse's or keyboard's event node, or the hidraw
+        /// node of a touchpad's, pen's or media key's collection. Null when
+        /// no node has the name.</summary>
         static string RawInputNodeOf(string path)
         {
             var node = new byte[64];
