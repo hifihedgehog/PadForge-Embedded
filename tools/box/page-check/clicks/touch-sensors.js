@@ -34,6 +34,7 @@
     function all(scope, sel) { return Array.prototype.slice.call(scope.querySelectorAll(sel)); }
     function strip() { return document.querySelector(".pv-stage .pv-touch-strip"); }
     function caps() { var s = strip(); return s && shown(s) ? all(s, ".pv-touch") : []; }
+    function rowNamed(t) { return list(P() && P().Mappings).some(function (m) { return m && m.TargetSettingName === t; }); }
     function roles() { return caps().map(function (c) { return c.getAttribute("data-role"); }).join("|"); }
     async function preset(id, want, what) {
         M.set(P(), "ProfileId", id);
@@ -88,6 +89,13 @@
         B.step("a press");
         var raw = window.BoxNintendoMap.toRaw("LeftGripTouch", "steam-controller-2");
         if (!/^RawBtn\d+$/.test(String(raw))) throw new Error("the map gives no raw row for the left grip");
+        // The capsules follow the preset's name, and the box sends the rows it
+        // makes for that preset a moment later. A press before then picks
+        // nothing, since the picture holds a pick only while a row bears it.
+        var asked = Date.now(), early = !rowNamed(raw);
+        await B.waitFor(function () { return rowNamed(raw); }, 10000, "the left grip's row");
+        out.notes.push("the left grip's row " + (early ? "came " + (Date.now() - asked) + " ms after the pointer's steps" : "was there"));
+        r = cap.getBoundingClientRect();
         var heard = B.asks(["ControllerElementRecordRequested"]);
         await B.mouse("mouseMoved", r.left + r.width / 2, r.top + r.height / 2, 0);
         await B.mouse("mousePressed", r.left + r.width / 2, r.top + r.height / 2, 1);
