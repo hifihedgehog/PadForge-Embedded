@@ -10,17 +10,11 @@
 # home back. It logs no network name, password or access code.
 L=$D/setup-lost.log
 START=$1
-K=/etc/NetworkManager/system-connections
 U=$(nmcli -g UUID,TYPE,DEVICE connection show --active | grep ':802-11-wireless:wlan0$' | cut -d: -f1)
 echo "$U" > $D/home-uuid; sync
-helper_files() { find $K -maxdepth 1 -name 'setup-*.nmconnection' | wc -l; }
+profiles_before
 cleanup() {
-  for f in $K/setup-*.nmconnection; do
-    [ -e "$f" ] || continue
-    u=${f##*/setup-}; u=${u%.nmconnection}
-    nmcli connection delete uuid "$u" >/dev/null 2>&1
-    rm -f "$f"
-  done
+  delete_test_profiles
   home_ok || nmcli --wait 60 connection up uuid "$U" >/dev/null 2>&1
   say "cleaned up, helper $(systemctl is-active padforge-embedded-setup), helper profiles left $(helper_files), saved networks $(find $K -type f | wc -l), home $(home_ok && echo up || echo down)"
   touch $D/done; sync
