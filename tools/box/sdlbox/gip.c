@@ -35,6 +35,7 @@
 #include <fcntl.h>
 #include <linux/usbdevice_fs.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
@@ -42,6 +43,22 @@
 #define MICROSOFT 0x045E
 #define ELITE_SERIES_2 0x0B00
 #define SERIES 0x0B12
+
+/* A number the kernel gives for a USB device, or -1. */
+static int read_number(const char *folder, const char *file, int base)
+{
+    char path[512], text[16];
+    snprintf(path, sizeof path, "/sys/bus/usb/devices/%s/%s", folder, file);
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0)
+        return -1;
+    ssize_t n = read(fd, text, sizeof text - 1);
+    close(fd);
+    if (n <= 0)
+        return -1;
+    text[n] = 0;
+    return (int)strtol(text, NULL, base);
+}
 
 /* PadForge's pads with trigger motors (XboxControllerIdentity.cs at
    the time of writing) that connect by cable. 02D1 and 02DD are the first Xbox One pad

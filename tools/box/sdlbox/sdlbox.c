@@ -29,11 +29,9 @@
 #include "sdlbox.h"
 
 #include <dlfcn.h>
-#include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unistd.h>
 
 /* include/SDL3/SDL_haptic.h 192 and 317, and SDL_init.h 82-84, at
    a322fcfced. */
@@ -85,22 +83,6 @@ const char *keep_text(const char *text)
     k->next = all;
     all = k;
     return k->text;
-}
-
-/* A number the kernel gives for a USB device, or -1. */
-int read_number(const char *folder, const char *file, int base)
-{
-    char path[512], text[16];
-    snprintf(path, sizeof path, "/sys/bus/usb/devices/%s/%s", folder, file);
-    int fd = open(path, O_RDONLY | O_CLOEXEC);
-    if (fd < 0)
-        return -1;
-    ssize_t n = read(fd, text, sizeof text - 1);
-    close(fd);
-    if (n <= 0)
-        return -1;
-    text[n] = 0;
-    return (int)strtol(text, NULL, base);
 }
 
 /* The pads SDL has a joystick for, under SDL's joystick lock. */

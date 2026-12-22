@@ -111,10 +111,6 @@ const char *keep_text(const char *text);
 /* The library NAME that lies beside this one, opened. */
 void *open_beside(const char *name);
 
-/* A number the kernel gives for a USB device in FILE of its folder in
-   /sys/bus/usb/devices, or -1. */
-int read_number(const char *folder, const char *file, int base);
-
 /* The readers: the iCade's (icade.c) and the Namco USIO's (usio.c). start
    follows SDL_Init, look runs before each update of SDL's joysticks, and
    stop comes before SDL_Quit. */
