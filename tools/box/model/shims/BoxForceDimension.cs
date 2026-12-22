@@ -37,7 +37,7 @@ namespace PadForge.Common.Input.Falcon
 
         /// <summary>Every copy that exists, in load order: the one the user
         /// chose, then any the system holds, the newest name first
-        /// (ForceDimensionCatalog.Candidates, 38-65).</summary>
+        /// (ForceDimensionCatalog.Candidates, 33-60).</summary>
         internal static List<string> Candidates(string picked)
         {
             var list = new List<string>();

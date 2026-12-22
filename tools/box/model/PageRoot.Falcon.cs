@@ -28,7 +28,7 @@ public sealed partial class PageRoot
 
     partial void ConfigureFalcon(GraphWriter gw)
     {
-        // Choose dhd64.dll... (SettingsPage.xaml 1304-1306), whose command
+        // Choose dhd64.dll... (SettingsPage.xaml 1295-1297), whose command
         // opens a file dialog and keeps the path of the file picked
         // (MainWindow.Falcon.cs 36-44). On the box the dialog answers with a
         // copy of the file the page posted, and Cancel without one. The page
@@ -97,7 +97,7 @@ public sealed partial class PageRoot
     /// <summary>A copy of the library in the box's folder for it: the copy
     /// there already when one holds the same bytes, else a new one at a free
     /// path. PadForge tells a new choice by its path (FalconRuntime.cs
-    /// 114-130), and the program has the old copy mapped, so a copy is never
+    /// 118-133), and the program has the old copy mapped, so a copy is never
     /// written over. Null when it could not be made.</summary>
     static string KeepLibrary(string library)
     {
