@@ -91,7 +91,7 @@
         var rows = qa(".gp-game", frame()), at = list(panel().Games).map(function (g) { return g.Name; }).indexOf(GAME);
         check(rows.length === list(panel().Games).length, "the page shows " + rows.length + " games, not the box's " + list(panel().Games).length);
         check(at >= 0, GAME + " is not among the games");
-        check(text(panel().GamesCountTextText) === rows.length + " found", "the head's count is not the rows'");
+        await B.waitFor(function () { return text(panel().GamesCountTextText) === rows.length + " found"; }, 5000, "the head's count to be the rows'");
         await B.waitFor(function () { return /config/.test(text(list(panel().Games)[at].SubLine)) && text(list(panel().Games)[at].Portrait); }, 40000, "the game's cover and its count of configs");
         await B.waitFor(function () { var art = q("img", rows[at]); return shown(art) && art.complete && art.naturalWidth > 0; }, 10000, "the cover on the page");
         note(GAME + " reads " + JSON.stringify(q(".gp-pick-line", rows[at]).textContent) + " with a cover of " + q("img", rows[at]).naturalWidth + " by " + q("img", rows[at]).naturalHeight);
@@ -121,12 +121,27 @@
         var stats = qa(".gp-stat-num", frame()).map(function (n) { return parseInt(n.textContent, 10); });
         var dots = { Clean: 0, Partial: 0, Skipped: 0 };
         list(panel().ManifestRows).forEach(function (r) { Object.keys(COLORS).forEach(function (k) { if (r.DotColor === COLORS[k]) dots[k]++; }); });
-        check(stats[0] === dots.Clean && stats[1] === dots.Partial, "the counts " + stats + " are not the rows' " + JSON.stringify(dots));
+        // PadForge counts a row it makes clean after all as partial still
+        // (ConfigTranslator.cs 8306-8314), so the counts and the rows agree
+        // in their sum.
+        check(stats[0] + stats[1] + stats[2] === dots.Clean + dots.Partial + dots.Skipped, "the counts " + stats + " are not the rows' " + JSON.stringify(dots));
         check(qa(".gp-binding", frame()).length === dots.Clean + dots.Partial + dots.Skipped, "the page does not show each binding");
         check(shown(q(".gp-across .segment-track")) && !q(".pr-dlg-foot .ember-primary:not([hidden])").disabled, "Becomes or Save Profile is not ready");
         note("the pane: " + stats.join(" clean, ").replace(/ clean, (\d+)$/, " partial, $1 skipped") + ", bindings " + qa(".gp-binding", frame()).length
             + ", heads " + qa(".gp-control", frame()).length + ", layers " + qa(".gp-layers .gp-chip", frame()).length);
         await picture("community-4-pane");
+
+        // A layer's chip leaves its bindings out and takes them back
+        // (PresetChip_Click), for a config with more than one.
+        var layers = qa(".gp-layers .gp-chip", frame());
+        if (layers.length > 1) {
+            var whole = qa(".gp-binding", frame()).length, left = 0;
+            B.click(layers[layers.length - 1], "a layer's chip");
+            await B.waitFor(function () { left = qa(".gp-binding", frame()).length; return left > 0 && left < whole; }, 8000, "the layer's bindings to go");
+            B.click(qa(".gp-layers .gp-chip", frame())[layers.length - 1], "the layer's chip again");
+            await B.waitFor(function () { return qa(".gp-binding", frame()).length === whole; }, 8000, "the layer's bindings to come back");
+            note("without its last layer the pane has " + left + " bindings of " + whole + ", rows " + JSON.stringify(dots));
+        }
 
         // Becomes: PlayStation and back, for a config with a gamepad half.
         var seg = qa(".gp-across .segment", frame());

@@ -1,10 +1,10 @@
 // Checks Settings' two Community Configs buttons on a box
-// (Views/SettingsPage.xaml 1843-1848 at bb59658c8): Check Imported Profiles
+// (Views/SettingsPage.xaml 1847-1852 at bb59658c8): Check Imported Profiles
 // for Updates and Clear Cached Configs (MainWindow.xaml.cs 7329-7448). The
 // check asks Steam one question for every profile imported from the
 // Workshop, and answers on the message line, or with Workshop Updates when
 // one has a newer version. With Enable Community Configs off it asks
-// nothing (7359-7363).
+// nothing (7356-7360).
 //
 // args (window.__boxClick): expect: "current" (the default) for a box whose
 // imported profiles are as new as Steam's, "none" for a box with no

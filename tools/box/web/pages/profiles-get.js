@@ -394,7 +394,7 @@
     // SearchField (GetProfilesDialog.xaml 78-99), beside the tabs past the
     // cold state (UpdateSearchField, 113-115). The box searches Steam once
     // the typing settles. Enter searches now or opens the picked game, and
-    // Down moves into the games (SearchKeyDown of the panel, 294-324).
+    // Down moves into the games (SearchKeyDown of the panel, 266-290).
     function searchField(v, panel, parent) {
         var d = v.obj, s = searchBox(v, d, "SearchBoxText", "gp-search-games", W.Workshop_SearchPlaceholder, parent);
         v.search = s.input;
