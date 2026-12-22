@@ -1791,16 +1791,23 @@ static void reroute_add(int k)
 }
 
 /* Waits for the rerouted reports, at most a control transfer's timeout and a
-   second. The condition variable keeps its default clock, CLOCK_REALTIME. */
+   second, and no longer than the bridge is to run, which it looks at every
+   100 ms as await() does: a device the box takes away never answers its
+   report. The condition variable keeps its default clock, CLOCK_REALTIME. */
 static void reroute_wait(void)
 {
     struct timespec until;
-    clock_gettime(CLOCK_REALTIME, &until);
-    until.tv_sec += CONTROL_TIMEOUT_MS / 1000 + 1;
     pthread_mutex_lock(&reroute_lock);
-    while (reroutes > 0)
-        if (pthread_cond_timedwait(&reroute_cond, &reroute_lock, &until) == ETIMEDOUT)
-            break;
+    for (int looks = CONTROL_TIMEOUT_MS / 100 + 10; reroutes > 0 && !stop && looks > 0; looks--) {
+        clock_gettime(CLOCK_REALTIME, &until);
+        until.tv_nsec += 100000000L;
+        if (until.tv_nsec >= 1000000000L) {
+            until.tv_sec++;
+            until.tv_nsec -= 1000000000L;
+        }
+        while (reroutes > 0 && pthread_cond_timedwait(&reroute_cond, &reroute_lock, &until) != ETIMEDOUT)
+            ;
+    }
     pthread_mutex_unlock(&reroute_lock);
 }
 
