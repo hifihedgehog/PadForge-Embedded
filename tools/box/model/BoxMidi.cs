@@ -4,36 +4,47 @@ using PadForge.Common.Input;
 
 namespace BoxModel
 {
-    /// <summary>PadForge's MIDI output on the box. PadForge reaches its MIDI
+    /// <summary>PadForge's MIDI on the box. PadForge reaches its MIDI
     /// endpoints through an IMidiBackend (MidiBackend.cs 50), and on Windows
     /// that is Windows MIDI Services, which the box lacks. This backend's
     /// virtual endpoint is a USB MIDI 1.0 function on the box's port, which
     /// the gadget bridge serves itself (usbip-gadget.c, midi_member): a host
     /// needs nothing installed for it.
-    /// BoxCore installs it through PadForge's backend seam
-    /// (MidiVirtualController.UseBackendFactoryForTest). MIDI input from
-    /// devices on the box is not served yet, so it lists no endpoints.</summary>
+    /// Its input endpoints are the MIDI devices plugged into the
+    /// box or paired with it, through the ALSA sequencer
+    /// (<see cref="BoxMidiInput"/>). BoxCore installs it through PadForge's
+    /// backend seam (MidiVirtualController.UseBackendFactoryForTest).
+    ///
+    /// <para>It starts with either half: a box with no USB device port still
+    /// reads MIDI devices, and one whose kernel has no sequencer still
+    /// presents a MIDI slot.</para></summary>
     internal sealed class BoxMidiBackend : IMidiBackend
     {
+        private readonly BoxMidiInput _input = new();
+
         public MidiApiKind Kind => MidiApiKind.InBox;
 
-        public bool Start() => BoxPorts.Gadget != null;
+        public bool Start()
+        {
+            bool reads = _input.Start();
+            return BoxPorts.Gadget != null || reads;
+        }
 
-        public void Stop(bool skipDispose) { }
+        public void Stop(bool skipDispose) => _input.Stop();
 
         public IMidiVirtualEndpoint CreateVirtualEndpoint(string deviceName, string uniqueId, int padIndex)
             => BoxMidiEndpoint.Open(deviceName, uniqueId);
 
-        public IMidiInputSession CreateInputSession(string name) => new NoInput();
+        public IMidiInputSession CreateInputSession(string name) => _input.CreateSession();
 
-        public List<(string Id, string Name)> EnumerateNormalEndpoints() => new();
+        public List<(string Id, string Name)> EnumerateNormalEndpoints() => _input.Endpoints();
 
-        private sealed class NoInput : IMidiInputSession
-        {
-            public IMidiInputConnection CreateConnection(string endpointId, Action<uint, uint> onWords) => null;
+        public bool WatchEndpoints(Action changed) => _input.Watch(changed);
 
-            public void Dispose() { }
-        }
+        public bool EndpointsWatched => _input.Watching;
+
+        public List<string> WatchedNormalEndpointIds()
+            => _input.Watching ? _input.Endpoints().ConvertAll(e => e.Id) : null;
     }
 
     /// <summary>A MIDI slot's endpoint: a port of the box, a socket the

@@ -355,6 +355,29 @@ namespace BoxModel
             return false;
         }
 
+        /// <summary>The controller the script runs the bridge on, from its
+        /// own line, "gadget-run: controller" and the name
+        /// (box-install/gadget-run).</summary>
+        private const string ControllerLine = "gadget-run: controller ";
+        private static volatile string s_controller;
+
+        /// <summary>The sysfs folder of the board's own USB host that the
+        /// port is wired to, or null for a port that leaves the board.
+        /// dummy_hcd makes each controller, dummy_udc and a number, with a
+        /// host of the same number, dummy_hcd (dummy_hcd.c 56-59 and
+        /// 2838-2847), both platform devices. Whatever this program presents
+        /// there comes back to the board as a USB device below that
+        /// folder.</summary>
+        internal static string OwnHost
+        {
+            get
+            {
+                string name = s_controller;
+                int at = name == null ? -1 : name.IndexOf("udc.", StringComparison.Ordinal);
+                return at < 0 ? null : "/sys/devices/platform/" + name[..at] + "hcd." + name[(at + 4)..];
+            }
+        }
+
         /// <summary>Presents the device on <paramref name="port"/> again, with
         /// its game controller interface alone or with all its interfaces.
         /// Returns at once why the new layout does not fit beside the other
@@ -545,6 +568,7 @@ namespace BoxModel
         private void OnLine(string line, int generation)
         {
             _line(line);
+            if (line.StartsWith(ControllerLine, StringComparison.Ordinal)) s_controller = line[ControllerLine.Length..].Trim();
             string word = LinkDownWord(line);
             if (word == null) return;
             lock (_lock)
