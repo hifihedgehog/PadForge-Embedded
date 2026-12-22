@@ -28,13 +28,15 @@
 //   189), and gives WPF's bytes, or values within 1 of them, for pictures
 //   without alpha. The starter themes' thumbnails have WPF's bytes. With
 //   alpha a few values differ by up to 15.
-// - Drawing covers what PadForge's screen pictures draw (KeyboardScreen-
-//   Renderer.cs 145-160, FlydigiScreenPictures.cs 97-112, DreamcastScreen-
-//   Service.cs 568-582): rectangles, ellipses and lines in solid colors,
-//   pictures, transforms, opacity, rectangle or ellipse clips, and text in
-//   a solid color (BoxText.cs says how text compares). Other geometry,
-//   gradients, opacity masks other than a solid color, and effects are not
-//   drawn.
+// - Drawing covers what PadForge's screen pictures and a theme's picture
+//   draw (KeyboardScreenRenderer.cs 145-160, FlydigiScreenPictures.cs
+//   97-112, DreamcastScreenService.cs 568-582, ThemePicture.cs 74-107):
+//   rectangles, ellipses and lines in solid colors, pictures, transforms,
+//   opacity, rectangle or ellipse clips, text in a solid color (BoxText.cs
+//   says how text compares), an opacity mask that is a solid color or a
+//   linear gradient in the drawing's own units, and a drop shadow with no
+//   depth. Other geometry, gradient fills, other masks and other effects
+//   are not drawn.
 // - Premultiplying and unpremultiplying round as WIC does, measured on
 //   Windows over every value at every alpha.
 using System;
@@ -44,6 +46,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Media.Imaging;
 using SkiaSharp;
 
@@ -659,25 +662,140 @@ namespace BoxModel
             int saved = canvas.Save();
             try
             {
-                if (visual is DrawingVisual drawing)
+                var drawing = visual as DrawingVisual;
+                if (drawing?.Transform != null)
                 {
-                    if (drawing.Transform != null)
-                    {
-                        var m = MatrixOf(drawing.Transform);
-                        canvas.Concat(in m);
-                    }
-                    Play(canvas, drawing.Steps, images);
+                    var m = MatrixOf(drawing.Transform);
+                    canvas.Concat(in m);
                 }
-                if (visual is ContainerVisual container)
-                    foreach (var child in container.Children) Draw(canvas, child, images, depth + 1);
+                if (drawing?.Effect is DropShadowEffect { ShadowDepth: 0 } shadow) Shadowed(canvas, drawing, shadow, images, depth);
+                else Content(canvas, visual, images, depth);
             }
             finally { canvas.RestoreToCount(saved); }
+        }
+
+        /// <summary>A visual's own drawing, then its children.</summary>
+        static void Content(SKCanvas canvas, Visual visual, Dictionary<ImageSource, SKImage> images, int depth)
+        {
+            if (visual is DrawingVisual drawing) Play(canvas, drawing.Steps, images);
+            if (visual is ContainerVisual container)
+                foreach (var child in container.Children) Draw(canvas, child, images, depth + 1);
+        }
+
+        /// <summary>The widest blur WPF's renderer makes, in pixels
+        /// (WpfGfx/core/resources/BlurEffect.h 271).</summary>
+        const int MostBlur = 100;
+
+        /// <summary>A visual over a drop shadow with no depth, which is the
+        /// shadow under a theme's logo (ThemePicture.cs 98-101). As WPF's
+        /// software renderer does it (WpfGfx/core/resources/DropShadow-
+        /// Effect.cpp 78-371), the visual is drawn by itself, its alpha is
+        /// blurred, and the shadow goes under every pixel that is not
+        /// opaque. The blur's radius is in whole pixels at the canvas's
+        /// smaller scale (BlurEffect.cpp 241-277).</summary>
+        static void Shadowed(SKCanvas canvas, Visual visual, DropShadowEffect shadow, Dictionary<ImageSource, SKImage> images, int depth)
+        {
+            var area = canvas.DeviceClipBounds;
+            if (area.Width <= 0 || area.Height <= 0) return;
+            var matrix = canvas.TotalMatrix;
+            double scale = Math.Min(Math.Sqrt(matrix.ScaleX * matrix.ScaleX + matrix.SkewY * matrix.SkewY),
+                Math.Sqrt(matrix.ScaleY * matrix.ScaleY + matrix.SkewX * matrix.SkewX));
+            int radius = (int)Math.Min(MostBlur, (int)Math.Max(0, shadow.BlurRadius) * scale);
+            // What stands up to a radius outside the canvas throws a shadow onto it.
+            area.Inflate(radius, radius);
+            var info = new SKImageInfo(area.Width, area.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
+            var pixels = new byte[(long)info.Width * info.Height * 4];
+            var handle = GCHandle.Alloc(pixels, GCHandleType.Pinned);
+            try
+            {
+                using var surface = SKSurface.Create(info, handle.AddrOfPinnedObject(), info.Width * 4);
+                if (surface == null) return;
+                var moved = matrix.PostConcat(SKMatrix.CreateTranslation(-area.Left, -area.Top));
+                surface.Canvas.SetMatrix(in moved);
+                Content(surface.Canvas, visual, images, depth);
+                surface.Flush();
+            }
+            finally { handle.Free(); }
+            Shade(pixels, info.Width, info.Height, radius, shadow.Color, (int)(Math.Clamp(shadow.Opacity, 0, 1) * 255));
+            using var done = SKImage.FromPixelCopy(info, pixels, info.Width * 4);
+            if (done == null) return;
+            canvas.Save();
+            canvas.ResetMatrix();
+            canvas.DrawImage(done, area.Left, area.Top);
+            canvas.Restore();
+        }
+
+        /// <summary>Puts the shadow of <paramref name="pixels"/>, which are
+        /// premultiplied Bgra, under them, all but the outer
+        /// <paramref name="radius"/> pixels, which lie off the canvas. The
+        /// blur runs down each column and then along each line, and rounds
+        /// after each, and the shares are cut to whole numbers, as in
+        /// DropShadowEffect.cpp 271-331 and BlurEffect.cpp 2169-2216.</summary>
+        static void Shade(byte[] pixels, int width, int height, int radius, Color color, int opacity)
+        {
+            if (opacity == 0) return;
+            var alpha = new byte[width * height];
+            int left = width, right = -1, top = height, bottom = -1;
+            for (int y = 0, i = 0; y < height; y++)
+                for (int x = 0; x < width; x++, i++)
+                {
+                    byte a = pixels[i * 4 + 3];
+                    if (a == 0) continue;
+                    alpha[i] = a;
+                    if (x < left) left = x;
+                    if (x > right) right = x;
+                    if (y < top) top = y;
+                    bottom = y;
+                }
+            if (right < 0) return;
+            float[] shares = Gaussian(radius);
+            var column = new byte[width];
+            for (int y = Math.Max(radius, top - radius); y <= Math.Min(height - radius - 1, bottom + radius); y++)
+            {
+                for (int x = left; x <= right; x++)
+                {
+                    float sum = 0;
+                    for (int k = 0, at = (y - radius) * width + x; k < shares.Length; k++, at += width) sum += shares[k] * alpha[at];
+                    column[x] = (byte)Math.Clamp((int)MathF.Round(sum), 0, 255);
+                }
+                for (int x = Math.Max(radius, left - radius); x <= Math.Min(width - radius - 1, right + radius); x++)
+                {
+                    int own = alpha[y * width + x];
+                    if (own == 255) continue;
+                    float sum = 0;
+                    for (int k = 0; k < shares.Length; k++) sum += shares[k] * column[x - radius + k];
+                    int share = Math.Clamp((int)MathF.Round(sum), 0, 255) * (255 - own) * opacity / 65536;
+                    int at = (y * width + x) * 4;
+                    pixels[at] = (byte)(pixels[at] + share * color.B / 255);
+                    pixels[at + 1] = (byte)(pixels[at + 1] + share * color.G / 255);
+                    pixels[at + 2] = (byte)(pixels[at + 2] + share * color.R / 255);
+                    pixels[at + 3] = (byte)(own + share);
+                }
+            }
+        }
+
+        /// <summary>The blur's shares from one radius before a pixel to one
+        /// after it: a bell curve whose deviation is a third of the radius,
+        /// evened out to add up to 1 (BlurEffect.cpp 286-406).</summary>
+        static float[] Gaussian(int radius)
+        {
+            var half = new float[radius + 1];
+            double deviation = radius / 3.0, sum = 0;
+            for (int i = 0; i <= radius; i++)
+            {
+                half[i] = radius == 0 ? 1 : (float)(1.0 / (deviation * Math.Sqrt(2 * Math.PI)) * Math.Exp(-((double)i * i) / (2 * deviation * deviation)));
+                sum += i == 0 ? half[i] : 2.0 * half[i];
+            }
+            float rest = (float)((1 - sum) / (2.0 * radius + 1));
+            var shares = new float[2 * radius + 1];
+            for (int i = 0; i <= radius; i++) shares[radius - i] = shares[radius + i] = half[i] + rest;
+            return shares;
         }
 
         static void Play(SKCanvas canvas, List<Step> steps, Dictionary<ImageSource, SKImage> images)
         {
             if (steps == null) return;
-            var pushed = new Stack<int>();
+            var pushed = new Stack<Pushed>();
             foreach (var step in steps)
             {
                 switch (step)
@@ -706,29 +824,65 @@ namespace BoxModel
                         pushed.Push(Push(canvas, push));
                         break;
                     case PopStep:
-                        if (pushed.Count > 0) canvas.RestoreToCount(pushed.Pop());
+                        if (pushed.Count > 0) Pop(canvas, pushed.Pop());
                         break;
                 }
             }
-            while (pushed.Count > 0) canvas.RestoreToCount(pushed.Pop());
+            while (pushed.Count > 0) Pop(canvas, pushed.Pop());
         }
 
-        static int Push(SKCanvas canvas, PushStep push)
+        /// <summary>What a push leaves for its pop: the canvas's count to go
+        /// back to, and the gradient its layer is weighed by.</summary>
+        readonly record struct Pushed(int Count, LinearGradientBrush Mask);
+
+        static void Pop(SKCanvas canvas, Pushed pushed)
+        {
+            if (pushed.Mask != null)
+            {
+                using var shader = MaskOf(pushed.Mask);
+                using var weigh = new SKPaint { Shader = shader, BlendMode = SKBlendMode.DstIn };
+                canvas.DrawPaint(weigh);
+            }
+            canvas.RestoreToCount(pushed.Count);
+        }
+
+        /// <summary>A gradient's alpha as a mask. Its colors change nothing,
+        /// as in WPF.</summary>
+        static SKShader MaskOf(LinearGradientBrush brush)
+        {
+            var stops = new List<GradientStop>(brush.GradientStops);
+            stops.Sort((a, b) => a.Offset.CompareTo(b.Offset));
+            var colors = new SKColor[stops.Count];
+            var places = new float[stops.Count];
+            for (int i = 0; i < colors.Length; i++)
+            {
+                colors[i] = new SKColor(0, 0, 0, Alpha(stops[i].Color.A / 255.0, brush.Opacity));
+                places[i] = (float)stops[i].Offset;
+            }
+            return SKShader.CreateLinearGradient(new SKPoint((float)brush.StartPoint.X, (float)brush.StartPoint.Y),
+                new SKPoint((float)brush.EndPoint.X, (float)brush.EndPoint.Y), colors, places, SKShaderTileMode.Clamp);
+        }
+
+        static Pushed Push(SKCanvas canvas, PushStep push)
         {
             if (push.Opacity is double opacity)
             {
                 using var layer = new SKPaint { Color = new SKColor(255, 255, 255, Alpha(1, opacity)) };
-                return canvas.SaveLayer(layer);
+                return new Pushed(canvas.SaveLayer(layer), null);
             }
             if (push.Mask != null)
             {
-                // A solid mask is an opacity. Any other mask is not applied.
+                // A solid mask is an opacity. A linear gradient in the drawing's
+                // own units weighs what is drawn under it, at its pop. Any other
+                // mask is not applied.
                 if (push.Mask is SolidColorBrush solid)
                 {
                     using var layer = new SKPaint { Color = new SKColor(255, 255, 255, Alpha(solid.Color.A / 255.0, solid.Opacity)) };
-                    return canvas.SaveLayer(layer);
+                    return new Pushed(canvas.SaveLayer(layer), null);
                 }
-                return canvas.Save();
+                if (push.Mask is LinearGradientBrush { MappingMode: BrushMappingMode.Absolute, SpreadMethod: GradientSpreadMethod.Pad, GradientStops.Count: >= 2 } gradient)
+                    return new Pushed(canvas.SaveLayer(null), gradient);
+                return new Pushed(canvas.Save(), null);
             }
             int saved = canvas.Save();
             if (push.Transform != null)
@@ -742,7 +896,7 @@ namespace BoxModel
                 if (path == null) canvas.ClipRect(SKRect.Empty, SKClipOperation.Intersect, false);
                 else canvas.ClipPath(path, SKClipOperation.Intersect, antialias: true);
             }
-            return saved;
+            return new Pushed(saved, null);
         }
 
         /// <summary>A rectangle's or an ellipse's outline as a clip, under
