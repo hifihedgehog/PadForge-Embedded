@@ -4,11 +4,12 @@
 // keys of the Creative Prodikeys PC-MIDI.
 // The test setup has none of them. Each is a stand-in, vendor-board
 // (tools/linux-probe/vendor-board.c), on the board's loopback controller, and
-// a loop on the board plugs them in one after another in the order of
+// vendor-play.sh beside it plugs them in one after another in the order of
 // --set '{"devices":["ergodex","chmfp","tacx1932","tacx1904","trackir2",
-// "trackir3","prodikeys"]}', which is also the order without it. Each stays
-// for 15 to 20 s while the loop sends it two lines in turn, 0.8 s apart, one
-// that holds a control and one that lets it go:
+// "trackir3","prodikeys"]}', which is also the order without it. Start it
+// before the run. The first comes 7 s after the page connects, and each stays
+// for about 22 s while the loop sends it two lines in turn, 0.8 s apart, one
+// that holds a control and one that lets it go. A stay of 16 s was too short.
 //   ergodex    "send 3 1 1 5" and "send 3 1 1 0"
 //   chmfp      "send 10 0 0 0 0 0 0 0" and "send 0 0 0 0 0 0 0 0"
 //   tacx1932   "set c 78 4" with "set 12 0 4", and "set c 78 0" with
@@ -18,7 +19,8 @@
 //   prodikeys  "send 3 54 40 0 0 0 0" and "send 3 94 0 0 0 0 0"
 // For each device the run checks:
 // - One connected row comes under the name PadForge gives the device on
-//   Windows, with its IDs, and the page shows that name.
+//   Windows, with its IDs, and the page shows that name. A keyboard in the
+//   same device, as the Ergodex and the Prodikeys have, is a row of its own.
 // - Picked, its Test Inputs card has the axes and buttons the SDL fork's
 //   driver gives it, and no gamepad test, since SDL maps none to a gamepad.
 // - The control held shows as the one button held, on the page and in the
