@@ -87,12 +87,19 @@ namespace BoxModel
 
         /// <summary>Drops a decoder's effects and clears a slot's feedback as
         /// the teardown does (InputManager.Step5.VirtualDevices.cs 4231-4254).
-        /// The decoder goes first. It takes its own lock (HMaestroFfbDecoder.cs
-        /// 211 and 297), so once it returns, a pass that was working out the
-        /// old force has written it, and every later one finds none.</summary>
+        /// The decoder goes first, its report followed by its apply as
+        /// PadForge's handler calls them (HMaestroVirtualController.cs
+        /// 2191-2192). Both take the decoder's lock (HMaestroFfbDecoder.cs 211
+        /// and 299), so a pass that was working out the old force has written
+        /// it by then, and every later one finds none. The apply also brings
+        /// to zero the motor pair the decoder keeps, which PadForge writes to
+        /// the rumble packet on each pass (HMaestroVirtualController.cs
+        /// 992-994). A pass that ran between the reset's mark and its lock
+        /// would otherwise leave that pair at the old levels.</summary>
         internal static void Silence(HMaestroFfbDecoder decoder, PadForge.Engine.Vibration vib)
         {
             decoder?.OnHidOutput(HMaestroFfbDescriptor.OutputReportId.DeviceControl, DeviceReset);
+            decoder?.Apply(vib);
             vib.LeftMotorSpeed = 0;
             vib.RightMotorSpeed = 0;
             vib.LeftTriggerMotorSpeed = 0;
