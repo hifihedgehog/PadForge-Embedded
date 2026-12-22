@@ -13,18 +13,48 @@
 // packet, counted apart. The microphone gets a count of the same form for the
 // computer to record. One line a second says what came, and the last line
 // starts with RESULT.
-extern alias box;
+//
+// The same count is taken a second time from what a loopback capture of the
+// default playback device is given (model/shims/BoxHostSound.cs), and its line
+// starts with HEARD.
+extern alias padforge;
 
 using System.Buffers.Binary;
 using System.Diagnostics;
 using HIDMaestro;
-using BoxContext = box::HIDMaestro.HMContext;
+using BoxContext = padforge::HIDMaestro.HMContext;
 
 static class HostSoundCheck
 {
     private static readonly object s_lock = new();
-    private static long s_frames, s_breaks, s_silent, s_calls, s_first = -1, s_last = -1, s_jumped;
+    private static readonly Tally s_pump = new(), s_heard = new();
+    private static long s_calls;
     private static int s_channels = 4, s_longest;
+
+    /// <summary>A count of frames, and where it broke.</summary>
+    private sealed class Tally
+    {
+        private long _frames, _breaks, _silent, _first = -1, _last = -1, _jumped;
+
+        internal long Frames => _frames;
+
+        internal void Next(long n)
+        {
+            _frames++;
+            if (_first < 0 && n == 0) return;
+            if (_first < 0) _first = n;
+            else if (n == 0) { _silent++; return; }
+            else if (n != _last + 1)
+            {
+                _breaks++;
+                _jumped += n - _last - 1;
+            }
+            _last = n;
+        }
+
+        public override string ToString() => "frames " + _frames + " from " + _first + " to " + _last + ", breaks " + _breaks
+            + ", silent " + _silent + ", frames the count jumped " + _jumped;
+    }
 
     internal static int Run(string[] args)
     {
@@ -57,6 +87,7 @@ static class HostSoundCheck
             + ", microphone " + (sound.Microphone == null ? "none" : sound.Microphone.Channels + " channels at " + sound.Microphone.SampleRateHz));
         sound.Output.StreamingChanged += (_, on) => Console.WriteLine("HOSTSOUND playback " + (on ? "starts" : "stops"));
         sound.Output.FramesReceived += Count;
+        BoxModel.HostSound.Listen(Heard);
         if (sound.Microphone != null)
             sound.Microphone.StreamingChanged += (_, on) => Console.WriteLine("HOSTSOUND microphone " + (on ? "starts" : "stops"));
         sound.ControlChanged += (_, e) => Console.WriteLine("HOSTSOUND control " + e.Function + (e.IsMute ? " mute " + e.MuteValue : " " + e.VolumeDb.ToString("F1") + " dB"));
@@ -84,15 +115,24 @@ static class HostSoundCheck
             lock (s_lock)
                 if (s_calls > 0)
                 {
-                    Console.WriteLine("HOSTSOUND " + said + " s: frames " + s_frames + " calls " + s_calls + " breaks " + s_breaks
-                        + " silent " + s_silent + " jumped " + s_jumped + " longest " + s_longest);
+                    Console.WriteLine("HOSTSOUND " + said + " s: calls " + s_calls + " longest " + s_longest + ", pump " + s_pump + ", heard " + s_heard);
                     s_calls = 0;
                 }
         }
+        BoxModel.HostSound.Stop(Heard);
         lock (s_lock)
-            Console.WriteLine("RESULT frames " + s_frames + " from " + s_first + " to " + s_last + ", breaks " + s_breaks
-                + ", silent " + s_silent + ", frames the count jumped " + s_jumped);
-        return s_frames > 0 ? 0 : 1;
+        {
+            Console.WriteLine("HEARD " + s_heard);
+            Console.WriteLine("RESULT " + s_pump);
+        }
+        return s_pump.Frames > 0 ? 0 : 1;
+    }
+
+    private static void Heard(int[] from, int frames)
+    {
+        lock (s_lock)
+            for (int i = 0; i < frames; i++)
+                s_heard.Next((long)(from[2 * i] >> 16) | (long)(from[2 * i + 1] >> 16) << 15);
     }
 
     private static void Count(HMAudioOutput from, ReadOnlyMemory<byte> pcm)
@@ -104,18 +144,11 @@ static class HostSoundCheck
             s_calls++;
             int frames = data.Length / size;
             if (frames > s_longest) s_longest = frames;
-            s_frames += frames;
             for (int i = 0; i < frames; i++)
             {
                 var f = data[(i * size)..];
-                long n = (long)(ushort)BinaryPrimitives.ReadInt16LittleEndian(f)
-                    | (long)(ushort)BinaryPrimitives.ReadInt16LittleEndian(f[2..]) << 15;
-                if (s_first < 0) { s_first = s_last = n; continue; }
-                if (n == s_last + 1) { s_last = n; continue; }
-                if (n == 0) { s_silent++; continue; }
-                s_breaks++;
-                s_jumped += n - s_last - 1;
-                s_last = n;
+                s_pump.Next((long)(ushort)BinaryPrimitives.ReadInt16LittleEndian(f)
+                    | (long)(ushort)BinaryPrimitives.ReadInt16LittleEndian(f[2..]) << 15);
             }
         }
     }

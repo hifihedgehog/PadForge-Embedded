@@ -422,7 +422,6 @@ PadForge.App/Common/Input/ProcessPresence.cs
 PadForge.App/Common/Input/ProgramInputGate.cs
 PadForge.App/Common/Input/RealHidAccess.cs
 PadForge.App/Common/Input/RemoteLinkOutputRouter.cs
-PadForge.App/Common/Input/RumbleAudioService.cs
 PadForge.App/Common/Input/ScreenColor/ScreenCaptureBench.cs
 PadForge.App/Common/Input/ScreenColor/ScreenDxgi.cs
 PadForge.App/Common/Input/ScriptValues.cs

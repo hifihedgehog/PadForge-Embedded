@@ -44,6 +44,11 @@
 //   989-995 and 1089 at raspberrypi-linux c9052a6). The capture hears that
 //   card's first substream. ALSA cannot capture what plays on any other card,
 //   so the capture throws there, and PadForge's catches leave the mirror off.
+// - What the computer plays is one more playback endpoint, on no card and in no
+//   list (AlsaEndpoints.Computer). A loopback capture of the default device
+//   asks for Role.Multimedia and hears it, unless ALSA's default is on the
+//   loopback card above. What the box plays itself goes to the default for
+//   Role.Console.
 // - A loopback capture reads 32-bit integers, not the mix format's floats.
 //   The loopback card gives both ends of a pair one format, fixed by the end
 //   that starts first (aloop.c 478-496 and 1361-1363), and ALSA's default
@@ -93,11 +98,17 @@ namespace NAudio.CoreAudioApi
         }
 
         /// <summary>With no endpoint that opens this fails as Windows' does,
-        /// with E_NOTFOUND.</summary>
+        /// with E_NOTFOUND. Windows' default playback device plays, and
+        /// PadForge's loopback captures hear on it what the PC plays. On the
+        /// box those are two. Role.Multimedia, which the captures ask for, is
+        /// what the computer plays (BoxHostSound.cs), unless ALSA can capture
+        /// the box's own output, and Role.Console is that
+        /// output.</summary>
         public MMDevice GetDefaultAudioEndpoint(DataFlow dataFlow, Role role)
         {
             if (dataFlow == DataFlow.All) throw new ArgumentException("A default endpoint has one direction.", nameof(dataFlow));
             var d = AlsaEndpoints.Default(dataFlow == DataFlow.Capture);
+            if (dataFlow == DataFlow.Render && role == Role.Multimedia && d?.LoopbackPcm == null) return AlsaEndpoints.Computer;
             if (d == null) Marshal.ThrowExceptionForHR(ENotFound);
             return d;
         }
@@ -146,6 +157,16 @@ namespace NAudio.CoreAudioApi
             Card = card;
             Device = device;
             LoopbackPcm = loopbackPcm;
+        }
+
+        /// <summary>A playback endpoint on no card, whose name stands where
+        /// ALSA's would (AlsaEndpoints.Computer).</summary>
+        internal MMDevice(string id, string name)
+        {
+            ID = id;
+            FriendlyName = Pcm = LoopbackPcm = name;
+            DataFlow = DataFlow.Render;
+            Card = -1;
         }
 
         public string ID { get; }
@@ -451,6 +472,11 @@ namespace NAudio.CoreAudioApi
     /// <summary>ALSA's cards as endpoints.</summary>
     internal static class AlsaEndpoints
     {
+        /// <summary>What the computer plays, as the endpoint a loopback capture
+        /// hears it on. It is on no card and in no list, and nothing opens on
+        /// it.</summary>
+        internal static readonly MMDevice Computer = new(Id(false, BoxModel.HostSound.Name), BoxModel.HostSound.Name);
+
         /// <summary>How long a default that is not ALSA's own is kept.</summary>
         private const int LookAgainMs = 10000;
 
@@ -558,6 +584,7 @@ namespace NAudio.CoreAudioApi
 
         internal static MMDevice Find(string id)
         {
+            if (id == Computer.ID) return Computer;
             foreach (var d in List())
                 if (d.ID == id) return d;
             foreach (bool capture in new[] { false, true })
