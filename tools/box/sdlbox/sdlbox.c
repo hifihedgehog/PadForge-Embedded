@@ -20,8 +20,21 @@
    1080-1089). Only force feedback drivers list constant force,
    so a wheel or a joystick keeps its haptic device and PadForge picks its
    effects from sine or constant force, as on Windows, where SDL lists
-   left-right for no device. PadForge and
-   SDL do not change. */
+   left-right for no device.
+
+   SDL_GetJoystickProperties says that a Thrustmaster or Fanatec wheel
+   rumbles, for the wheels PadForge drives with reports of its own
+   (own_wheel). On Windows the wheel's driver reports force feedback, and
+   SDL then says rumble (src/joystick/windows/SDL_dinputjoystick.c
+   1180-1181). On the box hid-generic reads these wheels and reports none,
+   and SDL's Linux code says rumble only for a device that lists FF_RUMBLE
+   or FF_SINE (src/joystick/linux/SDL_sysjoystick.c 1451-1459 and
+   1622-1624). PadForge gives a device its force feedback state only where
+   SDL says rumble or opens a haptic device (PadForge.Engine/Data/
+   UserDevice.cs 1116-1120), and its Thrustmaster and Fanatec writers run
+   behind that state (InputManager.Step2.UpdateInputStates.cs 959-978).
+
+   PadForge and SDL do not change. */
 #define _GNU_SOURCE
 #include "sdlbox.h"
 
@@ -280,4 +293,40 @@ EXPORT uint32_t SDL_GetHapticFeatures(SDL_Haptic *haptic)
     if (features & SDL_HAPTIC_CONSTANT)
         features &= ~SDL_HAPTIC_LEFTRIGHT;
     return features;
+}
+
+/* The wheels PadForge drives with reports it writes to their HID node, by
+   vendor and product: ThrustmasterRawHidWriter.IsThrustmasterWheel
+   (PadForge.App/Common/Input/ThrustmasterRawHidWriter.cs 41-57 at
+   the time of writing) and FanatecRawHidWriter.IsFanatecWheel
+   (FanatecRawHidWriter.cs 56-74). */
+static bool own_wheel(uint16_t vendor, uint16_t product)
+{
+    static const uint16_t thrustmaster[] = { 0xB66E, 0xB66F, 0xB66D, 0xB696, 0xB669, 0xB692, 0xB689 };
+    static const uint16_t fanatec[] = { 0x0E03, 0x0005, 0x0020, 0x0001, 0x0004, 0x0006, 0x0007, 0x0011, 0x0197 };
+    if (vendor == 0x044F) {
+        for (size_t i = 0; i < sizeof thrustmaster / sizeof *thrustmaster; i++)
+            if (thrustmaster[i] == product)
+                return true;
+    } else if (vendor == 0x0EB7) {
+        for (size_t i = 0; i < sizeof fanatec / sizeof *fanatec; i++)
+            if (fanatec[i] == product)
+                return true;
+    }
+    return false;
+}
+
+/* SDL_GetJoystickProperties (SDL_joystick.h 787): SDL's own answer, with
+   rumble set for such a wheel. SDL keeps one set of properties for each open
+   joystick (src/joystick/SDL_joystick.c 3082-3099), so setting the value
+   again at each call changes nothing. */
+EXPORT SDL_PropertiesID SDL_GetJoystickProperties(SDL_Joystick *joystick)
+{
+    static SDL_PropertiesID (*real)(SDL_Joystick *);
+    if (!real)
+        real = sdl_call("SDL_GetJoystickProperties");
+    SDL_PropertiesID properties = real ? real(joystick) : 0;
+    if (properties && own_wheel(SDL_GetJoystickVendor(joystick), SDL_GetJoystickProduct(joystick)))
+        SDL_SetBooleanProperty(properties, SDL_PROP_JOYSTICK_CAP_RUMBLE_BOOLEAN, true);
+    return properties;
 }

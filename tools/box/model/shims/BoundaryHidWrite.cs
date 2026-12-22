@@ -107,9 +107,14 @@ namespace PadForge.Common.Input
 
         static readonly HashSet<(string Path, string Step, int Error)> s_said = new();
 
-        /// <summary>The nodes RawHidOutput holds open, by file descriptor,
-        /// each with the path it was opened by.</summary>
-        static readonly ConcurrentDictionary<int, string> s_handles = new();
+        /// <summary>A node RawHidOutput holds open: the path it was opened
+        /// by, and the length its reports go out at, 0 for the length the
+        /// caller built (<see cref="ReportLengthOf"/>).</summary>
+        readonly record struct Held(string Path, int ReportLength);
+
+        /// <summary>The nodes RawHidOutput holds open, by file
+        /// descriptor.</summary>
+        static readonly ConcurrentDictionary<int, Held> s_handles = new();
 
         // include/uapi/linux/input.h 256, 258 and 269.
         internal const int BUS_USB = 0x03;
@@ -340,16 +345,124 @@ namespace PadForge.Common.Input
             }
         }
 
+        // _IOR('H', 0x03, struct hidraw_devinfo) (include/uapi/linux/hidraw.h
+        // 27-31 and 36): direction read 2 << 30, size 8 << 16, type 'H' << 8,
+        // number 3. The struct holds the bus in four bytes, then the vendor
+        // and the product in two each, and the kernel fills it from the HID
+        // device behind the open node (drivers/hid/hidraw.c 427-437).
+        const ulong HIDIOCGRAWINFO = 0x80084803;
+
+        /// <summary>The length a wheel's reports go out at. A Thrustmaster
+        /// wheel's report is 64 bytes with its report ID, or 32 on a T300RS in
+        /// PS4 mode, and every report to it is filled up to that length with
+        /// zeroes: hid-tmff2 does so (src/tmt300rs/hid-tmt300rs.c 7-8 and
+        /// 457-474 at 8187920, and the 63-byte buffers of its other wheels),
+        /// and so does PadForge on Windows, where it pads to the length the
+        /// device's descriptor gives (ThrustmasterRawHidWriter.cs 22-24 and
+        /// RawHidOutput.cs 355-368). On the box that length is
+        /// never known (model/lines.json, RawHidOutput.cs), so it is held
+        /// here for these wheels. Only a wheel in PS4 mode is sent reports
+        /// longer than its own, the 39 bytes of a condition and the 33 of a
+        /// wave, and its first 32 bytes go out: hid-tmff2 sends 31 bytes of
+        /// its buffer and the ID (hid-tmt300rs.c 475-478 and 1452-1457), and
+        /// Windows' HID class hands the device a report's own length of a
+        /// longer write (Wine's dlls/hidclass.sys/device.c 474-506 at
+        /// 2df1ee2). 0, for the length the caller built, for any
+        /// other device. A Fanatec wheel's report is the 8 bytes PadForge
+        /// builds (hid-fanatecff's hid-ftec.c 173-204 at c16e4ef).</summary>
+        static int ReportLengthOf(ushort vendor, ushort product)
+            => !ThrustmasterRawHidWriter.IsThrustmasterWheel(vendor, product) ? 0
+                : product == 0xB66D ? 32 : 64;
+
+        // The reports that open a wheel for force feedback, which on Windows
+        // are the wheel's driver's part and on Linux the kernel driver's.
+        // Report 0x60 of a Thrustmaster wheel: 02 and the gain's high byte
+        // (t300rs_set_gain, hid-tmt300rs.c 1202-1222), then 01 05
+        // (t300rs_send_open, 1265-1276). hid-tmff2 sends the gain at its
+        // probe and the open when a program opens the wheel
+        // (src/hid-tmff2.c 643-647 and 489-501). The gain here is full, as
+        // PadForge sets it on Windows through SDL
+        // (SdlDeviceWrapper.cs 1117-1119).
+        static readonly byte[][] s_openT300rs =
+        {
+            new byte[] { 0x60, 0x02, 0xFF },
+            new byte[] { 0x60, 0x01, 0x05 },
+        };
+
+        // The T248, the TX, the TS-XW and the TS-PC take seven packets first,
+        // whose first byte is on the wire as it stands here, and 01 04 before
+        // 01 05 (src/tmt248/hid-tmt248.c 9-15, 131-164 and 195-209, with the
+        // same bytes in hid-tmtx.c, hid-tmtsxw.c and hid-tmtspc.c).
+        static readonly byte[][] s_openT248 =
+        {
+            new byte[] { 0x42, 0x01 },
+            new byte[] { 0x0A, 0x04, 0x90, 0x03 },
+            new byte[] { 0x0A, 0x04, 0x00, 0x0C },
+            new byte[] { 0x0A, 0x04, 0x12, 0x10 },
+            new byte[] { 0x0A, 0x04, 0x00, 0x06 },
+            new byte[] { 0x0A, 0x04, 0x00, 0x0E },
+            new byte[] { 0x0A, 0x04, 0x00, 0x0E, 0x01 },
+            new byte[] { 0x60, 0x02, 0xFF },
+            new byte[] { 0x60, 0x01, 0x04 },
+            new byte[] { 0x60, 0x01, 0x05 },
+        };
+
+        // A Fanatec base's, which hid-fanatecff sends every base before its
+        // range (ftecff_init, hid-ftecff.c 1198-1214). It sends some bases
+        // report 0xFF first, to read their tuning menu (1183-1196), which
+        // PadForge does not show, so those stay out.
+        static readonly byte[][] s_openFanatec =
+        {
+            new byte[] { 0x01, 0xF8, 0x09, 0x01, 0x06, 0xFF, 0x01, 0x00 },
+            new byte[] { 0x01, 0xF8, 0x09, 0x01, 0x06, 0xFF, 0x00, 0x00 },
+            new byte[] { 0x01, 0xF8, 0x09, 0x01, 0x06, 0xFF, 0x04, 0x00 },
+        };
+
+        static byte[][] OpeningOf(ushort vendor, ushort product)
+        {
+            if (FanatecRawHidWriter.IsFanatecWheel(vendor, product)) return s_openFanatec;
+            if (!ThrustmasterRawHidWriter.IsThrustmasterWheel(vendor, product)) return null;
+            return product is 0xB66E or 0xB66F or 0xB66D ? s_openT300rs : s_openT248;
+        }
+
         /// <summary>RawHidOutput's CreateFileW: opens the node at
         /// <paramref name="path"/> as <see cref="Write"/> does, and answers a
         /// handle that is its file descriptor, or INVALID_HANDLE_VALUE, -1,
-        /// when the open fails or the node is no hidraw node.</summary>
+        /// when the open fails or the node is no hidraw node.
+        ///
+        /// <para>A Thrustmaster or a Fanatec wheel is opened for force
+        /// feedback here, before the first report PadForge writes to it. The
+        /// handle lasts until the wheel is unplugged or a write to it fails
+        /// (RawHidOutput.Write and ResetDevice), so a wheel that comes back
+        /// is opened again. An opening report that fails closes the node and
+        /// fails the open, and PadForge asks again as it does for a wheel
+        /// that is not ready yet
+        /// (InputManager.Step2.UpdateInputStates.cs 1870-1874).</para></summary>
         internal static IntPtr OpenHandle(string path)
         {
             if (string.IsNullOrEmpty(path)) return new IntPtr(-1);
             int fd = Open(path);
             if (fd < 0) return new IntPtr(-1);
-            s_handles[fd] = path;
+            var info = new byte[8];
+            ushort vendor = 0, product = 0;
+            if (ioctl(fd, HIDIOCGRAWINFO, info) >= 0)
+            {
+                vendor = BitConverter.ToUInt16(info, 4);
+                product = BitConverter.ToUInt16(info, 6);
+            }
+            int length = ReportLengthOf(vendor, product);
+            foreach (byte[] report in OpeningOf(vendor, product) ?? Array.Empty<byte[]>())
+            {
+                byte[] sized = report;
+                if (sized.Length < length) Array.Resize(ref sized, length);
+                if (write(fd, sized, sized.Length) >= 0) continue;
+                int error = Marshal.GetLastPInvokeError();
+                Fail(path, "opening report", error);
+                close(fd);
+                Marshal.SetLastPInvokeError(error);
+                return new IntPtr(-1);
+            }
+            s_handles[fd] = new Held(path, length);
             return new IntPtr(fd);
         }
 
@@ -362,16 +475,26 @@ namespace PadForge.Common.Input
         /// its count, as hid_write's does (1244-1247) and as WriteOnHandle
         /// takes any completed write (RawHidOutput.cs 193). On a failure the
         /// last error is the errno, never ERROR_IO_PENDING, 997, on which
-        /// WriteOnHandle would wait (RawHidOutput.cs 177-181).</summary>
-        internal static bool WriteHandle(IntPtr handle, IntPtr buffer, uint length, out uint written)
+        /// WriteOnHandle would wait (RawHidOutput.cs 177-181). A report
+        /// shorter than the wheel's reports is filled up with zeroes, and a
+        /// longer one is cut (<see cref="ReportLengthOf"/>).</summary>
+        internal static unsafe bool WriteHandle(IntPtr handle, IntPtr buffer, uint length, out uint written)
         {
             written = 0;
-            if (!s_handles.TryGetValue((int)handle, out string path)) return Refuse(EBADF);
-            nint sent = write((int)handle, buffer, (nint)length);
+            if (!s_handles.TryGetValue((int)handle, out Held held)) return Refuse(EBADF);
+            nint sent;
+            if (held.ReportLength > 0 && length != (uint)held.ReportLength)
+            {
+                Span<byte> sized = stackalloc byte[held.ReportLength];
+                sized.Clear();
+                new ReadOnlySpan<byte>((void*)buffer, (int)Math.Min(length, (uint)held.ReportLength)).CopyTo(sized);
+                fixed (byte* first = sized) sent = write((int)handle, (IntPtr)first, sized.Length);
+            }
+            else sent = write((int)handle, buffer, (nint)length);
             if (sent < 0)
             {
                 int error = Marshal.GetLastPInvokeError();
-                Fail(path, "write", error);
+                Fail(held.Path, "write", error);
                 return Refuse(error);
             }
             written = (uint)sent;
@@ -390,14 +513,14 @@ namespace PadForge.Common.Input
         /// 590).</summary>
         internal static bool SetFeature(IntPtr handle, byte[] report, uint length)
         {
-            if (!s_handles.TryGetValue((int)handle, out string path)) return Refuse(EBADF);
+            if (!s_handles.TryGetValue((int)handle, out Held held)) return Refuse(EBADF);
             if (report == null || length > report.Length || length > MaxRequestSize) return Refuse(EINVAL);
             for (int attempt = 1; ; attempt++)
             {
                 if (ioctl((int)handle, HidiocSFeature(length), report) >= 0) return true;
                 int error = Marshal.GetLastPInvokeError();
                 if (error == EPIPE && attempt < 50) continue;
-                Fail(path, "feature report", error);
+                Fail(held.Path, "feature report", error);
                 return Refuse(error);
             }
         }
