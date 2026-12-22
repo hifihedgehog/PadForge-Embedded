@@ -182,7 +182,8 @@
 }
 
 /* PluginPad.OnRender (146-161): the frame with corners of 6, in ember while
-   the keyboard is on it, the cross from edge to edge, and the dot. */
+   the keyboard is on it, the cross from edge to edge, and the dot. X is -100
+   at the left and 100 at the right (48-50) in every language here. */
 #page-extras .ex-pl-pad {
     position: relative;
     box-sizing: border-box;
