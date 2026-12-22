@@ -7,10 +7,13 @@
        program is this one.
 
        The files are those that the framework's project takes for Unix
-       (src/libraries/System.Net.HttpListener/src/System.Net.HttpListener.csproj
-       17-68 and 126-144), read from a clone of dotnet/runtime at the release
-       DotnetTag names. They call .NET's public classes, so the library runs on
-       any 10.0 runtime the build takes. MIT, see ../../box-install/NOTICES. -->
+       (src/runtime/src/libraries/System.Net.HttpListener/src/
+       System.Net.HttpListener.csproj 17-68 and 126-144), read from a clone of
+       dotnet/dotnet at the release of the runtime the build ships. That is
+       the source the shipped library names as its own. dotnet/runtime's tag
+       of the same release is not: at v10.0.16 it lacks the shipped limit on a
+       request's header bytes and the shipped read loop (HttpConnection.cs
+       47-48 and 242-295). MIT, see ../../box-install/NOTICES. -->
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <AssemblyName>BoxHttpListener</AssemblyName>
@@ -20,11 +23,13 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <EnableDefaultItems>false</EnableDefaultItems>
-    <!-- payload.sh reads the tag from this line for VERSIONS. -->
+    <!-- The release of the runtime the payload ships. payload.sh stops when
+         an SDK update moves the runtime past it: clone the new release beside
+         this one and name it here. -->
     <DotnetTag>v10.0.16</DotnetTag>
-    <DotnetSource>$(REFERENCES)/dotnet-runtime-$(DotnetTag)</DotnetSource>
-    <Listener>$(DotnetSource)/src/libraries/System.Net.HttpListener/src</Listener>
-    <Common>$(DotnetSource)/src/libraries/Common/src</Common>
+    <DotnetSource>$(REFERENCES)/dotnet-dotnet-$(DotnetTag)</DotnetSource>
+    <Listener>$(DotnetSource)/src/runtime/src/libraries/System.Net.HttpListener/src</Listener>
+    <Common>$(DotnetSource)/src/runtime/src/libraries/Common/src</Common>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="BoxModel" />
@@ -42,7 +47,7 @@
        certificate again with no error, so the build stops there. -->
   <Target Name="CheckListenerSource" BeforeTargets="BeforeBuild">
     <Error Condition="!Exists('$(Listener)/System/Net/Managed/HttpConnection.cs')"
-           Text="$(DotnetSource) holds no source of .NET's HttpListener. Make it with: git clone --depth 1 --branch $(DotnetTag) --filter=blob:none --sparse https://github.com/dotnet/runtime $(DotnetSource) and then: git -C $(DotnetSource) sparse-checkout set src/libraries/System.Net.HttpListener src/libraries/Common" />
+           Text="$(DotnetSource) holds no source of .NET's HttpListener. Make it with: git clone --depth 1 --branch $(DotnetTag) --filter=blob:none --sparse https://github.com/dotnet/dotnet $(DotnetSource) and then: git -C $(DotnetSource) sparse-checkout set src/runtime/src/libraries/System.Net.HttpListener/src src/runtime/src/libraries/Common/src/System/Net" />
     <PropertyGroup>
       <_Handshake>_sslStream?.AuthenticateAsServer(_cert, true, (SslProtocols)ServicePointManager.SecurityProtocol, false)</_Handshake>
       <_MakesTheCall>$([System.IO.File]::ReadAllText('$(Listener)/System/Net/Managed/HttpConnection.cs').Contains('$(_Handshake)'))</_MakesTheCall>

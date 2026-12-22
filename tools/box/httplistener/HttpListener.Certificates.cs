@@ -11,7 +11,7 @@
 //   115-119). The box's returns the certificate bound to the port, which the
 //   model keeps (model/shims/BoundaryHttpSys.cs).
 // - CreateSslStream: .NET's returns a plain SslStream (14-17), on which the
-//   listener asks each client for a certificate (HttpConnection.cs 106). The
+//   listener asks each client for a certificate (HttpConnection.cs 108). The
 //   box's returns ServerStream below.
 using System.IO;
 using System.Net.Security;
@@ -36,7 +36,7 @@ namespace System.Net
 
         /// <summary>One connection's TLS as http.sys serves PadForge's binding.
         /// The listener runs its handshake through the one call overridden here
-        /// (HttpConnection.cs 106).</summary>
+        /// (HttpConnection.cs 108).</summary>
         private sealed class ServerStream(Stream innerStream, bool leaveInnerStreamOpen, RemoteCertificateValidationCallback callback)
             : SslStream(innerStream, leaveInnerStreamOpen, callback)
         {
@@ -58,7 +58,7 @@ namespace System.Net
             /// the handshake, and the endpoint closes the connection and
             /// accepts the next (121-130). It is taken off after the handshake,
             /// where the listener's own timer takes over (HttpConnection.cs
-            /// 188-196).</summary>
+            /// 191-206 and 252-259).</summary>
             public override void AuthenticateAsServer(X509Certificate serverCertificate, bool clientCertificateRequired, SslProtocols enabledSslProtocols, bool checkCertificateRevocation)
             {
                 Socket socket = ((NetworkStream)InnerStream).Socket;
