@@ -1,6 +1,6 @@
 // The Pair dialog's Serial Controller family, as the page reads and runs it
 // (PairDevice.cs). PadForge's lines list the ports, add a controller and
-// take it off (PairDeviceDialog.xaml.cs 286-350), the settings hand the list
+// take it off (PairDeviceDialog.xaml.cs 288-346), the settings hand the list
 // to SDL's hint (MainWindow.xaml.cs 817-821 and InputManager.cs 1721-1733),
 // and the box's reader opens each port in it (sdlbox/serial.c), since the
 // SDL fork builds its own for Windows alone (CMakeLists.txt 2776-2789 at
@@ -15,7 +15,7 @@ namespace PadForge.Views
     public partial class PairDeviceDialog
     {
         /// <summary>The rows that name a port and a controller
-        /// (98-117).</summary>
+        /// (100-117).</summary>
         public bool SerialPickersShown => SerialPickers.Visibility == Visibility.Visible;
 
         /// <summary>The ports the list holds, a name to a line, as its rows
@@ -34,7 +34,7 @@ namespace PadForge.Views
         public bool SerialAddedShown => SerialAddedPanel.Visibility == Visibility.Visible;
         public string SerialAddedNames => _settings == null ? "" : string.Join("\n", _settings.SerialControllers.Select(s => s.Display));
 
-        /// <summary>The port list opened: PortCombo_DropDownOpened (308),
+        /// <summary>The port list opened: PortCombo_DropDownOpened (305),
         /// which lists the ports again.</summary>
         internal void OpenPorts()
         {
@@ -61,8 +61,8 @@ namespace PadForge.Views
             Changed();
         }
 
-        /// <summary>A controller's Remove (183-185), whose Tag is its entry:
-        /// SerialRemove_Click (337-344), which closes its port. The page names
+        /// <summary>A controller's Remove (184-186), whose Tag is its entry:
+        /// SerialRemove_Click (334-341), which closes its port. The page names
         /// the entry by the line it shows, which holds the port.</summary>
         internal void PressSerialRemove(string display)
         {
@@ -73,9 +73,9 @@ namespace PadForge.Views
             Changed();
         }
 
-        /// <summary>The port's reset and the controller's (106 and 114), whose
+        /// <summary>The port's reset and the controller's (107 and 115), whose
         /// Tags name them: ResetSetting_Click (DialogSettingResets.cs
-        /// 130-131), which picks the first.</summary>
+        /// 129-130), which picks the first.</summary>
         internal void PressSerialReset(string field)
         {
             if (Shut || !SerialPickersShown) return;
