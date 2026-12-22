@@ -1,6 +1,8 @@
 // Plays the Audio group's sound on the grips of a Flydigi Apex 6 Pro on a
 // box, a uhid stand-in for one on its receiver (apex6-receiver.persona,
-// tools/linux-probe/uhid-persona.c). PadForge gives the pad's grips, voice
+// tools/linux-probe/uhid-persona.c), or on another pad with haptic tones by
+// args.vid and args.pid, such as the Switch pads that
+// tools/linux-probe/switch-standin.c makes. PadForge gives the pad's grips, voice
 // coils that take samples, a haptic sink (HapticToneService.cs 135-142),
 // and its Flydigi session writes the samples to the pad in 8 ms stream
 // reports (FlydigiApexSession.cs 704-730 and 784-970), which the stand-in
@@ -12,21 +14,26 @@
 //   Sound Output card's Test, which sends SoundTestCommand. PadForge plays
 //   its test tone on the pad's sink first (PadViewModel.cs 7286-7299,
 //   HapticToneService.cs 377-397). Stop All Sounds follows 2.5 s later.
-// - Turns the mirror on for args.mirrorSeconds (8 unless given) and off
+// - Turns the mirror on for args.mirrorSeconds (8 unless given, and 0
+//   leaves it alone) and off
 //   again, as its switch writes AudioPassthroughEnabled. The mirror plays
 //   what the box's default output plays on the pad (HapticToneService.cs
 //   1530-1600). The run's operator plays a tone there meanwhile.
 // - Makes a sound macro with a Play Sound step, as sound-step.js makes
 //   one, its file a quarter second of args.hz (100 unless given) at half
 //   scale, a Delay step of a second after it, and runs it Always for
-//   args.seconds (4 unless given). The engine plays a slot's macro sounds
-//   on the slot's sinks (SoundMacroService.cs 370-437).
+//   args.seconds (4 unless given). args.tones gives the file's parts
+//   instead, each [hz, peak, ms], with a peak of 1 at full scale, and
+//   args.delayMs the Delay step's length. args.rumbleAt sends the Rumble
+//   section's Test Rumble that many seconds into the run, for a pad whose
+//   rumble and tones share its motors. The engine plays a slot's macro
+//   sounds on the slot's sinks (SoundMacroService.cs 370-437).
 // The notes give each time, for the stand-in's reports to be read against.
 // The macro and the controller are deleted at the end, whatever happened
 // before, and the mirror is turned off. The file the step posts stays
-// beside the box's program for the operator to delete. Run it on a board
-// with the settings copied first and put back after, where the box lists
-// no controller, with the stand-in running. The notes name no device.
+// beside the box's program for the operator to delete. Run it with the
+// settings copied first and put back after, with the stand-in running. The
+// box's own controllers stay as they are. The notes name no device.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
@@ -35,7 +42,7 @@
     var startHash = location.hash, made = [], focused = false, padId = null, cfgId = null, macroId = null, heard = null, moreWasOpen = null;
     var ownClick = HTMLInputElement.prototype.click;
     // Flydigi's IDs for the Apex 6 Pro's receiver, as the persona gives them.
-    var VID = 0x37D7, PID = 0x2502;
+    var VID = args.vid || 0x37D7, PID = args.pid || 0x2502;
     // PadForge's words (Strings.resx at bb59658c8, line by key).
     var W = {
         header: "Audio", // 4327
@@ -71,9 +78,11 @@
             setTimeout(function () { input.dispatchEvent(new Event("change")); }, 0);
         };
     }
-    // A quarter second of a tone at half scale, 8000 Hz mono.
-    function tone(hz) {
-        var n = 2000, b = new Uint8Array(44 + 2 * n), d = new DataView(b.buffer);
+    // The parts one after another, 8000 Hz mono.
+    function sound(parts) {
+        var n = 0;
+        parts.forEach(function (p) { n += p[2] * 8; });
+        var b = new Uint8Array(44 + 2 * n), d = new DataView(b.buffer), at = 44;
         [82, 73, 70, 70].forEach(function (c, i) { b[i] = c; });
         d.setUint32(4, 36 + 2 * n, true);
         [87, 65, 86, 69, 102, 109, 116, 32].forEach(function (c, i) { b[8 + i] = c; });
@@ -81,7 +90,9 @@
         d.setUint32(24, 8000, true); d.setUint32(28, 16000, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true);
         [100, 97, 116, 97].forEach(function (c, i) { b[36 + i] = c; });
         d.setUint32(40, 2 * n, true);
-        for (var i = 0; i < n; i++) d.setInt16(44 + 2 * i, Math.round(16384 * Math.sin(2 * Math.PI * hz * i / 8000)), true);
+        parts.forEach(function (p) {
+            for (var i = 0; i < p[2] * 8; i++, at += 2) d.setInt16(at, Math.min(32767, Math.round(32768 * p[1] * Math.sin(2 * Math.PI * p[0] * i / 8000))), true);
+        });
         return b;
     }
 
@@ -92,18 +103,18 @@
             var r = M.root();
             return r && r.Main && Array.isArray(r.Main.NavControllerItems) && r.Devices && Array.isArray(r.Devices.Devices);
         }, 20000, "the graph's controllers and devices");
-        if (S.navItems().length) throw new Error("the box lists " + S.navItems().length + " controllers at the start: run this where it lists none");
+        var before = S.navItems().map(function (n) { return n.PadIndex; });
         var rows = await B.waitFor(function () {
             var d = list(M.root().Devices.Devices).filter(function (r) {
                 return r && r.IsOnline === true && r.IsHiddenFromList !== true && r.VendorId === VID && r.ProductId === PID;
             });
             return d.length === 1 && d;
-        }, 15000, "one stand-in online by Flydigi's IDs");
+        }, 15000, "one stand-in online by its IDs");
 
         B.step("making the controller");
         M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: String(rows[0].InstanceGuid) });
-        await B.waitFor(function () { return S.navItems().length === 1; }, 10000, "the controller in the sidebar");
-        made = S.navItems().map(function (n) { return n.PadIndex; });
+        await B.waitFor(function () { return S.navItems().length === before.length + 1; }, 10000, "the controller in the sidebar");
+        made = S.navItems().map(function (n) { return n.PadIndex; }).filter(function (i) { return before.indexOf(i) < 0; });
         var pi = made[0];
         var pad = await B.waitFor(function () {
             var p = S.padOf(pi);
@@ -164,15 +175,17 @@
         await B.waitFor(function () { return asked("SoundStopAllCommand") === 1; }, 3000, "Stop All's command");
 
         // -- The mirror --
-        B.step("the mirror");
-        await B.sleep(1500);
-        M.set(C(), "AudioPassthroughEnabled", true);
-        await B.waitFor(function () { return C().AudioPassthroughEnabled === true; }, 5000, "the mirror on");
-        stamp("the mirror on");
-        await B.sleep((args.mirrorSeconds || 8) * 1000);
-        M.set(C(), "AudioPassthroughEnabled", false);
-        await B.waitFor(function () { return C().AudioPassthroughEnabled === false; }, 5000, "the mirror off");
-        stamp("the mirror off");
+        if (args.mirrorSeconds !== 0) {
+            B.step("the mirror");
+            await B.sleep(1500);
+            M.set(C(), "AudioPassthroughEnabled", true);
+            await B.waitFor(function () { return C().AudioPassthroughEnabled === true; }, 5000, "the mirror on");
+            stamp("the mirror on");
+            await B.sleep((args.mirrorSeconds || 8) * 1000);
+            M.set(C(), "AudioPassthroughEnabled", false);
+            await B.waitFor(function () { return C().AudioPassthroughEnabled === false; }, 5000, "the mirror off");
+            stamp("the mirror off");
+        }
 
         // -- A sound macro --
         B.step("the sound macro");
@@ -189,7 +202,7 @@
         M.set(macro, "SelectedAction", play);
         await B.waitFor(function () { return shown(pf(15576)); }, 10000, "the Play Sound step's Browse" + String.fromCharCode(0x2026));
         var hz = args.hz || 100;
-        handFile(new File([tone(hz)], "pagecheck-tone-" + hz + ".wav", { type: "audio/wav" }));
+        handFile(new File([sound(args.tones || [[hz, 0.5, 250]])], "pagecheck-tone-" + hz + ".wav", { type: "audio/wav" }));
         await realClick(pf(15576), "Browse" + String.fromCharCode(0x2026));
         await B.waitFor(function () {
             var s = M.byId(play.$id);
@@ -199,12 +212,18 @@
         var delay = await B.waitFor(function () { var m = M.byId(macroId); return list(m.Actions).length === 2 && list(m.Actions)[1]; }, 8000, "the second step");
         M.set(delay, "Type", "Delay");
         await B.waitFor(function () { return M.byId(delay.$id).Type === "Delay"; }, 8000, "the second step a Delay");
-        M.set(M.byId(delay.$id), "DurationMs", 1000);
-        await B.waitFor(function () { return M.byId(delay.$id).DurationMs === 1000; }, 8000, "the Delay at a second");
+        var rest = args.delayMs || 1000;
+        M.set(M.byId(delay.$id), "DurationMs", rest);
+        await B.waitFor(function () { return M.byId(delay.$id).DurationMs === rest; }, 8000, "the Delay at " + rest + " ms");
         M.set(M.byId(macroId), "TriggerMode", "Always");
         await B.waitFor(function () { return M.byId(macroId).TriggerMode === "Always"; }, 8000, "the macro set to Always");
         stamp("the macro Always");
-        await B.sleep((args.seconds || 4) * 1000);
+        if (args.rumbleAt) {
+            await B.sleep(args.rumbleAt * 1000);
+            M.invoke(P(), "TestRumbleCommand");
+            stamp("Test Rumble");
+        }
+        await B.sleep(((args.seconds || 4) - (args.rumbleAt || 0)) * 1000);
         M.set(M.byId(macroId), "TriggerMode", "OnPress");
         await B.waitFor(function () { return M.byId(macroId).TriggerMode === "OnPress"; }, 8000, "the macro back to On Press");
         stamp("the macro On Press");
