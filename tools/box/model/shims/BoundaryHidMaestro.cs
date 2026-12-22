@@ -92,10 +92,10 @@ namespace HIDMaestro
         /// whole profile (67-68). One catalog profile has such roots, the
         /// 2026 Steam Controller's, which look for Steam's updater file. The
         /// box holds no Steam, and HIDMaestro then answers with the captured
-        /// firmware stamp, as on a PC without Steam (182-184 and 225). The copy loads
-        /// through the public load that PadForge's own user profiles take. A
-        /// copy that cannot be staged leaves the refusal listed and the rest
-        /// of the catalog loaded.</summary>
+        /// firmware stamp, as on a PC without Steam (182-184 and 225). The
+        /// copy loads through the public load that PadForge's own user
+        /// profiles take. A copy that cannot be staged leaves the refusal
+        /// listed and the rest of the catalog loaded.</summary>
         public int LoadDefaultProfiles()
         {
             int added = _inner.LoadDefaultProfiles();
@@ -126,7 +126,8 @@ namespace HIDMaestro
                 using var stream = catalog.GetManifestResourceStream(name);
                 if (stream == null) return null;
                 using var reader = new StreamReader(stream);
-                var profile = JsonNode.Parse(reader.ReadToEnd());
+                // The options HIDMaestro reads a profile with.
+                var profile = JsonNode.Parse(reader.ReadToEnd(), documentOptions: ProfilePrograms.DocumentOptions);
                 bool found = false;
                 if (profile?["valueSources"] is JsonObject sources)
                     foreach (var (_, source) in sources)
