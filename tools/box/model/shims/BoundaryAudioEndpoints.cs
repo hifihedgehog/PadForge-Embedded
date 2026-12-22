@@ -315,8 +315,13 @@ namespace NAudio.CoreAudioApi
             return port.Count == 0 && switches.Count == 1 ? switches : port;
         }
 
+        /// <summary>Whether the element has a switch of its own in the
+        /// direction. A capture switch that picks the card's one source is not
+        /// one (simple_none.c 1625-1648 and 779-783): it is off for each input
+        /// but the one in use, and nothing is muted by it.</summary>
         private static bool HasSwitch(IntPtr elem, bool capture)
-            => (capture ? snd_mixer_selem_has_capture_switch(elem) : snd_mixer_selem_has_playback_switch(elem)) != 0;
+            => capture ? snd_mixer_selem_has_capture_switch(elem) != 0 && snd_mixer_selem_has_capture_switch_exclusive(elem) == 0
+                : snd_mixer_selem_has_playback_switch(elem) != 0;
 
         private static bool Has(IntPtr elem, bool capture)
             => HasSwitch(elem, capture)
@@ -361,6 +366,7 @@ namespace NAudio.CoreAudioApi
         [DllImport(Lib)] private static extern int snd_mixer_selem_has_capture_volume(IntPtr elem);
         [DllImport(Lib)] private static extern int snd_mixer_selem_has_playback_switch(IntPtr elem);
         [DllImport(Lib)] private static extern int snd_mixer_selem_has_capture_switch(IntPtr elem);
+        [DllImport(Lib)] private static extern int snd_mixer_selem_has_capture_switch_exclusive(IntPtr elem);
         [DllImport(Lib)] private static extern int snd_mixer_selem_has_playback_channel(IntPtr elem, int channel);
         [DllImport(Lib)] private static extern int snd_mixer_selem_has_capture_channel(IntPtr elem, int channel);
         [DllImport(Lib)] private static extern int snd_mixer_selem_get_playback_switch(IntPtr elem, int channel, out int on);
