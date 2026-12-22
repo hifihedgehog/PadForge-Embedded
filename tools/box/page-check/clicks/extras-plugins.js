@@ -20,6 +20,9 @@
 //   makes on the box opens, plays, stops and repeats, and a file that is no
 //   recording brings PadForge's notice.
 //
+// A record names a unit of the page's list of parts. What the run proves
+// of a line that is no unit there is a note.
+//
 // The script puts the switches and the Test Controller's settings back.
 (async function () {
     "use strict";
@@ -193,7 +196,7 @@
         await B.waitFor(function () { return q(".ex-status-card .flame", page()).classList.contains("lit"); }, 5000, "the flame to burn while it runs");
         var dev = rowsNamed(W.test)[0];
         check(dev.DeviceType === "Gamepad" && dev.AxisCount === 6 && dev.ButtonCount === 11 && dev.PovCount === 1, "the row's shape differs from the Test Controller's");
-        out.records.push({ line: 3694, check: "the status card shows the box's PluginsStatus, its flame waiting with Plugins on and no plugin running, and lit while the Test Controller runs" });
+        out.records.push({ line: 3700, check: "the status card shows the box's PluginsStatus, its flame waiting with Plugins on and no plugin running, and lit while the Test Controller runs" });
         out.records.push({ line: 3720, check: "the Test Controller's switch pressed with the mouse sets TestControllerOn, read on a fresh connection, and a Gamepad row named Test Controller comes online with 6 axes, 11 buttons and a hat" });
 
         B.step("the device's card");
@@ -202,7 +205,7 @@
         await realClick(dvRow, "the Test Controller's row");
         await B.waitFor(function () { var d = M.root().Devices.SelectedDevice; return d && d === rowsNamed(W.test)[0]; }, 15000, "the box to pick the Test Controller's row");
         await B.waitFor(function () { return qa("#page-devices .dv-notice").filter(shows).map(function (n) { return n.textContent; }).join("|") === W.addedBy; }, 8000, "the card to say what added the device");
-        out.records.push({ file: "Views/DevicesPage.xaml", line: 1083, check: "the Test Controller's device, picked with the mouse on the Devices page, says Added by Test Controller. on its card" });
+        out.notes.push("proved DevicesPage.xaml 1083-1087: the Test Controller's device, picked with the mouse on the Devices page, says Added by Test Controller. on its card");
 
         B.step("Search");
         await realClick(q("#tb-search"), "the title bar's Search");
@@ -216,7 +219,7 @@
         check(hit.previousElementSibling.classList.contains("search-group") && hit.previousElementSibling.textContent === W.name, "the result does not stand under Plugins");
         await realClick(hit, "the Test Controller's result");
         await B.waitFor(function () { return shows(page()) && !q(".search-query"); }, 8000, "Plugins' page from Search");
-        out.records.push({ file: "Search/SearchNavigator.cs", line: 94, check: "Search lists the Test Controller under Plugins, with Plugins on its second line, and a press on it with the mouse opens Plugins' page" });
+        out.notes.push("proved SearchNavigator.cs 94-97: Search lists the Test Controller under Plugins, with Plugins on its second line, and a press on it with the mouse opens Plugins' page");
 
         B.step("Home's tile");
         location.hash = "#/home";
@@ -237,7 +240,7 @@
         await B.waitFor(function () { return shows(q(".ex-pl-settings", test)); }, 3000, "the card open again");
 
         await B.waitFor(function () { return shows(rowOf(W.reads)) && /^[1-9][0-9]*$/.test(q(".ex-pl-said", rowOf(W.reads)).textContent); }, 8000, "Reads per Second to count");
-        out.records.push({ file: VIEW, line: 125, check: "Reads per Second shows a count while the Test Controller runs, and its row is out of sight while it is off" });
+        out.records.push({ file: VIEW, line: 126, check: "Reads per Second shows a count while the Test Controller runs, and its row is out of sight while it is off" });
 
         B.step("the choices");
         await B.comboPick(q("select", rowOf(W.moves)), function (o) { return o.value === "sticks"; }, W.moves);
@@ -270,10 +273,10 @@
         check(shows(q(".ex-pl-note", rowOf(W.nav))) && q(".ex-pl-note", rowOf(W.nav)).textContent === setting("press-navigation").Help
             && !shows(q(".ex-pl-note", rowOf(W.press))), "the switches' words differ from the box's");
         out.records.push({ file: VIEW, line: 84, check: "Press Buttons, Press Navigation Buttons, Turn the D-Pad and By Hand pressed with the mouse set their values, read on a fresh connection" });
-        out.records.push({ file: VIEW, line: 209, check: "a switch with words shows them under its row, and one with none shows no line" });
+        out.notes.push("proved PluginSettingsView.xaml 209: a switch with words shows them under its row, and one with none shows no line");
         await realClick(resetOf(W.pattern), "Pattern's reset");
         await valueIs("pattern", "sweep", "Pattern's reset");
-        out.records.push({ file: VIEW, line: 206, check: "a setting's reset sends its ResetCommand, and the setting goes back to its default" });
+        out.notes.push("proved PluginSettingsView.xaml 206: a setting's reset sends its ResetCommand, and the setting goes back to its default");
 
         // -- By Hand --
         B.step("By Hand");
@@ -332,7 +335,7 @@
         out.records.push({ line: 3724, check: "the reset beside the Test Controller's switch sends ResetSettingCommand with TestControllerOn: off, and its row leaves the list" });
         await realClick(q(".fold-head", test), "the Test Controller's line");
         await B.waitFor(function () { return !test.classList.contains("expanded"); }, 3000, "the card to close");
-        out.records.push({ line: 3712, check: "the Test Controller's line opens and closes its settings, and its state line stands under its name either way" });
+        out.notes.push("proved ExtrasPage.xaml 3712: the Test Controller's line opens and closes its settings, and its state line stands under its name either way");
 
         // -- Replay --
         B.step("Replay");
@@ -346,7 +349,7 @@
         await B.waitFor(function () { return rp.classList.contains("expanded"); }, 3000, "Replay's card to open");
         var rows = qa(".setting-row", rp);
         check(q(".ex-pl-said", rows[0]).textContent === W.noFile && !shows(rows[1]) && !shows(rows[2]), "with no recording open the card shows more than its name row");
-        out.records.push({ line: 3745, check: "Replay's line opens its card, which says that no recording is open and shows neither Playback nor Repeat" });
+        out.records.push({ line: 3766, check: "Replay's line opens its card, whose Recording row says that no recording is open, with neither Playback nor Repeat under it" });
 
         B.step("a file that is no recording");
         answerPicker(new File(["not a recording\n"], "notes.log", { type: "text/plain" }));
@@ -380,13 +383,11 @@
         await B.waitFor(function () { return q(".ex-pl-at", rows[1]).textContent !== at0; }, 5000, "the position to move");
         await realClick(stop, W.stop);
         await B.waitFor(function () { return e().IsReplayPlaying === false && !play.disabled && stop.disabled; }, 5000, "stopped");
-        out.records.push({ line: 3786, check: "Play pressed with the mouse starts the playback, and rests while it runs, and the position beside it moves" });
-        out.records.push({ line: 3789, check: "Stop pressed with the mouse ends the playback, and rests while nothing plays" });
+        out.records.push({ line: 3784, check: "Play pressed with the mouse starts the playback, and rests while it runs, and the position beside it moves. Stop pressed with the mouse ends it, and rests while nothing plays" });
         await switchTo(inputOf(W.repeat, rp).closest("label"), "ReplayRepeat", true, "Repeat");
-        out.records.push({ line: 3798, check: "Repeat pressed with the mouse sets ReplayRepeat, read on a fresh connection" });
         await realClick(resetOf(W.repeat, rp), "Repeat's reset");
         await B.waitFor(function () { return e().ReplayRepeat === false; }, 8000, "Repeat's reset");
-        out.records.push({ line: 3801, check: "Repeat's reset sends ResetSettingCommand with ReplayRepeat: off" });
+        out.records.push({ line: 3796, check: "Repeat pressed with the mouse sets ReplayRepeat, read on a fresh connection, and its reset sends ResetSettingCommand with ReplayRepeat: off" });
         await realClick(resetOf(W.replay, rp), "Replay's reset");
         await B.waitFor(function () { return e().ReplayOn === false && !shows(open) && rowsNamed(W.replayed).length === 0; }, 8000, "Replay off and its device gone");
         check(play.disabled && stop.disabled && shows(rows[1]), "with Replay off, Play and Stop do not both rest");
