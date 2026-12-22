@@ -89,7 +89,7 @@
     // the line under the row and the report are the box's words. A line
     // the box gives as a warning is the run's failure, told in its words.
     async function update(want, what) {
-        var b = button(row(), W.updateNow), busy = false;
+        var b = button(row(), W.updateNow), busy = false, last = vm().ControllerDatabaseResult;
         if (!b || b.disabled) throw new Error("Update Now takes no press " + what);
         var watch = new MutationObserver(function () { if (b.textContent === W.updating && b.disabled) busy = true; });
         watch.observe(b, { childList: true, characterData: true, subtree: true, attributes: true });
@@ -97,7 +97,12 @@
         try {
             got = await heard(async function () {
                 await realClick(b, "Update Now");
-                await B.waitFor(function () { return vm().IsControllerDatabaseUpdating !== true && vm().ControllerDatabaseResult; }, 60000,
+                // The line of the update before stands until the box's
+                // first answer to this one reaches the page.
+                await B.waitFor(function () {
+                    var now = vm().ControllerDatabaseResult;
+                    return vm().IsControllerDatabaseUpdating !== true && now && now !== last;
+                }, 60000,
                     "the end of the update " + what);
             });
         } finally { watch.disconnect(); }
