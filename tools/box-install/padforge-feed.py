@@ -17,13 +17,14 @@ DevEndpoint):
   its one asset carries the payload's size, its sha256 digest and its address
   under the feed, which the box's IsTrustedDownloadUrl and the root helper's
   checks require (update_helper.py, published_digest and same_build).
-- feed/releases/latest names PadForge's version at the payload's PadForge
-  commit (SharedVersion.cs), so the release channel reads as up to date.
+- feed/releases/latest names the box's version at the payload's commit
+  (box/model/SharedVersion.cs), so the release channel reads as up to
+  date.
 - feed/download/ holds the payload under its own name.
 
-CORE names the folder whose pf checkout payload.sh builds from, as
-payload.sh takes it (default ../core). The address is given on the
-command line and written only into OUT.
+BOXREPO names the checkout that holds the payload's commit (default: the one
+this script is in). The address is given on the command line and written only
+into OUT.
 """
 import hashlib
 import json
@@ -61,17 +62,15 @@ def main(argv):
         member = t.getmember(folder + "/VERSIONS")
         stamp = t.extractfile(member).read().decode("ascii")
     fields = dict(line.split(" ", 1) for line in stamp.splitlines() if " " in line)
-    commit, build, pf = fields.get("box", ""), fields.get("build", ""), fields.get("PadForge", "")
+    commit, build = fields.get("box", ""), fields.get("build", "")
     if not re.fullmatch(r"[0-9a-f]{7,40}", commit) or not commit.startswith(m.group(1)[:7]):
         fail("VERSIONS names no box commit that matches the payload's name")
     if not re.fullmatch(r"r[1-9][0-9]*", build):
         fail("VERSIONS names no build")
-    if not re.fullmatch(r"[0-9a-f]{7,40}", pf):
-        fail("VERSIONS names no PadForge commit")
 
-    # PadForge's version at that commit (SharedVersion.cs, AssemblyVersion).
-    core = os.environ.get("CORE", "../core")
-    shared = subprocess.run(["git", "-C", os.path.join(core, "pf"), "show", pf + ":SharedVersion.cs"],
+    # The box's version at that commit (SharedVersion.cs, AssemblyVersion).
+    repo = os.environ.get("BOXREPO") or os.path.dirname(os.path.abspath(__file__))
+    shared = subprocess.run(["git", "-C", repo, "show", commit + ":tools/box/model/SharedVersion.cs"],
                             capture_output=True, check=True).stdout.decode("utf-8-sig")
     v = re.search(r'AssemblyVersion\("(\d+)\.(\d+)\.(\d+)(?:\.\d+)?"\)', shared)
     if not v:

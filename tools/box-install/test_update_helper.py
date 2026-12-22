@@ -62,10 +62,10 @@ def stage(data, name):
 
 
 def release(digest, title="PadForge r1700@" + COMMIT):
-    rel = {"name": title, "tag_name": "latest-v6-dev", "draft": False,
+    rel = {"name": title, "tag_name": "latest-v7-dev", "draft": False,
            "assets": [{"name": ASSET, "digest": "sha256:" + digest, "size": 1,
                        "browser_download_url": "http://127.0.0.1/f/download/" + ASSET}]}
-    with open(os.path.join(feed_dir, "f", "releases", "tags", "latest-v6-dev"), "w") as f:
+    with open(os.path.join(feed_dir, "f", "releases", "tags", "latest-v7-dev"), "w") as f:
         json.dump(rel, f)
 
 
@@ -96,7 +96,7 @@ def check(name, got, want):
 
 
 def req(file, sha, **kw):
-    r = {"op": "prepare", "file": file, "sha256": sha, "asset": ASSET, "pre": True, "major": 6,
+    r = {"op": "prepare", "file": file, "sha256": sha, "asset": ASSET, "pre": True, "major": 7,
          "commit": COMMIT, "build": 1700, "display": "r1700 (abcdef1)", "version": ""}
     r.update(kw)
     return h.answer(r)
