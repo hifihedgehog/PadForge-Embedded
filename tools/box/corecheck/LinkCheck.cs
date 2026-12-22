@@ -243,6 +243,8 @@ static class LinkCheck
         Check("a node's own serial string is its address", BluetoothLinkHelper.TryParseAddress(read, out long own) && own == a.Address);
         Check("the wired pad is no target", !Target(wired) && Target(a) && Target(evdev) && Target(le));
 
+        Check("HID++ reads the bus of a pad's node", HidppHapticProtocol.IsBluetoothPath(a.Node) && !HidppHapticProtocol.IsBluetoothPath(wired.Node));
+
         // A pass before the first case, which makes PadForge's statics.
         Poll(0.1, null, a);
 
