@@ -17,7 +17,9 @@ namespace PadForge.Common.Input
         // The answer holds for as long as the device is open: a wrapper opens
         // one node, and the bus of a node does not change. A node that cannot
         // be read, since the pad has just left, is asked again.
-        private bool? _onBluetooth;
+        // Held as one int, since several threads ask: 0 not read, 1 another
+        // link, 2 Bluetooth.
+        private int _link;
 
         /// <summary>For a DualShock 4 on a hidraw node, whether it is on
         /// Bluetooth while PadForge reads that microphone at all, the record's
@@ -28,8 +30,10 @@ namespace PadForge.Common.Input
             get
             {
                 if (VendorId != 0x054C || ProductId is not (0x05C4 or 0x09CC)) return null;
-                _onBluetooth ??= BoundaryHidWrite.BusOf(DevicePath) is int bus ? bus == BoundaryHidWrite.BUS_BLUETOOTH : null;
-                return _onBluetooth is bool bluetooth ? bluetooth && AudioPassthroughService.EnableDs4BtMic : null;
+                if (_link == 0 && BoundaryHidWrite.BusOf(DevicePath) is int bus)
+                    _link = bus == BoundaryHidWrite.BUS_BLUETOOTH ? 2 : 1;
+                int link = _link;
+                return link == 0 ? null : link == 2 && AudioPassthroughService.EnableDs4BtMic;
             }
         }
     }
