@@ -189,7 +189,7 @@ static struct member members[MAX_MEMBERS];
 static int nmembers;
 static int device_speed; /* the speed the gadget asks the controller for */
 static pthread_t main_thread;
-static volatile sig_atomic_t stop;
+static atomic_int stop; /* set by the signal handler and by the reader threads */
 
 /* A command sent to the device and not yet answered. The table, the
    sequence numbers and link_down are guarded by table_lock. The reader thread
@@ -426,21 +426,24 @@ static void cancel(struct slot *s)
         pthread_mutex_unlock(&table_lock);
         return;
     }
+    /* Read before the lock goes: an answer that comes now frees the slot, and
+       another device's thread may take it. */
+    struct member *m = s->m;
     u->kind = UNLINK;
-    u->m = s->m;
+    u->m = m;
     u->seqnum = next_seq++;
     u->victim = s->seqnum;
     u->done = u->dropped = 0;
     put32(h, CMD_UNLINK);
     put32(h + 4, u->seqnum);
-    put32(h + 8, s->m->devid);
+    put32(h + 8, m->devid);
     put32(h + 12, (uint32_t)s->in);
     put32(h + 16, (uint32_t)s->ep);
     put32(h + 20, s->seqnum);
     pthread_mutex_unlock(&table_lock);
-    pthread_mutex_lock(&s->m->send_lock);
-    int r = send_all(s->m, h, sizeof h);
-    pthread_mutex_unlock(&s->m->send_lock);
+    pthread_mutex_lock(&m->send_lock);
+    int r = send_all(m, h, sizeof h);
+    pthread_mutex_unlock(&m->send_lock);
     if (r < 0) {
         pthread_mutex_lock(&table_lock);
         link_lost_locked();
@@ -480,6 +483,8 @@ static void *reader(void *arg)
         int packets = (int32_t)get32(h + 32);
         pthread_mutex_lock(&table_lock);
         struct slot *s = slot_find_locked(seqnum);
+        if (s && s->done)
+            s = NULL; /* answered already, and its waiter may be copying the data */
         pthread_mutex_unlock(&table_lock);
         if (command == RET_SUBMIT) {
             int in = s && s->kind == SUBMIT && s->in;
@@ -539,8 +544,13 @@ static void *reader(void *arg)
     link_lost_locked();
     pthread_mutex_unlock(&table_lock);
     stop = 1;
-    pthread_kill(main_thread, SIGTERM);
-    return NULL;
+    /* A signal that comes just before the main thread blocks is lost, and the
+       port then kept a device that is gone until the host's next request. So
+       it is sent again every 20 ms until the program ends, as join() does. */
+    for (;;) {
+        pthread_kill(main_thread, SIGTERM);
+        usleep(20000);
+    }
 }
 
 /* OP_REQ_IMPORT for BUS, the bus ID HIDMaestro gives the device at its
@@ -1790,16 +1800,23 @@ static void reroute_add(int k)
 }
 
 /* Waits for the rerouted reports, at most a control transfer's timeout and a
-   second. The condition variable keeps its default clock, CLOCK_REALTIME. */
+   second, and no longer than the bridge is to run, which it looks at every
+   100 ms as await() does: a device the box takes away never answers its
+   report. The condition variable keeps its default clock, CLOCK_REALTIME. */
 static void reroute_wait(void)
 {
     struct timespec until;
-    clock_gettime(CLOCK_REALTIME, &until);
-    until.tv_sec += CONTROL_TIMEOUT_MS / 1000 + 1;
     pthread_mutex_lock(&reroute_lock);
-    while (reroutes > 0)
-        if (pthread_cond_timedwait(&reroute_cond, &reroute_lock, &until) == ETIMEDOUT)
-            break;
+    for (int looks = CONTROL_TIMEOUT_MS / 100 + 10; reroutes > 0 && !stop && looks > 0; looks--) {
+        clock_gettime(CLOCK_REALTIME, &until);
+        until.tv_nsec += 100000000L;
+        if (until.tv_nsec >= 1000000000L) {
+            until.tv_sec++;
+            until.tv_nsec -= 1000000000L;
+        }
+        while (reroutes > 0 && pthread_cond_timedwait(&reroute_cond, &reroute_lock, &until) != ETIMEDOUT)
+            ;
+    }
     pthread_mutex_unlock(&reroute_lock);
 }
 
