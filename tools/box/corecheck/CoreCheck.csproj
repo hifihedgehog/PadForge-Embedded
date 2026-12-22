@@ -10,7 +10,9 @@
     <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../model/BoxModel.csproj" />
+    <!-- Its second name tells the box's HMContext from HIDMaestro's own
+         (HostSoundCheck.cs). -->
+    <ProjectReference Include="../model/BoxModel.csproj" Aliases="global,box" />
     <!-- BoxModel's direct references do not pass through a project
          reference, so the check names them as BoxModel.csproj 81-86 does. -->
     <Reference Include="HIDMaestro.Core"><HintPath>$(HMCoreDll)</HintPath></Reference>

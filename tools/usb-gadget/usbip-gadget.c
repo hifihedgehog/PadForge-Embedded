@@ -39,9 +39,13 @@
    answer, and writes it to the host. The write returns once the host has
    taken it. A read waits at the device until the device has something to
    send, as a URB waits at a real device. One thread per OUT endpoint reads
-   what the host sends and submits it to the device. Isochronous endpoints
-   are not served, so a host that selects an audio streaming setting gets no
-   audio.
+   what the host sends and submits it to the device.
+
+   A sound card's isochronous endpoints belong to alternate settings. The
+   host's SET_INTERFACE stops the interface's endpoints, goes to the device,
+   and starts the endpoints of the setting it names. Each has two threads:
+   one that only takes the host's packets, or gives it packets, on time, and
+   one that carries them to or from the device (struct stream).
 
    The bridge declares the PID Block Load and Pool reports that Linux's PID
    driver needs in the report descriptor it serves (pid_patch_at), unless
@@ -84,6 +88,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <poll.h>
+#include <sched.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/un.h>
@@ -111,6 +116,9 @@
 #define DEVICE_BLOCK 312 /* usbip_usb_device */
 #define URB_DIR_IN 0x200
 #define NON_ISOCH 0xffffffffu /* number_of_packets of a transfer that is not isochronous */
+#define URB_ISO_ASAP 0x2      /* its first packet goes in the next free interval (usb.h) */
+#define PACKET_SIZE 16        /* a packet's descriptor: offset, length, actual length, status */
+#define MAX_PACKETS 16        /* the packets of one isochronous transfer */
 #define NO_ANSWER (-1000)
 
 static long long now_ns(void)
@@ -182,7 +190,6 @@ static int nmembers;
 static int device_speed; /* the speed the gadget asks the controller for */
 static pthread_t main_thread;
 static volatile sig_atomic_t stop;
-static atomic_int io_on;
 
 /* A command sent to the device and not yet answered. The table, the
    sequence numbers and link_down are guarded by table_lock. The reader thread
@@ -276,14 +283,16 @@ static void link_lost_locked(void)
    not isochronous carries number_of_packets -1, which HIDMaestro's command
    loop tells apart from an isochronous one (UsbipServer.Connection
    CommandLoop), and an IN transfer carries URB_DIR_IN in its flags, as
-   usbip-win2 sends them. Returns the slot the answer lands in, or NULL. */
-static struct slot *submit(struct member *m, int ep, int in, const uint8_t setup[8], const uint8_t *out, int length,
-                           int interval)
+   usbip-win2 sends them. With PACKETS above 0 the transfer is isochronous:
+   that many packets of one length, whose descriptors follow the data.
+   Returns the slot the answer lands in, or NULL. */
+static struct slot *submit_packets(struct member *m, int ep, int in, const uint8_t setup[8], const uint8_t *out,
+                                   int length, int interval, int packets)
 {
     static const uint8_t no_setup[8];
-    uint8_t h[HEADER_SIZE + MAX_XFER];
+    uint8_t h[HEADER_SIZE + MAX_XFER + MAX_PACKETS * PACKET_SIZE];
     struct slot *s;
-    if (!in && length > MAX_XFER)
+    if ((!in && length > MAX_XFER) || packets > MAX_PACKETS)
         return NULL;
     pthread_mutex_lock(&table_lock);
     if (link_down || !(s = slot_free_locked())) {
@@ -305,16 +314,25 @@ static struct slot *submit(struct member *m, int ep, int in, const uint8_t setup
     put32(h + 12, in ? 1 : 0);
     put32(h + 16, (uint32_t)ep);
     pthread_mutex_unlock(&table_lock);
-    put32(h + 20, in ? URB_DIR_IN : 0);
+    put32(h + 20, (in ? URB_DIR_IN : 0) | (packets > 0 ? URB_ISO_ASAP : 0));
     put32(h + 24, (uint32_t)length);
     put32(h + 28, 0);
-    put32(h + 32, NON_ISOCH);
+    put32(h + 32, packets > 0 ? (uint32_t)packets : NON_ISOCH);
     put32(h + 36, (uint32_t)interval);
     memcpy(h + 40, setup ? setup : no_setup, 8);
-    if (!in && length > 0)
-        memcpy(h + HEADER_SIZE, out, (size_t)length);
+    size_t n = HEADER_SIZE;
+    if (!in && length > 0) {
+        memcpy(h + n, out, (size_t)length);
+        n += (size_t)length;
+    }
+    for (int i = 0; i < packets; i++, n += PACKET_SIZE) {
+        put32(h + n, (uint32_t)(i * (length / packets)));
+        put32(h + n + 4, (uint32_t)(length / packets));
+        put32(h + n + 8, 0);
+        put32(h + n + 12, 0);
+    }
     pthread_mutex_lock(&m->send_lock);
-    int r = send_all(m, h, HEADER_SIZE + (size_t)(in ? 0 : length));
+    int r = send_all(m, h, n);
     pthread_mutex_unlock(&m->send_lock);
     if (r < 0) {
         pthread_mutex_lock(&table_lock);
@@ -322,6 +340,12 @@ static struct slot *submit(struct member *m, int ep, int in, const uint8_t setup
         pthread_mutex_unlock(&table_lock);
     }
     return s;
+}
+
+static struct slot *submit(struct member *m, int ep, int in, const uint8_t setup[8], const uint8_t *out, int length,
+                           int interval)
+{
+    return submit_packets(m, ep, in, setup, out, length, interval, 0);
 }
 
 /* Waits for a slot's answer. With keep, the wait also ends when *keep goes to
@@ -364,6 +388,14 @@ static int await(struct slot *s, const atomic_int *keep, int timeout_ms, int *st
     return 0;
 }
 
+static int slot_done(struct slot *s)
+{
+    pthread_mutex_lock(&table_lock);
+    int done = s->done;
+    pthread_mutex_unlock(&table_lock);
+    return done;
+}
+
 /* Sends CMD_UNLINK for a transfer whose waiter gave up, as a host controller
    cancels a URB. The device answers -ECONNRESET when the transfer was still
    waiting, and then sends no RET_SUBMIT for it, or 0 after the RET_SUBMIT it
@@ -400,19 +432,36 @@ static void cancel(struct slot *s)
     }
 }
 
+/* Reads and drops N bytes of an answer. */
+static int skip(struct member *m, int n)
+{
+    uint8_t spill[512];
+    while (n > 0) {
+        int k = n < (int)sizeof spill ? n : (int)sizeof spill;
+        if (read_all(m, spill, (size_t)k) < 0)
+            return -1;
+        n -= k;
+    }
+    return 0;
+}
+
 /* Reads the device's answers. RET_SUBMIT carries the IN data after its
    header, actual_length bytes, and nothing for OUT (UsbipServer.Connection
-   SendRetSubmitNonIso). The end of the connection ends the program. */
+   SendRetSubmitNonIso). An isochronous one ends with its packets'
+   descriptors both ways, the IN data ahead of them without gaps
+   (SendRetSubmitIso), and number_of_packets is -1 in any other. The end of
+   the connection ends the program. */
 static void *reader(void *arg)
 {
     struct member *m = arg;
-    uint8_t h[HEADER_SIZE], spill[512];
+    uint8_t h[HEADER_SIZE];
     unsigned unknown = 0;
     for (;;) {
         if (read_all(m, h, sizeof h) < 0)
             break;
         uint32_t command = get32(h), seqnum = get32(h + 4);
         int status = (int32_t)get32(h + 20), actual = (int32_t)get32(h + 24);
+        int packets = (int32_t)get32(h + 32);
         pthread_mutex_lock(&table_lock);
         struct slot *s = slot_find_locked(seqnum);
         pthread_mutex_unlock(&table_lock);
@@ -425,15 +474,11 @@ static void *reader(void *arg)
             int length = in && actual > 0 ? actual : 0, stored = 0;
             if (length > 0) {
                 stored = length < MAX_XFER ? length : MAX_XFER;
-                if (read_all(m, s->data, (size_t)stored) < 0)
+                if (read_all(m, s->data, (size_t)stored) < 0 || skip(m, length - stored) < 0)
                     break;
-                for (int left = length - stored; left > 0;) {
-                    int k = left < (int)sizeof spill ? left : (int)sizeof spill;
-                    if (read_all(m, spill, (size_t)k) < 0)
-                        goto lost;
-                    left -= k;
-                }
             }
+            if (packets > 0 && skip(m, packets * PACKET_SIZE) < 0)
+                break;
             if (!s || s->kind != SUBMIT)
                 continue;
             pthread_mutex_lock(&table_lock);
@@ -473,7 +518,6 @@ static void *reader(void *arg)
             break;
         }
     }
-lost:
     printf("%.6f the connection to device %d ended\n", now_s(), m->index);
     pthread_mutex_lock(&table_lock);
     link_lost_locked();
@@ -791,12 +835,12 @@ static int midi_control(struct member *m, const uint8_t setup[8], uint8_t *buf, 
 }
 
 /* The next packets for the host's bulk IN read: whole 4-byte packets the box
-   wrote, as many as wait, up to CAP. -1 when the endpoint stops or the box
+   wrote, as many as wait, up to CAP. -1 when *KEEP goes to 0 or the box
    closed its socket. */
-static int midi_next(struct member *m, uint8_t *buf, int cap)
+static int midi_next(struct member *m, uint8_t *buf, int cap, const atomic_int *keep)
 {
     cap -= cap % 4;
-    while (atomic_load(&io_on)) {
+    while (atomic_load(keep)) {
         struct pollfd p = { .fd = m->sock, .events = POLLIN };
         int r = poll(&p, 1, 100);
         if (r < 0 && errno != EINTR)
@@ -834,8 +878,8 @@ static int midi_next(struct member *m, uint8_t *buf, int cap)
    midi.h 48-99, at c9052a6). An audio endpoint's bSynchAddress names another
    endpoint (ch9.h 427), so the composite refuses one that is set, and the
    members' descriptors need no other rewriting. A DualSense's audio
-   interfaces come with it, and its isochronous endpoints stay unserved, as
-   when it is alone.
+   interfaces come with it, and its isochronous endpoints are served as when
+   it is alone.
 
    A vendor interface joins a composite only when it is one of a retail
    Xbox 360 pad's four, and only while the bridge plays the composite on
@@ -1526,13 +1570,16 @@ static int pid_patch_answer(const struct usb_ctrlrequest *c, int n)
 
 /* ---- Raw Gadget: the other endpoints ---- */
 
+struct stream;
 struct endpoint {
-    int addr, handle, maxp, interval, thread_on, iface;
+    int used, addr, handle, maxp, interval, thread_on, carry_on, iface;
+    atomic_int on; /* its threads run while it is 1 */
     struct member *m; /* the member it belongs to */
     int maddr, miface; /* its address and its interface's number there */
     long long period_ns; /* the host's poll period of an interrupt IN endpoint, 0 for others */
-    pthread_t thread;
+    pthread_t thread, carry;
     unsigned *gaps, *waits; /* microsecond histograms, HIST_US + 1 bins */
+    struct stream *stream; /* an isochronous endpoint's sound */
 };
 
 /* How long before the host's next poll an IN endpoint asks the device for
@@ -1557,8 +1604,7 @@ static long long poll_period_ns(const uint8_t *d, int high)
     return frames * 1000000LL;
 }
 
-static struct endpoint eps[MAX_EPS];
-static int neps;
+static struct endpoint eps[MAX_EPS]; /* the entries with used set are enabled endpoints */
 static FILE *trace; /* --trace: one line per report the host takes */
 
 static void note(unsigned *hist, long long ns)
@@ -1599,20 +1645,20 @@ static void *in_loop(void *arg)
     } w;
     unsigned written = 0, ngaps = 0, nwaits = 0, errors = 0, windows = 0, ready_gaps = 0;
     long long window = now_ns(), last = 0, gap_max = 0, ready_min = 0, wait_max = 0;
-    while (atomic_load(&io_on)) {
+    while (atomic_load(&e->on)) {
         int calibrating = windows % 30 == 0;
         if (last && e->period_ns > READ_LEAD_NS && !calibrating) {
             long long due = last + e->period_ns - READ_LEAD_NS;
             struct timespec until = { (time_t)(due / 1000000000LL), (long)(due % 1000000000LL) };
-            while (clock_nanosleep(CLOCK_BOOTTIME, TIMER_ABSTIME, &until, NULL) == EINTR && atomic_load(&io_on))
+            while (clock_nanosleep(CLOCK_BOOTTIME, TIMER_ABSTIME, &until, NULL) == EINTR && atomic_load(&e->on))
                 ;
-            if (!atomic_load(&io_on))
+            if (!atomic_load(&e->on))
                 break;
         }
         long long asked = now_ns();
         int status = 0, n = 0;
         if (e->m->midi) {
-            if ((n = midi_next(e->m, w.data, e->maxp)) < 0)
+            if ((n = midi_next(e->m, w.data, e->maxp, &e->on)) < 0)
                 break;
         } else {
             struct slot *s = submit(e->m, e->maddr & 0x0f, 1, NULL, NULL, IN_LENGTH, e->interval);
@@ -1620,7 +1666,7 @@ static void *in_loop(void *arg)
                 printf("%.6f in 0x%02x: no read could be sent, the endpoint stops\n", now_s(), e->addr);
                 break;
             }
-            if (await(s, &io_on, 0, &status, w.data, sizeof w.data, &n) < 0)
+            if (await(s, &e->on, 0, &status, w.data, sizeof w.data, &n) < 0)
                 break;
         }
         long long got = now_ns();
@@ -1640,7 +1686,7 @@ static void *in_loop(void *arg)
         int r;
         do
             r = ioctl(fd, USB_RAW_IOCTL_EP_WRITE, &w);
-        while (r < 0 && errno == EINTR && atomic_load(&io_on));
+        while (r < 0 && errno == EINTR && atomic_load(&e->on));
         long long t = now_ns();
         if (r < 0) {
             if (errno != EINTR)
@@ -1752,7 +1798,7 @@ static void *out_loop(void *arg)
     snprintf(what, sizeof what, "out 0x%02x", e->addr);
     if (as_set_report)
         printf("%.6f %s: interface %d's reports go to the device as SET_REPORT(Output)\n", now_s(), what, e->iface);
-    while (atomic_load(&io_on)) {
+    while (atomic_load(&e->on)) {
         r.io.ep = (uint16_t)e->handle;
         r.io.flags = 0;
         r.io.length = (uint32_t)e->maxp;
@@ -1784,7 +1830,7 @@ static void *out_loop(void *arg)
             printf("%.6f %s: the data could not be sent, the endpoint stops\n", now_s(), what);
             break;
         }
-        int waited = await(s, &io_on, 0, &status, NULL, 0, NULL);
+        int waited = await(s, &e->on, 0, &status, NULL, 0, NULL);
         if (rerouted)
             reroute_add(-1);
         if (waited < 0)
@@ -1792,6 +1838,406 @@ static void *out_loop(void *arg)
         if (status != 0)
             printf("%.6f %s: the device answered %d\n", now_s(), what, status);
     }
+    return NULL;
+}
+
+/* ---- Raw Gadget: the isochronous endpoints ---- */
+
+/* A sound card's endpoint moves one packet in each interval on the host's
+   clock. A packet the host sends while no request waits is lost, and none is
+   told (dwc2/gadget.c dwc2_gadget_handle_out_token_ep_disabled), and a
+   request whose interval passed ends with ENODATA, or EXDEV on dwc3
+   (dwc2/gadget.c dwc2_hsotg_ep_queue and dwc2_gadget_handle_incomplete_isoc_out,
+   usb-proxy host-raw-gadget.cpp 143-145). Raw Gadget holds one request for
+   an endpoint (raw_gadget.c 1094-1098). So the thread that waits on the
+   endpoint does no more than take or give a packet and ask again, and a
+   second one carries the sound to or from the device, BATCH_NS of it in a
+   transfer. The ring between them is in whole audio frames.
+
+   The device paces isochronous transfers by its own clock, one interval for
+   each packet a transfer has, and starts that count anew when it lags by
+   50 ms (UsbAudioEngine.SubmitIso). What the host plays goes to it as one
+   packet a batch, so the count never gets ahead of the clock and a host
+   whose clock runs faster than the box's builds up no delay. The reads of
+   the microphone are of BATCH_NS each, two at a time. The ring gathers
+   MIC_HELD batches before the first packet and after it ran dry, and the
+   packets that leave for the host are a frame longer or shorter now and then
+   to keep it there, as an asynchronous source sets its own rate (USB 2.0,
+   chapter 5, Synchronization Type). */
+#define BATCH_NS 4000000LL
+#define STREAM_BYTES 32768
+#define STREAM_MAXP 1024 /* the longest packet of one transaction */
+#define PLAY_PENDING 8   /* what the device may hold of the host's sound, in batches */
+#define MIC_PENDING 2
+#define MIC_HELD 3       /* the batches that cover a device that answers late */
+
+struct stream {
+    pthread_mutex_t lock;
+    pthread_cond_t cond;
+    int batch;          /* the packets of BATCH_NS */
+    int frame, nominal; /* the bytes of an audio frame, and of one interval */
+    int head, bytes;    /* the ring's oldest byte and how many it holds */
+    int packets;        /* the packets put in since the last batch was taken */
+    unsigned sent, held, dropped, refused; /* counted by the carrying thread, printed by the other */
+    uint8_t ring[STREAM_BYTES];
+};
+
+/* Puts N bytes in the ring. A full ring loses its oldest. Caller holds the lock. */
+static void stream_put(struct stream *s, const uint8_t *data, int n)
+{
+    if (n > STREAM_BYTES - s->bytes) {
+        int lose = n - (STREAM_BYTES - s->bytes);
+        lose += (s->frame - lose % s->frame) % s->frame;
+        s->head = (s->head + lose) % STREAM_BYTES;
+        s->bytes -= lose;
+        s->dropped += (unsigned)lose;
+    }
+    int at = (s->head + s->bytes) % STREAM_BYTES, first = STREAM_BYTES - at;
+    if (first > n)
+        first = n;
+    memcpy(s->ring + at, data, (size_t)first);
+    memcpy(s->ring, data + first, (size_t)(n - first));
+    s->bytes += n;
+}
+
+/* Takes up to CAP bytes, whole frames. Caller holds the lock. */
+static int stream_take(struct stream *s, uint8_t *data, int cap)
+{
+    int n = s->bytes < cap ? s->bytes : cap;
+    n -= n % s->frame;
+    int first = STREAM_BYTES - s->head;
+    if (first > n)
+        first = n;
+    memcpy(data, s->ring + s->head, (size_t)first);
+    memcpy(data + first, s->ring, (size_t)(n - first));
+    s->head = (s->head + n) % STREAM_BYTES;
+    s->bytes -= n;
+    return n;
+}
+
+/* An isochronous endpoint's service interval: 2^(bInterval-1) microframes at
+   high speed and frames at full speed (USB 2.0, 9.6.6). */
+static long long service_period_ns(const uint8_t *d, int high)
+{
+    int interval = d[6] < 1 ? 1 : d[6] > 16 ? 16 : d[6];
+    return (high ? 125000LL : 1000000LL) << (interval - 1);
+}
+
+/* The stream of an endpoint, its frame and rate read from the Type I format
+   descriptor of the alternate setting it belongs to (Audio Data Formats 1.0,
+   2.2.5: channels, bytes of a sample, then the rate at byte 8). */
+static struct stream *stream_new(const uint8_t *format, long long period_ns)
+{
+    struct stream *s = calloc(1, sizeof *s);
+    pthread_condattr_t a;
+    if (!s)
+        die("out of memory", NULL);
+    pthread_mutex_init(&s->lock, NULL);
+    pthread_condattr_init(&a);
+    pthread_condattr_setclock(&a, CLOCK_MONOTONIC);
+    pthread_cond_init(&s->cond, &a);
+    pthread_condattr_destroy(&a);
+    s->frame = 1;
+    if (format && format[0] >= 11 && format[3] == 1 && format[4] && format[5]) {
+        int rate = format[8] | format[9] << 8 | format[10] << 16;
+        s->frame = format[4] * format[5];
+        s->nominal = (int)(rate * period_ns / 1000000000LL) * s->frame;
+    }
+    s->batch = (int)(BATCH_NS / period_ns);
+    s->batch = s->batch < 1 ? 1 : s->batch > MAX_PACKETS ? MAX_PACKETS : s->batch;
+    return s;
+}
+
+/* Puts the thread ahead of the ordinary ones, so its next request is in
+   place before the next interval. Without the right to it the thread goes on
+   as it is (LimitRTPRIO in the box's unit). */
+static void run_ahead(const char *what)
+{
+    struct sched_param p = { .sched_priority = 20 };
+    int r = pthread_setschedparam(pthread_self(), SCHED_FIFO, &p);
+    if (r)
+        printf("%.6f %s: no real-time priority, %s\n", now_s(), what, strerror(r));
+}
+
+/* What an isochronous endpoint did in a second. */
+struct tally {
+    unsigned packets, bytes, missed, lost, dry;
+    long long window, last, gap_max, turn_max;
+};
+
+/* One line a second while packets move. missed counts the requests whose
+   interval passed, and turn_us is the longest time the endpoint had no
+   request, which has to stay under the interval. */
+static void tell(struct endpoint *e, struct tally *y, long long t)
+{
+    struct stream *s = e->stream;
+    if (t - y->window < 1000000000LL)
+        return;
+    if (y->packets) {
+        pthread_mutex_lock(&s->lock);
+        printf("%.3f %s 0x%02x packets=%u bytes=%u missed=%u lost=%u gap_us max=%.1f turn_us max=%.1f transfers=%u "
+               "held=%u dropped=%u refused=%u dry=%u ring=%d\n",
+               t / 1e9, e->addr & USB_DIR_IN ? "in" : "out", e->addr, y->packets, y->bytes, y->missed, y->lost,
+               y->gap_max / 1e3, y->turn_max / 1e3, s->sent, s->held, s->dropped, s->refused, y->dry, s->bytes);
+        s->sent = s->held = s->dropped = s->refused = 0;
+        pthread_mutex_unlock(&s->lock);
+    }
+    long long last = y->last;
+    memset(y, 0, sizeof *y);
+    y->window = t;
+    y->last = last;
+}
+
+/* What a request that failed means: 1 to ask again, 0 to end. A missed
+   interval is counted. A suspended bus takes no request (dwc2 answers
+   EAGAIN), and Raw Gadget logs each one it refuses, so the next try waits. */
+static int iso_error(struct endpoint *e, struct tally *y, int err)
+{
+    if (err == EINTR)
+        return 1;
+    if (err == ENODATA || err == EXDEV || err == EOVERFLOW || err == EILSEQ || err == EPROTO) {
+        if (++y->missed % 64 == 0)
+            usleep(1000); /* a stream that is on with nothing in it */
+        return 1;
+    }
+    if (err == EAGAIN) {
+        usleep(100000);
+        return 1;
+    }
+    printf("%.6f %s 0x%02x: %s\n", now_s(), e->addr & USB_DIR_IN ? "in" : "out", e->addr, strerror(err));
+    return 0;
+}
+
+/* Counts a packet and returns how many intervals passed without one since
+   the last, 0 when none did or when the stream had stopped. A thread that
+   wakes late by less than an interval has lost nothing, and an eighth of one
+   allows for the time a wake takes. */
+#define PAUSE_INTERVALS 64
+static int tally_packet(struct endpoint *e, struct tally *y, long long asked, long long got, int n)
+{
+    long long passed = 0;
+    if (y->last) {
+        passed = (got - y->last + e->period_ns / 8) / e->period_ns - 1;
+        if (passed >= PAUSE_INTERVALS)
+            passed = 0;
+        else if (got - y->last > y->gap_max)
+            y->gap_max = got - y->last;
+        if (passed >= 0 && asked - y->last > y->turn_max)
+            y->turn_max = asked - y->last;
+    }
+    y->last = got;
+    y->packets++;
+    y->bytes += (unsigned)n;
+    if (passed < 0)
+        passed = 0;
+    y->lost += (unsigned)passed;
+    return (int)passed;
+}
+
+/* Takes what the host plays, one packet an interval. Silence goes in the
+   place of a lost packet, so the sound after it keeps its time and nothing
+   down the line runs short. */
+static void *iso_out_loop(void *arg)
+{
+    static const uint8_t silence[STREAM_MAXP];
+    struct endpoint *e = arg;
+    struct stream *s = e->stream;
+    struct {
+        struct usb_raw_ep_io io;
+        uint8_t data[STREAM_MAXP];
+    } r;
+    struct tally y;
+    char what[48];
+    memset(&y, 0, sizeof y);
+    y.window = now_ns();
+    snprintf(what, sizeof what, "out 0x%02x", e->addr);
+    run_ahead(what);
+    while (atomic_load(&e->on)) {
+        r.io.ep = (uint16_t)e->handle;
+        r.io.flags = 0;
+        r.io.length = (uint32_t)e->maxp;
+        long long asked = now_ns();
+        int n = ioctl(fd, USB_RAW_IOCTL_EP_READ, &r), err = errno;
+        long long got = now_ns();
+        if (n < 0) {
+            if (!iso_error(e, &y, err))
+                break;
+        } else if (n > 0) {
+            int lost = tally_packet(e, &y, asked, got, n);
+            pthread_mutex_lock(&s->lock);
+            for (int i = 0; i < lost; i++, s->packets++)
+                stream_put(s, silence, n);
+            stream_put(s, r.data, n);
+            if (++s->packets >= s->batch)
+                pthread_cond_signal(&s->cond);
+            pthread_mutex_unlock(&s->lock);
+        }
+        tell(e, &y, got);
+    }
+    return NULL;
+}
+
+/* Hands the host's sound to the device, a batch in a transfer. The device
+   holds a transfer until its handler has it, so up to PLAY_PENDING of them
+   wait there, and more stays in the ring until the ring is full. */
+static void *iso_out_carry(void *arg)
+{
+    struct endpoint *e = arg;
+    struct stream *s = e->stream;
+    struct slot *sent[PLAY_PENDING];
+    int first = 0, count = 0, status;
+    uint8_t data[MAX_XFER];
+    while (atomic_load(&e->on)) {
+        struct timespec until;
+        clock_gettime(CLOCK_MONOTONIC, &until);
+        until.tv_nsec += 3 * BATCH_NS;
+        if (until.tv_nsec >= 1000000000L) {
+            until.tv_sec++;
+            until.tv_nsec -= 1000000000L;
+        }
+        pthread_mutex_lock(&s->lock);
+        /* The last packets of a stream that stopped are no whole batch, and
+           they go when the wait is up. */
+        while (s->packets < s->batch && atomic_load(&e->on))
+            if (pthread_cond_timedwait(&s->cond, &s->lock, &until) == ETIMEDOUT)
+                break;
+        int n = stream_take(s, data, sizeof data);
+        s->packets = 0;
+        pthread_mutex_unlock(&s->lock);
+        unsigned held = 0, refused = 0;
+        while (count && (count == PLAY_PENDING || slot_done(sent[first]))) {
+            if (count == PLAY_PENDING)
+                held++;
+            if (await(sent[first], &e->on, 0, &status, NULL, 0, NULL) < 0)
+                n = 0; /* the stream stops, and the stop cancels the transfer */
+            else if (status)
+                refused++;
+            first = (first + 1) % PLAY_PENDING;
+            count--;
+        }
+        if (n <= 0 || !atomic_load(&e->on))
+            continue;
+        struct slot *q = submit_packets(e->m, e->maddr & 0x0f, 0, NULL, data, n, e->interval, 1);
+        if (!q) {
+            printf("%.6f out 0x%02x: the sound could not be sent, the endpoint stops\n", now_s(), e->addr);
+            break;
+        }
+        sent[(first + count++) % PLAY_PENDING] = q;
+        pthread_mutex_lock(&s->lock);
+        s->sent++;
+        s->held += held;
+        s->refused += refused;
+        pthread_mutex_unlock(&s->lock);
+    }
+    for (; count; count--, first = (first + 1) % PLAY_PENDING)
+        await(sent[first], &e->on, 1, &status, NULL, 0, NULL);
+    return NULL;
+}
+
+/* Gives the host the microphone's sound, one packet an interval. */
+static void *iso_in_loop(void *arg)
+{
+    struct endpoint *e = arg;
+    struct stream *s = e->stream;
+    struct {
+        struct usb_raw_ep_io io;
+        uint8_t data[STREAM_MAXP];
+    } w;
+    struct tally y;
+    int seen = 0, low = 0, bend = 0, gathering = 1, batch = s->batch * s->nominal;
+    char what[48];
+    memset(&y, 0, sizeof y);
+    y.window = now_ns();
+    snprintf(what, sizeof what, "in 0x%02x", e->addr);
+    run_ahead(what);
+    while (atomic_load(&e->on)) {
+        /* Every 16 packets the ring's lowest level says whether the host
+           takes sound faster or slower than the device gives it. A device
+           that was held up gives what it owes in one go, which is more than
+           a clock's drift, and what is over the held batches goes. */
+        int want = s->nominal + bend, n = 0;
+        bend = 0;
+        if (want > e->maxp)
+            want = e->maxp - e->maxp % s->frame;
+        pthread_mutex_lock(&s->lock);
+        if (gathering && s->bytes >= MIC_HELD * batch)
+            gathering = seen = 0;
+        if (!gathering) {
+            if (!seen || s->bytes < low)
+                low = s->bytes;
+            if (++seen == 16) {
+                if (low > 2 * MIC_HELD * batch) {
+                    s->head = (s->head + low - MIC_HELD * batch) % STREAM_BYTES;
+                    s->bytes -= low - MIC_HELD * batch;
+                    s->dropped += (unsigned)(low - MIC_HELD * batch);
+                } else {
+                    bend = low < (MIC_HELD - 1) * batch ? -s->frame : low > MIC_HELD * batch ? s->frame : 0;
+                }
+                seen = 0;
+            }
+            n = stream_take(s, w.data, want);
+        }
+        pthread_mutex_unlock(&s->lock);
+        if (n < want) {
+            memset(w.data + n, 0, (size_t)(want - n));
+            y.dry++;
+            gathering = 1;
+        }
+        w.io.ep = (uint16_t)e->handle;
+        w.io.flags = 0;
+        w.io.length = (uint32_t)want;
+        long long asked = now_ns();
+        int k = ioctl(fd, USB_RAW_IOCTL_EP_WRITE, &w), err = errno;
+        long long got = now_ns();
+        if (k < 0) {
+            if (!iso_error(e, &y, err))
+                break;
+        } else {
+            tally_packet(e, &y, asked, got, k);
+        }
+        tell(e, &y, got);
+    }
+    return NULL;
+}
+
+/* Keeps MIC_PENDING reads of the microphone at the device and puts what they
+   bring in the ring. */
+static void *iso_in_carry(void *arg)
+{
+    struct endpoint *e = arg;
+    struct stream *s = e->stream;
+    struct slot *asked[MIC_PENDING];
+    int first = 0, count = 0, status, n;
+    uint8_t data[MAX_XFER];
+    while (atomic_load(&e->on)) {
+        while (count < MIC_PENDING) {
+            struct slot *q = submit_packets(e->m, e->maddr & 0x0f, 1, NULL, NULL, s->batch * s->nominal, e->interval,
+                                            s->batch);
+            if (!q)
+                break;
+            asked[(first + count++) % MIC_PENDING] = q;
+        }
+        if (!count) {
+            printf("%.6f in 0x%02x: no read could be sent, the endpoint stops\n", now_s(), e->addr);
+            break;
+        }
+        int r = await(asked[first], &e->on, 0, &status, data, sizeof data, &n);
+        first = (first + 1) % MIC_PENDING;
+        count--;
+        if (r < 0)
+            break;
+        pthread_mutex_lock(&s->lock);
+        s->sent++;
+        if (status)
+            s->refused++;
+        else
+            stream_put(s, data, n - n % s->frame);
+        pthread_mutex_unlock(&s->lock);
+        if (status)
+            usleep(100000);
+    }
+    for (; count; count--, first = (first + 1) % MIC_PENDING)
+        await(asked[first], &e->on, 1, &status, NULL, 0, NULL);
     return NULL;
 }
 
@@ -1819,55 +2265,116 @@ static void join(pthread_t t)
     }
 }
 
-/* Stops the threads, cancels the transfers they left waiting at the device,
-   and disables the endpoints. */
-static void endpoints_stop(void)
+/* Stops the endpoints of interface IFACE, or of every interface with -1:
+   ends their threads, cancels the transfers they left waiting at the device,
+   and disables them. */
+static void endpoints_stop(int iface)
 {
-    if (!neps)
+    struct endpoint *ending[MAX_EPS];
+    int n = 0;
+    for (int i = 0; i < MAX_EPS; i++)
+        if (eps[i].used && (iface < 0 || eps[i].iface == iface)) {
+            atomic_store(&eps[i].on, 0);
+            ending[n++] = &eps[i];
+        }
+    if (!n)
         return;
-    atomic_store(&io_on, 0);
     pthread_mutex_lock(&table_lock);
     for (int i = 0; i < MAX_SLOTS; i++)
         pthread_cond_broadcast(&slots[i].cond);
     pthread_mutex_unlock(&table_lock);
-    for (int i = 0; i < neps; i++)
-        if (eps[i].thread_on)
-            join(eps[i].thread);
+    for (int i = 0; i < n; i++) {
+        struct stream *s = ending[i]->stream;
+        if (s) {
+            pthread_mutex_lock(&s->lock);
+            pthread_cond_broadcast(&s->cond);
+            pthread_mutex_unlock(&s->lock);
+        }
+        if (ending[i]->thread_on)
+            join(ending[i]->thread);
+        if (ending[i]->carry_on)
+            join(ending[i]->carry);
+    }
+    /* Only a transfer whose waiter gave up is canceled, and the other
+       endpoints' waiters have not. */
     for (int i = 0; i < MAX_SLOTS; i++)
         cancel(&slots[i]);
-    for (int i = 0; i < neps; i++) {
-        if (ioctl(fd, USB_RAW_IOCTL_EP_DISABLE, eps[i].handle) < 0)
-            printf("%.6f disabling 0x%02x failed: %s\n", now_s(), eps[i].addr, strerror(errno));
-        free(eps[i].gaps);
-        free(eps[i].waits);
+    for (int i = 0; i < n; i++) {
+        struct endpoint *e = ending[i];
+        if (ioctl(fd, USB_RAW_IOCTL_EP_DISABLE, e->handle) < 0)
+            printf("%.6f disabling 0x%02x failed: %s\n", now_s(), e->addr, strerror(errno));
+        free(e->gaps);
+        free(e->waits);
+        if (e->stream) {
+            pthread_mutex_destroy(&e->stream->lock);
+            pthread_cond_destroy(&e->stream->cond);
+            free(e->stream);
+        }
+        e->gaps = e->waits = NULL;
+        e->stream = NULL;
+        e->used = 0;
     }
-    neps = 0;
-    printf("%.6f endpoints off\n", now_s());
+    if (iface < 0)
+        printf("%.6f endpoints off\n", now_s());
+    else
+        printf("%.6f interface %d's endpoints off\n", now_s(), iface);
 }
 
-/* Enables the endpoints of every interface's first alternate setting, then
-   starts the threads (persona.c endpoints_start). Raw Gadget picks the
-   controller endpoint whose number the descriptor names (raw_ioctl_ep_enable),
-   so the host sees the device's own addresses. */
-static void endpoints_start(void)
+/* Enables the endpoints of interface IFACE's alternate setting ALT, or with
+   IFACE -1 those of every interface's first setting, then starts the threads
+   (persona.c endpoints_start). Raw Gadget picks the controller endpoint whose
+   number the descriptor names (raw_ioctl_ep_enable), so the host sees the
+   device's own addresses. */
+static void endpoints_start(int want_iface, int want_alt)
 {
     char text[512] = "";
     size_t k = 0;
-    int alt = 0, iface = -1, high = at_high_speed();
+    int alt = 0, iface = -1, high = at_high_speed(), n = 0;
+    const uint8_t *format = NULL; /* the setting's sound format */
+    struct endpoint *starting[MAX_EPS];
     sigset_t block, old;
     for (int i = config_desc[0]; i + 1 < config_len && config_desc[i] >= 2 && i + config_desc[i] <= config_len;
          i += config_desc[i]) {
         const uint8_t *d = config_desc + i;
+        struct endpoint *e = NULL;
         if (d[1] == USB_DT_INTERFACE && d[0] >= USB_DT_INTERFACE_SIZE) {
             alt = d[3];
             iface = d[2];
+            format = NULL;
         }
-        if (d[1] != USB_DT_ENDPOINT || d[0] < USB_DT_ENDPOINT_SIZE || alt != 0 || neps == MAX_EPS)
+        if (d[1] == 0x24 && d[0] >= 3 && d[2] == 2)
+            format = d;
+        if (d[1] != USB_DT_ENDPOINT || d[0] < USB_DT_ENDPOINT_SIZE)
             continue;
-        if ((d[3] & USB_ENDPOINT_XFERTYPE_MASK) == USB_ENDPOINT_XFER_ISOC) {
-            if (k + 40 < sizeof text)
-                k += (size_t)snprintf(text + k, sizeof text - k, " 0x%02x(isochronous, not served)", d[2]);
+        if (want_iface < 0 ? alt != 0 : iface != want_iface || alt != want_alt)
             continue;
+        for (int j = 0; j < MAX_EPS && !e; j++)
+            if (!eps[j].used)
+                e = &eps[j];
+        int iso = (d[3] & USB_ENDPOINT_XFERTYPE_MASK) == USB_ENDPOINT_XFER_ISOC, maxp = (d[4] | d[5] << 8) & 0x7ff;
+        if (!e || maxp > MAX_XFER)
+            continue;
+        memset(e, 0, sizeof *e);
+        if (iso) {
+            /* No device HIDMaestro has names a feedback endpoint, and the
+               bridge has nothing to say on one (USB 2.0, 9.6.6, usage 01). */
+            const char *why = d[3] & 0x30             ? "a feedback endpoint"
+                              : maxp > STREAM_MAXP || d[5] & 0x18 ? "more than one transaction an interval"
+                                                      : NULL;
+            e->period_ns = service_period_ns(d, high);
+            if (!why) {
+                e->stream = stream_new(format, e->period_ns);
+                if ((d[2] & USB_DIR_IN) && !e->stream->nominal)
+                    why = "no sound format";
+            }
+            if (why) {
+                printf("%.6f 0x%02x is not served: %s\n", now_s(), d[2], why);
+                free(e->stream);
+                e->stream = NULL;
+                continue;
+            }
+        } else {
+            e->period_ns = (d[2] & USB_DIR_IN) ? poll_period_ns(d, high) : 0;
         }
         struct usb_endpoint_descriptor ed;
         memset(&ed, 0, sizeof ed);
@@ -1875,40 +2382,58 @@ static void endpoints_start(void)
         int h = ioctl(fd, USB_RAW_IOCTL_EP_ENABLE, &ed);
         if (h < 0) {
             printf("%.6f enabling 0x%02x failed: %s\n", now_s(), d[2], strerror(errno));
+            free(e->stream);
+            e->stream = NULL;
             continue;
         }
-        struct endpoint *e = &eps[neps++];
         e->addr = d[2];
         e->handle = h;
-        e->maxp = (d[4] | d[5] << 8) & 0x7ff;
+        e->maxp = maxp;
         e->interval = d[6];
         e->iface = iface;
         e->m = ep_map[(d[2] & USB_DIR_IN) != 0][d[2] & 0x0f].m;
         e->maddr = ep_map[(d[2] & USB_DIR_IN) != 0][d[2] & 0x0f].number;
         e->miface = iface >= 0 ? iface_map[iface].number : -1;
-        e->period_ns = (d[2] & USB_DIR_IN) ? poll_period_ns(d, high) : 0;
-        e->thread_on = 0;
         e->gaps = calloc(HIST_US + 1, sizeof(unsigned));
         e->waits = calloc(HIST_US + 1, sizeof(unsigned));
         if (!e->gaps || !e->waits)
             die("out of memory", NULL);
+        e->used = 1;
+        atomic_store(&e->on, 1);
+        starting[n++] = e;
         if (k + 40 < sizeof text)
-            k += (size_t)snprintf(text + k, sizeof text - k, " 0x%02x/%d", d[2], d[6]);
+            k += (size_t)snprintf(text + k, sizeof text - k, " 0x%02x/%d%s", d[2], d[6], iso ? "(sound)" : "");
     }
-    printf("%.6f endpoints on at %s speed, address/bInterval:%s\n", now_s(), high ? "high" : "full", text);
+    if (want_iface < 0)
+        printf("%.6f endpoints on at %s speed, address/bInterval:%s\n", now_s(), high ? "high" : "full", text);
+    else
+        printf("%.6f interface %d setting %d, address/bInterval:%s\n", now_s(), want_iface, want_alt,
+               n ? text : " none");
     /* The threads start with SIGINT and SIGTERM blocked, so those reach the
        main thread and interrupt its wait for events. */
     sigemptyset(&block);
     sigaddset(&block, SIGINT);
     sigaddset(&block, SIGTERM);
     pthread_sigmask(SIG_BLOCK, &block, &old);
-    atomic_store(&io_on, 1);
-    for (int i = 0; i < neps; i++) {
-        void *(*loop)(void *) = (eps[i].addr & USB_DIR_IN) ? in_loop : out_loop;
-        if (pthread_create(&eps[i].thread, NULL, loop, &eps[i]) == 0)
-            eps[i].thread_on = 1;
+    for (int i = 0; i < n; i++) {
+        struct endpoint *e = starting[i];
+        int in = (e->addr & USB_DIR_IN) != 0;
+        if (e->stream && pthread_create(&e->carry, NULL, in ? iso_in_carry : iso_out_carry, e) == 0)
+            e->carry_on = 1;
+        if (pthread_create(&e->thread, NULL,
+                           e->stream ? (in ? iso_in_loop : iso_out_loop) : in ? in_loop : out_loop, e) == 0)
+            e->thread_on = 1;
     }
     pthread_sigmask(SIG_SETMASK, &old, NULL);
+}
+
+/* The alternate settings the host can choose for an interface. */
+static int settings_of(int iface)
+{
+    int n = 0;
+    for (int i = config_desc[0]; i + 1 < config_len && config_desc[i] >= 2; i += config_desc[i])
+        n += config_desc[i + 1] == USB_DT_INTERFACE && i + 3 < config_len && config_desc[i + 2] == iface;
+    return n;
 }
 
 /* SET_FEATURE(PORT_RESET) to USB_RT_PORT for port 1. */
@@ -1987,16 +2512,35 @@ static void control(const struct usb_ctrlrequest *c)
             stall(c, status_text(status, text, sizeof text));
             return;
         }
-        endpoints_stop();
+        endpoints_stop(-1);
         configured = value & 0xff;
         if (configured && configured == config_desc[5]) {
             if (ioctl(fd, USB_RAW_IOCTL_VBUS_DRAW, (unsigned long)config_desc[8]) < 0)
                 printf("%.6f vbus draw failed: %s\n", now_s(), strerror(errno));
             if (ioctl(fd, USB_RAW_IOCTL_CONFIGURE, 0) < 0)
                 printf("%.6f configure failed: %s\n", now_s(), strerror(errno));
-            endpoints_start();
+            endpoints_start(-1, 0);
         }
         ack(c, "configuration set");
+        return;
+    }
+
+    if (type == USB_TYPE_STANDARD && c->bRequest == USB_REQ_SET_INTERFACE && !in && !length) {
+        /* The interface's endpoints end, the device takes the setting, and
+           the setting's own endpoints start before the ack, since the host
+           may send to them at once after it. An interface with one setting
+           keeps its endpoints, as before. */
+        int iface = le16toh(c->wIndex) & 0xff, several = configured && settings_of(iface) > 1;
+        if (several)
+            endpoints_stop(iface);
+        status = control_xfer(cm, setup, NULL, 0, NULL, 0, NULL, CONTROL_TIMEOUT_MS);
+        if (status != 0) {
+            stall(c, status_text(status, text, sizeof text));
+            return;
+        }
+        if (several)
+            endpoints_start(iface, value & 0xff);
+        ack(c, "");
         return;
     }
 
@@ -2006,10 +2550,7 @@ static void control(const struct usb_ctrlrequest *c)
             stall(c, status_text(status, text, sizeof text));
             return;
         }
-        if (type == USB_TYPE_STANDARD && c->bRequest == USB_REQ_SET_INTERFACE && value != 0)
-            ack(c, "endpoints of alternate settings are not served");
-        else
-            ack(c, "");
+        ack(c, "");
         return;
     }
 
@@ -2046,14 +2587,6 @@ static void print_string(int index)
         text[k++] = b[i + 1] == 0 && b[i] >= 0x20 && b[i] < 0x7f ? (char)b[i] : '?';
     text[k] = 0;
     printf("string %d: \"%s\"\n", index, text);
-}
-
-static int slot_done(struct slot *s)
-{
-    pthread_mutex_lock(&table_lock);
-    int done = s->done;
-    pthread_mutex_unlock(&table_lock);
-    return done;
 }
 
 /* Prints what a host would read from the device, then one summary line that
@@ -2312,7 +2845,7 @@ int main(int argc, char **argv)
         case USB_RAW_EVENT_RESET:
         case USB_RAW_EVENT_DISCONNECT:
             printf("%.6f %s\n", now_s(), names[ev.e.type]);
-            endpoints_stop();
+            endpoints_stop(-1);
             configured = 0;
             device_reset();
             break;
@@ -2321,7 +2854,7 @@ int main(int argc, char **argv)
             break;
         }
     }
-    endpoints_stop();
+    endpoints_stop(-1);
     close(fd);
     if (trace)
         fclose(trace);

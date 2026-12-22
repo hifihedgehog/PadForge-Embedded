@@ -13,6 +13,10 @@ Description=PadForge Embedded
 User=_padforge
 Group=_padforge
 SupplementaryGroups=input audio
+# The bridge's threads that move a presented sound card's packets run ahead of
+# the ordinary ones, since each packet has a millisecond and one that finds no
+# request is lost (tools/usb-gadget/usbip-gadget.c, run_ahead).
+LimitRTPRIO=20
 Environment=SDL_VIDEO_DRIVER=dummy
 # The rows SDL reads before it lists the controllers, a Bliss-Box port's
 # among them (gamecontrollerdb-box.txt, which install.sh puts there).
