@@ -838,6 +838,7 @@
         var layer = h("div", "pv-legend");
         var lines = document.createElementNS(NS, "svg");
         lines.setAttribute("class", "pv-legend-lines");
+        lines.setAttribute("aria-hidden", "true");
         layer.appendChild(lines);
         var strip = h("div", "pv-legend-strip");
         strip.hidden = true;
@@ -1480,7 +1481,8 @@
     // The page under the head scrolls (ButtonsScroll, 3507-3511). The
     // card's body (3539-3542) holds the page's ground (PictureGround,
     // 3564-3575), on it the ember floor (3576-3585), and over the floor
-    // PictureHost (3590-3605). Under the ground stand the line a recording
+    // PictureHost (3590-3605), which reads as the picture (3599, 3601).
+    // Under the ground stand the line a recording
     // shows (3660-3687), the bar of the picked control (3737-3820) and the
     // output cards in the card's tray (4630-4977).
     function buildPicture() {
@@ -1489,6 +1491,8 @@
         var body = h("div", "pv-card-body");
         var ground = h("div", "pv-ground");
         var floor = h("div", "pv-view");
+        floor.setAttribute("role", "group");
+        floor.setAttribute("aria-label", MW.Pad_View_Picture);
         var host = h("div", "pv-stage");
         floor.appendChild(host);
         ground.appendChild(floor);
