@@ -5,7 +5,8 @@ Looks through what goes to strangers for traces of the machine and the work it w
 one. PLACE is a payload's folder, a payload's .tar.gz, or the folder where the root or the boot partition of an image
 is mounted. Every file is read, binaries included, in ASCII and in UTF-16, and so is what a gzip, xz or zstd file and
 the symbols inside a .NET assembly hold. A symbol file keeps the parts of its sources' paths apart, so those are put
-together first. In an image's root the files that are as their Debian package brought them are passed over.
+together first. In an image's root the files that are as their Debian package brought them are passed over, and it
+takes root to read them all.
 
 Each finding is one line, the file, the kind and a count. The text itself is never printed, since it may be a secret.
 
@@ -103,8 +104,8 @@ def bodies(b):
         elif b[:6] == b"\xfd7zXZ\0":
             yield lzma.decompress(b)
         elif b[:4] == b"\x28\xb5\x2f\xfd":
-            yield subprocess.run(["zstd", "-dcq"], input=b, capture_output=True).stdout
-    except (zlib.error, lzma.LZMAError, OSError):
+            yield subprocess.run(["zstd", "-dcq"], input=b, capture_output=True, check=True).stdout
+    except (zlib.error, lzma.LZMAError, subprocess.SubprocessError, OSError):
         yield None
     symbols = [b] if b[:4] == b"BSJB" else []
     for m in re.finditer(rb"MPDB(.{4})", b, re.S):

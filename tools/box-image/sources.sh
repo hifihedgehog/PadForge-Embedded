@@ -70,7 +70,7 @@ if [ -s "$t/gone" ]; then
 fi
 {
     echo "The source of the Debian and Raspberry Pi packages in the image, $(grep -c '^$' "$t/list") source packages."
-    echo "Each file has its SHA-256 and its address."
+    echo "Each file has its SHA-256 and its address. $own is built from its own source, which NOTICES names."
     cat "$t/list"
 } > "$out/image-sources.txt"
 if [ "$fetch" = fetch ]; then
