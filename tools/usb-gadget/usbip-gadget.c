@@ -349,10 +349,13 @@ static struct slot *submit(struct member *m, int ep, int in, const uint8_t setup
 }
 
 /* Waits for a slot's answer. With keep, the wait also ends when *keep goes to
-   0, and with timeout_ms above 0 when the time is up. Returns 0 with the
-   answer, or -1 when the wait ended first: the slot is then left to the
-   reader, which frees it when the answer comes, and the caller may cancel it
-   with cancel(). */
+   0, and with timeout_ms above 0 when the time is up. Without keep it ends
+   when the bridge is told to stop, which it looks at every 100 ms: a device
+   the box takes away in the middle of a control transfer never answers, and
+   the bridge then held up the slot's next device for the whole 5 s. Returns
+   0 with the answer, or -1 when the wait ended first: the slot is then left
+   to the reader, which frees it when the answer comes, and the caller may
+   cancel it with cancel(). */
 static int await(struct slot *s, const atomic_int *keep, int timeout_ms, int *status, uint8_t *data, int cap, int *actual)
 {
     struct timespec until;
@@ -366,10 +369,23 @@ static int await(struct slot *s, const atomic_int *keep, int timeout_ms, int *st
         }
     }
     pthread_mutex_lock(&table_lock);
-    while (!s->done && !link_down && (!keep || atomic_load(keep))) {
-        int r = timeout_ms > 0 ? pthread_cond_timedwait(&s->cond, &table_lock, &until)
-                               : pthread_cond_wait(&s->cond, &table_lock);
-        if (r == ETIMEDOUT)
+    while (!s->done && !link_down && (keep ? atomic_load(keep) : !stop)) {
+        struct timespec look;
+        int last = timeout_ms > 0;
+        if (!keep) {
+            clock_gettime(CLOCK_MONOTONIC, &look);
+            look.tv_nsec += 100000000L;
+            if (look.tv_nsec >= 1000000000L) {
+                look.tv_sec++;
+                look.tv_nsec -= 1000000000L;
+            }
+            last = last && (until.tv_sec < look.tv_sec
+                            || (until.tv_sec == look.tv_sec && until.tv_nsec <= look.tv_nsec));
+        }
+        int r = last  ? pthread_cond_timedwait(&s->cond, &table_lock, &until)
+                : keep ? pthread_cond_wait(&s->cond, &table_lock)
+                       : pthread_cond_timedwait(&s->cond, &table_lock, &look);
+        if (r == ETIMEDOUT && last)
             break;
     }
     if (!s->done) {

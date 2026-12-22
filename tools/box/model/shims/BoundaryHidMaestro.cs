@@ -827,11 +827,17 @@ namespace HIDMaestro
         }
 
         /// <summary>The import's end, then the port and the context's record
-        /// of the controller go back.</summary>
+        /// of the controller go back. The watch and the next create
+        /// (DetachDisposed) can both call it at once. Each clears the port
+        /// before it returns, so the create finds the port and the identity
+        /// key free even when the watch came first and is not done
+        /// yet.</summary>
         public void Detach()
         {
             StopWatch();
             EndImport();
+            lock (s_portLock)
+                if (Index < s_ports.Length && ReferenceEquals(s_ports[Index], this)) s_ports[Index] = null;
             lock (_detachLock)
             {
                 if (_released) return;
@@ -841,8 +847,6 @@ namespace HIDMaestro
             // EndImport. EndImport closes Watch to new timers, so this stop
             // is the last one needed.
             StopWatch();
-            lock (s_portLock)
-                if (Index < s_ports.Length && ReferenceEquals(s_ports[Index], this)) s_ports[Index] = null;
             if (Controller == null) return;
             BoxModel.HostSound.Remove(Controller);
             _owner.Forget(_slot, Controller);
