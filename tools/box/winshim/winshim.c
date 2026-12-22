@@ -1186,10 +1186,18 @@ EXPORT BOOL SetFileInformationByHandle(HANDLE h, int info_class, const void *inf
    and the others that look for a Windows device interface). The box has no
    Windows device tree: SetupDiGetClassDevsW returns a device set with nothing
    in it, and both enumerations end at once with ERROR_NO_MORE_ITEMS, as
-   Windows answers when no device of the class is present. Every set is the
-   same empty set, so destroying one frees nothing. HidD_GetHidGuid answers
+   Windows answers when no device of the class is present. Every such set is
+   the same empty set, so destroying one frees nothing. HidD_GetHidGuid answers
    the HID interface class, 4d1e55b2-f16f-11cf-88cb-001111000030
-   (HIDMaestro DeviceManager.cs 396). */
+   (HIDMaestro DeviceManager.cs 396).
+
+   Pens are the exception. PadForge finds a pen tablet by walking the HID
+   interface class (TabletNative.cs 83-117) and matches Raw Input's name of a
+   report to the path the walk gave (WindowsTabletReader.cs 341-351), so the
+   class's set holds the pens' collections, page 0x0D usages 1 and 2, under
+   their Raw Input names (pen_collections). Everything else on hidraw reaches
+   PadForge another way and stays out: a walk that looks for one device by its
+   ids would find it twice. */
 #define ERROR_NO_MORE_ITEMS 259
 
 typedef struct
@@ -1199,52 +1207,239 @@ typedef struct
     uint8_t data4[8];
 } GUID;
 
+/* SP_DEVICE_INTERFACE_DATA and SP_DEVINFO_DATA (setupapi.h), 32 bytes each.
+   Reserved holds the device's place in its set, from 1. */
+typedef struct
+{
+    uint32_t cbSize;
+    GUID InterfaceClassGuid;
+    uint32_t Flags;
+    uintptr_t Reserved;
+} SP_DEVICE_INTERFACE_DATA;
+
+typedef struct
+{
+    uint32_t cbSize;
+    GUID ClassGuid;
+    uint32_t DevInst;
+    uintptr_t Reserved;
+} SP_DEVINFO_DATA;
+
+#define DIGCF_DEVICEINTERFACE 0x10
+#define SPINT_ACTIVE 1
+#define ERROR_INVALID_USER_BUFFER 1784
+
+struct device_set
+{
+    struct device_set *next;
+    uint32_t count;
+    WCHAR *path[]; /* interface paths */
+};
+
 static const char empty_device_set = 0;
+static const GUID hid_interface = { 0x4d1e55b2, 0xf16f, 0x11cf, { 0x88, 0xcb, 0x00, 0x11, 0x11, 0x00, 0x00, 0x30 } };
+/* The setup class of a HID device (GUID_DEVCLASS_HIDCLASS, devguid.h). */
+static const GUID hid_class = { 0x745a17a0, 0x74d3, 0x11d0, { 0xb6, 0xfe, 0x00, 0xa0, 0xc9, 0x0f, 0x57, 0xda } };
+static struct device_set *device_sets;
+static pthread_mutex_t device_sets_lock = PTHREAD_MUTEX_INITIALIZER;
+static struct device_set *pen_collections(void);
+static size_t wide_len(const WCHAR *s);
+
+/* Caller holds device_sets_lock. */
+static struct device_set *find_device_set(HANDLE set)
+{
+    struct device_set *d = device_sets;
+    while (d && (HANDLE)d != set)
+        d = d->next;
+    return d;
+}
 
 EXPORT HANDLE SetupDiGetClassDevsW(const GUID *class_guid, const WCHAR *enumerator, HANDLE parent, DWORD flags)
 {
-    (void)class_guid;
     (void)enumerator;
     (void)parent;
-    (void)flags;
+    struct device_set *d = NULL;
+    if (class_guid && (flags & DIGCF_DEVICEINTERFACE) && !memcmp(class_guid, &hid_interface, sizeof hid_interface))
+        d = pen_collections();
+    if (d) {
+        pthread_mutex_lock(&device_sets_lock);
+        d->next = device_sets;
+        device_sets = d;
+        pthread_mutex_unlock(&device_sets_lock);
+    }
     errno = 0;
-    return (HANDLE)&empty_device_set;
+    return d ? (HANDLE)d : (HANDLE)&empty_device_set;
 }
 
+/* The place in SET, from 1, that entry INDEX of an enumeration has, or 0
+   with errno set. */
+static uint32_t device_at(HANDLE set, DWORD index)
+{
+    pthread_mutex_lock(&device_sets_lock);
+    const struct device_set *d = find_device_set(set);
+    uint32_t at = d && index < d->count ? index + 1 : 0;
+    int known = d || set == (HANDLE)&empty_device_set;
+    pthread_mutex_unlock(&device_sets_lock);
+    errno = at ? 0 : known ? ERROR_NO_MORE_ITEMS : ERROR_INVALID_HANDLE;
+    return at;
+}
+
+static void fill_device(SP_DEVINFO_DATA *device, uint32_t at)
+{
+    device->ClassGuid = hid_class;
+    device->DevInst = at;
+    device->Reserved = at;
+}
+
+/* With DEVICE the enumeration is of that device's own interfaces, and each
+   device here has one. */
 EXPORT BOOL SetupDiEnumDeviceInterfaces(HANDLE set, void *device, const GUID *interface_guid, DWORD index,
                                         void *interface_data)
 {
-    (void)device;
-    (void)interface_guid;
-    (void)index;
-    (void)interface_data;
-    errno = set == (HANDLE)&empty_device_set ? ERROR_NO_MORE_ITEMS : ERROR_INVALID_HANDLE;
-    return 0;
-}
-
-EXPORT BOOL SetupDiEnumDeviceInfo(HANDLE set, DWORD index, void *device)
-{
-    (void)index;
-    (void)device;
-    errno = set == (HANDLE)&empty_device_set ? ERROR_NO_MORE_ITEMS : ERROR_INVALID_HANDLE;
-    return 0;
-}
-
-EXPORT BOOL SetupDiDestroyDeviceInfoList(HANDLE set)
-{
-    if (set != (HANDLE)&empty_device_set) {
-        errno = ERROR_INVALID_HANDLE;
+    SP_DEVICE_INTERFACE_DATA *data = interface_data;
+    const SP_DEVINFO_DATA *of = device;
+    uint32_t at = device_at(set, !of ? index : index ? UINT32_MAX : (uint32_t)of->Reserved - 1);
+    if (!at)
+        return 0;
+    if (!data || data->cbSize != sizeof *data) {
+        errno = ERROR_INVALID_PARAMETER;
         return 0;
     }
+    if (!interface_guid || memcmp(interface_guid, &hid_interface, sizeof hid_interface)) {
+        errno = ERROR_NO_MORE_ITEMS;
+        return 0;
+    }
+    data->InterfaceClassGuid = hid_interface;
+    data->Flags = SPINT_ACTIVE;
+    data->Reserved = at;
     errno = 0;
     return 1;
 }
 
+EXPORT BOOL SetupDiEnumDeviceInfo(HANDLE set, DWORD index, void *device)
+{
+    SP_DEVINFO_DATA *data = device;
+    uint32_t at = device_at(set, index);
+    if (!at)
+        return 0;
+    if (!data || data->cbSize != sizeof *data) {
+        errno = ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    fill_device(data, at);
+    errno = 0;
+    return 1;
+}
+
+EXPORT BOOL SetupDiDestroyDeviceInfoList(HANDLE set)
+{
+    if (set == (HANDLE)&empty_device_set) {
+        errno = 0;
+        return 1;
+    }
+    pthread_mutex_lock(&device_sets_lock);
+    struct device_set *d = find_device_set(set);
+    for (struct device_set **p = &device_sets; d && *p; p = &(*p)->next)
+        if (*p == d) {
+            (*p) = d->next;
+            break;
+        }
+    pthread_mutex_unlock(&device_sets_lock);
+    if (!d) {
+        errno = ERROR_INVALID_HANDLE;
+        return 0;
+    }
+    for (uint32_t i = 0; i < d->count; i++)
+        free(d->path[i]);
+    free(d);
+    errno = 0;
+    return 1;
+}
+
+/* The path of the interface at place AT of SET, or NULL with errno set. The
+   caller frees it. */
+static WCHAR *device_path_at(HANDLE set, uintptr_t at)
+{
+    pthread_mutex_lock(&device_sets_lock);
+    const struct device_set *d = find_device_set(set);
+    int known = d || set == (HANDLE)&empty_device_set;
+    const WCHAR *path = d && at && at <= d->count ? d->path[at - 1] : NULL;
+    size_t bytes = path ? (wide_len(path) + 1) * sizeof(WCHAR) : 0;
+    WCHAR *copy = path ? malloc(bytes) : NULL;
+    if (copy)
+        memcpy(copy, path, bytes);
+    pthread_mutex_unlock(&device_sets_lock);
+    if (!copy)
+        errno = !known ? ERROR_INVALID_HANDLE : path ? ERROR_NOT_ENOUGH_MEMORY : ERROR_INVALID_PARAMETER;
+    return copy;
+}
+
+/* DETAIL is SP_DEVICE_INTERFACE_DETAIL_DATA_W: its size, which a 64-bit
+   caller sets to 8, then the path at byte 4. A caller asks first with no
+   buffer for the length, which fails with ERROR_INSUFFICIENT_BUFFER and
+   gives it, and names the device in either call (Wine's devinst.c
+   2726-2781). */
+EXPORT BOOL SetupDiGetDeviceInterfaceDetailW(HANDLE set, const SP_DEVICE_INTERFACE_DATA *interface_data,
+                                             void *detail, DWORD size, DWORD *required, SP_DEVINFO_DATA *device)
+{
+    if (!interface_data || interface_data->cbSize != sizeof *interface_data) {
+        errno = ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    if (detail ? *(const uint32_t *)detail != 8 : size != 0) {
+        errno = ERROR_INVALID_USER_BUFFER;
+        return 0;
+    }
+    WCHAR *path = device_path_at(set, interface_data->Reserved);
+    if (!path)
+        return 0;
+    DWORD bytes = (DWORD)((wide_len(path) + 1) * sizeof(WCHAR));
+    if (required)
+        required[0] = 4 + bytes;
+    if (device && device->cbSize == sizeof *device)
+        fill_device(device, (uint32_t)interface_data->Reserved);
+    int fits = detail && size >= 4 + bytes;
+    if (fits)
+        memcpy((char *)detail + 4, path, bytes);
+    free(path);
+    errno = fits ? 0 : ERROR_INSUFFICIENT_BUFFER;
+    return fits;
+}
+
+/* A device's instance ID is its interface path less the prefix and the
+   interface class, with a backslash for each number sign:
+   HID\VID_x&PID_y\instance. */
+EXPORT BOOL SetupDiGetDeviceInstanceIdW(HANDLE set, const SP_DEVINFO_DATA *device, WCHAR *id, DWORD size,
+                                        DWORD *required)
+{
+    if (!device || device->cbSize != sizeof *device) {
+        errno = ERROR_INVALID_PARAMETER;
+        return 0;
+    }
+    WCHAR *path = device_path_at(set, device->Reserved);
+    if (!path)
+        return 0;
+    size_t length = wide_len(path);
+    while (length > 4 && path[length - 1] != '#')
+        length--;
+    length = length > 5 ? length - 5 : 0; /* less the prefix and the last sign */
+    int fits = id && size > length;
+    if (fits) {
+        for (size_t i = 0; i < length; i++)
+            id[i] = path[4 + i] == '#' ? '\\' : path[4 + i];
+        id[length] = 0;
+    }
+    free(path);
+    if (required)
+        required[0] = (DWORD)length + 1;
+    errno = fits ? 0 : ERROR_INSUFFICIENT_BUFFER;
+    return fits;
+}
+
 EXPORT void HidD_GetHidGuid(GUID *guid)
 {
-    static const GUID hid = { 0x4d1e55b2, 0xf16f, 0x11cf, { 0x88, 0xcb, 0x00, 0x11, 0x11, 0x00, 0x00, 0x30 } };
     if (guid)
-        *guid = hid;
+        guid[0] = hid_interface;
 }
 
 /* Modules, for the Engine's raw input readers (RawInputListener.cs 1619-1650,
@@ -2485,8 +2680,9 @@ EXPORT intptr_t DefWindowProcW(HANDLE hwnd, uint32_t message, intptr_t wparam, i
 }
 
 /* RegisterDeviceNotificationW, for the tablet reader (WindowsTabletReader.cs
-   271): a handle that is never notified, since no device interface is ever
-   listed (SetupDiGetClassDevsW's set is empty). */
+   271): a handle that is never notified. The reader registers its usages
+   with RIDEV_DEVNOTIFY too (268 and 381), and hears of a pen that comes or
+   leaves through WM_INPUT_DEVICE_CHANGE (309-322). */
 EXPORT HANDLE RegisterDeviceNotificationW(HANDLE recipient, const void *filter, DWORD flags)
 {
     (void)recipient;
@@ -6691,7 +6887,7 @@ static void start_reader(void)
    PadForge reads media keys (page 0x0C usage 1, RawInputListener.cs
    1664-1709), precision touchpads (page 0x0D usage 5,
    PrecisionTouchpadReader.cs 538-560) and pens (page 0x0D usages 1 and 2,
-   WindowsTabletReader.cs 265) this way, each through the collection's
+   WindowsTabletReader.cs 268) this way, each through the collection's
    preparsed data and the HidP_ calls. A hidraw node gives the same bytes: a
    read returns one report, with its ID first when the device numbers its
    reports (Documentation/hid/hidraw.rst, read()).
@@ -6895,6 +7091,37 @@ static WCHAR *collection_path(const struct hid_sysfs *s, int number, int several
             return path;
         free(path);
     }
+}
+
+/* The pens' collections as a device set, or NULL when there is none. The
+   tablet reader takes page 0x0D usages 1 and 2 (TabletReportDescriptor.cs
+   89). */
+static struct device_set *pen_collections(void)
+{
+    start_reader();
+    pthread_mutex_lock(&ui);
+    uint32_t count = 0;
+    for (struct hidnode *h = hidnodes; h; h = h->next)
+        count += h->count;
+    struct device_set *d = count ? calloc(1, sizeof *d + count * sizeof d->path[0]) : NULL;
+    for (struct hidnode *h = hidnodes; d && h; h = h->next)
+        for (unsigned i = 0; i < h->count; i++) {
+            const struct rawhid *c = &h->collection[i];
+            if (c->page != 0x0D || (c->usage != 1 && c->usage != 2))
+                continue;
+            size_t bytes = (wide_len(c->path) + 1) * sizeof(WCHAR);
+            WCHAR *path = malloc(bytes);
+            if (path) {
+                memcpy(path, c->path, bytes);
+                d->path[d->count++] = path;
+            }
+        }
+    pthread_mutex_unlock(&ui);
+    if (d && !d->count) {
+        free(d);
+        d = NULL;
+    }
+    return d;
 }
 
 static void free_hid_node(struct hidnode *h)
@@ -8080,7 +8307,9 @@ EXPORT int32_t SCardGetStatusChangeW(intptr_t context, DWORD timeout, struct car
    Windows it binds a CharSet.Unicode declaration to the W export and a default
    one to the A export, and Windows' libraries export only those. PadForge
    declares these calls by their plain names (CreateFile in Ds3DirectService.cs
-   and five other files, SetupDiGetClassDevs in seven, GetModuleHandle in three,
+   and five other files, SetupDiGetClassDevs in seven,
+   SetupDiGetDeviceInterfaceDetail in five, SetupDiGetDeviceInstanceId in four,
+   GetModuleHandle in three,
    GetMonitorInfo in two, CreateWindowEx and RegisterClassEx in
    OverlayNative.cs, SystemParametersInfo in OskWindows.cs, PostThreadMessage
    and GetRawInputDeviceInfo in PrecisionTouchpadReader.cs, MapVirtualKeyEx in
@@ -8102,6 +8331,18 @@ EXPORT HANDLE CreateFile(const WCHAR *name, DWORD access, DWORD share, void *sec
 EXPORT HANDLE SetupDiGetClassDevs(const GUID *class_guid, const WCHAR *enumerator, HANDLE parent, DWORD flags)
 {
     return SetupDiGetClassDevsW(class_guid, enumerator, parent, flags);
+}
+
+EXPORT BOOL SetupDiGetDeviceInterfaceDetail(HANDLE set, const SP_DEVICE_INTERFACE_DATA *interface_data, void *detail,
+                                            DWORD size, DWORD *required, SP_DEVINFO_DATA *device)
+{
+    return SetupDiGetDeviceInterfaceDetailW(set, interface_data, detail, size, required, device);
+}
+
+EXPORT BOOL SetupDiGetDeviceInstanceId(HANDLE set, const SP_DEVINFO_DATA *device, WCHAR *id, DWORD size,
+                                       DWORD *required)
+{
+    return SetupDiGetDeviceInstanceIdW(set, device, id, size, required);
 }
 
 EXPORT DWORD MapVirtualKeyEx(DWORD code, DWORD type, HANDLE layout)

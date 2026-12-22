@@ -1570,6 +1570,63 @@ static void pointer_part(void)
 
 /* The reports press no button and no key, since the board's own programs
    read the devices as well. */
+/* PadForge's walk of the HID interfaces (TabletNative.cs 83-117). Returns
+   how many it gives, and checks the one it finds against PEN's Raw Input
+   name. */
+static int walk_pens(HANDLE pen)
+{
+    GUID hid;
+    HidD_GetHidGuid(&hid);
+    HANDLE set = SetupDiGetClassDevsW(&hid, NULL, NULL, 0x12);
+    int found = 0;
+    for (DWORD index = 0;; index++) {
+        SP_DEVICE_INTERFACE_DATA item = { .cbSize = sizeof item };
+        if (!SetupDiEnumDeviceInterfaces(set, NULL, &hid, index, &item)) {
+            check(errno == ERROR_NO_MORE_ITEMS, "the walk ends with no more items");
+            break;
+        }
+        found++;
+        SP_DEVINFO_DATA device = { .cbSize = sizeof device };
+        DWORD need = 0;
+        check(item.Flags == SPINT_ACTIVE &&
+                  !SetupDiGetDeviceInterfaceDetailW(set, &item, NULL, 0, &need, &device) &&
+                  errno == ERROR_INSUFFICIENT_BUFFER && need >= 6,
+              "an interface's length");
+        uint32_t *detail = calloc(1, need + sizeof *detail);
+        WCHAR name[256] = { 0 }, id[256] = { 0 };
+        uint32_t size = 256;
+        char text[256] = "";
+        detail[0] = 6;
+        check(!SetupDiGetDeviceInterfaceDetailW(set, &item, detail, need, NULL, &device) &&
+                  errno == ERROR_INVALID_USER_BUFFER,
+              "a detail of the 32-bit size is refused");
+        detail[0] = 8;
+        check(!SetupDiGetDeviceInterfaceDetailW(set, &item, detail, need - 2, NULL, &device) &&
+                  errno == ERROR_INSUFFICIENT_BUFFER,
+              "and a short one");
+        check(SetupDiGetDeviceInterfaceDetailW(set, &item, detail, need, NULL, &device) &&
+                  GetRawInputDeviceInfoW(pen, RIDI_DEVICENAME, name, &size) != (uint32_t)-1 &&
+                  !memcmp((char *)detail + 4, name, need - 4),
+              "its path is the Raw Input name");
+        check(SetupDiGetDeviceInstanceIdW(set, &device, id, 256, &need) && need == wide_len(id) + 1,
+              "its instance ID");
+        for (size_t i = 0; id[i] && i + 1 < sizeof text; i++)
+            text[i] = (char)id[i];
+        check(!strncmp(text, "HID\\VID_1209&PID_0008\\", 22) && !strcmp(text + 30, "&0&0000"),
+              "has Windows' form");
+        check(!SetupDiGetDeviceInstanceIdW(set, &device, id, need - 1, NULL) && errno == ERROR_INSUFFICIENT_BUFFER,
+              "and no short buffer takes it");
+        check(SetupDiEnumDeviceInterfaces(set, &device, &hid, 0, &item) &&
+                  !SetupDiEnumDeviceInterfaces(set, &device, &hid, 1, &item) && errno == ERROR_NO_MORE_ITEMS,
+              "the device has that interface alone");
+        free(detail);
+    }
+    check(SetupDiDestroyDeviceInfoList(set), "the set is freed");
+    if (found)
+        check(!SetupDiDestroyDeviceInfoList(set) && errno == ERROR_INVALID_HANDLE, "once");
+    return found;
+}
+
 static void raw_input_part(void)
 {
     WNDCLASSEXW c;
@@ -1698,7 +1755,10 @@ static void raw_input_part(void)
     n = listed(0x0008, key, page, usage, 2);
     check(n == 1 && page[0] == 0x0D && usage[0] == 0x02 && m.message == WM_INPUT_DEVICE_CHANGE, "a pen is listed");
     check_preparsed("pen", key[0], 10, 0);
+    check(walk_pens(key[0]) == 1, "the interface walk holds the pen and nothing else");
     side_destroy(&pen);
+    message_within(2000);
+    check(walk_pens(NULL) == 0, "and nothing once it left");
 }
 
 int main(int argc, char **argv)
