@@ -107,7 +107,7 @@
         check(cfg.length === list(panel().Configs).length && cfg.length > 0, "the page shows " + cfg.length + " configs, not the box's " + list(panel().Configs).length);
         check(q(".gp-game-name").textContent === GAME, "the head does not name the game");
         note("configs: " + cfg.length + ", foot " + JSON.stringify(q(".gp-found").textContent) + ", head " + JSON.stringify(q(".gp-game-count").textContent)
-            + ", order " + JSON.stringify(qa(".gp-sort .gp-chip").map(function (c) { return c.textContent; })) + ", chips " + qa(".gp-tags .gp-chip").length);
+            + ", order " + JSON.stringify(qa(".gp-sort .gp-chip").map(function (c) { return c.textContent.replace(/[^ -~]/g, "").trim(); })) + ", chips " + qa(".gp-tags .gp-chip").length);
         await picture("community-3-configs");
 
         // The first config with a file, picked by a press, and its pane.
