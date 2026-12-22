@@ -9344,6 +9344,38 @@
     "suffix": "    }\n}"
   },
   {
+    "name": "AssistantTools.cs",
+    "source": "PadForge.App/Services/Automation/Assistant/AssistantTools.cs",
+    "parts": [
+      {
+        "first": 1,
+        "last": 81
+      },
+      {
+        "text": "        // The box: 82 and 1099 name windows with administrator rights, which\n        // PadForge reads on its own PC. The box sees no window of the computer\n        // it is plugged into, so ProgramInputGate holds every press a program\n        // feeds, as it does with no window in front (ProgramInputGate.cs 226).\n        [Description(\"While a program drives PadForge: that the key and mouse output programs feed is held back.\")]"
+      },
+      {
+        "first": 83,
+        "last": 1098
+      },
+      {
+        "text": "        internal const string GateNotice = \"While you drive PadForge, the key and mouse output you feed is held back, since PadForge runs on its own device and cannot see which window the computer has in front. The user's own keys and mouse still go out.\";"
+      },
+      {
+        "first": 1100,
+        "last": 2464
+      }
+    ],
+    "check": {
+      "1": "using System;",
+      "82": "[Description(\"While a program drives PadForge: that the key and mouse output programs feed is held back from windows that run with administrator rights",
+      "83": "public string HeldBack { get; set; }",
+      "1099": "internal const string GateNotice = "
+    },
+    "prefix": "",
+    "suffix": ""
+  },
+  {
     "name": "MainWindow.Web.cs",
     "source": "PadForge.App/MainWindow.Web.cs",
     "parts": [

@@ -243,6 +243,9 @@ internal static class PlatformWords
         ["Automation_Ask_SendsInput"] = "Makes PadForge send keys or mouse input to the computer.",
         ["Automation_Ask_KeyboardMouse"] = "Send keyboard and mouse input to the computer",
         ["Automation_Ask_Network"] = "Listens on the network, so other devices can reach this device.",
+        // The box sees no window of the computer it is plugged into, so
+        // ProgramInputGate holds every press a program feeds.
+        ["Automation_Asked_Held"] = "Key and mouse output it feeds is held back, since PadForge cannot see the computer\u2019s windows",
         ["Extras_Automation_Scripts_Hint"] = "A script that loads PadForge\u2019s library reads devices and drives mappings at the level above.",
         ["Extras_Automation_NoAssistants"] = "This device runs no assistant program. An assistant on a PC reaches PadForge with a key, under " +
             "Reach PadForge From This Network.",
