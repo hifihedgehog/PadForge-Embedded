@@ -17,8 +17,9 @@
 //
 // The run works a stand-in popup and a stand-in button's menu through the
 // kit's own calls, each in a left-to-right and a right-to-left box, then
-// the pad page's device filter, the menu of the mapping list's layer tabs
-// and the rename popup. It makes slot 1 with a layer as layer-tabs.js does
+// a profile's menu, a point of a stick's curve, which only a press of its own
+// takes, the pad page's device filter, the menu of the mapping list's layer
+// tabs and the rename popup. It makes slot 1 with a layer as layer-tabs.js does
 // when the box lists no slot, and deletes it at the end, whatever happened
 // before. The notes give event kinds, counts and PadForge's words only.
 (async function () {
@@ -181,9 +182,30 @@
             out.notes.push("a stand-in menu" + mt + ": " + words.join("; "));
         }
 
+        var root = await B.waitFor(function () { return M.root(); }, 20000, "the graph");
+
+        // The menu of a profile's card (pages/profiles.js), on its first item
+        // and outside it.
+        B.step("a profile's menu");
+        location.hash = "#/profiles";
+        var card = await B.waitFor(function () { var x = document.querySelector(".pr-more"); return shown(x) && x; }, 10000, "a profile's More");
+        await B.sleep(400);
+        function prMenu() { return document.querySelector(".pr-menu-popup"); }
+        var prWords = [];
+        for (var q = 0; q < 2; q++) {
+            await press(mid(card));
+            await B.waitFor(prMenu, 3000, "the profile's menu");
+            await B.sleep(260);
+            var pm = prMenu().getBoundingClientRect(), outside = [pm.left > 200 ? pm.left - 120 : pm.right + 120, pm.bottom + 60 < innerHeight ? pm.bottom + 60 : pm.top - 60];
+            var h3 = q === 0 ? await draw(mid(prMenu().querySelector(".pr-menu-item")), outside) : await press(outside, "right");
+            if (prMenu()) off("the profile's menu stayed open after " + (q === 0 ? "a left press on an item, let go outside" : "a right press outside"));
+            if (q === 0 ? h3 !== "nothing" : reached.contextmenu !== 1 || reached.pointerdown) off("the profile's menu, " + (q === 0 ? "a left release" : "a right press") + " outside: the page heard " + h3);
+            prWords.push((q === 0 ? "a left release outside: " : "a right press outside: ") + (prMenu() ? "open" : "closed") + ", the page heard " + h3);
+        }
+        out.notes.push("a profile's menu: " + prWords.join("; "));
+
         // The pad page's own, on a slot with a layer.
         B.step("slot 1");
-        var root = await B.waitFor(function () { return M.root(); }, 20000, "the graph");
         if (list(root.Pads).length) throw new Error("the box lists a slot");
         M.invoke(root, "CreateController", { Type: "Xbox", Device: null });
         function pad() { return list(M.root().Pads).filter(function (p) { return p && p.PadIndex === 0; })[0] || null; }
@@ -200,6 +222,41 @@
             if (n !== ids) { ids = n; since = Date.now(); }
             return ids !== "" && Date.now() - since >= 2000;
         }, 20000, "the slot's lists to hold still");
+
+        // A right press on a point of a curve takes the point (PadForge's
+        // Canvas_MouseRightButtonDown). While a popup is open the press goes
+        // to it, so the point stays.
+        B.step("a curve's point");
+        B.click(document.querySelectorAll(".section-strip-button")[1], "Sticks & Triggers");
+        function stick() { return deref(list(pad().StickConfigs)[0]); }
+        // The stick's curves stand in its card's More.
+        var fold = await B.waitFor(function () { var x = document.querySelector(".stick-card .more-row"); return shown(x) && x; }, 8000, "the stick's More");
+        if (!shown(fold.querySelector(".curve-editor-canvas"))) (fold.querySelector("button, [role=button], [aria-expanded]") || fold).click();
+        await B.waitFor(function () { return shown(document.querySelector(".curve-editor-canvas")); }, 5000, "a curve");
+        var bent = "-1,-1;0,0.3;1,1", was = stick().SensitivityCurveX;
+        M.set(stick(), "SensitivityCurveX", bent);
+        await B.waitFor(function () { return stick().SensitivityCurveX === bent; }, 5000, "the bent curve");
+        await B.sleep(500);
+        var curve = document.querySelector(".curve-editor-canvas");
+        curve.scrollIntoView({ block: "center" });
+        await B.sleep(200);
+        var cr = curve.getBoundingClientRect(), point = [cr.left + cr.width / 2, cr.top + cr.height / 2 - 0.3 * cr.height / 2];
+        var over = el("div", "position:fixed;z-index:60;left:4px;top:4px;width:60px;height:40px;background:#444", "", document.body), letGo = null, shut = 0;
+        nodes.push(over);
+        letGo = K.holdMouse(over, function () { shut++; letGo(); over.remove(); });
+        await press(point, "right");
+        await B.sleep(700);
+        var stays = stick().SensitivityCurveX === bent, raised = reached.contextmenu || 0;
+        await press(point, "right");
+        await B.sleep(700);
+        var goes = stick().SensitivityCurveX !== bent;
+        out.notes.push("a curve's point: a right press that closed a popup " + shut + " time, with " + raised + " context menu raised on it, " + (stays ? "left it" : "took it") + ", the next " + (goes ? "took it" : "left it"));
+        if (shut !== 1 || !raised || !stays) off("a right press on a curve's point that closed a popup");
+        if (!goes) off("a right press on a curve's point");
+        M.set(stick(), "SensitivityCurveX", was);
+        document.querySelectorAll(".section-strip-button")[0].click();
+        await B.waitFor(function () { return document.querySelector("#pad-section-host .pm-toggle"); }, 8000, "the Mappings section again");
+        await B.sleep(300);
 
         var words2 = document.querySelectorAll("#pad-section-host [role=radio]"), toList = null;
         for (var t = 0; t < words2.length; t++) if (words2[t].textContent.trim() === "List") toList = words2[t];
