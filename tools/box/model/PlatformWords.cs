@@ -49,6 +49,10 @@ internal static class PlatformWords
         // 1598, BlissBoxPlayerDialog.xaml 10): on the box it is Linux that
         // lists the port anew (BlissBox.cs).
         "BlissBoxPlayer_Message",
+        // The Controller Screen's step that gives an Apex 4 back, and its end
+        // for a pad that did not answer as one (Strings.resx 1648 and 1659):
+        // on the box it is Linux that has the pad back (shims/BoxApex4.cs).
+        "FlydigiScreen_Step_HandingBack", "FlydigiScreen_Fail_NotApex4",
     };
 
     /// <summary>The Polling Rate group's words with this PC left out: the
@@ -217,6 +221,18 @@ internal static class PlatformWords
             "PadForge loads this copy in place of any other. A Falcon open on another copy closes and opens again on this one.",
         ["Falcon_OpenDownload_Tooltip"] = "Opens Force Dimension\u2019s SDK download page in your browser. This device needs the SDK for Linux " +
             "on aarch64. PadForge loads the copy you choose and ships none of it.",
+        // The Controller Screen's words for an Apex 4 that name WinUSB: its
+        // note, the question before the send, the step that takes the pad and
+        // the end for a pad it could not take (Strings.resx 1639, 1640, 1644
+        // and 1660). The box takes the pad from Linux's Xbox driver and moves
+        // it to no other (shims/BoxApex4.cs).
+        ["FlydigiScreen_Note_Apex4"] = "Connect the controller by cable. For the send, PadForge switches it to Xbox mode and takes it from " +
+            "Linux\u2019s Xbox driver, then puts both back.",
+        ["FlydigiScreen_Apex4Confirm"] = "PadForge will switch the controller to Xbox mode, take it from Linux\u2019s Xbox driver for the send, then " +
+            "give it back and switch it back to DInput mode. Unplug every other Xbox 360 controller first. Send now?",
+        ["FlydigiScreen_Step_Binding"] = "Taking the controller from Linux\u2026",
+        ["FlydigiScreen_Fail_BindFailed"] = "Linux did not let PadForge take the controller, so nothing was sent. Switch it back to DInput mode " +
+            "with its own switch.",
     };
 
     /// <summary>Sets the seam, as the box readies PadForge's services

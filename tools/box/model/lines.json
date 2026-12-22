@@ -6437,13 +6437,13 @@
       },
       {
         "first": 59,
-        "last": 59
+        "last": 73
       },
       {
-        "text": "\n        // 61-82: GiveBackFlydigiScreenBindings, which gives Windows' Xbox\n        // driver back each Apex 4 node a send moved to WinUSB. PadForge\n        // calls it in CheckOptedInDrivers (MainWindow.xaml.cs 3287), a line\n        // the box leaves out. An Apex 4's send on the box moves no node: the\n        // USB enumerator's listing is empty, so the send stops with\n        // NoXboxPad (FlydigiScreenSender.cs 416) before its bind (431)."
+        "text": "                    // 74-75: VendorUsbDriverInstaller's restore, and its test for\n                    // PadForge's driver still on the node. The box asks the kernel for\n                    // the pad's driver again, and reads whether the pad is there without\n                    // one (shims/BoxApex4.cs).\n                    bool restored = BoxModel.BoxApex4.GiveBack(id, log, default);\n                    if (!restored && BoxModel.BoxApex4.IsLoose(id)) continue;"
       },
       {
-        "first": 83,
+        "first": 76,
         "last": 84
       }
     ],
@@ -6464,6 +6464,14 @@
       "58": "if (result.Sent) _viewModel.SetStatus(Strings.Instance.Status_FlydigiScreen_Sent);",
       "59": "}",
       "65": "private void GiveBackFlydigiScreenBindings()",
+      "67": "var owed = _viewModel.Settings.FlydigiScreenBindings.ToList();",
+      "69": "Action<string> log = m => PadForge.Engine.SdlDiagLog.WriteLine(\"FLYDIGI screen: \" + m);",
+      "73": "{",
+      "74": "bool restored = VendorUsbDriverInstaller.Restore(id, log, default);",
+      "75": "if (!restored && VendorUsbDriverInstaller.HasActiveInterface(id)) continue;",
+      "76": "_ = Dispatcher.BeginInvoke(new Action(() =>",
+      "78": "if (_viewModel.Settings.FlydigiScreenBindings.Remove(id)) _settingsService?.Save();",
+      "81": "});",
       "82": "}",
       "83": "}",
       "84": "}"
