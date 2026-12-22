@@ -13,9 +13,10 @@
 //
 // For each, Escape, Enter while no button holds the keyboard, and Cancel
 // send nothing and leave what the box holds, read on a fresh connection.
-// The run presses no Remove and no Unassign. Remove forgets a device and
+// This run presses no Remove and no Unassign. Remove forgets a device and
 // its settings, and Unassign takes a device off its slot, so both are
-// listed as skipped, with no record. Replace runs on a profile the run
+// listed as skipped, with no record, and have a run of their own (yes,
+// below). Replace runs on a profile the run
 // makes through New Profile (OnNewProfile and CreateEmptyProfile,
 // MainWindow.xaml.cs 7035-7056), which is neither the default nor in force
 // (ShowsSaveHere, SettingsViewModel.cs 2679). The live setup goes into it
@@ -31,9 +32,20 @@
 // (DevicesPage.xaml 304-318). A script cannot move the pointer, so the run
 // clicks the X where it stands.
 //
+// With yes in the settings, the ProductName of a test device that is
+// connected for the run alone and ends by itself, the run is another one:
+// it answers with Unassign and with Remove, each with the real mouse, on
+// that device and no other. It makes a controller holding the device, as
+// Add a Controller does (CreateController), takes the device off it,
+// deletes the controller, waits for the device to go offline and removes
+// it, reading each on a fresh connection. With phone too, a port, the test
+// device is a phone's: the run serves the Web Controller on that port,
+// where web-phone.py joins on the box, takes the phone's device, and puts
+// the Web Controller back at the end.
+//
 // The notes and errors name no device, slot or profile but the run's own:
 // they give counts and PadForge's words. window.__boxClick holds the run's
-// settings: limitMs, its time limit.
+// settings: limitMs, its time limit, yes and phone.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model;
@@ -332,6 +344,124 @@
         out.skipped.push({ file: PAD, line: 2794, why: "the run answers the confirm without its Unassign, which would take the device off the slot" });
     }
 
+    // The yes answers, on the test device named in the settings.
+    var ownSlot = -1, web = null;
+    function engine() { var r = M.root(); return r && r.Live && r.Live.Engine; }
+    async function realClick(el, what) {
+        B.reachable(el, what);
+        var r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        await B.mouse("mouseMoved", x, y, 0);
+        await B.mouse("mousePressed", x, y, 1);
+        await B.mouse("mouseReleased", x, y, 0);
+    }
+    // Presses the X, checks the confirm, presses its action and gives back
+    // the calls the page sent once the box has done what done() reads. The
+    // X goes with what it removes, so the keyboard has nothing to go back
+    // to, and the page must only be on again.
+    async function sayYes(c, x, line, done) {
+        var what = c.action + " in the " + c.name + " confirm";
+        if (q(".cf-dialog")) throw new Error("a confirm is open before " + what);
+        await realClick(x, "the X");
+        var d = await confirmShown(c, line, what), heard = B.asks([c.command]), got = [];
+        try {
+            await realClick(d.act, "the confirm's " + c.action);
+            await B.waitFor(function () { return !q(".cf-dialog") && !document.querySelector("body > [inert]"); }, 3000, "the confirm to go after " + what);
+            await B.waitFor(done, 10000, "the box's answer to " + what);
+            await B.sleep(500);
+        } finally { got = heard.stop(); }
+        if (got.length !== 1) throw new Error(what + " sent " + got.length + " " + c.command + " calls, not one");
+        if (!done()) throw new Error("the box took " + what + " back");
+        return got[0];
+    }
+    async function yesAnswers(name) {
+        B.step("the test device");
+        var vm = await B.waitFor(function () {
+            var r = M.root(), v = r && r.Devices;
+            return v && typeof v === "object" && Array.isArray(v.Devices) && Array.isArray(r.Pads) && v;
+        }, 20000, "the Devices page's model");
+        // PadForge names a phone's device for its layout and a number, such as
+        // Xbox 360 Web Controller 1.
+        var port = typeof args.phone === "number" ? args.phone : 0;
+        function rows() {
+            return list(vm.Devices).map(mine).filter(function (r) { return r && (port ? / Web Controller \d+$/.test(r.ProductName) : r.ProductName === name); });
+        }
+        if (port) {
+            var e = await B.waitFor(engine, 10000, "the Web Controller's settings");
+            web = { on: e.EnableWebController, port: e.WebControllerPort };
+            if (web.on === true) throw new Error("the Web Controller is on before the run");
+            M.set(e, "WebControllerPort", port);
+            await B.waitFor(function () { return engine().WebControllerPort === port; }, 8000, "the run's port");
+            M.set(e, "EnableWebController", true);
+            await B.waitFor(function () { return engine().IsWebControllerRunning === true; }, 20000, "the Web Controller to serve on the run's port");
+        }
+        var row = await B.waitFor(function () { var r = rows(); return r.length === 1 && r[0].IsOnline === true && r[0]; }, 30000, "the test device, connected");
+        var id = row.$id, guid = row.InstanceGuid;
+        function on(p) { return list(p && p.MappedDevices).map(mine).filter(function (d) { return d && d.InstanceGuid === guid; })[0] || null; }
+        var known = list(M.root().Pads).map(mine).map(function (p) { return p && p.PadIndex; });
+        M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: guid });
+        var pad = await B.waitFor(function () {
+            return list(M.root().Pads).map(mine).filter(function (p) { return p && known.indexOf(p.PadIndex) < 0 && on(p); })[0];
+        }, 15000, "a new controller holding the test device");
+        ownSlot = pad.PadIndex;
+        var padId = pad.$id, dev = on(pad), held = await B.fresh();
+        function lists(f, member, of) { return list(f.get(of, member)).map(function (r) { return theirs(f, r); }).some(function (o) { return !!o && o.InstanceGuid === guid; }); }
+        if (!lists(held, "MappedDevices", padId)) throw new Error("a fresh connection does not read the test device on the new controller");
+
+        B.step("Unassign, answered yes");
+        location.hash = "#/pad/" + (ownSlot + 1);
+        var pill = await B.waitFor(function () {
+            var all = document.querySelectorAll(".pad-device-list > .pad-device"), n = all[0] && all[0].querySelector(".pad-device-name");
+            return all.length === 1 && n && n.textContent === text(dev.Name) && shown(all[0]) && all[0];
+        }, 15000, "the test device's pill");
+        var controller = text(pad.OutputTypeDisplayName) + " #" + (pad.TypeInstanceLabel == null ? "" : pad.TypeInstanceLabel);
+        var sent = await sayYes(UNASSIGN, pill.querySelector(".pad-unassign"), format(UNASSIGN.line, text(dev.Name), controller), function () {
+            return !on(M.byId(padId)) && !shown(pill);
+        });
+        if (sent.id !== padId || !sent.arg || sent.arg.Device !== guid) throw new Error("Unassign's call names another controller or device");
+        var f1 = await B.fresh();
+        if (lists(f1, "MappedDevices", padId)) throw new Error("a fresh connection still reads the test device on the controller");
+        if (!lists(f1, "Devices", vm.$id)) throw new Error("a fresh connection lost the test device from the Devices list");
+        out.notes.push("Unassign answered yes: the keyboard is on " + where() + " once the pill has gone");
+        out.records.push({
+            file: PAD, line: 2794, check: "the X on a device's pill asks PadForge's confirm (Pad_UnassignConfirmTitle, Pad_UnassignConfirm_Format with the device and the controller), and "
+                + "Unassign, pressed with the mouse, sends one UnassignDeviceRequested with the device's ID: the pill goes, the controller no longer holds the device and the Devices list keeps it, each read on a fresh connection"
+        });
+        location.hash = "#/devices";
+        M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: ownSlot });
+        await B.waitFor(function () { return !list(M.root().Pads).map(mine).some(function (p) { return p && p.$id === padId; }); }, 10000, "the run's controller to go");
+        ownSlot = -1;
+
+        B.step("the test device offline");
+        await B.waitFor(function () { var r = M.byId(id); return r && r.IsOnline === false; }, 90000, "the test device to go offline");
+        B.step("Remove, answered yes");
+        location.hash = "#/devices";
+        function nodes() { return Array.prototype.filter.call(document.querySelectorAll(".dv-row"), function (n) { return n.boxRowView && n.boxRowView.row && n.boxRowView.row.$id === id; }); }
+        var node = await B.waitFor(function () { return nodes()[0]; }, 10000, "the test device's row");
+        var f = node.closest(".dv-fold");
+        if (f && f.boxFold && !f.boxFold.expanded) {
+            B.click(f.querySelector(".fold-head"), "the line of the fold that holds the row");
+            await B.waitFor(function () { return f.boxFold.expanded; }, 3000, "the fold to open");
+            await B.sleep(600);
+            fold = f;
+            node = await B.waitFor(function () { return nodes()[0]; }, 3000, "the test device's row in the open fold");
+        }
+        var count = list(vm.Devices).length;
+        sent = await sayYes(REMOVE, node.querySelector(".dv-x"), format(REMOVE.line, text(M.byId(id).DeviceName)), function () {
+            return !rows().length && !nodes().length;
+        });
+        if (sent.id !== vm.$id || !sent.arg || sent.arg.$id !== id) throw new Error("Remove's call names another device");
+        await B.sleep(3000);
+        var f2 = await B.fresh();
+        if (lists(f2, "Devices", vm.$id) || rows().length) throw new Error("the test device is back in the list");
+        var now = list(f2.get(vm.$id, "Devices")).length;
+        if (now !== count - 1) throw new Error("a fresh connection lists " + now + " devices, not " + (count - 1));
+        out.notes.push("Remove answered yes: the list went from " + count + " to " + now + ", and the keyboard is on " + where() + " once the row has gone");
+        out.records.push({
+            file: DEVICES, line: 469, check: "the X on a row asks PadForge's confirm (Devices_RemoveConfirmTitle, Devices_RemoveConfirm_Format with the device's name), and Remove, pressed with "
+                + "the mouse, sends one RemoveDevice with the row: the row goes and the box forgets the device, read on a fresh connection, where the list is one shorter"
+        });
+    }
+
     // Save Current Setup Here (ProfilesPage.xaml 376-378) on the run's own
     // profile: the three answers that send nothing, then Replace.
     async function saveHereAsked() {
@@ -415,9 +545,13 @@
         if (!B || !M) throw new Error("the kit or the page's model is missing");
         B.deadline(args.limitMs || 400000);
         await B.waitFor(function () { return M.root(); }, 20000, "the graph");
-        await removeAsked();
-        await unassignAsked();
-        await saveHereAsked();
+        if (typeof args.yes === "string" && args.yes) {
+            await yesAnswers(args.yes);
+        } else {
+            await removeAsked();
+            await unassignAsked();
+            await saveHereAsked();
+        }
         out.ok = true;
     } catch (e) {
         out.error = String(e && e.message || e);
@@ -454,6 +588,16 @@
                 out.notes.push("clean-up: the run's profile was deleted, and a fresh connection reads " + many(left, "profile"));
             }
             if (fold && fold.boxFold) fold.boxFold.expand(false);
+            if (web) {
+                M.set(engine(), "EnableWebController", false);
+                await B.waitFor(function () { return engine().EnableWebController === false; }, 8000, "the Web Controller off again");
+                M.set(engine(), "WebControllerPort", web.port);
+                await B.waitFor(function () { return engine().WebControllerPort === web.port; }, 8000, "the Web Controller's port put back");
+            }
+            if (ownSlot >= 0) {
+                M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: ownSlot });
+                await B.waitFor(function () { return !list(M.root().Pads).map(mine).some(function (p) { return p && p.PadIndex === ownSlot; }); }, 10000, "the run's controller to go");
+            }
             location.hash = startHash;
         } catch (e) {
             out.ok = false;

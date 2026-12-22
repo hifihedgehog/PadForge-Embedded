@@ -687,7 +687,9 @@
     // change refills the list), item (SelectedItem bound), equals (with
     // item, the item's Equals where the list's items are made anew on each
     // read), boxTip (the ComboBox's own ToolTip), leftOut (true for an item
-    // the box cannot use, which the list leaves out) }. It
+    // the box cannot use, which the list leaves out),
+    // byValue (true where the items depend on the value obj[prop] holds, so
+    // each change of it fills the list again) }. It
     // shows the item whose value obj[prop] holds and writes the value of
     // the one picked, as the binding writes SelectedValue. With item, an
     // item is its own value: the picker shows the item obj[prop] names and
@@ -753,7 +755,7 @@
             src.set(obj, prop, values[i]);
             src.settle(obj, prop, pick);
         });
-        src.watch(obj, prop, pick);
+        src.watch(obj, prop, o.byValue ? fill : pick);
         if (o.watch) src.watch(o.watch[0], o.watch[1], fill);
         fill();
         return select;
@@ -1318,7 +1320,10 @@
     var PARTS = [
         // StepFieldsDisconnectController (14273-14300), 6 under
         // it: the target, the device while the target is one device, and
-        // the caveat.
+        // the caveat. The device list is worked out on each read and raised
+        // only with the step's type (MacroItem.cs 3070 and 5520-5556), so
+        // the box is asked to read it as the part is made, where WPF reads
+        // it.
         {
             flag: "IsDisconnectControllerType",
             members: ["DisconnectTarget", "IsDisconnectSpecificDevice", "DisconnectDeviceOptions", "DisconnectDeviceGuid"],
@@ -1346,6 +1351,7 @@
                     watch: [a, "DisconnectDeviceOptions"]
                 }), 14290));
                 device.appendChild(settingReset(src, a, "DisconnectDeviceGuid", SW.MacroDisconnect_Device_Label, 14294));
+                src.reread(a, "DisconnectDeviceOptions");
                 showWhile(src, a, "IsDisconnectSpecificDevice", device);
                 part.appendChild(note(SW.MacroDisconnect_Caveat));
                 return part;
@@ -1814,7 +1820,9 @@
         // least that offers the profiles' names (ProfileShortcutChoices,
         // 4927-4929), takes a name no profile has yet, and writes
         // ProfileShortcutName when the focus leaves it (pad-kit.js,
-        // editCombo). The reset puts back Specific Profile with no name
+        // editCombo). No change is raised for the names, so the box is asked
+        // to read them as the part is made, where WPF reads them. The reset
+        // puts back Specific Profile with no name
         // (SettingResetCommands.cs 2067-2070).
         //
         // Left out on the box,
@@ -1839,6 +1847,7 @@
                     watch: [a, "ProfileShortcutChoices"],
                     minWidth: 200, label: SW.Profiles_ShortcutMode_Specific, cls: "macro-actions-profile-name"
                 }), 14972));
+                src.reread(a, "ProfileShortcutChoices");
                 showWhile(src, a, "ShowsProfileShortcutName", name);
                 row.appendChild(settingReset(src, a, "ProfileShortcutMode", SW.MacroAction_Type_ProfileShortcut, 14976));
                 return row;
@@ -2501,8 +2510,22 @@
         // Tooltip, 150 wide at the least, writing Type. It has no name of
         // its own, so it reads as its row's reset names the setting, Type
         // (Common/AccessibleNames.cs 30-33 and 611-625).
+        //
+        // A step can hold a type the box leaves out of its list, as one in
+        // settings brought from a PC does (model/PageRoot.cs, CatalogRoot).
+        // That step's list has the type too, where PadForge's catalog has
+        // it, so the picker shows PadForge's label for it. No other step's
+        // list offers it, and the step's own loses it with the type.
+        function choices() {
+            var offered = K.list(catalog.Choices);
+            if (!K.sent(catalog, "AllChoices")) return offered;
+            var types = offered.map(function (c) { return c && c.Type; });
+            return K.list(catalog.AllChoices).filter(function (c) {
+                return !!c && (c.Type === action.Type || types.indexOf(c.Type) >= 0);
+            });
+        }
         row.appendChild(tag(picker(fsrc, action, "Type", {
-            items: function () { return catalog.Choices; },
+            items: choices, byValue: true,
             display: "Label", value: "Type", group: "Category", tip: "Tooltip",
             minWidth: 150, label: SW.Macro_ActionType, watch: [catalog, "Choices"]
         }), 16036));

@@ -5,20 +5,36 @@
 // page on Extras (ExtraInUse_OpenRequested, HomePage.xaml.cs 152). Home
 // draws the strip in HomeContent, which shows once the box lists a
 // controller, so with none the run makes one with no device, as Add a
-// Controller's Xbox tile does (CreateController): restore the settings
-// after it. It hands back booleans, counts and catalog keys only: an
-// extra's status can hold an address.
+// Controller's Xbox tile does (CreateController). With no extra on, the run
+// turns the Motion Server on, on a port of its own, since a second copy of
+// the box on the board may hold the default one. It puts both back at the
+// end. It hands back booleans, counts and catalog keys only: an extra's
+// status can hold an address.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
     var out = B.result("Views/HomePage.xaml");
+    var startHash = location.hash, made = -1, dsu = null, PORT = 26790;
+    function dash() { var r = M.root(); return r && r.Live && r.Live.Engine; }
     try {
         B.deadline(60000);
         await B.waitFor(function () { var r = M.root(); return r && r.Main && Array.isArray(r.Main.NavControllerItems); }, 20000, "the graph's controllers");
         if (S.navItems().length === 0) {
             M.invoke(M.root(), "CreateController", { Type: "Xbox", Device: null });
             await B.waitFor(function () { return S.navItems().length === 1; }, 10000, "the controller in the sidebar");
+            made = S.navItems()[0].PadIndex;
             out.notes.push("made a controller with no device");
+        }
+        await B.waitFor(function () { return document.querySelector("#page-home .home-extras-head h2"); }, 4000, "an extra on").catch(function () { return null; });
+        if (!document.querySelector("#page-home .home-extra-tile")) {
+            var e = dash();
+            if (!e || typeof e.EnableDsuMotionServer !== "boolean" || typeof e.DsuMotionServerPort !== "number") throw new Error("the box sends no Motion Server settings");
+            dsu = { port: e.DsuMotionServerPort };
+            M.set(e, "DsuMotionServerPort", PORT);
+            await B.waitFor(function () { return dash().DsuMotionServerPort === PORT; }, 8000, "the run's own port");
+            M.set(e, "EnableDsuMotionServer", true);
+            await B.waitFor(function () { return dash().EnableDsuMotionServer === true; }, 8000, "the Motion Server on");
+            out.notes.push("no extra was on, so the run turned the Motion Server on");
         }
         var head = await B.waitFor(function () {
             var h2 = document.querySelector("#page-home .home-extras-head h2");
@@ -48,11 +64,29 @@
             var cat = document.querySelector("#page-extras .ex-catalog");
             return cat && cat.hidden === true;
         }, 15000, "the extra's page on Extras");
-        out.records.push({ line: 152, check: "the " + key + " tile opened its page on Extras" });
+        out.records.push({ file: "Views/HomePage.xaml.cs", line: 152, check: "the " + key + " tile opened its page on Extras" });
         out.ok = true;
     } catch (e) {
         out.ok = false;
         out.error = String(e && e.message || e).replace(/[^\x20-\x7e]/g, "?");
+    } finally {
+        try {
+            location.hash = startHash;
+            if (dsu) {
+                M.set(dash(), "EnableDsuMotionServer", false);
+                await B.waitFor(function () { return dash().EnableDsuMotionServer === false; }, 8000, "the Motion Server off again");
+                M.set(dash(), "DsuMotionServerPort", dsu.port);
+                await B.waitFor(function () { return dash().DsuMotionServerPort === dsu.port; }, 8000, "the port put back");
+            }
+            if (made >= 0) {
+                M.invoke(M.root(), "DeleteSlotDeferred", { PadIndex: made });
+                await B.waitFor(function () { return S.navItems().length === 0; }, 10000, "the slot's delete");
+            }
+        } catch (e) {
+            out.ok = false;
+            out.error = (out.error ? out.error + "; " : "") + "clean-up: " + String(e && e.message || e);
+        }
     }
+    if (!out.ok) out.records = [];
     return out;
 })()

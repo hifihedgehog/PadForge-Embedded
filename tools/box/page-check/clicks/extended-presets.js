@@ -1,9 +1,11 @@
 // Drives Controller Presets... on the Extended card (pages/pad-mappings.js,
 // PadPage.xaml 4438-4441) and the dialog it opens (pages/pad-presets.js,
 // ManageProfilesDialog.xaml and .xaml.cs) on the one Extended slot that
-// extended-present.js made, and checks them against PadForge's lines. Run
-// it twice on a board, with the box restarted between, and --set's preset a
-// HIDMaestro preset's JSON whose id the box's settings hold no preset of:
+// extended-present.js made, or, where the box lists no controller, on one
+// the first run makes with no device, and checks them against PadForge's
+// lines. Run it twice on a board, with the box restarted between, and
+// --set's preset a HIDMaestro preset's JSON whose id the box's settings
+// hold no preset of:
 //   --set '{"preset": json}' opens the dialog and closes it with Escape,
 //   which changes nothing (336-337). It opens it again, imports the preset
 //   from a file the page hands the box (187-232), exports it (143-166),
@@ -16,7 +18,9 @@
 //   goes back to the Custom entry (SettingsService.cs 6777-6800).
 // It hands back booleans, numbers, the test preset's id and the status
 // lines, and leaves the settings changed, so restore the board's settings
-// after it.
+// after it. A phase whose checks all pass gives a record for each control
+// it proved: the first for the card's button, Import from File and Export,
+// the second for the list, Delete and Close.
 (async function () {
     "use strict";
     var B = window.BoxClick, M = window.padforge && window.padforge.model, S = window.BoxShell;
@@ -27,6 +31,7 @@
         out.notes.push((ok ? "ok " : "FAIL ") + name + (got === undefined ? "" : ": " + JSON.stringify(got)));
         if (!ok) failed++;
     }
+    function rec(line, words, file) { out.records.push(file ? { file: file, line: line, check: words } : { line: line, check: words }); }
     function list(v) { return Array.isArray(v) ? v : []; }
     var phase = args.phase || "import";
     var ELLIPSIS = String.fromCharCode(0x2026), LQ = String.fromCharCode(0x201C), RQ = String.fromCharCode(0x201D);
@@ -57,6 +62,11 @@
         if (!B || !M || !S) throw new Error("the kit, the page's model or the shell is missing");
         B.deadline(args.limitMs || 150000);
         await B.waitFor(function () { var r = M.root(); return r && r.Main && Array.isArray(r.Main.NavControllerItems); }, 20000, "the graph's controllers");
+        if (phase === "import" && S.navItems().length === 0) {
+            M.invoke(M.root(), "CreateController", { Type: "Extended", Device: null });
+            await B.waitFor(function () { return S.navItems().length === 1; }, 10000, "the controller in the sidebar");
+            out.notes.push("made an Extended controller with no device");
+        }
         if (S.navItems().length !== 1) throw new Error("the box lists " + S.navItems().length + " controllers, not 1");
         pi = S.navItems()[0].PadIndex;
         await B.waitFor(function () { var p = pad(); return p && p.OutputType === "Extended" && p.ExtendedConfigBar && p; }, 15000, "the Extended slot's card");
@@ -154,7 +164,14 @@
             check("Close picks the imported preset on the slot (336-337, PadPage.xaml.cs 5821-5832)", pad().ProfileId === id);
             check("the slot's preset choices hold it", list(pad().PresetChoices).some(function (c) { return c && c.Id === id; }));
             out.notes.push("id " + id);
+            var stored = await B.fresh();
+            check("a fresh connection reads the preset on the slot", stored.get(pad().$id, "ProfileId") === id);
             await B.sleep(6000);
+            rec(4438, "Controller Presets" + ELLIPSIS + " on the Extended card opens PadForge's dialog, Escape closes it with the slot's preset kept, and Close after an import puts "
+                + "the imported preset on the slot, read on a fresh connection", "Views/PadPage.xaml");
+            rec(104, "Import from File" + ELLIPSIS + " takes a preset's file the page hands the box: the button is off and the line says it is checking while it runs, then the line reads "
+                + "Imported from the file, the list holds the preset under its id with -user, and the focus is back on the button");
+            rec(87, "a row's Export" + ELLIPSIS + " saves the preset through one link to the box's file, named for its id, whose JSON holds the preset's id and name, and the line names the file");
         } else if (phase === "saved") {
             var sid = args.id, name = args.name;
             B.step("after the restart");
@@ -200,7 +217,13 @@
             await B.waitFor(closed, 8000, "the dialog to close");
             await B.sleep(800);
             check("Close with no import leaves the slot on the Custom entry (336-337)", pad().ProfileId === CUSTOM);
+            var left = await B.fresh();
+            check("a fresh connection reads the Custom entry on the slot", left.get(pad().$id, "ProfileId") === CUSTOM);
             await B.sleep(6000);
+            rec(53, "the list and the slot kept the imported preset across the box's restart");
+            rec(92, "a row's Delete asks PadForge's confirm (Strings.resx 2261-2262): Cancel leaves the preset and the slot, and Delete takes the row, reads Deleted with the name, gives "
+                + "Import from File" + ELLIPSIS + " the focus and puts the slot on the Custom entry, read on a fresh connection. While the confirm is up the box refuses a call on the dialog");
+            rec(40, "Close with nothing imported closes the dialog and leaves the slot's preset");
         } else {
             throw new Error("no phase named " + phase);
         }
@@ -215,5 +238,6 @@
         if (p && p.ConfirmDialog) M.invoke(p.ConfirmDialog, "Cancel");
         if (dialogObj()) setTimeout(function () { if (dialogObj()) M.invoke(dialogObj(), "CloseButton_Click"); }, 300);
     }
+    if (!out.ok) out.records = [];
     return out;
 })();

@@ -2702,7 +2702,10 @@
             listCombo(src, v, "TelemetryOption", v, "TelemetryChannelOptions", "Display", "Value", { minWidth: 220, label: SW.Macro_GameTelemetry, cls: "macros-var-pick" }),
             varReset("TelemetryChannel", SW.Macro_GameTelemetry)
         ]);
-        // A device's connection (14157-14167).
+        // A device's connection (14157-14167). The devices are worked out on
+        // each read and never raised (MacroItem.cs 8478-8510), so the box is
+        // asked to read them as the row is made, where WPF reads them.
+        src.reread(v, "ConnectionDeviceOptions");
         only("DeviceConnection", [
             listCombo(src, v, "DeviceGuid", v, "ConnectionDeviceOptions", "Name", "Guid", { minWidth: 220, label: SW.Macro_DeviceConnection, cls: "macros-var-pick" }),
             varReset("DeviceGuid", SW.Macro_DeviceConnection)

@@ -7,6 +7,11 @@
 // Xbox tile does (MainWindow.xaml.cs 6264-6281). The macro is removed at
 // the end, and the slot if the run made it, whatever happened before.
 //
+// After the types come two parts of their own, which only names too: LeftOut,
+// a step that holds a type the box's list leaves out, and ReadAgain, the
+// lists PadForge works out on each read, which a step or a variable made
+// again must show anew.
+//
 // window.__boxClick holds the run's settings: slot (the route's slot number,
 // 1 unless given), baseline (how many macros the slot must hold before the
 // run, 0 unless given), only (the types to run, all unless given) and
@@ -1249,7 +1254,34 @@
     // out of the run's records, notes and errors. The typed name starts
     // with a sign no profile's name starts with, so typing completes it to
     // none.
+    //
+    // Under a right-to-left language the box is mirrored: its chevron
+    // stands at the left, and its list, wider than the box narrowed for the
+    // look, lines up on the box's right edge, as clicks/rtl-popups.js reads
+    // the page's other popups. Left to right the chevron stands at the right
+    // and the list on the left edge.
     var PROFILE_TYPED = "#page-check profile";
+    async function nameListSide(box, input, what) {
+        var rtl = getComputedStyle(box).direction === "rtl", keep = [box.style.width, box.style.minWidth];
+        function near(a, b) { return Math.abs(a - b) <= 1.5; }
+        box.style.minWidth = "0";
+        box.style.width = "60px";
+        try {
+            await B.pressChevron(input, what);
+            var list = await B.listAtRest(what), l = list.getBoundingClientRect(), b = box.getBoundingClientRect();
+            var c = box.querySelector(".ui-combo-chevron").getBoundingClientRect(), mid = (b.left + b.right) / 2;
+            out.notes.push("ProfileShortcut: read " + (rtl ? "right to left" : "left to right") + ", the box " + Math.round(b.left) + " to " + Math.round(b.right)
+                + ", its chevron " + Math.round(c.left) + " to " + Math.round(c.right) + ", its list " + Math.round(l.left) + " to " + Math.round(l.right));
+            if (l.width <= b.width + 2) throw new Error(what + "'s list is no wider than the box, so its side says nothing");
+            if (rtl ? !near(l.right, b.right) : !near(l.left, b.left)) throw new Error(what + "'s list is not on the box's " + (rtl ? "right" : "left") + " edge");
+            if (rtl ? !(c.right <= mid) : !(c.left >= mid)) throw new Error(what + "'s chevron is not at the box's " + (rtl ? "left" : "right"));
+            await B.pressChevron(input, what);
+            await B.waitFor(function () { return !document.querySelector(".ui-combo-popup:not(.closing)"); }, 3000, what + "'s list to close");
+        } finally {
+            box.style.width = keep[0];
+            box.style.minWidth = keep[1];
+        }
+    }
     async function profileShortcut() {
         var modeWhat = "the mode (14964)", nameWhat = "the name box (14972)";
         var mode = await B.waitFor(function () { var n = pf(fields, 14964); return n && n.boxCombo && shown(n.boxCombo.box) && n; }, 4000, modeWhat);
@@ -1285,6 +1317,8 @@
             kept = await B.editComboPick(input, 0, nameWhat);
             if (kept !== choices[0]) throw new Error(nameWhat + "'s first item is not the first name the box sends");
             await holds(0, kept, " after the first name was picked from the list");
+            await nameListSide(box, input, nameWhat);
+            await holds(0, kept, " after its list was opened and closed");
         } else {
             out.notes.push("ProfileShortcut: the box offers no profile's name, so none was picked from the list");
         }
@@ -2062,6 +2096,204 @@
         return choice;
     }
 
+    // The step the macro holds at i, picked with a press on its head as a
+    // person picks it (PadPage.xaml 199-206), and its fields, which the page
+    // makes anew as it opens (pages/pad-macro-actions.js, openFields).
+    async function openStep(i) {
+        var step = list(M.byId(macro.$id).Actions)[i], was = document.querySelector(".macro-actions-step.picked .macro-actions-fields");
+        var head = document.querySelectorAll(".macro-actions-step > .macro-actions-step-head")[i];
+        if (!step || !head) throw new Error("the macro shows no step " + (i + 1));
+        B.reachable(head, "step " + (i + 1) + "'s head");
+        var r = head.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        await B.mouse("mouseMoved", x, y, 0);
+        await B.mouse("mousePressed", x, y, 1);
+        await B.mouse("mouseReleased", x, y, 0);
+        return B.waitFor(function () {
+            var f = document.querySelector(".macro-actions-step.picked .macro-actions-fields");
+            return sameObj(M.byId(macro.$id).SelectedAction, step) && f && f !== was && pf(f, 16036) && f;
+        }, 8000, "step " + (i + 1) + "'s fields made anew");
+    }
+
+    // A second step, which the parts below open so the first one closes.
+    async function secondStep() {
+        if (list(M.byId(macro.$id).Actions).length > 1) return;
+        B.click(await B.waitFor(function () { var b = document.querySelector(".macro-actions-add"); return shown(b) && b; }, 8000, "Add Action"), "Add Action");
+        await B.waitFor(function () {
+            var m = M.byId(macro.$id), a = list(m && m.Actions);
+            return a.length === 2 && sameObj(m.SelectedAction, a[1]) && document.querySelectorAll(".macro-actions-step").length === 2;
+        }, 8000, "the second step");
+        fields = await openStep(0);
+    }
+
+    // A step that holds a type the box's list leaves out (model/PageRoot.cs,
+    // CatalogRoot), as one in settings brought from a PC does: the picker
+    // shows PadForge's label for it under its category's head
+    // (MacroTypeCatalog.cs), its list is one longer, and a second step's is
+    // not. A type picked from the list takes it off again, and so does the
+    // reset. The type is set through the page's model, since no list
+    // offers it.
+    async function leftOut(catalog) {
+        B.step("a type the list leaves out");
+        var offered = list(catalog.Choices), has = new Set(offered.map(function (c) { return c.Type; }));
+        var left = list(catalog.AllChoices).filter(function (c) { return c && !has.has(c.Type); });
+        if (!left.length) throw new Error("the box sends no type its list leaves out, of " + list(catalog.AllChoices).length);
+        var labels = new Set(offered.map(function (c) { return c.Label; }));
+        async function listIs(extra, when) {
+            await B.waitFor(function () {
+                var sel = pf(fields, 16036), opts = Array.prototype.slice.call(sel.querySelectorAll("option"));
+                if (opts.length !== offered.length + (extra ? 1 : 0)) return false;
+                if (!extra) return opts.every(function (o) { return labels.has(o.textContent); }) && sel.selectedIndex >= 0;
+                var at = opts[sel.selectedIndex];
+                return !!at && at.textContent === extra.Label && at.parentNode.label === extra.Category && B.comboShows(sel) === extra.Label;
+            }, 4000, "the Type picker (16036) to " + (extra ? "show " + text(extra.Label) + " and hold it beside the list" : "hold the box's list alone") + " " + when);
+        }
+        async function hold(c) {
+            M.set(action, "Type", c.Type);
+            await waitValue(action, "Type", c.Type, "Type");
+            await listIs(c, "with " + c.Type + " on the step");
+        }
+        await listIs(null, "before");
+        for (var i = 0; i < left.length; i++) await hold(left[i]);
+        var first = left[0], f = await B.fresh();
+        await hold(first);
+        f = await B.fresh();
+        if (f.get(action.$id, "Type") !== first.Type) throw new Error("a fresh connection reads Type " + text(f.get(action.$id, "Type")));
+        await secondStep();
+        await listIs(first, "after the step was closed and opened");
+        fields = await openStep(1);
+        await listIs(null, "on the second step");
+        fields = await openStep(0);
+        await listIs(first, "back on the first step");
+        var other = offered.filter(function (c) { return c.Type === "Delay"; })[0];
+        await B.comboPick(pf(fields, 16036), function (o) { return o.textContent === other.Label; }, "the Type picker (16036)");
+        await waitValue(action, "Type", other.Type, "Type");
+        await listIs(null, "with Delay picked");
+        await hold(first);
+        B.click(pf(fields, 16063), "the Type reset (16063)");
+        await waitValue(action, "Type", "ButtonPress", "Type");
+        await listIs(null, "after the reset");
+        f = await B.fresh();
+        if (f.get(action.$id, "Type") !== "ButtonPress") throw new Error("a fresh connection reads Type " + text(f.get(action.$id, "Type")) + " after the reset");
+        out.records.push({
+            line: 16036, check: "a step holding a type the box's list leaves out shows PadForge's label for it under its category, for each of "
+                + left.length + " types from " + text(first.Label) + " on. Its list is one longer than the " + offered.length
+                + " the box offers, a second step's is not, and a type picked from the list takes it off again"
+        });
+        out.records.push({ line: 16063, check: "Type " + text(first.Type) + ", a type the list leaves out, back to \"ButtonPress\", read on a fresh connection" });
+    }
+
+    // The lists PadForge works out on each read and raises no change for,
+    // so the page holds what came with the object until it asks again, as
+    // it does where WPF reads them: a Disconnect Controller step's devices
+    // (MacroItem.cs 5520-5556), a Profile Shortcut step's names (4927-4929)
+    // and a Device Connection variable's devices (8478-8510). Each is
+    // changed on the box first and must still read as it was on the page,
+    // then the step or the variable is made again and must show the change.
+    var PROFILE = "#page-check read again";
+    function settings() { var r = M.root(); return r && r.Main && r.Main.Settings; }
+    function profileMade() { return list(settings() && settings().ProfileItems).filter(function (p) { return p && p.Name === PROFILE; })[0] || null; }
+    function deviceOf(v, member) { return list(M.byId(v.$id)[member]).filter(function (o) { return o && o.Guid === FAKE; })[0] || null; }
+    async function readAgain(catalog) {
+        B.step("the lists read again");
+        await secondStep();
+        // The devices of Specific Device. The saved one is no known device,
+        // so PadForge lists its ID (5540-5553).
+        await pickType({ type: "DisconnectController", flag: "IsDisconnectControllerType" }, catalog);
+        M.set(action, "DisconnectTarget", "SpecificDevice");
+        await waitValue(action, "IsDisconnectSpecificDevice", true, "Specific Device");
+        M.set(action, "DisconnectDeviceGuid", FAKE);
+        await waitValue(action, "DisconnectDeviceGuid", FAKE, "DisconnectDeviceGuid");
+        await B.sleep(500);
+        var stale = [!deviceOf(action, "DisconnectDeviceOptions")];
+        fields = await openStep(1);
+        fields = await openStep(0);
+        var device = await B.waitFor(function () { return deviceOf(action, "DisconnectDeviceOptions"); }, 4000, "the saved device in the step's list");
+        await B.waitFor(function () { return B.comboShows(pf(fields, 14290)) === device.Name; }, 4000, "the device picker (14290) to show the saved device");
+        B.click(pf(fields, 14294), "the device's reset (14294)");
+        await waitValue(action, "DisconnectDeviceGuid", EMPTY, "DisconnectDeviceGuid");
+        await B.waitFor(function () { return B.comboShows(pf(fields, 14290)) === ""; }, 4000, "the device picker (14290) to show none");
+        await B.comboPick(pf(fields, 14290), function (o) { return o.textContent === device.Name; }, "the device picker (14290)");
+        await waitValue(action, "DisconnectDeviceGuid", FAKE, "DisconnectDeviceGuid");
+        var f = await B.fresh();
+        if (f.get(action.$id, "DisconnectDeviceGuid") !== FAKE) throw new Error("a fresh connection reads DisconnectDeviceGuid " + text(f.get(action.$id, "DisconnectDeviceGuid")));
+        await B.waitFor(function () { return B.comboShows(pf(fields, 14290)) === device.Name; }, 4000, "the device picker (14290) to show the pick");
+        out.records.push({
+            line: 14290, check: "DisconnectDeviceGuid " + text(EMPTY) + " to " + text(FAKE) + ", picked from the step's list and read on a fresh connection. "
+                + "The device is a made-up one the step held, which the list holds once the step is opened again"
+        });
+
+        // A profile's name, made while the step is open.
+        await pickType({ type: "ProfileShortcut", flag: "IsProfileShortcutType" }, catalog);
+        function names() { return list(M.byId(action.$id).ProfileShortcutChoices).map(String); }
+        var before = names();
+        M.invoke(settings(), "NewProfileCommand");
+        var dialog = await B.waitFor(function () { return settings().ProfileDialog; }, 8000, "New Profile");
+        M.invoke(dialog, "SaveButton_Click", { NameBoxText: PROFILE, ExecutablePaths: [], PollingRateBoxSelectedIndex: 0, PollingCustomBoxText: "", CustomPollingHz: null });
+        await B.waitFor(function () { return !settings().ProfileDialog && !document.querySelector(".pr-dialog") && profileMade(); }, 8000, "the run's profile");
+        await B.sleep(500);
+        stale.push(text(names()) === text(before));
+        fields = await openStep(1);
+        fields = await openStep(0);
+        await B.waitFor(function () { return names().indexOf(PROFILE) >= 0; }, 4000, "the run's profile among the step's names");
+        var input = pf(fields, 14972).querySelector("input"), nameWhat = "the name box (14972)";
+        await B.waitFor(function () { return text(list(input.comboItems)) === text(names()); }, 4000, nameWhat + " to offer the names");
+        var kept = await B.editComboPick(input, names().indexOf(PROFILE), nameWhat);
+        if (kept !== PROFILE) throw new Error(nameWhat + " picked another name");
+        await waitValue(action, "ProfileShortcutName", PROFILE, "ProfileShortcutName");
+        f = await B.fresh();
+        if (f.get(action.$id, "ProfileShortcutName") !== PROFILE) throw new Error("a fresh connection reads another ProfileShortcutName");
+        await nameListSide(pf(fields, 14972), input, nameWhat);
+        await waitValue(action, "ProfileShortcutName", PROFILE, "ProfileShortcutName after its list was opened and closed");
+        out.records.push({
+            line: 14972, check: "ProfileShortcutName \"\" to a profile's name, a profile made while the step was open, picked from the box's list once the step was opened again, and read on a fresh connection"
+        });
+        M.invoke(settings(), "DeleteProfileCommand", profileMade());
+        await B.waitFor(function () { return !profileMade(); }, 8000, "the run's profile to go");
+
+        // A variable's devices.
+        var mode = M.byId(macro.$id).TriggerMode;
+        M.set(macro, "TriggerMode", "CustomExpression");
+        await waitValue(macro, "IsCustomExpressionMode", true, "the custom expression");
+        var add = await B.waitFor(function () { var b = document.querySelector(".macros-add-var"); return shown(b) && b; }, 5000, "Add Variable");
+        function vars() { return list(M.byId(macro.$id).TriggerExpressionVariables); }
+        async function addVariable() {
+            var n = vars().length;
+            B.click(add, "Add Variable");
+            await B.waitFor(function () { return vars().length === n + 1 && document.querySelectorAll(".macros-var").length === n + 1; }, 5000, "variable " + (n + 1) + "'s row");
+        }
+        var at = vars().length;
+        await addVariable();
+        var v = vars()[at];
+        M.set(v, "Source", "DeviceConnection");
+        await waitValue(v, "Source", "DeviceConnection", "the variable's source");
+        M.set(v, "DeviceGuid", FAKE);
+        await waitValue(v, "DeviceGuid", FAKE, "the variable's device");
+        await B.sleep(500);
+        stale.push(!deviceOf(v, "ConnectionDeviceOptions"));
+        function devicePick() {
+            var row = document.querySelectorAll(".macros-var")[at];
+            return Array.prototype.filter.call(row.querySelectorAll("select.macros-var-pick"), function (s) { return s.boxCombo && shown(s.boxCombo.box); })[1];
+        }
+        await addVariable();
+        var listed = await B.waitFor(function () { return deviceOf(v, "ConnectionDeviceOptions"); }, 4000, "the saved device in the variable's list");
+        await B.waitFor(function () { return B.comboShows(devicePick()) === listed.Name; }, 4000, "the variable's device picker (14161) to show the saved device");
+        var resets = Array.prototype.filter.call(document.querySelectorAll(".macros-var")[at].querySelectorAll(".macros-var-reset"), shown);
+        B.click(resets[1], "the variable's device reset");
+        await waitValue(v, "DeviceGuid", EMPTY, "the variable's device");
+        await B.comboPick(devicePick(), function (o) { return o.textContent === listed.Name; }, "the variable's device picker (14161)");
+        await waitValue(v, "DeviceGuid", FAKE, "the variable's device");
+        f = await B.fresh();
+        if (f.get(v.$id, "DeviceGuid") !== FAKE) throw new Error("a fresh connection reads DeviceGuid " + text(f.get(v.$id, "DeviceGuid")));
+        out.records.push({
+            line: 14161, check: "DeviceGuid " + text(EMPTY) + " to " + text(FAKE) + ", picked from the variable's list and read on a fresh connection. "
+                + "The device is a made-up one the variable held, which the list holds once its row is made again"
+        });
+        M.set(macro, "TriggerMode", mode);
+        await waitValue(macro, "TriggerMode", mode, "the trigger mode");
+        if (stale.indexOf(false) >= 0) throw new Error("the page held the new list before anything was made again: " + text(stale));
+        out.notes.push("the page held each of the three lists as it was until the step or the variable was made again");
+    }
+
     try {
         if (!B || !M) throw new Error("the kit or the page's model is missing");
         B.deadline(args.limitMs || 200000);
@@ -2276,6 +2508,9 @@
             out.notes.push("no hint drawn and no tooltip in the Type list held a sentence the page cuts, over " + ruledChecked + " types");
         }
 
+        if (!args.only || args.only.indexOf("LeftOut") >= 0) await leftOut(catalog);
+        if (!args.only || args.only.indexOf("ReadAgain") >= 0) await readAgain(catalog);
+
         // The Type row's reset (16063) puts ButtonPress back.
         B.step("the Type reset");
         var now = M.byId(action.$id).Type;
@@ -2294,6 +2529,13 @@
         // An open ComboBox list closes on a press outside it
         // (controls/controls.js, kinds.ComboBox outside).
         if (document.querySelector(".ui-combo-popup")) document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+        if (profileMade()) {
+            M.invoke(settings(), "DeleteProfileCommand", profileMade());
+            await B.waitFor(function () { return !profileMade(); }, 8000, "the run's profile to go").catch(function (e) {
+                out.ok = false;
+                out.error = (out.error ? out.error + "; " : "") + "clean-up: " + String(e && e.message || e);
+            });
+        }
         if (macro && pad) {
             try {
                 var p = M.byId(pad.$id);
